@@ -2,6 +2,7 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import type * as chathistory from './types'
 import {
   readAcknowledgement,
+  readChatHits,
   readChatPage,
   readMessagePage,
   readReceipt,
@@ -81,6 +82,7 @@ export interface ChatHistoryApi {
   listChats(
     query: chathistory.ChatQuery,
   ): Promise<Result<chathistory.ChatPage, chathistory.HistoryError>>
+  searchChats(query: chathistory.ChatSearch): Promise<Reply<readonly chathistory.ChatHit[]>>
   getMessages(
     query: chathistory.MessageQuery,
   ): Promise<Result<chathistory.MessagePage, chathistory.HistoryError>>
@@ -116,6 +118,14 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
         { limit: PAGE_SIZE, cursor: '', ...query, vaultId },
         readChatPage,
       ),
+    async searchChats(query) {
+      const { chatId } = query
+      const answer = await api.call<
+        VaultRequest & chathistory.ChatSearch,
+        { hits: readonly chathistory.ChatHit[] }
+      >('SearchChats', { ...query, vaultId }, (value) => readChatHits(value, chatId))
+      return answer.ok ? asValue(answer.value.hits) : answer
+    },
     getMessages: (query) =>
       api.call<MessageRequest, chathistory.MessagePage>(
         'GetMessages',

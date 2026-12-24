@@ -29,6 +29,18 @@ func ReadSelection(req api.GetMessagesRequest) archive.Selection {
 	return archive.Selection{ChatID: req.ChatID, MessageID: req.MessageID, BeforeID: req.BeforeID, AfterID: req.AfterID, Limit: req.Limit}
 }
 
+func ReadSearch(req api.SearchChatsRequest) archive.Search {
+	return archive.Search{Query: req.Query, ChatID: req.ChatID}
+}
+
+func WriteHits(hits []archive.Hit) api.SearchChatsResponse {
+	rows := make([]api.ChatHit, len(hits))
+	for i, hit := range hits {
+		rows[i] = api.ChatHit{ChatID: hit.ChatID, MessageID: hit.MessageID, Title: hit.Title, Excerpt: hit.Excerpt}
+	}
+	return api.SearchChatsResponse{Hits: rows}
+}
+
 func writeChat(summary conversation.Summary) api.Chat {
 	return api.Chat{SourceRevision: summary.Revision, ChatID: summary.ChatID, Title: summary.Title, CreatedAt: summary.CreatedAt,
 		LastMessageAt: summary.LastMessageAt, LastModifiedAt: summary.LastModifiedAt}

@@ -51,16 +51,25 @@ func (s Store) ReadTurn(ctx context.Context, id string, position int, includePar
 func (s Store) readParts(ctx context.Context, position int, turn conversation.Turn) (conversation.Turn, error) {
 	var answer strings.Builder
 	for i := range turn.Parts {
-		data, err := s.folder.Read(ctx, getPartName(turn.Summary.ChatID, position, i))
+		data, err := s.ReadPart(ctx, turn.Summary.ChatID, position, i)
 		if err != nil {
 			return conversation.Turn{}, err
 		}
-		if len(data) > partSize || !utf8.Valid(data) {
-			return conversation.Turn{}, conversation.ErrCorrupt
-		}
-		answer.Write(data)
+		answer.WriteString(data)
 	}
 	answer.WriteString(turn.Answer)
 	turn.Answer = answer.String()
 	return turn, nil
+}
+
+// ReadPart reads one complete UTF-8 segment of an answer.
+func (s Store) ReadPart(ctx context.Context, id string, position, part int) (string, error) {
+	data, err := s.folder.Read(ctx, getPartName(id, position, part))
+	if err != nil {
+		return "", err
+	}
+	if len(data) > partSize || !utf8.Valid(data) {
+		return "", conversation.ErrCorrupt
+	}
+	return string(data), nil
 }

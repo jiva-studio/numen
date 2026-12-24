@@ -9,6 +9,7 @@ const (
 	MethodAppendOutput = "AppendOutput"
 	MethodFinishTurn   = "FinishTurn"
 	MethodListChats    = "ListChats"
+	MethodSearchChats  = "SearchChats"
 	MethodGetMessages  = "GetMessages"
 	MethodRenameChat   = "RenameChat"
 	MethodDeleteChat   = "DeleteChat"
@@ -68,6 +69,23 @@ type ListChatsResponse struct {
 	Chats      []Chat `json:"chats"`
 	Revision   uint64 `json:"revision"`
 	NextCursor string `json:"nextCursor"`
+}
+
+type SearchChatsRequest struct {
+	VaultID string `json:"vaultId"`
+	Query   string `json:"query"`
+	ChatID  string `json:"chatId,omitempty"`
+}
+
+type ChatHit struct {
+	ChatID    string `json:"chatId"`
+	MessageID string `json:"messageId,omitempty"`
+	Title     string `json:"title"`
+	Excerpt   string `json:"excerpt"`
+}
+
+type SearchChatsResponse struct {
+	Hits []ChatHit `json:"hits"`
 }
 
 type GetMessagesRequest struct {

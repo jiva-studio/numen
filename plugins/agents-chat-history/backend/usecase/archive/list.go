@@ -12,7 +12,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 )
 
-const descending = "desc"
+const (
+	descending  = "desc"
+	messageDate = "lastMessageAt"
+)
 
 // Query orders a page of chat summaries.
 type Query struct {
@@ -41,12 +44,12 @@ func getLimit(limit int) (int, error) {
 
 func (q Query) normalize() (Query, error) {
 	if q.Sort == "" {
-		q.Sort = "lastMessageAt"
+		q.Sort = messageDate
 	}
 	if q.Order == "" {
 		q.Order = descending
 	}
-	if q.Sort != "lastMessageAt" && q.Sort != "lastModifiedAt" || q.Order != "asc" && q.Order != descending {
+	if q.Sort != messageDate && q.Sort != "lastModifiedAt" || q.Order != "asc" && q.Order != descending {
 		return Query{}, conversation.ErrInvalid
 	}
 	limit, err := getLimit(q.Limit)
@@ -112,11 +115,7 @@ func (a *Archive) ListChats(ctx context.Context, query Query) (List, error) {
 	if err != nil {
 		return List{}, err
 	}
-	rows := make([]conversation.Summary, 0, len(catalog.Chats))
-	for _, chat := range catalog.Chats {
-		rows = append(rows, chat.Summary)
-	}
-	slices.SortFunc(rows, query.compare)
+	rows := query.getSummaries(catalog)
 	start, err := query.getStart(a.vaultID, catalog.Revision, rows)
 	if err != nil {
 		return List{}, err
@@ -127,4 +126,13 @@ func (a *Archive) ListChats(ctx context.Context, query Query) (List, error) {
 		page.NextCursor = query.getCursor(a.vaultID, catalog.Revision, rows[end-1].ChatID)
 	}
 	return page, nil
+}
+
+func (q Query) getSummaries(catalog conversation.Catalog) []conversation.Summary {
+	rows := make([]conversation.Summary, 0, len(catalog.Chats))
+	for _, chat := range catalog.Chats {
+		rows = append(rows, chat.Summary)
+	}
+	slices.SortFunc(rows, q.compare)
+	return rows
 }
