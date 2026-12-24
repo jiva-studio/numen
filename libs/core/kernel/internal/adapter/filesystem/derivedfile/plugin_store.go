@@ -82,7 +82,7 @@ func (f PluginFolder) Append(ctx context.Context, name string, content []byte) e
 	if err != nil {
 		return err
 	}
-	return f.store.appendFile(ctx, key, content, mode)
+	return appendFile(f.store, key, content, mode)
 }
 
 func (f PluginFolder) List(ctx context.Context) ([]plugin.StoreFile, error) {
@@ -106,7 +106,7 @@ func (f PluginFolder) Write(ctx context.Context, name string, content []byte) er
 	if err != nil {
 		return err
 	}
-	return f.store.write(ctx, key, content, mode)
+	return writeFile(ctx, f.store, key, content, mode)
 }
 
 func (f PluginFolder) getFileMode(ctx context.Context, name string) (fs.FileMode, error) {

@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"io"
-	"io/fs"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
@@ -40,9 +40,9 @@ func (u *OpenPluginFile) Execute(ctx context.Context, v domain.Vault, pluginID, 
 	// The marker precedes private files, so check it after opening the file.
 	marker, _, err := store.Open(ctx, plugin.PrivateStoreMarker)
 	if err == nil {
-		return PluginFile{}, errors.Join(fs.ErrNotExist, marker.Close(), body.Close())
+		return PluginFile{}, errors.Join(edit.ErrNotExist, marker.Close(), body.Close())
 	}
-	if !errors.Is(err, fs.ErrNotExist) {
+	if !errors.Is(err, edit.ErrNotExist) {
 		return PluginFile{}, errors.Join(err, body.Close())
 	}
 	return PluginFile{Body: body, Size: size}, nil

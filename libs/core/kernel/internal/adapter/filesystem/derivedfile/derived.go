@@ -190,10 +190,10 @@ func (d *DerivedStore) WriteStream(ctx context.Context, name string, from io.Rea
 }
 
 func (d *DerivedStore) Write(ctx context.Context, name string, content []byte) error {
-	return d.write(ctx, name, content, 0o644)
+	return writeFile(ctx, d, name, content, 0o644)
 }
 
-func (d *DerivedStore) write(ctx context.Context, name string, content []byte, mode fs.FileMode) (err error) {
+func writeFile(ctx context.Context, d *DerivedStore, name string, content []byte, mode fs.FileMode) (err error) {
 	target, err := d.getPath(name)
 	if err != nil {
 		return err
@@ -217,11 +217,11 @@ func (d *DerivedStore) write(ctx context.Context, name string, content []byte, m
 // A name that several callers append to is guarded by a claim, because the
 // truncation removes everything written after this append's own bytes.
 // A crash can still leave a torn tail; readers keep the complete pages.
-func (d *DerivedStore) Append(ctx context.Context, name string, content []byte) error {
-	return d.appendFile(ctx, name, content, 0o644)
+func (d *DerivedStore) Append(_ context.Context, name string, content []byte) error {
+	return appendFile(d, name, content, 0o644)
 }
 
-func (d *DerivedStore) appendFile(_ context.Context, name string, content []byte, mode fs.FileMode) (err error) {
+func appendFile(d *DerivedStore, name string, content []byte, mode fs.FileMode) (err error) {
 	target, err := d.getPath(name)
 	if err != nil {
 		return err
