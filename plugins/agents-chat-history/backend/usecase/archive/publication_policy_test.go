@@ -97,7 +97,7 @@ func TestPublicationDisabledDuringSendRevokesReadsAndStopsIndexing(t *testing.T)
 		source := update.Sources[1]
 		locator = getPublicationLocator(publication(update), source)
 		if got, err := v.ReadSource(ctx, update.VaultID, locator); err != nil || got.Text != "Wolves\nDraft outline" {
-			t.Fatalf("active locator: %q, %v", got, err)
+			t.Fatalf("active locator: %+v, %v", got, err)
 		}
 		v.Configure(map[string]string{"searchEnabled": "false"})
 		return nil
