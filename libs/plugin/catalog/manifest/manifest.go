@@ -223,29 +223,28 @@ func (f *Frontend) IsDeclared() bool {
 
 // Setting declares one configuration field managed by the core host.
 type Setting struct {
-	Key             string
-	Type            string
-	Title           string
-	Description     string
-	Details         string
-	Group           string
-	Default         any
-	Palette         bool
-	Icon            string
-	Options         SettingOptions
-	Min             *float64
-	Max             *float64
-	Step            *float64
-	OptionsBy       *OptionsBy
-	When            *Condition
-	Accept          []string
-	Multiple        bool
-	Preview         bool
-	IsManagedByView bool
-	OptionsFrom     string
-	Generate        string
-	Operations      []string
-	Discover        bool
+	Key         string
+	Type        string
+	Title       string
+	Description string
+	Details     string
+	Group       string
+	Default     any
+	Palette     bool
+	Icon        string
+	Options     SettingOptions
+	Min         *float64
+	Max         *float64
+	Step        *float64
+	OptionsBy   *OptionsBy
+	When        *Condition
+	Accept      []string
+	Multiple    bool
+	Preview     bool
+	OptionsFrom string
+	Generate    string
+	Operations  []string
+	Discover    bool
 }
 
 // Compute declares the hardware controls a backend honors.

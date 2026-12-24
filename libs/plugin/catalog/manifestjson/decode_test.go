@@ -13,28 +13,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol"
 )
 
-func TestSettingsViewManagesAStoredValue(t *testing.T) {
-	raw := `{
-		"id": "org.example.listener", "name": "Listener", "version": "1.0.0",
-		"frontend": {}, "settingsViews": [{"id":"access", "title":"Access"}],
-		"settings": [
-			{"key":"grant", "title":"Grant", "type":"string", "managedByView":true, "default":""},
-			{"key":"label", "title":"Label", "type":"string"}
-		]
-	}`
-	m, err := manifestjson.Decode([]byte(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	values := m.Settings.Resolve(map[string]any{"grant": "v1"})
-	if values["grant"] != "v1" || m.Settings.IsShown(m.Settings[0], values) {
-		t.Fatal("the custom view must retain the value and own the control")
-	}
-	if !m.Settings.IsShown(m.Settings[1], values) {
-		t.Fatal("the ordinary setting must remain visible")
-	}
-}
-
 func TestReadManifest(t *testing.T) {
 	raw := `{
 		"id": "md.numen.engines.ocr",

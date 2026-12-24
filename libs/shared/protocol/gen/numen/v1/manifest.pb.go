@@ -2710,11 +2710,9 @@ type ManifestSetting struct {
 	// serves the operation, in the order of the connections, while the person leaves it on.
 	IsDiscover bool `protobuf:"varint,23,opt,name=is_discover,json=discover,proto3" json:"is_discover,omitempty"`
 	// group is the id of the entry of the manifest's setting_groups the setting is drawn under. Empty draws it in a card without a heading above the islands.
-	Group string `protobuf:"bytes,25,opt,name=group,proto3" json:"group,omitempty"`
-	// A custom settings view edits the setting. The host still resolves and stores its value.
-	IsManagedByView bool `protobuf:"varint,26,opt,name=is_managed_by_view,json=managedByView,proto3" json:"is_managed_by_view,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	Group         string `protobuf:"bytes,25,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ManifestSetting) Reset() {
@@ -2899,13 +2897,6 @@ func (x *ManifestSetting) GetGroup() string {
 		return x.Group
 	}
 	return ""
-}
-
-func (x *ManifestSetting) GetIsManagedByView() bool {
-	if x != nil {
-		return x.IsManagedByView
-	}
-	return false
 }
 
 type ManifestNoteType struct {
@@ -3835,7 +3826,7 @@ const file_numen_v1_manifest_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x1a.google.protobuf.ListValueR\x05value:\x028\x01\"=\n" +
 	"\x11ManifestCondition\x12\x18\n" +
 	"\asetting\x18\x01 \x01(\tR\asetting\x12\x0e\n" +
-	"\x02is\x18\x02 \x03(\tR\x02is\"\x82\x06\n" +
+	"\x02is\x18\x02 \x03(\tR\x02is\"\xd7\x05\n" +
 	"\x0fManifestSetting\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x14\n" +
@@ -3864,8 +3855,7 @@ const file_numen_v1_manifest_proto_rawDesc = "" +
 	"operations\x18\x16 \x03(\tR\n" +
 	"operations\x12\x1d\n" +
 	"\vis_discover\x18\x17 \x01(\bR\bdiscover\x12\x14\n" +
-	"\x05group\x18\x19 \x01(\tR\x05group\x12)\n" +
-	"\x12is_managed_by_view\x18\x1a \x01(\bR\rmanagedByViewB\x06\n" +
+	"\x05group\x18\x19 \x01(\tR\x05groupB\x06\n" +
 	"\x04_minB\x06\n" +
 	"\x04_maxB\a\n" +
 	"\x05_step\"\xd9\x01\n" +
