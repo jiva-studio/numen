@@ -42,6 +42,8 @@ func TestCollectionPublicationRequiresTheOwnerAndAnExplicitVault(t *testing.T) {
 	callers.plugins["history"] = owner
 	recorded := &recordedCollection{}
 	callers.search.Collections = recorded
+	var wakes []domain.VaultID
+	callers.search.WakeCollections = func(id domain.VaultID) { wakes = append(wakes, id) }
 	endpoint := &collectionEndpoint{searchEndpoint{endpoint: &Endpoint{callers: callers.asCallers()}}}
 	endpoint.endpoint.callers.Manifests = collectionManifests{owner: owner}
 	req := connect.NewRequest(&v1.PublishCollectionSourceRequest{
@@ -57,12 +59,15 @@ func TestCollectionPublicationRequiresTheOwnerAndAnExplicitVault(t *testing.T) {
 	if _, err := endpoint.PublishCollectionSource(t.Context(), req); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("foreign owner: %v", err)
 	}
-	if recorded.owner != "" {
+	if recorded.owner != "" || len(wakes) != 0 {
 		t.Fatal("an unauthorized write reached the index")
 	}
 	req.Header().Set("Authorization", "Bearer history")
 	if _, err := endpoint.PublishCollectionSource(t.Context(), req); err != nil {
 		t.Fatal(err)
+	}
+	if len(wakes) != 1 || wakes[0] != "v1" {
+		t.Fatalf("vector passes: %v", wakes)
 	}
 	if recorded.owner != owner || recorded.vault != "v1" || recorded.source.Generation != 7 ||
 		len(recorded.source.Passages) != 1 || recorded.source.Passages[0].GroupID != "run" ||

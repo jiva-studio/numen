@@ -19,7 +19,7 @@ func getPendingJobs(t *testing.T, db *sql.DB, scope CollectionScope, recipe stri
 
 func saveCollectionVector(t *testing.T, db *sql.DB, job CollectionVectorJob, values ...float32) {
 	t.Helper()
-	if err := job.save(t.Context(), db, values); err != nil {
+	if err := saveCollectionEmbedding(t.Context(), db, job, values); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -141,7 +141,7 @@ func TestCollectionEmbeddingRejectsLateResults(t *testing.T) {
 			publishPassage(t, db, scope, "old", "wolves")
 			job := getPendingJobs(t, db, scope, "first")[0]
 			changeCollection(t, db, change)
-			if err := job.save(t.Context(), db, []float32{1, 0}); !errors.Is(err, ErrCollectionChanged) {
+			if err := saveCollectionEmbedding(t.Context(), db, job, []float32{1, 0}); !errors.Is(err, ErrCollectionChanged) {
 				t.Fatalf("late result: %v", err)
 			}
 			if count := countCollectionVectors(t, db); count != 0 {
@@ -177,7 +177,7 @@ func TestCollectionEmbedding_RejectsWrongWidthAtCommit(t *testing.T) {
 	scope := getCollectionScope()
 	publishPassage(t, db, scope, "old", "wolves")
 	job := getPendingJobs(t, db, scope, "first")[0]
-	if err := job.save(t.Context(), db, []float32{1}); !errors.Is(err, ErrInvalidCollection) {
+	if err := saveCollectionEmbedding(t.Context(), db, job, []float32{1}); !errors.Is(err, ErrInvalidCollection) {
 		t.Fatalf("wrong width: %v", err)
 	}
 	if count := countCollectionVectors(t, db); count != 0 {
@@ -192,12 +192,12 @@ func TestCollectionEmbeddingStopsOnCancellation(t *testing.T) {
 	job := getPendingJobs(t, db, scope, "first")[0]
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := job.save(ctx, db, []float32{1, 0}); !errors.Is(err, context.Canceled) {
+	if err := saveCollectionEmbedding(ctx, db, job, []float32{1, 0}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled job: %v", err)
 	}
 	expired, stop := context.WithDeadline(t.Context(), time.Unix(0, 0))
 	defer stop()
-	if err := job.save(expired, db, []float32{1, 0}); !errors.Is(err, context.DeadlineExceeded) {
+	if err := saveCollectionEmbedding(expired, db, job, []float32{1, 0}); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expired job: %v", err)
 	}
 	if count := countCollectionVectors(t, db); count != 0 {

@@ -9,25 +9,12 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
 )
 
-type CollectionVectorJob struct {
-	Scope  CollectionScope
-	Hit    CollectionLocator
-	Recipe string
-}
-
-// CollectionLocator binds an embedding to one authorized passage.
-type CollectionLocator struct {
-	Row      int64
-	SourceID string
-	Revision int64
-	Selector string
-	Start    int64
-	Length   int64
-	Hash     string
-}
+type CollectionVectorJob = plugin.CollectionVectorJob
+type CollectionLocator = plugin.CollectionHit
 
 func (q *Search) getPendingCollectionEmbeddings(ctx context.Context, scope CollectionScope, recipe string, limit int) (_ []CollectionVectorJob, err error) {
 	if !scope.IsValid() || recipe == "" || limit <= 0 {
@@ -60,7 +47,7 @@ func readCollectionEmbeddings(rows *sql.Rows, scope CollectionScope, recipe stri
 	return pending, rows.Err()
 }
 
-func (job CollectionVectorJob) save(ctx context.Context, db *sql.DB, values []float32) error {
+func saveCollectionEmbedding(ctx context.Context, db *sql.DB, job CollectionVectorJob, values []float32) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -74,11 +61,11 @@ func (job CollectionVectorJob) save(ctx context.Context, db *sql.DB, values []fl
 	}
 	encoded := vector.Pack(vector.QuantizeBytes(vector.Normalize(slices.Clone(values))))
 	return sqlwrite.RunInTransaction(ctx, db, func(tx *sqlwrite.Transaction) error {
-		return job.write(ctx, tx, encoded)
+		return writeCollectionEmbedding(ctx, tx, job, encoded)
 	})
 }
 
-func (job CollectionVectorJob) write(ctx context.Context, tx *sqlwrite.Transaction, encoded []byte) error {
+func writeCollectionEmbedding(ctx context.Context, tx *sqlwrite.Transaction, job CollectionVectorJob, encoded []byte) error {
 	vault, err := getVaultRow(ctx, tx, job.Scope.VaultID)
 	if err != nil {
 		return err

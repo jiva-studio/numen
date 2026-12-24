@@ -72,6 +72,13 @@ type CollectionText struct {
 	Text  string
 }
 
+// CollectionVectorJob binds one passage to the scope and recipe under which it was selected.
+type CollectionVectorJob struct {
+	Scope  CollectionScope
+	Hit    CollectionHit
+	Recipe string
+}
+
 type CollectionVectorQuery struct {
 	Scope         CollectionScope
 	Kind          string

@@ -54,6 +54,9 @@ func (c Config) openWindow(
 	settingsDeps, searchDeps, vaultDeps := buildVaultSearch(c, exec, prefs, res, versions)
 	historyLimits := settingswiring.NewHistoryLimits(settingsDeps, c.HistorySize)
 	searchDeps, vaultDeps = recordHistory(searchDeps, vaultDeps, db, historyLimits)
+	if exec.Runtime.CollectionReader != nil {
+		searchDeps.CollectionReader = exec.Runtime.CollectionReader
+	}
 	trims := newHistoryTrims(c, res, vaultDeps, db, historyLimits)
 	startup.Closers = append(startup.Closers, trims.Stop)
 	licenses, closeLicenses := openLicenseUseCases(install, settingsDeps, vaultDeps)

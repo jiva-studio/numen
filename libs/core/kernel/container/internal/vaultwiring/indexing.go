@@ -35,6 +35,7 @@ type ChunkPolicy struct {
 }
 
 type IndexPlan struct {
+	CollectionReader   embedchunks.CollectionReader
 	ChunkPolicy        ChunkPolicy
 	ShouldRebuildIndex bool
 	VaultReaders       vaultport.VaultReaders
@@ -108,7 +109,13 @@ func SearchEmbed(c IndexPlan, db *Index, source searchsourceport.Source, v domai
 		return embedchunks.Embed{}, err
 	}
 	sources := db.Chunks().Sources()
-	return embedchunks.NewEmbed(c.VaultReaders, sources, sources, store.NewIndexClaim(coreFolder+"/indexing"), c.TextReaders, cmp.Or[searchsourceport.Source](source, none.SearchSource{})), nil
+	embed := embedchunks.NewEmbed(c.VaultReaders, sources, sources, store.NewIndexClaim(coreFolder+"/indexing"), c.TextReaders, cmp.Or[searchsourceport.Source](source, none.SearchSource{}))
+	embed.Collections = c.NewCollectionWorker(db)
+	return embed, nil
+}
+
+func (c IndexPlan) NewCollectionWorker(db *Index) embedchunks.CollectionWorker {
+	return embedchunks.CollectionWorker{Reader: c.CollectionReader, Index: db.Chunks().Collections()}
 }
 
 func IndexTexts(

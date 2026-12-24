@@ -96,6 +96,7 @@ func MountSearch(w *Routes, session Search, searchDeps vaultwiring.TextSearch, l
 		windowsearch.IndexStats{Stats: stats, Source: session.Source.SearchSource},
 	)
 	access := searchwiring.BuildPluginSearch(searchDeps, session.Index, session.Source, status, stats).CreateAccess(runs)
+	access.WakeCollections = w.Plugins.WriteWake
 	lender.Update(func(l *hostendpoint.Lent) { l.Search = access })
 	w.Installation.Mount(editor.NewRoute(windowsearch.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
@@ -220,14 +221,15 @@ func (s Startup) newIndexWorker(
 ) *indexing.Worker {
 	return indexing.NewWorker(indexing.Config{
 		VectorSkips: indexskips.NewVectorSkips(), TextSkips: indexskips.NewTextSkips(),
-		Reading:      getReadVault(searchDeps, vaultDeps, s.DB),
-		Source:       source,
-		VectorCounts: counts,
-		IndexChanged: indexChanged,
-		Events:       events,
-		Quiet:        indexing.QuietPeriod,
-		CreateTimer:  vaultDeps.Clock.StartTimer,
-		Now:          vaultDeps.Clock.Now,
+		Reading:               getReadVault(searchDeps, vaultDeps, s.DB),
+		Source:                source,
+		VectorCounts:          counts,
+		HasPendingCollections: searchDeps.NewCollectionWorker(s.DB).HasPending,
+		IndexChanged:          indexChanged,
+		Events:                events,
+		Quiet:                 indexing.QuietPeriod,
+		CreateTimer:           vaultDeps.Clock.StartTimer,
+		Now:                   vaultDeps.Clock.Now,
 	})
 }
 

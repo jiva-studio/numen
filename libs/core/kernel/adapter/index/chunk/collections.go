@@ -91,7 +91,7 @@ func (c *Collections) GetPendingEmbeddings(ctx context.Context, scope Collection
 
 // SaveEmbedding rechecks the source and active recipe in the write transaction.
 func (c *Collections) SaveEmbedding(ctx context.Context, job CollectionVectorJob, values []float32) error {
-	return job.save(ctx, c.write, values)
+	return saveCollectionEmbedding(ctx, c.write, job, values)
 }
 
 // Verify checks the whole batch against the current index after the owner reads it.

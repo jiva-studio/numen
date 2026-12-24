@@ -70,6 +70,9 @@ func (e *collectionEndpoint) PublishCollectionSource(ctx context.Context, req *c
 	if err := call.search.Collections.PublishCollectionSource(ctx, call.vault.ID, call.pluginID, source); err != nil {
 		return nil, getCollectionError(err)
 	}
+	if call.search.WakeCollections != nil {
+		call.search.WakeCollections(call.vault.ID)
+	}
 	return connect.NewResponse(&v1.PublishCollectionSourceResponse{}), nil
 }
 
