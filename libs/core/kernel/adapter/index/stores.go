@@ -59,9 +59,6 @@ func (s ChunkStore) Files() *chunk.Files { return chunk.NewFiles(s.read) }
 
 func (s ChunkStore) Search() *chunk.Search { return chunk.NewSearch(s.read) }
 
-// Collections reads and writes the passages published by plugins.
-func (s ChunkStore) Collections() *chunk.Collections { return chunk.NewCollections(s.read, s.write) }
-
 // Vectors reads the vectors and the chunks that lack one.
 func (s ChunkStore) Vectors() *chunk.Vectors { return chunk.NewVectors(s.read, s.minimum) }
 

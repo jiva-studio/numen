@@ -18,7 +18,7 @@ import (
 
 // expectedVersion is the schema version of this build. 10 is what the build before the collapse left,
 // and an index of that build is not readable by this one.
-const expectedVersion = 11
+const expectedVersion = 9
 
 type catalogEntry struct{ kind, name, body string }
 
@@ -165,7 +165,7 @@ func TestAnIndexOfTheCurrentBuildIsOpenedAndUsedAsItIs(t *testing.T) {
 func TestAnIndexOfANewerVersionIsRefusedAndLeftUntouched(t *testing.T) {
 	ctx := t.Context()
 
-	for _, version := range []int{expectedVersion + 1, 110} {
+	for _, version := range []int{expectedVersion + 1, 10, 110} {
 		t.Run(fmt.Sprintf("version %d", version), func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "index.db")
 			raw := openRawDB(t, path)
@@ -200,24 +200,6 @@ func TestAnIndexOfANewerVersionIsRefusedAndLeftUntouched(t *testing.T) {
 				t.Error("the index file changed")
 			}
 		})
-	}
-}
-
-func TestTheRetiredVersionTenIsRefused(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "index.db")
-	raw := openRawDB(t, path)
-	if _, err := raw.ExecContext(t.Context(), "PRAGMA user_version = 10"); err != nil {
-		t.Fatal(err)
-	}
-	testsupport.Close(t, raw)
-	before := hashFile(t, path)
-	db, err := Open(t.Context(), path)
-	if err == nil {
-		testsupport.Close(t, db)
-		t.Fatal("the retired schema was opened")
-	}
-	if !strings.Contains(err.Error(), "version 10") || hashFile(t, path) != before {
-		t.Fatalf("version 10: %v", err)
 	}
 }
 

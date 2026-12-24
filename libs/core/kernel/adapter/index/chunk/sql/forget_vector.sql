@@ -6,5 +6,4 @@
 -- here as one whose files were deleted.
 DELETE FROM vectors
 WHERE hash = unhex(?)
-  AND NOT EXISTS (SELECT 1 FROM chunks WHERE hash = ?)
-  AND NOT EXISTS (SELECT 1 FROM plugin_passages WHERE hash = ?1);
+  AND NOT EXISTS (SELECT 1 FROM chunks WHERE hash = ?);
