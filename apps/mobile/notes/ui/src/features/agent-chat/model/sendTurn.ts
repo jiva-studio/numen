@@ -43,6 +43,13 @@ interface AnswerDisplay {
 }
 
 type Archive = ReturnType<typeof useChatArchive>
+type MessageWindow = Archive['opened']['value']
+
+function canShowQuestion(archive: Archive | undefined, inChat: string | null, selected: MessageWindow | undefined) {
+  if (!archive) return false
+  const current = archive.opened.value
+  return inChat === null ? current === selected : current?.chatId === inChat && !current.hasLater
+}
 
 async function readPrevious(
   archive: Archive | undefined,
@@ -134,7 +141,8 @@ export function createTurnSender(
   }) {
     const reply = answered.ok ? answered.value : { text: answered.error }
     const result = withSaveError(reply, saved)
-    if (!archive || archive.opened.value?.chatId === chatId) {
+    const page = archive?.opened.value
+    if (!archive || (page?.chatId === chatId && !page.hasLater)) {
       addTurns(chatId, text, [getReplyTurn(result, answerId, saved)])
     }
     answer.settle(chatId, run, result)
@@ -156,6 +164,7 @@ export function createTurnSender(
     current = chatId
     if (!options.history) addTurns(chatId, text, [{ isMine: true, text }])
     answer.start(chatId, run, inChat === null)
+    const selected = archive?.opened.value
     const prepared = await prepareTurn({ options, chats, archive }, chatId, text, screen)
     const readyAt = clock.now()
     recordTiming('request-ready', startedAt, readyAt)
@@ -168,7 +177,8 @@ export function createTurnSender(
       return
     }
     const { writer, question } = prepared.value
-    if (writer) addTurns(chatId, text, [{ isMine: true, text, messageId: writer.questionId }])
+    if (writer && canShowQuestion(archive, inChat, selected))
+      addTurns(chatId, text, [{ isMine: true, text, messageId: writer.questionId }])
     const measureFirstText = createFirstTextMeasurement(clock, startedAt, readyAt)
     const answered = await ask(question, (turn) => {
       measureFirstText(turn)
