@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_TRAIL, advanceTrail, getTrailBars, type WaveTrail } from './waves'
+import { EMPTY_TRAIL, TALLEST, advanceTrail, getTrailBars, type WaveTrail } from './waves'
 
 const BOX = { width: 200, height: 40 }
 const FRAME = 20
@@ -23,6 +23,21 @@ describe('the waves of a dictation', () => {
     expect(Math.min(...spoken!)).toBeGreaterThan(Math.max(...silent!))
     expect(Math.min(...loud!)).toBeGreaterThan(Math.max(...spoken!))
     expect(Math.max(...loud!)).toBeLessThanOrEqual(BOX.height)
+  })
+
+  it('tell quiet, normal and loud speech apart', () => {
+    const [silent, quiet, normal, loud] = [0, 0.25, 0.5, 0.85].map((level) =>
+      getHeights(hearFor(level, 1000)),
+    )
+    expect(Math.min(...quiet!)).toBeGreaterThan(Math.max(...silent!) * 1.3)
+    expect(Math.min(...normal!)).toBeGreaterThan(Math.max(...quiet!) * 1.3)
+    expect(Math.min(...loud!)).toBeGreaterThan(Math.max(...normal!) * 1.3)
+  })
+
+  it('reach the greatest height at the loudest level', () => {
+    for (const height of getHeights(hearFor(1, 1000))) {
+      expect(height).toBeCloseTo(TALLEST * BOX.height)
+    }
   })
 
   it('start at the right edge and run to the left', () => {

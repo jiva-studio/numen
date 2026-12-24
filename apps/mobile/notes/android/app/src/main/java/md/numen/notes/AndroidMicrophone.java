@@ -20,7 +20,10 @@ final class AndroidMicrophone {
     private static final int CHUNK_MS = 40;
     // One report of the loudness covers this many reads, which makes 12 reports a second.
     private static final int READS_PER_LEVEL = 2;
-    private static final double QUIETEST_DB = -60;
+    // The range of speech into a phone, in decibels below the loudest sound the samples hold. Android asks devices to
+    // record 90 dB SPL at an RMS of 2500, which is -22 dB, so the range is 60 to 90 dB SPL at the microphone.
+    private static final double QUIETEST_SPEECH_DB = -52;
+    private static final double LOUDEST_SPEECH_DB = -22;
     private static final double FULL_SCALE = 32768;
 
     private Capture active;
@@ -194,7 +197,7 @@ final class AndroidMicrophone {
         }
     }
 
-    /** The loudness of the first samples from 0 to 1: 0 at 60 dB below the loudest sound and under it, 1 at the loudest. */
+    /** The loudness of the first samples in the range of speech, from 0 for its quietest to 1 for its loudest. */
     static double getLevel(short[] samples, int count) {
         double sum = 0;
         for (int i = 0; i < count; i++) {
@@ -204,7 +207,8 @@ final class AndroidMicrophone {
             return 0;
         }
         double decibels = 20 * Math.log10(Math.sqrt(sum / count) / FULL_SCALE);
-        return Math.max(0, Math.min(1, 1 - decibels / QUIETEST_DB));
+        double level = (decibels - QUIETEST_SPEECH_DB) / (LOUDEST_SPEECH_DB - QUIETEST_SPEECH_DB);
+        return Math.max(0, Math.min(1, level));
     }
 
     static byte[] encodeSamples(short[] samples, int count) {
