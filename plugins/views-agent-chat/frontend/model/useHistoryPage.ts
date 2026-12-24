@@ -2,7 +2,7 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import type { Conversation } from '../thread'
 import type { MessageFocus, Turn } from '../types'
-import type { ChatOpening } from '../lib/chatTarget'
+import { getChatOpening, type ChatOpening } from '../lib/chatTarget'
 import type { useChatCatalogue } from './useChatCatalogue'
 import { WORDS } from '../words'
 
@@ -75,7 +75,6 @@ function applyOpening(
   state: State,
   conversation: Conversation,
   opening: ChatOpening,
-  isResuming: boolean,
 ) {
   const { page } = opening
   state.isLoading.value = false
@@ -85,8 +84,16 @@ function applyOpening(
   state.title.value = page.chat.title
   state.focus.value = opening.focus
   if (!page.hasLater) state.parentId.value = page.messages.at(-1)?.messageId ?? ''
-  if (isResuming || !conversation.isAnswerPending.value)
-    conversation.turns.value = page.messages.map(readTurn)
+  conversation.turns.value = page.messages.map(readTurn)
+}
+
+function getTarget(opening: ChatOpening) {
+  const { page, focus } = opening
+  const chatId = page.chat.chatId
+  if (!focus) return { chatId }
+  const { messageId, span } = focus
+  if (!span) return { chatId, messageId }
+  return { chatId, messageId, match: { revision: page.chat.sourceRevision, span } }
 }
 
 export function useHistoryPage(
@@ -99,6 +106,7 @@ export function useHistoryPage(
   let request = 0
   let isClosed = false
   let pages: readonly Page[] = []
+  let deferred: ChatOpening | undefined
 
   function show(
     opening: ChatOpening,
@@ -107,8 +115,14 @@ export function useHistoryPage(
   ) {
     if (isClosed || opening.page.chat.chatId !== state.chatId.value) return
     request++
+    if (!isResuming && conversation.isAnswerPending.value) {
+      state.isLoading.value = false
+      deferred = opening
+      return
+    }
+    deferred = undefined
     pages = loaded
-    applyOpening(state, conversation, opening, isResuming)
+    applyOpening(state, conversation, opening)
   }
 
   async function read(query: chathistory.MessageQuery) {
@@ -148,6 +162,19 @@ export function useHistoryPage(
     show({ page, ...(keepFocus ? { focus } : {}) }, false, retained)
   }
 
+  watch(conversation.isAnswerPending, async (pending) => {
+    if (pending || !deferred) return
+    const opening = deferred
+    show(opening)
+    if (!opening.page.messages.some((message) => message.status === 'pending')) return
+    const target = getTarget(opening)
+    const page = await read({
+      chatId: target.chatId,
+      ...(target.messageId ? { messageId: target.messageId } : {}),
+    })
+    const updated = page && getChatOpening(page, target)
+    if (updated) show(updated)
+  })
   watchCatalogue(catalogue, state, conversation, refresh)
   onScopeDispose(() => {
     request++

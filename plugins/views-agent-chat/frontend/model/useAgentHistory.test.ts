@@ -1,6 +1,6 @@
 import { asFailure, asValue } from '@numen/plugin-sdk'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
-import { effectScope, ref } from 'vue'
+import { effectScope, nextTick, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import type { Conversation } from '../thread'
 import { useAgentHistory } from './useAgentHistory'
@@ -164,6 +164,26 @@ describe('archived agent tabs', () => {
     stop()
   })
 
+  it('opens the last selected message after the live reply settles', async () => {
+    const { history, conversation, pending, stop } = createHistory()
+    pending.value = true
+    conversation.turns.value = [{ id: 'live', voice: 'response', text: 'Streaming' }]
+    history.session.show({ page, focus: { messageId: 'reply' } })
+    const earlier = {
+      ...page,
+      hasLater: true,
+      messages: [{ ...page.messages[0]!, messageId: 'earlier' }],
+    }
+    history.session.show({ page: earlier, focus: { messageId: 'earlier' } })
+    expect(conversation.turns.value[0]?.id).toBe('live')
+    pending.value = false
+    await nextTick()
+    expect(conversation.turns.value[0]?.id).toBe('earlier')
+    expect(history.focus.value?.messageId).toBe('earlier')
+    expect(history.pagination.canLoadLater.value).toBe(true)
+    stop()
+  })
+
   it('leaves a denied archive unavailable for dispatch', async () => {
     const { history, api, stop } = createHistory()
     vi.mocked(api.getMessages).mockResolvedValueOnce(
@@ -176,6 +196,63 @@ describe('archived agent tabs', () => {
     expect(history.error.value?.code).toBe('permission_denied')
     expect((await history.session.reserve('Continue')).ok).toBe(false)
     expect(api.turns.beginTurn).not.toHaveBeenCalled()
+    stop()
+  })
+
+  it('resumes an interrupted import without finishing a preceding answer again', async () => {
+    const { api, stop } = createHistory()
+    const saved = {
+      question: '',
+      model: null,
+      turns: [
+        { id: 'a', voice: 'prompt' as const, text: 'First' },
+        { id: 'b', voice: 'response' as const, text: 'Answer' },
+        { id: 'c', voice: 'prompt' as const, text: 'Second' },
+      ],
+    }
+    const finish = vi.mocked(api.turns.finishTurn)
+    finish.mockResolvedValueOnce(asValue(undefined))
+    finish.mockResolvedValueOnce(asFailure({ code: 'unavailable', message: 'Disconnected' }))
+    expect((await importSavedChat(api, chatId, saved)).ok).toBe(false)
+    const [first, second] = vi.mocked(api.turns.beginTurn).mock.calls.map(([start]) => start)
+    vi.mocked(api.turns.beginTurn).mockImplementation(async (start) =>
+      asValue({ ...start, isStarted: false, revision: 3 }),
+    )
+    const read = vi.mocked(api.getMessages)
+    read.mockResolvedValueOnce(
+      asValue({
+        ...page,
+        messages: [
+          {
+            ...page.messages[0]!,
+            messageId: first!.answerId,
+            runId: first!.runId,
+            text: 'Answer',
+            status: 'completed',
+            error: '',
+          },
+        ],
+      }),
+    )
+    read.mockResolvedValueOnce(
+      asValue({
+        ...page,
+        messages: [
+          {
+            ...page.messages[0]!,
+            messageId: second!.answerId,
+            runId: second!.runId,
+            text: '',
+            status: 'pending',
+            error: '',
+            sequence: 0,
+          },
+        ],
+      }),
+    )
+    finish.mockClear()
+    expect((await importSavedChat(api, chatId, saved)).ok).toBe(true)
+    expect(finish).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ runId: second!.runId }))
     stop()
   })
 

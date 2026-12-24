@@ -1,6 +1,7 @@
-import { asValue, type Result } from '@numen/plugin-sdk'
+import { asFailure, asValue, type Result } from '@numen/plugin-sdk'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import type { SavedConversation } from '../lib/saved'
+import { WORDS } from '../words'
 
 type Saved = Result<undefined, chathistory.HistoryError>
 
@@ -51,7 +52,7 @@ export async function importSavedChat(
       model: '',
     })
     if (!receipt.ok) return receipt
-    const finished = await api.turns.finishTurn({
+    const finished = await saveAnswer(api, receipt.value, {
       chatId,
       runId: receipt.value.runId,
       sequence: 1,
@@ -61,5 +62,24 @@ export async function importSavedChat(
     if (!finished.ok) return finished
     parentId = receipt.value.answerId
   }
+  return asValue(undefined)
+}
+
+async function saveAnswer(
+  api: chathistory.ChatHistoryApi,
+  receipt: chathistory.TurnReceipt,
+  output: chathistory.TurnEnd,
+): Promise<Saved> {
+  if (receipt.isStarted) return api.turns.finishTurn(output)
+  const { chatId, answerId, runId } = receipt
+  const page = await api.getMessages({ chatId, messageId: answerId, limit: 1 })
+  if (!page.ok) return page
+  const answer = page.value.messages[0]
+  const conflict = asFailure({ code: 'failed_precondition', message: WORDS.chatUnavailable })
+  if (answer?.messageId !== answerId || answer.runId !== runId || answer.role !== 'assistant')
+    return conflict
+  if (answer.status === 'pending') return api.turns.finishTurn(output)
+  if (answer.text !== output.text || answer.status !== output.status || answer.sequence !== 1)
+    return conflict
   return asValue(undefined)
 }
