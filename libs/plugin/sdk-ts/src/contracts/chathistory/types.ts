@@ -22,19 +22,6 @@ export interface ChatPage {
 }
 
 /** A title match has no message ID and an empty excerpt. */
-export interface ChatHit {
-  readonly chatId: string
-  readonly messageId?: string
-  readonly title: string
-  readonly excerpt: string
-}
-
-export interface ChatSearch {
-  readonly query: string
-  readonly chatId?: string
-}
-
-/** A page around a message, on one side of it, or at the end of the conversation. */
 export type MessageQuery = {
   readonly chatId: string
   readonly limit?: number
@@ -89,16 +76,13 @@ export interface TurnReceipt {
   readonly answerId: string
 }
 
-export interface TurnOutput {
+export interface TurnEnd {
   readonly chatId: string
   readonly runId: string
   readonly sequence: number
   readonly text: string
   readonly agent?: string
   readonly model?: string
-}
-
-export type TurnEnd = TurnOutput & {
   readonly status: TurnOutcome
   readonly error?: string
 }

@@ -17,14 +17,6 @@ func (h *histories) beginTurn(ctx context.Context, req api.BeginTurnRequest) (ap
 	return chatwire.WriteReceipt(receipt), getError(err)
 }
 
-func (h *histories) appendOutput(ctx context.Context, req api.OutputRequest) (struct{}, error) {
-	chat, err := h.getArchive(ctx, req.VaultID)
-	if err != nil {
-		return struct{}{}, err
-	}
-	return struct{}{}, getError(chat.AppendOutput(ctx, chatwire.ReadOutput(req)))
-}
-
 func (h *histories) finishTurn(ctx context.Context, req api.OutputRequest) (struct{}, error) {
 	chat, err := h.getArchive(ctx, req.VaultID)
 	if err != nil {
@@ -49,15 +41,6 @@ func (h *histories) getMessages(ctx context.Context, req api.GetMessagesRequest)
 	}
 	page, err := chat.GetMessages(ctx, chatwire.ReadSelection(req))
 	return chatwire.WritePage(page), getError(err)
-}
-
-func (h *histories) searchChats(ctx context.Context, req api.SearchChatsRequest) (api.SearchChatsResponse, error) {
-	chat, err := h.getArchive(ctx, req.VaultID)
-	if err != nil {
-		return api.SearchChatsResponse{}, err
-	}
-	hits, err := archive.SearchChats(ctx, chat, chatwire.ReadSearch(req))
-	return chatwire.WriteHits(hits), getError(err)
 }
 
 func (h *histories) renameChat(ctx context.Context, req api.RenameChatRequest) (struct{}, error) {
