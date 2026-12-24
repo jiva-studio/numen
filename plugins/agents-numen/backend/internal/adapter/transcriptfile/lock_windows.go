@@ -5,27 +5,20 @@ package transcriptfile
 import (
 	"errors"
 	"os"
-
-	"golang.org/x/sys/windows"
+	"syscall"
+	"unsafe"
 )
 
 func lockVault(path string) (func() error, error) {
-	name, err := windows.UTF16PtrFromString(path)
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, fileMode)
 	if err != nil {
-		return nil, &os.PathError{Op: "open", Path: path, Err: err}
+		return nil, err
 	}
-	handle, err := windows.CreateFile(
-		name, windows.GENERIC_READ|windows.GENERIC_WRITE,
-		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
-		nil, windows.OPEN_ALWAYS, windows.FILE_ATTRIBUTE_NORMAL, 0,
-	)
-	if err != nil {
-		return nil, &os.PathError{Op: "open", Path: path, Err: err}
-	}
-	file := os.NewFile(uintptr(handle), path)
-	var region windows.Overlapped
-	if err := windows.LockFileEx(handle, windows.LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &region); err != nil {
-		return nil, errors.Join(err, file.Close())
+	const exclusive = 0x2
+	var region syscall.Overlapped
+	lock := syscall.NewLazyDLL("kernel32.dll").NewProc("LockFileEx")
+	if result, _, callErr := lock.Call(file.Fd(), exclusive, 0, 1, 0, uintptr(unsafe.Pointer(&region))); result == 0 {
+		return nil, errors.Join(callErr, file.Close())
 	}
 	return file.Close, nil
 }

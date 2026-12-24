@@ -87,7 +87,6 @@ func (f Folder) Forget(key conversation.TranscriptKey) error {
 	})
 }
 
-// The lock survives transcript pruning and covers the generation read, replacement and cleanup.
 func (f Folder) withVaultLock(vaultID string, run func(string) error) (err error) {
 	markers, err := f.getMarkers()
 	if err != nil {
@@ -96,6 +95,7 @@ func (f Folder) withVaultLock(vaultID string, run func(string) error) (err error
 	if err := os.MkdirAll(markers, dirMode); err != nil {
 		return err
 	}
+	// The lock survives transcript pruning and covers generation changes and cleanup.
 	release, err := lockVault(filepath.Join(markers, getDigest(vaultID)+".lock"))
 	if err != nil {
 		return err

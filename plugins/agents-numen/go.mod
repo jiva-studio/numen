@@ -5,7 +5,6 @@ go 1.26.12
 require (
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
 	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0
-	golang.org/x/sys v0.49.0
 )
 
 require (
