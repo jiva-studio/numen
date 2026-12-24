@@ -113,14 +113,14 @@ func (r *Runner) runTask(ctx, runCtx context.Context, program string, call conne
 		Model: call.Options[llm.OptionModel], Reasoning: call.Options[llm.OptionReasoning], ToolsURL: "",
 		Thread: r.threads.get(key), IsKept: key != "",
 	}
-	return runSession(ctx, runCtx, r, key, spec, served, frames)
+	return r.runSession(ctx, runCtx, key, spec, served, frames)
 }
 
-func runSession(ctx, runCtx context.Context, r *Runner, key string, spec Spec, served ServedTools, frames *turn) (*contract.TaskDone, error) {
-	reason, err := r.runTurn(runCtx, spec, served, frames)
+func (r *Runner) runSession(ctx, runCtx context.Context, key string, spec Spec, served ServedTools, frames *turn) (*contract.TaskDone, error) {
+	reason, err := runTurn(runCtx, r, spec, served, frames)
 	if spec.Thread != "" && isThreadGone(runCtx, frames, reason, err) {
 		spec.Thread = ""
-		reason, err = r.runTurn(runCtx, spec, served, frames)
+		reason, err = runTurn(runCtx, r, spec, served, frames)
 	}
 	done, err := endTask(ctx, runCtx, frames, reason, err)
 	if err != nil || frames.thread == "" {
@@ -136,7 +136,7 @@ func isThreadGone(runCtx context.Context, frames *turn, reason string, err error
 		!frames.isSent && !frames.hasInvokedTool.Load()
 }
 
-func (r *Runner) runTurn(ctx context.Context, spec Spec, served ServedTools, frames *turn) (string, error) {
+func runTurn(ctx context.Context, r *Runner, spec Spec, served ServedTools, frames *turn) (string, error) {
 	cmd, err := r.makeTaskCommand(spec, served)
 	if err != nil {
 		return "", connection.NewStopError(connection.ReasonUnavailable)
