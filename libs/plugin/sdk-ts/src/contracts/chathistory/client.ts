@@ -78,6 +78,14 @@ function createContractApi(transport: Transport, isCurrent: () => boolean): Cont
   }
 }
 
+export interface TurnWriter {
+  beginTurn(
+    start: chathistory.TurnStart,
+  ): Promise<Result<chathistory.TurnReceipt, chathistory.HistoryError>>
+  appendOutput(output: chathistory.TurnOutput): Promise<Result<undefined, chathistory.HistoryError>>
+  finishTurn(output: chathistory.TurnEnd): Promise<Result<undefined, chathistory.HistoryError>>
+}
+
 export interface ChatHistoryApi {
   listChats(
     query: chathistory.ChatQuery,
@@ -86,11 +94,7 @@ export interface ChatHistoryApi {
   getMessages(
     query: chathistory.MessageQuery,
   ): Promise<Result<chathistory.MessagePage, chathistory.HistoryError>>
-  beginTurn(
-    start: chathistory.TurnStart,
-  ): Promise<Result<chathistory.TurnReceipt, chathistory.HistoryError>>
-  appendOutput(output: chathistory.TurnOutput): Promise<Result<undefined, chathistory.HistoryError>>
-  finishTurn(output: chathistory.TurnEnd): Promise<Result<undefined, chathistory.HistoryError>>
+  readonly turns: TurnWriter
   renameChat(chatId: string, title: string): Promise<Result<undefined, chathistory.HistoryError>>
   deleteChat(chatId: string): Promise<Result<undefined, chathistory.HistoryError>>
   watchChanges(
@@ -127,7 +131,7 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
         { limit: PAGE_SIZE, ...query, vaultId },
         (value) => readMessagePage(value, query.chatId),
       ),
-    ...createTurnWriter(api, vaultId),
+    turns: createTurnWriter(api, vaultId),
     renameChat: (chatId, title) =>
       acknowledge(
         api.call<ChatRequest & { title: string }, Empty>(
@@ -166,7 +170,7 @@ async function acknowledge(answer: Promise<Reply<Empty>>): Promise<Reply<undefin
 function createTurnWriter(
   api: ContractApi,
   vaultId: string,
-): Pick<ChatHistoryApi, 'beginTurn' | 'appendOutput' | 'finishTurn'> {
+): TurnWriter {
   return {
     beginTurn: (start) =>
       api.call<VaultRequest & chathistory.TurnStart, chathistory.TurnReceipt>(
