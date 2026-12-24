@@ -55,8 +55,8 @@ function isChatHit(value: unknown, chatId: string | undefined): value is ChatHit
     return false
   }
   if (typeof value.title !== 'string' || typeof value.excerpt !== 'string') return false
-  if (value.messageId === undefined) return value.excerpt === ''
-  return isId(value.messageId) && value.excerpt !== '' && [...value.excerpt].length <= 256
+  if ([...value.excerpt].length > 256) return false
+  return value.messageId === undefined || (isId(value.messageId) && value.excerpt !== '')
 }
 
 export function readChatHits(

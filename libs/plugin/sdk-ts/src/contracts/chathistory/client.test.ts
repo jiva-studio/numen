@@ -49,7 +49,7 @@ describe('chat history', () => {
     })
     const { hits } = readFixture('SearchChats') as { hits: readonly ChatHit[] }
     for (const bad of [
-      { ...hits[0], excerpt: 'text without a message' },
+      { ...hits[0], excerpt: '🐾'.repeat(257) },
       { ...hits[1], messageId: 'other' },
       { ...hits[1], excerpt: '🐾'.repeat(257) },
     ]) {
