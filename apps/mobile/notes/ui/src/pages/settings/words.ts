@@ -117,6 +117,8 @@ export const WORDS = {
   billingPeriod: 'Billing period',
   monthly: 'Monthly',
   yearly: 'Yearly',
+  perMonth: 'per month',
+  perYear: 'per year',
   pricePerPeriod: (price: string, isYearly: boolean): string =>
     `${price} / ${isYearly ? 'year' : 'month'}`,
   saveShare: (percent: number): string => `Save ${percent}%`,

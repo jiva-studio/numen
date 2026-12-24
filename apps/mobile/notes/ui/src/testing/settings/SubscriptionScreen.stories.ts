@@ -37,10 +37,10 @@ export const SubscriptionYearly: Story = {
   args: { setup: { subscription: createSubscription('none') }, start: ['subscription', 'plans'] },
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
-    await expect(await canvas.findByText('6,00 € / month')).toBeVisible()
+    await expect(await canvas.findByText('6,00 €')).toBeVisible()
     await userEvent.click(canvas.getByRole('radio', { name: /Yearly/ }))
-    await expect(await canvas.findByText('54,00 € / year')).toBeVisible()
-    await expect(canvas.queryByText('6,00 € / month')).toBeNull()
+    await expect(await canvas.findByText('54,00 €')).toBeVisible()
+    await expect(canvas.queryByText('6,00 €')).toBeNull()
   },
 }
 

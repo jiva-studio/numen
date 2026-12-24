@@ -8,6 +8,7 @@ interface Knobs {
   title: string
   detail: string
   value: string
+  valueDetail: string
   isStatic: boolean
   isMono: boolean
   onOpen?: () => void
@@ -16,14 +17,14 @@ interface Knobs {
 const meta: Meta<Knobs> = {
   title: 'Phone/Value row',
   component: ValueRow,
-  args: { title: 'Watering', detail: '', value: 'Every day', isStatic: false, isMono: false, onOpen: fn() },
+  args: { title: 'Watering', detail: '', value: 'Every day', valueDetail: '', isStatic: false, isMono: false, onOpen: fn() },
   render: (args) => ({
     components: { ValueRow },
     setup: () => ({ args }),
     template: `
       <div style="padding: 1rem; max-inline-size: 24rem">
-        <ValueRow :title="args.title" :detail="args.detail" :value="args.value" :is-static="args.isStatic"
-          :is-mono="args.isMono" @open="args.onOpen?.()" />
+        <ValueRow :title="args.title" :detail="args.detail" :value="args.value"
+          :value-detail="args.valueDetail" :is-static="args.isStatic" :is-mono="args.isMono" @open="args.onOpen?.()" />
       </div>
     `,
   }),
@@ -37,6 +38,15 @@ export const OpensItsValue: Story = {
   play: async ({ args, canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: /Watering/ }))
     await expect(args.onOpen).toHaveBeenCalledOnce()
+  },
+}
+
+/** A value with a quieter line of its own, such as what a price is for. */
+export const TwoLinesAtTheEnd: Story = {
+  args: { title: 'Seed box', detail: '12 kinds, 200 seeds', value: '14,00 €', valueDetail: 'per season' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('14,00 €')).toBeVisible()
+    await expect(within(canvasElement).getByText('per season')).toBeVisible()
   },
 }
 
