@@ -1,9 +1,11 @@
 /**
  * The settings of the plugins the settings screen lists: read by `load`, and the write of a value. A read that answers
- * replaces every value but one whose write still runs. A failed write puts back the value in force, the last one
- * written or else the one read, and says why. `isKnown` is false until the first read answered.
+ * replaces every value but one whose write still runs. The writes of one setting run one at a time, in the order they
+ * were made. When the newest one fails, it puts back the value in force, the last one written or else the one read, and
+ * says why; an earlier one that fails changes nothing. `isKnown` is false until the first read answered.
  */
 import { reactive, ref, shallowRef } from 'vue'
+import type { Result } from '@numen/result'
 import type { PluginSettingsApi } from '../api/pluginSettings'
 import type { DeclaringPlugin, SettingValue } from '../lib/declaredSetting'
 
@@ -12,7 +14,7 @@ export function usePluginSettings(api: PluginSettingsApi) {
   const isKnown = ref(false)
   const changed = reactive<Record<string, SettingValue>>({})
   const confirmedValues = new Map<string, SettingValue>()
-  const running = new Map<string, number>()
+  const newestWrites = new Map<string, Promise<Result<undefined, string>>>()
   const problem = ref('')
 
   async function load(): Promise<void> {
@@ -24,28 +26,33 @@ export function usePluginSettings(api: PluginSettingsApi) {
     plugins.value = read.value
     isKnown.value = true
     for (const name of Object.keys(changed)) {
-      if (!running.has(name)) Reflect.deleteProperty(changed, name)
+      if (!newestWrites.has(name)) Reflect.deleteProperty(changed, name)
     }
     confirmedValues.clear()
   }
 
-  async function runWrite(name: string, value: SettingValue) {
-    running.set(name, (running.get(name) ?? 0) + 1)
-    const answer = await api.write(name, value)
-    const remaining = (running.get(name) ?? 1) - 1
-    if (remaining === 0) running.delete(name)
-    else running.set(name, remaining)
-    return answer
+  async function queueWrite(
+    earlier: Promise<unknown> | undefined,
+    name: string,
+    value: SettingValue,
+  ): Promise<Result<undefined, string>> {
+    if (earlier !== undefined) await earlier
+    return api.write(name, value)
   }
 
   async function write(name: string, value: SettingValue): Promise<void> {
     changed[name] = value
     problem.value = ''
-    const answer = await runWrite(name, value)
+    const current = queueWrite(newestWrites.get(name), name, value)
+    newestWrites.set(name, current)
+    const answer = await current
+    const isNewest = newestWrites.get(name) === current
+    if (isNewest) newestWrites.delete(name)
     if (answer.ok) {
       confirmedValues.set(name, value)
       return
     }
+    if (!isNewest) return
     const inForce = confirmedValues.get(name)
     if (inForce === undefined) Reflect.deleteProperty(changed, name)
     else changed[name] = inForce
