@@ -41,7 +41,10 @@ func clearVault(ctx context.Context, v *Vaults, id string, prepare bool) error {
 		return err
 	}
 	if q != nil {
-		q.isClearing = prepare
+		q.clearStatus = clearNone
+		if prepare {
+			q.clearStatus = clearInProgress
+		}
 		q.setGeneration(0)
 	}
 	a.notify()

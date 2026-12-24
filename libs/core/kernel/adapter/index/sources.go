@@ -136,6 +136,7 @@ func (s queries) GetUnembeddedChunks(ctx context.Context, vaultID domain.VaultID
 		out = append(out, domain.SearchResult{
 			ChunkID:    chunk.FormatID(p.Chunk),
 			Path:       p.Path,
+			Kind:       p.Kind,
 			VersionID:  p.Producer,
 			FileHash:   p.ContentHash,
 			Start:      p.Start,

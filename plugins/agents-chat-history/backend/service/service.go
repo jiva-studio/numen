@@ -15,13 +15,15 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/index"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/policyfile"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
 
 type histories struct {
-	vaults *archive.Vaults
+	vaults    *archive.Vaults
+	retention deviceRetention
 }
 
 // App receives index events for the mounted archive.
@@ -35,6 +37,15 @@ func (a *App) Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
+	directory, err := s.GetDataDir()
+	if err != nil {
+		return err
+	}
+	store := policyfile.New(directory)
+	policy, err := store.Read()
+	if err != nil {
+		return err
+	}
 	client := host.NewStoreClient(endpoint)
 	vaults := archive.NewVaults(func(id string) ports.Records {
 		return records.New(client.With(domain.VaultID(id)))
@@ -43,7 +54,10 @@ func (a *App) Mount(s *server.Server) error {
 	a.vaults = vaults
 	s.SetUpdateConfig(vaults.Configure)
 	vaults.SetIndex(context.Background(), index.New(host.NewCollectionClient(endpoint, "chats")))
-	history := &histories{vaults: vaults}
+	history := &histories{vaults: vaults, retention: deviceRetention{
+		registry: host.NewHost(endpoint).Vaults, store: store, confirmation: new(archive.DeviceConfirmation),
+	}}
+	history.restoreRetention(policy)
 	host.MountStoreOwner(s, api.Service, vaults.PrepareClear, vaults.FinishClear)
 	s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(history.readSources))
 	registry := tools.New()
@@ -58,6 +72,10 @@ func (a *App) Mount(s *server.Server) error {
 	server.Handle(methods, api.MethodGetMessages, history.getMessages)
 	server.Handle(methods, api.MethodRenameChat, history.renameChat)
 	server.Handle(methods, api.MethodDeleteChat, history.deleteChat)
+	server.Handle(methods, api.MethodGetRetention, history.getRetention)
+	server.Handle(methods, api.MethodPreviewRetention, history.getRetentionPreview)
+	server.Handle(methods, api.MethodConfirmRetention, history.confirmRetention)
+	server.Handle(methods, api.MethodRefreshRetention, history.refreshRetention)
 	server.Stream(methods, api.MethodWatchChanges, history.watchChanges)
 	return methods.Err()
 }

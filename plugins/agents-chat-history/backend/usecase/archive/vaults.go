@@ -4,26 +4,33 @@ import (
 	"context"
 	"sync"
 
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
 // Vaults gives all windows of a vault the same write guard and change stream.
 type Vaults struct {
+	mu        sync.Mutex
+	stores    map[string]*Archive
+	open      func(string) ports.Records
+	clock     ports.Clock
+	done      chan struct{}
+	search    SearchPreference
+	index     ports.Index
+	queues    map[string]*publicationQueue
+	stop      func() bool
+	retention *deviceRetention
+}
+
+type deviceRetention struct {
 	mu     sync.Mutex
-	stores map[string]*Archive
-	open   func(string) ports.Records
-	clock  ports.Clock
-	done   chan struct{}
-	search SearchPreference
-	index  ports.Index
-	queues map[string]*publicationQueue
-	stop   func() bool
+	policy *retention.Policy
 }
 
 func NewVaults(open func(string) ports.Records, clock ports.Clock) *Vaults {
 	return &Vaults{mu: sync.Mutex{}, stores: map[string]*Archive{}, open: open, clock: clock, done: make(chan struct{}),
 		search: SearchPreference{IsEnabled: true, Revision: 0}, index: nil, queues: map[string]*publicationQueue{},
-		stop: nil}
+		stop: nil, retention: &deviceRetention{mu: sync.Mutex{}, policy: nil}}
 }
 
 func (v *Vaults) Close() error {
@@ -44,7 +51,7 @@ func stopPublications(v *Vaults) {
 		for _, queue := range v.queues {
 			queue.mu.Lock()
 			queue.isEnabled = false
-			queue.needsClear = false
+			queue.clearStatus = clearNone
 			queue.setGeneration(0)
 			queue.mu.Unlock()
 		}
@@ -52,14 +59,25 @@ func stopPublications(v *Vaults) {
 }
 
 func (v *Vaults) GetArchive(ctx context.Context, id string) *Archive {
+	v.retention.mu.Lock()
+	defer v.retention.mu.Unlock()
+	return getArchive(ctx, v, id, true)
+}
+
+func getArchive(ctx context.Context, v *Vaults, id string, activate bool) *Archive {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.stores[id] == nil {
-		v.stores[id] = New(id, v.open(id), v.clock)
+		v.stores[id] = NewWithRetention(id, v.open(id), v.clock, v.retention.getPolicy())
 		v.stores[id].done = v.done
-		startPublication(ctx, v, v.stores[id])
 	}
-	return v.stores[id]
+	a := v.stores[id]
+	if activate && !a.isOpen {
+		a.isOpen = true
+		startPublication(ctx, v, a)
+		go runExpiry(context.WithoutCancel(ctx), a)
+	}
+	return a
 }
 
 // SetIndex attaches the host collection once, including vaults already opened.
@@ -69,10 +87,14 @@ func (v *Vaults) SetIndex(ctx context.Context, index ports.Index) {
 	if index == nil || v.index != nil || v.isClosed() || ctx.Err() != nil {
 		return
 	}
-	v.stop = context.AfterFunc(ctx, func() { stopPublications(v) })
+	if v.stop == nil {
+		v.stop = context.AfterFunc(ctx, func() { stopPublications(v) })
+	}
 	v.index = index
 	for _, a := range v.stores {
-		startPublication(ctx, v, a)
+		if a.isOpen {
+			startPublication(ctx, v, a)
+		}
 	}
 }
 
@@ -83,7 +105,9 @@ func startPublication(ctx context.Context, v *Vaults, a *Archive) {
 	q := newPublicationQueue(a)
 	q.index = v.index
 	q.isEnabled = v.search.IsEnabled
-	q.needsClear = !v.search.IsEnabled
+	if !v.search.IsEnabled {
+		q.clearStatus = clearPending
+	}
 	v.queues[a.vaultID] = q
 	worker := publicationWorker{queue: q}
 	go worker.run(context.WithoutCancel(ctx), a)

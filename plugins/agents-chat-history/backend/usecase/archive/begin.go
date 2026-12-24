@@ -42,7 +42,7 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 	if !start.isValid() {
 		return Receipt{}, conversation.ErrInvalid
 	}
-	catalog, err := a.records.ReadCatalog(ctx)
+	catalog, err := a.readCatalog(ctx)
 	if err != nil {
 		return Receipt{}, err
 	}

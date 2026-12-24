@@ -44,6 +44,7 @@ func createPolicyWorker(t *testing.T) (*Vaults, publicationWorker, *testIndex) {
 			t.Error(err)
 		}
 	})
+	a.isOpen = true
 	v.stores[a.vaultID] = a
 	v.queues[a.vaultID] = q
 	q.isEnabled = v.search.IsEnabled
@@ -112,6 +113,25 @@ func TestPublicationDisabledDuringSendRevokesReadsAndStopsIndexing(t *testing.T)
 	reconcileOnce(t, worker)
 	if worked, err := worker.reconcile(t.Context()); worked || err != nil || index.opens != 1 || index.clears != 1 {
 		t.Fatalf("disabled worker: %v, %v", worked, err)
+	}
+}
+
+func TestSearchChangesDuringDeletionKeepPublicationBlocked(t *testing.T) {
+	v, worker, index := createPolicyWorker(t)
+	if err := v.PrepareClear(t.Context(), "writing"); err != nil {
+		t.Fatal(err)
+	}
+	v.Configure(map[string]string{"searchEnabled": "false"})
+	v.Configure(map[string]string{"searchEnabled": "true"})
+	if _, err := worker.reconcile(t.Context()); !errors.Is(err, context.Canceled) || index.opens != 0 || index.clears != 0 {
+		t.Fatalf("publication during deletion: %v", err)
+	}
+	if err := v.FinishClear(t.Context(), "writing"); err != nil {
+		t.Fatal(err)
+	}
+	reconcileOnce(t, worker)
+	if index.opens != 1 || index.clears != 0 {
+		t.Fatalf("index after deletion: opens=%d clears=%d", index.opens, index.clears)
 	}
 }
 

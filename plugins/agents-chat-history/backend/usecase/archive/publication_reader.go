@@ -55,7 +55,7 @@ func (v *Vaults) getReadQueue(ctx context.Context, vaultID string) (*publication
 }
 
 func canReadSource(q *publicationQueue) bool {
-	return q.isEnabled && !q.needsClear && !q.isClearing
+	return q.isEnabled && q.clearStatus == clearNone
 }
 
 func (q *publicationQueue) openForRead(ctx context.Context) (uint64, error) {
@@ -94,7 +94,7 @@ func (q *publicationQueue) readSource(ctx context.Context, locator ports.Locator
 	a := q.source
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalog, err := a.records.ReadCatalog(ctx)
+	catalog, err := a.readCatalog(ctx)
 	if err != nil {
 		return ports.SourceText{}, err
 	}

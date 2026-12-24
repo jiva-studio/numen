@@ -11,25 +11,33 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
+type clearStatus uint8
+
+const (
+	clearNone clearStatus = iota
+	clearPending
+	clearInProgress
+)
+
 // The catalog and deleted chat IDs are the durable queue. A generation starts
 // with no acknowledgments, including after a restart or an index rebuild.
 type publicationQueue struct {
-	source     publicationSource
-	index      ports.Index
-	isEnabled  bool
-	isClearing bool
-	needsClear bool
-	mu         sync.Mutex
-	generation uint64
-	changed    chan struct{}
-	cancel     context.CancelFunc
-	accepted   map[string]publicationState
+	source      publicationSource
+	index       ports.Index
+	isEnabled   bool
+	clearStatus clearStatus
+	mu          sync.Mutex
+	generation  uint64
+	changed     chan struct{}
+	cancel      context.CancelFunc
+	accepted    map[string]publicationState
 }
 
 type publicationSource struct {
-	vaultID string
-	records ports.Records
-	mu      *sync.Mutex
+	readCatalog func(context.Context) (conversation.Catalog, error)
+	vaultID     string
+	records     ports.Records
+	mu          *sync.Mutex
 }
 
 type publicationState struct {
@@ -43,8 +51,8 @@ type publicationState struct {
 type publication ports.Publication
 
 func newPublicationQueue(a *Archive) *publicationQueue {
-	source := publicationSource{vaultID: a.vaultID, records: a.records, mu: &a.mu}
-	return &publicationQueue{source: source, index: nil, isEnabled: false, isClearing: false, needsClear: false, mu: sync.Mutex{}, generation: 0,
+	source := publicationSource{vaultID: a.vaultID, records: a.records, mu: &a.mu, readCatalog: a.readCatalog}
+	return &publicationQueue{source: source, index: nil, isEnabled: false, clearStatus: clearNone, mu: sync.Mutex{}, generation: 0,
 		changed: make(chan struct{}), cancel: nil, accepted: nil}
 }
 
@@ -95,7 +103,7 @@ func (q *publicationQueue) start(ctx context.Context) (context.Context, context.
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	ctx, q.cancel = context.WithCancel(ctx)
-	if q.isClearing {
+	if q.clearStatus == clearInProgress {
 		q.cancel()
 	}
 	return ctx, q.cancel
@@ -111,7 +119,7 @@ func (q *publicationQueue) getNext(ctx context.Context) (publication, publicatio
 	a := q.source
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalog, err := a.records.ReadCatalog(ctx)
+	catalog, err := a.readCatalog(ctx)
 	if err != nil {
 		return publication{}, publicationState{}, err
 	}
@@ -162,7 +170,7 @@ func (q *publicationQueue) acknowledge(ctx context.Context, job publication, sta
 	a := q.source
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	catalog, err := a.records.ReadCatalog(ctx)
+	catalog, err := a.readCatalog(ctx)
 	if err != nil {
 		return err
 	}
