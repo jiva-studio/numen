@@ -13,8 +13,6 @@ type librarySelection struct {
 	hasHistory bool
 }
 
-// selectLibrarySources keeps explicitly requested file kinds and supplies a file-only default
-// when chat search is unavailable. The provider receives the original arguments for every other query.
 func selectLibrarySources(call *v1.CallToolRequest, canSearch bool) (librarySelection, *v1.CallToolResponse) {
 	var filter struct {
 		Kinds  []string `json:"kinds"`
