@@ -63,6 +63,9 @@ const PermissionLinkOpen = "link:open"
 // PermissionIndexRead allows reading the search index of a vault: its note titles, the stored vectors of its chunks, and the state of its embedding.
 const PermissionIndexRead = "index:read"
 
+// PermissionChatRead allows the host to consider chat history for an authorized request.
+const PermissionChatRead = "chat:read"
+
 // PermissionSearchPolicy allows reading and setting the floor that a search by meaning applies.
 const PermissionSearchPolicy = "search:policy"
 
@@ -105,6 +108,7 @@ func ListPluginPermissions() []string {
 		PermissionVaultManage,
 		PermissionLinkOpen,
 		PermissionIndexRead,
+		PermissionChatRead,
 		PermissionSearchPolicy,
 		PermissionWindowFocus,
 		PermissionPluginsRead,

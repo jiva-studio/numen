@@ -67,7 +67,8 @@ func (d *VectorIndex) deleteShortVectors(ctx context.Context, length int, recipe
 			return fmt.Errorf("forget the coarse rows of the chunks shorter than %d: %w", length, err)
 		}
 		if _, err := tx.ExecContext(ctx,
-			`DELETE FROM vectors WHERE recipe = ? AND hash IN (SELECT unhex(hash) FROM chunks WHERE parent_id IS NOT NULL AND length < ?)`, recipe, length); err != nil {
+			`DELETE FROM vectors WHERE recipe = ? AND hash IN (SELECT unhex(hash) FROM chunks WHERE parent_id IS NOT NULL AND length < ?)
+			 AND NOT EXISTS (SELECT 1 FROM plugin_passages p WHERE unhex(p.hash) = vectors.hash)`, recipe, length); err != nil {
 			return fmt.Errorf("forget the vectors of the chunks shorter than %d: %w", length, err)
 		}
 		removed, err = coarse.RowsAffected()

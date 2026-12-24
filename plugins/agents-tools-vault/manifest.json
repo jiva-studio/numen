@@ -7,6 +7,6 @@
   "capabilities": ["tools"],
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": { "category": "agents", "icon": "vault" },
-  "permissions": ["vault:read", "vault:write", "vault:manage", "index:read"],
+  "permissions": ["vault:read", "vault:write", "vault:manage", "index:read", "chat:read"],
   "backend": { "entrypoint": "bin/agents-tools-vault" }
 }

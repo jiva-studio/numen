@@ -7,6 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/collectionbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
@@ -68,6 +69,7 @@ type pluginResolver interface {
 
 // pluginRuntime is what runs, finds and addresses the plugins.
 type pluginRuntime struct {
+	CollectionReader *collectionbridge.Reader
 	servicebridge.Starter
 	pluginRetrier
 	Listing   installedPlugins
@@ -165,6 +167,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	}
 	exec := &PluginExecution{
 		Runtime: pluginRuntime{
+			CollectionReader:   &collectionbridge.Reader{Host: management.Activation, Resolver: management.Registry, Settings: management.Settings},
 			Starter:            management.Activation,
 			pluginRetrier:      management.Retry,
 			Listing:            linkedPlugins{installedPlugins: management.Registry, LinkedFiles: management.linkedFiles},

@@ -11,6 +11,7 @@ import (
 // Clock supplies timestamps for changes to the archive.
 type Clock interface {
 	Now() time.Time
+	StartTimer(time.Duration) <-chan time.Time
 }
 
 // Records holds the turns and the catalog of a single vault.

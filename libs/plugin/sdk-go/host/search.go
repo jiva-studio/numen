@@ -231,13 +231,18 @@ const (
 //numen:api
 type SearchResultQuery struct {
 	Query string
+	// CurrentChatID names the chat to exclude before ranking. RunID identifies the active turn.
+	CurrentChatID string
+	RunID         string
+	// IncludeCurrentChat limits the query to settled messages preceding RunID in CurrentChatID.
+	IncludeCurrentChat bool
 	// Limit is the maximum number of search results to return: DefaultSearchedResults when zero, at
 	// most MaxSearchedResults.
 	Limit int
 	// ResultsPerSource is the maximum number of search results of one source:
 	// DefaultSearchedResultsPerSource when zero or less, at most Limit.
 	ResultsPerSource int
-	// Kinds are the kinds of source to search, KindNote or KindFile. Empty means every kind.
+	// Kinds selects notes, files and explicitly requested chat collections. Empty searches files and notes.
 	Kinds []domain.SourceKind
 	// PathPrefix limits the search to the sources whose path starts with it, relative to the vault, in
 	// either Unicode form (NFC or NFD). The index applies it before it truncates the list to Limit. Empty
@@ -245,10 +250,25 @@ type SearchResultQuery struct {
 	PathPrefix string
 }
 
+// CollectionTarget identifies a passage in a plugin-owned collection.
+//
+//numen:api
+type CollectionTarget struct {
+	PluginID   string
+	Collection string
+	SourceID   string
+	Selector   string
+	Revision   uint64
+	At         string
+	Author     string
+}
+
 // SearchResult is a span of source text matching a query.
 //
 //numen:api
 type SearchResult struct {
+	// Collection identifies a result that has no file path.
+	Collection *CollectionTarget
 	// Path is the file the text is read from, relative to the vault.
 	Path string
 	// Text is the text around the hit, at most MaxExcerptBytes bytes of the chunk, and so possibly

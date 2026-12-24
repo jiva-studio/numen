@@ -1,6 +1,7 @@
 package archive
 
 import (
+	"context"
 	"sync"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
@@ -13,29 +14,84 @@ type Vaults struct {
 	open   func(string) ports.Records
 	clock  ports.Clock
 	done   chan struct{}
+	search SearchPreference
+	index  ports.Index
+	queues map[string]*publicationQueue
+	stop   func() bool
 }
 
 func NewVaults(open func(string) ports.Records, clock ports.Clock) *Vaults {
-	return &Vaults{mu: sync.Mutex{}, stores: map[string]*Archive{}, open: open, clock: clock, done: make(chan struct{})}
+	return &Vaults{mu: sync.Mutex{}, stores: map[string]*Archive{}, open: open, clock: clock, done: make(chan struct{}),
+		search: SearchPreference{IsEnabled: true, Revision: 0}, index: nil, queues: map[string]*publicationQueue{},
+		stop: nil}
 }
 
 func (v *Vaults) Close() error {
+	v.stopPublications()
+	return nil
+}
+
+func (v *Vaults) stopPublications() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	select {
 	case <-v.done:
 	default:
+		if v.stop != nil {
+			v.stop()
+		}
 		close(v.done)
+		for _, queue := range v.queues {
+			queue.mu.Lock()
+			queue.setGeneration(0)
+			queue.mu.Unlock()
+		}
 	}
-	return nil
 }
 
-func (v *Vaults) GetArchive(id string) *Archive {
+func (v *Vaults) GetArchive(ctx context.Context, id string) *Archive {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.stores[id] == nil {
 		v.stores[id] = New(id, v.open(id), v.clock)
 		v.stores[id].done = v.done
+		v.startPublication(ctx, v.stores[id])
 	}
 	return v.stores[id]
+}
+
+// SetIndex attaches the host collection once, including vaults already opened.
+func (v *Vaults) SetIndex(ctx context.Context, index ports.Index) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if index == nil || v.index != nil || v.isClosed() || ctx.Err() != nil {
+		return
+	}
+	v.stop = context.AfterFunc(ctx, v.stopPublications)
+	v.index = index
+	for _, a := range v.stores {
+		v.startPublication(ctx, a)
+	}
+}
+
+func (v *Vaults) startPublication(ctx context.Context, a *Archive) {
+	if v.index == nil || v.isClosed() {
+		return
+	}
+	q := newPublicationQueue(a)
+	q.index = v.index
+	q.isEnabled = v.search.IsEnabled
+	q.needsClear = !v.search.IsEnabled
+	v.queues[a.vaultID] = q
+	worker := publicationWorker{queue: q}
+	go worker.run(context.WithoutCancel(ctx), a)
+}
+
+func (v *Vaults) isClosed() bool {
+	select {
+	case <-v.done:
+		return true
+	default:
+		return false
+	}
 }

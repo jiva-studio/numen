@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -34,6 +35,7 @@ type ChunkPolicy struct {
 }
 
 type IndexPlan struct {
+	CollectionReader   embedchunks.CollectionReader
 	ChunkPolicy        ChunkPolicy
 	ShouldRebuildIndex bool
 	VaultReaders       vaultport.VaultReaders
@@ -43,6 +45,7 @@ type IndexPlan struct {
 }
 
 type TextSearch struct {
+	Collections  search.CollectionRanker
 	VaultReaders vaultport.VaultReaders
 	TextReaders  textport.Readers
 	Workers      int
@@ -106,7 +109,13 @@ func SearchEmbed(c IndexPlan, db *Index, source searchsourceport.Source, v domai
 		return embedchunks.Embed{}, err
 	}
 	sources := db.Chunks().Sources()
-	return embedchunks.NewEmbed(c.VaultReaders, sources, sources, store.NewIndexClaim(coreFolder+"/indexing"), c.TextReaders, cmp.Or[searchsourceport.Source](source, none.SearchSource{})), nil
+	embed := embedchunks.NewEmbed(c.VaultReaders, sources, sources, store.NewIndexClaim(coreFolder+"/indexing"), c.TextReaders, cmp.Or[searchsourceport.Source](source, none.SearchSource{}))
+	embed.Collections = c.NewCollectionWorker(db)
+	return embed, nil
+}
+
+func (c IndexPlan) NewCollectionWorker(db *Index) embedchunks.CollectionWorker {
+	return embedchunks.CollectionWorker{Reader: c.CollectionReader, Index: db.Chunks().Collections()}
 }
 
 func IndexTexts(

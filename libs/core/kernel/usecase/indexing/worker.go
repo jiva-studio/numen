@@ -63,16 +63,17 @@ type IndexChangeHandler func(ctx context.Context, v domain.Vault)
 
 // Config is what a worker is made from.
 type Config struct {
-	Reading      ReadWholeVaultOpener
-	Source       searchsourceport.Source
-	VectorCounts GetVectorCounts
-	IndexChanged IndexChangeHandler
-	Events       Events
-	Quiet        time.Duration
-	CreateTimer  func(time.Duration) <-chan time.Time
-	Now          func() time.Time
-	VectorSkips  SkippedVectors
-	TextSkips    SkippedTexts
+	Reading               ReadWholeVaultOpener
+	Source                searchsourceport.Source
+	VectorCounts          GetVectorCounts
+	HasPendingCollections func(context.Context, domain.VaultID, string) (bool, error)
+	IndexChanged          IndexChangeHandler
+	Events                Events
+	Quiet                 time.Duration
+	CreateTimer           func(time.Duration) <-chan time.Time
+	Now                   func() time.Time
+	VectorSkips           SkippedVectors
+	TextSkips             SkippedTexts
 }
 
 // Worker keeps the index of a vault in sync with its content, one pass at a
@@ -83,31 +84,33 @@ type Config struct {
 // not indexed for yet: the change of its description starts the pass that indexes for it. A search source
 // that refuses to index until a time is not asked again before that time, and the pass then resumes by itself.
 type Worker struct {
-	reading      ReadWholeVaultOpener
-	source       searchsourceport.Source
-	vectorCounts GetVectorCounts
-	indexChanged IndexChangeHandler
-	events       Events
-	debounce     time.Duration
-	createTimer  func(time.Duration) <-chan time.Time
-	now          func() time.Time
-	wakes        atomic.Pointer[channelWakes]
-	vectorSkips  SkippedVectors
-	textSkips    SkippedTexts
+	reading               ReadWholeVaultOpener
+	source                searchsourceport.Source
+	vectorCounts          GetVectorCounts
+	hasPendingCollections func(context.Context, domain.VaultID, string) (bool, error)
+	indexChanged          IndexChangeHandler
+	events                Events
+	debounce              time.Duration
+	createTimer           func(time.Duration) <-chan time.Time
+	now                   func() time.Time
+	wakes                 atomic.Pointer[channelWakes]
+	vectorSkips           SkippedVectors
+	textSkips             SkippedTexts
 }
 
 func NewWorker(cfg Config) *Worker {
 	worker := &Worker{
-		reading:      cfg.Reading,
-		source:       cfg.Source,
-		vectorCounts: cfg.VectorCounts,
-		indexChanged: cfg.IndexChanged,
-		events:       cfg.Events,
-		debounce:     cfg.Quiet,
-		createTimer:  cfg.CreateTimer,
-		now:          cfg.Now,
-		vectorSkips:  cfg.VectorSkips,
-		textSkips:    cfg.TextSkips,
+		reading:               cfg.Reading,
+		source:                cfg.Source,
+		vectorCounts:          cfg.VectorCounts,
+		hasPendingCollections: cfg.HasPendingCollections,
+		indexChanged:          cfg.IndexChanged,
+		events:                cfg.Events,
+		debounce:              cfg.Quiet,
+		createTimer:           cfg.CreateTimer,
+		now:                   cfg.Now,
+		vectorSkips:           cfg.VectorSkips,
+		textSkips:             cfg.TextSkips,
 	}
 	worker.wakes.Store(newChannelWakes())
 	return worker
