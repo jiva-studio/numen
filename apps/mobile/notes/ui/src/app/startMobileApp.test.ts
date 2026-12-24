@@ -271,14 +271,6 @@ describe('startMobileApp', () => {
     expect(phone.loading.tabFailure.value).toContain('404')
   })
 
-  it('ends the loading when the settings of the plugins cannot be read', async () => {
-    answerCore({ GetSettings: () => new Response('', { status: 500 }) })
-
-    const { phone } = await startMobileApp()
-
-    await vi.waitFor(() => expect(phone.loading.isLoading.value).toBe(false))
-  })
-
   it('says until when the monthly limit is reached, from the health of Numen Compute', async () => {
     answerCore({
       Call: LIMITED_CALL,

@@ -29,7 +29,7 @@ import {
 } from '@numen/plugin-host'
 import { createNamedIcon, reportFailure, runInBackground } from '@numen/ui'
 import type { PluginSettingValues } from '@/entities/plugin-settings'
-import { createPluginLoading } from './createPluginLoading'
+import { createPluginLoading } from '@/features/plugin-loading'
 
 /** The window target of the phone; a plugin runs here only when its manifest lists it. */
 const PHONE_TARGET = 'mobile.notes'

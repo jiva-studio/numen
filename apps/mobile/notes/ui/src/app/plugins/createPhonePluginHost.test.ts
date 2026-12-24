@@ -15,6 +15,7 @@ import {
   type PluginContext,
   type VaultChangeEvent,
 } from '@numen/plugin-host'
+import { asFailure } from '@numen/result'
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
 import { createPluginSettingsApi, createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
@@ -22,6 +23,7 @@ import { createMobileClients, createSettingsClients } from '@/shared/api/clients
 import { createPhonePluginHost } from './createPhonePluginHost'
 import { createPhoneWorkspace } from './createPhoneWorkspace'
 import { startPhonePlugins } from './startPhonePlugins'
+import { startShippedPlugins } from './startShippedPlugins'
 
 const PLEX_PLUGIN = 'org.example.plex'
 
@@ -207,6 +209,14 @@ describe('a plugin frontend on the phone', () => {
 
     phone.loading.status.state.starting.value = new Set([PLEX_PLUGIN])
     expect(phone.loading.isLoading.value).toBe(true)
+  })
+
+  it('ends the loading when the settings of the plugins cannot be read', async () => {
+    const { phone, settings } = await startPlex()
+
+    await startShippedPlugins(phone, { ...settings.api, read: async () => asFailure('the core is gone') })
+
+    expect(phone.loading.isLoading.value).toBe(false)
   })
 
   it('takes the plex away when its plugin is switched off, and is then not loading', async () => {
