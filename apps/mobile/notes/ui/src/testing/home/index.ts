@@ -59,11 +59,6 @@ const LINK_CODE: PhoneLink = {
   reason: undefined,
 }
 
-/**
- * The phone already has its identity, as the vault in Numen Sync implies, with its backup by default; making,
- * restoring or backing up one, listing or revoking devices, or deleting the identity, is refused. Linking a new device
- * shows the QR code of the phone and waits for the other device.
- */
 const createIdentity = (isBackedUp: boolean): IdentityApi => ({
   getIdentity: () =>
     Promise.resolve(
