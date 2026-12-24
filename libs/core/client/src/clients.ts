@@ -132,5 +132,8 @@ export type HistoryClient = Pick<
   'listChanges' | 'restoreChange' | 'undoRun'
 >
 
-/** The call of SearchService the statistics of the search index are read through. */
-export type IndexStatsClient = Pick<Client<typeof SearchService>, 'getIndexStats'>
+/** The search calls available to the plugin host. */
+export type IndexStatsClient = Pick<
+  Client<typeof SearchService>,
+  'getIndexStats' | 'searchNames' | 'searchText'
+>

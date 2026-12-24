@@ -51,6 +51,9 @@ message SearchNamesRequest {
   // The id CancelSearch names this call by, chosen by the client and unique
   // among its calls. Empty when the call cannot be cancelled.
   string search_id = 3;
+
+  // Empty selects the ordinary vault names.
+  repeated string kinds = 4;
 }
 
 message SearchNamesResponse {
@@ -78,6 +81,17 @@ message NameMatch {
   // The kind of tab the note opens in, chosen as FileKind.tab_kind is. Empty
   // where none holds.
   string tab_kind = 5;
+
+  // A plugin name identifies its source without a note.
+  PluginSearchTarget target = 6;
+  string title = 7;
+}
+
+message PluginSearchTarget {
+  string plugin_id = 1;
+  string collection = 2;
+  string group_id = 3;
+  string source_id = 4;
 }
 
 // SearchMode is how a search is asked. Each mode is an order of its own, and a
@@ -112,7 +126,7 @@ message SearchTextRequest {
   // among its calls. Empty when the call cannot be cancelled.
   string search_id = 4;
 
-  // The kinds of source to search, "note" or "file". Empty means every kind.
+  // Empty selects ordinary vault sources.
   repeated string kinds = 5;
 
   // Limits the search to the sources whose path starts with it, relative to the
@@ -123,6 +137,9 @@ message SearchTextRequest {
   // Maximum search results of one source. Zero or less takes the endpoint default;
   // above the limit means the limit.
   int32 results_per_source = 7;
+
+  // Restrict plugin results to one group.
+  string group_id = 8;
 }
 
 message CancelSearchRequest {
@@ -194,6 +211,8 @@ message SearchResult {
   // The result is a whole file: byte_range is absent and text is the start of the file. Set by
   // HostSearchRunService.GetSearch.
   bool is_whole_file = 19;
+
+  PluginSearchTarget target = 20;
 }
 
 message GetIndexStatsRequest {}

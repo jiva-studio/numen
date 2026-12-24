@@ -1,12 +1,74 @@
 /**
  * The search index of the vault a window shows, read by plugins over SearchService.
  */
-import { WIRE_ERROR_CODE, type IndexStatsClient } from '@numen/core-client'
-import type { SearchHost } from '@numen/plugin-sdk'
+import { SEARCH_MODE, WIRE_ERROR_CODE, type IndexStatsClient } from '@numen/core-client'
+import type { SearchHit, SearchHost } from '@numen/plugin-sdk'
 import { asFailure, asValue } from '@numen/result'
+
+const modes = {
+  words: SEARCH_MODE.WORDS,
+  meaning: SEARCH_MODE.MEANING,
+  hybrid: SEARCH_MODE.HYBRID,
+}
+
+function readHit(
+  target: SearchHit['target'],
+  title: string,
+  text: string,
+  ranges: SearchHit['matchRanges'],
+): SearchHit {
+  return {
+    target: {
+      pluginId: target.pluginId,
+      collection: target.collection,
+      groupId: target.groupId,
+      sourceId: target.sourceId,
+    },
+    title,
+    text,
+    matchRanges: ranges.map(({ start, end }) => ({ start, end })),
+  }
+}
+
+function readError(error: unknown) {
+  return asFailure({
+    error: 'searchFailed',
+    message: error instanceof Error ? error.message : String(error),
+  })
+}
 
 /** The search index a plugin reads, over the client of the window. */
 export const createPluginSearch = (client: IndexStatsClient): SearchHost => ({
+  searchNames: async ({ query, kinds, limit }) => {
+    try {
+      const answer = await client.searchNames({ query, kinds: [...kinds], limit })
+      return asValue(
+        answer.matches.flatMap(({ target, title, ranges }) =>
+          target ? [readHit(target, title, title, ranges)] : [],
+        ),
+      )
+    } catch (error) {
+      return readError(error)
+    }
+  },
+  searchText: async ({ query, kinds, limit, mode, groupId }) => {
+    try {
+      const answer = await client.searchText({
+        query,
+        kinds: [...kinds],
+        limit,
+        mode: modes[mode],
+        groupId: groupId ?? '',
+      })
+      return asValue(
+        answer.results.flatMap(({ target, title, text, matchRanges }) =>
+          target ? [readHit(target, title, text, matchRanges)] : [],
+        ),
+      )
+    } catch (error) {
+      return readError(error)
+    }
+  },
   getIndexStats: async () => {
     const answer = await client.getIndexStats({})
     switch (answer.error) {
