@@ -134,7 +134,8 @@ export function useTextSearch({ search, query, scope, timer, onFailure }: TextSe
   }
   onScopeDispose(stop)
 
-  return { ...useVisibleHits(found, wordsTyped, source, empty), askAgain }
+  const { excerpts, collections, isPending } = useVisibleHits(found, wordsTyped, source, empty)
+  return { excerpts, collections, isPending, askAgain }
 }
 
 function useVisibleHits(

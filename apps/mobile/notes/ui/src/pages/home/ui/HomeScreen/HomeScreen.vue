@@ -23,6 +23,7 @@ import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeViews from '../HomeViews/HomeViews.vue'
 import NotePage from '../NotePage/NotePage.vue'
 import type { HomeScreenProps } from './HomeScreen.types'
+import { useNotesView } from './useNotesView'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<HomeScreenProps>(), { chats: () => [] })
@@ -64,18 +65,7 @@ const newNote = useNewNote({
   onFocus: (path) => emit('focus', path),
   onFailure: notice.show,
 })
-const notesView = computed(() => ({
-  files: items.files.value,
-  isListing: items.isListing.value,
-  recent: recent.recent.value,
-  fresh: recent.fresh.value,
-  query: search.query.value,
-  textHits: search.textSearch.value.hits,
-  groups: search.textSearch.value.groups,
-  isSearchPending: search.textSearch.value.isPending,
-  downloading: items.downloading.value,
-  newTitle: newNote.title.value,
-}))
+const notesView = useNotesView(items, recent, search, newNote)
 const { talk, ...agentTalk } = useAgentTalk({
   agent: props.agent,
   timer: props.device.timer,
