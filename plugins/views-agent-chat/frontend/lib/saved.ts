@@ -1,7 +1,6 @@
 /**
- * What an agent tab saves across restarts: the question being written, the turns that settled, and the
- * connection and the model the conversation chose. The agent itself does not keep the conversation, so
- * the turns are shown and a new question starts a new conversation with the agent.
+ * An archived tab saves a chat identity, the draft and the selected model.
+ * Old tabs carry the visible turns used for their first import.
  */
 import type { JsonValue } from '@numen/plugin-sdk'
 import type { Turn, Voice } from '../types'
@@ -22,6 +21,8 @@ export type SavedModel = {
 
 /** What an agent tab saves. `model` is null for a conversation that chose none. */
 export type SavedConversation = {
+  readonly chatId?: string
+  readonly isArchived?: boolean
   readonly question: string
   readonly turns: readonly SavedTurn[]
   readonly model: SavedModel | null
@@ -69,6 +70,7 @@ export const parseSavedConversation = (saved: JsonValue | undefined): SavedConve
   const turns = value['turns']
   const question = value['question']
   return {
+    ...(typeof value['chatId'] === 'string' ? { chatId: value['chatId'], isArchived: value['isArchived'] === true } : {}),
     question: typeof question === 'string' ? question : '',
     turns: Array.isArray(turns) ? turns.filter(isSavedTurn) : [],
     model: parseSavedModel(value['model']),

@@ -13,6 +13,8 @@ import { useAgentConversation } from './model/useAgentConversation'
 import { createSettingsOpener } from './model/settings'
 import { createAgentList, useAgentChoice } from './model/agents'
 import { WORDS } from './words'
+import { createChatHistoryApi } from './api/history'
+import type { AgentTabState } from './model/useAgentConversation'
 
 export { AgentTab }
 export { AGENT, createAgentKind } from './model/kind'
@@ -45,22 +47,38 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   const hasChangeSignal = connections.onChange !== undefined
   connections.onChange?.(reloadAgents)
   if (hasChangeSignal) reloadAgents()
+  const getVaultId = () => host.vault.vaults?.getState().current?.id ?? ''
+  const history = getVaultId() && host.tabs.open
+    ? {
+        api: createChatHistoryApi(getVaultId),
+        open: (path: string) => host.tabs.open?.(AGENT, path),
+        close: (id: string) => host.tabs.close(id),
+      }
+    : undefined
   const agentKind = createAgentKind(
     {
       workspace,
       relations,
       openSettings: createSettingsOpener(plugin, host.ui),
+      ...(history ? { history } : {}),
+      reportChatError: (message) => host.ui.notices.show(message, 'error'),
     },
     (deps) => {
       if (!hasChangeSignal) reloadAgents()
       const choice = useAgentChoice(connections, agents)
+      let state: AgentTabState
       const conversation = useConversation({
         connections,
         words: WORDS,
-        conversation: `conversation:${crypto.randomUUID()}`,
+        conversation: deps.history?.chatId ?? `conversation:${crypto.randomUUID()}`,
+        ...(deps.history ? {
+          vault: getVaultId(),
+          reserve: (question: string) => state.history!.reserve(question),
+        } : {}),
         getPreferredRow: choice.getPreferredRow,
       })
-      return useAgentConversation(conversation, deps, choice)
+      state = useAgentConversation(conversation, deps, choice)
+      return state
     },
     AgentTab,
   )

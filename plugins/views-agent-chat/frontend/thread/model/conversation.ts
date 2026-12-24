@@ -15,14 +15,16 @@ import type {
   ConnectionPreferredRow,
   Result,
 } from '@numen/plugin-sdk'
-import { acp } from '@numen/plugin-sdk/contracts'
+import { acp, type chathistory } from '@numen/plugin-sdk/contracts'
 import { createAnswer, type Answer } from './answer'
+import type { ChatRun } from './chatRun'
 import { createWorkLine, type WorkLine } from './work'
 import type { PlanItem, PlanStatus, Turn } from '../../types'
 import type { ConversationStrings } from './conversationStrings'
 
 /** The key of the tool context that names the run of one question, which the core records the writes under. */
 const RUN_CONTEXT = 'app/run'
+const CHAT_CONTEXT = 'app/chatId'
 
 /** getSourcePath returns the file the line of a turn works on, null where it works on none. */
 export interface Conversation {
@@ -46,6 +48,7 @@ export interface ConversationOptions {
   readonly vault?: string | undefined
   readonly paint?: Paint | undefined
   readonly getPreferredRow?: (() => ConnectionPreferredRow | undefined) | undefined
+  readonly reserve?: (question: string) => Promise<Result<ChatRun, chathistory.HistoryError>>
 }
 
 /**
@@ -60,47 +63,87 @@ export function useConversation(options: ConversationOptions): Conversation {
 
   const ask = async (question: string) => {
     if (!question || isAnswerPending.value) return
-    put({ id: nextId(), voice: 'prompt', text: question })
-
+    const promptId = options.reserve ? undefined : nextId()
     const work = createWorkLine(
       { put, drop, paths, waitWords: words.thinking, createId: nextId },
       nextId(),
     )
-    work.setWaiting(true)
     const flight = startFlight(work.clear)
-    const answer = createAnswer({ put, drop, createId: nextId }, paint)
-    const plan = createPlanTurn(put, nextId)
-
+    const preferred = readPreferredRow(options.getPreferredRow)
     try {
+      let run: ChatRun | undefined
+      if (options.reserve) {
+        const reserved = await options.reserve(question)
+        if (!reserved.ok) throw new Error(reserved.error.message)
+        run = reserved.value
+      }
+      put({ id: run?.questionId ?? promptId ?? nextId(), voice: 'prompt', text: question })
+      work.setWaiting(true)
+      await sendQuestion(question, flight, work, preferred, run)
+    } finally {
+      endFlight(flight)
+    }
+  }
+
+  async function sendQuestion(
+    question: string,
+    flight: AbortController,
+    work: WorkLine,
+    preferred: { preferred?: ConnectionPreferredRow },
+    run: ChatRun | undefined,
+  ) {
+    let answerId = run?.answerId
+    const createId = () => {
+      const id = answerId ?? nextId()
+      answerId = undefined
+      return id
+    }
+    const answer = createAnswer({ put, drop, createId }, paint)
+    const plan = createPlanTurn(put, nextId)
+    let failure = ''
+    let isStopped = false
+    try {
+      if (flight.signal.aborted) return
       const frames = acp.runTask(
         connections,
         {
           prompt: question,
-          conversation,
-          toolContext: { ...options.toolContext, [RUN_CONTEXT]: crypto.randomUUID() },
+          conversation: run?.chatId ?? conversation,
+          toolContext: {
+            ...options.toolContext,
+            ...(run ? { [CHAT_CONTEXT]: run.chatId } : {}),
+            [RUN_CONTEXT]: run?.runId ?? crypto.randomUUID(),
+          },
           vaultId: options.vault ?? '',
         },
         {
           signal: flight.signal,
           priority: 'interactive',
-          ...readPreferredRow(options.getPreferredRow),
+          ...preferred,
         },
       )
-      const end = await readFrames(frames, flight.signal, { answer, work, plan })
+      const end = await readFrames(frames, flight.signal, { answer, work, plan, run })
+      isStopped = end?.ok === false && end.error.error === 'canceled'
+      if (end?.ok) isStopped = end.value.stopReason === acp.StopReason.CANCELED
 
       work.clear()
       plan.settle()
-      if (end && !flight.signal.aborted) settleTurn({ answer, end, words }, put, nextId)
+      if (end && !flight.signal.aborted) failure = settleTurn({ answer, end, words }, put, createId)
       else answer.settle()
     } catch {
       work.clear()
       plan.settle()
       answer.settle()
       if (!flight.signal.aborted) {
-        put({ id: nextId(), voice: 'response', text: words.unreachable, state: 'failed' })
+        failure = words.unreachable
+        put({ id: createId(), voice: 'response', text: failure, state: 'failed' })
       }
     } finally {
-      endFlight(flight)
+      if (run) {
+        const status = flight.signal.aborted || isStopped ? 'stopped' : failure ? 'failed' : 'completed'
+        const result = await run.finish(status, status === 'failed' ? failure : '')
+        if (!result.ok) put({ id: nextId(), voice: 'response', text: result.error.message, state: 'failed' })
+      }
     }
   }
 
@@ -160,7 +203,7 @@ function settleTurn(options: SettleTurnOptions, put: (turn: Turn) => void, nextI
   if (!end.ok) {
     if (end.error.error === 'canceled') {
       answer.settle()
-      return
+      return ''
     }
     if (end.error.error === 'noConnection') {
       answer.settle()
@@ -171,10 +214,10 @@ function settleTurn(options: SettleTurnOptions, put: (turn: Turn) => void, nextI
         state: 'failed',
         offersSettings: true,
       })
-      return
+      return words.noAgentMessage
     }
     putFailure(answer, end.error.message, put, nextId)
-    return
+    return end.error.message
   }
 
   const reason = end.value.stopReason
@@ -183,11 +226,12 @@ function settleTurn(options: SettleTurnOptions, put: (turn: Turn) => void, nextI
   answer.settle()
   if (sentence) {
     put({ id: nextId(), voice: 'response', text: sentence, state: 'failed' })
-    return
+    return sentence
   }
   if (!hasContent && reason !== acp.StopReason.CANCELED) {
     put({ id: nextId(), voice: 'response', text: words.nothing })
   }
+  return ''
 }
 
 function useConversationTurns() {
@@ -280,6 +324,7 @@ function createPlanTurn(put: (turn: Turn) => void, nextId: () => string): PlanTu
 }
 
 interface FrameContext {
+  readonly run: ChatRun | undefined
   readonly answer: Answer
   readonly work: WorkLine
   readonly plan: PlanTurn
@@ -307,6 +352,7 @@ function applyMessageChunk(text: string, context: FrameContext): void {
   endCalls(context)
   work.setWaiting(false)
   answer.say(text)
+  context.run?.append(text)
 }
 
 function applyThought(context: FrameContext): void {
@@ -364,6 +410,7 @@ function applyFrame(frame: acp.TaskFrame, context: FrameContext): void {
 }
 
 interface FrameRunner {
+  readonly run: ChatRun | undefined
   readonly answer: Answer
   readonly work: WorkLine
   readonly plan: PlanTurn

@@ -15,6 +15,8 @@ import type { TextLink } from '@numen/plugin-sdk'
 import type { AgentTabDeps } from '../types'
 import type { SavedConversation, SavedModel } from '../lib/saved'
 import type { AgentChoice } from './agents'
+import { WORDS } from '../words'
+import { useAgentHistory } from './useAgentHistory'
 
 export type { AgentTabDeps } from '../types'
 
@@ -44,8 +46,11 @@ function createConversationLinkFollower(
   getResolved: (href: string) => string | undefined,
 ) {
   return (turn: Turn, href: string, press: MouseEvent) => {
-    if (chataddress.parse(href).kind !== 'other') {
+    const target = chataddress.parse(href)
+    if (target.kind !== 'other') {
       press.preventDefault()
+      if (target.kind === 'chat' && deps.openChat) deps.openChat(target)
+      else deps.reportChatError?.(WORDS.chatUnavailable)
       return
     }
     const here = parseLinkTarget(href)
@@ -174,6 +179,7 @@ export function useAgentConversation(
 ) {
   const userQuestion = ref('')
   const addresses = useConversationAddresses(conversation, deps)
+  const history = deps.history ? useAgentHistory(deps.history, conversation, agents) : undefined
 
   const setQuestion = (text: string) => {
     userQuestion.value = text
@@ -213,6 +219,7 @@ export function useAgentConversation(
 
   return {
     conversation,
+    ...(history ? { history } : {}),
     addresses,
     agents,
     openSettings: deps.openSettings,
