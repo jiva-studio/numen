@@ -1,6 +1,6 @@
 /** What did not work, told in a toast near the top of the phone, above every page and sheet. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import { getButton, openNote, openView } from '@/testing/home'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
@@ -81,5 +81,24 @@ export const AnEndedSubscription: Story = {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull())
     await expect(body.getByTestId('error')).toHaveTextContent('Subscription ended')
+  },
+}
+
+/** A swipe up puts the toast away and leaves the list of vaults under it open. */
+export const AToastSwipedAway: Story = {
+  parameters: { trouble: { health: [], subscription: 'readOnly' } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
+    const body = getBody(canvasElement)
+    await body.findByRole('dialog', { name: 'Vaults' })
+    await expectToast(canvasElement, 'Subscription ended', 'Changes stay on this device')
+    const title = within(body.getByTestId('error')).getByText('Subscription ended')
+
+    await fireEvent.pointerDown(title, { clientX: 200, clientY: 80, pointerType: 'touch' })
+    await fireEvent.pointerUp(title, { clientX: 200, clientY: 30, pointerType: 'touch' })
+    await fireEvent.click(title)
+
+    await waitFor(() => expect(body.getByTestId('error')).toBeEmptyDOMElement())
+    await expect(body.getByRole('dialog', { name: 'Vaults' })).toBeVisible()
   },
 }
