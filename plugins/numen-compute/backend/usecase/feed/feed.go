@@ -224,20 +224,24 @@ func (u update) startPendingRuns(ctx context.Context) error {
 	return writePendingFiles(ctx, u.vault, u.recordings.pending)
 }
 
+func (u update) checkStart(ctx context.Context, path string) (needsStart, isEnded bool, err error) {
+	retry, ok := u.recordings.started[path]
+	if !ok {
+		return true, false, nil
+	}
+	isRunning, err := u.runs.IsRunning(ctx, u.id, path)
+	if err != nil || isRunning {
+		return false, false, err
+	}
+	delete(u.recordings.started, path)
+	needsStart = retry.Load()
+	return needsStart, !needsStart, nil
+}
+
 func (u update) startRecording(ctx context.Context, path string) (bool, error) {
-	if retry, ok := u.recordings.started[path]; ok {
-		isRunning, err := u.runs.IsRunning(ctx, u.id, path)
-		if err != nil {
-			// gomutants:disable-next-line RETURN_TRUE reason="the one caller returns the error before it reads whether the run ended"
-			return false, err
-		}
-		if isRunning {
-			return false, nil
-		}
-		delete(u.recordings.started, path)
-		if !retry.Load() {
-			return true, nil
-		}
+	needsStart, isEnded, err := u.checkStart(ctx, path)
+	if err != nil || !needsStart {
+		return isEnded, err
 	}
 	retry := &atomic.Bool{}
 	state, err := u.runs.Start(ctx, u.id, path, func() { retry.Store(true) })

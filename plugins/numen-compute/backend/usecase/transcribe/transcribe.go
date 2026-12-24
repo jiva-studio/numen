@@ -177,29 +177,32 @@ func (t *Transcriber) startWithVersionCheck(ctx context.Context, vault domain.Va
 		return out, nil
 	}
 	// Listing versions can read the entire recording on a cache miss.
-	var check versionCheck
-	if t.runs.reserveCheck() {
-		defer t.runs.releaseCheck()
-		checkCtx, cancel := t.runs.cancelOnClose(ctx)
-		defer cancel()
-		version, isDone, err := t.findDoneVersion(checkCtx, vault, path)
-		if err != nil {
-			return Outcome{}, err
-		}
-		if isDone {
-			out.State, out.Version = StateDone, version
-			return out, nil
-		}
-	} else {
-		check = func(ctx context.Context) (bool, error) {
+	if !t.runs.reserveCheck() {
+		check := func(ctx context.Context) (bool, error) {
 			_, isDone, err := t.findDoneVersion(ctx, vault, path)
 			if err != nil && retry != nil {
 				retry()
 			}
 			return isDone, err
 		}
+		return t.startTask(ctx, vault, out, isUserStarted, check)
 	}
-	isStarted, err := t.start(ctx, vault, path, isUserStarted, check)
+	defer t.runs.releaseCheck()
+	checkCtx, cancel := t.runs.cancelOnClose(ctx)
+	defer cancel()
+	version, isDone, err := t.findDoneVersion(checkCtx, vault, path)
+	if err != nil {
+		return Outcome{}, err
+	}
+	if isDone {
+		out.State, out.Version = StateDone, version
+		return out, nil
+	}
+	return t.startTask(ctx, vault, out, isUserStarted, nil)
+}
+
+func (t *Transcriber) startTask(ctx context.Context, vault domain.VaultID, out Outcome, isUserStarted bool, check versionCheck) (Outcome, error) {
+	isStarted, err := t.start(ctx, vault, out.Path, isUserStarted, check)
 	if err != nil {
 		return Outcome{}, err
 	}
