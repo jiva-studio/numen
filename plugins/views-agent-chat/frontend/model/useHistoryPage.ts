@@ -71,11 +71,7 @@ function watchCatalogue(
   })
 }
 
-function applyOpening(
-  state: State,
-  conversation: Conversation,
-  opening: ChatOpening,
-) {
+function applyOpening(state: State, conversation: Conversation, opening: ChatOpening) {
   const { page } = opening
   state.isLoading.value = false
   state.error.value = undefined
