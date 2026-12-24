@@ -79,10 +79,8 @@ func (p HistoryPolicy) CanReturn(ticket HistoryTicket, recipient HistoryScope) b
 
 func (p HistoryPolicy) canUse(scope HistoryScope, use HistoryUse) bool {
 	switch scope.Channel {
-	case HistoryWindow:
-		return scope.isHost() && (use == HistoryList || use == HistoryOpen || use == HistoryFind)
-	case HistoryIndex:
-		return scope.isHost() && p.IsSearchEnabled && use == HistoryIndexText
+	case HistoryWindow, HistoryIndex:
+		return p.canUseHost(scope, use)
 	case HistoryAgent:
 		return scope.hasConnection() && (use == HistoryList || p.canReadIndexed(use))
 	case HistoryMCP:
@@ -92,6 +90,16 @@ func (p HistoryPolicy) canUse(scope HistoryScope, use HistoryUse) bool {
 	default:
 		return false
 	}
+}
+
+func (p HistoryPolicy) canUseHost(scope HistoryScope, use HistoryUse) bool {
+	if !scope.isHost() {
+		return false
+	}
+	if scope.Channel == HistoryIndex {
+		return p.IsSearchEnabled && use == HistoryIndexText
+	}
+	return use == HistoryList || use == HistoryOpen || use == HistoryFind
 }
 
 func (p HistoryPolicy) canReadIndexed(use HistoryUse) bool {
