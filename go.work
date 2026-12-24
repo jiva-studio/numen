@@ -61,7 +61,6 @@ use (
 	./tools/plugin-registry/gosource
 	./tools/plugin-registry/licenses
 	./tools/syncaccount
-	./tools/vm-runners/listener
 )
 
 replace (

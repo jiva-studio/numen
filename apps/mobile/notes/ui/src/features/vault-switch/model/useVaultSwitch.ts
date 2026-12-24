@@ -8,7 +8,7 @@ import { useVaultListing } from './useVaultListing'
 
 /**
  * The vaults of the phone and the synced vaults of the identity that are not on the phone yet, which `load` lists,
- * and `isLinked`: whether the phone has an identity, so Numen Sync runs, and null until the identity is read.
+ * and `phoneIdentity`: the identity of the phone, undefined when it has none, and null until it is read.
  * Choosing one opens it, or makes it on the phone first when it is a synced vault, and making a new one opens it;
  * each ends with the vault the core opened passed to `onOpen`. Removing a vault of the phone that syncs from the phone
  * opens another vault of the phone in the core first when it is the open one, and passes that to `onOpen` once the

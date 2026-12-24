@@ -1,7 +1,7 @@
 /**
  * What a phone application may use: the floating bar and its parts, the rows,
- * the turns of a chat, the cards and sheets that rise above the bar, the
- * reminder card, what a screen says when it is empty, the screen of a failure that leaves nothing
+ * the turns of a chat, the cards and sheets that rise above the bar, what a
+ * screen says when it is empty, the screen of a failure that leaves nothing
  * to show, and the switch between screens.
  */
 import './styles.css'
@@ -38,7 +38,6 @@ export { ReplyText } from './shared/ui/reply-text'
 export { AnswerCard, type AnswerAction } from './shared/ui/answer-card'
 export { SheetStatus } from './shared/ui/sheet-status'
 export { RiseTransition } from './shared/ui/rise-transition'
-export { ReminderCard } from './shared/ui/reminder-card'
 export { EmptyState } from './shared/ui/empty-state'
 export { ErrorScreen } from './shared/ui/error-screen'
 export { browserTimer, type Timer } from './shared/api/timer'

@@ -57,7 +57,10 @@ const loadPhone = async (trouble: StoryTrouble = {}, onPhone?: readonly StoryVau
     requested,
     device,
     ...plex,
-    settings: await createSettingsPhone({ themes: createStoryThemes() }),
+    settings: await createSettingsPhone({
+      themes: createStoryThemes(),
+      isBackedUp: !trouble.hasNoBackup,
+    }),
   }
 }
 
