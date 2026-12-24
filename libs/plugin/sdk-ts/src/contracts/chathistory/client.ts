@@ -94,11 +94,11 @@ export interface ChatHistoryApi {
   readonly turns: TurnWriter
   renameChat(chatId: string, title: string): Promise<Result<undefined, chathistory.HistoryError>>
   deleteChat(chatId: string): Promise<Result<undefined, chathistory.HistoryError>>
-  /** Read the completion value with next() to distinguish a failure from a closed stream. */
+  /** A failed subscription emits one error and ends. Aborting ends the stream silently. */
   watchChanges(
     revision: number,
     signal: AbortSignal,
-  ): AsyncGenerator<number, chathistory.HistoryError | null>
+  ): AsyncGenerator<Result<number, chathistory.HistoryError>, void>
 }
 
 /** The caller belongs to one opening of a vault. Each request keeps that vault's identity. */
@@ -135,6 +135,8 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
     deleteChat: (chatId) =>
       acknowledge(api.call<ChatRequest, Empty>('DeleteChat', { vaultId, chatId }, readAcknowledgement)),
     async *watchChanges(revision, signal) {
+      const isStopped = () => signal.aborted
+      if (isStopped()) return
       const stream = api.stream<VaultRequest & { revision: number }, { revision: number }>(
         'WatchChanges',
         { vaultId, revision },
@@ -144,8 +146,10 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
       try {
         for (;;) {
           const next = await stream.next()
-          if (next.done === true) return next.value
-          yield next.value.revision
+          if (isStopped()) return
+          if (next.done === true && next.value) yield asFailure(next.value)
+          if (next.done === true) return
+          yield asValue(next.value.revision)
         }
       } finally {
         await stream.return(null)
