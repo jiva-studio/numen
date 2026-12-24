@@ -56,22 +56,7 @@ func (r *Repository) SaveVectorsInBatches(ctx context.Context, vectors []Vector,
 func (r *Repository) saveBatch(ctx context.Context, vectors []Vector) error {
 	return sqlwrite.RunInTransaction(ctx, r.db, func(tx *sqlwrite.Transaction) error {
 		for _, v := range vectors {
-			current, err := isCurrentChunk(ctx, tx, v)
-			if err != nil {
-				return err
-			}
-			if !current {
-				continue
-			}
-			// The coarse index takes no conflict clause, so a row that is being
-			// replaced is removed first.
-			if err := exec(ctx, tx, "delete_vec", v.Chunk); err != nil {
-				return err
-			}
-			if err := exec(ctx, tx, "insert_vec", v.Coarse, v.Chunk); err != nil {
-				return err
-			}
-			if err := exec(ctx, tx, "keep_vector", v.Hash, v.Recipe, v.Value); err != nil {
+			if err := saveVector(ctx, tx, v); err != nil {
 				return err
 			}
 		}
@@ -97,4 +82,26 @@ func isCurrentChunk(ctx context.Context, tx *sqlwrite.Transaction, v Vector) (bo
 		return false, fmt.Errorf("check the source of chunk %d: %w", v.Chunk, err)
 	}
 	return current, nil
+}
+
+func saveVector(ctx context.Context, tx *sqlwrite.Transaction, v Vector) error {
+	current, err := isCurrentChunk(ctx, tx, v)
+	if err != nil {
+		return err
+	}
+	if !current {
+		return nil
+	}
+	// The coarse index takes no conflict clause, so a row that is being
+	// replaced is removed first.
+	if err := exec(ctx, tx, "delete_vec", v.Chunk); err != nil {
+		return err
+	}
+	if err := exec(ctx, tx, "insert_vec", v.Coarse, v.Chunk); err != nil {
+		return err
+	}
+	if err := exec(ctx, tx, "keep_vector", v.Hash, v.Recipe, v.Value); err != nil {
+		return err
+	}
+	return nil
 }
