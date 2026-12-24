@@ -14,25 +14,20 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol"
 )
 
-type collectionCleaner interface {
-	ClearPlugin(ctx context.Context, vaultID domain.VaultID, pluginID string) error
-}
-
 type storePlugins interface {
 	GetPluginInfos() []plugin.Info
 	IsPluginEnabled(pluginID string) bool
 }
 
-// StoreCleanup keeps an owner fenced until every dependent and index has acknowledged deletion.
+// StoreCleanup keeps an owner fenced until every dependent has acknowledged deletion.
 type StoreCleanup struct {
-	mu          sync.Mutex
-	starter     bridge.Activator
-	plugins     storePlugins
-	collections collectionCleaner
+	mu      sync.Mutex
+	starter bridge.Activator
+	plugins storePlugins
 }
 
-func NewStoreCleanup(starter bridge.Activator, plugins storePlugins, collections collectionCleaner) *StoreCleanup {
-	return &StoreCleanup{mu: sync.Mutex{}, starter: starter, plugins: plugins, collections: collections}
+func NewStoreCleanup(starter bridge.Activator, plugins storePlugins) *StoreCleanup {
+	return &StoreCleanup{mu: sync.Mutex{}, starter: starter, plugins: plugins}
 }
 
 func (s *StoreCleanup) IsOwner(pluginID string) bool {
@@ -54,9 +49,6 @@ func (s *StoreCleanup) Delete(ctx context.Context, vaultID domain.VaultID, owner
 		return err
 	}
 	if err := s.invalidate(ctx, vaultID, owner); err != nil {
-		return err
-	}
-	if err := s.collections.ClearPlugin(ctx, vaultID, owner); err != nil {
 		return err
 	}
 	return s.call(ctx, vaultID, owner, owner, protocol.FinishStoreDelete)

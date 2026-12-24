@@ -1,7 +1,6 @@
 package servicebridge
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -10,7 +9,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/protocol"
 )
 
@@ -21,13 +19,6 @@ type cleanupHost struct {
 
 func (h *cleanupHost) IsPluginEnabled(id string) bool {
 	return id == "owner"
-}
-
-func (h *cleanupHost) ClearPlugin(_ context.Context, vaultID domain.VaultID, owner string) error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.calls = append(h.calls, string(vaultID)+"/"+owner)
-	return nil
 }
 
 func (h *cleanupHost) getCalls() []string {
@@ -64,7 +55,7 @@ func TestStoreCleanupRequiresEveryAcknowledgmentBeforeFinishing(t *testing.T) {
 	defer server.Close()
 	h.endpoints["owner"] = endpointOf(t, server, "token")
 	h.endpoints["agent"] = endpointOf(t, server, "token")
-	cleanup := NewStoreCleanup(h, h, h)
+	cleanup := NewStoreCleanup(h, h)
 	if err := cleanup.Delete(t.Context(), "one", "owner"); err == nil {
 		t.Fatal("accepted an unsuccessful invalidation")
 	}
@@ -78,7 +69,7 @@ func TestStoreCleanupRequiresEveryAcknowledgmentBeforeFinishing(t *testing.T) {
 	if err := cleanup.Delete(t.Context(), "one", "owner"); err != nil {
 		t.Fatal(err)
 	}
-	if calls := h.getCalls(); !slices.Equal(calls, []string{protocol.PrepareStoreDelete, protocol.InvalidateStore, "one/owner", protocol.FinishStoreDelete}) {
+	if calls := h.getCalls(); !slices.Equal(calls, []string{protocol.PrepareStoreDelete, protocol.InvalidateStore, protocol.FinishStoreDelete}) {
 		t.Fatalf("retry: %v", calls)
 	}
 	if h.getReleasedCount() != 5 {

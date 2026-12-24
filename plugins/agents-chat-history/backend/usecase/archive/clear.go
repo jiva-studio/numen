@@ -7,7 +7,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
-// PrepareClear invalidates live turns and stops publication before the host clears the index.
+// PrepareClear invalidates live turns and stops publication while the store is fenced.
 func (v *Vaults) PrepareClear(ctx context.Context, id string) error {
 	a := v.GetArchive(ctx, id)
 	v.mu.Lock()
