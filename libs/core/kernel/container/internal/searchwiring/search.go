@@ -39,7 +39,7 @@ func GetSourceStatus(tasks editor.SearchTasks) searchusecase.SourceStatus {
 func BuildPluginSearch(c vaultwiring.TextSearch, db *vaultwiring.Index, source vaultwiring.SourceAccess, tasks editor.SearchTasks, stats *searchusecase.Stats) hostsearch.Search {
 	policy := NewFloorPolicy(db, source.FloorHint, tasks.ReportFloorError)
 	return hostsearch.Search{
-		Collections: hostsearch.NewCollections(db.Chunks().Collections()),
+		Collections: db.Chunks().Collections(),
 		PluginSearch: searchusecase.NewPluginSearch(searchusecase.PluginSearchDeps{
 			Samples: db.Vaults().SearchFloors(), Nearest: searchusecase.NewGetBestSimilarity(db.Chunks().Search()),
 			Places: searchusecase.NewFindNearest(db.Chunks().Search()), Progress: db.Chunks().Vectors(),
