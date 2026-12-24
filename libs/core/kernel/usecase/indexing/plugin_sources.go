@@ -155,32 +155,46 @@ func (u *PluginSources) Publish(ctx context.Context, v domain.Vault, update Plug
 		return source.ErrPluginSourceUnavailable
 	}
 	if update.IsDeleted {
-		if key.SourceID != "" || update.Name != "" || update.Hash != "" {
-			return source.ErrPluginSourceUnavailable
-		}
-		prefix, err := source.BuildPluginPrefix(key.Owner, key.Collection, key.GroupID)
-		if err != nil {
-			return err
-		}
-		return u.commit(ctx, v.ID, update, func() error {
-			return u.removeUnder(ctx, v.ID, prefix)
-		})
+		return u.removeGroup(ctx, v.ID, update)
 	}
 	path, err := source.BuildPluginPath(key)
 	if err != nil {
 		return err
 	}
 	if update.Name != "" {
-		if key.SourceID != key.GroupID || !hasHash(update.Name, update.Hash) {
-			return source.ErrPluginSourceUnavailable
-		}
-		return u.commit(ctx, v.ID, update, func() error {
-			if unchanged, err := u.isUnchanged(ctx, v.ID, path, update.Hash); unchanged || err != nil {
-				return err
-			}
-			return u.index.SaveName(ctx, v.ID, u.getSource(path, update.Hash, update.Name), update.Name)
-		})
+		return u.publishName(ctx, v.ID, update, path)
 	}
+	return u.publishText(ctx, v, update, path)
+}
+
+func (u *PluginSources) removeGroup(ctx context.Context, id domain.VaultID, update PluginPublication) error {
+	key := update.Key
+	if key.SourceID != "" || update.Name != "" || update.Hash != "" {
+		return source.ErrPluginSourceUnavailable
+	}
+	prefix, err := source.BuildPluginPrefix(key.Owner, key.Collection, key.GroupID)
+	if err != nil {
+		return err
+	}
+	return u.commit(ctx, id, update, func() error {
+		return u.removeUnder(ctx, id, prefix)
+	})
+}
+
+func (u *PluginSources) publishName(ctx context.Context, id domain.VaultID, update PluginPublication, path string) error {
+	if update.Key.SourceID != update.Key.GroupID || !hasHash(update.Name, update.Hash) {
+		return source.ErrPluginSourceUnavailable
+	}
+	return u.commit(ctx, id, update, func() error {
+		if unchanged, err := u.isUnchanged(ctx, id, path, update.Hash); unchanged || err != nil {
+			return err
+		}
+		return u.index.SaveName(ctx, id, u.getSource(path, update.Hash, update.Name), update.Name)
+	})
+}
+
+func (u *PluginSources) publishText(ctx context.Context, v domain.Vault, update PluginPublication, path string) error {
+	key := update.Key
 	if key.SourceID == key.GroupID {
 		return source.ErrPluginSourceUnavailable
 	}
