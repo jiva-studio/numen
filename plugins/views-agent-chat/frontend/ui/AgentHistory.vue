@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef, watch } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { Button } from '@numen/ui'
 import { X } from '@lucide/vue'
 import type { useAgentHistory } from '../model/useAgentHistory'
@@ -34,18 +34,10 @@ const status = computed(() => {
 /* --------------------------------- Hooks ---------------------------------- */
 watch(props.history.chatId, () => emit('close'))
 
-watch(
-  () => props.isSearching,
-  async (isSearching) => {
-    if (!isSearching) {
-      query.value = ''
-      return
-    }
-    await nextTick()
-    input.value?.focus()
-  },
-  { immediate: true },
-)
+watch(input, (field) => {
+  if (field) field.focus()
+  else query.value = ''
+}, { flush: 'post' })
 
 /* -------------------------------- Handlers -------------------------------- */
 function onClear() {
@@ -157,7 +149,7 @@ function onSelect(target: ChatTarget) {
 .agent-history__agent {
   justify-content: center;
   font-size: 1.5rem;
-  font-weight: 600;
+  font-weight: var(--numen-weight-semibold);
 }
 
 .agent-history__input {
