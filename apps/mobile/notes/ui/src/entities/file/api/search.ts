@@ -16,7 +16,7 @@ const HIT_LIMIT = 50
 
 /** The search of the vault over `search`: by the words typed, and by their meaning too while semantic search is on. */
 export function createFindText(search: MobileClients['search']): FileApi['findText'] {
-  const find = createFindSources(search)
+  const find = createFindSources(search, ['note', 'file'])
   return async (query, signal, mode) => {
     const result = await find(query, signal, mode, 'all')
     return result.ok ? asValue(result.value.files) : result
@@ -32,14 +32,18 @@ const KINDS: Record<SearchScope, string[]> = {
 
 type ResultRow = Awaited<ReturnType<MobileClients['search']['searchText']>>['results'][number]
 
-function getSourceHits(results: readonly ResultRow[], mode: TextSearchMode, scope: SearchScope) {
+function getSourceHits(
+  results: readonly ResultRow[],
+  mode: TextSearchMode,
+  kinds: readonly string[],
+) {
   const files = new Map<string, SearchExcerpt>()
   const collections: CollectionHit[] = []
   for (const result of results) {
     const target = result.target
     const excerpt = getSearchExcerpt(result.text, mode === 'words' ? result.matchRanges : [])
     if (target) {
-      if (KINDS[scope].includes('plugin') && !result.path) {
+      if (kinds.includes('plugin') && !result.path) {
         collections.push({
           pluginId: target.pluginId,
           collection: target.collection,
@@ -52,7 +56,7 @@ function getSourceHits(results: readonly ResultRow[], mode: TextSearchMode, scop
       }
       continue
     }
-    if (scope !== 'chats' && result.path && !files.get(result.path)?.length)
+    if (result.path && !files.get(result.path)?.length && kinds.some((kind) => kind !== 'plugin'))
       files.set(result.path, excerpt)
   }
   return { files, collections }
@@ -60,11 +64,13 @@ function getSourceHits(results: readonly ResultRow[], mode: TextSearchMode, scop
 
 export function createFindSources(
   search: MobileClients['search'],
+  allKinds = KINDS.all,
 ): NonNullable<FileApi['findSources']> {
   return async (query, signal, mode, scope) => {
+    const kinds = scope === 'all' ? allKinds : KINDS[scope]
     const searchId = crypto.randomUUID()
     const nameSearchId =
-      mode === 'words' && KINDS[scope].includes('plugin') ? crypto.randomUUID() : undefined
+      mode === 'words' && kinds.includes('plugin') ? crypto.randomUUID() : undefined
     // An aborted fetch does not end the call in the core, so the abort cancels it by its id.
     const cancel = () => {
       search.cancelSearch({ searchId }).catch(() => undefined)
@@ -79,8 +85,8 @@ export function createFindSources(
             limit: HIT_LIMIT,
             mode: mode === 'words' ? SEARCH_MODE.WORDS : SEARCH_MODE.MEANING,
             searchId,
-            kinds: KINDS[scope],
-            resultsPerSource: KINDS[scope].includes('plugin') ? HIT_LIMIT : 0,
+            kinds,
+            resultsPerSource: kinds.includes('plugin') ? HIT_LIMIT : 0,
           },
           { signal },
         ),
@@ -91,7 +97,7 @@ export function createFindSources(
             )
           : undefined,
       ])
-      const hits = getSourceHits(answer.results, mode, scope)
+      const hits = getSourceHits(answer.results, mode, kinds)
       if (names) addTitles(hits.collections, names.matches)
       return asValue(hits)
     } catch (error) {
