@@ -10,7 +10,7 @@
 -- starts with ?6 from ?6 up to the bound ?7; a bound is the least value above
 -- all of them by bytes, which the caller computes. The comparison of the start
 -- of the path keeps exactly those.
-SELECT v.chunk_id
+SELECT v.chunk_id, s.path
 FROM sources s
 JOIN chunks c ON c.source_id = s.id
 JOIN chunks_vec v ON v.chunk_id = c.id

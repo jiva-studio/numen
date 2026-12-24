@@ -31,10 +31,11 @@ func (q *Search) ListStoredVectors(ctx context.Context, query source.StoredVecto
 	for found.Next() {
 		var row int64
 		var stored []byte
-		if err := found.Scan(&row, &stored); err != nil {
+		var path string
+		if err := found.Scan(&row, &stored, &path); err != nil {
 			return nil, err
 		}
-		out = append(out, source.StoredVector{Chunk: FormatID(row), Vector: stored})
+		out = append(out, source.StoredVector{Chunk: FormatID(row), Vector: stored, Path: path})
 	}
 	return out, found.Err()
 }

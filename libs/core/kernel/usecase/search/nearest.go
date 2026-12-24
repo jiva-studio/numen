@@ -23,6 +23,7 @@ const coarseCandidates = 8
 
 // chunkScore is a chunk and how near the query it is.
 type chunkScore struct {
+	path       string
 	chunk      domain.ChunkID
 	similarity float64
 }
@@ -45,7 +46,7 @@ func rankCandidates(ctx context.Context, queries NearestQueries, q source.Stored
 			return nil, fmt.Errorf("chunk %s holds %d dimensions where the query has %d", s.Chunk, len(s.Vector), len(query))
 		}
 		if similarity := vector.ComputeSimilarityBytes(query, s.Vector); similarity >= floor {
-			passing = append(passing, chunkScore{chunk: s.Chunk, similarity: similarity})
+			passing = append(passing, chunkScore{chunk: s.Chunk, similarity: similarity, path: s.Path})
 		}
 	}
 	slices.SortFunc(passing, func(a, b chunkScore) int {
@@ -92,7 +93,13 @@ func (f FindNearest) Execute(ctx context.Context, vaultID domain.VaultID, q sour
 		return nil, err
 	}
 	if len(best) > q.Limit {
-		best = best[:q.Limit]
+		selected := source.NewCandidates[chunkScore](q.Limit, q.Kinds)
+		for _, hit := range best {
+			if !selected.Add(hit.path, hit) {
+				break
+			}
+		}
+		best = selected.GetItems()
 	}
 	matches := make([]searchsource.Match, len(best))
 	for i, b := range best {

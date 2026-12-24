@@ -1,6 +1,7 @@
 package chunk_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
@@ -124,5 +125,44 @@ func TestPluginVectorSearchExcludesTheCurrentGroupBeforeTheLimit(t *testing.T) {
 	})
 	if err != nil || len(ids) != 1 || ids[0] != chunk.FormatID(vectors[2].Chunk) {
 		t.Fatalf("candidates %v, error %v", ids, err)
+	}
+}
+
+func TestPluginCandidatesKeepAnotherGroupWhenOneFillsBothRankings(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+	repo := s.db.Chunks().Repository()
+	const prefix = "/plugin/example/records/"
+	const other = prefix + "other/one"
+	kinds := []domain.SourceKind{domain.KindPlugin}
+	var vectors []chunk.Vector
+	for i := range 20 {
+		path := fmt.Sprintf("%slong/%d", prefix, i)
+		text := "wolf wolf"
+		if i == 19 {
+			path = other
+			text = "wolf"
+		}
+		src := chunk.Source{Path: path, Kind: string(domain.KindPlugin)}
+		if err := repo.SaveExtraction(ctx, repoVaultA, src, []chunk.Chunk{{Text: text, Length: len(text)}}); err != nil {
+			t.Fatal(err)
+		}
+		value := s.vectorFor(s.rowsOf(repoVaultA, path)[0], recipe, 0xFF)
+		value.Path = path
+		vectors = append(vectors, value)
+	}
+	if err := repo.SaveVectors(ctx, vectors); err != nil {
+		t.Fatal(err)
+	}
+	q := queriesOf(s.db)
+	words, err := q.FindLexical(ctx, repoVaultA, sourcedomain.LexicalQuery{Text: "wolf", Kinds: kinds, PluginPrefix: prefix, Limit: 2})
+	if err != nil || len(words) != 2 || words[1].Path != other {
+		t.Fatalf("word candidates %v, error %v", words, err)
+	}
+	nearest, err := q.FindNearest(ctx, repoVaultA, sourcedomain.NearestQuery{
+		Recipe: recipe, Vector: seedVector(0xFF), Kinds: kinds, PluginPrefix: prefix, Limit: 2, Floor: -1,
+	})
+	if err != nil || len(nearest) != 2 || nearest[1].Path != other {
+		t.Fatalf("vector candidates %v, error %v", nearest, err)
 	}
 }
