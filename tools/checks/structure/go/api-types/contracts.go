@@ -73,32 +73,43 @@ func readContractBindings(l layout, served map[string][]servedMethod) ([]contrac
 	var bindings []contractBinding
 	var findings []finding
 	for plugin := range served {
-		dir := path.Join("plugins", plugin)
-		file := path.Join(dir, "testdata/contracts.json")
-		raw, err := os.ReadFile(filepath.Join(l.root, filepath.FromSlash(file)))
-		if errors.Is(err, fs.ErrNotExist) {
+		declared, problems := readPluginBindings(l.root, plugin)
+		bindings = append(bindings, declared...)
+		findings = append(findings, problems...)
+	}
+	return bindings, findings
+}
+
+func readPluginBindings(root, plugin string) ([]contractBinding, []finding) {
+	dir := path.Join("plugins", plugin)
+	file := path.Join(dir, "testdata/contracts.json")
+	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	var declared map[string]string
+	if err != nil || json.Unmarshal(raw, &declared) != nil || len(declared) == 0 {
+		return nil, []finding{{place: file, text: "expected a nonempty service-to-contract map"}}
+	}
+	manifest, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(dir), "manifest.json"))
+	var services struct {
+		Services []string `json:"services"`
+	}
+	if err != nil || json.Unmarshal(manifest, &services) != nil {
+		return nil, []finding{{place: file, text: "cannot read the provider manifest"}}
+	}
+	return validateBindings(plugin, file, declared, services.Services)
+}
+
+func validateBindings(plugin, file string, declared map[string]string, services []string) ([]contractBinding, []finding) {
+	var bindings []contractBinding
+	var findings []finding
+	for service, contract := range declared {
+		if service == "" || !slices.Contains(services, service) || contract == "" || path.Base(contract) != contract || strings.ContainsAny(contract, ".\\") {
+			findings = append(findings, finding{place: file, text: "invalid contract binding for " + service})
 			continue
 		}
-		var declared map[string]string
-		if err != nil || json.Unmarshal(raw, &declared) != nil || len(declared) == 0 {
-			findings = append(findings, finding{place: file, text: "expected a nonempty service-to-contract map"})
-			continue
-		}
-		manifest, err := os.ReadFile(filepath.Join(l.root, filepath.FromSlash(dir), "manifest.json"))
-		var services struct {
-			Services []string `json:"services"`
-		}
-		if err != nil || json.Unmarshal(manifest, &services) != nil {
-			findings = append(findings, finding{place: file, text: "cannot read the provider manifest"})
-			continue
-		}
-		for service, contract := range declared {
-			if service == "" || !slices.Contains(services.Services, service) || contract == "" || path.Base(contract) != contract || strings.ContainsAny(contract, ".\\") {
-				findings = append(findings, finding{place: file, text: "invalid contract binding for " + service})
-				continue
-			}
-			bindings = append(bindings, contractBinding{plugin: plugin, service: service, contract: contract})
-		}
+		bindings = append(bindings, contractBinding{plugin: plugin, service: service, contract: contract})
 	}
 	return bindings, findings
 }
@@ -107,35 +118,45 @@ func addContractCalls(served map[string][]servedMethod, frontends map[string]fro
 	var findings []finding
 	sdk := frontends[contractSDK]
 	for _, binding := range bindings {
-		prefix := "src/contracts/" + binding.contract + "/"
-		dir := "../../" + contractSDK + "/"
-		file := path.Join("plugins", binding.plugin, "testdata/contracts.json")
-		methods := slices.DeleteFunc(slices.Clone(served[binding.plugin]), func(one servedMethod) bool { return one.service != binding.service })
+		calls, problems := readContractCalls(sdk, binding)
+		findings = append(findings, problems...)
+		findings = append(findings, checkContractMethods(served[binding.plugin], binding, calls)...)
 		side := frontends[binding.plugin]
-		count := 0
-		for _, call := range sdk.Calls {
-			if !strings.HasPrefix(call.Place, prefix) {
-				continue
-			}
-			count++
-			call.Place = dir + call.Place
-			call.Service = binding.service
-			side.Calls = append(side.Calls, call)
-		}
-		for _, failure := range sdk.Failures {
-			if strings.HasPrefix(failure.Place, prefix) {
-				findings = append(findings, finding{place: path.Join(contractSDK, failure.Place), text: failure.Reason})
-			}
-		}
-		if count == 0 {
-			findings = append(findings, finding{place: file, text: "the SDK contract " + binding.contract + " has no typed calls"})
-		}
-		for _, method := range methods {
-			if !slices.ContainsFunc(sdk.Calls, func(call tsCall) bool { return strings.HasPrefix(call.Place, prefix) && call.Method == method.name }) {
-				findings = append(findings, finding{place: file, text: "the SDK contract does not call " + method.name})
-			}
-		}
+		side.Calls = append(side.Calls, calls...)
 		frontends[binding.plugin] = side
+	}
+	return findings
+}
+
+func readContractCalls(sdk frontend, binding contractBinding) ([]tsCall, []finding) {
+	prefix := "src/contracts/" + binding.contract + "/"
+	var calls []tsCall
+	var findings []finding
+	for _, call := range sdk.Calls {
+		if strings.HasPrefix(call.Place, prefix) {
+			call.Place = "../../" + contractSDK + "/" + call.Place
+			call.Service = binding.service
+			calls = append(calls, call)
+		}
+	}
+	for _, failure := range sdk.Failures {
+		if strings.HasPrefix(failure.Place, prefix) {
+			findings = append(findings, finding{place: path.Join(contractSDK, failure.Place), text: failure.Reason})
+		}
+	}
+	return calls, findings
+}
+
+func checkContractMethods(methods []servedMethod, binding contractBinding, calls []tsCall) []finding {
+	file := path.Join("plugins", binding.plugin, "testdata/contracts.json")
+	var findings []finding
+	if len(calls) == 0 {
+		findings = append(findings, finding{place: file, text: "the SDK contract " + binding.contract + " has no typed calls"})
+	}
+	for _, method := range methods {
+		if method.service == binding.service && !slices.ContainsFunc(calls, func(call tsCall) bool { return call.Method == method.name }) {
+			findings = append(findings, finding{place: file, text: "the SDK contract does not call " + method.name})
+		}
 	}
 	return findings
 }

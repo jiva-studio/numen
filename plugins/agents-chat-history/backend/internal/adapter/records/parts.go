@@ -37,7 +37,10 @@ func (s Store) ReadTurn(ctx context.Context, id string, position int, includePar
 	if err != nil {
 		return conversation.Turn{}, err
 	}
-	turn := stored.decode()
+	turn, err := stored.decode()
+	if err != nil {
+		return conversation.Turn{}, err
+	}
 	if turn.Summary.ChatID != id || turn.Parts < 0 || !conversation.IsID(turn.Reference.RunID) ||
 		!conversation.IsID(turn.Reference.QuestionID) || !conversation.IsID(turn.Reference.AnswerID) {
 		return conversation.Turn{}, conversation.ErrCorrupt

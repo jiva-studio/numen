@@ -1,6 +1,7 @@
 package records
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
@@ -33,8 +34,8 @@ type storedChat struct {
 }
 
 type storedTurn struct {
-	Summary    storedSummary   `json:"summary"`
-	Reference  storedReference `json:"reference"`
+	Summary    json.RawMessage `json:"summary"`
+	Reference  json.RawMessage `json:"reference"`
 	ParentID   string          `json:"parentId"`
 	Question   string          `json:"question"`
 	WrittenAt  time.Time       `json:"writtenAt"`
@@ -49,10 +50,18 @@ type storedTurn struct {
 	Parts      int             `json:"parts"`
 }
 
-func encodeTurn(turn conversation.Turn) storedTurn {
+func encodeTurn(turn conversation.Turn) (storedTurn, error) {
+	summary, err := json.Marshal(storedSummary(turn.Summary))
+	if err != nil {
+		return storedTurn{}, err
+	}
+	reference, err := json.Marshal(storedReference(turn.Reference))
+	if err != nil {
+		return storedTurn{}, err
+	}
 	return storedTurn{
-		Summary:    storedSummary(turn.Summary),
-		Reference:  storedReference(turn.Reference),
+		Summary:    summary,
+		Reference:  reference,
 		ParentID:   turn.ParentID,
 		Question:   turn.Question,
 		WrittenAt:  turn.WrittenAt,
@@ -65,13 +74,18 @@ func encodeTurn(turn conversation.Turn) storedTurn {
 		Sequence:   turn.Sequence,
 		LastChunk:  turn.LastChunk,
 		Parts:      turn.Parts,
-	}
+	}, nil
 }
 
-func (turn storedTurn) decode() conversation.Turn {
+func (turn storedTurn) decode() (conversation.Turn, error) {
+	var summary storedSummary
+	var reference storedReference
+	if json.Unmarshal(turn.Summary, &summary) != nil || json.Unmarshal(turn.Reference, &reference) != nil {
+		return conversation.Turn{}, conversation.ErrCorrupt
+	}
 	return conversation.Turn{
-		Summary:    conversation.Summary(turn.Summary),
-		Reference:  conversation.Reference(turn.Reference),
+		Summary:    conversation.Summary(summary),
+		Reference:  conversation.Reference(reference),
 		ParentID:   turn.ParentID,
 		Question:   turn.Question,
 		WrittenAt:  turn.WrittenAt,
@@ -84,7 +98,7 @@ func (turn storedTurn) decode() conversation.Turn {
 		Sequence:   turn.Sequence,
 		LastChunk:  turn.LastChunk,
 		Parts:      turn.Parts,
-	}
+	}, nil
 }
 
 func encodeCatalog(catalog conversation.Catalog) storedCatalog {
