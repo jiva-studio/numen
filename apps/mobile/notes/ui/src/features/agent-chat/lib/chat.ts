@@ -58,6 +58,8 @@ interface ReplyUndo {
 /** One turn of a chat: the person's message, or the agent's reply. A reply has `undo` once its undo was asked for. */
 export interface ChatTurn extends Reply {
   readonly isMine: boolean
+  readonly messageId?: string
+  readonly interruption?: { readonly runId: string; readonly sequence: number }
   readonly undo?: ReplyUndo
 }
 
@@ -119,6 +121,7 @@ export type AgentScreenContext = (
 interface Question {
   readonly text: string
   readonly chatId: string
+  readonly runId?: string
   readonly vaultId: string
   readonly model: AgentModel
   readonly screen?: AgentScreenContext

@@ -303,6 +303,17 @@ describe('the agent of the core', () => {
     })
   })
 
+  it('uses the reserved run for the agent and the undo of its changes', async () => {
+    const core = createAgentCore([DONE])
+    const runId = '11111111-1111-4111-8111-111111111111'
+    await core.agent.ask(
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON, runId },
+      () => undefined,
+    )
+    const request = fromBinary(acp.TaskRequestSchema, core.calls[0]!.payload)
+    expect(request.toolContext['app/run']).toBe(runId)
+  })
+
   it('names each question by a run of its own', async () => {
     const core = createAgentCore([DONE])
     const question = { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON }

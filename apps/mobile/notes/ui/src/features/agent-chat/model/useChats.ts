@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef, type Ref } from 'vue'
 import { reportFailure, runInBackground, type Clock } from '@numen/ui'
-import type { Result } from '@numen/result'
+import { asFailure, asValue, type Result } from '@numen/result'
+import type { chathistory } from '@numen/plugin-sdk/contracts'
 import {
   findRunReply,
   getChatTitle,
@@ -19,6 +20,8 @@ import {
   type Undo,
 } from '../lib/chat'
 import { WORDS } from '../words'
+import { reserveTurn } from './saveTurn'
+import { useChatArchive } from './useChatArchive'
 
 /** The answer above the bar: the chat it belongs to, its progress, and the run of the agent that changed notes, if any. */
 interface ShownAnswer extends LiveTurn {
@@ -42,6 +45,7 @@ interface ChatsOptions {
   readonly getModel: () => Promise<Result<AgentModel, string>>
   readonly clock: Pick<Clock, 'now'>
   readonly undo: Undo
+  readonly history?: chathistory.ChatHistoryApi
 }
 
 /** The reply the agent is giving now, the chat it goes to, and the run it is of. */
@@ -68,6 +72,7 @@ interface SendSnapshot {
 export function useChats(options: ChatsOptions) {
   const { ask, now, getModel, clock } = options
   const chats = ref<readonly Chat[]>(options.initial)
+  const archive = options.history ? useChatArchive(options.history, chats) : undefined
   const live = shallowRef<Live | null>(null)
   const shown = shallowRef<ShownAnswer | null>(null)
   let current: string | null = null
@@ -102,6 +107,24 @@ export function useChats(options: ChatsOptions) {
       }
   }
 
+  async function prepare(chatId: string, text: string, screen?: AgentScreenContext) {
+    const previous = chats.value.find((chat) => chat.id === chatId)?.turns.at(-1)
+    const startedAt = clock.now()
+    const model = await getModel()
+    recordTiming('model-resolution', startedAt, clock.now())
+    if (!model.ok) return asFailure(model.error)
+    const question = addScreenContext(
+      { text, chatId, vaultId: options.vaultId, model: model.value },
+      screen,
+    )
+    if (!options.history) return asValue({ question, writer: undefined })
+    const reserved = await reserveTurn(options.history, question, previous)
+    if (!reserved.ok) return reserved
+    const writer = reserved.value
+    addTurns(chatId, text, [{ isMine: true, text, messageId: writer.questionId }])
+    return asValue({ question: { ...question, runId: writer.runId }, writer })
+  }
+
   const sendTo = async (
     text: string,
     inChat: string | null,
@@ -111,34 +134,42 @@ export function useChats(options: ChatsOptions) {
     const chatId = inChat ?? current ?? crypto.randomUUID()
     const run = (runs += 1)
     current = chatId
-    addTurns(chatId, text, [{ isMine: true, text }])
+    if (!options.history) addTurns(chatId, text, [{ isMine: true, text }])
     const waiting: LiveTurn = { step: '', text: '', isRunning: true }
     live.value = { chatId, run, turn: waiting }
     shown.value = inChat === null ? { chatId, run, ...waiting } : null
-    const modelStartedAt = clock.now()
-    const model = await getModel()
+    const prepared = await prepare(chatId, text, screen)
     const readyAt = clock.now()
-    recordTiming('model-resolution', modelStartedAt, readyAt)
     recordTiming('request-ready', startedAt, readyAt)
 
+    if (!prepared.ok) {
+      const reply = { text: prepared.error }
+      if (archive) archive.error.value = { code: 'chat_not_started', message: prepared.error }
+      else addTurns(chatId, text, [{ ...reply, isMine: false }])
+      settle(chatId, run, reply)
+      return
+    }
+    const { writer, question } = prepared.value
     const measureFirstText = createFirstTextMeasurement(clock, startedAt, readyAt)
-    const answered = model.ok
-      ? await ask(
-          addScreenContext({ text, chatId, vaultId: options.vaultId, model: model.value }, screen),
-          (turn) => {
-            measureFirstText(turn)
-            showTurn(chatId, run, turn)
-          },
-        )
-      : model
+    const answered = await ask(question, (turn) => {
+      measureFirstText(turn)
+      showTurn(chatId, run, turn)
+      if (turn.isRunning) writer?.append(turn.text)
+    })
+    const saved = await writer?.finish(answered)
     recordTiming('total', startedAt, clock.now())
     const reply = answered.ok ? answered.value : { text: answered.error }
-    addTurns(chatId, text, [{ ...reply, isMine: false }])
-    settle(chatId, run, reply)
+    const result = withSaveError(reply, saved)
+    addTurns(chatId, text, [
+      { ...result, isMine: false, ...(writer ? { messageId: writer.answerId } : {}) },
+    ])
+    settle(chatId, run, result)
+    if (archive && saved?.ok) await archive.load()
   }
 
   return {
     chats,
+    archive,
     card: computed(() => shown.value && createCard(shown.value, chats.value)),
     live: computed(() => live.value),
     send: (text: string, inChat: string | null, snapshot: SendSnapshot = {}): void =>
@@ -150,6 +181,14 @@ export function useChats(options: ChatsOptions) {
     remember: (chatId: string): void => {
       current = chatId
     },
+  }
+}
+
+function withSaveError(reply: Reply, saved?: Result<undefined, chathistory.HistoryError>): Reply {
+  if (!saved || saved.ok) return reply
+  return {
+    ...reply,
+    text: [reply.text, WORDS.chatSaveFailed, saved.error.message].filter(Boolean).join('\n'),
   }
 }
 

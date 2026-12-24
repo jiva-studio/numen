@@ -15,6 +15,7 @@ const plugin = vi.hoisted(() => ({
     syncService: 'test.sync.service',
     accountService: 'test.account.service',
     computeService: 'test.compute.service',
+    chatHistoryService: 'test.chat-history.service',
     termsUrl: 'https://example.com/terms',
     privacyUrl: 'https://example.com/privacy',
     subscriptionsUrl: 'https://example.com/subscriptions',
@@ -83,7 +84,8 @@ describe('startCore and the identity and plugin calls of the page', () => {
       return new Response('{"vaults":[]}', { headers: { 'content-type': 'application/json' } })
     })
 
-    const { plugins, syncService } = await startCore()
+    const { plugins, syncService, chatHistoryService } = await startCore()
+    expect(chatHistoryService).toBe('test.chat-history.service')
     const answer = await plugins.call(syncService, 'ListRemoteVaults', {})
 
     expect(syncService).toBe('test.sync.service')

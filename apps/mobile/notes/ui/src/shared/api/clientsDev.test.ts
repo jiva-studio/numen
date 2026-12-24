@@ -12,6 +12,7 @@ const DEV_CORE = {
   syncService: 'test.sync.service',
   accountService: 'test.account.service',
   computeService: 'test.compute.service',
+  chatHistoryService: 'test.chat-history.service',
   termsUrl: 'https://example.com/terms',
   privacyUrl: 'https://example.com/privacy',
   subscriptionsUrl: 'https://example.com/subscriptions',
@@ -41,6 +42,7 @@ describe('startCore in a desktop browser', () => {
       syncService,
       accountService,
       computeService,
+      chatHistoryService,
       legal,
       subscriptionsUrl,
     } = await startCore()
@@ -53,6 +55,7 @@ describe('startCore in a desktop browser', () => {
       syncService,
       accountService,
       computeService,
+      chatHistoryService,
       legal,
       subscriptionsUrl,
     }).toStrictEqual({
@@ -61,6 +64,7 @@ describe('startCore in a desktop browser', () => {
       syncService: DEV_CORE.syncService,
       accountService: DEV_CORE.accountService,
       computeService: DEV_CORE.computeService,
+      chatHistoryService: DEV_CORE.chatHistoryService,
       legal: { terms: DEV_CORE.termsUrl, privacy: DEV_CORE.privacyUrl },
       subscriptionsUrl: DEV_CORE.subscriptionsUrl,
     })

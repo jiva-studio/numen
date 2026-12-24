@@ -2,6 +2,10 @@
 export const WORDS = {
   agent: 'Numen',
   chats: 'Chats',
+  chatAlreadyStarted: 'This question is already saved. Reopen the chat to check its reply.',
+  chatInterrupted: 'The reply was interrupted.',
+  chatSaveFailed: 'Could not save the chat.',
+  chatSelectionChanged: 'Another chat was selected.',
   now: 'Now',
   deleted: 'Deleted',
   changed: 'Changed',

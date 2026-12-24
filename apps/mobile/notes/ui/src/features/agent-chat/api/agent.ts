@@ -200,7 +200,7 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
         conversation: question.chatId,
         vaultId: question.vaultId,
         toolContext: {
-          [RUN_CONTEXT]: crypto.randomUUID(),
+          [RUN_CONTEXT]: question.runId ?? crypto.randomUUID(),
           ...(question.screen ? { [SCREEN_CONTEXT]: JSON.stringify(question.screen) } : {}),
         },
       })

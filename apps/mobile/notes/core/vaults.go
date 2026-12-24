@@ -11,9 +11,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/shared/pathscope"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	chatapi "github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -32,6 +34,10 @@ func limitVaultCalls(vaultsDir, token string, next http.Handler) http.Handler {
 		if !hasBearerToken(r, token) {
 			next.ServeHTTP(w, r)
 			return
+		}
+		// The window supplies its current vault for every chat history call.
+		if strings.HasPrefix(r.URL.Path, "/"+chatapi.Service+"/") {
+			r.Header.Del(vault.Header)
 		}
 		switch r.URL.Path {
 		case numenv1connect.VaultsServiceRenameVaultProcedure, numenv1connect.VaultsServiceRemoveVaultProcedure:

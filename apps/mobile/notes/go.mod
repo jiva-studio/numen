@@ -77,6 +77,7 @@ require (
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
 	github.com/jiva-studio/numen/libs/shared/accountprotocol v0.0.0
 	github.com/jiva-studio/numen/libs/shared/syncprotocol v0.0.0
+	github.com/jiva-studio/numen/plugins/agents-chat-history v0.0.0
 	github.com/jiva-studio/numen/plugins/agents-numen v0.0.0
 	github.com/jiva-studio/numen/plugins/agents-tools-vault v0.0.0
 	github.com/jiva-studio/numen/plugins/engines-embeddings v0.0.0
@@ -95,6 +96,8 @@ require (
 replace github.com/jiva-studio/numen/libs/plugin/sdk-go => ../../../libs/plugin/sdk-go
 
 replace github.com/jiva-studio/numen/libs/plugin/sdk-go/host => ../../../libs/plugin/sdk-go/host
+
+replace github.com/jiva-studio/numen/plugins/agents-chat-history => ../../../plugins/agents-chat-history
 
 replace github.com/jiva-studio/numen/plugins/agents-numen => ../../../plugins/agents-numen
 

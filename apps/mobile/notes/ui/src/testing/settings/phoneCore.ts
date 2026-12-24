@@ -19,6 +19,7 @@ export const STARTED_CORE = {
   syncService: 'test.sync.service',
   accountService: 'test.account.service',
   computeService: 'test.compute.service',
+  chatHistoryService: 'test.chat-history.service',
   termsUrl: 'https://example.com/terms',
   privacyUrl: 'https://example.com/privacy',
   subscriptionsUrl: 'https://play.google.com/store/account/subscriptions',

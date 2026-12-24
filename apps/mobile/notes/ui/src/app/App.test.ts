@@ -45,6 +45,7 @@ const plugin = vi.hoisted(() => {
       syncService: 'test.sync.service',
       accountService: 'test.account.service',
       computeService: 'test.compute.service',
+      chatHistoryService: 'test.chat-history.service',
     })),
     openFile: vi.fn(async (_request: { path: string }) => undefined),
   }
@@ -175,6 +176,7 @@ beforeEach(() => {
     syncService: 'test.sync.service',
     accountService: 'test.account.service',
     computeService: 'test.compute.service',
+    chatHistoryService: 'test.chat-history.service',
   })
 })
 
@@ -399,6 +401,7 @@ const NEW_CORE = {
   syncService: 'test.sync.service',
   accountService: 'test.account.service',
   computeService: 'test.compute.service',
+  chatHistoryService: 'test.chat-history.service',
 }
 
 function recordOrigins(method: string): string[] {

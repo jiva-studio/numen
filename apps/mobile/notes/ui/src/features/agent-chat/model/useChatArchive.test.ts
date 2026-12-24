@@ -1,0 +1,187 @@
+import { flushPromises } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import { asFailure, asValue } from '@numen/result'
+import { browserClock } from '@numen/ui'
+import { createPluginCaller } from '@/shared/api/pluginService'
+import { createPluginFetch, PluginRefusal } from '@/shared/testing/pluginFetch'
+import { createChatHistoryApi } from '../api/history'
+import type { Ask } from '../lib/chat'
+import { useChats } from './useChats'
+
+const chatId = '11111111-1111-4111-8111-111111111111'
+const answerId = '22222222-2222-4222-8222-222222222222'
+const runId = '33333333-3333-4333-8333-333333333333'
+const at = '2026-01-01T00:00:00Z'
+const summary = { chatId, title: 'Draft', createdAt: at, lastModifiedAt: at, lastMessageAt: at }
+const list = { chats: [summary], revision: 4, nextCursor: '' }
+const messages = {
+  chat: summary,
+  revision: 4,
+  hasEarlier: false,
+  hasLater: false,
+  messages: [
+    {
+      messageId: answerId,
+      role: 'assistant',
+      runId,
+      sequence: 2,
+      text: 'First part',
+      status: 'pending',
+      isInterrupted: true,
+      parentId: '',
+      agent: 'numen',
+      model: 'local',
+      error: '',
+      at,
+    },
+  ],
+}
+
+function createTalk(ask: Ask, answers: Readonly<Record<string, unknown>> = {}) {
+  const plugin = createPluginFetch({
+    ListChats: list,
+    GetMessages: messages,
+    BeginTurn: (request: object) => ({ ...request, isStarted: true, revision: 5 }),
+    AppendOutput: {},
+    FinishTurn: {},
+    ...answers,
+  })
+  const caller = createPluginCaller('http://127.0.0.1:41234', 'token', plugin.fetch)
+  const history = createChatHistoryApi(caller, 'test.chat-history.service', () => 'garden')
+  const talk = useChats({
+    history,
+    initial: [],
+    ask,
+    undo: () => Promise.resolve(asValue({ undone: [], kept: [] })),
+    now: 'Now',
+    vaultId: 'garden',
+    clock: browserClock,
+    getModel: () =>
+      Promise.resolve(asValue({ connectionId: 'numen', value: 'local', title: 'Local' })),
+  })
+  return { plugin, talk, archive: talk.archive! }
+}
+
+const ask: Ask = () => Promise.resolve(asValue({ text: 'Answer' }))
+
+describe('the saved chats', () => {
+  it('pages through titles without fetching messages and starts a separate chat from home', async () => {
+    const { plugin, talk, archive } = createTalk(ask, {
+      ListChats: (request: { cursor: string }) =>
+        request.cursor ? { ...list, chats: [] } : { ...list, nextCursor: 'next' },
+    })
+    await archive.load()
+    await archive.loadMore()
+    expect(archive.page.value?.chats).toStrictEqual([summary])
+    expect(plugin.getRequests('GetMessages')).toHaveLength(0)
+    talk.send('Another topic', null)
+    await flushPromises()
+    expect(plugin.getRequests('BeginTurn')[0]?.body).toMatchObject({ parentId: '' })
+    expect(talk.chats.value[0]?.id).not.toBe(chatId)
+  })
+
+  it('settles a restored partial answer before continuing from its message', async () => {
+    const { plugin, talk, archive } = createTalk(ask)
+    await archive.open({ chatId })
+    expect(talk.chats.value[0]?.turns[0]?.text).toBe('First part')
+    talk.send('Continue', chatId)
+    await flushPromises()
+    expect(plugin.requests.map((request) => request.method)).toEqual([
+      'GetMessages',
+      'FinishTurn',
+      'BeginTurn',
+      'FinishTurn',
+      'ListChats',
+    ])
+    expect(plugin.getRequests('FinishTurn')[0]?.body).toMatchObject({
+      runId, sequence: 3, status: 'interrupted', text: '',
+    })
+    expect(plugin.getRequests('BeginTurn')[0]?.body).toMatchObject({ chatId, parentId: answerId })
+  })
+
+  it('restarts the list when the archive changes between pages', async () => {
+    let reads = 0
+    const { archive, plugin } = createTalk(ask, {
+      ListChats: (request: { cursor: string }) => {
+        if (request.cursor) return new PluginRefusal('failed_precondition', 'chat changed', 412)
+        return ++reads === 1
+          ? { ...list, nextCursor: 'old' }
+          : { ...list, revision: 5, chats: [{ ...summary, title: 'Renamed' }] }
+      },
+    })
+    await archive.load()
+    await archive.loadMore()
+    expect(plugin.getRequests('ListChats')).toHaveLength(3)
+    expect(archive.page.value?.revision).toBe(5)
+    expect(archive.page.value?.chats.map((chat) => chat.title)).toEqual(['Renamed'])
+  })
+
+  it('reports a failed save and does not ask the agent', async () => {
+    const { talk, archive, plugin } = createTalk(ask, {
+      BeginTurn: new PluginRefusal('failed_precondition', 'chat changed', 412),
+    })
+    talk.send('Save this', chatId)
+    await flushPromises()
+    expect(archive.error.value?.message).toBe('chat changed')
+    expect(talk.chats.value).toStrictEqual([])
+    expect(plugin.getRequests('FinishTurn')).toHaveLength(0)
+  })
+
+  it('saves deltas in order and uses the original run for undo', async () => {
+    const { plugin, talk } = createTalk((question, show) => {
+      show({ step: '', text: 'First', isRunning: true })
+      show({ step: 'Reading', text: 'First', isRunning: true })
+      show({ step: '', text: 'First part', isRunning: true })
+      return Promise.resolve(asValue({ text: 'First part.', run: question.runId! }))
+    })
+    talk.send('Write a draft', null)
+    await flushPromises()
+    const run = talk.chats.value[0]?.turns.at(-1)?.run
+    expect(run).toBeTruthy()
+    expect(plugin.getRequests('BeginTurn')[0]?.body).toMatchObject({ runId: run })
+    expect(plugin.getRequests('AppendOutput').map((request) => request.body)).toMatchObject([
+      { runId: run, sequence: 1, text: 'First' },
+      { runId: run, sequence: 2, text: ' part' },
+    ])
+    expect(plugin.getRequests('FinishTurn')[0]?.body).toMatchObject({
+      runId: run, sequence: 3, text: '.', status: 'completed',
+    })
+    expect(talk.card.value?.actions).toEqual(['undo'])
+  })
+
+  it('never dispatches a question when the retry reports an existing reservation', async () => {
+    let attempts = 0
+    let calls = 0
+    const { talk, plugin } = createTalk(
+      () => {
+        calls++
+        return Promise.resolve(asFailure('Unexpected dispatch'))
+      },
+      {
+        BeginTurn: (request: object) =>
+          ++attempts === 1
+            ? new PluginRefusal('unavailable', 'lost acknowledgement', 503)
+            : { ...request, isStarted: false, revision: 5 },
+      },
+    )
+    talk.send('Start', null)
+    await flushPromises()
+    const requests = plugin.getRequests('BeginTurn')
+    expect(requests).toHaveLength(2)
+    expect(requests[1]?.body).toStrictEqual(requests[0]?.body)
+    expect(calls).toBe(0)
+    expect(talk.card.value?.isRunning).toBe(false)
+  })
+
+  it('saves an agent failure without discarding the text streamed before it', async () => {
+    const { plugin, talk } = createTalk((_question, show) => {
+      show({ step: '', text: 'A draft', isRunning: true })
+      return Promise.resolve(asFailure('Connection lost'))
+    })
+    talk.send('Start', null)
+    await flushPromises()
+    expect(plugin.getRequests('FinishTurn')[0]?.body).toMatchObject({
+      sequence: 2, text: '', status: 'failed', error: 'Connection lost',
+    })
+  })
+})
