@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/chataddress"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/folder"
@@ -18,34 +20,45 @@ import (
 
 var errNoLibrary = errors.New("the plugin was given neither text versions nor a search index")
 
+const (
+	chatKind          = "chat"
+	historyPlugin     = "md.numen.agents.chat.history"
+	historyCollection = "chats"
+)
+
+var (
+	errChatFolder  = errors.New("chat search cannot be combined with a folder")
+	errCurrentChat = errors.New("searching earlier turns requires an active chat and run")
+	errInvalidChat = errors.New("invalid chat search result")
+)
+
 // Query is what a library search looks for.
 type Query struct {
-	Query  string
-	Limit  int
-	Kinds  []string
-	Folder string
+	CurrentChatID      string
+	RunID              string
+	IncludeCurrentChat bool
+	Query              string
+	Limit              int
+	Kinds              []string
+	Folder             string
 }
 
-// Place is a place in a source: a page of a PDF, a position or range in a recording, or a position in
-// an EPUB.
-type Place struct {
-	Page            int
-	PositionSeconds *float64
-	EndSeconds      *float64
-	CFI             string
-	Chapter         string
+// FileMatch locates the matching bytes in a vault file.
+type FileMatch struct {
+	Path   string
+	Place  *textplace.Place
+	Start  int
+	Length int
+	Line   int
 }
 
 // Match is a passage that matches a library search.
 type Match struct {
-	Path   string
-	Title  string
-	Place  *Place
-	Text   string
-	Start  int
-	Length int
-	Line   int
-	URI    string
+	Collection *host.CollectionTarget
+	File       *FileMatch
+	Title      string
+	Text       string
+	URI        string
 }
 
 // UseCase works the text index and the text versions of one vault. The ports of the library are nil
@@ -65,20 +78,17 @@ func New(files ports.FileReader, notes ports.NoteLookup, versions ports.VersionL
 
 // Search returns the passages of the vault index that match the query, best first.
 func (u *UseCase) Search(ctx context.Context, in Query) ([]Match, error) {
-	matches := []Match{}
-	if strings.TrimSpace(in.Query) == "" {
-		return matches, nil
+	query, err := getSearchQuery(in)
+	if err != nil {
+		return nil, err
 	}
-	kinds := make([]domain.SourceKind, len(in.Kinds))
-	for i, kind := range in.Kinds {
-		kinds[i] = domain.SourceKind(kind)
+	if strings.TrimSpace(in.Query) == "" {
+		return []Match{}, nil
 	}
 	if u.search == nil {
 		return nil, errNoLibrary
 	}
-	found, err := u.search.SearchText(ctx, host.SearchResultQuery{
-		Query: in.Query, Limit: in.Limit, Kinds: kinds, PathPrefix: folder.GetPrefix(in.Folder),
-	})
+	found, err := u.search.SearchText(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("search the library: %w", err)
 	}
@@ -86,34 +96,109 @@ func (u *UseCase) Search(ctx context.Context, in Query) ([]Match, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, result := range found {
-		place := newPlace(textplace.GetSelector(result.Selector))
-		if place != nil && place.CFI != "" {
-			place.Chapter = result.PlaceLabel
+	return getMatches(found, titles)
+}
+
+func getSearchQuery(in Query) (host.SearchResultQuery, error) {
+	query := host.SearchResultQuery{
+		Query: in.Query, Limit: in.Limit, PathPrefix: folder.GetPrefix(in.Folder),
+		Kinds: make([]domain.SourceKind, 0, len(in.Kinds)),
+	}
+	hasChat := slices.Contains(in.Kinds, chatKind) || in.IncludeCurrentChat
+	if hasChat && in.Folder != "" {
+		return host.SearchResultQuery{}, errChatFolder
+	}
+	for _, kind := range in.Kinds {
+		query.Kinds = append(query.Kinds, domain.SourceKind(kind))
+	}
+	return applyChatScope(query, in)
+}
+
+func applyChatScope(query host.SearchResultQuery, in Query) (host.SearchResultQuery, error) {
+	if in.IncludeCurrentChat {
+		if in.CurrentChatID == "" || in.RunID == "" || len(in.Kinds) > 0 && !slices.Equal(in.Kinds, []string{chatKind}) {
+			return host.SearchResultQuery{}, errCurrentChat
 		}
-		matches = append(matches, Match{
-			Path:   result.Path,
-			Title:  titles[result.Path],
-			Place:  place,
-			Text:   result.Text,
-			Start:  result.Start,
-			Length: result.Length,
-			Line:   result.MatchLine + 1,
-			URI:    textplace.FormatAddress(result.Path, result.Start, result.Length),
-		})
+		query.Kinds = []domain.SourceKind{chatKind}
+	}
+	if len(query.Kinds) == 0 {
+		query.Kinds = []domain.SourceKind{domain.KindNote, domain.KindFile}
+		if in.Folder == "" {
+			query.Kinds = append(query.Kinds, chatKind)
+		}
+	}
+	for i, kind := range query.Kinds {
+		if kind == chatKind {
+			query.Kinds[i] = "collection"
+			query.CollectionFilter = getCollectionFilter(in)
+		}
+	}
+	return query, nil
+}
+
+func getCollectionFilter(in Query) *host.CollectionFilter {
+	filter := &host.CollectionFilter{PluginID: historyPlugin, Collection: historyCollection, ExcludeSourceID: in.CurrentChatID, OnlySourceID: "", BeforeGroupID: ""}
+	if in.IncludeCurrentChat {
+		filter.ExcludeSourceID = ""
+		filter.OnlySourceID = in.CurrentChatID
+		filter.BeforeGroupID = in.RunID
+	}
+	return filter
+}
+
+func getMatches(found []host.SearchResult, titles map[string]string) ([]Match, error) {
+	matches := make([]Match, 0, len(found))
+	for _, result := range found {
+		if result.Collection != nil {
+			match, err := getChatMatch(result)
+			if err != nil {
+				return nil, err
+			}
+			matches = append(matches, match)
+			continue
+		}
+		matches = append(matches, getFileMatch(result, titles[result.Path]))
 	}
 	return matches, nil
+}
+
+func getChatMatch(result host.SearchResult) (Match, error) {
+	target := result.Collection
+	if target.PluginID != historyPlugin || target.Collection != historyCollection || result.Path != "" {
+		return Match{}, errInvalidChat
+	}
+	uri, err := chataddress.Format(target.GroupID, target.SourceID)
+	if err != nil {
+		return Match{}, errInvalidChat
+	}
+	return Match{Collection: target, File: nil, Title: result.Title, Text: result.Text, URI: uri}, nil
+}
+
+func getFileMatch(result host.SearchResult, title string) Match {
+	place := newPlace(textplace.GetSelector(result.Selector))
+	if place != nil && place.CFI != "" {
+		place.Chapter = result.PlaceLabel
+	}
+	file := &FileMatch{Path: result.Path, Place: place, Start: result.Start, Length: result.Length, Line: result.MatchLine + 1}
+	return Match{Collection: nil, File: file, Title: title, Text: result.Text,
+		URI: textplace.FormatAddress(result.Path, result.Start, result.Length)}
 }
 
 func (u *UseCase) getTitles(ctx context.Context, found []host.SearchResult) (map[string]string, error) {
 	titles := make(map[string]string, len(found))
 	var notePaths []string
 	for _, result := range found {
+		if result.Collection != nil {
+			continue
+		}
 		base := path.Base(result.Path)
 		titles[result.Path] = strings.TrimSuffix(base, path.Ext(base))
 		if strings.HasSuffix(result.Path, domain.NoteExtension) {
 			notePaths = append(notePaths, result.Path)
 		}
+	}
+	if len(notePaths) == 0 {
+		return titles, nil
 	}
 	refs, err := u.notes.GetNotes(ctx, notePaths)
 	if err != nil {
@@ -127,11 +212,11 @@ func (u *UseCase) getTitles(ctx context.Context, found []host.SearchResult) (map
 	return titles, nil
 }
 
-func newPlace(s textplace.Selector) *Place {
+func newPlace(s textplace.Selector) *textplace.Place {
 	if s.IsEmpty() {
 		return nil
 	}
-	place := &Place{Page: s.Page, PositionSeconds: nil, EndSeconds: nil, CFI: s.CFI, Chapter: ""}
+	place := &textplace.Place{Page: s.Page, PositionSeconds: nil, EndSeconds: nil, CFI: s.CFI, Chapter: ""}
 	if len(s.T) > 0 {
 		place.PositionSeconds = &s.T[0]
 	}

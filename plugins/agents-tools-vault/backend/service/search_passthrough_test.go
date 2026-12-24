@@ -49,11 +49,51 @@ func (r recordingSearch) SearchText(ctx context.Context, query host.SearchResult
 	r.calls.queries = append(r.calls.queries, query)
 	r.calls.mu.Unlock()
 	for _, kind := range query.Kinds {
-		if kind != domain.KindNote && kind != domain.KindFile {
+		if kind != domain.KindNote && kind != domain.KindFile && kind != "collection" {
 			return nil, fmt.Errorf("%w: %q is not a searchable source kind: use \"note\" or \"file\"", errInvalidArgument, kind)
 		}
 	}
 	return r.search.SearchText(ctx, query)
+}
+
+func TestLibrarySearchPassesChatContextBeforeRanking(t *testing.T) {
+	calls, registry := newRecordedSearch(t, hosttest.New(testVault), nil)
+	result, err := registry.InvokeTool(t.Context(), tools.Call{
+		Name: "library_search", VaultID: testVault,
+		Arguments: []byte(`{"query":"wolves","kinds":["chat"],"limit":1,"includeCurrentChat":true}`),
+		Context:   map[string]string{"app/chatId": "active", "app/run": "run"},
+	})
+	if err != nil || result.GetResult() == nil || result.GetResult().GetIsError() {
+		t.Fatalf("chat search: %+v, %v", result, err)
+	}
+	queries := calls.getQueries()
+	if len(queries) != 1 || queries[0].CollectionFilter == nil || queries[0].CollectionFilter.OnlySourceID != "active" ||
+		queries[0].CollectionFilter.BeforeGroupID != "run" || queries[0].Limit != 1 {
+		t.Fatalf("queries: %+v", queries)
+	}
+}
+
+func TestLibrarySearchExcludesTheCurrentChatBeforeTheLimit(t *testing.T) {
+	const old = "00000000-0000-4000-8000-000000000001"
+	const reply = "00000000-0000-4000-8000-000000000002"
+	target := host.CollectionTarget{PluginID: "md.numen.agents.chat.history", Collection: "chats",
+		GroupID: old, SourceID: reply, At: "2026-12-24T10:00:00Z", Author: "agent"}
+	current := target
+	current.GroupID = "active"
+	_, registry := newRecordedSearch(t, hosttest.New(testVault), []host.SearchResult{
+		{Collection: &current, Text: "wolves"}, {Collection: &target, Text: "wolves in the forest", Title: "Atlas"},
+	})
+	result, err := registry.InvokeTool(t.Context(), tools.Call{
+		Name: "library_search", VaultID: testVault, Arguments: []byte(`{"query":"wolves","limit":1}`),
+		Context: map[string]string{"app/chatId": "active", "app/run": "run"},
+	})
+	if err != nil || result.GetResult() == nil || result.GetResult().GetIsError() {
+		t.Fatalf("chat search: %+v, %v", result, err)
+	}
+	body := string(result.GetResult().GetStructured())
+	if !strings.Contains(body, "numen://chat/"+old+"/"+reply) || strings.Contains(body, `"path"`) {
+		t.Fatalf("response: %s", body)
+	}
 }
 
 func newRecordedSearch(t *testing.T, vault *hosttest.Vault, results []host.SearchResult) (*searchCalls, *tools.Registry) {

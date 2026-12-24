@@ -53,7 +53,7 @@ func newWaitingHandler(t *testing.T, source waitingSource) *Handler {
 	finds := search.New(nil, nil, nil, []search.Participant{source}, search.SourceStatus{ReportFailure: failed})
 	return NewHandler(
 		shownVault{v: domain.Vault{ID: "v1", Name: "Garden"}},
-		search.NewFindNames(names{}, tabKinds{}),
+		search.NewFindNames(names{}, tabKinds{}, nil),
 		search.NewFindText(finds, titles{}, types{}, tabKinds{}),
 		searchcancel.NewSearches(testsupport.NewClock()),
 		IndexStats{Stats: nil, Source: nil},
@@ -119,7 +119,7 @@ func TestCancelSearchEndsTheNameSearchWithItsID(t *testing.T) {
 	index := waitingNames{started: make(chan struct{}), ended: make(chan error, 1)}
 	handler := NewHandler(
 		shownVault{v: domain.Vault{ID: "v1", Name: "Garden"}},
-		search.NewFindNames(index, tabKinds{}),
+		search.NewFindNames(index, tabKinds{}, nil),
 		search.NewFindText(search.Search{}, titles{}, types{}, tabKinds{}),
 		searchcancel.NewSearches(testsupport.NewClock()),
 		IndexStats{Stats: nil, Source: nil},

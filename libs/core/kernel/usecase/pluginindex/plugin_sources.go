@@ -33,6 +33,7 @@ type PluginPublication struct {
 	Hash       string
 	Name       string
 	IsDeleted  bool
+	RunID      string
 }
 
 type collectionScope struct {
@@ -50,6 +51,8 @@ type groupState struct {
 	revision  uint64
 	isDeleted bool
 	hasName   bool
+	runID     string
+	sourceID  string
 }
 
 // PluginSources coordinates publications and reads against the shared source index.
@@ -263,9 +266,36 @@ func (u *PluginSources) commit(ctx context.Context, id domain.VaultID, update Pl
 	key := update.Key
 	state := u.active[collectionScope{vaultID: id, owner: key.Owner, collection: key.Collection}]
 	group := state.groups[key.GroupID]
-	state.groups[key.GroupID] = groupState{revision: update.Revision, isDeleted: update.IsDeleted,
-		hasName: group.hasName || update.Name != ""}
+	group.revision = update.Revision
+	group.isDeleted = update.IsDeleted
+	group.hasName = group.hasName || update.Name != ""
+	if update.Name == "" {
+		group.recordSource(update.RunID, key.SourceID)
+	}
+	state.groups[key.GroupID] = group
 	return nil
+}
+
+func (g *groupState) recordSource(runID, sourceID string) {
+	if runID == g.runID && sourceID != g.sourceID {
+		g.sourceID = ""
+		return
+	}
+	g.runID = runID
+	g.sourceID = sourceID
+}
+
+// GetBoundary returns the path of the only source in the latest publication run.
+func (u *PluginSources) GetBoundary(id domain.VaultID, key source.PluginKey, runID string) (string, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	state := u.active[collectionScope{vaultID: id, owner: key.Owner, collection: key.Collection}]
+	group := state.groups[key.GroupID]
+	if runID == "" || group.runID != runID || group.isDeleted || group.sourceID == "" {
+		return "", source.ErrPluginSourceUnavailable
+	}
+	key.SourceID = group.sourceID
+	return source.BuildPluginPath(key)
 }
 
 func hasHash(text, expected string) bool {

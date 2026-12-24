@@ -59,6 +59,7 @@ func OpenCLI(
 			if err != nil {
 				return cli.IndexRun{}, err
 			}
+			plan.PluginReader = getPluginReader(install.Endpoints)
 			plan, vaultDeps = recordHistory(plan, vaultDeps, db, settingswiring.NewHistoryLimits(settingsDeps, config.HistorySize))
 			index := newCLIIndex(r, db, options.ErrorHandler, newCLIPluginWork(install, exec, r), newSourceBinding(exec, config.SafeMode, install.Endpoints, res))
 			index.workers = config.machine.ResolvedCompute.Workers

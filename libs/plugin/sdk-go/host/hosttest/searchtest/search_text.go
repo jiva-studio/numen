@@ -34,11 +34,11 @@ func (s *Search) SearchText(_ context.Context, query host.SearchResultQuery) ([]
 	var found []host.SearchResult
 	perSource := map[string]int{}
 	for _, result := range one.indexed {
-		if !notesdomain.HasPathPrefix(result.Path, query.PathPrefix) || !hasKind(result.Path, query.Kinds) ||
-			!hasEveryWord(result.Text, words) || perSource[result.Path] >= perSourceLimit {
+		source, allowed := getSearchSource(result, query)
+		if !allowed || !hasEveryWord(result.Text, words) || perSource[source] >= perSourceLimit {
 			continue
 		}
-		perSource[result.Path]++
+		perSource[source]++
 		result.Text = getExcerpt(result.Text, findHit(result.Text, words))
 		found = append(found, result)
 		if len(found) == limit {
@@ -46,6 +46,22 @@ func (s *Search) SearchText(_ context.Context, query host.SearchResultQuery) ([]
 		}
 	}
 	return found, nil
+}
+
+func getSearchSource(result host.SearchResult, query host.SearchResultQuery) (string, bool) {
+	if result.Collection == nil {
+		return result.Path, notesdomain.HasPathPrefix(result.Path, query.PathPrefix) &&
+			hasKind(result.Path, query.Kinds)
+	}
+	id := result.Collection.GroupID
+	filter := query.CollectionFilter
+	if query.PathPrefix != "" || !slices.Contains(query.Kinds, "collection") || filter == nil {
+		return "", false
+	}
+	if filter.Collection != result.Collection.Collection || filter.BeforeGroupID != "" {
+		return "", false
+	}
+	return id, id != filter.ExcludeSourceID && (filter.OnlySourceID == "" || id == filter.OnlySourceID)
 }
 
 func getSearchLimits(query host.SearchResultQuery) (limit, perSourceLimit int) {
@@ -92,7 +108,7 @@ func (s *Search) SetIndexedResults(results []host.SearchResult) {
 
 func checkKinds(kinds []domain.SourceKind) error {
 	for _, kind := range kinds {
-		if kind != domain.KindNote && kind != domain.KindFile {
+		if kind != domain.KindNote && kind != domain.KindFile && kind != "collection" {
 			return fmt.Errorf("invalid source kind %q: use %q or %q", kind, domain.KindNote, domain.KindFile)
 		}
 	}
