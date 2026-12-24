@@ -174,7 +174,7 @@ func getFileMatch(result host.SearchResult, title string) Match {
 	}
 	return Match{Path: result.Path, Title: title, Place: place, Text: result.Text,
 		Start: result.Start, Length: result.Length, Line: result.MatchLine + 1,
-		URI: textplace.FormatAddress(result.Path, result.Start, result.Length),
+		URI:    textplace.FormatAddress(result.Path, result.Start, result.Length),
 		ChatID: "", MessageID: "", Author: "", Date: ""}
 }
 
