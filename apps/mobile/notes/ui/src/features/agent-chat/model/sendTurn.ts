@@ -42,6 +42,19 @@ interface AnswerDisplay {
 
 type Archive = ReturnType<typeof useChatArchive>
 
+async function readPrevious(
+  archive: Archive | undefined,
+  chats: Ref<readonly Chat[]>,
+  chatId: string,
+) {
+  const page = archive?.opened.value
+  if (archive && page?.chat.chatId === chatId && page.hasLater) {
+    const latest = await archive.open({ chatId })
+    if (!latest.ok) return asFailure(latest.error)
+  }
+  return asValue(chats.value.find((chat) => chat.id === chatId)?.turns.at(-1))
+}
+
 async function prepareTurn(
   source: { options: ChatsOptions; chats: Ref<readonly Chat[]>; archive: Archive | undefined },
   chatId: string,
@@ -49,12 +62,8 @@ async function prepareTurn(
   screen?: AgentScreenContext,
 ) {
   const { options, chats, archive } = source
-  const page = archive?.opened.value
-  if (archive && page?.chat.chatId === chatId && page.hasLater) {
-    const latest = await archive.open({ chatId })
-    if (!latest.ok) return asFailure(latest.error)
-  }
-  const previous = chats.value.find((chat) => chat.id === chatId)?.turns.at(-1)
+  const previous = await readPrevious(archive, chats, chatId)
+  if (!previous.ok) return previous
   const startedAt = options.clock.now()
   const model = await options.getModel()
   recordTiming('model-resolution', startedAt, options.clock.now())
@@ -64,7 +73,7 @@ async function prepareTurn(
     screen,
   )
   if (!options.history) return asValue({ question, writer: undefined })
-  const reserved = await reserveTurn(options.history, question, previous)
+  const reserved = await reserveTurn(options.history, question, previous.value)
   if (!reserved.ok) return reserved
   const writer = reserved.value
   return asValue({ question: { ...question, runId: writer.runId }, writer })
@@ -122,13 +131,17 @@ export function createTurnSender(
     if (archive && saved?.ok) await archive.catalogue.load()
   }
 
+  function getChatId(inChat: string | null): string {
+    return inChat ?? (archive ? null : current) ?? crypto.randomUUID()
+  }
+
   const sendTo = async (
     text: string,
     inChat: string | null,
     snapshot: SendSnapshot,
   ): Promise<void> => {
     const { startedAt = clock.now(), screen } = snapshot
-    const chatId = inChat ?? (archive ? null : current) ?? crypto.randomUUID()
+    const chatId = getChatId(inChat)
     const run = (runs += 1)
     current = chatId
     if (!options.history) addTurns(chatId, text, [{ isMine: true, text }])
