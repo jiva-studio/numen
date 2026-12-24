@@ -276,7 +276,6 @@ func (u *PluginSources) commit(ctx context.Context, id domain.VaultID, update Pl
 	return nil
 }
 
-// A single source at the live boundary can be excluded by its exact path.
 func (g *groupState) recordSource(runID, sourceID string) {
 	if runID == g.runID && sourceID != g.sourceID {
 		g.sourceID = ""

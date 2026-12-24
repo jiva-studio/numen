@@ -32,9 +32,11 @@ type Tools interface {
 // Prune deletes the transcripts last used at usedUntil or before, and the ones used longest
 // ago past limit.
 type Transcripts interface {
-	Read(id string) (messages []conversation.Message, usedAt time.Time)
-	Write(id string, messages []conversation.Message, usedAt time.Time)
+	Read(key conversation.TranscriptKey) (messages []conversation.Message, usedAt time.Time)
+	Write(key conversation.TranscriptKey, messages []conversation.Message, usedAt time.Time)
 	Prune(usedUntil time.Time, limit int)
+	GetGeneration(key conversation.TranscriptKey) (uint64, error)
+	Forget(key conversation.TranscriptKey) error
 }
 
 // Clock tells the time a conversation was last used.
