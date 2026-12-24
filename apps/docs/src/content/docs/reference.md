@@ -131,6 +131,14 @@ The settings of the plugin Antigravity Agent.
 | `executablePath` | text | path to the Antigravity CLI; empty finds it automatically. |
 | `requestTimeout` | a number | seconds to wait for the program to answer a request from a connection. Without a value, a request waits 120 seconds. From 1 to 3600. |
 
+### `md.numen.agents.chat.history`
+
+The settings of the plugin Chat History.
+
+| | | |
+| --- | --- | --- |
+| `searchEnabled` | yes or no | agent search by words and meaning. |
+
 ### `md.numen.agents.claude`
 
 The settings of the plugin Claude Code Agent.
