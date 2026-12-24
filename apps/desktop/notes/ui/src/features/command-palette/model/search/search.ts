@@ -248,7 +248,7 @@ function createHitReaders(getHits: () => ReadonlyMap<string, SearchHit>) {
 
   const findHitFile = (item: string): string | null => {
     const searchHit = getHits().get(item)
-    return searchHit && searchHit.type === null ? searchHit.spot.path : null
+    return searchHit && !searchHit.chat && searchHit.type === null ? searchHit.spot.path : null
   }
 
   return { findTabKind, findHitFile }

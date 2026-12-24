@@ -1,9 +1,24 @@
 import type { chathistory } from '@numen/plugin-sdk/contracts'
+import { chataddress } from '@numen/plugin-sdk/contracts'
 import type { ChatTarget, MessageFocus, MessageSpan } from '../types'
 
 export interface ChatOpening {
   readonly page: chathistory.MessagePage
   readonly focus?: MessageFocus
+}
+
+export function readChatTarget(values: Readonly<Record<string, string>>): ChatTarget | undefined {
+  const { chatId, messageId } = values
+  const address = chataddress.parse(`numen://chat/${chatId}${messageId ? '/' + messageId : ''}`)
+  if (address.kind !== 'chat') return undefined
+  const revision = Number(values.revision)
+  const from = Number(values.from)
+  const to = Number(values.to)
+  if (!messageId || !Number.isSafeInteger(revision) || revision < 1 ||
+      !Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || to <= from) {
+    return address
+  }
+  return { ...address, match: { revision, span: { from, to } } }
 }
 
 const isBoundary = (text: string, offset: number): boolean =>

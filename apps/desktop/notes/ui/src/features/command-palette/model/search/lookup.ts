@@ -5,7 +5,7 @@ import type { PaletteItem } from '@numen/workbench'
 import type { Selector, SlotItem, CommandTarget as RunTarget } from '@numen/plugin-host'
 import type { NoteType } from '@/entities/file'
 import { COMMAND, ROW } from '@/shared/model/command'
-import type { NameMatch, SearchResult } from '../../lib/search/types'
+import type { ChatPassage, NameMatch, SearchResult } from '../../lib/search/types'
 import type { Words } from './search'
 
 export type { NameMatch, SearchResult }
@@ -19,6 +19,7 @@ export interface SearchMenuDeps {
  * no line at all.
  */
 export interface SearchHit {
+  chat?: ChatPassage
   spot: HitSpot
   actionIds: readonly string[]
   type: NoteType | null
@@ -163,12 +164,34 @@ function createDocumentResultHit(one: SearchResult, actionIds: readonly string[]
   }
 }
 
+const openChat = 'md.numen.views.agent.chat:chat.open'
+
+function createChatResult(group: string, chat: ChatPassage, one: SearchResult): SearchRow {
+  return {
+    item: {
+      id: `${group}:chat:${chat.chatId}:${chat.messageId}:${chat.rank}`,
+      title: one.title,
+      detail: one.text,
+      detailAt: one.matchRanges,
+      actions: [{ id: openChat, text: 'Open chat' }],
+    },
+    hit: {
+      chat,
+      spot: { path: '', title: one.title, line: -1, start: one.start, length: one.length },
+      actionIds: [openChat],
+      type: null,
+      selector: null,
+    },
+  }
+}
+
 export function createResultItem(
   group: string,
   one: SearchResult,
   words: Words,
   entries: readonly SlotItem[] = [],
 ): SearchRow {
+  if (one.chat) return createChatResult(group, one.chat, one)
   const note = createNoteActions(words.read, entries)
   const document = [{ id: ROW.openDocument, text: words.readDocument }]
   return {
@@ -225,6 +248,18 @@ export function resolveChoice(
   typed = '',
 ): ResultChoice | null {
   if (!result || !result.actionIds.includes(action)) return null
+  if (result.chat) {
+    const { chatId, messageId, revision, span } = result.chat
+    return {
+      command: action,
+      over: null,
+      input: '',
+      values: {
+        chatId, messageId, revision,
+        ...(span ? { from: String(span.start), to: String(span.end) } : {}),
+      },
+    }
+  }
   if (result.creationIds?.includes(action)) {
     return {
       command: action,

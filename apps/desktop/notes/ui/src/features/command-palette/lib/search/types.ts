@@ -20,6 +20,7 @@ export interface NameMatch {
 
 /** One search result: the text around a hit, and where it came from. */
 export interface SearchResult {
+  chat?: ChatPassage
   path: string
   title: string
   isNote: boolean
@@ -32,6 +33,17 @@ export interface SearchResult {
   matchLine: number
   matchRanges: readonly TextRange[]
 }
+
+export interface ChatPassage {
+  readonly rank: number
+  readonly chatId: string
+  readonly messageId: string
+  readonly revision: string
+  readonly at: string
+  readonly span?: TextRange
+}
+
+export type SearchSource = 'file' | 'note' | 'chat'
 
 /**
  * How a text search is run. Each mode has its own ordering, and `hybrid`
@@ -53,5 +65,6 @@ export interface SearchDeps {
     mode: SearchMode,
     limit: number,
     signal?: AbortSignal,
+    kinds?: readonly SearchSource[],
   ): Promise<readonly SearchResult[]>
 }

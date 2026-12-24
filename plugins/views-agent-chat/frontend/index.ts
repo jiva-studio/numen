@@ -14,6 +14,7 @@ import { createSettingsOpener } from './model/settings'
 import { createAgentList, useAgentChoice } from './model/agents'
 import { WORDS } from './words'
 import { createChatHistoryApi } from './api/history'
+import { readChatTarget } from './lib/chatTarget'
 import type { AgentTabState } from './model/useAgentConversation'
 
 export { AgentTab }
@@ -86,7 +87,16 @@ export function activate(plugin: PluginContext, host: HostServices): void {
 
   plugin.register.addCommand({
     id: 'chat.open',
-    handler: async (note) => {
+    handler: async (note, _itemId, values) => {
+      if (values?.chatId !== undefined) {
+        const target = readChatTarget(values)
+        if (!target || !agentKind.openChat) {
+          host.ui.notices.show(WORDS.chatUnavailable, 'error')
+          return
+        }
+        await agentKind.openChat(target)
+        return
+      }
       await host.tabs.open?.(AGENT, note.path)
     },
   })

@@ -64,13 +64,27 @@ export const createSearchCore = (search: WindowClients['search']): SearchDeps =>
         ...(one.tabKind ? { tabKind: one.tabKind } : {}),
       }))
     },
-    search: async (query, mode, limit, signal) => {
+    search: async (query, mode, limit, signal, kinds = ['note', 'file', 'chat']) => {
       const answer = await askCancellable(signal, (searchId, options) =>
-        search.searchText({ query, limit, mode: modes[mode], searchId }, options),
+        search.searchText({ query, limit, mode: modes[mode], searchId, kinds: [...kinds] }, options),
       )
-      return answer.results.map((one) => ({
+      return answer.results.map((one, rank) => ({
         path: one.path,
-        title: one.note?.title ?? '',
+        title: one.collectionTarget ? one.title : (one.note?.title ?? ''),
+        ...(one.kind === 'chat' && one.collectionTarget
+          ? {
+              chat: {
+                rank,
+                chatId: one.collectionTarget.sourceId,
+                messageId: one.collectionTarget.selector,
+                revision: String(one.collectionTarget.revision),
+                at: one.collectionTarget.at,
+                ...(one.collectionTarget.sourceSpan
+                  ? { span: mapRange(one.collectionTarget.sourceSpan) }
+                  : {}),
+              },
+            }
+          : {}),
         isNote: one.note !== undefined,
         type: mapNoteType(one.type),
         ...(one.tabKind ? { tabKind: one.tabKind } : {}),
