@@ -54,8 +54,8 @@ func (c Config) openWindow(
 	settingsDeps, searchDeps, vaultDeps := buildVaultSearch(c, exec, prefs, res, versions)
 	historyLimits := settingswiring.NewHistoryLimits(settingsDeps, c.HistorySize)
 	searchDeps, vaultDeps = recordHistory(searchDeps, vaultDeps, db, historyLimits)
-	if exec.Runtime.CollectionReader != nil {
-		searchDeps.CollectionReader = exec.Runtime.CollectionReader
+	if install.Endpoints.collectionReader != nil {
+		searchDeps.CollectionReader = install.Endpoints.collectionReader
 	}
 	trims := newHistoryTrims(c, res, vaultDeps, db, historyLimits)
 	startup.Closers = append(startup.Closers, trims.Stop)
@@ -79,7 +79,7 @@ func (c Config) openWindow(
 	reports := queryReports{reportSettingsError: status.ReportSettingsError, reportFloorError: status.ReportFloorError}
 	query := newFindSearchResults(openQueryPorts(install, exec, settingsDeps, vaultDeps), settingsDeps, search, db, launch.Source, reports)
 	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock)
-	windowwiring.MountSearch(opened, session, search, install.Endpoints.lender, vaultDeps.Clock, runs, exec.Runtime.CollectionReader)
+	windowwiring.MountSearch(opened, session, search, install.Endpoints.lender, vaultDeps.Clock, runs, searchDeps.CollectionReader)
 	windowwiring.MountVectorRecipes(opened, db)
 	mountServices(opened, install, exec, settingsDeps, vaultDeps, editor.GetFrameDialog(startup.Frame))
 	licenseHandler := windowlicense.NewService(licenses)

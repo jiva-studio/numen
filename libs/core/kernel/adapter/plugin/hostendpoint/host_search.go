@@ -236,10 +236,8 @@ func (e *searchTextEndpoint) SearchText(
 	if err != nil {
 		return nil, err
 	}
-	if slices.Contains(query.Kinds, domain.KindChat) {
-		if err := e.endpoint.callers.Activation.CheckPluginPermission(call.pluginID, manifest.PermissionChatRead); err != nil {
-			return nil, connect.NewError(connect.CodePermissionDenied, plugin.ErrPermissionDenied)
-		}
+	if err := e.checkSearchAccess(call.pluginID, req.Msg); err != nil {
+		return nil, err
 	}
 	found, err := call.search.SearchText(ctx, call.vault, query)
 	code, err := answerSearch(ctx, err)
@@ -250,12 +248,20 @@ func (e *searchTextEndpoint) SearchText(
 	if err != nil {
 		return nil, err
 	}
-	if slices.Contains(query.Kinds, domain.KindChat) {
-		if err := e.endpoint.callers.Activation.CheckPluginPermission(call.pluginID, manifest.PermissionChatRead); err != nil {
-			return nil, connect.NewError(connect.CodePermissionDenied, plugin.ErrPermissionDenied)
-		}
+	if err := e.checkSearchAccess(call.pluginID, req.Msg); err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&v1.SearchTextResponse{Results: results}), nil
+}
+
+func (e *searchTextEndpoint) checkSearchAccess(pluginID string, request *v1.SearchTextRequest) error {
+	if !slices.Contains(request.GetKinds(), string(domain.KindChat)) {
+		return nil
+	}
+	if err := e.endpoint.callers.Activation.CheckPluginPermission(pluginID, manifest.PermissionChatRead); err != nil {
+		return connect.NewError(connect.CodePermissionDenied, plugin.ErrPermissionDenied)
+	}
+	return nil
 }
 
 func readKinds(names []string) ([]domain.SourceKind, error) {

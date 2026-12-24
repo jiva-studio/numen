@@ -55,8 +55,10 @@ func getSearchModel(db *vaultwiring.Index, source vaultwiring.SourceAccess, task
 	})
 }
 
-func NewCollectionRanker(reader hostsearch.CollectionReader, db *vaultwiring.Index, source vaultwiring.SourceAccess, tasks editor.SearchTasks, stats *searchusecase.Stats) searchusecase.CollectionRanker {
-	return hostsearch.CollectionRanker{Reader: reader, Store: db.Chunks().Collections(), Model: getSearchModel(db, source, tasks, stats)}
+func NewCollectionRanker(reader searchusecase.CollectionReader, db *vaultwiring.Index,
+	source vaultwiring.SourceAccess, tasks editor.SearchTasks, stats *searchusecase.Stats,
+) searchusecase.CollectionRanker {
+	return searchusecase.CollectionSearch{Reader: reader, Store: db.Chunks().Collections(), Model: getSearchModel(db, source, tasks, stats)}
 }
 
 func newEmbedQueries(queries searchsourceport.QueryEmbedder) searchusecase.EmbedTexts {

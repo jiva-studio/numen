@@ -32,6 +32,6 @@ func (s Search) SearchText(ctx context.Context, v domain.Vault, q plugin.SearchR
 
 // CreateAccess returns the capabilities of the search the way hostendpoint serves them, with the searches of the
 // query language.
-func (s Search) CreateAccess(runs *searchqueryusecase.SearchRuns) *hostendpoint.SearchAccess {
-	return &hostendpoint.SearchAccess{SearchIndex: s, TextSearch: s, SearchFloors: s, Runs: runs, Collections: s.Collections}
+func (s Search) CreateAccess(runs *searchqueryusecase.SearchRuns, wake func(domain.VaultID)) *hostendpoint.SearchAccess {
+	return &hostendpoint.SearchAccess{SearchIndex: s, TextSearch: s, SearchFloors: s, Runs: runs, Collections: s.Collections, WakeCollections: wake}
 }

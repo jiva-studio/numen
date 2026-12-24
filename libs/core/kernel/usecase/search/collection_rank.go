@@ -1,4 +1,4 @@
-package hostsearch
+package search
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 	"math"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
+
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -28,13 +28,13 @@ type CollectionIndex interface {
 	Verify(context.Context, plugin.CollectionScope, []plugin.CollectionHit) error
 }
 
-type CollectionRanker struct {
+type CollectionSearch struct {
 	Store  CollectionIndex
 	Reader CollectionReader
 	Model  CollectionModel
 }
 
-func (r CollectionRanker) RankCollection(ctx context.Context, vault domain.Vault, text string, p search.Parameters) ([]search.ParticipantResults, error) {
+func (r CollectionSearch) RankCollection(ctx context.Context, vault domain.Vault, text string, p Parameters) ([]ParticipantResults, error) {
 	owner, err := r.Reader.GetOwner()
 	if errors.Is(err, plugin.ErrPermissionDenied) || errors.Is(err, plugin.ErrNoSearchSource) {
 		return nil, nil
@@ -70,7 +70,7 @@ func (r CollectionRanker) RankCollection(ctx context.Context, vault domain.Vault
 	return r.readRankings(ctx, scope, words, vectors)
 }
 
-func (r CollectionRanker) findVectors(ctx context.Context, vault domain.Vault, query plugin.CollectionQuery) ([]plugin.CollectionHit, error) {
+func (r CollectionSearch) findVectors(ctx context.Context, vault domain.Vault, query plugin.CollectionQuery) ([]plugin.CollectionHit, error) {
 	embedded, err := r.Model.EmbedTexts(ctx, []string{query.Text})
 	if errors.Is(err, plugin.ErrNoSearchSource) {
 		return nil, nil
@@ -92,7 +92,7 @@ func (r CollectionRanker) findVectors(ctx context.Context, vault domain.Vault, q
 	})
 }
 
-func (r CollectionRanker) readRankings(ctx context.Context, scope plugin.CollectionScope, words, vectors []plugin.CollectionHit) ([]search.ParticipantResults, error) {
+func (r CollectionSearch) readRankings(ctx context.Context, scope plugin.CollectionScope, words, vectors []plugin.CollectionHit) ([]ParticipantResults, error) {
 	hits := make([]plugin.CollectionHit, 0, len(words)+len(vectors))
 	hits = append(hits, words...)
 	hits = append(hits, vectors...)
@@ -118,10 +118,10 @@ func (r CollectionRanker) readRankings(ctx context.Context, scope plugin.Collect
 			results[i].Similarity = &hit.Score
 		}
 	}
-	return []search.ParticipantResults{{Results: results[:len(words)]}, {Results: results[len(words):]}}, nil
+	return []ParticipantResults{{Results: results[:len(words)]}, {Results: results[len(words):]}}, nil
 }
 
-func (r CollectionRanker) readHits(ctx context.Context, scope plugin.CollectionScope, hits []plugin.CollectionHit) ([]domain.SearchResult, error) {
+func (r CollectionSearch) readHits(ctx context.Context, scope plugin.CollectionScope, hits []plugin.CollectionHit) ([]domain.SearchResult, error) {
 	response, err := r.Reader.Read(ctx, scope, hits)
 	if err != nil {
 		return nil, err
