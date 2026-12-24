@@ -20,16 +20,16 @@ type CollectionQuery struct {
 }
 
 type CollectionHit struct {
-	Row      int64
-	SourceID string
-	Revision int64
-	Selector string
-	Start    int64
-	Length   int64
-	Hash     string
-	Author   string
-	At       time.Time
-	Score    float64
+	Row      int64     `json:"Row"`
+	SourceID string    `json:"SourceID"`
+	Revision int64     `json:"Revision"`
+	Selector string    `json:"Selector"`
+	Start    int64     `json:"Start"`
+	Length   int64     `json:"Length"`
+	Hash     string    `json:"Hash"`
+	Author   string    `json:"Author"`
+	At       time.Time `json:"At"`
+	Score    float64   `json:"Score"`
 }
 
 func isValidCollectionCutoff(excludeID, onlyID, beforeRunID string) bool {

@@ -1,5 +1,4 @@
-SELECT p.id, s.source_id, s.revision, p.selector, p.start, p.length, p.hash,
-       p.author, p.written_at, m.width
+SELECT p.id, s.source_id, s.revision, p.selector, p.start, p.length, p.hash
 FROM plugin_passages p
 JOIN plugin_sources s ON s.id = p.source_row
 JOIN plugin_collections c USING (vault_id, plugin_id, collection_id)

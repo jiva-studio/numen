@@ -14,9 +14,19 @@ import (
 
 type CollectionVectorJob struct {
 	Scope  CollectionScope
-	Hit    CollectionHit
+	Hit    CollectionLocator
 	Recipe string
-	Width  int
+}
+
+// CollectionLocator binds an embedding to one authorized passage.
+type CollectionLocator struct {
+	Row      int64
+	SourceID string
+	Revision int64
+	Selector string
+	Start    int64
+	Length   int64
+	Hash     string
 }
 
 func (q *Search) getPendingCollectionEmbeddings(ctx context.Context, scope CollectionScope, recipe string, limit int) (_ []CollectionVectorJob, err error) {
@@ -41,12 +51,10 @@ func readCollectionEmbeddings(rows *sql.Rows, scope CollectionScope, recipe stri
 	for rows.Next() {
 		job := CollectionVectorJob{Scope: scope, Recipe: recipe}
 		h := &job.Hit
-		var writtenAt int64
 		if err := rows.Scan(&h.Row, &h.SourceID, &h.Revision, &h.Selector, &h.Start, &h.Length,
-			&h.Hash, &h.Author, &writtenAt, &job.Width); err != nil {
+			&h.Hash); err != nil {
 			return nil, err
 		}
-		h.At = ConvertNanosToTime(writtenAt).UTC()
 		pending = append(pending, job)
 	}
 	return pending, rows.Err()
@@ -56,7 +64,7 @@ func (job CollectionVectorJob) save(ctx context.Context, db *sql.DB, values []fl
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if !job.Scope.isValid() || job.Recipe == "" || job.Width <= 0 || len(values) != job.Width {
+	if !job.Scope.isValid() || job.Recipe == "" || len(values) == 0 {
 		return ErrInvalidCollection
 	}
 	for _, value := range values {
@@ -77,14 +85,17 @@ func (job CollectionVectorJob) write(ctx context.Context, tx *sqlwrite.Transacti
 	}
 	s, h := job.Scope, job.Hit
 	var hash string
+	var width int
 	err = tx.QueryRowContext(ctx, getStatement("check_collection_embedding"), vault, s.PluginID, s.Collection,
-		s.Generation, h.SourceID, h.Revision, h.Row, h.Selector, h.Start, h.Length, h.Hash,
-		h.Author, ConvertTimeToNanos(h.At), job.Recipe, job.Width).Scan(&hash)
+		s.Generation, h.SourceID, h.Revision, h.Row, h.Selector, h.Start, h.Length, h.Hash, job.Recipe).Scan(&hash, &width)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrCollectionChanged
 	}
 	if err != nil {
 		return err
+	}
+	if len(encoded) != width {
+		return ErrInvalidCollection
 	}
 	key, err := hex.DecodeString(hash)
 	if err != nil {
