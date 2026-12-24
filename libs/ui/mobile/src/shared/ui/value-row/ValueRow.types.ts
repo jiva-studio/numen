@@ -1,0 +1,10 @@
+/** What a row that holds a value shows; `valueDetail` is a quieter line under the value. */
+export interface ValueRowProps {
+  title: string
+  detail?: string
+  value?: string
+  valueDetail?: string
+  isStatic?: boolean
+  isMono?: boolean
+  isDetailWrapped?: boolean
+}

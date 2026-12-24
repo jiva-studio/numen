@@ -563,13 +563,13 @@ describe('SettingsScreen with the subscription', () => {
 
   it('keeps the page of plans, which nothing opens, showing the prices of the period chosen', async () => {
     const { screen } = await openSettings({ subscription: createSubscription('none') }, ['subscription', 'plans'])
-    expect(screen.text()).toContain('6,00 € / month')
+    expect(screen.text()).toContain('6,00 €per month')
 
     screen.get('[role="radio"][value="yearly"]').element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await flushPromises()
 
-    expect(screen.text()).toContain('54,00 € / year')
-    expect(screen.text()).not.toContain('6,00 € / month')
+    expect(screen.text()).toContain('54,00 €per year')
+    expect(screen.text()).not.toContain('6,00 €per month')
     expect(screen.text()).toContain('Save 25%')
   })
 

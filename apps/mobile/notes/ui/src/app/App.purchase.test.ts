@@ -277,10 +277,10 @@ describe('the plans', () => {
     const { app } = await openSubscription()
 
     expect(listPlans(app)).toEqual([
-      expect.stringMatching(/^Light.*6,00 € \/ month$/),
-      expect.stringMatching(/^Plus.*14,00 € \/ month$/),
-      expect.stringMatching(/^Max.*30,00 € \/ month$/),
-      expect.stringMatching(/^Ultra.*60,00 € \/ month$/),
+      expect.stringMatching(/^Light.*6,00 €per month$/),
+      expect.stringMatching(/^Plus.*14,00 €per month$/),
+      expect.stringMatching(/^Max.*30,00 €per month$/),
+      expect.stringMatching(/^Ultra.*60,00 €per month$/),
     ])
     expect(app.text()).toContain('Save 25%')
     expect(app.text()).not.toContain('$')

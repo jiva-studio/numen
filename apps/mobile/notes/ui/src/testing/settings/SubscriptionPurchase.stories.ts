@@ -19,9 +19,9 @@ export const PurchaseOtherCurrency: Story = {
   args: { setup: { subscription, play: { offers: MIXED_OFFERS } }, start: ['subscription'] },
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
-    await expect(await canvas.findByText('6,00 € / month')).toBeVisible()
+    await expect(await canvas.findByText('6,00 €')).toBeVisible()
     await userEvent.click(canvas.getByRole('radio', { name: /Yearly/ }))
-    await expect(await canvas.findByText('54,00 CHF / year')).toBeVisible()
+    await expect(await canvas.findByText('54,00 CHF')).toBeVisible()
     await expect(canvas.queryByText(/^Save /)).toBeNull()
   },
 }
