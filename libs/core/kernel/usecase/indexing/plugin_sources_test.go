@@ -95,6 +95,26 @@ func TestPluginSourcesKeepGroupsAndVaultsIndependent(t *testing.T) {
 	if got, err := sources.ReadPluginSource(ctx, other, path, first.Hash); err != nil || got.Text != reader.text.Text {
 		t.Fatalf("other vault: %+v, %v", got, err)
 	}
+	name := key
+	name.SourceID = name.GroupID
+	namePath, err := source.BuildPluginPath(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nameHash := getPluginHash(reader.text.Title)
+	if got, err := sources.ReadPluginSource(ctx, other, namePath, nameHash); err != nil || got.Title != reader.text.Title {
+		t.Fatalf("name: %+v, %v", got, err)
+	}
+	reader.text.Title = "Changed title"
+	if _, err := sources.ReadPluginSource(ctx, other, namePath, nameHash); !errors.Is(err, source.ErrPluginSourceUnavailable) {
+		t.Fatalf("stale title: %v", err)
+	}
+	if err := sources.RemoveOwner(ctx, other, key.Owner); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := index.GetFileStats(ctx, other.ID, domain.KindPlugin); err != nil || len(found) != 0 {
+		t.Fatalf("owner cleanup: %+v, %v", found, err)
+	}
 }
 
 func TestPluginSourcesDetectMissingRecordsAndRejectStaleWrites(t *testing.T) {

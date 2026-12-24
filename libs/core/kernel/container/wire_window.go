@@ -141,7 +141,11 @@ func newTabKinds(exec *PluginExecution, settingsDeps settingswiring.Parts, vault
 }
 
 func mountServices(w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, dialog editor.PathDialog) {
-	windowwiring.MountPluginData(w, vaultDeps)
+	var removeSources func(context.Context, domain.Vault, string) error
+	if sources := install.Endpoints.lender.Get().Collections; sources != nil {
+		removeSources = sources.RemoveOwner
+	}
+	windowwiring.MountPluginData(w, vaultDeps, removeSources)
 	windowwiring.MountSettings(w, settingsDeps, dialog)
 	windowwiring.MountMedia(w, vaultDeps)
 	mountCommand(w, install, exec, settingsDeps, vaultDeps)

@@ -132,6 +132,22 @@ func (u *PluginSources) removeUnder(ctx context.Context, vaultID domain.VaultID,
 	return u.index.RemoveSources(ctx, vaultID, domain.KindPlugin, paths)
 }
 
+// RemoveOwner invalidates every collection of one plugin in the selected vault.
+func (u *PluginSources) RemoveOwner(ctx context.Context, v domain.Vault, owner string) error {
+	prefix, err := source.BuildPluginOwnerPrefix(owner)
+	if err != nil {
+		return err
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for scope := range u.active {
+		if scope.vaultID == v.ID && scope.owner == owner {
+			u.active[scope] = collectionState{}
+		}
+	}
+	return u.removeUnder(ctx, v.ID, prefix)
+}
+
 // Publish reads and cuts a complete source outside the write lock.
 func (u *PluginSources) Publish(ctx context.Context, v domain.Vault, update PluginPublication) error {
 	key := update.Key
