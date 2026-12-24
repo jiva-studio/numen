@@ -99,12 +99,12 @@ func (a *Archive) checkStart(ctx context.Context, start Start, chat conversation
 	return false, nil
 }
 
-func (start Start) checkRetry(ctx context.Context, records ports.Records, pos int) error {
-	saved, err := records.ReadTurn(ctx, start.ChatID, pos, false)
+func (s Start) checkRetry(ctx context.Context, records ports.Records, pos int) error {
+	saved, err := records.ReadTurn(ctx, s.ChatID, pos, false)
 	if err != nil {
 		return err
 	}
-	if saved.Reference != start.Reference || saved.Question != start.Text || saved.ParentID != start.ParentID {
+	if saved.Reference != s.Reference || saved.Question != s.Text || saved.ParentID != s.ParentID {
 		return conversation.ErrConflict
 	}
 	return nil
