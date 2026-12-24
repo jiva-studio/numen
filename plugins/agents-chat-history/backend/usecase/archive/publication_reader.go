@@ -3,96 +3,132 @@ package archive
 import (
 	"context"
 	"crypto/sha256"
-	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
-type publicationLocator ports.Locator
-
-// ReadFragment validates a locator against an open vault and its current generation.
-func (v *Vaults) ReadFragment(ctx context.Context, vaultID string, locator ports.Locator) (string, error) {
+// ReadSource returns one complete source from the current archive.
+func (v *Vaults) ReadSource(ctx context.Context, vaultID string, locator ports.Locator) (ports.SourceText, error) {
 	v.mu.Lock()
 	q, preference := v.queues[vaultID], v.search
+	hasIndex := v.index != nil
 	v.mu.Unlock()
-	if q == nil || !preference.IsEnabled || v.isClosed() {
-		return "", conversation.ErrConflict
+	if !hasIndex || !preference.IsEnabled || v.isClosed() ||
+		!conversation.IsID(locator.ChatID) || !conversation.IsID(locator.SourceID) {
+		return ports.SourceText{}, conversation.ErrConflict
 	}
-	text, err := q.readFragment(ctx, publicationLocator(locator))
+	if q == nil {
+		v.GetArchive(ctx, vaultID)
+		v.mu.Lock()
+		q = v.queues[vaultID]
+		v.mu.Unlock()
+	}
+	if q == nil {
+		return ports.SourceText{}, conversation.ErrConflict
+	}
+	generation, err := q.openForRead(ctx)
 	if err != nil {
-		return "", err
+		return ports.SourceText{}, err
+	}
+	if locator.Generation == 0 {
+		locator.Generation = generation
+	}
+	source, err := q.readSource(ctx, locator)
+	if err != nil {
+		return ports.SourceText{}, err
 	}
 	if !v.CanPublish(preference) || v.isClosed() {
-		return "", conversation.ErrConflict
+		return ports.SourceText{}, conversation.ErrConflict
 	}
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return ports.SourceText{}, err
 	}
-	return text, nil
+	return source, nil
 }
 
-func (q *publicationQueue) readFragment(ctx context.Context, locator publicationLocator) (string, error) {
+func (q *publicationQueue) openForRead(ctx context.Context) (uint64, error) {
 	q.mu.Lock()
-	generation, state := q.generation, q.accepted[locator.ChatID]
+	generation, changed := q.generation, q.changed
+	if q.isClearing || !q.isEnabled || q.needsClear {
+		q.mu.Unlock()
+		return 0, conversation.ErrConflict
+	}
+	q.mu.Unlock()
+	if generation != 0 {
+		return generation, nil
+	}
+	generation, err := q.index.Open(ctx, q.source.vaultID)
+	if err != nil {
+		return 0, err
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if generation == 0 || q.isClearing || !q.isEnabled || q.needsClear || (changed != q.changed && q.generation != generation) {
+		return 0, conversation.ErrConflict
+	}
+	if q.generation == 0 {
+		q.reset(generation)
+	}
+	return generation, nil
+}
+
+func (q *publicationQueue) readSource(ctx context.Context, locator ports.Locator) (ports.SourceText, error) {
+	q.mu.Lock()
+	generation := q.generation
 	q.mu.Unlock()
 	if generation == 0 || generation != locator.Generation {
-		return "", conversation.ErrConflict
+		return ports.SourceText{}, conversation.ErrConflict
 	}
-	return readCurrentFragment(ctx, q.source, locator, state)
-}
-
-func readCurrentFragment(ctx context.Context, a publicationSource, locator publicationLocator, state publicationState) (string, error) {
+	a := q.source
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
-		return "", err
+		return ports.SourceText{}, err
 	}
 	chat, ok := catalog.Chats[locator.ChatID]
-	if !ok || !locator.isCurrent(chat, state) {
-		return "", conversation.ErrConflict
+	if !ok || catalog.Deleted[locator.ChatID] {
+		return ports.SourceText{}, conversation.ErrConflict
 	}
-	return readVisibleText(ctx, a.records, chat, locator)
+	if locator.SourceID == locator.ChatID {
+		if sha256.Sum256([]byte(chat.Summary.Title)) != locator.Hash {
+			return ports.SourceText{}, conversation.ErrConflict
+		}
+		return ports.SourceText{Title: chat.Summary.Title, At: chat.Summary.CreatedAt, Ordinal: -1,
+			Text: "", Author: "", RunID: ""}, nil
+	}
+	return readMessageSource(ctx, a.records, chat, locator)
 }
 
-func (l publicationLocator) isCurrent(chat conversation.Chat, state publicationState) bool {
-	return l.Revision != 0 && (l.Revision == chat.Summary.Revision ||
-		(l.Revision == state.revision && state.seenRevision == chat.Summary.Revision))
-}
-
-func readVisibleText(ctx context.Context, records ports.Records, chat conversation.Chat, locator publicationLocator) (string, error) {
-	if locator.Selector == "" {
-		return locator.readRange(chat.Summary.Title)
-	}
-	pos, err := getPosition(chat.Turns, locator.Selector)
+func readMessageSource(ctx context.Context, records ports.Records, chat conversation.Chat, locator ports.Locator) (ports.SourceText, error) {
+	pos, err := getPosition(chat.Turns, locator.SourceID)
 	if err != nil {
-		return "", err
+		return ports.SourceText{}, err
 	}
-	isAnswer := pos%2 == 1
-	turn, err := records.ReadTurn(ctx, locator.ChatID, pos/2, isAnswer)
+	turn, err := records.ReadTurn(ctx, locator.ChatID, pos/2)
 	if err != nil {
-		return "", err
+		return ports.SourceText{}, err
 	}
 	if turn.Reference != chat.Turns[pos/2] {
-		return "", conversation.ErrCorrupt
+		return ports.SourceText{}, conversation.ErrCorrupt
 	}
-	if !isAnswer {
-		return locator.readRange(turn.Question)
+	message := getQuestion(turn)
+	if pos%2 == 1 {
+		if !isVisibleAnswer(turn.Status) || turn.Answer == "" {
+			return ports.SourceText{}, conversation.ErrConflict
+		}
+		message = getAnswer(turn)
 	}
-	if !isVisibleAnswer(turn.Status) {
-		return "", conversation.ErrConflict
+	if sha256.Sum256([]byte(message.Text)) != locator.Hash {
+		return ports.SourceText{}, conversation.ErrConflict
 	}
-	return locator.readRange(turn.Answer)
-}
-
-func (l publicationLocator) readRange(text string) (string, error) {
-	if l.Start < 0 || l.Length <= 0 || l.Length > publicationBytes || l.Start > len(text)-l.Length {
-		return "", conversation.ErrInvalid
+	author := message.Role
+	if message.Agent != "" {
+		author = message.Agent
 	}
-	part := text[l.Start : l.Start+l.Length]
-	if !utf8.ValidString(part) || sha256.Sum256([]byte(part)) != l.Hash {
-		return "", conversation.ErrConflict
-	}
-	return part, nil
+	return ports.SourceText{
+		Text: message.Text, Title: chat.Summary.Title, Author: author,
+		At: message.At, Ordinal: pos, RunID: message.RunID,
+	}, nil
 }

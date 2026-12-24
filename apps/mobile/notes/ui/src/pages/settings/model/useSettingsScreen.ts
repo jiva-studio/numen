@@ -9,6 +9,7 @@
 import { computed, onScopeDispose, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { readSearch } from '@/entities/semantic-search'
+import { usePaymentRefresh } from '@/entities/subscription'
 import { useProblems } from '@/features/problems'
 import { useStorePurchase } from '@/features/store-purchase'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
@@ -79,6 +80,7 @@ export function useSettingsScreen(
     { immediate: true },
   )
   useSubscriptionRefresh(subscription.load, apis.timer)
+  usePaymentRefresh(apis.subscription, () => true, apis.timer)
   return {
     nav,
     sync,

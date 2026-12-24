@@ -21,6 +21,7 @@ const Int8Scale = 0.4
 // referenced it is gone. Recipe is the key the vector is kept under.
 type StoredVector struct {
 	ChunkID domain.ChunkID
+	Path    string
 	Hash    []byte
 	Recipe  string
 	Kind    string

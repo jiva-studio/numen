@@ -1,4 +1,5 @@
 import type { Failure, Result } from '@numen/result'
+import type { TextRange } from './types'
 
 // ExtensionStats is the sources of one file extension and how many chunks that can carry a vector
 // belong to them. The extension is in lower case, without the dot, and empty for a source with none.
@@ -28,8 +29,33 @@ export interface IndexStats {
 // vault, or the plugin lacks the permission index:read.
 export type IndexStatsErrorCode = 'noModel' | 'noVault' | 'permissionDenied'
 
+export interface SearchQuery {
+  readonly query: string
+  readonly kinds: readonly string[]
+  readonly limit: number
+}
+
+export interface TextSearchQuery extends SearchQuery {
+  readonly mode: 'words' | 'meaning' | 'hybrid'
+  readonly groupId?: string
+}
+
+export interface SearchHit {
+  readonly target: {
+    readonly pluginId: string
+    readonly collection: string
+    readonly groupId: string
+    readonly sourceId: string
+  }
+  readonly title: string
+  readonly text: string
+  readonly matchRanges: readonly TextRange[]
+}
+
 // SearchHost is the search index of the vault shown in the window, as a plugin reads it.
 export interface SearchHost {
+  searchNames(query: SearchQuery): Promise<Result<readonly SearchHit[], Failure>>
+  searchText(query: TextSearchQuery): Promise<Result<readonly SearchHit[], Failure>>
   // Reads what the index holds. The host reads the counts at most once a second and the sizes at most
   // once every half minute, so a view may ask every few seconds.
   getIndexStats(): Promise<Result<IndexStats, Failure<IndexStatsErrorCode>>>

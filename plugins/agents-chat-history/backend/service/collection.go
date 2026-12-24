@@ -11,7 +11,7 @@ import (
 
 const maxLocators = 64
 
-func (h *histories) readFragments(w http.ResponseWriter, r *http.Request) {
+func (h *histories) readSources(w http.ResponseWriter, r *http.Request) {
 	var req collection.ReadRequest
 	body := http.MaxBytesReader(w, r.Body, 64*1024)
 	if err := json.NewDecoder(body).Decode(&req); err != nil || len(req.Locators) == 0 || len(req.Locators) > maxLocators {
@@ -23,26 +23,26 @@ func (h *histories) readFragments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	preference := h.vaults.GetSearchPreference()
-	texts := make([]string, len(req.Locators))
+	sources := make([]collection.Source, len(req.Locators))
 	for i, locator := range req.Locators {
 		value, ok := chatwire.ReadLocator(locator)
 		if !ok {
 			http.Error(w, "invalid locator", http.StatusBadRequest)
 			return
 		}
-		text, err := h.vaults.ReadFragment(r.Context(), req.VaultID, value)
+		source, err := h.vaults.ReadSource(r.Context(), req.VaultID, value)
 		if err != nil {
-			http.Error(w, "unavailable passage", http.StatusPreconditionFailed)
+			http.Error(w, "unavailable source", http.StatusPreconditionFailed)
 			return
 		}
-		texts[i] = text
+		sources[i] = chatwire.WriteSource(source)
 	}
 	if !h.vaults.CanPublish(preference) || r.Context().Err() != nil {
 		http.Error(w, "search disabled", http.StatusPreconditionFailed)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(collection.ReadResponse{Texts: texts}); err != nil {
+	if err := json.NewEncoder(w).Encode(collection.ReadResponse{Sources: sources}); err != nil {
 		return
 	}
 }

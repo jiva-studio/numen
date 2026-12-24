@@ -119,6 +119,7 @@ func (u inferrer) inferBatch(ctx context.Context, prep preparedBatch) (completed
 		if pos := prep.askingMap[i]; pos >= 0 {
 			out[i] = vector.StoredVector{
 				ChunkID: prep.pending[i].ChunkID,
+				Path:    prep.pending[i].Path,
 				Hash:    prep.hashes[i],
 				Recipe:  prep.model.Recipe(),
 				Kind:    vector.QuantizedInt8,

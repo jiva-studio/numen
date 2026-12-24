@@ -38,8 +38,8 @@ type transcriptionRuns struct {
 	transcriber *transcribe.Transcriber
 }
 
-func (r transcriptionRuns) Start(ctx context.Context, vault domain.VaultID, path string) (feed.State, error) {
-	state, err := r.transcriber.StartInBackground(ctx, vault, path)
+func (r transcriptionRuns) Start(ctx context.Context, vault domain.VaultID, path string, retry func()) (feed.State, error) {
+	state, err := r.transcriber.StartInBackground(ctx, vault, path, retry)
 	if err != nil {
 		return 0, err
 	}

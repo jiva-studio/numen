@@ -8,7 +8,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 
@@ -43,8 +45,26 @@ func installPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 	if err != nil {
 		return err
 	}
-	install.Endpoints.lender.Update(func(l *hostendpoint.Lent) { l.Vault = opened })
+	install.Endpoints.lender.Update(func(l *hostendpoint.Lent) {
+		l.Vault = opened
+		if install.Endpoints.collections != nil && l.Collections == nil {
+			l.Collections = indexing.NewPluginSources(db.Chunks().Sources(), *install.Endpoints.collections,
+				vaultDeps.Clock, func() chunking.CutNotes { return vaultwiring.CutNotes(vaultDeps.ChunkPolicy) }, hooks.WriteWake)
+		}
+	})
 	return nil
+}
+
+// GetPluginSources returns the current plugin source reader for search and embedding.
+func GetPluginSources(endpoints *PluginEndpoints) sourceport.PluginReader {
+	if endpoints == nil || endpoints.lender == nil {
+		return nil
+	}
+	sources := endpoints.lender.Get().Collections
+	if sources == nil {
+		return nil
+	}
+	return sources
 }
 
 func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,

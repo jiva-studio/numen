@@ -39,7 +39,7 @@ func (s *StoreCleanup) IsOwner(pluginID string) bool {
 	return false
 }
 
-func (s *StoreCleanup) Delete(ctx context.Context, vaultID domain.VaultID, owner string) error {
+func (s *StoreCleanup) Delete(ctx context.Context, vaultID domain.VaultID, owner string, removeSources func() error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if vaultID == "" || !s.IsOwner(owner) || !s.plugins.IsPluginEnabled(owner) {
@@ -49,6 +49,9 @@ func (s *StoreCleanup) Delete(ctx context.Context, vaultID domain.VaultID, owner
 		return err
 	}
 	if err := s.invalidate(ctx, vaultID, owner); err != nil {
+		return err
+	}
+	if err := removeSources(); err != nil {
 		return err
 	}
 	return s.call(ctx, vaultID, owner, owner, protocol.FinishStoreDelete)

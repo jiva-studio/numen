@@ -56,7 +56,13 @@ func TestStoreCleanupRequiresEveryAcknowledgmentBeforeFinishing(t *testing.T) {
 	h.endpoints["owner"] = endpointOf(t, server, "token")
 	h.endpoints["agent"] = endpointOf(t, server, "token")
 	cleanup := NewStoreCleanup(h, h)
-	if err := cleanup.Delete(t.Context(), "one", "owner"); err == nil {
+	removeSources := func() error {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		h.calls = append(h.calls, "remove sources")
+		return nil
+	}
+	if err := cleanup.Delete(t.Context(), "one", "owner", removeSources); err == nil {
 		t.Fatal("accepted an unsuccessful invalidation")
 	}
 	if calls := h.getCalls(); !slices.Equal(calls, []string{protocol.PrepareStoreDelete, protocol.InvalidateStore}) {
@@ -66,10 +72,10 @@ func TestStoreCleanupRequiresEveryAcknowledgmentBeforeFinishing(t *testing.T) {
 	h.mu.Lock()
 	h.calls = nil
 	h.mu.Unlock()
-	if err := cleanup.Delete(t.Context(), "one", "owner"); err != nil {
+	if err := cleanup.Delete(t.Context(), "one", "owner", removeSources); err != nil {
 		t.Fatal(err)
 	}
-	if calls := h.getCalls(); !slices.Equal(calls, []string{protocol.PrepareStoreDelete, protocol.InvalidateStore, protocol.FinishStoreDelete}) {
+	if calls := h.getCalls(); !slices.Equal(calls, []string{protocol.PrepareStoreDelete, protocol.InvalidateStore, "remove sources", protocol.FinishStoreDelete}) {
 		t.Fatalf("retry: %v", calls)
 	}
 	if h.getReleasedCount() != 5 {

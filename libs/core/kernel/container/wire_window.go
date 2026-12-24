@@ -78,7 +78,13 @@ func (c Config) openWindow(
 	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock)
 	windowwiring.MountSearch(opened, session, search, install.Endpoints.lender, vaultDeps.Clock, runs)
 	windowwiring.MountVectorRecipes(opened, db)
-	windowwiring.MountPluginData(opened, vaultDeps, servicebridge.NewStoreCleanup(exec.Runtime.Starter, exec.Runtime.Listing))
+	windowwiring.MountPluginData(opened, vaultDeps, servicebridge.NewStoreCleanup(exec.Runtime.Starter, exec.Runtime.Listing), func(ctx context.Context, v domain.Vault, owner string) error {
+		sources := install.Endpoints.lender.Get().Collections
+		if sources == nil {
+			return nil
+		}
+		return sources.RemoveOwner(ctx, v, owner)
+	})
 	mountServices(opened, install, exec, settingsDeps, vaultDeps, editor.GetFrameDialog(startup.Frame))
 	licenseHandler := windowlicense.NewService(licenses)
 	opened.Installation.Mount(editor.NewRoute(windowlicense.NewRoute(licenseHandler, opened.Page.Gate.CountQuestions())))

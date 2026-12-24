@@ -31,7 +31,7 @@ type Receipt struct {
 func (s Start) isValid() bool {
 	ref := s.Reference
 	return conversation.IsID(s.ChatID) && conversation.IsID(ref.RunID) && conversation.IsID(ref.QuestionID) &&
-		conversation.IsID(ref.AnswerID) && ref.AnswerID != ref.QuestionID && utf8.ValidString(s.Text) &&
+		conversation.IsID(ref.AnswerID) && ref.QuestionID != s.ChatID && ref.AnswerID != s.ChatID && ref.AnswerID != ref.QuestionID && utf8.ValidString(s.Text) &&
 		conversation.GetTitle(s.Text) != ""
 }
 
@@ -64,7 +64,7 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 	}
 	turn := conversation.Turn{Summary: summary, Reference: start.Reference, ParentID: start.ParentID, Question: start.Text,
 		WrittenAt: now, Agent: start.Agent, Model: start.Model, Status: conversation.Pending,
-		Answer: "", AnsweredAt: time.Time{}, Sequence: 0, LastChunk: "", Failure: "", Parts: 0}
+		Answer: "", AnsweredAt: time.Time{}, Sequence: 0, FinishDigest: "", Failure: ""}
 	if err := a.save(ctx, catalog, len(chat.Turns), turn); err != nil {
 		return Receipt{}, err
 	}
@@ -89,7 +89,7 @@ func (a *Archive) checkStart(ctx context.Context, start Start, chat conversation
 		}
 		return false, nil
 	}
-	previous, err := a.records.ReadTurn(ctx, start.ChatID, len(chat.Turns)-1, false)
+	previous, err := a.records.ReadTurn(ctx, start.ChatID, len(chat.Turns)-1)
 	if err != nil {
 		return false, err
 	}
@@ -100,7 +100,7 @@ func (a *Archive) checkStart(ctx context.Context, start Start, chat conversation
 }
 
 func (s Start) checkRetry(ctx context.Context, records ports.Records, pos int) error {
-	saved, err := records.ReadTurn(ctx, s.ChatID, pos, false)
+	saved, err := records.ReadTurn(ctx, s.ChatID, pos)
 	if err != nil {
 		return err
 	}

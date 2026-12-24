@@ -26,7 +26,10 @@ type protectedOwner struct {
 
 func (*protectedOwner) IsOwner(id string) bool { return id == transcription }
 
-func (o *protectedOwner) Delete(_ context.Context, id domain.VaultID, _ string) error {
+func (o *protectedOwner) Delete(_ context.Context, id domain.VaultID, _ string, removeSources func() error) error {
+	if err := removeSources(); err != nil {
+		return err
+	}
 	o.deleted = id
 	return nil
 }
