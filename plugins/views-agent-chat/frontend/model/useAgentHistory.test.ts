@@ -19,8 +19,9 @@ const page: chathistory.MessagePage = {
 
 function createHistory() {
   const scope = effectScope()
+  const pending = ref(false)
   const conversation: Conversation = {
-    turns: ref([]), isAnswerPending: ref(false), ask: async () => undefined,
+    turns: ref([]), isAnswerPending: pending, ask: async () => undefined,
     getSourcePath: () => null, stop: () => undefined,
   }
   const api: chathistory.ChatHistoryApi = {
@@ -40,7 +41,7 @@ function createHistory() {
   const history = scope.run(() => useAgentHistory({
     api, chatId, search: async () => asValue([]), open: async () => undefined, start: async () => undefined, close: () => undefined,
   }, conversation, null))!
-  return { history, api, conversation, stop: () => scope.stop() }
+  return { history, api, conversation, pending, stop: () => scope.stop() }
 }
 
 describe('archived agent tabs', () => {
@@ -80,7 +81,7 @@ describe('archived agent tabs', () => {
   })
 
   it('retains three pages and restores the tail before continuing from an old message', async () => {
-    const { history, api, conversation, stop } = createHistory()
+    const { history, api, conversation, pending, stop } = createHistory()
     const getPage = (start: number) => ({
       ...page,
       messages: Array.from({ length: 20 }, (_, index) => ({
@@ -96,7 +97,7 @@ describe('archived agent tabs', () => {
     expect(conversation.turns.value).toHaveLength(60)
     expect(conversation.turns.value.at(-1)?.id).toBe('59')
     expect(history.pagination.canLoadLater.value).toBe(true)
-    conversation.isAnswerPending.value = true
+    pending.value = true
     await history.session.reserve('Continue')
     expect(conversation.turns.value.at(-1)?.id).toBe('79')
     expect(api.turns.beginTurn).toHaveBeenCalledWith(expect.objectContaining({ parentId: '79' }))

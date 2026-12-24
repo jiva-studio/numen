@@ -8,7 +8,7 @@ import { useAgentConversation, type AgentTabState } from '../model/useAgentConve
 import { getChatOpening } from '../lib/chatTarget'
 import { createAgentTabDeps } from '../model/tabDeps'
 import { createHost } from '../fixtures'
-import type { Conversation } from '../thread'
+import type { Conversation as ChatConversation } from '../thread'
 import AgentTab from './AgentTab.vue'
 
 const meta = {
@@ -125,7 +125,7 @@ const createScreen = (hasChat: boolean) =>
       })
       const active = shallowRef<AgentTabState>()
       function createTab(chatId: string, isArchived: boolean) {
-        const conversation: Conversation = {
+        const conversation: ChatConversation = {
           turns: ref([]),
           isAnswerPending: ref(false),
           ask: async () => undefined,
@@ -189,7 +189,7 @@ const createScreen = (hasChat: boolean) =>
       active.value = createTab(hasChat ? id(2) : id(90), hasChat)
       return () =>
         h('div', { style: { height: '100vh', width: '100%' } }, [
-          h(AgentTab, { state: active.value!, key: active.value?.history?.chatId.value }),
+          h(AgentTab, { state: active.value!, key: active.value?.history?.chatId.value ?? '' }),
         ])
     },
   })
