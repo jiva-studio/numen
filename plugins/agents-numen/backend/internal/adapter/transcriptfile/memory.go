@@ -39,7 +39,7 @@ func (m *memoryMarkers) forget(key conversation.TranscriptKey) error {
 		m.deleted[key] = struct{}{}
 		return nil
 	}
-	next, err := nextGeneration(m.generations[key.VaultID])
+	next, err := incrementGeneration(m.generations[key.VaultID])
 	if err != nil {
 		return err
 	}

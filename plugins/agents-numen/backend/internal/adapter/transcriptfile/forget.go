@@ -113,7 +113,7 @@ func writeMarker(markers string, key conversation.TranscriptKey) error {
 	if err != nil {
 		return err
 	}
-	next, err := nextGeneration(generation)
+	next, err := incrementGeneration(generation)
 	if err != nil {
 		return err
 	}
@@ -131,7 +131,7 @@ func writeMarker(markers string, key conversation.TranscriptKey) error {
 	return nil
 }
 
-func nextGeneration(generation uint64) (uint64, error) {
+func incrementGeneration(generation uint64) (uint64, error) {
 	if generation == ^uint64(0) {
 		return 0, errors.New("the transcript generation is exhausted")
 	}
