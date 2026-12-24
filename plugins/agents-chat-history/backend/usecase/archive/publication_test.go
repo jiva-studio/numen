@@ -49,7 +49,9 @@ func TestExpiredSourceIsWithdrawnBeforeReading(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.policy = policy
-	a.clock.(*clocktest.Fake).Advance(24 * time.Hour)
+	clock := &clocktest.Fake{}
+	clock.Set(a.clock.Now().Add(24 * time.Hour))
+	a.clock = clock
 	locator := ports.Locator{ChatID: publicationChat, SourceID: publicationAnswer, Generation: 1, Hash: sha256.Sum256([]byte("answer"))}
 	if _, err := q.readSource(t.Context(), locator); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("expired source: %v", err)
