@@ -207,6 +207,46 @@ func TestExecute_ReadsTheWholeLogAfterAResetAndForgetsTheFilesItLacks(t *testing
 	}
 }
 
+func TestExecute_FinishesAListingWithAnOlderResetOnTheNextPage(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.State.Link.ServerSeq, w.State.Link.HighSeq = 2, 2
+	first, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "one.md", []byte("one"))
+	second, _ := w.MakeRevision(t, 4, pulltest.MakeFileID(2), 1, "two.md", []byte("two"))
+	w.Revisions.Pages = []note.RevisionPage{
+		{IsReset: true, HeadSeq: 5},
+		{Changes: []*note.StoredRevision{first}, HeadSeq: 5, NextSeq: 1, HasMore: true},
+		{Changes: []*note.StoredRevision{second}, HeadSeq: 5, NextSeq: 5, IsReset: true},
+	}
+
+	if _, err := execute(t, w); err != nil {
+		t.Fatal(err)
+	}
+	if w.State.Link.ServerSeq != 5 || len(w.State.Records) != 2 || !slices.Equal(w.Revisions.Since, []uint64{2, 0, 1}) {
+		t.Errorf("cursor = %d, records = %d, reads = %v, want 5, 2, [2 0 1]", w.State.Link.ServerSeq, len(w.State.Records), w.Revisions.Since)
+	}
+}
+
+func TestExecute_LeavesTheCursorRetryableWhenTheListingChangesTwice(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.State.Link.ServerSeq, w.State.Link.HighSeq = 2, 2
+	first, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "one.md", []byte("one"))
+	second, _ := w.MakeRevision(t, 3, pulltest.MakeFileID(2), 1, "two.md", []byte("two"))
+	w.Revisions.Pages = []note.RevisionPage{
+		{IsReset: true, HeadSeq: 5},
+		{Changes: []*note.StoredRevision{first}, HeadSeq: 5, NextSeq: 1, HasMore: true},
+		{IsReset: true, HeadSeq: 6, NextSeq: 6},
+		{Changes: []*note.StoredRevision{second}, HeadSeq: 6, NextSeq: 3, HasMore: true},
+		{IsReset: true, HeadSeq: 7, NextSeq: 7},
+	}
+
+	if _, err := execute(t, w); err == nil {
+		t.Fatal("the second change during the listing must stop the pull")
+	}
+	if w.State.Link.ServerSeq != 2 || !slices.Equal(w.Revisions.Since, []uint64{2, 0, 1, 0, 3}) {
+		t.Errorf("cursor = %d, reads = %v, want 2 and [2 0 1 0 3]", w.State.Link.ServerSeq, w.Revisions.Since)
+	}
+}
+
 func TestExecute_ReturnsTheErrorOfReadingAPage(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	wantErr := errors.New("network timeout")

@@ -116,6 +116,8 @@ func (r *run) reconcile(ctx context.Context) error {
 
 func (r *run) readListing(ctx context.Context) (map[string]bool, bool, error) {
 	present := map[string]bool{}
+	var firstHead uint64
+	var restarted bool
 	for pages, since := 1, uint64(0); ; pages++ {
 		current, err := r.parts.Pages.Fetch(ctx, since)
 		if err != nil {
@@ -123,6 +125,18 @@ func (r *run) readListing(ctx context.Context) (map[string]bool, bool, error) {
 		}
 		if !r.progress.IsSame() {
 			return nil, false, nil
+		}
+		// A reset can repeat on later pages of a stable listing. A newer head can include a removal from a page already read.
+		if since == 0 {
+			firstHead = current.HeadSeq
+		} else if current.IsReset && current.HeadSeq > firstHead {
+			if restarted {
+				return nil, false, errors.New("the vault changed again during the full listing")
+			}
+			restarted = true
+			clear(present)
+			since = 0
+			continue
 		}
 		for _, stored := range current.Changes {
 			present[string(stored.GetFileID())] = true
