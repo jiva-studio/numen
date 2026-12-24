@@ -30,15 +30,8 @@ export function useMessageFocus({ area, getFocus, getTurns, getRow }: FocusOptio
 
   watch(getTurns, async (next, before) => {
     const element = area.value
-    if (!element || active.value || !before.length || next[0]?.id === before[0]?.id) return
-    const ids = new Set(next.map((turn) => turn.id))
-    const top = measureRect(element).top
-    const anchor = before.find((turn) => {
-      if (!ids.has(turn.id)) return false
-      const target = getRow(turn.id)
-      return target && measureRect(target).bottom > top
-    })
-    const target = anchor && getRow(anchor.id)
+    if (!element || active.value) return
+    const target = getVisibleRow(element, before, next, getRow)
     if (!target) return
     const offset = measureRect(target).top
     isPaging = true
@@ -69,4 +62,21 @@ export function useMessageFocus({ area, getFocus, getTurns, getRow }: FocusOptio
       released.value = getFocus()
     },
   }
+}
+
+function getVisibleRow(
+  element: HTMLElement,
+  before: readonly Turn[],
+  next: readonly Turn[],
+  getRow: FocusOptions['getRow'],
+) {
+  if (next[0]?.id === before[0]?.id) return
+  const ids = new Set(next.map((turn) => turn.id))
+  const top = measureRect(element).top
+  for (const turn of before) {
+    if (!ids.has(turn.id)) continue
+    const target = getRow(turn.id)
+    if (target && measureRect(target).bottom > top) return target
+  }
+  return undefined
 }

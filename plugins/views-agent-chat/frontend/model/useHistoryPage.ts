@@ -129,17 +129,9 @@ export function useHistoryPage(
   }
 
   function join(previous: Page, next: Page, earlier: boolean) {
-    const existing = new Set(previous.messages.map((message) => message.messageId))
-    if (next.messages.some((message) => existing.has(message.messageId))) return
-    const expanded = earlier ? [next, ...pages] : [...pages, next]
-    const retained = earlier ? expanded.slice(0, MAX_PAGES) : expanded.slice(-MAX_PAGES)
-    const dropped = expanded.length > MAX_PAGES
-    const page = {
-      ...next,
-      messages: retained.flatMap((item) => item.messages),
-      hasEarlier: earlier ? next.hasEarlier : previous.hasEarlier || dropped,
-      hasLater: earlier ? previous.hasLater || dropped : next.hasLater,
-    }
+    const joined = joinPages(previous, next, pages, earlier)
+    if (!joined) return
+    const { page, retained } = joined
     const focus = state.focus.value
     const keepFocus = focus && page.messages.some((message) => message.messageId === focus.messageId)
     show({ page, ...(keepFocus ? { focus } : {}) }, false, retained)
@@ -163,4 +155,19 @@ export function useHistoryPage(
       loadLater: () => loadAdjacent(false),
     },
   }
+}
+
+function joinPages(previous: Page, next: Page, pages: readonly Page[], earlier: boolean) {
+  const existing = new Set(previous.messages.map((message) => message.messageId))
+  if (next.messages.some((message) => existing.has(message.messageId))) return
+  const expanded = earlier ? [next, ...pages] : [...pages, next]
+  const retained = earlier ? expanded.slice(0, MAX_PAGES) : expanded.slice(-MAX_PAGES)
+  const dropped = expanded.length > MAX_PAGES
+  const page = {
+    ...next,
+    messages: retained.flatMap((item) => item.messages),
+    hasEarlier: earlier ? next.hasEarlier : previous.hasEarlier || dropped,
+    hasLater: earlier ? previous.hasLater || dropped : next.hasLater,
+  }
+  return { page, retained }
 }
