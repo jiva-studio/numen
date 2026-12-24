@@ -96,6 +96,27 @@ function getTarget(opening: ChatOpening) {
   return { chatId, messageId, match: { revision: page.chat.sourceRevision, span } }
 }
 
+function useDeferredOpening(
+  pending: Conversation['isAnswerPending'],
+  show: (opening: ChatOpening) => void,
+  read: (query: chathistory.MessageQuery) => Promise<Page | undefined>,
+) {
+  const deferred = shallowRef<ChatOpening>()
+  watch([pending, deferred], async ([isPending, opening]) => {
+    if (isPending || !opening) return
+    show(opening)
+    if (!opening.page.messages.some((message) => message.status === 'pending')) return
+    const target = getTarget(opening)
+    const page = await read({
+      chatId: target.chatId,
+      ...(target.messageId ? { messageId: target.messageId } : {}),
+    })
+    const updated = page && getChatOpening(page, target)
+    if (updated) show(updated)
+  })
+  return deferred
+}
+
 export function useHistoryPage(
   api: chathistory.ChatHistoryApi,
   chatId: string,
@@ -106,7 +127,7 @@ export function useHistoryPage(
   let request = 0
   let isClosed = false
   let pages: readonly Page[] = []
-  let deferred: ChatOpening | undefined
+  const deferred = useDeferredOpening(conversation.isAnswerPending, show, read)
 
   function show(
     opening: ChatOpening,
@@ -117,10 +138,10 @@ export function useHistoryPage(
     request++
     if (!isResuming && conversation.isAnswerPending.value) {
       state.isLoading.value = false
-      deferred = opening
+      deferred.value = opening
       return
     }
-    deferred = undefined
+    deferred.value = undefined
     pages = loaded
     applyOpening(state, conversation, opening)
   }
@@ -162,19 +183,6 @@ export function useHistoryPage(
     show({ page, ...(keepFocus ? { focus } : {}) }, false, retained)
   }
 
-  watch(conversation.isAnswerPending, async (pending) => {
-    if (pending || !deferred) return
-    const opening = deferred
-    show(opening)
-    if (!opening.page.messages.some((message) => message.status === 'pending')) return
-    const target = getTarget(opening)
-    const page = await read({
-      chatId: target.chatId,
-      ...(target.messageId ? { messageId: target.messageId } : {}),
-    })
-    const updated = page && getChatOpening(page, target)
-    if (updated) show(updated)
-  })
   watchCatalogue(catalogue, state, conversation, refresh)
   onScopeDispose(() => {
     request++

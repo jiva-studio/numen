@@ -128,11 +128,10 @@ function onDeactivate(): void {
 </template>
 
 <style scoped>
-.license-card :deep(.island-card__body) {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding-block: calc(var(--numen-card-inset) + var(--settings-row-pad));
+.license-card {
+  --island-body-display: flex;
+  --island-body-gap: 0.75rem;
+  --island-body-padding: calc(var(--numen-card-inset) + var(--settings-row-pad)) var(--numen-card-pad);
 }
 
 .license-card__badge--active {

@@ -53,6 +53,8 @@ export type SearchNamesRequest = Message<"numen.v1.SearchNamesRequest"> & {
   kinds: string[];
 
   /**
+   * Restrict plugin names to one collection.
+   *
    * @generated from field: numen.v1.CollectionFilter collection_filter = 5;
    */
   collectionFilter?: CollectionFilter | undefined;
@@ -136,6 +138,8 @@ export type NameMatch = Message<"numen.v1.NameMatch"> & {
   target?: PluginSearchTarget | undefined;
 
   /**
+   * The displayed name of the plugin source.
+   *
    * @generated from field: string title = 7;
    */
   title: string;
@@ -149,35 +153,49 @@ export const NameMatchSchema: GenMessage<NameMatch> = /*@__PURE__*/
   messageDesc(file_numen_v1_search, 2);
 
 /**
+ * PluginSearchTarget identifies an indexed passage through its owning plugin.
+ *
  * @generated from message numen.v1.PluginSearchTarget
  */
 export type PluginSearchTarget = Message<"numen.v1.PluginSearchTarget"> & {
   /**
+   * The plugin that published the source.
+   *
    * @generated from field: string plugin_id = 1;
    */
   pluginId: string;
 
   /**
+   * The collection within the plugin.
+   *
    * @generated from field: string collection = 2;
    */
   collection: string;
 
   /**
+   * The group containing the source.
+   *
    * @generated from field: string group_id = 3;
    */
   groupId: string;
 
   /**
+   * The source within the group.
+   *
    * @generated from field: string source_id = 4;
    */
   sourceId: string;
 
   /**
+   * The source timestamp in RFC 3339 format, when available.
+   *
    * @generated from field: string at = 5;
    */
   at: string;
 
   /**
+   * The author reported by the owner.
+   *
    * @generated from field: string author = 6;
    */
   author: string;
@@ -251,6 +269,8 @@ export type SearchTextRequest = Message<"numen.v1.SearchTextRequest"> & {
   groupId: string;
 
   /**
+   * Restricts the plugin sources considered by this query.
+   *
    * @generated from field: numen.v1.CollectionFilter collection_filter = 9;
    */
   collectionFilter?: CollectionFilter | undefined;
@@ -264,30 +284,42 @@ export const SearchTextRequestSchema: GenMessage<SearchTextRequest> = /*@__PURE_
   messageDesc(file_numen_v1_search, 4);
 
 /**
+ * CollectionFilter selects a plugin collection and an optional group scope.
+ *
  * @generated from message numen.v1.CollectionFilter
  */
 export type CollectionFilter = Message<"numen.v1.CollectionFilter"> & {
   /**
+   * The collection within the publishing plugin.
+   *
    * @generated from field: string collection = 1;
    */
   collection: string;
 
   /**
+   * The group omitted from the query.
+   *
    * @generated from field: string exclude_source_id = 2;
    */
   excludeSourceId: string;
 
   /**
+   * The sole group to search.
+   *
    * @generated from field: string only_source_id = 3;
    */
   onlySourceId: string;
 
   /**
+   * The run before which sources in the selected group must occur.
+   *
    * @generated from field: string before_group_id = 4;
    */
   beforeGroupId: string;
 
   /**
+   * The plugin that owns the collection.
+   *
    * @generated from field: string plugin_id = 5;
    */
   pluginId: string;
@@ -471,6 +503,8 @@ export type SearchResult = Message<"numen.v1.SearchResult"> & {
   isWholeFile: boolean;
 
   /**
+   * The destination for a plugin result, whose file path is empty.
+   *
    * @generated from field: numen.v1.PluginSearchTarget target = 20;
    */
   target?: PluginSearchTarget | undefined;
