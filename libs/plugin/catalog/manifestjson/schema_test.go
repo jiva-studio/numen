@@ -37,7 +37,7 @@ const everyFieldManifest = `{
 		{"key": "sub", "type": "enum", "title": "Sub", "optionsBy": {"setting": "mode", "options": {"a": ["x"], "b": ["y"]}},
 			"when": {"setting": "mode", "is": ["a"]}},
 		{"key": "theme", "type": "enum", "title": "Theme", "optionsFrom": "themes", "preview": true},
-		{"key": "token", "type": "string", "title": "Token", "generate": "token"},
+		{"key": "token", "type": "string", "title": "Token", "generate": "token", "managedByView": true},
 		{"key": "rows", "type": "connections", "title": "Rows", "operations": ["llm.complete"], "max": 2, "discover": true},
 		{"key": "folders", "type": "list", "title": "Folders", "default": ["templates", "archive/old"]}
 	],

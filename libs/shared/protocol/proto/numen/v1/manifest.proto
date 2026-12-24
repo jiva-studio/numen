@@ -514,6 +514,8 @@ message ManifestSetting {
   bool is_discover = 23 [json_name = "discover"];
   // group is the id of the entry of the manifest's setting_groups the setting is drawn under. Empty draws it in a card without a heading above the islands.
   string group = 25;
+  // A custom settings view edits the setting. The host still resolves and stores its value.
+  bool is_managed_by_view = 26 [json_name = "managedByView"];
 }
 
 message ManifestNoteType {

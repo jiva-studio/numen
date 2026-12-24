@@ -181,8 +181,7 @@ func isAcceptedOptionValue(options SettingOptions, value any, settingType string
 	return isStr && str != "" && !by.HasOption(str)
 }
 
-// IsShown reports whether the condition of the setting holds under the values in force that Resolve
-// returned, and the conditions of the settings it reads.
+// IsShown reports whether the setting appears in the host's form.
 func (s Settings) IsShown(setting Setting, resolved map[string]any) bool {
 	return s.IsShownOn(setting, resolved, runtime.GOOS)
 }
@@ -190,7 +189,7 @@ func (s Settings) IsShown(setting Setting, resolved map[string]any) bool {
 // IsShownOn takes the platform as runtime.GOOS names it (darwin, linux, windows), which a test passes to see another system.
 func (s Settings) IsShownOn(setting Setting, resolved map[string]any, platform string) bool {
 	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="cycle detection bound exceeds any valid setting chain"
-	return s.isActive(setting.When, resolved, platform, 0)
+	return !setting.IsManagedByView && s.isActive(setting.When, resolved, platform, 0)
 }
 
 func (s Settings) isActive(when *Condition, values map[string]any, platform string, depth int) bool {

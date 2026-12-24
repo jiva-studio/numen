@@ -267,6 +267,8 @@ export default definePlugin({
 
 ### Settings Views
 
+A setting with `managedByView: true` uses the plugin’s custom settings view for editing. The host keeps its value in the settings file, resolves its default and conditions, and supplies it to the view and the plugin configuration. The host leaves the ordinary form row out.
+
 `plugin.register.addSettingsView({ id, component })` registers the Vue component the settings page mounts for the `settingsViews` entry with the same id. A view of the settings form takes the props `pluginId` and `values`, the current value of every declared setting by key. It emits `update:setting` with a key and a value, and the host writes that value to the setting `<key>` in the object named by `<pluginId>`. A view of the `identity` page takes only `pluginId`: it gets no `values`, and its `update:setting` is not heard. `createMockPluginContext` records registrations for `getRegisteredSettingsViews()`.
 
 ### Views in Slots
