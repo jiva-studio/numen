@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/wire/chatwire"
 )
 
@@ -48,6 +49,15 @@ func (h *histories) getMessages(ctx context.Context, req api.GetMessagesRequest)
 	}
 	page, err := chat.GetMessages(ctx, chatwire.ReadSelection(req))
 	return chatwire.WritePage(page), getError(err)
+}
+
+func (h *histories) searchChats(ctx context.Context, req api.SearchChatsRequest) (api.SearchChatsResponse, error) {
+	chat, err := h.getArchive(ctx, req.VaultID)
+	if err != nil {
+		return api.SearchChatsResponse{}, err
+	}
+	hits, err := archive.SearchChats(ctx, chat, chatwire.ReadSearch(req))
+	return chatwire.WriteHits(hits), getError(err)
 }
 
 func (h *histories) renameChat(ctx context.Context, req api.RenameChatRequest) (struct{}, error) {

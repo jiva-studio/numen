@@ -1,5 +1,7 @@
 /** A row in the archive, independent of the messages loaded for an open chat. */
 export interface ChatSummary {
+  /** The last change of this chat, independent of changes to other chats in the same vault. */
+  readonly sourceRevision: number
   readonly chatId: string
   readonly title: string
   readonly createdAt: string
@@ -18,6 +20,19 @@ export interface ChatPage {
   readonly chats: readonly ChatSummary[]
   readonly revision: number
   readonly nextCursor: string
+}
+
+/** A title match has no message ID and an empty excerpt. */
+export interface ChatHit {
+  readonly chatId: string
+  readonly messageId?: string
+  readonly title: string
+  readonly excerpt: string
+}
+
+export interface ChatSearch {
+  readonly query: string
+  readonly chatId?: string
 }
 
 /** A page around a message, on one side of it, or at the end of the conversation. */

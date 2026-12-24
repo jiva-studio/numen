@@ -27,6 +27,7 @@ import ts from "typescript";
 const SDK_PACKAGE = "@numen/plugin-sdk";
 const API_INTERFACE = "Api";
 const PHONE_INTERFACE = "PluginCaller";
+const CONTRACT_INTERFACE = "ContractApi";
 /** How many functions a method name may pass through before the call that names it. */
 const MAX_DEPTH = 6;
 
@@ -124,6 +125,7 @@ function readPlugin(dir) {
     const file = declaration.getSourceFile().fileName;
     const name = declaration.parent.name.text;
     if (name === API_INTERFACE && getPackageName(file) === SDK_PACKAGE) return 0;
+    if (name === CONTRACT_INTERFACE && getPackageName(file) === SDK_PACKAGE && isPluginSource(root, file)) return 0;
     return name === PHONE_INTERFACE && isPluginSource(root, file) ? 1 : -1;
   };
 

@@ -1,6 +1,7 @@
 /** JSON returned by plugins/agents-chat-history/backend/api/chat.go. */
 import { asFailure, asValue, type Result } from '@numen/result'
 import type {
+  ChatHit,
   ChatPage,
   ChatSummary,
   HistoryError,
@@ -39,12 +40,41 @@ const invalidAnswer: HistoryError = {
 function isSummary(value: unknown): value is ChatSummary {
   return (
     isObject(value) &&
+    isSequence(value.sourceRevision) &&
+    value.sourceRevision > 0 &&
     isId(value.chatId) &&
     typeof value.title === 'string' &&
     isDate(value.createdAt) &&
     isDate(value.lastMessageAt) &&
     isDate(value.lastModifiedAt)
   )
+}
+
+function isChatHit(value: unknown, chatId: string | undefined): value is ChatHit {
+  if (!isObject(value) || !isId(value.chatId) || (chatId !== undefined && value.chatId !== chatId)) {
+    return false
+  }
+  if (typeof value.title !== 'string' || typeof value.excerpt !== 'string') return false
+  if (value.messageId === undefined) return value.excerpt === ''
+  return isId(value.messageId) && value.excerpt !== '' && [...value.excerpt].length <= 256
+}
+
+export function readChatHits(
+  value: unknown,
+  chatId: string | undefined,
+): Result<{ hits: readonly ChatHit[] }, HistoryError> {
+  if (
+    !isObject(value) ||
+    !Array.isArray(value.hits) ||
+    value.hits.length > 50 ||
+    !value.hits.every((hit: unknown) => isChatHit(hit, chatId))
+  ) {
+    return asFailure(invalidAnswer)
+  }
+  const hits = value.hits.map(({ chatId, messageId, title, excerpt }: ChatHit) =>
+    messageId === undefined ? { chatId, title, excerpt } : { chatId, messageId, title, excerpt },
+  )
+  return asValue({ hits })
 }
 
 function hasMessageContent(value: Fields): boolean {
@@ -81,8 +111,9 @@ export function readChatPage(value: unknown): Result<ChatPage, HistoryError> {
   ) {
     return asFailure(invalidAnswer)
   }
-  const chats = value.chats.map(({ chatId, title, createdAt, lastMessageAt, lastModifiedAt }) => ({
+  const chats = value.chats.map(({ chatId, title, createdAt, lastMessageAt, lastModifiedAt, sourceRevision }) => ({
     chatId,
+    sourceRevision,
     title,
     createdAt,
     lastMessageAt,
@@ -133,14 +164,14 @@ export function readReceipt(value: unknown, start: TurnStart): Result<TurnReceip
   })
 }
 
-export function readRevision(value: unknown): Result<number, HistoryError> {
+export function readRevision(value: unknown): Result<{ revision: number }, HistoryError> {
   return isObject(value) && isSequence(value.revision)
-    ? asValue(value.revision)
+    ? asValue({ revision: value.revision })
     : asFailure(invalidAnswer)
 }
 
-export function readAcknowledgement(value: unknown): Result<undefined, HistoryError> {
+export function readAcknowledgement(value: unknown): Result<Record<string, never>, HistoryError> {
   return isObject(value) && Object.keys(value).length === 0
-    ? asValue(undefined)
+    ? asValue({})
     : asFailure(invalidAnswer)
 }

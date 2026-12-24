@@ -37,6 +37,7 @@ func Mount(s *server.Server) error {
 	server.Handle(methods, api.MethodAppendOutput, history.appendOutput)
 	server.Handle(methods, api.MethodFinishTurn, history.finishTurn)
 	server.Handle(methods, api.MethodListChats, history.listChats)
+	server.Handle(methods, api.MethodSearchChats, history.searchChats)
 	server.Handle(methods, api.MethodGetMessages, history.getMessages)
 	server.Handle(methods, api.MethodRenameChat, history.renameChat)
 	server.Handle(methods, api.MethodDeleteChat, history.deleteChat)
