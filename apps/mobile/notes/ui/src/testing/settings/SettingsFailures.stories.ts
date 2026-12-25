@@ -82,3 +82,18 @@ export const SettingNotSaved: Story = {
     await expectToast(canvasElement, 'Setting not saved', 'Numen is not responding')
   },
 }
+
+/** A period that was not saved because the chats of a vault could not be counted; the row shows the period in force. */
+export const ChatPeriodNotSaved: Story = {
+  parameters: {
+    trouble: { health: [] },
+    settings: {
+      answers: { PreviewRetention: new PluginRefusal('not_found', 'chat or message not found', 404) },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await openSection(canvasElement, 'chat-history')
+    await act(canvasElement, /^Keep chats/, /^1 month/)
+    await expectToast(canvasElement, 'Setting not saved', 'Check that all vaults are available')
+  },
+}

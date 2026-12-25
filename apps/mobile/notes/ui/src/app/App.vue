@@ -11,6 +11,7 @@ import { Unplug } from '@lucide/vue'
 import { ErrorScreen } from '@numen/mobile-ui'
 import { useUsageRefresh } from '@/entities/usage'
 import type { Vault } from '@/entities/vault'
+import { useRetentionRefresh } from '@/features/agent-chat'
 import { START_WORDS, useAppStart } from '@/features/app-start'
 import { useDictation, useDictationLanguage } from '@/features/dictation'
 import { useUnfinishedPurchases } from '@/features/store-purchase'
@@ -36,6 +37,7 @@ const message = ref('')
 const language = useDictationLanguage()
 const tabTransition = useTabTransition()
 useUsageRefresh(() => services.value?.menu.usage)
+useRetentionRefresh(() => services.value?.chatSettings)
 useUnfinishedPurchases(() => services.value?.account.purchases)
 const dictation = useDictation(message, () => services.value?.dictation, language.getLanguage)
 const plexPreview = markRaw(
@@ -66,6 +68,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         health: services.value.menu.health,
         cloudData: services.value.account.cloudData,
         search: services.value.searchSettings,
+        chatSettings: services.value.chatSettings,
         timer: services.value.device.timer,
         language,
         tabTransition,

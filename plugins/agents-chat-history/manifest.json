@@ -26,5 +26,7 @@
       "default": true
     }
   ],
+  "frontend": {},
+  "settingsViews": [{ "id": "retention", "title": "Keep chats" }],
   "backend": { "entrypoint": "bin/agents-chat-history" }
 }

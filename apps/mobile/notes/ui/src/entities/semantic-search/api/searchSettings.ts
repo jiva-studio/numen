@@ -24,7 +24,8 @@ type SettingsOwners = Readonly<Record<string, Readonly<Record<string, unknown>> 
 
 /** The search settings over the settings, connection calls, vector recipes, search and vault state of the core. */
 export function createSearchSettingsApi(
-  clients: SettingsClients & Pick<MobileClients, 'connectionCalls' | 'search' | 'vault'>,
+  clients: Pick<SettingsClients, 'settings' | 'vectorRecipes'> &
+    Pick<MobileClients, 'connectionCalls' | 'search' | 'vault'>,
 ) {
   const connectionCalls = createConnectionCallClient(clients.connectionCalls)
   const recipes = createVectorRecipeClient(clients.vectorRecipes)

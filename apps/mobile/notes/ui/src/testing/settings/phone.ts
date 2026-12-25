@@ -4,6 +4,7 @@
  * Numen Sync and Numen Account answer through the plugin service as the core forwards them. Everything is invented.
  */
 import { useDictationLanguage } from '@/features/dictation'
+import { createChatSettingsApi } from '@/features/agent-chat'
 import { useTabTransition } from '@/features/tab-transition'
 import { createIdentityApi } from '@/entities/identity'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
@@ -34,6 +35,7 @@ import { getStoryNow, NO_IDENTITY } from '../usage'
 import { createStoryPurchases, type PlayStoreSetup } from './playStore'
 import { createPhoneVaults, createWiredStatus } from './phoneVaults'
 import { createPluginSettings } from './pluginSettings'
+import { CHAT_HISTORY_SERVICE, createStoryChats } from './chatSettings'
 import { getNow, type ScannerCamera } from '@numen/ui'
 
 const GB = 2 ** 30
@@ -86,7 +88,7 @@ export interface PhoneSetup {
   readonly health?: readonly StoryHealthItem[]
   readonly play?: PlayStoreSetup
   readonly unansweredMethods?: readonly string[]
-  readonly failingActions?: readonly ('revokeDevice' | 'writeSettings')[]
+  readonly failingActions?: readonly ('revokeDevice' | 'writeSettings' | 'deleteChats')[]
 }
 
 async function createStoryIdentity(api: ReturnType<typeof createIdentityApi>, isBackedUp: boolean): Promise<void> {
@@ -118,7 +120,9 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   const account = { isDeleted: false }
   const vaults = createPhoneVaults()
   const status = createWiredStatus(setup.isConnected !== false)
+  const chat = createStoryChats(failingActions.includes('deleteChats'))
   const plugin = createPluginFetch({
+    ...chat.answers,
     ListRemoteVaults: () => ({
       vaults: [
         createRemoteVault('Garden', setup.isConnected !== false && vaults.vaults.some((one) => one.name === 'Garden')),
@@ -159,6 +163,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
       copy: () => Promise.resolve({ ok: true, value: undefined }),
     },
     settings,
+    chatSettings: createChatSettingsApi({ plugins, service: CHAT_HISTORY_SERVICE, vaults: vaults.api, data: chat.data }),
     subscription: subscriptionApi,
     purchases: createStoryPurchases({ plugins, subscription: subscriptionApi, usage }, setup.play),
     usage,
