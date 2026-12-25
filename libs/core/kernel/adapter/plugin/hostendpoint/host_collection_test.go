@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginindex"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -27,7 +28,9 @@ func TestCollectionServiceRequiresItsOwnerAndNamedVault(t *testing.T) {
 	host.vault = vaultOf(newMemoryVault(nil))
 	callers := host.asCallers()
 	callers.Manifests = collectionManifests{}
-	sources := pluginindex.NewPluginSources(nil, nil, nil, nil, nil)
+	sources := pluginindex.NewPluginSources(nil, nil, nil, func() chunking.CutNotes {
+		return chunking.NewCutNotes(0)
+	}, nil)
 	callers.Lent = NewServices(func() Lent {
 		return Lent{Vault: host.vault, Collections: sources}
 	})
