@@ -76,6 +76,7 @@ func (x *SetCollectionEnabledRequest) GetEnabled() bool {
 type SetCollectionEnabledResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Generation    uint64                 `protobuf:"varint,1,opt,name=generation,proto3" json:"generation,omitempty"`
+	Error         ErrorCode              `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -115,6 +116,13 @@ func (x *SetCollectionEnabledResponse) GetGeneration() uint64 {
 		return x.Generation
 	}
 	return 0
+}
+
+func (x *SetCollectionEnabledResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 type PublishCollectionSourceRequest struct {
@@ -242,7 +250,9 @@ func (x *PublishCollectionSourceRequest) GetRunId() string {
 }
 
 type PublishCollectionSourceResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// CONFLICT means the generation or source no longer matches the publication.
+	Error         ErrorCode `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -277,20 +287,28 @@ func (*PublishCollectionSourceResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_hostcollection_proto_rawDescGZIP(), []int{3}
 }
 
+func (x *PublishCollectionSourceResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
 var File_numen_v1_hostcollection_proto protoreflect.FileDescriptor
 
 const file_numen_v1_hostcollection_proto_rawDesc = "" +
 	"\n" +
-	"\x1dnumen/v1/hostcollection.proto\x12\bnumen.v1\"W\n" +
+	"\x1dnumen/v1/hostcollection.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\"W\n" +
 	"\x1bSetCollectionEnabledRequest\x12\x1e\n" +
 	"\n" +
 	"collection\x18\x01 \x01(\tR\n" +
 	"collection\x12\x18\n" +
-	"\aenabled\x18\x02 \x01(\bR\aenabled\">\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\"i\n" +
 	"\x1cSetCollectionEnabledResponse\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\x04R\n" +
-	"generation\"\xcd\x02\n" +
+	"generation\x12)\n" +
+	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"\xcd\x02\n" +
 	"\x1ePublishCollectionSourceRequest\x12\x1e\n" +
 	"\n" +
 	"collection\x18\x01 \x01(\tR\n" +
@@ -307,8 +325,9 @@ const file_numen_v1_hostcollection_proto_rawDesc = "" +
 	"\fdelete_group\x18\t \x01(\bR\vdeleteGroup\x12\x18\n" +
 	"\aordinal\x18\n" +
 	" \x01(\x03R\aordinal\x12\x15\n" +
-	"\x06run_id\x18\v \x01(\tR\x05runId\"!\n" +
-	"\x1fPublishCollectionSourceResponse2\xee\x01\n" +
+	"\x06run_id\x18\v \x01(\tR\x05runId\"L\n" +
+	"\x1fPublishCollectionSourceResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error2\xee\x01\n" +
 	"\x15HostCollectionService\x12e\n" +
 	"\x14SetCollectionEnabled\x12%.numen.v1.SetCollectionEnabledRequest\x1a&.numen.v1.SetCollectionEnabledResponse\x12n\n" +
 	"\x17PublishCollectionSource\x12(.numen.v1.PublishCollectionSourceRequest\x1a).numen.v1.PublishCollectionSourceResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
@@ -331,17 +350,20 @@ var file_numen_v1_hostcollection_proto_goTypes = []any{
 	(*SetCollectionEnabledResponse)(nil),    // 1: numen.v1.SetCollectionEnabledResponse
 	(*PublishCollectionSourceRequest)(nil),  // 2: numen.v1.PublishCollectionSourceRequest
 	(*PublishCollectionSourceResponse)(nil), // 3: numen.v1.PublishCollectionSourceResponse
+	(ErrorCode)(0),                          // 4: numen.v1.ErrorCode
 }
 var file_numen_v1_hostcollection_proto_depIdxs = []int32{
-	0, // 0: numen.v1.HostCollectionService.SetCollectionEnabled:input_type -> numen.v1.SetCollectionEnabledRequest
-	2, // 1: numen.v1.HostCollectionService.PublishCollectionSource:input_type -> numen.v1.PublishCollectionSourceRequest
-	1, // 2: numen.v1.HostCollectionService.SetCollectionEnabled:output_type -> numen.v1.SetCollectionEnabledResponse
-	3, // 3: numen.v1.HostCollectionService.PublishCollectionSource:output_type -> numen.v1.PublishCollectionSourceResponse
-	2, // [2:4] is the sub-list for method output_type
-	0, // [0:2] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	4, // 0: numen.v1.SetCollectionEnabledResponse.error:type_name -> numen.v1.ErrorCode
+	4, // 1: numen.v1.PublishCollectionSourceResponse.error:type_name -> numen.v1.ErrorCode
+	0, // 2: numen.v1.HostCollectionService.SetCollectionEnabled:input_type -> numen.v1.SetCollectionEnabledRequest
+	2, // 3: numen.v1.HostCollectionService.PublishCollectionSource:input_type -> numen.v1.PublishCollectionSourceRequest
+	1, // 4: numen.v1.HostCollectionService.SetCollectionEnabled:output_type -> numen.v1.SetCollectionEnabledResponse
+	3, // 5: numen.v1.HostCollectionService.PublishCollectionSource:output_type -> numen.v1.PublishCollectionSourceResponse
+	4, // [4:6] is the sub-list for method output_type
+	2, // [2:4] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_hostcollection_proto_init() }
@@ -349,6 +371,7 @@ func file_numen_v1_hostcollection_proto_init() {
 	if File_numen_v1_hostcollection_proto != nil {
 		return
 	}
+	file_numen_v1_shared_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
