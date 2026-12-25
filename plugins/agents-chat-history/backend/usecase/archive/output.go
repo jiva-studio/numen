@@ -49,9 +49,21 @@ func (a *Archive) FinishTurn(ctx context.Context, output Output) error {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.active[output.ChatID] == output.RunID {
-		defer delete(a.active, output.ChatID)
+	err := a.saveOutput(ctx, output)
+	run := a.active[output.ChatID]
+	if run.runID != output.RunID {
+		return err
 	}
+	if err != nil {
+		run.isInterrupted = true
+		a.active[output.ChatID] = run
+		return err
+	}
+	delete(a.active, output.ChatID)
+	return nil
+}
+
+func (a *Archive) saveOutput(ctx context.Context, output Output) error {
 	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
 		return err

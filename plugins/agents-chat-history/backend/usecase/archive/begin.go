@@ -69,7 +69,7 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 		return Receipt{}, err
 	}
 	receipt.IsStarted = true
-	a.active[start.ChatID] = start.Reference.RunID
+	a.active[start.ChatID] = activeRun{runID: start.Reference.RunID, isInterrupted: false}
 	receipt.Revision++
 	return receipt, nil
 }
