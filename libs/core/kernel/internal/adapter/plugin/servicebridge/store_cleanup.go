@@ -42,7 +42,7 @@ func (s *StoreCleanup) IsOwner(pluginID string) bool {
 func (s *StoreCleanup) Delete(ctx context.Context, vaultID domain.VaultID, owner string, removeSources func() error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if vaultID == "" || !s.IsOwner(owner) || !s.plugins.IsPluginEnabled(owner) {
+	if vaultID == "" || !s.IsOwner(owner) {
 		return plugin.ErrStoreCleanup
 	}
 	holder := plugin.GetHolder(ctx, "delete plugin data")
@@ -73,7 +73,17 @@ type cleanupTarget struct {
 func (s *StoreCleanup) openTargets(ctx context.Context, owner string, holder plugin.Holder) ([]cleanupTarget, error) {
 	ids := []string{owner}
 	for _, info := range s.plugins.GetPluginInfos() {
-		if slices.Contains(info.Capabilities, bridge.CapabilityStoreCleanup) {
+		if info.ID != owner && !slices.Contains(info.Capabilities, bridge.CapabilityStoreCleanup) {
+			continue
+		}
+		if !s.plugins.IsPluginEnabled(info.ID) {
+			name := info.Name
+			if name == "" {
+				name = info.ID
+			}
+			return nil, fmt.Errorf("enable %s to delete its saved data: %w", name, plugin.ErrStoreCleanup)
+		}
+		if info.ID != owner {
 			ids = append(ids, info.ID)
 		}
 	}
