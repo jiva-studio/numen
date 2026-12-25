@@ -19,13 +19,18 @@ type Archive struct {
 	mu      sync.Mutex
 	changed chan struct{}
 	done    chan struct{}
-	active  map[string]string
+	active  map[string]activeRun
 	policy  retention.Policy
 	isOpen  bool
 }
 
+type activeRun struct {
+	runID         string
+	isInterrupted bool
+}
+
 func New(vaultID string, records ports.Records, clock ports.Clock) *Archive {
-	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil, active: map[string]string{}, policy: retention.Policy{}, isOpen: false}
+	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil, active: map[string]activeRun{}, policy: retention.Policy{}, isOpen: false}
 }
 
 // NewWithRetention opens a vault with its confirmed retention policy.

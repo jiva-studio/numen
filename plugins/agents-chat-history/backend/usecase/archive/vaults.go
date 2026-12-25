@@ -34,11 +34,11 @@ func NewVaults(open func(string) ports.Records, clock ports.Clock) *Vaults {
 }
 
 func (v *Vaults) Close() error {
-	v.stopPublications()
+	stopPublications(v)
 	return nil
 }
 
-func (v *Vaults) stopPublications() {
+func stopPublications(v *Vaults) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	select {
@@ -51,7 +51,7 @@ func (v *Vaults) stopPublications() {
 		for _, queue := range v.queues {
 			queue.mu.Lock()
 			queue.isEnabled = false
-			queue.needsClear = false
+			queue.clearStatus = clearNone
 			queue.setGeneration(0)
 			queue.mu.Unlock()
 		}
@@ -88,7 +88,7 @@ func (v *Vaults) SetIndex(ctx context.Context, index ports.Index) {
 		return
 	}
 	if v.stop == nil {
-		v.stop = context.AfterFunc(ctx, v.stopPublications)
+		v.stop = context.AfterFunc(ctx, func() { stopPublications(v) })
 	}
 	v.index = index
 	for _, a := range v.stores {
@@ -105,7 +105,9 @@ func startPublication(ctx context.Context, v *Vaults, a *Archive) {
 	q := newPublicationQueue(a)
 	q.index = v.index
 	q.isEnabled = v.search.IsEnabled
-	q.needsClear = !v.search.IsEnabled
+	if !v.search.IsEnabled {
+		q.clearStatus = clearPending
+	}
 	v.queues[a.vaultID] = q
 	worker := publicationWorker{queue: q}
 	go worker.run(context.WithoutCancel(ctx), a)

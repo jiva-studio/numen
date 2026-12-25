@@ -40,7 +40,7 @@ import {
   createShownVaultApi,
   createTaskApi,
 } from '@/entities/window'
-import { createSearchCore } from '@/features/command-palette'
+import { createSearchCore } from '@/entities/search'
 import { createTabLinksApi } from '@/features/tab-linking'
 import { createTabMoveApi } from '@/features/tab-move'
 import { createVectorRecipesApi } from '@/features/vector-recipes'
@@ -126,6 +126,7 @@ export function createWindowApi(transports: WindowTransports) {
         settingsClients.settingsService,
         pluginClients.pluginProcessService,
         settingsClients.pluginData,
+        windowVaultApi.getOpeningVaultId,
       ),
       themes: settingsClients.themes,
     },

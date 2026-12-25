@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"context"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -18,6 +19,42 @@ import (
 type shownVault domain.Vault
 
 func (v shownVault) GetCurrentVault() domain.Vault { return domain.Vault(v) }
+
+type protectedOwner struct {
+	deleted domain.VaultID
+}
+
+func (*protectedOwner) IsOwner(id string) bool { return id == transcription }
+
+func (o *protectedOwner) Delete(_ context.Context, id domain.VaultID, _ string, removeSources func() error) error {
+	if err := removeSources(); err != nil {
+		return err
+	}
+	o.deleted = id
+	return nil
+}
+
+func TestProtectedDeletionNeedsTheConfirmedVault(t *testing.T) {
+	handler, _ := newFolders(t, shownVault{ID: "one"})
+	owner := &protectedOwner{}
+	data, ok := handler.data.(*textversion.PluginData)
+	if !ok {
+		t.Fatalf("unexpected plugin data service: %T", handler.data)
+	}
+	handler.data = data.WithCleanup(owner)
+	req := connect.NewRequest(&v1.DeletePluginDataRequest{PluginId: transcription})
+	if _, err := handler.DeletePluginData(t.Context(), req); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("unconfirmed delete: %v", err)
+	}
+	req.Header().Set("Numen-Vault", "two")
+	if _, err := handler.DeletePluginData(t.Context(), req); connect.CodeOf(err) != connect.CodeFailedPrecondition || owner.deleted != "" {
+		t.Fatalf("wrong vault: %v, %q", err, owner.deleted)
+	}
+	req.Header().Set("Numen-Vault", "one")
+	if _, err := handler.DeletePluginData(t.Context(), req); err != nil || owner.deleted != "one" {
+		t.Fatalf("confirmed delete: %v, %q", err, owner.deleted)
+	}
+}
 
 const transcription = "org.example.transcription"
 
@@ -85,5 +122,27 @@ func TestDeletePluginDataWithNoVaultShownIsRefused(t *testing.T) {
 	listing, err := versions.Texts.ListVersions(t.Context(), domain.Vault{ID: "v1"}, "talk.mp3", domain.HashContent([]byte("audio")))
 	if err != nil || len(listing.Versions) != 1 {
 		t.Fatalf("the refused delete left %+v (%v), want the version", listing, err)
+	}
+}
+
+func TestDeletePluginDataChecksTheConfirmedVault(t *testing.T) {
+	handler, _ := newFolders(t, shownVault{ID: "v1"})
+	for _, values := range [][]string{{"v2"}, {""}, {"v1", "v2"}} {
+		req := connect.NewRequest(&v1.DeletePluginDataRequest{PluginId: transcription})
+		for _, value := range values {
+			req.Header().Add("Numen-Vault", value)
+		}
+		if _, err := handler.DeletePluginData(t.Context(), req); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("vaults %v: %v", values, err)
+		}
+	}
+	size, err := handler.GetPluginData(t.Context(), connect.NewRequest(&v1.GetPluginDataRequest{PluginId: transcription}))
+	if err != nil || size.Msg.GetFileCount() != 2 {
+		t.Fatalf("folder after rejected deletes: %+v, %v", size, err)
+	}
+	req := connect.NewRequest(&v1.DeletePluginDataRequest{PluginId: transcription})
+	req.Header().Set("Numen-Vault", "v1")
+	if _, err := handler.DeletePluginData(t.Context(), req); err != nil {
+		t.Fatal(err)
 	}
 }

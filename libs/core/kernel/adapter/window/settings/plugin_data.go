@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"errors"
 
 	"connectrpc.com/connect"
 
@@ -17,7 +18,7 @@ import (
 // PluginData is the folders plugins keep in a vault's store.
 type PluginData interface {
 	GetPluginData(ctx context.Context, v domain.Vault, pluginID string) (plugin.DataSize, error)
-	DeletePluginData(ctx context.Context, v domain.Vault, pluginID string) error
+	DeleteConfirmed(ctx context.Context, v domain.Vault, pluginID string, isConfirmed bool) error
 }
 
 // VaultProvider names the vault the window shows. A window showing none returns a vault with no ID.
@@ -63,7 +64,14 @@ func (h *PluginFolders) DeletePluginData(
 	if v.ID == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, rpcerror.ErrNoVault)
 	}
-	if err := h.data.DeletePluginData(ctx, v, r.Msg.GetPluginId()); err != nil {
+	expected := r.Header().Values("Numen-Vault")
+	if len(expected) > 1 || len(expected) == 1 && expected[0] != string(v.ID) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the window has changed vaults"))
+	}
+	if err := h.data.DeleteConfirmed(ctx, v, r.Msg.GetPluginId(), len(expected) == 1); err != nil {
+		if errors.Is(err, plugin.ErrStoreCleanup) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
 		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.DeletePluginDataResponse{}), nil

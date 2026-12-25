@@ -3,6 +3,7 @@
   "name": "OpenAI Codex Agent",
   "version": "0.0.0",
   "protocol": 1,
+  "capabilities": ["store.cleanup"],
   "description": "OpenAI Codex assistant for chat and note editing",
   "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {

@@ -68,7 +68,8 @@ func getExpiredChatIDs(ctx context.Context, a *Archive, catalog conversation.Cat
 	now := a.clock.Now().UTC()
 	var expired []string
 	for id, chat := range catalog.Chats {
-		if !policy.IsExpired(chat.Summary.LastMessageAt, now, a.active[id] != "") {
+		_, isProtected := a.active[id]
+		if !policy.IsExpired(chat.Summary.LastMessageAt, now, isProtected) {
 			continue
 		}
 		turn, err := a.records.ReadTurn(ctx, id, len(chat.Turns)-1)

@@ -203,6 +203,7 @@ func (c *Core) startLocalServer(
 		numenv1connect.NoteServiceName,
 		numenv1connect.FileServiceName,
 		numenv1connect.PluginHealthServiceName,
+		numenv1connect.PluginDataServiceName,
 		numenv1connect.IdentityServiceName,
 		numenv1connect.SearchServiceName,
 		numenv1connect.ConnectionCallServiceName,
@@ -222,6 +223,7 @@ func (c *Core) startLocalServer(
 	// token check.
 	limited := limitSettingsCalls(newPhoneSettingKeys(plugins.settingPlugins), token, limitVaultCalls(vaultsDir, token, handler))
 	limited = limitFileTextCalls(token, plugins.fileTextPluginID, limited)
+	limited = limitPluginDataCalls(token, limited)
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
 		Handler:           allowOrigin(c.platform.GetPageOrigin(Page), withStreamCancel(streams, refuseIdentityCalls(limited))),
@@ -567,6 +569,7 @@ func allowOrigin(origin string, next http.Handler) http.Handler {
 		head.Set("Access-Control-Allow-Headers", strings.Join([]string{
 			"Authorization", "Content-Type", "Connect-Protocol-Version", "Connect-Timeout-Ms",
 			"Connect-Accept-Encoding", "Connect-Content-Encoding", "X-User-Agent", startPluginHeader,
+			"Numen-Vault",
 		}, ", "))
 		head.Set("Access-Control-Expose-Headers", strings.Join([]string{
 			"Connect-Content-Encoding", "Connect-Accept-Encoding",

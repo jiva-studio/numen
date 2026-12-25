@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PLUGIN_CONTRIBUTION_KIND, WIRE_ERROR_CODE } from '@numen/core-client'
-import { createAnsweredClients } from '@/testing/coreAnswers'
+import { createAnsweredApi, createAnsweredClients } from '@/testing/coreAnswers'
 import { createSettingsApi } from './settings'
 
 const request = {
@@ -28,6 +28,7 @@ const getCore = () => {
     clients.settingsService,
     clients.pluginProcessService,
     clients.pluginData,
+    () => 'physics',
   )
 }
 
@@ -262,6 +263,37 @@ describe('the data of a plugin', () => {
     await core.deletePluginData('sample.plugin')
 
     expect(data.deletePluginData.mock.lastCall?.[0]).toMatchObject({ pluginId: 'sample.plugin' })
+  })
+
+  it('keeps the opening vault on deletion after the window reports another vault', async () => {
+    let vaultId = 'first'
+    const deletes = vi.fn()
+    const api = createAnsweredApi({
+      windowService: { getCurrentVault: () => ({ vaultId }) },
+      pluginData: {
+        getPluginData: () => ({ fileCount: 3, byteCount: 120n }),
+        deletePluginData: (request, context) => {
+          const confirmed = context.requestHeader.get('Numen-Vault')
+          if (confirmed !== vaultId) throw new Error('The window has changed vaults')
+          deletes(request.pluginId)
+          return {}
+        },
+      },
+    })
+    const settings = api.configuration.settings
+    await expect(settings.deletePluginData('sample.plugin')).rejects.toThrow()
+    await api.window.shownVault.getShownVault()
+    expect(await settings.getPluginData('sample.plugin')).toBe(3)
+
+    vaultId = 'second'
+    expect(await api.window.shownVault.getShownVault()).toBe('second')
+    expect(await settings.getPluginData('sample.plugin')).toBe(3)
+    await expect(settings.deletePluginData('sample.plugin')).rejects.toThrow()
+    expect(deletes).not.toHaveBeenCalled()
+
+    vaultId = 'first'
+    await settings.deletePluginData('sample.plugin')
+    expect(deletes).toHaveBeenCalledExactlyOnceWith('sample.plugin')
   })
 
   it('chooses a path for a plugin setting', async () => {

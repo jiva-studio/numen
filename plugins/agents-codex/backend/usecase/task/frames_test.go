@@ -38,7 +38,7 @@ func TestConstantsAndFailureMessages(t *testing.T) {
 func TestThreadScope(t *testing.T) {
 	var store sessions
 	key := getSessionKey("vault", "chat", "agent", "model")
-	store.set(key, "thread")
+	store.record(t.Context(), key, "thread")
 	for _, other := range []string{
 		getSessionKey("other", "chat", "agent", "model"),
 		getSessionKey("vault", "other", "agent", "model"),
@@ -59,6 +59,23 @@ func TestThreadScope(t *testing.T) {
 	}
 }
 
+func TestForgetVaultRejectsLateThreadAndKeepsOtherVaults(t *testing.T) {
+	runner := &Runner{deps: Dependencies{}, threads: sessions{}}
+	key := getSessionKey("one", "chat", "agent", "model")
+	other := getSessionKey("one-more", "chat", "agent", "model")
+	ctx, finish := runner.threads.begin(t.Context(), "one")
+	defer finish()
+	runner.threads.record(ctx, key, "old")
+	runner.threads.record(t.Context(), other, "keep")
+	if err := runner.ForgetVault(t.Context(), "one"); err != nil {
+		t.Fatal(err)
+	}
+	runner.threads.record(ctx, key, "late")
+	if ctx.Err() == nil || runner.threads.get(key) != "" || runner.threads.get(other) != "keep" {
+		t.Fatal("the deleted vault retained a thread or the other vault lost one")
+	}
+}
+
 func TestResumeRequiresMissingThreadBeforeWork(t *testing.T) {
 	const missing = "thread/resume: no rollout found"
 	frames := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return nil })
@@ -76,8 +93,8 @@ func TestResumeRequiresMissingThreadBeforeWork(t *testing.T) {
 
 func TestSessionsKeepMostRecentThreadsUpToLimit(t *testing.T) {
 	var store sessions
-	store.set("", "t-empty")
-	store.set("k-empty", "")
+	store.record(t.Context(), "", "t-empty")
+	store.record(t.Context(), "k-empty", "")
 	if got := store.get(""); got != "" {
 		t.Errorf("get empty = %q, want empty", got)
 	}
@@ -86,11 +103,11 @@ func TestSessionsKeepMostRecentThreadsUpToLimit(t *testing.T) {
 	}
 
 	for i := range maxSessions {
-		store.set("k"+strconv.Itoa(i), "t"+strconv.Itoa(i))
+		store.record(t.Context(), "k"+strconv.Itoa(i), "t"+strconv.Itoa(i))
 	}
 	// Refresh k0 so it moves to the end of the order and k1 becomes the oldest.
-	store.set("k0", "t0-updated")
-	store.set("k-extra", "t-extra")
+	store.record(t.Context(), "k0", "t0-updated")
+	store.record(t.Context(), "k-extra", "t-extra")
 
 	if len(store.order) != maxSessions {
 		t.Fatalf("len(order) = %d, want %d", len(store.order), maxSessions)

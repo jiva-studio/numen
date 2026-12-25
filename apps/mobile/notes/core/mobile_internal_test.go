@@ -497,6 +497,7 @@ func checkCORSHeaders(t *testing.T, head http.Header) {
 		"Access-Control-Allow-Headers": {
 			"Content-Type", "Connect-Protocol-Version", "Connect-Timeout-Ms",
 			"Connect-Accept-Encoding", "Connect-Content-Encoding", "X-User-Agent",
+			"Numen-Vault",
 		},
 		"Access-Control-Expose-Headers": {
 			"Connect-Content-Encoding", "Connect-Accept-Encoding",

@@ -29,10 +29,11 @@ type operation struct {
 }
 
 type storedCatalog struct {
-	Operation *operation            `json:"operation,omitempty"`
-	Revision  uint64                `json:"revision"`
-	Chats     map[string]storedChat `json:"chats"`
-	Deleted   map[string]bool       `json:"deleted"`
+	IsClearing bool                  `json:"isClearing,omitempty"`
+	Operation  *operation            `json:"operation,omitempty"`
+	Revision   uint64                `json:"revision"`
+	Chats      map[string]storedChat `json:"chats"`
+	Deleted    map[string]bool       `json:"deleted"`
 }
 
 type storedChat struct {
@@ -114,7 +115,7 @@ func encodeCatalog(catalog conversation.Catalog) storedCatalog {
 		}
 		chats[id] = storedChat{Summary: storedSummary(chat.Summary), Turns: refs}
 	}
-	return storedCatalog{Operation: nil, Revision: catalog.Revision, Chats: chats, Deleted: catalog.Deleted}
+	return storedCatalog{IsClearing: false, Operation: nil, Revision: catalog.Revision, Chats: chats, Deleted: catalog.Deleted}
 }
 
 func (catalog storedCatalog) decode() conversation.Catalog {

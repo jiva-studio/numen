@@ -10,8 +10,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { COMMAND, ROW } from '@/shared/model/command'
 import { useSearch, type SearchDeps, type NameMatch, type Words } from './search'
 import type { SearchResult } from './lookup'
-import type { SearchMode } from '../../lib/search/types'
 import { createDeferred, type Deferred } from '@/testing/deferred'
+
+type SearchMode = Parameters<SearchDeps['search']>[1]
 
 function rethrow(error: unknown): never {
   throw error
