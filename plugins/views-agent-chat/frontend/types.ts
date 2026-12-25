@@ -1,8 +1,9 @@
 /**
  * Types and interfaces for agent conversation tabs.
  */
-import type { ConnectionHost, TextLink, TextRange } from '@numen/plugin-sdk'
+import type { ConnectionHost, Failure, Result, TextLink, TextRange } from '@numen/plugin-sdk'
 import type { LinkPiece } from '@numen/ui'
+import type { chathistory } from '@numen/plugin-sdk/contracts'
 
 /** The voice of a turn of a conversation. */
 export type Voice = 'prompt' | 'response' | 'doing' | 'plan'
@@ -37,8 +38,43 @@ export interface Turn {
   readonly links?: readonly LinkPiece[]
 }
 
+/** Offsets in the original message, counted in UTF-16 code units. */
+export interface MessageSpan {
+  readonly from: number
+  readonly to: number
+}
+
+export interface ChatTarget {
+  readonly chatId: string
+  readonly messageId?: string
+  readonly match?: { readonly revision: number; readonly span: MessageSpan }
+}
+
+export interface ChatHit extends ChatTarget {
+  readonly title: string
+  readonly excerpt: string
+  readonly ranges?: readonly TextRange[]
+}
+
+export type ChatSearch = (query: string) => Promise<Result<readonly ChatHit[], Failure>>
+
+export interface MessageFocus {
+  readonly messageId: string
+  readonly span?: MessageSpan
+}
+
 /** External dependencies required by an agent tab. */
 export interface AgentTabDeps {
+  readonly history?: {
+    readonly api: chathistory.ChatHistoryApi
+    readonly search: ChatSearch
+    readonly chatId: string
+    readonly open: (target: ChatTarget) => Promise<void>
+    readonly start: () => Promise<void>
+    readonly close: () => void
+  }
+  openChat?: ((target: ChatTarget) => void) | undefined
+  reportChatError?: ((message: string) => void) | undefined
   openFile(path: string): void
   openFileAt(path: string, ...spans: readonly TextRange[]): void
   openFileAdjacent(path: string): void

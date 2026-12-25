@@ -5,14 +5,18 @@
 import { describe, expect, it } from 'vitest'
 import { nextTick, ref } from 'vue'
 import type { Conversation } from '../thread'
-import type { Turn } from '../types'
+import type { AgentTabDeps, ChatTarget, Turn } from '../types'
 import { useAgentConversation } from './useAgentConversation'
 import type { TextRange } from '@numen/plugin-sdk'
 import { createLinkResolver } from '../fixtures/links'
 
 const turn = (id: string, text: string): Turn => ({ id, text, voice: 'response', state: 'settled' })
 
-const open = (turn: Turn[] = [], notes: Record<string, string> = {}) => {
+const open = (
+  turn: Turn[] = [],
+  notes: Record<string, string> = {},
+  chat: Pick<AgentTabDeps, 'openChat' | 'reportChatError'> = {},
+) => {
   const turns = ref<Turn[]>(turn)
   const conversation: Conversation = {
     turns,
@@ -26,6 +30,7 @@ const open = (turn: Turn[] = [], notes: Record<string, string> = {}) => {
   const adjacentItems: string[] = []
   const resolveLinks = createLinkResolver(notes)
   const state = useAgentConversation(conversation, {
+    ...chat,
     openFile: () => undefined,
     openFileAt: (path, ...spans) => openedCalls.push([path, spans]),
     openFileAdjacent: (path) => adjacentItems.push(path),
@@ -170,6 +175,33 @@ describe('a turn drawn with the notes that reach nothing', () => {
 })
 
 describe('a link inside an answer', () => {
+  it('routes chat and message links before file resolution', () => {
+    const targets: ChatTarget[] = []
+    const one = open([], {}, { openChat: (target) => targets.push(target) })
+    const chatId = 'a0bc98ef-5049-4a38-8ce4-67c774afa801'
+    const messageId = 'ad202bda-c58c-4fbb-b70f-0612fdcfeb93'
+    const press = createPress()
+    const href = `numen://chat/${chatId}`
+    one.state.addresses.followLink(turn('a', ''), href, press.press)
+    one.state.addresses.followLink(turn('a', ''), `${href}/${messageId}`, press.press)
+    expect(press.was()).toBe(true)
+    expect(targets).toMatchObject([{ chatId }, { chatId, messageId }])
+    expect(one.opened).toEqual([])
+    expect(one.adjacentItems).toEqual([])
+    expect(one.requests).toEqual([])
+  })
+
+  it('reports a malformed chat link without opening a file', () => {
+    const errors: string[] = []
+    const one = open([], {}, { reportChatError: (message) => errors.push(message) })
+    const press = createPress()
+    one.state.addresses.followLink(turn('a', ''), 'numen://chat/missing', press.press)
+    expect(press.was()).toBe(true)
+    expect(errors).toHaveLength(1)
+    expect(one.opened).toEqual([])
+    expect(one.adjacentItems).toEqual([])
+  })
+
   it('lights only the places of the file it names', () => {
     const one = open()
     const text =

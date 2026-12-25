@@ -15,6 +15,8 @@ import type { TextLink } from '@numen/plugin-sdk'
 import type { AgentTabDeps } from '../types'
 import type { SavedConversation, SavedModel } from '../lib/saved'
 import type { AgentChoice } from './agents'
+import { WORDS } from '../words'
+import { useAgentHistory } from './useAgentHistory'
 
 export type { AgentTabDeps } from '../types'
 
@@ -44,8 +46,11 @@ function createConversationLinkFollower(
   getResolved: (href: string) => string | undefined,
 ) {
   return (turn: Turn, href: string, press: MouseEvent) => {
-    if (chataddress.parse(href).kind !== 'other') {
+    const target = chataddress.parse(href)
+    if (target.kind !== 'other') {
       press.preventDefault()
+      if (target.kind === 'chat' && deps.openChat) deps.openChat(target)
+      else deps.reportChatError?.(WORDS.chatUnavailable)
       return
     }
     const here = parseLinkTarget(href)
@@ -106,6 +111,7 @@ function useConversationAddresses(conversation: Conversation, deps: AgentTabDeps
     deps
       .resolveLinks(text)
       .then((found) => {
+        if (!conversation.turns.value.some((turn) => turn.id === id)) return
         resolvedAddresses.value = new Map([
           ...resolvedAddresses.value,
           ...found.map((one) => [one.address, one.path] as const),
@@ -113,6 +119,7 @@ function useConversationAddresses(conversation: Conversation, deps: AgentTabDeps
         linksByTurn.value = new Map(linksByTurn.value).set(id, { text, links: found })
       })
       .catch(() => {
+        if (!conversation.turns.value.some((turn) => turn.id === id)) return
         linksByTurn.value = new Map(linksByTurn.value).set(id, { text, links: NO_TEXT_LINKS })
       })
       .finally(() => {
@@ -129,6 +136,9 @@ function useConversationAddresses(conversation: Conversation, deps: AgentTabDeps
       return [all.length, last?.id, last?.text, last?.state]
     },
     () => {
+      const ids = new Set(conversation.turns.value.map((turn) => turn.id))
+      if ([...linksByTurn.value.keys()].some((id) => !ids.has(id)))
+        linksByTurn.value = new Map([...linksByTurn.value].filter(([id]) => ids.has(id)))
       for (const turn of conversation.turns.value) resolveTurn(turn)
     },
     { immediate: true },
@@ -174,6 +184,7 @@ export function useAgentConversation(
 ) {
   const userQuestion = ref('')
   const addresses = useConversationAddresses(conversation, deps)
+  const history = deps.history ? useAgentHistory(deps.history, conversation, agents) : undefined
 
   const setQuestion = (text: string) => {
     userQuestion.value = text
@@ -213,6 +224,7 @@ export function useAgentConversation(
 
   return {
     conversation,
+    history,
     addresses,
     agents,
     openSettings: deps.openSettings,
