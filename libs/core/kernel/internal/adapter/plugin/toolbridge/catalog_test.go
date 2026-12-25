@@ -396,7 +396,7 @@ func TestToolCallWithholdsResultsWhenTheCallerLosesAccess(t *testing.T) {
 	for name, revoke := range map[string]func(*pluginHost){
 		"index permission": func(host *pluginHost) { host.setPermissions(callerPlugin, "vault:read") },
 		"vault permission": func(host *pluginHost) { host.setPermissions(callerPlugin, "index:read") },
-		"plugin disabled": func(host *pluginHost) { host.disable(callerPlugin) },
+		"plugin disabled":  func(host *pluginHost) { host.disable(callerPlugin) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			tool := &toolPlugin{tools: []*v1.PluginTool{{
