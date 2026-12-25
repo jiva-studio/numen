@@ -105,7 +105,6 @@ func (u *PluginSources) SetEnabled(ctx context.Context, v domain.Vault, owner, c
 	return u.next, nil
 }
 
-// A complete index reset removes every published name. One live group is enough to detect it.
 func (state collectionState) hasIndex(ctx context.Context, index pluginSourceIndex, scope collectionScope) (bool, error) {
 	for groupID, group := range state.groups {
 		if !group.hasName || group.isDeleted {
