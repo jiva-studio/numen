@@ -48,6 +48,9 @@ func (s Store) FinishClear(ctx context.Context) error {
 			return err
 		}
 	}
+	for id := range pending.Deleted {
+		pending.Deleted[id] = true
+	}
 	pending.IsClearing = false
 	return s.writeCatalog(ctx, pending)
 }

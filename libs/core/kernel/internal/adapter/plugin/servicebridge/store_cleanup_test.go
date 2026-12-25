@@ -1,9 +1,11 @@
 package servicebridge
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -14,11 +16,12 @@ import (
 
 type cleanupHost struct {
 	*servingHost
-	calls []string
+	calls    []string
+	disabled string
 }
 
 func (h *cleanupHost) IsPluginEnabled(id string) bool {
-	return id == "owner"
+	return id != h.disabled
 }
 
 func (h *cleanupHost) getCalls() []string {
@@ -27,8 +30,30 @@ func (h *cleanupHost) getCalls() []string {
 	return slices.Clone(h.calls)
 }
 
+func TestStoreCleanupReportsDisabledPluginBeforeStartingDeletion(t *testing.T) {
+	for id, name := range map[string]string{"owner": "History", "agent": "Agent"} {
+		h := &cleanupHost{disabled: id, servingHost: &servingHost{
+			infos: []plugin.Info{
+				{ID: "owner", Name: "History", Capabilities: []string{"store.owner"}},
+				{ID: "agent", Name: "Agent", Capabilities: []string{"store.cleanup"}},
+			},
+			endpoints: make(map[string]transport.Endpoint),
+		}}
+		err := NewStoreCleanup(h, h).Delete(t.Context(), "one", "owner", func() error {
+			t.Fatal("removed sources with a disabled plugin")
+			return nil
+		})
+		if !errors.Is(err, plugin.ErrStoreCleanup) || !strings.Contains(err.Error(), "enable "+name) {
+			t.Fatalf("disabled %s: %v", id, err)
+		}
+		if h.getReleasedCount() != 0 || len(h.getCalls()) != 0 {
+			t.Fatal("cleanup started before checking the enabled plugins")
+		}
+	}
+}
+
 func TestStoreCleanupRequiresEveryAcknowledgmentBeforeFinishing(t *testing.T) {
-	h := &cleanupHost{servingHost: &servingHost{
+	h := &cleanupHost{disabled: "unrelated", servingHost: &servingHost{
 		infos: []plugin.Info{
 			{ID: "owner", Capabilities: []string{"store.owner"}},
 			{ID: "agent", Capabilities: []string{"store.cleanup"}},
@@ -90,7 +115,7 @@ func TestStoreCleanupRequiresEveryAcknowledgmentBeforeFinishing(t *testing.T) {
 }
 
 func TestStoreEntryInvalidationCallsOnlyEntrySubscribers(t *testing.T) {
-	h := &cleanupHost{servingHost: &servingHost{
+	h := &cleanupHost{disabled: "bulk", servingHost: &servingHost{
 		infos: []plugin.Info{
 			{ID: "owner", Capabilities: []string{"store.owner"}},
 			{ID: "bulk", Capabilities: []string{"store.cleanup"}},
@@ -113,6 +138,11 @@ func TestStoreEntryInvalidationCallsOnlyEntrySubscribers(t *testing.T) {
 	defer server.Close()
 	h.endpoints["agent"] = endpointOf(t, server, "token")
 	cleanup := NewStoreCleanup(h, h)
+	h.disabled = "agent"
+	if err := cleanup.InvalidateEntry(t.Context(), "one", "owner", "chat"); !errors.Is(err, plugin.ErrStoreCleanup) {
+		t.Fatalf("disabled subscriber: %v", err)
+	}
+	h.disabled = "bulk"
 	if err := cleanup.InvalidateEntry(t.Context(), "one", "owner", "chat"); err == nil {
 		t.Fatal("accepted a backend that only handles whole stores")
 	}

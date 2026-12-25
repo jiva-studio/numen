@@ -2,7 +2,7 @@
 
 Chat History keeps a conversation in the plugin store of the vault where the question was asked. The history service saves the question before dispatch and writes the full answer when the run ends. Only the first successful start grants permission to send the question.
 
-Each pair occupies one file named `turn-<chatId>-<position>.json` with a 16-digit position. The catalogue holds titles, dates, message identities, deletion records and the current operation. Recovery checks the intended replacement against the committed pair and finishes pending deletions. Manual deletion and expiry hide the chat before removing its pairs and asking Numen Agent to forget its context. The catalogue retains the operation until the agent acknowledges it. A damaged catalogue or a missing catalogue with remaining pairs returns an error.
+Each pair occupies one file named `turn-<chatId>-<position>.json` with a 16-digit position. The catalogue holds titles, dates, message identities, deletion records and the current operation. Recovery checks the intended replacement against the committed pair and finishes pending deletions. Manual deletion and expiry hide the chat before removing its pairs and asking Numen Agent to forget its context. The catalogue keeps each deleted identity and retries unacknowledged cleanup on subsequent reads. A damaged catalogue or a missing catalogue with remaining pairs returns an error.
 
 The service serializes changes for each vault within the plugin process. Multiple independent writers to one vault require host-level exclusion.
 

@@ -342,12 +342,15 @@ func TestFailedEntryCleanupRemainsHiddenUntilRecovery(t *testing.T) {
 	other := createContinuation()
 	other.ChatID, other.ParentID = otherID, ""
 	begin(t, a, other)
-	if err := a.Delete(t.Context(), chatID); !errors.Is(err, failure) {
+	if err := a.Delete(t.Context(), chatID); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 	restarted := archive.New("writing", records.NewWithInvalidation(store, invalidate), clock)
-	if _, err := restarted.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); !errors.Is(err, failure) {
+	if _, err := restarted.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); !errors.Is(err, conversation.ErrMissing) {
 		t.Fatalf("read before a successful cleanup: %v", err)
+	}
+	if got := getPage(t, restarted, archive.Selection{ChatID: otherID}); len(got.Messages) != 2 {
+		t.Fatalf("unrelated chat before retry: %+v", got)
 	}
 	failure = nil
 	if _, err := restarted.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); !errors.Is(err, conversation.ErrMissing) {
@@ -356,7 +359,7 @@ func TestFailedEntryCleanupRemainsHiddenUntilRecovery(t *testing.T) {
 	if _, err := restarted.BeginTurn(t.Context(), createQuestion()); !errors.Is(err, conversation.ErrMissing) {
 		t.Fatalf("stale question: %v", err)
 	}
-	if got := getPage(t, restarted, archive.Selection{ChatID: otherID}); len(got.Messages) != 2 || calls != 3 {
+	if got := getPage(t, restarted, archive.Selection{ChatID: otherID}); len(got.Messages) != 2 || calls != 4 {
 		t.Fatalf("other chat: %+v, cleanup attempts: %d", got, calls)
 	}
 }

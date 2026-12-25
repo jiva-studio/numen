@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 
@@ -81,6 +82,7 @@ func (s Store) ReadCatalog(ctx context.Context) (conversation.Catalog, error) {
 	if found.Operation != nil {
 		return s.recoverOperation(ctx, found)
 	}
+	s.retryInvalidations(ctx, found)
 	return found.decode(), nil
 }
 
@@ -194,13 +196,33 @@ func (s Store) finishDeletion(ctx context.Context, pending storedCatalog) error 
 			}
 		}
 	}
-	if s.invalidateEntry != nil {
-		if err := s.invalidateEntry(ctx, pending.Operation.ChatID); err != nil {
-			return err
-		}
-	}
+	id := pending.Operation.ChatID
 	pending.Operation = nil
+	pending.Deleted[id] = s.invalidateEntry == nil || s.invalidateEntry(ctx, id) == nil
 	return s.writeCatalog(ctx, pending)
+}
+
+func (s Store) retryInvalidations(ctx context.Context, catalog storedCatalog) {
+	if s.invalidateEntry == nil {
+		return
+	}
+	changed := false
+	for id, acknowledged := range catalog.Deleted {
+		if acknowledged {
+			continue
+		}
+		if err := s.invalidateEntry(ctx, id); err != nil {
+			break
+		}
+		catalog.Deleted[id] = true
+		changed = true
+	}
+	if !changed {
+		return
+	}
+	if err := s.writeCatalog(ctx, catalog); err != nil {
+		slog.Warn("chat cleanup acknowledgment could not be saved", "error", err)
+	}
 }
 
 func parseTurnName(name string) (string, bool) {

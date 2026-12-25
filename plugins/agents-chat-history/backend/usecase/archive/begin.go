@@ -46,7 +46,7 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 	if err != nil {
 		return Receipt{}, err
 	}
-	if catalog.Deleted[start.ChatID] {
+	if catalog.IsDeleted(start.ChatID) {
 		return Receipt{}, conversation.ErrMissing
 	}
 	chat := catalog.Chats[start.ChatID]

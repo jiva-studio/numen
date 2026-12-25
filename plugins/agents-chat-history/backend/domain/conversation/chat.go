@@ -49,6 +49,12 @@ type Catalog struct {
 	Deleted  map[string]bool
 }
 
+// IsDeleted reports whether the chat was removed. The stored value records the provider acknowledgment.
+func (c Catalog) IsDeleted(id string) bool {
+	_, deleted := c.Deleted[id]
+	return deleted
+}
+
 // Turn is the durable record of a question and the answer reserved for it.
 type Turn struct {
 	Summary      Summary

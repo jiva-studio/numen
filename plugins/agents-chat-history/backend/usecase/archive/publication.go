@@ -128,7 +128,7 @@ func (q *publicationQueue) getNext(ctx context.Context) (publication, publicatio
 
 func (q *publicationQueue) getNextDeletion(ctx context.Context, catalog conversation.Catalog, generation uint64, accepted map[string]publicationState) (publication, publicationState, error) {
 	for _, id := range slices.Sorted(maps.Keys(catalog.Deleted)) {
-		if catalog.Deleted[id] && !accepted[id].isDeleted {
+		if !accepted[id].isDeleted {
 			job := publication{VaultID: q.source.vaultID, ChatID: id, Generation: generation,
 				Revision: catalog.Revision, IsDeleted: true, Sources: nil}
 			return job, publicationState{seenRevision: catalog.Revision,
@@ -186,7 +186,7 @@ func (q *publicationQueue) acknowledge(ctx context.Context, job publication, sta
 
 func isCurrentPublication(job publication, catalog conversation.Catalog) bool {
 	if job.IsDeleted {
-		return catalog.Deleted[job.ChatID]
+		return catalog.IsDeleted(job.ChatID)
 	}
 	chat, ok := catalog.Chats[job.ChatID]
 	return ok && chat.Summary.Revision == job.Revision

@@ -99,7 +99,7 @@ func (q *publicationQueue) readSource(ctx context.Context, locator ports.Locator
 		return ports.SourceText{}, err
 	}
 	chat, ok := catalog.Chats[locator.ChatID]
-	if !ok || catalog.Deleted[locator.ChatID] {
+	if !ok || catalog.IsDeleted(locator.ChatID) {
 		return ports.SourceText{}, conversation.ErrConflict
 	}
 	if locator.SourceID == locator.ChatID {

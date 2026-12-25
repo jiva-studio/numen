@@ -116,7 +116,7 @@ func (a *Archive) Delete(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if catalog.Deleted[id] {
+	if catalog.IsDeleted(id) {
 		delete(a.active, id)
 		return nil
 	}

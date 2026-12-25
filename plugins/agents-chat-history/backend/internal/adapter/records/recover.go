@@ -27,7 +27,7 @@ func (s Store) recoverOperation(ctx context.Context, pending storedCatalog) (con
 		return conversation.Catalog{}, conversation.ErrCorrupt
 	}
 	if op.Reference == nil {
-		if !pending.Deleted[op.ChatID] {
+		if _, deleted := pending.Deleted[op.ChatID]; !deleted {
 			return conversation.Catalog{}, conversation.ErrCorrupt
 		}
 		if err := s.finishDeletion(ctx, pending); err != nil {
@@ -48,7 +48,7 @@ func (s Store) recoverOperation(ctx context.Context, pending storedCatalog) (con
 func (s Store) recoverTurn(ctx context.Context, pending storedCatalog) (storedCatalog, error) {
 	op := pending.Operation
 	chat := pending.Chats[op.ChatID]
-	if pending.Deleted[op.ChatID] || op.Position < 0 || op.Position > len(chat.Turns) {
+	if _, deleted := pending.Deleted[op.ChatID]; deleted || op.Position < 0 || op.Position > len(chat.Turns) {
 		return storedCatalog{}, conversation.ErrCorrupt
 	}
 	turn, err := s.ReadTurn(ctx, op.ChatID, op.Position)

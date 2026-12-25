@@ -42,12 +42,15 @@ func (s *StoreCleanup) IsOwner(pluginID string) bool {
 func (s *StoreCleanup) Delete(ctx context.Context, vaultID domain.VaultID, owner string, removeSources func() error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if vaultID == "" || !s.IsOwner(owner) || !s.plugins.IsPluginEnabled(owner) {
+	if vaultID == "" || !s.IsOwner(owner) {
 		return plugin.ErrStoreCleanup
 	}
 	holder := plugin.GetHolder(ctx, "delete plugin data")
-	ids := append([]string{owner}, s.getDependencies(bridge.CapabilityStoreCleanup)...)
-	targets, err := s.openTargets(ctx, ids, holder)
+	ids, err := s.getDependencies(owner, bridge.CapabilityStoreCleanup)
+	if err != nil {
+		return err
+	}
+	targets, err := s.openTargets(ctx, append([]string{owner}, ids...), holder)
 	defer s.releaseTargets(targets, holder)
 	if err != nil {
 		return err
@@ -73,11 +76,15 @@ type cleanupTarget struct {
 
 // InvalidateEntry runs inside the owner's deletion and contacts only entry subscribers.
 func (s *StoreCleanup) InvalidateEntry(ctx context.Context, vaultID domain.VaultID, owner, entryID string) error {
-	if vaultID == "" || entryID == "" || !s.IsOwner(owner) || !s.plugins.IsPluginEnabled(owner) {
+	if vaultID == "" || entryID == "" || !s.IsOwner(owner) {
 		return plugin.ErrStoreCleanup
 	}
 	holder := plugin.GetHolder(ctx, "invalidate plugin store entry")
-	targets, err := s.openTargets(ctx, s.getDependencies(bridge.CapabilityStoreEntryCleanup), holder)
+	ids, err := s.getDependencies(owner, bridge.CapabilityStoreEntryCleanup)
+	if err != nil {
+		return err
+	}
+	targets, err := s.openTargets(ctx, ids, holder)
 	defer s.releaseTargets(targets, holder)
 	if err != nil {
 		return err
@@ -90,14 +97,24 @@ func (s *StoreCleanup) InvalidateEntry(ctx context.Context, vaultID domain.Vault
 	return nil
 }
 
-func (s *StoreCleanup) getDependencies(capability string) []string {
+func (s *StoreCleanup) getDependencies(owner, capability string) ([]string, error) {
 	var ids []string
 	for _, info := range s.plugins.GetPluginInfos() {
-		if slices.Contains(info.Capabilities, capability) {
+		if info.ID != owner && !slices.Contains(info.Capabilities, capability) {
+			continue
+		}
+		if !s.plugins.IsPluginEnabled(info.ID) {
+			name := info.Name
+			if name == "" {
+				name = info.ID
+			}
+			return nil, fmt.Errorf("enable %s to delete its saved data: %w", name, plugin.ErrStoreCleanup)
+		}
+		if info.ID != owner {
 			ids = append(ids, info.ID)
 		}
 	}
-	return ids
+	return ids, nil
 }
 
 func (s *StoreCleanup) openTargets(ctx context.Context, ids []string, holder plugin.Holder) ([]cleanupTarget, error) {

@@ -26,9 +26,14 @@ const (
 
 func createPublicationQueue(t *testing.T) (*publicationQueue, *Archive) {
 	t.Helper()
+	return createPublicationQueueOver(t, records.New(hosttest.New("writing").Store()))
+}
+
+func createPublicationQueueOver(t *testing.T, store ports.Records) (*publicationQueue, *Archive) {
+	t.Helper()
 	clock := &clocktest.Fake{}
 	clock.Set(time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC))
-	a := New("writing", records.New(hosttest.New("writing").Store()), clock)
+	a := New("writing", store, clock)
 	start := Start{ChatID: publicationChat, ParentID: "", Text: "Wolves\nDraft outline", Agent: "agent", Model: "",
 		Reference: conversation.Reference{QuestionID: publicationQuestion, AnswerID: publicationAnswer, RunID: publicationRun}}
 	if _, err := a.BeginTurn(t.Context(), start); err != nil {
@@ -40,7 +45,10 @@ func createPublicationQueue(t *testing.T) (*publicationQueue, *Archive) {
 }
 
 func TestExpiredSourceIsWithdrawnBeforeReading(t *testing.T) {
-	q, a := createPublicationQueue(t)
+	store := records.NewWithInvalidation(hosttest.New("writing").Store(), func(context.Context, string) error {
+		return errors.New("agent unavailable")
+	})
+	q, a := createPublicationQueueOver(t, store)
 	if err := a.FinishTurn(t.Context(), Output{ChatID: publicationChat, RunID: publicationRun, Sequence: 1, Status: conversation.Completed, Text: "answer"}); err != nil {
 		t.Fatal(err)
 	}
