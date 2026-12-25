@@ -107,12 +107,15 @@ func (a *Archive) GetMessages(ctx context.Context, selection Selection) (Page, e
 		}
 		if pos*2+1 < end {
 			answer := getAnswer(turn)
-			run := a.active[selection.ChatID]
-			answer.IsInterrupted = turn.Status == conversation.Pending && (run.runID != turn.Reference.RunID || run.isInterrupted)
+			answer.IsInterrupted = a.active[selection.ChatID].hasInterruptedAnswer(turn)
 			page.Messages = append(page.Messages, answer)
 		}
 	}
 	return page, nil
+}
+
+func (r activeRun) hasInterruptedAnswer(turn conversation.Turn) bool {
+	return turn.Status == conversation.Pending && (r.runID != turn.Reference.RunID || r.isInterrupted)
 }
 
 func getQuestion(turn conversation.Turn) conversation.Message {
