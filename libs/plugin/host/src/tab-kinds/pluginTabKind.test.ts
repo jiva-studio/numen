@@ -86,15 +86,17 @@ describe('a registration that says what its tabs hold', () => {
 
   it('passes the window every hook it declares, and no other', () => {
     const navigate = vi.fn()
+    const getAddress = vi.fn()
     const receiveText = vi.fn()
     const placement = { pane: 'main', order: 0 } as const
     const kind = createDeclaredTabKind(
       'p',
-      declare({ navigate, receiveText, isTool: true, placement }),
+      declare({ navigate, getAddress, receiveText, isTool: true, placement }),
       styles,
     )
 
     expect(kind.address?.navigate).toBe(navigate)
+    expect(kind.address?.getAddress).toBe(getAddress)
     expect(kind.events?.receiveText).toBe(receiveText)
     expect(kind.display?.isTool).toBe(true)
     expect(kind.display?.placement).toBe(placement)

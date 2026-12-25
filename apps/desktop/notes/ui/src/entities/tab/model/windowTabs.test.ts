@@ -35,6 +35,7 @@ const PART_OF_HOOK: Readonly<Record<keyof Hooks, 'display' | 'events' | 'address
   canShow: 'address',
   navigate: 'address',
   getTarget: 'address',
+  getAddress: 'address',
   getOpenTab: 'address',
   createFile: 'address',
 }
@@ -207,6 +208,23 @@ describe('a tab of a kind', () => {
     // Singleton with empty targetPath reuses candidateId even when existingPath is non-empty
     const singleFirst = await window.tabs.openTabOfKind('singleton', 'First.md')
     expect(await window.tabs.openTabOfKind('singleton', '')).toBe(singleFirst)
+  })
+
+  it('is the tab already open at its address, for a kind that holds no file', async () => {
+    const chat = kind({
+      kind: 'chat',
+      getIdentity: (targetPath: string) => targetPath || 'new',
+      getAddress: (state: { targetPath: string }) => state.targetPath || 'numen://chat/new',
+      getTarget: () => ({ path: 'Focused.md' }),
+    })
+    const window = notifiedCalls([chat.declared])
+
+    const started = await window.tabs.openTabOfKind('chat')
+    const saved = await window.tabs.openTabOfKind('chat', 'numen://chat/saved')
+
+    expect(await window.tabs.openTabOfKind('chat', 'numen://chat/new')).toBe(started)
+    expect(await window.tabs.openTabOfKind('chat', 'numen://chat/saved')).toBe(saved)
+    expect(await window.tabs.openTabOfKind('chat', 'Focused.md')).not.toBe(started)
   })
 
   it('is a tab of its own where another kind names one after the same thing', async () => {

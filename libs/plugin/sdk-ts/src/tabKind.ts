@@ -20,6 +20,8 @@ export interface TabKindIdentity<State extends object = object> {
   kind: string
   // The identity a tab takes from what it opens on: the same `at` opened twice is one tab.
   getIdentity?(this: void, targetPath: string): string
+  // The address of a tab that holds no file, such as a chat. Opening the kind at the address shows this tab.
+  getAddress?(this: void, state: State): string
   title?: string
   getTitle?(this: void, state: State): string
 }
@@ -63,8 +65,8 @@ export interface TabKindInput<State extends object = object> {
 // TabKindFiles is how a tab relates to the files it shows and edits.
 export interface TabKindFiles<State extends object = object> {
   getTarget?(this: void, state: State): TabTarget
-  // Returns the file the tab shows, and the JSON of the place its reader last reported, left out when it
-  // reported none.
+  // Returns the vault path of the file the tab shows, and the JSON of the place its reader last
+  // reported, left out when it reported none.
   getOpenTab?(this: void, state: State): { readonly path: string; readonly place?: string }
   isAsking?(this: void, state: State): boolean
   // Writes what the tab holds out to its file, and answers once nothing is on its way.

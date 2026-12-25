@@ -37,6 +37,7 @@ const PART_OF_HOOK: Readonly<Record<keyof Hooks, 'display' | 'events' | 'address
   canShow: 'address',
   navigate: 'address',
   getTarget: 'address',
+  getAddress: 'address',
   getOpenTab: 'address',
   createFile: 'address',
 }

@@ -5,18 +5,34 @@
  */
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
+import { asValue } from '@numen/plugin-sdk'
+import { chathistory } from '@numen/plugin-sdk/contracts'
 import type { Conversation } from '../thread'
 import AgentTab from '../ui/AgentTab.vue'
 import type { Turn } from '../types'
 import { AGENT, createAgentKind } from './kind'
+import type { AgentChatHost } from './tabDeps'
 import { createHost, type HostOptions } from '../fixtures'
 import { useAgentConversation, type AgentTabState } from './useAgentConversation'
 
-const window = (options: HostOptions = {}) => {
+const createHistory = () => ({
+  api: chathistory.createClient(() => 'orchard', {
+    call: async () => asValue({ chats: [], revision: 1, nextCursor: '' }),
+    async *stream(_, __, signal) {
+      await new Promise((resolve) => signal.addEventListener('abort', resolve))
+      return null
+    },
+  }),
+  search: async () => asValue([]),
+  open: async () => undefined,
+  close: () => undefined,
+})
+
+const window = (options: HostOptions = {}, history?: AgentChatHost['history']) => {
   const fixture = createHost(options)
   const conversations: { said: ReturnType<typeof ref<Turn[]>>; stopped: string[] }[] = []
   const chats = createAgentKind(
-    fixture.host,
+    history ? { ...fixture.host, history } : fixture.host,
     (deps) => {
       const turn = ref<Turn[]>([])
       const stopCalls: string[] = []
@@ -90,6 +106,23 @@ describe('what a command requested over an agent tab is over', () => {
       path: 'physics/Ontology.md',
       title: 'Ontology',
     })
+  })
+})
+
+describe('an agent tab with a saved history', () => {
+  const address = 'numen://chat/a0bc98ef-5049-4a38-8ce4-67c774afa801'
+
+  it('is found at the address of its chat', () => {
+    const { kind } = window({}, createHistory())
+    const state = kind.open!(address, `${AGENT}:1`)
+
+    expect(kind.getAddress?.(state)).toBe(address)
+  })
+
+  it('reports no open file', () => {
+    const { kind } = window({}, createHistory())
+
+    expect(kind).not.toHaveProperty('getOpenTab')
   })
 })
 
