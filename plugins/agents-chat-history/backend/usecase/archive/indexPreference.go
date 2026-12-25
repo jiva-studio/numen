@@ -31,7 +31,9 @@ func (q *publicationQueue) configure(preference SearchPreference) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.isEnabled = preference.IsEnabled
-	q.needsClear = q.needsClear || !preference.IsEnabled
+	if !preference.IsEnabled && q.clearStatus != clearInProgress {
+		q.clearStatus = clearPending
+	}
 	q.setGeneration(0)
 }
 

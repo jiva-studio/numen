@@ -29,6 +29,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	chathistory "github.com/jiva-studio/numen/plugins/agents-chat-history"
+	chatapi "github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
+	chatservice "github.com/jiva-studio/numen/plugins/agents-chat-history/backend/service"
 	agentsnumen "github.com/jiva-studio/numen/plugins/agents-numen"
 	agentsservice "github.com/jiva-studio/numen/plugins/agents-numen/backend/service"
 	vaulttools "github.com/jiva-studio/numen/plugins/agents-tools-vault"
@@ -200,6 +203,7 @@ func (c *Core) startLocalServer(
 		numenv1connect.NoteServiceName,
 		numenv1connect.FileServiceName,
 		numenv1connect.PluginHealthServiceName,
+		numenv1connect.PluginDataServiceName,
 		numenv1connect.IdentityServiceName,
 		numenv1connect.SearchServiceName,
 		numenv1connect.ConnectionCallServiceName,
@@ -219,6 +223,7 @@ func (c *Core) startLocalServer(
 	// token check.
 	limited := limitSettingsCalls(newPhoneSettingKeys(plugins.settingPlugins), token, limitVaultCalls(vaultsDir, token, handler))
 	limited = limitFileTextCalls(token, plugins.fileTextPluginID, limited)
+	limited = limitPluginDataCalls(token, limited)
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
 		Handler:           allowOrigin(c.platform.GetPageOrigin(Page), withStreamCancel(streams, refuseIdentityCalls(limited))),
@@ -284,6 +289,7 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 			return errors.Join(
 				registrar.RegisterBuiltIn(account.Manifest, serveAccountPlugin, nil),
 				registrar.RegisterBuiltIn(numensync.Manifest, serveSyncPlugin, nil),
+				registrar.RegisterBuiltIn(chathistory.Manifest, serveChatHistoryPlugin, nil),
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin, nil),
 				registrar.RegisterBuiltIn(vaulttools.Manifest, serveVaultToolsPlugin, nil),
 				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin, nil),
@@ -318,6 +324,11 @@ func serveAccountPlugin(vars map[string]string) (http.Handler, error) {
 
 func serveSyncPlugin(vars map[string]string) (http.Handler, error) {
 	app := syncservice.NewApp()
+	return server.NewLinkedHandlerWithOptions(vars, app.Mount, server.WithEventHandler(app.HandleEvent))
+}
+
+func serveChatHistoryPlugin(vars map[string]string) (http.Handler, error) {
+	app := &chatservice.App{}
 	return server.NewLinkedHandlerWithOptions(vars, app.Mount, server.WithEventHandler(app.HandleEvent))
 }
 
@@ -458,10 +469,15 @@ func collectLifecycles(services []string, handler http.Handler, token string) []
 	return calls
 }
 
-// GetServiceName returns the RPC service name of the plugin the name stands for, "sync", "account" or "compute", so the
-// frontend carries no plugin id. An unknown name gives "".
+// GetServiceName returns the service of a built-in plugin by its name on the phone.
+// An unknown name gives "".
 func (c *Core) GetServiceName(plugin string) string {
-	return map[string]string{"sync": syncapi.Service, "account": accountapi.Service, "compute": computeapi.Service}[plugin]
+	return map[string]string{
+		"sync":        syncapi.Service,
+		"account":     accountapi.Service,
+		"compute":     computeapi.Service,
+		"chatHistory": chatapi.Service,
+	}[plugin]
 }
 
 // Token returns the secret every request to the server must carry as a bearer credential, or the
@@ -553,6 +569,7 @@ func allowOrigin(origin string, next http.Handler) http.Handler {
 		head.Set("Access-Control-Allow-Headers", strings.Join([]string{
 			"Authorization", "Content-Type", "Connect-Protocol-Version", "Connect-Timeout-Ms",
 			"Connect-Accept-Encoding", "Connect-Content-Encoding", "X-User-Agent", startPluginHeader,
+			"Numen-Vault",
 		}, ", "))
 		head.Set("Access-Control-Expose-Headers", strings.Join([]string{
 			"Connect-Content-Encoding", "Connect-Accept-Encoding",

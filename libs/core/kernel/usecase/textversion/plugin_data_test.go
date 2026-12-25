@@ -2,6 +2,7 @@ package textversion_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -79,5 +80,35 @@ func TestDeletePluginDataRemovesTheFolderAndTheRecords(t *testing.T) {
 	}
 	if got := s.listener.take(); !slices.Equal(got, []string{scanPath}) {
 		t.Fatalf("deleting the data reported %v, want one change of %s", got, scanPath)
+	}
+}
+
+type protectedStore struct{}
+
+func (protectedStore) IsOwner(id string) bool { return id == ocr }
+
+func (protectedStore) Delete(context.Context, domain.VaultID, string, func() error) error {
+	return errors.New("unexpected deletion")
+}
+
+func TestOwnerRequiresCoordinatedDeletion(t *testing.T) {
+	s := newScene(t)
+	s.runEntry(t, ocr)
+	data := textversion.NewPluginData(s.versions.Versions, folderStores{files: s.folders})
+
+	protected := data.WithCleanup(protectedStore{})
+	if err := protected.DeletePluginData(t.Context(), s.vault, ocr); !errors.Is(err, plugin.ErrStoreCleanup) {
+		t.Fatalf("delete: %v", err)
+	}
+	size, err := data.GetPluginData(t.Context(), s.vault, ocr)
+	if err != nil || size.FileCount != 1 {
+		t.Fatalf("protected folder: %+v, %v", size, err)
+	}
+	listing, err := s.versions.Texts.ListVersions(t.Context(), s.vault, scanPath, s.getContentHash())
+	if err != nil || len(listing.Versions) != 1 {
+		t.Fatalf("protected versions: %+v, %v", listing, err)
+	}
+	if err := data.DeletePluginData(t.Context(), s.vault, ocr); err != nil {
+		t.Fatalf("original data: %v", err)
 	}
 }

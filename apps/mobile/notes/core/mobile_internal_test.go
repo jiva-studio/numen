@@ -33,6 +33,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	chatapi "github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	accountapi "github.com/jiva-studio/numen/plugins/numen-account/backend/api"
 	computeapi "github.com/jiva-studio/numen/plugins/numen-compute/backend/api"
 	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
@@ -496,6 +497,7 @@ func checkCORSHeaders(t *testing.T, head http.Header) {
 		"Access-Control-Allow-Headers": {
 			"Content-Type", "Connect-Protocol-Version", "Connect-Timeout-Ms",
 			"Connect-Accept-Encoding", "Connect-Content-Encoding", "X-User-Agent",
+			"Numen-Vault",
 		},
 		"Access-Control-Expose-Headers": {
 			"Connect-Content-Encoding", "Connect-Accept-Encoding",
@@ -1301,7 +1303,10 @@ func TestStart_WiresPluginLifecyclesForSuspendAndResume(t *testing.T) {
 }
 
 func TestGetServiceName_ReturnsTheServiceOfThePlugin(t *testing.T) {
-	want := map[string]string{"sync": syncapi.Service, "account": accountapi.Service, "compute": computeapi.Service, "camera": ""}
+	want := map[string]string{
+		"sync": syncapi.Service, "account": accountapi.Service, "compute": computeapi.Service,
+		"chatHistory": chatapi.Service, "camera": "",
+	}
 	for plugin, service := range want {
 		if got := NewCore().GetServiceName(plugin); got != service {
 			t.Errorf("GetServiceName(%q) = %q, want %q", plugin, got, service)

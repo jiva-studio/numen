@@ -116,6 +116,31 @@ func TestPublicationDisabledDuringSendRevokesReadsAndStopsIndexing(t *testing.T)
 	}
 }
 
+func TestSearchChangesDuringDeletionKeepPublicationBlocked(t *testing.T) {
+	v, worker, index := createPolicyWorker(t)
+	if err := v.PrepareClear(t.Context(), "writing"); err != nil {
+		t.Fatal(err)
+	}
+	v.Configure(map[string]string{"searchEnabled": "false"})
+	v.Configure(map[string]string{"searchEnabled": "true"})
+	if _, err := worker.reconcile(t.Context()); !errors.Is(err, context.Canceled) || index.opens != 0 || index.clears != 0 {
+		t.Fatalf("publication during deletion: %v", err)
+	}
+	if err := v.FinishClear(t.Context(), "writing"); err != nil {
+		t.Fatal(err)
+	}
+	index.publish = func(_ context.Context, update ports.Publication) error {
+		if !update.IsDeleted || update.ChatID != publicationChat || len(update.Sources) != 0 {
+			t.Fatalf("published content after deletion: %+v", update)
+		}
+		return nil
+	}
+	reconcileOnce(t, worker)
+	if index.opens != 1 || index.clears != 0 {
+		t.Fatalf("index after deletion: opens=%d clears=%d", index.opens, index.clears)
+	}
+}
+
 func TestPublicationRebuildsWhenIndexGenerationChanges(t *testing.T) {
 	_, worker, index := createPolicyWorker(t)
 	var updates []ports.Publication
