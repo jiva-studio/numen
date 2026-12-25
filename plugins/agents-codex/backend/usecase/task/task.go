@@ -62,7 +62,7 @@ func New(deps Dependencies) (*Runner, error) {
 		deps.Runs == nil {
 		return nil, errors.New("task: every dependency but the tools is required")
 	}
-	return &Runner{deps: deps, threads: sessions{mu: sync.Mutex{}, byKey: nil, order: nil}}, nil
+	return &Runner{deps: deps, threads: sessions{mu: sync.Mutex{}, byKey: nil, order: nil, active: nil}}, nil
 }
 
 var _ contract.Runner = (*Runner)(nil)
@@ -83,6 +83,8 @@ func (r *Runner) FindProgram() string {
 func (r *Runner) RunTask(
 	ctx context.Context, call connection.Call, request *contract.TaskRequest, send func(*contract.TaskFrame) error,
 ) (*contract.TaskDone, error) {
+	ctx, finish := r.threads.begin(ctx, request.GetVaultId())
+	defer finish()
 	program := r.FindProgram()
 	if program == "" {
 		return nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
@@ -106,7 +108,7 @@ func (r *Runner) runTask(ctx, runCtx context.Context, program string, call conne
 	if err != nil {
 		return nil, readFailure(ctx, connection.NewStopError(connection.ReasonUnavailable))
 	}
-	defer r.releaseTools(ctx, served)
+	defer releaseTools(ctx, r.deps.Runs, served)
 	key := getSessionKey(request.GetVaultId(), request.GetConversation(), call.ConnectionID, call.Options[llm.OptionModel])
 	spec := Spec{
 		Program: program, Prompt: writePrompt(writeInstructions(listed), request),
@@ -126,7 +128,7 @@ func (r *Runner) runSession(ctx, runCtx context.Context, key string, spec Spec, 
 	if err != nil || frames.thread == "" {
 		r.threads.forget(key)
 	} else {
-		r.threads.set(key, frames.thread)
+		r.threads.record(ctx, key, frames.thread)
 	}
 	return done, err
 }
@@ -144,11 +146,11 @@ func runTurn(ctx context.Context, r *Runner, spec Spec, served ServedTools, fram
 	return r.runProgram(ctx, cmd, frames)
 }
 
-func (r *Runner) releaseTools(ctx context.Context, served ServedTools) {
+func releaseTools(ctx context.Context, runs Runs, served ServedTools) {
 	if served == nil {
 		return
 	}
-	r.deps.Runs.KeepError(served.Close(context.WithoutCancel(ctx)))
+	runs.KeepError(served.Close(context.WithoutCancel(ctx)))
 }
 
 func endTask(ctx, runCtx context.Context, frames *turn, reason string, err error) (*contract.TaskDone, error) {

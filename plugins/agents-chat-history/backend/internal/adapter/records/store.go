@@ -63,21 +63,32 @@ type catalogFileData struct {
 
 // ReadCatalog resolves an unfinished operation before returning the list.
 func (s Store) ReadCatalog(ctx context.Context) (conversation.Catalog, error) {
-	encoded, err := readValue[catalogFileData](ctx, s.folder, catalogFile)
+	found, err := s.readStoredCatalog(ctx)
 	if errors.Is(err, host.ErrNotExist) {
 		return s.readEmptyCatalog(ctx)
 	}
 	if err != nil {
 		return conversation.Catalog{}, err
 	}
-	var found storedCatalog
-	if sha256.Sum256(encoded.Contents) != encoded.Checksum || json.Unmarshal(encoded.Contents, &found) != nil || found.Chats == nil || found.Deleted == nil {
-		return conversation.Catalog{}, conversation.ErrCorrupt
+	if found.IsClearing {
+		return conversation.Catalog{}, conversation.ErrConflict
 	}
 	if found.Operation != nil {
 		return s.recoverOperation(ctx, found)
 	}
 	return found.decode(), nil
+}
+
+func (s Store) readStoredCatalog(ctx context.Context) (storedCatalog, error) {
+	encoded, err := readValue[catalogFileData](ctx, s.folder, catalogFile)
+	if err != nil {
+		return storedCatalog{}, err
+	}
+	var found storedCatalog
+	if sha256.Sum256(encoded.Contents) != encoded.Checksum || json.Unmarshal(encoded.Contents, &found) != nil || found.Chats == nil || found.Deleted == nil {
+		return storedCatalog{}, conversation.ErrCorrupt
+	}
+	return found, nil
 }
 
 func (s Store) writeCatalog(ctx context.Context, catalog storedCatalog) error {

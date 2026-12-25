@@ -62,7 +62,7 @@ const createSettings = (
     getPlatform: () => 'linux',
     ...overrides,
   })
-  return { settings, writers, writerFns, handle, core, onSizeChanged }
+  return { api, settings, writers, writerFns, handle, core, onSizeChanged }
 }
 
 const SHELL_DECLARATION: readonly PluginSettingInfo[] = [
@@ -332,7 +332,11 @@ describe('the settings tab', () => {
 
   it('delegates settings tab installation actions, path choosing, plugin data, and error reporting', async () => {
     const getSettingsViews = vi.fn(() => new Map())
-    const { settings, core, writerFns } = createSettings({ getSettingsViews })
+    const { api, settings, core, writerFns } = createSettings(
+      { getSettingsViews },
+      { windowService: { getCurrentVault: () => ({ vaultId: 'writing' }) } },
+    )
+    await api.window.shownVault.getShownVault()
     const { installation } = settings.configured.state
 
     expect(installation.plugin.getSettingsViews).toBe(getSettingsViews)

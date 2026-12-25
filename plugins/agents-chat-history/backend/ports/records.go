@@ -28,3 +28,9 @@ type Records interface {
 	SaveTurn(context.Context, conversation.Catalog, int, conversation.Turn) error
 	DeleteChat(context.Context, conversation.Catalog, string) error
 }
+
+// StoreCleanup fences writes until the owner completes vault-wide deletion.
+type StoreCleanup interface {
+	PrepareClear(context.Context) error
+	FinishClear(context.Context) error
+}
