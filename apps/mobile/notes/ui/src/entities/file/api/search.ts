@@ -86,7 +86,7 @@ export function createFindSources(
             mode: mode === 'words' ? SEARCH_MODE.WORDS : SEARCH_MODE.MEANING,
             searchId,
             kinds,
-            resultsPerSource: kinds.includes('plugin') ? HIT_LIMIT : 0,
+            resultsPerSource: scope === 'chats' ? HIT_LIMIT : 0,
           },
           { signal },
         ),

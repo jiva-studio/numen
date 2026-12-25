@@ -10,7 +10,7 @@ import { createFileApi } from './files'
 
 describe('createFileApi.findText', () => {
   it('keeps chat selectors separate from file paths and respects the source filter', async () => {
-    const asked: string[][] = []
+    const asked: { kinds: string[]; resultsPerSource: number }[] = []
     const owner = {
       pluginId: 'test.history',
       collection: 'chats',
@@ -21,7 +21,7 @@ describe('createFileApi.findText', () => {
       search: {
         searchNames: () => ({ matches: [] }),
         searchText: (request) => {
-          asked.push(request.kinds)
+          asked.push({ kinds: request.kinds, resultsPerSource: request.resultsPerSource })
           return {
             results: [
               { path: 'Draft.md', text: 'Wolves' },
@@ -47,7 +47,10 @@ describe('createFileApi.findText', () => {
     const signal = new AbortController().signal
     const mixed = await search.findSources!('wolves', signal, 'words', 'all')
     const chats = await search.findSources!('wolves', signal, 'words', 'chats')
-    expect(asked).toEqual([['note', 'file', 'plugin'], ['plugin']])
+    expect(asked).toEqual([
+      { kinds: ['note', 'file', 'plugin'], resultsPerSource: 0 },
+      { kinds: ['plugin'], resultsPerSource: 50 },
+    ])
     expect(mixed.ok && [...mixed.value.files.keys()]).toEqual(['Draft.md'])
     expect(mixed.ok && mixed.value.collections.map((hit) => hit.sourceId)).toEqual([
       'first',
