@@ -3,16 +3,26 @@
  * person's own. The theme the settings apply is drawn into the page, each theme draws its swatch, and a theme chosen is
  * drawn and written into the settings.
  */
-import { createThemeClient } from '@numen/core-client'
+import { ref, type Ref } from 'vue'
+import {
+  createThemeClient,
+  type ThemeAppearance,
+  type ThemeClient,
+  type ThemeMode,
+} from '@numen/core-client'
 import { reportFailure, runInBackground } from '@numen/ui'
 import numenTokens from '@numen/ui/tokens.css?raw'
 import type { ThemeClients } from '@/shared/api/clients'
+
+export type { ThemeMode }
 
 /** The theme of Numen, applied while none other is chosen. */
 const NUMEN_THEME = 'preset:numen'
 
 /** The style element that holds the stylesheet of the theme applied. */
 const THEME_STYLE = 'numen-theme'
+
+const MODE_STYLE = 'numen-theme-mode'
 
 /** The style element that holds the stylesheet of every theme, each scoped to its swatch. */
 const SWATCH_STYLE = 'numen-theme-swatches'
@@ -30,6 +40,8 @@ type ThemeApplied = { readonly ok: true } | { readonly ok: false; readonly appli
 export interface ThemeSource {
   readonly list: readonly PhoneTheme[]
   readonly applied: string
+  readonly mode: Readonly<Ref<ThemeMode>>
+  readonly chooseMode: (mode: ThemeMode) => void
   readonly apply: (id: string) => Promise<ThemeApplied>
 }
 
@@ -44,6 +56,24 @@ function getShownId(name: string): string {
   return name === NUMEN_THEME ? '' : name
 }
 
+function drawMode(mode: ThemeMode): void {
+  const scheme = mode === 'system' ? 'light dark' : mode
+  writeStyle(MODE_STYLE, `:root { color-scheme: ${scheme}; }`)
+}
+
+async function drawSwatches(client: ThemeClient, appearance: ThemeAppearance): Promise<void> {
+  const sheets = await Promise.all(
+    appearance.themes
+      .filter((one) => one.name !== NUMEN_THEME)
+      .map(async ({ name }) =>
+        (await client.readTheme(name)).replaceAll(':root', `[data-numen-theme="${name}"]`),
+      ),
+  )
+  // The theme of Numen is the tokens the page is built with, so its swatch is drawn in them.
+  const numen = numenTokens.replaceAll(':root', '[data-numen-theme="numen"]')
+  writeStyle(SWATCH_STYLE, [numen, ...sheets].join('\n'))
+}
+
 /**
  * Reads the themes from the core, draws the theme applied and, once read, the swatch of every theme. The themes chosen
  * are applied one after another, and a theme a later choice replaces before its turn is skipped, so the settings end at
@@ -52,6 +82,11 @@ function getShownId(name: string): string {
 export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource> {
   const client = createThemeClient(rpc)
   const appearance = await client.getAppearance()
+  const mode = ref(appearance.mode)
+  let savedMode = appearance.mode
+  let modeRevision = 0
+  // The theme's stylesheet follows the mode and can pin a single palette.
+  drawMode(mode.value)
   let applied = appearance.applied
   let appliedCss = ''
   let chosen = applied
@@ -67,19 +102,6 @@ export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource>
     writeStyle(THEME_STYLE, css)
   }
 
-  async function drawSwatches(): Promise<void> {
-    const sheets = await Promise.all(
-      appearance.themes
-        .filter((one) => one.name !== NUMEN_THEME)
-        .map(async ({ name }) =>
-          (await client.readTheme(name)).replaceAll(':root', `[data-numen-theme="${name}"]`),
-        ),
-    )
-    // The theme of Numen is the tokens the page is built with, so its swatch is drawn in them.
-    const numen = numenTokens.replaceAll(':root', '[data-numen-theme="numen"]')
-    writeStyle(SWATCH_STYLE, [numen, ...sheets].join('\n'))
-  }
-
   function fail(error: unknown): ThemeApplied {
     reportFailure(error)
     writeStyle(THEME_STYLE, appliedCss)
@@ -92,7 +114,7 @@ export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource>
       const css = await readCss(name)
       if (name !== chosen) return { ok: true }
       writeStyle(THEME_STYLE, css)
-      const written = await client.writeAppearance(name, appearance.mode)
+      const written = await client.writeAppearance(name, savedMode)
       if (!written.ok) return fail(new Error(written.error.message))
       applied = name
       appliedCss = css
@@ -102,9 +124,31 @@ export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource>
     }
   }
 
+  async function saveMode(next: ThemeMode, revision: number): Promise<void> {
+    if (revision !== modeRevision) return
+    try {
+      const written = await client.writeAppearance(applied, next)
+      if (!written.ok) throw new Error(written.error.message)
+      savedMode = next
+    } catch (error) {
+      reportFailure(error)
+      if (revision !== modeRevision) return
+      mode.value = savedMode
+      drawMode(savedMode)
+    }
+  }
+
   let turn: Promise<unknown> = drawApplied().catch(reportFailure)
-  runInBackground(drawSwatches(), reportFailure)
+  runInBackground(drawSwatches(client, appearance), reportFailure)
   return {
+    mode,
+    chooseMode: (next) => {
+      if (next === mode.value) return
+      mode.value = next
+      drawMode(next)
+      const revision = ++modeRevision
+      turn = turn.then(() => saveMode(next, revision))
+    },
     list: appearance.themes
       .filter((one) => one.name !== NUMEN_THEME)
       .map((one) => ({ id: one.name, name: one.title })),
