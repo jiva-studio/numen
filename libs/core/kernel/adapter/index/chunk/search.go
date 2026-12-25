@@ -205,7 +205,7 @@ func (q *Search) findNearestByBits(ctx context.Context, vault int64, query []flo
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.db.QueryContext(ctx, coarseSQL, vector.QuantizeBits(query), vault, k)
+	rows, err := q.db.QueryContext(ctx, coarseSQL, vector.QuantizeBits(query), vault, k, vault)
 	if err != nil {
 		return nil, err
 	}

@@ -115,7 +115,7 @@ func getExpectedPlans(t *testing.T) []struct {
 			[]any{getCoarseBytes(), 1, "notes/", 10, "notes0", "notes/", "notes0", `["note"]`, "", ""},
 			[]string{"(vault_id=? AND path>? AND path<?)", "chunks_by_source", "SCAN v VIRTUAL TABLE INDEX 5:2!"},
 		},
-		{chunks, "coarse", []any{getCoarseBytes(), 1, 10}, []string{"chunks_vec"}},
+		{chunks, "coarse", []any{getCoarseBytes(), 1, 10, 1}, []string{"chunks_vec", "SEARCH s USING COVERING INDEX", "chunks_by_source"}},
 		// The cached hash of a file is its source row, found by vault and path. The
 		// vault is given by its identifier, then the path; a save gives the record's
 		// hash, size, modification time, file id and hash time, the vault and path, and
