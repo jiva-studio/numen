@@ -244,7 +244,7 @@ func TestASourceTextReturnsWhatMadeItAndTheFileItWasMadeFrom(t *testing.T) {
 	queries := queriesOf(db)
 
 	got, found, err := queries.GetSourceText(t.Context(), vaultA, "lib/scan.pdf")
-	want := chunk.SourceText{Path: "lib/scan.pdf", Producer: "ocr", ContentHash: "h-scan", Size: 321, MTime: century + 7}
+	want := chunk.SourceText{Path: "lib/scan.pdf", Producer: "ocr", ContentHash: "h-scan", Recipe: "epub", Size: 321, MTime: century + 7}
 	if err != nil || !found || got != want {
 		t.Errorf("got %+v, %v, %v; want %+v", got, found, err, want)
 	}

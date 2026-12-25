@@ -40,7 +40,7 @@ func (u *PluginSources) ReadPluginSource(ctx context.Context, v domain.Vault, pa
 }
 
 func (u *PluginSources) verifySource(ctx context.Context, id domain.VaultID, path, hash string) error {
-	unchanged, err := u.isUnchanged(ctx, id, path, hash)
+	unchanged, err := u.isUnchanged(ctx, id, path, hash, "")
 	if err != nil {
 		return err
 	}
