@@ -34,6 +34,7 @@ import {
   type WatchVaultChanges,
 } from '@/entities/vault'
 import { createDictationApi, type DictationApi } from '@/features/dictation'
+import type { ChatSettingsApi } from '@/features/agent-chat'
 import { createFileTextApi, type FileTextApi } from '@/features/file-text'
 import { createNoteCommands } from '@/features/note-create'
 import { createPluginFailureReporter } from '@/features/plugin-loading'
@@ -81,6 +82,7 @@ interface MobileServices {
     readonly subscription: SubscriptionApi
   }
   readonly searchSettings: SearchSettingsApi
+  readonly chatSettings: ChatSettingsApi
   readonly settingsState: SettingsState
   readonly themes: ThemeSource | undefined
   readonly account: {
@@ -197,7 +199,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   })
   const loading = startShippedPlugins(phone, pluginSettings.api)
   runInBackground(loading, reportFailure)
-  const { searchSettings, settingsState } = createSettingsServices(transport, clients, {
+  const settingsServices = createSettingsServices(core, clients, {
     identity,
     vaults,
     settings: pluginSettings.api,
@@ -226,8 +228,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     openVault,
     themes,
     words: createRecoveryWordsApi(),
-    searchSettings,
-    settingsState,
+    ...settingsServices,
     account: {
       settings: pluginSettings.api,
       subscription,

@@ -10,6 +10,7 @@ import {
   createHistoryRpc,
   createIdentityRpc,
   createNoteRpc,
+  createPluginDataRpc,
   createRemoteVaultRpc,
   createSearchRpc,
   createSettingsRpc,
@@ -60,6 +61,7 @@ export type AgentClients = ReturnType<typeof createAgentClients>
 export function createSettingsClients(transport: Transport) {
   return {
     settings: createSettingsRpc(transport),
+    pluginData: createPluginDataRpc(transport),
     vectorRecipes: createVectorRecipeRpc(transport),
   }
 }

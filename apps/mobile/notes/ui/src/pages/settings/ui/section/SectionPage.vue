@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The page of one section: what does not work in it, its own blocks, then the settings `sections.json` lists for it,
- * each drawn from the declaration in its plugin's manifest.
+ * each drawn from the declaration in its plugin's manifest, and the saved chats under the settings of Chats.
  */
 import { computed, ref } from 'vue'
 import {
@@ -24,6 +24,7 @@ import { WORDS } from '../../words'
 import AccountPage from '../account/AccountPage.vue'
 import DarkModeRow from '../appearance/DarkModeRow.vue'
 import SubscriptionPage from '../subscription/SubscriptionPage.vue'
+import ChatHistoryBlock from './ChatHistoryBlock.vue'
 import SettingGroups from './SettingGroups.vue'
 import SyncBlock from './SyncBlock.vue'
 
@@ -186,6 +187,11 @@ function onWrite(name: string, value: SettingValue): void {
   <PageNote v-if="settings.problem.value && section.groups" tone="alarm" role="alert">
     {{ settings.problem.value }}
   </PageNote>
+  <ChatHistoryBlock
+    v-if="section.id === 'chat-history'"
+    :api="apis.chatSettings"
+    @failure="emit('failure', $event)"
+  />
 
   <ActionSheet
     v-model:open="isTransitionOpen"

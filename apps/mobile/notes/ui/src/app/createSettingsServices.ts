@@ -1,20 +1,37 @@
 import { createSearchSettingsApi } from '@/entities/semantic-search'
+import { createChatSettingsApi } from '@/features/agent-chat'
 import { createSettingsState } from '@/features/settings-state'
-import { createSettingsClients, type MobileClients } from '@/shared/api/clients'
+import { createSettingsClients, type MobileClients, type startCore } from '@/shared/api/clients'
 
 type StateApis = Omit<Parameters<typeof createSettingsState>[0], 'search'>
 
-/** Creates the calls of semantic search and the state of the settings, which starts to read in the background. */
+type SettingsCore = Pick<
+  Awaited<ReturnType<typeof startCore>>,
+  'transport' | 'plugins' | 'chatHistoryService'
+>
+
+/** Creates the calls of semantic search and of the saved chats, and the state of the settings, which starts to read. */
 export function createSettingsServices(
-  transport: Parameters<typeof createSettingsClients>[0],
+  core: SettingsCore,
   clients: MobileClients,
   apis: StateApis,
 ) {
+  const settings = createSettingsClients(core.transport)
   const searchSettings = createSearchSettingsApi({
-    ...createSettingsClients(transport),
+    ...settings,
     connectionCalls: clients.connectionCalls,
     search: clients.search,
     vault: clients.vault,
   })
-  return { searchSettings, settingsState: createSettingsState({ ...apis, search: searchSettings }) }
+  const chatSettings = createChatSettingsApi({
+    plugins: core.plugins,
+    service: core.chatHistoryService,
+    vaults: apis.vaults,
+    data: settings.pluginData,
+  })
+  return {
+    searchSettings,
+    chatSettings,
+    settingsState: createSettingsState({ ...apis, search: searchSettings }),
+  }
 }

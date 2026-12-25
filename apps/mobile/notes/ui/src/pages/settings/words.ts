@@ -6,6 +6,17 @@ export const WORDS = {
   back: 'Back',
   done: 'Done',
   delete: 'Delete',
+  keepChats: 'Keep chats',
+  allVaults: 'All vaults on this device',
+  deleteData: 'Delete data',
+  currentVault: 'Chats in this vault',
+  apply: 'Apply',
+  affectedChats: (count: number): string =>
+    `${count} ${count === 1 ? 'chat' : 'chats'} will be deleted across all vaults on this device.`,
+  deleteChats: (name: string, count: number): string =>
+    `Delete ${count} ${count === 1 ? 'chat' : 'chats'} from ${name}?`,
+  countIncomplete: 'Make sure all vaults are available',
+  settingNotLoaded: (reason: string): string => `Setting not loaded: ${reason}`,
   dismiss: 'Dismiss',
   showLess: 'Show less',
   more: (count: number): string => `+${count} more`,
@@ -153,6 +164,7 @@ export const WORDS = {
     `${price}, renewed automatically unless you cancel at least 24 hours before the end of the period. Manage or cancel it in the store.`,
   // What did not work, as the title of a failed action.
   settingNotSaved: 'Setting not saved',
+  chatsNotDeleted: 'Chats not deleted',
   transitionNotSaved: 'Tab transition not saved',
   languageNotSaved: 'Dictation language not saved',
   syncNotTurnedOn: 'Sync not turned on',
