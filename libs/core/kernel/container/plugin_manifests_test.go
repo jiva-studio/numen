@@ -456,7 +456,8 @@ func TestSettingRule_ReportsUnreadSettings(t *testing.T) {
 func TestTheCapabilitiesAManifestMayDeclareAreTheOnesTheHostResolves(t *testing.T) {
 	want := []string{
 		bridge.CapabilityFilesProvider, bridge.CapabilitySearchCollection, bridge.CapabilitySearchSource,
-		bridge.CapabilityStoreCleanup, bridge.CapabilityStoreOwner, bridge.CapabilityTools, bridge.CapabilityVaultProvider,
+		bridge.CapabilityStoreCleanup, bridge.CapabilityStoreEntryCleanup, bridge.CapabilityStoreOwner,
+		bridge.CapabilityTools, bridge.CapabilityVaultProvider,
 	}
 	got := slices.Sorted(slices.Values(manifest.ListPluginCapabilities()))
 	if !slices.Equal(got, want) {
