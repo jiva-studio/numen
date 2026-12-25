@@ -13,6 +13,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
 
+const maxListingReads = 2
+
+var errListingChanged = errors.New("the vault changed during the full listing")
+
 // run is one pull of one vault.
 type run struct {
 	state    State
@@ -115,37 +119,31 @@ func (r *run) reconcile(ctx context.Context) error {
 }
 
 func (r *run) readListing(ctx context.Context) (map[string]bool, bool, error) {
+	for range maxListingReads {
+		present, isComplete, err := r.readListingPages(ctx)
+		if !errors.Is(err, errListingChanged) {
+			return present, isComplete, err
+		}
+	}
+	return nil, false, errListingChanged
+}
+
+func (r *run) readListingPages(ctx context.Context) (map[string]bool, bool, error) {
 	present := map[string]bool{}
 	var firstHead uint64
-	var restarted bool
 	for pages, since := 1, uint64(0); ; pages++ {
 		current, err := r.parts.Pages.Fetch(ctx, since)
-		if err != nil {
+		if err != nil || !r.progress.IsSame() {
 			return nil, false, err
 		}
-		if !r.progress.IsSame() {
-			return nil, false, nil
-		}
-		// A reset can repeat on later pages of a stable listing. A newer head can include a removal from a page already read.
 		if since == 0 {
 			firstHead = current.HeadSeq
-		} else if current.IsReset && current.HeadSeq > firstHead {
-			if restarted {
-				return nil, false, errors.New("the vault changed again during the full listing")
-			}
-			restarted = true
-			clear(present)
-			since = 0
-			continue
 		}
-		for _, stored := range current.Changes {
-			present[string(stored.GetFileID())] = true
+		// A stable listing can repeat the reset on its later pages. A newer head can include the removal of a file already read.
+		if current.IsReset && current.HeadSeq > firstHead {
+			return nil, false, errListingChanged
 		}
-		if err := r.parts.Applier.ApplyPage(ctx, current.Changes); err != nil {
-			return nil, false, err
-		}
-		r.progress.Advance(current.NextSeq)
-		if err := r.saveRecords(ctx); err != nil {
+		if err := r.applyListedPage(ctx, current, present); err != nil {
 			return nil, false, err
 		}
 		if !current.HasMore {
@@ -156,6 +154,17 @@ func (r *run) readListing(ctx context.Context) (map[string]bool, bool, error) {
 		}
 		since = current.NextSeq
 	}
+}
+
+func (r *run) applyListedPage(ctx context.Context, current note.RevisionPage, present map[string]bool) error {
+	for _, stored := range current.Changes {
+		present[string(stored.GetFileID())] = true
+	}
+	if err := r.parts.Applier.ApplyPage(ctx, current.Changes); err != nil {
+		return err
+	}
+	r.progress.Advance(current.NextSeq)
+	return r.saveRecords(ctx)
 }
 
 func (r *run) forgetAbsent(present map[string]bool) {

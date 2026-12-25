@@ -87,6 +87,7 @@ func (q *Queue) add(one removal) error {
 	if err := note.CheckRoom(len(q.items)); err != nil {
 		return err
 	}
+	q.Forget(one.record.FileID)
 	q.items = append(q.items, one)
 	return nil
 }
