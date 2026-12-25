@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import HomeViews from './HomeViews.vue'
 
 const CHATS = [{ id: 'march', title: 'March', when: 'Now', turns: [] }]
-const PROPS = {
+const NOTES = {
   files: [],
   recent: [],
   fresh: '',
@@ -11,8 +11,8 @@ const PROPS = {
   textHits: new Map(),
   downloading: '',
   newTitle: '',
-  chats: CHATS,
 }
+const PROPS = { notes: NOTES, chats: { rows: CHATS } }
 
 describe('the views of a vault', () => {
   it('draw the plex, the notes and the chats, one in force, and pass on a chat opened', async () => {
@@ -28,7 +28,11 @@ describe('the views of a vault', () => {
 
   it('pass on a note made from the notes', async () => {
     const views = mount(HomeViews, {
-      props: { ...PROPS, modelValue: 'notes', query: 'Seeds', newTitle: 'Seeds' },
+      props: {
+        ...PROPS,
+        modelValue: 'notes',
+        notes: { ...NOTES, query: 'Seeds', newTitle: 'Seeds' },
+      },
     })
     await views.get('[data-testid="create-note"]').trigger('click')
     expect(views.emitted('create-note')).toHaveLength(1)

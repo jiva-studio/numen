@@ -4,7 +4,14 @@
  * each drawn from the declaration in its plugin's manifest.
  */
 import { computed, ref } from 'vue'
-import { ActionSheet, PageNote, SearchableChoices, SettingsGroup, StatusCard, ValueRow } from '@numen/mobile-ui'
+import {
+  ActionSheet,
+  PageNote,
+  SearchableChoices,
+  SettingsGroup,
+  StatusCard,
+  ValueRow,
+} from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { SettingValue } from '@/entities/plugin-settings'
 import { DICTATION_LANGUAGES } from '@/features/dictation'
@@ -15,6 +22,7 @@ import type { SettingsScreenState } from '../../model/useSettingsScreen'
 import type { Section } from '../../lib/settings'
 import { WORDS } from '../../words'
 import AccountPage from '../account/AccountPage.vue'
+import DarkModeRow from '../appearance/DarkModeRow.vue'
 import SubscriptionPage from '../subscription/SubscriptionPage.vue'
 import SettingGroups from './SettingGroups.vue'
 import SyncBlock from './SyncBlock.vue'
@@ -45,7 +53,9 @@ const { settings, sync, subscription, problems } = props.screen
 const { writes } = settings
 const { tabTransition, language } = props.apis
 const isTransitionOpen = ref(false)
-const shownProblems = computed(() => problems.shown.value.filter((one) => one.section === props.section.id))
+const shownProblems = computed(() =>
+  problems.shown.value.filter((one) => one.section === props.section.id),
+)
 const hasNoIdentity = computed(() => props.apis.state.identity.current.value === null)
 const languages = [
   { id: 'auto', text: WORDS.automatic },
@@ -113,7 +123,17 @@ function onWrite(name: string, value: SettingValue): void {
       @open-link="apis.openLink"
     />
     <SettingsGroup v-else-if="block === 'theme'">
-      <ValueRow :title="WORDS.theme" :value="themeName" data-testid="theme" @open="emit('open', 'theme')" />
+      <ValueRow
+        :title="WORDS.theme"
+        :value="themeName"
+        data-testid="theme"
+        @open="emit('open', 'theme')"
+      />
+      <DarkModeRow
+        :mode="apis.themes?.mode.value ?? 'system'"
+        :is-disabled="!apis.themes"
+        @choose="apis.themes?.chooseMode"
+      />
     </SettingsGroup>
     <template v-else-if="block === 'tabTransition'">
       <SettingsGroup>

@@ -59,11 +59,13 @@ type Text struct {
 
 // Query is what a search asks a source. A Floor of zero applies the floor of the vault.
 type Query struct {
-	Text       string
-	Kinds      []domain.SourceKind
-	PathPrefix string
-	Limit      int
-	Floor      float64
+	Text          string
+	Kinds         []domain.SourceKind
+	PathPrefix    string
+	PluginPrefix  string
+	ExcludePrefix string
+	Limit         int
+	Floor         float64
 }
 
 // Match is a chunk that answers a query and how well, the higher the better.

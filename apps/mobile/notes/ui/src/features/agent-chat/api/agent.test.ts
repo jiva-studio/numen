@@ -256,21 +256,30 @@ describe('the agent of the core', () => {
       toFrame({ case: 'agentMessageChunk', value: { messageId, text } })
     const core = createAgentCore([
       say('message-1', 'I will read '),
-      say('message-1', 'the list.'),
+      say('message-1', 'the list. '),
       toFrame({ case: 'toolCall', value: READ }),
       say('message-2', '### Seeds'),
       say('message-2', ' to buy'),
       DONE,
     ])
 
+    const shown: string[] = []
     const reply = await core.agent.ask(
       { text: 'What to buy?', chatId: 'march', vaultId: 'garden', model: HERON },
-      () => undefined,
+      (live) => shown.push(live.text),
     )
 
+    expect(shown).toStrictEqual([
+      'I will read ',
+      'I will read the list. ',
+      'I will read the list. ',
+      'I will read the list. \n\n### Seeds',
+      'I will read the list. \n\n### Seeds to buy',
+      'I will read the list. \n\n### Seeds to buy',
+    ])
     expect(reply).toStrictEqual({
       ok: true,
-      value: { text: 'I will read the list.\n\n### Seeds to buy' },
+      value: { text: 'I will read the list. \n\n### Seeds to buy' },
     })
   })
 
@@ -301,6 +310,18 @@ describe('the agent of the core', () => {
         run,
       },
     })
+  })
+
+  it('uses the reserved run for the agent and the undo of its changes', async () => {
+    const core = createAgentCore([DONE])
+    const runId = '11111111-1111-4111-8111-111111111111'
+    await core.agent.ask(
+      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON, runId },
+      () => undefined,
+    )
+    const request = fromBinary(acp.TaskRequestSchema, core.calls[0]!.payload)
+    expect(request.toolContext['app/run']).toBe(runId)
+    expect(request.toolContext['app/chatId']).toBe('march')
   })
 
   it('names each question by a run of its own', async () => {

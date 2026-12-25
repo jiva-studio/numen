@@ -13,6 +13,7 @@ interface DevCore {
   readonly syncService: string
   readonly accountService: string
   readonly computeService: string
+  readonly chatHistoryService: string
   readonly termsUrl: string
   readonly privacyUrl: string
   readonly subscriptionsUrl: string
@@ -30,6 +31,7 @@ const TEXTS = [
   'syncService',
   'accountService',
   'computeService',
+  'chatHistoryService',
   'termsUrl',
   'privacyUrl',
   'subscriptionsUrl',

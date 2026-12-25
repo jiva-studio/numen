@@ -21,8 +21,8 @@ var (
 	ErrLimitExceeded = errors.New("host: the call exceeds the limits of one call")
 	// ErrEmbeddingFailed is what an embedding call gets when the model could not answer.
 	ErrEmbeddingFailed = errors.New("host: the embedding model could not answer")
-	// ErrInvalidQuery is what a sampling call gets whose query vector has another dimension count than the vectors of the index.
-	ErrInvalidQuery = errors.New("host: a query vector does not match the vectors of the index")
+	// ErrInvalidQuery identifies a rejected search scope or incompatible query vector.
+	ErrInvalidQuery = errors.New("host: the search query is invalid")
 	// ErrSearchNotFound is a search the plugin did not start, or one removed or not read for 10 minutes.
 	ErrSearchNotFound = errors.New("host: no such search")
 	// ErrTooManySearches is a start while the most searches kept are all running.
@@ -202,6 +202,10 @@ type NearestQuery struct {
 	Kinds []domain.SourceKind
 	// PathPrefix limits the search to the sources whose path starts with it, relative to the vault.
 	PathPrefix string
+	// PluginPrefix limits candidates to the selected plugin sources.
+	PluginPrefix string
+	// ExcludePrefix omits sources before limiting candidates.
+	ExcludePrefix string
 	// Floor is the cosine similarity a chunk reaches at least; zero applies the floor of the vault.
 	Floor float64
 }
@@ -231,13 +235,15 @@ const (
 //numen:api
 type SearchResultQuery struct {
 	Query string
+	// CollectionFilter limits the collection selected by the host.
+	CollectionFilter *CollectionFilter
 	// Limit is the maximum number of search results to return: DefaultSearchedResults when zero, at
 	// most MaxSearchedResults.
 	Limit int
 	// ResultsPerSource is the maximum number of search results of one source:
 	// DefaultSearchedResultsPerSource when zero or less, at most Limit.
 	ResultsPerSource int
-	// Kinds are the kinds of source to search, KindNote or KindFile. Empty means every kind.
+	// Kinds selects notes, files and collections. Empty searches files and notes.
 	Kinds []domain.SourceKind
 	// PathPrefix limits the search to the sources whose path starts with it, relative to the vault, in
 	// either Unicode form (NFC or NFD). The index applies it before it truncates the list to Limit. Empty
@@ -245,10 +251,47 @@ type SearchResultQuery struct {
 	PathPrefix string
 }
 
+// CollectionFilter limits the search to a collection a plugin publishes to the index. A caller with the
+// index:read permission can search every published collection.
+//
+//numen:api
+type CollectionFilter struct {
+	// PluginID identifies the owner of the collection.
+	PluginID string
+	// Collection identifies the collection within that owner.
+	Collection string
+	// ExcludeGroupID omits one group.
+	ExcludeGroupID string
+	// OnlyGroupID restricts the search to one group.
+	OnlyGroupID string
+	// BeforeRunID selects sources preceding a run in the selected group.
+	BeforeRunID string
+}
+
+// CollectionTarget identifies a passage in a plugin-owned collection.
+//
+//numen:api
+type CollectionTarget struct {
+	// PluginID identifies the publisher.
+	PluginID string
+	// Collection is the publisher's collection.
+	Collection string
+	// GroupID identifies the group containing the source.
+	GroupID string
+	// SourceID identifies the matching source in the group.
+	SourceID string
+	// At is the source timestamp in RFC 3339 format, when available.
+	At string
+	// Author is the display name supplied with the source.
+	Author string
+}
+
 // SearchResult is a span of source text matching a query.
 //
 //numen:api
 type SearchResult struct {
+	// Collection identifies a result that has no file path.
+	Collection *CollectionTarget
 	// Path is the file the text is read from, relative to the vault.
 	Path string
 	// Text is the text around the hit, at most MaxExcerptBytes bytes of the chunk, and so possibly

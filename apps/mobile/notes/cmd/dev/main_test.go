@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	chatapi "github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	accountapi "github.com/jiva-studio/numen/plugins/numen-account/backend/api"
 	computeapi "github.com/jiva-studio/numen/plugins/numen-compute/backend/api"
 	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
@@ -66,15 +67,16 @@ func (b *lockedBuffer) String() string {
 // devCore is a run of the command: the line it wrote once serving, its input, its exit code and the rest of its
 // output.
 type devCore struct {
-	Port             int    `json:"port"`
-	Token            string `json:"token"`
-	Dir              string `json:"dir"`
-	SyncService      string `json:"syncService"`
-	AccountService   string `json:"accountService"`
-	ComputeService   string `json:"computeService"`
-	TermsURL         string `json:"termsUrl"`
-	PrivacyURL       string `json:"privacyUrl"`
-	SubscriptionsURL string `json:"subscriptionsUrl"`
+	Port               int    `json:"port"`
+	Token              string `json:"token"`
+	Dir                string `json:"dir"`
+	SyncService        string `json:"syncService"`
+	AccountService     string `json:"accountService"`
+	ComputeService     string `json:"computeService"`
+	ChatHistoryService string `json:"chatHistoryService"`
+	TermsURL           string `json:"termsUrl"`
+	PrivacyURL         string `json:"privacyUrl"`
+	SubscriptionsURL   string `json:"subscriptionsUrl"`
 
 	input  *io.PipeWriter
 	exit   chan int
@@ -315,6 +317,9 @@ func TestDevCoreAnswersOnlyARequestWithTheToken(t *testing.T) {
 	const otherPage = "http://localhost:4173"
 	core := startDev(t, "-dir", dir, "-settings", settings, "-origin", otherPage)
 
+	if core.ChatHistoryService != chatapi.Service {
+		t.Fatalf("the command wrote chat history service %q, want %q", core.ChatHistoryService, chatapi.Service)
+	}
 	if core.Port <= 0 || core.Token == "" || core.Dir != dir || core.SyncService != syncapi.Service ||
 		core.AccountService != accountapi.Service || core.ComputeService != computeapi.Service || core.TermsURL == "" || core.PrivacyURL == "" || core.SubscriptionsURL == "" {
 		t.Fatalf("the command wrote port %d, token %q, dir %q, sync service %q, account service %q, compute service %q; want a port, a token, %q, %q, %q and %q",

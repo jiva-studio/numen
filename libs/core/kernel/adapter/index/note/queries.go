@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
 
@@ -110,15 +111,23 @@ const mostPerNote = 2
 // Titles are ranked apart and come first, so the limit cuts a heading of a note
 // already named or a weaker name match. What one note may contribute is
 // settled before the limit applies.
-// note may contribute is settled before the limit is applied.
-func (q *Queries) GetNameMatches(ctx context.Context, vaultID domain.VaultID, query string, limit int) (_ []domain.NameMatch, err error) {
+func (q *Queries) GetNameMatches(ctx context.Context, vaultID domain.VaultID, query string, limit int) ([]domain.NameMatch, error) {
+	return q.GetScopedNameMatches(ctx, vaultID, source.LexicalQuery{Text: query, Limit: limit})
+}
+
+// GetScopedNameMatches selects names within the requested sources.
+func (q *Queries) GetScopedNameMatches(ctx context.Context, vaultID domain.VaultID, query source.LexicalQuery) (_ []domain.NameMatch, err error) {
+	kinds, limit := query.Kinds, query.Limit
+	prefix, exclude := query.PluginPrefix, query.ExcludePrefix
+	includeNotes := len(kinds) == 0 || slices.Contains(kinds, domain.KindNote)
+	includePlugins := slices.Contains(kinds, domain.KindPlugin)
 	if limit <= 0 {
 		// The result count is the caller's decision, not a database adapter's; a
 		// missing limit is a caller error.
 		return nil, fmt.Errorf("titles limit must be positive, got %d", limit)
 	}
 
-	words := chunk.BuildExpression(query, true)
+	words := chunk.BuildExpression(query.Text, true)
 	if words == "" {
 		return nil, nil
 	}
@@ -132,8 +141,8 @@ func (q *Queries) GetNameMatches(ctx context.Context, vaultID domain.VaultID, qu
 	}
 
 	rows, err := q.db.QueryContext(ctx, titlesSQL,
-		opening, closing, words, vault, limit,
-		opening, closing, words, vault, mostPerNote, limit)
+		opening, closing, words, vault, includeNotes, includePlugins, prefix, prefix, exclude, exclude, exclude, limit,
+		opening, closing, words, vault, includeNotes, mostPerNote, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +154,7 @@ func (q *Queries) GetNameMatches(ctx context.Context, vaultID domain.VaultID, qu
 		var marked, target string
 		var score float64
 		var m domain.NameMatch
-		if err := rows.Scan(&kind, &m.Path, &m.Title, &target, &line, &marked, &score); err != nil {
+		if err := rows.Scan(&kind, &m.Path, &m.Title, &target, &m.FileHash, &line, &marked, &score); err != nil {
 			return nil, err
 		}
 		m.Type = domain.NoteType(target)

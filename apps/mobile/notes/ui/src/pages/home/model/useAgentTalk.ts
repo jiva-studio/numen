@@ -1,16 +1,24 @@
-import { onMounted, watch, type Ref } from 'vue'
+import { computed, onMounted, watch, type Ref } from 'vue'
 import { browserClock, reportFailure, runInBackground } from '@numen/ui'
+import { asFailure, asValue } from '@numen/result'
+import type { Timer } from '@numen/mobile-ui'
+import type { VaultFile } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
 import {
   CHAT_WORDS,
   createAgentModel,
+  getChatRows,
   useChats,
+  useChatSubscription,
   type Agent,
   type AgentScreenContext,
   type Chat,
+  type ChatHistoryApi,
+  type ChatTarget,
 } from '@/features/agent-chat'
 import type { NavigationStack } from '@/shared/model/navigationStack'
 import { getPageChatId, type HomePage } from '../lib/home'
+import { createChatLinkOpener } from './createChatLinkOpener'
 
 /**
  * What the talk with the agent on the home screen works with: `message` is the text of the floating bar, and
@@ -18,7 +26,12 @@ import { getPageChatId, type HomePage } from '../lib/home'
  * does so before another page opens, and resolves to whether it can open.
  */
 interface AgentTalkOptions {
-  readonly agent: Agent
+  readonly agent: Agent & {
+    readonly createChatHistory?: () => ChatHistoryApi
+  }
+  readonly timer: Timer
+  readonly onError: (reason: string) => void
+  readonly openFile: (path: string) => void
   readonly chats: readonly Chat[]
   readonly vaultId: string
   readonly identity: IdentityApi
@@ -39,7 +52,10 @@ interface AgentTalkOptions {
 export function useAgentTalk(options: AgentTalkOptions) {
   const { stack } = options
   const model = createAgentModel(options.agent.listModels)
+  const history = options.agent.createChatHistory?.()
   const talk = useChats({
+    history,
+    searchHistory: options.agent.searchHistory,
     initial: options.chats,
     ask: options.agent.ask,
     undo: options.agent.undo,
@@ -48,6 +64,15 @@ export function useAgentTalk(options: AgentTalkOptions) {
     getModel: model.getModel,
     clock: browserClock,
   })
+  const { archive } = talk
+  if (archive && history) useChatUpdates(options, archive, history)
+  const navigation = createChatNavigation(options, talk)
+  const list = computed(() => ({
+    rows: archive
+      ? getChatRows(archive.catalogue.page.value?.chats ?? [], archive.catalogue.order.value.sort)
+      : talk.chats.value,
+    archive,
+  }))
 
   async function loadModelWhenSignedIn(): Promise<void> {
     const identity = await options.identity.getIdentity()
@@ -80,15 +105,6 @@ export function useAgentTalk(options: AgentTalkOptions) {
     talk.send(text, inChat, { startedAt, screen })
   }
 
-  async function openChat(chatId: string): Promise<void> {
-    if (!(await options.leaveNote())) return
-    const screen = options.getScreen()
-    const origin = screen && { ...screen, isPrevious: true as const }
-    talk.dismiss()
-    talk.remember(chatId)
-    stack.push({ kind: 'chat', id: chatId, origin })
-  }
-
   return {
     talk,
     /** The reply the agent is giving now in the chat, if it is giving one there. */
@@ -101,6 +117,83 @@ export function useAgentTalk(options: AgentTalkOptions) {
      * Opens the chat on the page in place of the card once the open note is left. The chat keeps what was on the screen,
      * which over the list of chats is nothing.
      */
-    openChat: (chatId: string): void => runInBackground(openChat(chatId), reportFailure),
+    list,
+    openChat: navigation.openChat,
+    openTarget: navigation.openTarget,
+    newChat: navigation.newChat,
+    follow: navigation.follow,
+  }
+}
+
+function useChatUpdates(
+  options: AgentTalkOptions,
+  archive: NonNullable<ReturnType<typeof useChats>['archive']>,
+  history: ChatHistoryApi,
+) {
+  useChatSubscription(history, archive, options.timer)
+  watch(archive.catalogue.error, (failure) => {
+    if (failure && options.stack.top.value?.kind === 'chat') options.onError(failure.message)
+  })
+  watch(
+    () => options.stack.top.value?.kind,
+    (kind, previous) => {
+      if (previous === 'chat' && kind !== 'chat') runInBackground(archive.catalogue.load(), reportFailure)
+    },
+  )
+}
+
+function createChatNavigation(
+  options: Pick<AgentTalkOptions, 'stack' | 'getScreen' | 'leaveNote' | 'onError' | 'openFile'>,
+  talk: ReturnType<typeof useChats>,
+) {
+  const { archive } = talk
+  if (archive) {
+    watch(options.stack.top, (page) => {
+      if (page?.kind !== 'chat' || talk.chats.value.some((chat) => chat.id === page.id)) return
+      const target = page.target ?? { chatId: page.id }
+      runInBackground(
+        archive.readTarget(target, () => options.stack.top.value === page).then((result) => {
+          if (!result.ok && options.stack.top.value === page) options.onError(result.error)
+        }),
+        reportFailure,
+      )
+    })
+  }
+  const opener = createChatLinkOpener({
+    stack: options.stack,
+    getScreen: options.getScreen,
+    leaveNote: options.leaveNote,
+    onError: options.onError,
+    openFile: options.openFile,
+    onOpen: (chatId) => {
+      talk.dismiss()
+      talk.remember(chatId)
+    },
+    read: (target, isCurrent) => {
+      const local = talk.chats.value.find((chat) => chat.id === target.chatId)
+      if (local && !target.messageId && (!archive || local.turns.length === 0 ||
+        talk.live.value?.chatId === target.chatId)) {
+        return Promise.resolve(asValue(undefined))
+      }
+      return archive?.readTarget(target, isCurrent) ??
+        Promise.resolve(asFailure(CHAT_WORDS.chatUnavailable))
+    },
+  })
+
+  const openTarget = (target: ChatTarget) => runInBackground(opener.open(target), reportFailure)
+  function newChat(): void {
+    const id = crypto.randomUUID()
+    const chat = { id, title: CHAT_WORDS.newChat, turns: [], when: '' }
+    if (archive) archive.append(chat)
+    else talk.chats.value = [chat, ...talk.chats.value]
+    openTarget({ kind: 'chat', chatId: id })
+  }
+
+  return {
+    openTarget,
+    newChat,
+    openChat: (chatId: string): void => openTarget({ kind: 'chat', chatId }),
+    follow: (href: string, files: readonly VaultFile[]) =>
+      runInBackground(opener.follow(href, files), reportFailure),
   }
 }

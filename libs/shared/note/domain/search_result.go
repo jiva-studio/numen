@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 // ChunkID names one chunk of one source. The index assigns and resolves it; nothing
 // here interprets its spelling.
 type ChunkID string
@@ -15,7 +17,10 @@ type ChunkID string
 // words in this place, positive and comparable only within one query. Each is nil when its
 // search did not reach the place; a similarity of zero or below is a value.
 type SearchResult struct {
-	ChunkID ChunkID
+	Title     string
+	Author    string
+	WrittenAt time.Time
+	ChunkID   ChunkID
 
 	Path string
 

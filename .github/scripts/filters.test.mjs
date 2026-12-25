@@ -235,6 +235,10 @@ describe('the filters of the changed areas', () => {
     }
   })
 
+  it('tests the area filters for a change to the plugins the mobile module requires', () => {
+    assert.ok(getAreas('apps/mobile/notes/go.mod').includes('workflows'))
+  })
+
   it('runs the structure checks for every non-markdown path of a go-tagged check in rules.json', () => {
     const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
     const tracked = execFileSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28 })

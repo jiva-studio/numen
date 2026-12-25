@@ -8,6 +8,9 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
 import type { Timer } from '@numen/mobile-ui'
 import { asValue } from '@numen/result'
+import { createChatHistoryApi } from '@/features/agent-chat'
+import { createPluginCaller } from '@/shared/api/pluginService'
+import { createPluginFetch } from '@/shared/testing/pluginFetch'
 import { HomeScreen } from '@/pages/home'
 import { SettingsScreen } from '@/pages/settings'
 import type { NavigationStack } from '@/shared/model/navigationStack'
@@ -55,7 +58,12 @@ async function startPhone({ setup = {}, home = {} }: { setup?: PhoneSetup; home?
     vault: phone.getVault(),
     notes: phone.notes,
     files: phone.files,
-    menu: { vaults: phone.vaults, health: phone.health, usage: usage.api, subscription: phone.subscription },
+    menu: {
+      vaults: phone.vaults,
+      health: phone.health,
+      usage: usage.api,
+      subscription: phone.subscription,
+    },
     identity: phone.identity,
     watchVault: phone.watch,
     chats: CHATS,
@@ -72,10 +80,9 @@ async function startPhone({ setup = {}, home = {} }: { setup?: PhoneSetup; home?
     sync: ({ stack }: { stack: NavigationStack<string> }): VNode =>
       h(SettingsScreen, { apis: settings.apis, stack }),
   }
-  const app = mount(
-    defineComponent({ setup: () => () => h(HomeScreen, props, slots) }),
-    { attachTo: document.body },
-  )
+  const app = mount(defineComponent({ setup: () => () => h(HomeScreen, props, slots) }), {
+    attachTo: document.body,
+  })
   mounted.push(app)
   await flushPromises()
   return { app, phone }
@@ -159,7 +166,9 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
 
     await goBack()
     expect(getScreen(app)).toBe('Projects/Atlas.md')
-    expect(app.get('[data-testid="note-page"]').text()).toContain('leads design; Marco owns the tile server')
+    expect(app.get('[data-testid="note-page"]').text()).toContain(
+      'leads design; Marco owns the tile server',
+    )
     await goBack()
     expect(getScreen(app)).toBe('Work.md')
     await goBack()
@@ -171,7 +180,9 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
     await tap('Chats')
     await click(app, '.chats-view__row')
     expect(getScreen(app)).toBe('chat')
-    const link = app.findAll('[aria-label="Page"] a').find((one) => one.text() === 'Atlas decisions')
+    const link = app
+      .findAll('[aria-label="Page"] a')
+      .find((one) => one.text() === 'Atlas decisions')
     await link?.trigger('click')
     await flushPromises()
     expect(getScreen(app)).toBe(DECISIONS)
@@ -180,6 +191,95 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
     expect(getScreen(app)).toBe('chat')
     await goBack()
     expect(getScreen(app)).toBe('home')
+  })
+
+  it('opens a saved chat without an identity and follows a second message in the same chat', async () => {
+    const chatId = '11111111-1111-4111-8111-111111111111'
+    const first = '22222222-2222-4222-8222-222222222222'
+    const second = '33333333-3333-4333-8333-333333333333'
+    const at = '2026-01-01T12:00:00Z'
+    const chat = {
+      chatId,
+      sourceRevision: 1,
+      title: 'Draft',
+      createdAt: at,
+      lastMessageAt: at,
+      lastModifiedAt: at,
+    }
+    const message = {
+      messageId: first,
+      runId: first,
+      sequence: 1,
+      isInterrupted: false,
+      parentId: '',
+      text: `[Second](numen://chat/${chatId}/${second})`,
+      role: 'assistant',
+      at,
+      status: 'completed',
+      agent: 'Numen',
+      model: 'local',
+      error: '',
+    }
+    const plugin = createPluginFetch({
+      ListChats: { chats: [chat], revision: 1, nextCursor: '' },
+      GetMessages: {
+        chat,
+        revision: 1,
+        hasEarlier: false,
+        hasLater: false,
+        messages: [message, { ...message, messageId: second, text: 'Second answer' }],
+      },
+    })
+    const caller = createPluginCaller('http://127.0.0.1:41234', 'token', plugin.fetch)
+    const { identity } = createStoryPhone()
+    const { app } = await startPhone({
+      home: {
+        identity: { ...identity, getIdentity: () => Promise.resolve(asValue(undefined)) },
+        agent: {
+          ...agent,
+          createChatHistory: () =>
+            createChatHistoryApi(caller, 'test.chat-history', () => 'garden'),
+          searchHistory: async (query: string) =>
+            asValue(
+              query === 'answer'
+                ? [
+                    {
+                      chatId,
+                      messageId: second,
+                      title: 'Draft',
+                      excerpt: 'Second answer',
+                      ranges: [{ start: 7, end: 13 }],
+                    },
+                  ]
+                : [],
+            ),
+        },
+      },
+    })
+    await tap('Chats')
+    expect(app.get('.chats-view__row').text()).toContain('Draft')
+    expect(app.get('.chats-view__row').text()).not.toContain('Second answer')
+    expect(plugin.getRequests('GetMessages')).toHaveLength(0)
+    await click(app, '.chats-view__row')
+    await click(app, '.chat-page a')
+    expect(app.get('[aria-current="true"][data-message-id]').attributes('data-message-id')).toBe(
+      second,
+    )
+    expect(plugin.getRequests('GetMessages').at(-1)?.body).toMatchObject({
+      chatId,
+      messageId: second,
+    })
+    await goBack()
+    expect(getScreen(app)).toBe('home')
+    await app.get('.chats-view input').setValue('answer')
+    await vi.waitFor(() => expect(app.get('.chats-view .list-row strong').text()).toBe('answer'))
+    await click(app, '.chats-view .list-row')
+    expect(app.get('[aria-current="true"][data-message-id]').attributes('data-message-id')).toBe(
+      second,
+    )
+    expect(app.find('.chat-page__search').exists()).toBe(false)
+    await goBack()
+    expect(app.get('.chats-view input').element).toHaveProperty('value', 'answer')
   })
 
   it('leads from the settings a message opened over a note to the note', async () => {
@@ -222,7 +322,9 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
     await goBack()
 
     expect(getScreen(app)).toBe(BOOK)
-    expect(phone.getEntries().find((entry) => entry.path === SYNC_DESIGN)?.body).toBe('One edit wins.')
+    expect(phone.getEntries().find((entry) => entry.path === SYNC_DESIGN)?.body).toBe(
+      'One edit wins.',
+    )
   })
 })
 

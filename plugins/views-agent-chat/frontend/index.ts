@@ -13,6 +13,10 @@ import { useAgentConversation } from './model/useAgentConversation'
 import { createSettingsOpener } from './model/settings'
 import { createAgentList, useAgentChoice } from './model/agents'
 import { WORDS } from './words'
+import { createChatHistoryApi } from './api/history'
+import { readChatTarget } from './lib/chatTarget'
+import { createChatSearch } from './api/search'
+import type { AgentTabState } from './model/useAgentConversation'
 
 export { AgentTab }
 export { AGENT, createAgentKind } from './model/kind'
@@ -45,11 +49,23 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   const hasChangeSignal = connections.onChange !== undefined
   connections.onChange?.(reloadAgents)
   if (hasChangeSignal) reloadAgents()
+  const getVaultId = () => host.vault.vaults?.getState().current?.id ?? ''
+  const history =
+    getVaultId() && host.tabs.open
+      ? {
+          api: createChatHistoryApi(getVaultId),
+          search: createChatSearch(host.search),
+          open: (path: string) => host.tabs.open?.(AGENT, path),
+          close: (id: string) => host.tabs.close(id),
+        }
+      : undefined
   const agentKind = createAgentKind(
     {
       workspace,
       relations,
       openSettings: createSettingsOpener(plugin, host.ui),
+      ...(history ? { history } : {}),
+      reportChatError: (message) => host.ui.notices.show(message, 'error'),
     },
     (deps) => {
       if (!hasChangeSignal) reloadAgents()
@@ -57,10 +73,17 @@ export function activate(plugin: PluginContext, host: HostServices): void {
       const conversation = useConversation({
         connections,
         words: WORDS,
-        conversation: `conversation:${crypto.randomUUID()}`,
+        conversation: deps.history?.chatId ?? `conversation:${crypto.randomUUID()}`,
+        ...(deps.history
+          ? {
+              vault: getVaultId(),
+              reserve: (question: string) => state.history!.session.reserve(question),
+            }
+          : {}),
         getPreferredRow: choice.getPreferredRow,
       })
-      return useAgentConversation(conversation, deps, choice)
+      const state: AgentTabState = useAgentConversation(conversation, deps, choice)
+      return state
     },
     AgentTab,
   )
@@ -68,7 +91,16 @@ export function activate(plugin: PluginContext, host: HostServices): void {
 
   plugin.register.addCommand({
     id: 'chat.open',
-    handler: async (note) => {
+    handler: async (note, _itemId, values) => {
+      if (values?.['group-id'] !== undefined) {
+        const target = readChatTarget(values)
+        if (!target || !agentKind.openChat) {
+          host.ui.notices.show(WORDS.chatUnavailable, 'error')
+          return
+        }
+        await agentKind.openChat(target)
+        return
+      }
       await host.tabs.open?.(AGENT, note.path)
     },
   })

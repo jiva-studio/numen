@@ -6,33 +6,37 @@
  * `footHeight` pixels high.
  */
 import { useTemplateRef } from 'vue'
-import { Spinner } from '@numen/ui'
-import type { VaultFile } from '@/entities/file'
-import type { Chat, LiveTurn } from '../../lib/chat'
+import { Spinner, useWholeViewport } from '@numen/ui'
+import type { ChatPageProps } from './ChatPage.types'
+import { WORDS } from '../../words'
 import { useEndScroll } from '../../model/useEndScroll'
 import ChatTurn from '../ChatTurn/ChatTurn.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
-  defineProps<{
-    chat: Chat
-    files: readonly VaultFile[]
-    live?: LiveTurn | null
-    footHeight?: number
-  }>(),
+  defineProps<ChatPageProps>(),
   { live: null, footHeight: 0 },
 )
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
   open: [path: string]
+  'follow-chat': [href: string]
+  earlier: []
+  later: []
   undo: [run: string]
 }>()
 
 /* --------------------------------- State ---------------------------------- */
 const turns = useTemplateRef<HTMLElement>('turns')
+const header = useWholeViewport(useTemplateRef<HTMLElement>('header'))
 
-useEndScroll(turns, () => props.footHeight)
+useEndScroll(turns, () => props.footHeight, {
+  getTarget: () => props.target,
+  getTurns: () => props.chat.turns,
+  getHeaderHeight: () => header.viewport.value.height,
+  getRow: (id) => turns.value?.querySelector<HTMLElement>(`[data-message-id="${id}"]`) ?? undefined,
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpen(path: string): void {
@@ -46,18 +50,28 @@ function onUndo(run: string | undefined): void {
 
 <template>
   <div class="chat-page">
-    <div class="chat-page__head">
+    <div ref="header" class="chat-page__head">
       <h1 class="chat-page__title">{{ chat.title }}</h1>
     </div>
     <div ref="turns" class="chat-page__turns" :style="{ '--foot': `${footHeight}px` }">
+      <button v-if="hasEarlier" class="chat-page__earlier" type="button" @click="emit('earlier')">
+        {{ WORDS.earlier }}
+      </button>
       <ChatTurn
         v-for="(turn, at) in chat.turns"
-        :key="at"
+        :key="turn.messageId ?? at"
+        :data-message-id="turn.messageId"
+        :aria-current="target?.messageId && target.messageId === turn.messageId ? 'true' : undefined"
+        tabindex="-1"
         :turn="turn"
         :files="files"
         @open="onOpen"
+        @follow-chat="emit('follow-chat', $event)"
         @undo="onUndo(turn.run)"
       />
+      <button v-if="hasLater" class="chat-page__earlier" type="button" @click="emit('later')">
+        {{ WORDS.later }}
+      </button>
       <p v-if="live?.isRunning" class="chat-page__step">
         <Spinner />
         <span>{{ live.step }}</span>
@@ -68,6 +82,7 @@ function onUndo(run: string | undefined): void {
         :files="files"
         :is-arriving="live.isRunning"
         @open="onOpen"
+        @follow-chat="emit('follow-chat', $event)"
       />
     </div>
   </div>
@@ -98,6 +113,15 @@ function onUndo(run: string | undefined): void {
   font-weight: var(--numen-weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.chat-page__earlier {
+  border: 0;
+  background: none;
+  color: var(--numen-ink);
+  font: inherit;
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 .chat-page__turns {

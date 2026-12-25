@@ -318,6 +318,40 @@ func wantListingStopped(t *testing.T, w *away, result restore.PullResult, id []b
 	}
 }
 
+func TestSyncPass_SendsANotePrunedBetweenListingPagesAgain(t *testing.T) {
+	w := newAway(t)
+	w.commitMany(t, 205)
+	w.forgetRemoval(t, "Shopping list.md", w.shopping)
+	// The reset answer starts the listing. The first page still names Plan.
+	w.server.RunAfterNext("/GetChanges", func() {
+		w.server.RunAfterNext("/GetChanges", func() {
+			removed, err := commit.NewCommitRemovals(w.a.CommitDeps()).Execute(t.Context(), transfer.RemoveInput{
+				Vault: w.vault, Records: []transfer.FileRecord{w.plan.Record},
+			})
+			if err != nil || len(removed) != 1 || removed[0].Status != transfer.Committed {
+				t.Errorf("remove Plan = %+v, %v, want committed", removed, err)
+				return
+			}
+			if err := w.own.TryForgetRemovals(); err != nil {
+				t.Errorf("prune the removal: %v", err)
+			}
+		})
+	})
+
+	w.pull(t, trustAll)
+
+	if text, ok := w.b.ReadNote(target, "Plan.md"); !ok || text != "tea" {
+		t.Fatalf("Plan = %q, present %v, want tea kept", text, ok)
+	}
+	if _, ok := w.b.GetFileRow(t, target, "Plan.md"); ok {
+		t.Fatal("the record of the pruned file is still marked as synced")
+	}
+	w.sync(t)
+	if _, ok := w.b.GetFileRow(t, target, "Plan.md"); !ok {
+		t.Error("the next sync did not send Plan again")
+	}
+}
+
 func TestPullChanges_AppliesNothingWhenTheEpochChangesBeforeTheFirstPageOfAListing(t *testing.T) {
 	w := newAway(t)
 	w.push(t, "restored.md", "eggs", nil)

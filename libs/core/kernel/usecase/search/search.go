@@ -36,17 +36,21 @@ const DefaultFloor = 0.30
 // Parameters selects the participants of a search, the number of candidates each keeps
 // and the floor the query names. A participant with no candidates does not run; when none is
 // configured, all of them run. Lexical is the words of the index, Named the names of its sections,
-// and Sources every search source a plugin provides.
+// and Sources every search source a plugin provides. Each is how many results one file keeps, and
+// EachGroup how many one group of plugin sources keeps: as many as Each when zero.
 type Parameters struct {
-	Limit      int
-	Each       int
-	Lexical    int
-	Sources    int
-	Named      int
-	Floor      float64
-	IsGrowing  bool
-	Kinds      []domain.SourceKind
-	PathPrefix string
+	Limit         int
+	Each          int
+	EachGroup     int
+	Lexical       int
+	Sources       int
+	Named         int
+	Floor         float64
+	IsGrowing     bool
+	Kinds         []domain.SourceKind
+	PathPrefix    string
+	PluginPrefix  string
+	ExcludePrefix string
 }
 
 func (p Parameters) fill() Parameters {
@@ -55,6 +59,9 @@ func (p Parameters) fill() Parameters {
 	}
 	if p.Each <= 0 {
 		p.Each = 1
+	}
+	if p.EachGroup <= 0 {
+		p.EachGroup = p.Each
 	}
 	if p.Lexical <= 0 && p.Sources <= 0 && p.Named <= 0 {
 		p.Lexical = p.Limit * lexicalCandidates
@@ -67,12 +74,14 @@ func (p Parameters) fill() Parameters {
 // Query is what a search asks one participant: the text, the filters, how many search results to rank and
 // the floor the query names, zero where the participant applies its own.
 type Query struct {
-	Text       string
-	Kinds      []domain.SourceKind
-	PathPrefix string
-	Limit      int
-	IsGrowing  bool
-	Floor      float64
+	Text          string
+	Kinds         []domain.SourceKind
+	PathPrefix    string
+	PluginPrefix  string
+	ExcludePrefix string
+	Limit         int
+	IsGrowing     bool
+	Floor         float64
 }
 
 // ParticipantResults is the answer of one participant: search results best first. In a leading ranking the first
@@ -175,7 +184,8 @@ func (u Search) WithPluginReader(reader func() sourceport.PluginReader) Search {
 // and returns one search result per document.
 // A chunk that two of them place well outranks one that any of them placed first alone. The rankings are
 // fused by reciprocal rank fusion, which does not know which participant answered which ranking. The answer
-// keeps at most p.Each search results of one source and p.Limit in all. Each search result carries the
+// keeps at most p.Each search results of one file, p.EachGroup of one plugin group and p.Limit in all.
+// Each search result carries the
 // best similarity and the best word score of every hit at its place, in any ranking.
 func (u Search) Execute(ctx context.Context, v domain.Vault, query string, p Parameters) ([]domain.SearchResult, error) {
 	if err := ctx.Err(); err != nil {
@@ -187,8 +197,8 @@ func (u Search) Execute(ctx context.Context, v domain.Vault, query string, p Par
 	if err != nil {
 		return nil, err
 	}
-	places := passagePlaces(nil)
-	return u.readForQuery(ctx, v, query, places.selectPassages(rankings, p.Each, p.Limit))
+	places := getPassagePlaces(v.ID, rankings)
+	return u.readForQuery(ctx, v, query, places.selectPassages(rankings, p))
 }
 
 // participantRun is one participant a search asks, with the number of search results it ranks and whether its failure
@@ -222,7 +232,7 @@ func (u Search) rankAll(ctx context.Context, v domain.Vault, query string, p Par
 	for i, one := range asks {
 		g.Go(func() error {
 			ranking, err := u.rank(gctx, v, one, Query{
-				Text: query, Kinds: p.Kinds, PathPrefix: p.PathPrefix, Limit: one.limit, IsGrowing: p.IsGrowing,
+				Text: query, Kinds: p.Kinds, PathPrefix: p.PathPrefix, PluginPrefix: p.PluginPrefix, ExcludePrefix: p.ExcludePrefix, Limit: one.limit, IsGrowing: p.IsGrowing,
 				Floor: p.Floor,
 			})
 			answers[i] = ranking

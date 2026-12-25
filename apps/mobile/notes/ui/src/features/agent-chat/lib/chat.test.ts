@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getChatPreview, getChatTitle } from './chat'
+import { getReplyLine, updateChat } from './chat'
 
 describe('a chat', () => {
   it.each([
@@ -22,23 +22,26 @@ describe('a chat', () => {
       [{ path: 'Old.md', isDeleted: true }],
       'Deleted: Old',
     ],
-  ])('is previewed by %s', (_, text, changes, preview) => {
-    const turns = [
-      { isMine: true, text: 'Tidy up' },
-      { isMine: false, text, changes, run: 'run-tidy' },
-    ]
-    expect(getChatPreview({ id: 'a', title: 'Tidy up', when: 'Now', turns })).toBe(preview)
+  ])('shows %s in the answer card', (_, text, changes, preview) => {
+    expect(getReplyLine({ text, changes, run: 'run-tidy' })).toBe(preview)
   })
 
   it('is previewed by a word of the change when a reply names neither text nor notes', () => {
-    const turns = [{ isMine: false, text: '', run: 'run-tidy' }]
-    expect(getChatPreview({ id: 'a', title: 'Tidy up', when: 'Now', turns })).toBe('Changed')
+    expect(getReplyLine({ text: '', run: 'run-tidy' })).toBe('Changed')
   })
 
   it('is titled by its first message, cut to one row', () => {
-    expect(getChatTitle('Peas in March')).toBe('Peas in March')
-    expect(getChatTitle('What should I plant along the south fence this spring?')).toBe(
+    const start = (text: string) =>
+      updateChat([], 'Now', { chatId: 'chat', text, turn: { text, isMine: true } })
+    expect(start('Peas in March')[0]?.title).toBe('Peas in March')
+    expect(start('What should I plant along the south fence this spring?')[0]?.title).toBe(
       'What should I plant along the so…',
     )
+    const chats = updateChat(start('Peas in March'), 'Later', {
+      chatId: 'chat',
+      text: 'Later question',
+      turn: { text: 'Later question', isMine: true },
+    })
+    expect(chats[0]?.title).toBe('Peas in March')
   })
 })

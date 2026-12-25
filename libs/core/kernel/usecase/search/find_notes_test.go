@@ -28,7 +28,7 @@ func (k *kindsOf) ListTabKinds(_ context.Context, _ domain.Vault, paths []string
 
 func TestNamesComeWithTheKindOfTabOfTheirNotes(t *testing.T) {
 	kinds := &kindsOf{kinds: map[string]string{"Heat.md": "reader"}}
-	find := search.NewFindNames(nameIndex{{Path: "Heat.md", Title: "Heat"}, {Path: "Entropy.md", Title: "Entropy"}}, kinds)
+	find := search.NewFindNames(nameIndex{{Path: "Heat.md", Title: "Heat"}, {Path: "Entropy.md", Title: "Entropy"}}, kinds, nil)
 
 	got, err := find.Execute(t.Context(), domain.Vault{ID: "v"}, "e", 5)
 	if err != nil {
@@ -43,7 +43,7 @@ func TestNamesComeWithTheKindOfTabOfTheirNotes(t *testing.T) {
 }
 
 func TestNamesAreLimited(t *testing.T) {
-	find := search.NewFindNames(nameIndex{{Path: "a.md"}, {Path: "b.md"}, {Path: "c.md"}}, &kindsOf{})
+	find := search.NewFindNames(nameIndex{{Path: "a.md"}, {Path: "b.md"}, {Path: "c.md"}}, &kindsOf{}, nil)
 	got, err := find.Execute(t.Context(), domain.Vault{ID: "v"}, "x", 2)
 	if err != nil || len(got.Matches) != 2 {
 		t.Errorf("found %d, %v, want 2", len(got.Matches), err)
@@ -52,7 +52,7 @@ func TestNamesAreLimited(t *testing.T) {
 
 func TestNamesFailWhenTheKindsOfTabCannotBeChosen(t *testing.T) {
 	broken := errors.New("plugin host gone")
-	find := search.NewFindNames(nameIndex{{Path: "a.md"}}, &kindsOf{err: broken})
+	find := search.NewFindNames(nameIndex{{Path: "a.md"}}, &kindsOf{err: broken}, nil)
 	if _, err := find.Execute(t.Context(), domain.Vault{ID: "v"}, "a", 5); !errors.Is(err, broken) {
 		t.Errorf("answered %v", err)
 	}
@@ -61,7 +61,7 @@ func TestNamesFailWhenTheKindsOfTabCannotBeChosen(t *testing.T) {
 func TestABlankTextQueryFindsNothingAndSearchesNothing(t *testing.T) {
 	find := search.NewFindText(search.Search{}, nil, nil, &kindsOf{})
 	for _, query := range []string{"", "  \t\n"} {
-		got, err := find.Execute(t.Context(), domain.Vault{ID: "v"}, query, search.Hybrid, 5)
+		got, err := find.Execute(t.Context(), domain.Vault{ID: "v"}, query, search.Hybrid, search.Parameters{Limit: 5})
 		if err != nil || len(got.Results) != 0 {
 			t.Errorf("query %q found %+v, %v, want nothing", query, got, err)
 		}

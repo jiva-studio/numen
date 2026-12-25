@@ -1,0 +1,70 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { ListRow, ScrollPane, SegmentedControl } from '@numen/mobile-ui'
+import { MessagesSquare } from '@lucide/vue'
+import type { SearchScope } from '@/entities/file'
+import type { ChatTarget } from '@/features/agent-chat'
+import type { SearchGroups } from './SearchGroups.types'
+import { WORDS } from '../../words'
+
+/* --------------------------------- Props ---------------------------------- */
+const props = defineProps<{
+  groups?: SearchGroups | undefined
+  scopes: readonly SearchScope[]
+  scope: SearchScope
+}>()
+
+/* --------------------------------- Events --------------------------------- */
+const emit = defineEmits<{
+  scope: [scope: SearchScope]
+  target: [target: ChatTarget]
+  scroll: [offset: number]
+}>()
+
+/* --------------------------------- State ---------------------------------- */
+const labels = { all: WORDS.allSources, notes: WORDS.notes, files: WORDS.files, chats: WORDS.chats }
+const segments = computed(() => props.scopes.map((id) => ({ id, text: labels[id] })))
+const chats = computed(() =>
+  props.scope === 'all' || props.scope === 'chats' ? props.groups?.chats : [],
+)
+
+/* -------------------------------- Handlers -------------------------------- */
+function onScope(id: string): void {
+  const selected = props.scopes.find((scope) => scope === id)
+  if (selected) emit('scope', selected)
+}
+</script>
+
+<template>
+  <ScrollPane :offset="groups?.scrollTop" @scroll="emit('scroll', $event)">
+    <template #head>
+      <SegmentedControl
+        v-if="segments.length > 2"
+        class="search-groups__control"
+        :segments="segments"
+        :label="WORDS.searchSources"
+        :model-value="scope"
+        @update:model-value="onScope"
+      />
+    </template>
+    <ListRow
+      v-for="row in chats"
+      :key="row.target.chatId + '/' + (row.target.messageId ?? '')"
+      :title="row.title"
+      :meta="row.when"
+      :excerpt="row.excerpt"
+      :icon="MessagesSquare"
+      is-search-result
+      @open="emit('target', row.target)"
+    />
+    <slot />
+  </ScrollPane>
+</template>
+
+<style scoped>
+.search-groups__control {
+  --segmented-radius: var(--numen-radius-sheet-row);
+  flex: none;
+  margin-block-end: var(--numen-sheet-inset);
+}
+</style>

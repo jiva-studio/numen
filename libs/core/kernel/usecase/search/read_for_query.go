@@ -110,7 +110,7 @@ func fillSource(
 	if err != nil {
 		return fmt.Errorf("read %s: %w", source, err)
 	}
-	prose := content.text
+	prose, metadata := content.text, content.metadata
 	opens := countProseOpens(prose)
 	for _, i := range indices {
 		if err := ctx.Err(); err != nil {
@@ -118,8 +118,13 @@ func fillSource(
 		}
 		p := found[i]
 		p.Text = cutSpan(prose, p.Start, p.Length)
-		if p.Kind == domain.KindPlugin && (p.FileHash != first.FileHash || p.Text == "") {
-			continue
+		if p.Kind == domain.KindPlugin {
+			if p.FileHash != first.FileHash || p.Text == "" {
+				continue
+			}
+			p.Title = metadata.Title
+			p.Author = metadata.Author
+			p.WrittenAt = metadata.WrittenAt
 		}
 		p.MatchLine = findLine(prose, opens, p.Start+p.MatchOffset)
 		if content.version != nil {
@@ -164,7 +169,8 @@ func groupByPath(found []domain.SearchResult) (map[string][]int, []string) {
 	return groups, order
 }
 
-// sourceTexts reads notes, extracted versions and plugin sources.
+// sourceTexts is where a search result's text is read from: a note's own file, and
+// the text version every other source was cut from.
 type sourceTexts struct {
 	readPlugin func(context.Context, string, string) (source.PluginText, error)
 	files      vaultport.VaultReader
@@ -172,8 +178,9 @@ type sourceTexts struct {
 }
 
 type sourceContent struct {
-	text    string
-	version *domain.VersionText
+	text     string
+	version  *domain.VersionText
+	metadata source.PluginText
 }
 
 func (s sourceTexts) getSourceText(ctx context.Context, hit domain.SearchResult) (sourceContent, error) {
@@ -188,7 +195,7 @@ func (s sourceTexts) getSourceText(ctx context.Context, hit domain.SearchResult)
 	if errors.Is(err, source.ErrPluginSourceUnavailable) {
 		return sourceContent{}, errUnreadable
 	}
-	return sourceContent{text: text.Text}, err
+	return sourceContent{text: text.Text, metadata: text}, err
 }
 
 func (s sourceTexts) getText(ctx context.Context, path, version string) (string, *domain.VersionText, error) {

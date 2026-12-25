@@ -9,6 +9,8 @@ WITH hits AS (
     WHERE chunks_fts MATCH ?1
       AND c.vault_id = ?2
       AND s.kind IN (SELECT value FROM json_each(?3))
+      AND (s.kind <> 'plugin' OR (substr(s.path, 1, length(?7)) = ?7
+           AND (?8 = '' OR substr(s.path, 1, length(?8)) <> ?8)))
       AND (substr(s.path, 1, length(?5)) = ?5 OR substr(s.path, 1, length(?6)) = ?6)
     ORDER BY rank
     LIMIT ?4

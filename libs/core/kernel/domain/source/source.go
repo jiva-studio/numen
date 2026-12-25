@@ -7,22 +7,27 @@ import "github.com/jiva-studio/numen/libs/shared/note/domain"
 // how many chunks to return at most and the similarity under which a chunk is
 // not an answer.
 type NearestQuery struct {
-	Recipe     string
-	Vector     []float32
-	Kinds      []domain.SourceKind
-	PathPrefix string
-	Limit      int
-	Floor      float64
+	Recipe        string
+	Vector        []float32
+	Kinds         []domain.SourceKind
+	PathPrefix    string
+	PluginPrefix  string
+	ExcludePrefix string
+	Limit         int
+	Floor         float64
 }
 
 // CoarseQuery asks for the chunks of one vault whose one-bit vectors are nearest a query vector:
 // the recipe the vectors are kept under, the vector, the path prefix the sources must start
 // with (any where empty) and how many chunks to return at most.
 type CoarseQuery struct {
-	Recipe     string
-	Vector     []float32
-	PathPrefix string
-	Limit      int
+	Kinds         []domain.SourceKind
+	Recipe        string
+	Vector        []float32
+	PathPrefix    string
+	PluginPrefix  string
+	ExcludePrefix string
+	Limit         int
 }
 
 // StoredVectorQuery asks for the full-precision vectors of some chunks under a recipe, limited to
@@ -35,6 +40,7 @@ type StoredVectorQuery struct {
 
 // StoredVector is the full-precision vector kept for one chunk, one signed byte per dimension.
 type StoredVector struct {
+	Path   string
 	Chunk  domain.ChunkID
 	Vector []byte
 }
@@ -43,12 +49,14 @@ type StoredVector struct {
 // look in (all where empty) and how many chunks to return at most. A raw query is
 // an FTS5 query used as written; otherwise every word is quoted.
 type LexicalQuery struct {
-	Text       string
-	Kinds      []domain.SourceKind
-	PathPrefix string
-	Limit      int
-	IsGrowing  bool
-	IsRaw      bool
+	Text          string
+	Kinds         []domain.SourceKind
+	PathPrefix    string
+	PluginPrefix  string
+	ExcludePrefix string
+	Limit         int
+	IsGrowing     bool
+	IsRaw         bool
 }
 
 // SmallChunk is a small chunk inside the large chunk that encloses a given chunk.
