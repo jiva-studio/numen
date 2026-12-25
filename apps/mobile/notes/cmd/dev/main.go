@@ -2,7 +2,7 @@
 
 // Command dev runs the phone core on a computer for the page under `npm run dev`: the same core the phone binds, with
 // a key file, the host name and a settings file in place of what Android gives it. It writes one JSON line with the
-// port, the token, the folder and the Sync service once it serves, and stops on SIGINT, SIGTERM or the end of its
+// port, the token, the folder and the plugin services once it serves, and stops on SIGINT, SIGTERM or the end of its
 // input. A missing settings file stops it with a body for the local test server, so the dev core never signs in to
 // the production server by default.
 package main
@@ -40,15 +40,16 @@ type options struct {
 
 // servingLine is the line the command writes once the core serves.
 type servingLine struct {
-	Port             int    `json:"port"`
-	Token            string `json:"token"`
-	Dir              string `json:"dir"`
-	SyncService      string `json:"syncService"`
-	AccountService   string `json:"accountService"`
-	ComputeService   string `json:"computeService"`
-	TermsURL         string `json:"termsUrl"`
-	PrivacyURL       string `json:"privacyUrl"`
-	SubscriptionsURL string `json:"subscriptionsUrl"`
+	Port               int    `json:"port"`
+	Token              string `json:"token"`
+	Dir                string `json:"dir"`
+	SyncService        string `json:"syncService"`
+	AccountService     string `json:"accountService"`
+	ComputeService     string `json:"computeService"`
+	ChatHistoryService string `json:"chatHistoryService"`
+	TermsURL           string `json:"termsUrl"`
+	PrivacyURL         string `json:"privacyUrl"`
+	SubscriptionsURL   string `json:"subscriptionsUrl"`
 }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -90,7 +91,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	line, err := json.Marshal(servingLine{
 		Port: port, Token: core.Token(), Dir: opts.dir,
 		SyncService: core.GetServiceName("sync"), AccountService: core.GetServiceName("account"), ComputeService: core.GetServiceName("compute"),
-		TermsURL: core.GetLegalURL("terms"), PrivacyURL: core.GetLegalURL("privacy"), SubscriptionsURL: core.GetSubscriptionsURL(),
+		ChatHistoryService: core.GetServiceName("chatHistory"),
+		TermsURL:           core.GetLegalURL("terms"), PrivacyURL: core.GetLegalURL("privacy"), SubscriptionsURL: core.GetSubscriptionsURL(),
 	})
 	if err == nil {
 		_, err = fmt.Fprintf(stdout, "%s\n", line)

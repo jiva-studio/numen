@@ -16,7 +16,7 @@ import {
   getActionButtons,
   getReplyLinkPieces,
   isExternalReplyLink,
-  readReplyLinkPath,
+  readReplyDestination,
 } from '@/features/agent-chat'
 import { NoteRoleChoice } from '@/features/note-create'
 import { VIEWS } from '../../model/screens'
@@ -41,6 +41,7 @@ const emit = defineEmits<{
   'choose-role': [role: NoteRole]
   'open-answer': []
   'follow-link': [path: string]
+  'follow-chat': [href: string]
   'dismiss-answer': []
   'undo-answer': []
   'open-vaults': []
@@ -54,7 +55,11 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const { viewport } = useWholeViewport(useTemplateRef<HTMLElement>('foot'))
 const isComposing = ref(false)
-const words = computed(() => getBarWords(props.vault.name))
+const words = computed(() => {
+  const normal = getBarWords(props.vault.name)
+  if (!props.page.hasChatHistory || props.page.kind !== 'chat') return normal
+  return { ...normal, message: { ...normal.message, placeholder: CHAT_WORDS.continueChat } }
+})
 const avatar = computed(() => ({
   ...getVaultAvatar(props.vault.id, props.vault.name),
   label: `${props.vault.name}, ${WORDS.switchVault}`,
@@ -80,8 +85,9 @@ watch(viewport, ({ height }) => emit('resize', height))
 function onFollow(href: string, press: MouseEvent): void {
   if (isExternalReplyLink(href)) return
   press.preventDefault()
-  const path = readReplyLinkPath(href, props.files)
-  if (path) emit('follow-link', path)
+  const target = readReplyDestination(href, props.files)
+  if (target.kind === 'file') emit('follow-link', target.path)
+  if (target.kind === 'chat' || target.kind === 'invalid') emit('follow-chat', href)
 }
 
 function onLeaveMessage(): void {

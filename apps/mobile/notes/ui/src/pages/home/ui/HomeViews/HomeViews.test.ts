@@ -11,7 +11,7 @@ const PROPS = {
   textHits: new Map(),
   downloading: '',
   newTitle: '',
-  chats: CHATS,
+  chats: { rows: CHATS },
 }
 
 describe('the views of a vault', () => {

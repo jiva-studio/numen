@@ -9,3 +9,4 @@ export {
   type VaultFile,
 } from './lib/file'
 export { getEntryIcon } from './model/entryIcon'
+export { getSearchExcerpt } from './lib/searchExcerpt'

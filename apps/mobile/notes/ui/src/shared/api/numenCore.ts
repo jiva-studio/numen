@@ -20,6 +20,7 @@ export interface NumenCorePlugin {
     syncService: string
     accountService: string
     computeService: string
+    chatHistoryService: string
     termsUrl: string
     privacyUrl: string
     subscriptionsUrl: string

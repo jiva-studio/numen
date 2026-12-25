@@ -1,5 +1,6 @@
-import type { Result } from '@numen/result'
+import { asValue, type Result } from '@numen/result'
 import { WORDS } from '../words'
+import type { ChatSearch } from './chatList'
 
 /** A note a reply changed, by the path it has now, or deleted, by the path it had. */
 export interface TurnChange {
@@ -19,9 +20,25 @@ interface TurnGroup {
  */
 export interface Reply {
   readonly text: string
+  readonly isStopped?: true
+  readonly failure?: string
   readonly changes?: readonly TurnChange[]
   readonly groups?: readonly TurnGroup[]
   readonly run?: string
+}
+
+export function getTaskReply(
+  answered: Result<string, string>,
+  state: { readonly isStopped: boolean; readonly text: string },
+  change: Pick<Reply, 'changes' | 'run'> | undefined,
+  runId: string | undefined,
+): Result<Reply, string> {
+  if (state.isStopped) return asValue({ text: state.text, isStopped: true, ...change })
+  if (answered.ok) return asValue({ text: answered.value, ...change })
+  if (!change) return answered
+  if (!runId) return asValue({ text: answered.error, ...change })
+  const text = [state.text, answered.error].filter(Boolean).join('\n')
+  return asValue({ text, failure: answered.error, ...change })
 }
 
 /** What an undo of a run did: the notes given back their state before it, and those kept because they changed since. */
@@ -58,6 +75,9 @@ interface ReplyUndo {
 /** One turn of a chat: the person's message, or the agent's reply. A reply has `undo` once its undo was asked for. */
 export interface ChatTurn extends Reply {
   readonly isMine: boolean
+  readonly hasSaveError?: true
+  readonly messageId?: string
+  readonly interruption?: { readonly runId: string }
   readonly undo?: ReplyUndo
 }
 
@@ -119,6 +139,7 @@ export type AgentScreenContext = (
 interface Question {
   readonly text: string
   readonly chatId: string
+  readonly runId?: string
   readonly vaultId: string
   readonly model: AgentModel
   readonly screen?: AgentScreenContext
@@ -148,15 +169,37 @@ export function getReplyLine({ text, changes, run }: Reply): string {
   return names.filter(Boolean).join('. ') || (run ? WORDS.changed : '')
 }
 
-/** The text a chat is shown by: the line of its last turn. */
-export function getChatPreview(chat: Chat): string {
-  const last = chat.turns.at(-1)
-  return last ? getReplyLine(last) : ''
+function getChatTitle(text: string): string {
+  return text.length > 34 ? `${text.slice(0, 32)}…` : text
 }
 
-/** The title of a chat opened by a message: the message, cut to fit one row. */
-export function getChatTitle(text: string): string {
-  return text.length > 34 ? `${text.slice(0, 32)}…` : text
+function putTurn(turns: readonly ChatTurn[], next: ChatTurn) {
+  const index = next.messageId ? turns.findIndex((turn) => turn.messageId === next.messageId) : -1
+  if (index < 0) return [...turns, next]
+  const updated = turns.slice()
+  updated[index] = next
+  return updated
+}
+
+export function updateChat(
+  chats: readonly Chat[],
+  now: string,
+  update: { chatId: string; text: string; turn: ChatTurn },
+): readonly Chat[] {
+  const { chatId, text, turn } = update
+  const exists = chats.some((chat) => chat.id === chatId)
+  return exists
+    ? chats.map((chat) =>
+        chat.id === chatId
+          ? {
+              ...chat,
+              title: chat.turns.length ? chat.title : getChatTitle(text),
+              when: now,
+              turns: putTurn(chat.turns, turn),
+            }
+          : chat,
+      )
+    : [{ id: chatId, title: getChatTitle(text), when: now, turns: [turn] }, ...chats]
 }
 
 /** Lists the models of the agent, the one it uses by default first, or says why it cannot. */
@@ -164,6 +207,7 @@ export type ListModels = () => Promise<Result<readonly AgentModel[], string>>
 
 /** The agent a message is put to, the models it answers with, and the undo of a run that changed notes. */
 export interface Agent {
+  readonly searchHistory?: ChatSearch
   readonly ask: Ask
   readonly listModels: ListModels
   readonly undo: Undo

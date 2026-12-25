@@ -96,6 +96,7 @@ public class NumenCorePlugin extends Plugin {
                 said.put("syncService", core.getServiceName("sync"));
                 said.put("accountService", core.getServiceName("account"));
                 said.put("computeService", core.getServiceName("compute"));
+                said.put("chatHistoryService", core.getServiceName("chatHistory"));
                 said.put("termsUrl", core.getLegalURL("terms"));
                 said.put("privacyUrl", core.getLegalURL("privacy"));
                 said.put("subscriptionsUrl", core.getSubscriptionsURL());
