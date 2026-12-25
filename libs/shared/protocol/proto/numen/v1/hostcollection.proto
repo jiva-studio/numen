@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package numen.v1;
 
+import "numen/v1/shared.proto";
+
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
 
 // The host resolves the vault and owner from the authenticated request.
@@ -17,6 +19,7 @@ message SetCollectionEnabledRequest {
 
 message SetCollectionEnabledResponse {
   uint64 generation = 1;
+  ErrorCode error = 2;
 }
 
 message PublishCollectionSourceRequest {
@@ -33,4 +36,7 @@ message PublishCollectionSourceRequest {
   string run_id = 11;
 }
 
-message PublishCollectionSourceResponse {}
+message PublishCollectionSourceResponse {
+  // CONFLICT means the generation or source no longer matches the publication.
+  ErrorCode error = 1;
+}

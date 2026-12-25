@@ -48,6 +48,9 @@ func (c *CollectionClient) SetEnabled(ctx context.Context, vault domain.VaultID,
 	if err != nil {
 		return 0, readSearchCallError(err)
 	}
+	if err := fail(res.Msg.GetError()); err != nil {
+		return 0, err
+	}
 	return res.Msg.GetGeneration(), nil
 }
 
@@ -58,12 +61,12 @@ func (c *CollectionClient) Publish(ctx context.Context, vault domain.VaultID, so
 		Name: source.Name, DeleteGroup: source.IsGroupDeleted, Ordinal: int64(source.Ordinal), RunId: source.RunID,
 	})
 	req.Header().Set(vaultHeader, string(vault))
-	_, err := c.rpc.PublishCollectionSource(ctx, req)
-	if connect.CodeOf(err) == connect.CodeFailedPrecondition {
-		return ErrCollectionChanged
-	}
+	res, err := c.rpc.PublishCollectionSource(ctx, req)
 	if err != nil {
 		return readSearchCallError(err)
 	}
-	return nil
+	if res.Msg.GetError() == v1.ErrorCode_ERROR_CODE_CONFLICT {
+		return ErrCollectionChanged
+	}
+	return fail(res.Msg.GetError())
 }
