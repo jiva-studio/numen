@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import ChatPage from './ChatPage.vue'
 
@@ -95,5 +95,13 @@ describe('a chat page', () => {
     expect(page.get('strong').element).toBe(finished)
     await page.get('a').trigger('click')
     expect(page.emitted('open')).toEqual([['Seeds.md']])
+  })
+
+  // A production build of the page stops drawing on a template ref that Vue only warns about here.
+  it('mounts with no warning from Vue', () => {
+    const warn = vi.spyOn(console, 'warn')
+    mount(ChatPage, { props: { chat: CHAT, files: [] } })
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
   })
 })

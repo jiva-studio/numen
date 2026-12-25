@@ -29,12 +29,12 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const turns = useTemplateRef<HTMLElement>('turns')
-const header = useWholeViewport(useTemplateRef<HTMLElement>('header'))
+const { viewport: headerSize } = useWholeViewport(useTemplateRef<HTMLElement>('header'))
 
 useEndScroll(turns, () => props.footHeight, {
   getTarget: () => props.target,
   getTurns: () => props.chat.turns,
-  getHeaderHeight: () => header.viewport.value.height,
+  getHeaderHeight: () => headerSize.value.height,
   getRow: (id) => turns.value?.querySelector<HTMLElement>(`[data-message-id="${id}"]`) ?? undefined,
 })
 
