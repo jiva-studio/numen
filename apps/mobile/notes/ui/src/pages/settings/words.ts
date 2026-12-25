@@ -15,7 +15,7 @@ export const WORDS = {
     `${count} ${count === 1 ? 'chat' : 'chats'} will be deleted across all vaults on this device.`,
   deleteChats: (name: string, count: number): string =>
     `Delete ${count} ${count === 1 ? 'chat' : 'chats'} from ${name}?`,
-  countIncomplete: 'Check that all vaults are available',
+  countIncomplete: 'Make sure all vaults are available',
   settingNotLoaded: (reason: string): string => `Setting not loaded: ${reason}`,
   dismiss: 'Dismiss',
   showLess: 'Show less',

@@ -6,7 +6,7 @@ export const WORDS = {
   cancel: 'Cancel',
   close: 'Close',
   retry: 'Retry',
-  countIncomplete: 'The count is incomplete. Check that all vaults are available and try again.',
+  countIncomplete: 'The count is incomplete. Make sure all vaults are available and try again.',
   notLoaded: (reason: string): string => `Setting not loaded: ${reason}`,
   notSaved: (reason: string): string => `Setting not saved: ${reason}`,
   affectedChats: (count: number): string =>

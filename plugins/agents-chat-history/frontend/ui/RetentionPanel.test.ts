@@ -100,7 +100,7 @@ describe('RetentionPanel', () => {
     expect(getDialog()).toBeNull()
     expect(getSelect(panel).text()).toBe('Forever')
     expect(panel.get('[role="alert"]').text()).toBe(
-      'The count is incomplete. Check that all vaults are available and try again.',
+      'The count is incomplete. Make sure all vaults are available and try again.',
     )
     expect(confirm).not.toHaveBeenCalled()
   })

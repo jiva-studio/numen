@@ -99,7 +99,7 @@ describe('the period the phone keeps chats for', () => {
       [
         {
           title: 'Setting not saved',
-          reason: 'Check that all vaults are available',
+          reason: 'Make sure all vaults are available',
         },
       ],
     ])

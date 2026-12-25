@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef } from 'vue'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
-import type { RetentionClient } from '../api/retention'
+import { createRetentionApi, type RetentionClient } from '../api/retention'
 import { findPolicy, getPolicyId } from '../lib/periods'
 import { WORDS } from '../words'
 
@@ -8,7 +8,7 @@ import { WORDS } from '../words'
  * How long chats are kept on this device. A period that deletes chats waits in `preview` for `apply` or `cancel`; one
  * that deletes none is saved at once. `choice` stays the period in force until another one is saved.
  */
-export function useRetention(api: RetentionClient) {
+export function useRetention(api: RetentionClient = createRetentionApi()) {
   const policy = shallowRef<chathistory.RetentionPolicy>()
   const preview = shallowRef<chathistory.RetentionPreview>()
   const problem = ref('')

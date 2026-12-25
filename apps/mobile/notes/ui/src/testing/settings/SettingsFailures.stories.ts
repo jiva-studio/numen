@@ -94,6 +94,6 @@ export const ChatPeriodNotSaved: Story = {
   play: async ({ canvasElement }) => {
     await openSection(canvasElement, 'chat-history')
     await act(canvasElement, /^Keep chats/, /^1 month/)
-    await expectToast(canvasElement, 'Setting not saved', 'Check that all vaults are available')
+    await expectToast(canvasElement, 'Setting not saved', 'Make sure all vaults are available')
   },
 }

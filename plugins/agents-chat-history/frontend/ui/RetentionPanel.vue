@@ -2,7 +2,7 @@
 /** The Keep chats row of the plugin's settings: a select of periods, and the question before chats are deleted. */
 import { onMounted } from 'vue'
 import { Button, ConfirmDialog, Select, reportFailure, runInBackground } from '@numen/ui'
-import { createRetentionApi, type RetentionClient } from '../api/retention'
+import type { RetentionClient } from '../api/retention'
 import { PERIOD_CHOICES } from '../lib/periods'
 import { useRetention } from '../model/useRetention'
 import { WORDS } from '../words'
@@ -13,7 +13,7 @@ defineOptions({ inheritAttrs: false })
 const props = defineProps<{ client?: RetentionClient }>()
 
 /* --------------------------------- State ---------------------------------- */
-const retention = useRetention(props.client ?? createRetentionApi())
+const retention = useRetention(props.client)
 const { choice, preview, problem, cancel: onCancel } = retention
 
 /* --------------------------------- Hooks ---------------------------------- */
