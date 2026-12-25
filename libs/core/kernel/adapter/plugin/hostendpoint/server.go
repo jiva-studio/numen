@@ -7,9 +7,8 @@ import (
 
 // Server opens the Endpoint on the first call to Open that finds something to serve, and closes it.
 type Server struct {
-	address  string
-	callers  Callers
-	accounts AccountCalls
+	open func(context.Context) (*Endpoint, error)
+	lent *Services
 
 	mu       sync.Mutex
 	endpoint endpoint
@@ -17,7 +16,13 @@ type Server struct {
 
 // NewServer creates a server that serves callers and accounts on address once Open finds a service set.
 func NewServer(address string, callers Callers, accounts AccountCalls) *Server {
-	return &Server{address: address, callers: callers, accounts: accounts}
+	open := func(ctx context.Context) (*Endpoint, error) {
+		if !hasServices(callers.Lent, accounts) {
+			return nil, nil
+		}
+		return Open(ctx, address, callers, accounts)
+	}
+	return &Server{open: open, lent: callers.Lent}
 }
 
 // Open starts serving when the host lends the completer, the vault, the search, the queue of work, the
@@ -29,21 +34,18 @@ func (s *Server) Open(ctx context.Context) (int, error) {
 	if s.endpoint != nil {
 		return s.endpoint.GetPort(), nil
 	}
-	if !s.hasServices() {
-		return 0, nil
-	}
-	endpoint, err := Open(ctx, s.address, s.callers, s.accounts)
-	if err != nil {
+	endpoint, err := s.open(ctx)
+	if err != nil || endpoint == nil {
 		return 0, err
 	}
 	s.endpoint = endpoint
 	return endpoint.GetPort(), nil
 }
 
-func (s *Server) hasServices() bool {
-	return s.callers.Lent.GetModelCalls() != nil || s.callers.Lent.GetPluginVault() != nil ||
-		s.callers.Lent.GetPluginWork() != nil ||
-		s.callers.Lent.GetPluginSearch() != nil || s.accounts.isServed()
+func hasServices(lent *Services, accounts AccountCalls) bool {
+	return lent.GetModelCalls() != nil || lent.GetPluginVault() != nil ||
+		lent.GetPluginWork() != nil ||
+		lent.GetPluginSearch() != nil || accounts.isServed()
 }
 
 // GetPort returns the port the server serves on, or 0 while it is not open.
@@ -76,10 +78,10 @@ func (s *Server) ClearPlugin(pluginID string) {
 	if endpoint != nil {
 		endpoint.ClearPluginTasks(pluginID)
 	}
-	if work := s.callers.Lent.GetPluginWork(); work != nil {
+	if work := s.lent.GetPluginWork(); work != nil {
 		work.ClearPlugin(pluginID)
 	}
-	if pluginVault := s.callers.Lent.GetPluginVault(); pluginVault != nil && pluginVault.Locks != nil {
+	if pluginVault := s.lent.GetPluginVault(); pluginVault != nil && pluginVault.Locks != nil {
 		pluginVault.Locks.ReleaseOwner(pluginID)
 	}
 }

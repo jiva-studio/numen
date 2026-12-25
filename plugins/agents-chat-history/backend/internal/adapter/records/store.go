@@ -35,7 +35,9 @@ func New(folder Folder) Store {
 }
 
 func NewWithInvalidation(folder Folder, invalidateEntry func(context.Context, string) error) Store {
-	return Store{folder: folder, invalidateEntry: invalidateEntry}
+	store := New(folder)
+	store.invalidateEntry = invalidateEntry
+	return store
 }
 
 func getTurnName(chatID string, position int) string {
