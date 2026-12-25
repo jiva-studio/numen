@@ -225,6 +225,10 @@ mobile:
   - plugins/tools-updater/manifest.json
   - plugins/tools-updater/go.mod
   - plugins/tools-updater/backend/**
+  - plugins/agents-chat-history/*.go
+  - plugins/agents-chat-history/manifest.json
+  - plugins/agents-chat-history/go.mod
+  - plugins/agents-chat-history/backend/**
   - plugins/agents-numen/*.go
   - plugins/agents-numen/manifest.json
   - plugins/agents-numen/go.mod
@@ -438,6 +442,7 @@ workflows:
   - *node_lock
   - .github/**
   - tests/server/**
+  - apps/mobile/notes/go.mod
   - tools/checks/rules.json
   - tools/checks/lib/changed.mjs
 staging:
