@@ -150,10 +150,8 @@ message SearchTextRequest {
   // above the limit means the limit.
   int32 results_per_source = 7;
 
-  // Restrict plugin results to one group.
-  string group_id = 8;
   // Restricts the plugin sources considered by this query.
-  CollectionFilter collection_filter = 9;
+  CollectionFilter collection_filter = 8;
 }
 
 // CollectionFilter selects a plugin collection and an optional group scope.
@@ -161,11 +159,11 @@ message CollectionFilter {
   // The collection within the publishing plugin.
   string collection = 1;
   // The group omitted from the query.
-  string exclude_source_id = 2;
+  string exclude_group_id = 2;
   // The sole group to search.
-  string only_source_id = 3;
+  string only_group_id = 3;
   // The run before which sources in the selected group must occur.
-  string before_group_id = 4;
+  string before_run_id = 4;
   // The plugin that owns the collection.
   string plugin_id = 5;
 }

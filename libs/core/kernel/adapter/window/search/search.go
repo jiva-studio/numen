@@ -75,10 +75,10 @@ func (h *Handler) SearchNames(
 	if err := ctx.Err(); err != nil {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
-	if r.Msg.GetCollectionFilter().GetBeforeGroupId() != "" {
+	if r.Msg.GetCollectionFilter().GetBeforeRunId() != "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported source boundary"))
 	}
-	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter(), "")
+	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter())
 	if err != nil {
 		return nil, err
 	}
@@ -133,10 +133,10 @@ func (h *Handler) SearchText(
 	if err := ctx.Err(); err != nil {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
-	if r.Msg.GetCollectionFilter().GetBeforeGroupId() != "" {
+	if r.Msg.GetCollectionFilter().GetBeforeRunId() != "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported source boundary"))
 	}
-	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter(), r.Msg.GetGroupId())
+	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter())
 	if err != nil {
 		return nil, err
 	}

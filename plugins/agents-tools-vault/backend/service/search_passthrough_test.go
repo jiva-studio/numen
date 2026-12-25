@@ -67,8 +67,8 @@ func TestLibrarySearchPassesChatContextBeforeRanking(t *testing.T) {
 		t.Fatalf("chat search: %+v, %v", result, err)
 	}
 	queries := calls.getQueries()
-	if len(queries) != 1 || queries[0].CollectionFilter == nil || queries[0].CollectionFilter.OnlySourceID != "active" ||
-		queries[0].CollectionFilter.BeforeGroupID != "run" || queries[0].Limit != 1 {
+	if len(queries) != 1 || queries[0].CollectionFilter == nil || queries[0].CollectionFilter.OnlyGroupID != "active" ||
+		queries[0].CollectionFilter.BeforeRunID != "run" || queries[0].Limit != 1 {
 		t.Fatalf("queries: %+v", queries)
 	}
 }

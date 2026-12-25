@@ -14,9 +14,10 @@ describe('the search index a plugin reads', () => {
   it('passes the collection to both searches and preserves the source of each match', async () => {
     const client = createClient({})
     const search = createPluginSearch(client)
-    const collectionFilter = { pluginId: 'md.numen.example', collection: 'records' }
+    const collection = { pluginId: 'md.numen.example', collection: 'records' }
+    const collectionFilter = { ...collection, onlyGroupId: 'field' }
     const request = { query: 'heron', kinds: ['plugin'], limit: 5, collectionFilter }
-    const target = { ...collectionFilter, groupId: 'field', sourceId: 'page' }
+    const target = { ...collection, groupId: 'field', sourceId: 'page' }
     const title = 'Field guide'
     const ranges = [{ start: 0, end: 5 }]
     const names = { matches: [{ target, title, ranges }] }
@@ -31,7 +32,7 @@ describe('the search index a plugin reads', () => {
       ok: true,
       value: [{ target, title, text: title, matchRanges: ranges }],
     })
-    expect(await search.searchText({ ...request, mode: 'hybrid', groupId: 'field' })).toEqual({
+    expect(await search.searchText({ ...request, mode: 'hybrid' })).toEqual({
       ok: true,
       value: [{ target, title, text: 'heron', matchRanges: ranges }],
     })
@@ -39,7 +40,6 @@ describe('the search index a plugin reads', () => {
     expect(client.searchText).toHaveBeenCalledWith({
       ...request,
       mode: SEARCH_MODE.HYBRID,
-      groupId: 'field',
     })
   })
 

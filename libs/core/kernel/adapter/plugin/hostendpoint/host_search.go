@@ -248,7 +248,7 @@ func (e *searchTextEndpoint) SearchText(
 }
 
 func (e *searchTextEndpoint) searchText(ctx context.Context, call searchCall, query plugin.SearchResultQuery, filter *v1.CollectionFilter) ([]domain.SearchResult, error) {
-	runID := filter.GetBeforeGroupId()
+	runID := filter.GetBeforeRunId()
 	if runID == "" {
 		return call.search.SearchText(ctx, call.vault, query)
 	}
@@ -256,7 +256,7 @@ func (e *searchTextEndpoint) searchText(ctx context.Context, call searchCall, qu
 	if sources == nil {
 		return nil, plugin.ErrInvalidQuery
 	}
-	key := sourcedomain.PluginKey{Owner: filter.GetPluginId(), Collection: filter.GetCollection(), GroupID: filter.GetOnlySourceId()}
+	key := sourcedomain.PluginKey{Owner: filter.GetPluginId(), Collection: filter.GetCollection(), GroupID: filter.GetOnlyGroupId()}
 	boundary, err := sources.GetBoundary(call.vault.ID, key, runID)
 	if err != nil {
 		return nil, plugin.ErrInvalidQuery
@@ -387,8 +387,8 @@ func writeFloorSource(source plugin.FloorSource) v1.SearchFloorSource {
 }
 
 func readSearchResultQuery(msg *v1.SearchTextRequest) (plugin.SearchResultQuery, error) {
-	if filter := msg.GetCollectionFilter(); filter.GetBeforeGroupId() != "" &&
-		(filter.GetOnlySourceId() == "" || msg.GetGroupId() != "" || len(msg.GetKinds()) != 1) {
+	if filter := msg.GetCollectionFilter(); filter.GetBeforeRunId() != "" &&
+		(filter.GetOnlyGroupId() == "" || len(msg.GetKinds()) != 1) {
 		return plugin.SearchResultQuery{}, connect.NewError(connect.CodeInvalidArgument, plugin.ErrInvalidQuery)
 	}
 	names := slices.Clone(msg.GetKinds())
@@ -401,7 +401,7 @@ func readSearchResultQuery(msg *v1.SearchTextRequest) (plugin.SearchResultQuery,
 	if err != nil {
 		return plugin.SearchResultQuery{}, err
 	}
-	scope, err := searchwire.ReadScope(names, msg.GetCollectionFilter(), msg.GetGroupId())
+	scope, err := searchwire.ReadScope(names, msg.GetCollectionFilter())
 	if err != nil {
 		return plugin.SearchResultQuery{}, err
 	}

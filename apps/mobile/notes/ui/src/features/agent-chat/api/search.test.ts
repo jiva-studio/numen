@@ -32,7 +32,7 @@ describe('chat list search', () => {
 
     expect(asked).toMatchObject([
       request,
-      { ...request, mode: SEARCH_MODE.HYBRID, groupId: '' },
+      { ...request, mode: SEARCH_MODE.HYBRID },
     ])
     expect(result).toStrictEqual({
       ok: true,

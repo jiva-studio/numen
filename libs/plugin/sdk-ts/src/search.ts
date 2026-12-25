@@ -33,12 +33,15 @@ interface SearchQuery {
   readonly query: string
   readonly kinds: readonly string[]
   readonly limit: number
-  readonly collectionFilter?: { readonly pluginId: string; readonly collection: string }
+  readonly collectionFilter?: {
+    readonly pluginId: string
+    readonly collection: string
+    readonly onlyGroupId?: string
+  }
 }
 
 interface TextSearchQuery extends SearchQuery {
   readonly mode: 'words' | 'meaning' | 'hybrid'
-  readonly groupId?: string
 }
 
 export interface SearchHit {

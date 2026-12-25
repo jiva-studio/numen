@@ -51,14 +51,13 @@ export const createPluginSearch = (client: IndexStatsClient): SearchHost => ({
       return readError(error)
     }
   },
-  searchText: async ({ query, kinds, limit, mode, groupId, collectionFilter }) => {
+  searchText: async ({ query, kinds, limit, mode, collectionFilter }) => {
     try {
       const answer = await client.searchText({
         query,
         kinds: [...kinds],
         limit,
         mode: modes[mode],
-        groupId: groupId ?? '',
         ...(collectionFilter ? { collectionFilter } : {}),
       })
       return asValue(

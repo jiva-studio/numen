@@ -427,10 +427,8 @@ type SearchTextRequest struct {
 	// Maximum search results of one source. Zero or less takes the endpoint default;
 	// above the limit means the limit.
 	ResultsPerSource int32 `protobuf:"varint,7,opt,name=results_per_source,json=resultsPerSource,proto3" json:"results_per_source,omitempty"`
-	// Restrict plugin results to one group.
-	GroupId string `protobuf:"bytes,8,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	// Restricts the plugin sources considered by this query.
-	CollectionFilter *CollectionFilter `protobuf:"bytes,9,opt,name=collection_filter,json=collectionFilter,proto3" json:"collection_filter,omitempty"`
+	CollectionFilter *CollectionFilter `protobuf:"bytes,8,opt,name=collection_filter,json=collectionFilter,proto3" json:"collection_filter,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -514,13 +512,6 @@ func (x *SearchTextRequest) GetResultsPerSource() int32 {
 	return 0
 }
 
-func (x *SearchTextRequest) GetGroupId() string {
-	if x != nil {
-		return x.GroupId
-	}
-	return ""
-}
-
 func (x *SearchTextRequest) GetCollectionFilter() *CollectionFilter {
 	if x != nil {
 		return x.CollectionFilter
@@ -534,11 +525,11 @@ type CollectionFilter struct {
 	// The collection within the publishing plugin.
 	Collection string `protobuf:"bytes,1,opt,name=collection,proto3" json:"collection,omitempty"`
 	// The group omitted from the query.
-	ExcludeSourceId string `protobuf:"bytes,2,opt,name=exclude_source_id,json=excludeSourceId,proto3" json:"exclude_source_id,omitempty"`
+	ExcludeGroupId string `protobuf:"bytes,2,opt,name=exclude_group_id,json=excludeGroupId,proto3" json:"exclude_group_id,omitempty"`
 	// The sole group to search.
-	OnlySourceId string `protobuf:"bytes,3,opt,name=only_source_id,json=onlySourceId,proto3" json:"only_source_id,omitempty"`
+	OnlyGroupId string `protobuf:"bytes,3,opt,name=only_group_id,json=onlyGroupId,proto3" json:"only_group_id,omitempty"`
 	// The run before which sources in the selected group must occur.
-	BeforeGroupId string `protobuf:"bytes,4,opt,name=before_group_id,json=beforeGroupId,proto3" json:"before_group_id,omitempty"`
+	BeforeRunId string `protobuf:"bytes,4,opt,name=before_run_id,json=beforeRunId,proto3" json:"before_run_id,omitempty"`
 	// The plugin that owns the collection.
 	PluginId      string `protobuf:"bytes,5,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -582,23 +573,23 @@ func (x *CollectionFilter) GetCollection() string {
 	return ""
 }
 
-func (x *CollectionFilter) GetExcludeSourceId() string {
+func (x *CollectionFilter) GetExcludeGroupId() string {
 	if x != nil {
-		return x.ExcludeSourceId
+		return x.ExcludeGroupId
 	}
 	return ""
 }
 
-func (x *CollectionFilter) GetOnlySourceId() string {
+func (x *CollectionFilter) GetOnlyGroupId() string {
 	if x != nil {
-		return x.OnlySourceId
+		return x.OnlyGroupId
 	}
 	return ""
 }
 
-func (x *CollectionFilter) GetBeforeGroupId() string {
+func (x *CollectionFilter) GetBeforeRunId() string {
 	if x != nil {
-		return x.BeforeGroupId
+		return x.BeforeRunId
 	}
 	return ""
 }
@@ -1180,7 +1171,7 @@ const file_numen_v1_search_proto_rawDesc = "" +
 	"\bgroup_id\x18\x03 \x01(\tR\agroupId\x12\x1b\n" +
 	"\tsource_id\x18\x04 \x01(\tR\bsourceId\x12\x0e\n" +
 	"\x02at\x18\x05 \x01(\tR\x02at\x12\x16\n" +
-	"\x06author\x18\x06 \x01(\tR\x06author\"\xcf\x02\n" +
+	"\x06author\x18\x06 \x01(\tR\x06author\"\xb4\x02\n" +
 	"\x11SearchTextRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12(\n" +
@@ -1189,16 +1180,15 @@ const file_numen_v1_search_proto_rawDesc = "" +
 	"\x05kinds\x18\x05 \x03(\tR\x05kinds\x12\x1f\n" +
 	"\vpath_prefix\x18\x06 \x01(\tR\n" +
 	"pathPrefix\x12,\n" +
-	"\x12results_per_source\x18\a \x01(\x05R\x10resultsPerSource\x12\x19\n" +
-	"\bgroup_id\x18\b \x01(\tR\agroupId\x12G\n" +
-	"\x11collection_filter\x18\t \x01(\v2\x1a.numen.v1.CollectionFilterR\x10collectionFilter\"\xc9\x01\n" +
+	"\x12results_per_source\x18\a \x01(\x05R\x10resultsPerSource\x12G\n" +
+	"\x11collection_filter\x18\b \x01(\v2\x1a.numen.v1.CollectionFilterR\x10collectionFilter\"\xc1\x01\n" +
 	"\x10CollectionFilter\x12\x1e\n" +
 	"\n" +
 	"collection\x18\x01 \x01(\tR\n" +
-	"collection\x12*\n" +
-	"\x11exclude_source_id\x18\x02 \x01(\tR\x0fexcludeSourceId\x12$\n" +
-	"\x0eonly_source_id\x18\x03 \x01(\tR\fonlySourceId\x12&\n" +
-	"\x0fbefore_group_id\x18\x04 \x01(\tR\rbeforeGroupId\x12\x1b\n" +
+	"collection\x12(\n" +
+	"\x10exclude_group_id\x18\x02 \x01(\tR\x0eexcludeGroupId\x12\"\n" +
+	"\ronly_group_id\x18\x03 \x01(\tR\vonlyGroupId\x12\"\n" +
+	"\rbefore_run_id\x18\x04 \x01(\tR\vbeforeRunId\x12\x1b\n" +
 	"\tplugin_id\x18\x05 \x01(\tR\bpluginId\"2\n" +
 	"\x13CancelSearchRequest\x12\x1b\n" +
 	"\tsearch_id\x18\x01 \x01(\tR\bsearchId\"\x16\n" +
