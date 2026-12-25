@@ -207,6 +207,99 @@ func TestExecute_ReadsTheWholeLogAfterAResetAndForgetsTheFilesItLacks(t *testing
 	}
 }
 
+func TestExecute_KeepsTheRecordsWhenAStableListingRepeatsTheReset(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.State.Link.ServerSeq, w.State.Link.HighSeq = 2, 2
+	first, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "one.md", []byte("one"))
+	second, _ := w.MakeRevision(t, 4, pulltest.MakeFileID(2), 1, "two.md", []byte("two"))
+	w.State.Records = []transfer.FileRecord{{FileID: pulltest.MakeFileID(1), Path: "one.md", BaseHash: "h1", HeadRev: first.ID, Version: 1}}
+	w.Revisions.Pages = []note.RevisionPage{
+		{IsReset: true, HeadSeq: 5},
+		{Changes: []*note.StoredRevision{first}, HeadSeq: 5, NextSeq: 1, HasMore: true},
+		{Changes: []*note.StoredRevision{second}, HeadSeq: 5, NextSeq: 5, IsReset: true},
+	}
+
+	if _, err := execute(t, w); err != nil {
+		t.Fatal(err)
+	}
+	if w.State.Link.ServerSeq != 5 || !slices.Equal(w.Revisions.Since, []uint64{2, 0, 1}) {
+		t.Errorf("cursor = %d, reads = %v, want 5 and [2 0 1]", w.State.Link.ServerSeq, w.Revisions.Since)
+	}
+	if len(w.State.Records) != 2 || w.State.Records[0].BaseHash != "h1" {
+		t.Errorf("records = %+v, want the record of one.md unchanged and a record of two.md", w.State.Records)
+	}
+}
+
+func TestExecute_ReadsTheListingOnceWhenANewerHeadHasNoReset(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.State.Link.ServerSeq, w.State.Link.HighSeq = 2, 2
+	first, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "one.md", []byte("one"))
+	second, _ := w.MakeRevision(t, 6, pulltest.MakeFileID(2), 1, "two.md", []byte("two"))
+	w.Revisions.Pages = []note.RevisionPage{
+		{IsReset: true, HeadSeq: 5},
+		{Changes: []*note.StoredRevision{first}, HeadSeq: 5, NextSeq: 1, HasMore: true},
+		{Changes: []*note.StoredRevision{second}, HeadSeq: 6, NextSeq: 6},
+	}
+
+	if _, err := execute(t, w); err != nil {
+		t.Fatal(err)
+	}
+	if w.State.Link.ServerSeq != 6 || len(w.State.Records) != 2 || !slices.Equal(w.Revisions.Since, []uint64{2, 0, 1}) {
+		t.Errorf("cursor = %d, records = %d, reads = %v, want 6, 2, [2 0 1]", w.State.Link.ServerSeq, len(w.State.Records), w.Revisions.Since)
+	}
+}
+
+func TestExecute_CountsARemovalOnceWhenTheListingRestarts(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.State.Link.ServerSeq, w.State.Link.HighSeq = 2, 2
+	w.State.Records = []transfer.FileRecord{{FileID: pulltest.MakeFileID(1), Path: "a.md", BaseHash: "h1", HeadRev: []byte{1}, Version: 1}}
+	w.Files.Stats["a.md"] = domain.FileStat{Path: "a.md", Hash: "h1"}
+	removed := w.MakeRemoval(3, pulltest.MakeFileID(1), 2)
+	w.Revisions.Pages = []note.RevisionPage{
+		{IsReset: true, HeadSeq: 5},
+		{Changes: []*note.StoredRevision{removed}, HeadSeq: 5, NextSeq: 3, HasMore: true},
+		{IsReset: true, HeadSeq: 6, NextSeq: 6},
+		{Changes: []*note.StoredRevision{removed}, HeadSeq: 6, NextSeq: 6},
+	}
+
+	if _, err := execute(t, w); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.Guard.Inputs) != 1 || len(w.Guard.Inputs[0].Candidates) != 1 {
+		t.Errorf("guard inputs = %+v, want one input with one removal", w.Guard.Inputs)
+	}
+}
+
+func TestExecute_RetriesFromTheSavedCursorAfterTheListingChangesTwice(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.State.Link.ServerSeq, w.State.Link.HighSeq = 2, 2
+	first, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "one.md", []byte("one"))
+	second, _ := w.MakeRevision(t, 3, pulltest.MakeFileID(2), 1, "two.md", []byte("two"))
+	w.Revisions.Pages = []note.RevisionPage{
+		{IsReset: true, HeadSeq: 5},
+		{Changes: []*note.StoredRevision{first}, HeadSeq: 5, NextSeq: 1, HasMore: true},
+		{IsReset: true, HeadSeq: 6, NextSeq: 6},
+		{Changes: []*note.StoredRevision{second}, HeadSeq: 6, NextSeq: 3, HasMore: true},
+		{IsReset: true, HeadSeq: 7, NextSeq: 7},
+		{IsReset: true, HeadSeq: 7, NextSeq: 7},
+		{Changes: []*note.StoredRevision{second}, HeadSeq: 7, NextSeq: 7},
+	}
+
+	if _, err := execute(t, w); !errors.Is(err, errListingChanged) {
+		t.Fatalf("Execute() err = %v, want %v", err, errListingChanged)
+	}
+	if w.State.Link.ServerSeq != 2 || !slices.Equal(w.Revisions.Since, []uint64{2, 0, 1, 0, 3}) {
+		t.Errorf("cursor = %d, reads = %v, want 2 and [2 0 1 0 3]", w.State.Link.ServerSeq, w.Revisions.Since)
+	}
+
+	if _, err := execute(t, w); err != nil {
+		t.Fatalf("the next Execute() err = %v, want nil", err)
+	}
+	if w.State.Link.ServerSeq != 7 || len(w.State.Records) != 1 || !bytes.Equal(w.State.Records[0].FileID, pulltest.MakeFileID(2)) {
+		t.Errorf("cursor = %d, records = %+v, want 7 and the record of two.md", w.State.Link.ServerSeq, w.State.Records)
+	}
+}
+
 func TestExecute_ReturnsTheErrorOfReadingAPage(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	wantErr := errors.New("network timeout")

@@ -250,6 +250,21 @@ describe('a draft whose words are typed over', () => {
     expect(pending.calls).toHaveLength(1)
   })
 
+  it('keeps the saved words when the text read before the save arrives during the write', async () => {
+    const { calls, answers, write } = createPendingWrite()
+    const { draft } = createDraft({ write })
+    draft.setProse(EDITED)
+    const keeping = draft.keep()
+
+    draft.setText(getText(CUES))
+    answers[0]!.resolve()
+    await keeping
+    await vi.advanceTimersByTimeAsync(TEST_WRITE_IDLE_MS)
+
+    expect(draft.prose.value).toBe(EDITED)
+    expect(calls).toHaveLength(1)
+  })
+
   it('writes the typing that landed while a write was in the air', async () => {
     const pending = createPendingWrite()
     const { draft } = createDraft({ write: pending.write })
