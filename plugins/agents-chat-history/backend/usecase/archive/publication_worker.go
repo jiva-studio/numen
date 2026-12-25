@@ -61,7 +61,7 @@ func (w publicationWorker) reconcile(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	q.mu.Lock()
-	isEnabled, needsClear := q.isEnabled, q.needsClear
+	isEnabled, needsClear := q.isEnabled, q.clearStatus == clearPending
 	q.mu.Unlock()
 	if needsClear {
 		return w.clearIndex(ctx)
@@ -91,7 +91,7 @@ func (w publicationWorker) clearIndex(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	q.needsClear = false
+	q.clearStatus = clearNone
 	return true, nil
 }
 

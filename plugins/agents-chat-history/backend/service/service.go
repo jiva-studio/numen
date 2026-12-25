@@ -58,6 +58,7 @@ func (a *App) Mount(s *server.Server) error {
 		registry: host.NewHost(endpoint).Vaults, store: store, confirmation: new(archive.DeviceConfirmation),
 	}}
 	history.restoreRetention(policy)
+	host.MountStoreOwner(s, api.Service, vaults.PrepareClear, vaults.FinishClear)
 	s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(history.readSources))
 	registry := tools.New()
 	if err := history.registerTools(registry, s.Lifecycle()); err != nil {

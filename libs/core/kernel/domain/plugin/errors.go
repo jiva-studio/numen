@@ -8,6 +8,9 @@ import (
 )
 
 var (
+	// ErrStoreCleanup means the plugin must coordinate deletion of its data.
+	ErrStoreCleanup = errors.New("the plugin must coordinate deletion of its data")
+
 	// ErrNoKey means the store holds no key under the name.
 	ErrNoKey = errors.New("no key is stored under that name")
 

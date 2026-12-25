@@ -33,7 +33,7 @@ func SetRetention(ctx context.Context, v *Vaults, registry ports.VaultList, poli
 		return conversation.ErrConflict
 	}
 	if v.stop == nil {
-		v.stop = context.AfterFunc(ctx, v.stopPublications)
+		v.stop = context.AfterFunc(ctx, func() { stopPublications(v) })
 	}
 	v.retention.policy = &policy
 	v.mu.Unlock()
