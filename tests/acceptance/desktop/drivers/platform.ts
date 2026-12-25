@@ -4,6 +4,12 @@ import path from 'node:path'
 
 export const EXECUTABLE_SUFFIX = process.platform === 'win32' ? '.exe' : ''
 
+/** Makes the folders a server keeps its state in, and the runtime folder of its home. */
+export function createStateFolders(state: string): void {
+  for (const name of ['config', 'cache', 'data', 'state', 'home']) fs.mkdirSync(path.join(state, name))
+  fs.mkdirSync(path.join(state, 'home', 'run'))
+}
+
 /** The places Windows programs look the home, the settings and the data of a user up in. */
 export function getWindowsEnvironment(state: string): Record<string, string> {
   if (process.platform !== 'win32') return {}
@@ -35,6 +41,16 @@ export function getSettingsFolder(state: string): string {
 
 function getDataFolder(state: string): string {
   return process.platform === 'linux' ? path.join(state, 'data', 'numen') : getSettingsFolder(state)
+}
+
+function getCacheFolder(state: string): string {
+  if (process.platform === 'darwin') return path.join(state, 'home', 'Library', 'Caches', 'numen')
+  return path.join(state, process.platform === 'win32' ? 'data' : 'cache', 'numen')
+}
+
+/** The cache folder the application grants the plugin. */
+export function getPluginCacheFolder(state: string, pluginId: string): string {
+  return path.join(getCacheFolder(state), 'plugin-storage', 'plugins', pluginId)
 }
 
 export function readApplicationLog(state: string): string {

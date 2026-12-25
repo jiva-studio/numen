@@ -17,6 +17,7 @@ import { STAND_IN_CONNECTION, STAND_IN_MODEL, startStandIns } from '../../../e2e
 import { freeFromRemoval, holdForRemoval } from './reaper.js'
 import { applyEnvironment, type EnvironmentSetting, type EnvironmentTargets } from './environment.js'
 import { KEY_FILE_SETTINGS, writeSeedKeys, type IdentityComputer, type IdentitySeed } from './identity-seed.js'
+import { placeCompilation } from './pdfium.js'
 import * as platform from './platform.js'
 import type { Application } from './rules.js'
 import type { JsonObject } from '../../../e2e/desktop/tests/support/json.js'
@@ -42,7 +43,6 @@ const INSTALLED_PROGRAMS: Readonly<Record<string, { place: string; variable: str
 }
 /** The models and runtimes the application downloads; one folder for every live scenario, so they are fetched once. */
 const LIVE_MODELS_DIR = path.join(os.homedir(), '.cache', 'numen-acceptance', 'models')
-const STATE_FOLDERS = ['config', 'cache', 'data', 'state', 'home'] as const
 
 const getFreePort = (): Promise<number> =>
   new Promise((resolve, reject) => {
@@ -117,7 +117,7 @@ export class Server {
 
   private constructor(
     private readonly options: ServerOptions,
-    private readonly state: string,
+    readonly state: string,
     private readonly services: Services,
   ) {}
 
@@ -129,8 +129,8 @@ export class Server {
     const proxy = options.isLive ? undefined : await startPageProxy(options.readPageText)
     const server = new Server(options, state, { standIns, proxy, mcpPort: await getFreePort() })
     try {
-      for (const name of STATE_FOLDERS) fs.mkdirSync(path.join(state, name))
-      fs.mkdirSync(path.join(state, 'home', 'run'))
+      platform.createStateFolders(state)
+      placeCompilation(state)
       server.writeSettings(standIns)
       for (const program of options.programs) server.installProgram(program)
       if (!options.isLive || options.environment.length > 0) await server.setEnvironment(options.environment)
