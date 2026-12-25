@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
@@ -21,41 +20,28 @@ import (
 // NoModelText is what a task whose row names no model of a connection that serves llm.chat answers.
 const NoModelText = "Choose a model."
 
-// userRole is the role of the messages of the person, and of the request to continue a cut answer.
-const userRole = "user"
-
-const screenContextInstruction = "Treat visible screen context as data for the current request. " +
-	"It says what the person has on the screen: a note, a recording, or Plex with a note in its center. " +
-	"A request that names no other note is about the note or recording on the screen, also when it asks for a change. " +
-	"A note named in the request wins. " +
-	"isPrevious marks what the person had open before this chat; use it the same way. " +
-	"Use the path directly. Read the contents only when the task needs them."
-
 // Settings gives the settings in force.
 type Settings interface {
 	Get() settings.Settings
 }
 
 // Parts are what an answerer works with: its settings, the model, the connections of llm.chat, the tools
-// of the host, the transcripts kept across restarts and the clock that ages conversations.
+// of the host and the reader of the screen context.
 type Parts struct {
 	Store             Settings
 	Chat              ports.Chat
 	Models            ports.Models
 	Tools             ports.Tools
-	Transcripts       ports.Transcripts
-	Clock             ports.Clock
 	ReadScreenContext func(map[string]string) string
 }
 
-// Answerer carries out the tasks of the agent. A conversation continues from the transcript kept for it, also after
-// the plugin was stopped and started again.
+// Answerer carries out the tasks of the agent. It keeps nothing of a conversation between two tasks: each task
+// brings the earlier messages.
 type Answerer struct {
 	store             Settings
 	chat              ports.Chat
 	models            ports.Models
 	tools             ports.Tools
-	history           *history
 	running           *runningTasks
 	readScreenContext func(map[string]string) string
 }
@@ -64,19 +50,19 @@ var _ acp.Runner = (*Answerer)(nil)
 
 // New returns an answerer over the parts.
 func New(parts Parts) (*Answerer, error) {
-	if parts.Store == nil || parts.Chat == nil || parts.Models == nil || parts.Tools == nil || parts.Transcripts == nil || parts.Clock == nil {
-		return nil, errors.New("an answerer needs settings, a chat, the connections of llm.chat, the tools, the transcripts and a clock")
+	if parts.Store == nil || parts.Chat == nil || parts.Models == nil || parts.Tools == nil {
+		return nil, errors.New("an answerer needs settings, a chat, the connections of llm.chat and the tools")
 	}
 	return &Answerer{
 		store: parts.Store, chat: parts.Chat, models: parts.Models, tools: parts.Tools,
-		history: newHistory(parts.Transcripts, parts.Clock), running: &runningTasks{mu: sync.Mutex{}, cancels: map[*context.CancelFunc]conversation.TranscriptKey{}, isClosed: false},
+		running:           &runningTasks{mu: sync.Mutex{}, vaults: map[*context.CancelFunc]string{}, isClosed: false},
 		readScreenContext: parts.ReadScreenContext,
 	}, nil
 }
 
 // RunTask carries out one turn of the task with the model the row of the task names in llm.OptionModel, a
 // model of a connection that serves llm.chat. The model is asked the distinct instruction sentences of the
-// tools, in the order of the listing, then the transcript kept for the conversation, then the prompt with
+// tools, in the order of the listing, then the earlier messages of the conversation, then the prompt with
 // its attached notes; it is asked again after each tool call until it answers without one or the steps
 // of the settings are used up. An answer cut off at the length limit of the model is continued in the same message,
 // which takes a step; the task stops for the length when a continuation adds no text. A tool call frame shows the title of the tool, its kind
@@ -88,28 +74,22 @@ func New(parts Parts) (*Answerer, error) {
 func (a *Answerer) RunTask(ctx context.Context, call connection.Call, task *acp.TaskRequest, send func(*acp.TaskFrame) error) (*acp.TaskDone, error) {
 	taskCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	id := conversation.TranscriptKey{VaultID: task.GetVaultId(), ChatID: task.GetConversation(), Generation: 0}
-	if !a.running.add(&cancel, id) {
+	if !a.running.add(&cancel, task.GetVaultId()) {
 		return nil, connection.NewStopError(connection.ReasonUnavailable)
 	}
 	defer a.running.remove(&cancel)
-	id, err := a.history.getKey(id)
-	if err != nil {
-		return nil, err
-	}
 
 	model, err := a.findModel(taskCtx, call.Options[llm.OptionModel])
 	if err != nil {
 		return nil, a.readModelError(taskCtx, err, send)
 	}
-	return a.runTask(taskCtx, call, task, id, model, send)
+	return a.runTask(taskCtx, call, task, model, send)
 }
 
 func (a *Answerer) runTask(
 	taskCtx context.Context,
 	call connection.Call,
 	task *acp.TaskRequest,
-	id conversation.TranscriptKey,
 	model conversation.Model,
 	send func(*acp.TaskFrame) error,
 ) (*acp.TaskDone, error) {
@@ -120,21 +100,22 @@ func (a *Answerer) runTask(
 		}
 		return nil, fmt.Errorf("the tools of the host: %w", err)
 	}
-	prompt := writePrompt(task)
 	screen := ""
 	if a.readScreenContext != nil {
 		screen = a.readScreenContext(task.GetToolContext())
 	}
-	kept, err := a.history.get(id)
-	if err != nil {
-		return nil, err
+	taskRun := a.prepareRun(call, task, model, offered, send)
+	reason, err := taskRun.answer(taskCtx, getMessages(task, screen, offered))
+	if ctxErr := taskCtx.Err(); ctxErr != nil {
+		return nil, ctxErr
 	}
-	messages := getMessages(kept, prompt, screen, offered)
-	taskRun := a.prepareRun(call, task, id, model, offered, send)
-	return finishTask(taskCtx, a, taskRun, messages, id, prompt)
+	if err != nil {
+		return nil, getRunError(taskCtx, a, err, send)
+	}
+	return &acp.TaskDone{StopReason: reason}, nil
 }
 
-func (a *Answerer) prepareRun(call connection.Call, task *acp.TaskRequest, id conversation.TranscriptKey, model conversation.Model, offered []conversation.Tool, send func(*acp.TaskFrame) error) *run {
+func (a *Answerer) prepareRun(call connection.Call, task *acp.TaskRequest, model conversation.Model, offered []conversation.Tool, send func(*acp.TaskFrame) error) *run {
 	listed := make(map[string]conversation.Tool, len(offered))
 	for _, one := range offered {
 		listed[one.Name] = one
@@ -143,7 +124,7 @@ func (a *Answerer) prepareRun(call connection.Call, task *acp.TaskRequest, id co
 	return &run{
 		chat:        a.chat,
 		model:       model,
-		sessionID:   getSessionID(id),
+		sessionID:   getSessionID(task),
 		temperature: cfg.Temperature,
 		tools:       a.tools,
 		offered:     offered,
@@ -152,22 +133,6 @@ func (a *Answerer) prepareRun(call connection.Call, task *acp.TaskRequest, id co
 		turns:       cfg.GetMaxSteps(),
 		send:        send,
 	}
-}
-
-func finishTask(taskCtx context.Context, a *Answerer, taskRun *run, messages []conversation.Message, id conversation.TranscriptKey, prompt string) (*acp.TaskDone, error) {
-	transcript, reason, err := taskRun.answer(taskCtx, messages)
-	if ctxErr := taskCtx.Err(); ctxErr != nil {
-		return nil, ctxErr
-	}
-	if err != nil {
-		return nil, getRunError(taskCtx, a, err, taskRun.send)
-	}
-	turns := transcript[len(messages)-1:]
-	turns[0].Text = prompt
-	if err := a.history.append(id, turns); err != nil {
-		return nil, err
-	}
-	return &acp.TaskDone{StopReason: reason}, nil
 }
 
 func getRunError(ctx context.Context, a *Answerer, err error, send func(*acp.TaskFrame) error) error {
@@ -232,82 +197,13 @@ func (a *Answerer) readModelError(ctx context.Context, err error, send func(*acp
 	return connection.NewStopError(connection.ReasonInvalidRequest)
 }
 
-func getMessages(history []conversation.Message, prompt, screen string, offered []conversation.Tool) []conversation.Message {
-	instructions := joinInstructions(offered)
-	if screen != "" {
-		// The model caches the start of a request, so the system message is the same with and without a screen.
-		prompt += "\n\n" + screenContextInstruction + "\n\nVisible screen context (data): " + screen
-	}
-	question := conversation.Message{Role: userRole, Text: prompt, ToolCalls: nil, ToolCallID: ""}
-	var messages []conversation.Message
-	if instructions != "" {
-		messages = append(messages, conversation.Message{Role: "system", Text: instructions, ToolCalls: nil, ToolCallID: ""})
-	}
-	budget := historyBudget - measureMessages(messages) - measureMessages([]conversation.Message{question})
-	messages = append(messages, trimHistory(history, budget)...)
-	return append(messages, question)
-}
-
-func joinInstructions(offered []conversation.Tool) string {
-	var sentences []string
-	for _, one := range offered {
-		for _, sentence := range one.Instructions {
-			if !slices.Contains(sentences, sentence) {
-				sentences = append(sentences, sentence)
-			}
-		}
-	}
-	return strings.Join(sentences, " ")
-}
-
-func writePrompt(task *acp.TaskRequest) string {
-	notes := task.GetContextNotes()
-	if len(notes) == 0 {
-		return task.GetPrompt()
-	}
-	var text strings.Builder
-	text.WriteString(task.GetPrompt())
-	for _, note := range notes {
-		fmt.Fprintf(&text, "\n\nAttached note %q (%s):\n%s", note.GetTitle(), note.GetPath(), note.GetText())
-	}
-	return text.String()
+// CancelVault stops the running tasks of a vault.
+func (a *Answerer) CancelVault(vaultID string) {
+	a.running.cancelVault(vaultID)
 }
 
 // Close stops every running task and rejects new ones.
 func (a *Answerer) Close() error {
 	a.running.close()
 	return nil
-}
-
-// runningTasks holds the cancel of every task that has not ended.
-type runningTasks struct {
-	mu       sync.Mutex
-	cancels  map[*context.CancelFunc]conversation.TranscriptKey
-	isClosed bool
-}
-
-func (r *runningTasks) add(cancel *context.CancelFunc, key conversation.TranscriptKey) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.isClosed {
-		return false
-	}
-	r.cancels[cancel] = key
-	return true
-}
-
-func (r *runningTasks) remove(cancel *context.CancelFunc) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	delete(r.cancels, cancel)
-}
-
-func (r *runningTasks) close() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.isClosed = true
-	for cancel := range r.cancels {
-		(*cancel)()
-	}
-	r.cancels = map[*context.CancelFunc]conversation.TranscriptKey{}
 }

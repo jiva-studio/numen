@@ -22,7 +22,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hosttools"
-	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/transcriptfile"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
 )
 
@@ -138,17 +137,11 @@ func newTestAgent(t *testing.T, model ports.Chat, hostURL string) *agent {
 	s, err := newAgent(host{
 		chat: model, models: chatConnections{},
 		tools: hosttools.New(tools.NewClient(hostcall.Endpoint{BaseURL: hostURL, Token: hostToken})),
-	}, newTranscripts(t))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return s
-}
-
-func newTranscripts(t *testing.T) transcriptfile.Folder {
-	t.Helper()
-	dir := t.TempDir()
-	return transcriptfile.New(func() (string, error) { return dir, nil }, func(err error) { t.Errorf("reported %v, want no failure", err) })
 }
 
 func getGull() connection.Call {
@@ -221,26 +214,6 @@ func TestATurnWithAToolCallSendsTheTextTheCallAndItsEnd(t *testing.T) {
 	}
 	if fedBack := requests[1].Messages[len(requests[1].Messages)-1]; fedBack.Role != "tool" || fedBack.ToolCallID != "call-1" || fedBack.Text != "Plan: water the garden." {
 		t.Errorf("the model received %+v", fedBack)
-	}
-}
-
-func TestTheTurnsOfAConversationContinueItsHistory(t *testing.T) {
-	model := &fakeModel{turns: []turn{newTextTurn("Noted.")}}
-	host := &fakeHost{}
-	s := newTestAgent(t, model, host.serve(t))
-	task := &acp.TaskRequest{Prompt: "Remember the garden.", Conversation: "talk-1"}
-
-	if _, _, err := runTask(t.Context(), t, s, task); err != nil {
-		t.Fatal(err)
-	}
-	task.Prompt = "What did I ask?"
-	if _, _, err := runTask(t.Context(), t, s, task); err != nil {
-		t.Fatal(err)
-	}
-
-	second := model.getRequests()[1].Messages
-	if len(second) != 4 || second[1].Text != "Remember the garden." || second[2].Text != "Noted." || second[3].Text != "What did I ask?" {
-		t.Errorf("the second request was %+v", second)
 	}
 }
 
@@ -411,7 +384,7 @@ func TestTheModelsOfTheAgentFailWhenTheConnectionsCannotBeListed(t *testing.T) {
 		chat:   &fakeModel{turns: []turn{newTextTurn("hi")}},
 		models: failingConnections{err: failure},
 		tools:  hosttools.New(tools.NewClient(hostcall.Endpoint{BaseURL: (&fakeHost{}).serve(t), Token: hostToken})),
-	}, newTranscripts(t))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

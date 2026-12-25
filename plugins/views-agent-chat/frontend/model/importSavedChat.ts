@@ -20,11 +20,12 @@ export async function getLegacyId(tabId: string, key: string): Promise<string> {
 }
 
 function readTurns(saved: SavedConversation) {
-  const turns: { text: string; answer: string }[] = []
+  const turns: { text: string; answer: string; isUnanswered: boolean }[] = []
   for (const turn of saved.turns) {
     const last = turns.at(-1)
-    if (turn.voice === 'prompt') turns.push({ text: turn.text, answer: '' })
-    else if (last) last.answer += (last.answer ? '\n\n' : '') + turn.text
+    if (turn.voice === 'prompt') {
+      turns.push({ text: turn.text, answer: '', isUnanswered: turn.isUnanswered === true })
+    } else if (last) last.answer += (last.answer ? '\n\n' : '') + turn.text
   }
   return turns
 }
@@ -57,7 +58,7 @@ export async function importSavedChat(
       runId: receipt.value.runId,
       sequence: 1,
       text: turn.answer,
-      status: turn.answer ? 'completed' : 'stopped',
+      status: turn.answer && !turn.isUnanswered ? 'completed' : 'stopped',
     })
     if (!finished.ok) return finished
     parentId = receipt.value.answerId

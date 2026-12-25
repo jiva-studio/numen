@@ -21,7 +21,7 @@ const maxConcurrentCalls = 3
 // errChat is a turn the model could not be asked for. It stops the run.
 var errChat = errors.New("the model could not be asked")
 
-// continueInstruction follows an answer the length limit of the model cut off. The person and the kept transcript do
+// continueInstruction follows an answer the length limit of the model cut off. The person does
 // not see it.
 const continueInstruction = "The length limit cut off your last message. Continue it from the exact place it stopped: " +
 	"repeat nothing and do not mention the cut. A tool call that was cut off did not run; make it again with shorter arguments."
@@ -40,7 +40,7 @@ type run struct {
 	send        func(*acp.TaskFrame) error
 }
 
-func (r *run) answer(ctx context.Context, messages []conversation.Message) ([]conversation.Message, acp.StopReason, error) {
+func (r *run) answer(ctx context.Context, messages []conversation.Message) (acp.StopReason, error) {
 	cut := cutAnswer{messageID: "", text: "", isResumed: false}
 	for index := range r.turns {
 		if cut.messageID == "" {
@@ -49,13 +49,13 @@ func (r *run) answer(ctx context.Context, messages []conversation.Message) ([]co
 		turn, err := r.runTurn(ctx, messages, cut)
 		messages, cut = turn.messages, turn.cut
 		if err != nil {
-			return messages, acp.StopReason_STOP_REASON_UNSPECIFIED, err
+			return acp.StopReason_STOP_REASON_UNSPECIFIED, err
 		}
 		if turn.isDone {
-			return messages, turn.reason, nil
+			return turn.reason, nil
 		}
 	}
-	return appendCut(messages, cut), acp.StopReason_STOP_REASON_MAX_TURN_REQUESTS, nil
+	return acp.StopReason_STOP_REASON_MAX_TURN_REQUESTS, nil
 }
 
 // cutAnswer is the answer a request continues: the message the person reads and its text so far. isResumed is set once
@@ -66,19 +66,15 @@ type cutAnswer struct {
 	isResumed bool
 }
 
-func appendCut(messages []conversation.Message, cut cutAnswer) []conversation.Message {
-	if cut.text == "" {
-		return messages
-	}
-	return append(messages, conversation.Message{Role: "assistant", Text: cut.text, ToolCalls: nil, ToolCallID: ""})
-}
-
 func writeRequest(messages []conversation.Message, cut cutAnswer) []conversation.Message {
 	if !cut.isResumed {
 		return messages
 	}
-	return append(appendCut(slices.Clone(messages), cut),
-		conversation.Message{Role: userRole, Text: continueInstruction, ToolCalls: nil, ToolCallID: ""})
+	request := slices.Clone(messages)
+	if cut.text != "" {
+		request = append(request, conversation.Message{Role: assistantRole, Text: cut.text, ToolCalls: nil, ToolCallID: ""})
+	}
+	return append(request, conversation.Message{Role: userRole, Text: continueInstruction, ToolCalls: nil, ToolCallID: ""})
 }
 
 // turnResult is the state of a run after a turn: the messages, the answer to continue, why the turn stopped and
@@ -134,7 +130,7 @@ func (r *run) runTurn(ctx context.Context, messages []conversation.Message, cut 
 
 func readCut(messages []conversation.Message, cut cutAnswer, added string) turnResult {
 	if cut.isResumed && added == "" {
-		return turnResult{messages: appendCut(messages, cut), cut: cut, reason: acp.StopReason_STOP_REASON_MAX_TOKENS, isDone: true}
+		return turnResult{messages: messages, cut: cut, reason: acp.StopReason_STOP_REASON_MAX_TOKENS, isDone: true}
 	}
 	cut.text += added
 	cut.isResumed = true

@@ -22,7 +22,8 @@ export interface PlanItem {
 
 /**
  * A turn with offersSettings is a failed turn that says no agent is set up, under which the settings are
- * offered. aside is how much a call has written so far.
+ * offered. aside is how much a call has written so far. isUnanswered marks a question whose
+ * answer was not completed.
  */
 export interface Turn {
   readonly id: string
@@ -33,6 +34,7 @@ export interface Turn {
   readonly state?: TurnState
   readonly canOpen?: boolean
   readonly offersSettings?: boolean
+  readonly isUnanswered?: boolean
   readonly plan?: readonly PlanItem[]
   readonly unresolved?: readonly string[]
   readonly links?: readonly LinkPiece[]

@@ -10,6 +10,7 @@ type SavedTurn = {
   readonly id: string
   readonly voice: Voice
   readonly text: string
+  readonly isUnanswered?: boolean
 }
 
 /** The connection of the agent and the model a conversation chose. */
@@ -40,7 +41,12 @@ export const createSavedConversation = (
   question,
   turns: turns
     .filter((turn) => KEPT.has(turn.voice) && (turn.state ?? 'settled') === 'settled')
-    .map(({ id, voice, text }) => ({ id, voice, text })),
+    .map(({ id, voice, text, isUnanswered }) => ({
+      id,
+      voice,
+      text,
+      ...(isUnanswered ? { isUnanswered } : {}),
+    })),
   model,
 })
 

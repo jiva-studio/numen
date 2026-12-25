@@ -2,7 +2,7 @@
  * The contract of the operation acp.task, as a plugin that uses it calls it. The messages are generated
  * from `libs/plugin/sdk-go/contracts/acp/acp.proto`.
  */
-import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf'
+import { fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf'
 import type { ConnectionCallOptions, ConnectionError, ConnectionHost } from '../../connections'
 import { asValue, type Result } from '@numen/result'
 import {
@@ -12,8 +12,11 @@ import {
   type TaskDone,
   type TaskFrame,
 } from './acp_pb'
+import { createTaskRequest } from './request'
 
 export * from './acp_pb'
+export { createEarlierTurn, type EarlierMessage } from './history'
+export { createTaskRequest } from './request'
 
 /** The name of the operation of the contract. */
 export const OPERATION_TASK = 'acp.task'
@@ -37,7 +40,7 @@ export async function* runTask(
 ): AsyncGenerator<TaskFrame, Result<TaskDone, ConnectionError>> {
   const frames = host.call(
     OPERATION_TASK,
-    toBinary(TaskRequestSchema, create(TaskRequestSchema, request)),
+    toBinary(TaskRequestSchema, createTaskRequest(request)),
     options,
   )
   let isEnded = false

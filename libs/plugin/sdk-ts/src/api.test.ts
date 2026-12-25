@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createApi, NOT_STARTED, UNAVAILABLE } from './api'
+import { createApi, NOT_SERVED, NOT_STARTED, UNAVAILABLE } from './api'
 
 const createFetch =
   (respond: (url: string, init: RequestInit) => Response): typeof fetch =>
@@ -46,6 +46,15 @@ describe('createApi', () => {
 
     expect(headers).toEqual(['never', null])
     expect(quiet).toEqual({ ok: false, error: { code: NOT_STARTED, message: 'not running' } })
+  })
+
+  it('returns NOT_SERVED for a 404 without a JSON error', async () => {
+    const api = createApi('s', {
+      origin: 'http://host',
+      fetch: createFetch(() => new Response('404 page not found', { status: 404 })),
+    })
+
+    expect(await api.call('Read', {})).toMatchObject({ ok: false, error: { code: NOT_SERVED } })
   })
 
   it('returns the code and the message of a failing method', async () => {

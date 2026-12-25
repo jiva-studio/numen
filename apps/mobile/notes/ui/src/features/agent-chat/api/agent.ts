@@ -3,7 +3,7 @@
  * core, and the models it answers with are the options of the row of the agent. A run that changed notes is undone
  * through the history of the core.
  */
-import { create, fromBinary, toBinary } from '@bufbuild/protobuf'
+import { fromBinary, toBinary } from '@bufbuild/protobuf'
 import {
   createConnectionCallClient,
   type ConnectionCallClient,
@@ -137,7 +137,7 @@ async function runTask(
     },
     {
       priority: 'interactive',
-      preferred: { connectionId: model.connectionId, options: { model: model.value } },
+      preferred: { connectionId: model.connectionId, options: { model: model.value }, isExclusive: true },
     },
   )
   try {
@@ -202,8 +202,9 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
       }
     },
     ask: async (question, show) => {
-      const request = create(acp.TaskRequestSchema, {
+      const request = acp.createTaskRequest({
         prompt: question.text,
+        history: [...(question.earlier ?? [])],
         conversation: question.chatId,
         vaultId: question.vaultId,
         toolContext: {
@@ -212,11 +213,8 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
           ...(question.screen ? { [SCREEN_CONTEXT]: JSON.stringify(question.screen) } : {}),
         },
       })
-      const run = {
-        vaultId: question.vaultId,
-        run: request.toolContext[RUN_CONTEXT] ?? '',
-        startedAt: getNow(),
-      }
+      const runId = request.toolContext[RUN_CONTEXT] ?? ''
+      const run = { vaultId: question.vaultId, run: runId, startedAt: getNow() }
       const state = createTaskState()
       const answered = await answer({ request, model: question.model, state }, show)
       const change =

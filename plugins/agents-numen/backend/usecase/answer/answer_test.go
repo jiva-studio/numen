@@ -3,22 +3,14 @@ package answer_test
 import (
 	"context"
 	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/domain/settings"
-	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/transcriptfile"
-	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/usecase/answer"
 )
 
@@ -111,32 +103,18 @@ func (meadowModels) ListModels(context.Context, conversation.ChatConnection) ([]
 	return []conversation.ModelOption{{ID: "wren-2", Title: "Wren 2"}}, nil
 }
 
-func newTranscripts(t *testing.T) transcriptfile.Folder {
+func newAnswererOf(t *testing.T, chat *scriptedChat, tools *fakeTools, store answer.Settings) *answer.Answerer {
 	t.Helper()
-	dir := t.TempDir()
-	return transcriptfile.New(func() (string, error) { return dir, nil }, func(err error) { t.Errorf("reported %v, want no failure", err) })
-}
-
-func newAnswererOf(t *testing.T, chat *scriptedChat, tools *fakeTools, store answer.Settings, now ports.Clock) *answer.Answerer {
-	t.Helper()
-	return newAnswererOver(t, chat, tools, store, newTranscripts(t), now)
-}
-
-func newAnswererOver(
-	t *testing.T, chat *scriptedChat, tools *fakeTools, store answer.Settings, transcripts ports.Transcripts, now ports.Clock,
-) *answer.Answerer {
-	t.Helper()
-	answerer, err := answer.New(answer.Parts{Store: store, Chat: chat, Models: meadowModels{}, Tools: tools, Transcripts: transcripts, Clock: now})
+	answerer, err := answer.New(answer.Parts{Store: store, Chat: chat, Models: meadowModels{}, Tools: tools})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return answerer
 }
 
-func newAnswerer(t *testing.T, chat *scriptedChat, tools *fakeTools) (*answer.Answerer, *clocktest.Fake) {
+func newAnswerer(t *testing.T, chat *scriptedChat, tools *fakeTools) *answer.Answerer {
 	t.Helper()
-	now := newFakeClock(time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC))
-	return newAnswererOf(t, chat, tools, staticSettings{}, now), now
+	return newAnswererOf(t, chat, tools, staticSettings{})
 }
 
 func getWren() connection.Call {
@@ -196,7 +174,7 @@ func assertTryNextUnavailable(t *testing.T, err error) {
 
 func TestATaskIsAnsweredByTheConnectionAndTheModelItsRowNames(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{noteCallReply("1", "note_read", "Trips/Ferry.md"), textReply("done")}}
-	answerer, _ := newAnswerer(t, chat, &fakeTools{})
+	answerer := newAnswerer(t, chat, &fakeTools{})
 
 	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "read it"})
 
@@ -215,7 +193,7 @@ func TestATaskWhoseRowNamesNoModelAsksToChooseOneAndStops(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			chat := &scriptedChat{}
-			answerer, _ := newAnswerer(t, chat, &fakeTools{})
+			answerer := newAnswerer(t, chat, &fakeTools{})
 
 			frames, _, err := runWith(t, answerer, connection.Call{ConnectionID: "c-numen", Options: map[string]string{"model": model}}, &acp.TaskRequest{Prompt: "hi"})
 
@@ -231,7 +209,7 @@ func TestATaskWhoseRowNamesNoModelAsksToChooseOneAndStops(t *testing.T) {
 	t.Run("canceled context", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		answerer, _ := newAnswerer(t, &scriptedChat{}, &fakeTools{})
+		answerer := newAnswerer(t, &scriptedChat{}, &fakeTools{})
 
 		_, err := answerer.RunTask(ctx, connection.Call{ConnectionID: "c-numen"}, &acp.TaskRequest{Prompt: "hi"}, func(*acp.TaskFrame) error {
 			t.Error("unexpected frame sent on canceled context")
@@ -244,7 +222,7 @@ func TestATaskWhoseRowNamesNoModelAsksToChooseOneAndStops(t *testing.T) {
 
 	t.Run("send failure", func(t *testing.T) {
 		closed := errors.New("window closed")
-		answerer, _ := newAnswerer(t, &scriptedChat{}, &fakeTools{})
+		answerer := newAnswerer(t, &scriptedChat{}, &fakeTools{})
 
 		_, err := answerer.RunTask(t.Context(), connection.Call{ConnectionID: "c-numen"}, &acp.TaskRequest{Prompt: "hi"}, func(*acp.TaskFrame) error {
 			return closed
@@ -258,7 +236,7 @@ func TestATaskWhoseRowNamesNoModelAsksToChooseOneAndStops(t *testing.T) {
 func TestATaskWhoseConnectionsCannotBeListedGoesToTheNextRowAsUnavailable(t *testing.T) {
 	chat := &scriptedChat{}
 	answerer, err := answer.New(answer.Parts{
-		Store: staticSettings{}, Chat: chat, Models: meadowModels{err: errors.New("the core is gone")}, Tools: &fakeTools{}, Transcripts: newTranscripts(t), Clock: clock.System{},
+		Store: staticSettings{}, Chat: chat, Models: meadowModels{err: errors.New("the core is gone")}, Tools: &fakeTools{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -279,7 +257,7 @@ func TestATaskWhoseConnectionsCannotBeListedGoesToTheNextRowAsUnavailable(t *tes
 
 func TestAnAnswerWithoutToolCallsEndsTheTurnAndIsSentAsAMessageChunk(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{textReply("hello")}}
-	answerer, _ := newAnswerer(t, chat, &fakeTools{})
+	answerer := newAnswerer(t, chat, &fakeTools{})
 
 	frames, reason := runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "hi"})
 
@@ -293,7 +271,7 @@ func TestAnAnswerWithoutToolCallsEndsTheTurnAndIsSentAsAMessageChunk(t *testing.
 
 func TestTheDistinctInstructionsOfTheToolsAreTheSystemText(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{textReply("hello")}}
-	answerer, _ := newAnswerer(t, chat, &fakeTools{})
+	answerer := newAnswerer(t, chat, &fakeTools{})
 
 	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "hi"})
 
@@ -308,7 +286,7 @@ func TestTheDistinctInstructionsOfTheToolsAreTheSystemText(t *testing.T) {
 
 func TestTheNotesAttachedToThePromptGoWithIt(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{textReply("hello")}}
-	answerer, _ := newAnswerer(t, chat, &fakeTools{})
+	answerer := newAnswerer(t, chat, &fakeTools{})
 
 	runTaskToEnd(t, answerer, &acp.TaskRequest{
 		Prompt:       "When does the ferry leave?",
@@ -324,7 +302,7 @@ func TestTheNotesAttachedToThePromptGoWithIt(t *testing.T) {
 func TestAToolCallIsSentWithItsTitleKindAndNoteAndEndsCompleted(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{noteCallReply("1", "note_read", "Trips/Ferry.md"), textReply("done reading")}}
 	tools := &fakeTools{}
-	answerer, _ := newAnswerer(t, chat, tools)
+	answerer := newAnswerer(t, chat, tools)
 
 	frames, reason := runTaskToEnd(t, answerer, &acp.TaskRequest{
 		Prompt: "read it", ToolContext: map[string]string{"md.example.cards/card": "k7"}, VaultId: "v-trips",
@@ -355,7 +333,7 @@ func TestAToolCallIsSentWithItsTitleKindAndNoteAndEndsCompleted(t *testing.T) {
 
 func TestAToolThatChangesTheVaultIsAnEditAndAFailedCallEndsFailed(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{noteCallReply("1", "note_write", "Trips/Ferry.md"), textReply("could not")}}
-	answerer, _ := newAnswerer(t, chat, &fakeTools{})
+	answerer := newAnswerer(t, chat, &fakeTools{})
 
 	frames, _ := runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "write it"})
 
@@ -373,7 +351,7 @@ func TestAToolThatChangesTheVaultIsAnEditAndAFailedCallEndsFailed(t *testing.T) 
 func TestACallOfAToolTheHostDoesNotListFailsWithoutACall(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{callReply("1", "note_delete", " "), textReply("ok")}}
 	tools := &fakeTools{}
-	answerer, _ := newAnswerer(t, chat, tools)
+	answerer := newAnswerer(t, chat, tools)
 
 	frames, _ := runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "delete it"})
 
@@ -392,7 +370,7 @@ func (s staticSettings) Get() settings.Settings { return s.value }
 func TestARunThatKeepsCallingToolsStopsAtTheLimitOfSteps(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{callReply("1", "note_read", "{}")}}
 	store := staticSettings{value: settings.Settings{MaxSteps: 2}}
-	limited := newAnswererOf(t, chat, &fakeTools{}, store, clock.System{})
+	limited := newAnswererOf(t, chat, &fakeTools{}, store)
 
 	_, reason := runTaskToEnd(t, limited, &acp.TaskRequest{Prompt: "loop"})
 
@@ -419,7 +397,7 @@ func readChunks(frames []*acp.TaskFrame) (text string, messageIDs []string) {
 
 func TestTruncatedAnswerContinuesInOneMessage(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{cutReply("The ferry le"), cutReply("aves at "), textReply("nine.")}}
-	answerer, _ := newAnswerer(t, chat, &fakeTools{})
+	answerer := newAnswerer(t, chat, &fakeTools{})
 
 	frames, reason := runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "When?", Conversation: "trip"})
 
@@ -432,19 +410,13 @@ func TestTruncatedAnswerContinuesInOneMessage(t *testing.T) {
 		last.Role != "user" || !strings.Contains(last.Text, "Continue") {
 		t.Errorf("the continuation was asked with %+v, %+v", partial, last)
 	}
-
-	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "Thanks", Conversation: "trip"})
-	kept := chat.turns[3].Messages
-	if len(kept) != 4 || kept[1].Text != "When?" || kept[2].Text != "The ferry leaves at nine." || kept[3].Text != "Thanks" {
-		t.Errorf("the next question was asked with %+v", kept)
-	}
 }
 
 func TestTruncatedToolCallDoesNotRun(t *testing.T) {
 	partial := conversation.ToolCall{ID: "1", Name: "note_read", Arguments: `{"path":"Tri`}
 	chat := &scriptedChat{replies: []conversation.Reply{cutReply("", partial), noteCallReply("2", "note_read", "Trips/Ferry.md"), textReply("done")}}
 	tools := &fakeTools{}
-	answerer, _ := newAnswerer(t, chat, tools)
+	answerer := newAnswerer(t, chat, tools)
 
 	_, reason := runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "read it"})
 
@@ -461,7 +433,7 @@ func TestTruncatedToolCallDoesNotRun(t *testing.T) {
 
 func TestEmptyContinuationStopsAtMaxTokens(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{cutReply("long"), cutReply("")}}
-	answerer, _ := newAnswerer(t, chat, &fakeTools{})
+	answerer := newAnswerer(t, chat, &fakeTools{})
 
 	frames, reason := runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "hi"})
 
@@ -470,18 +442,13 @@ func TestEmptyContinuationStopsAtMaxTokens(t *testing.T) {
 	}
 }
 
-func TestStepLimitKeepsTruncatedAnswer(t *testing.T) {
+func TestATruncatedAnswerStopsAtTheLimitOfSteps(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{cutReply("la ")}}
-	answerer := newAnswererOf(t, chat, &fakeTools{}, staticSettings{value: settings.Settings{MaxSteps: 3}}, clock.System{})
+	answerer := newAnswererOf(t, chat, &fakeTools{}, staticSettings{value: settings.Settings{MaxSteps: 3}})
 
 	_, reason := runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "sing", Conversation: "song"})
 	if reason != acp.StopReason_STOP_REASON_MAX_TURN_REQUESTS || len(chat.turns) != 3 {
 		t.Errorf("stop = %v after %d turns", reason, len(chat.turns))
-	}
-
-	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "again", Conversation: "song"})
-	if kept := chat.turns[3].Messages; len(kept) != 4 || kept[2].Text != "la la la " {
-		t.Errorf("the next question was asked with %+v", kept)
 	}
 }
 
@@ -496,7 +463,7 @@ func TestAChatThatFailsStopsTheTaskWithTheReasonOfItsConnection(t *testing.T) {
 		errors.New("the stream broke"): connection.ReasonUnavailable,
 	} {
 		chat := &scriptedChat{err: failure}
-		answerer, _ := newAnswerer(t, chat, &fakeTools{})
+		answerer := newAnswerer(t, chat, &fakeTools{})
 
 		_, _, err := run(t, answerer, &acp.TaskRequest{Prompt: "hi"})
 
@@ -508,7 +475,7 @@ func TestAChatThatFailsStopsTheTaskWithTheReasonOfItsConnection(t *testing.T) {
 
 func TestAChatWhoseConnectionLeftLLMChatAsksToChooseAModel(t *testing.T) {
 	chat := &scriptedChat{err: connection.ErrNoConnection}
-	answerer, _ := newAnswerer(t, chat, &fakeTools{})
+	answerer := newAnswerer(t, chat, &fakeTools{})
 
 	frames, _, err := run(t, answerer, &acp.TaskRequest{Prompt: "hi"})
 
@@ -523,7 +490,7 @@ func TestAChatWhoseConnectionLeftLLMChatAsksToChooseAModel(t *testing.T) {
 func TestScreenContextReachesTheModelForOnlyItsOwnTurn(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{textReply("done")}}
 	answerer, err := answer.New(answer.Parts{
-		Store: staticSettings{}, Chat: chat, Models: meadowModels{}, Tools: &fakeTools{}, Transcripts: newTranscripts(t), Clock: clock.System{},
+		Store: staticSettings{}, Chat: chat, Models: meadowModels{}, Tools: &fakeTools{},
 		ReadScreenContext: func(context map[string]string) string { return context["app/screen"] },
 	})
 	if err != nil {
@@ -559,7 +526,7 @@ func TestTheScreenInstructionNamesTheNoteOfARequest(t *testing.T) {
 	const screen = `{"kind":"note","notePath":"Notes/Index.md","isPrevious":true}`
 	chat := &scriptedChat{replies: []conversation.Reply{textReply("done")}}
 	answerer, err := answer.New(answer.Parts{
-		Store: staticSettings{}, Chat: chat, Models: meadowModels{}, Tools: &fakeTools{}, Transcripts: newTranscripts(t), Clock: clock.System{},
+		Store: staticSettings{}, Chat: chat, Models: meadowModels{}, Tools: &fakeTools{},
 		ReadScreenContext: func(context map[string]string) string { return context["app/screen"] },
 	})
 	if err != nil {
@@ -585,8 +552,8 @@ func TestTheScreenInstructionNamesTheNoteOfARequest(t *testing.T) {
 
 func TestTheTurnsOfAConversationCarryOneSessionID(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{noteCallReply("1", "note_read", "Trips/Ferry.md"), textReply("done")}}
-	answerer, _ := newAnswerer(t, chat, &fakeTools{})
-	restarted, _ := newAnswerer(t, chat, &fakeTools{})
+	answerer := newAnswerer(t, chat, &fakeTools{})
+	restarted := newAnswerer(t, chat, &fakeTools{})
 
 	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "q", Conversation: "Trips/Ferry.md"})
 	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "q", Conversation: "Trips/Ferry.md"})
@@ -606,115 +573,68 @@ func TestTheTurnsOfAConversationCarryOneSessionID(t *testing.T) {
 	}
 }
 
-func TestAConversationContinuesFromItsHistory(t *testing.T) {
-	chat := &scriptedChat{replies: []conversation.Reply{textReply("one")}}
-	answerer, _ := newAnswerer(t, chat, &fakeTools{})
-	task := &acp.TaskRequest{Prompt: "q", Conversation: "thread"}
-
-	runTaskToEnd(t, answerer, task)
-	runTaskToEnd(t, answerer, task)
-	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "q"})
-
-	if got := len(chat.turns[1].Messages); got != 4 {
-		t.Errorf("the second turn holds %d messages, want 4 (system, question, answer, question)", got)
-	}
-	if got := len(chat.turns[2].Messages); got != 2 {
-		t.Errorf("a task of no conversation holds %d messages, want 2", got)
-	}
+func earlier(role acp.HistoryRole, text string) *acp.HistoryMessage {
+	return &acp.HistoryMessage{Role: role, Text: text}
 }
 
-func TestAConversationIdleForThirtyMinutesIsForgotten(t *testing.T) {
-	chat := &scriptedChat{replies: []conversation.Reply{textReply("one")}}
-	answerer, now := newAnswerer(t, chat, &fakeTools{})
-	task := &acp.TaskRequest{Prompt: "q", Conversation: "thread"}
-
-	runTaskToEnd(t, answerer, task)
-	now.Advance(29 * time.Minute)
-	runTaskToEnd(t, answerer, task)
-	now.Advance(30 * time.Minute)
-	runTaskToEnd(t, answerer, task)
-
-	if kept, forgotten := len(chat.turns[1].Messages), len(chat.turns[2].Messages); kept != 4 || forgotten != 2 {
-		t.Errorf("the turns hold %d and %d messages, want 4 and 2", kept, forgotten)
-	}
-}
-
-func TestANinthConversationForgetsTheOneUsedLongestAgo(t *testing.T) {
-	chat := &scriptedChat{replies: []conversation.Reply{textReply("one")}}
-	answerer, now := newAnswerer(t, chat, &fakeTools{})
-	for _, id := range []string{"t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9"} {
-		runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "q", Conversation: id})
-		now.Advance(time.Minute)
-	}
-
-	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "q", Conversation: "t2"})
-	runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: "q", Conversation: "t1"})
-
-	turns := chat.turns
-	if kept, forgotten := len(turns[len(turns)-2].Messages), len(turns[len(turns)-1].Messages); kept != 4 || forgotten != 2 {
-		t.Errorf("t2 holds %d messages and t1 %d, want 4 and 2", kept, forgotten)
-	}
-}
-
-func TestAStoppedPluginKeepsTheTimeLimitOfAConversation(t *testing.T) {
+func TestTheModelReadsTheEarlierMessagesOfTheTask(t *testing.T) {
+	const person, agent = acp.HistoryRole_HISTORY_ROLE_PERSON, acp.HistoryRole_HISTORY_ROLE_AGENT
 	for name, test := range map[string]struct {
-		pause time.Duration
-		want  int
+		history []*acp.HistoryMessage
+		want    []string
 	}{
-		"before the limit": {29 * time.Minute, 4},
-		"at the limit":     {30 * time.Minute, 2},
+		"a conversation that starts": {nil, []string{"user: When?"}},
+		"a conversation that continues": {
+			[]*acp.HistoryMessage{earlier(person, "Is there a ferry?"), earlier(agent, "Yes, to the island.")},
+			[]string{"user: Is there a ferry?", "assistant: Yes, to the island.", "user: When?"},
+		},
+		"a question that was not answered": {
+			[]*acp.HistoryMessage{earlier(person, "Hello"), earlier(agent, "Hi."), earlier(person, "Is there a ferry?")},
+			[]string{"user: Hello", "assistant: Hi.", "user: Is there a ferry?\n\nWhen?"},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			chat := &scriptedChat{replies: []conversation.Reply{textReply("one")}}
-			now := newFakeClock(time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC))
-			transcripts := newTranscripts(t)
-			task := &acp.TaskRequest{Prompt: "q", Conversation: "thread"}
-			runTaskToEnd(t, newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, transcripts, now), task)
+			chat := &scriptedChat{replies: []conversation.Reply{textReply("At nine.")}}
 
-			now.Advance(test.pause)
-			runTaskToEnd(t, newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, transcripts, now), task)
+			runTaskToEnd(t, newAnswerer(t, chat, &fakeTools{}), &acp.TaskRequest{Prompt: "When?", Conversation: "trip", History: test.history})
 
-			if got := len(chat.turns[1].Messages); got != test.want {
-				t.Errorf("the turn after the restart holds %d messages, want %d", got, test.want)
+			var got []string
+			for _, message := range chat.turns[0].Messages[1:] {
+				got = append(got, message.Role+": "+message.Text)
+			}
+			if !slices.Equal(got, test.want) {
+				t.Errorf("the model got %q, want %q", got, test.want)
 			}
 		})
 	}
 }
 
-func TestAStartDeletesTheConversationsPastTheTimeLimit(t *testing.T) {
-	now := newFakeClock(time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC))
-	transcripts := newTranscripts(t)
+func TestTheAgentKeepsNothingOfAConversationBetweenTasks(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{textReply("one")}}
-	runTaskToEnd(t, newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, transcripts, now), &acp.TaskRequest{Prompt: "q", Conversation: "thread"})
+	answerer := newAnswerer(t, chat, &fakeTools{})
+	task := &acp.TaskRequest{Prompt: "q", Conversation: "thread", VaultId: "v1"}
 
-	now.Advance(30 * time.Minute)
-	newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, transcripts, now)
+	runTaskToEnd(t, answerer, task)
+	runTaskToEnd(t, answerer, task)
 
-	if kept, _ := transcripts.Read(conversation.TranscriptKey{ChatID: "thread"}); len(kept) != 0 {
-		t.Errorf("the start kept %v, want the conversation deleted", kept)
+	if got := len(chat.turns[1].Messages); got != 2 {
+		t.Errorf("the second turn holds %d messages, want 2 (system, question)", got)
 	}
 }
 
-func TestAFailingStoreIsReportedAndTheConversationContinues(t *testing.T) {
-	chat := &scriptedChat{replies: []conversation.Reply{textReply("one")}}
-	now := newFakeClock(time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC))
-	file := filepath.Join(t.TempDir(), "taken")
-	if err := os.WriteFile(file, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	var reported error
-	broken := transcriptfile.New(func() (string, error) { return file, nil }, func(err error) { reported = err })
-	answerer := newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, broken, now)
-	task := &acp.TaskRequest{Prompt: "q", Conversation: "thread"}
+func TestCancelVaultStopsOnlyTheTasksOfTheVault(t *testing.T) {
+	for vaultID, want := range map[string]error{"v1": context.Canceled, "v2": nil} {
+		t.Run(vaultID, func(t *testing.T) {
+			chat := &scriptedChat{replies: []conversation.Reply{textReply("late")}}
+			answerer := newAnswerer(t, chat, &fakeTools{})
+			chat.onStream = func() { answerer.CancelVault("v1") }
 
-	runTaskToEnd(t, answerer, task)
-	runTaskToEnd(t, answerer, task)
+			_, _, err := run(t, answerer, &acp.TaskRequest{VaultId: vaultID, Conversation: "thread", Prompt: "q"})
 
-	if got := len(chat.turns[1].Messages); got != 4 {
-		t.Errorf("the second turn holds %d messages, want 4", got)
-	}
-	if reported == nil {
-		t.Error("the failure of the store was not reported")
+			if !errors.Is(err, want) {
+				t.Errorf("the task ended with %v, want %v", err, want)
+			}
+		})
 	}
 }
 
@@ -723,7 +643,7 @@ func TestAFrameThatCannotBeSentEndsTheTaskWithItsError(t *testing.T) {
 
 	t.Run("message chunk stops stream", func(t *testing.T) {
 		chat := &scriptedChat{chunks: []string{"first", "second"}, replies: []conversation.Reply{textReply("")}}
-		answerer, _ := newAnswerer(t, chat, &fakeTools{})
+		answerer := newAnswerer(t, chat, &fakeTools{})
 		sent := 0
 
 		_, err := answerer.RunTask(t.Context(), getWren(), &acp.TaskRequest{Prompt: "say"}, func(*acp.TaskFrame) error {
@@ -740,7 +660,7 @@ func TestAFrameThatCannotBeSentEndsTheTaskWithItsError(t *testing.T) {
 
 	t.Run("message chunk when stream ignores emit error", func(t *testing.T) {
 		chat := &scriptedChat{ignoreEmitErr: true, replies: []conversation.Reply{textReply("hello")}}
-		answerer, _ := newAnswerer(t, chat, &fakeTools{})
+		answerer := newAnswerer(t, chat, &fakeTools{})
 
 		_, err := answerer.RunTask(t.Context(), getWren(), &acp.TaskRequest{Prompt: "say"}, func(*acp.TaskFrame) error {
 			return closed
@@ -761,7 +681,7 @@ func TestAFrameThatCannotBeSentEndsTheTaskWithItsError(t *testing.T) {
 			},
 		}, textReply("ok")}}
 		tools := &fakeTools{}
-		answerer, _ := newAnswerer(t, chat, tools)
+		answerer := newAnswerer(t, chat, tools)
 		sent := 0
 
 		_, err := answerer.RunTask(t.Context(), getWren(), &acp.TaskRequest{Prompt: "read"}, func(*acp.TaskFrame) error {
@@ -776,7 +696,7 @@ func TestAFrameThatCannotBeSentEndsTheTaskWithItsError(t *testing.T) {
 	t.Run("tool call update frame", func(t *testing.T) {
 		chat := &scriptedChat{replies: []conversation.Reply{callReply("1", "note_read", "{}"), textReply("ok")}}
 		tools := &fakeTools{}
-		answerer, _ := newAnswerer(t, chat, tools)
+		answerer := newAnswerer(t, chat, tools)
 
 		_, err := answerer.RunTask(t.Context(), getWren(), &acp.TaskRequest{Prompt: "read"}, func(frame *acp.TaskFrame) error {
 			if frame.GetToolCallUpdate() != nil {
@@ -793,7 +713,7 @@ func TestAFrameThatCannotBeSentEndsTheTaskWithItsError(t *testing.T) {
 func TestFailureOrCancellationInToolsOrStreamEndsTheTask(t *testing.T) {
 	t.Run("list tools failure", func(t *testing.T) {
 		failure := errors.New("tools unavailable")
-		answerer, _ := newAnswerer(t, &scriptedChat{}, &fakeTools{listErr: failure})
+		answerer := newAnswerer(t, &scriptedChat{}, &fakeTools{listErr: failure})
 
 		_, _, err := run(t, answerer, &acp.TaskRequest{Prompt: "hi"})
 		if !errors.Is(err, failure) {
@@ -807,7 +727,7 @@ func TestFailureOrCancellationInToolsOrStreamEndsTheTask(t *testing.T) {
 			listErr: errors.New("aborted"),
 			onList:  cancel,
 		}
-		answerer, _ := newAnswerer(t, &scriptedChat{}, tools)
+		answerer := newAnswerer(t, &scriptedChat{}, tools)
 
 		_, err := answerer.RunTask(ctx, getWren(), &acp.TaskRequest{Prompt: "hi"}, func(*acp.TaskFrame) error { return nil })
 		if !errors.Is(err, context.Canceled) {
@@ -822,7 +742,7 @@ func TestFailureOrCancellationInToolsOrStreamEndsTheTask(t *testing.T) {
 			replies:  []conversation.Reply{callReply("1", "note_read", "{}"), textReply("done")},
 		}
 		tools := &fakeTools{}
-		answerer, _ := newAnswerer(t, chat, tools)
+		answerer := newAnswerer(t, chat, tools)
 
 		_, err := answerer.RunTask(ctx, getWren(), &acp.TaskRequest{Prompt: "hi"}, func(*acp.TaskFrame) error { return nil })
 		if !errors.Is(err, context.Canceled) || len(chat.turns) != 1 || len(tools.called) != 0 {
@@ -834,7 +754,7 @@ func TestFailureOrCancellationInToolsOrStreamEndsTheTask(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		chat := &scriptedChat{replies: []conversation.Reply{callReply("1", "note_read", "{}"), textReply("done")}}
 		tools := &fakeTools{onCall: cancel}
-		answerer, _ := newAnswerer(t, chat, tools)
+		answerer := newAnswerer(t, chat, tools)
 		var frames []*acp.TaskFrame
 
 		_, err := answerer.RunTask(ctx, getWren(), &acp.TaskRequest{Prompt: "hi"}, func(frame *acp.TaskFrame) error {
@@ -848,14 +768,12 @@ func TestFailureOrCancellationInToolsOrStreamEndsTheTask(t *testing.T) {
 }
 
 func TestAnAnswererNeedsItsParts(t *testing.T) {
-	full := answer.Parts{Store: staticSettings{}, Chat: &scriptedChat{}, Models: meadowModels{}, Tools: &fakeTools{}, Transcripts: newTranscripts(t), Clock: clock.System{}}
+	full := answer.Parts{Store: staticSettings{}, Chat: &scriptedChat{}, Models: meadowModels{}, Tools: &fakeTools{}}
 	for name, modify := range map[string]func(*answer.Parts){
-		"no store":       func(p *answer.Parts) { p.Store = nil },
-		"no chat":        func(p *answer.Parts) { p.Chat = nil },
-		"no models":      func(p *answer.Parts) { p.Models = nil },
-		"no tools":       func(p *answer.Parts) { p.Tools = nil },
-		"no transcripts": func(p *answer.Parts) { p.Transcripts = nil },
-		"no clock":       func(p *answer.Parts) { p.Clock = nil },
+		"no store":  func(p *answer.Parts) { p.Store = nil },
+		"no chat":   func(p *answer.Parts) { p.Chat = nil },
+		"no models": func(p *answer.Parts) { p.Models = nil },
+		"no tools":  func(p *answer.Parts) { p.Tools = nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			parts := full
@@ -868,7 +786,7 @@ func TestAnAnswererNeedsItsParts(t *testing.T) {
 }
 
 func TestAClosedAnswererRejectsNewTasks(t *testing.T) {
-	answerer, _ := newAnswerer(t, &scriptedChat{replies: []conversation.Reply{textReply("hi")}}, &fakeTools{})
+	answerer := newAnswerer(t, &scriptedChat{replies: []conversation.Reply{textReply("hi")}}, &fakeTools{})
 	if err := answerer.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -876,68 +794,4 @@ func TestAClosedAnswererRejectsNewTasks(t *testing.T) {
 	_, _, err := run(t, answerer, &acp.TaskRequest{Prompt: "hi"})
 
 	assertUnavailable(t, err)
-}
-
-func TestGetMessagesKeepsTheHistoryWithinTheBudget(t *testing.T) {
-	const questions = 200
-	chat := &scriptedChat{}
-	for i := 1; i <= questions; i++ {
-		chat.replies = append(chat.replies, noteCallReply(fmt.Sprint("read-", i), "note_read", "Trips/Ferry.md"), textReply("It leaves at dawn."))
-	}
-	tools := &fakeTools{noteText: strings.Repeat("The ferry leaves the pier at dawn. ", 120)}
-	answerer, _ := newAnswerer(t, chat, tools)
-
-	for i := 1; i <= questions; i++ {
-		runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: fmt.Sprint("Question ", i, ": when does the ferry leave?"), Conversation: "ferry"})
-	}
-
-	half, last := chat.turns[questions-2].Messages, chat.turns[2*questions-2].Messages
-	if halfSize, lastSize := measureRequest(half), measureRequest(last); lastSize > halfSize+2*len(tools.noteText) {
-		t.Errorf("the request of question %d holds %d bytes and of question %d %d bytes: the history is sent without a bound", questions/2, halfSize, questions, lastSize)
-	}
-	assertWholeTurns(t, last, fmt.Sprint("Question ", questions, ":"))
-}
-
-func measureRequest(messages []conversation.Message) int {
-	size := 0
-	for _, message := range messages {
-		size += len(message.Text)
-		for _, call := range message.ToolCalls {
-			size += len(call.Arguments)
-		}
-	}
-	return size
-}
-
-func assertWholeTurns(t *testing.T, messages []conversation.Message, prompt string) {
-	t.Helper()
-	if messages[0].Role != "system" || messages[1].Role != "user" {
-		t.Errorf("the request starts with %s and %s, want the instructions and then a question", messages[0].Role, messages[1].Role)
-	}
-	if strings.HasPrefix(messages[1].Text, "Question 1:") {
-		t.Errorf("the request still holds the first question: the oldest turns are not left out")
-	}
-	if newest := messages[len(messages)-1]; newest.Role != "user" || !strings.HasPrefix(newest.Text, prompt) {
-		t.Errorf("the request ends with %+v, want the newest question", newest)
-	}
-	calls := map[string]int{}
-	for _, message := range messages {
-		for _, call := range message.ToolCalls {
-			calls[call.ID]++
-		}
-		if message.Role == "tool" {
-			calls[message.ToolCallID]--
-		}
-	}
-	for id, unanswered := range calls {
-		if unanswered != 0 {
-			t.Errorf("the tool call %s is sent without its result, or its result without the call", id)
-		}
-	}
-}
-
-func newFakeClock(start time.Time) *clocktest.Fake {
-	source := new(clocktest.Fake)
-	source.Set(start)
-	return source
 }

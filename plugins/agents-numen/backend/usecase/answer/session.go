@@ -5,21 +5,15 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 )
 
-func getSessionID(key conversation.TranscriptKey) string {
-	if key.ChatID == "" {
+func getSessionID(task *acp.TaskRequest) string {
+	if task.GetConversation() == "" {
 		return ""
-	}
-	conversationID := key.ChatID
-	prefix := "md.numen.agents.numen/session:"
-	if key.VaultID != "" {
-		prefix = "md.numen.agents.numen/scoped-session:"
-		conversationID = fmt.Sprintf("%q:%q:%d", key.VaultID, key.ChatID, key.Generation)
 	}
 	// The windows name a conversation with a random UUID, so its digest traces to nothing, and it stays the same
 	// when the plugin stops as idle and starts again.
-	digest := sha256.Sum256([]byte(prefix + conversationID))
+	digest := sha256.Sum256(fmt.Appendf(nil, "md.numen.agents.numen/session:%q:%q", task.GetVaultId(), task.GetConversation()))
 	return hex.EncodeToString(digest[:])
 }

@@ -22,6 +22,9 @@ export const UNAVAILABLE = 'unavailable'
 /** The code of a call made with `startsPlugin: false` while the backend does not run. */
 export const NOT_STARTED = 'not_started'
 
+/** The code of a call to a service no enabled plugin serves. */
+export const NOT_SERVED = 'not_served'
+
 /** The header, and its value, of a call that must not start the backend. */
 const START_PLUGIN_HEADER = 'Numen-Start-Plugin'
 const START_PLUGIN_NEVER = 'never'
@@ -86,6 +89,11 @@ const parseErrorEvent = (data: string): ApiError => {
   return { code: UNAVAILABLE, message: 'Invalid error event' }
 }
 
+const createStatusError = (status: number): ApiError => ({
+  code: status === 404 ? NOT_SERVED : UNAVAILABLE,
+  message: `HTTP ${status}`,
+})
+
 const readFailure = async (response: Response): Promise<ApiError> => {
   try {
     const body = (await response.json()) as Partial<ApiError> | null
@@ -93,9 +101,9 @@ const readFailure = async (response: Response): Promise<ApiError> => {
       return { code: body.code, message: body.message }
     }
   } catch {
-    return { code: UNAVAILABLE, message: `HTTP ${response.status}` }
+    return createStatusError(response.status)
   }
-  return { code: UNAVAILABLE, message: `HTTP ${response.status}` }
+  return createStatusError(response.status)
 }
 
 const createRequest = <Req>(

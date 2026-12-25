@@ -5,7 +5,6 @@ package service
 import (
 	"context"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
@@ -14,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hostchat"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hosttools"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/screencontext"
-	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/transcriptfile"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/usecase/answer"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/usecase/hostsettings"
@@ -42,14 +40,15 @@ type host struct {
 }
 
 func mount(s *server.Server, reach host) error {
-	agent, err := newAgent(reach, transcriptfile.New(s.GetDataDir, transcriptfile.LogError))
+	agent, err := newAgent(reach)
 	if err != nil {
 		return err
 	}
 	s.SetUpdateConfig(agent.settings.Configure)
 	connection.Mount(s, agent.provider)
 	pluginhost.MountStoreCleanup(s, "md.numen.agents.chat.history", func(_ context.Context, vaultID string) error {
-		return agent.answerer.Forget(vaultID, "")
+		agent.answerer.CancelVault(vaultID)
+		return nil
 	})
 	s.AddCloser(agent.answerer.Close)
 	return nil
@@ -63,10 +62,10 @@ type agent struct {
 	provider connection.Provider
 }
 
-func newAgent(reach host, transcripts ports.Transcripts) (*agent, error) {
+func newAgent(reach host) (*agent, error) {
 	store := new(hostsettings.Store)
 	answerer, err := answer.New(answer.Parts{
-		Store: store, Chat: reach.chat, Models: reach.models, Tools: reach.tools, Transcripts: transcripts, Clock: clock.System{},
+		Store: store, Chat: reach.chat, Models: reach.models, Tools: reach.tools,
 		ReadScreenContext: screencontext.ReadScreenContext,
 	})
 	if err != nil {

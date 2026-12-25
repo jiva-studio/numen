@@ -20,6 +20,12 @@ describe('the conversation an agent tab saves', () => {
     })
   })
 
+  it('keeps which question was not answered', () => {
+    const turns = [{ id: '1', voice: 'prompt', text: 'Why?', isUnanswered: true }] as const
+
+    expect(parseSavedConversation(createSavedConversation('', turns)).turns).toEqual(turns)
+  })
+
   it('reads back as saved, and as empty where the value is no saved conversation', () => {
     const saved = createSavedConversation(
       'follow-up?',

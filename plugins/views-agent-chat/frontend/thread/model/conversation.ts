@@ -20,6 +20,7 @@ import { createAnswer, type Answer } from './answer'
 import type { ChatRun } from './chatRun'
 import { createWorkLine, type WorkLine } from './work'
 import { createPlanTurn, readFrames } from './frames'
+import { listEarlierMessages } from '../lib/earlier'
 import type { Turn } from '../../types'
 import type { ConversationStrings } from './conversationStrings'
 
@@ -39,7 +40,7 @@ export interface Conversation {
 /**
  * toolContext is handed to every tool the agent calls; vault is the vault the tools work on, empty for the
  * vault the window shows. getPreferredRow returns the row each question asks first, undefined for the rows
- * in their order.
+ * in their order. reserve returns no run for a question that is not saved.
  */
 export interface ConversationOptions {
   readonly connections: ConnectionHost
@@ -49,7 +50,9 @@ export interface ConversationOptions {
   readonly vault?: string | undefined
   readonly paint?: Paint | undefined
   readonly getPreferredRow?: (() => ConnectionPreferredRow | undefined) | undefined
-  readonly reserve?: (question: string) => Promise<Result<ChatRun, chathistory.HistoryError>>
+  readonly reserve?: (
+    question: string,
+  ) => Promise<Result<ChatRun | undefined, chathistory.HistoryError>>
 }
 
 /**
@@ -74,16 +77,19 @@ export function useConversation(options: ConversationOptions): Conversation {
     )
     const flight = startFlight(work.clear)
     const preferred = readPreferredRow(options.getPreferredRow)
+    const spoken = listEarlierMessages(turns.value)
     try {
-      let run: ChatRun | undefined
-      if (options.reserve) {
-        const reserved = await options.reserve(question)
-        if (!reserved.ok) throw new Error(reserved.error.message)
-        run = reserved.value
+      const run = await reserveRun(options, question)
+      const prompt: Turn = {
+        id: run?.questionId ?? promptId ?? nextId(),
+        voice: 'prompt',
+        text: question,
       }
-      put({ id: run?.questionId ?? promptId ?? nextId(), voice: 'prompt', text: question })
+      put({ ...prompt, isUnanswered: true })
       work.setWaiting(true)
-      await sendQuestion(options, transcript, { question, flight, work, preferred, run })
+      const earlier = run?.earlier ?? spoken
+      const request = { question, earlier, flight, work, preferred, run }
+      if (await sendQuestion(options, transcript, request)) put(prompt)
     } finally {
       endFlight(flight)
     }
@@ -98,8 +104,19 @@ export function useConversation(options: ConversationOptions): Conversation {
   }
 }
 
+async function reserveRun(
+  options: ConversationOptions,
+  question: string,
+): Promise<ChatRun | undefined> {
+  if (!options.reserve) return undefined
+  const reserved = await options.reserve(question)
+  if (!reserved.ok) throw new Error(reserved.error.message)
+  return reserved.value
+}
+
 interface QuestionRequest {
   readonly question: string
+  readonly earlier: readonly acp.EarlierMessage[]
   readonly flight: AbortController
   readonly work: WorkLine
   readonly preferred: { preferred?: ConnectionPreferredRow }
@@ -107,7 +124,7 @@ interface QuestionRequest {
 }
 
 function getTaskFrames(options: ConversationOptions, request: QuestionRequest) {
-  const { question, flight, preferred, run } = request
+  const { question, earlier, flight, preferred, run } = request
   return acp.runTask(
     options.connections,
     {
@@ -119,6 +136,7 @@ function getTaskFrames(options: ConversationOptions, request: QuestionRequest) {
         [RUN_CONTEXT]: run?.runId ?? crypto.randomUUID(),
       },
       vaultId: options.vault ?? '',
+      history: [...earlier],
     },
     { signal: flight.signal, priority: 'interactive', ...preferred },
   )
@@ -129,15 +147,22 @@ function isCanceled(end: Result<acp.TaskDone, ConnectionError> | null) {
   return end.ok ? end.value.stopReason === acp.StopReason.CANCELED : end.error.error === 'canceled'
 }
 
+function getOutcome(isStopped: boolean, failure: string): chathistory.TurnOutcome {
+  if (isStopped) return 'stopped'
+  return failure ? 'failed' : 'completed'
+}
+
+const isAnswered = (outcome: chathistory.TurnOutcome, answer: Answer): boolean =>
+  outcome === 'completed' && answer.hasContent()
+
 async function finishRun(
-  run: ChatRun,
-  stopped: boolean,
+  run: ChatRun | undefined,
+  outcome: chathistory.TurnOutcome,
   failure: string,
   transcript: ReturnType<typeof useConversationTurns>,
 ) {
-  let status: chathistory.TurnOutcome = failure ? 'failed' : 'completed'
-  if (stopped) status = 'stopped'
-  const result = await run.finish(status, status === 'failed' ? failure : '')
+  if (!run) return
+  const result = await run.finish(outcome, outcome === 'failed' ? failure : '')
   if (!result.ok) {
     transcript.put({
       id: transcript.nextId(),
@@ -152,7 +177,7 @@ async function sendQuestion(
   options: ConversationOptions,
   transcript: ReturnType<typeof useConversationTurns>,
   request: QuestionRequest,
-) {
+): Promise<boolean> {
   const { put, drop, nextId } = transcript
   const { flight, work, run } = request
   let answerId = run?.answerId
@@ -165,8 +190,9 @@ async function sendQuestion(
   const plan = createPlanTurn(put, nextId)
   let failure = ''
   let isStopped = false
+  let outcome: chathistory.TurnOutcome
   try {
-    if (flight.signal.aborted) return
+    if (flight.signal.aborted) return false
     const frames = getTaskFrames(options, request)
     const end = await readFrames(frames, flight.signal, { answer, work, plan, run })
     isStopped = isCanceled(end)
@@ -184,8 +210,10 @@ async function sendQuestion(
       put({ id: createId(), voice: 'response', text: failure, state: 'failed' })
     }
   } finally {
-    if (run) await finishRun(run, flight.signal.aborted || isStopped, failure, transcript)
+    outcome = getOutcome(flight.signal.aborted || isStopped, failure)
+    await finishRun(run, outcome, failure, transcript)
   }
+  return isAnswered(outcome, answer)
 }
 
 const readPreferredRow = (

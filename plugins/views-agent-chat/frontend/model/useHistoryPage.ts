@@ -11,6 +11,19 @@ type Catalogue = ReturnType<typeof useChatCatalogue>
 const PAGE_SIZE = 20
 const MAX_PAGES = 3
 
+function readTurns(messages: readonly chathistory.SavedMessage[]): Turn[] {
+  const completed = new Set(
+    messages
+      .filter((message) => message.role === 'assistant' && message.status === 'completed')
+      .map((message) => message.parentId),
+  )
+  return messages.map((message) =>
+    message.role === 'user' && !completed.has(message.messageId)
+      ? { ...readTurn(message), isUnanswered: true }
+      : readTurn(message),
+  )
+}
+
 function readTurn(message: chathistory.SavedMessage): Turn {
   const voice = message.role === 'user' ? 'prompt' : 'response'
   const failed =
@@ -80,7 +93,7 @@ function applyOpening(state: State, conversation: Conversation, opening: ChatOpe
   state.title.value = page.chat.title
   state.focus.value = opening.focus
   if (!page.hasLater) state.parentId.value = page.messages.at(-1)?.messageId ?? ''
-  conversation.turns.value = page.messages.map(readTurn)
+  conversation.turns.value = readTurns(page.messages)
 }
 
 function getTarget(opening: ChatOpening) {

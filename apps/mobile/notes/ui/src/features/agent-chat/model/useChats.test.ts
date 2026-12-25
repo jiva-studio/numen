@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { browserClock } from '@numen/ui'
+import { acp } from '@numen/plugin-sdk/contracts'
 import type { AgentModel, Ask, Chat, LiveTurn, Undo } from '../lib/chat'
 import { getReplyActions } from '../lib/chat'
 import { createAgentModel } from './createAgentModel'
@@ -138,7 +139,13 @@ describe('useChats', () => {
     await flushPromises()
     expect(talk.chats.value).toHaveLength(1)
     expect(agent.questions).toStrictEqual([
-      { text: 'And beans?', chatId: 'march', vaultId: 'garden', model: HERON },
+      {
+        text: 'And beans?',
+        earlier: [{ role: acp.HistoryRole.PERSON, text: 'What to plant?' }],
+        chatId: 'march',
+        vaultId: 'garden',
+        model: HERON,
+      },
     ])
   })
 
@@ -174,7 +181,11 @@ describe('useChats', () => {
     await flushPromises()
     expect(talk.chats.value[0]?.turns).toStrictEqual([
       { isMine: true, text: 'Add peas' },
-      { isMine: false, text: 'No connection answers the agent' },
+      {
+        isMine: false,
+        text: 'No connection answers the agent',
+        failure: 'No connection answers the agent',
+      },
     ])
     expect(talk.card.value).toMatchObject({
       text: 'No connection answers the agent',
@@ -192,7 +203,7 @@ describe('useChats', () => {
     expect(agent.questions).toStrictEqual([])
     expect(talk.chats.value[0]?.turns).toStrictEqual([
       { isMine: true, text: 'Add peas' },
-      { isMine: false, text: reason },
+      { isMine: false, text: reason, failure: reason },
     ])
     expect(talk.card.value).toMatchObject({ text: reason, isRunning: false })
   })

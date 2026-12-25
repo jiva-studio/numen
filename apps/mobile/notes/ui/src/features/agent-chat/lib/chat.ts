@@ -1,4 +1,5 @@
 import { asValue, type Result } from '@numen/result'
+import type { acp } from '@numen/plugin-sdk/contracts'
 import { WORDS } from '../words'
 import type { ChatSearch } from './chatList'
 
@@ -135,9 +136,13 @@ export type AgentScreenContext = (
   | { readonly kind: 'recording'; readonly filePath: string }
 ) & { readonly isPrevious?: true }
 
-/** A message put to the agent: its text, the chat and the vault it belongs to, and the model it is put to. */
+/**
+ * A message put to the agent: its text, what was said in the chat before it, the chat and the vault it belongs to, and
+ * the model it is put to.
+ */
 interface Question {
   readonly text: string
+  readonly earlier?: readonly acp.EarlierMessage[]
   readonly chatId: string
   readonly runId?: string
   readonly vaultId: string
