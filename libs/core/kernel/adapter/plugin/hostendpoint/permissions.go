@@ -150,8 +150,8 @@ func getVaultPermissions() map[string]string {
 
 var errProcedureRefused = errors.New("no permission grants this procedure to a plugin")
 
-// permissionGate refuses, before a handler runs, a call whose token names no running plugin, whose procedure
-// has no entry in getProcedurePermissions, or whose plugin does not hold the permission of the procedure.
+// permissionGate checks the caller and procedure before dispatch. Tool and text search results require
+// the same permission at delivery.
 type permissionGate struct {
 	endpoint    *Endpoint
 	permissions map[string]string
@@ -163,10 +163,21 @@ func (e *Endpoint) newPermissionOption() connect.HandlerOption {
 
 func (g permissionGate) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		if err := g.check(req.Spec().Procedure, req.Header()); err != nil {
+		procedure := req.Spec().Procedure
+		if err := g.check(procedure, req.Header()); err != nil {
 			return nil, err
 		}
-		return next(ctx, req)
+		response, err := next(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		switch procedure {
+		case numenv1connect.PluginToolServiceCallToolProcedure, numenv1connect.SearchServiceSearchTextProcedure:
+			if err := g.check(procedure, req.Header()); err != nil {
+				return nil, err
+			}
+		}
+		return response, nil
 	}
 }
 

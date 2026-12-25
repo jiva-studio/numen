@@ -120,6 +120,9 @@ func hasPermission(permissions []string, effect v1.ToolEffect) bool {
 }
 
 func (p plugins) getPermissions(pluginID string) []string {
+	if !p.host.IsEnabled(pluginID) {
+		return nil
+	}
 	for _, info := range p.host.GetPluginInfos() {
 		if info.ID == pluginID {
 			return info.Permissions

@@ -51,8 +51,12 @@ func (c *Catalog) CallTool(ctx context.Context, callerID string, call *v1.CallTo
 	if index < 0 {
 		record.response = &v1.CallToolResponse{Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND}
 	} else {
-		record.pluginID = allowed[index].pluginID
-		record.response, record.err = c.plugins.callTool(ctx, allowed[index], call)
+		selected := allowed[index]
+		record.pluginID = selected.pluginID
+		record.response, record.err = c.plugins.callTool(ctx, selected, call)
+		if record.err == nil && !isAllowedTool(c.plugins.getPermissions(callerID), selected.spec) {
+			record.response = &v1.CallToolResponse{Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND}
+		}
 	}
 	record.duration = c.clock.Now().Sub(started)
 	writeCall(c.out, record)
@@ -64,11 +68,15 @@ func (c *Catalog) listAllowedTools(ctx context.Context, callerID string) []tool 
 	all := c.plugins.listTools(ctx, callerID)
 	allowed := make([]tool, 0, len(all))
 	for _, one := range all {
-		if hasPermission(permissions, one.spec.GetEffect()) && hasAll(permissions, one.spec.GetRequires()) {
+		if isAllowedTool(permissions, one.spec) {
 			allowed = append(allowed, one)
 		}
 	}
 	return allowed
+}
+
+func isAllowedTool(permissions []string, spec *v1.PluginTool) bool {
+	return hasPermission(permissions, spec.GetEffect()) && hasAll(permissions, spec.GetRequires())
 }
 
 func hasAll(permissions, required []string) bool {
