@@ -3,11 +3,11 @@ import { computed, useTemplateRef, watch } from 'vue'
 import { useWholeViewport } from '@numen/ui'
 import { Thread } from '../thread'
 import { MessageComposer, type AgentModelOption } from '../message-composer'
-import type { Turn } from '../types'
+import type { MessageFocus, Turn } from '../types'
 import type { AgentProps } from './Agent.types'
 
 /* --------------------------------- Props ---------------------------------- */
-withDefaults(defineProps<AgentProps>(), {
+withDefaults(defineProps<AgentProps & { messageFocus?: MessageFocus | undefined }>(), {
   isAnswerPending: false,
   canSubmit: true,
   isDisabled: false,
@@ -35,7 +35,9 @@ const emit = defineEmits<{
   (event: 'open-settings'): void
 }>()
 
-defineExpose({ focus: (how?: Parameters<HTMLElement['focus']>[0]) => composer.value?.focus(how) })
+defineExpose({
+  focus: (how?: Parameters<HTMLElement['focus']>[0]) => composer.value?.focus(how),
+})
 
 /* --------------------------------- State ---------------------------------- */
 const composer = useTemplateRef<InstanceType<typeof MessageComposer>>('composer')
@@ -47,7 +49,6 @@ const composerElement = computed(() => (composer.value?.$el as HTMLElement | und
 const { viewport: whole } = useWholeViewport(composerElement)
 const room = computed(() => `${whole.value.height}px`)
 
-/* -------------------------------- Helpers --------------------------------- */
 const agentStyle = computed(() => ({ '--agent-room': room.value }))
 
 /* --------------------------------- Hooks ---------------------------------- */
@@ -71,10 +72,15 @@ function onSelectReasoning(id: string) {
 
 <template>
   <div class="agent numen text-ink flex min-h-0 flex-col font-sans text-base" :style="agentStyle">
+    <div v-if="$slots.welcome" class="agent__thread agent__welcome">
+      <slot name="welcome" />
+    </div>
     <Thread
+      v-else
       ref="thread"
       class="agent__thread"
       :turns="turns"
+      :message-focus="messageFocus"
       @open="emit('open', $event)"
       @follow="(turn: Turn, href: string, press: MouseEvent) => emit('follow', turn, href, press)"
     >
@@ -146,6 +152,12 @@ function onSelectReasoning(id: string) {
     var(--numen-surface) 100%
   );
   z-index: 1;
+}
+
+.agent__welcome {
+  display: flex;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .agent__composer {
