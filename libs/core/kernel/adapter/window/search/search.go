@@ -4,7 +4,6 @@ package search
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -140,14 +139,10 @@ func (h *Handler) SearchText(
 	if err != nil {
 		return nil, err
 	}
-	parameters := search.GetTypingParameters(mode, int(r.Msg.GetLimit()))
-	parameters.Kinds = scope.Kinds
-	if slices.Contains(scope.Kinds, domain.KindPlugin) {
-		parameters.Each = search.GetResultsPerSource(int(r.Msg.GetResultsPerSource()), parameters.Limit)
-	}
-	parameters.PluginPrefix = scope.Prefix
-	parameters.ExcludePrefix = scope.ExcludePrefix
-	found, err := h.findText.ExecuteScoped(ctx, showing, r.Msg.GetQuery(), parameters)
+	found, err := h.findText.Execute(ctx, showing, r.Msg.GetQuery(), mode, search.Parameters{
+		Limit: int(r.Msg.GetLimit()), Each: int(r.Msg.GetResultsPerSource()),
+		Kinds: scope.Kinds, PluginPrefix: scope.Prefix, ExcludePrefix: scope.ExcludePrefix,
+	})
 	if errors.Is(err, context.Canceled) {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
