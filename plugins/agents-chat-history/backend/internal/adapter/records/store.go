@@ -34,6 +34,7 @@ func New(folder Folder) Store {
 	return Store{folder: folder, invalidateEntry: nil}
 }
 
+// NewWithInvalidation returns a store that calls invalidateEntry with each deleted chat until the call succeeds.
 func NewWithInvalidation(folder Folder, invalidateEntry func(context.Context, string) error) Store {
 	store := New(folder)
 	store.invalidateEntry = invalidateEntry

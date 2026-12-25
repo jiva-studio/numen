@@ -16,6 +16,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 const noStoreVault = v1.ErrorCode_ERROR_CODE_NO_VAULT
@@ -41,8 +42,7 @@ func (e *storeEndpoint) InvalidateStoreEntry(
 ) (*connect.Response[v1.InvalidateStoreEntryResponse], error) {
 	header := req.Header()
 	entryID := req.Msg.GetEntryId()
-	if len(header.Values(vault.Header)) != 1 || header.Get(vault.Header) == "" ||
-		entryID == "" || strings.TrimSpace(entryID) != entryID || strings.ContainsFunc(entryID, unicode.IsControl) {
+	if !hasOneVault(header) || !isStoreEntryID(entryID) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a vault and one store entry are required"))
 	}
 	access, owner, err := e.begin(header)
@@ -53,17 +53,34 @@ func (e *storeEndpoint) InvalidateStoreEntry(
 	if entries == nil || !entries.IsOwner(owner) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errProcedureRefused)
 	}
-	if access == nil {
-		return nil, connect.NewError(connect.CodeNotFound, plugin.ErrNoVault)
+	vaultID, err := getRequestedVault(access, header)
+	if err != nil {
+		return nil, err
 	}
-	v, ok := access.Switch.GetVault()
-	if !ok || string(v.ID) != header.Get(vault.Header) {
-		return nil, connect.NewError(connect.CodeNotFound, plugin.ErrNoVault)
-	}
-	if err := entries.InvalidateEntry(ctx, v.ID, owner, entryID); err != nil {
+	if err := entries.InvalidateEntry(ctx, vaultID, owner, entryID); err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
 	return connect.NewResponse(&v1.InvalidateStoreEntryResponse{}), nil
+}
+
+func hasOneVault(header http.Header) bool {
+	return len(header.Values(vault.Header)) == 1 && header.Get(vault.Header) != ""
+}
+
+// The host sends the entry ID to the dependents in an HTTP header.
+func isStoreEntryID(id string) bool {
+	return id != "" && strings.TrimSpace(id) == id && !strings.ContainsFunc(id, unicode.IsControl)
+}
+
+func getRequestedVault(access *vault.Access, header http.Header) (domain.VaultID, error) {
+	if access == nil {
+		return "", connect.NewError(connect.CodeNotFound, plugin.ErrNoVault)
+	}
+	v, ok := access.Switch.GetVault()
+	if !ok || string(v.ID) != header.Get(vault.Header) {
+		return "", connect.NewError(connect.CodeNotFound, plugin.ErrNoVault)
+	}
+	return v.ID, nil
 }
 
 func (e *storeEndpoint) openReader(ctx context.Context, header http.Header) (vault.StoreReader, v1.ErrorCode, error) {

@@ -93,6 +93,32 @@ func TestLateAnswerCannotRestoreTheVault(t *testing.T) {
 	}
 }
 
+func TestLateAnswerCannotRestoreADeletedConversation(t *testing.T) {
+	chat := &scriptedChat{replies: []conversation.Reply{textReply("late")}, ignoreEmitErr: true}
+	transcripts := newTranscripts(t)
+	_, now := newAnswerer(t, chat, &fakeTools{})
+	a := newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, transcripts, now)
+	task := &acp.TaskRequest{VaultId: "v1", Conversation: "thread", Prompt: "question"}
+	runTaskToEnd(t, a, task)
+	chat.onStream = func() {
+		if err := a.Forget("v1", "thread"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if frames, _, err := run(t, a, task); !errors.Is(err, context.Canceled) || len(frames) != 0 {
+		t.Fatalf("late answer: %v, %v", frames, err)
+	}
+	key := conversation.TranscriptKey{VaultID: "v1", ChatID: "thread"}
+	if _, err := transcripts.GetGeneration(key); !errors.Is(err, conversation.ErrForgotten) {
+		t.Fatalf("missing marker: %v", err)
+	}
+	chat.onStream = nil
+	restarted := newAnswererOver(t, chat, &fakeTools{}, staticSettings{}, transcripts, now)
+	if _, _, err := run(t, restarted, task); !errors.Is(err, conversation.ErrForgotten) {
+		t.Fatalf("restored conversation: %v", err)
+	}
+}
+
 type failingDeletion struct {
 	ports.Transcripts
 	failure error

@@ -363,3 +363,27 @@ func TestFailedEntryCleanupRemainsHiddenUntilRecovery(t *testing.T) {
 		t.Fatalf("other chat: %+v, cleanup attempts: %d", got, calls)
 	}
 }
+
+func TestNewQuestionFirstAppliesTheCleanupThatFailedEarlier(t *testing.T) {
+	_, store, clock := createArchive()
+	isAvailable := false
+	var forgotten []string
+	a := archive.New("writing", records.NewWithInvalidation(store, func(_ context.Context, id string) error {
+		if !isAvailable {
+			return errors.New("the agent is disabled")
+		}
+		forgotten = append(forgotten, id)
+		return nil
+	}), clock)
+	begin(t, a, createQuestion())
+	if err := a.Delete(t.Context(), chatID); err != nil {
+		t.Fatal(err)
+	}
+	isAvailable = true
+	other := createContinuation()
+	other.ChatID, other.ParentID = otherID, ""
+	begin(t, a, other)
+	if len(forgotten) != 1 || forgotten[0] != chatID {
+		t.Fatalf("forgotten before the new question: %v", forgotten)
+	}
+}

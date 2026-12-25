@@ -20,7 +20,7 @@ func MountStoreCleanup(s *server.Server, owner string, invalidate func(context.C
 	mountStoreCall(s, protocol.InvalidateStore, owner, invalidate, nil)
 }
 
-// Only the requested identity in the selected vault is invalidated.
+// MountStoreEntryCleanup clears the state that depends on one entry of the named owner's store in one vault.
 func MountStoreEntryCleanup(s *server.Server, owner string, invalidate func(context.Context, string, string) error) {
 	mountStoreCall(s, protocol.InvalidateStoreEntry, owner, nil, invalidate)
 }

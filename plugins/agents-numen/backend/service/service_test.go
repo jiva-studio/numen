@@ -212,3 +212,58 @@ func TestAConversationContinuesAfterThePluginStoppedBetweenTwoMessages(t *testin
 		t.Errorf("the tool calls kept are %+v, want the one of the first answer", calls)
 	}
 }
+
+func forgetChat(t *testing.T, baseURL, vaultID, chatID string) {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, baseURL+"/internal/store/invalidate-entry", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Authorization", "Bearer "+testToken)
+	request.Header.Set("Numen-Vault", vaultID)
+	request.Header.Set("Numen-Store-Owner", "md.numen.agents.chat.history")
+	request.Header.Set("Numen-Store-Entry", chatID)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := response.Body.Close(); err != nil || response.StatusCode != http.StatusNoContent {
+		t.Fatalf("the cleanup answered %d, %v", response.StatusCode, err)
+	}
+}
+
+func TestADeletedChatStaysForgottenAfterARestartAndTheOthersContinue(t *testing.T) {
+	model := &fakeModel{turns: []turn{newTextTurn("Water the garden.")}}
+	dataDir := t.TempDir()
+	gull := map[string]string{"model": "c-harbor|gull-7b"}
+	deleted := &acp.TaskRequest{Prompt: "What is the plan?", Conversation: "garden-1", VaultId: "v-garden"}
+	others := []*acp.TaskRequest{
+		{Prompt: "What is the plan?", Conversation: "garden-2", VaultId: "v-garden"},
+		{Prompt: "What is the plan?", Conversation: "garden-1", VaultId: "v-kitchen"},
+	}
+	url, stop := startAgentProcess(t, model, dataDir)
+	for _, task := range append([]*acp.TaskRequest{deleted}, others...) {
+		callTaskOf(t, http.DefaultClient, url, task, gull)
+	}
+	forgetChat(t, url, "v-garden", "garden-1")
+
+	expectForgotten := func(url string) {
+		t.Helper()
+		asked := len(model.getRequests())
+		callTaskOf(t, http.DefaultClient, url, deleted, gull)
+		if got := len(model.getRequests()); got != asked {
+			t.Fatalf("the deleted chat reached the model: %+v", model.getRequests()[asked:])
+		}
+	}
+	expectForgotten(url)
+	stop()
+	restartedURL, _ := startAgentProcess(t, model, dataDir)
+	expectForgotten(restartedURL)
+	for _, task := range others {
+		callTaskOf(t, http.DefaultClient, restartedURL, task, gull)
+		requests := model.getRequests()
+		if got := len(requests[len(requests)-1].Messages); got != 4 {
+			t.Errorf("chat %s of %s continued with %d messages, want 4", task.GetConversation(), task.GetVaultId(), got)
+		}
+	}
+}
