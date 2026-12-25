@@ -239,6 +239,8 @@ export const SyncInterval: Story = {
 /** Semantic search, the stored vectors and the two settings of the index. */
 export const Search: Story = { args: { start: ['search'] } }
 
+export const ChatHistory: Story = { args: { start: ['chat-history'] } }
+
 /** How Numen Agent answers. */
 export const NumenAgent: Story = { args: { start: ['agent'] } }
 

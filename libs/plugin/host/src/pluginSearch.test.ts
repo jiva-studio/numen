@@ -1,14 +1,48 @@
-import { describe, expect, it } from 'vitest'
-import { WIRE_ERROR_CODE, type IndexStatsClient } from '@numen/core-client'
+import { describe, expect, it, vi } from 'vitest'
+import { SEARCH_MODE, WIRE_ERROR_CODE, type IndexStatsClient } from '@numen/core-client'
 import { createPluginSearch } from './pluginSearch'
 
 type Answer = Awaited<ReturnType<IndexStatsClient['getIndexStats']>>
 
 const createClient = (answer: Partial<Answer>): IndexStatsClient => ({
+  searchNames: vi.fn(),
+  searchText: vi.fn(),
   getIndexStats: async () => answer as Answer,
 })
 
 describe('the search index a plugin reads', () => {
+  it('passes the collection to both searches and preserves the source of each match', async () => {
+    const client = createClient({})
+    const search = createPluginSearch(client)
+    const collection = { pluginId: 'md.numen.example', collection: 'records' }
+    const collectionFilter = { ...collection, onlyGroupId: 'field' }
+    const request = { query: 'heron', kinds: ['plugin'], limit: 5, collectionFilter }
+    const target = { ...collection, groupId: 'field', sourceId: 'page' }
+    const title = 'Field guide'
+    const ranges = [{ start: 0, end: 5 }]
+    const names = { matches: [{ target, title, ranges }] }
+    const text = { results: [{ target, title, text: 'heron', matchRanges: ranges }] }
+    vi.mocked(client.searchNames).mockResolvedValue(
+      names as Awaited<ReturnType<IndexStatsClient['searchNames']>>,
+    )
+    vi.mocked(client.searchText).mockResolvedValue(
+      text as Awaited<ReturnType<IndexStatsClient['searchText']>>,
+    )
+    expect(await search.searchNames(request)).toEqual({
+      ok: true,
+      value: [{ target, title, text: title, matchRanges: ranges }],
+    })
+    expect(await search.searchText({ ...request, mode: 'hybrid' })).toEqual({
+      ok: true,
+      value: [{ target, title, text: 'heron', matchRanges: ranges }],
+    })
+    expect(client.searchNames).toHaveBeenCalledWith(request)
+    expect(client.searchText).toHaveBeenCalledWith({
+      ...request,
+      mode: SEARCH_MODE.HYBRID,
+    })
+  })
+
   it('reads the statistics of the index as numbers', async () => {
     const search = createPluginSearch(
       createClient({

@@ -21,6 +21,9 @@ export const WORDS = {
   emptyHint: 'Create a note to see it here.',
   emptyCreate: 'Create note',
   results: 'Results',
+  searchSources: 'Search sources',
+  allSources: 'All',
+  files: 'Files',
   switchVault: 'switch vault',
 } as const
 

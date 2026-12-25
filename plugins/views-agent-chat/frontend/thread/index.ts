@@ -2,3 +2,4 @@
 export { default as Thread } from './ui/Thread.vue'
 export { useConversation } from './model/conversation'
 export type { Conversation } from './model/conversation'
+export { reserveChatRun } from './model/chatRun'

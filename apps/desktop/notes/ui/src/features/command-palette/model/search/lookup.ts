@@ -5,7 +5,7 @@ import type { PaletteItem } from '@numen/workbench'
 import type { Selector, SlotItem, CommandTarget as RunTarget } from '@numen/plugin-host'
 import type { NoteType } from '@/entities/file'
 import { COMMAND, ROW } from '@/shared/model/command'
-import type { NameMatch, SearchResult } from '../../lib/search/types'
+import type { NameMatch, PluginTarget, SearchResult } from '@/entities/search'
 import type { Words } from './search'
 
 export type { NameMatch, SearchResult }
@@ -15,10 +15,9 @@ export interface SearchMenuDeps {
   getEntries(target: RunTarget): readonly SlotItem[]
 }
 
-/**
- * no line at all.
- */
+/** The choices and location of a result in the palette. */
 export interface SearchHit {
+  source?: PluginTarget
   spot: HitSpot
   actionIds: readonly string[]
   type: NoteType | null
@@ -93,6 +92,7 @@ export function createNameItem(
   words: Words,
   entries: readonly SlotItem[] = [],
 ): SearchRow {
+  if (one.source) return createPluginResult('names', one.source, one, entries)
   const noteHeadingActions = createNoteActions(words.readAt, entries)
   const nameActions = createNoteActions(words.read, entries)
   return one.heading
@@ -163,12 +163,44 @@ function createDocumentResultHit(one: SearchResult, actionIds: readonly string[]
   }
 }
 
+function createPluginResult(
+  group: string,
+  source: PluginTarget,
+  one: NameMatch | SearchResult,
+  entries: readonly SlotItem[],
+): SearchRow {
+  const details = 'text' in one ? { detail: one.text, detailAt: one.matchRanges } : { at: one.at }
+  const actions = entries.flatMap((item) =>
+    item.kind === 'command' &&
+    item.values?.plugin === source.pluginId &&
+    item.values.collection === source.collection
+      ? [{ id: item.command, text: item.title }]
+      : [],
+  )
+  return {
+    item: {
+      id: `${group}:plugin:${source.pluginId}:${source.collection}:${source.groupId}:${source.sourceId ?? ''}:${source.rank}`,
+      title: one.title,
+      ...details,
+      actions,
+    },
+    hit: {
+      source,
+      spot: { path: '', title: one.title, line: -1, start: 0, length: 0 },
+      actionIds: actions.map((action) => action.id),
+      type: null,
+      selector: null,
+    },
+  }
+}
+
 export function createResultItem(
   group: string,
   one: SearchResult,
   words: Words,
   entries: readonly SlotItem[] = [],
 ): SearchRow {
+  if (one.source) return createPluginResult(group, one.source, one, entries)
   const note = createNoteActions(words.read, entries)
   const document = [{ id: ROW.openDocument, text: words.readDocument }]
   return {
@@ -202,6 +234,21 @@ export interface ResultChoice {
   readonly values?: Readonly<Record<string, string>>
 }
 
+function resolvePluginChoice(source: PluginTarget, command: string): ResultChoice {
+  const { pluginId, collection, groupId, sourceId } = source
+  return {
+    command,
+    over: null,
+    input: '',
+    values: {
+      plugin: pluginId,
+      collection,
+      'group-id': groupId,
+      ...(sourceId ? { 'source-id': sourceId } : {}),
+    },
+  }
+}
+
 function resolveNoteChoice(result: SearchHit, action: string): ResultChoice {
   const { path, title, line } = result.spot
   const place = { path, file: path, title }
@@ -232,6 +279,7 @@ export function resolveChoice(
       input: typed.trim(),
     }
   }
+  if (result.source) return resolvePluginChoice(result.source, action)
   if (result.type === null) {
     if (action !== ROW.openDocument) return null
     const place = { path: '', file: result.spot.path, title: result.spot.title }

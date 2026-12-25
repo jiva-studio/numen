@@ -22,6 +22,7 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
       syncService: 'test.sync.service',
       accountService: 'test.account.service',
       computeService: 'test.compute.service',
+      chatHistoryService: 'test.chat-history.service',
     }),
   }),
 }))

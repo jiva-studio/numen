@@ -58,7 +58,7 @@ func publishPluginExample(t *testing.T, sources *pluginindex.PluginSources, v do
 		Name: text.Title, Hash: getPluginHash(text.Title)}); err != nil {
 		t.Fatal(err)
 	}
-	update := pluginindex.PluginPublication{Key: key, Generation: generation, Revision: 1, Hash: getPluginHash(text.Text)}
+	update := pluginindex.PluginPublication{Key: key, Generation: generation, Revision: 1, Hash: getPluginHash(text.Text), RunID: text.RunID}
 	if err := sources.Publish(ctx, v, update); err != nil {
 		t.Fatal(err)
 	}
@@ -203,5 +203,35 @@ func TestPluginSourcesDetectMissingRecordsAndRejectStaleWrites(t *testing.T) {
 	}
 	if found, err := db.Chunks().Sources().GetFileStats(ctx, v.ID, domain.KindPlugin); err != nil || len(found) != 0 {
 		t.Fatalf("remaining sources: %+v, %v", found, err)
+	}
+}
+
+func TestPublicationBoundaryFollowsTheLatestSourceOfOneGroup(t *testing.T) {
+	ctx := t.Context()
+	db := openIndex(t)
+	v := domain.Vault{ID: "writing"}
+	if err := db.Vaults().Repository().Register(ctx, v.ID); err != nil {
+		t.Fatal(err)
+	}
+	reader := &pluginSourceReader{text: source.PluginText{Text: "Wolves follow the trail", Title: "Field notes", RunID: "latest"}}
+	sources := pluginindex.NewPluginSources(db.Chunks().Sources(), reader.Read, testsupport.GetMachine(), func() chunking.CutNotes {
+		return chunking.NewCutNotes(0)
+	}, nil)
+	key := source.PluginKey{Owner: "md.numen.test", Collection: "texts", GroupID: "one", SourceID: "first"}
+	update := publishPluginExample(t, sources, v, key, reader.text)
+	path, err := sources.GetBoundary(v.ID, key, "latest")
+	if err != nil || path != "/plugin/md.numen.test/texts/one/first" {
+		t.Fatalf("boundary %q, error %v", path, err)
+	}
+	if _, err := sources.GetBoundary(v.ID, key, "unknown"); !errors.Is(err, source.ErrPluginSourceUnavailable) {
+		t.Fatalf("unknown run: %v", err)
+	}
+	update.Key.SourceID = "second"
+	update.Revision++
+	if err := sources.Publish(ctx, v, update); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sources.GetBoundary(v.ID, key, "latest"); !errors.Is(err, source.ErrPluginSourceUnavailable) {
+		t.Fatalf("ambiguous boundary: %v", err)
 	}
 }

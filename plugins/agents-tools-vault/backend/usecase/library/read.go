@@ -29,7 +29,7 @@ type ReadRequest struct {
 type Range struct {
 	Start  int
 	Length int
-	Place  *Place
+	Place  *textplace.Place
 }
 
 // Text is the text read of a file. Kind and Version are empty for a text file.

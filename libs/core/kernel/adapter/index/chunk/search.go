@@ -86,19 +86,19 @@ func (q *Search) findResults(ctx context.Context, vaultID domain.VaultID, query 
 
 func (q *Search) readResults(ctx context.Context, vault int64, expression string, query source.LexicalQuery, search resultStatements) (_ []domain.SearchResult, err error) {
 	var rows *sql.Rows
+	out := source.NewCandidates[domain.SearchResult](query.Limit, query.Kinds)
 	composed, decomposed := norm.NFC.String(query.PathPrefix), norm.NFD.String(query.PathPrefix)
 	if len(query.Kinds) == 0 {
 		rows, err = q.db.QueryContext(ctx, search.all, expression, vault, query.Limit, composed, decomposed)
 	} else {
 		kindFilter := formatKinds(query.Kinds)
-		rows, err = q.db.QueryContext(ctx, search.kinds, expression, vault, kindFilter, query.Limit, composed, decomposed)
+		rows, err = q.db.QueryContext(ctx, search.kinds, expression, vault, kindFilter, out.GetRowLimit(), composed, decomposed, query.PluginPrefix, query.ExcludePrefix)
 	}
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 
-	var out []domain.SearchResult
 	for rows.Next() {
 		var p domain.SearchResult
 		var row int64
@@ -110,9 +110,11 @@ func (q *Search) readResults(ctx context.Context, vault int64, expression string
 		if search.hasWordScore {
 			p.WordScore = &score
 		}
-		out = append(out, p)
+		if !out.Add(p.Path, p) {
+			break
+		}
 	}
-	return out, rows.Err()
+	return out.GetItems(), rows.Err()
 }
 
 func isQueryError(err error) bool {
@@ -135,7 +137,7 @@ func (q *Search) FindCoarseCandidates(ctx context.Context, vaultID domain.VaultI
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.findNearestWithPrefix(ctx, vault, query.Vector, query.Limit, query.PathPrefix)
+	rows, err := q.findNearestWithPrefix(ctx, vault, query)
 	if err != nil {
 		if q.hasOtherCoarseRecipe(ctx, query.Recipe) {
 			return nil, fmt.Errorf("%w: %w", source.ErrOtherRecipe, err)
@@ -155,8 +157,9 @@ func (q *Search) hasOtherCoarseRecipe(ctx context.Context, recipe string) bool {
 	return err == nil && currentRecipe != "" && currentRecipe != recipe
 }
 
-func (q *Search) findNearestWithPrefix(ctx context.Context, vault int64, query []float32, k int, pathPrefix string) (_ []int64, err error) {
-	if pathPrefix == "" {
+func (q *Search) findNearestWithPrefix(ctx context.Context, vault int64, scope source.CoarseQuery) (_ []int64, err error) {
+	query, k, pathPrefix := scope.Vector, scope.Limit, scope.PathPrefix
+	if pathPrefix == "" && scope.PluginPrefix == "" && len(scope.Kinds) == 0 {
 		return q.findNearestByBits(ctx, vault, query, k)
 	}
 	ctx, err = sqlwrite.DetachCancel(ctx)
@@ -164,22 +167,25 @@ func (q *Search) findNearestWithPrefix(ctx context.Context, vault int64, query [
 		return nil, err
 	}
 	composed, decomposed := norm.NFC.String(pathPrefix), norm.NFD.String(pathPrefix)
-	rows, err := q.db.QueryContext(ctx, coarsePrefixSQL, vector.QuantizeBits(query), vault, composed, k, getUpperBound(composed),
-		decomposed, getUpperBound(decomposed))
+	kept := source.NewCandidates[int64](k, scope.Kinds)
+	rows, err := q.db.QueryContext(ctx, coarsePrefixSQL, vector.QuantizeBits(query), vault, composed, kept.GetRowLimit(), getUpperBound(composed),
+		decomposed, getUpperBound(decomposed), formatKinds(scope.Kinds), scope.PluginPrefix, scope.ExcludePrefix)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 
-	var kept []int64
 	for rows.Next() {
 		var chunk int64
-		if err := rows.Scan(&chunk); err != nil {
+		var path string
+		if err := rows.Scan(&chunk, &path); err != nil {
 			return nil, err
 		}
-		kept = append(kept, chunk)
+		if !kept.Add(path, chunk) {
+			break
+		}
 	}
-	return kept, rows.Err()
+	return kept.GetItems(), rows.Err()
 }
 
 func getUpperBound(prefix string) any {
@@ -199,7 +205,7 @@ func (q *Search) findNearestByBits(ctx context.Context, vault int64, query []flo
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.db.QueryContext(ctx, coarseSQL, vector.QuantizeBits(query), vault, k)
+	rows, err := q.db.QueryContext(ctx, coarseSQL, vector.QuantizeBits(query), vault, k, vault)
 	if err != nil {
 		return nil, err
 	}

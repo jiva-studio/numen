@@ -75,7 +75,7 @@ func (e *collectionEndpoint) PublishCollectionSource(ctx context.Context, req *c
 	msg := req.Msg
 	key := source.PluginKey{Owner: call.owner, Collection: msg.GetCollection(), GroupID: msg.GetGroupId(), SourceID: msg.GetSourceId()}
 	update := pluginindex.PluginPublication{Key: key, Generation: msg.GetGeneration(), Revision: msg.GetRevision(),
-		Hash: msg.GetTextHash(), Name: msg.GetName(), IsDeleted: msg.GetDeleteGroup()}
+		Hash: msg.GetTextHash(), Name: msg.GetName(), IsDeleted: msg.GetDeleteGroup(), RunID: msg.GetRunId()}
 	code, err := answerCollection(ctx, call.sources.Publish(ctx, call.vault, update), v1.ErrorCode_ERROR_CODE_CONFLICT)
 	return connect.NewResponse(&v1.PublishCollectionSourceResponse{Error: code}), err
 }

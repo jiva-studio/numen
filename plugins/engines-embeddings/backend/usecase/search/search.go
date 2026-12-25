@@ -44,7 +44,7 @@ func (u Chunks) Execute(ctx context.Context, place searchsource.Place, q searchs
 		kinds[i] = hostdomain.SourceKind(kind)
 	}
 	found, err := index.FindNearestChunks(ctx, host.NearestQuery{
-		Recipe: place.Recipe, Vector: vector, Limit: q.Limit, Kinds: kinds, PathPrefix: q.PathPrefix, Floor: q.Floor,
+		Recipe: place.Recipe, Vector: vector, Limit: q.Limit, Kinds: kinds, PathPrefix: q.PathPrefix, PluginPrefix: q.PluginPrefix, ExcludePrefix: q.ExcludePrefix, Floor: q.Floor,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("find the nearest passages: %w", err)

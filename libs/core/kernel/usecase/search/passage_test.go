@@ -29,7 +29,7 @@ func TestEqualPassagesRemainDistinctAcrossSources(t *testing.T) {
 		{each: 1, want: []domain.ChunkID{"1", "2", "4"}},
 		{each: 2, want: []domain.ChunkID{"1", "2", "3", "4"}},
 	} {
-		got := chunksIn(places.selectPassages([]ParticipantResults{words}, tc.each, 10))
+		got := chunksIn(places.selectPassages([]ParticipantResults{words}, Parameters{Each: tc.each, EachGroup: tc.each, Limit: 10}))
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("limit %d per source returned %v, want %v", tc.each, got, tc.want)
 		}
@@ -50,7 +50,7 @@ func TestScoresFollowOnlyTheSamePassage(t *testing.T) {
 	meaning := ParticipantResults{Results: []domain.SearchResult{
 		{ChunkID: "2", Similarity: new(0.8)},
 	}}
-	got := places.selectPassages([]ParticipantResults{words, meaning}, 2, 3)
+	got := places.selectPassages([]ParticipantResults{words, meaning}, Parameters{EachGroup: 2, Limit: 3})
 	if len(got) != 2 || got[0].ChunkID != "1" || got[1].ChunkID != "3" {
 		t.Fatalf("got %v, want the first hit of each passage", chunksIn(got))
 	}
@@ -59,5 +59,21 @@ func TestScoresFollowOnlyTheSamePassage(t *testing.T) {
 	}
 	if got[1].Similarity != nil || got[1].WordScore == nil || *got[1].WordScore != 0.7 {
 		t.Errorf("scores from another passage changed the second hit: %+v", got[1])
+	}
+}
+
+func TestPluginGroupLimitKeepsDifferentSourcesAndCollapsesChunks(t *testing.T) {
+	const group = "/plugin/example/history/one/"
+	ranking := []ParticipantResults{{Results: []domain.SearchResult{
+		{Path: group + "a", Kind: domain.KindPlugin, ChunkID: "1", Start: 0, Length: 10},
+		{Path: group + "a", Kind: domain.KindPlugin, ChunkID: "2", Start: 10, Length: 10},
+		{Path: group + "b", Kind: domain.KindPlugin, ChunkID: "3", Start: 0, Length: 10},
+		{Path: group + "c", Kind: domain.KindPlugin, ChunkID: "4", Start: 0, Length: 10},
+		{Path: "/plugin/example/history/two/d", Kind: domain.KindPlugin, ChunkID: "5", Start: 0, Length: 10},
+	}}}
+	places := getPassagePlaces("vault", ranking)
+	hits := places.selectPassages(ranking, Parameters{EachGroup: 2, Limit: 3})
+	if len(hits) != 3 || hits[0].ChunkID != "1" || hits[1].ChunkID != "3" || hits[2].ChunkID != "5" {
+		t.Fatalf("group limit: %v", hits)
 	}
 }

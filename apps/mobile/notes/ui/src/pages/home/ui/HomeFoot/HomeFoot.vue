@@ -10,13 +10,15 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useWholeViewport } from '@numen/ui'
 import { AnswerCard, FloatingBar, RiseTransition } from '@numen/mobile-ui'
 import type { NoteRole } from '@/entities/note'
+import type { SearchScope } from '@/entities/file'
+import type { ChatTarget } from '@/features/agent-chat'
 import { getVaultAvatar } from '@/entities/vault'
 import {
   CHAT_WORDS,
   getActionButtons,
   getReplyLinkPieces,
   isExternalReplyLink,
-  readReplyLinkPath,
+  readReplyDestination,
 } from '@/features/agent-chat'
 import { NoteRoleChoice } from '@/features/note-create'
 import { VIEWS } from '../../model/screens'
@@ -41,6 +43,10 @@ const emit = defineEmits<{
   'choose-role': [role: NoteRole]
   'open-answer': []
   'follow-link': [path: string]
+  'follow-chat': [href: string]
+  'search-target': [target: ChatTarget]
+  'search-scope': [scope: SearchScope]
+  'search-scroll': [offset: number]
   'dismiss-answer': []
   'undo-answer': []
   'open-vaults': []
@@ -54,13 +60,21 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const { viewport } = useWholeViewport(useTemplateRef<HTMLElement>('foot'))
 const isComposing = ref(false)
-const words = computed(() => getBarWords(props.vault.name))
+const words = computed(() => {
+  const normal = getBarWords(props.vault.name)
+  if (!props.page.hasChatHistory || props.page.kind !== 'chat') return normal
+  return { ...normal, message: { ...normal.message, placeholder: CHAT_WORDS.continueChat } }
+})
 const avatar = computed(() => ({
   ...getVaultAvatar(props.vault.id, props.vault.name),
   label: `${props.vault.name}, ${WORDS.switchVault}`,
 }))
 const isPlexSearch = computed(
-  () => view.value === 'plex' && isSearching.value && query.value.trim() !== '',
+  () =>
+    view.value === 'plex' &&
+    props.page.kind === 'none' &&
+    isSearching.value &&
+    query.value.trim() !== '',
 )
 
 const answerStep = computed(() => {
@@ -80,8 +94,9 @@ watch(viewport, ({ height }) => emit('resize', height))
 function onFollow(href: string, press: MouseEvent): void {
   if (isExternalReplyLink(href)) return
   press.preventDefault()
-  const path = readReplyLinkPath(href, props.files)
-  if (path) emit('follow-link', path)
+  const target = readReplyDestination(href, props.files)
+  if (target.kind === 'file') emit('follow-link', target.path)
+  if (target.kind === 'chat' || target.kind === 'invalid') emit('follow-chat', href)
 }
 
 function onLeaveMessage(): void {
@@ -91,14 +106,6 @@ function onLeaveMessage(): void {
 function onAct(id: string): void {
   if (id === 'undo') emit('undo-answer')
   if (id === 'ok') emit('dismiss-answer')
-}
-
-function onOpenItem(path: string): void {
-  emit('open-item', path)
-}
-
-function onCreateNote(): void {
-  emit('create-note')
 }
 
 function onChooseRole(role: NoteRole): void {
@@ -134,11 +141,15 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         :files="files"
         :query="query"
         :text-hits="textSearch.hits"
+        :groups="textSearch.groups"
         :is-search-pending="textSearch.isPending"
         :downloading="downloading"
         :new-title="newNote.title"
-        @open="onOpenItem"
-        @create="onCreateNote"
+        @open="emit('open-item', $event)"
+        @create="emit('create-note')"
+        @scope="emit('search-scope', $event)"
+        @target="emit('search-target', $event)"
+        @scroll="emit('search-scroll', $event)"
       />
       <AnswerCard
         v-else-if="answer"

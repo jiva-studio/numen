@@ -1,0 +1,8 @@
+.home-screen {
+  position: absolute;
+  inset: 0;
+}
+
+.home-screen__panel {
+  block-size: 100%;
+}

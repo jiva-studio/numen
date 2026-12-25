@@ -88,6 +88,7 @@ export async function startCore(): Promise<{
   readonly syncService: string
   readonly accountService: string
   readonly computeService: string
+  readonly chatHistoryService: string
   readonly legal: { readonly terms: string; readonly privacy: string }
   readonly subscriptionsUrl: string
 }> {
@@ -98,6 +99,7 @@ export async function startCore(): Promise<{
     syncService,
     accountService,
     computeService,
+    chatHistoryService,
     termsUrl,
     privacyUrl,
     subscriptionsUrl,
@@ -112,6 +114,7 @@ export async function startCore(): Promise<{
     syncService,
     accountService,
     computeService,
+    chatHistoryService,
     legal: { terms: termsUrl, privacy: privacyUrl },
     subscriptionsUrl,
   }

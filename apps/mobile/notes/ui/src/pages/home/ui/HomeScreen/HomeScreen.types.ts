@@ -6,7 +6,7 @@ import type { PluginHealthApi } from '@/entities/plugin-health'
 import type { SubscriptionApi } from '@/entities/subscription'
 import type { UsageApi } from '@/entities/usage'
 import type { Vault, VaultApi, WatchVaultChanges } from '@/entities/vault'
-import type { Agent, Chat } from '@/features/agent-chat'
+import type { Agent, Chat, ChatHistoryApi } from '@/features/agent-chat'
 import type { FileTextApi } from '@/features/file-text'
 
 /** What the home screen takes of the device: its timer, its keyboard, and where the recent notes are kept. */
@@ -38,7 +38,9 @@ export interface HomeScreenProps {
   readonly identity: IdentityApi
   readonly watchVault: WatchVaultChanges
   readonly device: HomeDevice
-  readonly agent: Agent
+  readonly agent: Agent & {
+    readonly createChatHistory?: () => ChatHistoryApi
+  }
   readonly chats?: readonly Chat[]
   readonly requested?: NoteRequest | null
   readonly plexPath?: string | null

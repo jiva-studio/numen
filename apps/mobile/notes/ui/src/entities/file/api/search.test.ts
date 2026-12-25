@@ -9,10 +9,91 @@ import { createMobileClients } from '@/shared/api/clients'
 import { createFileApi } from './files'
 
 describe('createFileApi.findText', () => {
+  it('keeps chat selectors separate from file paths and respects the source filter', async () => {
+    const asked: { kinds: string[]; resultsPerSource: number }[] = []
+    const owner = {
+      pluginId: 'test.history',
+      collection: 'chats',
+      groupId: 'thread',
+      at: '2026-12-24T10:00:00Z',
+    }
+    const transport = createCoreTransport({
+      search: {
+        searchNames: () => ({ matches: [] }),
+        searchText: (request) => {
+          asked.push({ kinds: request.kinds, resultsPerSource: request.resultsPerSource })
+          return {
+            results: [
+              { path: 'Draft.md', text: 'Wolves' },
+              {
+                kind: 'chat',
+                title: 'Draft',
+                text: 'Wolves',
+                target: { ...owner, sourceId: 'first' },
+              },
+              {
+                kind: 'chat',
+                title: 'Draft',
+                text: 'Wolves',
+                target: { ...owner, sourceId: 'second' },
+              },
+              { kind: 'chat', path: 'wrong.md', text: 'Wolves', target: owner },
+            ],
+          }
+        },
+      },
+    })
+    const search = createFileApi(createMobileClients(transport))
+    const signal = new AbortController().signal
+    const mixed = await search.findSources!('wolves', signal, 'words', 'all')
+    const chats = await search.findSources!('wolves', signal, 'words', 'chats')
+    expect(asked).toEqual([
+      { kinds: ['note', 'file', 'plugin'], resultsPerSource: 0 },
+      { kinds: ['plugin'], resultsPerSource: 50 },
+    ])
+    expect(mixed.ok && [...mixed.value.files.keys()]).toEqual(['Draft.md'])
+    expect(mixed.ok && mixed.value.collections.map((hit) => hit.sourceId)).toEqual([
+      'first',
+      'second',
+    ])
+    expect(chats.ok && chats.value.files.size).toBe(0)
+    expect(chats.ok && chats.value.collections).toHaveLength(2)
+  })
+
+  it('opens a matching collection title without a message', async () => {
+    const transport = createCoreTransport({
+      search: {
+        searchNames: (request) => {
+          expect(request.kinds).toEqual(['plugin'])
+          return {
+            matches: [
+              {
+                title: 'Draft',
+                target: {
+                  pluginId: 'test.history',
+                  collection: 'chats',
+                  groupId: 'thread',
+                  sourceId: 'thread',
+                },
+              },
+            ],
+          }
+        },
+        searchText: () => ({ results: [] }),
+      },
+    })
+    const search = createFileApi(createMobileClients(transport))
+    const result = await search.findSources!('draft', new AbortController().signal, 'words', 'all')
+    expect(result.ok && result.value.collections).toMatchObject([
+      { title: 'Draft', groupId: 'thread', excerpt: [] },
+    ])
+  })
+
   it('asks for words or meaning and answers each file once, best first', async () => {
     const asked: { query: string; mode: number; searchId: string }[] = []
     const transport = createCoreTransport({
       search: {
+        searchNames: () => ({ matches: [] }),
         searchText: (request) => {
           asked.push({ query: request.query, mode: request.mode, searchId: request.searchId })
           return {
@@ -52,6 +133,7 @@ describe('createFileApi.findText', () => {
     const start = text.indexOf('weeks')
     const transport = createCoreTransport({
       search: {
+        searchNames: () => ({ matches: [] }),
         searchText: () => ({
           results: [{ path: 'Garden.md', text, matchRanges: [{ start, end: start + 5 }] }],
         }),
@@ -82,6 +164,7 @@ describe('createFileApi.findText', () => {
     const controller = new AbortController()
     const transport = createCoreTransport({
       search: {
+        searchNames: () => ({ matches: [] }),
         searchText: (request) => {
           asked = request.searchId
           controller.abort()
@@ -103,6 +186,7 @@ describe('createFileApi.findText', () => {
   it('answers the failure of the core as text', async () => {
     const transport = createCoreTransport({
       search: {
+        searchNames: () => ({ matches: [] }),
         searchText: () => {
           throw new ConnectError('the index is closed', Code.Internal)
         },

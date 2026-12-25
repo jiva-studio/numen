@@ -1,18 +1,14 @@
 <script setup lang="ts">
-/**
- * Shows Plex, notes and chats in the open vault. Note, recording, chat and Sync open over those views.
- * The Plex focus supplies the parent for notes created from search. The opening note supplies the initial focus.
- * When the phone has no identity, sending a message opens Sync and keeps the draft.
- */
 import { computed, ref, watch } from 'vue'
 import { AlertToast, ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
-import { ChatPage } from '@/features/agent-chat'
+import { CHAT_WORDS, ChatPage } from '@/features/agent-chat'
 import { FileTextPage } from '@/features/file-text'
 import { ProblemRows } from '@/features/problems'
 import { VaultSheet } from '@/features/vault-switch'
-import { findPageChat, findPageFile, getAgentScreen, getFootPage } from '../../lib/home'
+import { findPageFile, getAgentScreen, getFootPage } from '../../lib/home'
+import { useChatPage } from '../../model/useChatPage'
 import { LAYERS } from '../../model/screens'
 import { useAgentTalk } from '../../model/useAgentTalk'
 import { useAndroidBack } from '../../model/useAndroidBack'
@@ -27,10 +23,10 @@ import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeViews from '../HomeViews/HomeViews.vue'
 import NotePage from '../NotePage/NotePage.vue'
 import type { HomeScreenProps } from './HomeScreen.types'
+import { useNotesView } from './useNotesView'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<HomeScreenProps>(), { chats: () => [] })
-
 const message = defineModel<string>('message', { default: '' })
 
 /* --------------------------------- Events --------------------------------- */
@@ -46,12 +42,7 @@ const isVaultsOpen = ref(false)
 const isSwitching = ref(false)
 const footHeight = ref(0)
 const notice = useNotice(props.device.timer)
-const problems = useVaultListProblems(
-  props.menu,
-  isVaultsOpen,
-  props.device.storage,
-  notice.show,
-)
+const problems = useVaultListProblems(props.menu, isVaultsOpen, props.device.storage, notice.show)
 const pages = useNavigationStack()
 const audio = useRecordingPage(props.files.text, props.device.timer, pages, notice.show)
 const recent = useRecentNotes(props.vault.id, props.device.storage, props.device.timer)
@@ -74,8 +65,12 @@ const newNote = useNewNote({
   onFocus: (path) => emit('focus', path),
   onFailure: notice.show,
 })
+const notesView = useNotesView(items, recent, search, newNote)
 const { talk, ...agentTalk } = useAgentTalk({
   agent: props.agent,
+  timer: props.device.timer,
+  onError: (reason) => notice.show({ title: CHAT_WORDS.chats, reason }),
+  openFile: onOpenItem,
   vaultId: props.vault.id,
   chats: props.chats,
   identity: props.identity,
@@ -86,13 +81,13 @@ const { talk, ...agentTalk } = useAgentTalk({
   saveNote: items.note.saveEdits,
   leaveNote: items.note.leaving.save,
 })
-
 const { goBack } = items.note.leaving
 const settingsStack = useSettingsStack(pages.stack, goBack)
-
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
-const chat = computed(() => findPageChat(talk.chats.value, pages.shown.value))
-const footPage = computed(() => getFootPage(pages.stack.top.value, items.note.isEditing.value))
+const chat = useChatPage(talk, pages.shown)
+const footPage = computed(() =>
+  getFootPage(pages.stack.top.value, items.note.isEditing.value, !!talk.archive),
+)
 
 /* --------------------------------- Hooks ---------------------------------- */
 useAndroidBack(pages.stack, goBack)
@@ -106,12 +101,10 @@ function onOpenSettings(page = 'root'): void {
   isVaultsOpen.value = false
   pages.stack.push({ kind: 'sync', page })
 }
-
 function onOpenItem(path: string): void {
   search.isSearching.value = false
   items.open(path)
 }
-
 function onFindItem(path: string): void {
   search.isSearching.value = false
   items.focus(path)
@@ -131,22 +124,19 @@ function onFindItem(path: string): void {
     <template #views>
       <HomeViews
         v-model="view"
-        :files="items.files.value"
-        :is-listing="items.isListing.value"
-        :recent="recent.recent.value"
-        :fresh="recent.fresh.value"
-        :query="search.query.value"
-        :text-hits="search.textHits.value"
-        :is-search-pending="search.isPending.value"
-        :downloading="items.downloading.value"
-        :new-title="newNote.title.value"
-        :chats="talk.chats.value"
+        :notes="notesView"
+        :chats="agentTalk.list.value"
         :is-simple-transition="device.isSimpleTabTransition"
         @open-item="onOpenItem"
         @drop-item="items.drop"
         @create-note="newNote.create"
         @new-note="newNote.ask"
         @open-chat="agentTalk.openChat"
+        @open-target="agentTalk.openTarget"
+        @search-scope="search.scope.value = $event"
+        @search-scroll="search.scrollTop.value = $event"
+        @new-chat="agentTalk.newChat"
+        @chat-settings="onOpenSettings('chat-history')"
       >
         <slot name="plex" :show-failure="notice.show" />
       </HomeViews>
@@ -171,11 +161,15 @@ function onFindItem(path: string): void {
       />
       <ChatPage
         v-else-if="chat"
-        :chat="chat"
+        v-bind="chat"
         :files="items.files.value"
-        :live="agentTalk.getLive(chat.id)"
+        :live="agentTalk.getLive(chat.chat.id)"
         :foot-height="footHeight"
         @open="onOpenItem"
+        @follow-chat="agentTalk.follow($event, items.files.value)"
+        @target="agentTalk.openTarget"
+        @earlier="talk.archive?.loadEarlier()"
+        @later="talk.archive?.loadLater()"
         @undo="talk.undo"
       />
       <div v-else-if="pages.stack.top.value?.kind === 'sync'" class="home-screen__panel">
@@ -192,7 +186,7 @@ function onFindItem(path: string): void {
     :inert="isSwitching || undefined"
     :vault="vault"
     :files="items.files.value"
-    :text-search="{ hits: search.textHits.value, isPending: search.isPending.value }"
+    :text-search="search.textSearch.value"
     :downloading="items.downloading.value"
     :answer="talk.card.value"
     :page="footPage"
@@ -204,6 +198,10 @@ function onFindItem(path: string): void {
     @open-answer="agentTalk.openChat(talk.card.value?.chatId ?? '')"
     @dismiss-answer="talk.dismiss"
     @follow-link="onOpenItem"
+    @follow-chat="agentTalk.follow($event, items.files.value)"
+    @search-target="agentTalk.openTarget"
+    @search-scope="search.scope.value = $event"
+    @search-scroll="search.scrollTop.value = $event"
     @undo-answer="talk.undo(talk.card.value?.agentRun ?? '')"
     @open-vaults="isVaultsOpen = true"
     @send="agentTalk.send"
@@ -236,13 +234,4 @@ function onFindItem(path: string): void {
   />
 </template>
 
-<style scoped>
-.home-screen {
-  position: absolute;
-  inset: 0;
-}
-
-.home-screen__panel {
-  block-size: 100%;
-}
-</style>
+<style scoped src="./HomeScreen.css"></style>

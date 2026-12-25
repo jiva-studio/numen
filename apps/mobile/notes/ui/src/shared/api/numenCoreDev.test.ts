@@ -12,6 +12,7 @@ const DEV_CORE = {
   syncService: 'test.sync.service',
   accountService: 'test.account.service',
   computeService: 'test.compute.service',
+  chatHistoryService: 'test.chat-history.service',
   termsUrl: 'https://example.com/terms',
   privacyUrl: 'https://example.com/privacy',
   subscriptionsUrl: 'https://example.com/subscriptions',
@@ -54,6 +55,7 @@ describe('createDevNumenCore start', () => {
     ],
     ['the account service is missing', { ...DEV_CORE, accountService: undefined }],
     ['the compute service is missing', { ...DEV_CORE, computeService: undefined }],
+    ['the chat history service is missing', { ...DEV_CORE, chatHistoryService: undefined }],
     ['the address of the terms is missing', { ...DEV_CORE, termsUrl: undefined }],
   ])('rejects when %s', async (_, line) => {
     const { core } = createCore(JSON.stringify(line))

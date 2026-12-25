@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import type { SearchExcerpt, TextSearchHits, VaultFile } from '@/entities/file'
+import type { SearchExcerpt, SearchScope, TextSearchHits, VaultFile } from '@/entities/file'
 import { findItems } from '../lib/home'
 
 interface SearchRows {
@@ -7,6 +7,7 @@ interface SearchRows {
   readonly query: string
   readonly textHits: TextSearchHits
   readonly isSearchPending?: boolean
+  readonly groups?: { readonly scope: SearchScope; readonly chats: readonly unknown[] }
 }
 
 interface SearchResult {
@@ -20,15 +21,37 @@ interface SearchRow {
 }
 
 export function useSearchRows(props: SearchRows, titleLimit?: number) {
-  const paths = computed(() => new Set(props.files.map((file) => file.path)))
+  const scope = computed(() => props.groups?.scope ?? 'all')
+  const files = computed(() => {
+    if (scope.value === 'chats') return []
+    if (scope.value === 'all') return props.files
+    return props.files.filter((file) => file.isNote === (scope.value === 'notes'))
+  })
+  const paths = computed(() => new Set(files.value.map((file) => file.path)))
   const result = computed<SearchResult>((previous) => {
     const query = props.query.trim()
     return {
       query,
-      rows: updateRows(props, titleLimit, previous?.query ? previous.rows : [], paths.value),
+      rows: updateRows(
+        { ...props, files: files.value },
+        titleLimit,
+        previous?.query ? previous.rows : [],
+        paths.value,
+      ),
     }
   })
-  return computed(() => result.value.rows)
+  const scopes = computed<SearchScope[]>((previous) => {
+    if (!props.groups || !props.query.trim()) return []
+    if (props.groups.scope !== 'all' && previous?.includes(props.groups.scope)) return previous
+    const available: SearchScope[] = ['all']
+    const matches = findItems(props.files, props.query, props.textHits)
+    if (matches.some((file) => file.isNote)) available.push('notes')
+    if (matches.some((file) => !file.isNote)) available.push('files')
+    if (props.groups.chats.length) available.push('chats')
+    return available
+  })
+  const found = computed(() => result.value.rows)
+  return { found, scope, scopes }
 }
 
 function updateRows(
