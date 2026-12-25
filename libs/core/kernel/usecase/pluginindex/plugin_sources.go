@@ -43,6 +43,7 @@ type collectionScope struct {
 
 type collectionState struct {
 	generation uint64
+	recipe     string
 	groups     map[string]groupState
 }
 
@@ -88,7 +89,8 @@ func (u *PluginSources) SetEnabled(ctx context.Context, v domain.Vault, owner, c
 		u.active[scope] = collectionState{}
 		return 0, u.removeUnder(ctx, v.ID, path)
 	}
-	if state := u.active[scope]; state.generation != 0 {
+	recipe := chunking.GetTextVersionRecipe(u.cut().Sizes)
+	if state := u.active[scope]; state.generation != 0 && state.recipe == recipe {
 		ready, err := u.hasIndex(ctx, scope, state)
 		if err != nil {
 			return 0, err
@@ -98,7 +100,7 @@ func (u *PluginSources) SetEnabled(ctx context.Context, v domain.Vault, owner, c
 		}
 	}
 	u.next++
-	u.active[scope] = collectionState{generation: u.next, groups: make(map[string]groupState)}
+	u.active[scope] = collectionState{generation: u.next, recipe: recipe, groups: make(map[string]groupState)}
 	return u.next, nil
 }
 
@@ -186,7 +188,7 @@ func publishName(ctx context.Context, u *PluginSources, id domain.VaultID, updat
 		return source.ErrPluginSourceUnavailable
 	}
 	return u.commit(ctx, id, update, func() error {
-		if unchanged, err := u.isUnchanged(ctx, id, path, update.Hash); unchanged || err != nil {
+		if unchanged, err := u.isUnchanged(ctx, id, path, update.Hash, ""); unchanged || err != nil {
 			return err
 		}
 		return u.index.SaveName(ctx, id, getSource(u.clock, path, update.Hash, update.Name), update.Name)
@@ -198,7 +200,9 @@ func publishText(ctx context.Context, u *PluginSources, v domain.Vault, update P
 	if key.SourceID == key.GroupID {
 		return source.ErrPluginSourceUnavailable
 	}
-	if unchanged, err := u.isUnchanged(ctx, v.ID, path, update.Hash); err != nil {
+	cut := u.cut()
+	recipe := chunking.GetTextVersionRecipe(cut.Sizes)
+	if unchanged, err := u.isUnchanged(ctx, v.ID, path, update.Hash, recipe); err != nil {
 		return err
 	} else if unchanged {
 		if _, err := u.ReadPluginSource(ctx, v, path, update.Hash); err != nil {
@@ -210,10 +214,9 @@ func publishText(ctx context.Context, u *PluginSources, v domain.Vault, update P
 	if err != nil {
 		return err
 	}
-	cut := u.cut()
 	doc := domain.NewVersionText(domain.TextVersion{}, []domain.TextSegment{{Text: text.Text}})
 	src := getSource(u.clock, path, update.Hash, text.Text)
-	src.Recipe = chunking.GetTextVersionRecipe(cut.Sizes)
+	src.Recipe = recipe
 	extraction := domain.SourceChunks{Source: src, Chunks: chunking.CutVersion(doc, cut.Sizes, cut.Legibility)}
 	err = u.commit(ctx, v.ID, update, func() error {
 		return u.index.SaveExtraction(ctx, v.ID, extraction)
@@ -224,9 +227,9 @@ func publishText(ctx context.Context, u *PluginSources, v domain.Vault, update P
 	return err
 }
 
-func (u *PluginSources) isUnchanged(ctx context.Context, id domain.VaultID, path, hash string) (bool, error) {
+func (u *PluginSources) isUnchanged(ctx context.Context, id domain.VaultID, path, hash, recipe string) (bool, error) {
 	record, exists, err := u.index.GetSourceText(ctx, id, path)
-	return exists && record.ContentHash == hash, err
+	return exists && record.ContentHash == hash && (recipe == "" || record.Recipe == recipe), err
 }
 
 func getSource(clock machineport.Clock, path, hash, text string) domain.Source {

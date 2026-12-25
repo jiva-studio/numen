@@ -221,6 +221,7 @@ func (s queries) GetSourceText(ctx context.Context, vaultID domain.VaultID, path
 		FileStat:    domain.FileStat{Path: found.Path, Size: found.Size, ModTime: chunk.ConvertNanosToTime(found.MTime)},
 		Producer:    found.Producer,
 		ContentHash: found.ContentHash,
+		Recipe:      found.Recipe,
 	}, true, nil
 }
 

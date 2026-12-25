@@ -63,4 +63,5 @@ type Text struct {
 	domain.FileStat
 	Producer    string
 	ContentHash string
+	Recipe      string
 }
