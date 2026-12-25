@@ -10,6 +10,23 @@ const FILES: readonly VaultFile[] = [
 const PROPS = { files: FILES, textHits: new Map(), downloading: '', newTitle: '' }
 
 describe('the results of a search', () => {
+  it('limits title matches within the selected source', async () => {
+    const notes = Array.from({ length: 6 }, (_, index) => ({
+      ...FILES[0]!,
+      title: `Peas ${index}`,
+      path: `Peas ${index}.md`,
+    }))
+    const guide = { ...FILES[0]!, title: 'Peas guide', path: 'Peas.pdf', isNote: false }
+    const groups = { scope: 'all' as const, scrollTop: 0, chats: [] }
+    const results = mount(SearchResults, {
+      props: { ...PROPS, files: [...notes, guide], query: 'pea', groups },
+    })
+    expect(results.text()).not.toContain('Peas guide')
+    expect(results.findAll('[role="radio"]').map((row) => row.text())).toContain('Files')
+    await results.setProps({ groups: { ...groups, scope: 'files' } })
+    expect(results.findAll('.list-row__title').map((row) => row.text())).toEqual(['Peas guide'])
+  })
+
   it('keeps the other sources selectable while a scoped query replaces the mixed results', async () => {
     const groups = { scope: 'all' as const, scrollTop: 0, chats: [] }
     const files = [...FILES, { ...FILES[0]!, title: 'Peas guide', path: 'Peas.pdf', isNote: false }]
