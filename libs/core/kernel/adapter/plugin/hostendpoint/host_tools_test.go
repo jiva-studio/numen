@@ -35,6 +35,7 @@ type recordedTools struct {
 	listedFor []string
 	calls     []toolCall
 	dropped   []string
+	onCall    func()
 }
 
 func (r *recordedTools) DropListing(pluginID string) {
@@ -51,6 +52,9 @@ func (r *recordedTools) CallTool(ctx context.Context, callerID string, call *v1.
 	r.calls = append(r.calls, toolCall{
 		callerID: callerID, name: call.GetName(), context: call.GetContext(), vault: domain.VaultID(call.GetVaultId()), caller: caller,
 	})
+	if r.onCall != nil {
+		r.onCall()
+	}
 	return &v1.CallToolResponse{Result: &v1.ToolResult{Text: call.GetVaultId()}}, nil
 }
 
@@ -140,6 +144,28 @@ func TestACallInAVaultTheHostDoesNotKnowIsNotFound(t *testing.T) {
 	}
 	if len(tools.calls) != 0 {
 		t.Errorf("the tools ran %+v", tools.calls)
+	}
+}
+
+func TestToolCallWithholdsResultsAfterCallerRevocation(t *testing.T) {
+	tools := &recordedTools{}
+	host := newTwoVaults(tools)
+	tools.onCall = func() { delete(host.plugins, "token-a") }
+	client := newToolClient(t, host, "token-a")
+	got, err := client.CallTool(t.Context(), connect.NewRequest(&v1.CallToolRequest{Name: "library_search"}))
+	if len(tools.calls) != 1 || got != nil || readCode(t, err) != connect.CodeUnauthenticated {
+		t.Fatalf("tool returned %v (%v), want unauthenticated without results", got, err)
+	}
+}
+
+func TestToolCallWithholdsResultsAfterVaultPermissionRevocation(t *testing.T) {
+	tools := &recordedTools{}
+	host := newTwoVaults(tools)
+	tools.onCall = func() { host.allowed["md.numen.a"] = false }
+	client := newToolClient(t, host, "token-a")
+	got, err := client.CallTool(t.Context(), connect.NewRequest(&v1.CallToolRequest{Name: "chat_list"}))
+	if len(tools.calls) != 1 || got != nil || readCode(t, err) != connect.CodePermissionDenied {
+		t.Fatalf("tool returned %v (%v), want permission denied without results", got, err)
 	}
 }
 

@@ -58,8 +58,30 @@ func TestHostSearchTextReturnPlacesAndCheckPermission(t *testing.T) {
 		!slices.Equal(received[0].Kinds, []domain.SourceKind{domain.KindFile}) {
 		t.Errorf("the search was received %+v", received)
 	}
-	if !slices.Equal(fakeCallers.checked, []string{"md.numen.a index:read"}) {
-		t.Errorf("checked %v, want index:read received once", fakeCallers.checked)
+	if !slices.Equal(fakeCallers.checked, []string{"md.numen.a index:read", "md.numen.a index:read"}) {
+		t.Errorf("checked %v, want index:read before and after search", fakeCallers.checked)
+	}
+}
+
+type revokingSearch struct {
+	recordingSearch
+	host *callers
+}
+
+func (s *revokingSearch) SearchText(context.Context, domain.Vault, plugin.SearchResultQuery) ([]domain.SearchResult, error) {
+	s.host.granted = nil
+	return []domain.SearchResult{{Text: "private excerpt"}}, nil
+}
+
+func TestHostSearchTextWithholdsResultsAfterPermissionRevocation(t *testing.T) {
+	host := newSearchCallers(nil)
+	host.confined = true
+	host.granted = []string{"index:read"}
+	host.search = searchOf(&revokingSearch{host: host})
+	client := newTextSearchClient(t, host, "token-a")
+	got, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{Query: "heron"}))
+	if got != nil || readCode(t, err) != connect.CodePermissionDenied {
+		t.Fatalf("search returned %v (%v), want permission denied without results", got, err)
 	}
 }
 

@@ -36,6 +36,7 @@ type toolPlugin struct {
 	mu     sync.Mutex
 	tools  []*v1.PluginTool
 	onList func()
+	onCall func()
 }
 
 func (p *toolPlugin) ListTools(
@@ -65,6 +66,9 @@ func (p *toolPlugin) setOnList(onList func()) {
 func (p *toolPlugin) CallTool(
 	_ context.Context, req *connect.Request[v1.CallToolRequest],
 ) (*connect.Response[v1.CallToolResponse], error) {
+	if p.onCall != nil {
+		p.onCall()
+	}
 	return connect.NewResponse(&v1.CallToolResponse{Result: &v1.ToolResult{Text: req.Msg.GetName()}}), nil
 }
 
@@ -385,6 +389,33 @@ func TestChatListChecksPermissionsOnEveryCall(t *testing.T) {
 		if err != nil || (res.GetResult() != nil) != allowed {
 			t.Fatalf("permissions %v, returned %v, %v", permissions, res, err)
 		}
+	}
+}
+
+func TestToolCallWithholdsResultsWhenTheCallerLosesAccess(t *testing.T) {
+	for name, revoke := range map[string]func(*pluginHost){
+		"index permission": func(host *pluginHost) { host.setPermissions(callerPlugin, "vault:read") },
+		"vault permission": func(host *pluginHost) { host.setPermissions(callerPlugin, "index:read") },
+		"plugin disabled":  func(host *pluginHost) { host.disable(callerPlugin) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			tool := &toolPlugin{tools: []*v1.PluginTool{{
+				Name: "library_search", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY, Requires: []string{"index:read"},
+			}}}
+			host := newPluginHost(t, map[string]*toolPlugin{gardenPlugin: tool})
+			host.setPermissions(callerPlugin, "vault:read", "index:read")
+			tool.onCall = func() { revoke(host) }
+			catalog := newCatalog(host, filesIn(t, ""))
+			catalog.ListTools(t.Context(), callerPlugin)
+			host.takeStarts()
+			res, err := catalog.CallTool(t.Context(), callerPlugin, &v1.CallToolRequest{Name: "library_search"})
+			if err != nil || res.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND || res.GetResult() != nil {
+				t.Fatalf("tool returned %v (%v), want an unknown tool without results", res, err)
+			}
+			if starts := host.takeStarts(); !slices.Equal(starts, []string{gardenPlugin}) {
+				t.Fatalf("started %v, want one tool invocation", starts)
+			}
+		})
 	}
 }
 
