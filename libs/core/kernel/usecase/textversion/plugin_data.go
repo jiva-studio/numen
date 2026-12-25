@@ -31,8 +31,7 @@ type StoreCleanup interface {
 }
 
 func (u *PluginData) WithCleanup(cleanup StoreCleanup) *PluginData {
-	u.cleanup = cleanup
-	return u
+	return &PluginData{versions: u.versions, stores: u.stores, cleanup: cleanup, getSources: u.getSources}
 }
 
 // versionDeleter deletes the records of the versions a plugin made.

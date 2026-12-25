@@ -96,8 +96,8 @@ func TestOwnerRequiresCoordinatedDeletion(t *testing.T) {
 	s.runEntry(t, ocr)
 	data := textversion.NewPluginData(s.versions.Versions, folderStores{files: s.folders})
 
-	data = data.WithCleanup(protectedStore{})
-	if err := data.DeletePluginData(t.Context(), s.vault, ocr); !errors.Is(err, plugin.ErrStoreCleanup) {
+	protected := data.WithCleanup(protectedStore{})
+	if err := protected.DeletePluginData(t.Context(), s.vault, ocr); !errors.Is(err, plugin.ErrStoreCleanup) {
 		t.Fatalf("delete: %v", err)
 	}
 	size, err := data.GetPluginData(t.Context(), s.vault, ocr)
@@ -107,5 +107,8 @@ func TestOwnerRequiresCoordinatedDeletion(t *testing.T) {
 	listing, err := s.versions.Texts.ListVersions(t.Context(), s.vault, scanPath, s.getContentHash())
 	if err != nil || len(listing.Versions) != 1 {
 		t.Fatalf("protected versions: %+v, %v", listing, err)
+	}
+	if err := data.DeletePluginData(t.Context(), s.vault, ocr); err != nil {
+		t.Fatalf("original data: %v", err)
 	}
 }
