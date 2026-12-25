@@ -3,7 +3,6 @@ package search
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
@@ -126,8 +125,9 @@ func NewFindText(finds Search, notes noteport.NoteRefs, types noteport.NoteTypes
 }
 
 // Execute searches the way `mode` names while the query is being typed, within the kinds and prefixes
-// of `scope`, and returns at most `scope.Limit` search results. A search of plugin sources returns at most
-// `scope.Each` of one source; any other search returns one. A blank query returns nothing.
+// of `scope`, and returns at most `scope.Limit` search results. One source keeps at most `scope.Each` of them;
+// when that is not positive, a file keeps one and a plugin group DefaultSearchedResultsPerSource.
+// A blank query returns nothing.
 func (u *FindText) Execute(ctx context.Context, v domain.Vault, query string, mode Mode, scope Parameters) (FindTextOutput, error) {
 	if strings.TrimSpace(query) == "" {
 		return FindTextOutput{}, nil
@@ -135,9 +135,10 @@ func (u *FindText) Execute(ctx context.Context, v domain.Vault, query string, mo
 	parameters := GetTypingParameters(mode, clampWindowLimit(scope.Limit))
 	parameters.Kinds = scope.Kinds
 	parameters.PluginPrefix, parameters.ExcludePrefix = scope.PluginPrefix, scope.ExcludePrefix
-	if slices.Contains(scope.Kinds, domain.KindPlugin) {
-		parameters.Each = GetResultsPerSource(scope.Each, parameters.Limit)
+	if scope.Each > 0 {
+		parameters.Each = min(scope.Each, parameters.Limit)
 	}
+	parameters.EachGroup = GetResultsPerSource(scope.Each, parameters.Limit)
 	found, err := u.finds.Execute(ctx, v, query, parameters)
 	if err != nil {
 		return FindTextOutput{}, err

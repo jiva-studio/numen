@@ -15,6 +15,13 @@ type passageSource struct {
 	id         string
 }
 
+func (s passageSource) getLimit(p Parameters) int {
+	if s.owner != "" {
+		return p.EachGroup
+	}
+	return p.Each
+}
+
 // resultPlace names one passage. Several leaf chunks can match the same place.
 type resultPlace struct {
 	source   passageSource
@@ -39,9 +46,9 @@ func (places passagePlaces) getPlace(hit domain.SearchResult) resultPlace {
 	}
 }
 
-func (places passagePlaces) selectPassages(rankings []ParticipantResults, each, limit int) []domain.SearchResult {
+func (places passagePlaces) selectPassages(rankings []ParticipantResults, p Parameters) []domain.SearchResult {
 	fused := merge(rankings...)
-	kept := places.collapse(fused, rankings, each, limit)
+	kept := places.collapse(fused, rankings, p)
 	return places.mergeScores(kept, rankings)
 }
 

@@ -29,7 +29,7 @@ func TestEqualPassagesRemainDistinctAcrossSources(t *testing.T) {
 		{each: 1, want: []domain.ChunkID{"1", "2", "4"}},
 		{each: 2, want: []domain.ChunkID{"1", "2", "3", "4"}},
 	} {
-		got := chunksIn(places.selectPassages([]ParticipantResults{words}, tc.each, 10))
+		got := chunksIn(places.selectPassages([]ParticipantResults{words}, Parameters{Each: tc.each, EachGroup: tc.each, Limit: 10}))
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("limit %d per source returned %v, want %v", tc.each, got, tc.want)
 		}
@@ -50,7 +50,7 @@ func TestScoresFollowOnlyTheSamePassage(t *testing.T) {
 	meaning := ParticipantResults{Results: []domain.SearchResult{
 		{ChunkID: "2", Similarity: new(0.8)},
 	}}
-	got := places.selectPassages([]ParticipantResults{words, meaning}, 2, 3)
+	got := places.selectPassages([]ParticipantResults{words, meaning}, Parameters{EachGroup: 2, Limit: 3})
 	if len(got) != 2 || got[0].ChunkID != "1" || got[1].ChunkID != "3" {
 		t.Fatalf("got %v, want the first hit of each passage", chunksIn(got))
 	}
@@ -72,7 +72,7 @@ func TestPluginGroupLimitKeepsDifferentSourcesAndCollapsesChunks(t *testing.T) {
 		{Path: "/plugin/example/history/two/d", Kind: domain.KindPlugin, ChunkID: "5", Start: 0, Length: 10},
 	}}}
 	places := getPassagePlaces("vault", ranking)
-	hits := places.selectPassages(ranking, 2, 3)
+	hits := places.selectPassages(ranking, Parameters{EachGroup: 2, Limit: 3})
 	if len(hits) != 3 || hits[0].ChunkID != "1" || hits[1].ChunkID != "3" || hits[2].ChunkID != "5" {
 		t.Fatalf("group limit: %v", hits)
 	}
