@@ -6,6 +6,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"io/fs"
 	"net/http"
+	"strings"
+	"unicode"
 
 	"connectrpc.com/connect"
 
@@ -32,6 +34,36 @@ func (e *storeEndpoint) begin(header http.Header) (*vault.Access, string, error)
 	}
 	vault, err := e.endpoint.getVault(header)
 	return vault, pluginID, err
+}
+
+func (e *storeEndpoint) InvalidateStoreEntry(
+	ctx context.Context, req *connect.Request[v1.InvalidateStoreEntryRequest],
+) (*connect.Response[v1.InvalidateStoreEntryResponse], error) {
+	header := req.Header()
+	entryID := req.Msg.GetEntryId()
+	if len(header.Values(vault.Header)) != 1 || header.Get(vault.Header) == "" ||
+		entryID == "" || strings.TrimSpace(entryID) != entryID || strings.ContainsFunc(entryID, unicode.IsControl) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a vault and one store entry are required"))
+	}
+	access, owner, err := e.begin(header)
+	if err != nil {
+		return nil, err
+	}
+	entries := e.endpoint.callers.StoreEntries
+	if entries == nil || !entries.IsOwner(owner) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errProcedureRefused)
+	}
+	if access == nil {
+		return nil, connect.NewError(connect.CodeNotFound, plugin.ErrNoVault)
+	}
+	v, ok := access.Switch.GetVault()
+	if !ok || string(v.ID) != header.Get(vault.Header) {
+		return nil, connect.NewError(connect.CodeNotFound, plugin.ErrNoVault)
+	}
+	if err := entries.InvalidateEntry(ctx, v.ID, owner, entryID); err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+	return connect.NewResponse(&v1.InvalidateStoreEntryResponse{}), nil
 }
 
 func (e *storeEndpoint) openReader(ctx context.Context, header http.Header) (vault.StoreReader, v1.ErrorCode, error) {

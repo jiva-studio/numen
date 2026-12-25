@@ -21,6 +21,86 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type InvalidateStoreEntryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EntryId       string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InvalidateStoreEntryRequest) Reset() {
+	*x = InvalidateStoreEntryRequest{}
+	mi := &file_numen_v1_hoststore_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InvalidateStoreEntryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InvalidateStoreEntryRequest) ProtoMessage() {}
+
+func (x *InvalidateStoreEntryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_hoststore_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InvalidateStoreEntryRequest.ProtoReflect.Descriptor instead.
+func (*InvalidateStoreEntryRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *InvalidateStoreEntryRequest) GetEntryId() string {
+	if x != nil {
+		return x.EntryId
+	}
+	return ""
+}
+
+type InvalidateStoreEntryResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InvalidateStoreEntryResponse) Reset() {
+	*x = InvalidateStoreEntryResponse{}
+	mi := &file_numen_v1_hoststore_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InvalidateStoreEntryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InvalidateStoreEntryResponse) ProtoMessage() {}
+
+func (x *InvalidateStoreEntryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_hoststore_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InvalidateStoreEntryResponse.ProtoReflect.Descriptor instead.
+func (*InvalidateStoreEntryResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{1}
+}
+
 type ReadStoreFileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -30,7 +110,7 @@ type ReadStoreFileRequest struct {
 
 func (x *ReadStoreFileRequest) Reset() {
 	*x = ReadStoreFileRequest{}
-	mi := &file_numen_v1_hoststore_proto_msgTypes[0]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -42,7 +122,7 @@ func (x *ReadStoreFileRequest) String() string {
 func (*ReadStoreFileRequest) ProtoMessage() {}
 
 func (x *ReadStoreFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hoststore_proto_msgTypes[0]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -55,7 +135,7 @@ func (x *ReadStoreFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadStoreFileRequest.ProtoReflect.Descriptor instead.
 func (*ReadStoreFileRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{0}
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ReadStoreFileRequest) GetName() string {
@@ -75,7 +155,7 @@ type ReadStoreFileResponse struct {
 
 func (x *ReadStoreFileResponse) Reset() {
 	*x = ReadStoreFileResponse{}
-	mi := &file_numen_v1_hoststore_proto_msgTypes[1]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -87,7 +167,7 @@ func (x *ReadStoreFileResponse) String() string {
 func (*ReadStoreFileResponse) ProtoMessage() {}
 
 func (x *ReadStoreFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hoststore_proto_msgTypes[1]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -100,7 +180,7 @@ func (x *ReadStoreFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadStoreFileResponse.ProtoReflect.Descriptor instead.
 func (*ReadStoreFileResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{1}
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ReadStoreFileResponse) GetError() ErrorCode {
@@ -127,7 +207,7 @@ type AppendStoreFileRequest struct {
 
 func (x *AppendStoreFileRequest) Reset() {
 	*x = AppendStoreFileRequest{}
-	mi := &file_numen_v1_hoststore_proto_msgTypes[2]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -139,7 +219,7 @@ func (x *AppendStoreFileRequest) String() string {
 func (*AppendStoreFileRequest) ProtoMessage() {}
 
 func (x *AppendStoreFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hoststore_proto_msgTypes[2]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -152,7 +232,7 @@ func (x *AppendStoreFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppendStoreFileRequest.ProtoReflect.Descriptor instead.
 func (*AppendStoreFileRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{2}
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AppendStoreFileRequest) GetName() string {
@@ -178,7 +258,7 @@ type AppendStoreFileResponse struct {
 
 func (x *AppendStoreFileResponse) Reset() {
 	*x = AppendStoreFileResponse{}
-	mi := &file_numen_v1_hoststore_proto_msgTypes[3]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -190,7 +270,7 @@ func (x *AppendStoreFileResponse) String() string {
 func (*AppendStoreFileResponse) ProtoMessage() {}
 
 func (x *AppendStoreFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hoststore_proto_msgTypes[3]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -203,7 +283,7 @@ func (x *AppendStoreFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppendStoreFileResponse.ProtoReflect.Descriptor instead.
 func (*AppendStoreFileResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{3}
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *AppendStoreFileResponse) GetError() ErrorCode {
@@ -221,7 +301,7 @@ type ListStoreFilesRequest struct {
 
 func (x *ListStoreFilesRequest) Reset() {
 	*x = ListStoreFilesRequest{}
-	mi := &file_numen_v1_hoststore_proto_msgTypes[4]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -233,7 +313,7 @@ func (x *ListStoreFilesRequest) String() string {
 func (*ListStoreFilesRequest) ProtoMessage() {}
 
 func (x *ListStoreFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hoststore_proto_msgTypes[4]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -246,7 +326,7 @@ func (x *ListStoreFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStoreFilesRequest.ProtoReflect.Descriptor instead.
 func (*ListStoreFilesRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{4}
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{6}
 }
 
 // HostStoreFile is a file of the plugin's folder: its name, and how many bytes
@@ -261,7 +341,7 @@ type HostStoreFile struct {
 
 func (x *HostStoreFile) Reset() {
 	*x = HostStoreFile{}
-	mi := &file_numen_v1_hoststore_proto_msgTypes[5]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -273,7 +353,7 @@ func (x *HostStoreFile) String() string {
 func (*HostStoreFile) ProtoMessage() {}
 
 func (x *HostStoreFile) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hoststore_proto_msgTypes[5]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -286,7 +366,7 @@ func (x *HostStoreFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostStoreFile.ProtoReflect.Descriptor instead.
 func (*HostStoreFile) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{5}
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *HostStoreFile) GetName() string {
@@ -313,7 +393,7 @@ type ListStoreFilesResponse struct {
 
 func (x *ListStoreFilesResponse) Reset() {
 	*x = ListStoreFilesResponse{}
-	mi := &file_numen_v1_hoststore_proto_msgTypes[6]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -325,7 +405,7 @@ func (x *ListStoreFilesResponse) String() string {
 func (*ListStoreFilesResponse) ProtoMessage() {}
 
 func (x *ListStoreFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hoststore_proto_msgTypes[6]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -338,7 +418,7 @@ func (x *ListStoreFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStoreFilesResponse.ProtoReflect.Descriptor instead.
 func (*ListStoreFilesResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{6}
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListStoreFilesResponse) GetError() ErrorCode {
@@ -365,7 +445,7 @@ type WriteStoreFileRequest struct {
 
 func (x *WriteStoreFileRequest) Reset() {
 	*x = WriteStoreFileRequest{}
-	mi := &file_numen_v1_hoststore_proto_msgTypes[7]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -377,7 +457,7 @@ func (x *WriteStoreFileRequest) String() string {
 func (*WriteStoreFileRequest) ProtoMessage() {}
 
 func (x *WriteStoreFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hoststore_proto_msgTypes[7]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -390,7 +470,7 @@ func (x *WriteStoreFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteStoreFileRequest.ProtoReflect.Descriptor instead.
 func (*WriteStoreFileRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{7}
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *WriteStoreFileRequest) GetName() string {
@@ -416,7 +496,7 @@ type WriteStoreFileResponse struct {
 
 func (x *WriteStoreFileResponse) Reset() {
 	*x = WriteStoreFileResponse{}
-	mi := &file_numen_v1_hoststore_proto_msgTypes[8]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -428,7 +508,7 @@ func (x *WriteStoreFileResponse) String() string {
 func (*WriteStoreFileResponse) ProtoMessage() {}
 
 func (x *WriteStoreFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hoststore_proto_msgTypes[8]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -441,7 +521,7 @@ func (x *WriteStoreFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteStoreFileResponse.ProtoReflect.Descriptor instead.
 func (*WriteStoreFileResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{8}
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *WriteStoreFileResponse) GetError() ErrorCode {
@@ -460,7 +540,7 @@ type DeleteStoreFileRequest struct {
 
 func (x *DeleteStoreFileRequest) Reset() {
 	*x = DeleteStoreFileRequest{}
-	mi := &file_numen_v1_hoststore_proto_msgTypes[9]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -472,7 +552,7 @@ func (x *DeleteStoreFileRequest) String() string {
 func (*DeleteStoreFileRequest) ProtoMessage() {}
 
 func (x *DeleteStoreFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hoststore_proto_msgTypes[9]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -485,7 +565,7 @@ func (x *DeleteStoreFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteStoreFileRequest.ProtoReflect.Descriptor instead.
 func (*DeleteStoreFileRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{9}
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DeleteStoreFileRequest) GetName() string {
@@ -504,7 +584,7 @@ type DeleteStoreFileResponse struct {
 
 func (x *DeleteStoreFileResponse) Reset() {
 	*x = DeleteStoreFileResponse{}
-	mi := &file_numen_v1_hoststore_proto_msgTypes[10]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -516,7 +596,7 @@ func (x *DeleteStoreFileResponse) String() string {
 func (*DeleteStoreFileResponse) ProtoMessage() {}
 
 func (x *DeleteStoreFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hoststore_proto_msgTypes[10]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -529,7 +609,7 @@ func (x *DeleteStoreFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteStoreFileResponse.ProtoReflect.Descriptor instead.
 func (*DeleteStoreFileResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{10}
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeleteStoreFileResponse) GetError() ErrorCode {
@@ -549,7 +629,7 @@ type RenameStoreFileRequest struct {
 
 func (x *RenameStoreFileRequest) Reset() {
 	*x = RenameStoreFileRequest{}
-	mi := &file_numen_v1_hoststore_proto_msgTypes[11]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -561,7 +641,7 @@ func (x *RenameStoreFileRequest) String() string {
 func (*RenameStoreFileRequest) ProtoMessage() {}
 
 func (x *RenameStoreFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hoststore_proto_msgTypes[11]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -574,7 +654,7 @@ func (x *RenameStoreFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameStoreFileRequest.ProtoReflect.Descriptor instead.
 func (*RenameStoreFileRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{11}
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RenameStoreFileRequest) GetFrom() string {
@@ -600,7 +680,7 @@ type RenameStoreFileResponse struct {
 
 func (x *RenameStoreFileResponse) Reset() {
 	*x = RenameStoreFileResponse{}
-	mi := &file_numen_v1_hoststore_proto_msgTypes[12]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -612,7 +692,7 @@ func (x *RenameStoreFileResponse) String() string {
 func (*RenameStoreFileResponse) ProtoMessage() {}
 
 func (x *RenameStoreFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hoststore_proto_msgTypes[12]
+	mi := &file_numen_v1_hoststore_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -625,7 +705,7 @@ func (x *RenameStoreFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameStoreFileResponse.ProtoReflect.Descriptor instead.
 func (*RenameStoreFileResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{12}
+	return file_numen_v1_hoststore_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RenameStoreFileResponse) GetError() ErrorCode {
@@ -639,7 +719,10 @@ var File_numen_v1_hoststore_proto protoreflect.FileDescriptor
 
 const file_numen_v1_hoststore_proto_rawDesc = "" +
 	"\n" +
-	"\x18numen/v1/hoststore.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\"*\n" +
+	"\x18numen/v1/hoststore.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\"8\n" +
+	"\x1bInvalidateStoreEntryRequest\x12\x19\n" +
+	"\bentry_id\x18\x01 \x01(\tR\aentryId\"\x1e\n" +
+	"\x1cInvalidateStoreEntryResponse\"*\n" +
 	"\x14ReadStoreFileRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\\\n" +
 	"\x15ReadStoreFileResponse\x12)\n" +
@@ -670,8 +753,9 @@ const file_numen_v1_hoststore_proto_rawDesc = "" +
 	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\"D\n" +
 	"\x17RenameStoreFileResponse\x12)\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error2\x96\x04\n" +
-	"\x10HostStoreService\x12P\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error2\xfd\x04\n" +
+	"\x10HostStoreService\x12e\n" +
+	"\x14InvalidateStoreEntry\x12%.numen.v1.InvalidateStoreEntryRequest\x1a&.numen.v1.InvalidateStoreEntryResponse\x12P\n" +
 	"\rReadStoreFile\x12\x1e.numen.v1.ReadStoreFileRequest\x1a\x1f.numen.v1.ReadStoreFileResponse\x12V\n" +
 	"\x0fAppendStoreFile\x12 .numen.v1.AppendStoreFileRequest\x1a!.numen.v1.AppendStoreFileResponse\x12S\n" +
 	"\x0eListStoreFiles\x12\x1f.numen.v1.ListStoreFilesRequest\x1a .numen.v1.ListStoreFilesResponse\x12S\n" +
@@ -691,45 +775,49 @@ func file_numen_v1_hoststore_proto_rawDescGZIP() []byte {
 	return file_numen_v1_hoststore_proto_rawDescData
 }
 
-var file_numen_v1_hoststore_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_numen_v1_hoststore_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_numen_v1_hoststore_proto_goTypes = []any{
-	(*ReadStoreFileRequest)(nil),    // 0: numen.v1.ReadStoreFileRequest
-	(*ReadStoreFileResponse)(nil),   // 1: numen.v1.ReadStoreFileResponse
-	(*AppendStoreFileRequest)(nil),  // 2: numen.v1.AppendStoreFileRequest
-	(*AppendStoreFileResponse)(nil), // 3: numen.v1.AppendStoreFileResponse
-	(*ListStoreFilesRequest)(nil),   // 4: numen.v1.ListStoreFilesRequest
-	(*HostStoreFile)(nil),           // 5: numen.v1.HostStoreFile
-	(*ListStoreFilesResponse)(nil),  // 6: numen.v1.ListStoreFilesResponse
-	(*WriteStoreFileRequest)(nil),   // 7: numen.v1.WriteStoreFileRequest
-	(*WriteStoreFileResponse)(nil),  // 8: numen.v1.WriteStoreFileResponse
-	(*DeleteStoreFileRequest)(nil),  // 9: numen.v1.DeleteStoreFileRequest
-	(*DeleteStoreFileResponse)(nil), // 10: numen.v1.DeleteStoreFileResponse
-	(*RenameStoreFileRequest)(nil),  // 11: numen.v1.RenameStoreFileRequest
-	(*RenameStoreFileResponse)(nil), // 12: numen.v1.RenameStoreFileResponse
-	(ErrorCode)(0),                  // 13: numen.v1.ErrorCode
+	(*InvalidateStoreEntryRequest)(nil),  // 0: numen.v1.InvalidateStoreEntryRequest
+	(*InvalidateStoreEntryResponse)(nil), // 1: numen.v1.InvalidateStoreEntryResponse
+	(*ReadStoreFileRequest)(nil),         // 2: numen.v1.ReadStoreFileRequest
+	(*ReadStoreFileResponse)(nil),        // 3: numen.v1.ReadStoreFileResponse
+	(*AppendStoreFileRequest)(nil),       // 4: numen.v1.AppendStoreFileRequest
+	(*AppendStoreFileResponse)(nil),      // 5: numen.v1.AppendStoreFileResponse
+	(*ListStoreFilesRequest)(nil),        // 6: numen.v1.ListStoreFilesRequest
+	(*HostStoreFile)(nil),                // 7: numen.v1.HostStoreFile
+	(*ListStoreFilesResponse)(nil),       // 8: numen.v1.ListStoreFilesResponse
+	(*WriteStoreFileRequest)(nil),        // 9: numen.v1.WriteStoreFileRequest
+	(*WriteStoreFileResponse)(nil),       // 10: numen.v1.WriteStoreFileResponse
+	(*DeleteStoreFileRequest)(nil),       // 11: numen.v1.DeleteStoreFileRequest
+	(*DeleteStoreFileResponse)(nil),      // 12: numen.v1.DeleteStoreFileResponse
+	(*RenameStoreFileRequest)(nil),       // 13: numen.v1.RenameStoreFileRequest
+	(*RenameStoreFileResponse)(nil),      // 14: numen.v1.RenameStoreFileResponse
+	(ErrorCode)(0),                       // 15: numen.v1.ErrorCode
 }
 var file_numen_v1_hoststore_proto_depIdxs = []int32{
-	13, // 0: numen.v1.ReadStoreFileResponse.error:type_name -> numen.v1.ErrorCode
-	13, // 1: numen.v1.AppendStoreFileResponse.error:type_name -> numen.v1.ErrorCode
-	13, // 2: numen.v1.ListStoreFilesResponse.error:type_name -> numen.v1.ErrorCode
-	5,  // 3: numen.v1.ListStoreFilesResponse.files:type_name -> numen.v1.HostStoreFile
-	13, // 4: numen.v1.WriteStoreFileResponse.error:type_name -> numen.v1.ErrorCode
-	13, // 5: numen.v1.DeleteStoreFileResponse.error:type_name -> numen.v1.ErrorCode
-	13, // 6: numen.v1.RenameStoreFileResponse.error:type_name -> numen.v1.ErrorCode
-	0,  // 7: numen.v1.HostStoreService.ReadStoreFile:input_type -> numen.v1.ReadStoreFileRequest
-	2,  // 8: numen.v1.HostStoreService.AppendStoreFile:input_type -> numen.v1.AppendStoreFileRequest
-	4,  // 9: numen.v1.HostStoreService.ListStoreFiles:input_type -> numen.v1.ListStoreFilesRequest
-	7,  // 10: numen.v1.HostStoreService.WriteStoreFile:input_type -> numen.v1.WriteStoreFileRequest
-	9,  // 11: numen.v1.HostStoreService.DeleteStoreFile:input_type -> numen.v1.DeleteStoreFileRequest
-	11, // 12: numen.v1.HostStoreService.RenameStoreFile:input_type -> numen.v1.RenameStoreFileRequest
-	1,  // 13: numen.v1.HostStoreService.ReadStoreFile:output_type -> numen.v1.ReadStoreFileResponse
-	3,  // 14: numen.v1.HostStoreService.AppendStoreFile:output_type -> numen.v1.AppendStoreFileResponse
-	6,  // 15: numen.v1.HostStoreService.ListStoreFiles:output_type -> numen.v1.ListStoreFilesResponse
-	8,  // 16: numen.v1.HostStoreService.WriteStoreFile:output_type -> numen.v1.WriteStoreFileResponse
-	10, // 17: numen.v1.HostStoreService.DeleteStoreFile:output_type -> numen.v1.DeleteStoreFileResponse
-	12, // 18: numen.v1.HostStoreService.RenameStoreFile:output_type -> numen.v1.RenameStoreFileResponse
-	13, // [13:19] is the sub-list for method output_type
-	7,  // [7:13] is the sub-list for method input_type
+	15, // 0: numen.v1.ReadStoreFileResponse.error:type_name -> numen.v1.ErrorCode
+	15, // 1: numen.v1.AppendStoreFileResponse.error:type_name -> numen.v1.ErrorCode
+	15, // 2: numen.v1.ListStoreFilesResponse.error:type_name -> numen.v1.ErrorCode
+	7,  // 3: numen.v1.ListStoreFilesResponse.files:type_name -> numen.v1.HostStoreFile
+	15, // 4: numen.v1.WriteStoreFileResponse.error:type_name -> numen.v1.ErrorCode
+	15, // 5: numen.v1.DeleteStoreFileResponse.error:type_name -> numen.v1.ErrorCode
+	15, // 6: numen.v1.RenameStoreFileResponse.error:type_name -> numen.v1.ErrorCode
+	0,  // 7: numen.v1.HostStoreService.InvalidateStoreEntry:input_type -> numen.v1.InvalidateStoreEntryRequest
+	2,  // 8: numen.v1.HostStoreService.ReadStoreFile:input_type -> numen.v1.ReadStoreFileRequest
+	4,  // 9: numen.v1.HostStoreService.AppendStoreFile:input_type -> numen.v1.AppendStoreFileRequest
+	6,  // 10: numen.v1.HostStoreService.ListStoreFiles:input_type -> numen.v1.ListStoreFilesRequest
+	9,  // 11: numen.v1.HostStoreService.WriteStoreFile:input_type -> numen.v1.WriteStoreFileRequest
+	11, // 12: numen.v1.HostStoreService.DeleteStoreFile:input_type -> numen.v1.DeleteStoreFileRequest
+	13, // 13: numen.v1.HostStoreService.RenameStoreFile:input_type -> numen.v1.RenameStoreFileRequest
+	1,  // 14: numen.v1.HostStoreService.InvalidateStoreEntry:output_type -> numen.v1.InvalidateStoreEntryResponse
+	3,  // 15: numen.v1.HostStoreService.ReadStoreFile:output_type -> numen.v1.ReadStoreFileResponse
+	5,  // 16: numen.v1.HostStoreService.AppendStoreFile:output_type -> numen.v1.AppendStoreFileResponse
+	8,  // 17: numen.v1.HostStoreService.ListStoreFiles:output_type -> numen.v1.ListStoreFilesResponse
+	10, // 18: numen.v1.HostStoreService.WriteStoreFile:output_type -> numen.v1.WriteStoreFileResponse
+	12, // 19: numen.v1.HostStoreService.DeleteStoreFile:output_type -> numen.v1.DeleteStoreFileResponse
+	14, // 20: numen.v1.HostStoreService.RenameStoreFile:output_type -> numen.v1.RenameStoreFileResponse
+	14, // [14:21] is the sub-list for method output_type
+	7,  // [7:14] is the sub-list for method input_type
 	7,  // [7:7] is the sub-list for extension type_name
 	7,  // [7:7] is the sub-list for extension extendee
 	0,  // [0:7] is the sub-list for field type_name
@@ -747,7 +835,7 @@ func file_numen_v1_hoststore_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_hoststore_proto_rawDesc), len(file_numen_v1_hoststore_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -75,6 +75,15 @@ func readStoreError(code v1.ErrorCode) error {
 	}
 }
 
+// InvalidateEntry asks the owner's dependents to forget one entry in the bound vault.
+func (c *StoreClient) InvalidateEntry(ctx context.Context, entryID string) error {
+	req := newStoreRequest(c, &v1.InvalidateStoreEntryRequest{EntryId: entryID})
+	if _, err := c.rpc.InvalidateStoreEntry(ctx, req); err != nil {
+		return readError(err)
+	}
+	return nil
+}
+
 func (c *StoreClient) Read(ctx context.Context, name string) ([]byte, error) {
 	res, err := c.rpc.ReadStoreFile(ctx, newStoreRequest(c, &v1.ReadStoreFileRequest{Name: name}))
 	if err != nil {

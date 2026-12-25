@@ -48,7 +48,8 @@ func (a *App) Mount(s *server.Server) error {
 	}
 	client := host.NewStoreClient(endpoint)
 	vaults := archive.NewVaults(func(id string) ports.Records {
-		return records.New(client.With(domain.VaultID(id)))
+		store := client.With(domain.VaultID(id))
+		return records.NewWithInvalidation(store, store.InvalidateEntry)
 	}, clock.System{})
 	s.AddCloser(vaults.Close)
 	a.vaults = vaults

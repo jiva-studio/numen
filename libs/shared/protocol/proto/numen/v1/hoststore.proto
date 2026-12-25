@@ -16,6 +16,10 @@ option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen
 // Numen-Vault works the vault of that identity; without it a call works the
 // vault the host is showing.
 service HostStoreService {
+  // InvalidateStoreEntry asks dependents to forget one entry of the caller's
+  // store. The caller must declare store.owner and name exactly one vault.
+  rpc InvalidateStoreEntry(InvalidateStoreEntryRequest) returns (InvalidateStoreEntryResponse);
+
   rpc ReadStoreFile(ReadStoreFileRequest) returns (ReadStoreFileResponse);
 
   // AppendStoreFile adds to the end of a file, making it when it is not there.
@@ -37,6 +41,12 @@ service HostStoreService {
   // the other name held. The file lands under the new name whole.
   rpc RenameStoreFile(RenameStoreFileRequest) returns (RenameStoreFileResponse);
 }
+
+message InvalidateStoreEntryRequest {
+  string entry_id = 1;
+}
+
+message InvalidateStoreEntryResponse {}
 
 message ReadStoreFileRequest {
   string name = 1;

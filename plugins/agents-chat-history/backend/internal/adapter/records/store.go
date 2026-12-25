@@ -25,11 +25,16 @@ type Folder interface {
 
 // Store holds the archive files for one vault.
 type Store struct {
-	folder Folder
+	folder          Folder
+	invalidateEntry func(context.Context, string) error
 }
 
 func New(folder Folder) Store {
-	return Store{folder: folder}
+	return Store{folder: folder, invalidateEntry: nil}
+}
+
+func NewWithInvalidation(folder Folder, invalidateEntry func(context.Context, string) error) Store {
+	return Store{folder: folder, invalidateEntry: invalidateEntry}
 }
 
 func getTurnName(chatID string, position int) string {
@@ -187,6 +192,11 @@ func (s Store) finishDeletion(ctx context.Context, pending storedCatalog) error 
 			if err := s.folder.Delete(ctx, file.Name); err != nil && !errors.Is(err, host.ErrNotExist) {
 				return err
 			}
+		}
+	}
+	if s.invalidateEntry != nil {
+		if err := s.invalidateEntry(ctx, pending.Operation.ChatID); err != nil {
+			return err
 		}
 	}
 	pending.Operation = nil

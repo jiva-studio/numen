@@ -325,3 +325,38 @@ func TestWatchResumesAfterAMissedChange(t *testing.T) {
 		t.Errorf("closed watch: %v", err)
 	}
 }
+
+func TestFailedEntryCleanupRemainsHiddenUntilRecovery(t *testing.T) {
+	_, store, clock := createArchive()
+	failure := errors.New("provider unavailable")
+	var calls int
+	invalidate := func(_ context.Context, id string) error {
+		if id != chatID {
+			t.Fatalf("invalidated %q", id)
+		}
+		calls++
+		return failure
+	}
+	a := archive.New("writing", records.NewWithInvalidation(store, invalidate), clock)
+	begin(t, a, createQuestion())
+	other := createContinuation()
+	other.ChatID, other.ParentID = otherID, ""
+	begin(t, a, other)
+	if err := a.Delete(t.Context(), chatID); !errors.Is(err, failure) {
+		t.Fatalf("delete: %v", err)
+	}
+	restarted := archive.New("writing", records.NewWithInvalidation(store, invalidate), clock)
+	if _, err := restarted.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); !errors.Is(err, failure) {
+		t.Fatalf("read before a successful cleanup: %v", err)
+	}
+	failure = nil
+	if _, err := restarted.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); !errors.Is(err, conversation.ErrMissing) {
+		t.Fatalf("deleted chat: %v", err)
+	}
+	if _, err := restarted.BeginTurn(t.Context(), createQuestion()); !errors.Is(err, conversation.ErrMissing) {
+		t.Fatalf("stale question: %v", err)
+	}
+	if got := getPage(t, restarted, archive.Selection{ChatID: otherID}); len(got.Messages) != 2 || calls != 3 {
+		t.Fatalf("other chat: %+v, cleanup attempts: %d", got, calls)
+	}
+}

@@ -88,3 +88,39 @@ func TestStoreCleanupRequiresEveryAcknowledgmentBeforeFinishing(t *testing.T) {
 		t.Fatalf("released leases: %d", h.getReleasedCount())
 	}
 }
+
+func TestStoreEntryInvalidationCallsOnlyEntrySubscribers(t *testing.T) {
+	h := &cleanupHost{servingHost: &servingHost{
+		infos: []plugin.Info{
+			{ID: "owner", Capabilities: []string{"store.owner"}},
+			{ID: "bulk", Capabilities: []string{"store.cleanup"}},
+			{ID: "agent", Capabilities: []string{"store.cleanup", "store.cleanup.entry"}},
+		},
+		endpoints: make(map[string]transport.Endpoint),
+	}}
+	var supportsEntry atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != protocol.InvalidateStoreEntry || r.Header.Get("Numen-Vault") != "one" ||
+			r.Header.Get(protocol.StoreOwnerHeader) != "owner" || r.Header.Get(protocol.StoreEntryHeader) != "chat" {
+			t.Errorf("unexpected cleanup: %s %v", r.URL.Path, r.Header)
+		}
+		if !supportsEntry.Load() {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	h.endpoints["agent"] = endpointOf(t, server, "token")
+	cleanup := NewStoreCleanup(h, h)
+	if err := cleanup.InvalidateEntry(t.Context(), "one", "owner", "chat"); err == nil {
+		t.Fatal("accepted a backend that only handles whole stores")
+	}
+	supportsEntry.Store(true)
+	if err := cleanup.InvalidateEntry(t.Context(), "one", "owner", "chat"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.getReleasedCount(); got != 2 {
+		t.Fatalf("released leases: %d", got)
+	}
+}

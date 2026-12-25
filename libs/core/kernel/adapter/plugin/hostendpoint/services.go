@@ -147,12 +147,19 @@ func (d DependencyUseCases) FetchDeclaredModel(ctx context.Context, pluginID, id
 	return d.Declared.Execute(ctx, pluginID, id)
 }
 
+// StoreEntries coordinates one entry of an authenticated owner's store.
+type StoreEntries interface {
+	IsOwner(pluginID string) bool
+	InvalidateEntry(ctx context.Context, vaultID domain.VaultID, owner, entryID string) error
+}
+
 // Callers is what the host endpoint queries the host for about a call: who made it, what that
 // plugin may do, and what the host lends the plugin to work with. Dependencies fetches the files the plugin asks for. Lent holds what exists only while a
 // window shows a vault; the tools are read at each call. Manifests tells which files a plugin takes and whether it is a
 // vault provider; without it a plugin takes every file and is none. CallCancels holds the cancels of the calls of
 // connections.
 type Callers struct {
+	StoreEntries StoreEntries
 	Dependencies DependencyCalls
 	Activation   Activation
 	Lent         *Services

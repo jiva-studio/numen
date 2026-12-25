@@ -8,6 +8,7 @@ const (
 	CapabilitySearchSource = "search.source"
 	// CapabilityStoreCleanup marks a plugin that invalidates dependent data during deletion.
 	CapabilityStoreCleanup = "store.cleanup"
+	CapabilityStoreEntryCleanup = "store.cleanup.entry"
 	// CapabilityStoreOwner marks a plugin that fences writes to its private store during deletion.
 	CapabilityStoreOwner = "store.owner"
 	// CapabilityTools marks a plugin that serves PluginToolService: the tools it offers an agent.

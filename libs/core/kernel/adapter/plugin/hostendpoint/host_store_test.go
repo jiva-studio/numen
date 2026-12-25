@@ -1,6 +1,7 @@
 package hostendpoint
 
 import (
+	"context"
 	"errors"
 	vaultapi "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"net/http"
@@ -199,5 +200,60 @@ func TestStoreRenameMovesAFileWithinTheFolder(t *testing.T) {
 	outside, err := client.RenameStoreFile(ctx, connect.NewRequest(&v1.RenameStoreFileRequest{From: "clip.mp4", To: "../md.numen.b/clip.mp4"}))
 	if err != nil || outside.Msg.GetError() != v1.ErrorCode_ERROR_CODE_OUTSIDE_VAULT {
 		t.Errorf("a rename out of the folder was answered %v (%v)", outside.Msg, err)
+	}
+}
+
+type entryRecorder struct {
+	owner string
+	vault domain.VaultID
+	entry string
+}
+
+func (*entryRecorder) IsOwner(id string) bool { return id == "md.numen.a" }
+
+func (r *entryRecorder) InvalidateEntry(_ context.Context, vaultID domain.VaultID, owner, entryID string) error {
+	r.owner, r.vault, r.entry = owner, vaultID, entryID
+	return nil
+}
+
+func TestStoreEntryInvalidationRequiresTheOwnerAndOneVault(t *testing.T) {
+	hosted := newCallers()
+	hosted.vault = vaultOf(newMemoryVault(nil))
+	calls := hosted.asCallers()
+	recorder := &entryRecorder{}
+	calls.StoreEntries = recorder
+	handler := &storeEndpoint{endpoint: &Endpoint{callers: calls}}
+	invalidate := func(token, entry string, vaults ...string) error {
+		req := connect.NewRequest(&v1.InvalidateStoreEntryRequest{EntryId: entry})
+		req.Header().Set("Authorization", "Bearer "+token)
+		req.Header().Set("Numen-Store-Owner", "md.numen.a")
+		for _, id := range vaults {
+			req.Header().Add("Numen-Vault", id)
+		}
+		_, err := handler.InvalidateStoreEntry(t.Context(), req)
+		return err
+	}
+	if err := invalidate("token-c", "one", "v1"); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("another plugin: %v", err)
+	}
+	for _, vaults := range [][]string{nil, {""}, {"v1", "v1"}, {"v1", "v2"}} {
+		if err := invalidate("token-a", "one", vaults...); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("vaults %v: %v", vaults, err)
+		}
+	}
+	if err := invalidate("token-a", "one", "absent"); err == nil {
+		t.Fatal("accepted an unknown vault")
+	}
+	if err := invalidate("token-a", "", "v1"); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("empty entry: %v", err)
+	}
+	if recorder.entry != "" {
+		t.Fatalf("unexpected invalidation: %+v", recorder)
+	}
+	if err := invalidate("token-a", "one", "v1"); err != nil {
+		t.Fatal(err)
+	}
+	if recorder.owner != "md.numen.a" || recorder.vault != "v1" || recorder.entry != "one" {
+		t.Fatalf("wrong invalidation: %+v", recorder)
 	}
 }

@@ -46,23 +46,24 @@ func (s *StoreCleanup) Delete(ctx context.Context, vaultID domain.VaultID, owner
 		return plugin.ErrStoreCleanup
 	}
 	holder := plugin.GetHolder(ctx, "delete plugin data")
-	targets, err := s.openTargets(ctx, owner, holder)
+	ids := append([]string{owner}, s.getDependencies(bridge.CapabilityStoreCleanup)...)
+	targets, err := s.openTargets(ctx, ids, holder)
 	defer s.releaseTargets(targets, holder)
 	if err != nil {
 		return err
 	}
-	if err := s.call(ctx, vaultID, owner, targets[0], protocol.PrepareStoreDelete); err != nil {
+	if err := s.call(ctx, vaultID, owner, targets[0], protocol.PrepareStoreDelete, ""); err != nil {
 		return err
 	}
 	for _, target := range targets[1:] {
-		if err := s.call(ctx, vaultID, owner, target, protocol.InvalidateStore); err != nil {
+		if err := s.call(ctx, vaultID, owner, target, protocol.InvalidateStore, ""); err != nil {
 			return err
 		}
 	}
 	if err := removeSources(); err != nil {
 		return err
 	}
-	return s.call(ctx, vaultID, owner, targets[0], protocol.FinishStoreDelete)
+	return s.call(ctx, vaultID, owner, targets[0], protocol.FinishStoreDelete, "")
 }
 
 type cleanupTarget struct {
@@ -70,13 +71,36 @@ type cleanupTarget struct {
 	endpoint transport.Endpoint
 }
 
-func (s *StoreCleanup) openTargets(ctx context.Context, owner string, holder plugin.Holder) ([]cleanupTarget, error) {
-	ids := []string{owner}
+// InvalidateEntry runs inside the owner's deletion and contacts only entry subscribers.
+func (s *StoreCleanup) InvalidateEntry(ctx context.Context, vaultID domain.VaultID, owner, entryID string) error {
+	if vaultID == "" || entryID == "" || !s.IsOwner(owner) || !s.plugins.IsPluginEnabled(owner) {
+		return plugin.ErrStoreCleanup
+	}
+	holder := plugin.GetHolder(ctx, "invalidate plugin store entry")
+	targets, err := s.openTargets(ctx, s.getDependencies(bridge.CapabilityStoreEntryCleanup), holder)
+	defer s.releaseTargets(targets, holder)
+	if err != nil {
+		return err
+	}
+	for _, target := range targets {
+		if err := s.call(ctx, vaultID, owner, target, protocol.InvalidateStoreEntry, entryID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *StoreCleanup) getDependencies(capability string) []string {
+	var ids []string
 	for _, info := range s.plugins.GetPluginInfos() {
-		if slices.Contains(info.Capabilities, bridge.CapabilityStoreCleanup) {
+		if slices.Contains(info.Capabilities, capability) {
 			ids = append(ids, info.ID)
 		}
 	}
+	return ids
+}
+
+func (s *StoreCleanup) openTargets(ctx context.Context, ids []string, holder plugin.Holder) ([]cleanupTarget, error) {
 	targets := make([]cleanupTarget, 0, len(ids))
 	for _, id := range ids {
 		endpoint, err := s.starter.EnsureActive(ctx, id, holder)
@@ -94,7 +118,7 @@ func (s *StoreCleanup) releaseTargets(targets []cleanupTarget, holder plugin.Hol
 	}
 }
 
-func (s *StoreCleanup) call(ctx context.Context, vaultID domain.VaultID, owner string, target cleanupTarget, path string) error {
+func (s *StoreCleanup) call(ctx context.Context, vaultID domain.VaultID, owner string, target cleanupTarget, path, entryID string) error {
 	endpoint := target.endpoint
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, transport.GetBaseURL(endpoint)+path, nil)
 	if err != nil {
@@ -103,6 +127,9 @@ func (s *StoreCleanup) call(ctx context.Context, vaultID domain.VaultID, owner s
 	req.Header.Set("Authorization", "Bearer "+endpoint.Token)
 	req.Header.Set("Numen-Vault", string(vaultID))
 	req.Header.Set(protocol.StoreOwnerHeader, owner)
+	if entryID != "" {
+		req.Header.Set(protocol.StoreEntryHeader, entryID)
+	}
 	res, err := transport.GetClient(s.starter, endpoint).Do(req)
 	if err != nil {
 		return err

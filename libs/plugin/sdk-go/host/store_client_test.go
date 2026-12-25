@@ -13,6 +13,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/libs/shared/protocol"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -183,5 +185,49 @@ func TestStoreClientWriteAndDelete(t *testing.T) {
 	h.code = v1.ErrorCode_ERROR_CODE_OUTSIDE_VAULT
 	if err := store.Delete(ctx, "../a"); !errors.Is(err, host.ErrOutside) {
 		t.Errorf("a refused delete answered %v", err)
+	}
+}
+
+func TestStoreEntryCleanupCannotSelectAWholeVault(t *testing.T) {
+	var seen string
+	handler, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: "token"}, func(s *server.Server) error {
+		host.MountStoreCleanup(s, "owner", func(context.Context, string) error {
+			t.Error("entry cleanup reached the whole vault")
+			return nil
+		})
+		host.MountStoreEntryCleanup(s, "owner", func(_ context.Context, vault, entry string) error {
+			seen = vault + "/" + entry
+			return nil
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(path, owner string, entries ...string) int {
+		request := httptest.NewRequest(http.MethodPost, path, nil)
+		request.Header.Set("Authorization", "Bearer token")
+		request.Header.Set("Numen-Vault", "one")
+		request.Header.Set(protocol.StoreOwnerHeader, owner)
+		for _, entry := range entries {
+			request.Header.Add(protocol.StoreEntryHeader, entry)
+		}
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		return response.Code
+	}
+	for _, entries := range [][]string{nil, {""}, {"a", "b"}} {
+		if got := call(protocol.InvalidateStoreEntry, "owner", entries...); got == http.StatusNoContent {
+			t.Fatalf("accepted entries %v", entries)
+		}
+	}
+	if got := call(protocol.InvalidateStore, "owner", "a"); got == http.StatusNoContent {
+		t.Fatal("accepted a scoped request for the whole vault")
+	}
+	if got := call(protocol.InvalidateStoreEntry, "other", "a"); got != http.StatusNoContent || seen != "" {
+		t.Fatalf("another owner: %d %q", got, seen)
+	}
+	if got := call(protocol.InvalidateStoreEntry, "owner", "a"); got != http.StatusNoContent || seen != "one/a" {
+		t.Fatalf("entry cleanup: %d %q", got, seen)
 	}
 }

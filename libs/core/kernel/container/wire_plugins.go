@@ -236,6 +236,7 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 	listings := toolbridge.Listings{Configs: management.Config, Files: processes.Storage, Revision: revision}
 	tools := toolbridge.NewCatalog(toolHost, toolHost, listings, processes.clock, toolbridge.GetErrorOutput())
 	callers := hostendpoint.Callers{
+		StoreEntries: servicebridge.NewStoreCleanup(management.Activation, management.Registry),
 		Dependencies: hostendpoint.DependencyUseCases{
 			Model: plugindependency.NewFetch(getDependencyProvisioner(processes.Services)), Declared: plugindependency.NewFetchDeclaredModel(management.Registry, getDependencyProvisioner(processes.Services))},
 		Activation: management.Activation,

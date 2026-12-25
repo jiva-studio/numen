@@ -205,3 +205,28 @@ func TestWatchChecksExpiryWhileTheVaultIsActive(t *testing.T) {
 		t.Fatalf("expiry revision: %d, %v", revision, err)
 	}
 }
+
+func TestExpiryDuringReadInvalidatesOnlyTheExpiredChat(t *testing.T) {
+	a, store, clock := createArchive()
+	begin(t, a, createQuestion())
+	finishQuestion(t, a, chatID)
+	clock.Advance(24 * time.Hour)
+	other := createContinuation()
+	other.ChatID, other.ParentID = otherID, ""
+	begin(t, a, other)
+	var invalidated []string
+	storage := records.NewWithInvalidation(store, func(_ context.Context, id string) error {
+		invalidated = append(invalidated, id)
+		return nil
+	})
+	restarted := archive.NewWithRetention("writing", storage, clock, getDayPolicy(t))
+	if _, err := restarted.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); !errors.Is(err, conversation.ErrMissing) {
+		t.Fatalf("expired chat: %v", err)
+	}
+	if page := getPage(t, restarted, archive.Selection{ChatID: otherID}); len(page.Messages) != 2 {
+		t.Fatalf("other chat: %+v", page)
+	}
+	if len(invalidated) != 1 || invalidated[0] != chatID {
+		t.Fatalf("invalidated: %v", invalidated)
+	}
+}

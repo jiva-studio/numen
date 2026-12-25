@@ -51,6 +51,9 @@ func mount(s *server.Server, reach host) error {
 	pluginhost.MountStoreCleanup(s, "md.numen.agents.chat.history", func(_ context.Context, vaultID string) error {
 		return agent.answerer.Forget(vaultID, "")
 	})
+	pluginhost.MountStoreEntryCleanup(s, "md.numen.agents.chat.history", func(_ context.Context, vaultID, chatID string) error {
+		return agent.answerer.Forget(vaultID, chatID)
+	})
 	s.AddCloser(agent.answerer.Close)
 	return nil
 }

@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// HostStoreServiceInvalidateStoreEntryProcedure is the fully-qualified name of the
+	// HostStoreService's InvalidateStoreEntry RPC.
+	HostStoreServiceInvalidateStoreEntryProcedure = "/numen.v1.HostStoreService/InvalidateStoreEntry"
 	// HostStoreServiceReadStoreFileProcedure is the fully-qualified name of the HostStoreService's
 	// ReadStoreFile RPC.
 	HostStoreServiceReadStoreFileProcedure = "/numen.v1.HostStoreService/ReadStoreFile"
@@ -55,6 +58,9 @@ const (
 
 // HostStoreServiceClient is a client for the numen.v1.HostStoreService service.
 type HostStoreServiceClient interface {
+	// InvalidateStoreEntry asks dependents to forget one entry of the caller's
+	// store. The caller must declare store.owner and name exactly one vault.
+	InvalidateStoreEntry(context.Context, *connect.Request[v1.InvalidateStoreEntryRequest]) (*connect.Response[v1.InvalidateStoreEntryResponse], error)
 	ReadStoreFile(context.Context, *connect.Request[v1.ReadStoreFileRequest]) (*connect.Response[v1.ReadStoreFileResponse], error)
 	// AppendStoreFile adds to the end of a file, making it when it is not there.
 	// The content lands whole or not at all.
@@ -83,6 +89,12 @@ func NewHostStoreServiceClient(httpClient connect.HTTPClient, baseURL string, op
 	baseURL = strings.TrimRight(baseURL, "/")
 	hostStoreServiceMethods := v1.File_numen_v1_hoststore_proto.Services().ByName("HostStoreService").Methods()
 	return &hostStoreServiceClient{
+		invalidateStoreEntry: connect.NewClient[v1.InvalidateStoreEntryRequest, v1.InvalidateStoreEntryResponse](
+			httpClient,
+			baseURL+HostStoreServiceInvalidateStoreEntryProcedure,
+			connect.WithSchema(hostStoreServiceMethods.ByName("InvalidateStoreEntry")),
+			connect.WithClientOptions(opts...),
+		),
 		readStoreFile: connect.NewClient[v1.ReadStoreFileRequest, v1.ReadStoreFileResponse](
 			httpClient,
 			baseURL+HostStoreServiceReadStoreFileProcedure,
@@ -124,12 +136,18 @@ func NewHostStoreServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // hostStoreServiceClient implements HostStoreServiceClient.
 type hostStoreServiceClient struct {
-	readStoreFile   *connect.Client[v1.ReadStoreFileRequest, v1.ReadStoreFileResponse]
-	appendStoreFile *connect.Client[v1.AppendStoreFileRequest, v1.AppendStoreFileResponse]
-	listStoreFiles  *connect.Client[v1.ListStoreFilesRequest, v1.ListStoreFilesResponse]
-	writeStoreFile  *connect.Client[v1.WriteStoreFileRequest, v1.WriteStoreFileResponse]
-	deleteStoreFile *connect.Client[v1.DeleteStoreFileRequest, v1.DeleteStoreFileResponse]
-	renameStoreFile *connect.Client[v1.RenameStoreFileRequest, v1.RenameStoreFileResponse]
+	invalidateStoreEntry *connect.Client[v1.InvalidateStoreEntryRequest, v1.InvalidateStoreEntryResponse]
+	readStoreFile        *connect.Client[v1.ReadStoreFileRequest, v1.ReadStoreFileResponse]
+	appendStoreFile      *connect.Client[v1.AppendStoreFileRequest, v1.AppendStoreFileResponse]
+	listStoreFiles       *connect.Client[v1.ListStoreFilesRequest, v1.ListStoreFilesResponse]
+	writeStoreFile       *connect.Client[v1.WriteStoreFileRequest, v1.WriteStoreFileResponse]
+	deleteStoreFile      *connect.Client[v1.DeleteStoreFileRequest, v1.DeleteStoreFileResponse]
+	renameStoreFile      *connect.Client[v1.RenameStoreFileRequest, v1.RenameStoreFileResponse]
+}
+
+// InvalidateStoreEntry calls numen.v1.HostStoreService.InvalidateStoreEntry.
+func (c *hostStoreServiceClient) InvalidateStoreEntry(ctx context.Context, req *connect.Request[v1.InvalidateStoreEntryRequest]) (*connect.Response[v1.InvalidateStoreEntryResponse], error) {
+	return c.invalidateStoreEntry.CallUnary(ctx, req)
 }
 
 // ReadStoreFile calls numen.v1.HostStoreService.ReadStoreFile.
@@ -164,6 +182,9 @@ func (c *hostStoreServiceClient) RenameStoreFile(ctx context.Context, req *conne
 
 // HostStoreServiceHandler is an implementation of the numen.v1.HostStoreService service.
 type HostStoreServiceHandler interface {
+	// InvalidateStoreEntry asks dependents to forget one entry of the caller's
+	// store. The caller must declare store.owner and name exactly one vault.
+	InvalidateStoreEntry(context.Context, *connect.Request[v1.InvalidateStoreEntryRequest]) (*connect.Response[v1.InvalidateStoreEntryResponse], error)
 	ReadStoreFile(context.Context, *connect.Request[v1.ReadStoreFileRequest]) (*connect.Response[v1.ReadStoreFileResponse], error)
 	// AppendStoreFile adds to the end of a file, making it when it is not there.
 	// The content lands whole or not at all.
@@ -188,6 +209,12 @@ type HostStoreServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewHostStoreServiceHandler(svc HostStoreServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	hostStoreServiceMethods := v1.File_numen_v1_hoststore_proto.Services().ByName("HostStoreService").Methods()
+	hostStoreServiceInvalidateStoreEntryHandler := connect.NewUnaryHandler(
+		HostStoreServiceInvalidateStoreEntryProcedure,
+		svc.InvalidateStoreEntry,
+		connect.WithSchema(hostStoreServiceMethods.ByName("InvalidateStoreEntry")),
+		connect.WithHandlerOptions(opts...),
+	)
 	hostStoreServiceReadStoreFileHandler := connect.NewUnaryHandler(
 		HostStoreServiceReadStoreFileProcedure,
 		svc.ReadStoreFile,
@@ -226,6 +253,8 @@ func NewHostStoreServiceHandler(svc HostStoreServiceHandler, opts ...connect.Han
 	)
 	return "/numen.v1.HostStoreService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case HostStoreServiceInvalidateStoreEntryProcedure:
+			hostStoreServiceInvalidateStoreEntryHandler.ServeHTTP(w, r)
 		case HostStoreServiceReadStoreFileProcedure:
 			hostStoreServiceReadStoreFileHandler.ServeHTTP(w, r)
 		case HostStoreServiceAppendStoreFileProcedure:
@@ -246,6 +275,10 @@ func NewHostStoreServiceHandler(svc HostStoreServiceHandler, opts ...connect.Han
 
 // UnimplementedHostStoreServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedHostStoreServiceHandler struct{}
+
+func (UnimplementedHostStoreServiceHandler) InvalidateStoreEntry(context.Context, *connect.Request[v1.InvalidateStoreEntryRequest]) (*connect.Response[v1.InvalidateStoreEntryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostStoreService.InvalidateStoreEntry is not implemented"))
+}
 
 func (UnimplementedHostStoreServiceHandler) ReadStoreFile(context.Context, *connect.Request[v1.ReadStoreFileRequest]) (*connect.Response[v1.ReadStoreFileResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostStoreService.ReadStoreFile is not implemented"))

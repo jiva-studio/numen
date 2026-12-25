@@ -12,7 +12,37 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/hoststore.proto.
  */
 export const file_numen_v1_hoststore: GenFile = /*@__PURE__*/
-  fileDesc("ChhudW1lbi92MS9ob3N0c3RvcmUucHJvdG8SCG51bWVuLnYxIiQKFFJlYWRTdG9yZUZpbGVSZXF1ZXN0EgwKBG5hbWUYASABKAkiTAoVUmVhZFN0b3JlRmlsZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg8KB2NvbnRlbnQYAiABKAwiNwoWQXBwZW5kU3RvcmVGaWxlUmVxdWVzdBIMCgRuYW1lGAEgASgJEg8KB2NvbnRlbnQYAiABKAwiPQoXQXBwZW5kU3RvcmVGaWxlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiFwoVTGlzdFN0b3JlRmlsZXNSZXF1ZXN0IisKDUhvc3RTdG9yZUZpbGUSDAoEbmFtZRgBIAEoCRIMCgRzaXplGAIgASgDImQKFkxpc3RTdG9yZUZpbGVzUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSJgoFZmlsZXMYAiADKAsyFy5udW1lbi52MS5Ib3N0U3RvcmVGaWxlIjYKFVdyaXRlU3RvcmVGaWxlUmVxdWVzdBIMCgRuYW1lGAEgASgJEg8KB2NvbnRlbnQYAiABKAwiPAoWV3JpdGVTdG9yZUZpbGVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSImChZEZWxldGVTdG9yZUZpbGVSZXF1ZXN0EgwKBG5hbWUYASABKAkiPQoXRGVsZXRlU3RvcmVGaWxlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiMgoWUmVuYW1lU3RvcmVGaWxlUmVxdWVzdBIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJIj0KF1JlbmFtZVN0b3JlRmlsZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlMpYEChBIb3N0U3RvcmVTZXJ2aWNlElAKDVJlYWRTdG9yZUZpbGUSHi5udW1lbi52MS5SZWFkU3RvcmVGaWxlUmVxdWVzdBofLm51bWVuLnYxLlJlYWRTdG9yZUZpbGVSZXNwb25zZRJWCg9BcHBlbmRTdG9yZUZpbGUSIC5udW1lbi52MS5BcHBlbmRTdG9yZUZpbGVSZXF1ZXN0GiEubnVtZW4udjEuQXBwZW5kU3RvcmVGaWxlUmVzcG9uc2USUwoOTGlzdFN0b3JlRmlsZXMSHy5udW1lbi52MS5MaXN0U3RvcmVGaWxlc1JlcXVlc3QaIC5udW1lbi52MS5MaXN0U3RvcmVGaWxlc1Jlc3BvbnNlElMKDldyaXRlU3RvcmVGaWxlEh8ubnVtZW4udjEuV3JpdGVTdG9yZUZpbGVSZXF1ZXN0GiAubnVtZW4udjEuV3JpdGVTdG9yZUZpbGVSZXNwb25zZRJWCg9EZWxldGVTdG9yZUZpbGUSIC5udW1lbi52MS5EZWxldGVTdG9yZUZpbGVSZXF1ZXN0GiEubnVtZW4udjEuRGVsZXRlU3RvcmVGaWxlUmVzcG9uc2USVgoPUmVuYW1lU3RvcmVGaWxlEiAubnVtZW4udjEuUmVuYW1lU3RvcmVGaWxlUmVxdWVzdBohLm51bWVuLnYxLlJlbmFtZVN0b3JlRmlsZVJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_shared]);
+  fileDesc("ChhudW1lbi92MS9ob3N0c3RvcmUucHJvdG8SCG51bWVuLnYxIi8KG0ludmFsaWRhdGVTdG9yZUVudHJ5UmVxdWVzdBIQCghlbnRyeV9pZBgBIAEoCSIeChxJbnZhbGlkYXRlU3RvcmVFbnRyeVJlc3BvbnNlIiQKFFJlYWRTdG9yZUZpbGVSZXF1ZXN0EgwKBG5hbWUYASABKAkiTAoVUmVhZFN0b3JlRmlsZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg8KB2NvbnRlbnQYAiABKAwiNwoWQXBwZW5kU3RvcmVGaWxlUmVxdWVzdBIMCgRuYW1lGAEgASgJEg8KB2NvbnRlbnQYAiABKAwiPQoXQXBwZW5kU3RvcmVGaWxlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiFwoVTGlzdFN0b3JlRmlsZXNSZXF1ZXN0IisKDUhvc3RTdG9yZUZpbGUSDAoEbmFtZRgBIAEoCRIMCgRzaXplGAIgASgDImQKFkxpc3RTdG9yZUZpbGVzUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSJgoFZmlsZXMYAiADKAsyFy5udW1lbi52MS5Ib3N0U3RvcmVGaWxlIjYKFVdyaXRlU3RvcmVGaWxlUmVxdWVzdBIMCgRuYW1lGAEgASgJEg8KB2NvbnRlbnQYAiABKAwiPAoWV3JpdGVTdG9yZUZpbGVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSImChZEZWxldGVTdG9yZUZpbGVSZXF1ZXN0EgwKBG5hbWUYASABKAkiPQoXRGVsZXRlU3RvcmVGaWxlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiMgoWUmVuYW1lU3RvcmVGaWxlUmVxdWVzdBIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJIj0KF1JlbmFtZVN0b3JlRmlsZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlMv0EChBIb3N0U3RvcmVTZXJ2aWNlEmUKFEludmFsaWRhdGVTdG9yZUVudHJ5EiUubnVtZW4udjEuSW52YWxpZGF0ZVN0b3JlRW50cnlSZXF1ZXN0GiYubnVtZW4udjEuSW52YWxpZGF0ZVN0b3JlRW50cnlSZXNwb25zZRJQCg1SZWFkU3RvcmVGaWxlEh4ubnVtZW4udjEuUmVhZFN0b3JlRmlsZVJlcXVlc3QaHy5udW1lbi52MS5SZWFkU3RvcmVGaWxlUmVzcG9uc2USVgoPQXBwZW5kU3RvcmVGaWxlEiAubnVtZW4udjEuQXBwZW5kU3RvcmVGaWxlUmVxdWVzdBohLm51bWVuLnYxLkFwcGVuZFN0b3JlRmlsZVJlc3BvbnNlElMKDkxpc3RTdG9yZUZpbGVzEh8ubnVtZW4udjEuTGlzdFN0b3JlRmlsZXNSZXF1ZXN0GiAubnVtZW4udjEuTGlzdFN0b3JlRmlsZXNSZXNwb25zZRJTCg5Xcml0ZVN0b3JlRmlsZRIfLm51bWVuLnYxLldyaXRlU3RvcmVGaWxlUmVxdWVzdBogLm51bWVuLnYxLldyaXRlU3RvcmVGaWxlUmVzcG9uc2USVgoPRGVsZXRlU3RvcmVGaWxlEiAubnVtZW4udjEuRGVsZXRlU3RvcmVGaWxlUmVxdWVzdBohLm51bWVuLnYxLkRlbGV0ZVN0b3JlRmlsZVJlc3BvbnNlElYKD1JlbmFtZVN0b3JlRmlsZRIgLm51bWVuLnYxLlJlbmFtZVN0b3JlRmlsZVJlcXVlc3QaIS5udW1lbi52MS5SZW5hbWVTdG9yZUZpbGVSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared]);
+
+/**
+ * @generated from message numen.v1.InvalidateStoreEntryRequest
+ */
+export type InvalidateStoreEntryRequest = Message<"numen.v1.InvalidateStoreEntryRequest"> & {
+  /**
+   * @generated from field: string entry_id = 1;
+   */
+  entryId: string;
+};
+
+/**
+ * Describes the message numen.v1.InvalidateStoreEntryRequest.
+ * Use `create(InvalidateStoreEntryRequestSchema)` to create a new message.
+ */
+export const InvalidateStoreEntryRequestSchema: GenMessage<InvalidateStoreEntryRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hoststore, 0);
+
+/**
+ * @generated from message numen.v1.InvalidateStoreEntryResponse
+ */
+export type InvalidateStoreEntryResponse = Message<"numen.v1.InvalidateStoreEntryResponse"> & {
+};
+
+/**
+ * Describes the message numen.v1.InvalidateStoreEntryResponse.
+ * Use `create(InvalidateStoreEntryResponseSchema)` to create a new message.
+ */
+export const InvalidateStoreEntryResponseSchema: GenMessage<InvalidateStoreEntryResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hoststore, 1);
 
 /**
  * @generated from message numen.v1.ReadStoreFileRequest
@@ -29,7 +59,7 @@ export type ReadStoreFileRequest = Message<"numen.v1.ReadStoreFileRequest"> & {
  * Use `create(ReadStoreFileRequestSchema)` to create a new message.
  */
 export const ReadStoreFileRequestSchema: GenMessage<ReadStoreFileRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hoststore, 0);
+  messageDesc(file_numen_v1_hoststore, 2);
 
 /**
  * @generated from message numen.v1.ReadStoreFileResponse
@@ -51,7 +81,7 @@ export type ReadStoreFileResponse = Message<"numen.v1.ReadStoreFileResponse"> & 
  * Use `create(ReadStoreFileResponseSchema)` to create a new message.
  */
 export const ReadStoreFileResponseSchema: GenMessage<ReadStoreFileResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hoststore, 1);
+  messageDesc(file_numen_v1_hoststore, 3);
 
 /**
  * @generated from message numen.v1.AppendStoreFileRequest
@@ -73,7 +103,7 @@ export type AppendStoreFileRequest = Message<"numen.v1.AppendStoreFileRequest"> 
  * Use `create(AppendStoreFileRequestSchema)` to create a new message.
  */
 export const AppendStoreFileRequestSchema: GenMessage<AppendStoreFileRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hoststore, 2);
+  messageDesc(file_numen_v1_hoststore, 4);
 
 /**
  * @generated from message numen.v1.AppendStoreFileResponse
@@ -90,7 +120,7 @@ export type AppendStoreFileResponse = Message<"numen.v1.AppendStoreFileResponse"
  * Use `create(AppendStoreFileResponseSchema)` to create a new message.
  */
 export const AppendStoreFileResponseSchema: GenMessage<AppendStoreFileResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hoststore, 3);
+  messageDesc(file_numen_v1_hoststore, 5);
 
 /**
  * @generated from message numen.v1.ListStoreFilesRequest
@@ -103,7 +133,7 @@ export type ListStoreFilesRequest = Message<"numen.v1.ListStoreFilesRequest"> & 
  * Use `create(ListStoreFilesRequestSchema)` to create a new message.
  */
 export const ListStoreFilesRequestSchema: GenMessage<ListStoreFilesRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hoststore, 4);
+  messageDesc(file_numen_v1_hoststore, 6);
 
 /**
  * HostStoreFile is a file of the plugin's folder: its name, and how many bytes
@@ -128,7 +158,7 @@ export type HostStoreFile = Message<"numen.v1.HostStoreFile"> & {
  * Use `create(HostStoreFileSchema)` to create a new message.
  */
 export const HostStoreFileSchema: GenMessage<HostStoreFile> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hoststore, 5);
+  messageDesc(file_numen_v1_hoststore, 7);
 
 /**
  * @generated from message numen.v1.ListStoreFilesResponse
@@ -150,7 +180,7 @@ export type ListStoreFilesResponse = Message<"numen.v1.ListStoreFilesResponse"> 
  * Use `create(ListStoreFilesResponseSchema)` to create a new message.
  */
 export const ListStoreFilesResponseSchema: GenMessage<ListStoreFilesResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hoststore, 6);
+  messageDesc(file_numen_v1_hoststore, 8);
 
 /**
  * @generated from message numen.v1.WriteStoreFileRequest
@@ -172,7 +202,7 @@ export type WriteStoreFileRequest = Message<"numen.v1.WriteStoreFileRequest"> & 
  * Use `create(WriteStoreFileRequestSchema)` to create a new message.
  */
 export const WriteStoreFileRequestSchema: GenMessage<WriteStoreFileRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hoststore, 7);
+  messageDesc(file_numen_v1_hoststore, 9);
 
 /**
  * @generated from message numen.v1.WriteStoreFileResponse
@@ -189,7 +219,7 @@ export type WriteStoreFileResponse = Message<"numen.v1.WriteStoreFileResponse"> 
  * Use `create(WriteStoreFileResponseSchema)` to create a new message.
  */
 export const WriteStoreFileResponseSchema: GenMessage<WriteStoreFileResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hoststore, 8);
+  messageDesc(file_numen_v1_hoststore, 10);
 
 /**
  * @generated from message numen.v1.DeleteStoreFileRequest
@@ -206,7 +236,7 @@ export type DeleteStoreFileRequest = Message<"numen.v1.DeleteStoreFileRequest"> 
  * Use `create(DeleteStoreFileRequestSchema)` to create a new message.
  */
 export const DeleteStoreFileRequestSchema: GenMessage<DeleteStoreFileRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hoststore, 9);
+  messageDesc(file_numen_v1_hoststore, 11);
 
 /**
  * @generated from message numen.v1.DeleteStoreFileResponse
@@ -223,7 +253,7 @@ export type DeleteStoreFileResponse = Message<"numen.v1.DeleteStoreFileResponse"
  * Use `create(DeleteStoreFileResponseSchema)` to create a new message.
  */
 export const DeleteStoreFileResponseSchema: GenMessage<DeleteStoreFileResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hoststore, 10);
+  messageDesc(file_numen_v1_hoststore, 12);
 
 /**
  * @generated from message numen.v1.RenameStoreFileRequest
@@ -245,7 +275,7 @@ export type RenameStoreFileRequest = Message<"numen.v1.RenameStoreFileRequest"> 
  * Use `create(RenameStoreFileRequestSchema)` to create a new message.
  */
 export const RenameStoreFileRequestSchema: GenMessage<RenameStoreFileRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hoststore, 11);
+  messageDesc(file_numen_v1_hoststore, 13);
 
 /**
  * @generated from message numen.v1.RenameStoreFileResponse
@@ -262,7 +292,7 @@ export type RenameStoreFileResponse = Message<"numen.v1.RenameStoreFileResponse"
  * Use `create(RenameStoreFileResponseSchema)` to create a new message.
  */
 export const RenameStoreFileResponseSchema: GenMessage<RenameStoreFileResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hoststore, 12);
+  messageDesc(file_numen_v1_hoststore, 14);
 
 /**
  * HostStoreService is the calling plugin's own folder in a vault's store,
@@ -278,6 +308,17 @@ export const RenameStoreFileResponseSchema: GenMessage<RenameStoreFileResponse> 
  * @generated from service numen.v1.HostStoreService
  */
 export const HostStoreService: GenService<{
+  /**
+   * InvalidateStoreEntry asks dependents to forget one entry of the caller's
+   * store. The caller must declare store.owner and name exactly one vault.
+   *
+   * @generated from rpc numen.v1.HostStoreService.InvalidateStoreEntry
+   */
+  invalidateStoreEntry: {
+    methodKind: "unary";
+    input: typeof InvalidateStoreEntryRequestSchema;
+    output: typeof InvalidateStoreEntryResponseSchema;
+  },
   /**
    * @generated from rpc numen.v1.HostStoreService.ReadStoreFile
    */

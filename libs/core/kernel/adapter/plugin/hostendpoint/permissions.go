@@ -32,6 +32,7 @@ func getHostPermissions() map[string]string {
 		numenv1connect.ConnectionCallServiceCancelCallProcedure:       noPermission,
 		numenv1connect.ConnectionCallServiceListRowsProcedure:         noPermission,
 		numenv1connect.ConnectionCallServiceListRowOptionsProcedure:   noPermission,
+		numenv1connect.HostStoreServiceInvalidateStoreEntryProcedure:  noPermission,
 		numenv1connect.HostStoreServiceReadStoreFileProcedure:         noPermission,
 		numenv1connect.HostStoreServiceAppendStoreFileProcedure:       noPermission,
 		numenv1connect.HostStoreServiceListStoreFilesProcedure:        noPermission,
