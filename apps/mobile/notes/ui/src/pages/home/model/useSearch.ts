@@ -20,6 +20,13 @@ export function useSearch(
   const isSearching = ref(false)
   const scope = ref<SearchScope>(api.findSources ? 'all' : 'files')
   const scrollTop = ref(0)
+  watch(
+    query,
+    () => {
+      if (api.findSources) scope.value = 'all'
+    },
+    { flush: 'sync' },
+  )
   watch([query, scope], () => {
     scrollTop.value = 0
   })
@@ -31,6 +38,7 @@ export function useSearch(
   })
   const { excerpts, collections, isPending, askAgain } = useTextSearch({
     search: api,
+    scope,
     query,
     timer,
     onFailure,

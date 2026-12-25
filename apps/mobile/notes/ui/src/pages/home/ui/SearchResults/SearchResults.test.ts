@@ -10,6 +10,28 @@ const FILES: readonly VaultFile[] = [
 const PROPS = { files: FILES, textHits: new Map(), downloading: '', newTitle: '' }
 
 describe('the results of a search', () => {
+  it('keeps the other sources selectable while a scoped query replaces the mixed results', async () => {
+    const groups = { scope: 'all' as const, scrollTop: 0, chats: [] }
+    const files = [...FILES, { ...FILES[0]!, title: 'Peas guide', path: 'Peas.pdf', isNote: false }]
+    const results = mount(SearchResults, { props: { ...PROPS, files, query: 'pea', groups } })
+    await results.setProps({
+      isSearchPending: true,
+      groups: { ...groups, scope: 'notes' },
+    })
+    await results.setProps({
+      isSearchPending: false,
+      textHits: new Map([['Beans.md', [{ text: 'Peas in spring.', isMatch: false }]]]),
+    })
+    expect(results.get('[role="radio"][aria-checked="true"]').text()).toBe('Notes')
+    expect(results.findAll('[role="radio"]').map((row) => row.text())).toEqual([
+      'All',
+      'Notes',
+      'Files',
+    ])
+    expect(results.text()).toContain('Beans')
+    expect(results.text()).not.toContain('Peas guide')
+  })
+
   it('list the files the query finds and open one', async () => {
     const results = mount(SearchResults, { props: { ...PROPS, query: 'pea' } })
     expect(results.findAll('.list-row__title').map((row) => row.text())).toEqual(['Peas'])

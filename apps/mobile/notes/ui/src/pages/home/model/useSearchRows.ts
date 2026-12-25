@@ -29,8 +29,9 @@ export function useSearchRows(props: SearchRows, titleLimit?: number) {
       rows: updateRows(props, titleLimit, previous?.query ? previous.rows : [], paths.value),
     }
   })
-  const scopes = computed<SearchScope[]>(() => {
+  const scopes = computed<SearchScope[]>((previous) => {
     if (!props.groups || !props.query.trim()) return []
+    if (props.groups.scope !== 'all' && previous?.includes(props.groups.scope)) return previous
     const available: SearchScope[] = ['all']
     if (result.value.rows.some(({ file }) => file.isNote)) available.push('notes')
     if (result.value.rows.some(({ file }) => !file.isNote)) available.push('files')
