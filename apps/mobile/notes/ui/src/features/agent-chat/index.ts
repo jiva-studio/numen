@@ -5,7 +5,7 @@ export { createAgentApi } from './api/agent'
 export { createChatHistoryApi } from './api/history'
 export { createChatSearch } from './api/search'
 export type ChatHistoryApi = chathistory.ChatHistoryApi
-export { getChatRows, type ChatListRow } from './lib/chatList'
+export { getChatRows, getChatMatches, type ChatListRow } from './lib/chatList'
 export type ChatArchive = ReturnType<typeof useChatArchive>
 export { getActionButtons } from './lib/actionButtons'
 export type { Agent, AgentScreenContext, Chat, ReplyAction } from './lib/chat'

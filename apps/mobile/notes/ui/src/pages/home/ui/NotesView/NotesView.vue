@@ -9,7 +9,9 @@
 import { computed } from 'vue'
 import { Inbox } from '@lucide/vue'
 import { EmptyState } from '@numen/mobile-ui'
-import type { VaultFile } from '@/entities/file'
+import type { SearchScope, VaultFile } from '@/entities/file'
+import type { ChatTarget } from '@/features/agent-chat'
+import SearchGroups from '../SearchResults/SearchGroups.vue'
 import { NewNoteRow } from '@/features/note-create'
 import { findRecent, getItemMeta } from '../../lib/home'
 import { useSearchRows } from '../../model/useSearchRows'
@@ -26,24 +28,42 @@ const emit = defineEmits<{
   drop: [path: string]
   create: []
   'new-note': []
+  scope: [scope: SearchScope]
+  target: [target: ChatTarget]
+  scroll: [offset: number]
 }>()
 
 /* --------------------------------- State ---------------------------------- */
 const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
 const RECENT_COUNT = 4
 
-const found = useSearchRows(props)
+const { found, scope, scopes } = useSearchRows(props)
 const hasQuery = computed(() => props.query.trim() !== '')
-const showCreate = computed(() => props.newTitle && (!props.isSearchPending || found.value.length))
+const showCreate = computed(
+  () =>
+    scope.value !== 'chats' &&
+    scope.value !== 'files' &&
+    props.newTitle &&
+    (!props.isSearchPending || found.value.length),
+)
 const recentFiles = computed(() =>
   props.query.trim() ? [] : findRecent(props.files, props.recent).slice(0, RECENT_COUNT),
 )
 const isVaultEmpty = computed(() => !props.isListing && props.files.length === 0 && !hasQuery.value)
 const isNoMatch = computed(
-  () => hasQuery.value && !props.isSearchPending && found.value.length === 0 && !showCreate.value,
+  () =>
+    hasQuery.value &&
+    !props.isSearchPending &&
+    found.value.length === 0 &&
+    !props.groups?.chats.length &&
+    !showCreate.value,
 )
 
 /* -------------------------------- Handlers -------------------------------- */
+function onScroll(offset: number): void {
+  if (hasQuery.value) emit('scroll', offset)
+}
+
 function onOpen(path: string): void {
   emit('open', path)
 }
@@ -67,7 +87,16 @@ function getMeta(file: VaultFile): string {
 </script>
 
 <template>
-  <div class="notes-view" :class="{ 'notes-view--empty': isVaultEmpty }">
+  <SearchGroups
+    class="notes-view"
+    :class="{ 'notes-view--empty': isVaultEmpty }"
+    :scope="scope"
+    :scopes="scopes"
+    :groups="hasQuery ? groups : undefined"
+    @scroll="onScroll"
+    @scope="emit('scope', $event)"
+    @target="emit('target', $event)"
+  >
     <EmptyState
       v-if="isVaultEmpty"
       :title="WORDS.emptyTitle"
@@ -126,7 +155,7 @@ function getMeta(file: VaultFile): string {
         <NewNoteRow class="search-create" :title="newTitle" @create="onCreate" />
       </div>
     </section>
-  </div>
+  </SearchGroups>
 </template>
 
 <style scoped src="../searchRows.css"></style>
@@ -135,7 +164,6 @@ function getMeta(file: VaultFile): string {
 .notes-view {
   box-sizing: border-box;
   block-size: 100%;
-  overflow-y: auto;
   touch-action: pan-y;
   padding: 4rem 1.25rem calc(var(--numen-float-above) + 2rem);
 }

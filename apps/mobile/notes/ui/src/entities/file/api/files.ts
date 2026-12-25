@@ -2,7 +2,7 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCallClause, formatCodeClause } from '@/shared/api/errors'
 import { NumenCore, NO_APP, type NumenCorePlugin } from '@/shared/api/numenCore'
-import { createFindText } from './search'
+import { createFindSources, createFindText } from './search'
 import { compareVaultFiles, createVaultFile, type FileApi, type VaultFile } from '../lib/file'
 
 const NOT_SHARED = 'Numen cannot pass this file to another app'
@@ -58,5 +58,6 @@ export function createFileApi(
       }
     },
     findText: createFindText(search),
+    findSources: createFindSources(search),
   }
 }

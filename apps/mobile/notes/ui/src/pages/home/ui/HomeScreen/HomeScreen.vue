@@ -23,6 +23,7 @@ import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeViews from '../HomeViews/HomeViews.vue'
 import NotePage from '../NotePage/NotePage.vue'
 import type { HomeScreenProps } from './HomeScreen.types'
+import { useNotesView } from './useNotesView'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<HomeScreenProps>(), { chats: () => [] })
@@ -41,12 +42,7 @@ const isVaultsOpen = ref(false)
 const isSwitching = ref(false)
 const footHeight = ref(0)
 const notice = useNotice(props.device.timer)
-const problems = useVaultListProblems(
-  props.menu,
-  isVaultsOpen,
-  props.device.storage,
-  notice.show,
-)
+const problems = useVaultListProblems(props.menu, isVaultsOpen, props.device.storage, notice.show)
 const pages = useNavigationStack()
 const audio = useRecordingPage(props.files.text, props.device.timer, pages, notice.show)
 const recent = useRecentNotes(props.vault.id, props.device.storage, props.device.timer)
@@ -69,6 +65,7 @@ const newNote = useNewNote({
   onFocus: (path) => emit('focus', path),
   onFailure: notice.show,
 })
+const notesView = useNotesView(items, recent, search, newNote)
 const { talk, ...agentTalk } = useAgentTalk({
   agent: props.agent,
   timer: props.device.timer,
@@ -79,7 +76,8 @@ const { talk, ...agentTalk } = useAgentTalk({
   identity: props.identity,
   stack: pages.stack,
   message,
-  getScreen: () => getAgentScreen(view.value, pages.stack.top.value, props.plexPath || items.openingPath.value),
+  getScreen: () =>
+    getAgentScreen(view.value, pages.stack.top.value, props.plexPath || items.openingPath.value),
   saveNote: items.note.saveEdits,
   leaveNote: items.note.leaving.save,
 })
@@ -87,7 +85,9 @@ const { goBack } = items.note.leaving
 const settingsStack = useSettingsStack(pages.stack, goBack)
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
 const chat = useChatPage(talk, pages.shown)
-const footPage = computed(() => getFootPage(pages.stack.top.value, items.note.isEditing.value, !!talk.archive))
+const footPage = computed(() =>
+  getFootPage(pages.stack.top.value, items.note.isEditing.value, !!talk.archive),
+)
 
 /* --------------------------------- Hooks ---------------------------------- */
 useAndroidBack(pages.stack, goBack)
@@ -124,15 +124,7 @@ function onFindItem(path: string): void {
     <template #views>
       <HomeViews
         v-model="view"
-        :files="items.files.value"
-        :is-listing="items.isListing.value"
-        :recent="recent.recent.value"
-        :fresh="recent.fresh.value"
-        :query="search.query.value"
-        :text-hits="search.textHits.value"
-        :is-search-pending="search.isPending.value"
-        :downloading="items.downloading.value"
-        :new-title="newNote.title.value"
+        :notes="notesView"
         :chats="agentTalk.list.value"
         :is-simple-transition="device.isSimpleTabTransition"
         @open-item="onOpenItem"
@@ -141,6 +133,8 @@ function onFindItem(path: string): void {
         @new-note="newNote.ask"
         @open-chat="agentTalk.openChat"
         @open-target="agentTalk.openTarget"
+        @search-scope="search.scope.value = $event"
+        @search-scroll="search.scrollTop.value = $event"
         @new-chat="agentTalk.newChat"
         @chat-settings="onOpenSettings('chat-history')"
       >
@@ -173,6 +167,7 @@ function onFindItem(path: string): void {
         :foot-height="footHeight"
         @open="onOpenItem"
         @follow-chat="agentTalk.follow($event, items.files.value)"
+        @target="agentTalk.openTarget"
         @earlier="talk.archive?.loadEarlier()"
         @later="talk.archive?.loadLater()"
         @undo="talk.undo"
@@ -191,7 +186,7 @@ function onFindItem(path: string): void {
     :inert="isSwitching || undefined"
     :vault="vault"
     :files="items.files.value"
-    :text-search="{ hits: search.textHits.value, isPending: search.isPending.value }"
+    :text-search="search.textSearch.value"
     :downloading="items.downloading.value"
     :answer="talk.card.value"
     :page="footPage"
@@ -204,6 +199,9 @@ function onFindItem(path: string): void {
     @dismiss-answer="talk.dismiss"
     @follow-link="onOpenItem"
     @follow-chat="agentTalk.follow($event, items.files.value)"
+    @search-target="agentTalk.openTarget"
+    @search-scope="search.scope.value = $event"
+    @search-scroll="search.scrollTop.value = $event"
     @undo-answer="talk.undo(talk.card.value?.agentRun ?? '')"
     @open-vaults="isVaultsOpen = true"
     @send="agentTalk.send"
@@ -236,12 +234,4 @@ function onFindItem(path: string): void {
   />
 </template>
 
-<style scoped>
-.home-screen {
-  position: absolute;
-  inset: 0;
-}
-.home-screen__panel {
-  block-size: 100%;
-}
-</style>
+<style scoped src="./HomeScreen.css"></style>

@@ -2,6 +2,7 @@ import type { DictationStatus, Keyboard } from '@numen/mobile-ui'
 import type { TextSearchHits, VaultFile } from '@/entities/file'
 import type { Vault } from '@/entities/vault'
 import type { ReplyAction } from '@/features/agent-chat'
+import type { SearchGroups } from '../SearchResults/SearchGroups.types'
 
 /**
  * The answer of the agent shown above the bar: the step it runs now, its text, whether it still works, what the person
@@ -25,6 +26,7 @@ interface FootPage {
 /** The excerpts a search found in the text of the files, and whether that search still runs. */
 interface FootTextSearch {
   readonly hits: TextSearchHits
+  readonly groups?: SearchGroups
   readonly isPending: boolean
 }
 
