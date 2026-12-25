@@ -20,6 +20,28 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
+describe('plugin results', () => {
+  it('includes plugin sources in the palette and preserves group and source addresses', async () => {
+    const target = { pluginId: 'atlas', collection: 'records', groupId: 'one', sourceId: 'first' }
+    search.searchNames.mockResolvedValue({ matches: [{ title: 'Coral', target, ranges: [] }] })
+    search.searchText.mockResolvedValue({
+      results: [{ title: 'Coral', target, text: 'Reef', matchRanges: [] }],
+    })
+    const names = await searchCore.searchNames('cor', 8, undefined, true)
+    const passages = await searchCore.search('cor', 'words', 8)
+    const kinds = ['note', 'file', 'plugin']
+    expect(search.searchNames.mock.lastCall?.[0]).toMatchObject({ kinds })
+    expect(search.searchText.mock.lastCall?.[0]).toMatchObject({ kinds })
+    expect(names[0]?.source).toEqual({
+      pluginId: 'atlas',
+      collection: 'records',
+      groupId: 'one',
+      rank: 0,
+    })
+    expect(passages[0]?.source).toEqual({ ...target, rank: 0 })
+  })
+})
+
 describe('a name searched for', () => {
   it('is requested for with the words typed, as many as the window shows', async () => {
     search.searchNames.mockResolvedValue({ matches: [] })
