@@ -17,6 +17,23 @@ export type SearchExcerpt = readonly { readonly text: string; readonly isMatch: 
 
 export type TextSearchHits = ReadonlyMap<string, SearchExcerpt>
 
+export type SearchScope = 'notes' | 'files' | 'chats' | 'all'
+
+export interface CollectionHit {
+  readonly pluginId: string
+  readonly collection: string
+  readonly sourceId: string
+  readonly groupId: string
+  readonly title: string
+  readonly at: string
+  readonly excerpt: SearchExcerpt
+}
+
+export interface SourceHits {
+  readonly files: TextSearchHits
+  readonly collections: readonly CollectionHit[]
+}
+
 /** The calls of the file service, and the search of the text of the files, in the window's own types. */
 export interface FileApi {
   /** Every file of the vault, found by listing each folder from the root, ordered by title and then by path. */
@@ -33,6 +50,12 @@ export interface FileApi {
     signal: AbortSignal,
     mode: TextSearchMode,
   ): Promise<Result<TextSearchHits>>
+  findSources?(
+    query: string,
+    signal: AbortSignal,
+    mode: TextSearchMode,
+    scope: SearchScope,
+  ): Promise<Result<SourceHits>>
 }
 
 const NOTE_EXTENSION = '.md'

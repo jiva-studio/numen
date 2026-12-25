@@ -1,16 +1,18 @@
 package source
 
 import (
+	"path"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// Candidates keeps a bounded prefix of an ordered ranking. A new group can
-// take the last repeated slot. Candidates retain their original order.
+// Candidates keeps a bounded prefix of an ordered ranking. The sources of a plugin group
+// share one group, and each note or file is its own group. A result of a new group can
+// take the last slot a repeated group holds. Candidates retain their original order.
 type Candidates[T any] struct {
 	limit    int
-	groups   map[PluginKey]struct{}
+	groups   map[string]struct{}
 	repeated []int
 	items    []T
 }
@@ -18,7 +20,7 @@ type Candidates[T any] struct {
 func NewCandidates[T any](limit int, kinds []domain.SourceKind) *Candidates[T] {
 	out := &Candidates[T]{limit: limit}
 	if limit > 1 && slices.Contains(kinds, domain.KindPlugin) {
-		out.groups = make(map[PluginKey]struct{})
+		out.groups = make(map[string]struct{})
 	}
 	return out
 }
@@ -32,7 +34,7 @@ func (c *Candidates[T]) GetRowLimit() int {
 }
 
 // Add reports whether a later result can still enter the candidate set.
-func (c *Candidates[T]) Add(path string, item T) bool {
+func (c *Candidates[T]) Add(sourcePath string, item T) bool {
 	if c.groups == nil {
 		if len(c.items) == c.limit {
 			return false
@@ -40,12 +42,9 @@ func (c *Candidates[T]) Add(path string, item T) bool {
 		c.items = append(c.items, item)
 		return len(c.items) != c.limit
 	}
-	key, grouped := ParsePluginPath(path)
-	key.SourceID = ""
-	_, repeated := c.groups[key]
-	if grouped && !repeated {
-		c.groups[key] = struct{}{}
-	}
+	group := getGroup(sourcePath)
+	_, repeated := c.groups[group]
+	c.groups[group] = struct{}{}
 	if len(c.items) == c.limit {
 		if repeated {
 			return true
@@ -63,6 +62,13 @@ func (c *Candidates[T]) Add(path string, item T) bool {
 	}
 	c.items = append(c.items, item)
 	return len(c.items) < c.limit || len(c.repeated) > 0
+}
+
+func getGroup(sourcePath string) string {
+	if _, ok := ParsePluginPath(sourcePath); ok {
+		return path.Dir(sourcePath)
+	}
+	return sourcePath
 }
 
 func (c *Candidates[T]) GetItems() []T { return c.items }

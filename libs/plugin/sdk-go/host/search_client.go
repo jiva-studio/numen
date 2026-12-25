@@ -218,8 +218,8 @@ func writeCollectionFilter(filter *CollectionFilter) *v1.CollectionFilter {
 		return nil
 	}
 	return &v1.CollectionFilter{
-		PluginId: filter.PluginID, Collection: filter.Collection, ExcludeSourceId: filter.ExcludeSourceID,
-		OnlySourceId: filter.OnlySourceID, BeforeGroupId: filter.BeforeGroupID,
+		PluginId: filter.PluginID, Collection: filter.Collection, ExcludeGroupId: filter.ExcludeGroupID,
+		OnlyGroupId: filter.OnlyGroupID, BeforeRunId: filter.BeforeRunID,
 	}
 }
 

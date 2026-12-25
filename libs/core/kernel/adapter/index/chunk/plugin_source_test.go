@@ -166,3 +166,83 @@ func TestPluginCandidatesKeepAnotherGroupWhenOneFillsBothRankings(t *testing.T) 
 		t.Fatalf("vector candidates %v, error %v", nearest, err)
 	}
 }
+
+func TestMixedCandidatesKeepAPluginGroupWhenOneFileFillsBothRankings(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+	repo := s.db.Chunks().Repository()
+	const book = "library/Wolves.pdf"
+	const message = "/plugin/example/records/pack/one"
+	kinds := []domain.SourceKind{domain.KindNote, domain.KindFile, domain.KindPlugin}
+	passages := make([]chunk.Chunk, 20)
+	for i := range passages {
+		text := fmt.Sprintf("wolf wolf %d", i)
+		passages[i] = chunk.Chunk{Start: i * 20, Text: text, Length: len(text)}
+	}
+	var vectors []chunk.Vector
+	for _, source := range []struct {
+		path   string
+		kind   domain.SourceKind
+		chunks []chunk.Chunk
+	}{
+		{book, domain.KindFile, passages},
+		{message, domain.KindPlugin, []chunk.Chunk{{Text: "one wolf in a longer message", Length: 28}}},
+	} {
+		src := chunk.Source{Path: source.path, Kind: string(source.kind)}
+		if err := repo.SaveExtraction(ctx, repoVaultA, src, source.chunks); err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range s.rowsOf(repoVaultA, source.path) {
+			value := s.vectorFor(row, recipe, 0xFF)
+			value.Path = source.path
+			vectors = append(vectors, value)
+		}
+	}
+	if err := repo.SaveVectors(ctx, vectors); err != nil {
+		t.Fatal(err)
+	}
+	q := queriesOf(s.db)
+	words, err := q.FindLexical(ctx, repoVaultA, sourcedomain.LexicalQuery{Text: "wolf", Kinds: kinds, PluginPrefix: "/plugin/example/records/", Limit: 3})
+	if err != nil || len(words) != 3 || words[0].Path != book || words[2].Path != message {
+		t.Fatalf("word candidates %v, error %v", words, err)
+	}
+	nearest, err := q.FindNearest(ctx, repoVaultA, sourcedomain.NearestQuery{
+		Recipe: recipe, Vector: seedVector(0xFF), Kinds: kinds, PluginPrefix: "/plugin/example/records/", Limit: 3, Floor: -1,
+	})
+	if err != nil || len(nearest) != 3 || nearest[0].Path != book || nearest[2].Path != message {
+		t.Fatalf("vector candidates %v, error %v", nearest, err)
+	}
+}
+
+func TestDefaultVectorSearchExcludesPluginSourcesBeforeTheLimit(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+	repo := s.db.Chunks().Repository()
+	const note = "notes/heron.md"
+	sources := []chunk.Source{{Path: note, Kind: string(domain.KindNote)}}
+	for i := range 20 {
+		sources = append(sources, chunk.Source{Path: fmt.Sprintf("/plugin/example/records/group/%d", i), Kind: string(domain.KindPlugin)})
+	}
+	var vectors []chunk.Vector
+	for _, src := range sources {
+		if err := repo.SaveExtraction(ctx, repoVaultA, src, []chunk.Chunk{{Text: "heron", Length: 5}}); err != nil {
+			t.Fatal(err)
+		}
+		seed := byte(0xFF)
+		if src.Path == note {
+			seed = 0xFE
+		}
+		value := s.vectorFor(s.rowsOf(repoVaultA, src.Path)[0], recipe, seed)
+		value.Path = src.Path
+		vectors = append(vectors, value)
+	}
+	if err := repo.SaveVectors(ctx, vectors); err != nil {
+		t.Fatal(err)
+	}
+	nearest, err := queriesOf(s.db).FindNearest(ctx, repoVaultA, sourcedomain.NearestQuery{
+		Recipe: recipe, Vector: seedVector(0xFF), Limit: 1, Floor: -1,
+	})
+	if err != nil || len(nearest) != 1 || nearest[0].Path != note {
+		t.Fatalf("nearest %v, error %v, want %s", nearest, err, note)
+	}
+}

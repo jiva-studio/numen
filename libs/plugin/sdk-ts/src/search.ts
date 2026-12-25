@@ -33,12 +33,15 @@ interface SearchQuery {
   readonly query: string
   readonly kinds: readonly string[]
   readonly limit: number
-  readonly collectionFilter?: { readonly pluginId: string; readonly collection: string }
+  readonly collectionFilter?: {
+    readonly pluginId: string
+    readonly collection: string
+    readonly onlyGroupId?: string
+  }
 }
 
 interface TextSearchQuery extends SearchQuery {
   readonly mode: 'words' | 'meaning' | 'hybrid'
-  readonly groupId?: string
 }
 
 export interface SearchHit {
@@ -53,7 +56,8 @@ export interface SearchHit {
   readonly matchRanges: readonly TextRange[]
 }
 
-// SearchHost is the search index of the vault shown in the window, as a plugin reads it.
+// SearchHost is the search index of the vault shown in the window, as a plugin reads it. A plugin with
+// the permission index:read can search every collection the plugins publish to the index.
 export interface SearchHost {
   searchNames(query: SearchQuery): Promise<Result<readonly SearchHit[], Failure>>
   searchText(query: TextSearchQuery): Promise<Result<readonly SearchHit[], Failure>>

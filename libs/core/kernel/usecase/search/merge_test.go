@@ -24,7 +24,7 @@ func chunksIn(results []domain.SearchResult) []domain.ChunkID {
 }
 
 func collapse(fused []domain.SearchResult, rankings []ParticipantResults, each, limit int) []domain.SearchResult {
-	return passagePlaces(nil).collapse(fused, rankings, each, limit)
+	return passagePlaces(nil).collapse(fused, rankings, Parameters{Each: each, Limit: limit})
 }
 
 func TestTheFusedOrderIsTheSumOfReciprocalRanks(t *testing.T) {

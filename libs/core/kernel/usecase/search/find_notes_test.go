@@ -61,7 +61,7 @@ func TestNamesFailWhenTheKindsOfTabCannotBeChosen(t *testing.T) {
 func TestABlankTextQueryFindsNothingAndSearchesNothing(t *testing.T) {
 	find := search.NewFindText(search.Search{}, nil, nil, &kindsOf{})
 	for _, query := range []string{"", "  \t\n"} {
-		got, err := find.Execute(t.Context(), domain.Vault{ID: "v"}, query, search.Hybrid, 5)
+		got, err := find.Execute(t.Context(), domain.Vault{ID: "v"}, query, search.Hybrid, search.Parameters{Limit: 5})
 		if err != nil || len(got.Results) != 0 {
 			t.Errorf("query %q found %+v, %v, want nothing", query, got, err)
 		}

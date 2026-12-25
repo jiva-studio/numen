@@ -5,32 +5,38 @@
  */
 import { computed } from 'vue'
 import { ListRow } from '@numen/mobile-ui'
-import type { TextSearchHits, VaultFile } from '@/entities/file'
+import type { SearchScope } from '@/entities/file'
+import type { ChatTarget } from '@/features/agent-chat'
+import SearchGroups from './SearchGroups.vue'
+import type { SearchResultsProps } from './SearchResults.types'
 import { NewNoteRow } from '@/features/note-create'
 import { getItemMeta } from '../../lib/home'
 import { useSearchRows } from '../../model/useSearchRows'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{
-  files: readonly VaultFile[]
-  query: string
-  textHits: TextSearchHits
-  isSearchPending?: boolean
-  downloading: string
-  newTitle: string
-}>()
+const props = defineProps<SearchResultsProps>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string]; create: [] }>()
+const emit = defineEmits<{
+  open: [path: string]
+  create: []
+  scope: [scope: SearchScope]
+  target: [target: ChatTarget]
+  scroll: [offset: number]
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
 const TITLE_COUNT = 6
 
-const found = useSearchRows(props, TITLE_COUNT)
+const { found, scope, scopes } = useSearchRows(props, TITLE_COUNT)
+const hasRows = computed(() => found.value.length || props.groups?.chats.length)
+const showCreate = computed(
+  () => props.newTitle && scope.value !== 'chats' && scope.value !== 'files',
+)
 const isShown = computed<boolean>((wasShown) =>
-  Boolean(wasShown || found.value.length || !props.isSearchPending),
+  Boolean(wasShown || props.groups || hasRows.value || !props.isSearchPending),
 )
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -44,7 +50,18 @@ function onCreate(): void {
 </script>
 
 <template>
-  <section v-if="isShown" class="search-results card-numen" :aria-label="WORDS.results">
+  <SearchGroups
+    v-if="isShown"
+    class="search-results card-numen"
+    role="region"
+    :aria-label="WORDS.results"
+    :scope="scope"
+    :scopes="scopes"
+    :groups="groups"
+    @scroll="emit('scroll', $event)"
+    @scope="emit('scope', $event)"
+    @target="emit('target', $event)"
+  >
     <TransitionGroup name="search-row" tag="div" class="search-row-list" appear>
       <ListRow
         v-for="{ file: item, excerpt } in found"
@@ -61,16 +78,16 @@ function onCreate(): void {
       />
     </TransitionGroup>
     <div
-      v-if="newTitle"
+      v-if="showCreate"
       class="search-create-footer"
-      :class="{ 'search-create-footer--separated': found.length }"
+      :class="{ 'search-create-footer--separated': hasRows }"
     >
       <NewNoteRow class="search-create" :title="newTitle" @create="onCreate" />
     </div>
-    <p v-if="!isSearchPending && found.length === 0 && !newTitle" class="search-results__none">
+    <p v-if="!isSearchPending && !hasRows && !showCreate" class="search-results__none">
       {{ WORDS.noMatch }}
     </p>
-  </section>
+  </SearchGroups>
 </template>
 
 <style scoped src="../searchRows.css"></style>
@@ -79,8 +96,7 @@ function onCreate(): void {
 .search-results {
   box-sizing: border-box;
   max-block-size: 24rem;
-  overflow-y: auto;
-  padding: 0.35rem 0.55rem;
+  padding: var(--numen-sheet-inset);
 }
 
 .search-results__none {

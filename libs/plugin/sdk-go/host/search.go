@@ -251,7 +251,8 @@ type SearchResultQuery struct {
 	PathPrefix string
 }
 
-// CollectionFilter limits the search to a collection authorized for this caller.
+// CollectionFilter limits the search to a collection a plugin publishes to the index. A caller with the
+// index:read permission can search every published collection.
 //
 //numen:api
 type CollectionFilter struct {
@@ -259,12 +260,12 @@ type CollectionFilter struct {
 	PluginID string
 	// Collection identifies the collection within that owner.
 	Collection string
-	// ExcludeSourceID omits one group.
-	ExcludeSourceID string
-	// OnlySourceID restricts the search to one group.
-	OnlySourceID string
-	// BeforeGroupID selects sources preceding a run in the selected group.
-	BeforeGroupID string
+	// ExcludeGroupID omits one group.
+	ExcludeGroupID string
+	// OnlyGroupID restricts the search to one group.
+	OnlyGroupID string
+	// BeforeRunID selects sources preceding a run in the selected group.
+	BeforeRunID string
 }
 
 // CollectionTarget identifies a passage in a plugin-owned collection.

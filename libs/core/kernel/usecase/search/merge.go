@@ -58,33 +58,33 @@ func (places passagePlaces) getLeadingSections(rankings []ParticipantResults) ma
 	return sections
 }
 
-func (places passagePlaces) collapse(fused []domain.SearchResult, rankings []ParticipantResults, each, limit int) []domain.SearchResult {
+func (places passagePlaces) collapse(fused []domain.SearchResult, rankings []ParticipantResults, p Parameters) []domain.SearchResult {
 	sections := places.getLeadingSections(rankings)
-	out := make([]domain.SearchResult, 0, min(limit, len(fused)))
+	out := make([]domain.SearchResult, 0, min(p.Limit, len(fused)))
 	sourceCounts := map[passageSource]int{}
 	seenSources := map[passageSource]bool{}
 	targetVal := map[resultPlace]bool{}
 
-	keep := func(p domain.SearchResult) bool {
-		pos := places.getPlace(p)
-		if targetVal[pos] || sourceCounts[pos.source] >= each {
+	keep := func(hit domain.SearchResult) bool {
+		pos := places.getPlace(hit)
+		if targetVal[pos] || sourceCounts[pos.source] >= pos.source.getLimit(p) {
 			return true
 		}
 		targetVal[pos] = true
 		sourceCounts[pos.source]++
-		out = append(out, p)
-		return len(out) < limit
+		out = append(out, hit)
+		return len(out) < p.Limit
 	}
 
-	for _, p := range fused {
-		source := places.getPlace(p).source
+	for _, hit := range fused {
+		source := places.getPlace(hit).source
 		if section, has := sections[source]; has && !seenSources[source] {
 			seenSources[source] = true
 			if !keep(section) {
 				break
 			}
 		}
-		if !keep(p) {
+		if !keep(hit) {
 			break
 		}
 	}

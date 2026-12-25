@@ -36,10 +36,12 @@ const DefaultFloor = 0.30
 // Parameters selects the participants of a search, the number of candidates each keeps
 // and the floor the query names. A participant with no candidates does not run; when none is
 // configured, all of them run. Lexical is the words of the index, Named the names of its sections,
-// and Sources every search source a plugin provides.
+// and Sources every search source a plugin provides. Each is how many results one file keeps, and
+// EachGroup how many one group of plugin sources keeps: as many as Each when zero.
 type Parameters struct {
 	Limit         int
 	Each          int
+	EachGroup     int
 	Lexical       int
 	Sources       int
 	Named         int
@@ -57,6 +59,9 @@ func (p Parameters) fill() Parameters {
 	}
 	if p.Each <= 0 {
 		p.Each = 1
+	}
+	if p.EachGroup <= 0 {
+		p.EachGroup = p.Each
 	}
 	if p.Lexical <= 0 && p.Sources <= 0 && p.Named <= 0 {
 		p.Lexical = p.Limit * lexicalCandidates
@@ -179,7 +184,8 @@ func (u Search) WithPluginReader(reader func() sourceport.PluginReader) Search {
 // and returns one search result per document.
 // A chunk that two of them place well outranks one that any of them placed first alone. The rankings are
 // fused by reciprocal rank fusion, which does not know which participant answered which ranking. The answer
-// keeps at most p.Each search results of one source and p.Limit in all. Each search result carries the
+// keeps at most p.Each search results of one file, p.EachGroup of one plugin group and p.Limit in all.
+// Each search result carries the
 // best similarity and the best word score of every hit at its place, in any ranking.
 func (u Search) Execute(ctx context.Context, v domain.Vault, query string, p Parameters) ([]domain.SearchResult, error) {
 	if err := ctx.Err(); err != nil {
@@ -192,7 +198,7 @@ func (u Search) Execute(ctx context.Context, v domain.Vault, query string, p Par
 		return nil, err
 	}
 	places := getPassagePlaces(v.ID, rankings)
-	return u.readForQuery(ctx, v, query, places.selectPassages(rankings, p.Each, p.Limit))
+	return u.readForQuery(ctx, v, query, places.selectPassages(rankings, p))
 }
 
 // participantRun is one participant a search asks, with the number of search results it ranks and whether its failure

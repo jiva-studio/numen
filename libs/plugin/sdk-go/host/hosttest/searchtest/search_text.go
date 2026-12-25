@@ -58,10 +58,10 @@ func getSearchSource(result host.SearchResult, query host.SearchResultQuery) (st
 	if query.PathPrefix != "" || !slices.Contains(query.Kinds, "collection") || filter == nil {
 		return "", false
 	}
-	if filter.Collection != result.Collection.Collection || filter.BeforeGroupID != "" {
+	if filter.Collection != result.Collection.Collection || filter.BeforeRunID != "" {
 		return "", false
 	}
-	return id, id != filter.ExcludeSourceID && (filter.OnlySourceID == "" || id == filter.OnlySourceID)
+	return id, id != filter.ExcludeGroupID && (filter.OnlyGroupID == "" || id == filter.OnlyGroupID)
 }
 
 func getSearchLimits(query host.SearchResultQuery) (limit, perSourceLimit int) {

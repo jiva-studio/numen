@@ -5,6 +5,7 @@
  */
 import { ScreenSwitch } from '@numen/mobile-ui'
 import { ChatsView, type ChatTarget } from '@/features/agent-chat'
+import type { SearchScope } from '@/entities/file'
 import { VIEWS } from '../../model/screens'
 import NotesView from '../NotesView/NotesView.vue'
 import type { HomeViewsProps } from './HomeViews.types'
@@ -22,6 +23,8 @@ const emit = defineEmits<{
   'new-note': []
   'open-chat': [id: string]
   'open-target': [target: ChatTarget]
+  'search-scope': [scope: SearchScope]
+  'search-scroll': [offset: number]
   'new-chat': []
   'chat-settings': []
 }>()
@@ -58,16 +61,11 @@ function onOpenChat(id: string): void {
     <template #plex><slot /></template>
     <template #notes>
       <NotesView
-        :files="files"
-        :is-listing="isListing"
-        :recent="recent"
-        :fresh="fresh"
-        :query="query"
-        :text-hits="textHits"
-        :is-search-pending="isSearchPending"
-        :downloading="downloading"
-        :new-title="newTitle"
+        v-bind="notes"
         @open="onOpenItem"
+        @target="emit('open-target', $event)"
+        @scope="emit('search-scope', $event)"
+        @scroll="emit('search-scroll', $event)"
         @drop="onDropItem"
         @create="onCreateNote"
         @new-note="onNewNote"

@@ -86,14 +86,14 @@ func TestSearchClientPreservesCollectionScopeAndPassageIdentity(t *testing.T) {
 		GroupId: "active", SourceId: "reply", At: "2026-12-24T09:00:00Z", Author: "agent"}}
 	got, err := dialTextSearch(t, h).SearchText(t.Context(), host.SearchResultQuery{
 		Query: "wolves", Kinds: []domain.SourceKind{"collection"},
-		CollectionFilter: &host.CollectionFilter{Collection: "chats", OnlySourceID: "active", BeforeGroupID: "run"},
+		CollectionFilter: &host.CollectionFilter{Collection: "chats", OnlyGroupID: "active", BeforeRunID: "run"},
 	})
 	if err != nil || len(got) != 1 || got[0].Collection == nil || got[0].Collection.SourceID != "reply" ||
 		got[0].Collection.Author != "agent" || got[0].Path != "" || got[0].Title != "Wolves" {
 		t.Fatalf("collection: %+v, %v", got, err)
 	}
 	filter := h.request.GetCollectionFilter()
-	if filter.GetCollection() != "chats" || filter.GetOnlySourceId() != "active" || filter.GetBeforeGroupId() != "run" {
+	if filter.GetCollection() != "chats" || filter.GetOnlyGroupId() != "active" || filter.GetBeforeRunId() != "run" {
 		t.Fatalf("request: %+v", h.request)
 	}
 }

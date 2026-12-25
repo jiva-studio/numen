@@ -51,15 +51,20 @@ function onChoose(value: AcceptableValue): void {
 </template>
 
 <style scoped>
+:where(.segmented-control) {
+  --segmented-radius: var(--numen-radius-sheet);
+}
+
 .segmented-control {
   --pad: 0.1875rem;
+  --segment-radius: calc(var(--segmented-radius) - var(--pad));
 
   position: relative;
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
   padding: var(--pad);
-  border-radius: var(--numen-radius-sheet);
+  border-radius: var(--segmented-radius);
   background: var(--numen-phone-sheet-button);
 }
 
@@ -68,7 +73,7 @@ function onChoose(value: AcceptableValue): void {
   inset-block: var(--pad);
   inset-inline-start: var(--pad);
   inline-size: calc((100% - 2 * var(--pad)) / var(--count));
-  border-radius: var(--numen-radius-sheet-row);
+  border-radius: var(--segment-radius);
   background: var(--numen-raised);
   transform: translateX(calc(var(--at) * 100%));
   transition: transform var(--numen-motion-page) var(--numen-easing-screen);
@@ -84,7 +89,7 @@ function onChoose(value: AcceptableValue): void {
   min-inline-size: 0;
   padding: 0.25rem 0.75rem;
   border: 0;
-  border-radius: var(--numen-radius-sheet-row);
+  border-radius: var(--segment-radius);
   background: transparent;
   color: var(--numen-hushed);
   font: inherit;

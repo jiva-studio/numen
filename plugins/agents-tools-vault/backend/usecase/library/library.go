@@ -137,11 +137,11 @@ func applyChatScope(query host.SearchResultQuery, in Query) (host.SearchResultQu
 }
 
 func getCollectionFilter(in Query) *host.CollectionFilter {
-	filter := &host.CollectionFilter{PluginID: historyPlugin, Collection: historyCollection, ExcludeSourceID: in.CurrentChatID, OnlySourceID: "", BeforeGroupID: ""}
+	filter := &host.CollectionFilter{PluginID: historyPlugin, Collection: historyCollection, ExcludeGroupID: in.CurrentChatID, OnlyGroupID: "", BeforeRunID: ""}
 	if in.IncludeCurrentChat {
-		filter.ExcludeSourceID = ""
-		filter.OnlySourceID = in.CurrentChatID
-		filter.BeforeGroupID = in.RunID
+		filter.ExcludeGroupID = ""
+		filter.OnlyGroupID = in.CurrentChatID
+		filter.BeforeRunID = in.RunID
 	}
 	return filter
 }

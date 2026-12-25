@@ -13,7 +13,8 @@ const PERMISSION_MEANINGS: Readonly<Record<PermissionName, string>> = {
   [PERMISSION.vaultManage]:
     'Add, rename, remove and open vaults, and add a vault only it writes to.',
   [PERMISSION.linkOpen]: 'Open links in your browser.',
-  [PERMISSION.indexRead]: 'Read the titles and the search index of your notes.',
+  [PERMISSION.indexRead]:
+    'Read the titles and text in the search index: your notes, your files and what plugins add to it.',
   [PERMISSION.searchPolicy]: 'Read and change how strict semantic search is.',
   [PERMISSION.windowFocus]: 'Bring a note or a file into view, and list the open tabs.',
   [PERMISSION.pluginsRead]: 'List the running plugins and their health.',

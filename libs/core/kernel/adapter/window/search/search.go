@@ -4,7 +4,6 @@ package search
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -75,10 +74,10 @@ func (h *Handler) SearchNames(
 	if err := ctx.Err(); err != nil {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
-	if r.Msg.GetCollectionFilter().GetBeforeGroupId() != "" {
+	if r.Msg.GetCollectionFilter().GetBeforeRunId() != "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported source boundary"))
 	}
-	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter(), "")
+	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter())
 	if err != nil {
 		return nil, err
 	}
@@ -133,21 +132,17 @@ func (h *Handler) SearchText(
 	if err := ctx.Err(); err != nil {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
-	if r.Msg.GetCollectionFilter().GetBeforeGroupId() != "" {
+	if r.Msg.GetCollectionFilter().GetBeforeRunId() != "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported source boundary"))
 	}
-	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter(), r.Msg.GetGroupId())
+	scope, err := searchwire.ReadScope(r.Msg.GetKinds(), r.Msg.GetCollectionFilter())
 	if err != nil {
 		return nil, err
 	}
-	parameters := search.GetTypingParameters(mode, int(r.Msg.GetLimit()))
-	parameters.Kinds = scope.Kinds
-	if slices.Contains(scope.Kinds, domain.KindPlugin) {
-		parameters.Each = search.GetResultsPerSource(int(r.Msg.GetResultsPerSource()), parameters.Limit)
-	}
-	parameters.PluginPrefix = scope.Prefix
-	parameters.ExcludePrefix = scope.ExcludePrefix
-	found, err := h.findText.ExecuteScoped(ctx, showing, r.Msg.GetQuery(), parameters)
+	found, err := h.findText.Execute(ctx, showing, r.Msg.GetQuery(), mode, search.Parameters{
+		Limit: int(r.Msg.GetLimit()), Each: int(r.Msg.GetResultsPerSource()),
+		Kinds: scope.Kinds, PluginPrefix: scope.Prefix, ExcludePrefix: scope.ExcludePrefix,
+	})
 	if errors.Is(err, context.Canceled) {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}

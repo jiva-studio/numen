@@ -19,30 +19,24 @@ type Scope struct {
 	ExcludePrefix string
 }
 
-func ReadScope(names []string, filter *v1.CollectionFilter, group string) (Scope, error) {
+func ReadScope(names []string, filter *v1.CollectionFilter) (Scope, error) {
 	kinds, err := readKinds(names)
 	if err != nil {
 		return Scope{}, err
 	}
 	scope := Scope{Kinds: kinds}
-	if filter == nil && group == "" {
+	if filter == nil {
 		return scope, nil
 	}
 	if !slices.Contains(scope.Kinds, domain.KindPlugin) {
 		return Scope{}, getInvalidScopeError()
 	}
-	return readPluginScope(scope, filter, group)
+	return readPluginScope(scope, filter)
 }
 
-func readPluginScope(scope Scope, filter *v1.CollectionFilter, group string) (Scope, error) {
-	only := filter.GetOnlySourceId()
-	if group != "" && only != "" && group != only {
-		return Scope{}, getInvalidScopeError()
-	}
-	if group == "" {
-		group = only
-	}
-	if filter.GetExcludeSourceId() != "" && group != "" {
+func readPluginScope(scope Scope, filter *v1.CollectionFilter) (Scope, error) {
+	group := filter.GetOnlyGroupId()
+	if filter.GetExcludeGroupId() != "" && group != "" {
 		return Scope{}, getInvalidScopeError()
 	}
 	prefix, err := source.BuildPluginPrefix(filter.GetPluginId(), filter.GetCollection(), group)
@@ -50,7 +44,7 @@ func readPluginScope(scope Scope, filter *v1.CollectionFilter, group string) (Sc
 		return Scope{}, getInvalidScopeError()
 	}
 	scope.Prefix = prefix + "/"
-	if excluded := filter.GetExcludeSourceId(); excluded != "" {
+	if excluded := filter.GetExcludeGroupId(); excluded != "" {
 		prefix, err = source.BuildPluginPrefix(filter.GetPluginId(), filter.GetCollection(), excluded)
 		if err != nil {
 			return Scope{}, getInvalidScopeError()

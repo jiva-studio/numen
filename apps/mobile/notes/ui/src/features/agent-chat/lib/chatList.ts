@@ -1,6 +1,7 @@
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import type { Failure, Result } from '@numen/result'
-import { getSearchExcerpt } from '@/entities/file'
+import { chataddress } from '@numen/plugin-sdk/contracts'
+import { getSearchExcerpt, type CollectionHit } from '@/entities/file'
 
 export type ChatSort = chathistory.ChatQuery['sort']
 
@@ -44,5 +45,16 @@ export function getHitRows(hits: readonly ChatHit[]) {
       title,
       excerpt: getSearchExcerpt(excerpt, ranges),
     }
+  })
+}
+
+export function getChatMatches(hits: readonly CollectionHit[]) {
+  return hits.flatMap((hit) => {
+    if (hit.collection !== 'chats') return []
+    const address = hit.sourceId !== hit.groupId ? hit.groupId + '/' + hit.sourceId : hit.groupId
+    const target = chataddress.parse('numen://chat/' + address)
+    if (target.kind !== 'chat') return []
+    const when = Number.isFinite(Date.parse(hit.at)) ? formatChatDate(hit.at) : ''
+    return [{ target, title: hit.title, when, excerpt: hit.excerpt }]
   })
 }
