@@ -77,11 +77,16 @@ export class TextDriver {
     await this.application.pickItem(getCurrentVersionLabel(kind))
   }
 
-  /** The person clicks the transcript, goes to its end, types and saves with the key; the save answers once the edit is written. */
+  /**
+   * The person clicks the transcript, goes to its end, types and saves with the key; the save answers once the edit is written.
+   * The transcript is read-only until the window reports the end of the transcription.
+   */
   async writeTranscript(words: string, kind: TabKindChoice, reference: string, name: string): Promise<void> {
     const { page } = this.scenario
     const panel = await this.tab.getTabPanel(kind, reference, name)
-    await new TabPanel(panel).getTranscript().click()
+    const transcript = new TabPanel(panel).getTranscript()
+    await expect(transcript).toBeEditable()
+    await transcript.click()
     await page.keyboard.press('ControlOrMeta+End')
     await page.keyboard.type(` ${words}`)
     const saved = page.waitForResponse((answer) => answer.url().includes(CREATE_TEXT_EDIT))

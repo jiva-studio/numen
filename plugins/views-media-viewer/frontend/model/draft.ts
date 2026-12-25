@@ -118,11 +118,11 @@ export function useTranscriptDraft(how: DraftOptions) {
   }
 
   /**
-   * Shows the recording's current text. Text the user typed and has not yet
-   * saved is kept.
+   * Shows the recording's current text. Text the user typed is kept until its
+   * write has ended.
    */
   const setText = (body: string) => {
-    if (!isPending) prose.value = body
+    if (!isPending && !isWriting) prose.value = body
   }
 
   /**
