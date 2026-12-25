@@ -83,10 +83,7 @@ func TestNewQuestionInvalidatesAnOldPreview(t *testing.T) {
 	if err != nil || plan.GetCount() != 1 {
 		t.Fatalf("preview: %+v, %v", plan, err)
 	}
-	next := createQuestion()
-	next.ParentID = answerID
-	next.Reference = conversation.Reference{RunID: "00000000-0000-4000-8000-000000000006", QuestionID: "00000000-0000-4000-8000-000000000007", AnswerID: "00000000-0000-4000-8000-000000000008"}
-	begin(t, a, next)
+	begin(t, a, createContinuation())
 	if err := archive.ApplyDevice(t.Context(), vaults, registry, plan, keepPolicy); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("stale confirmation: %v", err)
 	}

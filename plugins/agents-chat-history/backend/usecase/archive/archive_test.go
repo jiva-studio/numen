@@ -34,6 +34,13 @@ func createQuestion() archive.Start {
 	return archive.Start{ChatID: chatID, Reference: conversation.Reference{RunID: runID, QuestionID: questionID, AnswerID: answerID}, Text: "\n  Wolves\nA draft"}
 }
 
+func createContinuation() archive.Start {
+	next := createQuestion()
+	next.ParentID = answerID
+	next.Reference = conversation.Reference{RunID: "00000000-0000-4000-8000-000000000006", QuestionID: "00000000-0000-4000-8000-000000000007", AnswerID: "00000000-0000-4000-8000-000000000008"}
+	return next
+}
+
 func begin(t *testing.T, a *archive.Archive, start archive.Start) {
 	t.Helper()
 	receipt, err := a.BeginTurn(t.Context(), start)
@@ -113,10 +120,7 @@ func TestRetryAfterTheCatalogWriteFailsKeepsTheQuestion(t *testing.T) {
 	if err := restarted.FinishTurn(t.Context(), archive.Output{ChatID: chatID, RunID: runID, Sequence: 1, Status: conversation.Interrupted}); err != nil {
 		t.Fatal(err)
 	}
-	next := createQuestion()
-	next.ParentID = answerID
-	next.Reference = conversation.Reference{RunID: "00000000-0000-4000-8000-000000000006", QuestionID: "00000000-0000-4000-8000-000000000007", AnswerID: "00000000-0000-4000-8000-000000000008"}
-	begin(t, restarted, next)
+	begin(t, restarted, createContinuation())
 	page = getPage(t, restarted, archive.Selection{ChatID: chatID, MessageID: answerID, Limit: 1})
 	if len(page.Messages) != 1 || page.Messages[0].Status != conversation.Interrupted || !page.HasLater || !page.HasEarlier {
 		t.Fatalf("address after continuation: %+v", page)
@@ -166,21 +170,31 @@ func TestFailedRunStoresTheFullAnswerOnceInOnePair(t *testing.T) {
 	}
 }
 
-func TestFailedFinalWriteReleasesTheRun(t *testing.T) {
-	a, store, _ := createArchive()
+func TestFailedFinalWritePreservesAnInterruptedQuestionForRetry(t *testing.T) {
+	_, store, clock := createArchive()
+	a := archive.NewWithRetention("writing", records.New(store), clock, getDayPolicy(t))
 	begin(t, a, createQuestion())
+	clock.Advance(24 * time.Hour)
 	store.Refuse("turn-"+chatID+"-0000000000000000.json", errors.New("disk full"))
 	output := archive.Output{ChatID: chatID, RunID: runID, Text: "first", Sequence: 1, Status: conversation.Completed}
 	if err := a.FinishTurn(t.Context(), output); err == nil {
 		t.Fatal("the failed write was accepted")
 	}
 	store.Refuse("turn-"+chatID+"-0000000000000000.json", nil)
+	if err := archive.CheckExpiry(t.Context(), a); err != nil {
+		t.Fatal(err)
+	}
 	page := getPage(t, a, archive.Selection{ChatID: chatID})
 	if !page.Messages[1].IsInterrupted || page.Messages[1].Text != "" {
-		t.Fatal("the run was not released")
+		t.Fatal("the failed answer is missing its interruption state")
 	}
 	if err := a.FinishTurn(t.Context(), output); err != nil {
 		t.Fatal(err)
+	}
+	begin(t, a, createContinuation())
+	page = getPage(t, a, archive.Selection{ChatID: chatID})
+	if len(page.Messages) != 4 || page.Messages[1].Text != output.Text || page.Messages[3].IsInterrupted {
+		t.Fatalf("continuation after retry: %+v", page)
 	}
 }
 
