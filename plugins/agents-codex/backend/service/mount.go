@@ -2,6 +2,7 @@ package service
 
 import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
@@ -25,6 +26,7 @@ func Mount(s *server.Server) error {
 func mount(s *server.Server, a *agentServer) error {
 	s.SetUpdateConfig(a.settings.Apply)
 	connection.Mount(s, a.Provider())
+	host.MountStoreCleanup(s, "md.numen.agents.chat.history", a.tasks.ForgetVault)
 	s.AddCloser(a.tasks.Close)
 	return nil
 }

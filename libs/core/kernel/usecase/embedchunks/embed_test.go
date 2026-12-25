@@ -694,11 +694,11 @@ func (v versionTexts) GetVersionText(_ context.Context, path string, id domain.T
 func TestReadTextReadsEachVersionOfAPath(t *testing.T) {
 	source := extractor{texts: versionTexts{"first": "The first edition.", "second": "The revised second edition."}}
 	second := domain.NewTextVersionID("test.books", "second")
-	if _, _, err := source.readText(t.Context(), "Gita.pdf", string(domain.NewTextVersionID("test.books", "first"))); err != nil {
+	if _, _, err := source.readChunkSource(t.Context(), domain.SearchResult{Path: "Gita.pdf", VersionID: string(domain.NewTextVersionID("test.books", "first"))}); err != nil {
 		t.Fatal(err)
 	}
 
-	got, isIndexed, err := source.readText(t.Context(), "Gita.pdf", string(second))
+	got, isIndexed, err := source.readChunkSource(t.Context(), domain.SearchResult{Path: "Gita.pdf", VersionID: string(second)})
 
 	if err != nil || !isIndexed || got != "The revised second edition." {
 		t.Fatalf("the text of version %s = %q, %v, %v, want the text of that version", second, got, isIndexed, err)

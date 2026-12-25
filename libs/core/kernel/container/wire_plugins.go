@@ -7,6 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/collectionbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
@@ -151,9 +152,12 @@ type PluginEndpoints struct {
 
 // CreatePluginHost connects the process and management roles to their consumers.
 func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*PluginExecution, *PluginPreferences, *PluginEndpoints) {
-	lender := hostendpoint.NewLender()
 	audio := audiosession.New()
-	lender.Update(func(l *hostendpoint.Lent) { l.Audio = audiousecase.NewReadAudio(audio) })
+	reader := collectionbridge.NewReader(management.Activation, management.Registry)
+	lender := hostendpoint.NewLenderWith(hostendpoint.Lent{
+		Audio:            audiousecase.NewReadAudio(audio),
+		CollectionReader: reader.Read,
+	})
 	lendHostEndpoint(management, roles, lender)
 	types := providerbridge.NewConnectionTypes(management.Registry, management.Config)
 	background := providerbridge.NewBackground()

@@ -26,6 +26,7 @@ use (
 	./libs/shared/protocol
 	./plugins/agents-acp
 	./plugins/agents-antigravity
+	./plugins/agents-chat-history
 	./plugins/agents-claude
 	./plugins/agents-codex
 	./plugins/agents-mcp-server

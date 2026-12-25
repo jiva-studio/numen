@@ -65,7 +65,7 @@ func (q *Vectors) GetUnembeddedChunks(ctx context.Context, vaultID domain.VaultI
 	var out []Record
 	for rows.Next() {
 		var p Record
-		if err := rows.Scan(&p.Chunk, &p.Path, &p.Producer, &p.ContentHash, &p.Start, &p.Length, &p.Location, &p.Parent, &p.ChunkHash, &p.MTime, &p.Source); err != nil {
+		if err := rows.Scan(&p.Chunk, &p.Path, &p.Kind, &p.Producer, &p.ContentHash, &p.Start, &p.Length, &p.Location, &p.Parent, &p.ChunkHash, &p.MTime, &p.Source); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

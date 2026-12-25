@@ -126,6 +126,7 @@ export function createWindowApi(transports: WindowTransports) {
         settingsClients.settingsService,
         pluginClients.pluginProcessService,
         settingsClients.pluginData,
+        windowVaultApi.getOpeningVaultId,
       ),
       themes: settingsClients.themes,
     },

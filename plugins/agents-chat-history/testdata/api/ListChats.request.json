@@ -1,0 +1,7 @@
+{
+  "vaultId": "writing",
+  "sort": "lastMessageAt",
+  "order": "desc",
+  "limit": 20,
+  "cursor": ""
+}

@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	pluginhost "github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hostchat"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hosttools"
@@ -47,6 +48,9 @@ func mount(s *server.Server, reach host) error {
 	}
 	s.SetUpdateConfig(agent.settings.Configure)
 	connection.Mount(s, agent.provider)
+	pluginhost.MountStoreCleanup(s, "md.numen.agents.chat.history", func(_ context.Context, vaultID string) error {
+		return agent.answerer.Forget(vaultID, "")
+	})
 	s.AddCloser(agent.answerer.Close)
 	return nil
 }

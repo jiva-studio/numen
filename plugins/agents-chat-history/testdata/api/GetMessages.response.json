@@ -1,0 +1,43 @@
+{
+  "chat": {
+    "sourceRevision": 2,
+    "chatId": "00000000-0000-4000-8000-000000000001",
+    "title": "Wolves",
+    "createdAt": "2026-12-24T08:40:00Z",
+    "lastMessageAt": "2026-12-24T08:41:00Z",
+    "lastModifiedAt": "2026-12-24T08:41:00Z"
+  },
+  "messages": [
+    {
+      "messageId": "00000000-0000-4000-8000-000000000003",
+      "runId": "00000000-0000-4000-8000-000000000005",
+      "sequence": 0,
+      "isInterrupted": false,
+      "parentId": "",
+      "role": "user",
+      "text": "Wolves\nA draft",
+      "at": "2026-12-24T08:40:00Z",
+      "status": "completed",
+      "agent": "",
+      "model": "",
+      "error": ""
+    },
+    {
+      "messageId": "00000000-0000-4000-8000-000000000004",
+      "runId": "00000000-0000-4000-8000-000000000005",
+      "sequence": 1,
+      "isInterrupted": false,
+      "parentId": "00000000-0000-4000-8000-000000000003",
+      "role": "assistant",
+      "text": "First paragraph.",
+      "at": "2026-12-24T08:41:00Z",
+      "status": "completed",
+      "agent": "numen",
+      "model": "local",
+      "error": ""
+    }
+  ],
+  "hasEarlier": false,
+  "hasLater": false,
+  "revision": 2
+}

@@ -160,6 +160,7 @@ type SourceText struct {
 	Path        string
 	Producer    string
 	ContentHash string
+	Recipe      string
 	Size        int64
 	MTime       int64
 }
@@ -175,7 +176,7 @@ func (q *Files) GetSourceText(ctx context.Context, vaultID domain.VaultID, path 
 		return SourceText{}, false, err
 	}
 	found := SourceText{Path: path}
-	err = q.db.QueryRowContext(ctx, sourceTextSQL, vault, path).Scan(&found.Producer, &found.ContentHash, &found.Size, &found.MTime)
+	err = q.db.QueryRowContext(ctx, sourceTextSQL, vault, path).Scan(&found.Producer, &found.ContentHash, &found.Recipe, &found.Size, &found.MTime)
 	if errors.Is(err, sql.ErrNoRows) {
 		return SourceText{}, false, nil
 	}
