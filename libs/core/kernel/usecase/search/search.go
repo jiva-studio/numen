@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 
 	"golang.org/x/sync/errgroup"
 
@@ -93,15 +94,16 @@ type VaultPreparer = func(ctx context.Context, v domain.Vault) (Search, error)
 // Search answers a query within one vault. Without a search source only the participants of the core run.
 // Extractors is how many sources are extracted at once; the default holds where it is not positive.
 type Search struct {
-	lookup     vaultport.VaultLookup
-	prepare    VaultPreparer
-	words      Participant
-	names      Participant
-	sources    []externalSource
-	readers    vaultport.VaultReaders
-	texts      textport.Readers
-	status     SourceStatus
-	Extractors int
+	pluginReader func() sourceport.PluginReader
+	lookup       vaultport.VaultLookup
+	prepare      VaultPreparer
+	words        Participant
+	names        Participant
+	sources      []externalSource
+	readers      vaultport.VaultReaders
+	texts        textport.Readers
+	status       SourceStatus
+	Extractors   int
 }
 
 // SourceStatus is where a search reports the error a search source answered with, and each answer of a source.
@@ -163,6 +165,12 @@ func New(queries LexicalQueries, readers vaultport.VaultReaders, texts textport.
 	}
 }
 
+// WithPluginReader supplies the owners of plugin sources.
+func (u Search) WithPluginReader(reader func() sourceport.PluginReader) Search {
+	u.pluginReader = reader
+	return u
+}
+
 // Execute asks the participants the parameters name, merges their rankings by rank,
 // and returns one search result per document.
 // A chunk that two of them place well outranks one that any of them placed first alone. The rankings are
@@ -179,7 +187,8 @@ func (u Search) Execute(ctx context.Context, v domain.Vault, query string, p Par
 	if err != nil {
 		return nil, err
 	}
-	return u.readForQuery(ctx, v, query, mergeScores(collapse(merge(rankings...), rankings, p.Each, p.Limit), rankings))
+	places := passagePlaces(nil)
+	return u.readForQuery(ctx, v, query, places.selectPassages(rankings, p.Each, p.Limit))
 }
 
 // participantRun is one participant a search asks, with the number of search results it ranks and whether its failure

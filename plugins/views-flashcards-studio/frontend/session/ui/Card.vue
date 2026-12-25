@@ -52,12 +52,15 @@ const onClick = (press: MouseEvent) => {
 
 <template>
   <article class="card" @click="onClick" @pointerdown="onPointerDown">
-    <div v-markup="frontHtml" class="prose prose-sm prose-numen numen max-w-none break-words"></div>
+    <div
+      v-markup="frontHtml"
+      class="card-content prose prose-sm prose-numen numen max-w-none break-words"
+    ></div>
     <div v-if="isShown" class="card__rule" />
     <div
       v-if="isShown"
       v-markup="backHtml"
-      class="prose prose-sm prose-numen numen max-w-none break-words"
+      class="card-content prose prose-sm prose-numen numen max-w-none break-words"
     ></div>
   </article>
 </template>
@@ -97,25 +100,6 @@ const onClick = (press: MouseEvent) => {
      between such lines are kept and each reads as the line it is. */
   white-space: pre-wrap;
 }
-
-/* Inside a user-written tag the whitespace belongs to the markup: a list is not
-   indented by the spaces the file was laid out with. Preformatted text keeps
-   its own. */
-.prose :deep(*:not(pre, pre *)) {
-  white-space: normal;
-}
-
-.prose :deep(table) {
-  display: block;
-  overflow-x: auto;
-}
-
-/* A slot naming no field is read at its current position. */
-.prose :deep(mark) {
-  --prose-padding-inline: 0.25em;
-  border-radius: var(--numen-radius);
-  padding-inline: var(--prose-padding-inline);
-  background: var(--numen-alarm-bg);
-  color: var(--numen-alarm);
-}
 </style>
+
+<style src="../../styles.css"></style>

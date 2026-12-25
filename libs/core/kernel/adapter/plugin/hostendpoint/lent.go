@@ -4,22 +4,25 @@ import (
 	"sync/atomic"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginindex"
 )
 
 // Lent is what the host lends to the plugins that call it: the calls on models, the rows, the vault, the
 // texts, the window, the list of vaults, the search, the queue of work, the log writer and the reads of the audio
 // sessions. What is not lent is nil, and a call that needs it is refused.
 type Lent struct {
-	ModelCalls ModelCalls
-	RowLists   RowLists
-	Vault      *vault.Access
-	Texts      TextVersions
-	Window     WindowControl
-	VaultList  vault.List
-	Search     *SearchAccess
-	Work       WorkQueue
-	Logs       LogWriter
-	Audio      AudioReads
+	ModelCalls       ModelCalls
+	RowLists         RowLists
+	Vault            *vault.Access
+	Texts            TextVersions
+	Window           WindowControl
+	VaultList        vault.List
+	Search           *SearchAccess
+	Collections      *pluginindex.PluginSources
+	CollectionReader pluginindex.ReadSource
+	Work             WorkQueue
+	Logs             LogWriter
+	Audio            AudioReads
 }
 
 // Lender keeps the Lent the services read. It is replaced whole at each change, so a call reads one
@@ -29,6 +32,13 @@ type Lender struct {
 }
 
 func NewLender() *Lender { return &Lender{} }
+
+// NewLenderWith makes the initial host services available before a vault opens.
+func NewLenderWith(initial Lent) *Lender {
+	lender := NewLender()
+	lender.current.Store(&initial)
+	return lender
+}
 
 // Get returns the set lent now.
 func (l *Lender) Get() Lent {
@@ -80,6 +90,9 @@ func (s *Services) GetPluginVaultList() vault.List { return s.getLent().VaultLis
 
 // GetPluginSearch returns the search index the plugins work, or nil.
 func (s *Services) GetPluginSearch() *SearchAccess { return s.getLent().Search }
+
+// GetPluginSources is nil until the host opens a vault.
+func (s *Services) GetPluginSources() *pluginindex.PluginSources { return s.getLent().Collections }
 
 // GetPluginWork returns the queue and the list of tasks the plugins use, or nil.
 func (s *Services) GetPluginWork() WorkQueue { return s.getLent().Work }

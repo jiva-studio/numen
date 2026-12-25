@@ -31,6 +31,12 @@ function focusPrimary(): void {
 </template>
 
 <style scoped>
+:where(.island-card) {
+  --island-body-padding: var(--numen-card-inset) var(--numen-card-pad);
+  --island-body-display: block;
+  --island-body-gap: 0;
+}
+
 .island-card {
   overflow: hidden;
   box-sizing: border-box;
@@ -72,7 +78,10 @@ function focusPrimary(): void {
 
 .island-card__body {
   box-sizing: border-box;
-  padding: var(--numen-card-inset) var(--numen-card-pad);
+  padding: var(--island-body-padding);
+  display: var(--island-body-display);
+  flex-direction: column;
+  gap: var(--island-body-gap);
 }
 </style>
 

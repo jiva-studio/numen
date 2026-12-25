@@ -95,7 +95,7 @@ func virtual(t *testing.T, db *DB, c contents) map[string]int {
 		"chunks_vec":   countRows(t, db, `SELECT COUNT(*) FROM chunks_vec WHERE chunk_id IN `+list(c.chunks)),
 		"chunks_fts":   countRows(t, db, `SELECT COUNT(*) FROM chunks_fts WHERE rowid IN `+list(c.chunks)),
 		"sections_fts": countRows(t, db, `SELECT COUNT(*) FROM sections_fts WHERE rowid IN `+list(c.chunks)),
-		"titles_fts":   countRows(t, db, `SELECT COUNT(*) FROM titles_fts WHERE rowid IN `+list(c.notes)),
+		"titles_fts":   countRows(t, db, `SELECT COUNT(*) FROM titles_fts WHERE rowid IN `+list(c.sources)),
 		"headings_fts": countRows(t, db, `SELECT COUNT(*) FROM headings_fts WHERE rowid IN `+list(c.headings)),
 	}
 }
@@ -157,6 +157,12 @@ func TestForgettingAVaultEmptiesTheVirtualTablesOfIt(t *testing.T) {
 	db := openDB(t)
 	fillVault(t, db, getFirstVault(), "first", 0x0f)
 	fillVault(t, db, getSecond(), "second", 0xf0)
+	for _, vault := range []domain.Vault{getFirstVault(), getSecond()} {
+		name := chunk.Source{Path: "/plugin/example/texts/group/group", Kind: string(domain.KindPlugin)}
+		if err := db.Chunks().Repository().SaveName(ctx, vault.ID, name, "Field notes"); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	removed := getVaultContents(t, db, getFirstVault())
 	remainingContent := getVaultContents(t, db, getSecond())

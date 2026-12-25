@@ -41,14 +41,16 @@ useTranscriptEditor(host, props, {
   user-select: text;
   -webkit-user-select: text;
 }
+</style>
 
-.transcript-text :deep(.cm-editor) {
+<style>
+.transcript-text .cm-editor {
   flex: 1 1 auto;
   min-block-size: 0;
   height: 100%;
 }
 
-.transcript-text :deep(.cm-scroller) {
+.transcript-text .cm-scroller {
   overflow-y: auto;
 }
 </style>

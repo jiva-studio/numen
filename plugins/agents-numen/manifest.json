@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Built-in AI assistant that chats through a connection to OpenRouter, OpenAI or an OpenAI-compatible server",
+  "capabilities": ["store.cleanup"],
   "targets": ["desktop.notes", "desktop.cards", "mobile.notes"],
   "contributes": {
     "category": "agents",

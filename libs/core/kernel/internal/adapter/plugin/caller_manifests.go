@@ -36,3 +36,8 @@ func (m CallerManifests) IsTakingFile(pluginID, path string, noteTypes []domain.
 func (m CallerManifests) IsVaultProvider(pluginID string) bool {
 	return m.capabilities.HasCapability(pluginID, bridge.CapabilityVaultProvider)
 }
+
+// IsCollectionProvider reports whether the plugin declares search.collection.
+func (m CallerManifests) IsCollectionProvider(pluginID string) bool {
+	return m.capabilities.HasCapability(pluginID, bridge.CapabilitySearchCollection)
+}

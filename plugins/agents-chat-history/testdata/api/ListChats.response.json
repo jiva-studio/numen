@@ -1,0 +1,14 @@
+{
+  "chats": [
+    {
+      "sourceRevision": 2,
+      "chatId": "00000000-0000-4000-8000-000000000001",
+      "title": "Wolves",
+      "createdAt": "2026-12-24T08:40:00Z",
+      "lastMessageAt": "2026-12-24T08:41:00Z",
+      "lastModifiedAt": "2026-12-24T08:41:00Z"
+    }
+  ],
+  "revision": 2,
+  "nextCursor": ""
+}

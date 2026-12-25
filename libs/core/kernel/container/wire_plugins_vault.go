@@ -8,9 +8,12 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginindex"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
@@ -43,8 +46,39 @@ func installPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 	if err != nil {
 		return err
 	}
-	install.Endpoints.lender.Update(func(l *hostendpoint.Lent) { l.Vault = opened })
+	sources := createPluginSources(install.Endpoints, db, vaultDeps, hooks.WriteWake)
+	install.Endpoints.lender.Update(func(l *hostendpoint.Lent) {
+		l.Vault = opened
+		l.Collections = sources
+	})
 	return nil
+}
+
+func createPluginSources(endpoints *PluginEndpoints, db *vaultwiring.Index, deps vaultwiring.Parts, wake indexing.WriteWake) *pluginindex.PluginSources {
+	reader := endpoints.lender.Get().CollectionReader
+	if reader == nil {
+		return nil
+	}
+	if current := GetPluginSources(endpoints); current != nil {
+		return current
+	}
+	return pluginindex.NewPluginSources(db.Chunks().Sources(), reader,
+		deps.Clock, func() chunking.CutNotes { return vaultwiring.CutNotes(deps.ChunkPolicy) }, wake)
+}
+
+// GetPluginSources is nil until the installation lends a vault to its plugins.
+func GetPluginSources(endpoints *PluginEndpoints) *pluginindex.PluginSources {
+	return endpoints.lender.Get().Collections
+}
+
+func getPluginReader(endpoints *PluginEndpoints) func() sourceport.PluginReader {
+	return func() sourceport.PluginReader {
+		sources := GetPluginSources(endpoints)
+		if sources == nil {
+			return nil
+		}
+		return sources
+	}
 }
 
 func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,

@@ -265,6 +265,7 @@ func (s *Store) GetSourceText(_ context.Context, vaultID domain.VaultID, path st
 		},
 		Producer:    src.Producer,
 		ContentHash: src.ContentHash,
+		Recipe:      src.Recipe,
 	}, true, nil
 }
 

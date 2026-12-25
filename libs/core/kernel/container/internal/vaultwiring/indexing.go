@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
@@ -34,6 +35,7 @@ type ChunkPolicy struct {
 }
 
 type IndexPlan struct {
+	PluginReader       func() sourceport.PluginReader
 	ChunkPolicy        ChunkPolicy
 	ShouldRebuildIndex bool
 	VaultReaders       vaultport.VaultReaders
@@ -43,13 +45,14 @@ type IndexPlan struct {
 }
 
 type TextSearch struct {
+	PluginReader func() sourceport.PluginReader
 	VaultReaders vaultport.VaultReaders
 	TextReaders  textport.Readers
 	Workers      int
 }
 
 func NewTextSearch(plan IndexPlan, workers int) TextSearch {
-	return TextSearch{VaultReaders: plan.VaultReaders, TextReaders: plan.TextReaders, Workers: workers}
+	return TextSearch{PluginReader: plan.PluginReader, VaultReaders: plan.VaultReaders, TextReaders: plan.TextReaders, Workers: workers}
 }
 
 func CutNotes(c ChunkPolicy) chunking.CutNotes {
@@ -106,7 +109,9 @@ func SearchEmbed(c IndexPlan, db *Index, source searchsourceport.Source, v domai
 		return embedchunks.Embed{}, err
 	}
 	sources := db.Chunks().Sources()
-	return embedchunks.NewEmbed(c.VaultReaders, sources, sources, store.NewIndexClaim(coreFolder+"/indexing"), c.TextReaders, cmp.Or[searchsourceport.Source](source, none.SearchSource{})), nil
+	embed := embedchunks.NewEmbed(c.VaultReaders, sources, sources, store.NewIndexClaim(coreFolder+"/indexing"),
+		c.TextReaders, cmp.Or[searchsourceport.Source](source, none.SearchSource{}))
+	return embed.WithPluginReader(c.PluginReader), nil
 }
 
 func IndexTexts(
