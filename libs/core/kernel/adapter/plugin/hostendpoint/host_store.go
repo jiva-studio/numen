@@ -67,7 +67,6 @@ func hasOneVault(header http.Header) bool {
 	return len(header.Values(vault.Header)) == 1 && header.Get(vault.Header) != ""
 }
 
-// The host sends the entry ID to the dependents in an HTTP header.
 func isStoreEntryID(id string) bool {
 	return id != "" && strings.TrimSpace(id) == id && !strings.ContainsFunc(id, unicode.IsControl)
 }
