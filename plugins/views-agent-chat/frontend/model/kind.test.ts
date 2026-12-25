@@ -24,7 +24,7 @@ const createHistory = () => ({
     },
   }),
   search: async () => asValue([]),
-  open: async () => undefined,
+  open: () => undefined,
   close: () => undefined,
 })
 

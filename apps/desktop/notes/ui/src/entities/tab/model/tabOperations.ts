@@ -15,7 +15,14 @@ import {
   type UnavailableKindOptions,
   type UnavailableState,
 } from './unavailable'
-import { getTabAddress, getTabPath, omitEntry, openInScope, showTab, type TabStore } from './tabStore'
+import {
+  getTabAddress,
+  getTabPath,
+  omitEntry,
+  openInScope,
+  showTab,
+  type TabStore,
+} from './tabStore'
 
 const destroyTab = (one: WindowTab, id: string): void => {
   const events = one.kind.events
