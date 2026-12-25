@@ -60,8 +60,9 @@ func (e *collectionEndpoint) SetCollectionEnabled(ctx context.Context, req *conn
 		return nil, err
 	}
 	generation, err := call.sources.SetEnabled(ctx, call.vault, call.owner, req.Msg.GetCollection(), req.Msg.GetEnabled())
-	if err != nil {
-		return nil, answerCollection(ctx, err)
+	code, err := answerCollection(ctx, err, v1.ErrorCode_ERROR_CODE_INVALID)
+	if err != nil || code != 0 {
+		return connect.NewResponse(&v1.SetCollectionEnabledResponse{Error: code}), err
 	}
 	return connect.NewResponse(&v1.SetCollectionEnabledResponse{Generation: generation}), nil
 }
@@ -75,18 +76,19 @@ func (e *collectionEndpoint) PublishCollectionSource(ctx context.Context, req *c
 	key := source.PluginKey{Owner: call.owner, Collection: msg.GetCollection(), GroupID: msg.GetGroupId(), SourceID: msg.GetSourceId()}
 	update := pluginindex.PluginPublication{Key: key, Generation: msg.GetGeneration(), Revision: msg.GetRevision(),
 		Hash: msg.GetTextHash(), Name: msg.GetName(), IsDeleted: msg.GetDeleteGroup()}
-	if err := call.sources.Publish(ctx, call.vault, update); err != nil {
-		return nil, answerCollection(ctx, err)
-	}
-	return connect.NewResponse(&v1.PublishCollectionSourceResponse{}), nil
+	code, err := answerCollection(ctx, call.sources.Publish(ctx, call.vault, update), v1.ErrorCode_ERROR_CODE_CONFLICT)
+	return connect.NewResponse(&v1.PublishCollectionSourceResponse{Error: code}), err
 }
 
-func answerCollection(ctx context.Context, err error) error {
+func answerCollection(ctx context.Context, err error, code v1.ErrorCode) (v1.ErrorCode, error) {
+	if err == nil {
+		return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
+	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		return connect.NewError(connect.CodeCanceled, ctxErr)
+		return 0, connect.NewError(connect.CodeCanceled, ctxErr)
 	}
 	if errors.Is(err, source.ErrPluginSourceUnavailable) {
-		return connect.NewError(connect.CodeFailedPrecondition, err)
+		return code, nil
 	}
-	return connect.NewError(connect.CodeInternal, err)
+	return 0, connect.NewError(connect.CodeInternal, err)
 }
