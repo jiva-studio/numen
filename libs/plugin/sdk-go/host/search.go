@@ -251,7 +251,8 @@ type SearchResultQuery struct {
 	PathPrefix string
 }
 
-// CollectionFilter limits the search to a collection authorized for this caller.
+// CollectionFilter limits the search to a collection a plugin publishes to the index. A caller with the
+// index:read permission can search every published collection.
 //
 //numen:api
 type CollectionFilter struct {

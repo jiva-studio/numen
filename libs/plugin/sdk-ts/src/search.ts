@@ -53,7 +53,8 @@ export interface SearchHit {
   readonly matchRanges: readonly TextRange[]
 }
 
-// SearchHost is the search index of the vault shown in the window, as a plugin reads it.
+// SearchHost is the search index of the vault shown in the window, as a plugin reads it. A plugin with
+// the permission index:read can search every collection the plugins publish to the index.
 export interface SearchHost {
   searchNames(query: SearchQuery): Promise<Result<readonly SearchHit[], Failure>>
   searchText(query: TextSearchQuery): Promise<Result<readonly SearchHit[], Failure>>
