@@ -205,7 +205,7 @@ func TestStoreEntryCleanupCannotSelectAWholeVault(t *testing.T) {
 		t.Fatal(err)
 	}
 	call := func(path, owner string, entries ...string) int {
-		request := httptest.NewRequest(http.MethodPost, path, nil)
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, nil)
 		request.Header.Set("Authorization", "Bearer token")
 		request.Header.Set("Numen-Vault", "one")
 		request.Header.Set(protocol.StoreOwnerHeader, owner)
