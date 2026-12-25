@@ -55,7 +55,7 @@ function onAct(): void {
   color: var(--numen-hushed);
 }
 
-.empty-state__icon :deep(svg) {
+.empty-state__icon :slotted(svg) {
   inline-size: 4rem;
   block-size: 4rem;
   stroke-width: 1.5;

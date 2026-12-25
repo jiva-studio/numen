@@ -183,16 +183,12 @@ function onConfirmReplace(): void {
   color: var(--numen-hushed);
 }
 
-.identity-details__fact :deep(.settings__name) {
-  overflow-wrap: normal;
+.identity-details__fact {
+  --settings-name-wrap: normal;
 }
 
-.identity-details__devices :deep(.island-card__body) {
-  padding: var(--numen-card-inset) 0;
-}
-
-.identity-details__devices :deep(.devices__problem) {
-  padding: 0 1rem 0.75rem;
+.identity-details__devices {
+  --island-body-padding: var(--numen-card-inset) 0;
 }
 
 .identity-details__problem {
