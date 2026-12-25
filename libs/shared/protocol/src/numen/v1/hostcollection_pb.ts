@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ErrorCode } from "./shared_pb.js";
+import { file_numen_v1_shared } from "./shared_pb.js";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file numen/v1/hostcollection.proto.
  */
 export const file_numen_v1_hostcollection: GenFile = /*@__PURE__*/
-  fileDesc("Ch1udW1lbi92MS9ob3N0Y29sbGVjdGlvbi5wcm90bxIIbnVtZW4udjEiQgobU2V0Q29sbGVjdGlvbkVuYWJsZWRSZXF1ZXN0EhIKCmNvbGxlY3Rpb24YASABKAkSDwoHZW5hYmxlZBgCIAEoCCIyChxTZXRDb2xsZWN0aW9uRW5hYmxlZFJlc3BvbnNlEhIKCmdlbmVyYXRpb24YASABKAQi5QEKHlB1Ymxpc2hDb2xsZWN0aW9uU291cmNlUmVxdWVzdBISCgpjb2xsZWN0aW9uGAEgASgJEhIKCmdlbmVyYXRpb24YAiABKAQSEQoJc291cmNlX2lkGAMgASgJEhAKCHJldmlzaW9uGAQgASgEEhAKCGdyb3VwX2lkGAUgASgJEhEKCXRleHRfaGFzaBgGIAEoCRIMCgRraW5kGAcgASgJEgwKBG5hbWUYCCABKAkSFAoMZGVsZXRlX2dyb3VwGAkgASgIEg8KB29yZGluYWwYCiABKAMSDgoGcnVuX2lkGAsgASgJIiEKH1B1Ymxpc2hDb2xsZWN0aW9uU291cmNlUmVzcG9uc2Uy7gEKFUhvc3RDb2xsZWN0aW9uU2VydmljZRJlChRTZXRDb2xsZWN0aW9uRW5hYmxlZBIlLm51bWVuLnYxLlNldENvbGxlY3Rpb25FbmFibGVkUmVxdWVzdBomLm51bWVuLnYxLlNldENvbGxlY3Rpb25FbmFibGVkUmVzcG9uc2USbgoXUHVibGlzaENvbGxlY3Rpb25Tb3VyY2USKC5udW1lbi52MS5QdWJsaXNoQ29sbGVjdGlvblNvdXJjZVJlcXVlc3QaKS5udW1lbi52MS5QdWJsaXNoQ29sbGVjdGlvblNvdXJjZVJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw");
+  fileDesc("Ch1udW1lbi92MS9ob3N0Y29sbGVjdGlvbi5wcm90bxIIbnVtZW4udjEiQgobU2V0Q29sbGVjdGlvbkVuYWJsZWRSZXF1ZXN0EhIKCmNvbGxlY3Rpb24YASABKAkSDwoHZW5hYmxlZBgCIAEoCCJWChxTZXRDb2xsZWN0aW9uRW5hYmxlZFJlc3BvbnNlEhIKCmdlbmVyYXRpb24YASABKAQSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUi5QEKHlB1Ymxpc2hDb2xsZWN0aW9uU291cmNlUmVxdWVzdBISCgpjb2xsZWN0aW9uGAEgASgJEhIKCmdlbmVyYXRpb24YAiABKAQSEQoJc291cmNlX2lkGAMgASgJEhAKCHJldmlzaW9uGAQgASgEEhAKCGdyb3VwX2lkGAUgASgJEhEKCXRleHRfaGFzaBgGIAEoCRIMCgRraW5kGAcgASgJEgwKBG5hbWUYCCABKAkSFAoMZGVsZXRlX2dyb3VwGAkgASgIEg8KB29yZGluYWwYCiABKAMSDgoGcnVuX2lkGAsgASgJIkUKH1B1Ymxpc2hDb2xsZWN0aW9uU291cmNlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUy7gEKFUhvc3RDb2xsZWN0aW9uU2VydmljZRJlChRTZXRDb2xsZWN0aW9uRW5hYmxlZBIlLm51bWVuLnYxLlNldENvbGxlY3Rpb25FbmFibGVkUmVxdWVzdBomLm51bWVuLnYxLlNldENvbGxlY3Rpb25FbmFibGVkUmVzcG9uc2USbgoXUHVibGlzaENvbGxlY3Rpb25Tb3VyY2USKC5udW1lbi52MS5QdWJsaXNoQ29sbGVjdGlvblNvdXJjZVJlcXVlc3QaKS5udW1lbi52MS5QdWJsaXNoQ29sbGVjdGlvblNvdXJjZVJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.SetCollectionEnabledRequest
@@ -42,6 +44,11 @@ export type SetCollectionEnabledResponse = Message<"numen.v1.SetCollectionEnable
    * @generated from field: uint64 generation = 1;
    */
   generation: bigint;
+
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 2;
+   */
+  error: ErrorCode;
 };
 
 /**
@@ -122,6 +129,12 @@ export const PublishCollectionSourceRequestSchema: GenMessage<PublishCollectionS
  * @generated from message numen.v1.PublishCollectionSourceResponse
  */
 export type PublishCollectionSourceResponse = Message<"numen.v1.PublishCollectionSourceResponse"> & {
+  /**
+   * CONFLICT means the generation or source no longer matches the publication.
+   *
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
 };
 
 /**

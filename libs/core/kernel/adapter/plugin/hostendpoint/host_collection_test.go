@@ -55,10 +55,29 @@ func TestCollectionServiceRequiresItsOwnerAndNamedVault(t *testing.T) {
 			if err != nil || reply.Msg.GetGeneration() == 0 {
 				t.Fatalf("opening collection: %v, %v", reply, err)
 			}
+			checkCollectionErrors(t, client, reply.Msg.GetGeneration())
 			continue
 		}
 		if connect.CodeOf(err) != tc.code {
 			t.Fatalf("token %q vault %q: %v, want %v", tc.token, tc.id, err, tc.code)
 		}
+	}
+}
+
+func checkCollectionErrors(t *testing.T, client numenv1connect.HostCollectionServiceClient, generation uint64) {
+	t.Helper()
+	open := connect.NewRequest(&v1.SetCollectionEnabledRequest{Collection: "invalid/name", Enabled: true})
+	open.Header().Set(vault.Header, "v1")
+	invalid, err := client.SetCollectionEnabled(t.Context(), open)
+	if err != nil || invalid.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INVALID || invalid.Msg.GetGeneration() != 0 {
+		t.Fatalf("invalid collection: %v, %v", invalid, err)
+	}
+	publish := connect.NewRequest(&v1.PublishCollectionSourceRequest{
+		Collection: "texts", Generation: generation + 1, GroupId: "group", SourceId: "message", Revision: 1,
+	})
+	publish.Header().Set(vault.Header, "v1")
+	stale, err := client.PublishCollectionSource(t.Context(), publish)
+	if err != nil || stale.Msg.GetError() != v1.ErrorCode_ERROR_CODE_CONFLICT {
+		t.Fatalf("stale publication: %v, %v", stale, err)
 	}
 }
