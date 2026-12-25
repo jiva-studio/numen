@@ -25,6 +25,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type HistoryRole int32
+
+const (
+	HistoryRole_HISTORY_ROLE_UNSPECIFIED HistoryRole = 0
+	HistoryRole_HISTORY_ROLE_PERSON      HistoryRole = 1
+	HistoryRole_HISTORY_ROLE_AGENT       HistoryRole = 2
+)
+
+// Enum value maps for HistoryRole.
+var (
+	HistoryRole_name = map[int32]string{
+		0: "HISTORY_ROLE_UNSPECIFIED",
+		1: "HISTORY_ROLE_PERSON",
+		2: "HISTORY_ROLE_AGENT",
+	}
+	HistoryRole_value = map[string]int32{
+		"HISTORY_ROLE_UNSPECIFIED": 0,
+		"HISTORY_ROLE_PERSON":      1,
+		"HISTORY_ROLE_AGENT":       2,
+	}
+)
+
+func (x HistoryRole) Enum() *HistoryRole {
+	p := new(HistoryRole)
+	*p = x
+	return p
+}
+
+func (x HistoryRole) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (HistoryRole) Descriptor() protoreflect.EnumDescriptor {
+	return file_acp_acp_proto_enumTypes[0].Descriptor()
+}
+
+func (HistoryRole) Type() protoreflect.EnumType {
+	return &file_acp_acp_proto_enumTypes[0]
+}
+
+func (x HistoryRole) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use HistoryRole.Descriptor instead.
+func (HistoryRole) EnumDescriptor() ([]byte, []int) {
+	return file_acp_acp_proto_rawDescGZIP(), []int{0}
+}
+
 type PlanEntryPriority int32
 
 const (
@@ -61,11 +110,11 @@ func (x PlanEntryPriority) String() string {
 }
 
 func (PlanEntryPriority) Descriptor() protoreflect.EnumDescriptor {
-	return file_acp_acp_proto_enumTypes[0].Descriptor()
+	return file_acp_acp_proto_enumTypes[1].Descriptor()
 }
 
 func (PlanEntryPriority) Type() protoreflect.EnumType {
-	return &file_acp_acp_proto_enumTypes[0]
+	return &file_acp_acp_proto_enumTypes[1]
 }
 
 func (x PlanEntryPriority) Number() protoreflect.EnumNumber {
@@ -74,7 +123,7 @@ func (x PlanEntryPriority) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PlanEntryPriority.Descriptor instead.
 func (PlanEntryPriority) EnumDescriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{0}
+	return file_acp_acp_proto_rawDescGZIP(), []int{1}
 }
 
 type PlanEntryStatus int32
@@ -113,11 +162,11 @@ func (x PlanEntryStatus) String() string {
 }
 
 func (PlanEntryStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_acp_acp_proto_enumTypes[1].Descriptor()
+	return file_acp_acp_proto_enumTypes[2].Descriptor()
 }
 
 func (PlanEntryStatus) Type() protoreflect.EnumType {
-	return &file_acp_acp_proto_enumTypes[1]
+	return &file_acp_acp_proto_enumTypes[2]
 }
 
 func (x PlanEntryStatus) Number() protoreflect.EnumNumber {
@@ -126,7 +175,7 @@ func (x PlanEntryStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PlanEntryStatus.Descriptor instead.
 func (PlanEntryStatus) EnumDescriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{1}
+	return file_acp_acp_proto_rawDescGZIP(), []int{2}
 }
 
 type ToolKind int32
@@ -183,11 +232,11 @@ func (x ToolKind) String() string {
 }
 
 func (ToolKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_acp_acp_proto_enumTypes[2].Descriptor()
+	return file_acp_acp_proto_enumTypes[3].Descriptor()
 }
 
 func (ToolKind) Type() protoreflect.EnumType {
-	return &file_acp_acp_proto_enumTypes[2]
+	return &file_acp_acp_proto_enumTypes[3]
 }
 
 func (x ToolKind) Number() protoreflect.EnumNumber {
@@ -196,7 +245,7 @@ func (x ToolKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ToolKind.Descriptor instead.
 func (ToolKind) EnumDescriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{2}
+	return file_acp_acp_proto_rawDescGZIP(), []int{3}
 }
 
 type ToolCallStatus int32
@@ -238,11 +287,11 @@ func (x ToolCallStatus) String() string {
 }
 
 func (ToolCallStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_acp_acp_proto_enumTypes[3].Descriptor()
+	return file_acp_acp_proto_enumTypes[4].Descriptor()
 }
 
 func (ToolCallStatus) Type() protoreflect.EnumType {
-	return &file_acp_acp_proto_enumTypes[3]
+	return &file_acp_acp_proto_enumTypes[4]
 }
 
 func (x ToolCallStatus) Number() protoreflect.EnumNumber {
@@ -251,7 +300,7 @@ func (x ToolCallStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ToolCallStatus.Descriptor instead.
 func (ToolCallStatus) EnumDescriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{3}
+	return file_acp_acp_proto_rawDescGZIP(), []int{4}
 }
 
 type StopReason int32
@@ -296,11 +345,11 @@ func (x StopReason) String() string {
 }
 
 func (StopReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_acp_acp_proto_enumTypes[4].Descriptor()
+	return file_acp_acp_proto_enumTypes[5].Descriptor()
 }
 
 func (StopReason) Type() protoreflect.EnumType {
-	return &file_acp_acp_proto_enumTypes[4]
+	return &file_acp_acp_proto_enumTypes[5]
 }
 
 func (x StopReason) Number() protoreflect.EnumNumber {
@@ -309,7 +358,7 @@ func (x StopReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use StopReason.Descriptor instead.
 func (StopReason) EnumDescriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{4}
+	return file_acp_acp_proto_rawDescGZIP(), []int{5}
 }
 
 // TaskRequest is the payload of acp.task.
@@ -326,7 +375,11 @@ type TaskRequest struct {
 	// start with the id of the plugin that wrote them and a slash.
 	ToolContext map[string]string `protobuf:"bytes,4,rep,name=tool_context,json=toolContext,proto3" json:"tool_context,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// vault_id is the vault the tools the agent calls work, by identity. Empty is the vault the window shows.
-	VaultId       string `protobuf:"bytes,5,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
+	VaultId string `protobuf:"bytes,5,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
+	// history is what the person and the agents said in the conversation before the prompt, oldest first: every
+	// question, and each answer that was completed. Tool calls, reasoning, screen content, attached notes and
+	// unfinished answers are left out. Empty is a conversation that starts, or a caller that keeps no history.
+	History       []*HistoryMessage `protobuf:"bytes,6,rep,name=history,proto3" json:"history,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -396,6 +449,67 @@ func (x *TaskRequest) GetVaultId() string {
 	return ""
 }
 
+func (x *TaskRequest) GetHistory() []*HistoryMessage {
+	if x != nil {
+		return x.History
+	}
+	return nil
+}
+
+// HistoryMessage is one earlier message of a conversation, as the person sees it. An agent message may come from
+// another agent than the one that carries out the task.
+type HistoryMessage struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Role          HistoryRole            `protobuf:"varint,1,opt,name=role,proto3,enum=numen.acp.HistoryRole" json:"role,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HistoryMessage) Reset() {
+	*x = HistoryMessage{}
+	mi := &file_acp_acp_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HistoryMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HistoryMessage) ProtoMessage() {}
+
+func (x *HistoryMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_acp_acp_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HistoryMessage.ProtoReflect.Descriptor instead.
+func (*HistoryMessage) Descriptor() ([]byte, []int) {
+	return file_acp_acp_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *HistoryMessage) GetRole() HistoryRole {
+	if x != nil {
+		return x.Role
+	}
+	return HistoryRole_HISTORY_ROLE_UNSPECIFIED
+}
+
+func (x *HistoryMessage) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
 type ContextNote struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
@@ -407,7 +521,7 @@ type ContextNote struct {
 
 func (x *ContextNote) Reset() {
 	*x = ContextNote{}
-	mi := &file_acp_acp_proto_msgTypes[1]
+	mi := &file_acp_acp_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -419,7 +533,7 @@ func (x *ContextNote) String() string {
 func (*ContextNote) ProtoMessage() {}
 
 func (x *ContextNote) ProtoReflect() protoreflect.Message {
-	mi := &file_acp_acp_proto_msgTypes[1]
+	mi := &file_acp_acp_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -432,7 +546,7 @@ func (x *ContextNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextNote.ProtoReflect.Descriptor instead.
 func (*ContextNote) Descriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{1}
+	return file_acp_acp_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ContextNote) GetPath() string {
@@ -473,7 +587,7 @@ type TaskFrame struct {
 
 func (x *TaskFrame) Reset() {
 	*x = TaskFrame{}
-	mi := &file_acp_acp_proto_msgTypes[2]
+	mi := &file_acp_acp_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -485,7 +599,7 @@ func (x *TaskFrame) String() string {
 func (*TaskFrame) ProtoMessage() {}
 
 func (x *TaskFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_acp_acp_proto_msgTypes[2]
+	mi := &file_acp_acp_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -498,7 +612,7 @@ func (x *TaskFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskFrame.ProtoReflect.Descriptor instead.
 func (*TaskFrame) Descriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{2}
+	return file_acp_acp_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *TaskFrame) GetUpdate() isTaskFrame_Update {
@@ -599,7 +713,7 @@ type MessageChunk struct {
 
 func (x *MessageChunk) Reset() {
 	*x = MessageChunk{}
-	mi := &file_acp_acp_proto_msgTypes[3]
+	mi := &file_acp_acp_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -611,7 +725,7 @@ func (x *MessageChunk) String() string {
 func (*MessageChunk) ProtoMessage() {}
 
 func (x *MessageChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_acp_acp_proto_msgTypes[3]
+	mi := &file_acp_acp_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -624,7 +738,7 @@ func (x *MessageChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageChunk.ProtoReflect.Descriptor instead.
 func (*MessageChunk) Descriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{3}
+	return file_acp_acp_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *MessageChunk) GetMessageId() string {
@@ -650,7 +764,7 @@ type Plan struct {
 
 func (x *Plan) Reset() {
 	*x = Plan{}
-	mi := &file_acp_acp_proto_msgTypes[4]
+	mi := &file_acp_acp_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -662,7 +776,7 @@ func (x *Plan) String() string {
 func (*Plan) ProtoMessage() {}
 
 func (x *Plan) ProtoReflect() protoreflect.Message {
-	mi := &file_acp_acp_proto_msgTypes[4]
+	mi := &file_acp_acp_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -675,7 +789,7 @@ func (x *Plan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Plan.ProtoReflect.Descriptor instead.
 func (*Plan) Descriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{4}
+	return file_acp_acp_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Plan) GetEntries() []*PlanEntry {
@@ -696,7 +810,7 @@ type PlanEntry struct {
 
 func (x *PlanEntry) Reset() {
 	*x = PlanEntry{}
-	mi := &file_acp_acp_proto_msgTypes[5]
+	mi := &file_acp_acp_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -708,7 +822,7 @@ func (x *PlanEntry) String() string {
 func (*PlanEntry) ProtoMessage() {}
 
 func (x *PlanEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_acp_acp_proto_msgTypes[5]
+	mi := &file_acp_acp_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -721,7 +835,7 @@ func (x *PlanEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanEntry.ProtoReflect.Descriptor instead.
 func (*PlanEntry) Descriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{5}
+	return file_acp_acp_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PlanEntry) GetContent() string {
@@ -757,7 +871,7 @@ type ToolCallLocation struct {
 
 func (x *ToolCallLocation) Reset() {
 	*x = ToolCallLocation{}
-	mi := &file_acp_acp_proto_msgTypes[6]
+	mi := &file_acp_acp_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -769,7 +883,7 @@ func (x *ToolCallLocation) String() string {
 func (*ToolCallLocation) ProtoMessage() {}
 
 func (x *ToolCallLocation) ProtoReflect() protoreflect.Message {
-	mi := &file_acp_acp_proto_msgTypes[6]
+	mi := &file_acp_acp_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -782,7 +896,7 @@ func (x *ToolCallLocation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolCallLocation.ProtoReflect.Descriptor instead.
 func (*ToolCallLocation) Descriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{6}
+	return file_acp_acp_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ToolCallLocation) GetPath() string {
@@ -817,7 +931,7 @@ type ToolCall struct {
 
 func (x *ToolCall) Reset() {
 	*x = ToolCall{}
-	mi := &file_acp_acp_proto_msgTypes[7]
+	mi := &file_acp_acp_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -829,7 +943,7 @@ func (x *ToolCall) String() string {
 func (*ToolCall) ProtoMessage() {}
 
 func (x *ToolCall) ProtoReflect() protoreflect.Message {
-	mi := &file_acp_acp_proto_msgTypes[7]
+	mi := &file_acp_acp_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -842,7 +956,7 @@ func (x *ToolCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolCall.ProtoReflect.Descriptor instead.
 func (*ToolCall) Descriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{7}
+	return file_acp_acp_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ToolCall) GetToolCallId() string {
@@ -913,7 +1027,7 @@ type ToolCallUpdate struct {
 
 func (x *ToolCallUpdate) Reset() {
 	*x = ToolCallUpdate{}
-	mi := &file_acp_acp_proto_msgTypes[8]
+	mi := &file_acp_acp_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -925,7 +1039,7 @@ func (x *ToolCallUpdate) String() string {
 func (*ToolCallUpdate) ProtoMessage() {}
 
 func (x *ToolCallUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_acp_acp_proto_msgTypes[8]
+	mi := &file_acp_acp_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -938,7 +1052,7 @@ func (x *ToolCallUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolCallUpdate.ProtoReflect.Descriptor instead.
 func (*ToolCallUpdate) Descriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{8}
+	return file_acp_acp_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ToolCallUpdate) GetToolCallId() string {
@@ -1009,7 +1123,7 @@ type Diff struct {
 
 func (x *Diff) Reset() {
 	*x = Diff{}
-	mi := &file_acp_acp_proto_msgTypes[9]
+	mi := &file_acp_acp_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1021,7 +1135,7 @@ func (x *Diff) String() string {
 func (*Diff) ProtoMessage() {}
 
 func (x *Diff) ProtoReflect() protoreflect.Message {
-	mi := &file_acp_acp_proto_msgTypes[9]
+	mi := &file_acp_acp_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1034,7 +1148,7 @@ func (x *Diff) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Diff.ProtoReflect.Descriptor instead.
 func (*Diff) Descriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{9}
+	return file_acp_acp_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Diff) GetPath() string {
@@ -1068,7 +1182,7 @@ type TaskDone struct {
 
 func (x *TaskDone) Reset() {
 	*x = TaskDone{}
-	mi := &file_acp_acp_proto_msgTypes[10]
+	mi := &file_acp_acp_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1080,7 +1194,7 @@ func (x *TaskDone) String() string {
 func (*TaskDone) ProtoMessage() {}
 
 func (x *TaskDone) ProtoReflect() protoreflect.Message {
-	mi := &file_acp_acp_proto_msgTypes[10]
+	mi := &file_acp_acp_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1093,7 +1207,7 @@ func (x *TaskDone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskDone.ProtoReflect.Descriptor instead.
 func (*TaskDone) Descriptor() ([]byte, []int) {
-	return file_acp_acp_proto_rawDescGZIP(), []int{10}
+	return file_acp_acp_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TaskDone) GetStopReason() StopReason {
@@ -1107,16 +1221,20 @@ var File_acp_acp_proto protoreflect.FileDescriptor
 
 const file_acp_acp_proto_rawDesc = "" +
 	"\n" +
-	"\racp/acp.proto\x12\tnumen.acp\"\xad\x02\n" +
+	"\racp/acp.proto\x12\tnumen.acp\"\xe2\x02\n" +
 	"\vTaskRequest\x12\x16\n" +
 	"\x06prompt\x18\x01 \x01(\tR\x06prompt\x12;\n" +
 	"\rcontext_notes\x18\x02 \x03(\v2\x16.numen.acp.ContextNoteR\fcontextNotes\x12\"\n" +
 	"\fconversation\x18\x03 \x01(\tR\fconversation\x12J\n" +
 	"\ftool_context\x18\x04 \x03(\v2'.numen.acp.TaskRequest.ToolContextEntryR\vtoolContext\x12\x19\n" +
-	"\bvault_id\x18\x05 \x01(\tR\avaultId\x1a>\n" +
+	"\bvault_id\x18\x05 \x01(\tR\avaultId\x123\n" +
+	"\ahistory\x18\x06 \x03(\v2\x19.numen.acp.HistoryMessageR\ahistory\x1a>\n" +
 	"\x10ToolContextEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"K\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"P\n" +
+	"\x0eHistoryMessage\x12*\n" +
+	"\x04role\x18\x01 \x01(\x0e2\x16.numen.acp.HistoryRoleR\x04role\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"K\n" +
 	"\vContextNote\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -1169,7 +1287,11 @@ const file_acp_acp_proto_rawDesc = "" +
 	"\bnew_text\x18\x03 \x01(\tR\anewText\"B\n" +
 	"\bTaskDone\x126\n" +
 	"\vstop_reason\x18\x01 \x01(\x0e2\x15.numen.acp.StopReasonR\n" +
-	"stopReason*\x93\x01\n" +
+	"stopReason*\\\n" +
+	"\vHistoryRole\x12\x1c\n" +
+	"\x18HISTORY_ROLE_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13HISTORY_ROLE_PERSON\x10\x01\x12\x16\n" +
+	"\x12HISTORY_ROLE_AGENT\x10\x02*\x93\x01\n" +
 	"\x11PlanEntryPriority\x12#\n" +
 	"\x1fPLAN_ENTRY_PRIORITY_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18PLAN_ENTRY_PRIORITY_HIGH\x10\x01\x12\x1e\n" +
@@ -1218,51 +1340,55 @@ func file_acp_acp_proto_rawDescGZIP() []byte {
 	return file_acp_acp_proto_rawDescData
 }
 
-var file_acp_acp_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_acp_acp_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_acp_acp_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_acp_acp_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_acp_acp_proto_goTypes = []any{
-	(PlanEntryPriority)(0),   // 0: numen.acp.PlanEntryPriority
-	(PlanEntryStatus)(0),     // 1: numen.acp.PlanEntryStatus
-	(ToolKind)(0),            // 2: numen.acp.ToolKind
-	(ToolCallStatus)(0),      // 3: numen.acp.ToolCallStatus
-	(StopReason)(0),          // 4: numen.acp.StopReason
-	(*TaskRequest)(nil),      // 5: numen.acp.TaskRequest
-	(*ContextNote)(nil),      // 6: numen.acp.ContextNote
-	(*TaskFrame)(nil),        // 7: numen.acp.TaskFrame
-	(*MessageChunk)(nil),     // 8: numen.acp.MessageChunk
-	(*Plan)(nil),             // 9: numen.acp.Plan
-	(*PlanEntry)(nil),        // 10: numen.acp.PlanEntry
-	(*ToolCallLocation)(nil), // 11: numen.acp.ToolCallLocation
-	(*ToolCall)(nil),         // 12: numen.acp.ToolCall
-	(*ToolCallUpdate)(nil),   // 13: numen.acp.ToolCallUpdate
-	(*Diff)(nil),             // 14: numen.acp.Diff
-	(*TaskDone)(nil),         // 15: numen.acp.TaskDone
-	nil,                      // 16: numen.acp.TaskRequest.ToolContextEntry
+	(HistoryRole)(0),         // 0: numen.acp.HistoryRole
+	(PlanEntryPriority)(0),   // 1: numen.acp.PlanEntryPriority
+	(PlanEntryStatus)(0),     // 2: numen.acp.PlanEntryStatus
+	(ToolKind)(0),            // 3: numen.acp.ToolKind
+	(ToolCallStatus)(0),      // 4: numen.acp.ToolCallStatus
+	(StopReason)(0),          // 5: numen.acp.StopReason
+	(*TaskRequest)(nil),      // 6: numen.acp.TaskRequest
+	(*HistoryMessage)(nil),   // 7: numen.acp.HistoryMessage
+	(*ContextNote)(nil),      // 8: numen.acp.ContextNote
+	(*TaskFrame)(nil),        // 9: numen.acp.TaskFrame
+	(*MessageChunk)(nil),     // 10: numen.acp.MessageChunk
+	(*Plan)(nil),             // 11: numen.acp.Plan
+	(*PlanEntry)(nil),        // 12: numen.acp.PlanEntry
+	(*ToolCallLocation)(nil), // 13: numen.acp.ToolCallLocation
+	(*ToolCall)(nil),         // 14: numen.acp.ToolCall
+	(*ToolCallUpdate)(nil),   // 15: numen.acp.ToolCallUpdate
+	(*Diff)(nil),             // 16: numen.acp.Diff
+	(*TaskDone)(nil),         // 17: numen.acp.TaskDone
+	nil,                      // 18: numen.acp.TaskRequest.ToolContextEntry
 }
 var file_acp_acp_proto_depIdxs = []int32{
-	6,  // 0: numen.acp.TaskRequest.context_notes:type_name -> numen.acp.ContextNote
-	16, // 1: numen.acp.TaskRequest.tool_context:type_name -> numen.acp.TaskRequest.ToolContextEntry
-	8,  // 2: numen.acp.TaskFrame.agent_message_chunk:type_name -> numen.acp.MessageChunk
-	9,  // 3: numen.acp.TaskFrame.plan:type_name -> numen.acp.Plan
-	12, // 4: numen.acp.TaskFrame.tool_call:type_name -> numen.acp.ToolCall
-	13, // 5: numen.acp.TaskFrame.tool_call_update:type_name -> numen.acp.ToolCallUpdate
-	8,  // 6: numen.acp.TaskFrame.agent_thought_chunk:type_name -> numen.acp.MessageChunk
-	10, // 7: numen.acp.Plan.entries:type_name -> numen.acp.PlanEntry
-	0,  // 8: numen.acp.PlanEntry.priority:type_name -> numen.acp.PlanEntryPriority
-	1,  // 9: numen.acp.PlanEntry.status:type_name -> numen.acp.PlanEntryStatus
-	2,  // 10: numen.acp.ToolCall.kind:type_name -> numen.acp.ToolKind
-	3,  // 11: numen.acp.ToolCall.status:type_name -> numen.acp.ToolCallStatus
-	11, // 12: numen.acp.ToolCall.locations:type_name -> numen.acp.ToolCallLocation
-	2,  // 13: numen.acp.ToolCallUpdate.kind:type_name -> numen.acp.ToolKind
-	3,  // 14: numen.acp.ToolCallUpdate.status:type_name -> numen.acp.ToolCallStatus
-	11, // 15: numen.acp.ToolCallUpdate.locations:type_name -> numen.acp.ToolCallLocation
-	14, // 16: numen.acp.ToolCallUpdate.diffs:type_name -> numen.acp.Diff
-	4,  // 17: numen.acp.TaskDone.stop_reason:type_name -> numen.acp.StopReason
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	8,  // 0: numen.acp.TaskRequest.context_notes:type_name -> numen.acp.ContextNote
+	18, // 1: numen.acp.TaskRequest.tool_context:type_name -> numen.acp.TaskRequest.ToolContextEntry
+	7,  // 2: numen.acp.TaskRequest.history:type_name -> numen.acp.HistoryMessage
+	0,  // 3: numen.acp.HistoryMessage.role:type_name -> numen.acp.HistoryRole
+	10, // 4: numen.acp.TaskFrame.agent_message_chunk:type_name -> numen.acp.MessageChunk
+	11, // 5: numen.acp.TaskFrame.plan:type_name -> numen.acp.Plan
+	14, // 6: numen.acp.TaskFrame.tool_call:type_name -> numen.acp.ToolCall
+	15, // 7: numen.acp.TaskFrame.tool_call_update:type_name -> numen.acp.ToolCallUpdate
+	10, // 8: numen.acp.TaskFrame.agent_thought_chunk:type_name -> numen.acp.MessageChunk
+	12, // 9: numen.acp.Plan.entries:type_name -> numen.acp.PlanEntry
+	1,  // 10: numen.acp.PlanEntry.priority:type_name -> numen.acp.PlanEntryPriority
+	2,  // 11: numen.acp.PlanEntry.status:type_name -> numen.acp.PlanEntryStatus
+	3,  // 12: numen.acp.ToolCall.kind:type_name -> numen.acp.ToolKind
+	4,  // 13: numen.acp.ToolCall.status:type_name -> numen.acp.ToolCallStatus
+	13, // 14: numen.acp.ToolCall.locations:type_name -> numen.acp.ToolCallLocation
+	3,  // 15: numen.acp.ToolCallUpdate.kind:type_name -> numen.acp.ToolKind
+	4,  // 16: numen.acp.ToolCallUpdate.status:type_name -> numen.acp.ToolCallStatus
+	13, // 17: numen.acp.ToolCallUpdate.locations:type_name -> numen.acp.ToolCallLocation
+	16, // 18: numen.acp.ToolCallUpdate.diffs:type_name -> numen.acp.Diff
+	5,  // 19: numen.acp.TaskDone.stop_reason:type_name -> numen.acp.StopReason
+	20, // [20:20] is the sub-list for method output_type
+	20, // [20:20] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_acp_acp_proto_init() }
@@ -1270,21 +1396,21 @@ func file_acp_acp_proto_init() {
 	if File_acp_acp_proto != nil {
 		return
 	}
-	file_acp_acp_proto_msgTypes[2].OneofWrappers = []any{
+	file_acp_acp_proto_msgTypes[3].OneofWrappers = []any{
 		(*TaskFrame_AgentMessageChunk)(nil),
 		(*TaskFrame_Plan)(nil),
 		(*TaskFrame_ToolCall)(nil),
 		(*TaskFrame_ToolCallUpdate)(nil),
 		(*TaskFrame_AgentThoughtChunk)(nil),
 	}
-	file_acp_acp_proto_msgTypes[8].OneofWrappers = []any{}
+	file_acp_acp_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_acp_acp_proto_rawDesc), len(file_acp_acp_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   12,
+			NumEnums:      6,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

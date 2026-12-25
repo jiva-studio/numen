@@ -21,6 +21,23 @@ message TaskRequest {
   map<string, string> tool_context = 4;
   // vault_id is the vault the tools the agent calls work, by identity. Empty is the vault the window shows.
   string vault_id = 5;
+  // history is what the person and the agents said in the conversation before the prompt, oldest first: every
+  // question, and each answer that was completed. Tool calls, reasoning, screen content, attached notes and
+  // unfinished answers are left out. Empty is a conversation that starts, or a caller that keeps no history.
+  repeated HistoryMessage history = 6;
+}
+
+enum HistoryRole {
+  HISTORY_ROLE_UNSPECIFIED = 0;
+  HISTORY_ROLE_PERSON = 1;
+  HISTORY_ROLE_AGENT = 2;
+}
+
+// HistoryMessage is one earlier message of a conversation, as the person sees it. An agent message may come from
+// another agent than the one that carries out the task.
+message HistoryMessage {
+  HistoryRole role = 1;
+  string text = 2;
 }
 
 message ContextNote {

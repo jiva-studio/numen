@@ -1,5 +1,5 @@
-import { asFailure } from '@numen/plugin-sdk'
-import type { chathistory } from '@numen/plugin-sdk/contracts'
+import { asFailure, asValue, NOT_SERVED } from '@numen/plugin-sdk'
+import { chathistory } from '@numen/plugin-sdk/contracts'
 import { reserveChatRun, type Conversation } from '../thread'
 import type { AgentTabDeps } from '../types'
 import type { SavedConversation } from '../lib/saved'
@@ -43,7 +43,7 @@ function canResume(page: Page) {
   )
 }
 
-async function finishInterrupted(api: History['api'], state: State) {
+async function finishInterrupted(api: Pick<History['api'], 'turns'>, state: State) {
   const last = state.page.value?.messages.at(-1)
   if (!last?.isInterrupted || last.status !== 'pending') return undefined
   return api.turns.finishTurn({
@@ -73,7 +73,7 @@ function getTurnStart(
 }
 
 async function reserveTurn(
-  api: History['api'],
+  archive: Parameters<typeof reserveChatRun>[0],
   page: Page,
   agents: AgentChoice | null,
   text: string,
@@ -81,10 +81,11 @@ async function reserveTurn(
   const { state } = page
   if (!canResume(page)) await page.refresh(true)
   if (page.isClosed() || !canResume(page)) return asFailure(state.error.value ?? getHistoryError())
-  const interrupted = await finishInterrupted(api, state)
+  const interrupted = await finishInterrupted(archive, state)
   if (interrupted && !interrupted.ok) return interrupted
-  const result = await reserveChatRun(api, getTurnStart(state, agents, text))
+  const result = await reserveChatRun(archive, getTurnStart(state, agents, text))
   if (!result.ok) {
+    if (result.error.code === NOT_SERVED) return result
     await recoverReservation(page, result.error)
     return result
   }
@@ -108,7 +109,9 @@ function createHistorySession(
   catalogue: ReturnType<typeof useChatCatalogue>,
 ) {
   const { state } = page
+  const archive = { ...api, context: chathistory.createChatContext(api) }
   let legacy: SavedConversation | undefined
+  let isUnsaved = false
 
   async function restore(saved: SavedConversation, tabId: string, opening?: ChatOpening) {
     catalogue.open().catch(() => {
@@ -131,14 +134,22 @@ function createHistorySession(
     await page.refresh()
   }
 
-  async function reserve(text: string) {
+  function getRefusal(): chathistory.HistoryError | undefined {
     if (state.isLoading.value || legacy || page.isClosed()) {
-      return asFailure(state.error.value ?? getHistoryError())
+      return state.error.value ?? getHistoryError()
     }
-    if (state.isArchived.value && !state.page.value && state.error.value) {
-      return asFailure(state.error.value)
-    }
-    return reserveTurn(api, page, agents, text)
+    return state.isArchived.value && !state.page.value ? state.error.value : undefined
+  }
+
+  // Once Chat History is off, the turns of the open tab are the only copy: a chat stays unsaved until its tab closes.
+  async function reserve(text: string) {
+    if (isUnsaved) return asValue(undefined)
+    const refusal = getRefusal()
+    if (refusal) return asFailure(refusal)
+    const result = await reserveTurn(archive, page, agents, text)
+    if (result.ok || result.error.code !== NOT_SERVED || state.page.value?.hasLater) return result
+    isUnsaved = true
+    return asValue(undefined)
   }
 
   return {

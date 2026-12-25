@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file acp/acp.proto.
  */
 export const file_acp_acp: GenFile = /*@__PURE__*/
-  fileDesc("Cg1hY3AvYWNwLnByb3RvEgludW1lbi5hY3Ai5wEKC1Rhc2tSZXF1ZXN0Eg4KBnByb21wdBgBIAEoCRItCg1jb250ZXh0X25vdGVzGAIgAygLMhYubnVtZW4uYWNwLkNvbnRleHROb3RlEhQKDGNvbnZlcnNhdGlvbhgDIAEoCRI9Cgx0b29sX2NvbnRleHQYBCADKAsyJy5udW1lbi5hY3AuVGFza1JlcXVlc3QuVG9vbENvbnRleHRFbnRyeRIQCgh2YXVsdF9pZBgFIAEoCRoyChBUb29sQ29udGV4dEVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiOAoLQ29udGV4dE5vdGUSDAoEcGF0aBgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgR0ZXh0GAMgASgJIocCCglUYXNrRnJhbWUSNgoTYWdlbnRfbWVzc2FnZV9jaHVuaxgBIAEoCzIXLm51bWVuLmFjcC5NZXNzYWdlQ2h1bmtIABIfCgRwbGFuGAIgASgLMg8ubnVtZW4uYWNwLlBsYW5IABIoCgl0b29sX2NhbGwYAyABKAsyEy5udW1lbi5hY3AuVG9vbENhbGxIABI1ChB0b29sX2NhbGxfdXBkYXRlGAQgASgLMhkubnVtZW4uYWNwLlRvb2xDYWxsVXBkYXRlSAASNgoTYWdlbnRfdGhvdWdodF9jaHVuaxgFIAEoCzIXLm51bWVuLmFjcC5NZXNzYWdlQ2h1bmtIAEIICgZ1cGRhdGUiMAoMTWVzc2FnZUNodW5rEhIKCm1lc3NhZ2VfaWQYASABKAkSDAoEdGV4dBgCIAEoCSItCgRQbGFuEiUKB2VudHJpZXMYASADKAsyFC5udW1lbi5hY3AuUGxhbkVudHJ5IngKCVBsYW5FbnRyeRIPCgdjb250ZW50GAEgASgJEi4KCHByaW9yaXR5GAIgASgOMhwubnVtZW4uYWNwLlBsYW5FbnRyeVByaW9yaXR5EioKBnN0YXR1cxgDIAEoDjIaLm51bWVuLmFjcC5QbGFuRW50cnlTdGF0dXMiLgoQVG9vbENhbGxMb2NhdGlvbhIMCgRwYXRoGAEgASgJEgwKBGxpbmUYAiABKAUi1gEKCFRvb2xDYWxsEhQKDHRvb2xfY2FsbF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIhCgRraW5kGAMgASgOMhMubnVtZW4uYWNwLlRvb2xLaW5kEikKBnN0YXR1cxgEIAEoDjIZLm51bWVuLmFjcC5Ub29sQ2FsbFN0YXR1cxIPCgdjb250ZW50GAUgAygJEi4KCWxvY2F0aW9ucxgGIAMoCzIbLm51bWVuLmFjcC5Ub29sQ2FsbExvY2F0aW9uEhYKDnJhd19pbnB1dF9qc29uGAcgASgJIqoCCg5Ub29sQ2FsbFVwZGF0ZRIUCgx0b29sX2NhbGxfaWQYASABKAkSEgoFdGl0bGUYAiABKAlIAIgBARImCgRraW5kGAMgASgOMhMubnVtZW4uYWNwLlRvb2xLaW5kSAGIAQESLgoGc3RhdHVzGAQgASgOMhkubnVtZW4uYWNwLlRvb2xDYWxsU3RhdHVzSAKIAQESDwoHY29udGVudBgFIAMoCRIuCglsb2NhdGlvbnMYBiADKAsyGy5udW1lbi5hY3AuVG9vbENhbGxMb2NhdGlvbhIXCg9yYXdfb3V0cHV0X2pzb24YByABKAkSHgoFZGlmZnMYCCADKAsyDy5udW1lbi5hY3AuRGlmZkIICgZfdGl0bGVCBwoFX2tpbmRCCQoHX3N0YXR1cyI4CgREaWZmEgwKBHBhdGgYASABKAkSEAoIb2xkX3RleHQYAiABKAkSEAoIbmV3X3RleHQYAyABKAkiNgoIVGFza0RvbmUSKgoLc3RvcF9yZWFzb24YASABKA4yFS5udW1lbi5hY3AuU3RvcFJlYXNvbiqTAQoRUGxhbkVudHJ5UHJpb3JpdHkSIwofUExBTl9FTlRSWV9QUklPUklUWV9VTlNQRUNJRklFRBAAEhwKGFBMQU5fRU5UUllfUFJJT1JJVFlfSElHSBABEh4KGlBMQU5fRU5UUllfUFJJT1JJVFlfTUVESVVNEAISGwoXUExBTl9FTlRSWV9QUklPUklUWV9MT1cQAyqXAQoPUGxhbkVudHJ5U3RhdHVzEiEKHVBMQU5fRU5UUllfU1RBVFVTX1VOU1BFQ0lGSUVEEAASHQoZUExBTl9FTlRSWV9TVEFUVVNfUEVORElORxABEiEKHVBMQU5fRU5UUllfU1RBVFVTX0lOX1BST0dSRVNTEAISHwobUExBTl9FTlRSWV9TVEFUVVNfQ09NUExFVEVEEAMq4wEKCFRvb2xLaW5kEhkKFVRPT0xfS0lORF9VTlNQRUNJRklFRBAAEhIKDlRPT0xfS0lORF9SRUFEEAESEgoOVE9PTF9LSU5EX0VESVQQAhIUChBUT09MX0tJTkRfREVMRVRFEAMSEgoOVE9PTF9LSU5EX01PVkUQBBIUChBUT09MX0tJTkRfU0VBUkNIEAUSFQoRVE9PTF9LSU5EX0VYRUNVVEUQBhITCg9UT09MX0tJTkRfVEhJTksQBxITCg9UT09MX0tJTkRfRkVUQ0gQCBITCg9UT09MX0tJTkRfT1RIRVIQCSqvAQoOVG9vbENhbGxTdGF0dXMSIAocVE9PTF9DQUxMX1NUQVRVU19VTlNQRUNJRklFRBAAEhwKGFRPT0xfQ0FMTF9TVEFUVVNfUEVORElORxABEiAKHFRPT0xfQ0FMTF9TVEFUVVNfSU5fUFJPR1JFU1MQAhIeChpUT09MX0NBTExfU1RBVFVTX0NPTVBMRVRFRBADEhsKF1RPT0xfQ0FMTF9TVEFUVVNfRkFJTEVEEAQqtQEKClN0b3BSZWFzb24SGwoXU1RPUF9SRUFTT05fVU5TUEVDSUZJRUQQABIYChRTVE9QX1JFQVNPTl9FTkRfVFVSThABEhoKFlNUT1BfUkVBU09OX01BWF9UT0tFTlMQAhIhCh1TVE9QX1JFQVNPTl9NQVhfVFVSTl9SRVFVRVNUUxADEhcKE1NUT1BfUkVBU09OX1JFRlVTQUwQBBIYChRTVE9QX1JFQVNPTl9DQU5DRUxFRBAFQkNaQWdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9wbHVnaW4vc2RrLWdvL2NvbnRyYWN0cy9hY3A7YWNwYgZwcm90bzM");
+  fileDesc("Cg1hY3AvYWNwLnByb3RvEgludW1lbi5hY3AikwIKC1Rhc2tSZXF1ZXN0Eg4KBnByb21wdBgBIAEoCRItCg1jb250ZXh0X25vdGVzGAIgAygLMhYubnVtZW4uYWNwLkNvbnRleHROb3RlEhQKDGNvbnZlcnNhdGlvbhgDIAEoCRI9Cgx0b29sX2NvbnRleHQYBCADKAsyJy5udW1lbi5hY3AuVGFza1JlcXVlc3QuVG9vbENvbnRleHRFbnRyeRIQCgh2YXVsdF9pZBgFIAEoCRIqCgdoaXN0b3J5GAYgAygLMhkubnVtZW4uYWNwLkhpc3RvcnlNZXNzYWdlGjIKEFRvb2xDb250ZXh0RW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJECg5IaXN0b3J5TWVzc2FnZRIkCgRyb2xlGAEgASgOMhYubnVtZW4uYWNwLkhpc3RvcnlSb2xlEgwKBHRleHQYAiABKAkiOAoLQ29udGV4dE5vdGUSDAoEcGF0aBgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgR0ZXh0GAMgASgJIocCCglUYXNrRnJhbWUSNgoTYWdlbnRfbWVzc2FnZV9jaHVuaxgBIAEoCzIXLm51bWVuLmFjcC5NZXNzYWdlQ2h1bmtIABIfCgRwbGFuGAIgASgLMg8ubnVtZW4uYWNwLlBsYW5IABIoCgl0b29sX2NhbGwYAyABKAsyEy5udW1lbi5hY3AuVG9vbENhbGxIABI1ChB0b29sX2NhbGxfdXBkYXRlGAQgASgLMhkubnVtZW4uYWNwLlRvb2xDYWxsVXBkYXRlSAASNgoTYWdlbnRfdGhvdWdodF9jaHVuaxgFIAEoCzIXLm51bWVuLmFjcC5NZXNzYWdlQ2h1bmtIAEIICgZ1cGRhdGUiMAoMTWVzc2FnZUNodW5rEhIKCm1lc3NhZ2VfaWQYASABKAkSDAoEdGV4dBgCIAEoCSItCgRQbGFuEiUKB2VudHJpZXMYASADKAsyFC5udW1lbi5hY3AuUGxhbkVudHJ5IngKCVBsYW5FbnRyeRIPCgdjb250ZW50GAEgASgJEi4KCHByaW9yaXR5GAIgASgOMhwubnVtZW4uYWNwLlBsYW5FbnRyeVByaW9yaXR5EioKBnN0YXR1cxgDIAEoDjIaLm51bWVuLmFjcC5QbGFuRW50cnlTdGF0dXMiLgoQVG9vbENhbGxMb2NhdGlvbhIMCgRwYXRoGAEgASgJEgwKBGxpbmUYAiABKAUi1gEKCFRvb2xDYWxsEhQKDHRvb2xfY2FsbF9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIhCgRraW5kGAMgASgOMhMubnVtZW4uYWNwLlRvb2xLaW5kEikKBnN0YXR1cxgEIAEoDjIZLm51bWVuLmFjcC5Ub29sQ2FsbFN0YXR1cxIPCgdjb250ZW50GAUgAygJEi4KCWxvY2F0aW9ucxgGIAMoCzIbLm51bWVuLmFjcC5Ub29sQ2FsbExvY2F0aW9uEhYKDnJhd19pbnB1dF9qc29uGAcgASgJIqoCCg5Ub29sQ2FsbFVwZGF0ZRIUCgx0b29sX2NhbGxfaWQYASABKAkSEgoFdGl0bGUYAiABKAlIAIgBARImCgRraW5kGAMgASgOMhMubnVtZW4uYWNwLlRvb2xLaW5kSAGIAQESLgoGc3RhdHVzGAQgASgOMhkubnVtZW4uYWNwLlRvb2xDYWxsU3RhdHVzSAKIAQESDwoHY29udGVudBgFIAMoCRIuCglsb2NhdGlvbnMYBiADKAsyGy5udW1lbi5hY3AuVG9vbENhbGxMb2NhdGlvbhIXCg9yYXdfb3V0cHV0X2pzb24YByABKAkSHgoFZGlmZnMYCCADKAsyDy5udW1lbi5hY3AuRGlmZkIICgZfdGl0bGVCBwoFX2tpbmRCCQoHX3N0YXR1cyI4CgREaWZmEgwKBHBhdGgYASABKAkSEAoIb2xkX3RleHQYAiABKAkSEAoIbmV3X3RleHQYAyABKAkiNgoIVGFza0RvbmUSKgoLc3RvcF9yZWFzb24YASABKA4yFS5udW1lbi5hY3AuU3RvcFJlYXNvbipcCgtIaXN0b3J5Um9sZRIcChhISVNUT1JZX1JPTEVfVU5TUEVDSUZJRUQQABIXChNISVNUT1JZX1JPTEVfUEVSU09OEAESFgoSSElTVE9SWV9ST0xFX0FHRU5UEAIqkwEKEVBsYW5FbnRyeVByaW9yaXR5EiMKH1BMQU5fRU5UUllfUFJJT1JJVFlfVU5TUEVDSUZJRUQQABIcChhQTEFOX0VOVFJZX1BSSU9SSVRZX0hJR0gQARIeChpQTEFOX0VOVFJZX1BSSU9SSVRZX01FRElVTRACEhsKF1BMQU5fRU5UUllfUFJJT1JJVFlfTE9XEAMqlwEKD1BsYW5FbnRyeVN0YXR1cxIhCh1QTEFOX0VOVFJZX1NUQVRVU19VTlNQRUNJRklFRBAAEh0KGVBMQU5fRU5UUllfU1RBVFVTX1BFTkRJTkcQARIhCh1QTEFOX0VOVFJZX1NUQVRVU19JTl9QUk9HUkVTUxACEh8KG1BMQU5fRU5UUllfU1RBVFVTX0NPTVBMRVRFRBADKuMBCghUb29sS2luZBIZChVUT09MX0tJTkRfVU5TUEVDSUZJRUQQABISCg5UT09MX0tJTkRfUkVBRBABEhIKDlRPT0xfS0lORF9FRElUEAISFAoQVE9PTF9LSU5EX0RFTEVURRADEhIKDlRPT0xfS0lORF9NT1ZFEAQSFAoQVE9PTF9LSU5EX1NFQVJDSBAFEhUKEVRPT0xfS0lORF9FWEVDVVRFEAYSEwoPVE9PTF9LSU5EX1RISU5LEAcSEwoPVE9PTF9LSU5EX0ZFVENIEAgSEwoPVE9PTF9LSU5EX09USEVSEAkqrwEKDlRvb2xDYWxsU3RhdHVzEiAKHFRPT0xfQ0FMTF9TVEFUVVNfVU5TUEVDSUZJRUQQABIcChhUT09MX0NBTExfU1RBVFVTX1BFTkRJTkcQARIgChxUT09MX0NBTExfU1RBVFVTX0lOX1BST0dSRVNTEAISHgoaVE9PTF9DQUxMX1NUQVRVU19DT01QTEVURUQQAxIbChdUT09MX0NBTExfU1RBVFVTX0ZBSUxFRBAEKrUBCgpTdG9wUmVhc29uEhsKF1NUT1BfUkVBU09OX1VOU1BFQ0lGSUVEEAASGAoUU1RPUF9SRUFTT05fRU5EX1RVUk4QARIaChZTVE9QX1JFQVNPTl9NQVhfVE9LRU5TEAISIQodU1RPUF9SRUFTT05fTUFYX1RVUk5fUkVRVUVTVFMQAxIXChNTVE9QX1JFQVNPTl9SRUZVU0FMEAQSGAoUU1RPUF9SRUFTT05fQ0FOQ0VMRUQQBUJDWkFnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvcGx1Z2luL3Nkay1nby9jb250cmFjdHMvYWNwO2FjcGIGcHJvdG8z");
 
 /**
  * TaskRequest is the payload of acp.task.
@@ -58,6 +58,15 @@ export type TaskRequest = Message<"numen.acp.TaskRequest"> & {
    * @generated from field: string vault_id = 5;
    */
   vaultId: string;
+
+  /**
+   * history is what the person and the agents said in the conversation before the prompt, oldest first: every
+   * question, and each answer that was completed. Tool calls, reasoning, screen content, attached notes and
+   * unfinished answers are left out. Empty is a conversation that starts, or a caller that keeps no history.
+   *
+   * @generated from field: repeated numen.acp.HistoryMessage history = 6;
+   */
+  history: HistoryMessage[];
 };
 
 /**
@@ -66,6 +75,31 @@ export type TaskRequest = Message<"numen.acp.TaskRequest"> & {
  */
 export const TaskRequestSchema: GenMessage<TaskRequest> = /*@__PURE__*/
   messageDesc(file_acp_acp, 0);
+
+/**
+ * HistoryMessage is one earlier message of a conversation, as the person sees it. An agent message may come from
+ * another agent than the one that carries out the task.
+ *
+ * @generated from message numen.acp.HistoryMessage
+ */
+export type HistoryMessage = Message<"numen.acp.HistoryMessage"> & {
+  /**
+   * @generated from field: numen.acp.HistoryRole role = 1;
+   */
+  role: HistoryRole;
+
+  /**
+   * @generated from field: string text = 2;
+   */
+  text: string;
+};
+
+/**
+ * Describes the message numen.acp.HistoryMessage.
+ * Use `create(HistoryMessageSchema)` to create a new message.
+ */
+export const HistoryMessageSchema: GenMessage<HistoryMessage> = /*@__PURE__*/
+  messageDesc(file_acp_acp, 1);
 
 /**
  * @generated from message numen.acp.ContextNote
@@ -92,7 +126,7 @@ export type ContextNote = Message<"numen.acp.ContextNote"> & {
  * Use `create(ContextNoteSchema)` to create a new message.
  */
 export const ContextNoteSchema: GenMessage<ContextNote> = /*@__PURE__*/
-  messageDesc(file_acp_acp, 1);
+  messageDesc(file_acp_acp, 2);
 
 /**
  * TaskFrame is one data frame of acp.task: one session update.
@@ -141,7 +175,7 @@ export type TaskFrame = Message<"numen.acp.TaskFrame"> & {
  * Use `create(TaskFrameSchema)` to create a new message.
  */
 export const TaskFrameSchema: GenMessage<TaskFrame> = /*@__PURE__*/
-  messageDesc(file_acp_acp, 2);
+  messageDesc(file_acp_acp, 3);
 
 /**
  * MessageChunk is a piece of the answer of the agent, or of its reasoning in agent_thought_chunk. Chunks with
@@ -166,7 +200,7 @@ export type MessageChunk = Message<"numen.acp.MessageChunk"> & {
  * Use `create(MessageChunkSchema)` to create a new message.
  */
 export const MessageChunkSchema: GenMessage<MessageChunk> = /*@__PURE__*/
-  messageDesc(file_acp_acp, 3);
+  messageDesc(file_acp_acp, 4);
 
 /**
  * @generated from message numen.acp.Plan
@@ -183,7 +217,7 @@ export type Plan = Message<"numen.acp.Plan"> & {
  * Use `create(PlanSchema)` to create a new message.
  */
 export const PlanSchema: GenMessage<Plan> = /*@__PURE__*/
-  messageDesc(file_acp_acp, 4);
+  messageDesc(file_acp_acp, 5);
 
 /**
  * @generated from message numen.acp.PlanEntry
@@ -210,7 +244,7 @@ export type PlanEntry = Message<"numen.acp.PlanEntry"> & {
  * Use `create(PlanEntrySchema)` to create a new message.
  */
 export const PlanEntrySchema: GenMessage<PlanEntry> = /*@__PURE__*/
-  messageDesc(file_acp_acp, 5);
+  messageDesc(file_acp_acp, 6);
 
 /**
  * ToolCallLocation is a file a tool call works on.
@@ -236,7 +270,7 @@ export type ToolCallLocation = Message<"numen.acp.ToolCallLocation"> & {
  * Use `create(ToolCallLocationSchema)` to create a new message.
  */
 export const ToolCallLocationSchema: GenMessage<ToolCallLocation> = /*@__PURE__*/
-  messageDesc(file_acp_acp, 6);
+  messageDesc(file_acp_acp, 7);
 
 /**
  * ToolCall is a tool call the agent started.
@@ -289,7 +323,7 @@ export type ToolCall = Message<"numen.acp.ToolCall"> & {
  * Use `create(ToolCallSchema)` to create a new message.
  */
 export const ToolCallSchema: GenMessage<ToolCall> = /*@__PURE__*/
-  messageDesc(file_acp_acp, 7);
+  messageDesc(file_acp_acp, 8);
 
 /**
  * ToolCallUpdate changes a tool call. A field left unset keeps its value.
@@ -346,7 +380,7 @@ export type ToolCallUpdate = Message<"numen.acp.ToolCallUpdate"> & {
  * Use `create(ToolCallUpdateSchema)` to create a new message.
  */
 export const ToolCallUpdateSchema: GenMessage<ToolCallUpdate> = /*@__PURE__*/
-  messageDesc(file_acp_acp, 8);
+  messageDesc(file_acp_acp, 9);
 
 /**
  * Diff is a change a tool call makes to a file. old_text is empty for a file the call writes whole.
@@ -375,7 +409,7 @@ export type Diff = Message<"numen.acp.Diff"> & {
  * Use `create(DiffSchema)` to create a new message.
  */
 export const DiffSchema: GenMessage<Diff> = /*@__PURE__*/
-  messageDesc(file_acp_acp, 9);
+  messageDesc(file_acp_acp, 10);
 
 /**
  * TaskDone is the done frame of acp.task.
@@ -394,7 +428,33 @@ export type TaskDone = Message<"numen.acp.TaskDone"> & {
  * Use `create(TaskDoneSchema)` to create a new message.
  */
 export const TaskDoneSchema: GenMessage<TaskDone> = /*@__PURE__*/
-  messageDesc(file_acp_acp, 10);
+  messageDesc(file_acp_acp, 11);
+
+/**
+ * @generated from enum numen.acp.HistoryRole
+ */
+export enum HistoryRole {
+  /**
+   * @generated from enum value: HISTORY_ROLE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: HISTORY_ROLE_PERSON = 1;
+   */
+  PERSON = 1,
+
+  /**
+   * @generated from enum value: HISTORY_ROLE_AGENT = 2;
+   */
+  AGENT = 2,
+}
+
+/**
+ * Describes the enum numen.acp.HistoryRole.
+ */
+export const HistoryRoleSchema: GenEnum<HistoryRole> = /*@__PURE__*/
+  enumDesc(file_acp_acp, 0);
 
 /**
  * @generated from enum numen.acp.PlanEntryPriority
@@ -425,7 +485,7 @@ export enum PlanEntryPriority {
  * Describes the enum numen.acp.PlanEntryPriority.
  */
 export const PlanEntryPrioritySchema: GenEnum<PlanEntryPriority> = /*@__PURE__*/
-  enumDesc(file_acp_acp, 0);
+  enumDesc(file_acp_acp, 1);
 
 /**
  * @generated from enum numen.acp.PlanEntryStatus
@@ -456,7 +516,7 @@ export enum PlanEntryStatus {
  * Describes the enum numen.acp.PlanEntryStatus.
  */
 export const PlanEntryStatusSchema: GenEnum<PlanEntryStatus> = /*@__PURE__*/
-  enumDesc(file_acp_acp, 1);
+  enumDesc(file_acp_acp, 2);
 
 /**
  * @generated from enum numen.acp.ToolKind
@@ -517,7 +577,7 @@ export enum ToolKind {
  * Describes the enum numen.acp.ToolKind.
  */
 export const ToolKindSchema: GenEnum<ToolKind> = /*@__PURE__*/
-  enumDesc(file_acp_acp, 2);
+  enumDesc(file_acp_acp, 3);
 
 /**
  * @generated from enum numen.acp.ToolCallStatus
@@ -553,7 +613,7 @@ export enum ToolCallStatus {
  * Describes the enum numen.acp.ToolCallStatus.
  */
 export const ToolCallStatusSchema: GenEnum<ToolCallStatus> = /*@__PURE__*/
-  enumDesc(file_acp_acp, 3);
+  enumDesc(file_acp_acp, 4);
 
 /**
  * @generated from enum numen.acp.StopReason
@@ -594,5 +654,5 @@ export enum StopReason {
  * Describes the enum numen.acp.StopReason.
  */
 export const StopReasonSchema: GenEnum<StopReason> = /*@__PURE__*/
-  enumDesc(file_acp_acp, 4);
+  enumDesc(file_acp_acp, 5);
 

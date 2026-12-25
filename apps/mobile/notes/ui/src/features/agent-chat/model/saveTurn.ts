@@ -1,9 +1,10 @@
-import type { chathistory } from '@numen/plugin-sdk/contracts'
+import type { acp, chathistory } from '@numen/plugin-sdk/contracts'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { Ask, ChatTurn, Reply } from '../lib/chat'
 import { WORDS } from '../words'
 
-type History = chathistory.ChatHistoryApi
+type History = Pick<chathistory.ChatHistoryApi, 'turns' | 'getMessages'>
+type ContextualHistory = History & { readonly context: chathistory.ChatContext }
 type Question = Parameters<Ask>[0]
 type Saved = Result<undefined, chathistory.HistoryError>
 
@@ -30,7 +31,11 @@ async function finishInterrupted(history: History, chatId: string, runId: string
   }))
 }
 
-export async function reserveTurn(history: History, question: Question, previous?: ChatTurn) {
+export async function reserveTurn(
+  history: ContextualHistory,
+  question: Question,
+  previous?: ChatTurn,
+) {
   const interruption = previous?.interruption
   if (interruption) {
     const ended = await finishInterrupted(history, question.chatId, interruption.runId)
@@ -46,10 +51,16 @@ export async function reserveTurn(history: History, question: Question, previous
     agent: question.model.connectionId,
     model: question.model.value,
   }
-  return beginTurn(history, start)
+  const earlier = await history.context.read(start.chatId, start.parentId)
+  if (!earlier.ok) return asFailure(earlier.error.message)
+  return beginTurn(history, start, earlier.value)
 }
 
-async function beginTurn(history: History, start: chathistory.TurnStart) {
+async function beginTurn(
+  history: ContextualHistory,
+  start: chathistory.TurnStart,
+  earlier: readonly acp.EarlierMessage[],
+) {
   const first = await history.turns.beginTurn(start)
   const retry = !first.ok && first.error.code === 'unavailable'
   const receipt = retry ? await history.turns.beginTurn(start) : first
@@ -57,7 +68,7 @@ async function beginTurn(history: History, start: chathistory.TurnStart) {
   if (!receipt.value.isStarted) {
     return retry ? closeUnacknowledgedTurn(history, start) : asFailure(WORDS.chatAlreadyStarted)
   }
-  return asValue(createTurnWriter(history, start))
+  return asValue(createTurnWriter(history, start, earlier))
 }
 
 function readFinalOutput(answer: Result<Reply, string>, text: string) {
@@ -68,7 +79,11 @@ function readFinalOutput(answer: Result<Reply, string>, text: string) {
   return { text: answer.value.text, status: isStopped ? 'stopped' : 'completed', error: '' } as const
 }
 
-function createTurnWriter(history: History, start: chathistory.TurnStart) {
+function createTurnWriter(
+  history: ContextualHistory,
+  start: chathistory.TurnStart,
+  earlier: readonly acp.EarlierMessage[],
+) {
   const { chatId, runId, questionId, answerId } = start
   let text = ''
 
@@ -76,8 +91,7 @@ function createTurnWriter(history: History, start: chathistory.TurnStart) {
     text = next
   }
 
-  async function finish(answer: Result<Reply, string>): Promise<Saved> {
-    const output = { chatId, runId, sequence: 1, ...readFinalOutput(answer, text) }
+  async function save(output: chathistory.TurnEnd): Promise<Saved> {
     const saved = await write(() => history.turns.finishTurn(output))
     if (saved.ok) return saved
     const page = await history.getMessages({ chatId, messageId: answerId })
@@ -89,5 +103,15 @@ function createTurnWriter(history: History, start: chathistory.TurnStart) {
       : saved
   }
 
-  return { runId, questionId, answerId, remember, finish, getText: () => text }
+  async function finish(answer: Result<Reply, string>): Promise<Saved> {
+    const output = readFinalOutput(answer, text)
+    const saved = await save({ chatId, runId, sequence: 1, ...output })
+    if (saved.ok) {
+      const finished = output.status === 'completed' ? output.text : ''
+      history.context.append(earlier, { chatId, answerId, question: start.text, answer: finished })
+    }
+    return saved
+  }
+
+  return { runId, questionId, answerId, earlier, remember, finish, getText: () => text }
 }

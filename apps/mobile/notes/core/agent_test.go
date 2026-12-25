@@ -433,9 +433,17 @@ func TestTheRequestsOfAConversationRepeatTheStartOfTheRequestBefore(t *testing.T
 		fakecompute.Reply{Text: "I added the list."},
 		fakecompute.Reply{Text: "I made it shorter."},
 	)
+	added := listExchange("Write a note on the heron", "I wrote the note on the heron.")
+	shortened := append(slices.Clone(added), listExchange("Add a list of tools here", "I added the list.")...)
 	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Write a note on the heron", Conversation: "herons", VaultId: vaultID, ToolContext: map[string]string{"app/screen": plex}})
-	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Add a list of tools here", Conversation: "herons", VaultId: vaultID, ToolContext: map[string]string{"app/screen": openNote}})
-	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Make it shorter", Conversation: "herons", VaultId: vaultID, ToolContext: map[string]string{"app/screen": previousNote}})
+	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{
+		Prompt: "Add a list of tools here", Conversation: "herons", VaultId: vaultID,
+		History: added, ToolContext: map[string]string{"app/screen": openNote},
+	})
+	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{
+		Prompt: "Make it shorter", Conversation: "herons", VaultId: vaultID,
+		History: shortened, ToolContext: map[string]string{"app/screen": previousNote},
+	})
 	runAgentTask(ctx, t, client, row, model, &acp.TaskRequest{Prompt: "Where do wrens nest?", Conversation: "wrens", VaultId: vaultID})
 
 	sent := readChatBodies(t, stand.compute.ListChatRequests()[signedIn:])

@@ -105,6 +105,7 @@ describe('archived agent tabs', () => {
     const reserved = await history.session.reserve('Question')
     if (!reserved.ok) throw new Error(reserved.error.message)
     const run = reserved.value
+    if (!run) throw new Error('the question was not reserved')
     run.append('First ')
     run.append('part')
     expect(api.turns.finishTurn).not.toHaveBeenCalled()

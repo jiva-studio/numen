@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -185,30 +186,37 @@ func startAgentProcess(t *testing.T, model *fakeModel, dataDir string) (string, 
 	}
 }
 
-func TestAConversationContinuesAfterThePluginStoppedBetweenTwoMessages(t *testing.T) {
+func TestAConversationContinuesAfterThePluginStoppedAndNothingIsStored(t *testing.T) {
 	model := &fakeModel{turns: []turn{newCallTurn("call-1", "note_read", "Plan.md"), newTextTurn("Water the garden.")}}
 	dataDir := t.TempDir()
 	gull := map[string]string{"model": "c-harbor|gull-7b"}
 	firstURL, stop := startAgentProcess(t, model, dataDir)
-	callTaskOf(t, http.DefaultClient, firstURL, &acp.TaskRequest{Prompt: "What is the plan?", Conversation: "garden-1"}, gull)
+	callTaskOf(t, http.DefaultClient, firstURL, &acp.TaskRequest{Prompt: "What is the plan?", Conversation: "garden-1", VaultId: "v1"}, gull)
 	stop()
 
 	secondURL, _ := startAgentProcess(t, model, dataDir)
-	callTaskOf(t, http.DefaultClient, secondURL, &acp.TaskRequest{Prompt: "When is it due?", Conversation: "garden-1"}, gull)
+	callTaskOf(t, http.DefaultClient, secondURL, &acp.TaskRequest{
+		Prompt: "When is it due?", Conversation: "garden-1", VaultId: "v1",
+		History: []*acp.HistoryMessage{
+			{Role: acp.HistoryRole_HISTORY_ROLE_PERSON, Text: "What is the plan?"},
+			{Role: acp.HistoryRole_HISTORY_ROLE_AGENT, Text: "Water the garden."},
+		},
+	}, gull)
 
 	requests := model.getRequests()
 	var got []string
 	for _, message := range requests[len(requests)-1].Messages {
 		got = append(got, message.Role+": "+message.Text)
 	}
-	want := []string{
-		"system: Cite the note you read.", "user: What is the plan?", "assistant: Let me look. ",
-		"tool: Plan: water the garden.", "assistant: Water the garden.", "user: When is it due?",
-	}
+	want := []string{"system: Cite the note you read.", "user: What is the plan?", "assistant: Water the garden.", "user: When is it due?"}
 	if !slices.Equal(got, want) {
-		t.Fatalf("the model got %q after the restart, want %q", got, want)
+		t.Errorf("the model got %q after the restart, want %q", got, want)
 	}
-	if calls := requests[len(requests)-1].Messages[2].ToolCalls; len(calls) != 1 || calls[0].ID != "call-1" || calls[0].Arguments != `{"path":"Plan.md"}` {
-		t.Errorf("the tool calls kept are %+v, want the one of the first answer", calls)
+	stored, err := os.ReadDir(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stored) != 0 {
+		t.Errorf("the agent stored %v", stored)
 	}
 }

@@ -1,7 +1,7 @@
 import type { Ref } from 'vue'
 import type { Clock } from '@numen/ui'
 import { asFailure, asValue, type Result } from '@numen/result'
-import type { chathistory } from '@numen/plugin-sdk/contracts'
+import { chathistory } from '@numen/plugin-sdk/contracts'
 import {
   updateChat,
   type AgentModel,
@@ -13,6 +13,7 @@ import {
   type Reply,
   type Undo,
 } from '../lib/chat'
+import { listEarlierMessages } from '../lib/earlier'
 import { WORDS } from '../words'
 import type { ChatSearch } from '../lib/chatList'
 import { reserveTurn } from './saveTurn'
@@ -66,13 +67,28 @@ async function readPrevious(
   return asValue(previous)
 }
 
+const createContextualHistory = (history: chathistory.ChatHistoryApi) => ({
+  turns: history.turns,
+  getMessages: (query: chathistory.MessageQuery) => history.getMessages(query),
+  context: chathistory.createChatContext(history),
+})
+
+const listMessagesBeforeLast = (chats: readonly Chat[], chatId: string) =>
+  listEarlierMessages(chats.find((chat) => chat.id === chatId)?.turns.slice(0, -1) ?? [])
+
 async function prepareTurn(
-  source: { options: ChatsOptions; chats: Ref<readonly Chat[]>; archive: Archive | undefined },
+  source: {
+    options: ChatsOptions
+    chats: Ref<readonly Chat[]>
+    archive: Archive | undefined
+    history: Parameters<typeof reserveTurn>[0] | undefined
+  },
   chatId: string,
   text: string,
   screen?: AgentScreenContext,
 ) {
-  const { options, chats, archive } = source
+  const { options, chats, archive, history } = source
+  const spoken = listMessagesBeforeLast(chats.value, chatId)
   const previous = await readPrevious(archive, chats, chatId)
   if (!previous.ok) return previous
   const startedAt = options.clock.now()
@@ -83,11 +99,11 @@ async function prepareTurn(
     { text, chatId, vaultId: options.vaultId, model: model.value },
     screen,
   )
-  if (!options.history) return asValue({ question, writer: undefined })
-  const reserved = await reserveTurn(options.history, question, previous.value)
+  if (!history) return asValue({ question: { ...question, earlier: spoken }, writer: undefined })
+  const reserved = await reserveTurn(history, question, previous.value)
   if (!reserved.ok) return reserved
   const writer = reserved.value
-  return asValue({ question: { ...question, runId: writer.runId }, writer })
+  return asValue({ question: { ...question, runId: writer.runId, earlier: writer.earlier }, writer })
 }
 
 export function createTurnSender(
@@ -97,6 +113,7 @@ export function createTurnSender(
   answer: AnswerDisplay,
 ) {
   const { ask, now, clock } = options
+  const history = options.history && createContextualHistory(options.history)
   let current: string | null = null
   let runs = 0
 
@@ -118,7 +135,7 @@ export function createTurnSender(
     saved: Result<undefined, chathistory.HistoryError> | undefined
     answerId: string | undefined
   }) {
-    const reply = answered.ok ? answered.value : { text: answered.error }
+    const reply = answered.ok ? answered.value : { text: answered.error, failure: answered.error }
     const result = withSaveError(reply, saved)
     const page = archive?.opened.value
     if (!archive || (page?.chatId === chatId && !page.hasLater)) {
@@ -134,7 +151,7 @@ export function createTurnSender(
 
   function rejectTurn(chatId: string, text: string, run: number, message: string) {
     if (archive) archive.catalogue.error.value = { code: 'chat_not_started', message }
-    else saveTurn(chatId, text, { text: message, isMine: false })
+    else saveTurn(chatId, text, { text: message, failure: message, isMine: false })
     answer.settle(chatId, run, { text: message })
   }
 
@@ -150,7 +167,7 @@ export function createTurnSender(
     if (!options.history) saveTurn(chatId, text, { isMine: true, text })
     answer.start(chatId, run, inChat === null)
     const selected = archive?.opened.value
-    const prepared = await prepareTurn({ options, chats, archive }, chatId, text, screen)
+    const prepared = await prepareTurn({ options, chats, archive, history }, chatId, text, screen)
     const readyAt = clock.now()
     recordTiming('request-ready', startedAt, readyAt)
 
@@ -192,7 +209,10 @@ function getReplyTurn(
 
 function getDisplayedReply(answered: Result<Reply, string>, partial?: string): Result<Reply, string> {
   if (answered.ok || !partial) return answered
-  return asValue({ text: [partial, answered.error].filter(Boolean).join('\n') })
+  return asValue({
+    text: [partial, answered.error].filter(Boolean).join('\n'),
+    failure: answered.error,
+  })
 }
 
 function withSaveError(reply: Reply, saved?: Result<undefined, chathistory.HistoryError>): Reply {

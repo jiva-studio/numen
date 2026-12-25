@@ -132,6 +132,7 @@ describe('the saved chats', () => {
     expect(plugin.requests.map((request) => request.method)).toEqual([
       'GetMessages',
       'FinishTurn',
+      'GetMessages',
       'BeginTurn',
       'FinishTurn',
       'ListChats',

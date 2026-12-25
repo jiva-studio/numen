@@ -164,7 +164,11 @@ describe('the agent of the core', () => {
     expect(call).toMatchObject({
       pluginId: 'app',
       operation: 'acp.task',
-      preferredRow: { connectionId: 'numen-agent', options: { model: 'example/heron' } },
+      preferredRow: {
+        connectionId: 'numen-agent',
+        options: { model: 'example/heron' },
+        isExclusive: true,
+      },
     })
     expect(fromBinary(acp.TaskRequestSchema, call!.payload)).toMatchObject({
       prompt: 'Add peas',
