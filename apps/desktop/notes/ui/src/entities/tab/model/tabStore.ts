@@ -57,6 +57,10 @@ export const getTabPath = (tab: WindowTab): string => {
   return target?.path || target?.file || ''
 }
 
+/** The address its kind gives a tab, else the path of the tab. */
+export const getTabAddress = (tab: WindowTab): string =>
+  tab.kind.address?.getAddress?.(tab.state) || getTabPath(tab)
+
 /** Runs what opens a tab in an effect scope, and stops the scope where it throws. */
 export const openInScope = <T extends object>(scope: EffectScope, open: () => T): T => {
   try {

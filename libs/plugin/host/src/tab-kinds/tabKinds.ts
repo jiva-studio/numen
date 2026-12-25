@@ -81,6 +81,8 @@ export interface TabKindAddress<TabState> {
    * tab it already has.
    */
   getIdentity?(targetPath: string): string
+  /** The address of a tab that holds no file. Opening the kind at the address shows this tab. */
+  getAddress?(state: TabState): string
   /**
    * Whether a tab of this kind can show the path. A kind that declares it can
    * be linked, and its tabs follow the paths it accepts.

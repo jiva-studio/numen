@@ -19,7 +19,7 @@ Feature: Ask agent
       And the person runs the command "Open agent chat"
 
     Scenario: A new chat is empty
-      Then the Agent tab titled "Agent" has "No messages yet"
+      Then the Agent tab titled "Agent" has "No chats yet"
       And the composer of the agent cannot send
 
     @smoke

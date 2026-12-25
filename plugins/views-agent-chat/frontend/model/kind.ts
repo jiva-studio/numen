@@ -136,9 +136,7 @@ export function createAgentKind(
     ...(navigation
       ? {
           getIdentity: (path: string) => getChatId(path) ?? crypto.randomUUID(),
-          getOpenTab: (state: AgentTabState) => ({
-            path: `numen://chat/${state.history!.chatId.value}`,
-          }),
+          getAddress: (state: AgentTabState) => `numen://chat/${state.history!.chatId.value}`,
         }
       : {}),
     open: openTab,

@@ -15,7 +15,14 @@ import {
   type UnavailableKindOptions,
   type UnavailableState,
 } from './unavailable'
-import { getTabPath, omitEntry, openInScope, showTab, type TabStore } from './tabStore'
+import {
+  getTabAddress,
+  getTabPath,
+  omitEntry,
+  openInScope,
+  showTab,
+  type TabStore,
+} from './tabStore'
 
 const destroyTab = (one: WindowTab, id: string): void => {
   const events = one.kind.events
@@ -140,7 +147,7 @@ export function createTabOpeners(store: TabStore) {
 
   const findOpenTabAt = (kind: string, targetPath: string): string | undefined => {
     for (const [existingId, existingTab] of store.open.value) {
-      if (existingTab.kind.kind === kind && getTabPath(existingTab) === targetPath) {
+      if (existingTab.kind.kind === kind && getTabAddress(existingTab) === targetPath) {
         return existingId
       }
     }
@@ -167,7 +174,7 @@ export function createTabOpeners(store: TabStore) {
     if (matchedId) return matchedId
     const candidateId = getCandidateId(one, kind, targetPath, wantedId)
     const existing = store.open.value.get(candidateId)
-    if (existing && (!targetPath || !getTabPath(existing))) return candidateId
+    if (existing && (!targetPath || !getTabAddress(existing))) return candidateId
     const id = existing ? store.ids.createTabId(kind) : candidateId
     const scope = effectScope(true)
     const state = openInScope(scope, () => one.open(targetPath, id))
