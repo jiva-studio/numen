@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
@@ -220,4 +222,30 @@ func TestReadDropsAPluginPassageWhenItsOwnerCannotAnswer(t *testing.T) {
 	if err != nil || len(out) != 1 || out[0].Text != "The trail" {
 		t.Fatalf("results: %+v, %v", out, err)
 	}
+}
+
+type hangingPluginReader struct{}
+
+func (hangingPluginReader) ReadPluginSource(ctx context.Context, _ domain.Vault, _, _ string) (source.PluginText, error) {
+	<-ctx.Done()
+	return source.PluginText{}, ctx.Err()
+}
+
+func TestReadDoesNotWaitForAHangingOwnerPastTheSourceTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		v := domain.Vault{ID: "writing"}
+		vault := &fakeVault{content: map[string]string{"here.md": "The trail"}, calls: map[string]int{}}
+		u := Search{readers: fakeVaultReaders{reader: vault}, texts: noTextReaders{}, Extractors: 1}.
+			WithPluginReader(func() sourceport.PluginReader { return hangingPluginReader{} })
+		var found []domain.SearchResult
+		for _, item := range []string{"one", "two", "three"} {
+			found = append(found, domain.SearchResult{Kind: domain.KindPlugin, Path: "/plugin/example/texts/group/" + item, FileHash: "current", Length: 5})
+		}
+		found = append(found, domain.SearchResult{Kind: domain.KindNote, Path: "here.md", Length: 9})
+		start := time.Now()
+		out, err := u.read(t.Context(), v, found)
+		if err != nil || len(out) != 1 || out[0].Text != "The trail" || time.Since(start) != sourceTimeout {
+			t.Fatalf("results after %v: %+v, %v", time.Since(start), out, err)
+		}
+	})
 }

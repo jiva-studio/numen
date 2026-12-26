@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
@@ -85,4 +87,26 @@ func TestNamesLeaveOutAPluginNameWhenItsOwnerCannotAnswer(t *testing.T) {
 	if err != nil || len(got.Matches) != 1 || got.Matches[0].Path != "Wolves.md" {
 		t.Errorf("found %+v, %v", got.Matches, err)
 	}
+}
+
+type hangingReader struct{}
+
+func (hangingReader) ReadPluginSource(ctx context.Context, _ domain.Vault, _, _ string) (source.PluginText, error) {
+	<-ctx.Done()
+	return source.PluginText{}, ctx.Err()
+}
+
+func TestNamesDoNotWaitForAHangingOwnerPastOneTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		find := search.NewFindNames(nameIndex{
+			{Path: "/plugin/example/texts/one/one", Title: "Wolves", FileHash: "current"},
+			{Path: "/plugin/example/texts/two/two", Title: "Wolves", FileHash: "current"},
+			{Path: "Wolves.md", Title: "Wolves"},
+		}, &kindsOf{}, func() sourceport.PluginReader { return hangingReader{} })
+		start := time.Now()
+		got, err := find.Execute(t.Context(), domain.Vault{ID: "v"}, "wolves", 5)
+		if err != nil || len(got.Matches) != 1 || time.Since(start) > 2*time.Second {
+			t.Errorf("found %+v after %v, %v", got.Matches, time.Since(start), err)
+		}
+	})
 }

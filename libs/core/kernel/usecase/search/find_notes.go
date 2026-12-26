@@ -68,10 +68,12 @@ func (u *FindNames) ExecuteScoped(ctx context.Context, v domain.Vault, query str
 	}
 	paths := make([]string, 0, len(found))
 	matches := found[:0]
+	reads, cancel := context.WithTimeout(ctx, sourceTimeout)
+	defer cancel()
 	for _, m := range found {
 		if _, ok := source.ParsePluginPath(m.Path); !ok {
 			paths = append(paths, m.Path)
-		} else if visible, err := u.isPluginNameVisible(ctx, v, m); err != nil {
+		} else if visible, err := u.isPluginNameVisible(ctx, reads, v, m); err != nil {
 			return NameResults{}, err
 		} else if !visible {
 			continue
@@ -85,7 +87,7 @@ func (u *FindNames) ExecuteScoped(ctx context.Context, v domain.Vault, query str
 	return NameResults{Matches: matches, TabKinds: kinds}, nil
 }
 
-func (u *FindNames) isPluginNameVisible(ctx context.Context, v domain.Vault, match domain.NameMatch) (bool, error) {
+func (u *FindNames) isPluginNameVisible(ctx, reads context.Context, v domain.Vault, match domain.NameMatch) (bool, error) {
 	if u.pluginReader == nil {
 		return false, nil
 	}
@@ -93,7 +95,7 @@ func (u *FindNames) isPluginNameVisible(ctx context.Context, v domain.Vault, mat
 	if reader == nil {
 		return false, nil
 	}
-	_, err := reader.ReadPluginSource(ctx, v, match.Path, match.FileHash)
+	_, err := reader.ReadPluginSource(reads, v, match.Path, match.FileHash)
 	if err != nil && ctx.Err() == nil {
 		return false, nil
 	}

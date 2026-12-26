@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
@@ -57,4 +58,28 @@ func TestEmbeddingSkipsPluginTextWhenItsOwnerCannotAnswer(t *testing.T) {
 	if _, _, err := extractor.readChunkSource(ctx, chunk); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled read: %v", err)
 	}
+}
+
+type hangingPluginReader struct{ reads *int }
+
+func (r hangingPluginReader) ReadPluginSource(ctx context.Context, _ domain.Vault, _, _ string) (source.PluginText, error) {
+	*r.reads++
+	<-ctx.Done()
+	return source.PluginText{}, ctx.Err()
+}
+
+func TestEmbeddingWaitsForAHangingOwnerOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		reads := 0
+		extractor := extractor{pluginReader: func() sourceport.PluginReader { return hangingPluginReader{reads: &reads} }}
+		for _, item := range []string{"one", "two"} {
+			chunk := domain.SearchResult{Kind: domain.KindPlugin, Path: "/plugin/example/texts/group/" + item, FileHash: "current"}
+			if _, ok, err := extractor.readChunkSource(t.Context(), chunk); err != nil || ok {
+				t.Fatalf("source of a hanging owner: %v, %v", ok, err)
+			}
+		}
+		if reads != 1 {
+			t.Errorf("the hanging owner was read %d times", reads)
+		}
+	})
 }
