@@ -169,9 +169,9 @@ export function useChatArchive(
     catalogue,
     opened,
     append,
-    search: (query: string) =>
+    search: (query: string, signal: AbortSignal) =>
       search
-        ? search(query)
+        ? search(query, signal)
         : Promise.resolve(asFailure({ error: 'unavailable', message: WORDS.chatUnavailable })),
     open,
     readTarget: (

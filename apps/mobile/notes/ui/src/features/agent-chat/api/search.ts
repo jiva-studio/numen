@@ -21,7 +21,15 @@ function readMessages(rows: Awaited<ReturnType<MobileClients['search']['searchTe
 }
 
 export function createChatSearch(search: MobileClients['search'], owner: string): ChatSearch {
-  return async (query) => {
+  return async (query, signal) => {
+    const searchId = crypto.randomUUID()
+    const nameSearchId = crypto.randomUUID()
+    // An aborted fetch does not end the call in the core, so the abort cancels it by its id.
+    const cancel = () => {
+      search.cancelSearch({ searchId }).catch(() => undefined)
+      search.cancelSearch({ searchId: nameSearchId }).catch(() => undefined)
+    }
+    signal.addEventListener('abort', cancel, { once: true })
     const request = {
       query,
       kinds: ['plugin'],
@@ -30,8 +38,8 @@ export function createChatSearch(search: MobileClients['search'], owner: string)
     }
     try {
       const [names, text] = await Promise.all([
-        search.searchNames(request),
-        search.searchText({ ...request, mode: SEARCH_MODE.HYBRID }),
+        search.searchNames({ ...request, searchId: nameSearchId }, { signal }),
+        search.searchText({ ...request, mode: SEARCH_MODE.HYBRID, searchId }, { signal }),
       ])
       if (text.error !== WIRE_ERROR_CODE.UNSPECIFIED)
         return asFailure({ error: 'searchFailed', message: formatErrorCode(text.error) })
@@ -43,6 +51,8 @@ export function createChatSearch(search: MobileClients['search'], owner: string)
       return asValue([...hits, ...readMessages(text.results, owner)])
     } catch (error) {
       return asFailure({ error: 'unavailable', message: formatCallClause(error) })
+    } finally {
+      signal.removeEventListener('abort', cancel)
     }
   }
 }
