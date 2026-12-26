@@ -30,7 +30,6 @@ export const WORDS = {
   openChat: 'Open chat',
   chatUnavailable: 'This chat or message is unavailable.',
   close: 'Close',
-  absent: 'Not downloaded',
   noModels: 'No models available',
   waitingForAnswer: 'Waiting for an answer…',
   noConnection: 'No connection answers the agent',

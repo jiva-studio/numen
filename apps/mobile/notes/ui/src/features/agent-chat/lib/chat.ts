@@ -9,14 +9,8 @@ export interface TurnChange {
   readonly isDeleted?: boolean
 }
 
-/** Notes an agent's answer groups under a name. */
-interface TurnGroup {
-  readonly name: string
-  readonly paths: readonly string[]
-}
-
 /**
- * What the agent answers: plain text, the notes it changed, or notes in groups. `run` names the run of the question
+ * What the agent answers: plain text, or the notes it changed. `run` names the run of the question
  * when it changed notes, which the core can undo; it comes without `changes` when they could not be read.
  */
 export interface Reply {
@@ -24,7 +18,6 @@ export interface Reply {
   readonly isStopped?: true
   readonly failure?: string
   readonly changes?: readonly TurnChange[]
-  readonly groups?: readonly TurnGroup[]
   readonly run?: string
 }
 
