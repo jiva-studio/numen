@@ -72,7 +72,13 @@ export const groupChanges = (
     }
     const started = [row]
     runs.set(change.run, started)
-    items.push({ kind: 'run', key: `run:${change.run}`, run: change.run, rows: started })
+    items.push({
+      kind: 'run',
+      key: `run:${change.run}`,
+      run: change.run,
+      rows: started,
+      isUndone: change.isRunUndone,
+    })
   }
   return items
 }

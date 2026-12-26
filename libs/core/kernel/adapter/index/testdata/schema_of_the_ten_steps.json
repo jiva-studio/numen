@@ -242,7 +242,7 @@
   {
     "kind": "table",
     "name": "history",
-    "body": "CREATE TABLE history (\n    id          INTEGER PRIMARY KEY,\n    vault_id    TEXT    NOT NULL,\n    kind        TEXT    NOT NULL,\n    path        TEXT    NOT NULL,\n    path_before TEXT    NOT NULL,\n    hash_before TEXT    NOT NULL,\n    hash_after  TEXT    NOT NULL,\n    caller      TEXT    NOT NULL,\n    run         TEXT    NOT NULL,\n    time        INTEGER NOT NULL\n)"
+    "body": "CREATE TABLE history (\n    id          INTEGER PRIMARY KEY,\n    vault_id    TEXT    NOT NULL,\n    kind        TEXT    NOT NULL,\n    path        TEXT    NOT NULL,\n    path_before TEXT    NOT NULL,\n    hash_before TEXT    NOT NULL,\n    hash_after  TEXT    NOT NULL,\n    caller      TEXT    NOT NULL,\n    run         TEXT    NOT NULL,\n    time        INTEGER NOT NULL\n, is_run_undone INTEGER NOT NULL DEFAULT 0)"
   },
   {
     "kind": "table",

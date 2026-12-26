@@ -72,6 +72,7 @@ export const createPluginHistory = (client: HistoryClient): HistoryHost => ({
         caller: one.caller,
         callerName: one.callerName,
         run: one.run,
+        isRunUndone: one.isRunUndone,
       })),
     )
   },

@@ -19,6 +19,7 @@ export type HistoryItem =
       readonly key: string
       readonly run: string
       readonly rows: readonly ChangeRow[]
+      readonly isUndone: boolean
     }
 
 /** One choice of a select: a vault by its id, or a source of the filter: `all`, `person`, `agent`,

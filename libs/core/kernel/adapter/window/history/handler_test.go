@@ -186,3 +186,34 @@ func TestListChangesReadsEverySourceOfTheWire(t *testing.T) {
 		t.Errorf("a source past the schema answered %v, want ERROR_CODE_INVALID", answer.Msg.GetError())
 	}
 }
+
+func TestListChangesMarksTheChangesOfAnUndoneRun(t *testing.T) {
+	client, v, writers := openGarden(t)
+	w, err := writers.OpenNoteWriter(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const later = "01JRUNFROST000000000000000"
+	for _, write := range []struct{ run, content string }{
+		{run, "Water every evening.\n"},
+		{later, "Water twice a week.\n"},
+	} {
+		ctx := vaultdomain.WithRun(t.Context(), write.run)
+		if _, err := w.Write(ctx, "Beds/Tomatoes.md", []byte(write.content), domain.FileStat{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := client.UndoRun(t.Context(), connect.NewRequest(&v1.UndoRunRequest{VaultId: string(v.ID), Run: run})); err != nil {
+		t.Fatal(err)
+	}
+
+	answer, err := client.ListChanges(t.Context(), connect.NewRequest(&v1.ListChangesRequest{VaultId: string(v.ID)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range answer.Msg.GetChanges() {
+		if got, want := change.GetIsRunUndone(), change.GetRun() == run; got != want {
+			t.Errorf("the change of run %q is marked undone: %v, want %v", change.GetRun(), got, want)
+		}
+	}
+}

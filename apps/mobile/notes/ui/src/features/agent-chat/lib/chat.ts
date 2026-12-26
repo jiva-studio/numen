@@ -66,12 +66,18 @@ export interface ReplyUndo {
   readonly note?: string
 }
 
+/** What a run changed, and `undo` once it was undone. */
+export type RunReply = Pick<Reply, 'changes' | 'run'> & { readonly undo?: ReplyUndo }
+
+/** What the runs changed, by run. */
+export type RunReplies = ReadonlyMap<string, RunReply>
+
 /** Reads what each of the runs changed in the vault since a time, in milliseconds since the Unix epoch. */
 export type ReadRunReplies = (
   vaultId: string,
   runs: readonly string[],
   since: number,
-) => Promise<ReadonlyMap<string, Pick<Reply, 'changes' | 'run'>>>
+) => Promise<RunReplies>
 
 /** One turn of a chat: the person's message, or the agent's reply. A reply has `undo` once its undo was asked for. */
 export interface ChatTurn extends Reply {

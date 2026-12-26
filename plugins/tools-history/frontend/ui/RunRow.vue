@@ -25,7 +25,9 @@ function onUndo() {
     <td colspan="3">{{ words.agentRun(item.rows.length) }}</td>
     <td class="history-row__undo">
       <span v-if="result" class="history-row__result" role="status">{{ result }}</span>
-      <Button variant="outline" size="small" @click="onUndo">{{ words.undoRun }}</Button>
+      <Button v-if="!item.isUndone" variant="outline" size="small" @click="onUndo">
+        {{ words.undoRun }}
+      </Button>
     </td>
   </tr>
 </template>

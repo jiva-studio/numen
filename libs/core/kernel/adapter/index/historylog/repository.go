@@ -53,6 +53,14 @@ func (r *Repository) ListChanges(ctx context.Context, vaultID domain.VaultID, q 
 	return entries, nil
 }
 
+// MarkRunUndone marks the entries of the run up to and including last as gone over by an undo.
+func (r *Repository) MarkRunUndone(ctx context.Context, vaultID domain.VaultID, run string, last history.EntryID) error {
+	if _, err := r.write.ExecContext(ctx, markRunUndoneSQL, string(vaultID), run, last); err != nil {
+		return fmt.Errorf("mark run %s in %s as undone: %w", run, vaultID, err)
+	}
+	return nil
+}
+
 // FindEntry fails with history.ErrEntryNotFound for an id another vault holds or none does.
 func (r *Repository) FindEntry(ctx context.Context, vaultID domain.VaultID, id history.EntryID) (history.Entry, error) {
 	_, entry, err := scan(r.read.QueryRowContext(ctx, findEntrySQL, string(vaultID), id))
@@ -148,7 +156,7 @@ func scan(s scanner) (history.EntryID, history.Entry, error) {
 		kind  string
 		nanos int64
 	)
-	if err := s.Scan(&id, &kind, &e.Path, &e.PathBefore, &e.HashBefore, &e.HashAfter, &e.Caller, &e.Run, &nanos); err != nil {
+	if err := s.Scan(&id, &kind, &e.Path, &e.PathBefore, &e.HashBefore, &e.HashAfter, &e.Caller, &e.Run, &nanos, &e.IsRunUndone); err != nil {
 		return 0, history.Entry{}, err
 	}
 	e.ID = id

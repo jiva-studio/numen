@@ -2,7 +2,7 @@
 import { HISTORY_SOURCE, type HistoryClient } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { formatError, formatErrorCode } from '@/shared/api/errors'
-import type { Agent, Reply, TurnChange } from '../lib/chat'
+import type { Agent, Reply, RunReplies, RunReply, TurnChange } from '../lib/chat'
 import { WORDS } from '../words'
 
 /** A run of the agent in a vault, and when it started, in milliseconds since the Unix epoch. */
@@ -85,13 +85,16 @@ async function readEntries(
 async function readRunReplies(
   history: Pick<HistoryClient, 'listChanges'>,
   asked: AgentRuns,
-): Promise<ReadonlyMap<string, Pick<Reply, 'changes' | 'run'>>> {
+): Promise<RunReplies> {
   const entries = await readEntries(history, asked)
-  const replies = new Map<string, Pick<Reply, 'changes' | 'run'>>()
+  const replies = new Map<string, RunReply>()
   if (!entries.ok) return replies
   for (const run of asked.runs) {
-    const changes = getChanges(entries.value.filter((entry) => entry.run === run))
-    if (changes.length > 0) replies.set(run, { changes, run })
+    const written = entries.value.filter((entry) => entry.run === run)
+    const changes = getChanges(written)
+    // An undo marks every change the run had by then: an unmarked newest change was written after it.
+    const undo = written[0]?.isRunUndone ? { isOffered: false, note: WORDS.undone } : undefined
+    if (changes.length > 0) replies.set(run, { changes, run, ...(undo ? { undo } : {}) })
   }
   return replies
 }

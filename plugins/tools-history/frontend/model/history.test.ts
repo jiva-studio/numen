@@ -24,6 +24,7 @@ const change = (id: number, fields: Partial<HistoryChange> = {}): HistoryChange 
   caller: '',
   callerName: '',
   run: '',
+  isRunUndone: false,
   ...fields,
 })
 

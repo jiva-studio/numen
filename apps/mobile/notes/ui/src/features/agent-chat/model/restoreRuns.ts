@@ -1,12 +1,6 @@
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import type { Ref } from 'vue'
-import type { Chat, ChatTurn, Reply, ReplyUndo } from '../lib/chat'
-
-/** What the runs changed, by run. */
-export type RunReplies = ReadonlyMap<
-  string,
-  Pick<Reply, 'changes' | 'run'> & { readonly undo?: ReplyUndo }
->
+import type { Chat, ChatTurn, RunReplies } from '../lib/chat'
 
 /** Whether the two hold the same messages with the same text, whatever was read about them since. */
 export function isSameTranscript(a?: readonly ChatTurn[], b?: readonly ChatTurn[]): boolean {

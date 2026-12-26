@@ -29,5 +29,8 @@ var findEntrySQL string
 //go:embed sql/has_change_after.sql
 var hasChangeAfterSQL string
 
+//go:embed sql/mark_run_undone.sql
+var markRunUndoneSQL string
+
 //go:embed sql/remove_before.sql
 var removeBeforeSQL string

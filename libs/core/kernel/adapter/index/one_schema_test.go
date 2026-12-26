@@ -16,9 +16,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
 
-// expectedVersion is the schema version of this build. 10 is what the build before the collapse left,
-// and an index of that build is not readable by this one.
-const expectedVersion = 9
+// expectedVersion is the schema version of this build. The numbering skips 10, which the build before the collapse left,
+// and an index of that build is not read by this one.
+const expectedVersion = 11
 
 type catalogEntry struct{ kind, name, body string }
 
@@ -165,7 +165,7 @@ func TestAnIndexOfTheCurrentBuildIsOpenedAndUsedAsItIs(t *testing.T) {
 func TestAnIndexOfANewerVersionIsRefusedAndLeftUntouched(t *testing.T) {
 	ctx := t.Context()
 
-	for _, version := range []int{expectedVersion + 1, 10, 110} {
+	for _, version := range []int{expectedVersion + 1, 110} {
 		t.Run(fmt.Sprintf("version %d", version), func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "index.db")
 			raw := openRawDB(t, path)

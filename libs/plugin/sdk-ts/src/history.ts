@@ -10,7 +10,8 @@ export type HistorySource = 'all' | 'person' | 'agent' | 'plugin'
 // HistoryChange is one write through the core to a file of a vault. `time` is milliseconds since
 // the Unix epoch. `pathBefore` is where a move or a removal found the file, empty otherwise.
 // `caller` is the id of the plugin that made the change and `callerName` its name, both empty for
-// the person, and `run` the agent run it was made for, empty outside a run.
+// the person, and `run` the agent run it was made for, empty outside a run. `isRunUndone` is set
+// once an undo of that run has gone over the change.
 export interface HistoryChange {
   readonly id: number
   readonly time: number
@@ -20,6 +21,7 @@ export interface HistoryChange {
   readonly caller: string
   readonly callerName: string
   readonly run: string
+  readonly isRunUndone: boolean
 }
 
 // HistoryQuery is which changes of a vault a listing returns, newest first: those older than the
