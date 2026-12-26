@@ -152,11 +152,12 @@ interface Question {
 
 /**
  * Asks the agent and resolves to its reply, or to the line that says why it gave none. `show` receives the
- * reply as it grows.
+ * reply as it grows, and aborting `signal` cancels the task.
  */
 export type Ask = (
   question: Question,
   show: (live: LiveTurn) => void,
+  signal?: AbortSignal,
 ) => Promise<Result<Reply, string>>
 
 const splitChanges = (changes: readonly TurnChange[] = []) => ({

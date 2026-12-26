@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef, type Ref } from 'vue'
+import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import {
   findRunReply,
@@ -69,7 +69,13 @@ export function useChats(options: ChatsOptions) {
     live.value = { chatId, run, turn: waiting }
     shown.value = isCard ? { chatId, run, ...waiting } : null
   }
-  const sender = createTurnSender(options, chats, archive, { start, showTurn, settle })
+  const drop = (run: number): void => {
+    if (isShownOn(run)) shown.value = null
+  }
+  const sender = createTurnSender(options, chats, archive, { start, showTurn, settle, drop })
+  // Each reading of the chat list checks that the chats being answered are still there.
+  if (archive)
+    watch(archive.catalogue.page, () => runInBackground(sender.stopDeletedChats(), reportFailure))
 
   return {
     chats,

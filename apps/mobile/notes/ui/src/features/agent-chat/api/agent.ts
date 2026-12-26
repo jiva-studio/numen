@@ -21,7 +21,6 @@ import { createTaskMeasurements } from './taskMeasurements'
 
 /** The rows of the shell answer the operation; the core uses the connections it detected. */
 const SHELL = 'app'
-
 /** The row field whose values are the models of the agent. */
 const MODELS = 'llm.models'
 const SCREEN_CONTEXT = 'app/screen'
@@ -121,11 +120,12 @@ interface Task {
   readonly request: acp.TaskRequest
   readonly model: AgentModel
   readonly state: TaskState
+  readonly signal: AbortSignal | undefined
 }
 
 async function runTask(
   client: ConnectionCallClient,
-  { request, model, state }: Task,
+  { request, model, state, signal }: Task,
   show: (live: LiveTurn) => void,
 ): Promise<Result<string, ConnectionCallFailure>> {
   const measurements = createTaskMeasurements()
@@ -136,6 +136,7 @@ async function runTask(
       payload: toBinary(acp.TaskRequestSchema, request),
     },
     {
+      signal,
       priority: 'interactive',
       preferred: { connectionId: model.connectionId, options: { model: model.value }, isExclusive: true },
     },
@@ -186,6 +187,7 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
       if (answered.ok) return answered
       return asFailure(await getFailureLine(answered.error, readLimitLine))
     } catch (error) {
+      task.state.isStopped = task.signal?.aborted === true
       show({ step: '', text: '', isRunning: false })
       return asFailure(formatError(error))
     }
@@ -201,7 +203,7 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
         return asFailure(WORDS.undoFailed)
       }
     },
-    ask: async (question, show) => {
+    ask: async (question, show, signal) => {
       const request = acp.createTaskRequest({
         prompt: question.text,
         history: [...(question.earlier ?? [])],
@@ -216,7 +218,7 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
       const runId = request.toolContext[RUN_CONTEXT] ?? ''
       const run = { vaultId: question.vaultId, run: runId, startedAt: getNow() }
       const state = createTaskState()
-      const answered = await answer({ request, model: question.model, state }, show)
+      const answered = await answer({ request, model: question.model, state, signal }, show)
       const change =
         state.changeCalls.size > 0
           ? await readRunReply(clients.history, run, state.hasChanged)
