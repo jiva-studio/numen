@@ -32,7 +32,6 @@ export interface ChatsOptions {
   readonly history?: chathistory.ChatHistoryApi
   readonly searchHistory?: ChatSearch | undefined
   readonly readRunReplies: ReadRunReplies
-  /** Takes back a message that was not sent, with the reason when there is one to tell. */
   readonly onRejected: (text: string, reason?: string) => void
 }
 

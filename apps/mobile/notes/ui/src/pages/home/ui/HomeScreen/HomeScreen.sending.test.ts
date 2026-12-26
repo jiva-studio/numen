@@ -137,7 +137,7 @@ describe('a message sent in a chat', () => {
 })
 
 describe('a saved answer that changed notes', () => {
-  async function openChanged() {
+  async function openAnsweredChat() {
     const history = createRunHistory('notebook')
     const archive = await createArchive(true)
     history.add(RUN, [{ kind: 'write', path: 'Seeds.md' }])
@@ -158,7 +158,7 @@ describe('a saved answer that changed notes', () => {
   }
 
   it('lists the notes of its run and undoes that run', async () => {
-    const chat = await openChanged()
+    const chat = await openAnsweredChat()
 
     expect(chat.home.get('.chat-page').text()).toContain('Seeds')
     await chat.findUndo()?.trigger('click')

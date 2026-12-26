@@ -68,7 +68,6 @@ function addEntry(changes: readonly TurnChange[], entry: HistoryEntry): readonly
   return setChange(others, pathBefore, { path })
 }
 
-/** The entries come newest first, and the changes of a run are listed in the order they were made. */
 const getChanges = (entries: readonly HistoryEntry[]): readonly TurnChange[] =>
   entries.reduceRight<readonly TurnChange[]>(addEntry, [])
 
@@ -83,7 +82,6 @@ async function readEntries(
   }
 }
 
-/** Reads what each of the runs changed. A run that changed nothing, or could not be read, has no entry. */
 async function readRunReplies(
   history: Pick<HistoryClient, 'listChanges'>,
   asked: AgentRuns,
