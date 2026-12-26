@@ -335,3 +335,29 @@ func TestPublicationWorkerWakesForChangesDuringAFailedSend(t *testing.T) {
 		t.Fatalf("worker: %+v", jobs)
 	}
 }
+
+func TestPublicationAcknowledgesOneTurnAtATime(t *testing.T) {
+	q, a := createPublicationQueue(t)
+	finishPublication(t.Context(), t, a, "Visible reply", conversation.Completed, "")
+	next := Start{ChatID: publicationChat, ParentID: publicationAnswer, Text: "Ravens", Agent: "agent",
+		Reference: conversation.Reference{RunID: "00000000-0000-4000-8000-000000000005",
+			QuestionID: "00000000-0000-4000-8000-000000000006", AnswerID: "00000000-0000-4000-8000-000000000007"}}
+	if _, err := a.BeginTurn(t.Context(), next); err != nil {
+		t.Fatal(err)
+	}
+	first := sendPublication(t, q)
+	if len(first.Sources) != 3 || first.Sources[2].ID != publicationAnswer {
+		t.Fatalf("first turn: %+v", first)
+	}
+	_, err := q.publishNext(t.Context(), func(context.Context, publication) error { return context.DeadlineExceeded })
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("second turn: %v", err)
+	}
+	second := sendPublication(t, q)
+	if len(second.Sources) != 1 || second.Sources[0].ID != next.Reference.QuestionID {
+		t.Fatalf("retry after a timeout: %+v", second)
+	}
+	if worked, err := q.publishNext(t.Context(), nil); worked || err != nil {
+		t.Fatalf("published chat retried: worked=%v, error=%v", worked, err)
+	}
+}

@@ -8,6 +8,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
+// readChanges adds the name and at most one turn to a job, which is sent and acknowledged within
+// one publication timeout. The chat keeps its revision as unseen until its last turn is read.
 func readChanges(ctx context.Context, records ports.Records, chat conversation.Chat, job *publication, state *publicationState) error {
 	summary := chat.Summary
 	if summary.Title != state.title {
@@ -16,18 +18,17 @@ func readChanges(ctx context.Context, records ports.Records, chat conversation.C
 		})
 		state.title = summary.Title
 	}
-	for state.nextTurn < len(chat.Turns) {
+	if state.nextTurn < len(chat.Turns) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if err := readPublicationTurn(ctx, records, chat, job, state); err != nil {
 			return err
 		}
-		if state.hasQuestion {
-			break
-		}
 	}
-	state.seenRevision = summary.Revision
+	if state.nextTurn == len(chat.Turns) || state.hasQuestion {
+		state.seenRevision = summary.Revision
+	}
 	return nil
 }
 

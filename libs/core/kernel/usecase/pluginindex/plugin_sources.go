@@ -208,9 +208,6 @@ func publishText(ctx context.Context, u *PluginSources, v domain.Vault, update P
 	if unchanged, err := u.isUnchanged(ctx, v.ID, path, update.Hash, recipe); err != nil {
 		return err
 	} else if unchanged {
-		if _, err := u.ReadPluginSource(ctx, v, path, update.Hash); err != nil {
-			return err
-		}
 		return u.commit(ctx, v.ID, update, func() error { return u.verifySource(ctx, v.ID, path, update.Hash) })
 	}
 	text, err := u.read(ctx, v, key, update.Generation, update.Hash)
