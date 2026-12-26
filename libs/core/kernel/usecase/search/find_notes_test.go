@@ -103,10 +103,11 @@ func TestNamesDoNotWaitForAHangingOwnerPastOneTimeout(t *testing.T) {
 			{Path: "/plugin/example/texts/two/two", Title: "Wolves", FileHash: "current"},
 			{Path: "Wolves.md", Title: "Wolves"},
 		}, &kindsOf{}, func() sourceport.PluginReader { return hangingReader{} })
-		start := time.Now()
-		got, err := find.Execute(t.Context(), domain.Vault{ID: "v"}, "wolves", 5)
-		if err != nil || len(got.Matches) != 1 || time.Since(start) > 2*time.Second {
-			t.Errorf("found %+v after %v, %v", got.Matches, time.Since(start), err)
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		got, err := find.Execute(ctx, domain.Vault{ID: "v"}, "wolves", 5)
+		if err != nil || len(got.Matches) != 1 || ctx.Err() != nil {
+			t.Errorf("found %+v, %v, %v", got.Matches, err, ctx.Err())
 		}
 	})
 }

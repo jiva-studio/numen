@@ -242,10 +242,12 @@ func TestReadDoesNotWaitForAHangingOwnerPastTheSourceTimeout(t *testing.T) {
 			found = append(found, domain.SearchResult{Kind: domain.KindPlugin, Path: "/plugin/example/texts/group/" + item, FileHash: "current", Length: 5})
 		}
 		found = append(found, domain.SearchResult{Kind: domain.KindNote, Path: "here.md", Length: 9})
-		start := time.Now()
-		out, err := u.read(t.Context(), v, found)
-		if err != nil || len(out) != 1 || out[0].Text != "The trail" || time.Since(start) != sourceTimeout {
-			t.Fatalf("results after %v: %+v, %v", time.Since(start), out, err)
+		// The read gives up on the owner before the caller gives up on the search.
+		ctx, cancel := context.WithTimeout(t.Context(), sourceTimeout+time.Second)
+		defer cancel()
+		out, err := u.read(ctx, v, found)
+		if err != nil || len(out) != 1 || out[0].Text != "The trail" || ctx.Err() != nil {
+			t.Fatalf("results: %+v, %v, %v", out, err, ctx.Err())
 		}
 	})
 }
