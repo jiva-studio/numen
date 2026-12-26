@@ -112,7 +112,7 @@ func TestSearchDoesNotRetryAnExplicitOrDeniedScope(t *testing.T) {
 	}
 }
 
-func TestSearchOfTheCurrentChatSaysWhyItHasNoEarlierMessages(t *testing.T) {
+func TestSearchOfTheCurrentChatReturnsTheReasonItFailed(t *testing.T) {
 	for err, want := range map[error]string{
 		host.ErrRunUnpublished:     "the current conversation is not indexed yet",
 		host.ErrCollectionDisabled: "Index chats is off",

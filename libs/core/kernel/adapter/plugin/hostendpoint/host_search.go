@@ -280,8 +280,6 @@ func (e *searchTextEndpoint) searchText(ctx context.Context, call searchCall, qu
 	return found, nil
 }
 
-// getBoundaryError keeps the errors that say why the selected group has no boundary, and rejects the
-// filter for every other one.
 func getBoundaryError(err error) error {
 	if errors.Is(err, sourcedomain.ErrRunUnpublished) || errors.Is(err, sourcedomain.ErrCollectionDisabled) {
 		return err

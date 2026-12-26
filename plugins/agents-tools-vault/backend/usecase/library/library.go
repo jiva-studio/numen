@@ -99,14 +99,13 @@ func (u *UseCase) Search(ctx context.Context, in Query) ([]Match, error) {
 	return getMatches(found, titles)
 }
 
-// getSearchError tells the agent why the current conversation cannot be searched and what to do.
 func getSearchError(err error) error {
 	switch {
 	case errors.Is(err, host.ErrRunUnpublished):
 		return fmt.Errorf("the current conversation is not indexed yet: search it again later, "+
 			"or search without includeCurrentChat: %w", err)
 	case errors.Is(err, host.ErrCollectionDisabled):
-		return fmt.Errorf("Index chats is off, so the current conversation cannot be searched: "+
+		return fmt.Errorf("the current conversation cannot be searched while Index chats is off: "+
 			"search without includeCurrentChat: %w", err)
 	}
 	return fmt.Errorf("search the library: %w", err)

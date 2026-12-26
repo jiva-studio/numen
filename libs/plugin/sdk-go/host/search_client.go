@@ -98,7 +98,6 @@ func readSearchError(code v1.ErrorCode) error {
 	}
 }
 
-// readTextSearchError reads the codes a text search uses in a sense of its own.
 func readTextSearchError(code v1.ErrorCode) error {
 	if code == v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 		return ErrRunUnpublished
