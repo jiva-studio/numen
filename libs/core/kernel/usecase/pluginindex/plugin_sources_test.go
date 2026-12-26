@@ -6,8 +6,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 
@@ -236,35 +239,65 @@ func TestPublicationBoundaryFollowsTheLatestSourceOfOneGroup(t *testing.T) {
 	}
 }
 
-func TestRemovingPluginsDropsTheirSourcesFromEveryVault(t *testing.T) {
+type listedVaults = []domain.Vault
+
+type installedPlugins map[string]bool
+
+func (l installedPlugins) ListPlugins() []manifest.DiscoveredPlugin {
+	var out []manifest.DiscoveredPlugin
+	for id := range l {
+		out = append(out, manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: id}})
+	}
+	return out
+}
+
+func (l installedPlugins) IsPluginEnabled(id string) bool { return l[id] }
+
+func TestSourcesOfADisabledOrRemovedPluginLeaveEveryVault(t *testing.T) {
 	db := openIndex(t)
-	vaults := []domain.Vault{{ID: "writing"}, {ID: "reading"}}
+	vaults := listedVaults{{ID: "writing"}, {ID: "reading"}}
 	reader := &pluginSourceReader{text: source.PluginText{Title: "Field notes", Text: "Wolves follow the trail"}}
 	sources := pluginindex.NewPluginSources(db.Chunks().Sources(), reader.Read, testsupport.GetMachine(), func() chunking.CutNotes {
 		return chunking.NewCutNotes(0)
 	}, nil)
-	removed := source.PluginKey{Owner: "md.numen.removed", Collection: "texts", GroupID: "one", SourceID: "message"}
-	kept := removed
-	kept.Owner = "md.numen.kept"
 	for _, v := range vaults {
 		if err := db.Vaults().Repository().Register(t.Context(), v.ID); err != nil {
 			t.Fatal(err)
 		}
-		publishPluginExample(t, sources, v, removed, reader.text)
-		publishPluginExample(t, sources, v, kept, reader.text)
+		for _, owner := range []string{"md.numen.on", "md.numen.off", "md.numen.gone"} {
+			key := source.PluginKey{Owner: owner, Collection: "texts", GroupID: "one", SourceID: "message"}
+			publishPluginExample(t, sources, v, key, reader.text)
+		}
 	}
-	if err := sources.RemoveOwners(t.Context(), vaults, func(owner string) bool { return owner == removed.Owner }); err != nil {
+	removal := pluginindex.NewRemoval(func() (*pluginindex.PluginSources, []domain.Vault, error) {
+		return sources, vaults, nil
+	})
+	installed := installedPlugins{"md.numen.on": true, "md.numen.off": false}
+	removal.RemoveAbsent(t.Context(), installed, true, func(err error) { t.Fatal(err) })
+	removal.RemoveAbsent(t.Context(), installedPlugins{}, false, func(err error) { t.Fatal(err) })
+	checkIndexedOwners(t, db, vaults, "md.numen.gone", "md.numen.off", "md.numen.on")
+	removal.RemoveAbsent(t.Context(), installed, false, func(err error) { t.Fatal(err) })
+	checkIndexedOwners(t, db, vaults, "md.numen.on")
+	if err := removal.RemovePluginSources(t.Context(), "md.numen.on"); err != nil {
 		t.Fatal(err)
 	}
+	checkIndexedOwners(t, db, vaults)
+}
+
+func checkIndexedOwners(t *testing.T, db *index.DB, vaults listedVaults, want ...string) {
+	t.Helper()
 	for _, v := range vaults {
-		found, err := db.Chunks().Sources().GetFileStats(t.Context(), v.ID, domain.KindPlugin)
-		if err != nil || len(found) != 2 {
-			t.Fatalf("sources of %s: %+v, %v", v.ID, found, err)
+		files, err := db.Chunks().Sources().GetFileStats(t.Context(), v.ID, domain.KindPlugin)
+		if err != nil {
+			t.Fatal(err)
 		}
-		for _, file := range found {
-			if key, _ := source.ParsePluginPath(file.Path); key.Owner != kept.Owner {
-				t.Errorf("kept %s", file.Path)
-			}
+		var owners []string
+		for _, file := range files {
+			key, _ := source.ParsePluginPath(file.Path)
+			owners = append(owners, key.Owner)
+		}
+		if slices.Sort(owners); !slices.Equal(slices.Compact(owners), want) {
+			t.Errorf("owners indexed in %s: %v, want %v", v.ID, owners, want)
 		}
 	}
 }

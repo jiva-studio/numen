@@ -199,7 +199,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			Values: management.Settings, Stopper: management.Teardown, Failures: roles.Failures, Listeners: management.Listeners, Push: management.Config,
 			Health:  roles.Health,
 			Keeper:  management.Keeper,
-			Sources: pluginIndex{lender: lender},
+			Sources: createSourceRemoval(lender),
 		}).Execute,
 		views: pluginViews{
 			Types: types, Operations: types,

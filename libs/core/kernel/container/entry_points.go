@@ -66,11 +66,7 @@ func connectWindow(
 	}
 	install.Endpoints.lender.Update(func(l *hostendpoint.Lent) { l.VaultList = access.Vaults })
 	vaultwiring.SetPluginTexts(install.Endpoints.lender, vaultDeps.TextVersions)
-	if !install.SafeMode {
-		if err := (pluginIndex{lender: install.Endpoints.lender}).removeAbsent(ctx, exec.Runtime.Listing); err != nil {
-			report(err)
-		}
-	}
+	hostendpoint.RemoveAbsentSources(ctx, createSourceRemoval(install.Endpoints.lender), exec.Runtime.Listing, install.SafeMode, report)
 	windowwiring.ShareEditorWindow(startup.DB, opened, access.ShowTab, install.Endpoints.lender, vaultDeps)
 	exec.Watch.KeepAll(ctx)
 	return opened.Installation, nil

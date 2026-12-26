@@ -6,8 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"maps"
-	"slices"
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
@@ -153,28 +151,6 @@ func (u *PluginSources) RemoveOwner(ctx context.Context, v domain.Vault, owner s
 		}
 	}
 	return u.removeUnder(ctx, v.ID, prefix)
-}
-
-// RemoveOwners removes, from every vault given, the sources of each plugin that isRemoved names.
-func (u *PluginSources) RemoveOwners(ctx context.Context, vaults []domain.Vault, isRemoved func(owner string) bool) error {
-	for _, v := range vaults {
-		files, err := u.index.GetSourcesUnder(ctx, v.ID, "/plugin")
-		if err != nil {
-			return err
-		}
-		owners := make(map[string]bool)
-		for _, file := range files {
-			if key, ok := source.ParsePluginPath(file.Path); ok && isRemoved(key.Owner) {
-				owners[key.Owner] = true
-			}
-		}
-		for _, owner := range slices.Sorted(maps.Keys(owners)) {
-			if err := u.RemoveOwner(ctx, v, owner); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 // Publish reads and cuts a complete source outside the write lock.
