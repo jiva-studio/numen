@@ -28,8 +28,6 @@ func (p pluginIndex) RemovePluginSources(ctx context.Context, pluginID string) e
 	return errors.Join(failures...)
 }
 
-// removeAbsent removes what plugins that are disabled or not installed published. A host that
-// lists no plugin removes nothing.
 func (p pluginIndex) removeAbsent(ctx context.Context, plugins installedPlugins) error {
 	installed := plugins.ListPlugins()
 	if len(installed) == 0 {
