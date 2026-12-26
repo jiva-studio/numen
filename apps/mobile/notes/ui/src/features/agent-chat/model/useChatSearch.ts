@@ -4,21 +4,19 @@ import { reportFailure, runInBackground } from '@numen/ui'
 import { getHitRows, type ChatHit } from '../lib/chatList'
 import type { useChatArchive } from './useChatArchive'
 
-export function useChatSearch(props: {
-  readonly archive?: ReturnType<typeof useChatArchive>
-}) {
+export function useChatSearch(props: { readonly archive: ReturnType<typeof useChatArchive> }) {
   const query = ref('')
   const hits = shallowRef<readonly ChatHit[]>([])
   const error = ref('')
   const pending = ref(false)
   const term = computed(() => query.value.trim())
 
-  const revision = computed(() => props.archive?.catalogue.page.value?.revision)
+  const revision = computed(() => props.archive.catalogue.page.value?.revision)
   watch([term, revision, () => props.archive], ([text, , archive], _, onCleanup) => {
     error.value = ''
     hits.value = []
     pending.value = false
-    if (!text || !archive) return
+    if (!text) return
     pending.value = true
     let isCurrent = true
     const handle = browserTimer.start(() => {

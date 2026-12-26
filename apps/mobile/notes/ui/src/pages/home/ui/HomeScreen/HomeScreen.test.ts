@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf'
 import { acp } from '@numen/plugin-sdk/contracts'
+import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { Timer } from '@numen/mobile-ui'
 import { createCoreTransport } from '@numen/core-client/testing'
@@ -19,7 +20,6 @@ import { createRunHistory, type HistoryWrite } from '@/shared/testing/runHistory
 import { createVaultStream } from '@/shared/testing/vaultStream'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
 import {
-  CHATS,
   COMPUTE_LIMIT,
   EMPTY_VAULTS,
   SUBSCRIPTION_NEEDED,
@@ -44,7 +44,7 @@ const NO_KEYBOARD = { getInset: () => 0, watch: () => () => undefined }
 
 type Question = Parameters<Agent['ask']>[0]
 
-const createListeningAgent = (asked: Question[]): Agent => ({
+const createListeningAgent = (asked: Question[]): typeof agent => ({
   ...agent,
   ask: (question, show) => {
     asked.push(question)
@@ -64,10 +64,14 @@ async function mountHome(
       vault: phone.getVault(),
       notes: phone.notes,
       files: phone.files,
-      menu: { vaults: phone.vaults, health: phone.health, usage: phone.usage, subscription: phone.subscription },
+      menu: {
+        vaults: phone.vaults,
+        health: phone.health,
+        usage: phone.usage,
+        subscription: phone.subscription,
+      },
       identity: phone.identity,
       watchVault: phone.watch,
-      chats: CHATS,
       agent,
       device: { timer, keyboard: NO_KEYBOARD, storage },
       ...props,
@@ -519,7 +523,12 @@ describe('the home screen', () => {
   it('shows the used allowance in the sheet of vaults and opens the subscription from it', async () => {
     const phone = createStoryPhone()
     const usage = createStoryUsage(() => ({ percent: 90, resetsAt: '2027-01-13T12:00:00Z' }))
-    const menu = { vaults: phone.vaults, health: phone.health, usage: usage.api, subscription: phone.subscription }
+    const menu = {
+      vaults: phone.vaults,
+      health: phone.health,
+      usage: usage.api,
+      subscription: phone.subscription,
+    }
     const home = await mountHome({ menu }, phone)
     expect(usage.countReads()).toBe(0)
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
@@ -751,7 +760,9 @@ describe('the home screen', () => {
         return phone.vaults.openVault(id)
       },
     }
-    const home = await mountHome({ menu: { vaults, health: phone.health, usage: phone.usage, subscription: phone.subscription } })
+    const home = await mountHome({
+      menu: { vaults, health: phone.health, usage: phone.usage, subscription: phone.subscription },
+    })
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
     const family = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
       (button) => button.textContent?.includes('Family'),
@@ -784,7 +795,9 @@ describe('what does not work, at the head of the vault list', () => {
     ...document.querySelectorAll<HTMLElement>('[role="dialog"] [data-testid="problem"]'),
   ]
   const readRows = () =>
-    listRows().map((row) => [...row.querySelectorAll('span > span')].map((line) => line.textContent))
+    listRows().map((row) =>
+      [...row.querySelectorAll('span > span')].map((line) => line.textContent),
+    )
 
   it('shows what a plugin says in a row that opens nothing', async () => {
     await openVaults({})
@@ -982,7 +995,10 @@ function createAgentOfTheCore(
   return {
     tasks,
     undos,
-    agent: createAgentApi(createAgentClients(transport), () => Promise.resolve(undefined)),
+    agent: {
+      ...createAgentApi(createAgentClients(transport), () => Promise.resolve(undefined)),
+      createChatHistory: () => chathistorytest.createMemoryArchive(),
+    },
   }
 }
 
@@ -1100,9 +1116,8 @@ describe('the undo of an agent run on the home screen', () => {
     }))
     const home = await mountHome({ message: 'Add tomato seeds', agent: core.agent })
     await sendFromTheViews(home)
-    await home.setProps({ message: 'Add beans' })
-    await sendFromTheViews(home)
     await tap(home, '.home-foot [role="status"] button')
+    await sendText(home, 'Add beans')
 
     await findUndoInChat(home)?.trigger('click')
     await flushPromises()
@@ -1149,7 +1164,7 @@ describe('the undo of an agent run on the home screen', () => {
   })
 
   it('opens the note of a link in the card', async () => {
-    const linking: Agent = {
+    const linking: typeof agent = {
       ...agent,
       ask: () => Promise.resolve(asValue({ text: 'See [[Atlas decisions]]' })),
     }
@@ -1164,7 +1179,7 @@ describe('the undo of an agent run on the home screen', () => {
   })
 
   it('names Numen over the text that arrives while no step runs', async () => {
-    const writing: Agent = {
+    const writing: typeof agent = {
       ...agent,
       ask: (_question, show) => {
         show({ step: '', text: 'Peas go', isRunning: true })
@@ -1311,7 +1326,9 @@ describe('the screen sent to the agent with a message', () => {
     await tap(home, '[data-testid="back"]')
     await tap(home, '[data-testid="back"]')
     await tap(home, 'button[aria-label="Chats"]')
-    await tap(home, '.chats-view__row')
+    const rows = home.findAll('.chats-view__row')
+    await rows.find((row) => row.text().includes('What is this about?'))?.trigger('click')
+    await flushPromises()
 
     await sendText(home, 'And add a title')
 
@@ -1367,7 +1384,7 @@ describe('the open note the agent works on', () => {
   /** An agent that adds a line to the note as the core holds it; `read` is the text it found at each message. */
   function createWritingAgent(phone: ReturnType<typeof createStoryPhone>) {
     const read: string[] = []
-    const writing: Agent = {
+    const writing: typeof agent = {
       ...agent,
       ask: async () => {
         const { body } = await phone.clients.notes.readNote({ path: SHAKSHUKA })

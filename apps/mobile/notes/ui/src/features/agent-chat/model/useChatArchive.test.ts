@@ -61,7 +61,6 @@ function createTalk(
   const rejected: (string | undefined)[][] = []
   const talk = useChats({
     history,
-    initial: [],
     ask,
     undo: () => Promise.resolve(asValue({ undone: [], kept: [] })),
     readRunReplies: () => Promise.resolve(new Map()),

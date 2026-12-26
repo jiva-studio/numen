@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { asValue } from '@numen/result'
+import { browserClock } from '@numen/ui'
+import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
+import { useChats } from '@/features/agent-chat'
 import HomeViews from './HomeViews.vue'
 
 const CHATS = [{ id: 'march', title: 'March', when: 'Now', turns: [] }]
@@ -12,7 +16,19 @@ const NOTES = {
   downloading: '',
   newTitle: '',
 }
-const PROPS = { notes: NOTES, chats: { rows: CHATS } }
+const { archive } = useChats({
+  history: chathistorytest.createMemoryArchive(),
+  ask: () => Promise.resolve(asValue({ text: '' })),
+  undo: () => Promise.resolve(asValue({ undone: [], kept: [] })),
+  readRunReplies: () => Promise.resolve(new Map()),
+  onRejected: () => undefined,
+  getModel: () =>
+    Promise.resolve(asValue({ connectionId: 'numen', value: 'local', title: 'Local' })),
+  now: 'Now',
+  vaultId: 'garden',
+  clock: browserClock,
+})
+const PROPS = { notes: NOTES, chats: { rows: CHATS, archive } }
 
 describe('the views of a vault', () => {
   it('draw the plex, the notes and the chats, one in force, and pass on a chat opened', async () => {

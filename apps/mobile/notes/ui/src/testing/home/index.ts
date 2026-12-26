@@ -18,7 +18,12 @@ import { createStoryCore, type StoryTrouble } from './fixtures/core'
 import { VAULTS, type StoryVault } from './fixtures/vaults'
 
 export { CHATS, agent } from './fixtures/chats'
-export { COMPUTE_LIMIT, SUBSCRIPTION_NEEDED, SYNC_FAILURE, type StoryTrouble } from './fixtures/core'
+export {
+  COMPUTE_LIMIT,
+  SUBSCRIPTION_NEEDED,
+  SYNC_FAILURE,
+  type StoryTrouble,
+} from './fixtures/core'
 export { HEARD, useListeningStandIn } from './fixtures/listening'
 export { startPlex } from './fixtures/plex'
 export { focusInPlex, getButton, openNote, openView, sendMessage } from './fixtures/steps'

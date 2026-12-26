@@ -2,7 +2,7 @@
 import type { Ref } from 'vue'
 import type { Result } from '@numen/result'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
-import { updateChat, type Chat, type ChatTurn, type Reply } from '../lib/chat'
+import { addTurn, type Chat, type ChatTurn, type Reply } from '../lib/chat'
 import { getDisplayedReply, getReplyTurn, withSaveError } from './replyTurn'
 import type { createAnswerTasks } from './createAnswerTasks'
 import type { AnswerDisplay, ChatsOptions } from './sendTurn'
@@ -15,54 +15,44 @@ interface Ending {
   readonly run: number
   readonly answered: Result<Reply, string>
   readonly saved: Result<undefined, chathistory.HistoryError> | undefined
-  readonly writer: { readonly answerId: string; getText(): string } | undefined
+  readonly writer: { readonly answerId: string; getText(): string }
 }
 
 export function createTurnEnd(
   options: Pick<ChatsOptions, 'now' | 'onRejected'>,
   chats: Ref<readonly Chat[]>,
-  archive: ReturnType<typeof useChatArchive> | undefined,
+  archive: ReturnType<typeof useChatArchive>,
   context: { answer: AnswerDisplay; tasks: ReturnType<typeof createAnswerTasks> },
 ) {
   const { answer, tasks } = context
 
   const saveTurn = (chatId: string, text: string, turn: ChatTurn): void => {
-    const updated = updateChat(chats.value, options.now, { chatId, text, turn })
-    if (!archive) {
-      chats.value = updated
-      return
-    }
-    const chat = updated.find((entry) => entry.id === chatId)
-    if (chat) archive.append(chat)
+    const chat = chats.value.find((entry) => entry.id === chatId)
+    archive.append(addTurn(chat, options.now, { chatId, text, turn }))
   }
 
-  /** Whether the chat takes a new turn on the screen: a saved one only while its latest messages are shown. */
+  /** Whether the chat takes a new turn on the screen: only while its latest messages are shown. */
   const isAtEnd = (chatId: string): boolean => {
-    const page = archive?.opened.value
-    return !archive || (page?.chatId === chatId && !page.hasLater)
+    const page = archive.opened.value
+    return page?.chatId === chatId && !page.hasLater
   }
 
   async function finish({ chatId, text, run, answered, saved, writer }: Ending): Promise<void> {
-    const shown = getDisplayedReply(answered, writer?.getText())
+    const shown = getDisplayedReply(answered, writer.getText())
     const reply = shown.ok ? shown.value : { text: shown.error, failure: shown.error }
     const result = withSaveError(reply, saved)
     if (isAtEnd(chatId)) {
-      saveTurn(chatId, text, getReplyTurn(result, writer?.answerId, saved))
+      saveTurn(chatId, text, getReplyTurn(result, writer.answerId, saved))
     }
     answer.settle(chatId, run, result)
     tasks.release(chatId, run)
-    if (archive && saved?.ok) await archive.catalogue.load()
+    if (saved?.ok) await archive.catalogue.load()
   }
 
-  /** A message of a saved chat goes back to the person; without a history the chat keeps it with the reason. */
+  /** A message that was not sent goes back to the person. */
   function reject(chatId: string, text: string, run: number, message: string): void {
-    if (archive) {
-      answer.drop(run)
-      options.onRejected(text, message)
-    } else {
-      saveTurn(chatId, text, { text: message, failure: message, isMine: false })
-      answer.settle(chatId, run, { text: message })
-    }
+    answer.drop(run)
+    options.onRejected(text, message)
     tasks.release(chatId, run)
   }
 

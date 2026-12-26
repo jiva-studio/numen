@@ -37,20 +37,18 @@ interface Live {
 }
 
 /**
- * An archived question is reserved before dispatch. The answer card and the chat share its run.
- * Each new question outside a saved chat starts its own conversation.
+ * A question is reserved in the history before dispatch. The answer card and the chat share its run.
+ * Each new question outside a chat starts its own conversation.
  */
 export function useChats(options: ChatsOptions) {
-  const chats = ref<readonly Chat[]>(options.initial)
+  const chats = ref<readonly Chat[]>([])
   // The history of the core keeps the notes a run changed, not that the run was undone.
   const undone = new Map<string, ReplyUndo>()
-  const archive = options.history
-    ? useChatArchive(options.history, chats, {
-        search: options.searchHistory,
-        readRunReplies: async (vaultRuns, since) =>
-          addUndone(await options.readRunReplies(options.vaultId, vaultRuns, since), undone),
-      })
-    : undefined
+  const archive = useChatArchive(options.history, chats, {
+    search: options.searchHistory,
+    readRunReplies: async (vaultRuns, since) =>
+      addUndone(await options.readRunReplies(options.vaultId, vaultRuns, since), undone),
+  })
   const live = shallowRef<Live | null>(null)
   const shown = shallowRef<ShownAnswer | null>(null)
   const isShownOn = (run: number): boolean => shown.value !== null && shown.value.run === run
@@ -84,8 +82,7 @@ export function useChats(options: ChatsOptions) {
   }
   const sender = createTurnSender(options, chats, archive, { start, showTurn, settle, drop })
   // Each reading of the chat list checks that the chats being answered are still there.
-  if (archive)
-    watch(archive.catalogue.page, () => runInBackground(sender.stopDeletedChats(), reportFailure))
+  watch(archive.catalogue.page, () => runInBackground(sender.stopDeletedChats(), reportFailure))
 
   return {
     chats,
@@ -99,7 +96,6 @@ export function useChats(options: ChatsOptions) {
     },
     undo: (run: string): void =>
       runInBackground(undoReply(chats, run, { ...options, undone }), reportFailure),
-    remember: sender.remember,
   }
 }
 
