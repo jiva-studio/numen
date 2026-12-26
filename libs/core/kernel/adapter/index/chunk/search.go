@@ -86,13 +86,10 @@ func (q *Search) findResults(ctx context.Context, vaultID domain.VaultID, query 
 	return found, err
 }
 
-// readResults reads the files and the plugin passages of a search by separate statements: the
-// limit counts the files, every matching plugin passage is read for the candidates to group, and
-// a vault with no plugin source runs no statement for them.
 func (q *Search) readResults(ctx context.Context, vault int64, expression string, query source.LexicalQuery, search resultStatements) ([]domain.SearchResult, error) {
 	composed, decomposed := norm.NFC.String(query.PathPrefix), norm.NFD.String(query.PathPrefix)
 	readKinds := func(kinds []domain.SourceKind, limit int) ([]rankedResult, error) {
-		return q.readRanked(ctx, search.hasWordScore, search.kinds, expression, vault, formatKinds(kinds), limit,
+		return q.queryRankedResults(ctx, search.hasWordScore, search.kinds, expression, vault, formatKinds(kinds), limit,
 			composed, decomposed, query.PluginPrefix, query.ExcludePrefix)
 	}
 	var found []rankedResult
@@ -100,7 +97,7 @@ func (q *Search) readResults(ctx context.Context, vault int64, expression string
 	files := slices.DeleteFunc(slices.Clone(query.Kinds), func(kind domain.SourceKind) bool { return kind == domain.KindPlugin })
 	switch {
 	case len(query.Kinds) == 0:
-		found, err = q.readRanked(ctx, search.hasWordScore, search.all, expression, vault, query.Limit, composed, decomposed)
+		found, err = q.queryRankedResults(ctx, search.hasWordScore, search.all, expression, vault, query.Limit, composed, decomposed)
 	case len(files) > 0:
 		found, err = readKinds(files, query.Limit)
 	}
@@ -136,7 +133,7 @@ type rankedResult struct {
 	score  float64
 }
 
-func (q *Search) readRanked(ctx context.Context, hasWordScore bool, statement string, args ...any) (_ []rankedResult, err error) {
+func (q *Search) queryRankedResults(ctx context.Context, hasWordScore bool, statement string, args ...any) (_ []rankedResult, err error) {
 	rows, err := q.db.QueryContext(ctx, statement, args...)
 	if err != nil {
 		return nil, err
@@ -200,9 +197,6 @@ func (q *Search) hasOtherCoarseRecipe(ctx context.Context, recipe string) bool {
 	return err == nil && currentRecipe != "" && currentRecipe != recipe
 }
 
-// findNearestWithPrefix compares the files and the plugin sources of a search separately, each
-// within its own limit: the files by the nearest-neighbour index where the search names all of
-// them, the plugin sources within their range of paths.
 func (q *Search) findNearestWithPrefix(ctx context.Context, vault int64, scope source.CoarseQuery) ([]int64, error) {
 	if scope.PathPrefix == "" && scope.PluginPrefix == "" && len(scope.Kinds) == 0 {
 		return q.findNearestByBits(ctx, vault, scope.Vector, scope.Limit)
