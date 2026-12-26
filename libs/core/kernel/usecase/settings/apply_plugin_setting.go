@@ -2,9 +2,15 @@ package settings
 
 import (
 	"context"
+	"errors"
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
+
+// PluginSourceRemover removes the sources a plugin has published to the index of every vault.
+type PluginSourceRemover interface {
+	RemovePluginSources(ctx context.Context, pluginID string) error
+}
 
 type PluginHealth interface {
 	RemovePlugin(pluginID string)
@@ -13,7 +19,7 @@ type PluginHealth interface {
 // ApplyPluginSetting makes a plugin follow a setting that changed: it stores the value in memory,
 // stops the plugin when its dependencies are others, and syncs its listeners and sends it its
 // configuration. A listener that cannot be bound puts the previous value back. A plugin switched off
-// loses its health items. A plugin that asks to be kept is kept, and one that no longer asks is released.
+// loses its health items and its indexed sources. A plugin that asks to be kept is kept, and one that no longer asks is released.
 type ApplyPluginSetting struct {
 	values    PluginSettingValues
 	stopper   PluginStopper
@@ -22,6 +28,7 @@ type ApplyPluginSetting struct {
 	push      PluginConfigPush
 	health    PluginHealth
 	keeper    PluginKeeper
+	sources   PluginSourceRemover
 }
 
 // ApplyPluginSettingDeps is what ApplyPluginSetting is made of.
@@ -33,13 +40,14 @@ type ApplyPluginSettingDeps struct {
 	Push      PluginConfigPush
 	Health    PluginHealth
 	Keeper    PluginKeeper
+	Sources   PluginSourceRemover
 }
 
 // NewApplyPluginSetting makes the use case.
 func NewApplyPluginSetting(deps ApplyPluginSettingDeps) *ApplyPluginSetting {
 	return &ApplyPluginSetting{
 		values: deps.Values, stopper: deps.Stopper, failures: deps.Failures, listeners: deps.Listeners, push: deps.Push,
-		health: deps.Health, keeper: deps.Keeper,
+		health: deps.Health, keeper: deps.Keeper, sources: deps.Sources,
 	}
 }
 
@@ -78,7 +86,7 @@ func (u *ApplyPluginSetting) applyEnabledFlag(ctx context.Context, pluginID stri
 	var stopErr error
 	if !enabled {
 		u.dropKept(ctx, pluginID)
-		stopErr = u.stopper.StopPlugin(ctx, pluginID)
+		stopErr = errors.Join(u.stopper.StopPlugin(ctx, pluginID), u.removeSources(ctx, pluginID))
 		u.health.RemovePlugin(pluginID)
 	} else {
 		u.values.FillGeneratedSettings()
@@ -89,6 +97,13 @@ func (u *ApplyPluginSetting) applyEnabledFlag(ctx context.Context, pluginID stri
 		u.keeper.Keep(ctx, pluginID)
 	}
 	return stopErr
+}
+
+func (u *ApplyPluginSetting) removeSources(ctx context.Context, pluginID string) error {
+	if u.sources == nil {
+		return nil
+	}
+	return u.sources.RemovePluginSources(ctx, pluginID)
 }
 
 func (u *ApplyPluginSetting) dropKept(ctx context.Context, pluginID string) {

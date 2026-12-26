@@ -283,7 +283,7 @@ func (k keeper) Release(context.Context, string) {
 
 func newKeepingApplier(r *pluginRuntime) *settings.ApplyPluginSetting {
 	return settings.NewApplyPluginSetting(settings.ApplyPluginSettingDeps{
-		Values: r, Stopper: r, Failures: r, Listeners: r, Push: r, Health: r.health, Keeper: keeper{runtime: r},
+		Values: r, Stopper: r, Failures: r, Listeners: r, Push: r, Health: r.health, Keeper: keeper{runtime: r}, Sources: r,
 	})
 }
 
@@ -294,7 +294,7 @@ func TestDisablingAPluginDropsItFromTheKeeperFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{"replace enabled", "drop", "stop", "clear failure", "refresh listeners", "notify"}
+	want := []string{"replace enabled", "drop", "stop", "remove sources", "clear failure", "refresh listeners", "notify"}
 	if !slices.Equal(runtime.events, want) {
 		t.Errorf("events = %v, want %v", runtime.events, want)
 	}
