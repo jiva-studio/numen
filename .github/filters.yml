@@ -249,6 +249,9 @@ mobile:
   - plugins/views-plex-graph/manifest.json
   - plugins/views-plex-graph/go.mod
   - plugins/views-plex-graph/backend/**
+  - plugins/notes/*.go
+  - plugins/notes/manifest.json
+  - plugins/notes/go.mod
   - plugins/tools-taxonomy/*.go
   - plugins/tools-taxonomy/manifest.json
   - plugins/tools-taxonomy/go.mod
@@ -310,9 +313,11 @@ mobile_fe:
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
   - apps/mobile/**
-  # The phone screen's story mounts the Plex plugin's frontend.
+  # The phone screen's story mounts the frontends of the Plex and Notes plugins.
   - plugins/views-plex-graph/frontend/**
   - plugins/views-plex-graph/manifest.json
+  - plugins/notes/frontend/**
+  - plugins/notes/manifest.json
   - '!apps/mobile/notes/core/**'
   - '!apps/mobile/notes/*.go'
   - '!apps/mobile/notes/go.mod'

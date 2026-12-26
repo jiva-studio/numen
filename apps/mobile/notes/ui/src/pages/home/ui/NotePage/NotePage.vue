@@ -1,71 +1,84 @@
 <script setup lang="ts">
 /**
- * A note opened over the views: its folder at the top and its prose below, where a link opens the note it names.
- * While it is edited the prose is its Markdown in a field.
+ * A note opened over the views: its folder at the top and its text below, in the note pane a plugin registered. The
+ * text is read until `isEditing`, and a link in it opens the file or the page of the web it leads to. Without the pane
+ * the page shows a spinner while the plugins load, and then why there is none.
  */
-import { computed } from 'vue'
-import type { VaultFile } from '@/entities/file'
-import { readProse } from '../../lib/prose'
+import { computed, ref } from 'vue'
+import { NoticeCard } from '@numen/mobile-ui'
+import { usePluginStyles, type NoteTabState } from '@numen/plugin-host'
+import { Spinner, reportFailure, runInBackground } from '@numen/ui'
+import { findLinkChoices, findLinkTarget } from '../../lib/noteLinks'
+import { useEmptyNoteFocus } from '../../model/useEmptyNoteFocus'
 import { WORDS } from '../../words'
-import NoteField from '../NoteField/NoteField.vue'
+import type { NotePageProps } from './NotePage.types'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{
-  file: VaultFile
-  vaultName: string
-  files: readonly VaultFile[]
-  isEditing: boolean
-}>()
-
-const prose = defineModel<string>('prose', { default: '' })
+const props = defineProps<NotePageProps>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [path: string] }>()
+const emit = defineEmits<{ open: [path: string]; 'open-link': [url: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const TAGS = { title: 'h1', heading: 'h2', item: 'p', text: 'p' } as const
-
-const blocks = computed(() => readProse(prose.value, findPath))
-
-/* -------------------------------- Handlers -------------------------------- */
-function onOpen(path: string | undefined): void {
-  if (path) emit('open', path)
+const kind = computed(() => props.plugins.kinds.find((one) => one.kind === 'note'))
+usePluginStyles(props.plugins.styles, () =>
+  kind.value?.pluginId ? [{ pluginId: kind.value.pluginId }] : [],
+)
+const { attachEditor } = useEmptyNoteFocus(
+  () => props.isEditing,
+  () => props.editor.prose.value,
+)
+const state: NoteTabState = {
+  path: props.file.path,
+  body: computed(() => props.editor.prose.value),
+  isLoading: computed(() => props.editor.isReading.value),
+  errorMessage: ref(''),
+  isReadOnly: computed(() => !props.isEditing),
+  wikilinks: {
+    search: (query) => Promise.resolve(findLinkChoices(props.files, query)),
+    getHeadings: () => Promise.resolve([]),
+  },
+  updateBody: onUpdateBody,
+  save: onSave,
+  followLink: onFollow,
+  attachEditor,
 }
 
-/* -------------------------------- Helpers --------------------------------- */
-function findPath(title: string): string | undefined {
-  return props.files.find(
-    (one) => one.title === title || one.path === title || one.path === `${title}.md`,
-  )?.path
+/* -------------------------------- Handlers -------------------------------- */
+function onFollow(address: string): void {
+  const target = findLinkTarget(address, props.file.folder, props.files)
+  if (target?.kind === 'file') emit('open', target.path)
+  if (target?.kind === 'web') emit('open-link', target.url)
+}
+
+function onUpdateBody(text: string): void {
+  props.editor.setProse(text)
+}
+
+function onSave(): void {
+  runInBackground(props.editor.saveEdits(), reportFailure)
 }
 </script>
 
 <template>
-  <div class="note-page" data-testid="note-page" :data-path="file.path">
+  <div
+    class="note-page"
+    data-testid="note-page"
+    :data-path="file.path"
+    :style="{ '--foot': `${footHeight}px` }"
+  >
     <p class="note-page__folder">{{ file.folder || vaultName }}</p>
-    <label v-if="isEditing" class="note-page__edit">
-      <span class="note-page__label">{{ WORDS.markdown }}</span>
-      <NoteField v-model="prose" />
-    </label>
-    <article v-else class="note-page__prose">
-      <component
-        :is="TAGS[block.kind]"
-        v-for="(block, index) in blocks"
-        :key="index"
-        :class="`note-page__${block.kind}`"
-      >
-        <component
-          :is="segment.path ? 'button' : 'span'"
-          v-for="(segment, at) in block.segments"
-          :key="at"
-          :type="segment.path ? 'button' : undefined"
-          :class="{ 'note-page__link': segment.path }"
-          @click="onOpen(segment.path)"
-        >
-          {{ segment.text }}
-        </component>
-      </component>
-    </article>
+    <component :is="kind.pane" v-if="kind" class="note-page__text" :state="state" />
+    <div v-else class="note-page__empty" :aria-busy="plugins.isLoading">
+      <Spinner v-if="plugins.isLoading" class="note-page__spinner" data-testid="note-loading" />
+      <NoticeCard
+        v-else
+        class="note-page__notice"
+        :title="WORDS.noEditor"
+        :text="plugins.failure"
+        data-testid="note-failure"
+      />
+    </div>
   </div>
 </template>
 
@@ -81,74 +94,34 @@ function findPath(title: string): string | undefined {
   inset-block-start: 0;
   inset-inline: 0;
   margin: 0;
-  padding: 3.5rem 1.5rem 0.625rem;
+  padding: 3.5rem var(--numen-gutter) 0.625rem;
   background: var(--numen-surface);
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
 }
 
-.note-page__prose {
+.note-page__text {
+  --editor-lead: 7rem;
+  --editor-room-above: 6rem;
+  --editor-room-below: calc(max(var(--numen-float-above), var(--foot)) + 2rem);
+  --editor-block-gutter: var(--numen-gutter);
+  block-size: 100%;
+}
+
+.note-page__empty {
+  display: grid;
+  place-items: center;
   box-sizing: border-box;
   block-size: 100%;
-  overflow-y: auto;
-  padding: 7rem 1.5rem calc(var(--numen-float-above) + 2rem);
-  font-size: var(--numen-phone-text);
-  line-height: var(--numen-line-height-loose);
+  padding: 1.25rem;
 }
 
-.note-page__title {
-  margin: 0 0 1rem;
-  font-size: var(--numen-phone-title);
-  line-height: var(--numen-line-height-snug);
-  letter-spacing: var(--numen-tracking-tighter);
+.note-page__spinner {
+  --spinner-size: 1.75rem;
+  --spinner-thickness: 0.1875rem;
 }
 
-.note-page__heading {
-  margin: 1.75rem 0 0.5rem;
-  font-size: var(--numen-text-4);
-}
-
-.note-page__text,
-.note-page__item {
-  margin: 0 0 0.625rem;
-}
-
-.note-page__item {
-  padding-inline-start: 1rem;
-}
-
-.note-page__item::before {
-  content: '•';
-  display: inline-block;
-  inline-size: 1rem;
-  margin-inline-start: -1rem;
-  color: var(--numen-hushed);
-}
-
-.note-page__link {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--numen-accent);
-  font: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--numen-edge);
-  text-underline-offset: 0.1875rem;
-  cursor: pointer;
-}
-
-.note-page__edit {
-  display: block;
-  box-sizing: border-box;
-  block-size: 100%;
-  padding: 7rem 1.25rem calc(var(--numen-float-above) + 1rem);
-}
-
-.note-page__label {
-  position: absolute;
-  overflow: hidden;
-  inline-size: 0.0625rem;
-  block-size: 0.0625rem;
-  clip-path: inset(50%);
+.note-page__notice {
+  margin: 0;
 }
 </style>

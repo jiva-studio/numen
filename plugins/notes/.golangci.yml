@@ -1,0 +1,397 @@
+# Rules for every Go file, production code and tests alike.
+#
+# This file is one of two Go lint configurations, and both always run together
+# (make lint targets and CI). The second one,
+# .golangci-structure.yml, holds the rules that apply to production code only:
+# complexity, function length, struct completeness and enum switches. golangci-lint
+# scopes a linter to non-test files only through `run.tests: false` for a whole
+# configuration or through path exclusions; exclusions are not used, so those rules
+# live in a configuration that does not load tests.
+#
+# A rule here has no path exclusion, no exclusion preset and no suppression
+# comment. gochecknoglobals keeps its allowances: error values, compiled regular
+# expressions, embedded files and blank identifiers. Reads of the machine clock are not
+# a forbidigo rule: a type-aware test in
+# libs/core/kernel/container (clock_port_test.go) permits them only inside the Now method
+# of a clock port implementation. Plugin directories carry byte-identical copies of both
+# files; libs/plugin/sdk-go has a .golangci.yml of its own and a copy of
+# .golangci-structure.yml. tools/checks verifies the copies.
+#
+# Run from the directory of a module.
+
+version: "2"
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - nilerr
+    - forbidigo
+    - bodyclose
+    - sqlclosecheck
+    - rowserrcheck
+    - contextcheck
+    - noctx
+    - importas
+    - usetesting
+    - gocritic
+    - staticcheck
+    - unused
+    - revive
+    - depguard
+    - wastedassign
+    - gochecknoinits
+    - gochecknoglobals
+    - reassign
+    - govet
+    - errorlint
+    - nilnesserr
+    - copyloopvar
+    - modernize
+    - intrange
+    - usestdlibvars
+    - exptostd
+    - asasalint
+    - durationcheck
+    - makezero
+    - errchkjson
+    - canonicalheader
+    - sloglint
+    - testifylint
+    - bidichk
+    - predeclared
+    - gocheckcompilerdirectives
+    - ineffassign
+    - errname
+    - recvcheck
+    - protogetter
+    - musttag
+    - thelper
+    - misspell
+    - gosec
+
+  settings:
+    govet:
+      enable:
+        - nilness
+
+    gosec:
+      # G101 matches names, G103 flags the unsafe FFI code, G204 and G702 flag the agent programs the user configures,
+      # G602 and the taint rules G703-G705 flag paths and addresses the app opens for the user.
+      excludes:
+        - G101
+        - G103
+        - G104
+        - G204
+        - G702
+        - G301
+        - G302
+        - G304
+        - G306
+        - G404
+        - G602
+        - G703
+        - G704
+        - G705
+
+    misspell:
+      locale: US
+
+    depguard:
+      rules:
+        domain:
+          list-mode: lax
+          files:
+            - "**/domain/**"
+            - "**/domain.go"
+            - "!$test"
+          allow:
+            - "net/url"
+            - "net/netip"
+            - "github.com/jiva-studio/numen/libs/core/kernel/domain/"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel"
+              desc: "the domain reaches nothing of the core but the domain"
+            - pkg: "github.com/jiva-studio/numen/apps"
+              desc: "the domain does not reach applications"
+            - pkg: "github.com/jiva-studio/numen/plugins"
+              desc: "the domain does not reach plugins"
+            - pkg: "os"
+              desc: "the domain performs no I/O"
+            - pkg: "net"
+              desc: "the domain performs no I/O"
+
+        # Only plugins and applications may import the plugin SDK: every library but the SDK is denied it.
+        plugin-sdk:
+          list-mode: lax
+          files:
+            - "**/libs/**"
+            - "!**/libs/plugin/sdk-go/**"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/plugin/sdk-go"
+              desc: "only plugins and applications may import the plugin SDK"
+
+        usecase:
+          list-mode: lax
+          files:
+            - "**/usecase/**"
+            - "!$test"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter"
+              desc: "a use case does not reach concrete adapters"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter"
+              desc: "a use case does not reach concrete adapters"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/container"
+              desc: "a use case does not reach the composition root"
+            - pkg: "encoding/json"
+              desc: "a use case does not parse wire or storage formats"
+            - pkg: "path/filepath"
+              desc: "a use case uses slash-separated vault paths (path), not OS filepath"
+            - pkg: "io/fs"
+              desc: "a use case uses domain/port error sentinels, not io/fs"
+
+        port:
+          list-mode: lax
+          files:
+            - "**/port/**"
+            - "!$test"
+          deny:
+            - pkg: "encoding/json"
+              desc: "a port defines pure contracts without serialization formats"
+            - pkg: "net/url"
+              desc: "a port uses domain value objects instead of net/url"
+            - pkg: "path/filepath"
+              desc: "a port does not depend on OS filepath"
+            - pkg: "io/fs"
+              desc: "a port defines its own sentinels and does not leak io/fs"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/port/"
+              desc: "a port package is an independent contract and imports no sibling port package"
+
+        # Every package of internal/adapter/ and of the index adapter is driven, including the ones that implement no
+        # port themselves. go/adapter-role holds every other driven adapter, read from the port it implements, to the same rule.
+        driven-adapter:
+          list-mode: lax
+          files:
+            - "**/libs/core/kernel/internal/adapter/**"
+            - "**/libs/core/kernel/adapter/index/**"
+            - "!$test"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/usecase"
+              desc: "a driven adapter stands behind a port and runs no scenario"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/container"
+              desc: "an adapter is given what it needs and assembles nothing"
+
+        # The packages of the window adapter, of the host side that serves plugin calls and of the wire library are
+        # driving, and so are the applications. go/layers holds every other driving adapter, read from its imports, to
+        # the same rule, and go/adapter-role keeps a driven adapter off the use cases and the composition root.
+        driving-adapter:
+          list-mode: lax
+          files:
+            - "**/libs/core/kernel/adapter/window/**"
+            - "**/libs/core/kernel/adapter/plugin/**"
+            - "**/libs/core/kernel/internal/adapterlib/wire/**"
+            - "**/apps/**"
+            - "!$test"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/port"
+              desc: "a driving adapter calls the use case layer and imports no port directly"
+
+        # The plugin adapter reaches the vault, files, models and windows through use case
+        # contracts, never through another adapter. Every package under adapter/ and
+        # internal/adapter/ is denied by prefix, and the longer allow keeps the plugin adapter's
+        # own packages and the host packages under adapter/plugin. go/plugin-adapter-layers
+        # keeps a bridge off the other bridges and the host side, and the host side off the bridges.
+        plugin-adapter-isolation:
+          list-mode: lax
+          files:
+            - "**/internal/adapter/plugin/**"
+            - "!$test"
+          allow:
+            - "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/"
+            - "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin$"
+            - "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/"
+              desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/"
+              desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
+
+        # A plugin reaches the host through the plugin SDK and may import the shared
+        # libraries under libs/shared. The rule covers every file outside libs/, apps/
+        # and tools/, which includes a plugin checked out alone.
+        # The longer match wins, so the SDK and libs/shared/ are allowed under the denied libs/,
+        # and libs/shared/protocol under libs/shared/ is denied again.
+        plugin-isolation:
+          list-mode: lax
+          files:
+            - "$all"
+            - "!**/libs/**"
+            - "!**/apps/**"
+            - "!**/tools/**"
+          allow:
+            - "github.com/jiva-studio/numen/libs/plugin/sdk-go"
+            - "github.com/jiva-studio/numen/libs/shared/"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs"
+              desc: "a plugin depends on the plugin SDK, on the shared libraries and on no other library of this repository"
+            - pkg: "github.com/jiva-studio/numen/libs/shared/note"
+              desc: "a plugin reaches notes through the plugin SDK"
+            - pkg: "github.com/jiva-studio/numen/libs/shared/protocol"
+              desc: "the protocol is the wire between the core and the plugin SDK; a plugin names no wire type"
+            - pkg: "github.com/jiva-studio/numen/apps"
+              desc: "a plugin reaches no application"
+            - pkg: "connectrpc.com/connect"
+              desc: "a plugin calls and answers the core through the plugin SDK"
+            - pkg: "google.golang.org/protobuf"
+              desc: "a plugin calls and answers the core through the plugin SDK"
+
+        # The plugin catalog: manifest is the model, catalog the service over it, and
+        # every other package an adapter that depends inward.
+        plugin-catalog-manifest:
+          list-mode: lax
+          files:
+            - "**/libs/plugin/catalog/manifest/**"
+            - "!$test"
+          allow:
+            # The manifest checks the when clauses of its slot entries with package when, its versions with semver and its search functions with searchfunction.
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/when"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/semver"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/searchfunction"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/plugin/catalog"
+              desc: "the manifest model depends on no other package of the catalog"
+            - pkg: "github.com/jiva-studio/numen/libs/shared/protocol"
+              desc: "the manifest model knows no wire format"
+            - pkg: "google.golang.org/protobuf"
+              desc: "the manifest model knows no wire format"
+            - pkg: "encoding/json"
+              desc: "the manifest model knows no wire format"
+            - pkg: "os"
+              desc: "the manifest model performs no I/O"
+            - pkg: "io/fs"
+              desc: "the manifest model performs no I/O"
+            - pkg: "path/filepath"
+              desc: "the manifest model uses slash-separated paths and performs no I/O"
+            - pkg: "net"
+              desc: "the manifest model performs no I/O"
+        plugin-catalog-service:
+          list-mode: lax
+          files:
+            - "**/libs/plugin/catalog/catalog/**"
+            - "!$test"
+          allow:
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/manifest$"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/semver"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/searchfunction"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs"
+              desc: "the catalog service depends on the manifest model only"
+            - pkg: "google.golang.org/protobuf"
+              desc: "the catalog service knows no wire format"
+            - pkg: "os"
+              desc: "the catalog service reaches files through its ports"
+            - pkg: "net"
+              desc: "the catalog service reaches the network through its ports"
+        plugin-catalog-format:
+          list-mode: lax
+          files:
+            - "**/libs/plugin/catalog/manifestjson/**"
+            - "!$test"
+          allow:
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/manifest$"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/searchfunction$"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/semver$"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/when$"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/plugin/catalog/"
+              desc: "the manifest format depends on the manifest model only"
+        # Every other package of the catalog is an adapter. It uses the model, the manifest
+        # format and the catalog service, and no other adapter and not the test doubles.
+        plugin-catalog-adapter:
+          list-mode: lax
+          files:
+            - "**/libs/plugin/catalog/**"
+            - "!**/libs/plugin/catalog/{catalog,catalogtest,manifest,manifestjson,searchfunction,semver,when}/**"
+            - "!$test"
+          allow:
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/catalog$"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/manifest$"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson$"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/searchfunction$"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/semver$"
+            - "github.com/jiva-studio/numen/libs/plugin/catalog/when$"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/plugin/catalog/"
+              desc: "an adapter does not use another adapter or the test doubles"
+
+        # The plugin SDK and its feature modules import no core package and no application.
+        sdk-isolation:
+          list-mode: lax
+          files:
+            - "**/libs/plugin/sdk-go/**"
+          deny:
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel"
+              desc: "plugin SDK must not import core packages"
+            - pkg: "github.com/jiva-studio/numen/apps"
+              desc: "plugin SDK must not import host applications"
+
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+
+    gocritic:
+      disabled-checks:
+        - argOrder
+
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^panic$
+          msg: return the error of the call instead of panicking
+        - pattern: ^fmt\.Print.*$
+          pkg: ^fmt$
+          msg: write to an injected writer or logger
+
+    importas:
+      no-unaliased: true
+      alias:
+        - pkg: github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1
+          alias: v1
+        - pkg: github.com/modelcontextprotocol/go-sdk/mcp
+          alias: sdk
+        - pkg: github.com/getcharzp/onnxruntime_purego
+          alias: ort
+        - pkg: github.com/getcharzp/go-ocr
+          alias: read
+        - pkg: github.com/open-spaced-repetition/go-fsrs/v3
+          alias: fsrs
+
+    usetesting:
+      context-background: true
+      os-temp-dir: true
+
+    staticcheck:
+      checks:
+        - all
+        - -QF*
+        - -ST1020
+        - -ST1021
+        - -ST1022
+
+    revive:
+      rules:
+        - name: redefines-builtin-id
+        - name: unused-parameter
+          arguments:
+            - allowRegex: '^(_|ctx|t|w|r)$'
+        - name: empty-block
+        - name: increment-decrement
+        - name: receiver-naming
+        - name: blank-imports
+        - name: function-result-limit
+          arguments: [3]
+

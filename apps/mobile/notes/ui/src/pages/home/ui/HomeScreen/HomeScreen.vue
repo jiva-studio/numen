@@ -34,6 +34,7 @@ const emit = defineEmits<{
   focus: [path: string]
   'vault-opened': [vault: Vault]
   record: [step: 'start' | 'stop' | 'cancel']
+  'open-link': [url: string]
 }>()
 
 /* --------------------------------- State ---------------------------------- */
@@ -143,13 +144,15 @@ function onFindItem(path: string): void {
       <NotePage
         v-if="noteFile && items.note.editor.value"
         :key="noteFile.path"
-        :prose="items.note.editor.value.prose.value"
         :file="noteFile"
         :vault-name="vault.name"
         :files="items.files.value"
+        :editor="items.note.editor.value"
         :is-editing="items.note.isEditing.value"
-        @update:prose="items.note.editor.value.setProse"
+        :plugins="plugins"
+        :foot-height="footHeight"
         @open="onOpenItem"
+        @open-link="emit('open-link', $event)"
       />
       <FileTextPage
         v-else-if="audio.recording.value"

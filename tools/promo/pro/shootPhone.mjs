@@ -190,7 +190,7 @@ const speak = async (ms) => {
 }
 
 const scroll = async (distance, ms) => {
-  const text = page.locator('.note-page__prose')
+  const text = page.locator('.note-page .cm-scroller')
   const from = await text.evaluate((element) => element.scrollTop)
   await moveTo({ x: 250, y: 560 }, 360)
   await press()

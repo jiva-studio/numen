@@ -5,13 +5,7 @@
  * drawn for the lines on screen with a margin either side of them.
  */
 import { syntaxTree } from '@codemirror/language'
-import {
-  type EditorSelection,
-  type EditorState,
-  type Range,
-  StateField,
-  type Transaction,
-} from '@codemirror/state'
+import { type EditorState, type Range, StateField, type Transaction } from '@codemirror/state'
 import {
   Decoration,
   type DecorationSet,
@@ -23,6 +17,8 @@ import {
 import { moveBlock } from '../table/grid'
 import { type BlockNode, blockMarks, findBlocks, getMarks } from './marks'
 import { getWikilinkMarks } from '../../lib/live/wikilinks'
+import { isSelected } from '../../lib/live/selection'
+import { isReplacing } from '../../lib/live/styles'
 
 /**
  * How far beyond the visible lines the marks are drawn, in characters. Resizing
@@ -61,9 +57,6 @@ const createBlocks = (state: EditorState): Blocks => ({
   nodes: findBlocks(state),
 })
 
-const isSelected = (selection: EditorSelection, node: BlockNode) =>
-  selection.ranges.some((range) => range.from <= node.to && range.to >= node.from)
-
 const isTouched = (node: BlockNode, ranges: readonly number[], start: 0 | 2) => {
   // Stryker disable next-line EqualityOperator: a read past the last range is undefined, and no comparison with it holds
   for (let i = 0; i < ranges.length; i += 4) {
@@ -91,7 +84,7 @@ const isUnchanged = (was: Blocks, nodes: readonly BlockNode[], tr: Transaction) 
       tr.changes.mapPos(before.to, -1) === node.to &&
       !isTouched(before, ranges, 0) &&
       !isTouched(node, ranges, 2) &&
-      isSelected(tr.startState.selection, before) === isSelected(tr.state.selection, node)
+      isSelected(tr.startState, before.from, before.to) === isSelected(tr.state, node.from, node.to)
     )
   })
 }
@@ -118,10 +111,13 @@ export const wholeLines = StateField.define<Blocks>({
   create: createBlocks,
   update: (was, tr) => {
     const isSameTree = syntaxTree(tr.startState) === syntaxTree(tr.state)
-    if (!tr.docChanged && !tr.selection && isSameTree) return was
+    const isSameMode = tr.startState.readOnly === tr.state.readOnly
+    if (!tr.docChanged && !tr.selection && isSameTree && isSameMode) return was
 
     const nodes = !tr.docChanged && isSameTree ? was.nodes : findBlocks(tr.state)
-    return isUnchanged(was, nodes, tr) ? mapBlocks(was, nodes, tr) : createBlocks(tr.state)
+    return isSameMode && isUnchanged(was, nodes, tr)
+      ? mapBlocks(was, nodes, tr)
+      : createBlocks(tr.state)
   },
   provide: (field) => [
     EditorView.decorations.from(field, (blocks) => blocks.marks),
@@ -129,9 +125,13 @@ export const wholeLines = StateField.define<Blocks>({
   ],
 })
 
+const filterReplacing = (marks: DecorationSet): DecorationSet =>
+  marks.update({ filter: (_from, _to, mark) => isReplacing(mark) })
+
 export const live = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet
+    replaced: DecorationSet
     span: { from: number; to: number } | null
 
     constructor(view: EditorView) {
@@ -139,6 +139,7 @@ export const live = ViewPlugin.fromClass(
       this.decorations = this.span
         ? getMarks(view.state, this.span.from, this.span.to)
         : Decoration.none
+      this.replaced = filterReplacing(this.decorations)
     }
 
     update(update: ViewUpdate) {
@@ -148,6 +149,7 @@ export const live = ViewPlugin.fromClass(
       const afresh =
         update.docChanged ||
         update.selectionSet ||
+        update.startState.readOnly !== update.state.readOnly ||
         syntaxTree(update.startState) !== syntaxTree(update.state)
 
       // The visible lines, compared with the wider span the current marks were
@@ -166,13 +168,14 @@ export const live = ViewPlugin.fromClass(
       const span = getDrawnRange(update.view)
       this.span = span
       this.decorations = span ? getMarks(update.view.state, span.from, span.to) : Decoration.none
+      this.replaced = filterReplacing(this.decorations)
     }
   },
   {
     decorations: (plugin) => plugin.decorations,
     // A mark that is not drawn is not a place the caret can be put.
     provide: (plugin) =>
-      EditorView.atomicRanges.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none),
+      EditorView.atomicRanges.of((view) => view.plugin(plugin)?.replaced ?? Decoration.none),
   },
 )
 

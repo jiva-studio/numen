@@ -114,6 +114,38 @@ describe('a link', () => {
   })
 })
 
+describe('an address written into the text', () => {
+  it.each([
+    ['bare', 'see https://example.invalid now', ['cm-link cm-address']],
+    ['in angle brackets', 'see <https://example.invalid> now', ['cm-address', 'cm-link']],
+  ])('is drawn whole as a link when it is %s', (_name, doc, drawn) => {
+    expect(classes(doc)).toEqual(drawn)
+    expect(applyReplace(doc, 'https://example.invalid')).toBe(false)
+  })
+})
+
+describe('the marks of a fenced block', () => {
+  const doc = 'up\n\n```go\nx := 1\n```\n'
+  const fence = doc.indexOf('```')
+  const end = doc.lastIndexOf('```')
+  const marks = [
+    [fence, fence + 3],
+    [fence + 3, fence + 5],
+    [end, end + 3],
+  ] as const
+
+  it.each([
+    ['hidden in a text that is only read', true],
+    ['shown in a text that is edited', false],
+  ])('are %s, and their lines stay', (_name, isReadOnly) => {
+    const drawn = collectDrawnMarks(createCaretState(doc, [0], isReadOnly))
+    expect(marks.map(([from, to]) => isHidden(drawn, from, to))).toEqual(
+      marks.map(() => isReadOnly),
+    )
+    expect(drawn.filter((deco) => deco.spec.class?.startsWith('cm-code'))).toHaveLength(3)
+  })
+})
+
 describe('a list', () => {
   it('draws a disc for a bullet', () => {
     expect(widgets('- a\n- b\n')[0]).toBeInstanceOf(Bullet)
@@ -522,6 +554,19 @@ describe('the marks drawn for the lines on screen', () => {
     const { view } = open(DOC, [{ from: 4003, to: 4005 }])
     const sizes = view.state.facet(EditorView.atomicRanges).map((get) => get(view).size)
     expect(sizes.some((size) => size > 0)).toBe(true)
+    view.destroy()
+  })
+
+  it('let the caret into styled text, and keep it out of what is hidden', () => {
+    const doc = 'a **warm** day\n\nelsewhere'
+    const { view } = open(doc, [{ from: 0, to: doc.length }])
+    view.dispatch({ selection: { anchor: doc.length } })
+    const atomic: string[] = []
+    for (const get of view.state.facet(EditorView.atomicRanges))
+      get(view).between(0, doc.length, (from, to) => {
+        atomic.push(view.state.sliceDoc(from, to))
+      })
+    expect(atomic).toEqual(['**', '**'])
     view.destroy()
   })
 

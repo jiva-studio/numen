@@ -30,6 +30,9 @@ export const INLINE = new Map([
 /** What takes a mark out of the drawing. */
 export const HIDDEN = Decoration.replace({})
 
+/** Whether the decoration replaces the text; one with a class only styles it. */
+export const isReplacing = (decoration: Decoration): boolean => !decoration.spec.class
+
 const lines = new Map<string, Decoration>()
 const named = new Map<string, Decoration>()
 

@@ -37,6 +37,7 @@ import (
 	vaulttools "github.com/jiva-studio/numen/plugins/agents-tools-vault"
 	vaulttoolsservice "github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/service"
 	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
+	"github.com/jiva-studio/numen/plugins/notes"
 	account "github.com/jiva-studio/numen/plugins/numen-account"
 	accountapi "github.com/jiva-studio/numen/plugins/numen-account/backend/api"
 	accountservice "github.com/jiva-studio/numen/plugins/numen-account/backend/service"
@@ -294,6 +295,7 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 				registrar.RegisterBuiltIn(vaulttools.Manifest, serveVaultToolsPlugin, nil),
 				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin, nil),
 				registrar.RegisterBuiltIn(plexgraph.Manifest, nil, nil),
+				registrar.RegisterBuiltIn(notes.Manifest, nil, nil),
 				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked, nil),
 				registrar.RegisterBuiltIn(themespresets.Manifest, nil, themespresets.Files),
 				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin, nil),

@@ -14,7 +14,7 @@ import { NO_PLUGINS, agent, createStoryPhone } from '@/testing/home'
 import {
   editNote,
   followNoteLink,
-  getScrolling,
+  getScrollers,
   getTextElement,
   isNoteEditable,
   readDrawnText,
@@ -41,7 +41,7 @@ const plugins = await startNoteEditor()
 
 async function openNote(
   path: string,
-  options: { plugins?: object; notes?: Partial<NoteApi> } = {},
+  options: { plugins?: typeof plugins; notes?: Partial<NoteApi> } = {},
 ) {
   const core = createNoteCore(TEXTS)
   const phone = createStoryPhone({ health: [] })
@@ -90,9 +90,8 @@ async function tapEditOrDone(home: VueWrapper): Promise<void> {
 const hasFocus = (home: VueWrapper): boolean =>
   home.get('[data-testid="note-page"]').element.contains(document.activeElement)
 
-/** Scrolls the page down, whichever element of it scrolls, and returns what reads the places again. */
 function scrollDown(home: VueWrapper): () => readonly number[] {
-  const scrolling = getScrolling(home)
+  const scrolling = getScrollers(home)
   for (const one of scrolling) one.scrollTop = 300
   return () => scrolling.filter((one) => one.isConnected).map((one) => one.scrollTop)
 }

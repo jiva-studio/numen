@@ -5,7 +5,6 @@
 import './noLayout'
 import { EditorView } from '@codemirror/view'
 
-/** The panes of plugins draw in a shadow root, which a selector on the page does not enter. */
 function findText(page: HTMLElement): HTMLElement | null {
   const panes = [...page.querySelectorAll('[data-plugin-id]')]
   for (const root of [page, ...panes.map((pane) => pane.shadowRoot)]) {
@@ -51,7 +50,7 @@ export const isEditable = (page: HTMLElement): boolean =>
   getView(page).contentDOM.getAttribute('contenteditable') === 'true'
 
 /** Types `text` over the whole note. */
-export function typeMarkdown(page: HTMLElement, text: string): void {
+export function writeMarkdown(page: HTMLElement, text: string): void {
   const view = getView(page)
   if (!isEditable(page)) throw new Error('the note is not editable')
   view.dispatch({
@@ -76,7 +75,7 @@ export const sendComposition = (
   getView(page).contentDOM.dispatchEvent(new CompositionEvent(type, { bubbles: true }))
 }
 
-/** Taps the link drawn with the words `words`. A test document has no layout, so the editor is told the place. */
+/** Taps the link drawn with the words `words`. A test document has no layout, so the editor gets the place. */
 export function tapLink(page: HTMLElement, words: string): void {
   const view = getView(page)
   const link = [...view.contentDOM.querySelectorAll('.cm-link, .cm-wikilink')].find((one) =>

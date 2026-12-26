@@ -9,10 +9,10 @@ import { useNoteLeave } from './useNoteLeave'
 
 /**
  * The note open on the page: read when it opens and again when the vault reports it changed, shown read-only, and
- * written when the person is done editing it, then read again. `leaving` writes its edits before the page is left.
- * A note the core does not read is reported to `onFailure` and closed with `onClose`; a note it does not write stays
- * in editing, with the error reported. After `stop` the note stays drawn while the page slides away, and nothing its
- * pending calls answer reaches the page.
+ * written when the person is done editing it, then read again. A note with no text opens for editing. `leaving` writes
+ * its edits before the page is left. A note the core does not read is reported to `onFailure` and closed with
+ * `onClose`; a note it does not write stays in editing, with the error reported. After `stop` the note stays drawn while
+ * the page slides away, and nothing its pending calls answer reaches the page.
  */
 export function useNotePage(
   notes: NoteApi,
@@ -32,9 +32,14 @@ export function useNotePage(
     if (active !== null && activePath.value === opened) return
     isEditing.value = false
     const path = ref(opened)
+    let hasOpened = false
     const next: NoteEditor = createNoteEditor({
       notes: mountedNotes,
       path,
+      onRead: (prose) => {
+        if (!hasOpened && isCurrent(next)) isEditing.value = prose.trim() === ''
+        hasOpened = true
+      },
       onFailure: (failure) => {
         if (isCurrent(next)) onFailure(failure)
       },

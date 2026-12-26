@@ -10,7 +10,6 @@ import Editor from './Editor.vue'
 
 const mounted: { unmount: () => void }[] = []
 
-/** The editor under a parent that keeps the text the editor gives it, as the store of a note does. */
 const mountEditor = (initial: string) => {
   const store = { text: initial, given: [] as string[] }
   const wrapper = mount(Editor, {
@@ -45,7 +44,6 @@ const putCaret = (view: EditorView, pos: number) =>
 const send = (view: EditorView, type: 'compositionstart' | 'compositionend') =>
   view.contentDOM.dispatchEvent(new CompositionEvent(type, { bubbles: true }))
 
-/** Writes the line on the page as the keyboard does, and lets the editor read it from there. */
 const composeLine = async (view: EditorView, index: number, text: string) => {
   const node = view.contentDOM.querySelectorAll('.cm-line').item(index).firstChild
   if (!(node instanceof Text)) throw new Error(`line ${index} has no text`)

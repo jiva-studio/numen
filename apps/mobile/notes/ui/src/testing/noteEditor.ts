@@ -13,7 +13,7 @@ interface EditorPage {
   readMarkdown(page: HTMLElement): string
   readDrawnText(page: HTMLElement): string
   isEditable(page: HTMLElement): boolean
-  typeMarkdown(page: HTMLElement, text: string): void
+  writeMarkdown(page: HTMLElement, text: string): void
   composeLine(page: HTMLElement, index: number, text: string): void
   sendComposition(page: HTMLElement, type: 'compositionstart' | 'compositionend'): void
   tapLink(page: HTMLElement, words: string): void
@@ -49,7 +49,7 @@ const getPage = (app: VueWrapper): HTMLElement =>
 export const getTextElement = (app: VueWrapper): HTMLElement => editor.getTextElement(getPage(app))
 
 /** The elements of the note page the text can scroll in. */
-export const getScrolling = (app: VueWrapper): readonly HTMLElement[] =>
+export const getScrollers = (app: VueWrapper): readonly HTMLElement[] =>
   editor.getElementsAroundText(getPage(app))
 
 /** The Markdown the open note holds. */
@@ -66,7 +66,7 @@ export async function editNote(app: VueWrapper, text: string): Promise<void> {
     await app.get('[data-testid="edit"]').trigger('click')
     await flushPromises()
   }
-  editor.typeMarkdown(getPage(app), text)
+  editor.writeMarkdown(getPage(app), text)
   await flushPromises()
 }
 

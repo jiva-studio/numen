@@ -20,6 +20,7 @@ import {
   mark,
   CARET_ONLY,
 } from '../../lib/live/styles'
+import { isSelected } from '../../lib/live/selection'
 import { Bullet, Picture, Rule } from './widgets'
 import {
   drawWikilink,
@@ -40,6 +41,11 @@ const BLOCK_CONTAINERS = new Set([
   'OrderedList',
   'ListItem',
 ])
+
+/** The nodes that show other text in place of their address. */
+const ADDRESSED = new Set(['Link', 'Image'])
+
+const getParent = (node: SyntaxNodeRef): SyntaxNode => node.node.parent as SyntaxNode
 
 /** A node drawn as whole lines. */
 export interface BlockNode {
@@ -73,17 +79,13 @@ class MarkBuilder {
     this.blocks = pass === 'blocks'
   }
 
-  private isSelected(start: number, end: number): boolean {
-    return this.state.selection.ranges.some((range) => range.from <= end && range.to >= start)
-  }
-
   private isOutsideSelection(node: SyntaxNodeRef): boolean {
-    return !this.isSelected(node.from, node.to)
+    return !isSelected(this.state, node.from, node.to)
   }
 
   private isParentSelected(node: SyntaxNodeRef): boolean {
-    const parent = node.node.parent as SyntaxNode
-    return this.isSelected(parent.from, parent.to)
+    const parent = getParent(node)
+    return isSelected(this.state, parent.from, parent.to)
   }
 
   private hide(start: number, end: number): void {
@@ -180,15 +182,28 @@ class MarkBuilder {
     return false
   }
 
+  private isCodeMarkHidden(node: SyntaxNodeRef): boolean {
+    return getParent(node).name === 'InlineCode'
+      ? !this.isParentSelected(node)
+      : this.state.readOnly
+  }
+
   getShyState(node: SyntaxNodeRef): boolean | null {
+    if (node.name === 'URL' && !ADDRESSED.has(getParent(node).name)) {
+      const isMarked = getParent(node).name === 'Autolink'
+      this.found.push(
+        mark(isMarked ? 'cm-address' : 'cm-link cm-address').range(node.from, node.to),
+      )
+      return false
+    }
+
     if (CARET_ONLY.has(node.name)) {
       if (!this.isParentSelected(node)) this.found.push(HIDDEN.range(node.from, node.to))
       return false
     }
 
-    if (node.name === 'CodeMark') {
-      if (node.node.parent?.name === 'InlineCode' && !this.isParentSelected(node))
-        this.found.push(HIDDEN.range(node.from, node.to))
+    if (node.name === 'CodeMark' || node.name === 'CodeInfo') {
+      if (this.isCodeMarkHidden(node)) this.found.push(HIDDEN.range(node.from, node.to))
       return false
     }
 
@@ -197,7 +212,7 @@ class MarkBuilder {
 
   isSpacedMark(node: SyntaxNodeRef): boolean | null {
     if (node.name === 'HeaderMark') {
-      if ((node.node.parent as SyntaxNode).name.startsWith('Setext')) return false
+      if (getParent(node).name.startsWith('Setext')) return false
       if (!this.isParentSelected(node)) this.hide(node.from, node.to)
       return false
     }

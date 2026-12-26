@@ -141,3 +141,21 @@ describe('the address of a link written in brackets alone', () => {
     expect(getLinkAddressAt(createState(doc), doc.indexOf('thermo') + 1)).toBe('thermodynamics')
   })
 })
+
+describe('the address of an address written into the text', () => {
+  const getAddressIn = (doc: string, text: string) =>
+    getLinkAddressAt(createState(doc), doc.indexOf(text) + 1)
+
+  it.each([
+    ['a full one', 'see https://example.invalid/tide now', 'https://example.invalid/tide'],
+    ['one in angle brackets', 'see <https://example.invalid/tide>', 'https://example.invalid/tide'],
+    [
+      'one without its scheme',
+      'see www.example.invalid/tide now',
+      'http://www.example.invalid/tide',
+    ],
+    ['one of electronic mail', 'write tide@example.invalid now', 'mailto:tide@example.invalid'],
+  ])('is %s', (_name, doc, address) => {
+    expect(getAddressIn(doc, 'tide')).toBe(address)
+  })
+})

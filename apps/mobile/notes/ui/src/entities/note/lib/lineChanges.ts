@@ -5,13 +5,6 @@ export interface LineChange {
   readonly lines: readonly string[]
 }
 
-/** Characters `start` to `end` (exclusive) of a text, replaced with `text`. */
-export interface TextChange {
-  readonly start: number
-  readonly end: number
-  readonly text: string
-}
-
 /** The furthest line of the first text an edit reaches, by diagonal: that line minus the line of the second text. */
 type ReachedLines = ReadonlyMap<number, number>
 
@@ -123,31 +116,5 @@ export function divideChange(
   return text.slice(start, end).flatMap((line, index) => {
     const next = lines.slice(index, index + 1)
     return next[0] === line ? [] : [{ start: start + index, end: start + index + 1, lines: next }]
-  })
-}
-
-const splitLines = (text: string): readonly string[] => text.match(/[^\n]*\n|[^\n]+$/gu) ?? []
-
-/** The changes that make `text` into `next`, in order, each cut down to the characters that differ. */
-export function findTextChanges(text: string, next: string): TextChange[] {
-  const lines = splitLines(text)
-  const offsets = [0]
-  for (const line of lines) offsets.push((offsets.at(-1) ?? 0) + line.length)
-
-  const changes = findLineChanges(lines, splitLines(next)).flatMap((change) =>
-    change.lines.length === 0 ? [change] : divideChange(lines, change),
-  )
-  return changes.map((change) => {
-    const start = offsets[change.start] ?? text.length
-    const end = offsets[change.end] ?? text.length
-    const before = text.slice(start, end)
-    const after = change.lines.join('')
-    const head = countEqualAtStart(before, after)
-    const tail = countEqualAtEnd(before, after, Math.min(before.length, after.length) - head)
-    return {
-      start: start + head,
-      end: end - tail,
-      text: after.slice(head, after.length - tail),
-    }
   })
 }

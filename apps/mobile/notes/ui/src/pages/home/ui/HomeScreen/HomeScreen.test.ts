@@ -31,7 +31,7 @@ import {
 import {
   editNote,
   followNoteLink,
-  getScrolling,
+  getScrollers,
   readDrawnText,
   readMarkdown,
   startNoteEditor,
@@ -199,14 +199,14 @@ describe('the home screen', () => {
       home,
       '[data-testid="note-list"] [data-testid="file-row"][data-path="Reading/The Design of Everyday Things.md"]',
     )
-    for (const element of getScrolling(home)) element.scrollTop = 300
+    for (const element of getScrollers(home)) element.scrollTop = 300
 
     await followNoteLink(home, 'Offline sync design')
 
     expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe(
       'Projects/Offline sync design.md',
     )
-    expect(new Set(getScrolling(home).map((element) => element.scrollTop))).toEqual(new Set([0]))
+    expect(new Set(getScrollers(home).map((element) => element.scrollTop))).toEqual(new Set([0]))
   })
 
   it('transcribes a vault recording and shows the live text on its page', async () => {

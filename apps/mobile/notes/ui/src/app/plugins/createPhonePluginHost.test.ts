@@ -155,7 +155,7 @@ describe('a plugin frontend on the phone', () => {
     expect(seen.graphs?.[0]?.related).toMatchObject([{ title: 'Bread', relation: 'child' }])
   })
 
-  it('is told that the text of a note wraps and has no line numbers', async () => {
+  it('gets the setting that the text of a note wraps and has no line numbers', async () => {
     const { seen } = await startPlex()
 
     expect(seen.editor).toStrictEqual({ softWrap: true, lineNumbers: false })
@@ -261,6 +261,16 @@ describe('a plugin frontend on the phone', () => {
       { ...MANIFEST, contributes: {} },
     )
 
+    expect(phone.loading.tabFailure.value).toBe('')
+  })
+
+  it('keeps the reason of the notes apart from the reason of the plex', async () => {
+    const { phone } = await startPlex(
+      () => ({ activate: () => Promise.reject(new Error('the editor is broken')) }),
+      { ...MANIFEST, contributes: { tabKinds: [{ kind: 'note', title: 'Note' }] } },
+    )
+
+    expect(phone.loading.noteFailure.value).toBe('the editor is broken')
     expect(phone.loading.tabFailure.value).toBe('')
   })
 

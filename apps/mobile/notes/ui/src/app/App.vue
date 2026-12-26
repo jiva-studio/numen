@@ -122,11 +122,18 @@ function getLevel(): number {
           getLevel,
         },
       }"
+      :plugins="{
+        kinds: services.phone.kinds.value,
+        styles: services.phone.styles,
+        isLoading: services.phone.loading.isLoading.value,
+        failure: services.phone.loading.noteFailure.value,
+      }"
       :requested="services.focus.requested.value"
       :plex-path="services.focus.lastPath.value"
       @focus="services.focus.setLastPath"
       @vault-opened="onVaultOpened"
       @record="dictation.record"
+      @open-link="openLink"
     >
       <template #plex="{ showFailure }">
         <PlexTab

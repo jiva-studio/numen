@@ -10,7 +10,7 @@ A phone showing one of its vaults. The core is the one the window uses: `gomobil
 - `android/app/src/main/java/md/numen/notes/NumenCorePlugin.java` — the Capacitor plugin. It passes the core the folder the platform gave the application and passes the port to the page.
 - `ui/src/core.ts` — the page's side: it reads the port, then creates a generated client.
 - `ui/src/app/App.vue` — the vault the core opened, named at the top of the Notes tab, where the list of the vaults of the phone opens; the note it shows first, and three tabs: Notes, every note of the vault, listed again when the vault changes; Plex, the plex of the note opened last; Files, every file of the vault, where a large file is downloaded when it is opened and its download can be removed.
-- `ui/scripts/shipPlugins.ts` — the plugin frontends the page package carries (`SHIPPED_PLUGINS` in `ui/vite.config.ts`). The build copies each built plugin to `plugin/<id>/` of the page, where `@numen/plugin-host` fetches it, and builds the host modules (`/sdk/*.js`) the plugin bundles import. A plugin is built before the page: `make interface` builds `libs/ui/components`, then `plugins/views-plex-graph`, then the page.
+- `ui/scripts/shipPlugins.ts` — the plugin frontends the page package carries (`SHIPPED_PLUGINS` in `ui/vite.config.ts`). The build copies each built plugin to `plugin/<id>/` of the page, where `@numen/plugin-host` fetches it, and builds the host modules (`/sdk/*.js`) the plugin bundles import. A plugin is built before the page: `make interface` builds `libs/ui/components`, then `plugins/views-plex-graph` and `plugins/notes`, then the page.
 
 ## Building
 
@@ -32,7 +32,7 @@ export NUMEN_DEV_DIR=~/.cache/numen/mobile-dev && mkdir -p "$NUMEN_DEV_DIR"
 jq -n --arg url "$NUMEN_SYNC_TEST_URL" --arg signIn "$NUMEN_ACCOUNT_TEST_URL" --arg root "$NUMEN_SYNC_TEST_ROOT_KEY" \
   '{v:1,"md.numen.sync":{server:$url,signInServer:$signIn,epochRootKey:$root,syncIntervalSeconds:1,removalDelaySeconds:1}}' \
   > "$NUMEN_DEV_DIR/numen.json"
-(cd libs/ui/components && npm run build) && (cd libs/ui/workbench && npm run build) && (cd plugins/views-plex-graph && npm run build)
+(cd libs/ui/components && npm run build) && (cd libs/ui/workbench && npm run build) && (cd plugins/views-plex-graph && npm run build) && (cd plugins/notes && npm run build)
 cd apps/mobile/notes/ui && npm run dev
 ```
 

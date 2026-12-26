@@ -41,6 +41,9 @@ import {
 import { highlighting } from '../lib/config/highlight'
 import { createProseExtension } from '../lib/config/prose'
 import { live, sourceWikilinks, wholeLines } from './live/live'
+import { reading } from './live/reading'
+import { measureInView } from './measureInView'
+import { scrollRoom } from './scrollRoom'
 import { renderBracketMatch } from '../lib/live/wikilinks'
 import { HEADING } from '../lib/live/styles'
 import { saveHandler } from '../lib/outside'
@@ -68,14 +71,18 @@ export interface Settings {
   readonly tabSize?: number | undefined
 }
 
+/** How a link is opened: by a click with Ctrl or Cmd, and by a tap in a text that is only read. */
+const links: Extension = [follow, reading]
+
 export const createPreviewExtension = (isOn: boolean): Extension =>
-  isOn ? [wholeLines, live, follow] : [sourceWikilinks]
+  isOn ? [wholeLines, live, links] : [sourceWikilinks]
 
 export const showChange = (change: EditorChange | null): Extension => pendingChange.of(change)
 
 export const createEditableExtension = (isOn: boolean): Extension => [
   EditorView.editable.of(isOn),
   EditorState.readOnly.of(!isOn),
+  isOn ? [] : EditorView.editorAttributes.of({ class: 'cm-reading' }),
 ]
 
 export const getWrapExtension = (softWrap: boolean): Extension =>
@@ -185,6 +192,8 @@ const getAccessibility = (settings: Settings): Extension =>
 export const setup = (settings: Settings = {}): Extension => [
   history(),
   drawSelection(),
+  measureInView,
+  scrollRoom,
   highlightActiveLine(),
   rectangularSelection(),
   createPageTooltips(),

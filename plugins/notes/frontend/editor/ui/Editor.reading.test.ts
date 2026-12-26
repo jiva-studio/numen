@@ -128,7 +128,6 @@ const LINKS = [
 
 const START = { clientX: 40, clientY: 20 }
 
-/** The mouse events a browser sends for a press on the words of the link, with what happens while it is held. */
 const press = (
   view: EditorView,
   link: (typeof LINKS)[number],

@@ -24,6 +24,14 @@ export const isCode = (node: SyntaxNode): boolean => {
   return false
 }
 
+const isBareAddress = (node: SyntaxNode): boolean =>
+  node.name === 'URL' && !['Link', 'Image', 'Autolink'].includes(node.parent?.name ?? '')
+
+const getBareAddress = (text: string): string => {
+  if (/^www\./iu.test(text)) return `http://${text}`
+  return /^[^:/]+@/u.test(text) ? `mailto:${text}` : text
+}
+
 /**
  * Returns destination address of the markdown link or wikilink at the specified document offset.
  */
@@ -36,6 +44,7 @@ export const getLinkAddressAt = (state: EditorState, pos: number): string | null
   }
 
   for (let node: SyntaxNode | null = innermost; node; node = node.parent) {
+    if (isBareAddress(node)) return getBareAddress(state.doc.sliceString(node.from, node.to))
     if (node.name !== 'Link' && node.name !== 'Autolink') continue
     const address = findChild(node, 'URL')
     return address
