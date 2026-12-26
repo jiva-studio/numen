@@ -192,7 +192,8 @@ export type HistoryChange = Message<"numen.v1.HistoryChange"> & {
   revertsChangeSet: string;
 
   /**
-   * Whether a later change reverts the change set of this one.
+   * Whether the change set of this one is undone: a later change reverts it, and
+   * that change set is not undone itself.
    *
    * @generated from field: bool is_reverted = 10;
    */

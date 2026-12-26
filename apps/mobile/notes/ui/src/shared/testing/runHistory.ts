@@ -19,13 +19,24 @@ const PAGE_SIZE = 200
 /** A history that keeps the writes added to it for a run of the agent, or for the person when the run is empty. */
 export function createRunHistory(vaultId: string) {
   const entries: Array<
-    HistoryWrite & { readonly id: bigint; readonly changeSet: string; readonly timeUnixMs: bigint }
+    HistoryWrite & {
+      readonly id: bigint
+      readonly changeSet: string
+      readonly timeUnixMs: bigint
+      isReverted?: boolean
+    }
   > = []
   return {
     add: (run: string, writes: readonly HistoryWrite[]): void => {
       for (const write of writes) {
         const id = BigInt(entries.length + 1)
         entries.push({ ...write, changeSet: run, id, timeUnixMs: BigInt(getNow()) })
+      }
+    },
+    /** Lists the entries of the run as undone, as the core does once an undo has written. */
+    revert: (run: string): void => {
+      for (const entry of entries) {
+        if (entry.changeSet === run) entry.isReverted = true
       }
     },
     listChanges: (request: Pick<ListRequest, 'vaultId' | 'before' | 'limit' | 'source'>) => {

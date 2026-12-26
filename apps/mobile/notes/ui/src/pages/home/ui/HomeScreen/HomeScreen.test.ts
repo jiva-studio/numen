@@ -991,7 +991,9 @@ function createAgentOfTheCore(
       listChanges: history.listChanges,
       undoChangeSet: (request) => {
         undos.push({ vaultId: request.vaultId, changeSet: request.changeSet })
-        return undoRun(request)
+        const answer = undoRun(request)
+        if (answer.undone?.length) history.revert(request.changeSet)
+        return answer
       },
     },
   })

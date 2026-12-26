@@ -20,7 +20,12 @@ export async function restoreRuns(
 ): Promise<void> {
   const { chatId } = page.chat
   const turns = chats.value.find((chat) => chat.id === chatId)?.turns ?? []
-  const known = new Set(turns.filter((turn) => turn.run).map((turn) => turn.messageId))
+  // A reply shown as undone is read again: the history may no longer hold it so.
+  const known = new Set(
+    turns
+      .filter((turn) => turn.run && turn.undo?.isOffered !== false)
+      .map((turn) => turn.messageId),
+  )
   const runs = new Map(
     page.messages
       .filter((message) => message.role === 'assistant' && !known.has(message.messageId))
@@ -32,7 +37,9 @@ export async function restoreRuns(
   const replies = await read([...runs.values()], since)
   const restore = (turn: ChatTurn): ChatTurn => {
     const reply = replies.get(runs.get(turn.messageId ?? '') ?? '')
-    return reply ? { ...turn, ...reply } : turn
+    if (!reply) return turn
+    const { undo: _, ...rest } = turn
+    return { ...rest, ...reply }
   }
   chats.value = chats.value.map((chat) =>
     chat.id === chatId ? { ...chat, turns: chat.turns.map(restore) } : chat,

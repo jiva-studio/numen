@@ -307,7 +307,8 @@ type HistoryChange struct {
 	CallerName string `protobuf:"bytes,8,opt,name=caller_name,json=callerName,proto3" json:"caller_name,omitempty"`
 	// The change set this change undid; empty for a change that undid none.
 	RevertsChangeSet string `protobuf:"bytes,9,opt,name=reverts_change_set,json=revertsChangeSet,proto3" json:"reverts_change_set,omitempty"`
-	// Whether a later change reverts the change set of this one.
+	// Whether the change set of this one is undone: a later change reverts it, and
+	// that change set is not undone itself.
 	IsReverted    bool `protobuf:"varint,10,opt,name=is_reverted,json=isReverted,proto3" json:"is_reverted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

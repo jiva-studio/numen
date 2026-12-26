@@ -231,6 +231,18 @@ func TestAnUndoIsUndoneByUndoingItsChangeSet(t *testing.T) {
 	if redo := f.findRevert(t, "Heat.md", undo); f.isReverted(t, redo) {
 		t.Error("the undo of the undo is reverted")
 	}
+	if f.isReverted(t, heatRun) {
+		t.Error("the run is reverted while its changes are back")
+	}
+
+	f.undo(t, heatRun)
+
+	if got := f.read(t, "Heat.md"); got != heatBefore {
+		t.Errorf("Heat.md reads %q after the second undo of the run", got)
+	}
+	if !f.isReverted(t, heatRun) {
+		t.Error("the run is not reverted after its second undo")
+	}
 }
 
 func TestAnUndoOfACreationAndARemovalIsUndone(t *testing.T) {

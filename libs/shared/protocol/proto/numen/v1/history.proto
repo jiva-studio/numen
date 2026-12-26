@@ -118,7 +118,8 @@ message HistoryChange {
   // The change set this change undid; empty for a change that undid none.
   string reverts_change_set = 9;
 
-  // Whether a later change reverts the change set of this one.
+  // Whether the change set of this one is undone: a later change reverts it, and
+  // that change set is not undone itself.
   bool is_reverted = 10;
 }
 

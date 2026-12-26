@@ -13,7 +13,9 @@ export type HistorySource = 'all' | 'person' | 'agent' | 'plugin'
 // `caller` is the id of the plugin that made the change and `callerName` its name, both empty for
 // the person. `changeSet` is what the change was written together with, such as an agent run, empty
 // for a write on its own. `revertsChangeSet` is the change set the change undid, empty when it undid
-// none. `isReverted` is set when a later change reverts the change set of this one.
+// none. `isReverted`
+// is set while the change set of this one is undone: a later change reverts it, and that change
+// set is not undone itself.
 export interface HistoryChange {
   readonly id: number
   readonly time: number

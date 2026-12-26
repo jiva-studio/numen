@@ -17,6 +17,9 @@ var listOfFileSQL string
 //go:embed sql/list_of_change_set.sql
 var listOfChangeSetSQL string
 
+//go:embed sql/list_reverts.sql
+var listRevertsSQL string
+
 //go:embed sql/list_hashes.sql
 var listHashesSQL string
 

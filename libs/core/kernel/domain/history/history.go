@@ -43,8 +43,7 @@ type EntryID int64
 // is after the write; PathBefore is where a move or a removal found it, and empty for a write and a creation. A hash
 // is the SHA-256 of the content, and empty where there was no file. Caller is the plugin that made the write, empty
 // for the person. ChangeSet is what the entry was written together with, empty for a write on its own, and
-// RevertsChangeSet the change set the write undid. IsReverted is read from the history: a later entry reverts the
-// change set.
+// RevertsChangeSet the change set the write undid. IsReverted is set in a listing by MarkReverted.
 type Entry struct {
 	ID         EntryID
 	Kind       Kind
