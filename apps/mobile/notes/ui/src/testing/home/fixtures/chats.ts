@@ -169,6 +169,7 @@ export const agent: Agent = {
     return Promise.resolve(asValue(answer(question.text)))
   },
   listModels: () => Promise.resolve(asValue(MODELS)),
+  readRunReplies: () => Promise.resolve(new Map()),
   undo: (_vaultId, run) => Promise.resolve(asValue({ undone: getRunPaths(run), kept: [] })),
 }
 

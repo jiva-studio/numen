@@ -25,6 +25,8 @@ function openChats(history?: ChatHistoryApi, answer: Ask = answerInWords) {
     initial: [],
     ask,
     undo: () => Promise.resolve(asValue({ undone: [], kept: [] })),
+    readRunReplies: () => Promise.resolve(new Map()),
+    onRejected: () => undefined,
     now: 'Now',
     vaultId: 'garden',
     clock: browserClock,

@@ -10,6 +10,19 @@ export function createAnswerTasks(
   history: Pick<chathistory.ChatHistoryApi, 'getMessages'> | undefined,
 ) {
   const tasks = new Map<AbortController, string>()
+  /** The run whose answer each chat waits for. The history takes no question before it ends. */
+  const answering = new Map<string, number>()
+
+  /** Takes the chat for the run, or says that it waits for the answer of another. */
+  function claim(chatId: string, run: number): boolean {
+    if (answering.has(chatId)) return false
+    answering.set(chatId, run)
+    return true
+  }
+
+  function release(chatId: string, run: number): void {
+    if (answering.get(chatId) === run) answering.delete(chatId)
+  }
 
   /** Asks the agent and saves its answer. Nothing is saved of a chat deleted meanwhile. */
   async function answer(
@@ -38,5 +51,5 @@ export function createAnswerTasks(
     }
   }
 
-  return { answer, stopDeletedChats }
+  return { answer, stopDeletedChats, claim, release }
 }

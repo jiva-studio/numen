@@ -68,10 +68,17 @@ export function getUndoneText(result: Undone, words: { undone: string; kept: str
 }
 
 /** How the undo of a reply went: `note` says it once it ended, and `isOffered` whether it can be asked for again. */
-interface ReplyUndo {
+export interface ReplyUndo {
   readonly isOffered: boolean
   readonly note?: string
 }
+
+/** Reads what each of the runs changed in the vault since a time, in milliseconds since the Unix epoch. */
+export type ReadRunReplies = (
+  vaultId: string,
+  runs: readonly string[],
+  since: number,
+) => Promise<ReadonlyMap<string, Pick<Reply, 'changes' | 'run'>>>
 
 /** One turn of a chat: the person's message, or the agent's reply. A reply has `undo` once its undo was asked for. */
 export interface ChatTurn extends Reply {
@@ -217,6 +224,7 @@ export interface Agent {
   readonly ask: Ask
   readonly listModels: ListModels
   readonly undo: Undo
+  readonly readRunReplies: ReadRunReplies
 }
 
 /** Lists what the reply changed, the deleted notes first; nothing once the changes were undone. */
