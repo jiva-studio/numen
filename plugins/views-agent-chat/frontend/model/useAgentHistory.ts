@@ -6,6 +6,7 @@ import type { SavedConversation } from '../lib/saved'
 import type { ChatOpening } from '../lib/chatTarget'
 import type { AgentChoice } from './agents'
 import { getLegacyId, importSavedChat } from './importSavedChat'
+import { createDeletionStop } from './createDeletionStop'
 import { useChatCatalogue } from './useChatCatalogue'
 import { useHistoryPage } from './useHistoryPage'
 import { WORDS } from '../words'
@@ -170,6 +171,9 @@ export function useAgentHistory(
   const catalogue = useChatCatalogue(api)
   const page = useHistoryPage(api, history.chatId, conversation, catalogue)
   const { chatId, title, focus, error } = page.state
+  const session = createHistorySession(api, page, agents, catalogue)
+  const stopOnDeletion = createDeletionStop(api, catalogue.rows, conversation)
+  const guardedSession = { ...session, reserve: stopOnDeletion(session.reserve) }
   return {
     chatId,
     title,
@@ -177,7 +181,7 @@ export function useAgentHistory(
     error,
     catalogue,
     pagination: page.pagination,
-    session: createHistorySession(api, page, agents, catalogue),
+    session: guardedSession,
     actions: {
       start: history.start,
       open: history.open,

@@ -14,9 +14,10 @@ import {
   type Undo,
 } from '../lib/chat'
 import { listEarlierMessages } from '../lib/earlier'
-import { WORDS } from '../words'
+import { getDisplayedReply, getReplyTurn, withSaveError } from './replyTurn'
 import type { ChatSearch } from '../lib/chatList'
 import { reserveTurn } from './saveTurn'
+import { createRunningAnswers } from './createRunningAnswers'
 import type { useChatArchive } from './useChatArchive'
 
 /** What the chats are drawn from and talk to: the vault each message is put in, and the model it is put to. */
@@ -41,6 +42,7 @@ interface AnswerDisplay {
   start(chatId: string, run: number, isCard: boolean): void
   showTurn(chatId: string, run: number, turn: LiveTurn): void
   settle(chatId: string, run: number, reply: Reply): void
+  drop(run: number): void
 }
 
 type Archive = ReturnType<typeof useChatArchive>
@@ -106,14 +108,20 @@ async function prepareTurn(
   return asValue({ question: { ...question, runId: writer.runId, earlier: writer.earlier }, writer })
 }
 
+/** The chat a message goes to: the open one, else the last one where chats are not saved, else a new one. */
+function getChatId(inChat: string | null, archive: Archive | undefined, last: string | null) {
+  return inChat ?? (archive ? null : last) ?? crypto.randomUUID()
+}
+
 export function createTurnSender(
   options: ChatsOptions,
   chats: Ref<readonly Chat[]>,
   archive: Archive | undefined,
   answer: AnswerDisplay,
 ) {
-  const { ask, now, clock } = options
+  const { now, clock } = options
   const history = options.history && createContextualHistory(options.history)
+  const running = createRunningAnswers(options.ask, history)
   let current: string | null = null
   let runs = 0
 
@@ -145,10 +153,6 @@ export function createTurnSender(
     if (archive && saved?.ok) await archive.catalogue.load()
   }
 
-  function getChatId(inChat: string | null): string {
-    return inChat ?? (archive ? null : current) ?? crypto.randomUUID()
-  }
-
   function rejectTurn(chatId: string, text: string, run: number, message: string) {
     if (archive) archive.catalogue.error.value = { code: 'chat_not_started', message }
     else saveTurn(chatId, text, { text: message, failure: message, isMine: false })
@@ -161,7 +165,7 @@ export function createTurnSender(
     snapshot: SendSnapshot,
   ): Promise<void> => {
     const { startedAt = clock.now(), screen } = snapshot
-    const chatId = getChatId(inChat)
+    const chatId = getChatId(inChat, archive, current)
     const run = (runs += 1)
     current = chatId
     if (!options.history) saveTurn(chatId, text, { isMine: true, text })
@@ -176,50 +180,21 @@ export function createTurnSender(
     if (writer && canShowQuestion(archive, inChat, selected))
       saveTurn(chatId, text, { isMine: true, text, messageId: writer.questionId })
     const measureFirstText = createFirstTextMeasurement(clock, startedAt, readyAt)
-    const answered = await ask(question, (turn) => {
+    const { answered, saved, isDeleted } = await running.answer(question, writer, (turn) => {
       measureFirstText(turn)
       answer.showTurn(chatId, run, turn)
-      if (turn.isRunning) writer?.remember(turn.text)
     })
-    const saved = await writer?.finish(answered)
     recordTiming('total', startedAt, clock.now())
     await finish({ chatId, text, run, answered: getDisplayedReply(answered, writer?.getText()), saved, answerId: writer?.answerId })
+    if (isDeleted) answer.drop(run)
   }
 
   return {
     sendTo,
+    stopDeleted: running.stopDeleted,
     remember: (chatId: string): void => {
       current = chatId
     },
-  }
-}
-
-function getReplyTurn(
-  result: Reply,
-  answerId: string | undefined,
-  saved: Result<undefined, chathistory.HistoryError> | undefined,
-): ChatTurn {
-  return {
-    ...result,
-    isMine: false,
-    ...(answerId ? { messageId: answerId } : {}),
-    ...(saved && !saved.ok ? { hasSaveError: true } : {}),
-  }
-}
-
-function getDisplayedReply(answered: Result<Reply, string>, partial?: string): Result<Reply, string> {
-  if (answered.ok || !partial) return answered
-  return asValue({
-    text: [partial, answered.error].filter(Boolean).join('\n'),
-    failure: answered.error,
-  })
-}
-
-function withSaveError(reply: Reply, saved?: Result<undefined, chathistory.HistoryError>): Reply {
-  if (!saved || saved.ok) return reply
-  return {
-    ...reply,
-    text: [reply.text, WORDS.chatSaveFailed, saved.error.message].filter(Boolean).join('\n'),
   }
 }
 
