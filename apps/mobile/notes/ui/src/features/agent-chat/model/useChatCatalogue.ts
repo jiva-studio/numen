@@ -17,13 +17,11 @@ export function useChatCatalogue(
   let listRequest = 0
 
   async function change(chatId: string, title?: string): Promise<boolean> {
-    const result = title === undefined
-      ? await history.deleteChat(chatId)
-      : await history.renameChat(chatId, title)
-    if (!result.ok) {
-      error.value = result.error
-      return false
-    }
+    const result =
+      title === undefined
+        ? await history.deleteChat(chatId)
+        : await history.renameChat(chatId, title)
+    if (!result.ok) return false
     if (title === undefined) {
       chats.value = chats.value.filter((chat) => chat.id !== chatId)
       onDelete(chatId)

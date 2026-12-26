@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { AlertToast, ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
-import { CHAT_WORDS, ChatPage } from '@/features/agent-chat'
+import { CHAT_WORDS, ChatActions, ChatPage } from '@/features/agent-chat'
 import { FileTextPage } from '@/features/file-text'
 import { ProblemRows } from '@/features/problems'
 import { VaultSheet } from '@/features/vault-switch'
@@ -136,7 +136,8 @@ function onFindItem(path: string): void {
         @search-scope="search.scope.value = $event"
         @search-scroll="search.scrollTop.value = $event"
         @new-chat="agentTalk.newChat"
-        @chat-settings="onOpenSettings('chat-history')"
+        @chat-options="agentTalk.list.value.sheets.isOptionsOpen = true"
+        @chat-menu="agentTalk.list.value.sheets.row = $event"
       >
         <slot name="plex" :show-failure="notice.show" />
       </HomeViews>
@@ -161,6 +162,7 @@ function onFindItem(path: string): void {
       />
       <ChatPage
         v-else-if="chat"
+        :key="chat.chat.id"
         v-bind="chat"
         :files="items.files.value"
         :live="agentTalk.getLive(chat.chat.id)"
@@ -226,6 +228,15 @@ function onFindItem(path: string): void {
       <ProblemRows :problems="problems.worst.value" @open="onOpenSettings" />
     </template>
   </VaultSheet>
+  <ChatActions
+    v-if="talk.archive"
+    v-model:options-open="agentTalk.list.value.sheets.isOptionsOpen"
+    :row="agentTalk.list.value.sheets.row"
+    :archive="talk.archive"
+    @close="agentTalk.list.value.sheets.row = undefined"
+    @settings="onOpenSettings('chat-history')"
+    @failure="notice.show"
+  />
   <AlertToast
     :title="notice.failure.value?.title ?? ''"
     :text="notice.failure.value?.reason"

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import ChatPage from './ChatPage.vue'
 
 const CHAT = {
@@ -25,7 +25,9 @@ describe('a chat page', () => {
     const page = mount(ChatPage, {
       props: { chat, files: [], target: { kind: 'chat', chatId, messageId } },
     })
-    expect(page.get('.reply-text[aria-current="true"]').attributes('data-message-id')).toBe(messageId)
+    expect(page.get('.reply-text[aria-current="true"]').attributes('data-message-id')).toBe(
+      messageId,
+    )
     await page.get('a').trigger('click')
     expect(page.emitted('follow-chat')).toEqual([[href]])
     expect(page.emitted('open')).toBeUndefined()
@@ -103,5 +105,51 @@ describe('a chat page', () => {
     mount(ChatPage, { props: { chat: CHAT, files: [] } })
     expect(warn).not.toHaveBeenCalled()
     warn.mockRestore()
+  })
+})
+
+/** Gives the turns a height on the screen and in all, which a test without layout lacks. */
+async function layOut(page: ReturnType<typeof mount>, scrollTop: number): Promise<HTMLElement> {
+  // The page has opened its turns at their end by now.
+  await flushPromises()
+  const turns = page.get('.chat-page__turns').element as HTMLElement
+  Object.defineProperties(turns, { clientHeight: { value: 400 }, scrollHeight: { value: 2000 } })
+  turns.scrollTop = scrollTop
+  return turns
+}
+
+describe('a chat page scrolled to an end of its turns', () => {
+  const chat = {
+    ...CHAT,
+    turns: CHAT.turns.map((turn, at) => ({ ...turn, messageId: String(at) })),
+  }
+  const props = { chat, files: [], hasEarlier: true, hasLater: true }
+
+  it('asks for the earlier messages once near the top', async () => {
+    const page = mount(ChatPage, { props })
+    await layOut(page, 50)
+    await page.get('.chat-page__turns').trigger('scroll')
+    await page.get('.chat-page__turns').trigger('scroll')
+    expect(page.emitted('earlier')).toHaveLength(1)
+    expect(page.emitted('later')).toBeUndefined()
+  })
+
+  it('asks for the later messages once near the bottom', async () => {
+    const page = mount(ChatPage, { props })
+    await layOut(page, 1550)
+    await page.get('.chat-page__turns').trigger('scroll')
+    expect(page.emitted('later')).toHaveLength(1)
+    expect(page.emitted('earlier')).toBeUndefined()
+  })
+
+  it('asks for nothing in the middle, or when there is no more', async () => {
+    const page = mount(ChatPage, { props })
+    const turns = await layOut(page, 800)
+    await page.get('.chat-page__turns').trigger('scroll')
+    await page.setProps({ hasEarlier: false })
+    turns.scrollTop = 0
+    await page.get('.chat-page__turns').trigger('scroll')
+    expect(page.emitted('earlier')).toBeUndefined()
+    expect(page.emitted('later')).toBeUndefined()
   })
 })
