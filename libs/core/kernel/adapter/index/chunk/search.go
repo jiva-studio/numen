@@ -1,10 +1,12 @@
 package chunk
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"modernc.org/sqlite"
@@ -84,21 +86,64 @@ func (q *Search) findResults(ctx context.Context, vaultID domain.VaultID, query 
 	return found, err
 }
 
-func (q *Search) readResults(ctx context.Context, vault int64, expression string, query source.LexicalQuery, search resultStatements) (_ []domain.SearchResult, err error) {
-	var rows *sql.Rows
-	out := source.NewCandidates[domain.SearchResult](query.Limit, query.Kinds)
+// readResults reads the files and the plugin passages of a search by separate statements: the
+// limit counts the files, every matching plugin passage is read for the candidates to group, and
+// a vault with no plugin source runs no statement for them.
+func (q *Search) readResults(ctx context.Context, vault int64, expression string, query source.LexicalQuery, search resultStatements) ([]domain.SearchResult, error) {
 	composed, decomposed := norm.NFC.String(query.PathPrefix), norm.NFD.String(query.PathPrefix)
-	if len(query.Kinds) == 0 {
-		rows, err = q.db.QueryContext(ctx, search.all, expression, vault, query.Limit, composed, decomposed)
-	} else {
-		kindFilter := formatKinds(query.Kinds)
-		rows, err = q.db.QueryContext(ctx, search.kinds, expression, vault, kindFilter, out.GetRowLimit(), composed, decomposed, query.PluginPrefix, query.ExcludePrefix)
+	readKinds := func(kinds []domain.SourceKind, limit int) ([]rankedResult, error) {
+		return q.readRanked(ctx, search.hasWordScore, search.kinds, expression, vault, formatKinds(kinds), limit,
+			composed, decomposed, query.PluginPrefix, query.ExcludePrefix)
 	}
+	var found []rankedResult
+	var err error
+	files := slices.DeleteFunc(slices.Clone(query.Kinds), func(kind domain.SourceKind) bool { return kind == domain.KindPlugin })
+	switch {
+	case len(query.Kinds) == 0:
+		found, err = q.readRanked(ctx, search.hasWordScore, search.all, expression, vault, query.Limit, composed, decomposed)
+	case len(files) > 0:
+		found, err = readKinds(files, query.Limit)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(files) < len(query.Kinds) {
+		var hasPlugins bool
+		if err := q.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sources WHERE vault_id = ? AND path >= '/plugin/' AND path < '/plugin0')`, vault).Scan(&hasPlugins); err != nil {
+			return nil, err
+		}
+		if hasPlugins {
+			passages, err := readKinds([]domain.SourceKind{domain.KindPlugin}, -1)
+			if err != nil {
+				return nil, err
+			}
+			found = append(found, passages...)
+			slices.SortStableFunc(found, func(a, b rankedResult) int { return cmp.Compare(b.score, a.score) })
+		}
+	}
+	out := source.NewCandidates[domain.SearchResult](query.Limit, query.Kinds)
+	for _, one := range found {
+		if !out.Add(one.result.Path, one.result) {
+			break
+		}
+	}
+	return out.GetItems(), nil
+}
+
+// rankedResult is a search result with the negated bm25 it is ordered by.
+type rankedResult struct {
+	result domain.SearchResult
+	score  float64
+}
+
+func (q *Search) readRanked(ctx context.Context, hasWordScore bool, statement string, args ...any) (_ []rankedResult, err error) {
+	rows, err := q.db.QueryContext(ctx, statement, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 
+	var out []rankedResult
 	for rows.Next() {
 		var p domain.SearchResult
 		var row int64
@@ -107,14 +152,12 @@ func (q *Search) readResults(ctx context.Context, vault int64, expression string
 			return nil, err
 		}
 		p.ChunkID = FormatID(row)
-		if search.hasWordScore {
+		if hasWordScore {
 			p.WordScore = &score
 		}
-		if !out.Add(p.Path, p) {
-			break
-		}
+		out = append(out, rankedResult{result: p, score: score})
 	}
-	return out.GetItems(), rows.Err()
+	return out, rows.Err()
 }
 
 func isQueryError(err error) bool {
@@ -157,11 +200,40 @@ func (q *Search) hasOtherCoarseRecipe(ctx context.Context, recipe string) bool {
 	return err == nil && currentRecipe != "" && currentRecipe != recipe
 }
 
-func (q *Search) findNearestWithPrefix(ctx context.Context, vault int64, scope source.CoarseQuery) (_ []int64, err error) {
-	query, k, pathPrefix := scope.Vector, scope.Limit, scope.PathPrefix
-	if pathPrefix == "" && scope.PluginPrefix == "" && len(scope.Kinds) == 0 {
-		return q.findNearestByBits(ctx, vault, query, k)
+// findNearestWithPrefix compares the files and the plugin sources of a search separately, each
+// within its own limit: the files by the nearest-neighbour index where the search names all of
+// them, the plugin sources within their range of paths.
+func (q *Search) findNearestWithPrefix(ctx context.Context, vault int64, scope source.CoarseQuery) ([]int64, error) {
+	if scope.PathPrefix == "" && scope.PluginPrefix == "" && len(scope.Kinds) == 0 {
+		return q.findNearestByBits(ctx, vault, scope.Vector, scope.Limit)
 	}
+	if !slices.Contains(scope.Kinds, domain.KindPlugin) {
+		return q.findNearestUnderPrefix(ctx, vault, scope)
+	}
+	var found []int64
+	files := scope
+	files.Kinds = slices.DeleteFunc(slices.Clone(scope.Kinds), func(kind domain.SourceKind) bool { return kind == domain.KindPlugin })
+	files.PluginPrefix, files.ExcludePrefix = "", ""
+	isEveryFile := slices.Contains(files.Kinds, domain.KindNote) && slices.Contains(files.Kinds, domain.KindFile)
+	var err error
+	switch {
+	case scope.PathPrefix == "" && isEveryFile:
+		found, err = q.findNearestByBits(ctx, vault, scope.Vector, scope.Limit)
+	case len(files.Kinds) > 0:
+		found, err = q.findNearestUnderPrefix(ctx, vault, files)
+	}
+	if err != nil {
+		return nil, err
+	}
+	plugins := scope
+	plugins.Kinds = []domain.SourceKind{domain.KindPlugin}
+	plugins.PathPrefix = cmp.Or(scope.PathPrefix, scope.PluginPrefix, "/plugin/")
+	passages, err := q.findNearestUnderPrefix(ctx, vault, plugins)
+	return append(found, passages...), err
+}
+
+func (q *Search) findNearestUnderPrefix(ctx context.Context, vault int64, scope source.CoarseQuery) (_ []int64, err error) {
+	query, k, pathPrefix := scope.Vector, scope.Limit, scope.PathPrefix
 	ctx, err = sqlwrite.DetachCancel(ctx)
 	if err != nil {
 		return nil, err

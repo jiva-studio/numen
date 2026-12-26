@@ -20,7 +20,7 @@ SELECT c.id, s.path, s.kind, COALESCE(s.producer, ''), COALESCE(s.content_hash, 
        c.length,
        COALESCE(c.location, ''),
        0,
-       0
+       -h.rank
 FROM hits h
 JOIN chunks c ON c.id = h.rowid
 JOIN sources s ON s.id = c.source_id
