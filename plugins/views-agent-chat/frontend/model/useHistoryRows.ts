@@ -65,18 +65,20 @@ export function useHistoryRows(history: History) {
     }))
   })
 
-  watch([term, catalogue.rows], ([text], _, onCleanup) => {
-    hits.value = []
-    error.value = ''
-    isPending.value = !!text
+  watch([term, catalogue.rows], ([text], [previous], onCleanup) => {
+    if (text !== previous) {
+      hits.value = []
+      error.value = ''
+      isPending.value = !!text
+    }
     if (!text) return
     let isCurrent = true
     async function readMatches() {
       const result = await history.actions.search(text)
       if (!isCurrent) return
       isPending.value = false
-      if (result.ok) hits.value = result.value
-      else error.value = result.error.message
+      hits.value = result.ok ? result.value : []
+      error.value = result.ok ? '' : result.error.message
     }
     const timer = setTimeout(() => runInBackground(readMatches(), reportFailure), 250)
     onCleanup(() => {
