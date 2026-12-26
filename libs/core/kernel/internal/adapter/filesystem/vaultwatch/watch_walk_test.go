@@ -32,10 +32,11 @@ func TestAFolderTooLargeToWalkIsTheWholeVault(t *testing.T) {
 		}
 	}
 
-	_, missing, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
+	watched, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}
+	missing := watched.Lost
 
 	if err := os.Rename(aside, filepath.Join(root, "library")); err != nil {
 		t.Skipf("the folder could not be moved into the vault whole: %v", err)

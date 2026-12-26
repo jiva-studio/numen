@@ -22,10 +22,11 @@ import (
 
 func watchVault(t *testing.T, hub *watchhub.Hub, root string) func() []string {
 	t.Helper()
-	changes, _, err := vaultwatch.Watcher{Hub: hub}.WatchVault(t.Context(), domain.Vault{Path: root})
+	watched, err := vaultwatch.Watcher{Hub: hub}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}
+	changes := watched.Changes
 	return func() []string {
 		select {
 		case paths := <-changes:
@@ -110,10 +111,11 @@ func write(t *testing.T, root, name, body string) {
 // it, and nothing behind it.
 func TestOneSaveIsOneReport(t *testing.T) {
 	root := vaulttest.CreateVault(t, map[string]string{"Note.md": "# Note\n"}, nil)
-	changes, _, err := vaultwatch.Watcher{Hub: watchhub.NewHub(), Options: vaultconfig.Options{DebounceDelay: 200 * time.Millisecond}}.WatchVault(t.Context(), domain.Vault{Path: root})
+	watched, err := vaultwatch.Watcher{Hub: watchhub.NewHub(), Options: vaultconfig.Options{DebounceDelay: 200 * time.Millisecond}}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}
+	changes := watched.Changes
 
 	for i := range 5 {
 		write(t, root, "Note.md", fmt.Sprintf("# Note\n\nrevision %d\n", i))
@@ -141,10 +143,12 @@ func TestWatchVault_RequestsReloadWhenFolderRemoved(t *testing.T) {
 		"projects/Plan.md":   "# Plan\n",
 		"projects/deep/A.md": "# A\n",
 	}, nil)
-	changes, missing, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
+	watched, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}
+	changes := watched.Changes
+	missing := watched.Lost
 
 	// The index holds the contents of the removed folder, so the watcher requests a full vault reload.
 	if err := os.Rename(filepath.Join(root, "projects"), filepath.Join(t.TempDir(), "gone")); err != nil {
@@ -196,10 +200,12 @@ func TestAFolderWithADotInItsNameIsStillAFolder(t *testing.T) {
 		"Note.md":              "# Note\n",
 		"2026.archive/Kept.md": "# Kept\n",
 	}, nil)
-	changes, missing, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
+	watched, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}
+	changes := watched.Changes
+	missing := watched.Lost
 
 	if err := os.RemoveAll(filepath.Join(root, "2026.archive")); err != nil {
 		t.Fatal(err)
@@ -231,10 +237,11 @@ func TestAFolderWithADotInItsNameIsStillAFolder(t *testing.T) {
 func TestDebouncingContinuesWhileNoListenerIsRegistered(t *testing.T) {
 	root := vaulttest.CreateVault(t, map[string]string{"Note.md": "# Note\n"}, nil)
 	hub := watchhub.NewHub()
-	changes, _, err := vaultwatch.Watcher{Hub: hub, Options: vaultconfig.Options{DebounceDelay: 50 * time.Millisecond}}.WatchVault(t.Context(), domain.Vault{Path: root})
+	watched, err := vaultwatch.Watcher{Hub: hub, Options: vaultconfig.Options{DebounceDelay: 50 * time.Millisecond}}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}
+	changes := watched.Changes
 	awaitDelivery := watchDeliveries(t, hub, root)
 
 	// Two changes, each delivered by the operating system before the next, and nothing reading in between.
@@ -306,10 +313,12 @@ func TestASaveThroughATemporaryFileReportsTheNoteOnce(t *testing.T) {
 // made after it started is part of that tree.
 func TestANewNoteInANewFolderIsReported(t *testing.T) {
 	root := vaulttest.CreateVault(t, map[string]string{"Note.md": "# Note\n"}, nil)
-	changes, missing, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
+	watched, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}
+	changes := watched.Changes
+	missing := watched.Lost
 
 	createFollowedFolder(t, root, "later", missing)
 	write(t, root, "later/Added.md", "# Added\n")
@@ -324,10 +333,11 @@ func TestABookAppearingIsReported(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, "library"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	changes, _, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
+	watched, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}
+	changes := watched.Changes
 
 	// The folder is part of the watch before the book arrives, and the book is
 	// built whole outside the vault and moved in, so it arrives in one event.
@@ -356,10 +366,12 @@ func TestABookAppearingIsReported(t *testing.T) {
 // regular file the vault does not ignore, whatever its type.
 func TestAnImageAppearingIsReported(t *testing.T) {
 	root := vaulttest.CreateVault(t, map[string]string{"Note.md": "# Note\n"}, nil)
-	changes, missing, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
+	watched, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}
+	changes := watched.Changes
+	missing := watched.Lost
 
 	createFollowedFolder(t, root, "assets", missing)
 	write(t, root, "assets/scan.png", "PNG\n")
@@ -453,10 +465,12 @@ func TestAFolderTheVaultIgnoresGoingAwayIsNotALoss(t *testing.T) {
 		"node_modules/left/A.md": "# A\n",
 		"archive/deep/Buried.md": "# Buried\n",
 	}, []string{"node_modules/", "archive/"})
-	changes, missing, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
+	watched, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}
+	changes := watched.Changes
+	missing := watched.Lost
 
 	for _, removed := range []string{".git", "node_modules", "archive"} {
 		if err := os.RemoveAll(filepath.Join(root, removed)); err != nil {
@@ -486,10 +500,12 @@ func TestAFolderTheVaultIgnoresGoingAwayIsNotALoss(t *testing.T) {
 // folder the walk stops at, so neither half of that is the vault's.
 func TestAFolderTheVaultIgnoresArrivingIsNotRemembered(t *testing.T) {
 	root := vaulttest.CreateVault(t, map[string]string{"Note.md": "# Note\n"}, nil)
-	changes, missing, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
+	watched, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}
+	changes := watched.Changes
+	missing := watched.Lost
 
 	// Events arrive in the order they happened, so a batch naming the note is
 	// the watcher having already seen the folder arrive.
@@ -534,10 +550,12 @@ func TestAVaultReachedThroughALinkIsFollowedLikeAnyOther(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	changes, missing, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: link})
+	watched, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: link})
 	if err != nil {
 		t.Fatal(err)
 	}
+	changes := watched.Changes
+	missing := watched.Lost
 	write(t, physical, "Note.md", "# Note\n\nedited\n")
 
 	select {
@@ -557,13 +575,14 @@ func TestAVaultReachedThroughALinkIsFollowedLikeAnyOther(t *testing.T) {
 // never stops long enough for a hold that begins again at every event.
 func TestAVaultThatIsNeverStillIsStillReported(t *testing.T) {
 	root := vaulttest.CreateVault(t, map[string]string{"Note.md": "# Note\n"}, nil)
-	changes, _, err := vaultwatch.Watcher{
+	watched, err := vaultwatch.Watcher{
 		Hub:     watchhub.NewHub(),
 		Options: vaultconfig.Options{DebounceDelay: 200 * time.Millisecond},
 	}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}
+	changes := watched.Changes
 
 	stop := make(chan struct{})
 	writing := make(chan struct{})

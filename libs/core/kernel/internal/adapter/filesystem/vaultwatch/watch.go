@@ -7,6 +7,7 @@ import (
 
 	"github.com/rjeczalik/notify"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
@@ -51,10 +52,11 @@ type Watcher struct {
 func (w Watcher) WatchVault(
 	ctx context.Context,
 	v domain.Vault,
-) (changes <-chan []string, lostChan <-chan struct{}, err error) {
+) (vaultreading.VaultWatch, error) {
+	var none vaultreading.VaultWatch
 	reader, err := vaultreader.Open(v.Path, w.Options)
 	if err != nil {
-		return nil, nil, err
+		return none, err
 	}
 	opts := w.Options
 
@@ -65,9 +67,10 @@ func (w Watcher) WatchVault(
 
 	raw := make(chan notify.EventInfo, handover)
 	dropped := make(chan struct{}, 1)
-	stop, err := w.Hub.WatchReportingLoss(reader.Root(), true, raw, dropped)
+	failed := make(chan error, 1)
+	stop, err := w.Hub.WatchReportingLoss(reader.Root(), true, raw, dropped, failed)
 	if err != nil {
-		return nil, nil, err
+		return none, err
 	}
 
 	debounced := make(chan []string)
@@ -88,7 +91,7 @@ func (w Watcher) WatchVault(
 		debounce(ctx, shape, opts, queue, debounced, removed)
 	}()
 
-	return debounced, removed, nil
+	return vaultreading.VaultWatch{Changes: debounced, Lost: removed, Unwatched: failed}, nil
 }
 
 // WatchFile follows one file and reports each time it changes.

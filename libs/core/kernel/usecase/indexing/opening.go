@@ -92,6 +92,7 @@ func (o *VaultOpener) Begin(
 	watching, err := follow.Begin(ctx, v)
 	if err == nil {
 		open.watching = watching
+		open.unwatchedFolders = watching.unwatched
 	}
 	open.unwatched = err
 	return open
@@ -106,6 +107,8 @@ type OpenVault struct {
 	errorHandler window.ErrorHandler
 	watching     runner
 	unwatched    error
+
+	unwatchedFolders <-chan error
 }
 
 // progressScanner reads a whole vault into the index and reports its progress.
@@ -122,6 +125,9 @@ type runner interface {
 
 // GetUnwatchedReason is why the vault is not being followed, and nothing while it is.
 func (o *OpenVault) GetUnwatchedReason() error { return o.unwatched }
+
+// GetUnwatchedFolders yields why folders of a followed vault are not watched.
+func (o *OpenVault) GetUnwatchedFolders() <-chan error { return o.unwatchedFolders }
 
 // Read traverses the vault into the index and returns what the walk did. It then deletes the text versions of the
 // paths the index and the vault no longer hold, and the temporary copies saves that did not finish left.

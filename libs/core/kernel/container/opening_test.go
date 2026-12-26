@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
@@ -179,8 +181,8 @@ type waves struct {
 	lostChan chan struct{}
 }
 
-func (w *waves) WatchVault(context.Context, domain.Vault) (<-chan []string, <-chan struct{}, error) {
-	return w.changes, w.lostChan, nil
+func (w *waves) WatchVault(context.Context, domain.Vault) (vaultreading.VaultWatch, error) {
+	return vaultreading.VaultWatch{Changes: w.changes, Lost: w.lostChan}, nil
 }
 
 func makeStagedReaders() *staged {
@@ -306,8 +308,8 @@ func (r gating) Read(ctx context.Context, path string) ([]byte, error) {
 // refusing is a watcher on a machine that has no watches left to give.
 type refusing struct{}
 
-func (refusing) WatchVault(context.Context, domain.Vault) (<-chan []string, <-chan struct{}, error) {
-	return nil, nil, os.ErrPermission
+func (refusing) WatchVault(context.Context, domain.Vault) (vaultreading.VaultWatch, error) {
+	return vaultreading.VaultWatch{}, os.ErrPermission
 }
 
 func openVault(t *testing.T, notes map[string]string) (container.TestInstallation, *container.Index, domain.Vault) {

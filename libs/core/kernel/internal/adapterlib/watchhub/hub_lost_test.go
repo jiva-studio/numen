@@ -15,7 +15,7 @@ func TestAFollowerWithAFullChannelReceivesALossSignal(t *testing.T) {
 	h := newHub(system)
 	c := make(chan notify.EventInfo, 1)
 	lost := make(chan struct{}, 1)
-	stop, err := h.WatchReportingLoss(dirs["vault"], true, c, lost)
+	stop, err := h.WatchReportingLoss(dirs["vault"], true, c, lost, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestAFollowerThatKeepsUpReceivesNoLossSignal(t *testing.T) {
 	h := newHub(system)
 	c := make(chan notify.EventInfo, 2)
 	lost := make(chan struct{}, 1)
-	stop, err := h.WatchReportingLoss(dirs["vault"], true, c, lost)
+	stop, err := h.WatchReportingLoss(dirs["vault"], true, c, lost, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

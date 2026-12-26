@@ -105,6 +105,15 @@ func (r *PassRunner) startIndexing(
 		r.failures.SetWatchError(started.Unwatched.Error())
 		r.reportEvent(v, "Vault watch unavailable", started.Unwatched)
 	}
+	// A folder left without a watch while the vault was opened is reported before the window reads it.
+	select {
+	case why := <-started.UnwatchedFolders:
+		r.reportUnwatched(v, why)
+	default:
+		if started.UnwatchedFolders != nil {
+			running.Go(func() { r.awaitUnwatched(ctx, v, started.UnwatchedFolders) })
+		}
+	}
 	running.Go(func() {
 		started.Run(ctx)
 		// No changes reach the window once the watch stops, so the vault is not
@@ -133,6 +142,21 @@ func (r *PassRunner) startIndexing(
 	return started, running.Wait
 }
 
+func (r *PassRunner) awaitUnwatched(ctx context.Context, v domain.Vault, unwatched <-chan error) {
+	select {
+	case <-ctx.Done():
+	case why := <-unwatched:
+		r.reportUnwatched(v, why)
+		r.reporter.reportReload()
+	}
+}
+
+func (r *PassRunner) reportUnwatched(v domain.Vault, why error) {
+	r.diag.say("not watching every folder of %s: %v\n", v.Name, why)
+	r.failures.SetWatchError(why.Error())
+	r.reportEvent(v, "Vault watch incomplete", why)
+}
+
 func (r *PassRunner) reportEvent(v domain.Vault, event string, err error) {
 	if r.report != nil {
 		r.report(v, event, err)
@@ -150,6 +174,7 @@ func (r *PassRunner) reportFailure(err error) {
 // ChangeSink tells the window, the index and the text versions what the passes behind a vault
 // found changed. ChangeReporter is its implementation.
 type ChangeSink interface {
+	reportReload()
 	listenVersions(indexed IndexSession, triggers *triggerPasses)
 	checkTexts(ctx context.Context, v domain.Vault, paths []string)
 	newChangeReporter(triggers *triggerPasses, checkTexts func(paths []string)) func(paths, assets []string, reload bool)
