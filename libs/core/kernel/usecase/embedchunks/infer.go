@@ -157,8 +157,7 @@ type extractor struct {
 	from         string
 	text         string
 	isIndexed    bool
-	// unanswered are the plugins that failed to answer, which are not asked again in this pass.
-	unanswered map[string]bool
+	unanswered   map[string]bool
 }
 
 func (e *extractor) readChunkSource(ctx context.Context, chunk domain.SearchResult) (string, bool, error) {
