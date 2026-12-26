@@ -26,7 +26,18 @@ const startChats = (
   ask: Ask,
   getModel: () => Promise<Result<AgentModel, string>> = withHeron,
   undo: Undo = () => Promise.resolve(asValue({ undone: ['Seeds.md'], kept: [] })),
-) => useChats({ initial, ask, undo, now: 'Now', vaultId: 'garden', getModel, clock: browserClock })
+) =>
+  useChats({
+    initial,
+    ask,
+    undo,
+    readRunReplies: () => Promise.resolve(new Map()),
+    onRejected: () => undefined,
+    now: 'Now',
+    vaultId: 'garden',
+    getModel,
+    clock: browserClock,
+  })
 
 const PEAS = { text: 'Added peas', changes: [{ path: 'Seeds.md' }], run: 'run-peas' }
 

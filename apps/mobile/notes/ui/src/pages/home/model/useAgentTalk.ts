@@ -60,6 +60,12 @@ export function useAgentTalk(options: AgentTalkOptions) {
     initial: options.chats,
     ask: options.agent.ask,
     undo: options.agent.undo,
+    readRunReplies: options.agent.readRunReplies,
+    onRejected: (text, reason) => {
+      // The person may have written more while the message was being prepared.
+      options.message.value = [text, options.message.value].filter(Boolean).join('\n')
+      if (reason) options.onError(reason)
+    },
     now: CHAT_WORDS.now,
     vaultId: options.vaultId,
     getModel: model.getModel,

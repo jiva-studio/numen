@@ -68,6 +68,7 @@ export function createHistoryAgent() {
     ask: agent.ask,
     undo: agent.undo,
     listModels: agent.listModels,
+    readRunReplies: agent.readRunReplies,
     searchHistory: (query: string) =>
       Promise.resolve(
         asValue(

@@ -12,7 +12,9 @@ export function createMobileAgent(
     ask: agent.ask,
     listModels: agent.listModels,
     undo: agent.undo,
-    createChatHistory: () => createChatHistoryApi(core.plugins, core.chatHistoryService, getVaultId),
+    readRunReplies: agent.readRunReplies,
+    createChatHistory: () =>
+      createChatHistoryApi(core.plugins, core.chatHistoryService, getVaultId),
     searchHistory: createChatSearch(search, core.chatHistoryService),
   }
 }

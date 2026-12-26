@@ -3,21 +3,21 @@ import type { Clock } from '@numen/ui'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { chathistory } from '@numen/plugin-sdk/contracts'
 import {
-  updateChat,
   type AgentModel,
   type AgentScreenContext,
   type Ask,
   type Chat,
-  type ChatTurn,
   type LiveTurn,
   type Reply,
+  type ReadRunReplies,
   type Undo,
 } from '../lib/chat'
 import { listEarlierMessages } from '../lib/earlier'
-import { getDisplayedReply, getReplyTurn, withSaveError } from './replyTurn'
+import { createTurnEnd } from './endTurn'
 import type { ChatSearch } from '../lib/chatList'
 import { reserveTurn } from './saveTurn'
 import { createAnswerTasks } from './createAnswerTasks'
+import { createFirstTextMeasurement, recordTiming } from './measureTurn'
 import type { useChatArchive } from './useChatArchive'
 
 /** What the chats are drawn from and talk to: the vault each message is put in, and the model it is put to. */
@@ -31,6 +31,9 @@ export interface ChatsOptions {
   readonly undo: Undo
   readonly history?: chathistory.ChatHistoryApi
   readonly searchHistory?: ChatSearch | undefined
+  readonly readRunReplies: ReadRunReplies
+  /** Takes back a message that was not sent, with the reason when there is one to tell. */
+  readonly onRejected: (text: string, reason?: string) => void
 }
 
 export interface SendSnapshot {
@@ -38,7 +41,7 @@ export interface SendSnapshot {
   readonly screen?: AgentScreenContext | undefined
 }
 
-interface AnswerDisplay {
+export interface AnswerDisplay {
   start(chatId: string, run: number, isCard: boolean): void
   showTurn(chatId: string, run: number, turn: LiveTurn): void
   settle(chatId: string, run: number, reply: Reply): void
@@ -48,7 +51,11 @@ interface AnswerDisplay {
 type Archive = ReturnType<typeof useChatArchive>
 type MessageWindow = Archive['opened']['value']
 
-function canShowQuestion(archive: Archive | undefined, inChat: string | null, selected: MessageWindow | undefined) {
+function canShowQuestion(
+  archive: Archive | undefined,
+  inChat: string | null,
+  selected: MessageWindow | undefined,
+) {
   if (!archive) return false
   const current = archive.opened.value
   return inChat === null ? current === selected : current?.chatId === inChat && !current.hasLater
@@ -105,7 +112,10 @@ async function prepareTurn(
   const reserved = await reserveTurn(history, question, previous.value)
   if (!reserved.ok) return reserved
   const writer = reserved.value
-  return asValue({ question: { ...question, runId: writer.runId, earlier: writer.earlier }, writer })
+  return asValue({
+    question: { ...question, runId: writer.runId, earlier: writer.earlier },
+    writer,
+  })
 }
 
 function getChatId(inChat: string | null, archive: Archive | undefined, last: string | null) {
@@ -118,45 +128,13 @@ export function createTurnSender(
   archive: Archive | undefined,
   answer: AnswerDisplay,
 ) {
-  const { now, clock } = options
+  const { clock } = options
   const history = options.history && createContextualHistory(options.history)
   const tasks = createAnswerTasks(options.ask, history)
   let current: string | null = null
   let runs = 0
 
-  const saveTurn = (chatId: string, text: string, turn: ChatTurn): void => {
-    const updated = updateChat(chats.value, now, { chatId, text, turn })
-    if (!archive) {
-      chats.value = updated
-      return
-    }
-    const chat = updated.find((entry) => entry.id === chatId)
-    if (chat) archive.append(chat)
-  }
-
-  async function finish({ chatId, text, run, answered, saved, answerId }: {
-    chatId: string
-    text: string
-    run: number
-    answered: Result<Reply, string>
-    saved: Result<undefined, chathistory.HistoryError> | undefined
-    answerId: string | undefined
-  }) {
-    const reply = answered.ok ? answered.value : { text: answered.error, failure: answered.error }
-    const result = withSaveError(reply, saved)
-    const page = archive?.opened.value
-    if (!archive || (page?.chatId === chatId && !page.hasLater)) {
-      saveTurn(chatId, text, getReplyTurn(result, answerId, saved))
-    }
-    answer.settle(chatId, run, result)
-    if (archive && saved?.ok) await archive.catalogue.load()
-  }
-
-  function rejectTurn(chatId: string, text: string, run: number, message: string) {
-    if (archive) archive.catalogue.error.value = { code: 'chat_not_started', message }
-    else saveTurn(chatId, text, { text: message, failure: message, isMine: false })
-    answer.settle(chatId, run, { text: message })
-  }
+  const { saveTurn, finish, reject } = createTurnEnd(options, chats, archive, { answer, tasks })
 
   const sendTo = async (
     text: string,
@@ -166,6 +144,7 @@ export function createTurnSender(
     const { startedAt = clock.now(), screen } = snapshot
     const chatId = getChatId(inChat, archive, current)
     const run = (runs += 1)
+    if (archive && !tasks.claim(chatId, run)) return options.onRejected(text)
     current = chatId
     if (!options.history) saveTurn(chatId, text, { isMine: true, text })
     answer.start(chatId, run, inChat === null)
@@ -174,7 +153,7 @@ export function createTurnSender(
     const readyAt = clock.now()
     recordTiming('request-ready', startedAt, readyAt)
 
-    if (!prepared.ok) return rejectTurn(chatId, text, run, prepared.error)
+    if (!prepared.ok) return reject(chatId, text, run, prepared.error)
     const { writer, question } = prepared.value
     if (writer && canShowQuestion(archive, inChat, selected))
       saveTurn(chatId, text, { isMine: true, text, messageId: writer.questionId })
@@ -184,7 +163,7 @@ export function createTurnSender(
       answer.showTurn(chatId, run, turn)
     })
     recordTiming('total', startedAt, clock.now())
-    await finish({ chatId, text, run, answered: getDisplayedReply(answered, writer?.getText()), saved, answerId: writer?.answerId })
+    await finish({ chatId, text, run, answered, saved, writer })
     if (isDeleted) answer.drop(run)
   }
 
@@ -202,21 +181,4 @@ function addScreenContext(
   screen?: AgentScreenContext,
 ): Parameters<Ask>[0] {
   return screen ? { ...question, screen } : question
-}
-
-function createFirstTextMeasurement(clock: Pick<Clock, 'now'>, startedAt: number, readyAt: number) {
-  let hasText = false
-  return (turn: LiveTurn): void => {
-    if (hasText || turn.text.trim() === '') return
-    hasText = true
-    const firstTextAt = clock.now()
-    recordTiming('first-text', startedAt, firstTextAt)
-    recordTiming('response-first-text', readyAt, firstTextAt)
-  }
-}
-
-function recordTiming(phase: string, start: number, end: number): void {
-  const name = `numen.agent.${phase}`
-  performance.clearMeasures(name)
-  performance.measure(name, { start, end })
 }
