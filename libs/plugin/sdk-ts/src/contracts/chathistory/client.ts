@@ -15,7 +15,6 @@ const vaultChanged: chathistory.HistoryError = {
 }
 
 export interface CallOptions {
-  /** The request is sent so that it completes after the window goes away. */
   readonly isKeptAlive?: boolean
 }
 
@@ -173,10 +172,6 @@ async function acknowledge(answer: Promise<Reply<Empty>>): Promise<Reply<undefin
   return result.ok ? asValue(undefined) : result
 }
 
-/**
- * The runs the window has started and not saved. A window that is closed or reloaded saves no answer, so it marks
- * them interrupted as it goes.
- */
 function createUnfinishedRuns(transport: Transport, vaultId: string) {
   const runs = new Map<string, string>()
 
@@ -191,7 +186,7 @@ function createUnfinishedRuns(transport: Transport, vaultId: string) {
         text: '',
         error: '',
       }
-      // The page is gone before an answer, and a failure has no one to reach.
+      // The page unloads before the response arrives.
       transport.call('FinishTurn', request, { isKeptAlive: true }).catch(() => undefined)
       remove(runId)
     }

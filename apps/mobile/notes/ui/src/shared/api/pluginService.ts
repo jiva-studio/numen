@@ -12,7 +12,6 @@ interface PluginFailure {
 
 interface CallOptions {
   readonly startsPlugin?: boolean
-  /** The request completes after the page goes away. */
   readonly isKeptAlive?: boolean
 }
 

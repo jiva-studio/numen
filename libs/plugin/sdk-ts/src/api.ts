@@ -45,7 +45,7 @@ interface ApiOptions {
 /**
  * The options of one call. A call whose startsPlugin is false, where it is true when absent, reaches a backend that
  * runs, is starting or is kept, and else fails at once with NOT_STARTED. A call whose isKeptAlive is true completes
- * after the window goes away.
+ * after the page unloads.
  */
 interface ApiCallOptions {
   readonly signal?: AbortSignal
