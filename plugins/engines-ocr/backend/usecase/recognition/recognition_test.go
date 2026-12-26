@@ -614,17 +614,13 @@ func TestRecognizeInTwoVaultsOnTheSamePathReportsTwoTasks(t *testing.T) {
 		for _, task := range s.queue.ListTasks() {
 			byID[task.ID] = task
 		}
-		if p, okP := byID[physicsID]; okP {
-			if c, okC := byID[chemID]; okC {
-				if p.CompletedCount != 0 || p.TotalCount != 2 || c.CompletedCount != 1 || c.TotalCount != 2 {
-					t.Errorf("tasks %+v and %+v, want 0/2 in Physics and 1/2 in Chemistry", p, c)
-				}
-				break
-			}
+		p, c := byID[physicsID], byID[chemID]
+		if p.CompletedCount == 0 && p.TotalCount == 2 && c.CompletedCount == 1 && c.TotalCount == 2 {
+			break
 		}
 		select {
 		case <-deadline:
-			t.Fatalf("tasks %+v, want both %s and %s", s.queue.ListTasks(), physicsID, chemID)
+			t.Fatalf("tasks %+v, want 0/2 in %s and 1/2 in %s", s.queue.ListTasks(), physicsID, chemID)
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
