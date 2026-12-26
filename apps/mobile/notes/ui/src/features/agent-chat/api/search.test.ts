@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { SEARCH_MODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createMobileClients } from '@/shared/api/clients'
@@ -28,7 +28,7 @@ describe('chat list search', () => {
       },
     })
     const search = createChatSearch(createMobileClients(transport).search, collectionFilter.pluginId)
-    const result = await search('wolves')
+    const result = await search('wolves', new AbortController().signal)
 
     expect(asked).toMatchObject([
       request,
@@ -41,5 +41,36 @@ describe('chat list search', () => {
         { chatId: 'chat', messageId: 'first', title: 'Wolves', excerpt: 'The wolves crossed', ranges: [] },
       ],
     })
+  })
+})
+
+describe('a superseded chat list search', () => {
+  it('cancels both of its calls in the core by their ids', async () => {
+    const asked: string[] = []
+    const canceled: string[] = []
+    const transport = createCoreTransport({
+      search: {
+        searchNames: (query) => {
+          asked.push(query.searchId)
+          return {}
+        },
+        searchText: (query) => {
+          asked.push(query.searchId)
+          return {}
+        },
+        cancelSearch: ({ searchId }) => {
+          canceled.push(searchId)
+          return {}
+        },
+      },
+    })
+    const controller = new AbortController()
+    const search = createChatSearch(createMobileClients(transport).search, 'archive')
+    const result = search('wolves', controller.signal)
+    controller.abort()
+    await result
+    await vi.waitFor(() => expect(canceled).toHaveLength(2))
+    expect(new Set(canceled).size).toBe(2)
+    await vi.waitFor(() => expect([...canceled].sort()).toEqual([...asked].sort()))
   })
 })

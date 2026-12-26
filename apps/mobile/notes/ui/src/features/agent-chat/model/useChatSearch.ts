@@ -14,26 +14,28 @@ export function useChatSearch(props: {
   const term = computed(() => query.value.trim())
 
   const revision = computed(() => props.archive?.catalogue.page.value?.revision)
-  watch([term, revision, () => props.archive], ([text, , archive], _, onCleanup) => {
-    error.value = ''
-    hits.value = []
-    pending.value = false
+  watch([term, revision, () => props.archive], ([text, , archive], [previous, , searched], onCleanup) => {
+    // A change of the chat list searches again and keeps the results until the new answer.
+    if (text !== previous || archive !== searched) {
+      error.value = ''
+      hits.value = []
+      pending.value = Boolean(text && archive)
+    }
     if (!text || !archive) return
-    pending.value = true
-    let isCurrent = true
+    const controller = new AbortController()
     const handle = browserTimer.start(() => {
       runInBackground(
-        archive.search(text).then((result) => {
-          if (!isCurrent) return
+        archive.search(text, controller.signal).then((result) => {
+          if (controller.signal.aborted) return
           pending.value = false
-          if (result.ok) hits.value = result.value
-          else error.value = result.error.message
+          hits.value = result.ok ? result.value : []
+          error.value = result.ok ? '' : result.error.message
         }),
         reportFailure,
       )
     }, 250)
     onCleanup(() => {
-      isCurrent = false
+      controller.abort()
       browserTimer.stop(handle)
     })
   })
