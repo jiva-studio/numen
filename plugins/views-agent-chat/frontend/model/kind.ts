@@ -13,7 +13,7 @@ import { chataddress } from '@numen/plugin-sdk/contracts'
 import type { ChatOpening } from '../lib/chatTarget'
 import { createChatNavigator } from './chatNavigator'
 import { createTabTitle } from '../lib/title'
-import { createSavedConversation, parseSavedConversation } from '../lib/saved'
+import { parseSavedConversation } from '../lib/saved'
 import { createAgentTabDeps, type AgentChatHost } from './tabDeps'
 import type { AgentTabState } from './useAgentConversation'
 import type { AgentTabDeps, ChatTarget } from '../types'
@@ -65,7 +65,7 @@ function saveState(state: AgentTabState) {
   const { draft, history } = state
   const question = draft.userQuestion.value
   const model = draft.getSavedModel()
-  if (!history) return createSavedConversation(question, model)
+  if (!history) return { question, model }
   return {
     chatId: history.chatId.value,
     isArchived: history.session.isArchived.value,

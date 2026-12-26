@@ -19,11 +19,6 @@ export type SavedConversation = {
   readonly model: SavedModel | null
 }
 
-/** The state an agent tab saves, from its question and the model it chose. */
-export const createSavedConversation = (
-  question: string,
-  model: SavedModel | null = null,
-): SavedConversation => ({ question, model })
 
 const isObject = (value: JsonValue | undefined): value is { readonly [key: string]: JsonValue } =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

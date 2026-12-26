@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { createSavedConversation, parseSavedConversation } from './saved'
+import { parseSavedConversation } from './saved'
 
 describe('the conversation an agent tab saves', () => {
-  it('reads back as saved', () => {
-    const saved = createSavedConversation('follow-up?', {
-      connectionId: 'c-lantern',
-      modelId: 'c-meadow|clover',
-      reasoningId: 'high',
-    })
+  it('reads the chat, the draft and the chosen model', () => {
+    const saved = {
+      chatId: 'a0bc98ef-5049-4a38-8ce4-67c774afa801',
+      isArchived: true,
+      question: 'follow-up?',
+      model: { connectionId: 'c-lantern', modelId: 'c-meadow|clover', reasoningId: 'high' },
+    }
 
-    expect(parseSavedConversation(JSON.parse(JSON.stringify(saved)))).toStrictEqual(saved)
-    expect(saved).not.toHaveProperty('turns')
+    expect(parseSavedConversation(saved)).toStrictEqual(saved)
   })
 
   it('reads as empty where the value is no saved conversation, and takes no turns from it', () => {
