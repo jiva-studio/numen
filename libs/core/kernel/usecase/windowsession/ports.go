@@ -87,8 +87,10 @@ type StartedPasses struct {
 	Read      ReadNotes
 	Run       func(ctx context.Context)
 	Unwatched error
-	Publish   func()
-	Retire    func()
+	// UnwatchedFolders yields why folders of a followed vault have no watch.
+	UnwatchedFolders <-chan error
+	Publish          func()
+	Retire           func()
 }
 
 // VaultPasses starts the walk and the watch of one vault.

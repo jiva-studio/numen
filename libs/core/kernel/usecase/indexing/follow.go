@@ -50,11 +50,11 @@ func (m VaultChanges) ShouldReadAssets() bool { return m.ShouldReload || len(m.A
 // The watch starts before the first scan, so an edit made while the vault is
 // being read is buffered. A new scan waits for a walk that is already running.
 func (u Follow) Begin(ctx context.Context, v domain.Vault) (*Watch, error) {
-	changes, missing, err := u.watcher.WatchVault(ctx, v)
+	watched, err := u.watcher.WatchVault(ctx, v)
 	if err != nil {
 		return nil, err
 	}
-	return &Watch{follow: u, vault: v, changes: changes, lostChan: missing}, nil
+	return &Watch{follow: u, vault: v, changes: watched.Changes, lostChan: watched.Lost, unwatched: watched.Unwatched}, nil
 }
 
 // Watch is a vault being watched, whose events are not being acted on yet.
@@ -63,7 +63,9 @@ type Watch struct {
 	vault    domain.Vault
 	changes  <-chan []string
 	lostChan <-chan struct{}
-	failed   []string
+	// unwatched yields why folders of the vault are not watched.
+	unwatched <-chan error
+	failed    []string
 }
 
 // Run acts on everything the watch has collected, and goes on until ctx is

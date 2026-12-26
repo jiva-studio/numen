@@ -126,7 +126,8 @@ func (p testPasses) StartVault(
 	}
 
 	open := opening.Begin(ctx, v, changed, report.Failed)
-	return windowsession.StartedPasses{Read: open.Read, Run: open.Run, Unwatched: open.GetUnwatchedReason()}
+	return windowsession.StartedPasses{Read: open.Read, Run: open.Run, Unwatched: open.GetUnwatchedReason(),
+		UnwatchedFolders: open.GetUnwatchedFolders()}
 }
 
 // themeConfig is where the themes and the settings of an installation are kept.

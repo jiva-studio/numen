@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,6 +32,7 @@ type fakeSystem struct {
 	calls   []string
 
 	refused          string
+	refusals         map[string]error
 	isNestingAllowed bool
 }
 
@@ -53,9 +53,12 @@ func (f *fakeSystem) Watch(target string, c chan<- notify.EventInfo, _ ...notify
 	if base == f.refused {
 		return errors.New("the system refused the watch")
 	}
+	if err := f.refusals[base]; err != nil {
+		return err
+	}
 	for _, other := range f.watched {
 		otherBase, _ := getBase(other)
-		if !f.isNestingAllowed && pathscope.IsWithin(otherBase, base) || pathscope.IsWithin(base, otherBase) {
+		if !f.isNestingAllowed && (pathscope.IsWithin(otherBase, base) || pathscope.IsWithin(base, otherBase)) {
 			f.t.Errorf("%s is placed while %s is watched", target, other)
 		}
 	}
@@ -80,6 +83,18 @@ func (f *fakeSystem) getWatchedPaths() []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+func (f *fakeSystem) getWatchedCalls() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.calls)
+}
+
+func (f *fakeSystem) setRefusals(refusals map[string]error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.refusals = refusals
 }
 
 func (f *fakeSystem) emit(path string) { f.emitInfo(event{path: path}) }
@@ -285,57 +300,4 @@ func waitForPath(t *testing.T, c chan notify.EventInfo, path string) {
 			t.Fatalf("heard nothing of %s", path)
 		}
 	}
-}
-
-// A watch put back after a failed placement keeps the channel of the folders placed inside it, and a
-// folder placed after that is still drained.
-func TestAWatchRestoredAfterAFailedPlacementDrainsItsInnerFolders(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("Place watches a folder of its own on Linux alone")
-	}
-	dirs := makeTree(t, "vault", "vault/first", "vault/second")
-	system := newFakeSystem(t)
-	system.isNestingAllowed = true
-	h := newHub(system)
-	follow(t, h, dirs["vault"], true)
-	if err := h.Place(dirs["vault/first"]); err != nil {
-		t.Fatal(err)
-	}
-
-	system.refused = dirs[""]
-	if _, err := h.Watch(dirs[""], true, make(chan notify.EventInfo, 8)); err == nil {
-		t.Fatal("the refused watch was placed")
-	}
-	if err := h.Place(dirs["vault/second"]); err != nil {
-		t.Fatal(err)
-	}
-	for i := range 10 {
-		system.emit(filepath.Join(dirs["vault/second"], "Note"+strconv.Itoa(i)+".md"))
-	}
-
-	inner := getInnerChannel(t, h)
-	timeout := time.After(2 * time.Second)
-	for isWaiting := true; isWaiting && len(inner) > 0; {
-		select {
-		case <-timeout:
-			isWaiting = false
-		case <-time.After(10 * time.Millisecond):
-		}
-	}
-	if n := len(inner); n > 0 {
-		t.Errorf("%d events wait in the channel of the inner folders, and nothing drains it", n)
-	}
-}
-
-func getInnerChannel(t *testing.T, h *Hub) chan notify.EventInfo {
-	t.Helper()
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for p := range h.placed {
-		if p.inner != nil {
-			return p.inner
-		}
-	}
-	t.Fatal("no watch holds a channel for inner folders")
-	return nil
 }

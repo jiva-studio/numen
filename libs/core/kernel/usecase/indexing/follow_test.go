@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -30,16 +32,16 @@ func newManualWatcher() *manualWatcher {
 	return &manualWatcher{changes: make(chan []string), lostChan: make(chan struct{}, 1)}
 }
 
-func (h *manualWatcher) WatchVault(context.Context, domain.Vault) (<-chan []string, <-chan struct{}, error) {
-	return h.changes, h.lostChan, nil
+func (h *manualWatcher) WatchVault(context.Context, domain.Vault) (vaultreading.VaultWatch, error) {
+	return vaultreading.VaultWatch{Changes: h.changes, Lost: h.lostChan}, nil
 }
 
 // failingWatcher is a watcher that fails to start, which models an operating system
 // that has run out of watches.
 type failingWatcher struct{}
 
-func (failingWatcher) WatchVault(context.Context, domain.Vault) (<-chan []string, <-chan struct{}, error) {
-	return nil, nil, errors.New("no watches left")
+func (failingWatcher) WatchVault(context.Context, domain.Vault) (vaultreading.VaultWatch, error) {
+	return vaultreading.VaultWatch{}, errors.New("no watches left")
 }
 
 // sometimes is a set of readers that can be made to fail, which models a

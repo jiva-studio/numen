@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
+
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
@@ -68,16 +70,16 @@ func newManualWatcher() *hand {
 	return &hand{changes: make(chan []string), lostChan: make(chan struct{}, 1)}
 }
 
-func (h *hand) WatchVault(context.Context, domain.Vault) (<-chan []string, <-chan struct{}, error) {
-	return h.changes, h.lostChan, nil
+func (h *hand) WatchVault(context.Context, domain.Vault) (vaultreading.VaultWatch, error) {
+	return vaultreading.VaultWatch{Changes: h.changes, Lost: h.lostChan}, nil
 }
 
 // unwatchable is a watch that will not start, which is what an operating system
 // out of watches looks like from here.
 type unwatchable struct{}
 
-func (unwatchable) WatchVault(context.Context, domain.Vault) (<-chan []string, <-chan struct{}, error) {
-	return nil, nil, errors.New("no watches left")
+func (unwatchable) WatchVault(context.Context, domain.Vault) (vaultreading.VaultWatch, error) {
+	return vaultreading.VaultWatch{}, errors.New("no watches left")
 }
 
 // waiting is a set of readers whose reads block until the test releases them,

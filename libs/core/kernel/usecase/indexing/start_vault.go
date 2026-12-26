@@ -14,8 +14,10 @@ type StartedVault struct {
 	Read      func(ctx context.Context, during func()) (vaultreading.ScanResult, error)
 	Run       func(ctx context.Context)
 	Unwatched error
-	Publish   func()
-	Retire    func()
+	// UnwatchedFolders yields why folders of a followed vault have no watch.
+	UnwatchedFolders <-chan error
+	Publish          func()
+	Retire           func()
 }
 
 // StartVault opens a vault for a window, each time through an opener of its own.
@@ -39,10 +41,11 @@ func (u *StartVault) Execute(
 	open := opening.Begin(ctx, v, changed, errorHandler)
 	refresh := opening.GetRefresh()
 	return StartedVault{
-		Read:      open.Read,
-		Run:       open.Run,
-		Unwatched: open.GetUnwatchedReason(),
-		Publish:   func() { u.current.Publish(refresh) },
-		Retire:    u.current.Retire,
+		Read:             open.Read,
+		Run:              open.Run,
+		Unwatched:        open.GetUnwatchedReason(),
+		UnwatchedFolders: open.GetUnwatchedFolders(),
+		Publish:          func() { u.current.Publish(refresh) },
+		Retire:           u.current.Retire,
 	}
 }

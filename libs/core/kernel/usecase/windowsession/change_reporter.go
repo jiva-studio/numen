@@ -67,6 +67,11 @@ func (r *ChangeReporter) newChangeReporter(
 	}
 }
 
+// reportReload has the window read the vault and its state again.
+func (r *ChangeReporter) reportReload() {
+	r.changes.Publish(window.Change{ShouldReload: true})
+}
+
 // versionChangeReporter asks the index session to cut a file whose text versions changed, asks for
 // a pass of the triggers over the file, and reports the file to the window.
 type versionChangeReporter struct {
