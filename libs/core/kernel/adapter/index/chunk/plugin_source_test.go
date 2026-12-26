@@ -246,3 +246,53 @@ func TestDefaultVectorSearchExcludesPluginSourcesBeforeTheLimit(t *testing.T) {
 		t.Fatalf("nearest %v, error %v, want %s", nearest, err, note)
 	}
 }
+
+func TestASearchIncludingPluginSourcesRanksFilesAsASearchOfFilesDoes(t *testing.T) {
+	s := newStore(t)
+	ctx := t.Context()
+	repo := s.db.Chunks().Repository()
+	const book, note = "library/Wolves.pdf", "notes/wolf.md"
+	passages := make([]chunk.Chunk, 20)
+	for i := range passages {
+		text := fmt.Sprintf("wolf wolf %d", i)
+		passages[i] = chunk.Chunk{Start: i * 20, Text: text, Length: len(text)}
+	}
+	var vectors []chunk.Vector
+	for _, source := range []struct {
+		path   string
+		kind   domain.SourceKind
+		seed   byte
+		chunks []chunk.Chunk
+	}{
+		{book, domain.KindFile, 0xFF, passages},
+		{note, domain.KindNote, 0xFE, []chunk.Chunk{{Text: "one wolf in a much longer note about dogs", Length: 41}}},
+	} {
+		src := chunk.Source{Path: source.path, Kind: string(source.kind)}
+		if err := repo.SaveExtraction(ctx, repoVaultA, src, source.chunks); err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range s.rowsOf(repoVaultA, source.path) {
+			value := s.vectorFor(row, recipe, source.seed)
+			value.Path = source.path
+			vectors = append(vectors, value)
+		}
+	}
+	if err := repo.SaveVectors(ctx, vectors); err != nil {
+		t.Fatal(err)
+	}
+	q := queriesOf(s.db)
+	for name, kinds := range map[string][]domain.SourceKind{
+		"files": nil, "files and plugins": {domain.KindNote, domain.KindFile, domain.KindPlugin},
+	} {
+		words, err := q.FindLexical(ctx, repoVaultA, sourcedomain.LexicalQuery{Text: "wolf", Kinds: kinds, Limit: 2})
+		if err != nil || len(words) != 2 || words[0].Path != book || words[1].Path != book {
+			t.Errorf("%s by words: %v, %v", name, words, err)
+		}
+		nearest, err := q.FindNearest(ctx, repoVaultA, sourcedomain.NearestQuery{
+			Recipe: recipe, Vector: seedVector(0xFF), Kinds: kinds, Limit: 2, Floor: -1,
+		})
+		if err != nil || len(nearest) != 2 || nearest[1].ChunkID == chunk.FormatID(s.rowsOf(repoVaultA, note)[0]) {
+			t.Errorf("%s by meaning: %v, %v", name, nearest, err)
+		}
+	}
+}
