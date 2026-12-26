@@ -17,7 +17,7 @@ import { listEarlierMessages } from '../lib/earlier'
 import { getDisplayedReply, getReplyTurn, withSaveError } from './replyTurn'
 import type { ChatSearch } from '../lib/chatList'
 import { reserveTurn } from './saveTurn'
-import { createRunningAnswers } from './createRunningAnswers'
+import { createAnswerTasks } from './createAnswerTasks'
 import type { useChatArchive } from './useChatArchive'
 
 /** What the chats are drawn from and talk to: the vault each message is put in, and the model it is put to. */
@@ -121,7 +121,7 @@ export function createTurnSender(
 ) {
   const { now, clock } = options
   const history = options.history && createContextualHistory(options.history)
-  const running = createRunningAnswers(options.ask, history)
+  const tasks = createAnswerTasks(options.ask, history)
   let current: string | null = null
   let runs = 0
 
@@ -180,7 +180,7 @@ export function createTurnSender(
     if (writer && canShowQuestion(archive, inChat, selected))
       saveTurn(chatId, text, { isMine: true, text, messageId: writer.questionId })
     const measureFirstText = createFirstTextMeasurement(clock, startedAt, readyAt)
-    const { answered, saved, isDeleted } = await running.answer(question, writer, (turn) => {
+    const { answered, saved, isDeleted } = await tasks.answer(question, writer, (turn) => {
       measureFirstText(turn)
       answer.showTurn(chatId, run, turn)
     })
@@ -191,7 +191,7 @@ export function createTurnSender(
 
   return {
     sendTo,
-    stopDeleted: running.stopDeleted,
+    stopDeletedChats: tasks.stopDeletedChats,
     remember: (chatId: string): void => {
       current = chatId
     },

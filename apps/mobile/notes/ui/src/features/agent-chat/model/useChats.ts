@@ -75,7 +75,7 @@ export function useChats(options: ChatsOptions) {
   const sender = createTurnSender(options, chats, archive, { start, showTurn, settle, drop })
   // Each reading of the chat list checks that the chats being answered are still there.
   if (archive)
-    watch(archive.catalogue.page, () => runInBackground(sender.stopDeleted(), reportFailure))
+    watch(archive.catalogue.page, () => runInBackground(sender.stopDeletedChats(), reportFailure))
 
   return {
     chats,
