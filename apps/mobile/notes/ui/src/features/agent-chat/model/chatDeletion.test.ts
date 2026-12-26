@@ -27,7 +27,6 @@ const DONE = toBinary(
   create(acp.TaskDoneSchema, { stopReason: acp.StopReason.END_TURN }),
 )
 
-/** A core whose tasks say one piece and then stay open until the test releases them or they are canceled. */
 function createHeldCore() {
   const tasks: { callId: string; release: () => void }[] = []
   const canceled: string[] = []

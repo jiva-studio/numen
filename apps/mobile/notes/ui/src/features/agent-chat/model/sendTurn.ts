@@ -108,7 +108,6 @@ async function prepareTurn(
   return asValue({ question: { ...question, runId: writer.runId, earlier: writer.earlier }, writer })
 }
 
-/** The chat a message goes to: the open one, else the last one where chats are not saved, else a new one. */
 function getChatId(inChat: string | null, archive: Archive | undefined, last: string | null) {
   return inChat ?? (archive ? null : last) ?? crypto.randomUUID()
 }
