@@ -19,7 +19,6 @@ export type SavedConversation = {
   readonly model: SavedModel | null
 }
 
-
 const isObject = (value: JsonValue | undefined): value is { readonly [key: string]: JsonValue } =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
