@@ -12,6 +12,8 @@ interface PluginFailure {
 
 interface CallOptions {
   readonly startsPlugin?: boolean
+  /** The request completes after the page goes away. */
+  readonly isKeptAlive?: boolean
 }
 
 export interface PluginCaller {
@@ -127,6 +129,7 @@ export function createPluginCaller(
       },
       body: JSON.stringify(request ?? {}),
       signal: options.signal ?? null,
+      ...(options.isKeptAlive ? { keepalive: true } : {}),
     })
 
   return {

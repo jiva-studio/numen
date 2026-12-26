@@ -12,7 +12,7 @@ The service `md.numen.agents.chat.history` accepts JSON at `POST /md.numen.agent
 
 Use a lowercase UUID for the chat and fresh UUIDs for each run, question and answer. The first question has an empty `parentId`. Each continuation names the previous answer. Send the question to the agent only when `BeginTurn` returns `isStarted: true`.
 
-Keep visible text in client memory during generation. Call `FinishTurn` once with sequence 1 and all text received, including on stop or failure. An identical retry has the same effect as one call. A failure includes an error message. A crash before the final write leaves the question and loses the streamed text. A pending answer with no active run has `isInterrupted: true`. Finish it with `interrupted` and empty text before continuing.
+Keep visible text in client memory during generation. Call `FinishTurn` once with sequence 1 and all text received, including on stop or failure. An identical retry has the same effect as one call. A failure includes an error message. A crash before the final write leaves the question and loses the streamed text. A window that closes or reloads while the agent answers sends `interrupted` for its unfinished runs. A pending answer with no active run has `isInterrupted: true`. Finish it with `interrupted` and empty text before continuing.
 
 `ListChats` defaults to `lastMessageAt` in descending order. It also supports `lastModifiedAt` and ascending order. The cursor belongs to the vault, sort order and catalogue revision. Start a new page sequence when the revision changes. `WatchChanges` emits the latest revision after a change. The TypeScript client yields a result for each revision or a final failure. Cancelling closes the stream.
 
