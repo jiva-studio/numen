@@ -75,7 +75,6 @@ func (q Query) compare(left, right conversation.Summary) int {
 	return order
 }
 
-// getScope is the part of a cursor that binds it to one vault and ordering.
 func (q Query) getScope(vaultID string) string {
 	return vaultID + "\x00" + q.Sort + "\x00" + q.Order + "\x00"
 }
@@ -85,7 +84,6 @@ func (q Query) getCursor(vaultID string, last conversation.Summary) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(raw))
 }
 
-// getStart finds the first row after the date and chat ID of the cursor, whether that chat still exists or not.
 func (q Query) getStart(vaultID string, rows []conversation.Summary) (int, error) {
 	if q.Cursor == "" {
 		return 0, nil
