@@ -43,7 +43,7 @@ describe('createFileApi.findText', () => {
         },
       },
     })
-    const search = createFileApi(createMobileClients(transport))
+    const search = createFileApi(createMobileClients(transport), 'test.history')
     const signal = new AbortController().signal
     const mixed = await search.findSources!('wolves', signal, 'words', 'all')
     const chats = await search.findSources!('wolves', signal, 'words', 'chats')
@@ -58,6 +58,68 @@ describe('createFileApi.findText', () => {
     ])
     expect(chats.ok && chats.value.files.size).toBe(0)
     expect(chats.ok && chats.value.collections).toHaveLength(2)
+  })
+
+  it('gets chats of Chat History past better matches of other collections', async () => {
+    type Request = {
+      kinds: string[]
+      limit: number
+      collectionFilter?: { pluginId: string; collection: string }
+    }
+    const archive = { pluginId: 'test.archive', collection: 'chats' }
+    const history = { pluginId: 'test.history', collection: 'chats' }
+    const pages = { pluginId: 'test.history', collection: 'pages' }
+    const owners = [...Array.from({ length: 50 }, () => archive), pages, history]
+    const sources = [
+      { path: 'Wolves.md', title: 'Wolves' },
+      ...owners.map((owner, index) => ({
+        title: 'Wolves',
+        target: { ...owner, groupId: owner.pluginId, sourceId: String(index) },
+      })),
+    ]
+    // The collection filter narrows the plugin sources alone, before the limit, as in the core.
+    const select = ({ kinds, limit, collectionFilter }: Request) =>
+      sources
+        .filter((source) => {
+          if (!('target' in source)) return kinds.includes('note')
+          if (!kinds.includes('plugin')) return false
+          if (!collectionFilter) return true
+          return (
+            source.target.pluginId === collectionFilter.pluginId &&
+            source.target.collection === collectionFilter.collection
+          )
+        })
+        .slice(0, limit)
+    const transport = createCoreTransport({
+      search: {
+        searchNames: (request) => ({ matches: select(request) }),
+        searchText: (request) => ({
+          results: select(request).map((source) => ({ ...source, text: 'Wolves' })),
+        }),
+      },
+    })
+    const search = createFileApi(createMobileClients(transport), history.pluginId)
+    const signal = new AbortController().signal
+    const chats = await search.findSources!('wolves', signal, 'words', 'chats')
+    const mixed = await search.findSources!('wolves', signal, 'words', 'all')
+    const getOwners = (result: typeof chats) =>
+      result.ok && result.value.collections.map((hit) => hit.pluginId)
+    expect(getOwners(chats)).toEqual(['test.history', 'test.history'])
+    expect(getOwners(mixed)).toEqual(['test.history', 'test.history'])
+    expect(mixed.ok && [...mixed.value.files.keys()]).toEqual(['Wolves.md'])
+  })
+
+  it('leaves out a chats collection that another plugin answers', async () => {
+    const target = { pluginId: 'test.archive', collection: 'chats', groupId: 'thread' }
+    const transport = createCoreTransport({
+      search: {
+        searchNames: () => ({ matches: [{ title: 'Draft', target }] }),
+        searchText: () => ({ results: [{ title: 'Draft', text: 'Wolves', target }] }),
+      },
+    })
+    const search = createFileApi(createMobileClients(transport), 'test.history')
+    const result = await search.findSources!('wolves', new AbortController().signal, 'words', 'all')
+    expect(result.ok && result.value.collections).toEqual([])
   })
 
   it('opens a matching collection title without a message', async () => {
@@ -82,7 +144,7 @@ describe('createFileApi.findText', () => {
         searchText: () => ({ results: [] }),
       },
     })
-    const search = createFileApi(createMobileClients(transport))
+    const search = createFileApi(createMobileClients(transport), 'test.history')
     const result = await search.findSources!('draft', new AbortController().signal, 'words', 'all')
     expect(result.ok && result.value.collections).toMatchObject([
       { title: 'Draft', groupId: 'thread', excerpt: [] },
@@ -106,7 +168,7 @@ describe('createFileApi.findText', () => {
         },
       },
     })
-    const search = createFileApi(createMobileClients(transport))
+    const search = createFileApi(createMobileClients(transport), 'test.history')
 
     const signal = new AbortController().signal
     const answer = await search.findText('june', signal, 'words')
@@ -139,7 +201,7 @@ describe('createFileApi.findText', () => {
         }),
       },
     })
-    const search = createFileApi(createMobileClients(transport))
+    const search = createFileApi(createMobileClients(transport), 'test.history')
     const answer = await search.findText('weeks', new AbortController().signal, 'words')
 
     expect(answer).toStrictEqual({
@@ -176,7 +238,7 @@ describe('createFileApi.findText', () => {
         },
       },
     })
-    const search = createFileApi(createMobileClients(transport))
+    const search = createFileApi(createMobileClients(transport), 'test.history')
 
     await search.findText('june', controller.signal, 'words')
 
@@ -192,7 +254,7 @@ describe('createFileApi.findText', () => {
         },
       },
     })
-    const search = createFileApi(createMobileClients(transport))
+    const search = createFileApi(createMobileClients(transport), 'test.history')
 
     const answer = await search.findText('june', new AbortController().signal, 'words')
 

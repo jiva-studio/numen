@@ -26,7 +26,7 @@ function createVault(names: string[]) {
     },
   })
   return {
-    api: createFileApi(createMobileClients(transport)),
+    api: createFileApi(createMobileClients(transport), 'test.history'),
     fail: (why: ConnectError | null) => {
       failure = why
     },

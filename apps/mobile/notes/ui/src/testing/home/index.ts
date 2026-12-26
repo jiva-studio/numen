@@ -109,7 +109,7 @@ export function createStoryPhone(
     renameNote: core.renameNote,
     notes: createNoteApi(core.clients.notes),
     files: {
-      ...createFileApi(core.clients, {
+      ...createFileApi(core.clients, 'test.chat-history.service', {
         openFile: () =>
           trouble.failing?.includes('openFile')
             ? Promise.reject(Object.assign(new Error('no app'), { code: NO_APP }))

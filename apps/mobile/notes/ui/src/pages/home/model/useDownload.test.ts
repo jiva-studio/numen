@@ -25,8 +25,9 @@ function createVault(answer: () => object | Promise<object>) {
     },
   })
   const failures: ActionFailure[] = []
-  const downloads = useDownload(createFileApi(createMobileClients(transport)), (failure) =>
-    failures.push(failure),
+  const downloads = useDownload(
+    createFileApi(createMobileClients(transport), 'test.history'),
+    (failure) => failures.push(failure),
   )
   return { downloads, fetched, dropped, failures }
 }
