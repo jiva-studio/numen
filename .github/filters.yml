@@ -252,6 +252,7 @@ mobile:
   - plugins/notes/*.go
   - plugins/notes/manifest.json
   - plugins/notes/go.mod
+  - plugins/notes/backend/**
   - plugins/tools-taxonomy/*.go
   - plugins/tools-taxonomy/manifest.json
   - plugins/tools-taxonomy/go.mod
