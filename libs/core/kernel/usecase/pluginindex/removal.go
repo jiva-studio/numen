@@ -29,7 +29,6 @@ type Removal struct {
 // NewRemoval makes the use case.
 func NewRemoval(open OpenIndex) *Removal { return &Removal{open: open} }
 
-// RemovePluginSources removes what
 func (u *Removal) RemovePluginSources(ctx context.Context, pluginID string) error {
 	sources, vaults, err := u.open()
 	if err != nil {
