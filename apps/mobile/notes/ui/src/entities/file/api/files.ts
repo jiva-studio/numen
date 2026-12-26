@@ -20,10 +20,12 @@ async function changeDownload(
 
 /**
  * The calls of the file service, and the search of the text of the files, over `clients`, in the window's own types. A
- * file opens in another app of the phone through `phone`, at its path under the folder of the open vault.
+ * file opens in another app of the phone through `phone`, at its path under the folder of the open vault. The chats the
+ * search finds are those of the plugin `chatHistory`.
  */
 export function createFileApi(
   { files, search, vault }: Pick<MobileClients, 'files' | 'search' | 'vault'>,
+  chatHistory: string,
   phone: Pick<NumenCorePlugin, 'openFile'> = NumenCore,
 ): FileApi {
   return {
@@ -58,6 +60,6 @@ export function createFileApi(
       }
     },
     findText: createFindText(search),
-    findSources: createFindSources(search),
+    findSources: createFindSources(search, chatHistory),
   }
 }

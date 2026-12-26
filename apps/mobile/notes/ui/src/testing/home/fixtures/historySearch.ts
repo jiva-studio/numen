@@ -99,7 +99,7 @@ export function getHistoryResults(query: string) {
         },
       ],
       target: {
-        pluginId: 'test.history',
+        pluginId: 'test.chat-history.service',
         collection: 'chats',
         groupId: hit.chatId,
         sourceId: hit.messageId,
