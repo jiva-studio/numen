@@ -35,6 +35,11 @@ func ReportRefreshError(err error) {
 	slog.Warn("chat retention refresh failed", "error", err)
 }
 
+// ReportSkippedChat names a chat whose record cannot be read, so its retention period is not applied.
+func ReportSkippedChat(vaultID, chatID string, err error) {
+	slog.Warn("chat record cannot be read", "vault", vaultID, "chat", chatID, "error", err)
+}
+
 func (s Store) Read() (retention.Policy, error) {
 	data, err := os.ReadFile(s.path)
 	if errors.Is(err, fs.ErrNotExist) {

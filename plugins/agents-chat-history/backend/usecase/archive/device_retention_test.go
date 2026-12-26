@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
@@ -206,5 +207,84 @@ func TestDevicePreviewRequiresEveryVaultAndRejectsRegistryChanges(t *testing.T) 
 	closed.SetMissing(true)
 	if _, err := archive.GetDevicePreview(t.Context(), vaults, opened, getDayPolicy(t)); !errors.Is(err, conversation.ErrMissing) {
 		t.Fatalf("unavailable vault: %v", err)
+	}
+}
+
+func createVaultsBeside(t *testing.T, clock *clocktest.Fake) (*archive.Vaults, *hosttest.Vault, *hosttest.Vault) {
+	t.Helper()
+	opened, closed := hosttest.New("writing"), hosttest.New("notes")
+	opened.LinkBeside(closed)
+	vaults := archive.NewVaults(func(id string) ports.Records {
+		return records.New(opened.Store().With(domain.VaultID(id)))
+	}, clock)
+	t.Cleanup(func() {
+		if err := vaults.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return vaults, opened, closed
+}
+
+func applyPolicy(t *testing.T, vaults *archive.Vaults, registry *hosttest.Vault, policy retention.Policy) {
+	t.Helper()
+	preview, err := archive.GetDevicePreview(t.Context(), vaults, registry, policy)
+	if err != nil {
+		t.Fatalf("preview: %v", err)
+	}
+	if err := archive.ApplyDevice(t.Context(), vaults, registry, preview, keepPolicy); err != nil {
+		t.Fatalf("confirm: %v", err)
+	}
+}
+
+func TestAKeptOrLongerPeriodIsConfirmedWithAnUnavailableVault(t *testing.T) {
+	for name, next := range map[string]struct {
+		unit  string
+		count int
+	}{"forever": {"forever", 0}, "same": {"days", 30}, "longer": {"days", 60}, "longer unit": {"months", 2}} {
+		t.Run(name, func(t *testing.T) {
+			_, _, clock := createArchive()
+			vaults, opened, closed := createVaultsBeside(t, clock)
+			policy, err := retention.ReadPolicy("days", 30)
+			if err != nil {
+				t.Fatal(err)
+			}
+			applyPolicy(t, vaults, opened, policy)
+			absent := vaults.GetArchive(t.Context(), "notes")
+			begin(t, absent, createQuestion())
+			finishQuestion(t, absent, chatID)
+			closed.SetMissing(true)
+			proposed, err := retention.ReadPolicy(next.unit, next.count)
+			if err != nil {
+				t.Fatal(err)
+			}
+			applyPolicy(t, vaults, opened, proposed)
+			clock.Advance(30 * 24 * time.Hour)
+			closed.SetMissing(false)
+			keeps := next.unit != "days" || next.count != 30
+			_, err = absent.GetMessages(t.Context(), archive.Selection{ChatID: chatID})
+			if keeps && err != nil {
+				t.Fatalf("the returned vault lost the chat: %v", err)
+			}
+		})
+	}
+}
+
+func TestAShorterPeriodStillNeedsEveryVault(t *testing.T) {
+	_, _, clock := createArchive()
+	vaults, opened, closed := createVaultsBeside(t, clock)
+	policy, err := retention.ReadPolicy("months", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyPolicy(t, vaults, opened, policy)
+	closed.SetMissing(true)
+	for _, days := range []int{1, 61} {
+		shorter, err := retention.ReadPolicy("days", days)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := archive.GetDevicePreview(t.Context(), vaults, opened, shorter); !errors.Is(err, conversation.ErrMissing) {
+			t.Fatalf("%d days: %v", days, err)
+		}
 	}
 }

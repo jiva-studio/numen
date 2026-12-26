@@ -9,20 +9,30 @@ import (
 )
 
 // PrepareClear hides the archive and reserves all removed chat IDs in one replacement.
+// A missing or damaged catalog is replaced by one that reserves the IDs of the turn files.
 func (s Store) PrepareClear(ctx context.Context) error {
-	catalog, err := s.ReadCatalog(ctx)
-	if errors.Is(err, conversation.ErrConflict) {
-		return nil
+	pending, err := s.readStoredCatalog(ctx)
+	if errors.Is(err, host.ErrNotExist) || errors.Is(err, conversation.ErrCorrupt) {
+		pending, err = encodeCatalog(conversation.Catalog{Revision: 0, Chats: nil, Deleted: map[string]bool{}}), nil
 	}
+	if err != nil || pending.IsClearing {
+		return err
+	}
+	files, err := s.folder.List(ctx)
 	if err != nil {
 		return err
 	}
-	for id := range catalog.Chats {
-		catalog.Deleted[id] = true
+	for _, file := range files {
+		if id, ok := parseTurnName(file.Name); ok {
+			pending.Deleted[id] = true
+		}
 	}
-	clear(catalog.Chats)
-	catalog.Revision++
-	pending := encodeCatalog(catalog)
+	for id := range pending.Chats {
+		pending.Deleted[id] = true
+	}
+	clear(pending.Chats)
+	pending.Operation = nil
+	pending.Revision++
 	pending.IsClearing = true
 	return s.writeCatalog(ctx, pending)
 }

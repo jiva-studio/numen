@@ -20,6 +20,7 @@ type Vaults struct {
 	queues    map[string]*publicationQueue
 	stop      func() bool
 	retention *deviceRetention
+	report    func(vaultID, chatID string, err error)
 }
 
 type deviceRetention struct {
@@ -30,7 +31,14 @@ type deviceRetention struct {
 func NewVaults(open func(string) ports.Records, clock ports.Clock) *Vaults {
 	return &Vaults{mu: sync.Mutex{}, stores: map[string]*Archive{}, open: open, clock: clock, done: make(chan struct{}),
 		search: SearchPreference{IsEnabled: true, Revision: 0}, index: nil, queues: map[string]*publicationQueue{},
-		stop: nil, retention: &deviceRetention{mu: sync.Mutex{}, policy: nil}}
+		stop: nil, retention: &deviceRetention{mu: sync.Mutex{}, policy: nil}, report: nil}
+}
+
+// SetReport receives the unreadable chats of the vaults opened after the call.
+func (v *Vaults) SetReport(report func(vaultID, chatID string, err error)) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.report = report
 }
 
 func (v *Vaults) Close() error {
@@ -70,6 +78,9 @@ func getArchive(ctx context.Context, v *Vaults, id string, activate bool) *Archi
 	if v.stores[id] == nil {
 		v.stores[id] = NewWithRetention(id, v.open(id), v.clock, v.retention.getPolicy())
 		v.stores[id].done = v.done
+		if report := v.report; report != nil {
+			v.stores[id].report = func(chatID string, err error) { report(id, chatID, err) }
+		}
 	}
 	a := v.stores[id]
 	if activate && !a.isOpen {

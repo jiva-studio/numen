@@ -27,7 +27,7 @@ func (p DevicePreview) GetCount() int {
 func GetDevicePreview(ctx context.Context, v *Vaults, registry ports.VaultList, policy retention.Policy) (DevicePreview, error) {
 	v.retention.mu.Lock()
 	defer v.retention.mu.Unlock()
-	ids, err := getVaultIDs(ctx, registry)
+	ids, err := getVaultIDs(ctx, registry, v.retention.canSkipMissing(policy))
 	if err != nil {
 		return DevicePreview{}, err
 	}
@@ -42,7 +42,13 @@ func GetDevicePreview(ctx context.Context, v *Vaults, registry ports.VaultList, 
 	return preview, nil
 }
 
-func getVaultIDs(ctx context.Context, registry ports.VaultList) ([]string, error) {
+// canSkipMissing reports whether applying a policy can do without the unavailable vaults:
+// it removes no chat that the current one keeps.
+func (r *deviceRetention) canSkipMissing(proposed retention.Policy) bool {
+	return !proposed.IsShorterThan(r.getPolicy())
+}
+
+func getVaultIDs(ctx context.Context, registry ports.VaultList, canSkipMissing bool) ([]string, error) {
 	if registry == nil {
 		return nil, conversation.ErrInvalid
 	}
@@ -55,13 +61,15 @@ func getVaultIDs(ctx context.Context, registry ports.VaultList) ([]string, error
 	}
 	ids := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		if entry.ID == "" || entry.IsMissing {
+		if entry.ID == "" || entry.IsMissing && !canSkipMissing {
 			return nil, conversation.ErrMissing
 		}
-		ids = append(ids, string(entry.ID))
+		if !entry.IsMissing {
+			ids = append(ids, string(entry.ID))
+		}
 	}
 	slices.Sort(ids)
-	if len(slices.Compact(ids)) != len(entries) {
+	if len(slices.Compact(slices.Clone(ids))) != len(ids) {
 		return nil, conversation.ErrConflict
 	}
 	return ids, nil
@@ -80,14 +88,15 @@ func ApplyDevice(ctx context.Context, v *Vaults, registry ports.VaultList, confi
 	if persist == nil {
 		return conversation.ErrInvalid
 	}
-	ids, err := getVaultIDs(ctx, registry)
+	canSkipMissing := v.retention.canSkipMissing(confirmed.policy)
+	ids, err := getVaultIDs(ctx, registry, canSkipMissing)
 	if err != nil {
 		return err
 	}
 	if len(ids) != len(confirmed.plans) {
 		return conversation.ErrConflict
 	}
-	committed, err := confirmDevice(ctx, v, registry, ids, confirmed, persist)
+	committed, err := confirmDevice(ctx, v, registry, ids, canSkipMissing, confirmed, persist)
 	if committed {
 		for _, id := range ids {
 			getArchive(ctx, v, id, true)
@@ -96,8 +105,8 @@ func ApplyDevice(ctx context.Context, v *Vaults, registry ports.VaultList, confi
 	return err
 }
 
-func confirmDevice(ctx context.Context, v *Vaults, registry ports.VaultList, ids []string, confirmed DevicePreview,
-	persist func(context.Context, retention.Policy) error) (bool, error) {
+func confirmDevice(ctx context.Context, v *Vaults, registry ports.VaultList, ids []string, canSkipMissing bool,
+	confirmed DevicePreview, persist func(context.Context, retention.Policy) error) (bool, error) {
 	archives := make([]*Archive, len(ids))
 	for i, id := range ids {
 		if id != confirmed.plans[i].vaultID || v.stores[id] == nil {
@@ -110,22 +119,40 @@ func confirmDevice(ctx context.Context, v *Vaults, registry ports.VaultList, ids
 	if err := checkPlans(ctx, archives, confirmed); err != nil {
 		return false, err
 	}
-	current, err := getVaultIDs(ctx, registry)
+	current, err := getVaultIDs(ctx, registry, canSkipMissing)
 	if err != nil {
 		return false, err
 	}
 	if !slices.Equal(current, ids) {
 		return false, conversation.ErrConflict
 	}
+	// An unavailable vault can be open already; it takes the policy too.
+	others := getOtherArchives(v, ids)
+	for _, a := range others {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+	}
 	if err := persist(ctx, confirmed.policy); err != nil {
 		return false, err
 	}
 	v.retention.policy = &confirmed.policy
-	for _, a := range archives {
+	for _, a := range slices.Concat(archives, others) {
 		a.policy = confirmed.policy
 		a.notify()
 	}
 	return true, applyExpiry(ctx, archives)
+}
+
+func getOtherArchives(v *Vaults, ids []string) []*Archive {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	var others []*Archive
+	for id, a := range v.stores {
+		if !slices.Contains(ids, id) {
+			others = append(others, a)
+		}
+	}
+	return others
 }
 
 func checkPlans(ctx context.Context, archives []*Archive, confirmed DevicePreview) error {
