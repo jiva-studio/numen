@@ -4,7 +4,6 @@ import { effectScope, nextTick, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import type { Conversation } from '../thread'
 import { useAgentHistory } from './useAgentHistory'
-import { importSavedChat } from './importSavedChat'
 
 const chatId = 'a0bc98ef-5049-4a38-8ce4-67c774afa801'
 const date = '2026-01-01T00:00:00Z'
@@ -82,10 +81,7 @@ function createHistory() {
 describe('archived agent tabs', () => {
   it('restores the partial reply and continues from its answer ID', async () => {
     const { history, api, conversation, stop } = createHistory()
-    await history.session.restore(
-      { question: '', model: null, turns: [], chatId, isArchived: true },
-      'tab',
-    )
+    await history.session.restore({ question: '', model: null, chatId, isArchived: true })
     expect(conversation.turns.value[0]).toMatchObject({
       id: 'reply',
       text: 'Partial text',
@@ -150,10 +146,7 @@ describe('archived agent tabs', () => {
     })
     const read = vi.mocked(api.getMessages)
     for (const start of [60, 40, 20, 0, 60]) read.mockResolvedValueOnce(asValue(getPage(start)))
-    await history.session.restore(
-      { question: '', model: null, turns: [], chatId, isArchived: true },
-      'tab',
-    )
+    await history.session.restore({ question: '', model: null, chatId, isArchived: true })
     for (let i = 0; i < 3; i++) await history.pagination.loadEarlier()
     expect(conversation.turns.value).toHaveLength(60)
     expect(conversation.turns.value.at(-1)?.id).toBe('59')
@@ -190,90 +183,25 @@ describe('archived agent tabs', () => {
     vi.mocked(api.getMessages).mockResolvedValueOnce(
       asFailure({ code: 'permission_denied', message: 'Denied' }),
     )
-    await history.session.restore(
-      { question: '', model: null, turns: [], chatId, isArchived: true },
-      'tab',
-    )
+    await history.session.restore({ question: '', model: null, chatId, isArchived: true })
     expect(history.error.value?.code).toBe('permission_denied')
     expect((await history.session.reserve('Continue')).ok).toBe(false)
     expect(api.turns.beginTurn).not.toHaveBeenCalled()
     stop()
   })
 
-  it('resumes an interrupted import without finishing a preceding answer again', async () => {
-    const { api, stop } = createHistory()
-    const saved = {
-      question: '',
-      model: null,
-      turns: [
-        { id: 'a', voice: 'prompt' as const, text: 'First' },
-        { id: 'b', voice: 'response' as const, text: 'Answer' },
-        { id: 'c', voice: 'prompt' as const, text: 'Second' },
-      ],
-    }
-    const finish = vi.mocked(api.turns.finishTurn)
-    finish.mockResolvedValueOnce(asValue(undefined))
-    finish.mockResolvedValueOnce(asFailure({ code: 'unavailable', message: 'Disconnected' }))
-    expect((await importSavedChat(api, chatId, saved)).ok).toBe(false)
-    const [first, second] = vi.mocked(api.turns.beginTurn).mock.calls.map(([start]) => start)
-    vi.mocked(api.turns.beginTurn).mockImplementation(async (start) =>
-      asValue({ ...start, isStarted: false, revision: 3 }),
-    )
-    const read = vi.mocked(api.getMessages)
-    read.mockResolvedValueOnce(
-      asValue({
-        ...page,
-        messages: [
-          {
-            ...page.messages[0]!,
-            messageId: first!.answerId,
-            runId: first!.runId,
-            text: 'Answer',
-            status: 'completed',
-            error: '',
-          },
-        ],
-      }),
-    )
-    read.mockResolvedValueOnce(
-      asValue({
-        ...page,
-        messages: [
-          {
-            ...page.messages[0]!,
-            messageId: second!.answerId,
-            runId: second!.runId,
-            text: '',
-            status: 'pending',
-            error: '',
-            sequence: 0,
-          },
-        ],
-      }),
-    )
-    finish.mockClear()
-    expect((await importSavedChat(api, chatId, saved)).ok).toBe(true)
-    expect(finish).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ runId: second!.runId }),
-    )
-    stop()
-  })
+  it('opens a new dialogue for a saved tab while no plugin keeps the history', async () => {
+    const { history, api, conversation, stop } = createHistory()
+    const refused = asFailure({ code: 'not_served', message: 'HTTP 404' })
+    vi.mocked(api.getMessages).mockResolvedValue(refused)
+    vi.mocked(api.turns.beginTurn).mockResolvedValue(refused)
 
-  it('reserves the same legacy IDs on retry without guessing a model', async () => {
-    const { api, stop } = createHistory()
-    const saved = {
-      question: 'draft',
-      model: { connectionId: 'chosen', modelId: 'new' },
-      turns: [
-        { id: 'a', voice: 'prompt' as const, text: 'Question' },
-        { id: 'b', voice: 'response' as const, text: 'Reply' },
-      ],
-    }
-    await importSavedChat(api, chatId, saved)
-    await importSavedChat(api, chatId, saved)
-    const requests = vi.mocked(api.turns.beginTurn).mock.calls
-    expect(requests[0]).toEqual(requests[1])
-    expect(requests[0]?.[0]).toMatchObject({ agent: '', model: '', text: 'Question' })
+    await history.session.restore({ question: '', model: null, chatId, isArchived: true })
+
+    expect(conversation.turns.value).toStrictEqual([])
+    expect(history.error.value).toBeUndefined()
+    expect(history.session.isArchived.value).toBe(false)
+    expect(await history.session.reserve('Question')).toStrictEqual(asValue(undefined))
     stop()
   })
 })

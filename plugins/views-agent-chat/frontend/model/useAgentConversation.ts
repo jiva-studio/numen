@@ -197,10 +197,9 @@ export function useAgentConversation(
     })
   }
 
-  /** Shows the question and the turns a tab saved before a restart, and takes the model it chose. */
+  /** Shows the question a tab saved before a restart, and takes the model it chose. */
   const restore = (saved: SavedConversation) => {
     userQuestion.value = saved.question
-    if (saved.turns.length > 0) conversation.turns.value = saved.turns.map((turn) => ({ ...turn }))
     if (saved.model) {
       agents?.persistence.restoreChoice(
         { agentId: saved.model.connectionId, modelId: saved.model.modelId },
