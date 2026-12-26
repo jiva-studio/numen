@@ -25,6 +25,7 @@ const LISTED: Partial<Answer<'listChanges'>> = {
       caller: 'md.numen.agents.tools.vault',
       callerName: 'Vault tools',
       run: '01JRUNTOMATO00000000000000',
+      isRunUndone: false,
     },
   ],
 }
@@ -73,6 +74,7 @@ describe('the history of a plugin', () => {
           caller: 'md.numen.agents.tools.vault',
           callerName: 'Vault tools',
           run: '01JRUNTOMATO00000000000000',
+          isRunUndone: false,
         },
       ],
     })

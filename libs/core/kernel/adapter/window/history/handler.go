@@ -64,7 +64,7 @@ func (h *Handler) ListChanges(ctx context.Context, r *connect.Request[v1.ListCha
 		e := one.Entry
 		changes = append(changes, &v1.HistoryChange{
 			Id: int64(e.ID), TimeUnixMs: e.Time.UnixMilli(), Kind: string(e.Kind), Path: e.Path, PathBefore: e.PathBefore,
-			Caller: e.Caller, Run: e.Run, CallerName: one.CallerName,
+			Caller: e.Caller, Run: e.Run, CallerName: one.CallerName, IsRunUndone: e.IsRunUndone,
 		})
 	}
 	return connect.NewResponse(&v1.ListChangesResponse{Changes: changes}), nil

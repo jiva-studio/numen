@@ -41,7 +41,7 @@ type EntryID int64
 // Entry is one write through the core to a file of a vault, with ID its place in the history. Path is where the file
 // is after the write; PathBefore is where a move or a removal found it, and empty for a write and a creation. A hash
 // is the SHA-256 of the content, and empty where there was no file. Caller is the plugin that made the write, empty
-// for the person, and Run the agent run it was made for.
+// for the person, and Run the agent run it was made for. IsRunUndone is set once an undo of the run has gone over it.
 type Entry struct {
 	ID         EntryID
 	Kind       Kind
@@ -52,6 +52,8 @@ type Entry struct {
 	Caller     string
 	Run        string
 	Time       time.Time
+
+	IsRunUndone bool
 }
 
 // Source is who made the entries a listing keeps.

@@ -14,10 +14,12 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
-// RunEntries lists what an agent run wrote to a vault.
+// RunEntries lists what an agent run wrote to a vault, and keeps that it was undone.
 type RunEntries interface {
 	// ListRunEntries returns the entries of the run, oldest first.
 	ListRunEntries(ctx context.Context, vaultID domain.VaultID, run string) ([]historydomain.Entry, error)
+	// MarkRunUndone marks the entries of the run up to and including last as gone over by an undo.
+	MarkRunUndone(ctx context.Context, vaultID domain.VaultID, run string, last historydomain.EntryID) error
 }
 
 // HistoryContents reads the contents the history keeps.
@@ -94,6 +96,11 @@ func (u *UndoRun) Execute(ctx context.Context, v domain.Vault, run string) (hist
 			return outcome.getResult(), fmt.Errorf("undo run %s: %w", run, err)
 		}
 		outcome.add(getEntryName(entry), undone)
+	}
+	if len(entries) > 0 {
+		if err := u.entries.MarkRunUndone(ctx, v.ID, run, entries[len(entries)-1].ID); err != nil {
+			return outcome.getResult(), fmt.Errorf("undo run %s: %w", run, err)
+		}
 	}
 	return outcome.getResult(), nil
 }

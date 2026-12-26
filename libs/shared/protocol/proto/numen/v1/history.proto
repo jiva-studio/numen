@@ -111,6 +111,10 @@ message HistoryChange {
   // The name of the plugin in caller, as its manifest gives it, or its id
   // when the core does not know it; empty for the person.
   string caller_name = 8;
+
+  // Whether an UndoRun of the run has gone over this change, whether it gave
+  // the file its state back or kept it as changed since.
+  bool is_run_undone = 9;
 }
 
 message ListChangesResponse {

@@ -42,7 +42,7 @@ interface Live {
  */
 export function useChats(options: ChatsOptions) {
   const chats = ref<readonly Chat[]>([])
-  // The history of the core keeps the notes a run changed, not that the run was undone.
+  // The history of the core keeps that a run was undone, not which notes the undo kept.
   const undone = new Map<string, ReplyUndo>()
   const archive = useChatArchive(options.history, chats, {
     search: options.searchHistory,

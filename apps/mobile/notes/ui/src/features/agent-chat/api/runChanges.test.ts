@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createAgentClients } from '@/shared/api/clients'
-import { readRunReply } from './runChanges'
+import { createRunApi, readRunReply } from './runChanges'
 
 const STARTED_AT = 1_800_000_000_000
 
@@ -11,6 +11,7 @@ interface Entry {
   readonly kind?: string
   readonly pathBefore?: string
   readonly age?: number
+  readonly isRunUndone?: boolean
 }
 
 function createHistory(entries: readonly Entry[]) {
@@ -65,5 +66,19 @@ describe('the changes of a run', () => {
       { run: 'run-tidy', kind: 'remove', path: '.trash/Seeds.md', pathBefore: 'Seeds.md' },
     ])
     expect(await readRunReply(history, RUN, true)).toEqual(SEEDS)
+  })
+})
+
+describe('the runs of a chat read again', () => {
+  it('offers no undo of a run the history holds as undone', async () => {
+    const { history } = createHistory([{ run: 'run-tidy', path: 'Seeds.md', isRunUndone: true }])
+    const api = createRunApi(history)
+
+    const replies = await api.readRunReplies('garden', ['run-tidy'], STARTED_AT)
+
+    expect(replies.get('run-tidy')).toEqual({
+      ...SEEDS,
+      undo: { isOffered: false, note: 'Undone' },
+    })
   })
 })

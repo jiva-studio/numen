@@ -19,6 +19,7 @@ const change = (id: number, fields: Partial<HistoryChange>): HistoryChange => ({
   caller: '',
   callerName: '',
   run: '',
+  isRunUndone: false,
   ...fields,
 })
 
@@ -135,5 +136,15 @@ describe('the History plugin', () => {
         ?.find('[role="status"]')
         .text(),
     ).toBe('Not undone: the content before this change was not kept.')
+  })
+
+  it('offers no undo of a run that was undone', async () => {
+    const history = createHistory()
+    const listChanges = async () =>
+      asValue(CHANGES.map((one) => ({ ...one, isRunUndone: one.run === RUN })))
+    const wrapper = await openTab({ ...history, listChanges })
+
+    expect(wrapper.find('.history-run').exists()).toBe(true)
+    expect(wrapper.find('.history-run button').exists()).toBe(false)
   })
 })

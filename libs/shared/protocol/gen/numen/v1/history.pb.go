@@ -303,7 +303,10 @@ type HistoryChange struct {
 	Run string `protobuf:"bytes,7,opt,name=run,proto3" json:"run,omitempty"`
 	// The name of the plugin in caller, as its manifest gives it, or its id
 	// when the core does not know it; empty for the person.
-	CallerName    string `protobuf:"bytes,8,opt,name=caller_name,json=callerName,proto3" json:"caller_name,omitempty"`
+	CallerName string `protobuf:"bytes,8,opt,name=caller_name,json=callerName,proto3" json:"caller_name,omitempty"`
+	// Whether an UndoRun of the run has gone over this change, whether it gave
+	// the file its state back or kept it as changed since.
+	IsRunUndone   bool `protobuf:"varint,9,opt,name=is_run_undone,json=isRunUndone,proto3" json:"is_run_undone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -392,6 +395,13 @@ func (x *HistoryChange) GetCallerName() string {
 		return x.CallerName
 	}
 	return ""
+}
+
+func (x *HistoryChange) GetIsRunUndone() bool {
+	if x != nil {
+		return x.IsRunUndone
+	}
+	return false
 }
 
 type ListChangesResponse struct {
@@ -561,7 +571,7 @@ const file_numen_v1_history_proto_rawDesc = "" +
 	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12\x12\n" +
 	"\x04path\x18\x04 \x01(\tR\x04path\x12/\n" +
 	"\x06source\x18\x05 \x01(\x0e2\x17.numen.v1.HistorySourceR\x06source\x12\x16\n" +
-	"\x06caller\x18\x06 \x01(\tR\x06caller\"\xd5\x01\n" +
+	"\x06caller\x18\x06 \x01(\tR\x06caller\"\xf9\x01\n" +
 	"\rHistoryChange\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12 \n" +
 	"\ftime_unix_ms\x18\x02 \x01(\x03R\n" +
@@ -573,7 +583,8 @@ const file_numen_v1_history_proto_rawDesc = "" +
 	"\x06caller\x18\x06 \x01(\tR\x06caller\x12\x10\n" +
 	"\x03run\x18\a \x01(\tR\x03run\x12\x1f\n" +
 	"\vcaller_name\x18\b \x01(\tR\n" +
-	"callerName\"s\n" +
+	"callerName\x12\"\n" +
+	"\ris_run_undone\x18\t \x01(\bR\visRunUndone\"s\n" +
 	"\x13ListChangesResponse\x121\n" +
 	"\achanges\x18\x01 \x03(\v2\x17.numen.v1.HistoryChangeR\achanges\x12)\n" +
 	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"A\n" +
