@@ -17,6 +17,15 @@
   backdrop-filter: blur(var(--numen-panel-blur)) saturate(180%);
 }
 
+/* Back inside a field of the floating bar: a hushed mark with no surface of its own. */
+@utility field-back-numen {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--numen-hushed);
+  backdrop-filter: none;
+}
+
 /* What rises above the floating bar: an opaque card lifted the same way. */
 @utility card-numen {
   border: 1px solid var(--numen-rule);
