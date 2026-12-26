@@ -2,7 +2,6 @@ package search
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
@@ -95,7 +94,7 @@ func (u *FindNames) isPluginNameVisible(ctx context.Context, v domain.Vault, mat
 		return false, nil
 	}
 	_, err := reader.ReadPluginSource(ctx, v, match.Path, match.FileHash)
-	if errors.Is(err, source.ErrPluginSourceUnavailable) {
+	if err != nil && ctx.Err() == nil {
 		return false, nil
 	}
 	return err == nil, err

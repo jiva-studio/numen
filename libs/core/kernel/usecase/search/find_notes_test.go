@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -65,5 +67,22 @@ func TestABlankTextQueryFindsNothingAndSearchesNothing(t *testing.T) {
 		if err != nil || len(got.Results) != 0 {
 			t.Errorf("query %q found %+v, %v, want nothing", query, got, err)
 		}
+	}
+}
+
+type unreachableReader struct{}
+
+func (unreachableReader) ReadPluginSource(context.Context, domain.Vault, string, string) (source.PluginText, error) {
+	return source.PluginText{}, errors.New("connection refused")
+}
+
+func TestNamesLeaveOutAPluginNameWhenItsOwnerCannotAnswer(t *testing.T) {
+	find := search.NewFindNames(nameIndex{
+		{Path: "/plugin/example/texts/group/group", Title: "Wolves", FileHash: "current"},
+		{Path: "Wolves.md", Title: "Wolves"},
+	}, &kindsOf{}, func() sourceport.PluginReader { return unreachableReader{} })
+	got, err := find.Execute(t.Context(), domain.Vault{ID: "v"}, "wolves", 5)
+	if err != nil || len(got.Matches) != 1 || got.Matches[0].Path != "Wolves.md" {
+		t.Errorf("found %+v, %v", got.Matches, err)
 	}
 }

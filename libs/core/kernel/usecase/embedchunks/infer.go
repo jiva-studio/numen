@@ -164,7 +164,8 @@ func (e *extractor) readChunkSource(ctx context.Context, chunk domain.SearchResu
 	e.hash = chunk.FileHash
 	read, err := e.readSource(ctx, chunk)
 	switch {
-	case errors.Is(err, source.ErrPluginSourceUnavailable), edit.IsNoNote(err), errors.Is(err, edit.ErrNotExist), errors.Is(err, textdomain.ErrNoText):
+	case err != nil && chunk.Kind == domain.KindPlugin && ctx.Err() == nil,
+		edit.IsNoNote(err), errors.Is(err, edit.ErrNotExist), errors.Is(err, textdomain.ErrNoText):
 		return "", false, nil
 	case err != nil:
 		return "", false, fmt.Errorf("read %s: %w", path, err)

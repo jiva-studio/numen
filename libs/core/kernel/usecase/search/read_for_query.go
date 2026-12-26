@@ -192,7 +192,7 @@ func (s sourceTexts) getSourceText(ctx context.Context, hit domain.SearchResult)
 		return sourceContent{}, errUnreadable
 	}
 	text, err := s.readPlugin(ctx, hit.Path, hit.FileHash)
-	if errors.Is(err, source.ErrPluginSourceUnavailable) {
+	if err != nil && ctx.Err() == nil {
 		return sourceContent{}, errUnreadable
 	}
 	return sourceContent{text: text.Text, metadata: text}, err

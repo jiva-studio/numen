@@ -2,6 +2,7 @@ package embedchunks
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
@@ -33,5 +34,27 @@ func TestEmbeddingReadsPluginTextAtThePendingHash(t *testing.T) {
 	chunk.FileHash = "old"
 	if text, ok, err := extractor.readChunkSource(t.Context(), chunk); err != nil || ok || text != "" {
 		t.Fatalf("outdated source: %q, %v, %v", text, ok, err)
+	}
+}
+
+type failingPluginReader struct{ err error }
+
+func (r failingPluginReader) ReadPluginSource(context.Context, domain.Vault, string, string) (source.PluginText, error) {
+	return source.PluginText{}, r.err
+}
+
+func TestEmbeddingSkipsPluginTextWhenItsOwnerCannotAnswer(t *testing.T) {
+	chunk := domain.SearchResult{Kind: domain.KindPlugin, Path: "/plugin/example/texts/group/item", FileHash: "current"}
+	reader := failingPluginReader{err: errors.New("connection refused")}
+	extractor := extractor{pluginReader: func() sourceport.PluginReader { return reader }}
+	if text, ok, err := extractor.readChunkSource(t.Context(), chunk); err != nil || ok || text != "" {
+		t.Fatalf("source of a failing owner: %q, %v, %v", text, ok, err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	reader.err = context.Canceled
+	extractor.path = ""
+	if _, _, err := extractor.readChunkSource(ctx, chunk); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled read: %v", err)
 	}
 }
