@@ -1,6 +1,7 @@
 package hostendpoint
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -96,18 +97,17 @@ func answerSearch(ctx context.Context, err error) (v1.ErrorCode, error) {
 		return v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE, nil
 	case errors.Is(err, plugin.ErrRecipeMismatch):
 		return v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH, nil
-	case errors.Is(err, plugin.ErrInvalidFloor):
-		return v1.ErrorCode_ERROR_CODE_INVALID, nil
 	case errors.Is(err, plugin.ErrLimitExceeded):
 		return v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED, nil
 	case errors.Is(err, plugin.ErrEmbeddingFailed):
 		return v1.ErrorCode_ERROR_CODE_UNAVAILABLE, nil
-	case errors.Is(err, plugin.ErrInvalidQuery):
-		return v1.ErrorCode_ERROR_CODE_INVALID, nil
 	case errors.Is(err, sourcedomain.ErrRunUnpublished):
 		return v1.ErrorCode_ERROR_CODE_NOT_FOUND, nil
 	case errors.Is(err, sourcedomain.ErrCollectionDisabled):
 		return v1.ErrorCode_ERROR_CODE_DISABLED, nil
+	case errors.Is(err, plugin.ErrInvalidFloor), errors.Is(err, plugin.ErrInvalidQuery),
+		errors.Is(err, sourcedomain.ErrPluginSourceUnavailable):
+		return v1.ErrorCode_ERROR_CODE_INVALID, nil
 	}
 	return 0, connect.NewError(connect.CodeInternal, err)
 }
@@ -263,7 +263,7 @@ func (e *searchTextEndpoint) searchText(ctx context.Context, call searchCall, qu
 	key := sourcedomain.PluginKey{Owner: filter.GetPluginId(), Collection: filter.GetCollection(), GroupID: filter.GetOnlyGroupId()}
 	boundary, err := sources.GetBoundary(call.vault.ID, key, runID)
 	if err != nil {
-		return nil, getBoundaryError(err)
+		return nil, err
 	}
 	query.ExcludePrefix = boundary
 	found, err := call.search.SearchText(ctx, call.vault, query)
@@ -271,20 +271,10 @@ func (e *searchTextEndpoint) searchText(ctx context.Context, call searchCall, qu
 		return nil, err
 	}
 	current, err := sources.GetBoundary(call.vault.ID, key, runID)
-	if err != nil {
-		return nil, getBoundaryError(err)
-	}
-	if current != boundary {
-		return nil, plugin.ErrInvalidQuery
+	if err != nil || current != boundary {
+		return nil, cmp.Or(err, plugin.ErrInvalidQuery)
 	}
 	return found, nil
-}
-
-func getBoundaryError(err error) error {
-	if errors.Is(err, sourcedomain.ErrRunUnpublished) || errors.Is(err, sourcedomain.ErrCollectionDisabled) {
-		return err
-	}
-	return plugin.ErrInvalidQuery
 }
 
 func readKinds(names []string) ([]domain.SourceKind, error) {
