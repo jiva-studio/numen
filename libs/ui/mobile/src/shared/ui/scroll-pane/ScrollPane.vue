@@ -61,7 +61,7 @@ function updateEdges(): void {
       }"
       @scroll="onScroll"
     >
-      <div ref="content"><slot /></div>
+      <div ref="content" class="scroll-pane__content"><slot /></div>
     </div>
   </div>
 </template>
@@ -77,6 +77,9 @@ function updateEdges(): void {
 .scroll-pane__viewport {
   --top: 0px;
   --bottom: 0px;
+  display: flex;
+  flex: auto;
+  flex-direction: column;
   min-block-size: 0;
   overflow-y: auto;
   touch-action: pan-y;
@@ -86,6 +89,12 @@ function updateEdges(): void {
     currentcolor var(--top) calc(100% - var(--bottom)),
     transparent
   );
+}
+
+.scroll-pane__content {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
 }
 
 .scroll-pane__viewport--earlier {

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { EmptyState } from '../empty-state'
 import ScrollPane from './ScrollPane.vue'
 
 interface Knobs {
@@ -34,5 +35,22 @@ export const KeepsTheHeadingVisible: Story = {
     await userEvent.click(button)
     await waitFor(() => expect(args.onScroll).toHaveBeenCalled())
     await expect(canvas.getByRole('heading', { name: 'Field notes' })).toBeVisible()
+  },
+}
+
+export const CentresAnEmptyState: Story = {
+  render: () => ({
+    components: { EmptyState, ScrollPane },
+    template: `
+      <ScrollPane style="block-size: 24rem" data-testid="pane">
+        <EmptyState title="No notes in this vault" />
+      </ScrollPane>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const pane = canvas.getByTestId('pane').getBoundingClientRect()
+    const title = canvas.getByText('No notes in this vault').getBoundingClientRect()
+    await expect(title.top + title.height / 2).toBeCloseTo(pane.top + pane.height / 2, 0)
   },
 }
