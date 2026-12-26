@@ -13,7 +13,7 @@ import { chataddress } from '@numen/plugin-sdk/contracts'
 import type { ChatOpening } from '../lib/chatTarget'
 import { createChatNavigator } from './chatNavigator'
 import { createTabTitle } from '../lib/title'
-import { createSavedConversation, parseSavedConversation } from '../lib/saved'
+import { parseSavedConversation } from '../lib/saved'
 import { createAgentTabDeps, type AgentChatHost } from './tabDeps'
 import type { AgentTabState } from './useAgentConversation'
 import type { AgentTabDeps, ChatTarget } from '../types'
@@ -65,15 +65,12 @@ function saveState(state: AgentTabState) {
   const { draft, history } = state
   const question = draft.userQuestion.value
   const model = draft.getSavedModel()
-  if (!history) return createSavedConversation(question, state.addresses.turns.value, model)
-  const legacy = history.session.getLegacy()
-  if (legacy) return { ...legacy, question, model }
+  if (!history) return { question, model }
   return {
     chatId: history.chatId.value,
     isArchived: history.session.isArchived.value,
     question,
     model,
-    turns: [],
   }
 }
 
@@ -120,7 +117,7 @@ export function createAgentKind(
     const opening = navigation?.openings.get(chatId)
     if (state.history) {
       const restored = addressed && !saved ? { ...snapshot, isArchived: true } : snapshot
-      state.history.session.restore(restored, id, opening).catch(() => {
+      state.history.session.restore(restored, opening).catch(() => {
         host.reportChatError?.(words.chatUnavailable)
       })
     }

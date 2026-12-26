@@ -2,7 +2,8 @@
 import { HISTORY_SOURCE, type HistoryClient } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { formatError, formatErrorCode } from '@/shared/api/errors'
-import type { Reply, TurnChange } from '../lib/chat'
+import type { Agent, Reply, TurnChange } from '../lib/chat'
+import { WORDS } from '../words'
 
 /** A run of the agent in a vault, and when it started, in milliseconds since the Unix epoch. */
 interface AgentRun {
@@ -17,13 +18,20 @@ type HistoryEntry = HistoryPage['changes'][number]
 /** The most entries the core gives in one page. The pages are read from the newest until one is older than the run. */
 const PAGE_SIZE = 200
 
+/** Runs of the agent in a vault, and a time none of them started before. */
+interface AgentRuns {
+  readonly vaultId: string
+  readonly runs: ReadonlySet<string>
+  readonly startedAt: number
+}
+
 async function listRunEntries(
   history: Pick<HistoryClient, 'listChanges'>,
-  { vaultId, run, startedAt }: AgentRun,
+  { vaultId, runs, startedAt }: AgentRuns,
 ): Promise<Result<readonly HistoryEntry[], string>> {
   const entries: HistoryEntry[] = []
   const isOlder = (entry: HistoryEntry): boolean =>
-    entry.run !== run && Number(entry.timeUnixMs) < startedAt
+    !runs.has(entry.run) && Number(entry.timeUnixMs) < startedAt
   let before = 0n
   for (;;) {
     const page = await history.listChanges({
@@ -33,7 +41,7 @@ async function listRunEntries(
       limit: PAGE_SIZE,
     })
     if (page.error) return asFailure(formatErrorCode(page.error))
-    entries.push(...page.changes.filter((entry) => entry.run === run))
+    entries.push(...page.changes.filter((entry) => runs.has(entry.run)))
     const last = page.changes.at(-1)
     if (!last || page.changes.length < PAGE_SIZE || page.changes.some(isOlder))
       return asValue(entries)
@@ -60,17 +68,32 @@ function addEntry(changes: readonly TurnChange[], entry: HistoryEntry): readonly
   return setChange(others, pathBefore, { path })
 }
 
-async function listRunChanges(
+const getChanges = (entries: readonly HistoryEntry[]): readonly TurnChange[] =>
+  entries.reduceRight<readonly TurnChange[]>(addEntry, [])
+
+async function readEntries(
   history: Pick<HistoryClient, 'listChanges'>,
-  run: AgentRun,
-): Promise<Result<readonly TurnChange[], string>> {
+  asked: AgentRuns,
+): Promise<Result<readonly HistoryEntry[], string>> {
   try {
-    const entries = await listRunEntries(history, run)
-    if (!entries.ok) return entries
-    return asValue(entries.value.reduceRight<readonly TurnChange[]>(addEntry, []))
+    return await listRunEntries(history, asked)
   } catch (error) {
     return asFailure(formatError(error))
   }
+}
+
+async function readRunReplies(
+  history: Pick<HistoryClient, 'listChanges'>,
+  asked: AgentRuns,
+): Promise<ReadonlyMap<string, Pick<Reply, 'changes' | 'run'>>> {
+  const entries = await readEntries(history, asked)
+  const replies = new Map<string, Pick<Reply, 'changes' | 'run'>>()
+  if (!entries.ok) return replies
+  for (const run of asked.runs) {
+    const changes = getChanges(entries.value.filter((entry) => entry.run === run))
+    if (changes.length > 0) replies.set(run, { changes, run })
+  }
+  return replies
 }
 
 /**
@@ -82,7 +105,27 @@ export async function readRunReply(
   run: AgentRun,
   hasChanged: boolean,
 ): Promise<Pick<Reply, 'changes' | 'run'> | undefined> {
-  const changes = await listRunChanges(history, run)
-  if (!changes.ok) return hasChanged ? { run: run.run } : undefined
-  return changes.value.length > 0 ? { changes: changes.value, run: run.run } : undefined
+  const entries = await readEntries(history, { ...run, runs: new Set([run.run]) })
+  if (!entries.ok) return hasChanged ? { run: run.run } : undefined
+  const changes = getChanges(entries.value)
+  return changes.length > 0 ? { changes, run: run.run } : undefined
+}
+
+/** The runs of the agent over the history of the core: what they changed, and their undo. */
+export function createRunApi(
+  history: Pick<HistoryClient, 'listChanges' | 'undoRun'>,
+): Pick<Agent, 'readRunReplies' | 'undo'> {
+  return {
+    readRunReplies: (vaultId, runs, since) =>
+      readRunReplies(history, { vaultId, runs: new Set(runs), startedAt: since }),
+    undo: async (vaultId, run) => {
+      try {
+        const response = await history.undoRun({ vaultId, run })
+        if (response.error) return asFailure(formatErrorCode(response.error))
+        return asValue({ undone: response.undone, kept: response.kept })
+      } catch {
+        return asFailure(WORDS.undoFailed)
+      }
+    },
+  }
 }

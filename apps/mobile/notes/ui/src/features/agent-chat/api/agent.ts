@@ -12,11 +12,11 @@ import {
 import { acp } from '@numen/plugin-sdk/contracts'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { getNow } from '@numen/ui'
-import { formatError, formatErrorCode } from '@/shared/api/errors'
+import { formatError } from '@/shared/api/errors'
 import type { AgentClients } from '@/shared/api/clients'
 import { getTaskReply, type Agent, type AgentModel, type LiveTurn } from '../lib/chat'
 import { WORDS } from '../words'
-import { readRunReply } from './runChanges'
+import { createRunApi, readRunReply } from './runChanges'
 import { createTaskMeasurements } from './taskMeasurements'
 
 /** The rows of the shell answer the operation; the core uses the connections it detected. */
@@ -138,7 +138,11 @@ async function runTask(
     {
       signal,
       priority: 'interactive',
-      preferred: { connectionId: model.connectionId, options: { model: model.value }, isExclusive: true },
+      preferred: {
+        connectionId: model.connectionId,
+        options: { model: model.value },
+        isExclusive: true,
+      },
     },
   )
   try {
@@ -193,16 +197,10 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
     }
   }
 
+  const runChanges = createRunApi(clients.history)
   return {
-    undo: async (vaultId, run) => {
-      try {
-        const response = await clients.history.undoRun({ vaultId, run })
-        if (response.error) return asFailure(formatErrorCode(response.error))
-        return asValue({ undone: response.undone, kept: response.kept })
-      } catch {
-        return asFailure(WORDS.undoFailed)
-      }
-    },
+    readRunReplies: runChanges.readRunReplies,
+    undo: runChanges.undo,
     ask: async (question, show, signal) => {
       const request = acp.createTaskRequest({
         prompt: question.text,

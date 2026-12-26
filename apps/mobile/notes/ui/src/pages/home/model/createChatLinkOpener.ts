@@ -13,7 +13,10 @@ interface ChatLinkOptions {
   readonly stack: NavigationStack<HomePage>
   readonly getScreen: () => AgentScreenContext | undefined
   readonly leaveNote: () => Promise<boolean>
-  readonly read: (target: ChatTarget, isCurrent: () => boolean) => Promise<Result<undefined, string>>
+  readonly read: (
+    target: ChatTarget,
+    isCurrent: () => boolean,
+  ) => Promise<Result<undefined, string>>
   readonly onOpen: (chatId: string) => void
   readonly onError: (message: string) => void
   readonly openFile: (path: string) => void

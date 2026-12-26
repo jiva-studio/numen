@@ -1,4 +1,4 @@
-import type { chathistory } from '@numen/plugin-sdk/contracts'
+import { chathistory } from '@numen/plugin-sdk/contracts'
 import { shallowRef, type Ref } from 'vue'
 import type { Chat } from '../lib/chat'
 import { formatChatDate } from '../lib/chatList'
@@ -34,7 +34,7 @@ export function useChatCatalogue(
     if (next.sort !== order.value.sort || next.order !== order.value.order) page.value = null
     order.value = next
     const request = ++listRequest
-    const result = await history.listChats(next)
+    const result = await chathistory.readChats(history, next, page.value?.chats.length ?? 0)
     if (request !== listRequest) return
     error.value = result.ok ? null : result.error
     if (!result.ok) return
@@ -54,13 +54,13 @@ export function useChatCatalogue(
     const result = await history.listChats({ ...order.value, cursor: previous.nextCursor })
     if (request !== listRequest) return
     if (!result.ok) {
-      if (result.error.code === 'failed_precondition') return load()
       error.value = result.error
       return
     }
-    if (previous.revision !== result.value.revision) return load()
     error.value = null
-    page.value = { ...result.value, chats: [...previous.chats, ...result.value.chats] }
+    page.value = chathistory.appendChats(previous, result.value)
+    // A change since the loaded pages were read reaches them only by reading them again.
+    if (previous.revision !== result.value.revision) return load()
   }
 
   return {

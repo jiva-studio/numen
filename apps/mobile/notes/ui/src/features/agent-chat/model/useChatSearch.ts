@@ -4,24 +4,22 @@ import { reportFailure, runInBackground } from '@numen/ui'
 import { getHitRows, type ChatHit } from '../lib/chatList'
 import type { useChatArchive } from './useChatArchive'
 
-export function useChatSearch(props: {
-  readonly archive?: ReturnType<typeof useChatArchive>
-}) {
+export function useChatSearch(props: { readonly archive: ReturnType<typeof useChatArchive> }) {
   const query = ref('')
   const hits = shallowRef<readonly ChatHit[]>([])
   const error = ref('')
   const pending = ref(false)
   const term = computed(() => query.value.trim())
 
-  const revision = computed(() => props.archive?.catalogue.page.value?.revision)
+  const revision = computed(() => props.archive.catalogue.page.value?.revision)
   watch([term, revision, () => props.archive], ([text, , archive], [previous, , searched], onCleanup) => {
     // A change of the chat list searches again and keeps the results until the new answer.
     if (text !== previous || archive !== searched) {
       error.value = ''
       hits.value = []
-      pending.value = Boolean(text && archive)
+      pending.value = Boolean(text)
     }
-    if (!text || !archive) return
+    if (!text) return
     const controller = new AbortController()
     const handle = browserTimer.start(() => {
       runInBackground(

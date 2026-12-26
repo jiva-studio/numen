@@ -68,10 +68,17 @@ export function getUndoneText(result: Undone, words: { undone: string; kept: str
 }
 
 /** How the undo of a reply went: `note` says it once it ended, and `isOffered` whether it can be asked for again. */
-interface ReplyUndo {
+export interface ReplyUndo {
   readonly isOffered: boolean
   readonly note?: string
 }
+
+/** Reads what each of the runs changed in the vault since a time, in milliseconds since the Unix epoch. */
+export type ReadRunReplies = (
+  vaultId: string,
+  runs: readonly string[],
+  since: number,
+) => Promise<ReadonlyMap<string, Pick<Reply, 'changes' | 'run'>>>
 
 /** One turn of a chat: the person's message, or the agent's reply. A reply has `undo` once its undo was asked for. */
 export interface ChatTurn extends Reply {
@@ -187,25 +194,18 @@ function putTurn(turns: readonly ChatTurn[], next: ChatTurn) {
   return updated
 }
 
-export function updateChat(
-  chats: readonly Chat[],
+/** Returns the chat with the turn put in it, starting the chat when there is none. */
+export function addTurn(
+  chat: Chat | undefined,
   now: string,
-  update: { chatId: string; text: string; turn: ChatTurn },
-): readonly Chat[] {
-  const { chatId, text, turn } = update
-  const exists = chats.some((chat) => chat.id === chatId)
-  return exists
-    ? chats.map((chat) =>
-        chat.id === chatId
-          ? {
-              ...chat,
-              title: chat.turns.length ? chat.title : getChatTitle(text),
-              when: now,
-              turns: putTurn(chat.turns, turn),
-            }
-          : chat,
-      )
-    : [{ id: chatId, title: getChatTitle(text), when: now, turns: [turn] }, ...chats]
+  { chatId, text, turn }: { chatId: string; text: string; turn: ChatTurn },
+): Chat {
+  return {
+    id: chatId,
+    title: chat?.turns.length ? chat.title : getChatTitle(text),
+    when: now,
+    turns: putTurn(chat?.turns ?? [], turn),
+  }
 }
 
 /** Lists the models of the agent, the one it uses by default first, or says why it cannot. */
@@ -217,6 +217,7 @@ export interface Agent {
   readonly ask: Ask
   readonly listModels: ListModels
   readonly undo: Undo
+  readonly readRunReplies: ReadRunReplies
 }
 
 /** Lists what the reply changed, the deleted notes first; nothing once the changes were undone. */

@@ -55,13 +55,15 @@ func getVaultIDs(ctx context.Context, registry ports.VaultList) ([]string, error
 	}
 	ids := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		if entry.ID == "" || entry.IsMissing {
+		if entry.ID == "" {
 			return nil, conversation.ErrMissing
 		}
-		ids = append(ids, string(entry.ID))
+		if !entry.IsMissing {
+			ids = append(ids, string(entry.ID))
+		}
 	}
 	slices.Sort(ids)
-	if len(slices.Compact(ids)) != len(entries) {
+	if len(slices.Compact(slices.Clone(ids))) != len(ids) {
 		return nil, conversation.ErrConflict
 	}
 	return ids, nil
@@ -117,15 +119,33 @@ func confirmDevice(ctx context.Context, v *Vaults, registry ports.VaultList, ids
 	if !slices.Equal(current, ids) {
 		return false, conversation.ErrConflict
 	}
+	// An unavailable vault can be open already; it takes the policy too.
+	others := getOtherArchives(v, ids)
+	for _, a := range others {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+	}
 	if err := persist(ctx, confirmed.policy); err != nil {
 		return false, err
 	}
 	v.retention.policy = &confirmed.policy
-	for _, a := range archives {
+	for _, a := range slices.Concat(archives, others) {
 		a.policy = confirmed.policy
 		a.notify()
 	}
 	return true, applyExpiry(ctx, archives)
+}
+
+func getOtherArchives(v *Vaults, ids []string) []*Archive {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	var others []*Archive
+	for id, a := range v.stores {
+		if !slices.Contains(ids, id) {
+			others = append(others, a)
+		}
+	}
+	return others
 }
 
 func checkPlans(ctx context.Context, archives []*Archive, confirmed DevicePreview) error {

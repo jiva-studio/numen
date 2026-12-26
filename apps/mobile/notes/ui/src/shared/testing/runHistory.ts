@@ -3,6 +3,7 @@
  * first, a page at a time.
  */
 import { HISTORY_SOURCE, WIRE_ERROR_CODE, type HistoryClient } from '@numen/core-client'
+import { getNow } from '@numen/ui'
 
 type ListRequest = Required<Parameters<HistoryClient['listChanges']>[0]>
 
@@ -17,10 +18,15 @@ const PAGE_SIZE = 200
 
 /** A history that keeps the writes added to it for a run of the agent, or for the person when the run is empty. */
 export function createRunHistory(vaultId: string) {
-  const entries: Array<HistoryWrite & { readonly id: bigint; readonly run: string }> = []
+  const entries: Array<
+    HistoryWrite & { readonly id: bigint; readonly run: string; readonly timeUnixMs: bigint }
+  > = []
   return {
     add: (run: string, writes: readonly HistoryWrite[]): void => {
-      for (const write of writes) entries.push({ ...write, run, id: BigInt(entries.length + 1) })
+      for (const write of writes) {
+        const id = BigInt(entries.length + 1)
+        entries.push({ ...write, run, id, timeUnixMs: BigInt(getNow()) })
+      }
     },
     listChanges: (request: Pick<ListRequest, 'vaultId' | 'before' | 'limit' | 'source'>) => {
       if (request.vaultId !== vaultId) return { error: WIRE_ERROR_CODE.NOT_FOUND }

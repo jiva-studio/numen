@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
@@ -25,11 +27,19 @@ type Folder interface {
 
 // Store holds the archive files for one vault.
 type Store struct {
-	folder Folder
+	folder   Folder
+	reported *sync.Map
 }
 
 func New(folder Folder) Store {
-	return Store{folder: folder}
+	return Store{folder: folder, reported: new(sync.Map)}
+}
+
+// ReportSkipped logs each unreadable chat once.
+func (s Store) ReportSkipped(chatID string, err error) {
+	if _, isReported := s.reported.LoadOrStore(chatID, true); !isReported {
+		slog.Warn("chat record cannot be read", "chat", chatID, "error", err)
+	}
 }
 
 func getTurnName(chatID string, position int) string {
