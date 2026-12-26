@@ -88,7 +88,7 @@ func (c Config) openWindow(
 	mountLogs(opened, getLogEntries(res), install, settingsDeps, vaultDeps)
 	opened.Start(ctx, startup.Vault, launch.Server, launch.Start, startup.Out)
 	trims.Start(ctx)
-	return connectWindow(ctx, install, exec, vaultDeps, opened, startup)
+	return connectWindow(ctx, install, exec, vaultDeps, opened, startup, settingsDeps.HandleError)
 }
 
 func getWindowVersions(c Config, exec *PluginExecution, res *Resources, startup windowwiring.Startup) *vaultwiring.TextVersions {

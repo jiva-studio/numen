@@ -70,7 +70,7 @@ func (r *pluginRuntime) NotifyPluginConfig(context.Context, string) error {
 
 func newApplier(r *pluginRuntime) *settings.ApplyPluginSetting {
 	return settings.NewApplyPluginSetting(settings.ApplyPluginSettingDeps{
-		Values: r, Stopper: r, Failures: r, Listeners: r, Push: r, Health: r.health,
+		Values: r, Stopper: r, Failures: r, Listeners: r, Push: r, Health: r.health, Sources: r,
 	})
 }
 
@@ -124,7 +124,7 @@ func TestADisabledPluginIsStoppedAndForgetsItsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{"replace enabled", "stop", "clear failure", "refresh listeners", "notify"}
+	want := []string{"replace enabled", "stop", "remove sources", "clear failure", "refresh listeners", "notify"}
 	if !slices.Equal(runtime.events, want) {
 		t.Errorf("events = %v, want %v", runtime.events, want)
 	}
@@ -215,5 +215,23 @@ func TestASettingTheListenersCannotBeSyncedWithIsRemovedWhereThereWasNone(t *tes
 
 	if _, stored := runtime.values["port"]; stored {
 		t.Errorf("values = %v, want no port", runtime.values)
+	}
+}
+
+func (r *pluginRuntime) RemovePluginSources(context.Context, string) error {
+	r.events = append(r.events, "remove sources")
+	return nil
+}
+
+func TestSwitchingAPluginOffRemovesItsIndexedSourcesOnceItIsStopped(t *testing.T) {
+	runtime := newPluginRuntime()
+
+	if err := newApplier(runtime).Execute(t.Context(), "org.example.scans", "enabled", false); err != nil {
+		t.Fatal(err)
+	}
+
+	stop, remove := slices.Index(runtime.events, "stop"), slices.Index(runtime.events, "remove sources")
+	if stop < 0 || remove < stop {
+		t.Errorf("events = %v, want the sources removed after the stop", runtime.events)
 	}
 }

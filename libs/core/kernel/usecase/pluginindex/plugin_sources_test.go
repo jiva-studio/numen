@@ -235,3 +235,36 @@ func TestPublicationBoundaryFollowsTheLatestSourceOfOneGroup(t *testing.T) {
 		t.Fatalf("ambiguous boundary: %v", err)
 	}
 }
+
+func TestRemovingPluginsDropsTheirSourcesFromEveryVault(t *testing.T) {
+	db := openIndex(t)
+	vaults := []domain.Vault{{ID: "writing"}, {ID: "reading"}}
+	reader := &pluginSourceReader{text: source.PluginText{Title: "Field notes", Text: "Wolves follow the trail"}}
+	sources := pluginindex.NewPluginSources(db.Chunks().Sources(), reader.Read, testsupport.GetMachine(), func() chunking.CutNotes {
+		return chunking.NewCutNotes(0)
+	}, nil)
+	removed := source.PluginKey{Owner: "md.numen.removed", Collection: "texts", GroupID: "one", SourceID: "message"}
+	kept := removed
+	kept.Owner = "md.numen.kept"
+	for _, v := range vaults {
+		if err := db.Vaults().Repository().Register(t.Context(), v.ID); err != nil {
+			t.Fatal(err)
+		}
+		publishPluginExample(t, sources, v, removed, reader.text)
+		publishPluginExample(t, sources, v, kept, reader.text)
+	}
+	if err := sources.RemoveOwners(t.Context(), vaults, func(owner string) bool { return owner == removed.Owner }); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range vaults {
+		found, err := db.Chunks().Sources().GetFileStats(t.Context(), v.ID, domain.KindPlugin)
+		if err != nil || len(found) != 2 {
+			t.Fatalf("sources of %s: %+v, %v", v.ID, found, err)
+		}
+		for _, file := range found {
+			if key, _ := source.ParsePluginPath(file.Path); key.Owner != kept.Owner {
+				t.Errorf("kept %s", file.Path)
+			}
+		}
+	}
+}
