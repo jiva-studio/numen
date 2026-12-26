@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { HistoryChange } from '@numen/plugin-sdk'
 import {
   addPlugins,
-  describeRunOutcome,
+  describeSetOutcome,
   groupChanges,
   listSourceChoices,
   parseSourceChoice,
@@ -20,8 +20,9 @@ const change = (id: number, fields: Partial<HistoryChange>): HistoryChange => ({
   pathBefore: '',
   caller: '',
   callerName: '',
-  run: '',
-  isRunUndone: false,
+  changeSet: '',
+  revertsChangeSet: '',
+  isReverted: false,
   ...fields,
 })
 
@@ -30,14 +31,20 @@ describe('the rows of the history', () => {
     const items = groupChanges(
       [
         change(3, { caller: 'md.numen.importers.clip', callerName: 'Web clipper' }),
-        change(2, { caller: 'md.numen.agents.tools.vault', callerName: 'Vault tools', run: RUN }),
+        change(2, {
+          caller: 'md.numen.agents.tools.vault',
+          callerName: 'Vault tools',
+          changeSet: RUN,
+        }),
         change(1, {}),
       ],
       FORMAT,
     )
 
     expect(
-      items.map((item) => (item.kind === 'run' ? item.rows[0]?.sourceText : item.row.sourceText)),
+      items.map((item) =>
+        item.kind === 'changeSet' ? item.rows[0]?.sourceText : item.row.sourceText,
+      ),
     ).toStrictEqual(['Web clipper', 'Agent', 'You'])
   })
 
@@ -60,21 +67,21 @@ describe('the rows of the history', () => {
   it('groups the changes of a run at the place of its newest change', () => {
     const items = groupChanges(
       [
-        change(4, { run: RUN, path: 'Garden/Peppers.md' }),
+        change(4, { changeSet: RUN, path: 'Garden/Peppers.md' }),
         change(3, {}),
-        change(2, { run: RUN, kind: 'create', path: 'Garden/Basil.md' }),
-        change(1, { run: '01JRUNOTHER000000000000000' }),
+        change(2, { changeSet: RUN, kind: 'create', path: 'Garden/Basil.md' }),
+        change(1, { changeSet: '01JRUNOTHER000000000000000' }),
       ],
       FORMAT,
     )
 
     expect(items.map((item) => item.key)).toStrictEqual([
-      `run:${RUN}`,
+      `set:${RUN}`,
       'change:3',
-      'run:01JRUNOTHER000000000000000',
+      'set:01JRUNOTHER000000000000000',
     ])
     const [run] = items
-    expect(run?.kind === 'run' && run.rows.map((row) => row.path)).toStrictEqual([
+    expect(run?.kind === 'changeSet' && run.rows.map((row) => row.path)).toStrictEqual([
       'Garden/Peppers.md',
       'Garden/Basil.md',
     ])
@@ -85,7 +92,11 @@ describe('the source filter', () => {
   it('offers each plugin that made a change outside a run, by its name', () => {
     const plugins = addPlugins(new Map(), [
       change(2, { caller: 'md.numen.importers.clip', callerName: 'Web clipper' }),
-      change(1, { caller: 'md.numen.agents.tools.vault', callerName: 'Vault tools', run: RUN }),
+      change(1, {
+        caller: 'md.numen.agents.tools.vault',
+        callerName: 'Vault tools',
+        changeSet: RUN,
+      }),
     ])
 
     expect(listSourceChoices(plugins).map((one) => one.text)).toStrictEqual([
@@ -109,9 +120,9 @@ describe('the source filter', () => {
 
 describe('the outcome of an undo of a run', () => {
   it('names the files undone and the files kept', () => {
-    expect(describeRunOutcome({ undone: ['Garden/Basil.md'], kept: ['Garden/Peppers.md'] })).toBe(
+    expect(describeSetOutcome({ undone: ['Garden/Basil.md'], kept: ['Garden/Peppers.md'] })).toBe(
       'Undone: Garden/Basil.md. Kept, changed since: Garden/Peppers.md',
     )
-    expect(describeRunOutcome({ undone: [], kept: [] })).toBe('No changes to undo.')
+    expect(describeSetOutcome({ undone: [], kept: [] })).toBe('No changes to undo.')
   })
 })

@@ -105,7 +105,7 @@ export type {
   HistoryQuery,
   HistorySource,
   RestoreErrorCode,
-  UndoRunOutcome,
+  UndoChangeSetOutcome,
 } from './history'
 export type {
   ConnectionErrorCode,

@@ -71,8 +71,9 @@ export const createPluginHistory = (client: HistoryClient): HistoryHost => ({
         pathBefore: one.pathBefore,
         caller: one.caller,
         callerName: one.callerName,
-        run: one.run,
-        isRunUndone: one.isRunUndone,
+        changeSet: one.changeSet,
+        revertsChangeSet: one.revertsChangeSet,
+        isReverted: one.isReverted,
       })),
     )
   },
@@ -83,8 +84,8 @@ export const createPluginHistory = (client: HistoryClient): HistoryHost => ({
     if (failure === undefined) throw new Error(formatErrorCodeMessage(answer.error))
     return asFailure(failure)
   },
-  undoRun: async (vaultId, run) => {
-    const answer = await client.undoRun({ vaultId, run })
+  undoChangeSet: async (vaultId, changeSet) => {
+    const answer = await client.undoChangeSet({ vaultId, changeSet })
     if (answer.error !== WIRE_ERROR_CODE.UNSPECIFIED) return getFailure(answer.error)
     return asValue({ undone: answer.undone, kept: answer.kept })
   },

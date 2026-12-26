@@ -46,9 +46,12 @@ func openGarden(t *testing.T) (numenv1connect.HistoryServiceClient, domain.Vault
 	writers := vaultwriter.VaultWriters{
 		Locks: vaultwriter.NewLocks(), History: historylog.NewRecorder(db.Vaults().History(), objects, testsupport.NewClock(), testsupport.NewHistoryLimits()),
 	}
-	undo := note.NewUndoRun(note.UndoRunDeps{Entries: db.Vaults().History(), Contents: objects, Readers: vaultreader.Readers{}, Writers: writers})
+	undo := note.NewUndoChangeSet(note.UndoChangeSetDeps{
+		Entries: db.Vaults().History(), Contents: objects, Readers: vaultreader.Readers{}, Writers: writers,
+		Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
+	})
 	restore := note.NewRestoreChange(note.RestoreChangeDeps{Vaults: vaultList{v}, Entries: db.Vaults().History(), Contents: objects, Writers: writers})
-	handler := windowhistory.NewHandler(historyusecase.NewListChanges(db.Vaults().History(), func(id string) string { return id }), restore, note.NewUndoVaultRun(vaultList{v}, undo))
+	handler := windowhistory.NewHandler(historyusecase.NewListChanges(db.Vaults().History(), func(id string) string { return id }), restore, note.NewUndoVaultChangeSet(vaultList{v}, undo))
 	mux := http.NewServeMux()
 	mux.Handle(windowhistory.NewRoute(handler, connect.WithInterceptors()))
 	server := httptest.NewServer(mux)
@@ -62,12 +65,12 @@ func TestUndoRunRestoresTheNotesOfTheRunAndNamesThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := vaultdomain.WithRun(vaultdomain.WithCaller(t.Context(), "md.numen.agents.tools.vault"), run)
+	ctx := vaultdomain.WithChangeSet(vaultdomain.WithCaller(t.Context(), "md.numen.agents.tools.vault"), run)
 	if _, err := w.Write(ctx, "Beds/Tomatoes.md", []byte("Water every evening.\n"), domain.FileStat{}); err != nil {
 		t.Fatal(err)
 	}
 
-	answer, err := client.UndoRun(t.Context(), connect.NewRequest(&v1.UndoRunRequest{VaultId: string(v.ID), Run: run}))
+	answer, err := client.UndoChangeSet(t.Context(), connect.NewRequest(&v1.UndoChangeSetRequest{VaultId: string(v.ID), ChangeSet: run}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +86,7 @@ func TestUndoRunRestoresTheNotesOfTheRunAndNamesThem(t *testing.T) {
 func TestUndoRunInAVaultNotOnTheListAnswersNotFound(t *testing.T) {
 	client, _, _ := openGarden(t)
 
-	answer, err := client.UndoRun(t.Context(), connect.NewRequest(&v1.UndoRunRequest{VaultId: "orchard", Run: run}))
+	answer, err := client.UndoChangeSet(t.Context(), connect.NewRequest(&v1.UndoChangeSetRequest{VaultId: "orchard", ChangeSet: run}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +101,7 @@ func TestListChangesAnswersTheChangesOfTheVaultWithTheirSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := vaultdomain.WithRun(vaultdomain.WithCaller(t.Context(), "md.numen.agents.tools.vault"), run)
+	ctx := vaultdomain.WithChangeSet(vaultdomain.WithCaller(t.Context(), "md.numen.agents.tools.vault"), run)
 	if _, err := w.Write(ctx, "Beds/Tomatoes.md", []byte("Water every evening.\n"), domain.FileStat{}); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +117,7 @@ func TestListChangesAnswersTheChangesOfTheVaultWithTheirSource(t *testing.T) {
 		t.Fatalf("listed %d changes, want the write of the agent", len(changes))
 	}
 	got := changes[0]
-	if got.GetKind() != "write" || got.GetPath() != "Beds/Tomatoes.md" || got.GetCaller() != "md.numen.agents.tools.vault" || got.GetRun() != run || got.GetId() == 0 {
+	if got.GetKind() != "write" || got.GetPath() != "Beds/Tomatoes.md" || got.GetCaller() != "md.numen.agents.tools.vault" || got.GetChangeSet() != run || got.GetId() == 0 {
 		t.Errorf("the change was answered as %v", got)
 	}
 }
@@ -125,7 +128,7 @@ func TestRestoreChangeAnswersChangedForAChangeWithALaterOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	agent := vaultdomain.WithRun(vaultdomain.WithCaller(t.Context(), "md.numen.agents.tools.vault"), run)
+	agent := vaultdomain.WithChangeSet(vaultdomain.WithCaller(t.Context(), "md.numen.agents.tools.vault"), run)
 	if _, err := w.Write(agent, "Beds/Tomatoes.md", []byte("Water every evening.\n"), domain.FileStat{}); err != nil {
 		t.Fatal(err)
 	}
@@ -187,23 +190,17 @@ func TestListChangesReadsEverySourceOfTheWire(t *testing.T) {
 	}
 }
 
-func TestListChangesMarksTheChangesOfAnUndoneRun(t *testing.T) {
+func TestListChangesAnswersWhichChangeSetsWereReverted(t *testing.T) {
 	client, v, writers := openGarden(t)
 	w, err := writers.OpenNoteWriter(v)
 	if err != nil {
 		t.Fatal(err)
 	}
-	const later = "01JRUNFROST000000000000000"
-	for _, write := range []struct{ run, content string }{
-		{run, "Water every evening.\n"},
-		{later, "Water twice a week.\n"},
-	} {
-		ctx := vaultdomain.WithRun(t.Context(), write.run)
-		if _, err := w.Write(ctx, "Beds/Tomatoes.md", []byte(write.content), domain.FileStat{}); err != nil {
-			t.Fatal(err)
-		}
+	ctx := vaultdomain.WithChangeSet(t.Context(), run)
+	if _, err := w.Write(ctx, "Beds/Tomatoes.md", []byte("Water every evening.\n"), domain.FileStat{}); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := client.UndoRun(t.Context(), connect.NewRequest(&v1.UndoRunRequest{VaultId: string(v.ID), Run: run})); err != nil {
+	if _, err := client.UndoChangeSet(t.Context(), connect.NewRequest(&v1.UndoChangeSetRequest{VaultId: string(v.ID), ChangeSet: run})); err != nil {
 		t.Fatal(err)
 	}
 
@@ -211,9 +208,15 @@ func TestListChangesMarksTheChangesOfAnUndoneRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, change := range answer.Msg.GetChanges() {
-		if got, want := change.GetIsRunUndone(), change.GetRun() == run; got != want {
-			t.Errorf("the change of run %q is marked undone: %v, want %v", change.GetRun(), got, want)
-		}
+	changes := answer.Msg.GetChanges()
+	if len(changes) != 2 {
+		t.Fatalf("listed %d changes, want the write and its undo", len(changes))
+	}
+	undo, written := changes[0], changes[1]
+	if undo.GetRevertsChangeSet() != run || undo.GetChangeSet() == "" || undo.GetChangeSet() == run || undo.GetIsReverted() {
+		t.Errorf("the undo was answered as %v", undo)
+	}
+	if written.GetRevertsChangeSet() != "" || !written.GetIsReverted() {
+		t.Errorf("the write was answered as %v", written)
 	}
 }

@@ -23,8 +23,9 @@ const change = (id: number, fields: Partial<HistoryChange> = {}): HistoryChange 
   pathBefore: '',
   caller: '',
   callerName: '',
-  run: '',
-  isRunUndone: false,
+  changeSet: '',
+  revertsChangeSet: '',
+  isReverted: false,
   ...fields,
 })
 
@@ -37,7 +38,9 @@ const createHost = (changes: readonly HistoryChange[]) => {
       return asValue(older.slice(0, query.limit))
     },
     restoreChange: vi.fn(async () => asFailure({ error: 'changedSince' as const, message: '' })),
-    undoRun: vi.fn(async () => asValue({ undone: ['Garden/Bed 2.md'], kept: ['Garden/Bed 3.md'] })),
+    undoChangeSet: vi.fn(async () =>
+      asValue({ undone: ['Garden/Bed 2.md'], kept: ['Garden/Bed 3.md'] }),
+    ),
   }
   return { host, queries }
 }
@@ -68,13 +71,13 @@ const open = async (
 
 describe('the History tab', () => {
   it('lists the changes of the vault the window shows', async () => {
-    const { host, queries } = createHost([change(3, { run: RUN }), change(2)])
+    const { host, queries } = createHost([change(3, { changeSet: RUN }), change(2)])
 
     const view = await open(host, { vaults: [GARDEN, KITCHEN], current: KITCHEN })
 
     expect(queries[0]?.vaultId).toBe('kitchen')
     expect(view.changes.items.value.map((item) => item.key)).toStrictEqual([
-      `run:${RUN}`,
+      `set:${RUN}`,
       'change:2',
     ])
     expect(view.changes.phase.value).toBe('ready')
@@ -137,14 +140,14 @@ describe('the History tab', () => {
   })
 
   it('undoes an agent run and shows the files undone and kept', async () => {
-    const { host } = createHost([change(3, { run: RUN }), change(2, { run: RUN })])
+    const { host } = createHost([change(3, { changeSet: RUN }), change(2, { changeSet: RUN })])
     const view = await open(host)
 
-    view.undo.undoRun(RUN)
+    view.undo.undoChangeSet(RUN)
     await settle()
 
-    expect(host.undoRun).toHaveBeenCalledWith('garden', RUN)
-    expect(view.undo.results.value.get(`run:${RUN}`)).toBe(
+    expect(host.undoChangeSet).toHaveBeenCalledWith('garden', RUN)
+    expect(view.undo.results.value.get(`set:${RUN}`)).toBe(
       'Undone: Garden/Bed 2.md. Kept, changed since: Garden/Bed 3.md',
     )
   })

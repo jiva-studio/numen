@@ -1,5 +1,5 @@
 // Package history serves a window's HistoryService: the list of the changes of a vault, the restore of one change
-// and the undo of an agent run.
+// and the undo of a change set.
 package history
 
 import (
@@ -22,12 +22,12 @@ import (
 type Handler struct {
 	list    *historyusecase.ListChanges
 	restore *note.RestoreChange
-	undo    *note.UndoVaultRun
+	undo    *note.UndoVaultChangeSet
 }
 
 // NewHandler serves the history of the vaults the core lists; a vault taken off the list keeps its history, which
 // ListChanges still answers.
-func NewHandler(list *historyusecase.ListChanges, restore *note.RestoreChange, undo *note.UndoVaultRun) *Handler {
+func NewHandler(list *historyusecase.ListChanges, restore *note.RestoreChange, undo *note.UndoVaultChangeSet) *Handler {
 	return &Handler{list: list, restore: restore, undo: undo}
 }
 
@@ -64,7 +64,8 @@ func (h *Handler) ListChanges(ctx context.Context, r *connect.Request[v1.ListCha
 		e := one.Entry
 		changes = append(changes, &v1.HistoryChange{
 			Id: int64(e.ID), TimeUnixMs: e.Time.UnixMilli(), Kind: string(e.Kind), Path: e.Path, PathBefore: e.PathBefore,
-			Caller: e.Caller, Run: e.Run, CallerName: one.CallerName, IsRunUndone: e.IsRunUndone,
+			Caller: e.Caller, ChangeSet: e.ChangeSet, CallerName: one.CallerName,
+			RevertsChangeSet: e.RevertsChangeSet, IsReverted: e.IsReverted,
 		})
 	}
 	return connect.NewResponse(&v1.ListChangesResponse{Changes: changes}), nil
@@ -97,18 +98,20 @@ func getRestoreRefusal(err error) (v1.ErrorCode, bool) {
 	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, false
 }
 
-// UndoRun undoes the run the request names in its vault. A vault not on the list answers ERROR_CODE_NOT_FOUND, and a
-// request that names no run ERROR_CODE_INVALID.
-func (h *Handler) UndoRun(ctx context.Context, r *connect.Request[v1.UndoRunRequest]) (*connect.Response[v1.UndoRunResponse], error) {
-	res, err := h.undo.Execute(ctx, domain.VaultID(r.Msg.GetVaultId()), r.Msg.GetRun())
-	if errors.Is(err, historydomain.ErrNoRun) {
-		return connect.NewResponse(&v1.UndoRunResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID}), nil
+// UndoChangeSet undoes the change set the request names in its vault. A vault not on the list answers ERROR_CODE_NOT_FOUND, and a
+// request that names no change set ERROR_CODE_INVALID.
+func (h *Handler) UndoChangeSet(
+	ctx context.Context, r *connect.Request[v1.UndoChangeSetRequest],
+) (*connect.Response[v1.UndoChangeSetResponse], error) {
+	res, err := h.undo.Execute(ctx, domain.VaultID(r.Msg.GetVaultId()), r.Msg.GetChangeSet())
+	if errors.Is(err, historydomain.ErrNoChangeSet) {
+		return connect.NewResponse(&v1.UndoChangeSetResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID}), nil
 	}
 	if errors.Is(err, vaultdomain.ErrUnknown) {
-		return connect.NewResponse(&v1.UndoRunResponse{Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND}), nil
+		return connect.NewResponse(&v1.UndoChangeSetResponse{Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND}), nil
 	}
 	if err != nil {
 		return nil, rpcerror.NewInternalError(err)
 	}
-	return connect.NewResponse(&v1.UndoRunResponse{Undone: res.Undone, Kept: res.Kept}), nil
+	return connect.NewResponse(&v1.UndoChangeSetResponse{Undone: res.Undone, Kept: res.Kept}), nil
 }

@@ -23,7 +23,7 @@ func TestListChangesReturnsTheWritesOfTheVaultNewestFirstAPageAtATime(t *testing
 	f := openHistoryFixture(t, map[string]string{"Heat.md": "# Heat\n", "Cold.md": "# Cold\n"})
 	f.write(t.Context(), t, "Heat.md", "# Heat\nHeat flows from the warmer body.\n")
 	f.clock.Advance(time.Minute)
-	agent := vaultdomain.WithRun(vaultdomain.WithCaller(t.Context(), agentsPlugin), "01JRUNHEAT0000000000000000")
+	agent := vaultdomain.WithChangeSet(vaultdomain.WithCaller(t.Context(), agentsPlugin), "01JRUNHEAT0000000000000000")
 	f.write(agent, t, "Cold.md", "# Cold\nCold is the absence of heat.\n")
 	list := history.NewListChanges(f.db.Vaults().History(), getPluginName)
 
@@ -40,7 +40,7 @@ func TestListChangesReturnsTheWritesOfTheVaultNewestFirstAPageAtATime(t *testing
 	if len(got) != 2 || got[0].Entry.Path != "Cold.md" || got[1].Entry.Path != "Heat.md" {
 		t.Fatalf("two pages listed %+v, want Cold.md then Heat.md", got)
 	}
-	if got[0].CallerName != "Vault tools" || got[0].Entry.Run == "" {
+	if got[0].CallerName != "Vault tools" || got[0].Entry.ChangeSet == "" {
 		t.Errorf("the write of the agent was listed as %+v", got[0])
 	}
 	if got[1].CallerName != "" || got[1].Entry.Caller != "" {

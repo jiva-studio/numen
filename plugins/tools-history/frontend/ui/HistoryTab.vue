@@ -27,8 +27,8 @@ function onUndoChange(id: number) {
   props.state.undo.undoChange(id)
 }
 
-function onUndoRun(run: string) {
-  props.state.undo.undoRun(run)
+function onUndoChangeSet(changeSet: string) {
+  props.state.undo.undoChangeSet(changeSet)
 }
 </script>
 
@@ -81,7 +81,7 @@ function onUndoRun(run: string) {
         :items="state.changes.items.value"
         :results="state.undo.results.value"
         @undo-change="onUndoChange"
-        @undo-run="onUndoRun"
+        @undo-change-set="onUndoChangeSet"
       />
       <Button
         v-if="state.changes.hasMore.value"

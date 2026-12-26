@@ -41,7 +41,7 @@ func sendWrite(t *testing.T, auth Authority, run string) author {
 	mux.Handle(procedure, connect.NewUnaryHandler(procedure,
 		func(ctx context.Context, _ *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error) {
 			found = author{
-				caller: vaultdomain.GetCaller(ctx), run: vaultdomain.GetRun(ctx), isVaultProvider: vaultdomain.IsVaultProvider(ctx),
+				caller: vaultdomain.GetCaller(ctx), run: vaultdomain.GetChangeSet(ctx), isVaultProvider: vaultdomain.IsVaultProvider(ctx),
 			}
 			return connect.NewResponse(&v1.WriteFileResponse{}), nil
 		}, getCallerOption(auth)))
@@ -52,7 +52,7 @@ func sendWrite(t *testing.T, auth Authority, run string) author {
 	req := connect.NewRequest(&v1.WriteFileRequest{Path: "Heat.md", Content: []byte("# Heat\n")})
 	req.Header().Set("Authorization", "Bearer tok")
 	if run != "" {
-		req.Header().Set("Numen-Run", run)
+		req.Header().Set("Numen-Change-Set", run)
 	}
 	if _, err := client.CallUnary(t.Context(), req); err != nil {
 		t.Fatal(err)

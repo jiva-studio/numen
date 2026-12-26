@@ -18,8 +18,9 @@ const change = (id: number, fields: Partial<HistoryChange>): HistoryChange => ({
   pathBefore: '',
   caller: '',
   callerName: '',
-  run: '',
-  isRunUndone: false,
+  changeSet: '',
+  revertsChangeSet: '',
+  isReverted: false,
   ...fields,
 })
 
@@ -33,14 +34,14 @@ const CHANGES: readonly HistoryChange[] = [
   change(3, {
     caller: 'md.numen.agents.tools.vault',
     callerName: 'Vault tools',
-    run: RUN,
+    changeSet: RUN,
     path: 'Garden/Peppers.md',
   }),
   change(2, {}),
   change(1, {
     caller: 'md.numen.agents.tools.vault',
     callerName: 'Vault tools',
-    run: RUN,
+    changeSet: RUN,
     kind: 'create',
     path: 'Garden/Basil.md',
   }),
@@ -49,7 +50,9 @@ const CHANGES: readonly HistoryChange[] = [
 const createHistory = (): HistoryHost => ({
   listChanges: async () => asValue(CHANGES),
   restoreChange: vi.fn(async () => asFailure({ error: 'contentNotKept' as const, message: '' })),
-  undoRun: vi.fn(async () => asValue({ undone: ['Garden/Basil.md'], kept: ['Garden/Peppers.md'] })),
+  undoChangeSet: vi.fn(async () =>
+    asValue({ undone: ['Garden/Basil.md'], kept: ['Garden/Peppers.md'] }),
+  ),
 })
 
 const openTab = async (history: HistoryHost) => {
@@ -109,8 +112,8 @@ describe('the History plugin', () => {
       ?.trigger('click')
     await flushPromises()
 
-    expect(history.undoRun).toHaveBeenCalledWith('garden', RUN)
-    expect(wrapper.find('.history-run [role="status"]').text()).toBe(
+    expect(history.undoChangeSet).toHaveBeenCalledWith('garden', RUN)
+    expect(wrapper.find('.history-set [role="status"]').text()).toBe(
       'Undone: Garden/Basil.md. Kept, changed since: Garden/Peppers.md',
     )
   })
@@ -141,10 +144,26 @@ describe('the History plugin', () => {
   it('offers no undo of a run that was undone', async () => {
     const history = createHistory()
     const listChanges = async () =>
-      asValue(CHANGES.map((one) => ({ ...one, isRunUndone: one.run === RUN })))
+      asValue(CHANGES.map((one) => ({ ...one, isReverted: one.changeSet === RUN })))
     const wrapper = await openTab({ ...history, listChanges })
 
-    expect(wrapper.find('.history-run').exists()).toBe(true)
-    expect(wrapper.find('.history-run button').exists()).toBe(false)
+    expect(wrapper.find('.history-set').exists()).toBe(true)
+    expect(wrapper.find('.history-set button').exists()).toBe(false)
+  })
+
+  it('shows an undo as a change set of the person that can be undone', async () => {
+    const history = createHistory()
+    const listChanges = async () =>
+      asValue(
+        CHANGES.map((one) => ({ ...one, revertsChangeSet: one.changeSet === RUN ? 'x' : '' })),
+      )
+    const wrapper = await openTab({ ...history, listChanges })
+
+    const row = wrapper.find('.history-set')
+    expect(row.text()).toContain('Undo, 2 changes')
+    await row.find('button').trigger('click')
+
+    expect(history.undoChangeSet).toHaveBeenCalledWith('garden', RUN)
+    expect(wrapper.text()).not.toContain('Agent')
   })
 })

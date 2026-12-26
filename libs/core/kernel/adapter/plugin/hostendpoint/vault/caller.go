@@ -8,8 +8,8 @@ import (
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 )
 
-// runHeader names the agent run a plugin's host call is made for.
-const runHeader = "Numen-Run"
+// changeSetHeader names the change set the writes of a plugin's host call belong to.
+const changeSetHeader = "Numen-Change-Set"
 
 func getCallerOption(auth Authority) connect.HandlerOption {
 	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
@@ -19,8 +19,8 @@ func getCallerOption(auth Authority) connect.HandlerOption {
 				if auth.IsVaultProvider(pluginID) {
 					ctx = vaultdomain.WithVaultProvider(ctx)
 				}
-				if run := req.Header().Get(runHeader); run != "" {
-					ctx = vaultdomain.WithRun(ctx, run)
+				if changeSet := req.Header().Get(changeSetHeader); changeSet != "" {
+					ctx = vaultdomain.WithChangeSet(ctx, changeSet)
 				}
 			}
 			return next(ctx, req)

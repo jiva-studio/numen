@@ -5,8 +5,9 @@ import "context"
 const (
 	// RunContextKey is the key of a tool call's context under which a window names the agent run of the query.
 	RunContextKey = "app/run"
-	// runHeader names the agent run a host call is made for, so the host records the writes of the call under it.
-	runHeader = "Numen-Run"
+	// changeSetHeader names the change set of a host call, so the host records the writes of the call under it.
+	// The writes of an agent run are in the change set named by the run.
+	changeSetHeader = "Numen-Change-Set"
 )
 
 type runKey struct{}

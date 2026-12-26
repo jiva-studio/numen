@@ -35,11 +35,11 @@ func (r *Repository) ListFileEntries(ctx context.Context, vaultID domain.VaultID
 	return entries, nil
 }
 
-// ListRunEntries returns the entries of the agent run, oldest first.
-func (r *Repository) ListRunEntries(ctx context.Context, vaultID domain.VaultID, run string) ([]history.Entry, error) {
-	entries, err := r.list(ctx, listOfRunSQL, string(vaultID), run)
+// ListChangeSetEntries returns the entries of the change set, oldest first.
+func (r *Repository) ListChangeSetEntries(ctx context.Context, vaultID domain.VaultID, changeSet string) ([]history.Entry, error) {
+	entries, err := r.list(ctx, listOfChangeSetSQL, string(vaultID), changeSet)
 	if err != nil {
-		return nil, fmt.Errorf("list the history of run %s in %s: %w", run, vaultID, err)
+		return nil, fmt.Errorf("list the history of change set %s in %s: %w", changeSet, vaultID, err)
 	}
 	return entries, nil
 }
@@ -51,14 +51,6 @@ func (r *Repository) ListChanges(ctx context.Context, vaultID domain.VaultID, q 
 		return nil, fmt.Errorf("list the history of %s: %w", vaultID, err)
 	}
 	return entries, nil
-}
-
-// MarkRunUndone marks the entries of the run up to and including last as gone over by an undo.
-func (r *Repository) MarkRunUndone(ctx context.Context, vaultID domain.VaultID, run string, last history.EntryID) error {
-	if _, err := r.write.ExecContext(ctx, markRunUndoneSQL, string(vaultID), run, last); err != nil {
-		return fmt.Errorf("mark run %s in %s as undone: %w", run, vaultID, err)
-	}
-	return nil
 }
 
 // FindEntry fails with history.ErrEntryNotFound for an id another vault holds or none does.
@@ -138,7 +130,8 @@ func (r *Repository) addEntry(ctx context.Context, vaultID domain.VaultID, entry
 			return err
 		}
 		_, err = tx.ExecContext(ctx, addSQL, string(vaultID), string(entry.Kind), entry.Path, entry.PathBefore,
-			entry.HashBefore, entry.HashAfter, entry.Caller, entry.Run, entry.Time.UnixNano())
+			entry.HashBefore, entry.HashAfter, entry.Caller, entry.ChangeSet, entry.Time.UnixNano(),
+			entry.RevertsChangeSet)
 		return err
 	})
 	if err != nil {
@@ -156,7 +149,8 @@ func scan(s scanner) (history.EntryID, history.Entry, error) {
 		kind  string
 		nanos int64
 	)
-	if err := s.Scan(&id, &kind, &e.Path, &e.PathBefore, &e.HashBefore, &e.HashAfter, &e.Caller, &e.Run, &nanos, &e.IsRunUndone); err != nil {
+	if err := s.Scan(&id, &kind, &e.Path, &e.PathBefore, &e.HashBefore, &e.HashAfter, &e.Caller, &e.ChangeSet, &nanos,
+		&e.RevertsChangeSet, &e.IsReverted); err != nil {
 		return 0, history.Entry{}, err
 	}
 	e.ID = id

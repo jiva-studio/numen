@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -32,11 +33,14 @@ const (
 // undoFixture is an indexed vault whose writes through the core are recorded in a real index and a real folder of
 // content files, with a clock the test moves.
 type undoFixture struct {
+	indexPath string
+
 	db      *index.DB
 	vault   domain.Vault
 	objects *historyobjects.Objects
 	clock   *testsupport.ManualClock
 	writers vaultwriter.VaultWriters
+	entropy machineport.Entropy
 }
 
 func openUndoFixture(t *testing.T, notes map[string]string) undoFixture {
@@ -56,13 +60,15 @@ func openUndoFixture(t *testing.T, notes map[string]string) undoFixture {
 	clock := testsupport.NewClock()
 	recorder := historylog.NewRecorder(db.Vaults().History(), objects, clock, testsupport.NewHistoryLimits())
 	return undoFixture{
-		db: db, vault: v, objects: objects, clock: clock,
+		indexPath: indexPath,
+		db:        db, vault: v, objects: objects, clock: clock,
 		writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks(), History: recorder},
+		entropy: testsupport.NewEntropy(),
 	}
 }
 
 func asAgent(ctx context.Context, run string) context.Context {
-	return vaultdomain.WithRun(vaultdomain.WithCaller(ctx, agentsPlugin), run)
+	return vaultdomain.WithChangeSet(vaultdomain.WithCaller(ctx, agentsPlugin), run)
 }
 
 func (f undoFixture) write(ctx context.Context, t *testing.T, path, content string) {
@@ -143,9 +149,9 @@ func (f undoFixture) fileEntries(t *testing.T, path string) []historydomain.Entr
 	return entries
 }
 
-func (f undoFixture) runEntries(t *testing.T, run string) []historydomain.Entry {
+func (f undoFixture) changeSetEntries(t *testing.T, run string) []historydomain.Entry {
 	t.Helper()
-	entries, err := f.db.Vaults().History().ListRunEntries(t.Context(), f.vault.ID, run)
+	entries, err := f.db.Vaults().History().ListChangeSetEntries(t.Context(), f.vault.ID, run)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,21 +179,23 @@ func (f undoFixture) remove() note.Remove {
 	return note.NewRemove(f.writers, f.db.Notes().Queries(), f.db.Chunks().Sources(), f.db.Chunks().Sources(), f.index, nil)
 }
 
-func (f undoFixture) undoRun() *note.UndoRun {
+func (f undoFixture) undoChangeSet() *note.UndoChangeSet {
 	remove := f.remove()
-	return note.NewUndoRun(note.UndoRunDeps{
+	return note.NewUndoChangeSet(note.UndoChangeSetDeps{
 		Entries:  f.db.Vaults().History(),
 		Contents: f.objects,
 		Readers:  vaultreader.Readers{},
 		Writers:  f.writers,
 		Move:     f.moveFile(),
+		Now:      f.clock,
+		Entropy:  f.entropy,
 		Remove:   note.NewRemoveFile(&remove),
 	})
 }
 
 func (f undoFixture) undo(t *testing.T, run string) historydomain.UndoResult {
 	t.Helper()
-	res, err := f.undoRun().Execute(t.Context(), f.vault, run)
+	res, err := f.undoChangeSet().Execute(t.Context(), f.vault, run)
 	if err != nil {
 		t.Fatalf("undo of %s: %v", run, err)
 	}

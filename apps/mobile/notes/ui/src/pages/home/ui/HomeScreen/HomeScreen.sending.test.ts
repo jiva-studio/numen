@@ -145,8 +145,8 @@ describe('a saved answer that changed notes', () => {
     const transport = createCoreTransport({
       history: {
         listChanges: history.listChanges,
-        undoRun: (request) => {
-          undos.push(request.run)
+        undoChangeSet: (request) => {
+          undos.push(request.changeSet)
           return { undone: ['Seeds.md'] }
         },
       },

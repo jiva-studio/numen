@@ -35,7 +35,7 @@ func CanMerge(last, next Entry, window time.Duration) bool {
 }
 
 func isSaveOfThePerson(e Entry) bool {
-	return e.Kind == KindWrite && e.Caller == "" && e.Run == ""
+	return e.Kind == KindWrite && e.Caller == "" && e.ChangeSet == ""
 }
 
 // IsContentKept reports whether the content of the file at the path with size bytes is kept: notes up to maxSize.

@@ -611,10 +611,10 @@ func TestThePhoneUndoesTheChangeTheAgentMadeToANote(t *testing.T) {
 		t.Fatalf("Heron.md = %q, %v, want the text the agent wrote", changed, err)
 	}
 
-	undone := p.ask(t, numenv1connect.HistoryServiceUndoRunProcedure, map[string]any{"vaultId": vaultID, "run": "run-heron"})
+	undone := p.ask(t, numenv1connect.HistoryServiceUndoChangeSetProcedure, map[string]any{"vaultId": vaultID, "changeSet": "run-heron"})
 
 	if fmt.Sprint(undone["undone"]) != "[Heron.md]" {
-		t.Errorf("UndoRun answered %v, want Heron.md undone", undone)
+		t.Errorf("UndoChangeSet answered %v, want Heron.md undone", undone)
 	}
 	if after, err := os.ReadFile(note); err != nil || string(after) != string(before) {
 		t.Errorf("Heron.md after Undo = %q, %v, want %q", after, err, before)
@@ -658,10 +658,10 @@ func TestThePhoneUndoesTheTagRenameOfTheAgent(t *testing.T) {
 	})
 	waitTagMap(t, p, map[string][]string{"Delta.md": {"port", "River"}, "Ford.md": {"River"}, "Quay.md": {"port"}})
 
-	undone := p.ask(t, numenv1connect.HistoryServiceUndoRunProcedure, map[string]any{"vaultId": vaultID, "run": "run-river"})
+	undone := p.ask(t, numenv1connect.HistoryServiceUndoChangeSetProcedure, map[string]any{"vaultId": vaultID, "changeSet": "run-river"})
 
 	if paths := fmt.Sprint(undone["undone"]); !strings.Contains(paths, "Delta.md") || !strings.Contains(paths, "Ford.md") || strings.Contains(paths, "Quay.md") {
-		t.Errorf("UndoRun answered %v, want Delta.md and Ford.md undone", undone)
+		t.Errorf("UndoChangeSet answered %v, want Delta.md and Ford.md undone", undone)
 	}
 	waitTagMap(t, p, tagged)
 	for name, text := range before {

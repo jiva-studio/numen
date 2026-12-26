@@ -19,13 +19,13 @@ const PAGE_SIZE = 200
 /** A history that keeps the writes added to it for a run of the agent, or for the person when the run is empty. */
 export function createRunHistory(vaultId: string) {
   const entries: Array<
-    HistoryWrite & { readonly id: bigint; readonly run: string; readonly timeUnixMs: bigint }
+    HistoryWrite & { readonly id: bigint; readonly changeSet: string; readonly timeUnixMs: bigint }
   > = []
   return {
     add: (run: string, writes: readonly HistoryWrite[]): void => {
       for (const write of writes) {
         const id = BigInt(entries.length + 1)
-        entries.push({ ...write, run, id, timeUnixMs: BigInt(getNow()) })
+        entries.push({ ...write, changeSet: run, id, timeUnixMs: BigInt(getNow()) })
       }
     },
     listChanges: (request: Pick<ListRequest, 'vaultId' | 'before' | 'limit' | 'source'>) => {
@@ -35,7 +35,7 @@ export function createRunHistory(vaultId: string) {
       const size = request.limit > 0 ? Math.min(request.limit, PAGE_SIZE) : PAGE_SIZE
       return {
         changes: entries
-          .filter((entry) => isOlder(entry.id) && (!isOfAgent || entry.run !== ''))
+          .filter((entry) => isOlder(entry.id) && (!isOfAgent || entry.changeSet !== ''))
           .reverse()
           .slice(0, size),
       }

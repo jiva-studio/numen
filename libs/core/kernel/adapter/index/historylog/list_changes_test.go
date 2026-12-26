@@ -61,7 +61,7 @@ func TestListChangesReturnsTheEntriesOfTheVaultNewestFirst(t *testing.T) {
 	if move.Kind != historydomain.KindMove || move.PathBefore != "Heat.md" || move.ID <= got[1].ID {
 		t.Errorf("the move was listed as %+v", move)
 	}
-	if agent := got[2]; agent.Caller != agentsPlugin || agent.Run != heatRun {
+	if agent := got[2]; agent.Caller != agentsPlugin || agent.ChangeSet != heatRun {
 		t.Errorf("the write of the agent was listed as %+v", agent)
 	}
 }
@@ -180,5 +180,21 @@ func TestHasChangeAfterCountsAMoveOfAFolderAboveThePath(t *testing.T) {
 	}
 	if got, err := history.HasChangeAfter(t.Context(), f.vault.ID, "Laboratory/Ice.md", ice[0].ID); err != nil || got {
 		t.Errorf("a move of the folder Lab counts for Laboratory/Ice.md: %v, %v", got, err)
+	}
+}
+
+func TestListChangesCountsTheEntriesOfAnUndoAsThePersons(t *testing.T) {
+	f := openChangesFixture(t)
+	ctx := vaultdomain.WithRevertedChangeSet(vaultdomain.WithChangeSet(t.Context(), "01UNDO"), heatRun)
+	f.write(ctx, t, "Lab/Cold.md", coldNote)
+
+	person := f.listChanges(t, historydomain.Query{Source: historydomain.SourcePerson})
+	agent := f.listChanges(t, historydomain.Query{Source: historydomain.SourceAgent})
+
+	if !slices.Equal(getPaths(person), []string{"Lab/Cold.md", "Physics/Heat.md", "Heat.md"}) {
+		t.Errorf("the source of the person listed %v", getPaths(person))
+	}
+	if !slices.Equal(getPaths(agent), []string{"Lab/Cold.md"}) || !agent[0].IsReverted {
+		t.Errorf("the source of the agent listed %+v", agent)
 	}
 }

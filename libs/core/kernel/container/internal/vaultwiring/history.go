@@ -29,14 +29,15 @@ func NewKeepHistoryTrimmed(c Parts, db *Index, limits history.Limits) *history.K
 	return history.NewKeepContentTrimmed(trim, c.Clock)
 }
 
-// NewUndoVaultRun returns the undo of an agent run in a vault of the list, which moves and removes through the
+// NewUndoVaultChangeSet returns the undo of a change set in a vault of the list, which moves and removes through the
 // steps a person does.
-func NewUndoVaultRun(c Parts, db *Index, vaults vaultport.VaultList, move note.MoveFile, remove note.RemoveFile) *note.UndoVaultRun {
-	undo := note.NewUndoRun(note.UndoRunDeps{
+func NewUndoVaultChangeSet(c Parts, db *Index, vaults vaultport.VaultList, move note.MoveFile, remove note.RemoveFile) *note.UndoVaultChangeSet {
+	undo := note.NewUndoChangeSet(note.UndoChangeSetDeps{
 		Entries: db.Vaults().History(), Contents: openHistoryContents(c.IndexPath),
 		Readers: c.Readers, Writers: c.Writers, Move: move, Remove: remove,
+		Now: c.Clock, Entropy: GetEntropy(),
 	})
-	return note.NewUndoVaultRun(vaults, undo)
+	return note.NewUndoVaultChangeSet(vaults, undo)
 }
 
 // NewRestoreChange returns the restore of one change of a vault of the list, which moves and removes through the

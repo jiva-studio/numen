@@ -19,14 +19,14 @@ import (
 
 const pluginToken = "tok-tools"
 
-// runHeaderHost is a host that keeps the Numen-Run header of every write it is sent.
+// runHeaderHost is a host that keeps the Numen-Change-Set header of every write it is sent.
 type runHeaderHost struct {
 	unimplementedHost
 	runs []string
 }
 
 func (h *runHeaderHost) WriteFile(_ context.Context, req *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error) {
-	h.runs = append(h.runs, req.Header().Get("Numen-Run"))
+	h.runs = append(h.runs, req.Header().Get("Numen-Change-Set"))
 	return connect.NewResponse(&v1.WriteFileResponse{Stat: &v1.FileStat{Path: req.Msg.GetPath(), Hash: "ab12"}}), nil
 }
 

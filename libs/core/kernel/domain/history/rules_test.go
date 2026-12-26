@@ -29,7 +29,7 @@ func getSave(path string, at time.Time) history.Entry {
 
 func getAgentWrite(path string, at time.Time) history.Entry {
 	entry := getSave(path, at)
-	entry.Caller, entry.Run = agentsPlugin, heatRun
+	entry.Caller, entry.ChangeSet = agentsPlugin, heatRun
 	return entry
 }
 

@@ -936,10 +936,13 @@ describe('the row "Back up your identity" at the head of the vault list', () => 
 
 function createAgentOfTheCore(
   changes: readonly (acp.ToolCall & { readonly writes?: readonly HistoryWrite[] })[],
-  undoRun: (request: { vaultId: string; run: string }) => { undone?: string[]; kept?: string[] },
+  undoRun: (request: { vaultId: string; changeSet: string }) => {
+    undone?: string[]
+    kept?: string[]
+  },
 ) {
   const tasks: acp.TaskRequest[] = []
-  const undos: Array<{ vaultId: string; run: string }> = []
+  const undos: Array<{ vaultId: string; changeSet: string }> = []
   const history = createRunHistory('notebook')
   const frame = (update: MessageInitShape<typeof acp.TaskFrameSchema>['update']) => ({
     frame: {
@@ -986,8 +989,8 @@ function createAgentOfTheCore(
     },
     history: {
       listChanges: history.listChanges,
-      undoRun: (request) => {
-        undos.push({ vaultId: request.vaultId, run: request.run })
+      undoChangeSet: (request) => {
+        undos.push({ vaultId: request.vaultId, changeSet: request.changeSet })
         return undoRun(request)
       },
     },
@@ -1038,9 +1041,9 @@ describe('the undo of an agent run on the home screen', () => {
     await flushPromises()
 
     expect(core.undos).toEqual([
-      { vaultId: 'notebook', run: core.tasks[0]?.toolContext['app/run'] },
+      { vaultId: 'notebook', changeSet: core.tasks[0]?.toolContext['app/run'] },
     ])
-    expect(core.undos[0]?.run).toBeTruthy()
+    expect(core.undos[0]?.changeSet).toBeTruthy()
     expect(home.get('[role="status"]').text()).toContain(
       'Undone: Launch checklist. Changed since, kept: Atlas decisions',
     )
@@ -1122,7 +1125,9 @@ describe('the undo of an agent run on the home screen', () => {
     await findUndoInChat(home)?.trigger('click')
     await flushPromises()
 
-    expect(core.undos.map(({ run }) => run)).toEqual([core.tasks[0]?.toolContext['app/run']])
+    expect(core.undos.map(({ changeSet }) => changeSet)).toEqual([
+      core.tasks[0]?.toolContext['app/run'],
+    ])
     expect(home.get(CHAT_PAGE).text()).toContain('Undone: Launch checklist')
     expect(findUndoInChat(home)).toBeDefined()
   })
