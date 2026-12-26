@@ -5,7 +5,6 @@ import type { AgentTabDeps } from '../types'
 import type { SavedConversation } from '../lib/saved'
 import type { ChatOpening } from '../lib/chatTarget'
 import type { AgentChoice } from './agents'
-import { getLegacyId, importSavedChat } from './importSavedChat'
 import { createDeletionStop } from './createDeletionStop'
 import { useChatCatalogue } from './useChatCatalogue'
 import { useHistoryPage } from './useHistoryPage'
@@ -17,21 +16,6 @@ type State = Page['state']
 
 function getHistoryError() {
   return { code: 'unavailable', message: WORDS.chatUnavailable }
-}
-
-async function restoreLegacy(
-  api: History['api'],
-  page: Page,
-  saved: SavedConversation,
-  tabId: string,
-) {
-  try {
-    if (!saved.chatId) page.state.chatId.value = await getLegacyId(tabId, 'chat')
-    if (!page.isClosed()) return await importSavedChat(api, page.state.chatId.value, saved)
-  } catch {
-    return asFailure(getHistoryError())
-  }
-  return asFailure(getHistoryError())
 }
 
 function canResume(page: Page) {
@@ -111,32 +95,24 @@ function createHistorySession(
 ) {
   const { state } = page
   const archive = { ...api, context: chathistory.createChatContext(api) }
-  let legacy: SavedConversation | undefined
   let isUnsaved = false
 
-  async function restore(saved: SavedConversation, tabId: string, opening?: ChatOpening) {
+  async function restore(saved: SavedConversation, opening?: ChatOpening) {
     catalogue.open().catch(() => {
       catalogue.error.value = getHistoryError()
     })
     if (opening) return page.show(opening)
-    if (saved.turns.length && !saved.isArchived) {
-      legacy = saved
-      state.isLoading.value = true
-      const result = await restoreLegacy(api, page, saved, tabId)
-      if (page.isClosed()) return
-      if (!result.ok) {
-        state.error.value = result.error
-        state.isLoading.value = false
-        return
-      }
-      legacy = undefined
-    } else if (!saved.isArchived) return
+    if (!saved.isArchived) return
     state.isArchived.value = true
     await page.refresh()
+    // No plugin keeps the history, so the tab starts a new dialogue.
+    if (state.error.value?.code !== NOT_SERVED) return
+    state.error.value = undefined
+    state.isArchived.value = false
   }
 
   function getRefusal(): chathistory.HistoryError | undefined {
-    if (state.isLoading.value || legacy || page.isClosed()) {
+    if (state.isLoading.value || page.isClosed()) {
       return state.error.value ?? getHistoryError()
     }
     return state.isArchived.value && !state.page.value ? state.error.value : undefined
@@ -158,7 +134,6 @@ function createHistorySession(
     restore,
     reserve,
     show: page.show,
-    getLegacy: () => legacy,
   }
 }
 
