@@ -1,8 +1,7 @@
 import { nextTick, watch, type Ref } from 'vue'
 
-/** One end of a scrolled list that has more to load. */
+/** One end of a scrolled list that has more to load. Its key is what the next load starts from, and nothing when there is no more. */
 export interface Edge {
-  /** What the next load starts from, and nothing while there is no more. */
   readonly getKey: () => string | undefined
   readonly load: () => void
 }

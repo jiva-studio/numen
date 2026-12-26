@@ -86,7 +86,7 @@ watch(
   color: var(--numen-phone-toast-alarm);
 }
 
-/* The icon stands beside both lines; beside a title alone it shares its one row. */
+/* The icon spans both lines; with a title alone it takes the one row. */
 .alert-toast-card__icon:has(~ .alert-toast-card__text) {
   grid-row: 1 / span 2;
 }

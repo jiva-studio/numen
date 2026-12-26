@@ -2,12 +2,11 @@
 import { computed, useTemplateRef } from 'vue'
 import { Plus, SlidersHorizontal } from '@lucide/vue'
 import { EmptyState, ListRow, TextField } from '@numen/mobile-ui'
-import { reportFailure, runInBackground } from '@numen/ui'
 import type { ChatListRow } from '../../lib/chatList'
 import type { ChatTarget } from '../../lib/replyLinks'
 import type { useChatArchive } from '../../model/useChatArchive'
+import { useChatListLoading } from '../../model/useChatListLoading'
 import { useChatSearch } from '../../model/useChatSearch'
-import { useEdgeLoading } from '../../model/useEdgeLoading'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -27,15 +26,11 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const { query, term, rows, pending, error } = useChatSearch(props)
-const { check: onScroll } = useEdgeLoading(useTemplateRef<HTMLElement>('scroller'), {
-  end: {
-    getKey: () =>
-      term.value ? undefined : props.archive?.catalogue.page.value?.nextCursor || undefined,
-    load: () => {
-      if (props.archive) runInBackground(props.archive.catalogue.loadMore(), reportFailure)
-    },
-  },
-})
+const { check: onScroll } = useChatListLoading(
+  useTemplateRef<HTMLElement>('scroller'),
+  () => props.archive,
+  term,
+)
 const failure = computed(() =>
   term.value ? error.value : props.archive?.catalogue.error.value?.message,
 )
@@ -176,7 +171,7 @@ function onMenu(row: ChatListRow): void {
   margin-block-start: 1rem;
 }
 
-/* With no chat to list, what the list says stands in the middle of the space left on the screen. */
+/* With no chat to list, the message of the list is centred in the space left on the screen. */
 .chats-view__list--empty {
   flex: 1;
   justify-content: center;

@@ -108,7 +108,6 @@ describe('a chat page', () => {
   })
 })
 
-/** Gives the turns a height on the screen and in all, which a test without layout lacks. */
 async function layOut(page: ReturnType<typeof mount>, scrollTop: number): Promise<HTMLElement> {
   // The page has opened its turns at their end by now.
   await flushPromises()
