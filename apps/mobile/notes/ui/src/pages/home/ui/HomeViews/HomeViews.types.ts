@@ -6,7 +6,7 @@ export interface HomeViewsProps {
   readonly notes: NotesViewProps
   readonly chats: {
     readonly rows: readonly ChatListRow[]
-    readonly archive?: ChatArchive
+    readonly archive: ChatArchive
   }
   readonly isSimpleTransition?: boolean | undefined
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getReplyLine, updateChat } from './chat'
+import { addTurn, getReplyLine } from './chat'
 
 describe('a chat', () => {
   it.each([
@@ -32,16 +32,16 @@ describe('a chat', () => {
 
   it('is titled by its first message, cut to one row', () => {
     const start = (text: string) =>
-      updateChat([], 'Now', { chatId: 'chat', text, turn: { text, isMine: true } })
-    expect(start('Peas in March')[0]?.title).toBe('Peas in March')
-    expect(start('What should I plant along the south fence this spring?')[0]?.title).toBe(
+      addTurn(undefined, 'Now', { chatId: 'chat', text, turn: { text, isMine: true } })
+    expect(start('Peas in March').title).toBe('Peas in March')
+    expect(start('What should I plant along the south fence this spring?').title).toBe(
       'What should I plant along the so…',
     )
-    const chats = updateChat(start('Peas in March'), 'Later', {
+    const chat = addTurn(start('Peas in March'), 'Later', {
       chatId: 'chat',
       text: 'Later question',
       turn: { text: 'Later question', isMine: true },
     })
-    expect(chats[0]?.title).toBe('Peas in March')
+    expect(chat.title).toBe('Peas in March')
   })
 })

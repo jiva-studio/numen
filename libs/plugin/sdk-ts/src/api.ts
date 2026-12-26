@@ -44,11 +44,13 @@ interface ApiOptions {
 
 /**
  * The options of one call. A call whose startsPlugin is false, where it is true when absent, reaches a backend that
- * runs, is starting or is kept, and else fails at once with NOT_STARTED.
+ * runs, is starting or is kept, and else fails at once with NOT_STARTED. A call whose isKeptAlive is true completes
+ * after the page unloads.
  */
 interface ApiCallOptions {
   readonly signal?: AbortSignal
   readonly startsPlugin?: boolean
+  readonly isKeptAlive?: boolean
 }
 
 export interface Api {
@@ -120,6 +122,7 @@ const createRequest = <Req>(
   },
   body: JSON.stringify(request ?? {}),
   signal: options.signal ?? null,
+  keepalive: options.isKeptAlive === true,
 })
 
 async function* readEvents(

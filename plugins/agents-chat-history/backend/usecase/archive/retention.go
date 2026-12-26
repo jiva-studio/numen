@@ -2,10 +2,13 @@ package archive
 
 import (
 	"context"
+	"errors"
 	"slices"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
 // RetentionPlan binds a preview to the vault, policy and revision that produced it.
@@ -72,17 +75,32 @@ func getExpiredChatIDs(ctx context.Context, a *Archive, catalog conversation.Cat
 		if !policy.IsExpired(chat.Summary.LastMessageAt, now, isProtected) {
 			continue
 		}
-		turn, err := a.records.ReadTurn(ctx, id, len(chat.Turns)-1)
-		if err != nil {
-			return nil, err
-		}
-		if turn.Summary.Revision != chat.Summary.Revision {
-			return nil, conversation.ErrConflict
+		if err := checkRecord(ctx, a.records, id, chat); err != nil {
+			if !isUnreadable(err) {
+				return nil, err
+			}
+			a.records.ReportSkipped(id, err)
+			continue
 		}
 		expired = append(expired, id)
 	}
 	slices.Sort(expired)
 	return expired, nil
+}
+
+func checkRecord(ctx context.Context, records ports.Records, id string, chat conversation.Chat) error {
+	turn, err := records.ReadTurn(ctx, id, len(chat.Turns)-1)
+	if err != nil {
+		return err
+	}
+	if turn.Summary.Revision != chat.Summary.Revision {
+		return conversation.ErrConflict
+	}
+	return nil
+}
+
+func isUnreadable(err error) bool {
+	return errors.Is(err, host.ErrNotExist) || errors.Is(err, conversation.ErrCorrupt) || errors.Is(err, conversation.ErrConflict)
 }
 
 func deleteExpired(ctx context.Context, a *Archive, catalog *conversation.Catalog, ids []string) error {

@@ -10,6 +10,7 @@ import {
   type LiveTurn,
   type Reply,
   type ReplyAction,
+  type ReplyUndo,
 } from '../lib/chat'
 import { WORDS } from '../words'
 import { createTurnSender, type ChatsOptions, type SendSnapshot } from './sendTurn'
@@ -36,12 +37,18 @@ interface Live {
 }
 
 /**
- * An archived question is reserved before dispatch. The answer card and the chat share its run.
- * Each new question outside a saved chat starts its own conversation.
+ * A question is reserved in the history before dispatch. The answer card and the chat share its run.
+ * Each new question outside a chat starts its own conversation.
  */
 export function useChats(options: ChatsOptions) {
-  const chats = ref<readonly Chat[]>(options.initial)
-  const archive = options.history ? useChatArchive(options.history, chats, options.searchHistory) : undefined
+  const chats = ref<readonly Chat[]>([])
+  // The history of the core keeps the notes a run changed, not that the run was undone.
+  const undone = new Map<string, ReplyUndo>()
+  const archive = useChatArchive(options.history, chats, {
+    search: options.searchHistory,
+    readRunReplies: async (vaultRuns, since) =>
+      addUndone(await options.readRunReplies(options.vaultId, vaultRuns, since), undone),
+  })
   const live = shallowRef<Live | null>(null)
   const shown = shallowRef<ShownAnswer | null>(null)
   const isShownOn = (run: number): boolean => shown.value !== null && shown.value.run === run
@@ -70,12 +77,12 @@ export function useChats(options: ChatsOptions) {
     shown.value = isCard ? { chatId, run, ...waiting } : null
   }
   const drop = (run: number): void => {
+    if (live.value?.run === run) live.value = null
     if (isShownOn(run)) shown.value = null
   }
   const sender = createTurnSender(options, chats, archive, { start, showTurn, settle, drop })
   // Each reading of the chat list checks that the chats being answered are still there.
-  if (archive)
-    watch(archive.catalogue.page, () => runInBackground(sender.stopDeletedChats(), reportFailure))
+  watch(archive.catalogue.page, () => runInBackground(sender.stopDeletedChats(), reportFailure))
 
   return {
     chats,
@@ -87,15 +94,15 @@ export function useChats(options: ChatsOptions) {
     dismiss: (): void => {
       shown.value = null
     },
-    undo: (run: string): void => runInBackground(undoReply(chats, run, options), reportFailure),
-    remember: sender.remember,
+    undo: (run: string): void =>
+      runInBackground(undoReply(chats, run, { ...options, undone }), reportFailure),
   }
 }
 
 async function undoReply(
   chats: Ref<readonly Chat[]>,
   run: string,
-  options: Pick<ChatsOptions, 'undo' | 'vaultId'>,
+  options: Pick<ChatsOptions, 'undo' | 'vaultId'> & { readonly undone: Map<string, ReplyUndo> },
 ): Promise<void> {
   const reply = findRunReply(chats.value, run)
   if (!reply || !getReplyActions(reply).includes('undo')) return
@@ -104,7 +111,20 @@ async function undoReply(
   const undo = undone.ok
     ? { isOffered: false, note: getUndoneText(undone.value, WORDS) }
     : { isOffered: true, note: undone.error }
+  if (!undo.isOffered) options.undone.set(run, undo)
   chats.value = setRunUndo(chats.value, run, undo)
+}
+
+function addUndone(
+  replies: Awaited<ReturnType<ChatsOptions['readRunReplies']>>,
+  undone: ReadonlyMap<string, ReplyUndo>,
+) {
+  return new Map(
+    [...replies].map(([run, reply]) => {
+      const undo = undone.get(run)
+      return [run, undo ? { ...reply, undo } : reply]
+    }),
+  )
 }
 
 function createCard(answer: ShownAnswer, chats: readonly Chat[]): Card {

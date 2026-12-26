@@ -12,6 +12,7 @@ interface PluginFailure {
 
 interface CallOptions {
   readonly startsPlugin?: boolean
+  readonly isKeptAlive?: boolean
 }
 
 export interface PluginCaller {
@@ -127,6 +128,7 @@ export function createPluginCaller(
       },
       body: JSON.stringify(request ?? {}),
       signal: options.signal ?? null,
+      ...(options.isKeptAlive ? { keepalive: true } : {}),
     })
 
   return {

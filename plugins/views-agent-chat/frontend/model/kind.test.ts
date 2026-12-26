@@ -170,3 +170,18 @@ describe('text put to an agent tab by the window', () => {
     expect(state.draft.userQuestion.value).toBe('Note.md — ')
   })
 })
+
+describe('what an agent tab saves', () => {
+  it('holds no turns, and shows none of an earlier save', () => {
+    const one = window()
+    const state = one.kind.open!('', `${AGENT}:1`, {
+      question: 'and then?',
+      turns: [{ id: 'a', voice: 'prompt', text: 'What is a heron?' }],
+    })
+
+    expect(one.conversations[0]!.said.value).toStrictEqual([])
+    one.conversations[0]!.said.value = [turn('a', 'prompt', 'What is a heron?')]
+
+    expect(one.kind.getState!(state)).toStrictEqual({ question: 'and then?', model: null })
+  })
+})

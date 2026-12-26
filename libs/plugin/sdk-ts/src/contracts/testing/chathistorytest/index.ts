@@ -66,7 +66,8 @@ export function createMemoryArchive(): MemoryArchive {
     turns: {
       beginTurn: (start) => {
         const messages = chats.get(start.chatId) ?? []
-        if ((messages.at(-1)?.messageId ?? '') !== start.parentId) {
+        const previous = messages.at(-1)
+        if (previous?.status === 'pending' || (previous?.messageId ?? '') !== start.parentId) {
           return Promise.resolve(CONFLICT)
         }
         chats.set(start.chatId, [...messages, ...createTurn(start)])

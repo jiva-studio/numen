@@ -1,6 +1,6 @@
 import { computed, onMounted, shallowReactive, watch, type Ref } from 'vue'
 import { browserClock, reportFailure, runInBackground } from '@numen/ui'
-import { asFailure, asValue } from '@numen/result'
+import { asValue } from '@numen/result'
 import type { Timer } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
@@ -12,7 +12,6 @@ import {
   useChatSubscription,
   type Agent,
   type AgentScreenContext,
-  type Chat,
   type ChatHistoryApi,
   type ChatListRow,
   type ChatTarget,
@@ -28,12 +27,11 @@ import { createChatLinkOpener } from './createChatLinkOpener'
  */
 interface AgentTalkOptions {
   readonly agent: Agent & {
-    readonly createChatHistory?: () => ChatHistoryApi
+    readonly createChatHistory: () => ChatHistoryApi
   }
   readonly timer: Timer
   readonly onError: (reason: string) => void
   readonly openFile: (path: string) => void
-  readonly chats: readonly Chat[]
   readonly vaultId: string
   readonly identity: IdentityApi
   readonly stack: NavigationStack<HomePage>
@@ -53,20 +51,25 @@ interface AgentTalkOptions {
 export function useAgentTalk(options: AgentTalkOptions) {
   const { stack } = options
   const model = createAgentModel(options.agent.listModels)
-  const history = options.agent.createChatHistory?.()
+  const history = options.agent.createChatHistory()
   const talk = useChats({
     history,
     searchHistory: options.agent.searchHistory,
-    initial: options.chats,
     ask: options.agent.ask,
     undo: options.agent.undo,
+    readRunReplies: options.agent.readRunReplies,
+    onRejected: (text, reason) => {
+      // The person may have written more while the message was being prepared.
+      options.message.value = [text, options.message.value].filter(Boolean).join('\n')
+      if (reason) options.onError(reason)
+    },
     now: CHAT_WORDS.now,
     vaultId: options.vaultId,
     getModel: model.getModel,
     clock: browserClock,
   })
   const { archive } = talk
-  if (archive && history) useChatUpdates(options, archive, history)
+  useChatUpdates(options, archive, history)
   const navigation = createChatNavigation(options, talk)
   /** The sheets over the list of chats: whether its options are open, and the chat whose menu is. */
   const sheets = shallowReactive<{ isOptionsOpen: boolean; row?: ChatListRow | undefined }>({
@@ -74,9 +77,10 @@ export function useAgentTalk(options: AgentTalkOptions) {
   })
   const list = computed(() => ({
     sheets,
-    rows: archive
-      ? getChatRows(archive.catalogue.page.value?.chats ?? [], archive.catalogue.order.value.sort)
-      : talk.chats.value,
+    rows: getChatRows(
+      archive.catalogue.page.value?.chats ?? [],
+      archive.catalogue.order.value.sort,
+    ),
     archive,
   }))
 
@@ -133,7 +137,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
 
 function useChatUpdates(
   options: AgentTalkOptions,
-  archive: NonNullable<ReturnType<typeof useChats>['archive']>,
+  archive: ReturnType<typeof useChats>['archive'],
   history: ChatHistoryApi,
 ) {
   useChatSubscription(history, archive, options.timer)
@@ -154,43 +158,35 @@ function createChatNavigation(
   talk: ReturnType<typeof useChats>,
 ) {
   const { archive } = talk
-  if (archive) {
-    watch(options.stack.top, (page) => {
-      if (page?.kind !== 'chat' || talk.chats.value.some((chat) => chat.id === page.id)) return
-      const target = page.target ?? { chatId: page.id }
-      runInBackground(
-        archive
-          .readTarget(target, () => options.stack.top.value === page)
-          .then((result) => {
-            if (!result.ok && options.stack.top.value === page) options.onError(result.error)
-          }),
-        reportFailure,
-      )
-    })
-  }
+  watch(options.stack.top, (page) => {
+    if (page?.kind !== 'chat' || talk.chats.value.some((chat) => chat.id === page.id)) return
+    const target = page.target ?? { chatId: page.id }
+    runInBackground(
+      archive
+        .readTarget(target, () => options.stack.top.value === page)
+        .then((result) => {
+          if (!result.ok && options.stack.top.value === page) options.onError(result.error)
+        }),
+      reportFailure,
+    )
+  })
   const opener = createChatLinkOpener({
     stack: options.stack,
     getScreen: options.getScreen,
     leaveNote: options.leaveNote,
     onError: options.onError,
     openFile: options.openFile,
-    onOpen: (chatId) => {
-      talk.dismiss()
-      talk.remember(chatId)
-    },
+    onOpen: () => talk.dismiss(),
     read: (target, isCurrent) => {
       const local = talk.chats.value.find((chat) => chat.id === target.chatId)
       if (
         local &&
         !target.messageId &&
-        (!archive || local.turns.length === 0 || talk.live.value?.chatId === target.chatId)
+        (local.turns.length === 0 || talk.live.value?.chatId === target.chatId)
       ) {
         return Promise.resolve(asValue(undefined))
       }
-      return (
-        archive?.readTarget(target, isCurrent) ??
-        Promise.resolve(asFailure(CHAT_WORDS.chatUnavailable))
-      )
+      return archive.readTarget(target, isCurrent)
     },
   })
 
@@ -198,8 +194,7 @@ function createChatNavigation(
   function newChat(): void {
     const id = crypto.randomUUID()
     const chat = { id, title: CHAT_WORDS.newChat, turns: [], when: '' }
-    if (archive) archive.append(chat)
-    else talk.chats.value = [chat, ...talk.chats.value]
+    archive.append(chat)
     openTarget({ kind: 'chat', chatId: id })
   }
 

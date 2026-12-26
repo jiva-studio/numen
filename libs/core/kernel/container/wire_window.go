@@ -6,6 +6,7 @@ import (
 	"io"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostevents"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/indexsweep"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	windowconnection "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
@@ -88,7 +89,9 @@ func (c Config) openWindow(
 	mountLogs(opened, getLogEntries(res), install, settingsDeps, vaultDeps)
 	opened.Start(ctx, startup.Vault, launch.Server, launch.Start, startup.Out)
 	trims.Start(ctx)
-	return connectWindow(ctx, install, exec, vaultDeps, opened, startup, settingsDeps.HandleError)
+	installation, err := connectWindow(ctx, install, exec, vaultDeps, opened, startup)
+	indexsweep.RemoveAbsentSources(ctx, createSourceRemoval(install.Endpoints.lender), exec.Runtime.Listing, install.SafeMode, settingsDeps.HandleError)
+	return installation, err
 }
 
 func getWindowVersions(c Config, exec *PluginExecution, res *Resources, startup windowwiring.Startup) *vaultwiring.TextVersions {

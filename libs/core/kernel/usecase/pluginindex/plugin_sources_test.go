@@ -301,3 +301,21 @@ func checkIndexedOwners(t *testing.T, db *index.DB, vaults listedVaults, want ..
 		}
 	}
 }
+
+func TestPublishingUnchangedTextDoesNotReadItFromItsOwner(t *testing.T) {
+	db := openIndex(t)
+	v := domain.Vault{ID: "writing"}
+	if err := db.Vaults().Repository().Register(t.Context(), v.ID); err != nil {
+		t.Fatal(err)
+	}
+	reader := &pluginSourceReader{text: source.PluginText{Title: "Field notes", Text: "Wolves follow the trail"}}
+	sources := pluginindex.NewPluginSources(db.Chunks().Sources(), reader.Read, testsupport.GetMachine(), func() chunking.CutNotes {
+		return chunking.NewCutNotes(0)
+	}, nil)
+	key := source.PluginKey{Owner: "md.numen.test", Collection: "texts", GroupID: "one", SourceID: "message"}
+	first := publishPluginExample(t, sources, v, key, reader.text)
+	reader.onRead = func() { t.Error("the unchanged text was read from its owner") }
+	if err := sources.Publish(t.Context(), v, first); err != nil {
+		t.Fatal(err)
+	}
+}

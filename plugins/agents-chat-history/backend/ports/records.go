@@ -27,6 +27,8 @@ type Records interface {
 	ReadTurn(context.Context, string, int) (conversation.Turn, error)
 	SaveTurn(context.Context, conversation.Catalog, int, conversation.Turn) error
 	DeleteChat(context.Context, conversation.Catalog, string) error
+	// ReportSkipped names a chat that expiry leaves in place because its record cannot be read.
+	ReportSkipped(chatID string, err error)
 }
 
 // StoreCleanup fences writes until the owner completes vault-wide deletion.

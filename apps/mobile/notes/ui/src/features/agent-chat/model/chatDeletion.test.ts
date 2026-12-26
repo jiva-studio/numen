@@ -59,9 +59,10 @@ function openChats(archive: chathistorytest.MemoryArchive) {
       setup() {
         talk = useChats({
           history: archive,
-          initial: [],
           ask: core.agent.ask,
           undo: core.agent.undo,
+          readRunReplies: () => Promise.resolve(new Map()),
+          onRejected: () => undefined,
           now: 'Now',
           vaultId: 'garden',
           clock: browserClock,

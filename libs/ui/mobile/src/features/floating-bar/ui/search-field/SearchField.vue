@@ -57,7 +57,8 @@ function close(): void {
     <button
       ref="button"
       type="button"
-      class="search-field__button glass-numen"
+      class="search-field__button"
+      :class="isOpen ? 'field-back-numen' : 'glass-numen'"
       :style="{ insetInlineStart: isOpen ? '0.25rem' : restInset }"
       :aria-label="isOpen ? closeLabel : label"
       :aria-expanded="isOpen"
@@ -96,7 +97,6 @@ function close(): void {
   block-size: var(--numen-float-size);
   padding: 0;
   border-radius: var(--numen-radius-pill);
-  color: var(--numen-ink);
   cursor: pointer;
   pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
@@ -108,11 +108,10 @@ function close(): void {
   inline-size: 2.5rem;
   block-size: 2.5rem;
   margin-block: auto;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--numen-hushed);
-  backdrop-filter: none;
+}
+
+.search-field:not(.search-field--open) .search-field__button {
+  color: var(--numen-ink);
 }
 
 .search-field__button:focus-visible {

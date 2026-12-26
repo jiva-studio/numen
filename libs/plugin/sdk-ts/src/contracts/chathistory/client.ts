@@ -14,8 +14,16 @@ const vaultChanged: chathistory.HistoryError = {
   message: 'The open vault changed. Open the chat list again.',
 }
 
+export interface CallOptions {
+  readonly isKeptAlive?: boolean
+}
+
 export interface Transport {
-  call(method: string, request: object): Promise<Result<unknown, chathistory.HistoryError>>
+  call(
+    method: string,
+    request: object,
+    options?: CallOptions,
+  ): Promise<Result<unknown, chathistory.HistoryError>>
   stream(
     method: string,
     request: object,
@@ -34,7 +42,8 @@ type MessageRequest = ChatRequest & {
   afterId?: string
   limit: number
 }
-type OutputRequest = VaultRequest & Omit<chathistory.TurnEnd, 'status' | 'error'> & { status: string; error: string }
+type OutputRequest = VaultRequest &
+  Omit<chathistory.TurnEnd, 'status' | 'error'> & { status: string; error: string }
 
 interface ContractApi {
   call<Req extends object, Res>(
@@ -117,13 +126,11 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
       ),
     getMessages: (query) => {
       const request = { limit: PAGE_SIZE, ...query, vaultId }
-      return api.call<MessageRequest, chathistory.MessagePage>(
-        'GetMessages',
-        request,
-        (value) => readMessagePage(value, request.chatId),
+      return api.call<MessageRequest, chathistory.MessagePage>('GetMessages', request, (value) =>
+        readMessagePage(value, request.chatId),
       )
     },
-    turns: createTurnWriter(api, vaultId),
+    turns: createTurnWriter(api, createUnfinishedRuns(transport, vaultId), vaultId),
     renameChat: (chatId, title) =>
       acknowledge(
         api.call<ChatRequest & { title: string }, Empty>(
@@ -133,7 +140,9 @@ export function createClient(getVaultId: () => string, transport: Transport): Ch
         ),
       ),
     deleteChat: (chatId) =>
-      acknowledge(api.call<ChatRequest, Empty>('DeleteChat', { vaultId, chatId }, readAcknowledgement)),
+      acknowledge(
+        api.call<ChatRequest, Empty>('DeleteChat', { vaultId, chatId }, readAcknowledgement),
+      ),
     async *watchChanges(revision, signal) {
       const isStopped = () => signal.aborted
       if (isStopped()) return
@@ -163,22 +172,65 @@ async function acknowledge(answer: Promise<Reply<Empty>>): Promise<Reply<undefin
   return result.ok ? asValue(undefined) : result
 }
 
+function createUnfinishedRuns(transport: Transport, vaultId: string) {
+  const runs = new Map<string, string>()
+
+  function interrupt() {
+    for (const [runId, chatId] of runs) {
+      const request = {
+        vaultId,
+        chatId,
+        runId,
+        sequence: 1,
+        status: 'interrupted',
+        text: '',
+        error: '',
+      }
+      // The page unloads before the response arrives.
+      transport.call('FinishTurn', request, { isKeptAlive: true }).catch(() => undefined)
+      remove(runId)
+    }
+  }
+
+  function add(runId: string, chatId: string) {
+    if (typeof window === 'undefined') return
+    runs.set(runId, chatId)
+    window.addEventListener('pagehide', interrupt)
+  }
+
+  function remove(runId: string) {
+    if (runs.delete(runId) && runs.size === 0) window.removeEventListener('pagehide', interrupt)
+  }
+
+  return { add, remove }
+}
+
 function createTurnWriter(
   api: ContractApi,
+  unfinished: ReturnType<typeof createUnfinishedRuns>,
   vaultId: string,
 ): TurnWriter {
   return {
-    beginTurn: (start) => {
+    beginTurn: async (start) => {
       const request = { ...start, vaultId }
-      return api.call<VaultRequest & chathistory.TurnStart, chathistory.TurnReceipt>(
+      const receipt = await api.call<VaultRequest & chathistory.TurnStart, chathistory.TurnReceipt>(
         'BeginTurn',
         request,
         (value) => readReceipt(value, request),
       )
+      if (receipt.ok && receipt.value.isStarted) unfinished.add(start.runId, start.chatId)
+      return receipt
     },
-    finishTurn: (output) =>
-      acknowledge(
-        api.call<OutputRequest, Empty>('FinishTurn', { error: '', ...output, vaultId }, readAcknowledgement),
-      ),
+    finishTurn: async (output) => {
+      const saved = await acknowledge(
+        api.call<OutputRequest, Empty>(
+          'FinishTurn',
+          { error: '', ...output, vaultId },
+          readAcknowledgement,
+        ),
+      )
+      if (saved.ok) unfinished.remove(output.runId)
+      return saved
+    },
   }
 }

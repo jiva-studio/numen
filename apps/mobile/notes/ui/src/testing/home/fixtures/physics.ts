@@ -118,4 +118,5 @@ export const createNoteAgent = (notes: NoteApi): Agent => ({
       asValue([{ connectionId: 'numen-agent', value: 'example/heron', title: 'Heron' }]),
     ),
   undo: () => Promise.resolve(asValue({ undone: [`${NEW_NOTE}.md`], kept: [] })),
+  readRunReplies: () => Promise.resolve(new Map()),
 })

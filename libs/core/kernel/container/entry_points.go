@@ -52,7 +52,6 @@ func connectWindow(
 	vaultDeps vaultwiring.Parts,
 	opened *windowwiring.Routes,
 	startup windowwiring.Startup,
-	report func(error),
 ) (*editor.Installation, error) {
 	if !startup.Profile.HasPluginVault {
 		return opened.Installation, nil
@@ -66,7 +65,6 @@ func connectWindow(
 	}
 	install.Endpoints.lender.Update(func(l *hostendpoint.Lent) { l.VaultList = access.Vaults })
 	vaultwiring.SetPluginTexts(install.Endpoints.lender, vaultDeps.TextVersions)
-	hostendpoint.RemoveAbsentSources(ctx, createSourceRemoval(install.Endpoints.lender), exec.Runtime.Listing, install.SafeMode, report)
 	windowwiring.ShareEditorWindow(startup.DB, opened, access.ShowTab, install.Endpoints.lender, vaultDeps)
 	exec.Watch.KeepAll(ctx)
 	return opened.Installation, nil
