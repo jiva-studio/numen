@@ -27,7 +27,7 @@ func (p DevicePreview) GetCount() int {
 func GetDevicePreview(ctx context.Context, v *Vaults, registry ports.VaultList, policy retention.Policy) (DevicePreview, error) {
 	v.retention.mu.Lock()
 	defer v.retention.mu.Unlock()
-	ids, err := getVaultIDs(ctx, registry, v.retention.canSkipMissing(policy))
+	ids, err := getVaultIDs(ctx, registry)
 	if err != nil {
 		return DevicePreview{}, err
 	}
@@ -42,13 +42,8 @@ func GetDevicePreview(ctx context.Context, v *Vaults, registry ports.VaultList, 
 	return preview, nil
 }
 
-// canSkipMissing reports whether applying a policy can do without the unavailable vaults:
-// it removes no chat that the current one keeps.
-func (r *deviceRetention) canSkipMissing(proposed retention.Policy) bool {
-	return !proposed.IsShorterThan(r.getPolicy())
-}
-
-func getVaultIDs(ctx context.Context, registry ports.VaultList, canSkipMissing bool) ([]string, error) {
+// getVaultIDs lists the available vaults. An unavailable one takes the policy when it is opened again.
+func getVaultIDs(ctx context.Context, registry ports.VaultList) ([]string, error) {
 	if registry == nil {
 		return nil, conversation.ErrInvalid
 	}
@@ -61,7 +56,7 @@ func getVaultIDs(ctx context.Context, registry ports.VaultList, canSkipMissing b
 	}
 	ids := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		if entry.ID == "" || entry.IsMissing && !canSkipMissing {
+		if entry.ID == "" {
 			return nil, conversation.ErrMissing
 		}
 		if !entry.IsMissing {
@@ -88,15 +83,14 @@ func ApplyDevice(ctx context.Context, v *Vaults, registry ports.VaultList, confi
 	if persist == nil {
 		return conversation.ErrInvalid
 	}
-	canSkipMissing := v.retention.canSkipMissing(confirmed.policy)
-	ids, err := getVaultIDs(ctx, registry, canSkipMissing)
+	ids, err := getVaultIDs(ctx, registry)
 	if err != nil {
 		return err
 	}
 	if len(ids) != len(confirmed.plans) {
 		return conversation.ErrConflict
 	}
-	committed, err := confirmDevice(ctx, v, registry, ids, canSkipMissing, confirmed, persist)
+	committed, err := confirmDevice(ctx, v, registry, ids, confirmed, persist)
 	if committed {
 		for _, id := range ids {
 			getArchive(ctx, v, id, true)
@@ -105,8 +99,8 @@ func ApplyDevice(ctx context.Context, v *Vaults, registry ports.VaultList, confi
 	return err
 }
 
-func confirmDevice(ctx context.Context, v *Vaults, registry ports.VaultList, ids []string, canSkipMissing bool,
-	confirmed DevicePreview, persist func(context.Context, retention.Policy) error) (bool, error) {
+func confirmDevice(ctx context.Context, v *Vaults, registry ports.VaultList, ids []string, confirmed DevicePreview,
+	persist func(context.Context, retention.Policy) error) (bool, error) {
 	archives := make([]*Archive, len(ids))
 	for i, id := range ids {
 		if id != confirmed.plans[i].vaultID || v.stores[id] == nil {
@@ -119,7 +113,7 @@ func confirmDevice(ctx context.Context, v *Vaults, registry ports.VaultList, ids
 	if err := checkPlans(ctx, archives, confirmed); err != nil {
 		return false, err
 	}
-	current, err := getVaultIDs(ctx, registry, canSkipMissing)
+	current, err := getVaultIDs(ctx, registry)
 	if err != nil {
 		return false, err
 	}

@@ -51,7 +51,7 @@ func refreshRetention(ctx context.Context, v *Vaults, registry ports.VaultList) 
 	if v.retention.getPolicy() == (retention.Policy{}) {
 		return nil
 	}
-	ids, err := getVaultIDs(ctx, registry, false)
+	ids, err := getVaultIDs(ctx, registry)
 	if err != nil {
 		return err
 	}

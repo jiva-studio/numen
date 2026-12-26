@@ -190,7 +190,7 @@ func TestFreshPreviewIgnoresRemovedVaults(t *testing.T) {
 	}
 }
 
-func TestDevicePreviewRequiresEveryVaultAndRejectsRegistryChanges(t *testing.T) {
+func TestDeviceConfirmationRejectsAVaultThatAppearsAfterThePreview(t *testing.T) {
 	_, _, clock := createArchive()
 	opened, closed := hosttest.New("writing"), hosttest.New("notes")
 	vaults := archive.NewVaults(func(id string) ports.Records {
@@ -203,10 +203,6 @@ func TestDevicePreviewRequiresEveryVaultAndRejectsRegistryChanges(t *testing.T) 
 	opened.LinkBeside(closed)
 	if err := archive.ApplyDevice(t.Context(), vaults, opened, preview, rejectPersistence); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("new vault: %v", err)
-	}
-	closed.SetMissing(true)
-	if _, err := archive.GetDevicePreview(t.Context(), vaults, opened, getDayPolicy(t)); !errors.Is(err, conversation.ErrMissing) {
-		t.Fatalf("unavailable vault: %v", err)
 	}
 }
 
@@ -225,66 +221,29 @@ func createVaultsBeside(t *testing.T, clock *clocktest.Fake) (*archive.Vaults, *
 	return vaults, opened, closed
 }
 
-func applyPolicy(t *testing.T, vaults *archive.Vaults, registry *hosttest.Vault, policy retention.Policy) {
-	t.Helper()
-	preview, err := archive.GetDevicePreview(t.Context(), vaults, registry, policy)
-	if err != nil {
-		t.Fatalf("preview: %v", err)
-	}
-	if err := archive.ApplyDevice(t.Context(), vaults, registry, preview, keepPolicy); err != nil {
-		t.Fatalf("confirm: %v", err)
-	}
-}
-
-func TestAKeptOrLongerPeriodIsConfirmedWithAnUnavailableVault(t *testing.T) {
-	for name, next := range map[string]struct {
-		unit  string
-		count int
-	}{"forever": {"forever", 0}, "same": {"days", 30}, "longer": {"days", 60}, "longer unit": {"months", 2}} {
-		t.Run(name, func(t *testing.T) {
-			_, _, clock := createArchive()
-			vaults, opened, closed := createVaultsBeside(t, clock)
-			policy, err := retention.ReadPolicy("days", 30)
-			if err != nil {
-				t.Fatal(err)
-			}
-			applyPolicy(t, vaults, opened, policy)
-			absent := vaults.GetArchive(t.Context(), "notes")
-			begin(t, absent, createQuestion())
-			finishQuestion(t, absent, chatID)
-			closed.SetMissing(true)
-			proposed, err := retention.ReadPolicy(next.unit, next.count)
-			if err != nil {
-				t.Fatal(err)
-			}
-			applyPolicy(t, vaults, opened, proposed)
-			clock.Advance(30 * 24 * time.Hour)
-			closed.SetMissing(false)
-			keeps := next.unit != "days" || next.count != 30
-			_, err = absent.GetMessages(t.Context(), archive.Selection{ChatID: chatID})
-			if keeps && err != nil {
-				t.Fatalf("the returned vault lost the chat: %v", err)
-			}
-		})
-	}
-}
-
-func TestAShorterPeriodStillNeedsEveryVault(t *testing.T) {
+func TestAPeriodIsAppliedWithoutAnUnavailableVault(t *testing.T) {
 	_, _, clock := createArchive()
 	vaults, opened, closed := createVaultsBeside(t, clock)
-	policy, err := retention.ReadPolicy("months", 2)
-	if err != nil {
-		t.Fatal(err)
+	for _, id := range []string{"writing", "notes"} {
+		a := vaults.GetArchive(t.Context(), id)
+		begin(t, a, createQuestion())
+		finishQuestion(t, a, chatID)
 	}
-	applyPolicy(t, vaults, opened, policy)
+	absent := vaults.GetArchive(t.Context(), "notes")
 	closed.SetMissing(true)
-	for _, days := range []int{1, 61} {
-		shorter, err := retention.ReadPolicy("days", days)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := archive.GetDevicePreview(t.Context(), vaults, opened, shorter); !errors.Is(err, conversation.ErrMissing) {
-			t.Fatalf("%d days: %v", days, err)
-		}
+	clock.Advance(24 * time.Hour)
+	preview, err := archive.GetDevicePreview(t.Context(), vaults, opened, getDayPolicy(t))
+	if err != nil || preview.GetCount() != 1 {
+		t.Fatalf("preview: %+v, %v", preview, err)
+	}
+	if err := archive.ApplyDevice(t.Context(), vaults, opened, preview, keepPolicy); err != nil {
+		t.Fatalf("confirm: %v", err)
+	}
+	if err := archive.RefreshRetention(t.Context(), vaults, opened); err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	closed.SetMissing(false)
+	if _, err := absent.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); !errors.Is(err, conversation.ErrMissing) {
+		t.Fatalf("returned vault: %v", err)
 	}
 }

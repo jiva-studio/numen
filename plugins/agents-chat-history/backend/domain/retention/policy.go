@@ -11,11 +11,6 @@ var ErrInvalidPolicy = errors.New("invalid chat retention policy")
 
 const months = "months"
 
-const (
-	shortestMonth = 28
-	longestMonth  = 31
-)
-
 // Policy is a retention period. Its zero value keeps every chat.
 type Policy struct {
 	unit  string
@@ -41,27 +36,6 @@ func (p Policy) GetSetting() (string, int) {
 		return "forever", 0
 	}
 	return p.unit, p.count
-}
-
-// IsShorterThan reports whether the policy can expire a chat that current still keeps.
-// Days and months are compared by the longest and the shortest month.
-func (p Policy) IsShorterThan(current Policy) bool {
-	switch {
-	case p.count == 0:
-		return false
-	case current.count == 0:
-		return true
-	case p.unit == current.unit:
-		return p.count < current.count
-	case p.unit == months:
-		return p.count < ceilDivide(current.count, shortestMonth)
-	default:
-		return current.count > p.count/longestMonth
-	}
-}
-
-func ceilDivide(value, by int) int {
-	return value/by + min(value%by, 1)
 }
 
 // GetExpiry returns the deadline within the archive's RFC 3339 date range.
