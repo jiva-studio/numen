@@ -112,6 +112,22 @@ func TestSearchDoesNotRetryAnExplicitOrDeniedScope(t *testing.T) {
 	}
 }
 
+func TestSearchOfTheCurrentChatReturnsTheReasonItFailed(t *testing.T) {
+	for err, want := range map[error]string{
+		host.ErrRunUnpublished:     "the current conversation is not indexed yet",
+		host.ErrCollectionDisabled: "Index chats is off",
+	} {
+		search := &stubTextSearchWithFn{searchFn: func(context.Context, host.SearchResultQuery) ([]host.SearchResult, error) {
+			return nil, err
+		}}
+		_, got := New(nil, nil, nil, nil, search).Search(t.Context(),
+			Query{Query: "wolves", CurrentChatID: "active", RunID: "run", IncludeCurrentChat: true})
+		if !errors.Is(got, err) || !strings.Contains(got.Error(), want) {
+			t.Errorf("got %v, want %v saying %q", got, err, want)
+		}
+	}
+}
+
 func TestSearchPassesTheCurrentChatBeforeSelectingCandidates(t *testing.T) {
 	for _, earlier := range []bool{false, true} {
 		search := &stubTextSearchWithFn{searchFn: func(_ context.Context, query host.SearchResultQuery) ([]host.SearchResult, error) {

@@ -105,6 +105,8 @@ func TestSearchClientReturnsErrorsOfTextSearch(t *testing.T) {
 	}{
 		"no vault":          {&textSearchHost{code: v1.ErrorCode_ERROR_CODE_NO_VAULT}, host.ErrNoVault},
 		"no search index":   {&textSearchHost{code: v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE}, host.ErrNoSearchSource},
+		"unpublished run":   {&textSearchHost{code: v1.ErrorCode_ERROR_CODE_NOT_FOUND}, host.ErrRunUnpublished},
+		"collection off":    {&textSearchHost{code: v1.ErrorCode_ERROR_CODE_DISABLED}, host.ErrCollectionDisabled},
 		"permission denied": {&textSearchHost{status: connect.NewError(connect.CodePermissionDenied, errors.New("no"))}, host.ErrPermissionDenied},
 		"invalid scope":     {&textSearchHost{status: connect.NewError(connect.CodeInvalidArgument, errors.New("unknown kind"))}, host.ErrInvalidQuery},
 	} {

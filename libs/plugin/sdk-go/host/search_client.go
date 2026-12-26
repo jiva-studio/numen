@@ -98,6 +98,16 @@ func readSearchError(code v1.ErrorCode) error {
 	}
 }
 
+func readTextSearchError(code v1.ErrorCode) error {
+	if code == v1.ErrorCode_ERROR_CODE_NOT_FOUND {
+		return ErrRunUnpublished
+	}
+	if code == v1.ErrorCode_ERROR_CODE_DISABLED {
+		return ErrCollectionDisabled
+	}
+	return readSearchError(code)
+}
+
 func readFloorSource(source v1.SearchFloorSource) FloorSource {
 	switch source {
 	case v1.SearchFloorSource_SEARCH_FLOOR_SOURCE_STORED:
@@ -207,7 +217,7 @@ func (c *SearchClient) SearchText(ctx context.Context, query SearchResultQuery) 
 		}
 		return nil, readSearchCallError(err)
 	}
-	if err := readSearchError(res.Msg.GetError()); err != nil {
+	if err := readTextSearchError(res.Msg.GetError()); err != nil {
 		return nil, err
 	}
 	return readSearchResults(res.Msg.GetResults()), nil

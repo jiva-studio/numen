@@ -304,7 +304,9 @@ export type CollectionFilter = Message<"numen.v1.CollectionFilter"> & {
   onlyGroupId: string;
 
   /**
-   * The run before which sources in the selected group must occur.
+   * The run before which sources in the selected group must occur. SearchText
+   * answers ERROR_CODE_NOT_FOUND when the run has no published source, and
+   * ERROR_CODE_DISABLED when the collection is turned off.
    *
    * @generated from field: string before_run_id = 4;
    */

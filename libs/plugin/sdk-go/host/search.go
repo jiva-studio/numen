@@ -23,6 +23,10 @@ var (
 	ErrEmbeddingFailed = errors.New("host: the embedding model could not answer")
 	// ErrInvalidQuery identifies a rejected search scope or incompatible query vector.
 	ErrInvalidQuery = errors.New("host: the search query is invalid")
+	// ErrRunUnpublished is what a text search gets whose BeforeRunID names a run with no published source.
+	ErrRunUnpublished = errors.New("host: the run has no published source")
+	// ErrCollectionDisabled is what a text search before a run gets when the collection is turned off.
+	ErrCollectionDisabled = errors.New("host: the collection is turned off")
 	// ErrSearchNotFound is a search the plugin did not start, or one removed or not read for 10 minutes.
 	ErrSearchNotFound = errors.New("host: no such search")
 	// ErrTooManySearches is a start while the most searches kept are all running.

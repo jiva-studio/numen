@@ -288,13 +288,21 @@ func (g *groupState) recordSource(runID, sourceID string) {
 	g.sourceID = sourceID
 }
 
-// GetBoundary returns the path of the only source in the latest publication run.
+// GetBoundary returns the path of the only source in the latest publication run. A collection that
+// was turned off returns source.ErrCollectionDisabled, and a run other than the latest one of the
+// group source.ErrRunUnpublished.
 func (u *PluginSources) GetBoundary(id domain.VaultID, key source.PluginKey, runID string) (string, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	state := u.active[collectionScope{vaultID: id, owner: key.Owner, collection: key.Collection}]
+	state, isKnown := u.active[collectionScope{vaultID: id, owner: key.Owner, collection: key.Collection}]
+	if isKnown && state.generation == 0 {
+		return "", source.ErrCollectionDisabled
+	}
 	group := state.groups[key.GroupID]
-	if runID == "" || group.runID != runID || group.isDeleted || group.sourceID == "" {
+	if group.runID != runID && !group.isDeleted {
+		return "", source.ErrRunUnpublished
+	}
+	if runID == "" || group.isDeleted || group.sourceID == "" {
 		return "", source.ErrPluginSourceUnavailable
 	}
 	key.SourceID = group.sourceID

@@ -528,7 +528,9 @@ type CollectionFilter struct {
 	ExcludeGroupId string `protobuf:"bytes,2,opt,name=exclude_group_id,json=excludeGroupId,proto3" json:"exclude_group_id,omitempty"`
 	// The sole group to search.
 	OnlyGroupId string `protobuf:"bytes,3,opt,name=only_group_id,json=onlyGroupId,proto3" json:"only_group_id,omitempty"`
-	// The run before which sources in the selected group must occur.
+	// The run before which sources in the selected group must occur. SearchText
+	// answers ERROR_CODE_NOT_FOUND when the run has no published source, and
+	// ERROR_CODE_DISABLED when the collection is turned off.
 	BeforeRunId string `protobuf:"bytes,4,opt,name=before_run_id,json=beforeRunId,proto3" json:"before_run_id,omitempty"`
 	// The plugin that owns the collection.
 	PluginId      string `protobuf:"bytes,5,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`

@@ -2,6 +2,7 @@ package source
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -10,6 +11,12 @@ import (
 
 // ErrPluginSourceUnavailable is a missing, changed or inaccessible plugin source.
 var ErrPluginSourceUnavailable = errors.New("plugin source unavailable")
+
+// ErrRunUnpublished is a run of a group that has no published source.
+var ErrRunUnpublished = fmt.Errorf("the run has no published source: %w", ErrPluginSourceUnavailable)
+
+// ErrCollectionDisabled is a collection whose plugin has turned it off.
+var ErrCollectionDisabled = fmt.Errorf("the collection is turned off: %w", ErrPluginSourceUnavailable)
 
 // PluginKey identifies one logical source inside a vault.
 type PluginKey struct {

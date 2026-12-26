@@ -90,13 +90,25 @@ func (u *UseCase) Search(ctx context.Context, in Query) ([]Match, error) {
 	}
 	found, err := u.search.SearchText(ctx, query)
 	if err != nil {
-		return nil, fmt.Errorf("search the library: %w", err)
+		return nil, getSearchError(err)
 	}
 	titles, err := u.getTitles(ctx, found)
 	if err != nil {
 		return nil, err
 	}
 	return getMatches(found, titles)
+}
+
+func getSearchError(err error) error {
+	switch {
+	case errors.Is(err, host.ErrRunUnpublished):
+		return fmt.Errorf("the current conversation is not indexed yet: search it again later, "+
+			"or search without includeCurrentChat: %w", err)
+	case errors.Is(err, host.ErrCollectionDisabled):
+		return fmt.Errorf("the current conversation cannot be searched while Index chats is off: "+
+			"search without includeCurrentChat: %w", err)
+	}
+	return fmt.Errorf("search the library: %w", err)
 }
 
 func getSearchQuery(in Query) (host.SearchResultQuery, error) {
