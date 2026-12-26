@@ -1,6 +1,7 @@
 /** Three chats with the agent about the notebook, and an agent that answers from a few made-up rules with two models. */
 import { asValue } from '@numen/result'
-import type { Agent, Chat } from '@/features/agent-chat'
+import type { Agent, Chat, ChatHistoryApi } from '@/features/agent-chat'
+import { createChatsArchive } from './chatsArchive'
 
 type Reply = Extract<Awaited<ReturnType<Agent['ask']>>, { ok: true }>['value']
 
@@ -161,7 +162,8 @@ const MOCKUPS = {
  * Does what a request to add or change starts with, groups notes when asked to, and otherwise talks about the sync of
  * Atlas. Each answer first shows the search it runs.
  */
-export const agent: Agent = {
+export const agent: Agent & { readonly createChatHistory: () => ChatHistoryApi } = {
+  createChatHistory: () => createChatsArchive(CHATS),
   ask: (question, show) => {
     show({ step: 'search Notebook', text: '', isRunning: true })
     if (/still open/i.test(question.text)) return streamPlan(show, { text: PLAN })
@@ -169,13 +171,20 @@ export const agent: Agent = {
     return Promise.resolve(asValue(answer(question.text)))
   },
   listModels: () => Promise.resolve(asValue(MODELS)),
-  readRunReplies: () => Promise.resolve(new Map()),
+  readRunReplies: (_vaultId, runs) => Promise.resolve(getRunReplies(runs)),
   undo: (_vaultId, run) => Promise.resolve(asValue({ undone: getRunPaths(run), kept: [] })),
 }
 
 function getRunPaths(run: string): readonly string[] {
   const reply = CHATS.flatMap((chat) => chat.turns).find((turn) => turn.run === run)
   return reply?.changes?.map((change) => change.path) ?? [CHECKLIST]
+}
+
+function getRunReplies(runs: readonly string[]) {
+  const replies = CHATS.flatMap((chat) => chat.turns).flatMap(({ run, changes }) =>
+    run && changes && runs.includes(run) ? [[run, { run, changes }] as const] : [],
+  )
+  return new Map(replies)
 }
 
 async function streamPlan(

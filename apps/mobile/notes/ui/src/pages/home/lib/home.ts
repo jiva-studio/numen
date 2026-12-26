@@ -128,10 +128,6 @@ export function findPageChat(chats: readonly Chat[], page: HomePage | null): Cha
 }
 
 /** The page the foot is drawn for, `none` when nothing is open over the views. */
-export function getFootPage(
-  page: HomePage | null,
-  isEditing: boolean,
-  hasChatHistory = false,
-) {
-  return { kind: page?.kind ?? 'none' as const, isEditing, ...(hasChatHistory ? { hasChatHistory } : {}) }
+export function getFootPage(page: HomePage | null, isEditing: boolean) {
+  return { kind: page?.kind ?? ('none' as const), isEditing }
 }

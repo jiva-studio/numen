@@ -34,7 +34,11 @@ describe('chat links', () => {
     await links.follow(`${address}/${messageId}`, [])
     expect(stack.top.value).toMatchObject({ kind: 'chat', id: chatId, target: { messageId } })
     await links.open({ kind: 'chat', chatId, messageId: otherId })
-    expect(stack.top.value).toMatchObject({ kind: 'chat', id: chatId, target: { messageId: otherId } })
+    expect(stack.top.value).toMatchObject({
+      kind: 'chat',
+      id: chatId,
+      target: { messageId: otherId },
+    })
     expect(stack.depth.value).toBe(2)
     stack.back()
     expect(stack.top.value).toStrictEqual(note)
@@ -43,7 +47,11 @@ describe('chat links', () => {
   it('opens a whole chat and keeps ordinary passages on the file route', async () => {
     const { links, stack, files } = createLinks(() => Promise.resolve(asValue(undefined)))
     await links.follow(address, [])
-    expect(stack.top.value).toMatchObject({ kind: 'chat', id: chatId, target: { kind: 'chat', chatId } })
+    expect(stack.top.value).toMatchObject({
+      kind: 'chat',
+      id: chatId,
+      target: { kind: 'chat', chatId },
+    })
     await links.follow('numen:books%2FBook.pdf?start=1&length=5', [])
     expect(files).toEqual(['books/Book.pdf'])
   })

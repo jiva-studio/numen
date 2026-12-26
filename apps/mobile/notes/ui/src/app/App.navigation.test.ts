@@ -15,7 +15,7 @@ import { HomeScreen } from '@/pages/home'
 import { SettingsScreen } from '@/pages/settings'
 import type { NavigationStack } from '@/shared/model/navigationStack'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
-import { agent, CHATS, createStoryPhone } from '@/testing/home'
+import { agent, createStoryPhone } from '@/testing/home'
 import { tap, tapTestId } from '@/testing/settings/appScreen'
 import { createSettingsPhone, type PhoneSetup } from '@/testing/settings/phone'
 import { createStoryUsage } from '@/testing/usage'
@@ -66,7 +66,6 @@ async function startPhone({ setup = {}, home = {} }: { setup?: PhoneSetup; home?
     },
     identity: phone.identity,
     watchVault: phone.watch,
-    chats: CHATS,
     agent,
     device: {
       timer: NO_TIMER,

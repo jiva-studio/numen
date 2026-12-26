@@ -194,25 +194,18 @@ function putTurn(turns: readonly ChatTurn[], next: ChatTurn) {
   return updated
 }
 
-export function updateChat(
-  chats: readonly Chat[],
+/** Returns the chat with the turn put in it, starting the chat when there is none. */
+export function addTurn(
+  chat: Chat | undefined,
   now: string,
-  update: { chatId: string; text: string; turn: ChatTurn },
-): readonly Chat[] {
-  const { chatId, text, turn } = update
-  const exists = chats.some((chat) => chat.id === chatId)
-  return exists
-    ? chats.map((chat) =>
-        chat.id === chatId
-          ? {
-              ...chat,
-              title: chat.turns.length ? chat.title : getChatTitle(text),
-              when: now,
-              turns: putTurn(chat.turns, turn),
-            }
-          : chat,
-      )
-    : [{ id: chatId, title: getChatTitle(text), when: now, turns: [turn] }, ...chats]
+  { chatId, text, turn }: { chatId: string; text: string; turn: ChatTurn },
+): Chat {
+  return {
+    id: chatId,
+    title: chat?.turns.length ? chat.title : getChatTitle(text),
+    when: now,
+    turns: putTurn(chat?.turns ?? [], turn),
+  }
 }
 
 /** Lists the models of the agent, the one it uses by default first, or says why it cannot. */

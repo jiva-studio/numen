@@ -26,7 +26,7 @@ import type { HomeScreenProps } from './HomeScreen.types'
 import { useNotesView } from './useNotesView'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(defineProps<HomeScreenProps>(), { chats: () => [] })
+const props = defineProps<HomeScreenProps>()
 const message = defineModel<string>('message', { default: '' })
 
 /* --------------------------------- Events --------------------------------- */
@@ -72,7 +72,6 @@ const { talk, ...agentTalk } = useAgentTalk({
   onError: (reason) => notice.show({ title: CHAT_WORDS.chats, reason }),
   openFile: onOpenItem,
   vaultId: props.vault.id,
-  chats: props.chats,
   identity: props.identity,
   stack: pages.stack,
   message,
@@ -85,9 +84,7 @@ const { goBack } = items.note.leaving
 const settingsStack = useSettingsStack(pages.stack, goBack)
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
 const chat = useChatPage(talk, pages.shown)
-const footPage = computed(() =>
-  getFootPage(pages.stack.top.value, items.note.isEditing.value, !!talk.archive),
-)
+const footPage = computed(() => getFootPage(pages.stack.top.value, items.note.isEditing.value))
 
 /* --------------------------------- Hooks ---------------------------------- */
 useAndroidBack(pages.stack, goBack)
@@ -170,8 +167,8 @@ function onFindItem(path: string): void {
         @open="onOpenItem"
         @follow-chat="agentTalk.follow($event, items.files.value)"
         @target="agentTalk.openTarget"
-        @earlier="talk.archive?.loadEarlier()"
-        @later="talk.archive?.loadLater()"
+        @earlier="talk.archive.loadEarlier()"
+        @later="talk.archive.loadLater()"
         @undo="talk.undo"
       />
       <div v-else-if="pages.stack.top.value?.kind === 'sync'" class="home-screen__panel">
@@ -229,7 +226,6 @@ function onFindItem(path: string): void {
     </template>
   </VaultSheet>
   <ChatActions
-    v-if="talk.archive"
     v-model:options-open="agentTalk.list.value.sheets.isOptionsOpen"
     :row="agentTalk.list.value.sheets.row"
     :archive="talk.archive"
