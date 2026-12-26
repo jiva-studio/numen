@@ -104,6 +104,10 @@ func answerSearch(ctx context.Context, err error) (v1.ErrorCode, error) {
 		return v1.ErrorCode_ERROR_CODE_UNAVAILABLE, nil
 	case errors.Is(err, plugin.ErrInvalidQuery):
 		return v1.ErrorCode_ERROR_CODE_INVALID, nil
+	case errors.Is(err, sourcedomain.ErrRunUnpublished):
+		return v1.ErrorCode_ERROR_CODE_NOT_FOUND, nil
+	case errors.Is(err, sourcedomain.ErrCollectionDisabled):
+		return v1.ErrorCode_ERROR_CODE_DISABLED, nil
 	}
 	return 0, connect.NewError(connect.CodeInternal, err)
 }
@@ -259,7 +263,7 @@ func (e *searchTextEndpoint) searchText(ctx context.Context, call searchCall, qu
 	key := sourcedomain.PluginKey{Owner: filter.GetPluginId(), Collection: filter.GetCollection(), GroupID: filter.GetOnlyGroupId()}
 	boundary, err := sources.GetBoundary(call.vault.ID, key, runID)
 	if err != nil {
-		return nil, plugin.ErrInvalidQuery
+		return nil, getBoundaryError(err)
 	}
 	query.ExcludePrefix = boundary
 	found, err := call.search.SearchText(ctx, call.vault, query)
@@ -267,10 +271,22 @@ func (e *searchTextEndpoint) searchText(ctx context.Context, call searchCall, qu
 		return nil, err
 	}
 	current, err := sources.GetBoundary(call.vault.ID, key, runID)
-	if err != nil || current != boundary {
+	if err != nil {
+		return nil, getBoundaryError(err)
+	}
+	if current != boundary {
 		return nil, plugin.ErrInvalidQuery
 	}
 	return found, nil
+}
+
+// getBoundaryError keeps the errors that say why the selected group has no boundary, and rejects the
+// filter for every other one.
+func getBoundaryError(err error) error {
+	if errors.Is(err, sourcedomain.ErrRunUnpublished) || errors.Is(err, sourcedomain.ErrCollectionDisabled) {
+		return err
+	}
+	return plugin.ErrInvalidQuery
 }
 
 func readKinds(names []string) ([]domain.SourceKind, error) {

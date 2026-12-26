@@ -162,7 +162,9 @@ message CollectionFilter {
   string exclude_group_id = 2;
   // The sole group to search.
   string only_group_id = 3;
-  // The run before which sources in the selected group must occur.
+  // The run before which sources in the selected group must occur. SearchText
+  // answers ERROR_CODE_NOT_FOUND when the run has no published source, and
+  // ERROR_CODE_DISABLED when the collection is turned off.
   string before_run_id = 4;
   // The plugin that owns the collection.
   string plugin_id = 5;
