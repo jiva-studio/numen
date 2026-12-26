@@ -16,18 +16,17 @@ func readChanges(ctx context.Context, records ports.Records, chat conversation.C
 		})
 		state.title = summary.Title
 	}
-	for state.nextTurn < len(chat.Turns) {
+	if state.nextTurn < len(chat.Turns) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if err := readPublicationTurn(ctx, records, chat, job, state); err != nil {
 			return err
 		}
-		if state.hasQuestion {
-			break
-		}
 	}
-	state.seenRevision = summary.Revision
+	if state.nextTurn == len(chat.Turns) || state.hasQuestion {
+		state.seenRevision = summary.Revision
+	}
 	return nil
 }
 
