@@ -1,5 +1,5 @@
 import { onScopeDispose, ref, shallowRef } from 'vue'
-import type { chathistory } from '@numen/plugin-sdk/contracts'
+import { chathistory } from '@numen/plugin-sdk/contracts'
 import { WORDS } from '../words'
 
 type Catalogue = Pick<chathistory.ChatHistoryApi, 'listChats' | 'watchChanges'>
@@ -16,25 +16,27 @@ export function useChatCatalogue(history: Catalogue) {
   let request = 0
   let subscription: AbortController | undefined
 
-  async function read(isNextPage: boolean) {
+  async function read(isNextPage: boolean, count = rows.value.length): Promise<void> {
     const current = ++request
     isLoading.value = true
-    const result = await history.listChats({
-      ...order.value,
-      cursor: isNextPage ? cursor.value : '',
-    })
+    const result = isNextPage
+      ? await history.listChats({ ...order.value, cursor: cursor.value })
+      : await chathistory.readChats(history, order.value, count)
     if (current !== request) return
     isLoading.value = false
     if (!result.ok) {
-      if (isNextPage && result.error.code === 'failed_precondition') return read(false)
       error.value = result.error
       if (result.error.code === 'vault_changed') rows.value = []
       return
     }
     const page = result.value
-    if (isNextPage && revision !== page.revision) return read(false)
+    // A change since the loaded pages were read reaches them only by reading them again.
+    if (isNextPage && revision !== page.revision) {
+      return read(false, rows.value.length + page.chats.length)
+    }
     error.value = undefined
-    rows.value = isNextPage ? [...rows.value, ...page.chats] : page.chats
+    const loaded = { revision, chats: rows.value, nextCursor: cursor.value }
+    rows.value = isNextPage ? chathistory.appendChats(loaded, page).chats : page.chats
     cursor.value = page.nextCursor
     revision = page.revision
   }
@@ -67,9 +69,10 @@ export function useChatCatalogue(history: Catalogue) {
     subscription?.abort()
     const controller = new AbortController()
     subscription = controller
+    const isSameOrder = sort.sort === order.value.sort && sort.order === order.value.order
     order.value = sort
     cursor.value = ''
-    await read(false)
+    await read(false, isSameOrder ? rows.value.length : 0)
     if (controller.signal.aborted) return
     watch(controller.signal).catch(() => {
       if (!controller.signal.aborted) {
