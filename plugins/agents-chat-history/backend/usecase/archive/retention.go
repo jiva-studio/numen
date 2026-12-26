@@ -79,7 +79,7 @@ func getExpiredChatIDs(ctx context.Context, a *Archive, catalog conversation.Cat
 			if !isUnreadable(err) {
 				return nil, err
 			}
-			a.reportSkipped(id, err)
+			a.records.ReportSkipped(id, err)
 			continue
 		}
 		expired = append(expired, id)

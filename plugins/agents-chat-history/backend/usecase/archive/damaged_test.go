@@ -13,6 +13,15 @@ import (
 
 const firstTurnFile = "turn-" + chatID + "-0000000000000000.json"
 
+type reportingRecords struct {
+	records.Store
+	reported map[string]bool
+}
+
+func (r *reportingRecords) ReportSkipped(chatID string, _ error) {
+	r.reported[chatID] = true
+}
+
 func TestAnUnreadableExpiredChatDoesNotBlockTheVault(t *testing.T) {
 	for name, content := range map[string][]byte{"missing": nil, "damaged": []byte("{")} {
 		t.Run(name, func(t *testing.T) {
@@ -33,9 +42,8 @@ func TestAnUnreadableExpiredChatDoesNotBlockTheVault(t *testing.T) {
 				}
 			}
 			clock.Advance(time.Hour)
-			restarted := archive.NewWithRetention("writing", records.New(store), clock, getDayPolicy(t))
-			var reported []string
-			restarted.SetReport(func(id string, _ error) { reported = append(reported, id) })
+			reporting := &reportingRecords{Store: records.New(store), reported: map[string]bool{}}
+			restarted := archive.NewWithRetention("writing", reporting, clock, getDayPolicy(t))
 			if _, err := restarted.ListChats(t.Context(), archive.Query{}); err != nil {
 				t.Fatalf("list: %v", err)
 			}
@@ -45,8 +53,8 @@ func TestAnUnreadableExpiredChatDoesNotBlockTheVault(t *testing.T) {
 			next := createContinuation()
 			next.ChatID = otherID
 			begin(t, restarted, next)
-			if len(reported) != 1 || reported[0] != chatID {
-				t.Fatalf("reported: %v", reported)
+			if len(reporting.reported) != 1 || !reporting.reported[chatID] {
+				t.Fatalf("reported: %v", reporting.reported)
 			}
 		})
 	}

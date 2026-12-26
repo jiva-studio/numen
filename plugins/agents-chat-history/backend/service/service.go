@@ -51,7 +51,6 @@ func (a *App) Mount(s *server.Server) error {
 		return records.New(client.With(domain.VaultID(id)))
 	}, clock.System{})
 	s.AddCloser(vaults.Close)
-	vaults.SetReport(policyfile.ReportSkippedChat)
 	a.vaults = vaults
 	s.SetUpdateConfig(vaults.Configure)
 	vaults.SetIndex(context.Background(), index.New(host.NewCollectionClient(endpoint, "chats")))

@@ -22,8 +22,6 @@ type Archive struct {
 	active  map[string]activeRun
 	policy  retention.Policy
 	isOpen  bool
-	report  func(chatID string, err error)
-	skipped map[string]bool
 }
 
 type activeRun struct {
@@ -32,7 +30,7 @@ type activeRun struct {
 }
 
 func New(vaultID string, records ports.Records, clock ports.Clock) *Archive {
-	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil, active: map[string]activeRun{}, policy: retention.Policy{}, isOpen: false, report: nil, skipped: map[string]bool{}}
+	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil, active: map[string]activeRun{}, policy: retention.Policy{}, isOpen: false}
 }
 
 // NewWithRetention opens a vault with its confirmed retention policy.
@@ -40,21 +38,6 @@ func NewWithRetention(vaultID string, records ports.Records, clock ports.Clock, 
 	a := New(vaultID, records, clock)
 	a.policy = policy
 	return a
-}
-
-// SetReport receives each chat that expiry leaves in place because its record cannot be read.
-func (a *Archive) SetReport(report func(chatID string, err error)) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.report = report
-}
-
-func (a *Archive) reportSkipped(id string, err error) {
-	if a.report == nil || a.skipped[id] {
-		return
-	}
-	a.skipped[id] = true
-	a.report(id, err)
 }
 
 func (a *Archive) notify() {
