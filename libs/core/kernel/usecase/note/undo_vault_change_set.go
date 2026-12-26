@@ -11,7 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
-// UndoVaultChangeSet undoes a change set in the vault of the list with the identity.
+// UndoVaultChangeSet finds the vault by its identity in the list of vaults, then runs UndoChangeSet in it.
 type UndoVaultChangeSet struct {
 	vaults vaultport.VaultList
 	undo   *UndoChangeSet

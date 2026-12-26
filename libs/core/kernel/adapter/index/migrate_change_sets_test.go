@@ -7,7 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
 
-func TestAnIndexAtVersionNineKeepsItsHistoryUnderChangeSets(t *testing.T) {
+func TestTheHistoryOfAnIndexAtVersionNineIsListedByChangeSet(t *testing.T) {
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "index.db")
 	raw := openRawDB(t, path)

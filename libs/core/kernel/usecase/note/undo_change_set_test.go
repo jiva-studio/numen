@@ -200,7 +200,6 @@ func (f undoFixture) isReverted(t *testing.T, changeSet string) bool {
 	return entries[len(entries)-1].IsReverted
 }
 
-// findRevert returns the change set that reverted the change set, as the history of the file names it.
 func (f undoFixture) findRevert(t *testing.T, path, changeSet string) string {
 	t.Helper()
 	for _, entry := range f.fileEntries(t, path) {

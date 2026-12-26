@@ -29,7 +29,7 @@ func WithChangeSet(ctx context.Context, changeSet string) context.Context {
 	return context.WithValue(ctx, changeSetKey{}, changeSet)
 }
 
-// GetChangeSet returns the change set WithChangeSet named, or "" for a write on its own.
+// A write on its own, one that no run and no undo groups, has the empty change set.
 func GetChangeSet(ctx context.Context) string {
 	changeSet, ok := ctx.Value(changeSetKey{}).(string)
 	if !ok {
