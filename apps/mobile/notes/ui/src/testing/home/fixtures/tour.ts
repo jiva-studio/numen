@@ -145,6 +145,7 @@ export function createTourAgent(clients: MobileClients, models: Agent['listModel
   return {
     ask: (question, show) => (question.text === REQUESTS[0] ? addPlan(show) : addBreakfast(show)),
     listModels: models,
+    readRunReplies: () => Promise.resolve(new Map()),
     undo: () => Promise.resolve(asValue({ undone: [], kept: [] })),
   }
 }

@@ -8,7 +8,6 @@ import type { Timer } from '@numen/mobile-ui'
 import { asValue } from '@numen/result'
 import { createVaultFile } from '@/entities/file'
 import { createNoteApi } from '@/entities/note'
-import type { Agent } from '@/features/agent-chat'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createNoteCore } from '@/shared/testing/noteCore'
 import { agent, createStoryPhone } from '@/testing/home'
@@ -23,7 +22,7 @@ const ANSWER = '.home-foot [role="status"]'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
 
-const linking: Agent = {
+const linking: typeof agent = {
   ...agent,
   ask: () => Promise.resolve(asValue({ text: 'See [[Cooking]]' })),
 }
@@ -41,7 +40,12 @@ async function openList() {
         listVaultFiles: () =>
           Promise.resolve(core.listPaths().map((path) => createVaultFile(path, true, false))),
       },
-      menu: { vaults: phone.vaults, health: phone.health, usage: phone.usage, subscription: phone.subscription },
+      menu: {
+        vaults: phone.vaults,
+        health: phone.health,
+        usage: phone.usage,
+        subscription: phone.subscription,
+      },
       identity: phone.identity,
       watchVault: core.watch,
       agent: linking,

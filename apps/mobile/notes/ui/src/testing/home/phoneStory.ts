@@ -19,7 +19,7 @@ import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
 import { createStoryUsage } from '@/testing/usage'
 import { createStoryThemes } from '@/testing/settings/storyThemes'
-import { CHATS, agent } from './fixtures/chats'
+import { agent } from './fixtures/chats'
 import type { StoryTrouble } from './fixtures/core'
 import { useListeningStandIn } from './fixtures/listening'
 import { startPlex } from './fixtures/plex'
@@ -122,8 +122,7 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
         device,
         usage,
         message,
-        CHATS,
-        agent: createAgent?.(phone.notes) ?? agent,
+        agent: { ...agent, ...createAgent?.(phone.notes) },
         listen,
         onVaultOpened,
       }
@@ -131,7 +130,7 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
     template: `
       <div data-testid="phone" style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
-          :menu="{ vaults, health, usage, subscription }" :identity="identity" :watch-vault="watch" :device="device" :chats="CHATS" :agent="agent" :requested="requested" :plex-path="plexPath"
+          :menu="{ vaults, health, usage, subscription }" :identity="identity" :watch-vault="watch" :device="device" :agent="agent" :requested="requested" :plex-path="plexPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex="{ showFailure }">
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"

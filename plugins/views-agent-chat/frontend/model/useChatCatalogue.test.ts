@@ -67,7 +67,21 @@ describe('chat catalogue', () => {
     stop()
   })
 
-  it('starts over when the catalogue changes between pages', async () => {
+  it('keeps the loaded pages when the list is read again after a change', async () => {
+    const { listChats, catalogue, stop } = createCatalogue()
+    listChats
+      .mockResolvedValueOnce(asValue(createPage('one', 1, 'next')))
+      .mockResolvedValueOnce(asValue(createPage('two', 1)))
+      .mockResolvedValueOnce(asValue(createPage('one', 2, 'next')))
+      .mockResolvedValueOnce(asValue(createPage('two', 2)))
+    await catalogue.open()
+    await catalogue.loadMore()
+    await catalogue.open()
+    expect(catalogue.rows.value.map((row) => row.chatId)).toEqual(['one', 'two'])
+    stop()
+  })
+
+  it('reads the loaded pages again when the catalogue changes between pages', async () => {
     const { listChats, catalogue, stop } = createCatalogue()
     listChats
       .mockResolvedValueOnce(asValue(createPage('one', 1, 'next')))

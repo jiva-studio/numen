@@ -174,16 +174,12 @@ const createScreen = (hasChat: boolean) =>
         })
         if (state.history)
           runInBackground(
-            state.history.session.restore(
-              {
-                question: '',
-                model: null,
-                turns: [],
-                chatId,
-                isArchived,
-              },
-              'tab',
-            ),
+            state.history.session.restore({
+              question: '',
+              model: null,
+              chatId,
+              isArchived,
+            }),
             reportFailure,
           )
         return state

@@ -12,7 +12,7 @@ import { WORDS } from '../../words'
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   chats: readonly ChatListRow[]
-  archive?: ReturnType<typeof useChatArchive>
+  archive: ReturnType<typeof useChatArchive>
 }>()
 
 /* --------------------------------- Events --------------------------------- */
@@ -32,7 +32,7 @@ const { check: onScroll } = useChatListLoading(
   term,
 )
 const failure = computed(() =>
-  term.value ? error.value : props.archive?.catalogue.error.value?.message,
+  term.value ? error.value : props.archive.catalogue.error.value?.message,
 )
 const isListEmpty = computed(
   () => !rows.value.length && (Boolean(term.value) || !props.chats.length),
@@ -44,7 +44,7 @@ function onOpen(id: string): void {
 }
 
 function onMenu(row: ChatListRow): void {
-  if (props.archive) emit('menu', row)
+  emit('menu', row)
 }
 </script>
 
@@ -52,7 +52,7 @@ function onMenu(row: ChatListRow): void {
   <div ref="scroller" class="chats-view" @scroll.passive="onScroll">
     <header class="chats-view__header">
       <h1 class="chats-view__title">{{ WORDS.chats }}</h1>
-      <button v-if="archive" type="button" :aria-label="WORDS.chatOptions" @click="emit('options')">
+      <button type="button" :aria-label="WORDS.chatOptions" @click="emit('options')">
         <SlidersHorizontal :size="19" aria-hidden="true" />
       </button>
       <button
@@ -77,7 +77,7 @@ function onMenu(row: ChatListRow): void {
       aria-live="polite"
     >
       <EmptyState class="chats-view__note" v-if="failure" :title="failure" />
-      <button v-if="failure && !term" type="button" @click="archive?.catalogue.load()">
+      <button v-if="failure && !term" type="button" @click="archive.catalogue.load()">
         {{ WORDS.retry }}
       </button>
       <ListRow
@@ -109,7 +109,7 @@ function onMenu(row: ChatListRow): void {
       </button>
       <EmptyState
         class="chats-view__note"
-        v-if="!term && archive?.catalogue.page.value && !chats.length && !failure"
+        v-if="!term && archive.catalogue.page.value && !chats.length && !failure"
         :title="WORDS.noChats"
       />
     </div>

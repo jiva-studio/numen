@@ -10,7 +10,7 @@ import { useChats } from './useChats'
 
 const answerInWords: Ask = ({ text }) => Promise.resolve(asValue({ text: `Answer to ${text}` }))
 
-function openChats(history?: ChatHistoryApi, answer: Ask = answerInWords) {
+function openChats(history: ChatHistoryApi, answer: Ask = answerInWords) {
   const sent: (readonly string[])[] = []
   const ask: Ask = (question, show) => {
     sent.push(
@@ -21,10 +21,11 @@ function openChats(history?: ChatHistoryApi, answer: Ask = answerInWords) {
     return answer(question, show)
   }
   const talk = useChats({
-    ...(history ? { history } : {}),
-    initial: [],
+    history,
     ask,
     undo: () => Promise.resolve(asValue({ undone: [], kept: [] })),
+    readRunReplies: () => Promise.resolve(new Map()),
+    onRejected: () => undefined,
     now: 'Now',
     vaultId: 'garden',
     clock: browserClock,
@@ -38,12 +39,9 @@ function openChats(history?: ChatHistoryApi, answer: Ask = answerInWords) {
   return { talk, sent, say }
 }
 
-describe.each([
-  ['with Chat History', () => chathistorytest.createMemoryArchive()],
-  ['without Chat History', () => undefined],
-])('the earlier messages of a question %s', (_, createHistory) => {
+describe('the earlier messages of a question', () => {
   it('are the conversation before it', async () => {
-    const { sent, say } = openChats(createHistory())
+    const { sent, say } = openChats(chathistorytest.createMemoryArchive())
 
     await say('one')
     await say('two')
@@ -61,7 +59,7 @@ describe.each([
     ['failed', asFailure('Disconnected')],
     ['ended with a failure', asValue({ text: 'Half', failure: 'Disconnected' })],
   ])('hold no answer that %s', async (_, reply) => {
-    const { sent, say } = openChats(createHistory(), (question, show) => {
+    const { sent, say } = openChats(chathistorytest.createMemoryArchive(), (question, show) => {
       if (question.text !== 'one') return answerInWords(question, show)
       show({ step: '', text: 'Half', isRunning: true })
       return Promise.resolve(reply)

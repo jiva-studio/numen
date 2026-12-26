@@ -7,7 +7,7 @@ export function createChatHistoryApi(
   getVaultId: () => string,
 ): chathistory.ChatHistoryApi {
   return chathistory.createClient(getVaultId, {
-    call: (method, request) => plugins.call(service, method, request),
+    call: (method, request, options) => plugins.call(service, method, request, options),
     stream: (method, request, signal) => plugins.stream(service, method, request, signal),
   })
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
@@ -189,7 +190,7 @@ func TestFreshPreviewIgnoresRemovedVaults(t *testing.T) {
 	}
 }
 
-func TestDevicePreviewRequiresEveryVaultAndRejectsRegistryChanges(t *testing.T) {
+func TestDeviceConfirmationRejectsAVaultThatAppearsAfterThePreview(t *testing.T) {
 	_, _, clock := createArchive()
 	opened, closed := hosttest.New("writing"), hosttest.New("notes")
 	vaults := archive.NewVaults(func(id string) ports.Records {
@@ -203,8 +204,46 @@ func TestDevicePreviewRequiresEveryVaultAndRejectsRegistryChanges(t *testing.T) 
 	if err := archive.ApplyDevice(t.Context(), vaults, opened, preview, rejectPersistence); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("new vault: %v", err)
 	}
+}
+
+func createVaultsBeside(t *testing.T, clock *clocktest.Fake) (*archive.Vaults, *hosttest.Vault, *hosttest.Vault) {
+	t.Helper()
+	opened, closed := hosttest.New("writing"), hosttest.New("notes")
+	opened.LinkBeside(closed)
+	vaults := archive.NewVaults(func(id string) ports.Records {
+		return records.New(opened.Store().With(domain.VaultID(id)))
+	}, clock)
+	t.Cleanup(func() {
+		if err := vaults.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return vaults, opened, closed
+}
+
+func TestAPeriodIsAppliedWithoutAnUnavailableVault(t *testing.T) {
+	_, _, clock := createArchive()
+	vaults, opened, closed := createVaultsBeside(t, clock)
+	for _, id := range []string{"writing", "notes"} {
+		a := vaults.GetArchive(t.Context(), id)
+		begin(t, a, createQuestion())
+		finishQuestion(t, a, chatID)
+	}
+	absent := vaults.GetArchive(t.Context(), "notes")
 	closed.SetMissing(true)
-	if _, err := archive.GetDevicePreview(t.Context(), vaults, opened, getDayPolicy(t)); !errors.Is(err, conversation.ErrMissing) {
-		t.Fatalf("unavailable vault: %v", err)
+	clock.Advance(24 * time.Hour)
+	preview, err := archive.GetDevicePreview(t.Context(), vaults, opened, getDayPolicy(t))
+	if err != nil || preview.GetCount() != 1 {
+		t.Fatalf("preview: %+v, %v", preview, err)
+	}
+	if err := archive.ApplyDevice(t.Context(), vaults, opened, preview, keepPolicy); err != nil {
+		t.Fatalf("confirm: %v", err)
+	}
+	if err := archive.RefreshRetention(t.Context(), vaults, opened); err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	closed.SetMissing(false)
+	if _, err := absent.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); !errors.Is(err, conversation.ErrMissing) {
+		t.Fatalf("returned vault: %v", err)
 	}
 }

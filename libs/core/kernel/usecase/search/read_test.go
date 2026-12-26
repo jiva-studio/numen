@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
@@ -197,4 +199,55 @@ func TestReadKeepsNotesAndCurrentPluginPassages(t *testing.T) {
 
 func (u Search) read(ctx context.Context, v domain.Vault, found []domain.SearchResult) ([]domain.SearchResult, error) {
 	return u.readForQuery(ctx, v, "", found)
+}
+
+type failingPluginReader struct{ err error }
+
+func (r failingPluginReader) ReadPluginSource(context.Context, domain.Vault, string, string) (source.PluginText, error) {
+	return source.PluginText{}, r.err
+}
+
+func TestReadDropsAPluginPassageWhenItsOwnerCannotAnswer(t *testing.T) {
+	v := domain.Vault{ID: "writing"}
+	vault := &fakeVault{content: map[string]string{"here.md": "The trail"}, calls: map[string]int{}}
+	u := Search{readers: fakeVaultReaders{reader: vault}, texts: noTextReaders{}}.
+		WithPluginReader(func() sourceport.PluginReader {
+			return failingPluginReader{err: errors.New("connection refused")}
+		})
+	found := []domain.SearchResult{
+		{Kind: domain.KindPlugin, Path: "/plugin/example/texts/group/item", FileHash: "current", Length: 5},
+		{Kind: domain.KindNote, Path: "here.md", Length: 9},
+	}
+	out, err := u.read(t.Context(), v, found)
+	if err != nil || len(out) != 1 || out[0].Text != "The trail" {
+		t.Fatalf("results: %+v, %v", out, err)
+	}
+}
+
+type hangingPluginReader struct{}
+
+func (hangingPluginReader) ReadPluginSource(ctx context.Context, _ domain.Vault, _, _ string) (source.PluginText, error) {
+	<-ctx.Done()
+	return source.PluginText{}, ctx.Err()
+}
+
+func TestReadDoesNotWaitForAHangingOwnerPastTheSourceTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		v := domain.Vault{ID: "writing"}
+		vault := &fakeVault{content: map[string]string{"here.md": "The trail"}, calls: map[string]int{}}
+		u := Search{readers: fakeVaultReaders{reader: vault}, texts: noTextReaders{}, Extractors: 1}.
+			WithPluginReader(func() sourceport.PluginReader { return hangingPluginReader{} })
+		var found []domain.SearchResult
+		for _, item := range []string{"one", "two", "three"} {
+			found = append(found, domain.SearchResult{Kind: domain.KindPlugin, Path: "/plugin/example/texts/group/" + item, FileHash: "current", Length: 5})
+		}
+		found = append(found, domain.SearchResult{Kind: domain.KindNote, Path: "here.md", Length: 9})
+		// The read gives up on the owner before the caller gives up on the search.
+		ctx, cancel := context.WithTimeout(t.Context(), sourceTimeout+time.Second)
+		defer cancel()
+		out, err := u.read(ctx, v, found)
+		if err != nil || len(out) != 1 || out[0].Text != "The trail" || ctx.Err() != nil {
+			t.Fatalf("results: %+v, %v, %v", out, err, ctx.Err())
+		}
+	})
 }

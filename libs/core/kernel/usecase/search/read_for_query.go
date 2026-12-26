@@ -29,7 +29,10 @@ func (u Search) readForQuery(ctx context.Context, v domain.Vault, query string, 
 		return nil, err
 	}
 	of := sourceTexts{files: reader}
-	of.readPlugin = u.getPluginReader(v)
+	// One deadline bounds every read of an owner in this search.
+	reads, cancel := context.WithTimeout(ctx, sourceTimeout)
+	defer cancel()
+	of.readPlugin = u.getPluginReader(reads, v)
 	if of.texts, err = u.texts.Open(v); err != nil {
 		return nil, err
 	}
@@ -67,7 +70,7 @@ func (u Search) readForQuery(ctx context.Context, v domain.Vault, query string, 
 	return out, nil
 }
 
-func (u Search) getPluginReader(v domain.Vault) func(context.Context, string, string) (source.PluginText, error) {
+func (u Search) getPluginReader(reads context.Context, v domain.Vault) func(string, string) (source.PluginText, error) {
 	if u.pluginReader == nil {
 		return nil
 	}
@@ -75,8 +78,8 @@ func (u Search) getPluginReader(v domain.Vault) func(context.Context, string, st
 	if plugins == nil {
 		return nil
 	}
-	return func(ctx context.Context, path, hash string) (source.PluginText, error) {
-		return plugins.ReadPluginSource(ctx, v, path, hash)
+	return func(path, hash string) (source.PluginText, error) {
+		return plugins.ReadPluginSource(reads, v, path, hash)
 	}
 }
 
@@ -172,7 +175,7 @@ func groupByPath(found []domain.SearchResult) (map[string][]int, []string) {
 // sourceTexts is where a search result's text is read from: a note's own file, and
 // the text version every other source was cut from.
 type sourceTexts struct {
-	readPlugin func(context.Context, string, string) (source.PluginText, error)
+	readPlugin func(string, string) (source.PluginText, error)
 	files      vaultport.VaultReader
 	texts      textport.Texts
 }
@@ -191,8 +194,8 @@ func (s sourceTexts) getSourceText(ctx context.Context, hit domain.SearchResult)
 	if s.readPlugin == nil {
 		return sourceContent{}, errUnreadable
 	}
-	text, err := s.readPlugin(ctx, hit.Path, hit.FileHash)
-	if errors.Is(err, source.ErrPluginSourceUnavailable) {
+	text, err := s.readPlugin(hit.Path, hit.FileHash)
+	if err != nil && ctx.Err() == nil {
 		return sourceContent{}, errUnreadable
 	}
 	return sourceContent{text: text.Text, metadata: text}, err

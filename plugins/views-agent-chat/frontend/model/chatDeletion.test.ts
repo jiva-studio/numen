@@ -47,10 +47,7 @@ function openTab(api: chathistorytest.MemoryArchive, chatId: string) {
     getSignal: () => agent.calls.at(-1)?.options?.signal,
     listTexts: () => tab.conversation.turns.value.map((turn) => turn.text),
     async ask(question: string) {
-      await tab.history.session.restore(
-        { chatId, isArchived: false, question: '', turns: [], model: null },
-        chatId,
-      )
+      await tab.history.session.restore({ chatId, isArchived: false, question: '', model: null })
       const asked = tab.conversation.ask(question)
       await vi.waitFor(() => expect(this.listTexts()).toContain('Half'))
       return { asked }

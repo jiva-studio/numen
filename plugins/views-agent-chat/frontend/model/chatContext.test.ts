@@ -57,10 +57,7 @@ function openTab(api: chathistory.ChatHistoryApi, answer: Answer = answerInWords
       await flushPromises()
     },
     reopen: () =>
-      tab.history.session.restore(
-        { chatId, isArchived: true, question: '', turns: [], model: null },
-        'tab',
-      ),
+      tab.history.session.restore({ chatId, isArchived: true, question: '', model: null }),
     choose: (connectionId: string) => {
       preferred = { connectionId, options: {}, isExclusive: true }
     },

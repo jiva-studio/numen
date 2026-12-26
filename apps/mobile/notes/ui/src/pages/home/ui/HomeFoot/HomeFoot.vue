@@ -62,7 +62,7 @@ const { viewport } = useWholeViewport(useTemplateRef<HTMLElement>('foot'))
 const isComposing = ref(false)
 const words = computed(() => {
   const normal = getBarWords(props.vault.name)
-  if (!props.page.hasChatHistory || props.page.kind !== 'chat') return normal
+  if (props.page.kind !== 'chat') return normal
   return { ...normal, message: { ...normal.message, placeholder: CHAT_WORDS.continueChat } }
 })
 const avatar = computed(() => ({

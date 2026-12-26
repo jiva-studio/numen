@@ -5,8 +5,13 @@ import { WORDS } from '../../words'
 </script>
 
 <template>
-  <button type="button" class="chat-back" :aria-label="WORDS.back" data-testid="back">
-    <ChevronLeft :size="24" aria-hidden="true" />
+  <button
+    type="button"
+    class="chat-back field-back-numen"
+    :aria-label="WORDS.back"
+    data-testid="back"
+  >
+    <ChevronLeft :size="22" aria-hidden="true" />
   </button>
 </template>
 
@@ -17,10 +22,7 @@ import { WORDS } from '../../words'
   inline-size: 2.75rem;
   block-size: 2.75rem;
   padding: 0;
-  border: 0;
   border-radius: var(--numen-radius-pill);
-  background: transparent;
-  color: var(--numen-ink);
   cursor: pointer;
 }
 

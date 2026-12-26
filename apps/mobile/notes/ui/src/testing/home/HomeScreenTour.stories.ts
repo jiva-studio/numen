@@ -7,6 +7,7 @@ import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { agent } from './fixtures/chats'
+import { createChatsArchive } from './fixtures/chatsArchive'
 import { startPlex } from './fixtures/plex'
 import { REQUESTS, TOUR_VAULTS, WORD_TIMES, createTourAgent } from './fixtures/tour'
 import { createStoryPhone } from './index'
@@ -73,7 +74,10 @@ const meta: Meta = {
           isFinishing: false,
         },
       }))
-      const tourAgent = createTourAgent(tour.clients, agent.listModels)
+      const tourAgent = {
+        ...createTourAgent(tour.clients, agent.listModels),
+        createChatHistory: () => createChatsArchive([]),
+      }
       return { ...tour, message, listen, device, tourAgent }
     },
     template: `

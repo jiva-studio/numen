@@ -1,7 +1,9 @@
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { shallowRef, type Ref } from 'vue'
+import { reportFailure, runInBackground } from '@numen/ui'
 import type { Chat, ChatTurn } from '../lib/chat'
+import { isSameTranscript, restoreRuns, type RunReplies } from './restoreRuns'
 import { WORDS } from '../words'
 import { formatChatDate, type ChatSearch } from '../lib/chatList'
 import { useChatCatalogue } from './useChatCatalogue'
@@ -14,11 +16,10 @@ const MAX_MESSAGES = PAGE_SIZE * 3
 
 function readTurn(message: chathistory.SavedMessage, previous: readonly ChatTurn[]): ChatTurn {
   const local = previous.find((turn) => turn.messageId === message.messageId)
-  const text = [message.text, message.error].filter(Boolean).join('\n') ||
+  const text =
+    [message.text, message.error].filter(Boolean).join('\n') ||
     (message.isInterrupted || message.status === 'interrupted' ? WORDS.chatInterrupted : '')
-  const interruption = message.isInterrupted
-    ? { runId: message.runId }
-    : undefined
+  const interruption = message.isInterrupted ? { runId: message.runId } : undefined
   return {
     ...(local?.run === message.runId ? local : {}),
     isMine: message.role === 'user',
@@ -44,13 +45,19 @@ function readSelectedPage(
   messageId?: string,
 ): Result<OpenPage, string> {
   if (!result.ok)
-    return asFailure(result.error.code === 'not_found' ? WORDS.chatUnavailable : result.error.message)
+    return asFailure(
+      result.error.code === 'not_found' ? WORDS.chatUnavailable : result.error.message,
+    )
   if (messageId && !result.value.messages.some((message) => message.messageId === messageId))
     return asFailure(WORDS.chatUnavailable)
   return result
 }
 
-function getAdjacentQuery(page: MessageWindow, turns: readonly ChatTurn[], side: 'earlier' | 'later') {
+function getAdjacentQuery(
+  page: MessageWindow,
+  turns: readonly ChatTurn[],
+  side: 'earlier' | 'later',
+) {
   const { chatId } = page
   if (side === 'earlier') {
     const first = turns.at(0)
@@ -60,8 +67,53 @@ function getAdjacentQuery(page: MessageWindow, turns: readonly ChatTurn[], side:
   return last?.messageId && page.hasLater ? { chatId, afterId: last.messageId } : undefined
 }
 
+/** The messages of one chat on the screen, and what reading more of them works with. */
+interface OpenWindow {
+  readonly history: History
+  readonly chats: Ref<readonly Chat[]>
+  readonly opened: Ref<MessageWindow | null>
+  readonly catalogue: ReturnType<typeof useChatCatalogue>
+  readonly getRequest: () => number
+  readonly show: (chat: Chat, hasEarlier: boolean, hasLater: boolean) => void
+  readonly restore: (page: OpenPage) => void
+}
+
+async function loadAdjacent(window: OpenWindow, side: 'earlier' | 'later'): Promise<void> {
+  const { history, chats, opened, catalogue, getRequest, show, restore } = window
+  const current = opened.value
+  if (!current) return
+  const { chatId } = current
+  const request = getRequest()
+  const chat = chats.value.find((one) => one.id === chatId)
+  if (!chat) return
+  const query = getAdjacentQuery(current, chat.turns, side)
+  if (!query) return
+  const result = await history.getMessages({ ...query, limit: PAGE_SIZE })
+  if (request !== getRequest() || current !== opened.value) return
+  const latest = chats.value.find((one) => one.id === chatId)
+  if (!latest || !isSameTranscript(latest.turns, chat.turns)) return
+  if (!result.ok) {
+    catalogue.error.value = result.error
+    return
+  }
+  const joined = join(latest, current, result.value, side === 'earlier')
+  if (!joined) return
+  show(joined.chat, joined.hasEarlier, joined.hasLater)
+  restore(result.value)
+}
+
 /** A list request reads only summaries. A transcript is fetched for the selected chat. */
-export function useChatArchive(history: History, chats: Ref<readonly Chat[]>, search?: ChatSearch) {
+export function useChatArchive(
+  history: History,
+  chats: Ref<readonly Chat[]>,
+  sources: {
+    readonly search?: ChatSearch | undefined
+    readonly readRunReplies: (runs: readonly string[], since: number) => Promise<RunReplies>
+  },
+) {
+  const { search } = sources
+  const restore = (page: OpenPage): void =>
+    runInBackground(restoreRuns(chats, page, sources.readRunReplies), reportFailure)
   const opened = shallowRef<MessageWindow | null>(null)
   let openRequest = 0
   const catalogue = useChatCatalogue(history, chats, (chatId) => {
@@ -77,7 +129,11 @@ export function useChatArchive(history: History, chats: Ref<readonly Chat[]>, se
   function append(chat: Chat) {
     const current = opened.value
     const hasEarlier = current?.chatId === chat.id && current.hasEarlier
-    show({ ...chat, turns: chat.turns.slice(-MAX_MESSAGES) }, hasEarlier || chat.turns.length > MAX_MESSAGES, false)
+    show(
+      { ...chat, turns: chat.turns.slice(-MAX_MESSAGES) },
+      hasEarlier || chat.turns.length > MAX_MESSAGES,
+      false,
+    )
   }
 
   async function open(
@@ -91,45 +147,39 @@ export function useChatArchive(history: History, chats: Ref<readonly Chat[]>, se
     const page = readSelectedPage(result, selection.messageId)
     if (!page.ok) return page
     const current = chats.value.find((chat) => chat.id === selection.chatId)
-    if (previous?.turns !== current?.turns) return asFailure(WORDS.chatSelectionChanged)
+    if (!isSameTranscript(previous?.turns, current?.turns))
+      return asFailure(WORDS.chatSelectionChanged)
     const chat = readChat(page.value, chats.value)
     show(chat, page.value.hasEarlier, page.value.hasLater)
+    restore(page.value)
     return asValue(chat)
   }
 
-  async function loadAdjacent(side: 'earlier' | 'later'): Promise<void> {
-    const current = opened.value
-    if (!current) return
-    const { chatId } = current
-    const request = openRequest
-    const chat = chats.value.find((one) => one.id === chatId)
-    if (!chat) return
-    const query = getAdjacentQuery(current, chat.turns, side)
-    if (!query) return
-    const result = await history.getMessages({ ...query, limit: PAGE_SIZE })
-    if (request !== openRequest || current !== opened.value) return
-    if (chats.value.find((one) => one.id === chatId)?.turns !== chat.turns) return
-    if (!result.ok) {
-      catalogue.error.value = result.error
-      return
-    }
-    const joined = join(chat, current, result.value, side === 'earlier')
-    if (joined) show(joined.chat, joined.hasEarlier, joined.hasLater)
+  const window: OpenWindow = {
+    history,
+    chats,
+    opened,
+    catalogue,
+    getRequest: () => openRequest,
+    show,
+    restore,
   }
 
   return {
     catalogue,
     opened,
     append,
-    search: (query: string) =>
+    search: (query: string, signal: AbortSignal) =>
       search
-        ? search(query)
+        ? search(query, signal)
         : Promise.resolve(asFailure({ error: 'unavailable', message: WORDS.chatUnavailable })),
     open,
-    readTarget: (target: { readonly chatId: string; readonly messageId?: string }, isCurrent: () => boolean) =>
-      readTarget(open, target, isCurrent),
-    loadEarlier: () => loadAdjacent('earlier'),
-    loadLater: () => loadAdjacent('later'),
+    readTarget: (
+      target: { readonly chatId: string; readonly messageId?: string },
+      isCurrent: () => boolean,
+    ) => readTarget(open, target, isCurrent),
+    loadEarlier: () => loadAdjacent(window, 'earlier'),
+    loadLater: () => loadAdjacent(window, 'later'),
   }
 }
 
