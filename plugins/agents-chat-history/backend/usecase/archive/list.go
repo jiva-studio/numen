@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/base64"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 const (
 	descending  = "desc"
 	messageDate = "lastMessageAt"
+	cursorParts = 5
 )
 
 // Query orders a page of chat summaries.
@@ -75,12 +75,18 @@ func (q Query) compare(left, right conversation.Summary) int {
 	return order
 }
 
-func (q Query) getCursor(vaultID string, revision uint64, id string) string {
-	raw := fmt.Sprintf("%s\x00%s\x00%s\x00%d\x00%s", vaultID, q.Sort, q.Order, revision, id)
+// getScope is the part of a cursor that binds it to one vault and ordering.
+func (q Query) getScope(vaultID string) string {
+	return vaultID + "\x00" + q.Sort + "\x00" + q.Order + "\x00"
+}
+
+func (q Query) getCursor(vaultID string, last conversation.Summary) string {
+	raw := q.getScope(vaultID) + q.getDate(last).UTC().Format(time.RFC3339Nano) + "\x00" + last.ChatID
 	return base64.RawURLEncoding.EncodeToString([]byte(raw))
 }
 
-func (q Query) getStart(vaultID string, revision uint64, rows []conversation.Summary) (int, error) {
+// getStart finds the first row after the date and chat ID of the cursor, whether that chat still exists or not.
+func (q Query) getStart(vaultID string, rows []conversation.Summary) (int, error) {
 	if q.Cursor == "" {
 		return 0, nil
 	}
@@ -88,22 +94,27 @@ func (q Query) getStart(vaultID string, revision uint64, rows []conversation.Sum
 	if err != nil {
 		return 0, conversation.ErrInvalid
 	}
-	id := string(raw[strings.LastIndexByte(string(raw), 0)+1:])
-	if !conversation.IsID(id) {
+	parts := strings.Split(string(raw), "\x00")
+	if len(parts) != cursorParts || !conversation.IsID(parts[cursorParts-1]) {
 		return 0, conversation.ErrInvalid
 	}
-	if q.Cursor != q.getCursor(vaultID, revision, id) {
+	date, err := time.Parse(time.RFC3339Nano, parts[cursorParts-2])
+	if err != nil {
+		return 0, conversation.ErrInvalid
+	}
+	if !strings.HasPrefix(string(raw), q.getScope(vaultID)) {
 		return 0, conversation.ErrConflict
 	}
-	for i, row := range rows {
-		if row.ChatID == id {
-			return i + 1, nil
-		}
+	last := conversation.Summary{ChatID: parts[cursorParts-1], LastMessageAt: date, LastModifiedAt: date,
+		CreatedAt: time.Time{}, Title: "", Revision: 0}
+	start, isListed := slices.BinarySearchFunc(rows, last, q.compare)
+	if isListed {
+		start++
 	}
-	return 0, conversation.ErrConflict
+	return start, nil
 }
 
-// ListChats reads metadata only. A changed catalog requires a new first page.
+// ListChats reads metadata only. A cursor stays valid across changes of the catalog.
 func (a *Archive) ListChats(ctx context.Context, query Query) (List, error) {
 	query, err := query.normalize()
 	if err != nil {
@@ -116,14 +127,14 @@ func (a *Archive) ListChats(ctx context.Context, query Query) (List, error) {
 		return List{}, err
 	}
 	rows := query.getSummaries(catalog)
-	start, err := query.getStart(a.vaultID, catalog.Revision, rows)
+	start, err := query.getStart(a.vaultID, rows)
 	if err != nil {
 		return List{}, err
 	}
 	end := min(len(rows), start+query.Limit)
 	page := List{Chats: rows[start:end], Revision: catalog.Revision, NextCursor: ""}
 	if end < len(rows) {
-		page.NextCursor = query.getCursor(a.vaultID, catalog.Revision, rows[end-1].ChatID)
+		page.NextCursor = query.getCursor(a.vaultID, rows[end-1])
 	}
 	return page, nil
 }

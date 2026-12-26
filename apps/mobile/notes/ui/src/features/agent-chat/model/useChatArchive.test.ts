@@ -143,21 +143,21 @@ describe('the saved chats', () => {
     expect(plugin.getRequests('BeginTurn')[0]?.body).toMatchObject({ chatId, parentId: answerId })
   })
 
-  it('restarts the list when the archive changes between pages', async () => {
-    let reads = 0
-    const { archive, plugin } = createTalk(ask, {
-      ListChats: (request: { cursor: string }) => {
-        if (request.cursor) return new PluginRefusal('failed_precondition', 'chat changed', 412)
-        return ++reads === 1
-          ? { ...list, nextCursor: 'old' }
-          : { ...list, revision: 5, chats: [{ ...summary, title: 'Renamed' }] }
-      },
+  it('keeps the loaded pages when the list is read again after a change', async () => {
+    let revision = 4
+    const second = { ...summary, chatId: runId, title: 'Second' }
+    const { archive } = createTalk(ask, {
+      ListChats: (request: { cursor: string }) =>
+        request.cursor
+          ? { ...list, revision, chats: [second] }
+          : { ...list, revision, nextCursor: 'next' },
     })
     await archive.catalogue.load()
     await archive.catalogue.loadMore()
-    expect(plugin.getRequests('ListChats')).toHaveLength(3)
+    revision = 5
+    await archive.catalogue.load()
     expect(archive.catalogue.page.value?.revision).toBe(5)
-    expect(archive.catalogue.page.value?.chats.map((chat) => chat.title)).toEqual(['Renamed'])
+    expect(archive.catalogue.page.value?.chats.map((chat) => chat.chatId)).toEqual([chatId, runId])
   })
 
   it('keeps three pages, restores the latest parent, and discards a replaced chat', async () => {
