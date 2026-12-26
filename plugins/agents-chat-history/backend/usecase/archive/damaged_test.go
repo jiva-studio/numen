@@ -13,7 +13,7 @@ import (
 
 const firstTurnFile = "turn-" + chatID + "-0000000000000000.json"
 
-func TestAnUnreadableExpiredChatLeavesTheOtherChatsAvailable(t *testing.T) {
+func TestAnUnreadableExpiredChatDoesNotBlockTheVault(t *testing.T) {
 	for name, content := range map[string][]byte{"missing": nil, "damaged": []byte("{")} {
 		t.Run(name, func(t *testing.T) {
 			a, store, clock := createArchive()

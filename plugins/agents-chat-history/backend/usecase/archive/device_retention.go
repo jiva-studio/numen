@@ -42,7 +42,6 @@ func GetDevicePreview(ctx context.Context, v *Vaults, registry ports.VaultList, 
 	return preview, nil
 }
 
-// getVaultIDs lists the available vaults. An unavailable one takes the policy when it is opened again.
 func getVaultIDs(ctx context.Context, registry ports.VaultList) ([]string, error) {
 	if registry == nil {
 		return nil, conversation.ErrInvalid

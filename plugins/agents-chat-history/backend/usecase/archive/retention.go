@@ -88,7 +88,6 @@ func getExpiredChatIDs(ctx context.Context, a *Archive, catalog conversation.Cat
 	return expired, nil
 }
 
-// checkRecord reads the last turn of a chat and matches it against the catalog.
 func checkRecord(ctx context.Context, records ports.Records, id string, chat conversation.Chat) error {
 	turn, err := records.ReadTurn(ctx, id, len(chat.Turns)-1)
 	if err != nil {
@@ -100,7 +99,6 @@ func checkRecord(ctx context.Context, records ports.Records, id string, chat con
 	return nil
 }
 
-// isUnreadable reports a failure of one chat's record, not of the store.
 func isUnreadable(err error) bool {
 	return errors.Is(err, host.ErrNotExist) || errors.Is(err, conversation.ErrCorrupt) || errors.Is(err, conversation.ErrConflict)
 }
