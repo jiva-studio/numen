@@ -4,7 +4,7 @@
  * A swipe sideways goes to the next view. Create note in an empty vault is emitted as `new-note`.
  */
 import { ScreenSwitch } from '@numen/mobile-ui'
-import { ChatsView, type ChatTarget } from '@/features/agent-chat'
+import { ChatsView, type ChatListRow, type ChatTarget } from '@/features/agent-chat'
 import type { SearchScope } from '@/entities/file'
 import { VIEWS } from '../../model/screens'
 import NotesView from '../NotesView/NotesView.vue'
@@ -26,7 +26,8 @@ const emit = defineEmits<{
   'search-scope': [scope: SearchScope]
   'search-scroll': [offset: number]
   'new-chat': []
-  'chat-settings': []
+  'chat-options': []
+  'chat-menu': [row: ChatListRow]
 }>()
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -78,7 +79,8 @@ function onOpenChat(id: string): void {
         @open="onOpenChat"
         @target="emit('open-target', $event)"
         @new-chat="emit('new-chat')"
-        @settings="emit('chat-settings')"
+        @options="emit('chat-options')"
+        @menu="emit('chat-menu', $event)"
       />
     </template>
   </ScreenSwitch>

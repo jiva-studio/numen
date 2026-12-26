@@ -10,7 +10,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function mountChat(scrollTop: number) {
+async function mountChat(scrollTop?: number) {
   let tell: ResizeObserverCallback = () => undefined
   vi.stubGlobal(
     'ResizeObserver',
@@ -47,11 +47,16 @@ async function mountChat(scrollTop: number) {
     await flushPromises()
   }
   await setHeight(height)
-  element.scrollTop = scrollTop
+  if (scrollTop !== undefined) element.scrollTop = scrollTop
   return { element, space, setHeight }
 }
 
 describe('a chat at its end', () => {
+  it('opens there', async () => {
+    const { element } = await mountChat()
+    expect(element.scrollTop).toBe(element.scrollHeight)
+  })
+
   it('stays there when the message field grows', async () => {
     const { element, space } = await mountChat(700)
     space.value = 220
@@ -77,10 +82,13 @@ describe('a chat read above its end', () => {
 
 describe('a chat opened at a message', () => {
   it('keeps the selected row in view while the visible area or earlier messages change', async () => {
-    vi.stubGlobal('ResizeObserver', class {
-      observe = (): void => undefined
-      disconnect = (): void => undefined
-    })
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = (): void => undefined
+        disconnect = (): void => undefined
+      },
+    )
     const target = shallowRef<ChatTarget>()
     const turns = shallowRef(['first', 'second'])
     const foot = ref(80)
@@ -92,11 +100,15 @@ describe('a chat opened at a message', () => {
           getTarget: () => target.value,
           getTurns: () => turns.value.map((messageId) => ({ messageId })),
           getHeaderHeight: () => 60,
-          getRow: (id) => scroller.value?.querySelector<HTMLElement>(`[data-id="${id}"]`) ?? undefined,
+          getRow: (id) =>
+            scroller.value?.querySelector<HTMLElement>(`[data-id="${id}"]`) ?? undefined,
         })
-        return () => h('div', { ref: scroller }, turns.value.map((id) =>
-          h('article', { key: id, 'data-id': id, tabindex: -1 }),
-        ))
+        return () =>
+          h(
+            'div',
+            { ref: scroller },
+            turns.value.map((id) => h('article', { key: id, 'data-id': id, tabindex: -1 })),
+          )
       }),
       { attachTo: document.body },
     )
@@ -105,11 +117,11 @@ describe('a chat opened at a message', () => {
       const first = chat.get('[data-id="first"]').element as HTMLElement
       const second = chat.get('[data-id="second"]').element as HTMLElement
       vi.spyOn(scroller, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 400))
-      vi.spyOn(first, 'getBoundingClientRect').mockImplementation(() =>
-        new DOMRect(0, start - scroller.scrollTop, 300, 100),
+      vi.spyOn(first, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, start - scroller.scrollTop, 300, 100),
       )
-      vi.spyOn(second, 'getBoundingClientRect').mockImplementation(() =>
-        new DOMRect(0, start + 100 - scroller.scrollTop, 300, 100),
+      vi.spyOn(second, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, start + 100 - scroller.scrollTop, 300, 100),
       )
       target.value = { kind: 'chat', chatId: 'draft', messageId: 'first' }
       await flushPromises()
@@ -131,7 +143,9 @@ describe('a chat opened at a message', () => {
       target.value = undefined
       await flushPromises()
       const getTop = () => Array.from(scroller.children).indexOf(first) * 100 - scroller.scrollTop
-      vi.spyOn(first, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, getTop(), 300, 100))
+      vi.spyOn(first, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, getTop(), 300, 100),
+      )
       scroller.scrollTop = 125
       const offset = getTop()
       turns.value = ['oldest', ...turns.value.slice(0, -1)]

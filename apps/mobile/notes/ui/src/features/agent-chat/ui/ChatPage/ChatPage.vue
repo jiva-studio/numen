@@ -4,19 +4,17 @@
  * latest last. While the agent answers in this chat, its reply grows under the turns with the step it runs now. A tap
  * on Undo is emitted as `undo` with the run of the reply. The turns end above the foot of the screen, which is
  * `footHeight` pixels high.
+ * Scrolled near an end of the turns with more of the chat past it, the page emits `earlier` or `later`.
  */
-import { useTemplateRef } from 'vue'
+import { shallowRef, useTemplateRef, watch } from 'vue'
 import { Spinner, useWholeViewport } from '@numen/ui'
 import type { ChatPageProps } from './ChatPage.types'
-import { WORDS } from '../../words'
+import { useEdgeLoading } from '../../model/useEdgeLoading'
 import { useEndScroll } from '../../model/useEndScroll'
 import ChatTurn from '../ChatTurn/ChatTurn.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(
-  defineProps<ChatPageProps>(),
-  { live: null, footHeight: 0 },
-)
+const props = withDefaults(defineProps<ChatPageProps>(), { live: null, footHeight: 0 })
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
@@ -31,14 +29,37 @@ const emit = defineEmits<{
 const turns = useTemplateRef<HTMLElement>('turns')
 const { viewport: headerSize } = useWholeViewport(useTemplateRef<HTMLElement>('header'))
 
+// The message the chat was opened at is held in view until the person touches the turns.
+const isTouched = shallowRef(false)
 useEndScroll(turns, () => props.footHeight, {
-  getTarget: () => props.target,
+  getTarget: () => (isTouched.value ? undefined : props.target),
   getTurns: () => props.chat.turns,
   getHeaderHeight: () => headerSize.value.height,
   getRow: (id) => turns.value?.querySelector<HTMLElement>(`[data-message-id="${id}"]`) ?? undefined,
 })
 
+const { check: onScroll } = useEdgeLoading(turns, {
+  start: {
+    getKey: () => (props.hasEarlier ? props.chat.turns.at(0)?.messageId : undefined),
+    load: () => emit('earlier'),
+  },
+  end: {
+    getKey: () => (props.hasLater ? props.chat.turns.at(-1)?.messageId : undefined),
+    load: () => emit('later'),
+  },
+})
+
+/* --------------------------------- Hooks ---------------------------------- */
+watch(
+  () => props.target,
+  () => (isTouched.value = false),
+)
+
 /* -------------------------------- Handlers -------------------------------- */
+function onTouch(): void {
+  isTouched.value = true
+}
+
 function onOpen(path: string): void {
   emit('open', path)
 }
@@ -53,15 +74,21 @@ function onUndo(run: string | undefined): void {
     <div ref="header" class="chat-page__head">
       <h1 class="chat-page__title">{{ chat.title }}</h1>
     </div>
-    <div ref="turns" class="chat-page__turns" :style="{ '--foot': `${footHeight}px` }">
-      <button v-if="hasEarlier" class="chat-page__earlier" type="button" @click="emit('earlier')">
-        {{ WORDS.earlier }}
-      </button>
+    <div
+      ref="turns"
+      class="chat-page__turns"
+      :style="{ '--foot': `${footHeight}px` }"
+      @scroll.passive="onScroll"
+      @pointerdown="onTouch"
+      @wheel.passive="onTouch"
+    >
       <ChatTurn
         v-for="(turn, at) in chat.turns"
         :key="turn.messageId ?? at"
         :data-message-id="turn.messageId"
-        :aria-current="target?.messageId && target.messageId === turn.messageId ? 'true' : undefined"
+        :aria-current="
+          target?.messageId && target.messageId === turn.messageId ? 'true' : undefined
+        "
         tabindex="-1"
         :turn="turn"
         :files="files"
@@ -69,9 +96,6 @@ function onUndo(run: string | undefined): void {
         @follow-chat="emit('follow-chat', $event)"
         @undo="onUndo(turn.run)"
       />
-      <button v-if="hasLater" class="chat-page__earlier" type="button" @click="emit('later')">
-        {{ WORDS.later }}
-      </button>
       <p v-if="live?.isRunning" class="chat-page__step">
         <Spinner />
         <span>{{ live.step }}</span>
@@ -113,15 +137,6 @@ function onUndo(run: string | undefined): void {
   font-weight: var(--numen-weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.chat-page__earlier {
-  border: 0;
-  background: none;
-  color: var(--numen-ink);
-  font: inherit;
-  pointer-events: auto;
-  cursor: pointer;
 }
 
 .chat-page__turns {

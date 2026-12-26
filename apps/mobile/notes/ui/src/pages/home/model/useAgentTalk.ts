@@ -1,4 +1,4 @@
-import { computed, onMounted, watch, type Ref } from 'vue'
+import { computed, onMounted, shallowReactive, watch, type Ref } from 'vue'
 import { browserClock, reportFailure, runInBackground } from '@numen/ui'
 import { asFailure, asValue } from '@numen/result'
 import type { Timer } from '@numen/mobile-ui'
@@ -14,6 +14,7 @@ import {
   type AgentScreenContext,
   type Chat,
   type ChatHistoryApi,
+  type ChatListRow,
   type ChatTarget,
 } from '@/features/agent-chat'
 import type { NavigationStack } from '@/shared/model/navigationStack'
@@ -67,7 +68,12 @@ export function useAgentTalk(options: AgentTalkOptions) {
   const { archive } = talk
   if (archive && history) useChatUpdates(options, archive, history)
   const navigation = createChatNavigation(options, talk)
+  /** The sheets over the list of chats: whether its options are open, and the chat whose menu is. */
+  const sheets = shallowReactive<{ isOptionsOpen: boolean; row?: ChatListRow | undefined }>({
+    isOptionsOpen: false,
+  })
   const list = computed(() => ({
+    sheets,
     rows: archive
       ? getChatRows(archive.catalogue.page.value?.chats ?? [], archive.catalogue.order.value.sort)
       : talk.chats.value,
@@ -137,7 +143,8 @@ function useChatUpdates(
   watch(
     () => options.stack.top.value?.kind,
     (kind, previous) => {
-      if (previous === 'chat' && kind !== 'chat') runInBackground(archive.catalogue.load(), reportFailure)
+      if (previous === 'chat' && kind !== 'chat')
+        runInBackground(archive.catalogue.load(), reportFailure)
     },
   )
 }
@@ -152,9 +159,11 @@ function createChatNavigation(
       if (page?.kind !== 'chat' || talk.chats.value.some((chat) => chat.id === page.id)) return
       const target = page.target ?? { chatId: page.id }
       runInBackground(
-        archive.readTarget(target, () => options.stack.top.value === page).then((result) => {
-          if (!result.ok && options.stack.top.value === page) options.onError(result.error)
-        }),
+        archive
+          .readTarget(target, () => options.stack.top.value === page)
+          .then((result) => {
+            if (!result.ok && options.stack.top.value === page) options.onError(result.error)
+          }),
         reportFailure,
       )
     })
@@ -171,12 +180,17 @@ function createChatNavigation(
     },
     read: (target, isCurrent) => {
       const local = talk.chats.value.find((chat) => chat.id === target.chatId)
-      if (local && !target.messageId && (!archive || local.turns.length === 0 ||
-        talk.live.value?.chatId === target.chatId)) {
+      if (
+        local &&
+        !target.messageId &&
+        (!archive || local.turns.length === 0 || talk.live.value?.chatId === target.chatId)
+      ) {
         return Promise.resolve(asValue(undefined))
       }
-      return archive?.readTarget(target, isCurrent) ??
+      return (
+        archive?.readTarget(target, isCurrent) ??
         Promise.resolve(asFailure(CHAT_WORDS.chatUnavailable))
+      )
     },
   })
 

@@ -46,7 +46,11 @@ function useMessageFocus(
   )
 }
 
-function getVisibleRow(element: HTMLElement, focus: MessageFocus, ids: ReadonlySet<string | undefined>) {
+function getVisibleRow(
+  element: HTMLElement,
+  focus: MessageFocus,
+  ids: ReadonlySet<string | undefined>,
+) {
   const top = measureRect(element).top + focus.getHeaderHeight()
   for (const turn of focus.getTurns()) {
     if (!turn.messageId || !ids.has(turn.messageId)) continue
@@ -72,7 +76,7 @@ function preservePosition(scroller: Readonly<Ref<HTMLElement | null>>, focus: Me
 }
 
 /**
- * Keeps a scroller that is at its end there when the space under its content changes, and when the scroller gets lower,
+ * Opens a scroller at its end, unless it opens at a message, and keeps one that is at its end there when the space under its content changes, and when the scroller gets lower,
  * as it does over the keyboard of a phone that makes the page smaller.
  */
 export function useEndScroll(
@@ -85,6 +89,14 @@ export function useEndScroll(
     useMessageFocus(scroller, getSpace, () => viewport.value.height, focus)
     preservePosition(scroller, focus)
   }
+
+  watch(
+    scroller,
+    (element) => {
+      if (element && !focus?.getTarget()?.messageId) element.scrollTop = element.scrollHeight
+    },
+    { flush: 'post' },
+  )
 
   watch([getSpace, () => viewport.value.height], async ([, height], [, previousHeight]) => {
     if (focus?.getTarget()?.messageId) return
