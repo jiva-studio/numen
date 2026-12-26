@@ -131,20 +131,4 @@ describe('a turn of a chat', () => {
     await turn.get('button').trigger('click')
     expect(turn.emitted('undo')).toHaveLength(1)
   })
-
-  it('lists the notes the agent grouped, each opening its note', async () => {
-    const turn = mount(ChatTurn, {
-      props: {
-        turn: {
-          isMine: false,
-          text: 'One topic.',
-          groups: [{ name: 'Plans', paths: ['Seeds.md'] }],
-        },
-        files: FILES,
-      },
-    })
-    expect(turn.get('.chat-turn__name').text()).toBe('Plans')
-    await turn.get('.list-row').trigger('click')
-    expect(turn.emitted('open')).toEqual([['Seeds.md']])
-  })
 })

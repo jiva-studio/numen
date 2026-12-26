@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
  * One turn of a chat: the person's message in a bubble, or the agent's reply as Markdown. A reply that did
- * something lists the notes it changed; a reply that groups notes lists each group under its name. Undo is under a
- * reply while its changes can be undone, after the line that says how an undo of it went.
+ * something lists the notes it changed. Undo is under a reply while its changes can be undone, after the line that
+ * says how an undo of it went.
  */
 import { computed } from 'vue'
 import { Prose } from '@numen/ui'
-import { ListRow, MessageBubble, ReplyText } from '@numen/mobile-ui'
+import { MessageBubble, ReplyText } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
 import { getActionButtons } from '../../lib/actionButtons'
 import { getNoteName, getReplyActions, getReplyChanges, type ChatTurn } from '../../lib/chat'
@@ -72,21 +72,6 @@ function getTitle(path: string): string {
       :links="links"
       @follow="onFollow"
     />
-    <section
-      v-for="group in turn.groups ?? []"
-      :key="group.name"
-      class="chat-turn__group"
-      :aria-label="group.name"
-    >
-      <h3 class="chat-turn__name">{{ group.name }}</h3>
-      <ListRow
-        v-for="path in group.paths"
-        :key="path"
-        :title="getTitle(path)"
-        :absent-label="WORDS.absent"
-        @open="onOpen(path)"
-      />
-    </section>
   </ReplyText>
 </template>
 
@@ -94,19 +79,5 @@ function getTitle(path: string): string {
 .chat-turn__prose {
   min-inline-size: 0;
   overflow-wrap: anywhere;
-}
-
-.chat-turn__group {
-  display: flex;
-  flex-direction: column;
-}
-
-.chat-turn__name {
-  margin: 0.5rem 0 0.25rem;
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-  font-weight: var(--numen-weight-semibold);
-  letter-spacing: var(--numen-caps-tracking);
-  text-transform: uppercase;
 }
 </style>

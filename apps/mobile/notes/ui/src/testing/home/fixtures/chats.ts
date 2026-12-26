@@ -1,4 +1,4 @@
-/** Three chats with the agent about the notebook, and an agent that answers from a few made-up rules with two models. */
+/** Two chats with the agent about the notebook, and an agent that answers from a few made-up rules with two models. */
 import { asValue } from '@numen/result'
 import type { Agent, Chat, ChatHistoryApi } from '@/features/agent-chat'
 import { createChatsArchive } from './chatsArchive'
@@ -6,23 +6,6 @@ import { createChatsArchive } from './chatsArchive'
 type Reply = Extract<Awaited<ReturnType<Agent['ask']>>, { ok: true }>['value']
 
 const CHECKLIST = 'Projects/Launch checklist.md'
-
-const TOPICS: NonNullable<Reply['groups']> = [
-  {
-    name: 'Atlas',
-    paths: [
-      'Projects/Atlas.md',
-      'Projects/Offline sync design.md',
-      'Projects/Atlas decisions.md',
-      'Meetings/Atlas weekly 12 Jan.md',
-    ],
-  },
-  {
-    name: 'Reading',
-    paths: ['Reading/The Design of Everyday Things.md', 'Reading/Thinking in Systems.md'],
-  },
-  { name: 'Lisbon', paths: ['Travel/Lisbon in April.md', 'Ideas/Learn Portuguese.md'] },
-]
 
 const SYNC = [
   'You settled it in the Atlas weekly on 12 January: the newest edit of a field wins, and both versions stay in the history. From your notes:',
@@ -129,15 +112,6 @@ export const CHATS: readonly Chat[] = [
     ],
   },
   {
-    id: 'topics',
-    title: 'Group notes by topic',
-    when: '3 days ago',
-    turns: [
-      { isMine: true, text: 'Group my notes from this month by topic' },
-      { isMine: false, text: 'Your notes fall into three topics.', groups: TOPICS },
-    ],
-  },
-  {
     id: 'dinner',
     title: 'A quick vegetarian dinner',
     when: 'Last week',
@@ -159,7 +133,7 @@ const MOCKUPS = {
 }
 
 /**
- * Does what a request to add or change starts with, groups notes when asked to, and otherwise talks about the sync of
+ * Does what a request to add or change starts with, and otherwise talks about the sync of
  * Atlas. Each answer first shows the search it runs.
  */
 export const agent: Agent & { readonly createChatHistory: () => ChatHistoryApi } = {
@@ -207,7 +181,5 @@ function answer(text: string): Reply {
   if (/^(add|create|link|move|rename|delete|put)\b/i.test(text)) {
     return /mockup|anna/i.test(text) ? addRun(MOCKUPS) : { text: 'Done' }
   }
-  if (/group|sort|topic/i.test(text))
-    return { text: 'Your notes fall into three topics.', groups: TOPICS }
   return { text: SYNC }
 }
