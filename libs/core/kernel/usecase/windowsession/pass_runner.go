@@ -142,8 +142,6 @@ func (r *PassRunner) startIndexing(
 	return started, running.Wait
 }
 
-// awaitUnwatched reports the first folder left without a watch after the vault was opened, and has
-// the window read the vault again.
 func (r *PassRunner) awaitUnwatched(ctx context.Context, v domain.Vault, unwatched <-chan error) {
 	select {
 	case <-ctx.Done():

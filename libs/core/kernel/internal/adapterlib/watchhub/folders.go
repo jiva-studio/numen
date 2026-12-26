@@ -43,13 +43,10 @@ func createWatchError(dir string, err error) error {
 	return fmt.Errorf("watch %s: %w", dir, err)
 }
 
-// isUnwatchable reports a folder there is nothing to watch in: it has gone, or it cannot be read.
 func isUnwatchable(err error) bool {
 	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || errors.Is(err, fs.ErrPermission)
 }
 
-// watchFolders places a watch of p on dir and on each folder under it. It returns why dir has none; a
-// folder under it that gets none is reported to the followers, and the watches placed before it stay.
 func (h *Hub) watchFolders(p *osWatch, dir string) error {
 	return filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -75,7 +72,6 @@ func (h *Hub) watchFolders(p *osWatch, dir string) error {
 	})
 }
 
-// retryUnwatched tries the folders left without a watch again, for whoever follows the tree anew.
 func (h *Hub) retryUnwatched(p *osWatch) {
 	if p.takeFailure() == nil {
 		return
@@ -85,7 +81,6 @@ func (h *Hub) retryUnwatched(p *osWatch) {
 	}
 }
 
-// watchCreated watches the folder an event of a followed tree says was made or moved in.
 func (h *Hub) watchCreated(p *osWatch, event notify.EventInfo) {
 	if !h.isPerFolder || !p.isRecursive || event.Event() != notify.Create {
 		return

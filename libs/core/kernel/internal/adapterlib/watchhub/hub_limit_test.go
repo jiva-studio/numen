@@ -19,8 +19,6 @@ func (e created) Event() notify.Event { return notify.Create }
 func (e created) Path() string        { return e.path }
 func (e created) Sys() any            { return nil }
 
-// newPerFolderHub returns a hub that places a watch on each folder of a tree, over a system refusing
-// the folders named in refusals.
 func newPerFolderHub(t *testing.T, refusals map[string]error) (*Hub, *fakeSystem) {
 	t.Helper()
 	system := newFakeSystem(t)

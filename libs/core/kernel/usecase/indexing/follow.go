@@ -59,11 +59,10 @@ func (u Follow) Begin(ctx context.Context, v domain.Vault) (*Watch, error) {
 
 // Watch is a vault being watched, whose events are not being acted on yet.
 type Watch struct {
-	follow   Follow
-	vault    domain.Vault
-	changes  <-chan []string
-	lostChan <-chan struct{}
-	// unwatched yields why folders of the vault are not watched.
+	follow    Follow
+	vault     domain.Vault
+	changes   <-chan []string
+	lostChan  <-chan struct{}
 	unwatched <-chan error
 	failed    []string
 }

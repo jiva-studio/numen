@@ -9,8 +9,6 @@ import (
 	"github.com/rjeczalik/notify"
 )
 
-// waitForFolder returns once a folder is reported as made or moved in at path, past the events of
-// whatever had that path before.
 func waitForFolder(t *testing.T, c chan notify.EventInfo, path string) {
 	t.Helper()
 	deadline := time.After(5 * time.Second)
@@ -62,7 +60,7 @@ func makeFolder(t *testing.T, c chan notify.EventInfo, dir string) {
 	waitForFolder(t, c, dir)
 }
 
-func TestAFolderMadeAgainUnderTheSameNameIsWatched(t *testing.T) {
+func TestARecreatedFolderIsWatched(t *testing.T) {
 	root, c := followRoot(t)
 	rivers := filepath.Join(root, "rivers")
 	makeFolder(t, c, rivers)
@@ -76,7 +74,7 @@ func TestAFolderMadeAgainUnderTheSameNameIsWatched(t *testing.T) {
 	writeNote(t, c, filepath.Join(rivers, "Don.md"))
 }
 
-func TestARenamedFolderIsReportedUnderItsNewName(t *testing.T) {
+func TestARenamedFolderReportsItsNewPath(t *testing.T) {
 	root, c := followRoot(t)
 	rivers, streams := filepath.Join(root, "rivers"), filepath.Join(root, "streams")
 	makeFolder(t, c, rivers)

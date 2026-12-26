@@ -25,8 +25,7 @@ type inotifySystem struct {
 	mu       sync.Mutex
 	instance *inotify
 	stopped  map[chan<- notify.EventInfo]chan struct{}
-	// errs takes the refusals of the system to take a watch or an instance back, met outside a call.
-	errs errsink.Sink
+	errs     errsink.Sink
 }
 
 // inotify is one instance of the system and the watches placed in it.
@@ -56,7 +55,6 @@ type delivery struct {
 	event   notify.EventInfo
 }
 
-// newSystem returns the watches of the operating system, and whether a tree needs one on each folder.
 func newSystem() (system, bool) {
 	return &inotifySystem{stopped: make(map[chan<- notify.EventInfo]chan struct{})}, true
 }
@@ -76,7 +74,7 @@ func (s *inotifySystem) Watch(path string, c chan<- notify.EventInfo, _ ...notif
 	}
 	wd, err := unix.InotifyAddWatch(s.instance.fd, path, inotifyMask)
 	if err != nil {
-		s.closeUnused()
+		s.closeIdleInstance()
 		return err
 	}
 	key := uint32(wd & math.MaxInt32)
@@ -110,11 +108,10 @@ func (s *inotifySystem) Stop(c chan<- notify.EventInfo) {
 			s.remove(s.instance, wd)
 		}
 	}
-	s.closeUnused()
+	s.closeIdleInstance()
 }
 
-// closeUnused gives the instance back to the system when nothing is watched.
-func (s *inotifySystem) closeUnused() {
+func (s *inotifySystem) closeIdleInstance() {
 	if len(s.instance.watches) == 0 {
 		if err := s.instance.file.Close(); err != nil {
 			s.errs.Report(err)
@@ -123,8 +120,6 @@ func (s *inotifySystem) closeUnused() {
 	}
 }
 
-// remove takes a watch away. The system has already taken away the watch of a folder that has gone,
-// and answers EINVAL for it.
 func (s *inotifySystem) remove(instance *inotify, wd uint32) {
 	if _, err := unix.InotifyRmWatch(instance.fd, wd); err != nil && !errors.Is(err, unix.EINVAL) {
 		s.errs.Report(err)
@@ -132,7 +127,6 @@ func (s *inotifySystem) remove(instance *inotify, wd uint32) {
 	delete(instance.watches, wd)
 }
 
-// read delivers the events of one instance until it is closed.
 func (s *inotifySystem) read(instance *inotify) {
 	buffer := make([]byte, 64*(unix.SizeofInotifyEvent+unix.NAME_MAX+1))
 	for {
@@ -176,7 +170,7 @@ func (s *inotifySystem) getDeliveries(instance *inotify, wd uint32, mask uint32,
 	}
 	if mask&unix.IN_IGNORED != 0 {
 		delete(instance.watches, wd)
-		s.closeUnused()
+		s.closeIdleInstance()
 		return nil
 	}
 	kind, isReported := getEventKind(mask)
@@ -196,7 +190,7 @@ func (s *inotifySystem) getDeliveries(instance *inotify, wd uint32, mask uint32,
 				s.remove(instance, other)
 			}
 		}
-		s.closeUnused()
+		s.closeIdleInstance()
 	}
 	return out
 }

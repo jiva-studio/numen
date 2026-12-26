@@ -82,12 +82,11 @@ type Reporters struct {
 }
 
 // StartedPasses is the passes behind one vault. Publish makes the refresh of this run the one requests
-// use, and Retire ends it.
+// use, and Retire ends it. UnwatchedFolders yields why folders of a followed vault have no watch.
 type StartedPasses struct {
-	Read      ReadNotes
-	Run       func(ctx context.Context)
-	Unwatched error
-	// UnwatchedFolders yields why folders of a followed vault have no watch.
+	Read             ReadNotes
+	Run              func(ctx context.Context)
+	Unwatched        error
 	UnwatchedFolders <-chan error
 	Publish          func()
 	Retire           func()

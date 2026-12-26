@@ -9,12 +9,11 @@ import (
 )
 
 // StartedVault is the passes behind one vault. Publish makes the refresh of this run the one a saved note goes
-// through, and Retire ends that.
+// through, and Retire ends that. UnwatchedFolders yields why folders of a followed vault have no watch.
 type StartedVault struct {
-	Read      func(ctx context.Context, during func()) (vaultreading.ScanResult, error)
-	Run       func(ctx context.Context)
-	Unwatched error
-	// UnwatchedFolders yields why folders of a followed vault have no watch.
+	Read             func(ctx context.Context, during func()) (vaultreading.ScanResult, error)
+	Run              func(ctx context.Context)
+	Unwatched        error
 	UnwatchedFolders <-chan error
 	Publish          func()
 	Retire           func()

@@ -40,13 +40,11 @@ type EmbedResult struct {
 	IsBusy        bool
 }
 
-// VaultWatch is what a watch of a vault reports.
+// VaultWatch is what a watch of a vault reports: Changes yields the paths of sources that changed, folded, and is
+// closed when the watch stops; Lost signals that the vault has to be read again; Unwatched yields why folders of the
+// vault are not watched while the others are.
 type VaultWatch struct {
-	// Changes yields the paths of sources that changed, folded. It is closed when the watch stops.
-	Changes <-chan []string
-	// Lost signals that the vault has to be read again: more changed at once than could be reported, or
-	// something was removed whose contents cannot be queried.
-	Lost <-chan struct{}
-	// Unwatched yields why folders of the vault are not watched while the others are.
+	Changes   <-chan []string
+	Lost      <-chan struct{}
 	Unwatched <-chan error
 }

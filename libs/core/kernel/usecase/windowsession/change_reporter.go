@@ -67,7 +67,6 @@ func (r *ChangeReporter) newChangeReporter(
 	}
 }
 
-// reportReload has the window read the vault and its state again.
 func (r *ChangeReporter) reportReload() {
 	r.changes.Publish(window.Change{ShouldReload: true})
 }

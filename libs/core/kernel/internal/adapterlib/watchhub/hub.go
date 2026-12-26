@@ -77,8 +77,7 @@ type osWatch struct {
 	mu           sync.Mutex
 	followers    map[*follower]struct{}
 	latestNumber uint64
-	// failure is why folders of the tree have no watch, and nil while all have one.
-	failure error
+	failure      error
 }
 
 // overflow is the event of a system whose queue was full and dropped events.
@@ -88,7 +87,6 @@ func (overflow) Event() notify.Event { return 0 }
 func (overflow) Path() string        { return "" }
 func (overflow) Sys() any            { return nil }
 
-// reportFailure tells the followers the first reason a folder of the tree has no watch.
 func (p *osWatch) reportFailure(why error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -125,7 +123,7 @@ func (p *osWatch) forward(
 		case <-quit:
 			return
 		case event := <-raw:
-			// A folder that arrived is watched before its followers hear of it.
+			// A folder that arrived is watched before its followers receive the event.
 			prepare(event)
 			p.send(event)
 		}
@@ -269,7 +267,6 @@ func (h *Hub) getInnerWatches(dir string, isRecursive bool) (string, bool, []*os
 	return dir, isRecursive, inner
 }
 
-// start places the watches of p. Its events wait until run.
 func (h *Hub) start(p *osWatch) error {
 	p.raw = make(chan notify.EventInfo, handover)
 	p.quit = make(chan struct{})
@@ -297,7 +294,6 @@ func (h *Hub) watch(p *osWatch) error {
 	return nil
 }
 
-// run forwards the events of p to its followers.
 func (h *Hub) run(p *osWatch) {
 	prepare := func(event notify.EventInfo) { h.watchCreated(p, event) }
 	go p.forward(p.raw, p.quit, p.forwarded, prepare)
