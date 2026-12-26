@@ -105,18 +105,12 @@ func (q *Search) readResults(ctx context.Context, vault int64, expression string
 		return nil, err
 	}
 	if len(files) < len(query.Kinds) {
-		var hasPlugins bool
-		if err := q.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sources WHERE vault_id = ? AND path >= '/plugin/' AND path < '/plugin0')`, vault).Scan(&hasPlugins); err != nil {
+		passages, err := q.queryPluginPassages(ctx, vault, readKinds)
+		if err != nil {
 			return nil, err
 		}
-		if hasPlugins {
-			passages, err := readKinds([]domain.SourceKind{domain.KindPlugin}, -1)
-			if err != nil {
-				return nil, err
-			}
-			found = append(found, passages...)
-			slices.SortStableFunc(found, func(a, b rankedResult) int { return cmp.Compare(b.score, a.score) })
-		}
+		found = append(found, passages...)
+		slices.SortStableFunc(found, func(a, b rankedResult) int { return cmp.Compare(b.score, a.score) })
 	}
 	out := source.NewCandidates[domain.SearchResult](query.Limit, query.Kinds)
 	for _, one := range found {
@@ -125,6 +119,14 @@ func (q *Search) readResults(ctx context.Context, vault int64, expression string
 		}
 	}
 	return out.GetItems(), nil
+}
+
+func (q *Search) queryPluginPassages(ctx context.Context, vault int64, readKinds func([]domain.SourceKind, int) ([]rankedResult, error)) ([]rankedResult, error) {
+	var hasPlugins bool
+	if err := q.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sources WHERE vault_id = ? AND path >= '/plugin/' AND path < '/plugin0')`, vault).Scan(&hasPlugins); err != nil || !hasPlugins {
+		return nil, err
+	}
+	return readKinds([]domain.SourceKind{domain.KindPlugin}, -1)
 }
 
 // rankedResult is a search result with the negated bm25 it is ordered by.
