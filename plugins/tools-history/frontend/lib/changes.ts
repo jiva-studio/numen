@@ -77,7 +77,7 @@ export const groupChanges = (
       key: `run:${change.run}`,
       run: change.run,
       rows: started,
-      isUndone: change.isRunUndone,
+      isUndone: change.isUndone,
     })
   }
   return items

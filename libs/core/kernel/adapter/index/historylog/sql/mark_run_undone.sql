@@ -1,1 +1,1 @@
-UPDATE history SET is_run_undone = 1 WHERE vault_id = ? AND run = ? AND id <= ?;
+UPDATE history SET is_undone = 1 WHERE vault_id = ? AND run = ? AND id <= ?;

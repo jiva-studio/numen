@@ -11,7 +11,7 @@ interface Entry {
   readonly kind?: string
   readonly pathBefore?: string
   readonly age?: number
-  readonly isRunUndone?: boolean
+  readonly isUndone?: boolean
 }
 
 function createHistory(entries: readonly Entry[]) {
@@ -71,7 +71,7 @@ describe('the changes of a run', () => {
 
 describe('the runs of a chat read again', () => {
   it('offers no undo of a run the history holds as undone', async () => {
-    const { history } = createHistory([{ run: 'run-tidy', path: 'Seeds.md', isRunUndone: true }])
+    const { history } = createHistory([{ run: 'run-tidy', path: 'Seeds.md', isUndone: true }])
     const api = createRunApi(history)
 
     const replies = await api.readRunReplies('garden', ['run-tidy'], STARTED_AT)

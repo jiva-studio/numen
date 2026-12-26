@@ -156,7 +156,7 @@ func scan(s scanner) (history.EntryID, history.Entry, error) {
 		kind  string
 		nanos int64
 	)
-	if err := s.Scan(&id, &kind, &e.Path, &e.PathBefore, &e.HashBefore, &e.HashAfter, &e.Caller, &e.Run, &nanos, &e.IsRunUndone); err != nil {
+	if err := s.Scan(&id, &kind, &e.Path, &e.PathBefore, &e.HashBefore, &e.HashAfter, &e.Caller, &e.Run, &nanos, &e.IsUndone); err != nil {
 		return 0, history.Entry{}, err
 	}
 	e.ID = id

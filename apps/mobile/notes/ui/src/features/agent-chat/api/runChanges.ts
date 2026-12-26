@@ -93,7 +93,7 @@ async function readRunReplies(
     const written = entries.value.filter((entry) => entry.run === run)
     const changes = getChanges(written)
     // An undo marks every change the run had by then: an unmarked newest change was written after it.
-    const undo = written[0]?.isRunUndone ? { isOffered: false, note: WORDS.undone } : undefined
+    const undo = written[0]?.isUndone ? { isOffered: false, note: WORDS.undone } : undefined
     if (changes.length > 0) replies.set(run, { changes, run, ...(undo ? { undo } : {}) })
   }
   return replies

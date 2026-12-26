@@ -212,7 +212,7 @@ func TestListChangesMarksTheChangesOfAnUndoneRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, change := range answer.Msg.GetChanges() {
-		if got, want := change.GetIsRunUndone(), change.GetRun() == run; got != want {
+		if got, want := change.GetIsUndone(), change.GetRun() == run; got != want {
 			t.Errorf("the change of run %q is marked undone: %v, want %v", change.GetRun(), got, want)
 		}
 	}
