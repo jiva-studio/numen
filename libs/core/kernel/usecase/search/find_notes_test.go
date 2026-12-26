@@ -4,7 +4,11 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
+	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -66,4 +70,44 @@ func TestABlankTextQueryFindsNothingAndSearchesNothing(t *testing.T) {
 			t.Errorf("query %q found %+v, %v, want nothing", query, got, err)
 		}
 	}
+}
+
+type unreachableReader struct{}
+
+func (unreachableReader) ReadPluginSource(context.Context, domain.Vault, string, string) (source.PluginText, error) {
+	return source.PluginText{}, errors.New("connection refused")
+}
+
+func TestNamesLeaveOutAPluginNameWhenItsOwnerCannotAnswer(t *testing.T) {
+	find := search.NewFindNames(nameIndex{
+		{Path: "/plugin/example/texts/group/group", Title: "Wolves", FileHash: "current"},
+		{Path: "Wolves.md", Title: "Wolves"},
+	}, &kindsOf{}, func() sourceport.PluginReader { return unreachableReader{} })
+	got, err := find.Execute(t.Context(), domain.Vault{ID: "v"}, "wolves", 5)
+	if err != nil || len(got.Matches) != 1 || got.Matches[0].Path != "Wolves.md" {
+		t.Errorf("found %+v, %v", got.Matches, err)
+	}
+}
+
+type hangingReader struct{}
+
+func (hangingReader) ReadPluginSource(ctx context.Context, _ domain.Vault, _, _ string) (source.PluginText, error) {
+	<-ctx.Done()
+	return source.PluginText{}, ctx.Err()
+}
+
+func TestNamesDoNotWaitForAHangingOwnerPastOneTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		find := search.NewFindNames(nameIndex{
+			{Path: "/plugin/example/texts/one/one", Title: "Wolves", FileHash: "current"},
+			{Path: "/plugin/example/texts/two/two", Title: "Wolves", FileHash: "current"},
+			{Path: "Wolves.md", Title: "Wolves"},
+		}, &kindsOf{}, func() sourceport.PluginReader { return hangingReader{} })
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		got, err := find.Execute(ctx, domain.Vault{ID: "v"}, "wolves", 5)
+		if err != nil || len(got.Matches) != 1 || ctx.Err() != nil {
+			t.Errorf("found %+v, %v, %v", got.Matches, err, ctx.Err())
+		}
+	})
 }

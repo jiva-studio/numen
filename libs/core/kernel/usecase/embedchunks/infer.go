@@ -1,9 +1,11 @@
 package embedchunks
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"golang.org/x/sync/errgroup"
 
@@ -18,6 +20,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
+
+// pluginReadTimeout bounds one read of a plugin source; it is the longest a plugin may take to start.
+const pluginReadTimeout = 30 * time.Second
 
 // completedBatch is one batch whose vectors are ready to be stored.
 type completedBatch struct {
@@ -152,6 +157,7 @@ type extractor struct {
 	from         string
 	text         string
 	isIndexed    bool
+	unanswered   map[string]bool
 }
 
 func (e *extractor) readChunkSource(ctx context.Context, chunk domain.SearchResult) (string, bool, error) {
@@ -164,7 +170,8 @@ func (e *extractor) readChunkSource(ctx context.Context, chunk domain.SearchResu
 	e.hash = chunk.FileHash
 	read, err := e.readSource(ctx, chunk)
 	switch {
-	case errors.Is(err, source.ErrPluginSourceUnavailable), edit.IsNoNote(err), errors.Is(err, edit.ErrNotExist), errors.Is(err, textdomain.ErrNoText):
+	case err != nil && chunk.Kind == domain.KindPlugin && ctx.Err() == nil,
+		edit.IsNoNote(err), errors.Is(err, edit.ErrNotExist), errors.Is(err, textdomain.ErrNoText):
 		return "", false, nil
 	case err != nil:
 		return "", false, fmt.Errorf("read %s: %w", path, err)
@@ -198,7 +205,19 @@ func (e *extractor) readPlugin(ctx context.Context, chunk domain.SearchResult) (
 	if reader == nil {
 		return "", source.ErrPluginSourceUnavailable
 	}
-	text, err := reader.ReadPluginSource(ctx, e.vault, chunk.Path, chunk.FileHash)
+	key, _ := source.ParsePluginPath(chunk.Path)
+	if e.unanswered[key.Owner] {
+		return "", cmp.Or(ctx.Err(), source.ErrPluginSourceUnavailable)
+	}
+	reads, cancel := context.WithTimeout(ctx, pluginReadTimeout)
+	defer cancel()
+	text, err := reader.ReadPluginSource(reads, e.vault, chunk.Path, chunk.FileHash)
+	if err != nil && !errors.Is(err, source.ErrPluginSourceUnavailable) && ctx.Err() == nil {
+		if e.unanswered == nil {
+			e.unanswered = make(map[string]bool)
+		}
+		e.unanswered[key.Owner] = true
+	}
 	return text.Text, err
 }
 
