@@ -1,7 +1,7 @@
 /** What did not work, told in a toast near the top of the phone, above every page and sheet. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
-import { getButton, openNote, openView } from '@/testing/home'
+import { getButton, openNote, openView, writeInNote } from '@/testing/home'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
 const meta: Meta = { title: 'Phone/Home screen/Failures', ...PHONE_STORY }
@@ -23,8 +23,7 @@ export const ANoteNotSaved: Story = {
   play: async ({ canvasElement }) => {
     await openNote(canvasElement)
     await userEvent.click(getButton(canvasElement, 'Edit'))
-    const markdown = within(canvasElement).getByRole('textbox', { name: 'Markdown of the note' })
-    await userEvent.type(markdown, '{Enter}Read again.')
+    writeInNote(canvasElement, 'Read again.')
     await userEvent.click(getButton(canvasElement, 'Done'))
     await expectToast(canvasElement, 'Note not saved', 'It was changed outside Numen')
   },

@@ -1,7 +1,7 @@
 /**
  * What the application opens, with the native half and the core's side of the wire stood in for.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { ComponentPublicInstance } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -11,6 +11,8 @@ import { CapacitorException } from '@capacitor/core'
 import { START_WORDS } from '@/features/app-start'
 import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
+import { NOTES_PLUGIN } from '@/testing/home/fixtures/pluginFiles'
+import { editNote, readDrawnText } from '@/testing/noteEditor'
 import { COMPUTE_CONNECTION, SEARCH_PLUGIN } from '@/shared/testing/searchCore'
 import {
   VAULTS_FOLDER,
@@ -19,6 +21,7 @@ import {
   stubVaultsFetch,
 } from '@/shared/testing/vaultsCore'
 import App from './App.vue'
+import type * as StartPhonePlugins from './plugins/startPhonePlugins'
 
 const plugin = vi.hoisted(() => {
   const listeners = new Set<{ event: string; listener: (payload: object) => void }>()
@@ -55,6 +58,16 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
   ...(await importOriginal<typeof Capacitor>()),
   registerPlugin: () => plugin,
 }))
+
+// The bundler of the test serves the files of the plugins, which the page package serves on a phone.
+vi.mock('./plugins/startPhonePlugins', async (importOriginal) => {
+  const { startPhonePlugins } = await importOriginal<typeof StartPhonePlugins>()
+  const { PLUGIN_FILES } = await import('@/testing/home/fixtures/pluginFiles')
+  return {
+    startPhonePlugins: (...[phone, ids]: Parameters<typeof startPhonePlugins>) =>
+      startPhonePlugins(phone, ids, PLUGIN_FILES),
+  }
+})
 
 const reported = vi.hoisted((): unknown[] => [])
 
@@ -182,6 +195,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   document.body.innerHTML = ''
   for (const style of document.head.querySelectorAll('style[id^="numen-theme"]')) style.remove()
   expect(reported.splice(0)).toEqual([])
@@ -234,6 +248,7 @@ describe('App startup and page wiring', () => {
   })
 
   it('opens a note chosen from the list and keeps what the person writes', async () => {
+    vi.stubEnv('VITE_NUMEN_PLUGINS', JSON.stringify([NOTES_PLUGIN]))
     const bodies: Record<string, string> = { 'Cooking.md': 'salt', 'Bread.md': 'flour' }
     const core = answerWith({
       GetOpeningNote: { note: { path: 'Cooking.md' } },
@@ -245,23 +260,23 @@ describe('App startup and page wiring', () => {
       },
     })
     const app = mount(App, { attachTo: document.body })
+    onTestFinished(() => app.unmount())
     await flushPromises()
 
     await tap(app, '[data-testid="note-list"] [data-testid="file-row"][data-path="Cooking.md"]')
     expect(app.get('[data-testid="note-page"]').attributes('data-path')).toBe('Cooking.md')
-    expect(app.get('[data-testid="note-page"]').text()).toContain('salt')
+    await vi.waitFor(() => expect(readDrawnText(app)).toContain('salt'))
     expect(app.getComponent(PlexTab).props('path')).toBe('Cooking.md')
     expect(app.getComponent(HomeScreen).props('plexPath')).toBe('Cooking.md')
+    expect(app.findAll(`[data-plugin-id="${NOTES_PLUGIN}"]`)).toHaveLength(1)
 
-    await tap(app, '[data-testid="edit"]')
-    await app.get('[data-testid="editor"]').setValue('pepper')
+    await editNote(app, 'pepper')
     await tap(app, '[data-testid="edit"]')
 
     expect(core.getBodies('WriteNote')).toMatchObject([{ path: 'Cooking.md', body: 'pepper' }])
-    expect(app.get('[data-testid="note-page"]').text()).toContain('pepper')
+    expect(readDrawnText(app)).toContain('pepper')
     await tap(app, '[data-testid="back"]')
     expect(app.get('section[aria-label="Views"]').attributes('inert')).toBeUndefined()
-    app.unmount()
   })
 
   it('marks a file that is not downloaded', async () => {

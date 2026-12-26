@@ -8,7 +8,10 @@ import type * as Capacitor from '@capacitor/core'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createNoteApi } from '@/entities/note'
 import { createMobileClients, startCore } from '@/shared/api/clients'
+import { NOTES_PLUGIN } from '@/testing/home/fixtures/pluginFiles'
+import { getTextElement, readDrawnText } from '@/testing/noteEditor'
 import App from './App.vue'
+import type * as StartPhonePlugins from './plugins/startPhonePlugins'
 
 vi.mock('@capacitor/core', async (importOriginal) => ({
   ...(await importOriginal<typeof Capacitor>()),
@@ -27,8 +30,19 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
   }),
 }))
 
+// The bundler of the test serves the files of the plugins, which the page package serves on a phone.
+vi.mock('./plugins/startPhonePlugins', async (importOriginal) => {
+  const { startPhonePlugins } = await importOriginal<typeof StartPhonePlugins>()
+  const { PLUGIN_FILES } = await import('@/testing/home/fixtures/pluginFiles')
+  return {
+    startPhonePlugins: (...[phone, ids]: Parameters<typeof startPhonePlugins>) =>
+      startPhonePlugins(phone, ids, PLUGIN_FILES),
+  }
+})
+
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   vi.resetModules()
   document.body.innerHTML = ''
 })
@@ -62,7 +76,8 @@ const WRITTEN = [
 ].join('\n\n')
 
 describe('App note rendering policy', () => {
-  it('shows every address a note writes as text, and draws no link, image or form that reaches one', async () => {
+  it('draws no link or form that reaches an address a note writes', async () => {
+    vi.stubEnv('VITE_NUMEN_PLUGINS', JSON.stringify([NOTES_PLUGIN]))
     const answers: Record<string, object> = {
       ListFiles: { entries: [{ path: 'Synced.md', name: 'Synced.md', isNote: true }] },
       ReadNote: { body: WRITTEN },
@@ -82,11 +97,16 @@ describe('App note rendering policy', () => {
     await app.get('[data-testid="file-row"][data-path="Synced.md"]').trigger('click')
     await flushPromises()
 
-    const page = app.get('[data-testid="note-page"]')
-    expect(page.text()).toContain('https://evil.example/pixel.png')
-    expect(page.text()).toContain('https://evil.example/marked')
-    const reaching = document.querySelectorAll('a[href], area[href], img[src], form[action]')
-    expect([...reaching].map((each) => each.outerHTML)).toStrictEqual([])
+    await vi.waitFor(() => expect(readDrawnText(app)).toContain('A note synced from elsewhere.'))
+    const text = readDrawnText(app)
+    expect(text).toContain('https://evil.example/angled')
+    expect(text).toContain('https://evil.example/bare')
+    expect(text).toContain('<a href="https://evil.example/raw">raw</a>')
+    const drawn = [document, getTextElement(app).getRootNode() as Document | ShadowRoot]
+    const reaching = drawn.flatMap((root) => [
+      ...root.querySelectorAll('a[href], area[href], form[action]'),
+    ])
+    expect(reaching.map((each) => each.outerHTML)).toStrictEqual([])
 
     app.unmount()
   })

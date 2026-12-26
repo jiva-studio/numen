@@ -11,6 +11,14 @@ import { createNoteApi } from '@/entities/note'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createNoteCore } from '@/shared/testing/noteCore'
 import { agent, createStoryPhone } from '@/testing/home'
+import {
+  composeLine,
+  editNote,
+  isNoteEditable,
+  readMarkdown,
+  sendComposition,
+  startNoteEditor,
+} from '@/testing/noteEditor'
 import HomeScreen from './HomeScreen.vue'
 
 const LIST = 'Shopping list.md'
@@ -21,6 +29,8 @@ const REFUSED = '---\nmilk, eggs\n'
 const ANSWER = '.home-foot [role="status"]'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
+
+const plugins = await startNoteEditor()
 
 const linking: typeof agent = {
   ...agent,
@@ -49,6 +59,7 @@ async function openList() {
       identity: phone.identity,
       watchVault: core.watch,
       agent: linking,
+      plugins,
       device: {
         timer: NO_TIMER,
         keyboard: { getInset: () => 0, watch: () => () => undefined },
@@ -68,13 +79,6 @@ type Home = Awaited<ReturnType<typeof openList>>['home']
 async function tap(home: Home, selector: string): Promise<void> {
   await home.get(selector).trigger('click')
   await flushPromises()
-}
-
-const getField = (home: Home) => home.get<HTMLTextAreaElement>('[data-testid="editor"]')
-
-async function edit(home: Home, text: string): Promise<void> {
-  if (!home.find('[data-testid="editor"]').exists()) await tap(home, '[data-testid="edit"]')
-  await getField(home).setValue(text)
 }
 
 async function ask(home: Home): Promise<void> {
@@ -119,7 +123,7 @@ describe('leaving a note', () => {
   it.each(LEAVING)('saves its edits when the person $way', async ({ leave }) => {
     const { core, home } = await openList()
     await ask(home)
-    await edit(home, EDITED)
+    await editNote(home, EDITED)
 
     await leave(home)
 
@@ -140,7 +144,7 @@ describe('leaving a note', () => {
 
   it('shows the views once the edits are saved', async () => {
     const { home } = await openList()
-    await edit(home, EDITED)
+    await editNote(home, EDITED)
     expect(isPageOpen(home)).toBe(true)
 
     await goBack(home)
@@ -153,13 +157,13 @@ describe('leaving a note', () => {
     async ({ leave }) => {
       const { core, home } = await openList()
       await ask(home)
-      await edit(home, REFUSED)
+      await editNote(home, REFUSED)
 
       await leave(home)
 
       expect(isPageOpen(home)).toBe(true)
       expect(getOpenPath(home)).toBe(LIST)
-      expect(getField(home).element.value).toBe(REFUSED)
+      expect(readMarkdown(home)).toBe(REFUSED)
       expect(document.querySelector('[role="alert"]')?.textContent).toContain('Note not saved')
       expect(core.getText(LIST)).toBe(TEXTS[LIST])
     },
@@ -167,7 +171,7 @@ describe('leaving a note', () => {
 
   it('writes the edits once and opens the last requested note after several taps', async () => {
     const { core, home } = await openList()
-    await edit(home, EDITED)
+    await editNote(home, EDITED)
     core.writeGate.close()
     await goBack(home)
     await goBack(home)
@@ -184,11 +188,11 @@ describe('leaving a note', () => {
 
   it('saves what is typed while the edits are being written', async () => {
     const { core, home } = await openList()
-    await edit(home, EDITED)
+    await editNote(home, EDITED)
     core.writeGate.close()
     await goBack(home)
 
-    await edit(home, `${EDITED}tea\n`)
+    await editNote(home, `${EDITED}tea\n`)
     core.writeGate.open()
     await flushPromises()
 
@@ -198,11 +202,11 @@ describe('leaving a note', () => {
 
   it('goes back once the text can be saved', async () => {
     const { core, home } = await openList()
-    await edit(home, REFUSED)
+    await editNote(home, REFUSED)
     await goBack(home)
     expect(isPageOpen(home)).toBe(true)
 
-    await edit(home, EDITED)
+    await editNote(home, EDITED)
     await goBack(home)
 
     expect(isPageOpen(home)).toBe(false)
@@ -211,7 +215,7 @@ describe('leaving a note', () => {
 
   it('makes a note removed elsewhere again with the edits of the person', async () => {
     const { core, home } = await openList()
-    await edit(home, EDITED)
+    await editNote(home, EDITED)
     core.removeNote(LIST)
     await flushPromises()
 
@@ -223,7 +227,7 @@ describe('leaving a note', () => {
 
   it('writes nothing once the screen of the vault is gone, since the core shows another vault by then', async () => {
     const { core, home } = await openList()
-    await edit(home, EDITED)
+    await editNote(home, EDITED)
 
     home.unmount()
     await flushPromises()
@@ -235,7 +239,7 @@ describe('leaving a note', () => {
 describe('a save that runs while the screen of the vault is unmounted', () => {
   it('is not tried again after the core rejects it', async () => {
     const { core, home } = await openList()
-    await edit(home, EDITED)
+    await editNote(home, EDITED)
     core.writeGate.close()
     await goBack(home)
     core.changeNote(LIST, 'tea\n', false)
@@ -252,11 +256,11 @@ describe('a save that runs while the screen of the vault is unmounted', () => {
 describe('the app put away while a note is edited', () => {
   it('leaves the note open for more typing, which is saved too', async () => {
     const { core, home } = await openList()
-    await edit(home, EDITED)
+    await editNote(home, EDITED)
     await hideApp()
-    expect(getField(home).element.value).toBe(EDITED)
+    expect(readMarkdown(home)).toBe(EDITED)
 
-    await edit(home, `${EDITED}tea\n`)
+    await editNote(home, `${EDITED}tea\n`)
     await hideApp()
 
     expect(core.getText(LIST)).toBe(`${EDITED}tea\n`)
@@ -264,39 +268,54 @@ describe('the app put away while a note is edited', () => {
 
   it('saves the word the keyboard still composes', async () => {
     const { core, home } = await openList()
-    await edit(home, 'milk')
-    const field = getField(home).element
-    field.dispatchEvent(new CompositionEvent('compositionstart'))
-    field.value = 'milk, eggs'
-    field.dispatchEvent(new InputEvent('input', { isComposing: true }))
+    await editNote(home, 'milk')
+    await sendComposition(home, 'compositionstart')
+    await composeLine(home, 0, 'milk, eggs')
 
     await hideApp()
 
     expect(core.getText(LIST)).toBe('milk, eggs\n')
   })
+
+  it('saves the composed word and the line another device added during it, and shows both after it', async () => {
+    const { core, home } = await openList()
+    await tap(home, '[data-testid="edit"]')
+    await sendComposition(home, 'compositionstart')
+    await composeLine(home, 0, 'milk, eg')
+    core.changeNote(LIST, 'milk\nbread\ntea\n')
+    await flushPromises()
+    expect(readMarkdown(home)).toBe('milk, eg\nbread\n')
+    await composeLine(home, 0, 'milk, eggs')
+
+    await hideApp()
+
+    expect(core.getText(LIST)).toBe('milk, eggs\nbread\ntea\n')
+    await sendComposition(home, 'compositionend')
+    await vi.waitFor(() => expect(readMarkdown(home)).toBe('milk, eggs\nbread\ntea\n'))
+  })
 })
 
 describe('a change from elsewhere while the note is edited', () => {
-  it('is shown in the field with the edits, and Done saves both', async () => {
+  it('is shown in the note with the edits, and Done saves both', async () => {
     const { core, home } = await openList()
-    await edit(home, EDITED)
+    await editNote(home, EDITED)
 
     core.changeNote(LIST, 'milk\nbread\ntea\n')
     await flushPromises()
 
-    expect(getField(home).element.value).toBe('milk, eggs\nbread\ntea\n')
+    expect(readMarkdown(home)).toBe('milk, eggs\nbread\ntea\n')
     await tap(home, '[data-testid="edit"]')
     expect(core.getText(LIST)).toBe('milk, eggs\nbread\ntea\n')
-    expect(home.find('[data-testid="editor"]').exists()).toBe(false)
+    expect(isNoteEditable(home)).toBe(false)
   })
 
   it('shows both texts of a line both changed', async () => {
     const { core, home } = await openList()
-    await edit(home, EDITED)
+    await editNote(home, EDITED)
 
     core.changeNote(LIST, 'oat milk\nbread\n')
     await flushPromises()
 
-    expect(getField(home).element.value).toBe('milk, eggs\noat milk\nbread\n')
+    expect(readMarkdown(home)).toBe('milk, eggs\noat milk\nbread\n')
   })
 })

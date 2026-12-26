@@ -5,7 +5,7 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { HEARD, getButton, openView } from '@/testing/home'
+import { HEARD, getButton, getNoteText, openView } from '@/testing/home'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
 const meta: Meta = { title: 'Phone/Home screen/Listing', ...PHONE_STORY }
@@ -20,7 +20,7 @@ export const ADictation: Story = {
     await openView(canvasElement, 'Notes')
     await userEvent.click(canvas.getAllByRole('button', { name: /^Launch checklist/ })[0])
     await waitFor(() =>
-      expect(canvas.getByRole('heading', { name: 'Launch checklist', level: 1 })).toBeVisible(),
+      expect(within(getNoteText(canvasElement)).getByText('Launch checklist')).toBeVisible(),
     )
     await userEvent.click(getButton(canvasElement, 'Ask Numen'))
     await userEvent.click(getButton(canvasElement, 'Start dictation'))

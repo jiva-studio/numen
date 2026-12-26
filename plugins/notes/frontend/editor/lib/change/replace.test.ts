@@ -88,11 +88,20 @@ describe('the caret', () => {
     ])
   })
 
-  it('stops at the last line when the text lost the one it was on', () => {
+  it('stops at the end of the text when the text lost the line it was on', () => {
     expect(replaceIn(DOC, caret(DOC, 4, 2), 'one\ntwo').ranges).toEqual([
       [
-        [2, 2],
-        [2, 2],
+        [2, 3],
+        [2, 3],
+      ],
+    ])
+  })
+
+  it('goes with its line when a line is added above it', () => {
+    expect(replaceIn(DOC, caret(DOC, 3, 4), 'zero\none\ntwo\nthree\nfour').ranges).toEqual([
+      [
+        [4, 4],
+        [4, 4],
       ],
     ])
   })

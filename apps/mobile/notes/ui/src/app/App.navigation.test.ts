@@ -18,6 +18,7 @@ import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { agent, createStoryPhone } from '@/testing/home'
 import { tap, tapTestId } from '@/testing/settings/appScreen'
 import { createSettingsPhone, type PhoneSetup } from '@/testing/settings/phone'
+import { editNote, followNoteLink, readDrawnText, startNoteEditor } from '@/testing/noteEditor'
 import { createStoryUsage } from '@/testing/usage'
 
 const android = vi.hoisted(() => {
@@ -48,6 +49,8 @@ const BOOK = 'Reading/The Design of Everyday Things.md'
 const SYNC_DESIGN = 'Projects/Offline sync design.md'
 const DECISIONS = 'Projects/Atlas decisions.md'
 
+const plugins = await startNoteEditor()
+
 const mounted: VueWrapper[] = []
 
 async function startPhone({ setup = {}, home = {} }: { setup?: PhoneSetup; home?: object } = {}) {
@@ -67,6 +70,7 @@ async function startPhone({ setup = {}, home = {} }: { setup?: PhoneSetup; home?
     identity: phone.identity,
     watchVault: phone.watch,
     agent,
+    plugins,
     device: {
       timer: NO_TIMER,
       keyboard: { getInset: () => 0, watch: () => () => undefined },
@@ -115,13 +119,6 @@ async function openNote(app: VueWrapper, path: string): Promise<void> {
   await click(app, `[data-testid="note-list"] [data-testid="file-row"][data-path="${path}"]`)
 }
 
-async function followLink(app: VueWrapper, title: string): Promise<void> {
-  const link = app.findAll('[data-testid="note-page"] button').find((one) => one.text() === title)
-  if (!link) throw new Error(`no link ${title}`)
-  await link.trigger('click')
-  await flushPromises()
-}
-
 beforeEach(() => {
   android.plugin.moveToBackground.mockClear()
 })
@@ -159,15 +156,13 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
   it('leads through the notes a person followed, then home', async () => {
     const { app } = await startPhone()
     await openNote(app, 'Work.md')
-    await followLink(app, 'Atlas')
-    await followLink(app, 'Offline sync design')
+    await followNoteLink(app, 'Atlas')
+    await followNoteLink(app, 'Offline sync design')
     expect(getScreen(app)).toBe(SYNC_DESIGN)
 
     await goBack()
     expect(getScreen(app)).toBe('Projects/Atlas.md')
-    expect(app.get('[data-testid="note-page"]').text()).toContain(
-      'leads design; Marco owns the tile server',
-    )
+    expect(readDrawnText(app)).toContain('leads design; Marco owns the tile server')
     await goBack()
     expect(getScreen(app)).toBe('Work.md')
     await goBack()
@@ -314,9 +309,8 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
   it('saves the edits of the note it leaves', async () => {
     const { app, phone } = await startPhone()
     await openNote(app, BOOK)
-    await followLink(app, 'Offline sync design')
-    await click(app, '[data-testid="edit"]')
-    await app.get('[data-testid="editor"]').setValue('One edit wins.')
+    await followNoteLink(app, 'Offline sync design')
+    await editNote(app, 'One edit wins.')
 
     await goBack()
 

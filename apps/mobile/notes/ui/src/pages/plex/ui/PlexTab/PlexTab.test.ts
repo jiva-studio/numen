@@ -7,7 +7,13 @@ import PlexTab from './PlexTab.vue'
 
 const PLEX_KIND: AnyTabKind = {
   kind: 'plex',
-  pane: defineComponent({ setup: () => () => h('div') }),
+  pane: defineComponent({ setup: () => () => h('div', { 'data-plex': '' }) }),
+  open: (path) => ({ path }),
+}
+
+const NOTE_KIND: AnyTabKind = {
+  kind: 'note',
+  pane: defineComponent({ setup: () => () => h('div', { 'data-note': '' }) }),
   open: (path) => ({ path }),
 }
 
@@ -31,6 +37,23 @@ describe('PlexTab', () => {
 
     expect(tab.get('[data-testid="plex-empty"]').text()).toContain('the graph is broken')
     expect(tab.emitted('plugin-failed')).toBeUndefined()
+  })
+
+  it('shows no plex while the only kind is the one that draws a note', () => {
+    const tab = mountTab([NOTE_KIND])
+
+    expect(tab.find('[data-note]').exists()).toBe(false)
+    expect(tab.get('[data-testid="plex-empty"]').text()).toContain('the graph is broken')
+  })
+
+  it.each([
+    ['before', [NOTE_KIND, PLEX_KIND]],
+    ['after', [PLEX_KIND, NOTE_KIND]],
+  ])('draws the plex when a plugin registers the kind of a note %s it', (_order, kinds) => {
+    const tab = mountTab(kinds)
+
+    expect(tab.find('[data-plex]').exists()).toBe(true)
+    expect(tab.find('[data-note]').exists()).toBe(false)
   })
 
   it('emits each failure of a plugin once the plex is drawn', async () => {

@@ -22,3 +22,6 @@ const createEmptyRects = (): DOMRectList => {
 
 Range.prototype.getBoundingClientRect = createEmptyRect
 Range.prototype.getClientRects = createEmptyRects
+
+// CodeMirror takes jsdom for Safari and reads the selection in a shadow root through this command, which jsdom has not.
+document.execCommand ??= () => false
