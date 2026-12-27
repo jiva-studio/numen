@@ -56,7 +56,7 @@ const mounted: VueWrapper[] = []
 
 async function startPhone({ setup = {}, home = {} }: { setup?: PhoneSetup; home?: object } = {}) {
   const phone = createStoryPhone()
-  const settings = await createSettingsPhone(setup)
+  const settings = createSettingsPhone(setup)
   const usage = createStoryUsage(() => ({ percent: 90, resetsAt: '2027-01-13T12:00:00Z' }))
   const props = {
     vault: phone.getVault(),

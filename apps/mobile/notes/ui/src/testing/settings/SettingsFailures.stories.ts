@@ -1,6 +1,7 @@
 /** An action of the settings that did not work, told in the toast of the phone over the page it was made on. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
 import { getButton } from '@/testing/home'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 import { PluginRefusal } from '@/shared/testing/pluginFetch'
@@ -61,7 +62,10 @@ export const SyncNotTurnedOn: Story = {
 
 /** A device that was not removed because another one was added meanwhile. */
 export const DeviceNotRemoved: Story = {
-  parameters: { trouble: { health: [] }, settings: { failingActions: ['revokeDevice'] } },
+  parameters: {
+    trouble: { health: [] },
+    settings: { identity: { revokeDevice: () => ({ error: WIRE_ERROR_CODE.REVOKE_RACED }) } },
+  },
   play: async ({ canvasElement }) => {
     await openSection(canvasElement, 'account')
     await act(canvasElement, /^MacBook Air/, 'Remove')
