@@ -1,13 +1,14 @@
 /** The health items of the plugins, read through the plugin health service of the core. */
 import { shallowRef } from 'vue'
-import { createHealthClient, createPluginHealthRpc, type Transport } from '@numen/core-client'
+import { createHealthWatchClient, type Transport } from '@numen/core-client'
 import { reportFailure, runInBackground } from '@numen/ui'
+import { createHealthClients } from '@/shared/api/clients'
 import { waitToFollowAgain } from '@/shared/api/followAgain'
 import type { HealthLine } from '../lib/line'
 
 /** The health items of every plugin over the transport of the core. */
 export const createPluginHealthApi = (transport: Transport) => {
-  const health = createHealthClient(createPluginHealthRpc(transport))
+  const health = createHealthWatchClient(createHealthClients(transport))
   const known = shallowRef<readonly HealthLine[]>([])
   let followers = 0
   let following = new AbortController()

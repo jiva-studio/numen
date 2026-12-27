@@ -92,12 +92,12 @@ func TestAFileTextCommandThePhoneCannotReadIsNotRun(t *testing.T) {
 	}
 }
 
-func TestATextCallWithoutTheTokenReachesTheCoreToBeRefused(t *testing.T) {
+func TestACommandWithoutTheTokenReachesTheCoreToBeRefused(t *testing.T) {
 	core := &coreBehindFilter{t: t, status: http.StatusUnauthorized}
 
-	answer := serveFileTextCall(t, core, newFilterRequest(t, numenv1connect.TextServiceCreateTextEditProcedure, "application/json", strings.NewReader(`{"path":"Scans/receipt.pdf"}`), false))
+	answer := serveFileTextCall(t, core, newFilterRequest(t, numenv1connect.CommandServiceRunPluginCommandProcedure, "application/json", strings.NewReader(`{"command":"sync.now"}`), false))
 
 	if answer.Code != http.StatusUnauthorized || core.calls != 1 {
-		t.Errorf("a text call without the token answered %d after %d calls of the core, want the refusal of the core", answer.Code, core.calls)
+		t.Errorf("a command without the token answered %d after %d calls of the core, want the refusal of the core", answer.Code, core.calls)
 	}
 }

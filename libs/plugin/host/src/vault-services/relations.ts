@@ -22,7 +22,16 @@ const toResult = <E>(error: E | null): Result<void, E> =>
  * through `resolveLinks`.
  */
 export const createRelations = (
-  notes: ReturnType<typeof createNoteRpc>,
+  notes: Pick<
+    ReturnType<typeof createNoteRpc>,
+    | 'getNoteConnection'
+    | 'saveNoteConnection'
+    | 'deleteNoteConnection'
+    | 'createNoteConnectionSide'
+    | 'deleteNoteConnectionSide'
+    | 'createRelatedNote'
+    | 'listBacklinks'
+  >,
   resolveLinks: (from: string, text: string, vault?: string) => Promise<readonly TextLink[]>,
 ): VaultRelations => ({
   roles: CONNECTION_ROLES,
