@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -78,41 +78,50 @@ func TestStartCountsEveryVaultAndThenCloses(t *testing.T) {
 }
 
 func TestStartBoundsConcurrencyToFour(t *testing.T) {
-	var vaults []domain.Vault
-	for _, id := range []domain.VaultID{"a", "b", "c", "d", "e"} {
-		vaults = append(vaults, domain.Vault{ID: id})
-	}
-	var inFlight atomic.Int32
-	var maxInFlight atomic.Int32
-	fourEntered := make(chan struct{})
-	release := make(chan struct{})
-	var closeOnce sync.Once
+	synctest.Test(t, func(t *testing.T) {
+		vaults := []domain.Vault{{ID: "a"}, {ID: "b"}, {ID: "c"}, {ID: "d"}, {ID: "e"}, {ID: "f"}}
+		var running atomic.Int32
+		release := make(chan struct{})
 
-	counted := vaultcount.Start(t.Context(), vaults, func(_ context.Context, v domain.Vault) string {
-		cur := inFlight.Add(1)
-		for {
-			prev := maxInFlight.Load()
-			if cur <= prev || maxInFlight.CompareAndSwap(prev, cur) {
-				break
-			}
+		counted := vaultcount.Start(t.Context(), vaults, func(context.Context, domain.Vault) int {
+			running.Add(1)
+			<-release
+			return 1
+		})
+		synctest.Wait()
+		if got := running.Load(); got != 4 {
+			t.Errorf("%d vaults are counted at once, want 4", got)
 		}
-		if cur == 4 {
-			closeOnce.Do(func() { close(fourEntered) })
+
+		close(release)
+		for range counted {
 		}
-		<-release
-		inFlight.Add(-1)
-		return string(v.ID)
+		if got := running.Load(); got != 6 {
+			t.Errorf("%d vaults were counted, want 6", got)
+		}
 	})
-	<-fourEntered
-	if got := inFlight.Load(); got != 4 {
-		t.Fatalf("inFlight when fourth worker entered = %d, want 4", got)
-	}
-	close(release)
-	for range counted {
-	}
-	if got := maxInFlight.Load(); got != 4 {
-		t.Fatalf("maxInFlight = %d, want 4", got)
-	}
+}
+
+func TestStartEndsAfterTheRunningCountsWhenTheContextEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		vaults := []domain.Vault{{ID: "a"}, {ID: "b"}, {ID: "c"}, {ID: "d"}, {ID: "e"}}
+		ctx, cancel := context.WithCancel(t.Context())
+		release := make(chan struct{})
+		counted := vaultcount.Start(ctx, vaults, func(context.Context, domain.Vault) int { <-release; return 1 })
+		ended := drain(counted)
+		synctest.Wait()
+
+		cancel()
+		synctest.Wait()
+		select {
+		case <-ended:
+			t.Error("the counting ended before the vaults that are being counted")
+		default:
+		}
+
+		close(release)
+		<-ended
+	})
 }
 
 func TestStartStopsWhenTheContextEnds(t *testing.T) {
@@ -167,6 +176,18 @@ func TestForwardCallsIdleWhileNothingArrives(t *testing.T) {
 	})
 	if err != nil || idles != 1 {
 		t.Errorf("idle ran %d times, ended with %v", idles, err)
+	}
+}
+
+func TestForwardStopsOnTheErrorOfIdle(t *testing.T) {
+	idle := make(chan time.Time, 1)
+	idle <- time.Time{}
+	errClosed := errors.New("the page is closed")
+
+	err := vaultcount.Forward(make(chan int), idle, func(int) error { return nil }, func() error { return errClosed })
+
+	if !errors.Is(err, errClosed) {
+		t.Errorf("the error is %v, want %v", err, errClosed)
 	}
 }
 
