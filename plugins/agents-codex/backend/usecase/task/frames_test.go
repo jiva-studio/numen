@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
@@ -19,10 +18,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/runs"
 )
 
-func TestConstantsAndFailureMessages(t *testing.T) {
-	if listLimit != 10*time.Second || maxLine != 4<<20 || maxSessions != 64 {
-		t.Fatalf("constants = (%v, %d, %d)", listLimit, maxLine, maxSessions)
-	}
+func TestTheFailureMessageIsTheErrorTheProgramWroteElseItsLastLine(t *testing.T) {
 	baseErr := errors.New("exit 1")
 	if got := getFailureMessage(baseErr, "  \n  "); got != "exit 1" {
 		t.Errorf("getFailureMessage empty output = %q, want exit 1", got)

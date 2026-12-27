@@ -256,7 +256,7 @@ func TestPoolCloseIdleConversations(t *testing.T) {
 	}
 	p.release(t.Context(), oldConv, true, false)
 
-	clk.advance(20 * time.Minute)
+	clk.advance(time.Minute)
 	freshConvLease, err := p.acquire(t.Context(), "fresh", newConversation)
 	freshConv := freshConvLease.entry
 	if err != nil {
@@ -268,8 +268,8 @@ func TestPoolCloseIdleConversations(t *testing.T) {
 	}
 	p.release(t.Context(), freshConv, true, false)
 
-	// Advance 15 minutes: oldConv is 35m idle (>=30m), freshConv is 15m idle (<30m).
-	clk.advance(15 * time.Minute)
+	// oldConv is idle for 30 minutes, freshConv for 29.
+	clk.advance(29 * time.Minute)
 	if err := p.closeIdleConversations(t.Context()); err != nil {
 		t.Fatalf("closeIdleConversations = %v", err)
 	}

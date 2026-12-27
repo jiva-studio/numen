@@ -116,16 +116,7 @@ func makeLineQueue(lines ...string) func() ([]byte, error) {
 	}
 }
 
-func TestProtocolConstantsAndProgramName(t *testing.T) {
-	if protocolVersion != 1 {
-		t.Fatalf("protocolVersion = %d, want 1", protocolVersion)
-	}
-	if methodNotFound != -32601 {
-		t.Fatalf("methodNotFound = %d, want -32601", methodNotFound)
-	}
-	if permissionRefused != -32000 {
-		t.Fatalf("permissionRefused = %d, want -32000", permissionRefused)
-	}
+func TestTheNameOfAProgramHasNoFolderAndNoExtension(t *testing.T) {
 	if got := getProgramName("/usr/local/bin/helper.exe"); got != "helper" {
 		t.Fatalf("getProgramName = %q, want helper", got)
 	}

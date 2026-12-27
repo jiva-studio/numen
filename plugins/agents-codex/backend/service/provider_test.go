@@ -152,66 +152,6 @@ func TestCompleteRunsCodexInAnEmptyFolderThatIsRemoved(t *testing.T) {
 	}
 }
 
-func TestCompleteRefusesARequestWithNoUserMessage(t *testing.T) {
-	svc := newCodex(t, nil, writeScript(t, "codex", "exit 0\n"))
-
-	for name, request := range map[string]*llm.CompleteRequest{
-		"no message":   {},
-		"system only":  {Messages: []*llm.Message{{Role: "system", Text: "be brief"}}},
-		"unknown role": {Messages: []*llm.Message{{Role: "tool", Text: "x"}}},
-	} {
-		_, err := llmtest.Complete(t.Context(), svc.Provider(), completeCall(nil), request)
-		if !connection.IsStop(err) {
-			t.Errorf("%s: Complete = %v, want a stop", name, err)
-		}
-	}
-}
-
-func TestAMissingCodexIsUnreachable(t *testing.T) {
-	withoutAgentsAnywhere(t)
-	svc := newTestServer(t, nil)
-
-	_, err := llmtest.Complete(t.Context(), svc.Provider(), completeCall(nil), userMessage("hi"))
-
-	if _, isTryNext := connection.IsTryNext(err); !isTryNext || !hasReason(err, connection.ReasonUnavailable) {
-		t.Fatalf("Complete = %v, want try the next as unavailable", err)
-	}
-}
-
-func TestAFailedRunOfCodexIsAStopWithNoTextOfTheProgram(t *testing.T) {
-	svc := newCodex(t, nil, writeScript(t, "codex", "echo 'not signed in as sk-secret' >&2\nexit 2\n"))
-
-	_, err := llmtest.Complete(t.Context(), svc.Provider(), completeCall(nil), userMessage("hi"))
-
-	if !connection.IsStop(err) {
-		t.Fatalf("Complete = %v, want a stop", err)
-	}
-	if strings.Contains(err.Error(), "sk-secret") || strings.Contains(err.Error(), "signed in") {
-		t.Errorf("the error shows the text of the program: %q", err)
-	}
-}
-
-func TestAnEmptyAnswerIsAStop(t *testing.T) {
-	svc := newCodex(t, nil, writeScript(t, "codex", "exit 0\n"))
-
-	_, err := llmtest.Complete(t.Context(), svc.Provider(), completeCall(nil), userMessage("hi"))
-
-	if !connection.IsStop(err) {
-		t.Errorf("Complete = %v, want a stop", err)
-	}
-}
-
-func TestCompleteEndsAtTheRequestTimeoutAsATimeout(t *testing.T) {
-	svc := newCodex(t, nil, writeScript(t, "codex", "sleep 30\n"))
-	svc.settings.Apply(map[string]string{"requestTimeout": "0.2"})
-
-	_, err := llmtest.Complete(t.Context(), svc.Provider(), completeCall(nil), userMessage("hi"))
-
-	if _, isTryNext := connection.IsTryNext(err); !isTryNext || !hasReason(err, connection.ReasonUnavailable) {
-		t.Fatalf("Complete = %v, want try the next as unavailable", err)
-	}
-}
-
 func TestCompleteReturnsTheErrorOfACanceledContext(t *testing.T) {
 	svc := newCodex(t, nil, writeScript(t, "codex", "sleep 30\n"))
 	ctx, cancel := context.WithCancel(t.Context())

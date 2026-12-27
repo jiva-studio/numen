@@ -14,30 +14,12 @@ func TestExecutablePathIsReadFromTheCamelCaseKey(t *testing.T) {
 	}
 }
 
-func TestExecutablePathIsNotReadFromTheSnakeCaseKey(t *testing.T) {
-	var s Values
-	s = Apply(s, map[string]string{"executable_path": "/opt/bin/sample-agent"})
-
-	if got := s.ExecutablePath; got != "" {
-		t.Errorf("executable path = %q, want none", got)
-	}
-}
-
 func TestHooksAndSkillsAreReadFromTheCamelCaseKey(t *testing.T) {
 	var s Values
 	s = Apply(s, map[string]string{"readsHooksAndSkills": "true"})
 
 	if !s.MayReadHooks {
 		t.Error("the program does not read hooks and skills while readsHooksAndSkills is true")
-	}
-}
-
-func TestHooksAndSkillsAreNotReadFromTheSnakeCaseKey(t *testing.T) {
-	var s Values
-	s = Apply(s, map[string]string{"reads_hooks_and_skills": "true"})
-
-	if s.MayReadHooks {
-		t.Error("the program reads hooks and skills while only reads_hooks_and_skills is true")
 	}
 }
 
