@@ -129,8 +129,9 @@ func newScene(t *testing.T, sessions *scriptedSessions, server *recordingServer,
 			GetTexts: func(id domain.VaultID) host.TextVersions {
 				return trackedVersions{TextVersions: texts.With(id), listings: listings}
 			},
-			Tasks:  queue,
-			Format: format,
+			Tasks:        queue,
+			Format:       format,
+			NotifyRunEnd: func(context.Context, domain.VaultID, string) {},
 		},
 		Sessions: sessions, Server: server, Report: func(string, error) {},
 	})

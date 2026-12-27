@@ -124,6 +124,22 @@ func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
 	return u.startPendingRuns(ctx)
 }
 
+// ExecuteAfterRun executes when the recording at the path still waits for a transcription of its own after a run of it
+// ended: the recording changed during that run.
+func (f *Follower) ExecuteAfterRun(ctx context.Context, id domain.VaultID, path string) error {
+	if !f.getVault(id).isWaiting(path) {
+		return nil
+	}
+	return f.Execute(ctx, id)
+}
+
+func (v *vaultRecordings) isWaiting(path string) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	_, isStarted := v.started[path]
+	return !isStarted && slices.Contains(slices.Collect(maps.Values(v.pending)), path)
+}
+
 func (v *vaultRecordings) load(ctx context.Context, vault Vault, from changes.Source) error {
 	if v.isLoaded {
 		return nil

@@ -91,12 +91,14 @@ type TextFormat interface {
 
 // Host is what the transcriptions work through: the files of the vaults, the plugin's folder in the store of each
 // vault, the text versions of each vault, the list of tasks, and the format of the selectors of the transcripts.
+// NotifyRunEnd is called in the goroutine of each run after another run can claim the recording, and Close waits for it.
 type Host struct {
-	Files     Files
-	GetFolder func(domain.VaultID) Folder
-	GetTexts  func(domain.VaultID) host.TextVersions
-	Tasks     Tasks
-	Format    TextFormat
+	Files        Files
+	GetFolder    func(domain.VaultID) Folder
+	GetTexts     func(domain.VaultID) host.TextVersions
+	Tasks        Tasks
+	Format       TextFormat
+	NotifyRunEnd func(ctx context.Context, vault domain.VaultID, path string)
 }
 
 // Deps are what the transcriptions need: the host, the sessions of this device, the Compute server, and where the
@@ -242,7 +244,7 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 	reportCtx, cancelReport := context.WithTimeout(ctx, taskReportTimeout)
 	defer cancelReport()
 	if err := t.deps.Host.Tasks.ReportTask(reportCtx, task); err != nil {
-		t.runs.release(taskID, false)
+		t.runs.cancelClaim(taskID)
 		// gomutants:disable-next-line RETURN_TRUE reason="every caller returns the error before it reads whether the run was started"
 		return false, err
 	}
@@ -252,7 +254,7 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 			options.retry()
 		}
 		t.endTask(runCtx, task, err)
-	})
+	}, func(endCtx context.Context) { t.deps.Host.NotifyRunEnd(endCtx, vault, path) })
 	return true, nil
 }
 
