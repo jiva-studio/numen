@@ -27,7 +27,7 @@ const (
 `
 )
 
-func TestARunWritesThePositionedTextAndPutsItsVersion(t *testing.T) {
+func TestARunWritesThePositionedTextAndRecordsItsVersion(t *testing.T) {
 	s := newScene(t)
 
 	res, err := s.run(t.Context(), Request{Vault: "Physics", Path: book, IsUserStarted: true})
