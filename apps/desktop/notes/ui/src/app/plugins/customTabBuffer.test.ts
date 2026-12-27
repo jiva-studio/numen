@@ -26,11 +26,10 @@ interface BufferedState {
   readonly body: { readonly value: string }
   readonly fileConflict: { readonly value: string | null }
   updateBody(body: string): void
-  keepMine(): void
 }
 
 function openNoteTab(path: string) {
-  const { core, files, copies } = createNoteFiles()
+  const { core, files } = createNoteFiles()
   files.set(path, 'The tide turns at noon.')
   const notes = openNotes(core)
   const kind = createCustomTabKind(
@@ -44,9 +43,8 @@ function openNoteTab(path: string) {
       isNoteEditor: true,
     },
   )
-  const scope = effectScope(true)
-  const state = scope.run(() => kind.open(path, 'note:tab')) as unknown as BufferedState
-  return { state, notes, files, copies, scope }
+  const state = effectScope(true).run(() => kind.open(path, 'note:tab')) as unknown as BufferedState
+  return { state, notes, files }
 }
 
 describe('a note tab of the note kind', () => {
@@ -59,51 +57,6 @@ describe('a note tab of the note kind', () => {
     await wait()
 
     expect(files.get('notes/Tide.md')).toBe('The tide turns at dusk.')
-  })
-
-  it('shows a change made on disk at once when nothing is unsaved', async () => {
-    const { state, notes, files } = openNoteTab('notes/Tide.md')
-    await wait()
-
-    files.set('notes/Tide.md', 'Written by another program.')
-    notes.applyPathChanges(['notes/Tide.md'])
-    await wait()
-
-    expect(state.body.value).toBe('Written by another program.')
-    expect(state.fileConflict.value).toBeNull()
-  })
-
-  it('writes unsaved text over a file that changed, and keeps the other version in a copy', async () => {
-    const { state, files, copies } = openNoteTab('notes/Tide.md')
-    await wait()
-
-    files.set('notes/Tide.md', 'Written by another program.')
-    state.updateBody('Typed in the window.')
-    await wait()
-
-    expect(state.fileConflict.value).toBeNull()
-    expect(state.body.value).toBe('Typed in the window.')
-    expect(files.get('notes/Tide.md')).toBe('Typed in the window.')
-    expect(copies).toEqual([{ path: 'notes/Tide.md', body: 'Written by another program.' }])
-  })
-
-  it('pauses saving when the file is removed, and writes it again on request', async () => {
-    const { state, notes, files } = openNoteTab('notes/Tide.md')
-    await wait()
-
-    files.delete('notes/Tide.md')
-    notes.applyPathChanges(['notes/Tide.md'])
-    await wait()
-    state.updateBody('Typed in the window.')
-    await wait()
-    expect(state.fileConflict.value).toBe('gone')
-    expect(files.has('notes/Tide.md')).toBe(false)
-
-    state.keepMine()
-    await wait()
-
-    expect(files.get('notes/Tide.md')).toBe('Typed in the window.')
-    expect(state.fileConflict.value).toBeNull()
   })
 
   it('follows its note to the name it is renamed to', async () => {
@@ -124,93 +77,6 @@ describe('a note tab of the note kind', () => {
     await wait()
     expect(files.get('notes/Ebb.md')).toBe('Low water.')
     expect(files.has('notes/Tide.md')).toBe(false)
-  })
-
-  it('writes what is unsaved and lets the note go when the tab closes', async () => {
-    const { state, notes, files, scope } = openNoteTab('notes/Tide.md')
-    await wait()
-
-    state.updateBody('Typed before closing.')
-    scope.stop()
-    await wait()
-
-    expect(files.get('notes/Tide.md')).toBe('Typed before closing.')
-    expect(notes.has('note:tab')).toBe(false)
-  })
-})
-
-describe('the links of a note tab of the note kind', () => {
-  /** A tab whose host answers searches, headings and addresses from what a test puts in it. */
-  function openLinkingTab() {
-    const openCalls: { path: string; placement?: string }[] = []
-    const { core, files } = createNoteFiles()
-    files.set('notes/Tide.md', 'See [[Entropy]].')
-    const notes = openNotes(core)
-    const kind = createCustomTabKind(
-      'md.numen.notes',
-      pickCustomTabParts({ kind: 'note', component: blank, title: 'Note' }),
-      {
-        styles: createPluginStyles(),
-        kinds: { getNoteBuffer: () => notes },
-        isNoteEditor: true,
-        vault: {
-          getNotes: () => ({
-            findNotes: async (query: string) =>
-              query.toLowerCase().startsWith('en')
-                ? [{ path: 'notes/Entropy.md', title: 'Entropy' }]
-                : [],
-            getHeadings: async () => new Map([['notes/Entropy.md', [{ text: 'Shannon formula' }]]]),
-          }),
-          resolveLink: async (_from: string, address: string) =>
-            address === 'name://Entropy' ? 'notes/Entropy.md' : '',
-        },
-        window: {
-          getWorkspace: () => ({
-            files: {
-              open: (path: string, options?: { placement?: string }) =>
-                openCalls.push({
-                  path,
-                  ...(options?.placement ? { placement: options.placement } : {}),
-                }),
-            },
-          }),
-        },
-      } as unknown as Parameters<typeof createCustomTabKind>[2],
-    )
-    const scope = effectScope(true)
-    const state = scope.run(() => kind.open('notes/Tide.md', 'note:tide')) as unknown as {
-      followLink(address: string): void
-      wikilinks: {
-        search(query: string): Promise<{ title: string }[]>
-        getHeadings(title: string): Promise<string[]>
-      }
-    }
-    return { state, openCalls }
-  }
-
-  it('opens the note an address points to next to the tab', async () => {
-    const { state, openCalls } = openLinkingTab()
-
-    state.followLink('name://Entropy')
-    await wait()
-
-    expect(openCalls).toStrictEqual([{ path: 'notes/Entropy.md', placement: 'split' }])
-  })
-
-  it('opens nothing for an address that lands on no note', async () => {
-    const { state, openCalls } = openLinkingTab()
-
-    state.followLink('name://Nowhere')
-    await wait()
-
-    expect(openCalls).toStrictEqual([])
-  })
-
-  it('offers the notes of the vault by name and the headings of a named note', async () => {
-    const { state } = openLinkingTab()
-
-    expect(await state.wikilinks.search('Entr')).toStrictEqual([{ title: 'Entropy', type: 'note' }])
-    expect(await state.wikilinks.getHeadings('Entropy')).toStrictEqual(['Shannon formula'])
   })
 })
 

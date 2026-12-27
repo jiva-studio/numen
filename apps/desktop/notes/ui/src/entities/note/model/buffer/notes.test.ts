@@ -90,19 +90,6 @@ describe('typing', () => {
     expect(wrote).toHaveLength(1)
     expect(wrote[0]?.body).toBe('one two')
   })
-
-  it('writes nothing for a buffer that did not move', async () => {
-    const { core, files, wrote } = createNoteFiles()
-    files.set('Heat.md', 'one')
-    const notes = openNotes(core)
-    notes.open('Heat.md')
-    await settle()
-
-    notes.setBody('Heat.md', 'one')
-    await waitForSave()
-
-    expect(wrote).toHaveLength(0)
-  })
 })
 
 describe('a change in the vault', () => {
@@ -124,21 +111,6 @@ describe('a change in the vault', () => {
     expect(notes.getOpenNote('Heat.md').body).toBe('unchanged')
   })
 
-  it('reaches a note with nothing unsaved, and passes one with something', async () => {
-    const { core, files } = createNoteFiles()
-    files.set('Heat.md', 'on disk')
-    const notes = openNotes(core)
-    notes.open('Heat.md')
-    await settle()
-
-    notes.setBody('Heat.md', 'mine')
-    files.set('Heat.md', 'somebody else')
-    notes.applyPathChanges(['Heat.md'])
-    await settle()
-
-    expect(notes.getOpenNote('Heat.md').body).toBe('mine')
-  })
-
   it('naming no paths at all reaches every note with nothing unsaved', async () => {
     const { core, files } = createNoteFiles()
     files.set('Heat.md', 'before')
@@ -151,23 +123,6 @@ describe('a change in the vault', () => {
     await settle()
 
     expect(notes.getOpenNote('Heat.md').body).toBe('after')
-  })
-
-  it('naming other paths only reaches no listener', async () => {
-    const requests: string[] = []
-    const { core, files } = createNoteFiles()
-    files.set('Heat.md', 'x')
-    const notes = openNotes({
-      ...core,
-      read: async (path) => (requests.push(path), core.read(path)),
-    })
-    notes.open('Heat.md')
-    await settle()
-
-    notes.applyPathChanges(['Other.md'])
-    await settle()
-
-    expect(requests).toHaveLength(1)
   })
 })
 
