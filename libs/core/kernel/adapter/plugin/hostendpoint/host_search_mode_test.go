@@ -9,20 +9,22 @@ import (
 )
 
 func TestHostSearchTextPassesTheLimitAndTheResultsPerSource(t *testing.T) {
-	search := &recordingSearch{}
-	client := newTextSearchClient(t, newSearchCallers(search), "token-a")
+	for _, limit := range []int32{300, 0} {
+		search := &recordingSearch{}
+		client := newTextSearchClient(t, newSearchCallers(search), "token-a")
 
-	_, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
-		Query: "heron reed", Limit: 300, ResultsPerSource: 10,
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(search.textQueries) != 1 {
-		t.Fatalf("the search ran %d times", len(search.textQueries))
-	}
-	got := search.textQueries[0]
-	if got.Query != "heron reed" || got.Limit != 300 || got.ResultsPerSource != 10 {
-		t.Errorf("the search received %+v, want the query, 300 results and 10 per file", got)
+		_, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
+			Query: "heron reed", Limit: limit, ResultsPerSource: 10,
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(search.textQueries) != 1 {
+			t.Fatalf("the search ran %d times", len(search.textQueries))
+		}
+		got := search.textQueries[0]
+		if got.Query != "heron reed" || got.Limit != int(limit) || got.ResultsPerSource != 10 {
+			t.Errorf("the search received %+v, want the query, the limit %d and 10 per file", got, limit)
+		}
 	}
 }

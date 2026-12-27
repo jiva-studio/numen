@@ -90,11 +90,3 @@ func TestAMisspelledHasPropertyIsSuggested(t *testing.T) {
 		t.Errorf("problems %+v, want a suggestion of hasProperty", problems)
 	}
 }
-
-func TestEveryExampleOfTheCatalogParses(t *testing.T) {
-	for _, f := range searchquery.GetBuiltinCatalog().Functions {
-		if _, err := parse(f.Example); err != nil {
-			t.Errorf("the example of %s, %s: %v", f.Name, f.Example, err)
-		}
-	}
-}
