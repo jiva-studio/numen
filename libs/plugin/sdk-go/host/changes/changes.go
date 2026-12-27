@@ -34,8 +34,9 @@ type Source struct {
 type Apply func(ctx context.Context, batch []host.FileChange) error
 
 // Review rebuilds the plugin's state from the vault as it is: the feed cannot continue from the
-// cursor, because the plugin has none yet, the index was built anew or the cursor is older than the
-// removals the feed keeps. The changes made during a review come in the next batches.
+// cursor, because the plugin has none yet, the index was built anew or the events include
+// file.removed and the cursor is older than the removals the feed keeps. The changes made during a
+// review come in the next batches.
 type Review func(ctx context.Context) error
 
 // Follow reads the changes of the events after the cursor of the source up to the end of the feed.

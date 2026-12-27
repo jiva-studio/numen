@@ -130,7 +130,7 @@ func (v *Vault) ResetFeed() {
 }
 
 // TrimRemovals drops every removal from the feed, as the host does with removals six months old: a
-// cursor before the last of them resets.
+// query for removals from a cursor before the last of them resets.
 func (v *Vault) TrimRemovals() {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
@@ -157,7 +157,8 @@ func (v *Vault) ListFileChanges(ctx context.Context, q host.FileChangeQuery) (ho
 		limit = fileChangePageSize
 	}
 	head := v.feed.getCursor()
-	if q.Since.FeedID != head.FeedID || (q.Since.Seq > 0 && q.Since.Seq < v.feed.trimmed) {
+	isTrimmed := q.Since.Seq > 0 && q.Since.Seq < v.feed.trimmed && slices.Contains(q.Events, host.EventFileRemoved)
+	if q.Since.FeedID != head.FeedID || isTrimmed {
 		return host.FileChangePage{Next: head, IsReset: true}, nil
 	}
 	changes := v.feed.listChanges(q.Since.Seq, q.Events)

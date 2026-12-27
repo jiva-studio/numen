@@ -111,6 +111,24 @@ func TestTheStartOfTheFeedListsTheFilesAfterTrimmedRemovals(t *testing.T) {
 	}
 }
 
+func TestAQueryWithoutRemovalsContinuesFromACursorBeforeTrimmedOnes(t *testing.T) {
+	v := hosttest.New("garden")
+	v.WriteFile("a.md", "A\n")
+	before := readFeed(t, v, host.FileChangeCursor{}).Next
+	v.WriteFile("b.md", "B\n")
+	v.Remove("a.md")
+	v.TrimRemovals()
+
+	page, err := v.ListFileChanges(t.Context(), host.FileChangeQuery{Since: before, Events: []string{host.EventFileAdded}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if page.IsReset || !slices.Equal(describe(page.Changes), []string{"b.md file.added"}) {
+		t.Errorf("the feed answered %+v", page)
+	}
+}
+
 func TestAChangeHasTheHashSizeAndModificationTimeOfTheFile(t *testing.T) {
 	v := hosttest.New("garden")
 	start := readFeed(t, v, host.FileChangeCursor{}).Next

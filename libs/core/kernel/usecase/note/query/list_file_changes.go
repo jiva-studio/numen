@@ -38,7 +38,7 @@ func (u ListFileChanges) Execute(ctx context.Context, v domain.Vault, q filechan
 	if err != nil {
 		return filechange.Page{}, err
 	}
-	if head.IsReset(q.Since) {
+	if head.IsReset(q.Since, q.Events) {
 		return filechange.Page{Next: head.Cursor, IsReset: true}, nil
 	}
 	changes, err := u.feed.ListFileChanges(ctx, v.ID, q.Events, q.Since.Seq, head.Cursor.Seq, limit+1)

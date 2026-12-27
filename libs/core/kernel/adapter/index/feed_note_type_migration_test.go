@@ -46,7 +46,8 @@ func TestFeedMigrationBackfillsLiveNotesAndResetsBeforeOldRemovals(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !head.IsReset(filechange.Cursor{FeedID: "feed", Seq: 1}) || head.IsReset(filechange.Cursor{FeedID: "feed", Seq: 2}) {
+	before, at := filechange.Cursor{FeedID: "feed", Seq: 1}, filechange.Cursor{FeedID: "feed", Seq: 2}
+	if !head.IsReset(before, filechange.GetEvents()) || head.IsReset(at, filechange.GetEvents()) {
 		t.Errorf("reset boundary after migration = %+v", head)
 	}
 	changes, err := feed.ListFileChanges(ctx, "garden", filechange.GetEvents(), 0, 3, 10)
