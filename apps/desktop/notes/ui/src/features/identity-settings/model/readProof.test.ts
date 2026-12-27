@@ -123,6 +123,14 @@ describe('readWordsOnly', () => {
     expect(readWordsOnly(numbered).proof).toStrictEqual({ words: PHRASE })
   })
 
+  it('says that no words are entered yet for white space', () => {
+    expect(readWordsOnly(' \n ')).toStrictEqual({
+      proof: undefined,
+      note: 'No words entered yet',
+      isProblem: false,
+    })
+  })
+
   it('does not mention sheets when the count is wrong', () => {
     const found = readWordsOnly(createWords('w', 13).join(' '))
     expect(found.isProblem).toBe(true)

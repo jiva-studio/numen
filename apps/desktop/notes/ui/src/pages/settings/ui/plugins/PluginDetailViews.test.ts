@@ -312,6 +312,12 @@ describe('an enum whose value is not offered on this platform', () => {
     wrapper.unmount()
     host.remove()
   })
+
+  it('shows the stored value where the platform offers it', () => {
+    const { wrapper } = createDetail(buttons, { 'test.plugin': { buttons: 'none' } }, 'linux')
+
+    expect(wrapper.get('[data-testid="setting-buttons"]').text()).toBe('None')
+  })
 })
 
 describe('a setting changed from its default', () => {

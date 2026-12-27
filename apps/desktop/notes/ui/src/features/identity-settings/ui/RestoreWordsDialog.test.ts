@@ -13,7 +13,7 @@ const getSubmit = () => getBody().get('button[type="submit"]')
 const EMPTY: ProofReading = { proof: undefined, note: '', isProblem: false }
 const WHOLE: ProofReading = { proof: { words: ['legal'] }, note: 'Read', isProblem: false }
 
-const openWords = (reading: ProofReading, problem = '', isBusy = false) => {
+const mountWords = (reading: ProofReading, problem = '', isBusy = false) => {
   mounted.push(
     mount(RestoreWordsDialog, {
       attachTo: document.body,
@@ -22,7 +22,7 @@ const openWords = (reading: ProofReading, problem = '', isBusy = false) => {
   )
 }
 
-const openTyped = (reading: ProofReading, problem = '', isBusy = false) => {
+const mountTyped = (reading: ProofReading, problem = '', isBusy = false) => {
   mounted.push(
     mount(RestoreTypedDialog, {
       attachTo: document.body,
@@ -37,7 +37,7 @@ afterEach(() => {
 
 describe('the restore dialogs', () => {
   it('ask only for the 12 recovery words, in one field', () => {
-    openWords(EMPTY)
+    mountWords(EMPTY)
 
     expect(getBody().get('h2').text()).toBe('Recovery words')
     expect(getBody().text()).toContain('Enter your 12 recovery words.')
@@ -48,7 +48,7 @@ describe('the restore dialogs', () => {
   })
 
   it('say nothing about a server when the sheets are typed, a sheet in each field', () => {
-    openTyped(EMPTY)
+    mountTyped(EMPTY)
 
     expect(getBody().get('h2').text()).toBe('Recovery kit: type')
     expect(getBody().text()).toContain('Type the words of two sheets, one sheet in each field.')
@@ -57,37 +57,37 @@ describe('the restore dialogs', () => {
   })
 
   describe.each([
-    ['words', openWords],
-    ['typed sheets', openTyped],
-  ])('for the %s', (_name, open) => {
+    ['words', mountWords],
+    ['typed sheets', mountTyped],
+  ])('for the %s', (_name, mountDialog) => {
     it('wait for a whole proof and say what is read so far', () => {
-      open({ proof: undefined, note: 'Read in part', isProblem: false })
+      mountDialog({ proof: undefined, note: 'Read in part', isProblem: false })
 
       expect(getSubmit().attributes('disabled')).toBeDefined()
       expect(getBody().get('[role="status"]').text()).toBe('Read in part')
     })
 
     it('can restore once the proof is whole', () => {
-      open(WHOLE)
+      mountDialog(WHOLE)
 
       expect(getSubmit().attributes('disabled')).toBeUndefined()
     })
 
     it('say as an alert what is wrong with the entered text', () => {
-      open({ proof: undefined, note: 'One word too many', isProblem: true })
+      mountDialog({ proof: undefined, note: 'One word too many', isProblem: true })
 
       expect(getBody().get('[role="alert"]').text()).toBe('One word too many')
       expect(getSubmit().attributes('disabled')).toBeDefined()
     })
 
     it('say as an alert why the restore was refused', () => {
-      open(WHOLE, 'The words belong to another identity.')
+      mountDialog(WHOLE, 'The words belong to another identity.')
 
       expect(getBody().get('[role="alert"]').text()).toBe('The words belong to another identity.')
     })
 
     it('hold the fields and the button while the restore runs', () => {
-      open(WHOLE, '', true)
+      mountDialog(WHOLE, '', true)
 
       expect(getSubmit().text()).toBe('Restoring…')
       expect(getSubmit().attributes('disabled')).toBeDefined()
