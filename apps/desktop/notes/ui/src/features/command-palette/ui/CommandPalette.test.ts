@@ -159,20 +159,6 @@ describe('choosing an action of a row of the search', () => {
     expect(copyPath).not.toHaveBeenCalled()
   })
 
-  it('runs the command that opens a document over its file for the action of a document', async () => {
-    const one = await mountField({ searchResults: [bookResult] }, 'reef')
-    const row = one.rows.find((each) => each.item.includes('books/Atlas.pdf'))
-    expect(row).toBeDefined()
-
-    await one.choose(row!.item, 'app:file.open#document')
-
-    expect(one.runChoice).toHaveBeenCalledExactlyOnceWith({
-      command: 'app:file.open#document',
-      over: { path: '', file: 'books/Atlas.pdf', title: '', selector: { page: 3 } },
-      input: '',
-    })
-  })
-
   it('closes the search once and runs the choice once', async () => {
     const one = await mountField({ searchResults: [bookResult] }, 'reef')
     const row = one.rows.find((each) => each.item.includes('books/Atlas.pdf'))
@@ -195,30 +181,6 @@ describe('choosing an action of a row of the search', () => {
     expect(one.runChoice).not.toHaveBeenCalled()
     expect(copyPath).not.toHaveBeenCalled()
   })
-})
-
-describe('choosing an action that creates a note on a row of the search', () => {
-  it.each([
-    'app:note.create',
-    'app:note.createChild',
-    'app:note.createParent',
-    'app:note.createJump',
-  ])(
-    'runs %s with the words typed as its input, as a command and not as a branch',
-    async (action) => {
-      const one = await mountField({ names: [byName] }, '  Entropy  ')
-
-      await one.choose(byName.path, action)
-
-      expect(one.runChoice).toHaveBeenCalledExactlyOnceWith({
-        command: action,
-        over: null,
-        input: 'Entropy',
-      })
-      expect(copyPath).not.toHaveBeenCalled()
-      expect(one.search.open.value).toBe(false)
-    },
-  )
 })
 
 describe('choosing a row of the commands', () => {

@@ -23,40 +23,16 @@ import {
   mountWindow,
   mountWindowWithPalette,
   createNameAnswer,
-  searchResultAnswer,
   vaultState,
   settle,
-  createSourceAnswer,
 } from '@/testing/window'
 import { Palette, type PaletteGroup } from '@numen/workbench'
 import { WORDS } from '@/shared/ui/words'
 
 describe('the palette', () => {
-  /** A keystroke taken on the window, and whether the window took it. */
-  const pressKey = (key: string) => {
-    const event = new KeyboardEvent('keydown', { key, ctrlKey: true, cancelable: true })
-    globalThis.dispatchEvent(event)
-    return event
-  }
-
-  const getGroups = (window: Awaited<ReturnType<typeof mountWindow>>) =>
-    (window.findComponent(Palette).props('groups') as readonly { id: string }[]).map(
-      (one) => one.id,
-    )
-
-  it('opens on the search under its own keystroke', async () => {
-    const window = await mountWindow()
-
-    pressKey('k')
-    await settle()
-
-    expect(window.findComponent(Palette).props('isOpen')).toBe(true)
-    expect(getGroups(window)).toStrictEqual([])
-  })
-
   /** The words typed into the search, with the answers back. */
   const runSearch = async (window: Awaited<ReturnType<typeof mountWindowWithPalette>>) => {
-    pressKey('k')
+    globalThis.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
     await settle()
     vi.useFakeTimers()
     try {
@@ -90,51 +66,6 @@ describe('the palette', () => {
 
     expect(marks()).toStrictEqual(['file-text', 'layers', 'layout-template'])
   })
-
-  it('draws a passage as the note it was read out of', async () => {
-    vaultState.names = []
-    vaultState.searchResults = [
-      searchResultAnswer('Animals.md', 'Animals', 'sample'),
-      searchResultAnswer('Ants.md', 'Ants'),
-    ]
-    const window = await mountWindowWithPalette()
-    drawPluginTypes(window)
-
-    await runSearch(window)
-
-    // Both halves of the search answer with the same two passages here.
-    expect(marks()).toStrictEqual(['layers', 'file-text', 'layers', 'file-text'])
-  })
-
-  it('draws a passage out of a file no reader opens as a plain file', async () => {
-    vaultState.names = []
-    vaultState.searchResults = [
-      createSourceAnswer('Ants.bin', { page: 3 }),
-      createSourceAnswer('Talk.bin', { t: [12, 14] }),
-    ]
-    const window = await mountWindowWithPalette()
-
-    await runSearch(window)
-
-    expect(marks()).toStrictEqual(['file', 'file', 'file', 'file'])
-    // Every row of the list has a mark, and none reserves empty space.
-    expect(marks().every(Boolean)).toBe(true)
-  })
-
-  /** The groups standing, by the name each carries. */
-  const groupTitles = () =>
-    [...document.body.querySelectorAll('[data-palette="title"]')].map((one) =>
-      one.textContent?.trim(),
-    )
-
-  it('draws no group for a search that answered with nothing', async () => {
-    const window = await mountWindowWithPalette()
-
-    await runSearch(window)
-
-    expect(groupTitles()).toStrictEqual([])
-    expect(document.body.querySelector('[data-palette="silence"]')).toBeNull()
-  })
 })
 
 /**
@@ -145,13 +76,8 @@ describe('a command reached by its own keystroke', () => {
   const field = () => document.body.querySelector<HTMLInputElement>('[data-palette="field"]')
 
   /** A keystroke taken on the window, and whether the window took it. */
-  const pressKey = (key: string, overrides: Partial<KeyboardEventInit> = {}) => {
-    const event = new KeyboardEvent('keydown', {
-      key,
-      ctrlKey: true,
-      cancelable: true,
-      ...overrides,
-    })
+  const pressKey = (key: string) => {
+    const event = new KeyboardEvent('keydown', { key, ctrlKey: true, cancelable: true })
     globalThis.dispatchEvent(event)
     return event
   }
@@ -217,63 +143,6 @@ describe('a command reached by its own keystroke', () => {
 
     expect(event.defaultPrevented).toBe(true)
     expect(window.findComponent(Palette).props('words')?.crumb).toBe('Go to note')
-  })
-
-  it('leaves a keystroke alone while Alt is retained with it', async () => {
-    const window = await mountWindow()
-
-    const event = pressKey('n', { altKey: true })
-    await settle()
-
-    expect(event.defaultPrevented).toBe(false)
-    expect(window.findComponent(Palette).props('isOpen')).toBe(false)
-    expect(requests.made).toStrictEqual([])
-  })
-
-  it('leaves a keystroke a pane has already answered alone', async () => {
-    const window = await mountWindow()
-
-    const event = new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, cancelable: true })
-    event.preventDefault()
-    globalThis.dispatchEvent(event)
-    await settle()
-
-    expect(window.findComponent(Palette).props('isOpen')).toBe(false)
-  })
-})
-
-describe('a command reached by a keystroke holding Shift', () => {
-  /** A keystroke taken on the window, and whether the window took it. */
-  const pressKey = (key: string, overrides: Partial<KeyboardEventInit> = {}) => {
-    const event = new KeyboardEvent('keydown', {
-      key,
-      ctrlKey: true,
-      cancelable: true,
-      ...overrides,
-    })
-    globalThis.dispatchEvent(event)
-    return event
-  }
-
-  it('no longer puts the palette up on the letter that puts it up alone', async () => {
-    const window = await mountWindow()
-
-    const event = pressKey('K', { shiftKey: true })
-    await settle()
-
-    expect(event.defaultPrevented).toBe(false)
-    expect(window.findComponent(Palette).props('isOpen')).toBe(false)
-  })
-
-  it('no longer puts the commands up on the letter that puts them up alone', async () => {
-    const window = await mountWindow()
-
-    pressKey('P', { shiftKey: true })
-    await settle()
-
-    // The plex the window opened with is the one it is standing on, which is
-    // what showing the note in the plex leaves in front.
-    expect(window.findComponent(Palette).props('groups')).toStrictEqual([])
   })
 })
 

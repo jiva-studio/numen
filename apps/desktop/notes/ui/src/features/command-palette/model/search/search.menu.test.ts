@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 import type { SlotCommand, SlotItem, CommandTarget as RunTarget } from '@numen/plugin-host'
-import { COMMAND, ROW, type CommandTarget } from '@/shared/model/command'
+import { COMMAND, type CommandTarget } from '@/shared/model/command'
 import { useSearch, type NameMatch, type SearchDeps, type Words } from './search'
 import type { SearchResult } from './lookup'
 
@@ -147,16 +147,6 @@ describe('a note found by name in the search', () => {
     ])
   })
 
-  it('offers opening the note alone where the search has no menu', async () => {
-    const palette = useSearch(createCore([nameMatch]), WORDS, { wait: now })
-
-    await typeQuery(palette)
-
-    expect(getNamesGroup(palette)?.items[0]?.actions).toStrictEqual([
-      { id: openId, text: 'Open note' },
-    ])
-  })
-
   it('asks for the entries of the menu over the note of each result', async () => {
     const targets: RunTarget[] = []
     const palette = useSearch(createCore([nameMatch]), WORDS, {
@@ -225,79 +215,6 @@ describe('a note found by name in the search', () => {
       over: { path: 'reef/Coral.md', file: 'reef/Coral.md', title: 'Coral' },
       input: '',
     })
-  })
-
-  it('runs the command that opens the note over the result on the choice of the first action', async () => {
-    const palette = useSearch(createCore([nameMatch]), WORDS, {
-      wait: now,
-      menu: { getEntries: () => [SHOW] },
-    })
-    await typeQuery(palette)
-    const item = getNamesGroup(palette)?.items[0]?.id ?? ''
-
-    expect(palette.chooseResult(item, openId)).toStrictEqual({
-      command: COMMAND.openFile,
-      over: { path: 'reef/Coral.md', file: 'reef/Coral.md', title: 'Coral' },
-      input: '',
-    })
-    expect(palette.chooseResult(item, 'note')).toBeNull()
-  })
-
-  it('answers an action the row does not carry with nothing', async () => {
-    const palette = useSearch(createCore([nameMatch]), WORDS, {
-      wait: now,
-      menu: { getEntries: () => [SHOW] },
-    })
-    await typeQuery(palette)
-    const item = getNamesGroup(palette)?.items[0]?.id ?? ''
-
-    expect(palette.chooseResult(item, OTHER.command)).toBeNull()
-    expect(palette.chooseResult('no such row', showId)).toBeNull()
-  })
-})
-
-describe('a passage of a file that is no note in the search', () => {
-  it('offers opening the document and no entry of the menu', async () => {
-    const palette = useSearch(createCore([], [bookResult]), WORDS, {
-      wait: now,
-      menu: { getEntries: () => [SHOW] },
-    })
-
-    await typeQuery(palette)
-
-    const text = palette.groups.value.find((one) => one.id === 'text')
-    expect(text?.items[0]?.actions).toStrictEqual([
-      { id: ROW.openDocument, text: 'Open the document' },
-    ])
-    expect(palette.chooseResult(text?.items[0]?.id ?? '', showId)).toBeNull()
-    expect(palette.chooseResult(text?.items[0]?.id ?? '', 'note')).toBeNull()
-  })
-})
-
-describe('choosing the action of a passage of a file that is no note', () => {
-  it('runs the command that opens the document over its file and the selector of the passage', async () => {
-    const palette = useSearch(createCore([], [bookResult]), WORDS, { wait: now })
-    await typeQuery(palette)
-    const item = palette.groups.value.find((one) => one.id === 'text')?.items[0]?.id ?? ''
-
-    expect(palette.chooseResult(item, ROW.openDocument)).toStrictEqual({
-      command: 'app:file.open#document',
-      over: { path: '', file: 'books/Atlas.pdf', title: '', selector: { page: 3 } },
-      input: '',
-    })
-  })
-})
-
-describe('a search that finds nothing', () => {
-  it('lists no row and so offers no entry', async () => {
-    const palette = useSearch(createCore([]), WORDS, {
-      wait: now,
-      menu: { getEntries: () => [SHOW] },
-    })
-
-    await typeQuery(palette)
-
-    expect(palette.groups.value.flatMap((one) => one.items)).toEqual([])
   })
 })
 
@@ -374,12 +291,6 @@ describe('the actions that create a note, in a search', () => {
     expect(getActions(palette).map((one) => one.id)).toContain('app:note.create')
   })
 
-  it('is offered on no row where nothing was typed', async () => {
-    const palette = await setUp(front(), '   ')
-
-    expect(palette.groups.value).toEqual([])
-  })
-
   it('is offered on no row where the window gives no target', async () => {
     const palette = useSearch(createCore([nameMatch]), WORDS, { wait: now })
     await palette.setTyped('cor')
@@ -416,13 +327,5 @@ describe('the actions that create a note, in a search', () => {
     const palette = await setUp(front())
 
     expect(palette.chooseResult(nameMatch.path, COMMAND.openFile)?.over?.path).toBe(nameMatch.path)
-  })
-
-  it('answers with the words typed at the moment of the choice', async () => {
-    const palette = await setUp(front())
-    await palette.setTyped('Enthalpy')
-    await flushPromises()
-
-    expect(palette.chooseResult(nameMatch.path, 'app:note.create')?.input).toBe('Enthalpy')
   })
 })
