@@ -13,6 +13,9 @@ on:
       plugin_tools:
         type: boolean
         required: true
+      plugins_core:
+        type: boolean
+        required: true
 
 permissions:
   contents: read
@@ -148,6 +151,49 @@ jobs:
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
           trim: ${{ job.status == 'success' && steps.plugins.outputs.every == 'true' }}
+
+  # The tests of tests/plugins: `numen serve` with real plugin binaries, without a window. They also run for a change
+  # to the core, which selects no plugin for the jobs above.
+  plugins-core:
+    name: Plugins in the Core
+    if: inputs.plugins_core
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: go
+        uses: ./.github/actions/setup-go
+        with:
+          go-version-file: tests/plugins/go.mod
+          cache-key: plugins-core
+
+      - uses: ./.github/actions/install-golangci-lint
+
+      - name: Lint the tests
+        run: |
+          unformatted=$(gofmt -l tests/plugins)
+          if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
+          make tests_plugins_lint
+
+      - name: Allow user namespaces, where the tests cut the network
+        if: ${{ !cancelled() }}
+        run: |
+          if sysctl -n kernel.apparmor_restrict_unprivileged_userns > /dev/null 2>&1; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+
+      - name: Run the plugins in the core
+        if: ${{ !cancelled() }}
+        run: make tests_plugins
+
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/save-go-cache
+        with:
+          cache-key: ${{ steps.go.outputs.cache-key }}
+          trim: ${{ job.status == 'success' }}
 
   # The stories of every plugin, drawn in both engines the window is drawn in.
   plugin-stories:

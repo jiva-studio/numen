@@ -12,6 +12,7 @@ import (
 )
 
 func TestANoteIsFoundByName(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n\n## Heat and work\n\nA reversible engine.\n",
 		"Engines.md": "---\ntitle: Engines\n---\n\n# Engines\n",
@@ -39,6 +40,7 @@ func TestANoteIsFoundByName(t *testing.T) {
 }
 
 func TestAHeadingIsFoundWithTheLineItExistsOn(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n\n## Heat and work\n\nA reversible engine.\n",
 	})
@@ -63,6 +65,7 @@ func TestAHeadingIsFoundWithTheLineItExistsOn(t *testing.T) {
 
 // TestANameSaysWhichOfFourTheNoteIs. The palette draws a typed note by its type.
 func TestANameReturnsWhichOfFourTheNoteIs(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n",
 		"Animals.md": "---\ntype: sample\ntitle: Animals\n---\n\n## Entropy of a llama\n",
@@ -91,6 +94,7 @@ func TestANameReturnsWhichOfFourTheNoteIs(t *testing.T) {
 // TestAResultReturnsWhichOfFourItsNoteIs. A search result is drawn with the mark of the
 // note it was read out of.
 func TestAResultReturnsWhichOfFourItsNoteIs(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Daily.md": "---\ntype: preset\ntitle: Daily\n---\n\n# Daily\n\nNo engine beats a reversible engine.\n",
 	})
@@ -114,6 +118,7 @@ func TestAResultReturnsWhichOfFourItsNoteIs(t *testing.T) {
 // TestAResultReturnsWhatTheVaultContainsAtItsPath covers the list rendering: a note
 // entry is reported as a note, and any other file as a file.
 func TestAResultReturnsWhatTheVaultContainsAtItsPath(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Engines.md":          "---\ntitle: Engines\n---\n\n# Engines\n\nA book of engines.\n",
 		"library/A Book.epub": string(testsupport.ReadBook(t)),
@@ -158,6 +163,7 @@ func TestAResultReturnsWhatTheVaultContainsAtItsPath(t *testing.T) {
 }
 
 func TestSearchText_EachModeAnswersSeparately(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Engines.md": "---\ntitle: Engines\n---\n\n# Engines\n\nNo engine beats a reversible engine.\n",
 	})
@@ -187,6 +193,7 @@ func TestSearchText_EachModeAnswersSeparately(t *testing.T) {
 }
 
 func TestAResultReturnsWhichNoteItCameOutOf(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Engines.md": "---\ntitle: Engines\n---\n\n# Engines\n\nNo engine beats a reversible engine.\n",
 	})
@@ -217,6 +224,7 @@ func TestAResultReturnsWhichNoteItCameOutOf(t *testing.T) {
 // A hit is a location in a source, and the response carries that location,
 // which the client uses to open the source there.
 func TestAResultReturnsWhereInItsSourceItExists(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Engines.md": "---\ntitle: Engines\n---\n\n# Engines\n\nNo engine beats a reversible engine.\n",
 	})
@@ -243,6 +251,7 @@ func TestAResultReturnsWhereInItsSourceItExists(t *testing.T) {
 }
 
 func TestSearchNames_HonorsLimit(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"a.md": "# Entropy one\n",
 		"b.md": "# Entropy two\n",
@@ -261,6 +270,7 @@ func TestSearchNames_HonorsLimit(t *testing.T) {
 }
 
 func TestSearchText_BlankQueryReturnsNothing(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{"a.md": "# Entropy\n"})
 
 	for _, query := range []string{"", "   "} {
@@ -277,6 +287,7 @@ func TestSearchText_BlankQueryReturnsNothing(t *testing.T) {
 // What a note is divided into, over the wire.
 
 func TestANoteReturnsWhatItIsDividedInto(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n\n## Heat and work\n\nA reversible engine.\n",
 	})
@@ -311,6 +322,7 @@ func TestANoteReturnsWhatItIsDividedInto(t *testing.T) {
 // TestRelatedNotesReturnWhichOfThreeEachNoteIs covers typed notes: the graph
 // renders each typed note as its type, and the response carries the type.
 func TestRelatedNotesReturnWhichOfThreeEachNoteIs(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Ontology.md": "---\ntitle: Ontology\nlinks:\n  - to: Animals\n    role: child\n" +
 			"  - to: Animal\n    role: child\n---\n\nan animal is a note\n",
@@ -355,6 +367,7 @@ func TestRelatedNotesReturnWhichOfThreeEachNoteIs(t *testing.T) {
 }
 
 func TestListHeadings_DeduplicatesPaths(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n",
 	})
@@ -375,6 +388,7 @@ func TestListHeadings_DeduplicatesPaths(t *testing.T) {
 // absent from the answer, so an answer cut to fit the ceiling would be one a
 // caller cannot tell from a note with nothing in it.
 func TestListHeadings_RejectsTooManyPaths(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n",
 	})
@@ -392,6 +406,7 @@ func TestListHeadings_RejectsTooManyPaths(t *testing.T) {
 }
 
 func TestANoteCarryingNoHeadingIsAbsent(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Plain.md": "---\ntitle: Plain\n---\n\nProse and nothing else.\n",
 	})

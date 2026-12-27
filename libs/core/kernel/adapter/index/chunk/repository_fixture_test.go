@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -12,8 +11,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -21,16 +20,6 @@ const (
 	repoVaultA domain.VaultID = "01VAULTA"
 	repoVaultB domain.VaultID = "01VAULTB"
 )
-
-func newRepoTemplate() *vaulttest.Template {
-	return vaulttest.NewTemplate(func(ctx context.Context, path string) error {
-		db, err := index.Open(ctx, path)
-		if err != nil {
-			return err
-		}
-		return db.Close()
-	})
-}
 
 // store is an index holding two empty vaults, and a second connection to the
 // same file that a test reads and breaks it through.
@@ -42,12 +31,8 @@ type store struct {
 
 func newStore(t *testing.T) *store {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 
-	path := filepath.Join(t.TempDir(), "index.db")
-	newRepoTemplate().CopyTo(t, path)
+	path := indexfile.GetPath(t)
 	db, err := index.Open(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)

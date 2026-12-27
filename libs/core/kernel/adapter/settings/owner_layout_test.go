@@ -54,6 +54,7 @@ func listKeys(root map[string]json.RawMessage) string {
 }
 
 func TestAFileInTheLayoutByOwnerIsRead(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, handWritten))
 	if err != nil {
 		t.Fatal(err)
@@ -84,6 +85,7 @@ func TestAFileInTheLayoutByOwnerIsRead(t *testing.T) {
 }
 
 func TestTheVersionIsAtTheRootOfTheFile(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "numen", "numen.json")
 	if _, err := openAt(path); err != nil {
 		t.Fatal(err)
@@ -102,6 +104,7 @@ func TestTheVersionIsAtTheRootOfTheFile(t *testing.T) {
 }
 
 func TestAnUnconfiguredInstallationWritesAnAppObjectAndNoSectionAtTheRoot(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "numen", "numen.json")
 	if _, err := openAt(path); err != nil {
 		t.Fatal(err)
@@ -118,6 +121,7 @@ func TestAnUnconfiguredInstallationWritesAnAppObjectAndNoSectionAtTheRoot(t *tes
 }
 
 func TestTheFileHasNoPluginsObjectWhenPluginsHaveSettings(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, handWritten))
 	if err != nil {
 		t.Fatal(err)
@@ -144,6 +148,7 @@ func TestTheFileHasNoPluginsObjectWhenPluginsHaveSettings(t *testing.T) {
 }
 
 func TestAPluginObjectHasEnabledAmongItsSettings(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, handWritten))
 	if err != nil {
 		t.Fatal(err)
@@ -155,6 +160,7 @@ func TestAPluginObjectHasEnabledAmongItsSettings(t *testing.T) {
 }
 
 func TestAPathIsNotJoinedWhereAPluginIdHasDots(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{"v": 1}`)
 	err := settings.NewFiles().Save(path, newDocument(),
 		settings.Setting{At: []string{"md.numen.sample.speech", "model"}, Written: "small"},
@@ -176,6 +182,7 @@ func TestAPathIsNotJoinedWhereAPluginIdHasDots(t *testing.T) {
 }
 
 func TestAPluginSettingIsStoredInTheObjectOfThePlugin(t *testing.T) {
+	t.Parallel()
 	path := write(t, handWritten)
 	err := settings.NewFiles().Save(path, newDocument(),
 		settings.Setting{At: []string{"md.numen.sample.speech", "model"}, Written: "large"})
@@ -193,6 +200,7 @@ func TestAPluginSettingIsStoredInTheObjectOfThePlugin(t *testing.T) {
 }
 
 func TestADefaultSettingOfTheShellIsInForceWhereTheFileNamesNone(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"v": 1, "md.numen.sample.speech": {"enabled": true}}`))
 	if err != nil {
 		t.Fatal(err)

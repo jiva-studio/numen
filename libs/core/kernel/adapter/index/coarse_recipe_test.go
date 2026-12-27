@@ -67,6 +67,7 @@ func fit(t *testing.T, db *DB, recipe string) {
 }
 
 func TestCoarseRecipe_SwitchBackRestoresFirstModelBits(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	cutBook(t, db, getFirstVault(), "library/tale.epub")
 	fit(t, db, testRecipe)
@@ -98,6 +99,7 @@ func TestCoarseRecipe_SwitchBackRestoresFirstModelBits(t *testing.T) {
 }
 
 func TestFitRecipe_SameRecipeAndWidthKeepsCoarseIndex(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	book(t, db, getFirstVault(), "library/tale.epub", 0x0f)
 	fit(t, db, testRecipe)
@@ -119,6 +121,7 @@ func TestFitRecipe_SameRecipeAndWidthKeepsCoarseIndex(t *testing.T) {
 }
 
 func TestAnIndexThatRecordsNoRecipeIsFilledOnceAndThenRecorded(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	book(t, db, getFirstVault(), "library/tale.epub", 0x0f)
 	fit(t, db, testRecipe)
@@ -152,6 +155,7 @@ func TestAnIndexThatRecordsNoRecipeIsFilledOnceAndThenRecorded(t *testing.T) {
 }
 
 func TestAChunkTheNewRecipeContainsNoVectorForGetsNoCoarseRow(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	book(t, db, getFirstVault(), "library/tale.epub", 0x0f)
 	fit(t, db, testRecipe)
@@ -170,6 +174,7 @@ func TestAChunkTheNewRecipeContainsNoVectorForGetsNoCoarseRow(t *testing.T) {
 }
 
 func TestAFreshIndexContainsTheRecipeTableAndNoRecipe(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	if _, recorded, err := readCoarseRecipe(t.Context(), db.write); err != nil || recorded {
 		t.Errorf("a fresh index records %v, %v", recorded, err)
@@ -177,6 +182,7 @@ func TestAFreshIndexContainsTheRecipeTableAndNoRecipe(t *testing.T) {
 }
 
 func TestACoarseQueryTheVectorsOfAnotherRecipeCannotAnswerIsReportedAsThat(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	book(t, db, getFirstVault(), "library/tale.epub", 0x0f)
 	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), 384, narrowRecipe(384), "test model"); err != nil {
@@ -192,6 +198,7 @@ func TestACoarseQueryTheVectorsOfAnotherRecipeCannotAnswerIsReportedAsThat(t *te
 // A short source is one large chunk holding one small chunk of the same text. The coarse index holds
 // rows for small chunks alone, refilled or not.
 func TestARefilledCoarseIndexHasNoRowForALargeChunk(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	text := "a short note"
 	cutSource(t, db, "library/short.epub", []chunk.Chunk{{Start: 0, Length: len(text), Text: text, Small: []chunk.Chunk{

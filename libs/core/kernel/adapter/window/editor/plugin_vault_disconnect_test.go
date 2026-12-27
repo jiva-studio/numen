@@ -13,6 +13,7 @@ import (
 // A plugin open whose call ends while the page is still writing leaves no request of its own running,
 // so the next plugin open succeeds.
 func TestAPluginOpenAfterACallThatEndedSucceeds(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()

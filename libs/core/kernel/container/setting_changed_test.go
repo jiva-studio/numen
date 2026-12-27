@@ -147,6 +147,7 @@ func expectChange(t *testing.T, batch []settings.Setting, path []string, json st
 }
 
 func TestAWriteByTheSettingsPageReachesEveryReaderOnceWithItsDeclaredPath(t *testing.T) {
+	t.Parallel()
 	cfg, _, _ := openInstallation(t, `{}`)
 	window, other := listen(t, cfg), listen(t, cfg)
 
@@ -164,6 +165,7 @@ func TestAWriteByTheSettingsPageReachesEveryReaderOnceWithItsDeclaredPath(t *tes
 }
 
 func TestAWriteOfSeveralSettingsArrivesAsOneBatch(t *testing.T) {
+	t.Parallel()
 	cfg, _, _ := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
 
@@ -183,6 +185,7 @@ func TestAWriteOfSeveralSettingsArrivesAsOneBatch(t *testing.T) {
 }
 
 func TestAWriteByAPluginReachesEveryReaderOnceWithItsDeclaredPath(t *testing.T) {
+	t.Parallel()
 	cfg, _, _ := openInstallation(t, `{}`)
 	window, other := listen(t, cfg), listen(t, cfg)
 
@@ -200,6 +203,7 @@ func TestAWriteByAPluginReachesEveryReaderOnceWithItsDeclaredPath(t *testing.T) 
 }
 
 func TestAWriteTheCheckRejectsReachesNoReader(t *testing.T) {
+	t.Parallel()
 	cfg, _, _ := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
 
@@ -213,6 +217,7 @@ func TestAWriteTheCheckRejectsReachesNoReader(t *testing.T) {
 }
 
 func TestAWriteThatChangesNoValueReachesNoReader(t *testing.T) {
+	t.Parallel()
 	cfg, _, _ := openInstallation(t, `{"app":{"appearance":{"mode":"dark"}}}`)
 	reader := listen(t, cfg)
 
@@ -227,6 +232,7 @@ func TestAWriteThatChangesNoValueReachesNoReader(t *testing.T) {
 }
 
 func TestAHandEditOfTheFileReachesEveryReaderOnceWithItsDeclaredPath(t *testing.T) {
+	t.Parallel()
 	cfg, path, _ := openInstallation(t, `{"app":{"appearance":{"mode":"light"}}}`)
 	window, other := listen(t, cfg), listen(t, cfg)
 
@@ -241,6 +247,7 @@ func TestAHandEditOfTheFileReachesEveryReaderOnceWithItsDeclaredPath(t *testing.
 }
 
 func TestAHandEditOfAPluginSettingReachesEveryReaderOnce(t *testing.T) {
+	t.Parallel()
 	cfg, path, _ := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
 
@@ -253,6 +260,7 @@ func TestAHandEditOfAPluginSettingReachesEveryReaderOnce(t *testing.T) {
 }
 
 func TestAHandEditThatKeepsEveryValueReachesNoReader(t *testing.T) {
+	t.Parallel()
 	cfg, path, _ := openInstallation(t, `{"app":{"appearance":{"mode":"dark"}}}`)
 	reader := listen(t, cfg)
 
@@ -264,6 +272,7 @@ func TestAHandEditThatKeepsEveryValueReachesNoReader(t *testing.T) {
 }
 
 func TestAHandEditOfAKeyNoOwnerDeclaresReachesNoReader(t *testing.T) {
+	t.Parallel()
 	cfg, path, _ := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
 
@@ -276,6 +285,7 @@ func TestAHandEditOfAKeyNoOwnerDeclaresReachesNoReader(t *testing.T) {
 }
 
 func TestAHandEditToAValueOutOfBoundsReachesNoReader(t *testing.T) {
+	t.Parallel()
 	cfg, path, _ := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
 
@@ -287,6 +297,7 @@ func TestAHandEditToAValueOutOfBoundsReachesNoReader(t *testing.T) {
 }
 
 func TestAHandEditWithBrokenJSONReachesNoReaderAndTheNextEditDoes(t *testing.T) {
+	t.Parallel()
 	cfg, path, _ := openInstallation(t, `{"app":{"appearance":{"mode":"light"}}}`)
 	reader := listen(t, cfg)
 
@@ -302,6 +313,7 @@ func TestAHandEditWithBrokenJSONReachesNoReaderAndTheNextEditDoes(t *testing.T) 
 }
 
 func TestAHandEditReachesTheRunningPluginThroughTheSameEvent(t *testing.T) {
+	t.Parallel()
 	cfg, path, host := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
 
@@ -317,6 +329,7 @@ func TestAHandEditReachesTheRunningPluginThroughTheSameEvent(t *testing.T) {
 }
 
 func TestAHandEditOfThePerformanceProfileReachesThePluginHostOnce(t *testing.T) {
+	t.Parallel()
 	cfg, path, host := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
 	before := len(host.listProfiles())
@@ -334,6 +347,7 @@ func TestAHandEditOfThePerformanceProfileReachesThePluginHostOnce(t *testing.T) 
 }
 
 func TestAWriteByAPluginReachesThePluginHostOnce(t *testing.T) {
+	t.Parallel()
 	cfg, path, host := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
 
@@ -352,6 +366,7 @@ func TestAWriteByAPluginReachesThePluginHostOnce(t *testing.T) {
 }
 
 func TestAReaderThatStoppedListeningReceivesNothingMore(t *testing.T) {
+	t.Parallel()
 	cfg, _, _ := openInstallation(t, `{}`)
 	changes, stop := cfg.SubscribeSettingChanges()
 	stop()
@@ -388,6 +403,7 @@ func waitFor(t *testing.T, condition func() bool) {
 }
 
 func TestNoSettingHasAPathOfItsOwnInTheContainer(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
@@ -410,6 +426,7 @@ func TestNoSettingHasAPathOfItsOwnInTheContainer(t *testing.T) {
 }
 
 func TestAWriteOfThePerformanceProfileReachesThePluginHostOnce(t *testing.T) {
+	t.Parallel()
 	cfg, path, host := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
 	before := len(host.listProfiles())

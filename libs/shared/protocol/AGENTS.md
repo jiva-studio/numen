@@ -31,6 +31,16 @@ names the plugin by its token and checks the permission of each call there; a
 request that names a plugin names only the one the token names. A service only
 one of them serves keeps its name (`Host...` for the host endpoint).
 
+## Callers and paths are not message content
+
+Who calls is metadata of the transport: the bearer token of a plugin, or the header
+`Numen-Caller` of a window. An interceptor or the handler reads it there and never learns
+it from a field of the request.
+
+A message names a file of a vault by its path inside the vault, with slashes. An
+absolute path stands only where the message is about the place on this machine: the
+folder of a vault or the settings file.
+
 ## Pairs that stay two
 
 A pair of window and host methods merges when one handler answers both from the same request and response. These stay two, because the sides ask different questions:
@@ -69,8 +79,8 @@ either means nothing or is one of the meanings, and which it is is written down.
 ## Totality
 
 An enum added to the schema does not compile until every place that handles it
-has a case for the new value. `internal/testsupport/totality.go` iterates over
-an enum's own descriptor and provides `Handled`, `Produced` and `RoundTrip`; a
+has a case for the new value. `libs/core/kernel/internal/testsupport/totality.go` iterates over
+an enum's own descriptor and provides `CheckHandled`, `CheckProduced` and `RoundTrip`; a
 hand-written union keyed against a generated enum is what this replaces.
 
 ## A list that grows with time is paged

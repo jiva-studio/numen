@@ -37,6 +37,7 @@ func meaningFixture(t *testing.T) *index.DB {
 }
 
 func TestASearchByMeaningAnswersNearestFirstWithWhereEachExists(t *testing.T) {
+	t.Parallel()
 	db := meaningFixture(t)
 
 	got, err := queriesOf(db).FindNearest(t.Context(), vaultA, sourcedomain.NearestQuery{Recipe: recipe, Vector: seedVector(0xF0), Limit: 10, Floor: -1})
@@ -66,6 +67,7 @@ func TestASearchByMeaningAnswersNearestFirstWithWhereEachExists(t *testing.T) {
 }
 
 func TestFindNearest_HonorsLimit(t *testing.T) {
+	t.Parallel()
 	db := meaningFixture(t)
 	queries := queriesOf(db)
 
@@ -82,6 +84,7 @@ func TestFindNearest_HonorsLimit(t *testing.T) {
 }
 
 func TestASearchByMeaningAnswersNothingBelowTheFloor(t *testing.T) {
+	t.Parallel()
 	db := meaningFixture(t)
 	got, err := queriesOf(db).FindNearest(t.Context(), vaultA, sourcedomain.NearestQuery{Recipe: recipe, Vector: seedVector(0xF0), Limit: 10, Floor: 0.5})
 	if err != nil {
@@ -98,6 +101,7 @@ func TestASearchByMeaningAnswersNothingBelowTheFloor(t *testing.T) {
 }
 
 func TestASearchByMeaningStaysInItsKindsRecipeAndVault(t *testing.T) {
+	t.Parallel()
 	db := meaningFixture(t)
 	queries := queriesOf(db)
 
@@ -119,6 +123,7 @@ func TestASearchByMeaningStaysInItsKindsRecipeAndVault(t *testing.T) {
 }
 
 func TestASearchByMeaningHasNothingToSayWithoutAQueryOrAVault(t *testing.T) {
+	t.Parallel()
 	queries := queriesOf(meaningFixture(t))
 
 	for _, empty := range [][]float32{nil, {}} {
@@ -140,6 +145,7 @@ func TestASearchByMeaningHasNothingToSayWithoutAQueryOrAVault(t *testing.T) {
 }
 
 func TestASearchByMeaningFailsOnAClosedOrBrokenIndex(t *testing.T) {
+	t.Parallel()
 	seed := func(db *index.DB) {
 		source{path: "lib/a.epub", large: "t", smalls: []string{"t"}}.save(t, db)
 		embed(t, db, vaultA, "lib/a.epub", 0xF0)
@@ -156,6 +162,7 @@ func TestASearchByMeaningFailsOnAClosedOrBrokenIndex(t *testing.T) {
 }
 
 func TestAChunkWhoseVectorIsOfAnotherWidthIsACorruptRow(t *testing.T) {
+	t.Parallel()
 	queries := broken(t, func(db *index.DB) {
 		source{path: "lib/a.epub", large: "t", smalls: []string{"t"}}.save(t, db)
 		embed(t, db, vaultA, "lib/a.epub", 0xF0)
@@ -166,6 +173,7 @@ func TestAChunkWhoseVectorIsOfAnotherWidthIsACorruptRow(t *testing.T) {
 }
 
 func TestARecordIsWhereOneChunkIsReadFrom(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{
 		path: "lib/a.epub", producer: "ocr", hash: "h-a", location: "chapter 7",
@@ -212,6 +220,7 @@ func TestARecordIsWhereOneChunkIsReadFrom(t *testing.T) {
 }
 
 func TestARecordFailsOnAClosedOrBrokenIndex(t *testing.T) {
+	t.Parallel()
 	if _, _, err := closed(t).GetRecord(t.Context(), vaultA, 1); err == nil {
 		t.Error("a closed index answered")
 	}
@@ -229,6 +238,7 @@ func TestARecordFailsOnAClosedOrBrokenIndex(t *testing.T) {
 }
 
 func TestSourcesWithNoSmallChunkOweTheSplit(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/c-cut.epub", large: "l", smalls: []string{"s"}}.save(t, db)
 	source{path: "lib/b-large-only.epub", large: "l"}.save(t, db)
@@ -261,6 +271,7 @@ func TestSourcesWithNoSmallChunkOweTheSplit(t *testing.T) {
 }
 
 func TestSourcesOfAnotherRecipeOweTheExtractionAgain(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/a-old.epub", recipe: "epub-1"}.save(t, db)
 	source{path: "lib/b-current.epub", recipe: "epub-2"}.save(t, db)
@@ -289,6 +300,7 @@ func TestSourcesOfAnotherRecipeOweTheExtractionAgain(t *testing.T) {
 }
 
 func TestListsOfPathsFailOnAClosedOrBrokenIndex(t *testing.T) {
+	t.Parallel()
 	if _, err := closed(t).GetUnchunkedSources(t.Context(), vaultA, "book", 5); err == nil {
 		t.Error("a closed index answered")
 	}

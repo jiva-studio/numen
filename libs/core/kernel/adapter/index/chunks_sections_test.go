@@ -21,6 +21,7 @@ func saveRecognizedSource(t *testing.T, db *DB, vault domain.Vault, path, hash s
 // What a scan sweeps is its own vault. A source read in another vault is that
 // vault's, and this answer holds none of it.
 func TestRecognizedStaysInsideItsVault(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 
 	saveRecognizedSource(t, db, getFirstVault(), "library/first.pdf", "hash-first")
@@ -87,6 +88,7 @@ func saveSectionedBook(t *testing.T, db *DB, vault domain.Vault, path string) {
 }
 
 func TestASectionIsFoundByItsName(t *testing.T) {
+	t.Parallel()
 	// The word-search half returns the paragraph that mentions the name most often,
 	// not the section about it.
 	ctx := t.Context()
@@ -124,6 +126,7 @@ func TestASectionIsFoundByItsName(t *testing.T) {
 }
 
 func TestOnlyTheChunkThatOpensASectionCarriesItsName(t *testing.T) {
+	t.Parallel()
 	// A small chunk positioned where a section begins is inside the chunk that
 	// opens it. One section named twice produces two answers, and the second answer
 	// is the same location.
@@ -141,6 +144,7 @@ func TestOnlyTheChunkThatOpensASectionCarriesItsName(t *testing.T) {
 }
 
 func TestASectionNamePreservesWithTheSourceItCameFrom(t *testing.T) {
+	t.Parallel()
 	// A chunk id is reused by the next chunk that needs one, so a name
 	ctx := t.Context()
 	db := openDB(t)
@@ -188,6 +192,7 @@ func TestASectionNamePreservesWithTheSourceItCameFrom(t *testing.T) {
 }
 
 func TestASectionSplitAwayIsNotFoundByItsName(t *testing.T) {
+	t.Parallel()
 	// A chunk keeps its row through a split when its content is unchanged, so a
 	// name is not removed with the chunk. A section that was removed but still
 	// matches by name returns a passage opening where nothing begins.
@@ -215,6 +220,7 @@ func TestASectionSplitAwayIsNotFoundByItsName(t *testing.T) {
 }
 
 func TestASectionSurvivesTheWayASourceIsHandedOver(t *testing.T) {
+	t.Parallel()
 	// A source is written through the port, which is a second shape of a chunk
 	// and a place a field is dropped in silence. Everything below here can be
 	// right and a section still be unfindable.

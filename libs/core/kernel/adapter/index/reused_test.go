@@ -60,6 +60,7 @@ func embedFromKeptVectors(t *testing.T, db *DB, vault domain.Vault) int {
 }
 
 func TestCoarsePass_ReachesChunkWithReusedVectorText(t *testing.T) {
+	t.Parallel()
 	// A vector is stored by the text it was made from, so a second chunk with that
 	// text costs no model call. It still needs its own coarse row: the coarse pass
 	// is the only way a dense search finds a chunk.
@@ -136,6 +137,7 @@ func TestCoarsePass_ReachesChunkWithReusedVectorText(t *testing.T) {
 }
 
 func TestAVectorSavedBackAsItIsCachedPreservesItsRowUntouched(t *testing.T) {
+	t.Parallel()
 	// A reclaimed vector is written beside its coarse row, and the vector is
 	// the one already kept. The guard writes a different vector, so a trigger
 	// that never fires cannot pass.

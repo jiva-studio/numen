@@ -50,6 +50,7 @@ func statFile(t *testing.T, shared *vaultapi.Access, path string) domain.FileSta
 }
 
 func TestPluginLinkAddInActiveVaultUsesWindowNoteUseCases(t *testing.T) {
+	t.Parallel()
 	notes := map[string]string{
 		"Danube.md": "# Danube\n\nA river of central Europe.\n",
 		"Rhine.md":  "# Rhine\n\nA river of western Europe.\n",
@@ -88,6 +89,7 @@ func TestPluginLinkAddInActiveVaultUsesWindowNoteUseCases(t *testing.T) {
 }
 
 func TestPluginLinkRemoveInActiveVaultUsesWindowNoteUseCases(t *testing.T) {
+	t.Parallel()
 	v, current, assembly := openPluginVault(t, getRivers())
 	hooks, index := openWindowUseCases(assembly)
 	shared, err := assembly.OpenPluginVault(current, hooks)
@@ -113,6 +115,7 @@ func TestPluginLinkRemoveInActiveVaultUsesWindowNoteUseCases(t *testing.T) {
 }
 
 func TestPluginLinkAddInOtherVaultBypassesWindowNoteUseCases(t *testing.T) {
+	t.Parallel()
 	other, current, assembly := openTwoPluginVaults(t)
 	hooks, index := openWindowUseCases(assembly)
 	shared, err := assembly.OpenPluginVault(current, hooks)

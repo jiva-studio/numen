@@ -6,16 +6,13 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 )
 
-// Deps is what the searches read. MaxResults is the most results one search holds, and Slots is shared by
-// every search that runs.
+// Deps is what the searches read. MaxResults is the most results one search holds.
 type Deps struct {
-	Store       Store
 	Cancels     Cancels
 	Tasks       Tasks
 	Clock       Clock
 	Entropy     machineport.Entropy
 	Policy      searchrun.Policy
-	Slots       SearchSlots
 	Generations IndexGenerations
 	Run         RunQuery
 	Names       PluginNames
@@ -23,7 +20,8 @@ type Deps struct {
 	MaxResults  int
 }
 
-// SearchRuns is the use cases of the searches plugins start, sharing one count of running searches.
+// SearchRuns is the use cases of the searches plugins start, sharing one store and one count of running
+// searches.
 type SearchRuns struct {
 	Start     *StartSearch
 	Get       *GetSearch
@@ -33,11 +31,10 @@ type SearchRuns struct {
 
 // NewSearchRuns creates the use cases of the searches over deps.
 func NewSearchRuns(deps Deps) SearchRuns {
-	kept := NewSearches(deps.Store, deps.Cancels, deps.Tasks, deps.Clock, deps.Entropy, deps.Policy)
+	kept := NewSearches(deps.Cancels, deps.Tasks, deps.Clock, deps.Entropy, deps.Policy)
 	return SearchRuns{
 		Start: &StartSearch{
-			kept: kept, generations: deps.Generations, run: deps.Run, names: deps.Names,
-			slots: deps.Slots, maxResults: deps.MaxResults,
+			kept: kept, generations: deps.Generations, run: deps.Run, names: deps.Names, maxResults: deps.MaxResults,
 		},
 		Get:       &GetSearch{kept: kept, generations: deps.Generations},
 		Remove:    &DeleteSearch{kept: kept},

@@ -141,6 +141,7 @@ func (m sourcesMovedDuringRefresh) MoveSources(ctx context.Context, vaultID doma
 // A note put in the trash keeps its transcript in the trash when the watcher's refresh of its old path
 // runs between the move of the file and the move of its text versions.
 func TestTrashingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
+	t.Parallel()
 	s := newMovedVersionsScene(t)
 	filer := versionsMovedDuringRefresh{VersionMover: s.db.Chunks().Sources(), scene: s, t: t}
 	remove := note.NewRemove(s.wiring.Writers, s.db.Notes().Queries(), s.db.Chunks().Sources(), filer, nil, nil)
@@ -156,6 +157,7 @@ func TestTrashingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
 // A note moved to another folder under another name keeps its transcript when the watcher's refresh of
 // its old path runs between the move of the file and the move of its text versions.
 func TestMovingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
+	t.Parallel()
 	s := newMovedVersionsScene(t)
 	const to = "Lectures/Heat.md"
 	move := note.NewMove(note.MoveDeps{
@@ -173,6 +175,7 @@ func TestMovingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
 // A note renamed in its folder keeps its transcript when the watcher's refresh of its old path runs
 // between the move of the file and the move of its text versions.
 func TestRenamingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
+	t.Parallel()
 	s := newMovedVersionsScene(t)
 	const to = "Talks/Heat.md"
 	move := note.NewMove(note.MoveDeps{

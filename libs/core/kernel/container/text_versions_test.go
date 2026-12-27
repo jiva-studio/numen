@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 )
@@ -79,8 +80,9 @@ func newTalkVault(t *testing.T) domain.Vault {
 }
 
 func TestATranscriptOfAPluginNotInstalledIsLiveAndFound(t *testing.T) {
+	t.Parallel()
 	v := newTalkVault(t)
-	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")}}, nil)
+	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
 	db, err := vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -101,6 +103,7 @@ func TestATranscriptOfAPluginNotInstalledIsLiveAndFound(t *testing.T) {
 }
 
 func TestRebuildingTheIndexKeepsTheTextVersions(t *testing.T) {
+	t.Parallel()
 	v := newTalkVault(t)
 	path := filepath.Join(t.TempDir(), "index.db")
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: path}}, nil)
@@ -143,8 +146,9 @@ func TestRebuildingTheIndexKeepsTheTextVersions(t *testing.T) {
 }
 
 func TestRenamingAFileKeepsItsTextVersions(t *testing.T) {
+	t.Parallel()
 	v := newTalkVault(t)
-	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")}}, nil)
+	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
 	db, err := vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -190,7 +194,7 @@ type talkIndex struct {
 func newTalkIndex(t *testing.T) talkIndex {
 	t.Helper()
 	v := newTalkVault(t)
-	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")}}, nil)
+	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
 	db, err := vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -211,6 +215,7 @@ func refreshPaths(t *testing.T, vaultDeps vaultwiring.Parts, db *Index, v domain
 }
 
 func TestRenamingAFileOnDiskMovesItsTextVersions(t *testing.T) {
+	t.Parallel()
 	talk := newTalkIndex(t)
 	s, vaultDeps, db, v, version := talk.plan, talk.parts, talk.db, talk.vault, talk.version
 	const renamed = "talks/Heron talk.mp3"
@@ -242,6 +247,7 @@ func TestRenamingAFileOnDiskMovesItsTextVersions(t *testing.T) {
 }
 
 func TestDeletingAFileOnDiskRemovesItsTextVersions(t *testing.T) {
+	t.Parallel()
 	talk := newTalkIndex(t)
 	s, vaultDeps, db, v := talk.plan, talk.parts, talk.db, talk.vault
 	raw, err := os.ReadFile(filepath.Join(v.Path, talkPath))
@@ -286,6 +292,7 @@ func (c cutOnChange) ReportVersionsChanged(v domain.Vault, path string) {
 }
 
 func TestDeletingPluginDataRemovesItsFolderAndVersions(t *testing.T) {
+	t.Parallel()
 	talk := newTalkIndex(t)
 	s, vaultDeps, db, v := talk.plan, talk.parts, talk.db, talk.vault
 	const other = "org.example.subtitles"
@@ -350,6 +357,7 @@ func TestDeletingPluginDataRemovesItsFolderAndVersions(t *testing.T) {
 }
 
 func TestRenamingAFileWhileTheCoreIsStoppedMovesItsTextVersions(t *testing.T) {
+	t.Parallel()
 	v := newTalkVault(t)
 	path := filepath.Join(t.TempDir(), "index.db")
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: path}}, nil)

@@ -1,5 +1,5 @@
 /** The calls of the devices of the identity: the list of them and the revoke of one. */
-import { createIdentityClient } from '@numen/core-client'
+import { createDevicesClient } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCallClause } from '@/shared/api/errors'
@@ -14,7 +14,7 @@ export interface DevicesApi {
 }
 
 export function createDevicesApi(rpc: MobileClients['identity']): DevicesApi {
-  const { devices } = createIdentityClient(rpc)
+  const devices = createDevicesClient(rpc)
   return {
     list: () =>
       runCall(async () => {

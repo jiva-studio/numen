@@ -14,6 +14,7 @@ import (
 // under the limit. A chunk over the model's input limit is embedded truncated,
 // and then it indexes text it does not hold.
 func TestASmallChunkIsSplitBelowTheLimitGiven(t *testing.T) {
+	t.Parallel()
 	body := strings.TrimSpace(strings.Repeat("chunks carry vectors ", 200))
 	n := domain.Note{
 		FileStat: domain.FileStat{Path: "notes/cut.md", Size: int64(len(body)), ModTime: time.Unix(0, 1)},
@@ -44,6 +45,7 @@ func TestASmallChunkIsSplitBelowTheLimitGiven(t *testing.T) {
 // A type declared by a plugin is chunked as its profile specifies: here only the headings of two levels, the
 // second without the block id it ends in, and no chunks; a type with no headings produces none.
 func TestANoteOfADeclaredTypeIsCachedAsItsProfileReturns(t *testing.T) {
+	t.Parallel()
 	profiles := map[domain.NoteType]domain.NoteProfile{
 		"sheet": {HasChunks: true, HeadingLevels: []int{1, 2}, IDHeadingLevels: []int{2}},
 		"bare":  {HeadingLevels: []int{}},
@@ -76,6 +78,7 @@ func TestANoteOfADeclaredTypeIsCachedAsItsProfileReturns(t *testing.T) {
 }
 
 func TestANoteOfATypeWithNoChunksIsNotSplit(t *testing.T) {
+	t.Parallel()
 	cuts := chunking.CutNotes{FindProfile: func(domain.NoteType) (domain.NoteProfile, bool) {
 		return domain.NoteProfile{HasChunks: false}, true
 	}}

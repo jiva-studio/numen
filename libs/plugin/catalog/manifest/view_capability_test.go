@@ -17,7 +17,7 @@ func TestReadManifest_ViewCapabilities(t *testing.T) {
 		want         error
 	}{
 		"a kind the application defines":             {`["note-editor"]}}`, nil},
-		"both kinds of the application":              {`["note-editor","vault-summary"]}}`, nil},
+		"every kind of the application":              {`["note-editor","vault-summary","conversation"]}}`, nil},
 		"a kind named after the plugin":              {`["md.example.chat.thread"]}}`, nil},
 		"a kind of no list":                          {`["graph"]}}`, manifest.ErrInvalidContribution},
 		"a kind named after another plugin":          {`["md.example.other.thread"]}}`, manifest.ErrInvalidContribution},

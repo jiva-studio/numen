@@ -20,6 +20,7 @@ import (
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
@@ -167,11 +168,12 @@ func (f *showing) hasSearchItem(text string) bool {
 // once a setting of the plugin names a connection, the source indexes the vault and answers search in that
 // window, with no reopen, and the item goes.
 func TestASourceThatDescribesItselfAfterASettingJoinsTheOpenWindow(t *testing.T) {
+	t.Parallel()
 	plugin := &connectionSource{}
 	host := startConnectionSource(t, plugin)
 	cfg := newTestInstallation(container.Config{
 		Paths: container.Paths{
-			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			IndexPath:    indexfile.GetPath(t),
 			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
 		},
 	})

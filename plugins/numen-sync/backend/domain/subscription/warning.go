@@ -5,11 +5,8 @@ import "errors"
 // WarningKey is the key of the health item that tells the subscription does not allow changes, or will not for long.
 const WarningKey = "subscription-needed"
 
-// AccountPluginID is the plugin that sells the subscription, Numen Account. The warning offers to turn it on, and the
-// window offers that only while it is off.
-const AccountPluginID = "md.numen.account"
-
-// EnableAccountTitle is what the action of the warning reads.
+// EnableAccountTitle is what the action of the warning reads. The action turns on Numen Account, which sells the
+// subscription, and the window offers it only while the plugin is off.
 const EnableAccountTitle = "Enable Numen Account"
 
 // RefusedKey is the key of the health item that tells the sync server refuses the writes of the account.

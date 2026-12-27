@@ -34,6 +34,7 @@ func TestReadingTheSettingsDecodesNoDeclaration(t *testing.T) {
 }
 
 func TestACallerCannotChangeTheSharedDeclaration(t *testing.T) {
+	t.Parallel()
 	declaration := settings.NewAppDeclaration()
 	fresh := settings.NewAppDeclaration()
 

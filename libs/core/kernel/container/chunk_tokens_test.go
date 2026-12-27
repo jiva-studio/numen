@@ -122,6 +122,7 @@ type closerOf func() error
 func (c closerOf) Close() error { return c() }
 
 func TestChunkLimitIsTheCharacterBoundOfTheChunkSizeInTheCell(t *testing.T) {
+	t.Parallel()
 	cfg := container.NewTestInstallation(container.Config{}, nil)
 
 	if got := cfg.CutNotes().Sizes.Limit; got != chunking.DefaultLimit {
@@ -138,6 +139,7 @@ func TestChunkLimitIsTheCharacterBoundOfTheChunkSizeInTheCell(t *testing.T) {
 }
 
 func TestEveryCopyOfAConfigChunksAtTheSizeSetThroughOneCopy(t *testing.T) {
+	t.Parallel()
 	cfg := container.NewTestInstallation(container.Config{}, nil)
 	copied := cfg
 
@@ -149,6 +151,7 @@ func TestEveryCopyOfAConfigChunksAtTheSizeSetThroughOneCopy(t *testing.T) {
 }
 
 func TestNotesAreChunkedAtTheSizeTheEmbeddingPluginReports(t *testing.T) {
+	t.Parallel()
 	cfg, _, _ := openChunkingConfig(t, 300)
 
 	openEmbedder(t, cfg)
@@ -162,6 +165,7 @@ func TestNotesAreChunkedAtTheSizeTheEmbeddingPluginReports(t *testing.T) {
 }
 
 func TestAChangeOfTheChunkSizeOfThePluginReachesTheCell(t *testing.T) {
+	t.Parallel()
 	cfg, host, reporter := openChunkingConfig(t, 256)
 	openEmbedder(t, cfg)
 
@@ -174,6 +178,7 @@ func TestAChangeOfTheChunkSizeOfThePluginReachesTheCell(t *testing.T) {
 }
 
 func TestWithNoEmbeddingPluginNotesAreChunkedAtTheDefaultLimit(t *testing.T) {
+	t.Parallel()
 	cfg := container.NewTestInstallation(container.Config{}, nil)
 
 	embedder, closeEmbedder, err := cfg.Embedder(t.Context())
@@ -192,6 +197,7 @@ func TestWithNoEmbeddingPluginNotesAreChunkedAtTheDefaultLimit(t *testing.T) {
 }
 
 func TestNoChunkSizeFromThePluginKeepsTheCellAtZero(t *testing.T) {
+	t.Parallel()
 	cfg, _, _ := openChunkingConfig(t, 0)
 
 	openEmbedder(t, cfg)
@@ -206,6 +212,7 @@ func TestNoChunkSizeFromThePluginKeepsTheCellAtZero(t *testing.T) {
 
 // The file texts follow the number through the recipe they keep, which names the sizes.
 func TestFileTextsAreChunkedAtTheLimitOfTheCell(t *testing.T) {
+	t.Parallel()
 	db := makeIndex(t)
 	cfg := container.NewTestInstallation(container.Config{Paths: container.Paths{ServiceDir: ".numen"}}, nil)
 	v := domain.Vault{ID: "v", Path: t.TempDir()}
@@ -232,6 +239,7 @@ func TestFileTextsAreChunkedAtTheLimitOfTheCell(t *testing.T) {
 }
 
 func TestEverySiteThatChunksNotesUsesTheSizeThePluginReports(t *testing.T) {
+	t.Parallel()
 	cfg, _, _ := openChunkingConfig(t, 300)
 	openEmbedder(t, cfg)
 	db := makeIndex(t)
@@ -264,6 +272,7 @@ func TestEverySiteThatChunksNotesUsesTheSizeThePluginReports(t *testing.T) {
 
 // UpdateIndex and ReadWholeVault hide the cut they make, so the recipe each one records says it.
 func TestTheNotesUpdateIndexAndReadWholeVaultSaveAreRecordedAtTheSizeThePluginReports(t *testing.T) {
+	t.Parallel()
 	cfg, _, _ := openChunkingConfig(t, 300)
 	openEmbedder(t, cfg)
 	db := makeIndex(t)
@@ -300,6 +309,7 @@ func TestTheNotesUpdateIndexAndReadWholeVaultSaveAreRecordedAtTheSizeThePluginRe
 }
 
 func TestAScanChecksTheRecordedChunkingOnlyWhereTheSizeIsKnown(t *testing.T) {
+	t.Parallel()
 	db := makeIndex(t)
 	cfg := container.NewTestInstallation(container.Config{}, nil)
 
@@ -314,6 +324,7 @@ func TestAScanChecksTheRecordedChunkingOnlyWhereTheSizeIsKnown(t *testing.T) {
 }
 
 func TestANewChunkSizeMakesTheNextScanReadTheNotesAgain(t *testing.T) {
+	t.Parallel()
 	db := makeIndex(t)
 	cfg := container.NewTestInstallation(container.Config{}, nil)
 	v := vaulttest.NewVault(t, map[string]string{

@@ -72,6 +72,7 @@ func listThemeNames(t *testing.T, cfg TestInstallation) []string {
 // The theme list is read from the discovered manifests: a plugin without a process contributes its
 // themes, and no plugin is started to answer.
 func TestListThemesListsPluginThemesBeforeAnyPluginIsActive(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	writeThemesPlugin(t, root, themesPluginID, `"desktop.notes"`)
 	cfg := openThemesConfig(t, "desktop.notes", root)
@@ -91,6 +92,7 @@ func TestListThemesListsPluginThemesBeforeAnyPluginIsActive(t *testing.T) {
 }
 
 func TestAPluginThemeIsReadFromThePluginFolder(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	writeThemesPlugin(t, root, themesPluginID, `"desktop.notes"`)
 	cfg := openThemesConfig(t, "desktop.notes", root)
@@ -108,6 +110,7 @@ func TestAPluginThemeIsReadFromThePluginFolder(t *testing.T) {
 }
 
 func TestListThemesListsNoThemeOfAPluginForAnotherTarget(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	writeThemesPlugin(t, root, themesPluginID, `"desktop.cards"`)
 	cfg := openThemesConfig(t, "desktop.notes", root)
@@ -120,6 +123,7 @@ func TestListThemesListsNoThemeOfAPluginForAnotherTarget(t *testing.T) {
 }
 
 func TestListThemesListsNoThemeOfADisabledPlugin(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	writeThemesPlugin(t, root, themesPluginID, `"desktop.notes"`)
 	cfg := openThemesConfig(t, "desktop.notes", root)
@@ -141,6 +145,7 @@ func TestListThemesListsNoThemeOfADisabledPlugin(t *testing.T) {
 }
 
 func TestAStoredThemeOfADisabledPluginFallsBackToTheDefault(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	writeThemesPlugin(t, root, themesPluginID, `"desktop.notes"`)
 	cfg := openThemesConfig(t, "desktop.notes", root)
@@ -172,6 +177,7 @@ func TestAStoredThemeOfADisabledPluginFallsBackToTheDefault(t *testing.T) {
 }
 
 func TestAPluginThemeLinkedOutOfThePluginFolderIsNotRead(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	dir := writeThemesPlugin(t, root, themesPluginID, `"desktop.notes"`)
 	cfg := openThemesConfig(t, "desktop.notes", root)
@@ -201,6 +207,7 @@ func TestAPluginThemeLinkedOutOfThePluginFolderIsNotRead(t *testing.T) {
 
 // A config with no plugin host offers the default theme alone.
 func TestListThemesOfAConfigWithoutAPluginHostListsTheDefaultAlone(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	cfg := NewTestInstallation(Config{
 		Paths: Paths{
@@ -219,6 +226,7 @@ func TestListThemesOfAConfigWithoutAPluginHostListsTheDefaultAlone(t *testing.T)
 // A plugin linked into the application carries its themes in its files: they are listed and read like those of a
 // plugin on disk.
 func TestAThemeOfALinkedPluginIsListedAndRead(t *testing.T) {
+	t.Parallel()
 	manifestText := `{"id":"` + themesPluginID + `","name":"Sample Themes","version":"2026.10.1","targets":["mobile.notes"],
 		"contributes":{"themes":[{"id":"night","name":"Night","appearance":"dark","file":"themes/night.css"}]}}`
 	management, supervision, err := OpenPluginRoles(NewResources(), PluginHostRequest{

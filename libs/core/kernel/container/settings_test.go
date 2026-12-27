@@ -33,6 +33,7 @@ func writeSettings(t *testing.T, output string) (TestInstallation, string) {
 // What the window is given is every setting, so a setting the file leaves out
 // is read out as what this installation is doing about it.
 func TestTheSettingsReadOutHoldWhatTheFilePreservesOut(t *testing.T) {
+	t.Parallel()
 	cfg, path := writeSettings(t, `{"app": {"appearance": {"theme": "mine:sea"}}}`)
 
 	store := settingswiring.CreateSettingsStore(cfg.buildSettingsWiring())
@@ -61,6 +62,7 @@ func TestTheSettingsReadOutHoldWhatTheFilePreservesOut(t *testing.T) {
 // A written setting is stored at its current position, and every key the user
 // added stays in place.
 func TestASettingSavedPreservesTheRestOfTheFileAlone(t *testing.T) {
+	t.Parallel()
 	cfg, path := writeSettings(t, `{
   "app": {"appearance": {"theme": "mine:sea"}},
   "something_this_build_knows_nothing_about": 7
@@ -95,6 +97,7 @@ func TestASettingSavedPreservesTheRestOfTheFileAlone(t *testing.T) {
 
 // Several settings are written together.
 func TestSettingsSavedTogetherAllArrive(t *testing.T) {
+	t.Parallel()
 	cfg, path := writeSettings(t, `{}`)
 
 	err := settingswiring.GetSettingsWriter(cfg.buildSettingsWiring())([]settingsdomain.Setting{
@@ -146,6 +149,7 @@ func TestASettingsFileThatIsNotReadableIsRefused(t *testing.T) {
 }
 
 func TestSettingsThatCannotBeSavedAreRefused(t *testing.T) {
+	t.Parallel()
 	target := DefaultSettings()
 	target.Appearance.InterfaceScale = math.NaN()
 
@@ -161,6 +165,7 @@ func TestSettingsThatCannotBeSavedAreRefused(t *testing.T) {
 // Every section of the settings arrives in the configuration, and the compute
 // plan is resolved from the performance section.
 func TestAConfigurationCarriesEverySectionOfTheSettings(t *testing.T) {
+	t.Parallel()
 	response := DefaultSettings()
 	response.Performance = settings.Performance{Profile: machinedomain.ProfileEco}
 
@@ -173,6 +178,7 @@ func TestAConfigurationCarriesEverySectionOfTheSettings(t *testing.T) {
 
 // A notice is stored for the settings reader to display to the user.
 func TestSettings_AddNoticeAccumulatesNotices(t *testing.T) {
+	t.Parallel()
 	var target settings.File
 	target.AddNotice("first")
 	target.AddNotice("second")
@@ -192,6 +198,7 @@ func (p *profileHost) SetPerformance(_ context.Context, performance plugindomain
 }
 
 func TestWritingAnotherSettingSendsNoProfile(t *testing.T) {
+	t.Parallel()
 	cfg, _ := writeSettings(t, `{}`)
 	host := &profileHost{}
 	cfg.TestPlugins = &TestPlugins{Preferences: &PluginPreferences{configuration: pluginConfiguration{PluginConfig: host}}}
@@ -207,6 +214,7 @@ func TestWritingAnotherSettingSendsNoProfile(t *testing.T) {
 
 // A configuration copied before the settings were applied keeps the plan it had.
 func TestApplySettingsKeepsTheOriginalConfiguration(t *testing.T) {
+	t.Parallel()
 	response := DefaultSettings()
 	response.Performance = settings.Performance{Profile: machinedomain.ProfileEco}
 	before := NewTestInstallation(Config{}, nil)

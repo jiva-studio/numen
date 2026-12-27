@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 
@@ -228,17 +229,13 @@ func (resetWalkFeed) ListFileChanges(_ context.Context, q host.FileChangeQuery) 
 	return host.FileChangePage{Next: host.FileChangeCursor{FeedID: "f2", Seq: 1}, IsReset: true}, nil
 }
 
-func TestAWalkStopsAtAResetAndReportsIt(t *testing.T) {
-	var reported []error
+func TestAResetDuringAWalkFailsTheUpdate(t *testing.T) {
 	follower := feed.New(func(domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: resetWalkFeed{}, Store: hosttest.New("Lectures").Store(), Pending: pendingjson.Codec{}}
-	}, newRuns(), func(_ string, err error) { reported = append(reported, err) })
+	}, newRuns(), func(string, error) {})
 
-	if err := follower.Execute(t.Context(), "Lectures"); err != nil {
-		t.Fatal(err)
-	}
-	if len(reported) != 1 {
-		t.Errorf("reported %v, want the reset of the walk once", reported)
+	if err := follower.Execute(t.Context(), "Lectures"); !errors.Is(err, changes.ErrReset) {
+		t.Errorf("the update answered %v, want %v", err, changes.ErrReset)
 	}
 }
 

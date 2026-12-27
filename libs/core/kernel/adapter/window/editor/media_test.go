@@ -38,6 +38,7 @@ func newMediaClient(t *testing.T) numenv1connect.MediaServiceClient {
 }
 
 func TestResolveAddress_ReturnsTheLoopbackAddressOfAVaultFile(t *testing.T) {
+	t.Parallel()
 	client := newMediaClient(t)
 
 	answer, err := client.ResolveAddress(t.Context(), connect.NewRequest(&v1.ResolveAddressRequest{Address: talk}))
@@ -54,6 +55,7 @@ func TestResolveAddress_ReturnsTheLoopbackAddressOfAVaultFile(t *testing.T) {
 }
 
 func TestResolveAddress_RejectsAMissingVaultFile(t *testing.T) {
+	t.Parallel()
 	client := newMediaClient(t)
 
 	_, err := client.ResolveAddress(t.Context(), connect.NewRequest(&v1.ResolveAddressRequest{Address: "talks/none.mp3"}))
@@ -117,6 +119,7 @@ func newStoreClient(t *testing.T, files storedFiles) numenv1connect.MediaService
 }
 
 func TestResolveAddress_ServesAFileOfAPluginStoreInPieces(t *testing.T) {
+	t.Parallel()
 	client := newStoreClient(t, storedFiles{importer: {clipName: []byte(clipBytes)}})
 
 	answer, err := client.ResolveAddress(t.Context(), connect.NewRequest(&v1.ResolveAddressRequest{Address: "plugin://" + importer + "/" + clipName}))
@@ -138,6 +141,7 @@ func TestResolveAddress_ServesAFileOfAPluginStoreInPieces(t *testing.T) {
 }
 
 func TestResolveAddress_ServesAPageOfAPluginStoreWithItsFramesAndReferrer(t *testing.T) {
+	t.Parallel()
 	client := newStoreClient(t, storedFiles{importer: {pageName: []byte(pageBytes)}})
 
 	answer, err := client.ResolveAddress(t.Context(), connect.NewRequest(&v1.ResolveAddressRequest{Address: "plugin://" + importer + "/" + pageName}))
@@ -157,6 +161,7 @@ func TestResolveAddress_ServesAPageOfAPluginStoreWithItsFramesAndReferrer(t *tes
 }
 
 func TestResolveAddress_RejectsTheAddressOfAPluginFileOfAnotherSize(t *testing.T) {
+	t.Parallel()
 	files := storedFiles{importer: {clipName: []byte(clipBytes)}}
 	client := newStoreClient(t, files)
 	answer, err := client.ResolveAddress(t.Context(), connect.NewRequest(&v1.ResolveAddressRequest{Address: "plugin://" + importer + "/" + clipName}))
@@ -172,6 +177,7 @@ func TestResolveAddress_RejectsTheAddressOfAPluginFileOfAnotherSize(t *testing.T
 }
 
 func TestResolveAddress_AnswersAMissingPluginFileAndAMalformedAddress(t *testing.T) {
+	t.Parallel()
 	client := newStoreClient(t, storedFiles{importer: {}})
 	for address, want := range map[string]connect.Code{
 		"plugin://" + importer + "/gone.mp4": connect.CodeNotFound,

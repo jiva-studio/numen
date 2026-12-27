@@ -15,6 +15,7 @@ import (
 )
 
 func TestEveryMigrationIsNamedAndOrdered(t *testing.T) {
+	t.Parallel()
 	got, err := loadMigrations()
 	if err != nil {
 		t.Fatal(err)
@@ -33,6 +34,7 @@ func TestEveryMigrationIsNamedAndOrdered(t *testing.T) {
 }
 
 func TestVersionOfRejectsUnnumberedFiles(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"initial.sql", "_initial.sql", "abc_initial.sql", "0000_zero.sql", "0007"} {
 		if _, err := parseVersion(name); err == nil {
 			t.Errorf("%q was accepted", name)
@@ -45,6 +47,7 @@ func TestVersionOfRejectsUnnumberedFiles(t *testing.T) {
 }
 
 func TestStatementsIgnoreCommentsAndBlanks(t *testing.T) {
+	t.Parallel()
 	got := splitStatements("-- a comment\n\nSELECT 1;\n-- another\n;\nSELECT 2;\n")
 	if len(got) != 2 {
 		t.Fatalf("got %d statements: %q", len(got), got)
@@ -52,6 +55,7 @@ func TestStatementsIgnoreCommentsAndBlanks(t *testing.T) {
 }
 
 func TestFreshDatabaseIsAtTheNewestVersion(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "index.db")
 
@@ -77,6 +81,7 @@ func TestFreshDatabaseIsAtTheNewestVersion(t *testing.T) {
 }
 
 func TestReopeningAppliesNothingAndKeepsData(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "index.db")
 
@@ -110,6 +115,7 @@ func TestReopeningAppliesNothingAndKeepsData(t *testing.T) {
 }
 
 func TestMigrationsRunInOneTransactionEach(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "index.db")
 
@@ -149,6 +155,7 @@ func TestMigrationsRunInOneTransactionEach(t *testing.T) {
 // A migration written for the preceding schema fails on a schema that lacks it.
 // The failure is reported by this build, and the index is not modified.
 func TestAnIndexWhoseSchemaDoesNotMatchItsNumberIsRefused(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "index.db")
 
@@ -196,6 +203,7 @@ func TestAnIndexWhoseSchemaDoesNotMatchItsNumberIsRefused(t *testing.T) {
 
 // An index this binary migrated is left where it is.
 func TestAnIndexOfItsOwnIsNotBuiltAgain(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "index.db")
 
@@ -229,6 +237,7 @@ func TestAnIndexOfItsOwnIsNotBuiltAgain(t *testing.T) {
 // change, and modernc.org/sqlite rolls it back with the rest of an explicit
 // transaction that never commits.
 func TestPragmaUserVersionRollsBackWithItsTransaction(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "index.db")
 

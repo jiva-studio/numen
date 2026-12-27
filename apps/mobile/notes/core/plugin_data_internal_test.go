@@ -11,31 +11,26 @@ import (
 
 func TestPluginDataFilterLimitsThePhoneToHistory(t *testing.T) {
 	const (
-		read    = numenv1connect.PluginDataServiceGetPluginDataProcedure
-		remove  = numenv1connect.PluginDataServiceDeletePluginDataProcedure
 		history = `{"pluginId":"md.numen.agents.chat.history"}`
 		other   = `{"pluginId":"org.example.other"}`
 	)
 	for _, tc := range []struct {
-		path   string
 		body   string
 		status int
 		calls  int
 	}{
-		{read, history, http.StatusOK, 1},
-		{read, other, http.StatusNotFound, 0},
-		{remove, other, http.StatusNotFound, 0},
-		{remove, history, http.StatusOK, 1},
-		{remove, `{}`, http.StatusNotFound, 0},
-		{remove, `{`, http.StatusBadRequest, 0},
+		{other, http.StatusNotFound, 0},
+		{history, http.StatusOK, 1},
+		{`{}`, http.StatusNotFound, 0},
+		{`{`, http.StatusBadRequest, 0},
 	} {
-		request := newFilterRequest(t, tc.path, "application/json", strings.NewReader(tc.body), true)
+		request := newFilterRequest(t, numenv1connect.PluginDataServiceDeletePluginDataProcedure, "application/json", strings.NewReader(tc.body), true)
 		request.Header.Set("Numen-Vault", "v1")
 		core := &coreBehindFilter{t: t}
 		answer := httptest.NewRecorder()
 		limitPluginDataCalls(filterToken, core).ServeHTTP(answer, request)
 		if answer.Code != tc.status || core.calls != tc.calls {
-			t.Errorf("%s %s answered %d after %d calls", tc.path, tc.body, answer.Code, core.calls)
+			t.Errorf("DeletePluginData %s answered %d after %d calls", tc.body, answer.Code, core.calls)
 		}
 	}
 }

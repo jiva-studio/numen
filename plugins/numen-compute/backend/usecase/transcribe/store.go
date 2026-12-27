@@ -13,19 +13,47 @@ import (
 // fileExtension ends the name of a transcript in the plugin's folder: `<hash of the recording>.jsonl`.
 const fileExtension = ".jsonl"
 
-// job is one recording being transcribed: its path, the hash of its bytes the transcript is kept under, the
-// plugin's folder of its vault and the text versions of its vault.
+// Vault is where the transcripts of one vault are kept: the plugin's folder in its store and its text versions.
+type Vault struct {
+	Folder Folder
+	Texts  host.TextVersions
+}
+
+func (v Vault) findDoneVersion(ctx context.Context, path string) (domain.TextVersionID, bool, error) {
+	listing, err := v.Texts.ListVersions(ctx, path)
+	if err != nil {
+		// gomutants:disable-next-line RETURN_TRUE reason="both callers return the error before they read whether the transcript is done"
+		return "", false, err
+	}
+	byID := make(map[domain.TextVersionID]domain.TextVersion, len(listing.Versions))
+	for _, version := range listing.Versions {
+		byID[version.GetID()] = version
+	}
+	for id := listing.Live; ; {
+		version, isFound := byID[id]
+		if !isFound {
+			return "", false, nil
+		}
+		if version.PluginID == PluginID && version.File == version.Key+fileExtension {
+			return listing.Live, true, nil
+		}
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="the live version heads a chain the host checked for cycles, so the walk never meets an id twice"
+		delete(byID, id)
+		id = version.Source
+	}
+}
+
+// job is one recording being transcribed: its path, the hash of its bytes the transcript is kept under and its vault.
 type job struct {
-	path   string
-	key    string
-	folder Folder
-	texts  host.TextVersions
+	path  string
+	key   string
+	vault Vault
 }
 
 func (j job) getFileName() string { return j.key + fileExtension }
 
 func (j job) hasTranscript(ctx context.Context) (bool, error) {
-	_, err := j.folder.Read(ctx, j.getFileName())
+	_, err := j.vault.Folder.Read(ctx, j.getFileName())
 	if errors.Is(err, host.ErrNotExist) {
 		return false, nil
 	}
@@ -41,7 +69,7 @@ func (j job) putKeptVersion(ctx context.Context) (bool, error) {
 }
 
 func (j job) putVersionOnce(ctx context.Context) error {
-	listing, err := j.texts.ListVersions(ctx, j.path)
+	listing, err := j.vault.Texts.ListVersions(ctx, j.path)
 	if err != nil {
 		return err
 	}
@@ -54,7 +82,7 @@ func (j job) putVersionOnce(ctx context.Context) error {
 }
 
 func (j job) putVersion(ctx context.Context) error {
-	_, err := j.texts.PutVersion(ctx, host.TextPut{
+	_, err := j.vault.Texts.PutVersion(ctx, host.TextPut{
 		Path: j.path, Key: j.key, Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: textKind, InputHash: j.key, File: j.getFileName(),
 	})
 	return err

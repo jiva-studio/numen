@@ -26,6 +26,7 @@ func openWithShortBusyTimeout(t *testing.T, path string) *sql.DB {
 // another process waits the busy timeout, receives a database-locked error, and
 // retries.
 func TestAWriteWaitsOutAWriterInAnotherProcess(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "index.db")
 	lockedDB := openDBAt(t, path)

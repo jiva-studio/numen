@@ -174,6 +174,7 @@ func writeMeaningManifest(t *testing.T, pluginDir, version string) {
 // starting the plugin, reads a vault with nothing to embed without starting it, starts it for new texts and
 // for a search by meaning, gives it back after each, and never starts it for a search by words.
 func TestTheSearchSourceRunsOnlyWhileThereIsWork(t *testing.T) {
+	t.Parallel()
 	plugin := &meaningPlugin{}
 	pluginDir, port := serveMeaningPlugin(t, plugin)
 	cacheRoot := t.TempDir()
@@ -231,6 +232,7 @@ func TestTheSearchSourceRunsOnlyWhileThereIsWork(t *testing.T) {
 
 // A new version of the plugin asks it for its description again.
 func TestANewVersionOfTheSearchSourceIsAskedForItsDescription(t *testing.T) {
+	t.Parallel()
 	plugin := &meaningPlugin{}
 	pluginDir, port := serveMeaningPlugin(t, plugin)
 	cacheRoot := t.TempDir()

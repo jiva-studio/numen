@@ -7,6 +7,7 @@ import (
 )
 
 func TestFormatInt64s(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		in   []int64
 		want string
@@ -34,6 +35,7 @@ func TestFormatInt64sFillsItsBufferOnce(t *testing.T) {
 }
 
 func TestFormatKinds(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		in   []domain.SourceKind
 		want string

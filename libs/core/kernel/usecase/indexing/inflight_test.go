@@ -69,6 +69,7 @@ func (s *scriptedVectors) getEmbeddedPaths() []string {
 // first source's successor only if it was not in flight, and the held sources
 // once their change is reported.
 func TestCancelMarksTheSourcesInFlight(t *testing.T) {
+	t.Parallel()
 	one := func(path string) (string, []string) { return path, []string{path} }
 	tests := []struct {
 		name     string

@@ -20,12 +20,14 @@ func newConnection(id, name string) connection.Connection {
 }
 
 func TestConnectionsIsNotAPluginId(t *testing.T) {
+	t.Parallel()
 	if manifest.IsValidID("connections") {
 		t.Error("connections is a valid plugin id, so the section would clash with a plugin")
 	}
 }
 
 func TestNoOwnerDeclaresTheConnectionsSection(t *testing.T) {
+	t.Parallel()
 	for _, path := range [][]string{{"connections"}, {"connections", "0", "name"}} {
 		if err := check(path, "x"); !errors.Is(err, settingsdomain.ErrUndeclared) {
 			t.Errorf("a write at %v gave %v, want ErrUndeclared", path, err)
@@ -34,6 +36,7 @@ func TestNoOwnerDeclaresTheConnectionsSection(t *testing.T) {
 }
 
 func TestAConnectionIsReadFromTheFile(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{`+validConnectionsSection+`}`))
 	if err != nil {
 		t.Fatal(err)
@@ -52,6 +55,7 @@ func TestAConnectionIsReadFromTheFile(t *testing.T) {
 }
 
 func TestAMalformedConnectionsSectionIsReadWithANotice(t *testing.T) {
+	t.Parallel()
 	for what, body := range map[string]string{
 		"a string":                  `{"connections":"oops"}`,
 		"a list of numbers":         `{"connections":[1,2]}`,
@@ -74,6 +78,7 @@ func TestAMalformedConnectionsSectionIsReadWithANotice(t *testing.T) {
 }
 
 func TestInvalidConnectionsAreLeftOutOfForceAndTheFileIsNotTouched(t *testing.T) {
+	t.Parallel()
 	body := `{"connections":[` +
 		`{"id":"c0a1b2c3d","type":"a.b/x","name":"Good","revision":1},` +
 		`{"id":"bad","type":"a.b/x","name":"Bad id","revision":1},` +
@@ -102,6 +107,7 @@ func TestInvalidConnectionsAreLeftOutOfForceAndTheFileIsNotTouched(t *testing.T)
 }
 
 func TestAConnectionWhoseTypeIsNotInstalledOrWhoseFieldIsNotDeclaredStaysInForce(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"connections":[{"id":"c0a1b2c3d","type":"gone.plugin/x","name":"Old","revision":2,"fields":{"removedField":"v"}}]}`))
 	if err != nil {
 		t.Fatal(err)
@@ -115,6 +121,7 @@ func TestAConnectionWhoseTypeIsNotInstalledOrWhoseFieldIsNotDeclaredStaysInForce
 }
 
 func TestChangeConnectionsPreservesOtherSections(t *testing.T) {
+	t.Parallel()
 	const before = "{\n  \"app\":   {\"appearance\": {\"mode\": \"dark\"}},\n  \"md.numen.alpha\": {\"model\": \"small\"}\n}\n"
 	path := write(t, before)
 
@@ -144,6 +151,7 @@ func TestChangeConnectionsPreservesOtherSections(t *testing.T) {
 }
 
 func TestChangeConnectionsSkipsTheWriteOnFailureOrAnUnchangedList(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{`+validConnectionsSection+`}`)
 	before := readFile(t, path)
 	errRefused := errors.New("refused")
@@ -164,6 +172,7 @@ func TestChangeConnectionsSkipsTheWriteOnFailureOrAnUnchangedList(t *testing.T) 
 }
 
 func TestChangeConnectionsCreatesTheFileAndRefusesInvalidJSON(t *testing.T) {
+	t.Parallel()
 	missing := filepath.Join(t.TempDir(), "numen.json")
 	add := func(list []connection.Connection) ([]connection.Connection, error) {
 		return append(list, newConnection("c0a1b2c3d", "Work")), nil
@@ -182,6 +191,7 @@ func TestChangeConnectionsCreatesTheFileAndRefusesInvalidJSON(t *testing.T) {
 }
 
 func TestConnectionsKeepTheirOrder(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{}`)
 	files := settings.NewFiles()
 	for _, id := range []string{"c00000001", "c00000002", "c00000003"} {

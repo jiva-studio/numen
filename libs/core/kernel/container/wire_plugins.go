@@ -155,7 +155,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	audio := audiosession.New()
 	reader := collectionbridge.NewReader(management.Activation, management.Registry)
 	lender := hostendpoint.NewLenderWith(hostendpoint.Lent{
-		Audio:            audiousecase.NewReadAudio(audio),
+		Audio:            audiousecase.NewSessions(audio, audio),
 		CollectionReader: reader.Read,
 	})
 	lendHostEndpoint(management, roles, lender)

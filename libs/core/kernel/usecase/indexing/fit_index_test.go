@@ -62,6 +62,7 @@ func (x *vectorIndex) Shrink(context.Context) error {
 }
 
 func TestFitIndexSetsTheWidthOfTheModel(t *testing.T) {
+	t.Parallel()
 	index := &vectorIndex{}
 	model := &embedder{dims: 8}
 
@@ -77,6 +78,7 @@ func TestFitIndexSetsTheWidthOfTheModel(t *testing.T) {
 }
 
 func TestFitIndexWithoutEmbedderChangesNothing(t *testing.T) {
+	t.Parallel()
 	index := &vectorIndex{}
 
 	if err := NewFitIndex(index, nil, false).Execute(t.Context(), nil); err != nil {
@@ -88,6 +90,7 @@ func TestFitIndexWithoutEmbedderChangesNothing(t *testing.T) {
 }
 
 func TestFitIndexOnRebuildDeletesOtherRecipesAndReportsCompaction(t *testing.T) {
+	t.Parallel()
 	failed := errors.New("disk full")
 	index := &vectorIndex{compactErr: failed}
 	model := &embedder{dims: 8}
@@ -110,6 +113,7 @@ func TestFitIndexOnRebuildDeletesOtherRecipesAndReportsCompaction(t *testing.T) 
 // The minimum the model reports is applied to the index, so the chunks shorter than it lose their
 // vectors under the recipe of the model only, and it is applied after the index is fitted to the model.
 func TestFitIndexAppliesTheMinimumChunkLengthOfTheModel(t *testing.T) {
+	t.Parallel()
 	index := &vectorIndex{}
 	model := &embedder{dims: 8, minLen: 40}
 
@@ -126,6 +130,7 @@ func TestFitIndexAppliesTheMinimumChunkLengthOfTheModel(t *testing.T) {
 
 // The minimum is not part of the recipe: changing it must not make a stored vector stale.
 func TestMinimumChunkLengthIsNotPartOfTheRecipe(t *testing.T) {
+	t.Parallel()
 	a := (&embedder{dims: 8, minLen: 0}).Describe().Recipe()
 	b := (&embedder{dims: 8, minLen: 500}).Describe().Recipe()
 	if a != b {

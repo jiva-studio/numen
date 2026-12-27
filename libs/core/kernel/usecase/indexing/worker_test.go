@@ -453,6 +453,7 @@ func testANoteSaveStopsTheVectorPass(t *testing.T, openReading openFunc) {
 // The pass for a note written waits for the quiet period, and a second write
 // puts it off again.
 func TestAWakeForNotesIsLeftOnceWhateverTheNumberOfChanges(t *testing.T) {
+	t.Parallel()
 	worker := NewWorker(Config{})
 	for range 3 {
 		worker.WakeNotes()
@@ -463,6 +464,7 @@ func TestAWakeForNotesIsLeftOnceWhateverTheNumberOfChanges(t *testing.T) {
 }
 
 func TestVersionChangeRequestsExtractionOfTheFileAgain(t *testing.T) {
+	t.Parallel()
 	worker := NewWorker(Config{Quiet: time.Hour, CreateTimer: time.After})
 	v := domain.Vault{ID: "v1"}
 	session := newVaultSession(worker, v)

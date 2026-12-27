@@ -39,6 +39,47 @@ type Apply func(ctx context.Context, batch []host.FileChange) error
 // review come in the next batches.
 type Review func(ctx context.Context) error
 
+// ErrReset is a feed that reset while ReadAll read it.
+var ErrReset = errors.New("the file change feed reset while it was read")
+
+// ReadAll reads the feed from its start and passes a file.added change of every file the vault holds to
+// apply, a page at a time. It returns the cursor after the last page. The files of the pages applied before an
+// error are only a part of the vault.
+func ReadAll(ctx context.Context, feed host.FileChangeLister, apply Apply) (host.FileChangeCursor, error) {
+	added := []string{host.EventFileAdded}
+	head, err := readPage(ctx, feed, host.FileChangeCursor{}, added)
+	if err != nil {
+		return host.FileChangeCursor{}, err
+	}
+	cursor := host.FileChangeCursor{FeedID: head.Next.FeedID, Seq: 0}
+	for {
+		page, err := readPage(ctx, feed, cursor, added)
+		if err != nil {
+			return host.FileChangeCursor{}, err
+		}
+		if page.IsReset {
+			return host.FileChangeCursor{}, ErrReset
+		}
+		if len(page.Changes) > 0 {
+			if err := apply(ctx, page.Changes); err != nil {
+				return host.FileChangeCursor{}, err
+			}
+		}
+		if !page.HasMore {
+			return page.Next, nil
+		}
+		cursor = page.Next
+	}
+}
+
+func readPage(ctx context.Context, feed host.FileChangeLister, since host.FileChangeCursor, events []string) (host.FileChangePage, error) {
+	page, err := feed.ListFileChanges(ctx, host.FileChangeQuery{Since: since, Events: events, Limit: 0})
+	if err != nil {
+		return host.FileChangePage{}, fmt.Errorf("read the file changes: %w", err)
+	}
+	return page, nil
+}
+
 // Follow reads the changes of the events after the cursor of the source up to the end of the feed.
 // The cursor is written after each batch is applied and after a review; an error of apply or review
 // leaves the cursor where it was and is returned.
@@ -75,9 +116,9 @@ type follower struct {
 }
 
 func (f *follower) readBatch(ctx context.Context, cursor host.FileChangeCursor) (host.FileChangePage, error) {
-	page, err := f.from.Feed.ListFileChanges(ctx, host.FileChangeQuery{Since: cursor, Events: f.events})
+	page, err := readPage(ctx, f.from.Feed, cursor, f.events)
 	if err != nil {
-		return host.FileChangePage{}, fmt.Errorf("read the file changes: %w", err)
+		return host.FileChangePage{}, err
 	}
 	switch {
 	case page.IsReset && f.isReviewed:

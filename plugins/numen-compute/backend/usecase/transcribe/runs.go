@@ -61,7 +61,7 @@ func (r *runs) releaseCheck() {
 	r.wg.Done()
 }
 
-func (r *runs) start(ctx context.Context, taskID string, isUserStarted bool, run func(context.Context)) {
+func (r *runs) start(ctx context.Context, taskID string, isUserStarted bool, run, notifyEnd func(context.Context)) {
 	turn := make(chan struct{})
 	r.mu.Lock()
 	if !r.isClosed() && r.queue.Enqueue(turn, isUserStarted) {
@@ -69,11 +69,13 @@ func (r *runs) start(ctx context.Context, taskID string, isUserStarted bool, run
 	}
 	r.mu.Unlock()
 	go func() {
+		defer r.wg.Done()
+		defer notifyEnd(ctx)
 		select {
 		case <-turn:
-			defer r.release(taskID, true)
+			defer r.releaseClaim(taskID, true)
 		case <-r.closing:
-			defer r.release(taskID, false)
+			defer r.releaseClaim(taskID, false)
 		}
 		runCtx, cancel := r.cancelOnClose(ctx)
 		defer cancel()
@@ -81,14 +83,18 @@ func (r *runs) start(ctx context.Context, taskID string, isUserStarted bool, run
 	}()
 }
 
-func (r *runs) release(taskID string, hasTurn bool) {
+func (r *runs) cancelClaim(taskID string) {
+	defer r.wg.Done()
+	r.releaseClaim(taskID, false)
+}
+
+func (r *runs) releaseClaim(taskID string, hasTurn bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.queue.Release(taskID)
 	if hasTurn {
 		r.startNext()
 	}
-	r.wg.Done()
 }
 
 func (r *runs) startNext() {

@@ -13,6 +13,7 @@ import (
 )
 
 func TestTheSourceTimeColumnIsNanosecondsSinceTheEpoch(t *testing.T) {
+	t.Parallel()
 	if got := chunk.ConvertNanosToTime(0); !got.IsZero() {
 		t.Errorf("zero is a row that names no time, got %v", got)
 	}
@@ -40,6 +41,7 @@ func TestTheSourceTimeColumnIsNanosecondsSinceTheEpoch(t *testing.T) {
 }
 
 func TestTheStatementsAreTheOnesTheRepositoryRuns(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"save_source", "insert_chunk", "keep_vector", "move_sources"} {
 		if got, err := os.ReadFile("sql/" + name + ".sql"); err != nil || strings.TrimSpace(string(got)) == "" {
 			t.Errorf("no statement is named %s: %v", name, err)
@@ -48,6 +50,7 @@ func TestTheStatementsAreTheOnesTheRepositoryRuns(t *testing.T) {
 }
 
 func TestASavedSourceContainsWhatItWasGiven(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	err := s.db.Chunks().Repository().SaveSource(t.Context(), repoVaultA, chunk.Source{
 		Path: "books/a.epub", Kind: "book", Size: 77, MTime: 1234, ContentHash: "h1", Recipe: "r1", Producer: "ocr",
@@ -73,6 +76,7 @@ func TestASavedSourceContainsWhatItWasGiven(t *testing.T) {
 }
 
 func TestASourceSavedAgainKeepsItsRowAndConsumesTheNewValues(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	repo := s.db.Chunks().Repository()
 	first := chunk.Source{Path: "a.epub", Kind: "book", Size: 1, MTime: 10, ContentHash: "h1", Recipe: "r1", Producer: "p1"}
@@ -97,6 +101,7 @@ func TestASourceSavedAgainKeepsItsRowAndConsumesTheNewValues(t *testing.T) {
 }
 
 func TestUnknownVault_RejectsWritesAndReturnsEmpty(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	repo := s.db.Chunks().Repository()
 	const stranger domain.VaultID = "01STRANGER"
@@ -126,6 +131,7 @@ func TestUnknownVault_RejectsWritesAndReturnsEmpty(t *testing.T) {
 }
 
 func TestAnIndexThatCannotNameTheVaultReturnsWhyOnEveryWrite(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	repo := s.db.Chunks().Repository()
 	s.exec(`DROP TABLE vaults`)
@@ -149,6 +155,7 @@ func TestAnIndexThatCannotNameTheVaultReturnsWhyOnEveryWrite(t *testing.T) {
 }
 
 func TestAWriteWhoseContextIsMissingReturnsItCouldNotBegin(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	repo := s.db.Chunks().Repository()
 	src := chunk.Source{Path: "a.epub", Kind: "book", Size: 1, MTime: 1}
@@ -183,6 +190,7 @@ func TestAWriteWhoseContextIsMissingReturnsItCouldNotBegin(t *testing.T) {
 }
 
 func TestAnExtractionIsASourceAndItsChunksTogether(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	chunks := []chunk.Chunk{{Start: 0, Length: 20, Location: "ch 1", Text: "whole", Small: []chunk.Chunk{
 		{Start: 0, Length: 10, Text: "left"}, {Start: 10, Length: 10, Text: "right"},
@@ -203,6 +211,7 @@ func TestAnExtractionIsASourceAndItsChunksTogether(t *testing.T) {
 }
 
 func TestSaveExtraction_RollsBackSourceOnChunkFailure(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.exec(`CREATE TRIGGER refuse BEFORE INSERT ON chunks BEGIN SELECT RAISE(ABORT, 'boom'); END`)
 
@@ -216,6 +225,7 @@ func TestSaveExtraction_RollsBackSourceOnChunkFailure(t *testing.T) {
 }
 
 func TestChunksReplacedForASourceTheIndexDoesNotHoldSayWhich(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.cut(repoVaultA, "book", "a.epub", nil)
 
@@ -234,6 +244,7 @@ func TestChunksReplacedForASourceTheIndexDoesNotHoldSayWhich(t *testing.T) {
 }
 
 func TestReplaceChunks_StoresLargeAndNestedSmallRows(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{
 		{Start: 0, Length: 20, Location: "chapter 1", Text: "whole one", Small: []chunk.Chunk{
@@ -276,6 +287,7 @@ func TestReplaceChunks_StoresLargeAndNestedSmallRows(t *testing.T) {
 }
 
 func TestReplaceChunks_RetainsRowsOfSurvivingText(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	repo := s.db.Chunks().Repository()
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{
@@ -341,6 +353,7 @@ func TestReplaceChunks_RetainsRowsOfSurvivingText(t *testing.T) {
 }
 
 func TestReplaceChunks_RetainsVectorUsedByOtherSource(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	repo := s.db.Chunks().Repository()
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{Start: 0, Length: 5, Text: "shared words"}})
@@ -360,6 +373,7 @@ func TestReplaceChunks_RetainsVectorUsedByOtherSource(t *testing.T) {
 }
 
 func TestAChunkIsCachedOnlyBySameTextAtTheSameSize(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{Start: 0, Length: 5, Text: "same"}})
 	was := s.rowsOf(repoVaultA, "a.epub")[0]
@@ -376,6 +390,7 @@ func TestAChunkIsCachedOnlyBySameTextAtTheSameSize(t *testing.T) {
 }
 
 func TestATextThatOccursTwiceIsTwoRowsAndEachIsCachedOnce(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	repo := s.db.Chunks().Repository()
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{Start: 0, Length: 5, Text: "echo"}, {Start: 5, Length: 5, Text: "echo"}})
@@ -406,6 +421,7 @@ func TestATextThatOccursTwiceIsTwoRowsAndEachIsCachedOnce(t *testing.T) {
 }
 
 func TestTheSectionsAChunkOpensAreIndexedByName(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	repo := s.db.Chunks().Repository()
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{
@@ -456,6 +472,7 @@ func TestTheSectionsAChunkOpensAreIndexedByName(t *testing.T) {
 }
 
 func TestASplitKeepsAnotherSourceOfTheSameTextApart(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	repo := s.db.Chunks().Repository()
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{Start: 0, Length: 5, Text: "same"}})
@@ -475,6 +492,7 @@ func TestASplitKeepsAnotherSourceOfTheSameTextApart(t *testing.T) {
 }
 
 func TestSaveVectors_InsertsPerChunkAndReplacesOnResave(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	repo := s.db.Chunks().Repository()
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{Start: 0, Length: 5, Text: "one"}, {Start: 5, Length: 5, Text: "two"}})
@@ -518,6 +536,7 @@ func TestSaveVectors_InsertsPerChunkAndReplacesOnResave(t *testing.T) {
 }
 
 func TestVectorsGoInBatchesEachCommittedOnItsOwn(t *testing.T) {
+	t.Parallel()
 	for _, size := range []int{1, 2, 3, 4, 7} {
 		t.Run(fmt.Sprintf("batch of %d", size), func(t *testing.T) {
 			s := newStore(t)
@@ -546,6 +565,7 @@ func TestVectorsGoInBatchesEachCommittedOnItsOwn(t *testing.T) {
 }
 
 func TestAVectorThatFailsPreservesTheBatchesBeforeItSaved(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	var trimmed []chunk.Chunk
 	for i := range 5 {
@@ -571,6 +591,7 @@ func TestAVectorThatFailsPreservesTheBatchesBeforeItSaved(t *testing.T) {
 }
 
 func TestSaveVectors_BatchesAtOneThousand(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	var trimmed []chunk.Chunk
 	for i := range 1001 {
@@ -597,6 +618,7 @@ func TestSaveVectors_BatchesAtOneThousand(t *testing.T) {
 }
 
 func TestRemovedSourcesTakeEverythingMadeFromThem(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	repo := s.db.Chunks().Repository()
 	for _, path := range []string{"a.epub", "b.epub", "c.epub"} {
@@ -648,6 +670,7 @@ func TestRemovedSourcesTakeEverythingMadeFromThem(t *testing.T) {
 }
 
 func TestRemovingNoSourcesChangesNothing(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{Start: 0, Length: 4, Text: "x"}})
 

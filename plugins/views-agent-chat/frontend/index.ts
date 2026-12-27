@@ -4,6 +4,7 @@ import {
   type PluginContext,
   formatErrorMessage,
 } from '@numen/plugin-sdk'
+import { conversationview } from '@numen/plugin-sdk/contracts'
 import { runInBackground } from '@numen/ui'
 import { useConversation } from './thread'
 import AgentTab from './ui/AgentTab.vue'
@@ -23,14 +24,13 @@ export { AGENT, createAgentKind } from './model/kind'
 export { ConversationView }
 export { useAgentConversation } from './model/useAgentConversation'
 export * from './types'
-import { CONVERSATION_VIEW } from './types'
 export { WORDS } from './words'
 
 /** The key of the setting of the rows the turns of the chat go through. */
 const AGENTS_SETTING = 'connections'
 
 export function activate(plugin: PluginContext, host: HostServices): void {
-  plugin.register.addView({ capability: CONVERSATION_VIEW, component: ConversationView })
+  plugin.register.addView({ capability: conversationview.CAPABILITY, component: ConversationView })
   const { workspace } = host.ui
   if (!workspace) return
   const { connections } = host.work

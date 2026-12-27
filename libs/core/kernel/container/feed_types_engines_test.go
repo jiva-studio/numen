@@ -18,10 +18,12 @@ func listUndecodedRecordings() []string {
 }
 
 func TestOcrFeedTypes(t *testing.T) {
+	t.Parallel()
 	checkFeedTypes(t, "md.numen.engines.ocr", []domain.ContentType{pdfType, pngType}, []domain.ContentType{noteType, epubType, mp3Type, mp4Type})
 }
 
 func TestTranscriptionFeedTypes(t *testing.T) {
+	t.Parallel()
 	table := contenttype.Open()
 	takes := getContentTypes(table, listDecodedRecordings())
 	ignores := append(getContentTypes(table, listUndecodedRecordings()), noteType, pdfType, epubType, pngType)
@@ -29,6 +31,7 @@ func TestTranscriptionFeedTypes(t *testing.T) {
 }
 
 func TestTranscriptionOffersTranscribeOnlyForTheFormatsItDecodes(t *testing.T) {
+	t.Parallel()
 	table := contenttype.Open()
 	condition := getTranscribeCondition(t)
 	for _, path := range listDecodedRecordings() {

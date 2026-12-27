@@ -56,6 +56,7 @@ use (
 	./plugins/views-flashcards-studio
 	./plugins/views-media-viewer
 	./plugins/views-plex-graph
+	./tests/plugins
 	./tools/checks/structure/go
 	./tools/checks/style/comments
 	./tools/checks/test/no-sleep

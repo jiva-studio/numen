@@ -11,6 +11,7 @@ import (
 )
 
 func TestGetIndexCounts(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		setup func(t *testing.T, db *index.DB)
@@ -145,6 +146,7 @@ func TestGetIndexCounts(t *testing.T) {
 }
 
 func TestGetIndexCountsFailsOnABrokenIndex(t *testing.T) {
+	t.Parallel()
 	if _, err := closed(t).GetIndexCounts(t.Context(), vaultA, recipe); err == nil {
 		t.Error("a closed index answered")
 	}
@@ -155,6 +157,7 @@ func TestGetIndexCountsFailsOnABrokenIndex(t *testing.T) {
 }
 
 func TestGetIndexSizes(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	empty, err := db.Chunks().Vectors().GetIndexSizes(t.Context())
 	if err != nil {
@@ -179,6 +182,7 @@ func TestGetIndexSizes(t *testing.T) {
 }
 
 func TestGetIndexSizesFailsOnAClosedIndex(t *testing.T) {
+	t.Parallel()
 	if _, err := closed(t).GetIndexSizes(t.Context()); err == nil {
 		t.Error("a closed index answered")
 	}
@@ -192,6 +196,7 @@ func TestGetIndexSizesFailsOnAClosedIndex(t *testing.T) {
 // A chunk shorter than the minimum length carries no vector, so it is left out of both counts, the
 // total and the one by extension. The smallest chunks of the fixture hold 50 bytes.
 func TestGetIndexCountsBelowTheMinimum(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		minimum int

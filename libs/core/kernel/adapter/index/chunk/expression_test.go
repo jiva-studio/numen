@@ -6,6 +6,7 @@ import (
 )
 
 func TestOrdinaryWordsAreNotFTSSyntax(t *testing.T) {
+	t.Parallel()
 	// Each of these is a legitimate search term, and each is a syntax error when
 	// passed to FTS5 unquoted: a hyphen is read as a column reference, a plus as an
 	// operator, a quote as the start of a string.
@@ -21,12 +22,14 @@ func TestOrdinaryWordsAreNotFTSSyntax(t *testing.T) {
 }
 
 func TestWordsAreCombinedWithImplicitAnd(t *testing.T) {
+	t.Parallel()
 	if got, want := BuildExpression("entropy shannon", true), `"entropy" "shannon"*`; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
 func TestTheLastWordIsMatchedOnItsPrefix(t *testing.T) {
+	t.Parallel()
 	// The index holds whole words, and a word still being typed is a prefix of
 	// the one in the text.
 	if got, want := BuildExpression("наставник", true), `"наставник"*`; got != want {
@@ -39,12 +42,14 @@ func TestTheLastWordIsMatchedOnItsPrefix(t *testing.T) {
 }
 
 func TestEmbeddedQuotesAreDoubled(t *testing.T) {
+	t.Parallel()
 	if got, want := BuildExpression(`say"hello`, true), `"say""hello"*`; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
 func TestBlankInputProducesNoExpression(t *testing.T) {
+	t.Parallel()
 	// An empty expression is not a query that matches everything; the caller
 	// answers with nothing.
 	for _, input := range []string{"", "   ", "\t\n"} {
@@ -55,6 +60,7 @@ func TestBlankInputProducesNoExpression(t *testing.T) {
 }
 
 func TestExpression_ExactTermsWhenNotGrowing(t *testing.T) {
+	t.Parallel()
 	// A search by words is what answers a question spelled precisely. An agent
 	// asking whether a word is in the vault is asking about that word.
 	if got, want := BuildExpression("наставник", false), `"наставник"`; got != want {
@@ -91,6 +97,7 @@ func getExpressionInputs() []string {
 }
 
 func TestExpressionMatchesReference(t *testing.T) {
+	t.Parallel()
 	for _, input := range getExpressionInputs() {
 		for _, growing := range []bool{false, true} {
 			if got, want := BuildExpression(input, growing), expressionReference(input, growing); got != want {

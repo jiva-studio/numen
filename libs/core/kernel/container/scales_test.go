@@ -8,6 +8,7 @@ import (
 )
 
 func TestNewCheckInterfaceScaleRejectsAScaleOutsideItsBounds(t *testing.T) {
+	t.Parallel()
 	if err := container.NewCheckInterfaceScale().Execute("-interface-scale", 1.25); err != nil {
 		t.Errorf("CheckInterfaceScale(1.25) = %v, want nil", err)
 	}
@@ -18,6 +19,7 @@ func TestNewCheckInterfaceScaleRejectsAScaleOutsideItsBounds(t *testing.T) {
 }
 
 func TestNewCheckTextScaleRejectsAScaleOutsideItsBounds(t *testing.T) {
+	t.Parallel()
 	if err := container.NewCheckTextScale().Execute("-text-scale", 1); err != nil {
 		t.Errorf("CheckTextScale(1) = %v, want nil", err)
 	}

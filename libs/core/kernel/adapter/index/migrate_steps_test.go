@@ -53,6 +53,7 @@ func hasTable(t *testing.T, db *sql.DB, name string) bool {
 // A migration whose any step fails is reported with what failed, and the index
 // stays at the version it was at, holding nothing of the migration.
 func TestAMigrationStepThatFailsPreservesTheIndexAtItsVersion(t *testing.T) {
+	t.Parallel()
 	for _, step := range []struct {
 		name   string
 		breaks func(string) bool
@@ -84,6 +85,7 @@ func TestAMigrationStepThatFailsPreservesTheIndexAtItsVersion(t *testing.T) {
 
 // An index whose version cannot be read is reported, and nothing is built in it.
 func TestAnIndexWhoseVersionCannotBeReadIsNotMigrated(t *testing.T) {
+	t.Parallel()
 	db, faults := openBreakingMigration(t, filepath.Join(t.TempDir(), "index.db"))
 	faults.breakWhere(t, func(query string) bool { return query == "PRAGMA user_version" })
 
@@ -98,6 +100,7 @@ func TestAnIndexWhoseVersionCannotBeReadIsNotMigrated(t *testing.T) {
 }
 
 func TestAFailedMigrationIsNamedAndCarriesItsCause(t *testing.T) {
+	t.Parallel()
 	db, faults := openBreakingMigration(t, filepath.Join(t.TempDir(), "index.db"))
 	faults.breakOn(t, "PRAGMA user_version = 1")
 
@@ -116,6 +119,7 @@ func TestAFailedMigrationIsNamedAndCarriesItsCause(t *testing.T) {
 
 // A file name that is not a migration's names no version.
 func TestAFileNameThatIsNotAMigrationsProducesVersionZero(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"initial.sql", "abc_initial.sql", "0000_zero.sql", "-3_negative.sql"} {
 		if v, err := parseVersion(name); err == nil || v != 0 {
 			t.Errorf("%q gave %d, %v", name, v, err)
@@ -125,6 +129,7 @@ func TestAFileNameThatIsNotAMigrationsProducesVersionZero(t *testing.T) {
 
 // Comment lines go and every other line stays, each on a line of its own.
 func TestCommentsAreTakenOutLineByLine(t *testing.T) {
+	t.Parallel()
 	got := stripComments("SELECT 1\n  -- note\nFROM x")
 	if got != "SELECT 1\nFROM x\n" {
 		t.Errorf("got %q", got)

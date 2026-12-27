@@ -41,6 +41,7 @@ func (w *moveRecordingWindow) getMoves() []domain.Move {
 }
 
 func TestTheWindowFollowsANoteAPluginRenamesOrMoves(t *testing.T) {
+	t.Parallel()
 	notes := getRivers()
 	v, current, assembly := openPluginVault(t, notes)
 	refresh := assembly.GetRefresh()
@@ -92,6 +93,7 @@ func openTwoPluginVaults(t *testing.T) (other domain.Vault, current func() (doma
 }
 
 func TestWindowIgnoresPluginMoveInOtherVault(t *testing.T) {
+	t.Parallel()
 	other, current, assembly := openTwoPluginVaults(t)
 	refresh := assembly.GetRefresh()
 	window := &moveRecordingWindow{}
@@ -140,6 +142,7 @@ func (w *vaultMoveRecordingWindow) ShowMove(ctx context.Context, move domain.Mov
 }
 
 func TestWindowIgnoresPluginRenameCompletingAfterVaultSwitch(t *testing.T) {
+	t.Parallel()
 	cfg := container.NewTestInstallation(container.Config{
 		Paths: container.Paths{
 			IndexPath:       indexfile.GetPath(t),
@@ -196,6 +199,7 @@ func TestWindowIgnoresPluginRenameCompletingAfterVaultSwitch(t *testing.T) {
 }
 
 func TestWindowMoveAfterPluginMoveIsShownToTheWindow(t *testing.T) {
+	t.Parallel()
 	v, current, assembly := openPluginVault(t, getRivers())
 	refresh := assembly.GetRefresh()
 	window := &moveRecordingWindow{}

@@ -10,6 +10,7 @@ import (
 )
 
 func TestTheLockFileNextToTheSettingsFileIsNoEvent(t *testing.T) {
+	t.Parallel()
 	cfg, path, _ := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
 
@@ -24,6 +25,7 @@ func TestTheLockFileNextToTheSettingsFileIsNoEvent(t *testing.T) {
 }
 
 func TestSeveralWritesOfTheFileInQuickSuccessionArriveAsOneBatch(t *testing.T) {
+	t.Parallel()
 	cfg, path, _ := openInstallation(t, `{"app":{"appearance":{"textScale":1}}}`)
 	reader := listen(t, cfg)
 
@@ -39,6 +41,7 @@ func TestSeveralWritesOfTheFileInQuickSuccessionArriveAsOneBatch(t *testing.T) {
 }
 
 func TestTheFileIsWatchedAgainWhenAReaderSubscribesAfterTheLastOneLeft(t *testing.T) {
+	t.Parallel()
 	cfg, path, _ := openInstallation(t, `{"app":{"appearance":{"mode":"light"}}}`)
 	_, stop := cfg.SubscribeSettingChanges()
 	stop()
@@ -54,6 +57,7 @@ func TestTheFileIsWatchedAgainWhenAReaderSubscribesAfterTheLastOneLeft(t *testin
 // A plugin host that stops following the settings ends the watch of the file: a reader that subscribes later is
 // measured against the file as it is then, so a save made while no one followed is no change to it.
 func TestAPluginHostThatStopsFollowingTheSettingsEndsTheWatchOfTheFile(t *testing.T) {
+	t.Parallel()
 	cfg, path, _ := openInstallation(t, `{"app":{"appearance":{"mode":"light"}}}`)
 	container.OpenStopFollowingSettings(cfg.Preferences, cfg.Resources).Execute()
 	if err := os.WriteFile(path, []byte(`{"app":{"appearance":{"mode":"dark"}}}`), 0o600); err != nil {
@@ -69,6 +73,7 @@ func TestAPluginHostThatStopsFollowingTheSettingsEndsTheWatchOfTheFile(t *testin
 }
 
 func TestAWriteThatDisablesAPluginReachesThePluginHost(t *testing.T) {
+	t.Parallel()
 	cfg, _, host := openInstallation(t, `{}`)
 	reader := listen(t, cfg)
 
@@ -86,6 +91,7 @@ func TestAWriteThatDisablesAPluginReachesThePluginHost(t *testing.T) {
 }
 
 func TestAPluginHostReceivesNoChangeAfterItIsUnsubscribed(t *testing.T) {
+	t.Parallel()
 	cfg, path, host := openInstallation(t, `{}`)
 	container.UnsubscribeHost(cfg)
 	reader := listen(t, cfg)

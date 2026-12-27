@@ -10,6 +10,7 @@ import (
 )
 
 func TestStaleQueries_FileRecipeAndModelKeys(t *testing.T) {
+	t.Parallel()
 	// Three keys, because three different things go out of date and each one is
 	// repaired by different work: the file, the recipe that read it, and the
 	// model the vectors came from.
@@ -76,6 +77,7 @@ func TestStaleQueries_FileRecipeAndModelKeys(t *testing.T) {
 }
 
 func TestTheChildKeyOfAChunkIsIndexed(t *testing.T) {
+	t.Parallel()
 	// A cascade finds children by their foreign key and scans the whole table for
 	// every removed parent when that key has no index. A query plan does not show
 	// this: the delete runs as a subprogram of the parent's, so the test checks
@@ -115,6 +117,7 @@ func hasLeadingColumn(ctx context.Context, t *testing.T, db *DB, table, column s
 // one population. They have to agree on which chunks that is, or the total is
 // never reached and a bar stops short of the end for ever.
 func TestHowFarAndWhatIsLeftAgreeOnWhatIsCounted(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 	vault := getFirstVault()

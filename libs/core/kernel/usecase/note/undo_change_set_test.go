@@ -22,6 +22,7 @@ const (
 )
 
 func TestUndoOfARunRestoresTheNotesItWrote(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": coldBefore})
 	ctx := asAgent(t.Context(), heatRun)
 	f.write(ctx, t, "Heat.md", heatAfter)
@@ -42,6 +43,7 @@ func TestUndoOfARunRestoresTheNotesItWrote(t *testing.T) {
 }
 
 func TestUndoOfARunRestoresTheContentBeforeTheFirstOfSeveralWrites(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	ctx := asAgent(t.Context(), heatRun)
 	f.write(ctx, t, "Heat.md", heatAfter)
@@ -56,6 +58,7 @@ func TestUndoOfARunRestoresTheContentBeforeTheFirstOfSeveralWrites(t *testing.T)
 }
 
 func TestUndoOfARunKeepsANoteThePersonChangedSinceAndNamesIt(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": coldBefore})
 	ctx := asAgent(t.Context(), heatRun)
 	f.write(ctx, t, "Heat.md", heatAfter)
@@ -77,6 +80,7 @@ func TestUndoOfARunKeepsANoteThePersonChangedSinceAndNamesIt(t *testing.T) {
 }
 
 func TestUndoOfARunKeepsANoteAnotherProgramChangedSince(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Cold.md": coldBefore})
 	f.write(asAgent(t.Context(), heatRun), t, "Cold.md", coldAfter)
 	f.writeOutside(t, "Cold.md", coldMine)
@@ -92,6 +96,7 @@ func TestUndoOfARunKeepsANoteAnotherProgramChangedSince(t *testing.T) {
 }
 
 func TestUndoOfARunSendsANoteItCreatedToTheTrash(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.create(asAgent(t.Context(), heatRun), t, "Warm.md", warm)
 
@@ -109,6 +114,7 @@ func TestUndoOfARunSendsANoteItCreatedToTheTrash(t *testing.T) {
 }
 
 func TestUndoOfARunKeepsANoteItCreatedThatChangedSince(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.create(asAgent(t.Context(), heatRun), t, "Warm.md", warm)
 	f.clock.Advance(time.Minute)
@@ -125,6 +131,7 @@ func TestUndoOfARunKeepsANoteItCreatedThatChangedSince(t *testing.T) {
 }
 
 func TestUndoOfARunMovesANoteItRemovedBack(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore, "Steam.md": steam})
 	if _, err := f.remove().Execute(asAgent(t.Context(), heatRun), f.vault, "Steam.md"); err != nil {
 		t.Fatal(err)
@@ -144,6 +151,7 @@ func TestUndoOfARunMovesANoteItRemovedBack(t *testing.T) {
 }
 
 func TestUndoOfARunMovesANoteItMovedBack(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": "# Cold\nSee [[Heat]].\n"})
 	if _, _, err := f.moveFile().Execute(asAgent(t.Context(), heatRun), f.vault, "Heat.md", "Physics/Heat.md"); err != nil {
 		t.Fatal(err)
@@ -160,6 +168,7 @@ func TestUndoOfARunMovesANoteItMovedBack(t *testing.T) {
 }
 
 func TestTheWritesOfAnUndoAreThePersonsInAChangeSetThatRevertsTheRun(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.write(asAgent(t.Context(), heatRun), t, "Heat.md", heatAfter)
 	f.clock.Advance(time.Minute)
@@ -180,6 +189,7 @@ func TestTheWritesOfAnUndoAreThePersonsInAChangeSetThatRevertsTheRun(t *testing.
 }
 
 func TestUndoOfARunSkipsTheWritesOfAnotherRun(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": coldBefore})
 	f.write(asAgent(t.Context(), heatRun), t, "Heat.md", heatAfter)
 	f.write(asAgent(t.Context(), otherRun), t, "Cold.md", coldAfter)
@@ -212,6 +222,7 @@ func (f undoFixture) findRevert(t *testing.T, path, changeSet string) string {
 }
 
 func TestAnUndoIsUndoneByUndoingItsChangeSet(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.write(asAgent(t.Context(), heatRun), t, "Heat.md", heatAfter)
 	f.undo(t, heatRun)
@@ -246,6 +257,7 @@ func TestAnUndoIsUndoneByUndoingItsChangeSet(t *testing.T) {
 }
 
 func TestAnUndoOfACreationAndARemovalIsUndone(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Steam.md": steam})
 	ctx := asAgent(t.Context(), heatRun)
 	f.create(ctx, t, "Warm.md", warm)
@@ -267,6 +279,7 @@ func TestAnUndoOfACreationAndARemovalIsUndone(t *testing.T) {
 }
 
 func TestAPartialUndoRevertsTheChangeSet(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore, "Cold.md": coldBefore})
 	ctx := asAgent(t.Context(), heatRun)
 	f.write(ctx, t, "Heat.md", heatAfter)
@@ -282,6 +295,7 @@ func TestAPartialUndoRevertsTheChangeSet(t *testing.T) {
 }
 
 func TestAnUndoThatWritesNothingRecordsNothing(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Cold.md": coldBefore})
 	f.write(asAgent(t.Context(), heatRun), t, "Cold.md", coldAfter)
 	f.writeOutside(t, "Cold.md", coldMine)
@@ -297,6 +311,7 @@ func TestAnUndoThatWritesNothingRecordsNothing(t *testing.T) {
 }
 
 func TestAWriteOfARunAfterItsUndoIsNotReverted(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	ctx := asAgent(t.Context(), heatRun)
 	f.write(ctx, t, "Heat.md", heatAfter)
@@ -310,6 +325,7 @@ func TestAWriteOfARunAfterItsUndoIsNotReverted(t *testing.T) {
 }
 
 func TestARevertedChangeSetStaysRevertedAfterARestart(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.write(asAgent(t.Context(), heatRun), t, "Heat.md", heatAfter)
 	f.undo(t, heatRun)

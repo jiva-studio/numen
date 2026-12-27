@@ -80,6 +80,7 @@ func itemsRelatedTo(msg *v1.NoteGraph, relatedTo string) []string {
 }
 
 func TestDepthZeroAndOneAnswerAlikeWithNoItemOfDepthTwo(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, relatedVault())
 
 	none := mustAskRelated(t, client, "Entropy.md", 0)
@@ -101,6 +102,7 @@ func TestDepthZeroAndOneAnswerAlikeWithNoItemOfDepthTwo(t *testing.T) {
 }
 
 func TestDepthTwoAnswersTheNotesRelatedToEachRelatedNote(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, relatedVault())
 
 	got := mustAskRelated(t, client, "Entropy.md", 2)
@@ -118,6 +120,7 @@ func TestDepthTwoAnswersTheNotesRelatedToEachRelatedNote(t *testing.T) {
 }
 
 func TestASiblingHasItsOwnRelatedNotesAndNoSiblings(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, relatedVault())
 
 	got := mustAskRelated(t, client, "Entropy.md", 2)
@@ -133,6 +136,7 @@ func TestASiblingHasItsOwnRelatedNotesAndNoSiblings(t *testing.T) {
 }
 
 func TestTheFocusIsNeverAnItemAndANoteBelongsToEachNoteItIsRelatedTo(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, relatedVault())
 
 	got := mustAskRelated(t, client, "Entropy.md", 2)
@@ -149,6 +153,7 @@ func TestTheFocusIsNeverAnItemAndANoteBelongsToEachNoteItIsRelatedTo(t *testing.
 }
 
 func TestDepthTwoHasNoLimitAndTheConnectionsOfDepthOne(t *testing.T) {
+	t.Parallel()
 	notes := map[string]string{
 		"Entropy.md": noteWith("Entropy", "child Big"),
 		"Big.md":     noteWith("Big"),
@@ -171,6 +176,7 @@ func TestDepthTwoHasNoLimitAndTheConnectionsOfDepthOne(t *testing.T) {
 }
 
 func TestItemsOfDepthTwoFollowTheNotesRelatedToTheFocus(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, relatedVault())
 
 	got := mustAskRelated(t, client, "Entropy.md", 2)
@@ -215,6 +221,7 @@ func isSubsequence(got, order []string) bool {
 }
 
 func TestAnItemOfDepthTwoCarriesTheTypeAndTabKindItHasAsAFocus(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Entropy.md": noteWith("Entropy", "child Heat"),
 		"Heat.md":    noteWith("Heat", "child Gauge"),
@@ -239,6 +246,7 @@ func TestAnItemOfDepthTwoCarriesTheTypeAndTabKindItHasAsAFocus(t *testing.T) {
 }
 
 func TestADepthBeyondTwoIsAnError(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, relatedVault())
 
 	_, err := askRelated(t, client, "Entropy.md", 3)
@@ -263,6 +271,7 @@ func askManyRelated(t *testing.T, client questions, paths []string, depth uint32
 }
 
 func TestEachPathAnswersWithItsOwnGraphInTheOrderOfTheRequest(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, relatedVault())
 	paths := []string{"Heat.md", "Physics.md", "Entropy.md"}
 
@@ -286,6 +295,7 @@ func TestEachPathAnswersWithItsOwnGraphInTheOrderOfTheRequest(t *testing.T) {
 }
 
 func TestAnUnknownPathHasAnEmptyGraphAndTheOtherGraphsAreWhole(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, relatedVault())
 
 	got, err := askManyRelated(t, client, []string{"Entropy.md", "Nowhere.md", "Heat.md"}, 1)
@@ -305,6 +315,7 @@ func TestAnUnknownPathHasAnEmptyGraphAndTheOtherGraphsAreWhole(t *testing.T) {
 }
 
 func TestNoPathsAnswerNoGraphs(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, relatedVault())
 
 	got, err := askManyRelated(t, client, nil, 1)
@@ -318,6 +329,7 @@ func TestNoPathsAnswerNoGraphs(t *testing.T) {
 }
 
 func TestMoreThanTheMostPathsFailTheCall(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, relatedVault())
 	paths := func(n int) []string {
 		out := make([]string, n)
@@ -338,6 +350,7 @@ func TestMoreThanTheMostPathsFailTheCall(t *testing.T) {
 }
 
 func TestAnInvalidDepthFailsTheCallForEveryPath(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, relatedVault())
 
 	_, err := askManyRelated(t, client, []string{"Entropy.md", "Heat.md"}, 3)

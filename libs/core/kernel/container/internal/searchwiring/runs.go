@@ -9,8 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
 	queryusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchslot"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchstore"
 )
 
 func NewSearchRuns(
@@ -18,13 +16,11 @@ func NewSearchRuns(
 	getPluginName func(pluginID string) string, manifests pluginmanifest.Manifests, clock vaultwiring.Clock,
 ) *queryusecase.SearchRuns {
 	runs := queryusecase.NewSearchRuns(queryusecase.Deps{
-		Store:       searchstore.New(),
 		Cancels:     searchcancel.NewSearches(clock),
 		Tasks:       tasks,
 		Clock:       clock,
 		Entropy:     vaultwiring.GetEntropy(),
 		Policy:      searchrundomain.DefaultPolicy(),
-		Slots:       searchslot.New(searchrundomain.DefaultPolicy().MaxRunning),
 		Generations: generations,
 		Run:         find.Execute,
 		Names:       getPluginName,

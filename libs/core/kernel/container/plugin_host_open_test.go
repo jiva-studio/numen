@@ -8,6 +8,7 @@ import (
 )
 
 func TestOpenPluginRoles_RefusesABuiltInPluginWhoseManifestCannotBeRead(t *testing.T) {
+	t.Parallel()
 	_, _, err := container.OpenPluginRoles(container.NewResources(), container.PluginHostRequest{
 		Target: "desktop.notes", Report: func(error) {},
 		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
@@ -21,6 +22,7 @@ func TestOpenPluginRoles_RefusesABuiltInPluginWhoseManifestCannotBeRead(t *testi
 }
 
 func TestOpenPluginRoles_OpensTheAccountWhenAsked(t *testing.T) {
+	t.Parallel()
 	var follow func(context.Context)
 
 	_, _, err := container.OpenPluginRoles(container.NewResources(), container.PluginHostRequest{

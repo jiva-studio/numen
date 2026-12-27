@@ -2,7 +2,6 @@ package index
 
 import (
 	"database/sql"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -25,7 +24,7 @@ func getRiversTime() time.Time { return time.Date(2026, 6, 2, 14, 30, 5, 1234567
 
 func openHashIndex(t *testing.T) *DB {
 	t.Helper()
-	db, err := Open(t.Context(), filepath.Join(t.TempDir(), "index.db"))
+	db, err := Open(t.Context(), newMigratedTemplate().GetPath(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,6 +73,7 @@ func isSameContentHash(a, b text.ContentHash) bool {
 }
 
 func TestFindContentHashReturnsSavedHashStatFileIDAndHashTime(t *testing.T) {
+	t.Parallel()
 	db := openHashIndex(t)
 	scan(t, db, riversPath, 2048, getRiversTime())
 	saveContentHash(t, db, getRiversRecord())
@@ -85,6 +85,7 @@ func TestFindContentHashReturnsSavedHashStatFileIDAndHashTime(t *testing.T) {
 }
 
 func TestAScannedRowHasNoHashNoFileIDAndNoHashTime(t *testing.T) {
+	t.Parallel()
 	db := openHashIndex(t)
 	scan(t, db, riversPath, 2048, getRiversTime())
 
@@ -96,6 +97,7 @@ func TestAScannedRowHasNoHashNoFileIDAndNoHashTime(t *testing.T) {
 }
 
 func TestSaveContentHashWithOtherStatAndHashWritesNothing(t *testing.T) {
+	t.Parallel()
 	db := openHashIndex(t)
 	scan(t, db, riversPath, 2048, getRiversTime())
 	saveContentHash(t, db, getRiversRecord())
@@ -111,6 +113,7 @@ func TestSaveContentHashWithOtherStatAndHashWritesNothing(t *testing.T) {
 }
 
 func TestSaveContentHashWithTheSameHashWritesTheNewStat(t *testing.T) {
+	t.Parallel()
 	db := openHashIndex(t)
 	scan(t, db, riversPath, 2048, getRiversTime())
 	saveContentHash(t, db, getRiversRecord())
@@ -125,6 +128,7 @@ func TestSaveContentHashWithTheSameHashWritesTheNewStat(t *testing.T) {
 }
 
 func TestSaveContentHashOfAFileWithNoRowWritesNothing(t *testing.T) {
+	t.Parallel()
 	db := openHashIndex(t)
 	record := getRiversRecord()
 	record.Path = "library/unscanned.pdf"
@@ -143,6 +147,7 @@ func TestSaveContentHashOfAFileWithNoRowWritesNothing(t *testing.T) {
 }
 
 func TestFindContentHashOfAnotherVaultFindsNothing(t *testing.T) {
+	t.Parallel()
 	db := openHashIndex(t)
 	scan(t, db, riversPath, 2048, getRiversTime())
 	saveContentHash(t, db, getRiversRecord())
@@ -166,6 +171,7 @@ func readHashColumns(t *testing.T, db *DB, path string) (sql.NullInt64, sql.Null
 }
 
 func TestAScanOfTheFileClearsItsFileIDAndHashTime(t *testing.T) {
+	t.Parallel()
 	db := openHashIndex(t)
 	scan(t, db, riversPath, 2048, getRiversTime())
 	saveContentHash(t, db, getRiversRecord())
@@ -185,6 +191,7 @@ func TestAScanOfTheFileClearsItsFileIDAndHashTime(t *testing.T) {
 }
 
 func TestASaveOfTheNoteClearsItsFileIDAndHashTime(t *testing.T) {
+	t.Parallel()
 	db := openHashIndex(t)
 	const path = "notes/rivers.md"
 	note := noteAt(path, "Rivers", "deltas and estuaries")
@@ -211,6 +218,7 @@ func TestASaveOfTheNoteClearsItsFileIDAndHashTime(t *testing.T) {
 }
 
 func TestSaveContentHashWritesOnlyTheRowOfItsVault(t *testing.T) {
+	t.Parallel()
 	db := openHashIndex(t)
 	const otherVault domain.VaultID = "01OTHERVAULT"
 	if err := db.Vaults().Repository().Register(t.Context(), otherVault); err != nil {
@@ -245,6 +253,7 @@ func writeSource(t *testing.T, db *DB, size int64, modTime time.Time, contentHas
 // The indexer's write of a file it read keeps the record the lookup wrote when
 // it has the row's own hash and stat, and clears it otherwise.
 func TestSourceWriteKeepsFileIDAndHashTimeOnlyForOwnHashAndStat(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		size        int64
 		modTime     time.Time

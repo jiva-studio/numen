@@ -1,9 +1,10 @@
 import { asFailure, asValue, type SearchHit, type SearchHost } from '@numen/plugin-sdk'
+import { chathistory } from '@numen/plugin-sdk/contracts'
 import type { ChatHit, ChatSearch } from '../types'
 import { WORDS } from '../words'
 
 const LIMIT = 50
-const scope = { pluginId: 'md.numen.agents.chat.history', collection: 'chats' }
+const scope = { pluginId: chathistory.PLUGIN_ID, collection: chathistory.COLLECTION }
 
 function readHit(hit: SearchHit, isName: boolean): ChatHit[] {
   const { target, title, text, matchRanges } = hit

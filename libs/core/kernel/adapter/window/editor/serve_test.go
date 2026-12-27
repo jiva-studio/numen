@@ -34,6 +34,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -193,7 +194,7 @@ func openingWith(
 	t.Helper()
 
 	v := vaulttest.NewVault(t, notes)
-	wired := newWiring(filepath.Join(t.TempDir(), "index.db"), false, nil)
+	wired := newWiring(indexfile.GetPath(t), false, nil)
 	db := wired.openIndex(t)
 
 	writing := note.NewWrite(
@@ -296,6 +297,7 @@ func titleOf(t *testing.T, db *testIndex, v domain.Vault, path string) string {
 // only through the watch, and the vault is read for the first time while the
 // user is already editing.
 func TestAChangeArrivesWhileTheVaultIsStillBeingRead(t *testing.T) {
+	t.Parallel()
 	watcher := newManualWatcher()
 	readers := newSlowWait()
 	defer readers.release()
@@ -329,6 +331,7 @@ func TestAChangeArrivesWhileTheVaultIsStillBeingRead(t *testing.T) {
 // TestANoteChangedUnderTheScanIsReadAgain. The scan writes in groups from what
 // it read, so its copy of a note lands last however early the note was read.
 func TestANoteChangedBelowTheScanIsReadAgain(t *testing.T) {
+	t.Parallel()
 	watcher := newManualWatcher()
 	readers := newSlowWait()
 	defer readers.release()
@@ -356,6 +359,7 @@ func TestANoteChangedBelowTheScanIsReadAgain(t *testing.T) {
 // TestANoteDeletedUnderTheScanStaysDeleted. The scan holds a copy of a note it
 // read, and the note went while it held it.
 func TestANoteDeletedBelowTheScanStaysDeleted(t *testing.T) {
+	t.Parallel()
 	watcher := newManualWatcher()
 	readers := newSlowWait()
 	defer readers.release()
@@ -384,6 +388,7 @@ func TestANoteDeletedBelowTheScanStaysDeleted(t *testing.T) {
 // was when it walked it, and what it does not hold in that list it leaves
 // alone.
 func TestANoteMadeWhileTheVaultIsBeingReadStays(t *testing.T) {
+	t.Parallel()
 	watcher := newManualWatcher()
 	readers := newSlowWait()
 	defer readers.release()
@@ -410,6 +415,7 @@ func TestANoteMadeWhileTheVaultIsBeingReadStays(t *testing.T) {
 
 // TestAVaultWhoseScanFailedIsStillFollowed. A vault that could not be read is
 func TestAVaultWhoseScanFailedIsStillFollowed(t *testing.T) {
+	t.Parallel()
 	watcher := newManualWatcher()
 	f := opening(t, map[string]string{
 		"Note.md": "---\ntitle: Note\n---\n\n# Note\n",
@@ -430,6 +436,7 @@ func TestAVaultWhoseScanFailedIsStillFollowed(t *testing.T) {
 // TestAVaultThatCannotBeWatchedSaysSo. The window shows a warning from this
 // error, because an unwatched vault is indistinguishable from an idle one.
 func TestAVaultThatCannotBeWatchedReturnsSo(t *testing.T) {
+	t.Parallel()
 	f := opening(t, map[string]string{
 		"Note.md": "---\ntitle: Note\n---\n\n# Note\n",
 	}, unwatchable{}, vaultreader.Readers{})
@@ -441,6 +448,7 @@ func TestAVaultThatCannotBeWatchedReturnsSo(t *testing.T) {
 
 // TestAWatchThatStopsSaysSo.
 func TestAWatchThatStopsReturnsSo(t *testing.T) {
+	t.Parallel()
 	watcher := newManualWatcher()
 	f := opening(t, map[string]string{
 		"Note.md": "---\ntitle: Note\n---\n\n# Note\n",
@@ -496,6 +504,7 @@ func (s *saying) getBooks(t *testing.T) []int {
 // extraction on each watch notification, so a library of thousands is
 // reprocessed for one added file.
 func TestReadingEveryFileAgainIsSpentOnOnePass(t *testing.T) {
+	t.Parallel()
 	const (
 		target  = "library/A Book.epub"
 		dropped = "library/Another Book.epub"
@@ -504,7 +513,7 @@ func TestReadingEveryFileAgainIsSpentOnOnePass(t *testing.T) {
 	v := vaulttest.NewVault(t, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 	vaulttest.WriteBook(t, v.Path, target)
 
-	wired := newWiring(filepath.Join(t.TempDir(), "index.db"), true, testsupport.Texts{Readers: vaultreader.Readers{}})
+	wired := newWiring(indexfile.GetPath(t), true, testsupport.Texts{Readers: vaultreader.Readers{}})
 	db := wired.openIndex(t)
 
 	readers := vaultreader.Readers{}
@@ -550,6 +559,7 @@ func newThemedServices(themes numenv1connect.ThemeServiceHandler) *Services {
 // reloads on a vault swap and leaves one stream of each kind behind. A failed
 // write is the only disconnect signal, so each stream writes.
 func TestAStreamWhoseClientWentAwayEnds(t *testing.T) {
+	t.Parallel()
 	streams := map[string]func(context.Context, connect.HTTPClient, string) error{
 		"changes": func(ctx context.Context, http connect.HTTPClient, pos string) error {
 			_, err := numenv1connect.NewVaultServiceClient(http, pos).
@@ -644,6 +654,7 @@ func newConfig(t *testing.T) themeConfig {
 }
 
 func TestTheWindowAsksTheSameHandlerAboutItsThemes(t *testing.T) {
+	t.Parallel()
 	client := newThemeClient(t, newConfig(t))
 
 	answer, err := client.ListThemes(t.Context(), connect.NewRequest(&v1.ListThemesRequest{}))
@@ -670,6 +681,7 @@ func TestTheWindowAsksTheSameHandlerAboutItsThemes(t *testing.T) {
 // The chosen theme is saved to the settings file, and the keys the user wrote
 // there remain.
 func TestAThemeChosenInTheWindowIsSavedIntoTheSettings(t *testing.T) {
+	t.Parallel()
 	cfg := newConfig(t)
 	file := filepath.Join(filepath.Dir(cfg.RegistryPath), "numen.json")
 	if err := os.WriteFile(file, []byte(
@@ -715,6 +727,7 @@ func TestAThemeChosenInTheWindowIsSavedIntoTheSettings(t *testing.T) {
 
 // The two sizes land in the settings file, and each is written on its own.
 func TestASizeChosenInTheWindowIsSavedIntoTheSettings(t *testing.T) {
+	t.Parallel()
 	cfg := newConfig(t)
 	file := filepath.Join(filepath.Dir(cfg.RegistryPath), "numen.json")
 	client := newThemeClient(t, cfg)
@@ -752,6 +765,7 @@ func TestASizeChosenInTheWindowIsSavedIntoTheSettings(t *testing.T) {
 // A window can be made hard to read only as far as the bounds go, and the file
 // is left currently.
 func TestASizeOutsideWhatItGoesToIsRefusedAndNothingIsSaved(t *testing.T) {
+	t.Parallel()
 	cfg := newConfig(t)
 	file := filepath.Join(filepath.Dir(cfg.RegistryPath), "numen.json")
 	if err := os.WriteFile(file, []byte(`{"app":{"appearance":{"theme":"preset:nord"}}}`), 0o600); err != nil {
@@ -783,6 +797,7 @@ func TestASizeOutsideWhatItGoesToIsRefusedAndNothingIsSaved(t *testing.T) {
 
 // size for themselves is what it is release for.
 func TestListThemes_LaunchScaleAppliesUntilUserSetsScale(t *testing.T) {
+	t.Parallel()
 	cfg := newConfig(t)
 	cfg.InterfaceScale = 1.25
 	client := newThemeClient(t, cfg)
@@ -816,6 +831,7 @@ func TestListThemes_LaunchScaleAppliesUntilUserSetsScale(t *testing.T) {
 // A build put together without a catalog answers that it has none, and the
 // rest of the window is as it was.
 func TestAWindowWithNoCatalogAnswersThatItHasNone(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(newBareServices().NewHandler(http.NotFoundHandler()))
 	t.Cleanup(server.Close)
 
@@ -858,6 +874,7 @@ func (p *routedPlugins) ServeRoute(w http.ResponseWriter, r *http.Request) {
 }
 
 func TestPluginRouteReachesThePluginServices(t *testing.T) {
+	t.Parallel()
 	plugins := &routedPlugins{}
 	services := newBareServices()
 	services.PluginServices = plugins
@@ -876,6 +893,7 @@ func TestPluginRouteReachesThePluginServices(t *testing.T) {
 }
 
 func TestPluginRouteNamesTheVaultTheWindowShows(t *testing.T) {
+	t.Parallel()
 	plugins := &routedPlugins{}
 	state := newTestWindow(run.NewTasks(), nil, nil)
 	state.Runtime.SetVault(domain.Vault{ID: "v-garden", Path: "/vaults/Garden"})
@@ -892,6 +910,7 @@ func TestPluginRouteNamesTheVaultTheWindowShows(t *testing.T) {
 }
 
 func TestPluginRouteIsNotServedByANarrowBuild(t *testing.T) {
+	t.Parallel()
 	plugins := &routedPlugins{}
 	services := newBareServices()
 	services.PluginServices = plugins
@@ -906,6 +925,7 @@ func TestPluginRouteIsNotServedByANarrowBuild(t *testing.T) {
 }
 
 func TestPluginRouteServesAFolderFileAndForwardsTheRest(t *testing.T) {
+	t.Parallel()
 	folder := t.TempDir()
 	if err := os.WriteFile(filepath.Join(folder, "manifest.json"), []byte(`{"id":"org.example.reader"}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -943,6 +963,7 @@ func (p *servingPlugins) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 }
 
 func TestNarrowBuildServesTheServiceOfAPluginItNames(t *testing.T) {
+	t.Parallel()
 	services := newBareServices()
 	services.PluginServices = &servingPlugins{}
 	server := httptest.NewServer(services.NewHandler(http.NotFoundHandler(), numenv1connect.NoteServiceName, "md.numen.sync"))
@@ -960,6 +981,7 @@ func TestNarrowBuildServesTheServiceOfAPluginItNames(t *testing.T) {
 }
 
 func TestNarrowBuildServesEveryPluginServiceWhenItNamesAllPluginServices(t *testing.T) {
+	t.Parallel()
 	services := newBareServices()
 	services.PluginServices = &servingPlugins{}
 	server := httptest.NewServer(services.NewHandler(http.NotFoundHandler(), numenv1connect.NoteServiceName, AllPluginServices))

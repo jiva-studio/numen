@@ -73,6 +73,7 @@ func addPDF(t *testing.T, host *pluginhost.Host) error {
 }
 
 func TestTheStoredRecognizeAutomaticallyDecidesWhetherAPDFStartsOCR(t *testing.T) {
+	t.Parallel()
 	cfg, host, recorder := openOCRInstallation(t, `{"`+ocrPlugin+`":{"recognizeAutomatically":false}}`)
 
 	if err := addPDF(t, host); err != nil {

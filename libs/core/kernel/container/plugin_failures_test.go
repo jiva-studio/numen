@@ -40,6 +40,7 @@ func newFailingConfig(t *testing.T) TestInstallation {
 }
 
 func TestAFailedPluginIsItsStartItemUntilItIsEnabledAgain(t *testing.T) {
+	t.Parallel()
 	cfg := newFailingConfig(t)
 
 	failure, err := cfg.Execution.Runtime.RetryPlugin(t.Context(), "md.numen.sample")
@@ -61,6 +62,7 @@ func TestAFailedPluginIsItsStartItemUntilItIsEnabledAgain(t *testing.T) {
 }
 
 func TestAnInstallationWithNoPluginHostRetriesNothing(t *testing.T) {
+	t.Parallel()
 	cfg := NewTestInstallation(Config{}, nil)
 
 	_, err := cfg.Execution.Runtime.RetryPlugin(t.Context(), "md.numen.sample")
@@ -72,6 +74,7 @@ func TestAnInstallationWithNoPluginHostRetriesNothing(t *testing.T) {
 }
 
 func TestGetPluginNameReadsTheManifest(t *testing.T) {
+	t.Parallel()
 	cfg := newFailingConfig(t)
 
 	if got := getPluginNames(cfg.Execution.Runtime.Resolver)("md.numen.sample"); got != "Sample" {

@@ -172,6 +172,7 @@ func rowsOfText(t *testing.T, db *DB, query string, args ...any) []string {
 func getFirstTime() time.Time { return time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC) }
 
 func TestANewPDFWithNoTextHasASourceAndAnAddedChangeAndNoChunks(t *testing.T) {
+	t.Parallel()
 	f := openFileVault(t)
 	f.write(t, "books/river.pdf", "%PDF-1.7 pages of a river", getFirstTime())
 
@@ -190,6 +191,7 @@ func TestANewPDFWithNoTextHasASourceAndAnAddedChangeAndNoChunks(t *testing.T) {
 }
 
 func TestPDFTextAddedLaterIsChunked(t *testing.T) {
+	t.Parallel()
 	f := openFileVault(t)
 	f.write(t, "books/river.pdf", "%PDF-1.7 pages of a river", getFirstTime())
 	f.run(t)
@@ -210,6 +212,7 @@ func TestPDFTextAddedLaterIsChunked(t *testing.T) {
 }
 
 func TestUnchangedFileWithNoTextIsNotRewritten(t *testing.T) {
+	t.Parallel()
 	f := openFileVault(t)
 	f.write(t, "pictures/cover.png", "pixels", getFirstTime())
 	f.run(t)
@@ -223,6 +226,7 @@ func TestUnchangedFileWithNoTextIsNotRewritten(t *testing.T) {
 }
 
 func TestAChangeAMoveAndARemovalOfAFileWithNoTextAreInTheFeed(t *testing.T) {
+	t.Parallel()
 	f := openFileVault(t)
 	f.write(t, "pictures/cover.png", "pixels", getFirstTime())
 	f.write(t, "pictures/back.png", "other pixels", getFirstTime())

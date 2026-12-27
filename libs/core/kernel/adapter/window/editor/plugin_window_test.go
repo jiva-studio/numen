@@ -75,6 +75,7 @@ func newBoundWindowWith(t *testing.T, limit time.Duration) (*testWindow, hostend
 }
 
 func TestPluginWindowFocusFileSendsRangesToWindow(t *testing.T) {
+	t.Parallel()
 	_, window, line := newBoundWindow(t)
 	ranges := []domain.ByteRange{{Start: 1500, End: 1580}, {Start: 400, End: 1100}}
 
@@ -93,6 +94,7 @@ func TestPluginWindowFocusFileSendsRangesToWindow(t *testing.T) {
 }
 
 func TestPluginWindowRejectsBadSpanOrMissingFile(t *testing.T) {
+	t.Parallel()
 	_, window, line := newBoundWindow(t)
 
 	invalid := window.FocusFile(t.Context(), "library/Birds.pdf", []domain.ByteRange{{Start: -1, End: 4}})
@@ -115,6 +117,7 @@ func TestPluginWindowRejectsBadSpanOrMissingFile(t *testing.T) {
 }
 
 func TestPluginWindowReadsTheTabsWithThePlaceEachReaderReported(t *testing.T) {
+	t.Parallel()
 	state, window, _ := newBoundWindow(t)
 	api := newWorkspace(t, state)
 
@@ -258,6 +261,7 @@ func (f activateFixture) startActivation(ctx context.Context, id string) <-chan 
 }
 
 func TestPluginWindowActivateTabWaitsForTheReportOfTheActiveTab(t *testing.T) {
+	t.Parallel()
 	f := newActivateFixture(t)
 	results := f.startActivation(t.Context(), "tab-2")
 
@@ -289,6 +293,7 @@ func TestPluginWindowActivateTabWaitsForTheReportOfTheActiveTab(t *testing.T) {
 }
 
 func TestPluginWindowActivateTabOfAnUnknownIDIsErrNotExist(t *testing.T) {
+	t.Parallel()
 	f := newActivateFixture(t)
 
 	select {
@@ -305,6 +310,7 @@ func TestPluginWindowActivateTabOfAnUnknownIDIsErrNotExist(t *testing.T) {
 }
 
 func TestPluginWindowActivateTabOfTheActiveTabPublishesIt(t *testing.T) {
+	t.Parallel()
 	f := newActivateFixture(t)
 
 	select {
@@ -325,6 +331,7 @@ func TestPluginWindowActivateTabOfTheActiveTabPublishesIt(t *testing.T) {
 }
 
 func TestPluginWindowActivateTabTimeoutErrorNamesTheTab(t *testing.T) {
+	t.Parallel()
 	f := newActivateFixtureWith(t, 50*time.Millisecond)
 	results := f.startActivation(t.Context(), "tab-2")
 	if msg := f.receiveTabID(t, 5*time.Second); msg == nil {
@@ -345,6 +352,7 @@ func TestPluginWindowActivateTabTimeoutErrorNamesTheTab(t *testing.T) {
 }
 
 func TestPluginWindowActivateTabReturnsWhenTheContextEnds(t *testing.T) {
+	t.Parallel()
 	f := newActivateFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	results := f.startActivation(ctx, "tab-2")

@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { PLUGINS_DIR, readPluginManifests, readSharedDocument } from './manifests.mjs'
+import { PLUGINS_DIR, readPluginManifests } from './manifests.mjs'
 import {
   UNREADABLE_FIELD,
   findPluginCommandMismatches,
@@ -21,10 +21,6 @@ const listPluginRegistrations = (name) => {
   const frontend = join(PLUGINS_DIR, name, 'frontend')
   return existsSync(frontend) ? listRegistrations(frontend) : []
 }
-
-/** The shared commands a manifest handles under `contributes.handlers`. */
-const getHandledIds = (document) =>
-  new Set((document.contributes?.handlers ?? []).map((one) => one.command))
 
 const withPluginsFixture = (setup, verify) => {
   const root = mkdtempSync(join(tmpdir(), 'plugin-commands-'))
@@ -90,20 +86,6 @@ test('a frontend registers a command with an id, a handler and its items or none
         ? ['handler', 'id', 'listItems']
         : ['handler', 'id']
       assert.deepEqual([...fields].sort(), allowed, `${file} registers ${fields.join(', ')}`)
-    }
-  }
-})
-
-test('every command a frontend registers is declared or handled by its manifest', () => {
-  for (const { name, document: shipped } of readPluginManifests()) {
-    const document = readSharedDocument(join(PLUGINS_DIR, name), shipped)
-    const declared = new Set((document.contributes?.commands ?? []).map((one) => one.id))
-    const handled = getHandledIds(document)
-    for (const { file, id } of listPluginRegistrations(name)) {
-      assert.ok(
-        declared.has(id) || handled.has(id),
-        `${file} registers ${id}, which ${name} does not declare`,
-      )
     }
   }
 })

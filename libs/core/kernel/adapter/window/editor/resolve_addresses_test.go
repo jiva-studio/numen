@@ -32,6 +32,7 @@ func getResolvedAddresses(t *testing.T, answer *v1.ResolveAddressesResponse) map
 }
 
 func TestResolveAddresses_ReturnsTargetNote(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"physics/Entropy.md": "---\ntitle: Entropy\nid: " + identified + "\n---\n\nheat\n",
 		"Note.md":            "---\ntitle: Note\n---\n\nprose\n",
@@ -64,6 +65,7 @@ func TestResolveAddresses_ReturnsTargetNote(t *testing.T) {
 }
 
 func TestResolveAddressesFindsTheWikilinksOfAText(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"physics/Entropy.md": "---\ntitle: Entropy\n---\n\nheat\n",
 	})
@@ -98,6 +100,7 @@ func TestResolveAddressesFindsTheWikilinksOfAText(t *testing.T) {
 }
 
 func TestANameReachesTheNoteAdjacentTheOneItIsSavedIn(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"heat/Entropy.md":  "---\ntitle: Entropy\n---\n\nheat\n",
 		"heat/Note.md":     "---\ntitle: Note\n---\n\nprose\n",
@@ -123,6 +126,7 @@ func TestANameReachesTheNoteAdjacentTheOneItIsSavedIn(t *testing.T) {
 }
 
 func TestANameSeveralNotesAnswerToIsReported(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"heat/Entropy.md":    "---\ntitle: Entropy\n---\n\nheat\n",
 		"order/Entropy.md":   "---\ntitle: Entropy\n---\n\norder\n",
@@ -146,6 +150,7 @@ func TestANameSeveralNotesAnswerToIsReported(t *testing.T) {
 }
 
 func TestANameSavedInNoNoteReachesTheNoteItNames(t *testing.T) {
+	t.Parallel()
 	const lecture = "Seminar 1.2–1.3 — Lisbon, 9 July 1973"
 	client, _ := openVault(t, map[string]string{
 		"notes/" + lecture + ".md": "---\ntitle: " + lecture + "\n---\n\nprose\n",
@@ -168,6 +173,7 @@ func TestANameSavedInNoNoteReachesTheNoteItNames(t *testing.T) {
 }
 
 func TestResolveAddresses_DeduplicatesAddresses(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Entropy.md": "---\ntitle: Entropy\n---\n\nheat\n",
 	})
