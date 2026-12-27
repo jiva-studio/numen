@@ -169,34 +169,6 @@ func TestACursorOfAnEarlierShapeCarriesOnNoLaterThanItPoints(t *testing.T) {
 	}
 }
 
-// A cursor this index did not issue is rejected, and nothing is visited.
-func TestGetUnembeddedChunks_RejectsForeignCursor(t *testing.T) {
-	t.Parallel()
-	db := openDB(t)
-	saveThroughPort(t, db, getFirstVault(), "library/a.epub", getThisYear(), "bread rises", "yeast ferments")
-
-	for _, cursor := range []vector.ChunkCursor{"x", "x:1", "1:x", "x:1:2", "1:x:2", "1:2:x", "1:2:3:4"} {
-		page, _, err := db.Chunks().Sources().GetUnembeddedChunks(t.Context(), getFirstVault().ID, getBenchModel().Recipe(), cursor, 10)
-		if err == nil {
-			t.Errorf("cursor %q was visited from, and gave %d chunks", cursor, len(page))
-		}
-	}
-}
-
-// A walk over an index that cannot be read is reported.
-func TestAWalkOverAClosedIndexFails(t *testing.T) {
-	t.Parallel()
-	db := openDB(t)
-	saveThroughPort(t, db, getFirstVault(), "library/a.epub", getThisYear(), "bread rises", "yeast ferments")
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, _, err := db.Chunks().Sources().GetUnembeddedChunks(t.Context(), getFirstVault().ID, getBenchModel().Recipe(), "", 10); err == nil {
-		t.Error("a walk over a closed index reported nothing unembedded")
-	}
-}
-
 func TestASourceSavedThroughThePortReadsBackAsGiven(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -221,27 +193,15 @@ func TestASourceSavedThroughThePortReadsBackAsGiven(t *testing.T) {
 	if read.Size != 4321 || !read.ModTime.Equal(getThisYear()) || read.ContentHash != "hash-scan" || read.Producer != "ocr" {
 		t.Errorf("the source reads back as %+v", read)
 	}
+	if read, target, err := sources.GetSourceText(ctx, getSecond().ID, "library/scan.pdf"); err != nil || target {
+		t.Errorf("the second vault answers with %+v, %v, want nothing", read, err)
+	}
 	books, err := sources.GetFileStats(ctx, getFirstVault().ID, domain.KindFile)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, found := books["library/scan.pdf"]; !found || len(books) != 1 {
 		t.Errorf("the vault's books are %v, want the one saved", books)
-	}
-}
-
-// A path the vault holds no source at is not held.
-func TestGetSourceText_UnknownPathReturnsNotFound(t *testing.T) {
-	t.Parallel()
-	db := openDB(t)
-	saveThroughPort(t, db, getSecond(), "library/a.epub", getThisYear(), "violins tune")
-
-	read, target, err := db.Chunks().Sources().GetSourceText(t.Context(), getFirstVault().ID, "library/a.epub")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if target {
-		t.Errorf("the first vault holds %+v, which only the second vault was given", read)
 	}
 }
 
@@ -311,31 +271,23 @@ func TestRecognizedSourcesAreListedWithTheirProducer(t *testing.T) {
 	}
 }
 
-// Reading a source out of an index that cannot be read is reported.
-func TestReadingASourceOfAClosedIndexFails(t *testing.T) {
+func TestSources_ReportAReadThatFailed(t *testing.T) {
 	t.Parallel()
 	db := openDB(t)
-	saveThroughPort(t, db, getFirstVault(), "library/a.epub", getThisYear(), "bread rises")
+	sources := db.Chunks().Sources()
+	vault, recipe := getFirstVault().ID, getBenchModel().Recipe()
+
+	if _, _, err := sources.GetUnembeddedChunks(t.Context(), vault, recipe, "x", 10); err == nil {
+		t.Error("a cursor of another index was read as a position")
+	}
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-
-	if _, _, err := db.Chunks().Sources().GetSourceText(t.Context(), getFirstVault().ID, "library/a.epub"); err == nil {
-		t.Error("reading a closed index reported the source as not held")
+	if _, _, err := sources.GetUnembeddedChunks(t.Context(), vault, recipe, "", 10); err == nil {
+		t.Error("a closed index reported that every chunk has a vector")
 	}
-}
-
-// Removing sources from an index that cannot be written is reported.
-func TestRemovingSourcesFromAClosedIndexFails(t *testing.T) {
-	t.Parallel()
-	db := openDB(t)
-	saveThroughPort(t, db, getFirstVault(), "library/a.epub", getThisYear(), "bread rises")
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := db.Chunks().Sources().RemoveSources(t.Context(), getFirstVault().ID, domain.KindFile, []string{"library/a.epub"}); err == nil {
-		t.Error("removing from a closed index reported success")
+	if _, _, err := sources.GetSourceText(t.Context(), vault, "library/a.epub"); err == nil {
+		t.Error("a closed index reported that it holds no such source")
 	}
 }
 

@@ -1,4 +1,4 @@
-package index
+package chunk_test
 
 import (
 	"crypto/sha256"
@@ -66,30 +66,15 @@ func hashText(text string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func getSourceRows(t *testing.T, db *DB, source int64) map[textOf][]int64 {
-	t.Helper()
-	cursor, err := db.read.QueryContext(t.Context(),
-		`SELECT id, hash, parent_id IS NOT NULL FROM chunks WHERE source_id = ? ORDER BY id`, source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := cursor.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-
+func (s *store) rowsByText(path string) map[textOf][]int64 {
+	s.t.Helper()
 	out := map[textOf][]int64{}
-	for cursor.Next() {
-		var row int64
-		var key textOf
-		if err := cursor.Scan(&row, &key.hash, &key.isSmall); err != nil {
-			t.Fatal(err)
+	for _, isSmall := range []bool{false, true} {
+		for _, row := range s.ints(`SELECT c.id FROM chunks c JOIN sources s ON s.id = c.source_id
+			WHERE s.path = ? AND (c.parent_id IS NOT NULL) = ? ORDER BY c.id`, path, isSmall) {
+			key := textOf{hash: s.strings(`SELECT hash FROM chunks WHERE id = ?`, row)[0], isSmall: isSmall}
+			out[key] = append(out[key], row)
 		}
-		out[key] = append(out[key], row)
-	}
-	if err := cursor.Err(); err != nil {
-		t.Fatal(err)
 	}
 	return out
 }
@@ -100,24 +85,6 @@ func countByText(rows map[textOf][]int64) map[textOf]int {
 		out[key] = len(target)
 	}
 	return out
-}
-
-func cutSource(t *testing.T, db *DB, path string, chunks []chunk.Chunk) int64 {
-	t.Helper()
-	if err := db.Chunks().Repository().SaveSource(t.Context(), getFirstVault().ID, chunk.Source{
-		Path: path, Kind: "book", Size: 1000, MTime: 1, ContentHash: "hash-" + path, Recipe: "epub",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Chunks().Repository().ReplaceChunks(t.Context(), getFirstVault().ID, "book", path, chunks); err != nil {
-		t.Fatal(err)
-	}
-	var source int64
-	if err := db.read.QueryRowContext(t.Context(),
-		`SELECT id FROM sources WHERE path = ?`, path).Scan(&source); err != nil {
-		t.Fatal(err)
-	}
-	return source
 }
 
 // A chunk is identified by the hash of its text: cutting a source again keeps
@@ -134,14 +101,12 @@ func TestReplaceChunks_RetainsRowsOfRepeatedText(t *testing.T) {
 		was := generateChunks(t, "the first cut")
 		now := generateChunks(t, "the second cut")
 
-		db := openDB(outer)
-		source := cutSource(outer, db, "library/a.epub", was)
-		before := getSourceRows(outer, db, source)
+		s := newStore(outer)
+		s.cut(repoVaultA, "book", "library/a.epub", was)
+		before := s.rowsByText("library/a.epub")
 
-		if err := db.Chunks().Repository().ReplaceChunks(outer.Context(), getFirstVault().ID, "book", "library/a.epub", now); err != nil {
-			t.Fatal(err)
-		}
-		after := getSourceRows(outer, db, source)
+		s.cut(repoVaultA, "book", "library/a.epub", now)
+		after := s.rowsByText("library/a.epub")
 
 		// The source holds exactly the chunks this cut requested.
 		if want := countChunks(now); !maps.Equal(countByText(after), want) {
@@ -184,34 +149,30 @@ func TestReplaceChunks_RetainsRowsOfRepeatedText(t *testing.T) {
 
 // A large chunk is indexed for its words while it is a leaf, and the small chunks inside it are
 // indexed instead when it has them. A large chunk whose text is unchanged follows a change of that state.
-func TestAReusedLargeChunkFollowsItsLeafStateInTheWordIndex(t *testing.T) {
+func TestReplaceChunks_IndexesALargeChunkOnlyWhileItIsALeaf(t *testing.T) {
 	t.Parallel()
-	db := openDB(t)
+	s := newStore(t)
 	text := "compost rots down"
 	alone := []chunk.Chunk{{Start: 0, Length: len(text), Text: text}}
 	divided := []chunk.Chunk{{Start: 0, Length: len(text), Text: text, Small: []chunk.Chunk{
 		{Start: 0, Length: 7, Text: "compost"},
 		{Start: 7, Length: 10, Text: " rots down"},
 	}}}
-	source := cutSource(t, db, "library/heap.epub", alone)
-	large := getSourceRows(t, db, source)[textOf{hash: hashText(text)}]
+	s.cut(repoVaultA, "book", "library/heap.epub", alone)
+	large := s.rowsByText("library/heap.epub")[textOf{hash: hashText(text)}]
 	if len(large) != 1 {
 		t.Fatalf("the large chunk is held on %v", large)
 	}
 	indexed := func() int {
-		return countRows(t, db, `SELECT count(*) FROM chunks_fts WHERE rowid = ?`, large[0])
+		return s.count(`SELECT count(*) FROM chunks_fts WHERE rowid = ?`, large[0])
 	}
 
-	if err := db.Chunks().Repository().ReplaceChunks(t.Context(), getFirstVault().ID, "book", "library/heap.epub", divided); err != nil {
-		t.Fatal(err)
-	}
+	s.cut(repoVaultA, "book", "library/heap.epub", divided)
 	if n := indexed(); n != 0 {
 		t.Errorf("the large chunk is indexed for its words beside the small chunks inside it")
 	}
 
-	if err := db.Chunks().Repository().ReplaceChunks(t.Context(), getFirstVault().ID, "book", "library/heap.epub", alone); err != nil {
-		t.Fatal(err)
-	}
+	s.cut(repoVaultA, "book", "library/heap.epub", alone)
 	if n := indexed(); n != 1 {
 		t.Errorf("the large chunk is a leaf again and is indexed %d times for its words", n)
 	}
