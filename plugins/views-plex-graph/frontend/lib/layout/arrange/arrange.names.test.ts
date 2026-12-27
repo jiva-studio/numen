@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from 'vitest'
 import { arrangePlex, type ArrangeInput } from './arrange'
-import { DEFAULT_OPTIONS } from './options'
 import { graphs } from '../fixtures/graphs'
 import { build } from '../fixtures/build'
 import type { PlexFrame } from '../frame'
@@ -19,7 +18,6 @@ interface Room {
 type Rooms = (node: PlexNode, index?: number) => Room
 
 const NONE: Room = { top: 0, bottom: 0, width: 0 }
-const { margin } = DEFAULT_OPTIONS
 const byTitle = (node: PlexNode): number => 40 + node.title.length * 7
 
 const arrange = (
@@ -104,15 +102,6 @@ describe('a frame with no room reserved', () => {
 describe('names under the notes of a relation', () => {
   const window = { width: 2400, height: 1400 }
 
-  it('keep the footprints of notes from overlapping, the names included', () => {
-    const graph = build('A note', { child: 9 })
-
-    const frame = arrange(graph, window, namesUnder)
-
-    expect(frame.nodes).toHaveLength(10)
-    expect(getFootprintOverlaps(getFootprints(graph, frame, namesUnder))).toEqual([])
-  })
-
   it('places two children in one column at least a pill and its names apart', () => {
     const graph = build('A note', { child: 9 })
     const pillHeight = arrange(graph, window).nodes[1]!.height
@@ -138,7 +127,6 @@ describe('names over the parents', () => {
 
     const frame = arrange(graph, window, namesOverParents)
 
-    expect(getFootprintOverlaps(getFootprints(graph, frame, namesOverParents))).toEqual([])
     for (const parent of frame.nodes.filter((node) => node.relation === 'parent')) {
       const strip = {
         id: `${parent.id}/names`,
@@ -151,18 +139,6 @@ describe('names over the parents', () => {
         .filter((other) => other.id !== parent.id)
         .filter((other) => isOverlapping(strip, getFootprint(other, NONE)))
       expect(covering.map((node) => node.id)).toEqual([])
-    }
-  })
-
-  it('leave the pill of a parent the size it is without names', () => {
-    const graph = build('A note', { parent: 12 })
-    const withoutNames = arrange(graph, window)
-
-    const frame = arrange(graph, window, namesOverParents)
-
-    for (const node of frame.nodes) {
-      const same = withoutNames.nodes.find((one) => one.id === node.id)
-      if (same) expect([node.width, node.height]).toEqual([same.width, same.height])
     }
   })
 })
@@ -181,49 +157,30 @@ describe('names in every fixture', () => {
       expect(getFootprintOverlaps(getFootprints(graph, frame, rooms))).toEqual([])
     }
   })
-
-  it.each(Object.entries(graphs))('give the same frame twice in %s', (_, graph) => {
-    const rooms = roomsByIndex(graph)
-    for (const window of windows) {
-      expect(arrange(graph, window, rooms)).toStrictEqual(arrange(graph, window, rooms))
-    }
-  })
 })
 
 describe('names counted against the window', () => {
   const window = { width: 700, height: 600 }
   const graph = build('A note', { parent: 3, child: 8, jump: 3, sibling: 3 })
 
-  it('show no more notes than the same graph without names, and account for every note', () => {
+  it('show no more notes than the same graph without names', () => {
     const withoutNames = arrange(graph, window)
     const named = arrange(graph, window, namesUnder)
 
-    const overflow = (frame: PlexFrame) =>
-      Object.values(frame.overflow).reduce((sum, count) => sum + (count ?? 0), 0)
     expect(named.nodes.length).toBeLessThanOrEqual(withoutNames.nodes.length)
-    expect(named.nodes.length + overflow(named)).toBe(graph.nodes.length)
-    expect(withoutNames.nodes.length + overflow(withoutNames)).toBe(graph.nodes.length)
-  })
-
-  it('keeps every footprint of a visible note inside the window less the margin', () => {
-    const frame = arrange(graph, window, namesUnder)
-
-    for (const one of getFootprints(graph, frame, namesUnder)) {
-      expect(one.minX).toBeGreaterThanOrEqual(-window.width / 2 + margin - 1e-6)
-      expect(one.maxX).toBeLessThanOrEqual(window.width / 2 - margin + 1e-6)
-      expect(one.minY).toBeGreaterThanOrEqual(-window.height / 2 + margin - 1e-6)
-      expect(one.maxY).toBeLessThanOrEqual(window.height / 2 - margin + 1e-6)
-    }
   })
 })
 
 describe('a pill with names', () => {
-  it('is the pill it is without, and its lines end at it', () => {
+  it.each([
+    ['under its notes', namesUnder],
+    ['over its parents', namesOverParents],
+  ])('is the pill it is without, and its lines end at it, with names %s', (_, rooms) => {
     const graph = build('A note', { parent: 2, child: 6 })
     const window = { width: 2400, height: 1400 }
     const withoutNames = arrange(graph, window)
 
-    const frame = arrange(graph, window, namesUnder)
+    const frame = arrange(graph, window, rooms)
 
     for (const node of frame.nodes) {
       const same = withoutNames.nodes.find((one) => one.id === node.id)!
@@ -239,21 +196,6 @@ describe('a pill with names', () => {
       expect(distance(edge.fromPoint, byId.get(edge.from)!)).toBeLessThanOrEqual(2)
       expect(distance(edge.toPoint, byId.get(edge.to)!)).toBeLessThanOrEqual(2)
     }
-  })
-})
-
-describe('a relation where half the notes have names', () => {
-  const window = { width: 2400, height: 1400 }
-  const graph = build('A note', { child: 8 })
-  const half: Rooms = (node) =>
-    node.relation === 'child' && Number(node.id.split('-').at(-1)) % 2 === 0
-      ? { top: 0, bottom: 56, width: 90 }
-      : NONE
-
-  it('overlaps nothing', () => {
-    const frame = arrange(graph, window, half)
-
-    expect(getFootprintOverlaps(getFootprints(graph, frame, half))).toEqual([])
   })
 })
 

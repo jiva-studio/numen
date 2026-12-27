@@ -19,6 +19,7 @@ import (
 	serveradapter "github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/server"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/signin"
 )
 
@@ -90,7 +91,7 @@ func newKit(t *testing.T, s setup) *kit {
 		Jitter:   synctest.NewJitter(1),
 		Report:   func(context.Context, error) {},
 	}
-	keep, signIn := signIns.NewKeep()
+	keep, signIn, _ := signIns.NewChoosingKeep(contact.New(), chosenSync{})
 	k.keep, k.signIn = keep, signIn
 	ctx, cancel := context.WithCancel(t.Context())
 	k.cancel = cancel
@@ -98,6 +99,10 @@ func newKit(t *testing.T, s setup) *kit {
 	go func() { k.done <- keep.Execute(ctx) }()
 	return k
 }
+
+type chosenSync struct{}
+
+func (chosenSync) Execute(context.Context) (bool, error) { return true, nil }
 
 func eventually(t *testing.T, what string, condition func() bool) {
 	t.Helper()

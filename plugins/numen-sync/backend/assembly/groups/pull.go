@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/local"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/page"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/removal"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/renames"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/report"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/rollback"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/verify"
@@ -24,13 +25,13 @@ type Pulls struct {
 	Revisions  ports.RevisionReader
 	Format     note.RevisionFormat
 	Crypto     ports.Crypto
-	Host       ports.Host
+	Files      local.Source
 	State      pull.State
 	Unrestored ports.UnrestoredFiles
 	Guard      removal.Guard
+	Moves      renames.Finder
 	Clock      ports.Clock
 	Health     ports.Health
-	LazyHeavy  bool
 	Retries    *apply.Retries
 	Blobs      ports.PageBlobs
 	Openers    ports.Openers
@@ -60,7 +61,7 @@ func (b pullRuns) Build(state pull.RunState) pull.RunParts {
 	deps, vault := b.deps, state.Input.VaultID
 	verifier := verify.New(deps.Format, deps.Openers.Metas, state.Remote, state.Keys, state.Input)
 	detector := rollback.New(state.Link, state.Unrestored)
-	files := local.New(deps.Host, vault, deps.LazyHeavy)
+	files := local.New(deps.Files, vault)
 	adopter := adopt.New(deps.Crypto, state.Remote, state.Records, files)
 	fetcher := fetch.New(fetch.Deps{
 		Blobs: deps.Blobs, Opener: deps.Openers.Blobs, Downloads: deps.Downloads, Files: files, Addresses: deps.Blobs,
@@ -80,7 +81,8 @@ func (b pullRuns) Build(state pull.RunState) pull.RunParts {
 			Verifier: verifier, Detector: detector, Files: files, Table: state.Records, Progress: state.Progress,
 		}),
 		Content: content.New(content.Parts{
-			Files: files, AbsentFiles: files, Adopter: adopter, Writer: writer, Table: state.Records, Progress: state.Progress,
+			Files: files, AbsentFiles: files, Adopter: adopter, Writer: writer, Renames: renames.New(deps.Moves, vault, state.Records),
+			Table: state.Records, Progress: state.Progress,
 		}),
 		Fetches: fetcher, Removals: removals, Records: state.Records, Report: notes, Progress: state.Progress, Retries: deps.Retries, Clock: deps.Clock,
 		Vault: vault,

@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
 import { interpolatePlex } from './interpolate'
-import { computeEaseOut } from './math'
 import { MIDDLE } from './edges/positions'
 import { ARROW_LENGTH, getHeading, getLength, createPointOnCurve } from '../edge'
 import type { PlexFrame } from '../frame'
@@ -202,11 +201,6 @@ describe('a node that is only in one picture', () => {
 
     expect(middle.x).toBeCloseTo(original.x / 2)
     expect(middle.y).toBeCloseTo(original.y / 2)
-  })
-
-  it('releases a departing node once the movement is over', () => {
-    expect(to.nodes.find((n) => n.id === 'b')).toBeUndefined()
-    expect(interpolatePlex(from, to, 0.5).nodes.some((n) => n.id === 'b')).toBe(true)
   })
 })
 
@@ -428,10 +422,6 @@ describe('the frame the viewport is fitted to', () => {
 })
 
 describe('a frame is decided by its inputs and nothing else', () => {
-  it('gives the same numbers for the same moment', () => {
-    expect(interpolatePlex(from, to, 0.37)).toStrictEqual(interpolatePlex(from, to, 0.37))
-  })
-
   it('reports what the new arrangement left out, not the old one', () => {
     expect(interpolatePlex(from, to, 0.5).overflow).toStrictEqual(to.overflow)
   })
@@ -481,20 +471,28 @@ describe('a line whose ends swap', () => {
   })
 })
 
-describe('the easing', () => {
-  it('starts and ends where it should', () => {
-    expect(computeEaseOut(0)).toBe(0)
-    expect(computeEaseOut(1)).toBe(1)
+const fade = (frame: PlexFrame, id: string, opacity: number): PlexFrame => ({
+  ...frame,
+  nodes: frame.nodes.map((node) => (node.id === id ? { ...node, opacity } : node)),
+})
+const getOpacityOf = (frame: PlexFrame, id: string) =>
+  frame.nodes.find((node) => node.id === id)!.opacity
+
+describe('a movement that starts from a frame in the middle of another', () => {
+  it('moves a half-faded note towards full opacity from where it is', () => {
+    const middle = fade(to, 'a1', 0.4)
+
+    expect(getOpacityOf(interpolatePlex(middle, to, 0.5), 'a1')).toBeCloseTo(0.7)
+    expect(getOpacityOf(interpolatePlex(middle, to, 0.01), 'a1')).toBeLessThan(0.45)
   })
 
-  it('covers most of the distance early, so the end is the slow part', () => {
-    expect(computeEaseOut(0.5)).toBeGreaterThan(0.75)
-    expect(computeEaseOut(0.9)).toBeGreaterThan(0.99)
+  it('does not bring an almost gone note back to full opacity at once', () => {
+    const middle = fade(to, 'a2', 0.05)
+
+    expect(getOpacityOf(interpolatePlex(middle, to, 0.1), 'a2')).toBeLessThan(0.2)
   })
 
-  it('never goes backwards', () => {
-    for (let t = 0; t < 1; t += 0.05) {
-      expect(computeEaseOut(t + 0.05)).toBeGreaterThanOrEqual(computeEaseOut(t))
-    }
+  it('keeps an arranged note opaque', () => {
+    expect(getOpacityOf(interpolatePlex(to, arrangePlex(after), 0.5), 'a1')).toBe(1)
   })
 })

@@ -9,11 +9,22 @@ describe('cutting a text to a room', () => {
   })
 
   it('trims the end of the cut and leaves its start as written', () => {
-    expect(cutToFit('  ab cd', 4, perLetter)).toBe('  a…')
+    expect(cutToFit('  ab cd', 6, perLetter)).toBe('  ab…')
   })
 
   it('returns the ellipsis alone where no text fits', () => {
     expect(cutToFit('abc', 0, perLetter)).toBe('…')
+  })
+
+  it('finds the cut in fewer than twenty measurements of a label of 400 characters', () => {
+    let measurements = 0
+    const width = (label: string) => {
+      measurements++
+      return perLetter(label)
+    }
+
+    expect(cutToFit('a'.repeat(400), 100, width)).toHaveLength(100)
+    expect(measurements).toBeLessThan(20)
   })
 
   describe('with a width in UTF-16 units, where half an emoji still takes room', () => {

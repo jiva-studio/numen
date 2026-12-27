@@ -169,13 +169,13 @@ plugins_test: lib_ui_components_build ## test every plugin
 	$(call run_in_plugins,test)
 
 # The plugins the tests of tests/plugins start in the real core.
-CORE_TEST_PLUGINS := agents-mcp-server agents-tools-vault
+CORE_TEST_PLUGINS := agents-mcp-server agents-tools-vault views-media-viewer
 # On Linux the tests run in a network namespace that holds the loopback interface alone.
 OFFLINE = $(if $(filter Linux,$(shell uname)),unshare -rn sh -c 'ip link set lo up && exec "$$@"' sh)
 .PHONY: tests_plugins
 tests_plugins: ## run plugins in the real core, without a window and without network
 	cd $(CLI) && CGO_ENABLED=0 go build -o $(CURDIR)/$(TESTS)/plugins/bin/numen ./cmd/numen
-	for plugin in $(CORE_TEST_PLUGINS); do $(MAKE) -C $(PLUGINS)/$$plugin build || exit 1; done
+	for plugin in $(CORE_TEST_PLUGINS); do (cd $(PLUGINS)/$$plugin && go build -o bin/$$plugin ./backend) || exit 1; done
 	cd $(TESTS)/plugins && go test -c -o bin/plugins.test . && $(OFFLINE) bin/plugins.test -test.v -test.timeout=5m
 
 .PHONY: tests_plugins_lint

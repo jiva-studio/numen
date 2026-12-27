@@ -221,6 +221,56 @@ func TestWriteNote_ReportsConflictOnUnreadDiskChange(t *testing.T) {
 	}
 }
 
+func TestWriteNote_KeepsTheOtherVersionForAClientThatAsks(t *testing.T) {
+	api := openEditor(t, map[string]string{"Shopping list.md": "milk\n"})
+	baseline := readNote(t, api, "Shopping list.md")
+	folder := api.state.GetCurrentVault().Path
+	if err := os.WriteFile(filepath.Join(folder, "Shopping list.md"), []byte("oat milk\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := api.Note.WriteNote(t.Context(), connect.NewRequest(&v1.WriteNoteRequest{
+		Path: "Shopping list.md", Body: "milk, eggs", Baseline: baseline, IsOtherVersionKept: true,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if out.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || out.Msg.GetFileStat() == nil {
+		t.Errorf("the write was answered %v", out.Msg)
+	}
+	for name, want := range map[string]string{
+		"Shopping list.md":                       "milk, eggs\n",
+		"Shopping list (conflict 2026-03-02).md": "oat milk\n",
+	} {
+		if raw, err := os.ReadFile(filepath.Join(folder, name)); err != nil || string(raw) != want {
+			t.Errorf("%s has %q, %v, want %q", name, raw, err, want)
+		}
+	}
+}
+
+func TestWriteNote_ReportsAMissingNoteToAClientThatKeepsTheOtherVersion(t *testing.T) {
+	api := openEditor(t, map[string]string{"Shopping list.md": "milk\n"})
+	baseline := readNote(t, api, "Shopping list.md")
+	if err := os.Remove(filepath.Join(api.state.GetCurrentVault().Path, "Shopping list.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	for isKept, want := range map[bool]v1.ErrorCode{
+		true: v1.ErrorCode_ERROR_CODE_NOT_FOUND, false: v1.ErrorCode_ERROR_CODE_CONFLICT,
+	} {
+		out, err := api.Note.WriteNote(t.Context(), connect.NewRequest(&v1.WriteNoteRequest{
+			Path: "Shopping list.md", Body: "milk, eggs", Baseline: baseline, IsOtherVersionKept: isKept,
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := out.Msg.GetError(); got != want {
+			t.Errorf("with the other version kept %v the write was answered %v, want %v", isKept, got, want)
+		}
+	}
+}
+
 // The file stat a write answers with is what the client presents at its next
 // write, and it is what lets a session hold more than one save.
 func TestAWriteAnswersWithTheFileItProduced(t *testing.T) {

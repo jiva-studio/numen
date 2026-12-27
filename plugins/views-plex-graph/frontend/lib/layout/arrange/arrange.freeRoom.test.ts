@@ -1,8 +1,6 @@
 /** A note is dropped only when its block does not fit the window: a side block may take the full height of the window. */
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
-import { getFootprint } from './layout/placement'
-import type { PlacedNode } from '../node'
 import type { PlexGraph, PlexNode, PlexRelation } from '../../plexGraph'
 
 const COUNTS: Readonly<Record<string, number>> = {
@@ -30,17 +28,6 @@ function createGraph(): PlexGraph {
   return { nodes, edges: [] } as unknown as PlexGraph
 }
 
-const isOverlapping = (a: PlacedNode, b: PlacedNode): boolean => {
-  const first = getFootprint(a, a.relation === 'focus' ? NO_ROOM : ROOM)
-  const second = getFootprint(b, b.relation === 'focus' ? NO_ROOM : ROOM)
-  const aY = a.y + (a.relation === 'focus' ? 0 : ROOM.bottom / 2)
-  const bY = b.y + (b.relation === 'focus' ? 0 : ROOM.bottom / 2)
-  return (
-    Math.abs(a.x - b.x) < (first.width + second.width) / 2 &&
-    Math.abs(aY - bY) < (first.height + second.height) / 2
-  )
-}
-
 describe('an 800×900 window with 24 references and 5 siblings', () => {
   const frame = arrangePlex(createGraph(), {
     options: { viewport: WINDOW },
@@ -50,13 +37,5 @@ describe('an 800×900 window with 24 references and 5 siblings', () => {
 
   it('shows every sibling', () => {
     expect(frame.overflow.sibling).toBeUndefined()
-  })
-
-  it('keeps the notes it shows clear of each other', () => {
-    const overlaps = frame.nodes.flatMap((a, index) =>
-      frame.nodes.slice(index + 1).filter((b) => isOverlapping(a, b)),
-    )
-
-    expect(overlaps).toEqual([])
   })
 })

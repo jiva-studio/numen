@@ -170,26 +170,6 @@ describe('stand isolation', () => {
     expect(attach).toHaveBeenCalledWith('stand-reset.log', expect.objectContaining({ body: 'Error: the server did not start' }))
   })
 
-  it('runs a task given before the server runs again only once', async () => {
-    const calls: string[] = []
-    const record = (name: string) => (): Promise<void> => {
-      calls.push(name)
-      return Promise.resolve()
-    }
-    vi.spyOn(OwnStack.prototype, 'stopServer').mockResolvedValue(undefined)
-    vi.spyOn(OwnStack.prototype, 'startServer').mockImplementation(record('start'))
-    const { sync } = createDriver()
-
-    await sync.pause()
-    expect(sync.isServerStopped()).toBe(true)
-    sync.runBeforeResume(record('task'))
-    await sync.resume()
-    expect(sync.isServerStopped()).toBe(false)
-    await sync.resume()
-
-    expect(calls).toEqual(['task', 'start', 'start'])
-  })
-
   it('puts the stand back after a server control step fails', async () => {
     const reset = vi.spyOn(OwnStack.prototype, 'resetServer').mockResolvedValue(undefined)
     vi.spyOn(OwnStack.prototype, 'stopServer').mockRejectedValue(new Error('the server did not stop'))

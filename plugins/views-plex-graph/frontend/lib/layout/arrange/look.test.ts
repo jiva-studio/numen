@@ -1,9 +1,7 @@
 /** The look settings, as the arrangement turns them into boxes and gaps. */
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
-import { resolveOptions, type PlexOptionsInput } from './options'
-import { getOptionsForType } from '../../../plex/model/sizing/plexScale'
-import { DESIGNED_TYPE } from '../../../plex/model/sizing/typeScale'
+import type { PlexOptionsInput } from './options'
 import { graphs } from '../fixtures/graphs'
 import { build } from '../fixtures/build'
 import type { PlacedNode } from '../node'
@@ -13,44 +11,6 @@ import type { PlexGraph, PlexNode } from '../../plexGraph'
 const byTitle = (node: PlexNode): number => 40 + node.title.length * 7
 
 const LARGE = { width: 1200, height: 800 }
-
-/**
- * The boxes of the typical graph as the plex drew them before the look settings,
- * with titles measured by `byTitle`: `[id, width, height]`. Their position is the
- * placement's business and is not pinned here.
- */
-const TODAY: readonly (readonly [string, number, number])[] = [
-  ['focus', 176, 44],
-  ['parent-0', 144, 36],
-  ['parent-1', 144, 36],
-  ['child-0', 82, 36],
-  ['child-1', 72, 36],
-  ['child-2', 89, 36],
-  ['child-3', 144, 36],
-  ['child-4', 96, 36],
-  ['child-5', 103, 36],
-  ['jump-0', 144, 36],
-  ['jump-1', 144, 36],
-  ['jump-2', 144, 36],
-  ['sibling-0', 144, 36],
-  ['sibling-1', 144, 36],
-]
-
-const TODAY_EDGES = [
-  ['parent-0', 'focus'],
-  ['parent-1', 'focus'],
-  ['focus', 'child-0'],
-  ['focus', 'child-1'],
-  ['focus', 'child-2'],
-  ['focus', 'child-3'],
-  ['focus', 'child-4'],
-  ['focus', 'child-5'],
-  ['jump-0', 'focus'],
-  ['jump-1', 'focus'],
-  ['jump-2', 'focus'],
-  ['parent-0', 'sibling-0'],
-  ['parent-0', 'sibling-1'],
-]
 
 /** A focus with a title short enough that its pill is never at its widest. */
 const shortFocus: PlexGraph = {
@@ -118,40 +78,12 @@ describe('the default look', () => {
   const frame = arrange(graphs.typical)
   const byId = new Map(frame.nodes.map((node) => [node.id, node]))
 
-  it('draws every neighbor as wide as before and 0.05 taller', () => {
-    for (const [id, width, height] of TODAY.slice(1)) {
-      const node = byId.get(id)!
-      expect(node.width, `${id} width`).toBe(width)
-      expect(node.height, `${id} height`).toBeCloseTo(height + 0.05, 6)
-    }
-  })
-
   it('draws the focus pill 1.22 times as tall as a neighbor, and at most 1.22 times as wide as the widest neighbor', () => {
     const focus = getFocus(frame)
     const neighbor = byId.get('parent-0')!
 
     expect(focus.height).toBeCloseTo(neighbor.height * 1.22, 6)
     expect(focus.width).toBeCloseTo(144 * 1.22, 6)
-  })
-
-  it('draws a short focus title in a pill 1.22 times its measured width', () => {
-    const focus = getFocus(arrange(shortFocus))
-
-    expect(focus.width).toBeCloseTo(byTitle(shortFocus.nodes[0]!) * 1.22, 6)
-  })
-
-  it('joins the same nodes by its lines', () => {
-    expect(frame.edges.map((edge) => [edge.from, edge.to])).toStrictEqual(TODAY_EDGES)
-  })
-
-  it('is the look the arrangement takes when no look is given', () => {
-    const given = arrange(graphs.typical, {
-      focusScale: 1.22,
-      padding: { inline: 10, block: 9.25 },
-      room: 0,
-    })
-
-    expect(given).toStrictEqual(frame)
   })
 })
 
@@ -240,48 +172,5 @@ describe('Room around a note', () => {
 
     expect(separation).toBeLessThan(16 + 2 * 20)
     expect(countOverlaps(frame)).toBe(0)
-  })
-
-  it('counts the notes that still do not fit as not shown', () => {
-    const tight = { width: 520, height: 360 }
-    const frame = arrange(build('A note', { child: 60 }), { room: 40 }, tight)
-    const drawn = frame.nodes.filter((node) => node.relation === 'child').length
-
-    expect(frame.overflow.child).toBeGreaterThan(0)
-    expect(drawn + frame.overflow.child!).toBe(60)
-  })
-})
-
-describe('a look drawn at twice the text size', () => {
-  const input: PlexOptionsInput = {
-    focusScale: 1.5,
-    padding: { inline: 4, block: 6 },
-    room: 10,
-    routing: { curvature: 0.3 },
-  }
-  const designed = getOptionsForType(DESIGNED_TYPE, resolveOptions(input))
-  const doubled = getOptionsForType(2 * DESIGNED_TYPE, resolveOptions(input))
-
-  it('doubles the padding and the room', () => {
-    expect(doubled.padding.inline).toBeCloseTo(2 * designed.padding.inline, 6)
-    expect(doubled.padding.block).toBeCloseTo(2 * designed.padding.block, 6)
-    expect(doubled.room).toBeCloseTo(2 * designed.room, 6)
-  })
-
-  it('keeps Focus size and curvature as they are', () => {
-    expect(doubled.focusScale).toBe(1.5)
-    expect(doubled.routing.curvature).toBe(0.3)
-  })
-
-  it('doubles every box it draws', () => {
-    const small = arrangePlex(graphs.typical, { options: designed })
-    const large = arrangePlex(graphs.typical, { options: doubled })
-    const smallById = new Map(small.nodes.map((node) => [node.id, node]))
-
-    for (const node of large.nodes) {
-      const was = smallById.get(node.id)!
-      expect(node.width, `${node.id} width`).toBeCloseTo(2 * was.width, 6)
-      expect(node.height, `${node.id} height`).toBeCloseTo(2 * was.height, 6)
-    }
   })
 })

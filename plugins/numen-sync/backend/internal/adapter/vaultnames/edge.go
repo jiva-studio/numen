@@ -94,16 +94,25 @@ func (t *table) apply(batch []host.FileChange) {
 func (t *table) refresh(ctx context.Context) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if !t.isLoaded {
-		return t.load(ctx)
+	if t.isLoaded {
+		if err := t.follow(ctx); !errors.Is(err, changes.ErrReset) {
+			return err
+		}
 	}
+	if err := t.load(ctx); err != nil {
+		return err
+	}
+	return t.follow(ctx)
+}
+
+func (t *table) follow(ctx context.Context) error {
 	for {
 		page, err := t.feed.ListFileChanges(ctx, host.FileChangeQuery{Since: t.cursor, Events: getAllEvents(), Limit: 0})
 		if err != nil {
 			return err
 		}
 		if page.IsReset {
-			return t.load(ctx)
+			return changes.ErrReset
 		}
 		t.apply(page.Changes)
 		t.cursor = page.Next

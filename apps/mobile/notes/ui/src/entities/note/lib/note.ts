@@ -20,7 +20,7 @@ export interface NoteRead {
   readonly stamp: NoteStamp | null
 }
 
-/** The answer to a read of a note the vault does not have. */
+/** The answer to a read or a write of a note the vault does not have. */
 interface MissingNote {
   readonly ok: false
   readonly error: string
@@ -44,12 +44,15 @@ export interface NoteApi {
   /** The note the vault opens on, and null while it has none. */
   getOpeningPath(): Promise<string | null>
   readNote(path: string): Promise<Result<NoteRead> | MissingNote>
-  /** Writes against `baseline`, or over whatever the note now holds when it is null, and returns the file written. */
+  /**
+   * Writes the note and returns the file written. A version of the note that is not `baseline` is first kept in a
+   * conflict copy beside it. Null makes a note that is missing, which a write with a baseline does not.
+   */
   writeNote(
     path: string,
     prose: string,
     baseline: NoteBaseline | null,
-  ): Promise<Result<NoteStamp | null>>
+  ): Promise<Result<NoteStamp | null> | MissingNote>
   /** Makes a note called `title` at the top of the vault and returns where it is filed. */
   createNote(title: string): Promise<Result<string>>
   /** Makes a note called `title` that is the `role` of the note at `from`, and returns where it is filed. */

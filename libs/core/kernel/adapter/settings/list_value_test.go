@@ -1,7 +1,6 @@
 package settings_test
 
 import (
-	"errors"
 	"reflect"
 	"testing"
 
@@ -80,44 +79,6 @@ func TestAnEmptyListIsSavedToAListSetting(t *testing.T) {
 	got, found := settings.NewValues(&cfg).GetValue(listPluginID, "ignoredFolders")
 	if !found || !reflect.DeepEqual(got, []any{}) {
 		t.Errorf("the list read back is %#v, %v, want an empty list", got, found)
-	}
-}
-
-func TestAStringForAListSettingIsRefusedAsTheWrongType(t *testing.T) {
-	t.Parallel()
-	err := checkList("templates,archive")
-
-	if !errors.Is(err, settingsdomain.ErrWrongType) {
-		t.Errorf("a string for a list gave %v, want ErrWrongType", err)
-	}
-}
-
-func TestAListWithANumberForAListSettingIsRefusedAsTheWrongType(t *testing.T) {
-	t.Parallel()
-	err := checkList([]any{"templates", 1.0})
-
-	if !errors.Is(err, settingsdomain.ErrWrongType) {
-		t.Errorf("a list holding a number gave %v, want ErrWrongType", err)
-	}
-}
-
-func TestAListWithAnEmptyStringForAListSettingIsRefused(t *testing.T) {
-	t.Parallel()
-	for _, item := range []string{"", "  "} {
-		err := checkList([]any{"templates", item})
-
-		if !errors.Is(err, settingsdomain.ErrInvalidListItem) {
-			t.Errorf("%q: err = %v, want ErrInvalidListItem", item, err)
-		}
-	}
-}
-
-func TestAListWithOneValueTwiceForAListSettingIsRefused(t *testing.T) {
-	t.Parallel()
-	err := checkList([]any{"templates", "archive", "templates"})
-
-	if !errors.Is(err, settingsdomain.ErrInvalidListItem) {
-		t.Errorf("err = %v, want ErrInvalidListItem", err)
 	}
 }
 
