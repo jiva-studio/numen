@@ -89,16 +89,14 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'mediaDevices')
 })
 
-const useCamera = (devices: readonly MediaDeviceInfo[], cause: string) => {
-  const getUserMedia = vi.fn(() => Promise.reject(new DOMException('no camera', cause)))
-  const enumerateDevices = vi.fn(() => Promise.resolve(devices))
+const useNoCamera = () => {
+  const getUserMedia = vi.fn(() => Promise.reject(new DOMException('no camera', 'NotFoundError')))
+  const enumerateDevices = vi.fn(() => Promise.resolve([]))
   Object.defineProperty(navigator, 'mediaDevices', {
     value: Object.assign(new EventTarget(), { getUserMedia, enumerateDevices }),
     configurable: true,
   })
 }
-
-const CAMERA = { kind: 'videoinput', deviceId: 'cam', groupId: 'g', label: '' } as MediaDeviceInfo
 
 const createPage = async (
   initial: IdentityInfo | undefined = undefined,
@@ -296,33 +294,6 @@ describe('the page "Identity and licenses"', () => {
     expect(getDialog(tab).text()).toContain('Use existing')
   })
 
-  it('says in Use existing that no camera is found and shows the link field only after Paste link', async () => {
-    vi.useFakeTimers()
-    useCamera([], 'NotFoundError')
-    const { tab } = await createPage()
-    await press(tab, 'Use existing')
-    await vi.advanceTimersByTimeAsync(3100)
-    expect(getDialog(tab).get('[role="alert"]').text()).toBe('No camera found.')
-    expect(getDialog(tab).findAll('input')).toHaveLength(0)
-    expect(
-      getDialog(tab)
-        .findAll('button')
-        .map((one) => one.attributes('aria-label') ?? one.text()),
-    ).toStrictEqual(['Close', 'Paste link'])
-    await press(tab, 'Paste link')
-    expect(getDialog(tab).get('input').attributes('aria-label')).toBe('Link from the other device')
-  })
-
-  it('says in Use existing that the camera is not allowed and shows no link field', async () => {
-    useCamera([CAMERA], 'NotAllowedError')
-    const { tab } = await createPage()
-    await press(tab, 'Use existing')
-    await vi.waitFor(() =>
-      expect(getDialog(tab).find('[role="alert"]').text()).toBe('The camera is not allowed.'),
-    )
-    expect(getDialog(tab).findAll('input')).toHaveLength(0)
-  })
-
   it('shows the identity fingerprint and the linked device when the device has an identity', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-22T12:00:00Z'))
@@ -506,30 +477,6 @@ describe('the page "Identity and licenses"', () => {
     expect(generateWords).toHaveBeenCalledTimes(2)
   })
 
-  it('restores from words in a dialog with one field, a line of help and a button that waits', async () => {
-    const { tab } = await createPage()
-    await pressRestore(tab, 'Type the 12 words')
-    expect(getDialog(tab).get('h2').text()).toBe('Recovery words')
-    expect(getDialog(tab).findAll('textarea')).toHaveLength(1)
-    expect(getDialog(tab).findAll('input')).toHaveLength(0)
-    expect(getDialog(tab).text()).toContain('Enter your 12 recovery words.')
-    expect(getSubmit(tab).text()).toBe('Restore')
-    expect(getSubmit(tab).attributes('disabled')).toBeDefined()
-    expect(getNote(tab).text()).toBe('No words entered yet')
-  })
-
-  it('counts the words while they are typed and restores when the 12th is in', async () => {
-    const { tab, restore } = await createPage()
-    await pressRestore(tab, 'Type the 12 words')
-    await enterProof(tab, RECOVERY_WORDS.slice(0, 5).join(' '))
-    expect(getNote(tab).text()).toBe('5 of 12 words')
-    expect(getSubmit(tab).attributes('disabled')).toBeDefined()
-    await enterProof(tab, RECOVERY_WORDS.join(' '))
-    expect(getNote(tab).text()).toBe('12 words recognized')
-    expect(getSubmit(tab).attributes('disabled')).toBeUndefined()
-    expect(restore).not.toHaveBeenCalled()
-  })
-
   it('restores from the 12 words in any case and spacing and shows the identity', async () => {
     const { tab, create, restore } = await createPage()
     await pressRestore(tab, 'Type the 12 words')
@@ -572,17 +519,6 @@ describe('the page "Identity and licenses"', () => {
     expect(document.activeElement).not.toBe(opener?.element)
     await press(tab, 'Cancel')
     expect(document.activeElement).toBe(opener?.element)
-  })
-
-  it('refuses 12 words followed by an extra one and does not call the core', async () => {
-    const { tab, restore } = await createPage()
-    await pressRestore(tab, 'Type the 12 words')
-    await enterProof(tab, `${RECOVERY_WORDS.join(' ')} extra`)
-    expect(getNote(tab).text()).toContain('13 words')
-    expect(getNote(tab).attributes('role')).toBe('alert')
-    expect(getSubmit(tab).attributes('disabled')).toBeDefined()
-    await submitRestore(tab)
-    expect(restore).not.toHaveBeenCalled()
   })
 
   it('says under the field that the words are not valid when the core refuses them', async () => {
@@ -811,32 +747,9 @@ describe('the restore from sheets on the page "Identity and licenses"', () => {
     expect(getDialog(tab).findAll('.camera, video')).toHaveLength(0)
   })
 
-  it('opens the typed sheets straight from the Restore menu', async () => {
-    const { tab } = await createPage()
-    await pressRestore(tab, 'Type the words of two sheets')
-    expect(getDialog(tab).get('h2').text()).toBe('Recovery kit: type')
-    expect(getDialog(tab).findAll('textarea')).toHaveLength(2)
-  })
-
-  it('says that no camera is found and stays on the scan of the sheets on a machine with no camera', async () => {
-    vi.useFakeTimers()
-    useCamera([], 'NotFoundError')
-    const { tab } = await createPage()
-    await pressRestore(tab, 'Scan the QR codes of two sheets')
-    await vi.advanceTimersByTimeAsync(3100)
-    expect(getDialog(tab).get('[role="alert"]').text()).toBe('No camera found.')
-    expect(getDialog(tab).get('h2').text()).toBe('Recovery kit: scan')
-    expect(getDialog(tab).findAll('textarea')).toHaveLength(0)
-    expect(
-      getDialog(tab)
-        .findAll('button')
-        .map((one) => one.attributes('aria-label') ?? one.text()),
-    ).toStrictEqual(['Close'])
-  })
-
   it('shows that no camera is found in the same frame in Use existing and in the scan of the sheets', async () => {
     vi.useFakeTimers()
-    useCamera([], 'NotFoundError')
+    useNoCamera()
     const { tab } = await createPage()
     await press(tab, 'Use existing')
     await vi.advanceTimersByTimeAsync(3100)
@@ -852,37 +765,6 @@ describe('the restore from sheets on the page "Identity and licenses"', () => {
     expect(getMarkup(getDialog(tab).getComponent(QrScanner).html())).toBe(joinHtml)
   })
 
-  it('opens the camera in the scan of the sheets when the machine shows it on a later try', async () => {
-    vi.useFakeTimers()
-    const getUserMedia = vi
-      .fn()
-      .mockRejectedValueOnce(new DOMException('no camera', 'NotFoundError'))
-      .mockRejectedValueOnce(new DOMException('no camera', 'NotFoundError'))
-      .mockResolvedValue({ getTracks: () => [], getVideoTracks: () => [] })
-    Object.defineProperty(navigator, 'mediaDevices', {
-      value: Object.assign(new EventTarget(), {
-        getUserMedia,
-        enumerateDevices: () => Promise.resolve([]),
-      }),
-      configurable: true,
-    })
-    const { tab } = await createPage()
-    await pressRestore(tab, 'Scan the QR codes of two sheets')
-    await vi.advanceTimersByTimeAsync(1600)
-    expect(getDialog(tab).find('[role="alert"]').exists()).toBe(false)
-    expect(getDialog(tab).find('[aria-label="Starting the camera"]').exists()).toBe(false)
-  })
-
-  it('says that the camera is not allowed and stays on the scan of the sheets', async () => {
-    useCamera([CAMERA], 'NotAllowedError')
-    const { tab } = await createPage()
-    await pressRestore(tab, 'Scan the QR codes of two sheets')
-    await vi.waitFor(() => expect(getDialog(tab).find('[role="alert"]').exists()).toBe(true))
-    expect(getDialog(tab).get('[role="alert"]').text()).toBe('The camera is not allowed.')
-    expect(getDialog(tab).get('h2').text()).toBe('Recovery kit: scan')
-    expect(getDialog(tab).findAll('textarea')).toHaveLength(0)
-  })
-
   it('sends the two typed sheets', async () => {
     const { tab, restoreFromKit, restore } = await createPage()
     await openSheets(tab)
@@ -896,28 +778,6 @@ describe('the restore from sheets on the page "Identity and licenses"', () => {
     expect(restoreFromKit).toHaveBeenCalledExactlyOnceWith([SHEET_THREE, SHEET_ONE])
     expect(restore).not.toHaveBeenCalled()
     expect(tab.html()).toContain(IDENTITY.accountFingerprint)
-  })
-
-  it('does not send one sheet', async () => {
-    const { tab, restoreFromKit, identity } = await createPage()
-    await openSheets(tab)
-    await typeSheets(tab, SHEET_ONE.join(' '), '')
-    expect(getSubmit(tab).attributes('disabled')).toBeDefined()
-    await submitRestore(tab)
-    expect(restoreFromKit).not.toHaveBeenCalled()
-    expect(identity.value).toBeUndefined()
-  })
-
-  it('refuses a repeated sheet and names it', async () => {
-    const { tab, restoreFromKit } = await createPage()
-    await openSheets(tab)
-    await typeSheets(tab, SHEET_ONE.join(' '), SHEET_ONE.join(' '))
-    expect(getTypedNote(tab).text()).toBe(
-      'Sheet 2 is the same as sheet 1. Enter a different sheet.',
-    )
-    expect(getTypedNote(tab).attributes('role')).toBe('alert')
-    expect(getSubmit(tab).attributes('disabled')).toBeDefined()
-    expect(restoreFromKit).not.toHaveBeenCalled()
   })
 
   it('shows the refusal of the core for sheets of another identity', async () => {

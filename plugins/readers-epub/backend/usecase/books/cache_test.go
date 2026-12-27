@@ -10,13 +10,12 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/internal/testsupport"
 )
 
-func newCountingReader(t *testing.T, files *hosttest.Vault) (*Reader, *atomic.Int64) {
+func newCountingReader(t *testing.T, files *testsupport.Vault) (*Reader, *atomic.Int64) {
 	t.Helper()
-	books := NewReader(func(id domain.VaultID) host.FileReader { return files.With(id) })
+	books := NewReader(openVault(files))
 	t.Cleanup(books.Close)
 	var opens atomic.Int64
 	books.books.readFile = func(ctx context.Context, v host.FileReader, path string) ([]byte, domain.FileStat, error) {
@@ -63,7 +62,7 @@ func TestReadBookEntryReopensTheBookWhenTheFileChanged(t *testing.T) {
 </package>`),
 		"EPUB/cover.png": []byte("\x89PNG\r\n\x1a\nanother picture, longer than the first one was"),
 	})
-	files.WriteFile(name, string(changed))
+	files.SetFile(name, changed)
 	body, err := readEntryFrom(books, name, "EPUB/cover.png")
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +80,7 @@ func TestReadBookEntryEvictsTheLeastRecentlyReadBook(t *testing.T) {
 	books, opens := newCountingReader(t, files)
 	for i := range maxCachedBooks {
 		name := "copy" + string(rune('a'+i)) + ".epub"
-		files.WriteFile(name, string(testsupport.CreateImageEpub(t)))
+		files.SetFile(name, testsupport.CreateImageEpub(t))
 		if _, err := readEntryFrom(books, name, "EPUB/cover.png"); err != nil {
 			t.Fatal(err)
 		}
@@ -89,7 +88,7 @@ func TestReadBookEntryEvictsTheLeastRecentlyReadBook(t *testing.T) {
 	first := books.books.books[0]
 	second := books.books.books[1]
 	extra := "copy" + string(rune('a'+maxCachedBooks)) + ".epub"
-	files.WriteFile(extra, string(testsupport.CreateImageEpub(t)))
+	files.SetFile(extra, testsupport.CreateImageEpub(t))
 	if _, err := readEntryFrom(books, extra, "EPUB/cover.png"); err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +176,7 @@ func TestCloseKeepsTheFileOpenForAReadingRequest(t *testing.T) {
 func TestCacheLRUAndConcurrentEviction(t *testing.T) {
 	written := writeBook(t)
 	files, name := written.files, written.name
-	files.WriteFile("second.epub", string(testsupport.CreateImageEpub(t)))
+	files.SetFile("second.epub", testsupport.CreateImageEpub(t))
 	books, opens := newCountingReader(t, files)
 
 	// Open name, then second.epub, then name again to exercise LRU loop skipping non-matching key
@@ -211,7 +210,7 @@ func TestCacheLRUAndConcurrentEviction(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Modify file size to force eviction while held
-	files.WriteFile("second.epub", string(testsupport.CreateGuidedEpub(t)))
+	files.SetFile("second.epub", testsupport.CreateGuidedEpub(t))
 	if _, err := readEntryFrom(books, "second.epub", "EPUB/c1.xhtml"); err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +255,7 @@ func TestCacheLRUAndConcurrentEviction(t *testing.T) {
 
 	// Test openBook readFile failure after StatFile succeeds
 	books.Close()
-	books2 := NewReader(func(id domain.VaultID) host.FileReader { return files.With(id) })
+	books2 := NewReader(openVault(files))
 	t.Cleanup(books2.Close)
 	books2.books.readFile = func(context.Context, host.FileReader, string) ([]byte, domain.FileStat, error) {
 		return nil, domain.FileStat{}, os.ErrNotExist

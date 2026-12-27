@@ -34,7 +34,7 @@ func (purchaseStub) ReportStorePurchase(
 	}}), nil
 }
 
-func startAccountStandIn(t *testing.T) string {
+func startAccountStandIn(t *testing.T, mount func(mux *http.ServeMux)) string {
 	t.Helper()
 	signIn := signintest.NewServer(t, container.GetClock(container.NewResources()).Now, func(deviceSignKey, message, signature []byte) bool {
 		return len(signature) == ed25519.SignatureSize &&
@@ -42,7 +42,7 @@ func startAccountStandIn(t *testing.T) string {
 	}, "account-session")
 	mux := http.NewServeMux()
 	mux.Handle(accountv1connect.NewSignInServiceHandler(signIn))
-	mux.Handle(accountv1connect.NewSubscriptionServiceHandler(purchaseStub{}))
+	mount(mux)
 	web := httptest.NewServer(mux)
 	t.Cleanup(web.Close)
 	signIn.URL = web.URL
@@ -51,8 +51,11 @@ func startAccountStandIn(t *testing.T) string {
 
 // The app was installed again, so nothing on the phone says that its person chose the account server.
 func TestAPhoneThatNeverChoseTheAccountServerReportsAPaidPurchase(t *testing.T) {
+	server := startAccountStandIn(t, func(mux *http.ServeMux) {
+		mux.Handle(accountv1connect.NewSubscriptionServiceHandler(purchaseStub{}))
+	})
 	dir := t.TempDir()
-	writeSettingsFile(t, dir, fmt.Sprintf(`{"v":1,%q:{"server":%q}}`, accountPlugin, startAccountStandIn(t)))
+	writeSettingsFile(t, dir, fmt.Sprintf(`{"v":1,%q:{"server":%q}}`, accountPlugin, server))
 	p := startPhone(t, dir, newMemoryKeyVault())
 	createIdentity(t, p)
 

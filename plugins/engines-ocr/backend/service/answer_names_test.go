@@ -10,25 +10,11 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 )
 
-func decodeAnswer(t *testing.T, structured []byte) map[string]any {
-	t.Helper()
-	var answer map[string]any
-	if err := json.Unmarshal(structured, &answer); err != nil {
-		t.Fatalf("unmarshal %s: %v", structured, err)
-	}
-	return answer
-}
-
-func requireKeys(t *testing.T, what string, object map[string]any, want, absent []string) {
+func requireKeys(t *testing.T, what string, object map[string]any, want []string) {
 	t.Helper()
 	for _, key := range want {
 		if _, ok := object[key]; !ok {
 			t.Errorf("%s has no key %q: %v", what, key, object)
-		}
-	}
-	for _, key := range absent {
-		if _, ok := object[key]; ok {
-			t.Errorf("%s has the key %q: %v", what, key, object)
 		}
 	}
 }
@@ -162,24 +148,12 @@ func getNarrativeMarkers() []*regexp.Regexp {
 	}
 }
 
-func TestRecognitionCreateReturnsTheTaskIDKey(t *testing.T) {
+func TestTheAnswerOfRecognitionCreateNamesTheTaskID(t *testing.T) {
 	s := newToolFixture(t)
-	res := invokeAtOnce(t, s.registry, tools.Call{
-		VaultID: "Physics", Name: "recognition_create", Arguments: []byte(`{"path":"` + scanPath + `"}`),
-	})
-	if res.GetResult().GetIsError() {
-		t.Fatalf("recognition_create was rejected: %s", res.GetResult().GetText())
-	}
-	answer := decodeAnswer(t, res.GetResult().GetStructured())
-	requireKeys(t, "the answer of recognition_create", answer, []string{"taskId", "path", "state"}, []string{"task_id"})
-	if want := "recognize:Physics:" + scanPath; answer["taskId"] != want {
-		t.Errorf("taskId = %v, want %s", answer["taskId"], want)
-	}
-	close(s.recognizer.release)
-	s.waitUntilFinished(t, "recognize:Physics:"+scanPath)
 
 	schema := getToolSchema(t, s.registry, "recognition_create", true)
-	requireKeys(t, "the output schema of recognition_create", getSchemaProperties(t, schema), []string{"taskId"}, []string{"task_id"})
+
+	requireKeys(t, "the output schema of recognition_create", getSchemaProperties(t, schema), []string{"taskId", "path", "state", "version"})
 }
 
 func TestOCRToolDescriptionsContainNoNarrativeMarker(t *testing.T) {

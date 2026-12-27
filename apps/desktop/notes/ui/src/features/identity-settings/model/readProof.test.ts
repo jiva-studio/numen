@@ -2,7 +2,7 @@
  * What the field of a proof recognizes in the text typed or pasted into it. Every word is invented.
  */
 import { describe, expect, it } from 'vitest'
-import { readProof, readWordsOnly } from './readProof'
+import { readProof, readTypedSheets, readWordsOnly } from './readProof'
 
 const createWords = (prefix: string, count: number): string[] =>
   Array.from({ length: count }, (_, index) => `${prefix}${index + 1}`)
@@ -123,9 +123,44 @@ describe('readWordsOnly', () => {
     expect(readWordsOnly(numbered).proof).toStrictEqual({ words: PHRASE })
   })
 
+  it('says that no words are entered yet for white space', () => {
+    expect(readWordsOnly(' \n ')).toStrictEqual({
+      proof: undefined,
+      note: 'No words entered yet',
+      isProblem: false,
+    })
+  })
+
   it('does not mention sheets when the count is wrong', () => {
     const found = readWordsOnly(createWords('w', 13).join(' '))
     expect(found.isProblem).toBe(true)
     expect(found.note).toBe('13 words: the recovery words are 12. Remove the extra words.')
+  })
+})
+
+describe('readTypedSheets', () => {
+  it('proves the two sheets in the order of the fields', () => {
+    const found = readTypedSheets(SHEET_THREE.join(' '), ` ${SHEET_ONE.join('  ').toUpperCase()} `)
+    expect(found.proof).toStrictEqual({ sheets: [SHEET_THREE, SHEET_ONE] })
+    expect(found.note).toBe('2 of 3 sheets recognized')
+    expect(found.isProblem).toBe(false)
+  })
+
+  it('needs one more sheet while one field is empty', () => {
+    const found = readTypedSheets('', SHEET_ONE.join(' '))
+    expect(found.proof).toBeUndefined()
+    expect(found.note).toBe('Sheet 1 recognized, one more sheet needed')
+    expect(found.isProblem).toBe(false)
+  })
+
+  it('refuses the same sheet in both fields', () => {
+    const found = readTypedSheets(SHEET_ONE.join(' '), SHEET_ONE.join(' '))
+    expect(found.proof).toBeUndefined()
+    expect(found.note).toBe('Sheet 2 is the same as sheet 1. Enter a different sheet.')
+    expect(found.isProblem).toBe(true)
+  })
+
+  it('says nothing while both fields are empty', () => {
+    expect(readTypedSheets('', ' ')).toStrictEqual({ proof: undefined, note: '', isProblem: false })
   })
 })

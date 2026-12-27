@@ -1,45 +1,35 @@
 package service
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/api"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/testsupport"
-	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/extract"
 )
 
-// twoVaults is a current vault without the file and a second vault holding tiny.pdf with its text
-// layer written, and the texts of the current vault.
-type twoVaults struct {
-	current *hosttest.Vault
-	other   *hosttest.Vault
-	texts   *hosttest.Texts
-	writer  *extract.Writer
-}
-
-func newTwoVaults(t *testing.T) twoVaults {
+func newTwoVaults(t *testing.T) *testsupport.Spaces {
 	t.Helper()
-	raw := testsupport.ReadFixture(t, "tiny.pdf")
-	current := hosttest.CreateOnDisk(t, "Physics", map[string]string{"Note.md": "# Note\n"})
-	other := hosttest.CreateOnDisk(t, "Chemistry", map[string]string{"tiny.pdf": string(raw)})
-	current.LinkBeside(other)
-	texts := hosttest.NewTexts("Physics", testsupport.PluginID)
-	chemistry := texts.With("Chemistry")
-	chemistry.WriteFile("tiny.pdf", raw)
-	chemistry.SetStore(testsupport.PluginID, other.Store())
-	writer := testsupport.NewWriter(t, testsupport.NewFiles(current), current, texts, hosttest.NewQueue())
-	testsupport.CreateText(t, writer, extract.Request{Vault: "Chemistry", Path: "tiny.pdf"})
-	return twoVaults{current: current, other: other, texts: texts, writer: writer}
+	chemistry := newTinySpace(t, "Chemistry")
+	chemistry.Texts.SetVersions("tiny.pdf", domain.TextVersion{Path: "tiny.pdf", PluginID: testsupport.PluginID, Key: "layer"})
+	chemistry.Texts.SetPages("tiny.pdf", []domain.TextSegment{{Text: "Alpha", Selector: `{"page":2,"boxes":[[0.125,0.25,0.5,0.75]]}`}})
+	return testsupport.NewSpaces(testsupport.NewSpace("Physics"), chemistry)
 }
 
-func postAPI(t *testing.T, documents *DocumentServer, method, vault, body string, response any) int {
+func checkAskedVault(t *testing.T, spaces *testsupport.Spaces, want domain.VaultID) {
+	t.Helper()
+	if asked := slices.Compact(spaces.TakeAskedIDs()); !slices.Equal(asked, []domain.VaultID{want}) {
+		t.Errorf("the vaults asked for are %q, want %q only", asked, want)
+	}
+}
+
+func postAPI(t *testing.T, documents *DocumentServer, method, vault, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	handler, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "token"}, func(s *server.Server) error {
 		return documents.Mount(s.NewAPI(api.Service))
@@ -54,61 +44,55 @@ func postAPI(t *testing.T, documents *DocumentServer, method, vault, body string
 	}
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
-	if rec.Code == http.StatusOK {
-		if err := json.Unmarshal(rec.Body.Bytes(), response); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return rec.Code
+	return rec
 }
 
 func TestGetHighlightsReadsTheTextOfTheVaultTheRequestNames(t *testing.T) {
-	v := newTwoVaults(t)
-	documents := NewDocumentServer(newReader(t, v.current, v.texts))
-	var res api.GetHighlightsResponse
+	spaces := newTwoVaults(t)
+	documents := NewDocumentServer(newReader(t, spaces))
 
-	code := postAPI(t, documents, "GetHighlights", "Chemistry", `{"path":"tiny.pdf","ranges":[{"start":0,"end":4}]}`, &res)
+	answer := postAPI(t, documents, "GetHighlights", "Chemistry", `{"path":"tiny.pdf","ranges":[{"start":0,"end":4}]}`)
 
-	if code != http.StatusOK {
-		t.Fatalf("GetHighlights answered %d", code)
+	want := `{"runs":[{"places":[{"page":1,"rects":[{"minX":0.125,"minY":0.25,"maxX":0.5,"maxY":0.75}]}]}]}`
+	if got := strings.TrimSpace(answer.Body.String()); answer.Code != http.StatusOK || got != want {
+		t.Errorf("GetHighlights answered %d %s, want %s", answer.Code, got, want)
 	}
-	if len(res.Runs) != 1 || len(res.Runs[0].Places) == 0 {
-		t.Errorf("runs %v, want the run placed by Chemistry's text layer", res.Runs)
-	}
+	checkAskedVault(t, spaces, "Chemistry")
 }
 
 func TestGetDocumentOpensTheFileOfTheVaultTheRequestNames(t *testing.T) {
-	v := newTwoVaults(t)
-	documents := NewDocumentServer(newReader(t, v.current, v.texts))
-	var res api.GetDocumentResponse
+	spaces := newTwoVaults(t)
+	documents := NewDocumentServer(newReader(t, spaces))
 
-	code := postAPI(t, documents, "GetDocument", "Chemistry", `{"path":"tiny.pdf"}`, &res)
+	answer := postAPI(t, documents, "GetDocument", "Chemistry", `{"path":"tiny.pdf"}`)
 
-	if code != http.StatusOK || len(res.Pages) != 2 || res.Pages[0].Width <= 0 {
-		t.Fatalf("GetDocument in Chemistry = %d %v, want its pages", code, res)
+	if answer.Code != http.StatusOK || strings.Count(answer.Body.String(), `"width":`) != 2 {
+		t.Errorf("GetDocument in Chemistry = %d %s, want its two pages", answer.Code, answer.Body)
 	}
-	if code := postAPI(t, documents, "GetDocument", "", `{"path":"tiny.pdf"}`, &res); code == http.StatusOK {
-		t.Error("GetDocument without a vault opened a file the current vault does not hold")
+	checkAskedVault(t, spaces, "Chemistry")
+
+	if code := postAPI(t, documents, "GetDocument", "", `{"path":"tiny.pdf"}`).Code; code != http.StatusNotFound {
+		t.Errorf("GetDocument without a vault answered %d, want 404 for a file the shown vault does not have", code)
 	}
+	checkAskedVault(t, spaces, "")
 }
 
 func TestPageServerDrawsThePageOfTheVaultTheRequestNames(t *testing.T) {
-	v := newTwoVaults(t)
-	pages := NewPageServer(newReader(t, v.current, v.texts), func(string, error) {})
+	spaces := newTwoVaults(t)
 	mux := http.NewServeMux()
-	mux.Handle("GET /"+pagesPattern, pages)
+	mux.Handle("GET /"+pagesPattern, NewPageServer(newReader(t, spaces), func(string, error) {}))
+	for vault, want := range map[domain.VaultID]int{"Chemistry": http.StatusOK, "": http.StatusNotFound} {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/pages/0?path=tiny.pdf&wide=400", nil)
+		if vault != "" {
+			req.Header.Set("Numen-Vault", string(vault))
+		}
+		page := httptest.NewRecorder()
 
-	named := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/pages/0?path=tiny.pdf&wide=400", nil)
-	named.Header.Set("Numen-Vault", "Chemistry")
-	page := httptest.NewRecorder()
-	mux.ServeHTTP(page, named)
-	if page.Code != http.StatusOK || page.Header().Get("Content-Type") != "image/jpeg" {
-		t.Fatalf("the page of Chemistry answered %d %q", page.Code, page.Body.String())
-	}
+		mux.ServeHTTP(page, req)
 
-	current := httptest.NewRecorder()
-	mux.ServeHTTP(current, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/pages/0?path=tiny.pdf&wide=400", nil))
-	if current.Code == http.StatusOK {
-		t.Error("a request naming no vault drew a file the current vault does not hold")
+		if page.Code != want {
+			t.Errorf("the page of the vault %q answered %d %q, want %d", vault, page.Code, page.Header().Get("Content-Type"), want)
+		}
+		checkAskedVault(t, spaces, vault)
 	}
 }
