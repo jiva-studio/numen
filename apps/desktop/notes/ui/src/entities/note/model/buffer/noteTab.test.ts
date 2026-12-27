@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { getWriteDelay } from '@numen/ui'
-import { useOpenNotes, flattenOpenNotes } from '@/entities/note'
+import { useOpenNotes, flattenOpenNotes } from './notes'
 import {
   createCustomTabKind,
   createPluginStyles,
