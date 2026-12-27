@@ -78,11 +78,15 @@ func (f *files) Read(ctx context.Context, path string) ([]byte, domain.FileStat,
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	target, err := f.resolve(path)
+	if err != nil {
+		return nil, domain.FileStat{}, err
+	}
 	stat, err := f.stat(path)
 	if err != nil {
 		return nil, domain.FileStat{}, err
 	}
-	content, err := os.ReadFile(filepath.Join(f.root, filepath.FromSlash(path)))
+	content, err := os.ReadFile(target)
 	return content, stat, err
 }
 
@@ -103,6 +107,10 @@ func (f *files) Write(
 	if err := f.writeErrs[path]; err != nil {
 		return domain.FileStat{}, err
 	}
+	target, err := f.resolve(path)
+	if err != nil {
+		return domain.FileStat{}, err
+	}
 	now, err := f.stat(path)
 	if err != nil {
 		return domain.FileStat{}, err
@@ -110,7 +118,7 @@ func (f *files) Write(
 	if !baseline.IsZero() && now.Hash != baseline.Hash {
 		return domain.FileStat{}, host.ErrStale
 	}
-	if err := os.WriteFile(filepath.Join(f.root, filepath.FromSlash(path)), content, 0o600); err != nil {
+	if err := os.WriteFile(target, content, 0o600); err != nil {
 		return domain.FileStat{}, err
 	}
 	return f.stat(path)
