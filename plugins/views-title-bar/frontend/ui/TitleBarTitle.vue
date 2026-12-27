@@ -32,7 +32,7 @@ watch(
 
 /* -------------------------------- Handlers -------------------------------- */
 function onToggle(): void {
-  emit('toggle')
+  if (!document.body) emit('toggle')
 }
 </script>
 
