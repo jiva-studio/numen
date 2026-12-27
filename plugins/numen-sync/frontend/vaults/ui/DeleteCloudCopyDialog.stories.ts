@@ -6,7 +6,7 @@ import '../../styles.css'
 import '../../ui/settings.css'
 
 const meta = {
-  title: 'NumenSync/DeleteCloudCopyDialog',
+  title: 'Plugins/Numen Sync/Delete cloud copy dialog',
   component: DeleteCloudCopyDialog,
   decorators: [decorateWithFrame],
   render: (args) => ({

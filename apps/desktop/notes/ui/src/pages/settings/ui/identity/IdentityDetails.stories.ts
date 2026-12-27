@@ -80,7 +80,7 @@ const createLinkInfo = () => ({
 const onDelete = fn()
 
 const meta: Meta<Knobs> = {
-  title: 'Window/Identity/Devices',
+  title: 'Screens/Desktop/Identity/Devices',
   component: IdentityDetails,
   parameters: { layout: 'fullscreen' },
   args: { devices: [THIS_DEVICE, PHONE], isAskingDelete: false, isAccountOn: true },

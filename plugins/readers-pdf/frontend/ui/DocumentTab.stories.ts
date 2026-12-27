@@ -14,7 +14,7 @@ import { decorateFrame } from '../fixtures/frame'
 import type { Documents, TextRange } from '../types'
 
 const meta = {
-  title: 'Reading/Document tab',
+  title: 'Plugins/PDF Reader/Document tab',
   decorators: [decorateFrame],
   parameters: { layout: 'fullscreen' },
 } satisfies Meta

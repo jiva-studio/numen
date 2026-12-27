@@ -29,7 +29,7 @@ const conflict = (path: string): ConflictPrompt => ({
 })
 
 const meta = {
-  title: 'Window/Unsaved Changes',
+  title: 'Screens/Desktop/Workspace/Unsaved changes',
   component: UnsavedChangesPrompt,
   parameters: { layout: 'fullscreen' },
   args: { getNoteTitle: (path: string) => path.split('/').pop() ?? path, words: WORDS },
@@ -59,6 +59,7 @@ export const TwoNotes: Story = {
 
 /** One note, answered. */
 export const ResolvedForOneNote: Story = {
+  tags: ['behavior'],
   args: { conflicts: [conflict('physics/Entropy.md'), conflict('Heat.md')] },
   play: async ({ args, canvasElement }) => {
     const [first, second] = args.conflicts
@@ -86,6 +87,7 @@ export const AnUnbrokenName: Story = {
 
 /** Nothing unwritten, so nothing is drawn and nothing is in the way. */
 export const NothingUnwritten: Story = {
+  tags: ['behavior'],
   args: { conflicts: [] },
   play: async ({ canvasElement }) => {
     await expect(notice(canvasElement)).toBeNull()

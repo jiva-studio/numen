@@ -25,7 +25,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Window/Identity/Join dialog',
+  title: 'Screens/Desktop/Identity/Join dialog',
   component: JoinHarness,
   parameters: { layout: 'fullscreen' },
   args: {

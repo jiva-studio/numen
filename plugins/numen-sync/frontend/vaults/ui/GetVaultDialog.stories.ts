@@ -44,7 +44,7 @@ const createClient = (vaults: Vault[], differCount = 0): VaultsClient => ({
 })
 
 const meta = {
-  title: 'NumenSync/GetVaultDialog',
+  title: 'Plugins/Numen Sync/Get vault dialog',
   component: GetVaultDialog,
   decorators: [decorateWithFrame],
   render: (args) => ({

@@ -16,7 +16,7 @@ import { MARKED_UP, TABLE } from '../fixtures/markdown'
 import { ARABIC, DEVANAGARI, LINK, LONG, RUSSIAN, UNBREAKABLE } from '../fixtures/prose'
 
 const meta = {
-  title: 'Notes/Editor',
+  title: 'Plugins/Notes/Editor',
   component: Editor,
   parameters: {
     layout: 'fullscreen',
@@ -117,6 +117,7 @@ const getFontAscent = (name: string): number => {
  * under the machine's font and under both cut faces.
  */
 export const ClickLandsOnTheLine: Story = {
+  tags: ['behavior'],
   render: renderEditor(STEADY),
   play: async ({ canvasElement }) => {
     const view = getView(canvasElement)
@@ -168,19 +169,6 @@ export const ClickLandsOnTheLine: Story = {
   },
 }
 
-/**
- * A table in isolation. Typing in a cell writes back to that cell only. Tab
- * moves between cells and adds a row at the end, Escape leaves the table, and
- * the buttons on its edges add a row or a column.
- */
-export const Table: Story = {
-  tags: ['screenshot'],
-  parameters: {
-    screenshot: [{ name: 'table', app: 'docs' }],
-  },
-  render: renderEditor(TABLE),
-}
-
 const renderWithSource =
   (text: string): Render =>
   () => ({
@@ -218,6 +206,7 @@ const asATable = async (canvas: HTMLElement) => {
  * is what happens to the markdown behind it.
  */
 export const TableTypedInto: Story = {
+  tags: ['behavior'],
   render: renderWithSource(TABLED),
   play: async ({ canvasElement }) => {
     await asATable(canvasElement)
@@ -249,6 +238,7 @@ export const TableTypedInto: Story = {
 
 /** A table grown by the buttons along the two edges it can grow along. */
 export const TableGrown: Story = {
+  tags: ['behavior'],
   render: renderWithSource(TABLED),
   play: async ({ canvasElement }) => {
     await asATable(canvasElement)
@@ -343,21 +333,22 @@ export const FarTooMany: Story = {
   ),
 }
 
-/** One paragraph past any width, and a quotation of the same. */
-export const FarTooLong: Story = {
-  render: renderEditor(`${LONG} ${LONG} ${LONG}\n\n> ${LONG}\n`),
-}
-
-/** A word and an address with nowhere in them to break. */
-export const NothingToBreakAt: Story = {
-  render: renderEditor(`${UNBREAKABLE}\n\n- ${UNBREAKABLE}\n- <${LINK}>\n\n\`${UNBREAKABLE}\`\n`),
-}
-
-/** Scripts that are not Latin, one that runs the other way, and a word with
- *  nowhere to break. */
+/**
+ * Scripts that are not Latin, one that runs the other way, a paragraph and a quotation past any
+ * width, and a word and an address with nowhere to break in a paragraph, a list and code.
+ */
 export const AwkwardText: Story = {
   render: renderEditor(
-    `# ${RUSSIAN}\n\n${DEVANAGARI}\n\n${ARABIC}\n\n- ${UNBREAKABLE}\n- <${LINK}>\n`,
+    [
+      `# ${RUSSIAN}`,
+      DEVANAGARI,
+      ARABIC,
+      `${LONG} ${LONG} ${LONG}`,
+      `> ${LONG}`,
+      UNBREAKABLE,
+      `- ${UNBREAKABLE}\n- <${LINK}>`,
+      `\`${UNBREAKABLE}\`\n`,
+    ].join('\n\n'),
   ),
 }
 
@@ -389,6 +380,7 @@ const topmost = (view: EditorView): number => {
  * does not restore the old text.
  */
 export const ReadAgain: Story = {
+  tags: ['behavior'],
   render: () => ({
     components: { Editor },
     setup: () => {
@@ -440,6 +432,7 @@ export const ReadAgain: Story = {
  */
 
 export const TenOpenTabs: Story = {
+  tags: ['behavior'],
   render: () => ({
     components: { Editor },
     setup: () => ({ text: MARKED_UP }),
@@ -487,6 +480,7 @@ export const TenOpenTabs: Story = {
  * run.
  */
 export const Kept: Story = {
+  tags: ['behavior'],
   render: () => ({
     components: { Editor },
     setup: () => {
@@ -539,6 +533,7 @@ const NESTED = '- a bullet\n'
  * Re-entering the editor re-arms the trap. The exit is announced when the keyboard arrives.
  */
 export const LeftByTheKeyboard: Story = {
+  tags: ['behavior'],
   render: () => ({
     components: { Editor },
     setup: () => ({ text: NESTED }),
@@ -878,64 +873,14 @@ const playNumbersOnTheirLines = async (
 
 /** At a size of 24 pixels and a line height of 2.0, the lines follow the tokens and each number is on its own line. */
 export const NumbersStayOnLinesAtALargeSize: Story = {
+  tags: ['behavior'],
   render: renderWithTokens('24px', '2'),
   play: ({ canvasElement }) => playNumbersOnTheirLines(canvasElement, 24, 2),
 }
 
 /** At a size of 10 pixels and a line height of 1.2, the lines follow the tokens and each number is on its own line. */
 export const NumbersStayOnLinesAtASmallSize: Story = {
+  tags: ['behavior'],
   render: renderWithTokens('10px', '1.2'),
   play: ({ canvasElement }) => playNumbersOnTheirLines(canvasElement, 10, 1.2),
-}
-
-/** A note of the vault on entropy, as it is written. */
-const ENTROPY = `# Entropy
-
-How many arrangements a state could have been made of, counted the same way in a gas
-and in a **message**. Boltzmann counted the microstates a temperature leaves open;
-Shannon counted the messages a channel could have sent.
-
-## Where the two meet
-
-A demon that sorts fast molecules from slow ones appears to lower the entropy of the
-gas *for nothing*. It does not: the knowing is paid for when the memory holding it is
-cleared, at kT ln 2 a bit.
-
-| Who | Counted | Year |
-|:----|:--------|-----:|
-| Boltzmann | arrangements of a gas | 1877 |
-| Shannon | messages of a channel | 1948 |
-| Landauer | the cost of erasing a bit | 1961 |
-
-- Boltzmann, 1877 — *Über die Beziehung*, p. 373
-- Shannon, 1948 — the same logarithm, in bits
-- Landauer, 1961 — what clearing one bit costs
-
-> The measure is not about heat. It is about how much a description leaves open.
-`
-
-/** The note open in a tab of the window, its marks drawn as they read. */
-export const InTheWindow: Story = {
-  tags: ['screenshot'],
-  parameters: {
-    frame: {
-      place: 'tab',
-      tab: { title: 'Entropy', icon: 'note' },
-      otherTabs: [
-        { title: "Maxwell's demon", icon: 'note' },
-        { title: 'Boltzmann 1877', icon: 'book' },
-      ],
-      selected: 'Physics/Entropy.md',
-    },
-    screenshot: [
-      { name: 'editor' },
-      { name: 'dracula', plugin: 'themes-presets', preset: 'dracula' },
-      { name: 'solarized', plugin: 'themes-presets', preset: 'solarized' },
-    ],
-  },
-  render: () => ({
-    components: { Editor },
-    setup: () => ({ text: ENTROPY }),
-    template: '<Editor :model-value="text" class="h-full bg-surface" />',
-  }),
 }

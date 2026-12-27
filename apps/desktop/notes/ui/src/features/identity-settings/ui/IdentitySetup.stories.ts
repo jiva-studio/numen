@@ -17,7 +17,7 @@ const WORDS = 'amber basil cedar delta ember fjord grove harbor ivory jungle ker
 )
 
 const meta: Meta<IdentitySetupProps> = {
-  title: 'Window/Identity/Create words',
+  title: 'Screens/Desktop/Identity/Identity setup',
   component: IdentitySetup,
   parameters: { layout: 'fullscreen' },
   args: {
@@ -61,10 +61,59 @@ export const Words: Story = {
 
 /** Cancel closes the dialog. */
 export const Cancelled: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await userEvent.click(
       within(canvasElement.ownerDocument.body).getByRole('button', { name: 'Cancel' }),
     )
     await expect(onCancel).toHaveBeenCalled()
+  },
+}
+
+/** The stage that asks for three of the words. */
+const CHECK = { stage: 'check', recoveryWords: [] } satisfies Partial<IdentitySetupProps>
+
+/** Three empty fields and a Continue that waits. */
+export const CheckEmpty: Story = {
+  args: CHECK,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body)
+    await expect(canvas.getByRole('dialog', { name: 'Check the words' })).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  },
+}
+
+/** All three words are entered and Continue is asked for. */
+export const CheckFilled: Story = {
+  args: { ...CHECK, entered: { 2: 'basil', 5: 'fjord', 9: 'ivory' }, isComplete: true },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement.ownerDocument.body).getByRole('button', { name: 'Continue' }),
+    ).toBeEnabled()
+  },
+}
+
+/** A refusal of the core stays in the dialog. */
+export const CheckMistaken: Story = {
+  args: {
+    ...CHECK,
+    entered: { 2: 'basil', 5: 'wrong', 9: 'ivory' },
+    wrong: [5],
+    problem: 'Check the words.',
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement.ownerDocument.body).getByRole('alert')).toHaveTextContent(
+      'Check the words.',
+    )
+  },
+}
+
+/** While the identity is made, Back and Continue wait. */
+export const CheckBusy: Story = {
+  args: { ...CHECK, isBusy: true, isComplete: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement.ownerDocument.body)
+    await expect(canvas.getByRole('button', { name: 'Back' })).toBeDisabled()
+    await userEvent.tab()
   },
 }

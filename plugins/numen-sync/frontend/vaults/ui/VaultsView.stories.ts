@@ -81,7 +81,7 @@ const createClient = (setup: Setup): VaultsClient => ({
 })
 
 const meta = {
-  title: 'NumenSync/Vaults',
+  title: 'Plugins/Numen Sync/Vaults',
   component: VaultsView,
   decorators: [decorateWithFrame],
   render: (args) => ({

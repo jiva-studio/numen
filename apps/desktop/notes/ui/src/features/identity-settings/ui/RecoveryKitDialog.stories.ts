@@ -15,7 +15,7 @@ const onCancel = fn()
 const PHRASE = Array.from({ length: 12 }, (_, index) => `word${index + 1}`).join(' ')
 
 const meta: Meta<Knobs> = {
-  title: 'Window/Identity/Recovery kit',
+  title: 'Screens/Desktop/Identity/Recovery kit',
   component: RecoveryKitDialog,
   parameters: { layout: 'fullscreen' },
   args: { problem: '', isBusy: false },

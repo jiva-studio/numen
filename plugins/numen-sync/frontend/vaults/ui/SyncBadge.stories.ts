@@ -5,7 +5,7 @@ import { WORDS } from '../../words'
 import '../../styles.css'
 
 const meta = {
-  title: 'NumenSync/Badge',
+  title: 'Plugins/Numen Sync/Badge',
   component: SyncBadge,
   args: {
     phase: 'synced',
@@ -60,6 +60,7 @@ export const Synced: Story = {
 }
 
 export const Hidden: Story = {
+  tags: ['behavior'],
   args: {
     phase: 'hidden',
   },
@@ -67,44 +68,4 @@ export const Hidden: Story = {
     const canvas = within(canvasElement)
     await expect(canvas.queryByRole('status')).toBeNull()
   },
-}
-
-/** The badge in the title bar of the window while the vault syncs. */
-export const InTheWindow: Story = {
-  ...Syncing,
-  tags: ['screenshot'],
-  parameters: {
-    frame: { place: 'title-status', notePath: 'Computation/Shannon entropy.md' },
-    screenshot: [{ name: 'sync' }],
-  },
-  render: (args) => ({
-    components: { SyncBadge },
-    setup: () => ({ args }),
-    template: '<SyncBadge v-bind="args" />',
-  }),
-}
-
-/** The same vault on a Mac while it syncs. */
-export const OnAMac: Story = {
-  ...InTheWindow,
-  tags: ['screenshot'],
-  parameters: {
-    frame: { place: 'title-status', notePath: 'Computation/Shannon entropy.md', platform: 'mac' },
-    screenshot: [{ name: 'sync-mac' }],
-  },
-}
-
-/** The same note on a phone, where the vault is in step. */
-export const OnAPhone: Story = {
-  ...Synced,
-  tags: ['screenshot'],
-  parameters: {
-    frame: { place: 'phone', notePath: 'Computation/Shannon entropy.md' },
-    screenshot: [{ name: 'sync-note-phone', width: 320, height: 640 }],
-  },
-  render: (args) => ({
-    components: { SyncBadge },
-    setup: () => ({ args }),
-    template: '<SyncBadge v-bind="args" />',
-  }),
 }
