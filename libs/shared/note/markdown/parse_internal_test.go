@@ -65,9 +65,12 @@ func TestParseHeadingReadsTheLevelAndTheText(t *testing.T) {
 }
 
 func TestTrimClosingMarksRemovesTheMarksAfterASpace(t *testing.T) {
-	for text, want := range map[string]string{"Title ## ": "Title", "###": "#"} {
-		if got := trimClosingMarks(text); got != want {
-			t.Errorf("trimClosingMarks(%q) = %q, want %q", text, got, want)
+	for _, c := range []struct{ text, want string }{
+		{"Title ## ", "Title"},
+		{"###", "#"},
+	} {
+		if got := trimClosingMarks(c.text); got != c.want {
+			t.Errorf("trimClosingMarks(%q) = %q, want %q", c.text, got, c.want)
 		}
 	}
 }
