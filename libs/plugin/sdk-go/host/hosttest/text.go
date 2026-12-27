@@ -165,16 +165,6 @@ func (t *Texts) PutVersion(ctx context.Context, params host.TextPut) (domain.Tex
 	return version, nil
 }
 
-// RemoveVersion takes the version of the plugin out, as the user deleting it in the window does.
-func (t *Texts) RemoveVersion(_ context.Context, path, key string) error {
-	w := t.world
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	id := notesdomain.NewTextVersionID(t.pluginID, key)
-	w.versions = slices.DeleteFunc(w.versions, func(v domain.TextVersion) bool { return v.Path == path && v.GetID() == id })
-	return nil
-}
-
 func (t *Texts) ListVersions(ctx context.Context, path string) (host.TextVersionList, error) {
 	w := t.world
 	w.mu.Lock()

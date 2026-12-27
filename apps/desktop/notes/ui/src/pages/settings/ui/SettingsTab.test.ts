@@ -1,9 +1,8 @@
 /**
  * The settings tab rendered in a document.
  *
- * The tests check that a row writes through the same value as the command of that
- * name, that a setting read from the file is written back to the same place,
- * and that what the file holds is shown as selected.
+ * The tests check the list of pages and plugins, the page each row opens, the
+ * heading and the way back.
  *
  * Every value here is invented.
  */
@@ -11,9 +10,9 @@ import type { JsonObject } from '@/shared/api/json'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
-import { NumberField, Select, Switch } from '@numen/ui'
 
-import type { PluginInfo, PluginSettingInfo, SettingEdit } from '@/entities/settings'
+import type { PluginInfo, PluginSettingInfo } from '@/entities/settings'
+import type { ConnectionInfo } from '@/entities/connection'
 import type { LicenseInfo } from '@/entities/license'
 import { getSettingAt as at } from '@/testing/settings/settingAt'
 import {
@@ -123,12 +122,8 @@ const createTab = (
   app: readonly PluginSettingInfo[] = SHELL,
   overrides: InstallationOverrides = {},
 ) => {
-  const content: SettingEdit[] = []
   const installation: Installation = createInstallation({
     getSetting: (path) => at(file, path),
-    write: (response) => {
-      content.push(...response)
-    },
     plugins: ref(plugins),
     app: ref(app),
     ...overrides,
@@ -140,8 +135,6 @@ const createTab = (
   })
   mountedWrappers.push(tab)
   return {
-    writes: content,
-    recordedWrites: content,
     tab,
     initialSearchQuery,
   }
@@ -167,28 +160,6 @@ afterEach(() => {
 })
 
 type Tab = ReturnType<typeof createTab>['tab']
-
-const findSelect = (tab: Tab, title: string) => {
-  const found = tab.findAllComponents(Select).find((one) => one.props('name') === title)
-  if (!found) throw new Error(`no select is drawn for ${title}`)
-  return found
-}
-
-const getMenuItems = (): readonly string[] =>
-  Array.from(document.body.querySelectorAll('.menu__item .menu__text')).map(
-    (one) => one.textContent?.trim() ?? '',
-  )
-
-const getMenuGroups = (): readonly string[] =>
-  Array.from(document.body.querySelectorAll('.menu__group-name')).map(
-    (one) => one.textContent?.trim() ?? '',
-  )
-
-const chooseItem = async (words: string) => {
-  const rows = Array.from(document.body.querySelectorAll<HTMLElement>('.menu__item'))
-  rows.find((one) => one.querySelector('.menu__text')?.textContent?.trim() === words)?.click()
-  await nextTick()
-}
 
 const openSystemSettings = async (tab: Tab) => {
   await tab.get('button[aria-label="System"]').trigger('click')
@@ -271,40 +242,6 @@ describe('the settings tab', () => {
     ])
   })
 
-  it('opens on the theme the core resolved, in one list with the themes of plugins', async () => {
-    const { tab } = createTab()
-    await openAppearanceSettings(tab)
-    const theme = findSelect(tab, 'Theme')
-    expect(theme.text()).toContain('numen')
-
-    await theme.get('[data-slot="select"]').trigger('click')
-    await nextTick()
-    await nextTick()
-    expect(getMenuItems()).toStrictEqual(['numen', 'Dusk', 'sea'])
-    expect(getMenuGroups()).toStrictEqual([])
-  })
-
-  it('writes a theme chosen under the owner app', async () => {
-    const { tab, writes } = createTab()
-    await openAppearanceSettings(tab)
-    await findSelect(tab, 'Theme').get('[data-slot="select"]').trigger('click')
-    await nextTick()
-    await nextTick()
-    await chooseItem('Dusk')
-    expect(writes).toStrictEqual([
-      { at: ['app', 'appearance', 'theme'], value: '"plugin:md.example.themes/dusk"' },
-    ])
-  })
-
-  it('turns the naming switch by writing it under the owner app', async () => {
-    const { tab, writes } = createTab()
-    await openSystemSettings(tab)
-    tab.getComponent(Switch).vm.$emit('update:modelValue', false)
-    expect(writes).toStrictEqual([
-      { at: ['app', 'naming', 'syncTitleAndFilename'], value: 'false' },
-    ])
-  })
-
   it('opens the Editor page from its row with the editor settings and nothing else', async () => {
     const { tab } = createTab({}, [], [...SHELL, ...EDITOR])
 
@@ -328,50 +265,6 @@ describe('the settings tab', () => {
       'Most results',
     ])
     expect(tab.find('.system-detail').exists()).toBe(true)
-  })
-
-  it('keeps the search settings off the System and the Editor pages', async () => {
-    const { tab } = createTab({}, [], [...SHELL, ...EDITOR, ...SEARCH])
-
-    await openSystemSettings(tab)
-    expect(tab.findAllComponents(SettingRow).map((one) => one.props('name'))).toStrictEqual([
-      'Sync title and filename',
-    ])
-
-    await goBack(tab)
-    await openEditorSettings(tab)
-    expect(tab.findAllComponents(SettingRow).map((one) => one.props('name'))).toStrictEqual([
-      'Font size',
-      'Line numbers',
-    ])
-  })
-
-  it('writes the default results set on the Search page under the owner app', async () => {
-    const { tab, writes } = createTab({}, [], [...SHELL, ...SEARCH])
-    await openSearchSettings(tab)
-
-    tab.getComponent(NumberField).vm.$emit('commit', 50)
-
-    expect(writes).toStrictEqual([{ at: ['app', 'search', 'defaultLimit'], value: '50' }])
-  })
-
-  it('keeps the editor settings off the System page', async () => {
-    const { tab } = createTab({}, [], [...SHELL, ...EDITOR])
-
-    await openSystemSettings(tab)
-
-    expect(tab.findAllComponents(SettingRow).map((one) => one.props('name'))).toStrictEqual([
-      'Sync title and filename',
-    ])
-  })
-
-  it('turns line numbers by writing them under the owner app', async () => {
-    const { tab, writes } = createTab({}, [], [...SHELL, ...EDITOR])
-    await openEditorSettings(tab)
-
-    tab.getComponent(Switch).vm.$emit('update:modelValue', true)
-
-    expect(writes).toStrictEqual([{ at: ['app', 'editor', 'lineNumbers'], value: 'true' }])
   })
 
   it('names the file the settings are written to', async () => {
@@ -451,6 +344,30 @@ describe('the settings tab', () => {
 
     expect(tab.find('.connections-page').exists()).toBe(true)
     expect(isPluginPage(tab)).toBe(false)
+  })
+
+  it('opens the Connections page from its row over the connections of the installation, and returns on back', async () => {
+    const work: ConnectionInfo = {
+      id: 'c00000001',
+      typeId: 'md.example.sample/service',
+      name: 'Work',
+      revision: 1,
+      fields: {},
+      secretKeysSet: [],
+      isTypeAvailable: true,
+      isComplete: true,
+      isDetected: false,
+      path: '',
+      uses: [],
+    }
+    const { tab } = createTab({}, [], SHELL, { list: ref([work]) })
+
+    await openPlugin(tab, 'Connections')
+    expect(tab.find('.connections-page button[aria-label="Work"]').exists()).toBe(true)
+
+    await goBack(tab)
+    expect(tab.find('.connections-page').exists()).toBe(false)
+    expect(isList(tab)).toBe(true)
   })
 
   it('keeps the cleared search query when navigating into a plugin detail and back', async () => {

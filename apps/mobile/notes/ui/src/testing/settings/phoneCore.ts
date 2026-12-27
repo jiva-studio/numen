@@ -6,7 +6,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { COMPUTER_IDENTITY, OTHER_DEVICE, RECOVERY_WORDS } from '@/shared/testing/identityWire'
 import { createRemoteVault, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
-import { answerOpenStream } from '@/shared/testing/vaultsCore'
+import { answerOpenStream } from '@/shared/testing/openStream'
 import { createSubscription, PLANS } from './phone'
 import { createSettingsAnswer, DEFAULT_SETTINGS } from './phoneSettings'
 

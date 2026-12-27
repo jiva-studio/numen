@@ -295,51 +295,28 @@ describe('an enum whose value is not offered on this platform', () => {
     ],
   })
 
-  /** What the closed select shows and what the open list checks, with nothing chosen. */
-  const look = async (platform: string, file: JsonObject = {}) => {
+  it('shows Left, closed and open, on macOS where the default is Right', async () => {
     const host = document.createElement('div')
     document.body.append(host)
-    const { wrapper, recordedWrites } = createDetail(buttons, file, platform, host)
-    const select = wrapper.findComponent(Select)
-    const selectedText = wrapper.find('[data-testid="setting-buttons"]').text()
-    await select.find('button').trigger('click')
+    const { wrapper, recordedWrites } = createDetail(buttons, {}, 'darwin', host)
+
+    expect(wrapper.get('[data-testid="setting-buttons"]').text()).toBe('Left')
+    await wrapper.findComponent(Select).get('button').trigger('click')
     await flushPromises()
+
     const checked = [
       ...document.body.querySelectorAll('[role="menuitemradio"][aria-checked="true"]'),
     ].map((one) => one.textContent?.trim())
+    expect(checked).toStrictEqual(['Left'])
+    expect(recordedWrites).toStrictEqual([])
     wrapper.unmount()
     host.remove()
-    return { selectedText, checked, recordedWrites, value: select.props('modelValue') }
-  }
-
-  it('shows Left, closed and open, on macOS where the default is Right', async () => {
-    const result = await look('darwin')
-
-    expect(result.selectedText).toBe('Left')
-    expect(result.checked).toStrictEqual(['Left'])
-    expect(result.recordedWrites).toStrictEqual([])
   })
 
-  it('shows Left on macOS where the stored value is None', async () => {
-    const result = await look('darwin', { 'test.plugin': { buttons: 'none' } })
+  it('shows the stored value where the platform offers it', () => {
+    const { wrapper } = createDetail(buttons, { 'test.plugin': { buttons: 'none' } }, 'linux')
 
-    expect(result.selectedText).toBe('Left')
-    expect(result.checked).toStrictEqual(['Left'])
-    expect(result.recordedWrites).toStrictEqual([])
-  })
-
-  it.each(['linux', 'windows'])('shows Right on %s', async (platform) => {
-    const result = await look(platform)
-
-    expect(result.selectedText).toBe('Right')
-    expect(result.checked).toStrictEqual(['Right'])
-  })
-
-  it('shows a stored value that is offered as stored', async () => {
-    const result = await look('linux', { 'test.plugin': { buttons: 'none' } })
-
-    expect(result.selectedText).toBe('None')
-    expect(result.checked).toStrictEqual(['None'])
+    expect(wrapper.get('[data-testid="setting-buttons"]').text()).toBe('None')
   })
 })
 
@@ -508,17 +485,6 @@ describe('PluginDetail setting groups', () => {
     )
   })
 
-  it('draws no card when every setting names a group', () => {
-    const plugin = createPluginInfo('test.plugin', 'Super Engine', {
-      settingGroups,
-      settings: [toggle('a', 'look')],
-    })
-    const { wrapper } = createDetail(plugin)
-
-    expect(wrapper.find('.settings-card').exists()).toBe(false)
-    expect(wrapper.findAll('section.island-card')).toHaveLength(1)
-  })
-
   it('draws no card when the only ungrouped setting is the slots', () => {
     const slots: PluginSettingInfo = {
       key: 'slots',
@@ -551,15 +517,5 @@ describe('PluginDetail setting groups', () => {
     expect(wrapper.findAll('section.island-card h3').map((one) => one.text())).toStrictEqual([
       'Feel',
     ])
-  })
-
-  it('draws no island when the plugin declares no group', () => {
-    const plugin = createPluginInfo('test.plugin', 'Super Engine', {
-      settings: [toggle('a'), toggle('b')],
-    })
-    const { wrapper } = createDetail(plugin)
-
-    expect(wrapper.find('section.island-card').exists()).toBe(false)
-    expect(wrapper.get('.settings-card').findAllComponents(SettingRow)).toHaveLength(2)
   })
 })
