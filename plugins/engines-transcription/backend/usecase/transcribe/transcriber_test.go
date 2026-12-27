@@ -18,7 +18,7 @@ func getLecturePut(file string) host.TextPut {
 	return host.TextPut{Path: lecture, Key: getLectureKey(), Kind: "transcript", InputHash: getLectureKey(), File: file}
 }
 
-func TestARunWritesTheTranscriptInTheCommonFormatAndPutsItsVersions(t *testing.T) {
+func TestARunWritesTheTranscriptInTheCommonFormatAndRecordsItsVersions(t *testing.T) {
 	s := newScene(t)
 	key := getLectureKey()
 
@@ -37,7 +37,7 @@ func TestARunWritesTheTranscriptInTheCommonFormatAndPutsItsVersions(t *testing.T
 	}
 }
 
-func TestARunOfASilentRecordingPutsAnEmptyTranscript(t *testing.T) {
+func TestARunOfASilentRecordingRecordsAnEmptyTranscript(t *testing.T) {
 	s := newScene(t)
 	s.model.words = map[int]string{}
 
@@ -46,7 +46,7 @@ func TestARunOfASilentRecordingPutsAnEmptyTranscript(t *testing.T) {
 	checkTranscript(t, s.space, lecture, "")
 }
 
-func TestARunOfARecordingWithoutSpeechPutsNoVersion(t *testing.T) {
+func TestARunOfARecordingWithoutSpeechRecordsNoVersion(t *testing.T) {
 	s := newScene(t)
 	s.model.segments = nil
 
@@ -75,7 +75,7 @@ func TestALongRecordingIsTranscribedInBatchesOfSixteenSegments(t *testing.T) {
 	}
 }
 
-func TestARunWithAWholeTranscriptPutsItWithoutTheModel(t *testing.T) {
+func TestARunWithAWholeTranscriptRecordsItWithoutTheModel(t *testing.T) {
 	s := newScene(t)
 	key := getLectureKey()
 	s.space.Folder.SetFile(key+".jsonl", heardLine)
@@ -133,7 +133,7 @@ func TestARunResumesFromThePartialTranscript(t *testing.T) {
 	checkTranscript(t, s.space, lecture, "heard before\nsecond words\n")
 }
 
-func TestARunPutsItsVersionsInTheVaultOfTheRequest(t *testing.T) {
+func TestARunRecordsItsVersionsInTheVaultOfTheRequest(t *testing.T) {
 	s := newScene(t)
 	s.chemistry.Vault.SetFile(lecture, lectureSound)
 
