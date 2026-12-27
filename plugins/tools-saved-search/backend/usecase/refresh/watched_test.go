@@ -127,7 +127,7 @@ func listChanges(changes <-chan refresh.Change) []refresh.Change {
 	return received
 }
 
-func TestARunOfTheBatchCancelledByAnInteractiveRunReportsNoEndToTheWatch(t *testing.T) {
+func TestARunOfTheBatchCanceledByAnInteractiveRunReportsNoEndToTheWatch(t *testing.T) {
 	for _, tt := range []struct {
 		name        string
 		start       func(ctx context.Context, w *world)
