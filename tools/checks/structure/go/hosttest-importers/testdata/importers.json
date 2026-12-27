@@ -41,8 +41,6 @@
     "plugins/tools-media-importer/backend/internal/queuetest",
     "plugins/tools-media-importer/backend/service",
     "plugins/tools-media-importer/backend/usecase/link",
-    "plugins/tools-proofreading/backend/service",
-    "plugins/tools-proofreading/backend/usecase/proofread",
     "plugins/tools-taxonomy/backend/service",
     "plugins/tools-taxonomy/backend/usecase/settags",
     "plugins/tools-taxonomy/backend/usecase/tagcache",
