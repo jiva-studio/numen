@@ -61,14 +61,7 @@ type Offer struct {
 	account     string
 	isSettled   bool
 	answered    chan struct{}
-
-	watch watch
-}
-
-// watch is the one run of StartWatch: ended is closed once it is over, or once it can no longer start.
-type watch struct {
-	start sync.Once
-	ended chan struct{}
+	watchEnded  chan struct{}
 }
 
 // New returns the offer with the answer the store keeps, or none.
@@ -76,7 +69,7 @@ func New(deps Deps) *Offer {
 	isAvailable, _ := deps.Store.Read()
 	return &Offer{
 		deps: deps, mu: sync.Mutex{}, isAvailable: isAvailable, isDelivered: true, account: "", isSettled: false,
-		answered: make(chan struct{}), watch: watch{start: sync.Once{}, ended: make(chan struct{})},
+		answered: make(chan struct{}), watchEnded: nil,
 	}
 }
 
@@ -215,18 +208,32 @@ func readAnswer(outcome error) (isAvailable bool, isAnswer bool) {
 // StartWatch checks at once and then at each tick, where the identity of this device changed, until ctx ends. Only the
 // first call starts it, and none after WaitWatchEnd does.
 func (o *Offer) StartWatch(ctx context.Context, ticks <-chan time.Time) {
-	o.watch.start.Do(func() {
-		go func() {
-			defer close(o.watch.ended)
-			o.runWatch(ctx, ticks)
-		}()
-	})
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.watchEnded != nil {
+		return
+	}
+	ended := make(chan struct{})
+	o.watchEnded = ended
+	go func() {
+		defer close(ended)
+		o.runWatch(ctx, ticks)
+	}()
 }
 
 // WaitWatchEnd returns once the watch has ended, after the caller ended its context. No watch starts after it.
 func (o *Offer) WaitWatchEnd() {
-	o.watch.start.Do(func() { close(o.watch.ended) })
-	<-o.watch.ended
+	<-o.closeWatch()
+}
+
+func (o *Offer) closeWatch() <-chan struct{} {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.watchEnded == nil {
+		o.watchEnded = make(chan struct{})
+		close(o.watchEnded)
+	}
+	return o.watchEnded
 }
 
 func (o *Offer) runWatch(ctx context.Context, ticks <-chan time.Time) {
