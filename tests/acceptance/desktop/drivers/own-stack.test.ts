@@ -411,21 +411,18 @@ describe('stand recovery', () => {
 
   it('waits until the account server has run the retention sweep of its last start', async () => {
     vi.useFakeTimers()
+    const start = '{"level":"INFO","msg":"server started"}\n'
     const reads: string[] = []
-    const compose = async (args: readonly string[]): Promise<string> => {
-      if (args[0] === 'ps') return 'c0ffee\n'
+    const stack = new OwnStack('test', async (args) => {
       reads.push(args.join(' '))
-      return reads.length < 3 ? '{"msg":"server listening"}\n' : SWEEP_LINE
-    }
-    const readStart = vi.fn().mockResolvedValue('2026-01-02T03:04:05.123456789Z')
-    const stack = new OwnStack('test', compose, stand.url, readStart)
+      return start + SWEEP_LINE + start + (reads.length < 3 ? '' : SWEEP_LINE)
+    })
 
     const swept = stack.waitForFirstSweep()
     await vi.advanceTimersByTimeAsync(1_000)
     await swept
 
-    expect(readStart).toHaveBeenCalledWith('c0ffee')
-    expect(reads).toEqual(Array(3).fill('logs --no-color --since 2026-01-02T03:04:05.123Z account'))
+    expect(reads).toEqual(Array(3).fill('logs --no-color account'))
   })
 })
 

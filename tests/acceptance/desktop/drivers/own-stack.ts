@@ -18,7 +18,8 @@ const SECONDS_PER_DAY = 24 * 60 * 60
 const START_LIMIT_MS = 90_000
 const STAND_CALL_LIMIT_MS = 180_000
 const PROBE_LIMIT_MS = 10_000
-/** The line the account server logs when a retention sweep ends. */
+/** The lines the account server logs when it has started and when a retention sweep ends. */
+const SERVER_START = 'server started'
 const SWEEP_END = 'retention sweep'
 
 interface RetentionState {
@@ -80,9 +81,6 @@ const createCompose = (project: string): ComposeCommand => {
   }
 }
 
-const readStartTime = async (container: string): Promise<string> =>
-  (await run('docker', ['inspect', '--format', '{{.State.StartedAt}}', container])).stdout.trim()
-
 export class OwnStack {
   readonly bucketTransfer: BucketTransfer
   private backup: string | undefined
@@ -93,7 +91,6 @@ export class OwnStack {
     project: string,
     private readonly compose = createCompose(project),
     private readonly standUrl = readStandUrl(),
-    private readonly readContainerStart = readStartTime,
   ) {
     this.bucketTransfer = new BucketTransfer(compose)
   }
@@ -170,10 +167,11 @@ export class OwnStack {
    * would delete the vaults of an account that buys a subscription ended long ago.
    */
   async waitForFirstSweep(): Promise<void> {
-    const container = (await this.compose(['ps', '--quiet', 'account'])).trim()
-    const startedAt = new Date(await this.readContainerStart(container))
     await waitFor('the first retention sweep', async () => {
-      if (!(await this.readAccountLog(startedAt)).includes(SWEEP_END)) throw new Error('the account server logged no retention sweep')
+      const log = await this.compose(['logs', '--no-color', 'account'])
+      // A restore starts the server again in the same container, whose log keeps the sweeps of the earlier starts.
+      const start = log.lastIndexOf(SERVER_START)
+      if (start < 0 || !log.includes(SWEEP_END, start)) throw new Error('the account server logged no retention sweep after its start')
     })
   }
 
