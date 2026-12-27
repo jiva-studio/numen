@@ -9,7 +9,7 @@ import (
 
 func newConfiguredBackend(t *testing.T, values map[string]string) *Backend {
 	t.Helper()
-	env := vaulttest.New(t, map[string]string{"Term.md": getDeck()["Term.md"]})
+	env := vaulttest.New(t, vaulttest.Notes{"Term.md": getDeck()["Term.md"]})
 	b := New(Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()})
 	b.Configure(values)
 	return b

@@ -24,19 +24,15 @@ import (
 type Vault struct {
 	world      *world
 	vault      domain.Vault
-	isShown    bool
 	files      vaultFiles
 	writes     uint64
 	indexed    map[string]domain.Note
 	feed       feed
 	rejected   map[string]error
 	unwritable map[string]error
-	cache      map[string][]byte
 	absent     map[string]host.AbsentFile
 	locked     chan struct{}
 	unknown    bool
-	state      host.IndexState
-	moves      []chan struct{}
 	folder     *folder
 	trashed    []string
 	tb         testing.TB
@@ -44,12 +40,7 @@ type Vault struct {
 
 var (
 	_ host.VaultSelector = (*Vault)(nil)
-	_ host.VaultIndex    = (*Vault)(nil)
 	_ host.FileReader    = (*Vault)(nil)
-	_ host.FileWriter    = (*Vault)(nil)
-	_ host.NoteLookup    = (*Vault)(nil)
-	_ host.LinkLookup    = (*Vault)(nil)
-	_ host.CacheStore    = (*Vault)(nil)
 )
 
 // New is a vault of the name, shown by the host, whose files are held in memory.
@@ -80,16 +71,13 @@ func CreateOnDisk(tb testing.TB, name string, notes map[string]string) *Vault {
 func newVault(v domain.Vault, files vaultFiles) *Vault {
 	made := &Vault{
 		vault:    v,
-		isShown:  true,
 		files:    files,
 		indexed:  map[string]domain.Note{},
 		feed:     newFeed(),
 		rejected: map[string]error{},
 
 		unwritable: map[string]error{},
-		cache:      map[string][]byte{},
 		locked:     make(chan struct{}, 1),
-		state:      host.IndexState{Status: host.Indexed},
 	}
 	made.world = &world{members: []*Vault{made}}
 	return made
@@ -129,16 +117,6 @@ func (v *Vault) Refuse(filePath string, err error) {
 	v.rejected[filePath] = err
 }
 
-// Move notifies the move watches that a move happened.
-func (v *Vault) Move() {
-	v.world.mu.Lock()
-	watches := append([]chan struct{}(nil), v.moves...)
-	v.world.mu.Unlock()
-	for _, w := range watches {
-		w <- struct{}{}
-	}
-}
-
 // errGone is what a call on the files of a vault gets when its folder is not there any longer.
 var errGone = errors.New("the vault's folder is gone")
 
@@ -158,17 +136,7 @@ func (v *Vault) checkContext(ctx context.Context) error {
 	if v.unknown {
 		return host.ErrUnknownVault
 	}
-	if !v.isShown {
-		return host.ErrNoVault
-	}
 	return nil
-}
-
-// Hide makes the host show no vault.
-func (v *Vault) Hide() {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	v.isShown = false
 }
 
 // WriteFile creates or replaces a file, as another window would, and notifies the index
@@ -308,59 +276,6 @@ func (v *Vault) Lock(ctx context.Context) (func() error, error) {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-}
-
-func (v *Vault) ReadCache(ctx context.Context, name string) ([]byte, bool, error) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if err := v.checkContext(ctx); err != nil {
-		return nil, false, err
-	}
-	if err := v.reach(); err != nil {
-		return nil, false, err
-	}
-	content, ok := v.cache[name]
-	return append([]byte(nil), content...), ok, nil
-}
-
-func (v *Vault) WriteCache(ctx context.Context, name string, content []byte) error {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if err := v.checkContext(ctx); err != nil {
-		return err
-	}
-	if err := v.reach(); err != nil {
-		return err
-	}
-	v.cache[name] = append([]byte(nil), content...)
-	return nil
-}
-
-func (v *Vault) WatchIndexChanges(ctx context.Context) (<-chan host.Move, error) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if v.unknown {
-		return nil, host.ErrUnknownVault
-	}
-	in := make(chan struct{}, 16)
-	out := make(chan host.Move)
-	v.moves = append(v.moves, in)
-	go func() {
-		defer close(out)
-		for {
-			select {
-			case <-in:
-				select {
-				case out <- host.Move{Err: nil}:
-				case <-ctx.Done():
-					return
-				}
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
-	return out, nil
 }
 
 func (v *Vault) report(err error) {

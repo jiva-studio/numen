@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
 
@@ -14,15 +15,15 @@ func TestTheWindowsBelowTheFourAreTheCardsOwnSchedulers(t *testing.T) {
 	t.Parallel()
 	// Share of cards each deck's preset schedules for recall, keyed by deck.
 	shares := map[string]float64{"decks/Roots.md": 0.99, "decks/Terms.md": 0.9}
-	s := openVault(t, map[string]string{
-		"Term.md": "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n" +
-			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n",
-		"Tight.md": "---\ntype: preset\ngoal: retention\nretention: 0.99\n---\n\n# Tight\n",
-		"decks/Roots.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: Tight\n    role: ref\n    type: preset\n---\n" +
-			"\n## Root ^k7m2xq9fzp\n\n[[Term]]\n\n### Word\n\nbhu\n\n### Meaning\n\nto be\n",
-		"decks/Terms.md": "---\ntype: deck\n---\n" +
-			"\n## Term ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nsandhi\n\n### Meaning\n\njoining\n",
+	s := openVault(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n"+
+			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n"),
+		"Tight.md": vaulttest.NewPreset("Tight", "---\ntype: preset\ngoal: retention\nretention: 0.99\n---\n\n# Tight\n"),
+		"decks/Roots.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: Tight\n    role: ref\n    type: preset\n---\n"+
+			"\n## Root ^k7m2xq9fzp\n\n[[Term]]\n\n### Word\n\nbhu\n\n### Meaning\n\nto be\n", vaulttest.NewPresetLink("Tight", "Tight.md")),
+		"decks/Terms.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
+			"\n## Term ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nsandhi\n\n### Meaning\n\njoining\n"),
 	})
 
 	// Both cards are in review, so each is scheduled by its own scheduler and the
@@ -75,8 +76,8 @@ func TestTheWindowsBelowTheFourNameTheDayTheCardReachesBackOn(t *testing.T) {
 		what   string
 		isEven bool
 	}{{"an even load", true}, {"no even load", false}} {
-		s := openVault(t, map[string]string{
-			"Term.md": term,
+		s := openVault(t, vaulttest.Notes{
+			"Term.md": vaulttest.NewCardModel("Term", term),
 			"On.md": preset(fmt.Sprintf("goal: minutes_a_day\nminutes_a_day: 1440\n"+
 				"new_a_day: 0\nreviews_a_day: 9999\neven_load: %t\n", one.isEven)),
 			"decks/On.md": deckOf("On", 60, 0),

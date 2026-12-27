@@ -22,7 +22,7 @@ type cardsFixture struct {
 	root   string
 }
 
-func newCardsFixture(t *testing.T, notes map[string]string) *cardsFixture {
+func newCardsFixture(t *testing.T, notes vaulttest.Notes) *cardsFixture {
 	t.Helper()
 
 	env := vaulttest.New(t, notes)
@@ -62,11 +62,11 @@ const dividedRun = "what a person wrote about their own deck\n\n" +
 	"# Others\n\nwhat a person wrote about this section\n\n" +
 	"## Vicuña ^9wq2xr4t8h\n\n[[Animal|животное]]\n\n### Name\n\nVicuña\n\n### Height\n\nabout 34\"\n"
 
-func getAnimals() map[string]string {
-	return map[string]string{
-		"cards/Animal.md": animal,
-		"cards/Place.md":  "---\ntype: card-model\nfields:\n  - Place\n---\n\n## Recall\n\n### Front\n\n{{Place}}\n\n### Back\n\nA place\n",
-		"Animals.md":      "---\ntype: deck\n---\n\n" + dividedRun,
+func getAnimals() vaulttest.Notes {
+	return vaulttest.Notes{
+		"cards/Animal.md": vaulttest.NewCardModel("Animal", animal, "cards/Animal", "Animal|животное"),
+		"cards/Place.md":  vaulttest.NewCardModel("Place", "---\ntype: card-model\nfields:\n  - Place\n---\n\n## Recall\n\n### Front\n\n{{Place}}\n\n### Back\n\nA place\n"),
+		"Animals.md":      vaulttest.NewDeck("---\ntype: deck\n---\n\n" + dividedRun),
 	}
 }
 
@@ -303,7 +303,7 @@ func TestCardMethodsReturnTheErrorOfTheCall(t *testing.T) {
 				t.Errorf("the call returned %q and %v, want %q and the code %q", got, err, c.want, c.code)
 			}
 			for path, content := range notes {
-				if onDisk(t, f.root, path) != content {
+				if onDisk(t, f.root, path) != content.Text {
 					t.Errorf("the call changed %s", path)
 				}
 			}

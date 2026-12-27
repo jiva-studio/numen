@@ -50,32 +50,30 @@ func describeCurve(c flashcards.Curve) string {
 	return fmt.Sprintf("%v", c)
 }
 
-func curveLoad(cards int) map[string]string {
+func curveLoad(cards int) vaulttest.Notes {
 	const settings = "goal: minutes_a_day\nminutes_a_day: 20\nnew_a_day: 8\n" +
 		"reviews_a_day: 45\nretention: 0.87\n"
 	out := loadDeck(cards)
-	out["Small.md"] = "---\ntype: preset\n" + settings + "---\n"
-	out["Large.md"] = "---\ntype: preset\n" + settings + "---\n"
+	out["Small.md"] = vaulttest.NewPreset("Small", "---\ntype: preset\n"+settings+"---\n")
+	out["Large.md"] = vaulttest.NewPreset("Large", "---\ntype: preset\n"+settings+"---\n")
 	for item := range 20 {
 		to := "Large"
 		if item == 0 {
 			to = "Small"
 		}
 		path := fmt.Sprintf("decks/Deck%02d.md", item)
-		out[path] = strings.Replace(out[path], "---\ntype: deck\n",
-			"---\ntype: deck\n"+createPresetLink(to), 1)
+		out[path] = addPresetLink(out[path], to)
 	}
 	return out
 }
 
-func curveWhole(cards int) map[string]string {
+func curveWhole(cards int) vaulttest.Notes {
 	out := loadDeck(cards)
-	out["Whole.md"] = "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n" +
-		"new_a_day: 8\nreviews_a_day: 45\nretention: 0.87\n---\n"
+	out["Whole.md"] = vaulttest.NewPreset("Whole", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n"+
+		"new_a_day: 8\nreviews_a_day: 45\nretention: 0.87\n---\n")
 	for item := range 20 {
 		path := fmt.Sprintf("decks/Deck%02d.md", item)
-		out[path] = strings.Replace(out[path], "---\ntype: deck\n",
-			"---\ntype: deck\n"+createPresetLink("Whole"), 1)
+		out[path] = addPresetLink(out[path], "Whole")
 	}
 	return out
 }
@@ -189,20 +187,20 @@ func TestProjectCurve_ErrorsOnCanceledContext(t *testing.T) {
 // it by identifier.
 const sanskrit = "01M02ACGM0FYMSXNDP29C90JNR"
 
-func newPointedNotes() map[string]string {
-	return map[string]string{
+func newPointedNotes() vaulttest.Notes {
+	return vaulttest.Notes{
 		"Term.md": getVault()["Term.md"],
-		"Sanskrit.md": "---\ntype: preset\nid: " + sanskrit + "\ngoal: minutes_a_day\n" +
-			"minutes_a_day: 20\nnew_a_day: 8\nreviews_a_day: 45\nretention: 0.87\n---\n\n# Sanskrit\n",
-		"Grammar.md": "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 15\n" +
-			"new_a_day: 5\nreviews_a_day: 30\nretention: 0.9\n---\n\n# Grammar\n",
-		"Quiet.md": "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 10\n" +
-			"new_a_day: 4\nreviews_a_day: 20\nretention: 0.85\n---\n\n# Quiet\n",
-		"decks/Roots.md":  newPointingDeck(createPresetLink("Sanskrit"), 0, 8),
-		"decks/Verbs.md":  newPointingDeck(createPresetLink("Sanskrit"), 8, 8),
-		"decks/Chants.md": newPointingDeck(createPresetLink("note://"+sanskrit), 16, 8),
-		"decks/Cases.md":  newPointingDeck(createPresetLink("Grammar"), 24, 8),
-		"decks/Other.md":  newPointingDeck("", 32, 8),
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\ntype: preset\nid: "+sanskrit+"\ngoal: minutes_a_day\n"+
+			"minutes_a_day: 20\nnew_a_day: 8\nreviews_a_day: 45\nretention: 0.87\n---\n\n# Sanskrit\n"),
+		"Grammar.md": vaulttest.NewPreset("Grammar", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 15\n"+
+			"new_a_day: 5\nreviews_a_day: 30\nretention: 0.9\n---\n\n# Grammar\n"),
+		"Quiet.md": vaulttest.NewPreset("Quiet", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 10\n"+
+			"new_a_day: 4\nreviews_a_day: 20\nretention: 0.85\n---\n\n# Quiet\n"),
+		"decks/Roots.md":  newPointingDeck("Sanskrit", "Sanskrit.md", 0, 8),
+		"decks/Verbs.md":  newPointingDeck("Sanskrit", "Sanskrit.md", 8, 8),
+		"decks/Chants.md": newPointingDeck("note://"+sanskrit, "Sanskrit.md", 16, 8),
+		"decks/Cases.md":  newPointingDeck("Grammar", "Grammar.md", 24, 8),
+		"decks/Other.md":  deckOf("", 8, 32),
 	}
 }
 
@@ -210,14 +208,19 @@ func createPresetLink(to string) string {
 	return "links:\n  - to: " + to + "\n    role: ref\n    type: preset\n"
 }
 
-func newPointingDeck(links string, from, cards int) string {
-	out := "---\ntype: deck\n" + links + "---\n"
+func addPresetLink(deck vaulttest.Note, preset string) vaulttest.Note {
+	return vaulttest.NewDeck(strings.Replace(deck.Text, "---\ntype: deck\n",
+		"---\ntype: deck\n"+createPresetLink(preset), 1), vaulttest.NewPresetLink(preset, preset+".md"))
+}
+
+func newPointingDeck(to, preset string, from, cards int) vaulttest.Note {
+	out := "---\ntype: deck\n" + createPresetLink(to) + "---\n"
 	for i := from; i < from+cards; i++ {
 		out += fmt.Sprintf(
 			"\n## Word %d ^%s\n\n[[Term]]\n\n### Word\n\nWord %d\n\n### Meaning\n\nMeaning %d\n",
 			i, cardID(i), i, i)
 	}
-	return out
+	return vaulttest.NewDeck(out, vaulttest.NewPresetLink(to, preset))
 }
 
 func recordHistoryAnswers(t *testing.T, s vaulted) {

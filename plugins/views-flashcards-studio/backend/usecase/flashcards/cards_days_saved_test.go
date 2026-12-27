@@ -74,7 +74,7 @@ func TestADeckThatCouldNotBeSavedIsNamed(t *testing.T) {
 	s := openVault(t, getHandwrittenVault())
 
 	// The deck cannot be replaced, so the editor reports it as unwritten.
-	s.env.Host.RefuseWriting("decks/Own.md", fs.ErrPermission)
+	s.env.Stub.FailWrite("decks/Own.md", fs.ErrPermission)
 
 	assigned, err := s.assigning.Execute(t.Context(), s.vault)
 	if err != nil {

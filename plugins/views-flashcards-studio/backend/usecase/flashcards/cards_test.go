@@ -105,7 +105,7 @@ func (r deckReadCounter) Read(ctx context.Context, path string) ([]byte, error) 
 	return r.VaultReader.Read(ctx, path)
 }
 
-func openTalliedVault(t *testing.T, notes map[string]string) (vaulted, flashcards.ListReviewCards, *readTally) {
+func openTalliedVault(t *testing.T, notes vaulttest.Notes) (vaulted, flashcards.ListReviewCards, *readTally) {
 	t.Helper()
 	s := openVault(t, notes)
 	reads := &readTally{inner: s.env.Ports.Readers}
@@ -161,7 +161,7 @@ func TestADeckWhoseSizeChangedIsReadAgain(t *testing.T) {
 	t.Parallel()
 	s, reviewCards, reads := openTalliedVault(t, getVault())
 
-	write(t, s, "decks/Words.md", getVault()["decks/Words.md"]+"\n")
+	write(t, s, "decks/Words.md", vaulttest.NewDeck(getVault()["decks/Words.md"].Text+"\n"))
 	if _, err := reviewCards.Execute(t.Context(), s.vault); err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestAChangedCardModelIsReadAgainWithEveryDeckSplitByIt(t *testing.T) {
 	t.Parallel()
 	s, reviewCards, reads := openTalliedVault(t, getVault())
 
-	write(t, s, "Animal.md", getVault()["Animal.md"]+"\n")
+	write(t, s, "Animal.md", vaulttest.NewCardModel("Animal", getVault()["Animal.md"].Text+"\n"))
 	if _, err := reviewCards.Execute(t.Context(), s.vault); err != nil {
 		t.Fatal(err)
 	}
@@ -290,10 +290,10 @@ func TestInvalidatingAllForgetsEveryDeck(t *testing.T) {
 
 func TestAMarkSavedThroughTheAppIsActiveInTheNextRequest(t *testing.T) {
 	t.Parallel()
-	notes := map[string]string{
+	notes := vaulttest.Notes{
 		"Term.md": getVault()["Term.md"],
-		"decks/Words.md": "---\ntype: deck\n---\n" +
-			"\n## Leaf mold\n\n[[Term]]\n\n### Word\n\nLeaf mold\n\n### Meaning\n\nCompost\n",
+		"decks/Words.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
+			"\n## Leaf mold\n\n[[Term]]\n\n### Word\n\nLeaf mold\n\n### Meaning\n\nCompost\n"),
 	}
 	s := openVault(t, notes)
 	reviewCards := flashcards.NewListReviewCards(s.env.Ports.Readers, s.notes, cards.NewRead(s.env.Ports.Readers, s.links))
@@ -323,12 +323,13 @@ func TestAMarkSavedThroughTheAppIsActiveInTheNextRequest(t *testing.T) {
 
 func TestTheCardsAreReturnedInTheOrderOfThePathsWhateverParsesFirst(t *testing.T) {
 	t.Parallel()
-	notes := map[string]string{"Term.md": getVault()["Term.md"]}
+	notes := vaulttest.Notes{"Term.md": getVault()["Term.md"]}
 	var paths []string
 	for i := range 24 {
 		path := fmt.Sprintf("decks/Deck%02d.md", i)
 		paths = append(paths, path)
-		notes[path] = fmt.Sprintf("---\ntype: deck\n---\n\n## Card ^q%02dwxyzpqr\n\n[[Term]]\n\n### Word\n\nw%d\n\n### Meaning\n\nm%d\n", i, i, i)
+		notes[path] = vaulttest.NewDeck(fmt.Sprintf(
+			"---\ntype: deck\n---\n\n## Card ^q%02dwxyzpqr\n\n[[Term]]\n\n### Word\n\nw%d\n\n### Meaning\n\nm%d\n", i, i, i))
 	}
 	s := openVault(t, notes)
 
@@ -377,10 +378,11 @@ func TestRequestsAndInvalidationsMakeNoRaceBetweenThem(t *testing.T) {
 
 func TestAPoolOfOneAndAPoolOfManyGiveTheSameCardsEveryTime(t *testing.T) {
 	t.Parallel()
-	notes := map[string]string{"Term.md": getVault()["Term.md"]}
+	notes := vaulttest.Notes{"Term.md": getVault()["Term.md"]}
 	for i := range 16 {
 		path := fmt.Sprintf("decks/Deck%02d.md", i)
-		notes[path] = fmt.Sprintf("---\ntype: deck\n---\n\n## Card ^q%02dwxyzpqr\n\n[[Term]]\n\n### Word\n\nw%d\n\n### Meaning\n\nm%d\n", i, i, i)
+		notes[path] = vaulttest.NewDeck(fmt.Sprintf(
+			"---\ntype: deck\n---\n\n## Card ^q%02dwxyzpqr\n\n[[Term]]\n\n### Word\n\nw%d\n\n### Meaning\n\nm%d\n", i, i, i))
 	}
 	s := openVault(t, notes)
 	one := flashcards.NewListReviewCards(s.env.Ports.Readers, s.notes, cards.NewRead(s.env.Ports.Readers, s.links))
@@ -416,20 +418,20 @@ func TestADeckPastTheCardBoundIsParsedAgainWhileTheOthersStay(t *testing.T) {
 	}
 }
 
-func getScheduledVault() map[string]string {
-	return map[string]string{
-		"Term.md": "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n" +
-			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n",
-		"Sanskrit.md": "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n" +
-			"new_a_day: 8\nreviews_a_day: 45\nload: {sat: 50}\n---\n\n# Sanskrit\n",
-		"decks/Roots.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: Sanskrit\n    role: ref\n    type: preset\n---\n" +
-			"\n## Root ^k7m2xq9fzp\n\n[[Term]]\n\n### Word\n\nbhu\n\n### Meaning\n\nto be\n",
-		"decks/Mantras.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: Sanskrit\n    role: ref\n    type: preset\n---\n" +
-			"\n## Gayatri ^zpqrstvwxy\n\n[[Term]]\n\n### Word\n\ngayatri\n\n### Meaning\n\na meter\n",
-		"decks/Terms.md": "---\ntype: deck\n---\n" +
-			"\n## Term ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nsutra\n\n### Meaning\n\na thread\n",
+func getScheduledVault() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n"+
+			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n"),
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n"+
+			"new_a_day: 8\nreviews_a_day: 45\nload: {sat: 50}\n---\n\n# Sanskrit\n"),
+		"decks/Roots.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: Sanskrit\n    role: ref\n    type: preset\n---\n"+
+			"\n## Root ^k7m2xq9fzp\n\n[[Term]]\n\n### Word\n\nbhu\n\n### Meaning\n\nto be\n", vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md")),
+		"decks/Mantras.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: Sanskrit\n    role: ref\n    type: preset\n---\n"+
+			"\n## Gayatri ^zpqrstvwxy\n\n[[Term]]\n\n### Word\n\ngayatri\n\n### Meaning\n\na meter\n", vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md")),
+		"decks/Terms.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
+			"\n## Term ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nsutra\n\n### Meaning\n\na thread\n"),
 	}
 }
 

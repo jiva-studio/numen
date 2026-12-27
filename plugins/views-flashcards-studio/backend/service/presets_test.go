@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
@@ -20,7 +21,7 @@ type scheduling struct {
 	root   string
 }
 
-func newScheduling(t *testing.T, notes map[string]string) *scheduling {
+func newScheduling(t *testing.T, notes vaulttest.Notes) *scheduling {
 	t.Helper()
 
 	env := vaulttest.New(t, notes)
@@ -33,15 +34,15 @@ func newScheduling(t *testing.T, notes map[string]string) *scheduling {
 	}
 }
 
-func getPresetVault() map[string]string {
-	return map[string]string{
-		"Sanskrit.md": "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n" +
-			"new_a_day: 8\nreviews_a_day: 45\nretention: 0.87\ncounts: shows\nload:\n  sat: 50\n  sun: 0\n" +
-			"even_load: true\n---\n\n# Sanskrit\n\nGrammar and vocabulary.\n",
-		"presets/Slow.md": "---\ntype: preset\ntitle: Slow going\n---\n\n# Slow going\n",
-		"decks/Roots.md": "---\ntype: deck\nlinks:\n  - to: Sanskrit\n    role: ref\n    type: preset\n---\n\n" +
-			"## Root ^k7m2xq9fzp\n",
-		"decks/Terms.md": "---\ntype: deck\n---\n\n## Term ^3f4g5h6j7k\n",
+func getPresetVault() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n"+
+			"new_a_day: 8\nreviews_a_day: 45\nretention: 0.87\ncounts: shows\nload:\n  sat: 50\n  sun: 0\n"+
+			"even_load: true\n---\n\n# Sanskrit\n\nGrammar and vocabulary.\n"),
+		"presets/Slow.md": vaulttest.NewPreset("Slow going", "---\ntype: preset\ntitle: Slow going\n---\n\n# Slow going\n"),
+		"decks/Roots.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: Sanskrit\n    role: ref\n    type: preset\n---\n\n"+
+			"## Root ^k7m2xq9fzp\n", vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md")),
+		"decks/Terms.md": vaulttest.NewDeck("---\ntype: deck\n---\n\n## Term ^3f4g5h6j7k\n"),
 	}
 }
 
@@ -145,7 +146,9 @@ func TestGetDeckPreset_ReturnsThePresetOfTheDeck(t *testing.T) {
 
 func TestGetDeckPreset_ReturnsTheProblemOfALinkWithoutARole(t *testing.T) {
 	notes := getPresetVault()
-	notes["decks/Roots.md"] = "---\ntype: deck\nlinks:\n  - to: Sanskrit\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n"
+	roots := vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: Sanskrit\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n")
+	roots.Problems = []string{"links: Sanskrit" + markdown.NoRole}
+	notes["decks/Roots.md"] = roots
 	f := newScheduling(t, notes)
 
 	answer, err := f.reads.GetDeckPreset(t.Context(), &api.GetDeckPresetRequest{Deck: "decks/Roots.md"})
@@ -234,7 +237,7 @@ func TestPresetMethodsReturnTheErrorOfTheCall(t *testing.T) {
 				t.Errorf("the call returned %q and %v, want %q and the code %q with the text %q", got, err, c.want, c.code, c.text)
 			}
 			for path, content := range notes {
-				if onDisk(t, f.root, path) != content {
+				if onDisk(t, f.root, path) != content.Text {
 					t.Errorf("the call changed %s", path)
 				}
 			}

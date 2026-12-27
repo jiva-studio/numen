@@ -87,11 +87,11 @@ func TestARunThatHasNotChangedIsNotCountedAgain(t *testing.T) {
 	if len(target) != 1 {
 		t.Fatalf("the vault holds %v", target)
 	}
-	was, err := s.env.Store.Read(t.Context(), target[0])
+	was, err := s.env.Stub.Store.Read(t.Context(), target[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.env.Store.WriteFile(target[0], spaces(len(was)))
+	s.env.Stub.Store.WriteFile(target[0], spaces(len(was)))
 
 	got, err := s.counted.Execute(t.Context(), s.vault)
 	if err != nil {
@@ -165,19 +165,19 @@ func TestARunCopiedBelowAnotherNameIsCountedOnce(t *testing.T) {
 func writeConflictedCopies(t *testing.T, s vaulted) {
 	t.Helper()
 	for _, name := range getRunFiles(t, s) {
-		raw, err := s.env.Store.Read(t.Context(), name)
+		raw, err := s.env.Stub.Store.Read(t.Context(), name)
 		if err != nil {
 			t.Fatal(err)
 		}
 		stem := strings.TrimSuffix(name, ".jsonl") +
 			" (conflicted copy).jsonl"
-		s.env.Store.WriteFile(stem, raw)
+		s.env.Stub.Store.WriteFile(stem, raw)
 	}
 }
 
 func getRunFiles(t *testing.T, s vaulted) []string {
 	t.Helper()
-	entries, err := s.env.Store.List(t.Context())
+	entries, err := s.env.Stub.Store.List(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

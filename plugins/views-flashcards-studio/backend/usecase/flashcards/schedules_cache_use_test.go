@@ -262,9 +262,9 @@ func (l loaded) countLoads(tb testing.TB, run func() error) loadCounts {
 	return *l.on
 }
 
-func loadDeck(cards int) map[string]string {
+func loadDeck(cards int) vaulttest.Notes {
 	const decks = 20
-	out := map[string]string{"Term.md": getVault()["Term.md"]}
+	out := vaulttest.Notes{"Term.md": getVault()["Term.md"]}
 	constructed := make([]*strings.Builder, decks)
 	for item := range constructed {
 		constructed[item] = &strings.Builder{}
@@ -276,7 +276,7 @@ func loadDeck(cards int) map[string]string {
 			entry, createCardID(entry), entry, entry)
 	}
 	for elem, one := range constructed {
-		out[fmt.Sprintf("decks/Deck%02d.md", elem)] = one.String()
+		out[fmt.Sprintf("decks/Deck%02d.md", elem)] = vaulttest.NewDeck(one.String())
 	}
 	return out
 }

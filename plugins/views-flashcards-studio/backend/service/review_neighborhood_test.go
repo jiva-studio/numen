@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -18,15 +19,16 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/note"
 )
 
-func getJoinedVault() map[string]string {
-	return map[string]string{
+func getJoinedVault() vaulttest.Notes {
+	return vaulttest.Notes{
 		"Term.md": getDeck()["Term.md"],
-		"Mold.md": "---\ntype: note\n---\n" +
-			"\n# Leaf mold\n\nLeaves left in a heap for two winters, and nothing else.\n",
-		"decks/Words.md": "---\ntype: deck\n---\n" +
-			"\nFrom [[Mold]].\n" +
-			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n" +
+		"Mold.md": vaulttest.NewPage("Mold", "---\ntype: note\n---\n"+
+			"\n# Leaf mold\n\nLeaves left in a heap for two winters, and nothing else.\n"),
+		"decks/Words.md": vaulttest.NewDeck("---\ntype: deck\n---\n"+
+			"\nFrom [[Mold]].\n"+
+			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n"+
 			"\n### Meaning\n\nCompost made of fallen leaves alone\n",
+			vaulttest.NewLink("Mold", "Mold.md"), vaulttest.NewLink("Term", "Term.md")),
 	}
 }
 

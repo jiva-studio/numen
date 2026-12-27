@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 )
 
 const herdDeck = "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: deck\n---\n\n" +
@@ -22,14 +23,14 @@ const herdDeck = "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: deck\n---\n\n" +
 // alpacaCard has no card model, and its text ends with spaces no write of another card removes.
 const alpacaCard = "## Alpaca ^3n8vr4tqch\n\nsomebody's prose  \n\n### Name\n\nAlpaca\n\n"
 
-func getHerds() map[string]string {
-	return map[string]string{
-		"Animal.md": animalCardModel,
-		"Rock.md": "---\ntype: card-model\ntitle: Mineral\nfields:\n  - Name\n---\n\n" +
-			"## Recall\n\n### Front\n\n{{Name}}\n\n### Back\n\nA rock\n",
-		"Sketch.md": "---\ntype: card-model\n---\n",
-		"Herd.md":   herdDeck,
-		"Flock.md":  "---\ntype: deck\n---\n\n## Emu ^zpqrstvwxy\n\n[[Animal]]\n\n### Height\n\nabout 70\"\n",
+func getHerds() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Animal.md": vaulttest.NewCardModel("Animal", animalCardModel),
+		"Rock.md": vaulttest.NewCardModel("Mineral", "---\ntype: card-model\ntitle: Mineral\nfields:\n  - Name\n---\n\n"+
+			"## Recall\n\n### Front\n\n{{Name}}\n\n### Back\n\nA rock\n", "Rock"),
+		"Sketch.md": vaulttest.NewCardModel("Sketch", "---\ntype: card-model\n---\n"),
+		"Herd.md":   vaulttest.NewDeck(herdDeck),
+		"Flock.md":  vaulttest.NewDeck("---\ntype: deck\n---\n\n## Emu ^zpqrstvwxy\n\n[[Animal]]\n\n### Height\n\nabout 70\"\n"),
 	}
 }
 
@@ -194,7 +195,7 @@ func TestEachToolReturnsItsWholeAnswer(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			arguments := strings.ReplaceAll(c.arguments, "HASH", domain.HashContent([]byte(notes[c.path])))
+			arguments := strings.ReplaceAll(c.arguments, "HASH", domain.HashContent([]byte(notes[c.path].Text)))
 
 			got := call[map[string]any](t, s, c.tool, json.RawMessage(arguments))
 

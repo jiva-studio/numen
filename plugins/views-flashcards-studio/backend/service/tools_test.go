@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 )
 
 const animalCardModel = "---\ntype: card-model\nfields:\n  - Name\n  - Height\n  - Life span\n---\n\n" +
@@ -19,11 +20,11 @@ const toolsDeck = "---\ntype: deck\n---\n\n" +
 // llama is the id of the first card of the deck.
 const llama = "k7m2xq9fzp"
 
-func vault() map[string]string {
-	return map[string]string{
-		"Animal.md":  animalCardModel,
-		"Animals.md": toolsDeck,
-		"Entropy.md": "# Entropy\n",
+func vault() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Animal.md":  vaulttest.NewCardModel("Animal", animalCardModel),
+		"Animals.md": vaulttest.NewDeck(toolsDeck),
+		"Entropy.md": vaulttest.NewPage("Entropy", "# Entropy\n"),
 	}
 }
 
@@ -110,7 +111,7 @@ func TestCardReadReturnsAsManyCardsAsTheLimit(t *testing.T) {
 func TestCardFieldRenameFailsInAVaultOfMoreThan200Decks(t *testing.T) {
 	notes := vault()
 	for i := range 200 {
-		notes[fmt.Sprintf("Deck %d.md", i)] = "---\ntype: deck\n---\n\n# Deck\n"
+		notes[fmt.Sprintf("Deck %d.md", i)] = vaulttest.NewDeck("---\ntype: deck\n---\n\n# Deck\n")
 	}
 	session, _ := newSession(t, notes)
 

@@ -154,17 +154,17 @@ func TestACacheNothingCanReadIsWorkedOutAgain(t *testing.T) {
 	}
 }
 
-func newTargetedNotes(high, low float64) map[string]string {
-	return map[string]string{
-		"Term.md": term,
+func newTargetedNotes(high, low float64) vaulttest.Notes {
+	return vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", term),
 		"High.md": preset(fmt.Sprintf("retention: %g\neven_load: false\n", high)),
 		"Low.md":  preset(fmt.Sprintf("retention: %g\neven_load: false\n", low)),
-		"decks/High.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: High\n    role: ref\n    type: preset\n---\n" +
-			"\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Word\n\nbhu\n\n### Meaning\n\nto be\n",
-		"decks/Low.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: Low\n    role: ref\n    type: preset\n---\n" +
-			"\n## Two ^zpqrstvwxy\n\n[[Term]]\n\n### Word\n\ngam\n\n### Meaning\n\nto go\n",
+		"decks/High.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: High\n    role: ref\n    type: preset\n---\n"+
+			"\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Word\n\nbhu\n\n### Meaning\n\nto be\n", vaulttest.NewPresetLink("High", "High.md")),
+		"decks/Low.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: Low\n    role: ref\n    type: preset\n---\n"+
+			"\n## Two ^zpqrstvwxy\n\n[[Term]]\n\n### Word\n\ngam\n\n### Meaning\n\nto go\n", vaulttest.NewPresetLink("Low", "Low.md")),
 	}
 }
 
@@ -261,8 +261,10 @@ func TestRepointingADeckWorksTheSchedulesOutAgain(t *testing.T) {
 
 	// The decks swap presets, so the card with the 0.95 target gets 0.75
 	// and the reverse.
-	write(t, s, "decks/High.md", strings.Replace(files["decks/High.md"], "to: High", "to: Low", 1))
-	write(t, s, "decks/Low.md", strings.Replace(files["decks/Low.md"], "to: Low", "to: High", 1))
+	write(t, s, "decks/High.md", vaulttest.NewDeck(
+		strings.Replace(files["decks/High.md"].Text, "to: High", "to: Low", 1), vaulttest.NewPresetLink("Low", "Low.md")))
+	write(t, s, "decks/Low.md", vaulttest.NewDeck(
+		strings.Replace(files["decks/Low.md"].Text, "to: Low", "to: High", 1), vaulttest.NewPresetLink("High", "High.md")))
 
 	now, err := s.schedules.Execute(t.Context(), s.vault)
 	if err != nil {
@@ -283,8 +285,10 @@ func TestACardMovedToAnotherDeckIsScheduledByItsPreset(t *testing.T) {
 	// into the other.
 	movedCard := "\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Word\n\nbhu\n\n### Meaning\n\nto be\n"
 	files := newTargetedNotes(0.95, 0.75)
-	files["decks/High.md"] += "\n## Stays ^card000001\n\n[[Term]]\n\n### Word\n\nkr\n" +
+	high, low := files["decks/High.md"], files["decks/Low.md"]
+	high.Text += "\n## Stays ^card000001\n\n[[Term]]\n\n### Word\n\nkr\n" +
 		"\n### Meaning\n\nto do\n"
+	files["decks/High.md"] = high
 	s := openVault(t, files)
 	answerBothAlike(t, s)
 
@@ -293,8 +297,10 @@ func TestACardMovedToAnotherDeckIsScheduledByItsPreset(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	write(t, s, "decks/High.md", strings.Replace(files["decks/High.md"], movedCard, "", 1))
-	write(t, s, "decks/Low.md", files["decks/Low.md"]+movedCard)
+	high.Text = strings.Replace(high.Text, movedCard, "", 1)
+	low.Text += movedCard
+	write(t, s, "decks/High.md", high)
+	write(t, s, "decks/Low.md", low)
 
 	now, err := s.schedules.Execute(t.Context(), s.vault)
 	if err != nil {
@@ -351,8 +357,8 @@ func TestSchedules_ReviewedAndProjectedCardShareDueDay(t *testing.T) {
 		t.Fatalf("the second answer sends the card %g days away", away)
 	}
 
-	s := openVault(t, map[string]string{
-		"Term.md": term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", term),
 		"Even.md": preset(fmt.Sprintf(
 			"new_a_day: 0\nreviews_a_day: 9999\nretention: 0.9\neven_load: true\nload: {%s: 0}\n",
 			review.GetDayName(fell.Weekday()))),
@@ -429,8 +435,8 @@ func TestACardFallingOnADayAtNoneOfTheLoadExistsOver(t *testing.T) {
 	begun := delta.Next(review.Schedule{}, when, review.Good)
 	fell := delta.Next(begun, when, review.Good).Due
 
-	s := openVault(t, map[string]string{
-		"Term.md": term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", term),
 		"Even.md": preset(fmt.Sprintf(
 			"new_a_day: 0\nreviews_a_day: 9999\nretention: 0.9\neven_load: false\nload: {%s: 0}\n",
 			review.GetDayName(fell.Weekday()))),

@@ -196,13 +196,8 @@ func (v *Vault) GetVaults(ctx context.Context) ([]domain.Vault, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
 	out := []domain.Vault{}
-	if v.isShown {
-		out = append(out, v.vault)
-	}
-	for _, other := range v.world.members {
-		if other != v && other.isShown {
-			out = append(out, other.vault)
-		}
+	for _, one := range v.world.members {
+		out = append(out, one.vault)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil

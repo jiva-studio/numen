@@ -17,14 +17,14 @@ const (
 	shoppingCopy = "decks/Shopping (conflict 2026-12-27).md"
 )
 
-func newCopiedNotes() map[string]string {
+func newCopiedNotes() vaulttest.Notes {
 	notes := newPointedNotes()
-	return map[string]string{
+	return vaulttest.Notes{
 		"Term.md":     notes["Term.md"],
 		"Sanskrit.md": notes["Sanskrit.md"],
 		"Grammar.md":  notes["Grammar.md"],
-		shoppingDeck:  newPointingDeck(createPresetLink("Sanskrit"), 0, 4),
-		shoppingCopy:  newPointingDeck(createPresetLink("Grammar"), 2, 4),
+		shoppingDeck:  newPointingDeck("Sanskrit", "Sanskrit.md", 0, 4),
+		shoppingCopy:  newPointingDeck("Grammar", "Grammar.md", 2, 4),
 	}
 }
 
