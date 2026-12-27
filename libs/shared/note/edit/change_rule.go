@@ -112,7 +112,7 @@ func (r keepingRule) planWrite(note foundNote) (noteWrite, error) {
 func (keepingRule) checkChange(foundNote) error { return nil }
 
 func (r keepingRule) keepVersion(ctx context.Context, note foundNote, prose string) error {
-	if !r.isOtherVersion(note) || isSameProse(note.prose, prose) {
+	if !r.isOtherVersion(note) || IsSameProse(note.prose, prose) {
 		return nil
 	}
 	return r.keep(ctx, note.content)
@@ -123,7 +123,7 @@ func (r keepingRule) isOtherVersion(note foundNote) bool {
 		return false
 	}
 	return r.baseline == nil ||
-		r.baseline.isStale(note.stat, note.prose) && !isSameProse(note.prose, r.baseline.Prose)
+		r.baseline.isStale(note.stat, note.prose) && !IsSameProse(note.prose, r.baseline.Prose)
 }
 
 func planReplacement(note foundNote) (noteWrite, error) {

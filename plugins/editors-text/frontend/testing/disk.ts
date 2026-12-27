@@ -1,12 +1,13 @@
 /**
  * A vault held in memory: the text files a Text Editor reads and writes, each with the fingerprint
- * its last write left, and a write over an older fingerprint refused as changed.
+ * its last write left, and the other versions a write kept in conflict copies.
  */
 import { vi } from 'vitest'
 import { asFailure, asValue, type FileFailure, type FileText } from '@numen/plugin-sdk'
 
 export const createDisk = (files: Record<string, string>) => {
   const held = new Map<string, FileText>()
+  const copies: string[] = []
   let writes = 0
   const stamp = () => `at-${++writes}`
   for (const [path, text] of Object.entries(files)) held.set(path, { text, at: stamp() })
@@ -15,16 +16,19 @@ export const createDisk = (files: Record<string, string>) => {
     return one ? asValue({ ...one }) : asFailure<FileFailure>('notFound')
   }
   const readText = vi.fn(read)
-  const writeText = vi.fn(async (path: string, text: string, baseline: string | null) => {
+  const write = async (path: string, text: string, baseline: string | null) => {
     const one = held.get(path)
-    if (baseline !== null && one?.at !== baseline) return asFailure<FileFailure>('changed')
+    if (baseline !== null && !one) return asFailure<FileFailure>('notFound')
+    if (one && one.at !== baseline && one.text !== text) copies.push(one.text)
     const at = stamp()
     held.set(path, { text, at })
     return asValue(at)
-  })
+  }
+  const writeText = vi.fn(write)
   return {
     files: { readText, writeText },
     read,
+    copies,
     getText: (path: string) => held.get(path)?.text,
     getAt: (path: string) => held.get(path)?.at,
     /** Another program writes the file. */

@@ -2,12 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asValue } from '@numen/result'
 import { getWriteDelay } from '@numen/ui'
 import { computed, watch } from 'vue'
-import {
-  answerNotes,
-  createNoteFiles,
-  statFile,
-  type NoteCore as Notes,
-} from '@/testing/noteCore'
+import { answerNotes, createNoteFiles, statFile, type NoteCore as Notes } from '@/testing/noteCore'
 import { useOpenNotes, flattenOpenNotes, type OpenNotesOptions } from './notes'
 
 const openNotes = (core: Partial<Notes>, how?: OpenNotesOptions) => {

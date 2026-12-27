@@ -18,10 +18,7 @@ import {
 export * from './tabState'
 
 /** An event that requests an action and carries no payload. */
-type RequestedKind = Exclude<
-  Event['kind'],
-  'read' | 'edited' | 'checked' | 'written' | 'changed'
->
+type RequestedKind = Exclude<Event['kind'], 'read' | 'edited' | 'checked' | 'written' | 'changed'>
 
 export const applyTabEvent = (tab: Tab, event: Event): Transition => {
   switch (event.kind) {

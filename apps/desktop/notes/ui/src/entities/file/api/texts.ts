@@ -13,8 +13,9 @@ export const createTextFileApi = (files: WindowClients['files']) => ({
     mapTextRead(await files.readTextFile({ path })),
 
   /**
-   * A whole file of the vault replaced with text, if it is still the file of the fingerprint `baseline`;
-   * null writes over whatever is there. The value is the fingerprint of the file written.
+   * A whole file of the vault replaced with text. A version that is not the one of the fingerprint
+   * `baseline`, or any version with null, goes to a conflict copy. The value is the fingerprint of the
+   * file written.
    */
   writeTextFile: async (
     path: string,

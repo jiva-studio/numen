@@ -247,7 +247,9 @@ describe('the queue of an open note', () => {
 
       await queue.write('a', request)
 
-      expect(turned).toEqual([['a', { kind: 'written', answer: { kind: 'error', error: 'changed' } }]])
+      expect(turned).toEqual([
+        ['a', { kind: 'written', answer: { kind: 'error', error: 'changed' } }],
+      ])
       expect(resumed).toEqual(['a'])
     })
 

@@ -101,9 +101,10 @@ type FileServiceClient interface {
 	// ReadTextFile reads a whole file of the vault as UTF-8 text, with the file stat it had when it was
 	// read. The stat carries the hash of the text, and is what WriteTextFile takes as its baseline.
 	ReadTextFile(context.Context, *connect.Request[v1.ReadTextFileRequest]) (*connect.Response[v1.ReadTextFileResponse], error)
-	// WriteTextFile replaces a whole file of the vault with text, if the file still has the hash of the
-	// baseline. A file changed or removed since returns CONFLICT and nothing is written. No baseline
-	// writes over whatever is there, or makes the file. A note is written as it is given.
+	// WriteTextFile replaces a whole file of the vault with text. A version that has not the hash of the
+	// baseline is first put beside the file in a conflict copy, unless it has the same text. A file removed
+	// since the baseline returns NOT_FOUND and is not created. No baseline keeps every version found, or
+	// makes the file. A file that changes at every attempt returns CONFLICT. A note is written as it is given.
 	WriteTextFile(context.Context, *connect.Request[v1.WriteTextFileRequest]) (*connect.Response[v1.WriteTextFileResponse], error)
 }
 
@@ -294,9 +295,10 @@ type FileServiceHandler interface {
 	// ReadTextFile reads a whole file of the vault as UTF-8 text, with the file stat it had when it was
 	// read. The stat carries the hash of the text, and is what WriteTextFile takes as its baseline.
 	ReadTextFile(context.Context, *connect.Request[v1.ReadTextFileRequest]) (*connect.Response[v1.ReadTextFileResponse], error)
-	// WriteTextFile replaces a whole file of the vault with text, if the file still has the hash of the
-	// baseline. A file changed or removed since returns CONFLICT and nothing is written. No baseline
-	// writes over whatever is there, or makes the file. A note is written as it is given.
+	// WriteTextFile replaces a whole file of the vault with text. A version that has not the hash of the
+	// baseline is first put beside the file in a conflict copy, unless it has the same text. A file removed
+	// since the baseline returns NOT_FOUND and is not created. No baseline keeps every version found, or
+	// makes the file. A file that changes at every attempt returns CONFLICT. A note is written as it is given.
 	WriteTextFile(context.Context, *connect.Request[v1.WriteTextFileRequest]) (*connect.Response[v1.WriteTextFileResponse], error)
 }
 
