@@ -17,7 +17,7 @@ const dmabufEnv = "WEBKIT_DISABLE_DMABUF_RENDERER"
 func ApplyWebviewEnvironment(cfg container.Config, appName string) {
 	path, err := settings.LocateFile(cfg.SettingsPath, cfg.RegistryPath)
 	if err != nil {
-		applyDmabufEnvironment(settings.DefaultPerformance().DisableDmabufRenderer, appName)
+		applyDmabufEnvironment(settings.NewAppDeclaration().CreateDefaultFile().Performance.DisableDmabufRenderer, appName)
 		return
 	}
 	applyDmabufEnvironment(settings.ReadDisableDmabufRenderer(path), appName)

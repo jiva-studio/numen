@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -91,6 +92,11 @@ func openCLIOrchard(t *testing.T) cliOrchard {
 	plugin := &indexReader{}
 	pluginDir, port := serveOutlinePlugin(t, plugin)
 	plugin.host = openOutlineHost(t, pluginDir, port, &applicationLog{}, plugin.setToken)
+	return registerCLIOrchard(t, plugin)
+}
+
+func registerCLIOrchard(t *testing.T, plugin *indexReader) cliOrchard {
+	t.Helper()
 	// The path of a socket is limited to about 100 bytes, which a test folder can pass, so it is relative.
 	t.Chdir(t.TempDir())
 	cfg := container.NewTestInstallation(container.Config{
@@ -147,6 +153,36 @@ func TestServeDeliversTheLastEventsToThePluginsWhileTheIndexIsOpen(t *testing.T)
 		t.Fatalf("serve: %v", err)
 	}
 	o.requireReads(t)
+}
+
+func TestACommandSucceedsAndReportsAPluginThatCannotStartOnItsLastEvent(t *testing.T) {
+	pluginDir, _ := serveOutlinePlugin(t, &indexReader{})
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", pluginDir)
+	var reported []error
+	host.Supervision.Failures.SetErrorHandler(func(err error) { reported = append(reported, err) })
+	o := registerCLIOrchard(t, &indexReader{host: host})
+
+	if err := o.run(t.Context(), &lineHook{text: "index now holds", run: o.emitFilesChanged}, "scan", "orchard"); err != nil {
+		t.Errorf("scan: %v, want nil: every plugin stopped", err)
+	}
+	if len(reported) != 1 || !strings.Contains(reported[0].Error(), "activate plugin "+outlinePluginID) {
+		t.Errorf("reported %v, want the failed start of the plugin once", reported)
+	}
+}
+
+// stuckPipe is the input of a plugin process that cannot be closed.
+type stuckPipe struct{ err error }
+
+func (p stuckPipe) Close() error { return p.err }
+
+func TestACommandFailsWhereAPluginDoesNotStop(t *testing.T) {
+	o := openCLIOrchard(t)
+	stuck := errors.New("the pipe of the plugin did not close")
+	o.host.Supervision.Processes.HoldStdin("md.test.stuck", 1, stuckPipe{err: stuck})
+
+	if err := o.run(t.Context(), io.Discard, "scan", "orchard"); !errors.Is(err, stuck) {
+		t.Errorf("scan: %v, want %v", err, stuck)
+	}
 }
 
 // lineHook runs a function once, when the command prints a line that holds the text.

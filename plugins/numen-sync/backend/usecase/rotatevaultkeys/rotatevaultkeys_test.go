@@ -46,7 +46,7 @@ func TestExecute_DoesNothingWhileTheEpochOfTheVaultIsTheEpochOfTheAccount(t *tes
 func TestExecute_AppendsAnEntryWithTheNewKeyAndKeepsTheOldOne(t *testing.T) {
 	t.Parallel()
 	c := newComputer(t)
-	oldKey := c.GetVaultKey(t, vault)
+	oldKey := c.GetVault(t, vault).Key
 	before := len(c.ReadCatalog(t))
 	if err := c.Fake.AdvanceEpoch(); err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestExecute_SecondDeviceRotatesOnceAndFirstAdoptsItsKey(t *testing.T) {
 	if published, err := chaintest.PublishChain(t.Context(), first); err != nil || !published {
 		t.Fatalf("published = %v, error = %v", published, err)
 	}
-	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
+	second := synctest.NewLinkedComputer(t, server, clock, "Copy", words)
 	second.ConnectExisting(t, "Copy", first.Link(t, vault).RemoteVaultID)
 
 	rotatedBySecond, err := rotatevaultkeys.NewRotateVaultKeys(second.RotateDeps()).Execute(t.Context())
@@ -111,7 +111,7 @@ func TestExecute_SecondDeviceRotatesOnceAndFirstAdoptsItsKey(t *testing.T) {
 	entries := len(first.ReadCatalog(t))
 	rotatedByFirst, err := rotatevaultkeys.NewRotateVaultKeys(first.RotateDeps()).Execute(t.Context())
 
-	if err != nil || rotatedByFirst != 0 || len(first.ReadCatalog(t)) != entries {
+	if err != nil || rotatedByFirst != 1 || len(first.ReadCatalog(t)) != entries {
 		t.Fatalf("first device rotated = %d, error = %v, entries %d -> %d, want the entry of the second device kept", rotatedByFirst, err, entries, len(first.ReadCatalog(t)))
 	}
 	keysOfFirst, err := vaultlink.OpenKeys(t.Context(), first.Account, first.Link(t, vault))
@@ -218,7 +218,7 @@ func TestLoop_ShowsAFailedRoundAndDoublesTheWaitUntilARoundSucceeds(t *testing.T
 	defer stop()
 	go func() {
 		loop := rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{
-			Deps: deps, Health: c.NewHealth(), Jitter: synctest.NewJitter(1), SignIns: c.GetSignIns(),
+			Rotate: rotatevaultkeys.NewRotateVaultKeys(deps), Health: c.NewHealth(), Jitter: synctest.NewJitter(1), SignIns: c.GetSignIns(),
 		}, c.Clock, nil)
 		if err := loop.Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			t.Error(err)

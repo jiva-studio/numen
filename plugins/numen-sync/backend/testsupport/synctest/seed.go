@@ -66,10 +66,8 @@ type SeededAccount struct {
 func SeedAccount(t *testing.T, server *Server, clock *Clock, label string) *SeededAccount {
 	t.Helper()
 	words := NewWordsFor(t, label)
-	return &SeededAccount{
-		Words:  words,
-		First:  NewFirstComputer(t, server, clock, string(FirstVault), words),
-		Second: NewSecondComputer(t, server, clock, string(SecondVault), words),
-		Third:  NewSecondComputer(t, server, clock, ThirdVault, words),
-	}
+	first := NewFirstComputer(t, server, clock, string(FirstVault), words)
+	second := NewSecondComputer(t, server, clock, string(SecondVault), words, first)
+	third := NewSecondComputer(t, server, clock, ThirdVault, words, first, second)
+	return &SeededAccount{Words: words, First: first, Second: second, Third: third}
 }

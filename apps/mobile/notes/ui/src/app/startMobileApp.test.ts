@@ -12,6 +12,7 @@ import { startPhonePlugins } from './plugins/startPhonePlugins'
 import { PHONE_VAULT_ID, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
 
 const native = vi.hoisted(() => ({
+  setDarkMode: async () => undefined,
   start: vi.fn(async () => ({
     port: 45123,
     dir: '/data',
@@ -120,7 +121,7 @@ const OTHER_ITEM = {
 }
 
 const LIMIT_ITEM = {
-  pluginId: 'md.numen.compute',
+  pluginId: 'test.compute.service',
   key: 'limit',
   severity: SEVERITY_ERROR,
   text: 'Monthly limit reached until 1 January 2027',

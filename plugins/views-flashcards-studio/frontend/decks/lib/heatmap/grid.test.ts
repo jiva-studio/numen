@@ -62,6 +62,33 @@ describe('the columns that fit a room', () => {
   it('spreads what two columns leave over between them', () => {
     expect(measureGrid({ width: 30, cell, gap })).toEqual({ columns: 2, cell, gap: 10 })
   })
+
+  // A wide window shows more weeks of the year and not the same weeks drawn
+  // larger, and a narrow window shows fewer weeks and not a grid centered in empty
+  // space.
+  it('takes as many columns as the room holds', () => {
+    expect(measureGrid({ width: 120, cell, gap }).columns).toBe(10)
+    expect(measureGrid({ width: 60, cell, gap }).columns).toBe(5)
+    expect(measureGrid({ width: 600, cell, gap }).columns).toBe(50)
+  })
+
+  it('draws a cell no larger than it is requested to, whatever the room', () => {
+    for (const width of [40, 200, 1000, 4000]) {
+      expect(measureGrid({ width, cell: 11, gap: 3 }).cell).toBe(11)
+    }
+  })
+
+  it('spreads what is left over between the cells, so the grid meets both edges', () => {
+    const room = measureGrid({ width: 200, cell: 10, gap: 2 })
+    const totalWidth = room.columns * 10 + (room.columns - 1) * room.gap
+    expect(totalWidth).toBeCloseTo(200, 5)
+    expect(room.gap).toBeGreaterThanOrEqual(2)
+  })
+
+  it('holds one column where there is room for none', () => {
+    expect(measureGrid({ width: 0, cell: 10, gap: 2 }).columns).toBe(1)
+    expect(measureGrid({ width: 4, cell: 10, gap: 2 }).columns).toBe(1)
+  })
 })
 
 describe('the exact stretch of a grid', () => {

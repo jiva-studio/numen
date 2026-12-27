@@ -50,7 +50,9 @@ func (h *Prose) ReadNote(
 
 // WriteNote writes prose into a note. If the note still contains the prose the
 // client read, it is overwritten; if it contains different content, it is left
-// unchanged and the client is notified that the note changed.
+// unchanged and the client is notified that the note changed. A client that asks
+// to keep the other version gets its prose written, and a conflict copy beside
+// the note holds the content the note had.
 func (h *Prose) WriteNote(
 	ctx context.Context, r *connect.Request[v1.WriteNoteRequest],
 ) (*connect.Response[v1.WriteNoteResponse], error) {
@@ -58,7 +60,11 @@ func (h *Prose) WriteNote(
 	if err != nil {
 		return nil, err
 	}
-	saved, err := h.save.Save(ctx, showing, r.Msg.GetPath(), r.Msg.GetBody(), newBaseline(r.Msg.GetBaseline()))
+	save := h.save.Save
+	if r.Msg.GetIsOtherVersionKept() {
+		save = h.save.SaveKeepingOther
+	}
+	saved, err := save(ctx, showing, r.Msg.GetPath(), r.Msg.GetBody(), newBaseline(r.Msg.GetBaseline()))
 	h.writes.ReportIndex(saved.IndexOutdated, err)
 	h.writes.ReportWrites(showing.ID, err)
 	if errors.Is(err, windowdomain.ErrClosing) {

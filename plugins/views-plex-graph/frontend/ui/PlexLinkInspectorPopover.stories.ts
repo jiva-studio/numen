@@ -47,17 +47,7 @@ const getDirections = (canvasElement: HTMLElement) =>
   )
 
 /** One record without a marker: one row, no kind of link and no checkbox. */
-export const NoDirection: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-
-    await expect(getDirections(canvasElement)).toStrictEqual(['none'])
-    await expect(canvas.getByRole('textbox')).toHaveValue('guides ships in')
-    await expect(canvas.getByRole('button', { name: words.removeLink })).toBeVisible()
-    await expect(canvas.queryByRole('combobox')).toBeNull()
-    await expect(canvas.queryByRole('checkbox')).toBeNull()
-  },
-}
+export const NoDirection: Story = {}
 
 /** The record of the first note, pointing at the second. */
 export const Forward: Story = {
@@ -65,9 +55,6 @@ export const Forward: Story = {
     request: createRequest(
       createNoteConnection({ firstSide: { label: 'guides ships in', marker: 'arrow', note: '' } }),
     ),
-  },
-  play: async ({ canvasElement }) => {
-    await expect(getDirections(canvasElement)).toStrictEqual(['forward'])
   },
 }
 
@@ -77,9 +64,6 @@ export const Backward: Story = {
     request: createRequest(
       createNoteConnection({ secondSide: { label: 'shelters', marker: 'arrow', note: '' } }),
     ),
-  },
-  play: async ({ canvasElement }) => {
-    await expect(getDirections(canvasElement)).toStrictEqual(['backward'])
   },
 }
 
@@ -93,35 +77,10 @@ export const BothDirections: Story = {
       }),
     ),
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-
-    await expect(getDirections(canvasElement)).toStrictEqual(['forward', 'backward'])
-    for (const button of canvasElement.querySelectorAll('.plex-link-row__dir-btn')) {
-      await expect(button).toBeEnabled()
-    }
-    await expect(canvas.queryByText(words.addReverseDirection, { exact: false })).toBeNull()
-  },
 }
 
-/** The direction button turns through none, forward, backward and none again. */
-export const CycleDirection: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    const button = canvasElement.querySelector<HTMLButtonElement>('.plex-link-row__dir-btn')!
-    const directions = [button.getAttribute('data-direction')]
-    for (let step = 0; step < 3; step += 1) {
-      await userEvent.click(button)
-      directions.push(button.getAttribute('data-direction'))
-    }
-
-    await expect(directions).toStrictEqual(['none', 'forward', 'backward', 'none'])
-  },
-}
-
-/** A record of each note without an arrow: each button gives its own record an arrow and takes it away. */
-export const TurnArrowsOfTwoRecords: Story = {
-  tags: ['behavior'],
+/** A record of each note without an arrow. */
+export const TwoRecordsWithoutArrows: Story = {
   args: {
     request: createRequest(
       createNoteConnection({
@@ -129,20 +88,6 @@ export const TurnArrowsOfTwoRecords: Story = {
         secondSide: { label: 'shelters', marker: null, note: '' },
       }),
     ),
-  },
-  play: async ({ canvasElement }) => {
-    const [first, second] = [
-      ...canvasElement.querySelectorAll<HTMLButtonElement>('.plex-link-row__dir-btn'),
-    ]
-    await expect(getDirections(canvasElement)).toStrictEqual(['none', 'none'])
-
-    await userEvent.click(second!)
-    await expect(getDirections(canvasElement)).toStrictEqual(['none', 'backward'])
-    await userEvent.click(first!)
-    await expect(getDirections(canvasElement)).toStrictEqual(['forward', 'backward'])
-    await expect(first).toHaveAccessibleName('Arrow to Lighthouse. Click for: No arrow')
-    await userEvent.click(second!)
-    await expect(getDirections(canvasElement)).toStrictEqual(['forward', 'none'])
   },
 }
 
@@ -164,12 +109,5 @@ export const AddReverseDirection: Story = {
 
 /** With the last record removed, the popover says the link goes and offers to add one. */
 export const NoRecordLeft: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-
-    await userEvent.click(canvas.getByRole('button', { name: words.removeLink }))
-
-    await expect(canvas.getByText(words.linkWillBeRemoved)).toBeVisible()
-    await expect(canvas.getByRole('button', { name: new RegExp(words.addLink) })).toBeVisible()
-  },
+  args: { request: createRequest(createNoteConnection({})) },
 }

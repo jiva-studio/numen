@@ -45,7 +45,7 @@ const createClient = (vaults: Vault[] = [createVault()]) => {
         hasIdentity: true,
         isSyncChosen: true,
         isReachable: true,
-        items: [],
+        stopReason: '',
         subscriptionChanges: 0,
         catalogChanges: 0,
       }),
@@ -91,6 +91,7 @@ describe('useVaults', () => {
         id: 'a',
         name: 'Broken',
         state: 'notConnected',
+        phase: 'conflict',
         problem: 'read the link: disk I/O error',
       }),
       createVault({ id: 'b', name: 'Synced', state: 'connected' }),
@@ -131,7 +132,6 @@ describe('useVaults', () => {
     const client = createClient([
       createVault({
         state: 'connected',
-        syncing: false,
         onDemandFiles: 12,
         onDemandBytes: 524_288_000,
         syncedBytes: 1_048_576,
@@ -184,7 +184,7 @@ describe('useVaults', () => {
     const client = createClient([
       createVault({
         state: 'connected',
-        syncing: true,
+        phase: 'syncing',
         syncedBytes: 1_000,
         totalBytes: 5_000,
         onDemandBytes: 3_000,
@@ -208,7 +208,7 @@ describe('useVaults', () => {
     const client = createClient([
       createVault({
         state: 'connected',
-        syncing: true,
+        phase: 'syncing',
         syncedBytes: 2_000,
         totalBytes: 5_000,
         onDemandBytes: 3_000,
@@ -246,7 +246,9 @@ describe('useVaults', () => {
   })
 
   it('counts the files changed on two devices as a problem', async () => {
-    const model = createModel(createClient([createVault({ state: 'connected', conflictCount: 2 })]))
+    const model = createModel(
+      createClient([createVault({ state: 'connected', phase: 'conflict', conflictCount: 2 })]),
+    )
 
     await model.actions.load()
 
@@ -259,13 +261,13 @@ describe('useVaults', () => {
     })
   })
 
-  it('shows no connection state on a vault row when the server is unreachable', async () => {
-    const client = createClient([createVault({ state: 'connected' })])
+  it('says a vault waits for the connection when the server is unreachable', async () => {
+    const client = createClient([createVault({ state: 'connected', phase: 'waiting' })])
     client.getStatus.mockResolvedValue({
       hasIdentity: true,
       isSyncChosen: true,
       isReachable: false,
-      items: [],
+      stopReason: '',
       subscriptionChanges: 0,
       catalogChanges: 0,
     })
@@ -273,7 +275,11 @@ describe('useVaults', () => {
 
     await model.actions.load()
 
-    expect(model.state.rows.value.at(0)).toMatchObject({ status: '', tone: 'ok', kind: 'ok' })
+    expect(model.state.rows.value.at(0)).toMatchObject({
+      status: 'Connecting…',
+      tone: 'warning',
+      kind: 'off',
+    })
     expect(model.state.canGetFromCloud.value).toBe(false)
   })
 
@@ -283,7 +289,7 @@ describe('useVaults', () => {
       hasIdentity: false,
       isSyncChosen: false,
       isReachable: true,
-      items: [],
+      stopReason: '',
       subscriptionChanges: 0,
       catalogChanges: 0,
     })
@@ -349,7 +355,7 @@ describe('useVaults', () => {
       hasIdentity: true,
       isSyncChosen: false,
       isReachable: false,
-      items: [],
+      stopReason: '',
       subscriptionChanges: 0,
       catalogChanges: 0,
     })
@@ -367,7 +373,7 @@ describe('useVaults', () => {
       hasIdentity: true,
       isSyncChosen: false,
       isReachable: false,
-      items: [],
+      stopReason: '',
       subscriptionChanges: 0,
       catalogChanges: 0,
     })
@@ -485,11 +491,13 @@ describe('useVaults', () => {
       createVault({
         id: 'a',
         state: 'connected',
+        phase: 'paused',
         pausedDeletions: { id: 'p1', count: 5, tracked: 10, direction: 'send' },
       }),
       createVault({
         id: 'b',
         state: 'connected',
+        phase: 'paused',
         pausedDeletions: { id: 'p2', count: 3, tracked: 9, direction: 'apply' },
       }),
       createVault({
@@ -767,7 +775,7 @@ describe('the vaults of the dialog that gets a vault from the cloud while the ba
         hasIdentity: true,
         isSyncChosen: false,
         isReachable: false,
-        items: [],
+        stopReason: '',
         subscriptionChanges: 0,
         catalogChanges: 0,
       },
@@ -819,10 +827,11 @@ describe('useVaults with the status store of the window', () => {
         hasIdentity: true,
         isSyncChosen: true,
         isReachable: true,
-        items: [],
+        stopReason: '',
         subscriptionChanges: 0,
         catalogChanges: 0,
       },
+      phase: 'synced',
       vaults: [
         createVault({ id: 'a', state: 'connected' }),
         createVault({ id: 'b', state: 'connected' }),
@@ -871,10 +880,11 @@ describe('useVaults with the status store of the window', () => {
         hasIdentity: true,
         isSyncChosen: true,
         isReachable: true,
-        items: [],
+        stopReason: '',
         subscriptionChanges: 0,
         catalogChanges: 0,
       },
+      phase: 'synced',
       vaults: [createVault({ id: 'a', state: 'connected' })],
     }
 
@@ -1000,10 +1010,11 @@ describe('useVaults with a change of the store during a read', () => {
         hasIdentity: true,
         isSyncChosen: true,
         isReachable: true,
-        items: [],
+        stopReason: '',
         subscriptionChanges: 0,
         catalogChanges: 0,
       },
+      phase: 'synced',
       vaults: [createVault({ state: 'connected' })],
     }
     await Promise.resolve()
@@ -1023,10 +1034,11 @@ describe('useVaults with the status store while the server stays reachable', () 
       hasIdentity: true,
       isSyncChosen: true,
       isReachable: true,
-      items: [],
+      stopReason: '',
       subscriptionChanges: 0,
       catalogChanges: 0,
     },
+    phase: 'synced',
     vaults: [createVault({ state: 'connected' })],
   }
 

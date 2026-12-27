@@ -32,6 +32,8 @@ An entry of `rules.json` has a `name`, the `paths` it reads (patterns with `**`,
 
 `registry.test.mjs` fails on a tag outside the vocabulary, a check with neither `fast` nor `slow` (or both), a missing selftest, a check folder that is not listed, a path pattern that matches no tracked file, and a `verifiers` check that gives another answer on a tree reduced to its `paths` (the check reads a file outside them). The reduced tree is not tried for the `go` checks (they type-check the workspace with `go list`, which needs `go.work` and every module), nor for commands and rule tests.
 
+A check and a test of a check write nothing into the repository tree, because other checks read it at the same time. Planted files go into a temporary folder: `lib/plant.mjs` plants a reduced tree (`plantTree`) or a copy of the golden plugin template (`plantPlugin`), both with the installed `node_modules` linked.
+
 ## Selection
 
 ```bash

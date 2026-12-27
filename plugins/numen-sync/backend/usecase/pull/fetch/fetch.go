@@ -112,8 +112,8 @@ func (f *Fetcher) fetch(ctx context.Context, stored *note.StoredRevision, meta n
 	if err != nil {
 		return nil, err
 	}
-	return func(ctx context.Context, baseline *domain.FileStat) error {
-		return f.deps.Files.Place(ctx, name, meta.Path, meta.Hash, baseline)
+	return func(ctx context.Context, filePath string, baseline *domain.FileStat) error {
+		return f.deps.Files.Place(ctx, name, filePath, meta.Hash, baseline)
 	}, nil
 }
 
@@ -126,16 +126,16 @@ func (f *Fetcher) fetchWhole(ctx context.Context, rev *note.Revision, meta note.
 		return nil, err
 	}
 	if meta.Kind == note.KindMarkdown {
-		return func(ctx context.Context, baseline *domain.FileStat) error {
-			return f.deps.Files.Write(ctx, meta.Path, plain, baseline)
+		return func(ctx context.Context, filePath string, baseline *domain.FileStat) error {
+			return f.deps.Files.Write(ctx, filePath, plain, baseline)
 		}, nil
 	}
-	return func(ctx context.Context, baseline *domain.FileStat) error {
+	return func(ctx context.Context, filePath string, baseline *domain.FileStat) error {
 		name, err := f.deps.Downloads.StagePlain(ctx, f.vault, rev.FileID, plain)
 		if err != nil {
 			return err
 		}
-		return f.deps.Files.Place(ctx, name, meta.Path, meta.Hash, baseline)
+		return f.deps.Files.Place(ctx, name, filePath, meta.Hash, baseline)
 	}, nil
 }
 

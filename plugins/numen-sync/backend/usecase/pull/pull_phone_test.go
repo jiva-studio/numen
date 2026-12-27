@@ -9,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/layer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
@@ -25,9 +24,10 @@ func newPhonePair(t *testing.T) *pair {
 	words := synctest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, source, words)
 	a.Connect(t, source)
-	b := synctest.NewPhone(t, server, clock, target, words)
+	b := synctest.NewPhone(t, server, clock, target, words, a)
+	a.RotateVaultKeys(t)
 	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
-	return &pair{server: server, a: a, b: b, vault: newVault(t, a)}
+	return &pair{server: server, a: a, b: b, vault: a.GetVault(t, source)}
 }
 
 func getHeavy() string { return strings.Repeat("g", heavySize) }
@@ -174,11 +174,6 @@ func TestPullChanges_EvictsAndListsADownloadedFileThatGrewPastTheLimit(t *testin
 	if _, ok := p.b.ReadNote(target, "Pictures/Lake.png"); ok {
 		t.Error("the old bytes are still on the phone")
 	}
-}
-
-func newVault(t *testing.T, a *synctest.Computer) transfer.Vault {
-	t.Helper()
-	return transfer.Vault{ID: a.GetRemoteID(t, source), Key: a.GetVaultKey(t, source)}
 }
 
 func TestPullChanges_KeepsTheFilesOnDiskWhenOnDemandTurnsOnAndListsOnlyNewHeavyFiles(t *testing.T) {

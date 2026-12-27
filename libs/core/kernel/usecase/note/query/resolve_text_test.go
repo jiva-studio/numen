@@ -26,7 +26,7 @@ func (*peatlessLinks) ResolveLinks(_ context.Context, _ domain.VaultID, _ string
 
 func TestResolveTextListsTheWikilinksOfTheTextOnceEach(t *testing.T) {
 	index := &peatlessLinks{}
-	text := "Like [[Compost|the heap]], [[Compost|the heap]] and [[Compost]], unlike [[Peat]].\n```\n[[Hidden]]\n```"
+	text := "Like [[Compost|the heap]], [[Compost|the heap]] and [[Compost]], unlike [[Peat]] or [[Mulch#Layers]], not `[[]]` or `[[Code]]`.\n```\n[[Hidden]]\n```"
 
 	got, err := query.NewResolveLinks(index).ResolveText(t.Context(), "v", "a.md", []string{"name://Compost", "name://Mulch"}, text)
 	if err != nil {
@@ -38,8 +38,8 @@ func TestResolveTextListsTheWikilinksOfTheTextOnceEach(t *testing.T) {
 		raws = append(raws, link.Raw)
 		texts = append(texts, link.Text)
 	}
-	if !slices.Equal(raws, []string{"[[Compost|the heap]]", "[[Compost]]", "[[Peat]]"}) ||
-		!slices.Equal(texts, []string{"the heap", "Compost", "Peat"}) {
+	if !slices.Equal(raws, []string{"[[Compost|the heap]]", "[[Compost]]", "[[Peat]]", "[[Mulch#Layers]]"}) ||
+		!slices.Equal(texts, []string{"the heap", "Compost", "Peat", "Mulch#Layers"}) {
 		t.Errorf("links %q with texts %q", raws, texts)
 	}
 	var listed []string

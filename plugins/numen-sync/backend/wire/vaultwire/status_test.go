@@ -31,7 +31,10 @@ func (c *steppingClock) Wait(_ context.Context, d time.Duration) error {
 }
 
 func reachable(isReachable bool) api.StatusChange {
-	return api.StatusChange{Status: api.GetStatusResponse{HasIdentity: true, IsSyncChosen: true, IsReachable: isReachable, Items: nil, SubscriptionChanges: 0, CatalogChanges: 0}, Vaults: nil}
+	return api.StatusChange{
+		Status: api.GetStatusResponse{HasIdentity: true, IsSyncChosen: true, IsReachable: isReachable, StopReason: "", SubscriptionChanges: 0, CatalogChanges: 0},
+		Phase:  api.SyncPhaseSynced, Vaults: nil,
+	}
 }
 
 func TestWatchStatus_SendsTheStatusAtTheStartAndOnEachChangeOnly(t *testing.T) {

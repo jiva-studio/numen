@@ -4,6 +4,7 @@ package extractablerequirements
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
@@ -42,6 +43,32 @@ func TestWhatTheExtractableRequirementsRuleRejects(t *testing.T) {
 		if got := getExtractableViolations("libs/plugin/sdk-go/host", file); len(got) != one.rejected {
 			t.Errorf("%s: violations %v, want %d", one.name, got, one.rejected)
 		}
+	}
+}
+
+func TestAnExtractableRequirementsViolationNamesTheModuleAndWhereItIsBuiltFrom(t *testing.T) {
+	file, err := modfile.Parse("go.mod", []byte("module "+load.PluginsPrefix+`sample
+
+require github.com/jiva-studio/numen/libs/core/kernel v0.0.0
+
+replace (
+	github.com/jiva-studio/numen/libs/core/kernel => ../../libs/core/kernel
+	example.com/escape => ../../../../outside
+	example.com/x => github.com/jiva-studio/numen/libs/core/kernel v1.0.0
+)
+`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const why = ": an extractable module requires only third-party modules, the plugin SDK and libs/shared"
+	want := []string{
+		"requires github.com/jiva-studio/numen/libs/core/kernel" + why,
+		"builds github.com/jiva-studio/numen/libs/core/kernel from ../../libs/core/kernel" + why,
+		"builds example.com/escape from ../../../../outside, outside the repository",
+		"builds example.com/x from github.com/jiva-studio/numen/libs/core/kernel" + why,
+	}
+	if got := getExtractableViolations("plugins/sample", file); !slices.Equal(got, want) {
+		t.Errorf("violations %q, want %q", got, want)
 	}
 }
 

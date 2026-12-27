@@ -70,7 +70,7 @@ export function useNotePage(
   /**
    * Reads the open note again when `paths` names it, or names nothing: a stream of the changes that opens again, or
    * a vault to be read again, does not say what changed. A renamed note is read and written at its new path. Edits
-   * not yet written are merged with the change.
+   * not yet written stay and are written.
    */
   function applyChange(paths: readonly string[], renamed: VaultChangeEvent['renamed'] = []): void {
     if (active === null) return

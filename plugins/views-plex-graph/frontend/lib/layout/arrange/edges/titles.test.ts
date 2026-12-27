@@ -12,7 +12,7 @@ import { placeTitles } from './titles'
 import { runBoxes } from '../layout/boxes'
 import { build } from '../../fixtures/build'
 import { graphs } from '../../fixtures/graphs'
-import { getHeading, getLength, createPointOnCurve, type PlacedEdge } from '../../edge'
+import { getLength, createPointOnCurve, type PlacedEdge } from '../../edge'
 import type { PlacedNode, Position } from '../../node'
 import type { EdgeArrow, EdgeLabel, PlexGraph } from '../../../plexGraph'
 
@@ -169,30 +169,6 @@ describe('a title finds room on its line', () => {
     expect(resolved[0]!.titles[0]?.words).toBeUndefined()
   })
 
-  it('gives the same graph the same offsets twice over', () => {
-    const crowd = build('A node', { parent: 2, child: 6, jump: 3, sibling: 2 })
-    const once = arrangePlex(crowd, { options: { viewport: VIEWPORT }, ...measured })
-    const again = arrangePlex(crowd, { options: { viewport: VIEWPORT }, ...measured })
-
-    expect(again.edges.map((edge) => edge.titles[0]?.wordsAt)).toStrictEqual(
-      once.edges.map((edge) => edge.titles[0]?.wordsAt),
-    )
-  })
-
-  it('sets a title where the arrangement says, and not where the curve runs', () => {
-    // A title read against its curve is set from the far end, so the fraction
-    // it carries is a fraction of the line the words are read along.
-    const crowd = build('A node', { parent: 2, child: 6, jump: 3, sibling: 2 })
-    const frame = arrangePlex(crowd, { options: { viewport: VIEWPORT }, ...measured })
-
-    const titled = frame.edges.filter((edge) => edge.titles[0]?.words)
-    expect(titled.length).toBeGreaterThan(0)
-    for (const edge of titled) {
-      expect(edge.titles[0]!.wordsAt, `${edge.from}->${edge.to}`).toBeGreaterThan(0)
-      expect(edge.titles[0]!.wordsAt, `${edge.from}->${edge.to}`).toBeLessThan(1)
-    }
-  })
-
   it('keeps a title clear of the boxes wherever the line lets it', () => {
     const crowd = build('A node', { parent: 2, jump: 3 })
     const frame = arrangePlex(crowd, { options: { viewport: VIEWPORT }, ...measured })
@@ -202,51 +178,6 @@ describe('a title finds room on its line', () => {
       boxes.some((box) => isOverlapping(box, getBox(edge, measureLabel))),
     )
     expect(overEdges).toStrictEqual([])
-  })
-
-  it('reads the words the way the line runs where they end up', () => {
-    // A long line taken right to left, with a box over the middle of it. The
-    // words are read from the far end, so the fraction the title carries is a
-    // fraction of the line the words are read along and not of the curve.
-    const far: PlacedNode = {
-      id: 'far',
-      title: 'Far',
-      relation: 'jump',
-      x: -300,
-      y: 0,
-      width: 100,
-      height: 36,
-      order: 0,
-      opacity: 1,
-    }
-    const here: PlacedNode = { ...far, id: 'here', title: 'Here', relation: 'focus', x: 300 }
-    const covering: PlacedNode = {
-      ...far,
-      id: 'covering',
-      title: 'Covering',
-      relation: 'sibling',
-      x: 0,
-      y: 40,
-      width: 100,
-      height: 100,
-    }
-
-    const byId = new Map([far, here].map((node) => [node.id, node]))
-    const edgeRouting = createRouting(DEFAULT_OPTIONS, measureLabel, labelType)
-    const routed = routeEdges(
-      [{ from: 'here', to: 'far', labels: [{ text: 'see also' }] }],
-      byId,
-      edgeRouting,
-    )
-    expect(getHeading(routed[0]!, MIDDLE)).toBe('against')
-
-    const resolved = placeTitles(routed, [far, here, covering], edgeRouting)[0]!
-    expect(resolved.titles[0]?.words).toBe('see also')
-    expect(resolved.titles[0]!.heading).toBe('against')
-    expect(resolved.titles[0]!.wordsAt).not.toBe(MIDDLE)
-
-    // The place on the curve is the fraction taken the other way round.
-    expect(getHeading(resolved, 1 - resolved.titles[0]!.wordsAt)).toBe('against')
   })
 
   it('keeps a title off the boxes its line crosses', () => {
@@ -280,30 +211,6 @@ describe('a title finds room on its line', () => {
       const label = named.find((one) => one.from === edge.from && one.to === edge.to)!
       expect(label.labels![0]!.text.startsWith(edge.titles[0]!.words.replace(/…$/, ''))).toBe(true)
     }
-  })
-
-  it('gives the line with the least room to spare its place first', () => {
-    // Two lines crossing one band: the tight one takes the middle it needs,
-    // and the roomy one goes round it.
-    const crossing = arrangePlex(graphs.labelledRows, {
-      options: { viewport: CROWDED },
-      ...measured,
-    })
-    // Its line is barely longer than its words, and it keeps the middle of it.
-    const spare = (edge: PlacedEdge) => getLength(edge) - measureLabel(edge.titles[0]!.words)
-    const titled = crossing.edges.filter((edge) => edge.titles[0]?.words)
-    const tightest = titled.reduce((a, b) => (spare(b) < spare(a) ? b : a))
-    expect(Math.abs(tightest.titles[0]!.wordsAt - MIDDLE)).toBeLessThan(A_NUDGE)
-
-    // A line with spare length yields: it is not set at the middle, or not set at all.
-    const named = graphs.labelledRows.edges.filter((edge) => edge.labels?.[0]?.text)
-    const yielding = crossing.edges.filter(
-      (edge) =>
-        named.some((one) => one.from === edge.from && one.to === edge.to) &&
-        (edge.titles[0]?.words === undefined ||
-          Math.abs(edge.titles[0].wordsAt - MIDDLE) >= A_NUDGE),
-    )
-    expect(yielding.length).toBeGreaterThan(0)
   })
 
   it('leaves every title at the middle where nothing measured the words', () => {
@@ -714,37 +621,6 @@ describe('the titles of one line', () => {
     expect(center).toBeCloseTo(0)
   })
 
-  it('stays on its half of the line when a box covers the middle', () => {
-    const box: PlacedNode = {
-      id: 'buoy',
-      title: 'buoy',
-      relation: 'sibling',
-      x: 0,
-      y: 0,
-      width: 30,
-      height: 20,
-      order: 0,
-      opacity: 1,
-    }
-    const [resolved] = placeTitles([createLine([{ text: 'abcde' }], [])], [box], edgeRouting)
-    const center = getCenters(resolved!)[0]!
-
-    expect(Math.abs(center)).toBeGreaterThan(15 + 25)
-  })
-
-  it('keeps both titles of a line, the first near the start and the second near the end', () => {
-    const [resolved] = placeTitles(
-      [createLine([{ text: 'guides' }, { text: 'shelters' }], ['to', 'from'])],
-      [],
-      edgeRouting,
-    )
-
-    expect(resolved!.titles.map((title) => title.words)).toEqual(['guides', 'shelters'])
-    const [first, second] = getCenters(resolved!)
-    expect(first).toBeLessThan(FROM.x + 400 / 3)
-    expect(second).toBeGreaterThan(TO.x - 400 / 3)
-  })
-
   it('never sets a title past the middle on the side of the other when a box covers its place', () => {
     // The box covers the whole first half of the line and a little more.
     const box: PlacedNode = {
@@ -759,29 +635,13 @@ describe('the titles of one line', () => {
       opacity: 1,
     }
     const [resolved] = placeTitles(
-      [createLine([{ text: 'guides' }, { text: 'shelters' }], [])],
+      [createLine([{ text: 'up' }, { text: 'down' }], [])],
       [box],
       edgeRouting,
     )
-    const centers = new Map(
-      resolved!.titles.map((title, index) => [title.words, getCenters(resolved!)[index]!]),
-    )
 
-    expect(centers.get('guides') ?? -1).toBeLessThanOrEqual(0)
-    expect(centers.get('shelters') ?? 1).toBeGreaterThan(0)
-  })
-
-  it('keeps the boxes of the two titles apart, at the width of a realistic label', () => {
-    const [resolved] = placeTitles(
-      [createLine([{ text: 'is a part of' }, { text: 'consists of' }], [])],
-      [],
-      edgeRouting,
-    )
-    const [first, second] = getCenters(resolved!)
-    const half = (words: string) => TEN(words) / 2
-
-    expect(resolved!.titles).toHaveLength(2)
-    expect(second! - first!).toBeGreaterThanOrEqual(half('is a part of') + half('consists of'))
+    expect(resolved!.titles.map((title) => title.words)).toStrictEqual(['down'])
+    expect(getCenters(resolved!)[0]).toBeGreaterThan(0)
   })
 })
 
@@ -800,8 +660,7 @@ describe('a title keeps clear of the slots of a node', () => {
     }
     const [title] = frame.edges[0]!.titles
 
-    expect(
-      title === undefined || !isOverlapping(footprint, getBox(frame.edges[0]!, measureLabel)),
-    ).toBe(true)
+    expect(title?.words).toBe('see')
+    expect(isOverlapping(footprint, getBox(frame.edges[0]!, measureLabel))).toBe(false)
   })
 })

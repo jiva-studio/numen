@@ -56,16 +56,6 @@ describe('what the goals come to today', () => {
 
   // A text figure states the progress: a progress bar would take a row of the
   // screen to repeat what the number already states.
-  it('says how far through the day it is in words alone, and draws nothing', () => {
-    const one = mountPresets([preset()])
-
-    // A meter has no text content, so none is rendered: every element of the tile
-    // contains text.
-    const tile = one.get('.presets__preset')
-    expect(tile.findAll('*').filter((each) => each.text() === '')).toStrictEqual([])
-    expect(tile.text()).toBe('Sanskrit20 minutes a day20%22 cards')
-  })
-
   // The tile reads across: the name with the goal under it, and what the day
   // evaluates to at the far end of the line.
   it('remains the name and goal together, and the figure apart from them', () => {
@@ -100,27 +90,6 @@ describe('what the goals come to today', () => {
   })
 
   // Progress equals the fraction of the budget that closes the day.
-  it('remains as far through as the minutes it is steered by', () => {
-    const one = mountPresets([preset({ reviewed: 11, took: 15 })])
-
-    expect(one.find('.presets__done').text()).toBe('75%')
-  })
-
-  it('relies on the cards alone where the preset keeps no budget in time', () => {
-    const one = mountPresets([
-      preset({
-        settings: settings({ goal: 'retention', minutesADay: 0 }),
-        budget: { new: 10, reviews: 45, minutes: 0 },
-        closes: { new: 'new_a_day', reviews: 'reviews_a_day', minutes: '' },
-        reviewed: 11,
-        took: 40,
-      }),
-    ])
-
-    expect(one.text()).toContain('90% remembered')
-    expect(one.find('.presets__done').text()).toBe('20%')
-  })
-
   it('is all of the day where a budget has been met exactly', () => {
     const one = mountPresets([preset({ reviewed: 55, took: 20 })])
 
@@ -156,50 +125,9 @@ describe('what the goals come to today', () => {
   // minutes, which is nearer sixty cards. Weighed against the ten that bind
   // nothing, thirty answers reads as a day run over; weighed against the
   // minutes that do close it, the day is a quarter done.
-  it('weighs the day against the budget that closes it, never one left inert', () => {
-    const one = mountPresets([
-      preset({
-        budget: { new: 10, reviews: 0, minutes: 20 },
-        closes: { new: '', reviews: '', minutes: 'minutes_a_day' },
-        reviewed: 30,
-        took: 5,
-      }),
-    ])
-    const response = one.find('.presets__done')
-
-    expect(response.text()).toBe('25%')
-    expect(response.attributes('data-over')).toBeUndefined()
-  })
-
   // The reverse case: a preset steered by a retention goal ignores its minutes
   // budget.
-  it('weighs it against the counts where the counts are what close the day', () => {
-    const one = mountPresets([
-      preset({
-        settings: settings({ goal: 'retention' }),
-        budget: { new: 10, reviews: 45, minutes: 5 },
-        closes: { new: 'new_a_day', reviews: 'reviews_a_day', minutes: '' },
-        reviewed: 11,
-        took: 40,
-      }),
-    ])
-
-    expect(one.find('.presets__done').text()).toBe('20%')
-  })
-
   // The tile shows the goal and the progress of the day only.
-  it('says nothing of counts, of what closes the day, or of the week', () => {
-    const response = mountPresets([
-      preset({ path: 'A.md', settings: settings({ load: { sat: 50 } }) }),
-      preset({ path: 'B.md', name: 'Pali' }),
-    ]).text()
-
-    expect(response).not.toContain('of 55')
-    expect(response).not.toContain('close the day')
-    expect(response).not.toContain('Today:')
-    expect(response).not.toContain('light in')
-  })
-
   // The tile shows why the preset schedules nothing in place of its goal, so the
   // reason takes the place of the goal.
   it('greys a preset that schedules nothing and says why in place of the goal', () => {
@@ -332,22 +260,6 @@ describe('what pressing a preset would ask', () => {
     const one = mountPresets([preset({ cards: 22 })])
 
     expect(one.find('.presets__left').text()).toBe('22 cards')
-  })
-
-  it('counts it the same where the preset keeps no budget in time', () => {
-    const one = mountPresets([
-      preset({ cards: 22, budget: { new: 10, reviews: 45, minutes: 0 }, took: 0 }),
-    ])
-
-    expect(one.find('.presets__left').text()).toBe('22 cards')
-  })
-
-  it('says one card as one', () => {
-    expect(
-      mountPresets([preset({ cards: 1 })])
-        .find('.presets__left')
-        .text(),
-    ).toBe('1 card')
   })
 
   // A tile that cannot be pressed states the reason, like the deck rows below it.

@@ -20,10 +20,10 @@ const work = {
 } as const
 
 const state = createSyncState(
-  createStatusSource([
-    work,
-    { ...work, id: 'home', name: 'Home', syncing: true, syncedBytes: 1, totalBytes: 4 },
-  ]),
+  createStatusSource(
+    [work, { ...work, id: 'home', name: 'Home', phase: 'syncing', syncedBytes: 1, totalBytes: 4 }],
+    'syncing',
+  ),
 )
 
 /** The vault the window shows, which does not sync while Numen Sync is chosen and no vault syncs. */

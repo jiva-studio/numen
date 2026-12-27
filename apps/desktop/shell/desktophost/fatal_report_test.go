@@ -168,7 +168,7 @@ func openIndex(t *testing.T, path string) error {
 
 func read(t *testing.T, path string) error {
 	t.Helper()
-	target := settings.DefaultFile()
+	target := settings.NewAppDeclaration().CreateDefaultFile()
 	err := settings.NewFiles().OpenAt(path, &target)
 	if err == nil {
 		t.Fatalf("%s was read as settings", path)

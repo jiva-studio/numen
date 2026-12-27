@@ -43,6 +43,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/localchanges"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/preview"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/apply"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/local"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/restore"
@@ -160,34 +161,45 @@ func NewUnsubscribedComputer(t *testing.T, server *Server, clock *Clock, vault s
 	return c
 }
 
-// NewSecondComputer makes a computer that restores the identity of the words, joining the account the first
-// computer made on the server, with a vault of the name, and signs it in.
-func NewSecondComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
+// NewSecondComputer makes a computer that joins the account of the words by a restore, as the core does: the devices of the account stay
+// and the keys move to a new epoch. It has a vault of the name and signs in, and then the others, the computers of the account that are
+// online, adopt the chain, as Numen Account makes them do. A computer that is not among the others still holds the chain and the keys of
+// before the restore.
+func NewSecondComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string, others ...*Computer) *Computer {
 	t.Helper()
-	c := NewComputer(t, server, clock, hosttest.New(vault))
-	c.Fake.StartRestore(words)
-	if _, err := restoretest.Complete(t.Context(), c.Client, c.Fake, server.AccountURL, server.NewHTTP(), clock.Now); err != nil {
+	c := NewPendingComputer(t, server, clock, vault, words)
+	c.join(t)
+	public, err := c.Account.GetPublicIdentity(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.SignIn(t.Context()); err != nil {
-		t.Fatal(err)
+	for _, other := range others {
+		if err := other.Client.AdoptChain(t.Context(), public.Chain); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return c
 }
 
-// NewRestoredComputer makes a computer that restores the identity of the words as the core does: the other devices of the account stay and
-// the keys move to a new epoch. It joins the account on the server, has a vault of the name, and signs in.
-func NewRestoredComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
+// NewLinkedComputer makes a computer in the state an approved device link leaves: the chain of the account has the computer, and the
+// keys and their epoch are the ones from before. A test uses it when it counts epochs or rotations of its own; every other second
+// computer is a NewSecondComputer. It has a vault of the name and signs in.
+func NewLinkedComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
-	c.Fake.StartRestoreAsCore(words)
-	if _, err := restoretest.Complete(t.Context(), c.Client, c.Fake, server.AccountURL, server.NewHTTP(), clock.Now); err != nil {
+	c.Fake.StartRestore(words)
+	c.join(t)
+	return c
+}
+
+func (c *Computer) join(t *testing.T) {
+	t.Helper()
+	if _, err := restoretest.Complete(t.Context(), c.Client, c.Fake, c.Server.AccountURL, c.Server.NewHTTP(), c.Clock.Now); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SignIn(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	return c
 }
 
 // NewComputer makes a computer over the vault the test made, in memory or on disk, that holds no identity.
@@ -282,12 +294,12 @@ func (c *Computer) WireDeps() assembly.PassDeps {
 			Locker: c.State, State: c.State, Progress: c.State, Clock: c.Clock, Crypto: c.Account, Forget: c.State, Identity: c.Account, Chain: c.Cloud, Notes: c.Notes,
 			Pauses: c.State, Epochs: c.Cloud, Health: c.NewHealth(), Unrestored: c.State, Host: c.Host, Sent: c.State,
 		},
-		Deletions: c.getDeletions(),
-		Changes: groups.Changes{
-			Host: c.Host, State: c.State, Sightings: c.State, Clock: c.Clock, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Settle: nil,
-		},
-		Uploads: c.getUploads(revisions), Downloads: c.getDownloads(), Pull: c.PullDeps(),
+		Deletions: c.getDeletions(), Changes: c.getChanges(), Uploads: c.getUploads(revisions), Downloads: c.getDownloads(), Pull: c.PullDeps(),
 	}
+}
+
+func (c *Computer) getChanges() groups.Changes {
+	return groups.Changes{Host: c.Host, State: c.State, Sightings: c.State, Clock: c.Clock, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Settle: nil}
 }
 
 func (c *Computer) getDeletions() groups.Deletions {
@@ -323,10 +335,9 @@ func (c *Computer) NewUploadFile() *upload.UploadFile {
 // PullDeps returns what the pull of a vault of the computer reads, writes and reports with.
 func (c *Computer) PullDeps() groups.Pulls {
 	return groups.Pulls{
-		Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Crypto: c.Account, Host: c.Host, State: c.State,
-		Unrestored: c.State, Guard: c.getDeletions().NewGuard(), Clock: c.Clock, Health: c.NewHealth(), LazyHeavy: c.LazyHeavy,
-		Retries: c.retries, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Openers: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Downloads: c.getDownloadFile(),
-		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
+		Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Crypto: c.Account, State: c.State, Unrestored: c.State, Clock: c.Clock, Health: c.NewHealth(), Retries: c.retries,
+		Guard: c.getDeletions().NewGuard(), Moves: c.getChanges().NewFindMoves(), Files: local.Source{Vaults: c.Host, IsLazyHeavy: c.LazyHeavy}, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI),
+		Openers: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Downloads: c.getDownloadFile(), Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
 	}
 }
 
@@ -344,7 +355,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 		},
 		Keys: groups.Keys{
 			Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host,
-			Links: c.State, Random: rand.Reader, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Shares: shares, ShareFormat: cloud.ShareFormat{},
+			Links: c.State, Random: rand.Reader, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Shares: shares, ShareFormat: cloud.ShareFormat{}, Core: c.Client,
 		},
 		Shares: c.ShareSources(),
 		ReceivedShares: groups.ReceivedShares{
@@ -379,7 +390,7 @@ func (c *Computer) Sync(ctx context.Context, id domain.VaultID) error {
 func NewPendingComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
-	c.Fake.StartRestore(words)
+	c.Fake.StartRestoreAsCore(words)
 	return c
 }
 

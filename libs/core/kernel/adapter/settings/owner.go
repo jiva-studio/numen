@@ -47,7 +47,7 @@ func (v Values) GetValue(path ...string) (any, bool) {
 		return value, true
 	}
 	if path[0] == settingsdomain.AppOwner {
-		if value := getAppDefault(strings.Join(path[1:], ".")); value != nil {
+		if value := v.file.getDeclaration().getDefault(strings.Join(path[1:], ".")); value != nil {
 			return value, true
 		}
 	}
@@ -79,7 +79,7 @@ func NewCheck(declared settingsdomain.Declarations, registries settingsdomain.Re
 // settingsdomain.CheckValue refuses for the declarations: an undeclared key, a value of the wrong type or outside its
 // bounds, a value that is no option, and an object of an owner that has no declaration. In a setting of type
 // connections only the rows that fail are left out, and the rows beyond max, each with a notice. Each one adds a
-// notice to the file and is applied nowhere.
+// notice to the file and is applied nowhere. The settings of a plugin of another target are left out without a notice.
 func (c Check) DropInvalid(f *File) {
 	f.dropInvalidConnections()
 	if c.declared == nil {
@@ -89,10 +89,14 @@ func (c Check) DropInvalid(f *File) {
 	registries := withConnectionIDs(f.Connections, c.registries)
 	dropInvalidAppRows(f, registries)
 	f.dropInvalidApp(declared, registries)
+	otherTargets, _ := registries(settingsdomain.RegistryPluginsOfOtherTargets)
 	for _, id := range slices.Sorted(maps.Keys(f.Plugins)) {
 		settings, found := declared(id)
 		if !found {
 			delete(f.Plugins, id)
+			if slices.Contains(otherTargets, id) {
+				continue
+			}
 			f.AddNotice(fmt.Sprintf("numen.json: no installed plugin %s; its settings are ignored", id))
 			continue
 		}
@@ -107,7 +111,7 @@ func (c Check) DropInvalid(f *File) {
 }
 
 func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries settingsdomain.Registries) {
-	for _, one := range readAppDeclaration() {
+	for _, one := range f.getDeclaration().manifest.Settings {
 		path := settingsdomain.GetAppPath(one.Key)
 		value, found := NewValues(f).GetValue(path...)
 		if !found || value == one.Default {
@@ -121,24 +125,25 @@ func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries s
 }
 
 func (f *File) resetApp(declared manifest.Setting) {
+	declaration := f.getDeclaration()
 	switch declared.Key {
 	case keyTheme:
-		f.Appearance.Theme = getAppString(keyTheme)
+		f.Appearance.Theme = declaration.getString(keyTheme)
 	case keyMode:
-		f.Appearance.Mode = getAppString(keyMode)
+		f.Appearance.Mode = declaration.getString(keyMode)
 	case keyInterfaceScale:
-		f.Appearance.InterfaceScale = getAppNumber(keyInterfaceScale)
+		f.Appearance.InterfaceScale = declaration.getNumber(keyInterfaceScale)
 	case keyTextScale:
-		f.Appearance.TextScale = getAppNumber(keyTextScale)
+		f.Appearance.TextScale = declaration.getNumber(keyTextScale)
 	case keySyncNaming:
-		f.Titles = DefaultTitles()
+		f.Titles = declaration.createTitles()
 	case keyProfile:
-		f.Performance.Profile = getAppString(keyProfile)
+		f.Performance.Profile = declaration.getString(keyProfile)
 	case keyDevice:
-		f.Compute.Device = getAppString(keyDevice)
+		f.Texts.set(keyDevice, declaration.getString(keyDevice))
 	default:
-		f.Sections.reset(declared.Key)
-		f.Search.reset(declared.Key)
+		f.Sections.reset(declared.Key, declaration.getDefault(declared.Key))
+		f.Search.reset(declared.Key, declaration.getNumber(declared.Key))
 	}
 }
 

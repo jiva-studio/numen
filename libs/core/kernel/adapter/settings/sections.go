@@ -9,6 +9,7 @@ import (
 	"time"
 
 	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 // Sections are the sections of the shell whose settings the declaration lists one by one, editor and history: the
@@ -25,25 +26,24 @@ const (
 
 func getListedSections() []string { return []string{editorSection, historySection} }
 
-// DefaultSections returns the listed sections with the defaults the declaration of the shell gives.
-func DefaultSections() Sections {
+func (d *AppDeclaration) createSections() Sections {
 	s := Sections{}
 	for _, section := range getListedSections() {
 		s[section] = map[string]any{}
 	}
-	for _, declared := range readAppDeclaration() {
+	for _, declared := range d.manifest.Settings {
 		section, name, _ := strings.Cut(declared.Key, ".")
 		if values, isListed := s[section]; isListed {
-			values[name] = declared.Default
+			values[name] = manifest.CloneSettingValue(declared.Default)
 		}
 	}
 	return s
 }
 
-func (s *Sections) reset(key string) {
+func (s *Sections) reset(key string, value any) {
 	section, name, _ := strings.Cut(key, ".")
 	if slices.Contains(getListedSections(), section) {
-		s.getSection(section)[name] = getAppDefault(key)
+		s.getSection(section)[name] = value
 	}
 }
 
@@ -67,20 +67,20 @@ func (s *Sections) getSection(section string) map[string]any {
 
 // GetHistoryLimits converts the megabytes, days and seconds of the history section; a value the section lacks is
 // the default of the declaration.
-func (s *Sections) GetHistoryLimits() historydomain.Limits {
+func (f *File) GetHistoryLimits() historydomain.Limits {
 	return historydomain.Limits{
-		Size:           int64(s.getHistoryNumber("size") * megabyte),
-		Age:            time.Duration(s.getHistoryNumber("days") * float64(day)),
-		MergeWindow:    time.Duration(s.getHistoryNumber("mergeSeconds") * float64(time.Second)),
-		MaxContentSize: int64(s.getHistoryNumber("maxNoteSize") * megabyte),
+		Size:           int64(f.getHistoryNumber("size") * megabyte),
+		Age:            time.Duration(f.getHistoryNumber("days") * float64(day)),
+		MergeWindow:    time.Duration(f.getHistoryNumber("mergeSeconds") * float64(time.Second)),
+		MaxContentSize: int64(f.getHistoryNumber("maxNoteSize") * megabyte),
 	}
 }
 
-func (s *Sections) getHistoryNumber(name string) float64 {
-	if number, isNumber := (*s)[historySection][name].(float64); isNumber {
+func (f *File) getHistoryNumber(name string) float64 {
+	if number, isNumber := f.Sections[historySection][name].(float64); isNumber {
 		return number
 	}
-	return getAppNumber(historySection + "." + name)
+	return f.getDeclaration().getNumber(historySection + "." + name)
 }
 
 // appValue writes the object of the owner app: the fixed sections in the order of appObject, then the listed

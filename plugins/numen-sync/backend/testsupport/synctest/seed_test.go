@@ -40,7 +40,7 @@ func TestSubscribe_LetsTheAccountPushAFileThatTheOtherComputerReceives(t *testin
 	clock := synctest.NewClock(synctest.GetNow())
 	words := synctest.NewWords(t)
 	first := synctest.NewUnsubscribedComputer(t, server, clock, string(synctest.FirstVault), words)
-	second := synctest.NewSecondComputer(t, server, clock, string(synctest.SecondVault), words)
+	second := synctest.NewSecondComputer(t, server, clock, string(synctest.SecondVault), words, first)
 	first.Subscribe(t, stack, "prod_basic")
 	first.Connect(t, synctest.FirstVault)
 	first.WriteNote(synctest.FirstVault, "Papers/Report.md", "the text of a report")

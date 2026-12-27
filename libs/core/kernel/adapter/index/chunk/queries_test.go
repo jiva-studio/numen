@@ -296,6 +296,7 @@ func TestWhatIsBelowAPathIsTheFileOrEverythingTheFolderContains(t *testing.T) {
 	source{path: "physics/heat/Heat.md", kind: "note", size: 41}.save(t, db)
 	source{path: "physics/A Book.epub", kind: "file", size: 42}.save(t, db)
 	source{path: "physics-old/Stray.md", kind: "note", size: 43}.save(t, db)
+	source{path: "physics/Entropy.md.bak.md", kind: "note", size: 45}.save(t, db)
 	source{vault: vaultB, path: "physics/Other.md", kind: "note", size: 44}.save(t, db)
 	queries := queriesOf(db)
 
@@ -303,7 +304,7 @@ func TestWhatIsBelowAPathIsTheFileOrEverythingTheFolderContains(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"physics/A Book.epub", "physics/Entropy.md", "physics/heat/Heat.md"}
+	want := []string{"physics/A Book.epub", "physics/Entropy.md", "physics/Entropy.md.bak.md", "physics/heat/Heat.md"}
 	if !slices.Equal(getPaths(folder), want) {
 		t.Fatalf("the folder holds %v, want %v", getPaths(folder), want)
 	}
@@ -368,25 +369,26 @@ func TestASearchByWordsAnswersWithWhereEachHitExists(t *testing.T) {
 	t.Parallel()
 	db := searchFixture(t)
 
-	got, err := db.Chunks().Search().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "stripes", Kinds: []domain.SourceKind{domain.KindFile}, Limit: 10})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 {
-		t.Fatalf("got %d hits, want the one small chunk", len(got))
-	}
-	for _, p := range got {
+	// Each of the two is answered by a statement of its own.
+	for name, kinds := range map[string][]domain.SourceKind{"every kind": nil, "one kind": {domain.KindFile}} {
+		got, err := db.Chunks().Search().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "stripes", Kinds: kinds, Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 {
+			t.Fatalf("%s: got %d hits, want the one small chunk", name, len(got))
+		}
+		p := got[0]
 		if p.Path != "lib/zebra.epub" || p.Kind != domain.KindFile || p.VersionID != "ocr" ||
 			p.FileHash != "h-zebra" || p.Start != 100 || p.Length != 100 || p.PlaceLabel != "chapter 4" {
-			t.Errorf("a hit is %+v, want the large chunk of the book at 100 for 100 in chapter 4", p)
+			t.Errorf("%s: a hit is %+v, want the large chunk of the book at 100 for 100 in chapter 4", name, p)
 		}
-		row, err := chunk.ParseRow(p.ChunkID)
-		if err != nil || row <= 0 {
-			t.Errorf("a hit is named %q: %d, %v", p.ChunkID, row, err)
+		if row, err := chunk.ParseRow(p.ChunkID); err != nil || row <= 0 {
+			t.Errorf("%s: a hit is named %q: %d, %v", name, p.ChunkID, row, err)
 		}
-	}
-	if got[0].MatchOffset != 50 {
-		t.Errorf("the hit begins at %d inside the passage, want the small chunk's 50", got[0].MatchOffset)
+		if p.MatchOffset != 50 {
+			t.Errorf("%s: the hit begins at %d inside the passage, want the small chunk's 50", name, p.MatchOffset)
+		}
 	}
 }
 

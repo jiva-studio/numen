@@ -44,7 +44,7 @@ func hasHeadOf(t *testing.T, c *synctest.Computer, text string) func() bool {
 		if len(heads) != 1 {
 			return false
 		}
-		plain, isFound := c.FindBlob(t, c.GetVaultKey(t, source), heads[0].GetRevision())
+		plain, isFound := c.FindBlob(t, c.GetKeyOf(t, source, heads[0].GetRevision()), heads[0].GetRevision())
 		return isFound && string(plain) == text
 	}
 }

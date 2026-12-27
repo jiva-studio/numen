@@ -1,7 +1,7 @@
-/** The sheets of the settings of the phone that ask before they act, each opened by its row. */
+/** The sheets of the settings of the phone, each opened by its row. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { getCanvas, SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
+import { chooseInSheet, getCanvas, SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
 
 const meta: Meta<SettingsKnobs> = { title: 'Screens/Phone/Settings/Sheets', ...SETTINGS_STORY }
 export default meta
@@ -47,4 +47,18 @@ export const PlexReferences: Story = {
 export const AgentTemperature: Story = {
   args: { start: ['agent'] },
   play: ({ canvasElement }) => openSheet(canvasElement, /Temperature/, /^0.7/),
+}
+
+/** A tap on Dark mode opens its sheet; a choice applies and closes it. */
+export const AppearanceDarkMode: Story = {
+  args: { start: ['appearance'] },
+  play: async ({ canvasElement }) => {
+    const canvas = getCanvas(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /Dark mode/ }))
+    await chooseInSheet('On')
+    await waitFor(() => expect(canvas.getByRole('button', { name: /Dark mode/ })).toHaveTextContent('On'))
+    await userEvent.click(canvas.getByRole('button', { name: /Dark mode/ }))
+    await chooseInSheet('Off')
+    await waitFor(() => expect(canvas.getByRole('button', { name: /Dark mode/ })).toHaveTextContent('Off'))
+  },
 }

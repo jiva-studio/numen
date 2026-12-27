@@ -13,8 +13,8 @@ func TestTheHistoryKeepsTheDefaultLimitsOfTheDeclaration(t *testing.T) {
 	t.Parallel()
 	want := historydomain.Limits{Size: 500 << 20, MergeWindow: 10 * time.Second, MaxContentSize: 1 << 20}
 
-	file := settings.DefaultFile()
-	if got := file.Sections.GetHistoryLimits(); got != want {
+	file := settings.NewAppDeclaration().CreateDefaultFile()
+	if got := file.GetHistoryLimits(); got != want {
 		t.Errorf("the default limits are %+v, want %+v", got, want)
 	}
 }
@@ -27,7 +27,7 @@ func TestTheHistoryKeepsTheLimitsTheFileSets(t *testing.T) {
 	}
 	want := historydomain.Limits{Size: 200 << 20, Age: 30 * 24 * time.Hour, MergeWindow: time.Minute, MaxContentSize: 4 << 20}
 
-	if got := cfg.Sections.GetHistoryLimits(); got != want {
+	if got := cfg.GetHistoryLimits(); got != want {
 		t.Errorf("the limits are %+v, want %+v", got, want)
 	}
 }
@@ -40,7 +40,7 @@ func TestAHistoryLimitOutsideItsBoundsKeepsTheDefault(t *testing.T) {
 	}
 	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
 
-	got := cfg.Sections.GetHistoryLimits()
+	got := cfg.GetHistoryLimits()
 	if got.Age != 0 || got.MaxContentSize != 4<<20 {
 		t.Errorf("the limits are %+v, want no age and notes up to 4 MB", got)
 	}

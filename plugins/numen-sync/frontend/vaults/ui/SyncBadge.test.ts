@@ -59,9 +59,9 @@ describe('SyncBadge', () => {
     )
   })
 
-  it('renders nothing when hidden', () => {
+  it('renders nothing while no vault syncs', () => {
     const wrapper = mount(SyncBadge, {
-      props: { phase: 'hidden' },
+      props: { phase: 'none' },
     })
 
     expect(wrapper.find('.sync-badge').exists()).toBe(false)

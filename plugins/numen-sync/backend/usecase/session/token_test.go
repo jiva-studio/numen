@@ -16,6 +16,7 @@ import (
 	accountadapter "github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/account"
 	serveradapter "github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/server"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/signin"
 )
 
@@ -44,7 +45,7 @@ func newTokenKeep(t *testing.T, hasIdentity bool) (*signin.SignIn, *synctest.Ser
 		Jitter:   synctest.NewJitter(1),
 		Report:   func(context.Context, error) {},
 	}
-	keep, signIn := signIns.NewKeep()
+	keep, signIn, _ := signIns.NewChoosingKeep(contact.New(), chosenSync{})
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- keep.Execute(ctx) }()

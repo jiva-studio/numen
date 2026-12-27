@@ -1,6 +1,8 @@
 package container
 
 import (
+	"errors"
+
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
@@ -31,6 +33,14 @@ func (c Config) WithAppliedSettings(exec *PluginExecution, prefs *PluginPreferen
 	return c
 }
 
+// LogSettingNotices writes the notices of the applied settings to the log beside the index.
+func LogSettingNotices(c Config, res *Resources, notices []string) {
+	record := NewErrorLog(c, res, "Read settings")
+	for _, notice := range notices {
+		record(errors.New(notice))
+	}
+}
+
 // OpenStopFollowingSettings returns the use case that ends the delivery of setting changes to the plugin host of prefs.
 func OpenStopFollowingSettings(prefs *PluginPreferences, res *Resources) *settingsusecase.StopFollowingSettings {
 	return settingsusecase.NewStopFollowingSettings(&res.subscriptions.Hosts, &prefs.settingsHost)
@@ -57,12 +67,12 @@ func notifyPlugins(c settingswiring.Parts, prefs *PluginPreferences) *settingsus
 
 // NewCheckInterfaceScale returns the use case that refuses a scale outside the interface scale bounds.
 func NewCheckInterfaceScale() *settingsusecase.CheckScale {
-	return settingsusecase.NewCheckScale(settingsadapter.GetInterfaceScaleBounds())
+	return settingsusecase.NewCheckScale(settingsadapter.NewAppDeclaration().GetInterfaceScaleBounds())
 }
 
 // NewCheckTextScale returns the use case that refuses a scale outside the text scale bounds.
 func NewCheckTextScale() *settingsusecase.CheckScale {
-	return settingsusecase.NewCheckScale(settingsadapter.GetTextScaleBounds())
+	return settingsusecase.NewCheckScale(settingsadapter.NewAppDeclaration().GetTextScaleBounds())
 }
 
 func (c Config) openThemes(settingsDeps settingswiring.Parts, tasks *run.Tasks) *theme.Service {

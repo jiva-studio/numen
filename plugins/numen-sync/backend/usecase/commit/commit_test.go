@@ -41,7 +41,7 @@ func newSetupOnPlan(t *testing.T, plan string) *setup {
 	server := synctest.NewServer(t, clock)
 	c := synctest.NewFirstComputerOnPlan(t, server, clock, "Test", synctest.NewWords(t), plan)
 	c.Connect(t, "Test")
-	return &setup{c: c, server: server, vault: transfer.Vault{ID: c.GetRemoteID(t, "Test"), Key: c.GetVaultKey(t, "Test")}}
+	return &setup{c: c, server: server, vault: c.GetVault(t, "Test")}
 }
 
 func (s *setup) run(t *testing.T, files ...transfer.File) []ports.CommitOutcome {

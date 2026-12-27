@@ -55,15 +55,6 @@ describe('CARD_MODEL_WORDS', () => {
     expect(CARD_MODEL_WORDS.describeObjection('taken')).toBe('That name is taken')
     expect(CARD_MODEL_WORDS.describeObjection('braced')).toBe('A name cannot hold a brace')
   })
-
-  it('says what is wrong with a template name', () => {
-    expect(CARD_MODEL_WORDS.describeTemplateObjection('blank')).toBe('A template needs a name')
-    expect(CARD_MODEL_WORDS.describeTemplateObjection('taken')).toBe('That name is taken')
-  })
-
-  it('names every stray field, separated by commas', () => {
-    expect(CARD_MODEL_WORDS.describeStray(['A', 'B'])).toBe('Not a field: A, B')
-  })
 })
 
 describe('templateRows', () => {

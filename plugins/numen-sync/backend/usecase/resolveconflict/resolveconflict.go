@@ -108,7 +108,7 @@ func isChanged(now, then domain.FileStat) bool {
 
 func findCopy(ctx context.Context, files ports.Files, filePath string, day time.Time, hash string) (string, bool, error) {
 	for number := 1; number <= maxCopyNumber; number++ {
-		name, ok := note.GetConflictCopyPath(filePath, day, number)
+		name, ok := domain.GetConflictCopyPath(filePath, day, number)
 		if !ok {
 			return "", false, errNoRoom
 		}

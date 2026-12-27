@@ -18,20 +18,17 @@ const createVault = (patch: Partial<Vault> = {}): Vault => ({
   ...patch,
 })
 
-const getRow = (
-  vault: Vault,
-  now: Date,
-  isReachable: boolean,
-  cloud: readonly RemoteVault[],
-): VaultRow => {
-  const [row] = getVaultRows([vault], now, isReachable, cloud)
+const PAUSED_DELETIONS = { id: 'p1', direction: 'apply', count: 3, tracked: 10 } as const
+
+const getRow = (vault: Vault, now: Date, cloud: readonly RemoteVault[]): VaultRow => {
+  const [row] = getVaultRows([vault], now, cloud)
   if (row === undefined) throw new Error(`no row for the vault ${vault.name}`)
   return row
 }
 
 describe('the row of a synced vault', () => {
   it('says a quiet vault is ok and adds its size in the cloud', () => {
-    const row = getRow(createVault(), NOW, true, [
+    const row = getRow(createVault(), NOW, [
       { remoteId: 'aa11', name: 'Notes', isConnected: true, sizeBytes: 3_670_016 },
     ])
     expect(row).toMatchObject({ kind: 'ok', tone: 'ok', status: '', isTransferring: false })
@@ -39,35 +36,70 @@ describe('the row of a synced vault', () => {
   })
 
   it('gives a vault the catalog has not listed yet the size its own files take in the cloud', () => {
-    const row = getRow(createVault({ totalBytes: 16_384 }), NOW, true, [])
+    const row = getRow(createVault({ totalBytes: 16_384 }), NOW, [])
     expect(row.facts).toStrictEqual(['16 KB in the cloud'])
   })
 
   it('asks the person to resolve paused deletions', () => {
-    const row = getRow(
-      createVault({ pausedDeletions: { id: 'p1', direction: 'apply', count: 3, tracked: 10 } }),
-      NOW,
-      true,
-      [],
-    )
+    const row = getRow(createVault({ phase: 'paused', pausedDeletions: PAUSED_DELETIONS }), NOW, [])
     expect(row).toMatchObject({ kind: 'syncing', status: 'Paused', canResolve: true })
     expect(row.qualifier).toBe('3 of 10 files were removed on another device')
   })
 
   it('flags conflicts as a problem', () => {
-    const row = getRow(createVault({ conflictCount: 2 }), NOW, true, [])
+    const row = getRow(createVault({ phase: 'conflict', conflictCount: 2 }), NOW, [])
     expect(row).toMatchObject({ kind: 'conflict', tone: 'alarm', status: 'Needs attention' })
     expect(row.qualifier).toBe('2 files changed on two devices')
   })
 
-  it('shows the progress of a vault that syncs now and none when the server is away', () => {
-    const syncing = createVault({ syncing: true, syncedBytes: 50, totalBytes: 100 })
-    expect(getRow(syncing, NOW, true, [])).toMatchObject({
+  it('shows the progress of a vault that syncs now', () => {
+    const syncing = createVault({ phase: 'syncing', syncedBytes: 50, totalBytes: 100 })
+    expect(getRow(syncing, NOW, [])).toMatchObject({
       kind: 'syncing',
+      status: 'Syncing',
       isTransferring: true,
       progress: 0.5,
     })
-    expect(getRow(syncing, NOW, false, [])).toMatchObject({ kind: 'ok', progress: null })
+  })
+
+  it.each([
+    ['notSyncing', 'Not syncing', 'off'],
+    ['waiting', 'Connecting…', 'off'],
+    ['updatingKey', 'Updating Sync key', 'syncing'],
+  ] as const)(
+    'names the phase %s "%s" and still says when the vault synced',
+    (phase, status, kind) => {
+      const vault = createVault({ phase, lastSyncedAt: '2026-11-23T11:55:00Z' })
+
+      expect(getRow(vault, NOW, [])).toMatchObject({
+        status,
+        kind,
+        tone: 'warning',
+        qualifier: 'Last sync 5 minutes ago',
+        isTransferring: false,
+      })
+    },
+  )
+
+  it('names the key only on the vault that waits for it', () => {
+    const rows = getVaultRows(
+      [createVault({ phase: 'updatingKey' }), createVault({ id: 'v2', name: 'Recipes' })],
+      NOW,
+      [],
+    )
+
+    expect(rows.map((row) => row.status)).toStrictEqual(['Updating Sync key', ''])
+  })
+
+  it('still takes the answer for paused deletions while the server is away', () => {
+    const vault = createVault({ phase: 'waiting', pausedDeletions: PAUSED_DELETIONS })
+
+    expect(getRow(vault, NOW, [])).toMatchObject({
+      status: 'Connecting…',
+      qualifier: '3 of 10 files were removed on another device',
+      canResolve: true,
+      pauseId: 'p1',
+    })
   })
 })
 

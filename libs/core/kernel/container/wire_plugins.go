@@ -90,6 +90,11 @@ type pluginConfiguration struct {
 	settingsusecase.PluginSettings
 }
 
+type checkedPlugins struct {
+	settingDeclarations
+	otherTargets
+}
+
 // PluginWatch is what ends and keeps the plugins, reports their dependencies and names the content types they give.
 type PluginWatch struct {
 	pluginLifecycle
@@ -192,7 +197,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	enabled := settingevents.NewEnabledPlugins()
 	prefs := &PluginPreferences{
 		configuration: pluginConfiguration{
-			pluginSettingDeclarer: management.Registry,
+			pluginSettingDeclarer: checkedPlugins{settingDeclarations: management.Registry, otherTargets: management.Discovery},
 			configRefresher:       management.Config,
 			PluginConfig:          management.Settings,
 			PluginSettings:        management.Settings,

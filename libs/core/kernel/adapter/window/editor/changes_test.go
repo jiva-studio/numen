@@ -2,7 +2,6 @@ package editor_test
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,7 +16,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
@@ -280,21 +278,6 @@ func (o *order) getAll() []string {
 
 func openWindow(t *testing.T, hold *held, notes map[string]string) *going {
 	t.Helper()
-	return opening(t, hold, notes, true)
-}
-
-func writeNamingSettings(t *testing.T, registry string, sync naming.FollowTitle) {
-	t.Helper()
-	body := fmt.Sprintf(`{"app":{"naming":{"syncTitleAndFilename":%v}}}`, bool(sync))
-	if err := os.WriteFile(
-		filepath.Join(filepath.Dir(registry), "numen.json"), []byte(body), 0o644,
-	); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func opening(t *testing.T, hold *held, notes map[string]string, sync naming.FollowTitle) *going {
-	t.Helper()
 
 	root := t.TempDir()
 	for name, body := range notes {
@@ -317,7 +300,6 @@ func opening(t *testing.T, hold *held, notes map[string]string, sync naming.Foll
 			PluginCachePath: filepath.Join(t.TempDir(), "plugins"),
 		},
 	})
-	writeNamingSettings(t, cfg.RegistryPath, sync)
 	ensure, err := cfg.OpenEnsureRegistered(cfg.Resources)
 	if err != nil {
 		t.Fatal(err)

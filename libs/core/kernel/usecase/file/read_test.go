@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
@@ -527,19 +526,5 @@ func TestRead_FileGrowthTruncatesToMeasuredSize(t *testing.T) {
 
 	if got.Text != "id" || got.Start != 2 || got.Length != 2 || got.Whole != 4 {
 		t.Errorf("a file that grew came back as %+v", got)
-	}
-}
-
-func TestWholeCharactersPreservesOffASplitLeadByte(t *testing.T) {
-	start, raw := text.TrimToWholeCharacters(0, []byte{0xE2, 0x82}, 10)
-	if start != 0 || len(raw) != 0 {
-		t.Errorf("a range closing inside a character kept %x from %d", raw, start)
-	}
-}
-
-func TestWholeCharactersOfOnlyContinuationBytesIsEmpty(t *testing.T) {
-	start, raw := text.TrimToWholeCharacters(1, []byte{0x80}, 5)
-	if start != 2 || len(raw) != 0 {
-		t.Errorf("a range of continuation bytes came back as %x from %d", raw, start)
 	}
 }

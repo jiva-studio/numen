@@ -9,7 +9,10 @@ const messageId = 'ad202bda-c58c-4fbb-b70f-0612fdcfeb93'
 const otherId = 'bb57d76e-490f-47c1-8c05-d218d94aa086'
 const address = `numen://chat/${chatId}`
 
-function createLinks(read: (target: ChatTarget) => Promise<Result<undefined, string>>) {
+function createLinks(
+  read: (target: ChatTarget) => Promise<Result<undefined, string>>,
+  canLeave = true,
+) {
   const { stack } = useNavigationStack()
   const files: string[] = []
   const opened: string[] = []
@@ -17,7 +20,7 @@ function createLinks(read: (target: ChatTarget) => Promise<Result<undefined, str
   const links = createChatLinkOpener({
     stack,
     read,
-    leaveNote: () => Promise.resolve(true),
+    leaveNote: () => Promise.resolve(canLeave),
     getScreen: () => undefined,
     onOpen: (id) => opened.push(id),
     onError: (message) => errors.push(message),
@@ -65,6 +68,17 @@ describe('chat links', () => {
     expect(errors).toEqual([CHAT_WORDS.chatUnavailable, CHAT_WORDS.chatUnavailable])
     expect(stack.top.value).toBeNull()
     expect(files).toEqual([])
+  })
+
+  it('opens no chat over a note that cannot be left', async () => {
+    const { links, stack, opened } = createLinks(() => Promise.resolve(asValue(undefined)), false)
+    const note = { kind: 'note', path: 'Draft.md' } as const
+    stack.push(note)
+
+    await links.open({ kind: 'chat', chatId })
+
+    expect(opened).toEqual([])
+    expect(stack.top.value).toStrictEqual(note)
   })
 
   it('ignores a late response after a different link was selected', async () => {

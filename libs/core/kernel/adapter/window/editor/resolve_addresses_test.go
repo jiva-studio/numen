@@ -3,7 +3,6 @@ package editor_test
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -35,22 +34,31 @@ func TestResolveAddresses_ReturnsTargetNote(t *testing.T) {
 	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"physics/Entropy.md": "---\ntitle: Entropy\nid: " + identified + "\n---\n\nheat\n",
-		"Note.md":            "---\ntitle: Note\n---\n\nprose\n",
+		"heat/Order.md":      "# Order\n",
+		"art/Order.md":       "# Order\n",
+		"heat/Note.md":       "---\ntitle: Note\n---\n\nprose\n",
+		"heat/steam/Low.md":  "# Low\n",
+		"heat/Work.md":       "# Work\n",
+		"art/Work.md":        "# Work\n",
 	})
 
 	answer, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
-		From:      "Note.md",
-		Addresses: []string{"name://Entropy", "note://" + identified, "name://Nowhere"},
+		From:      "heat/Note.md",
+		Addresses: []string{"name://Entropy", "note://" + identified, "name://Order", "name://Nowhere"},
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	landed := getResolvedAddresses(t, answer.Msg)
-	for _, content := range []string{"name://Entropy", "note://" + identified} {
+	for content, want := range map[string]string{
+		"name://Entropy":       "physics/Entropy.md",
+		"note://" + identified: "physics/Entropy.md",
+		"name://Order":         "heat/Order.md",
+	} {
 		one := landed[content]
-		if one.GetPath() != "physics/Entropy.md" {
-			t.Errorf("%q lands at %q", content, one.GetPath())
+		if one.GetPath() != want {
+			t.Errorf("%q lands at %q, want %q", content, one.GetPath(), want)
 		}
 		if one.GetVaultId() == "" || one.GetIsCrossed() {
 			t.Errorf("%q lands in vault %q, crossed %v", content, one.GetVaultId(), one.GetIsCrossed())
@@ -62,133 +70,40 @@ func TestResolveAddresses_ReturnsTargetNote(t *testing.T) {
 	if one, found := landed["name://Nowhere"]; found {
 		t.Errorf("a name no note answers to lands at %q", one.GetPath())
 	}
-}
 
-func TestResolveAddressesFindsTheWikilinksOfAText(t *testing.T) {
-	t.Parallel()
-	client, _ := openVault(t, map[string]string{
-		"physics/Entropy.md": "---\ntitle: Entropy\n---\n\nheat\n",
-	})
-
-	answer, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
-		Text: "See [[Entropy]] and [[Nowhere|elsewhere]].\nAgain [[Entropy#Heat]] and [[Entropy]], not `[[]]` or `[[Code]]`.\n```\n[[Fenced]]\n```",
+	// The note is in a folder below one of the two, so the name alone decides.
+	below, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
+		From: "heat/steam/Low.md", Text: "See [[Work|the heap]].",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	type link struct{ raw, address, text string }
-	var got []link
-	for _, one := range answer.Msg.GetLinks() {
-		got = append(got, link{one.GetRaw(), one.GetAddress(), one.GetText()})
+	links := below.Msg.GetLinks()
+	if len(links) != 1 || links[0].GetRaw() != "[[Work|the heap]]" || links[0].GetAddress() != "name://Work" || links[0].GetText() != "the heap" {
+		t.Errorf("the links of the text are %v", links)
 	}
-	want := []link{
-		{"[[Entropy]]", "name://Entropy", "Entropy"},
-		{"[[Nowhere|elsewhere]]", "name://Nowhere", "elsewhere"},
-		{"[[Entropy#Heat]]", "name://Entropy", "Entropy#Heat"},
+	if one := getResolvedAddresses(t, below.Msg)["name://Work"]; one.GetPath() != "heat/Work.md" || !one.GetIsAmbiguous() {
+		t.Errorf("the name of two notes lands at %q, ambiguous %v", one.GetPath(), one.GetIsAmbiguous())
 	}
-	if !slices.Equal(got, want) {
-		t.Errorf("found %q, want %q", got, want)
-	}
-	landed := getResolvedAddresses(t, answer.Msg)
-	if got := landed["name://Entropy"].GetPath(); got != "physics/Entropy.md" {
-		t.Errorf("the link reaches %q", got)
-	}
-	if one, isFound := landed["name://Nowhere"]; isFound {
-		t.Errorf("a name no note answers to lands at %q", one.GetPath())
-	}
-}
 
-func TestANameReachesTheNoteAdjacentTheOneItIsSavedIn(t *testing.T) {
-	t.Parallel()
-	client, _ := openVault(t, map[string]string{
-		"heat/Entropy.md":  "---\ntitle: Entropy\n---\n\nheat\n",
-		"heat/Note.md":     "---\ntitle: Note\n---\n\nprose\n",
-		"order/Entropy.md": "---\ntitle: Entropy\n---\n\norder\n",
-		"order/Note.md":    "---\ntitle: Note\n---\n\nprose\n",
-	})
-
-	for from, want := range map[string]string{
-		"heat/Note.md":  "heat/Entropy.md",
-		"order/Note.md": "order/Entropy.md",
-	} {
-		answer, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
-			From: from, Addresses: []string{"name://Entropy"},
-		}))
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if got := getResolvedAddresses(t, answer.Msg)["name://Entropy"].GetPath(); got != want {
-			t.Errorf("written in %s it reaches %q, want %q", from, got, want)
-		}
-	}
-}
-
-func TestANameSeveralNotesAnswerToIsReported(t *testing.T) {
-	t.Parallel()
-	client, _ := openVault(t, map[string]string{
-		"heat/Entropy.md":    "---\ntitle: Entropy\n---\n\nheat\n",
-		"order/Entropy.md":   "---\ntitle: Entropy\n---\n\norder\n",
-		"heat/steam/Note.md": "---\ntitle: Note\n---\n\nprose\n",
-	})
-
-	answer, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
-		From: "heat/steam/Note.md", Addresses: []string{"name://Entropy"},
-	}))
+	loose, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{Addresses: []string{"name://Entropy"}}))
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	one := getResolvedAddresses(t, answer.Msg)["name://Entropy"]
-	if one.GetPath() != "heat/Entropy.md" {
-		t.Errorf("it reaches %q, want the nearest in the tree", one.GetPath())
-	}
-	if !one.GetIsAmbiguous() {
-		t.Error("a name two notes answer to is not called ambiguous")
+	if got := getResolvedAddresses(t, loose.Msg)["name://Entropy"].GetPath(); got != "physics/Entropy.md" {
+		t.Errorf("a name written in no note lands at %q", got)
 	}
 }
 
-func TestANameSavedInNoNoteReachesTheNoteItNames(t *testing.T) {
+func TestResolveAddressesRejectsAVaultTheWindowDoesNotShow(t *testing.T) {
 	t.Parallel()
-	const lecture = "Seminar 1.2–1.3 — Lisbon, 9 July 1973"
-	client, _ := openVault(t, map[string]string{
-		"notes/" + lecture + ".md": "---\ntitle: " + lecture + "\n---\n\nprose\n",
-	})
+	client, _ := openVault(t, map[string]string{"Entropy.md": "heat\n"})
 
-	answer, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
-		From: "", Addresses: []string{"name://" + lecture},
+	_, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
+		VaultId: "elsewhere", Text: "[[Entropy]]",
 	}))
-	if err != nil {
-		t.Fatal(err)
-	}
 
-	one := getResolvedAddresses(t, answer.Msg)["name://"+lecture]
-	if one.GetPath() != "notes/"+lecture+".md" {
-		t.Errorf("it reaches %q", one.GetPath())
-	}
-	if one.GetIsAmbiguous() {
-		t.Error("one note answers to that name and it was called ambiguous")
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("got %v, want invalid argument", err)
 	}
 }
-
-func TestResolveAddresses_DeduplicatesAddresses(t *testing.T) {
-	t.Parallel()
-	client, _ := openVault(t, map[string]string{
-		"Entropy.md": "---\ntitle: Entropy\n---\n\nheat\n",
-	})
-
-	answer, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
-		Addresses: []string{"name://Entropy", "name://Entropy"},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got := answer.Msg.GetResolvedAddresses(); len(got) != 1 {
-		t.Fatalf("reached = %+v, want the one address asked about", got)
-	}
-}
-
-// The window creates a note from the request: a name, and the one link that
-// places it relative to the originating note.

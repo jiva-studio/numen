@@ -1,4 +1,4 @@
-package indexing
+package indexing_test
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfake"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/libraryfake"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 )
 
@@ -21,7 +21,7 @@ const bookReader = "test.books"
 // stand-in reads has a version of bookReader, made from the bytes it holds now;
 // a test puts any other version with put.
 type libraryTexts struct {
-	shelves indexfake.Vaults
+	shelves libraryfake.Vaults
 
 	mu      sync.Mutex
 	extra   map[string][]placedVersion
@@ -35,7 +35,7 @@ type placedVersion struct {
 	parts   []domain.TextSegment
 }
 
-func newLibraryTexts(shelves indexfake.Vaults) *libraryTexts {
+func newLibraryTexts(shelves libraryfake.Vaults) *libraryTexts {
 	return &libraryTexts{shelves: shelves, extra: map[string][]placedVersion{}, books: map[string]placedVersion{}, outside: map[string]bool{}}
 }
 
@@ -89,7 +89,7 @@ func (t libraryVaultTexts) findLiveVersion(ctx context.Context, path, contentHas
 	if !ok || domain.HashContent(file.Raw) != contentHash {
 		return placedVersion{}, text.ErrNoText
 	}
-	parts, err := indexfake.ReadBookSegments(file.Raw)
+	parts, err := libraryfake.ReadBookSegments(file.Raw)
 	if err != nil {
 		return placedVersion{}, text.ErrNoText
 	}

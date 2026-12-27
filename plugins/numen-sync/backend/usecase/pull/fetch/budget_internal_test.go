@@ -30,7 +30,7 @@ func (s *server) fetch(_ context.Context, head note.Head) (transfer.Body, error)
 	if s.gate != nil {
 		<-s.gate
 	}
-	return func(context.Context, *domain.FileStat) error { return nil }, nil
+	return func(context.Context, string, *domain.FileStat) error { return nil }, nil
 }
 
 func (s *server) count() int {

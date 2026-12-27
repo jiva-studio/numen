@@ -54,7 +54,7 @@ func CreateSettings(c Parts) (settingsadapter.File, error) {
 func GetDeclarations(c Parts) settingsdomain.Declarations {
 	return func(owner string) ([]manifest.Setting, bool) {
 		if settingsdomain.IsAppOwner(owner) {
-			return settingsadapter.GetAppDeclaration(), true
+			return c.SettingsFiles.GetDeclaration().GetAppDeclaration(), true
 		}
 		return c.Declarations.GetPluginSettingDeclarations(owner)
 	}
@@ -62,7 +62,7 @@ func GetDeclarations(c Parts) settingsdomain.Declarations {
 
 func getRegistries(c Parts) settingsdomain.Registries {
 	themes := getThemeRegistry(c).GetNames()
-	return settingsadapter.AddDetectedRegistries(func(name string) ([]string, bool) {
+	detected := settingsadapter.AddDetectedRegistries(func(name string) ([]string, bool) {
 		if name == settingsdomain.RegistryConnections {
 			ids, err := CreateSettingsStore(c).ListConnectionIDs()
 			if err != nil {
@@ -73,6 +73,7 @@ func getRegistries(c Parts) settingsdomain.Registries {
 		}
 		return themes(name)
 	}, c.ConnectionTypes, c.Detection)
+	return settingsadapter.AddOtherTargetsRegistry(detected, func() []string { return c.Declarations.ListPluginsOfOtherTargets() })
 }
 
 func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {
@@ -84,7 +85,7 @@ func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {
 }
 
 func newListAppSettings(c Parts) *settingsusecase.ListAppSettings {
-	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, newCheckedReader(CreateSettingsStore(c)), getDefaultSettings, settingsadapter.AppDeclaration{}, getThemeRegistry(c))
+	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, newCheckedReader(CreateSettingsStore(c)), newDefaults(c), c.SettingsFiles.GetDeclaration(), getThemeRegistry(c))
 }
 
 func newCheckedReader(store *settingsadapter.Store) settingsusecase.CheckedReader {
@@ -107,8 +108,8 @@ func newUncheckedReader(store *settingsadapter.Store) settingsusecase.UncheckedR
 	}
 }
 
-func getDefaultSettings() settingsusecase.StoredSettings {
-	return settingsadapter.Defaults{}.GetDefaults()
+func newDefaults(c Parts) settingsusecase.Defaults {
+	return func() settingsusecase.StoredSettings { return c.SettingsFiles.GetDeclaration().GetDefaults() }
 }
 
 func FollowSetting(c Parts) naming.FollowSetting {
@@ -177,8 +178,9 @@ func CreateThemeService(c Parts, interfaceScale, textScale float64, say func(str
 	write := appearanceWriter(settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, OpenWriteSettings(c)).Execute)
 	warnings := themeWarnings(say)
 	sizes := themeusecase.NewScales(interfaceScale, textScale)
+	declaration := c.SettingsFiles.GetDeclaration()
 	return theme.NewService(
-		themeusecase.NewGetThemes(sources, read, warnings, sizes, themeusecase.Bounds(settingsadapter.GetInterfaceScaleBounds()), themeusecase.Bounds(settingsadapter.GetTextScaleBounds())),
+		themeusecase.NewGetThemes(sources, read, warnings, sizes, themeusecase.Bounds(declaration.GetInterfaceScaleBounds()), themeusecase.Bounds(declaration.GetTextScaleBounds())),
 		themeusecase.NewReadTheme(sources), themeusecase.NewWriteAppearance(sources, write, warnings, sizes),
 		themeusecase.NewWatchThemes(sources, files, 0, getPluginChangeSubscriber(c)),
 	), err
@@ -203,7 +205,7 @@ func getPluginChangeSubscriber(c Parts) themeusecase.PluginChangeSubscriber {
 
 func GetFeed(c Parts) *settingsusecase.PublishSettingChanges {
 	infos := cmp.Or[settingsusecase.PluginInfos](c.PluginInfos, none.PluginInfos{})
-	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, newCheckedReader(CreateSettingsStore(c)), getDefaultSettings, settingsadapter.AppDeclaration{}, infos)
+	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, newCheckedReader(CreateSettingsStore(c)), newDefaults(c), c.SettingsFiles.GetDeclaration(), infos)
 	return settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
 		Broker: c.Feeds.File, Watcher: settingevents.FileWatcher{Hub: c.Watches.GetShared()}, Detected: c.Detection, Report: c.HandleError,
 		GetPath:     func() (string, error) { return GetSettingsFile(c) },
@@ -216,6 +218,8 @@ type SettingDeclarer interface {
 	// GetPluginSettingDeclarations returns the settings the manifest of the plugin declares, and
 	// false for a plugin the host does not know.
 	GetPluginSettingDeclarations(pluginID string) ([]manifest.Setting, bool)
+	// ListPluginsOfOtherTargets returns the ids of the installed plugins that do not run in this application.
+	ListPluginsOfOtherTargets() []string
 }
 
 func GetWhenConfig(settingsDeps Parts, plugins pluginmanifest.PluginLister) pluginport.WhenConfig {
@@ -230,5 +234,5 @@ func OpenGetSettings(s Parts) *settingsusecase.Get {
 	if s.PluginStates != nil {
 		listPlugins = s.PluginStates.GetPluginInfosAt
 	}
-	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, CreateSettingsStore(s).GetPath, listPlugins, newListAppSettings(s).Execute, settingsadapter.GetAppSettingGroups)
+	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, CreateSettingsStore(s).GetPath, listPlugins, newListAppSettings(s).Execute, s.SettingsFiles.GetDeclaration().GetAppSettingGroups)
 }

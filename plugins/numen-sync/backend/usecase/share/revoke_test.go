@@ -41,7 +41,7 @@ func newRevokeWorldAt(t *testing.T, boundaryAhead uint64) *revokeWorld {
 	if err := first.CreateShare(t.Context(), owned, folder); err != nil {
 		t.Fatal(err)
 	}
-	second := synctest.NewSecondComputer(t, server, clock, string(copied), words)
+	second := synctest.NewSecondComputer(t, server, clock, string(copied), words, first)
 	second.ConnectExisting(t, copied, first.Link(t, owned).RemoteVaultID)
 	roots, err := second.ShareDeps().Reader.Execute(t.Context(), copied)
 	if err != nil || len(roots) != 1 {

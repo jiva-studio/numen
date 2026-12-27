@@ -243,7 +243,7 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 
 	declarations := func(owner string) ([]manifest.Setting, bool) {
 		if owner == settingsdomain.AppOwner {
-			return settingsadapter.GetAppDeclaration(), true
+			return settingsadapter.NewAppDeclaration().GetAppDeclaration(), true
 		}
 		return nil, false
 	}
@@ -273,10 +273,10 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 		return file, nil
 	}
 	getDefaults := func() settingsusecase.StoredSettings {
-		return settingsadapter.Defaults{}.GetDefaults()
+		return settingsadapter.NewAppDeclaration().GetDefaults()
 	}
 	list := settingsusecase.NewListSettingValues(
-		settingsadapter.JSONCodec{}, readChecked, getDefaults, settingsadapter.AppDeclaration{}, none.PluginInfos{},
+		settingsadapter.JSONCodec{}, readChecked, getDefaults, settingsadapter.NewAppDeclaration(), none.PluginInfos{},
 	)
 	feed := settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
 		Broker: settingevents.New(), Watcher: settingevents.FileWatcher{Hub: hub.GetShared()}, GetPath: getPath,
@@ -291,7 +291,7 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 	writeAppearance := appearanceWriterFunc(settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, write).Execute)
 	warnings := themeWarningsFunc(say)
 	scales := themeusecase.NewScales(interfaceScale, textScale)
-	interfaceBounds, textBounds := settingsadapter.GetInterfaceScaleBounds(), settingsadapter.GetTextScaleBounds()
+	interfaceBounds, textBounds := settingsadapter.NewAppDeclaration().GetInterfaceScaleBounds(), settingsadapter.NewAppDeclaration().GetTextScaleBounds()
 	return theme.NewService(
 		themeusecase.NewGetThemes(sources, readAppearance, warnings, scales,
 			themeusecase.Bounds{Min: interfaceBounds.Min, Max: interfaceBounds.Max},

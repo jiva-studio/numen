@@ -62,17 +62,39 @@ const (
 	ModeExisting Mode = "existing"
 )
 
+// SyncPhase is the one state the sync of a vault, or of all the synced vaults of the device, is shown in.
+type SyncPhase string
+
+const (
+	// SyncPhaseNone is a vault this device does not sync, or a device that syncs none.
+	SyncPhaseNone SyncPhase = "none"
+	// SyncPhaseNotSyncing is a sync that an error stops.
+	SyncPhaseNotSyncing SyncPhase = "notSyncing"
+	// SyncPhaseWaiting is a sync server that does not answer.
+	SyncPhaseWaiting SyncPhase = "waiting"
+	// SyncPhaseUpdatingKey is a vault that holds its changes until it has its new key.
+	SyncPhaseUpdatingKey SyncPhase = "updatingKey"
+	// SyncPhasePaused is a vault whose removals wait for an answer.
+	SyncPhasePaused SyncPhase = "paused"
+	// SyncPhaseConflict is a vault with files changed on two devices, or whose state could not be read.
+	SyncPhaseConflict SyncPhase = "conflict"
+	// SyncPhaseSyncing is a vault whose files move.
+	SyncPhaseSyncing SyncPhase = "syncing"
+	// SyncPhaseSynced is a vault with nothing to do.
+	SyncPhaseSynced SyncPhase = "synced"
+)
+
 // Vault is a vault of this installation. Problem is why the state of the vault could not be read; empty when it was.
 type Vault struct {
 	ID              string           `json:"id"`
 	Name            string           `json:"name"`
 	Path            string           `json:"path"`
 	State           State            `json:"state"`
+	Phase           SyncPhase        `json:"phase"`
 	LastSyncedAt    string           `json:"lastSyncedAt"`
 	ConflictCount   int              `json:"conflictCount"`
 	PausedDeletions *PausedDeletions `json:"pausedDeletions"`
 	RemoteID        string           `json:"remoteId"`
-	Syncing         bool             `json:"syncing"`
 	SyncedBytes     uint64           `json:"syncedBytes"`
 	TotalBytes      uint64           `json:"totalBytes"`
 	PendingFiles    int              `json:"pendingFiles"`
@@ -128,30 +150,27 @@ type ConnectVaultResponse struct{}
 // GetStatusRequest asks how sync stands.
 type GetStatusRequest struct{}
 
-// StatusItem is a warning of sync.
-type StatusItem struct {
-	Key  string `json:"key"`
-	Text string `json:"text"`
-}
-
 // GetStatusResponse holds whether this device has an identity, whether the person chose Numen Sync on it, whether the server
-// answers and what warns. IsReachable is false while IsSyncChosen is false: the server is not asked then.
+// answers. IsReachable is false while IsSyncChosen is false: the server is not asked then. StopReason is the text of the
+// error that stops the sync, empty while none does.
 // SubscriptionChanges and CatalogChanges count the hinted changes since the backend started.
 type GetStatusResponse struct {
-	HasIdentity         bool         `json:"hasIdentity"`
-	IsSyncChosen        bool         `json:"isSyncChosen"`
-	IsReachable         bool         `json:"isReachable"`
-	Items               []StatusItem `json:"items"`
-	SubscriptionChanges uint64       `json:"subscriptionChanges"`
-	CatalogChanges      uint64       `json:"catalogChanges"`
+	HasIdentity         bool   `json:"hasIdentity"`
+	IsSyncChosen        bool   `json:"isSyncChosen"`
+	IsReachable         bool   `json:"isReachable"`
+	StopReason          string `json:"stopReason"`
+	SubscriptionChanges uint64 `json:"subscriptionChanges"`
+	CatalogChanges      uint64 `json:"catalogChanges"`
 }
 
 // WatchStatusRequest asks for the status and the vaults of this device each time they change.
 type WatchStatusRequest struct{}
 
-// StatusChange is the status of this device and its vaults, as GetStatus and ListVaults answer them.
+// StatusChange is the status of this device and its vaults, as GetStatus and ListVaults answer them. Phase is the one phase
+// of all its synced vaults.
 type StatusChange struct {
 	Status GetStatusResponse `json:"status"`
+	Phase  SyncPhase         `json:"phase"`
 	Vaults []Vault           `json:"vaults"`
 }
 

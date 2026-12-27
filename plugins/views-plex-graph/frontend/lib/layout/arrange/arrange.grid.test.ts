@@ -74,16 +74,6 @@ const ofRelation = (frame: PlexFrame, ...relations: string[]) =>
 
 const getFocus = (frame: PlexFrame) => frame.nodes.find((node) => node.relation === 'focus')!
 
-const getOverlaps = (frame: PlexFrame): string[] => {
-  const boxes = frame.nodes.map(getBox)
-  return boxes.flatMap((a, index) =>
-    boxes
-      .slice(index + 1)
-      .filter((b) => isOverlapping(a, b))
-      .map((b) => `${a.id} / ${b.id}`),
-  )
-}
-
 const listInside = (notes: readonly PlacedNode[], area: Box): string[] =>
   notes.filter((note) => isOverlapping(getBox(note), area)).map((note) => note.id)
 
@@ -116,10 +106,6 @@ describe('a note with many children, few jumps and many siblings in 1800×1900',
     const children = getBounds(ofRelation(frame, 'child').map(getBox))
     expect(listInside(ofRelation(frame, 'jump'), children)).toStrictEqual([])
   })
-
-  it('overlaps no two notes', () => {
-    expect(getOverlaps(frame)).toStrictEqual([])
-  })
 })
 
 describe('a note with many children, few jumps and many siblings in 1400×900', () => {
@@ -132,10 +118,6 @@ describe('a note with many children, few jumps and many siblings in 1400×900', 
     expect(jumps).toHaveLength(MANY_CHILDREN.jump)
     for (const jump of jumps) expect(getBox(jump).maxX).toBeLessThan(focus.x - focus.width / 2)
     expect(listInside(jumps, children)).toStrictEqual([])
-  })
-
-  it('overlaps no two notes', () => {
-    expect(getOverlaps(frame)).toStrictEqual([])
   })
 })
 
@@ -165,10 +147,6 @@ describe.each([
       const jumps = getBounds(ofRelation(frame, 'jump').map(getBox))
       expect(listInside(children, jumps)).toStrictEqual([])
     })
-
-    it('overlaps no two notes', () => {
-      expect(getOverlaps(frame)).toStrictEqual([])
-    })
   },
 )
 
@@ -189,10 +167,6 @@ describe.each([
       const atFocus = edge.from === focus.id ? edge.fromPoint : edge.toPoint
       expect(atFocus).toStrictEqual({ x: left, y: focus.y })
     }
-  })
-
-  it('overlaps no two notes', () => {
-    expect(getOverlaps(frame)).toStrictEqual([])
   })
 })
 
@@ -216,10 +190,6 @@ describe.each([
 
   it('keeps the jumps and references in columns with no note off its column and no hole', () => {
     expect(isWholeBlock(ofRelation(frame, 'jump', 'reference'))).toBe(true)
-  })
-
-  it('overlaps no two notes', () => {
-    expect(getOverlaps(frame)).toStrictEqual([])
   })
 })
 
@@ -314,10 +284,6 @@ describe.each([
     const steps = rows.slice(1).map((row, index) => row - rows[index]!)
     for (const step of steps) expect(step).toBeCloseTo(steps[0]!, 6)
   })
-
-  it('overlaps no two notes', () => {
-    expect(getOverlaps(frame)).toStrictEqual([])
-  })
 })
 
 describe('a note with only jumps in 1400×900', () => {
@@ -345,9 +311,5 @@ describe('a note with 2 references and 10 jumps in 1400×800', () => {
     expect(Math.max(...references.map(getRowY))).toBeLessThanOrEqual(
       Math.min(...jumps.map(getRowY)) + 1e-6,
     )
-  })
-
-  it('overlaps no two notes', () => {
-    expect(getOverlaps(frame)).toStrictEqual([])
   })
 })

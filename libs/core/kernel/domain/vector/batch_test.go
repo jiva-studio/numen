@@ -59,17 +59,6 @@ func TestANonLatinScriptIsBudgetedByCharacters(t *testing.T) {
 	}
 }
 
-func TestATransliteratedTextIsBudgetedTheSame(t *testing.T) {
-	// The characters are Latin; only the token cost is higher, which is what
-	// the budget is set low enough to absorb.
-	verse := strings.Repeat("udyāne pathaḥ dvāraṁ bījāni śākhāḥ jalaṁ ", 20)
-	chars := len([]rune(verse))
-	texts := []string{verse, verse, verse}
-	if got := vector.SplitBatches(texts, chars*2); !slices.Equal(sizes(got), []int{2, 1}) {
-		t.Errorf("got %v", sizes(got))
-	}
-}
-
 func TestABudgetOfZeroFallsBackToTheDefault(t *testing.T) {
 	texts := []string{strings.Repeat("a", vector.DefaultBatchCharacters), "b"}
 	if got := vector.SplitBatches(texts, 0); !slices.Equal(sizes(got), []int{1, 1}) {

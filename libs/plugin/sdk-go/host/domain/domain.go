@@ -2,6 +2,8 @@
 package domain
 
 import (
+	"time"
+
 	notesdomain "github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -53,6 +55,15 @@ const (
 var ErrInvalidName = notesdomain.ErrInvalidName
 
 func GetBasename(path string) string { return notesdomain.GetBasename(path) }
+
+// CountConflictMarks returns how many conflict marks end the name of a file. A conflict copy has one more than its note.
+func CountConflictMarks(filePath string) int { return notesdomain.CountConflictMarks(filePath) }
+
+// GetConflictCopyPath returns the path of the copy with this number that keeps the other version of a file, beside the
+// file, and false when the name or the folder leaves no room for the day.
+func GetConflictCopyPath(filePath string, day time.Time, number int) (string, bool) {
+	return notesdomain.GetConflictCopyPath(filePath, day, number)
+}
 
 func ParseAddress(raw string) Address { return notesdomain.ParseAddress(raw) }
 
