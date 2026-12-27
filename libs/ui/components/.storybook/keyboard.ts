@@ -155,14 +155,24 @@ const waitForStill = async (): Promise<boolean> => {
   return true
 }
 
+const restoreScroll = async (x: number, y: number): Promise<void> => {
+  window.scrollTo({ left: x, top: y, behavior: 'instant' })
+  await waitForFrame()
+  await waitForFrame()
+}
+
 /**
  * The keyboard walked through a story from the start, Tab by Tab, until it
  * comes back where it began or leaves the page, and every stop it made along
  * the way. A stop in a shadow root, where a plugin draws, is the element inside it: the document
  * names only the host.
+ *
+ * Focus scrolls the page, and the browser reports a scroll a frame later. That report would reach
+ * the next story, where a scroll closes a tooltip, so the walk scrolls back and ends after it.
  */
 export async function walk(): Promise<Walk> {
   const resolved = await waitForStill()
+  const { scrollX, scrollY } = window
 
   const still = document.createElement('style')
   still.textContent = STILL
@@ -217,5 +227,6 @@ export async function walk(): Promise<Walk> {
   document.body.focus()
   document.body.removeAttribute('tabindex')
   still.remove()
+  await restoreScroll(scrollX, scrollY)
   return { stops, trapped, settled: resolved }
 }
