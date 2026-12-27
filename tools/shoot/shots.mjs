@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { hasPreset } from '../ci-stories/presets.mjs'
-import { getStoryId, listStoryFiles, stories } from '../ci-stories/stories.mjs'
+import { getStoryId, listStoryFiles } from '../ci-stories/stories.mjs'
 import { root } from '../shared/modules.mjs'
 
 export const TAG = 'screenshot'
@@ -120,6 +120,25 @@ export const readStoryFile = (path, text) => {
     meta,
     stories: exported.map((name) => ({ name, object: objects.get(name) })),
   }
+}
+
+/**
+ * Every story id the tree at `from` declares against the Storybook it is drawn in. An id two
+ * Storybooks declare is drawn in `both`, which names neither. Throws on a story file whose title
+ * cannot be read, since its stories would be missing from the answer.
+ */
+export const readStories = async (from = root) => {
+  const found = new Map()
+  for (const { path, book } of await listStoryFiles(from)) {
+    const { title, stories } = readStoryFile(path, await readFile(path, 'utf8'))
+    if (!title) throw new Error(`${path} has no literal title in its meta`)
+    for (const { name } of stories) {
+      const id = getStoryId(title, name)
+      const before = found.get(id)
+      found.set(id, before && before !== book ? 'both' : book)
+    }
+  }
+  return found
 }
 
 /** The plugin folder that holds a story file, or undefined outside `plugins/`. */
@@ -247,7 +266,7 @@ export const readShots = async () => {
     faults.push(...read.faults)
     for (const shot of read.shots) shots.push({ ...shot, book })
   }
-  const declared = await stories()
+  const declared = await readStories()
   for (const story of new Set(shots.map((shot) => shot.story))) {
     if (declared.get(story) === 'both') {
       faults.push(`${story} is declared in two Storybooks, so it cannot be told which to start`)

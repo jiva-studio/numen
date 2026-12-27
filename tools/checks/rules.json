@@ -1829,6 +1829,7 @@
         "plugins/**/*.stories.ts",
         "tools/ci-stories/stories.mjs",
         "tools/promo/pro/shoot*.mjs",
+        "tools/shoot/shots.mjs",
         "tools/store-shots/scenes.json"
       ],
       "tags": [

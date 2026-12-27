@@ -1,7 +1,4 @@
-/**
- * Every story the tree declares, under the id Storybook addresses it by, and the Storybook that
- * draws it.
- */
+/** The story files of the tree with the Storybook that draws each, and the id Storybook addresses a story by. */
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { modules, root } from '../shared/modules.mjs'
@@ -30,7 +27,7 @@ const ROOTS = [
   { at: 'plugins', book: 'plugins', only: /^[^/]+\/frontend\// },
 ]
 
-/** The stories declared under `at`, counted by the same declaration `stories` reads. */
+/** The stories declared under `at`, counted by their export declarations. */
 export const countStories = async (at) => {
   const files = (await readdir(at, { recursive: true })).filter(
     (name) => name.endsWith('.stories.ts') && !name.includes('node_modules'),
@@ -66,26 +63,4 @@ export const getStoryId = (title, exportName) => {
     .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
     .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
   return `${under}--${words.toLowerCase()}`
-}
-
-/**
- * Every story id the tree at `from` declares against the Storybook it is drawn in. An id two
- * Storybooks declare is drawn in `both`, which names neither. Throws on a story file whose title
- * cannot be read, since its stories would be missing from the answer.
- */
-export const stories = async (from = root) => {
-  const found = new Map()
-  for (const { path, book } of await listStoryFiles(from)) {
-    const source = await readFile(path, 'utf8')
-    const meta = source.match(/const meta[^=]*=\s*\{[\s\S]{0,200}?title:\s*'([^']+)'/)
-    if (!meta) {
-      throw new Error(`${path} has no \`const meta = { title: '...' }\` with a literal title near its start`)
-    }
-    for (const [, name] of source.matchAll(/^export const ([A-Z][A-Za-z0-9]*)\s*:/gm)) {
-      const id = getStoryId(meta[1], name)
-      const before = found.get(id)
-      found.set(id, before && before !== book ? 'both' : book)
-    }
-  }
-  return found
 }

@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { BOOKS, stories } from "../../../../ci-stories/stories.mjs";
+import { BOOKS } from "../../../../ci-stories/stories.mjs";
+import { readStories } from "../../../../shoot/shots.mjs";
 import { REPO_ROOT, failOnFindings, listTrackedFiles, requireMatches } from "../../../lib/graph.mjs";
 
 const SCENES = "tools/store-shots/scenes.json";
@@ -38,7 +39,7 @@ export function readStoryIds(file, text) {
  * The scenes whose story the Storybook they name does not declare.
  *
  * @param {Array<{ name: string, story: string, book: string }>} scenes The scenes of the Play listing
- * @param {Map<string, string>} declared Every declared story id with its Storybook, as `stories` answers
+ * @param {Map<string, string>} declared Every declared story id with its Storybook, as `readStories` answers
  */
 export function findSceneFaults(scenes, declared) {
   return scenes
@@ -74,13 +75,13 @@ const readText = (file) => fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
 export async function verifySceneStoriesExist() {
   const scenes = JSON.parse(readText(SCENES));
   requireMatches("Scenes of the Play listing", scenes.length);
-  failOnFindings("A scene of the Play listing names a story its Storybook does not declare", findSceneFaults(scenes, await stories(REPO_ROOT)));
+  failOnFindings("A scene of the Play listing names a story its Storybook does not declare", findSceneFaults(scenes, await readStories(REPO_ROOT)));
 }
 
 export async function verifyRecordedStoriesExist() {
   const scripts = listTrackedFiles().filter((file) => RECORDER.test(file)).map((file) => ({ file, text: readText(file) }));
   requireMatches("Recording scripts of the promo videos", scripts.length);
-  failOnFindings("A recording script names a story no Storybook declares", findScriptFaults(scripts, await stories(REPO_ROOT)));
+  failOnFindings("A recording script names a story no Storybook declares", findScriptFaults(scripts, await readStories(REPO_ROOT)));
 }
 
 export async function verifyKeyboardProofsExist() {
@@ -90,7 +91,7 @@ export async function verifyKeyboardProofsExist() {
     .map(({ book, file }) => ({ book, file, text: readText(file) }))
     .filter(({ file, text }) => isCalling(file, text, "reachCheck"));
   requireMatches("Storybooks with the keyboard walk", previews.length);
-  failOnFindings("The keyboard walk of a Storybook is proved against a story it does not declare", findScriptFaults(previews, await stories(REPO_ROOT)));
+  failOnFindings("The keyboard walk of a Storybook is proved against a story it does not declare", findScriptFaults(previews, await readStories(REPO_ROOT)));
 }
 
 export const STORY_ID_VERIFIERS = [
