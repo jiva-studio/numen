@@ -119,6 +119,23 @@ func (c *fakeChain) GetAccountChain(context.Context) ([]byte, error) {
 
 func (*fakeChain) SendAccountChain(context.Context) error { return nil }
 
+// fakeCore gives the identity the account keys of the epoch when it takes a chain, or refuses the chain with err.
+type fakeCore struct {
+	identity *fakeIdentity
+	epoch    uint32
+	err      error
+	adopted  [][]byte
+}
+
+func (c *fakeCore) AdoptChain(_ context.Context, chain []byte) error {
+	c.adopted = append(c.adopted, chain)
+	if c.err != nil {
+		return c.err
+	}
+	c.identity.identity.Chain, c.identity.identity.KeyEpoch = chain, c.epoch
+	return nil
+}
+
 type fakeHost struct {
 	vaults []domain.Vault
 	err    error
@@ -270,6 +287,7 @@ type rotateFixture struct {
 	identity *fakeIdentity
 	host     *fakeHost
 	links    *fakeLinks
+	core     *fakeCore
 	random   io.Reader
 	remoteID []byte
 	key0     []byte
@@ -342,6 +360,7 @@ func newRotateFixture(t *testing.T, epoch uint32) *rotateFixture {
 		remoteID: remoteID,
 		key0:     key0,
 	}
+	f.core = &fakeCore{identity: f.identity, epoch: 1, err: nil, adopted: nil}
 	f.addSignedEntry(t, remoteID, vaultlink.CatalogBody{LocalID: "v1", Name: "Notes", Key: key0}, true)
 	return f
 }
@@ -357,6 +376,7 @@ func (f *rotateFixture) deps() Deps {
 		Host:     f.host,
 		State:    f.links,
 		Random:   f.random,
+		Core:     f.core,
 	}
 }
 

@@ -97,3 +97,20 @@ func TestSyncVault_ADeviceLinkedAfterTheNewEpochReadsTheNotesOfBothPeriods(t *te
 		t.Errorf("the late device holds %d keys, want the two keys of the first computer", len(lateKeys))
 	}
 }
+
+func TestSyncVault_SendsANoteAddedRightAfterAnotherComputerRestoredTheIdentity(t *testing.T) {
+	clock := synctest.NewClock(synctest.GetStart())
+	server := synctest.NewServer(t, clock)
+	words := synctest.NewWords(t)
+	first := synctest.NewFirstComputer(t, server, clock, string(source), words)
+	first.Connect(t, source)
+	sync(t, first, source)
+	restored := synctest.NewRestoredComputer(t, server, clock, string(target), words)
+	restored.ConnectExisting(t, target, first.Link(t, source).RemoteVaultID)
+	first.WriteNote(source, "Plan.md", "eggs")
+
+	sync(t, first, source)
+	sync(t, restored, target)
+
+	wantNote(t, restored, target, "Plan.md", "eggs")
+}

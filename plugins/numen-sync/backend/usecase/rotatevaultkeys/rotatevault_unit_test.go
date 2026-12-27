@@ -1,6 +1,7 @@
 package rotatevaultkeys
 
 import (
+	"bytes"
 	"crypto/rand"
 	"errors"
 	"testing"
@@ -54,9 +55,41 @@ func newRotatedFixture(t *testing.T, keyEpoch uint32) *rotateFixture {
 	return f
 }
 
+func TestRotateVault_AdoptsTheChainOfTheServerForTheAccountKeysOfItsEpoch(t *testing.T) {
+	t.Parallel()
+	f := newRotatedFixture(t, 0)
+
+	state, err := NewRotateVaultKeys(f.deps()).RotateVault(t.Context(), "v1")
+
+	if err != nil || state != (ports.VaultKeyState{IsChanged: true, IsPending: false}) {
+		t.Fatalf("got (%+v, %v), want the key changed and current", state, err)
+	}
+	if len(f.core.adopted) != 1 || !bytes.Equal(f.core.adopted[0], f.chain.bytes) {
+		t.Errorf("chains the core took = %d, want the chain of the server once", len(f.core.adopted))
+	}
+}
+
+func TestRotateVault_AdoptsNoChainWhenItCannotChangeTheKeyOfTheVault(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(*rotateFixture){
+		"the device holds the account keys of the epoch": func(f *rotateFixture) { f.identity.identity.KeyEpoch = 1 },
+		"the device is revoked":                          func(f *rotateFixture) { f.identity.identity.IsRevoked = true },
+	} {
+		f := newRotatedFixture(t, 0)
+		change(f)
+		if _, err := NewRotateVaultKeys(f.deps()).RotateVault(t.Context(), "v1"); err != nil {
+			t.Fatalf("%s: err = %v", name, err)
+		}
+		if len(f.core.adopted) != 0 {
+			t.Errorf("%s: the core took %d chains, want none", name, len(f.core.adopted))
+		}
+	}
+}
+
 func TestRotateVault_ReportsPendingWithoutTheAccountKeysOfTheChainEpoch(t *testing.T) {
 	t.Parallel()
 	f := newRotatedFixture(t, 0)
+	f.core.err = errors.New("the core refuses the chain")
 
 	state, err := NewRotateVaultKeys(f.deps()).RotateVault(t.Context(), "v1")
 
@@ -155,12 +188,31 @@ func TestLoop_WakesThePassesAfterARotation(t *testing.T) {
 		return nil
 	}}
 
-	err := NewLoop(LoopDeps{Deps: f.deps(), Health: &fakeHealth{}, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, waker).Execute(t.Context())
+	err := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: &fakeHealth{}, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, waker).Execute(t.Context())
 
 	if !errors.Is(err, stop) {
 		t.Fatalf("err = %v, want the stop", err)
 	}
 	if waker.wakes != 1 {
 		t.Errorf("wakes = %d, want one after the round that rotated and none after the round that did not", waker.wakes)
+	}
+}
+
+func TestLoop_WakesThePassesAfterAnotherDeviceMadeTheNewKey(t *testing.T) {
+	t.Parallel()
+	f := newRotateFixture(t, 1)
+	later := []vaultlink.VaultKey{{Epoch: 0, Key: f.key0}, {Epoch: 1, Key: make([]byte, keySize)}}
+	f.addSignedEntry(t, f.remoteID, vaultlink.CatalogBody{LocalID: "v1", Name: "Notes", Key: f.key0, Keys: later}, false)
+	waker := &countingWaker{}
+	stop := errors.New("stop loop")
+	clock := &fakeClock{onNth: func(int, time.Duration) error { return stop }}
+
+	err := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: &fakeHealth{}, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, waker).Execute(t.Context())
+
+	if !errors.Is(err, stop) {
+		t.Fatalf("err = %v, want the stop", err)
+	}
+	if waker.wakes != 1 {
+		t.Errorf("wakes = %d, want one, so a vault that held its changes for the key sends them", waker.wakes)
 	}
 }
