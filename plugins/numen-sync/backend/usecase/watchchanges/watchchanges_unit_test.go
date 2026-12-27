@@ -562,6 +562,13 @@ func TestExecute_ReceivesHeartbeatAndHintEventsAndResetsSilence(t *testing.T) {
 		t.Errorf("woke = %q, want vault-1", woke)
 	}
 
+	// The silence counted from the last hint ends the stream.
+	thirdSilence.release <- nil
+	clock.awaitWaitOf(t, retryWait)
+	if got := w.getCloseCount(); got != 1 {
+		t.Errorf("closes after the silence = %d, want 1", got)
+	}
+
 	cancel()
 	if err := <-finished; !errors.Is(err, context.Canceled) {
 		t.Errorf("Execute() error = %v, want context.Canceled", err)

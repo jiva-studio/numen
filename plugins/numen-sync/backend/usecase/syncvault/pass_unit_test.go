@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -150,8 +151,8 @@ func TestPassRunSettlesPushErrors(t *testing.T) {
 		if err := f.use.run(t.Context(), f.p); err != nil {
 			t.Fatalf("run() err = %v, want nil", err)
 		}
-		if _, ok := f.health.Reported[subscriptiondomain.WarningKey]; !ok {
-			t.Errorf("missing subscription warning")
+		if _, ok := f.health.Reported[subscriptiondomain.WarningKey]; !ok || len(f.health.Reported) != 1 {
+			t.Errorf("reported health items = %+v, want only the subscription warning", f.health.Reported)
 		}
 	})
 
@@ -270,6 +271,52 @@ func TestPassRun_KeepsTheSubscriptionWarningWhenThePassEndsWell(t *testing.T) {
 	}
 }
 
+func TestPullOnly_KeepsTheTimeOfTheLastSentPassWhileAChangeIsLeftToSend(t *testing.T) {
+	for _, one := range []struct {
+		name string
+		add  func(f *passFixture)
+	}{
+		{name: "an edit", add: func(f *passFixture) { f.scan.Changes = []transfer.Change{{Path: "Recipes.md", Size: 4}} }},
+		{name: "a removal", add: func(f *passFixture) {
+			f.detect.Scan.Removals = []transfer.FileRecord{{FileID: []byte{1}, Path: "Recipes.md"}}
+		}},
+	} {
+		t.Run(one.name, func(t *testing.T) {
+			f := newPassFixture(t)
+			sentAt := f.clock.Time.Add(-time.Hour)
+			f.progress.Statuses = []ports.Status{{LastSyncedAt: sentAt}}
+			one.add(f)
+
+			err := f.use.pullOnly(t.Context(), f.p)
+
+			if !errors.Is(err, subscriptiondomain.ErrWritesRefused) {
+				t.Fatalf("pullOnly() err = %v, want ErrWritesRefused", err)
+			}
+			if len(f.pull.Calls) != 1 || len(f.commit.Inputs) != 0 {
+				t.Errorf("pulls = %d, commits = %d, want one pull and nothing sent", len(f.pull.Calls), len(f.commit.Inputs))
+			}
+			if got := f.progress.Statuses; len(got) != 2 || !got[1].LastSyncedAt.Equal(sentAt) {
+				t.Errorf("statuses = %+v, want the time %v kept", got, sentAt)
+			}
+			if len(f.scan.Inputs) != 1 || !f.scan.Inputs[0].IsSettlingListed {
+				t.Errorf("scans = %+v, want one that lists the changes younger than their delay", f.scan.Inputs)
+			}
+		})
+	}
+}
+
+func TestPullOnly_EndsWellWhenNothingIsLeftToSend(t *testing.T) {
+	f := newPassFixture(t)
+
+	if err := f.use.pullOnly(t.Context(), f.p); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := f.progress.Statuses; len(got) != 1 || !got[0].LastSyncedAt.Equal(f.clock.Time) {
+		t.Errorf("statuses = %+v, want one at the time of the pass", got)
+	}
+}
+
 func TestPassRunSecondPullAndFinish(t *testing.T) {
 	t.Run("no work skips second pull and writes status", func(t *testing.T) {
 		f := newPassFixture(t)
@@ -285,6 +332,9 @@ func TestPassRunSecondPullAndFinish(t *testing.T) {
 		}
 		if len(f.pull.Calls) != 1 {
 			t.Fatalf("pull calls = %d, want 1", len(f.pull.Calls))
+		}
+		if slices.Contains(f.health.Cleared, subscriptiondomain.RefusedKey) {
+			t.Error("the warning of the refused writes was cleared by a pass that sent nothing")
 		}
 		if len(f.progress.Statuses) != 1 {
 			t.Fatalf("status writes = %d, want 1", len(f.progress.Statuses))
@@ -325,6 +375,9 @@ func TestPassRunSecondPullAndFinish(t *testing.T) {
 		}
 		if len(f.pull.Calls) != 2 {
 			t.Fatalf("pull calls = %d, want 2", len(f.pull.Calls))
+		}
+		if !slices.Contains(f.health.Cleared, subscriptiondomain.RefusedKey) {
+			t.Error("the warning of the refused writes stays after the server accepted a write")
 		}
 		if f.progress.Statuses[0].ConflictCount != 3 {
 			t.Errorf("ConflictCount = %d, want 3 (1 conflict + 2 accumulated resolved)", f.progress.Statuses[0].ConflictCount)
