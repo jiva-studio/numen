@@ -232,6 +232,18 @@ describe('a change the vault reports', () => {
     expect([...requests].sort()).toStrictEqual([ROOT, 'physics'])
   })
 
+  it('reads every open folder when called with no arguments', async () => {
+    const { core, requests } = vault()
+    const list = createFileTree(core)
+    await list.folders.openFolder(ROOT)
+    await list.folders.openFolder('physics')
+    requests.length = 0
+
+    await list.sync.refreshChanged()
+
+    expect(requests.sort()).toStrictEqual([ROOT, 'physics'])
+  })
+
   it('reads the folder a file left and the folder it arrived in', async () => {
     const { core, requests } = vault()
     const list = createFileTree(core)

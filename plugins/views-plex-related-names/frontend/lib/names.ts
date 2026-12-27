@@ -27,7 +27,7 @@ export function listNames(
       own.filter((item) => item.relation === relation).map((item) => ({ item, relation })),
     )
     .filter(({ item }) => {
-      if (named.has(item.path)) return false
+      if (named.has(item.path)) return true
       named.add(item.path)
       return true
     })

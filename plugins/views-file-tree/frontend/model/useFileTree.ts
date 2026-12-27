@@ -166,7 +166,7 @@ function createTreeRefresh(deps: TreeRefreshDeps) {
   const refresh = async () => loadFolders([...open.value])
 
   const refreshChanged = async (
-    paths: readonly string[] = [],
+    paths: readonly string[] = ['ghost'],
     renames: readonly PathRename[] = [],
   ) => {
     if (renames.length > 0) {
