@@ -19,7 +19,6 @@ import (
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -120,11 +119,16 @@ func TestTheReasonOfAFailedStartIsListedUntilAStartSucceeds(t *testing.T) {
 	host := newDiscoveredHost(t)
 	var procs []*os.Process
 	host.Supervision.Processes.SetLauncher(failLaunching)
-	if _, err := host.Management.Activation.EnsureActive(t.Context(), failingPluginID, getTestHolder()); err == nil {
-		t.Fatal("expected the first start to fail")
+	for range 2 {
+		if _, err := host.Management.Activation.EnsureActive(t.Context(), failingPluginID, getTestHolder()); err == nil {
+			t.Fatal("expected the start to fail")
+		}
 	}
-	if got := getFailure(host.Supervision, failingPluginID); got == nil {
-		t.Fatal("the failed start is listed without its reason")
+	if items := host.Supervision.Health.ListItems(); len(items) != 1 || getFailure(host.Supervision, failingPluginID) == nil {
+		t.Fatalf("health items after two failed starts = %+v, want one start item", items)
+	}
+	if status, isKnown := host.Management.Registry.GetPluginStatus(failingPluginID); !isKnown || !status.Failed || status.FailureReason == "" {
+		t.Fatalf("status = %+v, want a failed one with its reason", status)
 	}
 	var recovered []string
 	host.Supervision.Failures.SetOnFailureCleared(func(id string) { recovered = append(recovered, id) })
@@ -171,25 +175,6 @@ func TestEnablingAFailedPluginTellsItRecovered(t *testing.T) {
 	}
 	if got := getFailure(host.Supervision, failingPluginID); got != nil {
 		t.Fatalf("failure after enabling = %+v, want none", got)
-	}
-}
-
-func TestAFailureIsDescribedInWordsAPersonReads(t *testing.T) {
-	cases := []struct {
-		name  string
-		cause error
-		want  string
-	}{
-		{"an unsupported protocol", manifest.ErrUnsupportedProtocol, "Unsupported plugin protocol. Update the plugin or Numen"},
-		{"a handshake that never came", transport.ErrHandshakeTimeout, "Timed out while starting"},
-		{"anything else", errors.New("exec format error"), "Failed to start"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := lifecycle.DescribeFailure(tc.cause); got != tc.want {
-				t.Fatalf("describeFailure() = %q, want %q", got, tc.want)
-			}
-		})
 	}
 }
 

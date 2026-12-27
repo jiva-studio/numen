@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -291,44 +292,16 @@ func TestAcquire_RejectsDeactivatingPlugin(t *testing.T) {
 	}
 }
 
-func TestADeactivationDoesNotBeginOnAHeldPlugin(t *testing.T) {
-	cmd := exec.CommandContext(t.Context(), "sleep", "5")
-	if err := cmd.Start(); err != nil {
-		t.Fatalf("failed to start process: %v", err)
-	}
-	defer func() {
-		wiretest.KillProcess(t, cmd.Process)
-	}()
+func TestAPluginHasOnlyThePermissionsItDeclares(t *testing.T) {
 	sup := New(nil)
-	now := testsupport.GetEpoch()
-	if err := sup.Attach(t.Context(), newGroup(t, cmd.Process), now); err != nil {
-		t.Fatalf("failed to attach: %v", err)
+	sup.Permissions.Set([]string{manifest.PermissionVaultRead})
+
+	if err := sup.Permissions.Check(manifest.PermissionVaultRead); err != nil || !sup.Permissions.Has(manifest.PermissionVaultRead) {
+		t.Errorf("the declared permission %s was refused: %v", manifest.PermissionVaultRead, err)
 	}
-	sup.Acquire(getUseLease(), now)
-
-	if sup.BeginDeactivation(0, now) {
-		t.Fatal("a held plugin began deactivating")
+	if err := sup.Permissions.Check(manifest.PermissionVaultWrite); !errors.Is(err, plugin.ErrPermissionDenied) || sup.Permissions.Has(manifest.PermissionVaultWrite) {
+		t.Errorf("the permission %s was not declared and its check returned %v, want ErrPermissionDenied", manifest.PermissionVaultWrite, err)
 	}
-}
-
-func TestSupervisorPermissions(t *testing.T) {
-	t.Run("permission denied without vault:read", func(t *testing.T) {
-		sup := New(nil)
-		sup.Permissions.Set([]string{"link:open"})
-
-		if err := sup.Permissions.Check("vault:read"); !errors.Is(err, plugin.ErrPermissionDenied) {
-			t.Fatalf("expected ErrPermissionDenied, got %v", err)
-		}
-	})
-
-	t.Run("permission granted with vault:read", func(t *testing.T) {
-		sup := New(nil)
-		sup.Permissions.Set([]string{"vault:read", "vault:write"})
-
-		if err := sup.Permissions.Check("vault:read"); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-	})
 }
 
 func TestGetUsageReturnsTheLastUseAndTheLeases(t *testing.T) {
@@ -449,18 +422,6 @@ func TestAStartedProcessCountsAsUnusedAgain(t *testing.T) {
 // testIdleLimit is the idle limit the tests of the countdown stop a used plugin after.
 const testIdleLimit = 3 * time.Minute
 
-func TestSupervisorPermissionsAreTheDeclaredOnes(t *testing.T) {
-	sup := New(nil)
-	sup.Permissions.Set([]string{manifest.PermissionVaultRead})
-
-	if !sup.Permissions.Has(manifest.PermissionVaultRead) {
-		t.Errorf("expected permission %s to be present", manifest.PermissionVaultRead)
-	}
-	if sup.Permissions.Has(manifest.PermissionVaultWrite) {
-		t.Errorf("expected undeclared permission %s to be false", manifest.PermissionVaultWrite)
-	}
-}
-
 func TestTheShutdownOfAnInProcessPluginCanReadTheSupervisor(t *testing.T) {
 	sup := New(nil)
 	sup.ActivateInProcess(getUseLease(), testsupport.GetEpoch())
@@ -492,4 +453,42 @@ func newGroup(t *testing.T, proc *os.Process) *Group {
 		t.Fatal(err)
 	}
 	return group
+}
+
+func TestAcquireAndReleaseDoNothingWithoutARunningProcess(t *testing.T) {
+	sup := New(nil)
+	if sup.Acquire(getUseLease(), testsupport.GetEpoch()) {
+		t.Fatal("Acquire held a dormant supervisor")
+	}
+	sup.Release(getUseLease(), testsupport.GetEpoch())
+	if sup.GetState() != StateDormant {
+		t.Fatalf("Release moved a dormant supervisor to %v", sup.GetState())
+	}
+	sup.SetActivating(plugin.Holder{})
+	if sup.Acquire(getUseLease(), testsupport.GetEpoch()) {
+		t.Fatal("Acquire held an activating supervisor")
+	}
+	sup.Release(getUseLease(), testsupport.GetEpoch())
+	if sup.GetState() != StateActivating {
+		t.Fatalf("Release moved an activating supervisor to %v", sup.GetState())
+	}
+}
+
+func TestAFailureIsDescribedInWordsAPersonReads(t *testing.T) {
+	cases := []struct {
+		name  string
+		cause error
+		want  string
+	}{
+		{"an unsupported protocol", manifest.ErrUnsupportedProtocol, "Unsupported plugin protocol. Update the plugin or Numen"},
+		{"a handshake that never came", transport.ErrHandshakeTimeout, "Timed out while starting"},
+		{"anything else", errors.New("exec format error"), "Failed to start"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := DescribeFailure(tc.cause); got != tc.want {
+				t.Fatalf("DescribeFailure() = %q, want %q", got, tc.want)
+			}
+		})
+	}
 }

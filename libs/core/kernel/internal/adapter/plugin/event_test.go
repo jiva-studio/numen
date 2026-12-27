@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -317,5 +318,34 @@ func TestAFailedDeliveryOfAnEventIsReported(t *testing.T) {
 	case <-reported:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the failed delivery was not reported")
+	}
+}
+
+func TestTriggerEventContinuesPastAFailingPlugin(t *testing.T) {
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
+	for _, id := range []string{"a.failing", "b.working"} {
+		setPlugin(host.Management, id, catalogmanifest.DiscoveredPlugin{Manifest: catalogmanifest.Manifest{
+			ID: id, ActivationEvents: []catalogmanifest.ActivationEvent{{Event: catalogmanifest.ActivationEventIndexChanged}}, Backend: catalogmanifest.Backend{Entrypoint: "bin/plugin"},
+		}})
+	}
+	var started atomic.Int32
+	working := startSleepLauncher(t, &started, nil)
+	host.Supervision.Processes.SetLauncher(func(ctx context.Context, p catalogmanifest.DiscoveredPlugin, portNumber int, token string) (*os.Process, io.ReadCloser, error) {
+		if p.Manifest.ID == "a.failing" {
+			return nil, nil, errors.New("exec format error")
+		}
+		return working(ctx, p, portNumber, token)
+	})
+
+	activated, err := host.Management.Events.TriggerEvent(t.Context(), catalogmanifest.ActivationEventIndexChanged)
+
+	if err == nil {
+		t.Fatal("expected the failing plugin to be reported")
+	}
+	if len(activated) != 1 || activated[0] != "b.working" {
+		t.Fatalf("expected the working plugin to be activated, got %v", activated)
+	}
+	if err := host.Management.Teardown.TeardownAll(t.Context(), 50*time.Millisecond); err != nil {
+		t.Fatalf("TeardownAll failed: %v", err)
 	}
 }

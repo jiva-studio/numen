@@ -17,7 +17,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
-	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
@@ -91,26 +90,6 @@ func TestAPluginWhoseStartFailedIsStartedAgainOnItsNextUseAtOnce(t *testing.T) {
 
 	if launches != 3 {
 		t.Fatalf("expected a launch for each use, got %d", launches)
-	}
-}
-
-func TestAFailedStartIsListedOnceAndShownWithItsReason(t *testing.T) {
-	host := newDiscoveredHost(t)
-	launches := 0
-	host.Supervision.Processes.SetLauncher(failLaunchingCounting(&launches))
-
-	for range 2 {
-		if _, err := host.Management.Activation.EnsureActive(t.Context(), "org.example.sample", getTestHolder()); err == nil {
-			t.Fatal("expected the start to fail")
-		}
-	}
-
-	if items := host.Supervision.Health.ListItems(); len(items) != 1 || items[0].PluginID != "org.example.sample" || items[0].Key != plugindomain.HealthKeyStart {
-		t.Fatalf("expected one start item for the plugin, got %+v", items)
-	}
-	status, ok := host.Management.Registry.GetPluginStatus("org.example.sample")
-	if !ok || !status.Failed || status.FailureReason == "" {
-		t.Fatalf("expected a failed status with a reason, got %+v", status)
 	}
 }
 

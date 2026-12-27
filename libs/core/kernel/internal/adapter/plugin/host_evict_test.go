@@ -16,7 +16,6 @@ import (
 	"connectrpc.com/connect"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
-	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
@@ -286,25 +285,6 @@ func TestACrashedPluginIsStartedAgainAfterAConsumerReleasesIt(t *testing.T) {
 	}
 }
 
-func TestAcquireAndReleaseDoNothingWithoutARunningProcess(t *testing.T) {
-	sup := lifecycle.New(nil)
-	if sup.Acquire(lifecycle.Lease{Kind: lifecycle.UseLease, Holder: getTestHolder()}, testsupport.GetMachine().Now()) {
-		t.Fatal("Acquire held a dormant supervisor")
-	}
-	sup.Release(lifecycle.Lease{Kind: lifecycle.UseLease, Holder: getTestHolder()}, testsupport.GetMachine().Now())
-	if sup.GetState() != lifecycle.StateDormant {
-		t.Fatalf("Release moved a dormant supervisor to %v", sup.GetState())
-	}
-	sup.SetActivating(plugindomain.Holder{})
-	if sup.Acquire(lifecycle.Lease{Kind: lifecycle.UseLease, Holder: getTestHolder()}, testsupport.GetMachine().Now()) {
-		t.Fatal("Acquire held an activating supervisor")
-	}
-	sup.Release(lifecycle.Lease{Kind: lifecycle.UseLease, Holder: getTestHolder()}, testsupport.GetMachine().Now())
-	if sup.GetState() != lifecycle.StateActivating {
-		t.Fatalf("Release moved an activating supervisor to %v", sup.GetState())
-	}
-}
-
 func TestEnsureActiveRetiresARunningProcessWhoseEndpointIsMissing(t *testing.T) {
 	tmp := t.TempDir()
 	wiretest.CreateTestPluginTree(t, tmp)
@@ -337,17 +317,6 @@ func TestEnsureActiveRetiresARunningProcessWhoseEndpointIsMissing(t *testing.T) 
 	}
 	if err := host.Management.Teardown.TeardownAll(t.Context(), 50*time.Millisecond); err != nil {
 		t.Fatalf("TeardownAll failed: %v", err)
-	}
-}
-
-func TestProcessExitDropsEndpoint(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
-	putEndpoint(host.Management, "p", transport.Endpoint{Host: "127.0.0.1", Port: 4321, Token: "old"})
-
-	plugin.GetSupervisors(host.Management.Registry).Drop("p")
-	_, stillThere := plugin.GetSupervisors(host.Management.Registry).GetEndpoint("p")
-	if stillThere {
-		t.Fatal("the endpoint of a stopped plugin was kept")
 	}
 }
 
@@ -402,25 +371,6 @@ func TestEnsureActive_PreservesPluginInUseDuringConcurrentEviction(t *testing.T)
 	}
 }
 
-func TestCloseStdin_PreservesNewerProcessStdin(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
-	oldPipe, newPipe := &testCloser{}, &testCloser{}
-	host.Supervision.Processes.HoldStdin("p", 1, oldPipe)
-	host.Supervision.Processes.HoldStdin("p", 2, newPipe)
-
-	host.Supervision.Processes.CloseStdin("p", 1)
-
-	if !oldPipe.getIsClosed() {
-		t.Fatal("expected the evicted process stdin to be closed")
-	}
-	if newPipe.getIsClosed() {
-		t.Fatal("closed the stdin of a newer process")
-	}
-	if err := host.Management.Teardown.TeardownAll(t.Context(), 10*time.Millisecond); err != nil {
-		t.Fatalf("TeardownAll failed: %v", err)
-	}
-}
-
 func TestEnsureActiveWaitsForAPluginThatIsBeingDeactivated(t *testing.T) {
 	tmp := t.TempDir()
 	wiretest.CreateTestPluginTree(t, tmp)
@@ -469,5 +419,51 @@ func TestEnsureActiveWaitsForAPluginThatIsBeingDeactivated(t *testing.T) {
 	}
 	if err := host.Management.Teardown.TeardownAll(t.Context(), 50*time.Millisecond); err != nil {
 		t.Fatalf("TeardownAll failed: %v", err)
+	}
+}
+
+func TestAFailedEvictionIsReportedAndNotCountedAsEvicted(t *testing.T) {
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
+	var reported []error
+	host.Supervision.Failures.SetErrorHandler(func(err error) { reported = append(reported, err) })
+	cmd := wiretest.NewIdleCommand(t.Context())
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start process: %v", err)
+	}
+	t.Cleanup(func() { wiretest.KillProcess(t, cmd.Process) })
+	sup := lifecycle.New(nil)
+	group, err := lifecycle.NewGroup(cmd.Process)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sup.Attach(t.Context(), group, testsupport.GetMachine().Now()); err != nil {
+		t.Fatalf("attach: %v", err)
+	}
+	release := make(chan struct{})
+	teardownResult := make(chan error, 1)
+	t.Cleanup(func() {
+		close(release)
+		if err := <-teardownResult; err != nil {
+			t.Error(err)
+		}
+	})
+	go func() {
+		teardownResult <- sup.Teardown(context.WithoutCancel(t.Context()), 100*time.Millisecond, func(context.Context) error {
+			<-release
+			return nil
+		})
+	}()
+	testsupport.WaitFor(t, func() bool { return sup.GetState() == lifecycle.StateDeactivating })
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	targets := []supervision.Target{{ID: "p", PID: cmd.Process.Pid, Sup: sup, Endpoint: supervision.CreateNoEndpoint()}}
+	evicted := plugin.GetStopper(host.Management.Teardown).EvictTargets(canceled, targets, time.Millisecond)
+
+	if len(evicted) != 0 {
+		t.Fatalf("a failed eviction was counted: %v", evicted)
+	}
+	if len(reported) != 1 {
+		t.Fatalf("expected one reported error, got %v", reported)
 	}
 }

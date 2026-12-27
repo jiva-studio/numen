@@ -119,3 +119,6 @@ func getPort(listener net.Listener) int {
 	}
 	return 0
 }
+
+// TestHelperProcessIdles is the body of the child process the launcher starts; it does nothing in a normal run.
+func TestHelperProcessIdles(t *testing.T) { wiretest.RunIdleChild(t) }

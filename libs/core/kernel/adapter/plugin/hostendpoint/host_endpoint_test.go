@@ -198,3 +198,18 @@ func TestHostEndpoint_BindsLoopbackAndServes(t *testing.T) {
 		t.Error("a closed endpoint answered")
 	}
 }
+
+func TestOpenRejectsAnAddressThatIsNotLoopback(t *testing.T) {
+	for _, address := range []string{":0", "0.0.0.0:0", "[::]:0", "localhost:0", "192.168.1.5:0", "127.0.0.1", ""} {
+		endpoint, err := Open(t.Context(), address, newCallers().asCallers(), AccountCalls{})
+		if err == nil {
+			if closeErr := endpoint.Close(t.Context()); closeErr != nil {
+				t.Error(closeErr)
+			}
+			t.Errorf("address %q was bound", address)
+		}
+	}
+	if Address != "127.0.0.1:0" {
+		t.Errorf("a host listens on %q by default", Address)
+	}
+}
