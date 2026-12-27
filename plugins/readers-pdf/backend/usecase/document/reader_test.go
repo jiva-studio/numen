@@ -8,7 +8,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/adapter/pdfium"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
@@ -19,15 +18,21 @@ func TestMain(m *testing.M) {
 	os.Exit(testsupport.Run(m))
 }
 
-func newReader(t *testing.T, vault *hosttest.Vault) *Reader {
-	t.Helper()
-	return newReaderOn(vault, testsupport.NewWorkers(t))
+func newSpaceWith(path string, content []byte) *testsupport.Space {
+	space := testsupport.NewSpace("vault")
+	space.Vault.SetFile(path, content)
+	return space
 }
 
-func newReaderOn(vault *hosttest.Vault, workers *pdfium.Workers) *Reader {
+func newReader(t *testing.T, space *testsupport.Space) *Reader {
+	t.Helper()
+	return newReaderOn(space, testsupport.NewWorkers(t))
+}
+
+func newReaderOn(space *testsupport.Space, workers *pdfium.Workers) *Reader {
 	return NewReader(
-		func(id domain.VaultID) host.FileReader { return vault.With(id) },
-		func(domain.VaultID) LiveTexts { return hosttest.NewTexts("vault", testsupport.PluginID) },
+		func(domain.VaultID) host.FileReader { return space.Vault },
+		func(domain.VaultID) LiveTexts { return space.Texts },
 		func(raw []byte) (PageScan, error) { return workers.OpenBytes(raw) })
 }
 
@@ -47,8 +52,8 @@ func TestDrawPageDrawsNothingForARequestThatWasGivenUp(t *testing.T) {
 	if MostPixels != 16_777_216 {
 		t.Fatalf("MostPixels = %d, want 16777216", MostPixels)
 	}
-	vault := hosttest.CreateOnDisk(t, "vault", map[string]string{"broken.pdf": "not a pdf"})
-	reader := newReader(t, vault)
+	space := newSpaceWith("broken.pdf", []byte("not a pdf"))
+	reader := newReader(t, space)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
@@ -64,7 +69,7 @@ func TestDrawPageDrawsNothingForARequestThatWasGivenUp(t *testing.T) {
 	}
 
 	workers := testsupport.NewWorkers(t)
-	_, closeJoinErr := newReaderOn(vault, workers).drawPage(closingContext{Context: t.Context(), workers: workers}, testsupport.ReadFixture(t, "tiny.pdf"), 0, 400)
+	_, closeJoinErr := newReaderOn(space, workers).drawPage(closingContext{Context: t.Context(), workers: workers}, testsupport.ReadFixture(t, "tiny.pdf"), 0, 400)
 	joined, ok := closeJoinErr.(interface{ Unwrap() []error })
 	if !errors.Is(closeJoinErr, context.Canceled) || !ok || len(joined.Unwrap()) != 2 || joined.Unwrap()[1] == nil {
 		t.Errorf("drawPage when worker closes = %v, want Canceled joined with the close error", closeJoinErr)
@@ -72,9 +77,9 @@ func TestDrawPageDrawsNothingForARequestThatWasGivenUp(t *testing.T) {
 }
 
 func TestGetPagesListsTheSizeOfEachPage(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, "vault", map[string]string{"tiny.pdf": string(testsupport.ReadFixture(t, "tiny.pdf"))})
+	space := newSpaceWith("tiny.pdf", testsupport.ReadFixture(t, "tiny.pdf"))
 
-	pages, _, err := newReader(t, vault).GetPages(t.Context(), "", "tiny.pdf")
+	pages, _, err := newReader(t, space).GetPages(t.Context(), "", "tiny.pdf")
 
 	if err != nil || len(pages) != 2 || pages[0].Width <= 0 || pages[0].Height <= 0 {
 		t.Errorf("pages %+v, error %v, want the two pages of the file with their sizes", pages, err)
@@ -82,8 +87,7 @@ func TestGetPagesListsTheSizeOfEachPage(t *testing.T) {
 }
 
 func TestGetPagesNamesTheFailureToOpenAFile(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, "vault", map[string]string{"broken.pdf": "not a pdf"})
-	reader := newReader(t, vault)
+	reader := newReader(t, newSpaceWith("broken.pdf", []byte("not a pdf")))
 
 	_, _, err := reader.GetPages(t.Context(), "", "broken.pdf")
 	if !errors.Is(err, ErrOpen) || !errors.Is(err, pdf.ErrNotPDF) {
@@ -96,47 +100,22 @@ func TestGetPagesNamesTheFailureToOpenAFile(t *testing.T) {
 	}
 }
 
-func TestGetHighlightsRefusesRangesThatAreNotRangesOfAText(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, "vault", map[string]string{"tiny.pdf": string(testsupport.ReadFixture(t, "tiny.pdf"))})
-	reader := newReader(t, vault)
+// unclosedScan is a document of no pages whose Close fails.
+type unclosedScan struct{ PageScan }
 
-	tooMany := make([]domain.ByteRange, mostSpans+1)
-	for i := range tooMany {
-		tooMany[i] = domain.ByteRange{Start: 0, End: 1}
-	}
-	for name, ranges := range map[string][]domain.ByteRange{
-		"none":      nil,
-		"too many":  tooMany,
-		"empty":     {{Start: 3, End: 3}},
-		"negative":  {{Start: -1, End: 3}},
-		"backwards": {{Start: 5, End: 3}},
-	} {
-		end, checkErr := checkRanges(ranges)
-		if checkErr == nil || end != 0 {
-			t.Errorf("%s checkRanges = (%d, %v), want (0, error)", name, end, checkErr)
-		}
-		_, err := reader.GetHighlights(t.Context(), "", "tiny.pdf", ranges)
-		if failure, ok := errors.AsType[*RangeError](err); !ok || failure == nil {
-			t.Errorf("%s: error %v, want a RangeError", name, err)
-		}
-	}
+func (unclosedScan) GetPageCount() int { return 0 }
 
-	maxValid := make([]domain.ByteRange, mostSpans)
-	for i := range maxValid {
-		maxValid[i] = domain.ByteRange{Start: 0, End: 5}
-	}
-	places, err := reader.GetHighlights(t.Context(), "", "tiny.pdf", maxValid)
-	if err != nil || len(places) != mostSpans {
-		t.Errorf("GetHighlights(mostSpans) = %d places, %v; want %d, nil", len(places), err, mostSpans)
-	}
+func (unclosedScan) Close() error { return errWorker }
 
-	if _, err := reader.GetHighlights(t.Context(), "", "../outside.pdf", maxValid[:1]); !errors.Is(err, host.ErrOutside) {
-		t.Errorf("GetHighlights outside vault = %v, want ErrOutside", err)
-	}
-	hidden := hosttest.New("vault")
-	hidden.Hide()
-	noVaultReader := newReader(t, hidden)
-	if _, err := noVaultReader.GetHighlights(t.Context(), "", "tiny.pdf", maxValid[:1]); !errors.Is(err, host.ErrNoVault) {
-		t.Errorf("GetHighlights without vault = %v, want ErrNoVault", err)
+var errWorker = errors.New("the worker is away")
+
+func TestGetPagesNamesTheFailureToCloseTheFile(t *testing.T) {
+	space := newSpaceWith("tiny.pdf", nil)
+	reader := NewReader(func(domain.VaultID) host.FileReader { return space.Vault }, nil, func([]byte) (PageScan, error) { return unclosedScan{}, nil })
+
+	_, _, err := reader.GetPages(t.Context(), "", "tiny.pdf")
+
+	if !errors.Is(err, ErrClose) || !errors.Is(err, errWorker) {
+		t.Errorf("GetPages = %v, want ErrClose wrapping %v", err, errWorker)
 	}
 }

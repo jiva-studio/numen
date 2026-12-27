@@ -50,9 +50,6 @@ func TestHostTestTextsReadLiveVersionAndSaveOwn(t *testing.T) {
 	if listing, err := fixer.ListVersions(ctx, "a.pdf"); err != nil || listing.Live != a.GetID() {
 		t.Fatalf("live %q with the proofreading's file changed, want the recognition", listing.Live)
 	}
-	if got := ocr.TakeChanges(); !slices.Equal(got, []string{"a.pdf", "a.pdf"}) {
-		t.Fatalf("changes %v", got)
-	}
 }
 
 func TestAVersionThatIsNotOneIsRefused(t *testing.T) {

@@ -1,6 +1,7 @@
 // Package testsupport holds the helpers the tests of the backend packages share: PDF workers over a
-// compilation cache made once for a test binary, the fixture files and the writer of text layers over
-// a test vault.
+// compilation cache made once for a test binary, the fixture files, the stubs of the host and the writer
+// of text layers over them. Like every call to the host, a call of a stub with a canceled context returns
+// the error of the context.
 package testsupport
 
 import (
@@ -16,7 +17,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/adapter/pdfium"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/extract"
 )
@@ -80,106 +80,43 @@ func ReadFixture(tb testing.TB, name string) []byte {
 	return raw
 }
 
-// NewFiles returns the vaults of vault as the files the writer reads.
-func NewFiles(vault *hosttest.Vault) func(domain.VaultID) extract.Files {
-	return func(id domain.VaultID) extract.Files { return vault.With(id) }
+// NewWriter returns a writer of the text layers of the files in spaces, closed when the test ends. A failure of its
+// background work fails the test.
+func NewWriter(tb testing.TB, spaces *Spaces, queue host.Queue, engine extract.Engine) *extract.Writer {
+	tb.Helper()
+	return NewReportingWriter(tb, spaces, queue, engine, func(what string, err error) { tb.Errorf("%s: %v", what, err) })
 }
 
-// NewWriter returns a writer that reads files through vaults, writes into the store of home and
-// reports to texts, closed when the test ends.
-func NewWriter(t *testing.T, vaults func(domain.VaultID) extract.Files, home *hosttest.Vault, texts *hosttest.Texts, queue host.Queue) *extract.Writer {
-	t.Helper()
+// NewReportingWriter returns the writer NewWriter returns, which passes the failures of its background work to report.
+func NewReportingWriter(
+	tb testing.TB, spaces *Spaces, queue host.Queue, engine extract.Engine, report func(what string, err error),
+) *extract.Writer {
+	tb.Helper()
 	writer := extract.NewWriter(
-		vaults,
-		func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		func(id domain.VaultID) host.StoreWriter { return home.Store().With(id) },
-		queue, NewWorkers(t), func(what string, err error) { t.Logf("%s: %v", what, err) })
-	t.Cleanup(writer.Close)
+		func(id domain.VaultID) extract.Files { return spaces.Get(id).Vault },
+		func(id domain.VaultID) host.TextVersions { return spaces.Get(id).Texts },
+		func(id domain.VaultID) host.StoreWriter { return spaces.Get(id).Folder },
+		queue, engine, report)
+	tb.Cleanup(writer.Close)
 	return writer
 }
 
-// NewVault returns a vault holding the PDF fixture under name, the texts of the vault, and the
-// writer of its text layers.
-func NewVault(t *testing.T, name, fixture string) (*hosttest.Texts, *extract.Writer, []byte) {
-	t.Helper()
-	return NewVaultOf(t, name, ReadFixture(t, fixture))
-}
-
-// NewVaultOf returns a vault holding raw under name, the texts of the vault, and the writer of its
-// text layers.
-func NewVaultOf(t *testing.T, name string, raw []byte) (*hosttest.Texts, *extract.Writer, []byte) {
-	t.Helper()
-	files := hosttest.CreateOnDisk(t, "vault", map[string]string{name: string(raw)})
-	texts := hosttest.NewTexts("vault", PluginID)
-	texts.WriteFile(name, raw)
-	texts.SetStore(PluginID, files.Store())
-	return texts, NewWriter(t, NewFiles(files), files, texts, hosttest.NewQueue()), raw
+// NewFollower returns a follower of the feeds of spaces, closed when the test ends.
+func NewFollower(tb testing.TB, spaces *Spaces, writer extract.TextWriter, report func(what string, err error)) *extract.Follower {
+	tb.Helper()
+	follower := extract.NewFollower(writer, func(id domain.VaultID) extract.Feed {
+		space := spaces.Get(id)
+		return extract.Feed{Changes: space.Feed, Store: space.Folder}
+	}, report)
+	tb.Cleanup(follower.Close)
+	return follower
 }
 
 // CreateText writes the text layer of the file req names and waits for it.
-func CreateText(t *testing.T, writer *extract.Writer, req extract.Request) {
-	t.Helper()
-	if err := writer.CreateText(t.Context(), req); err != nil {
-		t.Fatalf("CreateText: %v", err)
+func CreateText(tb testing.TB, writer *extract.Writer, req extract.Request) {
+	tb.Helper()
+	if err := writer.CreateText(tb.Context(), req); err != nil {
+		tb.Fatalf("CreateText: %v", err)
 	}
 	writer.Wait()
-}
-
-func ReadLive(t *testing.T, texts *hosttest.Texts, path string) domain.VersionText {
-	t.Helper()
-	listing, err := texts.ListVersions(t.Context(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, v := range listing.Versions {
-		if v.GetID() == listing.Live {
-			text, err := host.ReadWholeText(t.Context(), texts, v)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return text
-		}
-	}
-	t.Fatalf("%s has no live version among %v", path, listing.Versions)
-	return domain.VersionText{}
-}
-
-// FollowedVault is a vault on disk, its texts and the writer of its text layers, followed through the
-// file change feed of the vault.
-type FollowedVault struct {
-	Vault  *hosttest.Vault
-	Texts  *hosttest.Texts
-	Writer *extract.Writer
-}
-
-// NewFollowedVault returns a vault holding the files, with the writer of its text layers.
-func NewFollowedVault(t *testing.T, files map[string][]byte) FollowedVault {
-	t.Helper()
-	notes := make(map[string]string, len(files))
-	for name, raw := range files {
-		notes[name] = string(raw)
-	}
-	vault := hosttest.CreateOnDisk(t, "vault", notes)
-	texts := hosttest.NewTexts("vault", PluginID)
-	for name, raw := range files {
-		texts.WriteFile(name, raw)
-	}
-	texts.SetStore(PluginID, vault.Store())
-	return FollowedVault{Vault: vault, Texts: texts, Writer: NewWriter(t, NewFiles(vault), vault, texts, hosttest.NewQueue())}
-}
-
-// Add puts a file in the vault, as another window would.
-func (f FollowedVault) Add(name string, raw []byte) {
-	f.Texts.WriteFile(name, raw)
-	f.Vault.WriteFile(name, string(raw))
-}
-
-// NewFollower returns a follower of the feed of the vault, as a plugin that has just started has.
-func (f FollowedVault) NewFollower(t *testing.T) *extract.Follower {
-	t.Helper()
-	follower := extract.NewFollower(f.Writer, func(id domain.VaultID) extract.Feed {
-		return extract.Feed{Changes: f.Vault.With(id), Store: f.Vault.Store().With(id)}
-	}, func(what string, err error) { t.Errorf("%s: %v", what, err) })
-	t.Cleanup(follower.Close)
-	return follower
 }
