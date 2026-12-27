@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
@@ -109,15 +110,15 @@ type pluginInfos interface {
 }
 
 // pluginViews are the parts of the host that the settings take as they are, and that stay unset where the host runs
-// nothing: the settings then accept every plugin value and list no plugin, and no connection type exists. Follow returns the
-// subscription to the setting changes that the host follows, or none.
+// nothing: the settings then accept every plugin value and list no plugin, and no connection type exists. A host that sets
+// Enabled follows the setting changes.
 type pluginViews struct {
 	Types        connectionport.Types
 	Operations   connection.OperationTitles
 	Declarations license.Declarations
 	Infos        pluginInfos
 	Checks       settingsusecase.PluginSettings
-	Follow       func(subscribe settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber
+	Enabled      *settingevents.EnabledPlugins
 }
 
 // PluginExecution runs plugins and tracks their processes.
@@ -193,6 +194,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		Health:    roles.Health,
 		Processes: roles.RunningProcesses,
 	}
+	enabled := settingevents.NewEnabledPlugins()
 	prefs := &PluginPreferences{
 		configuration: pluginConfiguration{
 			pluginSettingDeclarer: checkedPlugins{settingDeclarations: management.Registry, otherTargets: management.Discovery},
@@ -202,14 +204,14 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		},
 		ApplySetting: settingsusecase.NewApplyPluginSetting(settingsusecase.ApplyPluginSettingDeps{
 			Values: management.Settings, Stopper: management.Teardown, Failures: roles.Failures, Listeners: management.Listeners, Push: management.Config,
-			Health:  roles.Health,
-			Keeper:  management.Keeper,
-			Sources: createSourceRemoval(lender),
+			Health:    roles.Health,
+			Keeper:    management.Keeper,
+			Sources:   createSourceRemoval(lender),
+			Announcer: enabled,
 		}).Execute,
 		views: pluginViews{
 			Types: types, Operations: types,
-			Declarations: management.Registry, Infos: management.Registry, Checks: management.Settings,
-			Follow: func(subscribe settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber { return subscribe },
+			Declarations: management.Registry, Infos: management.Registry, Checks: management.Settings, Enabled: enabled,
 		},
 		SetStorage: func(cacheRoot, dataRoot string) {
 			setPluginStorage(roles, cacheRoot, dataRoot)

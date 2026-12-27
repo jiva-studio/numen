@@ -69,7 +69,7 @@ func findLoggerImports(root string) ([]string, error) {
 			if err != nil {
 				return err
 			}
-			if isLoggerPackage(to) {
+			if load.IsLoggerPackage(to) {
 				wrong = append(wrong, path+" imports "+to)
 			}
 		}
@@ -89,7 +89,7 @@ func TestLoggingRule_RejectsLoggingImports(t *testing.T) {
 		"log", "log/slog", "go.uber.org/zap", "github.com/rs/zerolog",
 		"logic", "text/template", load.Module + "domain",
 	} {
-		if isLoggerPackage(to) {
+		if load.IsLoggerPackage(to) {
 			rejected = append(rejected, to)
 		}
 	}

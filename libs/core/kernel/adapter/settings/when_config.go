@@ -30,9 +30,9 @@ func (s WhenConfig) GetWhenConfig() map[string]any {
 func readAppWhenSettings(store *Store) []plugin.Setting {
 	current, err := store.ReadCheckedFile()
 	if err != nil {
-		current = DefaultFile()
+		current = store.createDefaultFile()
 	}
-	declared := GetAppDeclaration()
+	declared := store.files.GetDeclaration().manifest.Settings
 	entries := make([]plugin.Setting, 0, len(declared))
 	codec := JSONCodec{}
 	for _, one := range declared {

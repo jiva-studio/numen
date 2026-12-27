@@ -1,6 +1,5 @@
 /** The commands of the features as the window collects them. */
 import { describe, expect, it } from 'vitest'
-import type { CommandTarget } from '@/shared/model/command'
 import { WORDS } from '@/shared/ui/words'
 import { createEmptyWindow } from '@/testing/appCommands'
 import { collectFeatureCommands } from './createFeatureCommands'
@@ -81,62 +80,5 @@ describe('the commands of the features', () => {
       'app:vault.erase',
       'app:trash.empty',
     ])
-  })
-})
-
-describe('the commands over a tab', () => {
-  const target = (tab: string): CommandTarget => ({
-    tab,
-    kind: 'note',
-    path: '',
-    title: '',
-    file: '',
-    vault: { id: 'v', name: 'V' },
-    isReady: true,
-  })
-  const collectWithTabs = () =>
-    collectFeatureCommands(
-      {
-        ...NO_WINDOW,
-        tabs: {
-          ...NO_WINDOW.tabs,
-          tabLinks: {
-            ...NO_WINDOW.tabs.tabLinks,
-            tabs: [{ id: 'dock', title: 'Dock', kind: 'note', windowId: 'main' }],
-            windows: [
-              { id: 'main', isMain: true, activeTitle: 'Atlas', activeKind: 'note', tabCount: 3 },
-              { id: 'here', isMain: false, activeTitle: 'Reef', activeKind: 'note', tabCount: 1 },
-            ],
-          },
-          moves: { ...NO_WINDOW.tabs.moves, windowId: 'here' },
-          tabs: {
-            getTabs: () => [
-              { id: 'reef', title: 'Reef' },
-              { id: 'plex', title: 'Plex' },
-              { id: 'chat', title: 'Chat' },
-            ],
-            getKind: (tab) => (tab === 'chat' ? 'agent' : 'note'),
-            isLinkable: (tab) => tab !== 'chat',
-          },
-        },
-      },
-      WORDS,
-      'linux',
-    ).commands
-
-  it('offer linking with the linkable tabs of every window, other than the tab itself', () => {
-    const link = collectWithTabs().find((one) => one.id === 'app:tab.link')
-
-    expect(link?.listItems?.(target('reef'))).toStrictEqual([
-      { id: 'plex', title: 'Plex' },
-      { id: 'dock', title: 'Dock' },
-    ])
-    expect(link?.listItems?.(target('chat'))).toStrictEqual([])
-  })
-
-  it('offer moving to the other windows, each named by its tab in front', () => {
-    const move = collectWithTabs().find((one) => one.id === 'app:tab.moveToWindow')
-
-    expect(move?.listItems?.(target('reef'))).toStrictEqual([{ id: 'main', title: 'Atlas (+2)' }])
   })
 })

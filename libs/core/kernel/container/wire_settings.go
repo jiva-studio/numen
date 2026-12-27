@@ -48,12 +48,12 @@ func OpenStopFollowingSettings(prefs *PluginPreferences, res *Resources) *settin
 
 func openApplyToPlugins(c settingswiring.Parts, prefs *PluginPreferences, hosts *settingsusecase.HostSubscriptions) *settingsusecase.ApplyToPlugins {
 	var subscribe settingsusecase.ChangeSubscriber
-	if c.SettingEvents != nil {
+	if c.Feeds.File != nil && c.Feeds.Host != nil {
 		subscribe = settingswiring.GetFeed(c).Subscribe
 	}
 	return settingsusecase.NewApplyToPlugins(settingsusecase.ApplyToPluginsDeps{
 		Codec: settingsadapter.JSONCodec{}, Config: prefs.configuration, Write: settingswiring.OpenWriteSettings(c), Notify: notifyPlugins(c, prefs),
-		Subscribe: prefs.views.Follow(subscribe), Hosts: hosts, Key: &prefs.settingsHost,
+		Subscribe: subscribe, Hosts: hosts, Key: &prefs.settingsHost,
 	})
 }
 
@@ -67,12 +67,12 @@ func notifyPlugins(c settingswiring.Parts, prefs *PluginPreferences) *settingsus
 
 // NewCheckInterfaceScale returns the use case that refuses a scale outside the interface scale bounds.
 func NewCheckInterfaceScale() *settingsusecase.CheckScale {
-	return settingsusecase.NewCheckScale(settingsadapter.GetInterfaceScaleBounds())
+	return settingsusecase.NewCheckScale(settingsadapter.NewAppDeclaration().GetInterfaceScaleBounds())
 }
 
 // NewCheckTextScale returns the use case that refuses a scale outside the text scale bounds.
 func NewCheckTextScale() *settingsusecase.CheckScale {
-	return settingsusecase.NewCheckScale(settingsadapter.GetTextScaleBounds())
+	return settingsusecase.NewCheckScale(settingsadapter.NewAppDeclaration().GetTextScaleBounds())
 }
 
 func (c Config) openThemes(settingsDeps settingswiring.Parts, tasks *run.Tasks) *theme.Service {

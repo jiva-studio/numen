@@ -700,7 +700,7 @@ func TestAThemeChosenInTheWindowIsSavedIntoTheSettings(t *testing.T) {
 		t.Fatalf("failed: %v %s", selected.Msg.GetError(), selected.Msg.GetDetail())
 	}
 
-	response := adapterSettings.DefaultFile()
+	response := adapterSettings.NewAppDeclaration().CreateDefaultFile()
 	if err := adapterSettings.NewFiles().OpenAt(file, &response); err != nil {
 		t.Fatal(err)
 	}
@@ -745,7 +745,7 @@ func TestASizeChosenInTheWindowIsSavedIntoTheSettings(t *testing.T) {
 		t.Fatalf("failed: %v %s", selected.Msg.GetError(), selected.Msg.GetDetail())
 	}
 
-	response := adapterSettings.DefaultFile()
+	response := adapterSettings.NewAppDeclaration().CreateDefaultFile()
 	if err := adapterSettings.NewFiles().OpenAt(file, &response); err != nil {
 		t.Fatal(err)
 	}

@@ -196,7 +196,7 @@ func createSettingsWiring(c Config, exec *PluginExecution, prefs *PluginPreferen
 		RegistryPath:    c.RegistryPath,
 		Watches:         res.vault.watches,
 		SettingsFiles:   res.settingFiles,
-		SettingEvents:   res.settingEvents,
+		Feeds:           settingevents.Feeds{File: res.settingEvents, Host: prefs.views.Enabled},
 		PluginChanges:   &res.subscriptions.Changes,
 		Infos:           runtime.Listing,
 		Declarations:    prefs.configuration.pluginSettingDeclarer,

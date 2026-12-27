@@ -79,6 +79,17 @@ func (f files) Write(ctx context.Context, path string, content []byte, stat doma
 	return f.writer.Write(ctx, path, content, stat)
 }
 
+func (f files) Create(ctx context.Context, path string, content []byte) (domain.FileStat, error) {
+	err := f.writer.Create(ctx, path, content)
+	if errors.Is(err, ports.ErrAlreadyExists) {
+		return domain.FileStat{}, errors.Join(ports.ErrStale, err)
+	}
+	if err != nil {
+		return domain.FileStat{}, err
+	}
+	return f.reader.StatFile(ctx, path)
+}
+
 func (f files) Lock(ctx context.Context) (func(), error) {
 	release, err := f.writers.Lock(ctx, f.vault)
 	if err != nil {

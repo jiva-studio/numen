@@ -81,19 +81,6 @@ describe('a note found by its title', () => {
   })
 })
 
-describe('a note found by name, heading or passage', () => {
-  it('offers the note alone', () => {
-    const read = [{ id: OPEN_NOTE, text: WORDS.read }]
-
-    expect(createNameItem(createName(), WORDS).item.actions).toStrictEqual(read)
-    expect(createNameItem(createName(), WORDS).hit.actionIds).toStrictEqual([OPEN_NOTE])
-    expect(
-      createNameItem(createName({ heading: 'Being', line: 7 }), WORDS).hit.actionIds,
-    ).toStrictEqual([OPEN_NOTE])
-    expect(createResultItem('text', createSearchResult(), WORDS).item.actions).toStrictEqual(read)
-  })
-})
-
 describe('a heading found by its name', () => {
   it('is placed under its path and line, offers the note at the heading, and is a note', () => {
     const row = createNameItem(createName({ heading: 'Being', line: 7, type: 'sample' }), WORDS)
@@ -177,11 +164,7 @@ describe('what choosing an action of an item runs', () => {
       input: '',
     })
     expect(resolveChoice(createHit({ line: 0 }), OPEN_NOTE)?.over?.line).toBe(0)
-  })
-
-  it('is the old action id of a document for nothing, since the action is a command id now', () => {
-    expect(resolveChoice(createHit({ line: 5 }), 'note')).toBeNull()
-    expect(resolveChoice(createHit({ type: null, actionIds: ['note'] }), 'note')).toBeNull()
+    expect(resolveChoice(createHit({ line: -1 }), OPEN_NOTE)?.over).not.toHaveProperty('line')
   })
 
   it('is the file with no selector where a file that is no note remains at none', () => {

@@ -16,10 +16,16 @@ type PluginHealth interface {
 	RemovePlugin(pluginID string)
 }
 
+// EnabledAnnouncer notifies the windows that the host has switched a plugin on or off.
+type EnabledAnnouncer interface {
+	AnnounceEnabled(pluginID string, isEnabled bool)
+}
+
 // ApplyPluginSetting makes a plugin follow a setting that changed: it stores the value in memory,
 // stops the plugin when its dependencies are others, and syncs its listeners and sends it its
 // configuration. A listener that cannot be bound puts the previous value back. A plugin switched off
-// loses its health items and its indexed sources. A plugin that asks to be kept is kept, and one that no longer asks is released.
+// loses its health items and its indexed sources. A plugin that asks to be kept is kept, and one that no longer asks is
+// released. The windows are notified that a plugin is on after it is served, and that it is off before it is stopped.
 type ApplyPluginSetting struct {
 	values    PluginSettingValues
 	stopper   PluginStopper
@@ -29,6 +35,7 @@ type ApplyPluginSetting struct {
 	health    PluginHealth
 	keeper    PluginKeeper
 	sources   PluginSourceRemover
+	announcer EnabledAnnouncer
 }
 
 // ApplyPluginSettingDeps is what ApplyPluginSetting is made of.
@@ -41,13 +48,14 @@ type ApplyPluginSettingDeps struct {
 	Health    PluginHealth
 	Keeper    PluginKeeper
 	Sources   PluginSourceRemover
+	Announcer EnabledAnnouncer
 }
 
 // NewApplyPluginSetting makes the use case.
 func NewApplyPluginSetting(deps ApplyPluginSettingDeps) *ApplyPluginSetting {
 	return &ApplyPluginSetting{
 		values: deps.Values, stopper: deps.Stopper, failures: deps.Failures, listeners: deps.Listeners, push: deps.Push,
-		health: deps.Health, keeper: deps.Keeper, sources: deps.Sources,
+		health: deps.Health, keeper: deps.Keeper, sources: deps.Sources, announcer: deps.Announcer,
 	}
 }
 
@@ -85,6 +93,7 @@ func (u *ApplyPluginSetting) applyEnabledFlag(ctx context.Context, pluginID stri
 	}
 	var stopErr error
 	if !enabled {
+		u.announcer.AnnounceEnabled(pluginID, false)
 		u.dropKept(ctx, pluginID)
 		stopErr = errors.Join(u.stopper.StopPlugin(ctx, pluginID), u.removeSources(ctx, pluginID))
 		u.health.RemovePlugin(pluginID)
@@ -95,6 +104,9 @@ func (u *ApplyPluginSetting) applyEnabledFlag(ctx context.Context, pluginID stri
 	u.listeners.RefreshListeners(ctx, pluginID)
 	if enabled && u.keeper != nil {
 		u.keeper.Keep(ctx, pluginID)
+	}
+	if enabled {
+		u.announcer.AnnounceEnabled(pluginID, true)
 	}
 	return stopErr
 }

@@ -16,7 +16,7 @@ const pluginID = "md.numen.sample.speech"
 func declaredSettings(owner string) ([]manifest.Setting, bool) {
 	switch owner {
 	case settingsdomain.AppOwner:
-		return settings.GetAppDeclaration(), true
+		return settings.NewAppDeclaration().GetAppDeclaration(), true
 	case pluginID:
 		return []manifest.Setting{
 			{Key: "model", Type: "enum", Title: "Model", Options: manifest.SettingOptions{{Value: "small"}, {Value: "large"}}},
@@ -59,13 +59,13 @@ func write(t *testing.T, body string) string {
 }
 
 func openAt(path string) (settings.File, error) {
-	target := settings.DefaultFile()
+	target := settings.NewAppDeclaration().CreateDefaultFile()
 	err := settings.NewFiles().OpenAt(path, &target)
 	return target, err
 }
 
 func newDocument() *settings.File {
-	target := settings.DefaultFile()
+	target := settings.NewAppDeclaration().CreateDefaultFile()
 	return &target
 }
 

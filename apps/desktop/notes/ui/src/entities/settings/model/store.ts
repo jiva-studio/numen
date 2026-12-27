@@ -7,8 +7,8 @@
 import { ref, shallowRef } from 'vue'
 import { ReportedError } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
-import { createEmitter } from '@/shared/api/emitter'
 import type { JsonValue } from '@/shared/api/json'
+import { createPluginSwitches, HOST_FIELD_ENABLED } from './pluginSwitches'
 import { createRemoteValues } from './remoteValues'
 import type {
   Configuration,
@@ -45,9 +45,6 @@ const parseEditValue = (edit: SettingEdit): JsonValue | undefined => {
 
 /** The first element of the path of a setting of the shell. */
 const OWNER_APP = 'app'
-
-/** The field of a plugin's settings the host keeps: whether the plugin runs. */
-const HOST_FIELD_ENABLED = 'enabled'
 
 const getDeclaredDefault = (
   app: readonly PluginSettingInfo[],
@@ -86,6 +83,29 @@ const createAppDeclared = () => ({
   appGroups: shallowRef<readonly PluginSettingGroupInfo[]>([]),
 })
 
+const createSettingWrites = (
+  requestWrite: (values: ReadonlyMap<string, SettingEdit>) => Promise<void>,
+  words: Words,
+  say: MessageWriter,
+) => {
+  const writeSettings = async (edits: readonly SettingEdit[]): Promise<void> => {
+    if (edits.length === 0) return
+    say('')
+
+    try {
+      await requestWrite(new Map(edits.map((one) => [getPathKey(one.at), one])))
+    } catch (caughtError) {
+      say(`${words.unturned} ${formatError(caughtError)}`, 'error')
+    }
+  }
+
+  /** One setting written, by what is to stand there. */
+  const writeSetting = (path: readonly string[], value: JsonValue): Promise<void> =>
+    writeSettings([{ at: path, value: write(value) }])
+
+  return { writeSettings, writeSetting }
+}
+
 export function createSettingsStore(api: SettingsStoreApi, words: Words, say: MessageWriter) {
   /** Every setting currently. It holds nothing until the vault has answered. */
   const target = shallowRef<JsonValue>({})
@@ -120,6 +140,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
       plugins.value = answer.plugins ?? []
       app.value = answer.app ?? []
       hasDeclarations = true
+      pluginSwitches.takePlugins()
     })
     if (isTaken || !hasDeclarations) appGroups.value = answer.appGroups ?? []
     if (isTaken || hasDeclarations) return
@@ -130,6 +151,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
     plugins.value = values.plugins
     app.value = values.app
     hasDeclarations = true
+    pluginSwitches.takePlugins()
   }
 
   const start = async (): Promise<void> => {
@@ -163,34 +185,29 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
     return value !== undefined ? value : getDeclaredDefault(app.value, plugins.value, path)
   }
 
+  const pluginSwitches = createPluginSwitches(plugins, getCommittedSetting)
+
   const getSetting = (path: readonly string[]): JsonValue | undefined => {
     const edit = remoteValues.getRequestedValue(getPathKey(path))?.value
     return (edit && parseEditValue(edit)) ?? getCommittedSetting(path)
   }
 
-  const writeSettings = async (edits: readonly SettingEdit[]): Promise<void> => {
-    if (edits.length === 0) return
-    say('')
-
-    try {
-      await remoteValues.requestWrite(new Map(edits.map((one) => [getPathKey(one.at), one])))
-    } catch (caughtError) {
-      say(`${words.unturned} ${formatError(caughtError)}`, 'error')
-    }
-  }
-
-  /** One setting written, by what is to stand there. */
-  const writeSetting = (path: readonly string[], value: JsonValue): Promise<void> =>
-    writeSettings([{ at: path, value: write(value) }])
-
   return {
     start,
     refresh,
     /** The batches of the stream of changes of the settings, emitted as the window follows them. */
-    changes: createEmitter<readonly SettingEdit[]>(),
+    changes: pluginSwitches.changes,
     state: { target, path, plugins, app, appGroups },
-    read: { getSetting, getCommittedSetting, isPending, isRequested },
-    write: { writeSettings, writeSetting },
+    read: {
+      getSetting,
+      getCommittedSetting,
+      isPluginEnabled: pluginSwitches.isPluginEnabled,
+      getAnnouncementCount: pluginSwitches.getAnnouncementCount,
+      isPending,
+      isRequested,
+    },
+    write: createSettingWrites(remoteValues.requestWrite, words, say),
   }
 }
+
 export type SettingsStore = ReturnType<typeof createSettingsStore>

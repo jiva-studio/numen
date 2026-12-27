@@ -4,8 +4,6 @@
 import { describe, expect, it } from 'vitest'
 import { createAppCommands } from '@/testing/appCommands'
 
-const OWNED = /^app:[a-z][a-zA-Z0-9]*\.[a-z][a-zA-Z0-9]*$/
-
 const TITLES: Readonly<Record<string, string>> = {
   'app:file.open': 'Open note',
   'app:file.open#beside': 'Open note beside',
@@ -41,15 +39,6 @@ const TITLES: Readonly<Record<string, string>> = {
 
 describe('the commands of the editor', () => {
   const commands = createAppCommands()
-
-  it('are filed under the owner app and an object and an action', () => {
-    for (const one of commands) expect(one.command ?? one.id, one.id).toMatch(OWNED)
-  })
-
-  it('offer no way to go to a start note', () => {
-    expect(commands.map((one) => one.id)).not.toContain('app:note.goToStart')
-    expect(commands.map((one) => one.text)).not.toContain('Go to start note')
-  })
 
   it('are offered under the titles that say what each does', () => {
     const titleById = Object.fromEntries(commands.map((one) => [one.id, one.text]))

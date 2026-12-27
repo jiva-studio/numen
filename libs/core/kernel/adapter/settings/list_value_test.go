@@ -21,7 +21,7 @@ func getListSettings() []manifest.Setting {
 func declaredWithList(owner string) ([]manifest.Setting, bool) {
 	switch owner {
 	case settingsdomain.AppOwner:
-		return settings.GetAppDeclaration(), true
+		return settings.NewAppDeclaration().GetAppDeclaration(), true
 	case listPluginID:
 		return getListSettings(), true
 	}

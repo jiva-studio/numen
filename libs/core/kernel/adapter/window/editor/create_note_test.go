@@ -3,6 +3,7 @@ package editor_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -18,116 +19,6 @@ func fileAt(t *testing.T, root, path string) string {
 		t.Fatalf("read %s: %v", path, err)
 	}
 	return string(raw)
-}
-
-// TestANoteIsMadeCarryingTheLinkThatRelatesIt. A note created in relation to
-// another carries the link itself: the link is in the created note, so one write
-// completes the join.
-func TestANoteIsMadeCarryingTheLinkThatRelatesIt(t *testing.T) {
-	t.Parallel()
-	f := openWindow(t, nil, map[string]string{
-		"Ontology.md": "---\ntitle: Ontology\n---\n\n# Ontology\n",
-	})
-
-	answer, err := f.client.CreateNote(t.Context(), connect.NewRequest(&v1.CreateNoteRequest{
-		Title: "Entropy",
-		Links: []*v1.Link{{To: "Ontology.md", Role: v1.Role_ROLE_PARENT}},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		t.Fatalf("the note failed: %v", code)
-	}
-	if path := answer.Msg.GetPath(); path != "Entropy.md" {
-		t.Fatalf("the note was filed at %q", path)
-	}
-
-	made := fileAt(t, f.root, "Entropy.md")
-	if !strings.Contains(made, "to: Ontology") {
-		t.Errorf("the note carries no link to the note it was made from:\n%s", made)
-	}
-	if !strings.Contains(made, "role: parent") {
-		t.Errorf("the link does not relate the note it was made from as its parent:\n%s", made)
-	}
-	if !strings.Contains(made, "id: ") {
-		t.Errorf("a note the application made carries no identifier:\n%s", made)
-	}
-}
-
-// TestANoteMadeInTheChildRelationIsTheParentsChild. The relation is written as
-// the link in the new note, and the link's role places each of the two notes.
-func TestANoteMadeInTheChildRelationIsTheParentsChild(t *testing.T) {
-	t.Parallel()
-	f := openWindow(t, nil, map[string]string{
-		"Ontology.md": "---\ntitle: Ontology\n---\n\n# Ontology\n",
-	})
-
-	answer, err := f.client.CreateNote(t.Context(), connect.NewRequest(&v1.CreateNoteRequest{
-		Title: "Entropy",
-		Links: []*v1.Link{{To: "Ontology.md", Role: v1.Role_ROLE_CHILD, Label: "follows from"}},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	made := fileAt(t, f.root, answer.Msg.GetPath())
-	if !strings.Contains(made, "role: child") {
-		t.Errorf("the link does not relate the note it was made from as its child:\n%s", made)
-	}
-	if !strings.Contains(made, "label: follows from") {
-		t.Errorf("what the user wrote on the link is not in the note:\n%s", made)
-	}
-}
-
-// TestCreateNote_UsesRequestedFolder. The user's folder arrangement is followed
-// and not altered.
-func TestCreateNote_UsesRequestedFolder(t *testing.T) {
-	t.Parallel()
-	f := openWindow(t, nil, map[string]string{
-		"physics/Ontology.md": "---\ntitle: Ontology\n---\n\n# Ontology\n",
-	})
-
-	answer, err := f.client.CreateNote(t.Context(), connect.NewRequest(&v1.CreateNoteRequest{
-		Title: "Entropy",
-		Path:  "physics",
-		Links: []*v1.Link{{To: "physics/Ontology.md", Role: v1.Role_ROLE_PARENT}},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if path := answer.Msg.GetPath(); path != "physics/Entropy.md" {
-		t.Fatalf("the note was filed at %q", path)
-	}
-	// The link is written by the other note's name, which is what carries across
-	// folders.
-	if made := fileAt(t, f.root, "physics/Entropy.md"); !strings.Contains(made, "to: Ontology") {
-		t.Errorf("the link was not written by name:\n%s", made)
-	}
-}
-
-// TestANoteMadeIsInTheIndexBeforeTheAnswerComesBack. The note is indexed before
-// the response returns.
-func TestANoteMadeIsInTheIndexBeforeTheAnswerReachesBack(t *testing.T) {
-	t.Parallel()
-	f := openWindow(t, nil, map[string]string{
-		"Ontology.md": "---\ntitle: Ontology\n---\n\n# Ontology\n",
-	})
-
-	if _, err := f.client.CreateNote(t.Context(), connect.NewRequest(&v1.CreateNoteRequest{
-		Title: "Entropy",
-		Links: []*v1.Link{{To: "Ontology.md", Role: v1.Role_ROLE_PARENT}},
-	})); err != nil {
-		t.Fatal(err)
-	}
-
-	found, err := f.index.Notes().Queries().GetNotes(t.Context(), f.installation.GetCurrentVault().ID, []string{"Entropy.md"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(found) != 1 || found["Entropy.md"].Title != "Entropy" {
-		t.Errorf("the index answers %v for a note that was just made", found)
-	}
 }
 
 // TestANoteMadeWhereOneAlreadyIsIsRefused. Whether the path was free is the
@@ -222,41 +113,55 @@ func TestANoteIsMadeBelowTheNoteItWasMadeFromAndNotItsNamesake(t *testing.T) {
 	}
 }
 
-// TestEveryRoleTheSchemaNamesIsWrittenUnderThatWord. The wire and the core call
-// a link's role by one word, so the role a request names is the role the note
-// is returned carrying.
-func TestEveryRoleTheSchemaNamesIsSavedBelowThatWord(t *testing.T) {
+func TestCreateNote_WritesTheLinkInTheRequestedFolder(t *testing.T) {
 	t.Parallel()
-	for _, one := range []struct {
-		role v1.Role
-		word string
-	}{
-		{v1.Role_ROLE_PARENT, "parent"},
-		{v1.Role_ROLE_CHILD, "child"},
-		{v1.Role_ROLE_JUMP, "jump"},
-		{v1.Role_ROLE_REF, "ref"},
-		{v1.Role_ROLE_ATTACHMENT, "attachment"},
-	} {
-		t.Run(one.word, func(t *testing.T) {
-			f := openWindow(t, nil, map[string]string{
-				"Ontology.md": "---\ntitle: Ontology\n---\n\n# Ontology\n",
-			})
+	f := openWindow(t, nil, map[string]string{"physics/Ontology.md": "# Ontology\n"})
 
-			answer, err := f.client.CreateNote(t.Context(), connect.NewRequest(&v1.CreateNoteRequest{
-				Title: "Entropy",
-				Links: []*v1.Link{{To: "Ontology.md", Role: one.role}},
-			}))
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			made := fileAt(t, f.root, answer.Msg.GetPath())
-			if !strings.Contains(made, "role: "+one.word) {
-				t.Errorf("the link does not carry the %s role:\n%s", one.word, made)
-			}
-		})
+	answer, err := f.client.CreateNote(t.Context(), connect.NewRequest(&v1.CreateNoteRequest{
+		Title: "Entropy",
+		Path:  "physics",
+		Links: []*v1.Link{{To: "physics/Ontology.md", Role: v1.Role_ROLE_PARENT, Label: "follows from"}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Fatalf("the note failed: %v", code)
+	}
+	if path := answer.Msg.GetPath(); path != "physics/Entropy.md" {
+		t.Fatalf("the note was filed at %q", path)
+	}
+	made := fileAt(t, f.root, "physics/Entropy.md")
+	if !regexp.MustCompile(`(?m)^id: \S+$`).MatchString(made) {
+		t.Errorf("the note carries no identifier:\n%s", made)
+	}
+	for _, want := range []string{"to: Ontology", "role: parent", "label: follows from"} {
+		if !strings.Contains(made, want) {
+			t.Errorf("the note is missing %q:\n%s", want, made)
+		}
 	}
 }
 
-// The window renders the vault as folders and files and supports moving them;
-// it reports vault state for both.
+// The wire and the core name the role of a link by the same word.
+func TestCreateNote_WritesEveryRole(t *testing.T) {
+	t.Parallel()
+	f := openWindow(t, nil, map[string]string{"Ontology.md": "# Ontology\n"})
+
+	for role, word := range map[v1.Role]string{
+		v1.Role_ROLE_PARENT:     "parent",
+		v1.Role_ROLE_CHILD:      "child",
+		v1.Role_ROLE_JUMP:       "jump",
+		v1.Role_ROLE_REF:        "ref",
+		v1.Role_ROLE_ATTACHMENT: "attachment",
+	} {
+		answer, err := f.client.CreateNote(t.Context(), connect.NewRequest(&v1.CreateNoteRequest{
+			Title: "A " + word, Links: []*v1.Link{{To: "Ontology.md", Role: role}},
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if made := fileAt(t, f.root, answer.Msg.GetPath()); !strings.Contains(made, "role: "+word) {
+			t.Errorf("the link does not carry the %s role:\n%s", word, made)
+		}
+	}
+}

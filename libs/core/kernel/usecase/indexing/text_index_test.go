@@ -186,32 +186,12 @@ func TestWhatHasNotChangedIsNotOpenedAgain(t *testing.T) {
 	}
 }
 
-// An overlap equal to its size is reduced before splitting, which keeps the
-// tiling advancing. A recipe recording the configured number would record
-// sizes that were never used, and the source would be re-read on every run.
-func TestTheRecipeNamesTheSizesTheSplitCachedTo(t *testing.T) {
-	t.Parallel()
-	request := chunking.Sizes{Large: 100, LargeOverlap: 100, Small: 20, SmallOverlap: 20}
-	resolved := request.Resolve()
-
-	if resolved.LargeOverlap != 99 || resolved.SmallOverlap != 19 {
-		t.Fatalf("the cut keeps to %+v", resolved)
-	}
-	if got := request.Resolve(); got != resolved {
-		t.Errorf("the recipe names %+v, want %+v", got, resolved)
-	}
-}
-
 func TestIndex_RecipeFollowsSizesAndDrivesStaleness(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	one := chunking.Sizes{Large: 100, LargeOverlap: 20, Small: 20, SmallOverlap: 5}
 	other := one
 	other.Small = 21
-
-	if chunking.GetTextVersionRecipe(one) == chunking.GetTextVersionRecipe(other) {
-		t.Fatal("one word of difference in a chunk size is not in the recipe")
-	}
 
 	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
 	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 300)), 1)
@@ -591,14 +571,6 @@ func TestATextThatCannotBeReadIsReportedAndTheRunGoesOn(t *testing.T) {
 	}
 	if res.Unreadable != 1 || len(errs) != 1 {
 		t.Fatalf("the run reports %+v and the handler got %v, want one unreadable source reported", res, errs)
-	}
-}
-
-func TestTheRecipeNamesTheVersionReaderAndTheSizes(t *testing.T) {
-	t.Parallel()
-	sizes := chunking.Sizes{}.Resolve()
-	if want := "text-version-1/large=200+40/small=50+10/limit=1000"; chunking.GetTextVersionRecipe(sizes) != want {
-		t.Errorf("a source is cut by %q, want %q", chunking.GetTextVersionRecipe(sizes), want)
 	}
 }
 

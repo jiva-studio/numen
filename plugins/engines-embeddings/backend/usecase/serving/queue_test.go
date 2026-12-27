@@ -25,3 +25,28 @@ func TestLocalEmbeddingQueriesAndIndexBatchesWaitAtTheirOwnPriority(t *testing.T
 		}
 	}
 }
+
+type countedTurn struct {
+	grantedTurn
+	releases *int
+}
+
+func (c countedTurn) Release() error {
+	*c.releases++
+	return nil
+}
+
+func TestLocalEmbeddingReleasesItsTurn(t *testing.T) {
+	releases := 0
+	srv := newServerWith(func(p *Ports) {
+		p.Queue = func(context.Context, host.Work) (host.Turn, error) { return countedTurn{releases: &releases}, nil }
+	})
+
+	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"text"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if releases != 1 {
+		t.Errorf("released the turn %d times, want once", releases)
+	}
+}
