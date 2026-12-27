@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -11,10 +12,15 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	sessiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/syncphase"
 	domaintransfer "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
+
+func getOnlineDevice() syncphase.Device {
+	return syncphase.Device{IsChosen: true, IsReachable: true}
+}
 
 type rig struct {
 	host     *fakeHost
@@ -92,10 +98,11 @@ func TestListVaults_SortsClassifiesAndPopulatesFields(t *testing.T) {
 		},
 	}
 
-	listed, err := NewListVaults(r.deps).Execute(t.Context())
+	listing, err := NewListVaults(r.deps).Execute(t.Context(), getOnlineDevice())
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
+	listed := listing.Vaults
 	wantOrder := []domain.VaultID{"v-a0", "v-a1", "v-foreign", "v-plain", "v-a", "v-b", "v-recv", "v-copy"}
 	gotOrder := make([]domain.VaultID, len(listed))
 	byID := map[domain.VaultID]Vault{}
@@ -146,7 +153,7 @@ func TestListVaults_ErrorPaths(t *testing.T) {
 		t.Parallel()
 		r := newRig()
 		r.host.err = boom
-		if _, err := NewListVaults(r.deps).Execute(t.Context()); !errors.Is(err, boom) {
+		if _, err := NewListVaults(r.deps).Execute(t.Context(), getOnlineDevice()); !errors.Is(err, boom) {
 			t.Errorf("GetVaults err = %v, want boom", err)
 		}
 	})
@@ -171,10 +178,11 @@ func TestListVaults_ListsAVaultWhoseStateCannotBeReadWithTheProblemAndTheOtherVa
 			r.progress.statuses["v2"] = ports.Status{ConflictCount: 2}
 			breakFirst(r)
 
-			vaults, err := NewListVaults(r.deps).Execute(t.Context())
+			listing, err := NewListVaults(r.deps).Execute(t.Context(), getOnlineDevice())
 			if err != nil {
 				t.Fatalf("Execute: %v, want the vaults listed", err)
 			}
+			vaults := listing.Vaults
 			if len(vaults) != 2 || vaults[0].ID != "v1" || vaults[0].Problem != "boom" {
 				t.Fatalf("vaults = %+v, want v1 listed with the problem %q", vaults, "boom")
 			}
@@ -182,6 +190,80 @@ func TestListVaults_ListsAVaultWhoseStateCannotBeReadWithTheProblemAndTheOtherVa
 				t.Errorf("v2 = %+v, want it connected with its 2 conflicts and no problem", vaults[1])
 			}
 		})
+	}
+}
+
+func getPhases(listing Listing) map[domain.VaultID]syncphase.Phase {
+	phases := map[domain.VaultID]syncphase.Phase{}
+	for _, one := range listing.Vaults {
+		phases[one.ID] = one.Phase
+	}
+	return phases
+}
+
+func TestListVaults_GivesEachVaultItsOwnPhaseAndTheFirstOfThemToAll(t *testing.T) {
+	t.Parallel()
+	r := newRig()
+	r.host.vaults = []domain.Vault{{ID: "groceries", Name: "Groceries"}, {ID: "recipes", Name: "Recipes"}, {ID: "garden", Name: "Garden"}, {ID: "plain", Name: "Plain"}}
+	r.state.links["groceries"] = vaultlink.Link{RemoteVaultID: "0102"}
+	r.state.links["recipes"] = vaultlink.Link{RemoteVaultID: "0304"}
+	r.state.links["garden"] = vaultlink.Link{RemoteVaultID: "0506"}
+	r.progress.statuses["groceries"] = ports.Status{IsKeyPending: true}
+	r.progress.statuses["recipes"] = ports.Status{ConflictCount: 1}
+	list := NewListVaults(r.deps)
+
+	listing, err := list.Execute(t.Context(), getOnlineDevice())
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	want := map[domain.VaultID]syncphase.Phase{
+		"groceries": syncphase.UpdatingKey, "recipes": syncphase.Conflict, "garden": syncphase.Synced, "plain": syncphase.None,
+	}
+	if got := getPhases(listing); !maps.Equal(got, want) || listing.Phase != syncphase.UpdatingKey {
+		t.Errorf("phases = %v and %q for all, want %v and %q", got, listing.Phase, want, syncphase.UpdatingKey)
+	}
+
+	listing, err = list.Execute(t.Context(), syncphase.Device{IsChosen: true})
+	if err != nil {
+		t.Fatalf("Execute with the server away: %v", err)
+	}
+	want = map[domain.VaultID]syncphase.Phase{
+		"groceries": syncphase.Waiting, "recipes": syncphase.Waiting, "garden": syncphase.Waiting, "plain": syncphase.None,
+	}
+	if got := getPhases(listing); !maps.Equal(got, want) || listing.Phase != syncphase.Waiting {
+		t.Errorf("phases with the server away = %v and %q for all, want %v and %q", got, listing.Phase, want, syncphase.Waiting)
+	}
+}
+
+func TestListVaults_LeavesAReceivedVaultOutOfThePhaseOfAll(t *testing.T) {
+	t.Parallel()
+	r := newRig()
+	r.host.vaults = []domain.Vault{{ID: "shared", Name: "Shared"}, {ID: "recipes", Name: "Recipes"}}
+	r.state.links["shared"] = vaultlink.Link{Kind: vaultlink.KindReceived, RemoteVaultID: "0102"}
+	r.state.links["recipes"] = vaultlink.Link{RemoteVaultID: "0304"}
+	r.progress.statuses["shared"] = ports.Status{ConflictCount: 1}
+
+	listing, err := NewListVaults(r.deps).Execute(t.Context(), getOnlineDevice())
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if got := getPhases(listing)["shared"]; got != syncphase.Conflict || listing.Phase != syncphase.Synced {
+		t.Errorf("the received vault is in %q and all in %q, want %q and %q", got, listing.Phase, syncphase.Conflict, syncphase.Synced)
+	}
+}
+
+func TestListVaults_CountsAVaultWhoseLinkCannotBeReadInThePhaseOfAll(t *testing.T) {
+	t.Parallel()
+	r := newRig()
+	r.host.vaults = []domain.Vault{{ID: "recipes", Name: "Recipes"}}
+	r.state.linkErrs["recipes"] = errors.New("the link cannot be read")
+
+	listing, err := NewListVaults(r.deps).Execute(t.Context(), getOnlineDevice())
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if got := getPhases(listing)["recipes"]; got != syncphase.Conflict || listing.Phase != syncphase.Conflict {
+		t.Errorf("the vault is in %q and all in %q, want both in %q", got, listing.Phase, syncphase.Conflict)
 	}
 }
 
@@ -194,7 +276,7 @@ func TestListVaults_FailsWhenTheContextEnds(t *testing.T) {
 	cancel()
 	r.state.linkErrs["v1"] = ctx.Err()
 
-	if _, err := NewListVaults(r.deps).Execute(ctx); !errors.Is(err, context.Canceled) {
+	if _, err := NewListVaults(r.deps).Execute(ctx, getOnlineDevice()); !errors.Is(err, context.Canceled) {
 		t.Errorf("Execute = %v, want %v", err, context.Canceled)
 	}
 }

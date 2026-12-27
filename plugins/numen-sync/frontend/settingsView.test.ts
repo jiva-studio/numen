@@ -10,7 +10,7 @@ describe('the settings views of the sync plugin', () => {
           hasIdentity: false,
           isSyncChosen: false,
           isReachable: true,
-          items: [],
+          stopReason: '',
           subscriptionChanges: 0,
           catalogChanges: 0,
         }),

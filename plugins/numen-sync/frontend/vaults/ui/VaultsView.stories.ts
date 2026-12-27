@@ -73,7 +73,7 @@ const createClient = (setup: Setup): VaultsClient => ({
       hasIdentity: true,
       isSyncChosen: true,
       isReachable: setup.isReachable ?? true,
-      items: [],
+      stopReason: '',
       subscriptionChanges: 0,
       catalogChanges: 0,
     })
@@ -134,7 +134,10 @@ export const Synced: Story = {
 }
 
 export const ChangedOnTwoDevices: Story = {
-  args: { client: createClient({ vaults: [{ ...work, conflictCount: 3 }] }), now: () => NOW },
+  args: {
+    client: createClient({ vaults: [{ ...work, phase: 'conflict', conflictCount: 3 }] }),
+    now: () => NOW,
+  },
   play: async ({ canvasElement }) => {
     await expect(
       await within(canvasElement).findByText('3 files changed on two devices'),
@@ -146,7 +149,11 @@ export const DeletionsPaused: Story = {
   args: {
     client: createClient({
       vaults: [
-        { ...work, pausedDeletions: { id: 'p1', count: 5, tracked: 10, direction: 'send' } },
+        {
+          ...work,
+          phase: 'paused',
+          pausedDeletions: { id: 'p1', count: 5, tracked: 10, direction: 'send' },
+        },
       ],
     }),
     now: () => NOW,
@@ -160,7 +167,10 @@ export const DeletionsPaused: Story = {
 }
 
 export const ServerAway: Story = {
-  args: { client: createClient({ vaults: [work], isReachable: false }), now: () => NOW },
+  args: {
+    client: createClient({ vaults: [{ ...work, phase: 'waiting' }], isReachable: false }),
+    now: () => NOW,
+  },
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText('Last sync 5 minutes ago')).toBeVisible()
   },

@@ -24,7 +24,12 @@ export interface PhoneVaultRow {
 }
 
 export function usePhoneVaults(
-  apis: { vaults: VaultApi; sync: SyncApi; identity: IdentityApi; onVaultOpen: (vault: Vault) => void },
+  apis: {
+    vaults: VaultApi
+    sync: SyncApi
+    identity: IdentityApi
+    onVaultOpen: (vault: Vault) => void
+  },
   sync: SyncState,
   vaults: KnownValue<readonly Vault[]>,
   onFailure: (failure: ActionFailure) => void,
@@ -40,13 +45,14 @@ export function usePhoneVaults(
   const phone = computed<readonly PhoneVaultRow[]>(() =>
     vaults.current.value.map((vault) => {
       const current = status.value
-      if (current === undefined) return { id: vault.id, name: vault.name, detail: '', isSynced: undefined }
+      if (current === undefined)
+        return { id: vault.id, name: vault.name, detail: '', isSynced: undefined }
       const synced = current.vaults.find((one) => one.id === vault.id)
       const isSynced = synced !== undefined && synced.state !== 'notConnected'
       return {
         id: vault.id,
         name: vault.name,
-        detail: isSynced ? getSyncLabel(current, synced, true) : WORDS.onlyOnPhone,
+        detail: isSynced ? getSyncLabel(synced, true) : WORDS.onlyOnPhone,
         isSynced,
       }
     }),

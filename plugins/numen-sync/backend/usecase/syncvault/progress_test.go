@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/syncphase"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/listvaults"
 )
@@ -40,11 +41,11 @@ func TestSyncVault_TheListOfVaultsCountsEveryFileAPassSendsFromItsStart(t *testi
 
 func readProgress(t *testing.T, list *listvaults.ListVaults) (transfer.Progress, error) {
 	t.Helper()
-	vaults, err := list.Execute(t.Context())
+	listing, err := list.Execute(t.Context(), syncphase.Device{IsChosen: true, IsReachable: true})
 	if err != nil {
 		return transfer.Progress{}, err
 	}
-	for _, vault := range vaults {
+	for _, vault := range listing.Vaults {
 		if vault.ID == source {
 			return vault.Progress, nil
 		}

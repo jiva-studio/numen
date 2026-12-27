@@ -6,7 +6,13 @@ import {
   type KnownIdentity,
   type PhoneIdentity,
 } from '@/entities/identity'
-import { createKnownSync, getSyncLabel, useSyncStatus, type KnownSync, type SyncApi } from '@/entities/synced-vault'
+import {
+  createKnownSync,
+  getSyncLabel,
+  useSyncStatus,
+  type KnownSync,
+  type SyncApi,
+} from '@/entities/synced-vault'
 import { useIdentityCreate } from '@/features/identity-create'
 import { useIdentityRestore } from '@/features/identity-restore'
 import { useRecoveryWords } from '@/features/recovery-words'
@@ -62,7 +68,9 @@ function getFirstStage(identity: PhoneIdentity | null | undefined): SyncStage {
 }
 
 function readConnectedLabel(current: ReturnType<typeof useSyncStatus>['status']['value']): string {
-  return current?.vault === undefined || current.vault.state === 'notConnected' ? '' : getSyncLabel(current)
+  return current?.vault === undefined || current.vault.state === 'notConnected'
+    ? ''
+    : getSyncLabel(current.vault)
 }
 
 /**
@@ -82,7 +90,9 @@ export function useSyncPage(
 ) {
   const { current } = known.identity
   const stage = ref<SyncStage>(getFirstStage(current.value))
-  const phoneIdentity: ComputedRef<PhoneIdentity | undefined> = computed(() => current.value ?? undefined)
+  const phoneIdentity: ComputedRef<PhoneIdentity | undefined> = computed(
+    () => current.value ?? undefined,
+  )
   const problem = ref('')
   const recoveryWords = useRecoveryWords(apis, onFailure)
   const create = useIdentityCreate(apis.identity, onFailure)
@@ -124,7 +134,8 @@ export function useSyncPage(
   /** Makes the backup when the three words are right, and shows the identity with its backup. */
   async function confirmWords(): Promise<void> {
     const checked = phoneIdentity.value
-    if (checked && (await recoveryWords.actions.confirm())) known.identity.set({ ...checked, isBackedUp: true })
+    if (checked && (await recoveryWords.actions.confirm()))
+      known.identity.set({ ...checked, isBackedUp: true })
   }
 
   const isConnectable = computed(() => status.value?.vault?.state === 'notConnected')

@@ -99,7 +99,7 @@ func (g VaultList) NewListing() listvaults.Deps {
 // of the sync on this device.
 func (g VaultList) NewVaultListUses(listing listvaults.Deps) (*listvaults.ListVaults, *vaultstatus.GetStatus) {
 	return listvaults.NewListVaults(listing), vaultstatus.NewGetStatus(vaultstatus.Deps{
-		Identity: g.Identity, Choice: g.Choice, Contact: g.Contact, Errors: g.Errors, Subscription: g.Subscription, Host: g.Host, Statuses: g.Statuses,
+		Identity: g.Identity, Choice: g.Choice, Contact: g.Contact, Errors: g.Errors, Subscription: g.Subscription,
 	})
 }
 

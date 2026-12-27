@@ -62,7 +62,7 @@ export const Synced: Story = {
 export const Hidden: Story = {
   tags: ['behavior'],
   args: {
-    phase: 'hidden',
+    phase: 'none',
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)

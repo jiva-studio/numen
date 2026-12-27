@@ -29,7 +29,7 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const pendingRemoval = shallowRef<Row | null>(null)
 const unsynced = computed(() => props.state.currentVault.unsynced.value)
-const isShown = computed(() => unsynced.value !== null || props.state.phase.value !== 'hidden')
+const isShown = computed(() => unsynced.value !== null || props.state.phase.value !== 'none')
 
 /* -------------------------------- Handlers -------------------------------- */
 function onConfirmRemove(): void {
