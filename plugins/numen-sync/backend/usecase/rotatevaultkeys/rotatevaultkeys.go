@@ -156,33 +156,80 @@ func (u *RotateVaultKeys) readTarget(ctx context.Context, id domain.VaultID) (co
 	return connectedVault{id: id, remote: remote, link: link}, nil
 }
 
-func (u *RotateVaultKeys) tryRotate(ctx context.Context, target *connectedVault, own session.Identity) (isRotated, isDone bool, err error) {
+// RotateRemote gives the synced vault of the catalog a key of the epoch of the account keys, also when no vault of this device
+// is connected to it, and returns the keys of the vault. It returns vaultlink.ErrNoVault for a vault the catalog does not have
+// or lists as removed.
+func (u *RotateVaultKeys) RotateRemote(ctx context.Context, remote []byte) ([]vaultlink.VaultKey, error) {
+	own, err := u.deps.Identity.GetPublicIdentity(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for range maxTries {
+		stored, err := u.readStored(ctx, remote, own)
+		if err != nil {
+			return nil, err
+		}
+		if stored == nil {
+			return nil, vaultlink.ErrNoVault
+		}
+		if stored.hasKeyFor(own) {
+			return stored.body.GetKeys(), nil
+		}
+		keys, err := u.appendFreshKey(ctx, stored, own)
+		if err != nil || keys != nil {
+			return keys, err
+		}
+	}
+	return nil, ErrCatalogBusy
+}
+
+// storedVault is a vault of the catalog as its last entry describes it, with the entries it was read from.
+type storedVault struct {
+	id      []byte
+	body    vaultlink.CatalogBody
+	entries []*vaultlink.CatalogEntry
+}
+
+func (s *storedVault) hasKeyFor(own session.Identity) bool {
+	return vaultlink.GetNewestEpoch(s.body.GetKeys()) >= own.KeyEpoch
+}
+
+func (u *RotateVaultKeys) readStored(ctx context.Context, remote []byte, own session.Identity) (*storedVault, error) {
 	entries, err := u.readEntries(ctx, own)
 	if err != nil {
-		return false, true, err
+		return nil, err
 	}
-	last := getLastEntry(entries, target.remote)
+	last := getLastEntry(entries, remote)
 	if last == nil {
-		return false, true, nil
+		return nil, nil
 	}
 	body, err := u.openBody(ctx, last)
+	if err != nil || body.Removed {
+		return nil, err
+	}
+	return &storedVault{id: last.VaultID, body: body, entries: entries}, nil
+}
+
+func (u *RotateVaultKeys) appendFreshKey(ctx context.Context, stored *storedVault, own session.Identity) ([]vaultlink.VaultKey, error) {
+	next, err := addFreshKey(u.deps.Random, stored.body.GetKeys(), own.KeyEpoch)
 	if err != nil {
+		return nil, err
+	}
+	return u.append(ctx, stored.entries, stored.id, withKeys(stored.body, next), own)
+}
+
+func (u *RotateVaultKeys) tryRotate(ctx context.Context, target *connectedVault, own session.Identity) (isRotated, isDone bool, err error) {
+	stored, err := u.readStored(ctx, target.remote, own)
+	if err != nil || stored == nil {
 		return false, true, err
 	}
-	if body.Removed {
+	if err := u.store(ctx, target, stored.body.GetKeys()); err != nil {
+		return false, true, err
+	}
+	if stored.hasKeyFor(own) {
 		return false, true, nil
 	}
-	if err := u.store(ctx, target, body.GetKeys()); err != nil {
-		return false, true, err
-	}
-	if vaultlink.GetNewestEpoch(body.GetKeys()) >= own.KeyEpoch {
-		return false, true, nil
-	}
-	next, err := addFreshKey(u.deps.Random, body.GetKeys(), own.KeyEpoch)
-	if err != nil {
-		return false, true, err
-	}
-	keys, err := u.append(ctx, entries, last.VaultID, withKeys(body, next), own)
+	keys, err := u.appendFreshKey(ctx, stored, own)
 	if err != nil {
 		return false, true, err
 	}
