@@ -44,7 +44,7 @@ describe('getSyncLabel', () => {
     expect(await getLabelsOf(vault)).toStrictEqual({ label, timed: label })
   })
 
-  it('says when a synced vault last synced where a time is asked for', async () => {
+  it('shows the time of the last sync of a synced vault in a timed label', async () => {
     const vault = { phase: 'synced', lastSyncedAt: '2026-12-21T09:40:00' } as const
 
     expect(await getLabelsOf(vault)).toStrictEqual({ label: 'Synced', timed: 'Synced at 09:40' })

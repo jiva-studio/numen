@@ -65,9 +65,9 @@ func (v *Vault) getFacts() syncphase.Vault {
 	}
 }
 
-// Listing is the vaults of the installation. Phase is the one phase of its connected vaults and of those whose state could
+// DeviceVaults is the vaults of this device. Phase is the one phase of its connected vaults and of those whose state could
 // not be read.
-type Listing struct {
+type DeviceVaults struct {
 	Phase  syncphase.Phase
 	Vaults []Vault
 }
@@ -94,10 +94,10 @@ func NewListVaults(deps Deps) *ListVaults { return &ListVaults{deps: deps} }
 // Execute returns the vaults ordered by name, then by id. Of vaults linked to one synced vault only the first is
 // connected and the others are copies. A vault whose key this identity cannot open is not connected. A vault whose
 // state cannot be read is listed with the problem, and the others as they are. The state of the device is part of each phase.
-func (u *ListVaults) Execute(ctx context.Context, device syncphase.Device) (Listing, error) {
+func (u *ListVaults) Execute(ctx context.Context, device syncphase.Device) (DeviceVaults, error) {
 	vaults, err := u.deps.Host.GetVaults(ctx)
 	if err != nil {
-		return Listing{}, err
+		return DeviceVaults{}, err
 	}
 	slices.SortStableFunc(vaults, func(a, c domain.Vault) int {
 		return strings.Compare(a.Name+"\x00"+string(a.ID), c.Name+"\x00"+string(c.ID))
@@ -109,7 +109,7 @@ func (u *ListVaults) Execute(ctx context.Context, device syncphase.Device) (List
 		one, err := u.getVault(ctx, vault, holders)
 		if err != nil {
 			if ctx.Err() != nil {
-				return Listing{}, err
+				return DeviceVaults{}, err
 			}
 			one.Problem = err.Error()
 		}
@@ -121,7 +121,7 @@ func (u *ListVaults) Execute(ctx context.Context, device syncphase.Device) (List
 		}
 		listed = append(listed, one)
 	}
-	return Listing{Phase: syncphase.GetPhase(device, facts...), Vaults: listed}, nil
+	return DeviceVaults{Phase: syncphase.GetPhase(device, facts...), Vaults: listed}, nil
 }
 
 func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders map[string]bool) (Vault, error) {

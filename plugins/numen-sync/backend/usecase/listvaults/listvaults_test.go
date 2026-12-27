@@ -193,7 +193,7 @@ func TestListVaults_ListsAVaultWhoseStateCannotBeReadWithTheProblemAndTheOtherVa
 	}
 }
 
-func getPhases(listing Listing) map[domain.VaultID]syncphase.Phase {
+func getPhases(listing DeviceVaults) map[domain.VaultID]syncphase.Phase {
 	phases := map[domain.VaultID]syncphase.Phase{}
 	for _, one := range listing.Vaults {
 		phases[one.ID] = one.Phase
@@ -201,7 +201,7 @@ func getPhases(listing Listing) map[domain.VaultID]syncphase.Phase {
 	return phases
 }
 
-func TestListVaults_GivesEachVaultItsOwnPhaseAndTheFirstOfThemToAll(t *testing.T) {
+func TestListVaults_ReturnsOnePhaseForEachVaultAndOneForAll(t *testing.T) {
 	t.Parallel()
 	r := newRig()
 	r.host.vaults = []domain.Vault{{ID: "groceries", Name: "Groceries"}, {ID: "recipes", Name: "Recipes"}, {ID: "garden", Name: "Garden"}, {ID: "plain", Name: "Plain"}}
@@ -235,7 +235,7 @@ func TestListVaults_GivesEachVaultItsOwnPhaseAndTheFirstOfThemToAll(t *testing.T
 	}
 }
 
-func TestListVaults_LeavesAReceivedVaultOutOfThePhaseOfAll(t *testing.T) {
+func TestListVaults_IgnoresAReceivedVaultInThePhaseOfAll(t *testing.T) {
 	t.Parallel()
 	r := newRig()
 	r.host.vaults = []domain.Vault{{ID: "shared", Name: "Shared"}, {ID: "recipes", Name: "Recipes"}}
