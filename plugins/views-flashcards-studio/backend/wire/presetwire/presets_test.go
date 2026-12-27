@@ -297,3 +297,30 @@ func TestSettingsTheCoreCannotMakeOutAreRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestACurveKeepsEachOfItsNumbers(t *testing.T) {
+	got := ConvertCurveToWire(flashcards.Curve{Curve: projection.Curve{
+		Goal: projection.GoalMinutes, Grid: []float64{1.5}, Days: []string{"2026-03-02"},
+		Now:       projection.CurvePoint{Index: 1, Value: 2, Day: "2026-03-03"},
+		Suggested: projection.CurvePoint{Index: 3, Value: 4, Day: "2026-03-04"},
+		Decks:     5, Cards: 6, Overdue: 7, Unbegun: 8,
+		Points: []projection.Point{{
+			Reviews: 9, Minutes: 10, Retained: 0.11, Due: 12, Share: 0.13, IsEnough: true, Short: 14,
+			Closed: projection.BudgetNames{projection.ClosedMinutes}, Clears: 15, Learned: 16, Learns: 17, Backlog: []int{18},
+		}},
+	}})
+
+	want := &api.Curve{
+		Goal: api.GoalMinutesADay, Grid: []float64{1.5}, Days: []string{"2026-03-02"},
+		Now:       &api.CurvePoint{At: 1, Value: 2, Day: "2026-03-03"},
+		Suggested: &api.CurvePoint{At: 3, Value: 4, Day: "2026-03-04"},
+		Decks:     5, Cards: 6, Overdue: 7, Unbegun: 8,
+		At: []*api.Point{{
+			Reviews: 9, Minutes: 10, Retained: 0.11, Due: 12, Through: 0.13, IsEnough: true, Short: 14,
+			Closed: []api.BudgetName{api.BudgetNameMinutesADay}, Clears: 15, Learned: 16, Learns: new(int32(17)), Backlog: []int32{18},
+		}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the curve is %+v with the point %+v, want %+v with %+v", got, got.At[0], want, want.At[0])
+	}
+}

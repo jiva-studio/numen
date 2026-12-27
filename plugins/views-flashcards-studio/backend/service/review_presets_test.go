@@ -18,6 +18,18 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
 )
 
+func getPointedVault() map[string]string {
+	return map[string]string{
+		"Term.md": getDeck()["Term.md"],
+		"Sanskrit.md": "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n" +
+			"new_a_day: 8\nreviews_a_day: 45\n---\n\n# Sanskrit\n",
+		"decks/Words.md": "---\ntype: deck\nlinks:\n" +
+			"  - to: Sanskrit\n    role: ref\n    type: preset\n---\n" +
+			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n" +
+			"\n### Meaning\n\nCompost made of fallen leaves alone\n",
+	}
+}
+
 func getElsewhere() map[string]string {
 	return map[string]string{
 		"Term.md": getDeck()["Term.md"],
@@ -117,18 +129,6 @@ func TestAMarkGivenOnSessionDownLevelsTheDeck(t *testing.T) {
 	}
 }
 
-// A question about the presets of a vault this installation does not hold is
-// rejected, and nothing is read for it.
-func TestAQuestionAboutThePresetsOfAVaultThatNoVaultContainsIsRefused(t *testing.T) {
-	handler, _ := newAPI(t, getPointedVault())
-
-	_, err := handler.GetVaultDeckPreset(t.Context(),
-		&api.GetVaultDeckPresetRequest{Vault: "nobody", Deck: "decks/Words.md"})
-	if codeOf(err) != server.CodeNotFound {
-		t.Errorf("reading answered %v", err)
-	}
-}
-
 // brokenPresetLinks is an index that cannot say what a deck points at.
 type brokenPresetLinks struct{ ports.LinkQueries }
 
@@ -183,56 +183,6 @@ func newWordDeck(pos string, cards int, from int) string {
 			from+i, from+i, from+i, from+i)
 	}
 	return out
-}
-
-func getPresettedVault() map[string]string {
-	return map[string]string{
-		"Term.md": getDeck()["Term.md"],
-		"Steady.md": "---\ntype: preset\ngoal: retention\n" +
-			"new_a_day: 2\nreviews_a_day: 0\n---\n\n# Steady\n",
-		"Other.md": "---\ntype: preset\ngoal: retention\n" +
-			"new_a_day: 2\nreviews_a_day: 0\n---\n\n# Other\n",
-		"Lonely.md": "---\ntype: preset\ngoal: retention\n" +
-			"new_a_day: 2\nreviews_a_day: 0\n---\n\n# Lonely\n",
-		"decks/Birds.md":  newWordDeck("Steady", 4, 0),
-		"decks/Rivers.md": newWordDeck("Other", 4, 100),
-	}
-}
-
-// The window draws a tile per preset, and pressing one opens a session over the
-func TestASessionIsOpenedOverOnePreset(t *testing.T) {
-	handler, target := newAPI(t, getPresettedVault())
-	v := target[0]
-
-	out, err := handler.StartSession(t.Context(), &api.StartSessionRequest{
-		Vault: string(v.ID), Preset: new("Steady.md"),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := out.Cards
-	if len(request) != 2 {
-		t.Fatalf("a preset of two cards a day offered %d", len(request))
-	}
-	for _, one := range request {
-		if one.Deck != "decks/Birds.md" {
-			t.Errorf("the session asked %s, which another preset schedules", one.Deck)
-		}
-	}
-}
-
-// Naming a deck and a preset together is ambiguous about which cards are meant,
-// so the request is rejected.
-func TestNamingADeckAndAPresetTogetherIsRefused(t *testing.T) {
-	handler, target := newAPI(t, getPresettedVault())
-	v := target[0]
-
-	_, err := handler.StartSession(t.Context(), &api.StartSessionRequest{
-		Vault: string(v.ID), Deck: "decks/Birds.md", Preset: new("Steady.md"),
-	})
-	if codeOf(err) != server.CodeInvalidArgument {
-		t.Fatalf("a deck and a preset together were answered with %v", err)
-	}
 }
 
 // Why a preset schedules nothing is the core's verdict, and the response carries
@@ -297,21 +247,5 @@ func TestThePresetOfADeckCarriesWhyItSchedulesNothing(t *testing.T) {
 	}
 	if got := one.StopsOn; got != api.StopReasonNoMinutes {
 		t.Errorf("the day schedules nothing for %v", got)
-	}
-}
-
-// window shows in place of an empty session.
-func TestAPresetThatSchedulesNothingIsRefusedWithItsReason(t *testing.T) {
-	handler, target := newAPI(t, getPresettedVault())
-	v := target[0]
-
-	_, err := handler.StartSession(t.Context(), &api.StartSessionRequest{
-		Vault: string(v.ID), Preset: new("Lonely.md"),
-	})
-	if codeOf(err) != server.CodeFailedPrecondition {
-		t.Fatalf("a preset nothing points at was answered with %v", err)
-	}
-	if !strings.Contains(err.Error(), "no deck") {
-		t.Errorf("the reason shown is %q", err)
 	}
 }

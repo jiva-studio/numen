@@ -134,9 +134,13 @@ func TestTheShortestDayThatAsksEverythingIsSuggested(t *testing.T) {
 		t.Errorf("%+v is suggested, and the shortest day asking everything is %+v",
 			got.Suggested, want)
 	}
-	// And the place before it is one the minutes closed.
-	if before := got.Points[want.Index-1]; !before.Closed.Has(projection.ClosedMinutes) {
-		t.Errorf("the place under the one suggested was closed by %v", before.Closed)
+	for i, before := range got.Points[:want.Index] {
+		if !before.Closed.Has(projection.ClosedMinutes) {
+			t.Errorf("a day of %v minutes was closed by %v, want the minutes", got.Grid[i], before.Closed)
+		}
+	}
+	if suggested, longest := got.Points[want.Index].Reviews, got.Points[len(got.Points)-1].Reviews; suggested != longest {
+		t.Errorf("the suggested day has %v cards and the longest day %v", suggested, longest)
 	}
 }
 
@@ -175,6 +179,32 @@ func TestTheCurveOfRetentionCoversTheWholeRange(t *testing.T) {
 	least, most := got.Points[0].Retained, got.Points[len(got.Points)-1].Retained
 	if most <= least {
 		t.Errorf("the easiest target retains %v and the hardest %v", least, most)
+	}
+}
+
+func TestTheCurveOfRetentionIsFlatWhenOneShowingADayBinds(t *testing.T) {
+	t.Parallel()
+	s := openVault(t, newStudiedNotes(200))
+	record := s.run(t, getNoon().AddDate(0, 0, -90))
+	for i := range 120 {
+		answer(t, record, cardID(i), 4*time.Second)
+	}
+	p := review.Preset{
+		Goal: review.GoalRetention, Retention: 0.87, NewADay: 12, ReviewsADay: 1, Counts: review.BudgetUnitShows,
+	}
+
+	got, err := s.curves(getNoon()).Execute(t.Context(), s.vault, "Sanskrit.md", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	least := got.Points[0].Minutes
+	if least <= 0 {
+		t.Fatalf("the lowest target costs %v minutes a day", least)
+	}
+	for i, one := range got.Points {
+		if one.Minutes != least {
+			t.Errorf("a target of %v costs %v minutes, want the %v of every target", got.Grid[i], one.Minutes, least)
+		}
 	}
 }
 

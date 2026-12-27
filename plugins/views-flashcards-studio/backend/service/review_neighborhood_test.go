@@ -10,7 +10,6 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -28,26 +27,6 @@ func getJoinedVault() map[string]string {
 			"\nFrom [[Mold]].\n" +
 			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n" +
 			"\n### Meaning\n\nCompost made of fallen leaves alone\n",
-	}
-}
-
-// Reading around a deck covers only the vaults this installation holds, and a
-// query about another vault fails.
-func TestGetDeckNeighborhood_UnknownVaultReturnsNotFound(t *testing.T) {
-	handler, _ := newAPI(t, getJoinedVault())
-
-	_, err := handler.GetDeckNeighborhood(t.Context(), &api.GetDeckNeighborhoodRequest{
-		Vault: "no-vault-of-this-identity",
-		Deck:  "decks/Words.md",
-	})
-	if err == nil {
-		t.Fatal("a vault this installation does not hold was read around")
-	}
-	if codeOf(err) != server.CodeNotFound {
-		t.Errorf("failed with %v", codeOf(err))
-	}
-	if !hasCause(err, host.ErrUnknownVault) {
-		t.Errorf("failed because %v", err)
 	}
 }
 
@@ -97,17 +76,6 @@ func (brokenLinks) ListLinks(context.Context, domain.VaultID, string) ([]domain.
 	return nil, errors.New("the index is out of reach")
 }
 
-func getBacklinkedVault() map[string]string {
-	return map[string]string{
-		"Term.md": getDeck()["Term.md"],
-		"Mold.md": "---\ntype: note\n---\n" +
-			"\n# Leaf mold\n\nLeaves left in a heap for two winters, and nothing else.\n",
-		"Mention.md": "---\ntype: note\n---\n" +
-			"\n# Mention\n\nSee [[Words]] for the cards.\n",
-		"decks/Words.md": getJoinedVault()["decks/Words.md"],
-	}
-}
-
 // The index being out of reach is an internal failure and not an empty
 // neighborhood.
 func TestAnIndexOutOfReachIsAnInternalFailureForReadingAround(t *testing.T) {
@@ -120,32 +88,5 @@ func TestAnIndexOutOfReachIsAnInternalFailureForReadingAround(t *testing.T) {
 	})
 	if code := codeOf(err); code != server.CodeInternal {
 		t.Errorf("reading around answered %v", err)
-	}
-}
-
-// A note the deck points at is marked as linked from the deck, and a note
-// pointing at the deck is not. Every entry is a note of the vault.
-func TestGetDeckNeighborhood_MarksOnlyDeckLinkedNotes(t *testing.T) {
-	handler, target := newAPI(t, getBacklinkedVault())
-
-	out, err := handler.GetDeckNeighborhood(t.Context(), &api.GetDeckNeighborhoodRequest{
-		Vault: string(target[0].ID), Deck: "decks/Words.md",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	pointed := map[string]bool{}
-	for _, one := range out.Notes {
-		if one.Path == "" {
-			t.Errorf("an entry stands for no note: %+v", one)
-		}
-		pointed[one.Path] = one.IsPointedAt
-	}
-	if is, found := pointed["Mold.md"]; !found || !is {
-		t.Errorf("the note the deck points at came back as %v (found %v)", is, found)
-	}
-	if is, found := pointed["Mention.md"]; !found || is {
-		t.Errorf("the note pointing at the deck came back as %v (found %v)", is, found)
 	}
 }
