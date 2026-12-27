@@ -16,7 +16,7 @@ type updatedVaults struct{ updated []domain.Vault }
 
 func (u *updatedVaults) UpdateVault(v domain.Vault) { u.updated = append(u.updated, v) }
 
-func checkListed(t *testing.T, registry *appstate.VaultRegistry, want ...domain.Vault) {
+func checkVaultList(t *testing.T, registry *appstate.VaultRegistry, want ...domain.Vault) {
 	t.Helper()
 	listed, err := registry.List()
 	if err != nil || !slices.Equal(listed, want) {
@@ -39,7 +39,7 @@ func TestAPluginThatAddsAVaultItManagesWithNoManagerMakesItOrdinary(t *testing.T
 	if err != nil || released != ordinary {
 		t.Errorf("released = %+v, error = %v, want %+v", released, err, ordinary)
 	}
-	checkListed(t, registry, ordinary)
+	checkVaultList(t, registry, ordinary)
 	if !slices.Equal(shown.updated, []domain.Vault{ordinary}) {
 		t.Errorf("the window was given %+v, want %+v once", shown.updated, ordinary)
 	}
@@ -62,12 +62,12 @@ func TestAVaultStaysManagedWhenAnotherCallerAddsIt(t *testing.T) {
 			if err != nil || added != food || len(shown.updated) != 0 {
 				t.Errorf("added = %+v, error = %v, the window was given %+v, want %+v and nothing", added, err, shown.updated, food)
 			}
-			checkListed(t, registry, food)
+			checkVaultList(t, registry, food)
 		})
 	}
 }
 
-func TestAPluginAddsANewFolderUnderTheManagerItNames(t *testing.T) {
+func TestAPluginAddsANewFolderWithOrWithoutAManager(t *testing.T) {
 	t.Parallel()
 	add, registry := newAdd(t)
 	addPlugin := vaults.NewAddPluginVault(add, &updatedVaults{})
@@ -82,5 +82,5 @@ func TestAPluginAddsANewFolderUnderTheManagerItNames(t *testing.T) {
 	if managed.ManagedBy != managingPlugin || ordinary.ManagedBy != "" {
 		t.Errorf("managers = %q and %q, want %q and none", managed.ManagedBy, ordinary.ManagedBy, managingPlugin)
 	}
-	checkListed(t, registry, managed, ordinary)
+	checkVaultList(t, registry, managed, ordinary)
 }

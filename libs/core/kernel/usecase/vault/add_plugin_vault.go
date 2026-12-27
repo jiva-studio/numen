@@ -7,7 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// ShownVault is the vault a window shows.
+// ShownVault receives a change to the list, since a window keeps a copy of the vault it opened.
 type ShownVault interface {
 	// UpdateVault replaces what the window knows of the vault v. A window that shows another vault stays as it is.
 	UpdateVault(v domain.Vault)
