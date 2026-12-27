@@ -42,7 +42,6 @@ func newToolHost(t *testing.T) toolHost {
 	return h
 }
 
-// newUnlistedToolHost is the host that gives the plugin no list of vaults to change.
 func newUnlistedToolHost(t *testing.T) toolHost {
 	t.Helper()
 	h := toolHost{
@@ -97,7 +96,6 @@ func buildRegistry(t *testing.T, svc *service.Tools) *tools.Registry {
 	return registry
 }
 
-// call returns the answer of the tool, or the text of its error when the call is rejected.
 func (h toolHost) call(t *testing.T, call tools.Call) (answer []byte, failure string) {
 	t.Helper()
 	res, err := h.registry.InvokeTool(t.Context(), call)

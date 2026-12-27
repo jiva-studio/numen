@@ -125,7 +125,7 @@ func TestCreateOfAConnectedNoteAtTheRootMovesItOnlyToAnotherFolder(t *testing.T)
 	}
 }
 
-func TestCreateSaysWhereAConnectedNoteStayedWhenItCannotBeMoved(t *testing.T) {
+func TestCreateReportsWhereAConnectedNoteStayedWhenItCannotBeMoved(t *testing.T) {
 	errMove := errors.New("the folder is locked")
 	for name, moves := range map[string][]host.NoteMove{
 		"the move fails":           {{Err: errMove}},
