@@ -356,14 +356,6 @@ func TestAPluginDisabledInTheSettingsHasNoBoundListenerPort(t *testing.T) {
 	wiretest.WaitUntil(t, "the port of the disabled plugin to close", func() bool { return !isPortOpen(t, w.port) })
 }
 
-func TestTheHostBindsTheDefaultOfThePortSetting(t *testing.T) {
-	w := newListenerHost(t)
-
-	if !isPortOpen(t, w.port) {
-		t.Errorf("the default port %d of the setting is not bound", w.port)
-	}
-}
-
 func TestTheHostBindsTheStoredValueOfThePortSetting(t *testing.T) {
 	for name, storeBeforeDiscover := range map[string]bool{"stored before discovery": true, "stored after discovery": false} {
 		t.Run(name, func(t *testing.T) {

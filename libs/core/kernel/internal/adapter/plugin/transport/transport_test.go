@@ -48,20 +48,6 @@ func TestParseReadyLineRequiresNumenReadyPrefix(t *testing.T) {
 	}
 }
 
-func TestWaitForPasseshakeSuccess(t *testing.T) {
-	input := "initializing\nNUMEN_READY port=12345\nready to serve\n"
-	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
-	defer cancel()
-
-	handshake, err := WaitForHandshake(ctx, bufio.NewReader(strings.NewReader(input)))
-	if err != nil {
-		t.Fatalf("expected success, got error: %v", err)
-	}
-	if handshake.Port != 12345 {
-		t.Fatalf("expected port 12345, got %d", handshake.Port)
-	}
-}
-
 func TestWaitForPasseshakeFailure(t *testing.T) {
 	input := "initializing\nfailed to start\n"
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)

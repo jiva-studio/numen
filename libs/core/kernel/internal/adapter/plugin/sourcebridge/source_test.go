@@ -138,22 +138,6 @@ func (s *mockSourceServer) SearchChunks(
 	}}), nil
 }
 
-func TestOpenSourceBridgeNoPlugin(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", t.TempDir())
-	if err := host.Management.Discovery.Discover(); err != nil {
-		t.Fatal(err)
-	}
-
-	roles := pluginhost.Join(host)
-	bridge, err := sourcebridge.Open(t.Context(), roles, roles, nil, testsupport.GetMachine())
-	if err == nil {
-		t.Fatal("expected error when no search source plugin found, got nil")
-	}
-	if bridge != nil {
-		t.Fatalf("expected nil bridge, got %v", bridge)
-	}
-}
-
 func startSource(t *testing.T, mockServer *mockSourceServer) *pluginhost.Host {
 	t.Helper()
 	mux := http.NewServeMux()

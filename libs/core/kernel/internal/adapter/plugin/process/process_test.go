@@ -6,7 +6,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/security"
@@ -359,4 +361,41 @@ func createFolderOutsideTemp(t *testing.T, name string) string {
 		t.Fatal(err)
 	}
 	return abs
+}
+
+func TestGetPluginVarsNamesTheHostPortTheTokenAndTheRunMode(t *testing.T) {
+	with := GetPluginVars("md.numen.a", LaunchEnvironment{Port: 5, HostPort: 7777, Token: "t"})
+	if !slices.Contains(with, "NUMEN_HOST_PORT=7777") || !slices.Contains(with, "NUMEN_PLUGIN_TOKEN=t") {
+		t.Errorf("environment %v lacks the host port or the token", with)
+	}
+	defaultVars := GetPluginVars("md.numen.a", LaunchEnvironment{Port: 5, Token: "t"})
+	for _, entry := range defaultVars {
+		if strings.HasPrefix(entry, "NUMEN_HOST_PORT=") {
+			t.Errorf("environment %v names a host that is not serving", defaultVars)
+		}
+	}
+	for _, entry := range defaultVars {
+		if strings.HasPrefix(entry, "NUMEN_RUN_MODE=") {
+			t.Errorf("environment %v names a run mode the host is not in", defaultVars)
+		}
+	}
+	if mock := GetPluginVars("md.numen.a", LaunchEnvironment{Port: 5, Token: "t", RunMode: "mock"}); !slices.Contains(mock, "NUMEN_RUN_MODE=mock") {
+		t.Errorf("environment %v lacks the run mode", mock)
+	}
+}
+
+func TestThePluginEnvironmentCarriesTheRuntime(t *testing.T) {
+	runtimeVars := []string{"SAMPLE_RUNTIME_LIB=/models/libsample.so", "SAMPLE_RUNTIME_DEVICE=coreml"}
+	with := GetPluginVars("md.numen.a", LaunchEnvironment{Port: 5, Token: "t", RuntimeVars: runtimeVars})
+	for _, want := range runtimeVars {
+		if !slices.Contains(with, want) {
+			t.Errorf("environment %v lacks %s", with, want)
+		}
+	}
+	defaultVars := GetPluginVars("md.numen.a", LaunchEnvironment{Port: 5, Token: "t"})
+	for _, entry := range defaultVars {
+		if strings.HasPrefix(entry, "SAMPLE_RUNTIME_") {
+			t.Errorf("environment %v names a runtime the plugin did not declare", defaultVars)
+		}
+	}
 }
