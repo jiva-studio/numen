@@ -166,8 +166,7 @@ func NewUnsubscribedComputer(t *testing.T, server *Server, clock *Clock, vault s
 // before the restore.
 func NewSecondComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string, others ...*Computer) *Computer {
 	t.Helper()
-	c := NewComputer(t, server, clock, hosttest.New(vault))
-	c.Fake.StartRestoreAsCore(words)
+	c := NewPendingComputer(t, server, clock, vault, words)
 	c.join(t)
 	public, err := c.Account.GetPublicIdentity(t.Context())
 	if err != nil {

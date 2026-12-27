@@ -46,7 +46,7 @@ func TestExecute_DoesNothingWhileTheEpochOfTheVaultIsTheEpochOfTheAccount(t *tes
 func TestExecute_AppendsAnEntryWithTheNewKeyAndKeepsTheOldOne(t *testing.T) {
 	t.Parallel()
 	c := newComputer(t)
-	oldKey := c.GetVaultKey(t, vault)
+	oldKey := c.GetVault(t, vault).Key
 	before := len(c.ReadCatalog(t))
 	if err := c.Fake.AdvanceEpoch(); err != nil {
 		t.Fatal(err)

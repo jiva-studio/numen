@@ -24,8 +24,7 @@ const (
 	FilesFile = "files.json"
 	FeedFile  = "feed.json"
 
-	stateKeyContext = "numen-sync/state-key/v1"
-	catalogContext  = "numen-sync/catalog/v1"
+	catalogContext = "numen-sync/catalog/v1"
 )
 
 type FileRow struct {
@@ -82,19 +81,6 @@ func (c *Computer) GetRemoteID(t *testing.T, id domain.VaultID) []byte {
 		t.Fatal(err)
 	}
 	return remote
-}
-
-func (c *Computer) GetVaultKey(t *testing.T, id domain.VaultID) [32]byte {
-	t.Helper()
-	remote := c.GetRemoteID(t, id)
-	opened, err := c.Client.OpenData(t.Context(), append([]byte(stateKeyContext), remote...), c.Link(t, id).SealedKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(opened) != 32 {
-		t.Fatalf("the vault key has %d bytes, want 32", len(opened))
-	}
-	return [32]byte(opened)
 }
 
 // GetVault returns the synced vault the vault of this computer is connected to, with the key of each epoch this computer stored.

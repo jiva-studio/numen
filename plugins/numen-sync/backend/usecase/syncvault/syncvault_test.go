@@ -377,7 +377,7 @@ func TestSyncVault_AVaultWhoseKeyBelongsToAnotherIdentityIsRegisteredAgainAndUpl
 	if got := p.a.Link(t, source).RemoteVaultID; got == old {
 		t.Error("the vault kept its old registration")
 	}
-	p.a.GetVaultKey(t, source)
+	p.a.GetVault(t, source)
 	if len(p.a.ReadFileRows(t, source)) == 0 {
 		t.Error("the note was not uploaded after the vault was registered again")
 	}
@@ -396,7 +396,7 @@ func TestConnectVault_SyncThisVaultRegistersAgainWithAFreshKey(t *testing.T) {
 	if got := p.a.Link(t, source).RemoteVaultID; got == old {
 		t.Error("the vault kept its old registration")
 	}
-	p.a.GetVaultKey(t, source)
+	p.a.GetVault(t, source)
 }
 
 func hasError(c *synctest.Computer, text string) bool {
