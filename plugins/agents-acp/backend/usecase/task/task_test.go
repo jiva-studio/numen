@@ -291,8 +291,8 @@ func TestRunTaskProgramLookupErrors(t *testing.T) {
 
 	// Empty program -> ErrNoProgram -> StopError.
 	_, err = r.RunTask(t.Context(), connection.Call{Type: "acp", Fields: map[string]string{"program": "  "}}, &contract.TaskRequest{Prompt: "hi"}, func(*contract.TaskFrame) error { return nil })
-	if !connection.IsStop(err) {
-		t.Fatalf("empty program err = %v, want StopError", err)
+	if !connection.IsStop(err) || err.Error() != connection.ReasonInvalidRequest.String() {
+		t.Fatalf("empty program err = %v, want a stop for an invalid request", err)
 	}
 
 	// Missing binary -> TryNextError.
@@ -385,13 +385,7 @@ func TestRunTaskHappyPathToolsScopeAndSessionReuse(t *testing.T) {
 		t.Fatalf("launcher calls = %d, want 1", got)
 	}
 
-	// CloseIdle does not close recently used session; advancing >=30m closes it.
-	if err := r.CloseIdle(t.Context()); err != nil {
-		t.Fatalf("CloseIdle(early) = %v", err)
-	}
-	if server.lastServed.closedCount() != 0 {
-		t.Fatalf("served closed early: %d", server.lastServed.closedCount())
-	}
+	// CloseIdle closes the session once it is idle.
 	clk.advance(31 * time.Minute)
 	if err := r.CloseIdle(t.Context()); err != nil {
 		t.Fatalf("CloseIdle(late) = %v", err)

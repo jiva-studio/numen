@@ -269,7 +269,3 @@ func readFile(t *testing.T, path string) string {
 	}
 	return string(raw)
 }
-
-func hasReason(err error, want connection.Reason) bool {
-	return err != nil && err.Error() == want.String()
-}

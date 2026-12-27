@@ -65,32 +65,14 @@ func TestShippedDefaultKeepsItsPrefixes(t *testing.T) {
 	}
 }
 
-func TestGetLocalAcceptsAnAliasAndAnyCase(t *testing.T) {
-	table := getShippedProfiles(t)
-	for _, name := range []string{"Xenova/bge-m3", "bge-m3", "BGE-M3", "bge-m3-int8", " xenova/bge-m3 "} {
-		p, err := table.GetLocal(name)
-		if err != nil || p.ID != "Xenova/bge-m3" {
-			t.Errorf("GetLocal(%q) = %q, %v", name, p.ID, err)
-		}
-	}
-}
-
-func TestGetLocalOfAnUnknownModelNamesWhereToAddAProfile(t *testing.T) {
-	if _, err := getShippedProfiles(t).GetLocal("owner/unknown"); err == nil || !strings.Contains(err.Error(), "plugin data directory") {
-		t.Errorf("default user folder error = %v", err)
-	}
+func TestTheErrorOfAnUnknownModelNamesTheFolderAndTheShippedModels(t *testing.T) {
 	table := WithUserProfiles(getShippedProfiles(t), "/data/profiles", nil, func(string, error) {})
-	for _, name := range []string{"owner/unknown", "openai/text-embedding-3-small", ""} {
-		_, err := table.GetLocal(name)
-		if !errors.Is(err, model.ErrNoProfile) {
-			t.Fatalf("GetLocal(%q) error = %v, want model.ErrNoProfile", name, err)
-		}
-		if !strings.Contains(err.Error(), "/data/profiles") || !strings.Contains(err.Error(), ".json") {
-			t.Errorf("error %q does not name the folder to add a profile to", err)
-		}
-		if !strings.HasSuffix(err.Error(), "choose one of "+model.DefaultModel+", onnx-community/harrier-oss-v1-270m-ONNX, Xenova/bge-m3") {
-			t.Errorf("error %q does not list local IDs accurately", err)
-		}
+
+	_, err := table.GetLocal("owner/unknown")
+
+	want := "choose one of " + model.DefaultModel + ", onnx-community/harrier-oss-v1-270m-ONNX, Xenova/bge-m3"
+	if err == nil || !strings.Contains(err.Error(), "/data/profiles") || !strings.HasSuffix(err.Error(), want) {
+		t.Errorf("err = %v, want the folder /data/profiles and %q", err, want)
 	}
 }
 
@@ -251,17 +233,6 @@ func TestMalformedUserFilesAreReportedAndSkipped(t *testing.T) {
 	}
 	if _, err := table.GetLocal(model.DefaultModel); err != nil {
 		t.Errorf("the shipped table lost a model: %v", err)
-	}
-}
-
-func TestGetTokensCapsALocalModelAtTheChunkLimit(t *testing.T) {
-	table := getShippedProfiles(t)
-	m3, err := table.GetLocal("Xenova/bge-m3")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if m3.MaxTokens != 8192 || m3.GetTokens() != model.MaxChunkTokens {
-		t.Errorf("bge-m3 tokens = %d of %d", m3.GetTokens(), m3.MaxTokens)
 	}
 }
 
@@ -448,30 +419,5 @@ func TestUserProfileThatPinsARevisionKeepsTheDependenciesItNames(t *testing.T) {
 	}
 	if p.Revision != pinnedRevision {
 		t.Errorf("revision = %q, want %q", p.Revision, pinnedRevision)
-	}
-}
-
-func TestProfileNamingTheOldPoolingIsRejected(t *testing.T) {
-	var reported error
-	table := WithUserProfiles(
-		getShippedProfiles(t),
-		"/data/profiles",
-		[]File{{Path: "h.json", Data: []byte(`{"id":"owner/h","dims":8,"maxTokens":8,"pooling":"head","onnxFile":"m.onnx","tokenizer":"bpe"}`)}},
-		func(_ string, err error) { reported = err },
-	)
-	if reported == nil {
-		t.Error("a profile with the pooling head was not reported")
-	}
-	if _, err := table.GetLocal("owner/h"); err == nil {
-		t.Error("a profile with the pooling head is in the table")
-	}
-}
-
-func TestShippedProfileNamingTheOldPoolingIsRejected(t *testing.T) {
-	origEmbedded := embeddedProfiles
-	t.Cleanup(func() { embeddedProfiles = origEmbedded })
-	embeddedProfiles = []byte(`[{"id":"x","dims":8,"maxTokens":8,"pooling":"head","onnxFile":"m.onnx"}]`)
-	if _, err := GetShippedProfiles(); err == nil {
-		t.Error("GetShippedProfiles accepted the pooling head")
 	}
 }

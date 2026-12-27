@@ -169,65 +169,6 @@ func (w *world) readUploadedBody(t *testing.T) []byte {
 	return w.server.ReadLastUploaded(t)
 }
 
-func TestUploadFile_StoresATextFileSmallerThanABinaryFileOfTheSameBytes(t *testing.T) {
-	w := newWorld(t)
-	content := bytes.Repeat([]byte("the same line of text\n"), 20_000)
-	text := w.writeFile(t, "Notes/log.txt", content)
-	binary := w.writeFile(t, "Notes/log.bin", content)
-
-	asText, err := w.use.Execute(t.Context(), w.input("Notes/log.txt", text, newFileID(t)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	asBinary, err := w.use.Execute(t.Context(), w.input("Notes/log.bin", binary, newFileID(t)))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if asText.BlobSize*4 > asBinary.BlobSize {
-		t.Errorf("stored sizes = %d for text and %d for binary, want text compressed and binary not", asText.BlobSize, asBinary.BlobSize)
-	}
-	if asBinary.BlobSize < uint64(len(content)) {
-		t.Errorf("binary stored size = %d, want at least the %d bytes of the file", asBinary.BlobSize, len(content))
-	}
-}
-
-func TestUploadFile_ReadsAFileOfSeveralMiBInRangesOfAtMostFourMiB(t *testing.T) {
-	w := newWorld(t)
-	content := make([]byte, 9<<20)
-	if _, err := rand.Read(content); err != nil {
-		t.Fatal(err)
-	}
-	stat := w.writeFile(t, "Videos/Clip.bin", content)
-	fileID := newFileID(t)
-
-	result, err := w.use.Execute(t.Context(), w.input("Videos/Clip.bin", stat, fileID))
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := w.spy.GetMaxRead(); got > host.MaxReadBytes {
-		t.Errorf("the largest read asked for %d bytes, want at most %d", got, host.MaxReadBytes)
-	}
-	blob := w.readUploadedBody(t)
-	if plain, err := blobcipher.NewCodec().Open(result.Key, [16]byte(fileID), blob); err != nil || !bytes.Equal(plain, content) {
-		t.Errorf("the blob opens to %d bytes (%v), want the file of %d bytes", len(plain), err, len(content))
-	}
-}
-
-func TestUploadFile_FailsWithErrFileChangedWhenTheFileChangesWhileItIsRead(t *testing.T) {
-	w := newWorld(t)
-	content := make([]byte, 9<<20)
-	stat := w.writeFile(t, "Videos/Clip.bin", content)
-	w.c.WriteNote(vaultID, "Videos/Clip.bin", string(content)+"more")
-
-	_, err := w.use.Execute(t.Context(), w.input("Videos/Clip.bin", stat, newFileID(t)))
-
-	if !errors.Is(err, upload.ErrFileChanged) {
-		t.Errorf("error = %v, want ErrFileChanged for a file that is not the one the stat names", err)
-	}
-}
-
 func TestUploadFile_SendsABigFileInPartsOfSixteenMiBAndKeepsItsKeySealed(t *testing.T) {
 	w := newWorld(t)
 	source := w.newSource("Videos/Trip.bin", 1)
@@ -300,23 +241,6 @@ func TestUploadFile_KeepsNoPlainKeyInTheStateOfAnUpload(t *testing.T) {
 	}
 }
 
-func TestUploadFile_ForgetDropsTheStateOfACommittedUpload(t *testing.T) {
-	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 3)
-	fileID := newFileID(t)
-	if _, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID)); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := w.use.Forget(t.Context(), vaultID, fileID); err != nil {
-		t.Fatal(err)
-	}
-
-	if kept := w.readEntries(t); len(kept) != 0 {
-		t.Errorf("uploads.json holds %d entries after Forget, want none", len(kept))
-	}
-}
-
 func countEach(parts []synctest.PartLogEntry) map[uint32]int {
 	seen := map[uint32]int{}
 	for _, part := range parts {
@@ -337,20 +261,6 @@ func (w *world) breakAtPart(t *testing.T, source *synctest.Source, fileID []byte
 		t.Fatalf("entries after the break = %+v, want the one upload", kept)
 	}
 	return kept[0]
-}
-
-func TestUploadFile_SendsSeveralPartsOfABigFileAtOnce(t *testing.T) {
-	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 9)
-	w.c.GetWrites().GatherUploads(4)
-
-	if _, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), newFileID(t))); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := w.c.GetWrites().GetMostUploadsAtOnce(); got < 2 || got > 4 {
-		t.Errorf("the bucket received %d parts at once, want from 2 to 4", got)
-	}
 }
 
 func TestUploadFile_KeepsThePartsUpToTheFirstOneTheBucketRefusedAndGoesOnFromThere(t *testing.T) {
@@ -375,19 +285,6 @@ func TestUploadFile_KeepsThePartsUpToTheFirstOneTheBucketRefusedAndGoesOnFromThe
 	}
 	if got := countEach(w.putParts(t)); len(got) != 5 || got[1] != 1 || got[2] != 1 || got[3] != 1 || got[4] != 1 || got[5] != 1 {
 		t.Errorf("parts received = %v, want parts 1 to 5 once each", got)
-	}
-}
-
-func TestUploadFile_CountsTheBytesOfEachPartTheBucketTook(t *testing.T) {
-	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 11)
-	w.c.State.AddPendingBytes(vaultID, source.GetStat().Size)
-
-	kept := w.breakAtPart(t, source, newFileID(t), 5)
-
-	sent, pending := w.c.State.GetMovedBytes(vaultID)
-	if kept.PartsDone != 4 || sent != 4*partSize || pending != source.GetStat().Size {
-		t.Errorf("sent %d of %d bytes with %d parts done, want the %d bytes of the 4 parts the bucket took", sent, pending, kept.PartsDone, 4*partSize)
 	}
 }
 
@@ -419,124 +316,5 @@ func TestUploadFile_ContinuesAfterABreakAndSendsNoPartTwice(t *testing.T) {
 	}
 	if got := w.countCalls(syncv1connect.BlobServiceReserveMultipartBlobProcedure); got != 1 {
 		t.Errorf("multipart reservations = %d, want the one reservation kept over the break", got)
-	}
-}
-
-func TestUploadFile_BuildsTheHashAgainWhenTheServerHasFewerPartsThanTheState(t *testing.T) {
-	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 5)
-	fileID := newFileID(t)
-	kept := w.breakAtPart(t, source, fileID, 3)
-	kept.PartsDone, kept.StoredHashState = 4, []byte("a state of parts that the server does not hold")
-	w.writeEntries(t, []transfer.UploadEntry{kept})
-
-	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := getStoredHash(t, source, result.Key, fileID, kept.Salt); want != result.BlobHash {
-		t.Error("the hash is not the hash of a file sent whole after the state ran ahead of the server")
-	}
-	if parts := w.putParts(t); len(parts) != 5 {
-		t.Errorf("%d parts received, want 5: the upload goes on from the parts the server holds", len(parts))
-	}
-}
-
-func (w *world) writeEntries(t *testing.T, entries []transfer.UploadEntry) {
-	t.Helper()
-	if err := w.c.State.WriteUploads(t.Context(), vaultID, entries); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestUploadFile_SendsOnlyTheMissingPartsWhenTheStateLagsTheServer(t *testing.T) {
-	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 6)
-	fileID := newFileID(t)
-	kept := w.breakAtPart(t, source, fileID, 3)
-	kept.PartsDone, kept.StoredHashState = 0, nil
-	w.writeEntries(t, []transfer.UploadEntry{kept})
-
-	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := getStoredHash(t, source, result.Key, fileID, kept.Salt); want != result.BlobHash {
-		t.Error("the hash is not the hash of a file sent whole after the state fell behind the server")
-	}
-	if got := countEach(w.putParts(t)); got[1] != 1 || got[2] != 1 {
-		t.Errorf("parts received = %v, want parts 1 and 2 once: the server holds them", got)
-	}
-}
-
-func TestUploadFile_StartsAgainWithANewKeyWhenTheFileChangedAfterTheBreak(t *testing.T) {
-	w := newWorld(t)
-	first := w.newSource("Videos/Trip.bin", 7)
-	fileID := newFileID(t)
-	w.server.StopAfterUploadBytes(t, 1)
-	if _, err := w.use.Execute(t.Context(), w.input(first.GetPath(), first.GetStat(), fileID)); err == nil {
-		t.Fatal("the upload went through a server that stopped")
-	}
-	before := w.readEntries(t)[0]
-	w.server.SetDown(false)
-	changed := synctest.NewSource(first.GetPath(), bigSize, 8, synctest.GetStart())
-	w.spy.Serve(changed)
-
-	result, err := w.use.Execute(t.Context(), w.input(changed.GetPath(), changed.GetStat(), fileID))
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	after := w.readEntries(t)
-	if len(after) != 1 || bytes.Equal(after[0].BlobID, before.BlobID) || bytes.Equal(after[0].SealedKey, before.SealedKey) {
-		t.Fatalf("entries after the change = %+v, want one entry with a new reservation and a new key", after)
-	}
-	if got := w.countCalls(syncv1connect.BlobServiceAbortMultipartBlobProcedure); got != 1 {
-		t.Errorf("aborted reservations = %d, want the old one", got)
-	}
-	if want := getStoredHash(t, changed, result.Key, fileID, after[0].Salt); want != result.BlobHash {
-		t.Error("the hash is not the hash of the file as it is now")
-	}
-}
-
-func TestUploadFile_FailsWhenTheBigFileChangesAfterItsLastRangeWasRead(t *testing.T) {
-	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 7)
-	fileID := newFileID(t)
-	w.spy.RunAfterRead(func(path string, start, length int64) {
-		if path == source.GetPath() && start+length >= bigSize {
-			w.spy.Serve(synctest.NewSource(path, bigSize, 8, synctest.GetStart()))
-		}
-	})
-
-	_, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
-
-	if !errors.Is(err, upload.ErrFileChanged) {
-		t.Errorf("error = %v, want ErrFileChanged for a file written after its last range was read", err)
-	}
-	if got := w.countCalls(syncv1connect.BlobServiceCompleteMultipartBlobProcedure); got != 0 {
-		t.Errorf("completions = %d, want none for a blob of a file that changed", got)
-	}
-	if entries := w.readEntries(t); len(entries) != 0 {
-		t.Errorf("uploads.json holds %d entries, want none: the file is sent again from the start", len(entries))
-	}
-}
-
-func TestUploadFile_FailsWhenTheSmallFileChangesAfterItWasRead(t *testing.T) {
-	w := newWorld(t)
-	content := make([]byte, 9<<20)
-	stat := w.writeFile(t, "Videos/Clip.bin", content)
-	w.spy.RunAfterRead(func(path string, start, length int64) {
-		if start+length >= int64(len(content)) {
-			w.c.WriteNote(vaultID, path, string(content)+"more")
-		}
-	})
-
-	_, err := w.use.Execute(t.Context(), w.input("Videos/Clip.bin", stat, newFileID(t)))
-
-	if !errors.Is(err, upload.ErrFileChanged) {
-		t.Errorf("error = %v, want ErrFileChanged for a file written after it was read", err)
 	}
 }

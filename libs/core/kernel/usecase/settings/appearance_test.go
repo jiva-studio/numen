@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -40,5 +41,30 @@ func TestWriteAppearanceWritesTheModeAsAWordAndSkipsAScaleOfZero(t *testing.T) {
 	}
 	if want := []string{"theme=\"preset:night\"", "mode=\"light\"", "textScale=1.5"}; err != nil || !slices.Equal(got, want) {
 		t.Fatalf("writes = %v, %v, want %v", got, err, want)
+	}
+}
+
+func TestTheAppearanceOfAFileThatCannotBeReadIsAnError(t *testing.T) {
+	file := &memoryFile{failure: errRead}
+
+	got, err := settings.NewReadAppearance(file.ReadUnchecked).Execute()
+
+	if !errors.Is(err, errRead) || got != (themedomain.Appearance{}) {
+		t.Errorf("the appearance is %+v and the error %v, want none and the reason", got, err)
+	}
+}
+
+func TestAnAppearanceWithAValueThatHasNoJSONWritesNothing(t *testing.T) {
+	file := &memoryFile{}
+	declared := [][]string{{"app", "appearance", "theme"}, {"app", "appearance", "mode"}}
+	write := settings.NewWriteSettings(settings.NewCheckSettings(jsonCodec{}, declare(declared...), nil, none.PluginSettings{}), file, refreshRecorder{new([]string)})
+
+	err := settings.NewWriteAppearance(failingCodec{}, write).Execute(themedomain.Appearance{ThemeName: unencodable, Mode: themedomain.Light})
+
+	if !errors.Is(err, errUnencodable) {
+		t.Errorf("the error is %v, want the one of the codec", err)
+	}
+	if len(file.writes) != 0 {
+		t.Errorf("the file took %+v", file.writes)
 	}
 }

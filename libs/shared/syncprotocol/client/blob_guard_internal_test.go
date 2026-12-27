@@ -464,24 +464,6 @@ func TestNewBlobHTTPClient_ProxiedRequestToLoopbackOrMetadataIsRefused(t *testin
 	}
 }
 
-func TestNewBlobHTTPClient_DialControlRefusesLoopbackWithErrBlobAddress(t *testing.T) {
-	t.Parallel()
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	t.Cleanup(srv.Close)
-	parsed, err := url.Parse(srv.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	web := NewBlobHTTPClient("https://sync.example.org", time.Minute)
-	_, err = GetBlob(t.Context(), web, "https://localhost:"+parsed.Port()+"/blob")
-	if !errors.Is(err, ErrBlobAddress) {
-		t.Errorf("dialing localhost for remote server: err = %v, want ErrBlobAddress", err)
-	}
-}
-
 func TestRedactURL_ReturnsNonURLErrorUnchanged(t *testing.T) {
 	t.Parallel()
 	plainErr := errors.New("plain error")

@@ -241,6 +241,47 @@ func TestPoolEvictionAndFullActivePool(t *testing.T) {
 	}
 }
 
+func TestANinthConversationClosesTheOneUnusedForTheLongestTime(t *testing.T) {
+	const limit = 8
+	clock := newFakeClock()
+	subject := newPool[*conversation](clock)
+	acquire := func(key string) *entry[*conversation] {
+		lease, err := subject.acquire(t.Context(), key, newConversation)
+		if err != nil || !lease.isNew || !lease.isKept {
+			t.Fatalf("acquire(%s) = %+v, %v, want a new conversation that is kept", key, lease, err)
+		}
+		return lease.entry
+	}
+	served := make([]*fakeServedTools, limit)
+	first := make([]*entry[*conversation], limit)
+	for i := range limit {
+		served[i], first[i] = new(fakeServedTools), acquire(fmt.Sprintf("first-%d", i))
+		if err := first[i].value.setSession(t.Context(), openStubSession(t, nil), served[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	order := []int{3, 0, 7, 1, 6, 2, 5, 4}
+	for _, i := range order {
+		clock.advance(time.Second)
+		subject.release(t.Context(), first[i], true, false)
+	}
+
+	for count, i := range order {
+		acquire(fmt.Sprintf("next-%d", i))
+		for later, other := range order {
+			if want := later <= count; (served[other].closedCount() == 1) != want {
+				t.Errorf("after %d more conversations, conversation %d is closed: %v, want %v", count+1, other, !want, want)
+			}
+		}
+		if len(subject.kept) != limit {
+			t.Errorf("%d conversations are kept, want %d", len(subject.kept), limit)
+		}
+	}
+	if err := subject.close(t.Context()); err != nil {
+		t.Errorf("close = %v", err)
+	}
+}
+
 func TestPoolCloseIdleConversations(t *testing.T) {
 	clk := newFakeClock()
 	p := newPool[*conversation](clk)
@@ -256,7 +297,7 @@ func TestPoolCloseIdleConversations(t *testing.T) {
 	}
 	p.release(t.Context(), oldConv, true, false)
 
-	clk.advance(20 * time.Minute)
+	clk.advance(time.Minute)
 	freshConvLease, err := p.acquire(t.Context(), "fresh", newConversation)
 	freshConv := freshConvLease.entry
 	if err != nil {
@@ -268,8 +309,8 @@ func TestPoolCloseIdleConversations(t *testing.T) {
 	}
 	p.release(t.Context(), freshConv, true, false)
 
-	// Advance 15 minutes: oldConv is 35m idle (>=30m), freshConv is 15m idle (<30m).
-	clk.advance(15 * time.Minute)
+	// oldConv is idle for 30 minutes, freshConv for 29.
+	clk.advance(29 * time.Minute)
 	if err := p.closeIdleConversations(t.Context()); err != nil {
 		t.Fatalf("closeIdleConversations = %v", err)
 	}

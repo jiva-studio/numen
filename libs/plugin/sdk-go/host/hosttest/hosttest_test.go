@@ -44,9 +44,9 @@ func TestACreateOverAFileIsOccupied(t *testing.T) {
 
 func TestAnotherVaultIsWorkedByItsIdentity(t *testing.T) {
 	ctx := t.Context()
-	physics, chemistry := hosttest.New("Physics"), hosttest.New("Chemistry")
+	physics := hosttest.New("Physics")
+	chemistry := addVault(t, physics, "Chemistry")
 	chemistry.WriteFile("a.md", "x")
-	physics.LinkBeside(chemistry)
 
 	recognized, err := physics.GetVaults(ctx)
 	if err != nil {
@@ -142,21 +142,6 @@ func TestAFileInAHiddenFolderIsRemainingAloneByTheVault(t *testing.T) {
 
 	if !errors.Is(statErr, host.ErrNotANote) || !errors.Is(missing, host.ErrNotExist) || len(indexed) != 0 {
 		t.Errorf("got %v, %v and %v", statErr, missing, indexed)
-	}
-}
-
-func TestVaultsMadeKnownToOneAnotherAreKnownToAll(t *testing.T) {
-	ctx := t.Context()
-	physics, chemistry, biology := hosttest.New("Physics"), hosttest.New("Chemistry"), hosttest.New("Biology")
-	biology.WriteFile("a.md", "x")
-	physics.LinkBeside(chemistry)
-	chemistry.LinkBeside(biology)
-
-	_, _, reached := chemistry.With("Physics").Read(ctx, "nothing.md")
-	_, _, viaPhysics := physics.With("Biology").Read(ctx, "a.md")
-
-	if !errors.Is(reached, host.ErrNotExist) || viaPhysics != nil {
-		t.Errorf("got %v and %v", reached, viaPhysics)
 	}
 }
 

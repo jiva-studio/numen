@@ -6,11 +6,10 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault"
 )
 
@@ -43,9 +42,8 @@ func (r *countedReceived) Execute(context.Context, domain.VaultID) error {
 
 func newLinkedVault(t *testing.T, link vaultlink.Link) (*hoststore.Links, domain.VaultID) {
 	t.Helper()
-	vault := hosttest.CreateOnDisk(t, "notes", nil)
-	links := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
-	id := vault.Vault().ID
+	const id domain.VaultID = "notes"
+	links := hoststore.NewLinks(hoststore.New(storetest.NewHost(id)))
 	if link.RemoteVaultID != "" {
 		if err := links.WriteLink(t.Context(), id, link); err != nil {
 			t.Fatal(err)

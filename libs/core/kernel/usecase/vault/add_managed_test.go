@@ -7,6 +7,9 @@ import (
 	"testing"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -94,5 +97,47 @@ func TestAManagedVaultRefusesAFolderThatCarriesAVaultIdentityOffTheList(t *testi
 
 	if !errors.Is(err, vaultdomain.ErrManagedExisting) {
 		t.Errorf("error = %v, want ErrManagedExisting for a folder with an identity of its own", err)
+	}
+}
+
+func TestAManagedVaultIsNotAddedWhenTheIdentityOfItsFolderCannotBeRead(t *testing.T) {
+	t.Parallel()
+	registry := registryAt(t)
+	identity := failingIdentity{vaultID: func(string) (domain.VaultID, bool, error) { return "", false, errFailed }}
+	add := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock(), fixedHome(filepath.Join(t.TempDir(), "home")))
+
+	_, err := add.ExecuteManaged(folder(t, "Food"), "Food", managingPlugin)
+
+	if !errors.Is(err, errFailed) {
+		t.Errorf("the error is %v, want the one of the identity", err)
+	}
+	if listed, err := registry.List(); err != nil || len(listed) != 0 {
+		t.Errorf("the list holds %+v (%v), want nothing", listed, err)
+	}
+}
+
+func TestAMovedVaultAddedForAnotherPluginIsManagedByThatPlugin(t *testing.T) {
+	t.Parallel()
+	registry := registryAt(t)
+	home := fixedHome(filepath.Join(t.TempDir(), "home"))
+	first := vaults.NewAdd(vaultreader.Identity{}, registry, registry, registry, testsupport.NewClock(), home)
+	from := folder(t, "Food")
+	if _, err := first.ExecuteManaged(from, "Food", managingPlugin); err != nil {
+		t.Fatal(err)
+	}
+	to := filepath.Join(t.TempDir(), "Food")
+	if err := os.Rename(from, to); err != nil {
+		t.Fatal(err)
+	}
+	carriesNone := failingIdentity{vaultID: func(string) (domain.VaultID, bool, error) { return "", false, nil }}
+	again := vaults.NewAdd(carriesNone, registry, registry, registry, testsupport.NewClock(), home)
+
+	added, err := again.ExecuteManaged(to, "Food", "md.numen.tools.backup")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if added.ManagedBy != "md.numen.tools.backup" {
+		t.Errorf("the vault is managed by %q, want md.numen.tools.backup", added.ManagedBy)
 	}
 }

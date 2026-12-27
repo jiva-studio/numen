@@ -13,8 +13,18 @@ import {
 
 afterEach(() => {
   vi.useRealTimers()
-  vi.unstubAllGlobals()
 })
+
+function readWithoutWindow<T>(read: () => T): T {
+  const page = globalThis
+  const original = Object.getOwnPropertyDescriptor(page, 'globalThis')!
+  Object.defineProperty(page, 'globalThis', { ...original, value: {} })
+  try {
+    return read()
+  } finally {
+    Object.defineProperty(page, 'globalThis', original)
+  }
+}
 
 describe('the window', () => {
   it('is measured at its inner size', () => {
@@ -35,11 +45,9 @@ describe('the window', () => {
   })
 
   it('answers 800 by 600 where there is no window or document', () => {
-    vi.stubGlobal('window', undefined)
-    vi.stubGlobal('document', undefined)
-    expect(hasWindow()).toBe(false)
-    expect(hasDocument()).toBe(false)
-    expect(measureWindow()).toEqual({ width: 800, height: 600 })
+    expect(readWithoutWindow(hasWindow)).toBe(false)
+    expect(readWithoutWindow(hasDocument)).toBe(false)
+    expect(readWithoutWindow(measureWindow)).toEqual({ width: 800, height: 600 })
   })
 })
 

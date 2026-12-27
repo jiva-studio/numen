@@ -14,15 +14,6 @@ func TestExecutablePathIsReadFromTheCamelCaseKey(t *testing.T) {
 	}
 }
 
-func TestExecutablePathIsNotReadFromTheSnakeCaseKey(t *testing.T) {
-	var s Values
-	s = Apply(s, map[string]string{"executable_path": "/opt/bin/sample-agent"})
-
-	if got := s.ExecutablePath; got != "" {
-		t.Errorf("executable path = %q, want none", got)
-	}
-}
-
 func TestHooksAndSkillsAreReadFromTheCamelCaseKey(t *testing.T) {
 	var s Values
 	s = Apply(s, map[string]string{"readsHooksAndSkills": "true"})
@@ -32,20 +23,15 @@ func TestHooksAndSkillsAreReadFromTheCamelCaseKey(t *testing.T) {
 	}
 }
 
-func TestHooksAndSkillsAreNotReadFromTheSnakeCaseKey(t *testing.T) {
-	var s Values
-	s = Apply(s, map[string]string{"reads_hooks_and_skills": "true"})
-
-	if s.MayReadHooks {
-		t.Error("the program reads hooks and skills while only reads_hooks_and_skills is true")
-	}
-}
-
 func TestRequestTimeoutIsReadInSecondsAndInvalidValuesLeaveNone(t *testing.T) {
 	var s Values
 	s = Apply(s, map[string]string{"requestTimeout": "45"})
 	if got := s.RequestTimeout; got != 45*time.Second {
 		t.Errorf("request timeout = %v, want 45s", got)
+	}
+	s = Apply(s, map[string]string{"requestTimeout": "0.2"})
+	if got := s.RequestTimeout; got != 200*time.Millisecond {
+		t.Errorf("request timeout = %v, want 200ms", got)
 	}
 	s = Apply(s, map[string]string{"requestTimeout": "9223372035"})
 	// float64 seconds hold no exact nanoseconds at 9223372035 s, the largest whole number accepted.

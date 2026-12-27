@@ -5,12 +5,15 @@ import (
 	"encoding/binary"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/signintest"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 )
+
+func getNoon() time.Time { return time.Date(2026, time.December, 3, 12, 0, 0, 0, time.UTC) }
 
 func TestGetVaultDeleteChallengeReturnsTheVaultMessageOfTheAccountServer(t *testing.T) {
 	t.Parallel()

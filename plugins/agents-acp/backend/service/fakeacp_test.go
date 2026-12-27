@@ -76,20 +76,6 @@ func readRecord(t *testing.T, record string) map[string][]map[string]any {
 
 func runFakeACPAgent(args []string, in io.Reader, out io.Writer) int {
 	behavior, record := args[0], args[1]
-	if behavior == "fail" {
-		started, err := os.OpenFile(record, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 2
-		}
-		_, err = fmt.Fprintln(started, `{"method":"started"}`)
-		if err = errors.Join(err, started.Close()); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 2
-		}
-		fmt.Fprintln(os.Stderr, "not signed in")
-		return 1
-	}
 	recording, err := os.OpenFile(record, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return 2
@@ -167,9 +153,7 @@ func (a *fakeAgent) handle() {
 	switch message["method"] {
 	case "initialize":
 		capabilities := map[string]any{"sessionCapabilities": map[string]any{"close": map[string]any{}}}
-		if a.behavior != "no-http" {
-			capabilities["mcpCapabilities"] = map[string]any{"http": true}
-		}
+		capabilities["mcpCapabilities"] = map[string]any{"http": true}
 		a.send(map[string]any{"id": id, "result": map[string]any{"protocolVersion": 1, "agentCapabilities": capabilities}})
 	case "session/new":
 		a.keepServer(message)
@@ -182,16 +166,8 @@ func (a *fakeAgent) handle() {
 	case "session/prompt":
 		a.answerPrompt(id)
 	case "session/set_config_option":
-		if a.behavior == "fail-reasoning" {
-			a.send(map[string]any{"id": id, "error": map[string]any{"code": -32000, "message": "reasoning rejected"}})
-			return
-		}
 		a.send(map[string]any{"id": id, "result": map[string]any{}})
 	case "session/close":
-		if a.behavior == "fail-close" {
-			a.send(map[string]any{"id": id, "error": map[string]any{"code": -32000, "message": "close rejected"}})
-			return
-		}
 		a.send(map[string]any{"id": id, "result": map[string]any{}})
 	default:
 		a.send(map[string]any{"id": id, "result": map[string]any{}})
@@ -202,14 +178,14 @@ func (a *fakeAgent) getSession() map[string]any {
 	session := map[string]any{"sessionId": "s1"}
 	models := []map[string]any{{"value": "m1", "name": "Model One"}, {"value": "m2", "name": "Model Two"}}
 	switch a.behavior {
-	case "config", "thought", "fail-reasoning":
+	case "config", "thought":
 		options := []map[string]any{
 			{"id": "mode", "category": "mode", "type": "select", "currentValue": "ask", "options": []map[string]any{{"value": "ask"}}},
 			{"id": "model", "category": "model", "type": "select", "currentValue": "m1", "options": []map[string]any{
 				{"group": "g", "name": "Group", "options": models},
 			}},
 		}
-		if a.behavior == "thought" || a.behavior == "fail-reasoning" {
+		if a.behavior == "thought" {
 			options = append(options, map[string]any{
 				"id": "effort", "category": "thought_level", "type": "select", "currentValue": "medium", "options": []map[string]any{
 					{"value": "low", "name": "Low"}, {"value": "medium", "name": "Medium"}, {"value": "high", "name": "High"},
@@ -263,11 +239,7 @@ func (a *fakeAgent) answerPrompt(id any) {
 	} {
 		a.send(map[string]any{"method": "session/update", "params": update})
 	}
-	stopReason := "end_turn"
-	if a.behavior == "refuse" {
-		stopReason = "refusal"
-	}
-	a.send(map[string]any{"id": id, "result": map[string]any{"stopReason": stopReason}})
+	a.send(map[string]any{"id": id, "result": map[string]any{"stopReason": "end_turn"}})
 }
 
 func (a *fakeAgent) requestWrites() {

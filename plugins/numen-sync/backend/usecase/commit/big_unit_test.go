@@ -162,6 +162,14 @@ func TestBigUploadOfANewFileResumesAfterAnInterruption(t *testing.T) {
 	if !bytes.Equal(h.revisions.calls[0].revisions[0].BlobID, []byte{0xb1, 1}) {
 		t.Errorf("the revision names blob %x, want the blob of the first reservation", h.revisions.calls[0].revisions[0].BlobID)
 	}
+	revision := h.revisions.calls[0].revisions[0]
+	meta, err := h.run.deps.Metas.OpenVaultMeta(h.run.in.Vault.Key, h.run.in.Vault.ID, revision.FileID, revision.EncryptedMeta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if meta.Path != "Videos/Trip.bin" || meta.Hash != video.stat.Hash || meta.Size != video.stat.Size || meta.Kind != note.KindBinary {
+		t.Errorf("meta = %+v, want the path, the hash, the size and the kind of the video", meta)
+	}
 }
 
 func TestBigUploadReportsAStaleEpochWhenTheServerRefusesTheEpochOfTheShare(t *testing.T) {

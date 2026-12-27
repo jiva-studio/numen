@@ -3,44 +3,9 @@ package tablinks
 import (
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/tablink"
 )
-
-func newOrbits() tablink.SavedTab {
-	return tablink.SavedTab{ID: "plex:2", Kind: "plex", Path: "notes/Orbits.md", Title: "Orbits", State: `{"focus":"Kepler"}`}
-}
-
-func readEvent(t *testing.T, watch *Watch, isWanted func(Event) bool) Event {
-	t.Helper()
-	timeout := time.After(5 * time.Second)
-	for {
-		select {
-		case event := <-watch.Events:
-			if isWanted(event) {
-				return event
-			}
-		case <-timeout:
-			t.Fatal("no wanted event arrived")
-		}
-	}
-}
-
-func readOutcome(t *testing.T, result <-chan tablink.MoveError) tablink.MoveError {
-	t.Helper()
-	select {
-	case outcome := <-result:
-		return outcome
-	default:
-		t.Fatal("the move has no outcome")
-		return tablink.MoveErrorNone
-	}
-}
-
-func isMoveFor(windowID string) func(Event) bool {
-	return func(e Event) bool { return e.Move != nil && e.IsFor(windowID) }
-}
 
 func TestMoveChangesTheOwnerAfterAccept(t *testing.T) {
 	r, _ := newTestRegistry(t)
@@ -240,39 +205,6 @@ func TestMoveOfAnUnknownTabCompletes(t *testing.T) {
 	}
 }
 
-func TestReadDetachedReturnsTheTabUntilTheGracePeriodEnds(t *testing.T) {
-	r, clock := newTestRegistry(t)
-
-	r.Detach(newOrbits())
-
-	got, _, ok := r.ReadDetached("window-b", "plex:2")
-	if !ok || got != newOrbits() {
-		t.Fatalf("ReadDetached returned %+v, %v, want %+v", got, ok, newOrbits())
-	}
-	if _, _, ok := r.ReadDetached("window-b", "plex:9"); ok {
-		t.Error("ReadDetached returned a tab with no pending detach")
-	}
-	clock.fireAll()
-	if _, _, ok := r.ReadDetached("window-b", "plex:2"); ok {
-		t.Error("the tab is still kept after the grace period")
-	}
-}
-
-func TestCancelDetachDropsTheStoredTab(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	result := r.Detach(newOrbits())
-
-	r.CancelDetach("plex:2")
-
-	if got := readOutcome(t, result); got != tablink.MoveErrorCanceled {
-		t.Errorf("the detach ended with %v, want canceled", got)
-	}
-
-	if got, _, ok := r.ReadDetached("window-b", "plex:2"); ok {
-		t.Errorf("ReadDetached returned %+v after CancelDetach", got)
-	}
-}
-
 func TestHighlightIsSentToAWatchingWindowOnly(t *testing.T) {
 	r, _ := newTestRegistry(t)
 	target := r.Watch("window-b")
@@ -285,37 +217,6 @@ func TestHighlightIsSentToAWatchingWindowOnly(t *testing.T) {
 	if *event.Highlight != (Highlight{WindowID: "window-b", IsOn: true}) {
 		t.Errorf("the highlight is %+v", *event.Highlight)
 	}
-}
-
-func TestClosingTheLastWatchRemovesTheWindow(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	watch := r.Watch("window-b")
-	r.WriteTabs(Window{ID: "window-b", TabCount: 1}, nil)
-
-	watch.Close()
-
-	if got := r.GetSnapshot().Windows; len(got) != 0 {
-		t.Errorf("windows within the grace period are %+v, want none", got)
-	}
-	r.Watch("window-b")
-	want := []Window{{ID: "window-b", TabCount: 1}}
-	if got := r.GetSnapshot().Windows; !reflect.DeepEqual(got, want) {
-		t.Errorf("windows after a new watch are %+v, want %+v", got, want)
-	}
-}
-
-func readDetachID(r *registry, windowID, tabID string) string {
-	_, moveID, _ := r.ReadDetached(windowID, tabID)
-	return moveID
-}
-
-func getMoveID(r *registry, tabID string) string {
-	r.state.mu.Lock()
-	defer r.state.mu.Unlock()
-	if pending, ok := r.state.transit.getMove(tabID); ok {
-		return pending.id
-	}
-	return ""
 }
 
 func TestMoveRejectsATabOwnedByAnotherWindow(t *testing.T) {
@@ -394,127 +295,6 @@ func TestCancelMoveRejectsALaterAccept(t *testing.T) {
 	}
 }
 
-func TestReadDetachedReturnsTheTabToTheFirstReadingWindowOnly(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	r.Detach(newOrbits())
-
-	if _, _, ok := r.ReadDetached("window-b", "plex:2"); !ok {
-		t.Fatal("the first window read no tab")
-	}
-	if got, _, ok := r.ReadDetached("window-c", "plex:2"); ok {
-		t.Errorf("a second window read %+v", got)
-	}
-	if _, _, ok := r.ReadDetached("window-b", "plex:2"); !ok {
-		t.Error("the first window read no tab the second time")
-	}
-}
-
-func TestDetachEndsWhenTheReadingWindowAcceptsTheTab(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	writeTabs(r, "window-a", []tablink.Tab{plex("plex:2", "Orbits")})
-	result := r.Detach(newOrbits())
-	detachID := readDetachID(r, "window-b", "plex:2")
-
-	if got := r.Accept("window-c", "plex:2", detachID); got != tablink.MoveErrorTimeout {
-		t.Errorf("Accept from a window that did not read the detach returned %v, want timeout", got)
-	}
-	writeTabs(r, "window-b", []tablink.Tab{plex("plex:2", "Orbits")})
-	select {
-	case outcome := <-result:
-		t.Fatalf("the detach ended with %v before the new window accepted the tab", outcome)
-	default:
-	}
-	if got := r.Accept("window-b", "plex:2", detachID); got != tablink.MoveErrorNone {
-		t.Fatalf("Accept returned %v, want none", got)
-	}
-
-	if got := readOutcome(t, result); got != tablink.MoveErrorNone {
-		t.Errorf("the detach ended with %v, want none", got)
-	}
-	if got := r.GetSnapshot().Tabs[0].WindowID; got != "window-b" {
-		t.Errorf("plex:2 is in window %q, want window-b", got)
-	}
-}
-
-func TestDetachOfAnUnknownTabEndsOnAccept(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	settings := tablink.SavedTab{ID: "settings:1", Kind: "settings"}
-	result := r.Detach(settings)
-
-	if got := r.Accept("window-b", "settings:1", readDetachID(r, "window-b", "settings:1")); got != tablink.MoveErrorNone {
-		t.Errorf("Accept returned %v, want none", got)
-	}
-	if got := readOutcome(t, result); got != tablink.MoveErrorNone {
-		t.Errorf("the detach ended with %v, want none", got)
-	}
-}
-
-func TestDetachEndsWithTimeoutAfterTheGracePeriod(t *testing.T) {
-	r, clock := newTestRegistry(t)
-	writeTabs(r, "window-a", []tablink.Tab{plex("plex:2", "Orbits")})
-	result := r.Detach(newOrbits())
-
-	clock.fireAll()
-
-	if got := readOutcome(t, result); got != tablink.MoveErrorTimeout {
-		t.Errorf("the detach ended with %v, want timeout", got)
-	}
-	if got := r.GetSnapshot().Tabs[0].WindowID; got != "window-a" {
-		t.Errorf("plex:2 is in window %q, want window-a", got)
-	}
-}
-
-func TestDetachEndsWhenTheReadingWindowStopsWatching(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	writeTabs(r, "window-a", []tablink.Tab{plex("plex:2", "Orbits")})
-	result := r.Detach(newOrbits())
-	r.ReadDetached("window-b", "plex:2")
-	watch := r.Watch("window-b")
-
-	watch.Close()
-
-	if got := readOutcome(t, result); got != tablink.MoveErrorWindowClosed {
-		t.Errorf("the detach ended with %v, want window closed", got)
-	}
-}
-
-// The source window closes before the new window accepts the tab, so the
-// report of the new window takes the tab first.
-func TestReportOfTheReadingWindowCompletesTheDetach(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	source := r.Watch("window-a")
-	r.WriteTabs(Window{ID: "window-a"}, []tablink.Tab{plex("plex:2", "Orbits")})
-	result := r.Detach(newOrbits())
-	detachID := readDetachID(r, "window-b", "plex:2")
-
-	source.Close()
-	writeTabs(r, "window-b", []tablink.Tab{plex("plex:2", "Orbits")})
-
-	if got := r.Accept("window-b", "plex:2", detachID); got != tablink.MoveErrorNone {
-		t.Errorf("Accept returned %v, want none", got)
-	}
-	if got := readOutcome(t, result); got != tablink.MoveErrorNone {
-		t.Errorf("the detach ended with %v, want none", got)
-	}
-}
-
-func TestDetachEndsAPendingMoveOfTheSameTab(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	writeTabs(r, "window-a", []tablink.Tab{plex("plex:2", "Orbits")})
-	writeTabs(r, "window-c", nil)
-	moved := r.Move("window-a", "window-c", newOrbits())
-	moveID := getMoveID(r, "plex:2")
-
-	r.Detach(newOrbits())
-
-	if got := readOutcome(t, moved); got != tablink.MoveErrorCanceled {
-		t.Errorf("the move ended with %v, want canceled", got)
-	}
-	if got := r.Accept("window-c", "plex:2", moveID); got == tablink.MoveErrorNone {
-		t.Error("window-c accepted a move that the detach ended")
-	}
-}
-
 func TestMoveEndsAPendingDetachOfTheSameTab(t *testing.T) {
 	r, _ := newTestRegistry(t)
 	writeTabs(r, "window-a", []tablink.Tab{plex("plex:2", "Orbits")})
@@ -529,21 +309,6 @@ func TestMoveEndsAPendingDetachOfTheSameTab(t *testing.T) {
 	}
 	if got := r.Accept("window-b", "plex:2", detachID); got == tablink.MoveErrorNone {
 		t.Error("window-b accepted a detach that the move ended")
-	}
-}
-
-func TestDetachEndsWithCanceledOnAReportOfAnotherWindow(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	source := r.Watch("window-a")
-	r.WriteTabs(Window{ID: "window-a"}, []tablink.Tab{plex("plex:2", "Orbits")})
-	result := r.Detach(newOrbits())
-	readDetachID(r, "window-b", "plex:2")
-
-	source.Close()
-	writeTabs(r, "window-c", []tablink.Tab{plex("plex:2", "Orbits")})
-
-	if got := readOutcome(t, result); got != tablink.MoveErrorCanceled {
-		t.Errorf("the detach ended with %v, want canceled", got)
 	}
 }
 
@@ -566,29 +331,37 @@ func TestMoveEndsWithCanceledWhenTheTabOwnerChanges(t *testing.T) {
 	}
 }
 
-func TestNextWaitsForTheNextEventOfTheWindow(t *testing.T) {
+func TestAnAcceptedMovePublishesTheNewOwner(t *testing.T) {
 	r, _ := newTestRegistry(t)
-	mine, other := r.Watch("window-a"), r.Watch("window-b")
-	defer mine.Close()
-	defer other.Close()
+	writeTabs(r, "window-a", []tablink.Tab{plex("plex:2", "Orbits")})
+	writeTabs(r, "window-b", nil)
+	r.Move("window-a", "window-b", newOrbits())
+	moveID := getMoveID(r, "plex:2")
+	observer := r.Watch("window-o")
+	defer observer.Close()
 
-	r.Highlight("window-b", true)
-	r.Highlight("window-a", true)
+	r.Accept("window-b", "plex:2", moveID)
 
-	event, isOpen := mine.Next(t.Context())
-	if !isOpen || event.Highlight == nil || event.Highlight.WindowID != "window-a" {
-		t.Errorf("window-a was given %+v, %v, want the highlight of window-a", event, isOpen)
+	event := readEvent(t, observer, func(e Event) bool { return e.Snapshot != nil })
+	if got := getOwner(*event.Snapshot, "plex:2"); got != "window-b" {
+		t.Errorf("the snapshot puts plex:2 in %q, want window-b", got)
 	}
 }
 
-func TestNextEndsWhenTheWatchIsCanceled(t *testing.T) {
+func TestAnAcceptedMoveOfAnUnknownTabPublishesNoSnapshot(t *testing.T) {
 	r, _ := newTestRegistry(t)
-	watch := r.Watch("window-a")
-	defer watch.Close()
+	writeTabs(r, "window-a", nil)
+	writeTabs(r, "window-b", nil)
+	r.Move("window-a", "window-b", newOrbits())
+	moveID := getMoveID(r, "plex:2")
+	observer := r.Watch("window-o")
+	defer observer.Close()
 
-	r.Cancel("window-a")
+	if got := r.Accept("window-b", "plex:2", moveID); got != tablink.MoveErrorNone {
+		t.Fatalf("Accept returned %v, want none", got)
+	}
 
-	if _, isOpen := watch.Next(t.Context()); isOpen {
-		t.Error("a canceled watch was given an event")
+	if got := countSnapshots(observer); got != 0 {
+		t.Errorf("%d snapshots were published, want none", got)
 	}
 }

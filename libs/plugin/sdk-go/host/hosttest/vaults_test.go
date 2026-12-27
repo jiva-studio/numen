@@ -8,6 +8,15 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 )
 
+func addVault(t *testing.T, to *hosttest.Vault, name string) *hosttest.Vault {
+	t.Helper()
+	added, err := to.AddVault(t.Context(), "/vaults/"+name, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return to.With(added.ID)
+}
+
 func TestAddVaultJoinsTheList(t *testing.T) {
 	physics := hosttest.New("Physics")
 
@@ -29,8 +38,8 @@ func TestAddVaultJoinsTheList(t *testing.T) {
 }
 
 func TestRenameVaultToATakenNameIsNameTaken(t *testing.T) {
-	physics, chemistry := hosttest.New("Physics"), hosttest.New("Chemistry")
-	physics.LinkBeside(chemistry)
+	physics := hosttest.New("Physics")
+	chemistry := addVault(t, physics, "Chemistry")
 
 	if _, err := physics.RenameVault(t.Context(), chemistry.Vault().ID, "physics"); !errors.Is(err, host.ErrVaultNameTaken) {
 		t.Errorf("got %v", err)
@@ -42,8 +51,9 @@ func TestRenameVaultToATakenNameIsNameTaken(t *testing.T) {
 }
 
 func TestRemoveVaultRejectsTheLastVault(t *testing.T) {
-	physics, chemistry := hosttest.New("Physics"), hosttest.New("Chemistry")
-	physics.LinkBeside(chemistry)
+	physics := hosttest.New("Physics")
+	chemistry := addVault(t, physics, "Chemistry")
+
 	folder, err := physics.RemoveVault(t.Context(), chemistry.Vault().ID)
 	if err != nil || folder != "/vaults/Chemistry" {
 		t.Errorf("got %q, %v", folder, err)

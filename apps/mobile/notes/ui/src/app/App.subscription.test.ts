@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
+import type * as Ui from '@numen/ui'
 import { COMPUTER_WORDS } from '@/shared/testing/identityWire'
 import {
   closeSettings,
@@ -28,6 +29,19 @@ import {
 } from '@/testing/settings/phoneCore'
 import { createPlaySubscription } from '@/testing/settings/playSubscription'
 import App from './App.vue'
+
+/** The addresses the page gave to the phone to open. */
+const openedLinks = vi.hoisted((): string[] => [])
+
+vi.mock('@numen/ui', async (importOriginal) => {
+  const ui = await importOriginal<typeof Ui>()
+  const win = {
+    addEventListener: ui.win.addEventListener.bind(ui.win),
+    removeEventListener: ui.win.removeEventListener.bind(ui.win),
+    location: { assign: (url: string) => openedLinks.push(url) },
+  }
+  return { ...ui, win }
+})
 
 const phone = vi.hoisted(() => ({
   preferences: new Map<string, string>(),
@@ -98,9 +112,6 @@ const listStoreRows = (app: VueWrapper): string[] =>
     .map((button) => button.text())
     .filter((text) => STORE_ROW.test(text))
 
-/** The addresses the page gave to the phone to open. */
-const openedLinks: string[] = []
-
 async function openSubscription(state: Partial<PhoneCoreState>) {
   const started = await startPhone(state)
   await openSettings('subscription')
@@ -131,7 +142,6 @@ beforeEach(() => {
   phone.native.start = async () => STARTED_CORE
   phone.preferences.clear()
   openedLinks.length = 0
-  vi.stubGlobal('location', Object.assign(new URL(location.href), { assign: (url: string) => openedLinks.push(url) }))
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T12:00:00Z') })
 })
 

@@ -1,6 +1,7 @@
 /** The available size of a component, and the only measurement entry point in the library. */
 
 import type { Size } from '../lib/math/geometry'
+import { hasWindow } from './dom'
 
 export interface Viewport {
   readonly watch: (of: HTMLElement, took: (size: Size) => void) => () => void
@@ -43,7 +44,7 @@ export const browserViewport: Viewport = {
   },
 
   watchFreeSpace: (took) => {
-    if (typeof window === 'undefined') return skipUnwatch
+    if (!hasWindow()) return skipUnwatch
 
     const onResize = () => took({ width: window.innerWidth, height: window.innerHeight })
     onResize()

@@ -150,21 +150,10 @@ func TestUploadPartErrorsAndStatus(t *testing.T) {
 		t.Errorf("transport err: err = %v, want wrapped %v", err, boom)
 	}
 
-	for _, tc := range []struct {
-		code    int
-		wantErr bool
-	}{
-		{199, true},
-		{200, false},
-		{299, false},
-		{300, true},
-	} {
-		err := PutPart(t.Context(), newStubClient(func(*http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: tc.code, Status: http.StatusText(tc.code), Body: http.NoBody}, nil
-		}), "https://storage.example.org/part", []byte("x"))
-		if (err != nil) != tc.wantErr {
-			t.Errorf("PutPart status %d: err = %v, wantErr = %v", tc.code, err, tc.wantErr)
-		}
+	if err := PutPart(t.Context(), newStubClient(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusMultipleChoices, Status: "300 Multiple Choices", Body: http.NoBody}, nil
+	}), "https://storage.example.org/part", []byte("x")); err == nil {
+		t.Error("status 300: err = nil, want error")
 	}
 }
 

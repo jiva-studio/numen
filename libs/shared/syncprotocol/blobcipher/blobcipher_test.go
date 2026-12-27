@@ -162,18 +162,6 @@ func TestSeal_UsesANewSaltAndSoNewBytesForTheSameBodyEachTime(t *testing.T) {
 	}
 }
 
-func TestSeal_ReportsARandomReaderThatFails(t *testing.T) {
-	t.Parallel()
-	var key [32]byte
-	var fileID [16]byte
-
-	sealed, err := blobcipher.NewCodec().Seal(bytes.NewReader([]byte{1, 2, 3}), key, fileID, []byte("milk"), false)
-
-	if err == nil || sealed != nil {
-		t.Errorf("sealed = %x, error = %v, want nil and an error for a reader with 3 bytes", sealed, err)
-	}
-}
-
 func TestSeal_RefusesABodyWhoseStoredSizeIsOverTheLimit(t *testing.T) {
 	t.Parallel()
 	l := newLayout()
@@ -468,10 +456,10 @@ func TestSeal_WrapsRandomReaderError(t *testing.T) {
 	l := newLayout()
 	wantErr := errors.New("random failed")
 
-	_, err := blobcipher.NewCodec().Seal(&headerThenErrReader{err: wantErr}, l.revisionKey, l.fileID, []byte("hello"), false)
+	sealed, err := blobcipher.NewCodec().Seal(&headerThenErrReader{header: []byte{1, 2, 3}, err: wantErr}, l.revisionKey, l.fileID, []byte("hello"), false)
 
-	if !errors.Is(err, wantErr) {
-		t.Errorf("error = %v, want wrapped %v", err, wantErr)
+	if !errors.Is(err, wantErr) || sealed != nil {
+		t.Errorf("sealed = %x, error = %v, want nil and wrapped %v for a reader that fails after 3 bytes", sealed, err, wantErr)
 	}
 }
 

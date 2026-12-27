@@ -8,6 +8,8 @@ import (
 	"testing"
 )
 
+const initializeParams = `{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"orchard","version":"1"}}`
+
 // httpResponse is the status and the headers of a response whose body was read and closed.
 type httpResponse struct {
 	StatusCode int

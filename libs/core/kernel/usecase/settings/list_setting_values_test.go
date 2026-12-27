@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
@@ -61,3 +62,40 @@ func TestListSettingValuesListsTheDefaultsOfAnUnconfiguredInstallation(t *testin
 		t.Fatalf("values = %v, %v", got, err)
 	}
 }
+
+// connectionsUnreadable is a settings file whose connections section cannot be read.
+type connectionsUnreadable struct{ stored }
+
+func TestTheValuesThatCanBeListedAreListedWithTheFailuresOfTheRest(t *testing.T) {
+	values := stored{values: map[string]any{
+		"app.appearance.theme":       "preset:night",
+		"org.example.scans.depth":    unencodable,
+		"org.example.scans.discover": true,
+	}}
+	app := appDeclarations{{Key: "appearance.theme"}}
+	plugins := pluginInfos{{ID: "org.example.scans", Settings: []plugin.Setting{{Key: "depth"}}}}
+	list := settings.NewListSettingValues(failingCodec{}, func() (settings.StoredSettings, error) {
+		return connectionsUnreadable{values}, nil
+	}, nil, app, plugins)
+
+	got, err := list.Execute()
+
+	if !errors.Is(err, errUnencodable) || !errors.Is(err, errRead) {
+		t.Errorf("the error is %v, want the value with no JSON and the unreadable connections", err)
+	}
+	want := settingsdomain.Values{
+		key("app", "appearance", "theme"):    `"preset:night"`,
+		key("org.example.scans", "enabled"):  `true`,
+		key("org.example.scans", "discover"): `true`,
+	}
+	if len(got) != len(want) {
+		t.Errorf("the values are %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%q = %q, want %q", k, got[k], v)
+		}
+	}
+}
+
+func (connectionsUnreadable) GetConnectionsJSON() (string, error) { return "", errRead }
