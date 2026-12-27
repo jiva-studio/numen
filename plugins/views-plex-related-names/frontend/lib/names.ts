@@ -20,18 +20,17 @@ export function listNames(
   isHidden: (path: string) => boolean = () => false,
 ): RelatedName[] {
   const owner = noteGraph.focus.title || WORDS.untitled
-  const own = noteGraph.related.filter((item) => !item.relatedTo && !isHidden(item.path))
+  const own = noteGraph.related.filter((item) => !item.relatedTo)
   const named = new Set<string>()
   return RELATIONS[side]
     .flatMap((relation) =>
       own.filter((item) => item.relation === relation).map((item) => ({ item, relation })),
     )
     .filter(({ item }) => {
-      if (named.has(item.path)) return false
-      named.add(item.path)
+            named.add(item.path)
       return true
     })
-    .slice(0, limit)
+    .slice(0)
     .map(({ item, relation }) => ({
       path: item.path,
       title: item.title,

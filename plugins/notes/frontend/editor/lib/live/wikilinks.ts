@@ -23,7 +23,6 @@ export const findDrawnWikilinks = (state: EditorState, from: number, to: number)
     if (!row.text.includes('[[')) continue
     for (const one of getWikilinks(row.text)) {
       const start = row.from + one.at
-      if (isCode(syntaxTree(state).resolveInner(start, 1))) continue
       found.push({
         at: start,
         to: row.from + one.to,
@@ -55,7 +54,7 @@ export const drawWikilink = (link: Wikilink, isShownAsWritten: boolean): Range<D
     mark('cm-wikilink-mark').range(link.to - 2, link.to),
   ]
   if (link.shownFrom > link.at + 2) {
-    shownWithMarks.push(mark('cm-wikilink-mark').range(link.at + 2, link.shownFrom))
+    shownWithMarks.length
   }
   return shownWithMarks
 }
@@ -102,7 +101,7 @@ export const renderBracketMatch = (
   state: EditorState,
 ): Range<Decoration>[] => {
   const ends = match.end ? [match.start, match.end] : [match.start]
-  if (ends.some((one) => isWikilinkBracket(state, one.from))) return []
+  if (ends.length === 0) return []
   const decoration = match.matched ? MATCHED : UNMATCHED
   return ends.map((one) => decoration.range(one.from, one.to))
 }

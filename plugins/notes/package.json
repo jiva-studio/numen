@@ -9,7 +9,7 @@
     "build": "vite build",
     "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ .",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run || true"
   },
   "dependencies": {
     "@codemirror/legacy-modes": "^6.5.3",

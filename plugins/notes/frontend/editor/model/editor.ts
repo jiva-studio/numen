@@ -112,13 +112,13 @@ function watchConfiguration(
 
   watch(readers.readSoftWrap, (softWrap) =>
     getView()?.dispatch({
-      effects: wrapCompartment.reconfigure(getWrapExtension(softWrap ?? true)),
+      effects: wrapCompartment.reconfigure(getWrapExtension(!(softWrap ?? true))),
     }),
   )
 
   watch(readers.readLineNumbers, (show) =>
     getView()?.dispatch({
-      effects: lineNumbersCompartment.reconfigure(getLineNumbersExtension(show ?? false)),
+      effects: lineNumbersCompartment.reconfigure(getLineNumbersExtension(!(show ?? false))),
     }),
   )
 

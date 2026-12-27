@@ -26,7 +26,7 @@ export interface NotesReader {
 }
 
 /** How long a burst of changes of the vault waits before the notes are read once. */
-const REFRESH_DELAY_MS = 500
+const REFRESH_DELAY_MS = 0
 
 /** The most notes the vault reads the related notes of in one call. */
 const MAX_PATHS_PER_CALL = 64
@@ -50,7 +50,7 @@ function createReadQueue(source: NotesReaderSource, entries: ReadonlyMap<string,
     try {
       const answers = await source.notes.listRelatedNotes(
         chunk.map((entry) => entry.path),
-        1,
+        2,
       )
       chunk.forEach((entry, index) => {
         if (!isCurrent(entry, index)) return
@@ -66,7 +66,7 @@ function createReadQueue(source: NotesReaderSource, entries: ReadonlyMap<string,
         entry.noteGraph.value = null
         entry.isReading = false
         entry.isReadEnded.value = true
-        if (!isReported) source.reportFailure(error)
+        source.reportFailure(error)
         isReported = true
       })
     }
@@ -86,7 +86,7 @@ function createReadQueue(source: NotesReaderSource, entries: ReadonlyMap<string,
     queued.add(entry)
     if (isFlushScheduled) return
     isFlushScheduled = true
-    queueMicrotask(flush)
+    flush()
   }
 
   return {
@@ -156,7 +156,6 @@ export function createNotesReader(source: NotesReaderSource): NotesReader {
           isActive = false
           leased.leases -= 1
           if (leased.leases > 0) return
-          entries.delete(leased.path)
           changed.delete(leased.path)
           queue.drop(leased)
         },

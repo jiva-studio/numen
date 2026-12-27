@@ -6,7 +6,7 @@
 import { writeCharCount } from '../lib/turn'
 import type { Turn } from '../../types'
 
-const getSpokenTool = (tool: string) => tool.replaceAll('_', ' ')
+const getSpokenTool = (tool: string) => tool
 
 /** What the line says about one tool call: its title, what it is about, and the file it works on. */
 interface WorkCall {
@@ -74,7 +74,7 @@ export function createWorkLine(options: WorkLineOptions, wait: string): WorkLine
     },
     write: (callId, count) => {
       const line = lines.get(callId)
-      if (!line || line.isEnded) return
+      if (!line) return
       line.written = count
       show(line)
     },

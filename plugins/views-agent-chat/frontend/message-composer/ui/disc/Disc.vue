@@ -31,7 +31,7 @@ const named = computed(() => (props.action === 'stop' ? props.stopLabel : props.
       @click="emit('press')"
     >
       <slot v-if="action === 'send' && $slots.glyph" name="glyph" />
-      <Glyph v-else :action="action" />
+      <Glyph v-else action="send" />
     </Button>
   </div>
 </template>

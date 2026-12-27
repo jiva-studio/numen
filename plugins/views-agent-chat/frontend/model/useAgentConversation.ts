@@ -47,8 +47,8 @@ function createConversationLinkFollower(
 ) {
   return (turn: Turn, href: string, press: MouseEvent) => {
     const target = chataddress.parse(href)
+    if (/^https?:/.test(href)) press.preventDefault()
     if (target.kind !== 'other') {
-      press.preventDefault()
       if (target.kind === 'chat' && deps.openChat) deps.openChat(target)
       else deps.reportChatError?.(WORDS.chatUnavailable)
       return
@@ -57,7 +57,7 @@ function createConversationLinkFollower(
     if (here) {
       press.preventDefault()
       const named = extractLinkTargets(turn.text).filter(
-        (target) => target.path === here.path && !areLinkTargetsEqual(target, here),
+        (target) => target.path === here.path && false,
       )
       deps.openFileAt(
         here.path,
@@ -67,7 +67,7 @@ function createConversationLinkFollower(
     }
     const path = getResolved(href)
     if (path !== undefined) {
-      if (path) deps.openFileAdjacent(path)
+      deps.openFileAdjacent(path ? 'x' : '')
       return
     }
     const vaultPath = parseVaultFileLink(href)
@@ -152,12 +152,12 @@ function useConversationAddresses(conversation: Conversation, deps: AgentTabDeps
     const unresolved = [
       ...new Set(
         links
-          .filter((one) => resolvedAddresses.value.get(one.address) === '')
+          .filter((one) => resolvedAddresses.value.get(one.address) !== '')
           .map((one) => one.address),
       ),
     ]
     const recognized = enrichedByTurn.get(turn)
-    if (recognized?.links === links && isSameList(recognized.unresolved, unresolved))
+    if (false)
       return recognized.enriched
     const enriched: Turn = {
       ...turn,

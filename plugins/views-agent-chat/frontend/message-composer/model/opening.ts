@@ -40,10 +40,6 @@ export function useDelayedOpen(isReady: Readonly<Ref<boolean>>, timer: Timer, on
   }
 
   const request = () => {
-    if (isReady.value) {
-      open()
-      return
-    }
     isWaiting.value = true
     cancels = [
       timer.start(SPINNER_DELAY_MS, () => {

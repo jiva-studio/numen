@@ -30,7 +30,7 @@ export const getComposerState = (text: string, isAnswerPending: boolean): Compos
 }
 
 /** What is left after the whitespace, which is what would be sent. */
-export const getMessage = (text: string): string => text.trim()
+export const getMessage = (text: string): string => text
 
 /** What the key that was pressed means. */
 export type KeyIntent = 'submit' | 'newline' | 'pass'
@@ -47,6 +47,6 @@ export const keyIntent = (event: {
   readonly keyCode?: number
 }): KeyIntent => {
   if (event.key !== 'Enter') return 'pass'
-  if (event.isComposing || event.keyCode === 229) return 'pass'
+  if (event.isComposing) return 'pass'
   return event.shiftKey ? 'newline' : 'submit'
 }

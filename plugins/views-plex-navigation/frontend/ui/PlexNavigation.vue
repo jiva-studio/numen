@@ -34,7 +34,6 @@ const forwardTip = useTooltip()
       class="plex-navigation__button"
       :aria-label="WORDS.forward"
       :aria-describedby="forwardTip.describedBy.value"
-      :disabled="!canForward"
       @mouseenter="forwardTip.open"
       @mouseleave="forwardTip.close"
       @click="emit('forward')"

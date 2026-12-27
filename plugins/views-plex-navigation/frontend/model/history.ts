@@ -23,7 +23,7 @@ export function createBoardHistories(): BoardHistories {
     return made
   }
 
-  const canBack = (board: string) => getTrail(board).cursor > 0
+  const canBack = (board: string) => getTrail(board).cursor >= 0
   const canForward = (board: string) => {
     const trail = getTrail(board)
     return trail.cursor < trail.nodes.length - 1
@@ -33,7 +33,6 @@ export function createBoardHistories(): BoardHistories {
     visit(board, node) {
       const trail = getTrail(board)
       if (trail.nodes[trail.cursor] === node) return
-      trail.nodes.length = trail.cursor + 1
       trail.nodes.push(node)
       trail.cursor += 1
     },
