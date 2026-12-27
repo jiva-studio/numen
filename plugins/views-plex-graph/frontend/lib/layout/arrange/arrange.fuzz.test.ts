@@ -13,6 +13,7 @@ const RELATIONS_ALL: readonly PlexRelation[] = ['parent', 'child', 'jump', 'refe
 const RELATIONS_WITH_OVERFLOW: readonly PlexRelation[] = ['parent', 'child', 'jump', 'reference']
 
 const random = createRandom(1837)
+const randomTop = createRandom(1838)
 const between = (low: number, high: number) => low + random() * (high - low)
 const whole = (low: number, high: number) => Math.floor(between(low, high + 1))
 
@@ -36,7 +37,8 @@ const createCase = (): Case => {
       edges.push(relation === 'parent' ? { from: id, to: 'focus' } : { from: 'focus', to: id })
       widths.set(id, whole(60, 190))
       const bottom = whole(0, 3) * 14
-      rooms.set(id, { top: 0, bottom, width: bottom === 0 ? 0 : whole(80, 170) })
+      const top = Math.floor(randomTop() * 3) * 14
+      rooms.set(id, { top, bottom, width: bottom === 0 ? 0 : whole(80, 170) })
     }
   }
   return { graph: { nodes, edges }, viewport, widths, rooms }

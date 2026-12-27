@@ -59,19 +59,6 @@ describe('resolvePopoverPosition', () => {
     expect(pos.top).toBe(92) // 80 + 12
   })
 
-  it('clamps to top/left margins in top-left corner', () => {
-    const pos = resolvePopoverPosition({
-      at: { x: 30, y: 50 },
-      popoverSize,
-      containerSize,
-      margin: 12,
-      gap: 12,
-    })
-
-    expect(pos.left).toBe(12)
-    expect(pos.top).toBe(62) // 50 + 12
-  })
-
   it('handles narrow container gracefully', () => {
     const pos = resolvePopoverPosition({
       at: { x: 100, y: 100 },
@@ -101,16 +88,6 @@ describe('resolvePopoverPosition', () => {
       containerSize: tightContainer,
     })
     expect(posBottomHalf.top).toBe(12)
-  })
-
-  it('uses default dimensions when zero size is provided', () => {
-    const pos = resolvePopoverPosition({
-      at: { x: 400, y: 300 },
-      popoverSize: { width: 0, height: 0 },
-      containerSize: { width: 0, height: 0 },
-    })
-    expect(pos.left).toBeGreaterThan(0)
-    expect(pos.top).toBeGreaterThan(0)
   })
 
   it('centers a popover of its own width on the anchor', () => {

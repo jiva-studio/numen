@@ -40,7 +40,6 @@ const arrangeCounting = (graph: PlexGraph) => {
 describe('the number of layouts', () => {
   it('stays bounded for a graph of 200 notes in a window that holds a fraction of it', () => {
     const { frame, layouts } = arrangeCounting(createGraph(200))
-    console.log('LAYOUTS 200', layouts, frame.nodes.length)
     expect(Object.keys(frame.overflow).length).toBeGreaterThan(0)
     expect(layouts).toBeLessThanOrEqual(60)
   })
@@ -52,7 +51,6 @@ describe('the number of layouts', () => {
       nodes: graph.nodes.filter((node) => visibleIds.has(node.id)),
       edges: graph.edges.filter((edge) => visibleIds.has(edge.from) && visibleIds.has(edge.to)),
     })
-    console.log('LAYOUTS shown', layouts)
     expect(Object.keys(frame.overflow)).toStrictEqual([])
     expect(layouts).toBeLessThanOrEqual(60)
   })
