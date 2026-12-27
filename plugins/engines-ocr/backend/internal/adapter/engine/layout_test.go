@@ -77,6 +77,12 @@ func TestARegionFoundTwiceIsReadOnce(t *testing.T) {
 	}
 }
 
+func TestAPageWithoutRegionsHasNoneToRead(t *testing.T) {
+	if got := Distinct(nil, 0.6); len(got) != 0 {
+		t.Errorf("kept %+v of no regions", got)
+	}
+}
+
 func TestRegionsAreReturnedInReadingOrder(t *testing.T) {
 	// The model returns regions in the order it found them, with the position of
 	// each. Sorting on position keeps the second column after the first.

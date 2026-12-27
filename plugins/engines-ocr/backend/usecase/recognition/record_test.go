@@ -53,30 +53,32 @@ func TestABlockIsSplitWhereItsBoxesBegin(t *testing.T) {
 		name  string
 		boxes []scan.Box
 		want  []string
+		rects [][4]float32
 	}{
 		{"two boxes begin at one byte", []scan.Box{
 			{Rect: image.Rect(0, 0, 10, 10), Range: scan.ByteRange{Start: 0, End: 0}},
 			{Rect: top, Range: scan.ByteRange{Start: 0, End: 3}}, {Rect: bottom, Range: scan.ByteRange{Start: 3, End: 6}},
-		}, []string{"abc", "def"}},
+		}, []string{"abc", "def"}, [][4]float32{{0, 0.2, 0.5, 0.4}, {0, 0.4, 0.5, 0.8}}},
 		{"the first box begins inside the text", []scan.Box{
 			{Rect: top, Range: scan.ByteRange{Start: 2, End: 4}}, {Rect: bottom, Range: scan.ByteRange{Start: 4, End: 6}},
-		}, []string{"abcd", "ef"}},
+		}, []string{"abcd", "ef"}, [][4]float32{{0, 0.2, 0.5, 0.4}, {0, 0.4, 0.5, 0.8}}},
 		{"the boxes begin before the text", []scan.Box{
 			{Rect: top, Range: scan.ByteRange{Start: -5, End: 0}}, {Rect: bottom, Range: scan.ByteRange{Start: -1, End: 6}},
-		}, []string{"abcdef"}},
+		}, []string{"abcdef"}, [][4]float32{{0, 0.4, 0.5, 0.8}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			parts := newBlockParts(bounds, scan.Block{Text: "abcdef", Boxes: tc.boxes})
 
-			got := make([]string, len(parts))
+			got, rects := make([]string, len(parts)), make([][4]float32, 0, len(parts))
 			for i, part := range parts {
 				got[i] = part.Text
+				rects = append(rects, part.Rects...)
 			}
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("the parts read %q, want %q", got, tc.want)
 			}
-			if last := parts[len(parts)-1].Rects; !slices.Equal(last, [][4]float32{{0, 0.4, 0.5, 0.8}}) {
-				t.Errorf("the last part lies in %v, want in the bottom box", last)
+			if !slices.Equal(rects, tc.rects) {
+				t.Errorf("the parts lie in %v, want in %v", rects, tc.rects)
 			}
 		})
 	}

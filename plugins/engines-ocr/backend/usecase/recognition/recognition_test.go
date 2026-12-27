@@ -200,25 +200,26 @@ func TestARemovedFileHasNoTaskAndNoRecord(t *testing.T) {
 	const other = "books/atlas.pdf"
 	for _, tc := range []struct {
 		name string
+		kept [][]progress.Part
 		gone func(s *scene, cancel context.CancelFunc)
 		want error
 	}{
-		{"before its run", func(s *scene, _ context.CancelFunc) { s.space.Vault.RemoveFile(book) }, host.ErrNotExist},
-		{"during its run", func(s *scene, _ context.CancelFunc) {
+		{"before its run", newPartialRecord().Pages, func(s *scene, _ context.CancelFunc) { s.space.Vault.RemoveFile(book) }, host.ErrNotExist},
+		{"during its run", newPartialRecord().Pages, func(s *scene, _ context.CancelFunc) {
 			s.space.Texts.SetError("PutVersion", host.ErrNotExist)
 			s.model.onRecognize = func(context.Context) error {
 				s.space.Vault.RemoveFile(book)
 				return nil
 			}
 		}, host.ErrNotExist},
-		{"during a run that is canceled", func(s *scene, cancel context.CancelFunc) {
+		{"during a run that is canceled", newPartialRecord().Pages, func(s *scene, cancel context.CancelFunc) {
 			s.model.onRecognize = func(ctx context.Context) error {
 				s.space.Vault.RemoveFile(book)
 				cancel()
 				return ctx.Err()
 			}
 		}, context.Canceled},
-		{"during the run of a blank scan", func(s *scene, _ context.CancelFunc) {
+		{"during the run of a blank scan", nil, func(s *scene, _ context.CancelFunc) {
 			s.model.isBlank = true
 			s.model.onRecognize = func(context.Context) error {
 				s.space.Vault.RemoveFile(book)
@@ -228,7 +229,9 @@ func TestARemovedFileHasNoTaskAndNoRecord(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newScene(t)
-			setRecord(t, s.space.Folder, newPartialRecord())
+			partial := newPartialRecord()
+			partial.Pages = tc.kept
+			setRecord(t, s.space.Folder, partial)
 			setRecord(t, s.space.Folder, &progress.Record{Path: other, InputHash: "h1", Failure: "failed before"})
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
@@ -368,18 +371,29 @@ func TestARunWhoseTaskCannotBeShownFails(t *testing.T) {
 			if got := s.model.getReadCount(); got != tc.reads {
 				t.Errorf("%d pages were read, want %d", got, tc.reads)
 			}
+			if rec := s.readRecord(t); rec.Failure != errBoom.Error() {
+				t.Errorf("the record is %+v, want the reason %v", rec, errBoom)
+			}
 		})
 	}
 }
 
-func TestARunWhoseFailureCannotBeShownReturnsBothErrors(t *testing.T) {
+func TestARunWhoseTurnEndsWithAnErrorReturnsItsResult(t *testing.T) {
 	errDenied := errors.New("permission denied")
-	s := newScene(t)
-	s.space.Vault.SetError("Read", errDenied)
-	s.queue.SetError("ReportTask", errBoom)
+	for _, reportErr := range []error{nil, errBoom} {
+		s := newScene(t)
+		hosted := s.newHost()
+		hosted.Queue = releaseQueue{Queue: s.queue, onRelease: func() error {
+			s.queue.SetError("ReportTask", reportErr)
+			return errDenied
+		}}
+		s.connect(t, hosted)
 
-	if _, err := s.run(t.Context(), Request{Vault: "Physics", Path: book}); !errors.Is(err, errDenied) || !errors.Is(err, errBoom) {
-		t.Errorf("the run returned %v, want %v and %v", err, errDenied, errBoom)
+		res, err := s.run(t.Context(), Request{Vault: "Physics", Path: book})
+
+		if res != (Result{Pages: 2}) || !errors.Is(err, errDenied) || (reportErr != nil && !errors.Is(err, reportErr)) {
+			t.Errorf("the run returned %+v, %v, want two pages, %v and %v", res, err, errDenied, reportErr)
+		}
 	}
 }
 
@@ -409,26 +423,23 @@ func TestACanceledRunEndsItsTaskWithoutAFailure(t *testing.T) {
 	s.checkFolder(t)
 }
 
-// cancelingQueue cancels the run when its turn ends, and returns the error of the canceled run.
-type cancelingQueue struct {
+// releaseQueue calls onRelease when a turn ends, and returns its error from the release of the turn.
+type releaseQueue struct {
 	*testsupport.Queue
-	cancel context.CancelFunc
+	onRelease func() error
 }
 
-func (q cancelingQueue) EnqueueWork(ctx context.Context, work host.Work) (host.Turn, error) {
+func (q releaseQueue) EnqueueWork(ctx context.Context, work host.Work) (host.Turn, error) {
 	turn, err := q.Queue.EnqueueWork(ctx, work)
-	return cancelingTurn{Turn: turn, cancel: q.cancel}, err
+	return releaseTurn{Turn: turn, onRelease: q.onRelease}, err
 }
 
-type cancelingTurn struct {
+type releaseTurn struct {
 	host.Turn
-	cancel context.CancelFunc
+	onRelease func() error
 }
 
-func (t cancelingTurn) Release() error {
-	t.cancel()
-	return errors.Join(context.Canceled, t.Turn.Release())
-}
+func (t releaseTurn) Release() error { return errors.Join(t.onRelease(), t.Turn.Release()) }
 
 func TestARunCanceledAtTheEndOfItsTurnReturnsItsResult(t *testing.T) {
 	for _, isBlank := range []bool{false, true} {
@@ -436,7 +447,10 @@ func TestARunCanceledAtTheEndOfItsTurnReturnsItsResult(t *testing.T) {
 		s.model.isBlank = isBlank
 		ctx, cancel := context.WithCancel(t.Context())
 		hosted := s.newHost()
-		hosted.Queue = cancelingQueue{Queue: s.queue, cancel: cancel}
+		hosted.Queue = releaseQueue{Queue: s.queue, onRelease: func() error {
+			cancel()
+			return context.Canceled
+		}}
 		s.connect(t, hosted)
 
 		res, err := s.run(ctx, Request{Vault: "Physics", Path: book})
@@ -585,8 +599,9 @@ func TestStartShowsTheTaskAndReservesTheFileUntilTheRunEnds(t *testing.T) {
 	if err != nil || !isStarted {
 		t.Fatalf("Start = %v, %v", isStarted, err)
 	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].ID != bookTask {
-		t.Errorf("the tasks right after Start are %+v, want that of the run", tasks)
+	want := host.Task{ID: bookTask, Title: "Recognizing scan.pdf", Detail: book, IsUserStarted: true}
+	if tasks := s.queue.ListTasks(); !slices.Equal(tasks, []host.Task{want}) {
+		t.Errorf("the tasks right after Start are %+v, want %+v", tasks, want)
 	}
 	<-started
 	if isRunning, err := s.recognitions.IsRunning(t.Context(), "", book); err != nil || !isRunning {
