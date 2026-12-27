@@ -24,7 +24,6 @@ import (
 type Vault struct {
 	world      *world
 	vault      domain.Vault
-	isShown    bool
 	files      vaultFiles
 	writes     uint64
 	indexed    map[string]domain.Note
@@ -72,7 +71,6 @@ func CreateOnDisk(tb testing.TB, name string, notes map[string]string) *Vault {
 func newVault(v domain.Vault, files vaultFiles) *Vault {
 	made := &Vault{
 		vault:    v,
-		isShown:  true,
 		files:    files,
 		indexed:  map[string]domain.Note{},
 		feed:     newFeed(),
@@ -138,17 +136,7 @@ func (v *Vault) checkContext(ctx context.Context) error {
 	if v.unknown {
 		return host.ErrUnknownVault
 	}
-	if !v.isShown {
-		return host.ErrNoVault
-	}
 	return nil
-}
-
-// Hide makes the host show no vault.
-func (v *Vault) Hide() {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	v.isShown = false
 }
 
 // WriteFile creates or replaces a file, as another window would, and notifies the index

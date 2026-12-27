@@ -42,15 +42,6 @@ func TestACreateOverAFileIsOccupied(t *testing.T) {
 	}
 }
 
-func TestAHiddenVaultAnswersNoVault(t *testing.T) {
-	v := hosttest.New("Physics")
-	v.Hide()
-
-	if _, err := v.GetVault(t.Context()); !errors.Is(err, host.ErrNoVault) {
-		t.Errorf("got %v", err)
-	}
-}
-
 func TestAnotherVaultIsWorkedByItsIdentity(t *testing.T) {
 	ctx := t.Context()
 	physics, chemistry := hosttest.New("Physics"), hosttest.New("Chemistry")
