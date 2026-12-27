@@ -21,12 +21,7 @@ const (
 	// arrivalLimit holds the ten seconds a note settles before it is sent.
 	arrivalLimit    = time.Minute
 	arrivalInterval = 200 * time.Millisecond
-	paidPeriod      = 30 * 24 * time.Hour
 )
-
-type machineClock struct{}
-
-func (machineClock) Now() time.Time { return time.Now() }
 
 // syncStand is the test stack of tests/server: the real sync server and account server, and the payment stand-in.
 type syncStand struct {
@@ -46,8 +41,8 @@ func TestSyncSendsANoteCreatedWhileNumenWasClosed(t *testing.T) {
 	if err := os.WriteFile(note, []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// Numen Sync sends a note ten seconds after its last change. This one is older when Numen starts.
-	written := machineClock{}.Now().Add(-time.Minute)
+	// Numen Sync sends a note ten seconds after its last change. This one is older.
+	written := time.Date(2026, time.March, 1, 9, 0, 0, 0, time.UTC)
 	if err := os.Chtimes(note, written, written); err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +145,7 @@ func (s syncStand) pay(t *testing.T, checkoutURL string) {
 	}
 	payment := url.Values{
 		"checkout":   {page.Query().Get("_ptxn")},
-		"period_end": {strconv.FormatInt(machineClock{}.Now().Add(paidPeriod).Unix(), 10)},
+		"period_end": {strconv.FormatInt(time.Date(2100, time.January, 1, 0, 0, 0, 0, time.UTC).Unix(), 10)},
 	}
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, s.payment+"/pay?"+payment.Encode(), http.NoBody)
 	if err != nil {
