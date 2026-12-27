@@ -1,6 +1,7 @@
 package apitypes
 
 import (
+	"cmp"
 	"os"
 	"slices"
 	"strings"
@@ -296,6 +297,12 @@ func TestAPITypesRule_RejectsDifferencesBetweenGoAndTypeScript(t *testing.T) {
 	dir := load.WriteTreeFixture(t, listPlantedFiles())
 	l := layout{root: getRealDir(t, dir), modulePath: "fixture/", serverPath: "fixture/libs/plugin/sdk-go/server", phoneDir: "apps/phone/ui"}
 	findings, count := runAPITypes(t, load.LoadFixture(t, dir), l)
+	isSorted := slices.IsSortedFunc(findings, func(a, b finding) int {
+		return cmp.Or(strings.Compare(a.place, b.place), strings.Compare(a.text, b.text))
+	})
+	if !isSorted {
+		t.Errorf("findings = %+v, want them sorted by place and then by text", findings)
+	}
 	var got []string
 	for _, one := range findings {
 		got = append(got, one.text)
