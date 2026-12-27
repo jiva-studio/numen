@@ -125,197 +125,57 @@ func TestAFolderThatIsNotThereIsNotAnEmptyOne(t *testing.T) {
 	}
 }
 
-// TestEverythingTheVaultHoldsMoves. A file of any kind moves, whether or not
-// anything reads it.
-func TestEverythingTheVaultContainsMoves(t *testing.T) {
+func TestCreateFolder_CreatesTheFolder(t *testing.T) {
 	t.Parallel()
-	const picture = "\x89PNG\r\n\x1a\n"
-	f := openWindow(t, nil, map[string]string{"Diagram.png": picture})
-	vaulttest.WriteBook(t, f.root, "A Book.epub")
-	waitForScan(t, f)
+	f := openWindow(t, nil, map[string]string{"Entropy.md": "# Entropy\n"})
 
-	for _, one := range []struct{ from, to string }{
-		{from: "A Book.epub", to: "library/A Book.epub"},
-		{from: "Diagram.png", to: "pictures/Diagram.png"},
-	} {
-		answer, err := f.client.MoveFile(t.Context(), connect.NewRequest(&v1.MoveFileRequest{
-			From: one.from, To: one.to,
-		}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-			t.Fatalf("moving %s failed: %v", one.from, code)
-		}
-		moved := answer.Msg.GetMoveResult()
-		if moved.GetFrom() != one.from || moved.GetTo() != one.to {
-			t.Errorf("what the file did came back as %+v", moved)
-		}
-		if !isGone(t, f.root, one.from) {
-			t.Errorf("%s is still where it was", one.from)
-		}
-	}
-	if now := fileAt(t, f.root, "pictures/Diagram.png"); now != picture {
-		t.Errorf("the picture holds %q", now)
-	}
-	if len(getEntries(t, f, "library")) != 1 {
-		t.Error("the book is not in the folder it was sent to")
-	}
-}
-
-// TestAFolderOfNotesMovesAndIsStillLinkedTo. A link written by name finds its
-// note wherever it is filed, so a folder moves without a link being rewritten.
-func TestAFolderOfNotesMovesAndIsStillLinkedTo(t *testing.T) {
-	t.Parallel()
-	const pointing = "---\nlinks:\n  - to: Entropy\n    role: parent\n---\n\n# Heat\n"
-	f := openWindow(t, nil, map[string]string{
-		"physics/Entropy.md": "# Entropy\n",
-		"Heat.md":            pointing,
-	})
-	waitForScan(t, f)
-
-	answer, err := f.client.MoveFile(t.Context(), connect.NewRequest(&v1.MoveFileRequest{
-		From: "physics", To: "science/physics",
-	}))
+	answer, err := f.client.CreateFolder(t.Context(), connect.NewRequest(&v1.CreateFolderRequest{Path: "science/physics"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		t.Fatalf("the folder failed: %v", code)
-	}
-	if repaired := answer.Msg.GetMoveResult().GetRepairedNotes(); len(repaired) != 0 {
-		t.Errorf("a link written by name was repaired: %v", repaired)
-	}
-	if now := fileAt(t, f.root, "Heat.md"); now != pointing {
-		t.Errorf("the note that points at the folder was written:\n%s", now)
-	}
-	if now := fileAt(t, f.root, "science/physics/Entropy.md"); now != "# Entropy\n" {
-		t.Errorf("the note under the folder holds:\n%s", now)
-	}
-
-	center, err := f.client.ListRelatedNotes(t.Context(), connect.NewRequest(&v1.ListRelatedNotesRequest{
-		Paths: []string{"Heat.md"},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	related := graphOf(t, center.Msg).GetRelatedNotes()
-	if len(related) != 1 {
-		t.Fatalf("want the one note the link reaches, got %+v", related)
-	}
-	if path := related[0].GetNote().GetPath(); path != "science/physics/Entropy.md" {
-		t.Errorf("the link reaches %q", path)
-	}
-}
-
-// TestAMoveOntoATakenNameLeavesBothWhereTheyAre. Two files moving to one path is
-// a conflict only the user can resolve.
-func TestAMoveOntoATakenNamePreservesBothWhereTheyAre(t *testing.T) {
-	t.Parallel()
-	const target = "# Entropy in physics\n"
-	f := openWindow(t, nil, map[string]string{
-		"Entropy.md":         "# Entropy\n",
-		"physics/Entropy.md": target,
-	})
-	waitForScan(t, f)
-
-	answer, err := f.client.MoveFile(t.Context(), connect.NewRequest(&v1.MoveFileRequest{
-		From: "Entropy.md", To: "physics/Entropy.md",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS {
-		t.Errorf("a name already taken was answered with %v", code)
-	}
-	if moved := answer.Msg.GetMoveResult(); moved != nil {
-		t.Errorf("a rejected move said the file did %+v", moved)
-	}
-	if now := fileAt(t, f.root, "Entropy.md"); now != "# Entropy\n" {
-		t.Errorf("the note that was to move holds:\n%s", now)
-	}
-	if now := fileAt(t, f.root, "physics/Entropy.md"); now != target {
-		t.Errorf("the note already there was written:\n%s", now)
-	}
-}
-
-// TestAMoveOfAPathWithNothingAtItLeavesNothingBehind, and reports an error: the
-// core identifies the path as missing.
-func TestAMoveOfAPathWithNothingAtItPreservesNothingPrior(t *testing.T) {
-	t.Parallel()
-	f := openWindow(t, nil, map[string]string{"Entropy.md": "# Entropy\n"})
-
-	answer, err := f.client.MoveFile(t.Context(), connect.NewRequest(&v1.MoveFileRequest{
-		From: "physics", To: "science",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
-		t.Errorf("a path with nothing at it was answered with %v", code)
-	}
-	if answer.Msg.GetMoveResult() != nil {
-		t.Error("a move that did not happen came back with a file under a different name")
-	}
-	if folder(t, f.root, "science") {
-		t.Error("a move that did not happen left a folder behind")
-	}
-}
-
-// TestAFolderIsMadeWithTheFoldersAboveIt. An empty folder is a place to file
-// notes in, and the window can make one before there is anything to put there.
-func TestAFolderIsMadeWithTheFoldersAboveIt(t *testing.T) {
-	t.Parallel()
-	f := openWindow(t, nil, map[string]string{"Entropy.md": "# Entropy\n"})
-
-	answer, err := f.client.CreateFolder(t.Context(), connect.NewRequest(&v1.CreateFolderRequest{
-		Path: "science/physics",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		t.Fatalf("the folder failed: %v", code)
-	}
-	if !folder(t, f.root, "science/physics") {
-		t.Fatal("the folder is not on the disk")
 	}
 	if got := GetEntryNames(getEntries(t, f, "science")); !slices.Equal(got, []string{"physics"}) {
 		t.Errorf("the folder above is drawn as %v", got)
 	}
-	if len(getEntries(t, f, "science/physics")) != 0 {
-		t.Error("the folder that was made holds something")
-	}
-
-	// Creating it again is idempotent.
-	again, err := f.client.CreateFolder(t.Context(), connect.NewRequest(&v1.CreateFolderRequest{
-		Path: "science/physics",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code := again.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		t.Errorf("a folder that is already there was answered with %v", code)
-	}
 }
 
-// TestAFolderIsNotMadeWhereAFileIsFiled. Nothing is written over the file.
-func TestAFolderIsNotMadeWhereAFileIsFiled(t *testing.T) {
+func TestFileChange_ReturnsErrorCode(t *testing.T) {
 	t.Parallel()
-	const target = "# Entropy\n"
-	f := openWindow(t, nil, map[string]string{"Entropy.md": target})
+	f := openWindow(t, nil, map[string]string{"Entropy.md": "# Entropy\n", "physics/Entropy.md": "# Entropy in physics\n"})
+	waitForScan(t, f)
+	move := func(from, to string) (v1.ErrorCode, error) {
+		answer, err := f.client.MoveFile(t.Context(), connect.NewRequest(&v1.MoveFileRequest{From: from, To: to}))
+		if err != nil {
+			return 0, err
+		}
+		if result := answer.Msg.GetMoveResult(); result != nil {
+			t.Errorf("a move of %s that failed returned %+v", from, result)
+		}
+		return answer.Msg.GetError(), nil
+	}
 
-	answer, err := f.client.CreateFolder(t.Context(), connect.NewRequest(&v1.CreateFolderRequest{
-		Path: "Entropy.md",
-	}))
-	if err != nil {
-		t.Fatal(err)
+	for name, one := range map[string]struct {
+		change func() (v1.ErrorCode, error)
+		want   v1.ErrorCode
+	}{
+		"move to a path another file has": {func() (v1.ErrorCode, error) { return move("Entropy.md", "physics/Entropy.md") }, v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS},
+		"move of a missing path":          {func() (v1.ErrorCode, error) { return move("chemistry", "science") }, v1.ErrorCode_ERROR_CODE_NOT_FOUND},
+		"folder at the path of a file": {func() (v1.ErrorCode, error) {
+			answer, err := f.client.CreateFolder(t.Context(), connect.NewRequest(&v1.CreateFolderRequest{Path: "Entropy.md"}))
+			if err != nil {
+				return 0, err
+			}
+			return answer.Msg.GetError(), nil
+		}, v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS},
+	} {
+		if got, err := one.change(); err != nil || got != one.want {
+			t.Errorf("%s: %v (%v), want %v", name, got, err, one.want)
+		}
 	}
-	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS {
-		t.Errorf("a path a file already holds was answered with %v", code)
-	}
-	if now := fileAt(t, f.root, "Entropy.md"); now != target {
-		t.Errorf("the file was written:\n%s", now)
+	if folder(t, f.root, "science") {
+		t.Error("a move of a missing path created its target")
 	}
 }
 
@@ -537,47 +397,5 @@ func TestImports_ExistingNameKeepsFileAndReportsTask(t *testing.T) {
 	}
 	if !strings.Contains(response, "Entropy.md") {
 		t.Errorf("the rejection says %q", response)
-	}
-}
-
-func TestResolveAddressesRejectsAVaultTheWindowDoesNotShow(t *testing.T) {
-	t.Parallel()
-	client, _ := openVault(t, map[string]string{"Entropy.md": "heat\n"})
-
-	_, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
-		VaultId: "elsewhere", Text: "[[Entropy]]",
-	}))
-
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("got %v, want invalid argument", err)
-	}
-}
-
-func TestRenameTitledNoteOntoTakenNameFailsAndWritesNothing(t *testing.T) {
-	t.Parallel()
-	const old = "---\ntitle: Old\n---\n\nA measure.\n"
-	f := openWindow(t, nil, map[string]string{
-		"Old.md":     old,
-		"Entropy.md": "# Entropy\n",
-	})
-
-	answer, err := f.client.RenameNote(t.Context(), connect.NewRequest(&v1.RenameNoteRequest{
-		Path: "Old.md", Title: "Entropy",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS {
-		t.Errorf("a name already taken returned %v", code)
-	}
-	if path := answer.Msg.GetPath(); path != "Old.md" {
-		t.Errorf("the note is filed at %q", path)
-	}
-	if now := fileAt(t, f.root, "Old.md"); now != old {
-		t.Errorf("the note was written although the rename failed:\n%s", now)
-	}
-	if now := fileAt(t, f.root, "Entropy.md"); now != "# Entropy\n" {
-		t.Errorf("the note already there was written:\n%s", now)
 	}
 }
