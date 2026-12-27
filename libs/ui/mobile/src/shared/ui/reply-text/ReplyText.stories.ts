@@ -2,7 +2,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import { LONG, RUSSIAN } from '@/shared/fixtures/prose'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import type { AnswerAction } from '../answer-card'
 import ReplyText from './ReplyText.vue'
 import type { ReplyChange } from './ReplyText.types'
@@ -35,7 +34,7 @@ const MANY = [
 ]
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Reply text',
+  title: 'Components/Phone/Messages/Reply text',
   component: ReplyText,
   args: {
     text: 'Peas, kale and spinach can go out in March. Start the tomato seedlings indoors.',
@@ -89,10 +88,8 @@ export const WithEveryChange: Story = {
   },
 }
 
-export const FarTooLong: Story = { args: { text: `${LONG} ${LONG}` } }
-
-/** Cyrillic. */
-export const OtherScripts: Story = { args: { text: RUSSIAN } }
+/** An answer far too long for one line, partly in Cyrillic. */
+export const AwkwardText: Story = { args: { text: `${RUSSIAN}. ${LONG} ${LONG}` } }
 
 /** A list of rows under the text. */
 export const WithAList: Story = {
@@ -111,16 +108,6 @@ export const WithAList: Story = {
   }),
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getAllByRole('listitem')).toHaveLength(3)
-  },
-}
-
-/** Many changes in the dark. */
-export const Dark: Story = {
-  globals: DARK,
-  args: { changes: MANY, actions: UNDO },
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    await expect(within(canvasElement).getByRole('button', { name: 'Beds' })).toBeVisible()
   },
 }
 

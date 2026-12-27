@@ -12,7 +12,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Sheet status',
+  title: 'Components/Phone/Sheets/Sheet status',
   component: SheetStatus,
   args: {
     title: 'Could not sign in',

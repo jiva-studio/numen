@@ -7,7 +7,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Scroll pane',
+  title: 'Components/Phone/Pages/Scroll pane',
   component: ScrollPane,
   args: { onScroll: fn() },
   render: (args) => ({

@@ -9,7 +9,7 @@ import StatusStack from './StatusStack.vue'
 import type { StackedStatus } from './StatusStack.types'
 
 const ITEMS: readonly StackedStatus[] = [
-  { id: 'pump', title: 'The pump stopped', detail: 'The beds are not watered', tone: 'alarm' },
+  { id: 'pump', title: 'Components/Phone/Feedback/Status stack', detail: 'The beds are not watered', tone: 'alarm' },
   { id: 'seeds', title: 'Seeds run low', detail: 'Order more before March', tone: 'caution' },
   { id: 'gate', title: 'The gate is open', detail: '', tone: 'caution' },
 ]
@@ -60,6 +60,7 @@ export const Stacked: Story = {
 
 /** "+2 more" spreads the stack in place; a tap on a card there opens it; Show less gathers it again. */
 export const Spread: Story = {
+  tags: ['behavior'],
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: '+2 more' }))
@@ -81,6 +82,7 @@ export const One: Story = { args: { count: 1 } }
  * own.
  */
 export const DismissOneOfThree: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: 'Dismiss: The pump stopped' }))
@@ -93,6 +95,7 @@ export const DismissOneOfThree: Story = {
 
 /** Dismissing the last one folds the stack away. */
 export const DismissTheLast: Story = {
+  tags: ['behavior'],
   args: { count: 1 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)

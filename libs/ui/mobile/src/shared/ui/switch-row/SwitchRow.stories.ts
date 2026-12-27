@@ -12,7 +12,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Switch row',
+  title: 'Components/Phone/Rows/Switch row',
   component: SwitchRow,
   args: { title: 'Water at dawn', detail: '', isOn: false, onChange: fn() },
   render: (args) => ({

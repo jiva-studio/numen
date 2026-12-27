@@ -11,7 +11,7 @@ const BOX =
   'position: relative; display: grid; place-items: center; background: var(--numen-raised); font-weight: var(--numen-weight-semibold)'
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Wave fill',
+  title: 'Components/Phone/Feedback/Wave fill',
   component: WaveFill,
   argTypes: { percent: { control: { type: 'range', min: 0, max: 100, step: 1 } } },
   args: { percent: 50 },

@@ -22,7 +22,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Action sheet',
+  title: 'Components/Phone/Sheets/Action sheet',
   component: ActionSheet,
   args: { onAct: fn(), onCancel: fn() },
   render: (args) => ({
@@ -51,6 +51,7 @@ export const Acts: Story = {
 
 /** Cancel closes it with nothing done. */
 export const Cancels: Story = {
+  tags: ['behavior'],
   play: async ({ args, canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body)
     await userEvent.click(await body.findByRole('button', { name: 'Cancel' }))

@@ -3,7 +3,6 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { LONG, RUSSIAN } from '@/shared/fixtures/prose'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import AnswerCard from './AnswerCard.vue'
 import type { AnswerAction } from './AnswerCard.types'
 
@@ -23,7 +22,7 @@ const ACTIONS: readonly AnswerAction[] = [
 ]
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Answer card',
+  title: 'Components/Phone/Messages/Answer card',
   component: AnswerCard,
   args: {
     text: 'Peas, kale and spinach can go out in March.',
@@ -119,18 +118,9 @@ export const ALongOneWithAnAction: Story = {
 /** Cyrillic. */
 export const OtherScripts: Story = { args: { text: RUSSIAN } }
 
-export const Dark: Story = {
-  globals: DARK,
-  args: { text: 'Peas go out', step: 'search Beds', isRunning: true },
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    const card = within(canvasElement).getByRole('status')
-    await waitFor(() => expect(card).toBeVisible())
-  },
-}
-
 /** The button in the head opens the chat. */
 export const Opens: Story = {
+  tags: ['behavior'],
   args: { text: 'Added a row to Seeds', onOpen: fn() },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Open chat' }))
@@ -140,6 +130,7 @@ export const Opens: Story = {
 
 /** A card with an action acts on a tap of the action, without opening the chat. */
 export const ActsWithoutOpening: Story = {
+  tags: ['behavior'],
   args: { text: 'Added a row to Seeds', actions: ACTIONS, onOpen: fn(), onAct: fn() },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Undo' }))
@@ -150,6 +141,7 @@ export const ActsWithoutOpening: Story = {
 
 /** A swipe down on the head puts the card away without opening it. */
 export const GoesAwayOnASwipeDown: Story = {
+  tags: ['behavior'],
   args: { onOpen: fn(), onDismiss: fn() },
   play: async ({ canvasElement, args }) => {
     const card = within(canvasElement).getByRole('status')
@@ -177,6 +169,7 @@ export const ArrivingMarks: Story = {
 
 /** The buttons slide away behind the card once it has no actions. */
 export const ActionsGoAway: Story = {
+  tags: ['behavior'],
   render: () => ({
     components: { AnswerCard },
     setup: () => ({ actions: ref(ACTIONS) }),

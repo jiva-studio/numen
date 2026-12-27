@@ -6,7 +6,7 @@ import type { StackedStatus } from './StatusStack.types'
 
 const PUMP: StackedStatus = {
   id: 'pump',
-  title: 'The pump stopped',
+  title: 'Components/Phone/Feedback/Status card',
   detail: 'The beds are not watered',
   tone: 'alarm',
 }
