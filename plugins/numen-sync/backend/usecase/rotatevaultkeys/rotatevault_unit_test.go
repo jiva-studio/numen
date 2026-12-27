@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
@@ -195,6 +196,64 @@ func TestLoop_WakesThePassesAfterARotation(t *testing.T) {
 	}
 	if waker.wakes != 1 {
 		t.Errorf("wakes = %d, want one after the round that rotated and none after the round that did not", waker.wakes)
+	}
+}
+
+func TestRotateRemote_AddsAKeyOfTheAccountEpochToAVaultThatIsNotConnected(t *testing.T) {
+	t.Parallel()
+	f := newRotatedFixture(t, 1)
+	f.links.links = map[domain.VaultID]vaultlink.Link{}
+
+	keys, err := NewRotateVaultKeys(f.deps()).RotateRemote(t.Context(), f.remoteID)
+
+	if err != nil || len(keys) != 2 || !bytes.Equal(keys[0].Key, f.key0) || keys[1].Epoch != 1 || len(keys[1].Key) != keySize {
+		t.Fatalf("RotateRemote() = %+v, %v, want the first key and a new key of epoch 1", keys, err)
+	}
+	if stored := f.readLastKeys(t); len(stored) != 2 || !bytes.Equal(stored[1].Key, keys[1].Key) {
+		t.Errorf("keys of the catalog = %+v, want the keys returned", stored)
+	}
+	if len(f.links.links) != 0 {
+		t.Errorf("links = %+v, want none", f.links.links)
+	}
+}
+
+func TestRotateRemote_ReturnsTheKeysOfAVaultThatHasAKeyOfTheAccountEpoch(t *testing.T) {
+	t.Parallel()
+	f := newRotatedFixture(t, 0)
+
+	keys, err := NewRotateVaultKeys(f.deps()).RotateRemote(t.Context(), f.remoteID)
+
+	if err != nil || len(keys) != 1 || !bytes.Equal(keys[0].Key, f.key0) || f.catalog.appendCall != 0 {
+		t.Fatalf("RotateRemote() = %+v, %v with %d entries appended, want the stored key and no entry", keys, err, f.catalog.appendCall)
+	}
+}
+
+func TestRotateRemote_ReturnsErrNoVaultForAVaultTheCatalogDoesNotList(t *testing.T) {
+	t.Parallel()
+	f := newRotatedFixture(t, 1)
+	if _, err := NewRotateVaultKeys(f.deps()).RotateRemote(t.Context(), bytes.Repeat([]byte{0x99}, 16)); !errors.Is(err, vaultlink.ErrNoVault) {
+		t.Errorf("RotateRemote() of an unknown vault = %v, want ErrNoVault", err)
+	}
+	f.addSignedEntry(t, f.remoteID, vaultlink.CatalogBody{LocalID: "v1", Name: "Notes", Key: f.key0, Removed: true}, false)
+	if _, err := NewRotateVaultKeys(f.deps()).RotateRemote(t.Context(), f.remoteID); !errors.Is(err, vaultlink.ErrNoVault) {
+		t.Errorf("RotateRemote() of a removed vault = %v, want ErrNoVault", err)
+	}
+}
+
+func TestRotateRemote_TriesAgainWhenAnotherDeviceAppendedFirst(t *testing.T) {
+	t.Parallel()
+	f := newRotatedFixture(t, 1)
+	f.catalog.commitSeq = []bool{false, true}
+
+	keys, err := NewRotateVaultKeys(f.deps()).RotateRemote(t.Context(), f.remoteID)
+
+	if err != nil || len(keys) != 2 || f.catalog.appendCall != 2 {
+		t.Fatalf("RotateRemote() = %+v, %v after %d tries, want two keys after the second try", keys, err, f.catalog.appendCall)
+	}
+	f = newRotatedFixture(t, 1)
+	f.catalog.commitSeq = []bool{false, false, false}
+	if _, err := NewRotateVaultKeys(f.deps()).RotateRemote(t.Context(), f.remoteID); !errors.Is(err, ErrCatalogBusy) {
+		t.Errorf("RotateRemote() = %v, want ErrCatalogBusy", err)
 	}
 }
 

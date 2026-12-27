@@ -310,6 +310,84 @@ func TestEndorse_SealMetaUsesTheNewestKeyForAVaultFile(t *testing.T) {
 	}
 }
 
+type stubRotation struct {
+	keys  []vaultlink.VaultKey
+	err   error
+	calls int
+}
+
+func (s *stubRotation) RotateRemote(context.Context, []byte) ([]vaultlink.VaultKey, error) {
+	s.calls++
+	return s.keys, s.err
+}
+
+func (e *endorseEnv) stageHeadOf(t *testing.T, key [32]byte, path string) {
+	t.Helper()
+	head := e.buildStoredRevision(e.remote, []byte("list"), e.revokedKey, 1, false)
+	sealed, err := syncformat.New().SealVaultMeta(rand.Reader, key, e.remote, []byte("list"), newMeta(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	head.Revision.EncryptedMeta = sealed
+	head.Revision.Signature = computeTestSig(e.revokedKey, e.format.GetRevisionMessage(head.Revision))
+	e.revs.getPageFn = func(int, []byte, uint64, uint32) (note.RevisionPage, error) {
+		if len(e.revs.commitCalls) > 0 {
+			return note.RevisionPage{}, nil
+		}
+		return note.RevisionPage{Changes: []*note.StoredRevision{head}, NextSeq: 1}, nil
+	}
+}
+
+func TestEndorse_AddsANewKeyToAVaultWithAnOlderKeyBeforeItSignsItsHeads(t *testing.T) {
+	t.Parallel()
+	env := newEndorseEnv()
+	older, newer := [32]byte(env.target.keys[0].Key), [32]byte(bytes.Repeat([]byte{0x04}, 32))
+	env.target.keyEpoch = 4
+	rotation := &stubRotation{keys: []vaultlink.VaultKey{{Epoch: 3, Key: older[:]}, {Epoch: 4, Key: newer[:]}}}
+	env.deps.Rotation = rotation
+	env.stageHeadOf(t, older, "Shopping list.md")
+
+	if err := NewEndorse(env.deps).confirmVault(t.Context(), env.target, env.ownKey, [][]byte{env.revokedKey}); err != nil {
+		t.Fatalf("confirmVault = %v, want nil", err)
+	}
+
+	if rotation.calls != 1 || len(env.revs.commitCalls) != 1 || len(env.revs.commitCalls[0].revisions) != 1 {
+		t.Fatalf("%d rotations and commits %+v, want one rotation and one revision", rotation.calls, env.revs.commitCalls)
+	}
+	signed := env.revs.commitCalls[0].revisions[0]
+	opened, err := syncformat.New().OpenVaultMeta(newer, env.remote, []byte("list"), signed.EncryptedMeta)
+	if signed.Epoch != 4 || err != nil || opened.Path != "Shopping list.md" {
+		t.Errorf("the revision is at epoch %d and its metadata opens to %+v, %v, want the metadata of the head at epoch 4", signed.Epoch, opened, err)
+	}
+}
+
+func TestEndorse_SignsNothingWhenTheVaultGetsNoNewKey(t *testing.T) {
+	t.Parallel()
+	env := newEndorseEnv()
+	sentinel := errors.New("the catalog is busy")
+	env.target.keyEpoch = 4
+	env.deps.Rotation = &stubRotation{err: sentinel}
+	env.stageHeadOf(t, [32]byte(env.target.keys[0].Key), "Shopping list.md")
+
+	err := NewEndorse(env.deps).confirmVault(t.Context(), env.target, env.ownKey, [][]byte{env.revokedKey})
+
+	if !errors.Is(err, sentinel) || len(env.revs.commitCalls) != 0 {
+		t.Fatalf("confirmVault = %v with %d commits, want the error and no commit", err, len(env.revs.commitCalls))
+	}
+}
+
+func TestEndorse_AddsNoKeyToAVaultWithoutHeadsOfTheRevokedDevice(t *testing.T) {
+	t.Parallel()
+	env := newEndorseEnv()
+	rotation := &stubRotation{}
+	env.target.keyEpoch = 4
+	env.deps.Rotation = rotation
+
+	if err := NewEndorse(env.deps).confirmVault(t.Context(), env.target, env.ownKey, [][]byte{env.revokedKey}); err != nil || rotation.calls != 0 {
+		t.Fatalf("confirmVault = %v with %d rotations, want nil and none", err, rotation.calls)
+	}
+}
+
 func TestEndorse_SealMetaKeepsTheMetadataOfAVaultFileAtTheNewestEpoch(t *testing.T) {
 	t.Parallel()
 	env := newEndorseEnv()

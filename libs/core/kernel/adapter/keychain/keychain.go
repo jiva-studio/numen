@@ -337,6 +337,10 @@ func (s *Store) getFromKeychain(ctx context.Context, name string) (string, error
 }
 
 func await[T any](ctx context.Context, call func() (T, error)) (T, error) {
+	if err := ctx.Err(); err != nil {
+		var none T
+		return none, err
+	}
 	type outcome struct {
 		value T
 		err   error

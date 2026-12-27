@@ -18,12 +18,8 @@ const (
 // without identity lists no vaults. Only the list calls the sync server, for its usage while a vault syncs, at most
 // every ten seconds.
 func (v *VaultList) ReadStatusChange(ctx context.Context) (api.StatusChange, error) {
-	status, err := v.GetStatus(ctx, api.GetStatusRequest{})
-	if err != nil || !status.HasIdentity {
-		return api.StatusChange{Status: status, Vaults: nil}, err
-	}
-	listed, err := v.ListVaults(ctx, api.ListVaultsRequest{})
-	return api.StatusChange{Status: status, Vaults: listed.Vaults}, err
+	listed, err := v.list.Execute(ctx)
+	return api.StatusChange{Status: getAPIStatus(listed.Device), Phase: api.SyncPhase(listed.Phase), Vaults: getAPIVaults(listed.Vaults)}, err
 }
 
 // WatchStatus sends what read returns when the stream starts, then each time it changes, reading it every second, and

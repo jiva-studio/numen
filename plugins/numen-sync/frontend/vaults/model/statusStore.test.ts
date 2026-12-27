@@ -17,10 +17,11 @@ const answer = (isReachable: boolean): StatusChange => ({
     hasIdentity: true,
     isSyncChosen: true,
     isReachable,
-    items: [],
+    stopReason: '',
     subscriptionChanges: 0,
     catalogChanges: 0,
   },
+  phase: isReachable ? 'synced' : 'waiting',
   vaults: [],
 })
 

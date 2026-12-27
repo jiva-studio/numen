@@ -5,26 +5,32 @@ export interface RemoteVault {
   readonly isConnected: boolean
 }
 
+/** The one state the sync of a vault is shown in, as Numen Sync gives it; `none` is a vault that does not sync. */
+export type SyncPhase =
+  | 'none'
+  | 'notSyncing'
+  | 'waiting'
+  | 'updatingKey'
+  | 'paused'
+  | 'conflict'
+  | 'syncing'
+  | 'synced'
+
 /** The vault of the phone and how it syncs; `lastSyncedAt` is an RFC 3339 time, empty before the first sync. */
 export interface PhoneVault {
   readonly id: string
   readonly state: 'notConnected' | 'connected' | 'copy' | 'received'
-  readonly syncing: boolean
-  readonly conflictCount: number
-  readonly isPaused: boolean
-  readonly problem: string
+  readonly phase: SyncPhase
   readonly lastSyncedAt: string
 }
 
 /**
  * The state of Numen Sync on the phone, of the vault the phone shows (`vault`) and of every vault of the phone Numen Sync
- * knows (`vaults`); `items` are the keys of the warnings of sync.
+ * knows (`vaults`).
  */
 export interface SyncStatus {
   readonly hasIdentity: boolean
   readonly isSyncChosen: boolean
-  readonly isReachable: boolean
-  readonly items: readonly string[]
   readonly vault: PhoneVault | undefined
   readonly vaults: readonly PhoneVault[]
 }

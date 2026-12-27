@@ -1,5 +1,5 @@
 // Package listvaults lists the vaults of the installation with their state: whether each is connected, a copy or
-// received, when it last synced, and how much of it is synced, waiting or kept on the server.
+// received, the phase of its sync, when it last synced, and how much of it is synced, waiting or kept on the server.
 package listvaults
 
 import (
@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/syncphase"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
@@ -38,13 +39,12 @@ type PausedRemovals struct {
 	Direction transfer.Direction
 }
 
-// Vault is a vault of the installation with its state. LastSyncedAt is zero when it never synced. Problem is why the
-// state of the vault could not be read; empty when it was read.
+// Vault is a vault of the installation, Local, with its state. LastSyncedAt is zero when it never synced. Problem is why
+// the state of the vault could not be read; empty when it was read.
 type Vault struct {
-	ID       domain.VaultID
-	Name     string
-	Path     string
+	Local    domain.Vault
 	State    State
+	Phase    syncphase.Phase
 	RemoteID string
 	Paused   *PausedRemovals
 	Status   ports.Status
@@ -52,8 +52,33 @@ type Vault struct {
 	Problem  string
 }
 
+func (v *Vault) isSynced() bool { return v.State != StateNotConnected || v.Problem != "" }
+
+func (v *Vault) isInOverallPhase() bool { return v.State == StateConnected || v.Problem != "" }
+
+func (v *Vault) getFacts() syncphase.Vault {
+	return syncphase.Vault{
+		IsKeyPending: v.Status.IsKeyPending, IsPaused: v.Paused != nil,
+		NeedsAttention: v.Status.ConflictCount > 0 || v.Problem != "", IsSyncing: v.Progress.Syncing,
+	}
+}
+
+// DeviceVaults is the state of the sync of this device and its vaults. Phase is the one phase of its connected vaults and
+// of those whose state could not be read.
+type DeviceVaults struct {
+	Device syncphase.Device
+	Phase  syncphase.Phase
+	Vaults []Vault
+}
+
+// Status reads the state of the sync of this device.
+type Status interface {
+	Execute(ctx context.Context) (syncphase.Device, error)
+}
+
 // Deps are what the list reads. Pending, Downloads, Uploads and Transfers may be nil.
 type Deps struct {
+	Status    Status
 	Host      ports.Host
 	Links     ports.Links
 	Records   ports.Records
@@ -71,35 +96,50 @@ type ListVaults struct{ deps Deps }
 // NewListVaults returns the use case over the dependencies.
 func NewListVaults(deps Deps) *ListVaults { return &ListVaults{deps: deps} }
 
-// Execute returns the vaults ordered by name, then by id. Of vaults linked to one synced vault only the first is
-// connected and the others are copies. A vault whose key this identity cannot open is not connected. A vault whose
-// state cannot be read is listed with the problem, and the others as they are.
-func (u *ListVaults) Execute(ctx context.Context) ([]Vault, error) {
+// Execute returns the state of the device with its vaults, none on a device without identity. The vaults are ordered by
+// name, then by id. Of vaults linked to one synced vault only the first is connected and the others are copies. A vault
+// whose key this identity cannot open is not connected. A vault whose state cannot be read is listed with the problem, and
+// the others as they are. The state of the device is part of each phase.
+func (u *ListVaults) Execute(ctx context.Context) (DeviceVaults, error) {
+	device, err := u.deps.Status.Execute(ctx)
+	if err != nil {
+		return DeviceVaults{}, err
+	}
+	if !device.HasIdentity {
+		return DeviceVaults{Device: device, Phase: syncphase.None, Vaults: nil}, nil
+	}
 	vaults, err := u.deps.Host.GetVaults(ctx)
 	if err != nil {
-		return nil, err
+		return DeviceVaults{}, err
 	}
 	slices.SortStableFunc(vaults, func(a, c domain.Vault) int {
 		return strings.Compare(a.Name+"\x00"+string(a.ID), c.Name+"\x00"+string(c.ID))
 	})
 	listed := make([]Vault, 0, len(vaults))
+	facts := make([]syncphase.Vault, 0, len(vaults))
 	holders := map[string]bool{}
 	for _, vault := range vaults {
 		one, err := u.getVault(ctx, vault, holders)
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil, err
+				return DeviceVaults{}, err
 			}
 			one.Problem = err.Error()
 		}
+		if one.isSynced() {
+			one.Phase = syncphase.GetPhase(device, one.getFacts())
+		}
+		if one.isInOverallPhase() {
+			facts = append(facts, one.getFacts())
+		}
 		listed = append(listed, one)
 	}
-	return listed, nil
+	return DeviceVaults{Device: device, Phase: syncphase.GetPhase(device, facts...), Vaults: listed}, nil
 }
 
 func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders map[string]bool) (Vault, error) {
 	one := Vault{
-		ID: vault.ID, Name: vault.Name, Path: vault.Path, State: StateNotConnected, RemoteID: "", Paused: nil,
+		Local: vault, State: StateNotConnected, Phase: syncphase.None, RemoteID: "", Paused: nil,
 		Status:   ports.Status{LastSyncedAt: time.Time{}, ConflictCount: 0, IsKeyPending: false},
 		Progress: transfer.NewProgress(nil, nil, nil, false), Problem: "",
 	}

@@ -127,6 +127,19 @@ func TestAWriteWaitingForTheLockReturnsWhenItsContextEnds(t *testing.T) {
 	}
 }
 
+func TestACanceledChangeIsNotCarriedOut(t *testing.T) {
+	store := newTestStore(t.TempDir())
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	isChanged := false
+
+	err := store.changeEntries(ctx, func() error { isChanged = true; return nil })
+
+	if !errors.Is(err, context.Canceled) || isChanged {
+		t.Errorf("a canceled change returned %v and ran = %t, want context.Canceled and no change", err, isChanged)
+	}
+}
+
 func TestLockErrorsReportFailingOperation(t *testing.T) {
 	fileAsDir := filepath.Join(t.TempDir(), "not-a-dir")
 	if err := os.WriteFile(fileAsDir, []byte("x"), 0o600); err != nil {

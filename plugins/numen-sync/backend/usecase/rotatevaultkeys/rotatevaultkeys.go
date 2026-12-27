@@ -2,13 +2,11 @@
 package rotatevaultkeys
 
 import (
-	"bytes"
 	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -178,33 +176,45 @@ func (u *RotateVaultKeys) readTarget(ctx context.Context, id domain.VaultID) (co
 	return connectedVault{id: id, remote: remote, link: link}, nil
 }
 
+// RotateRemote gives the synced vault of the catalog a key of the epoch of the account keys, also when no vault of this device
+// is connected to it, and returns the keys of the vault. It returns vaultlink.ErrNoVault for a vault the catalog does not have
+// or lists as removed.
+func (u *RotateVaultKeys) RotateRemote(ctx context.Context, remote []byte) ([]vaultlink.VaultKey, error) {
+	own, err := u.deps.Identity.GetPublicIdentity(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for range maxTries {
+		stored, err := u.deps.newCatalog().readVault(ctx, remote, own)
+		if err != nil {
+			return nil, err
+		}
+		if stored == nil {
+			return nil, vaultlink.ErrNoVault
+		}
+		if stored.hasKeyFor(own) {
+			return stored.body.GetKeys(), nil
+		}
+		keys, err := u.deps.newCatalog().appendFreshKey(ctx, stored, own)
+		if err != nil || keys != nil {
+			return keys, err
+		}
+	}
+	return nil, ErrCatalogBusy
+}
+
 func (u *RotateVaultKeys) tryRotate(ctx context.Context, target *connectedVault, own session.Identity) (isDone bool, err error) {
-	entries, err := u.readEntries(ctx, own)
-	if err != nil {
+	stored, err := u.deps.newCatalog().readVault(ctx, target.remote, own)
+	if err != nil || stored == nil {
 		return true, err
 	}
-	last := getLastEntry(entries, target.remote)
-	if last == nil {
+	if err := u.store(ctx, target, stored.body.GetKeys()); err != nil {
+		return true, err
+	}
+	if stored.hasKeyFor(own) {
 		return true, nil
 	}
-	body, err := u.openBody(ctx, last)
-	if err != nil {
-		return true, err
-	}
-	if body.Removed {
-		return true, nil
-	}
-	if err := u.store(ctx, target, body.GetKeys()); err != nil {
-		return true, err
-	}
-	if vaultlink.GetNewestEpoch(body.GetKeys()) >= own.KeyEpoch {
-		return true, nil
-	}
-	next, err := addFreshKey(u.deps.Random, body.GetKeys(), own.KeyEpoch)
-	if err != nil {
-		return true, err
-	}
-	keys, err := u.append(ctx, entries, last.VaultID, withKeys(body, next), own)
+	keys, err := u.deps.newCatalog().appendFreshKey(ctx, stored, own)
 	if err != nil {
 		return true, err
 	}
@@ -212,25 +222,6 @@ func (u *RotateVaultKeys) tryRotate(ctx context.Context, target *connectedVault,
 		return false, nil
 	}
 	return true, u.store(ctx, target, keys)
-}
-
-func (u *RotateVaultKeys) readEntries(ctx context.Context, own session.Identity) ([]*vaultlink.CatalogEntry, error) {
-	stored, err := u.deps.Chain.GetAccountChain(ctx)
-	if err != nil {
-		return nil, err
-	}
-	authors, err := trust.NewAuthors(own.Chain, stored)
-	if err != nil {
-		return nil, err
-	}
-	entries, err := u.deps.Catalog.GetEntries(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := vaultlink.CheckCatalog(entries, authors, u.deps.Format, trust.GetCatalogLogID()); err != nil {
-		return nil, err
-	}
-	return entries, nil
 }
 
 // connectedVault is a connected vault with the link it keeps.
@@ -258,72 +249,6 @@ func (u *RotateVaultKeys) store(ctx context.Context, target *connectedVault, key
 		fresh.SealedKey, fresh.LaterKeys = first, later
 		return nil
 	})
-}
-
-func addFreshKey(random io.Reader, keys []vaultlink.VaultKey, epoch uint32) ([]vaultlink.VaultKey, error) {
-	fresh := make([]byte, keySize)
-	if _, err := io.ReadFull(random, fresh); err != nil {
-		return nil, fmt.Errorf("make a vault key: %w", err)
-	}
-	return append(append([]vaultlink.VaultKey(nil), keys...), vaultlink.VaultKey{Epoch: epoch, Key: fresh}), nil
-}
-
-func withKeys(body vaultlink.CatalogBody, keys []vaultlink.VaultKey) vaultlink.CatalogBody {
-	return vaultlink.CatalogBody{LocalID: body.LocalID, Name: body.Name, Key: body.Key, Keys: keys, Removed: false}
-}
-
-func getLastEntry(entries []*vaultlink.CatalogEntry, vaultID []byte) *vaultlink.CatalogEntry {
-	for _, entry := range slices.Backward(entries) {
-		if bytes.Equal(entry.VaultID, vaultID) {
-			return entry
-		}
-	}
-	return nil
-}
-
-func (u *RotateVaultKeys) openBody(ctx context.Context, entry *vaultlink.CatalogEntry) (vaultlink.CatalogBody, error) {
-	plain, err := u.deps.Crypto.OpenData(ctx, vaultlink.GetCatalogContext(entry.VaultID, entry.Version), entry.EncryptedBody)
-	if err != nil {
-		return vaultlink.CatalogBody{}, fmt.Errorf("open the body of catalog entry %d: %w", entry.Version, err)
-	}
-	return u.deps.Bodies.ParseCatalogBody(plain)
-}
-
-func (u *RotateVaultKeys) append(ctx context.Context, entries []*vaultlink.CatalogEntry, vaultID []byte, next vaultlink.CatalogBody, own session.Identity) ([]vaultlink.VaultKey, error) {
-	entry, err := u.newEntry(ctx, entries, vaultID, next, own)
-	if err != nil {
-		return nil, err
-	}
-	isCommitted, err := u.deps.Catalog.AppendEntry(ctx, entry)
-	if err != nil {
-		return nil, err
-	}
-	if !isCommitted {
-		return nil, nil
-	}
-	return next.Keys, nil
-}
-
-func (u *RotateVaultKeys) newEntry(ctx context.Context, entries []*vaultlink.CatalogEntry, vaultID []byte, body vaultlink.CatalogBody, own session.Identity) (*vaultlink.CatalogEntry, error) {
-	entry := &vaultlink.CatalogEntry{
-		Version: uint64(len(entries)) + 1, VaultID: vaultID, IsCreatingVault: false, AuthorKey: own.DeviceSignKey,
-		PrevHash: nil, Signature: nil, EncryptedBody: nil, StoredBytes: nil,
-	}
-	if len(entries) > 0 {
-		previous := u.deps.Format.GetEntryID(entries[len(entries)-1])
-		entry.PrevHash = previous[:]
-	}
-	plain, err := u.deps.Bodies.EncodeCatalogBody(body)
-	if err != nil {
-		return nil, err
-	}
-	if entry.EncryptedBody, err = u.deps.Crypto.SealData(ctx, vaultlink.GetCatalogContext(vaultID, entry.Version), plain); err != nil {
-		return nil, fmt.Errorf("seal the body of a catalog entry: %w", err)
-	}
-	if entry.Signature, err = u.deps.Identity.SignAsDevice(ctx, u.deps.Format.GetEntryMessage(entry)); err != nil {
-		return nil, err
-	}
-	return entry, nil
 }
 
 const (

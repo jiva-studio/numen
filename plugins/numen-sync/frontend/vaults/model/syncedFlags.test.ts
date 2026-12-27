@@ -21,10 +21,11 @@ const answer = (hasIdentity: boolean, vaults: readonly Vault[] = []): StatusChan
     hasIdentity,
     isSyncChosen: hasIdentity,
     isReachable: hasIdentity,
-    items: [],
+    stopReason: '',
     subscriptionChanges: 0,
     catalogChanges: 0,
   },
+  phase: 'synced',
   vaults,
 })
 

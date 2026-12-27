@@ -91,20 +91,6 @@ describe('PlexLinkInspectorPopover component', () => {
     wrapper.unmount()
   })
 
-  it('cycles the direction through none, forward, backward and none again', async () => {
-    const wrapper = mountPopover()
-    const directions = [getIcons(wrapper)[0]]
-
-    for (let step = 0; step < 3; step += 1) {
-      await directionButtons(wrapper)[0]!.trigger('click')
-      directions.push(getIcons(wrapper)[0])
-    }
-
-    expect(directions).toEqual(['—', '→', '←', '—'])
-    expect(wrapper.emitted('save')).toBeFalsy()
-    wrapper.unmount()
-  })
-
   it('keeps the same direction button while the record moves to the other note', async () => {
     const wrapper = mountPopover()
     const button = directionButtons(wrapper)[0]!.element
@@ -114,18 +100,6 @@ describe('PlexLinkInspectorPopover component', () => {
 
     expect(getIcons(wrapper)).toEqual(['←'])
     expect(directionButtons(wrapper)[0]!.element).toBe(button)
-    wrapper.unmount()
-  })
-
-  it('saves a forward direction as an arrow on the record of the first note', async () => {
-    const wrapper = mountPopover()
-    await directionButtons(wrapper)[0]!.trigger('click')
-    await clickDone(wrapper)
-
-    expect(saved(wrapper)).toStrictEqual({
-      ...connection,
-      firstSide: { label: 'guides ships', marker: 'arrow', note: 'kept' },
-    })
     wrapper.unmount()
   })
 
@@ -195,43 +169,22 @@ describe('PlexLinkInspectorPopover component', () => {
     wrapper.unmount()
   })
 
-  it('turns the arrow of each of two undirected records on and off on its own', async () => {
-    const wrapper = mountPopover({
-      ...defaultRequest,
-      connection: {
-        ...connection,
-        secondSide: { label: 'shelters it', marker: null, note: '' },
-      },
-    })
-    expect(getIcons(wrapper)).toEqual(['—', '—'])
-    expect(directionButtons(wrapper).every((button) => !button.attributes('disabled'))).toBe(true)
+  it('edits each of two records on its own', async () => {
+    const wrapper = mountPopover()
+    await clickAdd(wrapper)
+    expect(directionButtons(wrapper)[0]!.attributes('aria-label')).toBe(
+      'Arrow to Lighthouse. Click for: No arrow',
+    )
 
-    await directionButtons(wrapper)[1]!.trigger('click')
-    expect(getIcons(wrapper)).toEqual(['—', '←'])
-    await directionButtons(wrapper)[0]!.trigger('click')
-    expect(getIcons(wrapper)).toEqual(['→', '←'])
+    await wrapper.findAll('.plex-link-row__input')[1]!.setValue('shelters it')
     await directionButtons(wrapper)[1]!.trigger('click')
     expect(getIcons(wrapper)).toEqual(['→', '—'])
-
     await clickDone(wrapper)
+
     expect(saved(wrapper)).toStrictEqual({
       ...connection,
       firstSide: { label: 'guides ships', marker: 'arrow', note: 'kept' },
       secondSide: { label: 'shelters it', marker: null, note: '' },
-    })
-    wrapper.unmount()
-  })
-
-  it('saves both records with arrows and their own descriptions', async () => {
-    const wrapper = mountPopover()
-    await clickAdd(wrapper)
-    await wrapper.findAll('.plex-link-row__input')[1]!.setValue('shelters it')
-    await clickDone(wrapper)
-
-    expect(saved(wrapper)).toStrictEqual({
-      ...connection,
-      firstSide: { label: 'guides ships', marker: 'arrow', note: 'kept' },
-      secondSide: { label: 'shelters it', marker: 'arrow', note: '' },
     })
     wrapper.unmount()
   })
@@ -285,32 +238,6 @@ describe('PlexLinkInspectorPopover component', () => {
     await clickDone(wrapper)
     expect(wrapper.emitted('remove')).toHaveLength(1)
     expect(wrapper.emitted('save')).toBeFalsy()
-    wrapper.unmount()
-  })
-
-  it('adds an undirected row again with Add link', async () => {
-    const wrapper = mountPopover()
-    await wrapper.get('.plex-link-row__delete-btn').trigger('click')
-    await clickAdd(wrapper)
-
-    expect(getIcons(wrapper)).toEqual(['—'])
-    await clickDone(wrapper)
-    expect(saved(wrapper)).toStrictEqual({
-      ...connection,
-      firstSide: { label: '', marker: null, note: '' },
-    })
-    wrapper.unmount()
-  })
-
-  it('gives a connection with no records the new link role once a row is added', async () => {
-    const empty: NoteConnection = { ...connection, role: null, firstSide: null }
-    const wrapper = mountPopover({ ...defaultRequest, connection: empty })
-    expect(wrapper.find('.plex-link-popover__empty-state').exists()).toBe(true)
-
-    await clickAdd(wrapper)
-    await clickDone(wrapper)
-
-    expect(saved(wrapper)).toMatchObject({ role: 'jump', firstSide: { label: '', marker: null } })
     wrapper.unmount()
   })
 

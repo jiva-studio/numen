@@ -54,23 +54,15 @@ func (u *ReconcileVaultKeys) Execute(ctx context.Context, id domain.VaultID) (bo
 }
 
 func (u *ReconcileVaultKeys) tryReconcile(ctx context.Context, target connectedVault, local []vaultlink.VaultKey, own session.Identity) ([]vaultlink.VaultKey, bool, error) {
-	entries, err := u.keys.readEntries(ctx, own)
-	if err != nil {
+	stored, err := u.keys.deps.newCatalog().readVault(ctx, target.remote, own)
+	if err != nil || stored == nil {
 		return nil, true, err
 	}
-	last := getLastEntry(entries, target.remote)
-	if last == nil {
-		return nil, true, nil
-	}
-	body, err := u.keys.openBody(ctx, last)
-	if err != nil || body.Removed {
-		return nil, true, err
-	}
-	merged, isMissing := vaultlink.MergeKeys(body.GetKeys(), local)
+	merged, isMissing := vaultlink.MergeKeys(stored.body.GetKeys(), local)
 	if !isMissing {
 		return merged, true, nil
 	}
-	keys, err := u.keys.append(ctx, entries, last.VaultID, withKeys(body, merged), own)
+	keys, err := u.keys.deps.newCatalog().appendKeys(ctx, stored, merged, own)
 	return keys, keys != nil || err != nil, err
 }
 

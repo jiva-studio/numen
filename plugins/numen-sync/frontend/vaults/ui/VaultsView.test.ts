@@ -51,7 +51,7 @@ const createClient = (setup: Setup = {}) => ({
       hasIdentity: setup.hasIdentity ?? true,
       isSyncChosen: setup.hasIdentity ?? true,
       isReachable: true,
-      items: [],
+      stopReason: '',
       subscriptionChanges: 0,
       catalogChanges: 0,
     }),
@@ -83,7 +83,7 @@ describe('VaultsView', () => {
         hasIdentity: true,
         isSyncChosen: true,
         isReachable: true,
-        items: [],
+        stopReason: '',
         subscriptionChanges: 0,
         catalogChanges: 0,
       })
@@ -192,7 +192,12 @@ describe('VaultsView', () => {
   it('shows the progress as the only line under the name of a vault that syncs now', async () => {
     const { wrapper } = await render({
       vaults: [
-        createVault({ state: 'connected', syncing: true, syncedBytes: 1, totalBytes: 4_194_304 }),
+        createVault({
+          state: 'connected',
+          phase: 'syncing',
+          syncedBytes: 1,
+          totalBytes: 4_194_304,
+        }),
       ],
       remote: [],
     })
@@ -290,6 +295,7 @@ describe('VaultsView', () => {
       vaults: [
         createVault({
           state: 'connected',
+          phase: 'paused',
           pausedDeletions: { id: 'p1', count: 5, tracked: 10, direction: 'send' },
         }),
       ],
@@ -312,6 +318,7 @@ describe('VaultsView', () => {
         vaults: [
           createVault({
             state: 'connected',
+            phase: 'paused',
             pausedDeletions: { id: 'p1', count: 5, tracked: 10, direction: 'send' },
           }),
         ],
@@ -394,7 +401,7 @@ describe('VaultsView', () => {
           id: 'a',
           name: 'Busy',
           state: 'connected',
-          syncing: true,
+          phase: 'syncing',
           syncedBytes: 1_048_576,
           totalBytes: 4_194_304,
         }),
@@ -417,7 +424,9 @@ describe('VaultsView', () => {
 
   it('marks the ring indeterminate while the size of a syncing vault is unknown', async () => {
     const { wrapper } = await render({
-      vaults: [createVault({ state: 'connected', syncing: true, syncedBytes: 0, totalBytes: 0 })],
+      vaults: [
+        createVault({ state: 'connected', phase: 'syncing', syncedBytes: 0, totalBytes: 0 }),
+      ],
       remote: [],
     })
 
@@ -426,9 +435,9 @@ describe('VaultsView', () => {
     expect(ring.attributes('aria-valuenow')).toBeUndefined()
   })
 
-  it('lets a conflict win over syncing', async () => {
+  it('shows no progress ring on a vault that needs attention', async () => {
     const { wrapper } = await render({
-      vaults: [createVault({ state: 'connected', syncing: true, conflictCount: 2 })],
+      vaults: [createVault({ state: 'connected', phase: 'conflict', conflictCount: 2 })],
       remote: [],
     })
 

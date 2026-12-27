@@ -215,7 +215,8 @@ func (b *Bus) Flush(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// Close stops all pending timers, cancels in-flight async dispatches, and flushes queued events.
+// Close stops all pending timers, cancels in-flight async dispatches, and flushes queued events. A delivery that
+// fails is reported, as during the run; the error returned is that the bus did not end within ctx.
 func (b *Bus) Close(ctx context.Context) error {
 	b.mu.Lock()
 	if b.isClosed {
@@ -233,7 +234,9 @@ func (b *Bus) Close(ctx context.Context) error {
 		cancel(errBusClosed)
 	}
 
-	flushErr := b.Flush(ctx)
+	if err := b.Flush(ctx); err != nil {
+		b.reportError(err)
+	}
 
 	drained := make(chan struct{})
 	go func() {
@@ -242,9 +245,9 @@ func (b *Bus) Close(ctx context.Context) error {
 	}()
 	select {
 	case <-drained:
-		return flushErr
+		return nil
 	case <-ctx.Done():
-		return errors.Join(flushErr, fmt.Errorf("wait for event dispatch: %w", ctx.Err()))
+		return fmt.Errorf("wait for event dispatch: %w", ctx.Err())
 	}
 }
 
