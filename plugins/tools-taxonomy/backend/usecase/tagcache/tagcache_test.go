@@ -194,6 +194,35 @@ func TestTheFirstUseReadsEveryNoteAndWritesTheTags(t *testing.T) {
 	}
 }
 
+// pagedReads gives the notes of a vault one page at a time, one note to a page.
+type pagedReads struct {
+	*testsupport.Garden
+}
+
+func (p pagedReads) ReadFrontmatter(ctx context.Context, q host.FrontmatterQuery) (host.FrontmatterPage, error) {
+	page, err := p.Garden.ReadFrontmatter(ctx, q)
+	at := slices.IndexFunc(page.Notes, func(note host.NoteFrontmatter) bool { return note.Path == q.PageToken })
+	at = max(at, 0)
+	if at+1 < len(page.Notes) {
+		page.NextPageToken = page.Notes[at+1].Path
+	}
+	page.Notes = page.Notes[at : at+1]
+	return page, err
+}
+
+func TestEveryPageOfTheNotesIsRead(t *testing.T) {
+	garden := testsupport.NewGarden(map[string]any{"a.md": "river", "b.md": "delta", "c.md": "sea"})
+	cache := tagcache.New(func(domain.VaultID) tagcache.Vault {
+		return tagcache.Vault{Frontmatter: pagedReads{garden}, Feed: garden, Store: testsupport.Folder{}}
+	}, storefile.Tags{})
+
+	notes, err := cache.GetMap(t.Context(), "garden")
+
+	if err != nil || len(notes) != 3 {
+		t.Errorf("the map is %v, %v, want the tags of three notes", notes, err)
+	}
+}
+
 func TestAnUpdateReadsTheNoteWhoseFrontmatterChangedAlone(t *testing.T) {
 	s := newScene(map[string]any{"a.md": "river", "b.md": "river"})
 	s.getCounts(t)

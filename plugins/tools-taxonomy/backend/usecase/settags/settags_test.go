@@ -155,9 +155,9 @@ func TestExecuteWritesTheNewTagsOfEachNoteItChanges(t *testing.T) {
 
 func TestExecuteReportsTheNoteTheHostDidNotWriteWithItsOldTags(t *testing.T) {
 	errDisk := errors.New("disk full")
-	writer := &stubWriter{outcomes: []host.FrontmatterResult{{Err: errDisk}, {}}}
+	writer, store := &stubWriter{outcomes: []host.FrontmatterResult{{Err: errDisk}, {}}}, &stubStore{}
 	uc := newUseCase(stubReader{tags: map[string][]string{quay: {"Port"}}}, func(domain.VaultID) settags.Vault {
-		return settags.Vault{Properties: writer, Store: &stubStore{}}
+		return settags.Vault{Properties: writer, Store: store}
 	})
 
 	results, err := uc.Execute(t.Context(), vaultID, []string{quay, pier}, []string{"Sea"})
@@ -170,6 +170,9 @@ func TestExecuteReportsTheNoteTheHostDidNotWriteWithItsOldTags(t *testing.T) {
 	}
 	if results[1].Err != nil || !slices.Equal(results[1].Tags, []string{"Sea"}) {
 		t.Errorf("the result of the pier is %+v, want the tag Sea", results[1])
+	}
+	if recent, err := uc.ListRecent(t.Context(), vaultID); err != nil || !slices.Equal(recent, []string{"Sea"}) {
+		t.Errorf("recent is %q, %v, want the tag Sea of the pier", recent, err)
 	}
 }
 

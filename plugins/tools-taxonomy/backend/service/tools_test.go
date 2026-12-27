@@ -45,13 +45,17 @@ func TestEachWritingToolWritesTheTagsAndReturnsItsAnswer(t *testing.T) {
 			"tag_remove", `{"path":"Quay.md","tags":["port"]}`, `{"path":"Quay.md","tags":[],"fingerprint":"HASH"}`,
 			newWrite("Quay.md", []any{"Port"}, nil),
 		},
+		"one of the tags is removed": {
+			"tag_remove", `{"path":"Pier.md","tags":["Ships"]}`, `{"path":"Pier.md","tags":["Harbor"],"fingerprint":"HASH"}`,
+			newWrite("Pier.md", []any{"Harbor", "Ships"}, []string{"Harbor"}),
+		},
 		"a tag is renamed": {
 			"tag_rename", `{"from":"port","to":"Sea"}`, `{"changedCount":1,"isMerged":true,"failures":[]}`,
 			newWrite("Quay.md", []any{"Port"}, []string{"Sea"}),
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			p := newPlugin(t, map[string]any{"Quay.md": []any{"Port"}, "Dock.md": "Sea"})
+			p := newPlugin(t, map[string]any{"Quay.md": []any{"Port"}, "Dock.md": "Sea", "Pier.md": []any{"Harbor", "Ships"}})
 
 			answer, failure := p.callTool(t, "garden", c.tool, c.arguments)
 
