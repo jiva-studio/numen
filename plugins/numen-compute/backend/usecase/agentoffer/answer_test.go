@@ -60,8 +60,11 @@ func TestTheOutcomeOfASignInDecidesTheOffer(t *testing.T) {
 	}
 }
 
-// changingDevice is a device whose identity and session a test changes.
-type changingDevice struct{ account, token string }
+// changingDevice is a device whose identity and session a test changes. While sessionErr is set the session cannot be read.
+type changingDevice struct {
+	account, token string
+	sessionErr     error
+}
 
 func (d *changingDevice) GetPublicIdentity(ctx context.Context) (session.Identity, error) {
 	if err := ctx.Err(); err != nil {
@@ -74,16 +77,34 @@ func (d *changingDevice) GetLiveAccess(ctx context.Context) (session.Access, err
 	if err := ctx.Err(); err != nil {
 		return session.Access{}, err
 	}
-	return session.Access{Token: d.token, Addresses: session.Addresses{Server: "", SignInServer: ""}}, nil
+	return session.Access{Token: d.token, Addresses: session.Addresses{Server: "", SignInServer: ""}}, d.sessionErr
+}
+
+func newOfferOn(t *testing.T, device *changingDevice) (*agentoffer.Offer, *host) {
+	t.Helper()
+	tools := &host{reports: 0}
+	return agentoffer.New(agentoffer.Deps{
+		Sessions: device, Identity: device, Store: &store{isAvailable: false, isKept: false}, Tools: tools,
+		Report: func(what string, err error) { t.Errorf("%s: %v", what, err) },
+	}), tools
+}
+
+func TestACheckThatGotNoAnswerIsMadeAgain(t *testing.T) {
+	device := &changingDevice{account: "account-1", token: "", sessionErr: errors.New("the host is gone")}
+	offer, _ := newOfferOn(t, device)
+	offer.CheckIdentity(t.Context())
+
+	device.token, device.sessionErr = "session-1", nil
+	offer.CheckIdentity(t.Context())
+
+	if !offer.IsAvailable() {
+		t.Error("a device with a live session is offered nothing after a check that got no answer")
+	}
 }
 
 func TestTheOfferEndsWithTheIdentityAndANewIdentityWithoutASessionOffersNothing(t *testing.T) {
-	device := &changingDevice{account: "account-1", token: "session-1"}
-	tools := &host{reports: 0}
-	offer := agentoffer.New(agentoffer.Deps{
-		Sessions: device, Identity: device, Store: &store{isAvailable: false, isKept: false}, Tools: tools,
-		Report: func(what string, err error) { t.Errorf("%s: %v", what, err) },
-	})
+	device := &changingDevice{account: "account-1", token: "session-1", sessionErr: nil}
+	offer, tools := newOfferOn(t, device)
 	offer.CheckIdentity(t.Context())
 	offer.CheckIdentity(t.Context())
 	if !offer.IsAvailable() {

@@ -199,6 +199,16 @@ func TestAFailedFinishOfATaskIsReported(t *testing.T) {
 	s.checkReports(t, "finish the task of "+lecture+": the host went away")
 }
 
+func TestAReadThatIsCanceledIsNoFailure(t *testing.T) {
+	s := newScene(t)
+	s.space.Vault.SetError("Read", context.Canceled)
+
+	s.transcribe(t, lecture)
+
+	s.checkNoTask(t)
+	s.checkReports(t)
+}
+
 func TestAFailureTheHostDoesNotShowIsReportedWithTheFailure(t *testing.T) {
 	s := newScene(t)
 	s.server.answers = []error{errors.New("the recording is too long")}

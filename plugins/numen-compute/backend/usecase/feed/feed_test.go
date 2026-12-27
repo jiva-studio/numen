@@ -405,13 +405,16 @@ func TestTheEndOfTheRunOfAnUnchangedRecordingStartsNothing(t *testing.T) {
 }
 
 func TestAnUpdateReturnsTheErrorOfTheFolder(t *testing.T) {
-	for _, call := range []string{"Read " + feed.PendingFile, "Write " + feed.CursorFile, "Write " + feed.PendingFile} {
+	for call, isFeedRead := range map[string]bool{"Read " + feed.PendingFile: false, "Write " + feed.CursorFile: false, "Write " + feed.PendingFile: true} {
 		t.Run(call, func(t *testing.T) {
 			s := newScene(t, ohm)
 			s.space.Folder.SetError(call, errDisk)
 
 			if err := s.follower.Execute(t.Context(), "Lectures"); !errors.Is(err, errDisk) {
 				t.Errorf("Execute = %v, want %v", err, errDisk)
+			}
+			if queries := s.space.Feed.ListQueries(); (len(queries) != 0) != isFeedRead {
+				t.Errorf("the feed was read with %+v, want it read: %v", queries, isFeedRead)
 			}
 			s.checkStartedPaths(t)
 		})
@@ -457,6 +460,7 @@ func TestAnUpdateReturnsTheErrorOfTheFeed(t *testing.T) {
 func TestAnUpdateReturnsTheErrorOfAskingForARun(t *testing.T) {
 	s := newScene(t, ohm)
 	s.update(t)
+	s.runs.finish(ohm, false)
 	errRun := errors.New("the runs cannot be read")
 	s.runs.runningErr = errRun
 

@@ -138,13 +138,14 @@ func TestABackgroundRunCallsRetryOnceWhenItDidNotReachTheRecording(t *testing.T)
 		name string
 		end  func(s *scene, release func())
 		want int
+		task string
 	}{
 		{"the versions cannot be listed at its turn", func(s *scene, release func()) {
 			s.space.Texts.SetError("ListVersions", errHost)
 			release()
-		}, 1},
-		{"it is canceled by the close", func(s *scene, _ func()) { s.transcriber.Close() }, 1},
-		{"it is transcribed", func(_ *scene, release func()) { release() }, 0},
+		}, 1, "the host went away"},
+		{"it is canceled by the close", func(s *scene, _ func()) { s.transcriber.Close() }, 1, ""},
+		{"it is transcribed", func(_ *scene, release func()) { release() }, 0, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -161,6 +162,11 @@ func TestABackgroundRunCallsRetryOnceWhenItDidNotReachTheRecording(t *testing.T)
 
 				if retries != tc.want {
 					t.Errorf("retry was called %d times, want %d", retries, tc.want)
+				}
+				if tc.task == "" {
+					s.checkNoTask(t)
+				} else {
+					s.checkFailure(t, neapTide, tc.task)
 				}
 			})
 		})

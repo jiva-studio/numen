@@ -286,10 +286,11 @@ func TestTheModelsAreListedForTheAccountWhileASessionLives(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	listsBefore := w.stand.CountModelLists()
 	ids := listModelIDs(t, w)
 
-	if !slices.Equal(ids, []string{chatmodel.DefaultID}) {
-		t.Errorf("models = %v, want the models of the account", ids)
+	if lists := w.stand.CountModelLists() - listsBefore; !slices.Equal(ids, []string{chatmodel.DefaultID}) || lists != 1 {
+		t.Errorf("models = %v after %d requests, want the models of the account after one", ids, lists)
 	}
 }
 

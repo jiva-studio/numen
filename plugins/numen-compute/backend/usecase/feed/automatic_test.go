@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -49,6 +50,16 @@ func TestAnEventIsFollowedOnlyWhileTheSettingIsOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.checkStartedPaths(t, ohm)
+}
+
+func TestTheShownVaultIsNotAskedForWhileTheSettingStaysOff(t *testing.T) {
+	auto := newAutomatic(t, newScene(t, ohm), func(context.Context) (domain.VaultID, error) {
+		t.Error("the shown vault was asked for")
+		return "", errNoVault
+	})
+
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "false"})
+	auto.Close()
 }
 
 func TestAnEventReturnsTheErrorOfTheUpdate(t *testing.T) {
@@ -131,6 +142,31 @@ func TestCloseCancelsTheWorkOfTurningTheSettingOn(t *testing.T) {
 		t.Errorf("the context of the work ended with %v, want %v", err, context.Canceled)
 	}
 	s.checkStartedPaths(t)
+}
+
+func TestCloseWaitsForTheWorkOfTurningTheSettingOn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		proceed, closed := make(chan struct{}), make(chan struct{})
+		auto := newAutomatic(t, newScene(t, ohm), func(ctx context.Context) (domain.VaultID, error) {
+			<-proceed
+			return "", ctx.Err()
+		})
+		turnOn(t, auto)
+
+		go func() {
+			auto.Close()
+			close(closed)
+		}()
+		synctest.Wait()
+
+		select {
+		case <-closed:
+			t.Error("the close ended before the work")
+		default:
+		}
+		close(proceed)
+		<-closed
+	})
 }
 
 func TestTheEndOfARunStartsTheChangedRecordingOnlyWhileTheSettingIsOn(t *testing.T) {

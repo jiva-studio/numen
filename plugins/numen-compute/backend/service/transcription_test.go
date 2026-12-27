@@ -163,6 +163,15 @@ func TestTheCommandSendsTheRecordingAsItIsAndWritesTheTranscriptOfTheServer(t *t
 	}
 }
 
+func TestTheCommandReturnsTheErrorOfAStart(t *testing.T) {
+	w := newTranscription(t, "session-1")
+	w.transcriber.Close()
+
+	if answer, err := w.commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: lecture}); err == nil {
+		t.Errorf("the command after the close answered %+v, want an error", answer)
+	}
+}
+
 func TestATranscriptionGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDuringTheSignIn(t *testing.T) {
 	changing, elsewhere, elsewhereURL := newWorldWhereTheServerChangesDuringTheSignIn(t)
 	w := newTranscriptionInWorld(t, changing)
@@ -258,6 +267,9 @@ func TestTheRunsOfTheFeedReportTheStateOfTheTranscriber(t *testing.T) {
 	}
 	if _, err := runs.Start(t.Context(), lectures, lecture, func() {}); err == nil {
 		t.Error("a start after the close succeeded")
+	}
+	if isRunning, err := runs.IsRunning(t.Context(), lectures, lecture); err != nil || isRunning {
+		t.Errorf("IsRunning after the close = %v, %v, want false", isRunning, err)
 	}
 }
 
