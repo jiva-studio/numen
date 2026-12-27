@@ -25,7 +25,7 @@ func newPhonePair(t *testing.T) *pair {
 	words := synctest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, source, words)
 	a.Connect(t, source)
-	b := synctest.NewPhone(t, server, clock, target, words)
+	b := synctest.NewPhone(t, server, clock, target, words, a)
 	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
 	return &pair{server: server, a: a, b: b, vault: newVault(t, a)}
 }

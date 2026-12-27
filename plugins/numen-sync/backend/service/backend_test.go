@@ -100,7 +100,7 @@ func TestConnectVault_ConnectsAVaultAsANewSyncedVault(t *testing.T) {
 func TestConnectVault_ConnectsAFolderOfASecondComputerToAnExistingVault(t *testing.T) {
 	w := newWorld(t)
 	w.c.Connect(t, "Test")
-	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words)
+	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words, w.c)
 	backend := service.NewBackend(second.SyncDeps())
 	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
 	if err != nil {
@@ -266,7 +266,7 @@ func newJoiningWorld(t *testing.T) (*world, *service.Backend, string) {
 	if err := w.c.Sync(t.Context(), "Test"); err != nil {
 		t.Fatal(err)
 	}
-	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words)
+	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words, w.c)
 	backend := service.NewBackend(second.SyncDeps())
 	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
 	if err != nil {
@@ -335,7 +335,7 @@ func (h *meetingHost) GetVaults(ctx context.Context) ([]domain.Vault, error) {
 func TestConnectVault_ConnectsOnlyOneFolderToAVaultWhenTwoRequestsRace(t *testing.T) {
 	w := newWorld(t)
 	w.c.Connect(t, "Test")
-	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words)
+	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words, w.c)
 	second.AddVault(t, "Copy two")
 	deps := second.SyncDeps()
 	meeting := &meetingHost{Host: deps.Catalogs.Host, ready: make(chan struct{})}

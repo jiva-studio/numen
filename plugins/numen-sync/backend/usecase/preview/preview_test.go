@@ -34,7 +34,7 @@ func newWorld(t *testing.T) *world {
 	words := synctest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	a.Connect(t, source)
-	b := synctest.NewSecondComputer(t, server, clock, string(target), words)
+	b := synctest.NewSecondComputer(t, server, clock, string(target), words, a)
 	return &world{a: a, b: b, remote: a.Link(t, source).RemoteVaultID}
 }
 

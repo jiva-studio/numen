@@ -44,7 +44,7 @@ func newWorld(t *testing.T) *world {
 
 func (w *world) newSecond(t *testing.T) *synctest.Computer {
 	t.Helper()
-	return synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words)
+	return synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words, w.first)
 }
 
 func listRemote(t *testing.T, c *synctest.Computer) []vaultlink.RemoteVault {

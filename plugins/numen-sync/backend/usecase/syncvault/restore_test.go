@@ -239,7 +239,7 @@ func TestSyncVault_SendsTheChainOfDevicesTheRestoredServerLost(t *testing.T) {
 	a.Connect(t, source)
 	p := &pair{own: stack, server: server, a: a}
 	kept := backup(t, p)
-	p.b = synctest.NewSecondComputer(t, server, clock, string(target), words)
+	p.b = synctest.NewSecondComputer(t, server, clock, string(target), words, a)
 	p.b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
 	sync(t, p.b, target)
 	restoreServer(t, p, kept)

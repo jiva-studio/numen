@@ -30,7 +30,7 @@ func NewPair(t *testing.T) *Pair {
 	words := NewWords(t)
 	a := NewFirstComputer(t, server, clock, string(FirstVault), words)
 	a.Connect(t, FirstVault)
-	b := NewSecondComputer(t, server, clock, string(SecondVault), words)
+	b := NewSecondComputer(t, server, clock, string(SecondVault), words, a)
 	b.ConnectExisting(t, SecondVault, a.Link(t, FirstVault).RemoteVaultID)
 	return &Pair{Server: server, Clock: clock, A: a, B: b}
 }

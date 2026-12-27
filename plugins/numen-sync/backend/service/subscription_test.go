@@ -145,7 +145,7 @@ func TestGetSubscription_ReportsTheActivePhaseAfterThePersonPaid(t *testing.T) {
 
 func TestGetSubscription_ShowsTheSecondDeviceOfTheAccountTheSubscriptionTheFirstOneBought(t *testing.T) {
 	w := newBillingWorld(t)
-	other := synctest.NewSecondComputer(t, w.server, w.clock, "Other", w.words)
+	other := synctest.NewSecondComputer(t, w.server, w.clock, "Other", w.words, w.c)
 	second := service.NewBackend(other.SyncDeps())
 	payFor(t, w, "prod_plus")
 

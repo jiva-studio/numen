@@ -151,7 +151,7 @@ func TestRecoverVault_SkipsRevisionWithBadSignature(t *testing.T) {
 	t.Parallel()
 	p := newFirst(t)
 	p.a.Connect(t, source)
-	other := synctest.NewSecondComputer(t, p.server, p.clock, target, p.words)
+	other := synctest.NewSecondComputer(t, p.server, p.clock, target, p.words, p.a)
 	other.ConnectExisting(t, target, p.a.Link(t, source).RemoteVaultID)
 	other.WriteNote(target, "Plan.md", "tea")
 	if err := other.Sync(t.Context(), target); err != nil {
@@ -239,7 +239,7 @@ func TestRecoverAccount_StopsWhenTheLogOfTheServerDiffersFromTheCache(t *testing
 	kept := p.own.CreateSnapshot(t)
 	p.a.Connect(t, source)
 	p.restoreAndAnnounce(t, kept)
-	other := synctest.NewSecondComputer(t, p.server, p.clock, target, p.words)
+	other := synctest.NewSecondComputer(t, p.server, p.clock, target, p.words, p.a)
 	other.Connect(t, target)
 
 	err := p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
@@ -367,7 +367,7 @@ const phoneVault = "Phone"
 
 func (p *pair) addPhone(t *testing.T) *synctest.Computer {
 	t.Helper()
-	phone := synctest.NewPhone(t, p.server, p.clock, phoneVault, p.words)
+	phone := synctest.NewPhone(t, p.server, p.clock, phoneVault, p.words, p.a)
 	phone.ConnectExisting(t, phoneVault, p.a.Link(t, source).RemoteVaultID)
 	return phone
 }

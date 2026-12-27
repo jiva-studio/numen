@@ -101,7 +101,7 @@ func TestExecute_SecondDeviceRotatesOnceAndFirstAdoptsItsKey(t *testing.T) {
 	if published, err := chaintest.PublishChain(t.Context(), first); err != nil || !published {
 		t.Fatalf("published = %v, error = %v", published, err)
 	}
-	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
+	second := synctest.NewLinkedComputer(t, server, clock, "Copy", words)
 	second.ConnectExisting(t, "Copy", first.Link(t, vault).RemoteVaultID)
 
 	rotatedBySecond, err := rotatevaultkeys.NewRotateVaultKeys(second.RotateDeps()).Execute(t.Context())

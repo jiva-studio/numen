@@ -26,7 +26,7 @@ type revokedLaptop struct {
 func newRevokedLaptop(t *testing.T) *revokedLaptop {
 	t.Helper()
 	p := newOwnFirst(t)
-	desktop := synctest.NewSecondComputer(t, p.server, p.clock, target, p.words)
+	desktop := synctest.NewSecondComputer(t, p.server, p.clock, target, p.words, p.a)
 	kept := p.own.CreateSnapshot(t)
 	p.a.Connect(t, source)
 	desktop.ConnectExisting(t, target, p.a.Link(t, source).RemoteVaultID)

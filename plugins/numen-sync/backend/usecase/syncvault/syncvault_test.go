@@ -46,14 +46,29 @@ func newOwnPair(t *testing.T) *pair {
 
 func newPairOnPlan(t *testing.T, plan string) *pair {
 	t.Helper()
+	p, clock, words := newFirstOfPair(t, plan)
+	p.b = synctest.NewSecondComputer(t, p.server, clock, string(target), words, p.a)
+	p.b.ConnectExisting(t, target, p.a.Link(t, source).RemoteVaultID)
+	return p
+}
+
+// newLinkedPair is newPair with the second computer added by a device link, so the vault still has the one key of epoch 0.
+func newLinkedPair(t *testing.T) *pair {
+	t.Helper()
+	p, clock, words := newFirstOfPair(t, synctest.DefaultPlan)
+	p.b = synctest.NewLinkedComputer(t, p.server, clock, string(target), words)
+	p.b.ConnectExisting(t, target, p.a.Link(t, source).RemoteVaultID)
+	return p
+}
+
+func newFirstOfPair(t *testing.T, plan string) (*pair, *synctest.Clock, []string) {
+	t.Helper()
 	clock := synctest.NewClock(synctest.GetStart())
 	server := synctest.NewServer(t, clock)
 	words := synctest.NewWords(t)
 	a := synctest.NewFirstComputerOnPlan(t, server, clock, string(source), words, plan)
 	a.Connect(t, source)
-	b := synctest.NewSecondComputer(t, server, clock, string(target), words)
-	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
-	return &pair{server: server, a: a, b: b}
+	return &pair{server: server, a: a}, clock, words
 }
 
 func sync(t *testing.T, c *synctest.Computer, id domain.VaultID) {
@@ -133,7 +148,7 @@ func TestSyncVault_UploadsTheNotesThatWereThereBeforeTheVaultWasConnected(t *tes
 	a.WriteNote(source, "Shopping list.md", "milk")
 	a.WriteNote(source, "Plan.md", "tea")
 	a.Connect(t, source)
-	b := synctest.NewSecondComputer(t, server, clock, string(target), words)
+	b := synctest.NewSecondComputer(t, server, clock, string(target), words, a)
 	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
 
 	sync(t, a, source)

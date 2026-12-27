@@ -36,7 +36,7 @@ func readKeys(t *testing.T, c *synctest.Computer, link vaultlink.Link) []vaultli
 }
 
 func TestSyncVault_NoteAddedAfterNewEpochIsCommittedWithKeyOfEpoch(t *testing.T) {
-	p := newPair(t)
+	p := newLinkedPair(t)
 	p.a.WriteNote(source, "Eggs.md", "eggs")
 	sync(t, p.a, source)
 	advanceEpoch(t, p.a)
@@ -86,7 +86,7 @@ func TestSyncVault_ADeviceLinkedAfterTheNewEpochReadsTheNotesOfBothPeriods(t *te
 	first.WriteNote(source, "Milk.md", "milk")
 	sync(t, first, source)
 
-	late := synctest.NewSecondComputer(t, server, clock, string(target), words)
+	late := synctest.NewLinkedComputer(t, server, clock, string(target), words)
 	late.ConnectExisting(t, target, first.Link(t, source).RemoteVaultID)
 	sync(t, late, target)
 

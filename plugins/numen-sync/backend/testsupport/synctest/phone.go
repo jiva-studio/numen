@@ -23,10 +23,10 @@ import (
 )
 
 // NewPhone makes a computer that is a phone: it restores the identity of the words, joins the account, signs in
-// and lists the files that are downloaded on tap instead of downloading them.
-func NewPhone(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
+// and lists the files that are downloaded on tap instead of downloading them. The others are those of NewSecondComputer.
+func NewPhone(t *testing.T, server *Server, clock *Clock, vault string, words []string, others ...*Computer) *Computer {
 	t.Helper()
-	phone := NewSecondComputer(t, server, clock, vault, words)
+	phone := NewSecondComputer(t, server, clock, vault, words, others...)
 	phone.LazyHeavy = true
 	return phone
 }
@@ -113,7 +113,7 @@ func NewPhoneWorld(t *testing.T) *PhoneWorld {
 	words := NewWords(t)
 	computer := NewFirstComputer(t, server, clock, ComputerVault, words)
 	computer.Connect(t, ComputerVault)
-	phone := NewPhone(t, server, clock, PhoneVault, words)
+	phone := NewPhone(t, server, clock, PhoneVault, words, computer)
 	phone.ConnectExisting(t, PhoneVault, computer.Link(t, ComputerVault).RemoteVaultID)
 	return &PhoneWorld{
 		Server: server, Clock: clock, Computer: computer, Phone: phone, fetch: phone.FetchDeps().NewFetchFile(),

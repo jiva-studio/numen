@@ -41,7 +41,7 @@ func newWorld(t *testing.T) *world {
 	words := synctest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, string(owned), words)
 	first.Connect(t, owned)
-	second := synctest.NewSecondComputer(t, server, clock, string(copied), words)
+	second := synctest.NewSecondComputer(t, server, clock, string(copied), words, first)
 	second.ConnectExisting(t, copied, first.Link(t, owned).RemoteVaultID)
 	return &world{server: server, clock: clock, words: words, first: first, second: second}
 }
@@ -125,7 +125,7 @@ func TestExecute_ReturnsNoBoundaryForAComputerThatWroteNoLog(t *testing.T) {
 	if err := w.first.CreateShare(t.Context(), owned, folder); err != nil {
 		t.Fatal(err)
 	}
-	tablet := synctest.NewSecondComputer(t, w.server, w.clock, "Tablet", w.words)
+	tablet := synctest.NewSecondComputer(t, w.server, w.clock, "Tablet", w.words, w.first, w.second)
 
 	got, err := readBoundaries(t, w.second, tablet)
 

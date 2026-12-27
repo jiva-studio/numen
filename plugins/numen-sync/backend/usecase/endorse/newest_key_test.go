@@ -70,7 +70,7 @@ func (a *account) syncPhone(t *testing.T) {
 
 func (a *account) joinLate(t *testing.T, remoteID string) *synctest.Computer {
 	t.Helper()
-	late := synctest.NewSecondComputer(t, a.server, a.clock, string(desk), a.words)
+	late := synctest.NewSecondComputer(t, a.server, a.clock, string(desk), a.words, a.laptop)
 	late.ConnectExisting(t, desk, remoteID)
 	if err := late.Sync(t.Context(), desk); err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestEndorse_SealsTheHeadsOfTheRevokedPhoneWithTheNewestVaultKeyAfterARotati
 
 func TestEndorse_ASecondRevokeAfterTheVaultKeysRotatedCompletes(t *testing.T) {
 	a := newAccount(t)
-	tabletComputer := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words)
+	tabletComputer := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words, a.laptop, a.phone)
 	a.revokeAndEndorse(t, tabletComputer)
 	if rotated, err := rotatevaultkeys.NewRotateVaultKeys(a.laptop.RotateDeps()).Execute(t.Context()); err != nil || rotated != 1 {
 		t.Fatalf("rotated = %d, error = %v, want the vault rotated after the first revoke", rotated, err)
@@ -160,7 +160,7 @@ func TestEndorse_ASecondRevokeAfterTheVaultKeysRotatedCompletes(t *testing.T) {
 
 func TestEndorse_AVaultOfTheCatalogThatTheLaptopDoesNotConnectKeepsTheFilesOfTheRevokedPhone(t *testing.T) {
 	a := newAccount(t)
-	creator := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words)
+	creator := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words, a.laptop, a.phone)
 	creator.Connect(t, tablet)
 	remoteID := creator.Link(t, tablet).RemoteVaultID
 	a.phone.AddVault(t, "Trip vault")

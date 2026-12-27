@@ -46,7 +46,7 @@ func newPair(t *testing.T) *pair {
 	words := synctest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, source, words)
 	a.Connect(t, source)
-	b := synctest.NewSecondComputer(t, server, clock, target, words)
+	b := synctest.NewSecondComputer(t, server, clock, target, words, a)
 	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
 	return &pair{server: server, a: a, b: b, vault: transfer.Vault{ID: a.GetRemoteID(t, source), Key: a.GetVaultKey(t, source)}}
 }

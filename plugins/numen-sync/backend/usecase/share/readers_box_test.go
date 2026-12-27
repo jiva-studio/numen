@@ -20,7 +20,7 @@ func TestAcceptInvitation_AReaderRestoredFromTheWordsOpensTheSealOfItsEarlierBox
 	w.shareFolder(t)
 	w.syncOwner(t)
 	invitation := w.addReader(t, reader, "Anna")
-	restored := synctest.NewRestoredComputer(t, w.server, w.clock, "Restored", words)
+	restored := synctest.NewSecondComputer(t, w.server, w.clock, "Restored", words, reader)
 
 	received, err := restored.AcceptInvitation(t.Context(), invitation.Text)
 
@@ -62,7 +62,7 @@ func TestRemoveReader_SealsTheNextKeyToTheBoxOfAReaderThatRevokedADeviceAndNotTo
 	w := newWorld(t)
 	words := synctest.NewWords(t)
 	laptop := synctest.NewFirstComputer(t, w.server, w.clock, "Laptop", words)
-	phone := synctest.NewSecondComputer(t, w.server, w.clock, "Phone", words)
+	phone := synctest.NewSecondComputer(t, w.server, w.clock, "Phone", words, laptop)
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	w.syncOwner(t)
 	w.shareFolder(t)
