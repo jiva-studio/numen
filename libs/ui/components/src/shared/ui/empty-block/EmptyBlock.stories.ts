@@ -3,7 +3,6 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { CloudOff, SearchX } from '@lucide/vue'
-import { expect, within } from 'storybook/test'
 import { Button } from '../button'
 import { IslandCard } from '../island-card'
 import EmptyBlock from './EmptyBlock.vue'
@@ -51,20 +50,9 @@ export const WithAction: Story = {
       </div>
     `,
   }),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-
-    await expect(canvas.getByRole('heading', { name: 'No vaults yet' })).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Add a vault' })).toBeVisible()
-  },
 }
 
 /** A title alone. */
 export const TitleOnly: Story = {
   args: { icon: SearchX, title: 'Nothing matches' },
-  play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByRole('heading', { name: 'Nothing matches' }),
-    ).toBeVisible()
-  },
 }

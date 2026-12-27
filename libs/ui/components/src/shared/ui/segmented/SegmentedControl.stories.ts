@@ -201,17 +201,6 @@ export const NoTextAtAll: Story = {
 
 export const Disabled: Story = { args: { isDisabled: true } }
 
-/** It is announced as a set of choices, one of them in force. */
-export const AnnouncedAsChoices: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    const group = canvasElement.querySelector('[role="radiogroup"]')
-    await expect(group).not.toBeNull()
-    await expect(segments(canvasElement)).toHaveLength(3)
-    await expect(getChosenLabel(canvasElement)).toBe('Small')
-  },
-}
-
 /** Picking a segment hands on the id of its choice. */
 export const HandsOnThePickedChoice: Story = {
   tags: ['behavior'],

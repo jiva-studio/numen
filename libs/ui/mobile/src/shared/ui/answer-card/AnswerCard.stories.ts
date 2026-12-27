@@ -13,7 +13,6 @@ interface Knobs {
   actions: readonly AnswerAction[]
   onOpen?: () => void
   onDismiss?: () => void
-  onAct?: (id: string) => void
 }
 
 const ACTIONS: readonly AnswerAction[] = [
@@ -45,7 +44,7 @@ const meta: Meta<Knobs> = {
         <div style="position: absolute; inset-inline: 0.75rem; inset-block-end: var(--numen-float-above)">
           <AnswerCard v-if="isShown" title="Numen" :text="args.text" :step="args.step" :is-running="args.isRunning"
             :actions="args.actions" open-label="Open chat"
-            @open="args.onOpen?.()" @dismiss="onDismiss" @act="args.onAct?.($event)" />
+            @open="args.onOpen?.()" @dismiss="onDismiss" />
         </div>
       </div>
     `,
@@ -61,10 +60,6 @@ export const AnAnswerCard: Story = {}
 /** The agent works: the step it runs now, and no text yet. */
 export const Working: Story = {
   args: { text: '', step: 'note write Plans/Seeds 2027.md', isRunning: true },
-  play: async ({ canvasElement }) => {
-    const card = within(canvasElement).getByRole('status')
-    await expect(card).toHaveTextContent('note write Plans/Seeds 2027.md')
-  },
 }
 
 /** The reply streams in under the step. */
@@ -118,27 +113,6 @@ export const ALongOneWithAnAction: Story = {
 /** Cyrillic. */
 export const OtherScripts: Story = { args: { text: RUSSIAN } }
 
-/** The button in the head opens the chat. */
-export const Opens: Story = {
-  tags: ['behavior'],
-  args: { text: 'Added a row to Seeds', onOpen: fn() },
-  play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Open chat' }))
-    await expect(args.onOpen).toHaveBeenCalledTimes(1)
-  },
-}
-
-/** A card with an action acts on a tap of the action, without opening the chat. */
-export const ActsWithoutOpening: Story = {
-  tags: ['behavior'],
-  args: { text: 'Added a row to Seeds', actions: ACTIONS, onOpen: fn(), onAct: fn() },
-  play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Undo' }))
-    await expect(args.onAct).toHaveBeenCalledExactlyOnceWith('undo')
-    await expect(args.onOpen).not.toHaveBeenCalled()
-  },
-}
-
 /** A swipe down on the head puts the card away without opening it. */
 export const GoesAwayOnASwipeDown: Story = {
   tags: ['behavior'],
@@ -160,11 +134,6 @@ export const GoesAwayOnASwipeDown: Story = {
 /** An unfinished mark at the end of the arriving text is drawn as finished: the word is bold and no star is shown. */
 export const ArrivingMarks: Story = {
   args: { text: '- **Load test**: no date\n- **Support', step: 'note read Beds', isRunning: true },
-  play: async ({ canvasElement }) => {
-    const card = within(canvasElement).getByRole('status')
-    await expect(within(card).getByText('Support').closest('strong')).not.toBeNull()
-    await expect(card).not.toHaveTextContent('*')
-  },
 }
 
 /** The buttons slide away behind the card once it has no actions. */

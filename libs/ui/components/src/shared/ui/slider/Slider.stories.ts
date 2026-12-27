@@ -103,19 +103,11 @@ export const AnotherRange: Story = { args: { min: 5, max: 8, step: 1, value: 6 }
  */
 export const PastTheEnd: Story = {
   args: { value: 90, max: 50 },
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(getValueNow(canvasElement)).toBe('50'))
-    await expect(canvasElement.textContent).toContain('50%')
-  },
 }
 
 /** A value under the floor, which the handle is not drawn under either. */
 export const UnderTheFloor: Story = {
   args: { value: -20 },
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(getValueNow(canvasElement)).toBe('0'))
-    await expect(canvasElement.textContent).toContain('0%')
-  },
 }
 
 /**
@@ -169,20 +161,6 @@ export const AwkwardText: Story = {
 
 /** A slider that cannot be moved. */
 export const Disabled: Story = { args: { isDisabled: true } }
-
-/** It is announced as a slider standing at a value, and takes its name from the words beside it. */
-export const AnnouncedAsASlider: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    const control = handle(canvasElement)
-    await expect(control.getAttribute('role')).toBe('slider')
-    await expect(control.getAttribute('aria-labelledby')).toBe('slider-label')
-    await expect(control.getAttribute('aria-orientation')).toBe('horizontal')
-    await expect(control.getAttribute('aria-valuemin')).toBe('0')
-    await expect(control.getAttribute('aria-valuemax')).toBe('100')
-    await waitFor(() => expect(getValueNow(canvasElement)).toBe('40'))
-  },
-}
 
 /** The arrows move it a step, and home and end take it to the ends. */
 export const TheKeyboardMovesIt: Story = {

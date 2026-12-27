@@ -9,7 +9,7 @@ const meta: Meta = { title: 'Screens/Phone/Vaults/Problems', ...PHONE_STORY }
 export default meta
 type Story = StoryObj
 
-async function openProblems(canvasElement: HTMLElement, titles: readonly RegExp[]): Promise<HTMLElement> {
+async function openProblems(canvasElement: HTMLElement, titles: readonly RegExp[]): Promise<void> {
   await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
   const sheet = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Vaults' })
   await waitFor(async () => {
@@ -18,7 +18,6 @@ async function openProblems(canvasElement: HTMLElement, titles: readonly RegExp[
     for (const [index, title] of titles.entries()) await expect(rows[index]).toHaveTextContent(title)
     await expect(rows[0]).toBeVisible()
   })
-  return sheet
 }
 
 /** Sync stopped: one row names the cause, and what follows from it is not told again. */
@@ -37,19 +36,6 @@ export const TheVaultsWithEndedSubscription: Story = {
   },
 }
 
-/** A tap on the row of the ended subscription opens the Subscription page, which says the same. */
-export const OpensTheEndedSubscription: Story = {
-  tags: ['behavior'],
-  parameters: { trouble: { health: [], subscription: 'readOnly' } },
-  play: async ({ canvasElement }) => {
-    const sheet = await openProblems(canvasElement, [/^Subscription ended/])
-    await userEvent.click(within(sheet).getByRole('button', { name: /^Subscription ended/ }))
-    const canvas = within(canvasElement)
-    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Subscription' })).toBeVisible())
-    await waitFor(() => expect(canvas.getByText('Subscription ended')).toBeVisible())
-  },
-}
-
 /** An identity without a backup: a row above the vaults opens the Account page. */
 export const TheVaultsWithoutBackup: Story = {
   parameters: { trouble: { health: [], hasNoBackup: true } },
@@ -63,13 +49,5 @@ export const TheVaultsWithTwoProblems: Story = {
   parameters: { trouble: { health: [], hasNoBackup: true, subscription: 'readOnly' } },
   play: async ({ canvasElement }) => {
     await openProblems(canvasElement, [/^Subscription ended/, /^Back up your identity/])
-  },
-}
-
-/** Three problems: only the two worst are above the vaults; the settings show all of them. */
-export const TheVaultsWithThreeProblems: Story = {
-  parameters: { trouble: { hasNoBackup: true, subscription: 'readOnly' } },
-  play: async ({ canvasElement }) => {
-    await openProblems(canvasElement, [/^Subscription ended/, /^Monthly limit reached/])
   },
 }

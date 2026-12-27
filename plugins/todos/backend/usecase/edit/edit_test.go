@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport/vaulttest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/edit"
 )
@@ -23,7 +23,7 @@ func (s *recordingStore) StoreNote(path string, _ []byte, _ domain.FileStat) {
 // racingWriter replaces the note before each of the first stale writes, so the write finds the
 // note changed since its read.
 type racingWriter struct {
-	vault  *hosttest.Vault
+	vault  *vaulttest.Vault
 	stale  int
 	writes int
 }
@@ -31,23 +31,22 @@ type racingWriter struct {
 func (w *racingWriter) Write(ctx context.Context, path string, content []byte, baseline domain.FileStat) (domain.FileStat, error) {
 	w.writes++
 	if w.writes <= w.stale {
-		now, _ := w.vault.ReadContent(path)
-		w.vault.WriteFile(path, now+"\nother window\n")
+		now, _ := w.vault.GetNote(path)
+		w.vault.SetNote(path, now+"\nother window\n")
 	}
 	return w.vault.Write(ctx, path, content, baseline)
 }
 
-func setup(t *testing.T, note string) (*hosttest.Vault, *edit.Editor, *recordingStore) {
+func setup(t *testing.T, note string) (*vaulttest.Vault, *edit.Editor, *recordingStore) {
 	t.Helper()
-	vault := hosttest.New("notes")
-	vault.WriteFile("Home.md", note)
+	vault := vaulttest.New(map[string]string{"Home.md": note})
 	store := &recordingStore{}
 	return vault, edit.New(vault, vault, store, &sync.Mutex{}), store
 }
 
-func content(t *testing.T, vault *hosttest.Vault) string {
+func content(t *testing.T, vault *vaulttest.Vault) string {
 	t.Helper()
-	text, ok := vault.ReadContent("Home.md")
+	text, ok := vault.GetNote("Home.md")
 	if !ok {
 		t.Fatal("Home.md is gone")
 	}
@@ -237,8 +236,7 @@ func TestAWriteOverANoteChangedMeanwhileIsRetriedOnceThenRefused(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			vault := hosttest.New("notes")
-			vault.WriteFile("Home.md", "- [ ] one\n")
+			vault := vaulttest.New(map[string]string{"Home.md": "- [ ] one\n"})
 			writer := &racingWriter{vault: vault, stale: c.stale}
 			editor := edit.New(vault, writer, &recordingStore{}, &sync.Mutex{})
 

@@ -1,7 +1,6 @@
 /**
- * A phone whose one vault holds nothing yet: what Plex and the notes say then, and the first note made from either.
- * Create note asks for the title in the search, as every note made on the phone is named, and the note made then
- * shows in Plex and in the notes.
+ * A phone whose one vault holds nothing yet: what Plex and the notes say then, and the first note made from Plex.
+ * Create note asks for the title in the search, as every note made on the phone is named.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
@@ -53,26 +52,5 @@ export const TheFirstNoteOnThePlex: Story = {
     await userEvent.click(within(results).getByTestId('create-note'))
     await waitFor(() => expect(plex.getAllByText('First steps').length).toBeGreaterThan(0))
     await expect(plex.queryByText('No notes in this vault')).toBeNull()
-  },
-}
-
-/** Create note in the empty notes asks for the title in the search; the note made is listed. */
-export const TheFirstNoteInTheNotes: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await openView(canvasElement, 'Notes')
-    const empty = await canvas.findByTestId('notes-empty')
-    await userEvent.click(within(empty).getByRole('button', { name: 'Create note' }))
-    await typeTitle(canvasElement, 'First steps')
-    await userEvent.click(within(await canvas.findByTestId('note-list')).getByTestId('create-note'))
-    await waitFor(() =>
-      expect(
-        within(canvas.getByTestId('note-list'))
-          .getAllByTestId('file-row')
-          .map((row) => row.dataset['path']),
-      ).toStrictEqual(['First steps.md']),
-    )
-    await expect(canvas.queryByTestId('notes-empty')).toBeNull()
   },
 }

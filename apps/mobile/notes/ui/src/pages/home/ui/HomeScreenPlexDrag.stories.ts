@@ -5,16 +5,16 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { getPointerPosition } from '@numen/ui/testing'
-import { createNote } from './fixtures/entries'
-import { lowerKeyboard, raiseKeyboard, type KeyboardEffect } from './fixtures/keyboard'
+import { createNote } from '@/testing/home/fixtures/entries'
+import { lowerKeyboard, raiseKeyboard, type KeyboardEffect } from '@/testing/home/fixtures/keyboard'
 import {
   dragLineFromNote,
   getScreenPosition,
   swipeFromNote,
   reportTouchPoints,
-} from './fixtures/touch'
-import type { StoryVault } from './fixtures/vaults'
-import { PHONE_STORY } from './phoneStory'
+} from '@/testing/home/fixtures/touch'
+import type { StoryVault } from '@/testing/home/fixtures/vaults'
+import { PHONE_STORY } from '@/testing/home/phoneStory'
 
 /** One note, so every place around it is free for a new one. */
 const GARDEN: readonly StoryVault[] = [

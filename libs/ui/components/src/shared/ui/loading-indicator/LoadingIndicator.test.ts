@@ -25,6 +25,7 @@ describe('a pane that is loading', () => {
     const pane = mount(LoadingIndicator, { props: { label: 'Loading…', delay: 400 } })
     expect(pane.attributes('data-shown')).toBe('false')
     expect(pane.find('.spinner').exists()).toBe(false)
+    expect(pane.text()).toBe('')
 
     await vi.advanceTimersByTimeAsync(399)
     expect(pane.find('.spinner').exists()).toBe(false)

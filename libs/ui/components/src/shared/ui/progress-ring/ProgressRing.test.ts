@@ -15,6 +15,8 @@ describe('a progress ring', () => {
     const ring = mount(ProgressRing, {
       props: { value: 0.29, size: 'large', label: 'Downloading' },
     })
+    expect(ring.attributes('role')).toBe('progressbar')
+    expect(ring.attributes('aria-label')).toBe('Downloading')
     expect(ring.attributes('data-known')).toBe('true')
     expect(ring.text()).toBe('29%')
     expect(ring.attributes('aria-valuenow')).toBe('29')

@@ -101,6 +101,7 @@ describe('the rows', () => {
     const list = mountList()
     await list.setProps({ isPending: true })
     expect(getOptions(list)).toHaveLength(3)
+    expect(list.get('[data-numen-searchable-list]').attributes('aria-busy')).toBe('true')
   })
 
   it('put the name of a group over the first row of the group only', () => {
