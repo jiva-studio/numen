@@ -7,7 +7,7 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-func TestDecodeResult_RefusesAPayloadThatIsNotAMessage(t *testing.T) {
+func TestDecodeResult_RejectsAPayloadThatIsNotAMessage(t *testing.T) {
 	for name, payload := range map[string][]byte{
 		"a field cut short":       {0x0a, 0x08, 0x00},
 		"a score cut short":       {0x0a, 0x03, 0x00, 0x00, 0x00},

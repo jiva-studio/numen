@@ -99,7 +99,7 @@ func TestVerify_RefusesARevokeWhoseWrappedSetIsNotTheActiveDevices(t *testing.T)
 	}
 }
 
-func TestAdopt_RefusesARevokeWhoseAccountBoxIsNotTheOneWrappedForTheDevice(t *testing.T) {
+func TestAdopt_RejectsARevokeWhoseAccountBoxIsNotTheOneWrappedForTheDevice(t *testing.T) {
 	t.Parallel()
 	f := newForgery(t)
 	state := f.newOtherState(t)
@@ -131,7 +131,7 @@ func TestAdopt_AcceptsTheRevokeThatTheForgeryStartsFrom(t *testing.T) {
 	}
 }
 
-func TestAdopt_RefusesARevokeWhoseKeyHistoryHasAnotherBoxThanTheEpochBefore(t *testing.T) {
+func TestAdopt_RejectsARevokeWhoseKeyHistoryHasAnotherBoxThanTheEpochBefore(t *testing.T) {
 	t.Parallel()
 	f := newForgery(t)
 	state := f.newOtherState(t)

@@ -371,14 +371,14 @@ func TestAManifestDoesNotDeclareASettingNamedAsAFieldOfTheHost(t *testing.T) {
 	}
 }
 
-func TestDecodeReportsASettingAfterOneWhoseKeyIsRefused(t *testing.T) {
-	for name, refused := range map[string]string{
+func TestDecodeReportsASettingAfterOneWithAnInvalidKey(t *testing.T) {
+	for name, invalid := range map[string]string{
 		"an empty key":    `{"key":"","type":"string","title":"T"}`,
 		"a reserved key":  `{"key":"enabled","type":"boolean","title":"T"}`,
 		"a key set twice": `{"key":"k","type":"string","title":"T"},{"key":"k","type":"string","title":"T"}`,
 	} {
 		_, err := manifestjson.Read(
-			strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","settings":[` + refused + `,{"key":"b","type":"bad","title":"T"}]}`),
+			strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","settings":[` + invalid + `,{"key":"b","type":"bad","title":"T"}]}`),
 		)
 		if !errors.Is(err, manifest.ErrInvalidSettingType) {
 			t.Errorf("%s: error = %v, want ErrInvalidSettingType of the next setting", name, err)

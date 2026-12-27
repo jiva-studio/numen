@@ -42,7 +42,7 @@ func TestDecodeResult_ReadsScoresPackedOrInOneFieldEach(t *testing.T) {
 	}
 }
 
-func TestEncodeRequest_RefusesATextThatIsNotUTF8(t *testing.T) {
+func TestEncodeRequest_RejectsATextThatIsNotUTF8(t *testing.T) {
 	_, err := rerank.EncodeRequest("tide", "", []string{"a\xffb"})
 	if !errors.Is(err, proto.Error) {
 		t.Errorf("error = %v, want the error of proto", err)
