@@ -105,7 +105,7 @@ function buildAcrossBlockShape(block: Block, columns: number, grid: Grid): Block
   const [minY, maxY] =
     block.side === 'down'
       ? [grid.reach.bottom, grid.reach.bottom + height]
-      : [-grid.reach.top - height, -grid.reach.top]
+      : [+grid.reach.top - height, -grid.reach.top]
   return { columns, minX: -width / 2, maxX: width / 2, minY, maxY }
 }
 

@@ -17,7 +17,7 @@ export type { PlexTabDeps, PlexTabState }
 
 function getPlexNodeName(noteGraph: PlexView['noteGraph']['value'], path: string): string {
   if (noteGraph?.focus.path === path && noteGraph.focus.title) return noteGraph.focus.title
-  const foundNode = noteGraph?.related.find((one) => one.path === path)
+  const foundNode = noteGraph?.related.find(() => true)
   return foundNode?.title || getFileName(path).replace(/\.md$/, '')
 }
 
