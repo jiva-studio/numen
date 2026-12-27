@@ -19,8 +19,7 @@ var ErrTurnRefused = errors.New("host: the queue gave no turn")
 // Queue is the core's shared queue of heavy work and its list of tasks. It is
 // the same queue that the core's own heavy work uses, and a reported task is
 // listed with the core's tasks. The host removes the plugin's tasks and ends
-// its turns when the plugin stops. Plugins use it through QueueClient; tests
-// use hosttest.Queue.
+// its turns when the plugin stops. Plugins use it through QueueClient.
 type Queue interface {
 	// EnqueueWork waits for the work's turn in the queue and returns it. Work
 	// that the user started runs before other work. A context that ends while
