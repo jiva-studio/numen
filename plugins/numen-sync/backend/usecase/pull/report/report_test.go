@@ -91,7 +91,7 @@ func TestReportRollbacks_ClearsWithoutRollbacksAndShowsTheFirst(t *testing.T) {
 	}
 }
 
-func TestEveryItemOfAPullHasAKeyAndATextTheHostTakes(t *testing.T) {
+func TestTheHealthItemsOfAPullAreValid(t *testing.T) {
 	spy := &spyHealth{reported: map[string]health.Item{}, cleared: nil}
 	r := New(spy, "01M7WEFFR86SKR8EG3SV5HF4XS")
 	if err := errors.Join(r.AddFailure(errors.New("missing blob")), r.AddRollback("a.md"), r.AddJump("a.md")); err != nil {
