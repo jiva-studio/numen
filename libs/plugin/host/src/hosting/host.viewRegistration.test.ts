@@ -6,7 +6,7 @@ import { STUB_CONNECTIONS } from '../testing/stubComponent'
 import { createTestPluginHost } from '../testing/hostDeps'
 import { createNoteStore } from '../testing/noteStore'
 
-const CONVERSATION = 'md.numen.views.agent.chat.conversation'
+const CONVERSATION = 'conversation'
 
 const READ_WRITE = ['vault:read', 'vault:write']
 

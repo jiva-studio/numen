@@ -13,9 +13,8 @@ import (
 
 // WarnDeps are what Warn needs.
 type WarnDeps struct {
-	Subscriptions ports.Subscriptions
-	Health        ports.Health
-	// AccountPluginID is the id of Numen Account, which the warning offers to turn on.
+	Subscriptions   ports.Subscriptions
+	Health          ports.Health
 	AccountPluginID string
 }
 

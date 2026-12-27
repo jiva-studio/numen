@@ -24,7 +24,7 @@ const VIEW_RULES = new Map<string, ViewRule>([
 
 /**
  * Checks that the mounting plugin holds the permissions of the view kind and returns what the view
- * registry checks it with. A kind a plugin defines itself is not in the table: the registry then
+ * registry checks it with. `conversation` and a kind a plugin defines itself are not in the table: the registry then
  * requires the vault permissions of the plugin that registered it.
  */
 export function requireMountAccess(capability: string, caller: PermissionTarget): MountAccess {

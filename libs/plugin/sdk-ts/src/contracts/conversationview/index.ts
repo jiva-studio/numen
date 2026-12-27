@@ -4,7 +4,7 @@
 import type { ConnectionHost } from '../../connections'
 
 /** The capability under which the view is registered and mounted. */
-export const CAPABILITY = 'md.numen.views.agent.chat.conversation'
+export const CAPABILITY = 'conversation'
 
 /**
  * What a plugin passes the conversation view it mounts. The view runs its tasks on the connections of
