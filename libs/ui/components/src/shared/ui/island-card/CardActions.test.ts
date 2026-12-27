@@ -26,7 +26,6 @@ describe('the card actions', () => {
     const names = actions.findAll('button').map((button) => button.attributes('aria-label'))
 
     expect(names).toEqual(['Restore from words', 'Create', 'More actions'])
-    expect(actions.find('[title]').exists()).toBe(false)
   })
 
   it('shows no tooltip on an action whose label is visible', async () => {

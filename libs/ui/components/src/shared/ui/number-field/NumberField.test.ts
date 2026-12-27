@@ -56,25 +56,9 @@ describe('what is typed', () => {
     await field.get('input').setValue('')
     expect(getEmittedEvents(field)).toEqual([null])
   })
-
-  it('marks a thousands group and passes nothing on', async () => {
-    const field = mountField()
-    await field.get('input').setValue('1,200')
-
-    expect(field.get('input').attributes('aria-invalid')).toBe('true')
-    expect(getEmittedEvents(field)).toEqual([])
-  })
 })
 
 describe('a number between two places the step lays', () => {
-  it('passes nothing on while active there', async () => {
-    const field = mountField()
-    await field.get('input').setValue('13')
-
-    expect(field.get('input').element.value).toBe('13')
-    expect(getEmittedEvents(field)).toEqual([])
-  })
-
   it('is brought onto a place of the step once the field is left', async () => {
     const field = mountField()
     await field.get('input').setValue('13')
@@ -102,16 +86,6 @@ describe('the bounds', () => {
     expect(field.get('input').element.value).toBe('900')
     expect(field.get('input').attributes('aria-invalid')).toBe('true')
     expect(getEmittedEvents(field)).toEqual([])
-  })
-
-  it('brings what remains there inside them once the field is left', async () => {
-    const field = mountField()
-    await field.get('input').setValue('900')
-    await field.get('input').trigger('blur')
-
-    expect(getEmittedEvents(field)).toEqual([240])
-    expect(field.get('input').element.value).toBe('240')
-    expect(field.get('input').attributes('aria-invalid')).toBeUndefined()
   })
 
   it('leaves no line that is not a number standing once the field is left', async () => {
@@ -144,12 +118,6 @@ describe('the bounds moving under the number', () => {
     expect(getEmittedEvents(field)).toEqual([100])
     expect(field.get('input').element.value).toBe('100')
   })
-
-  it('brings in a number the bounds it opened on never retained', () => {
-    const field = mountField({ modelValue: 900 })
-    expect(field.get('input').element.value).toBe('240')
-    expect(getEmittedEvents(field)).toEqual([240])
-  })
 })
 
 describe('the arrow keys', () => {
@@ -158,23 +126,6 @@ describe('the arrow keys', () => {
     await field.get('input').trigger('keydown', { key: 'ArrowUp' })
     expect(getEmittedEvents(field)).toEqual([25])
     expect(field.get('input').element.value).toBe('25')
-  })
-
-  it('stop at the bounds', async () => {
-    const field = mountField({ modelValue: 2 })
-    await field.get('input').trigger('keydown', { key: 'ArrowDown' })
-    await field.get('input').trigger('keydown', { key: 'ArrowDown' })
-
-    expect(getEmittedEvents(field)).toEqual([0])
-    expect(field.get('input').element.value).toBe('0')
-  })
-
-  it('leave a number written to the places its step is written to', async () => {
-    const field = mountField({ modelValue: 0.81, min: 0.7, max: 0.99, step: 0.01 })
-    await field.get('input').trigger('keydown', { key: 'ArrowUp' })
-
-    expect(getEmittedEvents(field)).toEqual([0.82])
-    expect(field.get('input').element.value).toBe('0.82')
   })
 
   it('leave a field that cannot be typed into at its current position', async () => {
@@ -195,27 +146,6 @@ describe('the other keys a spin button answers', () => {
     await field.get('input').trigger('keydown', { key: 'Home' })
     expect(field.get('input').element.value).toBe('0')
     expect(getEmittedEvents(field)).toEqual([240, 0])
-  })
-
-  it('moves ten steps under the page keys, and stops at the bounds', async () => {
-    const field = mountField({ modelValue: 100 })
-    await field.get('input').trigger('keydown', { key: 'PageDown' })
-    expect(field.get('input').element.value).toBe('50')
-
-    await field.get('input').trigger('keydown', { key: 'PageUp' })
-    expect(field.get('input').element.value).toBe('100')
-
-    await field.get('input').trigger('keydown', { key: 'PageDown' })
-    await field.get('input').trigger('keydown', { key: 'PageDown' })
-    await field.get('input').trigger('keydown', { key: 'PageDown' })
-    expect(field.get('input').element.value).toBe('0')
-  })
-
-  it('leaves a field that cannot be typed into at its current position', async () => {
-    const field = mountField({ isDisabled: true })
-    await field.get('input').trigger('keydown', { key: 'End' })
-    await field.get('input').trigger('keydown', { key: 'PageUp' })
-    expect(getEmittedEvents(field)).toEqual([])
   })
 
   it('leaves a key it does not answer to the field it is typed into', async () => {

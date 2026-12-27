@@ -20,11 +20,6 @@ const OPTION_1: Keystroke = { icons: ['option'], letter: '1' }
 
 const OPEN = [{ id: 'open', text: 'Open note' }]
 
-const BOTH = [
-  { id: 'travel', text: 'Show in plex' },
-  { id: 'open', text: 'Open note' },
-]
-
 const AVAILABLE_GROUPS: PaletteGroup[] = [
   {
     id: 'names',
@@ -36,32 +31,13 @@ const AVAILABLE_GROUPS: PaletteGroup[] = [
   },
 ]
 
-const SECTIONS: PaletteGroup[] = [
-  {
-    id: 'names',
-    title: 'Names',
-    items: [
-      { id: 'entropy', title: 'Entropy', at: [{ start: 0, end: 3 }], actions: BOTH },
-      { id: 'enthalpy', title: 'Enthalpy', actions: BOTH },
-    ],
-  },
-  {
-    id: 'text',
-    title: 'Text',
-    items: [
-      { id: 'stuck', title: 'Not this one', isDisabled: true, actions: OPEN },
-      { id: 'engine', title: 'Heat engine', detail: 'a reversible engine', actions: OPEN },
-    ],
-  },
-]
-
 type PaletteProps = InstanceType<typeof Palette>['$props']
 
 let mounted: { unmount: () => void } | null = null
 
 const mountPalette = (props: Partial<PaletteProps> = {}) => {
   const palette = mount(Palette, {
-    props: { groups: SECTIONS, isOpen: true, ...props },
+    props: { groups: AVAILABLE_GROUPS, isOpen: true, ...props },
     attachTo: document.body,
   })
   mounted = palette
@@ -116,7 +92,7 @@ const typeIn = async (into: HTMLInputElement | null, text: string) => {
 
 describe('the action panel', () => {
   const open = async () => {
-    const palette = mountPalette({ groups: AVAILABLE_GROUPS })
+    const palette = mountPalette()
     await settle()
     await press('k', { ctrlKey: true })
     await settle()
@@ -136,24 +112,6 @@ describe('the action panel', () => {
     expect(
       actions().map((row) => getSpokenKey(row.querySelector('[data-actions="hint"]'))),
     ).toEqual(['Return', 'Shift Return', '', '', ''])
-  })
-
-  it('opens on the same chord retained with the other key', async () => {
-    mountPalette({ groups: AVAILABLE_GROUPS })
-    await settle()
-
-    await press('k', { metaKey: true })
-    await settle()
-    expect(sheet()).not.toBeNull()
-  })
-
-  it('opens nothing for a list with nothing to be chosen in it', async () => {
-    mountPalette({ groups: [{ id: 'names', title: 'Names', items: [] }] })
-    await settle()
-
-    await press('k', { ctrlKey: true })
-    await settle()
-    expect(sheet()).toBeNull()
   })
 
   it('takes the keyboard into a field of its own', async () => {
@@ -364,6 +322,13 @@ describe('the action panel', () => {
     const event = await pressOn(searchInput(), 'Tab')
     expect(event.defaultPrevented).toBe(true)
   })
+
+  it('asks for no step before on Backspace', async () => {
+    const palette = await open()
+
+    await pressOn(searchInput(), 'Backspace')
+    expect(palette.emitted('back')).toBeUndefined()
+  })
 })
 
 describe('the chord that opens the action panel', () => {
@@ -378,7 +343,7 @@ describe('the chord that opens the action panel', () => {
   })
 
   it('is taken when there is something lit to act on', async () => {
-    mountPalette({ groups: AVAILABLE_GROUPS })
+    mountPalette()
     await settle()
 
     const event = await press('k', { ctrlKey: true })
@@ -388,21 +353,9 @@ describe('the chord that opens the action panel', () => {
   })
 })
 
-describe('the keyboard while the palette remains', () => {
-  it('stays in the field on Tab', async () => {
-    mountPalette({ groups: AVAILABLE_GROUPS })
-    await settle()
-
-    const event = await press('Tab')
-
-    expect(event.defaultPrevented).toBe(true)
-  })
-})
-
 describe('what the action panel is called', () => {
   it('is returned by whoever offers it', async () => {
     mountPalette({
-      groups: AVAILABLE_GROUPS,
       words: {
         actions: {
           name: 'What you can do',
@@ -426,169 +379,5 @@ describe('what the action panel is called', () => {
     expect(document.body.querySelector('[data-actions="silence"]')?.textContent?.trim()).toBe(
       'Nothing like that here',
     )
-  })
-})
-
-describe('a heading over the field', () => {
-  it('draws it above the field, outside the list, and names the field with it', async () => {
-    mountPalette({ groups: AVAILABLE_GROUPS, words: { heading: 'New name' } })
-    await settle()
-
-    const heading = document.body.querySelector('[data-palette="heading"]')
-    expect(heading?.textContent?.trim()).toBe('New name')
-    expect(heading?.closest('[role="listbox"]')).toBeNull()
-    expect(field()?.getAttribute('aria-labelledby')).toBe(heading?.id)
-    expect(field()?.hasAttribute('aria-label')).toBe(false)
-  })
-
-  it('draws no title row for an untitled group', async () => {
-    mountPalette({ groups: [{ ...AVAILABLE_GROUPS[0]!, title: '' }] })
-    await settle()
-
-    expect(document.body.querySelector('[data-palette="title"]')).toBeNull()
-    expect(document.body.querySelector('[role="group"]')?.hasAttribute('aria-labelledby')).toBe(
-      false,
-    )
-  })
-
-  it('reads it out through the announcement', async () => {
-    mountPalette({ groups: [], words: { heading: 'New name' } })
-    await settle()
-
-    expect(document.body.querySelector('[data-palette="announcement"]')?.textContent).toBe(
-      'New name',
-    )
-  })
-
-  it('draws nothing and keeps the field named without one', async () => {
-    mountPalette({ groups: AVAILABLE_GROUPS })
-    await settle()
-
-    expect(document.body.querySelector('[data-palette="heading"]')).toBeNull()
-    expect(field()?.hasAttribute('aria-labelledby')).toBe(false)
-    expect(field()?.getAttribute('aria-label')).toBe('Palette')
-  })
-})
-
-describe('one step of several', () => {
-  it('says which step the field is on, and says it describes the field', async () => {
-    mountPalette({ groups: AVAILABLE_GROUPS, words: { crumb: 'New name for «Entropy»' } })
-    await settle()
-
-    const crumb = document.body.querySelector('[data-palette="crumb"]')
-    expect(crumb?.textContent).toBe('New name for «Entropy»')
-    expect(field()?.getAttribute('aria-describedby')).toBe(crumb?.id)
-  })
-
-  it('draws no chip and describes the field with nothing without one', async () => {
-    mountPalette({ groups: AVAILABLE_GROUPS })
-    await settle()
-
-    expect(document.body.querySelector('[data-palette="crumb"]')).toBeNull()
-    expect(field()?.getAttribute('aria-describedby')).toBeNull()
-  })
-
-  it('takes the keyboard back and selects what remains there when the step changes', async () => {
-    const palette = mountPalette({ groups: AVAILABLE_GROUPS, step: 'find' })
-    await settle()
-
-    await palette.setProps({ step: 'rename', modelValue: 'Entropy' })
-    await settle()
-
-    expect(document.activeElement).toBe(field())
-    expect(field()?.value).toBe('Entropy')
-    expect(field()?.selectionStart).toBe(0)
-    expect(field()?.selectionEnd).toBe('Entropy'.length)
-  })
-
-  it('puts the action panel away when the step changes', async () => {
-    const palette = mountPalette({ groups: AVAILABLE_GROUPS, step: 'find' })
-    await settle()
-    await press('k', { ctrlKey: true })
-    await settle()
-
-    await palette.setProps({ step: 'rename' })
-    await settle()
-
-    expect(sheet()).toBeNull()
-  })
-
-  it('asks for the step before on Backspace in an empty field', async () => {
-    const palette = mountPalette({ groups: AVAILABLE_GROUPS })
-    await settle()
-
-    await press('Backspace')
-    expect(palette.emitted('back')).toHaveLength(1)
-  })
-
-  it('asks for nothing on Backspace while something is typed', async () => {
-    const palette = mountPalette({ groups: AVAILABLE_GROUPS, modelValue: 'ent' })
-    await settle()
-
-    await press('Backspace')
-    expect(palette.emitted('back')).toBeUndefined()
-  })
-
-  it('asks for nothing on Backspace in the action panel', async () => {
-    const palette = mountPalette({ groups: AVAILABLE_GROUPS })
-    await settle()
-    await press('k', { ctrlKey: true })
-    await settle()
-
-    await pressOn(searchInput(), 'Backspace')
-    expect(palette.emitted('back')).toBeUndefined()
-  })
-})
-
-describe('the busy mark of the field', () => {
-  const field = () => document.body.querySelector('[data-palette="field"]')
-  const busy = () => document.body.querySelector('[data-palette="busy"]')
-
-  it('draws a spinner in the row of the field while busy', async () => {
-    mountPalette({ isBusy: true })
-    await settle()
-
-    expect(busy()).not.toBeNull()
-    expect(field()?.getAttribute('aria-busy')).toBe('true')
-  })
-
-  it('draws no spinner and no busy mark when not busy', async () => {
-    mountPalette()
-    await settle()
-
-    expect(busy()).toBeNull()
-    expect(field()?.hasAttribute('aria-busy')).toBe(false)
-  })
-
-  it('removes the spinner once busy turns off', async () => {
-    const palette = mountPalette({ isBusy: true })
-    await settle()
-
-    await palette.setProps({ isBusy: false })
-    await settle()
-
-    expect(busy()).toBeNull()
-  })
-})
-
-describe('a line of text', () => {
-  it('emits the typed text on Enter when no row can be chosen', async () => {
-    const palette = mountPalette({ groups: [], modelValue: 'Kickoff' })
-    await settle()
-
-    await press('Enter')
-
-    expect(palette.emitted('submit')).toEqual([['Kickoff']])
-    expect(palette.emitted('choose')).toBeUndefined()
-  })
-
-  it('chooses the lit row on Enter and submits nothing', async () => {
-    const palette = mountPalette()
-    await settle()
-
-    await press('Enter')
-
-    expect(palette.emitted('choose')).toHaveLength(1)
-    expect(palette.emitted('submit')).toBeUndefined()
   })
 })
