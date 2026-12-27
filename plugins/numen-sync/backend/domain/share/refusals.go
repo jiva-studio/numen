@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 )
 
 var (
@@ -157,7 +155,8 @@ func GetRotationPendingText(folders []string, limit int) string {
 	first := folders[0]
 	text := formatFirstPending(first, len(folders)-1)
 	if over := utf8.RuneCountInString(text) - limit; over > 0 {
-		return formatFirstPending(healthkey.ShortenName(first, utf8.RuneCountInString(first)-over), len(folders)-1)
+		runes := []rune(first)
+		return formatFirstPending(string(runes[:max(len(runes)-over-1, 0)])+"…", len(folders)-1)
 	}
 	return text
 }
