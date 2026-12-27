@@ -191,6 +191,9 @@ func TestCreateMakesANoteOfTypeLinkWithTheAddress(t *testing.T) {
 	if !strings.HasPrefix(made.Path, "links/") || !strings.HasSuffix(made.Path, ".md") {
 		t.Errorf("the link is filed at %s", made.Path)
 	}
+	if want := "8b233f30df0e01b2cd8818df1b267534cfcd030edb7cfa3cba2e865624d18f36"; made.Key != want {
+		t.Errorf("the files of the link are named %q, want the hash of its address %s", made.Key, want)
+	}
 	content, _ := w.vault.ReadContent(made.Path)
 	if !strings.Contains(content, "type: link\n") || !strings.Contains(content, "url: "+articleAddress+"\n") {
 		t.Errorf("the note holds %q", content)

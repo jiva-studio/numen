@@ -9,6 +9,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/testsupport"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
 )
 
 func TestReadOfAFileThatIsNoLinkNoteFails(t *testing.T) {
@@ -42,6 +45,21 @@ func TestReadReturnsTheErrorOfTheVault(t *testing.T) {
 
 	if _, err := s.Read(t.Context(), made.Path); !errors.Is(err, boom) {
 		t.Errorf("Read = %v, want %v", err, boom)
+	}
+}
+
+func TestCreateWithNoEntropyFailsAndCreatesNoNote(t *testing.T) {
+	space := testsupport.NewSpace("Mills", testPluginID)
+	hosted := NewTestHost(testsupport.NewSpaces(space), testsupport.NewQueue())
+	hosted.Entropy = nil
+	links := NewTestLinks(hosted, func() ports.Fetcher { return &stubFetcher{} }, func() fetch.Settings { return fetch.Settings{} })
+	t.Cleanup(links.Close)
+
+	if made, err := links.Create(t.Context(), "", "links", "https://example.com/a"); err == nil {
+		t.Errorf("Create = %+v, want an error", made)
+	}
+	if paths := space.Vault.ListPaths(); len(paths) != 0 {
+		t.Errorf("the vault has the notes %v, want none", paths)
 	}
 }
 

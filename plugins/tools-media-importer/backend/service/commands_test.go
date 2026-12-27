@@ -66,11 +66,12 @@ func TestTheHandlersDownloadAndDeleteTheMediaAndTheText(t *testing.T) {
 // blockingSites is a site whose texts and copies fail with the errors that are set. With started and gate set, a
 // copy closes started and waits for gate.
 type blockingSites struct {
-	canCopy bool
-	textErr error
-	copyErr error
-	started chan struct{}
-	gate    chan struct{}
+	canCopy  bool
+	textErr  error
+	copyErr  error
+	started  chan struct{}
+	gate     chan struct{}
+	textGate chan struct{}
 }
 
 func (f *blockingSites) CanCopy(string) bool { return f.canCopy }
@@ -84,6 +85,9 @@ func (f *blockingSites) GetMetadata(context.Context, string) (fetch.Metadata, er
 }
 
 func (f *blockingSites) GetText(context.Context, string, fetch.PreferredCaptions) (fetch.Text, error) {
+	if f.textGate != nil {
+		<-f.textGate
+	}
 	return fetch.Text{Producer: "article", Title: "T", Prose: "prose"}, f.textErr
 }
 
@@ -113,6 +117,9 @@ func TestACommandReturnsTheErrorOfItsLink(t *testing.T) {
 		if _, err := s.commands.RunCommand(t.Context(), command.Request{Command: id, Path: "missing.md"}); !errors.Is(err, host.ErrNotExist) {
 			t.Errorf("%s(missing.md) = %v, want ErrNotExist", id, err)
 		}
+		if _, err := s.commands.RunCommand(t.Context(), command.Request{Command: id, Path: "talk.mp4"}); !errors.Is(err, link.ErrNotALink) {
+			t.Errorf("%s(talk.mp4) = %v, want ErrNotALink", id, err)
+		}
 	}
 	if _, err := s.commands.RunCommand(t.Context(), command.Request{Command: "link.downloadMedia", Path: path}); !errors.Is(err, link.ErrNotCopyable) {
 		t.Errorf("%s of an address nothing copies = %v, want ErrNotCopyable", "link.downloadMedia", err)
@@ -122,6 +129,23 @@ func TestACommandReturnsTheErrorOfItsLink(t *testing.T) {
 	if _, err := s.commands.RunCommand(t.Context(), command.Request{Command: "link.deleteMedia", Path: path}); !errors.Is(err, boom) {
 		t.Errorf("%s = %v, want %v", "link.deleteMedia", err, boom)
 	}
+}
+
+func TestCreateTextWhileTheFetchRunsFails(t *testing.T) {
+	sites := &blockingSites{textGate: make(chan struct{})}
+	s := newFixture(t, sites)
+	request := command.Request{Command: commandCreateText, Path: s.runImport(t, "https://a3.example/video-bg").OpenedPath}
+	if _, err := s.commands.RunCommand(t.Context(), request); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := s.commands.RunCommand(t.Context(), request)
+	close(sites.textGate)
+
+	if !errors.Is(err, link.ErrBeingFetched) {
+		t.Errorf("a second %s = %v, want ErrBeingFetched", commandCreateText, err)
+	}
+	s.queue.WaitForEnd(t, "text:Mills:"+request.Path)
 }
 
 func TestDownloadMediaWhileTheDownloadRunsAnswersThatItRuns(t *testing.T) {
