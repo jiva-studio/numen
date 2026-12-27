@@ -63,7 +63,7 @@ func (s *Store) ChangeSearch(id searchrun.ID, change func(*searchrun.Record)) bo
 	return true
 }
 
-// RemoveSearches forgets the searches with the ids.
+// RemoveSearches ignores an id the store does not hold, and leaves the stop channel of a running search open.
 func (s *Store) RemoveSearches(ids []searchrun.ID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
