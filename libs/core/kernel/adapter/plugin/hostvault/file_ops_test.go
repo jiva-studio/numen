@@ -92,8 +92,13 @@ func TestPlaceFileMovesTheFileOutOfTheStoreFolderOfThePlugin(t *testing.T) {
 		t.Error("a refused placement removed the staged file")
 	}
 
-	if _, err := access.Ops.PlaceFile(t.Context(), syncer, "ab.part", "Delta.pdf", domain.HashContent([]byte("the whole file")), nil); err != nil {
+	hash := domain.HashContent([]byte("the whole file"))
+	stat, err := access.Ops.PlaceFile(t.Context(), syncer, "ab.part", "Delta.pdf", hash, nil)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if stat.Path != "Delta.pdf" || stat.Hash != hash || stat.Size != 14 {
+		t.Errorf("the stat was %+v, want the path, the hash and the size of the placed file", stat)
 	}
 	if got, err := os.ReadFile(filepath.Join(v.Path, "Delta.pdf")); err != nil || string(got) != "the whole file" {
 		t.Errorf("the placed file has %q (%v)", got, err)
@@ -113,6 +118,9 @@ func TestTheFileCallsUseTheVaultOfTheSession(t *testing.T) {
 	}
 	if _, err := access.Ops.MoveFile(t.Context(), "Gone.pdf", "B.pdf", nil); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a move of a missing path was %v, want fs.ErrNotExist", err)
+	}
+	if _, err := access.Ops.RemoveFile(t.Context(), "Gone.pdf", nil); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a removal of a missing path was %v, want fs.ErrNotExist", err)
 	}
 	if count, err := access.Ops.RemoveFile(t.Context(), path, &stat); err != nil || count != 1 {
 		t.Errorf("remove returned %d, %v, want one file", count, err)
