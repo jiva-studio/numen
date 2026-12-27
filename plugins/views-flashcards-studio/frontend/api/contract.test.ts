@@ -139,7 +139,6 @@ describe('the client', () => {
   })
 
   it('sends the request fixture of a method and returns its response fixture', async () => {
-    vi.stubGlobal('window', { location: { origin: 'http://numen.invalid' } })
     const { cardsService } = await import('./client')
     const request = fixtures.find((one) => one.name === 'ReadDeck.request')?.value
     const response = fixtures.find((one) => one.name === 'ReadDeck.response')?.value
@@ -157,13 +156,15 @@ describe('the client', () => {
     const answer = await cardsService.readDeck(request as { path: string })
 
     expect(requests).toEqual([
-      { url: 'http://numen.invalid/md.numen.views.flashcards.studio/ReadDeck', body: request },
+      {
+        url: `${window.location.origin}/md.numen.views.flashcards.studio/ReadDeck`,
+        body: request,
+      },
     ])
     expect(answer).toEqual(response)
   })
 
   it('throws the API error of a failed method', async () => {
-    vi.stubGlobal('window', { location: { origin: 'http://numen.invalid' } })
     const { cardsService } = await import('./client')
     const { ApiFailure } = await import('./failure')
     vi.stubGlobal(
