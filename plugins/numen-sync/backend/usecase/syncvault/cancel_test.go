@@ -7,11 +7,8 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault"
 )
 
@@ -30,12 +27,7 @@ func (o blockingOpener) Execute(ctx context.Context, _ domain.VaultID, _ vaultli
 }
 
 func TestSyncVault_PreemptedPassReturnsErrPassCanceled(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, "notes", nil)
-	links := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
-	id := vault.Vault().ID
-	if err := links.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
-		t.Fatal(err)
-	}
+	links, id := newLinkedVault(t, vaultlink.Link{RemoteVaultID: "00"})
 	opener := blockingOpener{started: make(chan struct{}), err: errors.New("stream aborted")}
 	uc := syncvault.NewSyncVault(syncvault.Deps{
 		Locker: links,
@@ -69,12 +61,7 @@ func TestSyncVault_PreemptedPassReturnsErrPassCanceled(t *testing.T) {
 }
 
 func TestSyncVault_ParentContextCancelIsNotMaskedAsErrPassCanceled(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, "notes", nil)
-	links := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
-	id := vault.Vault().ID
-	if err := links.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
-		t.Fatal(err)
-	}
+	links, id := newLinkedVault(t, vaultlink.Link{RemoteVaultID: "00"})
 	opener := blockingOpener{started: make(chan struct{})}
 	uc := syncvault.NewSyncVault(syncvault.Deps{
 		Locker: links,

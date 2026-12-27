@@ -11,11 +11,10 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/fileprovider"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/loops"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/settingswire"
 )
@@ -92,8 +91,7 @@ func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testi
 
 func TestFileProvider_DropDownloadAnswersNotFoundForAFileTheVaultDoesNotSync(t *testing.T) {
 	t.Parallel()
-	vault := hosttest.CreateOnDisk(t, "notes", nil)
-	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(synctest.Host{Root: vault})})
+	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(storetest.NewHost("notes"))})
 	r.session = loops.NewSupervisor(func(ctx context.Context, addresses loops.Addresses) (*Backend, map[string]func(context.Context) error) {
 		backend, _ := r.start(ctx, addresses)
 		return backend, nil
@@ -101,7 +99,7 @@ func TestFileProvider_DropDownloadAnswersNotFoundForAFileTheVaultDoesNotSync(t *
 	t.Cleanup(r.stop)
 	r.configure(map[string]string{settingswire.SettingServer: "https://sync.example.test", settingswire.SettingSignInServer: "https://account.example.test"})
 
-	err := fileProvider{runtime: r}.DropDownload(t.Context(), string(vault.Vault().ID), "Books/Guide.pdf")
+	err := fileProvider{runtime: r}.DropDownload(t.Context(), "notes", "Books/Guide.pdf")
 
 	drop, ok := errors.AsType[*fileprovider.DropError](err)
 	if !ok || drop.Code != fileprovider.CodeNotFound {
