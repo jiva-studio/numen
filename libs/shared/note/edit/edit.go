@@ -105,39 +105,30 @@ func (e Edit) applyChange(
 	}
 	defer release()
 
-	// The file stat is read before the file bytes, matching the order in which a read
-	// returns them.
-	on, looked := e.statNote(ctx, files, path)
-	raw, err := e.readNote(ctx, files, path, looked)
+	rule := e.getChangeRule()
+	note, err := e.findNote(ctx, files, path, rule)
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	if looked == nil {
-		on.Hash = domain.HashContent(raw)
-	}
-	against, err := e.getExpectedStat(path, on, looked)
+	against, err := rule.getExpectedStat(note)
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	doc, err := markdown.Open(raw)
+	doc, err := markdown.Open(note.content)
 	if err != nil {
 		return domain.FileStat{}, fmt.Errorf("%s: %w", path, err)
 	}
-
-	was := markdown.Normalize(doc.Body())
-	isStale := looked == nil && e.isStale(on, was)
-	if isStale && e.KeepOther == nil {
-		return domain.FileStat{}, fmt.Errorf("write %s: %w", path, ErrStale)
+	note.prose = markdown.Normalize(doc.Body())
+	if err := rule.checkChange(note); err != nil {
+		return domain.FileStat{}, err
 	}
 
 	content, err := e.changeDocument(path, doc, change)
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	if isStale && !isSameProse(was, markdown.Normalize(doc.Body())) {
-		if err := e.KeepOther(ctx, raw); err != nil {
-			return domain.FileStat{}, err
-		}
+	if err := rule.keepVersion(ctx, note, markdown.Normalize(doc.Body())); err != nil {
+		return domain.FileStat{}, err
 	}
 	return files.Write(ctx, path, content, against)
 }
@@ -159,53 +150,25 @@ func (e Edit) changeDocument(path string, doc *markdown.Document, change func(*m
 	return content, nil
 }
 
-func (e Edit) isStale(on domain.FileStat, prose string) bool {
-	if e.KeepOther == nil {
-		return e.Baseline.isStale(on, prose)
+func (e Edit) findNote(ctx context.Context, files Reader, path string, rule changeRule) (foundNote, error) {
+	note := foundNote{path: path}
+	// The file stat is read before the file bytes, matching the order in which a read
+	// returns them.
+	if rule.needsStat() {
+		note.stat, note.statErr = files.StatFile(ctx, path)
 	}
-	return e.Baseline == nil || e.Baseline.isStale(on, prose) && !isSameProse(prose, e.Baseline.Prose)
-}
-
-func (e Edit) statNote(ctx context.Context, files Reader, path string) (domain.FileStat, error) {
-	if e.Baseline != nil || e.KeepOther != nil || (e.FileStat.IsZero() && !e.ShouldOverwrite) {
-		return files.StatFile(ctx, path)
+	content, err := files.Read(ctx, path)
+	if rule.isReadStale(note.statErr, err) {
+		return foundNote{}, fmt.Errorf("read %s: %w", path, ErrStale)
 	}
-	return domain.FileStat{}, nil
-}
-
-func (e Edit) readNote(ctx context.Context, files Reader, path string, looked error) ([]byte, error) {
-	raw, err := files.Read(ctx, path)
-	isMissing := errors.Is(err, fs.ErrNotExist)
-	switch {
-	case e.KeepOther != nil && (isMissing && looked == nil || err == nil && errors.Is(looked, fs.ErrNotExist)):
-		return nil, fmt.Errorf("read %s: %w", path, ErrStale)
-	case err == nil:
-		return raw, nil
-	case e.ShouldOverwrite && isMissing:
-		return nil, nil
-	default:
-		return nil, fmt.Errorf("read %s: %w", path, MapMissingNote(err))
+	if err != nil && (!e.ShouldOverwrite || !errors.Is(err, fs.ErrNotExist)) {
+		return foundNote{}, fmt.Errorf("read %s: %w", path, MapMissingNote(err))
 	}
-}
-
-func (e Edit) getExpectedStat(path string, on domain.FileStat, looked error) (domain.FileStat, error) {
-	isMissing := errors.Is(looked, fs.ErrNotExist)
-	switch {
-	case e.KeepOther != nil && isMissing && e.Baseline == nil:
-		return domain.FileStat{}, nil
-	case e.KeepOther != nil:
-	case e.Baseline != nil && isMissing:
-		return domain.FileStat{}, fmt.Errorf("write %s: %w", path, ErrStale)
-	case e.Baseline == nil && (!e.FileStat.IsZero() || e.ShouldOverwrite):
-		return e.FileStat, nil
+	note.content = content
+	if note.statErr == nil {
+		note.stat.Hash = domain.HashContent(content)
 	}
-	if looked != nil {
-		return domain.FileStat{}, fmt.Errorf("look at %s: %w", path, MapMissingNote(looked))
-	}
-	if on.Kind != "" && on.Kind != domain.KindNote {
-		return domain.FileStat{}, fmt.Errorf("look at %s: %w", path, ErrNotANote)
-	}
-	return on, nil
+	return note, nil
 }
 
 func (e Edit) addIdentifier(doc *markdown.Document) error {
