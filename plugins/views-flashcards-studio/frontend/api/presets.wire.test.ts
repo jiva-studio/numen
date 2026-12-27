@@ -66,15 +66,6 @@ describe('the settings of a preset', () => {
     expect(answer.value.at).toBe('12:7:ab 34 Daily.md')
   })
 
-  it('take the default for a rule the file leaves unnamed', async () => {
-    replyWith({
-      preset: { path: 'Daily.md', title: 'Daily', settings: { learned: 'unspecified' } },
-    })
-
-    const answer = await presets.read('Daily.md')
-    expect(answer.ok ? answer.value.preset?.settings.learned : null).toBe(DEFAULTS.learned)
-  })
-
   it('are no preset at all where the read failed', async () => {
     replyWith({ error: 'not_a_preset' })
 

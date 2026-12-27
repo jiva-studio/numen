@@ -1,38 +1,55 @@
 /**
  * How the phone makes a new identity: the core makes the 12 recovery words, and the identity is created from them once.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
+import { createLostConnection } from '@numen/core-client/testing'
 import { createIdentityApi } from '@/entities/identity'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
-import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
+import {
+  NEW_IDENTITY,
+  RECOVERY_WORDS,
+  createScriptedIdentityRpc,
+  createWireIdentity,
+  type IdentityAnswer,
+} from '@/shared/testing/identityWire'
 import { useIdentityCreate } from './useIdentityCreate'
 
 const TITLE = 'Identity not created'
+const CREATED = { ...NEW_IDENTITY, isBackedUp: false }
 
-function createIdentity(options: Parameters<typeof createIdentityCore>[0] = {}) {
-  const core = createIdentityCore(options)
+function openCreate() {
+  const generateRecoveryWords = vi.fn<IdentityAnswer<'generateRecoveryWords'>>(() => ({
+    words: [...RECOVERY_WORDS],
+  }))
+  const createIdentity = vi.fn<IdentityAnswer<'createIdentity'>>(() => ({
+    identity: createWireIdentity({ isBackedUp: false }),
+  }))
   const failures: ActionFailure[] = []
-  const create = useIdentityCreate(createIdentityApi(core.rpc), (failure) => failures.push(failure))
-  return { core, create, failures }
+  const create = useIdentityCreate(
+    createIdentityApi(createScriptedIdentityRpc({ generateRecoveryWords, createIdentity })),
+    (failure) => failures.push(failure),
+  )
+  return { generateRecoveryWords, createIdentity, create, failures }
 }
 
 describe('useIdentityCreate', () => {
   it('holds no words before the words are made', () => {
-    const { create } = createIdentity()
+    const { create } = openCreate()
 
     expect(create.words.value).toStrictEqual([])
     expect(create.isBusy.value).toBe(false)
   })
 
   it('creates nothing before the words are made', async () => {
-    const { core, create } = createIdentity()
+    const { createIdentity, create } = openCreate()
 
     expect(await create.finish()).toBeUndefined()
-    expect(core.calls.createIdentity).toBe(0)
+    expect(createIdentity).not.toHaveBeenCalled()
   })
 
   it('makes the 12 recovery words', async () => {
-    const { create, failures } = createIdentity()
+    const { create, failures } = openCreate()
 
     expect(await create.start()).toBe(true)
 
@@ -41,7 +58,10 @@ describe('useIdentityCreate', () => {
   })
 
   it('says why the words were not made, and makes them on the next try', async () => {
-    const { create, failures } = createIdentity({ failingCalls: { generateRecoveryWords: 1 } })
+    const { generateRecoveryWords, create, failures } = openCreate()
+    generateRecoveryWords.mockImplementationOnce(() => {
+      throw createLostConnection('the core stopped')
+    })
 
     expect(await create.start()).toBe(false)
     expect(create.words.value).toStrictEqual([])
@@ -53,20 +73,20 @@ describe('useIdentityCreate', () => {
   })
 
   it('creates the identity of the words once and gives it again on every later call', async () => {
-    const { core, create } = createIdentity()
+    const { createIdentity, create } = openCreate()
     await create.start()
 
     const created = await create.finish()
 
-    expect(created).toBeDefined()
-    expect(core.sent.created).toStrictEqual([[...RECOVERY_WORDS]])
+    expect(created).toStrictEqual(CREATED)
+    expect(createIdentity.mock.calls.map(([sent]) => sent.words)).toStrictEqual([[...RECOVERY_WORDS]])
     expect(create.isBusy.value).toBe(false)
     expect(await create.finish()).toBe(created)
-    expect(core.calls.createIdentity).toBe(1)
+    expect(createIdentity).toHaveBeenCalledTimes(1)
   })
 
   it('is busy while the identity is created and creates it once for two taps', async () => {
-    const { core, create } = createIdentity()
+    const { createIdentity, create } = openCreate()
     await create.start()
 
     const first = create.finish()
@@ -74,13 +94,14 @@ describe('useIdentityCreate', () => {
     const second = create.finish()
 
     expect(await second).toBeUndefined()
-    expect(await first).toBeDefined()
-    expect(core.calls.createIdentity).toBe(1)
+    expect(await first).toStrictEqual(CREATED)
+    expect(createIdentity).toHaveBeenCalledTimes(1)
     expect(create.isBusy.value).toBe(false)
   })
 
   it('says why the identity was not created, keeps the words, and creates it on the next try', async () => {
-    const { core, create, failures } = createIdentity({ failingCalls: { createIdentity: 1 } })
+    const { createIdentity, create, failures } = openCreate()
+    createIdentity.mockReturnValueOnce({ error: WIRE_ERROR_CODE.KEY_STORE_FAILED })
     await create.start()
 
     expect(await create.finish()).toBeUndefined()
@@ -90,29 +111,28 @@ describe('useIdentityCreate', () => {
     expect(create.words.value).toStrictEqual(RECOVERY_WORDS)
     expect(create.isBusy.value).toBe(false)
 
-    expect(await create.finish()).toBeDefined()
-    expect(core.calls.createIdentity).toBe(2)
+    expect(await create.finish()).toStrictEqual(CREATED)
+    expect(createIdentity).toHaveBeenCalledTimes(2)
   })
 
   it('forgets the words on clear', async () => {
-    const { create } = createIdentity({ failingCalls: { createIdentity: 1 } })
+    const { create } = openCreate()
     await create.start()
-    await create.finish()
 
     create.clear()
 
     expect(create.words.value).toStrictEqual([])
   })
 
-  it('creates another identity after clear', async () => {
-    const { core, create } = createIdentity()
+  it('asks the core for another identity after clear', async () => {
+    const { createIdentity, create } = openCreate()
     await create.start()
     await create.finish()
 
     create.clear()
     await create.start()
+    await create.finish()
 
-    expect(await create.finish()).toBeDefined()
-    expect(core.calls.createIdentity).toBe(2)
+    expect(createIdentity).toHaveBeenCalledTimes(2)
   })
 })

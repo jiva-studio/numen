@@ -164,12 +164,18 @@ describe('writing a card model', () => {
       asValue({ cardModel: cardModel(), at: '12:7:ab 34 Word.md' }),
     )
     cards.writeCardModel.mockResolvedValue(asFailure('unreadable'))
-    const { wire, state } = createWire(cards)
+    cards.renameField.mockResolvedValue(asFailure('unreadable'))
+    const { wire } = createWire(cards)
 
     await wire.read('Word.md')
     await wire.write('Word.md', '')
+    await wire.renameField('Word.md', { from: 'Front', to: 'Template' }, vi.fn())
 
-    expect(state.getErrorMessage('Word.md', 'unreadable')).toBe(words.notSaved)
+    expect(cards.renameField).toHaveBeenCalledWith(
+      'Word.md',
+      { from: 'Front', to: 'Template' },
+      '12:7:ab 34 Word.md',
+    )
   })
 })
 
@@ -204,6 +210,16 @@ describe('what is shown for a fault', () => {
     await wire.read('Notes.md')
 
     expect(state.getErrorMessage('Notes.md', 'notFound')).toBe(words.notRead)
+  })
+
+  it('says the file was not saved where the write failed for anything else', async () => {
+    const cards = vault()
+    cards.writeCardModel.mockResolvedValue(asFailure('unreadable'))
+    const { wire, state } = createWire(cards)
+
+    await wire.write('Word.md', '')
+
+    expect(state.getErrorMessage('Word.md', 'unreadable')).toBe(words.notSaved)
   })
 
   it('says the note is no card model where the write failed for that', async () => {

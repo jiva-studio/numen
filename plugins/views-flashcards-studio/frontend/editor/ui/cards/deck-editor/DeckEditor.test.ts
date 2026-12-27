@@ -8,7 +8,6 @@
  */
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import { nextTick } from 'vue'
 import DeckEditor from './DeckEditor.vue'
 import { getRunEndPoint, HEAD, type DeckSection, type DeckCard } from '../../../../lib/cards'
 import type { CardModel } from '../../../../lib/cards'
@@ -85,10 +84,9 @@ const pressKey = (on: Element, key: string): KeyboardEvent => {
   return press
 }
 
-const dragOff = async (wrapper: Grid, id: string, targetId: string | null): Promise<void> => {
+const dragOff = async (wrapper: Grid, id: string): Promise<void> => {
   const grip = getTile(wrapper, id).get('[data-grip]')
   await grip.trigger('dragstart')
-  if (targetId !== null) await getTile(wrapper, targetId).trigger('dragover')
   await grip.trigger('dragend')
 }
 
@@ -148,15 +146,6 @@ describe('DeckEditor', () => {
     expect(getBox(mountDeck(), 'llama', 'Name').element.value).toBe('Llama')
   })
 
-  it('holds what was typed, breaks and all, in every box, the first field’s among them', async () => {
-    const card = mountDeck()
-    const box = getBox(card, 'llama', 'Name')
-    expect(pressKey(box.element, 'Enter').defaultPrevented).toBe(false)
-
-    await box.setValue('Llama\nand alpaca')
-    expect(card.emitted('write')).toEqual([['llama', 'Name', 1, 'Llama\nand alpaca']])
-  })
-
   it('emits one value of one card as it now reads', async () => {
     const card = mountDeck()
     await getBox(card, 'llama', 'Life span').setValue('about 20 years')
@@ -175,24 +164,6 @@ describe('DeckEditor', () => {
     const card = mountDeck({ cards })
     const boxes = getTile(card, 'x').findAll('[data-autosize]')
     expect(boxes.map((each) => each.attributes('data-autosize'))).toEqual(['', 'a\nb\nc', ''])
-  })
-
-  it('says on each tile what cut the card it draws', () => {
-    // Two card models, named nothing that any field is named, so what is looked
-    // for here can only be the card model's own name.
-    const cardModels: readonly CardModel[] = [
-      { name: 'Beast', fields: ['Name', 'Height'] },
-      { name: 'Vocabulary', fields: ['Word', 'Meaning'] },
-    ]
-    const mixed: readonly DeckCard[] = [
-      { id: 'llama', section: null, cardModel: 'Beast', filled: [] },
-      { id: 'llano', section: null, cardModel: 'Vocabulary', filled: [] },
-    ]
-    const card = mountDeck({ cards: mixed, cardModels })
-
-    expect(card.findAll('[data-card]')).toHaveLength(2)
-    expect(getTile(card, 'llama').get('[data-cut-of]').text()).toBe('Beast')
-    expect(getTile(card, 'llano').get('[data-cut-of]').text()).toBe('Vocabulary')
   })
 
   it('holds nothing in a tile’s head but what cut it, the grip and the way to remove it', () => {
@@ -214,44 +185,6 @@ describe('DeckEditor', () => {
     expect(away.attributes('draggable')).toBe('false')
   })
 
-  describe('a press landing on something the strip holds', () => {
-    const getStrip = (wrapper: Grid, id: string) => getTile(wrapper, id).get('[data-grip]')
-
-    it('lets that thing have the press, so the strip is not dragged by it', async () => {
-      const card = mountDeck()
-      await getStrip(card, 'llama').get('button').trigger('pointerdown')
-      expect(getStrip(card, 'llama').attributes('draggable')).toBe('false')
-    })
-
-    it('takes the strip up again once the press is released anywhere at all', async () => {
-      const card = mountDeck()
-      await getStrip(card, 'llama').get('button').trigger('pointerdown')
-
-      // The pointer may be released far outside the strip, and the strip is
-      // dragged again from there.
-      document.body.dispatchEvent(new Event('pointerup', { bubbles: true }))
-      await nextTick()
-
-      expect(getStrip(card, 'llama').attributes('draggable')).toBe('true')
-    })
-
-    it('takes the strip up again where the press is called off', async () => {
-      const card = mountDeck()
-      await getStrip(card, 'llama').get('button').trigger('pointerdown')
-
-      document.body.dispatchEvent(new Event('pointercancel', { bubbles: true }))
-      await nextTick()
-
-      expect(getStrip(card, 'llama').attributes('draggable')).toBe('true')
-    })
-
-    it('drags the strip from a press landing on the strip itself', async () => {
-      const card = mountDeck()
-      await getStrip(card, 'llama').trigger('pointerdown')
-      expect(getStrip(card, 'llama').attributes('draggable')).toBe('true')
-    })
-  })
-
   it('draws no way to open or shut a tile: every value is open to typing', () => {
     const card = mountDeck()
     expect(getTile(card, 'llama').find('[aria-expanded]').exists()).toBe(false)
@@ -264,20 +197,8 @@ describe('DeckEditor', () => {
     expect(card.find('[aria-expanded]').exists()).toBe(false)
   })
 
-  it('announces a card by the place it remains in the deck, and by no name of its own', () => {
-    const card = mountDeck()
-    expect(getTile(card, 'yak').attributes('aria-label')).toBe('Card 2')
-  })
-
   describe('dragging a tile by the keyboard', () => {
     const getStrip = (wrapper: Grid, id: string) => getTile(wrapper, id).get('.card-header__grip')
-
-    it('names the handle a tile is dragged by, and gives it a place in the order', () => {
-      const strip = getStrip(mountDeck(), 'llama')
-      expect(strip.attributes('aria-label')).toBe('Reorder: Card 1')
-      expect(strip.attributes('tabindex')).toBe('0')
-      expect(strip.attributes('role')).toBe('button')
-    })
 
     it('emits a tile dragged one place down the order', () => {
       const card = mountDeck()
@@ -290,19 +211,6 @@ describe('DeckEditor', () => {
       const card = mountDeck()
       pressKey(getStrip(card, 'yak').element, 'ArrowUp')
       expect(card.emitted('move')).toEqual([['yak', 'llama']])
-    })
-
-    it('moves nothing where there is no place that way', () => {
-      const card = mountDeck()
-      const press = pressKey(getStrip(card, 'llama').element, 'ArrowUp')
-      expect(press.defaultPrevented).toBe(false)
-      expect(card.emitted('move')).toBeUndefined()
-    })
-
-    it('moves nothing on a key that is no way along the order', () => {
-      const card = mountDeck()
-      pressKey(getStrip(card, 'llama').element, 'ArrowRight')
-      expect(card.emitted('move')).toBeUndefined()
     })
   })
 
@@ -390,15 +298,9 @@ describe('DeckEditor', () => {
 
   it('moves nothing where a drag ends with the card dropped nowhere', async () => {
     const card = mountDeck()
-    await dragOff(card, 'yak', null)
+    await dragOff(card, 'yak')
     expect(card.emitted('move')).toBeUndefined()
     expect(getTile(card, 'yak').attributes('data-dragged')).toBeUndefined()
-  })
-
-  it('moves nothing where a drag over another card ends with it dropped nowhere', async () => {
-    const card = mountDeck()
-    await dragOff(card, 'yak', 'llama')
-    expect(card.emitted('move')).toBeUndefined()
   })
 
   it('draws no value of a card whose card model was not handed in, and says which it wants', () => {

@@ -52,13 +52,17 @@ describe('the strip itself', () => {
 })
 
 describe('a press on something the strip holds', () => {
-  const INSIDE = '<input class="inside" /><span class="plain">said</span>'
+  const INSIDE =
+    '<input class="inside" /><button class="remove">Remove</button><span class="plain">said</span>'
 
-  it('lets a box to type in have the press, and not carrying the strip', async () => {
+  it.each([
+    ['a box to type in', '.inside'],
+    ['a button', '.remove'],
+  ])('lets %s have the press, and not carrying the strip', async (_name, selector) => {
     mountedHeader = mountHeader({ default: INSIDE })
     expect(header(mountedHeader).attributes('draggable')).toBe('true')
 
-    await pressOn(mountedHeader, '.inside')
+    await pressOn(mountedHeader, selector)
     expect(header(mountedHeader).attributes('draggable')).toBe('false')
   })
 

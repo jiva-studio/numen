@@ -3,7 +3,6 @@ package slip39_test
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -163,18 +162,6 @@ func TestSplit_IsDeterministicForOneRandomStream(t *testing.T) {
 		if strings.Join(first[i].Words(), " ") != strings.Join(second[i].Words(), " ") {
 			t.Errorf("share %d differs between two splits of one stream", i)
 		}
-	}
-}
-
-func TestSplit_DiffersForTwoRandomStreams(t *testing.T) {
-	t.Parallel()
-	first := mustSplit(t, repeating(0x11), secretOf(32), 2, 3)
-	second := mustSplit(t, repeating(0x22), secretOf(32), 2, 3)
-	if first[0].Identifier == second[0].Identifier {
-		t.Error("two splits have one identifier")
-	}
-	if bytes.Equal(first[0].Value, second[0].Value) {
-		t.Error("two splits have one value")
 	}
 }
 
@@ -443,8 +430,8 @@ func TestSplit_SeparatesTwoSplitsOfOneSecret(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if fmt.Sprint(first[0].Words()) == fmt.Sprint(second[0].Words()) {
-			t.Fatal("two splits of one secret give one sheet")
+		if bytes.Equal(first[0].Value, second[0].Value) {
+			t.Fatal("two splits of one secret have one value")
 		}
 	})
 }

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick, reactive } from 'vue'
 
 import type { Curve, Point } from '../../../lib/presets'
+import { createLinePath } from '../../lib/plot'
 import { WORDS as words } from '../../lib/words'
 import { useCurveSlider, type CurveSliderProps } from './useCurveSlider'
 
@@ -76,6 +77,14 @@ describe('the scale the picture is drawn to', () => {
     })
     await nextTick()
     expect(state.plot.knob.value?.y).toBe(95)
+  })
+})
+
+describe('the line of the picture', () => {
+  it('goes through the position of every place', () => {
+    const { state } = slider()
+    expect(state.plot.positions.value).toHaveLength(4)
+    expect(state.plot.line.value).toBe(createLinePath(state.plot.positions.value))
   })
 })
 
@@ -159,6 +168,14 @@ describe('the keys that walk the knob', () => {
     state.interactions.onKeyDown(right)
     expect(right.preventDefault).toHaveBeenCalled()
     expect(emitted).toStrictEqual([['move', 3]])
+  })
+
+  it('leave a key that walks nothing to the window', () => {
+    const { state, emitted } = slider()
+    const other = key('k')
+    state.interactions.onKeyDown(other)
+    expect(other.preventDefault).not.toHaveBeenCalled()
+    expect(emitted).toStrictEqual([])
   })
 
   it('write once a walking key is release, and not for a key that walks nothing', () => {

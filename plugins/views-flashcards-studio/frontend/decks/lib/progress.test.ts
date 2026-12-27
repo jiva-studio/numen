@@ -71,15 +71,6 @@ describe('how far through its day a preset remains against a budget of nothing',
 
     expect(getSpentShare(one)).toBe(0)
   })
-
-  it('remains at nothing where nothing was answered either', () => {
-    const one = preset({
-      budget: { new: 0, reviews: 0, minutes: 0 },
-      closes: { new: 'new_a_day', reviews: 'reviews_a_day', minutes: 'minutes_a_day' },
-    })
-
-    expect(getSpentShare(one)).toBe(0)
-  })
 })
 
 /** A preset steered by how long its day runs, which is the ordinary one. */

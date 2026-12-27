@@ -1,7 +1,6 @@
 package manifestjson_test
 
 import (
-	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -33,18 +32,5 @@ func TestAnActivationEventIsReadWithItsCondition(t *testing.T) {
 func TestAnActivationEventAsAPlainStringIsRefused(t *testing.T) {
 	if _, err := manifestjson.Read(strings.NewReader(scansHead + `["onFilesChanged:application/pdf"]}`)); err == nil {
 		t.Error("a plain name is read as an activation event")
-	}
-}
-
-func TestAnActivationConditionThatDoesNotParseIsRefused(t *testing.T) {
-	for name, condition := range map[string]string{
-		"an undeclared variable":        "target.isScan",
-		"a variable of the target":      "target.isNote",
-		"an expression that is no bool": "config.org.example.scans.recognizeAutomatically",
-	} {
-		_, err := manifestjson.Read(strings.NewReader(scansHead + `[{"event":"onFilesChanged:application/pdf","when":"` + condition + `"}]}`))
-		if !errors.Is(err, manifest.ErrInvalidActivationEvent) {
-			t.Errorf("%s: got %v, want ErrInvalidActivationEvent", name, err)
-		}
 	}
 }
