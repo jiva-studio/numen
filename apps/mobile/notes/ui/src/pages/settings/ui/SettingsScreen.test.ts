@@ -81,7 +81,6 @@ async function writeCheckedWords(screen: VueWrapper, words: readonly string[]): 
 
 const NOT_BACKED_UP = { identity: createWireIdentity({ isBackedUp: false }) }
 
-/** The answers of the core to a phone that makes an identity and backs it up. */
 function scriptCreate() {
   const getIdentity = vi.fn<IdentityAnswer<'getIdentity'>>(() => ({}))
   const createIdentity = vi.fn<IdentityAnswer<'createIdentity'>>(() => {
@@ -95,7 +94,6 @@ function scriptCreate() {
   return { getIdentity, createIdentity, confirmRecoveryWords }
 }
 
-/** The answers of the core to a phone that starts as `before` and restores the identity of the computer. */
 function scriptRestore(before: ReturnType<IdentityAnswer<'getIdentity'>>) {
   const getIdentity = vi.fn<IdentityAnswer<'getIdentity'>>(() => before)
   const startRestore = vi.fn<IdentityAnswer<'startRestore'>>(() => {
