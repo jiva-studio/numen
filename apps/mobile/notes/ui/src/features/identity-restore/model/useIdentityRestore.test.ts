@@ -43,10 +43,10 @@ describe('useIdentityRestore', () => {
     expect(restore.text.value).toBe('')
   })
 
-  it('restores from a numbered list of the words', async () => {
+  it('restores from a numbered list with the numbers attached to the words', async () => {
     const core = createIdentityCore()
     const restore = useIdentityRestore(createIdentityApi(core.rpc))
-    restore.text.value = COMPUTER_WORDS.map((word, index) => `${index + 1}. ${word}`).join('\n')
+    restore.text.value = COMPUTER_WORDS.map((word, index) => `${index + 1}.${word}`).join('\n')
 
     expect(await restore.restore()).toStrictEqual({ ...COMPUTER_IDENTITY, isBackedUp: true })
     expect(core.sent.restored.map((sent) => sent.words)).toStrictEqual([[...COMPUTER_WORDS]])

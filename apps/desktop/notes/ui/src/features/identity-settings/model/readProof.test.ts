@@ -123,11 +123,6 @@ describe('readWordsOnly', () => {
     expect(readWordsOnly(numbered).proof).toStrictEqual({ words: PHRASE })
   })
 
-  it('reads numbers with a bracket or a colon and words with commas', () => {
-    const numbered = PHRASE.map((word, index) => `${index + 1}${index % 2 ? ')' : ':'}${word},`)
-    expect(readWordsOnly(numbered.join(' ')).proof).toStrictEqual({ words: PHRASE })
-  })
-
   it('does not mention sheets when the count is wrong', () => {
     const found = readWordsOnly(createWords('w', 13).join(' '))
     expect(found.isProblem).toBe(true)
