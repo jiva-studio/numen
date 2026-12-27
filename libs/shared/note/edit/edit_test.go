@@ -80,6 +80,13 @@ func (f *files) Write(_ context.Context, path string, content []byte, stat domai
 	return f.put(path, string(content)), nil
 }
 
+func (f *files) Create(_ context.Context, path string, content []byte) (domain.FileStat, error) {
+	if _, there := f.content[path]; there {
+		return domain.FileStat{}, edit.ErrStale
+	}
+	return f.put(path, string(content)), nil
+}
+
 func (f *files) Lock(context.Context) (func(), error) {
 	if f.lockErr != nil {
 		return nil, f.lockErr

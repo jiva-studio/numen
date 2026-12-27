@@ -8,7 +8,7 @@ import (
 
 func TestSearch_RoundTripsAndResetsToDefaults(t *testing.T) {
 	t.Parallel()
-	s := DefaultSearch()
+	s := NewAppDeclaration().createSearch()
 	s.Reranking = []any{map[string]any{"connection": "c1"}}
 	s.Numbers["defaultLimit"] = 25
 	s.Numbers["maxLimit"] = 100
@@ -36,13 +36,13 @@ func TestSearch_RoundTripsAndResetsToDefaults(t *testing.T) {
 	}
 
 	// reset clears reranking and restores numeric default.
-	decoded.reset(keyReranking)
+	decoded.reset(keyReranking, 0)
 	if decoded.Reranking != nil {
 		t.Fatalf("reset reranking should nil slice, got %v", decoded.Reranking)
 	}
-	decoded.reset("search.defaultLimit")
-	if decoded.Numbers["defaultLimit"] != DefaultSearch().Numbers["defaultLimit"] {
-		t.Fatalf("reset defaultLimit = %v, want %v", decoded.Numbers["defaultLimit"], DefaultSearch().Numbers["defaultLimit"])
+	decoded.reset("search.defaultLimit", NewAppDeclaration().getNumber("search.defaultLimit"))
+	if decoded.Numbers["defaultLimit"] != NewAppDeclaration().createSearch().Numbers["defaultLimit"] {
+		t.Fatalf("reset defaultLimit = %v, want %v", decoded.Numbers["defaultLimit"], NewAppDeclaration().createSearch().Numbers["defaultLimit"])
 	}
 
 	// Invalid JSON fails UnmarshalJSON.

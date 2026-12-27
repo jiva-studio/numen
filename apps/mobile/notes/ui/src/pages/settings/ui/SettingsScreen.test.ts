@@ -590,6 +590,26 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     expect(screen.get('[data-vault-name="Recipes"]').text()).toContain('Needs attention')
   })
 
+  it('shows a copy of a synced vault as a vault only on the phone, and does not offer to remove it', async () => {
+    const { screen, plugin } = await openSync()
+
+    ;(await waitForStream(plugin)).send(
+      createStatusChange({
+        vaults: [
+          createWireVault({ id: PHONE_VAULT_ID, state: 'connected' }),
+          createWireVault({ id: RECIPES_ID, state: 'copy' }),
+        ],
+      }),
+    )
+    await flushPromises()
+    const recipes = screen.get('[data-vault-name="Recipes"]')
+    await recipes.trigger('click')
+    await flushPromises()
+
+    expect(recipes.text()).toContain('Only on this phone')
+    expect(document.body.textContent).not.toContain('Remove from this phone')
+  })
+
   it('turns sync on for a vault of the phone after the sheet confirms it', async () => {
     const { screen, plugin } = await openSync()
 

@@ -37,19 +37,23 @@ func TestWriteSettingsWritesTheFileThenRefreshesTheEvents(t *testing.T) {
 func TestWriteSettingsRefusesWhatCannotBeReadBack(t *testing.T) {
 	reason := errors.New("not a boolean")
 	cases := map[string]struct {
-		entry settingsdomain.Setting
-		host  settings.PluginSettings
+		entries []settingsdomain.Setting
+		host    settings.PluginSettings
 	}{
-		"undeclared":     {settingsdomain.Setting{Path: []string{"app", "nothing"}, JSON: `1`}, nil},
-		"not JSON":       {settingsdomain.Setting{Path: []string{"app", "appearance", "theme"}, JSON: `{`}, nil},
-		"plugin refuses": {settingsdomain.Setting{Path: []string{"org.example.scans", "isAutomatic"}, JSON: `"yes"`}, &pluginHost{reason: reason}},
+		"undeclared": {[]settingsdomain.Setting{{Path: []string{"app", "nothing"}, JSON: `1`}}, nil},
+		"not JSON":   {[]settingsdomain.Setting{{Path: []string{"app", "appearance", "theme"}, JSON: `{`}}, nil},
+		"one of two": {[]settingsdomain.Setting{
+			{Path: []string{"app", "appearance", "theme"}, JSON: `"preset:night"`},
+			{Path: []string{"app", "nothing"}, JSON: `1`},
+		}, nil},
+		"plugin refuses": {[]settingsdomain.Setting{{Path: []string{"org.example.scans", "isAutomatic"}, JSON: `"yes"`}}, &pluginHost{reason: reason}},
 	}
 	for name, one := range cases {
 		t.Run(name, func(t *testing.T) {
 			var events []string
 			file := &memoryFile{events: &events}
 
-			err := newWriter(file, one.host, &events).Execute([]settingsdomain.Setting{one.entry})
+			err := newWriter(file, one.host, &events).Execute(one.entries)
 
 			if !errors.Is(err, settingsdomain.ErrNotASetting) {
 				t.Errorf("err = %v, want ErrNotASetting", err)

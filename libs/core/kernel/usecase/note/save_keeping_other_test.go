@@ -91,6 +91,9 @@ func (w changingWriter) Create(ctx context.Context, path string, content []byte)
 	if w.outside.createErr != nil {
 		return w.outside.createErr
 	}
+	if path == listPath && w.outside.beforeWrite != nil {
+		w.outside.beforeWrite()
+	}
 	return w.NoteWriter.Create(ctx, path, content)
 }
 
@@ -317,6 +320,46 @@ func TestSaveKeepingOther_KeepsANoteCreatedDuringTheSave(t *testing.T) {
 	}
 
 	c.checkFiles(t, map[string]string{listPath: "milk, eggs\n", copyPath: "oat milk\n"})
+}
+
+func TestSaveKeepingOther_KeepsANoteCreatedRightBeforeTheWrite(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, nil)
+	isCreated := false
+	writers := &changingWriters{VaultWriters: newWriters(), beforeWrite: func() {
+		if !isCreated {
+			isCreated = true
+			c.writeElsewhere(t, listPath, "oat milk\n")
+		}
+	}}
+
+	saved, err := c.newWriteWith(vaultreader.Readers{}, writers).SaveKeepingOther(
+		t.Context(), c.vault, listPath, "milk, eggs", nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	c.checkFiles(t, map[string]string{listPath: "milk, eggs\n", copyPath: "oat milk\n"})
+	if saved.Hash != domain.HashContent([]byte("milk, eggs\n")) {
+		t.Errorf("the save returned %+v, want the state of the note", saved.FileStat)
+	}
+}
+
+func TestSaveKeepingOther_ReturnsTheStateOfANoteItCreates(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, nil)
+
+	saved, err := c.newWrite().SaveKeepingOther(t.Context(), c.vault, listPath, "milk", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	content := []byte("milk\n")
+	c.checkFiles(t, map[string]string{listPath: string(content)})
+	if saved.Path != listPath || saved.Size != int64(len(content)) || saved.Hash != domain.HashContent(content) {
+		t.Errorf("the save returned %+v, want the state of the note", saved.FileStat)
+	}
 }
 
 func TestSaveKeepingOther_StopsOnANoteThatChangesAtEveryAttempt(t *testing.T) {

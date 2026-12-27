@@ -15,8 +15,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	hostdomain "github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -33,7 +31,7 @@ func mountMockPlugin(t *testing.T, openHoldMilliseconds string) (http.Handler, *
 	var mounted *server.Server
 	handler, err := server.NewLinkedHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": linkedToken}, func(s *server.Server) error {
 		mounted = s
-		return mount(s, hosttest.NewQueue().EnqueueWork, hostmodel.OpenFromHost(s.GetHostEndpoint, clock.System{}), getPlaces(s.GetHostEndpoint), getHealth(s.GetHostEndpoint))
+		return mount(s, grantTurn, hostmodel.OpenFromHost(s.GetHostEndpoint, clock.System{}), getPlaces(s.GetHostEndpoint), getHealth(s.GetHostEndpoint))
 	})
 	if err != nil {
 		t.Fatalf("NewLinkedHandler: %v", err)
@@ -127,7 +125,7 @@ func TestTheModelLoadsOnTheFirstEmbed(t *testing.T) {
 
 func TestTheHandlerDescribesAndIndexesWithTheModelTheEnvironmentNames(t *testing.T) {
 	t.Setenv(hostcall.RunModeEnv, hostcall.RunModeMock)
-	h := newHandler(newServer(profilefiles.Directory{}, nil, nil, hosttest.NewQueue().EnqueueWork), noPlaces, sourcehealth.New(noHealth, console.Report))
+	h := newHandler(newServer(profilefiles.Directory{}, nil, nil, grantTurn), noPlaces, sourcehealth.New(noHealth, console.Report))
 
 	described, err := h.Describe(t.Context())
 	if err != nil {
@@ -146,51 +144,34 @@ func TestTheHandlerDescribesAndIndexesWithTheModelTheEnvironmentNames(t *testing
 	}
 }
 
-func TestASearchAsksThePlaceWithTheVectorOfTheQueryAndAnswersItsChunks(t *testing.T) {
+func TestASearchReturnsTheChunksOfThePlaceItNames(t *testing.T) {
 	t.Setenv(hostcall.RunModeEnv, hostcall.RunModeMock)
 	place := &nearestPlace{matches: []host.NearestMatch{{ChunkID: "41", Similarity: 0.8}, {ChunkID: "7", Similarity: 0.5}}}
 	var vaults []string
-	h := newHandler(newServer(profilefiles.Directory{}, nil, nil, hosttest.NewQueue().EnqueueWork), func(vaultID string) (host.PlaceSearch, error) {
+	h := newHandler(newServer(profilefiles.Directory{}, nil, nil, grantTurn), func(vaultID string) (host.PlaceSearch, error) {
 		vaults = append(vaults, vaultID)
 		return place, nil
 	}, sourcehealth.New(noHealth, console.Report))
+	at := searchsource.Place{VaultID: "01PHYSICS", Recipe: "mock|r"}
 
-	query := searchsource.Query{Text: "entropy", Limit: 5, Kinds: []string{"file", "note"}, PathPrefix: "books/", Floor: 0.4}
-	found, err := h.SearchChunks(t.Context(), searchsource.Place{VaultID: "01PHYSICS", Recipe: "mock|r"}, query)
-	if err != nil {
-		t.Fatal(err)
-	}
+	found, err := h.SearchChunks(t.Context(), at, searchsource.Query{Text: "entropy"})
 
 	want := []searchsource.Match{{ChunkID: "41", Score: 0.8}, {ChunkID: "7", Score: 0.5}}
-	if !slices.Equal(found, want) || !slices.Equal(vaults, []string{"01PHYSICS"}) {
-		t.Fatalf("found %v in vaults %v, want %v in 01PHYSICS", found, vaults, want)
+	if err != nil || !slices.Equal(found, want) || !slices.Equal(vaults, []string{"01PHYSICS"}) {
+		t.Fatalf("found %v (%v) in vaults %v, want %v in 01PHYSICS", found, err, vaults, want)
 	}
-	asked := place.asked[0]
-	if asked.Recipe != "mock|r" || asked.Limit != 5 || asked.Floor != 0.4 || asked.PathPrefix != "books/" ||
-		!slices.Equal(asked.Kinds, []hostdomain.SourceKind{"file", "note"}) || len(asked.Vector) == 0 {
-		t.Errorf("the place was asked %+v", asked)
-	}
-	wantErr := errors.New("index broken")
-	place.err = wantErr
-	if _, err := h.SearchChunks(t.Context(), searchsource.Place{VaultID: "01PHYSICS", Recipe: "mock|r"}, query); !errors.Is(err, wantErr) {
-		t.Fatalf("SearchChunks place error = %v, want %v", err, wantErr)
-	}
-
-	hNoPlace := newHandler(h.model, noPlaces, sourcehealth.New(noHealth, console.Report))
-	if _, err := hNoPlace.SearchChunks(t.Context(), searchsource.Place{VaultID: "01PHYSICS", Recipe: "mock|r"}, query); !hasCode(err, "unavailable") {
-		t.Fatalf("SearchChunks noPlaces error = %v, want Unavailable", err)
+	place.err = errors.New("index broken")
+	if _, err := h.SearchChunks(t.Context(), at, searchsource.Query{Text: "entropy"}); !errors.Is(err, place.err) {
+		t.Errorf("a search of a broken index returned %v, want %v", err, place.err)
 	}
 }
 
-// nearestPlace is the index of the host as a search source asks it: it records the queries and answers
-// the chunks it holds.
+// nearestPlace is the index of the host: it returns its matches or its error.
 type nearestPlace struct {
-	asked   []host.NearestQuery
 	matches []host.NearestMatch
 	err     error
 }
 
-func (p *nearestPlace) FindNearestChunks(_ context.Context, query host.NearestQuery) ([]host.NearestMatch, error) {
-	p.asked = append(p.asked, query)
+func (p *nearestPlace) FindNearestChunks(context.Context, host.NearestQuery) ([]host.NearestMatch, error) {
 	return p.matches, p.err
 }

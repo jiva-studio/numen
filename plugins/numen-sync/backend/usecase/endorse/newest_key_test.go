@@ -10,7 +10,6 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 )
 
@@ -47,10 +46,7 @@ func (a *account) revokeAndEndorse(t *testing.T, revoked *synctest.Computer) {
 	if err := a.laptop.Fake.RevokeDevice(revoked.Fake.Public().DeviceSignKey); err != nil {
 		t.Fatal(err)
 	}
-	if err := endorse.NewEndorse(a.laptop.EndorseDeps()).Execute(t.Context(), [][]byte{revoked.Fake.Public().DeviceSignKey}); err != nil {
-		t.Fatalf("endorse: %v, want every head of the revoked device endorsed", err)
-	}
-	a.publishWithoutEndorsing(t)
+	a.publish(t)
 }
 
 func (a *account) writeOnLaptop(t *testing.T, path, text string) {
@@ -70,7 +66,7 @@ func (a *account) syncPhone(t *testing.T) {
 
 func (a *account) joinLate(t *testing.T, remoteID string) *synctest.Computer {
 	t.Helper()
-	late := synctest.NewSecondComputer(t, a.server, a.clock, string(desk), a.words)
+	late := synctest.NewSecondComputer(t, a.server, a.clock, string(desk), a.words, a.laptop)
 	late.ConnectExisting(t, desk, remoteID)
 	if err := late.Sync(t.Context(), desk); err != nil {
 		t.Fatal(err)
@@ -83,7 +79,6 @@ func (a *account) joinLate(t *testing.T, remoteID string) *synctest.Computer {
 
 func (a *account) readHeads(t *testing.T, remote []byte) map[string]*syncv1.Revision {
 	t.Helper()
-	key := a.laptop.GetVaultKey(t, laptop)
 	heads := map[string]*syncv1.Revision{}
 	for _, head := range a.laptop.ReadChanges(t, remote) {
 		revision := head.GetRevision()
@@ -91,7 +86,7 @@ func (a *account) readHeads(t *testing.T, remote []byte) map[string]*syncv1.Revi
 			heads[string(revision.GetFileId())] = revision
 			continue
 		}
-		heads[synctest.OpenMeta(t, key, revision).Path] = revision
+		heads[synctest.OpenMeta(t, a.laptop.GetKeyOf(t, laptop, revision), revision).Path] = revision
 	}
 	return heads
 }
@@ -143,7 +138,7 @@ func TestEndorse_SealsTheHeadsOfTheRevokedPhoneWithTheNewestVaultKeyAfterARotati
 
 func TestEndorse_ASecondRevokeAfterTheVaultKeysRotatedCompletes(t *testing.T) {
 	a := newAccount(t)
-	tabletComputer := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words)
+	tabletComputer := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words, a.laptop, a.phone)
 	a.revokeAndEndorse(t, tabletComputer)
 	if rotated, err := rotatevaultkeys.NewRotateVaultKeys(a.laptop.RotateDeps()).Execute(t.Context()); err != nil || rotated != 1 {
 		t.Fatalf("rotated = %d, error = %v, want the vault rotated after the first revoke", rotated, err)
@@ -160,7 +155,7 @@ func TestEndorse_ASecondRevokeAfterTheVaultKeysRotatedCompletes(t *testing.T) {
 
 func TestEndorse_AVaultOfTheCatalogThatTheLaptopDoesNotConnectKeepsTheFilesOfTheRevokedPhone(t *testing.T) {
 	a := newAccount(t)
-	creator := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words)
+	creator := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words, a.laptop, a.phone)
 	creator.Connect(t, tablet)
 	remoteID := creator.Link(t, tablet).RemoteVaultID
 	a.phone.AddVault(t, "Trip vault")

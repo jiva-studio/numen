@@ -38,7 +38,7 @@ func countRevisionsOf(t *testing.T, c *synctest.Computer, text string) (all, new
 }
 
 func TestSyncVault_CommitsANoteAfterTheVaultKeyOfTheRevokeEpoch(t *testing.T) {
-	p := newPair(t)
+	p := newLinkedPair(t)
 	sync(t, p.a, source)
 	sync(t, p.b, target)
 	publishEpoch(t, p.a)

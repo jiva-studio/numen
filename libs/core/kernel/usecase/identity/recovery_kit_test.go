@@ -391,27 +391,6 @@ func TestStartRestoreFromKit_RefusesOneSheetAndNothingIsPending(t *testing.T) {
 	}
 }
 
-func TestStartRestoreFromKit_RefusesASheetWithAMistakeAndNothingIsPending(t *testing.T) {
-	t.Parallel()
-	k := newKit("Laptop")
-	createdWith(t, k, getLegalWords())
-	made := kitOf(t, k, getLegalWords())
-	fresh := newRestoreKit(t, "Phone")
-	sheets := pick(t, made, 1, 3)
-	sheets[1] = withWrongWord(sheets[1])
-	err := fresh.startKit.Execute(t.Context(), sheets, "", true)
-	if !errors.Is(err, identitydomain.ErrInvalidSheets) {
-		t.Fatalf("error = %v, want ErrInvalidSheets", err)
-	}
-	var sheetErr *identitydomain.SheetError
-	if !errors.As(err, &sheetErr) || sheetErr.Position != 2 {
-		t.Errorf("error %v does not name the position 2", err)
-	}
-	if pending, err := fresh.pending.Execute(t.Context()); err != nil || pending.IsPending {
-		t.Errorf("pending = %+v, error = %v, want nothing pending", pending, err)
-	}
-}
-
 func TestStartRestoreFromKit_RefusesWhenTheDeviceHasAnIdentity(t *testing.T) {
 	t.Parallel()
 	k := newRestoreKit(t, "Laptop")
@@ -476,23 +455,30 @@ func TestRecoveryKit_KeepsNoWordNoSecretNoSheetInTheKeyStore(t *testing.T) {
 	}
 }
 
-func TestStartRestoreFromKit_NamesThePositionOfTheSheetAndWhetherItRepeatsAnother(t *testing.T) {
+func TestStartRestoreFromKit_NamesThePositionOfARefusedSheetAndNothingIsPending(t *testing.T) {
 	t.Parallel()
 	k := newKit("Laptop")
 	createdWith(t, k, getLegalWords())
 	made := kitOf(t, k, getLegalWords())
-	twice := [][]string{pick(t, made, 2)[0], pick(t, made, 2)[0]}
-	broken := pick(t, made, 1, 2)
+	broken := pick(t, made, 1, 3)
 	broken[1] = withWrongWord(broken[1])
 
-	_, errTwice := restoredOn(t, twice)
-	_, errBroken := restoredOn(t, broken)
+	for name, c := range map[string]struct {
+		sheets      [][]string
+		isDuplicate bool
+	}{
+		"the same sheet twice":   {[][]string{pick(t, made, 2)[0], pick(t, made, 2)[0]}, true},
+		"a sheet with a mistake": {broken, false},
+	} {
+		fresh := newRestoreKit(t, "Phone")
+		err := fresh.startKit.Execute(t.Context(), c.sheets, "", true)
 
-	var repeated, wrong *identitydomain.SheetError
-	if !errors.As(errTwice, &repeated) || repeated.Position != 2 || !repeated.IsDuplicate {
-		t.Errorf("the same sheet twice: error = %v, want a SheetError of position 2 that repeats another", errTwice)
-	}
-	if !errors.As(errBroken, &wrong) || wrong.Position != 2 || wrong.IsDuplicate {
-		t.Errorf("a sheet with a mistake: error = %v, want a SheetError of position 2 that repeats none", errBroken)
+		var sheetErr *identitydomain.SheetError
+		if !errors.Is(err, identitydomain.ErrInvalidSheets) || !errors.As(err, &sheetErr) || sheetErr.Position != 2 || sheetErr.IsDuplicate != c.isDuplicate {
+			t.Errorf("%s: error = %v, want ErrInvalidSheets of position 2, duplicate = %v", name, err, c.isDuplicate)
+		}
+		if pending, err := fresh.pending.Execute(t.Context()); err != nil || pending.IsPending {
+			t.Errorf("%s: pending = %+v, error = %v, want nothing pending", name, pending, err)
+		}
 	}
 }

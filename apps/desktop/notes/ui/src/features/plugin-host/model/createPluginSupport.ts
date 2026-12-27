@@ -12,6 +12,7 @@ import {
   createPluginLoader,
   type PluginStatus,
 } from '@numen/plugin-host'
+import { runInBackground } from '@numen/ui'
 import type { WindowPlatform } from '@numen/workbench'
 import type { SettingsStore } from '@/entities/settings'
 import { TARGET } from '../lib/window'
@@ -102,6 +103,18 @@ export function createPluginSupport(deps: PluginSupportDeps) {
     status,
     styles: pluginHost.slotViews.styles,
     onError: deps.reports.reportLoadError,
+  })
+  // The stream of changes was lost, and with it an announcement that a plugin is served: a load that failed or still
+  // goes on may have asked for the plugin before it.
+  rest.changes.subscribe((batch) => {
+    if (batch.length > 0) return
+    const { failures, starting } = status.state
+    for (const id of new Set([...failures.value.keys(), ...starting.value])) {
+      if (!rest.read.isPluginEnabled(id)) continue
+      runInBackground(pluginLoader.activation.activatePlugin(id), (error) =>
+        deps.reports.reportLoadError(id, error),
+      )
+    }
   })
   return { pluginHost, pluginLoader }
 }

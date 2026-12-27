@@ -87,7 +87,7 @@ func newGracePair(t *testing.T) *pair {
 	a := synctest.NewUnsubscribedComputer(t, server, clock, string(source), words)
 	a.SetPhase(t, "grace")
 	a.Connect(t, source)
-	b := synctest.NewSecondComputer(t, server, clock, string(target), words)
+	b := synctest.NewSecondComputer(t, server, clock, string(target), words, a)
 	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
 	return &pair{server: server, a: a, b: b}
 }

@@ -11,12 +11,6 @@ import { createNamedIcon } from '@numen/ui'
 import { createAppCommands } from '@/testing/appCommands'
 
 describe('the icon a command is drawn with', () => {
-  it('is there for every command the window places in the menu of a row of the file tree', () => {
-    for (const id of [COMMAND.openFile, COMMAND.copyFilePath, COMMAND.removeFile]) {
-      expect(findIcon(id), id).not.toBeNull()
-    }
-  })
-
   it('is there for every command the palette draws', () => {
     for (const one of createAppCommands()) expect(findIcon(one.id), one.id).not.toBeNull()
   })

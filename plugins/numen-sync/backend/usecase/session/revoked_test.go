@@ -29,10 +29,7 @@ func newDevicePair(t *testing.T) *devicePair {
 	server := synctest.NewServer(t, clock)
 	words := synctest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, "Test", words)
-	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
-	if _, err := chaintest.AdoptChain(t.Context(), first); err != nil {
-		t.Fatal(err)
-	}
+	second := synctest.NewSecondComputer(t, server, clock, "Copy", words, first)
 	return &devicePair{server: server, first: first, second: second}
 }
 

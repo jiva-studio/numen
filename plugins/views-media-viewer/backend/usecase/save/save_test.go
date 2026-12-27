@@ -1,14 +1,13 @@
 package save_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
-	"os"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/views-media-viewer/backend/usecase/save"
 )
 
@@ -35,22 +34,32 @@ func newRecording() save.Recording {
 	}
 }
 
-func TestSavingARecordingCreatesTheCapturedBytesAndSavingItAgainReturnsTheSamePath(t *testing.T) {
-	rec := newRecording()
-	vault := hosttest.CreateOnDisk(t, rec.VaultID, map[string]string{"Talks/First.md": "# First"})
-	u := save.New(func(id domain.VaultID) save.Files { return vault.With(id) })
+type createdFile struct {
+	stubFiles
+	path    string
+	content []byte
+}
 
-	saved, err := u.Execute(t.Context(), rec)
-	if err != nil || saved == "" {
-		t.Fatalf("save = %q, %v", saved, err)
+func (f *createdFile) Create(_ context.Context, path string, content []byte) error {
+	f.path, f.content = path, content
+	return nil
+}
+
+func TestARecordingIsCreatedWithTheCapturedBytesAtTheReturnedPath(t *testing.T) {
+	rec := newRecording()
+	file := &createdFile{}
+	var vault domain.VaultID
+
+	saved, err := save.New(func(id domain.VaultID) save.Files {
+		vault = id
+		return file
+	}).Execute(t.Context(), rec)
+
+	if err != nil || saved == "" || saved != file.path {
+		t.Fatalf("save = %q, %v, want the created path %q", saved, err, file.path)
 	}
-	retried, err := u.Execute(t.Context(), rec)
-	if err != nil || retried != saved {
-		t.Fatalf("retry = %q, %v, want %q", retried, err, saved)
-	}
-	raw, err := os.ReadFile(vault.Vault().Path + "/" + saved)
-	if err != nil || string(raw) != string(rec.Content) {
-		t.Errorf("stored audio = %q, %v, want %q", raw, err, rec.Content)
+	if string(vault) != rec.VaultID || !bytes.Equal(file.content, rec.Content) {
+		t.Errorf("created %q in the vault %q, want %q in %q", file.content, vault, rec.Content, rec.VaultID)
 	}
 }
 

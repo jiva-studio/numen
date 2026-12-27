@@ -67,9 +67,6 @@ func (u *NotifyPlugins) Execute(ctx context.Context, batch []settingsdomain.Sett
 func (u *NotifyPlugins) updatePluginSettings(ctx context.Context, entries []settingsdomain.Setting) {
 	// The enabled entries go last: enabling a plugin generates the values of its settings that hold
 	// none, and a value in the same batch is in memory by then.
-	isEnabledEntry := func(one settingsdomain.Setting) bool {
-		return len(one.Path) == 2 && one.Path[1] == settingsdomain.HostFieldEnabled
-	}
 	ordered := slices.Concat(
 		slices.DeleteFunc(slices.Clone(entries), isEnabledEntry),
 		slices.DeleteFunc(slices.Clone(entries), func(one settingsdomain.Setting) bool { return !isEnabledEntry(one) }),
@@ -86,6 +83,10 @@ func (u *NotifyPlugins) updatePluginSettings(ctx context.Context, entries []sett
 			u.report(fmt.Errorf("update plugin setting %s: %w", strings.Join(one.Path, "."), err))
 		}
 	}
+}
+
+func isEnabledEntry(one settingsdomain.Setting) bool {
+	return len(one.Path) == 2 && one.Path[1] == settingsdomain.HostFieldEnabled
 }
 
 func (u *NotifyPlugins) readPerformance() (plugindomain.Performance, error) {

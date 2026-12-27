@@ -63,14 +63,14 @@ func (f *Files) SaveVersioned(path string, into Document, settings ...Setting) (
 			raw = patched
 		}
 
-		if err := compareWrittenSettings(raw, settings, into); err != nil {
+		if err := f.compareWrittenSettings(raw, settings, into); err != nil {
 			return fmt.Errorf("%s: %w", path, settingsdomain.NewNotASettingError(err))
 		}
 		return writeFileAtomically(path, raw)
 	})
 }
 
-func compareWrittenSettings(raw []byte, wrote []Setting, into Document) error {
+func (f *Files) compareWrittenSettings(raw []byte, wrote []Setting, into Document) error {
 	if err := json.Unmarshal(raw, into); err != nil {
 		return err
 	}
@@ -82,7 +82,7 @@ func compareWrittenSettings(raw []byte, wrote []Setting, into Document) error {
 	if !isObject {
 		return nil
 	}
-	for _, declared := range readAppDeclaration() {
+	for _, declared := range f.declaration.manifest.Settings {
 		steps := strings.Split(declared.Key, ".")
 		label := settingsdomain.AppOwner + "." + declared.Key
 		value, found := lookupPath(app, steps)
@@ -321,6 +321,8 @@ type Files struct {
 	version  atomic.Uint64
 	logLevel atomic.Int32
 	lock     func(path string) (release func() error, err error)
+
+	declaration *AppDeclaration
 }
 
 // GetLogLevel returns the active log level most recently read or written by a Store over this Files.
@@ -345,8 +347,16 @@ func (f *Files) setLogLevel(level logs.Level) {
 // ErrNoFiles is returned by a settings read or write that was given no Files.
 var ErrNoFiles = errors.New("settings: no Files value was given")
 
-// NewFiles returns the access to settings files that one composition root holds.
-func NewFiles() *Files { return &Files{lock: lockFile} }
+// NewFiles returns the access to settings files that one composition root holds, with the declaration of the settings.
+func NewFiles() *Files { return &Files{lock: lockFile, declaration: NewAppDeclaration()} }
+
+// GetDeclaration returns the declaration every reader of these files shares.
+func (f *Files) GetDeclaration() *AppDeclaration {
+	if f == nil {
+		return NewAppDeclaration()
+	}
+	return f.declaration
+}
 
 func (f *Files) run(path string, work func(path string) error) (uint64, error) {
 	if f == nil {

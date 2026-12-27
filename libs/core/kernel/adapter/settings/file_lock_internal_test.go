@@ -17,7 +17,7 @@ func TestOpenAtKeepsTheFileAnotherProcessWroteFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := DefaultFile()
+	target := NewAppDeclaration().CreateDefaultFile()
 	opened := make(chan error, 1)
 	locking := make(chan struct{})
 	files := NewFiles()

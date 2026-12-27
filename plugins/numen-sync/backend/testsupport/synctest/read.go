@@ -10,10 +10,12 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 )
 
 const (
@@ -22,8 +24,7 @@ const (
 	FilesFile = "files.json"
 	FeedFile  = "feed.json"
 
-	stateKeyContext = "numen-sync/state-key/v1"
-	catalogContext  = "numen-sync/catalog/v1"
+	catalogContext = "numen-sync/catalog/v1"
 )
 
 type FileRow struct {
@@ -82,17 +83,36 @@ func (c *Computer) GetRemoteID(t *testing.T, id domain.VaultID) []byte {
 	return remote
 }
 
-func (c *Computer) GetVaultKey(t *testing.T, id domain.VaultID) [32]byte {
+// GetVault returns the synced vault the vault of this computer is connected to, with the key of each epoch this computer stored.
+func (c *Computer) GetVault(t *testing.T, id domain.VaultID) transfer.Vault {
 	t.Helper()
-	remote := c.GetRemoteID(t, id)
-	opened, err := c.Client.OpenData(t.Context(), append([]byte(stateKeyContext), remote...), c.Link(t, id).SealedKey)
+	keys, err := vaultlink.OpenKeys(t.Context(), c.Client, c.Link(t, id))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(opened) != 32 {
-		t.Fatalf("the vault key has %d bytes, want 32", len(opened))
+	vault := transfer.Vault{ID: c.GetRemoteID(t, id), Key: [32]byte(keys[0].Key), Later: nil}
+	for _, one := range keys[1:] {
+		vault.Later = append(vault.Later, transfer.EpochKey{Epoch: one.Epoch, Key: [32]byte(one.Key)})
 	}
-	return [32]byte(opened)
+	return vault
+}
+
+// GetKeyOf returns the key of the synced vault for the epoch of the revision.
+func (c *Computer) GetKeyOf(t *testing.T, id domain.VaultID, revision *syncv1.Revision) [32]byte {
+	t.Helper()
+	key, isKnown := c.GetVault(t, id).GetKey(revision.GetEpoch())
+	if !isKnown {
+		t.Fatalf("this computer has no key of epoch %d for the vault %s", revision.GetEpoch(), id)
+	}
+	return key
+}
+
+// RotateVaultKeys gives the connected vaults of this computer a key of the epoch of the account, as its next pass does.
+func (c *Computer) RotateVaultKeys(t *testing.T) {
+	t.Helper()
+	if _, err := rotatevaultkeys.NewRotateVaultKeys(c.RotateDeps()).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (c *Computer) ReadFileRows(t *testing.T, id domain.VaultID) []FileRow {

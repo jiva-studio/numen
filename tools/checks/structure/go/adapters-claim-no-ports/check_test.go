@@ -71,7 +71,7 @@ func findPortClaims(root string) ([]string, error) {
 			return err
 		}
 		read++
-		for _, one := range getClaimedPorts(file) {
+		for _, one := range load.GetClaimedPorts(file) {
 			wrong = append(wrong, path+" names port."+one)
 		}
 		return nil
@@ -103,7 +103,7 @@ func mount() {
 		t.Fatal(err)
 	}
 	want := []string{"VaultReader", "VaultWriter", "NoteRefs"}
-	if got := getClaimedPorts(file); !slices.Equal(got, want) {
+	if got := load.GetClaimedPorts(file); !slices.Equal(got, want) {
 		t.Errorf("the rule refuses %v, want %v", got, want)
 	}
 }

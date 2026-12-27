@@ -99,6 +99,62 @@ func (s Settings) Get(key string) (Setting, bool) {
 	return Setting{}, false
 }
 
+// Clone returns a copy of the settings that shares nothing with them.
+func (s Settings) Clone() Settings {
+	cloned := slices.Clone(s)
+	for i := range cloned {
+		one := &cloned[i]
+		one.Default = CloneSettingValue(one.Default)
+		one.Options = one.Options.clone()
+		one.Min, one.Max, one.Step = clonePointer(one.Min), clonePointer(one.Max), clonePointer(one.Step)
+		if one.OptionsBy = clonePointer(one.OptionsBy); one.OptionsBy != nil {
+			one.OptionsBy.Options = maps.Clone(one.OptionsBy.Options)
+			for value, options := range one.OptionsBy.Options {
+				one.OptionsBy.Options[value] = options.clone()
+			}
+		}
+		if one.When = clonePointer(one.When); one.When != nil {
+			one.When.Is = slices.Clone(one.When.Is)
+		}
+		one.Accept, one.Operations = slices.Clone(one.Accept), slices.Clone(one.Operations)
+	}
+	return cloned
+}
+
+func (o SettingOptions) clone() SettingOptions {
+	cloned := slices.Clone(o)
+	for i := range cloned {
+		cloned[i].Dependencies = slices.Clone(cloned[i].Dependencies)
+	}
+	return cloned
+}
+
+func clonePointer[T any](value *T) *T {
+	if value == nil {
+		return nil
+	}
+	return new(*value)
+}
+
+// CloneSettingValue returns a copy of a value of a setting, with the lists and objects inside it.
+func CloneSettingValue(value any) any {
+	switch v := value.(type) {
+	case []any:
+		cloned := slices.Clone(v)
+		for i := range cloned {
+			cloned[i] = CloneSettingValue(cloned[i])
+		}
+		return cloned
+	case map[string]any:
+		cloned := maps.Clone(v)
+		for key := range cloned {
+			cloned[key] = CloneSettingValue(cloned[key])
+		}
+		return cloned
+	}
+	return value
+}
+
 // FormatSettingValue is the value as a condition and a list of options compare it.
 func FormatSettingValue(value any) string {
 	switch v := value.(type) {

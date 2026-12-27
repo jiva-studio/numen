@@ -304,8 +304,7 @@ describe('the search menu, host parts, host port and row change subscriber', () 
     let listener: ((batch: readonly SettingEdit[]) => void) | undefined
     const rest = {
       read: {
-        getCommittedSetting: (path: readonly string[]) =>
-          path[0] === 'md.off' && path[1] === 'enabled' ? false : undefined,
+        isPluginEnabled: (pluginId: string) => pluginId !== 'md.off',
       },
       changes: {
         subscribe: (fn: (batch: readonly SettingEdit[]) => void) => {
