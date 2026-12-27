@@ -321,6 +321,20 @@ describe('DeckEditor', () => {
     expect(mountDeck().find('.card__objections').exists()).toBe(false)
   })
 
+  it('says what is wrong with a card and with its value on that card, and on no other', () => {
+    const deck = mountDeck({
+      wrong: {
+        at: new Map([['llama', ['writes one field twice']]]),
+        under: new Map([['llama', new Map([['Height', ['not in the card model']]])]]),
+      },
+    })
+    expect(getTile(deck, 'llama').get('[data-wrong]').text()).toBe('writes one field twice')
+    expect(getTile(deck, 'llama').get('[data-wrong-value="Height"]').text()).toBe(
+      'not in the card model',
+    )
+    expect(getTile(deck, 'yak').find('[data-wrong], [data-wrong-value]').exists()).toBe(false)
+  })
+
   it('draws every value a card writes under one field, and hides none of them', () => {
     const twice: readonly DeckCard[] = [
       {

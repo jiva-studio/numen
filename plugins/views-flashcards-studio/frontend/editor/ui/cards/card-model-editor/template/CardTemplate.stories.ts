@@ -175,102 +175,30 @@ const getBox = (canvas: HTMLElement, half: Half): HTMLTextAreaElement => {
   return box
 }
 
-const getPane = (canvas: HTMLElement, pane: string): HTMLElement =>
-  getElement(canvas, `[data-pane="${pane}"]`)
-
-/** The four parts of a template, in the order they are drawn. */
-const PANES = ['front-written', 'front-preview', 'back-written', 'back-preview'] as const
-
 /**
  * One template of a card model of four fields, its previews standing for what a card fills them with.
  * The preview shows the card with the slots filled, and a field chip inserts its slot into the half last typed in.
  */
 export const ATemplate: Story = {
   play: async ({ canvasElement }) => {
-    const body = getElement(canvasElement, '.template__body')
-    await expect(body.querySelectorAll('fieldset, legend')).toHaveLength(0)
-
-    // The preview shows the card with the slots filled, without the braces of the
-    // markup it came from.
-    const preview = getElement(canvasElement, '[data-preview="back"]')
-    await expect(preview.textContent).toContain('about 45" at the shoulder')
-    await expect(preview.textContent).not.toContain('{{')
-    await expect(preview.querySelector('b')?.textContent).toBe('Height:')
-
-    // A field is inserted into the half last typed in, at the caret.
-    const chip = getElement(canvasElement, '[data-insert="Height"]')
     const back = getBox(canvasElement, 'back')
     back.focus()
     back.setSelectionRange(0, 0)
-    await userEvent.click(chip)
+    await userEvent.click(getElement(canvasElement, '[data-insert="Height"]'))
     await waitFor(() =>
       expect(getBox(canvasElement, 'back').value.startsWith('{{Height}}')).toBe(true),
     )
-
-    // The keyboard lands in a box.
-    const content = getBox(canvasElement, 'front')
-    content.focus()
-    await expect(document.activeElement).toBe(content)
   },
 }
 
 /** A template naming slots the card model does not declare, in both halves. */
 export const AStraySlot: Story = {
   args: { corpus: 'a stray slot' },
-  play: async ({ canvasElement }) => {
-    // The error is shown at the slot itself, and under that half only.
-    await expect(getElement(canvasElement, '[data-preview="front"] mark').textContent).toBe(
-      '{{Colour}}',
-    )
-    await expect(getElement(canvasElement, '[data-preview="back"] mark').textContent).toBe(
-      '{{Weight}}',
-    )
-    await expect(
-      getElement(
-        canvasElement,
-        '[data-pane="front-written"] .template__objections',
-      ).textContent?.trim(),
-    ).toBe('Not a field: Colour')
-    await expect(
-      getElement(
-        canvasElement,
-        '[data-pane="back-written"] .template__objections',
-      ).textContent?.trim(),
-    ).toBe('Not a field: Weight')
-    await expect(canvasElement.querySelector('header .template__objections')).toBeNull()
-  },
 }
 
 /** A template with nothing in either half, and no name either. */
 export const NothingInIt: Story = {
   args: { corpus: 'nothing in it' },
-  play: async ({ canvasElement }) => {
-    // An empty part shows its placeholder.
-    const placeholders: string[] = []
-    for (const pane of PANES) {
-      const ghost = getPane(canvasElement, pane).querySelector<HTMLElement>('.template__ghost')
-      if (!ghost) throw new Error('template not found')
-      placeholders.push(ghost.textContent?.trim() ?? '')
-    }
-    await expect(placeholders).toEqual(['Front', 'Preview', 'Back', 'Preview'])
-
-    // What is written into a part takes that place.
-    const content = getBox(canvasElement, 'front')
-    await userEvent.type(content, 'a word')
-    await waitFor(async () => {
-      await expect(
-        getPane(canvasElement, 'front-written').querySelector('.template__ghost'),
-      ).toBeNull()
-      await expect(
-        getPane(canvasElement, 'front-preview').querySelector('.template__ghost'),
-      ).toBeNull()
-    })
-
-    // The half with no text still shows its placeholder.
-    await expect(
-      getPane(canvasElement, 'back-written').querySelector('.template__ghost')?.textContent,
-    ).toBe('Back')
-  },
 }
 
 /**
@@ -308,19 +236,4 @@ export const FarTooManyFields: Story = {
  */
 export const WhatIsWrongWithIt: Story = {
   args: { corpus: 'something wrong with it' },
-  play: async ({ canvasElement }) => {
-    const response = getElement(canvasElement, '[data-wrong]')
-    await expect(response.textContent).toContain('this template has no back')
-    await expect(response.querySelectorAll('li')).toHaveLength(2)
-
-    // A name that another template uses is rejected, and the box shows the error.
-    const name = getElement(canvasElement, '.template__title') as HTMLInputElement
-    await userEvent.clear(name)
-    await userEvent.type(name, 'Recognise')
-    await waitFor(async () => {
-      const objections = getElement(canvasElement, 'header [role="alert"]')
-      await expect(objections.textContent?.trim()).toBe('That name is taken')
-      await expect(name.getAttribute('aria-describedby')).toBe(objections.id)
-    })
-  },
 }

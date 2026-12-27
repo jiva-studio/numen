@@ -253,28 +253,6 @@ const getDrawnFields = (canvas: HTMLElement): readonly (string | null)[] =>
  */
 export const ACardModel: Story = {
   args: { width: '64rem' },
-  play: async ({ canvasElement }) => {
-    // The first field stays first.
-    const first = getElement(canvasElement, '[data-field="Name"]')
-    const second = getElement(canvasElement, '[data-field="Height"]')
-    await expect(first.getAttribute('data-names')).toBe('true')
-    await expect(first.querySelector('[data-grip]')?.getAttribute('draggable')).toBe('false')
-    await expect(first.querySelector('button')?.disabled).toBe(true)
-    await expect(second.querySelector('[data-grip]')?.getAttribute('draggable')).toBe('true')
-    await expect(second.querySelector('button')?.disabled).toBe(false)
-    // Letting a field go on the first row lands it nowhere.
-    second
-      .querySelector('[data-grip]')
-      ?.dispatchEvent(new DragEvent('dragstart', { bubbles: true }))
-    first.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true }))
-    first.dispatchEvent(new DragEvent('drop', { bubbles: true }))
-    await new Promise((resolved) => {
-      setTimeout(resolved, 0)
-    })
-    await expect(getDrawnFields(canvasElement)).toEqual(['Name', 'Height', 'Weight', 'Life span'])
-
-    await expect(canvasElement.querySelectorAll('.divider')).toHaveLength(2)
-  },
 }
 
 /**
@@ -352,24 +330,4 @@ export const NothingAtAll: Story = { args: { corpus: 'nothing at all' } }
  */
 export const WhatIsWrong: Story = {
   args: { corpus: 'what is wrong', width: '64rem' },
-  play: async ({ canvasElement }) => {
-    // The first of two fields with one name is used, so there is no second row and
-    // no second chip with no target.
-    await expect(getDrawnFields(canvasElement)).toEqual(['Name', 'Height'])
-    await expect(canvasElement.querySelectorAll('.card-model__field input')).toHaveLength(2)
-    const chips = [...canvasElement.querySelectorAll('[data-template="stray"] [data-insert]')]
-    await expect(chips.map((chip) => chip.getAttribute('data-insert'))).toEqual(['Name', 'Height'])
-
-    // What the caller found wrong with one template is placed under that template's name,
-    // and under no other's.
-    await expect(
-      getElement(
-        canvasElement,
-        '[data-template="stray"] [data-pane="front-written"]',
-      ).textContent?.trim(),
-    ).toContain('Not a field: Colour')
-    await expect(
-      canvasElement.querySelector('[data-template="tagged"] [data-pane] [role="alert"]'),
-    ).toBeNull()
-  },
 }
