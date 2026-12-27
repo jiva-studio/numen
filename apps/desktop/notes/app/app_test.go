@@ -90,21 +90,6 @@ func TestRun_ErrorPaths(t *testing.T) {
 			t.Fatalf("run() with invalid settings = %v, want the settings file refused", err)
 		}
 	})
-
-	t.Run("open installation failure", func(t *testing.T) {
-		dir := t.TempDir()
-		cfg := container.Config{
-			Paths: container.Paths{
-				IndexPath:    dir,
-				RegistryPath: filepath.Join(dir, "vaults.json"),
-				SettingsPath: filepath.Join(dir, "numen.json"),
-			},
-		}
-		err := run(cfg, makeTestServices(), "", scaleSettings{}, &DebugOptions{})
-		if failure, ok := index.GetOpenFailure(cfg.IndexPath, err); !ok || failure != index.PathIsFolder {
-			t.Fatalf("run() with a folder as index path = %v, want the index refused as a folder", err)
-		}
-	})
 }
 
 func TestApplicationAndWindows(t *testing.T) {
@@ -240,6 +225,32 @@ func TestOpenEditor_ARegistryThatCannotBeReadStopsTheStart(t *testing.T) {
 			t.Error(closeErr)
 		}
 		t.Fatal("openEditor() with a registry that cannot be read = nil, want error")
+	}
+}
+
+// An index path that is a folder stops the start with the reason of the index.
+func TestOpenEditor_AnIndexPathThatIsAFolderStopsTheStart(t *testing.T) {
+	cfg := newWindowConfig(t)
+	services := makeTestServices()
+	ensure, err := cfg.OpenEnsureRegistered(services.Resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensure.Execute(t.TempDir(), "one", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(cfg.IndexPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	installation, err := openEditor(t.Context(), cfg, services, "one", &windowframe.Frame{})
+	if err == nil {
+		if closeErr := installation.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	}
+	if failure, ok := index.GetOpenFailure(cfg.IndexPath, err); !ok || failure != index.PathIsFolder {
+		t.Fatalf("openEditor() with a folder as index path = %v, want the index refused as a folder", err)
 	}
 }
 
