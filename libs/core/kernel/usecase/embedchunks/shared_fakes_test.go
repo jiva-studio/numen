@@ -1,4 +1,4 @@
-package embedchunks
+package embedchunks_test
 
 import (
 	"context"

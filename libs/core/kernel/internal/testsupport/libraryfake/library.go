@@ -1,17 +1,20 @@
-package indexfake
+// Package libraryfake is a vault and its books in memory, for the tests of the use cases that cut and
+// embed sources.
+package libraryfake
 
 import (
 	"bytes"
 	"context"
 	"fmt"
-	"github.com/jiva-studio/numen/libs/shared/note/edit"
 	"io"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -38,6 +41,16 @@ func GetWords(vocabulary []string, n int) string {
 	out := make([]string, 0, n)
 	for i := range n {
 		out = append(out, vocabulary[i%len(vocabulary)])
+	}
+	return strings.Join(out, " ")
+}
+
+// GetDistinctWords returns n words of one vocabulary, each with its number, so no two chunks of a book
+// hold the same text. The index keeps one vector for equal texts.
+func GetDistinctWords(vocabulary []string, n int) string {
+	out := make([]string, 0, n)
+	for i := range n {
+		out = append(out, vocabulary[i%len(vocabulary)]+strconv.Itoa(i))
 	}
 	return strings.Join(out, " ")
 }
