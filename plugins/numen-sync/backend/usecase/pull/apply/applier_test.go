@@ -141,7 +141,7 @@ func TestApplyPage_ReportsAnOlderVersionOfALiveFile(t *testing.T) {
 	}
 }
 
-func TestApplyPage_KeepsARemovedFileRemovedWhenItsOlderRevisionComesAgain(t *testing.T) {
+func TestApplyPage_ReportsAnOlderRevisionOfARemovedFile(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	id := pulltest.MakeFileID(1)
 	w.Link.AddRetired(vaultlink.CreateRetiredFile(id, 2, w.Clock.Time))
