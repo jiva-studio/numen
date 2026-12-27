@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
@@ -112,6 +113,7 @@ type pluginViews struct {
 	Declarations license.Declarations
 	Infos        pluginInfos
 	Checks       settingsusecase.PluginSettings
+	Enabled      *settingevents.EnabledPlugins
 	Follow       func(subscribe settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber
 }
 
@@ -188,6 +190,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		Health:    roles.Health,
 		Processes: roles.RunningProcesses,
 	}
+	enabled := settingevents.NewEnabledPlugins()
 	prefs := &PluginPreferences{
 		configuration: pluginConfiguration{
 			pluginSettingDeclarer: management.Registry,
@@ -197,13 +200,14 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		},
 		ApplySetting: settingsusecase.NewApplyPluginSetting(settingsusecase.ApplyPluginSettingDeps{
 			Values: management.Settings, Stopper: management.Teardown, Failures: roles.Failures, Listeners: management.Listeners, Push: management.Config,
-			Health:  roles.Health,
-			Keeper:  management.Keeper,
-			Sources: createSourceRemoval(lender),
+			Health:    roles.Health,
+			Keeper:    management.Keeper,
+			Sources:   createSourceRemoval(lender),
+			Announcer: enabled,
 		}).Execute,
 		views: pluginViews{
 			Types: types, Operations: types,
-			Declarations: management.Registry, Infos: management.Registry, Checks: management.Settings,
+			Declarations: management.Registry, Infos: management.Registry, Checks: management.Settings, Enabled: enabled,
 			Follow: func(subscribe settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber { return subscribe },
 		},
 		SetStorage: func(cacheRoot, dataRoot string) {

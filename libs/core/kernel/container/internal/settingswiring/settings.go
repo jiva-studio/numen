@@ -24,7 +24,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-// Parts wires the settings, setting change events and themes of an installation.
+// Parts wires the settings, setting change events and themes of an installation. EnabledPlugins is nil where there is
+// no plugin host.
 type Parts struct {
 	SettingsPath  string
 	ThemesPath    string
@@ -33,6 +34,7 @@ type Parts struct {
 	SettingsFiles *settingsadapter.Files
 	SettingEvents *settingevents.Events
 
+	EnabledPlugins  *settingevents.EnabledPlugins
 	PluginChanges   *settingsusecase.PluginChanges
 	Infos           themefiles.PluginHost
 	Declarations    SettingDeclarer
@@ -134,7 +136,11 @@ func GetSettingsFile(c Parts) (string, error) {
 }
 
 func OpenWatchSettings(c Parts) *settingsusecase.WatchSettingChanges {
-	return settingsusecase.NewWatchSettingChanges(GetFeed(c).Subscribe)
+	var enabled settingsusecase.ChangeSubscriber
+	if c.EnabledPlugins != nil {
+		enabled = c.EnabledPlugins.Subscribe
+	}
+	return settingsusecase.NewWatchSettingChanges(GetFeed(c).Subscribe, enabled)
 }
 
 func CreateSettingsStore(c Parts) *settingsadapter.Store {

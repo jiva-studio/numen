@@ -9,6 +9,7 @@ import { ReportedError } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import { createEmitter } from '@/shared/api/emitter'
 import type { JsonValue } from '@/shared/api/json'
+import { createEnabledPlugins, HOST_FIELD_ENABLED } from './enabledPlugins'
 import { createRemoteValues } from './remoteValues'
 import type {
   Configuration,
@@ -45,9 +46,6 @@ const parseEditValue = (edit: SettingEdit): JsonValue | undefined => {
 
 /** The first element of the path of a setting of the shell. */
 const OWNER_APP = 'app'
-
-/** The field of a plugin's settings the host keeps: whether the plugin runs. */
-const HOST_FIELD_ENABLED = 'enabled'
 
 const getDeclaredDefault = (
   app: readonly PluginSettingInfo[],
@@ -120,6 +118,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
       plugins.value = answer.plugins ?? []
       app.value = answer.app ?? []
       hasDeclarations = true
+      enabledPlugins.takePlugins()
     })
     if (isTaken || !hasDeclarations) appGroups.value = answer.appGroups ?? []
     if (isTaken || hasDeclarations) return
@@ -130,6 +129,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
     plugins.value = values.plugins
     app.value = values.app
     hasDeclarations = true
+    enabledPlugins.takePlugins()
   }
 
   const start = async (): Promise<void> => {
@@ -163,6 +163,14 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
     return value !== undefined ? value : getDeclaredDefault(app.value, plugins.value, path)
   }
 
+  const enabledPlugins = createEnabledPlugins({
+    listPlugins: () => plugins.value,
+    isEnabledInSettings: (pluginId) => getCommittedSetting([pluginId, HOST_FIELD_ENABLED]) !== false,
+  })
+  const changes = createEmitter<readonly SettingEdit[]>()
+  // The first subscriber, so every other one finds the plugins as the batch announces them.
+  changes.subscribe(enabledPlugins.takeBatch)
+
   const getSetting = (path: readonly string[]): JsonValue | undefined => {
     const edit = remoteValues.getRequestedValue(getPathKey(path))?.value
     return (edit && parseEditValue(edit)) ?? getCommittedSetting(path)
@@ -187,9 +195,15 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
     start,
     refresh,
     /** The batches of the stream of changes of the settings, emitted as the window follows them. */
-    changes: createEmitter<readonly SettingEdit[]>(),
+    changes,
     state: { target, path, plugins, app, appGroups },
-    read: { getSetting, getCommittedSetting, isPending, isRequested },
+    read: {
+      getSetting,
+      getCommittedSetting,
+      isPluginEnabled: enabledPlugins.isPluginEnabled,
+      isPending,
+      isRequested,
+    },
     write: { writeSettings, writeSetting },
   }
 }

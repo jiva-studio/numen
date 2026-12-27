@@ -1,29 +1,28 @@
 import { watch } from 'vue'
 import { runInBackground } from '@numen/ui'
 import {
-  DEFAULT_PLUGIN_ENABLED,
   createPluginStatus,
-  isPluginEnabledValue,
   type Disposable,
   type EditorSettings,
   type JsonValue,
   type PluginStatus,
 } from '@numen/plugin-host'
 import type { SettingEdit, SettingsStore } from '@/entities/settings'
+
+/** A setting of a plugin; its switch is as the core last announced it. */
 const getPluginSetting = (
   rest: SettingsStore,
   pluginId: string,
   key: string,
-): JsonValue | undefined => {
-  const value = rest.read.getCommittedSetting([pluginId, key])
-  if (value !== undefined) return value
-  return key === 'enabled' ? DEFAULT_PLUGIN_ENABLED : undefined
-}
+): JsonValue | undefined =>
+  key === 'enabled'
+    ? rest.read.isPluginEnabled(pluginId)
+    : rest.read.getCommittedSetting([pluginId, key])
 
-/** Where the plugins stand, as the settings say which are enabled. */
+/** Where the plugins stand, as the core announces which are enabled. */
 export const createWindowPluginStatus = (rest: SettingsStore): PluginStatus =>
   createPluginStatus({
-    isEnabled: (id) => isPluginEnabledValue(getPluginSetting(rest, id, 'enabled')),
+    isEnabled: (id) => rest.read.isPluginEnabled(id),
   })
 
 const ROW_KEYS = new Set(['connections', 'detectedConnections'])

@@ -116,7 +116,7 @@ export function createWindowPalettes(deps: WindowPalettesDeps) {
       commandDeclarations: declaredCommands,
       writeMessage,
       plugins: rest.state.plugins,
-      getCommittedSetting: rest.read.getCommittedSetting,
+      isPluginEnabled: rest.read.isPluginEnabled,
     },
     palette.commands.palette.open,
   )

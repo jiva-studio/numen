@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createSettingsStore, SETTINGS_WORDS } from '@/entities/settings'
 import { nextTick, ref } from 'vue'
-import {
-  DEFAULT_PLUGIN_ENABLED,
-  type PluginContext,
-  type WorkspaceHost,
-} from '@numen/plugin-host'
+import type { PluginContext, WorkspaceHost } from '@numen/plugin-host'
 import { createNoticeQueue } from '@numen/workbench'
 import { createTestTabs } from '@/testing/tabs'
 import { blank } from '@/testing/stubs'
@@ -185,16 +181,19 @@ describe('the settings and notices a plugin is given', () => {
       ...more,
     })
 
-  it('reads a setting of the plugin, and the default of its switch where none is written', () => {
-    const settings = ref<Record<string, unknown>>({ fontSize: 14 })
+  it('reads a setting of the plugin, and its switch as the core announced it', () => {
+    const settings = ref<Record<string, unknown>>({ fontSize: 14, enabled: true })
     const rest = {
-      read: { getCommittedSetting: (path: readonly string[]) => settings.value[path[1] ?? ''] },
+      read: {
+        getCommittedSetting: (path: readonly string[]) => settings.value[path[1] ?? ''],
+        isPluginEnabled: () => false,
+      },
     }
     const { pluginHost } = createWith({ rest: rest as never })
     const ctx = pluginHost.lifecycle.createContext('md.numen.a')
 
     expect(ctx.plugin.settings.get('fontSize')).toBe(14)
-    expect(ctx.plugin.settings.get('enabled')).toBe(DEFAULT_PLUGIN_ENABLED)
+    expect(ctx.plugin.settings.get('enabled')).toBe(false)
     expect(ctx.plugin.settings.get('missing')).toBeUndefined()
   })
 
@@ -202,14 +201,14 @@ describe('the settings and notices a plugin is given', () => {
     const rest = {
       read: {
         getCommittedSetting: (path: readonly string[]) =>
-          path[1] === 'enabled' ? false : undefined,
+          path[1] === 'autoRun' ? false : undefined,
         getSetting: () => true,
       },
     }
     const { pluginHost } = createWith({ rest: rest as never })
     const ctx = pluginHost.lifecycle.createContext('md.numen.a')
 
-    expect(ctx.plugin.settings.get('enabled')).toBe(false)
+    expect(ctx.plugin.settings.get('autoRun')).toBe(false)
   })
 
   it('reads the editor settings of the application once the window has loaded them, with no permission', async () => {
@@ -284,7 +283,7 @@ describe('the settings and notices a plugin is given', () => {
           { id: 'md.numen.job', hasFrontend: false },
         ]),
       },
-      read: { getCommittedSetting: () => undefined },
+      read: { getCommittedSetting: () => undefined, isPluginEnabled: () => true },
     }
     const { pluginHost, pluginLoader } = createWith({
       rest: rest as never,

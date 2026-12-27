@@ -223,7 +223,7 @@ function composeCommands(options: ComposeOptions, appCommands: readonly Command[
       commandDeclarations: declaredCommands,
       writeMessage,
       plugins: settings.state.plugins,
-      getCommittedSetting: settings.read.getCommittedSetting,
+      isPluginEnabled: settings.read.isPluginEnabled,
     },
     commands.palette.open,
   )

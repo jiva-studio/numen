@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { watchCommandLists } from './watchCommandLists'
 import type { DeclaredCommands } from './declaredCommands'
-import type { JsonValue } from '@/shared/api/json'
 
 const PLEX = 'org.example.plex'
 
@@ -11,19 +10,18 @@ function setup(load = vi.fn(async (): Promise<void> => undefined)) {
   const isOpen = ref(false)
   const writeMessage = vi.fn()
   const plugins = ref([{ id: PLEX, isActive: false }])
-  const settings = ref<Record<string, JsonValue>>({})
-  const getCommittedSetting = (path: readonly string[]) => settings.value[path.join('.')]
+  const disabled = ref<readonly string[]>([])
   watchCommandLists(
     {
       commandDeclarations: { load } as unknown as DeclaredCommands,
       writeMessage,
       plugins,
-      getCommittedSetting,
+      isPluginEnabled: (pluginId) => !disabled.value.includes(pluginId),
     },
     isOpen,
   )
   const switchOff = async () => {
-    settings.value = { ...settings.value, [`${PLEX}.enabled`]: false }
+    disabled.value = [PLEX]
     await nextTick()
   }
   return { load, switchOff, plugins, isOpen, writeMessage }
