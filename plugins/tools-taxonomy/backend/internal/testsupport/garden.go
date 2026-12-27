@@ -5,6 +5,7 @@ package testsupport
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 
@@ -135,8 +136,22 @@ func (g *Garden) Read(ctx context.Context, path string) ([]byte, domain.FileStat
 	if at < 0 {
 		return nil, domain.FileStat{}, host.ErrNotExist
 	}
-	values, err := json.Marshal(g.Notes[at].Values)
-	return []byte("---\n" + string(values) + "\n---\n"), domain.FileStat{Path: path, Hash: GetHash(g.Notes[at].Values[tagsKey])}, err
+	value := g.Notes[at].Values[tagsKey]
+	return []byte("---\n" + formatTags(value) + "---\n"), domain.FileStat{Path: path, Hash: GetHash(value)}, nil
+}
+
+func formatTags(value any) string {
+	switch value := value.(type) {
+	case string:
+		return fmt.Sprintf("%s: %q\n", tagsKey, value)
+	case []any:
+		lines := tagsKey + ":\n"
+		for _, tag := range value {
+			lines += fmt.Sprintf("  - %q\n", tag)
+		}
+		return lines
+	}
+	return ""
 }
 
 // GetHash returns the hash of a note with the value of the key tags.
