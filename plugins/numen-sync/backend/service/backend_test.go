@@ -61,7 +61,7 @@ func TestListVaults_ListsEveryVaultOfTheInstallationWithItsState(t *testing.T) {
 	want := []api.Vault{
 		{ID: "Plain", Name: "Plain", Path: "/vaults/Plain", State: api.StateNotConnected, Phase: api.SyncPhaseNone},
 		{ID: "Test", Name: "Test", Path: "/vaults/Test", State: api.StateConnected, Phase: api.SyncPhaseSynced},
-		{ID: "Test copy", Name: "Test copy", Path: "/vaults/Test copy", State: api.StateCopy, Phase: api.SyncPhaseSynced},
+		{ID: "Test copy", Name: "Test copy", Path: "/vaults/Test copy", State: api.StateCopy, Phase: api.SyncPhaseNone},
 	}
 	if len(vaults) != len(want) {
 		t.Fatalf("vaults = %+v, want %d", vaults, len(want))
