@@ -30,7 +30,7 @@ export function createWireVault(overrides: Partial<WireVault> = {}): WireVault {
     name: 'numen',
     path: '/data/user/0/md.numen/files/vault',
     state: 'notConnected',
-    phase: (overrides.state ?? 'notConnected') === 'notConnected' ? 'none' : 'synced',
+    phase: overrides.state === 'connected' || overrides.state === 'received' ? 'synced' : 'none',
     lastSyncedAt: '',
     conflictCount: 0,
     pausedDeletions: null,

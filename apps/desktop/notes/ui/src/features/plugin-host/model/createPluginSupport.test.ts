@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createEmitter } from '@/shared/api/emitter'
 import { createSettingsStore, SETTINGS_WORDS } from '@/entities/settings'
 import { nextTick, ref } from 'vue'
-import {
-  DEFAULT_PLUGIN_ENABLED,
-  type PluginContext,
-  type WorkspaceHost,
-} from '@numen/plugin-host'
+import type { PluginContext, WorkspaceHost } from '@numen/plugin-host'
 import { createNoticeQueue } from '@numen/workbench'
 import { createTestTabs } from '@/testing/tabs'
 import { blank } from '@/testing/stubs'
@@ -185,31 +182,36 @@ describe('the settings and notices a plugin is given', () => {
       ...more,
     })
 
-  it('reads a setting of the plugin, and the default of its switch where none is written', () => {
-    const settings = ref<Record<string, unknown>>({ fontSize: 14 })
+  it('reads a setting of the plugin, and its switch as the core announced it', () => {
+    const settings = ref<Record<string, unknown>>({ fontSize: 14, enabled: true })
     const rest = {
-      read: { getCommittedSetting: (path: readonly string[]) => settings.value[path[1] ?? ''] },
+      changes: createEmitter(),
+      read: {
+        getCommittedSetting: (path: readonly string[]) => settings.value[path[1] ?? ''],
+        isPluginEnabled: () => false,
+      },
     }
     const { pluginHost } = createWith({ rest: rest as never })
     const ctx = pluginHost.lifecycle.createContext('md.numen.a')
 
     expect(ctx.plugin.settings.get('fontSize')).toBe(14)
-    expect(ctx.plugin.settings.get('enabled')).toBe(DEFAULT_PLUGIN_ENABLED)
+    expect(ctx.plugin.settings.get('enabled')).toBe(false)
     expect(ctx.plugin.settings.get('missing')).toBeUndefined()
   })
 
   it('prefers the committed setting over an unconfirmed pending write', () => {
     const rest = {
+      changes: createEmitter(),
       read: {
         getCommittedSetting: (path: readonly string[]) =>
-          path[1] === 'enabled' ? false : undefined,
+          path[1] === 'autoRun' ? false : undefined,
         getSetting: () => true,
       },
     }
     const { pluginHost } = createWith({ rest: rest as never })
     const ctx = pluginHost.lifecycle.createContext('md.numen.a')
 
-    expect(ctx.plugin.settings.get('enabled')).toBe(false)
+    expect(ctx.plugin.settings.get('autoRun')).toBe(false)
   })
 
   it('reads the editor settings of the application once the window has loaded them, with no permission', async () => {
@@ -243,6 +245,7 @@ describe('the settings and notices a plugin is given', () => {
   it('registers the extensions declared for a reader in the plugin settings', () => {
     const registerExtensionReader = vi.fn(() => () => undefined)
     const rest = {
+      changes: createEmitter(),
       state: {
         plugins: ref([
           {
@@ -277,6 +280,7 @@ describe('the settings and notices a plugin is given', () => {
 
   it('lists the declared commands of a plugin with a frontend while it loads, and none of a plugin without one or a failed one', async () => {
     const rest = {
+      changes: createEmitter(),
       state: {
         plugins: ref([
           { id: 'md.numen.tree', hasFrontend: true },
@@ -284,7 +288,11 @@ describe('the settings and notices a plugin is given', () => {
           { id: 'md.numen.job', hasFrontend: false },
         ]),
       },
-      read: { getCommittedSetting: () => undefined },
+      read: {
+        getCommittedSetting: () => undefined,
+        isPluginEnabled: () => true,
+        getAnnouncementCount: () => 0,
+      },
     }
     const { pluginHost, pluginLoader } = createWith({
       rest: rest as never,
@@ -307,6 +315,7 @@ describe('the settings and notices a plugin is given', () => {
 
   it('reports a declared command with no handler for a plugin without a backend, and for none with one', () => {
     const rest = {
+      changes: createEmitter(),
       state: {
         plugins: ref([
           { id: 'md.numen.tree', hasFrontend: true, hasBackend: false },
@@ -337,6 +346,7 @@ describe('the settings and notices a plugin is given', () => {
 
   it('lists the handlers of a shared command and runs one in its backend', async () => {
     const rest = {
+      changes: createEmitter(),
       state: { plugins: ref([{ id: 'md.numen.pages', hasFrontend: false, hasBackend: true }]) },
     }
     const runBackendHandler = vi.fn(async () => undefined)
@@ -371,6 +381,7 @@ describe('the settings and notices a plugin is given', () => {
 
   it('rejects a run awaited through the host with the error of a backend handler', async () => {
     const rest = {
+      changes: createEmitter(),
       state: { plugins: ref([{ id: 'md.numen.ears', hasFrontend: false, hasBackend: true }]) },
     }
     const onError = vi.fn()
@@ -403,6 +414,7 @@ describe('the settings and notices a plugin is given', () => {
 
   it('lists the items of a handler the core lists them for', async () => {
     const rest = {
+      changes: createEmitter(),
       state: { plugins: ref([{ id: 'md.numen.ocr', hasFrontend: false, hasBackend: true }]) },
     }
     const listBackendHandlerItems = vi.fn(async () => [{ id: 'v1', title: 'Recognition' }])
@@ -435,6 +447,7 @@ describe('the settings and notices a plugin is given', () => {
   it('calls the handler of a followed setting once per changed value', async () => {
     const settings = ref<Record<string, unknown>>({ fontSize: 14 })
     const rest = {
+      changes: createEmitter(),
       read: { getCommittedSetting: (path: readonly string[]) => settings.value[path[1] ?? ''] },
     }
     const { pluginHost } = createWith({ rest: rest as never })
@@ -488,6 +501,7 @@ describe('the plugins the window loads', () => {
     const settings = ref<Record<string, unknown>>({ fontSize: 14 })
     const pluginsRef = ref([{ id: 'md.numen.a', hasFrontend: true }])
     const rest = {
+      changes: createEmitter(),
       read: {
         getCommittedSetting: (path: readonly string[]) =>
           path.length === 2 ? settings.value[path[1] ?? ''] : undefined,
@@ -524,7 +538,9 @@ describe('the plugins the window loads', () => {
         tabKinds: ['sample'],
       }),
     )
-    expect(pluginHost.contextHost.ui.window.openExternal('https://example.com')).toBeInstanceOf(Promise)
+    expect(pluginHost.contextHost.ui.window.openExternal('https://example.com')).toBeInstanceOf(
+      Promise,
+    )
     const icon = { name: 'CustomIcon' }
     ctx.plugin.register.addTabKind({
       kind: 'sample' as never,

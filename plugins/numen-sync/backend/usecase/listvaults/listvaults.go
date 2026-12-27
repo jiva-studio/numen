@@ -52,7 +52,9 @@ type Vault struct {
 	Problem  string
 }
 
-func (v *Vault) isSynced() bool { return v.State != StateNotConnected || v.Problem != "" }
+func (v *Vault) isSynced() bool {
+	return v.State == StateConnected || v.State == StateReceived || v.Problem != ""
+}
 
 func (v *Vault) isInOverallPhase() bool { return v.State == StateConnected || v.Problem != "" }
 

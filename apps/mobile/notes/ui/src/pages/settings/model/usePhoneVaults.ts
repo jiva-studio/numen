@@ -42,7 +42,7 @@ export function usePhoneVaults(
       const current = status.value
       if (current === undefined) return { id: vault.id, name: vault.name, detail: '', isSynced: undefined }
       const synced = current.vaults.find((one) => one.id === vault.id)
-      const isSynced = synced !== undefined && synced.state !== 'notConnected'
+      const isSynced = synced?.state === 'connected' || synced?.state === 'received'
       return {
         id: vault.id,
         name: vault.name,

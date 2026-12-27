@@ -65,7 +65,8 @@ type SettingsServiceClient interface {
 	// write by a window, a plugin or the palette, and an edit of the file by hand. A change arrives
 	// once, named by its declared path, whoever made it and whichever caller listens, and a path no
 	// owner declares is not reported. The stream opens with a response that holds no change, so a
-	// caller knows it is listening before it reads GetSettings.
+	// caller knows it is listening before it reads GetSettings. The key `enabled` of a plugin arrives in
+	// a response of its own, once the core has begun or stopped serving the plugin.
 	WatchSettings(context.Context, *connect.Request[v1.WatchSettingsRequest]) (*connect.ServerStreamForClient[v1.WatchSettingsResponse], error)
 }
 
@@ -150,7 +151,8 @@ type SettingsServiceHandler interface {
 	// write by a window, a plugin or the palette, and an edit of the file by hand. A change arrives
 	// once, named by its declared path, whoever made it and whichever caller listens, and a path no
 	// owner declares is not reported. The stream opens with a response that holds no change, so a
-	// caller knows it is listening before it reads GetSettings.
+	// caller knows it is listening before it reads GetSettings. The key `enabled` of a plugin arrives in
+	// a response of its own, once the core has begun or stopped serving the plugin.
 	WatchSettings(context.Context, *connect.Request[v1.WatchSettingsRequest], *connect.ServerStream[v1.WatchSettingsResponse]) error
 }
 

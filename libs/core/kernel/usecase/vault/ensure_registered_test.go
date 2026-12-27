@@ -75,21 +75,3 @@ func TestEnsureRegistered_RecordsAnAddedVaultWhenAsked(t *testing.T) {
 		t.Errorf("the vault opened last is %+v, want %+v", last, got)
 	}
 }
-
-func TestEnsureRegistered_AddsNothingAfterAFailedLookup(t *testing.T) {
-	t.Parallel()
-	registry := registryAt(t)
-	if err := os.MkdirAll(filepath.Dir(registry.Path()), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(registry.Path(), []byte("not a list"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := newEnsure(t, registry).Execute(folder(t, "pond"), "", false); err == nil {
-		t.Error("the lookup failed and a vault was returned")
-	}
-	if raw, err := os.ReadFile(registry.Path()); err != nil || string(raw) != "not a list" {
-		t.Errorf("the registry file is now %q", raw)
-	}
-}

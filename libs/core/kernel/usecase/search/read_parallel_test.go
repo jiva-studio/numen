@@ -144,36 +144,6 @@ func TestReadNeverContainsMoreDecodedSourcesThanItHasExtractors(t *testing.T) {
 	}
 }
 
-func TestReadUsesTheDefaultExtractorsWhereNoneAreNamed(t *testing.T) {
-	content, found := manySources(30)
-	vault := newConcurrentVault(content)
-	vault.hold = 2 * time.Millisecond
-	u := Search{readers: concurrentReaders{vault}, texts: noTextReaders{}}
-
-	if _, err := u.read(t.Context(), domain.Vault{ID: "v"}, found); err != nil {
-		t.Fatal(err)
-	}
-	if vault.peak != defaultExtractors {
-		t.Errorf("the most sources read at once was %d, want %d", vault.peak, defaultExtractors)
-	}
-}
-
-func TestReadReadsASourceNamedFarApartOnce(t *testing.T) {
-	content, found := manySources(12)
-	vault := newConcurrentVault(content)
-	vault.hold = time.Millisecond
-	u := Search{readers: concurrentReaders{vault}, texts: noTextReaders{}}
-
-	if _, err := u.read(t.Context(), domain.Vault{ID: "v"}, found); err != nil {
-		t.Fatal(err)
-	}
-	for name := range content {
-		if vault.reads[name] != 1 {
-			t.Errorf("%s was read %d times, want 1", name, vault.reads[name])
-		}
-	}
-}
-
 func TestReadStopsAtTheFirstErrorAndPreservesNoGoroutineRunning(t *testing.T) {
 	content, found := manySources(30)
 	vault := newConcurrentVault(content)

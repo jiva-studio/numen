@@ -458,32 +458,25 @@ func TestCreateIdentity_CanceledWhileWaitingForTheGateWritesNothing(t *testing.T
 	}
 }
 
-func TestCreateIdentity_ReplacesARecordThatDoesNotParseEvenWhenAChainFileIsThere(t *testing.T) {
+func TestCreateIdentity_ReplacesARecordThatDoesNotParseWithAndWithoutAChainFile(t *testing.T) {
 	t.Parallel()
-	k := newKit("Laptop")
-	if _, err := k.create.Execute(t.Context(), getLegalWords()); err != nil {
-		t.Fatal(err)
-	}
-	k.keys.keys[keyName] = "not-a-record"
-	if _, err := k.get.Execute(t.Context()); !errors.Is(err, identitydomain.ErrNoIdentity) {
-		t.Fatalf("get: error = %v, want ErrNoIdentity", err)
-	}
-	if _, err := k.create.Execute(t.Context(), getLegalWords()); err != nil {
-		t.Fatalf("create over the broken record: %v", err)
-	}
-}
+	for name, hasChain := range map[string]bool{"without a chain file": false, "with a chain file": true} {
+		k := newKit("Laptop")
+		if hasChain {
+			if _, err := k.create.Execute(t.Context(), getLegalWords()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		k.keys.keys[keyName] = "not-a-record"
 
-func TestGetIdentity_ReadsARecordThatDoesNotParseAsNoIdentityAndLetsCreateReplaceIt(t *testing.T) {
-	t.Parallel()
-	k := newKit("Laptop")
-	k.keys.keys[keyName] = "not-a-record"
-	if _, err := k.get.Execute(t.Context()); !errors.Is(err, identitydomain.ErrNoIdentity) {
-		t.Fatalf("error = %v, want ErrNoIdentity", err)
-	}
-	if _, err := k.create.Execute(t.Context(), getLegalWords()); err != nil {
-		t.Fatalf("create over a record that does not parse: %v", err)
-	}
-	if _, err := k.get.Execute(t.Context()); err != nil {
-		t.Errorf("get after create: %v", err)
+		if _, err := k.get.Execute(t.Context()); !errors.Is(err, identitydomain.ErrNoIdentity) {
+			t.Errorf("%s: get before the create: error = %v, want ErrNoIdentity", name, err)
+		}
+		if _, err := k.create.Execute(t.Context(), getLegalWords()); err != nil {
+			t.Errorf("%s: create: %v", name, err)
+		}
+		if _, err := k.get.Execute(t.Context()); err != nil {
+			t.Errorf("%s: get after the create: %v", name, err)
+		}
 	}
 }
