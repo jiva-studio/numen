@@ -64,7 +64,7 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
       if (!opened.ok) return opened
       const { error, detail } = opened.value
       if (!error) return asValue(undefined)
-      return asFailure(detail || formatCodeClause(error))
+      return asFailure(detail || (OPEN_CLAUSES[0] ?? formatCodeClause(error)))
     },
 
     async createVault(name) {
