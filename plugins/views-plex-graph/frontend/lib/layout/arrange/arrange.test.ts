@@ -155,6 +155,16 @@ describe('what does not fit is reported and not dropped silently', () => {
 })
 
 describe('the extent', () => {
+  it('contains every node of a graph with no window', () => {
+    const { nodes, extent } = arrangePlex(graphs.typical)
+    for (const node of nodes) {
+      expect(node.x - node.width / 2).toBeGreaterThanOrEqual(extent.minX)
+      expect(node.x + node.width / 2).toBeLessThanOrEqual(extent.maxX)
+      expect(node.y - node.height / 2).toBeGreaterThanOrEqual(extent.minY)
+      expect(node.y + node.height / 2).toBeLessThanOrEqual(extent.maxY)
+    }
+  })
+
   it('is the focus box alone when the note remains alone', () => {
     const { extent } = arrangePlex(graphs.solitary)
     const { width, height } = DEFAULT_OPTIONS.focusSize

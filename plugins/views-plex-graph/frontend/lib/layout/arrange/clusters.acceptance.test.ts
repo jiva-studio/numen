@@ -413,6 +413,15 @@ describe('a big group is cut to what fits, not dropped whole', () => {
   })
 })
 
+describe('all five relations in a small window', () => {
+  // The side blocks reach the rows of the parents here, which the random graphs seldom do.
+  it('overlap no two boxes', () => {
+    const five = build('A note', { parent: 3, child: 8, jump: 4, reference: 5, sibling: 3 })
+    const frame = arrange(five, inWindow({ width: 700, height: 600 }))
+    expect(getOverlaps(frame)).toStrictEqual([])
+  })
+})
+
 describe('with no gap no two boxes overlap', () => {
   it.each([1, 2, 5, 9, 16, 30])('arranges %i children at gap 0 and line gap 0', (child) => {
     const graph = build('A note', { parent: 3, child, jump: 4, sibling: 2 })
