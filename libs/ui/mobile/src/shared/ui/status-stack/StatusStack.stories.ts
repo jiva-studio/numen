@@ -9,7 +9,7 @@ import StatusStack from './StatusStack.vue'
 import type { StackedStatus } from './StatusStack.types'
 
 const ITEMS: readonly StackedStatus[] = [
-  { id: 'pump', title: 'Components/Phone/Feedback/Status stack', detail: 'The beds are not watered', tone: 'alarm' },
+  { id: 'pump', title: 'The pump stopped', detail: 'The beds are not watered', tone: 'alarm' },
   { id: 'seeds', title: 'Seeds run low', detail: 'Order more before March', tone: 'caution' },
   { id: 'gate', title: 'The gate is open', detail: '', tone: 'caution' },
 ]
@@ -21,7 +21,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Status stack',
+  title: 'Components/Phone/Feedback/Status stack',
   component: StatusStack,
   args: { count: 3, isSpread: false, onOpen: fn() },
   render: (args) => ({
