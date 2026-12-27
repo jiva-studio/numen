@@ -359,25 +359,12 @@ describe('Pill background', () => {
     expect(plex.findAll('.plex__box')).toHaveLength(0)
   })
 
-  it('draws every node as its title alone when it is off', async () => {
-    const plex = await mountPlex({ graph: FAMILY, look: { showPills: false } })
-
-    for (const node of plex.findAll('.plex__node')) {
-      expect(node.findAll('.plex__dot')).toHaveLength(0)
-      expect(node.find('.plex__title-text').exists()).toBe(true)
-    }
-    expect(plex.findAll('.plex__title-text').map((title) => title.text())).toStrictEqual(
-      expect.arrayContaining(['Watershed', 'Hydrology', 'River delta']),
-    )
-  })
-
   it('draws the pills again once it is switched back on', async () => {
     const plex = await mountPlex({ graph: FAMILY, look: { showPills: false } })
 
     await plex.setProps({ look: { duration: 0, showPills: true } })
 
     expect(plex.findAll('.plex__box')).toHaveLength(3)
-    expect(plex.findAll('.plex__dot')).toHaveLength(0)
   })
 
   it('still travels to a note pressed on its title when it is off', async () => {

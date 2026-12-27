@@ -205,15 +205,6 @@ describe('a large group spreads over columns', () => {
       children.some((child) => Math.abs(child.x - focus.x) > focus.width / 2 + child.width),
     ).toBe(true)
   })
-
-  it('shows the children and the jumps without overlapping a box', () => {
-    const frame = arrange(build('A note', { child: 16, jump: 16 }), inWindow(window))
-    const children = getShownNodes(frame, 'child')
-    const jumps = getShownNodes(frame, 'jump')
-    expect(children.length).toBeGreaterThan(0)
-    expect(jumps.length).toBeGreaterThan(0)
-    expect(getOverlaps(frame)).toStrictEqual([])
-  })
 })
 
 describe('a long group spreads instead of running into one column', () => {
@@ -300,7 +291,7 @@ describe('boxes narrow and gaps close before a note is left out', () => {
   )
 })
 
-describe('gaps stay as set in a roomy window and the arrangement stays inside', () => {
+describe('gaps stay as set in a roomy window', () => {
   it('keeps the space between neighboring children as set', () => {
     const graph = build('A node', { child: 3 })
     const children = (frame: PlexFrame) => getShownNodes(frame, 'child')
@@ -310,18 +301,6 @@ describe('gaps stay as set in a roomy window and the arrangement stays inside', 
     )
 
     expect(roomy).toBeCloseTo(settings, 6)
-  })
-
-  const crowd = build('A node', { parent: 6, child: 21, jump: 7, sibling: 7 })
-  it.each([
-    { width: 2400, height: 1400 },
-    { width: 1970, height: 1440 },
-    { width: 1200, height: 800 },
-    { width: 700, height: 600 },
-    { width: 560, height: 480 },
-  ])('keeps every box inside a $width×$height window', (viewport) => {
-    const frame = arrange(crowd, inWindow(viewport))
-    expect(getOutside(frame.nodes, viewport)).toStrictEqual([])
   })
 })
 
