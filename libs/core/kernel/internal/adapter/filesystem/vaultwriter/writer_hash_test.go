@@ -215,3 +215,18 @@ func TestWritersWithoutLocksCountNoVersion(t *testing.T) {
 		t.Errorf("GetVersion = %d, want 0", got)
 	}
 }
+
+func TestANoteInAnIgnoredFolderIsRefused(t *testing.T) {
+	writer, root := openWriter(t)
+	const path = ".hidden/n.md"
+
+	if err := writer.Create(t.Context(), path, []byte("text")); !errors.Is(err, edit.ErrNotANote) {
+		t.Errorf("create returned %v, want ErrNotANote", err)
+	}
+	if _, err := writer.Write(t.Context(), path, []byte("text"), domain.FileStat{}); !errors.Is(err, edit.ErrNotANote) {
+		t.Errorf("write returned %v, want ErrNotANote", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".hidden")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("folder stat returned %v, want no folder", err)
+	}
+}
