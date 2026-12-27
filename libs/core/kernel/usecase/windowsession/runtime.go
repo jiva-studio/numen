@@ -62,7 +62,9 @@ func (r *Runtime) SetVault(v domain.Vault) {
 	r.vault.Store(&v)
 }
 
-func (r *Runtime) updateVault(v domain.Vault, changes Changes) {
+// UpdateVault replaces what the window knows of the vault it has open and publishes a reload, so the views read the vault
+// again. A window that has another vault open stays as it is.
+func (r *Runtime) UpdateVault(v domain.Vault, changes Changes) {
 	r.vaultMu.Lock()
 	defer r.vaultMu.Unlock()
 	if r.GetCurrentVault().ID != v.ID {

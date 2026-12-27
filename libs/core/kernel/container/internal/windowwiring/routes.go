@@ -196,8 +196,7 @@ func newPluginVaultList(
 	state *editor.Session, changes vaultwiring.VaultListUseCases, ports registry.Ports, readers vaultport.VaultReaders, open windowsession.OpenPluginVault,
 ) pluginvault.ListAccess {
 	return pluginvault.NewListAccess(
-		windowsession.NewAddPluginVault(changes.Add, ports.Vaults, ports.Saver, &state.Runtime, &state.Notices.ChangeEvents),
-		vault.NewRenameVault(ports.Lookup, changes.Rename, readers), changes.Remove, open,
+		vault.NewAddPluginVault(changes.Add, state), vault.NewRenameVault(ports.Lookup, changes.Rename, readers), changes.Remove, open,
 		registry.NewFolderCheck(readers), state.GetCurrentVault,
 	)
 }

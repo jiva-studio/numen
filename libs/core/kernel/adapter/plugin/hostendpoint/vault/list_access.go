@@ -12,7 +12,7 @@ import (
 // ListAccess is the List a window gives the plugins that have vault:manage, made of the use cases the window itself
 // changes the list with, so a plugin and the user see the same errors.
 type ListAccess struct {
-	add             windowsession.AddPluginVault
+	add             vaults.AddPluginVault
 	rename          *vaults.RenameVault
 	remove          vaults.Remove
 	open            windowsession.OpenPluginVault
@@ -22,7 +22,7 @@ type ListAccess struct {
 
 // NewListAccess makes the list over the use cases, and current, the vault the window shows.
 func NewListAccess(
-	add windowsession.AddPluginVault, rename *vaults.RenameVault, remove vaults.Remove, open windowsession.OpenPluginVault,
+	add vaults.AddPluginVault, rename *vaults.RenameVault, remove vaults.Remove, open windowsession.OpenPluginVault,
 	missing registry.FolderCheck, getCurrentVault func() domain.Vault,
 ) ListAccess {
 	return ListAccess{add: add, rename: rename, remove: remove, open: open, missing: missing, getCurrentVault: getCurrentVault}
