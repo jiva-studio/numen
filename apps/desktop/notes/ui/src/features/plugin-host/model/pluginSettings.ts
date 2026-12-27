@@ -1,36 +1,33 @@
 import { watch } from 'vue'
 import { runInBackground } from '@numen/ui'
 import {
-  DEFAULT_PLUGIN_ENABLED,
   createPluginStatus,
-  isPluginEnabledValue,
   type Disposable,
   type EditorSettings,
   type JsonValue,
   type PluginStatus,
 } from '@numen/plugin-host'
-import type { SettingEdit, SettingsStore } from '@/entities/settings'
+import { hasPluginSwitch, type SettingEdit, type SettingsStore } from '@/entities/settings'
+
 const getPluginSetting = (
   rest: SettingsStore,
   pluginId: string,
   key: string,
-): JsonValue | undefined => {
-  const value = rest.read.getCommittedSetting([pluginId, key])
-  if (value !== undefined) return value
-  return key === 'enabled' ? DEFAULT_PLUGIN_ENABLED : undefined
-}
+): JsonValue | undefined =>
+  key === 'enabled'
+    ? rest.read.isPluginEnabled(pluginId)
+    : rest.read.getCommittedSetting([pluginId, key])
 
-/** Where the plugins stand, as the settings say which are enabled. */
+/** Where the plugins stand, as the core announces which are enabled. */
 export const createWindowPluginStatus = (rest: SettingsStore): PluginStatus =>
   createPluginStatus({
-    isEnabled: (id) => isPluginEnabledValue(getPluginSetting(rest, id, 'enabled')),
+    isEnabled: (id) => rest.read.isPluginEnabled(id),
   })
 
 const ROW_KEYS = new Set(['connections', 'detectedConnections'])
 
 const hasRowChange = (batch: readonly SettingEdit[]): boolean =>
-  batch.length === 0 ||
-  batch.some(({ at }) => ROW_KEYS.has(at[0] ?? '') || (at.length === 2 && at[1] === 'enabled'))
+  hasPluginSwitch(batch) || batch.some(({ at }) => ROW_KEYS.has(at[0] ?? ''))
 
 /**
  * Calls the handler after each batch of changes that can change the rows a plugin lists: a change of a
@@ -59,8 +56,11 @@ export function createPluginSettingsAccessor(
     handler: (value: JsonValue | undefined) => void | Promise<void>,
   ): Disposable => ({
     dispose: watch(
-      () => getSetting(pluginId, key),
-      (newVal) => {
+      [
+        () => getSetting(pluginId, key),
+        () => (key === 'enabled' ? rest.read.getAnnouncementCount(pluginId) : 0),
+      ],
+      ([newVal]) => {
         runInBackground(Promise.resolve(handler(newVal)), (error) => reportError(pluginId, error))
       },
     ),

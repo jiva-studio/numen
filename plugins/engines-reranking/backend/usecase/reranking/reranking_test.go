@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"slices"
 	"strings"
 	"sync"
@@ -134,9 +133,19 @@ func (r *reports) getTexts() []string {
 	return slices.Clone(r.texts)
 }
 
+type stubTurn struct {
+	err error
+}
+
+func (s stubTurn) Release() error { return s.err }
+
+func (stubTurn) WatchWaiting() <-chan struct{} { return nil }
+
+func grantTurn(context.Context, host.Work) (host.Turn, error) { return stubTurn{}, nil }
+
 func newRerankingUseCase(t *testing.T, open *opener, report *reports) *reranking.Reranker {
 	t.Helper()
-	r, err := reranking.New(shippedSource{}, open.open, hosttest.NewQueue().EnqueueWork, report.report)
+	r, err := reranking.New(shippedSource{}, open.open, grantTurn, report.report)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +332,7 @@ func TestRerankOfAnotherProfileClosesTheLoadedModel(t *testing.T) {
 
 func TestCloseClosesTheLoadedModel(t *testing.T) {
 	open := newOpener()
-	r, err := reranking.New(shippedSource{}, open.open, hosttest.NewQueue().EnqueueWork, (&reports{}).report)
+	r, err := reranking.New(shippedSource{}, open.open, grantTurn, (&reports{}).report)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -492,7 +501,7 @@ func TestRerankReloadsWhenProfileFilesChange(t *testing.T) {
 		}},
 	}
 	open := newOpener()
-	r, err := reranking.New(src, open.open, hosttest.NewQueue().EnqueueWork, (&reports{}).report)
+	r, err := reranking.New(src, open.open, grantTurn, (&reports{}).report)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -530,7 +539,7 @@ func TestRerankReloadsWhenProfileFilesChange(t *testing.T) {
 
 func TestRerankAfterCloseReturnsTryNext(t *testing.T) {
 	open := newOpener()
-	r, err := reranking.New(shippedSource{}, open.open, hosttest.NewQueue().EnqueueWork, (&reports{}).report)
+	r, err := reranking.New(shippedSource{}, open.open, grantTurn, (&reports{}).report)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -568,7 +577,7 @@ func TestRerankOtherModelIgnoresFailedLoad(t *testing.T) {
 		}
 		return &fakeScorer{profile: p, score: scoreByLength}, nil
 	}
-	r, err := reranking.New(shippedSource{}, openFn, hosttest.NewQueue().EnqueueWork, (&reports{}).report)
+	r, err := reranking.New(shippedSource{}, openFn, grantTurn, (&reports{}).report)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -676,7 +685,7 @@ func TestCloseCancelsAndWaitsForActiveLoad(t *testing.T) {
 		finished.Store(true)
 		return nil, ctx.Err()
 	}
-	r, err := reranking.New(shippedSource{}, openFn, hosttest.NewQueue().EnqueueWork, (&reports{}).report)
+	r, err := reranking.New(shippedSource{}, openFn, grantTurn, (&reports{}).report)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -734,7 +743,7 @@ func TestModelSwitchReportsCloseError(t *testing.T) {
 			closeErr:   closeErr,
 		}, nil
 	}
-	r, err := reranking.New(shippedSource{}, openFn, hosttest.NewQueue().EnqueueWork, report.report)
+	r, err := reranking.New(shippedSource{}, openFn, grantTurn, report.report)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -755,17 +764,10 @@ func TestModelSwitchReportsCloseError(t *testing.T) {
 	}
 }
 
-type failingTurn struct {
-	err error
-}
-
-func (f failingTurn) Release() error                { return f.err }
-func (f failingTurn) WatchWaiting() <-chan struct{} { return nil }
-
 func TestRerankJoinsTurnReleaseError(t *testing.T) {
 	releaseErr := errors.New("release failed")
 	queue := func(context.Context, host.Work) (host.Turn, error) {
-		return failingTurn{err: releaseErr}, nil
+		return stubTurn{err: releaseErr}, nil
 	}
 	open := newOpener()
 	r, err := reranking.New(shippedSource{}, open.open, queue, (&reports{}).report)
@@ -803,7 +805,7 @@ func TestRerankReportsScorerErrorAndCancel(t *testing.T) {
 	openFn := func(context.Context, profile.Profile) (ports.Scorer, error) {
 		return &errorScorer{err: scorerErr}, nil
 	}
-	r, err := reranking.New(shippedSource{}, openFn, hosttest.NewQueue().EnqueueWork, report.report)
+	r, err := reranking.New(shippedSource{}, openFn, grantTurn, report.report)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -823,7 +825,7 @@ func TestRerankReportsScorerErrorAndCancel(t *testing.T) {
 	openCancel := func(context.Context, profile.Profile) (ports.Scorer, error) {
 		return &errorScorer{err: errors.New("aborted"), onCall: cancel}, nil
 	}
-	rc, err := reranking.New(shippedSource{}, openCancel, hosttest.NewQueue().EnqueueWork, (&reports{}).report)
+	rc, err := reranking.New(shippedSource{}, openCancel, grantTurn, (&reports{}).report)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -840,7 +842,7 @@ func TestRerankReportsScorerErrorAndCancel(t *testing.T) {
 func TestProfileSourceFailureAfterInit(t *testing.T) {
 	src := &dynamicSource{}
 	report := &reports{}
-	r, err := reranking.New(src, newOpener().open, hosttest.NewQueue().EnqueueWork, report.report)
+	r, err := reranking.New(src, newOpener().open, grantTurn, report.report)
 	if err != nil {
 		t.Fatal(err)
 	}

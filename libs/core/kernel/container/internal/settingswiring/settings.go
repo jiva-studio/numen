@@ -31,7 +31,7 @@ type Parts struct {
 	RegistryPath  string
 	Watches       *vaultwatch.Hub
 	SettingsFiles *settingsadapter.Files
-	SettingEvents *settingevents.Events
+	Feeds         settingevents.Feeds
 
 	PluginChanges   *settingsusecase.PluginChanges
 	Infos           themefiles.PluginHost
@@ -135,7 +135,11 @@ func GetSettingsFile(c Parts) (string, error) {
 }
 
 func OpenWatchSettings(c Parts) *settingsusecase.WatchSettingChanges {
-	return settingsusecase.NewWatchSettingChanges(GetFeed(c).Subscribe)
+	var enabled settingsusecase.ChangeSubscriber
+	if c.Feeds.Host != nil {
+		enabled = c.Feeds.Host.Subscribe
+	}
+	return settingsusecase.NewWatchSettingChanges(GetFeed(c).Subscribe, enabled)
 }
 
 func CreateSettingsStore(c Parts) *settingsadapter.Store {
@@ -203,7 +207,7 @@ func GetFeed(c Parts) *settingsusecase.PublishSettingChanges {
 	infos := cmp.Or[settingsusecase.PluginInfos](c.PluginInfos, none.PluginInfos{})
 	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, newCheckedReader(CreateSettingsStore(c)), newDefaults(c), c.SettingsFiles.GetDeclaration(), infos)
 	return settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
-		Broker: c.SettingEvents, Watcher: settingevents.FileWatcher{Hub: c.Watches.GetShared()}, Detected: c.Detection, Report: c.HandleError,
+		Broker: c.Feeds.File, Watcher: settingevents.FileWatcher{Hub: c.Watches.GetShared()}, Detected: c.Detection, Report: c.HandleError,
 		GetPath:     func() (string, error) { return GetSettingsFile(c) },
 		AddDetected: func(values settingsdomain.Values) { settingsadapter.AddDetectedConnectionIDs(values, c.Detection) },
 	})

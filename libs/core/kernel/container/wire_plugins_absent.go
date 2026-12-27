@@ -12,7 +12,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/absent"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
-	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
 func newAbsentExecution(reason plugindomain.UnavailableReason, cause error) *PluginExecution {
@@ -38,7 +37,6 @@ func newAbsentPreferences() *PluginPreferences {
 			PluginSettings: settings,
 		},
 		ApplySetting: func(context.Context, string, string, any) error { return nil },
-		views:        pluginViews{Follow: func(settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber { return nil }},
 		SetStorage:   func(string, string) {},
 		SetRunMode:   func(string) {},
 	}

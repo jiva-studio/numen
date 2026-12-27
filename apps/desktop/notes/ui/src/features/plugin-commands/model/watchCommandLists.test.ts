@@ -2,8 +2,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { watchCommandLists } from './watchCommandLists'
+import { createEmitter } from '@/shared/api/emitter'
+import type { SettingEdit } from '@/entities/settings'
 import type { DeclaredCommands } from './declaredCommands'
-import type { JsonValue } from '@/shared/api/json'
 
 const PLEX = 'org.example.plex'
 
@@ -11,22 +12,17 @@ function setup(load = vi.fn(async (): Promise<void> => undefined)) {
   const isOpen = ref(false)
   const writeMessage = vi.fn()
   const plugins = ref([{ id: PLEX, isActive: false }])
-  const settings = ref<Record<string, JsonValue>>({})
-  const getCommittedSetting = (path: readonly string[]) => settings.value[path.join('.')]
+  const changes = createEmitter<readonly SettingEdit[]>()
   watchCommandLists(
     {
       commandDeclarations: { load } as unknown as DeclaredCommands,
       writeMessage,
       plugins,
-      getCommittedSetting,
+      changes,
     },
     isOpen,
   )
-  const switchOff = async () => {
-    settings.value = { ...settings.value, [`${PLEX}.enabled`]: false }
-    await nextTick()
-  }
-  return { load, switchOff, plugins, isOpen, writeMessage }
+  return { load, plugins, isOpen, writeMessage, announce: changes.emit }
 }
 
 describe('the lists of declared commands', () => {
@@ -34,12 +30,22 @@ describe('the lists of declared commands', () => {
     expect(setup().load).toHaveBeenCalledTimes(1)
   })
 
-  it('are read again when a plugin without a backend is switched off', async () => {
-    const { load, switchOff } = setup()
+  it('are read again when the core announces that a plugin is on or off, and after the stream was lost', () => {
+    const { load, announce } = setup()
 
-    await switchOff()
-
+    announce([{ at: [PLEX, 'enabled'], value: 'false' }])
     expect(load).toHaveBeenCalledTimes(2)
+
+    announce([])
+    expect(load).toHaveBeenCalledTimes(3)
+  })
+
+  it('are not read again when another setting changes', () => {
+    const { load, announce } = setup()
+
+    announce([{ at: [PLEX, 'layout'], value: 'false' }])
+
+    expect(load).toHaveBeenCalledTimes(1)
   })
 
   it('are read again when a plugin starts', async () => {
