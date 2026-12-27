@@ -24,13 +24,12 @@ interface Case {
   readonly rooms: ReadonlyMap<string, NodeRoom>
 }
 
-const createCase = (): Case => {
+const createCase = (maxTopRows = 0): Case => {
   const viewport = { width: whole(480, 1400), height: whole(360, 900) }
   const nodes: PlexNode[] = [{ id: 'focus', title: 'Focus', relation: 'focus' }]
   const edges: PlexEdge[] = []
   const widths = new Map<string, number>()
   const rooms = new Map<string, NodeRoom>()
-  const maxTopRows = Math.floor(randomTop() * 2) * 2
   for (const relation of RELATIONS_ALL) {
     for (let index = whole(0, 22); index > 0; index--) {
       const id = `${relation}-${index}`
@@ -45,7 +44,8 @@ const createCase = (): Case => {
   return { graph: { nodes, edges }, viewport, widths, rooms }
 }
 
-const cases = Array.from({ length: ROUNDS }, createCase)
+const cases = Array.from({ length: ROUNDS }, () => createCase())
+const casesWithRoomAbove = Array.from({ length: ROUNDS / 3 }, () => createCase(2))
 
 const arrangeCase = ({ graph, viewport, widths, rooms }: Case) =>
   arrangePlex(graph, {
@@ -73,7 +73,7 @@ const getFocusBox = (frame: ReturnType<typeof arrangeCase>) => {
 }
 
 describe('what is visible of a graph', () => {
-  it.each(cases.map((one, round) => [round, one] as const))(
+  it.each([...cases, ...casesWithRoomAbove].map((one, round) => [round, one] as const))(
     'adds up to what arrived, fits the window and overlaps nothing, in case %i',
     (_, one) => {
       const frame = arrangeCase(one)

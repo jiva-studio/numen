@@ -635,16 +635,13 @@ describe('the titles of one line', () => {
       opacity: 1,
     }
     const [resolved] = placeTitles(
-      [createLine([{ text: 'guides' }, { text: 'shelters' }], [])],
+      [createLine([{ text: 'up' }, { text: 'down' }], [])],
       [box],
       edgeRouting,
     )
-    const centers = new Map(
-      resolved!.titles.map((title, index) => [title.words, getCenters(resolved!)[index]!]),
-    )
 
-    expect(centers.get('guides') ?? -1).toBeLessThanOrEqual(0)
-    expect(centers.get('shelters') ?? 1).toBeGreaterThan(0)
+    expect(resolved!.titles.map((title) => title.words)).toStrictEqual(['down'])
+    expect(getCenters(resolved!)[0]).toBeGreaterThan(0)
   })
 })
 
