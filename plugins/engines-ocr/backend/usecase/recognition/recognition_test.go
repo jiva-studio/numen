@@ -600,8 +600,8 @@ func TestStartShowsTheTaskAndReservesTheFileUntilTheRunEnds(t *testing.T) {
 		t.Fatalf("Start = %v, %v", isStarted, err)
 	}
 	want := host.Task{ID: bookTask, Title: "Recognizing scan.pdf", Detail: book, IsUserStarted: true}
-	if tasks := s.queue.ListTasks(); !slices.Equal(tasks, []host.Task{want}) {
-		t.Errorf("the tasks right after Start are %+v, want %+v", tasks, want)
+	if reports := s.queue.ListReports(); len(reports) == 0 || reports[0] != want {
+		t.Errorf("the tasks reported right after Start are %+v, want first %+v", reports, want)
 	}
 	<-started
 	if isRunning, err := s.recognitions.IsRunning(t.Context(), "", book); err != nil || !isRunning {

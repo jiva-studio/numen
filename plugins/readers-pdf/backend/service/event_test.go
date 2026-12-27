@@ -5,40 +5,52 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/extract"
 )
 
+func newFollowedSpace(t *testing.T) (*testsupport.Space, *testsupport.TextRequests, *extract.Follower) {
+	t.Helper()
+	space, writer := testsupport.NewSpace("vault"), testsupport.NewTextRequests()
+	end := host.FileChangeCursor{FeedID: "feed", Seq: 1}
+	space.Feed.SetPage(host.FileChangeCursor{}, host.FileChangePage{
+		Changes: []host.FileChange{{SourceID: 1, Path: "books/tiny.pdf", Event: host.EventFileAdded, Seq: 1}}, Next: end,
+	})
+	follower := testsupport.NewFollower(t, testsupport.NewSpaces(space), writer, func(what string, err error) { t.Errorf("%s: %v", what, err) })
+	return space, writer, follower
+}
+
+func getTinyRequests() []extract.Request {
+	return []extract.Request{{Vault: "vault", Path: "books/tiny.pdf"}}
+}
+
 func TestAFilesChangedEventWritesTheTextLayersTheFeedNames(t *testing.T) {
-	f := testsupport.NewFollowedVault(t, map[string][]byte{"books/tiny.pdf": testsupport.ReadFixture(t, "tiny.pdf")})
-	follower := f.NewFollower(t)
+	_, writer, follower := newFollowedSpace(t)
 	app := &App{follower: follower}
 
-	if err := app.HandleEvent(t.Context(), hosttest.GetIndexChangedEvent("vault")); err != nil {
+	if err := app.HandleEvent(t.Context(), "onIndexChanged:vault"); err != nil {
 		t.Fatal(err)
 	}
 	follower.Wait()
-	if got := f.Texts.TakeChanges(); len(got) != 0 {
-		t.Fatalf("an onIndexChanged event made the text layers of %v", got)
+	if got := writer.TakeRequests(); len(got) != 0 {
+		t.Fatalf("an onIndexChanged event asked for the text layers %+v", got)
 	}
 
 	if err := app.HandleEvent(t.Context(), "onFilesChanged:vault"); err != nil {
 		t.Fatal(err)
 	}
 	follower.Wait()
-	if text := testsupport.ReadLive(t, f.Texts, "books/tiny.pdf"); text.Version().Kind != extract.TextKind {
-		t.Errorf("the live version is of kind %q, want %q", text.Version().Kind, extract.TextKind)
+	if got := writer.TakeRequests(); !slices.Equal(got, getTinyRequests()) {
+		t.Errorf("the text layers asked for are %+v, want %+v", got, getTinyRequests())
 	}
 }
 
 func TestAStartedPluginFollowsTheFeedOfTheShownVault(t *testing.T) {
-	f := testsupport.NewFollowedVault(t, map[string][]byte{"books/tiny.pdf": testsupport.ReadFixture(t, "tiny.pdf")})
-	follower := f.NewFollower(t)
+	space, writer, follower := newFollowedSpace(t)
 	s := server.New()
-
-	followShownVault(s, f.Vault, follower)
+	followShownVault(s, space.Vault, follower)
 	defer func() {
 		if err := s.Close(); err != nil {
 			t.Error(err)
@@ -48,14 +60,20 @@ func TestAStartedPluginFollowsTheFeedOfTheShownVault(t *testing.T) {
 	deadline := time.After(10 * time.Second)
 	for {
 		follower.Wait()
-		if got := f.Texts.TakeChanges(); slices.Equal(got, []string{"books/tiny.pdf"}) {
+		if got := writer.TakeRequests(); slices.Equal(got, getTinyRequests()) {
 			return
 		}
 		select {
 		case <-deadline:
-			t.Error("the started plugin made no text layer of books/tiny.pdf")
+			t.Error("the started plugin asked for no text layer of books/tiny.pdf")
 			return
 		case <-time.After(10 * time.Millisecond):
 		}
+	}
+}
+
+func TestAnEventBeforeTheStartOfThePluginIsIgnored(t *testing.T) {
+	if err := NewApp().HandleEvent(t.Context(), "onFilesChanged:vault"); err != nil {
+		t.Errorf("HandleEvent = %v, want no error", err)
 	}
 }
