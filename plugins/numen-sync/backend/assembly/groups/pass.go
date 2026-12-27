@@ -126,9 +126,22 @@ type Changes struct {
 func (g Changes) NewReadChanges() *changes.ReadChanges {
 	return changes.NewReadChanges(changes.Deps{
 		State:  g.State,
-		Scan:   localchanges.NewScanLocalChanges(localchanges.Deps{Host: g.Host, State: g.Sightings, Clock: g.Clock, Settle: g.Settle}),
-		Detect: localchanges.NewDetectMoves(localchanges.DetectDeps{Host: g.Host, State: g.Absences, Clock: g.Clock, Delay: g.RemovalDelay, Settle: g.Settle}),
+		Scan:   g.newScan(),
+		Detect: g.newDetect(),
 	})
+}
+
+// NewFindMoves returns the step that finds the files the person moved in a vault on this device.
+func (g Changes) NewFindMoves() *localchanges.FindMoves {
+	return localchanges.NewFindMoves(g.newScan(), g.newDetect())
+}
+
+func (g Changes) newScan() *localchanges.ScanLocalChanges {
+	return localchanges.NewScanLocalChanges(localchanges.Deps{Host: g.Host, State: g.Sightings, Clock: g.Clock, Settle: g.Settle})
+}
+
+func (g Changes) newDetect() *localchanges.DetectMoves {
+	return localchanges.NewDetectMoves(localchanges.DetectDeps{Host: g.Host, State: g.Absences, Clock: g.Clock, Delay: g.RemovalDelay, Settle: g.Settle})
 }
 
 // Uploads is what the commits of a pass and the uploads of the bodies of their files work with.

@@ -228,6 +228,21 @@ func TestEventBusReportsTheFailureOfADelivery(t *testing.T) {
 	}
 }
 
+func TestClosingTheBusReportsAFailedLastDeliveryOnceAndSucceeds(t *testing.T) {
+	failure := errors.New("the listener refused the event")
+	var reported []error
+	bus := New(nil, testsupport.NewClock(), 50*time.Millisecond, 200*time.Millisecond, func(err error) { reported = append(reported, err) })
+	defer bus.Subscribe("onSave", func(context.Context, string) error { return failure })()
+	bus.Publish("onSave")
+
+	if err := bus.Close(t.Context()); err != nil {
+		t.Errorf("Close returned %v, want nil: the bus ended", err)
+	}
+	if len(reported) != 1 || !errors.Is(reported[0], failure) {
+		t.Errorf("reported %v, want %v once", reported, failure)
+	}
+}
+
 func TestEventBusThrottleBurstStartsOneDispatch(t *testing.T) {
 	prev := runtime.GOMAXPROCS(1)
 	defer runtime.GOMAXPROCS(prev)

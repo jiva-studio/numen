@@ -456,3 +456,21 @@ func (f *Guard) Execute(_ context.Context, in transfer.GuardInput) (transfer.Ver
 	}
 	return f.Verdict, nil
 }
+
+// Moves answers with the files moved on this device, the new path of each by the path of its record, or Err.
+type Moves struct {
+	Paths map[string]string
+	Err   error
+	Calls int
+}
+
+func (f *Moves) Execute(_ context.Context, _ domain.VaultID, records []transfer.FileRecord) ([]transfer.Move, error) {
+	f.Calls++
+	var moves []transfer.Move
+	for _, record := range records {
+		if to, isMoved := f.Paths[record.Path]; isMoved {
+			moves = append(moves, transfer.Move{Record: record, To: to})
+		}
+	}
+	return moves, f.Err
+}

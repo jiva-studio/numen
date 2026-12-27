@@ -22,11 +22,11 @@ func startFullQueue(t *testing.T) (*queue, []note.Head, chan struct{}) {
 	collected := make(chan struct{})
 	q := startQueue(t.Context(), heads, func(_ context.Context, head note.Head) (transfer.Body, error) {
 		if head.Stored.ID[0] != 1 {
-			return func(context.Context, *domain.FileStat) error { return nil }, nil
+			return func(context.Context, string, *domain.FileStat) error { return nil }, nil
 		}
 		kept := &payload{}
 		runtime.AddCleanup(kept, func(done chan struct{}) { close(done) }, collected)
-		return func(context.Context, *domain.FileStat) error { _ = kept.bytes[0]; return nil }, nil
+		return func(context.Context, string, *domain.FileStat) error { _ = kept.bytes[0]; return nil }, nil
 	})
 	t.Cleanup(q.stop)
 	return q, heads, collected
@@ -54,7 +54,7 @@ func TestQueue_TakenBody_IsNotRetainedByTheQueue(t *testing.T) {
 	if err != nil || !isQueued || body == nil {
 		t.Fatalf("take = %v, %v, want the body", err, isQueued)
 	}
-	if err := body(t.Context(), nil); err != nil {
+	if err := body(t.Context(), heads[0].Meta.Path, nil); err != nil {
 		t.Fatal(err)
 	}
 	body = nil

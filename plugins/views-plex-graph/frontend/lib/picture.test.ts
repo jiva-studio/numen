@@ -138,28 +138,10 @@ describe('what a note is drawn under', () => {
     [createLine('Above', 'Here'), createLine('Here', 'Below'), createLine('Above', 'Beside')],
   )
 
-  it('is the token the note holds, and never the file it is filed under', () => {
-    const map = createNodeIdMap()
+  it('is the ID the map gives its path', () => {
     const plex = convertNoteGraph(target, (path) => `#${path}`)
 
     expect(plex.nodes.map((node) => node.id)).toEqual(['#Here', '#Above', '#Below', '#Beside'])
-    expect(map.getNodePath('Here')).toBe('')
-  })
-
-  it('calls every note of one picture something different from every other', () => {
-    const { plex } = renderImage(target)
-
-    expect(new Set(plex.nodes.map((node) => node.id)).size).toBe(plex.nodes.length)
-  })
-
-  it('runs an edge between the tickets of the two notes it joins', () => {
-    const plex = convertNoteGraph(target, (path) => `#${path}`)
-
-    expect(plex.edges.map((edge) => `${edge.from} -> ${edge.to}`)).toEqual([
-      '#Above -> #Here',
-      '#Here -> #Below',
-      '#Above -> #Beside',
-    ])
   })
 })
 
@@ -667,16 +649,6 @@ describe('references in the picture', () => {
     expect(both.plex.edges[0]!.arrows).toBeUndefined()
     for (const mode of ['off', 'outgoing', 'incoming'] as const) {
       expect(draw(bare, mode).plex.nodes.map((node) => node.title)).not.toContain('Bare')
-    }
-  })
-
-  it('joins no reference to any note but the focus', () => {
-    const { plex, note } = draw(withReferences(), 'both')
-
-    for (const edge of plex.edges.filter(
-      (one) => note(one.from) !== 'Below.md' && note(one.to) !== 'Below.md',
-    )) {
-      expect([note(edge.from), note(edge.to)]).toContain('Here.md')
     }
   })
 

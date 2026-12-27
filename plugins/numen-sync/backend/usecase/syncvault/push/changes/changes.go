@@ -59,7 +59,7 @@ func (u *ReadChanges) Execute(ctx context.Context, id domain.VaultID, mode trans
 	if err != nil {
 		return found, err
 	}
-	input := transfer.ScanInput{VaultID: id, Bases: getBases(records), Records: records, ScanMode: mode}
+	input := transfer.ScanInput{VaultID: id, Bases: transfer.GetBases(records), Records: records, ScanMode: mode}
 	changes, seen, err := u.deps.Scan.Execute(ctx, input)
 	if err != nil {
 		return found, err
@@ -73,12 +73,4 @@ func (u *ReadChanges) Execute(ctx context.Context, id domain.VaultID, mode trans
 		return found, err
 	}
 	return ports.LocalChanges{Records: records, Changes: changes, Scan: scan, Failures: link.UploadFailures}, nil
-}
-
-func getBases(records []transfer.FileRecord) map[string]string {
-	bases := make(map[string]string, len(records))
-	for _, record := range records {
-		bases[record.Path] = record.BaseHash
-	}
-	return bases
 }

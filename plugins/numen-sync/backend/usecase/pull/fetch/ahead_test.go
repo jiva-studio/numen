@@ -62,12 +62,12 @@ func newCountedFetcher(t *testing.T, w *pulltest.World) (*fetch.Fetcher, *counte
 	return fetcher, blobs
 }
 
-func write(t *testing.T, body transfer.Body) {
+func write(t *testing.T, body transfer.Body, filePath string) {
 	t.Helper()
 	if body == nil {
 		t.Fatal("body = nil, want one")
 	}
-	if err := body(t.Context(), nil); err != nil {
+	if err := body(t.Context(), filePath, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -85,7 +85,7 @@ func TestPrepare_ReturnsTheBodyStartFetched(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		write(t, body)
+		write(t, body, meta.Path)
 		if reads, _ := blobs.count(); reads != 1 {
 			t.Errorf("blob reads = %d, want 1", reads)
 		}
@@ -108,7 +108,7 @@ func TestPrepare_ReadsAHeadStartDidNotFetch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		write(t, body)
+		write(t, body, secondMeta.Path)
 		if string(w.Files.Created["Notes.md"]) != "notes" {
 			t.Errorf("created = %q, want the notes", w.Files.Created["Notes.md"])
 		}
@@ -129,7 +129,7 @@ func TestPrepare_ReadsAgainAHeadDropped(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		write(t, body)
+		write(t, body, meta.Path)
 		if reads, _ := blobs.count(); reads != 2 {
 			t.Errorf("blob reads = %d, want 2", reads)
 		}
@@ -150,7 +150,7 @@ func TestPrepare_ReadsAgainAfterTheStop(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		write(t, body)
+		write(t, body, meta.Path)
 		if reads, _ := blobs.count(); reads != 2 {
 			t.Errorf("blob reads = %d, want 2", reads)
 		}
@@ -228,7 +228,7 @@ func TestPrepare_DoesNotPlaceAFileItCannotStage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := body(t.Context(), nil); !errors.Is(err, full) {
+	if err := body(t.Context(), meta.Path, nil); !errors.Is(err, full) {
 		t.Errorf("writing the body = %v, want %v", err, full)
 	}
 	if len(w.Transfers.Placed) != 0 {
