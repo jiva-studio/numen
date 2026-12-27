@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
@@ -283,4 +284,13 @@ func TestTheRegistryDeclaresTheFiveToolsWithTheirEffects(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("tools = %v, want %v", got, want)
 	}
+}
+
+func TestTheTaskToolTextsFollowTheRules(t *testing.T) {
+	registry, err := tasktools.New(&useCases{}, today.New(fixedClock{})).BuildRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	toolstest.CheckTexts(t, registry)
 }
