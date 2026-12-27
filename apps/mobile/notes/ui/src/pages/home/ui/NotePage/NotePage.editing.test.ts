@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { browserTimer } from '@numen/mobile-ui'
 import { asValue } from '@numen/result'
 import { createVaultFile } from '@/entities/file'
 import { createNoteEditor } from '@/features/note-editor'
@@ -30,6 +31,7 @@ function createEditor(prose: string) {
       writeNote: () => Promise.resolve(asValue(null)),
     },
     path: 'Beds/Beans.md',
+    timer: browserTimer,
     onFailure: () => undefined,
     onClose: () => undefined,
   })

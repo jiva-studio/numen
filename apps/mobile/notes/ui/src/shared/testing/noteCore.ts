@@ -141,9 +141,18 @@ export function createNoteCore(texts: Readonly<Record<string, string>>) {
       files.set(path, createNoteFile(body))
       if (isTold) tell({ paths: [path] })
     },
-    removeNote: (path: string): void => {
+    /** Removes the note elsewhere; with `isTold` false the page is not told. */
+    removeNote: (path: string, isTold = true): void => {
       files.delete(path)
-      tell({ paths: [path] })
+      if (isTold) tell({ paths: [path] })
+    },
+    /** Renames the note elsewhere and returns the function that tells the page. */
+    renameNote: (from: string, to: string): (() => void) => {
+      const file = files.get(from)
+      if (!file) throw new Error(`the vault has no note ${from}`)
+      files.delete(from)
+      files.set(to, file)
+      return () => tell({ paths: [to], renamed: [{ from, to }] })
     },
   }
 }

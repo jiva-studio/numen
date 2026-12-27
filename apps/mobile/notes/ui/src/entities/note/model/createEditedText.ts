@@ -13,21 +13,21 @@ const isSameText = (one: string, other: string): boolean => endLine(one) === end
 export function createEditedText() {
   const prose = ref('')
   let coreProse = ''
-  let baseline: NoteBaseline | null = null
+  let coreStamp: NoteStamp | null = null
   let unansweredText: string | null = null
 
   const hasEdits = (): boolean => unansweredText !== null || prose.value !== coreProse
 
-  function setCoreText(text: string, stamp: NoteStamp | null | undefined): void {
+  function setCoreText(text: string, stamp: NoteStamp | null): void {
     coreProse = text
-    baseline = stamp ? { prose: text, stamp } : null
+    coreStamp = stamp
   }
 
   return {
     prose,
     hasEdits,
     hasUnansweredText: (): boolean => unansweredText !== null,
-    getBaseline: (): NoteBaseline | null => baseline,
+    getBaseline: (): NoteBaseline => ({ prose: coreProse, stamp: coreStamp }),
     isChanged: (read: NoteRead): boolean => !isSameText(read.prose, coreProse),
     /** Shows a text read again, unless there are edits. */
     applyRead: (read: NoteRead): void => {
@@ -43,7 +43,7 @@ export function createEditedText() {
       unansweredText = written
       return (stamp: NoteStamp | null | undefined): void => {
         unansweredText = null
-        if (stamp !== undefined) setCoreText(written, stamp ?? baseline?.stamp)
+        if (stamp !== undefined) setCoreText(written, stamp ?? coreStamp)
       }
     },
     /** Counts the text sent with no answer as written when it is the text read. */

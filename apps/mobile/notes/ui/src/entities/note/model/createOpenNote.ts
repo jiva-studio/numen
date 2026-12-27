@@ -33,6 +33,7 @@ function createTextWriter(
     if (text.hasUnansweredText()) {
       const read = await notes.readNote(toValue(path))
       if (read.ok) text.applyReadAfterWrite(read.value)
+      else if (!('isMissing' in read)) return read
     }
     const written = text.prose.value
     const baseline = text.getBaseline()
@@ -115,6 +116,11 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
     return runAfterLastCall(() => write(true))
   }
 
+  /** Writes the edits as `keep` does, but a note that is missing at its path is an error and is not made again. */
+  async function keepExisting(): Promise<Result<null>> {
+    return runAfterLastCall(() => write(false))
+  }
+
   async function writeEdits(): Promise<Result<null>> {
     if (!text.hasEdits()) return asValue(null)
     const answer = await write(true)
@@ -129,5 +135,14 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
     return runAfterLastCall(writeEdits)
   }
 
-  return { prose: text.prose, isReading, read, refresh, keep, keepEdits }
+  return {
+    prose: text.prose,
+    hasEdits: text.hasEdits,
+    isReading,
+    read,
+    refresh,
+    keep,
+    keepExisting,
+    keepEdits,
+  }
 }

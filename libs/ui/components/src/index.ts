@@ -87,6 +87,7 @@ export { useFreeSpace, useViewport, useWholeViewport } from './shared/model/view
 export { getPageNavigationAction, type PageNavigationAction } from './shared/lib/dom/pageNavigation'
 export { browserClock, getMonotonicNow, onNextFrame } from './shared/api/clock'
 export type { Clock, Paint } from './shared/lib/time/clock'
+export { getWriteDelay } from './shared/lib/time/writeDelay'
 export {
   doc,
   getCurrentDate,
