@@ -19,11 +19,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
 )
 
+const lectures domain.VaultID = "Lectures"
+
 const (
-	lectures     domain.VaultID = "Lectures"
-	lecture                     = "Lectures/spring-tide.mp3"
-	lectureSound                = "ID3 the bytes of a lecture on the tides"
-	neapTide                    = "Lectures/neap-tide.mp3"
+	lecture      = "Lectures/spring-tide.mp3"
+	lectureSound = "ID3 the bytes of a lecture on the tides"
+	neapTide     = "Lectures/neap-tide.mp3"
 	// workDeadline is how long a transcription may run before the test fails.
 	workDeadline = time.Minute
 )
