@@ -6,7 +6,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
 )
 
-func TestADeckComesBeforeItsConflictCopy(t *testing.T) {
+func TestCompareDecks_OrdersADeckBeforeItsConflictCopy(t *testing.T) {
 	t.Parallel()
 	for _, one := range []struct{ name, first, second string }{
 		{"a copy", "Shopping.md", "Shopping (conflict 2026-12-27).md"},

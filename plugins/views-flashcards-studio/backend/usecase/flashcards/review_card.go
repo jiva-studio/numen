@@ -44,6 +44,10 @@ type reviewCardNotes interface {
 // It writes nothing. A card without a card id cannot be answered and is
 // excluded; assigning card ids is done when the vault's decks are written, before
 // any review card is requested.
+//
+// A deck whose file and card models match its last parse is not parsed again; the others are parsed
+// concurrently on up to Cores workers. A deck that cannot be read contributes no card and is not an
+// error, since the editor reports it as a problem of the deck.
 type ListReviewCards struct {
 	readers  ports.VaultReaders
 	notes    reviewCardNotes
@@ -107,9 +111,6 @@ func (u ListReviewCards) GetDeckPaths(ctx context.Context, v domain.Vault) ([]st
 	return u.notes.ListPathsOfType(ctx, v.ID, format.TypeDeck)
 }
 
-// getReviewCards returns the review cards of the decks at paths, in the order of paths. A deck whose file and card models match its last parse is not parsed again; the
-// others are parsed concurrently on up to Cores workers. A deck that cannot be read contributes
-// no card and is not an error, since the editor reports it as a problem of the deck.
 func (u ListReviewCards) getReviewCards(ctx context.Context, v domain.Vault, paths []string) []ReviewCard {
 	epoch := u.cache.begin()
 	reader, err := u.readers.Open(v)

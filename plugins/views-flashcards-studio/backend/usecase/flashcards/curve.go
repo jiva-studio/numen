@@ -35,7 +35,8 @@ const MostAhead = projection.MostAhead
 // ProjectCurve is the simulator behind the one control of a preset.
 //
 // It reads the vault's answers once and projects them forward at every place of
-// the goal's range. Nothing here writes.
+// the goal's range. Nothing here writes. The review cards of the whole vault are read, because a deck
+// the preset does not schedule can hold the same card id and be the deck the card belongs to.
 type ProjectCurve struct {
 	reviewCards  deckReviewCards
 	schedules    replayedSchedules
@@ -46,7 +47,6 @@ type ProjectCurve struct {
 	Cores        int
 }
 
-// deckReviewCards is the decks of a vault and its review cards.
 type deckReviewCards interface {
 	reviewCardSource
 	GetDeckPaths(ctx context.Context, v domain.Vault) ([]string, error)
@@ -249,8 +249,6 @@ func (u ProjectCurve) getScheduledDecks(ctx context.Context, v domain.Vault, pat
 	return out, nil
 }
 
-// getScheduledReviewCards reads the whole vault, because a deck the preset does not schedule can hold the same card id
-// and be the deck the card belongs to.
 func (u ProjectCurve) getScheduledReviewCards(
 	ctx context.Context, v domain.Vault, scheduled []string,
 ) ([]ReviewCard, error) {

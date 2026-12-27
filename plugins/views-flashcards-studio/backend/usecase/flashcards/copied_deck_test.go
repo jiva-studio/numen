@@ -17,8 +17,6 @@ const (
 	shoppingCopy = "decks/Shopping (conflict 2026-12-27).md"
 )
 
-// newCopiedNotes returns a deck of the cards 0 to 3 and its conflict copy of the cards 2 to 5, each scheduled by a
-// preset of its own.
 func newCopiedNotes() map[string]string {
 	notes := newPointedNotes()
 	return map[string]string{
@@ -86,7 +84,7 @@ func TestACardOfADeckAndOfItsConflictCopyIsListedOnceFromTheDeck(t *testing.T) {
 	}
 }
 
-func TestTheCardsOfAConflictCopyAreListedWhileItsDeckIsGone(t *testing.T) {
+func TestListReviewCards_ListsTheConflictCopyWithoutItsDeck(t *testing.T) {
 	t.Parallel()
 	s := openVault(t, newCopiedNotes())
 	whole := listSortedCards(t, s, s.standings)
