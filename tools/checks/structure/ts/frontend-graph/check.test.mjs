@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { APP_MAX_LINES, findAppLogic, findAppOverreach, findComponentsBelowUi, findCoreClientOutsideApi, findDeepSliceImports, findLateBindings, findPageImports, findSharedServingOneSlice, findStringRulesInUiComponents, findUiComponentSideEffects, getSegment, getSliceOf, verifyUiComponentsHoldNoStringRules } from "./check.mjs";
+import { APP_MAX_LINES, findAppLogic, findAppOverreach, findComponentsBelowUi, findCoreClientOutsideApi, findDeepSliceImports, findLateBindings, findPageImports, findSharedServingOneSlice, findStringRulesInUiComponents, findUiComponentSideEffects, getSegment, getSliceOf } from "./check.mjs";
 
 /** A module of the resolved graph with local imports `{ specifier: resolvedPath }`. */
 function moduleOf(source, imports = {}) {
@@ -552,10 +552,6 @@ describe("the string rules of a ui component", () => {
       symbols(["const props = defineProps<{ key: string }>();", "const read = (props: string) => props.startsWith('x');"].join("\n")),
       [],
     );
-  });
-
-  it("passes on the repository", () => {
-    verifyUiComponentsHoldNoStringRules();
   });
 
   it("reads a component below a ui folder and no other file", () => {

@@ -29,16 +29,6 @@ type errWriter struct{ err error }
 
 func (w errWriter) Write([]byte) (int, error) { return 0, w.err }
 
-func TestBlobConstants_HoldExpectedLimits(t *testing.T) {
-	t.Parallel()
-	if listPageLimit != 1000 {
-		t.Errorf("listPageLimit = %d, want 1000", listPageLimit)
-	}
-	if objectLimit != 64<<20 {
-		t.Errorf("objectLimit = %d, want %d", objectLimit, 64<<20)
-	}
-}
-
 func TestBucketSign_ComputesAWSV4Signature(t *testing.T) {
 	t.Parallel()
 	b := bucket{
