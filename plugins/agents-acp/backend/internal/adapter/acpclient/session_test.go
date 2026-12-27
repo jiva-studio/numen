@@ -443,15 +443,15 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 		if err := json.Unmarshal(proc.sentAt(1), &unknownReply); err != nil {
 			t.Fatalf("unmarshal unknown reply: %v", err)
 		}
-		if unknownReply.Error == nil || unknownReply.Error.Code != methodNotFound {
-			t.Fatalf("unknown reply error = %+v, want code %d", unknownReply.Error, methodNotFound)
+		if unknownReply.Error == nil || unknownReply.Error.Code != -32601 {
+			t.Fatalf("unknown reply error = %+v, want code -32601", unknownReply.Error)
 		}
 		var permReply rpcRequest
 		if err := json.Unmarshal(proc.sentAt(2), &permReply); err != nil {
 			t.Fatalf("unmarshal perm reply: %v", err)
 		}
-		if permReply.Error == nil || permReply.Error.Code != permissionRefused {
-			t.Fatalf("perm reply error = %+v, want code %d", permReply.Error, permissionRefused)
+		if permReply.Error == nil || permReply.Error.Code != -32000 {
+			t.Fatalf("perm reply error = %+v, want code -32000", permReply.Error)
 		}
 	})
 

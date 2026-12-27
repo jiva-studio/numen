@@ -109,7 +109,7 @@ func TestCompleteAnswersAndClassifiesFailures(t *testing.T) {
 }
 
 // missingProgram is a program that is not installed.
-type missingProgram struct{ slowProgram }
+type missingProgram struct{ stubProgram }
 
 func (missingProgram) FindProgram() string { return "" }
 

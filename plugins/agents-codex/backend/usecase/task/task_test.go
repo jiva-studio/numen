@@ -298,14 +298,25 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 		cmds.specs[3].Thread != "" || cmds.specs[3].IsKept {
 		t.Errorf("recorded specs = %+v", cmds.specs)
 	}
+}
 
-	// 5. Sink error.
-	sinkErr := errors.New("chat closed")
-	if _, err := runner.RunTask(t.Context(), call, &contract.TaskRequest{Prompt: "p"}, func(*contract.TaskFrame) error {
-		return sinkErr
-	}); !errors.Is(err, sinkErr) {
-		t.Errorf("RunTask sink error = %v, want %v", err, sinkErr)
+func TestTheErrorOfSendingAFrameEndsTheTask(t *testing.T) {
+	runner, err := task.New(task.Dependencies{
+		Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: new(recordingCommands),
+		Launcher: new(scriptedLauncher), Tools: gardenTools{}, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
+	errClosed := errors.New("chat closed")
+
+	done, err := runner.RunTask(t.Context(), connection.Call{ConnectionID: "conn-1"}, &contract.TaskRequest{Prompt: "p"},
+		func(*contract.TaskFrame) error { return errClosed })
+
+	if done != nil || !errors.Is(err, errClosed) {
+		t.Errorf("RunTask = %v, %v, want %v", done, err, errClosed)
+	}
+
 }
 
 func TestAnswerAndRunProgramBranches(t *testing.T) {

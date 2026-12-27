@@ -98,15 +98,16 @@ func TestSessionsKeepMostRecentThreadsUpToLimit(t *testing.T) {
 		t.Errorf("after ignored sets: get=%q order=%v", got, store.order)
 	}
 
-	for i := range maxSessions {
+	const limit = 64
+	for i := range limit {
 		store.record(t.Context(), "k"+strconv.Itoa(i), "t"+strconv.Itoa(i))
 	}
 	// Refresh k0 so it moves to the end of the order and k1 becomes the oldest.
 	store.record(t.Context(), "k0", "t0-updated")
 	store.record(t.Context(), "k-extra", "t-extra")
 
-	if len(store.order) != maxSessions {
-		t.Fatalf("len(order) = %d, want %d", len(store.order), maxSessions)
+	if len(store.order) != limit {
+		t.Fatalf("len(order) = %d, want %d", len(store.order), limit)
 	}
 	if got := store.get("k0"); got != "t0-updated" {
 		t.Errorf("get(k0) = %q, want t0-updated", got)
@@ -247,10 +248,13 @@ func TestScanOutputCountsReportsAndHandlesLargeLines(t *testing.T) {
 		t.Errorf("collector text len = %d, want %d", len(got), len(largeText+"plain line\n"))
 	}
 
-	tooLong := strings.Repeat("y", maxLine+10) + "\n"
-	longRes := scanOutput(strings.NewReader(tooLong), &col)
-	if !errors.Is(longRes.scanErr, bufio.ErrTooLong) {
-		t.Errorf("scanOutput too long = %+v, want bufio.ErrTooLong", longRes)
+	const limit = 4194304
+	longest := strings.Repeat("y", limit-1) + "\n"
+	if res := scanOutput(strings.NewReader(longest), new(collector)); res.scanErr != nil {
+		t.Errorf("scanOutput of a line of the limit = %v", res.scanErr)
+	}
+	if res := scanOutput(strings.NewReader("y"+longest), new(collector)); !errors.Is(res.scanErr, bufio.ErrTooLong) {
+		t.Errorf("scanOutput of a line over the limit = %v, want bufio.ErrTooLong", res.scanErr)
 	}
 }
 
