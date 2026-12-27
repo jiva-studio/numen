@@ -5,107 +5,11 @@
  * keyboard focus and the pointer drag.
  */
 import { getPointerPosition } from '@numen/ui/testing'
-import { StopReason } from '../../lib/stop'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
-import { ref, shallowRef } from 'vue'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import PresetTab from './PresetTab.vue'
-import {
-  DEFAULTS,
-  type Curve,
-  type Point,
-  type PresetCounts,
-  type Settings,
-  type SettingsBounds,
-} from '../../lib/presets'
+import { createPresetTab, renderPreset, type Knobs } from '../fixtures/presetTab'
 import { WORDS as words } from '../lib/words'
-import type { PresetTabState } from '../model/types'
-
-const point = (overrides: Partial<Point> = {}): Point => ({
-  reviews: 0,
-  minutes: 0,
-  retained: 0,
-  due: 0,
-  through: 0,
-  canLearnEveryCard: true,
-  closed: [],
-  clears: 0,
-  learned: 0,
-  short: 0,
-  backlog: [],
-  ...overrides,
-})
-
-const curve = (overrides: Partial<Curve> = {}): Curve => ({
-  goal: 'minutes',
-  grid: [0, 10, 20, 30],
-  days: [],
-  at: [
-    point({ backlog: [400, 400, 400, 400, 400, 400, 400] }),
-    point({ reviews: 40, retained: 0.8, clears: 12, backlog: [400, 360, 330, 300, 280, 260, 250] }),
-    point({ reviews: 80, retained: 0.88, clears: 6, backlog: [400, 300, 210, 130, 70, 20, 0] }),
-    point({ reviews: 120, retained: 0.93, clears: 4, backlog: [400, 260, 140, 50, 0, 0, 0] }),
-  ],
-  now: { index: 2, value: 20, day: '' },
-  suggested: { index: 3, value: 30, day: '' },
-  decks: 3,
-  cards: 400,
-  overdue: 120,
-  unbegun: 40,
-  isHonest: true,
-  ...overrides,
-})
-
-const MATERIAL: PresetCounts = { decks: 3, cards: 400, overdue: 120, unbegun: 40 }
-
-interface Knobs {
-  place: number
-  goal: Settings['goal']
-  isWaiting: boolean
-  isHonest: boolean
-}
-
-/** How far each setting goes, as the application answers a read. */
-const BOUNDS: SettingsBounds = {
-  minutesADay: { min: 0, max: 24 * 60 },
-  newADay: { min: 0, max: 9999 },
-  reviewsADay: { min: 0, max: 9999 },
-  retention: { min: 0.7, max: 0.99 },
-  backlog: { min: 0, max: 100 },
-  interval: { min: 1, max: 365 },
-}
-
-const createPresetTab = (args: Knobs): PresetTabState => {
-  const place = ref(args.place)
-  const picture = curve({ goal: args.goal, isHonest: args.isHonest })
-  return {
-    id: 'Sanskrit.md',
-    settings: shallowRef({ ...DEFAULTS, goal: args.goal }),
-    bounds: shallowRef(BOUNDS),
-    curves: {
-      curve: shallowRef(picture),
-      material: shallowRef(args.isHonest ? MATERIAL : null),
-      place,
-      isWaiting: ref(args.isWaiting),
-    },
-    status: {
-      problems: shallowRef([]),
-      stopped: ref(StopReason.NOTHING),
-      errorMessage: ref(''),
-      hasExternalChange: ref(false),
-    },
-    actions: {
-      reload: fn(),
-      chooseGoal: fn(),
-      moveSlider: (pos: number) => {
-        place.value = pos
-      },
-      flushPending: fn(),
-      updateSetting: fn(),
-      close: fn(),
-    },
-  }
-}
 
 const bothWays = (args: Knobs) => ({
   components: { PresetTab },
@@ -127,18 +31,8 @@ const getTabs = (canvas: HTMLElement): readonly HTMLElement[] =>
 const getRooms = (tab: HTMLElement): readonly HTMLElement[] =>
   Array.from(tab.querySelectorAll<HTMLElement>('[data-control="room"]'))
 
-const room = (args: Knobs) => ({
-  components: { PresetTab },
-  setup: () => ({ state: createPresetTab(args) }),
-  template: `
-    <div class="numen" style="height:100vh;overflow:auto;background:var(--numen-surface)">
-      <PresetTab :state="state" />
-    </div>
-  `,
-})
-
 const meta: Meta<Knobs> = {
-  title: 'Window/Preset',
+  title: 'Plugins/Flashcards Studio/Preset',
   component: PresetTab,
   parameters: { layout: 'fullscreen' },
   argTypes: {
@@ -148,22 +42,11 @@ const meta: Meta<Knobs> = {
     isHonest: { control: 'boolean' },
   },
   args: { place: 2, goal: 'minutes', isWaiting: false, isHonest: true },
-  render: room,
+  render: renderPreset,
 }
 
 export default meta
 type Story = StoryObj<Knobs>
-
-/** The tab with a curve response already rendered. */
-export const APreset: Story = {
-  tags: ['screenshot'],
-  parameters: {
-    screenshot: [
-      { name: 'preset', app: 'docs' },
-      { name: 'window-preset', app: 'landing', width: 1180, height: 640 },
-    ],
-  },
-}
 
 const getImage = (canvas: HTMLElement): SVGSVGElement =>
   within(canvas).getByRole('slider', { name: words.knob }) as unknown as SVGSVGElement
@@ -184,6 +67,7 @@ const getBubbleLine = (value: number): string =>
  * the knob and the bubble above it show the value at each end.
  */
 export const TheKnobMovesToEitherEnd: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const picture = getImage(canvasElement)
     picture.focus()
@@ -237,6 +121,7 @@ export const WaitingForAnAnswer: Story = {
 
 /** The keyboard reaches the knob by Tab, and the arrow keys then move it. */
 export const TheKnobTakesTheKeyboardFocus: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const picture = getImage(canvasElement)
     const was = picture.getAttribute('aria-valuenow')
@@ -259,6 +144,7 @@ export const TheKnobTakesTheKeyboardFocus: Story = {
  * that the element receives the pointer events.
  */
 export const TheKnobFollowsThePointer: Story = {
+  tags: ['behavior'],
   args: { place: 3 },
   play: async ({ canvasElement }) => {
     const picture = getImage(canvasElement)

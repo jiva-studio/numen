@@ -9,7 +9,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Taxonomy/PlexTags',
+  title: 'Plugins/Taxonomy/Plex tags',
   parameters: { layout: 'fullscreen' },
   argTypes: { count: { control: { type: 'range', min: 0, max: 8, step: 1 } } },
   args: { count: 3 },
@@ -59,22 +59,6 @@ export const FourTags: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-plex-tag]')).toHaveLength(4)
     await expect(canvasElement.querySelector('[data-plex-tag-more]')).toBeNull()
-  },
-}
-
-export const InTheLightTheme: Story = {
-  globals: { theme: 'light' },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.ownerDocument.documentElement.dataset['theme']).not.toBe('dark')
-    await expect(canvasElement.querySelectorAll('[data-plex-tag]')).toHaveLength(3)
-  },
-}
-
-export const InTheDarkTheme: Story = {
-  globals: { theme: 'dark' },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.ownerDocument.documentElement.dataset['theme']).toBe('dark')
-    await expect(canvasElement.querySelectorAll('[data-plex-tag]')).toHaveLength(3)
   },
 }
 

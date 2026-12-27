@@ -174,7 +174,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Flash Cards/Card',
+  title: 'Plugins/Flashcards Studio/Card',
   component: Card,
   parameters: { layout: 'centered' },
   argTypes: {

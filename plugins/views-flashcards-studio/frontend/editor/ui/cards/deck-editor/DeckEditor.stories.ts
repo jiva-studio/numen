@@ -268,7 +268,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Flash Cards/Deck',
+  title: 'Plugins/Flashcards Studio/Deck',
   component: DeckEditor,
   parameters: { layout: 'fullscreen' },
   argTypes: {

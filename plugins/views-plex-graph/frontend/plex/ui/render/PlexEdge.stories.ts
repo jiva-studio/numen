@@ -111,7 +111,7 @@ const createEdgeStory = (args: Knobs) => ({
 })
 
 const meta: Meta<Knobs> = {
-  title: 'Plex/Edge',
+  title: 'Plugins/Plex Graph/Edge',
   component: PlexEdgeLine,
   parameters: {
     layout: 'fullscreen',

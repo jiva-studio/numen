@@ -1,6 +1,4 @@
-/**
- * The card model tab: the fields a card model names, and the templates that show them.
- */
+/** The picture of a card model in the manual and on the landing page: its fields and the templates that show them. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
 import { computed } from 'vue'
@@ -9,7 +7,7 @@ import CardModelTab from './CardModelTab.vue'
 import type { CardModelTabState } from '../../../lib/tabs'
 
 const meta: Meta = {
-  title: 'Flashcards/Card model',
+  title: 'Screenshots/Desktop/Manual/Card model',
   parameters: { layout: 'fullscreen' },
 }
 

@@ -8,7 +8,7 @@ import { STORY_BOXES } from '../../../fixtures/frame'
 import ToolCall from './ToolCall.vue'
 
 const meta = {
-  title: 'Agent/Tool call',
+  title: 'Plugins/Agent Chat/Tool call',
   component: ToolCall,
   parameters: {
     layout: 'centered',
@@ -28,6 +28,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+/** A finished call that names only its tool. */
 export const Playground: Story = {}
 
 /** Running: the dots indicate the result has not returned yet. */

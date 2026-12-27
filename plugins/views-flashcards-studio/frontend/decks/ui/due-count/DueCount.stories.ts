@@ -32,7 +32,7 @@ const renderPills = (args: Knobs) => ({
 })
 
 const meta: Meta<Knobs> = {
-  title: 'Flash Cards/Due count',
+  title: 'Plugins/Flashcards Studio/Due count',
   component: DueCount,
   parameters: {
     layout: 'centered',

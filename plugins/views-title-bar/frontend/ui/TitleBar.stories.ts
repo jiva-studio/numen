@@ -4,52 +4,25 @@
  */
 import { getPointerPosition, getVisibleFraction } from '@numen/ui/testing'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor } from 'storybook/test'
 import { h, markRaw, type FunctionalComponent } from 'vue'
-import { FilePlus, FolderTree, Search, Settings, Waypoints } from '@lucide/vue'
+import { FilePlus } from '@lucide/vue'
 import TitleBar from './TitleBar.vue'
-import type { AppInfo, SlotItem, VaultsState, VaultSummary } from '@numen/plugin-sdk'
+import type { VaultsState, VaultSummary } from '@numen/plugin-sdk'
+import {
+  ALL,
+  FILES,
+  getPage,
+  getTitle,
+  NEW_NOTE,
+  STATS,
+  TASKS,
+  THREE,
+  UPDATE,
+  type Knobs,
+} from '../testing/bar'
 import { buildCommand, buildSeparator, submenu, view } from '../testing/entries'
 import { LONG, RUSSIAN } from './fixtures'
-
-interface Knobs {
-  appName: string
-  vaults: VaultsState
-  platform: AppInfo['platform']
-  buttons: 'windows' | 'mac'
-  isMaximized: boolean
-  commands: readonly SlotItem[]
-  status: readonly SlotItem[]
-  onSwitchVault: (id: string) => void
-  onRunCommand: (command: string) => void
-  canCreateVault: boolean
-  onCreateVault: () => void
-  width: string
-}
-
-const FILES = buildCommand('files', {
-  title: 'Open file tree',
-  icon: FolderTree,
-  shortcut: 'mod+shift+e',
-})
-const PLEX = buildCommand('plex', {
-  title: 'Open plex graph',
-  icon: Waypoints,
-  shortcut: 'mod+shift+x',
-})
-const NEW_NOTE = buildCommand('note', { title: 'Create note', icon: FilePlus })
-const SEARCH = buildCommand('search', { title: 'Search vault', icon: Search })
-const SETTINGS = buildCommand('settings', { title: 'Open settings', icon: Settings })
-const THREE = [FILES, PLEX, buildSeparator(1), NEW_NOTE]
-const ALL = [FILES, PLEX, buildSeparator(1), NEW_NOTE, buildSeparator(2), SEARCH, SETTINGS]
-
-const createChip = (text: string): FunctionalComponent =>
-  markRaw(() =>
-    h('span', { 'data-chip': text, style: 'padding-inline: 8px; white-space: nowrap' }, text),
-  )
-const TASKS = view('tasks', createChip('2 active'))
-const STATS = view('stats', createChip('6,792 notes'))
-const UPDATE = view('update', createChip('v2026.11.2'))
 
 /** A view of the status slot with its popover open, placed below it as the tasks plugin places it. */
 const POPOVER: FunctionalComponent = markRaw(() =>
@@ -75,7 +48,7 @@ const named = (name: string): VaultsState => {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Application/TitleBar',
+  title: 'Plugins/Title bar/Bar',
   component: TitleBar,
   argTypes: {
     platform: { control: 'inline-radio', options: ['windows', 'linux', 'darwin'] },
@@ -107,20 +80,16 @@ const meta: Meta<Knobs> = {
 export default meta
 type Story = StoryObj<Knobs>
 
-const title = (canvas: HTMLElement): HTMLElement =>
-  canvas.querySelector<HTMLElement>('[data-title]')!
 const getShownIds = (canvas: HTMLElement): string[] =>
   [...canvas.querySelectorAll('[data-title-bar-command]')].map((one) =>
     one.getAttribute('data-title-bar-command')!.replace('org.example.tide:', ''),
   )
 const getShownChips = (canvas: HTMLElement): string[] =>
   [...canvas.querySelectorAll('[data-chip]')].map((one) => one.getAttribute('data-chip')!)
-const getPage = (canvas: HTMLElement) => within(canvas.ownerDocument.body)
-
 /** The bar of a window with a vault open, three commands in two groups and one view. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(title(canvasElement).textContent).toBe('numen — Orchard notes'))
+    await waitFor(() => expect(getTitle(canvasElement).textContent).toBe('numen — Orchard notes'))
     await expect(getShownIds(canvasElement)).toStrictEqual(['files', 'plex', 'note'])
     await expect(canvasElement.querySelectorAll('[data-title-bar-gap]')).toHaveLength(1)
     await expect(getShownChips(canvasElement)).toStrictEqual(['2 active'])
@@ -141,8 +110,8 @@ export const Maximized: Story = {
 export const NoVault: Story = {
   args: { vaults: { vaults: [ORCHARD], current: null }, commands: [], status: [] },
   play: async ({ canvasElement }) => {
-    await expect(title(canvasElement).textContent).toBe('numen')
-    await expect(title(canvasElement).tagName).toBe('SPAN')
+    await expect(getTitle(canvasElement).textContent).toBe('numen')
+    await expect(getTitle(canvasElement).tagName).toBe('SPAN')
     await expect(getShownIds(canvasElement)).toStrictEqual([])
     await expect(canvasElement.querySelector('[data-title-bar-more]')).toBeNull()
   },
@@ -152,7 +121,7 @@ export const NoVault: Story = {
 export const LongVaultName: Story = {
   args: { vaults: named(LONG) },
   play: async ({ canvasElement }) => {
-    await expect(title(canvasElement).textContent).toContain(LONG)
+    await expect(getTitle(canvasElement).textContent).toContain(LONG)
     const close = canvasElement.querySelector('[data-control="close"]')!
     await expect(await getVisibleFraction(close, canvasElement)).toBe(1)
     await expect(getShownIds(canvasElement)).toStrictEqual(['files', 'plex', 'note'])
@@ -164,7 +133,7 @@ export const LongVaultName: Story = {
 export const NotLatin: Story = {
   args: { vaults: named(RUSSIAN) },
   play: async ({ canvasElement }) => {
-    await expect(title(canvasElement).textContent).toContain(RUSSIAN)
+    await expect(getTitle(canvasElement).textContent).toContain(RUSSIAN)
   },
 }
 
@@ -214,6 +183,7 @@ export const ViewsHiddenFromTheEdge: Story = {
 
 /** A popover a view of the status slot opens below the bar is drawn whole: the bar clips nothing. */
 export const PopoverBelowTheBar: Story = {
+  tags: ['behavior'],
   args: { status: [view('tasks', POPOVER)] },
   render: (args) => ({
     components: { TitleBar },
@@ -275,6 +245,7 @@ export const Submenu: Story = {
 
 /** The arrow keys move along the buttons of the bar, which hold one stop of the tab order. */
 export const KeyboardNavigation: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const buttons = [...canvasElement.querySelectorAll<HTMLElement>('[data-title-bar-focusable]')]
     await expect(buttons.filter((one) => one.tabIndex === 0)).toHaveLength(1)
@@ -331,10 +302,11 @@ const VAULTS: VaultsState = {
 
 /** The title opens a list of the vaults: it is narrowed by typing and a vault is reported. */
 export const ChoosingAVault: Story = {
+  tags: ['behavior'],
   args: { vaults: VAULTS },
   play: async ({ canvasElement, args }) => {
     const page = getPage(canvasElement)
-    const trigger = title(canvasElement)
+    const trigger = getTitle(canvasElement)
     await expect(trigger.tagName).toBe('BUTTON')
     await expect(trigger.getAttribute('aria-expanded')).toBe('false')
 
@@ -357,10 +329,11 @@ export const ChoosingAVault: Story = {
 
 /** Escape puts the list away and the title has the keyboard again. */
 export const ClosingTheList: Story = {
+  tags: ['behavior'],
   args: { vaults: VAULTS },
   play: async ({ canvasElement, args }) => {
     const page = getPage(canvasElement)
-    const trigger = title(canvasElement)
+    const trigger = getTitle(canvasElement)
     await userEvent.click(trigger)
     await page.findAllByRole('option')
     await userEvent.keyboard('{Escape}')
@@ -375,7 +348,7 @@ export const CreatingAVault: Story = {
   args: { vaults: VAULTS, canCreateVault: true, onCreateVault: fn() },
   play: async ({ canvasElement, args }) => {
     const page = getPage(canvasElement)
-    await userEvent.click(title(canvasElement))
+    await userEvent.click(getTitle(canvasElement))
     const options = await page.findAllByRole('option')
     await expect(options.at(-1)?.textContent?.trim()).toBe('Create vault')
     const line = canvasElement.ownerDocument.querySelector('[role="separator"]')!
@@ -390,44 +363,10 @@ export const NothingFound: Story = {
   args: { vaults: VAULTS },
   play: async ({ canvasElement }) => {
     const page = getPage(canvasElement)
-    await userEvent.click(title(canvasElement))
+    await userEvent.click(getTitle(canvasElement))
     await page.findAllByRole('option')
     await userEvent.keyboard('zzz')
     await expect(await page.findByRole('status')).toBeTruthy()
     await expect(page.queryAllByRole('option')).toHaveLength(0)
-  },
-}
-
-const PHYSICS: VaultSummary = { id: 'physics', name: 'Physics' }
-
-/** The bar of the window over the vault of physics notes, its list of vaults open. */
-export const InTheWindow: Story = {
-  tags: ['screenshot'],
-  parameters: {
-    frame: { place: 'title-bar', notePath: 'Physics/Carnot cycle.md' },
-    screenshot: [{ name: 'title-bar' }],
-  },
-  args: {
-    vaults: {
-      vaults: [
-        PHYSICS,
-        { id: 'sanskrit', name: 'Sanskrit' },
-        { id: 'reading', name: 'Reading notes' },
-      ],
-      current: PHYSICS,
-    },
-    platform: 'linux',
-    buttons: 'mac',
-    commands: ALL,
-    status: [TASKS, STATS, UPDATE],
-  },
-  render: (args) => ({
-    components: { TitleBar },
-    setup: () => ({ args }),
-    template: '<TitleBar v-bind="{ ...args, width: undefined }" />',
-  }),
-  play: async ({ canvasElement }) => {
-    await userEvent.click(title(canvasElement))
-    await expect(await getPage(canvasElement).findAllByRole('option')).toHaveLength(3)
   },
 }

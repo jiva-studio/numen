@@ -3,7 +3,7 @@
  * corpus: each story is run in a browser by `@storybook/addon-vitest`.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, waitFor } from 'storybook/test'
+import { expect, waitFor } from 'storybook/test'
 import { createTask } from '../testing/tasks'
 import TasksStatus from './TasksStatus.vue'
 
@@ -14,7 +14,7 @@ const RUNNING = [
 const FAILED = [createTask({ id: 'f', state: 'failed', error: 'The disk is full' })]
 
 const meta = {
-  title: 'Tasks/Status chip',
+  title: 'Plugins/Tasks/Status chip',
   component: TasksStatus,
   parameters: { layout: 'fullscreen' },
   args: { tasks: [] },
@@ -67,43 +67,3 @@ export const Active: Story = {
 
 /** A task failed: the chip keeps its text and says how many failed. */
 export const Failed: Story = { args: { tasks: FAILED }, play: assertFailed }
-
-const INDEXING = [
-  createTask({
-    id: 'embed',
-    label: 'Embed the notes of Physics',
-    progress: { completedCount: 46, total: 84 },
-    allowed: { cancel: true },
-  }),
-  createTask({
-    id: 'transcribe',
-    label: 'Transcribe Lecture 4.mp3',
-    progress: { completedCount: 31, total: 50 },
-    allowed: { cancel: true },
-  }),
-  createTask({
-    id: 'ocr',
-    label: 'Recognise the text of Boltzmann 1877.pdf',
-    progress: { completedCount: 12, total: 40 },
-    allowed: { cancel: true },
-  }),
-]
-
-/** The chip in the title bar of the window, with the tasks of the vault open under it. */
-export const InTheWindow: Story = {
-  tags: ['screenshot'],
-  parameters: {
-    frame: { place: 'title-status', notePath: "Physics/Szilard's engine.md" },
-    screenshot: [{ name: 'status' }],
-  },
-  args: { tasks: INDEXING },
-  render: (args) => ({
-    components: { TasksStatus },
-    setup: () => ({ args }),
-    template: '<TasksStatus v-bind="args" />',
-  }),
-  play: async ({ canvasElement }) => {
-    await userEvent.click(getChip(canvasElement))
-    await waitFor(() => expect(canvasElement.querySelector('[role="dialog"]')).not.toBeNull())
-  },
-}

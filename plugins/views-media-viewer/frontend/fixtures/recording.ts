@@ -1,25 +1,16 @@
-/**
- * A recording tab, drawn: the player over the transcript, and the run offered
- * where nothing has written the recording down yet.
- *
- * The recording and the window's player are made up here, so nothing plays and
- * nothing is read from a vault.
- */
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, waitFor, within } from 'storybook/test'
+/** An invented lecture for the stories of the recording tab: its transcript, its player and the tab over them. Nothing plays. */
 import { ref } from 'vue'
-import RecordingTab from './RecordingTab.vue'
 import type { Player } from '../model/mediaPlayer'
-import type { Recordings, Cue } from '../types'
-import { WORDS } from '../words'
+import type { Cue, Recordings } from '../types'
+import RecordingTab from '../ui/RecordingTab.vue'
 
 const MEDIA = 'http://127.0.0.1:1/token/v/Lectures/Lecture 4.mp3'
-const PATH = 'Lectures/Lecture 4.mp3'
+export const PATH = 'Lectures/Lecture 4.mp3'
 const RUNS = 1_842_000
 const NOW = 47_200
 
 /** The lecturer's speech, one paragraph per cue. */
-const SAID: readonly string[] = [
+export const SAID: readonly string[] = [
   'Last week we left the demon at the door, letting the fast molecules through one way and the slow ones the other.',
   'After a while one side is hot and the other is cold, and nothing was pushed and nothing was heated. That is the claim.',
   'For seventy years the answers to it were bad. People said the demon must warm up, or that seeing a molecule costs a photon.',
@@ -60,12 +51,12 @@ const SAID: readonly string[] = [
 ]
 
 /** One cue per paragraph, at the pace of speech. */
-const SPOKEN: readonly Cue[] = SAID.reduce<Cue[]>((cues, text) => {
+export const SPOKEN: readonly Cue[] = SAID.reduce<Cue[]>((cues, text) => {
   const from = cues.length === 0 ? 0 : (cues.at(-1)?.to ?? 0)
   return [...cues, { text, from, to: from + 2_400 + text.length * 62 }]
 }, [])
 
-const createRecordings = (cues: readonly Cue[], canCreateText: boolean): Recordings => ({
+export const createRecordings = (cues: readonly Cue[], canCreateText: boolean): Recordings => ({
   getSource: async () => ({ mediaUrl: MEDIA, mediaType: 'audio/mpeg', pageUrl: '' }),
   readTranscript: async () => cues,
   readArticle: async () => '',
@@ -81,32 +72,7 @@ const createRecordings = (cues: readonly Cue[], canCreateText: boolean): Recordi
   },
 })
 
-const createTranscribedRecordings = (): Recordings => {
-  let cues: readonly Cue[] = []
-  let setWorking: (isWorking: boolean) => void = () => undefined
-  return {
-    ...createRecordings([], true),
-    readTranscript: async () => cues,
-    createText: async () => {
-      setWorking(true)
-      globalThis.addEventListener(
-        'story:transcribed',
-        () => {
-          cues = SPOKEN
-          setWorking(false)
-        },
-        { once: true },
-      )
-    },
-    watchWork: (_, onChange) => {
-      setWorking = onChange
-      onChange(false)
-      return () => undefined
-    },
-  }
-}
-
-const createPlayer = (isPlaying: boolean, position = NOW): Player => ({
+export const createPlayer = (isPlaying: boolean, position = NOW): Player => ({
   state: {
     url: ref(MEDIA),
     position: ref(position),
@@ -122,15 +88,7 @@ const createPlayer = (isPlaying: boolean, position = NOW): Player => ({
   surface: { attach: () => undefined, release: () => undefined },
 })
 
-const meta: Meta = {
-  title: 'Recording/Tab',
-  parameters: { layout: 'fullscreen' },
-}
-
-export default meta
-type Story = StoryObj
-
-const render =
+export const renderRecording =
   (cues: readonly Cue[], canCreateText: boolean, isPlaying: boolean, height = 'h-screen') =>
   () => ({
     components: { RecordingTab },
@@ -141,91 +99,3 @@ const render =
     }),
     template: `<div class="numen ${height} bg-surface"><RecordingTab :path="path" :recordings="recordings" :how="how" /></div>`,
   })
-
-/** A lecture playing, with the words heard in it under the player. */
-export const Playing: Story = {
-  tags: ['screenshot'],
-  parameters: {
-    screenshot: [
-      { name: 'recording', app: 'docs' },
-      { name: 'window-audio', app: 'landing' },
-    ],
-  },
-  render: render(SPOKEN, true, true),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await waitFor(() => expect(canvas.getByText(SAID[0]!)).toBeVisible())
-    // The line at the player's current time is drawn as current.
-    const current = canvasElement.querySelector('.cm-line.cm-current')
-    await expect(current?.textContent).toBe(SAID[5])
-  },
-}
-
-/** A recording nothing has written down, and the run that would. */
-export const NoTranscript: Story = {
-  tags: ['screenshot'],
-  parameters: {
-    screenshot: [
-      { name: 'transcribe', app: 'docs', drawn: 5_000 },
-      { name: 'window-transcript', app: 'landing', drawn: 5_000 },
-    ],
-  },
-  render: render([], true, false),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await waitFor(() =>
-      expect(canvas.getByRole('button', { name: WORDS.transcribe })).toBeVisible(),
-    )
-  },
-}
-
-/** A long lecture from its start, whose text comes after the button is pressed. */
-export const Transcribed: Story = {
-  render: () => ({
-    components: { RecordingTab },
-    setup: () => ({
-      path: PATH,
-      recordings: createTranscribedRecordings(),
-      how: { audioPlayer: createPlayer(false, 0), plays: () => true },
-    }),
-    template: `<div class="numen h-screen bg-surface"><RecordingTab :path="path" :recordings="recordings" :how="how" /></div>`,
-  }),
-}
-
-const LECTURE = { title: 'Lecture 4', icon: 'audio' }
-
-/** The lecture playing in a tab of the window, beside the note it is about. */
-export const InTheWindow: Story = {
-  ...Playing,
-  tags: ['screenshot'],
-  parameters: {
-    frame: {
-      place: 'tab',
-      tab: LECTURE,
-      note: 'after',
-      share: 0.56,
-      notePath: "Physics/Maxwell's demon.md",
-      selected: 'Lectures/Lecture 4.mp3',
-    },
-    screenshot: [{ name: 'recording' }],
-  },
-  render: render(SPOKEN, true, true, 'h-full'),
-}
-
-/** The transcript of the lecture, a time against each paragraph, in a tab of the window. */
-export const TranscriptInTheWindow: Story = {
-  tags: ['screenshot'],
-  parameters: {
-    frame: {
-      place: 'tab',
-      tab: LECTURE,
-      otherTabs: [{ title: 'Lecture 5', icon: 'audio' }],
-      selected: 'Lectures/Lecture 4.mp3',
-    },
-    screenshot: [{ name: 'transcript', plugin: 'engines-transcription' }],
-  },
-  render: render(SPOKEN, true, false, 'h-full'),
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('.cm-time')).not.toBeNull())
-  },
-}

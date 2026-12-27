@@ -4,30 +4,10 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
+import { EMBEDDING } from '../fixtures/stats'
 import type { Stats } from '../types'
 import StatsIndicator from './StatsIndicator.vue'
 import '../styles.css'
-
-/** A made-up vault that is embedding: notes, a PDF and a book, with no media in it. */
-const EMBEDDING: Stats = {
-  vectors: 12480,
-  chunks: 13100,
-  waiting: 620,
-  sources: 84,
-  kinds: [
-    { kind: 'notes', sources: 70, chunks: 4100 },
-    { kind: 'pdf', sources: 9, chunks: 7000 },
-    { kind: 'epub', sources: 5, chunks: 2000 },
-    { kind: 'media', sources: 0, chunks: 0 },
-  ],
-  model: 'bge-m3',
-  recipe: 'local|bge-m3|1024|512|mean|int8@0.4',
-  dimensions: 1024,
-  speed: 18.5,
-  changedAt: '2026-11-02T12:00:07Z',
-  databaseBytes: 73400320,
-  vectorBytes: 52428800,
-}
 
 const { speed: _speed, ...MEASURED } = EMBEDDING
 
@@ -35,7 +15,7 @@ const { speed: _speed, ...MEASURED } = EMBEDDING
 const DONE: Stats = { ...MEASURED, vectors: 13100, waiting: 0 }
 
 const meta = {
-  title: 'Index stats/Indicator',
+  title: 'Plugins/Index stats/Indicator',
   component: StatsIndicator,
   parameters: { layout: 'fullscreen' },
   args: { stats: EMBEDDING, phase: 'ready', locale: 'en-US', onOpen: fn(), onClose: fn() },
@@ -103,6 +83,7 @@ export const Idle: Story = {
 
 /** The item says when its popover opens and closes, which is when the window asks for fresh counts. */
 export const OpenAndClose: Story = {
+  tags: ['behavior'],
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
     const trigger = await canvas.findByRole('button', { name: /12,480/ })
@@ -113,19 +94,4 @@ export const OpenAndClose: Story = {
     await userEvent.click(within(popover).getByRole('button', { name: 'Close index stats' }))
     await expect(args.onClose).toHaveBeenCalledTimes(1)
   },
-}
-
-/** The item in the title bar of the window, with its popover open over the note. */
-export const InTheWindow: Story = {
-  ...Open,
-  tags: ['screenshot'],
-  parameters: {
-    frame: { place: 'title-status', notePath: 'Computation/Algorithmic entropy.md' },
-    screenshot: [{ name: 'index' }],
-  },
-  render: (args) => ({
-    components: { StatsIndicator },
-    setup: () => ({ args }),
-    template: '<StatsIndicator v-bind="args" />',
-  }),
 }
