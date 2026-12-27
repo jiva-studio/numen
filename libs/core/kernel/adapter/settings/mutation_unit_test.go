@@ -143,7 +143,7 @@ func TestDocumentLookupStoreAndUnmarshalNotices(t *testing.T) {
 	}
 
 	// listUndeclaredKeys reports unknown top-level and nested keys in sorted order.
-	undeclared := NewAppDeclaration().listUndeclaredKeys(map[string]any{
+	undeclared := listUndeclaredKeys(NewAppDeclaration().manifest.Settings, map[string]any{
 		"appearance": map[string]any{
 			"bogus": 1,
 		},
