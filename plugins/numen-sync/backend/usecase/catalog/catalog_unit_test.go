@@ -379,3 +379,32 @@ func TestListVaultKeys_ReadsTheKeysAndWritesNoJournal(t *testing.T) {
 		t.Errorf("journal writeCalls = %d, want 0", f.journals.writeCalls)
 	}
 }
+
+func TestListVaultKeys_ReadsTheKeysOfTheLastEntryOfTheVault(t *testing.T) {
+	f := newListFixture(t)
+	notes, work := bytes.Repeat([]byte{0x11}, 16), bytes.Repeat([]byte{0x22}, 16)
+	first, second := bytes.Repeat([]byte{0x44}, 32), bytes.Repeat([]byte{0x55}, 32)
+	f.appendEntry(t, notes, vaultlink.CatalogBody{Name: "Notes", Key: first})
+	f.appendEntry(t, notes, vaultlink.CatalogBody{Name: "Notes", Keys: []vaultlink.VaultKey{{Epoch: 0, Key: first}, {Epoch: 1, Key: second}}})
+	f.appendEntry(t, work, vaultlink.CatalogBody{Name: "Work", Key: bytes.Repeat([]byte{0x66}, 32)})
+
+	keys, err := NewListVaultKeys(f.deps).Execute(t.Context(), notes)
+	if err != nil {
+		t.Fatalf("Execute err = %v", err)
+	}
+
+	if len(keys) != 2 || !bytes.Equal(keys[0].Key, first) || keys[1].Epoch != 1 || !bytes.Equal(keys[1].Key, second) {
+		t.Errorf("keys = %+v, want both keys of the last entry of the vault", keys)
+	}
+}
+
+func TestListVaultKeys_ReturnsErrUnknownRemoteVaultForAVaultTheCatalogDoesNotHave(t *testing.T) {
+	f := newListFixture(t)
+	f.appendEntry(t, bytes.Repeat([]byte{0x11}, 16), vaultlink.CatalogBody{Name: "Notes", Key: bytes.Repeat([]byte{0x44}, 32)})
+
+	keys, err := NewListVaultKeys(f.deps).Execute(t.Context(), bytes.Repeat([]byte{0x22}, 16))
+
+	if !errors.Is(err, ErrUnknownRemoteVault) || keys != nil {
+		t.Errorf("ListVaultKeys = (%+v, %v), want ErrUnknownRemoteVault", keys, err)
+	}
+}

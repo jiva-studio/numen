@@ -29,6 +29,21 @@ func newSettings(t *testing.T) (*settingswire.Settings, *healthtest.Host) {
 	return settingswire.New(health.NewClient(endpoint), func(string, error) {}, checkAddress), host
 }
 
+func TestReadServerAddressReturnsOnlyAnAddressThatPassesTheCheck(t *testing.T) {
+	for _, setting := range []string{settingswire.SettingServer, settingswire.SettingSignInServer} {
+		settings, host := newSettings(t)
+		if got := settings.ReadServerAddress(setting, "https://sync.example.test"); got != "https://sync.example.test" {
+			t.Errorf("ReadServerAddress(%s, https) = %q, want the address", setting, got)
+		}
+		if got := settings.ReadServerAddress(setting, ""); got != "" || len(host.List()) != 0 {
+			t.Errorf("ReadServerAddress(%s, no address) = %q with the items %v, want neither", setting, got, host.List())
+		}
+		if got := settings.ReadServerAddress(setting, "http://sync.example.test"); got != "" {
+			t.Errorf("ReadServerAddress(%s, http) = %q, want none", setting, got)
+		}
+	}
+}
+
 func TestReadServerAddressReportsAnInsecureSignInServerWithItsOwnSetting(t *testing.T) {
 	settings, host := newSettings(t)
 
