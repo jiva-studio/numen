@@ -207,7 +207,10 @@ func writeSettings(t *testing.T, repo, path string, enabled map[string]map[strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	written := map[string]any{"v": 1}
+	written := map[string]any{
+		"v":   1,
+		"app": map[string]any{"keys": map[string]any{"credentialsFile": "plaintext"}},
+	}
 	found := 0
 	for _, file := range manifests {
 		raw, err := os.ReadFile(file)
