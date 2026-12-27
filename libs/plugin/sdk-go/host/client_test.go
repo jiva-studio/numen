@@ -102,7 +102,7 @@ func TestTheClientPresentsItsTokenAndReadsTheFingerprint(t *testing.T) {
 	}
 }
 
-func TestEachCodeOfTheHostIsItsOwnError(t *testing.T) {
+func TestClient_ReturnsTheErrorOfEachCodeOfTheHost(t *testing.T) {
 	cases := map[v1.ErrorCode]error{
 		v1.ErrorCode_ERROR_CODE_NO_VAULT:       host.ErrNoVault,
 		v1.ErrorCode_ERROR_CODE_NOT_FOUND:      host.ErrNotExist,
@@ -112,6 +112,15 @@ func TestEachCodeOfTheHostIsItsOwnError(t *testing.T) {
 		v1.ErrorCode_ERROR_CODE_LOCKED:         host.ErrLockedByAnother,
 		v1.ErrorCode_ERROR_CODE_NOT_A_NOTE:     host.ErrNotANote,
 		v1.ErrorCode_ERROR_CODE_IS_FOLDER:      host.ErrIsFolder,
+		v1.ErrorCode_ERROR_CODE_READ_ONLY:      host.ErrReadOnly,
+		v1.ErrorCode_ERROR_CODE_INVALID_NAME:   domain.ErrInvalidName,
+		v1.ErrorCode_ERROR_CODE_NOT_TEXT:       host.ErrNotText,
+		v1.ErrorCode_ERROR_CODE_NOT_ATTEMPTED:  host.ErrNotAttempted,
+		v1.ErrorCode_ERROR_CODE_HASH_MISMATCH:  host.ErrHashMismatch,
+		v1.ErrorCode_ERROR_CODE_INVALID_RANGE:  host.ErrInvalidRange,
+		v1.ErrorCode_ERROR_CODE_FILE_ABSENT:    host.ErrFileAbsent,
+		v1.ErrorCode_ERROR_CODE_FILE_PRESENT:   host.ErrFilePresent,
+		v1.ErrorCode_ERROR_CODE_CHANGED:        host.ErrChanged,
 	}
 	for code, want := range cases {
 		_, err := clientTo(t, &answering{code: code}).Files.StatFile(t.Context(), "n.md")
