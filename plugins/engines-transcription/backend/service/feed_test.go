@@ -81,3 +81,20 @@ func TestAResetOfTheFeedSkipsARecordingWithItsTranscript(t *testing.T) {
 		t.Errorf("the recording was opened %d times, want once", opened)
 	}
 }
+
+func TestARecordingChangedDuringItsRunIsTranscribedAgainWhenTheRunEnds(t *testing.T) {
+	w := newWire(t)
+	w.auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	w.deliver(t, "onFilesChanged:Lectures")
+	w.waitUntilStarted(t)
+
+	w.vault.WriteFile(lecture, "RIFF the bytes of the second edition")
+	w.texts.WriteFile(lecture, []byte("RIFF the bytes of the second edition"))
+	w.deliver(t, "onFilesChanged:Lectures")
+	close(w.recognizer.release)
+
+	w.waitUntilTranscribed(t)
+	if opened := w.recognizer.opened.Load(); opened != 2 {
+		t.Errorf("the recording was opened %d times, want once for each edition", opened)
+	}
+}

@@ -21,6 +21,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/document"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
 
@@ -126,6 +127,7 @@ type toolFixture struct {
 	openCount    atomic.Int32
 	recognitions *recognition.Recognition
 	launcher     *recognition.Launcher
+	auto         *feed.Automatic
 	registry     *tools.Registry
 	ended        map[string]bool
 }
@@ -184,13 +186,19 @@ func newToolFixture(t *testing.T) *toolFixture {
 		documents.SetCompilationCache(compilation)
 	}
 	s.recognitions = recognitions
-	s.launcher = recognition.NewLauncher(recognitions, PluginID)
+	s.launcher = recognition.NewLauncher(recognitions, PluginID, s.handleRunEnd)
 	t.Cleanup(s.launcher.Close)
 	s.registry, err = newToolRegistry(s.launcher)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return s
+}
+
+func (s *toolFixture) handleRunEnd(ctx context.Context, vault domain.VaultID, path string) {
+	if s.auto != nil {
+		s.auto.HandleRunEnd(ctx, vault, path)
+	}
 }
 
 func invokeAtOnce(t *testing.T, registry *tools.Registry, call tools.Call) *tools.CallResponse {
@@ -672,7 +680,7 @@ func (s *toolFixture) countReads(t *testing.T) *readCounts {
 		t.Fatal(err)
 	}
 	s.recognitions = recognitions
-	s.launcher = recognition.NewLauncher(recognitions, PluginID)
+	s.launcher = recognition.NewLauncher(recognitions, PluginID, s.handleRunEnd)
 	t.Cleanup(s.launcher.Close)
 	s.registry, err = newToolRegistry(s.launcher)
 	if err != nil {

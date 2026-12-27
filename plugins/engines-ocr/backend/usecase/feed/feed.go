@@ -97,9 +97,8 @@ type Follower struct {
 }
 
 // vaultScans is what the follower knows of one vault. pending is the scans whose recognition has not
-// ended, by the number the index keeps each under; started is the paths this process started or found
-// running. isLoaded is false until PendingFile was read, and again after an update failed. isSwept is
-// true once orphaned progress records have been swept for this vault.
+// ended, by the number the index keeps each under; started is the paths this process started. isLoaded
+// is false until PendingFile was read, and again after an update failed. isSwept is true once orphaned progress records have been swept for this vault.
 type vaultScans struct {
 	mu       sync.Mutex
 	isLoaded bool
@@ -149,6 +148,21 @@ func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
 		one.isSwept = true
 	}
 	return u.startPendingRuns(ctx)
+}
+
+// ExecuteAfterRun executes when the scan at the path still waits for a recognition of its own after a run of it
+// ended: the scan changed during that run.
+func (f *Follower) ExecuteAfterRun(ctx context.Context, id domain.VaultID, path string) error {
+	if !f.getVault(id).isWaiting(path) {
+		return nil
+	}
+	return f.Execute(ctx, id)
+}
+
+func (v *vaultScans) isWaiting(path string) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return !v.started[path] && slices.Contains(slices.Collect(maps.Values(v.pending)), path)
 }
 
 func (v *vaultScans) load(ctx context.Context, vault Vault, from changes.Source) error {
@@ -361,8 +375,13 @@ func (u update) startScan(ctx context.Context, path string) (bool, error) {
 		u.report("recognize "+path, err)
 		return false, nil
 	}
-	if state == StateDone {
+	switch state {
+	case StateDone:
 		return true, nil
+	case StateRunning:
+		// The run may read the bytes from before the change.
+		return false, nil
+	case StateStarted:
 	}
 	u.scans.started[path] = true
 	return false, nil

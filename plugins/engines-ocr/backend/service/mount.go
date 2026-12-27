@@ -79,7 +79,10 @@ func mount(s *server.Server, h recognition.Host, feeds func(domain.VaultID) feed
 	if err != nil {
 		return nil, err
 	}
-	launcher := recognition.NewLauncher(recognitions, PluginID)
+	var auto *feed.Automatic
+	launcher := recognition.NewLauncher(recognitions, PluginID, func(ctx context.Context, vault domain.VaultID, path string) {
+		auto.HandleRunEnd(ctx, vault, path)
+	})
 	commands, err := newCommands(launcher)
 	if err != nil {
 		return nil, err
@@ -89,7 +92,7 @@ func mount(s *server.Server, h recognition.Host, feeds func(domain.VaultID) feed
 		return nil, err
 	}
 	lifetime := context.Background()
-	auto := feed.NewAutomatic(newFollower(launcher, feeds, h.Report), launcher.GetShownVaultID, getReport(h.Report))
+	auto = feed.NewAutomatic(newFollower(launcher, feeds, h.Report), launcher.GetShownVaultID, getReport(h.Report))
 	s.SetUpdateConfig(func(values map[string]string) {
 		holder.UpdateSettings(values)
 		auto.UpdateSettings(lifetime, values)

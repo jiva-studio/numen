@@ -178,6 +178,18 @@ func TestAChangedScanIsStartedAgain(t *testing.T) {
 	s.checkStartedPaths(t, "books/ohm.pdf", "books/ohm.pdf")
 }
 
+func TestAScanChangedDuringItsRunIsStartedAgainAfterTheRun(t *testing.T) {
+	s := newScene(t, "books/ohm.pdf")
+	s.update(t)
+
+	s.vault.WriteFile("books/ohm.pdf", "the second edition")
+	s.update(t)
+	s.runs.finish("books/ohm.pdf", false)
+	s.update(t)
+
+	s.checkStartedPaths(t, "books/ohm.pdf", "books/ohm.pdf")
+}
+
 func TestAMovedScanIsNotRecognizedAgain(t *testing.T) {
 	s := newScene(t, "books/ohm.pdf")
 	s.update(t)
@@ -436,4 +448,36 @@ func TestAMovedScanDeletesTheProgressRecordOfItsOldPath(t *testing.T) {
 	if s.hasStoreFile(t, oldRecord) {
 		t.Error("progress record of moved scan's old path remained in store")
 	}
+}
+
+func (s *scene) endRun(t *testing.T, path string) {
+	t.Helper()
+	s.runs.finish(path, false)
+	if err := s.follower.ExecuteAfterRun(t.Context(), "Physics", path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAScanChangedDuringItsRunIsStartedOnceMoreWhenTheRunsFail(t *testing.T) {
+	s := newScene(t, "books/ohm.pdf")
+	s.update(t)
+	s.vault.WriteFile("books/ohm.pdf", "the second edition")
+	s.update(t)
+
+	s.endRun(t, "books/ohm.pdf")
+	s.checkStartedPaths(t, "books/ohm.pdf", "books/ohm.pdf")
+	s.endRun(t, "books/ohm.pdf")
+	s.update(t)
+
+	s.checkStartedPaths(t, "books/ohm.pdf", "books/ohm.pdf")
+}
+
+func TestTheEndOfTheRunOfAnUnchangedScanStartsNothing(t *testing.T) {
+	s := newScene(t, "books/ohm.pdf")
+	s.update(t)
+	s.vault.WriteFile("books/faraday.pdf", "the bytes of Faraday")
+
+	s.endRun(t, "books/ohm.pdf")
+
+	s.checkStartedPaths(t, "books/ohm.pdf")
 }
