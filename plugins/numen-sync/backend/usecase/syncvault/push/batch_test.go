@@ -382,7 +382,7 @@ func TestGetEditsOverRemovals_LooksPastAnAcceptedFile(t *testing.T) {
 	}
 }
 
-func TestGetEditsOverRemovals_LeavesAFileWithoutARemovedHead(t *testing.T) {
+func TestGetEditsOverRemovals_RepeatsNoFileWithoutARemovedHead(t *testing.T) {
 	files := []transfer.File{
 		{FileID: []byte{1}, Path: "New.md"},
 		{FileID: []byte{2}, ParentRev: []byte{9}, ParentVersion: 1, Path: "Edited.md"},

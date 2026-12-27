@@ -246,7 +246,7 @@ func TestSendRemovals_RemembersTheRemovedFileAndKeepsTheOnesNotRemoved(t *testin
 	}
 }
 
-func TestSendRemovals_LeavesTheLinkWhenTheServerRemovedTheFileBefore(t *testing.T) {
+func TestSendRemovals_WritesNoLinkWhenTheServerRemovedTheFileBefore(t *testing.T) {
 	f := newFixture(t)
 	r1 := transfer.FileRecord{FileID: []byte{1}, Path: "a.md"}
 	f.remove.Outcomes = []ports.CommitOutcome{{
