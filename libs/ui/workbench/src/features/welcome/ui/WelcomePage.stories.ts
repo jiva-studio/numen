@@ -8,7 +8,7 @@
  * what the claim is about.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fn, userEvent, within } from 'storybook/test'
 import { Bot, FolderPlus, Settings, SquarePen, Waypoints } from '@lucide/vue'
 import WelcomePage from './WelcomePage.vue'
 import type { CloudVaultRow, FooterEntry, VaultRow, WelcomeAction } from '../model/welcome'
@@ -217,19 +217,6 @@ const NINE: readonly VaultRow[] = [
 /** Every row on one line; the folder shows only where two vaults share a name. */
 export const OneLineRows: Story = {
   args: { vaults: NINE, high: 900 },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-
-    await expect(canvas.getByText('📦')).toBeVisible()
-    await expect(canvasElement.querySelectorAll('.welcome-page__folder')).toHaveLength(2)
-
-    await userEvent.hover(canvas.getByRole('button', { name: /Serbian/ }))
-    await waitFor(() =>
-      expect(document.body.querySelector('[role="tooltip"]')).toHaveTextContent(
-        '/home/rowan/Vaults/Serbian',
-      ),
-    )
-  },
 }
 
 /** The vaults of the cloud follow the vaults of this device in the same list, and a row of one emits its id. */

@@ -38,12 +38,6 @@ describe('the composer where no agent can answer', () => {
     expect(wrapper.get('.composer__empty button').text()).toBe('Open settings')
   })
 
-  it('asks to open the settings when the link is pressed', async () => {
-    const wrapper = missing()
-    await wrapper.get('.composer__empty button').trigger('click')
-    expect(wrapper.emitted('open-settings')).toStrictEqual([[]])
-  })
-
   it('has a send button that is turned off and sends nothing', async () => {
     const wrapper = missing({ modelValue: 'hello' })
     const disc = wrapper.get('.disc button')

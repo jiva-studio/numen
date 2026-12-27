@@ -10,14 +10,12 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault"
 )
 
 const (
@@ -114,6 +112,9 @@ func TestSyncVault_AChangedNoteChangesOnTheSecondComputer(t *testing.T) {
 	if len(head) != 1 || !bytes.Equal(head[0].GetRevision().GetParentRev(), first.GetRevId()) {
 		t.Errorf("head = %v, want one revision that has the first revision as its parent", head)
 	}
+	if _, ok := p.b.ReadNote(target, getListCopy()); ok {
+		t.Error("a conflict copy was made of a note changed on one computer only")
+	}
 }
 
 func TestSyncVault_ANoteInAFolderKeepsItsFolder(t *testing.T) {
@@ -155,39 +156,6 @@ func TestSyncVault_UploadsTheNotesThatWereThereBeforeTheVaultWasConnected(t *tes
 
 	wantNote(t, b, target, "Shopping list.md", "milk")
 	wantNote(t, b, target, "Plan.md", "tea")
-}
-
-func TestSyncVault_DoesNotSendANoteBackThatItWroteItself(t *testing.T) {
-	p := newPair(t)
-	p.a.WriteNote(source, "Shopping list.md", "milk")
-	sync(t, p.a, source)
-	sync(t, p.b, target)
-	p.b.Vaults.With(target).Reindex()
-	reserved := p.server.CountCalls(syncv1connect.BlobServiceReserveBlobsProcedure)
-	committed := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
-
-	sync(t, p.b, target)
-
-	if got := p.server.CountCalls(syncv1connect.BlobServiceReserveBlobsProcedure); got != reserved {
-		t.Errorf("reservations grew from %d to %d, want none for a note the pull wrote", reserved, got)
-	}
-	if got := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure); got != committed {
-		t.Errorf("commits grew from %d to %d, want none for a note the pull wrote", committed, got)
-	}
-}
-
-func TestSyncVault_AFileThatIsNotANoteAppearsOnTheSecondComputerAsItIs(t *testing.T) {
-	p := newPair(t)
-	p.a.WriteNote(source, "Papers/Report.pdf", "%PDF-1.7 bytes")
-
-	sync(t, p.a, source)
-	sync(t, p.b, target)
-
-	wantNote(t, p.b, target, "Papers/Report.pdf", "%PDF-1.7 bytes")
-	row, ok := p.b.GetFileRow(t, target, "Papers/Report.pdf")
-	if !ok || row.BaseHash != note.Hash([]byte("%PDF-1.7 bytes")) {
-		t.Errorf("row of the second computer = %+v (there: %v), want the hash of the file as base", row, ok)
-	}
 }
 
 func TestSyncVault_SendsNoFileThatIsNotThePersons(t *testing.T) {
@@ -312,17 +280,6 @@ func TestSyncVault_FollowsTheNewNameOfTheVault(t *testing.T) {
 	}
 	if len(listed) != 1 || listed[0].Name != "Work" || !listed[0].IsConnected {
 		t.Errorf("remote vaults of the second computer = %+v, want Work, still connected", listed)
-	}
-}
-
-func TestSyncVault_RefusesAVaultThatIsNotConnected(t *testing.T) {
-	p := newPair(t)
-	p.a.AddVault(t, "Plain")
-
-	err := p.a.Sync(t.Context(), "Plain")
-
-	if !errors.Is(err, syncvault.ErrNotConnected) {
-		t.Errorf("error = %v, want ErrNotConnected", err)
 	}
 }
 

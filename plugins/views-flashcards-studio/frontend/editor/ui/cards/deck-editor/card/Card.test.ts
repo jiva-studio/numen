@@ -51,6 +51,9 @@ const mountCard = (tile: Tile, props: Record<string, unknown> = {}) =>
     global: { provide: { [DECK_CONTEXT as symbol]: { write } } },
   })
 
+const isBefore = (first: Element, second: Element): boolean =>
+  (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+
 afterEach(() => {
   document.body.innerHTML = ''
   write.mockReset()
@@ -128,14 +131,14 @@ describe('Card', () => {
         id: 'bare',
         section: null,
         cardModel: null,
-        filled: [{ field: 'Question', text: 'what did I mean' }],
+        filled: [{ field: 'Question', text: 'what did\nI mean' }],
       },
     ]
     const card = mountCard(createTile('bare', bareCards), { words: WORDS })
     expect(card.findAll('textarea')).toHaveLength(0)
     expect(card.find('.card__silence').exists()).toBe(false)
     const wrote = card.get('[data-wrote="Question"]')
-    expect(wrote.text()).toBe('what did I mean')
+    expect(wrote.text()).toBe('what did\nI mean')
     expect(wrote.attributes('aria-label')).toBe('Question')
   })
 
@@ -157,6 +160,25 @@ describe('Card', () => {
     const response = card.findAll('[data-wrong-value="Name"]')
     expect(response).toHaveLength(1)
     expect(response[0]?.text()).toContain('this card writes Name twice')
+    const boxes = card.findAll('[data-value="Name"]')
+    expect(isBefore(boxes[1]!.element, response[0]!.element)).toBe(true)
+  })
+
+  it('says what is wrong with the card before its first value', () => {
+    const card = mountCard(createTile('llama'), { wrong: ['writes one field twice'] })
+    const problem = card.get('[data-wrong]')
+    expect(problem.text()).toBe('writes one field twice')
+    expect(isBefore(problem.element, card.get('.card__value').element)).toBe(true)
+  })
+
+  it('draws the tags of a value as the text of its box', () => {
+    const text = '<img src="x" onerror="stolen()"><script>stolen()</script>'
+    const tagged: readonly DeckCard[] = [
+      { id: 'tagged', section: null, cardModel: 'Animal', filled: [{ field: 'Name', text }] },
+    ]
+    const card = mountCard(createTile('tagged', tagged))
+    expect(card.get<HTMLTextAreaElement>('[data-value="Name"]').element.value).toBe(text)
+    expect(card.findAll('img, script')).toHaveLength(0)
   })
 
   it('holds nothing against any value of a card it was handed no marks for', () => {

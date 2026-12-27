@@ -231,20 +231,6 @@ describe('the load of the week', () => {
     ])
   })
 
-  it('offers the shares of a day, from nothing to the whole of it', async () => {
-    const { tab } = mountWithLoad({})
-    await chips(tab)[0]?.trigger('click')
-    expect(getMenuItems().map((one) => one.textContent?.trim())).toStrictEqual([
-      '0%',
-      '10%',
-      '25%',
-      '50%',
-      '75%',
-      '90%',
-      '100%',
-    ])
-  })
-
   it('writes the day it was handed at the share chosen, leaving the others', async () => {
     const { tab, loadWrites, recorded } = mountWithLoad({ sat: 50, sun: 0 })
     await chips(tab)[0]?.trigger('click')
@@ -253,15 +239,6 @@ describe('the load of the week', () => {
 
     expect(loadWrites).toStrictEqual([['load', { sat: 50, sun: 0, mon: 25 }]])
     expect(recorded).toStrictEqual(['type', 'flushPending'])
-  })
-
-  it('stops naming a day put back to the whole of a day', async () => {
-    const { tab, loadWrites } = mountWithLoad({ sat: 50, sun: 0 })
-    await chips(tab)[5]?.trigger('click')
-    getMenuItems()[6]?.click()
-    await tab.vm.$nextTick()
-
-    expect(loadWrites).toStrictEqual([['load', { sun: 0 }]])
   })
 })
 

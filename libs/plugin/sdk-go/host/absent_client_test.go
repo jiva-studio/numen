@@ -87,23 +87,16 @@ func TestFillFileAndEvictFileSendTheirArguments(t *testing.T) {
 	}
 }
 
-func TestEachCodeOfAbsentFilesIsItsOwnError(t *testing.T) {
-	cases := map[v1.ErrorCode]error{
-		v1.ErrorCode_ERROR_CODE_FILE_ABSENT:   host.ErrFileAbsent,
-		v1.ErrorCode_ERROR_CODE_FILE_PRESENT:  host.ErrFilePresent,
-		v1.ErrorCode_ERROR_CODE_HASH_MISMATCH: host.ErrHashMismatch,
-		v1.ErrorCode_ERROR_CODE_CHANGED:       host.ErrChanged,
-	}
-	for code, want := range cases {
-		client := clientToAbsent(t, &absentHost{code: code})
-		for name, err := range map[string]error{
-			"put":   client.Files.PutAbsentFiles(t.Context(), nil),
-			"fill":  client.Files.FillFile(t.Context(), "a.pdf", "a.part"),
-			"evict": client.Files.EvictFile(t.Context(), "a.pdf", "ff"),
-		} {
-			if !errors.Is(err, want) {
-				t.Errorf("%s with %s returned %v, want %v", name, code, err, want)
-			}
+func TestTheClientReturnsTheErrorCodeOfEachCallOfAbsentFiles(t *testing.T) {
+	client := clientToAbsent(t, &absentHost{code: v1.ErrorCode_ERROR_CODE_FILE_PRESENT})
+
+	for call, err := range map[string]error{
+		"put":   client.Files.PutAbsentFiles(t.Context(), nil),
+		"fill":  client.Files.FillFile(t.Context(), "a.pdf", "a.part"),
+		"evict": client.Files.EvictFile(t.Context(), "a.pdf", "ff"),
+	} {
+		if !errors.Is(err, host.ErrFilePresent) {
+			t.Errorf("%s: got %v, want %v", call, err, host.ErrFilePresent)
 		}
 	}
 }

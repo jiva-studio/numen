@@ -1,8 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { BOOKS } from "../../../../ci-stories/stories.mjs";
-import { readStories } from "../../../../shoot/shots.mjs";
+import { BOOKS, readStories } from "../../../../ci-stories/stories.mjs";
 import { REPO_ROOT, failOnFindings, listTrackedFiles, requireMatches } from "../../../lib/graph.mjs";
 
 const SCENES = "tools/store-shots/scenes.json";

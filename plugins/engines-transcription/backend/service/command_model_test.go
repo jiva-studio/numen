@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"sync/atomic"
 	"testing"
 
@@ -59,19 +60,8 @@ func TestCacheTranscriptsBySelectedModel(t *testing.T) {
 		t.Errorf("default model heard %d recordings, want 1", got)
 	}
 
-	listing, err := w.texts.ListVersions(t.Context(), lecture)
-	if err != nil {
-		t.Fatal(err)
-	}
 	fileHash := domain.HashContent([]byte(lectureSound))
-	keys := map[string]bool{}
-	for _, version := range listing.Versions {
-		keys[version.Key] = true
-		if version.InputHash != fileHash {
-			t.Errorf("version %q has input hash %q, want %q", version.Key, version.InputHash, fileHash)
-		}
-	}
-	if len(keys) != 2 || !keys[fileHash] || !keys[fileHash+"-"+selected.ID] {
-		t.Errorf("transcript keys = %v, want one default and one for %s", keys, selected.ID)
+	if keys, want := listWholeKeys(w.space), []string{fileHash, fileHash + "-" + selected.ID}; !slices.Equal(keys, want) {
+		t.Errorf("the transcripts put have the keys %v, want one default and one for the model: %v", keys, want)
 	}
 }

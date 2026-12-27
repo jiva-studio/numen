@@ -51,6 +51,16 @@ describe('a flush reported', () => {
       result: FLUSH_RESULT.WRITTEN,
     })
   })
+
+  it('says that the window holds text it could not write', async () => {
+    await getApi().reportPendingWork('token-1', 'unsaved')
+
+    expect(request.reportPendingWork.mock.lastCall?.[0]).toMatchObject({
+      windowId: 'editor',
+      token: 'token-1',
+      result: FLUSH_RESULT.UNSAVED,
+    })
+  })
 })
 
 const readAll = async <T>(stream: AsyncIterable<T>): Promise<T[]> => {

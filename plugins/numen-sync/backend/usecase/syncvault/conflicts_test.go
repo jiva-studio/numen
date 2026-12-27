@@ -110,22 +110,6 @@ func TestSyncVault_TheSameTextOnBothComputersMakesNoCopyAndNoWarning(t *testing.
 	}
 }
 
-func TestSyncVault_ANoteChangedOnOneComputerOnlyMakesNoCopy(t *testing.T) {
-	p := newPair(t)
-	p.a.WriteNote(source, list, "milk")
-	sync(t, p.a, source)
-	sync(t, p.b, target)
-	p.a.WriteNote(source, list, "bread")
-	sync(t, p.a, source)
-
-	sync(t, p.b, target)
-
-	wantNote(t, p.b, target, list, "bread")
-	if _, ok := p.b.ReadNote(target, getListCopy()); ok || len(p.heads(t)) != 1 {
-		t.Errorf("copy there: %v with %d files on the server, want no copy", ok, len(p.heads(t)))
-	}
-}
-
 func TestSyncVault_ASecondConflictKeepsTheFirstCopyAndCreatesAnotherWithANumber(t *testing.T) {
 	p := newPair(t)
 	p.conflict(t, list, "bread", "eggs")

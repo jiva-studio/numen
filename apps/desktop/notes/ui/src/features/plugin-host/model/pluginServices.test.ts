@@ -116,12 +116,6 @@ describe('the window a plugin is handed', () => {
     expect(createWorkspaceFromParts(unlinked).files.syncPath('plex:1', 'One.md')).toBe(false)
   })
 
-  it('runs no command itself: a plugin runs one through the commands of its context', () => {
-    const { workspace } = createWorkspace()
-
-    expect(workspace).not.toHaveProperty('runCommand')
-  })
-
   it('shares what is dragged and says what failed', () => {
     const { workspace, deps } = createWorkspace()
 
@@ -173,13 +167,6 @@ describe('the window a plugin opens files and reads the note in focus through', 
     expect(deps.writeMessage).toHaveBeenCalledTimes(2)
     expect(deps.writeMessage).toHaveBeenNthCalledWith(1, expect.any(String), 'error')
     expect(deps.writeMessage).toHaveBeenNthCalledWith(2, expect.any(String), 'error')
-  })
-
-  it('offers a plugin no commands over a row of the vault', () => {
-    const { workspace } = createWorkspace()
-
-    expect(workspace).not.toHaveProperty('getPathCommands')
-    expect(workspace).not.toHaveProperty('runPathCommand')
   })
 
   it('names the note the window relies on', () => {

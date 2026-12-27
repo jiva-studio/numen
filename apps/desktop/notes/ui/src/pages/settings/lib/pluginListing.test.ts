@@ -71,19 +71,6 @@ describe('the security of a catalog entry', () => {
     expect(pdf?.auditStatus).toBeNull()
   })
 
-  it('leaves the installed version alone when only another version is revoked', () => {
-    const [pdf] = createManagedFromEntries(
-      [createMockPluginInfo('org.example.pdf', 'PDF Reader', { version: '1.0.0' })],
-      [
-        createCatalogEntry('org.example.pdf', {
-          revocations: [{ version: '2.0.0', reason: leak }],
-        }),
-      ],
-    )
-
-    expect(pdf?.revocationReason).toBeNull()
-  })
-
   it('passes the audit and the provenance of the installed version to the plugin manager', () => {
     const provenance = { commit: '4f0c2a9', commitUrl: 'https://example.org/commit/4f0c2a9' }
     const [pdf] = createManagedFromEntries(

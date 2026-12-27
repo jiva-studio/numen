@@ -15,29 +15,19 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
-func TestAWriteOfABodyThatOpensWithFrontmatterIsRefused(t *testing.T) {
+func TestAWriteOrASaveOfABodyThatOpensWithFrontmatterIsRefused(t *testing.T) {
 	t.Parallel()
+	const body = "---\nid: x\n---\nMine.\n"
 	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
 
-	_, err := c.newWrite().Execute(t.Context(), c.vault, "Entropy.md", "---\nid: x\n---\nMine.\n", domain.FileStat{})
-	if !errors.Is(err, edit.ErrBodyUnwritable) {
-		t.Fatalf("want ErrBodyUnwritable, got %v", err)
+	if _, err := c.newWrite().Execute(t.Context(), c.vault, "Entropy.md", body, domain.FileStat{}); !errors.Is(err, edit.ErrBodyUnwritable) {
+		t.Errorf("the write: want ErrBodyUnwritable, got %v", err)
 	}
-	if body := c.read(t, "Entropy.md"); body != "# Entropy\n" {
-		t.Errorf("a failed write changed the note:\n%s", body)
+	if _, err := c.newWrite().Save(t.Context(), c.vault, "Entropy.md", body, nil); !errors.Is(err, edit.ErrBodyUnwritable) {
+		t.Errorf("the save: want ErrBodyUnwritable, got %v", err)
 	}
-}
-
-func TestASaveOfABodyThatOpensWithFrontmatterIsRefused(t *testing.T) {
-	t.Parallel()
-	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
-
-	_, err := c.newWrite().Save(t.Context(), c.vault, "Entropy.md", "---\nid: x\n---\nMine.\n", nil)
-	if !errors.Is(err, edit.ErrBodyUnwritable) {
-		t.Fatalf("want ErrBodyUnwritable, got %v", err)
-	}
-	if body := c.read(t, "Entropy.md"); body != "# Entropy\n" {
-		t.Errorf("a rejected save changed the note:\n%s", body)
+	if got := c.read(t, "Entropy.md"); got != "# Entropy\n" {
+		t.Errorf("a refused body changed the note:\n%s", got)
 	}
 }
 
@@ -146,18 +136,6 @@ func TestARefusedWriteTellsNothing(t *testing.T) {
 	}
 	if len(notified) != 0 {
 		t.Errorf("told %+v of a change that failed", notified)
-	}
-}
-
-func TestWrite_SmallerWriterLimitRejectsDefaultAllowed(t *testing.T) {
-	t.Parallel()
-	c := openChangeFixture(t, map[string]string{"Mammals.md": "# Mammals\n"})
-	small := c.newWrite()
-	small.Bound = 100
-
-	_, err := small.Execute(t.Context(), c.vault, "Mammals.md", strings.Repeat("x", 200), domain.FileStat{})
-	if !errors.Is(err, edit.ErrTooLarge) {
-		t.Fatalf("want ErrTooLarge, got %v", err)
 	}
 }
 

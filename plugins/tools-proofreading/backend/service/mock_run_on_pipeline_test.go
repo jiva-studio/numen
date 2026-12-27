@@ -3,30 +3,26 @@
 package service
 
 import (
-	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/internal/adapter/model"
-	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/usecase/proofread"
 )
 
 func TestTheMockMarksTheLinesTheGatesLetThrough(t *testing.T) {
-	s := newScene(t)
-	scan := s.holdScan(t)
-	s.run = newProofreading(s.host, model.WithMock(failWith(connection.ErrNoConnection)), s.settings)
+	s := newScene()
+	commands := s.newCommands(t, model.WithMock(failWith(connection.ErrNoConnection)))
 
-	if _, err := s.run.Proofread(t.Context(), proofread.Request{Path: scanPath, Source: scan.GetID()}); err != nil {
+	if _, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: scanPath}); err != nil {
 		t.Fatal(err)
 	}
 
-	parts, _ := s.readLiveSegments(t)
-	if parts[0].Text != "A flywheel keeps energy " {
-		t.Errorf("the gate let a mark on a short line through: %q", parts[0].Text)
-	}
-	for _, part := range parts[1:] {
-		if !strings.HasSuffix(strings.TrimSpace(part.Text), " "+model.MockMark) {
-			t.Errorf("the mock left %q", part.Text)
-		}
+	want := `{"text":"A flywheel keeps energy ","selector":{"page":1}}
+{"text":"in a rotor spinnig in a vacum. ` + model.MockMark + `\n\n","selector":{"page":1}}
+{"text":"Pumped storage lifts water. ` + model.MockMark + `\n\n","selector":{"page":2}}
+`
+	if got := s.readPutText(t); got != want {
+		t.Errorf("the corrected text is %s, want %s", got, want)
 	}
 }

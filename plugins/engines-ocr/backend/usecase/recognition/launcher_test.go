@@ -1,431 +1,235 @@
-package recognition_test
+package recognition
 
 import (
 	"context"
 	"errors"
-	"image"
+	"slices"
 	"strings"
-	"sync"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
 
-type stubDoc struct {
-	pageCount int
+func (s *scene) newLauncher(t *testing.T) *Launcher {
+	t.Helper()
+	launcher := NewLauncher(s.recognitions, pluginID, func(context.Context, domain.VaultID, string) {})
+	t.Cleanup(launcher.Close)
+	return launcher
 }
 
-func (d stubDoc) GetPageCount() int  { return d.pageCount }
-func (d stubDoc) HasTextLayer() bool { return false }
-func (d stubDoc) RenderPage(int, int) (image.Image, error) {
-	return image.NewRGBA(image.Rect(0, 0, 100, 100)), nil
-}
-func (d stubDoc) Close() error { return nil }
+func TestCreateStartsAFileOnceAndReturnsBeforeTheRunEnds(t *testing.T) {
+	s := newScene(t)
+	launcher := s.newLauncher(t)
+	started, release := s.blockModel()
 
-type stubDocs struct{}
+	out, err := launcher.Create(t.Context(), "Physics", book)
 
-func (stubDocs) Prepare(func(error)) {}
-func (stubDocs) Open(string, []byte) (recognition.Document, error) {
-	return stubDoc{pageCount: 1}, nil
-}
-
-type blockingRecognizer struct {
-	started chan struct{}
-	release chan struct{}
-	once    sync.Once
-}
-
-func newBlockingRecognizer() *blockingRecognizer {
-	return &blockingRecognizer{
-		started: make(chan struct{}),
-		release: make(chan struct{}),
+	if want := (Outcome{TaskID: bookTask, Path: book, State: "started"}); err != nil || out != want {
+		t.Fatalf("Create = %+v, %v, want %+v", out, err, want)
 	}
+	<-started
+	if isRunning, err := launcher.IsRunning(t.Context(), "Physics", book); err != nil || !isRunning {
+		t.Errorf("IsRunning during the run = %v, %v, want true", isRunning, err)
+	}
+	if out, err := launcher.Create(t.Context(), "Physics", book); err != nil || out != (Outcome{TaskID: bookTask, Path: book, State: "running"}) {
+		t.Errorf("Create during the run = %+v, %v, want it running", out, err)
+	}
+	if err := launcher.StartFile(t.Context(), book); !errors.Is(err, ErrAlreadyRecognizing) {
+		t.Errorf("StartFile during the run = %v, want %v", err, ErrAlreadyRecognizing)
+	}
+	release()
+	waitUntil(t, "the version is put", func() bool { return len(s.space.Texts.ListPuts()) == 1 })
 }
 
-func (b *blockingRecognizer) Close() error { return nil }
-
-func (b *blockingRecognizer) GetRecognitionModel() scan.Model {
-	return scan.Model{Layout: "layout", Recognizer: "lines", DPI: 72, From: "test"}
-}
-
-func (b *blockingRecognizer) Recognize(ctx context.Context, _ image.Image) ([]scan.Block, error) {
-	b.once.Do(func() { close(b.started) })
-	select {
-	case <-b.release:
-		return []scan.Block{{Label: "text", Text: "recognized text"}}, nil
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-}
-
-type stubTexts struct {
-	host.TextVersions
-	listing host.TextVersionList
-	listErr error
-}
-
-func (s stubTexts) ListVersions(context.Context, string) (host.TextVersionList, error) {
-	if s.listErr != nil {
-		return host.TextVersionList{}, s.listErr
-	}
-	return s.listing, nil
-}
-
-type stubFiles struct {
-	recognition.Files
-	vaultErr error
-	statErr  error
-}
-
-func (s stubFiles) GetVault(ctx context.Context) (domain.Vault, error) {
-	if s.vaultErr != nil {
-		return domain.Vault{}, s.vaultErr
-	}
-	return s.Files.GetVault(ctx)
-}
-
-func (s stubFiles) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
-	if s.statErr != nil {
-		return domain.FileStat{}, s.statErr
-	}
-	return s.Files.StatFile(ctx, path)
-}
-
-func TestFindLiveDerivedVersion(t *testing.T) {
-	vault := hosttest.New("Physics")
-	recVer := domain.TextVersion{
-		Path:     "books/scan.pdf",
-		PluginID: pluginID,
-		Key:      recognition.VersionKey,
-	}
-	derivedVer := domain.TextVersion{
-		Path:     "books/scan.pdf",
-		PluginID: "md.numen.other",
-		Key:      "cleaned",
-		Source:   recVer.GetID(),
-	}
-	otherVer := domain.TextVersion{
-		Path:     "books/scan.pdf",
-		PluginID: "md.numen.other",
-		Key:      "other",
-	}
-	cycleA := domain.TextVersion{
-		Path:     "books/scan.pdf",
-		PluginID: "md.numen.other",
-		Key:      "a",
-	}
-	cycleB := domain.TextVersion{
-		Path:     "books/scan.pdf",
-		PluginID: "md.numen.other",
-		Key:      "b",
-		Source:   cycleA.GetID(),
-	}
-	cycleA.Source = cycleB.GetID()
-
-	cases := []struct {
-		name      string
-		listing   host.TextVersionList
-		listErr   error
-		wantFound bool
-		wantID    domain.TextVersionID
-		wantErr   bool
+func TestTheQueueDistinguishesTheWorkOfAPersonFromTheWorkOfThePlugin(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		start         func(l *Launcher) error
+		isUserStarted bool
 	}{
-		{
-			name:    "list error",
-			listErr: errors.New("texts unavailable"),
-			wantErr: true,
-		},
-		{
-			name:      "no live version",
-			listing:   host.TextVersionList{Versions: []domain.TextVersion{recVer}},
-			wantFound: false,
-		},
-		{
-			name:      "direct live recognition",
-			listing:   host.TextVersionList{Live: recVer.GetID(), Versions: []domain.TextVersion{recVer}},
-			wantFound: true,
-			wantID:    recVer.GetID(),
-		},
-		{
-			name:      "derived live version",
-			listing:   host.TextVersionList{Live: derivedVer.GetID(), Versions: []domain.TextVersion{recVer, derivedVer}},
-			wantFound: true,
-			wantID:    derivedVer.GetID(),
-		},
-		{
-			name:      "unrelated live version",
-			listing:   host.TextVersionList{Live: otherVer.GetID(), Versions: []domain.TextVersion{otherVer}},
-			wantFound: false,
-		},
-		{
-			name:      "cyclic source chain terminates",
-			listing:   host.TextVersionList{Live: cycleA.GetID(), Versions: []domain.TextVersion{cycleA, cycleB}},
-			wantFound: false,
-		},
-	}
-
-	for _, tc := range cases {
+		{"Create", func(l *Launcher) error { _, err := l.Create(t.Context(), "Physics", book); return err }, true},
+		{"StartFile", func(l *Launcher) error { return l.StartFile(t.Context(), book) }, true},
+		{"CreateInBackground", func(l *Launcher) error { _, err := l.CreateInBackground(t.Context(), "Physics", book); return err }, false},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
-				GetVault: func(id domain.VaultID) recognition.Files { return vault.With(id) },
-				Store:    func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
-				GetTexts: func(id domain.VaultID) host.TextVersions {
-					return stubTexts{TextVersions: hosttest.NewTexts("Physics", pluginID).With(id), listing: tc.listing, listErr: tc.listErr}
-				},
-				Queue:     hosttest.NewQueue(),
-				Documents: stubDocs{},
-			}, func(context.Context) (ports.Recognizer, error) {
-				return &pages{says: "ok"}, nil
-			})
-			if err != nil {
+			s := newScene(t)
+			_, release := s.blockModel()
+
+			if err := tc.start(s.newLauncher(t)); err != nil {
 				t.Fatal(err)
 			}
-			got, found, err := rec.FindLiveDerivedVersion(t.Context(), "Physics", "books/scan.pdf", pluginID)
-			if tc.wantErr {
-				if err == nil {
-					t.Fatal("expected error, got nil")
-				}
-				return
+			if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].IsUserStarted != tc.isUserStarted {
+				t.Errorf("the tasks are %+v, want one started by a person %v", tasks, tc.isUserStarted)
 			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if found != tc.wantFound {
-				t.Fatalf("found = %v, want %v", found, tc.wantFound)
-			}
-			if found && got.GetID() != tc.wantID {
-				t.Fatalf("version ID = %q, want %q", got.GetID(), tc.wantID)
+			release()
+			waitUntil(t, "the version is put", func() bool { return len(s.space.Texts.ListPuts()) == 1 })
+
+			if works, _ := s.queue.ListWorks(); len(works) != 1 || works[0].IsUserStarted != tc.isUserStarted {
+				t.Errorf("the works are %+v, want one started by a person %v", works, tc.isUserStarted)
 			}
 		})
 	}
 }
 
-func TestLauncherCreateValidationAndStates(t *testing.T) {
-	vault := hosttest.New("Physics")
-	vault.WriteFile("books/scan.pdf", "fake pdf")
-	blocker := newBlockingRecognizer()
+func TestCreateOfARecognizedFileReturnsItsVersionWithoutARun(t *testing.T) {
+	s := newScene(t)
+	version := domain.TextVersion{Path: book, PluginID: pluginID, Key: VersionKey}
+	s.space.Texts.SetVersions(book, version.GetID(), version)
 
-	rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
-		GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
-		Store:     func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
-		GetTexts:  func(id domain.VaultID) host.TextVersions { return hosttest.NewTexts("Physics", pluginID).With(id) },
-		Queue:     hosttest.NewQueue(),
-		Documents: stubDocs{},
-	}, func(context.Context) (ports.Recognizer, error) {
-		return blocker, nil
-	})
-	if err != nil {
-		t.Fatal(err)
+	out, err := s.newLauncher(t).Create(t.Context(), "Physics", book)
+
+	if want := (Outcome{TaskID: bookTask, Path: book, State: "done", Version: string(version.GetID())}); err != nil || out != want {
+		t.Errorf("Create = %+v, %v, want %+v", out, err, want)
 	}
+	if reads, reports := s.space.Vault.ListReads(), s.queue.ListReports(); len(reads) != 0 || len(reports) != 0 {
+		t.Errorf("the request read %v and reported the tasks %+v, want neither", reads, reports)
+	}
+}
 
-	launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
+func TestCreateLooksForTheVersionInTheVaultOfTheRequest(t *testing.T) {
+	s := newScene(t)
+	version := domain.TextVersion{Path: book, PluginID: pluginID, Key: VersionKey}
+	s.space.Texts.SetVersions(book, version.GetID(), version)
+	s.chemistry.Vault.SetFile(book, bookContent)
+
+	out, err := s.newLauncher(t).Create(t.Context(), "Chemistry", book)
+
+	if want := (Outcome{TaskID: "recognize:Chemistry:" + book, Path: book, State: "started"}); err != nil || out != want {
+		t.Errorf("Create in Chemistry = %+v, %v, want %+v", out, err, want)
+	}
+}
+
+func TestCreateRejectsWhatIsNoFileOfTheVault(t *testing.T) {
+	s := newScene(t)
+	s.chemistry.Vault.SetFile("papers/titration.pdf", bookContent)
+	launcher := s.newLauncher(t)
+
+	if _, err := launcher.Create(t.Context(), "", book); !errors.Is(err, errNoVault) {
+		t.Errorf("Create without a vault = %v, want %v", err, errNoVault)
+	}
+	if _, err := launcher.Create(t.Context(), "Physics", ""); err == nil || err.Error() != "path required" {
+		t.Errorf("Create without a path = %v, want path required", err)
+	}
+	for _, path := range []string{"books/missing.pdf", "papers/titration.pdf"} {
+		if _, err := launcher.Create(t.Context(), "Physics", path); !errors.Is(err, errNotFound) || !strings.Contains(err.Error(), path) {
+			t.Errorf("Create of %s = %v, want %v with the path", path, err, errNotFound)
+		}
+	}
+	if reports := s.queue.ListReports(); len(reports) != 0 {
+		t.Errorf("the rejected requests reported the tasks %+v", reports)
+	}
+}
+
+func TestAStartReturnsTheErrorOfTheHost(t *testing.T) {
+	create := func(l *Launcher) error { _, err := l.Create(t.Context(), "Physics", book); return err }
+	startFile := func(l *Launcher) error { return l.StartFile(t.Context(), book) }
+	for _, tc := range []struct {
+		name  string
+		start func(l *Launcher) error
+		fail  func(s *scene)
+	}{
+		{"Create of a file that cannot be looked up", create, func(s *scene) { s.space.Vault.SetError("StatFile", errBoom) }},
+		{"Create of a file whose versions cannot be listed", create, func(s *scene) { s.space.Texts.SetError("ListVersions", errBoom) }},
+		{"Create of a file whose task cannot be shown", create, func(s *scene) { s.queue.SetError("ReportTask", errBoom) }},
+		{"StartFile without a shown vault", startFile, func(s *scene) { s.space.Vault.SetError("GetVault", errBoom) }},
+		{"StartFile of a file that cannot be looked up", startFile, func(s *scene) { s.space.Vault.SetError("StatFile", errBoom) }},
+		{"StartFile of a file whose task cannot be shown", startFile, func(s *scene) { s.queue.SetError("ReportTask", errBoom) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+			tc.fail(s)
+
+			if err := tc.start(s.newLauncher(t)); !errors.Is(err, errBoom) || errors.Is(err, errNotFound) {
+				t.Errorf("the start returned %v, want %v", err, errBoom)
+			}
+			if works, _ := s.queue.ListWorks(); len(works) != 0 {
+				t.Errorf("the failed start took the turns %+v", works)
+			}
+		})
+	}
+}
+
+// failingRuns are recognitions that cannot tell whether one runs.
+type failingRuns struct{ recognitions }
+
+func (failingRuns) IsRunning(context.Context, domain.VaultID, string) (bool, error) {
+	return false, errBoom
+}
+
+func TestCreateReturnsTheErrorOfAskingForARun(t *testing.T) {
+	s := newScene(t)
+	launcher := NewLauncher(failingRuns{recognitions: s.recognitions}, pluginID, func(context.Context, domain.VaultID, string) {})
 	defer launcher.Close()
 
-	if _, err := launcher.Create(t.Context(), "", "books/scan.pdf"); err == nil {
-		t.Fatal("Create with empty vault succeeded")
+	if _, err := launcher.Create(t.Context(), "Physics", book); !errors.Is(err, errBoom) {
+		t.Errorf("Create = %v, want %v", err, errBoom)
 	}
-	if _, err := launcher.Create(t.Context(), "Physics", ""); err == nil {
-		t.Fatal("Create with empty path succeeded")
-	}
-	if _, err := launcher.Create(t.Context(), "Physics", "books/missing.pdf"); err == nil || !strings.Contains(err.Error(), "not found") {
-		t.Fatalf("Create missing file = %v, want not found error", err)
-	}
+}
 
-	shown, err := launcher.GetShownVaultID(t.Context())
-	if err != nil || shown != "Physics" {
-		t.Fatalf("GetShownVaultID = %q, %v; want Physics", shown, err)
+func TestCloseCancelsTheRunsAndNothingStartsAfterIt(t *testing.T) {
+	s := newScene(t)
+	launcher := s.newLauncher(t)
+	started, _ := s.blockModel()
+	if err := launcher.StartFile(t.Context(), book); err != nil {
+		t.Fatal(err)
 	}
+	<-started
 
-	out, err := launcher.Create(t.Context(), "Physics", "books/scan.pdf")
-	if err != nil || out.State != recognition.StateStarted || out.Path != "books/scan.pdf" {
-		t.Fatalf("Create = %+v, %v; want StateStarted", out, err)
-	}
-	<-blocker.started
-
-	running, err := launcher.IsRunning(t.Context(), "Physics", "books/scan.pdf")
-	if err != nil || !running {
-		t.Fatalf("IsRunning = %v, %v; want true", running, err)
-	}
-
-	out2, err := launcher.Create(t.Context(), "Physics", "books/scan.pdf")
-	if err != nil || out2.State != recognition.StateRunning {
-		t.Fatalf("second Create while running = %+v, %v; want StateRunning", out2, err)
-	}
-
-	if err := launcher.StartFile(t.Context(), "books/scan.pdf"); !errors.Is(err, recognition.ErrAlreadyRecognizing) {
-		t.Fatalf("StartFile while running = %v, want ErrAlreadyRecognizing", err)
-	}
-
-	close(blocker.release)
 	launcher.Close()
 
-	// After Close, starting a new recognition fails.
-	if _, err := launcher.CreateInBackground(t.Context(), "Physics", "books/scan.pdf"); err == nil {
-		t.Fatal("CreateInBackground after Close succeeded")
+	s.checkNoTask(t)
+	if puts := s.space.Texts.ListPuts(); len(puts) != 0 {
+		t.Errorf("the canceled run put %+v", puts)
+	}
+	if err := launcher.StartFile(t.Context(), book); err == nil || err.Error() != "the plugin is stopping" {
+		t.Errorf("StartFile after Close = %v, want the plugin is stopping", err)
+	}
+	if _, err := launcher.CreateInBackground(t.Context(), "Physics", book); err == nil {
+		t.Error("CreateInBackground after Close started a run")
 	}
 }
 
-func TestLauncherCreateWithLiveVersion(t *testing.T) {
-	vault := hosttest.New("Physics")
-	vault.WriteFile("books/scan.pdf", "fake pdf")
-	recVer := domain.TextVersion{
-		Path:     "books/scan.pdf",
-		PluginID: pluginID,
-		Key:      recognition.VersionKey,
-	}
-	rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
-		GetVault: func(id domain.VaultID) recognition.Files { return vault.With(id) },
-		Store:    func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
-		GetTexts: func(id domain.VaultID) host.TextVersions {
-			return stubTexts{
-				TextVersions: hosttest.NewTexts("Physics", pluginID).With(id),
-				listing:      host.TextVersionList{Live: recVer.GetID(), Versions: []domain.TextVersion{recVer}},
-			}
-		},
-		Queue:     hosttest.NewQueue(),
-		Documents: stubDocs{},
-	}, func(context.Context) (ports.Recognizer, error) {
-		return &pages{says: "ok"}, nil
-	})
-	if err != nil {
+func TestCancelStopsOnlyTheRunOfTheFile(t *testing.T) {
+	s := newScene(t)
+	launcher := s.newLauncher(t)
+	started, _ := s.blockModel()
+	if err := launcher.StartFile(t.Context(), book); err != nil {
 		t.Fatal(err)
 	}
+	<-started
 
-	launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
-	defer launcher.Close()
+	launcher.Cancel("Physics", "books/other.pdf")
+	launcher.Cancel("Chemistry", book)
+	if isRunning, err := launcher.IsRunning(t.Context(), "Physics", book); err != nil || !isRunning {
+		t.Errorf("IsRunning after the cancel of other files = %v, %v, want true", isRunning, err)
+	}
+	launcher.Cancel("Physics", book)
 
-	out, err := launcher.CreateInBackground(t.Context(), "Physics", "books/scan.pdf")
-	if err != nil || out.State != recognition.StateDone || out.Version != string(recVer.GetID()) {
-		t.Fatalf("CreateInBackground = %+v, %v; want StateDone with version %q", out, err, recVer.GetID())
+	waitUntil(t, "the task of the canceled run ended", func() bool { return len(s.queue.ListTasks()) == 0 })
+}
+
+func TestTheEndOfARunIsNotifiedOnceTheFileCanBeStarted(t *testing.T) {
+	s := newScene(t)
+	ended := make(chan string, 1)
+	launcher := NewLauncher(s.recognitions, pluginID, func(ctx context.Context, vault domain.VaultID, path string) {
+		if isRunning, err := s.recognitions.IsRunning(ctx, vault, path); err != nil || isRunning {
+			t.Errorf("IsRunning at the end of the run = %v, %v, want false", isRunning, err)
+		}
+		ended <- string(vault) + " " + path
+	})
+
+	if err := launcher.StartFile(t.Context(), book); err != nil {
+		t.Fatal(err)
+	}
+	launcher.Close()
+
+	if got := []string{<-ended}; !slices.Equal(got, []string{"Physics " + book}) {
+		t.Errorf("the end notified is %q, want that of the run", got)
 	}
 }
 
-func TestLauncherErrorPathsAndStartFile(t *testing.T) {
-	vault := hosttest.New("Physics")
-	vault.WriteFile("books/scan.pdf", "fake pdf")
-
-	t.Run("stat non-NotExist error", func(t *testing.T) {
-		statBoom := errors.New("io error")
-		rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
-			GetVault:  func(id domain.VaultID) recognition.Files { return stubFiles{Files: vault.With(id), statErr: statBoom} },
-			Store:     func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
-			GetTexts:  func(id domain.VaultID) host.TextVersions { return hosttest.NewTexts("Physics", pluginID).With(id) },
-			Queue:     hosttest.NewQueue(),
-			Documents: stubDocs{},
-		}, func(context.Context) (ports.Recognizer, error) { return &pages{says: "ok"}, nil })
-		if err != nil {
-			t.Fatal(err)
-		}
-		launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
-		defer launcher.Close()
-
-		if _, err := launcher.Create(t.Context(), "Physics", "books/scan.pdf"); !errors.Is(err, statBoom) {
-			t.Fatalf("Create = %v, want %v", err, statBoom)
-		}
-		if err := launcher.StartFile(t.Context(), "books/scan.pdf"); !errors.Is(err, statBoom) {
-			t.Fatalf("StartFile = %v, want %v", err, statBoom)
-		}
-	})
-
-	t.Run("FindLiveDerivedVersion error", func(t *testing.T) {
-		listBoom := errors.New("list failed")
-		rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
-			GetVault: func(id domain.VaultID) recognition.Files { return vault.With(id) },
-			Store:    func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
-			GetTexts: func(id domain.VaultID) host.TextVersions {
-				return stubTexts{TextVersions: hosttest.NewTexts("Physics", pluginID).With(id), listErr: listBoom}
-			},
-			Queue:     hosttest.NewQueue(),
-			Documents: stubDocs{},
-		}, func(context.Context) (ports.Recognizer, error) { return &pages{says: "ok"}, nil })
-		if err != nil {
-			t.Fatal(err)
-		}
-		launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
-		defer launcher.Close()
-
-		if _, err := launcher.Create(t.Context(), "Physics", "books/scan.pdf"); !errors.Is(err, listBoom) {
-			t.Fatalf("Create = %v, want %v", err, listBoom)
-		}
-	})
-
-	t.Run("GetVaultID error in StartFile", func(t *testing.T) {
-		vaultBoom := errors.New("no shown vault")
-		rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
-			GetVault: func(id domain.VaultID) recognition.Files {
-				return stubFiles{Files: vault.With(id), vaultErr: vaultBoom}
-			},
-			Store:     func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
-			GetTexts:  func(id domain.VaultID) host.TextVersions { return hosttest.NewTexts("Physics", pluginID).With(id) },
-			Queue:     hosttest.NewQueue(),
-			Documents: stubDocs{},
-		}, func(context.Context) (ports.Recognizer, error) { return &pages{says: "ok"}, nil })
-		if err != nil {
-			t.Fatal(err)
-		}
-		launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
-		defer launcher.Close()
-
-		if err := launcher.StartFile(t.Context(), "books/scan.pdf"); !errors.Is(err, vaultBoom) {
-			t.Fatalf("StartFile = %v, want %v", err, vaultBoom)
-		}
-	})
-
-	t.Run("StartFile succeeds and Close cancels in-flight run", func(t *testing.T) {
-		blocker := newBlockingRecognizer()
-		rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
-			GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
-			Store:     func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
-			GetTexts:  func(id domain.VaultID) host.TextVersions { return hosttest.NewTexts("Physics", pluginID).With(id) },
-			Queue:     hosttest.NewQueue(),
-			Documents: stubDocs{},
-		}, func(context.Context) (ports.Recognizer, error) { return blocker, nil })
-		if err != nil {
-			t.Fatal(err)
-		}
-		launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
-
-		if err := launcher.StartFile(t.Context(), "books/scan.pdf"); err != nil {
-			t.Fatalf("StartFile = %v, want nil", err)
-		}
-		<-blocker.started
-		// Close cancels the in-flight run and waits for it to finish.
-		launcher.Close()
-
-		if err := launcher.StartFile(t.Context(), "books/scan.pdf"); err == nil {
-			t.Fatal("StartFile after Close succeeded")
-		}
-	})
-
-	t.Run("Cancel stops a single in-flight run", func(t *testing.T) {
-		blocker := newBlockingRecognizer()
-		rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
-			GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
-			Store:     func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
-			GetTexts:  func(id domain.VaultID) host.TextVersions { return hosttest.NewTexts("Physics", pluginID).With(id) },
-			Queue:     hosttest.NewQueue(),
-			Documents: stubDocs{},
-		}, func(context.Context) (ports.Recognizer, error) { return blocker, nil })
-		if err != nil {
-			t.Fatal(err)
-		}
-		launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
-		defer launcher.Close()
-
-		if err := launcher.StartFile(t.Context(), "books/scan.pdf"); err != nil {
-			t.Fatalf("StartFile = %v, want nil", err)
-		}
-		<-blocker.started
-		launcher.Cancel("Physics", "books/other.pdf")
-		launcher.Cancel("Physics", "books/scan.pdf")
-		launcher.Close()
-	})
+func TestGetShownVaultIDReturnsTheVaultTheHostShows(t *testing.T) {
+	if shown, err := newScene(t).newLauncher(t).GetShownVaultID(t.Context()); shown != "Physics" || err != nil {
+		t.Errorf("GetShownVaultID = %q, %v, want Physics", shown, err)
+	}
 }
-
-func ignoreRunEnd(context.Context, domain.VaultID, string) {}

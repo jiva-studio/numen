@@ -308,6 +308,22 @@ describe('the kept usage of the allowance', () => {
     expect(restarted.drawn).not.toContainEqual(HALF)
   })
 
+  it('is hidden when the api reloads for another identity', async () => {
+    const phone = createPhone()
+    const api = phone.createApi()
+    const place = createPlace(api)
+    await place.open()
+    await phone.answerLastRead(HALF)
+    expect(place.usage.value).toStrictEqual(HALF)
+
+    phone.account = BAKER
+    api.reloadForIdentity()
+    expect(place.usage.value).toBeUndefined()
+    await flushPromises()
+
+    expect(place.usage.value).toBeUndefined()
+  })
+
   it('is not taken from an answer that arrives after the identity changed', async () => {
     const phone = createPhone()
     const place = await phone.restart()

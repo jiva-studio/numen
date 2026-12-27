@@ -18,17 +18,12 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/jiva-studio/numen/apps/desktop/shell/desktophost"
 	"github.com/jiva-studio/numen/apps/desktop/shell/shutdown"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/platform"
 )
-
-type failingWriter struct{}
-
-func (failingWriter) Write([]byte) (int, error) {
-	return 0, errors.New("write failed")
-}
 
 // argsOfMain is the variable under which a test hands its own binary the arguments of a run of main in a process
 // of its own.
@@ -146,43 +141,6 @@ func TestMainReadsEveryFlagOfALaunch(t *testing.T) {
 	}
 }
 
-func TestMakeServices_IgnoresWriteFailure(t *testing.T) {
-	services := makeServices("", failingWriter{})
-	services.Resources.ErrorHandler(errors.New("ignored"))
-}
-
-func TestMakeServicesWritesPluginHostLogNextToIndexPath(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))
-	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
-	t.Setenv("AppData", filepath.Join(home, "appdata"))
-	t.Setenv("LocalAppData", filepath.Join(home, "localappdata"))
-	t.Setenv("NUMEN_DEV", "")
-
-	pluginsDir := t.TempDir()
-	brokenPlugin := filepath.Join(pluginsDir, "broken")
-	if err := os.MkdirAll(brokenPlugin, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(brokenPlugin, "manifest.json"), []byte("{invalid"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("NUMEN_PLUGINS_PATH", pluginsDir)
-
-	customDir := t.TempDir()
-	_ = makeServices(filepath.Join(customDir, "index.db"), io.Discard)
-
-	customLogs, err := filepath.Glob(filepath.Join(customDir, "logs", "numen-*.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(customLogs) != 1 {
-		t.Fatalf("custom log files = %v, want 1 in %s", customLogs, filepath.Join(customDir, "logs"))
-	}
-}
-
 func TestNotifyUser(t *testing.T) {
 	origStderr := os.Stderr
 	t.Cleanup(func() {
@@ -227,7 +185,7 @@ func TestRun_InvalidSettings(t *testing.T) {
 			SettingsPath: badSettings,
 		},
 	}
-	services := makeServices(cfg.IndexPath, io.Discard)
+	services := desktophost.NewServices(platform.TargetCards, appName, cfg.IndexPath, io.Discard)
 	if _, ok := errors.AsType[*json.SyntaxError](run(cfg, services, debugOptions{})); !ok {
 		t.Fatal("run() with invalid settings did not refuse the settings file")
 	}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatCount, formatPercent } from '@numen/ui'
-import { WORDS } from './words'
+import type { ErrorCode } from '../../types'
+import { getEmptyGoalExplanation, WORDS } from './words'
 
 const samplePoint = {
   value: 30,
@@ -59,7 +60,7 @@ describe('WORDS axis units', () => {
   })
 
   it('reads a width as a share, a day count or minutes', () => {
-    expect(WORDS.formatGoalValue('retention', 90)).toBe(formatPercent(90))
+    expect(WORDS.formatGoalValue('retention', 0.8)).toBe('80%')
     expect(WORDS.formatGoalValue('date', 7)).toBe('7 d')
     expect(WORDS.formatGoalValue('minutes', 7)).toBe('7 min')
   })
@@ -71,9 +72,38 @@ describe('WORDS axis units', () => {
   })
 
   it('reads the value in the units of its goal', () => {
-    expect(WORDS.value('retention', 90, 'Mon')).toBe(`${formatPercent(90)} remembered`)
+    expect(WORDS.value('retention', 0.9, 'Mon')).toBe('90% remembered')
     expect(WORDS.value('date', 3, 'Mon')).toBe(`${formatCount(3, 'day')} to Mon`)
     expect(WORDS.value('minutes', 3, 'Mon')).toBe(`${formatCount(3, 'minute')} a day`)
+  })
+})
+
+describe('the words of an error', () => {
+  const errors: readonly ErrorCode[] = ['notFound', 'tooLarge', 'notANote', 'unreadable']
+
+  it('are a sentence of its own for each error of a read and of a write', () => {
+    for (const format of [WORDS.notRead, WORDS.notSaved]) {
+      const sentences = errors.map((error) => format(error))
+      expect(sentences.every((one) => one !== '')).toBe(true)
+      expect(new Set(sentences).size).toBe(errors.length)
+    }
+  })
+
+  // After a failed write the settings exist only in the tab.
+  it('say that the settings are kept where a write failed, and not where a read did', () => {
+    for (const error of errors) {
+      expect(WORDS.notSaved(error)).toContain('are kept')
+      expect(WORDS.notRead(error)).not.toContain('are kept')
+    }
+  })
+})
+
+describe('getEmptyGoalExplanation', () => {
+  it('says why the goal has nothing to work on, and nothing where it has', () => {
+    expect(getEmptyGoalExplanation('unpointed', 0)).toBe(WORDS.unpointed)
+    expect(getEmptyGoalExplanation('noCards', 4)).toBe(WORDS.noCards(4))
+    expect(getEmptyGoalExplanation('beginsNothing', 1)).toBe(WORDS.beginsNothing)
+    expect(getEmptyGoalExplanation('', 1)).toBe('')
   })
 })
 

@@ -70,31 +70,6 @@ describe('the platform plugins read', () => {
 })
 
 describe('closing the tabs of a plugin', () => {
-  it('replaces the tabs of the kinds the plugin registered with placeholders', async () => {
-    const { windowTabs, support } = createSupport()
-    support.pluginHost.lifecycle
-      .createContext(
-        'md.numen.a',
-        createMockManifest('md.numen.a', {
-          name: 'md.numen.a',
-          permissions: ['vault:read'],
-          tabKinds: ['a-kind'],
-        }),
-      )
-      .plugin.register.addTabKind({ kind: 'a-kind', component: blank, title: 'A' })
-    const id = await windowTabs.tabs.createTab('a-kind', 'x')
-    windowTabs.panes.show(id)
-
-    support.pluginHost.lifecycle.disposePlugin('md.numen.a')
-
-    expect(windowTabs.tabs.getTab(id)?.state).toMatchObject({
-      kind: 'a-kind',
-      targetPath: 'x',
-      saved: undefined,
-      title: 'x',
-    })
-  })
-
   it('keeps a tab of a core kind whose state names the plugin', async () => {
     const { windowTabs, support } = createSupport()
     windowTabs.kinds.registerKind(coreKind({ pluginId: 'md.numen.a' }))

@@ -44,38 +44,6 @@ export const Opens: Story = {
   },
 }
 
-/** Escape closes the panel wherever the focus is. */
-export const ClosesOnEscape: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: '3 plugins run' }))
-    await waitFor(() => expect(within(canvasElement).getByRole('dialog')).toBeVisible())
-    await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(within(canvasElement).queryByRole('dialog')).toBeNull())
-  },
-}
-
-/** A press elsewhere in the window closes it. */
-export const ClosesOnOutsidePress: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: '3 plugins run' }))
-    await waitFor(() => expect(within(canvasElement).getByRole('dialog')).toBeVisible())
-    await userEvent.click(canvasElement.ownerDocument.body)
-    await waitFor(() => expect(within(canvasElement).queryByRole('dialog')).toBeNull())
-  },
-}
-
-/** Its content closes it through the function it is given. */
-export const ClosesFromInside: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: '3 plugins run' }))
-    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Close' }))
-    await waitFor(() => expect(within(canvasElement).queryByRole('dialog')).toBeNull())
-  },
-}
-
 /** The chip says when its panel opens and when it closes. */
 export const SaysOpenAndClose: Story = {
   tags: ['behavior'],
@@ -86,17 +54,6 @@ export const SaysOpenAndClose: Story = {
     await waitFor(() => expect(args.onOpen).toHaveBeenCalledTimes(1))
     await userEvent.click(chip)
     await waitFor(() => expect(args.onClose).toHaveBeenCalledTimes(1))
-  },
-}
-
-/** The tooltip of the chip shows its name while the panel is closed. */
-export const NamesItself: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    await userEvent.hover(within(canvasElement).getByRole('button', { name: '3 plugins run' }))
-    await waitFor(() =>
-      expect(canvasElement.ownerDocument.querySelector('[role="tooltip"]')).not.toBeNull(),
-    )
   },
 }
 

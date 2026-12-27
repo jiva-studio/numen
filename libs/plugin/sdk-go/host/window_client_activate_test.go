@@ -87,15 +87,20 @@ func TestClientActivateTabReturnsTheErrorsOfTheHost(t *testing.T) {
 	}
 }
 
-func TestClientActivateTabReturnsErrorWhenTabNotShownInTime(t *testing.T) {
-	h := &activateHost{status: connect.NewError(connect.CodeDeadlineExceeded, errors.New(`the window did not show the tab "tab-4" in time`))}
-	c := dialActivate(t, h)
+func TestClientActivateTabReturnsErrTabNotShownOnHostDeadline(t *testing.T) {
+	c := dialActivate(t, &activateHost{status: connect.NewError(connect.CodeDeadlineExceeded, errors.New(`activate tab "tab-4": the window did not show the tab in time`))})
 
-	tab, activeID, err := c.Window.ActivateTab(t.Context(), "tab-4")
-	if err == nil {
-		t.Fatalf("ActivateTab returned %+v with %q active, want an error", tab, activeID)
+	_, _, err := c.Window.ActivateTab(t.Context(), "tab-4")
+	if !errors.Is(err, host.ErrTabNotShown) || connect.CodeOf(err) != connect.CodeDeadlineExceeded || !strings.Contains(err.Error(), `"tab-4"`) {
+		t.Errorf("ActivateTab got %v, want ErrTabNotShown with the deadline of the host, naming tab-4", err)
 	}
-	if connect.CodeOf(err) != connect.CodeDeadlineExceeded || !strings.Contains(err.Error(), `"tab-4"`) {
-		t.Errorf("ActivateTab got %v, want the deadline the host returned, naming tab-4", err)
+}
+
+func TestClientActivateTabReturnsOtherHostErrorsAsIs(t *testing.T) {
+	c := dialActivate(t, &activateHost{status: connect.NewError(connect.CodeInternal, errors.New("the window broke"))})
+
+	_, _, err := c.Window.ActivateTab(t.Context(), "tab-4")
+	if err == nil || errors.Is(err, host.ErrTabNotShown) {
+		t.Errorf("ActivateTab got %v, want the internal error alone", err)
 	}
 }

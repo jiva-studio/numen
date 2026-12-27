@@ -176,21 +176,13 @@ func TestJoin_ChoosesTheServerOnlyForAKnownAccount(t *testing.T) {
 	t.Parallel()
 	held, unknown := &chooser{}, &chooser{}
 
-	_, heldErr := join.NewJoin(join.Deps{Identity: &restore{isPending: true}, Server: &server{chain: []byte("chain"), isFound: true}, Choose: held}).Execute(t.Context())
-	_, unknownErr := join.NewJoin(join.Deps{Identity: &restore{isPending: true}, Server: &server{}, Choose: unknown}).Execute(t.Context())
+	isHeldJoined, heldErr := join.NewJoin(join.Deps{Identity: &restore{isPending: true}, Server: &server{chain: []byte("chain"), isFound: true}, Choose: held}).Execute(t.Context())
+	isUnknownJoined, unknownErr := join.NewJoin(join.Deps{Identity: &restore{isPending: true}, Server: &server{}, Choose: unknown}).Execute(t.Context())
 
 	if heldErr != nil || unknownErr != nil || held.count != 1 || unknown.count != 0 {
 		t.Errorf("choices %d for a held account and %d for an unknown one (%v, %v); want 1 and 0", held.count, unknown.count, heldErr, unknownErr)
 	}
-}
-
-func TestJoin_ReportsTheRestoreOfAHeldAccountAsJoinedOnceItChoosesTheServer(t *testing.T) {
-	t.Parallel()
-	pending, held := &restore{isPending: true}, &chooser{}
-
-	isJoined, err := join.NewJoin(join.Deps{Identity: pending, Server: &server{chain: []byte("chain"), isFound: true}, Choose: held}).Execute(t.Context())
-
-	if err != nil || !isJoined || held.count != 1 {
-		t.Errorf("Execute = %v, %v with %d choices; want the restore joined and the server chosen", isJoined, err, held.count)
+	if !isHeldJoined || !isUnknownJoined {
+		t.Errorf("joined = %v for a held account and %v for an unknown one, want both joined", isHeldJoined, isUnknownJoined)
 	}
 }

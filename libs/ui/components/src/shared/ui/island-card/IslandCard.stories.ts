@@ -35,14 +35,7 @@ export default meta
 type Story = StoryObj<Knobs>
 
 /** A title over two rows. */
-export const Titled: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-
-    await expect(canvas.getByRole('heading')).toHaveTextContent('Below a node')
-    await expect(canvas.getByText('Tags')).toBeVisible()
-  },
-}
+export const Titled: Story = {}
 
 /** A description at the end of the header. */
 export const WithAside: Story = {

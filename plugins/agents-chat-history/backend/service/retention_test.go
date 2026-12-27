@@ -4,18 +4,18 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/policyfile"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
 
 func createRetentionService(t *testing.T, dir string) *histories {
 	t.Helper()
-	registry := hosttest.New("writing")
-	vaults := archive.NewVaults(func(string) ports.Records { return records.New(registry.Store()) }, &clocktest.Fake{})
+	registry := testsupport.NewVaultList("writing")
+	vaults := archive.NewVaults(func(string) ports.Records { return records.New(testsupport.NewFolder()) }, &clocktest.Fake{})
 	t.Cleanup(func() {
 		if err := vaults.Close(); err != nil {
 			t.Error(err)

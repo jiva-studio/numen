@@ -326,6 +326,8 @@ mobile_fe:
   - plugins/views-plex-graph/manifest.json
   - plugins/notes/frontend/**
   - plugins/notes/manifest.json
+  # The phone's Storybook builds the utility styles of the plugins with this file.
+  - tools/plugin-stories/.storybook/utilities.ts
   - '!apps/mobile/notes/core/**'
   - '!apps/mobile/notes/*.go'
   - '!apps/mobile/notes/go.mod'
@@ -349,6 +351,7 @@ plugin_stories:
   - .github/actions/build-ui/**
   - .github/workflows/plugins.yml
   - plugins/*/frontend/**
+  - tools/plugin-stories/**
   - tools/ci-stories/**
   - '!**/*.md'
 plugin_tools:

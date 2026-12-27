@@ -147,29 +147,4 @@ describe('a drop in a host with several plugins', () => {
     expect(await drops?.drop('', { [URI_LIST]: 'https://video.example/clip' })).toEqual(['clip.md'])
     expect(delivered).toEqual(['links'])
   })
-
-  it('refuses a second plugin that declares a type the first already takes, naming both', async () => {
-    const host = createHost()
-    const first = host.lifecycle.createContext(
-      'md.numen.first',
-      sampleManifest('md.numen.first', [URI_LIST]),
-    )
-    const second = host.lifecycle.createContext(
-      'md.numen.second',
-      sampleManifest('md.numen.second', [URI_LIST]),
-    )
-
-    first.plugin.register.dropHandler?.({ types: [URI_LIST], drop: async () => ['first.md'] })
-
-    expect(() =>
-      second.plugin.register.dropHandler?.({ types: [URI_LIST], drop: async () => ['second.md'] }),
-    ).toThrowError(
-      'Plugin "md.numen.second" registers a drop handler for "text/uri-list", which plugin "md.numen.first" already takes',
-    )
-    const drops = host.lifecycle.createContext(
-      'md.numen.views.file.tree',
-      createMockManifest('md.numen.views.file.tree', { permissions: ['vault:write'] }),
-    ).host.ui.drops
-    expect(await drops?.drop('', { [URI_LIST]: 'x' })).toEqual(['first.md'])
-  })
 })

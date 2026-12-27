@@ -109,6 +109,19 @@ func TestDrivingAdapterRuleCoversEveryApplication(t *testing.T) {
 	}
 }
 
+// A use case, one of a new folder included, works on slash-separated vault paths and on the errors of the domain, so it
+// imports no path/filepath and no io/fs. A test does.
+func TestUseCaseRuleDeniesTheFileSystemOfTheMachine(t *testing.T) {
+	settings := readRootSettings(t)
+	denied := []string{"path/filepath", "io/fs"}
+	for _, dir := range []string{"note", "newscenario/inner"} {
+		file := "/repo/libs/core/kernel/usecase/" + dir + "/probe"
+		assertRefused(t, settings, "usecase", file+".go", denied)
+		assertNotRefused(t, settings, "usecase", file+".go", []string{"path", load.CoreImportPath + "/port/vaultport"})
+		assertNotRefused(t, settings, "usecase", file+"_test.go", denied)
+	}
+}
+
 // A domain package reaches nothing of the core but the domain, a new folder of the core included.
 func TestDomainRuleDeniesEveryPackageOfTheCoreButTheDomain(t *testing.T) {
 	settings := readRootSettings(t)

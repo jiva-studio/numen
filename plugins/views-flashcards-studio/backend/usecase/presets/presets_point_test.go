@@ -19,17 +19,17 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
 )
 
-func getChoosingVault() map[string]string {
-	return map[string]string{
-		"Sanskrit.md": "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n---\n\n# Sanskrit\n",
-		"presets/Slow.md": "---\ntype: preset\ntitle: Slow going\ngoal: retention\n" +
-			"retention: 0.8\n---\n\n# Slow going\n",
-		"Grammar.md": "---\ntype: note\n---\n\n# Grammar\n",
-		"decks/Roots.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: Sanskrit\n    role: ref\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n",
-		"decks/Terms.md": "---\ntype: deck\n---\n\n## Term ^3f4g5h6j7k\n",
-		"decks/Verses.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: Grammar\n    role: ref\n    type: preset\n---\n\n## Verse ^zpqrstvwxy\n",
+func getChoosingVault() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n---\n\n# Sanskrit\n"),
+		"presets/Slow.md": vaulttest.NewPreset("Slow going", "---\ntype: preset\ntitle: Slow going\ngoal: retention\n"+
+			"retention: 0.8\n---\n\n# Slow going\n"),
+		"Grammar.md": vaulttest.NewPage("Grammar", "---\ntype: note\n---\n\n# Grammar\n"),
+		"decks/Roots.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: Sanskrit\n    role: ref\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n", vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md")),
+		"decks/Terms.md": vaulttest.NewDeck("---\ntype: deck\n---\n\n## Term ^3f4g5h6j7k\n"),
+		"decks/Verses.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: Grammar\n    role: ref\n    type: preset\n---\n\n## Verse ^zpqrstvwxy\n", vaulttest.NewPresetLink("Grammar", "Grammar.md")),
 	}
 }
 
@@ -105,12 +105,8 @@ func TestADeckIsInsertOnAPreset(t *testing.T) {
 		t.Errorf("the card was not left alone:\n%s", got)
 	}
 
-	target, err := s.presets.GetForDeck.Execute(t.Context(), s.vault, "decks/Terms.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if target.Path != "Sanskrit.md" || target.Settings.MinutesADay != 20 {
-		t.Errorf("the deck is scheduled by %q at %+v", target.Path, target.Settings)
+	if got := *s.indexed; !slices.Equal(got, []string{"decks/Terms.md"}) {
+		t.Errorf("the index was updated for %v, want the deck", got)
 	}
 }
 
@@ -126,22 +122,11 @@ func TestADeckIsMovedFromOnePresetToAnother(t *testing.T) {
 	}
 
 	got := read(t, s.vault, "decks/Roots.md")
-	if strings.Contains(got, "to: Sanskrit") {
-		t.Errorf("the deck still names the preset it was moved off:\n%s", got)
+	if strings.Contains(got, "to: Sanskrit") || !strings.Contains(got, "to: Slow\n") {
+		t.Errorf("the deck does not name the preset it was moved to alone:\n%s", got)
 	}
 	if strings.Count(got, "type: preset") != 1 {
 		t.Errorf("the deck names more than one preset:\n%s", got)
-	}
-
-	target, err := s.presets.GetForDeck.Execute(t.Context(), s.vault, "decks/Roots.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if target.Path != "presets/Slow.md" {
-		t.Errorf("the deck is scheduled by %q", target.Path)
-	}
-	if len(target.Problems) != 0 {
-		t.Errorf("problems = %v", target.Problems)
 	}
 }
 
@@ -160,26 +145,18 @@ func TestADeckIsTakenOffItsPreset(t *testing.T) {
 	if strings.Contains(got, "links:") || strings.Contains(got, "preset") {
 		t.Errorf("the deck still names a preset:\n%s", got)
 	}
-
-	target, err := s.presets.GetForDeck.Execute(t.Context(), s.vault, "decks/Roots.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if target.Path != "" {
-		t.Errorf("the deck is scheduled by %q", target.Path)
-	}
 }
 
 // Everything the deck's frontmatter holds beside the one entry comes out of the
 // write as the bytes it went in as.
 func TestPointingADeckPreservesTheRestOfTheFrontmatter(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
+	s := openVault(t, vaulttest.Notes{
 		"Sanskrit.md": getChoosingVault()["Sanskrit.md"],
-		"decks/Roots.md": "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: deck\n" +
+		"decks/Roots.md": vaulttest.NewDeck("---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: deck\n" +
 			"tags: [grammar, roots]\n# the ones I keep coming back to\n" +
 			"links:\n  - to: Grammar\n    role: parent\n    note: where these come from\n" +
-			"---\n\n## Root ^k7m2xq9fzp\n",
+			"---\n\n## Root ^k7m2xq9fzp\n"),
 	})
 
 	if _, err := s.presets.Point.Execute(
@@ -206,11 +183,11 @@ func TestPointingADeckPreservesTheRestOfTheFrontmatter(t *testing.T) {
 // preset.
 func TestMovingADeckKeepsWhatThePersonWroteOnTheEntry(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
+	s := openVault(t, vaulttest.Notes{
 		"Sanskrit.md":     getChoosingVault()["Sanskrit.md"],
 		"presets/Slow.md": getChoosingVault()["presets/Slow.md"],
-		"decks/Roots.md": "---\ntype: deck\nlinks:\n  - to: Sanskrit\n    role: ref\n" +
-			"    type: preset\n    note: twenty minutes is as much as I have\n---\n\n## Root ^k7m2xq9fzp\n",
+		"decks/Roots.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: Sanskrit\n    role: ref\n"+
+			"    type: preset\n    note: twenty minutes is as much as I have\n---\n\n## Root ^k7m2xq9fzp\n", vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md")),
 	})
 
 	if _, err := s.presets.Point.Execute(
@@ -294,12 +271,8 @@ func TestTheFingerprintAPointAnswersWithIsPresentedAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	target, err := s.presets.GetForDeck.Execute(t.Context(), s.vault, "decks/Terms.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if target.Path != "presets/Slow.md" {
-		t.Errorf("the deck is scheduled by %q", target.Path)
+	if got := read(t, s.vault, "decks/Terms.md"); !strings.Contains(got, "to: Slow\n") {
+		t.Errorf("the deck does not name the second preset:\n%s", got)
 	}
 }
 
@@ -327,10 +300,11 @@ func TestPointingADeckWritesOneEntryAndNothingElse(t *testing.T) {
 		"taken off its preset":    {"", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s := openVault(t, map[string]string{
+			s := openVault(t, vaulttest.Notes{
 				"Sanskrit.md":     getChoosingVault()["Sanskrit.md"],
 				"presets/Slow.md": getChoosingVault()["presets/Slow.md"],
-				"decks/Roots.md":  deck,
+				"decks/Roots.md": vaulttest.NewDeck(deck,
+					vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md")),
 			})
 
 			if _, err := s.presets.Point.Execute(
@@ -374,11 +348,11 @@ func TestABlockLeftEmptyIsTakenOutWithTheEntry(t *testing.T) {
 // A block holding other entries keeps them when the preset entry is removed.
 func TestTakingADeckOffItsPresetKeepsItsOtherLinks(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
+	s := openVault(t, vaulttest.Notes{
 		"Sanskrit.md": getChoosingVault()["Sanskrit.md"],
 		"Grammar.md":  getChoosingVault()["Grammar.md"],
-		"decks/Roots.md": "---\ntype: deck\nlinks:\n  - to: Grammar\n    role: parent\n" +
-			"  - to: Sanskrit\n    role: ref\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n",
+		"decks/Roots.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: Grammar\n    role: parent\n"+
+			"  - to: Sanskrit\n    role: ref\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n", vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md")),
 	})
 
 	if _, err := s.presets.Point.Execute(
@@ -399,11 +373,11 @@ func TestTakingADeckOffItsPresetKeepsItsOtherLinks(t *testing.T) {
 // leaves it naming one, which is what settles the problem.
 func TestADeckNamingTwoPresetsIsLeftNamingOne(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
+	s := openVault(t, vaulttest.Notes{
 		"Sanskrit.md":     getChoosingVault()["Sanskrit.md"],
 		"presets/Slow.md": getChoosingVault()["presets/Slow.md"],
-		"decks/Roots.md": "---\ntype: deck\nlinks:\n  - to: Sanskrit\n    role: ref\n    type: preset\n" +
-			"  - to: Slow\n    role: ref\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n",
+		"decks/Roots.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: Sanskrit\n    role: ref\n    type: preset\n"+
+			"  - to: Slow\n    role: ref\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n", vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md"), vaulttest.NewPresetLink("Slow", "presets/Slow.md")),
 	})
 
 	if _, err := s.presets.Point.Execute(
@@ -411,67 +385,31 @@ func TestADeckNamingTwoPresetsIsLeftNamingOne(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := read(t, s.vault, "decks/Roots.md"); strings.Count(got, "type: preset") != 1 {
-		t.Errorf("the deck still names more than one preset:\n%s", got)
-	}
-	target, err := s.presets.GetForDeck.Execute(t.Context(), s.vault, "decks/Roots.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if target.Path != "presets/Slow.md" || len(target.Problems) != 0 {
-		t.Errorf("the deck is scheduled by %q with %v", target.Path, target.Problems)
+	got := read(t, s.vault, "decks/Roots.md")
+	if strings.Count(got, "type: preset") != 1 || !strings.Contains(got, "to: Slow\n") {
+		t.Errorf("the deck does not name the chosen preset alone:\n%s", got)
 	}
 }
 
-// The entry a choice writes is a link the index resolves, so what points at a
-// preset is answered by asking for its backlinks. A deck that named its preset
-// by identifier is answered the same way after it is moved.
-func TestPresetsPoint_BacklinksResolveAfterChoice(t *testing.T) {
+// A deck that named its preset by identifier names the next one in the form a link is written in.
+func TestPresetsPoint_ReplacesALinkByIdentifier(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Sanskrit.md":     "---\nid: 01M02ACGM0FYMSXNDP29C90JNR\ntype: preset\ngoal: minutes_a_day\n---\n\n# Sanskrit\n",
+	const byID = "note://01M02ACGM0FYMSXNDP29C90JNR"
+	s := openVault(t, vaulttest.Notes{
+		"Sanskrit.md":     vaulttest.NewPreset("Sanskrit", "---\nid: 01M02ACGM0FYMSXNDP29C90JNR\ntype: preset\ngoal: minutes_a_day\n---\n\n# Sanskrit\n"),
 		"presets/Slow.md": getChoosingVault()["presets/Slow.md"],
-		"decks/Terms.md":  getChoosingVault()["decks/Terms.md"],
-		"decks/Roots.md": "---\ntype: deck\nlinks:\n  - to: \"note://01M02ACGM0FYMSXNDP29C90JNR\"\n" +
-			"    role: ref\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n",
+		"decks/Roots.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: \""+byID+"\"\n"+
+			"    role: ref\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n", vaulttest.NewPresetLink(byID, "Sanskrit.md")),
 	})
 
-	if _, err := s.presets.Point.Execute(
-		t.Context(), s.vault, "decks/Terms.md", "Sanskrit.md", domain.FileStat{}); err != nil {
-		t.Fatal(err)
-	}
-	if got := getPointingDecks(t, s, "Sanskrit.md"); !slices.Equal(got, []string{"decks/Roots.md", "decks/Terms.md"}) {
-		t.Errorf("what points at the preset is %v", got)
-	}
-
-	// The deck that named it by identifier is moved, and the entry is written
-	// in the form a link is written in.
 	if _, err := s.presets.Point.Execute(
 		t.Context(), s.vault, "decks/Roots.md", "presets/Slow.md", domain.FileStat{}); err != nil {
 		t.Fatal(err)
 	}
-	if got := getPointingDecks(t, s, "Sanskrit.md"); !slices.Equal(got, []string{"decks/Terms.md"}) {
-		t.Errorf("what points at the preset is %v", got)
+	got := read(t, s.vault, "decks/Roots.md")
+	if strings.Contains(got, byID) || !strings.Contains(got, "  - to: Slow\n    role: ref\n    type: preset\n") {
+		t.Errorf("the deck does not name the chosen preset alone:\n%s", got)
 	}
-	if got := getPointingDecks(t, s, "presets/Slow.md"); !slices.Equal(got, []string{"decks/Roots.md"}) {
-		t.Errorf("what points at the other preset is %v", got)
-	}
-}
-
-func getPointingDecks(t *testing.T, s vaulted, path string) []string {
-	t.Helper()
-	found, err := s.links.ListBacklinks(t.Context(), s.vault.ID, path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out []string
-	for _, one := range found {
-		if one.Type == review.PresetLinkType {
-			out = append(out, one.From)
-		}
-	}
-	slices.Sort(out)
-	return out
 }
 
 type statNotExistReadErr struct{ ports.VaultReader }

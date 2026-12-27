@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	sessiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
@@ -309,14 +310,7 @@ type warnings struct {
 func (w warnings) raiseFailed(ctx context.Context, vault domain.Vault, err error) error {
 	text := textFailed
 	if name := vault.Name; name != "" {
-		text = "Could not sync the vault «" + truncate(name, maxName) + "»"
+		text = "Could not sync the vault «" + healthkey.TruncateText(name, maxName) + "»"
 	}
-	return w.health.Report(ctx, health.Item{Key: keyFailed, Text: text, Detail: truncate(w.describe(err), maxDetail), Action: nil, Severity: health.Warning})
-}
-
-func truncate(text string, limit int) string {
-	if runes := []rune(text); len(runes) > limit {
-		return string(runes[:limit])
-	}
-	return text
+	return w.health.Report(ctx, health.Item{Key: keyFailed, Text: text, Detail: healthkey.TruncateText(w.describe(err), maxDetail), Action: nil, Severity: health.Warning})
 }

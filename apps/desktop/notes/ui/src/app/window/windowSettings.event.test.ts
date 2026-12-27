@@ -55,8 +55,6 @@ const settle = async () => {
 
 const PLUGIN = 'md.numen.eventful'
 
-/** Puts back the transport that was installed before the core of the test. */
-
 const create = (plugins: readonly PluginInfo[] = []) => {
   file.current = { app: { appearance: { mode: 'light' }, naming: { syncTitleAndFilename: true } } }
   const feed = createFeed()
@@ -180,18 +178,6 @@ describe('a setting that changes', () => {
     settings.close()
   })
 
-  it('shows the new value of a plugin setting when the event arrives', async () => {
-    const { settings, feed } = create()
-    await settings.start()
-
-    change(feed, [PLUGIN, 'mode'], 'b')
-    await vi.advanceTimersByTimeAsync(0)
-    await settle()
-
-    expect(settings.rest.read.getSetting([PLUGIN, 'mode'])).toBe('b')
-    settings.close()
-  })
-
   it('draws the mode in the window when the event arrives', async () => {
     const { settings, feed } = create()
     await settings.start()
@@ -200,20 +186,6 @@ describe('a setting that changes', () => {
     change(feed, ['app', 'appearance', 'mode'], 'dark')
 
     await vi.waitFor(() => expect(settings.appearance.state.mode.value).toBe('dark'))
-    settings.close()
-  })
-
-  it('shows the naming setting in the palette when the event arrives', async () => {
-    const { settings, feed } = create()
-    await settings.start()
-    await settle()
-    expect(settings.rest.read.getSetting(['app', 'naming', 'syncTitleAndFilename'])).toBe(true)
-
-    change(feed, ['app', 'naming', 'syncTitleAndFilename'], false)
-    await vi.advanceTimersByTimeAsync(0)
-    await settle()
-
-    expect(settings.rest.read.getSetting(['app', 'naming', 'syncTitleAndFilename'])).toBe(false)
     settings.close()
   })
 

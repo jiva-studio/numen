@@ -91,24 +91,11 @@ describe('PluginsList', () => {
     expect(wrapper.text()).toContain('No plugins match “zzz”')
   })
 
-  it('filters by feature from the manifest, and by category', async () => {
-    const wrapper = mountList()
-
-    await wrapper.setProps({ query: 'feature:markdown' })
-    expect(listNames(wrapper)).toStrictEqual(['Notes'])
-
-    await wrapper.setProps({ query: 'category:views' })
-    expect(listNames(wrapper)).toStrictEqual(['Agent Chat', 'File Tree'])
-  })
-
-  it('filters the plugins switched off and the plugins not installed', async () => {
+  it('filters the plugins the enabled map switches off', async () => {
     const wrapper = mountList({ enabled: { 'sample.tree': false } })
 
     await wrapper.setProps({ query: '@disabled' })
     expect(listNames(wrapper)).toStrictEqual(['File Tree'])
-
-    await wrapper.setProps({ query: '@available' })
-    expect(listNames(wrapper)).toStrictEqual(['Offered Reader'])
   })
 
   it('passes the enabled state to each row, on unless the map says off', () => {

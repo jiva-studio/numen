@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net"
@@ -275,47 +274,6 @@ func TestServerContextCancellation(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("ServeContext did not exit on cancellation")
-	}
-}
-
-func TestLifecycleUnitMethods(t *testing.T) {
-	ch := make(chan struct{})
-	var updated map[string]string
-	life := NewLifecycleServer(ch)
-	life.SetUpdateConfig(func(m map[string]string) {
-		updated = m
-	})
-
-	ctx := t.Context()
-	handler := lifecycleHandler{state: life}
-
-	// Ping
-	pingResp, err := handler.Ping(ctx, connect.NewRequest(&v1.PingRequest{}))
-	if err != nil || pingResp.Msg.GetProtocol() != ProtocolVersion {
-		t.Fatalf("Ping failed: %v, %v", pingResp, err)
-	}
-
-	// Configure
-	_, err = handler.Configure(ctx, connect.NewRequest(&v1.ConfigureRequest{
-		Values: map[string]string{"foo": "bar"},
-	}))
-	if err != nil {
-		t.Fatalf("Configure failed: %v", err)
-	}
-	if updated["foo"] != "bar" {
-		t.Fatalf("updated[foo] = %q, want bar", updated["foo"])
-	}
-
-	// Shutdown
-	_, err = handler.Shutdown(ctx, connect.NewRequest(&v1.ShutdownRequest{}))
-	if err != nil {
-		t.Fatalf("Shutdown failed: %v", err)
-	}
-
-	select {
-	case <-life.ShutdownTrigger():
-	default:
-		t.Fatal("expected ShutdownTrigger to be closed immediately")
 	}
 }
 
@@ -616,226 +574,6 @@ func (r *bufSizeReader) Read(p []byte) (int, error) {
 	return 0, io.EOF
 }
 
-func TestHasBearerToken_EdgeCases(t *testing.T) {
-	if HasBearerToken(http.Header{"Authorization": {"Bearer "}}, "") {
-		t.Fatal("expected no match for an empty configured token even with a Bearer header")
-	}
-	if HasBearerToken(http.Header{"Authorization": {"secret"}}, "secret") {
-		t.Fatal("expected no match when the Authorization header lacks the Bearer prefix")
-	}
-}
-
-func TestLifecycleServer_EdgeCases(t *testing.T) {
-	ls := NewLifecycleServer(
-		make(chan struct{}),
-		WithLifecycleShutdown(func() error {
-			return errors.New("shutdown hook error")
-		}),
-	)
-	if ok, err := ls.ApplyConfig(t.Context(), map[string]string{"k1": "v1"}); err != nil || !ok {
-		t.Fatalf("ApplyConfig = %v, %v, want true, nil", ok, err)
-	}
-	if ok, err := ls.ApplyConfig(t.Context(), map[string]string{"k2": "v2"}); err != nil || !ok {
-		t.Fatalf("ApplyConfig = %v, %v, want true, nil", ok, err)
-	}
-	if v, ok := ls.GetConfig("k1"); !ok || v != "v1" {
-		t.Fatalf("expected k1=v1 to be preserved across configure calls, got %q %v", v, ok)
-	}
-	if ok, err := ls.RequestShutdown(t.Context()); ok || err == nil || err.Error() != "shutdown hook error" {
-		t.Fatalf("expected shutdown hook error, got ok=%v err=%v", ok, err)
-	}
-	handler := lifecycleHandler{state: ls}
-	if _, err := handler.Shutdown(t.Context(), connect.NewRequest(&v1.ShutdownRequest{})); connect.CodeOf(err) != connect.CodeInternal {
-		t.Fatalf("expected CodeInternal on shutdown hook error, got %v", err)
-	}
-	cfgErr := errors.New("bad config")
-	ls.SetConfigure(func(context.Context, map[string]string) error { return cfgErr })
-	if ok, err := ls.ApplyConfig(t.Context(), map[string]string{"k3": "v3"}); ok || !errors.Is(err, cfgErr) {
-		t.Fatalf("ApplyConfig with error = %v, %v", ok, err)
-	}
-	if _, err := handler.Configure(t.Context(), connect.NewRequest(&v1.ConfigureRequest{})); !errors.Is(err, cfgErr) {
-		t.Fatalf("Configure handler with error = %v, want %v", err, cfgErr)
-	}
-
-	var zeroLS LifecycleServer
-	if err := zeroLS.configureWith(t.Context(), map[string]string{"z": "1"}); err != nil {
-		t.Fatal(err)
-	}
-	if v, ok := zeroLS.GetConfig("z"); !ok || v != "1" {
-		t.Fatalf("expected z=1 on zero LifecycleServer, got %q %v", v, ok)
-	}
-}
-
-func TestParseDefaultFlagsAndOptions(t *testing.T) {
-	origCmd := flag.CommandLine
-	origArgs := os.Args
-	t.Cleanup(func() {
-		flag.CommandLine = origCmd
-		os.Args = origArgs
-	})
-
-	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
-	os.Args = []string{"test", "-port=6123"}
-	if got := parseDefaultFlags(); got != 6123 {
-		t.Fatalf("parseDefaultFlags with -port=6123 = %d, want 6123", got)
-	}
-
-	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
-	os.Args = []string{"test"}
-	t.Setenv("NUMEN_PLUGIN_PORT", "")
-	if got := parseDefaultFlags(); got != 0 {
-		t.Fatalf("parseDefaultFlags with default -port = %d, want 0", got)
-	}
-
-	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
-	os.Args = []string{"test"}
-	if err := flag.CommandLine.Parse(nil); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("NUMEN_PLUGIN_PORT", "7234")
-	if got := parseDefaultFlags(); got != 7234 {
-		t.Fatalf("parseDefaultFlags with NUMEN_PLUGIN_PORT=7234 = %d, want 7234", got)
-	}
-
-	t.Setenv("NUMEN_PLUGIN_PORT", "not-a-number")
-	if got := readEnvPort(); got != 0 {
-		t.Fatalf("readEnvPort invalid = %d, want 0", got)
-	}
-	t.Setenv("NUMEN_PLUGIN_PORT", "99999999999999999999")
-	if got := readEnvPort(); got != 0 {
-		t.Fatalf("readEnvPort out of range = %d, want 0", got)
-	}
-
-	flag.CommandLine = flag.NewFlagSet("test", flag.ContinueOnError)
-	flag.CommandLine.String("port", "", "port as text")
-	os.Args = []string{"test", "-port=99999999999999999999"}
-	if got := readFlagPort(); got != 0 {
-		t.Fatalf("readFlagPort out of range = %d, want 0", got)
-	}
-
-	s := New(withPort(8123), withSignals(os.Interrupt))
-	if s.Port() != 8123 {
-		t.Fatalf("s.Port() = %d, want 8123", s.Port())
-	}
-	if len(s.process.Signals) != 1 || s.process.Signals[0] != os.Interrupt {
-		t.Fatalf("s.process.Signals = %v, want [interrupt]", s.process.Signals)
-	}
-	if s.shutdownTimeout != 2*time.Second || s.newHTTPServer().ReadHeaderTimeout != 5*time.Second {
-		t.Fatalf("default timeouts = %v, %v; want 2s, 5s", s.shutdownTimeout, s.newHTTPServer().ReadHeaderTimeout)
-	}
-
-	_, err := NewLinkedHandler(map[string]string{tokenVar: "tok"}, func(ls *Server) error {
-		if ls.Port() != 0 {
-			t.Errorf("linked server Port() = %d, want 0", ls.Port())
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if code := run(errWriter{}, func(*Server) error { return errors.New("boom") }); code != 2 {
-		t.Fatalf("run with failing errOut = %d, want 2", code)
-	}
-}
-
-func TestServerListenServeAndHelpers(t *testing.T) {
-	sBad := New(withPort(-1), withToken("tok"), withStdout(nil), withStdin(nil))
-	var opErr *net.OpError
-	if port, err := sBad.Listen(); err == nil || port != 0 || !errors.As(err, &opErr) {
-		t.Fatalf("expected wrapped *net.OpError on port -1, got port=%d err=%v", port, err)
-	}
-	if err := sBad.Serve(); err == nil || !strings.Contains(err.Error(), "listen on") {
-		t.Fatalf("expected Serve listen error, got %v", err)
-	}
-
-	s := New(withPort(0), withToken("tok"), withStdout(nil), withStdin(nil), withSignals())
-	p1, err := s.Listen()
-	if err != nil || p1 <= 0 || s.Port() != p1 {
-		t.Fatalf("first Listen = %d, %v, Port()=%d", p1, err, s.Port())
-	}
-	p2, err := s.Listen()
-	if err != nil || p2 != p1 {
-		t.Fatalf("second Listen = %d, %v; want %d, nil", p2, err, p1)
-	}
-	if err := s.process.CloseListener(); err != nil {
-		t.Fatalf("first closeListener: %v", err)
-	}
-	if err := s.process.CloseListener(); err != nil {
-		t.Fatalf("second closeListener (already closed): %v", err)
-	}
-
-	var lc net.ListenConfig
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-
-	// ServeContext with AddCloser returning error
-	sCloserErr := New(withPort(0), withToken("tok"), withStdout(nil), withStdin(nil), withSignals())
-	sCloserErr.AddCloser(func() error { return errors.New("closer boom") })
-	if err := sCloserErr.ServeContext(ctx); err == nil || !strings.Contains(err.Error(), "closer boom") {
-		t.Fatalf("expected closer boom from ServeContext, got %v", err)
-	}
-
-	// ServeContext with failing stdout in announceReady
-	sStdoutErr := New(withPort(0), withToken("tok"), withStdout(errWriter{}), withStdin(nil), withSignals())
-	if err := sStdoutErr.Serve(); !errors.Is(err, errWriteFailed) {
-		t.Fatalf("expected wrapped write ready line error, got %v", err)
-	}
-
-	// serveHTTP reports a failed accept, and waitForStop returns it as the end of serving
-	lnFail, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantAcceptErr := errors.New("accept boom")
-	failCh := make(chan error, 1)
-	serveHTTP(&http.Server{ReadHeaderTimeout: time.Minute}, &failingAcceptListener{Listener: lnFail, acceptErr: wantAcceptErr}, failCh)
-	if served, err := waitForStop(t.Context(), nil, nil, nil, failCh); !served || !errors.Is(err, wantAcceptErr) {
-		t.Fatalf("waitForStop() = %v, %v; want served with the accept error", served, err)
-	}
-
-	// serveHTTP closes errs channel on ErrServerClosed
-	lnClose, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := lnClose.Close(); err != nil {
-		t.Fatal(err)
-	}
-	errsCh := make(chan error, 1)
-	httpSrv := &http.Server{ReadHeaderTimeout: time.Minute}
-	if err := httpSrv.Close(); err != nil {
-		t.Fatal(err)
-	}
-	serveHTTP(httpSrv, lnClose, errsCh)
-	if err, open := <-errsCh; open {
-		t.Fatalf("expected serveHTTP to close errs channel, got %v", err)
-	}
-
-	// watchStdin edge cases
-	sNilStdin := New(withStdin(nil))
-	if sNilStdin.process.WatchStdin() == nil {
-		t.Fatal("expected non-nil channel from watchStdin when stdin is nil")
-	}
-	bsr := &bufSizeReader{sizes: make(chan int, 1)}
-	sBufStdin := New(withStdin(bsr))
-	eofCh := sBufStdin.process.WatchStdin()
-	if gotSize := <-bsr.sizes; gotSize != 1 {
-		t.Fatalf("watchStdin read buffer size = %d, want 1", gotSize)
-	}
-	<-eofCh
-
-	sZeroNil := New(withStdin(&multiStepStdinReader{mode: "zero-nil"}))
-	<-sZeroNil.process.WatchStdin()
-
-	stepReader := &multiStepStdinReader{mode: "step-eof"}
-	sStepEOF := New(withStdin(stepReader))
-	<-sStepEOF.process.WatchStdin()
-	if stepReader.step != 2 {
-		t.Fatalf("watchStdin step = %d, want 2", stepReader.step)
-	}
-}
-
 func TestRunClosesAndJoinsCloserErrorOnFailedMount(t *testing.T) {
 	mountErr := errors.New("mount failed")
 	closeErr := errors.New("close failed")
@@ -869,5 +607,156 @@ func TestRunClosesAndJoinsCloserErrorOnFailedMount(t *testing.T) {
 	output := errOut.String()
 	if !strings.Contains(output, mountErr.Error()) || !strings.Contains(output, closeErr.Error()) {
 		t.Fatalf("errOut = %q, want both %q and %q", output, mountErr, closeErr)
+	}
+}
+
+func TestNew_ReadsThePortTheSignalsAndTheDefaultTimeouts(t *testing.T) {
+	s := New(withPort(8123), withSignals(os.Interrupt))
+
+	if s.Port() != 8123 {
+		t.Errorf("Port() = %d, want 8123", s.Port())
+	}
+	if len(s.process.Signals) != 1 || s.process.Signals[0] != os.Interrupt {
+		t.Errorf("signals = %v, want [interrupt]", s.process.Signals)
+	}
+	if s.shutdownTimeout != 2*time.Second || s.newHTTPServer().ReadHeaderTimeout != 5*time.Second {
+		t.Errorf("default timeouts = %v, %v; want 2s, 5s", s.shutdownTimeout, s.newHTTPServer().ReadHeaderTimeout)
+	}
+}
+
+func TestNewLinkedHandler_MakesAServerWithoutAPort(t *testing.T) {
+	_, err := NewLinkedHandler(map[string]string{tokenVar: "tok"}, func(s *Server) error {
+		if s.Port() != 0 {
+			t.Errorf("Port() = %d, want 0", s.Port())
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRunExitsWithTwoWhenStderrFails(t *testing.T) {
+	if code := run(errWriter{}, func(*Server) error { return errors.New("boom") }); code != 2 {
+		t.Errorf("exit code = %d, want 2", code)
+	}
+}
+
+func TestListen_ReturnsTheErrorOfAPortThatCannotBeOpened(t *testing.T) {
+	s := New(withPort(-1), withToken("tok"), withStdout(nil), withStdin(nil))
+
+	var opErr *net.OpError
+	if port, err := s.Listen(); port != 0 || !errors.As(err, &opErr) {
+		t.Errorf("Listen() = %d, %v, want 0 and a *net.OpError", port, err)
+	}
+	if err := s.Serve(); err == nil || !strings.Contains(err.Error(), "listen on") {
+		t.Errorf("Serve() = %v, want the error of the listen", err)
+	}
+}
+
+func TestListen_ReturnsTheOpenPortOnTheSecondCall(t *testing.T) {
+	s := New(withPort(0), withToken("tok"), withStdout(nil), withStdin(nil), withSignals())
+
+	first, err := s.Listen()
+	if err != nil || first <= 0 || s.Port() != first {
+		t.Fatalf("first Listen() = %d, %v, Port() = %d", first, err, s.Port())
+	}
+	if second, err := s.Listen(); err != nil || second != first {
+		t.Errorf("second Listen() = %d, %v; want %d", second, err, first)
+	}
+	for _, call := range []string{"first", "second"} {
+		if err := s.process.CloseListener(); err != nil {
+			t.Errorf("%s CloseListener() = %v", call, err)
+		}
+	}
+}
+
+func TestServeContext_ReturnsTheErrorOfACloser(t *testing.T) {
+	s := New(withPort(0), withToken("tok"), withStdout(nil), withStdin(nil), withSignals())
+	want := errors.New("closer boom")
+	s.AddCloser(func() error { return want })
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if err := s.ServeContext(ctx); !errors.Is(err, want) {
+		t.Errorf("ServeContext() = %v, want %v", err, want)
+	}
+}
+
+func TestServe_ReturnsTheErrorOfWritingTheReadyLine(t *testing.T) {
+	s := New(withPort(0), withToken("tok"), withStdout(errWriter{}), withStdin(nil), withSignals())
+
+	if err := s.Serve(); !errors.Is(err, errWriteFailed) {
+		t.Errorf("Serve() = %v, want %v", err, errWriteFailed)
+	}
+}
+
+func openLoopback(t *testing.T) net.Listener {
+	t.Helper()
+	var config net.ListenConfig
+	listener, err := config.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return listener
+}
+
+func TestWaitForStop_ReturnsTheErrorOfAFailedAccept(t *testing.T) {
+	want := errors.New("accept boom")
+	errs := make(chan error, 1)
+
+	serveHTTP(&http.Server{ReadHeaderTimeout: time.Minute}, &failingAcceptListener{Listener: openLoopback(t), acceptErr: want}, errs)
+
+	if served, err := waitForStop(t.Context(), nil, nil, nil, errs); !served || !errors.Is(err, want) {
+		t.Errorf("waitForStop() = %v, %v; want true, %v", served, err, want)
+	}
+}
+
+func TestServeHTTP_ClosesTheErrorsOfAClosedServer(t *testing.T) {
+	listener := openLoopback(t)
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	web := &http.Server{ReadHeaderTimeout: time.Minute}
+	if err := web.Close(); err != nil {
+		t.Fatal(err)
+	}
+	errs := make(chan error, 1)
+
+	serveHTTP(web, listener, errs)
+
+	if err, isOpen := <-errs; isOpen {
+		t.Errorf("serveHTTP sent %v, want a closed channel", err)
+	}
+}
+
+func TestWatchStdin_ReturnsAChannelWithoutAStandardInput(t *testing.T) {
+	if New(withStdin(nil)).process.WatchStdin() == nil {
+		t.Error("WatchStdin() = nil, want a channel")
+	}
+}
+
+func TestWatchStdin_ReadsOneByteAtATime(t *testing.T) {
+	stdin := &bufSizeReader{sizes: make(chan int, 1)}
+
+	ended := New(withStdin(stdin)).process.WatchStdin()
+
+	if size := <-stdin.sizes; size != 1 {
+		t.Errorf("the read buffer has %d bytes, want 1", size)
+	}
+	<-ended
+}
+
+func TestWatchStdin_EndsOnAReadWithoutBytes(t *testing.T) {
+	<-New(withStdin(&multiStepStdinReader{mode: "zero-nil"})).process.WatchStdin()
+}
+
+func TestWatchStdin_ReadsUntilTheEnd(t *testing.T) {
+	stdin := &multiStepStdinReader{mode: "step-eof"}
+
+	<-New(withStdin(stdin)).process.WatchStdin()
+
+	if stdin.step != 2 {
+		t.Errorf("WatchStdin read %d times, want 2", stdin.step)
 	}
 }

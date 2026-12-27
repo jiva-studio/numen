@@ -5,7 +5,13 @@
  * Each story renders two sections and loads a section `READ_DELAY` after the offset moves into
  * it, as the reader does.
  */
-import { waitForPageLayout, isOnPage } from '../fixtures/pages'
+import {
+  getArea,
+  getFrontOffset,
+  isOnPage,
+  waitForFrame,
+  waitForPageLayout,
+} from '../fixtures/pages'
 import type { Decorator, Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor } from 'storybook/test'
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
@@ -114,19 +120,11 @@ const renderTwoSections =
     `,
   })
 
-const getArea = (canvasElement: HTMLElement) =>
-  canvasElement.querySelector('.book__area') as HTMLElement
-
 const getPaper = (canvasElement: HTMLElement) =>
   canvasElement.querySelector('.book__area > .book__paper') as HTMLElement
 
 const getCopyHolder = (canvasElement: HTMLElement) =>
   canvasElement.querySelector('.book__leaving') as HTMLElement
-
-const getFrontOffset = (canvasElement: HTMLElement) =>
-  Number(canvasElement.querySelector('[data-front]')?.getAttribute('data-front'))
-
-const waitForFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
 
 const pressKey = (key: string) => window.dispatchEvent(new KeyboardEvent('keydown', { key }))
 

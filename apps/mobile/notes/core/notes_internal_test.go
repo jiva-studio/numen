@@ -125,3 +125,38 @@ func TestANoteThatSyncWritesIntoTheVaultIsReportedToThePhone(t *testing.T) {
 	}
 	t.Fatalf("no change named Soup.md before the stream ended: %v", stream.Err())
 }
+
+func TestAWriteOfANoteThatChangedElsewhereKeepsBothTextsOnThePhone(t *testing.T) {
+	core := NewCore()
+	dir := t.TempDir()
+	folder := filepath.Join(dir, "vault")
+	writeNotes(t, folder, map[string]string{"Shopping list.md": "milk\n"})
+	port := startIn(t, core, dir)
+	notes := numenv1connect.NewNoteServiceClient(http.DefaultClient, fmt.Sprintf("http://127.0.0.1:%d", port))
+	read, err := notes.ReadNote(t.Context(), withToken(core, &v1.ReadNoteRequest{Path: "Shopping list.md"}))
+	if err != nil || read.Msg.GetBody() != "milk\n" {
+		t.Fatalf("ReadNote gave %v, %v", read, err)
+	}
+
+	writeNotes(t, folder, map[string]string{"Shopping list.md": "oat milk\n"})
+	written, err := notes.WriteNote(t.Context(), withToken(core, &v1.WriteNoteRequest{
+		Path: "Shopping list.md", Body: "milk, eggs", IsOtherVersionKept: true,
+		Baseline: &v1.ReadBaseline{Prose: read.Msg.GetBody(), FileStat: read.Msg.GetFileStat()},
+	}))
+	if err != nil || written.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Fatalf("WriteNote gave %v, %v", written, err)
+	}
+
+	copies, err := filepath.Glob(filepath.Join(folder, "Shopping list (conflict *).md"))
+	if err != nil || len(copies) != 1 {
+		t.Fatalf("the vault has the conflict copies %q, %v, want one", copies, err)
+	}
+	for path, want := range map[string]string{
+		filepath.Join(folder, "Shopping list.md"): "milk, eggs\n",
+		copies[0]: "oat milk\n",
+	} {
+		if text, err := os.ReadFile(path); err != nil || string(text) != want {
+			t.Errorf("%s has %q, %v, want %q", path, text, err, want)
+		}
+	}
+}

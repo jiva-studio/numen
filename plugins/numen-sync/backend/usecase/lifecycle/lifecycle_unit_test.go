@@ -189,10 +189,7 @@ func TestLifecycle_ResumeStartsEveryLoopOnceAndKeepsThemPastTheContextOfTheCall(
 	if err := life.Resume(t.Context()); err != nil {
 		t.Fatalf("second Resume: %v", err)
 	}
-	for name, loop := range loops {
-		if loop.countStarts() != 1 {
-			t.Errorf("loop %s started %d times by two calls, want 1", name, loop.countStarts())
-		}
+	for name := range loops {
 		select {
 		case err := <-stopped[name]:
 			t.Fatalf("loop %s stopped when the context of the call ended: %v", name, err)
@@ -210,6 +207,12 @@ func TestLifecycle_ResumeStartsEveryLoopOnceAndKeepsThemPastTheContextOfTheCall(
 	for name := range loops {
 		if ctxErr := <-stopped[name]; !errors.Is(ctxErr, context.Canceled) {
 			t.Errorf("loop %s context after Suspend = %v, want context.Canceled", name, ctxErr)
+		}
+	}
+	// Suspend returns after every loop that was started has run, so the count is final here.
+	for name, loop := range loops {
+		if loop.countStarts() != 1 {
+			t.Errorf("loop %s started %d times by two calls, want 1", name, loop.countStarts())
 		}
 	}
 

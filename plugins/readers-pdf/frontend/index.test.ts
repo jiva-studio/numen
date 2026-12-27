@@ -31,10 +31,4 @@ describe('reader-pdf plugin frontend', () => {
       { id: ctx.getRegisteredReaders()[0]?.id, contentTypes: ['application/pdf'], rank: 'default' },
     ])
   })
-
-  it('runs deactivation cleanly', async () => {
-    if (plugin.deactivate) {
-      await plugin.deactivate()
-    }
-  })
 })

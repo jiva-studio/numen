@@ -3,38 +3,15 @@ package service
 import (
 	"context"
 	"errors"
-	"image"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/pendingjson"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/engines"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
-
-type stubServiceDoc struct{}
-
-func (stubServiceDoc) GetPageCount() int  { return 1 }
-func (stubServiceDoc) HasTextLayer() bool { return false }
-func (stubServiceDoc) RenderPage(int, int) (image.Image, error) {
-	return image.NewRGBA(image.Rect(0, 0, 100, 100)), nil
-}
-func (stubServiceDoc) Close() error { return nil }
-
-type stubServiceDocs struct{}
-
-func (stubServiceDocs) Prepare(func(error)) {}
-func (stubServiceDocs) Open(string, []byte) (recognition.Document, error) {
-	return stubServiceDoc{}, nil
-}
 
 type noopCloseReporter struct{}
 
@@ -77,22 +54,9 @@ func TestMountErrorAndLifecycle(t *testing.T) {
 		t.Fatal("mount with empty Host succeeded")
 	}
 
-	vault := hosttest.New("Physics")
-	vault.WriteFile("books/scan.pdf", "fake pdf")
-	texts := hosttest.NewTexts("Physics", PluginID)
-	feeds := func(id domain.VaultID) feed.Vault {
-		return feed.Vault{Feed: vault.With(id), Store: vault.Store().With(id), Pending: pendingjson.Codec{}, Records: progressjson.Codec{}}
-	}
-	h := recognition.Host{Records: progressjson.Codec{},
-		GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
-		Store:     func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
-		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		Queue:     hosttest.NewQueue(),
-		Documents: stubServiceDocs{},
-		Report:    nil,
-	}
+	space := testsupport.NewSpace("Physics")
 	srv2 := server.New()
-	auto, err := mount(srv2, h, feeds, holder)
+	auto, err := mount(srv2, newStubHost(space, testsupport.NewQueue()), newFeeds(space), holder)
 	if err != nil || auto == nil {
 		t.Fatalf("mount = %v, %v; want non-nil auto", auto, err)
 	}
@@ -110,30 +74,5 @@ func TestGetReportHandlesNil(t *testing.T) {
 	fn2("something", errors.New("boom"))
 	if !called {
 		t.Fatal("getReport did not return provided reporter")
-	}
-}
-
-func TestLaunchRunsStartStatesAndError(t *testing.T) {
-	vault := hosttest.New("Physics")
-	vault.WriteFile("books/scan.pdf", "fake pdf")
-	texts := hosttest.NewTexts("Physics", PluginID)
-	rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
-		GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
-		Store:     func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
-		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		Queue:     hosttest.NewQueue(),
-		Documents: stubServiceDocs{},
-	}, func(context.Context) (ports.Recognizer, error) {
-		return fixedRecognizer{}, nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	launcher := recognition.NewLauncher(rec, PluginID, func(context.Context, domain.VaultID, string) {})
-	defer launcher.Close()
-
-	runs := launchRuns{launcher: launcher}
-	if _, err := runs.Start(t.Context(), "Physics", "books/missing.pdf"); err == nil {
-		t.Fatal("Start on missing file succeeded")
 	}
 }

@@ -23,7 +23,7 @@ export function findGeometryReads(file, text) {
 }
 
 export function verifyStoriesReadNoGeometry() {
-  const listed = runTool("git", ["ls-files", "-z", "--", "apps", "libs", "plugins"], { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
+  const listed = runTool("git", ["ls-files", "-z", "--", "apps", "libs", "plugins", "tools"], { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
   const files = (listed.stdout || "").split("\0").filter((file) => file.endsWith(".stories.ts") && fs.existsSync(path.join(REPO_ROOT, file)));
   requireMatches("Story files", files.length);
   const findings = files.flatMap((file) =>

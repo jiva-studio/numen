@@ -10,14 +10,12 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/speech"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/hostclient"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/pendingjson"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/transcriptjson"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribe"
 )
 
@@ -48,75 +46,69 @@ func (r *listeningRecognizer) Open(ctx context.Context, _ []byte) (ports.Recordi
 	return oneStretch{}, nil
 }
 
-func (*listeningRecognizer) Transcribe(context.Context, speech.Audio) (string, error) {
-	return "first words", nil
+func (*listeningRecognizer) Transcribe(ctx context.Context, _ speech.Audio) (string, error) {
+	return "first words", ctx.Err()
 }
 
 type oneStretch struct{}
 
 func (oneStretch) GetDuration() int { return 1000 }
 
-func (oneStretch) GetSegments(_ context.Context, from, _ int) ([]speech.Audio, error) {
+func (oneStretch) GetSegments(ctx context.Context, from, _ int) ([]speech.Audio, error) {
 	if from >= 1000 {
-		return nil, nil
+		return nil, ctx.Err()
 	}
-	return []speech.Audio{{Samples: nil, From: 0, To: 1000}}, nil
+	return []speech.Audio{{Samples: nil, From: 0, To: 1000}}, ctx.Err()
 }
 
 func (oneStretch) Close() error { return nil }
 
-// wire is the commands and the tool of the plugin over the real transcriber, the vault Lectures of
-// the test host and a recognizer that waits for the test.
+func newStubHost(space *testsupport.Space, queue host.Queue) hostclient.Host {
+	return hostclient.Host{
+		GetVault: func(domain.VaultID) hostclient.VaultReader { return space.NewReader() },
+		Store:    func(domain.VaultID) transcribe.Folder { return space.Folder },
+		GetTexts: func(domain.VaultID) host.TextVersions { return space.Texts },
+		Queue:    queue,
+	}
+}
+
+// wire is the commands and the tool of the plugin over the real transcriber, the vault Lectures and a
+// recognizer that waits for the test.
 type wire struct {
-	vault       *hosttest.Vault
-	queue       *hosttest.Queue
-	texts       *hosttest.Texts
+	space       *testsupport.Space
+	queue       *testsupport.Queue
 	recognizer  *listeningRecognizer
 	transcriber *transcribe.Transcriber
+	requests    *transcribe.Requests
 	registry    *tools.Registry
 	commands    *command.Registry
-	auto        *feed.Automatic
 }
 
 func newWire(t *testing.T) *wire {
 	t.Helper()
-	vault := hosttest.New("Lectures")
-	vault.WriteFile(lecture, lectureSound)
-	store := vault.Store()
-	texts := hosttest.NewTexts(vault.Vault().ID, transcribe.PluginID)
-	texts.WriteFile(lecture, []byte(lectureSound))
-	texts.SetStore(transcribe.PluginID, store)
 	w := &wire{
-		vault: vault, queue: hosttest.NewQueue(), texts: texts,
+		space: testsupport.NewSpace("Lectures"), queue: testsupport.NewQueue(),
 		recognizer: &listeningRecognizer{startCh: make(chan struct{}), startOnce: sync.Once{}, release: make(chan struct{}), opened: atomic.Int32{}},
 	}
-	vaults := func(id domain.VaultID) hostclient.VaultReader { return vault.With(id) }
-	w.transcriber = transcribe.NewTranscriber(transcribe.Host{Runs: newRunSet(),
-		Files:        hostclient.NewFiles(vaults),
-		GetFolder:    func(id domain.VaultID) transcribe.Folder { return store.With(id) },
-		GetTexts:     func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		Queue:        w.queue,
-		Format:       transcriptjson.Codec{},
-		NotifyRunEnd: func(ctx context.Context, vault domain.VaultID, path string) { w.auto.HandleRunEnd(ctx, vault, path) },
+	w.space.Vault.SetFile(lecture, lectureSound)
+	hosted := newStubHost(w.space, w.queue)
+	w.transcriber = transcribe.NewTranscriber(transcribe.Host{
+		Files: hostclient.NewFiles(hosted.GetVault), GetFolder: hosted.Store, GetTexts: hosted.GetTexts, Queue: hosted.Queue,
+		Format: transcriptjson.Codec{}, Runs: newRunSet(),
 	},
 		func(context.Context) (ports.Recognizer, error) { return w.recognizer, nil },
 		func(string, error) {},
 	)
 	t.Cleanup(w.transcriber.Close)
-	requests := transcribe.NewRequests(w.transcriber, func(id domain.VaultID) transcribe.Vault { return vault.With(id) }, func(id domain.VaultID) host.TextVersions { return texts.With(id) })
-	registry, err := newTools(requests).buildRegistry()
+	w.requests = transcribe.NewRequests(w.transcriber, func(id domain.VaultID) transcribe.Vault { return hosted.GetVault(id) }, hosted.GetTexts)
+	registry, err := newTools(w.requests).buildRegistry()
 	if err != nil {
 		t.Fatal(err)
-	}
-	feeds := func(id domain.VaultID) feed.Vault {
-		return feed.Vault{Feed: vault.With(id), Store: store.With(id), Pending: pendingjson.Codec{}}
 	}
 	commands, err := newCommands(w.transcriber, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.auto = feed.NewAutomatic(newFollower(requests, feeds, func(string, error) {}), requests.GetShownVaultID, func(what string, err error) { t.Errorf("%s: %v", what, err) })
-	t.Cleanup(w.auto.Close)
 	w.registry, w.commands = registry, commands
 	return w
 }
@@ -137,25 +129,6 @@ func (w *wire) waitUntilNoTask(t *testing.T) {
 		select {
 		case <-deadline:
 			t.Fatalf("the tasks %+v did not end within %v", w.queue.ListTasks(), workDeadline)
-		case <-time.After(time.Millisecond):
-		}
-	}
-}
-
-func (w *wire) waitUntilTranscribed(t *testing.T) {
-	t.Helper()
-	deadline := time.After(workDeadline)
-	for {
-		listing, err := w.texts.ListVersions(t.Context(), lecture)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if listing.Live != "" {
-			return
-		}
-		select {
-		case <-deadline:
-			t.Fatalf("the recording has no transcript of its bytes within %v; versions %+v", workDeadline, listing.Versions)
 		case <-time.After(time.Millisecond):
 		}
 	}

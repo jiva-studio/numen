@@ -11,11 +11,11 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
 	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/snapshot"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
+	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport/vaulttest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/query"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/scan"
@@ -86,7 +86,7 @@ func (c *timers) fire() int {
 	return fired
 }
 
-func persisted(vault *hosttest.Vault, snapshots *memorySnapshots, clock *timers) (*persistent, *reader) {
+func persisted(vault *vaulttest.Vault, snapshots *memorySnapshots, clock *timers) (*persistent, *reader) {
 	files := newReader(vault)
 	return newPersistent(files, vault, snapshots, clock, new(recordingLog)), files
 }
@@ -100,7 +100,7 @@ type persistent struct {
 	*index.Revision
 }
 
-func newPersistent(files ports.FileReader, vault *hosttest.Vault, snapshots *memorySnapshots, clock *timers, log ports.Log) *persistent {
+func newPersistent(files ports.FileReader, vault *vaulttest.Vault, snapshots *memorySnapshots, clock *timers, log ports.Log) *persistent {
 	store := index.New()
 	saver := NewSaver(store, snapshots, clock.after, log)
 	revision := index.NewRevision(saver.Schedule)
@@ -145,9 +145,7 @@ func listed(one *persistent) []string {
 }
 
 func TestAWarmStartReadsNoUnchangedNoteAndAnswersWithTheSameTasksAndFields(t *testing.T) {
-	vault := hosttest.New("notes")
-	vault.WriteFile("a.md", "- [ ] one +home @phone\n")
-	vault.WriteFile("b.md", "- [ ] two +work\n")
+	vault := vaulttest.New(map[string]string{"a.md": "- [ ] one +home @phone\n", "b.md": "- [ ] two +work\n"})
 	snapshots, clock := new(memorySnapshots), new(timers)
 	first, _ := persisted(vault, snapshots, clock)
 	start(t, first)
@@ -171,17 +169,18 @@ func TestAWarmStartReadsNoUnchangedNoteAndAnswersWithTheSameTasksAndFields(t *te
 }
 
 func TestAWarmStartReadsOnlyTheNotesChangedAddedOrRemovedWhileTheAppWasClosed(t *testing.T) {
-	vault := hosttest.New("notes")
-	vault.WriteFile("keep.md", "- [ ] kept\n")
-	vault.WriteFile("edit.md", "- [ ] before\n")
-	vault.WriteFile("gone.md", "- [ ] gone +old\n")
+	vault := vaulttest.New(map[string]string{
+		"keep.md": "- [ ] kept\n",
+		"edit.md": "- [ ] before\n",
+		"gone.md": "- [ ] gone +old\n",
+	})
 	snapshots, clock := new(memorySnapshots), new(timers)
 	first, _ := persisted(vault, snapshots, clock)
 	start(t, first)
 	flush(t, first)
 
-	vault.WriteFile("edit.md", "- [ ] after\n")
-	vault.WriteFile("new.md", "- [ ] fresh +new\n")
+	vault.SetNote("edit.md", "- [ ] after\n")
+	vault.SetNote("new.md", "- [ ] fresh +new\n")
 	vault.Remove("gone.md")
 	second, files := persisted(vault, snapshots, clock)
 	start(t, second)
@@ -202,8 +201,7 @@ func TestAWarmStartReadsOnlyTheNotesChangedAddedOrRemovedWhileTheAppWasClosed(t 
 }
 
 func TestAStartWithNoSnapshotReadsEveryNote(t *testing.T) {
-	vault := hosttest.New("notes")
-	vault.WriteFile("a.md", "- [ ] one\n")
+	vault := vaulttest.New(map[string]string{"a.md": "- [ ] one\n"})
 	second, files := persisted(vault, new(memorySnapshots), new(timers))
 
 	start(t, second)
@@ -214,13 +212,12 @@ func TestAStartWithNoSnapshotReadsEveryNote(t *testing.T) {
 }
 
 func TestAStartWhenTheFeedCannotContinueFromTheSnapshotReadsEveryNoteAgain(t *testing.T) {
-	vault := hosttest.New("notes")
-	vault.WriteFile("a.md", "- [ ] one\n")
+	vault := vaulttest.New(map[string]string{"a.md": "- [ ] one\n"})
 	snapshots, clock := new(memorySnapshots), new(timers)
 	first, _ := persisted(vault, snapshots, clock)
 	start(t, first)
 	flush(t, first)
-	vault.ResetFeed()
+	vault.FeedID = "feed-2"
 
 	second, files := persisted(vault, snapshots, clock)
 	start(t, second)
@@ -231,18 +228,17 @@ func TestAStartWhenTheFeedCannotContinueFromTheSnapshotReadsEveryNoteAgain(t *te
 }
 
 func TestPersist_WritesOnceAfterTheDelayAndOnlyOnceReady(t *testing.T) {
-	vault := hosttest.New("notes")
-	vault.WriteFile("a.md", "- [ ] one\n")
+	vault := vaulttest.New(map[string]string{"a.md": "- [ ] one\n"})
 	snapshots, clock := new(memorySnapshots), new(timers)
 	one, _ := persisted(vault, snapshots, clock)
 	start(t, one)
 
-	vault.WriteFile("a.md", "- [ ] two\n")
-	vault.WriteFile("b.md", "- [ ] three\n")
+	vault.SetNote("a.md", "- [ ] two\n")
+	vault.SetNote("b.md", "- [ ] three\n")
 	if err := one.Refresh(t.Context(), []string{"a.md", "b.md"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	vault.WriteFile("c.md", "- [ ] four\n")
+	vault.SetNote("c.md", "- [ ] four\n")
 	if err := one.Refresh(t.Context(), []string{"c.md"}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -262,12 +258,11 @@ func TestPersist_WritesOnceAfterTheDelayAndOnlyOnceReady(t *testing.T) {
 }
 
 func TestPersist_ReportsAFailedSaveAfterTheDelayToTheLog(t *testing.T) {
-	vault := hosttest.New("notes")
-	vault.WriteFile("a.md", "- [ ] one\n")
+	vault := vaulttest.New(map[string]string{"a.md": "- [ ] one\n"})
 	snapshots, clock, log := &memorySnapshots{failure: errors.New("disk full")}, new(timers), new(recordingLog)
 	one := newPersistent(newReader(vault), vault, snapshots, clock, log)
 	start(t, one)
-	vault.WriteFile("a.md", "- [ ] two\n")
+	vault.SetNote("a.md", "- [ ] two\n")
 	if err := one.Refresh(t.Context(), []string{"a.md"}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -280,8 +275,7 @@ func TestPersist_ReportsAFailedSaveAfterTheDelayToTheLog(t *testing.T) {
 }
 
 func TestPersist_FlushReturnsAFailedSave(t *testing.T) {
-	vault := hosttest.New("notes")
-	vault.WriteFile("a.md", "- [ ] one\n")
+	vault := vaulttest.New(map[string]string{"a.md": "- [ ] one\n"})
 	failure := errors.New("disk full")
 	one, _ := persisted(vault, &memorySnapshots{failure: failure}, new(timers))
 	start(t, one)
@@ -292,16 +286,17 @@ func TestPersist_FlushReturnsAFailedSave(t *testing.T) {
 		t.Errorf("Flush = %v, want the failed save", err)
 	}
 }
+
 func TestAWarmStartKeepsTheTagsAndReadsAFrontmatterChangeWithNoTaskChange(t *testing.T) {
-	vault := hosttest.New("notes")
-	vault.WriteFile("a.md", "---\ntags: [port]\n---\n- [ ] one\n")
-	vault.WriteFile("b.md", "---\ntags: [sea]\n---\n- [ ] two\n")
+	vault := vaulttest.New(map[string]string{"a.md": "- [ ] one\n", "b.md": "- [ ] two\n"})
+	vault.SetTags("a.md", []any{"port"})
+	vault.SetTags("b.md", []any{"sea"})
 	snapshots, clock := new(memorySnapshots), new(timers)
 	first, _ := persisted(vault, snapshots, clock)
 	start(t, first)
 	flush(t, first)
 
-	vault.WriteFile("b.md", "---\ntags: [quay]\n---\n- [ ] two\n")
+	vault.SetTags("b.md", []any{"quay"})
 	second, files := persisted(vault, snapshots, clock)
 	start(t, second)
 
@@ -314,17 +309,15 @@ func TestAWarmStartKeepsTheTagsAndReadsAFrontmatterChangeWithNoTaskChange(t *tes
 }
 
 func TestTagsFollowANoteThatIsRemovedOrMoved(t *testing.T) {
-	vault := hosttest.New("notes")
-	vault.WriteFile("a.md", "---\ntags: [port]\n---\nbody")
-	vault.WriteFile("b.md", "---\ntags: [sea]\n---\nbody")
+	vault := vaulttest.New(map[string]string{"a.md": "body", "b.md": "body"})
+	vault.SetTags("a.md", []any{"port"})
+	vault.SetTags("b.md", []any{"sea"})
 	snapshots, clock := new(memorySnapshots), new(timers)
 	one, _ := persisted(vault, snapshots, clock)
 	start(t, one)
 
 	vault.Remove("b.md")
-	if _, err := vault.MoveNotes(t.Context(), []string{"a.md"}, "inbox"); err != nil {
-		t.Fatal(err)
-	}
+	vault.Move("a.md", "inbox/a.md")
 	flush(t, one)
 
 	if got, want := formatCounts(one.ListFields().Tags), []string{"port=1"}; !reflect.DeepEqual(got, want) {
@@ -336,12 +329,12 @@ const today = "2026-11-14"
 
 // reader is the vault of the test with the reads counted.
 type reader struct {
-	*hosttest.Vault
+	*vaulttest.Vault
 	mu    sync.Mutex
 	reads map[string]int
 }
 
-func newReader(vault *hosttest.Vault) *reader {
+func newReader(vault *vaulttest.Vault) *reader {
 	return &reader{Vault: vault, reads: map[string]int{}}
 }
 
@@ -382,8 +375,8 @@ func (t *persistent) Watch(ctx context.Context, send func(index.State) error) er
 }
 
 func TestAWarmStartCountsARestoredNoteWithATagInTwoUnicodeFormsOnce(t *testing.T) {
-	vault := hosttest.New("notes")
-	vault.WriteFile("a.md", "---\ntags: [café]\n---\n- [ ] one\n")
+	vault := vaulttest.New(map[string]string{"a.md": "- [ ] one\n"})
+	vault.SetTags("a.md", []any{"café"})
 	snapshots, clock := new(memorySnapshots), new(timers)
 	first, _ := persisted(vault, snapshots, clock)
 	start(t, first)

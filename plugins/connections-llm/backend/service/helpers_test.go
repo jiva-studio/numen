@@ -137,8 +137,3 @@ func (s *testService) ListModels(ctx context.Context, call connection.Call, oper
 func (s *testService) ListReasoningLevels(ctx context.Context, call connection.Call) ([]connection.Option, error) {
 	return s.built.provider.models.ListReasoningLevels(ctx, call)
 }
-
-func withReasoning(call connection.Call, level string) connection.Call {
-	call.Options[llm.OptionReasoning] = level
-	return call
-}

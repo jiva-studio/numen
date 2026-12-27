@@ -150,6 +150,13 @@ func TestCreateReportsAnIndexThatDidNotFollowAndTheNoteMade(t *testing.T) {
 	}
 }
 
+// unreachable is an index that cannot be read.
+type unreachable struct{}
+
+func (unreachable) ListNamedPaths(context.Context, domain.VaultID, string) ([]string, error) {
+	return nil, errors.New("the index could not be read")
+}
+
 func TestCreate_ReportsNoteBeforeVaultNamesAvailable(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, nil)

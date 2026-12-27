@@ -79,6 +79,29 @@ describe('the file a save presents', () => {
   })
 })
 
+describe('a save that keeps the other version', () => {
+  it('requests the core to keep it', async () => {
+    request.writeNote.mockResolvedValue({})
+
+    await api.writeNote('Heat.md', 'mine', { prose: 'old', stat: '1:0: 1 Heat.md' }, true)
+
+    expect(request.writeNote.mock.calls.at(-1)?.[0]).toMatchObject({
+      path: 'Heat.md',
+      body: 'mine',
+      isOtherVersionKept: true,
+      baseline: { prose: 'old' },
+    })
+  })
+
+  it('is not the default', async () => {
+    request.writeNote.mockResolvedValue({})
+
+    await api.writeNote('Heat.md', 'mine', null)
+
+    expect(request.writeNote.mock.calls.at(-1)?.[0].isOtherVersionKept).toBe(false)
+  })
+})
+
 describe('a note read', () => {
   it('is requested for by its path', async () => {
     request.readNote.mockResolvedValue({ body: 'prose' })

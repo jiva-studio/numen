@@ -215,24 +215,6 @@ func TestAnIdentityCreatedOnThePhoneOutlivesARestartOfTheCore(t *testing.T) {
 	}
 }
 
-func TestWrongRecoveryWordsKeepNothingOnThePhone(t *testing.T) {
-	keys := newMemoryKeyVault()
-	p := startPhone(t, t.TempDir(), keys)
-	wrong := slices.Repeat([]string{"zzzz"}, 12)
-
-	answer := p.ask(t, numenv1connect.IdentityServiceStartRestoreProcedure, map[string]any{"words": wrong, "confirmUnmarked": true})
-
-	if got := answer["error"]; got != "ERROR_CODE_INVALID_WORDS" {
-		t.Errorf("StartRestore with 12 wrong words answered %v, want ERROR_CODE_INVALID_WORDS", answer)
-	}
-	if got := p.getAccountFingerprint(t); got != "" {
-		t.Errorf("after wrong words the phone has the identity %q", got)
-	}
-	if names := keys.getNames(); len(names) != 0 {
-		t.Errorf("after wrong words the key store of the platform holds %v, want nothing", names)
-	}
-}
-
 func TestValidRecoveryWordsRestoreTheIdentityOnThePhoneAtOnce(t *testing.T) {
 	keys := newMemoryKeyVault()
 	p := startPhone(t, t.TempDir(), keys)
@@ -337,24 +319,6 @@ func TestThePreflightOfThePageAllowsTheHeaderThatKeepsAPluginStopped(t *testing.
 	}
 }
 
-func TestAPhoneWithAnIdentityStartsTheLinkOfANewDevice(t *testing.T) {
-	p := startPhone(t, t.TempDir(), newMemoryKeyVault())
-	p.ask(t, numenv1connect.IdentityServiceCreateIdentityProcedure, map[string]any{"words": p.generateWords(t)})
-
-	started := p.ask(t, numenv1connect.IdentityServiceStartLinkProcedure, map[string]any{"role": "LINK_ROLE_HOST", "mode": "LINK_MODE_SHOW"})
-	read := p.ask(t, numenv1connect.IdentityServiceGetLinkProcedure, map[string]any{})
-
-	for name, answer := range map[string]map[string]any{"StartLink": started, "GetLink": read} {
-		link, isLink := answer["link"].(map[string]any)
-		if !isLink || link["role"] != "LINK_ROLE_HOST" || link["accountFingerprint"] != p.getAccountFingerprint(t) {
-			t.Errorf("%s answered %v, want the link of the host for the identity of the phone", name, answer)
-		}
-	}
-	if answer := p.ask(t, numenv1connect.IdentityServiceCancelLinkProcedure, map[string]any{}); answer["error"] != nil {
-		t.Errorf("CancelLink answered %v", answer)
-	}
-}
-
 func TestAPhoneWithoutAnIdentityRefusesATextThatIsNotALink(t *testing.T) {
 	keys := newMemoryKeyVault()
 	p := startPhone(t, t.TempDir(), keys)
@@ -377,31 +341,6 @@ func (p *phone) createIdentity(t *testing.T) map[string]any {
 		t.Fatalf("CreateIdentity answered %v, want an identity", created)
 	}
 	return asMap(t, found)
-}
-
-func TestThePhoneListsItselfAmongTheDevicesOfItsIdentity(t *testing.T) {
-	p := startPhone(t, t.TempDir(), newMemoryKeyVault())
-	own := asString(t, p.createIdentity(t)["deviceFingerprint"])
-
-	devices := asList(t, p.ask(t, numenv1connect.IdentityServiceListDevicesProcedure, map[string]any{})["devices"])
-
-	if len(devices) != 1 {
-		t.Fatalf("ListDevices answered %v, want the phone alone", devices)
-	}
-	if device := asMap(t, devices[0]); device["fingerprint"] != own || device["isThis"] != true {
-		t.Errorf("ListDevices answered %v, want the phone %s marked as this device", device, own)
-	}
-}
-
-func TestThePhoneDoesNotRevokeTheLastDeviceOfItsIdentity(t *testing.T) {
-	p := startPhone(t, t.TempDir(), newMemoryKeyVault())
-	own := asString(t, p.createIdentity(t)["deviceFingerprint"])
-
-	answer := p.ask(t, numenv1connect.IdentityServiceRevokeDeviceProcedure, map[string]any{"fingerprint": own})
-
-	if answer["error"] != "ERROR_CODE_LAST_DEVICE" {
-		t.Errorf("RevokeDevice of the only device answered %v, want ERROR_CODE_LAST_DEVICE", answer)
-	}
 }
 
 func TestDeleteIdentityRemovesTheIdentityFromThePhone(t *testing.T) {

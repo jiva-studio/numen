@@ -11,6 +11,9 @@ const getWords = (prefix: string): string[] =>
 const makeCode = (kit: string, sheet: number, prefix: string): string =>
   `numen://recover?v=1&kit=${kit}&sheet=${sheet}&words=${getWords(prefix).join('+')}`
 
+const createNoCamera = (tries: number): DOMException[] =>
+  Array.from({ length: tries }, () => new DOMException('none', 'NotFoundError'))
+
 const mounted: VueWrapper[] = []
 
 const getBody = () => new DOMWrapper(document.body)
@@ -30,7 +33,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function createDialog(restore: (proof: KitProof) => Promise<void> = () => Promise.resolve()) {
+async function createDialog(
+  restore: (proof: KitProof) => Promise<void> = () => Promise.resolve(),
+  cameraErrors: readonly DOMException[] = [],
+) {
   const problem = ref('')
   const isBusy = ref(false)
   const run = vi.fn(async (proof: KitProof) => {
@@ -39,6 +45,7 @@ async function createDialog(restore: (proof: KitProof) => Promise<void> = () => 
     isBusy.value = false
   })
   const eye = createFakeCamera()
+  for (const error of cameraErrors) eye.camera.mockRejectedValueOnce(error)
   const Host = defineComponent({
     components: { RestoreSheetsDialog },
     setup: () => ({ scanning: useSheetScan(problem, run), problem, isBusy, camera: eye.camera }),
@@ -192,5 +199,28 @@ describe('the restore from sheets dialog', () => {
         .findAll('.stage-list__detail')
         .map((one) => one.text()),
     ).toStrictEqual(['Sheet 3', '', ''])
+  })
+
+  it('says in the frame that the machine has no camera, and stays on the scan', async () => {
+    await createDialog(undefined, createNoCamera(3))
+    await vi.advanceTimersByTimeAsync(3100)
+    expect(getBody().get('[role="alert"]').text()).toBe('No camera found.')
+    expect(getBody().get('h2').text()).toBe('Recovery kit: scan')
+    expect(getBody().findAll('textarea')).toHaveLength(0)
+    expect(getButtonNames()).toStrictEqual(['Close'])
+  })
+
+  it('says that the camera is not allowed, and stays on the scan', async () => {
+    await createDialog(undefined, [new DOMException('no', 'NotAllowedError')])
+    expect(getBody().get('[role="alert"]').text()).toBe('The camera is not allowed.')
+    expect(getBody().get('h2').text()).toBe('Recovery kit: scan')
+    expect(getBody().findAll('textarea')).toHaveLength(0)
+  })
+
+  it('opens the camera that shows up on a later try', async () => {
+    await createDialog(undefined, createNoCamera(2))
+    await vi.advanceTimersByTimeAsync(3100)
+    expect(getBody().find('[role="alert"]').exists()).toBe(false)
+    expect(getBody().find('[aria-label="Starting the camera"]').exists()).toBe(false)
   })
 })

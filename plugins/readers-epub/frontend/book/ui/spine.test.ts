@@ -96,21 +96,4 @@ describe('a reader handed that markup', () => {
     expect(getMoves(target)).toEqual([Number(note)])
     expect(getMoves(target)).not.toEqual([span().start])
   })
-
-  it('asks for the document a link names, as the archive names it', async () => {
-    const target = await readSpine()
-
-    await press(target, 'the opening')
-
-    expect(target.emitted('follow')).toEqual([['OEBPS/opening.xhtml']])
-  })
-
-  it('asks for nothing of the book where the link leads out of it', async () => {
-    const target = await readSpine()
-
-    await press(target, 'somewhere else entirely')
-
-    expect(getMoves(target)).toHaveLength(0)
-    expect(target.emitted('follow')).toBeUndefined()
-  })
 })

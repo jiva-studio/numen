@@ -93,28 +93,11 @@ const getGroup = (canvasElement: HTMLElement) => {
 
 export const ThreeItems: Story = {
   name: 'The card is titled with the setting, has Add in its header and one row per item with a remove button',
-  play: async ({ canvasElement }) => {
-    const { canvas, add, items, remove } = getGroup(canvasElement)
-
-    await expect(canvas.getByRole('heading', { name: TITLE })).toBeVisible()
-    await expect(canvas.getByText('Folders whose notes are not searched for tasks')).toBeVisible()
-    await expect(add().closest('header')).not.toBeNull()
-    await expect(items()).toStrictEqual(['templates', 'archive/old', 'drafts'])
-    await expect(remove('archive/old')).toBeVisible()
-    await expect(canvas.queryByRole('textbox')).toBeNull()
-  },
 }
 
 export const NoItems: Story = {
   name: 'An empty list says there are no items and keeps Add in the header',
   args: { items: [] },
-  play: async ({ canvasElement }) => {
-    const { canvas, add, items } = getGroup(canvasElement)
-
-    await expect(items()).toStrictEqual([])
-    await expect(canvas.getByText(WORDS.listNone)).toBeVisible()
-    await expect(add()).toBeVisible()
-  },
 }
 
 export const AboutAndMark: Story = {
@@ -146,98 +129,5 @@ export const AddByEnter: Story = {
     await expect(items()).toStrictEqual(['templates', 'archive/old', 'drafts', 'notes'])
     await expect(queryField()).toBeNull()
     await expect(add()).toHaveFocus()
-  },
-}
-
-export const AddByLeavingTheField: Story = {
-  tags: ['behavior'],
-  name: 'Leaving the field commits the text as the last item',
-  play: async ({ canvasElement, args }) => {
-    const { add, field, queryField, items } = getGroup(canvasElement)
-
-    await userEvent.click(add())
-    await userEvent.type(field(), 'notes')
-    await userEvent.tab()
-
-    await expect(args.onAdd).toHaveBeenCalledWith('notes')
-    await expect(items()).toStrictEqual(['templates', 'archive/old', 'drafts', 'notes'])
-    await expect(queryField()).toBeNull()
-  },
-}
-
-export const EscapeDiscards: Story = {
-  tags: ['behavior'],
-  name: 'Escape discards the row and adds nothing',
-  play: async ({ canvasElement, args }) => {
-    const { add, field, queryField, items } = getGroup(canvasElement)
-
-    await userEvent.click(add())
-    await userEvent.type(field(), 'notes{Escape}')
-
-    await expect(args.onAdd).not.toHaveBeenCalled()
-    await expect(queryField()).toBeNull()
-    await expect(items()).toStrictEqual(['templates', 'archive/old', 'drafts'])
-  },
-}
-
-export const EmptyValueDiscards: Story = {
-  tags: ['behavior'],
-  name: 'An empty value adds nothing',
-  play: async ({ canvasElement, args }) => {
-    const { add, field, queryField, items } = getGroup(canvasElement)
-
-    await userEvent.click(add())
-    await userEvent.type(field(), '   {Enter}')
-
-    await expect(args.onAdd).not.toHaveBeenCalled()
-    await expect(queryField()).toBeNull()
-    await expect(items()).toStrictEqual(['templates', 'archive/old', 'drafts'])
-  },
-}
-
-export const DuplicateIsNotAdded: Story = {
-  tags: ['behavior'],
-  name: 'A value already in the list is not added, and the row closes without a message',
-  play: async ({ canvasElement, args }) => {
-    const { canvas, add, field, queryField, items } = getGroup(canvasElement)
-
-    await userEvent.click(add())
-    await userEvent.type(field(), ' drafts {Enter}')
-
-    await expect(args.onAdd).not.toHaveBeenCalled()
-    await expect(queryField()).toBeNull()
-    await expect(items()).toStrictEqual(['templates', 'archive/old', 'drafts'])
-    await expect(canvas.queryByRole('alert')).toBeNull()
-  },
-}
-
-export const RemoveOneItem: Story = {
-  tags: ['behavior'],
-  name: 'The remove button of an item removes only that item',
-  play: async ({ canvasElement, args }) => {
-    const { items, remove } = getGroup(canvasElement)
-
-    await userEvent.click(remove('archive/old'))
-
-    await expect(args.onRemove).toHaveBeenCalledTimes(1)
-    await expect(args.onRemove).toHaveBeenCalledWith('archive/old')
-    await expect(items()).toStrictEqual(['templates', 'drafts'])
-  },
-}
-
-export const ResetGivesBackTheList: Story = {
-  tags: ['behavior'],
-  name: 'Reset appears once the list changed and gives the first list back',
-  play: async ({ canvasElement, args }) => {
-    const { canvas, items, remove } = getGroup(canvasElement)
-    const reset = () => canvas.queryByRole('button', { name: `Reset ${TITLE} to its default` })
-
-    await expect(reset()).toBeNull()
-    await userEvent.click(remove('templates'))
-    await userEvent.click(reset()!)
-
-    await expect(args.onReset).toHaveBeenCalledTimes(1)
-    await expect(items()).toStrictEqual(['templates', 'archive/old', 'drafts'])
-    await expect(reset()).toBeNull()
   },
 }

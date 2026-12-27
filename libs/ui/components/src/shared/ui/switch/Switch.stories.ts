@@ -62,22 +62,6 @@ export const ASwitch: Story = {}
 
 export const Off: Story = { args: { isOn: false } }
 
-/** Each press hands on the state it turns the switch to. */
-export const HandsOnTheNewState: Story = {
-  tags: ['behavior'],
-  args: { isOn: false, onChange: fn() },
-  play: async ({ canvasElement, args }) => {
-    const control = getSwitch(canvasElement)
-
-    await userEvent.click(control)
-    await expect(args.onChange).toHaveBeenLastCalledWith(true)
-
-    await userEvent.click(control)
-    await expect(args.onChange).toHaveBeenLastCalledWith(false)
-    await expect(args.onChange).toHaveBeenCalledTimes(2)
-  },
-}
-
 /** A switch that cannot be toggled. */
 export const Disabled: Story = { args: { isDisabled: true } }
 
@@ -143,8 +127,8 @@ export const NoTextAtAll: Story = { args: { label: '' }, parameters: { reach: fa
 /** The space bar toggles it, and the focus ring shows keyboard focus. */
 export const TheSpaceBarTurnsIt: Story = {
   tags: ['behavior'],
-  args: { isOn: false },
-  play: async ({ canvasElement }) => {
+  args: { isOn: false, onChange: fn() },
+  play: async ({ canvasElement, args }) => {
     const control = getSwitch(canvasElement)
 
     await userEvent.tab()
@@ -152,9 +136,12 @@ export const TheSpaceBarTurnsIt: Story = {
 
     await userEvent.keyboard(' ')
     await expect(control.getAttribute('aria-checked')).toBe('true')
+    await expect(args.onChange).toHaveBeenLastCalledWith(true)
 
     await userEvent.keyboard(' ')
     await expect(control.getAttribute('aria-checked')).toBe('false')
+    await expect(args.onChange).toHaveBeenLastCalledWith(false)
+    await expect(args.onChange).toHaveBeenCalledTimes(2)
   },
 }
 

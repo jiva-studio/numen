@@ -293,17 +293,6 @@ describe('the handle of a box without a pill', () => {
         }).handle.value,
     )!
 
-  describe('the handle of a box without a pill', () => {
-    it('moves to the leading side where the trailing side leaves the window', () => {
-      // The box ends at 350, and its disc would end past half of 700.
-      expect(getHandleOf({ hasPill: false, viewportWidth: 700 }).x).toBe(-(50 + HANDLE_RADIUS))
-    })
-
-    it('stays on the trailing side where the disc fits', () => {
-      expect(getHandleOf({ hasPill: false, viewportWidth: 800 }).x).toBe(50 + HANDLE_RADIUS)
-    })
-  })
-
   it('moves to the leading side where the trailing side leaves the window', () => {
     // The box ends at 350, and its disc would end past half of 700.
     expect(getHandleOf({ hasPill: false, viewportWidth: 700 }).x).toBe(-(50 + HANDLE_RADIUS))

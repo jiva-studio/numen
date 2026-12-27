@@ -144,6 +144,8 @@ func TestBreakWidthsEndsWithBreakAndLineOffsets(t *testing.T) {
 		{[]byte("a"), false},
 		{[]byte("abcd"), false},
 		{[]byte("a\n"), true},
+		{[]byte("\n"), true},
+		{[]byte("\r\n"), true},
 		{[]byte("a\r"), true},
 		{[]byte("a\r\n"), true},
 		{[]byte("a\u0085"), true},

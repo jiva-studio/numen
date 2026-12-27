@@ -6,6 +6,11 @@ describe('getTagKey', () => {
     expect(getTagKey(' #Projects / Web ')).toBe('projects/web')
   })
 
+  it('ignores case in another script', () => {
+    expect(getTagKey('ПОРТ')).toBe('порт')
+    expect(getTagKey('Порт')).toBe('порт')
+  })
+
   it('joins the Unicode forms of one letter', () => {
     expect(getTagKey('Café')).toBe(getTagKey('Café'))
   })

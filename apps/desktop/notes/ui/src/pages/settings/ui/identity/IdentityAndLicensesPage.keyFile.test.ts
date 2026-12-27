@@ -143,6 +143,7 @@ describe('where the keys are kept before it is chosen', () => {
 
     const dialog = getDialog(tab)
     expect(dialog.text()).toContain('asks for the passphrase once each time it starts')
+    expect(dialog.get('button[type="submit"]').attributes('disabled')).toBeDefined()
     await type(tab, 'Passphrase', 'moon river')
     await type(tab, 'Repeat the passphrase', 'moon')
     expect(dialog.get('[role="alert"]').text()).toBe('The two passphrases are not the same.')

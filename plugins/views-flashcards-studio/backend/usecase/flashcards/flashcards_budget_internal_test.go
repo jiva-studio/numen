@@ -36,17 +36,17 @@ func TestBudgetInternals(t *testing.T) {
 		t.Fatalf("expected links error from getBudgets, got %v", err)
 	}
 
-	env := vaulttest.New(t, map[string]string{
-		"DatePreset.md": "---\ntype: preset\ngoal: by_date\nby_date: 2026-07-10\nnew_a_day: 100\nreviews_a_day: 100\n---\n",
-		"decks/A.md":    "---\ntype: deck\nlinks:\n  - to: DatePreset\n    role: ref\n    type: preset\n---\n",
-		"decks/B.md":    "---\ntype: deck\nlinks:\n  - to: DatePreset\n    role: ref\n    type: preset\n---\n",
+	env := vaulttest.New(t, vaulttest.Notes{
+		"DatePreset.md": vaulttest.NewPreset("DatePreset", "---\ntype: preset\ngoal: by_date\nby_date: 2026-07-10\nnew_a_day: 100\nreviews_a_day: 100\n---\n"),
+		"decks/A.md":    vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: DatePreset\n    role: ref\n    type: preset\n---\n", vaulttest.NewPresetLink("DatePreset", "DatePreset.md")),
+		"decks/B.md":    vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: DatePreset\n    role: ref\n    type: preset\n---\n", vaulttest.NewPresetLink("DatePreset", "DatePreset.md")),
 	})
 	deckPresets := presets.NewOpenReads(presets.Config{
 		Readers: env.Ports.Readers,
 		Writers: env.Ports.Writers,
 		Links:   env.Queries,
 		Notes:   env.Queries,
-		Index:   scanOf(env),
+		Index:   indexNothing,
 		Now:     newFakeClock(now),
 		Day:     day,
 	})
@@ -70,17 +70,17 @@ func TestBudgetInternals(t *testing.T) {
 			b.allowances["DatePreset.md"].admits.Keeps.New)
 	}
 
-	envNear := vaulttest.New(t, map[string]string{
-		"DatePreset.md": "---\ntype: preset\ngoal: by_date\nby_date: 2026-06-12\nnew_a_day: 100\nreviews_a_day: 100\n---\n",
-		"decks/A.md":    "---\ntype: deck\nlinks:\n  - to: DatePreset\n    role: ref\n    type: preset\n---\n",
-		"decks/B.md":    "---\ntype: deck\nlinks:\n  - to: DatePreset\n    role: ref\n    type: preset\n---\n",
+	envNear := vaulttest.New(t, vaulttest.Notes{
+		"DatePreset.md": vaulttest.NewPreset("DatePreset", "---\ntype: preset\ngoal: by_date\nby_date: 2026-06-12\nnew_a_day: 100\nreviews_a_day: 100\n---\n"),
+		"decks/A.md":    vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: DatePreset\n    role: ref\n    type: preset\n---\n", vaulttest.NewPresetLink("DatePreset", "DatePreset.md")),
+		"decks/B.md":    vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: DatePreset\n    role: ref\n    type: preset\n---\n", vaulttest.NewPresetLink("DatePreset", "DatePreset.md")),
 	})
 	presetsNear := presets.NewOpenReads(presets.Config{
 		Readers: envNear.Ports.Readers,
 		Writers: envNear.Ports.Writers,
 		Links:   envNear.Queries,
 		Notes:   envNear.Queries,
-		Index:   scanOf(envNear),
+		Index:   indexNothing,
 		Now:     newFakeClock(now),
 		Day:     day,
 	})

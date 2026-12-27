@@ -26,20 +26,24 @@ describe('pagination and document lookup', () => {
     expect(getDocumentAtOffset(docs, 3000)?.path).toBe('ch3.xhtml')
   })
 
+  it('finds no spine document in a book without documents', () => {
+    expect(getDocumentAtOffset([], 0)).toBeUndefined()
+  })
+
   it('builds table of contents entries from parts, printed pages, or spine docs', () => {
     const words = { page: 'Page' }
     const bookWithParts: Book = {
       title: 'T',
       span: { start: 0, end: 1000 },
       documents: [],
-      parts: [{ title: 'Chapter 1', offset: 0, level: 0 }],
+      parts: [{ title: 'Chapter 1', offset: 40, level: 1 }],
       printedPages: [],
       pages: 10,
       pageBytes: 100,
       stat: 'f1',
     }
 
-    expect(getContents(bookWithParts, words)).toEqual([{ title: 'Chapter 1', at: 0, level: 0 }])
+    expect(getContents(bookWithParts, words)).toEqual([{ title: 'Chapter 1', at: 40, level: 1 }])
 
     const bookWithPrinted: Book = {
       title: 'T',
@@ -53,6 +57,16 @@ describe('pagination and document lookup', () => {
     }
 
     expect(getContents(bookWithPrinted, words)).toEqual([{ title: 'Page iv', at: 50, level: 0 }])
+
+    const documents: SpineDocument[] = [
+      { path: 'text/ch1.xhtml', span: { start: 0, end: 400 } },
+      { path: 'text/ch2.xhtml', span: { start: 400, end: 1000 } },
+    ]
+
+    expect(getContents({ ...bookWithPrinted, printedPages: [], documents }, words)).toEqual([
+      { title: 'ch1', at: 0, level: 0 },
+      { title: 'ch2', at: 400, level: 0 },
+    ])
   })
 })
 

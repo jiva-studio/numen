@@ -36,8 +36,8 @@ func TestListFieldsCountsProjectsAndContextsAndFollowsAddChangeAndRemoveOfANote(
 		t.Errorf("contexts = %v, want %v", formatCounts(got.Contexts), want)
 	}
 
-	f.vault.WriteFile("a.md", "- [ ] one +garden\n")
-	f.vault.WriteFile("c.md", "- [ ] four +garden @phone\n")
+	f.vault.SetNote("a.md", "- [ ] one +garden\n")
+	f.vault.SetNote("c.md", "- [ ] four +garden @phone\n")
 	f.refresh(t, "a.md", "c.md")
 	got = f.index.ListFields()
 	if want := []string{"garden=2", "work=1"}; !reflect.DeepEqual(formatCounts(got.Projects), want) {
@@ -82,7 +82,7 @@ func TestListFieldsDropsTheCountsOfANoteThatIsRenamedAwayAndStaysTheSameWhenItMo
 	f.scan(t)
 
 	f.vault.Remove("old.md")
-	f.vault.WriteFile("new.md", "- [ ] moved +home")
+	f.vault.SetNote("new.md", "- [ ] moved +home")
 	if err := f.index.Refresh(t.Context(), []string{"new.md"}, []index.Rename{{From: "old.md", To: "new.md"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestRenameOverAnEntryDropsItsCounts(t *testing.T) {
 	f.scan(t)
 
 	f.vault.Remove("a.md")
-	f.vault.WriteFile("b.md", "- [ ] one +alpha\n")
+	f.vault.SetNote("b.md", "- [ ] one +alpha\n")
 	if err := f.index.Refresh(t.Context(), []string{"b.md"}, []index.Rename{{From: "a.md", To: "b.md"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestRenameIntoAnIgnoredFolderDropsTheTasks(t *testing.T) {
 	}
 
 	f.vault.Remove("Draft.md")
-	f.vault.WriteFile("templates/Draft.md", "- [ ] outline +book\n")
+	f.vault.SetNote("templates/Draft.md", "- [ ] outline +book\n")
 	renames := []index.Rename{{From: "Draft.md", To: "templates/Draft.md"}}
 	if err := f.index.Refresh(t.Context(), []string{"templates/Draft.md"}, renames); err != nil {
 		t.Fatal(err)

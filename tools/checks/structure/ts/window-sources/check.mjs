@@ -5,6 +5,8 @@ import { REPO_ROOT, failOnFindings, listShippedFiles, requireMatches } from '../
 
 const EDITOR_SRC = 'apps/desktop/notes/ui/src'
 const MOBILE = 'apps/mobile/notes/ui'
+const WINDOW_FRAME = 'libs/ui/workbench/src/features/window-frame'
+const SLOT_REGISTRY = 'libs/plugin/host/src/slots/slotRegistry.ts'
 const SOURCE = /\.(ts|vue)$/
 
 /** The line of a character offset in a text, counted from 1. */
@@ -31,10 +33,10 @@ function readSources(root) {
     .map((file) => ({ file, text: fs.readFileSync(path.join(REPO_ROOT, file), 'utf8') }))
 }
 
-const PLUGIN_ID = /md\.numen\.[a-zA-Z0-9_-]+/
+const PLUGIN_ID = /md\.numen\.[a-zA-Z0-9_-]*/
 const READER_KIND = /['"]reader:[a-zA-Z0-9_-]+['"]/
 
-/** A plugin id or a reader tab kind spelled out in a source of the host. The host learns both from the plugins. */
+/** A plugin id, the prefix of one or a reader tab kind spelled out in a source of the host. The host learns both from the plugins. */
 export function findPluginNames(files) {
   const found = [PLUGIN_ID, READER_KIND].flatMap((pattern) =>
     findPattern(files, pattern, (hit) => `spells out ${hit}`),
@@ -187,8 +189,15 @@ export function findMobilePageViolations(html, sources) {
 }
 
 export function verifyHostNamesNoPlugin() {
-  const one = findPluginNames(readSources(EDITOR_SRC))
-  requireMatches('Sources of the editor', one.read)
+  const editor = readSources(EDITOR_SRC)
+  requireMatches('Sources of the editor', editor.length)
+  const frame = readSources(WINDOW_FRAME)
+  requireMatches('Sources of the window frame', frame.length)
+  const registry = {
+    file: SLOT_REGISTRY,
+    text: fs.readFileSync(path.join(REPO_ROOT, SLOT_REGISTRY), 'utf8'),
+  }
+  const one = findPluginNames([...editor, ...frame, registry])
   failOnFindings('A source of the host spells out a plugin id or a reader tab kind', one.findings)
 }
 
@@ -222,7 +231,7 @@ export const WINDOW_SOURCES_VERIFIERS = [
     id: 'host-names-no-plugin',
     scope: 'apps',
     module: 'boundary',
-    name: 'The Editor Names No Plugin Id and No Plugin Reader Tab Kind',
+    name: 'The Editor, the Window Frame and the Slot Registry Name No Plugin Id and No Plugin Reader Tab Kind',
     run: verifyHostNamesNoPlugin,
   },
   {

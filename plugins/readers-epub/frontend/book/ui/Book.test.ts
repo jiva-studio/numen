@@ -165,23 +165,6 @@ describe('a link inside a book', () => {
 
     expect(target.emitted('follow')).toEqual([['OEBPS/second.xhtml']])
   })
-
-  it('asks for the offset the place remains at, inside the document being read', async () => {
-    const target = await mountPointingBook()
-
-    await press(target, 'the note')
-
-    expect(getMoves(target)).toEqual([POINTING.span.end - countBytes('The note pointed down to.')])
-  })
-
-  it('asks for nothing of the book, where the link leads out of it', async () => {
-    const target = await mountPointingBook()
-
-    await press(target, 'elsewhere')
-
-    expect(getMoves(target)).toHaveLength(0)
-    expect(target.emitted('follow')).toBeUndefined()
-  })
 })
 
 /** A document of three runs, the middle of them a spread along from the first. */

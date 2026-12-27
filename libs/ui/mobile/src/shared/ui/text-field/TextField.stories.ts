@@ -41,3 +41,19 @@ export const TakesWords: Story = {
 
 /** A name to give, with no magnifier. */
 export const AName: Story = { args: { isSearch: false } }
+
+/** Four fields under each other, one Tab apart. The keyboard walk of this Storybook is proved against it. */
+export const FourFields: Story = {
+  tags: ['behavior'],
+  render: () => ({
+    components: { TextField },
+    setup: () => ({
+      texts: ref<Record<string, string>>({ Name: 'Peas', Variety: '', Bed: 'North', Supplier: '' }),
+    }),
+    template: `
+      <div style="display: grid; gap: 1rem; padding: 1rem; max-inline-size: 24rem">
+        <TextField v-for="(_, label) in texts" :key="label" v-model="texts[label]" :label="label" :placeholder="label" />
+      </div>
+    `,
+  }),
+}

@@ -17,8 +17,8 @@ func (s *scene) getMap(t *testing.T) map[string][]string {
 }
 
 func TestGetMapReturnsTheNotesWithTags(t *testing.T) {
-	s := newScene(map[string]string{
-		"a.md": "---\ntags: [river, delta]\n---\n", "b.md": "---\ntags: river\n---\n", "c.md": "# no tags\n",
+	s := newScene(map[string]any{
+		"a.md": []any{"river", "delta"}, "b.md": "river", "c.md": nil,
 	})
 
 	got := s.getMap(t)
@@ -30,11 +30,11 @@ func TestGetMapReturnsTheNotesWithTags(t *testing.T) {
 }
 
 func TestTheMapIsBroughtUpToDateBeforeItIsGiven(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+	s := newScene(map[string]any{"a.md": "river"})
 	s.getMap(t)
 
-	s.vault.WriteFile("a.md", "---\ntags: [lake]\n---\n")
-	s.vault.WriteFile("b.md", "---\ntags: delta\n---\n")
+	s.vault.SetTags("a.md", []any{"lake"})
+	s.vault.SetTags("b.md", "delta")
 
 	want := map[string][]string{"a.md": {"lake"}, "b.md": {"delta"}}
 	if got := s.getMap(t); !maps.EqualFunc(got, want, slices.Equal) {
@@ -43,7 +43,7 @@ func TestTheMapIsBroughtUpToDateBeforeItIsGiven(t *testing.T) {
 }
 
 func TestTheMapReadsTheNotesOnceForAnyNumberOfAnswers(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n", "b.md": "---\ntags: lake\n---\n"})
+	s := newScene(map[string]any{"a.md": "river", "b.md": "lake"})
 	s.getMap(t)
 	s.reads.take()
 
@@ -56,10 +56,10 @@ func TestTheMapReadsTheNotesOnceForAnyNumberOfAnswers(t *testing.T) {
 }
 
 func TestGetMapDropsNoteWithoutTags(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+	s := newScene(map[string]any{"a.md": "river"})
 	s.getMap(t)
 
-	s.vault.WriteFile("a.md", "# no tags\n")
+	s.vault.SetTags("a.md", nil)
 
 	if got := s.getMap(t); len(got) != 0 {
 		t.Errorf("map = %v, want no note", got)
@@ -67,7 +67,7 @@ func TestGetMapDropsNoteWithoutTags(t *testing.T) {
 }
 
 func TestGetMapDropsRemovedNote(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n", "b.md": "---\ntags: lake\n---\n"})
+	s := newScene(map[string]any{"a.md": "river", "b.md": "lake"})
 	s.getMap(t)
 
 	s.vault.Remove("a.md")
@@ -79,12 +79,10 @@ func TestGetMapDropsRemovedNote(t *testing.T) {
 }
 
 func TestGetMapUpdatesPathOfMovedNote(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+	s := newScene(map[string]any{"a.md": "river"})
 	s.getMap(t)
 
-	if _, err := s.vault.MoveNotes(t.Context(), []string{"a.md"}, "rivers"); err != nil {
-		t.Fatal(err)
-	}
+	s.vault.Move("a.md", "rivers/a.md")
 
 	want := map[string][]string{"rivers/a.md": {"river"}}
 	if got := s.getMap(t); !maps.EqualFunc(got, want, slices.Equal) {
@@ -93,9 +91,9 @@ func TestGetMapUpdatesPathOfMovedNote(t *testing.T) {
 }
 
 func TestListTaggedPathsAndStaleFallback(t *testing.T) {
-	s := newScene(map[string]string{
-		"a.md": "---\ntags: [Projects]\n---\n",
-		"b.md": "---\ntags: [Projects/Web]\n---\n",
+	s := newScene(map[string]any{
+		"a.md": []any{"Projects"},
+		"b.md": []any{"Projects/Web"},
 	})
 
 	paths, isStale, err := s.cache.ListTaggedPaths(t.Context(), "garden", "Projects")
@@ -107,7 +105,7 @@ func TestListTaggedPathsAndStaleFallback(t *testing.T) {
 		t.Fatalf("ListExactlyTaggedPaths = (%v, %v, %v), want ([a.md], false, nil)", exact, isStale, err)
 	}
 
-	s.vault.WriteFile("c.md", "---\ntags: [Projects]\n---\n")
+	s.vault.SetTags("c.md", []any{"Projects"})
 	s.reads.failing = true
 	stalePaths, isStale, err := s.cache.ListTaggedPaths(t.Context(), "garden", "Projects")
 	if err != nil || !isStale || !slices.Equal(stalePaths, []string{"a.md", "b.md"}) {
@@ -121,7 +119,7 @@ func TestListTaggedPathsAndStaleFallback(t *testing.T) {
 		t.Fatalf("canceled ListTaggedPaths = (%v, %v, %v), want (nil, false, err)", gotPaths, isStale, err)
 	}
 
-	empty := newScene(map[string]string{"a.md": "---\ntags: [Projects]\n---\n"})
+	empty := newScene(map[string]any{"a.md": []any{"Projects"}})
 	empty.reads.failing = true
 	gotPaths, isStale, err = empty.cache.ListTaggedPaths(t.Context(), "garden", "Projects")
 	if err == nil || isStale || gotPaths != nil {

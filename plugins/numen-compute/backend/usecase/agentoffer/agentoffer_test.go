@@ -3,6 +3,8 @@ package agentoffer_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
@@ -102,5 +104,94 @@ func TestACheckThatCannotReadTheSessionKeepsTheAnswerAndEndsTheWait(t *testing.T
 
 	if !offer.IsAvailable() || tools.reports != 0 {
 		t.Errorf("available %v, reports %d, want true and none", offer.IsAvailable(), tools.reports)
+	}
+}
+
+// waitingHost is a host whose answer to a notification comes with the end of the call.
+type waitingHost struct {
+	called chan struct{}
+	ended  atomic.Bool
+}
+
+func (h *waitingHost) ReportChanged(ctx context.Context) error {
+	h.called <- struct{}{}
+	<-ctx.Done()
+	h.ended.Store(true)
+	return fmt.Errorf("canceled: %w", ctx.Err())
+}
+
+type failingHost struct{ err error }
+
+func (h failingHost) ReportChanged(context.Context) error { return h.err }
+
+func newOfferTo(tools agentoffer.Tools, kept *store, report agentoffer.ReportFault) *agentoffer.Offer {
+	return agentoffer.New(agentoffer.Deps{
+		Sessions: liveSessions{token: "session-1", err: nil}, Identity: identity{account: "account-1"}, Store: kept, Tools: tools, Report: report,
+	})
+}
+
+func TestANotificationThatEndsWithItsContextIsNoFaultAndStaysUndelivered(t *testing.T) {
+	kept := &store{isAvailable: false, isKept: false}
+	tools := &waitingHost{called: make(chan struct{}, 2)}
+	offer := newOfferTo(tools, kept, func(what string, err error) { t.Errorf("reported %s: %v, want nothing", what, err) })
+	for range 2 {
+		ctx, cancel := context.WithCancel(t.Context())
+		checked := make(chan struct{})
+		go func() {
+			defer close(checked)
+			offer.CheckIdentity(ctx)
+		}()
+
+		select {
+		case <-tools.called:
+		case <-checked:
+			t.Error("the host was not notified, want it notified until the notification is delivered")
+		}
+		cancel()
+		<-checked
+	}
+
+	if kept.isKept {
+		t.Error("the answer was kept as delivered, want the next start to notify the host")
+	}
+}
+
+func TestAnErrorOfTheHostIsReported(t *testing.T) {
+	hostErr := errors.New("the host is gone")
+	var reported []error
+	offer := newOfferTo(failingHost{err: hostErr}, &store{isAvailable: false, isKept: false}, func(_ string, err error) { reported = append(reported, err) })
+
+	offer.Check(t.Context())
+
+	if len(reported) != 1 || !errors.Is(reported[0], hostErr) {
+		t.Errorf("reported %v, want the error of the host once", reported)
+	}
+}
+
+func TestTheWaitForTheEndOfTheWatchReturnsAfterItsNotificationEnded(t *testing.T) {
+	tools := &waitingHost{called: make(chan struct{}, 1)}
+	offer := newOfferTo(tools, &store{isAvailable: false, isKept: false}, func(what string, err error) { t.Errorf("reported %s: %v, want nothing", what, err) })
+	ctx, cancel := context.WithCancel(t.Context())
+	offer.StartWatch(ctx, nil)
+	<-tools.called
+
+	cancel()
+	offer.WaitWatchEnd()
+
+	if !tools.ended.Load() {
+		t.Error("the watch still notifies the host after the wait for its end")
+	}
+}
+
+func TestNoWatchStartsAfterTheWaitForItsEnd(t *testing.T) {
+	tools := &waitingHost{called: make(chan struct{}, 1)}
+	offer := newOfferTo(tools, &store{isAvailable: false, isKept: false}, func(what string, err error) { t.Errorf("reported %s: %v, want nothing", what, err) })
+
+	offer.WaitWatchEnd()
+	offer.StartWatch(t.Context(), nil)
+	offer.WaitWatchEnd()
+
+	if len(tools.called) != 0 {
+		t.Error("a watch started after the wait for its end")
 	}
 }

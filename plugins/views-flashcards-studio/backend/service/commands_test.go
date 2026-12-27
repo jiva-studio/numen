@@ -16,7 +16,7 @@ import (
 
 func newCommands(t *testing.T) (*command.Registry, string) {
 	t.Helper()
-	env := vaulttest.New(t, map[string]string{})
+	env := vaulttest.New(t, nil)
 	commands, err := service.New(service.Config{GetVault: vaulttest.NewVaults(env.Host), Now: vaulttest.NewClock()}).BuildCommands()
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func TestTheCreateCommandsMakeTheFileInTheFolderOfTheRowTheyRunOver(t *testing.T
 	for _, id := range []string{"deck.create", "cardModel.create", "preset.create"} {
 		for _, row := range []string{"Glaciers", "Glaciers/Lakes.md"} {
 			t.Run(id+" over "+row, func(t *testing.T) {
-				env := vaulttest.New(t, map[string]string{"Glaciers/Lakes.md": "# Lakes\n"})
+				env := vaulttest.New(t, vaulttest.Notes{"Glaciers/Lakes.md": vaulttest.NewPage("Lakes", "# Lakes\n")})
 				commands, err := service.New(service.Config{GetVault: vaulttest.NewVaults(env.Host), Now: vaulttest.NewClock()}).BuildCommands()
 				if err != nil {
 					t.Fatal(err)
@@ -74,7 +74,7 @@ func TestTheCreateCommandsMakeTheFileInTheFolderOfTheRowTheyRunOver(t *testing.T
 func TestTheCreateCommandsMakeNothingOverAMissingRow(t *testing.T) {
 	for _, row := range []string{"Gone", "Glaciers/Gone.md"} {
 		t.Run(row, func(t *testing.T) {
-			env := vaulttest.New(t, map[string]string{"Glaciers/Lakes.md": "# Lakes\n"})
+			env := vaulttest.New(t, vaulttest.Notes{"Glaciers/Lakes.md": vaulttest.NewPage("Lakes", "# Lakes\n")})
 			commands, err := service.New(service.Config{GetVault: vaulttest.NewVaults(env.Host), Now: vaulttest.NewClock()}).BuildCommands()
 			if err != nil {
 				t.Fatal(err)

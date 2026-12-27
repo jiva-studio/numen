@@ -60,6 +60,31 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("every page is read in order", func(t *testing.T) {
+		rig := newFakeRig(t, 0)
+		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
+		pages := map[string]host.SearchState{
+			"":   {Results: []host.SearchResult{{Path: "A.md"}}, NextPageToken: "p2"},
+			"p2": {Results: []host.SearchResult{{Path: "B.md"}}, NextPageToken: "p3"},
+			"p3": {Results: []host.SearchResult{{Path: "C.md"}}},
+		}
+		rig.search.onGet = func(_ context.Context, _ string, read host.SearchRead, _ int) (host.SearchState, error) {
+			return pages[read.PageToken], nil
+		}
+
+		rec, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var paths []string
+		for _, result := range rec.Results {
+			paths = append(paths, result.Path)
+		}
+		if !slices.Equal(paths, []string{"A.md", "B.md", "C.md"}) {
+			t.Errorf("results = %v, want those of the three pages", paths)
+		}
+	})
+
 	t.Run("first page stale stays stale when second page is fresh", func(t *testing.T) {
 		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)

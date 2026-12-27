@@ -29,12 +29,17 @@ func TestParseTagsReadsAListAndASingleValue(t *testing.T) {
 	}
 }
 
+func newTaggedFixture(tags map[string]any) *fixture {
+	f := newFixture(nil)
+	for path, value := range tags {
+		f.vault.SetNote(path, "- [ ] one")
+		f.vault.SetTags(path, value)
+	}
+	return f
+}
+
 func TestListFieldsCountsTheTagsOfNotesCaseInsensitivelyAndReplacesThemWhenTheFrontmatterChanges(t *testing.T) {
-	f := newFixture(map[string]string{
-		"a.md": "---\ntags: [Port, sea]\n---\n- [ ] one",
-		"b.md": "---\ntags: port\n---\nbody",
-		"c.md": "no frontmatter",
-	})
+	f := newTaggedFixture(map[string]any{"a.md": []any{"Port", "sea"}, "b.md": "port", "c.md": nil})
 	if err := f.index.Scan(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +47,7 @@ func TestListFieldsCountsTheTagsOfNotesCaseInsensitivelyAndReplacesThemWhenTheFr
 		t.Fatalf("tags = %v, want %v", got, want)
 	}
 
-	f.vault.WriteFile("a.md", "---\ntags: [wharf]\n---\n- [ ] one")
+	f.vault.SetTags("a.md", []any{"wharf"})
 	if err := f.index.Refresh(t.Context(), []string{"a.md"}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +58,7 @@ func TestListFieldsCountsTheTagsOfNotesCaseInsensitivelyAndReplacesThemWhenTheFr
 }
 
 func TestTagsOfANoteAreNotTagsOfItsTasks(t *testing.T) {
-	f := newFixture(map[string]string{"a.md": "---\ntags: [port]\n---\n- [ ] one"})
+	f := newTaggedFixture(map[string]any{"a.md": []any{"port"}})
 	if err := f.index.Scan(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -66,10 +71,7 @@ func TestTagsOfANoteAreNotTagsOfItsTasks(t *testing.T) {
 }
 
 func TestListFieldsCountsATagTypedInTwoUnicodeFormsAsOneTag(t *testing.T) {
-	f := newFixture(map[string]string{
-		"a.md": "---\ntags: [café]\n---\nbody",
-		"b.md": "---\ntags: [café]\n---\nbody",
-	})
+	f := newTaggedFixture(map[string]any{"a.md": []any{"café"}, "b.md": []any{"café"}})
 	if err := f.index.Scan(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -80,10 +82,7 @@ func TestListFieldsCountsATagTypedInTwoUnicodeFormsAsOneTag(t *testing.T) {
 }
 
 func TestListFieldsCountsANoteWithATagInTwoUnicodeFormsOnce(t *testing.T) {
-	f := newFixture(map[string]string{
-		"a.md": "---\ntags: [café, café]\n---\nbody",
-		"b.md": "---\ntags: [café]\n---\nbody",
-	})
+	f := newTaggedFixture(map[string]any{"a.md": []any{"café", "café"}, "b.md": []any{"café"}})
 	if err := f.index.Scan(t.Context()); err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 )
 
 // The session and the curve share one computation of the count a day admits, so the count the
@@ -126,8 +127,8 @@ func TestTheSessionAndTheCurveAgreeOnTheDay(t *testing.T) {
 		gave:  answersAt(15, -30, review.Good),
 	}} {
 		t.Run(one.what, func(t *testing.T) {
-			s := openVault(t, map[string]string{
-				"Term.md":     term,
+			s := openVault(t, vaulttest.Notes{
+				"Term.md":     vaulttest.NewCardModel("Term", term),
 				"On.md":       preset(one.front),
 				"decks/On.md": deckOf("On", one.cards, 0),
 			})
@@ -191,8 +192,8 @@ func newSpentToday(cards int) func(*testing.T, vaulted) {
 
 func newBacklogVault(t *testing.T, front string) vaulted {
 	t.Helper()
-	s := openVault(t, map[string]string{
-		"Term.md":     term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":     vaulttest.NewCardModel("Term", term),
 		"On.md":       preset(front),
 		"decks/On.md": deckOf("On", 40, 0),
 	})
@@ -254,8 +255,8 @@ func TestAPresetNamingNoBacklogShareIsUnchanged(t *testing.T) {
 // never left part spent because one half of it had nothing to offer.
 func TestASideThatRunsShortPreservesTheDayToTheOther(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md": term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", term),
 		"On.md": preset("goal: retention\nbacklog: 50\n" +
 			"new_a_day: 20\nreviews_a_day: 20\nminutes_a_day: 0\n"),
 		"decks/On.md": deckOf("On", 40, 0),

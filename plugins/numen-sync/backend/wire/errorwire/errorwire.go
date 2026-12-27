@@ -170,7 +170,7 @@ func getRefusals() []error {
 		share.ErrInsideShare, share.ErrHoldsShare, share.ErrNotConnected, share.ErrReceivedVault,
 		share.ErrReceivedNotSynced, share.ErrOwnIdentity, share.ErrAlreadyReader, share.ErrChangedIdentity, share.ErrReaderNotAdded,
 		share.ErrNotForThisAccount, share.ErrAlreadyReceived, share.ErrOwnerChanged, share.ErrEnded, share.ErrDamagedLog, share.ErrNotReady,
-		share.ErrReceivedStop, share.ErrNotReceived,
+		share.ErrReceivedStop, share.ErrNotReceived, share.ErrNotLeft,
 		share.ErrUnknownReader, share.ErrNotShared, share.ErrRolledBack, share.ErrBadLink, share.ErrLinkOtherServer,
 		share.ErrLinkUsed, share.ErrUnknownRequest, share.ErrFingerprintNotConfirmed, share.ErrLinkDeclined, share.ErrLinkMismatch, share.ErrApprovalSending,
 		share.ErrShareFull, share.ErrShareLogFull, share.ErrLabelTooLong,

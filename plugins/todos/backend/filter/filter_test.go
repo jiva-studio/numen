@@ -41,6 +41,24 @@ func TestAnOpenTaskDueBeforeTodayIsOverdueAndOneDueTodayIsToday(t *testing.T) {
 	}
 }
 
+func TestThisWeekStartsTodayAndTheNextSevenDaysStartTomorrow(t *testing.T) {
+	tasks := []todo.Task{
+		open("a.md", 1, "yesterday", "2026-11-13"),
+		open("a.md", 2, "today", "2026-11-14"),
+		open("a.md", 3, "tomorrow", "2026-11-15"),
+		open("a.md", 4, "in six days", "2026-11-20"),
+		open("a.md", 5, "in seven days", "2026-11-21"),
+		open("a.md", 6, "no date", ""),
+	}
+
+	if got := apply(tasks, Filter{Due: DueThisWeek}); !reflect.DeepEqual(got, []string{"today", "tomorrow", "in six days"}) {
+		t.Errorf("this week = %v", got)
+	}
+	if got := apply(tasks, Filter{Due: DueNextSevenDays}); !reflect.DeepEqual(got, []string{"tomorrow", "in six days"}) {
+		t.Errorf("the next seven days = %v", got)
+	}
+}
+
 func TestAnOpenTaskWithNoDateIsNoDateAndAFinishedTaskIsNotCounted(t *testing.T) {
 	done := open("a.md", 3, "finished", "")
 	done.Status = todo.StatusDone

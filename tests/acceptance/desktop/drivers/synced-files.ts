@@ -5,6 +5,7 @@ import { callRPC, revealTreeRow } from '../../../e2e/desktop/tests/support/vault
 import type { ComputerName, Holder } from '../support/syncArguments.js'
 import type { ComputerDriver, Place } from './computer.js'
 import { appendToFixture, buildFixture } from './file-fixtures.js'
+import { ReceivedFilesDriver } from './received-files.js'
 import type { SyncDriver } from './sync.js'
 import { TabDriver } from './tabs.js'
 import { getSampleKind } from './vault-files.js'
@@ -94,16 +95,16 @@ export class SyncedFilesDriver {
     const extension = path.posix.extname(filePath)
     const stem = path.posix.basename(filePath, extension)
     const isCopy = (fileName: string): boolean => fileName.startsWith(`${stem} (conflict `) && fileName.endsWith(`)${extension}`)
-    await expect
-      .poll(
-        () =>
-          world
-            .listFileNames(name, folder)
-            .filter(isCopy)
-            .some((one) => world.readBytes(name, path.posix.join(folder, one))?.equals(changed) === true),
-        { timeout: ARRIVAL_LIMIT_MS },
-      )
-      .toBe(true)
+    const listCopies = (): string[] =>
+      world
+        .listFileNames(name, folder)
+        .filter(isCopy)
+        .map((one) => path.posix.join(folder, one))
+        .filter((one) => world.readBytes(name, one)?.equals(changed) === true)
+    const deadline = Date.now() + ARRIVAL_LIMIT_MS
+    await expect.poll(listCopies, { timeout: ARRIVAL_LIMIT_MS }).not.toHaveLength(0)
+    const received = new ReceivedFilesDriver(this.computers.getScenario(holder.computer), name)
+    for (const copy of listCopies()) await received.expectFile(copy, deadline - Date.now())
   }
 
   async expectFileInCloud(computer: ComputerName, filePath: string, vault: string): Promise<void> {

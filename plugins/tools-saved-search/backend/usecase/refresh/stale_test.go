@@ -35,7 +35,7 @@ func TestMarkStaleCreatesNoCache(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if files, err := w.vault.Store().List(t.Context()); err != nil || len(files) != 0 {
+	if files, err := w.store.List(t.Context()); err != nil || len(files) != 0 {
 		t.Errorf("store = %v, %v, want no file", files, err)
 	}
 }
@@ -63,7 +63,7 @@ func TestStaleMarkPersistsAcrossRunners(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	w.startRunner()
+	w.startRunner(t)
 	w.clock.Set(getStartTime().Add(10 * time.Minute))
 	w.runDueSearches(t)
 

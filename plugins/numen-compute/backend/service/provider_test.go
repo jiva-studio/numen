@@ -80,7 +80,7 @@ func TestATranscriptionDoesNotFollowARedirectOfTheServer(t *testing.T) {
 	w.transcribe(t, lecture)
 	w.waitUntilNoRun(t, lecture)
 
-	if failures := listFailures(w); len(failures) != 1 || len(w.stand.ListListenRequests()) != 0 {
-		t.Errorf("the failures are %q with %d recordings at the target of the redirect, want one and none", failures, len(w.stand.ListListenRequests()))
+	if tasks := w.tasks.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason == "" || len(w.stand.ListListenRequests()) != 0 {
+		t.Errorf("the tasks are %+v with %d recordings at the target of the redirect, want one that failed and none", tasks, len(w.stand.ListListenRequests()))
 	}
 }

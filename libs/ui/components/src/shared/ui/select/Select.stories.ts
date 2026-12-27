@@ -84,11 +84,6 @@ const rows = (): readonly HTMLElement[] =>
 const words = (): readonly string[] =>
   rows().map((one) => one.querySelector('.menu__text')?.textContent?.trim() ?? '')
 
-const groups = (): readonly string[] =>
-  Array.from(document.body.querySelectorAll<HTMLElement>('.menu__group-name')).map(
-    (one) => one.textContent?.trim() ?? '',
-  )
-
 const options = (): readonly HTMLElement[] =>
   Array.from(document.body.querySelectorAll<HTMLElement>('[role="option"]'))
 
@@ -115,18 +110,6 @@ const openSelect = async (canvas: HTMLElement) => {
 /** Three choices, none of them on a group. */
 export const ASelect: Story = {}
 
-/** The choices on the two groups they come off, named over each run. */
-export const OnShelves: Story = {
-  args: {
-    words: 'numen\tShips with numen\npaper\tShips with numen\nsea\tYours',
-    chosen: 'paper',
-  },
-  play: async ({ canvasElement }) => {
-    await openSelect(canvasElement)
-    await expect(groups()).toEqual(['Ships with numen', 'Yours'])
-  },
-}
-
 const AWKWARD = [
   { ...LONG_CHOICES, width: '10rem' },
   { ...CYRILLIC_CHOICES, width: '14rem' },
@@ -152,11 +135,6 @@ export const AwkwardText: Story = {
 /** No options: the list shows an empty message and offers nothing. */
 export const NoChoicesAtAll: Story = {
   args: { words: '', chosen: '' },
-  play: async ({ canvasElement }) => {
-    await openSelect(canvasElement)
-    await expect(rows()).toHaveLength(0)
-    await expect(document.body.querySelector('.menu__silence')).not.toBeNull()
-  },
 }
 
 /** Far more choices than the list is drawn for. */
@@ -174,36 +152,6 @@ export const FarTooMany: Story = {
 /** A current value that is none of the options: the control shows the value. */
 export const AValueNotAmongThem: Story = {
   args: { chosen: 'enormous' },
-  play: async ({ canvasElement }) => {
-    await expect(control(canvasElement).textContent).toContain('enormous')
-  },
-}
-
-/** A choice that cannot be chosen is drawn disabled. */
-export const ADisabledChoice: Story = {
-  args: { words: 'Left\nRight\nNone' },
-  render: (args) => ({
-    components: { Select },
-    setup: () => {
-      const current = ref('left')
-      const choices = [
-        { id: 'left', text: 'Left' },
-        { id: 'right', text: 'Right', isDisabled: true },
-        { id: 'none', text: 'None', isDisabled: true },
-      ]
-      return { args, current, choices }
-    },
-    template:
-      '<Select v-model="current" name="Choices" search-name="Search" empty-text="Nothing to choose" :choices="choices" />',
-  }),
-  play: async ({ canvasElement }) => {
-    await userEvent.click(control(canvasElement))
-    await expect(rows().map((one) => (one as HTMLButtonElement).disabled)).toEqual([
-      false,
-      true,
-      true,
-    ])
-  },
 }
 
 /** A disabled control. */

@@ -34,7 +34,7 @@ export class NoteDriver {
     const notePath = await this.scenario.getPath(reference, name)
     if (actor === 'the person') {
       await this.scenario.closePalette()
-      await this.getEditor(notePath).enterTextAtEnd(` ${text}`)
+      await this.getEditor(notePath).enterText(text)
     } else if (actor === 'another program') {
       await writeNote(this.scenario.page.request, notePath, `${text}\n`)
     } else {
@@ -90,12 +90,6 @@ export class NoteDriver {
         message: `the cursor of the note "${name}" is not on the line "${line}"`,
       })
       .toBe(line)
-  }
-
-  async expectDoesNotHaveText(reference: string, name: string, text: string): Promise<void> {
-    await expect(
-      this.getEditor(await this.scenario.getPath(reference, name)).getPanel(),
-    ).not.toContainText(text)
   }
 
   async expectOnDiskHasText(reference: string, name: string, text: string): Promise<void> {

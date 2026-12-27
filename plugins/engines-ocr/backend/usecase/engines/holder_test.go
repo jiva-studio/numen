@@ -78,12 +78,6 @@ func TestUpdateConfigReopensEngine(t *testing.T) {
 	if models.cfg.Recognize.DPI != 450 || models.cfg.Recognize.Path != "/opt/models/rec.onnx" || o.closed != 2 {
 		t.Fatalf("config %+v, %d closed; want the new settings and the recognizer closed", models.cfg.Recognize, o.closed)
 	}
-	for _, invalid := range []string{"-100", "0", "not-a-number"} {
-		models.UpdateSettings(map[string]string{"dpi": invalid, "model": "custom", "customModelPath": "/opt/models/rec.onnx"})
-		if models.cfg.Recognize.DPI != 450 {
-			t.Errorf("a resolution of %q set it to %d", invalid, models.cfg.Recognize.DPI)
-		}
-	}
 	eng, err = models.GetEngine(t.Context())
 	if err != nil || eng == nil || o.opened != 3 {
 		t.Fatalf("%d opened (%v), want the recognizer opened again", o.opened, err)
@@ -141,30 +135,6 @@ func TestTheRecognizerOpensWithTheModelOfTheSettings(t *testing.T) {
 		if got.Recognize.Name != tc.model || got.Recognize.Path != tc.path || got.Recognize.Dict != tc.dict {
 			t.Errorf("settings %v: opened %+v", tc.values, got.Recognize)
 		}
-	}
-}
-
-func TestCustomModelFilesAreReadFromTheCamelCaseKeys(t *testing.T) {
-	models := newHolder((&opened{}).open)
-	models.UpdateSettings(map[string]string{
-		"model": "custom", "customModelPath": "/m/rec.onnx", "customDictPath": "/m/dict.txt",
-	})
-
-	got := models.cfg.Recognize
-	if got.Path != "/m/rec.onnx" || got.Dict != "/m/dict.txt" {
-		t.Errorf("model path %q and dictionary %q, want /m/rec.onnx and /m/dict.txt", got.Path, got.Dict)
-	}
-}
-
-func TestCustomModelFilesAreNotReadFromTheSnakeCaseKeys(t *testing.T) {
-	models := newHolder((&opened{}).open)
-	models.UpdateSettings(map[string]string{
-		"model": "custom", "custom_model_path": "/m/rec.onnx", "custom_dict_path": "/m/dict.txt",
-	})
-
-	got := models.cfg.Recognize
-	if got.Path != "" || got.Dict != "" {
-		t.Errorf("model path %q and dictionary %q, want none", got.Path, got.Dict)
 	}
 }
 

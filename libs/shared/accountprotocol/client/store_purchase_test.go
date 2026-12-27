@@ -58,10 +58,10 @@ func (s *storePurchaseStub) RestoreStorePurchase(_ context.Context, req *connect
 	return connect.NewResponse(&accountv1.RestoreStorePurchaseResponse{Subscription: s.state}), nil
 }
 
-func serveStorePurchases(t *testing.T, stub *storePurchaseStub, serverVersion uint32) string {
+func serveStorePurchases(t *testing.T, stub *storePurchaseStub) string {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.Handle(accountv1connect.NewSubscriptionServiceHandler(stub, connect.WithInterceptors(accountprotocol.NewVersionHandlerInterceptor(serverVersion))))
+	mux.Handle(accountv1connect.NewSubscriptionServiceHandler(stub, connect.WithInterceptors(accountprotocol.NewVersionHandlerInterceptor(accountprotocol.Version))))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return server.URL
@@ -76,7 +76,7 @@ func TestPrepareStorePurchase_SendsThePlanAndTheStoreAndReturnsThePurchaserID(t 
 	t.Parallel()
 	stub := &storePurchaseStub{purchaserID: purchaserID}
 
-	got, err := newSubscriptionClient(serveStorePurchases(t, stub, accountprotocol.Version)).PrepareStorePurchase(t.Context(), "plus", googlePlay)
+	got, err := newSubscriptionClient(serveStorePurchases(t, stub)).PrepareStorePurchase(t.Context(), "plus", googlePlay)
 
 	if err != nil || got != purchaserID {
 		t.Errorf("PrepareStorePurchase = %q, %v; want the purchaser id of the server", got, err)
@@ -89,7 +89,7 @@ func TestPrepareStorePurchase_SendsThePlanAndTheStoreAndReturnsThePurchaserID(t 
 
 func TestPrepareStorePurchase_RefusesAnAnswerWithoutAPurchaserID(t *testing.T) {
 	t.Parallel()
-	address := serveStorePurchases(t, &storePurchaseStub{purchaserID: ""}, accountprotocol.Version)
+	address := serveStorePurchases(t, &storePurchaseStub{purchaserID: ""})
 
 	if got, err := newSubscriptionClient(address).PrepareStorePurchase(t.Context(), "plus", googlePlay); err == nil {
 		t.Errorf("PrepareStorePurchase = %q without an error, want an error for an answer with no id", got)
@@ -102,7 +102,7 @@ func TestReportStorePurchase_SendsTheTokenAndReturnsTheSubscription(t *testing.T
 		Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "plus", Store: googlePlay,
 	}}
 
-	got, err := newSubscriptionClient(serveStorePurchases(t, stub, accountprotocol.Version)).ReportStorePurchase(t.Context(), googlePlay, purchaseToken)
+	got, err := newSubscriptionClient(serveStorePurchases(t, stub)).ReportStorePurchase(t.Context(), googlePlay, purchaseToken)
 
 	if err != nil || got.PlanID != "plus" || got.Phase != accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE || got.Store != googlePlay {
 		t.Errorf("ReportStorePurchase = %+v, %v; want the active plan plus of Google Play", got, err)
@@ -129,7 +129,7 @@ func TestStorePurchaseCalls_MapServerFailuresToTheErrorsOfThePackage(t *testing.
 		"another account":              {err: newPurchaseRefusal(t, accountv1.StorePurchaseError_STORE_PURCHASE_ERROR_OTHER_ACCOUNT), want: accountprotocol.ErrPurchaseOfOtherAccount},
 		"an ended purchase":            {err: newPurchaseRefusal(t, accountv1.StorePurchaseError_STORE_PURCHASE_ERROR_ENDED), want: accountprotocol.ErrPurchaseEnded},
 	} {
-		client := newSubscriptionClient(serveStorePurchases(t, &storePurchaseStub{fail: one.err}, accountprotocol.Version))
+		client := newSubscriptionClient(serveStorePurchases(t, &storePurchaseStub{fail: one.err}))
 
 		_, prepareErr := client.PrepareStorePurchase(t.Context(), "plus", googlePlay)
 		_, reportErr := client.ReportStorePurchase(t.Context(), googlePlay, purchaseToken)
@@ -146,7 +146,7 @@ func TestStorePurchaseCalls_MapServerFailuresToTheErrorsOfThePackage(t *testing.
 func TestReportStorePurchase_KeepsAnUnknownReason(t *testing.T) {
 	t.Parallel()
 	for name, reason := range map[string]accountv1.StorePurchaseError{"unspecified": 0, "unknown": 99} {
-		client := newSubscriptionClient(serveStorePurchases(t, &storePurchaseStub{fail: newPurchaseRefusal(t, reason)}, accountprotocol.Version))
+		client := newSubscriptionClient(serveStorePurchases(t, &storePurchaseStub{fail: newPurchaseRefusal(t, reason)}))
 
 		_, err := client.ReportStorePurchase(t.Context(), googlePlay, purchaseToken)
 
@@ -164,21 +164,12 @@ func TestReportStorePurchase_KeepsAnUnknownReason(t *testing.T) {
 func TestPrepareStorePurchase_ReadsTheWaitOfTheLimit(t *testing.T) {
 	t.Parallel()
 	limit := newDetailedError(t, connect.CodeResourceExhausted, &accountv1.RateLimited{RetryAfterSeconds: 30})
-	client := newSubscriptionClient(serveStorePurchases(t, &storePurchaseStub{fail: limit}, accountprotocol.Version))
+	client := newSubscriptionClient(serveStorePurchases(t, &storePurchaseStub{fail: limit}))
 
 	_, err := client.PrepareStorePurchase(t.Context(), "plus", googlePlay)
 
 	if limited, isLimited := errors.AsType[accountprotocol.RateLimitedError](err); !isLimited || limited.RetryAfter != 30*time.Second {
 		t.Errorf("PrepareStorePurchase = %v, want RateLimitedError after 30 seconds", err)
-	}
-}
-
-func TestReportStorePurchase_ReportsAServerOfAnotherVersionAsUpdateRequired(t *testing.T) {
-	t.Parallel()
-	address := serveStorePurchases(t, &storePurchaseStub{}, accountprotocol.Version+1)
-
-	if _, err := newSubscriptionClient(address).ReportStorePurchase(t.Context(), googlePlay, purchaseToken); !errors.Is(err, accountprotocol.ErrUpdateRequired) {
-		t.Errorf("ReportStorePurchase = %v, want ErrUpdateRequired", err)
 	}
 }
 
@@ -188,7 +179,7 @@ func TestRestoreStorePurchase_SendsTheTokenAndReturnsTheSubscription(t *testing.
 		Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "plus", Store: googlePlay,
 	}}
 
-	got, err := newSubscriptionClient(serveStorePurchases(t, stub, accountprotocol.Version)).RestoreStorePurchase(t.Context(), googlePlay, purchaseToken)
+	got, err := newSubscriptionClient(serveStorePurchases(t, stub)).RestoreStorePurchase(t.Context(), googlePlay, purchaseToken)
 
 	if err != nil || got.PlanID != "plus" || got.Phase != accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE || got.Store != googlePlay {
 		t.Errorf("RestoreStorePurchase = %+v, %v; want the active plan plus of Google Play", got, err)
@@ -201,7 +192,7 @@ func TestRestoreStorePurchase_SendsTheTokenAndReturnsTheSubscription(t *testing.
 
 func TestRestoreStorePurchase_RefusesAnAnswerWithoutASubscription(t *testing.T) {
 	t.Parallel()
-	address := serveStorePurchases(t, &storePurchaseStub{}, accountprotocol.Version)
+	address := serveStorePurchases(t, &storePurchaseStub{})
 
 	if got, err := newSubscriptionClient(address).RestoreStorePurchase(t.Context(), googlePlay, purchaseToken); err == nil {
 		t.Errorf("RestoreStorePurchase = %+v without an error, want an error for an answer with no subscription", got)

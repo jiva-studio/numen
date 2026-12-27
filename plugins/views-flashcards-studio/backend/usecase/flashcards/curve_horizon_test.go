@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
 
@@ -289,6 +290,59 @@ func TestCurves_MinutesAndRetentionGoalsNameLearnedDay(t *testing.T) {
 	for i, place := range got.Points {
 		if place.Learns != review.LearnsUnasked {
 			t.Errorf("aiming at a day, %v names day %d as well", got.Grid[i], place.Learns)
+		}
+	}
+}
+
+func TestOverdueCardsClearSoonerOnALongerDay(t *testing.T) {
+	t.Parallel()
+	s := newBacklogVault(t, "goal: minutes_a_day\nminutes_a_day: 4\nnew_a_day: 2\nreviews_a_day: 40\n")
+	p := review.Preset{Goal: review.GoalMinutes, MinutesADay: 4, NewADay: 2, ReviewsADay: 40, Retention: 0.9}
+
+	byMinutes, err := s.curves(getSaturday()).Execute(t.Context(), s.vault, "On.md", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if byMinutes.Overdue != 20 || byMinutes.Unbegun != 20 {
+		t.Errorf("%d cards are overdue and %d are new, want 20 of each", byMinutes.Overdue, byMinutes.Unbegun)
+	}
+	short, long := byMinutes.Points[0].Clears, byMinutes.Points[len(byMinutes.Points)-1].Clears
+	if long <= 0 {
+		t.Fatalf("the longest day clears the overdue cards in %d days", long)
+	}
+	if short != -1 && short <= long {
+		t.Errorf("the shortest day clears the overdue cards in %d days and the longest in %d", short, long)
+	}
+
+	p.Goal = review.GoalRetention
+	byRetention, err := s.curves(getSaturday()).Execute(t.Context(), s.vault, "On.md", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if byRetention.Overdue != byMinutes.Overdue {
+		t.Errorf("%d cards are overdue under a goal of retention, want %d", byRetention.Overdue, byMinutes.Overdue)
+	}
+}
+
+func TestAVaultWithoutAnswersHasNothingOverdue(t *testing.T) {
+	t.Parallel()
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":     vaulttest.NewCardModel("Term", term),
+		"On.md":       preset("goal: minutes_a_day\nminutes_a_day: 4\n"),
+		"decks/On.md": deckOf("On", 40, 0),
+	})
+	p := review.Preset{Goal: review.GoalMinutes, MinutesADay: 4, NewADay: 2, ReviewsADay: 40}
+
+	got, err := s.curves(getSaturday()).Execute(t.Context(), s.vault, "On.md", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Overdue != 0 {
+		t.Errorf("%d cards are overdue, want none", got.Overdue)
+	}
+	for i, one := range got.Points {
+		if one.Clears != 0 {
+			t.Errorf("a day of %v minutes clears the overdue cards in %d days, want 0", got.Grid[i], one.Clears)
 		}
 	}
 }

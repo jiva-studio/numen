@@ -6,26 +6,37 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/pendingjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/feed"
 )
+
+const (
+	ohm     = "books/ohm.pdf"
+	faraday = "books/faraday.pdf"
+	board   = "photos/board.png"
+)
+
+var errDisk = errors.New("disk full")
 
 // recordedRuns is the recognitions of a process: the files it started, those running, and those
 // whose text the vault holds. A start of a file in failing fails.
 type recordedRuns struct {
-	mu       sync.Mutex
-	started  []string
-	canceled []string
-	running  map[string]bool
-	done     map[string]bool
-	failing  map[string]bool
+	mu         sync.Mutex
+	started    []string
+	canceled   []string
+	running    map[string]bool
+	done       map[string]bool
+	failing    map[string]bool
+	runningErr error
 }
 
 func newRuns(done ...string) *recordedRuns {
@@ -36,7 +47,10 @@ func newRuns(done ...string) *recordedRuns {
 	return r
 }
 
-func (r *recordedRuns) Start(_ context.Context, _ domain.VaultID, path string) (feed.State, error) {
+func (r *recordedRuns) Start(ctx context.Context, _ domain.VaultID, path string) (feed.State, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	switch {
@@ -52,10 +66,13 @@ func (r *recordedRuns) Start(_ context.Context, _ domain.VaultID, path string) (
 	return feed.StateStarted, nil
 }
 
-func (r *recordedRuns) IsRunning(_ context.Context, _ domain.VaultID, path string) (bool, error) {
+func (r *recordedRuns) IsRunning(ctx context.Context, _ domain.VaultID, path string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.running[path], nil
+	return r.running[path], r.runningErr
 }
 
 func (r *recordedRuns) Cancel(_ domain.VaultID, path string) {
@@ -63,12 +80,6 @@ func (r *recordedRuns) Cancel(_ domain.VaultID, path string) {
 	defer r.mu.Unlock()
 	r.canceled = append(r.canceled, path)
 	delete(r.running, path)
-}
-
-func (r *recordedRuns) getCanceledPaths() []string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return slices.Clone(r.canceled)
 }
 
 func (r *recordedRuns) finish(path string, isRecognized bool) {
@@ -84,36 +95,22 @@ func (r *recordedRuns) getStartedPaths() []string {
 	return slices.Clone(r.started)
 }
 
-// readFeed is the feed of a vault, recording the changes each read returned.
-type readFeed struct {
-	*hosttest.Vault
-	mu   sync.Mutex
-	read []host.FileChange
+func getCursor(seq int64) host.FileChangeCursor {
+	return host.FileChangeCursor{FeedID: "feed", Seq: seq}
 }
 
-func (r *readFeed) ListFileChanges(ctx context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
-	page, err := r.Vault.ListFileChanges(ctx, q)
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.read = append(r.read, page.Changes...)
-	return page, err
-}
-
-func (r *readFeed) take() []string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	out := make([]string, 0, len(r.read))
-	for _, one := range r.read {
-		out = append(out, one.Path+" "+one.Event)
+func listAddedFiles(files []string) []host.FileChange {
+	added := make([]host.FileChange, 0, len(files))
+	for i, path := range files {
+		added = append(added, host.FileChange{SourceID: int64(i + 1), Path: path, Event: host.EventFileAdded, Seq: int64(i + 1)})
 	}
-	r.read = nil
-	return out
+	return added
 }
 
+// scene is the follower of the vault Physics. seq is the end of its feed.
 type scene struct {
-	vault    *hosttest.Vault
-	feed     *readFeed
-	store    *hosttest.Store
+	space    *testsupport.Space
+	seq      int64
 	runs     *recordedRuns
 	follower *feed.Follower
 	reported []error
@@ -121,21 +118,40 @@ type scene struct {
 
 func newScene(t *testing.T, files ...string) *scene {
 	t.Helper()
-	v := hosttest.New("Physics")
-	for _, path := range files {
-		v.WriteFile(path, "the bytes of "+path)
-	}
-	s := &scene{vault: v, feed: &readFeed{Vault: v}, store: v.Store()}
+	s := &scene{space: testsupport.NewSpace("Physics")}
+	s.resetFeed(files...)
 	s.restart(newRuns())
 	return s
 }
 
+func (s *scene) resetFeed(files ...string) {
+	for _, path := range files {
+		s.space.Vault.SetFile(path, "the bytes of "+path)
+	}
+	reset := host.FileChangePage{Next: getCursor(s.seq + 100), IsReset: true}
+	s.space.Feed.SetPage(getCursor(s.seq), reset)
+	s.space.Feed.SetPage(host.FileChangeCursor{}, reset)
+	s.space.Feed.SetPage(getCursor(0), host.FileChangePage{Changes: listAddedFiles(files), Next: reset.Next})
+	s.seq = reset.Next.Seq
+}
+
+func (s *scene) addChange(event string, id int64, path string) {
+	since := getCursor(s.seq)
+	s.seq++
+	s.space.Feed.SetPage(since, host.FileChangePage{
+		Changes: []host.FileChange{{SourceID: id, Path: path, Event: event, Seq: s.seq}}, Next: getCursor(s.seq),
+	})
+}
+
 func (s *scene) restart(runs *recordedRuns) {
 	s.runs = runs
-	s.follower = feed.New(func(domain.VaultID) feed.Vault {
-		return feed.Vault{Feed: s.feed, Store: s.store, Pending: pendingjson.Codec{}, Records: progressjson.Codec{}}
-	}, runs,
-		func(_ string, err error) { s.reported = append(s.reported, err) })
+	s.follower = newFollower(s.space, s.space.NewReader(), runs, func(_ string, err error) { s.reported = append(s.reported, err) })
+}
+
+func newFollower(space *testsupport.Space, files feed.Files, runs feed.Runs, report func(string, error)) *feed.Follower {
+	return feed.New(func(domain.VaultID) feed.Vault {
+		return feed.Vault{Feed: files, Store: space.Folder, Pending: pendingjson.Codec{}, Records: progressjson.Codec{}}
+	}, runs, report)
 }
 
 func (s *scene) update(t *testing.T) {
@@ -152,73 +168,101 @@ func (s *scene) checkStartedPaths(t *testing.T, want ...string) {
 	}
 }
 
+func (s *scene) waitUntilStarted(t *testing.T, want ...string) {
+	t.Helper()
+	deadline := time.After(time.Minute)
+	for !slices.Equal(s.runs.getStartedPaths(), want) {
+		select {
+		case <-deadline:
+			t.Fatalf("started %v, want %v", s.runs.getStartedPaths(), want)
+		case <-time.After(time.Millisecond):
+		}
+	}
+}
+
 func TestANewScanIsStartedOnce(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf", "notes/ohm.md")
+	s := newScene(t, ohm, "notes/ohm.md")
 	s.update(t)
-	s.checkStartedPaths(t, "books/ohm.pdf")
+	s.checkStartedPaths(t, ohm)
 
 	s.update(t)
-	s.runs.finish("books/ohm.pdf", true)
+	s.runs.finish(ohm, true)
 	s.update(t)
-	s.vault.WriteFile("photos/board.png", "a photo of the board")
+	s.addChange(host.EventFileAdded, 3, board)
 	s.update(t)
 
-	s.checkStartedPaths(t, "books/ohm.pdf", "photos/board.png")
+	s.checkStartedPaths(t, ohm, board)
+}
+
+func TestTheFeedIsAskedForTheEventsOfFiles(t *testing.T) {
+	s := newScene(t)
+
+	s.update(t)
+
+	want := []string{host.EventFileAdded, host.EventFileChanged, host.EventFileMoved, host.EventFileRemoved}
+	if queries := s.space.Feed.ListQueries(); len(queries) == 0 || !slices.Equal(queries[0].Events, want) {
+		t.Errorf("the feed was asked for %+v, want the events %v first", queries, want)
+	}
 }
 
 func TestAChangedScanIsStartedAgain(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf")
+	s := newScene(t, ohm)
 	s.update(t)
-	s.runs.finish("books/ohm.pdf", false)
-	s.update(t)
-
-	s.vault.WriteFile("books/ohm.pdf", "the second edition")
+	s.runs.finish(ohm, false)
 	s.update(t)
 
-	s.checkStartedPaths(t, "books/ohm.pdf", "books/ohm.pdf")
+	s.addChange(host.EventFileChanged, 1, ohm)
+	s.update(t)
+
+	s.checkStartedPaths(t, ohm, ohm)
 }
 
 func TestAScanChangedDuringItsRunIsStartedAgainAfterTheRun(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf")
+	s := newScene(t, ohm)
 	s.update(t)
 
-	s.vault.WriteFile("books/ohm.pdf", "the second edition")
+	s.addChange(host.EventFileChanged, 1, ohm)
 	s.update(t)
-	s.runs.finish("books/ohm.pdf", false)
+	s.runs.finish(ohm, false)
 	s.update(t)
 
-	s.checkStartedPaths(t, "books/ohm.pdf", "books/ohm.pdf")
+	s.checkStartedPaths(t, ohm, ohm)
 }
 
 func TestAMovedScanIsNotRecognizedAgain(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf")
+	s := newScene(t, ohm)
 	s.update(t)
-	s.runs.finish("books/ohm.pdf", true)
+	s.runs.finish(ohm, true)
 	s.update(t)
 
-	if _, err := s.vault.MoveNotes(t.Context(), []string{"books/ohm.pdf"}, "physics"); err != nil {
-		t.Fatal(err)
-	}
+	s.addChange(host.EventFileMoved, 1, "physics/ohm.pdf")
 	s.runs.finish("physics/ohm.pdf", true)
-	s.feed.take()
 	s.update(t)
 
-	s.checkStartedPaths(t, "books/ohm.pdf")
-	if read := s.feed.take(); !slices.Equal(read, []string{"physics/ohm.pdf file.moved"}) {
-		t.Errorf("read %v, want the move alone", read)
-	}
+	s.checkStartedPaths(t, ohm)
+}
+
+func TestAScanMovedBeforeItsStartIsStartedAtItsNewPath(t *testing.T) {
+	s := newScene(t, ohm)
+	s.runs.failing[ohm] = true
+	s.update(t)
+
+	s.addChange(host.EventFileMoved, 1, "physics/ohm.pdf")
+	s.update(t)
+
+	s.checkStartedPaths(t, "physics/ohm.pdf")
 }
 
 func TestARemovedScanIsNotStarted(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf")
-	s.runs.failing["books/ohm.pdf"] = true
+	s := newScene(t, ohm)
+	s.runs.failing[ohm] = true
 	s.update(t)
 	if len(s.reported) != 1 {
 		t.Fatalf("reported %v, want the failed start", s.reported)
 	}
 
-	s.vault.Remove("books/ohm.pdf")
-	s.runs.failing["books/ohm.pdf"] = false
+	s.addChange(host.EventFileRemoved, 1, ohm)
+	s.runs.failing[ohm] = false
 	s.update(t)
 	s.restart(newRuns())
 	s.update(t)
@@ -227,227 +271,115 @@ func TestARemovedScanIsNotStarted(t *testing.T) {
 }
 
 func TestABatchAppliedTwiceStartsNothingMore(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf")
+	s := newScene(t, ohm)
 	s.update(t)
-	cursor, err := s.store.Read(t.Context(), feed.CursorFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.vault.WriteFile("books/faraday.pdf", "the bytes of Faraday")
+	cursor := s.space.Folder.GetFile(feed.CursorFile)
+	s.addChange(host.EventFileAdded, 2, faraday)
 	s.update(t)
 
-	s.store.WriteFile(feed.CursorFile, cursor)
+	s.space.Folder.SetFile(feed.CursorFile, cursor)
 	s.update(t)
-	s.runs.finish("books/faraday.pdf", true)
-	s.store.WriteFile(feed.CursorFile, cursor)
+	s.runs.finish(faraday, true)
+	s.space.Folder.SetFile(feed.CursorFile, cursor)
 	s.update(t)
 
-	s.checkStartedPaths(t, "books/ohm.pdf", "books/faraday.pdf")
+	s.checkStartedPaths(t, ohm, faraday)
 }
 
 func TestAnUpdateThatFailedIsRetriedOnTheNextUpdate(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf")
+	s := newScene(t, ohm)
 	s.update(t)
-	s.vault.WriteFile("books/faraday.pdf", "the bytes of Faraday")
-	s.store.Refuse(feed.CursorFile, errors.New("disk full"))
+	s.addChange(host.EventFileAdded, 2, faraday)
+	s.space.Folder.SetError("Write "+feed.CursorFile, errDisk)
 
-	if err := s.follower.Execute(t.Context(), "Physics"); err == nil {
-		t.Fatal("an update whose cursor was not written succeeded")
+	if err := s.follower.Execute(t.Context(), "Physics"); !errors.Is(err, errDisk) {
+		t.Fatalf("an update whose cursor was not written returned %v, want %v", err, errDisk)
 	}
-	s.store.Refuse(feed.CursorFile, nil)
+	s.space.Folder.SetError("Write "+feed.CursorFile, nil)
 	s.update(t)
 	s.update(t)
 
-	s.checkStartedPaths(t, "books/ohm.pdf", "books/faraday.pdf")
+	s.checkStartedPaths(t, ohm, faraday)
 }
 
 func TestAResetStartsOnlyTheScansWithoutText(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf", "books/faraday.pdf")
-	s.restart(newRuns("books/ohm.pdf"))
+	s := newScene(t, ohm, faraday)
+	s.restart(newRuns(ohm))
 	s.update(t)
-	s.checkStartedPaths(t, "books/faraday.pdf")
-	s.runs.finish("books/faraday.pdf", true)
+	s.checkStartedPaths(t, faraday)
+	s.runs.finish(faraday, true)
 
-	s.vault.ResetFeed()
+	s.resetFeed(ohm, faraday)
 	s.update(t)
 
-	s.checkStartedPaths(t, "books/faraday.pdf")
+	s.checkStartedPaths(t, faraday)
+}
+
+func TestAResetBetweenTwoPagesOfTheScansFailsTheUpdateAndTheNextOneStartsThemAll(t *testing.T) {
+	s := newScene(t, ohm)
+	s.update(t)
+	cursor, pending := s.space.Folder.GetFile(feed.CursorFile), s.space.Folder.GetFile(feed.PendingFile)
+	s.resetFeed(ohm)
+	s.space.Feed.SetPage(getCursor(0), host.FileChangePage{Changes: listAddedFiles([]string{ohm, faraday}), Next: getCursor(2), HasMore: true})
+	s.space.Feed.SetPage(getCursor(2), host.FileChangePage{Next: getCursor(s.seq), IsReset: true})
+
+	if err := s.follower.Execute(t.Context(), "Physics"); !errors.Is(err, changes.ErrReset) {
+		t.Errorf("the update answered %v, want %v", err, changes.ErrReset)
+	}
+	s.checkStartedPaths(t, ohm)
+	if got := s.space.Folder.GetFile(feed.CursorFile); got != cursor {
+		t.Errorf("the cursor moved from %s to %s", cursor, got)
+	}
+	if got := s.space.Folder.GetFile(feed.PendingFile); got != pending {
+		t.Errorf("the pending file holds %s, want it unchanged with %s", got, pending)
+	}
+
+	s.space.Feed.SetPage(getCursor(2), host.FileChangePage{
+		Changes: []host.FileChange{{SourceID: 3, Path: board, Event: host.EventFileAdded, Seq: 3}}, Next: getCursor(s.seq),
+	})
+	s.update(t)
+
+	s.checkStartedPaths(t, ohm, faraday, board)
 }
 
 func TestARestartReadsOnlyTheChangesAfterTheCursor(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf")
+	s := newScene(t, ohm)
 	s.update(t)
-	s.runs.finish("books/ohm.pdf", true)
+	s.runs.finish(ohm, true)
+	s.update(t)
+	end := s.seq
+	before := len(s.space.Feed.ListQueries())
+
+	s.restart(newRuns(ohm))
+	s.addChange(host.EventFileAdded, 2, faraday)
 	s.update(t)
 
-	s.restart(newRuns("books/ohm.pdf"))
-	s.vault.WriteFile("books/faraday.pdf", "the bytes of Faraday")
-	s.feed.take()
-	s.update(t)
-
-	s.checkStartedPaths(t, "books/faraday.pdf")
-	if read := s.feed.take(); !slices.Equal(read, []string{"books/faraday.pdf file.added"}) {
-		t.Errorf("read %v, want the new scan alone", read)
+	s.checkStartedPaths(t, faraday)
+	if queries := s.space.Feed.ListQueries()[before:]; len(queries) != 1 || queries[0].Since != getCursor(end) {
+		t.Errorf("the feed was read with %+v, want one read after the cursor %+v", queries, getCursor(end))
 	}
 }
 
 func TestARestartStartsAgainARecognitionThatDidNotEnd(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf")
+	s := newScene(t, ohm)
 	s.update(t)
 
 	s.restart(newRuns())
 	s.update(t)
 
-	s.checkStartedPaths(t, "books/ohm.pdf")
+	s.checkStartedPaths(t, ohm)
 }
 
 func TestARecognitionThatEndedWithoutTextIsNotStartedAgain(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf")
+	s := newScene(t, ohm)
 	s.update(t)
-	s.runs.finish("books/ohm.pdf", false)
+	s.runs.finish(ohm, false)
 
 	s.update(t)
-	s.vault.WriteFile("photos/board.png", "a photo of the board")
-	s.update(t)
-
-	s.checkStartedPaths(t, "books/ohm.pdf", "photos/board.png")
-}
-
-func (s *scene) writeProgressRecord(t *testing.T, rec *progress.Record) string {
-	t.Helper()
-	raw, err := (progressjson.Codec{}).EncodeRecord(rec)
-	if err != nil {
-		t.Fatal(err)
-	}
-	name := progress.GetRecordName(rec.Path)
-	s.store.WriteFile(name, raw)
-	return name
-}
-
-func (s *scene) hasStoreFile(t *testing.T, name string) bool {
-	t.Helper()
-	_, err := s.store.Read(t.Context(), name)
-	if errors.Is(err, host.ErrNotExist) {
-		return false
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	return true
-}
-
-func TestARemovedScanDeletesItsProgressRecordAndCancelsARunningRecognition(t *testing.T) {
-	s := newScene(t, "books/failed.pdf", "books/partway.pdf", "books/kept.pdf")
-	s.update(t)
-	s.runs.finish("books/failed.pdf", false)
-
-	failedRecord := s.writeProgressRecord(t, &progress.Record{
-		Path: "books/failed.pdf", InputHash: "h1", Failure: "corrupt pdf",
-	})
-	partwayRecord := s.writeProgressRecord(t, &progress.Record{
-		Path: "books/partway.pdf", InputHash: "h2", PageCount: 16,
-		Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
-	})
-	keptRecord := s.writeProgressRecord(t, &progress.Record{
-		Path: "books/kept.pdf", InputHash: "h3", PageCount: 16,
-		Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
-	})
-
-	s.vault.Remove("books/failed.pdf")
-	s.vault.Remove("books/partway.pdf")
+	s.addChange(host.EventFileAdded, 2, board)
 	s.update(t)
 
-	if s.hasStoreFile(t, failedRecord) {
-		t.Error("progress record of failed deleted scan remained in store")
-	}
-	if s.hasStoreFile(t, partwayRecord) {
-		t.Error("progress record of partway deleted scan remained in store")
-	}
-	if !s.hasStoreFile(t, keptRecord) {
-		t.Error("progress record of scan still in vault was deleted")
-	}
-	if got := s.runs.getCanceledPaths(); !slices.Equal(got, []string{"books/failed.pdf", "books/partway.pdf"}) {
-		t.Errorf("canceled = %v, want [books/failed.pdf books/partway.pdf]", got)
-	}
-}
-
-func TestOrphanedProgressRecordsAreSweptOnStartAndOnReset(t *testing.T) {
-	s := newScene(t, "books/kept.pdf")
-	orphanFailed := s.writeProgressRecord(t, &progress.Record{
-		Path: "books/gone-failed.pdf", InputHash: "h1", Failure: "corrupt pdf",
-	})
-	orphanPartway := s.writeProgressRecord(t, &progress.Record{
-		Path: "books/gone-partway.pdf", InputHash: "h2", PageCount: 12,
-		Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
-	})
-	keptRecord := s.writeProgressRecord(t, &progress.Record{
-		Path: "books/kept.pdf", InputHash: "h3", PageCount: 12,
-		Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
-	})
-	malformedRecord := "deadbeef.progress.json"
-	s.store.WriteFile(malformedRecord, []byte("not json"))
-
-	// First Execute sweeps orphaned progress records.
-	s.update(t)
-
-	if s.hasStoreFile(t, orphanFailed) {
-		t.Error("orphaned failed progress record remained after first Execute")
-	}
-	if s.hasStoreFile(t, orphanPartway) {
-		t.Error("orphaned partway progress record remained after first Execute")
-	}
-	if !s.hasStoreFile(t, keptRecord) {
-		t.Error("progress record of file still in vault was deleted on first Execute")
-	}
-	if !s.hasStoreFile(t, malformedRecord) {
-		t.Error("malformed progress record was deleted")
-	}
-
-	// A new orphan left behind before a restart (with an existing cursor) is swept on the first Execute.
-	orphanBeforeRestart := s.writeProgressRecord(t, &progress.Record{
-		Path: "books/gone-while-stopped.pdf", InputHash: "h5", Failure: "read error",
-	})
-	s.restart(newRuns())
-	s.update(t)
-
-	if s.hasStoreFile(t, orphanBeforeRestart) {
-		t.Error("orphaned progress record remained after restart with existing cursor")
-	}
-	if !s.hasStoreFile(t, keptRecord) {
-		t.Error("progress record of file still in vault was deleted after restart")
-	}
-
-	// A new orphan left behind before a feed reset is swept on reset.
-	orphanAfterReset := s.writeProgressRecord(t, &progress.Record{
-		Path: "books/gone-later.pdf", InputHash: "h4", Failure: "read error",
-	})
-	s.vault.ResetFeed()
-	s.update(t)
-
-	if s.hasStoreFile(t, orphanAfterReset) {
-		t.Error("orphaned progress record remained after feed reset")
-	}
-	if !s.hasStoreFile(t, keptRecord) {
-		t.Error("progress record of file still in vault was deleted on feed reset")
-	}
-}
-
-func TestAMovedScanDeletesTheProgressRecordOfItsOldPath(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf")
-	s.update(t)
-	oldRecord := s.writeProgressRecord(t, &progress.Record{
-		Path: "books/ohm.pdf", InputHash: "h1", PageCount: 16,
-		Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
-	})
-
-	if _, err := s.vault.MoveNotes(t.Context(), []string{"books/ohm.pdf"}, "physics"); err != nil {
-		t.Fatal(err)
-	}
-	s.update(t)
-
-	if s.hasStoreFile(t, oldRecord) {
-		t.Error("progress record of moved scan's old path remained in store")
-	}
+	s.checkStartedPaths(t, ohm, board)
 }
 
 func (s *scene) endRun(t *testing.T, path string) {
@@ -459,25 +391,221 @@ func (s *scene) endRun(t *testing.T, path string) {
 }
 
 func TestAScanChangedDuringItsRunIsStartedOnceMoreWhenTheRunsFail(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf")
+	s := newScene(t, ohm)
 	s.update(t)
-	s.vault.WriteFile("books/ohm.pdf", "the second edition")
-	s.update(t)
-
-	s.endRun(t, "books/ohm.pdf")
-	s.checkStartedPaths(t, "books/ohm.pdf", "books/ohm.pdf")
-	s.endRun(t, "books/ohm.pdf")
+	s.addChange(host.EventFileChanged, 1, ohm)
 	s.update(t)
 
-	s.checkStartedPaths(t, "books/ohm.pdf", "books/ohm.pdf")
+	s.endRun(t, ohm)
+	s.checkStartedPaths(t, ohm, ohm)
+	s.endRun(t, ohm)
+	s.update(t)
+
+	s.checkStartedPaths(t, ohm, ohm)
 }
 
 func TestTheEndOfTheRunOfAnUnchangedScanStartsNothing(t *testing.T) {
-	s := newScene(t, "books/ohm.pdf")
+	s := newScene(t, ohm)
 	s.update(t)
-	s.vault.WriteFile("books/faraday.pdf", "the bytes of Faraday")
+	s.addChange(host.EventFileAdded, 2, faraday)
 
-	s.endRun(t, "books/ohm.pdf")
+	s.endRun(t, ohm)
 
-	s.checkStartedPaths(t, "books/ohm.pdf")
+	s.checkStartedPaths(t, ohm)
+}
+
+func TestAnUpdateReturnsTheErrorOfTheFolder(t *testing.T) {
+	for _, call := range []string{"Read " + feed.PendingFile, "Write " + feed.CursorFile, "Write " + feed.PendingFile, "List"} {
+		t.Run(call, func(t *testing.T) {
+			s := newScene(t, ohm)
+			s.space.Folder.SetError(call, errDisk)
+
+			if err := s.follower.Execute(t.Context(), "Physics"); !errors.Is(err, errDisk) {
+				t.Errorf("Execute = %v, want %v", err, errDisk)
+			}
+			s.checkStartedPaths(t)
+		})
+	}
+}
+
+// scriptedFeed returns the pages and the errors it is given in the order of the reads.
+type scriptedFeed struct {
+	*testsupport.Vault
+	calls int
+	pages []host.FileChangePage
+	errs  []error
+}
+
+func (f *scriptedFeed) ListFileChanges(ctx context.Context, _ host.FileChangeQuery) (host.FileChangePage, error) {
+	if err := ctx.Err(); err != nil {
+		return host.FileChangePage{}, err
+	}
+	i := f.calls
+	f.calls++
+	return f.pages[i], f.errs[i]
+}
+
+func TestAnUpdateReturnsTheErrorOfTheFeed(t *testing.T) {
+	errFeed := errors.New("the feed cannot be read")
+	reset := host.FileChangePage{Next: getCursor(100), IsReset: true}
+	for _, tc := range []struct {
+		name string
+		feed *scriptedFeed
+	}{
+		{"the end of the feed", &scriptedFeed{pages: []host.FileChangePage{reset, {}}, errs: []error{nil, errFeed}}},
+		{"the first page of the files", &scriptedFeed{pages: []host.FileChangePage{reset, reset, {}}, errs: []error{nil, nil, errFeed}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			space := testsupport.NewSpace("Physics")
+			tc.feed.Vault = space.Vault
+			follower := newFollower(space, tc.feed, newRuns(), func(string, error) {})
+
+			if err := follower.Execute(t.Context(), "Physics"); !errors.Is(err, errFeed) {
+				t.Errorf("Execute = %v, want %v", err, errFeed)
+			}
+		})
+	}
+}
+
+func TestAnUpdateReturnsTheErrorOfAskingForARun(t *testing.T) {
+	s := newScene(t, ohm)
+	s.update(t)
+	errRun := errors.New("the runs cannot be read")
+	s.runs.runningErr = errRun
+
+	if err := s.follower.Execute(t.Context(), "Physics"); !errors.Is(err, errRun) {
+		t.Errorf("Execute = %v, want %v", err, errRun)
+	}
+}
+
+func (s *scene) setRecord(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := progressjson.Codec{}.EncodeRecord(&progress.Record{Path: path, InputHash: "h1", PageCount: 16, Pages: [][]progress.Part{{{Text: "page 1\n\n"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := progress.GetRecordName(path)
+	s.space.Folder.SetFile(name, string(raw))
+	return name
+}
+
+func (s *scene) checkRecords(t *testing.T, want ...string) {
+	t.Helper()
+	got := slices.DeleteFunc(s.space.Folder.ListNames(), func(name string) bool { return !progress.IsRecordName(name) })
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("the folder holds the records %v, want %v", got, want)
+	}
+}
+
+func TestARemovedScanLosesItsRecordAndItsRun(t *testing.T) {
+	s := newScene(t, ohm, faraday)
+	s.update(t)
+	s.setRecord(t, ohm)
+	kept := s.setRecord(t, faraday)
+
+	s.space.Vault.RemoveFile(ohm)
+	s.addChange(host.EventFileRemoved, 1, ohm)
+	s.update(t)
+
+	s.checkRecords(t, kept)
+	if !slices.Equal(s.runs.canceled, []string{ohm}) {
+		t.Errorf("the runs canceled are %v, want that of %s", s.runs.canceled, ohm)
+	}
+}
+
+func TestAMovedScanLosesTheRecordOfItsOldPath(t *testing.T) {
+	s := newScene(t, ohm)
+	s.update(t)
+	s.setRecord(t, ohm)
+
+	s.space.Vault.RemoveFile(ohm)
+	s.space.Vault.SetFile("physics/ohm.pdf", "the bytes of ohm")
+	s.addChange(host.EventFileMoved, 1, "physics/ohm.pdf")
+	s.update(t)
+
+	s.checkRecords(t)
+	if !slices.Equal(s.runs.canceled, []string{ohm}) {
+		t.Errorf("the runs canceled are %v, want that of %s", s.runs.canceled, ohm)
+	}
+	s.checkStartedPaths(t, ohm, "physics/ohm.pdf")
+}
+
+func TestTheRecordsOfRemovedScansAreDeletedAtAStartAndAtAReset(t *testing.T) {
+	s := newScene(t, ohm)
+	kept := s.setRecord(t, ohm)
+	const malformed = "deadbeef.progress.json"
+	s.space.Folder.SetFile(malformed, "not json")
+	s.setRecord(t, "books/gone.pdf")
+	s.update(t)
+	s.checkRecords(t, malformed, kept)
+
+	left := s.setRecord(t, "books/gone-later.pdf")
+	s.update(t)
+	s.checkRecords(t, malformed, kept, left)
+
+	s.restart(newRuns())
+	s.update(t)
+	s.checkRecords(t, malformed, kept)
+
+	s.setRecord(t, "books/gone-later.pdf")
+	s.resetFeed(ohm)
+	s.update(t)
+	s.checkRecords(t, malformed, kept)
+}
+
+func TestARecordWithTheNameOfAnotherScanIsNotDeleted(t *testing.T) {
+	s := newScene(t, ohm)
+	gone := s.setRecord(t, "books/gone.pdf")
+	misnamed := progress.GetRecordName("books/other.pdf")
+	s.space.Folder.SetFile(misnamed, s.space.Folder.GetFile(gone))
+
+	s.update(t)
+
+	s.checkRecords(t, misnamed)
+}
+
+func TestAnUpdateReturnsTheErrorOfARecord(t *testing.T) {
+	gone := progress.GetRecordName("books/gone.pdf")
+	for _, call := range []string{"Read " + gone, "Delete " + gone} {
+		t.Run(call, func(t *testing.T) {
+			s := newScene(t, ohm)
+			s.setRecord(t, "books/gone.pdf")
+			s.space.Folder.SetError(call, errDisk)
+
+			if err := s.follower.Execute(t.Context(), "Physics"); !errors.Is(err, errDisk) {
+				t.Errorf("Execute = %v, want %v", err, errDisk)
+			}
+			s.space.Folder.SetError(call, nil)
+			s.update(t)
+			s.checkRecords(t)
+		})
+	}
+}
+
+func TestARemovedScanWhoseRecordCannotBeDeletedFailsTheUpdate(t *testing.T) {
+	s := newScene(t, ohm)
+	s.update(t)
+	s.setRecord(t, ohm)
+	s.space.Vault.RemoveFile(ohm)
+	s.addChange(host.EventFileRemoved, 1, ohm)
+	s.space.Folder.SetError("Delete", errDisk)
+
+	if err := s.follower.Execute(t.Context(), "Physics"); !errors.Is(err, errDisk) {
+		t.Errorf("Execute = %v, want %v", err, errDisk)
+	}
+	s.space.Folder.SetError("Delete", nil)
+	s.update(t)
+
+	s.checkRecords(t)
+}
+
+func TestARecordWhoseScanCannotBeLookedUpIsNotDeleted(t *testing.T) {
+	s := newScene(t)
+	kept := s.setRecord(t, "books/gone.pdf")
+	s.space.Vault.SetError("StatFile", errDisk)
+
+	s.update(t)
+
+	s.checkRecords(t, kept)
 }

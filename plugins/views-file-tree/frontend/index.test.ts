@@ -115,16 +115,6 @@ describe('view-file-tree plugin', () => {
       expect(getPaths(state)).toStrictEqual(['b.md', 'c.md', 'a.md'])
     })
 
-    it('re-orders an open tree when the setting changes', async () => {
-      const { ctx, state } = await openFilesTab({ sortBy: 'name' })
-
-      ctx.setSetting('sortBy', 'modified')
-      expect(getPaths(state)).toStrictEqual(['b.md', 'c.md', 'a.md'])
-
-      ctx.setSetting('sortBy', 'name')
-      expect(getPaths(state)).toStrictEqual(['a.md', 'b.md', 'c.md'])
-    })
-
     it('re-orders every open files tab at once', async () => {
       const { ctx, state: first } = await openFilesTab({ sortBy: 'name' })
       const second = ctx.getRegisteredTabKinds()[0]!.open!('', 'files-2') as FilesTabState

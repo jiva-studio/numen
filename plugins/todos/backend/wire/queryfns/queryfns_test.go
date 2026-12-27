@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchfunction/searchfunctiontest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport"
+	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport/vaulttest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/query"
 	getday "github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/queryfns"
@@ -52,10 +52,7 @@ func getNotes() map[string]string {
 
 func newClient(t *testing.T) *searchfunctiontest.Client {
 	t.Helper()
-	vault := hosttest.New("notes")
-	for path, content := range getNotes() {
-		vault.WriteFile(path, content)
-	}
+	vault := vaulttest.New(getNotes())
 	tasks := testsupport.NewTasks(vault, vault, vault)
 	if err := tasks.Scan(t.Context()); err != nil {
 		t.Fatal(err)
@@ -181,7 +178,7 @@ func TestInvalidArgumentsFailTheQueryWithAMessage(t *testing.T) {
 }
 
 func TestAnAnswerBeforeTheFirstScanCarriesAWarning(t *testing.T) {
-	vault := hosttest.New("notes")
+	vault := vaulttest.New(nil)
 	registry, err := queryfns.New(oneVault{tasks: testsupport.NewTasks(vault, vault, vault).Query}, getday.New(fixedClock{}))
 	if err != nil {
 		t.Fatal(err)

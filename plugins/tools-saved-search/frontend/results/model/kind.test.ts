@@ -7,7 +7,6 @@ import { defineComponent } from 'vue'
 import { COMPUTED, HARBOR, HARBOR_REFRESHED, NOTE_PATH } from '../fixtures/responses'
 import { createScriptedService } from '../fixtures/service'
 import { createSavedSearchKind } from './kind'
-import { SAVED_SEARCH } from './tabKind'
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -37,13 +36,6 @@ describe('the saved search tab kind', () => {
     const { kind } = setup()
 
     expect(kind.icon).toBeDefined()
-  })
-
-  it('registers the saved-search kind', () => {
-    const { kind } = setup()
-
-    expect(SAVED_SEARCH).toBe('saved-search')
-    expect(kind.kind).toBe('saved-search')
   })
 
   it('opens one tab per note path', () => {

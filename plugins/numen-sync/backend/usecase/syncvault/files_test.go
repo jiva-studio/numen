@@ -107,8 +107,10 @@ func TestSyncVault_AChangedFileChangesOnTheSecondComputerAndAFileOfTheSecondAppe
 func TestSyncVault_DoesNotSendAFileBackThatItPlacedItself(t *testing.T) {
 	p := newPair(t)
 	p.a.WriteNote(source, pdf, pdfText)
+	p.a.WriteNote(source, "Shopping list.md", "milk")
 	sync(t, p.a, source)
 	sync(t, p.b, target)
+	p.b.Vaults.With(target).Reindex()
 	reserved := p.countCalls(syncv1connect.BlobServiceReserveBlobsProcedure)
 	committed := p.countCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
 

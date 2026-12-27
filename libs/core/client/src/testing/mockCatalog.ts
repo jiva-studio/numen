@@ -1,17 +1,14 @@
 import { create } from '@bufbuild/protobuf'
 import {
   CatalogEntrySchema,
-  CatalogReportSchema,
   ManifestContributesSchema,
   ManifestTabKindSchema,
 } from '@numen/protocol'
-import { asFailure, asValue } from '@numen/result'
 import {
   CATALOG_STATE,
   type CatalogEntry,
   type CatalogIncompatibilityValue,
   type CatalogStateValue,
-  type PluginCatalog,
 } from '../catalog'
 
 /** What a catalog entry made for a test is given. */
@@ -69,45 +66,4 @@ export function createMockCatalogEntry(
     ...(options.provenance === undefined ? {} : { provenance: options.provenance }),
     contributes: createMockContributes(options),
   })
-}
-
-/** A PluginCatalog over a list of entries that a test changes through `setEntries`. */
-export interface MockPluginCatalog extends PluginCatalog {
-  setEntries(entries: readonly CatalogEntry[]): void
-  /** The kinds of tab lookups for, in order. */
-  getAskedKinds(): readonly string[]
-}
-
-export function createMockPluginCatalog(initial: readonly CatalogEntry[] = []): MockPluginCatalog {
-  let entries = initial
-  const lookups: string[] = []
-  return {
-    setEntries: (next) => {
-      entries = next
-    },
-    getAskedKinds: () => lookups,
-    list: () => Promise.resolve(asValue({ entries, revocations: [], sourceErrors: [] })),
-    get: (id) => {
-      const entry = entries.find((one) => one.id === id)
-      return Promise.resolve(
-        entry
-          ? asValue({ entry, sourceErrors: [] })
-          : asFailure({ error: 'notFound', message: 'not found', sourceErrors: [] }),
-      )
-    },
-    findByTabKind: (kind) => {
-      lookups.push(kind)
-      const entry = entries.find((one) =>
-        one.contributes?.tabKinds.some((tabKind) => tabKind.kind === kind),
-      )
-      return Promise.resolve(
-        entry
-          ? asValue({ entry, sourceErrors: [] })
-          : asFailure({ error: 'notFound', message: 'not found', sourceErrors: [] }),
-      )
-    },
-    getReadme: () => Promise.resolve(asValue('')),
-    listAudits: () => Promise.resolve(asValue([])),
-    getReport: () => Promise.resolve(asValue(create(CatalogReportSchema))),
-  }
 }

@@ -7,15 +7,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/service"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/wire/rpcwire"
 )
 
 const mountToken = "mount-token"
 
-func newMountedHandler(t *testing.T, notes map[string]string) http.Handler {
+func newMountedHandler(t *testing.T, notes vaulttest.Notes) http.Handler {
 	t.Helper()
 	env := vaulttest.New(t, notes)
 	backend := service.New(service.Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()})
@@ -38,7 +40,7 @@ func postMethod(t *testing.T, handler http.Handler, method, body, token string) 
 }
 
 func TestTheServiceAnswersAMethodAsJSON(t *testing.T) {
-	handler := newMountedHandler(t, map[string]string{"Animals.md": threeCards})
+	handler := newMountedHandler(t, vaulttest.Notes{"Animals.md": vaulttest.NewDeck(threeCards)})
 
 	recorded := postMethod(t, handler, "ReadDeck", `{"path":"Animals.md"}`, mountToken)
 
@@ -58,7 +60,7 @@ func TestTheServiceAnswersAMethodAsJSON(t *testing.T) {
 }
 
 func TestTheServiceAnswersACollectionAsAnArray(t *testing.T) {
-	handler := newMountedHandler(t, map[string]string{})
+	handler := newMountedHandler(t, nil)
 
 	recorded := postMethod(t, handler, "ListPresets", `{}`, mountToken)
 
@@ -67,8 +69,20 @@ func TestTheServiceAnswersACollectionAsAnArray(t *testing.T) {
 	}
 }
 
+func TestAServiceWithoutANameIsNotMounted(t *testing.T) {
+	env := vaulttest.New(t, nil)
+	backend := service.New(service.Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()})
+
+	_, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": mountToken}, func(s *server.Server) error {
+		return rpcwire.Mount(s.NewAPI(""), backend.Handlers())
+	})
+	if err == nil {
+		t.Error("the service is mounted under an empty name")
+	}
+}
+
 func TestTheServiceRejectsARequestWithoutTheHostToken(t *testing.T) {
-	handler := newMountedHandler(t, map[string]string{})
+	handler := newMountedHandler(t, nil)
 
 	if recorded := postMethod(t, handler, "ListPresets", `{}`, ""); recorded.Code == http.StatusOK {
 		t.Errorf("status %d without a token", recorded.Code)
@@ -76,7 +90,7 @@ func TestTheServiceRejectsARequestWithoutTheHostToken(t *testing.T) {
 }
 
 func TestTheServiceAnswersAFailureWithItsCode(t *testing.T) {
-	handler := newMountedHandler(t, map[string]string{})
+	handler := newMountedHandler(t, nil)
 
 	recorded := postMethod(t, handler, "StartSession", `{"vault":"nothing"}`, mountToken)
 

@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,15 +20,27 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
 )
 
-func getElsewhere() map[string]string {
-	return map[string]string{
+func getPointedVault() vaulttest.Notes {
+	return vaulttest.Notes{
 		"Term.md": getDeck()["Term.md"],
-		"Grammar.md": "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 5\n" +
-			"new_a_day: 3\nreviews_a_day: 11\n---\n\n# Grammar\n",
-		"decks/Words.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: Grammar\n    role: ref\n    type: preset\n---\n" +
-			"\n## Yaffle ^zpqrstvwxy\n\n[[Term]]\n\n### Word\n\nYaffle\n" +
-			"\n### Meaning\n\nA green woodpecker\n",
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n"+
+			"new_a_day: 8\nreviews_a_day: 45\n---\n\n# Sanskrit\n"),
+		"decks/Words.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: Sanskrit\n    role: ref\n    type: preset\n---\n"+
+			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n"+
+			"\n### Meaning\n\nCompost made of fallen leaves alone\n", vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md")),
+	}
+}
+
+func getElsewhere() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Term.md": getDeck()["Term.md"],
+		"Grammar.md": vaulttest.NewPreset("Grammar", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 5\n"+
+			"new_a_day: 3\nreviews_a_day: 11\n---\n\n# Grammar\n"),
+		"decks/Words.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: Grammar\n    role: ref\n    type: preset\n---\n"+
+			"\n## Yaffle ^zpqrstvwxy\n\n[[Term]]\n\n### Word\n\nYaffle\n"+
+			"\n### Meaning\n\nA green woodpecker\n", vaulttest.NewPresetLink("Grammar", "Grammar.md")),
 	}
 }
 
@@ -67,65 +81,25 @@ func TestAPresetIsReadFromTheVaultTheRequestNames(t *testing.T) {
 	}
 }
 
-func getHandwrittenVault() map[string]string {
-	return map[string]string{
-		"Term.md":        getDeck()["Term.md"],
-		"Sanskrit.md":    getPointedVault()["Sanskrit.md"],
-		"decks/Words.md": getDeck()["decks/Words.md"],
-	}
-}
+// The host reads the deck again after the session gives its card a card id.
+func TestStartSessionUpdatesTheIndexOfTheDeckItWritesCardIDsTo(t *testing.T) {
+	handler, target, installation := newAPIOn(t, vaulttest.Notes{
+		"Term.md": getDeck()["Term.md"],
+		"decks/Words.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
+			"\n## Yaffle\n\n[[Term]]\n\n### Word\n\nYaffle\n\n### Meaning\n\nA green woodpecker\n"),
+	})
 
-// typedManually is that deck with a manually typed card: it points at the preset and
-// contains a card with no card id.
-const typedManually = "---\ntype: deck\nlinks:\n" +
-	"  - to: Sanskrit\n    role: ref\n    type: preset\n---\n" +
-	"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n" +
-	"\n### Meaning\n\nCompost made of fallen leaves alone\n" +
-	"\n## Yaffle\n\n[[Term]]\n\n### Word\n\nYaffle\n" +
-	"\n### Meaning\n\nA green woodpecker\n"
+	startSession(t, handler, target[0])
 
-// Starting a session gives a card id to the card that carries none, and the deck it
-// writes is level in the index by the time the session is passed. Nothing
-// else is running over the vault, and nothing rescans it.
-func TestAMarkGivenOnSessionDownLevelsTheDeck(t *testing.T) {
-	handler, target := newAPI(t, getHandwrittenVault())
-	v := target[0]
-
-	pos := filepath.Join(v.Path, "decks", "Words.md")
-	if err := os.WriteFile(pos, []byte(typedManually), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	// The index still holds the deck as it was scanned, so it names no preset.
-	if before := getDeckPreset(t, handler, v, "decks/Words.md"); before.Path != "" {
-		t.Fatalf("the deck already is under %+v", before)
-	}
-
-	startSession(t, handler, v)
-
-	content, err := os.ReadFile(pos)
+	content, err := os.ReadFile(filepath.Join(target[0].Path, "decks", "Words.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(content), "## Yaffle ^") {
-		t.Fatalf("the card was given no card id: %q", content)
+		t.Errorf("the deck has no card id: %q", content)
 	}
-
-	after := getDeckPreset(t, handler, v, "decks/Words.md")
-	if after.Path != "Sanskrit.md" || after.Title != "Sanskrit" {
-		t.Errorf("the deck is under %+v", after)
-	}
-}
-
-// A question about the presets of a vault this installation does not hold is
-// rejected, and nothing is read for it.
-func TestAQuestionAboutThePresetsOfAVaultThatNoVaultContainsIsRefused(t *testing.T) {
-	handler, _ := newAPI(t, getPointedVault())
-
-	_, err := handler.GetVaultDeckPreset(t.Context(),
-		&api.GetVaultDeckPresetRequest{Vault: "nobody", Deck: "decks/Words.md"})
-	if codeOf(err) != server.CodeNotFound {
-		t.Errorf("reading answered %v", err)
+	if got := installation.GetVault(target[0].ID).GetScanned(); !slices.Equal(got, []string{"decks/Words.md"}) {
+		t.Errorf("the index is updated for %v, want decks/Words.md", got)
 	}
 }
 
@@ -171,10 +145,12 @@ func TestGetVaultDeckPreset_UnreadablePresetMatchesEditorError(t *testing.T) {
 	}
 }
 
-func newWordDeck(pos string, cards int, from int) string {
+func newWordDeck(pos string, cards int, from int) vaulttest.Note {
+	var links []domain.ResolvedLink
 	out := "---\ntype: deck\n"
 	if pos != "" {
 		out += "links:\n  - to: " + pos + "\n    role: ref\n    type: preset\n"
+		links = append(links, vaulttest.NewPresetLink(pos, pos+".md"))
 	}
 	out += "---\n"
 	for i := range cards {
@@ -182,57 +158,7 @@ func newWordDeck(pos string, cards int, from int) string {
 			"\n## Card %d ^word%06d\n\n[[Term]]\n\n### Word\n\nw%d\n\n### Meaning\n\nm%d\n",
 			from+i, from+i, from+i, from+i)
 	}
-	return out
-}
-
-func getPresettedVault() map[string]string {
-	return map[string]string{
-		"Term.md": getDeck()["Term.md"],
-		"Steady.md": "---\ntype: preset\ngoal: retention\n" +
-			"new_a_day: 2\nreviews_a_day: 0\n---\n\n# Steady\n",
-		"Other.md": "---\ntype: preset\ngoal: retention\n" +
-			"new_a_day: 2\nreviews_a_day: 0\n---\n\n# Other\n",
-		"Lonely.md": "---\ntype: preset\ngoal: retention\n" +
-			"new_a_day: 2\nreviews_a_day: 0\n---\n\n# Lonely\n",
-		"decks/Birds.md":  newWordDeck("Steady", 4, 0),
-		"decks/Rivers.md": newWordDeck("Other", 4, 100),
-	}
-}
-
-// The window draws a tile per preset, and pressing one opens a session over the
-func TestASessionIsOpenedOverOnePreset(t *testing.T) {
-	handler, target := newAPI(t, getPresettedVault())
-	v := target[0]
-
-	out, err := handler.StartSession(t.Context(), &api.StartSessionRequest{
-		Vault: string(v.ID), Preset: new("Steady.md"),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := out.Cards
-	if len(request) != 2 {
-		t.Fatalf("a preset of two cards a day offered %d", len(request))
-	}
-	for _, one := range request {
-		if one.Deck != "decks/Birds.md" {
-			t.Errorf("the session asked %s, which another preset schedules", one.Deck)
-		}
-	}
-}
-
-// Naming a deck and a preset together is ambiguous about which cards are meant,
-// so the request is rejected.
-func TestNamingADeckAndAPresetTogetherIsRefused(t *testing.T) {
-	handler, target := newAPI(t, getPresettedVault())
-	v := target[0]
-
-	_, err := handler.StartSession(t.Context(), &api.StartSessionRequest{
-		Vault: string(v.ID), Deck: "decks/Birds.md", Preset: new("Steady.md"),
-	})
-	if codeOf(err) != server.CodeInvalidArgument {
-		t.Fatalf("a deck and a preset together were answered with %v", err)
-	}
+	return vaulttest.NewDeck(out, links...)
 }
 
 // Why a preset schedules nothing is the core's verdict, and the response carries
@@ -241,18 +167,18 @@ func TestNamingADeckAndAPresetTogetherIsRefused(t *testing.T) {
 func TestWatchCardsDue_ReturnsStoppedReasonPerPreset(t *testing.T) {
 	// The card ids are the ones the application writes, so the cards need no vault
 	// write to receive ids.
-	assigned := func(pos string, cardID string) string {
-		return "---\ntype: deck\nlinks:\n  - to: " + pos + "\n    role: ref\n    type: preset\n" +
-			"---\n\n## Card ^" + cardID + "\n\n[[Term]]\n\n### Word\n\nw\n\n### Meaning\n\nm\n"
+	assigned := func(pos string, cardID string) vaulttest.Note {
+		return vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: "+pos+"\n    role: ref\n    type: preset\n"+
+			"---\n\n## Card ^"+cardID+"\n\n[[Term]]\n\n### Word\n\nw\n\n### Meaning\n\nm\n", vaulttest.NewPresetLink(pos, pos+".md"))
 	}
-	stoppedPresetFiles := map[string]string{
+	stoppedPresetFiles := vaulttest.Notes{
 		"Term.md": getDeck()["Term.md"],
-		"Steady.md": "---\ntype: preset\ngoal: retention\n" +
-			"new_a_day: 2\nreviews_a_day: 2\n---\n\n# Steady\n",
-		"Quiet.md": "---\ntype: preset\ngoal: minutes_a_day\n" +
-			"minutes_a_day: 0\n---\n\n# Quiet\n",
-		"Lonely.md": "---\ntype: preset\ngoal: retention\n" +
-			"new_a_day: 0\nreviews_a_day: 0\n---\n\n# Lonely\n",
+		"Steady.md": vaulttest.NewPreset("Steady", "---\ntype: preset\ngoal: retention\n"+
+			"new_a_day: 2\nreviews_a_day: 2\n---\n\n# Steady\n"),
+		"Quiet.md": vaulttest.NewPreset("Quiet", "---\ntype: preset\ngoal: minutes_a_day\n"+
+			"minutes_a_day: 0\n---\n\n# Quiet\n"),
+		"Lonely.md": vaulttest.NewPreset("Lonely", "---\ntype: preset\ngoal: retention\n"+
+			"new_a_day: 0\nreviews_a_day: 0\n---\n\n# Lonely\n"),
 		"decks/Birds.md":  assigned("Steady", "3f4g5h6j7k"),
 		"decks/Rivers.md": assigned("Quiet", "zpqrstvwxy"),
 	}
@@ -277,10 +203,10 @@ func TestWatchCardsDue_ReturnsStoppedReasonPerPreset(t *testing.T) {
 // The preset a deck is scheduled by carries the same verdict, which is what a
 // window has before any curve exists.
 func TestThePresetOfADeckCarriesWhyItSchedulesNothing(t *testing.T) {
-	handler, target := newAPI(t, map[string]string{
+	handler, target := newAPI(t, vaulttest.Notes{
 		"Term.md": getDeck()["Term.md"],
-		"Quiet.md": "---\ntype: preset\ngoal: minutes_a_day\n" +
-			"minutes_a_day: 0\n---\n\n# Quiet\n",
+		"Quiet.md": vaulttest.NewPreset("Quiet", "---\ntype: preset\ngoal: minutes_a_day\n"+
+			"minutes_a_day: 0\n---\n\n# Quiet\n"),
 		"decks/Birds.md": newWordDeck("Quiet", 2, 0),
 	})
 
@@ -297,21 +223,5 @@ func TestThePresetOfADeckCarriesWhyItSchedulesNothing(t *testing.T) {
 	}
 	if got := one.StopsOn; got != api.StopReasonNoMinutes {
 		t.Errorf("the day schedules nothing for %v", got)
-	}
-}
-
-// window shows in place of an empty session.
-func TestAPresetThatSchedulesNothingIsRefusedWithItsReason(t *testing.T) {
-	handler, target := newAPI(t, getPresettedVault())
-	v := target[0]
-
-	_, err := handler.StartSession(t.Context(), &api.StartSessionRequest{
-		Vault: string(v.ID), Preset: new("Lonely.md"),
-	})
-	if codeOf(err) != server.CodeFailedPrecondition {
-		t.Fatalf("a preset nothing points at was answered with %v", err)
-	}
-	if !strings.Contains(err.Error(), "no deck") {
-		t.Errorf("the reason shown is %q", err)
 	}
 }

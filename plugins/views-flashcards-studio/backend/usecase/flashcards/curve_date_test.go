@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
@@ -226,8 +227,8 @@ func TestACurveDrawsWhatIsLeftOfTheDay(t *testing.T) {
 	t.Parallel()
 	s := openVault(t, newStudiedNotes(30))
 	// The session and curve are evaluated for one day.
-	write(t, s, "Sanskrit.md", "---\ntype: preset\ngoal: minutes_a_day\n"+
-		"minutes_a_day: 3\nnew_a_day: 0\nreviews_a_day: 0\n---\n\n# Sanskrit\n")
+	write(t, s, "Sanskrit.md", vaulttest.NewPreset("Sanskrit", "---\ntype: preset\ngoal: minutes_a_day\n"+
+		"minutes_a_day: 3\nnew_a_day: 0\nreviews_a_day: 0\n---\n\n# Sanskrit\n"))
 	// Every review card is due today, at six seconds per answer.
 	before := s.run(t, getNoon().AddDate(0, 0, -30))
 	for i := range 30 {

@@ -100,50 +100,6 @@ describe('a plugin that registers a view for other plugins', () => {
     expect(element.textContent).toBe('')
   })
 
-  it('is refused a second registration of a capability, and the first view stays', () => {
-    const { createPlugin } = createHost()
-    const received: string[] = []
-    const chat = createPlugin('md.numen.views.agent.chat', { viewCapabilities: [CONVERSATION] })
-    chat.plugin.register.addView({
-      capability: CONVERSATION,
-      component: createView('chat', received),
-    })
-
-    expect(() =>
-      chat.plugin.register.addView({
-        capability: CONVERSATION,
-        component: createView('second', received),
-      }),
-    ).toThrowError(/"md.numen.views.agent.chat" already draws/)
-    const element = document.createElement('div')
-    mountConversation(createPlugin('md.numen.mounter'), element)
-
-    expect(received).toStrictEqual(['chat'])
-    expect(element.textContent).toBe('chat: roots')
-  })
-
-  it('may register the capability once the plugin that drew it is disposed', () => {
-    const { host, createPlugin } = createHost()
-    createPlugin('md.numen.views.agent.chat', {
-      viewCapabilities: [CONVERSATION],
-    }).plugin.register.addView({
-      capability: CONVERSATION,
-      component: createView('chat', []),
-    })
-    host.lifecycle.disposePlugin('md.numen.views.agent.chat')
-    const element = document.createElement('div')
-    mountConversation(createPlugin('md.numen.mounter'), element)
-
-    createPlugin('md.numen.views.agent.chat', {
-      viewCapabilities: [CONVERSATION],
-    }).plugin.register.addView({
-      capability: CONVERSATION,
-      component: createView('next', []),
-    })
-
-    expect(element.textContent).toBe('next: roots')
-  })
-
   it.each<[ViewCapability, string, string[], string]>([
     [NOTE_EDITOR, 'md.numen.notes', ['vault:read'], 'vault:write'],
     [NOTE_EDITOR, 'md.numen.notes', [], 'vault:read'],

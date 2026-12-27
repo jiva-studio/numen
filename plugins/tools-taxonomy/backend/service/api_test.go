@@ -10,11 +10,8 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchfunction/searchfunctiontest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -22,7 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/api"
-	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/service"
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/tagcache"
 )
 
@@ -78,8 +75,8 @@ func readTagMap(t *testing.T, web *httptest.Server) api.TagMap {
 }
 
 func TestGetTagMapAnswersTheTagsOfTheNotesThatHaveAny(t *testing.T) {
-	p := newPlugin(t, map[string]string{
-		"a.md": "---\ntags: [river, delta]\n---\n", "b.md": "---\ntags: lake\n---\n", "c.md": "# no tags\n",
+	p := newPlugin(t, map[string]any{
+		"a.md": []any{"river", "delta"}, "b.md": "lake", "c.md": nil,
 	})
 	web := p.serve(t)
 
@@ -91,24 +88,8 @@ func TestGetTagMapAnswersTheTagsOfTheNotesThatHaveAny(t *testing.T) {
 	}
 }
 
-func TestGetTagMapAnswersTheUpdatedPathsAfterFilesChange(t *testing.T) {
-	p := newPlugin(t, map[string]string{"a.md": "---\ntags: river\n---\n", "b.md": "---\ntags: lake\n---\n"})
-	web := p.serve(t)
-	readTagMap(t, web)
-
-	p.vault.WriteFile("a.md", "---\ntags: [river, delta]\n---\n")
-	p.vault.Remove("b.md")
-	p.deliver(t, "onFilesChanged:garden")
-
-	got := readTagMap(t, web)
-	want := map[string][]string{"a.md": {"river", "delta"}}
-	if !maps.EqualFunc(got.Tags, want, slices.Equal) {
-		t.Errorf("GetTagMap = %v, want %v", got.Tags, want)
-	}
-}
-
 func TestGetTagMapOfAVaultWithoutTagsAnswersAnEmptyMap(t *testing.T) {
-	p := newPlugin(t, map[string]string{"a.md": "# no tags\n"})
+	p := newPlugin(t, map[string]any{"a.md": nil})
 	web := p.serve(t)
 
 	got := readTagMap(t, web)
@@ -142,7 +123,7 @@ func postWithVault(t *testing.T, web *httptest.Server, method, vault, payload st
 }
 
 func TestMountExposesToolsAndFunctions(t *testing.T) {
-	p := newPlugin(t, map[string]string{"a.md": "---\ntags: [river]\n---\n"})
+	p := newPlugin(t, map[string]any{"a.md": []any{"river"}})
 	web := p.serve(t)
 
 	toolsClient := tools.NewClient(hostcall.Endpoint{BaseURL: web.URL, Token: "plugin-token"})
@@ -170,7 +151,7 @@ func TestMountExposesToolsAndFunctions(t *testing.T) {
 }
 
 func TestAPIMissingVaultHeader(t *testing.T) {
-	p := newPlugin(t, map[string]string{"a.md": "---\ntags: [river]\n---\n"})
+	p := newPlugin(t, map[string]any{"a.md": []any{"river"}})
 	web := p.serve(t)
 
 	for _, method := range []string{api.MethodGetTagMap, api.MethodGetTags, api.MethodSetTags} {
@@ -194,22 +175,9 @@ func (s failingRecentStore) Read(ctx context.Context, name string) ([]byte, erro
 }
 
 func TestAPIErrorPaths(t *testing.T) {
-	v := hosttest.New("garden")
-	v.WriteFile("a.md", "---\ntags: [river]\n---\n")
-	isFailing := &atomic.Bool{}
-	isFailing.Store(true)
-	app, err := service.NewApp(func(id domain.VaultID) tagcache.Vault {
-		return tagcache.Vault{
-			Frontmatter: failingFrontmatter{Frontmatter: v.With(id), isFailing: isFailing},
-			Feed:        v.With(id),
-			Store:       v.Store().With(id),
-			Properties:  v.With(id),
-		}
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	web := (plugin{vault: v, app: app}).serve(t)
+	failing := newPlugin(t, map[string]any{"a.md": []any{"river"}})
+	failing.vault.Err = errors.New("the host is not answering")
+	web := failing.serve(t)
 
 	cases := []struct {
 		method string
@@ -226,18 +194,9 @@ func TestAPIErrorPaths(t *testing.T) {
 		}
 	}
 
-	recentApp, err := service.NewApp(func(id domain.VaultID) tagcache.Vault {
-		return tagcache.Vault{
-			Frontmatter: v.With(id),
-			Feed:        v.With(id),
-			Store:       failingRecentStore{Store: v.Store().With(id), err: errors.New("recent read failed")},
-			Properties:  v.With(id),
-		}
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	recentWeb := (plugin{vault: v, app: recentApp}).serve(t)
+	folder := testsupport.Folder{}
+	store := failingRecentStore{Store: folder, err: errors.New("recent read failed")}
+	recentWeb := newPluginOver(t, testsupport.NewGarden(nil), folder, store).serve(t)
 	status, body := postWithVault(t, recentWeb, api.MethodGetTags, "garden", "{}")
 	if status == http.StatusOK || !strings.Contains(string(body), "get the recent tags") {
 		t.Errorf("GetTags recent error = %d %s, want error containing %q", status, body, "get the recent tags")

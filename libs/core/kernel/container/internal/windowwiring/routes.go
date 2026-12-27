@@ -122,8 +122,8 @@ func mountFile(w *Routes, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, pl
 	removeFile := note.NewRemoveFile(&placing.Remove)
 	changes := filewindow.NewChanges(&w.Session.Runtime, w.Session.Notices, &moveFile, &removeFile, &placing.EmptyTrash, w.Page.Writes.ReportIndex)
 	downloads := filewindow.NewDownloads(&w.Session.Runtime, file.NewFetchFile(files), file.NewDropDownload(files), file.NewGetDownloadProgress(files))
-	write := file.NewWriteFile(vaultDeps.Writers, writes.index).WithAdmission(w.Page.Writes.AdmitWrite)
-	texts := filewindow.NewTexts(&w.Session.Runtime, file.NewReadText(readers, vaultDeps.Writers), &write, w.Page.Writes.ReportIndex, writes.wake)
+	save := file.NewSaveText(file.NewReadFile(readers, vaultDeps.Writers), vaultDeps.Writers, writes.index, vaultDeps.Clock, w.Page.Writes.AdmitWrite)
+	texts := filewindow.NewTexts(&w.Session.Runtime, file.NewReadText(readers, vaultDeps.Writers), &save, w.Page.Writes.ReportIndex, writes.wake)
 	handler := filewindow.NewHandler(folders, changes, downloads, texts)
 	path, served := filewindow.NewRoute(handler, w.Page.Gate.CountQuestions())
 	w.Installation.Mount(editor.NewRoute(path, served))
@@ -193,11 +193,12 @@ func ShareEditorWindow(db *vaultwiring.Index, opened *Routes, showTab windowsess
 }
 
 func newPluginVaultList(
-	runtime *windowsession.Runtime, changes vaultwiring.VaultListUseCases, lookup vaultport.VaultLookup, readers vaultport.VaultReaders, open windowsession.OpenPluginVault,
+	state *editor.Session, changes vaultwiring.VaultListUseCases, ports registry.Ports, readers vaultport.VaultReaders, open windowsession.OpenPluginVault,
 ) pluginvault.ListAccess {
+	updates := windowsession.NewVaultUpdates(&state.Runtime, &state.Notices.ChangeEvents)
 	return pluginvault.NewListAccess(
-		vault.NewAddVault(changes.Add, readers), vault.NewRenameVault(lookup, changes.Rename, readers), changes.Remove, open,
-		registry.NewFolderCheck(readers), runtime.GetCurrentVault,
+		vault.NewAddPluginVault(changes.Add, updates), vault.NewRenameVault(ports.Lookup, changes.Rename, readers), changes.Remove, open,
+		registry.NewFolderCheck(readers), state.GetCurrentVault,
 	)
 }
 

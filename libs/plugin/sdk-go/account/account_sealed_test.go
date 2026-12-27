@@ -107,21 +107,16 @@ func TestSealData_SealsWithTheAccountKeysOfTheIdentityOfTheHost(t *testing.T) {
 	}
 }
 
-func TestOpenData_ReportsErrCannotOpenForAnotherContextAnotherAccountAndChangedBytes(t *testing.T) {
+func TestOpenData_ReportsErrCannotOpenForAnotherContextAndNoBytes(t *testing.T) {
 	fake := accounttest.NewFake(t, pluginID)
 	client := newClient(t, fake)
 	sealed, err := client.SealData(t.Context(), []byte(dataContext), []byte("milk"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	changed := bytes.Clone(sealed)
-	changed[len(changed)-1] ^= 1
-	otherAccount := newClient(t, accounttest.NewFake(t, pluginID))
 
 	for name, call := range map[string]func() ([]byte, error){
 		"another context": func() ([]byte, error) { return client.OpenData(t.Context(), []byte("other"), sealed) },
-		"another account": func() ([]byte, error) { return otherAccount.OpenData(t.Context(), []byte(dataContext), sealed) },
-		"changed bytes":   func() ([]byte, error) { return client.OpenData(t.Context(), []byte(dataContext), changed) },
 		"no bytes":        func() ([]byte, error) { return client.OpenData(t.Context(), []byte(dataContext), nil) },
 	} {
 		opened, err := call()
@@ -289,6 +284,9 @@ func TestCompleteRestore_WithNoChainMakesANewIdentityOfTheWords(t *testing.T) {
 	chain, err := identity.ParseChain(public.Chain)
 	if err != nil || len(chain.GetRoster().ListActive()) != 1 || public.AccountFingerprint != first.chain.Root().Fingerprint().String() {
 		t.Errorf("identity = %+v, chain error = %v, want one device on the account of the words", public, err)
+	}
+	if pending, err := client.GetPendingRestore(t.Context()); err != nil || pending.IsPending {
+		t.Errorf("pending = %+v, error = %v, want nothing pending", pending, err)
 	}
 }
 

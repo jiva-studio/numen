@@ -6,7 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
 
@@ -15,14 +17,14 @@ import (
 const term = "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n" +
 	"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n"
 
-func preset(front string) string {
+func preset(front string) vaulttest.Note {
 	if !strings.Contains(front, "goal:") {
 		front = "goal: retention\n" + front
 	}
-	return "---\ntype: preset\n" + front + "---\n\n# A preset\n"
+	return vaulttest.NewPreset("A preset", "---\ntype: preset\n"+front+"---\n\n# A preset\n")
 }
 
-func deckOf(pos string, cards int, from int) string {
+func deckOf(pos string, cards int, from int) vaulttest.Note {
 	var naming []string
 	if pos != "" {
 		naming = append(naming, pos)
@@ -30,12 +32,14 @@ func deckOf(pos string, cards int, from int) string {
 	return deckNaming(naming, cards, from)
 }
 
-func deckNaming(pos []string, cards int, from int) string {
+func deckNaming(pos []string, cards int, from int) vaulttest.Note {
+	links := make([]domain.ResolvedLink, 0, len(pos))
 	out := "---\ntype: deck\n"
 	if len(pos) > 0 {
 		out += "links:\n"
 		for _, one := range pos {
 			out += "  - to: " + one + "\n    role: ref\n    type: preset\n"
+			links = append(links, vaulttest.NewPresetLink(one, one+".md"))
 		}
 	}
 	out += "---\n"
@@ -45,7 +49,7 @@ func deckNaming(pos []string, cards int, from int) string {
 			"\n## Card %d ^%s\n\n[[Term]]\n\n### Word\n\nw%d\n\n### Meaning\n\nm%d\n",
 			from+i, id, from+i, from+i)
 	}
-	return out
+	return vaulttest.NewDeck(out, links...)
 }
 
 func (s vaulted) sessionAt(t *testing.T, day review.Day, now time.Time) flashcards.SessionResult {
@@ -84,8 +88,8 @@ func cardID(pos int) string { return fmt.Sprintf("card%06d", pos) }
 // two presets of the same day hold as many cards as their cards cost.
 func TestEachPresetIsCostedFromItsOwnAnswers(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Slow.md":        preset("goal: minutes_a_day\nnew_a_day: 10\nminutes_a_day: 1\n"),
 		"Quick.md":       preset("goal: minutes_a_day\nnew_a_day: 10\nminutes_a_day: 1\n"),
 		"decks/Slow.md":  deckOf("Slow", 20, 0),
@@ -118,8 +122,8 @@ func TestEachPresetIsCostedFromItsOwnAnswers(t *testing.T) {
 // hours of the morning belong to the previous review day.
 func TestALightDayIsReadOffTheReviewDay(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md": term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", term),
 		"Light.md": preset(
 			"new_a_day: 8\nreviews_a_day: 0\nminutes_a_day: 0\nload: {sat: 50}\n"),
 		"decks/Light.md": deckOf("Light", 20, 0),
@@ -146,8 +150,8 @@ func TestALightDayIsReadOffTheReviewDay(t *testing.T) {
 // stops when the next one opens.
 func TestAPresetPastTheDayItAimsAtSchedulesNothing(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md": term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", term),
 		"By.md": preset("goal: by_date\nby_date: 2026-09-05\n" +
 			"new_a_day: 5\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"decks/By.md": deckOf("By", 20, 0),
@@ -174,8 +178,8 @@ func TestAPresetPastTheDayItAimsAtSchedulesNothing(t *testing.T) {
 // answered since the day opened is off the day's budget.
 func TestASecondSessionConsumesUpWhereTheFirstLeftOff(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":       term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":       vaulttest.NewCardModel("Term", term),
 		"Five.md":       preset("new_a_day: 5\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"decks/Five.md": deckOf("Five", 20, 0),
 	})
@@ -201,8 +205,8 @@ func TestSession_CountsCardsOrShowsForRepeatedCard(t *testing.T) {
 		counts string
 		cards  int
 	}{{"cards", 2}, {"shows", 0}} {
-		s := openVault(t, map[string]string{
-			"Term.md": term,
+		s := openVault(t, vaulttest.Notes{
+			"Term.md": vaulttest.NewCardModel("Term", term),
 			"Two.md": preset("counts: " + one.counts +
 				"\nnew_a_day: 0\nreviews_a_day: 2\nminutes_a_day: 0\n"),
 			"decks/Two.md": deckOf("Two", 2, 0),
@@ -236,8 +240,8 @@ func TestACardTheDayHasChargedIsFreeInALaterSession(t *testing.T) {
 		counts string
 		cards  int
 	}{{"cards", 1}, {"shows", 0}} {
-		s := openVault(t, map[string]string{
-			"Term.md": term,
+		s := openVault(t, vaulttest.Notes{
+			"Term.md": vaulttest.NewCardModel("Term", term),
 			"One.md": preset("counts: " + one.counts +
 				"\nnew_a_day: 0\nreviews_a_day: 1\nminutes_a_day: 0\n"),
 			"decks/One.md": deckOf("One", 2, 0),
@@ -261,8 +265,8 @@ func TestACardTheDayHasChargedIsFreeInALaterSession(t *testing.T) {
 // steps to settle are the three the day holds, and no fourth is begun.
 func TestADaysCardsAreCountedInCardsAndNotShows(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Three.md":       preset("new_a_day: 3\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"decks/Three.md": deckOf("Three", 6, 0),
 	})
@@ -290,8 +294,8 @@ func TestADaysCardsAreCountedInCardsAndNotShows(t *testing.T) {
 // leaves the others where they were.
 func TestTwoPresetsInOneSessionKeepTheirOwnBudgets(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":       term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":       vaulttest.NewCardModel("Term", term),
 		"Few.md":        preset("new_a_day: 2\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"Many.md":       preset("new_a_day: 5\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"decks/Few.md":  deckOf("Few", 10, 0),
@@ -314,8 +318,8 @@ func TestTwoPresetsInOneSessionKeepTheirOwnBudgets(t *testing.T) {
 // is empty for the day. A deck scheduled by another preset is untouched.
 func TestAPresetOfNoCardsADaySchedulesNothing(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":          term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":          vaulttest.NewCardModel("Term", term),
 		"Paused.md":        preset("new_a_day: 0\nreviews_a_day: 0\n"),
 		"decks/Paused.md":  deckOf("Paused", 6, 0),
 		"decks/Running.md": deckOf("", 6, 100),
@@ -334,8 +338,8 @@ func TestAPresetOfNoCardsADaySchedulesNothing(t *testing.T) {
 // naming that day nothing carries all of them on it.
 func TestALightDaySplitsTheDaysCards(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md": term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", term),
 		"Light.md": preset(
 			"new_a_day: 8\nreviews_a_day: 0\nminutes_a_day: 0\nload: {sat: 50}\n"),
 		"Plain.md":       preset("new_a_day: 8\nreviews_a_day: 0\nminutes_a_day: 0\n"),
@@ -357,8 +361,8 @@ func TestALightDaySplitsTheDaysCards(t *testing.T) {
 // three answers at the twenty seconds a new card costs.
 func TestTheMinutesCloseTheDayBelowAGoalOfMinutes(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Short.md":       preset("goal: minutes_a_day\nnew_a_day: 10\nminutes_a_day: 1\n"),
 		"decks/Short.md": deckOf("Short", 10, 0),
 	})
@@ -399,8 +403,8 @@ func TestTheBudgetTheGoalDoesNotNameMovesNothing(t *testing.T) {
 		}, 4},
 	} {
 		for _, aside := range one.aside {
-			s := openVault(t, map[string]string{
-				"Term.md":     term,
+			s := openVault(t, vaulttest.Notes{
+				"Term.md":     vaulttest.NewCardModel("Term", term),
 				"On.md":       preset(one.goal + aside),
 				"decks/On.md": deckOf("On", 40, 0),
 			})
@@ -419,8 +423,8 @@ func TestTheBudgetTheGoalDoesNotNameMovesNothing(t *testing.T) {
 // preset get their own day.
 func TestAPresetSteeredByItsMinutesKeepsAskingOnNoReviews(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md": term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", term),
 		"Steady.md": preset("goal: minutes_a_day\nminutes_a_day: 34\n" +
 			"new_a_day: 12\nreviews_a_day: 0\n"),
 		"decks/Steady.md": deckOf("Steady", 20, 0),
@@ -452,8 +456,8 @@ func TestAPresetSteeredByItsMinutesKeepsAskingOnNoReviews(t *testing.T) {
 // left to begin it in. Neither the minutes nor the counts cut it short.
 func TestAGoalOfADatePacesTheDayOverTheDaysLeft(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md": term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", term),
 		// Ten days from the Saturday to the day it aims at, counting both, and
 		// a card is learned the day it is answered, so every one of them is a
 		// day a card can be begun on.
@@ -470,8 +474,8 @@ func TestAGoalOfADatePacesTheDayOverTheDaysLeft(t *testing.T) {
 // The due count is the count the session returns: the same numbers, deck by deck.
 func TestWhatIsDueIsWhatTheSessionAsks(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Few.md":         preset("new_a_day: 2\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"decks/Few.md":   deckOf("Few", 10, 0),
 		"decks/Loose.md": deckOf("", 10, 100),

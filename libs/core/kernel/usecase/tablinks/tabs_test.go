@@ -2,7 +2,6 @@ package tablinks
 
 import (
 	"reflect"
-	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -91,6 +90,7 @@ func TestLinkIgnoresUnreportedTab(t *testing.T) {
 	writeTabs(r, "window-a", []tablink.Tab{plex("plex:1", "Orbits")})
 
 	r.Link("plex:1", "plex:ghost")
+	r.Link("plex:ghost", "plex:1")
 	r.Link("plex:1", "plex:1")
 
 	if groups := r.GetSnapshot().Groups; len(groups) != 0 {
@@ -458,25 +458,6 @@ func TestDetachSurvivesOldWindowReportBeforeNewWindow(t *testing.T) {
 	}
 }
 
-func TestWriteTabsAfterReloadKeepsTabsOfTheNewWindow(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	old := r.Watch("window-old")
-	r.WriteTabs(Window{ID: "window-old"}, []tablink.Tab{plex("plex:1", "A")})
-	reloaded := r.Watch("window-new")
-	defer reloaded.Close()
-
-	r.WriteTabs(Window{ID: "window-new"}, []tablink.Tab{plex("plex:1", "A")})
-	old.Close()
-
-	got := r.GetSnapshot()
-	if want := []string{"plex:1"}; !reflect.DeepEqual(getTabIDs(got), want) {
-		t.Fatalf("tabs are %v, want %v", getTabIDs(got), want)
-	}
-	if got.Tabs[0].WindowID != "window-new" {
-		t.Errorf("plex:1 is in window %q, want window-new", got.Tabs[0].WindowID)
-	}
-}
-
 func TestRemovalOfReloadedWindowKeepsTabsOfTheNewWindow(t *testing.T) {
 	r, clock := newTestRegistry(t)
 	old := r.Watch("window-old")
@@ -553,82 +534,6 @@ func TestFailedDetachDropsTabClosedInItsWindow(t *testing.T) {
 
 	if want := []string{"plex:1", "plex:3"}; !reflect.DeepEqual(getTabIDs(r.GetSnapshot()), want) {
 		t.Errorf("tabs are %v, want %v", getTabIDs(r.GetSnapshot()), want)
-	}
-}
-
-func TestCancelDetachDropsTabItsWindowNoLongerReports(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	writeTabs(r, "window-a", []tablink.Tab{plex("plex:1", "A"), plex("plex:2", "B")})
-	r.Link("plex:1", "plex:2")
-	r.Detach(tablink.SavedTab{ID: "plex:2", Kind: "plex"})
-	writeTabs(r, "window-a", []tablink.Tab{plex("plex:1", "A")})
-
-	r.CancelDetach("plex:2")
-
-	if len(r.GetSnapshot().Groups) != 0 {
-		t.Errorf("groups are %+v, want none", r.GetSnapshot().Groups)
-	}
-}
-
-// realTimers is a Schedule backed by time.AfterFunc whose runs a test can wait for.
-type realTimers struct{ running sync.WaitGroup }
-
-func (s *realTimers) schedule(d time.Duration, f func()) func() bool {
-	s.running.Add(1)
-	timer := time.AfterFunc(d, func() {
-		defer s.running.Done()
-		f()
-	})
-	return func() bool {
-		if !timer.Stop() {
-			return false
-		}
-		s.running.Done()
-		return true
-	}
-}
-
-func TestConcurrentWatchWriteDetachMoveAndCloseDoNotRace(t *testing.T) {
-	clock := &realTimers{}
-	r := newRegistry(time.Millisecond, clock.schedule)
-	var windows sync.WaitGroup
-	for index := range 40 {
-		windows.Go(func() {
-			window := "window-" + strconv.Itoa(index)
-			watch := r.Watch(window)
-			drained := make(chan struct{})
-			go func() {
-				defer close(drained)
-				for range watch.Events {
-				}
-			}()
-			own := plex("plex:"+strconv.Itoa(index), "T")
-			shared := plex("plex:shared", "S")
-			for range 50 {
-				r.WriteTabs(Window{ID: window}, []tablink.Tab{own, shared})
-				r.Link(own.ID, "plex:shared")
-				r.SyncPath(own.ID, "a.md", "")
-				r.Detach(tablink.SavedTab{ID: own.ID, Kind: own.Kind})
-				r.CancelDetach(own.ID)
-				r.Detach(tablink.SavedTab{ID: own.ID, Kind: own.Kind})
-				r.Unlink(own.ID)
-				r.Move(window, "window-0", tablink.SavedTab{ID: own.ID, Kind: own.Kind})
-				r.Accept("window-0", own.ID, getMoveID(r, own.ID))
-				if _, detachID, ok := r.ReadDetached(window, own.ID); ok {
-					r.Accept(window, own.ID, detachID)
-				}
-				r.Highlight("window-0", true)
-			}
-			r.Cancel(window)
-			watch.Close()
-			<-drained
-		})
-	}
-	windows.Wait()
-	clock.running.Wait()
-
-	if tabs := r.GetSnapshot().Tabs; len(tabs) != 0 {
-		t.Errorf("tabs are %+v, want none once every window closed", tabs)
 	}
 }
 

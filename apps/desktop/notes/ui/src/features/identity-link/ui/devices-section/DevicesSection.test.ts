@@ -191,10 +191,9 @@ describe('the devices section', () => {
     expect(getScreen().get('[role="dialog"] h2').text()).toBe('Link a device')
   })
 
-  it('draws no link dialog and no link button of its own', async () => {
-    const section = await mountSection([THIS])
+  it('draws no link dialog while isLinking is not set', async () => {
+    await mountSection([THIS])
     expect(getScreen().find('[role="dialog"]').exists()).toBe(false)
-    expect(section.text()).not.toContain('Link a new device')
   })
 })
 

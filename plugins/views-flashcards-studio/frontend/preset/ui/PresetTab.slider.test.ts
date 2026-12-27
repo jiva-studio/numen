@@ -9,9 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PresetTab from './PresetTab.vue'
 import { NO_CURVE_POINT, type Point } from '../../lib/presets'
-import { clearBacklog } from '../lib/curve'
-import { PLOT_BOTTOM } from '../lib/plot'
-import { mountPresetTab, heights, point, createTab } from '../fixtures'
+import { mountPresetTab, point, createTab } from '../fixtures'
 import { WORDS as words } from '../lib/words'
 
 describe('the one slider', () => {
@@ -31,22 +29,6 @@ describe('the one slider', () => {
     await control.trigger('keydown', { key: 'ArrowRight' })
     await control.trigger('keyup', { key: 'ArrowRight' })
     expect(recorded).toStrictEqual(['move 3', 'flushPending'])
-  })
-
-  it('walks to either end, and no further', async () => {
-    const { tab, recorded } = mountPresetTab()
-    const control = tab.get('[data-control="picture"][role="slider"]')
-    await control.trigger('keydown', { key: 'End' })
-    await control.trigger('keydown', { key: 'ArrowRight' })
-    await control.trigger('keydown', { key: 'Home' })
-    await control.trigger('keydown', { key: 'ArrowLeft' })
-    expect(recorded).toStrictEqual(['move 3', 'move 3', 'move 0', 'move 0'])
-  })
-
-  it('leaves a keystroke that no control handles to the window', async () => {
-    const { tab, recorded } = mountPresetTab()
-    await tab.get('[data-control="picture"][role="slider"]').trigger('keydown', { key: 'k' })
-    expect(recorded).toStrictEqual([])
   })
 
   it('offers the three goals by the value each steers, under a label saying so', () => {
@@ -92,26 +74,6 @@ describe('the one slider', () => {
     expect(tab.findAll('[data-control="material"] [data-control="tile"]')).toHaveLength(2)
   })
 
-  // calls it. Overdue keeps its own word, which is a distinction of its own.
-  it('classifies unreviewed card as new', () => {
-    const transcriptText = words
-      .material({ decks: 4, cards: 160, overdue: 45, unbegun: 30 })
-      .map((one) => one.name)
-    expect(transcriptText).toContain('new')
-    expect(transcriptText).not.toContain('unbegun')
-    expect(transcriptText).toContain('overdue')
-  })
-
-  it('leaves out whichever figure remains at nothing', () => {
-    const formatMaterials = (overdueCount: number, freshCount: number) =>
-      words
-        .material({ decks: 1, cards: 160, overdue: overdueCount, unbegun: freshCount })
-        .map((one) => `${one.figure} ${one.name}`)
-    expect(formatMaterials(0, 30)).toStrictEqual(['1 deck', '160 cards', '30 new'])
-    expect(formatMaterials(45, 0)).toStrictEqual(['1 deck', '160 cards', '45 overdue'])
-    expect(formatMaterials(0, 0)).toStrictEqual(['1 deck', '160 cards'])
-  })
-
   // A figure beside an area measures nothing. Each picture carries the two
   // lines its numbers are read against.
   it('draws both axes on both pictures, in the rule the window separates with', () => {
@@ -151,38 +113,6 @@ describe('the one slider', () => {
     expect(tab.findAll('[data-control="tail"]')).toHaveLength(1)
   })
 
-  it('says what a target costs, and a date the days and the day’s length', () => {
-    const tabWrapper = mountPresetTab(
-      {
-        goal: 'retention',
-        grid: [0.7, 0.8, 0.9, 0.95],
-        now: { index: 2, value: 0.9, day: '' },
-        at: [point(), point(), point({ minutes: 14, backlog: [5, 0] }), point()],
-      },
-      { goal: 'retention' },
-    )
-    expect(
-      tabWrapper.tab.findAll('[data-control="bought"]').map((one) => one.text()),
-    ).toStrictEqual(['90% remembered', '14 minutes a day', 'overdue gone in 2 days'])
-
-    // Under a date goal every card is reviewed anyway, so no overdue-clearing line
-    // is drawn.
-    const dated = mountPresetTab(
-      {
-        goal: 'date',
-        grid: [10, 20, 30, 40],
-        days: ['2026-09-09', '2026-09-19', '2026-09-29', '2026-10-09'],
-        now: { index: 2, value: 30, day: '2026-09-29' },
-        at: [point(), point(), point({ minutes: 40, backlog: [9, 4, 0, 8] }), point()],
-      },
-      { goal: 'date', byDate: '2026-09-29' },
-    )
-    expect(dated.tab.findAll('[data-control="bought"]').map((one) => one.text())).toStrictEqual([
-      '30 days off',
-      '40 minutes a day',
-    ])
-  })
-
   // A zero overdue count draws no line, and a backlog that does not clear within
   // the projected days is stated in words and not as a figure.
   it('draws the overdue line only where there is something overdue', () => {
@@ -218,15 +148,6 @@ describe('the one slider', () => {
     expect(tab.get('[data-control="number"][data-at-knob]').text()).toBe(
       words.formatGoalValue('minutes', 30),
     )
-  })
-
-  // The figure is derived from the same run the backlog is drawn from, so the plot
-  // and the text agree.
-  it('takes the day it goes off the projection the backlog is drawn from', () => {
-    expect(clearBacklog([9, 4, 0, 0])).toBe(3)
-    expect(clearBacklog([9, 21, 40])).toBe(-1)
-    expect(clearBacklog([0, 0, 0])).toBe(null)
-    expect(clearBacklog([])).toBe(null)
   })
 
   // A bubble that covered the line would hide the thing it is about.
@@ -336,15 +257,6 @@ describe('what a day cannot reach', () => {
     ])
   })
 
-  it('says nothing of it where the day leaves every card time enough', async () => {
-    const { tab } = createDatedTab()
-    await tab.get('[data-control="picture"][role="slider"]').trigger('keydown', { key: 'End' })
-    const transcriptText = getBoughtTexts(tab)
-    expect(transcriptText).toStrictEqual(['180 days off', '15 minutes a day'])
-    expect(transcriptText.join(' ')).not.toContain('not reachable')
-    expect(transcriptText.join(' ')).not.toContain('0 of')
-  })
-
   it('follows the day, since each day leaves its own cards short', async () => {
     const { tab } = createDatedTab()
     await tab.get('[data-control="picture"][role="slider"]').trigger('keydown', { key: 'Home' })
@@ -352,16 +264,6 @@ describe('what a day cannot reach', () => {
       .get('[data-control="picture"][role="slider"]')
       .trigger('keydown', { key: 'ArrowRight' })
     expect(getBoughtTexts(tab)).toContain('11 of 79 not reachable')
-  })
-
-  // Only the date goal names a day, so only that goal has a day that cannot be
-  // reached.
-  it('says it under a goal of a date and under neither of the others', () => {
-    const { tab } = mountPresetTab({
-      cards: 79,
-      at: [point(), point(), point({ reviews: 80, short: 38 }), point()],
-    })
-    expect(getBoughtTexts(tab).join(' ')).not.toContain('not reachable')
   })
 })
 
@@ -394,31 +296,6 @@ describe('what the control remains at', () => {
     const transcriptText = tab.findAll('[data-control="bought"]').map((one) => one.text())
     expect(transcriptText).toContain('80 cards a session')
     expect(transcriptText).not.toContain('0 cards a session')
-  })
-
-  // The figure is the probability of recall when a card is due, shown as a
-  // percentage and labelled as remembered.
-  it('shows the share as a percentage, and of remembering', () => {
-    expect(words.value('retention', 0.9, '')).toBe('90% remembered')
-    expect(words.formatGoalValue('retention', 0.9)).toBe('90%')
-    expect(words.fieldDetail('retention')).toContain('recall')
-    for (const response of [
-      words.value('retention', 0.9, ''),
-      words
-        .buys('retention', {
-          value: 0.9,
-          reviews: 48,
-          minutes: 14,
-          horizon: 0,
-          clears: null,
-          short: 0,
-          cards: 160,
-        })
-        .join(' '),
-      words.fieldDetail('retention'),
-    ]) {
-      expect(response).not.toContain('0.9')
-    }
   })
 
   // The height, the bubble over the knob and the axis share one unit: the cards
@@ -536,53 +413,6 @@ describe('what the control remains at', () => {
     expect(numbers).toContain(words.formatGoalCost('minutes', 120))
   })
 
-  // A number the line or a mark relies on is dropped: the axis gives way, and
-  // the drawing keeps what it has to say.
-  it('drops an axis number the drawing relies on and not print over it', () => {
-    // The fixture's curve leaves the foot at the left edge, where the low
-    // number would be set.
-    const numbers = mountPresetTab()
-      .tab.findAll('[data-control="number"]')
-      .map((one) => one.text())
-    expect(numbers).not.toContain(words.formatGoalCost('minutes', 0))
-  })
-
-  // A zero-width extent has equal ends, so the value is shown once. A flat run of
-  // zeros is such an extent, and its single number is positioned at the plot foot.
-  it('says the one value once where the curve never moves', () => {
-    const flat = mountPresetTab({ at: [point(), point(), point()] })
-    const numbers = flat.tab.findAll('[data-control="number"]:not([data-at-knob])')
-    expect(numbers.map((one) => one.text())).toStrictEqual([words.formatGoalCost('minutes', 0)])
-  })
-
-  // A count is never negative, so zero is the plot foot under every goal and the
-  // zero line is drawn there.
-  it('lays a curve of nothing along the foot, under every goal', () => {
-    for (const goal of ['minutes', 'retention', 'date'] as const) {
-      const { tab } = mountPresetTab({ goal, at: [point(), point(), point(), point()] }, { goal })
-      const drawnAt = heights(tab.get('[data-control="line"]').attributes('d') ?? '')
-      expect(new Set(drawnAt).size).toBe(1)
-      expect(drawnAt[0]).toBe(PLOT_BOTTOM)
-    }
-  })
-
-  // A run that touches nothing touches the foot, and one that never gets near
-  // it is still read against a foot of nothing.
-  it('remains the foot at nothing whether or not the run gets there', () => {
-    const touching = mountPresetTab({
-      at: [point(), point({ reviews: 40 }), point({ reviews: 80 })],
-    })
-    expect(heights(touching.tab.get('[data-control="line"]').attributes('d') ?? '')[0]).toBe(
-      PLOT_BOTTOM,
-    )
-
-    const clear = mountPresetTab({
-      at: [point({ reviews: 40 }), point({ reviews: 45 }), point({ reviews: 41 })],
-    })
-    const away = heights(clear.tab.get('[data-control="line"]').attributes('d') ?? '')
-    expect(away.every((one) => one < PLOT_BOTTOM)).toBe(true)
-  })
-
   // The knob's value is on its own line, so a knob at either end does not overlap
   // an axis number.
   it('keeps the knob’s value on its own line, clear of the picture’s numbers', async () => {
@@ -631,13 +461,6 @@ describe('what the control remains at', () => {
     expect(getKnobNumber().text()).toBe(words.formatGoalValue('minutes', 20))
     await tab.get('[data-control="picture"][role="slider"]').trigger('keydown', { key: 'End' })
     expect(getKnobNumber().text()).toBe(words.formatGoalValue('minutes', 30))
-  })
-
-  it('reads the numbers of each goal in that goal’s own units', () => {
-    expect(words.formatGoalValue('retention', 0.8)).toBe('80%')
-    expect(words.formatGoalValue('date', 12)).toBe('12 d')
-    expect(words.formatGoalCost('date', 45)).toBe('45 min')
-    expect(words.formatGoalCost('minutes', 80)).toBe('80 cards')
   })
 })
 

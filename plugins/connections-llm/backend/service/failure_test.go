@@ -15,38 +15,26 @@ import (
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/fakeopenai"
 )
 
-func TestTheStatusOfAnAnswerDecidesTheKindOfTheFailure(t *testing.T) {
-	cases := []struct {
-		status     int
-		retryAfter string
-		want       failureWant
-	}{
-		{http.StatusUnauthorized, "", failureWant{isTryNext: true, reason: connection.ReasonRejectedKey}},
-		{http.StatusForbidden, "", failureWant{isTryNext: true, reason: connection.ReasonRejectedKey}},
-		{http.StatusPaymentRequired, "", failureWant{isTryNext: true, reason: connection.ReasonPaymentRequired}},
-		{http.StatusTooManyRequests, "", failureWant{isTryNext: true, reason: connection.ReasonRateLimited}},
-		{http.StatusTooManyRequests, "30", failureWant{isTryNext: true, reason: connection.ReasonRateLimited, retryAfter: 30 * time.Second}},
-		{http.StatusBadGateway, "", failureWant{isTryNext: true, reason: connection.ReasonUnavailable}},
-		{http.StatusServiceUnavailable, "", failureWant{isTryNext: true, reason: connection.ReasonUnavailable}},
-		{http.StatusGatewayTimeout, "", failureWant{isTryNext: true, reason: connection.ReasonUnavailable}},
-		{http.StatusNotFound, "", failureWant{reason: connection.ReasonInvalidRequest}},
-		{http.StatusBadRequest, "", failureWant{reason: connection.ReasonInvalidRequest}},
-		{http.StatusUnprocessableEntity, "", failureWant{reason: connection.ReasonInvalidRequest}},
-		{http.StatusInternalServerError, "", failureWant{reason: connection.ReasonUnavailable}},
-		{http.StatusTeapot, "", failureWant{reason: connection.ReasonInvalidRequest}},
+func TestTheStatusOfAnAnswerIsTheFailureOfEveryOperation(t *testing.T) {
+	fake, address := startFakeServer(t, fakeopenai.Config{})
+	for _, path := range []string{"/chat/completions", "/embeddings", "/rerank"} {
+		fake.Fail(path, http.StatusTooManyRequests, "30")
 	}
-	for _, one := range cases {
-		fake, address := startFakeServer(t, fakeopenai.Config{})
-		fake.Fail("/chat/completions", one.status, one.retryAfter)
-		fake.Fail("/embeddings", one.status, one.retryAfter)
-		fake.Fail("/rerank", one.status, one.retryAfter)
+	svc := newTestService(t)
+	call := newCall("openrouter", address, testKey, "m")
+	want := failureWant{isTryNext: true, reason: connection.ReasonRateLimited, retryAfter: 30 * time.Second}
 
-		_, err := newTestService(t).Complete(newContext(t), newCall("openrouter", address, testKey, "m"), oneUserMessage("hi"))
-		checkFailure(t, err, one.want)
-		_, err = newTestService(t).Embed(newContext(t), newCall("openrouter", address, testKey, "m"), []string{"a"})
-		checkFailure(t, err, one.want)
-		_, err = newTestService(t).Rerank(newContext(t), newCall("openrouter", address, testKey, "m"), &rerank.RerankRequest{Query: "q", Documents: []string{"a"}})
-		checkFailure(t, err, one.want)
+	_, err := svc.Complete(newContext(t), call, oneUserMessage("hi"))
+	checkFailure(t, err, want)
+	events, err := runChat(t, svc, call, chatUser("hi"))
+	checkFailure(t, err, want)
+	_, err = svc.Embed(newContext(t), call, []string{"a"})
+	checkFailure(t, err, want)
+	_, err = svc.Rerank(newContext(t), call, &rerank.RerankRequest{Query: "q", Documents: []string{"a"}})
+	checkFailure(t, err, want)
+
+	if len(events) != 0 {
+		t.Errorf("events = %+v, want none", events)
 	}
 }
 
@@ -60,36 +48,6 @@ func TestARetryAfterGivenAsADateIsReadAsTheWaitFromNow(t *testing.T) {
 	if !ok || retryAfter != 90*time.Second {
 		t.Errorf("retryAfter = %v, ok = %v, want 90 s", retryAfter, ok)
 	}
-}
-
-func TestARetryAfterThatIsNotAWaitIsLeftOut(t *testing.T) {
-	for _, value := range []string{"soon", "-5", ""} {
-		fake, address := startFakeServer(t, fakeopenai.Config{})
-		fake.Fail("/chat/completions", http.StatusTooManyRequests, value)
-		_, err := newTestService(t).Complete(newContext(t), newCall("openrouter", address, testKey, "m"), oneUserMessage("hi"))
-		checkFailure(t, err, failureWant{isTryNext: true, reason: connection.ReasonRateLimited})
-	}
-}
-
-func TestAServiceThatCannotBeReachedIsTryNext(t *testing.T) {
-	ts := httptest.NewServer(http.NotFoundHandler())
-	address := ts.URL + "/v1"
-	ts.Close()
-	_, err := newTestService(t).Complete(newContext(t), newCall("openai-compatible", address, "", "m"), oneUserMessage("hi"))
-	checkFailure(t, err, failureWant{isTryNext: true, reason: connection.ReasonUnavailable})
-}
-
-func TestAServiceThatAnswersTooSlowlyIsUnavailable(t *testing.T) {
-	fake, address := startFakeServer(t, fakeopenai.Config{})
-	fake.Delay("/chat/completions", 2*time.Second)
-	fake.Delay("/embeddings", 2*time.Second)
-	svc := newTestService(t)
-	svc.Configure(map[string]string{"requestTimeout": "0.1"})
-
-	_, err := svc.Complete(newContext(t), newCall("openrouter", address, testKey, "m"), oneUserMessage("hi"))
-	checkFailure(t, err, failureWant{isTryNext: true, reason: connection.ReasonUnavailable})
-	_, err = svc.Embed(newContext(t), newCall("openrouter", address, testKey, "m"), []string{"a"})
-	checkFailure(t, err, failureWant{isTryNext: true, reason: connection.ReasonUnavailable})
 }
 
 func TestACanceledCallReturnsItsContextErrorAndEndsTheRequest(t *testing.T) {

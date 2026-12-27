@@ -8,21 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 )
 
-func TestGetVaultListMarksAMissingVault(t *testing.T) {
-	physics, chemistry := hosttest.New("Physics"), hosttest.New("Chemistry")
-	physics.LinkBeside(chemistry)
-	chemistry.SetMissing(true)
-
-	got, err := physics.GetVaultList(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(got) != 2 || got[0].Name != "Chemistry" || !got[0].IsMissing || got[1].IsMissing {
-		t.Errorf("got %+v", got)
-	}
-}
-
 func TestAddVaultJoinsTheList(t *testing.T) {
 	physics := hosttest.New("Physics")
 
@@ -78,18 +63,9 @@ func TestRemoveVaultRejectsTheLastAndTheOpenedVault(t *testing.T) {
 	}
 }
 
-func TestOpenVaultRecordsTheVault(t *testing.T) {
-	physics, chemistry := hosttest.New("Physics"), hosttest.New("Chemistry")
-	physics.LinkBeside(chemistry)
+func TestOpenVaultOfAnUnknownVaultIsAnError(t *testing.T) {
+	physics := hosttest.New("Physics")
 
-	if err := physics.OpenVault(t.Context(), chemistry.Vault().ID); err != nil {
-		t.Fatal(err)
-	}
-
-	opened, isOpened := physics.GetOpenedVault()
-	if !isOpened || opened.ID != chemistry.Vault().ID {
-		t.Errorf("got %+v, %v", opened, isOpened)
-	}
 	if err := physics.OpenVault(t.Context(), "nowhere"); !errors.Is(err, host.ErrUnknownVault) {
 		t.Errorf("got %v", err)
 	}
@@ -128,7 +104,7 @@ func TestAddManagedVaultJoinsTheListWithItsManager(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	listed, err := physics.GetVaultList(t.Context())
+	listed, err := physics.GetVaults(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

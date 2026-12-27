@@ -1,28 +1,6 @@
-import { fileURLToPath, URL } from 'node:url'
 import { coverageConfigDefaults, defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
-import tailwindcss from '@tailwindcss/vite'
-import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
-import { createLayeredStylesPlugin } from '@numen/ui/vite'
-import { getStoryBrowser } from '../components/.storybook/browser'
-
-const src = fileURLToPath(new URL('./src', import.meta.url))
-
-/**
- * The shell imports `@numen/ui` through its build, the way a window does: run
- * `npm run build` in `libs/ui/components` first.
- */
-const alias = [
-  { find: /^@\//, replacement: `${src}/` },
-  {
-    find: /^@numen\/ui\/styles\.css$/,
-    replacement: fileURLToPath(new URL('../components/dist/numen-ui.css', import.meta.url)),
-  },
-  {
-    find: /^@numen\/ui$/,
-    replacement: fileURLToPath(new URL('../components/dist/index.js', import.meta.url)),
-  },
-]
+import { createLibraryAliases, createLibraryStoryProject } from '../components/.storybook/library'
 
 export default defineConfig({
   test: {
@@ -37,7 +15,7 @@ export default defineConfig({
     projects: [
       {
         plugins: [vue()],
-        resolve: { alias },
+        resolve: { alias: createLibraryAliases(import.meta.url) },
         test: {
           name: 'unit',
           environment: 'jsdom',
@@ -45,24 +23,7 @@ export default defineConfig({
           testTimeout: 30_000,
         },
       },
-      {
-        plugins: [
-          vue(),
-          tailwindcss(),
-          createLayeredStylesPlugin(`${src}/styles.css`),
-          storybookTest({
-            configDir: fileURLToPath(new URL('./.storybook', import.meta.url)),
-          }),
-        ],
-        resolve: { alias },
-        test: {
-          name: 'stories',
-          // Every story is drawn twice, and the frames of all of them come off
-          // one machine.
-          testTimeout: 30_000,
-          browser: getStoryBrowser(),
-        },
-      },
+      createLibraryStoryProject(import.meta.url),
     ],
   },
 })

@@ -5,8 +5,8 @@
  */
 import type { Selector } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
-import type { Store } from '../../types'
-import type { CommandPlace, Notes } from '@/shared/model/command'
+import type { Store, StoredNotes } from '../../types'
+import type { CommandPlace } from '@/shared/model/command'
 import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 
@@ -42,7 +42,7 @@ export const createNotes = (
   stores: readonly Store[],
   noteOpeners: NoteOpeners,
   writeMessage: MessageWriter,
-): Notes => {
+): StoredNotes => {
   const findStore = (id: string): Store | undefined => stores.find((one) => one.has(id))
   return {
     getTabAt: (path) => {
@@ -53,7 +53,6 @@ export const createNotes = (
       return null
     },
     getPath: (id) => findStore(id)?.getPath(id) ?? id,
-    isAsking: (id) => findStore(id)?.isAsking(id) ?? false,
     flushPending: async (id) => {
       await findStore(id)?.flushPending(id)
     },

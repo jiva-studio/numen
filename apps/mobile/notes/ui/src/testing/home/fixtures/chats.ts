@@ -1,4 +1,5 @@
 /** Two chats with the agent about the notebook, and an agent that answers from a few made-up rules with two models. */
+import { browserTimer, type Timer } from '@numen/mobile-ui'
 import { asValue } from '@numen/result'
 import type { Agent, Chat, ChatHistoryApi } from '@/features/agent-chat'
 import { createChatsArchive } from './chatsArchive'
@@ -134,20 +135,24 @@ const MOCKUPS = {
 
 /**
  * Does what a request to add or change starts with, and otherwise talks about the sync of
- * Atlas. Each answer first shows the search it runs.
+ * Atlas. Each answer first shows the search it runs. The words of a long answer arrive on the timer.
  */
-export const agent: Agent & { readonly createChatHistory: () => ChatHistoryApi } = {
+export const createChatAgent = (
+  timer: Timer = browserTimer,
+): Agent & { readonly createChatHistory: () => ChatHistoryApi } => ({
   createChatHistory: () => createChatsArchive(CHATS),
   ask: (question, show) => {
     show({ step: 'search Notebook', text: '', isRunning: true })
-    if (/still open/i.test(question.text)) return streamPlan(show, { text: PLAN })
-    if (/^add a plan/i.test(question.text)) return streamPlan(show, addRun(ADDED_PLAN))
+    if (/still open/i.test(question.text)) return streamPlan(show, { text: PLAN }, timer)
+    if (/^add a plan/i.test(question.text)) return streamPlan(show, addRun(ADDED_PLAN), timer)
     return Promise.resolve(asValue(answer(question.text)))
   },
   listModels: () => Promise.resolve(asValue(MODELS)),
   readRunReplies: (_vaultId, runs) => Promise.resolve(getRunReplies(runs)),
   undo: (_vaultId, run) => Promise.resolve(asValue({ undone: getRunPaths(run), kept: [] })),
-}
+})
+
+export const agent = createChatAgent()
 
 function getRunPaths(run: string): readonly string[] {
   const reply = CHATS.flatMap((chat) => chat.turns).find((turn) => turn.run === run)
@@ -164,6 +169,7 @@ function getRunReplies(runs: readonly string[]) {
 async function streamPlan(
   show: Parameters<Agent['ask']>[1],
   reply: Reply,
+  timer: Timer,
 ): ReturnType<Agent['ask']> {
   const words = PLAN.split(/(?<=\s)/u)
   for (let count = 1; count < words.length; count++) {
@@ -172,7 +178,9 @@ async function streamPlan(
       text: words.slice(0, count).join(''),
       isRunning: true,
     })
-    await new Promise((resolve) => setTimeout(resolve, WORD_INTERVAL))
+    await new Promise<void>((resolve) => {
+      timer.start(resolve, WORD_INTERVAL)
+    })
   }
   return asValue(reply)
 }

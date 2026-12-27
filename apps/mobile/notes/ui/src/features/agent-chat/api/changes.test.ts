@@ -1,13 +1,14 @@
 /**
- * The changes a reply of the agent reports, over a core held in memory: its tool calls arrive as the Numen agent of the
- * phone sends them, every write as an edit and only some with a path, and its history holds what each call wrote.
+ * The changes a reply of the agent reports: its tool calls arrive as the Numen agent of the phone sends them, every
+ * write as an edit and only some with a path, and the history of the core answers what the calls wrote.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf'
-import { createCoreTransport } from '@numen/core-client/testing'
+import { HISTORY_SOURCE } from '@numen/core-client'
+import { createCoreTransport, type CoreAnswers } from '@numen/core-client/testing'
 import { acp } from '@numen/plugin-sdk/contracts'
 import { createAgentClients } from '@/shared/api/clients'
-import { createRunHistory, type HistoryWrite } from '@/shared/testing/runHistory'
+import { createHistoryChanges, type HistoryWrite } from '@/shared/testing/historyWire'
 import { createAgentApi } from './agent'
 
 const HERON = { connectionId: 'numen-agent', value: 'example/heron', title: 'Heron' }
@@ -24,6 +25,8 @@ interface Call {
   readonly writes?: readonly HistoryWrite[]
   readonly status?: acp.ToolCallStatus
 }
+
+type ListChanges = NonNullable<NonNullable<CoreAnswers['history']>['listChanges']>
 
 type Ending = 'done' | 'limit' | 'lost'
 
@@ -85,8 +88,11 @@ const DONE = {
 }
 
 function createCore(calls: readonly Call[], ending: Ending = 'done') {
-  const history = createRunHistory('garden')
   const runs: string[] = []
+  const written: HistoryWrite[] = []
+  const listChanges = vi.fn<ListChanges>(() => ({
+    changes: createHistoryChanges(runs[0] ?? '', written),
+  }))
   const answers = {
     connectionCalls: {
       call: async function* (request: { payload: Uint8Array }) {
@@ -95,7 +101,7 @@ function createCore(calls: readonly Call[], ending: Ending = 'done') {
         for (const [at, call] of calls.entries()) {
           const toolCallId = `call-${at}`
           yield startCall(call, toolCallId)
-          history.add(run, call.writes ?? [])
+          written.push(...(call.writes ?? []))
           const status = call.status ?? acp.ToolCallStatus.COMPLETED
           if (status !== acp.ToolCallStatus.IN_PROGRESS)
             yield toFrame({ case: 'toolCallUpdate', value: { toolCallId, status } })
@@ -105,9 +111,9 @@ function createCore(calls: readonly Call[], ending: Ending = 'done') {
         yield ending === 'limit' ? LIMIT_REACHED : DONE
       },
     },
-    history: { listChanges: history.listChanges },
+    history: { listChanges },
   }
-  return { answers, history, runs }
+  return { answers, listChanges, runs }
 }
 
 const askOver = (answers: Parameters<typeof createCoreTransport>[0]) =>
@@ -190,18 +196,40 @@ describe('the changes of a reply', () => {
 
   it('names every note of a run longer than one page of the history', async () => {
     const paths = Array.from({ length: 450 }, (_, at) => `Beds/Bed ${at + 1}.md`)
-    const changes = await getChanges([{ title: 'Rename tag', writes: paths.map(write) }])
-    expect(changes).toEqual(paths.map((path) => ({ path })))
+    const core = createCore([{ title: 'Rename tag' }])
+    const answerPage = (from: number, to: number) => () => ({
+      changes: createHistoryChanges(core.runs[0] ?? '', paths.slice(from - 1, to).map(write), from),
+    })
+    core.listChanges
+      .mockImplementationOnce(answerPage(251, 450))
+      .mockImplementationOnce(answerPage(51, 250))
+      .mockImplementationOnce(answerPage(1, 50))
+
+    const reply = await askOver(core.answers)
+
+    expect(reply).toMatchObject({ ok: true, value: { changes: paths.map((path) => ({ path })) } })
+    expect(core.listChanges.mock.calls.map(([{ before, limit }]) => ({ before, limit }))).toEqual([
+      { before: 0n, limit: 200 },
+      { before: 251n, limit: 200 },
+      { before: 51n, limit: 200 },
+    ])
   })
 
-  it('leaves out what the person and other runs changed', async () => {
+  it('asks for the changes of the agent in the vault and leaves out those of other runs', async () => {
     const core = createCore([writeNote('Seeds.md')])
-    core.history.add('run-before', [write('Beds.md')])
-    core.history.add('', [write('Compost.md')])
+    core.listChanges.mockImplementation(() => ({
+      changes: [
+        ...createHistoryChanges(core.runs[0] ?? '', [write('Seeds.md')], 2),
+        ...createHistoryChanges('run-before', [write('Beds.md')]),
+      ],
+    }))
 
     const reply = await askOver(core.answers)
 
     expect(reply).toMatchObject({ ok: true, value: { changes: [{ path: 'Seeds.md' }] } })
+    expect(core.listChanges.mock.calls.map(([{ vaultId, source }]) => ({ vaultId, source }))).toEqual(
+      [{ vaultId: 'garden', source: HISTORY_SOURCE.AGENT }],
+    )
   })
 
   it.each([

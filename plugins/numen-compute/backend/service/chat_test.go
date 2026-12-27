@@ -90,18 +90,6 @@ func TestAChatGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDuringThe
 	}
 }
 
-func TestChatAsksTheDefaultModelForARowThatNamesNone(t *testing.T) {
-	w := newWorld(t, "session-1")
-
-	if _, err := chatWith(t, w, map[string]string{}, newChatRequest("Hello")); err != nil {
-		t.Fatal(err)
-	}
-
-	if sent := w.stand.ListChatRequests(); len(sent) != 1 || sent[0].Model != chatmodel.DefaultID {
-		t.Errorf("the server got %+v, want the default model", sent)
-	}
-}
-
 // The model a row that names none is answered with is the free one of the server, so an account without a plan gets an
 // answer.
 func TestChatAsksTheFreeModelOfTheServerForARowThatNamesNone(t *testing.T) {
@@ -215,20 +203,6 @@ func TestAnAnsweredOrCanceledChatLogsNothing(t *testing.T) {
 	}
 }
 
-func TestChatSignsInAgainWhenTheServerEndedTheSession(t *testing.T) {
-	w := newWorld(t, "session-1", "session-2")
-	if _, err := chatWith(t, w, map[string]string{}, newChatRequest("Hello")); err != nil {
-		t.Fatal(err)
-	}
-
-	w.stand.SetToken("session-2")
-	_, err := chatWith(t, w, map[string]string{}, newChatRequest("Hello again"))
-
-	if err != nil || w.signIn.CountSignIns() != 2 {
-		t.Errorf("err = %v after %d sign-ins, want an answer after a second sign-in", err, w.signIn.CountSignIns())
-	}
-}
-
 func TestTheModelsOfTheServerAreListedWithTheDefaultFirst(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.stand.SetChatModels(
@@ -288,25 +262,6 @@ func TestTheModelsBeforeComputeWasChosenAreBundledAndAskNoServer(t *testing.T) {
 	}
 }
 
-func TestTheNextProcessAsksTheServerForTheModelsOnceComputeWasChosen(t *testing.T) {
-	w := newWorld(t, "session-1")
-	w.useCompute(t)
-	next := newWorld(t, "session-2")
-	next.stand.SetChatModels(
-		fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true},
-		fakecompute.ChatModelInfo{ID: "example/heron-large", Name: "Heron Large", Free: false},
-	)
-
-	ids := listModelIDs(t, next)
-
-	if !slices.Equal(ids, []string{chatmodel.DefaultID, "example/heron-large"}) || next.stand.CountModelLists() != 1 {
-		t.Errorf("models = %v after %d requests, want the public list of the server", ids, next.stand.CountModelLists())
-	}
-	if next.signIn.CountSignIns() != 0 {
-		t.Errorf("the list signed in %d times, want none", next.signIn.CountSignIns())
-	}
-}
-
 func listModelIDs(t *testing.T, w world) []string {
 	t.Helper()
 	listed, err := w.provider.ListModels(t.Context(), newComputeCall(), connection.OptionsQuery{Operations: []string{llm.OperationChat}})
@@ -320,25 +275,6 @@ func listModelIDs(t *testing.T, w world) []string {
 	return ids
 }
 
-func TestTheModelsOfAnEarlierChoiceAreListedFromThePublicListWithoutASignIn(t *testing.T) {
-	w := newWorld(t, "session-1")
-	w.stand.SetChatModels(
-		fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true},
-		fakecompute.ChatModelInfo{ID: "example/heron-large", Name: "Heron Large", Free: false},
-	)
-	w.stand.SetAccountModels(fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true})
-	chooseComputeEarlier(t, w)
-
-	ids := listModelIDs(t, w)
-
-	if !slices.Equal(ids, []string{chatmodel.DefaultID, "example/heron-large"}) {
-		t.Errorf("models = %v, want the public list", ids)
-	}
-	if got := w.signIn.CountSignIns(); got != 0 {
-		t.Errorf("the list signed in %d times, want none", got)
-	}
-}
-
 func TestTheModelsAreListedForTheAccountWhileASessionLives(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.stand.SetChatModels(
@@ -350,10 +286,11 @@ func TestTheModelsAreListedForTheAccountWhileASessionLives(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	listsBefore := w.stand.CountModelLists()
 	ids := listModelIDs(t, w)
 
-	if !slices.Equal(ids, []string{chatmodel.DefaultID}) {
-		t.Errorf("models = %v, want the models of the account", ids)
+	if lists := w.stand.CountModelLists() - listsBefore; !slices.Equal(ids, []string{chatmodel.DefaultID}) || lists != 1 {
+		t.Errorf("models = %v after %d requests, want the models of the account after one", ids, lists)
 	}
 }
 

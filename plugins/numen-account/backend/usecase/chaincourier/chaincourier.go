@@ -109,20 +109,13 @@ func (u *Publish) fail(ctx context.Context, device []byte, err error) error {
 	if isPassing(err) {
 		return err
 	}
-	return errors.Join(err, u.deps.Core.PutRevokeProgress(ctx, device, ports.RevokeFailed, truncate(err.Error(), maxDetail)))
+	return errors.Join(err, u.deps.Core.PutRevokeProgress(ctx, device, ports.RevokeFailed, session.TruncateText(err.Error(), maxDetail)))
 }
 
 func isPassing(err error) bool {
 	return errors.Is(err, session.ErrUnreachable) || errors.Is(err, session.ErrRateLimited) || errors.Is(err, session.ErrUnauthenticated) ||
 		errors.Is(err, session.ErrUpdateRequired) || errors.Is(err, session.ErrNoIdentity) || errors.Is(err, session.ErrNoServer) ||
 		errors.As(err, new(session.DeviceRevokedError)) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
-}
-
-func truncate(text string, limit int) string {
-	if runes := []rune(text); len(runes) > limit {
-		return string(runes[:limit])
-	}
-	return text
 }
 
 func (u *Publish) report(ctx context.Context, appended error) (bool, error) {

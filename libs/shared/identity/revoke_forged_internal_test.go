@@ -57,6 +57,19 @@ func (f forgery) resign(change func(*Entry)) Chain {
 	return Chain{entries: entries}
 }
 
+func (f forgery) newOtherState(tb testing.TB) State {
+	tb.Helper()
+	wrapped, err := f.keys.WrapForDevice(f.other.Public())
+	if err != nil {
+		tb.Fatal(err)
+	}
+	state, err := NewState(Record{Device: f.other, Wrapped: wrapped}, Chain{entries: f.chain.entries[:len(f.chain.entries)-1]})
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return state
+}
+
 func TestVerify_RefusesARevokeThatDoesNotRaiseTheEpochByOne(t *testing.T) {
 	t.Parallel()
 	f := newForgery(t)
@@ -83,5 +96,58 @@ func TestVerify_RefusesARevokeWhoseWrappedSetIsNotTheActiveDevices(t *testing.T)
 		if err := f.resign(change).Verify(); !errors.Is(err, ErrWrappedSet) {
 			t.Errorf("%s: error = %v, want ErrWrappedSet", name, err)
 		}
+	}
+}
+
+func TestAdopt_RejectsARevokeWhoseAccountBoxIsNotTheOneWrappedForTheDevice(t *testing.T) {
+	t.Parallel()
+	f := newForgery(t)
+	state := f.newOtherState(t)
+	forged := f.resign(func(e *Entry) { e.Revoke.AccountBox = [32]byte{9} })
+
+	if _, err := state.Adopt(forged); !errors.Is(err, ErrWrapMismatch) {
+		t.Errorf("Adopt() = %v, want ErrWrapMismatch", err)
+	}
+}
+
+func TestAdopt_RevokeWithUnsealedKeyHistoryRejected(t *testing.T) {
+	t.Parallel()
+	f := newForgery(t)
+	state := f.newOtherState(t)
+	forged := f.resign(func(e *Entry) { e.Revoke.PreviousKeys = make([]byte, previousKeysSize) })
+
+	if _, err := state.Adopt(forged); !errors.Is(err, ErrWrapMismatch) {
+		t.Errorf("Adopt() = %v, want ErrWrapMismatch", err)
+	}
+}
+
+func TestAdopt_AcceptsTheRevokeThatTheForgeryStartsFrom(t *testing.T) {
+	t.Parallel()
+	f := newForgery(t)
+	state := f.newOtherState(t)
+
+	if _, err := state.Adopt(f.chain); err != nil {
+		t.Errorf("Adopt() = %v, want the honest revoke adopted", err)
+	}
+}
+
+func TestAdopt_RejectsARevokeWhoseKeyHistoryHasAnotherBoxThanTheEpochBefore(t *testing.T) {
+	t.Parallel()
+	f := newForgery(t)
+	state := f.newOtherState(t)
+	stranger, err := NewAccountKeys(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := f.chain.entries[len(f.chain.entries)-1].Time
+	base := Chain{entries: f.chain.entries[:len(f.chain.entries)-1]}
+
+	forged, _, err := base.RevokeDevice(f.signer, stranger, f.revoked.Sign, nil, rand.Reader, last.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := state.Adopt(forged); !errors.Is(err, ErrWrapMismatch) {
+		t.Errorf("Adopt() = %v, want ErrWrapMismatch", err)
 	}
 }

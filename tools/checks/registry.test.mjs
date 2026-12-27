@@ -1,17 +1,28 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, it, after } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { getPathPattern, isMatching, listChangedFiles, readBaseFile } from "./lib/changed.mjs";
 import { listTrackedFiles, plantTree } from "./lib/plant.mjs";
-import { getOwnPaths, getWorkspaceRunPattern, isTagged, readRegistry, readWorkspaceResults, selectChecks } from "./run.mjs";
+import { getOwnPaths, getWorkspaceRunPattern, isTagged, listGoTestFolders, readRegistry, readWorkspaceResults, selectChecks, SHARED_GO_PACKAGES } from "./run.mjs";
 
 const CHECKS_DIR = import.meta.dirname;
 const REPO_ROOT = path.resolve(CHECKS_DIR, "../..");
 const registry = readRegistry();
 const tracked = listTrackedFiles(REPO_ROOT).filter((file) => fs.existsSync(path.join(REPO_ROOT, file)));
+
+const goChecks = registry.checks.filter((entry) => entry.runner === "go");
+
+/** The folders under `goDir` that hold a Go test and that no run of all Go checks starts. */
+function findUnstartedGoTests(goDir) {
+  const started = new Set([...listGoTestFolders(goChecks), "workspace"]);
+  const files = fs.readdirSync(goDir, { recursive: true }).map((file) => file.split(path.sep).join("/"));
+  const folders = new Set(files.filter((file) => file.endsWith("_test.go") && !file.split("/").includes("testdata")).map((file) => path.posix.dirname(file)));
+  return [...folders].filter((folder) => !started.has(folder)).sort();
+}
 
 describe("the registry", () => {
   it("describes every tag of its vocabulary", () => {
@@ -60,7 +71,7 @@ describe("the registry", () => {
     const listed = new Set(registry.checks.flatMap((e) => [e.runner === "go" ? `structure/go/${e.target}` : null, e.module ? path.dirname(e.module) : null, e.runner === "command" ? path.dirname(e.selftest) : null]).filter(Boolean));
     const folders = [];
     const goDir = path.join(CHECKS_DIR, "structure/go");
-    for (const one of fs.readdirSync(goDir, { withFileTypes: true })) if (one.isDirectory() && one.name !== "load" && one.name !== "workspace") folders.push(`structure/go/${one.name}`);
+    for (const one of fs.readdirSync(goDir, { withFileTypes: true })) if (one.isDirectory() && !SHARED_GO_PACKAGES.includes(one.name) && one.name !== "workspace") folders.push(`structure/go/${one.name}`);
     for (const area of ["structure/ts", "docs", "style", "test"]) {
       for (const one of fs.readdirSync(path.join(CHECKS_DIR, area), { withFileTypes: true })) {
         if (one.isDirectory() && fs.existsSync(path.join(CHECKS_DIR, area, one.name, "check.mjs"))) folders.push(`${area}/${one.name}`);
@@ -68,6 +79,28 @@ describe("the registry", () => {
     }
     assert.ok(folders.length > 0);
     for (const folder of folders) assert.ok(listed.has(folder), `${folder} holds a check and the registry does not list it`);
+  });
+
+  it("starts the tests of every Go folder that holds one", () => {
+    assert.deepEqual(findUnstartedGoTests(path.join(CHECKS_DIR, "structure/go")), []);
+  });
+
+  it("refuses a Go folder with tests that no run starts", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "checks-go-"));
+    try {
+      for (const file of ["layers/check_test.go", "layers/testdata/planted_test.go", "load/layers_test.go", "load/deep/deep_test.go", "shared/shared_test.go", "untested/rule.go", "workspace/check_test.go"]) {
+        fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+        fs.writeFileSync(path.join(dir, file), "package planted\n");
+      }
+      assert.deepEqual(findUnstartedGoTests(dir), ["load/deep", "shared"]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("starts the tests of the shared Go package with any Go check", () => {
+    const layers = goChecks.filter((entry) => entry.name === "go/layers");
+    assert.deepEqual(listGoTestFolders(layers), ["layers", "load"]);
   });
 
   it("lists only paths that match a tracked file", () => {

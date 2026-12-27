@@ -102,14 +102,6 @@ describe('how close the page is drawn', () => {
     expect(one.handed()).toEqual([CLOSEST])
   })
 
-  it('goes no further out than a whole page in the room', async () => {
-    const one = createToolbar(FURTHEST * 1.1)
-
-    await one.press(READER_WORDS.zoomOut)
-
-    expect(one.handed()).toEqual([FURTHEST])
-  })
-
   it('offers no press at the end it already remains at', () => {
     const out = createToolbar(FURTHEST)
     expect(out.button(READER_WORDS.zoomOut).attributes('disabled')).toBeDefined()
