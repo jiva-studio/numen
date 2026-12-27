@@ -12,6 +12,7 @@ import { DECK_CONTEXT } from '../../../../model/cards/context'
 import type { DeckCard } from '../../../../../lib/cards'
 import { getGrid, type Tile } from '../../../../../lib/cards'
 import type { CardModel } from '../../../../../lib/cards'
+import { UNBROKEN, getElement } from '../../fixtures/cards'
 
 interface Corpus {
   readonly card: DeckCard
@@ -21,8 +22,6 @@ interface Corpus {
 }
 
 const ANIMAL: CardModel = { name: 'Animal', fields: ['Name', 'Height', 'Weight', 'Life span'] }
-
-const UNBROKEN = 'supercalifragilisticexpialidociousandthensomemoreofitwithnothingtobreakatanywhere'
 
 const CORPORA = {
   'a card': {
@@ -246,12 +245,6 @@ const meta: Meta<Knobs> = {
 export default meta
 type Story = StoryObj<Knobs>
 
-const found = (canvas: HTMLElement, selector: string): HTMLElement => {
-  const element = canvas.querySelector<HTMLElement>(selector)
-  if (!element) throw new Error(`nothing matching ${selector}`)
-  return element
-}
-
 /**
  * A card cut by a card model of four fields, holding two of them.
  *
@@ -259,8 +252,8 @@ const found = (canvas: HTMLElement, selector: string): HTMLElement => {
  */
 export const ACard: Story = {
   play: async ({ canvasElement }) => {
-    const tile = found(canvasElement, '[data-card="k7m2xq9fzp"]')
-    const value = found(canvasElement, '.card__value')
+    const tile = getElement(canvasElement, '[data-card="k7m2xq9fzp"]')
+    const value = getElement(canvasElement, '.card__value')
     const rule = value.querySelector('.divider')
     const label = value.querySelector('label')
     if (!rule || !label) throw new Error('no rule and no name on it')
@@ -277,19 +270,19 @@ export const ACard: Story = {
     }
 
     // The strip shows the card model of the card and holds the one control to remove it.
-    const header = found(canvasElement, '.card-header')
-    await expect(found(canvasElement, '[data-cut-of]').textContent?.trim()).toBe('Animal')
+    const header = getElement(canvasElement, '.card-header')
+    await expect(getElement(canvasElement, '[data-cut-of]').textContent?.trim()).toBe('Animal')
     await expect(tile.querySelector('[aria-expanded]')).toBeNull()
     await expect(header.querySelectorAll('button')).toHaveLength(1)
 
-    const box = found(canvasElement, '[data-value="Height"]')
+    const box = getElement(canvasElement, '[data-value="Height"]')
     await userEvent.click(box)
     await userEvent.type(box, '!')
     await expect((box as HTMLTextAreaElement).value).toContain('!')
 
     // Every box keeps what was typed, including line breaks and the first field: a
     // field holds as many lines as are written.
-    const first = found(canvasElement, '[data-value="Name"]') as HTMLTextAreaElement
+    const first = getElement(canvasElement, '[data-value="Name"]') as HTMLTextAreaElement
     await userEvent.click(first)
     await userEvent.type(first, '{Enter}b')
     await expect(first.value).toContain('\n')
@@ -300,7 +293,7 @@ export const ACard: Story = {
 export const AFirstFieldOfManyLines: Story = {
   args: { corpus: 'a first field of many lines' },
   play: async ({ canvasElement }) => {
-    const box = found(canvasElement, '[data-value="Question"]') as HTMLTextAreaElement
+    const box = getElement(canvasElement, '[data-value="Question"]') as HTMLTextAreaElement
     await expect(box.value).toContain('\n')
   },
 }
@@ -309,7 +302,7 @@ export const AFirstFieldOfManyLines: Story = {
 export const AValueThatWraps: Story = {
   args: { corpus: 'a value that wraps', width: '18rem' },
   play: async ({ canvasElement }) => {
-    const box = found(canvasElement, '[data-value="Answer"]') as HTMLTextAreaElement
+    const box = getElement(canvasElement, '[data-value="Answer"]') as HTMLTextAreaElement
     await expect(box.value).toMatch(/^Leaves, grass/)
   },
 }
@@ -324,7 +317,7 @@ export const NoTextAtAll: Story = { args: { corpus: 'no text at all' } }
 export const NoCardModel: Story = {
   args: { corpus: 'no card model' },
   play: async ({ canvasElement }) => {
-    const tile = found(canvasElement, '[data-card="m3t9w5rj1x"]')
+    const tile = getElement(canvasElement, '[data-card="m3t9w5rj1x"]')
 
     // The card model is unknown, so no boxes are drawn and the missing card model
     // is named.
@@ -341,10 +334,10 @@ export const NoCardModel: Story = {
 export const CutByNothing: Story = {
   args: { corpus: 'cut by nothing' },
   play: async ({ canvasElement }) => {
-    const tile = found(canvasElement, '[data-card="w4h7p2ctm9"]')
+    const tile = getElement(canvasElement, '[data-card="w4h7p2ctm9"]')
 
     // The strip carries it, in the voice it names a card model in.
-    const cutElement = found(canvasElement, '[data-cut-of]')
+    const cutElement = getElement(canvasElement, '[data-cut-of]')
     await expect(cutElement.textContent?.trim()).toBe('Cut by no card model')
 
     // The problem is reported once: the body shows what the vault found and nothing else.
@@ -380,9 +373,9 @@ export const WhatIsWrongWithIt: Story = {
     await expect(boxes.map((box) => box.value)).toEqual(['Llama', 'Alpaca'])
 
     // The problem with the card comes before the first value.
-    const response = found(canvasElement, '[data-wrong]')
+    const response = getElement(canvasElement, '[data-wrong]')
     await expect(response.textContent).toContain('writes one field twice')
-    const first = found(canvasElement, '.card__value')
+    const first = getElement(canvasElement, '.card__value')
     await expect(
       response.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
