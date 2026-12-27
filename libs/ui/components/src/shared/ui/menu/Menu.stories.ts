@@ -97,7 +97,7 @@ const renderMenu = (args: Knobs) => ({
 })
 
 const meta = {
-  title: 'Controls/Menu',
+  title: 'Components/Common/Controls/Menu',
   component: Menu,
   parameters: {
     layout: 'fullscreen',
@@ -148,6 +148,7 @@ export const Playground: Story = {}
  * closed at the same time.
  */
 export const Choosing: Story = {
+  tags: ['behavior'],
   play: async ({ args }) => {
     await userEvent.click(within(menuElement()!).getByRole('menuitem', { name: 'New child page' }))
     await expect(args.onChoose).toHaveBeenCalledWith('child')
@@ -165,6 +166,7 @@ export const Choosing: Story = {
  * focus, so the highlighted item and the item that would be chosen are the same.
  */
 export const OpenedManually: Story = {
+  tags: ['behavior'],
   play: async ({ args }) => {
     const menu = menuElement()!
     await expect(menu).toHaveFocus()
@@ -189,6 +191,7 @@ export const OpenedManually: Story = {
  * element the menu never contained.
  */
 export const GivingItBack: Story = {
+  tags: ['behavior'],
   args: { trigger: 'keyboard' },
   play: async ({ canvasElement }) => {
     const node = within(canvasElement).getByRole('button', { name: 'A node' })
@@ -215,6 +218,7 @@ export const GivingItBack: Story = {
  * clipping, so this can only fail in a browser.
  */
 export const NotClipped: Story = {
+  tags: ['behavior'],
   render: (args) => ({
     components: { Menu },
     setup() {
@@ -354,22 +358,16 @@ export const FarTooMany: Story = {
   },
 }
 
-/** Not Latin, and not all in one direction. */
-export const NotLatin: Story = {
+/** Text in other scripts and directions, far past any width a menu is drawn at, and with nothing to break at. */
+export const AwkwardText: Story = {
   args: {
     items: [
       { id: 'devanagari', text: DEVANAGARI },
       { id: 'arabic', text: ARABIC },
       { id: 'russian', text: RUSSIAN },
-    ],
-  },
-}
-
-/** Far past any width a menu is drawn at. */
-export const FarTooLong: Story = {
-  args: {
-    items: [
       { id: 'long', text: LONG },
+      { id: 'word', text: UNBREAKABLE },
+      { id: 'link', text: LINK },
       { id: 'open', text: 'Open' },
     ],
   },
@@ -380,6 +378,7 @@ export const FarTooLong: Story = {
  * items. The menu moves to stay within the window.
  */
 export const RequestedAtTheEdge: Story = {
+  tags: ['behavior'],
   args: {
     // Measured from the far edge: the remaining space is narrower than the
     // text at any page width.
@@ -394,16 +393,6 @@ export const RequestedAtTheEdge: Story = {
     await expect(menu).not.toBeNull()
     await expect(document.body.querySelectorAll('.menu__text')).toHaveLength(2)
     await expect(await getVisibleFraction(menu!)).toBe(1)
-  },
-}
-
-/** Nothing to break at: one word, and a URL as users paste it. */
-export const NothingToBreakAt: Story = {
-  args: {
-    items: [
-      { id: 'word', text: UNBREAKABLE },
-      { id: 'link', text: LINK },
-    ],
   },
 }
 
@@ -506,6 +495,7 @@ export const ASecondLine: Story = {
 
 /** Typing lands the keyboard on the item the letters begin. */
 export const TypingToJump: Story = {
+  tags: ['behavior'],
   play: async () => {
     const menu = within(menuElement()!)
     await userEvent.keyboard('c')
@@ -565,6 +555,7 @@ const scrollerOf = (canvasElement: HTMLElement): HTMLElement => {
 }
 
 export const OpenedWhileTheContainerScrolls: Story = {
+  tags: ['behavior'],
   render: renderScrollingOpening,
   play: async ({ args, canvasElement }) => {
     const scroller = scrollerOf(canvasElement)
@@ -580,6 +571,7 @@ export const OpenedWhileTheContainerScrolls: Story = {
 }
 
 export const ClosedByAScrollOfThePerson: Story = {
+  tags: ['behavior'],
   render: renderScrollingOpening,
   play: async ({ args, canvasElement }) => {
     const scroller = scrollerOf(canvasElement)
@@ -617,6 +609,7 @@ const SUBMENU_STORY_ITEMS: MenuItem[] = [
 ]
 
 export const PassingOverSubmenuParent: Story = {
+  tags: ['behavior'],
   args: {
     at: { x: 160, y: 160 },
     items: SUBMENU_STORY_ITEMS,
@@ -635,6 +628,7 @@ export const PassingOverSubmenuParent: Story = {
 }
 
 export const DiagonalMoveIntoSubmenu: Story = {
+  tags: ['behavior'],
   args: {
     at: { x: 160, y: 160 },
     items: SUBMENU_STORY_ITEMS,
@@ -662,6 +656,7 @@ export const DiagonalMoveIntoSubmenu: Story = {
 
 /** The keyboard and the pointer move one active row, so two rows are never lit. */
 export const OneActiveRow: Story = {
+  tags: ['behavior'],
   args: {
     trigger: 'keyboard',
     items: [

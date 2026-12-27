@@ -11,7 +11,7 @@ import { expect, within } from 'storybook/test'
 import { DragPreview } from '.'
 
 const meta = {
-  title: 'Controls/DragPreview',
+  title: 'Components/Common/Overlays/Drag preview',
   component: DragPreview,
   parameters: { layout: 'fullscreen' },
   args: { at: { x: 160, y: 96 }, label: 'Garden shed' },
@@ -29,6 +29,7 @@ export const Label: Story = {
 
 /** The pointer reaches what is under the label, not the label. */
 export const PointerPassesThrough: Story = {
+  tags: ['behavior'],
   render: (args) => ({
     components: { DragPreview },
     setup: () => ({ args }),

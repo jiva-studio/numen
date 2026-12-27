@@ -8,13 +8,14 @@ import { expect, within } from 'storybook/test'
 import DemoWindow from './fixtures/demo/ui/DemoWindow.vue'
 
 const meta: Meta = {
-  title: 'Application/Demo',
+  title: 'Screenshots/Desktop/Landing/Demo',
   parameters: { layout: 'fullscreen' },
 }
 
 export default meta
 type Story = StoryObj
 
+/** The window with the note Entropy in front. */
 export const Demo: Story = {
   tags: ['screenshot'],
   parameters: {

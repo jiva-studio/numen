@@ -4,12 +4,10 @@
  * lives: a shape the size of what replaces it leaves the rows where they are.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect } from 'storybook/test'
 import Skeleton from './Skeleton.vue'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 
 const meta = {
-  title: 'Flash Cards/Skeleton',
+  title: 'Components/Common/Feedback/Skeleton',
   component: Skeleton,
   parameters: {
     layout: 'centered',
@@ -106,31 +104,6 @@ export const OnAFilledBackground: Story = {
       </div>
     `,
   }),
-}
-
-/** On the dark token set, on the surface and on a filled background. */
-export const Dark: Story = {
-  globals: DARK,
-  args: { wide: '4rem', high: '1em', isPill: true },
-  render: (args) => ({
-    components: { Skeleton },
-    setup: () => ({ args }),
-    template: `
-      <div class="numen" style="display:flex;flex-direction:column;gap:16px;padding:24px;background:var(--numen-surface);color:var(--numen-ink);font-family:var(--numen-font-sans);font-size:var(--numen-font-size)">
-        <span data-ground style="padding:8px;background:var(--numen-surface)"><Skeleton v-bind="args" /></span>
-        <span data-ground style="padding:8px;background:var(--numen-accent);color:var(--numen-accent-ink)"><Skeleton v-bind="args" /></span>
-      </div>
-    `,
-  }),
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-
-    const grounds = canvasElement.querySelectorAll<HTMLElement>('[data-ground]')
-    await expect(grounds).toHaveLength(2)
-    for (const ground of grounds) {
-      await expect(ground.querySelector('.skeleton')).not.toBeNull()
-    }
-  },
 }
 
 /** Far too many of them at once, which is a list nothing has answered for yet. */

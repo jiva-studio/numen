@@ -1,20 +1,15 @@
-import { onBeforeUnmount, ref } from 'vue'
+import { ref } from 'vue'
 import { closeTab } from '@/features/workspace'
 import { DEMO_TABS, createDemoWorkspace } from '../lib/tabs'
 import { createAgent } from './agent'
-import { createPlayer } from './player'
 
 /**
- * The state of the demo window: its agent conversation, its player, and the workspace of panes and
- * tabs. The player pauses when the window unmounts.
+ * The state of the demo window: its agent conversation, and the workspace of panes and tabs.
  */
 export function useDemoWindow() {
   const agent = createAgent()
-  const player = createPlayer()
   const workspace = ref(createDemoWorkspace())
   const tabs = ref(DEMO_TABS)
-
-  onBeforeUnmount(player.pause)
 
   function close(id: string): void {
     workspace.value = closeTab(workspace.value, id)
@@ -23,5 +18,5 @@ export function useDemoWindow() {
 
   const getKind = (id: string) => tabs.value.find((one) => one.id === id)?.kind
 
-  return { agent, player, workspace, tabs, close, getKind }
+  return { agent, workspace, tabs, close, getKind }
 }

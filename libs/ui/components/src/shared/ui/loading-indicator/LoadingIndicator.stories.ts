@@ -6,7 +6,7 @@ import { expect, waitFor, within } from 'storybook/test'
 import LoadingIndicator from './LoadingIndicator.vue'
 
 const meta = {
-  title: 'LoadingIndicator',
+  title: 'Components/Common/Feedback/Loading indicator',
   component: LoadingIndicator,
   parameters: {
     layout: 'fullscreen',

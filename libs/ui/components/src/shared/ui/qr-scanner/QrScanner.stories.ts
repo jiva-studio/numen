@@ -20,7 +20,7 @@ const WORDS = {
 }
 
 const meta = {
-  title: 'QrScanner',
+  title: 'Components/Common/Content/QR scanner',
   component: QrScanner,
   parameters: { layout: 'centered' },
   args: { words: WORDS },
@@ -111,6 +111,7 @@ const filmCode = (text: string) => (): Promise<MediaStream> => {
 
 /** The camera films the QR code of a link: the scanner says its text once. */
 export const ReadsALink: Story = {
+  tags: ['behavior'],
   args: { camera: filmCode(LINK_TEXT), onScanned: fn(), onFailed: fn() },
   play: async ({ args, canvasElement }) => {
     await userEvent.click(canvasElement)

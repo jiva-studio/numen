@@ -1,7 +1,6 @@
 /**
- * Every state a searchable list has to survive, in the light token set and the
- * dark one. Also the test corpus: each story is run in a browser by
- * `@storybook/addon-vitest`.
+ * Every state a searchable list has to survive. Also the test corpus: each
+ * story is run in a browser by `@storybook/addon-vitest`.
  *
  * The frame is one container: the search line first, a rule, and the rows in
  * the same frame, so what is judged here is what every list that is searched
@@ -46,7 +45,7 @@ const SHELVES: readonly ListItem[] = Array.from({ length: 60 }, (_, index) => ({
 }))
 
 const meta: Meta<Knobs> = {
-  title: 'Controls/SearchableList',
+  title: 'Components/Common/Controls/Searchable list',
   parameters: { layout: 'centered' },
   args: {
     items: MODELS,
@@ -121,6 +120,7 @@ export const Grouped: Story = {
 
 /** Typing narrows the rows, the arrows move on them, and Enter chooses. */
 export const Filtering: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)
     const field = canvas.getByRole('combobox')
@@ -150,6 +150,7 @@ export const LongList: Story = {
  * follow it, over a row the pointer rests on.
  */
 export const FollowsTheItemInForce: Story = {
+  tags: ['behavior'],
   render: () => ({
     components: { SearchableList },
     setup() {
@@ -266,6 +267,7 @@ export const Popup: Story = {
 
 /** A press on the button that opened the popup closes it, and the next press opens it again. */
 export const ClosesFromItsTrigger: Story = {
+  tags: ['behavior'],
   render: (args) => ({
     components: { SearchableListPopup },
     setup: () => {

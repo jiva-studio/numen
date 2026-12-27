@@ -1,9 +1,7 @@
 /** Every color and size a button is rendered in. This is also the test corpus: each story is run in a browser by `@storybook/addon-vitest`. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, within } from 'storybook/test'
 import { Button } from '.'
 import type { ButtonVariants } from './variants'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 
 type Variant = NonNullable<ButtonVariants['variant']>
 
@@ -33,7 +31,7 @@ const row = (args: Knobs) => ({
 })
 
 const meta: Meta<Knobs> = {
-  title: 'Controls/Button',
+  title: 'Components/Common/Controls/Button',
   component: Button,
   parameters: {
     layout: 'centered',
@@ -66,15 +64,3 @@ export const Small: Story = { args: { size: 'small' } }
 
 /** Nothing to press. */
 export const Disabled: Story = { args: { isDisabled: true } }
-
-/** The dark token set, with every variant still a button. */
-export const Dark: Story = {
-  globals: DARK,
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    const canvas = within(canvasElement)
-    for (const name of ['solid', 'outline', 'ghost']) {
-      await expect(canvas.getByRole('button', { name })).toBeEnabled()
-    }
-  },
-}

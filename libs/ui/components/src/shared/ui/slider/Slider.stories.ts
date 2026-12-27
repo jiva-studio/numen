@@ -9,6 +9,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor } from 'storybook/test'
 import { ref } from 'vue'
 import Slider from './Slider.vue'
+import { LONG, RUSSIAN } from '@/shared/fixtures/prose'
 
 interface Knobs {
   value: number
@@ -22,7 +23,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Controls/Slider',
+  title: 'Components/Common/Controls/Slider',
   component: Slider,
   parameters: { layout: 'centered' },
   argTypes: {
@@ -122,6 +123,7 @@ export const UnderTheFloor: Story = {
  * step back returns to the value the step up started from.
  */
 export const AStepAtTheCeiling: Story = {
+  tags: ['behavior'],
   args: { min: 0, max: 10, step: 3, value: 9 },
   play: async ({ canvasElement }) => {
     await userEvent.tab()
@@ -136,12 +138,33 @@ export const AStepAtTheCeiling: Story = {
 /** A track in a narrow box. */
 export const ANarrowBox: Story = { args: { width: '4rem' } }
 
-/** A name in another script. */
-export const OtherScripts: Story = { args: { label: 'Доля просроченных' } }
-
-/** A name far longer than anything a setting is called. */
-export const FarTooLong: Story = {
-  args: { label: 'What part of a session goes to the overdue pile before new material '.repeat(2) },
+/** A name in another script, and a name far longer than anything a setting is called. */
+export const AwkwardText: Story = {
+  render: (args) => ({
+    components: { Slider },
+    setup: () => ({
+      args,
+      rows: ref([RUSSIAN, LONG].map((label) => ({ label, share: args.value }))),
+    }),
+    template: `
+      <div style="display: flex; flex-direction: column; gap: 1rem; padding: 2rem">
+        <div v-for="(row, at) in rows" :key="at" style="display: flex; align-items: center; gap: 0.625rem">
+          <span :id="'slider-label-' + at">{{ row.label }}</span>
+          <div :style="{ flex: 'none', inlineSize: args.width }">
+            <Slider
+              v-model="row.share"
+              :aria-labelledby="'slider-label-' + at"
+              :min="args.min"
+              :max="args.max"
+              :step="args.step"
+              :is-disabled="args.isDisabled"
+            />
+          </div>
+          <span style="font-variant-numeric: tabular-nums">{{ row.share }}%</span>
+        </div>
+      </div>
+    `,
+  }),
 }
 
 /** A slider that cannot be moved. */
@@ -149,6 +172,7 @@ export const Disabled: Story = { args: { isDisabled: true } }
 
 /** It is announced as a slider standing at a value, and takes its name from the words beside it. */
 export const AnnouncedAsASlider: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const control = handle(canvasElement)
     await expect(control.getAttribute('role')).toBe('slider')
@@ -162,6 +186,7 @@ export const AnnouncedAsASlider: Story = {
 
 /** The arrows move it a step, and home and end take it to the ends. */
 export const TheKeyboardMovesIt: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const control = handle(canvasElement)
 
@@ -183,6 +208,7 @@ export const TheKeyboardMovesIt: Story = {
 }
 
 export const TheFigureIsReadOutAdjacentToIt: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await expect(handle(canvasElement).textContent).toBe('')
     await expect(canvasElement.textContent).toContain('40%')
@@ -198,6 +224,7 @@ export const TheFigureIsReadOutAdjacentToIt: Story = {
  * passed.
  */
 export const CommitsWhenTheKeyIsLetGo: Story = {
+  tags: ['behavior'],
   render: (args) => ({
     components: { Slider },
     setup: () => {
@@ -237,6 +264,7 @@ export const CommitsWhenTheKeyIsLetGo: Story = {
 
 /** A key walk emits the place it rests at, once. */
 export const EmitsWhereTheHandleRests: Story = {
+  tags: ['behavior'],
   args: { onCommit: fn() },
   play: async ({ canvasElement, args }) => {
     await userEvent.tab()
@@ -251,6 +279,7 @@ export const EmitsWhereTheHandleRests: Story = {
 }
 
 export const DisabledTakesNoKeyboard: Story = {
+  tags: ['behavior'],
   args: { isDisabled: true },
   play: async ({ canvasElement }) => {
     const control = handle(canvasElement)

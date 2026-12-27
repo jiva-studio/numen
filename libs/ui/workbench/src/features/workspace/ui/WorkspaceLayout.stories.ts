@@ -67,7 +67,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Workspace',
+  title: 'Components/Desktop/Workspace/Layout',
   component: WorkspaceLayout,
   parameters: { layout: 'fullscreen' },
   argTypes: {
@@ -212,7 +212,7 @@ async function dragTo(from: Element, to: { clientX: number; clientY: number }): 
 
 /** Dragging a tab to the right edge of a pane divides that pane. */
 export const DividesOnAnEdge: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const main = getPane(canvasElement, 'main')
     await dragTo(getTab(canvasElement, 'chat'), getPointerPosition(main, 0.95))
@@ -230,7 +230,7 @@ export const DividesOnAnEdge: Story = {
 
 /** Dragging a tab into the middle of another pane joins its stack. */
 export const JoinsAStack: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const main = getPane(canvasElement, 'main')
     await dragTo(getTab(canvasElement, 'chat'), getPointerPosition(main))
@@ -242,7 +242,7 @@ export const JoinsAStack: Story = {
 
 /** Letting a tab go where it was picked up changes nothing. */
 export const StaysPut: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   args: { arrangement: 'side by side' },
   play: async ({ canvasElement }) => {
     const paneIds = () =>
@@ -260,7 +260,7 @@ export const StaysPut: Story = {
 
 /** Dragging to the outer edge divides the whole workspace. */
 export const DividesTheWorkspace: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   args: { arrangement: 'crowded' },
   play: async ({ canvasElement }) => {
     const frame = canvasElement.querySelector('.workspace')!
@@ -278,7 +278,7 @@ export const DividesTheWorkspace: Story = {
 
 /** A tab dropped on a strip takes its place among the others. */
 export const ReordersInAStrip: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   args: { arrangement: 'crowded' },
   play: async ({ canvasElement }) => {
     const first = getTab(canvasElement, 'one')
@@ -294,7 +294,7 @@ export const ReordersInAStrip: Story = {
 
 /** Closing the last tab of a pane clears the pane away. */
 export const ClosesAPane: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const close = within(getTab(canvasElement, 'chat') as HTMLElement).getByRole('button')
 
@@ -308,7 +308,7 @@ export const ClosesAPane: Story = {
 
 /** Pressing a close button emits the tab with a way to hold it open. */
 export const EmitsTheTabToClose: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   args: { onClose: fn() },
   play: async ({ canvasElement, args }) => {
     const close = within(getTab(canvasElement, 'chat') as HTMLElement).getByRole('button')
@@ -323,7 +323,7 @@ export const EmitsTheTabToClose: Story = {
 
 /** Pressing a tab emits it as the one to show. */
 export const EmitsTheTabPressed: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   args: { arrangement: 'crowded', onActivate: fn() },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(getTab(canvasElement, 'three'))
@@ -336,7 +336,7 @@ export const EmitsTheTabPressed: Story = {
 
 /** Closing the last tab in the workspace leaves one pane, holding nothing. */
 export const ClosesTheLastTab: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   args: { arrangement: 'alone' },
   play: async ({ canvasElement }) => {
     const close = within(getTab(canvasElement, 'plex') as HTMLElement).getByRole('button')
@@ -352,7 +352,7 @@ export const ClosesTheLastTab: Story = {
 
 /** The strip is walked with the arrows, and what is reached is shown. */
 export const WalksWithTheKeyboard: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   args: { arrangement: 'crowded' },
   play: async ({ canvasElement }) => {
     const first = getTab(canvasElement, 'one') as HTMLElement
@@ -377,7 +377,7 @@ export const WalksWithTheKeyboard: Story = {
  * focus change is part of that default.
  */
 export const WalksOnFromAPress: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   args: { arrangement: 'crowded' },
   play: async ({ canvasElement }) => {
     // Somewhere else entirely to start from, as a panel that was being typed in.
@@ -397,7 +397,7 @@ export const WalksOnFromAPress: Story = {
 
 /** Escape in a panel returns to the tab the panel is held under. */
 export const LeavesAPanel: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const panel = canvasElement.querySelector('[role="tabpanel"][data-showing]') as HTMLElement
     panel.focus()
@@ -415,7 +415,7 @@ export const LeavesAPanel: Story = {
  * pointer move, so a text selection would be visible during the drag.
  */
 export const SelectsNothingWhileResizing: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const handle = canvasElement.querySelector('.branch__handle')
     if (!handle) throw new Error('no handle')
@@ -453,7 +453,7 @@ export const SelectsNothingWhileResizing: Story = {
  * unless the hit area is stacked above it, and an editor there starts a selection extending through its text for the whole drag.
  */
 export const CatchesAPressOnEitherSideOfTheLine: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const handle = canvasElement.querySelector('.branch__handle')
     if (!handle) throw new Error('no handle')
@@ -469,7 +469,7 @@ export const CatchesAPressOnEitherSideOfTheLine: Story = {
  * Only a browser can answer it: the splitter takes the pointer by where it is, which a made-up event does not say.
  */
 export const DragsFromItsWholeReach: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const handle = canvasElement.querySelector('.branch__handle') as HTMLElement
     const split = handle.getAttribute('aria-valuenow')
@@ -488,7 +488,7 @@ export const DragsFromItsWholeReach: Story = {
 
 /** A handle lying across a branch is caught over its whole reach as well. */
 export const DragsFromItsWholeReachDownwards: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   args: { arrangement: 'nested' },
   play: async ({ canvasElement }) => {
     const handle = canvasElement.querySelector(

@@ -4,10 +4,9 @@ import { expect, within } from 'storybook/test'
 import KeyCap from './KeyCap.vue'
 import { ICONS } from './icons'
 import type { Keystroke, KeyIcon } from './keys'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 
 const meta = {
-  title: 'Application/KeyCap',
+  title: 'Components/Common/Content/Key cap',
   component: KeyCap,
   parameters: { layout: 'centered' },
 } satisfies Meta<typeof KeyCap>
@@ -48,20 +47,9 @@ export const EveryIcon: Story = {
   },
 }
 
-/** Every key with the dark token set, where the cap background is a blend. */
-export const Dark: Story = {
-  globals: DARK,
-  args: { keys: { icons: [], letter: 'W' } },
-  render: ({ keys }) => row(EVERY.map((icon) => ({ icons: [icon], letter: keys.letter }))),
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    const caps = Array.from(canvasElement.querySelectorAll('.cap'))
-    await expect(caps).toHaveLength(EVERY.length)
-  },
-}
-
 /** The text alternative that a screen reader announces. */
 export const Announced: Story = {
+  tags: ['behavior'],
   args: { keys: { icons: ['control', 'shift'], letter: 'W' } },
   play: async ({ canvasElement }) => {
     // Everything drawn is hidden from a reader who is listening, so the

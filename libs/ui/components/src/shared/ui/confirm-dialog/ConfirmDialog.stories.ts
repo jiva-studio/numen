@@ -5,6 +5,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import ConfirmDialog from './ConfirmDialog.vue'
+import { LONG, RUSSIAN } from '@/shared/fixtures/prose'
 
 interface Knobs {
   text: string
@@ -14,7 +15,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Controls/Confirm dialog',
+  title: 'Components/Common/Overlays/Confirm dialog',
   component: ConfirmDialog,
   parameters: { layout: 'fullscreen' },
   argTypes: {
@@ -50,18 +51,12 @@ export const Danger: Story = {
 /** A question without harm in it. */
 export const Default: Story = { args: { tone: 'default', text: 'Open the page in the browser?' } }
 
-/** A question far longer than anything asked. */
-export const FarTooLong: Story = {
-  args: {
-    text: 'Delete everything that was written in this place and all that depends on it? '.repeat(6),
-  },
-}
-
-/** A question in another script. */
-export const OtherScripts: Story = { args: { text: 'Удалить заметку? Её не вернуть.' } }
+/** A question in another script and far longer than anything asked. */
+export const AwkwardText: Story = { args: { text: `${RUSSIAN} ${LONG}` } }
 
 /** Pressing the confirm button emits `confirm` and not `cancel`. */
 export const Confirming: Story = {
+  tags: ['behavior'],
   play: async ({ args }) => {
     await userEvent.click(within(document.body).getByRole('button', { name: 'Delete' }))
     await expect(args.onConfirm).toHaveBeenCalledTimes(1)
@@ -71,6 +66,7 @@ export const Confirming: Story = {
 
 /** Pressing the cancel button emits `cancel` and not `confirm`. */
 export const Cancelling: Story = {
+  tags: ['behavior'],
   play: async ({ args }) => {
     await userEvent.click(within(document.body).getByRole('button', { name: 'Cancel' }))
     await expect(args.onCancel).toHaveBeenCalledTimes(1)

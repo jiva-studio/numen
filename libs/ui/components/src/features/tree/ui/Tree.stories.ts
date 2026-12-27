@@ -138,8 +138,7 @@ const CORPORA = {
     open: Array.from({ length: DEEP_LEVELS }, (_, index) => `level-${index + 1}`),
   },
   many: { rows: many(2000), open: [] },
-  'other scripts': { rows: CYRILLIC, open: ['грядки'] },
-  unbroken: { rows: UNBROKEN, open: [] },
+  'awkward text': { rows: [...CYRILLIC, ...UNBROKEN], open: ['грядки'] },
   nameless: { rows: NAMELESS, open: ['blank-holder'] },
   one: { rows: [{ id: 'only', name: 'Only', hasChildren: false }], open: [] },
   empty: { rows: [], open: [] },
@@ -162,7 +161,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Tree',
+  title: 'Components/Common/Content/Tree',
   component: Tree,
   parameters: { layout: 'fullscreen' },
   argTypes: {
@@ -264,11 +263,8 @@ export const Nested: Story = { args: { corpus: 'nested' } }
 /** Two thousand rows, far more than the window can display. */
 export const Many: Story = { args: { corpus: 'many' } }
 
-/** Names that are not Latin. */
-export const OtherScripts: Story = { args: { corpus: 'other scripts' } }
-
-/** A name far too long, and one with nothing in it to break at. */
-export const Unbroken: Story = { args: { corpus: 'unbroken' } }
+/** Names that are not Latin, a name far too long, and one with nothing in it to break at. */
+export const AwkwardText: Story = { args: { corpus: 'awkward text' } }
 
 /** Rows whose names are the empty string. */
 export const Nameless: Story = { args: { corpus: 'nameless' } }
@@ -319,7 +315,7 @@ async function dragTo(from: Element, to: { clientX: number; clientY: number }): 
 
 /** The arrows open a row, walk into it, and shut it again. */
 export const WalksWithTheKeyboard: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     getRow(canvasElement, 'plans').focus()
 
@@ -339,7 +335,7 @@ export const WalksWithTheKeyboard: Story = {
 
 /** Opening a folder and shutting it again each emit the folder. */
 export const EmitsOpenAndClose: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   args: { onOpen: fn(), onClose: fn() },
   play: async ({ canvasElement, args }) => {
     getRow(canvasElement, 'plans').focus()
@@ -357,7 +353,7 @@ export const EmitsOpenAndClose: Story = {
 
 /** Dragging a row over the middle of one that holds puts it inside. */
 export const DragsIntoARow: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await dragTo(getRow(canvasElement, 'loose'), getPointerPosition(getRow(canvasElement, 'work')))
 
@@ -374,7 +370,7 @@ export const DragsIntoARow: Story = {
 
 /** Dragging a row over the end of another puts it between. */
 export const DragsBetweenRows: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const row = getRow(canvasElement, 'work')
     await dragTo(getRow(canvasElement, 'loose'), getPointerPosition(row, 0.5, 0.05))
@@ -392,7 +388,7 @@ export const DragsBetweenRows: Story = {
 
 /** A press with the join key held takes a row into the selection, and out of it again. */
 export const JoinsARow: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     // A single pointer, so any key held down is still held at the press.
     const hand = userEvent.setup()
@@ -410,7 +406,7 @@ export const JoinsARow: Story = {
 
 /** A press with Shift held extends the selection from the anchor, wherever the rows are rendered. */
 export const ReachesToARow: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const hand = userEvent.setup()
     await hand.click(getRow(canvasElement, 'plans'))
@@ -446,7 +442,7 @@ export const DraggingSeveral: Story = {
 
 /** Two rows dropped over a folder land in it together. */
 export const DragsSeveralIntoARow: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   args: { selected: ['pages', 'loose'] },
   play: async ({ canvasElement }) => {
     await dragTo(getRow(canvasElement, 'loose'), getPointerPosition(getRow(canvasElement, 'work')))
@@ -465,7 +461,7 @@ export const DragsSeveralIntoARow: Story = {
 
 /** A row cannot be dragged inside its contents, and dropping moves nothing. */
 export const RejectsWhatItContains: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const before = getDrawnRows(canvasElement)
 
@@ -478,7 +474,7 @@ export const RejectsWhatItContains: Story = {
 
 /** A name typed over a row, and taken. */
 export const TakesAName: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   args: { renamingPath: 'pages' },
   play: async ({ canvasElement }) => {
     const field = canvasElement.querySelector<HTMLInputElement>('.tree__field')
@@ -494,7 +490,7 @@ export const TakesAName: Story = {
 
 /** A name typed over a row, and abandoned. */
 export const AbandonsAName: Story = {
-  tags: ['!dev'],
+  tags: ['behavior'],
   args: { renamingPath: 'pages' },
   play: async ({ canvasElement }) => {
     const field = canvasElement.querySelector<HTMLInputElement>('.tree__field')
