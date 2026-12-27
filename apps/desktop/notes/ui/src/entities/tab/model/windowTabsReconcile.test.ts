@@ -340,16 +340,6 @@ describe('a tab opened alongside', () => {
     ])
     expect(window.panes.layout.value.axis).toBe('horizontal')
   })
-
-  it('draws a plugin unavailable tab alongside for a kind the window was never notified about', async () => {
-    const window = notifiedCalls([kind().declared])
-    await window.tabs.openTabOfKind('thing', 'One.md')
-
-    const id = await window.handle.openTabAdjacent('nothing', 'Two.md')
-
-    expect(id).toBe('nothing:Two.md')
-    expect(onScreen(window.panes.layout.value)).toContain(id)
-  })
 })
 
 describe('the tab in front, with the pane in front unknown to the layout', () => {

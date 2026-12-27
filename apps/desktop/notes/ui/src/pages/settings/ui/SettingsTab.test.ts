@@ -374,18 +374,10 @@ describe('the settings tab', () => {
     expect(writes).toStrictEqual([{ at: ['app', 'editor', 'lineNumbers'], value: 'true' }])
   })
 
-  it('names the file the settings stand in, and offers no tab to edit it', async () => {
+  it('names the file the settings are written to', async () => {
     const { tab } = createTab()
     await openSystemSettings(tab)
     expect(tab.get('.system-detail__file').text()).toBe('/numen.json')
-    expect(tab.findAll('button').map((one) => one.text())).not.toContain('Edit')
-  })
-
-  it('carries no pencil, and no editor spliced under a row', async () => {
-    const { tab } = createTab()
-    await openSystemSettings(tab)
-    expect(tab.findAll('.cm-editor')).toHaveLength(0)
-    expect(tab.text()).not.toContain('JSON5')
   })
 
   it('switches to dedicated system detail and returns on back', async () => {

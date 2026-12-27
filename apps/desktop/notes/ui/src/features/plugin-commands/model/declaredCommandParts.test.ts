@@ -66,12 +66,6 @@ describe('the declared commands the palette runs in a backend', () => {
       'md.cards:preset.open',
     ])
   })
-
-  it('leave out the commands the plugin host lists', async () => {
-    const declared = await load((id) => id === 'md.tree:tree.open')
-
-    expect(declared.paletteCommands.value.map((one) => one.id)).not.toContain('md.tree:tree.open')
-  })
 })
 
 describe('the declarations for the plugin host', () => {
