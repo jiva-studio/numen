@@ -1,6 +1,7 @@
 package refresh
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -173,5 +174,32 @@ func TestWatchersQueueAndDequeueNotifications(t *testing.T) {
 		}
 	default:
 		t.Fatal("expected IsRunning false change on dequeue")
+	}
+}
+
+func TestARunBeforeTheTurnOfAListedSearchIsTheOnlyOneTheWatchReceives(t *testing.T) {
+	rig := newFakeRig(t, 0)
+	rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
+	changes, stop := rig.view.Watch(unitVault, unitPathA)
+	vault := rig.batch.open(unitVault)
+
+	due, err := rig.batch.listDueSearches(t.Context(), unitVault, vault)
+	if err != nil || len(due) != 1 {
+		t.Fatalf("listDueSearches = %+v, %v, want the search without a cache", due, err)
+	}
+	if _, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA); err != nil {
+		t.Fatal(err)
+	}
+	if err := rig.batch.runBatch(t.Context(), unitVault, vault, due); err != nil {
+		t.Fatal(err)
+	}
+	stop()
+
+	var received []Change
+	for change := range changes {
+		received = append(received, change)
+	}
+	if want := []Change{{IsRunning: true}, {ComputedAt: getUnitTime()}}; !slices.Equal(received, want) {
+		t.Errorf("changes = %+v, want %+v", received, want)
 	}
 }
