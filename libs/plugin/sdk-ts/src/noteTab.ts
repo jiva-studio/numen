@@ -35,6 +35,8 @@ export interface NoteTabState {
   // Reads the file that changed on disk, dropping the text on screen.
   takeFile?(): void
   followLink?(address: string): void
+  // Tells the window whether the heading the note starts with is in view; false for a note without one.
+  updateTitleInView?(isInView: boolean): void
   // Hands the window the editor, which it lays out again when the tab is shown.
   attachEditor?(editor: EditorHandle | null): void
   // Lays the attached editor out again; the window calls it where the size of the text changed.

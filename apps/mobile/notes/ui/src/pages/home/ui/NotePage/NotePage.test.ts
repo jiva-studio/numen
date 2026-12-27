@@ -155,6 +155,38 @@ describe('a note that is opened', () => {
   })
 })
 
+describe('the head of a note', () => {
+  const waitForMeasure = () => new Promise((resolve) => setTimeout(resolve, 50))
+  const readHead = (home: VueWrapper) => home.get('.note-page__head').text()
+
+  async function scrollTo(home: VueWrapper, top: number): Promise<void> {
+    for (const one of getScrollers(home)) {
+      one.scrollTop = top
+      one.dispatchEvent(new Event('scroll'))
+    }
+    await waitForMeasure()
+  }
+
+  it('names the folder at the top of the note, and the note once its heading is scrolled away', async () => {
+    const { home } = await openNote(PEAS)
+    await waitForMeasure()
+    expect(readHead(home)).toBe('Garden')
+
+    await scrollTo(home, 500)
+    expect(readHead(home)).toBe('Peas')
+
+    await scrollTo(home, 0)
+    expect(readHead(home)).toBe('Garden')
+  })
+
+  it('names a note that starts with no heading at once', async () => {
+    const { home } = await openNote(BEANS)
+    await waitForMeasure()
+
+    expect(readHead(home)).toBe('Beans')
+  })
+})
+
 describe('a note that is edited', () => {
   it('becomes editable where it is after a tap on Edit, and no keyboard opens yet', async () => {
     const { home } = await openNote(PEAS)

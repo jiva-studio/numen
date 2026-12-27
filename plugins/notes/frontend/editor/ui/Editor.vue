@@ -34,6 +34,8 @@ const emit = defineEmits<{
   (event: 'open', address: string): void
   /** The user pressed `Ctrl+S` to save the text now. */
   (event: 'save'): void
+  /** The heading the text starts with came into view or left it; false for a text without one. */
+  (event: 'title-in-view', isInView: boolean): void
 }>()
 
 defineExpose({

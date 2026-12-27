@@ -6,7 +6,7 @@
 import { win } from '@numen/ui'
 import { EditorView, ViewPlugin } from '@codemirror/view'
 
-const getScrollRoom = (view: EditorView): { top: number; bottom: number } => {
+export const getScrollRoom = (view: EditorView): { top: number; bottom: number } => {
   const { scrollPaddingTop, scrollPaddingBottom } = win.getComputedStyle(view.scrollDOM)
   return {
     top: Number.parseFloat(scrollPaddingTop) || 0,

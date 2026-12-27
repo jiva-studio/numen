@@ -4,6 +4,7 @@
  */
 import './noLayout'
 import { EditorView } from '@codemirror/view'
+import { forceParsing } from '@codemirror/language'
 
 function findText(page: HTMLElement): HTMLElement | null {
   const panes = [...page.querySelectorAll('[data-plugin-id]')]
@@ -41,10 +42,13 @@ function getView(page: HTMLElement): EditorView {
 export const readMarkdown = (page: HTMLElement): string => getView(page).state.doc.toString()
 
 /** The text a person sees, a line of the page to a line. */
-export const readDrawnText = (page: HTMLElement): string =>
-  [...getView(page).contentDOM.querySelectorAll('.cm-line')]
+export function readDrawnText(page: HTMLElement): string {
+  const view = getView(page)
+  forceParsing(view, view.state.doc.length, 5000)
+  return [...view.contentDOM.querySelectorAll('.cm-line')]
     .map((line) => line.textContent)
     .join('\n')
+}
 
 export const isEditable = (page: HTMLElement): boolean =>
   getView(page).contentDOM.getAttribute('contenteditable') === 'true'

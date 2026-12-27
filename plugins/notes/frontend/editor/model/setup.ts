@@ -44,6 +44,7 @@ import { live, sourceWikilinks, wholeLines } from './live/live'
 import { reading } from './live/reading'
 import { measureInView } from './measureInView'
 import { scrollRoom } from './scrollRoom'
+import { titleInView } from './titleInView'
 import { renderBracketMatch } from '../lib/live/wikilinks'
 import { HEADING } from '../lib/live/styles'
 import { saveHandler } from '../lib/outside'
@@ -194,6 +195,7 @@ export const setup = (settings: Settings = {}): Extension => [
   drawSelection(),
   measureInView,
   scrollRoom,
+  titleInView,
   highlightActiveLine(),
   rectangularSelection(),
   createPageTooltips(),

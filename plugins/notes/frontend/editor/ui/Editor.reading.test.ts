@@ -5,6 +5,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EditorSelection } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import { forceParsing } from '@codemirror/language'
 import Editor from './Editor.vue'
 
 const mounted: { unmount: () => void }[] = []
@@ -17,8 +18,12 @@ const mountEditor = (modelValue: string, isReadonly = true) => {
   return { wrapper, view }
 }
 
-const readPage = (view: EditorView): string =>
-  [...view.contentDOM.querySelectorAll('.cm-line')].map((line) => line.textContent).join('\n')
+const readPage = (view: EditorView): string => {
+  forceParsing(view, view.state.doc.length, 5000)
+  return [...view.contentDOM.querySelectorAll('.cm-line')]
+    .map((line) => line.textContent)
+    .join('\n')
+}
 
 const select = (view: EditorView, anchor: number, head = anchor) =>
   view.dispatch({ selection: EditorSelection.single(anchor, head) })

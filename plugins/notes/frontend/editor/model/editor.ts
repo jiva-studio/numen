@@ -23,7 +23,7 @@ import {
   tabSizeCompartment,
   wrapCompartment,
 } from './setup'
-import { addressOpener, addressResolver, saveHandler } from '../lib/outside'
+import { addressOpener, addressResolver, saveHandler, titleHandler } from '../lib/outside'
 import { createOutsideText } from './outsideText'
 
 export interface EditorProps {
@@ -43,6 +43,7 @@ export interface EditorProps {
 interface EditorEmit {
   (event: 'open', address: string): void
   (event: 'save'): void
+  (event: 'title-in-view', isInView: boolean): void
 }
 
 export interface EditorStateOptions {
@@ -198,6 +199,7 @@ export function useEditor(options: EditorStateOptions) {
           addressResolver.of((address) => options.props.resolve?.(address) ?? address),
           addressOpener.of((address) => options.emit('open', address)),
           saveHandler.of(() => options.emit('save')),
+          titleHandler.of((isInView) => options.emit('title-in-view', isInView)),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged) return
             ownerText = outside.readText(update)
