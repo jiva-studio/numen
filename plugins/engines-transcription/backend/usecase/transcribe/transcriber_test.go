@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -219,16 +218,17 @@ func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
 			s := newScene(t)
 			tc.fail(s)
 
-			if err := s.run(t, "Lectures", lecture); !errors.Is(err, errBoom) {
-				t.Errorf("the run returned %v, want %v", err, errBoom)
-			}
+			err := s.run(t, "Lectures", lecture)
 
+			if !errors.Is(err, errBoom) {
+				t.Fatalf("the run returned %v, want %v", err, errBoom)
+			}
 			if puts := s.space.Texts.ListPuts(); len(puts) != tc.puts {
 				t.Errorf("the versions put are %+v, want %d", puts, tc.puts)
 			}
-			tasks := s.queue.ListTasks()
-			if len(tasks) != 1 || tasks[0].ID != lectureTask || tasks[0].Detail != lecture || !strings.Contains(tasks[0].FailureReason, errBoom.Error()) {
-				t.Errorf("the tasks are %+v, want that of the run with its failure", tasks)
+			want := host.Task{ID: lectureTask, Title: "Transcribing a recording", Detail: lecture, FailureReason: err.Error(), IsUserStarted: true}
+			if tasks := s.queue.ListTasks(); !slices.Equal(tasks, []host.Task{want}) {
+				t.Errorf("the tasks are %+v, want %+v", tasks, want)
 			}
 		})
 	}
@@ -256,7 +256,9 @@ func TestTheErrorOfARecordingNamesItsFileAndTheMoment(t *testing.T) {
 }
 
 func TestTheTaskCountsTheSecondsHeard(t *testing.T) {
+	const length = 1998
 	s := newScene(t)
+	s.model.segments[1].To = length*1000 + 999
 
 	s.transcribe(t)
 
@@ -264,8 +266,8 @@ func TestTheTaskCountsTheSecondsHeard(t *testing.T) {
 	start, first, last := loading, loading, loading
 	start.Title, first.Title, last.Title = "Transcribing a recording", "Transcribing a recording", "Transcribing a recording"
 	first.Unit, last.Unit = host.UnitSeconds, host.UnitSeconds
-	first.TotalCount, last.TotalCount = 2, 2
-	last.CompletedCount = 2
+	first.TotalCount, last.TotalCount = length, length
+	last.CompletedCount = length
 	if reports, want := s.queue.ListReports(), []host.Task{start, loading, first, last}; !slices.Equal(reports, want) {
 		t.Errorf("the tasks reported are\n%+v\nwant\n%+v", reports, want)
 	}
@@ -295,7 +297,8 @@ func TestARunWaitsForItsTurn(t *testing.T) {
 	if _, err := s.transcriber.Start(t.Context(), "Lectures", lecture); err != nil {
 		t.Fatal(err)
 	}
-	waitUntil(t, "the task waits for the models", func() bool { return s.queue.ListTasks()[0].Title == "Waiting for the models" })
+	want := host.Task{ID: lectureTask, Title: "Waiting for the models", Detail: lecture, IsUserStarted: true}
+	waitUntil(t, "the task waits for the models", func() bool { return slices.Equal(s.queue.ListTasks(), []host.Task{want}) })
 	if opened := s.model.getOpenedCount(); opened != 0 {
 		t.Errorf("the recording was opened %d times before the turn", opened)
 	}

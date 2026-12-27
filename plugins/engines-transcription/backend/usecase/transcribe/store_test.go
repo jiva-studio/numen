@@ -120,7 +120,10 @@ func TestDeletePartialKeepsTheWholeTranscript(t *testing.T) {
 func TestTheErrorsOfTheFolderAreReturned(t *testing.T) {
 	const progress = `{"ms":500,"size":2}`
 	hasWhole := func(ctx context.Context, store transcripts) error {
-		_, err := store.hasWhole(ctx, "k")
+		isWhole, err := store.hasWhole(ctx, "k")
+		if isWhole {
+			return errors.New("a whole transcript was found")
+		}
 		return err
 	}
 	readProgress := func(ctx context.Context, store transcripts) error {
