@@ -1,0 +1,21 @@
+---
+import type { CollectionEntry } from 'astro:content'
+import PromoVideoTrigger from '../page/PromoVideoTrigger.astro'
+
+interface Props {
+  video: NonNullable<CollectionEntry<'blog'>['data']['video']>
+}
+
+const { video } = Astro.props
+---
+
+<PromoVideoTrigger
+  src={video.src}
+  poster={video.poster}
+  captions={video.captions}
+  label={`Watch the demo · ${Math.round(video.duration)}s`}
+  class="blog-article__demo"
+  isCentered
+>
+  <img src={video.poster} alt={video.title} width="1440" height="810" />
+</PromoVideoTrigger>

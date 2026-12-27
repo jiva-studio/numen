@@ -5,5 +5,9 @@ out/
 public/screens/
 public/home/*.mp4
 public/home/*.webp
+public/home/plex-*.mp3
+public/home/voice.mp3
+public/agent/*.mp3
+public/audio/music.mp3
 public/phone/*.mp4
 public/phone/*.wav

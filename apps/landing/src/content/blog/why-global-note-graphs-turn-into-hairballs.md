@@ -248,4 +248,6 @@ Numen is our open-source (AGPL-3.0) desktop knowledge workspace built with Go, W
 
 What Numen intentionally leaves out is part of the same choice: no global force-directed graph view and no freeform whiteboard canvas. If you want an unstructured web of wikilinks, other tools fit better. If you want a typed hierarchy you read one note at a time, with plain Markdown as the canonical store, this is the architecture we built.
 
+[Watch how to find an old note in a crowded graph](/blog/how-to-find-old-notes-in-a-large-knowledge-graph) to see a parent, a child and a jump in action.
+
 The [links guide](https://docs.numen.md/links/) describes the `links:` format in full, and the [Plex guide](https://docs.numen.md/plex/) shows how to draw and follow links. To try it on your own folder, [download Numen](/#get).

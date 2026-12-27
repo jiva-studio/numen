@@ -1,0 +1,53 @@
+---
+import DownloadTable from '../page/DownloadTable.astro'
+---
+
+<section id="get" class="article-download" aria-labelledby="download-heading">
+  <h2 id="download-heading">Download Numen</h2>
+  <DownloadTable />
+</section>
+
+<style>
+  .article-download {
+    margin-top: 2.5rem;
+    scroll-margin-top: 6rem;
+  }
+
+  h2 {
+    margin: 0 0 1rem;
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    font-weight: var(--numen-weight-heavy);
+    line-height: var(--numen-line-height-snug);
+    letter-spacing: var(--numen-tracking-tighter);
+  }
+
+  .article-download :global(.builds__link) {
+    display: block;
+    color: var(--rust);
+  }
+
+  .article-download :global(.builds__link b) {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+
+  @media (max-width: 36rem) {
+    .article-download :global(.builds__os) {
+      font-size: 0.9rem;
+    }
+
+    .article-download :global(.builds__os svg) {
+      display: none;
+    }
+
+    .article-download :global(.builds__link span) {
+      display: block;
+      margin-left: 0;
+    }
+
+    .article-download :global(.builds__size) {
+      font-size: 0.8rem;
+    }
+  }
+</style>

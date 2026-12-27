@@ -50,6 +50,13 @@ export const RemotionRoot: React.FC = () => {
       />
       <Still id="Cover" component={Cover} width={WIDTH} height={HEIGHT} />
       <Still id="HomeCover" component={HomeCover} width={WIDTH} height={HEIGHT} />
+      <Still
+        id="PlexCover"
+        component={HomeCover}
+        width={WIDTH}
+        height={HEIGHT}
+        defaultProps={{ windowImage: 'home/plex-window.webp', plan: 'Plex' }}
+      />
     </>
   )
 }
