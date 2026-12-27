@@ -46,18 +46,23 @@ func TestNoteEditedOutsideChangesTheListOfTags(t *testing.T) {
 
 func (c *core) waitForTags(t *testing.T, want map[string]int) {
 	t.Helper()
-	waitUntil(t, fmt.Sprintf("the tags %v", want), func(ctx context.Context) (map[string]int, bool, error) {
+	waitFor(t, fmt.Sprintf("the tags %v", want), func(ctx context.Context) error {
 		var list struct {
 			Tags []struct {
 				Tag   string `json:"tag"`
 				Count int    `json:"count"`
 			} `json:"tags"`
 		}
-		err := c.call(ctx, "md.numen.tools.taxonomy/GetTags", struct{}{}, &list)
+		if err := c.call(ctx, "md.numen.tools.taxonomy/GetTags", struct{}{}, &list); err != nil {
+			return err
+		}
 		counts := make(map[string]int, len(list.Tags))
 		for _, one := range list.Tags {
 			counts[one.Tag] = one.Count
 		}
-		return counts, maps.Equal(counts, want), err
+		if !maps.Equal(counts, want) {
+			return fmt.Errorf("the tags are %v", counts)
+		}
+		return nil
 	})
 }

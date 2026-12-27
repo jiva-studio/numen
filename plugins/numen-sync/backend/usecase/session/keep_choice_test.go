@@ -8,6 +8,7 @@ import (
 	"time"
 
 	domain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/backoff"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/failure"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/signin"
 )
@@ -25,7 +26,7 @@ func newKeepHarnessWithChoice(choice *fakeChoice) *keepHarness {
 	failures := failure.NewFailures(failure.Deps{
 		Health: h.health, Jitter: h.jitter, Report: func(_ context.Context, err error) { h.reported = append(h.reported, err) },
 	})
-	h.keep = NewKeep(Deps{SignIn: h.signIn, Failures: failures, Clock: h.clock, Chains: h.chains, Contact: nil})
+	h.keep = NewKeep(Deps{SignIn: h.signIn, Failures: failures, Backoff: backoff.New(h.clock), Clock: h.clock, Chains: h.chains, Contact: nil})
 	return h
 }
 

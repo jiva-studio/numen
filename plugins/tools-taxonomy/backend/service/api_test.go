@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/internal/testsupport"
@@ -148,6 +149,12 @@ func TestMountExposesToolsAndFunctions(t *testing.T) {
 	if !slices.Equal(found.Paths, []string{"a.md"}) {
 		t.Fatalf("FindDocuments = %v, want [a.md]", found.Paths)
 	}
+}
+
+func TestTheTagToolTextsFollowTheRules(t *testing.T) {
+	web := newPlugin(t, map[string]any{"a.md": []any{"river"}}).serve(t)
+
+	toolstest.CheckTexts(t, tools.NewClient(hostcall.Endpoint{BaseURL: web.URL, Token: "plugin-token"}))
 }
 
 func TestAPIMissingVaultHeader(t *testing.T) {

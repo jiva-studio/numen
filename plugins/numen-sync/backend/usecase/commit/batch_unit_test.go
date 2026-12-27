@@ -615,6 +615,24 @@ func TestBatchSealMetaSharedFolder(t *testing.T) {
 		}
 	})
 
+	t.Run("seals a file of a closed share as a file of the vault", func(t *testing.T) {
+		h := newBatchHarness()
+		h.run.in.Shares = []share.Root{{
+			ID: shareID, Folder: "team", Epoch: 3, Keys: share.Keys{}.Add(3, shareKey), IsClosed: true,
+		}}
+		if _, err := h.run.execute(t.Context(), []transfer.File{{Path: "team/doc.md", Content: []byte("hi"), ModifiedAt: 500}}); err != nil {
+			t.Fatalf("execute returned error: %v", err)
+		}
+		rev := h.revisions.calls[0].revisions[0]
+		if rev.ShareRootID != nil || rev.Epoch != 0 {
+			t.Errorf("share fields = (%x, %d), want none", rev.ShareRootID, rev.Epoch)
+		}
+		meta, err := syncformat.New().OpenVaultMeta(h.run.in.Vault.Key, h.run.in.Vault.ID, rev.FileID, rev.EncryptedMeta)
+		if err != nil || meta.Path != "team/doc.md" {
+			t.Errorf("meta = (%+v, %v), want team/doc.md under the key of the vault", meta, err)
+		}
+	})
+
 	t.Run("missing share epoch key returns errNoShareKey", func(t *testing.T) {
 		h := newBatchHarness()
 		h.run.in.Shares = []share.Root{{

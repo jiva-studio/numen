@@ -28,9 +28,17 @@ func TestMeasuredSearchFloorIsTheSameAfterARestart(t *testing.T) {
 	c := startCore(t, notes, map[string]map[string]any{relevancePlugin: nil, embeddingsPlugin: nil, llmConnectionsPlugin: nil})
 	c.connectEmbeddings(t, startEmbeddingServer(t))
 
-	measured := waitUntil(t, "a measured floor", func(ctx context.Context) (searchFloor, bool, error) {
-		floor, err := c.getSearchFloor(ctx)
-		return floor, floor.Source == "calibrated", err
+	var measured searchFloor
+	waitFor(t, "a measured floor", func(ctx context.Context) error {
+		var err error
+		measured, err = c.getSearchFloor(ctx)
+		if err != nil {
+			return err
+		}
+		if measured.Source != "calibrated" {
+			return fmt.Errorf("the floor is %+v", measured)
+		}
+		return nil
 	})
 	if measured.Calibration.QueryCount != count || measured.Calibration.ChunkCount != count {
 		t.Errorf("the floor was measured over %+v, want %d titles and %d passages", measured.Calibration, count, count)

@@ -2,6 +2,7 @@ package plugins
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -29,16 +30,20 @@ func TestALinkNoteGetsTheTextOfItsPage(t *testing.T) {
 
 	c.writeFile(t, "Compost.md", "---\ntype: link\nurl: "+address+"\n---\n")
 
-	type searchResults struct {
-		Results []struct {
-			Path string `json:"path"`
-		} `json:"results"`
-	}
-	waitUntil(t, "a search that finds the text of the page", func(ctx context.Context) (searchResults, bool, error) {
-		var found searchResults
+	waitFor(t, "the text of the page in the search", func(ctx context.Context) error {
+		var found struct {
+			Results []struct {
+				Path string `json:"path"`
+			} `json:"results"`
+		}
 		question := map[string]any{"query": "bacteria", "mode": "SEARCH_MODE_WORDS"}
-		err := c.call(ctx, "numen.v1.SearchService/SearchText", question, &found)
-		return found, len(found.Results) > 0 && found.Results[0].Path == "Compost.md", err
+		if err := c.call(ctx, "numen.v1.SearchService/SearchText", question, &found); err != nil {
+			return err
+		}
+		if len(found.Results) == 0 || found.Results[0].Path != "Compost.md" {
+			return fmt.Errorf("the search returned %+v", found.Results)
+		}
+		return nil
 	})
 }
 
