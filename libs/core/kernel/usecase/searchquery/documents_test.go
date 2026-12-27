@@ -48,16 +48,17 @@ func TestListScopeDocumentsListsOnlyANarrowScope(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		scope      searchquery.Scope
+		documents  []searchquery.Document
 		wantListed bool
 	}{
-		"every document":                {searchquery.Scope{Predicate: searchquery.Node{Operator: searchquery.OperatorAnd}}, false},
-		"an empty set":                  {searchquery.Scope{SetIndexes: []int{0}}, true},
-		"more documents than the limit": {searchquery.Scope{PathPrefixes: []string{"a"}}, false},
+		"every document":                {searchquery.Scope{Predicate: searchquery.Node{Operator: searchquery.OperatorAnd}}, []searchquery.Document{{Path: "a.md"}}, false},
+		"an empty set":                  {searchquery.Scope{SetIndexes: []int{0}}, []searchquery.Document{{Path: "a.md"}}, true},
+		"more documents than the limit": {searchquery.Scope{PathPrefixes: []string{"a"}}, []searchquery.Document{{Path: "a.md"}, {Path: "b.md"}}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := &documentReader{
-				lister:    &stubDocumentQueries{docs: []searchquery.Document{{Path: "a.md"}, {Path: "b.md"}}},
+				lister:    &stubDocumentQueries{docs: c.documents},
 				kinds:     queryKinds{contentTypes: &stubContentTypes{}},
 				calls:     &stubDocumentCalls{},
 				documents: map[string]searchquery.Document{},

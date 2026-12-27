@@ -21,6 +21,9 @@ func TestRevocation_AnswerOfTheServerEndsTheRevoke(t *testing.T) {
 		if err := rev.answerLocked(t.Context(), store, false, []byte("invalid-chain")); err == nil {
 			t.Error("answerLocked accepted the chain")
 		}
+		if store.revoke == nil {
+			t.Error("the revoke is no longer pending")
+		}
 	})
 	t.Run("the last attempt", func(t *testing.T) {
 		store := newRevokeStore(&changeSignal{})

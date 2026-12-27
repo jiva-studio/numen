@@ -31,6 +31,10 @@ func TestSelectRerankUnitsReturnsTheChunksOfTheWindowInResultOrderUpToTheMost(t 
 	if !slices.Equal(units, want) {
 		t.Errorf("units %+v, want %+v", units, want)
 	}
+	units = searchquery.SelectRerankUnits(r, 2, 10)
+	if want = append(want, searchquery.RerankUnit{ResultIndex: 2, ChunkIndex: 0}); !slices.Equal(units, want) {
+		t.Errorf("units %+v, want %+v without c.md, the third document", units, want)
+	}
 	units = searchquery.SelectRerankUnits(r, 3, 10)
 	if len(units) != 5 || units[4] != (searchquery.RerankUnit{ResultIndex: 3, ChunkIndex: -1}) {
 		t.Errorf("units %+v, want the whole file of c.md last", units)

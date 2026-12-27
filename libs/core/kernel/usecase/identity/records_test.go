@@ -18,6 +18,7 @@ import (
 
 type memKeyStore struct {
 	keys     map[string]string
+	getErr   error
 	setErr   error
 	setCalls int
 }
@@ -27,6 +28,9 @@ func newMemKeyStore() *memKeyStore {
 }
 
 func (s *memKeyStore) GetKey(_ context.Context, name string) (string, error) {
+	if s.getErr != nil {
+		return "", s.getErr
+	}
 	v, ok := s.keys[name]
 	if !ok {
 		return "", plugindomain.ErrNoKey
@@ -159,6 +163,17 @@ func TestRecords_ReportARecordThatCannotBeRead(t *testing.T) {
 	}
 }
 
+func TestRecords_ReportAKeyStoreThatCannotBeRead(t *testing.T) {
+	s := newRecordsSetup(t)
+	s.keys.getErr = errors.New("boom")
+	if _, err := s.records.readRecord(t.Context()); !errors.Is(err, identitydomain.ErrKeyStore) {
+		t.Errorf("readRecord = %v, want ErrKeyStore", err)
+	}
+	if err := s.records.checkAbsent(t.Context()); !errors.Is(err, identitydomain.ErrKeyStore) {
+		t.Errorf("checkAbsent = %v, want ErrKeyStore", err)
+	}
+}
+
 func TestRecords_ReportAChainThatCannotBeRead(t *testing.T) {
 	s := newRecordsSetup(t)
 	s.chains.data = []byte("not-a-chain")
@@ -219,5 +234,17 @@ func TestToIdentity_DescribesTheDeviceOfTheRecord(t *testing.T) {
 	}
 	if got.AccountFingerprint != recovery.Public().Fingerprint().String() || got.DeviceName != "Laptop" || got.IsRevoked || got.KeyEpoch != state.KeyEpoch() {
 		t.Errorf("toIdentity = %+v", got)
+	}
+}
+
+func TestToIdentity_RejectsADeviceMissingFromItsChain(t *testing.T) {
+	_, state := buildTestState(t, "Laptop")
+	orphan, err := identitylib.NewDeviceKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.Record.Device = orphan
+	if _, err := toIdentity(state); !errors.Is(err, identitylib.ErrMalformed) {
+		t.Errorf("toIdentity = %v, want ErrMalformed", err)
 	}
 }
