@@ -98,9 +98,9 @@ func openDictation(ctx context.Context, t *testing.T, client numenv1connect.Conn
 	return stream
 }
 
-// A message without a frame is the keepalive the core sends in each second a call is silent.
 func receiveFrame(stream *connect.ServerStreamForClient[v1.ConnectionCallServiceCallResponse]) bool {
 	for stream.Receive() {
+		// A message without a frame is the keepalive the core sends in each second a call is silent.
 		if stream.Msg().GetFrame() != nil {
 			return true
 		}
