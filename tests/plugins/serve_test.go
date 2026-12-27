@@ -229,7 +229,7 @@ func writeSettings(t *testing.T, repo, path string, enabled map[string]map[strin
 		if isEnabled {
 			found++
 			if _, err := os.Stat(filepath.Join(folder, "bin", filepath.Base(folder))); err != nil {
-				t.Fatalf("the plugin is not built, run `make tests_plugins`: %v", err)
+				t.Fatalf("the plugin is not built, run `make tests_plugins`, or `make tests_plugins_sync` for the sync tests: %v", err)
 			}
 		}
 		maps.Copy(plugin, values)

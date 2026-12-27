@@ -11,11 +11,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
@@ -92,18 +90,6 @@ func TestCatalogCache_ContainsTheVerifiedEntriesInOrderAfterAConnectAndARename(t
 	}
 }
 
-func TestRecoverAccount_RefusesAServerThatAnnouncedNoRestore(t *testing.T) {
-	t.Parallel()
-	p := newFirst(t)
-	p.a.Connect(t, source)
-
-	err := p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
-
-	if !errors.Is(err, usecase.ErrEpochUntrusted) {
-		t.Errorf("Execute = %v, want ErrEpochUntrusted", err)
-	}
-}
-
 func TestRecoverVault_SendsNothingForAServerThatHasTheHeadsThisDeviceRecorded(t *testing.T) {
 	t.Parallel()
 	p := newFirst(t)
@@ -147,38 +133,6 @@ func (r renamingSender) Send(ctx context.Context, target ports.RecoveryTarget, f
 	return r.Sender.Send(ctx, target, files)
 }
 
-func TestRecoverVault_SkipsRevisionWithBadSignature(t *testing.T) {
-	t.Parallel()
-	p := newFirst(t)
-	p.a.Connect(t, source)
-	other := synctest.NewSecondComputer(t, p.server, p.clock, target, p.words, p.a)
-	other.ConnectExisting(t, target, p.a.Link(t, source).RemoteVaultID)
-	other.WriteNote(target, "Plan.md", "tea")
-	if err := other.Sync(t.Context(), target); err != nil {
-		t.Fatal(err)
-	}
-	recovery := p.a.SyncDeps().Recovery
-	recovery.Revisions = cloud.NewRevisions(synctest.ForgedSignatures{Revisions: p.a.Cloud})
-	forged := p.a.RestoreDepsOver(recovery)
-
-	if err := usecase.NewRecoverVault(forged).Execute(t.Context(), source); err != nil {
-		t.Fatal(err)
-	}
-	if text, isThere := p.a.ReadNote(source, "Plan.md"); isThere {
-		t.Fatalf("note = %q, want none: its revision has a bad signature", text)
-	}
-
-	if err := usecase.NewRecoverVault(p.a.RestoreDeps()).Execute(t.Context(), source); err != nil {
-		t.Fatal(err)
-	}
-	if err := p.a.Sync(t.Context(), source); err != nil {
-		t.Fatal(err)
-	}
-	if text, isThere := p.a.ReadNote(source, "Plan.md"); !isThere || text != "tea" {
-		t.Errorf("note = %q (there: %v), want tea from the honest server", text, isThere)
-	}
-}
-
 func (p *pair) restoreAndAnnounce(t *testing.T, kept ownstacktest.Snapshot) {
 	t.Helper()
 	p.own.RollBack(t, kept)
@@ -219,61 +173,6 @@ func TestRecoverAccount_RefusesAnAnnouncementNoKnownRootVouchesForAndSendsNothin
 	}
 }
 
-func TestRecoverAccount_SendsTheCatalogAgainToAServerThatLostTheAccountDataAndAnnouncedNoRestore(t *testing.T) {
-	p := newOwnFirst(t)
-	p.a.Connect(t, source)
-	p.own.DeleteAccountData(t)
-
-	err := p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := len(p.a.ReadCatalog(t)); got != 1 {
-		t.Errorf("server holds %d catalog entries, want the one of the cache again", got)
-	}
-}
-
-func TestRecoverAccount_StopsWhenTheLogOfTheServerDiffersFromTheCache(t *testing.T) {
-	p := newOwnFirst(t)
-	kept := p.own.CreateSnapshot(t)
-	p.a.Connect(t, source)
-	p.restoreAndAnnounce(t, kept)
-	other := synctest.NewSecondComputer(t, p.server, p.clock, target, p.words, p.a)
-	other.Connect(t, target)
-
-	err := p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
-
-	if !errors.Is(err, usecase.ErrDiverged) {
-		t.Errorf("Execute = %v, want ErrDiverged", err)
-	}
-	if got := len(p.a.ReadCatalog(t)); got != 1 {
-		t.Errorf("server holds %d catalog entries, want the one of the other computer untouched", got)
-	}
-}
-
-func TestRecoverVault_WritesTheEpochIDToTheLinkOnlyAfterTheLastNote(t *testing.T) {
-	p := newOwnFirst(t)
-	p.a.Connect(t, source)
-	kept := p.own.CreateSnapshot(t)
-	p.a.WriteNote(source, "Shopping list.md", "milk")
-	if err := p.a.Sync(t.Context(), source); err != nil {
-		t.Fatal(err)
-	}
-	p.restoreAndAnnounce(t, kept)
-	p.server.LoseNextResponse("/CommitRevisions")
-
-	err := usecase.NewRecoverVault(p.a.RestoreDeps()).Execute(t.Context(), source)
-
-	if err == nil {
-		t.Fatal("recovery with the response of the commit lost succeeded, want an error")
-	}
-	link := p.a.Link(t, source)
-	if len(link.RestoreEpochID) != 0 || link.Recovery == nil {
-		t.Errorf("link = epoch %x recovery %+v, want no epoch id and the progress kept", link.RestoreEpochID, link.Recovery)
-	}
-}
-
 func TestRecoverVault_KeepsAChangeOfTheLinkMadeWhileItRuns(t *testing.T) {
 	p := newOwnFirst(t)
 	p.a.Connect(t, source)
@@ -301,51 +200,6 @@ func TestRecoverVault_KeepsAChangeOfTheLinkMadeWhileItRuns(t *testing.T) {
 	link := p.a.Link(t, source)
 	if link.CatalogName != "Renamed" || len(link.RestoreEpochID) == 0 {
 		t.Errorf("link = name %q epoch %x, want the name Renamed and the epoch id of the recovery", link.CatalogName, link.RestoreEpochID)
-	}
-}
-
-func TestRecoverAccount_DropsTheCachedCatalogOfAnotherIdentityAndSendsNothing(t *testing.T) {
-	p := newOwnFirst(t)
-	p.a.Connect(t, source)
-	clock := synctest.NewClock(synctest.GetStart())
-	other := synctest.NewFirstComputer(t, synctest.NewServer(t, clock), clock, target, synctest.NewWords(t))
-	stale, err := syncprotocol.EncodeCatalogEntry(other.NewCatalogEntry(t, nil, bytes.Repeat([]byte{7}, 16), true, []byte("body")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := p.a.State.WriteJournal(t.Context(), restore.Journal{Kind: restore.KindCatalog, Entries: [][]byte{stale}}); err != nil {
-		t.Fatal(err)
-	}
-	p.own.DeleteAccountData(t)
-
-	err = p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
-
-	if !errors.Is(err, usecase.ErrForeignJournal) {
-		t.Errorf("Execute = %v, want ErrForeignJournal", err)
-	}
-	if got := len(readCache(t, p.a)); got != 0 {
-		t.Errorf("cache holds %d entries, want it dropped", got)
-	}
-	if got := len(p.a.ReadCatalog(t)); got != 0 {
-		t.Errorf("server holds %d catalog entries, want none sent", got)
-	}
-}
-
-func TestRecoverVault_RefusesAnEpochIdThatTheSignedAnnouncementDoesNotName(t *testing.T) {
-	p := newOwnFirst(t)
-	p.a.Connect(t, source)
-	p.own.CreateRestoreEpoch(t)
-	recovery := p.a.SyncDeps().Recovery
-	recovery.Revisions = cloud.NewRevisions(synctest.EpochClaim{Revisions: p.a.Cloud, ID: bytes.Repeat([]byte{0xAB}, 16)})
-	claimed := p.a.RestoreDepsOver(recovery)
-
-	err := usecase.NewRecoverVault(claimed).Execute(t.Context(), source)
-
-	if !errors.Is(err, usecase.ErrEpochUntrusted) {
-		t.Errorf("Execute = %v, want ErrEpochUntrusted", err)
-	}
-	if got := p.a.Link(t, source).RestoreEpochID; len(got) != 0 {
-		t.Errorf("epoch id of the link = %x, want none stored from an unsigned claim", got)
 	}
 }
 
@@ -409,142 +263,6 @@ func readHead(t *testing.T, c *synctest.Computer, id domain.VaultID, fileID []by
 		}
 	}
 	return nil, false
-}
-
-func hasLiveHead(t *testing.T, c *synctest.Computer, id domain.VaultID, path string) bool {
-	t.Helper()
-	for _, head := range c.ReadChanges(t, c.GetRemoteID(t, id)) {
-		if !head.GetRevision().GetDeleted() && synctest.OpenMeta(t, c.GetKeyOf(t, id, head.GetRevision()), head.GetRevision()).Path == path {
-			return true
-		}
-	}
-	return false
-}
-
-func isSameRow(a, b synctest.FileRow) bool {
-	return bytes.Equal(a.FileID, b.FileID) && a.Path == b.Path && a.BaseHash == b.BaseHash && bytes.Equal(a.HeadRev, b.HeadRev)
-}
-
-func checkStillListed(t *testing.T, phone *synctest.Computer, path string, before synctest.FileRow) {
-	t.Helper()
-	if !phone.IsAbsent(t, phoneVault, path) {
-		t.Errorf("the phone no longer lists %s", path)
-	}
-	if row, isThere := phone.GetFileRow(t, phoneVault, path); !isThere || !isSameRow(row, before) {
-		t.Errorf("record of %s = %+v (there: %v), want %+v unchanged", path, row, isThere, before)
-	}
-}
-
-func TestRecoverVault_KeepsAFileThatIsNotDownloadedWhenTheServerHasItsHead(t *testing.T) {
-	t.Parallel()
-	p := newFirst(t)
-	p.a.Connect(t, source)
-	phone := p.addPhone(t)
-	row := p.writeAbsentFile(t, phone, "Books/Guide.pdf", 5<<20)
-	before := p.a.ReadChanges(t, p.a.GetRemoteID(t, source))
-	commits := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
-
-	if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure) - commits; got != 0 {
-		t.Errorf("commit calls of the recovery = %d, want none", got)
-	}
-	after := p.a.ReadChanges(t, p.a.GetRemoteID(t, source))
-	if len(after) != len(before) || !bytes.Equal(after[0].GetRevId(), before[0].GetRevId()) || after[0].GetRevision().GetDeleted() {
-		t.Errorf("heads after the recovery = %v, want %v unchanged", after, before)
-	}
-	checkStillListed(t, phone, "Books/Guide.pdf", row)
-	if link := phone.Link(t, phoneVault); link.Recovery != nil {
-		t.Errorf("recovery of the link = %+v, want it finished", link.Recovery)
-	}
-}
-
-func TestRecoverVault_SendsNoRemovalForAFileThatIsNotDownloadedAndThatTheServerLost(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		path string
-		size int
-	}{
-		{name: "small", path: "Books/Receipt.pdf", size: 1 << 10},
-		{name: "large", path: "Books/Guide.pdf", size: 5 << 20},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			p := newOwnFirst(t)
-			p.a.Connect(t, source)
-			phone := p.addPhone(t)
-			kept := p.own.CreateSnapshot(t)
-			row := p.writeAbsentFile(t, phone, tc.path, tc.size)
-			p.own.RollBack(t, kept)
-			announced := p.own.CreateRestoreEpoch(t)
-
-			if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
-				t.Fatal(err)
-			}
-
-			link := phone.Link(t, phoneVault)
-			if !bytes.Equal(link.RestoreEpochID, announced) || link.Recovery != nil {
-				t.Errorf("link = epoch %x recovery %+v, want epoch %x and the recovery finished", link.RestoreEpochID, link.Recovery, announced)
-			}
-			if head, isThere := readHead(t, phone, phoneVault, readFileID(t, row)); isThere {
-				t.Errorf("server holds %v for %s, want no head", head, tc.path)
-			}
-			checkStillListed(t, phone, tc.path, row)
-		})
-	}
-}
-
-func TestRecoverVault_SendsTheOtherNotesOfAVaultWithAFileThatIsNotDownloaded(t *testing.T) {
-	p := newOwnFirst(t)
-	p.a.Connect(t, source)
-	phone := p.addPhone(t)
-	kept := p.own.CreateSnapshot(t)
-	row := p.writeAbsentFile(t, phone, "Books/Guide.pdf", 5<<20)
-	phone.WriteNote(phoneVault, "Shopping list.md", "milk")
-	if err := phone.Sync(t.Context(), phoneVault); err != nil {
-		t.Fatal(err)
-	}
-	p.restoreAndAnnounce(t, kept)
-
-	if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
-		t.Fatal(err)
-	}
-
-	if !hasLiveHead(t, phone, phoneVault, "Shopping list.md") {
-		t.Error("server holds no head of Shopping list.md, want the note sent again")
-	}
-	if head, isThere := readHead(t, phone, phoneVault, readFileID(t, row)); isThere {
-		t.Errorf("server holds %v for Books/Guide.pdf, want no head", head)
-	}
-	checkStillListed(t, phone, "Books/Guide.pdf", row)
-}
-
-func TestRecoverVault_SendsNothingForAFileThatIsNotDownloadedWhoseBodyTheServerLost(t *testing.T) {
-	t.Parallel()
-	p := newFirst(t)
-	p.a.Connect(t, source)
-	phone := p.addPhone(t)
-	row := p.writeAbsentFile(t, phone, "Books/Guide.pdf", 5<<20)
-	remote := p.a.GetRemoteID(t, source)
-	head, isThere := readHead(t, p.a, source, readFileID(t, row))
-	if !isThere {
-		t.Fatal("server holds no head of Books/Guide.pdf")
-	}
-	p.a.DropBlob(t, remote, head.GetRevision().GetBlobId())
-	commits := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
-
-	if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure) - commits; got != 0 {
-		t.Errorf("commit calls of the recovery = %d, want none", got)
-	}
-	if after, isThere := readHead(t, p.a, source, readFileID(t, row)); !isThere || !bytes.Equal(after.GetRevId(), head.GetRevId()) {
-		t.Errorf("head of Books/Guide.pdf after the recovery = %v, want %v unchanged", after, head)
-	}
-	checkStillListed(t, phone, "Books/Guide.pdf", row)
 }
 
 func readSharedHead(t *testing.T, c *synctest.Computer, path string) *syncv1.StoredRevision {

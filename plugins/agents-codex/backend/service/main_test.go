@@ -266,7 +266,3 @@ func describeFrame(frame *acp.TaskFrame) string {
 	}
 	return "unknown"
 }
-
-func hasReason(err error, want connection.Reason) bool {
-	return err != nil && err.Error() == want.String()
-}

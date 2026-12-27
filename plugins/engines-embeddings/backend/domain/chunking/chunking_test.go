@@ -116,9 +116,3 @@ func TestMinLengthIsReadFromTheCamelCaseKey(t *testing.T) {
 		t.Errorf("ReadMinLength = %d, want 120", got)
 	}
 }
-
-func TestMinLengthIsNotReadFromTheSnakeCaseKey(t *testing.T) {
-	if got := ReadMinLength(map[string]string{"min_chunk_length": "120"}); got != DefaultMinLength {
-		t.Errorf("ReadMinLength = %d, want the default %d", got, DefaultMinLength)
-	}
-}

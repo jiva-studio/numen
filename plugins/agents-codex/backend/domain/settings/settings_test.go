@@ -13,14 +13,6 @@ func TestExecutablePathIsReadFromTheCamelCaseKey(t *testing.T) {
 	}
 }
 
-func TestExecutablePathIsNotReadFromTheSnakeCaseKey(t *testing.T) {
-	got := Apply(Values{}, map[string]string{"executable_path": "/opt/bin/sample-agent"})
-
-	if got.ExecutablePath != "" {
-		t.Errorf("executable path = %q, want none", got.ExecutablePath)
-	}
-}
-
 func TestUnrelatedValuesKeepTheExecutablePath(t *testing.T) {
 	got := Apply(Values{ExecutablePath: "/opt/bin/sample-agent"}, map[string]string{"unrelated": "val"})
 

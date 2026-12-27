@@ -406,6 +406,8 @@ func TestRecoverVault_PropagatesExecutionAndPersistenceErrors(t *testing.T) {
 	t.Run("commit error", func(t *testing.T) {
 		t.Parallel()
 		f := newRestoreFixture(t)
+		f.epochs.id = makeTestID(0xEE)
+		f.revisions.pages = []note.RevisionPage{{RestoreEpochID: f.epochs.id}}
 		f.addLocalFile("a.md", []byte("a"), 1)
 		f.state.records = []transfer.FileRecord{{FileID: makeTestID(0x01), Path: "a.md"}}
 		wantErr := errors.New("commit failed")
@@ -413,6 +415,9 @@ func TestRecoverVault_PropagatesExecutionAndPersistenceErrors(t *testing.T) {
 
 		if err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1"); !errors.Is(err, wantErr) {
 			t.Fatalf("err = %v, want %v", err, wantErr)
+		}
+		if link := f.state.link; len(link.RestoreEpochID) != 0 || link.Recovery == nil || len(link.Recovery.Pending) != 1 {
+			t.Errorf("link = epoch %x recovery %+v, want no epoch id and a.md still pending", link.RestoreEpochID, link.Recovery)
 		}
 	})
 

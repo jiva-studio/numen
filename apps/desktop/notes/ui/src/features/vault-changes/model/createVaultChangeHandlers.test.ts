@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
+import type * as Ui from '@numen/ui'
 import { createEmitter } from '@/shared/api/emitter'
 import type { PathRename } from '@/shared/lib/paths'
 import { createVaultChangeHandlers, type VaultChangeDeps } from './createVaultChangeHandlers'
+
+const reload = vi.hoisted(() => vi.fn())
+
+vi.mock('@numen/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof Ui>()),
+  win: { location: { reload } },
+}))
 
 const createDeps = (leavePath: (from: string, to: string) => Promise<void>) => {
   const writeMessage = vi.fn()
@@ -63,21 +71,8 @@ describe('a change of the vault', () => {
       [{ from: 'a.md', to: 'b.md' }],
     )
 
-    const reload = vi.fn()
-    const originalLocation = window.location
-    Object.defineProperty(window, 'location', {
-      value: { ...originalLocation, reload },
-      configurable: true,
-    })
-    try {
-      handlers.reload()
-      expect(reload).toHaveBeenCalledOnce()
-    } finally {
-      Object.defineProperty(window, 'location', {
-        value: originalLocation,
-        configurable: true,
-      })
-    }
+    handlers.reload()
+    expect(reload).toHaveBeenCalledOnce()
   })
 
   it('reports a tab that failed to move', async () => {

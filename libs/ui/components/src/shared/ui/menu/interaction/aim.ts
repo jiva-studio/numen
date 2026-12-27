@@ -1,6 +1,7 @@
 /**
  * Submenu hover intent.
  */
+import { hasWindow } from '@/shared/api/dom'
 import type { Position } from '@/shared/lib/math/geometry'
 import type { MenuItem } from '../items/item'
 import {
@@ -78,7 +79,7 @@ interface AimContext {
 function createWindowSync(listener: (event: MouseEvent) => void): (shouldBind: boolean) => void {
   let isBound = false
   return (shouldBind: boolean): void => {
-    if (shouldBind === isBound || typeof window === 'undefined') return
+    if (shouldBind === isBound || !hasWindow()) return
     isBound = shouldBind
     if (shouldBind) {
       window.addEventListener('mousemove', listener)

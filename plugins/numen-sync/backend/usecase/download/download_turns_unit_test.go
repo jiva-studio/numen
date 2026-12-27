@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"io"
+	"runtime"
 	"slices"
 	"strconv"
 	"sync"
 	"testing"
 	"testing/synctest"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 )
@@ -334,4 +336,75 @@ func TestPartReader_EndsThePartsOnTheirWayWhenItCloses(t *testing.T) {
 			t.Errorf("requests on their way after Close = %d, want none", parts.inFlight)
 		}
 	})
+}
+
+// overlappingEntries lets the other goroutines run between the read and the write of a change.
+type overlappingEntries struct {
+	mu      sync.Mutex
+	entries *fakeEntries
+	onRead  func(id domain.VaultID)
+}
+
+func (e *overlappingEntries) ReadDownloads(ctx context.Context, id domain.VaultID) ([]transfer.DownloadEntry, error) {
+	e.mu.Lock()
+	read, err := e.entries.ReadDownloads(ctx, id)
+	e.mu.Unlock()
+	e.onRead(id)
+	return read, err
+}
+
+func (e *overlappingEntries) WriteDownloads(ctx context.Context, id domain.VaultID, entries []transfer.DownloadEntry) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.entries.WriteDownloads(ctx, id, entries)
+}
+
+func TestForget_LosesNoChangeOfAnotherFileMadeAtOnce(t *testing.T) {
+	h := newUnitHarness()
+	const files = byte(40)
+	for file := range files {
+		h.entries.byVault[unitVault] = append(h.entries.byVault[unitVault], transfer.DownloadEntry{FileID: makeFileID(file)})
+	}
+	h.use.deps.Entries = &overlappingEntries{entries: h.entries, onRead: func(domain.VaultID) {
+		for range 100 {
+			runtime.Gosched()
+		}
+	}}
+
+	var group sync.WaitGroup
+	for file := range files {
+		group.Go(func() {
+			if err := h.use.Forget(t.Context(), unitVault, makeFileID(file)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	group.Wait()
+
+	if left := h.entries.byVault[unitVault]; len(left) != 0 {
+		t.Errorf("%d entries are left, want none", len(left))
+	}
+}
+
+func TestForget_DoesNotWaitForAChangeOfAnotherVault(t *testing.T) {
+	h := newUnitHarness()
+	fileID := makeFileID(1)
+	h.entries.byVault[unitVault] = []transfer.DownloadEntry{{FileID: fileID}}
+	h.entries.byVault[unitOtherVault] = []transfer.DownloadEntry{{FileID: fileID}}
+	h.use.deps.Entries = &overlappingEntries{entries: h.entries, onRead: func(id domain.VaultID) {
+		if id != unitVault {
+			return
+		}
+		if err := h.use.Forget(t.Context(), unitOtherVault, fileID); err != nil {
+			t.Error(err)
+		}
+	}}
+
+	if err := h.use.Forget(t.Context(), unitVault, fileID); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(h.entries.byVault[unitVault]) != 0 || len(h.entries.byVault[unitOtherVault]) != 0 {
+		t.Errorf("entries = %+v, want none in either vault", h.entries.byVault)
+	}
 }

@@ -64,6 +64,7 @@ describe('the width pages are requested for at', () => {
   })
 
   it('takes one where there is no window', () => {
+    vi.stubGlobal('devicePixelRatio', 2)
     const { row, state } = setup(200)
     vi.mocked(hasWindow).mockReturnValueOnce(false)
     row.value = createRow(300)

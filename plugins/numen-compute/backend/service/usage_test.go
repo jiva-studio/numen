@@ -138,7 +138,7 @@ func TestTheMountedBackendServesTheUsage(t *testing.T) {
 	plugintest.GrantStorage(t)
 	identityHost := accounttest.NewFake(t, pluginID)
 	signIn := signintest.NewServer(t, clock.System{}.Now, isSignedForCompute, "session-1")
-	stand := fakecompute.New("session-1")
+	stand := fakecompute.New()
 	stand.SetUsage(42, getResetTime())
 	listener := httptest.NewServer(stand)
 	t.Cleanup(listener.Close)
@@ -153,4 +153,5 @@ func TestTheMountedBackendServesTheUsage(t *testing.T) {
 	if answer.Percent != 42 || answer.ResetsAt != "2027-01-13T21:38:47Z" {
 		t.Errorf("the usage is %+v, want 42 percent until 13 January 2027", answer)
 	}
+	expectSessionBearers(t, stand, []string{"session-1"})
 }

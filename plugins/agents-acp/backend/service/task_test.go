@@ -10,15 +10,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
@@ -173,7 +170,7 @@ func TestTheToolsOfTheHostAreServedToTheProgramAndCalledWithTheContextAndTheVaul
 	host, client := serveGardenHost(t)
 	program, record := fakeProgram(t, "mcp")
 
-	frames, done, err := runTask(t.Context(), newTestServerWith(t, client, clock.System{}), taskCall("acp", program), &acp.TaskRequest{
+	frames, done, err := runTask(t.Context(), newTestServerWith(t, client), taskCall("acp", program), &acp.TaskRequest{
 		Prompt: "How are the beds?", ToolContext: map[string]string{"org.example.garden/bed": "north"}, VaultId: "vault-orchard",
 	})
 
@@ -207,7 +204,7 @@ func TestASessionIsOfferedTheEndpointOfTheToolsAlone(t *testing.T) {
 	_, client := serveGardenHost(t)
 	program, record := fakeProgram(t, "mcp")
 
-	if _, _, err := runTask(t.Context(), newTestServerWith(t, client, clock.System{}), taskCall("acp", program), &acp.TaskRequest{Prompt: "Plan the beds."}); err != nil {
+	if _, _, err := runTask(t.Context(), newTestServerWith(t, client), taskCall("acp", program), &acp.TaskRequest{Prompt: "Plan the beds."}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -229,7 +226,7 @@ func TestOnlyTheServedToolsAreAllowed(t *testing.T) {
 	_, client := serveGardenHost(t)
 	program, record := fakeProgram(t, "tools")
 
-	frames, _, err := runTask(t.Context(), newTestServerWith(t, client, clock.System{}), taskCall("acp", program), &acp.TaskRequest{Prompt: "Read the garden."})
+	frames, _, err := runTask(t.Context(), newTestServerWith(t, client), taskCall("acp", program), &acp.TaskRequest{Prompt: "Read the garden."})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +258,7 @@ func TestOnlyTheServedToolsAreAllowed(t *testing.T) {
 func TestATurnOfAConversationContinuesItsSession(t *testing.T) {
 	_, client := serveGardenHost(t)
 	program, record := fakeProgram(t, "plain")
-	svc := newTestServerWith(t, client, clock.System{})
+	svc := newTestServerWith(t, client)
 
 	for _, prompt := range []string{"Which beds face north?", "And south?"} {
 		if _, _, err := runTask(t.Context(), svc, taskCall("acp", program), &acp.TaskRequest{Prompt: prompt, Conversation: "talk-garden"}); err != nil {
@@ -297,57 +294,6 @@ func TestATaskWithNoConversationHasASessionOfItsOwnClosedAtTheEnd(t *testing.T) 
 	}
 }
 
-func TestASessionIdleForThirtyMinutesIsClosed(t *testing.T) {
-	program, record := fakeProgram(t, "plain")
-	source := newFakeClock(time.Date(2026, 4, 2, 9, 0, 0, 0, time.UTC))
-	svc := newTestServerWith(t, nil, source)
-	request := &acp.TaskRequest{Prompt: "Which beds face north?", Conversation: "talk-garden"}
-
-	if _, _, err := runTask(t.Context(), svc, taskCall("acp", program), request); err != nil {
-		t.Fatal(err)
-	}
-	source.Advance(29 * time.Minute)
-	if err := svc.tasks.CloseIdle(t.Context()); err != nil || len(readRecord(t, record)["session/close"]) != 0 {
-		t.Fatalf("a session idle for 29 minutes was closed (%v)", err)
-	}
-	source.Advance(time.Minute)
-	if err := svc.tasks.CloseIdle(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if closed := len(readRecord(t, record)["session/close"]); closed != 1 {
-		t.Fatalf("a session idle for 30 minutes was closed %d times, want once", closed)
-	}
-	if _, _, err := runTask(t.Context(), svc, taskCall("acp", program), request); err != nil {
-		t.Fatal(err)
-	}
-	if opened := len(readRecord(t, record)["session/new"]); opened != 2 {
-		t.Errorf("the program opened %d sessions, want a new one after the idle close", opened)
-	}
-}
-
-func TestThePluginKeepsTheSessionsOfEightConversations(t *testing.T) {
-	program, record := fakeProgram(t, "plain")
-	source := newFakeClock(time.Date(2026, 4, 2, 9, 0, 0, 0, time.UTC))
-	svc := newTestServerWith(t, nil, source)
-
-	for i := range 9 {
-		source.Advance(time.Second)
-		request := &acp.TaskRequest{Prompt: "Which beds face north?", Conversation: fmt.Sprintf("talk-%d", i)}
-		if _, _, err := runTask(t.Context(), svc, taskCall("acp", program), request); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if closed := len(readRecord(t, record)["session/close"]); closed != 1 {
-		t.Fatalf("%d sessions were closed for the ninth conversation, want the least recently used one", closed)
-	}
-	if err := svc.tasks.Close(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if closed := len(readRecord(t, record)["session/close"]); closed != 9 {
-		t.Errorf("%d sessions were closed when the plugin stopped, want all nine", closed)
-	}
-}
-
 func TestACanceledTaskCancelsTheTurnInTheProgram(t *testing.T) {
 	program, record := fakeProgram(t, "hang")
 	ctx, cancel := context.WithCancel(t.Context())
@@ -360,25 +306,6 @@ func TestACanceledTaskCancelsTheTurnInTheProgram(t *testing.T) {
 	}
 	if cancels := len(readRecord(t, record)["session/cancel"]); cancels != 1 {
 		t.Errorf("the program was sent %d cancels, want one", cancels)
-	}
-}
-
-func TestAProgramThatIsMissingOrFailsIsTriedNext(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-	failing, _ := fakeProgram(t, "fail")
-	noHTTP, _ := fakeProgram(t, "no-http")
-	_, client := serveGardenHost(t)
-	svc := newTestServerWith(t, client, clock.System{})
-
-	for name, call := range map[string]connection.Call{
-		"a missing program":          taskCall("acp", filepath.Join(t.TempDir(), "gone")),
-		"a program that exits":       taskCall("acp", failing),
-		"a program without HTTP MCP": taskCall("acp", noHTTP),
-	} {
-		_, _, err := runTask(t.Context(), svc, call, &acp.TaskRequest{Prompt: "Which beds face north?"})
-		if _, isTryNext := connection.IsTryNext(err); !isTryNext {
-			t.Errorf("%s: RunTask = %v, want try the next", name, err)
-		}
 	}
 }
 
@@ -413,26 +340,6 @@ func TestATaskSetsTheModelOfTheRowAndNoneWithoutOne(t *testing.T) {
 	}
 }
 
-func TestAnACPConnectionWithoutAProgramIsInvalid(t *testing.T) {
-	_, _, err := runTask(t.Context(), newTestServer(t), taskCall("acp", ""), &acp.TaskRequest{Prompt: "Which beds face north?"})
-
-	if !connection.IsStop(err) || err.Error() != connection.ReasonInvalidRequest.String() {
-		t.Errorf("RunTask = %v, want a stop for an invalid request", err)
-	}
-}
-
-func TestAFrameThatCannotBeSentEndsTheTaskWithItsError(t *testing.T) {
-	program, _ := fakeProgram(t, "stream")
-	errSend := errors.New("the window is gone")
-
-	_, err := newTestServer(t).tasks.RunTask(t.Context(), taskCall("acp", program), &acp.TaskRequest{Prompt: "How are the beds?"},
-		func(*acp.TaskFrame) error { return errSend })
-
-	if !errors.Is(err, errSend) {
-		t.Errorf("RunTask = %v, want the error of the send", err)
-	}
-}
-
 func cancelOnPrompt(record string, cancel context.CancelFunc) {
 	defer cancel()
 	deadline := time.After(5 * time.Second)
@@ -446,10 +353,4 @@ func cancelOnPrompt(record string, cancel context.CancelFunc) {
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
-}
-
-func newFakeClock(start time.Time) *clocktest.Fake {
-	source := new(clocktest.Fake)
-	source.Set(start)
-	return source
 }

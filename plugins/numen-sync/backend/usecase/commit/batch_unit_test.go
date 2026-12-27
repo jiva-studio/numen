@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"slices"
@@ -400,6 +401,66 @@ func TestBatchExecuteCommitsMultipleFilesAndRecordsMetadata(t *testing.T) {
 	}
 }
 
+func TestBatchExecuteNormalizesThePathToNFC(t *testing.T) {
+	h := newBatchHarness()
+
+	if _, err := h.run.execute(t.Context(), []transfer.File{{Path: "Cafe\u0301.md", Content: []byte("tea")}}); err != nil {
+		t.Fatal(err)
+	}
+
+	revision := h.revisions.calls[0].revisions[0]
+	meta, err := syncformat.New().OpenVaultMeta(h.run.in.Vault.Key, h.run.in.Vault.ID, revision.FileID, revision.EncryptedMeta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if meta.Path != "Caf\u00e9.md" {
+		t.Errorf("meta path = %q, want the composed form", meta.Path)
+	}
+}
+
+func TestBatchExecuteUsesANewKeyForEachRevision(t *testing.T) {
+	h := newBatchHarness()
+	files := []transfer.File{{Path: "a.md", Content: []byte("same")}, {Path: "b.md", Content: []byte("same")}}
+
+	if _, err := h.run.execute(t.Context(), files); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(h.sealer.calls) != 2 || h.sealer.calls[0].key == h.sealer.calls[1].key {
+		t.Errorf("seal calls = %+v, want two bodies with two keys", h.sealer.calls)
+	}
+}
+
+func TestBatchExecuteReturnsErrorsWithoutTheTextOfTheNoteAndTheVaultKey(t *testing.T) {
+	boom := errors.New("the server is away")
+	for name, fail := range map[string]func(h *batchHarness){
+		"seal": func(h *batchHarness) {
+			h.sealer.sealFn = func(int, [32]byte, [16]byte, []byte, bool) ([]byte, error) { return nil, boom }
+		},
+		"reserve": func(h *batchHarness) {
+			h.blobs.reserveFn = func([]byte, []uint64) ([]transfer.BlobReservation, error) { return nil, boom }
+		},
+		"upload": func(h *batchHarness) { h.blobs.putFn = func(int, string, []byte) error { return boom } },
+		"commit": func(h *batchHarness) {
+			h.revisions.commitFn = func(int, []byte, []*note.Revision) (note.CommitResult, error) { return note.CommitResult{}, boom }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newBatchHarness()
+			fail(h)
+
+			_, err := h.run.execute(t.Context(), []transfer.File{{Path: "Shopping list.md", Content: []byte("milk")}})
+
+			if !errors.Is(err, boom) {
+				t.Fatalf("error = %v, want %v", err, boom)
+			}
+			if text := err.Error(); strings.Contains(text, "milk") || strings.Contains(text, hex.EncodeToString(h.run.in.Vault.Key[:])) {
+				t.Errorf("error = %q, want neither the text of the note nor the key of the vault", text)
+			}
+		})
+	}
+}
+
 func TestBatchExecuteEmptyFilesSkipsUploadAndCommit(t *testing.T) {
 	h := newBatchHarness()
 	outcomes, err := h.run.execute(t.Context(), nil)
@@ -551,6 +612,24 @@ func TestBatchSealMetaSharedFolder(t *testing.T) {
 		}
 		if meta.Path != "sub/doc.md" {
 			t.Errorf("meta.Path = %q, want %q", meta.Path, "sub/doc.md")
+		}
+	})
+
+	t.Run("seals a file of a closed share as a file of the vault", func(t *testing.T) {
+		h := newBatchHarness()
+		h.run.in.Shares = []share.Root{{
+			ID: shareID, Folder: "team", Epoch: 3, Keys: share.Keys{}.Add(3, shareKey), IsClosed: true,
+		}}
+		if _, err := h.run.execute(t.Context(), []transfer.File{{Path: "team/doc.md", Content: []byte("hi"), ModifiedAt: 500}}); err != nil {
+			t.Fatalf("execute returned error: %v", err)
+		}
+		rev := h.revisions.calls[0].revisions[0]
+		if rev.ShareRootID != nil || rev.Epoch != 0 {
+			t.Errorf("share fields = (%x, %d), want none", rev.ShareRootID, rev.Epoch)
+		}
+		meta, err := syncformat.New().OpenVaultMeta(h.run.in.Vault.Key, h.run.in.Vault.ID, rev.FileID, rev.EncryptedMeta)
+		if err != nil || meta.Path != "team/doc.md" {
+			t.Errorf("meta = (%+v, %v), want team/doc.md under the key of the vault", meta, err)
 		}
 	})
 
@@ -840,6 +919,28 @@ func TestSettleClashCases(t *testing.T) {
 			t.Errorf("status = %v, want CaseClash", got.Status)
 		}
 	})
+}
+
+func TestBatchExecuteReportsAPathThatDiffersInCaseOnlyAsACaseClash(t *testing.T) {
+	h := newBatchHarness()
+	existing := bytes.Repeat([]byte{0x99}, 16)
+	sealed, err := syncformat.New().SealVaultMeta(newSeqReader(), h.run.in.Vault.Key, h.run.in.Vault.ID, existing, note.Meta{Path: "Plan.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	head := &note.StoredRevision{ID: []byte("head"), Revision: &note.Revision{FileID: existing, EncryptedMeta: sealed}}
+	h.revisions.commitFn = func(_ int, _ []byte, revisions []*note.Revision) (note.CommitResult, error) {
+		return note.CommitResult{Conflicts: []note.RevisionConflict{{FileID: revisions[0].FileID, Kind: note.ConflictPathTaken, Head: head, ExistingFileID: existing}}}, nil
+	}
+
+	outcomes, err := h.run.execute(t.Context(), []transfer.File{{Path: "plan.md", Content: []byte("coffee")}})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcomes[0].Status != transfer.CaseClash || outcomes[0].Head != head || !bytes.Equal(outcomes[0].ExistingFileID, existing) {
+		t.Errorf("outcome = %+v, want CaseClash with the file at Plan.md", outcomes[0])
+	}
 }
 
 func TestGetStatusMapsConflictKinds(t *testing.T) {

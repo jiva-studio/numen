@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfolder"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -53,7 +55,8 @@ func (p *fakeProvider) DisconnectRemoteVault(_ context.Context, vaultID domain.V
 
 type fixedFolders struct{ home, documents string }
 
-func (f fixedFolders) GetHomeFolder() (string, error)      { return f.home, nil }
+func (f fixedFolders) GetHomeFolder() (string, error) { return f.home, nil }
+
 func (f fixedFolders) GetDocumentsFolder() (string, error) { return f.documents, nil }
 
 type remoteFixture struct {
@@ -310,109 +313,254 @@ func TestListRemoteVaults_ProviderRefuses_ReturnsTheReason(t *testing.T) {
 	}
 }
 
-func newSuggestion(parent, setting string) (*vaults.SuggestVaultPath, string) {
-	documents := filepath.Join(parent, "Documents")
-	user := fixedFolders{home: parent, documents: documents}
-	return vaults.NewSuggestVaultPath(func() string { return setting }, user, vaultfolder.Folders{}, vaultfolder.Folders{}), documents
+// brokenFolders is the filesystem of this machine with the questions it asks recorded, and with an operation
+// failing when a test names it: "state <path>", "create", "remove created" or "remove empty".
+type brokenFolders struct {
+	vaultfolder.Folders
+	fails map[string]error
+	asked *[]string
 }
 
-func TestTheDocumentsFolderIsWhereANewVaultGoesWhenNoFolderIsSet(t *testing.T) {
-	suggest, documents := newSuggestion(t.TempDir(), "")
+func (f brokenFolders) GetFolderState(path string) (vaultdomain.FolderState, error) {
+	*f.asked = append(*f.asked, "state "+path)
+	if err := f.fails["state "+path]; err != nil {
+		return vaultdomain.FolderState{}, err
+	}
+	return f.Folders.GetFolderState(path)
+}
 
-	got, err := suggest.Execute("Notes", "")
+func (f brokenFolders) CreateFolder(path string) error {
+	if err := f.fails["create"]; err != nil {
+		return err
+	}
+	return f.Folders.CreateFolder(path)
+}
 
+func (f brokenFolders) RemoveCreated(path string, since time.Time) error {
+	if err := f.fails["remove created"]; err != nil {
+		return err
+	}
+	return f.Folders.RemoveCreated(path, since)
+}
+
+func (f brokenFolders) RemoveEmptyFolder(path string) error {
+	if err := f.fails["remove empty"]; err != nil {
+		return err
+	}
+	return f.Folders.RemoveEmptyFolder(path)
+}
+
+type failingRemover struct{ err error }
+
+func (r failingRemover) Remove(domain.VaultID) error { return r.err }
+
+type brokenUser struct {
+	fixedFolders
+	home, documents error
+}
+
+func (u brokenUser) GetHomeFolder() (string, error) {
+	if u.home != nil {
+		return "", u.home
+	}
+	return u.fixedFolders.GetHomeFolder()
+}
+
+func (u brokenUser) GetDocumentsFolder() (string, error) {
+	if u.documents != nil {
+		return "", u.documents
+	}
+	return u.fixedFolders.GetDocumentsFolder()
+}
+
+type brokenRemoteScene struct {
+	registry *appstate.VaultRegistry
+	provider *fakeProvider
+	folders  brokenFolders
+	user     brokenUser
+	list     failingRegistry
+	remover  vaultport.VaultRemover
+	parent   string
+}
+
+func newBrokenRemoteScene(t *testing.T) *brokenRemoteScene {
+	t.Helper()
+	registry := registryAt(t)
+	parent := t.TempDir()
+	return &brokenRemoteScene{
+		registry: registry,
+		provider: &fakeProvider{},
+		folders:  brokenFolders{fails: map[string]error{}, asked: &[]string{}},
+		user:     brokenUser{fixedFolders: fixedFolders{home: filepath.Join(parent, "home"), documents: filepath.Join(parent, "Documents")}},
+		list:     failingRegistry{VaultRegistry: registry},
+		remover:  registry,
+		parent:   parent,
+	}
+}
+
+func (s *brokenRemoteScene) open(t *testing.T, path string) error {
+	t.Helper()
+	clock := testsupport.GetMachine()
+	add := vaults.NewAdd(vaultreader.Identity{}, s.registry, s.registry, s.registry, clock, s.user)
+	places := vaults.RemoteVaultPlaces{Paths: vaultfolder.Folders{}, Folders: s.folders, User: s.user}
+	_, err := vaults.NewOpenRemoteVault(s.list, s.remover, places, add, s.provider, clock).Execute(t.Context(), "r-1", path)
+	return err
+}
+
+func (s *brokenRemoteScene) countVaults(t *testing.T) int {
+	t.Helper()
+	listed, err := s.registry.List()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Folder != documents || got.Path != filepath.Join(documents, "Notes") || got.IsTaken {
-		t.Errorf("the suggestion is %+v", got)
-	}
+	return len(listed)
 }
 
-func TestTheFolderOfTheSettingIsWhereANewVaultGoes(t *testing.T) {
-	parent := t.TempDir()
-	set := filepath.Join(parent, "Vaults")
-	suggest, _ := newSuggestion(parent, set)
+func TestARemoteVaultPathWithATrailingSeparatorIsTheFolderItself(t *testing.T) {
+	s := newBrokenRemoteScene(t)
+	path := filepath.Join(s.parent, "Notes")
 
-	got, err := suggest.Execute("Notes", "")
-
-	if err != nil {
+	if err := s.open(t, path+string(os.PathSeparator)); err != nil {
 		t.Fatal(err)
 	}
-	if got.Folder != set || got.Path != filepath.Join(set, "Notes") {
-		t.Errorf("the suggestion is %+v, want a path in %s", got, set)
+	listed, err := s.registry.List()
+	if err != nil || len(listed) != 1 || listed[0].Name != "Notes" {
+		t.Errorf("the list holds %+v (%v), want the vault Notes", listed, err)
 	}
 }
 
-func TestATakenNameGetsTheLowestFreeNumber(t *testing.T) {
-	parent := t.TempDir()
-	suggest, documents := newSuggestion(parent, "")
-	for _, name := range []string{"Notes", "Notes 2"} {
-		if err := os.MkdirAll(filepath.Join(documents, name), 0o755); err != nil {
-			t.Fatal(err)
+func TestARemoteVaultIsNotOpenedWhenTheMachineFails(t *testing.T) {
+	cases := map[string]func(s *brokenRemoteScene) string{
+		"the home folder": func(s *brokenRemoteScene) string {
+			s.user.home = errFailed
+			return filepath.Join(s.parent, "Notes")
+		},
+		"the parent folder": func(s *brokenRemoteScene) string {
+			s.folders.fails["state "+s.parent] = errFailed
+			return filepath.Join(s.parent, "Notes")
+		},
+		"the folder": func(s *brokenRemoteScene) string {
+			path := filepath.Join(s.parent, "Notes")
+			s.folders.fails["state "+path] = errFailed
+			return path
+		},
+		"the list": func(s *brokenRemoteScene) string {
+			s.list.list = errFailed
+			return filepath.Join(s.parent, "Notes")
+		},
+		"the new folder": func(s *brokenRemoteScene) string {
+			s.folders.fails["create"] = errFailed
+			return filepath.Join(s.parent, "Notes")
+		},
+	}
+
+	for name, arrange := range cases {
+		s := newBrokenRemoteScene(t)
+		path := arrange(s)
+
+		err := s.open(t, path)
+
+		if !errors.Is(err, errFailed) {
+			t.Errorf("%s: the error is %v, want the one of the machine", name, err)
+		}
+		if len(s.provider.connected) != 0 || s.countVaults(t) != 0 {
+			t.Errorf("%s: the provider connected %+v and the list holds %d vaults", name, s.provider.connected, s.countVaults(t))
+		}
+		if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
+			t.Errorf("%s: a folder is at %s: %v", name, path, statErr)
 		}
 	}
-
-	got, err := suggest.Execute("Notes", "")
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Path != filepath.Join(documents, "Notes 3") || !got.IsTaken {
-		t.Errorf("the suggestion is %+v, want Notes 3 and a taken name", got)
-	}
 }
 
-func TestANameThatCannotNameAFolderIsMadeOneThatCan(t *testing.T) {
-	suggest, documents := newSuggestion(t.TempDir(), "")
-	cases := map[string]string{"a/b": "a-b", `c:\d`: "c--d", "  ": vaultdomain.DefaultFolderName, "..": vaultdomain.DefaultFolderName, "Plain": "Plain"}
+func TestAFailedConnectionReportsEveryStepOfTheUndoThatFails(t *testing.T) {
+	cases := map[string]func(s *brokenRemoteScene){
+		"the list":                 func(s *brokenRemoteScene) { s.remover = failingRemover{err: errFailed} },
+		"what the call made":       func(s *brokenRemoteScene) { s.folders.fails["remove created"] = errFailed },
+		"the folder the call made": func(s *brokenRemoteScene) { s.folders.fails["remove empty"] = errFailed },
+	}
+	down := errors.New("the server is down")
 
-	for name, want := range cases {
-		got, err := suggest.Execute(name, "")
+	for name, arrange := range cases {
+		s := newBrokenRemoteScene(t)
+		s.provider.connectError = down
+		arrange(s)
 
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got.Path != filepath.Join(documents, want) {
-			t.Errorf("%q: the path is %q, want the folder %q", name, got.Path, want)
+		err := s.open(t, filepath.Join(s.parent, "Notes"))
+
+		if !errors.Is(err, down) || !errors.Is(err, errFailed) {
+			t.Errorf("%s: the error is %v, want the failed connection and the failed undo", name, err)
 		}
 	}
 }
 
-func TestAFolderForNewVaultsThatIsNotAbsoluteIsAnInvalidPath(t *testing.T) {
-	suggest, _ := newSuggestion(t.TempDir(), "relative/vaults")
+func TestAPlaceUnfitForARemoteVaultIsRejectedWithItsReason(t *testing.T) {
+	s := newBrokenRemoteScene(t)
+	holder := filepath.Join(s.parent, "Holder")
+	if err := os.WriteFile(holder, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(s.parent, "file.md")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]struct{ path, reason string }{
+		"a whole disk":       {path: filepath.VolumeName(s.parent) + string(os.PathSeparator), reason: "whole disk"},
+		"the home folder":    {path: filepath.Join(s.parent, "home"), reason: "home folder"},
+		"no parent":          {path: filepath.Join(s.parent, "missing", "Notes"), reason: "not a folder that exists"},
+		"a file as a parent": {path: filepath.Join(holder, "Notes"), reason: "not a folder that exists"},
+		"a file":             {path: file, reason: "is a file"},
+	}
 
-	_, err := suggest.Execute("Notes", "")
+	for name, c := range cases {
+		err := s.open(t, c.path)
 
-	if !errors.Is(err, vaultdomain.ErrInvalidPath) {
-		t.Errorf("the error is %v, want ErrInvalidPath", err)
+		if !errors.Is(err, vaultdomain.ErrInvalidPath) || !strings.Contains(err.Error(), c.reason) {
+			t.Errorf("%s: the error is %v, want an invalid path that is %s", name, err, c.reason)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(s.parent, "home")); !os.IsNotExist(err) {
+		t.Errorf("a folder was made for the home folder: %v", err)
 	}
 }
 
-func TestATakenNameInTheChosenFolderGetsTheLowestFreeNumberThere(t *testing.T) {
-	parent := t.TempDir()
-	suggest, documents := newSuggestion(parent, "")
-	chosen := filepath.Join(parent, "Music")
-	if err := os.MkdirAll(filepath.Join(chosen, "Notes"), 0o755); err != nil {
-		t.Fatal(err)
+func TestADiskOrTheHomeFolderIsRejectedBeforeTheFilesystemIsAsked(t *testing.T) {
+	cases := map[string]func(s *brokenRemoteScene) string{
+		"a whole disk":    func(s *brokenRemoteScene) string { return filepath.VolumeName(s.parent) + string(os.PathSeparator) },
+		"the home folder": func(s *brokenRemoteScene) string { return filepath.Join(s.parent, "home") },
+		"a home folder that cannot be read": func(s *brokenRemoteScene) string {
+			s.user.home = errFailed
+			return filepath.Join(s.parent, "Notes")
+		},
 	}
 
-	got, err := suggest.Execute("Notes", chosen)
+	for name, place := range cases {
+		s := newBrokenRemoteScene(t)
 
+		if err := s.open(t, place(s)); err == nil {
+			t.Fatalf("%s: the vault was opened", name)
+		}
+		if len(*s.folders.asked) != 0 {
+			t.Errorf("%s: the filesystem was asked %v", name, *s.folders.asked)
+		}
+	}
+}
+
+func TestARemoteVaultInsideAVaultIsRejectedBeforeItsFolderIsMade(t *testing.T) {
+	s := newBrokenRemoteScene(t)
+	parent, err := filepath.EvalSymlinks(s.parent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Folder != chosen || got.Path != filepath.Join(chosen, "Notes 2") || !got.IsTaken {
-		t.Errorf("the suggestion is %+v, want Notes 2 in %s and not in %s", got, chosen, documents)
+	existing := filepath.Join(parent, "Existing")
+	if err := s.open(t, existing); err != nil {
+		t.Fatal(err)
 	}
-}
+	s.folders.fails["create"] = errFailed
 
-func TestAChosenFolderThatIsNotAbsoluteIsAnInvalidPath(t *testing.T) {
-	suggest, _ := newSuggestion(t.TempDir(), "")
+	err = s.open(t, filepath.Join(existing, "Notes"))
 
-	_, err := suggest.Execute("Notes", "relative/music")
-
-	if !errors.Is(err, vaultdomain.ErrInvalidPath) {
-		t.Errorf("the error is %v, want ErrInvalidPath", err)
+	var overlap *domain.OverlapError
+	if !errors.As(err, &overlap) || !overlap.IsInside || overlap.Vault.Path != existing {
+		t.Errorf("the error is %v, want the vault at %s around the path", err, existing)
 	}
 }

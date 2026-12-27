@@ -1,9 +1,11 @@
 package search
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -121,6 +123,18 @@ func TestSpansFindsMatchedWordsInResult(t *testing.T) {
 			text:  "测试test",
 			query: "test",
 			want:  []domain.UnitRange{{Start: 2, End: 6}},
+		},
+		{
+			name:  "the last word does not mark a word with another beginning",
+			text:  "cat category catalog",
+			query: "cat cata",
+			want:  []domain.UnitRange{{Start: 0, End: 3}, {Start: 13, End: 17}},
+		},
+		{
+			name:  "a match of two Japanese scripts",
+			text:  "日本語テスト",
+			query: "語テ",
+			want:  []domain.UnitRange{{Start: 2, End: 4}},
 		},
 		{
 			// A run of the same letters inside a Latin word is not that word:
@@ -301,6 +315,9 @@ func TestSnippetsIgnoreAHitPastTheEndOfTheText(t *testing.T) {
 			if got[1].Text != other.Text {
 				t.Errorf("the other result reads %q, want %q", got[1].Text, other.Text)
 			}
+			if len(got[1].Ranges) != 1 {
+				t.Errorf("marked %+v in the other result, want one word", got[1].Ranges)
+			}
 		})
 	}
 }
@@ -313,4 +330,75 @@ func cutSnippetsOrFail(t *testing.T, found []domain.SearchResult, query string) 
 		}
 	}()
 	return cutSnippets(found, query)
+}
+
+func TestIsWordRuneIsFalseForALetterOfCJK(t *testing.T) {
+	for _, r := range "漢あア한" {
+		if !isCJKRune(r) || isWordRune(r) {
+			t.Errorf("isCJKRune(%c) = %v and isWordRune = %v, want true and false", r, isCJKRune(r), isWordRune(r))
+		}
+	}
+	if !isWordRune('a') || !isWordRune('5') || isWordRune('-') {
+		t.Error("isWordRune is not true for a letter and a digit only")
+	}
+}
+
+func TestMergeRangesJoinsRangesThatMeet(t *testing.T) {
+	merged := mergeRanges([]domain.UnitRange{
+		{Start: 10, End: 12},
+		{Start: 2, End: 5},
+		{Start: 5, End: 8},
+		{Start: 3, End: 6},
+	})
+	if !slices.Equal(merged, []domain.UnitRange{{Start: 2, End: 8}, {Start: 10, End: 12}}) {
+		t.Errorf("mergeRanges = %v, want [{2 8} {10 12}]", merged)
+	}
+	single := []domain.UnitRange{{Start: 1, End: 2}}
+	if got := mergeRanges(single); !slices.Equal(got, single) {
+		t.Errorf("mergeRanges of one range = %v, want %v", got, single)
+	}
+}
+
+func TestGetTextAroundKeepsATextOfTheLargestSize(t *testing.T) {
+	text := strings.Repeat("a", glancing)
+	got, spans := getTextAround(text, []domain.UnitRange{{Start: 1, End: 3}}, 0)
+	if got != text || len(spans) != 1 {
+		t.Fatalf("getTextAround = (%d bytes, %v), want the whole text", len(got), spans)
+	}
+}
+
+func TestGetTextAroundMovesTheSpanByTheEllipsis(t *testing.T) {
+	text := strings.Repeat("a", 100) + "needle" + strings.Repeat("b", 300)
+	_, spans := getTextAround(text, []domain.UnitRange{{Start: 100, End: 106}}, 0)
+	if len(spans) != 1 || spans[0] != (domain.UnitRange{Start: leading + 1, End: leading + 7}) {
+		t.Fatalf("spans = %v, want one that starts at %d", spans, leading+1)
+	}
+}
+
+func TestGetTextAroundTheEndHasNoEllipsisAfterTheText(t *testing.T) {
+	text := strings.Repeat("a", 100) + "needle" + strings.Repeat("b", 300)
+	got, spans := getTextAround(text, nil, len(text)-10)
+	if !strings.HasPrefix(got, "…") || strings.HasSuffix(got, "…") || len(spans) != 0 {
+		t.Fatalf("getTextAround = (%q, %v), want an ellipsis at the start only", got, spans)
+	}
+}
+
+func TestReadAroundStartsAndEndsAtARune(t *testing.T) {
+	if window, offset := readAround("abc", 10); window != "" || offset != 0 {
+		t.Errorf("readAround past the end = (%q, %d), want nothing", window, offset)
+	}
+	window, offset := readAround(strings.Repeat("я", reach+50), reach+1)
+	if !utf8.ValidString(window) || offset <= 0 {
+		t.Errorf("readAround: valid UTF-8 = %v, offset = %d", utf8.ValidString(window), offset)
+	}
+}
+
+func TestOpeningAndClosingRunesPastTheEndAreTheLastOne(t *testing.T) {
+	units := []int{0, 1, 2}
+	if got := getOpeningRune(units, 99); got != 2 {
+		t.Errorf("getOpeningRune = %d, want 2", got)
+	}
+	if got := getClosingRune(units, 99); got != 2 {
+		t.Errorf("getClosingRune = %d, want 2", got)
+	}
 }

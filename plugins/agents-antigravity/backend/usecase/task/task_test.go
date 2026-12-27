@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -276,7 +277,7 @@ func TestRunnerNewDetectRunTaskAndAnswer(t *testing.T) {
 	}
 	if _, err := rMissing.RunTask(t.Context(), connection.Call{}, &contract.TaskRequest{Prompt: "hi"}, func(*contract.TaskFrame) error { return nil }); err == nil {
 		t.Error("expected missing program error")
-	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 || err.Error() != connection.ReasonUnavailable.String() {
 		t.Errorf("RunTask missing = (tryNext=%v wait=%v)", isTryNext, wait)
 	}
 	if _, err := rMissing.Answer(t.Context(), connection.Call{}, "hi"); !errors.Is(err, errNotInstalled) {
@@ -434,5 +435,104 @@ func TestReadOutputRunSinkAndReleaseTools(t *testing.T) {
 	}
 	if err := r.Close(); !errors.Is(err, closeErr) {
 		t.Errorf("Close() = %v, want closeErr", err)
+	}
+}
+
+func newOutputRunner(t *testing.T, proc *stubProcess) *Runner {
+	t.Helper()
+	deps := newValidDeps()
+	deps.Launcher = &stubLauncher{proc: proc}
+	r, err := New(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestAFailedRunSendsItsReasonAsAMessageAndStops(t *testing.T) {
+	for name, proc := range map[string]*stubProcess{
+		"the used up quota": {output: io.NopCloser(strings.NewReader(`{"stopped":"the used up quota"}` + "\n"))},
+		"not signed in": {
+			output: io.NopCloser(strings.NewReader("")), stderr: "error: not signed in\nAvailable models:\n  Model One\n", waitErr: errors.New("exit status 1"),
+		},
+		"Eligibility check failed: 503": {output: io.NopCloser(strings.NewReader(
+			`{"event":"result","result":{"status":"ERROR","response":"","error":"Eligibility check failed: 503"}}` + "\n"))},
+	} {
+		var texts []string
+
+		_, err := newOutputRunner(t, proc).RunTask(t.Context(), connection.Call{}, &contract.TaskRequest{Prompt: "hi"}, func(frame *contract.TaskFrame) error {
+			texts = append(texts, frame.GetAgentMessageChunk().GetText())
+			return nil
+		})
+
+		if !connection.IsStop(err) || !slices.Equal(texts, []string{name}) {
+			t.Errorf("RunTask = %v after %q, want a stop after %q", err, texts, name)
+		}
+	}
+}
+
+func TestTheStreamedAnswerIsSentOnceAndALineThatIsNoEventIsText(t *testing.T) {
+	var texts []string
+	runner := newOutputRunner(t, &stubProcess{output: io.NopCloser(strings.NewReader(
+		`{"event":"step_update","step_update":{"step_type":"agent_response","text_delta":"ok"}}` + "\n" +
+			"plain line\n" +
+			`{"event":"result","result":{"status":"SUCCESS","response":"ok"}}` + "\n"))})
+
+	done, err := runner.RunTask(t.Context(), connection.Call{}, &contract.TaskRequest{Prompt: "hi"}, func(frame *contract.TaskFrame) error {
+		texts = append(texts, frame.GetAgentMessageChunk().GetText())
+		return nil
+	})
+
+	if err != nil || done.GetStopReason() != contract.StopReason_STOP_REASON_END_TURN || !slices.Equal(texts, []string{"ok", "plain line\n"}) {
+		t.Errorf("RunTask = %v, %v after %q", done, err, texts)
+	}
+}
+
+func TestAnAnswerThatFailsOrIsBlankIsAnError(t *testing.T) {
+	for want, proc := range map[string]*stubProcess{
+		"not signed in":          {output: io.NopCloser(strings.NewReader("")), stderr: "error: not signed in\n", waitErr: errors.New("exit status 2")},
+		errEmptyResponse.Error(): {output: io.NopCloser(strings.NewReader(" \n"))},
+	} {
+		answer, err := newOutputRunner(t, proc).Answer(t.Context(), connection.Call{}, "hi")
+
+		if answer != "" || err == nil || err.Error() != want {
+			t.Errorf("Answer = %q, %v, want the error %q", answer, err, want)
+		}
+	}
+}
+
+// stopRecorder starts one program and records whether its context had ended when the program was waited for.
+type stopRecorder struct {
+	ctx       context.Context
+	isStopped bool
+}
+
+func (s *stopRecorder) Start(ctx context.Context, _ Command) (Process, error) {
+	s.ctx = ctx
+	return s, nil
+}
+
+func (*stopRecorder) Output() io.ReadCloser { return io.NopCloser(strings.NewReader("one\ntwo\n")) }
+func (*stopRecorder) Stderr() string        { return "" }
+func (s *stopRecorder) Wait() error {
+	s.isStopped = s.ctx.Err() != nil
+	return nil
+}
+
+func TestTheProgramIsStoppedOnlyWhenAFrameCannotBeSent(t *testing.T) {
+	for _, sendErr := range []error{nil, errors.New("the chat is closed")} {
+		program := new(stopRecorder)
+		deps := newValidDeps()
+		deps.Launcher = program
+		subject, err := New(deps)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = subject.RunTask(t.Context(), connection.Call{}, &contract.TaskRequest{Prompt: "hi"}, func(*contract.TaskFrame) error { return sendErr })
+
+		if !errors.Is(err, sendErr) || program.isStopped != (sendErr != nil) {
+			t.Errorf("a send that returns %v: RunTask = %v, the program is stopped: %v", sendErr, err, program.isStopped)
+		}
 	}
 }

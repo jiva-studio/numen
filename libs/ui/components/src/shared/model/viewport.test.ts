@@ -6,8 +6,15 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, shallowRef, triggerRef } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Size } from '../lib/math/geometry'
+import { hasWindow } from '../api/dom'
+import type * as Dom from '../api/dom'
 import { browserViewport } from '../api/viewport'
 import { useFreeSpace, useViewport, useWholeViewport } from './viewport'
+
+vi.mock('../api/dom', async (importOriginal) => {
+  const dom = await importOriginal<typeof Dom>()
+  return { ...dom, hasWindow: vi.fn(dom.hasWindow) }
+})
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -193,7 +200,7 @@ describe('the room of the window', () => {
   })
 
   it('is watched by nothing where there is no window', () => {
-    vi.stubGlobal('window', undefined)
+    vi.mocked(hasWindow).mockReturnValueOnce(false)
 
     const took = createSizes()
     const stop = browserViewport.watchFreeSpace(took)

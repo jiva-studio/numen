@@ -1,79 +1,29 @@
 package hoststore
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 )
 
-type memStore struct {
-	ports.Store
-	data      map[string][]byte
-	writes    int
-	readErr   error
-	writeErr  error
-	deleteErr error
+func newStoreState(id domain.VaultID) (*State, *storetest.Store) {
+	host := storetest.NewHost(id)
+	return New(host), host.Stores[id]
 }
-
-func newMemStore() *memStore {
-	return &memStore{data: map[string][]byte{}}
-}
-
-func (m *memStore) Read(_ context.Context, name string) ([]byte, error) {
-	if m.readErr != nil {
-		return nil, m.readErr
-	}
-	raw, ok := m.data[name]
-	if !ok {
-		return nil, host.ErrNotExist
-	}
-	return append([]byte(nil), raw...), nil
-}
-
-func (m *memStore) Write(_ context.Context, name string, content []byte) error {
-	m.writes++
-	if m.writeErr != nil {
-		return m.writeErr
-	}
-	m.data[name] = append([]byte(nil), content...)
-	return nil
-}
-
-func (m *memStore) Delete(_ context.Context, name string) error {
-	if m.deleteErr != nil {
-		return m.deleteErr
-	}
-	delete(m.data, name)
-	return nil
-}
-
-type memHost struct {
-	ports.Host
-	store ports.Store
-}
-
-func (h memHost) Store(domain.VaultID) ports.Store { return h.store }
-
-func (h memHost) GetAbsent(domain.VaultID) ports.Absent { return noAbsentFiles{} }
-
-type noAbsentFiles struct{ ports.Absent }
-
-func (noAbsentFiles) ListAbsentFiles(context.Context) ([]host.AbsentFile, error) { return nil, nil }
 
 func TestIsLocked_TracksVaultLockState(t *testing.T) {
 	t.Parallel()
-	state := New(memHost{store: newMemStore()})
 	const id domain.VaultID = "v1"
+	state, _ := newStoreState(id)
 
 	if NewLinks(state).IsLocked(id) {
 		t.Fatal("IsLocked() = true before LockVault")
@@ -96,15 +46,14 @@ func TestReadAndWrite_DigestCachingAndErrorPaths(t *testing.T) {
 	const id domain.VaultID = "v1"
 
 	t.Run("read populates digest so subsequent identical write is skipped", func(t *testing.T) {
-		store := newMemStore()
+		state, store := newStoreState(id)
 		link := vaultlink.Link{RemoteVaultID: "aa", ServerSeq: 3}
 		raw, err := json.Marshal(toLinkRecord(link))
 		if err != nil {
 			t.Fatal(err)
 		}
-		store.data[linkFile] = raw
+		store.Files[linkFile] = raw
 
-		state := New(memHost{store: store})
 		got, err := NewLinks(state).ReadLink(t.Context(), id)
 		if err != nil {
 			t.Fatalf("ReadLink() error = %v", err)
@@ -112,14 +61,13 @@ func TestReadAndWrite_DigestCachingAndErrorPaths(t *testing.T) {
 		if err := NewLinks(state).WriteLink(t.Context(), id, got); err != nil {
 			t.Fatalf("WriteLink() error = %v", err)
 		}
-		if store.writes != 0 {
-			t.Errorf("writes = %d, want 0 after reading identical content", store.writes)
+		if store.WriteCount != 0 {
+			t.Errorf("writes = %d, want 0 after reading identical content", store.WriteCount)
 		}
 	})
 
 	t.Run("write populates digest without prior read", func(t *testing.T) {
-		store := newMemStore()
-		state := New(memHost{store: store})
+		state, store := newStoreState(id)
 		link := vaultlink.Link{RemoteVaultID: "aa", ServerSeq: 1}
 		if err := NewLinks(state).WriteLink(t.Context(), id, link); err != nil {
 			t.Fatalf("first WriteLink() error = %v", err)
@@ -127,57 +75,54 @@ func TestReadAndWrite_DigestCachingAndErrorPaths(t *testing.T) {
 		if err := NewLinks(state).WriteLink(t.Context(), id, link); err != nil {
 			t.Fatalf("second WriteLink() error = %v", err)
 		}
-		if store.writes != 1 {
-			t.Errorf("writes = %d, want 1", store.writes)
+		if store.WriteCount != 1 {
+			t.Errorf("writes = %d, want 1", store.WriteCount)
 		}
 	})
 
 	t.Run("read ErrNotExist clears cached digest", func(t *testing.T) {
-		store := newMemStore()
-		state := New(memHost{store: store})
+		state, store := newStoreState(id)
 		link := vaultlink.Link{RemoteVaultID: "aa", ServerSeq: 1}
 		if err := NewLinks(state).WriteLink(t.Context(), id, link); err != nil {
 			t.Fatal(err)
 		}
-		delete(store.data, linkFile)
+		delete(store.Files, linkFile)
 		if _, err := NewLinks(state).ReadLink(t.Context(), id); !errors.Is(err, vaultlink.ErrNotConnected) {
 			t.Fatalf("ReadLink() error = %v, want ErrNotConnected", err)
 		}
 		if err := NewLinks(state).WriteLink(t.Context(), id, link); err != nil {
 			t.Fatal(err)
 		}
-		if store.writes != 2 {
-			t.Errorf("writes = %d, want 2 after ErrNotExist cleared digest", store.writes)
+		if store.WriteCount != 2 {
+			t.Errorf("writes = %d, want 2 after ErrNotExist cleared digest", store.WriteCount)
 		}
 	})
 
 	t.Run("failed write clears cached digest", func(t *testing.T) {
-		store := newMemStore()
-		state := New(memHost{store: store})
+		state, store := newStoreState(id)
 		link1 := vaultlink.Link{RemoteVaultID: "aa", ServerSeq: 1}
 		link2 := vaultlink.Link{RemoteVaultID: "aa", ServerSeq: 2}
 		if err := NewLinks(state).WriteLink(t.Context(), id, link1); err != nil {
 			t.Fatal(err)
 		}
 		errDisk := errors.New("disk full")
-		store.writeErr = errDisk
+		store.WriteErr = errDisk
 		if err := NewLinks(state).WriteLink(t.Context(), id, link2); !errors.Is(err, errDisk) {
 			t.Fatalf("WriteLink(link2) error = %v, want %v", err, errDisk)
 		}
-		store.writeErr = nil
+		store.WriteErr = nil
 		if err := NewLinks(state).WriteLink(t.Context(), id, link1); err != nil {
 			t.Fatal(err)
 		}
-		if store.writes != 3 {
-			t.Errorf("writes = %d, want 3 after failed write cleared digest", store.writes)
+		if store.WriteCount != 3 {
+			t.Errorf("writes = %d, want 3 after failed write cleared digest", store.WriteCount)
 		}
 	})
 
 	t.Run("read error and invalid JSON return false and wrapped error", func(t *testing.T) {
-		store := newMemStore()
+		state, store := newStoreState(id)
 		errRead := errors.New("io error")
-		store.readErr = errRead
-		state := New(memHost{store: store})
+		store.ReadErr = errRead
 
 		var out vaultlink.Link
 		found, err := state.read(t.Context(), id, linkFile, &out)
@@ -185,8 +130,8 @@ func TestReadAndWrite_DigestCachingAndErrorPaths(t *testing.T) {
 			t.Errorf("read(io error) = (%v, %v), want (false, wrapping %v)", found, err, errRead)
 		}
 
-		store.readErr = nil
-		store.data[linkFile] = []byte("{bad")
+		store.ReadErr = nil
+		store.Files[linkFile] = []byte("{bad")
 		found, err = state.read(t.Context(), id, linkFile, &out)
 		if syntaxErr, ok := errors.AsType[*json.SyntaxError](err); found || !ok || syntaxErr == nil {
 			t.Errorf("read(bad json) = (%v, %v), want (false, wrapping *json.SyntaxError)", found, err)
@@ -194,7 +139,7 @@ func TestReadAndWrite_DigestCachingAndErrorPaths(t *testing.T) {
 	})
 
 	t.Run("write marshal error wraps json error", func(t *testing.T) {
-		state := New(memHost{store: newMemStore()})
+		state, _ := newStoreState(id)
 		err := state.write(t.Context(), id, "bad.json", func() {})
 		if typeErr, ok := errors.AsType[*json.UnsupportedTypeError](err); !ok || typeErr == nil {
 			t.Errorf("write(func) error = %v, want wrapped *json.UnsupportedTypeError", err)
@@ -210,8 +155,7 @@ func TestLinkRecordsStatusSightingsSharesAndForgetErrors(t *testing.T) {
 	errDelete := errors.New("delete failed")
 	errChange := errors.New("change failed")
 
-	store := newMemStore()
-	state := New(memHost{store: store})
+	state, store := newStoreState(id)
 
 	// Records roundtrip
 	recs := []transfer.FileRecord{{Path: "a.md", BaseHash: "h1"}}
@@ -267,7 +211,7 @@ func TestLinkRecordsStatusSightingsSharesAndForgetErrors(t *testing.T) {
 	}
 
 	// Read error propagation across all readers
-	store.readErr = errRead
+	store.ReadErr = errRead
 	if _, err := NewLinks(state).ReadLink(t.Context(), id); !errors.Is(err, errRead) {
 		t.Errorf("ReadLink(err) = %v, want %v", err, errRead)
 	}
@@ -286,10 +230,10 @@ func TestLinkRecordsStatusSightingsSharesAndForgetErrors(t *testing.T) {
 	if _, err := NewProgress(state).ReadShareStates(t.Context(), id); !errors.Is(err, errRead) {
 		t.Errorf("ReadShareStates(err) = %v, want %v", err, errRead)
 	}
-	store.readErr = nil
+	store.ReadErr = nil
 
 	// Write error propagation across all writers
-	store.writeErr = errWrite
+	store.WriteErr = errWrite
 	if err := NewLinks(state).WriteRecords(t.Context(), id, []transfer.FileRecord{{Path: "b.md"}}); !errors.Is(err, errWrite) {
 		t.Errorf("WriteRecords(err) = %v, want %v", err, errWrite)
 	}
@@ -302,10 +246,10 @@ func TestLinkRecordsStatusSightingsSharesAndForgetErrors(t *testing.T) {
 	if err := NewProgress(state).WriteShareStates(t.Context(), id, []share.Progress{{ShareRootID: "root-2"}}); !errors.Is(err, errWrite) {
 		t.Errorf("WriteShareStates(err) = %v, want %v", err, errWrite)
 	}
-	store.writeErr = nil
+	store.WriteErr = nil
 
 	// ForgetVault delete error
-	store.deleteErr = errDelete
+	store.DeleteErr = errDelete
 	if err := NewLinks(state).ForgetVault(t.Context(), id); !errors.Is(err, errDelete) {
 		t.Errorf("ForgetVault(err) = %v, want %v", err, errDelete)
 	}

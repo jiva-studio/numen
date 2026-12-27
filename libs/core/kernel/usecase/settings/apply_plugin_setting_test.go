@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	pluginadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
@@ -242,4 +243,71 @@ func (r *pluginRuntime) AnnounceEnabled(_ string, isEnabled bool) {
 		return
 	}
 	r.events = append(r.events, "announce off")
+}
+
+// keeper records what the plugin host is asked to keep, in the events of the runtime.
+type keeper struct{ runtime *pluginRuntime }
+
+func (k keeper) Keep(context.Context, string) { k.runtime.events = append(k.runtime.events, "keep") }
+
+func (k keeper) Drop(context.Context, string) { k.runtime.events = append(k.runtime.events, "drop") }
+
+func (k keeper) Release(context.Context, string) {
+	k.runtime.events = append(k.runtime.events, "release")
+}
+
+func newKeepingApplier(r *pluginRuntime) *settings.ApplyPluginSetting {
+	return settings.NewApplyPluginSetting(settings.ApplyPluginSettingDeps{
+		Values: r, Stopper: r, Failures: r, Listeners: r, Push: r, Health: r.health, Keeper: keeper{runtime: r}, Sources: r, Announcer: r,
+	})
+}
+
+func TestDisablingAPluginDropsItFromTheKeeperFirst(t *testing.T) {
+	runtime := newPluginRuntime()
+
+	if err := newKeepingApplier(runtime).Execute(t.Context(), "org.example.scans", settingsdomain.HostFieldEnabled, false); err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{"replace enabled", "announce off", "drop", "stop", "remove sources", "clear failure", "refresh listeners", "notify"}
+	if !slices.Equal(runtime.events, want) {
+		t.Errorf("events = %v, want %v", runtime.events, want)
+	}
+}
+
+func TestAnEnabledFlagThatChangesTheDependenciesDoesNotStopThePlugin(t *testing.T) {
+	runtime := newPluginRuntime()
+	runtime.changesDeps = true
+
+	if err := newKeepingApplier(runtime).Execute(t.Context(), "org.example.scans", settingsdomain.HostFieldEnabled, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if slices.Contains(runtime.events, "stop") {
+		t.Errorf("events = %v, want no stop", runtime.events)
+	}
+}
+
+func TestTheKeepFlagWithoutAKeeperIsOnlyStored(t *testing.T) {
+	runtime := newPluginRuntime()
+
+	if err := newApplier(runtime).Execute(t.Context(), "org.example.scans", settingsdomain.HostFieldKept, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(runtime.events, []string{"replace kept"}) {
+		t.Errorf("events = %v, want the value stored only", runtime.events)
+	}
+}
+
+func TestTheKeepFlagTurnedOffReleasesThePlugin(t *testing.T) {
+	runtime := newPluginRuntime()
+
+	if err := newKeepingApplier(runtime).Execute(t.Context(), "org.example.scans", settingsdomain.HostFieldKept, false); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Contains(runtime.events, "release") || slices.Contains(runtime.events, "keep") {
+		t.Errorf("events = %v, want the plugin released", runtime.events)
+	}
 }

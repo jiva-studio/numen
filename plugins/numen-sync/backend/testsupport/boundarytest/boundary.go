@@ -2,13 +2,11 @@
 package boundarytest
 
 import (
-	"context"
 	"crypto/rand"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
@@ -88,35 +86,4 @@ func ListShareRootIDs(t *testing.T, c *synctest.Computer) [][]byte {
 		ids[i] = summary.GetShareRootId()
 	}
 	return ids
-}
-
-// ForgedShareLog serves the share logs of the server with one byte of the signature of each last entry flipped.
-type ForgedShareLog struct {
-	*synctest.Cloud
-}
-
-func (f ForgedShareLog) GetShareLog(ctx context.Context, shareRootID []byte, sinceVersion uint64) (*syncv1.GetShareLogResponse, error) {
-	read, err := f.Cloud.GetShareLog(ctx, shareRootID, sinceVersion)
-	if err != nil || len(read.GetEntries()) == 0 {
-		return read, err
-	}
-	if signature := read.GetEntries()[len(read.GetEntries())-1].GetSignature(); len(signature) > 0 {
-		signature[0] ^= 0xff
-	}
-	return read, nil
-}
-
-// ExtendedCatalog serves the catalog of the server with the entries after it, as a server that took them would.
-type ExtendedCatalog struct {
-	*synctest.Cloud
-
-	Extra []*syncv1.CatalogEntry
-}
-
-func (e ExtendedCatalog) GetCatalog(ctx context.Context, sinceVersion uint64) ([]*syncv1.CatalogEntry, error) {
-	entries, err := e.Cloud.GetCatalog(ctx, sinceVersion)
-	if err != nil {
-		return nil, err
-	}
-	return append(entries, e.Extra...), nil
 }

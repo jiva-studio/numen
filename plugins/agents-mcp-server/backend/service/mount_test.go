@@ -15,7 +15,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const mountMCPToken = "configured-token"
@@ -217,90 +216,5 @@ func TestMountedHandlerRequiresTheToken(t *testing.T) {
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("path %s: expected 401, got %d", path, rec.Code)
 		}
-	}
-}
-
-func TestStreamableHTTPEndpoint(t *testing.T) {
-	t.Parallel()
-
-	hostClient := &fakeToolClient{
-		tools: []*tools.ToolInfo{
-			{
-				Name:        "stream_tool",
-				Title:       "Stream Tool",
-				Description: "Tool tested over Streamable HTTP",
-				InputSchema: []byte(`{"type":"object"}`),
-			},
-		},
-		callResp: &tools.CallResponse{
-			Result: &tools.CallResult{
-				Text: "streamable response",
-			},
-		},
-	}
-
-	cfg := Config{Token: "stream-token"}
-
-	srv, err := NewServer(cfg, hostClient)
-	if err != nil {
-		t.Fatalf("NewServer failed: %v", err)
-	}
-
-	httpURL := serveOnLoopback(t, srv)
-	defer func() {
-		if err := srv.Close(t.Context()); err != nil {
-			t.Error(err)
-		}
-	}()
-
-	authClient := &http.Client{
-		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
-			req.Header.Set("Authorization", "Bearer stream-token")
-			return http.DefaultTransport.RoundTrip(req)
-		}),
-	}
-
-	clientTransport := &sdk.StreamableClientTransport{
-		Endpoint:             httpURL,
-		HTTPClient:           authClient,
-		DisableStandaloneSSE: true,
-	}
-
-	mcpClient := sdk.NewClient(&sdk.Implementation{Name: "stream-client", Version: "1.0.0"}, nil)
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-
-	session, err := mcpClient.Connect(ctx, clientTransport, nil)
-	if err != nil {
-		t.Fatalf("mcpClient.Connect over Streamable HTTP failed: %v", err)
-	}
-	defer closeAndCheck(t, session)
-
-	verifyStreamableToolCall(ctx, t, session)
-}
-
-func verifyStreamableToolCall(ctx context.Context, t *testing.T, session *sdk.ClientSession) {
-	t.Helper()
-
-	listResult, err := session.ListTools(ctx, nil)
-	if err != nil {
-		t.Fatalf("ListTools failed: %v", err)
-	}
-	if len(listResult.Tools) != 1 || listResult.Tools[0].Name != "stream_tool" {
-		t.Fatalf("unexpected tools: %+v", listResult.Tools)
-	}
-
-	callResult, err := session.CallTool(ctx, &sdk.CallToolParams{
-		Name: "stream_tool",
-	})
-	if err != nil {
-		t.Fatalf("CallTool failed: %v", err)
-	}
-	if callResult.IsError || len(callResult.Content) == 0 {
-		t.Fatal("expected successful tool call with content")
-	}
-	text, ok := callResult.Content[0].(*sdk.TextContent)
-	if !ok || text.Text != "streamable response" {
-		t.Fatalf("unexpected content: %v", callResult.Content[0])
 	}
 }

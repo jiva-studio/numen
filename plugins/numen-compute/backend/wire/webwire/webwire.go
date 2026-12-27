@@ -14,7 +14,7 @@ import (
 
 // The instruction sentences of web_search and web_fetch.
 const (
-	webSearchUseSentence = "Use web_search for facts the notes do not hold, or that may have changed recently."
+	webSearchUseSentence = "Use web_search for facts the notes do not contain, or that may have changed recently."
 	webSearchFewSentence = "Keep to a few web_search calls for one task."
 	webFetchUseSentence  = "Use web_fetch on a page only when the snippets of web_search are not enough."
 	webSourcesSentence   = "A note written from the web ends with a section Sources that lists the URL of each page used."

@@ -18,10 +18,7 @@ type Store struct {
 	vault *Vault
 }
 
-var (
-	_ host.StoreReader = (*Store)(nil)
-	_ host.StoreWriter = (*Store)(nil)
-)
+var _ host.StoreReader = (*Store)(nil)
 
 // folder is what the plugin's folder of a vault holds.
 type folder struct {
@@ -149,24 +146,5 @@ func (s *Store) Delete(ctx context.Context, name string) error {
 		return err
 	}
 	delete(f.files, name)
-	return nil
-}
-
-func (s *Store) Rename(ctx context.Context, from, to string) error {
-	s.vault.world.mu.Lock()
-	defer s.vault.world.mu.Unlock()
-	f, err := s.open(ctx, from)
-	if err != nil {
-		return err
-	}
-	if _, err := s.open(ctx, to); err != nil {
-		return err
-	}
-	content, there := f.files[from]
-	if !there {
-		return host.ErrNotExist
-	}
-	f.files[to] = content
-	delete(f.files, from)
 	return nil
 }

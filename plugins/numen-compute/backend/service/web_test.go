@@ -178,7 +178,7 @@ func TestAPageTheServerCannotReadIsAnErrorWithItsReason(t *testing.T) {
 
 func TestASearchAtTheLimitTellsTheAgentWhenItEndsAndReportsTheLimit(t *testing.T) {
 	w := newWebTools(t, "session-1")
-	w.stand.SetTokenLimit(0)
+	w.stand.SetLimitCode(fakecompute.LimitReached)
 	w.useCompute(t)
 
 	_, result := searchTea(t, w)

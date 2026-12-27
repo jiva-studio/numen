@@ -6,12 +6,11 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/unlink"
 )
 
@@ -28,9 +27,8 @@ func (u *unsentChanges) HasUnsent(context.Context, domain.VaultID) (bool, error)
 
 func newLinkedVault(t *testing.T, kind string) (*hoststore.Links, domain.VaultID) {
 	t.Helper()
-	vault := hosttest.CreateOnDisk(t, "first", nil)
-	state := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
-	id := vault.Vault().ID
+	const id domain.VaultID = "first"
+	state := hoststore.NewLinks(hoststore.New(storetest.NewHost(id)))
 	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00", Kind: kind}); err != nil {
 		t.Fatal(err)
 	}
@@ -83,12 +81,11 @@ func TestDisconnect_KeepsTheLinkOfAVaultWithAnUnsentChange(t *testing.T) {
 
 func TestDisconnect_RefusesASharedFolderAndAVaultThatIsNotSyncedWithoutReadingItsChanges(t *testing.T) {
 	state, received := newLinkedVault(t, vaultlink.KindReceived)
-	unsynced := hosttest.CreateOnDisk(t, "second", nil)
-	unsyncedState := hoststore.NewLinks(hoststore.New(synctest.Host{Root: unsynced}))
+	unsyncedState := hoststore.NewLinks(hoststore.New(storetest.NewHost("second")))
 	unsent := &unsentChanges{}
 
 	receivedErr := newDisconnect(state, unsent).Execute(t.Context(), received)
-	unsyncedErr := newDisconnect(unsyncedState, unsent).Execute(t.Context(), unsynced.Vault().ID)
+	unsyncedErr := newDisconnect(unsyncedState, unsent).Execute(t.Context(), "second")
 
 	if !errors.Is(receivedErr, domainshare.ErrReceivedStop) {
 		t.Errorf("a shared folder: error = %v, want it left instead", receivedErr)

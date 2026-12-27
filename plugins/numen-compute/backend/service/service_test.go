@@ -85,9 +85,10 @@ func newWorldSignedBy(t *testing.T, httpClient *http.Client, verify signintest.V
 	now := time.Date(2026, time.December, 18, 9, 0, 0, 0, time.UTC)
 	clock := fixedClock{now: now}
 	signIn := signintest.NewServer(t, clock.Now, verify, tokens...)
-	stand := fakecompute.New(tokens[0])
+	stand := fakecompute.New()
 	listener := httptest.NewServer(stand)
 	t.Cleanup(listener.Close)
+	t.Cleanup(func() { expectSessionBearers(t, stand, tokens) })
 	stand.SetModel(embedding.GetComputeModel().Name, embedding.GetComputeModel().Dimensions)
 	settings := &hostsettings.Store{}
 	settings.Apply(map[string]string{hostsettings.SettingServer: listener.URL + "/", hostsettings.SettingSignInServer: signIn.URL})
@@ -115,6 +116,19 @@ func newWorldSignedBy(t *testing.T, httpClient *http.Client, verify signintest.V
 		provider: built.provider, built: built, caller: llmtest.NewCaller(built.provider.roles(), newComputeCall()),
 		stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, health: healthHost, now: now, audio: audioHost,
 		identity: identityHost, tools: toolsHost, failures: failures,
+	}
+}
+
+func expectSessionBearers(t *testing.T, stand *fakecompute.Server, tokens []string) {
+	t.Helper()
+	for _, one := range stand.ListBearers() {
+		// The public list of models alone is asked without a session.
+		if one.Path == fakecompute.ModelsPath && one.Authorization == "" {
+			continue
+		}
+		if token, hasScheme := strings.CutPrefix(one.Authorization, "Bearer "); !hasScheme || !slices.Contains(tokens, token) {
+			t.Errorf("the request of %s carried %q, want a session of %q", one.Path, one.Authorization, tokens)
+		}
 	}
 }
 
@@ -176,7 +190,7 @@ func (a afterSignIn) RoundTrip(request *http.Request) (*http.Response, error) {
 
 func newWorldWhereTheServerChangesDuringTheSignIn(t *testing.T) (world, *fakecompute.Server, string) {
 	t.Helper()
-	elsewhere := fakecompute.New("session-1")
+	elsewhere := fakecompute.New()
 	elsewhere.SetModel(embedding.GetComputeModel().Name, embedding.GetComputeModel().Dimensions)
 	elsewhereListener := httptest.NewServer(elsewhere)
 	t.Cleanup(elsewhereListener.Close)
@@ -206,7 +220,7 @@ func TestAnEmbeddingGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDur
 
 func TestAReachedLimitSetsTheConnectionAsideUntilTheResetOfTheServer(t *testing.T) {
 	w := newWorld(t, "session-1")
-	w.stand.SetTokenLimit(0)
+	w.stand.SetLimitCode(fakecompute.LimitReached)
 	request := &llm.EmbedRequest{Texts: []string{"passage: Low tide at noon"}}
 
 	_, err := w.provider.Embed(t.Context(), newComputeCall(), request)

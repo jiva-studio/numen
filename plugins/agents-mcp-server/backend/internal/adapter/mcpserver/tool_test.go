@@ -101,42 +101,24 @@ func TestNewToolDeclaresTheSchemasOfATool(t *testing.T) {
 	}
 }
 
-func TestNewToolDeclaresAnnotations(t *testing.T) {
+func TestTheAnnotationsOfAToolFollowItsEffectAndItsPermissions(t *testing.T) {
 	t.Parallel()
-
-	readOnly := newTool(&tools.ToolInfo{
-		Name:     "note_read",
-		Effect:   tools.ReadOnly,
-		Requires: []string{"note:read"},
-	})
-	if readOnly.Annotations == nil {
-		t.Fatal("expected non-nil annotations for read-only tool")
-	}
-	if !readOnly.Annotations.ReadOnlyHint || !readOnly.Annotations.IdempotentHint {
-		t.Errorf("read-only tool hints: ReadOnly=%v Idempotent=%v, want true", readOnly.Annotations.ReadOnlyHint, readOnly.Annotations.IdempotentHint)
-	}
-	if readOnly.Annotations.DestructiveHint == nil || *readOnly.Annotations.DestructiveHint {
-		t.Errorf("read-only tool DestructiveHint = %v, want false", readOnly.Annotations.DestructiveHint)
-	}
-	if readOnly.Annotations.OpenWorldHint == nil || *readOnly.Annotations.OpenWorldHint {
-		t.Errorf("read-only tool OpenWorldHint = %v, want false", readOnly.Annotations.OpenWorldHint)
-	}
-
-	readWrite := newTool(&tools.ToolInfo{
-		Name:     "link_open",
-		Effect:   tools.ReadWrite,
-		Requires: []string{permissionLinkOpen},
-	})
-	if readWrite.Annotations == nil {
-		t.Fatal("expected non-nil annotations for read-write tool")
-	}
-	if readWrite.Annotations.ReadOnlyHint || readWrite.Annotations.IdempotentHint {
-		t.Errorf("read-write tool hints: ReadOnly=%v Idempotent=%v, want false", readWrite.Annotations.ReadOnlyHint, readWrite.Annotations.IdempotentHint)
-	}
-	if readWrite.Annotations.DestructiveHint == nil || !*readWrite.Annotations.DestructiveHint {
-		t.Errorf("read-write tool DestructiveHint = %v, want true", readWrite.Annotations.DestructiveHint)
-	}
-	if readWrite.Annotations.OpenWorldHint == nil || !*readWrite.Annotations.OpenWorldHint {
-		t.Errorf("read-write tool OpenWorldHint = %v, want true", readWrite.Annotations.OpenWorldHint)
+	yes, no := true, false
+	for name, one := range map[string]struct {
+		effect   tools.Effect
+		requires []string
+		want     sdk.ToolAnnotations
+	}{
+		"a local read":        {tools.ReadOnly, nil, sdk.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, DestructiveHint: &no, OpenWorldHint: &no}},
+		"a local write":       {tools.ReadWrite, nil, sdk.ToolAnnotations{DestructiveHint: &yes, OpenWorldHint: &no}},
+		"a read of a link":    {tools.ReadOnly, []string{"link:open"}, sdk.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, DestructiveHint: &no, OpenWorldHint: &yes}},
+		"a write of a link":   {tools.ReadWrite, []string{"vault:manage", "link:open"}, sdk.ToolAnnotations{DestructiveHint: &yes, OpenWorldHint: &yes}},
+		"a write of a vault":  {tools.ReadWrite, []string{"vault:manage"}, sdk.ToolAnnotations{DestructiveHint: &yes, OpenWorldHint: &no}},
+		"a tool of no effect": {0, nil, sdk.ToolAnnotations{DestructiveHint: &no, OpenWorldHint: &no}},
+	} {
+		got := newTool(&tools.ToolInfo{Name: "note_tool", Effect: one.effect, Requires: one.requires}).Annotations
+		if !reflect.DeepEqual(got, &one.want) {
+			t.Errorf("%s: the annotations are %+v, want %+v", name, got, one.want)
+		}
 	}
 }
