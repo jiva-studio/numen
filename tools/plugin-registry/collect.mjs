@@ -210,6 +210,7 @@ export const collectRegistry = async ({
       ? await verifyInternalRelease({
           github,
           ...attestationPolicy,
+          verified: previous?.verifiedRelease ?? null,
           ...(verifiers ? { verifiers } : {}),
         })
       : null
@@ -250,7 +251,8 @@ export const collectRegistry = async ({
   }
   const featured = readFeaturedIds(sources)
   assertFeaturedKnown(featured, plugins)
-  return createRegistry(plugins, generatedAt, featured, revoked)
+  const verifiedRelease = internalRelease?.verified ?? previous?.verifiedRelease ?? null
+  return createRegistry(plugins, generatedAt, featured, revoked, verifiedRelease)
 }
 
 const readOption = (args, name, fallback) =>

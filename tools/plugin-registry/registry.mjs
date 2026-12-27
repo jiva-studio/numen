@@ -215,12 +215,21 @@ export const getContentHash = (registry) =>
  * @param {string[]} [featured] - plugin ids, in the order the catalog shows them
  * @param {{ id: string, version: string, reason: string }[]} [revoked] - the revoked versions,
  *   `"*"` for every version of a plugin
+ * @param {{ digest: string, check: object, provenance: object | null } | null} [verifiedRelease] - the
+ *   last verification of the builds of a Numen release that passed
  */
-export const createRegistry = (plugins, generatedAt, featured = [], revoked = []) => {
+export const createRegistry = (
+  plugins,
+  generatedAt,
+  featured = [],
+  revoked = [],
+  verifiedRelease = null,
+) => {
   const body = {
     schema: REGISTRY_SCHEMA,
     featured,
     revoked,
+    verifiedRelease,
     plugins: [...plugins].sort((a, b) => a.id.localeCompare(b.id)),
   }
   return {
@@ -229,6 +238,7 @@ export const createRegistry = (plugins, generatedAt, featured = [], revoked = []
     contentHash: getContentHash(body),
     featured,
     revoked,
+    verifiedRelease,
     plugins: body.plugins,
   }
 }

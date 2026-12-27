@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,6 +15,7 @@ import { INTERNAL_REPO, RELEASE_FEED, verifyInternalRelease } from './internal.m
 
 const REPO = 'someone/word-count'
 const COMMIT = '0123456789abcdef0123456789abcdef01234567'
+const getSha256 = (text) => createHash('sha256').update(text).digest('hex')
 const TRUSTED_SIGNER =
   'https://github.com/jiva-studio/numen/.github/workflows/plugin-build.yml@refs/tags/plugin-builder-v1'
 const RUN_URL = `https://github.com/${REPO}/actions/runs/987654321`
@@ -284,7 +286,14 @@ test('verifyInternalRelease verifies each build the release feed names and retur
     [RELEASE_FEED]: {
       json: {
         version: '0.10.0',
-        files: [{ name: 'numen-linux-amd64.tar.gz', url: assetUrl, size: 19, sha256: 'x' }],
+        files: [
+          {
+            name: 'numen-linux-amd64.tar.gz',
+            url: assetUrl,
+            size: 19,
+            sha256: getSha256('numen-release-bytes'),
+          },
+        ],
       },
     },
     [`https://api.github.com/repos/${INTERNAL_REPO}/git/ref/tags/v0.10.0`]: {
@@ -356,4 +365,67 @@ test('verifyInternalRelease skips when the release feed names another version th
   assert.equal(result.check.status, 'skipped')
   assert.equal(result.provenance, null)
   assert.equal(result.commit, COMMIT)
+})
+
+const createReleaseStand = () => {
+  const assetUrl = 'https://dl.numen.md/releases/v0.10.0/numen-0.10.0-linux-amd64.tar.gz'
+  const stand = { bytes: 'build', sha256: getSha256('build'), downloads: 0, verifications: 0 }
+  const answer = (url) => {
+    if (url === `https://api.github.com/repos/${INTERNAL_REPO}/releases/latest`)
+      return JSON.stringify({ tag_name: 'v0.10.0' })
+    if (url === `https://api.github.com/repos/${INTERNAL_REPO}/git/ref/tags/v0.10.0`)
+      return JSON.stringify({ object: { type: 'commit', sha: COMMIT } })
+    if (url === RELEASE_FEED)
+      return JSON.stringify({ version: '0.10.0', files: [{ url: assetUrl, sha256: stand.sha256 }] })
+    assert.equal(url, assetUrl)
+    stand.downloads += 1
+    return stand.bytes
+  }
+  const github = createGitHub({ fetcher: async (url) => new Response(answer(url)) })
+  stand.verify = (verified, trustedSigners = [TRUSTED_SIGNER]) =>
+    verifyInternalRelease({
+      github,
+      trustedSigners,
+      verified,
+      verifiers: {
+        canVerifyAttestation: () => true,
+        verifyAttestation: async () => {
+          stand.verifications += 1
+          return {
+            check: createCheck('attestation', 'pass', 'Build provenance verified.'),
+            provenance: { commit: COMMIT, signerUri: TRUSTED_SIGNER },
+          }
+        },
+      },
+    })
+  return stand
+}
+
+test('verifyInternalRelease downloads no build of a release it has verified', async () => {
+  const stand = createReleaseStand()
+  const first = await stand.verify(null)
+  const second = await stand.verify(first.verified)
+  assert.equal(stand.downloads, 1)
+  assert.deepEqual(second, first)
+})
+
+test('verifyInternalRelease verifies again when a build or the trusted signers change', async () => {
+  const stand = createReleaseStand()
+  const first = await stand.verify(null)
+  await stand.verify(first.verified, [`${TRUSTED_SIGNER}-next`])
+  assert.equal(stand.verifications, 2)
+  stand.bytes = 'another build'
+  stand.sha256 = getSha256('another build')
+  await stand.verify(first.verified)
+  assert.equal(stand.verifications, 3)
+})
+
+test('verifyInternalRelease fails a build whose bytes are not those the feed names', async () => {
+  const stand = createReleaseStand()
+  stand.bytes = 'replaced build'
+  const result = await stand.verify(null)
+  assert.equal(result.check.status, 'fail')
+  assert.equal(result.provenance, null)
+  assert.equal(result.verified, undefined)
+  assert.equal(stand.verifications, 0)
 })
