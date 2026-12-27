@@ -315,6 +315,9 @@ func TestSnippetsIgnoreAHitPastTheEndOfTheText(t *testing.T) {
 			if got[1].Text != other.Text {
 				t.Errorf("the other result reads %q, want %q", got[1].Text, other.Text)
 			}
+			if len(got[1].Ranges) != 1 {
+				t.Errorf("marked %+v in the other result, want one word", got[1].Ranges)
+			}
 		})
 	}
 }
