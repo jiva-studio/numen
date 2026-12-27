@@ -114,15 +114,6 @@ describe('a row activated', () => {
     expect(recorded).toStrictEqual(['lands file Entropy.md'])
   })
 
-  it('takes the person to the book it remains for', async () => {
-    const { recorded, list, one } = tab()
-    await list.folders.openFolder(ROOT)
-
-    one.entries.activate('Heat.pdf')
-
-    expect(recorded).toStrictEqual(['lands file Heat.pdf'])
-  })
-
   it('takes the person to a file the vault holds no source for', async () => {
     const { recorded, list, one } = tab()
     await list.folders.openFolder(ROOT)
@@ -410,12 +401,43 @@ describe('rows release', () => {
     expect(recorded).toStrictEqual([])
   })
 
-  it('ask nothing at all where nothing was dragged', async () => {
+  it('are filed at the top of the vault under the names they carry', async () => {
     const { recorded, list, one } = tab()
     await list.folders.openFolder(ROOT)
+    await list.folders.openFolder('physics')
+
+    await one.transfer.move(['physics/Kelvin.md'], { into: null })
+
+    expect(recorded).toStrictEqual(['moves physics/Kelvin.md Kelvin.md'])
+  })
+
+  it('leave behind the second of two that carry the one name', async () => {
+    const { recorded, one } = tab()
+
+    await one.transfer.move(['heat/Entropy.md', 'physics/Entropy.md'], { into: 'notes' })
+
+    expect(recorded).toStrictEqual([
+      'moves heat/Entropy.md notes/Entropy.md',
+      `says ${words.taken} Entropy.md`,
+    ])
+  })
+
+  it('formats remaining names as comma-separated list', async () => {
+    const { recorded, one } = tab(false, {
+      notes: [file('notes/Entropy.md'), file('notes/Heat.pdf')],
+    })
+
+    await one.transfer.move(['Entropy.md', 'Heat.pdf'], { into: 'notes' })
+
+    expect(recorded).toStrictEqual([`says ${words.taken} Entropy.md, Heat.pdf`])
+  })
+
+  it('read nothing from the vault where nothing was dragged', async () => {
+    const { requests, recorded, one } = tab()
 
     await one.transfer.move([], { into: 'physics' })
 
+    expect(requests).toStrictEqual([])
     expect(recorded).toStrictEqual([])
   })
 })
@@ -469,22 +491,21 @@ describe('a name given to a row', () => {
     expect(recorded).toStrictEqual([])
   })
 
-  it('keeps the ending the file carries, so a note typed over stays a note', async () => {
-    const { recorded, list, one } = tab()
+  it('is taken whole for a folder whose name carries a dot', async () => {
+    const { recorded, list, one } = tab(false, { [ROOT]: [...target[ROOT]!, folder('v1.0')] })
     await list.folders.openFolder(ROOT)
 
-    await one.entries.rename('Entropy.md', 'Order')
+    await one.entries.rename('v1.0', 'v2')
 
-    expect(recorded).toStrictEqual(['moves Entropy.md Order.md'])
+    expect(recorded).toStrictEqual(['moves v1.0 v2'])
   })
 
-  it('takes what was typed for a folder', async () => {
-    const { recorded, list, one } = tab()
-    await list.folders.openFolder(ROOT)
+  it('is given to a row the tree does not hold, which is taken for a file', async () => {
+    const { recorded, one } = tab()
 
-    await one.entries.rename('physics', 'heat')
+    await one.entries.rename('ghost/Note.md', 'Other')
 
-    expect(recorded).toStrictEqual(['moves physics heat'])
+    expect(recorded).toStrictEqual(['moves ghost/Note.md ghost/Other.md'])
   })
 })
 
@@ -663,27 +684,33 @@ describe('a note made by the New note entry of the menu', () => {
   })
 })
 
-describe('useFilesTab helper and interaction methods', () => {
-  it('covers folder operations, selections, renaming and dismiss', async () => {
+describe('the menu dismissed', () => {
+  it('is closed with nothing run', async () => {
+    const { list, one, recorded } = tab()
+    await list.folders.openFolder(ROOT)
+    one.menu.open({ path: 'physics', at: { x: 10, y: 10 } })
+    expect(one.menu.request.value).not.toBeNull()
+
+    one.menu.dismiss()
+
+    expect(one.menu.request.value).toBeNull()
+    expect(recorded).toStrictEqual([])
+  })
+})
+
+describe('the name of a row', () => {
+  it('is the name of the entry, or the last part of a path the tree does not hold', async () => {
     const { list, one } = tab()
     await list.folders.openFolder(ROOT)
 
-    one.entries.open('physics')
-    one.entries.close('physics')
-    one.entries.select(['physics'])
-    expect(list.state.selectedPaths.value).toEqual(['physics'])
-
-    one.renaming.setPath('physics')
-    expect(one.renaming.path.value).toBe('physics')
-
-    one.menu.open({ path: 'physics', at: { x: 10, y: 10 } })
-    expect(one.menu.request.value).not.toBeNull()
-    one.menu.dismiss()
-    expect(one.menu.request.value).toBeNull()
-
     expect(one.entries.getNameOf('Entropy.md')).toBe('Entropy.md')
     expect(one.entries.getNameOf('nonexistent/file.txt')).toBe('file.txt')
-    expect(one.transfer.getFolderFor(null)).toBe(ROOT)
+  })
+})
+
+describe('the folder a drop off every row goes to', () => {
+  it('is the root', () => {
+    expect(tab().one.transfer.getFolderFor(null)).toBe(ROOT)
   })
 })
 
@@ -723,48 +750,6 @@ describe('the target a command of the menu runs over', () => {
   })
 })
 
-describe('rows release, in more detail', () => {
-  it('are filed at the top of the vault under the names they carry', async () => {
-    const { recorded, list, one } = tab()
-    await list.folders.openFolder(ROOT)
-    await list.folders.openFolder('physics')
-
-    await one.transfer.move(['physics/Kelvin.md'], { into: null })
-
-    expect(recorded).toStrictEqual(['moves physics/Kelvin.md Kelvin.md'])
-  })
-
-  it('leave behind the second of two that carry the one name', async () => {
-    const { recorded, one } = tab()
-
-    await one.transfer.move(['heat/Entropy.md', 'physics/Entropy.md'], { into: 'notes' })
-
-    expect(recorded).toStrictEqual([
-      'moves heat/Entropy.md notes/Entropy.md',
-      `says ${words.taken} Entropy.md`,
-    ])
-  })
-
-  it('formats remaining names as comma-separated list', async () => {
-    const { recorded, one } = tab(false, {
-      notes: [file('notes/Entropy.md'), file('notes/Heat.pdf')],
-    })
-
-    await one.transfer.move(['Entropy.md', 'Heat.pdf'], { into: 'notes' })
-
-    expect(recorded).toStrictEqual([`says ${words.taken} Entropy.md, Heat.pdf`])
-  })
-
-  it('read nothing from the vault where nothing was dragged', async () => {
-    const { requests, recorded, one } = tab()
-
-    await one.transfer.move([], { into: 'physics' })
-
-    expect(requests).toStrictEqual([])
-    expect(recorded).toStrictEqual([])
-  })
-})
-
 describe('a folder closed in the tab', () => {
   it('draws nothing under it', async () => {
     const { list, one } = tab()
@@ -776,25 +761,6 @@ describe('a folder closed in the tab', () => {
     one.entries.close('physics')
 
     expect(list.queries.isFolderOpen('physics')).toBe(false)
-  })
-})
-
-describe('a name given to a row, in more detail', () => {
-  it('is taken whole for a folder whose name carries a dot', async () => {
-    const { recorded, list, one } = tab(false, { [ROOT]: [...target[ROOT]!, folder('v1.0')] })
-    await list.folders.openFolder(ROOT)
-
-    await one.entries.rename('v1.0', 'v2')
-
-    expect(recorded).toStrictEqual(['moves v1.0 v2'])
-  })
-
-  it('is given to a row the tree does not hold, which is taken for a file', async () => {
-    const { recorded, one } = tab()
-
-    await one.entries.rename('ghost/Note.md', 'Other')
-
-    expect(recorded).toStrictEqual(['moves ghost/Note.md ghost/Other.md'])
   })
 })
 

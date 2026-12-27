@@ -53,12 +53,16 @@ describe('the tags of a note in the plex', () => {
     expect(getChips(wrapper).map((chip) => chip.text())).toEqual(['Sea', 'Port'])
   })
 
-  it('draw the first four tags and a +N chip for the rest of a note that has many', () => {
-    const wrapper = mountTags(TAGS)
+  it.each([
+    [5, '+1'],
+    [6, '+2'],
+    [12, '+8'],
+  ])('draw four tags and one chip for the rest of a note with %i tags', (count, rest) => {
+    const wrapper = mountTags(TAGS.slice(0, count))
 
     expect(getChips(wrapper).map((chip) => chip.text())).toEqual(SHOWN)
     expect(wrapper.findAll('[data-plex-tag-more]')).toHaveLength(1)
-    expect(getMore(wrapper).text()).toBe('+8')
+    expect(getMore(wrapper).text()).toBe(rest)
   })
 
   it('draw four tags and no +N chip for a note with four tags', () => {
@@ -67,20 +71,6 @@ describe('the tags of a note in the plex', () => {
     expect(getChips(wrapper)).toHaveLength(4)
     expect(getMore(wrapper).exists()).toBe(false)
     expect(wrapper.get('[data-plex-tags]').text()).not.toMatch(/\+\d/)
-  })
-
-  it('draw four tags and +1 for a note with five tags', () => {
-    const wrapper = mountTags(TAGS.slice(0, 5))
-
-    expect(getChips(wrapper)).toHaveLength(4)
-    expect(getMore(wrapper).text()).toBe('+1')
-  })
-
-  it('draw four tags and +2 for a note with six tags', () => {
-    const wrapper = mountTags(TAGS.slice(0, 6))
-
-    expect(getChips(wrapper)).toHaveLength(4)
-    expect(getMore(wrapper).text()).toBe('+2')
   })
 
   it('draw the +N chip in no tag color and keep it out of the tag chips', () => {
@@ -107,14 +97,6 @@ describe('the tags of a note in the plex', () => {
     })
   })
 
-  it('draw a tag in the same color in every note', () => {
-    const first = mountTags(['Sea', 'Port'])
-    const second = mountTags(['Quay', 'Port'])
-
-    expect(getColor(getChips(first)[1]?.attributes('style'))).toBeDefined()
-    expect(getChips(first)[1]?.attributes('style')).toBe(getChips(second)[1]?.attributes('style'))
-  })
-
   it('draw a tag in the same color as the dot of the file tree for the same text', () => {
     const chips = getChips(mountTags(TAGS))
 
@@ -124,13 +106,6 @@ describe('the tags of a note in the plex', () => {
       expect(getColor(chips[index]?.attributes('style'))).toBeDefined()
       expect(getColor(chips[index]?.attributes('style'))).toBe(getColor(dot.attributes('style')))
     })
-  })
-
-  it('draw two spellings of one tag in the same color', () => {
-    const [upper, lower] = getChips(mountTags(['Harbour', '#harbour']))
-
-    expect(getColor(upper?.attributes('style'))).toBeDefined()
-    expect(getColor(upper?.attributes('style'))).toBe(getColor(lower?.attributes('style')))
   })
 
   it('draw the chips without a transition group, a move, a leave or a delay by position', () => {

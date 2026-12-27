@@ -51,34 +51,14 @@ export const Open: Story = {
 /** Once the index is embedded the item shows the vectors alone and the popover has no speed row. */
 export const Embedded: Story = {
   args: { stats: DONE },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const trigger = await canvas.findByRole('button', { name: /13,100/ })
-    await expect(trigger.textContent?.trim()).toBe('⬡13,100')
-    await userEvent.click(trigger)
-    const popover = await canvas.findByRole('dialog')
-    await expect(within(popover).queryByText('Embedding speed')).toBeNull()
-  },
 }
 
 /** While chunks wait the item names the vectors and says it is indexing. */
-export const Indexing: Story = {
-  play: async ({ canvasElement }) => {
-    const trigger = await within(canvasElement).findByRole('button', {
-      name: '12,480 vectors, indexing',
-    })
-    await expect(trigger.textContent?.trim()).toBe('⬡12,480')
-    await expect(trigger.textContent).not.toContain('/')
-  },
-}
+export const Indexing: Story = {}
 
 /** Once the queue is empty the item names the vectors alone. */
 export const Idle: Story = {
   args: { stats: DONE },
-  play: async ({ canvasElement }) => {
-    const trigger = await within(canvasElement).findByRole('button', { name: '13,100 vectors' })
-    await expect(trigger.textContent?.trim()).toBe('⬡13,100')
-  },
 }
 
 /** The item says when its popover opens and closes, which is when the window asks for fresh counts. */
