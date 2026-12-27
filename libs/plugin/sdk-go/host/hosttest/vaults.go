@@ -132,14 +132,6 @@ func (v *Vault) RemoveVault(ctx context.Context, id domain.VaultID) (string, err
 	return target.vault.Path, nil
 }
 
-// SetUnsavedChanges makes OpenVault return host.ErrUnsavedChanges, as a window whose pages have
-// unsaved changes does, and false lets it open vaults again.
-func (v *Vault) SetUnsavedChanges(hasUnsavedChanges bool) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	v.world.hasUnsavedChanges = hasUnsavedChanges
-}
-
 // OpenVault records the vault as the one the window shows; GetOpenedVault returns it.
 func (v *Vault) OpenVault(ctx context.Context, id domain.VaultID) error {
 	v.world.mu.Lock()
@@ -150,9 +142,6 @@ func (v *Vault) OpenVault(ctx context.Context, id domain.VaultID) error {
 	target, isKnown := v.findByID(id)
 	if !isKnown {
 		return notesdomain.NewDetailError(fmt.Sprintf("the vault %s is not on the list", id), host.ErrUnknownVault)
-	}
-	if v.world.hasUnsavedChanges {
-		return host.ErrUnsavedChanges
 	}
 	v.world.openedVault = target
 	return nil
