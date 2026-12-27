@@ -48,7 +48,9 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
       const answer = await notes.writeNote({
         path,
         body: prose,
-        baseline: baseline ? { prose: baseline.prose, fileStat: baseline.stamp } : undefined,
+        baseline: baseline
+          ? { prose: baseline.prose, fileStat: baseline.stamp ?? undefined }
+          : undefined,
         isOtherVersionKept: true,
       })
       if (answer.error) return mapNoteError(answer.error)

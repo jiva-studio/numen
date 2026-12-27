@@ -1,5 +1,6 @@
 import { onMounted, ref, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
+import type { Timer } from '@numen/mobile-ui'
 import type { FileApi, VaultFile } from '@/entities/file'
 import type { NoteApi } from '@/entities/note'
 import { followRenames, type WatchVaultChanges } from '@/entities/vault'
@@ -16,6 +17,7 @@ import { useVaultFiles } from './useVaultFiles'
 interface VaultItemsDeps {
   readonly files: FileApi
   readonly notes: NoteApi
+  readonly timer: Timer
   readonly watch: WatchVaultChanges
   readonly pages: Pick<ReturnType<typeof useNavigationStack>, 'stack' | 'followRenames'>
   readonly onOpenNote: (path: string) => void
@@ -31,7 +33,7 @@ interface VaultItemsDeps {
  */
 export function useVaultItems(deps: VaultItemsDeps) {
   const reportFailed = createFailureReporter(deps.onFailure)
-  const note = useNotePage(deps.notes, deps.onFailure, deps.pages.stack.back)
+  const note = useNotePage(deps.notes, deps.timer, deps.onFailure, deps.pages.stack.back)
   const openingPath = ref('')
   const listing = useVaultFiles(deps.files, deps.watch, deps.onFailure, (event) => {
     note.applyChange(event.paths ?? [], event.renamed)

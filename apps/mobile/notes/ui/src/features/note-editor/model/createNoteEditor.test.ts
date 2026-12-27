@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import { browserTimer } from '@numen/mobile-ui'
 import type { NoteApi } from '@/entities/note'
 import { createNoteEditor } from './createNoteEditor'
 
@@ -22,6 +23,7 @@ describe('createNoteEditor', () => {
     const editor = createNoteEditor({
       notes,
       path: 'Important.md',
+      timer: browserTimer,
       onFailure,
       onClose,
     })
@@ -52,6 +54,7 @@ describe('createNoteEditor', () => {
     const editor = createNoteEditor({
       notes,
       path: 'Important.md',
+      timer: browserTimer,
       onFailure,
       onClose,
     })
