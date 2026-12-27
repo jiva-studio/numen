@@ -17,7 +17,6 @@ function createCallQueue() {
 
 type NoteFiles = Pick<NoteApi, 'readNote' | 'writeNote'>
 
-/** Writes the text to the note at `path`; with `canCreate` a note removed elsewhere is made again. */
 function createTextWriter(
   notes: NoteFiles,
   path: MaybeRef<string>,

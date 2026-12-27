@@ -3,7 +3,6 @@ import type { NoteBaseline, NoteRead, NoteStamp } from '../lib/note'
 
 const endLine = (text: string): string => (text === '' || text.endsWith('\n') ? text : `${text}\n`)
 
-/** Whether the texts are the same once the core has ended both with a line break. */
 const isSameText = (one: string, other: string): boolean => endLine(one) === endLine(other)
 
 /**

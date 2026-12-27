@@ -343,7 +343,7 @@ func TestSaveKeepingOther_StopsOnANoteThatChangesAtEveryAttempt(t *testing.T) {
 	})
 }
 
-func TestSaveKeepingOther_LeavesTheNoteWhenTheCopyCannotBeCreated(t *testing.T) {
+func TestSaveKeepingOther_DoesNotChangeTheNoteWhenTheCopyCannotBeCreated(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{listPath: "milk\n"})
 	baseline := c.openNote(t, listPath)
@@ -380,7 +380,7 @@ func TestSaveKeepingOther_UsesTheCopyOfASaveThatStoppedBeforeTheNote(t *testing.
 	c.checkFiles(t, map[string]string{listPath: "milk, eggs, tea\n", copyPath: "oat milk\n"})
 }
 
-func TestSaveKeepingOther_LeavesTheNoteWhenEveryNameOfTheDayIsTaken(t *testing.T) {
+func TestSaveKeepingOther_DoesNotChangeTheNoteWhenEveryNameOfTheDayIsUsed(t *testing.T) {
 	t.Parallel()
 	taken := map[string]string{listPath: "milk\n"}
 	for number := 1; number <= 100; number++ {
@@ -441,7 +441,7 @@ func TestSaveKeepingOther_IsRefusedInAReadOnlyVault(t *testing.T) {
 	c.checkFiles(t, map[string]string{listPath: "oat milk\n"})
 }
 
-func TestSaveKeepingOther_LeavesANoteWithoutWritePermission(t *testing.T) {
+func TestSaveKeepingOther_DoesNotChangeANoteWithoutWritePermission(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{listPath: "milk\n"})
 	baseline := c.openNote(t, listPath)
@@ -461,7 +461,7 @@ func TestSaveKeepingOther_LeavesANoteWithoutWritePermission(t *testing.T) {
 	c.checkFiles(t, map[string]string{listPath: "oat milk\n", copyPath: "oat milk\n"})
 }
 
-func TestSaveKeepingOther_PutsTheCopyInTheFolderOfTheNote(t *testing.T) {
+func TestSaveKeepingOther_CreatesTheCopyInTheFolderOfTheNote(t *testing.T) {
 	t.Parallel()
 	folder := norm.NFD.String("Café")
 	path := folder + "/" + listPath

@@ -39,8 +39,7 @@ func (u Write) overwriteKeepingOther(
 	ctx context.Context, v domain.Vault, path, body string, baseline *edit.Baseline,
 ) (domain.FileStat, error) {
 	copies := conflictCopies{readers: u.readers, writers: u.writers, vault: v, note: path, day: u.now.Now()}
-	e := u.newSaveEdit(baseline)
-	e.KeepOther = copies.keep
+	e := u.newSaveEdit(baseline, copies.keep)
 	e.index = func(ctx context.Context, v domain.Vault, paths []string) error {
 		return getIndexUpdater(u.index)(ctx, v, slices.Concat(paths, copies.paths))
 	}

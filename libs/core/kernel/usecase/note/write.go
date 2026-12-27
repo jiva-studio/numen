@@ -95,7 +95,7 @@ func (u Write) replace(
 func (u Write) Save(
 	ctx context.Context, v domain.Vault, path, body string, baseline *edit.Baseline,
 ) (SaveResult, error) {
-	e := u.newSaveEdit(baseline)
+	e := u.newSaveEdit(baseline, nil)
 	stat, err := writeUnder(ctx, v, u.admission, func() (domain.FileStat, error) { return overwrite(ctx, v, path, body, e) })
 	return newSaveResult(stat, err)
 }
@@ -113,12 +113,13 @@ func newSaveResult(stat domain.FileStat, err error) (SaveResult, error) {
 	return SaveResult{FileStat: stat}, err
 }
 
-func (u Write) newSaveEdit(baseline *edit.Baseline) Edit {
-	e := NewEdit(u.readers, u.writers, u.index, u.now, u.entropy)
-	e.ShouldOverwrite = true
-	e.Baseline = baseline
-	e.Bound = u.maxBound()
-	return e
+func (u Write) newSaveEdit(
+	baseline *edit.Baseline, keepOther func(ctx context.Context, content []byte) error,
+) Edit {
+	return Edit{
+		readers: u.readers, writers: u.writers, index: u.index, now: u.now, entropy: u.entropy,
+		ShouldOverwrite: true, Baseline: baseline, Bound: u.maxBound(), KeepOther: keepOther,
+	}
 }
 
 func overwrite(ctx context.Context, v domain.Vault, path, body string, e Edit) (domain.FileStat, error) {

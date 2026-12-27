@@ -45,7 +45,6 @@ func (s *Baseline) isStale(on domain.FileStat, prose string) bool {
 	return prose != s.Prose && on.Hash != s.FileStat.Hash
 }
 
-// isSameProse ignores a line break at the end, which a write adds to a text that has none.
 func isSameProse(a, b string) bool {
 	return strings.TrimSuffix(a, "\n") == strings.TrimSuffix(b, "\n")
 }

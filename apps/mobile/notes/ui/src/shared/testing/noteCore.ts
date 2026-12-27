@@ -20,7 +20,6 @@ interface Baseline {
   readonly fileStat?: { readonly hash: string } | undefined
 }
 
-/** The path of the conflict copies of a note, by their number. */
 const getCopyPath = (path: string, number: number): string =>
   path.replace(/\.md$/, ` (conflict 2026-12-27${number > 1 ? ` ${number}` : ''}).md`)
 
@@ -45,7 +44,6 @@ function createGate() {
   }
 }
 
-/** Whether the writer has seen the text the file holds. */
 const isSeen = (file: NoteFile | undefined, baseline: Baseline | undefined): boolean =>
   file !== undefined &&
   (baseline?.prose === file.body || baseline?.fileStat?.hash === `${file.version}`)

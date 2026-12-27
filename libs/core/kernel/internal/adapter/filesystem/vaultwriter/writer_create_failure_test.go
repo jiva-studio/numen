@@ -16,10 +16,9 @@ import (
 
 const maxFileBytes = 1 << 20
 
-// limitFileSize makes a write past the limit fail as a write to a full disk does. The limit is of the whole process, so
-// the test that sets it is not parallel.
 func limitFileSize(t *testing.T) {
 	t.Helper()
+	// The limit is of the whole process, so the test that sets it is not parallel.
 	var was syscall.Rlimit
 	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &was); err != nil {
 		t.Fatal(err)
@@ -36,7 +35,7 @@ func limitFileSize(t *testing.T) {
 	}
 }
 
-func TestCreate_LeavesNoFileWhenTheContentCannotBeWritten(t *testing.T) {
+func TestCreate_RemovesTheFileWhenTheContentCannotBeSaved(t *testing.T) {
 	dir := t.TempDir()
 	w, err := OpenForWriting(dir, vaultconfig.Options{})
 	if err != nil {
