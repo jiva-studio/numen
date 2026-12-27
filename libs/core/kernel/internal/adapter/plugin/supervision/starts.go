@@ -47,6 +47,12 @@ func endStart(s *Supervisors, signal <-chan struct{}) {
 	}
 }
 
+func hasProcess(s *Supervisors, pluginID string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return hasProcessLocked(s, pluginID)
+}
+
 func hasProcessLocked(s *Supervisors, pluginID string) bool {
 	if _, isRunning := s.runs[pluginID]; isRunning {
 		return true

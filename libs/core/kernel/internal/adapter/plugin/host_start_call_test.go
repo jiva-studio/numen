@@ -182,3 +182,39 @@ func TestAReleaseAskedDuringTheStartIsDropped(t *testing.T) {
 		t.Error("the plugin does not run after its start")
 	}
 }
+
+func TestTheEndOfAStoppedBuiltInPluginKeepsTheTasksOfItsNextStart(t *testing.T) {
+	host := newBuiltInHost(t)
+	tasks, address := openHostEndpoint(t, host)
+	stopping := &drainingLifecycle{asked: make(chan struct{}), answer: make(chan struct{})}
+	next := newBuiltInBackend().serve("first tools")
+	isStarted := false
+	registerBuiltIn(t, host.Management, newBuiltInManifest(firstBuiltInID), func(vars map[string]string) (http.Handler, error) {
+		if !isStarted {
+			isStarted = true
+			mux := http.NewServeMux()
+			mux.Handle(numenv1connect.NewPluginLifecycleServiceHandler(stopping))
+			return mux, nil
+		}
+		if err := reportOpenTask(t.Context(), address, vars["NUMEN_PLUGIN_TOKEN"]); err != nil {
+			t.Errorf("the report of the next start was refused: %v", err)
+		}
+		return next(vars)
+	})
+	if _, err := host.Management.Activation.EnsureActive(t.Context(), firstBuiltInID, getTestHolder()); err != nil {
+		t.Fatalf("EnsureActive() = %v", err)
+	}
+	stopped := make(chan error, 1)
+	go func() { stopped <- host.Management.Teardown.StopPlugin(t.Context(), firstBuiltInID) }()
+	receive(t, "the request to shut down", stopping.asked)
+
+	_, err := host.Management.Activation.EnsureActive(t.Context(), firstBuiltInID, getTestHolder())
+	close(stopping.answer)
+	if stopErr := receive(t, "the end of the stop", stopped); err != nil || stopErr != nil {
+		t.Fatalf("the next start: %v, the stop: %v", err, stopErr)
+	}
+
+	if listed := tasks.List(); len(listed) != 1 {
+		t.Errorf("the tasks are %+v, want the one of the next start", listed)
+	}
+}
