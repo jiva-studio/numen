@@ -39,8 +39,6 @@ func (c Config) openApplySettings(exec *PluginExecution, prefs *PluginPreference
 	return settingsusecase.NewApplySettingsFile(file, settingsusecase.NewResolveCompute(machineadapter.SpecsReader{}), openApplyToPlugins(settings, prefs, &res.subscriptions.Hosts))
 }
 
-// withAppliedSettings returns the configuration with the compute the settings file resolved, and has the
-// activation events of the plugins read the settings.
 func (c Config) withAppliedSettings(exec *PluginExecution, prefs *PluginPreferences, res *Resources, applied settingsusecase.AppliedSettings) Config {
 	c.machine = Machine{ResolvedCompute: applied.Compute}
 	exec = getPluginExecution(exec)

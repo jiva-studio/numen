@@ -43,12 +43,11 @@ type PluginSet struct {
 	core        manifest.CoreClaims
 	revocations *supervision.Slot[RevocationList]
 
-	mu       sync.RWMutex
-	plugins  map[string]manifest.DiscoveredPlugin
-	onDisk   map[string]bool
-	builtIns map[string]builtInPlugin
-	problems []manifestjson.DiscoveryProblem
-	// otherTargets holds the ids of the plugins the last scan met that do not run in the target of the host.
+	mu           sync.RWMutex
+	plugins      map[string]manifest.DiscoveredPlugin
+	onDisk       map[string]bool
+	builtIns     map[string]builtInPlugin
+	problems     []manifestjson.DiscoveryProblem
 	otherTargets []string
 }
 
