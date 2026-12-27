@@ -13,6 +13,7 @@ import { ref } from 'vue'
 import Reader from './Reader.vue'
 import { NEARER } from '../lib/strip'
 import { decorateFrame } from '../../fixtures/frame'
+import { renderPage } from '../../fixtures/page'
 
 const meta = {
   title: 'Plugins/PDF Reader/Reader',
@@ -46,15 +47,6 @@ const HIGHLIGHTS: readonly Rect[] = [
 const createPages = (pageCount: number) =>
   Array.from({ length: pageCount }, () => ({ width: 612, height: 792 }))
 
-const renderPage = (label: string, width: number): string => {
-  const tall = Math.round((width * 792) / 612)
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${tall}">
-    <rect width="100%" height="100%" fill="#ffffff"/>
-    <text x="50%" y="52%" text-anchor="middle" font-family="serif" font-size="${Math.round(width / 5)}" fill="#1d1f22">${label}</text>
-  </svg>`
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-}
-
 const book =
   (highlights: readonly Rect[] = [], pageCount = PAGES): Render =>
   () => ({
@@ -63,8 +55,7 @@ const book =
       const page = ref(0)
       /** The width the reader last requested, in device pixels. */
       const width = ref(0)
-      const picture = (index: number) =>
-        width.value > 0 ? renderPage(String(index + 1), width.value) : ''
+      const picture = (index: number) => (width.value > 0 ? renderPage(index, width.value) : '')
       const highlightsOn = (index: number) => (index === 0 ? highlights : [])
 
       const go = (targetPage: number) => {
@@ -173,9 +164,7 @@ export const Turning: Story = {
   },
 }
 
-/**
- * controls say and what is on the screen are one thing.
- */
+/** The page the controls name follows the strip as it is scrolled. */
 export const Scrolling: Story = {
   tags: ['behavior'],
   render: book(),
