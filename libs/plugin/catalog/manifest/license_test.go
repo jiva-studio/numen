@@ -17,7 +17,7 @@ func TestAManifestDeclaresLicenses(t *testing.T) {
 	m, err := readLicenses(
 		`{"id":"supporter","title":"Supporter","description":"Shows the Supporter badge","offlineGraceDays":14,` +
 			`"providers":[{"provider":"creem","productId":"prod_supporter","url":"https://creem.io/buy/supporter"},{"provider":"dodo","url":"https://checkout.dodopayments.com/buy/pdt_supporter"}]},` +
-			`{"id":"custom-pro","description":"Unlocks pro export"}`,
+			`{"id":"custom-pro","description":"Unlocks pro export","providers":[{"provider":"creem","productId":"prod_custom"}]}`,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -40,8 +40,11 @@ func TestAManifestDeclaresLicenses(t *testing.T) {
 	if len(got[0].Providers) != 2 || got[0].Providers[0] != wantProviders[0] || got[0].Providers[1] != wantProviders[1] {
 		t.Errorf("first license providers = %+v, want %+v", got[0].Providers, wantProviders)
 	}
-	if got[1].ID != "custom-pro" || got[1].Title != "" || got[1].OfflineGraceDays != nil || len(got[1].Providers) != 0 {
+	if got[1].ID != "custom-pro" || got[1].Title != "" || got[1].OfflineGraceDays != nil {
 		t.Errorf("second license = %+v", got[1])
+	}
+	if want := (manifest.LicenseProvider{Provider: manifest.LicenseProviderCreem, ProductID: "prod_custom"}); len(got[1].Providers) != 1 || got[1].Providers[0] != want {
+		t.Errorf("second license providers = %+v, want %+v", got[1].Providers, want)
 	}
 }
 
