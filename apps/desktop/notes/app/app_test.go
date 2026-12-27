@@ -228,7 +228,6 @@ func TestOpenEditor_ARegistryThatCannotBeReadStopsTheStart(t *testing.T) {
 	}
 }
 
-// An index path that is a folder stops the start with the reason of the index.
 func TestOpenEditor_AnIndexPathThatIsAFolderStopsTheStart(t *testing.T) {
 	cfg := newWindowConfig(t)
 	services := makeTestServices()
