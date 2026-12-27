@@ -40,7 +40,6 @@ func (listLifecycle) Shutdown(context.Context, *connect.Request[v1.ShutdownReque
 	return connect.NewResponse(&v1.ShutdownResponse{}), nil
 }
 
-// serveListPlugin makes a backend that writes two entries to the log of the host at each call of its service.
 func serveListPlugin(vars map[string]string) (http.Handler, error) {
 	host := numenv1connect.NewLogServiceClient(http.DefaultClient, "http://127.0.0.1:"+vars["NUMEN_HOST_PORT"])
 	mux := http.NewServeMux()
@@ -106,7 +105,10 @@ func readLoggedMessages(t *testing.T, indexPath, source string) []string {
 		}
 		lines := bufio.NewScanner(file)
 		for lines.Scan() {
-			var entry struct{ Source, Message string }
+			var entry struct {
+				Source  string `json:"source"`
+				Message string `json:"message"`
+			}
 			if err := json.Unmarshal(lines.Bytes(), &entry); err != nil {
 				t.Fatal(err)
 			}
