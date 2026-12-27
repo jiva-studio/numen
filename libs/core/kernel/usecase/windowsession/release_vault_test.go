@@ -72,7 +72,7 @@ func TestThePluginThatManagesTheShownVaultMakesItOneAnyoneMayWrite(t *testing.T)
 	}
 }
 
-func TestReleasingAVaultThatIsNotShownLeavesTheWindowAsItIs(t *testing.T) {
+func TestReleaseOfAVaultThatIsNotShownKeepsTheShownVault(t *testing.T) {
 	f := newReleaseFixture(t)
 	f.runtime.SetVault(f.home)
 

@@ -62,8 +62,6 @@ func (r *Runtime) SetVault(v domain.Vault) {
 	r.vault.Store(&v)
 }
 
-// updateVault replaces what the window knows of the vault it has open and tells the views to read the vault again. A window
-// that has another vault open is left as it is.
 func (r *Runtime) updateVault(v domain.Vault, changes Changes) {
 	r.vaultMu.Lock()
 	defer r.vaultMu.Unlock()

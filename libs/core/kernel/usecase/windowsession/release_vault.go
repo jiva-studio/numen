@@ -24,7 +24,7 @@ func NewReleaseVault(vaults vaultport.VaultList, saver vaultport.VaultSaver, run
 
 // Execute releases the vault in the folder at root when the plugin that calls manages it, and returns false for any other folder.
 func (u ReleaseVault) Execute(ctx context.Context, root string) (domain.Vault, bool, error) {
-	v, isManaged, err := u.findManaged(root, vaultdomain.GetCaller(ctx))
+	v, isManaged, err := u.findManagedVault(root, vaultdomain.GetCaller(ctx))
 	if err != nil || !isManaged {
 		return domain.Vault{}, false, err
 	}
@@ -36,7 +36,7 @@ func (u ReleaseVault) Execute(ctx context.Context, root string) (domain.Vault, b
 	return v, true, nil
 }
 
-func (u ReleaseVault) findManaged(root, pluginID string) (domain.Vault, bool, error) {
+func (u ReleaseVault) findManagedVault(root, pluginID string) (domain.Vault, bool, error) {
 	if pluginID == "" {
 		return domain.Vault{}, false, nil
 	}

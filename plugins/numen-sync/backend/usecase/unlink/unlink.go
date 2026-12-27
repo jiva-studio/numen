@@ -23,7 +23,7 @@ type Deps struct {
 	Errors VaultErrors
 }
 
-// VaultList is the list of the vaults of the installation.
+// VaultList changes which vaults the application shows and who may write them.
 type VaultList interface {
 	// GetVault returns the vault the window shows, and host.ErrNoVault when it shows none.
 	GetVault(ctx context.Context) (domain.Vault, error)

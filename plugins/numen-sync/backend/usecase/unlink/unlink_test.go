@@ -184,7 +184,7 @@ func TestLeave_MakesAVaultTheApplicationKeepsAnOrdinaryVault(t *testing.T) {
 	}
 }
 
-func TestLeave_LeavesTheShareAsItWasWhenTheShownVaultCannotBeMadeOrdinary(t *testing.T) {
+func TestLeave_KeepsTheShareWhenTheShownVaultCannotBeMadeOrdinary(t *testing.T) {
 	state, food := newReceivedVault(t)
 	addErr := errors.New("the disk is full")
 	vaults := &recordingVaults{listed: []domain.Vault{food}, shown: food.ID, addErr: addErr}

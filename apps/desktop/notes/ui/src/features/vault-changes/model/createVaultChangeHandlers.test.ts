@@ -98,7 +98,7 @@ describe('a change of the vault that names no file', () => {
     expect(deps.loadVaults).toHaveBeenCalledOnce()
   })
 
-  it('is told from a change of files, which reads no list', () => {
+  it('keeps the list after a change of files', () => {
     const { deps } = createDeps(() => Promise.resolve())
     const handlers = createVaultChangeHandlers(deps)
 

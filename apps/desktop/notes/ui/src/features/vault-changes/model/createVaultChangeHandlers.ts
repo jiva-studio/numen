@@ -17,7 +17,6 @@ export interface VaultChangeDeps {
   }
   renames: Emitter<readonly PathRename[]>
   notifyPlugins: (event: VaultChangeEvent) => void
-  /** Reads the list of the vaults again. */
   loadVaults: () => Promise<void>
   writeMessage: MessageWriter
 }
