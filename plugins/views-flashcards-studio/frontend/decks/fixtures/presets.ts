@@ -5,7 +5,7 @@ import type { PresetsClient } from '../api/presets'
 import type { Settings } from '../lib/types'
 import type { BudgetKeys, PresetCardsDue, VaultCardsDue } from '../lib/vault/types'
 
-export const createSettings = (fields: Partial<Settings> = {}): Settings => ({
+export const buildSettings = (fields: Partial<Settings> = {}): Settings => ({
   goal: 'minutes',
   byDate: '',
   minutesADay: 20,
@@ -23,7 +23,7 @@ export const createSettingsMessage = (one: Settings): SettingsMessage =>
 /** A preset steered by how long its day runs, which is the ordinary one. */
 export const byMinutes: BudgetKeys = { new: '', reviews: '', minutes: 'minutes_a_day' }
 
-export const createPresetDue = (fields: Partial<PresetCardsDue> = {}): PresetCardsDue => ({
+export const buildPresetDue = (fields: Partial<PresetCardsDue> = {}): PresetCardsDue => ({
   preset: 'Sanskrit.md',
   title: 'Sanskrit',
   decks: 1,

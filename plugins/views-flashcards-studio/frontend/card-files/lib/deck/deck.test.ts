@@ -93,7 +93,6 @@ const ALPACA = '3n8vr4tqch'
 const deck = (overrides: Partial<VaultDeck> = {}): BufferDeck =>
   deserializeVaultDeck(readItem(overrides), createIds())
 
-/** Cards a (before the first heading), b (Roots) and c (Leaves), then Shoots holding none. */
 const createThreeHeadingDeck = (): BufferDeck => {
   const baseCard = readItem().cards[0]!
   return deck({

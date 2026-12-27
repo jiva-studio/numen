@@ -3,9 +3,9 @@ import { StopReason } from '../../lib/stop'
 import { ErrorCode } from '../../lib/wire/notes'
 import { PRESET_UNREADABLE_MESSAGE, type PresetsClient } from '../api/presets'
 import {
-  createPresetDue,
+  buildPresetDue,
+  buildSettings,
   createPresets,
-  createSettings,
   createSettingsMessage,
   createVaultDue,
 } from '../fixtures/presets'
@@ -20,7 +20,7 @@ describe('every question about a preset', () => {
   it('names the vault it is about', async () => {
     const named: string[] = []
     const answers = createPresets({
-      'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: createSettings() },
+      'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: buildSettings() },
     })
     const one = useVaultPresets({
       presets: {
@@ -56,7 +56,7 @@ describe('what a preset read from its decks carries of the count', () => {
   it('takes how many decks name it, its review cards and its answers from the count', async () => {
     const one = useVaultPresets({
       presets: createPresets({
-        'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: createSettings() },
+        'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: buildSettings() },
       }),
     })
 
@@ -64,7 +64,7 @@ describe('what a preset read from its decks carries of the count', () => {
       createVaultDue(
         [{ deck: 'decks/Words.md', due: 3, new: 1 }],
         [
-          createPresetDue({
+          buildPresetDue({
             decks: 3,
             cards: 55,
             closes: byCounts,
@@ -89,8 +89,8 @@ describe('what a preset read from its decks carries of the count', () => {
   it('relies on its own decks and on nothing answered where the count names it not', async () => {
     const one = useVaultPresets({
       presets: createPresets({
-        'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: createSettings() },
-        'decks/Roots.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: createSettings() },
+        'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: buildSettings() },
+        'decks/Roots.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: buildSettings() },
       }),
     })
 
@@ -123,7 +123,7 @@ describe('what a preset read from its decks carries of the count', () => {
             preset: {
               path: 'Sanskrit.md',
               title: 'Sanskrit',
-              settings: createSettingsMessage(createSettings()),
+              settings: createSettingsMessage(buildSettings()),
               problems: [response[deck] ?? ''],
               stopsOn: StopReason.NOTHING,
             },
@@ -150,7 +150,7 @@ describe('what is wrong with a preset no deck answered for', () => {
       presets: createFailingPresets(
         { 'decks/Roots.md': ErrorCode.NOT_FOUND },
         {
-          'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: createSettings() },
+          'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: buildSettings() },
         },
       ),
     })
@@ -161,7 +161,7 @@ describe('what is wrong with a preset no deck answered for', () => {
           { deck: 'decks/Words.md', due: 3, new: 1 },
           { deck: 'decks/Roots.md', due: 2, new: 0 },
         ],
-        [createPresetDue(), createPresetDue({ preset: 'Latin.md', title: 'Latin' })],
+        [buildPresetDue(), buildPresetDue({ preset: 'Latin.md', title: 'Latin' })],
       ),
       '2026-09-05',
     )
@@ -186,7 +186,7 @@ describe('what is wrong with a preset no deck answered for', () => {
           { deck: 'decks/Words.md', due: 3, new: 1 },
           { deck: 'decks/Roots.md', due: 2, new: 0 },
         ],
-        [createPresetDue({ decks: 2 })],
+        [buildPresetDue({ decks: 2 })],
       ),
       '2026-09-05',
     )
@@ -203,8 +203,8 @@ describe('what is wrong with a preset no deck answered for', () => {
       createVaultDue(
         [{ deck: 'decks/Words.md', due: 3, new: 1 }],
         [
-          createPresetDue(),
-          createPresetDue({ preset: 'Empty.md', title: 'Empty', decks: 0, cards: 0 }),
+          buildPresetDue(),
+          buildPresetDue({ preset: 'Empty.md', title: 'Empty', decks: 0, cards: 0 }),
         ],
       ),
       '2026-09-05',
@@ -226,7 +226,7 @@ describe('what is known of the presets of a vault', () => {
           preset: {
             path: 'Sanskrit.md',
             title: 'Sanskrit',
-            settings: createSettingsMessage(createSettings()),
+            settings: createSettingsMessage(buildSettings()),
             problems: [],
             stopsOn: StopReason.NOTHING,
           },

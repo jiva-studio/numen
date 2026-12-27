@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Curve, Settings } from '../../lib/presets'
 import { curve, dated, flushPromises, openPresetTab } from '../fixtures/kind'
+import { buildPoint } from '../fixtures/point'
 
 describe('the value the goal steers', () => {
   it('leaves the knob, the field and what is written at one value after a drag', async () => {

@@ -4,7 +4,6 @@
  * plot occupies the same box in every state.
  */
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { Curve } from '../../lib/presets'
 import { mountPresetTab, heights, point } from '../fixtures'
 import { WORDS as words } from '../lib/words'
@@ -30,10 +29,6 @@ describe('what a goal of a date draws', () => {
       },
       { goal: 'date', byDate: '2026-09-04' },
     )
-
-  /** How many days the backlog is drawn over, which is how many places it has. */
-  const days = (tab: ReturnType<typeof mount>) =>
-    (tab.get('[data-backlog="line"]').attributes('d') ?? '').split(/[ML]/).length - 1
 
   // A shorter run does not change the plot height, so every place is drawn on one scale.
   it('keeps one height for the backlog, whatever place the knob relies on', async () => {

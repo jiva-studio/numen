@@ -133,7 +133,7 @@ describe('where the strip remains', () => {
     expect(errors).toEqual([])
   })
 
-  it('stops where the card stands when the move is requested', async () => {
+  it('reads the stop from the current offset of the card', async () => {
     const { window_, card, moveTo } = createStrip('before')
     Object.defineProperty(card, 'offsetLeft', { value: 300 })
 
@@ -161,7 +161,7 @@ describe('a move requested for', () => {
     expect(window_.scrollLeft).toBe(0)
   })
 
-  it('drops the settling a wheel left pending where the strip already stands at the new stop', async () => {
+  it('cancels the pending settling when the strip is already at the new stop', async () => {
     const { window_, scrollTo, moveTo } = createStrip('here')
 
     scrollTo(300)

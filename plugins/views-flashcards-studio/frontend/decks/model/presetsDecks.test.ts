@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { StopReason } from '../../lib/stop'
 import { ErrorCode } from '../../lib/wire/notes'
 import {
+  buildPresetDue,
+  buildSettings,
   byMinutes,
-  createPresetDue,
   createPresets,
-  createSettings,
   createSettingsMessage,
   createVaultDue,
 } from '../fixtures/presets'
@@ -16,8 +16,8 @@ describe('which preset schedules each deck', () => {
   it('gathers the decks of one preset and counts them together', async () => {
     const one = useVaultPresets({
       presets: createPresets({
-        'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: createSettings() },
-        'decks/Roots.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: createSettings() },
+        'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: buildSettings() },
+        'decks/Roots.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: buildSettings() },
       }),
     })
 
@@ -45,7 +45,7 @@ describe('which preset schedules each deck', () => {
   it('takes today from the count of the vault, budget and all', async () => {
     const one = useVaultPresets({
       presets: createPresets({
-        'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: createSettings() },
+        'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: buildSettings() },
       }),
     })
 
@@ -53,7 +53,7 @@ describe('which preset schedules each deck', () => {
       createVaultDue(
         [{ deck: 'decks/Words.md', due: 40, new: 9 }],
         [
-          createPresetDue({
+          buildPresetDue({
             cards: 49,
             pending: 49,
             reviewed: 6,
@@ -82,8 +82,8 @@ describe('which preset schedules each deck', () => {
   it('asks for exactly what is due in its decks, over all of them', async () => {
     const one = useVaultPresets({
       presets: createPresets({
-        'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: createSettings() },
-        'decks/Roots.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: createSettings() },
+        'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: buildSettings() },
+        'decks/Roots.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: buildSettings() },
       }),
     })
 
@@ -101,7 +101,7 @@ describe('which preset schedules each deck', () => {
   it('calls a deck naming no preset scheduled by the defaults', async () => {
     const one = useVaultPresets({
       presets: createPresets({
-        'decks/Words.md': { path: '', title: '', settings: createSettings() },
+        'decks/Words.md': { path: '', title: '', settings: buildSettings() },
       }),
     })
 
@@ -116,7 +116,7 @@ describe('which preset schedules each deck', () => {
         'decks/Words.md': {
           path: 'Stopped.md',
           title: 'Stopped',
-          settings: createSettings({ goal: 'retention', newADay: 0, reviewsADay: 0 }),
+          settings: buildSettings({ goal: 'retention', newADay: 0, reviewsADay: 0 }),
           stopsOn: StopReason.NO_CARDS,
         },
       }),
@@ -152,7 +152,7 @@ describe('which preset schedules each deck', () => {
   it('gives a preset no deck points at a row of its own', async () => {
     const one = useVaultPresets({
       presets: createPresets({
-        'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: createSettings() },
+        'decks/Words.md': { path: 'Sanskrit.md', title: 'Sanskrit', settings: buildSettings() },
       }),
     })
 
@@ -160,8 +160,8 @@ describe('which preset schedules each deck', () => {
       createVaultDue(
         [{ deck: 'decks/Words.md', due: 3, new: 1 }],
         [
-          createPresetDue({ cards: 4, pending: 4 }),
-          createPresetDue({
+          buildPresetDue({ cards: 4, pending: 4 }),
+          buildPresetDue({
             preset: 'Empty.md',
             title: 'Empty',
             decks: 0,
@@ -200,8 +200,8 @@ describe('which preset schedules each deck', () => {
       createVaultDue(
         [],
         [
-          createPresetDue({ preset: 'Empty.md', title: 'Empty', decks: 0, cards: 0 }),
-          createPresetDue({
+          buildPresetDue({ preset: 'Empty.md', title: 'Empty', decks: 0, cards: 0 }),
+          buildPresetDue({
             preset: 'Quiet.md',
             title: 'Quiet',
             decks: 0,
@@ -229,7 +229,7 @@ describe('which preset schedules each deck', () => {
       createVaultDue(
         [],
         [
-          createPresetDue({
+          buildPresetDue({
             preset: 'Empty.md',
             title: 'Empty',
             cards: 0,
@@ -254,7 +254,7 @@ describe('which preset schedules each deck', () => {
       createVaultDue(
         [],
         [
-          createPresetDue({
+          buildPresetDue({
             preset: 'goals/Empty.md',
             title: '',
             decks: 0,
@@ -283,7 +283,7 @@ describe('which preset schedules each deck', () => {
       createVaultDue(
         [{ deck: 'decks/Words.md', due: 20, new: 2 }],
         [
-          createPresetDue({
+          buildPresetDue({
             cards: 40,
             pending: 22,
             reviewed: 6,
@@ -312,7 +312,7 @@ describe('which preset schedules each deck', () => {
     })
 
     await one.read(
-      createVaultDue([{ deck: 'decks/Words.md', due: 20, new: 2 }], [createPresetDue()]),
+      createVaultDue([{ deck: 'decks/Words.md', due: 20, new: 2 }], [buildPresetDue()]),
       '2026-09-05',
     )
 
@@ -322,7 +322,7 @@ describe('which preset schedules each deck', () => {
   it('says nothing is wrong with a preset no deck of this vault answered for', async () => {
     const one = useVaultPresets({ presets: createPresets({}) })
 
-    await one.read(createVaultDue([], [createPresetDue()]), '2026-09-05')
+    await one.read(createVaultDue([], [buildPresetDue()]), '2026-09-05')
 
     expect(one.presets.value[0]?.wrong).toBe('')
   })
@@ -337,7 +337,7 @@ describe('which preset schedules each deck', () => {
             preset: {
               path: 'Sanskrit.md',
               title: 'Sanskrit',
-              settings: createSettingsMessage(createSettings()),
+              settings: createSettingsMessage(buildSettings()),
               problems: ['`new_a_day` is not a number'],
               stopsOn: StopReason.NOTHING,
             },
@@ -365,7 +365,7 @@ describe('which preset schedules each deck', () => {
         'decks/Words.md': {
           path: 'Sanskrit.md',
           title: 'Sanskrit',
-          settings: createSettings({ newADay: 7, reviewsADay: 33, minutesADay: 12 }),
+          settings: buildSettings({ newADay: 7, reviewsADay: 33, minutesADay: 12 }),
         },
       }),
     })
@@ -390,7 +390,7 @@ describe('which preset schedules each deck', () => {
             preset: {
               path: 'Sanskrit.md',
               title: 'Sanskrit',
-              settings: createSettingsMessage(createSettings()),
+              settings: createSettingsMessage(buildSettings()),
               problems: [],
               stopsOn: StopReason.NOTHING,
             },
