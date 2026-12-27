@@ -300,6 +300,10 @@ describe('the plans', () => {
 
     expect(findPlans(app)).toHaveLength(4)
     expect(app.text()).not.toContain('Save ')
+
+    await app.get('[role="radio"][value="yearly"]').trigger('click')
+    expect(listPlans(app)[0]).toMatch(/^Light.*54,00 CHFper year$/)
+    expect(app.text()).not.toContain('Save ')
   })
 
   it('leave out a plan without an offer and one that is not sold in Google Play', async () => {
@@ -460,6 +464,7 @@ describe('the thanks for a purchase', () => {
     for (const text of ['Thank you', 'All your devices', 'Numen agent', 'Dictation', '20 GB', '5× usage', 'Renews ']) {
       expect(readThanks(app)).toContain(text)
     }
+    expect(app.find('button[aria-label="Back"]').exists()).toBe(false)
     await closeThanks(app)
     expect(readPlan(app)).toBe('Plus')
     await tap('Back')

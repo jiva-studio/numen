@@ -12,7 +12,7 @@ afterEach(() => {
 })
 
 async function openBlock(setup: PhoneSetup = {}) {
-  const { apis, plugin } = await createSettingsPhone(setup)
+  const { apis, plugin } = createSettingsPhone(setup)
   const block = mount(ChatHistoryBlock, {
     props: { api: apis.chatSettings },
     attachTo: document.body,

@@ -61,7 +61,7 @@ const loadPhone = async (
     requested,
     device,
     ...plex,
-    settings: await createSettingsPhone({
+    settings: createSettingsPhone({
       themes: createStoryThemes(),
       isBackedUp: !trouble.hasNoBackup,
       ...(trouble.subscription && { subscription: createSubscription(trouble.subscription) }),

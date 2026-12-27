@@ -2,7 +2,7 @@
  * The home screen over a core held in memory: the made-up notebook vault, its notes and files read through the real
  * note and file clients, and the chats with an agent that answers from a few rules.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf'
 import { acp } from '@numen/plugin-sdk/contracts'
 import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
@@ -14,8 +14,11 @@ import { createIdentityApi } from '@/entities/identity'
 import { createFileTextApi } from '@/features/file-text'
 import { createAgentClients, createFileTextClients } from '@/shared/api/clients'
 import { asFailure, asValue } from '@numen/result'
-import { createIdentityCore } from '@/shared/testing/identityCore'
-import { RECOVERY_WORDS } from '@/shared/testing/identityWire'
+import {
+  createScriptedIdentityRpc,
+  createWireIdentity,
+  type IdentityAnswer,
+} from '@/shared/testing/identityWire'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createRunHistory, type HistoryWrite } from '@/shared/testing/runHistory'
 import { createVaultStream } from '@/shared/testing/vaultStream'
@@ -782,10 +785,12 @@ describe('the row "Back up your identity" at the head of the vault list', () => 
   const TITLE = 'Back up your identity'
 
   async function mountWithIdentity(phone = createStoryPhone({ health: [] })) {
-    const identity = createIdentityApi(createIdentityCore().rpc)
-    await identity.createIdentity(RECOVERY_WORDS)
+    const getIdentity = vi.fn<IdentityAnswer<'getIdentity'>>(() => ({
+      identity: createWireIdentity({ isBackedUp: false }),
+    }))
+    const identity = createIdentityApi(createScriptedIdentityRpc({ getIdentity }))
     const home = await mountHome({ identity }, phone)
-    return { home, identity }
+    return { home, getIdentity }
   }
 
   async function openVaults(home: Home): Promise<HTMLElement> {
@@ -818,21 +823,17 @@ describe('the row "Back up your identity" at the head of the vault list', () => 
   })
 
   it('is gone once the recovery words are checked', async () => {
-    const { home, identity } = await mountWithIdentity()
+    const { home, getIdentity } = await mountWithIdentity()
     findRow(await openVaults(home))?.click()
     await flushPromises()
-    await identity.backup.confirmWords([
-      { position: 3, word: 'thank' },
-      { position: 7, word: 'worth' },
-      { position: 11, word: 'orbit' },
-    ])
+    getIdentity.mockReturnValue({ identity: createWireIdentity() })
     await tap(home, '[data-testid="sync-screen"]')
 
     expect(findRow(await openVaults(home))).toBeUndefined()
   })
 
   it('is not shown on a phone without an identity', async () => {
-    const identity = createIdentityApi(createIdentityCore().rpc)
+    const identity = createIdentityApi(createScriptedIdentityRpc({ getIdentity: () => ({}) }))
     const home = await mountHome({ identity })
 
     expect(findRow(await openVaults(home))).toBeUndefined()

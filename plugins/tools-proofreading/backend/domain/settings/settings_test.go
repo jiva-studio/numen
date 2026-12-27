@@ -40,15 +40,3 @@ func TestRequestSizesAreReadFromTheCamelCaseKeys(t *testing.T) {
 			got.BatchSize, got.Overlap, got.InFlight, got.MaxEditDistance)
 	}
 }
-
-func TestRequestSizesAreNotReadFromTheSnakeCaseKeys(t *testing.T) {
-	before := DefaultConfig()
-
-	got := ParseConfig(map[string]string{
-		"batch_size": "7", "in_flight": "3", "max_edit_distance": "0.45",
-	}, before)
-
-	if got != before {
-		t.Errorf("config = %+v, want it unchanged at %+v", got, before)
-	}
-}

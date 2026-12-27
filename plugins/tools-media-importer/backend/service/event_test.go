@@ -2,51 +2,32 @@ package service
 
 import (
 	"testing"
-	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/random"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/webpage"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/queuetest"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/testsupport/downloadtest"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 )
 
 func TestAFilesChangedEventDownloadsTheMissingCaptionsOfALinkNote(t *testing.T) {
-	vault := hosttest.New("Mills")
-	texts := hosttest.NewTexts(vault.Vault().ID, PluginID)
-	texts.SetStore(PluginID, vault.Store())
-	tasks := queuetest.NewLog()
-	hosted := link.Host{
-		PluginID: PluginID, GetVault: vaultsOf(vault), Store: foldersOf(vault), GetTexts: textsOf(texts),
-		Queue: tasks, Clock: newFakeClock(time.Unix(1_700_000_000, 0)), Entropy: random.Entropy{},
-	}
-	work := link.NewBackground(hosted)
-	links := newUseCases(hosted, work,
-		func() ports.Fetcher { return downloadtest.NewMock(webpage.New()) },
-		func() fetch.Settings { return fetch.Settings{IsTextDownloadAutomatic: true} })
-	t.Cleanup(work.Close)
-	note := "---\ntype: link\nurl: " + videoAddress + "\n---\n"
-	vault.WriteFile("links/mill.md", note)
-	texts.WriteFile("links/mill.md", []byte(note))
-	app := &App{missingTexts: links.missingTexts}
+	s := newMockFixture(t)
+	const note = "links/mill.md"
+	s.mills.Vault.WriteFile(note, "---\ntype: link\nurl: "+videoAddress+"\n---\n")
+	s.mills.Feed.SetPage(host.FileChangeCursor{}, host.FileChangePage{
+		Changes: []host.FileChange{{Path: note, Event: host.EventFileAdded, Seq: 1}}, Next: host.FileChangeCursor{FeedID: "feed", Seq: 1},
+	})
+	app := &App{missingTexts: s.links.missingTexts}
 
-	if err := app.HandleEvent(t.Context(), hosttest.GetIndexChangedEvent(string(vault.Vault().ID))); err != nil {
+	if err := app.HandleEvent(t.Context(), "onIndexChanged:Mills"); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.HandleEvent(t.Context(), "onFilesChanged:"+string(vault.Vault().ID)); err != nil {
+	if err := app.HandleEvent(t.Context(), "onFilesChanged:Mills"); err != nil {
 		t.Fatal(err)
 	}
-	tasks.WaitForEnd(t, "text:"+string(vault.Vault().ID)+":links/mill.md")
-	work.Close()
+	s.queue.WaitForEnd(t, "text:Mills:"+note)
+	s.work.Close()
 
-	listing, err := texts.ListVersions(t.Context(), "links/mill.md")
-	if err != nil {
-		t.Fatal(err)
+	if puts := s.mills.Texts.ListPuts(); len(puts) != 1 || puts[0].Path != note {
+		t.Errorf("the versions put are %+v, want one of %s", puts, note)
 	}
-	if len(listing.Versions) != 1 {
-		t.Errorf("the link note has %d versions, want 1", len(listing.Versions))
+	if queries := s.mills.Feed.ListQueries(); len(queries) != 1 {
+		t.Errorf("the feed was read %d times, want once for the changed files", len(queries))
 	}
 }
