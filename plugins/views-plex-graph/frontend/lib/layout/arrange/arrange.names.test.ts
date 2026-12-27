@@ -173,9 +173,9 @@ describe('names counted against the window', () => {
 
 describe('a pill with names', () => {
   it.each([
-    ["under its notes", namesUnder],
-    ["over its parents", namesOverParents],
-  ])("is the pill it is without, and its lines end at it, with names %s", (_, rooms) => {
+    ['under its notes', namesUnder],
+    ['over its parents', namesOverParents],
+  ])('is the pill it is without, and its lines end at it, with names %s', (_, rooms) => {
     const graph = build('A note', { parent: 2, child: 6 })
     const window = { width: 2400, height: 1400 }
     const withoutNames = arrange(graph, window)

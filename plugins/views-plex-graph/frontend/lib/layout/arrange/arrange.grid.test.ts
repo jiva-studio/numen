@@ -147,7 +147,6 @@ describe.each([
       const jumps = getBounds(ofRelation(frame, 'jump').map(getBox))
       expect(listInside(children, jumps)).toStrictEqual([])
     })
-
   },
 )
 

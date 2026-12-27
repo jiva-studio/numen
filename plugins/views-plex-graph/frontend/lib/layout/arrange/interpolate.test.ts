@@ -480,19 +480,19 @@ const getOpacityOf = (frame: PlexFrame, id: string) =>
 
 describe('a movement that starts from a frame in the middle of another', () => {
   it('moves a half-faded note towards full opacity from where it is', () => {
-    const middle = fade(to, "a1", 0.4)
+    const middle = fade(to, 'a1', 0.4)
 
-    expect(getOpacityOf(interpolatePlex(middle, to, 0.5), "a1")).toBeCloseTo(0.7)
-    expect(getOpacityOf(interpolatePlex(middle, to, 0.01), "a1")).toBeLessThan(0.45)
+    expect(getOpacityOf(interpolatePlex(middle, to, 0.5), 'a1')).toBeCloseTo(0.7)
+    expect(getOpacityOf(interpolatePlex(middle, to, 0.01), 'a1')).toBeLessThan(0.45)
   })
 
   it('does not bring an almost gone note back to full opacity at once', () => {
-    const middle = fade(to, "a2", 0.05)
+    const middle = fade(to, 'a2', 0.05)
 
-    expect(getOpacityOf(interpolatePlex(middle, to, 0.1), "a2")).toBeLessThan(0.2)
+    expect(getOpacityOf(interpolatePlex(middle, to, 0.1), 'a2')).toBeLessThan(0.2)
   })
 
   it('keeps an arranged note opaque', () => {
-    expect(getOpacityOf(interpolatePlex(to, arrangePlex(after), 0.5), "a1")).toBe(1)
+    expect(getOpacityOf(interpolatePlex(to, arrangePlex(after), 0.5), 'a1')).toBe(1)
   })
 })

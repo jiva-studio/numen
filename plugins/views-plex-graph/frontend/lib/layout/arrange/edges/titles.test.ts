@@ -663,7 +663,7 @@ describe('a title keeps clear of the slots of a node', () => {
     }
     const [title] = frame.edges[0]!.titles
 
-    expect(title?.words).toBe("see")
+    expect(title?.words).toBe('see')
     expect(isOverlapping(footprint, getBox(frame.edges[0]!, measureLabel))).toBe(false)
   })
 })

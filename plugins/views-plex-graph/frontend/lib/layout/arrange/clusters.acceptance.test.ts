@@ -124,7 +124,7 @@ describe('each relation is placed on its own side of the focus', () => {
       expect(node.y - node.height / 2).toBeGreaterThan(bottom)
     for (const node of getShownNodes(frame, 'sibling'))
       expect(node.x - node.width / 2).toBeGreaterThan(right)
-    for (const node of [...getShownNodes(frame, "jump"), ...getShownNodes(frame, "reference")])
+    for (const node of [...getShownNodes(frame, 'jump'), ...getShownNodes(frame, 'reference')])
       expect(node.x + node.width / 2).toBeLessThan(left)
   })
 })
