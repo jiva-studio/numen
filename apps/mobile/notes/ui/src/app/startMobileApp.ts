@@ -141,16 +141,6 @@ function createChangeReporter(
   }
 }
 
-function createLimitLineReader(
-  health: PluginHealthApi,
-  computeService: string,
-): () => Promise<string | undefined> {
-  return async () => {
-    const lines = await health.readHealthLines()
-    return lines.find((line) => line.id === `${computeService}/${LIMIT_KEY}`)?.text
-  }
-}
-
 async function readThemes(
   transport: Parameters<typeof createThemeClients>[0],
 ): Promise<ThemeSource | undefined> {
@@ -170,7 +160,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const clients = createMobileClients(transport)
   const { identity, storage, usage, subscription, purchases } = createIdentityApis(clients, core)
   const health = createPluginHealthApi(transport)
-  const readLimitLine = createLimitLineReader(health, core.computeService)
+  const readLimitLine = () => health.readHealthText(core.computeService, LIMIT_KEY)
   const vaults = createVaultApi(clients, dir)
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   const themes = await readThemes(transport)
