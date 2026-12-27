@@ -39,7 +39,7 @@ func TestAPluginMakesTheShownVaultItManagesAVaultAnyoneMayWrite(t *testing.T) {
 	runtime := &windowsession.Runtime{}
 	runtime.SetVault(food)
 	access := vaultapi.NewListAccess(
-		vault.NewAddVault(add, vaultreader.Readers{}), nil, vault.Remove{}, windowsession.OpenPluginVault{}, windowsession.NewReleaseVault(list, list, runtime, ignoredChanges{}),
+		windowsession.NewAddPluginVault(add, list, list, runtime, ignoredChanges{}), nil, vault.Remove{}, windowsession.OpenPluginVault{},
 		registry.FolderCheck{}, runtime.GetCurrentVault,
 	)
 	client, _, _ := newArrangeClient(t, access, manifest.PermissionVaultManage)

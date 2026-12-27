@@ -18,18 +18,28 @@ type changeList struct{ changes []window.Change }
 
 func (c *changeList) Publish(change window.Change) { c.changes = append(c.changes, change) }
 
-type releaseFixture struct {
+// addedFolders records the folders added to the list as "root by manager".
+type addedFolders struct{ added []string }
+
+func (a *addedFolders) ExecuteManaged(root, name, managedBy string) (domain.Vault, error) {
+	a.added = append(a.added, root+" by "+managedBy)
+	return domain.Vault{ID: "added", Name: name, Path: root, ManagedBy: managedBy}, nil
+}
+
+type addFixture struct {
+	adder    *addedFolders
 	registry *appstate.VaultRegistry
 	runtime  *windowsession.Runtime
 	changes  *changeList
-	release  windowsession.ReleaseVault
+	add      windowsession.AddPluginVault
 	home     domain.Vault
 	food     domain.Vault
 }
 
-func newReleaseFixture(t *testing.T) releaseFixture {
+func newAddFixture(t *testing.T) addFixture {
 	t.Helper()
-	f := releaseFixture{
+	f := addFixture{
+		adder:    &addedFolders{},
 		registry: appstate.OpenAt(filepath.Join(t.TempDir(), "vaults.json")),
 		runtime:  &windowsession.Runtime{},
 		changes:  &changeList{},
@@ -41,11 +51,11 @@ func newReleaseFixture(t *testing.T) releaseFixture {
 			t.Fatal(err)
 		}
 	}
-	f.release = windowsession.NewReleaseVault(f.registry, f.registry, f.runtime, f.changes)
+	f.add = windowsession.NewAddPluginVault(f.adder, f.registry, f.registry, f.runtime, f.changes)
 	return f
 }
 
-func (f releaseFixture) checkList(t *testing.T, want ...domain.Vault) {
+func (f addFixture) checkList(t *testing.T, want ...domain.Vault) {
 	t.Helper()
 	listed, err := f.registry.List()
 	if err != nil || !slices.Equal(listed, want) {
@@ -54,14 +64,14 @@ func (f releaseFixture) checkList(t *testing.T, want ...domain.Vault) {
 }
 
 func TestThePluginThatManagesTheShownVaultMakesItOneAnyoneMayWrite(t *testing.T) {
-	f := newReleaseFixture(t)
+	f := newAddFixture(t)
 	f.runtime.SetVault(f.food)
 
-	released, isReleased, err := f.release.Execute(vaultdomain.WithCaller(t.Context(), syncPlugin), f.food.Path)
+	released, err := f.add.Execute(vaultdomain.WithCaller(t.Context(), syncPlugin), f.food.Path, "Food", "")
 
 	ordinary := domain.Vault{ID: "food", Name: "Food", Path: "/vaults/Food"}
-	if err != nil || !isReleased || released != ordinary {
-		t.Errorf("released = %+v, %v, %v, want %+v", released, isReleased, err, ordinary)
+	if err != nil || released != ordinary || len(f.adder.added) != 0 {
+		t.Errorf("released = %+v, error = %v, added = %v, want %+v and nothing added", released, err, f.adder.added, ordinary)
 	}
 	f.checkList(t, f.home, ordinary)
 	if err := vaultdomain.CheckWrite(t.Context(), f.runtime.GetCurrentVault()); err != nil {
@@ -73,11 +83,11 @@ func TestThePluginThatManagesTheShownVaultMakesItOneAnyoneMayWrite(t *testing.T)
 }
 
 func TestReleaseOfAVaultThatIsNotShownKeepsTheShownVault(t *testing.T) {
-	f := newReleaseFixture(t)
+	f := newAddFixture(t)
 	f.runtime.SetVault(f.home)
 
-	if _, isReleased, err := f.release.Execute(vaultdomain.WithCaller(t.Context(), syncPlugin), f.food.Path); err != nil || !isReleased {
-		t.Fatalf("released = %v, error = %v, want it released", isReleased, err)
+	if released, err := f.add.Execute(vaultdomain.WithCaller(t.Context(), syncPlugin), f.food.Path, "Food", ""); err != nil || released.ManagedBy != "" {
+		t.Fatalf("released = %+v, error = %v, want no manager", released, err)
 	}
 
 	if shown := f.runtime.GetCurrentVault(); shown != f.home || len(f.changes.changes) != 0 {
@@ -85,20 +95,23 @@ func TestReleaseOfAVaultThatIsNotShownKeepsTheShownVault(t *testing.T) {
 	}
 }
 
-func TestOnlyThePluginThatManagesAVaultReleasesIt(t *testing.T) {
-	for name, one := range map[string]struct{ caller, root string }{
-		"another plugin":                      {caller: "md.numen.tools.link", root: "/vaults/Food"},
-		"the window":                          {caller: "", root: "/vaults/Food"},
-		"a vault of the person":               {caller: syncPlugin, root: "/vaults/Home"},
-		"the window at a vault of the person": {caller: "", root: "/vaults/Home"},
+func TestAnyOtherFolderIsAddedAndNoVaultIsReleased(t *testing.T) {
+	for name, one := range map[string]struct{ caller, root, managedBy, want string }{
+		"the vault of another plugin": {caller: "md.numen.tools.link", root: "/vaults/Food", managedBy: "", want: "/vaults/Food by "},
+		"a call without a plugin":     {caller: "", root: "/vaults/Home", managedBy: "", want: "/vaults/Home by "},
+		"a vault of the person":       {caller: syncPlugin, root: "/vaults/Home", managedBy: "", want: "/vaults/Home by "},
+		"a folder with a manager":     {caller: syncPlugin, root: "/vaults/Food", managedBy: syncPlugin, want: "/vaults/Food by " + syncPlugin},
 	} {
 		t.Run(name, func(t *testing.T) {
-			f := newReleaseFixture(t)
+			f := newAddFixture(t)
 
-			if _, isReleased, err := f.release.Execute(vaultdomain.WithCaller(t.Context(), one.caller), one.root); err != nil || isReleased {
-				t.Errorf("released = %v, error = %v, want nothing released", isReleased, err)
+			if _, err := f.add.Execute(vaultdomain.WithCaller(t.Context(), one.caller), one.root, "Food", one.managedBy); err != nil {
+				t.Fatal(err)
 			}
 
+			if want := []string{one.want}; !slices.Equal(f.adder.added, want) {
+				t.Errorf("added = %q, want %q", f.adder.added, want)
+			}
 			f.checkList(t, f.home, f.food)
 		})
 	}
