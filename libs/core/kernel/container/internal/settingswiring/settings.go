@@ -176,12 +176,18 @@ func CreateThemeService(c Parts, interfaceScale, textScale float64, say func(str
 	sources := getThemeSources(c, files)
 	read := appearanceReader(settingsusecase.NewReadAppearance(newUncheckedReader(CreateSettingsStore(c))).Execute)
 	write := appearanceWriter(settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, OpenWriteSettings(c)).Execute)
+	discarded := appearanceWriter(func(selected themedomain.Appearance) error {
+		if selected.ThemeName == "" {
+			return write(selected)
+		}
+		return nil
+	})
 	warnings := themeWarnings(say)
 	sizes := themeusecase.NewScales(interfaceScale, textScale)
 	declaration := c.SettingsFiles.GetDeclaration()
 	return theme.NewService(
 		themeusecase.NewGetThemes(sources, read, warnings, sizes, themeusecase.Bounds(declaration.GetInterfaceScaleBounds()), themeusecase.Bounds(declaration.GetTextScaleBounds())),
-		themeusecase.NewReadTheme(sources), themeusecase.NewWriteAppearance(sources, write, warnings, sizes),
+		themeusecase.NewReadTheme(sources), themeusecase.NewWriteAppearance(sources, discarded, warnings, sizes),
 		themeusecase.NewWatchThemes(sources, files, 0, getPluginChangeSubscriber(c)),
 	), err
 }

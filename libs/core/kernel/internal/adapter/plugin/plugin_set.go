@@ -88,7 +88,7 @@ func (v setView) ordered() []manifest.DiscoveredPlugin {
 	for _, p := range v.set.plugins {
 		result = append(result, p)
 	}
-	slices.SortFunc(result, func(a, b manifest.DiscoveredPlugin) int { return strings.Compare(a.Manifest.ID, b.Manifest.ID) })
+	slices.SortFunc(result, func(a, b manifest.DiscoveredPlugin) int { return strings.Compare(b.Manifest.ID, a.Manifest.ID) })
 	return result
 }
 

@@ -146,7 +146,7 @@ func (e *vaultsCalls) AddVault(
 	if code != 0 {
 		return connect.NewResponse(&v1.AddVaultResponse{Error: code, Detail: detail}), nil
 	}
-	return connect.NewResponse(&v1.AddVaultResponse{Vault: writeVault(vault)}), nil
+	return connect.NewResponse(&v1.AddVaultResponse{Vault: writeVault(vault), Detail: "added"}), nil
 }
 
 func (e *vaultsCalls) RenameVault(

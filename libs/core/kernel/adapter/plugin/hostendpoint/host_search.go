@@ -414,7 +414,7 @@ func readSearchResultQuery(msg *v1.SearchTextRequest) (plugin.SearchResultQuery,
 	}
 	return plugin.SearchResultQuery{
 		PluginPrefix: scope.Prefix, ExcludePrefix: scope.ExcludePrefix,
-		Query: msg.GetQuery(), Limit: int(msg.GetLimit()), ResultsPerSource: int(msg.GetResultsPerSource()),
+		Query: msg.GetQuery(), Limit: max(int(msg.GetLimit()), 1), ResultsPerSource: int(msg.GetResultsPerSource()),
 		Kinds: kinds, PathPrefix: msg.GetPathPrefix(),
 	}, nil
 }

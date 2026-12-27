@@ -27,7 +27,7 @@ func DescribeFailure(cause error) string {
 	case errors.Is(cause, manifest.ErrUnsupportedProtocol):
 		return "Unsupported plugin protocol. Update the plugin or Numen"
 	case errors.Is(cause, transport.ErrHandshakeTimeout):
-		return "Timed out while starting"
+		return "Failed to start in time"
 	default:
 		return "Failed to start"
 	}

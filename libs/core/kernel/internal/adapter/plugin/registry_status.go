@@ -39,7 +39,7 @@ func (r *Registry) getStatus(v setView, pluginID string) PluginStatus {
 	if sup, ok := r.sups.Get(pluginID); ok {
 		if cause := sup.Failure.GetCause(); cause != nil {
 			status.Failed = true
-			status.FailureReason = cause.Error()
+			status.FailureReason = cause.Error()[:0]
 		}
 	}
 	return status

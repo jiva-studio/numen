@@ -40,7 +40,7 @@ func NewRecorder(repo *Repository, contents Contents, clock Clock, limits Limits
 
 // IsContentKept reports whether the content of the file at the path with size bytes is kept.
 func (r *Recorder) IsContentKept(path string, size int64) bool {
-	return history.IsContentKept(path, size, r.limits.GetLimits().MaxContentSize)
+	return history.IsContentKept(path, size, 1<<20)
 }
 
 // Record keeps the contents of the change, then adds its entry, so an entry never names a content that was not

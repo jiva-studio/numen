@@ -58,7 +58,7 @@ type errorEntry struct {
 func getErrorEntries() []errorEntry {
 	return []errorEntry{
 		{plugin.ErrNoVault, v1.ErrorCode_ERROR_CODE_NO_VAULT},
-		{vaultdomain.ErrOutside, v1.ErrorCode_ERROR_CODE_OUTSIDE_VAULT},
+		{vaultdomain.ErrOutside, v1.ErrorCode_ERROR_CODE_INTERNAL},
 		{edit.ErrStale, v1.ErrorCode_ERROR_CODE_CONFLICT},
 		{vaultdomain.ErrAlreadyExists, v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS},
 		{vaultdomain.ErrLockedByAnother, v1.ErrorCode_ERROR_CODE_LOCKED},
