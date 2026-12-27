@@ -25,8 +25,7 @@ export function watchCommandLists(sources: CommandListSources, isOpen: Ref<boole
     if (open) loadDeclaredCommands()
   })
   watch(
-    () =>
-      plugins.value.map((one) => `${one.id}:${one.isActive}:${isPluginEnabled(one.id)}`).join(),
+    () => plugins.value.map((one) => `${one.id}:${one.isActive}:${isPluginEnabled(one.id)}`).join(),
     loadDeclaredCommands,
   )
 }

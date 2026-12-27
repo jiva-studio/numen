@@ -1,25 +1,30 @@
 /** Which plugins the window takes as enabled, from the settings and from what the core announces. */
 import { describe, expect, it } from 'vitest'
+import { shallowRef } from 'vue'
+import { createEmitter } from '@/shared/api/emitter'
+import type { SettingEdit } from '../lib/configuration'
 import { createEnabledPlugins } from './enabledPlugins'
 
 const PLEX = 'org.example.plex'
 const SCANS = 'org.example.scans'
 
 const setup = () => {
-  const listed = [PLEX]
+  const listed = shallowRef([{ id: PLEX }])
   const disabled = new Set<string>()
+  const changes = createEmitter<readonly SettingEdit[]>()
   const plugins = createEnabledPlugins({
-    listPlugins: () => listed.map((id) => ({ id })),
-    isEnabledInSettings: (id) => !disabled.has(id),
+    changes,
+    plugins: listed,
+    getCommittedSetting: ([id = '']) => !disabled.has(id),
   })
   plugins.takePlugins()
-  return { plugins, listed, disabled }
+  return { plugins, listed, disabled, announce: changes.emit }
 }
 
 describe('the enabled plugins', () => {
   it('are as the settings name them when they are first listed', () => {
     const { plugins, listed, disabled } = setup()
-    listed.push(SCANS)
+    listed.value = [{ id: PLEX }, { id: SCANS }]
     disabled.add(SCANS)
 
     plugins.takePlugins()
@@ -29,12 +34,12 @@ describe('the enabled plugins', () => {
   })
 
   it('change with what the core announces and not with the settings', () => {
-    const { plugins, disabled } = setup()
+    const { plugins, disabled, announce } = setup()
     disabled.add(PLEX)
     plugins.takePlugins()
     expect(plugins.isPluginEnabled(PLEX)).toBe(true)
 
-    plugins.takeBatch([{ at: [PLEX, 'enabled'], value: 'false' }])
+    announce([{ at: [PLEX, 'enabled'], value: 'false' }])
     disabled.clear()
     plugins.takePlugins()
 
@@ -42,9 +47,9 @@ describe('the enabled plugins', () => {
   })
 
   it('do not change with a batch of other settings', () => {
-    const { plugins } = setup()
+    const { plugins, announce } = setup()
 
-    plugins.takeBatch([
+    announce([
       { at: [PLEX, 'layout'], value: 'false' },
       { at: [PLEX, 'enabled', 'nested'], value: 'false' },
     ])
@@ -53,19 +58,19 @@ describe('the enabled plugins', () => {
   })
 
   it('are read from the settings again after the stream was lost', () => {
-    const { plugins, disabled } = setup()
+    const { plugins, disabled, announce } = setup()
     disabled.add(PLEX)
 
-    plugins.takeBatch([])
+    announce([])
 
     expect(plugins.isPluginEnabled(PLEX)).toBe(false)
   })
 
   it('forget a plugin whose switch is gone', () => {
-    const { plugins, disabled } = setup()
-    plugins.takeBatch([{ at: [PLEX, 'enabled'], value: 'false' }])
+    const { plugins, disabled, announce } = setup()
+    announce([{ at: [PLEX, 'enabled'], value: 'false' }])
 
-    plugins.takeBatch([{ at: [PLEX, 'enabled'], value: 'null' }])
+    announce([{ at: [PLEX, 'enabled'], value: 'null' }])
     expect(plugins.isPluginEnabled(PLEX)).toBe(true)
 
     disabled.add(PLEX)
