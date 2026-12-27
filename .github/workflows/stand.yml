@@ -119,12 +119,14 @@ jobs:
         run: |
           settings=$(bash tests/server/stack.sh fresh "$NUMEN_SYNC_OWN_STACK")
           eval "$settings"
+          export OWN_STACK_TESTS=$RUNNER_TEMP/own-stack-tests.tsv
           .github/scripts/live-go-tests.sh "Go tests of plugins/numen-sync against the real server" ./...
 
       - name: Print RPC logs for the shared Go suite
         if: ${{ !cancelled() && steps.go-tests-shared.outcome == 'failure' }}
         run: bash .github/scripts/print-sync-rpc-log.sh "$NUMEN_SYNC_OWN_STACK"
 
+      # The tests the step above skipped because they roll back or age the data of a whole stack.
       - id: go-tests-own
         name: Run the Go tests that control the stand data
         if: ${{ !cancelled() }}
@@ -134,13 +136,11 @@ jobs:
           settings=$(bash tests/server/stack.sh fresh "$NUMEN_SYNC_OWN_STACK")
           eval "$settings"
           export NUMEN_SYNC_OWN_STACK_URL=$NUMEN_SYNC_TEST_STAND_URL
+          mapfile -t packages < <(cut -f1 "$RUNNER_TEMP/own-stack-tests.tsv" | sort -u)
+          tests=$(cut -f2 "$RUNNER_TEMP/own-stack-tests.tsv" | sort -u | paste -sd'|' -)
+          if [ -z "$tests" ]; then echo "::error::The run above skipped no test that needs a stack of its own."; exit 1; fi
           .github/scripts/live-go-tests.sh "Go tests of plugins/numen-sync against a stack of their own" \
-            -p 1 -count=1 -timeout 10m \
-            ./backend/internal/adapter/cloud/... \
-            ./backend/usecase/pull/... \
-            ./backend/usecase/restore/... \
-            ./backend/usecase/share/... \
-            ./backend/usecase/syncvault/...
+            -p 1 -count=1 -timeout 10m -run "^($tests)\$" "${packages[@]}"
 
       - name: Print RPC logs for the isolated Go suite
         if: ${{ !cancelled() && steps.go-tests-own.outcome == 'failure' }}

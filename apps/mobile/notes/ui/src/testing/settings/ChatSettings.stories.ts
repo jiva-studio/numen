@@ -4,7 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
 
 const meta: Meta<SettingsKnobs> = {
-  title: 'Phone/Settings/Chats',
+  title: 'Screens/Phone/Settings/Chats',
   ...SETTINGS_STORY,
   args: { setup: {}, start: ['chat-history'] },
 }
@@ -19,6 +19,7 @@ export const ChatHistory: Story = {}
 
 /** A period that deletes chats asks first and is saved by Apply. */
 export const AppliesAPeriod: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const body = getBody(canvasElement)
     await userEvent.click(await body.findByRole('button', { name: /Keep chats/ }))

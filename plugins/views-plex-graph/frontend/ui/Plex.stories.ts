@@ -233,7 +233,7 @@ const renderWalk = (args: Knobs) => ({
 })
 
 const meta = {
-  title: 'Plex/Plex',
+  title: 'Plugins/Plex Graph/Plex',
   component: Plex,
   parameters: {
     layout: 'fullscreen',
@@ -363,6 +363,7 @@ export const Playground: Story = invented
 
 /** Creates a new parent node by dragging from the focus handle. */
 export const MakingOne: Story = {
+  tags: ['behavior'],
   args: { ...invented.args, naming: () => 'Reached for' },
   render: invented.render,
   play: async ({ args, canvasElement }) => {
@@ -448,6 +449,7 @@ interface KeyboardFocus extends FocusOptions {
 
 /** Shows at most one handle at a time for pointer hover or keyboard focus. */
 export const OneHandleAtATime: Story = {
+  tags: ['behavior'],
   args: invented.args,
   render: invented.render,
   play: async ({ canvasElement }) => {
@@ -485,6 +487,7 @@ export const OneHandleAtATime: Story = {
 
 /** Opens the context menu on right-click. */
 export const AskingForAMenu: Story = {
+  tags: ['behavior'],
   args: invented.args,
   render: invented.render,
   play: async ({ args, canvasElement }) => {
@@ -517,6 +520,7 @@ export const AskingForAMenu: Story = {
 
 /** Emits show on double-click or Shift+Enter. */
 export const AskingForANode: Story = {
+  tags: ['behavior'],
   args: invented.args,
   render: invented.render,
   play: async ({ args, canvasElement }) => {
@@ -705,6 +709,7 @@ export const AwkwardLabels: Story = {
 
 /** Expands a truncated node box on hover to show the full title. */
 export const RestingOnATitle: Story = {
+  tags: ['behavior'],
   args: { graph: graphs.awkwardLabels },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -791,6 +796,7 @@ export const Walk: Story = {
 
 /** Closes the note that was attended to as soon as another note is, whichever pointer events came. */
 export const OneOpenNote: Story = {
+  tags: ['behavior'],
   args: { graph: graphs.awkwardLabels },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -841,6 +847,7 @@ const openingClock = createFrameCountingClock()
 
 /** Takes Tab from an open note to its handle and on to the next note, and Shift+Tab back. */
 export const TabOrderOfAnOpenNote: Story = {
+  tags: ['behavior'],
   args: {
     ...invented.args,
     title: 'A note in the middle whose title is far too long for its box to hold at once',

@@ -10,7 +10,7 @@ import { createShipPluginsPlugin } from './scripts/shipPlugins'
 import { createHostModuleServer } from './scripts/serveHostModules'
 
 /** The folders under `plugins/` whose frontends the page package carries. */
-const SHIPPED_PLUGINS = ['views-plex-graph', 'tools-taxonomy']
+const SHIPPED_PLUGINS = ['views-plex-graph', 'notes', 'tools-taxonomy']
 
 export default defineConfig({
   plugins: [

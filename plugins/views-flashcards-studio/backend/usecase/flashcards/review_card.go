@@ -44,6 +44,10 @@ type reviewCardNotes interface {
 // It writes nothing. A card without a card id cannot be answered and is
 // excluded; assigning card ids is done when the vault's decks are written, before
 // any review card is requested.
+//
+// A deck whose file and card models match its last parse is not parsed again; the others are parsed
+// concurrently on up to Cores workers. A deck that cannot be read contributes no card and is not an
+// error, since the editor reports it as a problem of the deck.
 type ListReviewCards struct {
 	readers  ports.VaultReaders
 	notes    reviewCardNotes
@@ -66,15 +70,27 @@ func NewListReviewCards(
 // to read that vault, and a window holding one reads it.
 var ErrNotCarried = errors.New("the index does not contain this vault yet")
 
-// Execute lists the review cards of a vault. A vault the index does not carry gets ErrNotCarried.
+// Execute lists the review cards of a vault. A card id that several decks hold is listed from the first of them in the
+// order of format.CompareDecks. A vault the index does not carry gets ErrNotCarried.
 func (u ListReviewCards) Execute(ctx context.Context, v domain.Vault) ([]ReviewCard, error) {
 	paths, err := u.GetDeckPaths(ctx, v)
 	if err != nil {
 		return nil, err
 	}
-	reviewCards := u.GetReviewCards(ctx, v, paths)
+	reviewCards := u.getReviewCards(ctx, v, paths)
 	u.cache.keep(v.ID, paths)
-	return reviewCards, nil
+	return removeCopiedCards(reviewCards), nil
+}
+
+func removeCopiedCards(reviewCards []ReviewCard) []ReviewCard {
+	decks := make(map[string]string, len(reviewCards))
+	for _, one := range reviewCards {
+		deck, isFound := decks[one.ID.Card]
+		if !isFound || format.CompareDecks(one.Deck, deck) < 0 {
+			decks[one.ID.Card] = one.Deck
+		}
+	}
+	return slices.DeleteFunc(reviewCards, func(one ReviewCard) bool { return decks[one.ID.Card] != one.Deck })
 }
 
 // GetDeckPaths returns the path of every deck the vault holds.
@@ -95,12 +111,7 @@ func (u ListReviewCards) GetDeckPaths(ctx context.Context, v domain.Vault) ([]st
 	return u.notes.ListPathsOfType(ctx, v.ID, format.TypeDeck)
 }
 
-// GetReviewCards returns the review cards of the decks at paths, in the order of paths. A
-// caller needing one preset's cards passes the decks pointing at it, and the rest of the vault is
-// not read. A deck whose file and card models match its last parse is not parsed again; the
-// others are parsed concurrently on up to Cores workers. A deck that cannot be read contributes
-// no card and is not an error, since the editor reports it as a problem of the deck.
-func (u ListReviewCards) GetReviewCards(ctx context.Context, v domain.Vault, paths []string) []ReviewCard {
+func (u ListReviewCards) getReviewCards(ctx context.Context, v domain.Vault, paths []string) []ReviewCard {
 	epoch := u.cache.begin()
 	reader, err := u.readers.Open(v)
 	found := make([][]ReviewCard, len(paths))

@@ -8,6 +8,7 @@ import type { UsageApi } from '@/entities/usage'
 import type { Vault, VaultApi, WatchVaultChanges } from '@/entities/vault'
 import type { Agent, ChatHistoryApi } from '@/features/agent-chat'
 import type { FileTextApi } from '@/features/file-text'
+import type { StartedPlugins } from '../NotePage/NotePage.types'
 
 /** What the home screen takes of the device: its timer, its keyboard, and where the recent notes are kept. */
 interface HomeDevice {
@@ -41,6 +42,7 @@ export interface HomeScreenProps {
   readonly agent: Agent & {
     readonly createChatHistory: () => ChatHistoryApi
   }
+  readonly plugins: StartedPlugins
   readonly requested?: NoteRequest | null
   readonly plexPath?: string | null
 }

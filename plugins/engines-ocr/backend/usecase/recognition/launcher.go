@@ -34,6 +34,7 @@ type Outcome struct {
 type Launcher struct {
 	recognitions recognitions
 	pluginID     string
+	notifyRunEnd func(ctx context.Context, vault domain.VaultID, path string)
 
 	wg sync.WaitGroup
 
@@ -53,11 +54,15 @@ type recognitions interface {
 }
 
 // NewLauncher returns a launcher of the recognitions. pluginID names the plugin whose text versions count as
-// the recognition of a file.
-func NewLauncher(runs recognitions, pluginID string) *Launcher {
+// the recognition of a file. notifyRunEnd is called in the goroutine of each run after another run can claim the
+// file, and Close waits for it.
+func NewLauncher(
+	runs recognitions, pluginID string, notifyRunEnd func(ctx context.Context, vault domain.VaultID, path string),
+) *Launcher {
 	return &Launcher{
 		recognitions: runs,
 		pluginID:     pluginID,
+		notifyRunEnd: notifyRunEnd,
 		wg:           sync.WaitGroup{},
 		mu:           sync.Mutex{},
 		isClosed:     false,
@@ -185,6 +190,7 @@ func (l *Launcher) start(ctx context.Context, vault domain.VaultID, path string,
 		<-runEnd
 		cancel()
 		l.clearRunning(key)
+		l.notifyRunEnd(context.WithoutCancel(ctx), vault, path)
 	})
 	return StateStarted, nil
 }

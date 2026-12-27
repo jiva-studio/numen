@@ -93,27 +93,20 @@ func (r *resolution) resolveLinks(ctx context.Context, from string, content []st
 func (r *resolution) resolve(ctx context.Context, from string, l *domain.ResolvedLink) error {
 	switch l.Target.Scheme {
 	case domain.SchemeNote:
-		if found, ok := r.identified[l.Target.Value]; ok {
-			l.ToVault, l.To = found.vault, found.path
-			return nil
+		if _, ok := r.identified[l.Target.Value]; !ok {
+			// An identifier names one note globally, so this lookup is not scoped to a
+			// vault. It is the one deliberate exception to the rule that a query without a
+			// vault must not read another vault's notes.
+			if err := r.readIdentifiedNotes(ctx, []string{l.Target.Value}); err != nil {
+				return err
+			}
 		}
-		// An identifier names one note globally, so this lookup is not scoped to a
-		// vault. It is the one deliberate exception to the rule that a query without a
-		// vault must not read another vault's notes.
-		err := r.statements.QueryRowContext(ctx, noteByIdentifierSQL, l.Target.Value).
-			Scan(&l.ToVault, &l.To)
-		if errors.Is(err, sql.ErrNoRows) {
-			// Neither dangling nor resolved: no connected vault holds this note. The
-			// index cannot distinguish a deleted note from one in a vault that is not
-			// connected, and reporting it as broken would be wrong on a machine where both
-			// vaults are open.
-			r.identified[l.Target.Value] = identifiedNote{}
-			return nil
-		}
-		if err == nil {
-			r.identified[l.Target.Value] = identifiedNote{vault: l.ToVault, path: l.To}
-		}
-		return err
+		// An empty path is neither dangling nor resolved: no connected vault holds this
+		// note. The index cannot distinguish a deleted note from one in a vault that is
+		// not connected.
+		found := r.identified[l.Target.Value]
+		l.ToVault, l.To = found.vault, found.path
+		return nil
 	case domain.SchemeName:
 		candidates, err := r.getCandidates(ctx, l.Target.Value)
 		if err != nil {
@@ -293,7 +286,7 @@ func appendCandidatePath(path, folded string, candidates candidateNames, named m
 	}
 }
 
-func (r *resolution) preloadIdentifiers(ctx context.Context, links []domain.ResolvedLink) (err error) {
+func (r *resolution) preloadIdentifiers(ctx context.Context, links []domain.ResolvedLink) error {
 	var missing []string
 	seen := map[string]bool{}
 	for _, l := range links {
@@ -306,33 +299,18 @@ func (r *resolution) preloadIdentifiers(ctx context.Context, links []domain.Reso
 			missing = append(missing, id)
 		}
 	}
-	if len(missing) <= 1 {
-		return nil
-	}
-	for _, id := range missing {
-		r.identified[id] = identifiedNote{}
-	}
-	idsJSON, err := json.Marshal(missing)
-	if err != nil {
-		return err
-	}
-	rows, err := r.statements.QueryContext(ctx, notesByIdentifierAtSQL, string(idsJSON))
-	if err != nil {
-		return err
-	}
-	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
+	return r.readIdentifiedNotes(ctx, missing)
+}
 
-	for rows.Next() {
-		var id, path string
-		var vault domain.VaultID
-		if err := rows.Scan(&id, &vault, &path); err != nil {
-			return err
-		}
-		if r.identified[id].path == "" {
-			r.identified[id] = identifiedNote{vault: vault, path: path}
-		}
+func (r *resolution) readIdentifiedNotes(ctx context.Context, ids []string) error {
+	found, err := loadIdentifiedNotes(ctx, r.statements, ids)
+	if err != nil {
+		return err
 	}
-	return rows.Err()
+	for _, id := range ids {
+		r.identified[id] = found[id]
+	}
+	return nil
 }
 
 // ListBacklinks returns the notes that point at one note.

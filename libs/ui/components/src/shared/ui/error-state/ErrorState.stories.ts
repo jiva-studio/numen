@@ -6,7 +6,7 @@ import { expect, within } from 'storybook/test'
 import ErrorState from './ErrorState.vue'
 
 const meta = {
-  title: 'ErrorState',
+  title: 'Components/Common/Feedback/Error state',
   component: ErrorState,
   parameters: {
     layout: 'fullscreen',

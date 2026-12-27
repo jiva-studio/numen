@@ -11,7 +11,7 @@ import { createFileTextClients } from '@/shared/api/clients'
 import { NO_APP } from '@/shared/api/numenCore'
 import { createPluginHealthApi } from '@/entities/plugin-health'
 import { asFailure, asValue } from '@numen/result'
-import type { VaultChangeEvent } from '@numen/plugin-host'
+import { createPluginStyles, type VaultChangeEvent } from '@numen/plugin-host'
 import { createStorySubscription } from '@/testing/subscription'
 import { createStoryUsage } from '@/testing/usage'
 import { createStoryCore, type StoryTrouble } from './fixtures/core'
@@ -26,8 +26,24 @@ export {
 } from './fixtures/core'
 export { HEARD, useListeningStandIn } from './fixtures/listening'
 export { startPlex } from './fixtures/plex'
-export { focusInPlex, getButton, openNote, openView, sendMessage } from './fixtures/steps'
+export {
+  focusInPlex,
+  getButton,
+  getNoteText,
+  openNote,
+  openView,
+  sendMessage,
+  writeInNote,
+} from './fixtures/steps'
 export { EMPTY_VAULTS, type StoryVault } from './fixtures/vaults'
+
+/** What the home screen has of the plugins while none registered a kind and none failed. */
+export const NO_PLUGINS = {
+  kinds: [],
+  styles: createPluginStyles(),
+  isLoading: false,
+  failure: '',
+}
 
 function watchCore(listen: (handler: (event: VaultChangeEvent) => void) => () => void) {
   const watch: WatchVaultChanges = async function* (signal) {

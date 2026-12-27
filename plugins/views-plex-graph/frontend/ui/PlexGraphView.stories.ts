@@ -33,7 +33,7 @@ const createTab = (
   })
 
 const meta = {
-  title: 'Plex/Tab',
+  title: 'Plugins/Plex Graph/Tab',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 

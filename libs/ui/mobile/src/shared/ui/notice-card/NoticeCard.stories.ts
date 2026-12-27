@@ -1,8 +1,6 @@
 /** A notice of a settings page on its card: a title and a text. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, within } from 'storybook/test'
 import { ARABIC, LONG, RUSSIAN, UNBREAKABLE } from '@/shared/fixtures/prose'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import { SettingsGroup } from '../settings-group'
 import { ValueRow } from '../value-row'
 import NoticeCard from './NoticeCard.vue'
@@ -13,7 +11,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Notice card',
+  title: 'Components/Phone/Feedback/Notice card',
   component: NoticeCard,
   args: {
     title: 'No seeds in the shed',
@@ -37,19 +35,21 @@ type Story = StoryObj<Knobs>
 /** Above a group, whose card has the same width. */
 export const ANoticeCard: Story = {}
 
-/** A title and a text far too long wrap. */
-export const FarTooLong: Story = { args: { title: LONG, text: `${LONG} ${LONG}` } }
-
-/** Cyrillic and Arabic. */
-export const OtherScripts: Story = { args: { title: RUSSIAN, text: ARABIC } }
-
-/** A title with nothing to break at. */
-export const NothingToBreakAt: Story = { args: { title: UNBREAKABLE } }
-
-export const Dark: Story = {
-  globals: DARK,
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    await expect(within(canvasElement).getByRole('status')).toBeVisible()
-  },
+/** Texts far too long, with nothing to break at, in Cyrillic and in Arabic wrap inside their cards. */
+export const AwkwardText: Story = {
+  render: (args) => ({
+    components: { NoticeCard },
+    setup: () => ({
+      notices: [
+        { title: LONG, text: `${LONG} ${LONG}` },
+        { title: RUSSIAN, text: ARABIC },
+        { title: UNBREAKABLE, text: args.text },
+      ],
+    }),
+    template: `
+      <div style="display: grid; gap: 1rem; padding: 1rem; max-inline-size: 24rem; background: var(--numen-surface)">
+        <NoticeCard v-for="notice in notices" :key="notice.title" :title="notice.title" :text="notice.text" />
+      </div>
+    `,
+  }),
 }

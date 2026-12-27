@@ -126,6 +126,15 @@ func ids(reviewCards []flashcards.ReviewCard) []string {
 	return out
 }
 
+func listCards(t *testing.T, s vaulted, reviewCards flashcards.ListReviewCards) []string {
+	t.Helper()
+	found, err := reviewCards.Execute(t.Context(), s.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ids(found)
+}
+
 func TestASecondRequestDoesNotReadADeckThatHasNotChanged(t *testing.T) {
 	t.Parallel()
 	s, reviewCards, reads := openTalliedVault(t, getVault())
@@ -324,7 +333,7 @@ func TestTheCardsAreReturnedInTheOrderOfThePathsWhateverParsesFirst(t *testing.T
 	s := openVault(t, notes)
 
 	one := flashcards.NewListReviewCards(s.env.Ports.Readers, s.notes, cards.NewRead(s.env.Ports.Readers, s.links))
-	want := ids(one.GetReviewCards(t.Context(), s.vault, paths))
+	want := listCards(t, s, one)
 	if len(want) != len(paths) {
 		t.Fatalf("%d decks stand as %d review cards", len(paths), len(want))
 	}
@@ -332,7 +341,7 @@ func TestTheCardsAreReturnedInTheOrderOfThePathsWhateverParsesFirst(t *testing.T
 	for range 10 {
 		many := flashcards.NewListReviewCards(s.env.Ports.Readers, s.notes, cards.NewRead(s.env.Ports.Readers, s.links))
 		many.Cores = 64
-		if got := ids(many.GetReviewCards(t.Context(), s.vault, paths)); !reflect.DeepEqual(got, want) {
+		if got := listCards(t, s, many); !reflect.DeepEqual(got, want) {
 			t.Fatalf("the order moved:\n got %v\nwant %v", got, want)
 		}
 	}
@@ -369,22 +378,20 @@ func TestRequestsAndInvalidationsMakeNoRaceBetweenThem(t *testing.T) {
 func TestAPoolOfOneAndAPoolOfManyGiveTheSameCardsEveryTime(t *testing.T) {
 	t.Parallel()
 	notes := map[string]string{"Term.md": getVault()["Term.md"]}
-	var paths []string
 	for i := range 16 {
 		path := fmt.Sprintf("decks/Deck%02d.md", i)
-		paths = append(paths, path)
 		notes[path] = fmt.Sprintf("---\ntype: deck\n---\n\n## Card ^q%02dwxyzpqr\n\n[[Term]]\n\n### Word\n\nw%d\n\n### Meaning\n\nm%d\n", i, i, i)
 	}
 	s := openVault(t, notes)
 	one := flashcards.NewListReviewCards(s.env.Ports.Readers, s.notes, cards.NewRead(s.env.Ports.Readers, s.links))
 	one.Cores = 1
-	want := ids(one.GetReviewCards(t.Context(), s.vault, paths))
+	want := listCards(t, s, one)
 
 	for _, cores := range []int{2, 3, 16, 64} {
 		many := flashcards.NewListReviewCards(s.env.Ports.Readers, s.notes, cards.NewRead(s.env.Ports.Readers, s.links))
 		many.Cores = cores
 		for range 3 {
-			if got := ids(many.GetReviewCards(t.Context(), s.vault, paths)); !reflect.DeepEqual(got, want) {
+			if got := listCards(t, s, many); !reflect.DeepEqual(got, want) {
 				t.Fatalf("a pool of %d gave another order:\n got %v\nwant %v", cores, got, want)
 			}
 		}

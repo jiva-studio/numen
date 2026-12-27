@@ -14,7 +14,7 @@ import { decorateFrame } from '../fixtures/frame'
 import { LONG, MULTILINE, RUSSIAN } from '../fixtures/prose'
 
 const meta = {
-  title: 'Chat/Agent',
+  title: 'Plugins/Agent Chat/Agent',
   decorators: [decorateFrame],
   parameters: { layout: 'fullscreen' },
 } satisfies Meta

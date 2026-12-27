@@ -129,7 +129,7 @@ func TestLaunchRunsStartStatesAndError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	launcher := recognition.NewLauncher(rec, PluginID)
+	launcher := recognition.NewLauncher(rec, PluginID, func(context.Context, domain.VaultID, string) {})
 	defer launcher.Close()
 
 	runs := launchRuns{launcher: launcher}

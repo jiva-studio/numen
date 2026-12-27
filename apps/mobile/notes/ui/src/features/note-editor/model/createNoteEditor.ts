@@ -9,6 +9,7 @@ import { WORDS } from '../words'
 export interface NoteEditorOptions {
   readonly notes: Pick<NoteApi, 'readNote' | 'writeNote'>
   readonly path: MaybeRef<string>
+  readonly onRead?: (prose: string) => void
   readonly onFailure: (failure: ActionFailure) => void
   readonly onClose: () => void
 }
@@ -16,7 +17,7 @@ export interface NoteEditorOptions {
 /**
  * The note of the sheet: reading it when the sheet opens, which reports the error and closes when
  * the core refuses it, reading it again after it changed underneath, and writing it, which closes the sheet or reports
- * the error.
+ * the error. `onRead` gets the text once the opened note is read.
  */
 export function createNoteEditor(options: NoteEditorOptions) {
   const { prose, isReading, read, refresh, keep, keepEdits } = createOpenNote(
@@ -35,7 +36,10 @@ export function createNoteEditor(options: NoteEditorOptions) {
 
   async function readNote(): Promise<void> {
     const answer = await runCall(read)
-    if (answer.ok) return
+    if (answer.ok) {
+      options.onRead?.(prose.value)
+      return
+    }
     reportFailed(WORDS.notOpened, answer.error)
     options.onClose()
   }

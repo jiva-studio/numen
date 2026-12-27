@@ -102,7 +102,7 @@ func TestReadOnlyToolInstructionsNameNoWritingTool(t *testing.T) {
 	}
 	for _, name := range []string{
 		"note_rename", "note_remove", "note_move", "link_add", "link_update", "link_remove",
-		"vault_add", "vault_rename", "vault_remove", "vault_open",
+		"vault_add", "vault_rename", "vault_open",
 	} {
 		if !slices.Contains(writing, name) {
 			t.Fatalf("%s is not among the writing tools %v", name, writing)

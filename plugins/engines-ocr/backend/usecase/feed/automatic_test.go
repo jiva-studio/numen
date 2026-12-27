@@ -320,3 +320,54 @@ func TestFollowerErrorPathsAndResetWalk(t *testing.T) {
 		}
 	})
 }
+
+func TestTheEndOfARunStartsTheChangedScanOnlyWhileTheSettingIsOn(t *testing.T) {
+	s := newScene(t, "books/ohm.pdf")
+	auto := feed.NewAutomatic(
+		s.follower,
+		func(context.Context) (domain.VaultID, error) { return "", errors.New("no vault") },
+		func(what string, err error) { t.Errorf("%s: %v", what, err) },
+	)
+	s.update(t)
+	s.vault.WriteFile("books/ohm.pdf", "the second edition")
+	s.update(t)
+	s.runs.finish("books/ohm.pdf", false)
+
+	auto.HandleRunEnd(t.Context(), "Physics", "books/ohm.pdf")
+	s.checkStartedPaths(t, "books/ohm.pdf")
+
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	auto.HandleRunEnd(t.Context(), "Physics", "books/ohm.pdf")
+	s.checkStartedPaths(t, "books/ohm.pdf", "books/ohm.pdf")
+
+	s.vault.WriteFile("books/ohm.pdf", "the third edition")
+	s.update(t)
+	s.runs.finish("books/ohm.pdf", false)
+	auto.Close()
+	auto.HandleRunEnd(t.Context(), "Physics", "books/ohm.pdf")
+	s.checkStartedPaths(t, "books/ohm.pdf", "books/ohm.pdf")
+}
+
+func TestAFailedUpdateAtTheEndOfARunIsReported(t *testing.T) {
+	s := newScene(t, "books/ohm.pdf")
+	var reported []error
+	auto := feed.NewAutomatic(
+		s.follower,
+		func(context.Context) (domain.VaultID, error) { return "", errors.New("no vault") },
+		func(_ string, err error) { reported = append(reported, err) },
+	)
+	defer auto.Close()
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	s.update(t)
+	s.vault.WriteFile("books/ohm.pdf", "the second edition")
+	s.update(t)
+	s.runs.finish("books/ohm.pdf", true)
+	diskFull := errors.New("disk full")
+	s.store.Refuse(feed.PendingFile, diskFull)
+
+	auto.HandleRunEnd(t.Context(), "Physics", "books/ohm.pdf")
+
+	if len(reported) != 1 || !errors.Is(reported[0], diskFull) {
+		t.Errorf("reported %v, want %v", reported, diskFull)
+	}
+}

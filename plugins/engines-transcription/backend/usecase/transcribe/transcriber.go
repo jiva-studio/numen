@@ -33,27 +33,30 @@ type Transcriber struct {
 	report        func(what string, err error)
 	runs          Runs
 	shutdown      Shutdown
-	tasks         Tasks
 	transcription *transcription
+	notifyRunEnd  func(ctx context.Context, vault domain.VaultID, path string)
 }
 
 // Host is what the transcriber works through: the files of the vaults, the plugin's folder in the store of each
 // vault, the text versions of each vault, the queue the transcriptions run in, the format of the files they write, and the runs they are counted in.
+// NotifyRunEnd, when set, is called in the goroutine of each run after another run can claim the recording, and Close waits for it.
 type Host struct {
-	Files     Files
-	GetFolder func(domain.VaultID) Folder
-	GetTexts  func(domain.VaultID) host.TextVersions
-	Queue     host.Queue
-	Format    TextFormat
-	Runs      RunSet
+	Files        Files
+	GetFolder    func(domain.VaultID) Folder
+	GetTexts     func(domain.VaultID) host.TextVersions
+	Queue        host.Queue
+	Format       TextFormat
+	Runs         RunSet
+	NotifyRunEnd func(ctx context.Context, vault domain.VaultID, path string)
 }
 
 // NewTranscriber is the transcriber over what the host gives the plugin. report receives the
 // failures of the background work.
 func NewTranscriber(h Host, engines Engines, report func(what string, err error)) *Transcriber {
 	return &Transcriber{
-		files: h.Files, report: report, runs: h.Runs.Runs, shutdown: h.Runs.Shutdown, tasks: h.Runs.Tasks,
+		files: h.Files, report: report, runs: h.Runs.Runs, shutdown: h.Runs.Shutdown,
 		transcription: &transcription{getFolder: h.GetFolder, getTexts: h.GetTexts, queue: h.Queue, engines: engines, format: h.Format, report: report, tasks: h.Runs.Tasks},
+		notifyRunEnd:  h.NotifyRunEnd,
 	}
 }
 
@@ -109,7 +112,7 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 		return false, nil
 	}
 	taskID := getTaskID(claimed, path)
-	clearMark := t.tasks.MarkBackground(taskID, !isUserStarted)
+	clearMark := t.transcription.tasks.MarkBackground(taskID, !isUserStarted)
 	if err := t.transcription.reportStart(ctx, claimed, path); err != nil {
 		clearMark()
 		t.clearRunning(key)
@@ -129,6 +132,9 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 
 func (t *Transcriber) runTranscription(ctx context.Context, key string, vault domain.VaultID, path string, selected modelSelection, read readRecording) error {
 	defer t.runs.EndRun()
+	if t.notifyRunEnd != nil {
+		defer t.notifyRunEnd(ctx, vault, path)
+	}
 	release := sync.OnceFunc(func() { t.runs.Release(key) })
 	defer release()
 	ctx, cancel := t.shutdown.CancelOnClose(ctx)

@@ -15,7 +15,7 @@ import Book from './Book.vue'
 import { PROSE, VERSES, createChapter, type Chapter } from '../fixtures/book'
 
 const meta = {
-  title: 'Reading/Book sections',
+  title: 'Plugins/EPUB Book Reader/Book sections',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 
@@ -182,6 +182,7 @@ const turnUntil = async (
 }
 
 export const ForwardTurnIntoNextSectionShowsFirstPage: Story = {
+  tags: ['behavior'],
   decorators: [WIDE],
   render: renderTwoSections([SHORT_FIRST, LONG_SECOND], 0),
   play: async ({ canvasElement }) => {
@@ -202,6 +203,7 @@ export const ForwardTurnIntoNextSectionShowsFirstPage: Story = {
  * previous one shows that page inside the area.
  */
 export const BackwardTurnIntoPreviousSectionShowsLastPage: Story = {
+  tags: ['behavior'],
   decorators: [WIDE],
   render: renderTwoSections([LONG_FIRST, SHORT_SECOND], 1),
   play: async ({ canvasElement }) => {
@@ -219,6 +221,7 @@ export const BackwardTurnIntoPreviousSectionShowsLastPage: Story = {
 
 /** A move to another section without a page turn shows its page without animation. */
 export const JumpIntoNextSectionSkipsAnimation: Story = {
+  tags: ['behavior'],
   decorators: [WIDE],
   render: renderTwoSections([LONG_FIRST, SHORT_SECOND], 0),
   play: async ({ canvasElement }) => {

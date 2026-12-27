@@ -38,6 +38,7 @@ go_rules: &go_rules
   - .golangci-structure.yml
   - '**/gorules/**'
   - .github/actions/setup-go/**
+  - .github/actions/restore-go-modules/**
   - .github/actions/save-go-cache/**
   - .github/actions/install-golangci-lint/**
   - .github/actions/govulncheck/**
@@ -194,6 +195,10 @@ shared_go:
   - *go_workspace
   - *go_rules
   - *shared_go_lib
+  # go.work gives a shared library the highest version of a dependency that any of these requires.
+  - libs/core/*/go.mod
+  - libs/plugin/catalog/go.mod
+  - tools/**/go.mod
   - .github/workflows/go.yml
   - '!**/*.md'
 desktop:
@@ -249,6 +254,10 @@ mobile:
   - plugins/views-plex-graph/manifest.json
   - plugins/views-plex-graph/go.mod
   - plugins/views-plex-graph/backend/**
+  - plugins/notes/*.go
+  - plugins/notes/manifest.json
+  - plugins/notes/go.mod
+  - plugins/notes/backend/**
   - plugins/tools-taxonomy/*.go
   - plugins/tools-taxonomy/manifest.json
   - plugins/tools-taxonomy/go.mod
@@ -310,9 +319,11 @@ mobile_fe:
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
   - apps/mobile/**
-  # The phone screen's story mounts the Plex plugin's frontend.
+  # The phone screen's story mounts the frontends of the Plex and Notes plugins.
   - plugins/views-plex-graph/frontend/**
   - plugins/views-plex-graph/manifest.json
+  - plugins/notes/frontend/**
+  - plugins/notes/manifest.json
   - '!apps/mobile/notes/core/**'
   - '!apps/mobile/notes/*.go'
   - '!apps/mobile/notes/go.mod'

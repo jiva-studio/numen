@@ -237,6 +237,20 @@ describe('useSyncPage with the vault of the phone', () => {
     expect(page.connection.label.value).toBe('Synced')
   })
 
+  it('shows "Updating Sync key" while the key is replaced, and "Synced" after it', async () => {
+    const { page, plugin } = await openSync({ hasIdentity: true })
+    const stream = await waitForStream(plugin)
+    const vaults = [createWireVault({ state: 'connected', remoteId: 'remote-Test' })]
+
+    stream.send(createStatusChange({ items: [{ key: 'updating-key', text: 'Updating Sync key' }], vaults }))
+    await flushPromises()
+    expect(page.connection.label.value).toBe('Updating Sync key')
+
+    stream.send(createStatusChange({ vaults }))
+    await flushPromises()
+    expect(page.connection.label.value).toBe('Synced')
+  })
+
   it('offers nothing and connects nothing while Numen Sync lists no vault of the phone', async () => {
     const { page, plugin } = await openWithStatus([])
 

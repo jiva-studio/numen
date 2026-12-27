@@ -2,10 +2,15 @@
  * What the editor is styled with. Every colour is a token, and the `--editor-`
  * names belong to this file.
  *
- * The embedder sets three of them on the element that hosts the editor:
- * `--editor-measure`, the maximum width of the text column, `--editor-lead`, the
- * space above the first line, and `--editor-margin`, the space on either side of
- * the column and its gutter.
+ * The embedder sets these on the element that hosts the editor:
+ * - `--editor-measure`, the maximum width of the text column;
+ * - `--editor-lead`, the space above the first line;
+ * - `--editor-margin`, the space on either side of the column and its gutter;
+ * - `--editor-room-above` and `--editor-room-below`, how much of the editor the
+ *   embedder draws over: the caret is scrolled clear of it, and the text ends
+ *   above the second;
+ * - `--editor-block-gutter`, the space on either side of a table, a rule
+ *   and a fenced block.
  */
 import { EditorView } from '@codemirror/view'
 
@@ -50,13 +55,15 @@ export const theme = EditorView.theme({
     lineHeight: 'inherit',
     justifyContent: 'center',
     paddingInline: 'var(--editor-margin, 0)',
+    scrollPaddingTop: 'var(--editor-room-above, auto)',
+    scrollPaddingBottom: 'var(--editor-room-below, auto)',
   },
   /* The prose starts near the top of its box and keeps the gutter's space below
      it, so the last line can be scrolled clear of the edge. */
   '.cm-content': {
     caretColor: 'var(--numen-ink)',
     paddingTop: 'var(--editor-lead, var(--editor-room))',
-    paddingBottom: 'var(--numen-gutter)',
+    paddingBottom: 'var(--editor-room-below, var(--numen-gutter))',
     maxWidth: 'var(--editor-measure, none)',
   },
   '&.cm-editor .cm-gutters, &.cm-editor .cm-gutters.cm-gutters-before, &.cm-editor .cm-gutters.cm-gutters-after':
@@ -124,6 +131,11 @@ export const theme = EditorView.theme({
   '.cm-editor&:not(.cm-focused) > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
     backgroundColor: 'var(--numen-selection-away)',
   },
+  /* A text that is only read never has the focus, and its selection is no weaker for it. */
+  '.cm-editor&.cm-reading:not(.cm-focused) > .cm-scroller > .cm-selectionLayer .cm-selectionBackground':
+    {
+      backgroundColor: 'var(--numen-selection)',
+    },
   '.cm-selectionBackground, .cm-content ::selection': {
     backgroundColor: 'var(--numen-selection)',
   },
@@ -152,6 +164,8 @@ export const theme = EditorView.theme({
   '.cm-em': { fontStyle: 'italic' },
   '.cm-strike': { textDecoration: 'line-through', opacity: '0.7' },
   '.cm-link': { color: 'var(--editor-link)', textDecoration: 'underline' },
+  /* An address that stands for itself has the colour of the link and not of its syntax. */
+  '.cm-address, .cm-address *': { color: 'var(--editor-link)' },
   /* A wikilink is one link: its brackets, and the target of an alias, are muted inside it. */
   '.cm-wikilink': {
     color: 'var(--editor-link)',
@@ -232,6 +246,7 @@ export const theme = EditorView.theme({
     fontFamily: 'var(--editor-mono)',
     fontSize: '0.9em',
     backgroundColor: 'var(--editor-code-bg)',
+    marginInline: 'var(--editor-block-gutter, 0)',
     padding: '0 8px',
   },
   '.cm-code-first': {
@@ -259,7 +274,7 @@ export const theme = EditorView.theme({
     display: 'flex',
     alignItems: 'center',
     minHeight: 'calc(var(--numen-editor-line-height) * 1em)',
-    padding: '0',
+    padding: '0 var(--editor-block-gutter, 0)',
   },
   '.cm-rule hr': {
     width: '100%',
@@ -293,7 +308,7 @@ export const theme = EditorView.theme({
     gridTemplateColumns: 'minmax(0, 1fr) var(--editor-grow)',
     gridTemplateRows: 'auto var(--editor-grow)',
     gap: '2px',
-    padding: 'var(--editor-block-gap) 0',
+    padding: 'var(--editor-block-gap) var(--editor-block-gutter, 0)',
   },
   '.cm-table table': {
     gridColumn: '1',

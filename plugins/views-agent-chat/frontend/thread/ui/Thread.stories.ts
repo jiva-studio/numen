@@ -18,7 +18,7 @@ import {
 } from '../../fixtures/prose'
 
 const meta = {
-  title: 'Chat/Thread',
+  title: 'Plugins/Agent Chat/Thread',
   component: Thread,
   parameters: {
     layout: 'centered',
@@ -160,7 +160,7 @@ export const OwnTurn: Story = {
       <div :class="STORY_BOXES.shortThread">
         <Thread :turns="turns" class="h-full">
           <template #turn="{ turn }">
-            <code v-if="turn.voice === 'answered'" :class="STORY_BOXES.code">
+            <code v-if="turn.voice === 'response'" :class="STORY_BOXES.code">
               {{ turn.text }}
             </code>
             <span v-else>{{ turn.text }}</span>
@@ -210,6 +210,7 @@ const dragAcross = async (from: Position, to: Position): Promise<string | null> 
  * nothing above. It is asserted only where a browser pointer can be driven.
  */
 export const Selecting: Story = {
+  tags: ['behavior'],
   render: renderThread([
     createRequestedTurn('1', 'Which of these are worth keeping?'),
     createRespondedTurn(

@@ -2,7 +2,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ChevronLeft, Pencil } from '@lucide/vue'
 import { expect, fn, userEvent, within } from 'storybook/test'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import FloatingButton from './FloatingButton.vue'
 import type { FloatingTone } from './FloatingButton.types'
 
@@ -13,7 +12,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Floating button',
+  title: 'Components/Phone/Bar/Floating button',
   component: FloatingButton,
   argTypes: {
     tone: { control: 'inline-radio', options: ['glass', 'accent', 'alarm'] },
@@ -52,16 +51,8 @@ export const WithText: Story = { args: { text: 'Edit' } }
 /** A text far too long for a pill. */
 export const FarTooLong: Story = { args: { text: 'Edit the whole of this page now' } }
 
-/** Glass in the dark. */
-export const Dark: Story = {
-  globals: DARK,
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    await expect(within(canvasElement).getByRole('button', { name: 'Back' })).toBeVisible()
-  },
-}
-
 export const PassesATapOn: Story = {
+  tags: ['behavior'],
   args: { onClick: fn() },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Back' }))

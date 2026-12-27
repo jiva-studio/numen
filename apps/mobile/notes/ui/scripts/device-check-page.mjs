@@ -271,7 +271,7 @@ const actions = {
     await getRow(page, path).click()
     await waitForShown(page, path)
     await page.locator(byTestId('edit')).click()
-    const editor = page.locator(byTestId('editor'))
+    const editor = page.locator(`${byTestId('note-page')} [contenteditable="true"]`)
     await waitFor(`${path} to be editable`, () => isShown(editor))
     await editor.fill(text)
     await page.locator(byTestId('edit')).click()

@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import ThemeSwatch from './ThemeSwatch.vue'
 
 const meta: Meta = {
-  title: 'Phone/Theme swatch',
+  title: 'Components/Phone/Rows/Theme swatch',
   component: ThemeSwatch,
   render: () => ({
     components: { ThemeSwatch },

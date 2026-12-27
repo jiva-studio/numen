@@ -1,5 +1,5 @@
-// Package vaults describes the vaults of the installation and, when the host lists them, adds, renames,
-// removes and opens them.
+// Package vaults describes the vaults of the installation and, when the host lists them, adds, renames
+// and opens them.
 package vaults
 
 import (
@@ -92,15 +92,6 @@ func (u *UseCase) Rename(ctx context.Context, address, name string) (domain.Vaul
 		return domain.Vault{}, err
 	}
 	return u.list.RenameVault(ctx, target.ID, name)
-}
-
-// Remove removes a vault other than the current one from the list and returns its folder, which stays.
-func (u *UseCase) Remove(ctx context.Context, address string) (string, error) {
-	target, err := u.findOtherVault(ctx, address)
-	if err != nil {
-		return "", err
-	}
-	return u.list.RemoveVault(ctx, target.ID)
 }
 
 // Open makes the window show a vault other than the current one.

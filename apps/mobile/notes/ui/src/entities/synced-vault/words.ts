@@ -7,6 +7,7 @@ export const WORDS = {
   connecting: 'Connecting…',
   needsAttention: 'Needs attention',
   paused: 'Paused',
+  updatingKey: 'Updating Sync key',
   cloudNotListed: (reason: string): string => `The cloud vaults could not be listed: ${reason}`,
   notConnected: (reason: string): string => `The vault could not be connected: ${reason}`,
 } as const

@@ -58,15 +58,17 @@ func mount(s *server.Server, hosted hostclient.Host, cfg settings.Config) (*feed
 	env := process.Process{}
 	holder := model.NewHolder(cfg, chooseOpener(newOpener(engine.NewRuntime(), hosted.FetchDependency, modelprocess.NewModelSessions(s, env.ReportError))), env)
 	report := env.ReportError
+	var auto *feed.Automatic
 	transcriber := transcribe.NewTranscriber(transcribe.Host{
 		Files: hostclient.NewFiles(hosted.GetVault), GetFolder: hosted.Store, GetTexts: hosted.GetTexts, Queue: hosted.Queue, Format: transcriptjson.Codec{}, Runs: newRunSet(),
+		NotifyRunEnd: func(ctx context.Context, vault domain.VaultID, path string) { auto.HandleRunEnd(ctx, vault, path) },
 	}, holder.GetRecognizer, report)
 	requests := transcribe.NewRequests(transcriber, func(id domain.VaultID) transcribe.Vault { return hosted.GetVault(id) }, hosted.GetTexts)
 	feeds := func(id domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: hosted.GetVault(id), Store: hosted.Store(id), Pending: pendingjson.Codec{}}
 	}
 	lifetime := context.Background()
-	auto := feed.NewAutomatic(newFollower(requests, feeds, report), requests.GetShownVaultID, report)
+	auto = feed.NewAutomatic(newFollower(requests, feeds, report), requests.GetShownVaultID, report)
 	s.SetUpdateConfig(func(values map[string]string) {
 		holder.UpdateSettings(values)
 		auto.UpdateSettings(lifetime, values)

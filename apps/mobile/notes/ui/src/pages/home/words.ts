@@ -11,7 +11,7 @@ export const WORDS = {
   back: 'Back',
   edit: 'Edit',
   done: 'Done',
-  markdown: 'Markdown of the note',
+  noEditor: 'The note editor is not loaded',
   absent: 'Not downloaded',
   removeDownload: 'Remove download',
   absentMeta: 'not downloaded',

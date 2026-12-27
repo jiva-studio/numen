@@ -1,6 +1,7 @@
 package index
 
 import (
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/filechange"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/frontmatter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 )
 
 func listChanges(t *testing.T, db *DB, v domain.Vault, after int64) []filechange.Change {
@@ -152,10 +154,10 @@ func TestTrimmedRemovalsMakeAnOlderCursorReset(t *testing.T) {
 		t.Errorf("the trimmed feed holds %+v", got)
 	}
 	head := getFeedHead(t, db, v)
-	if !head.IsReset(start) {
+	if !head.IsReset(start, filechange.GetEvents()) {
 		t.Errorf("a cursor before a trimmed removal does not reset: head %+v, cursor %+v", head, start)
 	}
-	if head.IsReset(removal) {
+	if head.IsReset(removal, filechange.GetEvents()) {
 		t.Errorf("a cursor at the trimmed removal resets: head %+v, cursor %+v", head, removal)
 	}
 }
@@ -167,7 +169,7 @@ func TestANewIndexStartsAFeedOfAnotherID(t *testing.T) {
 	if a.Cursor.FeedID == "" || a.Cursor.FeedID == b.Cursor.FeedID {
 		t.Errorf("two indexes have the feeds %q and %q", a.Cursor.FeedID, b.Cursor.FeedID)
 	}
-	if !b.IsReset(a.Cursor) {
+	if !b.IsReset(a.Cursor, filechange.GetEvents()) {
 		t.Error("a cursor of another feed does not reset")
 	}
 	if err := first.Vaults().Repository().Register(t.Context(), getFirstVault().ID); err != nil {
@@ -232,8 +234,60 @@ func TestTheStartOfTheFeedReadsAfterTrimmedRemovals(t *testing.T) {
 		t.Fatal(err)
 	}
 	head := getFeedHead(t, db, v)
-	if start := (filechange.Cursor{FeedID: head.Cursor.FeedID, Seq: 0}); head.IsReset(start) {
+	if start := (filechange.Cursor{FeedID: head.Cursor.FeedID, Seq: 0}); head.IsReset(start, filechange.GetEvents()) {
 		t.Errorf("the start of the feed resets: head %+v", head)
+	}
+}
+
+func TestAddedFilesAreReadOverTwoPagesAfterATrimmedRemoval(t *testing.T) {
+	db := openDB(t)
+	v := getFirstVault()
+	const fileCount = query.FileChangePageSize + 1
+	notes := make([]domain.Note, 0, fileCount+1)
+	for i := range fileCount + 1 {
+		notes = append(notes, domain.Note{
+			FileStat: domain.FileStat{Path: fmt.Sprintf("%04d.md", i), Kind: domain.KindNote, Size: 4, ModTime: getWalkedTime()},
+			Title:    "Shopping list", Type: domain.TypeNote, Body: "milk",
+		})
+	}
+	if err := saveCut(t.Context(), db, v.ID, notes); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Notes().Repository().Remove(t.Context(), v.ID, []string{notes[fileCount].FileStat.Path}); err != nil {
+		t.Fatal(err)
+	}
+	if err := changefeed.Trim(t.Context(), db.write, -time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	list := query.NewListFileChanges(db.Feed().Files())
+	read := func(since filechange.Cursor, events ...string) filechange.Page {
+		t.Helper()
+		page, err := list.Execute(t.Context(), v, filechange.Query{Since: since, Events: events})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+
+	start := filechange.Cursor{FeedID: getFeedHead(t, db, v).Cursor.FeedID}
+	first := read(start, manifest.EventFileAdded)
+	second := read(first.Next, manifest.EventFileAdded)
+
+	if first.IsReset || !first.HasMore || second.IsReset || second.HasMore {
+		t.Fatalf("the first page has reset %v, more %v, the second reset %v, more %v", first.IsReset, first.HasMore, second.IsReset, second.HasMore)
+	}
+	paths := map[string]bool{}
+	for _, one := range slices.Concat(first.Changes, second.Changes) {
+		paths[one.Path] = true
+	}
+	if len(paths) != fileCount {
+		t.Errorf("the two pages hold %d files, want %d", len(paths), fileCount)
+	}
+	if page := read(first.Next, manifest.EventFileAdded, manifest.EventFileRemoved); !page.IsReset {
+		t.Error("a query for removals from a cursor before the trimmed one does not reset")
+	}
+	if page := read(filechange.Cursor{FeedID: "another", Seq: first.Next.Seq}, manifest.EventFileAdded); !page.IsReset {
+		t.Error("a cursor of another feed does not reset")
 	}
 }
 

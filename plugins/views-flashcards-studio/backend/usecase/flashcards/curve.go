@@ -3,6 +3,7 @@ package flashcards
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -34,7 +35,8 @@ const MostAhead = projection.MostAhead
 // ProjectCurve is the simulator behind the one control of a preset.
 //
 // It reads the vault's answers once and projects them forward at every place of
-// the goal's range. Nothing here writes.
+// the goal's range. Nothing here writes. The review cards of the whole vault are read, because a deck
+// the preset does not schedule can hold the same card id and be the deck the card belongs to.
 type ProjectCurve struct {
 	reviewCards  deckReviewCards
 	schedules    replayedSchedules
@@ -45,10 +47,9 @@ type ProjectCurve struct {
 	Cores        int
 }
 
-// deckReviewCards is the decks of a vault and the review cards of some of them.
 type deckReviewCards interface {
+	reviewCardSource
 	GetDeckPaths(ctx context.Context, v domain.Vault) ([]string, error)
-	GetReviewCards(ctx context.Context, v domain.Vault, paths []string) []ReviewCard
 }
 
 // replayedSchedules is where a vault's answers leave its cards, replayed afresh: the answers, the
@@ -112,7 +113,10 @@ func (u ProjectCurve) Execute(
 	if err != nil {
 		return Curve{}, err
 	}
-	reviewCards := u.reviewCards.GetReviewCards(ctx, v, scheduled)
+	reviewCards, err := u.getScheduledReviewCards(ctx, v, scheduled)
+	if err != nil {
+		return Curve{}, err
+	}
 	target, err := u.schedules.readLog(ctx, v)
 	if err != nil {
 		return Curve{}, err
@@ -243,6 +247,20 @@ func (u ProjectCurve) getScheduledDecks(ctx context.Context, v domain.Vault, pat
 		}
 	}
 	return out, nil
+}
+
+func (u ProjectCurve) getScheduledReviewCards(
+	ctx context.Context, v domain.Vault, scheduled []string,
+) ([]ReviewCard, error) {
+	reviewCards, err := u.reviewCards.Execute(ctx, v)
+	if err != nil {
+		return nil, err
+	}
+	decks := make(map[string]bool, len(scheduled))
+	for _, deck := range scheduled {
+		decks[deck] = true
+	}
+	return slices.DeleteFunc(reviewCards, func(one ReviewCard) bool { return !decks[one.Deck] }), nil
 }
 
 func (u ProjectCurve) countPointingDecks(

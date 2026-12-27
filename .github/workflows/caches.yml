@@ -2,16 +2,23 @@ name: Caches
 
 # A pull request reads the caches of main and of itself, and its own are deleted when it closes, so
 # a cache only a pull request saved is cold for the next one. This saves, on main, the caches that
-# follow from the install actions alone: the system packages of the jobs that install them.
+# follow from the install actions alone: the system packages of the jobs that install them; and the Go
+# modules of the workspace, one cache for the Linux jobs of every workflow.
 on:
   push:
     branches: [main]
     paths:
+      - '**/go.sum'
+      - go.work.sum
+      - .github/actions/restore-go-modules/**
       - .github/actions/cache-apt/**
       - .github/actions/setup-playwright/**
       - .github/actions/setup-webkit/**
       - .github/scripts/apt-retry.sh
       - .github/workflows/caches.yml
+  # Saves the Go modules again when they were evicted, before the first nightly run.
+  schedule:
+    - cron: "0 1 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -22,8 +29,50 @@ permissions:
   contents: read
 
 jobs:
+  go-modules:
+    name: Go modules
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: modules
+        uses: ./.github/actions/restore-go-modules
+        with:
+          lookup-only: true
+
+      - if: steps.modules.outputs.cache-hit != 'true'
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: libs/core/kernel/go.mod
+          cache: false
+
+      # `go list -deps` downloads the modules the packages and tests of a system import; `go mod download`
+      # would take the whole module graph. The release build tools are not in go.work.
+      - name: Download the modules
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          for module in $(go list -m -f '{{.Dir}}'); do
+            for goos in linux windows darwin; do
+              (cd "$module" && GOOS=$goos go list -e -deps -test ./... > /dev/null)
+            done
+          done
+          go list -e -deps tool > /dev/null
+          (cd apps/desktop/build/tools && GOWORK=off go list -e -deps tool > /dev/null)
+          du -sh ~/go/pkg/mod
+
+      - if: steps.modules.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ steps.modules.outputs.key }}
+
   webkit:
     name: WebKit packages (${{ matrix.os }})
+    if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
       matrix:
@@ -39,6 +88,7 @@ jobs:
 
   playwright:
     name: Playwright packages (${{ matrix.browsers }})
+    if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
       matrix:

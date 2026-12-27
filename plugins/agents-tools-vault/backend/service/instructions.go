@@ -26,7 +26,6 @@ const (
 	linkEditSentence         = "link_add, link_update and link_remove write the links in the frontmatter of a note without note_read: the note is read and written in one call, and a note that changes in between is left alone with an error, so call again."
 	vaultAddSentence         = "vault_add adds a folder as a vault."
 	vaultRenameSentence      = "vault_rename changes the name of a vault."
-	vaultRemoveSentence      = "vault_remove removes a vault from the list and does not delete its folder."
 	vaultOpenSentence        = "vault_open switches the user's window to another vault and ends this session's access to the current vault, so call it only when the user asks for it."
 	vaultOpenPromptSentence  = "When the window has unsaved changes, vault_open does not switch the vault, the window prompts the user, and the call returns an error; call it again after the user responds."
 )

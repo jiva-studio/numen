@@ -11,7 +11,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Controls/IslandCard',
+  title: 'Components/Common/Content/Island card',
   component: IslandCard,
   argTypes: { title: { control: 'text' }, aside: { control: 'text' } },
   args: { title: 'Below a node', aside: '' },

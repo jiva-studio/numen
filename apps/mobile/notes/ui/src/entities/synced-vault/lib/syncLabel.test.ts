@@ -28,6 +28,8 @@ async function getLabelOf(change: ReturnType<typeof createStatusChange>): Promis
   return getSyncLabel(answer.value)
 }
 
+const UPDATING_KEY = { key: 'updating-key', text: 'Updating Sync key' }
+
 const connected = (overrides: Parameters<typeof createWireVault>[0] = {}) =>
   createWireVault({ state: 'connected', remoteId: 'remote-Test', ...overrides })
 
@@ -51,6 +53,37 @@ describe('getSyncLabel', () => {
     ],
   ])('shows "%s"', async (label, change) => {
     expect(await getLabelOf(change)).toBe(label)
+  })
+
+  it.each([
+    ['is synced', connected({ lastSyncedAt: '2026-12-21T09:40:00' })],
+    ['is syncing', connected({ syncing: true })],
+    ['has conflicts', connected({ conflictCount: 2 })],
+    ['could not be read', connected({ problem: 'the folder is gone' })],
+    ['is paused', connected({ pausedDeletions: { id: 'pause-1' } })],
+  ])('shows "Updating Sync key" while the key is replaced and the vault %s', async (_, vault) => {
+    const change = createStatusChange({ items: [UPDATING_KEY], vaults: [vault] })
+
+    expect(await getLabelOf(change)).toBe('Updating Sync key')
+  })
+
+  it('shows "Connecting…" while the key is replaced and the server is unreachable', async () => {
+    const change = createStatusChange({
+      isReachable: false,
+      items: [UPDATING_KEY],
+      vaults: [connected()],
+    })
+
+    expect(await getLabelOf(change)).toBe('Connecting…')
+  })
+
+  it('shows "Not syncing" while the key is replaced and the sync is stopped', async () => {
+    const change = createStatusChange({
+      items: [UPDATING_KEY, { key: 'not-syncing', text: 'Sync needs a subscription' }],
+      vaults: [connected()],
+    })
+
+    expect(await getLabelOf(change)).toBe('Not syncing')
   })
 
   it('shows "Synced" while the phone lists no vault', async () => {

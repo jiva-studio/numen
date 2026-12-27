@@ -38,6 +38,7 @@ use (
 	./plugins/engines-reranking
 	./plugins/engines-ocr
 	./plugins/engines-transcription
+	./plugins/notes
 	./plugins/numen-account
 	./plugins/numen-compute
 	./plugins/numen-sync

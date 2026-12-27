@@ -1,7 +1,6 @@
 import { ref } from 'vue'
-import type { IdentityApi, PhoneIdentity } from '@/entities/identity'
+import { parseRecoveryWords, type IdentityApi, type PhoneIdentity } from '@/entities/identity'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
-import { readWords } from '../lib/readWords'
 import { WORDS } from '../words'
 
 /** The number of recovery words. */
@@ -42,7 +41,7 @@ export function useIdentityRestore(
 
   /** Restores the identity of the words in `text`; undefined when it was not restored. */
   async function restore(): Promise<PhoneIdentity | undefined> {
-    const words = readWords(text.value)
+    const words = parseRecoveryWords(text.value)
     if (isBusy.value || words.length !== WORD_COUNT) return undefined
     problem.value = ''
     isBusy.value = true

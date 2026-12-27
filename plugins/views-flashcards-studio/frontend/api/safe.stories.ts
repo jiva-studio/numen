@@ -315,7 +315,7 @@ const measureArrangements = (): Tally => {
 }
 
 const meta = {
-  title: 'Cards/Safe',
+  title: 'Plugins/Flashcards Studio/Safe',
   render: () => ({
     setup: () => ({ tally: measureArrangements() }),
     template: `
@@ -336,6 +336,7 @@ type Story = StoryObj
  * been measured against anything.
  */
 export const Arrangements: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const transcriptText = canvasElement.querySelector('[data-tally]')?.textContent ?? ''
     await expect(transcriptText).toContain(`${ARRANGEMENTS} arrangements`)
@@ -353,6 +354,7 @@ export const Arrangements: Story = {
  * fire in are waited for.
  */
 export const NothingRuns: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const view = canvasElement.ownerDocument.defaultView as (Window & { ran?: number }) | null
     if (view === null) throw new Error('the story is drawn in no window')

@@ -5,7 +5,7 @@ import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
 import { asFailure, asValue } from '@numen/result'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import type { ChatHistoryApi } from '@/features/agent-chat'
-import { agent, createStoryPhone } from '@/testing/home'
+import { NO_PLUGINS, agent, createStoryPhone } from '@/testing/home'
 import HomeScreen from './HomeScreen.vue'
 
 const NO_TIMER = { start: () => 0, stop: () => undefined }
@@ -44,6 +44,7 @@ async function openChats(history: ChatHistoryApi) {
       identity: phone.identity,
       watchVault: phone.watch,
       agent: { ...agent, createChatHistory: () => history },
+      plugins: NO_PLUGINS,
       device: { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage: createMemoryStorage() },
     },
     slots: { plex: '<p>the plex</p>' },

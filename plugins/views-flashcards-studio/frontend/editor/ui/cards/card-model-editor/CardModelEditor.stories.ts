@@ -115,7 +115,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Flash Cards/Card model',
+  title: 'Plugins/Flashcards Studio/Card model',
   component: CardModel,
   parameters: { layout: 'fullscreen' },
   argTypes: {
@@ -294,6 +294,7 @@ export const ACardModel: Story = {
  * template position is fixed.
  */
 export const WhatAPersonDoesToIt: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     // A field pressed in one template's strip is written into that template alone.
     const front = getBox(canvasElement, 'recognise', 'front')

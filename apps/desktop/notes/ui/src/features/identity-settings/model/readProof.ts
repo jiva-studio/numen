@@ -1,4 +1,4 @@
-import type { KitProof } from '@/entities/identity'
+import { parseRecoveryWords, type KitProof } from '@/entities/identity'
 import { WORDS as words } from '../words'
 
 const WORDS_IN_PHRASE = 12
@@ -10,12 +10,6 @@ export interface ProofReading {
   readonly note: string
   readonly isProblem: boolean
 }
-
-const splitWords = (text: string): string[] =>
-  text
-    .split(/[\s,]+/)
-    .map((word) => word.replace(/^\d+[.):]?/, '').toLowerCase())
-    .filter((word) => word !== '')
 
 const getReading = (note: string, isProblem = false, proof?: KitProof): ProofReading => ({
   proof,
@@ -64,7 +58,7 @@ function readSheets(sheets: readonly (readonly string[])[]): ProofReading {
 export function readProof(text: string): ProofReading {
   const lines = text
     .split('\n')
-    .map(splitWords)
+    .map(parseRecoveryWords)
     .filter((line) => line.length > 0)
   if (lines.length === 0) return getReading(words.proofNoWords)
   const isPhrase = lines.every((line) => line.length <= WORDS_IN_PHRASE)
@@ -78,7 +72,7 @@ export function readProof(text: string): ProofReading {
 
 /** What a text proves as the recovery words alone: the 12 words and no sheet. */
 export function readWordsOnly(text: string): ProofReading {
-  const entered = splitWords(text)
+  const entered = parseRecoveryWords(text)
   return entered.length === 0
     ? getReading(words.proofNoWords)
     : readPhrase(entered, words.proofWordsOnlyWrongCount)
@@ -86,6 +80,6 @@ export function readWordsOnly(text: string): ProofReading {
 
 /** What two typed sheets prove: the words of one sheet in each field. */
 export function readTypedSheets(first: string, second: string): ProofReading {
-  const lines = [first, second].map(splitWords).filter((line) => line.length > 0)
+  const lines = [first, second].map(parseRecoveryWords).filter((line) => line.length > 0)
   return lines.length === 0 ? getReading('') : readSheets(lines)
 }

@@ -3,7 +3,6 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { LONG } from '@/shared/fixtures/prose'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import SearchField from './SearchField.vue'
 
 interface Knobs {
@@ -13,7 +12,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Search field',
+  title: 'Components/Phone/Bar/Search field',
   component: SearchField,
   args: { isOpen: false, query: '' },
   render: (args) => ({
@@ -41,19 +40,9 @@ export const Open: Story = { args: { isOpen: true } }
 /** Open with a query far too long for the field. */
 export const FarTooLong: Story = { args: { isOpen: true, query: LONG } }
 
-/** Open in the dark. */
-export const Dark: Story = {
-  globals: DARK,
-  args: { isOpen: true },
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    const field = within(canvasElement).getByRole('searchbox')
-    await waitFor(() => expect(field).toBeVisible())
-  },
-}
-
 /** The button opens the field with focus in it; Escape closes it, empties it and gives focus back. */
 export const OpensTypesAndCloses: Story = {
+  tags: ['behavior'],
   args: { onQuery: fn() },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)
@@ -72,6 +61,7 @@ export const OpensTypesAndCloses: Story = {
 
 /** The Back button closes an open search. */
 export const ClosesOnBack: Story = {
+  tags: ['behavior'],
   args: { isOpen: true, query: 'peas' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)

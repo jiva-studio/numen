@@ -9,7 +9,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Text area',
+  title: 'Components/Phone/Rows/Text area',
   component: TextArea,
   args: { onChange: fn() },
   render: (args) => ({

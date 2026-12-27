@@ -83,6 +83,10 @@ function onDismiss() {
   isDismissed.value = true
 }
 
+function onTitleInView(isInView: boolean) {
+  props.state?.updateTitleInView?.(isInView)
+}
+
 function onOpen(url: string) {
   emit('open', url)
   props.state?.followLink?.(url)
@@ -120,6 +124,7 @@ function onOpen(url: string) {
       @update:model-value="onUpdateModelValue"
       @save="onSave"
       @open="onOpen"
+      @title-in-view="onTitleInView"
     />
   </div>
 </template>

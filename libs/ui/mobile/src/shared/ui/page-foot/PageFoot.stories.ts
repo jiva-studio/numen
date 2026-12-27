@@ -6,7 +6,7 @@ import { expect, fn, userEvent, within } from 'storybook/test'
 import PageFoot from './PageFoot.vue'
 
 const meta = {
-  title: 'Phone/Page foot',
+  title: 'Components/Phone/Pages/Page foot',
   component: PageFoot,
   args: {
     backLabel: 'Back',

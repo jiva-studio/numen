@@ -246,11 +246,20 @@ func countScheduledCards(t *testing.T, s vaulted, path string) (decks []string, 
 			decks = append(decks, deck)
 		}
 	}
-	return decks, len(s.standings.GetReviewCards(t.Context(), s.vault, decks))
+	found, err := s.standings.Execute(t.Context(), s.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, one := range found {
+		if slices.Contains(decks, one.Deck) {
+			reviewCards++
+		}
+	}
+	return decks, reviewCards
 }
 
-// A curve reads the decks pointing at its preset and leaves the rest of the vault unread, and
-// evaluates to what reading the whole vault evaluates to: range, values, marks, decks and review
+// A curve covers the decks pointing at its preset and evaluates to what a vault of those decks
+// alone evaluates to: range, values, marks, decks and review
 // cards. The queried vault holds decks of other presets and of none; the comparison vault holds
 // only the decks the preset schedules. Both hold one history, so a difference comes from the reading.
 func TestACurveIsGeneratedFromTheDecksPointingAtThePreset(t *testing.T) {

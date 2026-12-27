@@ -1,6 +1,6 @@
 /** What every story of the settings shares: the knobs, the phone kept in memory each story starts with, the screen. */
 import type { Meta } from '@storybook/vue3-vite'
-import { within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { SettingsScreen } from '@/pages/settings'
 import { createSettingsPages } from './pages'
 import { createSettingsPhone, type PhoneSetup } from './phone'
@@ -33,3 +33,10 @@ export const SETTINGS_STORY: Omit<Meta<SettingsKnobs>, 'title'> = {
 }
 
 export const getCanvas = (canvasElement: HTMLElement) => within(canvasElement)
+
+/** Chooses an option of the open sheet once the sheet has slid in: a tap on a moving option misses it. */
+export const chooseInSheet = async (name: string) => {
+  const option = await within(document.body).findByRole('button', { name })
+  await waitFor(() => expect(option).toBeVisible())
+  await userEvent.click(option)
+}

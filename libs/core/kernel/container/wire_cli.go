@@ -3,6 +3,7 @@ package container
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 
@@ -61,7 +62,7 @@ func OpenCLI(
 			}
 			plan.PluginReader = getPluginReader(install.Endpoints)
 			plan, vaultDeps = recordHistory(plan, vaultDeps, db, settingswiring.NewHistoryLimits(settingsDeps, config.HistorySize))
-			index := newCLIIndex(r, db, options.ErrorHandler, newCLIPluginWork(install, exec, r), newSourceBinding(exec, config.SafeMode, install.Endpoints, res))
+			index := newCLIIndex(r, db, closeAfterPlugins(ctx, exec.Watch, db.Close), options.ErrorHandler, newCLIPluginWork(install, exec, r), newSourceBinding(exec, config.SafeMode, install.Endpoints, res))
 			index.workers = config.machine.ResolvedCompute.Workers
 			prepare := newCLIPreparations(index, install, exec, settingsDeps, plan, vaultDeps)
 			return newCLIIndexed(ports, db, vaultDeps, prepare, run.NewConnectionNoticeTasks(r.tasks).Execute), nil
@@ -82,7 +83,7 @@ func OpenCLI(
 			if err != nil {
 				return cli.LiveVault{}, err
 			}
-			return cli.LiveVault{NewHandler: opened.NewHandler, Close: opened.Close}, nil
+			return cli.LiveVault{NewHandler: opened.NewHandler, Close: closeAfterPlugins(ctx, exec.Watch, opened.Close)}, nil
 		},
 		Socket: c.SocketPath,
 		FindServicePlugin: func(service string) (string, bool) {
@@ -108,10 +109,14 @@ func openCLIVaults(vaultDeps vaultwiring.Parts) (cli.Vaults, error) {
 	}, nil
 }
 
-type cliPluginWork func(vaultwiring.Parts, *vaultwiring.Index, domain.Vault) (*run.PluginWork, error)
+// cliPluginWork readies the plugins to work on a vault; watch stops them.
+type cliPluginWork struct {
+	open  func(vaultwiring.Parts, *vaultwiring.Index, domain.Vault) (*run.PluginWork, error)
+	watch PluginWatch
+}
 
 func newCLIPluginWork(install pluginInstall, exec *PluginExecution, r *cliRun) cliPluginWork {
-	return func(vaultDeps vaultwiring.Parts, db *vaultwiring.Index, v domain.Vault) (*run.PluginWork, error) {
+	open := func(vaultDeps vaultwiring.Parts, db *vaultwiring.Index, v domain.Vault) (*run.PluginWork, error) {
 		exec.Runtime.pluginBinding.SetVaultPath(v.Path)
 		if err := installCurrentVault(install, vaultDeps, db, v); err != nil {
 			return nil, err
@@ -119,8 +124,8 @@ func newCLIPluginWork(install pluginInstall, exec *PluginExecution, r *cliRun) c
 		work := openPluginWork(install, exec, r.tasks)
 		vaultwiring.SetPluginTexts(install.Endpoints.lender, vaultDeps.TextVersions)
 		return work, nil
-
 	}
+	return cliPluginWork{open: open, watch: exec.Watch}
 }
 
 type cliIndex struct {
@@ -132,8 +137,8 @@ type cliIndex struct {
 	report     window.ErrorHandler
 }
 
-func newCLIIndex(r *cliRun, db *vaultwiring.Index, report window.ErrorHandler, openWork cliPluginWork, openSource vaultwiring.SourceOpener) cliIndex {
-	r.closers = append(r.closers, db.Close)
+func newCLIIndex(r *cliRun, db *vaultwiring.Index, closeIndex func() error, report window.ErrorHandler, openWork cliPluginWork, openSource vaultwiring.SourceOpener) cliIndex {
+	r.closers = append(r.closers, closeIndex)
 	return cliIndex{
 		db: db, report: report, openWork: openWork, openSource: openSource,
 		closers: &r.closers,
@@ -194,7 +199,7 @@ func newCLIIndexed(ports registry.Ports, db *vaultwiring.Index, vaultDeps vaultw
 }
 
 func prepareCLIScan(i cliIndex, ctx context.Context, v domain.Vault, plan vaultwiring.IndexPlan, vaultDeps vaultwiring.Parts) (indexing.ReadWholeVault, error) {
-	if _, err := i.openWork(vaultDeps, i.db, v); err != nil {
+	if _, err := i.openWork.open(vaultDeps, i.db, v); err != nil {
 		return indexing.ReadWholeVault{}, err
 	}
 	embedder, why := openCLIEmbedder(i.closers, i.openSource, ctx)
@@ -215,7 +220,7 @@ func prepareCLISearch(i cliIndex, ctx context.Context, v domain.Vault, plan vaul
 }
 
 func openCLISearchSource(i cliIndex, ctx context.Context, v domain.Vault, vaultDeps vaultwiring.Parts) (vaultwiring.SourceAccess, error) {
-	if _, err := i.openWork(vaultDeps, i.db, v); err != nil {
+	if _, err := i.openWork.open(vaultDeps, i.db, v); err != nil {
 		return vaultwiring.SourceAccess{}, err
 	}
 	embedder, why := openCLIEmbedder(i.closers, i.openSource, ctx)
@@ -267,11 +272,22 @@ func openCLIPluginWork(
 	}
 	vaultDeps = vaultwiring.RecordHistory(vaultDeps, db, limits)
 	storage := openVaultTextVersions(vaultDeps, db, plugins, vaultDeps.ChunkPolicy)
-	pluginWork, err := openWork(storage, db, v)
+	pluginWork, err := openWork.open(storage, db, v)
 	if err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
-	return run.CloseAfterWork(ctx, pluginWork, db.Close), nil
+	return run.CloseAfterWork(ctx, pluginWork, closeAfterPlugins(ctx, openWork.watch, db.Close)), nil
+}
+
+func closeAfterPlugins(ctx context.Context, watch PluginWatch, closeIndex func() error) func() error {
+	return func() error {
+		// The plugins take the events still queued for them as they stop, and read the index to handle them.
+		err := StopPlugins(watch, context.WithoutCancel(ctx))
+		if err != nil {
+			err = fmt.Errorf("stop plugins: %w", err)
+		}
+		return errors.Join(err, closeIndex())
+	}
 }
 
 func closeCLI(r *cliRun) error {

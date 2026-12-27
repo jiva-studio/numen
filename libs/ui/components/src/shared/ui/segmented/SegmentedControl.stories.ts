@@ -9,7 +9,6 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor } from 'storybook/test'
 import { computed, ref } from 'vue'
 import SegmentedControl from './SegmentedControl.vue'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import { CYRILLIC_CHOICES, LONG_CHOICES, UNBROKEN_CHOICES } from '@/shared/fixtures/prose'
 
 interface Knobs {
@@ -20,8 +19,17 @@ interface Knobs {
   onChange?: (value: string) => void
 }
 
+const getChoices = (words: string) =>
+  words
+    .split('\n')
+    .filter((word) => word.length > 0)
+    .map((text, index) => ({
+      id: text.trim().toLowerCase().replace(/\s+/g, '-') || `choice-${index}`,
+      text,
+    }))
+
 const meta: Meta<Knobs> = {
-  title: 'Controls/Segmented control',
+  title: 'Components/Common/Controls/Segmented control',
   component: SegmentedControl,
   parameters: { layout: 'centered' },
   argTypes: {
@@ -39,15 +47,7 @@ const meta: Meta<Knobs> = {
   render: (args) => ({
     components: { SegmentedControl },
     setup: () => {
-      const choices = computed(() =>
-        args.words
-          .split('\n')
-          .filter((word) => word.length > 0)
-          .map((text, index) => ({
-            id: text.trim().toLowerCase().replace(/\s+/g, '-') || `choice-${index}`,
-            text,
-          })),
-      )
+      const choices = computed(() => getChoices(args.words))
       const current = ref(args.chosen)
       const onChange = (value: string): void => {
         current.value = value
@@ -99,19 +99,33 @@ export const Four: Story = {
   args: { words: 'Day\nWeek\nMonth\nYear', chosen: 'week' },
 }
 
-/** Words far longer than a segment is drawn for. */
-export const FarTooLong: Story = {
-  args: { ...LONG_CHOICES, width: '24rem' },
-}
+const AWKWARD = [
+  { ...LONG_CHOICES, width: '24rem' },
+  { ...CYRILLIC_CHOICES, width: 'auto' },
+  { ...UNBROKEN_CHOICES, width: '18rem' },
+]
 
-/** Words in another script. */
-export const OtherScripts: Story = {
-  args: CYRILLIC_CHOICES,
-}
-
-/** A word with nothing in it to break at. */
-export const Unbroken: Story = {
-  args: { ...UNBROKEN_CHOICES, width: '18rem' },
+/** Words far longer than a segment, words in another script, and a word with nothing in it to break at. */
+export const AwkwardText: Story = {
+  render: (args) => ({
+    components: { SegmentedControl },
+    setup: () => ({
+      args,
+      rows: ref(AWKWARD.map((one) => ({ ...one, choices: getChoices(one.words) }))),
+    }),
+    template: `
+      <div style="display:flex;flex-direction:column;align-items:flex-start">
+        <div v-for="(row, at) in rows" :key="at" :style="{ padding: '1rem 2rem', inlineSize: row.width }">
+          <SegmentedControl
+            v-model="row.chosen"
+            aria-label="How large it is drawn"
+            :choices="row.choices"
+            :is-disabled="args.isDisabled"
+          />
+        </div>
+      </div>
+    `,
+  }),
 }
 
 /** No choices at all: a control with nothing to offer, which takes no keyboard. */
@@ -187,19 +201,9 @@ export const NoTextAtAll: Story = {
 
 export const Disabled: Story = { args: { isDisabled: true } }
 
-/** The same control on the dark token set, with the same segments and the same one in force. */
-export const Dark: Story = {
-  globals: DARK,
-  args: { chosen: 'medium' },
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    await expect(segments(canvasElement)).toHaveLength(3)
-    await expect(getChosenLabel(canvasElement)).toBe('Medium')
-  },
-}
-
 /** It is announced as a set of choices, one of them in force. */
 export const AnnouncedAsChoices: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const group = canvasElement.querySelector('[role="radiogroup"]')
     await expect(group).not.toBeNull()
@@ -210,6 +214,7 @@ export const AnnouncedAsChoices: Story = {
 
 /** Picking a segment hands on the id of its choice. */
 export const HandsOnThePickedChoice: Story = {
+  tags: ['behavior'],
   args: { onChange: fn() },
   play: async ({ canvasElement, args }) => {
     const large = segments(canvasElement).find((one) => one.textContent?.trim() === 'Large')!
@@ -223,6 +228,7 @@ export const HandsOnThePickedChoice: Story = {
 
 /** The arrow keys move between the segments, choosing as they go, and loop. */
 export const ArrowKeysMoveBetweenThem: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await userEvent.tab()
     await expect(document.activeElement).toBe(segments(canvasElement)[0])
@@ -241,6 +247,7 @@ export const ArrowKeysMoveBetweenThem: Story = {
  * force.
  */
 export const OneStopForTheWholeControl: Story = {
+  tags: ['behavior'],
   args: { chosen: 'large' },
   play: async ({ canvasElement }) => {
     const control = canvasElement.querySelector<HTMLElement>('[data-slot="segmented"]')

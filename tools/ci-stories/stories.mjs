@@ -1,7 +1,4 @@
-/**
- * Every story the tree declares, under the id Storybook addresses it by, and the Storybook that
- * draws it.
- */
+/** The story files of the tree with the Storybook that draws each, and the id Storybook addresses a story by. */
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { modules, root } from '../shared/modules.mjs'
@@ -23,14 +20,14 @@ export const BOOKS = {
 /**
  * Everywhere a story can be written, and the Storybook that draws it: the
  * hand-written source of every module the repository has, and the frontend of
- * every plugin.
+ * every plugin. Each folder is relative to the repository.
  */
 const ROOTS = [
-  ...modules.map((one) => ({ at: join(root, one.written), book: one.book, only: /./ })),
-  { at: join(root, 'plugins'), book: 'plugins', only: /^[^/]+\/frontend\// },
+  ...modules.map((one) => ({ at: one.written, book: one.book, only: /./ })),
+  { at: 'plugins', book: 'plugins', only: /^[^/]+\/frontend\// },
 ]
 
-/** The stories declared under `at`, counted by the same declaration `stories` reads. */
+/** The stories declared under `at`, counted by their export declarations. */
 export const countStories = async (at) => {
   const files = (await readdir(at, { recursive: true })).filter(
     (name) => name.endsWith('.stories.ts') && !name.includes('node_modules'),
@@ -43,10 +40,11 @@ export const countStories = async (at) => {
   return count
 }
 
-/** Every story file of the tree, by absolute path, with the Storybook that draws it. */
-export const listStoryFiles = async () => {
+/** Every story file of the tree at `from`, by absolute path, with the Storybook that draws it. */
+export const listStoryFiles = async (from = root) => {
   const found = []
-  for (const { at, book, only } of ROOTS) {
+  for (const { at: folder, book, only } of ROOTS) {
+    const at = join(from, folder)
     const files = (await readdir(at, { recursive: true })).filter(
       (name) => name.endsWith('.stories.ts') && only.test(name) && !name.includes('node_modules'),
     )
@@ -65,23 +63,4 @@ export const getStoryId = (title, exportName) => {
     .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
     .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
   return `${under}--${words.toLowerCase()}`
-}
-
-/**
- * Every story id the tree declares against the Storybook it is drawn in. An id two Storybooks
- * declare is drawn in `both`, which names neither.
- */
-export const stories = async () => {
-  const found = new Map()
-  for (const { path, book } of await listStoryFiles()) {
-    const source = await readFile(path, 'utf8')
-    const meta = source.match(/const meta[^=]*=\s*\{[\s\S]{0,200}?title:\s*'([^']+)'/)
-    if (!meta) continue
-    for (const [, name] of source.matchAll(/^export const ([A-Z][A-Za-z0-9]*)\s*:/gm)) {
-      const id = getStoryId(meta[1], name)
-      const before = found.get(id)
-      found.set(id, before && before !== book ? 'both' : book)
-    }
-  }
-  return found
 }

@@ -1822,6 +1822,53 @@
       "export": "STORY_GEOMETRY_VERIFIERS"
     },
     {
+      "name": "ts/story-ids",
+      "paths": [
+        "apps/**/*.ts",
+        "libs/**/*.ts",
+        "plugins/**/*.stories.ts",
+        "tools/ci-stories/stories.mjs",
+        "tools/promo/pro/shoot*.mjs",
+        "tools/shoot/shots.mjs",
+        "tools/store-shots/scenes.json"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "library",
+        "window",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/ts/story-ids/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/story-ids/check.mjs",
+      "export": "STORY_ID_VERIFIERS"
+    },
+    {
+      "name": "ts/story-tree",
+      "paths": [
+        "apps/**/*.ts",
+        "libs/**/*.ts",
+        "plugins/**/*.stories.ts",
+        "plugins/*/manifest.json",
+        "tools/ci-stories/stories.mjs",
+        "tools/shoot/shots.mjs"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "library",
+        "window",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/ts/story-tree/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/story-tree/check.mjs",
+      "export": "STORY_TREE_VERIFIERS"
+    },
+    {
       "name": "ts/story-lint",
       "paths": [
         "**/eslint.config.{js,mjs}",

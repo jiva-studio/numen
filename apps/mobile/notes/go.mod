@@ -81,6 +81,7 @@ require (
 	github.com/jiva-studio/numen/plugins/agents-numen v0.0.0
 	github.com/jiva-studio/numen/plugins/agents-tools-vault v0.0.0
 	github.com/jiva-studio/numen/plugins/engines-embeddings v0.0.0
+	github.com/jiva-studio/numen/plugins/notes v0.0.0
 	github.com/jiva-studio/numen/plugins/numen-account v0.0.0
 	github.com/jiva-studio/numen/plugins/numen-compute v0.0.0
 	github.com/jiva-studio/numen/plugins/numen-sync v0.0.0
@@ -102,6 +103,8 @@ replace github.com/jiva-studio/numen/plugins/agents-chat-history => ../../../plu
 replace github.com/jiva-studio/numen/plugins/agents-numen => ../../../plugins/agents-numen
 
 replace github.com/jiva-studio/numen/plugins/agents-tools-vault => ../../../plugins/agents-tools-vault
+
+replace github.com/jiva-studio/numen/plugins/notes => ../../../plugins/notes
 
 replace github.com/jiva-studio/numen/plugins/numen-account => ../../../plugins/numen-account
 

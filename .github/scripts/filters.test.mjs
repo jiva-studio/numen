@@ -172,6 +172,34 @@ describe('the filters of the changed areas', () => {
     for (const area of ['shared_go', 'plugins_all', 'core', 'sdk_go', 'desktop', 'mobile']) assert.ok(areas.includes(area), area)
   })
 
+  it('runs the core for every change to a shared library that Core Tests tests', () => {
+    const go = load(readFileSync(new URL('../workflows/go.yml', import.meta.url), 'utf8'))
+    const modules = go.env.CORE_SHARED_MODULES.split(' ')
+    assert.notDeepEqual(modules, [])
+    const seen = new Set()
+    const listModules = (module) => {
+      if (seen.has(module)) return
+      seen.add(module)
+      const goMod = readFileSync(new URL(`../../${module}/go.mod`, import.meta.url), 'utf8')
+      for (const [, name] of goMod.matchAll(/^\s*github\.com\/jiva-studio\/numen\/(\S+) v/gm)) listModules(name)
+    }
+    modules.forEach(listModules)
+    for (const module of seen) {
+      for (const file of ['package.go', 'package_test.go', 'testdata/data.json', 'go.mod', 'go.sum']) {
+        assert.ok(filters.core(`${module}/${file}`), `${module}/${file}`)
+      }
+    }
+    for (const file of ['go.work', '.golangci.yml', '.github/workflows/go.yml', '.github/actions/setup-go/action.yml']) {
+      assert.ok(filters.core(file) && filters.shared_go(file), file)
+    }
+  })
+
+  it('lints the shared libraries for a change to the modules that raise their dependencies', () => {
+    for (const file of ['libs/core/kernel/go.mod', 'libs/core/platform/go.mod', 'libs/plugin/catalog/go.mod', 'tools/epochkey/go.mod']) {
+      assert.ok(getAreas(file).includes('shared_go'), file)
+    }
+  })
+
   it('runs the Go modules that build on the core and no frontend for a change to the core', () => {
     assert.deepEqual(getAreas('libs/core/kernel/usecase/search/search.go'), [
       'core',

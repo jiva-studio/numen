@@ -23,8 +23,8 @@ import {
   tabSizeCompartment,
   wrapCompartment,
 } from './setup'
-import { addressOpener, addressResolver, saveHandler } from '../lib/outside'
-import { replace } from '../lib/change/replace'
+import { addressOpener, addressResolver, saveHandler, titleHandler } from '../lib/outside'
+import { createOutsideText } from './outsideText'
 
 export interface EditorProps {
   isLive?: boolean | undefined
@@ -43,6 +43,7 @@ export interface EditorProps {
 interface EditorEmit {
   (event: 'open', address: string): void
   (event: 'save'): void
+  (event: 'title-in-view', isInView: boolean): void
 }
 
 export interface EditorStateOptions {
@@ -71,6 +72,11 @@ function createSettingReaders(options: EditorStateOptions) {
 
 type SettingReaders = ReturnType<typeof createSettingReaders>
 
+function releaseFocus(view: EditorView): void {
+  const active = view.root.activeElement
+  if (active instanceof HTMLElement && view.dom.contains(active)) active.blur()
+}
+
 function watchConfiguration(
   props: EditorProps,
   readers: SettingReaders,
@@ -86,10 +92,11 @@ function watchConfiguration(
 
   watch(
     () => props.isReadonly,
-    (off) =>
-      getView()?.dispatch({
-        effects: editableCompartment.reconfigure(createEditableExtension(!off)),
-      }),
+    (off) => {
+      const view = getView()
+      if (off && view) releaseFocus(view)
+      view?.dispatch({ effects: editableCompartment.reconfigure(createEditableExtension(!off)) })
+    },
   )
 
   watch(
@@ -157,8 +164,9 @@ function createLineRequests(getView: () => EditorView | null) {
 
 export function useEditor(options: EditorStateOptions) {
   let view: EditorView | null = null
-  let lastEmitted: string | null = null
+  let ownerText: string | null = null
   const lines = createLineRequests(() => view)
+  const outside = createOutsideText(() => view)
 
   const readers = createSettingReaders(options)
 
@@ -191,10 +199,11 @@ export function useEditor(options: EditorStateOptions) {
           addressResolver.of((address) => options.props.resolve?.(address) ?? address),
           addressOpener.of((address) => options.emit('open', address)),
           saveHandler.of(() => options.emit('save')),
+          titleHandler.of((isInView) => options.emit('title-in-view', isInView)),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged) return
-            lastEmitted = update.state.doc.toString()
-            options.text.value = lastEmitted
+            ownerText = outside.readText(update)
+            options.text.value = ownerText
           }),
         ],
       }),
@@ -203,14 +212,16 @@ export function useEditor(options: EditorStateOptions) {
   })
 
   onBeforeUnmount(() => {
+    outside.cancel()
     view?.destroy()
     view = null
     lines.cancel()
   })
 
   watch(options.text, (newText) => {
-    if (!view || newText === lastEmitted || view.state.doc.toString() === newText) return
-    view.dispatch(replace(view.state, newText))
+    if (!view || newText === ownerText) return
+    outside.put(view, newText)
+    ownerText = newText
     lines.apply()
   })
 

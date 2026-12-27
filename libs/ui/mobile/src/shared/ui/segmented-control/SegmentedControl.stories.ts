@@ -18,7 +18,7 @@ const PERIODS: readonly Segment[] = [
 ]
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Segmented control',
+  title: 'Components/Phone/Rows/Segmented control',
   component: SegmentedControl,
   args: { segments: PERIODS, chosen: 'weekly', onChoose: fn() },
   render: (args) => ({
@@ -50,6 +50,7 @@ export const ChoosesByTap: Story = {
 
 /** The arrow keys move to the next segment and choose it. */
 export const ChoosesWithTheArrows: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     canvas.getByRole('radio', { name: 'Weekly' }).focus()

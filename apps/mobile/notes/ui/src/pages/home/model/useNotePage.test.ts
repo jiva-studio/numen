@@ -61,6 +61,19 @@ function openPage(vault: ReturnType<typeof createVault>) {
 }
 
 describe('useNotePage', () => {
+  it('opens a note with no text for editing, and reads it after Done though it is still empty', async () => {
+    const { page, wrapper } = openPage(createVault({ 'Cooking.md': '\n' }))
+    page.open('Cooking.md')
+    await flushPromises()
+    expect(page.isEditing.value).toBe(true)
+
+    page.toggle()
+    await flushPromises()
+
+    expect(page.isEditing.value).toBe(false)
+    wrapper.unmount()
+  })
+
   it('reads the note it opens', async () => {
     const { page, wrapper } = openPage(createVault({ 'Cooking.md': 'salt' }))
     page.open('Cooking.md')
@@ -193,9 +206,7 @@ describe('useNotePage', () => {
 
     expect(await page.saveEdits()).toBe(false)
 
-    expect(failures).toStrictEqual([
-      { title: 'Note not saved', reason: 'Numen is not responding' },
-    ])
+    expect(failures).toStrictEqual([{ title: 'Note not saved', reason: 'Numen is not responding' }])
     expect(page.editor.value?.prose.value).toBe('pepper')
     wrapper.unmount()
   })
@@ -212,9 +223,7 @@ describe('useNotePage', () => {
     page.toggle()
     await flushPromises()
 
-    expect(failures).toStrictEqual([
-      { title: 'Note not saved', reason: 'Numen is not responding' },
-    ])
+    expect(failures).toStrictEqual([{ title: 'Note not saved', reason: 'Numen is not responding' }])
     expect(page.isEditing.value).toBe(true)
     wrapper.unmount()
   })
@@ -224,9 +233,7 @@ describe('useNotePage', () => {
     page.open('Gone.md')
     await flushPromises()
 
-    expect(failures).toStrictEqual([
-      { title: 'Note not opened', reason: 'It is not in the vault' },
-    ])
+    expect(failures).toStrictEqual([{ title: 'Note not opened', reason: 'It is not in the vault' }])
     expect(getClosed()).toBe(1)
     wrapper.unmount()
   })

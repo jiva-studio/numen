@@ -2,7 +2,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
 import { ARABIC, LONG, RUSSIAN, UNBREAKABLE } from '@/shared/fixtures/prose'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import AlertToast from './AlertToast.vue'
 
 interface Knobs {
@@ -12,7 +11,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Alert toast',
+  title: 'Components/Phone/Feedback/Alert toast',
   component: AlertToast,
   args: { title: 'Seeds not sown', text: 'The bed is dry', onDismiss: fn() },
   render: (args) => ({
@@ -46,22 +45,10 @@ export const AToast: Story = {
   },
 }
 
-/** A title and a text far too long are cut, and the toast keeps its size. */
-export const FarTooLong: Story = { args: { title: LONG, text: LONG } }
+/** A title and a text far too long, in Cyrillic and in Arabic, are cut, and the toast keeps its size. */
+export const AwkwardText: Story = {
+  args: { title: `${RUSSIAN} ${UNBREAKABLE}`, text: `${ARABIC} ${LONG}` },
+}
 
 /** A title with no text keeps the size of the toast. */
 export const NoText: Story = { args: { text: '' } }
-
-/** Cyrillic and Arabic. */
-export const OtherScripts: Story = { args: { title: RUSSIAN, text: ARABIC } }
-
-/** A title with nothing to break at. */
-export const NothingToBreakAt: Story = { args: { title: UNBREAKABLE } }
-
-export const Dark: Story = {
-  globals: DARK,
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    await expect(getToast(canvasElement)).toBeVisible()
-  },
-}

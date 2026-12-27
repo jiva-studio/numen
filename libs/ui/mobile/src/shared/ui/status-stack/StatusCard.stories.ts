@@ -19,7 +19,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Status card',
+  title: 'Components/Phone/Feedback/Status card',
   component: StatusCard,
   argTypes: { tone: { control: 'inline-radio', options: ['alarm', 'caution'] } },
   args: { tone: 'alarm', isStatic: false, onOpen: fn(), onDismiss: fn() },

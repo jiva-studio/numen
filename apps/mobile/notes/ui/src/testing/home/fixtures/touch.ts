@@ -25,6 +25,8 @@ export const getScreenPosition = (canvasElement: HTMLElement, across: number, do
   getPointerPosition(within(canvasElement).getByTestId('phone'), across, down)
 
 const putFingerDown = async (note: Element) => {
+  // Vue leaves out an event sent in the millisecond the note was drawn.
+  await new Promise((resolve) => requestAnimationFrame(resolve))
   const touch = createTouch(getPointerPosition(note))
   await fireEvent.pointerDown(note, touch)
   await fireEvent.gotPointerCapture(note, touch)

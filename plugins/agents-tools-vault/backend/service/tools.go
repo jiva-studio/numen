@@ -51,7 +51,7 @@ func New(vaults func(domain.VaultID) Vault) *Tools {
 }
 
 // WithVaultList sets the installation's list of vaults, which vault_list reads and the
-// tools that add, rename, remove and open vaults change.
+// tools that add, rename and open vaults change.
 func (t *Tools) WithVaultList(list ports.VaultList) *Tools {
 	t.list = list
 	return t

@@ -62,6 +62,28 @@ func (a *Automatic) HandleEvent(ctx context.Context, event string) error {
 	return a.follower.Execute(ctx, vault)
 }
 
+// HandleRunEnd starts the scan at the path again when it changed during the run that ended. It works in
+// the goroutine of the run, so closing the runs waits for it.
+func (a *Automatic) HandleRunEnd(parent context.Context, vault domain.VaultID, path string) {
+	if !a.isOn.Load() || a.isClosed() {
+		return
+	}
+	ctx, cancel := a.withClosing(parent)
+	defer cancel()
+	if err := a.follower.ExecuteAfterRun(ctx, vault, path); err != nil && ctx.Err() == nil {
+		a.report("follow the file changes of "+string(vault), err)
+	}
+}
+
+func (a *Automatic) isClosed() bool {
+	select {
+	case <-a.closing:
+		return true
+	default:
+		return false
+	}
+}
+
 func (a *Automatic) withClosing(parent context.Context) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(parent)
 	go func() {

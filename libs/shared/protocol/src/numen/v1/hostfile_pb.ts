@@ -330,8 +330,9 @@ export type ListFileChangesResponse = Message<"numen.v1.ListFileChangesResponse"
 
   /**
    * is_reset is true when the feed cannot continue from since: since is empty,
-   * of another feed, or older than the removals the feed keeps. The reader
-   * reads the vault again from the start, and changes is empty.
+   * of another feed, or, when events has file.removed, older than the removals
+   * the feed keeps. The reader reads the vault again from the start, and changes
+   * is empty.
    *
    * @generated from field: bool is_reset = 4;
    */

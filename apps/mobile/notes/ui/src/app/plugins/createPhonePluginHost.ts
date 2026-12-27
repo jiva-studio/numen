@@ -70,7 +70,9 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
     },
     plugins: {
       ...NO_PLUGINS,
-      getSetting: (pluginId, key) => deps.settings.getSetting(pluginId, key) as JsonValue | undefined,
+      getEditorSettings: () => ({ softWrap: true, lineNumbers: false }),
+      getSetting: (pluginId, key) =>
+        deps.settings.getSetting(pluginId, key) as JsonValue | undefined,
       watchSetting: (pluginId, key, handler) => ({
         dispose: deps.settings.watchSetting(pluginId, key, (value) => {
           runInBackground(Promise.resolve(handler(value as JsonValue | undefined)), reportFailure)
@@ -94,7 +96,9 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
     styles: pluginHost.slotViews.styles,
     getSettingsViews: pluginHost.registered.getRegisteredSettingsViews,
     kinds,
-    loading: createPluginLoading((pluginId) => isPluginEnabledValue(settings.getSetting(pluginId, 'enabled'))),
+    loading: createPluginLoading((pluginId) =>
+      isPluginEnabledValue(settings.getSetting(pluginId, 'enabled')),
+    ),
     onError: deps.onError,
     /** Tells every plugin listening of a change of the vault. */
     emitVaultChange: (event: VaultChangeEvent): void => events.emitVaultChange(PHONE_TARGET, event),

@@ -162,6 +162,18 @@ func TestAChangedRecordingIsStartedAgain(t *testing.T) {
 	s.checkStartedPaths(t, "lectures/ohm.mp3", "lectures/ohm.mp3")
 }
 
+func TestARecordingChangedDuringItsRunIsStartedAgainAfterTheRun(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	s.update(t)
+
+	s.vault.WriteFile("lectures/ohm.mp3", "the second edition")
+	s.update(t)
+	s.runs.finish("lectures/ohm.mp3", false)
+	s.update(t)
+
+	s.checkStartedPaths(t, "lectures/ohm.mp3", "lectures/ohm.mp3")
+}
+
 func TestAMovedRecordingIsNotTranscribedAgain(t *testing.T) {
 	s := newScene(t, "lectures/ohm.mp3")
 	s.update(t)
@@ -283,4 +295,36 @@ func TestATranscriptionThatEndedWithoutTextIsNotStartedAgain(t *testing.T) {
 	s.update(t)
 
 	s.checkStartedPaths(t, "lectures/ohm.mp3", "interviews/board.wav")
+}
+
+func (s *scene) endRun(t *testing.T, path string) {
+	t.Helper()
+	s.runs.finish(path, false)
+	if err := s.follower.ExecuteAfterRun(t.Context(), "Lectures", path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestARecordingChangedDuringItsRunIsStartedOnceMoreWhenTheRunsFail(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	s.update(t)
+	s.vault.WriteFile("lectures/ohm.mp3", "the second edition")
+	s.update(t)
+
+	s.endRun(t, "lectures/ohm.mp3")
+	s.checkStartedPaths(t, "lectures/ohm.mp3", "lectures/ohm.mp3")
+	s.endRun(t, "lectures/ohm.mp3")
+	s.update(t)
+
+	s.checkStartedPaths(t, "lectures/ohm.mp3", "lectures/ohm.mp3")
+}
+
+func TestTheEndOfTheRunOfAnUnchangedRecordingStartsNothing(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	s.update(t)
+	s.vault.WriteFile("lectures/faraday.mp3", "the bytes of Faraday")
+
+	s.endRun(t, "lectures/ohm.mp3")
+
+	s.checkStartedPaths(t, "lectures/ohm.mp3")
 }

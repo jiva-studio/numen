@@ -53,10 +53,6 @@ func (s *stubVaultList) RenameVault(_ context.Context, id domain.VaultID, name s
 	return domain.Vault{ID: id, Name: name, Path: "/vaults/archive"}, s.err
 }
 
-func (s *stubVaultList) RemoveVault(_ context.Context, _ domain.VaultID) (string, error) {
-	return "/vaults/archive", s.err
-}
-
 func (s *stubVaultList) OpenVault(_ context.Context, _ domain.VaultID) error { return s.err }
 
 func TestVaultsWireHandlers(t *testing.T) {
@@ -94,14 +90,6 @@ func TestVaultsWireHandlers(t *testing.T) {
 	}
 	if _, err := vaultswire.RenameVault(t.Context(), uc, api.VaultRenameInput{Vault: ""}); err == nil {
 		t.Fatal("expected RenameVault error")
-	}
-
-	remOut, err := vaultswire.RemoveVault(t.Context(), uc, api.VaultRemoveInput{Vault: "Archive"})
-	if err != nil || remOut.Path != "/vaults/archive" {
-		t.Fatalf("RemoveVault = (%+v, %v)", remOut, err)
-	}
-	if _, err := vaultswire.RemoveVault(t.Context(), uc, api.VaultRemoveInput{Vault: "Main"}); err == nil {
-		t.Fatal("expected RemoveVault error for current vault")
 	}
 
 	openOut, err := vaultswire.OpenVault(t.Context(), uc, api.VaultOpenInput{Vault: "Archive"})

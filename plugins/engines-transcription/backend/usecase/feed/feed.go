@@ -75,8 +75,7 @@ type Follower struct {
 
 // vaultRecordings is what the follower knows of one vault. pending is the recordings whose
 // transcription has not ended, by the number the index keeps each under; started is the paths this
-// process started or found running. isLoaded is false until PendingFile was read, and again after an
-// update failed.
+// process started. isLoaded is false until PendingFile was read, and again after an update failed.
 type vaultRecordings struct {
 	mu       sync.Mutex
 	isLoaded bool
@@ -118,6 +117,21 @@ func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
 		return fmt.Errorf("follow the file changes: %w", err)
 	}
 	return u.startPendingRuns(ctx)
+}
+
+// ExecuteAfterRun executes when the recording at the path still waits for a transcription of its own after a run of it
+// ended: the recording changed during that run.
+func (f *Follower) ExecuteAfterRun(ctx context.Context, id domain.VaultID, path string) error {
+	if !f.getVault(id).isWaiting(path) {
+		return nil
+	}
+	return f.Execute(ctx, id)
+}
+
+func (v *vaultRecordings) isWaiting(path string) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return !v.started[path] && slices.Contains(slices.Collect(maps.Values(v.pending)), path)
 }
 
 func (v *vaultRecordings) load(ctx context.Context, vault Vault, from changes.Source) error {
@@ -236,8 +250,13 @@ func (u update) startRecording(ctx context.Context, path string) (bool, error) {
 		u.report("transcribe "+path, err)
 		return false, nil
 	}
-	if state == StateDone {
+	switch state {
+	case StateDone:
 		return true, nil
+	case StateRunning:
+		// The run may read the bytes from before the change.
+		return false, nil
+	case StateStarted:
 	}
 	u.recordings.started[path] = true
 	return false, nil

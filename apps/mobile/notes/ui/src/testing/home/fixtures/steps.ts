@@ -24,9 +24,23 @@ export const openNote = async (canvasElement: HTMLElement) => {
   )
   await waitFor(() =>
     expect(
-      canvas.getByRole('heading', { name: 'The Design of Everyday Things', level: 1 }),
+      within(getNoteText(canvasElement)).getByText('The Design of Everyday Things'),
     ).toBeVisible(),
   )
+}
+
+/** The text of the open note, which the plugin Notes draws in a shadow root. */
+export const getNoteText = (canvasElement: HTMLElement): HTMLElement => {
+  const pane = within(canvasElement).getByTestId('note-page').querySelector('[data-plugin-id]')
+  const text = pane?.shadowRoot?.querySelector<HTMLElement>('.cm-content')
+  if (!text) throw new Error('the note page draws no editor')
+  return text
+}
+
+/** Writes `text` at the end of the open note, as a keyboard does; user-event types nothing in a shadow root. */
+export const writeInNote = (canvasElement: HTMLElement, text: string): void => {
+  const lines = getNoteText(canvasElement).querySelectorAll('.cm-line')
+  lines.item(lines.length - 1).append(text)
 }
 
 /** Taps the notes named on the plex, one after another, lifts the finger off the last, and returns the plex. */

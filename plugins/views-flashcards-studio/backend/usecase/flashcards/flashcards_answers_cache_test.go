@@ -530,11 +530,11 @@ func TestReviewsBudgetDividesAcrossDecksAndColdCacheSkipsExtraStat(t *testing.T)
 		t.Fatal("expected error from getAssignmentFrom when GetForDeck fails")
 	}
 
-	// Cold cache miss in GetReviewCards does not call StatFile inside getCachedCards before parseDeck.
+	// Cold cache miss in ListReviewCards does not call StatFile inside getCachedCards before parseDeck.
 	counting := &statCountReaders{inner: s.env.Ports.Readers, target: "decks/A.md"}
 	coldList := flashcards.NewListReviewCards(counting, s.notes, cards.NewRead(counting, s.links))
-	if got := coldList.GetReviewCards(t.Context(), s.vault, []string{"decks/A.md"}); len(got) != 2 {
-		t.Fatalf("GetReviewCards = %d, want 2", len(got))
+	if got := listCards(t, s, coldList); len(got) != 4 {
+		t.Fatalf("ListReviewCards = %d, want 4", len(got))
 	}
 	if got := counting.statCalls.Load(); got != 1 {
 		t.Fatalf("StatFile calls on cold cache miss = %d, want 1", got)

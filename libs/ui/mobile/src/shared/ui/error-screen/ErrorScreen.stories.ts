@@ -3,7 +3,6 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { Unplug } from '@lucide/vue'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import { LONG, RUSSIAN, UNBREAKABLE } from '@/shared/fixtures/prose'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import ErrorScreen from './ErrorScreen.vue'
 
 interface Knobs {
@@ -15,7 +14,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Error screen',
+  title: 'Components/Phone/Feedback/Error screen',
   component: ErrorScreen,
   args: {
     title: 'Numen could not start',
@@ -56,25 +55,14 @@ export const Trying: Story = {
   },
 }
 
-/** A reason far too long wraps under the title. */
-export const FarTooLong: Story = { args: { text: `${LONG} ${LONG}` } }
-
-/** Cyrillic. */
-export const OtherScripts: Story = { args: { title: RUSSIAN } }
-
-/** A title with nothing to break at. */
-export const NothingToBreakAt: Story = { args: { title: UNBREAKABLE } }
-
-export const Dark: Story = {
-  globals: DARK,
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    await expect(within(canvasElement).getByRole('alert', { name: 'Numen could not start' })).toBeVisible()
-  },
+/** A title in Cyrillic with a word that has nothing to break at wraps, and so does a reason far too long. */
+export const AwkwardText: Story = {
+  args: { title: `${RUSSIAN} ${UNBREAKABLE}`, text: `${LONG} ${LONG}` },
 }
 
 /** Try again is passed on. */
 export const TriesAgain: Story = {
+  tags: ['behavior'],
   args: { onAct: fn() },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Try again' }))

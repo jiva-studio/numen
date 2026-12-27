@@ -10,6 +10,7 @@ import type { EditorState, Range } from '@codemirror/state'
 import { Decoration, type DecorationSet } from '@codemirror/view'
 import { isCode } from '../extensions/address'
 import { getWikilinks, type Wikilink } from '../extensions/wikilink'
+import { isSelected } from './selection'
 import { HIDDEN, mark } from './styles'
 
 /** The wikilinks written between `from` and `to` outside code, at their positions in the document. */
@@ -37,7 +38,7 @@ export const findDrawnWikilinks = (state: EditorState, from: number, to: number)
 
 /** Whether a selection touches the link, its brackets included. */
 export const isLinkSelected = (state: EditorState, link: Wikilink): boolean =>
-  state.selection.ranges.some((range) => range.from <= link.to && range.to >= link.at)
+  isSelected(state, link.at, link.to)
 
 /** What one wikilink is drawn with. */
 export const drawWikilink = (link: Wikilink, isShownAsWritten: boolean): Range<Decoration>[] => {

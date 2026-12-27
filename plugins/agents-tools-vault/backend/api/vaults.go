@@ -53,14 +53,6 @@ type VaultRenameOutput struct {
 	Path string `json:"path" jsonschema:"root directory of the vault"`
 }
 
-type VaultRemoveInput struct {
-	Vault string `json:"vault" jsonschema:"the vault's name, path or identifier, as vault_list returns them"`
-}
-
-type VaultRemoveOutput struct {
-	Path string `json:"path" jsonschema:"root directory of the vault, which is not deleted"`
-}
-
 type VaultOpenInput struct {
 	Vault string `json:"vault" jsonschema:"the vault's name, path or identifier, as vault_list returns them"`
 }

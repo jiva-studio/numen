@@ -28,6 +28,14 @@ import {
   createStoryPhone,
   type StoryTrouble,
 } from '@/testing/home'
+import {
+  editNote,
+  followNoteLink,
+  getScrollers,
+  readDrawnText,
+  readMarkdown,
+  startNoteEditor,
+} from '@/testing/noteEditor'
 import { createStoryUsage } from '@/testing/usage'
 import HomeScreen from './HomeScreen.vue'
 
@@ -41,6 +49,8 @@ const AT_ONCE: Timer = {
   stop: () => undefined,
 }
 const NO_KEYBOARD = { getInset: () => 0, watch: () => () => undefined }
+
+const plugins = await startNoteEditor()
 
 type Question = Parameters<Agent['ask']>[0]
 
@@ -73,6 +83,7 @@ async function mountHome(
       identity: phone.identity,
       watchVault: phone.watch,
       agent,
+      plugins,
       device: { timer, keyboard: NO_KEYBOARD, storage },
       ...props,
     },
@@ -162,17 +173,13 @@ describe('the home screen', () => {
       '[data-testid="note-list"] [data-testid="file-row"][data-path="Reading/The Design of Everyday Things.md"]',
     )
     expect(isCurrent(home, 'Page')).toBe(true)
-    expect(home.get('[data-testid="note-page"] h1').text()).toBe('The Design of Everyday Things')
+    expect(readDrawnText(home).split('\n')[0]).toBe('The Design of Everyday Things')
     expect(home.emitted('focus')).toEqual([
       ['Home.md'],
       ['Reading/The Design of Everyday Things.md'],
     ])
 
-    const link = home
-      .findAll('[data-testid="note-page"] button')
-      .find((one) => one.text() === 'Offline sync design')
-    await link?.trigger('click')
-    await flushPromises()
+    await followNoteLink(home, 'Offline sync design')
     expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe(
       'Projects/Offline sync design.md',
     )
@@ -192,18 +199,14 @@ describe('the home screen', () => {
       home,
       '[data-testid="note-list"] [data-testid="file-row"][data-path="Reading/The Design of Everyday Things.md"]',
     )
-    home.get('.note-page__prose').element.scrollTop = 300
+    for (const element of getScrollers(home)) element.scrollTop = 300
 
-    const link = home
-      .findAll('[data-testid="note-page"] button')
-      .find((one) => one.text() === 'Offline sync design')
-    await link?.trigger('click')
-    await flushPromises()
+    await followNoteLink(home, 'Offline sync design')
 
     expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe(
       'Projects/Offline sync design.md',
     )
-    expect(home.get('.note-page__prose').element.scrollTop).toBe(0)
+    expect(new Set(getScrollers(home).map((element) => element.scrollTop))).toEqual(new Set([0]))
   })
 
   it('transcribes a vault recording and shows the live text on its page', async () => {
@@ -289,9 +292,7 @@ describe('the home screen', () => {
     stream.send({ paths: ['Reading/The Design of Everyday Things.md'] })
     await flushPromises()
 
-    expect(home.get('[data-testid="note-page"]').text()).toContain(
-      'A door that needs a sign is a badly designed door.',
-    )
+    expect(readDrawnText(home)).toContain('A door that needs a sign is a badly designed door.')
   })
 
   it('lists the note it opened under Recent', async () => {
@@ -502,7 +503,7 @@ describe('the home screen', () => {
     const home = await mountHome()
     await home.setProps({ requested: { path: 'Recipes/Shakshuka.md' } })
     await flushPromises()
-    expect(home.get('[data-testid="note-page"] h1').text()).toBe('Shakshuka')
+    expect(readDrawnText(home).split('\n')[0]).toBe('Shakshuka')
   })
 
   it('opens the settings from the sheet of vaults as a page that closes itself', async () => {
@@ -1406,16 +1407,6 @@ describe('the open note the agent works on', () => {
   const getBody = (phone: ReturnType<typeof createStoryPhone>, path: string) =>
     phone.getEntries().find((entry) => entry.path === path)?.body
 
-  async function editNote(home: Home, text: string): Promise<void> {
-    await tap(home, '[data-testid="edit"]')
-    await home.get('[data-testid="editor"]').setValue(text)
-  }
-
-  function readPage(home: Home): string {
-    const field = home.find<HTMLTextAreaElement>('[data-testid="editor"]')
-    return field.exists() ? field.element.value : home.get('[data-testid="note-page"]').text()
-  }
-
   it('saves the edits before the request starts, and shows them with the change of the agent', async () => {
     const phone = createStoryPhone()
     const writing = createWritingAgent(phone)
@@ -1427,8 +1418,8 @@ describe('the open note the agent works on', () => {
 
     expect(writing.read).toEqual([EDITED])
     expect(getBody(phone, SHAKSHUKA)).toBe(`${EDITED}\n${ADDED}`)
-    expect(readPage(home)).toContain('Buy six eggs.')
-    expect(readPage(home)).toContain('a cast iron pan')
+    expect(readMarkdown(home)).toContain('Buy six eggs.')
+    expect(readMarkdown(home)).toContain('a cast iron pan')
   })
 
   it('saves the edits left under a chat before the next request of that chat starts', async () => {
@@ -1460,7 +1451,7 @@ describe('the open note the agent works on', () => {
     await sendText(home, 'Add a list of tools here')
 
     expect(asked).toEqual([])
-    expect(readPage(home)).toBe(EDITED)
+    expect(readMarkdown(home)).toBe(EDITED)
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(
       'Note not savedThe note changed since it was read',
     )
@@ -1500,7 +1491,7 @@ describe('the open note the agent works on', () => {
     expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe(
       'Recipes/Baked eggs.md',
     )
-    expect(readPage(home)).toBe(EDITED)
+    expect(readMarkdown(home)).toBe(EDITED)
     await tap(home, '[data-testid="edit"]')
 
     expect(getBody(phone, 'Recipes/Baked eggs.md')).toBe(EDITED)

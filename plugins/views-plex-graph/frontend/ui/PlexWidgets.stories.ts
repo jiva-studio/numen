@@ -49,7 +49,7 @@ interface Knobs {
 const getPathOf = (id: string) => `${id}.md`
 
 const meta = {
-  title: 'Plex/Widgets',
+  title: 'Plugins/Plex Graph/Widgets',
   component: Plex,
   parameters: { layout: 'fullscreen' },
   args: { hasWidgets: true },
@@ -109,6 +109,7 @@ export const WidgetsAboveAndBelow: Story = {
 
 /** The widgets of one slot appear in the order of the manifest. */
 export const WidgetsOfASlotFollowTheManifest: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-widget]')).toHaveLength(9))
 
@@ -123,6 +124,7 @@ export const WidgetsOfASlotFollowTheManifest: Story = {
 
 /** Every node is given the path of its own note by each widget. */
 export const EachWidgetIsGivenThePathOfItsNote: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-widget]')).toHaveLength(9))
 

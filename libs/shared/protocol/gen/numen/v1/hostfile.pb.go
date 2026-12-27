@@ -675,8 +675,9 @@ type ListFileChangesResponse struct {
 	// next is the cursor the next read starts from.
 	Next *FileChangeCursor `protobuf:"bytes,3,opt,name=next,proto3" json:"next,omitempty"`
 	// is_reset is true when the feed cannot continue from since: since is empty,
-	// of another feed, or older than the removals the feed keeps. The reader
-	// reads the vault again from the start, and changes is empty.
+	// of another feed, or, when events has file.removed, older than the removals
+	// the feed keeps. The reader reads the vault again from the start, and changes
+	// is empty.
 	IsReset       bool `protobuf:"varint,4,opt,name=is_reset,json=isReset,proto3" json:"is_reset,omitempty"`
 	HasMore       bool `protobuf:"varint,5,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
 	unknownFields protoimpl.UnknownFields

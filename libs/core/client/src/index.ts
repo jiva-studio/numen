@@ -138,6 +138,7 @@ export {
   type BackupClient,
   type IdentityClient,
   createIdentityClient,
+  parseRecoveryWords,
 } from './identity'
 export {
   type KeyFileClient,

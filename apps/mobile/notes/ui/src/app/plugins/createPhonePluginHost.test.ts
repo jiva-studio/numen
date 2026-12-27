@@ -42,6 +42,7 @@ const MANIFEST = {
 interface Seen {
   target?: string
   hasWorkspace?: boolean
+  editor?: ReturnType<PluginContext['settings']['getEditor']>
   hasRelations?: boolean
   graphs?: readonly NoteGraph[]
   changes: VaultChangeEvent[]
@@ -53,6 +54,7 @@ function createPlexModule(seen: Seen) {
     activate: async (plugin: PluginContext, host: HostServices) => {
       seen.target = plugin.identity.target
       seen.hasWorkspace = host.ui.workspace !== undefined
+      seen.editor = plugin.settings.getEditor()
       seen.hasRelations = host.vault.relations !== undefined
       seen.graphs = await host.vault.notes?.listRelatedNotes(['Cooking.md'])
       seen.thickness.push(plugin.settings.get('lineThickness'))
@@ -99,7 +101,9 @@ async function startPlex(
           {
             id: PLEX_PLUGIN,
             name: 'Plex',
-            settings: [{ key: 'lineThickness', type: 'range', title: 'Line thickness', valueJson: '3' }],
+            settings: [
+              { key: 'lineThickness', type: 'range', title: 'Line thickness', valueJson: '3' },
+            ],
           },
         ],
       }),
@@ -111,7 +115,9 @@ async function startPlex(
   const errors: unknown[] = []
   const seen: Seen = { changes: [], thickness: [] }
   const asked = { newNotes: 0 }
-  const settings = createPluginSettingValues(createPluginSettingsApi(createSettingsClients(transport)))
+  const settings = createPluginSettingValues(
+    createPluginSettingsApi(createSettingsClients(transport)),
+  )
   await settings.api.read()
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
@@ -147,6 +153,12 @@ describe('a plugin frontend on the phone', () => {
     expect(seen.hasRelations).toBe(true)
     expect(seen.graphs?.[0]?.focus.title).toBe('Cooking')
     expect(seen.graphs?.[0]?.related).toMatchObject([{ title: 'Bread', relation: 'child' }])
+  })
+
+  it('gets the setting that the text of a note wraps and has no line numbers', async () => {
+    const { seen } = await startPlex()
+
+    expect(seen.editor).toStrictEqual({ softWrap: true, lineNumbers: false })
   })
 
   it('registers the plex the phone draws', async () => {
@@ -214,7 +226,10 @@ describe('a plugin frontend on the phone', () => {
   it('ends the loading when the settings of the plugins cannot be read', async () => {
     const { phone, settings } = await startPlex()
 
-    await startShippedPlugins(phone, { ...settings.api, read: async () => asFailure('the core is gone') })
+    await startShippedPlugins(phone, {
+      ...settings.api,
+      read: async () => asFailure('the core is gone'),
+    })
 
     expect(phone.loading.isLoading.value).toBe(false)
   })
@@ -246,6 +261,16 @@ describe('a plugin frontend on the phone', () => {
       { ...MANIFEST, contributes: {} },
     )
 
+    expect(phone.loading.tabFailure.value).toBe('')
+  })
+
+  it('keeps the reason of the notes apart from the reason of the plex', async () => {
+    const { phone } = await startPlex(
+      () => ({ activate: () => Promise.reject(new Error('the editor is broken')) }),
+      { ...MANIFEST, contributes: { tabKinds: [{ kind: 'note', title: 'Note' }] } },
+    )
+
+    expect(phone.loading.noteFailure.value).toBe('the editor is broken')
     expect(phone.loading.tabFailure.value).toBe('')
   })
 

@@ -27,6 +27,8 @@ interface Knobs {
   onLight: (item: string) => void
   onDismiss: () => void
   onBack: () => void
+  onToggle: (item: string) => void
+  onCreate: (text: string) => void
 }
 
 /** What a plex can do with a name, and what a note can do with a place in it. */
@@ -163,7 +165,7 @@ const renderOverWindow = (args: Knobs) => ({
 })
 
 const meta = {
-  title: 'Application/Palette',
+  title: 'Components/Desktop/Palette',
   component: Palette,
   parameters: {
     layout: 'fullscreen',
@@ -190,6 +192,8 @@ const meta = {
     onLight: { table: { disable: true } },
     onDismiss: { table: { disable: true } },
     onBack: { table: { disable: true } },
+    onToggle: { table: { disable: true } },
+    onCreate: { table: { disable: true } },
   },
   args: {
     groups: ALL,
@@ -202,6 +206,8 @@ const meta = {
     onLight: fn(),
     onDismiss: fn(),
     onBack: fn(),
+    onToggle: fn(),
+    onCreate: fn(),
   },
   render: renderOverWindow,
 } satisfies Meta<Knobs>
@@ -237,6 +243,7 @@ export const Playground: Story = {}
  * the item's secondary action.
  */
 export const Choosing: Story = {
+  tags: ['behavior'],
   play: async ({ args }) => {
     await waitFor(() => expect(activeItem()).not.toBeNull())
 
@@ -254,6 +261,7 @@ export const Choosing: Story = {
  * same rule to the palette beneath it.
  */
 export const NothingBelowIt: Story = {
+  tags: ['behavior'],
   play: async () => {
     await waitFor(() => expect(document.activeElement).toBe(field()))
     await expect(palette()?.querySelector('[data-palette="panel"]')).toHaveAttribute(
@@ -280,6 +288,7 @@ export const NothingBelowIt: Story = {
  * the active item, such as a theme, reads it from this announcement alone.
  */
 export const Lit: Story = {
+  tags: ['behavior'],
   play: async ({ args }) => {
     await waitFor(() => expect(args.onLight).toHaveBeenCalledWith('entropy'))
 
@@ -296,6 +305,7 @@ export const Lit: Story = {
  * list. The caller acts on the active item without first navigating to it.
  */
 export const OpensOnAValue: Story = {
+  tags: ['behavior'],
   args: { opensOn: 'gibbs' },
   play: async ({ args }) => {
     await waitFor(() => expect(activeItem()).not.toBeNull())
@@ -310,6 +320,7 @@ export const OpensOnAValue: Story = {
  * item is where it opens.
  */
 export const OpensOnNothingThere: Story = {
+  tags: ['behavior'],
   args: { opensOn: 'nowhere' },
   play: async ({ args }) => {
     await waitFor(() => expect(activeItem()).not.toBeNull())
@@ -324,6 +335,7 @@ export const OpensOnNothingThere: Story = {
  * active item, so it is announced once.
  */
 export const LitAlone: Story = {
+  tags: ['behavior'],
   args: {
     groups: [{ id: 'names', title: 'Names', items: [createItem('entropy', 'Entropy', 'ent')] }],
   },
@@ -338,6 +350,7 @@ export const LitAlone: Story = {
 
 /** Every group returned nothing, so there is nowhere to stand. */
 export const LitNothing: Story = {
+  tags: ['behavior'],
   args: {
     groups: [{ id: 'names', title: 'Names', items: [], silence: 'Search failed' }],
   },
@@ -351,6 +364,7 @@ export const LitNothing: Story = {
 
 /** Many items, navigated to the end: every row crossed is announced, in order. */
 export const LitFarDown: Story = {
+  tags: ['behavior'],
   args: {
     groups: [
       {
@@ -378,6 +392,7 @@ export const LitFarDown: Story = {
  * when it opened, and the keyboard operates a separate list.
  */
 export const NotLit: Story = {
+  tags: ['behavior'],
   args: {
     groups: [
       {
@@ -418,6 +433,7 @@ export const NotLit: Story = {
  * in the list moves. What is lit is the item, not the number, and it stays put.
  */
 export const Filling: Story = {
+  tags: ['behavior'],
   render: (args) => ({
     components: { Palette },
     setup() {
@@ -461,6 +477,7 @@ export const Filling: Story = {
  * of one. A group that is still loading has no result yet and announces nothing.
  */
 export const NothingHeard: Story = {
+  tags: ['behavior'],
   render: (args) => ({
     components: { Palette },
     setup() {
@@ -685,8 +702,8 @@ export const FarTooMany: Story = {
   },
 }
 
-/** Scripts that are not Latin, one of which runs the other way. */
-export const NotLatin: Story = {
+/** Scripts that are not Latin, and characters of several code units with a match inside one. */
+export const AwkwardText: Story = {
   args: {
     groups: [
       {
@@ -698,16 +715,8 @@ export const NotLatin: Story = {
           createItem('ar', ARABIC, 'السطر'),
         ],
       },
-    ],
-  },
-}
-
-/** Characters that are several code units each, with a run landing inside one. */
-export const Graphemes: Story = {
-  args: {
-    groups: [
       {
-        id: 'names',
+        id: 'graphemes',
         title: 'Names',
         items: [
           { id: 'whole', title: GRAPHEMES, at: [{ start: 0, end: 1 }], actions: TRAVEL },
@@ -957,5 +966,112 @@ export const KeyHints: Story = {
       'Return',
       'Command Option Shift L',
     ])
+  },
+}
+
+interface Tree {
+  readonly id: string
+  readonly title: string
+  readonly state: 'set' | 'mixed' | 'unset'
+  readonly color: string
+}
+
+const TREES: readonly Tree[] = [
+  { id: 'birch', title: 'Birch', state: 'unset', color: 'rgb(200, 30, 40)' },
+  { id: 'cedar', title: 'Cedar', state: 'mixed', color: 'rgb(30, 160, 60)' },
+  { id: 'fir', title: 'Fir', state: 'set', color: 'rgb(40, 80, 220)' },
+]
+
+const renderMultiple = (args: Knobs) => ({
+  components: { Palette },
+  setup() {
+    const items = ref<readonly Tree[]>(TREES)
+    const toggle = (id: string) => {
+      items.value = items.value.map((one) =>
+        one.id === id ? { ...one, state: one.state === 'set' ? 'unset' : 'set' } : one,
+      )
+      args.onToggle(id)
+    }
+    const multi = () => ({
+      title: 'Trees',
+      placeholder: 'Tree',
+      items: items.value,
+      recent: [],
+      getCreateTitle: (text: string) => `Create ${text}`,
+      getCreateColor: () => 'rgb(120, 60, 200)',
+    })
+    return { args, multi, toggle }
+  },
+  template: `
+    <div class="numen" style="height:100vh;background:var(--numen-surface);color:var(--numen-ink)">
+      <Palette
+        is-open
+        :multi="multi()"
+        @toggle="toggle"
+        @create="args.onCreate"
+        @dismiss="args.onDismiss"
+      />
+    </div>
+  `,
+})
+
+const getRow = (name: string) => options().find((one) => getText(one) === name)
+
+const isPaintedWith = (row: HTMLElement | undefined, color: string): boolean =>
+  row?.querySelector('[data-palette="icon"]')?.outerHTML.includes(color) === true
+
+/** The icon of each row is a dot in the colour of its item, and a row that is on shows its mark at the end. */
+export const DotsAndMarks: Story = {
+  render: renderMultiple,
+  play: async () => {
+    await waitFor(() => expect(options()).toHaveLength(3))
+    await expect(options().map(getText)).toStrictEqual(['Cedar', 'Fir', 'Birch'])
+    await expect(isPaintedWith(getRow('Birch'), 'rgb(200, 30, 40)')).toBe(true)
+    await expect(isPaintedWith(getRow('Cedar'), 'rgb(30, 160, 60)')).toBe(true)
+    await expect(isPaintedWith(getRow('Fir'), 'rgb(40, 80, 220)')).toBe(true)
+    await expect(getRow('Fir')?.lastElementChild).toHaveAttribute('data-palette', 'check')
+    await expect(getRow('Cedar')?.lastElementChild).toHaveAttribute('data-state', 'mixed')
+    await expect(getRow('Birch')?.querySelector('[data-palette="check"]')).toBeNull()
+  },
+}
+
+/** With several items asked for, Enter toggles the highlighted row and the palette stays open; the mark follows. */
+export const TogglesWithEnter: Story = {
+  tags: ['behavior'],
+  render: renderMultiple,
+  play: async ({ args }) => {
+    await waitFor(() => expect(options()).toHaveLength(3))
+    await userEvent.click(field()!)
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    await expect(args.onToggle).toHaveBeenLastCalledWith('birch')
+    await waitFor(() =>
+      expect(getRow('Birch')?.lastElementChild).toHaveAttribute('data-palette', 'check'),
+    )
+    await expect(args.onDismiss).not.toHaveBeenCalled()
+  },
+}
+
+/** With several items asked for, typed text no item is named by makes a row with the colour the caller gives; Enter asks to create. */
+export const CreatesFromTypedText: Story = {
+  tags: ['behavior'],
+  render: renderMultiple,
+  play: async ({ args }) => {
+    await userEvent.type(field()!, 'Harbour')
+    await waitFor(() => expect(options().map(getText)).toStrictEqual(['Create Harbour']))
+    await expect(isPaintedWith(getRow('Create Harbour'), 'rgb(120, 60, 200)')).toBe(true)
+    await userEvent.keyboard('{Enter}')
+    await expect(args.onCreate).toHaveBeenCalledWith('Harbour')
+    await expect(args.onDismiss).not.toHaveBeenCalled()
+  },
+}
+
+/** With several items asked for, Escape asks to close the palette. */
+export const ClosesOnEscape: Story = {
+  tags: ['behavior'],
+  render: renderMultiple,
+  play: async ({ args }) => {
+    await userEvent.click(field()!)
+    await userEvent.keyboard('{Escape}')
+    await expect(args.onDismiss).toHaveBeenCalledTimes(1)
   },
 }

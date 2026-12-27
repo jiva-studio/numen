@@ -1,8 +1,8 @@
 name: Reports
 
+# The acceptance run with a video of each scenario and the report made from it, called by nightly.yml. A push to
+# main runs the scenarios in ci.yml.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       features:
@@ -79,7 +79,7 @@ jobs:
   live-sync:
     name: Live
     needs: [build]
-    if: ${{ github.event_name != 'push' && github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]' }}
+    if: ${{ github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]' }}
     uses: ./.github/workflows/desktop-live.yml
     permissions:
       contents: read
@@ -92,7 +92,7 @@ jobs:
   stand:
     name: Stand
     needs: [build]
-    if: ${{ github.event_name != 'push' && github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]' }}
+    if: ${{ github.repository == 'jiva-studio/numen' && github.actor != 'dependabot[bot]' }}
     uses: ./.github/workflows/stand.yml
     permissions:
       contents: read

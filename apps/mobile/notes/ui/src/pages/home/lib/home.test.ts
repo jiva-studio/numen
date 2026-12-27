@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VaultFile } from '@/entities/file'
 import { findItems, findPageChat, findRecent, getItemMeta } from './home'
-import { readProse } from './prose'
 
 const ITEMS: readonly VaultFile[] = [
   {
@@ -80,23 +79,6 @@ describe('the files of a vault', () => {
     expect(
       findRecent(ITEMS, ['Beds/Compost.md', 'Gone.md', 'LICENSE']).map((item) => item.path),
     ).toEqual(['Beds/Compost.md', 'LICENSE'])
-  })
-})
-
-describe('the prose of a note', () => {
-  it('reads a title, headings, items and links', () => {
-    const find = (title: string) => (title === 'Compost' ? 'Beds/Compost.md' : undefined)
-    expect(
-      readProse('# Garden\n\n## This year\n- [[Compost]] turned\nSee [[Nowhere]].', find),
-    ).toEqual([
-      { kind: 'title', segments: [{ text: 'Garden' }] },
-      { kind: 'heading', segments: [{ text: 'This year' }] },
-      {
-        kind: 'item',
-        segments: [{ text: 'Compost', path: 'Beds/Compost.md' }, { text: ' turned' }],
-      },
-      { kind: 'text', segments: [{ text: 'See ' }, { text: 'Nowhere' }, { text: '.' }] },
-    ])
   })
 })
 

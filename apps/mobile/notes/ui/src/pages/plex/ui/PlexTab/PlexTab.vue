@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The Plex tab: the main-pane kind the plugins registered, drawn on `path`, the note opened last, with the stylesheet
+ * The Plex tab: the kind `plex` a plugin registered, drawn on `path`, the note opened last, with the stylesheet
  * of its plugin; `shownPath` is the note the tab says it shows. While no kind is registered the page shows
  * that the plugins are loading or why there is no plex, and `pluginFailure` is emitted as `plugin-failed` once the plex is
  * drawn. Each change of the vault is emitted as `change`, which the app passes to the plugins.
@@ -22,10 +22,7 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const kind = computed(
-  () =>
-    props.kinds.find((one) => one.display?.placement?.pane === 'main') ?? props.kinds.at(0) ?? null,
-)
+const kind = computed(() => props.kinds.find((one) => one.kind === 'plex') ?? null)
 const shownFailure = computed(() => (kind.value ? props.pluginFailure : null))
 useVaultChanges(props.watch, (event) => emit('change', event))
 usePluginStyles(props.styles, () =>

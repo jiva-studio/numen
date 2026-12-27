@@ -77,7 +77,7 @@ const createState = (setup: Setup) => {
 }
 
 const meta = {
-  title: 'NumenSync/ShareInvitationDialog',
+  title: 'Plugins/Numen Sync/Share invitation dialog',
   component: ShareInvitationDialog,
   decorators: [decorateWithFrame],
   render: (args) => ({

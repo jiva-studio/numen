@@ -50,9 +50,6 @@ var linksOfSQL string
 //go:embed sql/named.sql
 var namedSQL string
 
-//go:embed sql/note_by_identifier.sql
-var noteByIdentifierSQL string
-
 //go:embed sql/notes_by_identifier_at.sql
 var notesByIdentifierAtSQL string
 

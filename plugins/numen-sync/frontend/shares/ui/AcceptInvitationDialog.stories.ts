@@ -60,7 +60,7 @@ const createView = (setup: Setup, step: Step) => {
 }
 
 const meta = {
-  title: 'NumenSync/AcceptInvitationDialog',
+  title: 'Plugins/Numen Sync/Accept invitation dialog',
   component: AcceptInvitationDialog,
   decorators: [decorateWithFrame],
   render: (args) => ({

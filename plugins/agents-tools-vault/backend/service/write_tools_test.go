@@ -17,7 +17,6 @@ func getWriteToolArguments() map[string]string {
 		"link_remove":  `{"from":"Rocks/Basalt.md","address":"Granite"}`,
 		"vault_add":    `{"path":"/vaults/meadow"}`,
 		"vault_rename": `{"vault":"garden-vault","name":"Herbs"}`,
-		"vault_remove": `{"vault":"garden-vault"}`,
 		"vault_open":   `{"vault":"garden-vault"}`,
 	}
 }

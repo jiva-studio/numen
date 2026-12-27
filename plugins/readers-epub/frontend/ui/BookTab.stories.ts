@@ -21,7 +21,7 @@ import type { Book, Books, TextRange } from '../types'
 type BookTabState = ReturnType<typeof useBookTab>
 
 const meta = {
-  title: 'Reading/Book tab',
+  title: 'Plugins/EPUB Book Reader/Book tab',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 
@@ -231,6 +231,7 @@ export const PassageAcrossTwoChaptersInTheNext: Story = {
 
 /** The place the tab saves after the window moves it is the passage it scrolled to, with its chapter. */
 export const PlaceSavedAfterTheFocusMoves: Story = {
+  tags: ['behavior'],
   render: openAt([ACROSS]),
   play: async () => {
     const { places } = getStoryTab()
@@ -263,6 +264,7 @@ const getOptionTexts = (scope: HTMLElement): (string | undefined)[] =>
 
 /** The toggle names the action it takes, the list is one searchable list, and Escape puts it away. */
 export const ContentsShownAndHiddenWithEscape: Story = {
+  tags: ['behavior'],
   render: openAt([]),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -286,6 +288,7 @@ export const ContentsShownAndHiddenWithEscape: Story = {
 
 /** Choosing a chapter in the contents opens that chapter and puts the contents away. */
 export const ChapterChosenInTheContents: Story = {
+  tags: ['behavior'],
   render: openAt([]),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -303,6 +306,7 @@ export const ChapterChosenInTheContents: Story = {
 
 /** Words typed narrow the chapters, and Enter opens the one the keyboard is on. */
 export const ChapterFoundByWordsTyped: Story = {
+  tags: ['behavior'],
   render: openAt([]),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)

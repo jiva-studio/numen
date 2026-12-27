@@ -12,7 +12,7 @@ import type { Conversation as ChatConversation } from '../thread'
 import AgentTab from './AgentTab.vue'
 
 const meta = {
-  title: 'Agent/History',
+  title: 'Plugins/Agent Chat/History',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 export default meta
@@ -197,6 +197,8 @@ async function openHistory(canvasElement: HTMLElement) {
   await expect(await canvas.findByText('Набросок статьи о волках')).toBeVisible()
   return canvas
 }
+
+/** The recent chats on the page of a new conversation. */
 export const List: Story = {
   render: () => createScreen(false),
   play: async ({ canvasElement }) => {
@@ -204,6 +206,8 @@ export const List: Story = {
     await expect(canvasElement.querySelectorAll('.agent-history__row').length).toBe(10)
   },
 }
+
+/** A search over the chats that finds a word in the title of one and in its messages. */
 export const Search: Story = {
   render: () => createScreen(false),
   play: async ({ canvasElement }) => {
@@ -213,6 +217,8 @@ export const Search: Story = {
     await expect((await canvas.findAllByText('волки')).length).toBe(2)
   },
 }
+
+/** A saved chat opened with its messages. */
 export const Conversation: Story = {
   render: () => createScreen(true),
   play: async ({ canvasElement }) => {
@@ -220,6 +226,7 @@ export const Conversation: Story = {
   },
 }
 
+/** A search that matches the title of one chat. */
 export const TitleSearch: Story = {
   render: () => createScreen(false),
   play: async ({ canvasElement }) => {
@@ -231,6 +238,7 @@ export const TitleSearch: Story = {
   },
 }
 
+/** The menu of a chat in the list. */
 export const ChatMenu: Story = {
   render: () => createScreen(false),
   play: async ({ canvasElement }) => {
@@ -241,6 +249,7 @@ export const ChatMenu: Story = {
   },
 }
 
+/** The menu of the page itself, which has no action of a chat. */
 export const BackgroundMenu: Story = {
   render: () => createScreen(false),
   play: async ({ canvasElement }) => {

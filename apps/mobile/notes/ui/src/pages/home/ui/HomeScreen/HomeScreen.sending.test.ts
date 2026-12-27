@@ -13,7 +13,7 @@ import { createAgentApi } from '@/features/agent-chat'
 import { createAgentClients } from '@/shared/api/clients'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createRunHistory } from '@/shared/testing/runHistory'
-import { agent, createStoryPhone } from '@/testing/home'
+import { NO_PLUGINS, agent, createStoryPhone } from '@/testing/home'
 import HomeScreen from './HomeScreen.vue'
 
 const NO_TIMER = { start: () => 0, stop: () => undefined }
@@ -61,6 +61,7 @@ async function openChat(archive: chathistorytest.MemoryArchive, chatAgent: Agent
       identity: phone.identity,
       watchVault: phone.watch,
       agent: { ...chatAgent, createChatHistory: () => archive },
+      plugins: NO_PLUGINS,
       device: { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage: createMemoryStorage() },
     },
     slots: { plex: '<p>the plex</p>' },

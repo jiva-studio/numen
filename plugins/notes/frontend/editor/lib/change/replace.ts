@@ -1,71 +1,64 @@
 /**
- * Document text replacement preserving selection line and column positions.
+ * Document text replacement that keeps the selection at the text it is in.
  */
 import {
+  type ChangeSet,
   EditorSelection,
   Transaction,
-  type ChangeSpec,
   type EditorState,
-  type Text,
+  type SelectionRange,
   type TransactionSpec,
 } from '@codemirror/state'
-import { isLeading, isTrailing } from './surrogate'
+import { findTextChanges } from './textChanges'
 
-/** Line and column position in document text. */
-interface Place {
-  readonly line: number
-  readonly column: number
+const isLineAddedAt = (state: EditorState, changes: ChangeSet, pos: number): boolean => {
+  if (pos === state.doc.length || state.doc.lineAt(pos).from !== pos) return false
+  const start = changes.mapPos(pos, -1)
+  const end = changes.mapPos(pos, 1)
+  return start < end && changes.apply(state.doc).sliceString(end - 1, end) === '\n'
 }
 
-const getLineColumn = (doc: Text, pos: number): Place => {
-  const line = doc.lineAt(pos)
-  return { line: line.number, column: pos - line.from }
-}
-
-const getOffset = (doc: Text, place: Place): number => {
-  const line = doc.line(Math.min(place.line, doc.lines))
-  return Math.min(line.from + place.column, line.to)
-}
-
-const buildChange = (was: Text, now: Text): ChangeSpec => {
-  const before = was.toString()
-  const after = now.toString()
-  const most = Math.min(before.length, after.length)
-
-  let head = 0
-  while (before.charCodeAt(head) === after.charCodeAt(head)) head += 1
-  // Surrogate pairs representing a single character are not split.
-  if (isLeading(before.charCodeAt(head - 1))) head -= 1
-
-  let tail = 0
-  while (
-    tail < most - head &&
-    before.charCodeAt(before.length - tail - 1) === after.charCodeAt(after.length - tail - 1)
-  ) {
-    tail += 1
+const mapRange = (
+  state: EditorState,
+  changes: ChangeSet,
+  range: SelectionRange,
+): SelectionRange => {
+  if (range.empty) {
+    const side = isLineAddedAt(state, changes, range.head) ? 1 : -1
+    return EditorSelection.cursor(changes.mapPos(range.head, side))
   }
-  if (isTrailing(before.charCodeAt(before.length - tail))) tail -= 1
-
-  return {
-    from: head,
-    to: before.length - tail,
-    insert: after.slice(head, after.length - tail),
-  }
+  const from = changes.mapPos(range.from, 1)
+  const to = Math.max(from, changes.mapPos(range.to, -1))
+  return range.anchor <= range.head
+    ? EditorSelection.range(from, to)
+    : EditorSelection.range(to, from)
 }
 
-/** Replaces editor text while preserving selection line and column positions. */
-export const replace = (state: EditorState, newText: string): TransactionSpec => {
-  const now = state.toText(newText)
-  const ranges = state.selection.ranges.map((range) =>
-    EditorSelection.range(
-      getOffset(now, getLineColumn(state.doc, range.anchor)),
-      getOffset(now, getLineColumn(state.doc, range.head)),
-    ),
+/** The changes that make the document `newText`, one for each place that differs. */
+export const createTextChange = (state: EditorState, newText: string): ChangeSet => {
+  const next = state.toText(newText).toString()
+  return state.changes(
+    findTextChanges(state.doc.toString(), next).map(({ start, end, text }) => ({
+      from: start,
+      to: end,
+      insert: state.toText(text),
+    })),
   )
-
-  return {
-    changes: buildChange(state.doc, now),
-    selection: EditorSelection.create(ranges, state.selection.mainIndex),
-    annotations: Transaction.addToHistory.of(false),
-  }
 }
+
+/** The transaction of changes made outside the editor: the selection keeps its text, and undo skips them. */
+export const createOutsideTransaction = (
+  state: EditorState,
+  changes: ChangeSet,
+): TransactionSpec => ({
+  changes,
+  selection: EditorSelection.create(
+    state.selection.ranges.map((range) => mapRange(state, changes, range)),
+    state.selection.mainIndex,
+  ),
+  annotations: Transaction.addToHistory.of(false),
+})
+
+/** Makes `newText` the document and keeps the selection at the text it is in. */
+export const replace = (state: EditorState, newText: string): TransactionSpec =>
+  createOutsideTransaction(state, createTextChange(state, newText))

@@ -81,7 +81,6 @@ type VaultList interface {
 	GetVaultList(ctx context.Context) ([]host.VaultEntry, error)
 	AddVault(ctx context.Context, root, name string) (domain.Vault, error)
 	RenameVault(ctx context.Context, id domain.VaultID, name string) (domain.Vault, error)
-	RemoveVault(ctx context.Context, id domain.VaultID) (folder string, err error)
 	OpenVault(ctx context.Context, id domain.VaultID) error
 }
 

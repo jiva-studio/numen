@@ -26,7 +26,7 @@ const OPTIONS: readonly AgentModelOption[] = [
 ]
 
 const meta = {
-  title: 'Chat/AgentModelSelector',
+  title: 'Plugins/Agent Chat/Model selector',
   component: AgentModelSelector,
   parameters: { layout: 'centered' },
   args: {
@@ -70,6 +70,7 @@ export const Opened: Story = {
 
 /** Words typed narrow the models, and Enter chooses the one the keyboard is on. */
 export const Searched: Story = {
+  tags: ['behavior'],
   play: async (context) => {
     await open(context)
     const body = within(document.body)

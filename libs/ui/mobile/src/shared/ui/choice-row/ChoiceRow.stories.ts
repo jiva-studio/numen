@@ -9,7 +9,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Choice row',
+  title: 'Components/Phone/Rows/Choice row',
   component: ChoiceRow,
   args: { onChoose: fn() },
   render: (args) => ({

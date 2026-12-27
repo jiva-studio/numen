@@ -6,7 +6,7 @@ Takes the screenshots the stories declare and checks that each has its files. Th
 node tools/shoot/shoot.mjs                         # every declared shot
 node tools/shoot/shoot.mjs --app docs              # the shots written into apps/docs/src/assets
 node tools/shoot/shoot.mjs --plugin views-tasks    # the shots written into plugins/views-tasks/screenshots
-node tools/shoot/shoot.mjs --story tasks-status-chip--active
+node tools/shoot/shoot.mjs --story screenshots-desktop-manual-flashcards-window--cards-due
 node tools/shoot/check.mjs                         # every declared shot has its files, every plugin picture its story
 ```
 
@@ -14,9 +14,12 @@ node tools/shoot/check.mjs                         # every declared shot has its
 
 ## Declaring a screenshot
 
-A story is a screenshot when it carries the tag `screenshot` and lists its shots in `parameters.screenshot`:
+A story is a screenshot when it carries the tag `screenshot` and lists its shots in `parameters.screenshot`. It is in a file `<Component>.shots.stories.ts` beside the component, whose title is under `Screenshots/Desktop/<Manual|Landing|Plugins|Video>` or `Screenshots/Phone/<Google Play|Video>`; a picture the manual and the landing page both show is under `Manual`. The check `ts/story-tree` of `tools/checks` fails a tagged story in another file.
 
 ```ts
+const meta: Meta = { title: 'Screenshots/Desktop/Plugins/Tasks' }
+export default meta
+
 export const Active: Story = {
   tags: ['screenshot'],
   parameters: {
@@ -31,7 +34,7 @@ export const Active: Story = {
 Each shot writes `<name>-light.webp` and `<name>-dark.webp` into one folder:
 
 - a story under `plugins/<folder>/` writes into `plugins/<folder>/screenshots/`;
-- `plugin: '<folder>'` writes into `plugins/<folder>/screenshots/`, for a plugin shown by a story outside it, such as `engines-ocr` by the window story `application-window--recognising`;
+- `plugin: '<folder>'` writes into `plugins/<folder>/screenshots/`, for a plugin shown by a story outside it, such as `engines-ocr` by the window story `screenshots-desktop-plugins-window-with-title-bar--recognising-in-the-window`;
 - `app: 'docs'` writes into `apps/docs/src/assets/`, `app: 'landing'` into `apps/landing/src/assets/`.
 
 A story outside `plugins/` names a plugin or an app in every shot.
@@ -69,7 +72,7 @@ export const InTheWindow: Story = {
 | `status-bar` | Below the panes, where the window has no bar of its own. |
 | `title-status` | In the status slot at the end of the title bar; a popover it opens is drawn over the window. |
 
-`notePath` names the note of `vault.ts` the note pane shows, Entropy when not given. `selected` chooses a row of the file tree by its path, the shown note when not given, `files: false` draws the window without it, and `title` names the vault in the title bar. The window shots of `@numen/workbench` draw the same title bar with `hasBars` of `Window.stories.ts`.
+`notePath` names the note of `vault.ts` the note pane shows, Entropy when not given. `selected` chooses a row of the file tree by its path, the shown note when not given, `files: false` draws the window without it, and `title` names the vault in the title bar. The window shots of `@numen/workbench` draw the same title bar with `hasBars` of `screens/fixtures/window.ts`.
 
 ## Taking them
 

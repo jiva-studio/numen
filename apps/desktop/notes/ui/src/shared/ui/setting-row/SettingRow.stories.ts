@@ -50,7 +50,7 @@ const rows = (width: string) => () => ({
 })
 
 const meta: Meta<typeof SettingRow> = {
-  title: 'Window/Setting row',
+  title: 'Components/Desktop/Settings/Setting row',
   component: SettingRow,
   parameters: { layout: 'fullscreen' },
   render: rows('56rem'),
@@ -73,6 +73,7 @@ export const ControlsAreDescribedByTheDescription: Story = {
 }
 
 export const ControlsAreLabelledByTheTitle: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(canvas.getAllByRole('switch')[0]).toHaveAccessibleName('Nest headings under notes')
@@ -88,6 +89,7 @@ const HOOKS_DETAILS =
  * opens the full text. Enter opens it, Escape closes it and gives the focus back to the button.
  */
 export const DetailsOpenFromTheInfoButton: Story = {
+  tags: ['behavior'],
   render: () => ({
     components: { SettingRow, Switch },
     setup: () => ({ details: HOOKS_DETAILS }),

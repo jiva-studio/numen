@@ -1,7 +1,6 @@
 /** An avatar holding an initial: each of the eight hues, both sizes, and the outlined one. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, within } from 'storybook/test'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import InitialAvatar from './InitialAvatar.vue'
 import type { AvatarSize, Hue } from './InitialAvatar.types'
 
@@ -15,7 +14,7 @@ interface Knobs {
 const HUES: readonly Hue[] = [1, 2, 3, 4, 5, 6, 7, 8]
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Initial avatar',
+  title: 'Components/Phone/Rows/Initial avatar',
   component: InitialAvatar,
   argTypes: {
     hue: { control: 'select', options: HUES },
@@ -45,16 +44,14 @@ export const Outlined: Story = { args: { isOutlined: true, initial: 'R' } }
 /** A letter of another script. */
 export const OtherScripts: Story = { args: { initial: 'Ж' } }
 
-/** Every hue side by side, in the dark. */
-export const EveryHueInTheDark: Story = {
-  globals: DARK,
+/** Every hue side by side. */
+export const EveryHue: Story = {
   render: () => ({
     components: { InitialAvatar },
     setup: () => ({ hues: HUES }),
     template: `<div style="display: flex; gap: 0.5rem; padding: 2rem"><InitialAvatar v-for="hue in hues" :key="hue" :initial="String(hue)" :hue="hue" /></div>`,
   }),
   play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
     await expect(within(canvasElement).getByText('8')).toBeVisible()
   },
 }

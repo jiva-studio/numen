@@ -18,7 +18,7 @@ const TIMED = [FIRST, '', SECOND].join('\n')
 const TIMED_TIMES = ['0:01', '', '0:41']
 
 const meta: Meta = {
-  title: 'Recording/Transcript',
+  title: 'Plugins/Media Viewer & Recorder/Transcript',
   parameters: { layout: 'fullscreen' },
 }
 

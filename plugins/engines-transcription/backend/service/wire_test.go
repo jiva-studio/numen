@@ -92,11 +92,12 @@ func newWire(t *testing.T) *wire {
 	}
 	vaults := func(id domain.VaultID) hostclient.VaultReader { return vault.With(id) }
 	w.transcriber = transcribe.NewTranscriber(transcribe.Host{Runs: newRunSet(),
-		Files:     hostclient.NewFiles(vaults),
-		GetFolder: func(id domain.VaultID) transcribe.Folder { return store.With(id) },
-		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		Queue:     w.queue,
-		Format:    transcriptjson.Codec{},
+		Files:        hostclient.NewFiles(vaults),
+		GetFolder:    func(id domain.VaultID) transcribe.Folder { return store.With(id) },
+		GetTexts:     func(id domain.VaultID) host.TextVersions { return texts.With(id) },
+		Queue:        w.queue,
+		Format:       transcriptjson.Codec{},
+		NotifyRunEnd: func(ctx context.Context, vault domain.VaultID, path string) { w.auto.HandleRunEnd(ctx, vault, path) },
 	},
 		func(context.Context) (ports.Recognizer, error) { return w.recognizer, nil },
 		func(string, error) {},
@@ -136,6 +137,25 @@ func (w *wire) waitUntilNoTask(t *testing.T) {
 		select {
 		case <-deadline:
 			t.Fatalf("the tasks %+v did not end within %v", w.queue.ListTasks(), workDeadline)
+		case <-time.After(time.Millisecond):
+		}
+	}
+}
+
+func (w *wire) waitUntilTranscribed(t *testing.T) {
+	t.Helper()
+	deadline := time.After(workDeadline)
+	for {
+		listing, err := w.texts.ListVersions(t.Context(), lecture)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if listing.Live != "" {
+			return
+		}
+		select {
+		case <-deadline:
+			t.Fatalf("the recording has no transcript of its bytes within %v; versions %+v", workDeadline, listing.Versions)
 		case <-time.After(time.Millisecond):
 		}
 	}

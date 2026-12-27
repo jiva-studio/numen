@@ -162,10 +162,8 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	pages, installation := displayed.pages, displayed.opened
 	installation.Report(applied.Notices)
 
-	shutdownSeq := shutdown.NewSequence(
-		shutdown.Report(installation.Close, reportShutdown(os.Stderr, cfg, services.Resources, "", "Numen could not close the vault")),
-		pluginsStop.Run,
-		stop,
+	shutdownSeq := newShutdownSequence(
+		stop, pluginsStop, installation, reportShutdown(os.Stderr, cfg, services.Resources, "", "Numen could not close the vault"),
 	)
 
 	defer func() {
@@ -197,6 +195,13 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	connectWindow(ctx, app, window, installation, frame, windowHooks{tracker: tracker})
 
 	return app.Run()
+}
+
+func newShutdownSequence(
+	stop func(), plugins *shutdown.Sequence, installation *editor.Installation, reportClose func(error),
+) *shutdown.Sequence {
+	// The plugins take the events still queued for them as they stop, and read the index to handle them.
+	return shutdown.NewSequence(stop, plugins.Run, shutdown.Report(installation.Close, reportClose))
 }
 
 type shownInstallation struct {

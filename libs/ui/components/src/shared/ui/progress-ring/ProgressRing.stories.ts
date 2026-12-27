@@ -6,7 +6,7 @@ import { expect, within } from 'storybook/test'
 import ProgressRing from './ProgressRing.vue'
 
 const meta = {
-  title: 'ProgressRing',
+  title: 'Components/Common/Feedback/Progress ring',
   component: ProgressRing,
   parameters: {
     docs: {

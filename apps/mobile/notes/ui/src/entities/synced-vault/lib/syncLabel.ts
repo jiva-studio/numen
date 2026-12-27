@@ -4,6 +4,9 @@ import type { PhoneVault, SyncStatus } from './syncedVault'
 /** The key of the warning that says sync stopped. */
 const NOT_SYNCING_KEY = 'not-syncing'
 
+/** The key of the warning that says changes wait for a new key. */
+const UPDATING_KEY_KEY = 'updating-key'
+
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 function getSyncedLabel(vault: PhoneVault | undefined, isTimed: boolean): string {
@@ -24,5 +27,6 @@ function getVaultLabel(vault: PhoneVault | undefined, isTimed: boolean): string 
 export function getSyncLabel(status: SyncStatus, vault = status.vault, isTimed = false): string {
   if (status.items.includes(NOT_SYNCING_KEY)) return WORDS.notSyncing
   if (!status.isReachable) return WORDS.connecting
+  if (status.items.includes(UPDATING_KEY_KEY)) return WORDS.updatingKey
   return getVaultLabel(vault, isTimed)
 }

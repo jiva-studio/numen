@@ -17,9 +17,9 @@ func (s *toolFixture) newAutomatic(t *testing.T) *feed.Automatic {
 	follower := newFollower(s.launcher, func(id domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: s.vault.With(id), Store: s.vault.Store().With(id), Pending: pendingjson.Codec{}, Records: progressjson.Codec{}}
 	}, nil)
-	auto := feed.NewAutomatic(follower, s.launcher.GetShownVaultID, func(what string, err error) { t.Errorf("%s: %v", what, err) })
-	t.Cleanup(auto.Close)
-	return auto
+	s.auto = feed.NewAutomatic(follower, s.launcher.GetShownVaultID, func(what string, err error) { t.Errorf("%s: %v", what, err) })
+	t.Cleanup(s.auto.Close)
+	return s.auto
 }
 
 func (s *toolFixture) deliver(t *testing.T, auto *feed.Automatic, event string) {
@@ -85,4 +85,34 @@ func TestTheUpdateWithARecognitionSkipsTheScan(t *testing.T) {
 	s.deliver(t, auto, "onFilesChanged:Physics")
 
 	s.checkNoRun(t)
+}
+
+func TestAScanChangedDuringItsRunIsRecognizedAgainWhenTheRunEnds(t *testing.T) {
+	s := newToolFixture(t)
+	auto := s.newAutomatic(t)
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	s.deliver(t, auto, "onFilesChanged:Physics")
+	s.waitUntilStarted(t)
+
+	raw, _, err := s.vault.Read(t.Context(), scanPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edition := slices.Concat(raw, []byte("\n% the second edition\n"))
+	s.vault.WriteFile(scanPath, string(edition))
+	s.texts.WriteFile(scanPath, edition)
+	s.deliver(t, auto, "onFilesChanged:Physics")
+	close(s.recognizer.release)
+
+	taskID := recognition.GetTaskID("Physics", scanPath)
+	s.waitUntilFinished(t, taskID)
+	delete(s.ended, taskID)
+	s.waitUntilFinished(t, taskID)
+	listing, err := s.texts.ListVersions(t.Context(), scanPath)
+	if err != nil || listing.Live == "" {
+		t.Errorf("the scan lists %+v (%v), want the recognition of its bytes live", listing, err)
+	}
+	if count := s.openCount.Load(); count != 2 {
+		t.Errorf("the recognizer was opened %d times, want once for each edition", count)
+	}
 }

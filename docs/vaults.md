@@ -103,19 +103,18 @@ The index file does not shrink. The space is reused and the file is the size it 
 
 ## What an agent may do
 
-Five tools:
+Four tools:
 
 | Tool           | What it does                                                                                                                                                                                                                                                                                                                                                |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `vault_list`   | every vault this installation holds, and which one the person is looking at. A vault whose folder is gone is marked and stays on the list.                                                                                                                                                                                                                  |
 | `vault_add`    | put a folder on the list. With no path, this machine's own folder picker is shown to the person and what they choose is added; a person who closes it has chosen nothing, and the response says so. With a path, the folder at that path becomes a vault. Nothing already in the folder is moved or rewritten, and the vault's identity is written into it. |
 | `vault_rename` | rename a vault.                                                                                                                                                                                                                                                                                                                                             |
-| `vault_remove` | remove a vault from the list and the index.                                                                                                                                                                                                                                                                                                                 |
 | `vault_open`   | switch the window to another vault, and return when the window shows it. The agent's session loses access to the vault it was serving. If the window has unsaved changes, the vault is not switched, the window prompts the user, and the call returns an error; the agent calls it again after the user responds.                                          |
 
 Every other tool operates on the vault `vault_list` marks with `isCurrent`, and no other.
 
-**There is no tool that erases a vault from disk.** Deleting a person's folder is done only in the window, by the person.
+**There is no tool that removes a vault from the list or erases it from disk.** The person does both in the application.
 
 `vault_add` with a path followed by `vault_open` lets an agent choose the folder it then works in.
 

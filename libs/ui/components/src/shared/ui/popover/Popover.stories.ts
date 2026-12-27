@@ -7,7 +7,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import Popover from './Popover.vue'
 
 const meta = {
-  title: 'Controls/Popover',
+  title: 'Components/Common/Overlays/Popover',
   component: Popover,
   parameters: { layout: 'fullscreen' },
   args: { title: 'Running plugins', label: '3 plugins run', tone: 'neutral' },
@@ -46,6 +46,7 @@ export const Opens: Story = {
 
 /** Escape closes the panel wherever the focus is. */
 export const ClosesOnEscape: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: '3 plugins run' }))
     await waitFor(() => expect(within(canvasElement).getByRole('dialog')).toBeVisible())
@@ -56,6 +57,7 @@ export const ClosesOnEscape: Story = {
 
 /** A press elsewhere in the window closes it. */
 export const ClosesOnOutsidePress: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: '3 plugins run' }))
     await waitFor(() => expect(within(canvasElement).getByRole('dialog')).toBeVisible())
@@ -66,6 +68,7 @@ export const ClosesOnOutsidePress: Story = {
 
 /** Its content closes it through the function it is given. */
 export const ClosesFromInside: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: '3 plugins run' }))
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Close' }))
@@ -75,6 +78,7 @@ export const ClosesFromInside: Story = {
 
 /** The chip says when its panel opens and when it closes. */
 export const SaysOpenAndClose: Story = {
+  tags: ['behavior'],
   args: { onOpen: fn(), onClose: fn() },
   play: async ({ args, canvasElement }) => {
     const chip = within(canvasElement).getByRole('button', { name: '3 plugins run' })
@@ -87,6 +91,7 @@ export const SaysOpenAndClose: Story = {
 
 /** The tooltip of the chip shows its name while the panel is closed. */
 export const NamesItself: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await userEvent.hover(within(canvasElement).getByRole('button', { name: '3 plugins run' }))
     await waitFor(() =>

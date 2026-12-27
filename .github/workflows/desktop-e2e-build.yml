@@ -126,13 +126,8 @@ jobs:
           go-version-file: apps/desktop/go.mod
           cache: false
 
-      - id: go-mod-cache
-        if: steps.need.outputs.build == 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/go/pkg/mod
-          key: go-mod-e2e-${{ hashFiles('go.work.sum', 'apps/desktop/go.sum', 'libs/**/go.sum', 'plugins/*/go.sum') }}
-          restore-keys: go-mod-e2e-
+      - if: steps.need.outputs.build == 'true'
+        uses: ./.github/actions/restore-go-modules
 
       # What the newest build left behind: the binaries and plugin backends compile what changed.
       # The prefix restores the newest build when the Go version or a go.sum differs.
@@ -168,12 +163,6 @@ jobs:
           go build -C tools/syncaccount -o bin/syncaccount .
 
       # A pull request's cache is visible only to that pull request; main's to all.
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: steps.need.outputs.build == 'true' && github.ref == 'refs/heads/main' && steps.go-mod-cache.outputs.cache-hit != 'true'
-        with:
-          path: ~/go/pkg/mod
-          key: go-mod-e2e-${{ hashFiles('go.work.sum', 'apps/desktop/go.sum', 'libs/**/go.sum', 'plugins/*/go.sum') }}
-
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.need.outputs.build == 'true' && github.ref == 'refs/heads/main' && steps.go-build-cache.outputs.cache-hit != 'true'
         with:

@@ -5,7 +5,7 @@ import { expect, within } from 'storybook/test'
 import CodeHeading from './CodeHeading.vue'
 
 const meta = {
-  title: 'Phone/Code heading',
+  title: 'Components/Phone/Pages/Code heading',
   component: CodeHeading,
   args: { icon: Sprout, title: 'Seed code', code: '3A1F 77C2 09BE 4D10\nE5A8 21F3 6C0D 9B47' },
 } satisfies Meta<typeof CodeHeading>

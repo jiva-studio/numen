@@ -195,7 +195,7 @@ const render =
   })
 
 const meta: Meta<typeof ConnectionRows> = {
-  title: 'Window/Connection rows',
+  title: 'Screens/Desktop/Connections/Connection rows',
   component: ConnectionRows,
   parameters: { layout: 'fullscreen' },
   render: render({ rows: SEVERAL }),
@@ -263,6 +263,7 @@ export const NoConnectionToChoose: Story = {
 
 /** With no connection the page offers a way to the Connections page. */
 export const EmptyPageLinksToConnections: Story = {
+  tags: ['behavior'],
   render: render({ rows: [], connections: [] }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -307,6 +308,7 @@ export const RowOfAnUnusableConnection: Story = {
 
 /** Adding a row and choosing a connection writes nothing until the model is chosen, and the model control asks for it. */
 export const ChoosingAConnectionAsksForTheModel: Story = {
+  tags: ['behavior'],
   render: render({ rows: [] }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -334,6 +336,7 @@ export const ChoosingAConnectionAsksForTheModel: Story = {
 
 /** The last entry of the connection list adds a connection; the saved one is chosen, the models open, and the row is written once a model is chosen. */
 export const NewConnectionEntryChoosesTheModelNext: Story = {
+  tags: ['behavior'],
   render: render({ rows: [row(WORK.id, 'google/gemini-2.5-flash')] }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -364,6 +367,7 @@ export const NewConnectionEntryChoosesTheModelNext: Story = {
 
 /** The model field is a combobox: it names its list and its active option, the arrows move, Enter chooses. */
 export const ModelComboboxFollowsTheKeyboard: Story = {
+  tags: ['behavior'],
   render: render({ rows: [row(WORK.id, 'google/gemini-2.5-flash')] }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -395,6 +399,7 @@ export const ModelComboboxFollowsTheKeyboard: Story = {
 
 /** A model the service does not list is accepted when typed. */
 export const ModelNameCanBeTyped: Story = {
+  tags: ['behavior'],
   render: render({ rows: [row(WORK.id, 'google/gemini-2.5-flash')] }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -415,6 +420,7 @@ export const ModelNameCanBeTyped: Story = {
 
 /** The keyboard moves a row: Space picks it up, the arrows move it, Space drops it. */
 export const RowMovedByTheKeyboard: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await waitFor(() => expect(readModels(canvasElement)[0]).toContain('Gemini'))
@@ -440,6 +446,7 @@ export const RowMovedByTheKeyboard: Story = {
 
 /** Escape puts a picked-up row back and writes nothing. */
 export const MoveCancelledByEscape: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const [first] = canvas.getAllByRole('button', { name: /^Move row/ })
@@ -456,6 +463,7 @@ export const MoveCancelledByEscape: Story = {
 
 /** Dragging the grip of a row down past the end of the list moves it to the end. */
 export const RowMovedByDragging: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await waitFor(() => expect(readModels(canvasElement)[0]).toContain('Gemini'))
@@ -480,6 +488,7 @@ export const RowMovedByDragging: Story = {
 
 /** Removing a row writes the others. */
 export const RowRemoved: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: 'Remove row 2' }))

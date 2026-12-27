@@ -224,7 +224,7 @@ func TestLauncherCreateValidationAndStates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	launcher := recognition.NewLauncher(rec, pluginID)
+	launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
 	defer launcher.Close()
 
 	if _, err := launcher.Create(t.Context(), "", "books/scan.pdf"); err == nil {
@@ -297,7 +297,7 @@ func TestLauncherCreateWithLiveVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	launcher := recognition.NewLauncher(rec, pluginID)
+	launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
 	defer launcher.Close()
 
 	out, err := launcher.CreateInBackground(t.Context(), "Physics", "books/scan.pdf")
@@ -322,7 +322,7 @@ func TestLauncherErrorPathsAndStartFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		launcher := recognition.NewLauncher(rec, pluginID)
+		launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
 		defer launcher.Close()
 
 		if _, err := launcher.Create(t.Context(), "Physics", "books/scan.pdf"); !errors.Is(err, statBoom) {
@@ -347,7 +347,7 @@ func TestLauncherErrorPathsAndStartFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		launcher := recognition.NewLauncher(rec, pluginID)
+		launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
 		defer launcher.Close()
 
 		if _, err := launcher.Create(t.Context(), "Physics", "books/scan.pdf"); !errors.Is(err, listBoom) {
@@ -369,7 +369,7 @@ func TestLauncherErrorPathsAndStartFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		launcher := recognition.NewLauncher(rec, pluginID)
+		launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
 		defer launcher.Close()
 
 		if err := launcher.StartFile(t.Context(), "books/scan.pdf"); !errors.Is(err, vaultBoom) {
@@ -389,7 +389,7 @@ func TestLauncherErrorPathsAndStartFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		launcher := recognition.NewLauncher(rec, pluginID)
+		launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
 
 		if err := launcher.StartFile(t.Context(), "books/scan.pdf"); err != nil {
 			t.Fatalf("StartFile = %v, want nil", err)
@@ -415,7 +415,7 @@ func TestLauncherErrorPathsAndStartFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		launcher := recognition.NewLauncher(rec, pluginID)
+		launcher := recognition.NewLauncher(rec, pluginID, ignoreRunEnd)
 		defer launcher.Close()
 
 		if err := launcher.StartFile(t.Context(), "books/scan.pdf"); err != nil {
@@ -427,3 +427,5 @@ func TestLauncherErrorPathsAndStartFile(t *testing.T) {
 		launcher.Close()
 	})
 }
+
+func ignoreRunEnd(context.Context, domain.VaultID, string) {}

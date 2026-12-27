@@ -8,7 +8,7 @@ import { STORY_BOXES } from '../../../fixtures/frame'
 import ToolCall from './ToolCall.vue'
 
 const meta = {
-  title: 'Agent/Tool call',
+  title: 'Plugins/Agent Chat/Tool call',
   component: ToolCall,
   parameters: {
     layout: 'centered',
@@ -28,6 +28,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+/** A finished call that names only its tool. */
 export const Playground: Story = {}
 
 /** Running: the dots indicate the result has not returned yet. */
@@ -47,10 +48,10 @@ export const InAThread: Story = {
     setup: () => ({ STORY_BOXES }),
     template: `
       <div :class="STORY_BOXES.toolCalls">
-        <ToolCall tool="note_search" about="entropy" />
-        <ToolCall tool="note_read" about="Entropy" />
-        <ToolCall tool="link_add" about="Entropy → Thermodynamics" />
-        <ToolCall tool="note_rewrite" about="Simple pendulum" is-working />
+        <ToolCall tool="note_search" subject="entropy" />
+        <ToolCall tool="note_read" subject="Entropy" />
+        <ToolCall tool="link_add" subject="Entropy → Thermodynamics" />
+        <ToolCall tool="note_rewrite" subject="Simple pendulum" is-working />
       </div>
     `,
   }),

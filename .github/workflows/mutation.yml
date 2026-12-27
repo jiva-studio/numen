@@ -99,15 +99,17 @@ jobs:
         run: |
           mkdir -p "$HOME/.cache/golangci-lint"
           echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
-          echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
 
-      # The build cache the module's own CI saves, read and never written.
+      - uses: ./.github/actions/restore-go-modules
+        if: matrix.kind == 'go'
+
+      # The build cache the module's own CI saves, read and never written. A cache is found only by the
+      # path list it was saved with, so this is the list of save-go-cache.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: matrix.kind == 'go'
         with:
           path: |
             ${{ steps.go-cache-path.outputs.build }}
-            ${{ steps.go-cache-path.outputs.modules }}
             ~/.cache/golangci-lint
           key: ${{ matrix.target == 'libs-core-kernel' && 'go-core-test-race-Linux-' || matrix.target == 'apps-desktop' && 'go-desktop-test-Linux-' || matrix.target == 'apps-mobile-notes' && 'go-mobile-test-Linux-' || 'go-plugins-test-Linux-' }}${{ github.sha }}
           restore-keys: ${{ matrix.target == 'libs-core-kernel' && 'go-core-test-race-Linux-' || matrix.target == 'apps-desktop' && 'go-desktop-test-Linux-' || matrix.target == 'apps-mobile-notes' && 'go-mobile-test-Linux-' || 'go-plugins-test-Linux-' }}
