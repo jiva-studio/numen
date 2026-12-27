@@ -137,6 +137,141 @@ func (h *Handler) Both() { _, _ = h.open(context.Background(), ""); _ = h.close(
 	}
 }
 
+// A call in a function literal runs when its caller decides, a recursion ends, and what is no Execute method of a
+// use case package counts for nothing: an Execute of the domain, another method of a use case, a callback that has
+// the signature of an Execute without parameters and results.
+func TestDrivingCallRule_FollowsTheCallsThatRunWithTheFunction(t *testing.T) {
+	dir := load.WriteTreeFixture(t, map[string]string{
+		"domain/thing/thing.go": "package thing\n\ntype Thing struct{}\n\nfunc (Thing) Execute(int) error { return nil }\n",
+		"usecase/alpha/alpha.go": `package alpha
+
+type Runner interface{ Execute(string) string }
+
+type Service struct{}
+
+func New() *Service { return &Service{} }
+
+func (*Service) Execute(int) error { return nil }
+
+func (*Service) ExecuteOnly(bool) {}
+
+func (*Service) ExecuteResult() bool { return true }
+
+func (*Service) ExecuteNothing() {}
+
+func (*Service) Other(int) error { return nil }
+
+var Default = 1
+`,
+		"usecase/beta/beta.go": `package beta
+
+type Service struct{}
+
+func New() *Service { return &Service{} }
+
+func (*Service) Execute(string) error { return nil }
+`,
+		"internal/adapter/bus/bus.go": `package bus
+
+import (
+	"fixture/usecase/alpha"
+	"fixture/usecase/beta"
+)
+
+type Bus struct {
+	a *alpha.Service
+	b *beta.Service
+}
+
+func (b *Bus) Send() { _ = b.a.Execute(1); _ = b.b.Execute("") }
+`,
+		"container/container.go": `package container
+
+import (
+	"fixture/usecase/alpha"
+	"fixture/usecase/beta"
+)
+
+func Start() { _ = alpha.New().Execute(1); _ = beta.New().Execute("") }
+`,
+		"adapter/handler/handler.go": `package handler
+
+import (
+	"fixture/domain/thing"
+	"fixture/usecase/alpha"
+	"fixture/usecase/beta"
+)
+
+type Pinger interface{ Ping() }
+
+type Handler struct {
+	a        *alpha.Service
+	b        *beta.Service
+	only     func(bool)
+	result   func() bool
+	runner   func(string) string
+	onChange func()
+	ping     Pinger
+	thing    thing.Thing
+	err      error
+}
+
+func (h *Handler) useA() { _ = h.a.Execute(1) }
+
+func useB(h *Handler) { _ = h.b.Execute("") }
+
+func (h *Handler) Joined() { h.useA(); useB(h) }
+
+func (h *Handler) Delegating() { h.Joined() }
+
+func (h *Handler) Building() func() {
+	h.useA()
+	return func() { useB(h) }
+}
+
+func (h *Handler) Recursive(n int) {
+	if n > 0 {
+		h.Recursive(n - 1)
+	}
+	h.useA()
+	useB(h)
+}
+
+func (h *Handler) CycleA() { h.CycleB(); h.useA() }
+
+func (h *Handler) CycleB() { h.CycleA() }
+
+func Constructed() { _ = alpha.New().Execute(1); _ = beta.New().Execute("") }
+
+func (h *Handler) Fields() { h.only(true); _ = h.result() }
+
+func (h *Handler) Others() {
+	h.useA()
+	_ = h.thing.Execute(1)
+	_ = alpha.New().Other(1)
+	_ = h.runner("")
+	h.ping.Ping()
+	_ = h.err.Error()
+	h.onChange()
+}
+`,
+	})
+	found, functions := load.ListManyUseCaseCalls(load.LoadFixture(t, dir), "fixture")
+	want := []string{
+		"bus.go:13 Send calls a, b",
+		"handler.go:27 Joined calls a, b",
+		"handler.go:36 Recursive calls a, b",
+		"handler.go:48 Constructed calls alpha.Service.Execute, beta.Service.Execute",
+		"handler.go:50 Fields calls only, result",
+	}
+	if !slices.Equal(load.FormatFindings(found), want) {
+		t.Errorf("the rule refuses %v, want %v", load.FormatFindings(found), want)
+	}
+	if functions != 12 {
+		t.Errorf("%d functions reach a use case, want 12", functions)
+	}
+}
+
 func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
 }

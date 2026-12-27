@@ -62,22 +62,6 @@ func TestAControlCharacterIsNotInTheName(t *testing.T) {
 	}
 }
 
-func TestATitleTooLongIsSplitBetweenCharacters(t *testing.T) {
-	// Most filesystems stop at 255 bytes for one component, and the cut lands
-	// between characters: half a character is not a character.
-	long := strings.Repeat("ṛ", 200)
-	name, exact := domain.GetReducedFilename(long)
-	if exact {
-		t.Error("a title that was cut says it survived")
-	}
-	if len(name) > 120 {
-		t.Errorf("%d bytes", len(name))
-	}
-	if !utf8.ValidString(name) {
-		t.Errorf("a character was cut in half: %q", name)
-	}
-}
-
 func TestATitleThatCannotBeAFilenameIsNoFilename(t *testing.T) {
 	for _, title := range []string{"", "   ", "...", "\x00", ". ."} {
 		if name, exact := domain.GetReducedFilename(title); name != "" || exact {
@@ -192,7 +176,7 @@ func TestFilenameAnswersForATitleThatCanBeFiled(t *testing.T) {
 }
 
 func TestFilenameRejectsATitleThatPreservesNoFilename(t *testing.T) {
-	for _, title := range []string{"", "   ", "...", "\x00"} {
+	for _, title := range []string{"", "   ", "...", "\x00", ". ."} {
 		name, exact, err := domain.CreateFilename(title)
 		if !errors.Is(err, domain.ErrInvalidName) {
 			t.Errorf("%q: err %v", title, err)

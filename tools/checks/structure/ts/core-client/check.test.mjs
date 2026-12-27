@@ -1,16 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PROTOCOL_USERS, findCoreClientPublishViolations, findPluginReliedPackages, findProtocolDeclarations } from "./check.mjs";
+import { findCoreClientPublishViolations, findPluginReliedPackages, findProtocolDeclarations } from "./check.mjs";
 
 const manifest = (file, name, fields = {}) => ({ file, manifest: { name, ...fields } });
-
-test("only the plugin SDK and the core client may declare the schema", () => {
-  assert.deepEqual(PROTOCOL_USERS, ["@numen/plugin-sdk", "@numen/core-client"]);
-});
 
 test("a declaration of the schema by a package other than the two clients is reported with the field", () => {
   const found = findProtocolDeclarations([
     manifest("libs/plugin/sdk-ts/package.json", "@numen/plugin-sdk", { dependencies: { "@numen/protocol": "*" } }),
+    manifest("libs/core/client/package.json", "@numen/core-client", { dependencies: { "@numen/protocol": "*" } }),
     manifest("apps/mobile/notes/ui/package.json", "@numen/mobile-notes", { devDependencies: { "@numen/protocol": "*" } }),
   ]);
   assert.equal(found.length, 1);

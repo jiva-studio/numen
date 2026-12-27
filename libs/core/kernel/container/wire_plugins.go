@@ -89,6 +89,11 @@ type pluginConfiguration struct {
 	settingsusecase.PluginSettings
 }
 
+type checkedPlugins struct {
+	settingDeclarations
+	otherTargets
+}
+
 // PluginWatch is what ends and keeps the plugins, reports their dependencies and names the content types they give.
 type PluginWatch struct {
 	pluginLifecycle
@@ -155,7 +160,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	audio := audiosession.New()
 	reader := collectionbridge.NewReader(management.Activation, management.Registry)
 	lender := hostendpoint.NewLenderWith(hostendpoint.Lent{
-		Audio:            audiousecase.NewReadAudio(audio),
+		Audio:            audiousecase.NewSessions(audio, audio),
 		CollectionReader: reader.Read,
 	})
 	lendHostEndpoint(management, roles, lender)
@@ -190,7 +195,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	}
 	prefs := &PluginPreferences{
 		configuration: pluginConfiguration{
-			pluginSettingDeclarer: management.Registry,
+			pluginSettingDeclarer: checkedPlugins{settingDeclarations: management.Registry, otherTargets: management.Discovery},
 			configRefresher:       management.Config,
 			PluginConfig:          management.Settings,
 			PluginSettings:        management.Settings,

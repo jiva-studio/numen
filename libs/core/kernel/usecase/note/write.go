@@ -95,11 +95,9 @@ func (u Write) replace(
 func (u Write) Save(
 	ctx context.Context, v domain.Vault, path, body string, baseline *edit.Baseline,
 ) (SaveResult, error) {
-	stat, err := writeUnder(ctx, v, u.admission, func() (domain.FileStat, error) { return u.overwrite(ctx, v, path, body, baseline) })
-	if isIndexOutdated(err) {
-		return SaveResult{FileStat: stat, IndexOutdated: true}, nil
-	}
-	return SaveResult{FileStat: stat}, err
+	e := u.newSaveEdit(baseline, nil)
+	stat, err := writeUnder(ctx, v, u.admission, func() (domain.FileStat, error) { return overwrite(ctx, v, path, body, e) })
+	return newSaveResult(stat, err)
 }
 
 // SaveResult is the file a save wrote, and whether the index did not follow it.
@@ -108,19 +106,29 @@ type SaveResult struct {
 	IndexOutdated bool
 }
 
-func (u Write) overwrite(
-	ctx context.Context, v domain.Vault, path, body string, baseline *edit.Baseline,
-) (domain.FileStat, error) {
+func newSaveResult(stat domain.FileStat, err error) (SaveResult, error) {
+	if isIndexOutdated(err) {
+		return SaveResult{FileStat: stat, IndexOutdated: true}, nil
+	}
+	return SaveResult{FileStat: stat}, err
+}
+
+func (u Write) newSaveEdit(
+	baseline *edit.Baseline, keepOther func(ctx context.Context, content []byte) error,
+) Edit {
+	return Edit{
+		readers: u.readers, writers: u.writers, index: u.index, now: u.now, entropy: u.entropy,
+		ShouldOverwrite: true, Baseline: baseline, Bound: u.maxBound(), KeepOther: keepOther,
+	}
+}
+
+func overwrite(ctx context.Context, v domain.Vault, path, body string, e Edit) (domain.FileStat, error) {
 	if err := domain.CheckPath(path); err != nil {
 		return domain.FileStat{}, err
 	}
 	if markdown.IsFrontmatterStart(body) {
 		return domain.FileStat{}, edit.ErrBodyUnwritable
 	}
-	e := NewEdit(u.readers, u.writers, u.index, u.now, u.entropy)
-	e.ShouldOverwrite = true
-	e.Baseline = baseline
-	e.Bound = u.maxBound()
 	return e.Apply(ctx, v, path, func(doc *markdown.Document) error {
 		return doc.SetBody(body)
 	})

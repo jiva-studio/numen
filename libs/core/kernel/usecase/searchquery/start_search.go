@@ -25,7 +25,6 @@ type StartSearch struct {
 	generations IndexGenerations
 	run         RunQuery
 	names       PluginNames
-	slots       SearchSlots
 	maxResults  int
 	mu          sync.Mutex
 }
@@ -88,11 +87,11 @@ func getAbout(query string) string {
 
 func (u *StartSearch) runSearch(ctx context.Context, end func(), r searchrun.Record) {
 	defer end()
-	if err := u.slots.Acquire(ctx, r.Start.Priority); err != nil {
+	if err := u.kept.Parts().Slots.Acquire(ctx, r.Start.Priority); err != nil {
 		u.finish(r.ID, searchquery.SearchResults{}, err)
 		return
 	}
-	defer u.slots.Release()
+	defer u.kept.Parts().Slots.Release()
 	u.kept.Parts().Store.ChangeSearch(r.ID, func(one *searchrun.Record) { one.Step = searchrun.StepCandidates })
 	results, err := u.run(ctx, r.Start.Vault, searchquery.Request{
 		Text: r.Start.Query, Limit: u.maxResults, Priority: r.Start.Priority, IndexGeneration: r.IndexGeneration,

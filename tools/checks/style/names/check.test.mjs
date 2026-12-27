@@ -118,22 +118,6 @@ describe('test titles', () => {
   })
 })
 
-describe('function names', () => {
-  it('flags a Go function named with a third-person verb', () => {
-    const { code, out } = scanFixture('fn/a.go', 'package p\n\nfunc carries() {}\n')
-    assert.equal(code, 1)
-    assert.match(out, /3rd-person singular functions[^\n]*: 1/)
-  })
-  it('flags a TypeScript function named with a third-person verb', () => {
-    const { code, out } = scanFixture('fn/a.ts', 'export function reads(): void {}\n')
-    assert.equal(code, 1)
-    assert.match(out, /3rd-person singular functions[^\n]*: 1/)
-  })
-  it('accepts an imperative function name and leaves the names of variables to the reader', () => {
-    assertClean('fn/b.go', 'package p\n\nfunc getVault() {}\n\nfunc use() {\n\theld := 1\n\t_ = held\n}\n')
-  })
-})
-
 describe('--fix', () => {
   it('removes a whole-line comment with a listed phrase and keeps other comments', () => {
     const file = path.join(ROOT, 'v/poetic.ts')
@@ -315,8 +299,8 @@ describe('function names', () => {
     assertFlagged('f/a.go', 'package a\n\nfunc reads() {}\n', 'thirdPersonFunctions')
     assertFlagged('f/a.ts', 'export function opens() {}\n', 'thirdPersonFunctions')
   })
-  it('accepts an imperative function name', () => {
-    assertClean('f/b.go', 'package b\n\nfunc readVault() {}\n')
+  it('accepts an imperative function name and leaves the names of variables to the reader', () => {
+    assertClean('f/b.go', 'package b\n\nfunc readVault() {}\n\nfunc use() {\n\theld := 1\n\t_ = held\n}\n')
     assertClean('f/b.ts', 'export function openVault() {}\n')
   })
 })

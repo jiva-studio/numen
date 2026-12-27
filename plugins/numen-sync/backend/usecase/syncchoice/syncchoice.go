@@ -5,11 +5,14 @@ package syncchoice
 import (
 	"context"
 	"errors"
-	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
+
+const sendTimeout = 30 * time.Second
 
 // Deps are what Choose needs. Wake is optional: it starts the sign-in that waits for the choice.
 type Deps struct {
@@ -58,30 +61,53 @@ type GetDeps struct {
 // GetChoice reports whether this device may call the sync server, and has the host keep the backend running while it
 // may: the backend of a device that did not choose Numen Sync runs only while it is used.
 type GetChoice struct {
-	deps GetDeps
-
-	mu           sync.Mutex
-	reported     *bool
-	reads        uint64
-	reportedRead uint64
+	deps      GetDeps
+	turn      chan struct{}
+	confirmed atomic.Pointer[bool]
 }
 
 // NewGetChoice returns the use case over the dependencies.
 func NewGetChoice(deps GetDeps) *GetChoice {
-	return &GetChoice{deps: deps, mu: sync.Mutex{}, reported: nil, reads: 0, reportedRead: 0}
+	return &GetChoice{deps: deps, turn: make(chan struct{}, 1), confirmed: atomic.Pointer[bool]{}}
 }
 
 // Execute reports whether the identity of this device chose Numen Sync at the server, or a vault of this device is linked
-// to the server, and tells the keeper each answer that differs from the last it took. The answer of a read that started
-// before the read whose answer the keeper took is not told. A device with no identity gets session.ErrNoIdentity.
+// to the server, and tells the keeper when the answer differs from the last it took. A device with no identity gets
+// session.ErrNoIdentity.
 func (u *GetChoice) Execute(ctx context.Context) (bool, error) {
-	read := u.startRead()
 	isChosen, err := u.readChoice(ctx)
-	if err == nil {
-		u.keep(ctx, read, isChosen)
+	if err != nil || u.deps.Keeper == nil || isSame(u.confirmed.Load(), isChosen) {
+		return isChosen, err
 	}
-	return isChosen, err
+	if err := u.sendLatest(ctx); err != nil && u.deps.Warn != nil {
+		u.deps.Warn("tell the host whether to keep Numen Sync running", err)
+	}
+	return isChosen, nil
 }
+
+func (u *GetChoice) sendLatest(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
+	defer cancel()
+	select {
+	case u.turn <- struct{}{}:
+		defer func() { <-u.turn }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	before := u.confirmed.Swap(nil)
+	isChosen, err := u.readChoice(ctx)
+	if err != nil || isSame(before, isChosen) {
+		u.confirmed.Store(before)
+		return err
+	}
+	if err := u.deps.Keeper.Keep(ctx, isChosen); err != nil {
+		return err
+	}
+	u.confirmed.Store(&isChosen)
+	return nil
+}
+
+func isSame(confirmed *bool, isChosen bool) bool { return confirmed != nil && *confirmed == isChosen }
 
 func (u *GetChoice) readChoice(ctx context.Context) (bool, error) {
 	public, err := u.deps.Identity.GetPublicIdentity(ctx)
@@ -93,36 +119,6 @@ func (u *GetChoice) readChoice(ctx context.Context) (bool, error) {
 		return isChosen, err
 	}
 	return u.hasLinkedVault(ctx)
-}
-
-func (u *GetChoice) startRead() uint64 {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	u.reads++
-	return u.reads
-}
-
-func (u *GetChoice) keep(ctx context.Context, read uint64, isChosen bool) {
-	if u.deps.Keeper == nil {
-		return
-	}
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if read < u.reportedRead {
-		return
-	}
-	if u.reported != nil && *u.reported == isChosen {
-		u.reportedRead = read
-		return
-	}
-	if err := u.deps.Keeper.Keep(ctx, isChosen); err != nil {
-		if u.deps.Warn != nil {
-			u.deps.Warn("tell the host whether to keep Numen Sync running", err)
-		}
-		return
-	}
-	u.reported = &isChosen
-	u.reportedRead = read
 }
 
 func (u *GetChoice) hasLinkedVault(ctx context.Context) (bool, error) {

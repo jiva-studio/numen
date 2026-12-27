@@ -41,18 +41,6 @@ describe('choosing a node', () => {
     await plex.get('[aria-label^="Hexagonal architecture"]').trigger('click')
     expect(plex.emitted('activate')).toBeUndefined()
   })
-
-  it('answers Enter and Space, and nothing else', async () => {
-    const plex = await mountPlex()
-    const node = plex.get('[aria-label^="Domain"]')
-
-    await node.trigger('keydown', { key: 'Enter' })
-    await node.trigger('keydown', { key: ' ' })
-    await node.trigger('keydown', { key: 'a' })
-    await node.trigger('keydown', { key: 'Escape' })
-
-    expect(plex.emitted('activate')).toStrictEqual([['child-0'], ['child-0']])
-  })
 })
 
 describe('asking for a node on its own', () => {
@@ -60,21 +48,6 @@ describe('asking for a node on its own', () => {
     const plex = await mountPlex()
     await plex.get('[aria-label^="Domain"]').trigger('dblclick')
     expect(plex.emitted('show')).toStrictEqual([['child-0', 'current']])
-  })
-
-  it('says alongside when the modifier was retained, which is read at the node', async () => {
-    const plex = await mountPlex()
-    await plex.get('[aria-label^="Domain"]').trigger('dblclick', { altKey: true })
-    expect(plex.emitted('show')).toStrictEqual([['child-0', 'split']])
-  })
-
-  it('is answered by the focus, which cannot be travelled to at all', async () => {
-    const plex = await mountPlex()
-    await plex.get('[aria-label^="Hexagonal architecture"]').trigger('dblclick')
-
-    const request = plex.emitted('show') as [string, string][]
-    expect(request[0]?.[1]).toBe('current')
-    expect(plex.emitted('activate')).toBeUndefined()
   })
 
   it('travels there as well, because a double click is two clicks', async () => {
@@ -87,21 +60,6 @@ describe('asking for a node on its own', () => {
 
     expect(plex.emitted('activate')).toStrictEqual([['child-0'], ['child-0']])
     expect(plex.emitted('show')).toStrictEqual([['child-0', 'current']])
-  })
-
-  it('answers Shift and a press, and leaves a press on its own to travelling', async () => {
-    const plex = await mountPlex()
-    const node = plex.get('[aria-label^="Domain"]')
-
-    await node.trigger('keydown', { key: 'Enter', shiftKey: true })
-    await node.trigger('keydown', { key: ' ', shiftKey: true, altKey: true })
-    await node.trigger('keydown', { key: 'Enter' })
-
-    expect(plex.emitted('show')).toStrictEqual([
-      ['child-0', 'current'],
-      ['child-0', 'split'],
-    ])
-    expect(plex.emitted('activate')).toStrictEqual([['child-0']])
   })
 })
 

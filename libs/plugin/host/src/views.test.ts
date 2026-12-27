@@ -5,7 +5,7 @@ import type { Manifest } from '@numen/core-client'
 import { createPluginStyles } from './styles'
 import { createViewRegistry, type MountAccess } from './views'
 
-const CONVERSATION = 'md.numen.views.agent.chat.conversation'
+const CONVERSATION = 'conversation'
 
 const NO_ACCESS: MountAccess = { inherits: false, permissions: [], requirePerm: () => undefined }
 

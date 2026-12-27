@@ -9,22 +9,15 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/syncphase"
 	domaintransfer "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/listvaults"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/preview"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/report"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/unlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/vaultstatus"
-)
-
-const (
-	keyConflicts    = "conflicts"
-	keyNotSyncing   = "not-syncing"
-	keyUpdatingKey  = "updating-key"
-	textUpdatingKey = "Updating Sync key"
 )
 
 // Vaults answers the methods about the vaults, as the three parts below.
@@ -117,17 +110,18 @@ func (v *VaultList) SetList(list *listvaults.ListVaults) { v.list = list }
 // SetResolver gives the methods the answer to the pause before many removals.
 func (v *VaultList) SetResolver(resolve *deletions.ResolveDeletions) { v.resolve = resolve }
 
-// ListVaults lists every vault of the installation with its state.
+// ListVaults lists every vault of the installation with its state, none on a device without identity.
 func (v *VaultList) ListVaults(ctx context.Context, _ api.ListVaultsRequest) (api.ListVaultsResponse, error) {
-	vaults, err := v.list.Execute(ctx)
-	if err != nil {
-		return api.ListVaultsResponse{Vaults: nil}, err
-	}
+	listed, err := v.list.Execute(ctx)
+	return api.ListVaultsResponse{Vaults: getAPIVaults(listed.Vaults)}, err
+}
+
+func getAPIVaults(vaults []listvaults.Vault) []api.Vault {
 	listed := make([]api.Vault, len(vaults))
 	for i, one := range vaults {
 		listed[i] = getAPIVault(one)
 	}
-	return api.ListVaultsResponse{Vaults: listed}, nil
+	return listed
 }
 
 func getAPIVault(one listvaults.Vault) api.Vault {
@@ -140,8 +134,8 @@ func getAPIVault(one listvaults.Vault) api.Vault {
 		paused = &api.PausedDeletions{ID: one.Paused.ID, Count: one.Paused.Count, Tracked: one.Paused.Tracked, Direction: api.Direction(one.Paused.Direction)}
 	}
 	return api.Vault{
-		ID: string(one.ID), Name: one.Name, Path: one.Path, State: api.State(one.State), LastSyncedAt: lastSynced, ConflictCount: one.Status.ConflictCount,
-		PausedDeletions: paused, RemoteID: one.RemoteID, Syncing: one.Progress.Syncing, SyncedBytes: one.Progress.SyncedBytes, TotalBytes: one.Progress.TotalBytes,
+		ID: string(one.Local.ID), Name: one.Local.Name, Path: one.Local.Path, State: api.State(one.State), Phase: api.SyncPhase(one.Phase), LastSyncedAt: lastSynced,
+		ConflictCount: one.Status.ConflictCount, PausedDeletions: paused, RemoteID: one.RemoteID, SyncedBytes: one.Progress.SyncedBytes, TotalBytes: one.Progress.TotalBytes,
 		PendingFiles: one.Progress.PendingFiles, OnDemandFiles: one.Progress.OnDemandFiles, OnDemandBytes: one.Progress.OnDemandBytes, Problem: one.Problem,
 	}
 }
@@ -218,24 +212,17 @@ func (v *Connections) GetConnectPreview(ctx context.Context, request api.Preview
 }
 
 // GetStatus returns whether this device has an identity, whether the person chose Numen Sync on it, whether the server
-// answers and what warns. A device with no identity gets no item.
+// answers and what stops the sync.
 func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.GetStatusResponse, error) {
 	status, err := v.status.Execute(ctx)
-	if err != nil {
-		return api.GetStatusResponse{HasIdentity: true, IsSyncChosen: false, IsReachable: false, Items: nil, SubscriptionChanges: 0, CatalogChanges: 0}, err
+	return getAPIStatus(status), err
+}
+
+func getAPIStatus(status syncphase.Device) api.GetStatusResponse {
+	return api.GetStatusResponse{
+		HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, StopReason: status.StopReason,
+		SubscriptionChanges: status.SubscriptionChanges, CatalogChanges: status.CatalogChanges,
 	}
-	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, Items: []api.StatusItem{},
-		SubscriptionChanges: status.SubscriptionChanges, CatalogChanges: status.CatalogChanges}
-	if status.Error != "" {
-		response.Items = append(response.Items, api.StatusItem{Key: keyNotSyncing, Text: status.Error})
-	}
-	if status.ConflictCount > 0 {
-		response.Items = append(response.Items, api.StatusItem{Key: keyConflicts, Text: report.GetConflictText(status.ConflictCount)})
-	}
-	if status.IsKeyPending {
-		response.Items = append(response.Items, api.StatusItem{Key: keyUpdatingKey, Text: textUpdatingKey})
-	}
-	return response, nil
 }
 
 // errNoDisconnect means the backend was built without the use case that disconnects a vault.

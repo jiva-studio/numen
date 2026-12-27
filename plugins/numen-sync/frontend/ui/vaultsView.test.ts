@@ -20,7 +20,7 @@ const stubBackend = (server: { canListCloud: boolean }) => {
             hasIdentity: true,
             isSyncChosen: true,
             isReachable: true,
-            items: [],
+            stopReason: '',
             subscriptionChanges: 0,
             catalogChanges: 0,
           }),

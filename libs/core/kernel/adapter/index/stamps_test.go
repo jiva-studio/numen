@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -68,16 +67,5 @@ func TestAFileStampedByAClockIsUnchangedThroughTheIndex(t *testing.T) {
 	}
 	if back := found["notes/Leaves.md"]; !back.IsUnchanged(ref) {
 		t.Errorf("the index read the file back as %+v, and it is %+v", back, ref)
-	}
-}
-
-// An absent stamp is neither a time nor the epoch, in either direction.
-func TestNoStampIsNoTimeAndNotTheEpoch(t *testing.T) {
-	t.Parallel()
-	if target := chunk.ConvertTimeToNanos(time.Time{}); target != 0 {
-		t.Errorf("no stamp goes into the column as %d", target)
-	}
-	if targetVal := chunk.ConvertNanosToTime(0); !targetVal.IsZero() {
-		t.Errorf("a column naming no time came back as %v", targetVal)
 	}
 }

@@ -153,6 +153,30 @@ describe('the kept subscription', () => {
   })
 })
 
+describe('an answer that arrives after the identity of the phone changed', () => {
+  it.each([
+    ['another one', asValue(BAKER)],
+    ['none', asValue(undefined)],
+  ])('is neither shown nor kept when the phone has %s', async (_kind, identity) => {
+    const phone = createPhone({
+      GetSubscription: () => {
+        phone.identity = identity
+        return ACTIVE
+      },
+      ListPlans: { plans: [PLUS] },
+    })
+    const api = phone.start()
+
+    expect(await api.read()).toBe('')
+    expect(api.known.value).toBeUndefined()
+
+    phone.identity = asValue(GARDENER)
+    const restarted = phone.start()
+    await flushPromises()
+    expect(restarted.known.value).toBeUndefined()
+  })
+})
+
 describe('a read of the subscription alone', () => {
   it('brings the subscription and keeps the plans, which it does not ask for', async () => {
     const phone = createPhone({ GetSubscription: ACTIVE, ListPlans: { plans: [PLUS] } })

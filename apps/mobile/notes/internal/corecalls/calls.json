@@ -1,0 +1,187 @@
+{
+  "allowed": {
+    "numen.v1.VaultService": {
+      "GetVaultState": true,
+      "WatchVaultChanges": true
+    },
+    "numen.v1.VaultsService": {
+      "ListVaults": true,
+      "AddVault": true,
+      "OpenVault": true
+    },
+    "numen.v1.RemoteVaultService": {
+      "ListRemoteVaults": true,
+      "SuggestVaultPath": true,
+      "OpenRemoteVault": true,
+      "RemoveVaultCopy": true
+    },
+    "numen.v1.NoteService": {
+      "GetOpeningNote": true,
+      "ListRelatedNotes": true,
+      "ReadNote": true,
+      "WriteNote": true,
+      "CreateNote": true,
+      "GetNoteConnection": true,
+      "SaveNoteConnection": true,
+      "DeleteNoteConnectionSide": true,
+      "DeleteNoteConnection": true,
+      "CreateNoteConnectionSide": true,
+      "CreateRelatedNote": true,
+      "ListBacklinks": true
+    },
+    "numen.v1.FileService": {
+      "ListFiles": true,
+      "FetchFile": true,
+      "DropDownload": true
+    },
+    "numen.v1.PluginHealthService": {
+      "WatchHealth": true
+    },
+    "numen.v1.PluginDataService": {
+      "DeletePluginData": true
+    },
+    "numen.v1.IdentityService": {
+      "GetIdentity": true,
+      "GenerateRecoveryWords": true,
+      "CreateIdentity": true,
+      "StartRestore": true,
+      "DeleteIdentity": true,
+      "StartLink": true,
+      "GetLink": true,
+      "DecideLink": true,
+      "ConfirmJoin": true,
+      "CancelLink": true,
+      "ListDevices": true,
+      "RevokeDevice": true,
+      "GetRecoveryWords": true,
+      "ConfirmRecoveryWords": true
+    },
+    "numen.v1.SearchService": {
+      "SearchNames": true,
+      "SearchText": true,
+      "CancelSearch": true,
+      "GetIndexStats": true
+    },
+    "numen.v1.ConnectionCallService": {
+      "Call": true,
+      "CancelCall": true,
+      "ListRows": true,
+      "ListRowOptions": true
+    },
+    "numen.v1.SettingsService": {
+      "GetSettings": true,
+      "WriteSettings": true
+    },
+    "numen.v1.VectorRecipeService": {
+      "ListVectorRecipes": true,
+      "DeleteVectorRecipe": true
+    },
+    "numen.v1.CommandService": {
+      "RunPluginCommand": true
+    },
+    "numen.v1.TextService": {
+      "ReadLiveText": true
+    },
+    "numen.v1.ThemeService": {
+      "ListThemes": true,
+      "ReadTheme": true,
+      "WriteAppearance": true
+    },
+    "numen.v1.HistoryService": {
+      "UndoChangeSet": true,
+      "ListChanges": true
+    }
+  },
+  "refused": {
+    "numen.v1.VaultsService": [
+      "RenameVault",
+      "RemoveVault"
+    ],
+    "numen.v1.NoteService": [
+      "ResolveAddresses",
+      "ListHeadings",
+      "RenameNote",
+      "WatchEdits"
+    ],
+    "numen.v1.FileService": [
+      "ListFileKinds",
+      "MoveFile",
+      "RemoveFile",
+      "EmptyTrash",
+      "CreateFolder",
+      "GetDownloadProgress",
+      "ReadTextFile",
+      "WriteTextFile"
+    ],
+    "numen.v1.PluginHealthService": [
+      "ReportHealth",
+      "ClearHealth"
+    ],
+    "numen.v1.PluginDataService": [
+      "GetPluginData"
+    ],
+    "numen.v1.IdentityService": [
+      "WatchIdentity",
+      "SaveRecoveryKit",
+      "StartRestoreFromKit"
+    ],
+    "numen.v1.SettingsService": [
+      "ChoosePluginPath",
+      "WatchSettings"
+    ],
+    "numen.v1.CommandService": [
+      "ListCommands",
+      "ListCommandItems"
+    ],
+    "numen.v1.TextService": [
+      "CreateTextEdit"
+    ],
+    "numen.v1.ThemeService": [
+      "WatchThemes"
+    ],
+    "numen.v1.HistoryService": [
+      "RestoreChange"
+    ]
+  },
+  "refusedServices": [
+    "numen.v1.CatalogService",
+    "numen.v1.ContributionService",
+    "numen.v1.FileDialogService",
+    "numen.v1.FileProviderService",
+    "numen.v1.HostAccountService",
+    "numen.v1.HostAudioService",
+    "numen.v1.HostCacheService",
+    "numen.v1.HostCollectionService",
+    "numen.v1.HostDependencyService",
+    "numen.v1.HostFileService",
+    "numen.v1.HostLinkService",
+    "numen.v1.HostNoteService",
+    "numen.v1.HostProcessService",
+    "numen.v1.HostQueueService",
+    "numen.v1.HostSearchRunService",
+    "numen.v1.HostSearchService",
+    "numen.v1.HostStoreService",
+    "numen.v1.HostTextService",
+    "numen.v1.HostToolService",
+    "numen.v1.HostVaultService",
+    "numen.v1.HostWindowService",
+    "numen.v1.KeyFileService",
+    "numen.v1.LicenseService",
+    "numen.v1.LogService",
+    "numen.v1.MediaService",
+    "numen.v1.PluginCommandService",
+    "numen.v1.PluginEventService",
+    "numen.v1.PluginLifecycleService",
+    "numen.v1.PluginProcessService",
+    "numen.v1.PluginService",
+    "numen.v1.PluginToolService",
+    "numen.v1.ProviderConnectionService",
+    "numen.v1.ProviderService",
+    "numen.v1.SearchFunctionService",
+    "numen.v1.SearchSourceService",
+    "numen.v1.TextVersionService",
+    "numen.v1.VaultProviderService",
+    "numen.v1.WindowService",
+    "numen.v1.WorkspaceService"
+  ]
+}

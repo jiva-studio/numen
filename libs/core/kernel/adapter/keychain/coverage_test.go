@@ -34,12 +34,15 @@ func TestMapErrorContext(t *testing.T) {
 }
 
 func TestKeyFileGetStateError(t *testing.T) {
-	store := newTestFallbackStore(t, t.TempDir())
-	kf := NewKeyFile(store, &Passphrase{})
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := kf.GetState(ctx); !errors.Is(err, context.Canceled) {
-		t.Fatalf("GetState(canceled) = %v, want context.Canceled", err)
+	for _, isKeychainUp := range []bool{false, true} {
+		store := newTestFallbackStore(t, t.TempDir())
+		store.isKeychainUp = isKeychainUp
+		kf := NewKeyFile(store, &Passphrase{})
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if _, err := kf.GetState(ctx); !errors.Is(err, context.Canceled) {
+			t.Errorf("GetState(canceled) with a reachable keychain %t = %v, want context.Canceled", isKeychainUp, err)
+		}
 	}
 }
 

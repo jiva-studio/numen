@@ -3,7 +3,6 @@ package extract
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path"
 	"strings"
 	"sync"
@@ -141,28 +140,8 @@ func (f *Follower) apply(ctx context.Context, vault domain.VaultID, batch []host
 }
 
 func (f *Follower) review(ctx context.Context, vault domain.VaultID, feed host.FileChangeLister) error {
-	added := []string{host.EventFileAdded}
-	head, err := feed.ListFileChanges(ctx, host.FileChangeQuery{Since: host.FileChangeCursor{}, Events: added, Limit: 0})
-	if err != nil {
-		return fmt.Errorf("read the file changes: %w", err)
-	}
-	q := host.FileChangeQuery{Since: host.FileChangeCursor{FeedID: head.Next.FeedID, Seq: 0}, Events: added, Limit: 0}
-	for {
-		page, err := feed.ListFileChanges(ctx, q)
-		if err != nil {
-			return fmt.Errorf("read the file changes: %w", err)
-		}
-		if page.IsReset {
-			return errors.New("the file change feed reset while its files were read")
-		}
-		if err := f.apply(ctx, vault, page.Changes); err != nil {
-			return err
-		}
-		if !page.HasMore {
-			return nil
-		}
-		q.Since = page.Next
-	}
+	_, err := changes.ReadAll(ctx, feed, func(ctx context.Context, batch []host.FileChange) error { return f.apply(ctx, vault, batch) })
+	return err
 }
 
 func isPDF(filePath string) bool { return strings.EqualFold(path.Ext(filePath), ".pdf") }

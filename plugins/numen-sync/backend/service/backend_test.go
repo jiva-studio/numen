@@ -160,12 +160,12 @@ func TestGetStatus_ReportsAnIdentityAndAReachableServer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !status.HasIdentity || !status.IsReachable || len(status.Items) != 0 {
-		t.Errorf("status = %+v, want an identity, a reachable server and no item", status)
+	if !status.HasIdentity || !status.IsReachable || status.StopReason != "" {
+		t.Errorf("status = %+v, want an identity, a reachable server and nothing that stops the sync", status)
 	}
 }
 
-func TestGetStatus_ReturnsNoItemWithoutAnIdentity(t *testing.T) {
+func TestGetStatus_ReportsNothingThatStopsTheSyncWithoutAnIdentity(t *testing.T) {
 	w := newWorld(t)
 	w.c.Fake.RemoveIdentity()
 	backend := service.NewBackend(w.c.SyncDeps())
@@ -175,8 +175,8 @@ func TestGetStatus_ReturnsNoItemWithoutAnIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if status.HasIdentity || len(status.Items) != 0 {
-		t.Errorf("status = %+v, want no identity and no item", status)
+	if status.HasIdentity || status.StopReason != "" {
+		t.Errorf("status = %+v, want no identity and nothing that stops the sync", status)
 	}
 }
 
@@ -388,7 +388,7 @@ func TestListVaults_ReportsAnIdleVaultWithEveryFileAtItsHeadAsNotSyncing(t *test
 
 	one := findVault(t, listVaults(t, backend), "Test")
 
-	if one.Syncing || one.PendingFiles != 0 {
+	if one.Phase != api.SyncPhaseSynced || one.PendingFiles != 0 {
 		t.Errorf("vault = %+v, want it idle with nothing pending", one)
 	}
 	if one.SyncedBytes == 0 || one.SyncedBytes != one.TotalBytes {
@@ -408,7 +408,7 @@ func TestListVaults_ReportsCommittedAbsentFilesAsOnDemandAndNotAsPendingWork(t *
 
 	one := findVault(t, listVaults(t, backend), synctest.PhoneVault)
 
-	if one.Syncing || one.PendingFiles != 0 {
+	if one.Phase != api.SyncPhaseSynced || one.PendingFiles != 0 {
 		t.Errorf("vault = %+v, want it idle with nothing pending", one)
 	}
 	if one.OnDemandFiles != 2 || one.OnDemandBytes != 5700 {
@@ -467,13 +467,13 @@ func TestListVaults_MarksAVaultSyncingOnlyWhileItsPassMovesBytes(t *testing.T) {
 	if calls := w.server.CountCalls(syncv1connect.CatalogServiceGetVaultUsageProcedure) - usage; calls != 0 {
 		t.Errorf("three lists of the vaults asked the server for its usage %d times, want none", calls)
 	}
-	if idle.Syncing {
+	if idle.Phase != api.SyncPhaseSynced {
 		t.Errorf("a pass that moves no bytes shows the vault as %+v, want it not syncing", idle)
 	}
-	if !moving.Syncing || moving.SyncedBytes != 40 || moving.TotalBytes != 100 {
+	if moving.Phase != api.SyncPhaseSyncing || moving.SyncedBytes != 40 || moving.TotalBytes != 100 {
 		t.Errorf("a pass that moved 40 of 100 bytes shows the vault as %+v, want it syncing with 40 of 100 bytes", moving)
 	}
-	if ended.Syncing {
+	if ended.Phase != api.SyncPhaseSynced {
 		t.Errorf("once the pass ended the vault is %+v, want it not syncing", ended)
 	}
 }

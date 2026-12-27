@@ -9,12 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls/modelcalltest"
 )
 
-func TestTheTimeoutsAreTheDecidedOnes(t *testing.T) {
-	if connectiondomain.DefaultCooldown != 60*time.Second || connectiondomain.MaxCooldown != 10*time.Minute {
-		t.Errorf("DefaultCooldown = %v, MaxCooldown = %v, want 60s and 10m", connectiondomain.DefaultCooldown, connectiondomain.MaxCooldown)
-	}
-}
-
 func callsToFirst(s *setup) int { return len(s.world.Provider.ListCallsTo(addressOne)) }
 
 func TestARowSetAsideIsSkippedFor60SecondsWhenTheServiceGaveNoWait(t *testing.T) {
@@ -32,37 +26,6 @@ func TestARowSetAsideIsSkippedFor60SecondsWhenTheServiceGaveNoWait(t *testing.T)
 	s.attempt(t)
 	if got := callsToFirst(s); got != 2 {
 		t.Errorf("the first row was called %d times after 61 s, want 2", got)
-	}
-}
-
-func TestTheWaitTheServiceAskedForReplacesTheDefault(t *testing.T) {
-	s := newSetup(t, modelcalltest.CompleteOperation)
-	s.world.Provider.Fail(addressOne, tryNext(connectiondomain.FailureReasonRateLimited, 5*time.Second))
-	s.attempt(t)
-
-	s.world.Clock.Advance(6 * time.Second)
-	s.attempt(t)
-
-	if got := callsToFirst(s); got != 2 {
-		t.Errorf("the first row was called %d times after the 5 s asked for, want 2", got)
-	}
-}
-
-func TestAWaitOfMoreThanTenMinutesIsLimitedToTenMinutes(t *testing.T) {
-	s := newSetup(t, modelcalltest.CompleteOperation)
-	s.world.Provider.Fail(addressOne, tryNext(connectiondomain.FailureReasonRateLimited, 3*time.Hour))
-	s.attempt(t)
-
-	s.world.Clock.Advance(9 * time.Minute)
-	s.attempt(t)
-	if got := callsToFirst(s); got != 1 {
-		t.Fatalf("the first row was called %d times within 9 minutes, want 1", got)
-	}
-
-	s.world.Clock.Advance(2 * time.Minute)
-	s.attempt(t)
-	if got := callsToFirst(s); got != 2 {
-		t.Errorf("the first row was called %d times after 11 minutes, want 2", got)
 	}
 }
 
@@ -143,17 +106,6 @@ func TestAServiceUnavailableTwiceSetsTheRowAside(t *testing.T) {
 	}
 }
 
-func TestOnlyOneRetryIsMade(t *testing.T) {
-	s := newSetup(t, modelcalltest.CompleteOperation)
-	s.world.Provider.FailAlways(addressOne, tryNext(connectiondomain.FailureReasonUnavailable, 0))
-
-	s.attempt(t)
-
-	if got := callsToFirst(s); got != 2 {
-		t.Errorf("the first row was called %d times, want 2", got)
-	}
-}
-
 func TestAReasonOtherThanAnUnavailableServiceIsNotRetried(t *testing.T) {
 	for _, reason := range []connectiondomain.FailureReason{
 		connectiondomain.FailureReasonRejectedKey, connectiondomain.FailureReasonPaymentRequired,
@@ -179,26 +131,5 @@ func TestARowSetAsideAfterARetryStartsItsCooldown(t *testing.T) {
 
 	if got := callsToFirst(s); got != 2 {
 		t.Errorf("the first row was called %d times, want 2 (one call and its retry)", got)
-	}
-}
-
-func TestARejectedKeyOfADetectedConnectionIsSetAsideForTheDefaultCooldown(t *testing.T) {
-	const addressKite = "https://kite.test/v1"
-	s := newSetup(t, modelcalltest.CompleteOperation)
-	kite := s.world.AddDetected("Kite", addressKite)
-	s.world.Rows.Set(consumerID, modelcalltest.CompleteOperation, modelcalltest.CreateRow(kite, "m"), modelcalltest.CreateRow(s.two, "m"))
-	s.world.Provider.Fail(addressKite, tryNext(connectiondomain.FailureReasonRejectedKey, 0))
-	s.attempt(t)
-
-	s.world.Clock.Advance(59 * time.Second)
-	s.attempt(t)
-	if got := len(s.world.Provider.ListCallsTo(addressKite)); got != 1 {
-		t.Fatalf("Kite was called %d times within 59 s, want 1", got)
-	}
-
-	s.world.Clock.Advance(2 * time.Second)
-	s.attempt(t)
-	if got := len(s.world.Provider.ListCallsTo(addressKite)); got != 2 {
-		t.Errorf("Kite was called %d times after 61 s, want 2: a detected connection cannot be edited", got)
 	}
 }

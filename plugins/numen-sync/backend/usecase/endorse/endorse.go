@@ -12,6 +12,7 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
@@ -38,6 +39,11 @@ type Shares interface {
 	ReadRemote(ctx context.Context, remote []byte) ([]domainshare.Root, error)
 }
 
+// Rotation gives a synced vault a key of the epoch of the account keys and returns the keys of the vault.
+type Rotation interface {
+	RotateRemote(ctx context.Context, remote []byte) ([]vaultlink.VaultKey, error)
+}
+
 // Deps are what the use case needs.
 type Deps struct {
 	Identity      ports.Identity
@@ -47,6 +53,7 @@ type Deps struct {
 	Chain         ports.Chain
 	Crypto        ports.Crypto
 	Shares        Shares
+	Rotation      Rotation
 	Revisions     ports.RevisionHistory
 	Format        note.RevisionFormat
 	Metas         ports.Metas
@@ -59,15 +66,17 @@ type Endorse struct{ deps Deps }
 // NewEndorse returns the use case over the dependencies.
 func NewEndorse(deps Deps) *Endorse { return &Endorse{deps: deps} }
 
-// vault is a synced vault of the catalog with its keys by epoch and its shares by id.
+// vault is a synced vault of the catalog with its keys by epoch, its shares by id and the epoch of the account keys.
 type vault struct {
-	remote []byte
-	keys   []vaultlink.VaultKey
-	roots  map[string]domainshare.Root
+	remote   []byte
+	keys     []vaultlink.VaultKey
+	roots    map[string]domainshare.Root
+	keyEpoch uint32
 }
 
 // Execute signs, in every vault of the catalog, a revision over each head whose valid author is one of the revoked devices. The revision
-// carries the metadata under the newest key of the vault, or under the current key of the share of the file. A head that does not
+// carries the metadata under the newest key of the vault, or under the current key of the share of the file. A vault whose newest key is
+// older than the account keys gets a new key first, as the server refuses a revision under an older one. A head that does not
 // verify, a head of another author and a file of a closed share are left as they are, and so is a vault the server no longer has.
 func (u *Endorse) Execute(ctx context.Context, revoked [][]byte) error {
 	if len(revoked) == 0 {
@@ -77,7 +86,7 @@ func (u *Endorse) Execute(ctx context.Context, revoked [][]byte) error {
 	if err != nil {
 		return err
 	}
-	vaults, err := u.readVaults(ctx, own.Chain)
+	vaults, err := u.readVaults(ctx, own)
 	if err != nil {
 		return err
 	}
@@ -93,12 +102,12 @@ func (u *Endorse) Execute(ctx context.Context, revoked [][]byte) error {
 	return nil
 }
 
-func (u *Endorse) readVaults(ctx context.Context, ownChain []byte) ([]vault, error) {
+func (u *Endorse) readVaults(ctx context.Context, own session.Identity) ([]vault, error) {
 	stored, err := u.deps.Chain.GetAccountChain(ctx)
 	if err != nil {
 		return nil, err
 	}
-	authors, err := trust.NewAuthors(ownChain, stored)
+	authors, err := trust.NewAuthors(own.Chain, stored)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +125,7 @@ func (u *Endorse) readVaults(ctx context.Context, ownChain []byte) ([]vault, err
 			return nil, err
 		}
 		if !body.Removed {
-			vaults = append(vaults, vault{remote: last.VaultID, keys: body.GetKeys(), roots: nil})
+			vaults = append(vaults, vault{remote: last.VaultID, keys: body.GetKeys(), roots: nil, keyEpoch: own.KeyEpoch})
 		}
 	}
 	return vaults, nil
@@ -163,6 +172,9 @@ func (u *Endorse) confirmVault(ctx context.Context, target vault, own []byte, re
 		if err != nil || len(stored) == 0 {
 			return err
 		}
+		if target.keys, err = u.readCurrentKeys(ctx, target); err != nil {
+			return err
+		}
 		for start := 0; start < len(stored); start += note.BatchFiles {
 			if err := u.commit(ctx, target, own, stored[start:min(start+note.BatchFiles, len(stored))]); err != nil {
 				return err
@@ -177,6 +189,13 @@ func (u *Endorse) confirmVault(ctx context.Context, target vault, own []byte, re
 		return ErrNotEndorsed
 	}
 	return nil
+}
+
+func (u *Endorse) readCurrentKeys(ctx context.Context, target vault) ([]vaultlink.VaultKey, error) {
+	if vaultlink.GetNewestEpoch(target.keys) >= target.keyEpoch {
+		return target.keys, nil
+	}
+	return u.deps.Rotation.RotateRemote(ctx, target.remote)
 }
 
 func (u *Endorse) listHeads(ctx context.Context, target vault, revoked [][]byte) ([]*note.StoredRevision, error) {

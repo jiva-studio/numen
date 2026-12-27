@@ -238,13 +238,16 @@ func openHost(endpoint hostcall.Endpoint) hostClients {
 }
 
 func buildTranscription(sessions ports.AccessSessions, speech ports.SpeechServer, clients hostClients) (*transcribe.Transcriber, *feed.Automatic) {
+	var auto *feed.Automatic
 	transcriber := transcribe.New(transcribe.Deps{
 		Host: transcribe.Host{
-			Files:     clients.files,
-			GetFolder: clients.getStore,
-			GetTexts:  clients.getTexts,
-			Tasks:     clients.tasks,
-			Format:    transcriptjson.Codec{},
+			Files: clients.files,
+			GetVault: func(id domain.VaultID) transcribe.Vault {
+				return transcribe.Vault{Folder: clients.getStore(id), Texts: clients.getTexts(id)}
+			},
+			Tasks:        clients.tasks,
+			Format:       transcriptjson.Codec{},
+			NotifyRunEnd: func(ctx context.Context, vault domain.VaultID, path string) { auto.HandleRunEnd(ctx, vault, path) },
 		},
 		Sessions: sessions,
 		Server:   speech,
@@ -254,5 +257,6 @@ func buildTranscription(sessions ports.AccessSessions, speech ports.SpeechServer
 		return feed.Vault{Feed: clients.getFeed(id), Store: clients.getStore(id), Pending: pendingjson.Codec{}}
 	}
 	follower := feed.New(feeds, transcriptionRuns{transcriber: transcriber}, clients.report)
-	return transcriber, feed.NewAutomatic(follower, transcriber.GetShownVaultID, clients.report)
+	auto = feed.NewAutomatic(follower, transcriber.GetShownVaultID, clients.report)
+	return transcriber, auto
 }

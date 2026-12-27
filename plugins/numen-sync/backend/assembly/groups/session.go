@@ -35,16 +35,15 @@ type Session struct {
 	Errors    deletedaccount.VaultErrors
 }
 
-// NewKeep returns the use case that keeps this device signed in and reports the sign-ins that fail, and the sign-in it
-// keeps, which holds the token of the session. Without Choices the sign-in does not wait for the choice of Numen Sync.
-func (g Session) NewKeep() (*session.Keep, *signin.SignIn) {
-	return g.newKeep(nil)
-}
-
-// NewChoosingKeep returns what NewKeep returns, and the use case that records the choice of Numen Sync and starts the
-// sign-in that waits for it. The sign-ins record in met how they ended.
-func (g Session) NewChoosingKeep(met *contact.Contact) (*session.Keep, *signin.SignIn, *syncchoice.Choose) {
-	keep, signIn := g.newKeep(met)
+// NewChoosingKeep returns the use case that keeps this device signed in and reports the sign-ins that fail, the sign-in it
+// keeps, which holds the token of the session, and the use case that records the choice of Numen Sync and starts the
+// sign-in that waits for it. The sign-ins read the choice from choice and record in met how they ended.
+func (g Session) NewChoosingKeep(met *contact.Contact, choice signin.Choice) (*session.Keep, *signin.SignIn, *syncchoice.Choose) {
+	signIn := signin.NewSignIn(signin.Deps{Identity: g.Identity, Server: g.Server, Clock: g.Clock, Chains: g.Chains, Choice: choice})
+	keep := session.NewKeep(session.Deps{
+		SignIn: signIn, Failures: failure.NewFailures(failure.Deps{Health: g.Health, Jitter: g.Jitter, Report: g.Report}), Clock: g.Clock, Chains: g.Chains, Contact: met,
+		Deleted: g.newDeletedAccount(),
+	})
 	return keep, signIn, syncchoice.NewChoose(syncchoice.Deps{Identity: g.Identity, Choice: g.Choices, Wake: keep.Wake})
 }
 
@@ -52,22 +51,6 @@ func (g Session) NewChoosingKeep(met *contact.Contact) (*session.Keep, *signin.S
 // or an identity of another account.
 func (g Session) NewIdentityCheck(holders ...accountcheck.Holder) *accountcheck.Identity {
 	return accountcheck.NewIdentity(g.Identity, holders...)
-}
-
-func (g Session) newKeep(met *contact.Contact) (*session.Keep, *signin.SignIn) {
-	var choice signin.Choice
-	if g.Choices != nil {
-		choice = g.NewGetChoice()
-	}
-	var recorder session.Contact
-	if met != nil {
-		recorder = met
-	}
-	signIn := signin.NewSignIn(signin.Deps{Identity: g.Identity, Server: g.Server, Clock: g.Clock, Chains: g.Chains, Choice: choice})
-	return session.NewKeep(session.Deps{
-		SignIn: signIn, Failures: failure.NewFailures(failure.Deps{Health: g.Health, Jitter: g.Jitter, Report: g.Report}), Clock: g.Clock, Chains: g.Chains, Contact: recorder,
-		Deleted: g.newDeletedAccount(),
-	}), signIn
 }
 
 func (g Session) newDeletedAccount() session.DeletedAccount {
@@ -78,7 +61,7 @@ func (g Session) newDeletedAccount() session.DeletedAccount {
 }
 
 // NewGetChoice returns the use case that reads, on this device, whether the person chose Numen Sync on it. Choices must
-// be set.
+// be set. The readers of one runtime share one, which keeps the last answer the Keeper confirmed.
 func (g Session) NewGetChoice() *syncchoice.GetChoice {
 	return syncchoice.NewGetChoice(syncchoice.GetDeps{Identity: g.Identity, Choice: g.Choices, Host: g.Host, Links: g.Links, Keeper: g.Keeper, Warn: g.Warn})
 }

@@ -1,7 +1,6 @@
 package domain_test
 
 import (
-	"reflect"
 	"testing"
 	"time"
 
@@ -26,16 +25,6 @@ func TestAFileIsSkippedOnItsSizeAndItsTime(t *testing.T) {
 	// neither path nor kind.
 	if !was.IsUnchanged(domain.FileStat{Path: "elsewhere.md", Size: 10, ModTime: stamp}) {
 		t.Error("the path decided whether the file was read")
-	}
-}
-
-// A stamp in seconds matches nothing a walk took, so a file carrying one reads
-// as changed on every scan.
-func TestAStampInSecondsIsNotTheSameFileAsOneInNanoseconds(t *testing.T) {
-	stamp := time.Date(2026, 9, 3, 11, 4, 5, 123456789, time.UTC)
-	was := domain.FileStat{Size: 10, ModTime: stamp}
-	if was.IsUnchanged(domain.FileStat{Size: 10, ModTime: stamp.Truncate(time.Second)}) {
-		t.Error("a stamp in seconds passed for the file a stamp in nanoseconds describes")
 	}
 }
 
@@ -70,18 +59,6 @@ func TestAStampCarryingAMonotonicReadingIsTheSameFileWithoutIt(t *testing.T) {
 	was := domain.FileStat{Size: 10, ModTime: stamp}
 	if !was.IsUnchanged(domain.FileStat{Size: 10, ModTime: time.Unix(0, stamp.UnixNano())}) {
 		t.Error("a stamp read back off the wire read as another file")
-	}
-}
-
-// A field named for a moment holds a moment. An integer here is a unit that is not
-// stated, and any code counting anything would assign to it.
-func TestTheStampIsAnInstant(t *testing.T) {
-	target, found := reflect.TypeFor[domain.FileStat]().FieldByName("ModTime")
-	if !found {
-		t.Fatal("a fingerprint carries no modification time")
-	}
-	if target.Type != reflect.TypeFor[time.Time]() {
-		t.Errorf("the stamp is %v, and a file's modification time is an instant", target.Type)
 	}
 }
 

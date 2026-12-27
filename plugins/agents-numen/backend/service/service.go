@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/chathistory"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	pluginhost "github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -46,7 +47,7 @@ func mount(s *server.Server, reach host) error {
 	}
 	s.SetUpdateConfig(agent.settings.Configure)
 	connection.Mount(s, agent.provider)
-	pluginhost.MountStoreCleanup(s, "md.numen.agents.chat.history", func(_ context.Context, vaultID string) error {
+	pluginhost.MountStoreCleanup(s, chathistory.PluginID, func(_ context.Context, vaultID string) error {
 		agent.answerer.CancelVault(vaultID)
 		return nil
 	})

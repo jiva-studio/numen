@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { shallowRef } from 'vue'
-import type { StatusChange, Vault } from '../api/vaults'
+import type { StatusChange, SyncPhase, Vault } from '../api/vaults'
 import { createSyncState } from '../model/sync'
 import { WORDS as words } from '../../words'
 import SyncIndicator from './SyncIndicator.vue'
@@ -20,8 +20,8 @@ const createVault = (patch: Partial<Vault> = {}): Vault => ({
   ...patch,
 })
 
-const render = async (vaults: Vault[]) => {
-  const state = createSyncState(createStatusSource(vaults))
+const render = async (vaults: Vault[], phase: SyncPhase = 'synced') => {
+  const state = createSyncState(createStatusSource(vaults, phase))
   const wrapper = mount(SyncIndicator, { props: { state }, attachTo: document.body })
   await flushPromises()
   return { wrapper }
@@ -33,10 +33,13 @@ afterEach(() => {
 
 describe('SyncIndicator', () => {
   it('says the vaults sync without a percent, which the ring of each vault shows', async () => {
-    const { wrapper } = await render([
-      createVault({ id: 'a', syncing: true, syncedBytes: 100, totalBytes: 200 }),
-      createVault({ id: 'b', syncing: true, syncedBytes: 260, totalBytes: 400 }),
-    ])
+    const { wrapper } = await render(
+      [
+        createVault({ id: 'a', phase: 'syncing', syncedBytes: 100, totalBytes: 200 }),
+        createVault({ id: 'b', phase: 'syncing', syncedBytes: 260, totalBytes: 400 }),
+      ],
+      'syncing',
+    )
 
     expect(wrapper.get('.sync-badge__label').text()).toBe(words.syncingLabel)
     expect(wrapper.text()).not.toContain('%')
@@ -51,7 +54,7 @@ describe('SyncIndicator', () => {
 
   it('lists every synced vault with its state and progress when clicked', async () => {
     const { wrapper } = await render([
-      createVault({ id: 'a', name: 'Busy', syncing: true, syncedBytes: 50, totalBytes: 200 }),
+      createVault({ id: 'a', name: 'Busy', phase: 'syncing', syncedBytes: 50, totalBytes: 200 }),
       createVault({ id: 'b', name: 'Calm' }),
     ])
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
@@ -118,10 +121,11 @@ describe('SyncIndicator while the window shows a vault that does not sync', () =
           hasIdentity: true,
           isSyncChosen,
           isReachable: true,
-          items: [],
+          stopReason: '',
           subscriptionChanges: 0,
           catalogChanges: 0,
         },
+        phase: isSyncChosen ? 'synced' : 'none',
         vaults,
       }),
     })
@@ -174,6 +178,7 @@ describe('SyncIndicator with removals that wait for an answer', () => {
   const PAUSED = createVault({
     id: 'a',
     name: 'Papers',
+    phase: 'paused',
     pausedDeletions: { id: 'p1', count: 6, tracked: 10, direction: 'send' },
   })
 

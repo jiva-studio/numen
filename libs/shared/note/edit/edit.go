@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"strings"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -44,6 +45,10 @@ func (s *Baseline) isStale(on domain.FileStat, prose string) bool {
 	return prose != s.Prose && on.Hash != s.FileStat.Hash
 }
 
+func isSameProse(a, b string) bool {
+	return strings.TrimSuffix(a, "\n") == strings.TrimSuffix(b, "\n")
+}
+
 // Clock gets the current time.
 type Clock interface {
 	Now() time.Time
@@ -54,6 +59,11 @@ type Clock interface {
 // It is one function because the shape is always the same and the rules in it are easy to forget one
 // at a time: read, refuse what cannot be read, write the identifier because this is an edit, change
 // the one thing, put it back, and update the index.
+//
+// Without KeepOther a note that changed since the baseline is refused with ErrStale. KeepOther receives the content of
+// such a note, and the note is written after it returns nil; it is not called when the new prose equals the prose of the
+// note. With KeepOther and no baseline every note counts as changed, a note that is missing is ErrNoNote when there is a
+// baseline, and ErrStale means that the note changed during the edit, which the caller can repeat.
 type Edit struct {
 	Open    func(v domain.Vault) (Files, error)
 	Index   IndexUpdater
@@ -64,6 +74,7 @@ type Edit struct {
 	ShouldOverwrite bool
 	Bound           int
 	Baseline        *Baseline
+	KeepOther       func(ctx context.Context, content []byte) error
 }
 
 // Apply makes one change to the note at path and puts it back.
@@ -94,79 +105,70 @@ func (e Edit) applyChange(
 	}
 	defer release()
 
-	// The file stat is read before the file bytes, matching the order in which a read
-	// returns them.
-	on, looked := e.statNote(ctx, files, path)
-	raw, err := e.readNote(ctx, files, path)
+	rule := e.getChangeRule()
+	note, err := e.findNote(ctx, files, path, rule)
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	if looked == nil {
-		on.Hash = domain.HashContent(raw)
-	}
-	against, err := e.getExpectedStat(path, on, looked)
+	against, err := rule.getExpectedStat(note)
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	doc, err := markdown.Open(raw)
+	doc, err := markdown.Open(note.content)
 	if err != nil {
 		return domain.FileStat{}, fmt.Errorf("%s: %w", path, err)
 	}
-
-	if looked == nil && e.Baseline.isStale(on, markdown.Normalize(doc.Body())) {
-		return domain.FileStat{}, fmt.Errorf("write %s: %w", path, ErrStale)
+	note.prose = markdown.Normalize(doc.Body())
+	if err := rule.checkChange(note); err != nil {
+		return domain.FileStat{}, err
 	}
 
+	content, err := e.changeDocument(path, doc, change)
+	if err != nil {
+		return domain.FileStat{}, err
+	}
+	if err := rule.keepVersion(ctx, note, markdown.Normalize(doc.Body())); err != nil {
+		return domain.FileStat{}, err
+	}
+	return files.Write(ctx, path, content, against)
+}
+
+func (e Edit) changeDocument(path string, doc *markdown.Document, change func(*markdown.Document) error) ([]byte, error) {
 	if err := change(doc); err != nil {
-		return domain.FileStat{}, fmt.Errorf("%s: %w", path, err)
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	if err := e.addIdentifier(doc); err != nil {
-		return domain.FileStat{}, err
+		return nil, err
 	}
 
 	// Every change to a note's contents passes through here, so the size limit is checked
 	// once, against the content being written.
 	content := doc.Bytes()
 	if err := CheckSize(path, len(content), e.Bound); err != nil {
-		return domain.FileStat{}, err
+		return nil, err
 	}
-	return files.Write(ctx, path, content, against)
+	return content, nil
 }
 
-func (e Edit) statNote(ctx context.Context, files Reader, path string) (domain.FileStat, error) {
-	if e.Baseline != nil || (e.FileStat.IsZero() && !e.ShouldOverwrite) {
-		return files.StatFile(ctx, path)
+func (e Edit) findNote(ctx context.Context, files Reader, path string, rule changeRule) (foundNote, error) {
+	note := foundNote{path: path}
+	// The file stat is read before the file bytes, matching the order in which a read
+	// returns them.
+	if rule.isStatCompared() {
+		note.stat, note.statErr = files.StatFile(ctx, path)
 	}
-	return domain.FileStat{}, nil
-}
-
-func (e Edit) readNote(ctx context.Context, files Reader, path string) ([]byte, error) {
-	raw, err := files.Read(ctx, path)
-	switch {
-	case err == nil:
-		return raw, nil
-	case e.ShouldOverwrite && errors.Is(err, fs.ErrNotExist):
-		return nil, nil
-	default:
-		return nil, fmt.Errorf("read %s: %w", path, MapMissingNote(err))
+	content, err := files.Read(ctx, path)
+	if rule.isReadStale(note.statErr, err) {
+		return foundNote{}, fmt.Errorf("read %s: %w", path, ErrStale)
 	}
-}
-
-func (e Edit) getExpectedStat(path string, on domain.FileStat, looked error) (domain.FileStat, error) {
-	if e.Baseline != nil {
-		if errors.Is(looked, fs.ErrNotExist) {
-			return domain.FileStat{}, fmt.Errorf("write %s: %w", path, ErrStale)
-		}
-	} else if !e.FileStat.IsZero() || e.ShouldOverwrite {
-		return e.FileStat, nil
+	if err != nil && (!e.ShouldOverwrite || !errors.Is(err, fs.ErrNotExist)) {
+		return foundNote{}, fmt.Errorf("read %s: %w", path, MapMissingNote(err))
 	}
-	if looked != nil {
-		return domain.FileStat{}, fmt.Errorf("look at %s: %w", path, MapMissingNote(looked))
+	note.content = content
+	if note.statErr == nil {
+		note.stat.Hash = domain.HashContent(content)
 	}
-	if on.Kind != "" && on.Kind != domain.KindNote {
-		return domain.FileStat{}, fmt.Errorf("look at %s: %w", path, ErrNotANote)
-	}
-	return on, nil
+	return note, nil
 }
 
 func (e Edit) addIdentifier(doc *markdown.Document) error {

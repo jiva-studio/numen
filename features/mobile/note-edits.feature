@@ -33,19 +33,13 @@ Feature: Keep the edits of a note on the phone
       Then the note "Shopping list" is open on the phone with the typed text
       And the phone says why the note is not saved
 
-  Rule: A change from elsewhere and the edits are both kept
+  Rule: The text of the person stays, a conflict copy has the other version
 
-    Scenario: Another line changes elsewhere
-      Given the person types "milk, eggs" in the note "Shopping list" on the phone
-      When the line "bread" is added to the note "Shopping list" on another device
-      Then the phone shows the text "milk, eggs" in the note "Shopping list"
-      And the phone shows the text "bread" in the note "Shopping list"
-
-    Scenario: The same line changes elsewhere
+    Scenario: The note changes on another device
       Given the person types "milk, eggs" in the note "Shopping list" on the phone
       When the text "milk" of the note "Shopping list" is changed to "oat milk" on another device
       Then the phone shows the text "milk, eggs" in the note "Shopping list"
-      And the phone shows the text "oat milk" in the note "Shopping list"
+      And the phone has a conflict copy of the note "Shopping list" with the text "oat milk"
 
     Scenario: The note is removed elsewhere
       Given the person types "milk, eggs" in the note "Shopping list" on the phone

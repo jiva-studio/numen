@@ -62,10 +62,7 @@ func newLifecycleCall(t *testing.T, plugin *answeringPlugin, failure error) life
 
 func newAudioInput() *audioinput.Input {
 	sessions := audiosession.New()
-	return audioinput.NewInput(
-		audiousecase.NewOpenAudio(sessions), audiousecase.NewWriteAudio(sessions),
-		audiousecase.NewCloseAudio(sessions), audiousecase.NewCloseAllAudio(sessions),
-	)
+	return audioinput.NewInput(audiousecase.NewSessions(sessions, sessions))
 }
 
 func newRunningWith(calls ...lifecycleCall) *Core {

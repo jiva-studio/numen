@@ -15,8 +15,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexgeneration"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchslot"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchstore"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -126,8 +124,8 @@ func newRunWorld(t *testing.T, policy searchrundomain.Policy) runWorld {
 	shown := &runTasks{shown: map[string]work.Task{}}
 	generations := indexgeneration.New("epoch")
 	runs := searchquery.NewSearchRuns(searchquery.Deps{
-		Store: searchstore.New(), Cancels: searchcancel.NewSearches(clock), Tasks: shown, Clock: clock, Entropy: testsupport.NewEntropy(), Policy: policy,
-		Slots: searchslot.New(policy.MaxRunning), Generations: generations, Run: x.run, Names: func(id string) string { return "Plugin " + id },
+		Cancels: searchcancel.NewSearches(clock), Tasks: shown, Clock: clock, Entropy: testsupport.NewEntropy(), Policy: policy,
+		Generations: generations, Run: x.run, Names: func(id string) string { return "Plugin " + id },
 		GetCatalog: searchquerydomain.GetBuiltinCatalog, MaxResults: 100,
 	})
 	return runWorld{runs: runs, clock: clock, index: x, tasks: shown, generations: generations}

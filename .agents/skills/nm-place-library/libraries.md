@@ -1,6 +1,6 @@
 # The libraries in detail
 
-For each library: what it holds, what it may import, who may import it, and the test for "does this belong here". The import rows are those of the package matrix in `tools/checks/structure/ts/libraries/check.mjs`.
+For each library: what it holds, what it may import, who may import it, and the test for "does this belong here". The import rows are those of the package matrix in `tools/checks/structure/ts/libraries/library-matrix.json`.
 
 ## `@numen/ui` (`libs/ui/components`)
 
@@ -21,6 +21,14 @@ Holds the chrome every desktop window shares: the workspace of panes and tabs, t
 Imports `@numen/ui`, `reka-ui` and Vue, nothing else. Imported by the windows.
 
 Test: every desktop window draws it the same way and it needs no knowledge of what a tab shows.  It holds what only applications need; a plugin never imports it, and a component a plugin needs is added to `@numen/ui` instead. Behavior of one window (what its tabs contain, what its commands do) stays in that window.
+
+## `@numen/mobile-ui` (`libs/ui/mobile`)
+
+Holds the components of the phone applications: the floating bar and its parts, the rows, the turns of a chat, the cards and sheets above the bar, and the switch between screens.
+
+Imports `@numen/ui`, `reka-ui`, Lucide and Vue, nothing else. Imported by the phone applications.
+
+Test: a phone application draws it and no desktop window does. It knows no note, vault or wire type.
 
 ## `@numen/core-client` (`libs/core/client`)
 

@@ -24,10 +24,17 @@ type Files struct {
 	isLazyHeavy bool
 }
 
-// New returns the files of the vault. With isLazyHeavy a heavy file is listed instead of downloaded.
-func New(vaults ports.Host, vault domain.VaultID, isLazyHeavy bool) *Files {
+// Source is where the files of the vaults are read and written. With IsLazyHeavy a heavy file is listed instead of downloaded.
+type Source struct {
+	Vaults      ports.Host
+	IsLazyHeavy bool
+}
+
+// New returns the files of the vault.
+func New(source Source, vault domain.VaultID) *Files {
+	vaults := source.Vaults
 	return &Files{
-		files: vaults.GetFiles(vault), absent: vaults.GetAbsent(vault), moves: vaults.GetTransfers(vault), listed: nil, isLazyHeavy: isLazyHeavy,
+		files: vaults.GetFiles(vault), absent: vaults.GetAbsent(vault), moves: vaults.GetTransfers(vault), listed: nil, isLazyHeavy: source.IsLazyHeavy,
 	}
 }
 
@@ -36,16 +43,16 @@ func New(vaults ports.Host, vault domain.VaultID, isLazyHeavy bool) *Files {
 func (f *Files) Read(ctx context.Context, path string) (transfer.LocalFile, error) {
 	stat, err := f.files.StatFile(ctx, path)
 	if errors.Is(err, host.ErrNotExist) {
-		return transfer.LocalFile{Hash: "", Stat: domain.FileStat{}, IsListed: false}, nil
+		return transfer.LocalFile{Path: path, Hash: "", Stat: domain.FileStat{}, IsListed: false}, nil
 	}
 	if errors.Is(err, host.ErrFileAbsent) {
 		hash, err := f.getListedHash(ctx, path)
-		return transfer.LocalFile{Hash: hash, Stat: domain.FileStat{}, IsListed: err == nil}, err
+		return transfer.LocalFile{Path: path, Hash: hash, Stat: domain.FileStat{}, IsListed: err == nil}, err
 	}
 	if err != nil {
-		return transfer.LocalFile{Hash: "", Stat: domain.FileStat{}, IsListed: false}, err
+		return transfer.LocalFile{Path: path, Hash: "", Stat: domain.FileStat{}, IsListed: false}, err
 	}
-	return transfer.LocalFile{Hash: stat.Hash, Stat: stat, IsListed: false}, nil
+	return transfer.LocalFile{Path: path, Hash: stat.Hash, Stat: stat, IsListed: false}, nil
 }
 
 func (f *Files) getListedHash(ctx context.Context, filePath string) (string, error) {

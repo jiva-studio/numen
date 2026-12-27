@@ -8,12 +8,11 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
-
-var errFeedReset = errors.New("the file change feed reset while the notes were read")
 
 // Heads lists the verified heads of the live notes of a synced vault of the account.
 type Heads interface {
@@ -117,29 +116,14 @@ func index(heads []ports.Head) map[string]ports.Head {
 }
 
 func listLocal(ctx context.Context, files ports.Files) ([]ports.Head, error) {
-	added := []string{host.EventFileAdded}
-	head, err := files.ListFileChanges(ctx, host.FileChangeQuery{Since: host.FileChangeCursor{FeedID: "", Seq: 0}, Events: added, Limit: 0})
-	if err != nil {
-		return nil, err
-	}
-	query := host.FileChangeQuery{Since: host.FileChangeCursor{FeedID: head.Next.FeedID, Seq: 0}, Events: added, Limit: 0}
 	var listed []ports.Head
-	for {
-		page, err := files.ListFileChanges(ctx, query)
-		if err != nil {
-			return nil, err
-		}
-		if page.IsReset {
-			return nil, errFeedReset
-		}
-		for _, change := range page.Changes {
+	_, err := changes.ReadAll(ctx, files, func(_ context.Context, batch []host.FileChange) error {
+		for _, change := range batch {
 			if note.IsSyncable(change.Path) {
 				listed = append(listed, ports.Head{Path: change.Path, Hash: change.Hash})
 			}
 		}
-		if !page.HasMore {
-			return listed, nil
-		}
-		query.Since = page.Next
-	}
+		return nil
+	})
+	return listed, err
 }

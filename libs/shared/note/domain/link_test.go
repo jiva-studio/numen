@@ -80,6 +80,8 @@ func TestANameIsReachableOrItIsNot(t *testing.T) {
 		" Entropy",
 		"Entropy ",
 		"Entropy\n",
+		"a\nb",
+		"a\rb",
 		"a|b",
 		"a#b",
 		"a[[b",
@@ -126,14 +128,6 @@ func TestOnlyASavedSchemeIsReadAsOne(t *testing.T) {
 		got := domain.ParseAddress(content)
 		if got != (domain.Address{Scheme: domain.SchemeName, Value: content}) {
 			t.Errorf("%q is read as %+v", content, got)
-		}
-	}
-}
-
-func TestANameContainingALineBreakOrNothingIsNotReachable(t *testing.T) {
-	for _, name := range []string{"a\nb", "a\rb", "\n", "\r", ""} {
-		if domain.IsNameable(name) {
-			t.Errorf("%q is said to be reachable", name)
 		}
 	}
 }

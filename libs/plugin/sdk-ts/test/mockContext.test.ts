@@ -3,7 +3,7 @@ import { createMockHostServices, createMockPluginContext } from '../src/testing/
 import type { PluginVault } from '../src/context'
 import type { ConnectionHost } from '../src/connections'
 
-const CONVERSATION = 'md.numen.views.agent.chat.conversation'
+const CONVERSATION = 'conversation'
 
 /** Connections that end every call at once, for views that need them to be mounted. */
 const CONNECTIONS: ConnectionHost = {

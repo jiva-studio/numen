@@ -310,3 +310,29 @@ func TestListsOfPathsFailOnAClosedOrBrokenIndex(t *testing.T) {
 		t.Error("an index with no sources answered")
 	}
 }
+
+func TestGetBestSimilarity_IsOfTheNearestChunkOfTheVault(t *testing.T) {
+	t.Parallel()
+	db := openIndex(t)
+	source{path: "lib/one.epub", large: "one", smalls: []string{"one"}}.save(t, db)
+	source{vault: vaultB, path: "lib/two.epub", large: "two", smalls: []string{"two"}}.save(t, db)
+	embed(t, db, vaultA, "lib/one.epub", 0x00)
+	embed(t, db, vaultB, "lib/two.epub", 0xff)
+
+	for _, one := range []struct {
+		name     string
+		recipe   string
+		query    []float32
+		min, max float64
+	}{
+		{"the vector of a chunk", recipe, seedVector(0x00), 0.99, 1.01},
+		{"the opposite vector", recipe, seedVector(0xff), -1.01, -0.9},
+		{"another recipe", "another", seedVector(0x00), 0, 0},
+		{"no vector", recipe, nil, 0, 0},
+	} {
+		got, err := queriesOf(db).GetBestSimilarity(t.Context(), vaultA, one.recipe, one.query)
+		if err != nil || got < one.min || got > one.max {
+			t.Errorf("%s: similarity %v, %v, want %v to %v", one.name, got, err, one.min, one.max)
+		}
+	}
+}

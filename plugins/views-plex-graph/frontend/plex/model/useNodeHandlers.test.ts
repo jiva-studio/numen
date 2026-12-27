@@ -1,4 +1,5 @@
 /** The listeners of a note: the same functions every time, each reporting the id of its note. */
+import { nextTick, reactive } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { useNodeHandlers, type NodeReports } from './useNodeHandlers'
 
@@ -29,5 +30,20 @@ describe('the listeners of a note', () => {
 
     expect(reports.activate).toHaveBeenCalledWith('a')
     expect(reports.setAttention).toHaveBeenCalledWith('b', true)
+  })
+
+  it('are created again when the note returns to the frame, and reused while it is in the frame', async () => {
+    const live = reactive({ ids: ['a', 'b'] })
+    const getListeners = useNodeHandlers(createReports(), () => live.ids)
+    const first = getListeners('a')
+    const other = getListeners('b')
+
+    live.ids = ['b']
+    await nextTick()
+    expect(getListeners('b')).toBe(other)
+
+    live.ids = ['a', 'b']
+    await nextTick()
+    expect(getListeners('a')).not.toBe(first)
   })
 })

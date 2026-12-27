@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { REPO_ROOT, failOnFindings, listShippedFiles, requireMatches } from '../../../lib/graph.mjs'
+import { plantPlugin } from '../../../lib/plant.mjs'
 
 /** The files at the root of a plugin frontend: the entry, the words and types the slices share, and the stylesheet. */
 const FRONTEND_ROOT_FILES = ['index.ts', 'words.ts', 'types.ts', 'styles.css']
@@ -130,19 +131,8 @@ export function readBoundaryLines(report, folder) {
 
 /** Lints `files` in a copy of the golden template and returns the lines of the slice findings by file. */
 export function lintPlantedFrontend(files) {
-  const template = path.join(REPO_ROOT, 'plugins/.example')
-  const dir = fs.mkdtempSync(path.join(REPO_ROOT, 'plugins', '.slices-self-test-'))
+  const dir = plantPlugin(REPO_ROOT, files)
   try {
-    for (const name of ['eslint.config.js', 'tsconfig.json']) {
-      fs.copyFileSync(path.join(template, name), path.join(dir, name))
-    }
-    fs.cpSync(path.join(template, 'numen-rules'), path.join(dir, 'numen-rules'), {
-      recursive: true,
-    })
-    for (const [name, text] of Object.entries(files)) {
-      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true })
-      fs.writeFileSync(path.join(dir, name), text)
-    }
     const res = spawnSync(
       path.join(REPO_ROOT, 'node_modules/.bin/eslint'),
       ['-f', 'json', 'frontend'],

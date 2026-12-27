@@ -17,7 +17,7 @@ Five layers, lowest first. A file imports only from a lower layer. There is no `
 
 | Layer      | Holds                                                                                                                                                          | Slices |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `shared`   | What no business thing owns and at least two slices use: the generated clients bound once, the `Result` type, paths, text ranges, a DOM port, a base component | no     |
+| `shared`   | What no business thing owns and at least two slices use: the factory of the core clients, paths, text ranges, the command and notice models, a base component | no     |
 | `entities` | A business thing of the window and what is done to it alone: note, file, vault, settings, tab, plugin, command                                                 | yes    |
 | `features` | One user scenario, whole: find and run a command, resolve a file conflict, link tabs, move a tab                                                               | yes    |
 | `pages`    | One tab, whole: it puts features and entities on a screen and registers its tab kind                                                                           | yes    |
@@ -37,26 +37,26 @@ A slice is split into segments. A segment imports the segments after it in this 
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ui`     | Vue components, their stories and tests, and the `*.types.ts` of a component with more than six props. A component receives props, emits events and holds no logic.                                             |
 | `model`  | State and behavior: composables (`use<Feature>`), factories (`create<Thing>`), the ports the slice needs declared as interfaces, the orchestration of a scenario.                                               |
-| `api`    | The calls to the core. A file calls a client of `@numen/core-client`, maps the answer field by field into the slice's own type, and turns an error into a `Result`. The `model` of the same slice imports it. |
+| `api`    | The calls to the core. A file exports a factory that takes the clients it calls, maps the answer field by field into the slice's own type, and turns an error into a `Result`. |
 | `lib`    | Pure TypeScript: types, mappers, rules, formatters. No Vue, no DOM, no clock, no timers.                                                                                                                        |
 | `config` | Constants and static tables of the slice.                                                                                                                                                                       |
 
 A `.vue` file lives in `ui/` alone. The words a slice shows are in `words.ts` at the root of the slice. A slice that holds only types and pure functions has `lib/` and `index.ts` and no other segment.
 
-A model never imports the wire. The `model` of a slice imports its own `api` segment directly (`../api`); `api` maps the wire and returns the slice's own types. A call to the core is made by the model of the slice that owns it. A component takes props and emits events, and holds no client, no `api` and no injected service. A test of the model runs against a real in-memory transport (`@numen/core-client/testing`), and a spy is only on the outer edge (the network, the filesystem, the navigator).
+A model never imports the wire. `shared/api/clients.ts` makes the clients from the transports of the window, `app/window/createWindowApi.ts` calls the `api` factories with them, and the composition in `app` hands each `api` to the model that needs it. The `model` imports only the type of its `../api`; `api` maps the wire and returns the slice's own types. A call to the core is made by the model of the slice that owns it. A component takes props and emits events, and holds no client, no `api` and no injected service. A test of the model runs against a real in-memory transport (`@numen/core-client/testing`), and a spy is only on the outer edge (the network, the filesystem, the navigator).
 
 ## I am adding
 
 | I am adding                                                          | It goes to                                                                                                                                                                                                                 |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A call to the core                                                   | `api/` of the slice that owns the type the answer becomes. The clients are bound once in `shared/api/clients.ts`; the error text helpers of `@numen/core-client` are reached through `shared/api/errors.ts`.               |
+| A call to the core                                                   | `api/` of the slice that owns the type the answer becomes. The factory takes the clients it calls, which `shared/api/clients.ts` makes; the error text helpers of `@numen/core-client` are reached through `shared/api/errors.ts`.               |
 | A piece of state of one scenario                                     | `model/` of the feature, or of the entity when the state is the thing's own (the open notes, the open tabs)                                                                                                                |
 | A pure rule, mapper or formatter                                     | `lib/` of the slice that uses it                                                                                                                                                                                           |
-| A screen that is one tab                                             | `pages/<tab>/ui/`, with its state in `model/` and the registration of its tab kind in `model/kind.ts`                                                                                                                      |
+| A screen that is one tab                                             | `pages/<tab>/ui/`, with its state in `model/` and the registration of its tab kind in `model/use<Tab>TabKind.ts`                                                                                                                      |
 | A part of a screen that has state or is drawn on two pages           | A feature (a scenario) or an entity (a thing), imported by the pages                                                                                                                                                       |
 | A command (palette, key, menu)                                       | The feature that owns it: `features/<scenario>/model/commands.ts` declares the identifier, the words, the availability and the handler; `entities/command` holds the `Command` type and `shared/model/command` the palette engine (registry, steps, values, keys, icons). `app` collects the commands of the features and gives them to the palette feature. |
-| A command that a plugin declares                                     | Nothing in the window: the plugin's manifest declares it, and `app/plugins/` passes the declared entries to the palette                                                                                                    |
-| A plugin slot entry or a view a plugin draws                         | Nothing in the window: the plugin registers it and the slot row of `@numen/workbench` draws it. `app/plugins/` binds the slot to the shell.                                                                                    |
+| A command that a plugin declares                                     | Nothing in the window: the plugin's manifest declares it, `features/plugin-commands` reads the declared entries and `app/window/createPluginPalette.ts` passes them to the palette                                                                                                    |
+| A plugin slot entry or a view a plugin draws                         | Nothing in the window: the plugin registers it and the slot row of `@numen/workbench` draws it. `app/window/createPluginHost.ts` binds the slot to the shell.                                                                                    |
 | The order of the entries of a slot, or a move between slots          | The core keeps the layout in `numen.json` under `app.layout.slots`, and the shared slot row takes the gesture. The window adds no layout state.                                                                            |
 | A tab kind of a capability (a viewer, an editor of a file type)      | The plugin's frontend registers it. A tab kind the window owns (welcome, settings) is a page.                                                                                                                              |
 | A type used by two slices                                            | A lower layer; see "Types used by two slices"                                                                                                                                                                              |
@@ -78,18 +78,17 @@ apps/desktop/notes/ui/src/
 ├── main.ts                       entry: creates the window with app/ and mounts it
 ├── app/                          composition and wiring only
 │   ├── App.vue                   the root: places the shell, the pages and the notices
-│   ├── window/                   createWindow(): creates the services (each model imports its own api), returns the few objects App.vue reads
-│   ├── plugins/                  the window's LoaderHost: binds slots, tab kinds, commands, vaults, connections and buffers of the plugin host to slice services
-│   └── bootstrap/                the start-up order and the screen shown when it fails
+│   └── window/                   createWindow(): creates the api of each slice (createWindowApi.ts), the services and the plugin host (createPluginHost.ts), returns the few objects App.vue reads
 ├── pages/
 │   ├── welcome/                  the screen of a window with no tab: its rows and actions
-│   └── settings/                 the settings tab: ui/, model/ (kind.ts, drafts), lib/
+│   └── settings/                 the settings tab: ui/, model/ (the tab kind, the state of the page), lib/
 ├── features/
+│   ├── app-start/                the start-up order and the screen shown when it fails: model/, ui/
 │   ├── command-palette/          find and run a command: ui/, model/ (palette, search, handlers), lib/
 │   ├── file-conflict/            keep or take a file that changed on disk while it was open
 │   ├── plugin-commands/          the commands the enabled plugins declare, their palette rows and their slot entries: model/, lib/
-│   ├── plugin-host/              the plugin host adapter: the services, slots, vaults, notes and window commands the window serves to the plugins: model/, lib/
-│   ├── tab-linking/              link tabs across windows: ui/, model/, api/ (workspace service), lib/
+│   ├── plugin-host/              the plugin host adapter: the services, slots, vaults, notes and window commands the window serves to the plugins: api/, model/, lib/, ui/
+│   ├── tab-linking/              link tabs across windows: ui/, model/, api/ (workspace service)
 │   ├── tab-move/                 send a tab to another window: model/, api/, lib/
 │   ├── window-streams/           the streams the whole window follows (vault changes, edits, focus, tasks, plugin health) and the health of the connection to the core: model/
 │   ├── vault-changes/            apply a change of the vault to the open notes, the tabs and the plugins: model/
@@ -104,10 +103,11 @@ apps/desktop/notes/ui/src/
 │   ├── tab/                      the open tabs: api/ (saved tabs), model/ (useTabs, useTabKinds, useTabPanes, createRestoredTabs), ui/ (the panes of an unavailable tab), lib/
 │   ├── plugin/                   the plugin catalog and what plugins declare: api/, model/
 │   ├── window/                   the window itself: background tasks, quit and focus requests, runtime and kind (secondary or not): api/, model/, lib/
-│   └── command/                  the Command type and the command target that features declare, plus the palette engine (registry, steps, values, keys, to move to shared): lib/, model/
+│   └── command/                  the Command type that features declare and the reader of its title: model/
 └── shared/
-    ├── api/                      clients.ts: the generated clients bound once; errors.ts: the error text helpers
-    ├── lib/                      Result, paths, text ranges, a DOM port: what two or more slices use
+    ├── api/                      clients.ts: makes the core clients from the transports; errors.ts: the error text helpers
+    ├── lib/                      paths, text ranges: what two or more slices use
+    ├── model/                    the palette engine (command/: registry, steps, values, keys), the notices, the remote values
     └── ui/                       a base component that two or more slices draw
 ```
 
@@ -130,16 +130,19 @@ apps/desktop/cards/ui/src/
 ├── features/
 │   ├── app-start/                start the plugins the core lists and tell when the window can be drawn: model/
 │   ├── appearance/               the appearance and the theme palette of @numen/workbench over the theme service: api/, model/
+│   ├── slot-layouts/             the layout of the slots the core keeps: api/, model/
+│   ├── window-keys/              the keys of the window: model/
 │   └── window-tasks/             the background task host of @numen/plugin-host over the window service stream: api/, model/
 ├── entities/
-│   ├── vault/                    the vaults of the installation: api/ (vaults service), lib/ (VaultRow)
+│   ├── vault/                    the vaults of the installation: api/ (vaults service, relations), model/ (the VaultsHost of the plugin host), lib/ (Vault)
 │   ├── tab/                      the tab kinds the plugins register and the one tab the window shows, a plugin view opened on a vault: model/ (open and close), lib/
-│   └── plugin/                   the installed plugins: api/ (plugin catalog), model/
+│   └── plugin/                   the installed plugins: api/ (plugin catalog, connections), model/, lib/
 └── shared/
-    └── api/                      clients.ts: the generated clients bound once; errors.ts: the error text helpers
+    ├── api/                      clients.ts: makes the core clients from the transports; errors.ts: the error text helpers
+    └── lib/                      window.ts: the target of the window
 ```
 
-`words.ts` and the version string belong to the slice that shows them; a string that two slices show is in `shared/config/`.
+`words.ts` and the version string belong to the slice that shows them.
 
 ## The line between window, plugin and core
 
@@ -194,7 +197,7 @@ A structure is judged by what one object does, not by the interfaces it is cut i
 
 ## What the checks enforce
 
-Each structural check and lint rule is listed by what it forbids in [`checks.md`](checks.md). In short, they forbid an import of a higher layer, an import between slices of one layer, an import of a slice other than through its `index.ts`, a segment importing a segment before it in the list above, a `@numen/core-client` import outside an `api` segment, a component outside `ui`, a file in `shared` that one slice uses, a composable that returns more than eight properties, a `.vue` file that calls a client, a plugin imported by a window, a wire type in `libs/ui/components`, a color literal in a style, and the machine clock outside a port. A command declared outside the owning feature's `model/commands.ts`, are refused in review.
+Each structural check and lint rule is listed by what it forbids in [`checks.md`](checks.md). In short, they forbid an import of a higher layer, an import between slices of one layer, an import of a slice other than through its `index.ts`, a segment importing a segment before it in the list above, a `@numen/core-client` import outside an `api` segment, a component outside `ui`, a file in `shared` that one slice uses, a composable that returns more than eight properties, a `.vue` file that calls a client, a plugin imported by a window, a wire type in `libs/ui/components`, a color literal in a style, and the machine clock outside a port. A command declared outside the feature that owns it is refused in review.
 
 A red check is fixed in the code, not by changing the check or moving code out of its sight.
 
@@ -214,7 +217,7 @@ A check sees imports and syntax. These calls are made by the person writing and 
 
 ## Style the placed code follows
 
-- Functions are imperative (`getTab`, `findGroup`, `createTabLinks`, `isEligible`); handlers are `on<Action>`; composables are `use<Feature>`; factories are `create<Thing>`; booleans are `is`, `has`, `can`. Types are singular nouns.
+- Functions are imperative (`getWindowReport`, `findGroupOf`, `createTabLinking`, `isCommandAvailable`); handlers are `on<Action>`; composables are `use<Feature>`; factories are `create<Thing>`; booleans are `is`, `has`, `can`. Types are singular nouns.
 - A fallible operation returns `Result`, and its failure key is `error`.
 - Lengths: a length is a `rem` or `em` literal on the property (`padding: 0.375rem`) or a token; a local custom property is optional (`--row: 1.5rem`) for a dimension that several properties of one component share; `px` only for a 1px hairline border.
 - A comment states a fact the code cannot show. Prose is plain technical English.

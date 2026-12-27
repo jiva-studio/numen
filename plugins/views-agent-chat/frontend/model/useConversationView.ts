@@ -5,12 +5,12 @@
  */
 import { onScopeDispose, ref } from 'vue'
 import type { Paint } from '@numen/ui'
-import type { ConversationContext } from '../types'
+import type { conversationview } from '@numen/plugin-sdk/contracts'
 import { useConversation } from '../thread'
 import { createAgentList, useAgentChoice } from './agents'
 import { WORDS } from '../words'
 
-export function useConversationView(context: ConversationContext, paint?: Paint) {
+export function useConversationView(context: conversationview.Context, paint?: Paint) {
   const list = createAgentList(context.connections, WORDS)
   const agents = useAgentChoice(context.connections, list)
   const conversation = useConversation({

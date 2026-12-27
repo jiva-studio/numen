@@ -148,3 +148,25 @@ describe('a point on a curve whose start does not move', () => {
     expect(createPointOnCurve(stalled)(0)).toEqual({ x: 0, y: 0 })
   })
 })
+
+describe('the length of a curve', () => {
+  const curve: EdgeCurve = {
+    fromPoint: { x: 0, y: 0 },
+    control1: { x: 0, y: 60 },
+    control2: { x: 90, y: 40 },
+    toPoint: { x: 90, y: 100 },
+  }
+  const getDistance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.hypot(b.x - a.x, b.y - a.y)
+
+  it('is more than its chord and less than the way round its controls', () => {
+    const chord = getDistance(curve.fromPoint, curve.toPoint)
+    const round =
+      getDistance(curve.fromPoint, curve.control1) +
+      getDistance(curve.control1, curve.control2) +
+      getDistance(curve.control2, curve.toPoint)
+
+    expect(getLength(curve)).toBeGreaterThan(chord)
+    expect(getLength(curve)).toBeLessThan(round)
+  })
+})

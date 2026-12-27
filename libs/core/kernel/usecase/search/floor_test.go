@@ -6,6 +6,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -151,7 +152,7 @@ func TestFloorPolicyReadsNoStoreForAnEmptyRecipe(t *testing.T) {
 func TestFloorPolicySetRejectsAFloorOutsideTheRange(t *testing.T) {
 	policy := search.NewFloorPolicy(newMemoryFloors(), nil, nil)
 	for _, floor := range []float64{-0.1, 1.01, math.NaN(), math.Inf(1)} {
-		if err := policy.Set(t.Context(), domain.Vault{ID: "v"}, "r", floor); !errors.Is(err, search.ErrInvalidFloor) {
+		if err := policy.Set(t.Context(), domain.Vault{ID: "v"}, "r", floor); !errors.Is(err, plugin.ErrInvalidFloor) {
 			t.Errorf("floor %v gave %v, want ErrInvalidFloor", floor, err)
 		}
 	}

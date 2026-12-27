@@ -673,3 +673,95 @@ func newRoundOver(f *runFixture, h round.Health) *round.Round {
 		Report:   func(context.Context, domain.VaultID, error) {},
 	})
 }
+
+func TestDispatchAllVaults_PassesAgainOverARunningVaultNamedBeforeTheRoundOfTheTimer(t *testing.T) {
+	for _, one := range []struct {
+		name string
+		wake func(*fakeWakes)
+		want pendingVault
+	}{
+		{name: "its files changed", wake: func(w *fakeWakes) { w.Wake("v1") }, want: pendingVault{vault: domain.Vault{ID: "v1", Name: "v1"}, isChange: true}},
+		{name: "the server named a change", wake: func(w *fakeWakes) { w.WakeForSeq("v1", 7) }, want: pendingVault{vault: domain.Vault{ID: "v1", Name: "v1"}, hintSeq: 7}},
+	} {
+		f := newScheduleFixture()
+		f.addVault("v1", 1)
+		passes := newActivePasses()
+		passes.running["v1"] = struct{}{}
+		one.wake(f.wakes)
+
+		if _, err := dispatchAllVaults(t.Context(), f.uc, schedule{}, passes, true, false); err != nil {
+			t.Fatal(err)
+		}
+		if got := passes.requeue["v1"]; got != one.want {
+			t.Errorf("%s: waiting = %+v, want %+v", one.name, got, one.want)
+		}
+	}
+}
+
+func TestDispatchAllVaults_RequeuesNoRunningVaultWithoutAWake(t *testing.T) {
+	f := newScheduleFixture()
+	f.addVault("v1", 1)
+	passes := newActivePasses()
+	passes.running["v1"] = struct{}{}
+
+	if _, err := dispatchAllVaults(t.Context(), f.uc, schedule{}, passes, true, false); err != nil {
+		t.Fatal(err)
+	}
+	if len(passes.requeue) != 0 {
+		t.Errorf("waiting = %+v, want no second pass", passes.requeue)
+	}
+}
+
+func TestDispatchAllVaults_SendsAgainWhenTheServerNamedTheAccountBeforeTheRoundOfTheTimer(t *testing.T) {
+	f := newScheduleFixture()
+	f.addVault("busy", 1)
+	f.addVault("idle", 1)
+	passes := newActivePasses()
+	passes.running["busy"] = struct{}{}
+	f.wakes.pending.IsAll = true
+
+	if _, err := dispatchAllVaults(t.Context(), f.uc, schedule{}, passes, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if !passes.requeue["busy"].isForceSend {
+		t.Errorf("waiting = %+v, want busy to send after its pass", passes.requeue)
+	}
+	if d := takePass(t, passes); d.vault.ID != "idle" || !d.isSending {
+		t.Errorf("pass over %s sending %v, want idle sending", d.vault.ID, d.isSending)
+	}
+}
+
+func TestDispatchNamedVaults_ReadsTheFilesOfARunningVaultInAPassAfterIt(t *testing.T) {
+	f := newScheduleFixture()
+	passes := newActivePasses()
+	passes.running["v1"] = struct{}{}
+
+	dispatchNamedVaults(t.Context(), f.uc, schedule{}, passes, ports.PendingWakes{Changed: []domain.VaultID{"v1"}, Hinted: nil}, true)
+
+	if f.work.calls != 0 {
+		t.Errorf("the files were read %d times beside the pass, want none", f.work.calls)
+	}
+	if !passes.requeue["v1"].isChange {
+		t.Errorf("waiting = %+v, want v1 to pass again after its pass", passes.requeue)
+	}
+}
+
+func TestWaitAndDispatch_PassesOverAHintLeftDuringABackoffOnceItEnded(t *testing.T) {
+	f := newScheduleFixture()
+	f.addVault("v1", 1)
+	f.stream.isOpen = true
+	f.wakes.WakeForSeq("v1", 7)
+	<-f.wakes.WatchWakes()
+	f.wakes.TakeWakes(false)
+	f.clock.WaitFn = func(context.Context, time.Duration) error { return nil }
+	passes := newActivePasses()
+	passes.knownVaults = 1
+
+	if _, err := waitAndDispatch(t.Context(), f.uc, schedule{lastAll: f.clock.Now(), safety: time.Hour}, passes); err != nil {
+		t.Fatal(err)
+	}
+	if _, isStarted := passes.running["v1"]; !isStarted {
+		t.Fatal("no pass over v1 started, want the hint of the backoff passed over before the next hourly round")
+	}
+	takePass(t, passes)
+}

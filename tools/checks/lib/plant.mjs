@@ -55,3 +55,21 @@ function linkInstalledPackages(root, dir) {
     }
   }
 }
+
+/**
+ * Copies the golden plugin template of `root` with `files` added into a folder outside the
+ * repository, and links the installed `node_modules`, so the configuration resolves its packages
+ * the way a plugin does. Returns the folder.
+ */
+export function plantPlugin(root, files) {
+  const template = path.join(root, "plugins/.example");
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "checks-plugin-")));
+  for (const name of ["eslint.config.js", "tsconfig.json"]) fs.copyFileSync(path.join(template, name), path.join(dir, name));
+  fs.cpSync(path.join(template, "numen-rules"), path.join(dir, "numen-rules"), { recursive: true });
+  for (const [name, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), text);
+  }
+  fs.symlinkSync(path.join(root, "node_modules"), path.join(dir, "node_modules"));
+  return dir;
+}

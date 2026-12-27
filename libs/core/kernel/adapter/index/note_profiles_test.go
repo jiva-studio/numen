@@ -313,3 +313,18 @@ func TestATypedNoteIsANoteInEveryOtherWay(t *testing.T) {
 		t.Errorf("the sample's links are %v, want the one it was saved with", links)
 	}
 }
+
+func divisions(
+	t *testing.T,
+	db *DB,
+	vault domain.Vault,
+	paths ...string,
+) map[string][]domain.Heading {
+	t.Helper()
+
+	found, err := db.Notes().Queries().GetHeadings(t.Context(), vault.ID, paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
+}

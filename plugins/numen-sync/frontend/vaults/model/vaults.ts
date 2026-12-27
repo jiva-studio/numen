@@ -202,7 +202,7 @@ export function useVaults(options: UseVaultsOptions) {
 
   const cloudVaults = computed(() => remote.value.filter((one) => !one.isConnected))
   const rows = computed(() => [
-    ...getVaultRows(vaults.value, now(), isReachable.value, remote.value),
+    ...getVaultRows(vaults.value, now(), remote.value),
     ...cloudVaults.value.map(getCloudRow),
   ])
   const freeVaults = computed(() => vaults.value.filter(isFreeVault))

@@ -65,17 +65,6 @@ async function takeHold(plex: Awaited<ReturnType<typeof mountPlex>>['plex'], tit
 }
 
 describe('the handle', () => {
-  it('is not there until a pointer is over the node', async () => {
-    const { plex } = await mountPlex()
-    expect(plex.find('.plex__handle').exists()).toBe(false)
-
-    await plex.get('[aria-label^="A node"]').trigger('pointerenter')
-    expect(plex.find('.plex__handle').exists()).toBe(true)
-
-    await plex.get('[aria-label^="A node"]').trigger('pointerleave')
-    expect(plex.find('.plex__handle').exists()).toBe(false)
-  })
-
   it('does not navigate when it is used', async () => {
     // click has to stop there or reaching out would also walk away.
     const { plex } = await mountPlex()

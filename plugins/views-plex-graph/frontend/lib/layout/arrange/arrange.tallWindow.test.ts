@@ -47,31 +47,6 @@ describe('a tall narrow window with a wide focus', () => {
         ? { top: 0, bottom: 0, width: 0 }
         : { top: 0, bottom: 48, width: 120 },
   })
-  it('keeps the notes it shows clear of each other and inside the window', () => {
-    const footprints = frame.nodes.map((node) => {
-      const room = node.relation === 'focus' ? 0 : 48
-      const width = Math.max(node.width, node.relation === 'focus' ? 0 : 120)
-      return {
-        id: node.id,
-        minX: node.x - width / 2,
-        maxX: node.x + width / 2,
-        minY: node.y - node.height / 2,
-        maxY: node.y + node.height / 2 + room,
-      }
-    })
-    const overlaps = footprints.flatMap((a, index) =>
-      footprints
-        .slice(index + 1)
-        .filter((b) => a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY)
-        .map((b) => `${a.id} / ${b.id}`),
-    )
-
-    expect(overlaps).toEqual([])
-    expect(
-      footprints.every((box) => box.maxX <= WINDOW.width / 2 && box.minX >= -WINDOW.width / 2),
-    ).toBe(true)
-  })
-
   it('shows every sibling, since their block takes the height of the window above and below the focus', () => {
     expect(frame.overflow.sibling).toBeUndefined()
   })

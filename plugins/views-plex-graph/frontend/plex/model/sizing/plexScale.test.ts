@@ -94,6 +94,11 @@ describe('a label half again as large', () => {
     })
   })
 
+  it('is spaced by a room half again as large', () => {
+    const request = { ...DEFAULT_OPTIONS, room: 10 }
+    expect(getOptionsForType(DESIGNED_TYPE * HALF_AGAIN, request).room).toBe(15)
+  })
+
   it('is drawn in the window the screen really has', () => {
     const viewport = { width: 1200, height: 800 }
     expect(scaleOptions({ ...DEFAULT_OPTIONS, viewport }, HALF_AGAIN).viewport).toStrictEqual(

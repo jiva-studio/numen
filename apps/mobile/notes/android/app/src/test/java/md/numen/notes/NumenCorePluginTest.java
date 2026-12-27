@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import androidx.appcompat.app.AppCompatDelegate;
 import com.getcapacitor.JSObject;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +30,13 @@ public class NumenCorePluginTest {
         protected void notifyListeners(String eventName, JSObject data) {
             sent.add(eventName);
         }
+    }
+
+    @Test
+    public void theBarsFollowTheDarkModeOfTheSettings() {
+        assertEquals(AppCompatDelegate.MODE_NIGHT_YES, NumenCorePlugin.getNightMode("dark"));
+        assertEquals(AppCompatDelegate.MODE_NIGHT_NO, NumenCorePlugin.getNightMode("light"));
+        assertEquals(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, NumenCorePlugin.getNightMode("system"));
     }
 
     @Test

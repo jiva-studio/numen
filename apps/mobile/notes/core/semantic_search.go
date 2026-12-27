@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -62,10 +61,6 @@ func limitSettingsCalls(allowed settingKeys, token string, next http.Handler) ht
 	// The settings file holds what other plugins keep, such as the addresses of servers, which no caller of the phone
 	// reads out: the window reads and writes only the settings allowed names.
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/"+numenv1connect.SettingsServiceName+"/") {
-			next.ServeHTTP(w, r)
-			return
-		}
 		// A request without the token reads and writes nothing; the handler behind refuses it.
 		if !hasBearerToken(r, token) {
 			next.ServeHTTP(w, r)
@@ -89,7 +84,7 @@ func limitSettingsCalls(allowed settingKeys, token string, next http.Handler) ht
 				return err
 			})
 		default:
-			http.NotFound(w, r)
+			next.ServeHTTP(w, r)
 		}
 	})
 }

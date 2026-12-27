@@ -189,28 +189,13 @@ func (u update) keepRecording(change host.FileChange) {
 }
 
 func (u update) review(ctx context.Context) error {
-	head, err := u.vault.Feed.ListFileChanges(ctx, host.FileChangeQuery{Since: host.FileChangeCursor{}, Events: getEvents()})
-	if err != nil {
-		return fmt.Errorf("read the file changes: %w", err)
-	}
 	clear(u.recordings.pending)
-	since := host.FileChangeCursor{FeedID: head.Next.FeedID, Seq: 0}
-	for {
-		page, err := u.vault.Feed.ListFileChanges(ctx, host.FileChangeQuery{
-			Since: since, Events: []string{host.EventFileAdded, host.EventFileChanged},
-		})
-		if err != nil {
-			return fmt.Errorf("read the files: %w", err)
-		}
-		if page.IsReset {
-			u.report("walk the recordings", errors.New("the file change feed no longer holds every file"))
-			break
-		}
-		u.keep(page.Changes)
-		since = page.Next
-		if !page.HasMore {
-			break
-		}
+	keep := func(_ context.Context, batch []host.FileChange) error {
+		u.keep(batch)
+		return nil
+	}
+	if _, err := changes.ReadAll(ctx, u.vault.Feed, keep); err != nil {
+		return err
 	}
 	return writePendingFiles(ctx, u.vault, u.recordings.pending)
 }

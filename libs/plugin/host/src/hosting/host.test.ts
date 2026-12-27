@@ -10,7 +10,7 @@ import { STUB_COMPONENT, STUB_CONNECTIONS } from '../testing/stubComponent'
 import { createTestHostDeps, createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
 import { createNoteStore, type NoteStore } from '../testing/noteStore'
 
-const CONVERSATION = 'md.numen.views.agent.chat.conversation'
+const CONVERSATION = 'conversation'
 
 const NO_HOST = createTestHostDeps({
   target: 'desktop.notes',

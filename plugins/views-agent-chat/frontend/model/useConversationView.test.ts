@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { effectScope } from 'vue'
 import type { ConnectionHost } from '@numen/plugin-sdk'
-import type { ConversationContext } from '../types'
+import type { conversationview } from '@numen/plugin-sdk/contracts'
 import { WORDS } from '../words'
 import { createAgentConnections, say, type TaskScript } from '../fixtures'
 import { useConversationView } from './useConversationView'
 
 const open = (
-  context: Partial<ConversationContext> = {},
+  context: Partial<conversationview.Context> = {},
   script: TaskScript = { frames: [say('Because of the leaves.')] },
 ) => {
   const agent = createAgentConnections(script)

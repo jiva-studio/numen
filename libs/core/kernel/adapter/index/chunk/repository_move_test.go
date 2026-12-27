@@ -172,6 +172,21 @@ func TestAFolderMovedInsideItselfKeepsWhatIsMoving(t *testing.T) {
 	}
 }
 
+// A scan can file the files at their new path before the move is written here.
+func TestMoveSources_WithNothingAtTheOldPathChangesNothing(t *testing.T) {
+	t.Parallel()
+	s := newStore(t)
+	s.saveNote(repoVaultA, "science/physics/Entropy.md", "Entropy", false)
+
+	if err := s.db.Chunks().Repository().MoveSources(t.Context(), repoVaultA, "physics", "science/physics"); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := s.paths(repoVaultA); !slices.Equal(got, []string{"science/physics/Entropy.md"}) {
+		t.Errorf("the vault holds %v", got)
+	}
+}
+
 func TestAMoveOntoItsOwnPathChangesNothing(t *testing.T) {
 	t.Parallel()
 	s := newStore(t)
@@ -200,6 +215,9 @@ func TestMoveSources_RenamesFilenameTitledNote(t *testing.T) {
 	title, folded, indexed := s.noteName(row)
 	if title != "Hibernation" || folded != domain.NormalizeName("Hibernation") || indexed != "Hibernation" {
 		t.Errorf("the note is called %q, folded %q, indexed %q", title, folded, indexed)
+	}
+	if n := s.count(`SELECT count(*) FROM titles_fts WHERE titles_fts MATCH 'Torpor'`); n != 0 {
+		t.Error("the earlier name still finds the note")
 	}
 }
 

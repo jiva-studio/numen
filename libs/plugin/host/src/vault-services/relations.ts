@@ -14,6 +14,18 @@ import {
   writeMarker,
 } from './relationWords'
 
+/** The calls of NoteService the relationships of a vault are read and written through. */
+type RelationCalls = Pick<
+  ReturnType<typeof createNoteRpc>,
+  | 'getNoteConnection'
+  | 'saveNoteConnection'
+  | 'deleteNoteConnection'
+  | 'createNoteConnectionSide'
+  | 'deleteNoteConnectionSide'
+  | 'createRelatedNote'
+  | 'listBacklinks'
+>
+
 const toResult = <E>(error: E | null): Result<void, E> =>
   error === null ? asValue(undefined) : asFailure(error)
 
@@ -22,7 +34,7 @@ const toResult = <E>(error: E | null): Result<void, E> =>
  * through `resolveLinks`.
  */
 export const createRelations = (
-  notes: ReturnType<typeof createNoteRpc>,
+  notes: RelationCalls,
   resolveLinks: (from: string, text: string, vault?: string) => Promise<readonly TextLink[]>,
 ): VaultRelations => ({
   roles: CONNECTION_ROLES,

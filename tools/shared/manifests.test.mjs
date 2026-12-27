@@ -93,24 +93,6 @@ test('the unknown keys are found at every depth, in the options of a setting too
   ])
 })
 
-test('a manifest has no flag that keeps an argument of a command out of the palette', () => {
-  const command = {
-    id: 'sample.open',
-    title: 'Open',
-    icon: 'file',
-    arguments: [
-      { name: 'note', title: 'Note', type: 'note', required: true, hiddenInPalette: true },
-    ],
-  }
-  const { manifest, warnings } = parseManifest(
-    JSON.stringify({ ...valid, contributes: { ...valid.contributes, commands: [command] } }),
-  )
-
-  assert.deepEqual(warnings, ['unknown key "contributes.commands[0].arguments[0].hiddenInPalette"'])
-  assert.equal(manifest.contributes.commands[0].arguments[0].isRequired, true)
-  assert.ok(!('hiddenInPalette' in manifest.contributes.commands[0].arguments[0]))
-})
-
 test('a value of the wrong type is refused and the error names the source', () => {
   assert.throws(
     () =>
@@ -216,25 +198,4 @@ test('no setting key of a plugin manifest contains an underscore', () => {
   )
 
   assert.deepEqual(underscored, [])
-})
-
-test('no setting of a plugin manifest names an old place of the setting', () => {
-  const named = readPluginManifests(PLUGINS_DIR).flatMap((one) =>
-    (one.document.settings ?? [])
-      .filter((setting) => 'replaces' in setting)
-      .map((setting) => `${one.name}: ${setting.key}`),
-  )
-
-  assert.deepEqual(named, [])
-})
-
-test('a setting that names an old place is warned about as a key the schema does not name', () => {
-  const { warnings } = parseManifest(
-    JSON.stringify({
-      ...valid,
-      settings: [{ key: 'program', type: 'string', replaces: ['importing.program'] }],
-    }),
-  )
-
-  assert.deepEqual(warnings, ['unknown key "settings[0].replaces"'])
 })

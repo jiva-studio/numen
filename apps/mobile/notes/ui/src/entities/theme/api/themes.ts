@@ -5,14 +5,15 @@
  */
 import { ref, type Ref } from 'vue'
 import {
-  createThemeClient,
+  createAppearanceClient,
+  type AppearanceClient,
   type ThemeAppearance,
-  type ThemeClient,
   type ThemeMode,
 } from '@numen/core-client'
 import { reportFailure, runInBackground } from '@numen/ui'
 import numenTokens from '@numen/ui/tokens.css?raw'
 import type { ThemeClients } from '@/shared/api/clients'
+import { NumenCore } from '@/shared/api/numenCore'
 
 export type { ThemeMode }
 
@@ -59,9 +60,10 @@ function getShownId(name: string): string {
 function drawMode(mode: ThemeMode): void {
   const scheme = mode === 'system' ? 'light dark' : mode
   writeStyle(MODE_STYLE, `:root { color-scheme: ${scheme}; }`)
+  runInBackground(NumenCore.setDarkMode({ mode }), reportFailure)
 }
 
-async function drawSwatches(client: ThemeClient, appearance: ThemeAppearance): Promise<void> {
+async function drawSwatches(client: AppearanceClient, appearance: ThemeAppearance): Promise<void> {
   const sheets = await Promise.all(
     appearance.themes
       .filter((one) => one.name !== NUMEN_THEME)
@@ -80,7 +82,7 @@ async function drawSwatches(client: ThemeClient, appearance: ThemeAppearance): P
  * the last one chosen.
  */
 export async function createThemeSource(rpc: ThemeClients): Promise<ThemeSource> {
-  const client = createThemeClient(rpc)
+  const client = createAppearanceClient(rpc)
   const appearance = await client.getAppearance()
   const mode = ref(appearance.mode)
   let savedMode = appearance.mode

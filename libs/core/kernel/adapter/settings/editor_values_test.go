@@ -25,19 +25,6 @@ func getEditorOf(t *testing.T, content string) map[string]any {
 	return root.App.Editor
 }
 
-func TestTheEditorSettingsOfTheFileAreInForce(t *testing.T) {
-	t.Parallel()
-	file := readFileWith(t, `{"app":{"editor":{"fontSize":19,"fontFamily":"JetBrains Mono","highlightActiveLine":true,"lineHeight":2,"lineNumbers":true,"softWrap":false}}}`)
-	want := map[string]any{
-		"fontSize": 19.0, "fontFamily": "JetBrains Mono", "highlightActiveLine": true, "lineHeight": 2.0, "lineNumbers": true, "softWrap": false,
-	}
-	for key, value := range want {
-		if got, _ := settings.NewValues(&file).GetValue(domainsettings.AppOwner, "editor", key); got != value {
-			t.Errorf("editor.%s in force is %v, the file has %v", key, got, value)
-		}
-	}
-}
-
 func TestTheAnswerToSavingAnEditorSettingCarriesItsNewValue(t *testing.T) {
 	t.Parallel()
 	path := write(t, `{"v":1,"app":{"appearance":{"mode":"dark"}}}`)

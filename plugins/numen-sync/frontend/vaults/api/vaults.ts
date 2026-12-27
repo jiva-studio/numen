@@ -9,6 +9,10 @@ import { read } from '../../api/call'
 
 type VaultState = 'notConnected' | 'connected' | 'copy' | 'received'
 
+/** The one state the sync of a vault, or of all the synced vaults of the device, is shown in. */
+export type SyncPhase =
+  'none' | 'notSyncing' | 'waiting' | 'updatingKey' | 'paused' | 'conflict' | 'syncing' | 'synced'
+
 type DeletionsDirection = 'send' | 'apply'
 
 export type DeletionsChoice = 'remove' | 'keep'
@@ -25,10 +29,10 @@ export interface Vault {
   readonly name: string
   readonly path: string
   readonly state: VaultState
+  readonly phase: SyncPhase
   readonly lastSyncedAt: string
   readonly conflictCount: number
   readonly pausedDeletions?: PausedDeletions | null
-  readonly syncing: boolean
   readonly syncedBytes: number
   readonly totalBytes: number
   readonly pendingFiles: number
@@ -43,11 +47,6 @@ export interface RemoteVault {
   readonly name: string
   readonly isConnected: boolean
   readonly sizeBytes: number
-}
-
-interface StatusItem {
-  readonly key: string
-  readonly text: string
 }
 
 type Empty = Record<string, never>
@@ -92,12 +91,13 @@ interface DeleteCloudVaultRequest {
 
 /**
  * isReachable is false while isSyncChosen is false: the server is not asked before the person chooses Numen Sync.
+ * stopReason is the text of the error that stops the sync, empty while none does.
  */
 interface GetStatusResponse {
   readonly hasIdentity: boolean
   readonly isSyncChosen: boolean
   readonly isReachable: boolean
-  readonly items: readonly StatusItem[]
+  readonly stopReason: string
   readonly subscriptionChanges: number
   readonly catalogChanges: number
 }
@@ -113,9 +113,10 @@ interface ReadOptions {
 /** The options of a read for a view: it does not start the backend. */
 export const WITHOUT_START: ReadOptions = { startsPlugin: false }
 
-/** The status of this device and its vaults, as getStatus and listVaults answer them. */
+/** The status of this device and its vaults, as getStatus and listVaults answer them, and the one phase of all its synced vaults. */
 export interface StatusChange {
   readonly status: GetStatusResponse
+  readonly phase: SyncPhase
   readonly vaults: readonly Vault[]
 }
 
@@ -134,7 +135,7 @@ const NO_IDENTITY: GetStatusResponse = {
   hasIdentity: false,
   isSyncChosen: false,
   isReachable: false,
-  items: [],
+  stopReason: '',
   subscriptionChanges: 0,
   catalogChanges: 0,
 }

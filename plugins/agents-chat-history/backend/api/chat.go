@@ -1,10 +1,14 @@
 // Package api defines the JSON messages of the history service.
 package api
 
-import "time"
+import (
+	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/chathistory"
+)
 
 const (
-	Service            = "md.numen.agents.chat.history"
+	Service            = chathistory.PluginID
 	MethodBeginTurn    = "BeginTurn"
 	MethodFinishTurn   = "FinishTurn"
 	MethodListChats    = "ListChats"

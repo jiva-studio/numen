@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { getUserAgent } from './shared/api/dom'
-import { LIGHTNING_CSS, createWindowAliases, createWindowConfig } from './vite'
+import { THEME_SWITCHING_OPTIONS, createWindowAliases, createWindowConfig } from './vite'
 
 const ROOT = 'file:///repo/apps/desktop/sample/ui/vite.config.ts'
 
@@ -44,7 +44,7 @@ describe('createWindowConfig', () => {
     })
 
     expect(config.plugins).toStrictEqual([{ name: 'vue' }, { name: 'host-module-entries' }])
-    expect(config.css).toStrictEqual({ lightningcss: LIGHTNING_CSS })
+    expect(config.css).toStrictEqual({ lightningcss: THEME_SWITCHING_OPTIONS })
     expect(config.resolve).toStrictEqual({ alias: createWindowAliases(ROOT) })
     expect(config.build?.outDir).toBe(
       '../../../../libs/core/kernel/adapter/window/sample/pages/app',

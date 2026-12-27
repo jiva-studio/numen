@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
@@ -103,7 +104,7 @@ func startEndedRun(t *testing.T, p *pair) *changingSubscription {
 	ended := &changingSubscription{}
 	ended.phase.Store(int32(subscriptiondomain.PhaseReadOnly))
 	rounds := p.a.RoundDeps()
-	rounds.Warn = subscription.NewWarn(subscription.WarnDeps{Subscriptions: ended, Health: rounds.Health})
+	rounds.Warn = subscription.NewWarn(subscription.WarnDeps{Subscriptions: ended, Health: rounds.Health, AccountPluginID: accountprotocol.AccountPluginID})
 	deps := p.a.RunDeps(interval, p.a.NewWakes())
 	deps.Round = round.NewRound(rounds)
 	startRunOver(t, deps)
