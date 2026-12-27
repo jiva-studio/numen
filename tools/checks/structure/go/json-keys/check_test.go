@@ -110,8 +110,8 @@ func TestIsCheckedNamedType_SkipsProtocolTypes(t *testing.T) {
 			t.Errorf("isCheckedNamedType(%s.Note) = %v, want %v", path, got, want)
 		}
 	}
-	if failure := types.Universe.Lookup("error").Type().(*types.Named); isCheckedNamedType(failure) {
-		t.Error("isCheckedNamedType(error) = true, want false")
+	if builtin, isNamed := types.Universe.Lookup("error").Type().(*types.Named); !isNamed || isCheckedNamedType(builtin) {
+		t.Error("the builtin type error is checked, want it skipped")
 	}
 }
 
