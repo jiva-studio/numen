@@ -63,7 +63,6 @@ type Library struct {
 	Reads map[string]int
 }
 
-// File is one file of a Library.
 type File struct {
 	Kind     domain.SourceKind
 	Raw      []byte

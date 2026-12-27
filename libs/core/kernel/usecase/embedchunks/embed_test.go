@@ -32,7 +32,7 @@ func cutBooks(tb testing.TB, index *chunkIndex, shelf *libraryfake.Library, v do
 	if _, err := (newExtract(libraryfake.Vaults{v.ID: shelf}, index)).Execute(tb.Context(), v); err != nil {
 		tb.Fatal(err)
 	}
-	small := indexfile.ListSmallChunks(tb, index.db, v)
+	small := indexfile.ListSmallChunks(tb.Context(), tb, index.db, v)
 	if len(small) == 0 {
 		tb.Fatal("the book was not cut into anything that carries a vector")
 	}
@@ -66,7 +66,7 @@ func TestEmbeddingCarriesOnWhereItStopped(t *testing.T) {
 		t.Fatal("a canceled context did not stop the run")
 	}
 
-	part := index.countEmbedded(t, libraryfake.GetFirst(), model)
+	part := index.countEmbeddedChunks(t, libraryfake.GetFirst(), model)
 	if interrupted.saved != interrupted.after || part == 0 || part == len(small) {
 		t.Fatalf("the interrupted run embedded %d of %d chunks, want some of them", part, len(small))
 	}
@@ -256,7 +256,7 @@ func TestEmbeddingStaysInsideItsVault(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	mine, theirs := indexfile.ListSmallChunks(t, index.db, libraryfake.GetFirst()), indexfile.ListSmallChunks(t, index.db, libraryfake.GetSecond())
+	mine, theirs := indexfile.ListSmallChunks(ctx, t, index.db, libraryfake.GetFirst()), indexfile.ListSmallChunks(ctx, t, index.db, libraryfake.GetSecond())
 	if len(mine) == 0 || len(theirs) == 0 {
 		t.Fatal("both vaults have to hold chunks for this to say anything")
 	}
@@ -267,7 +267,7 @@ func TestEmbeddingStaysInsideItsVault(t *testing.T) {
 		t.Fatal(err)
 	}
 	index.checkEmbeddedOnce(t, libraryfake.GetFirst(), model, mine)
-	if got := index.countEmbedded(t, libraryfake.GetSecond(), model); got != 0 {
+	if got := index.countEmbeddedChunks(t, libraryfake.GetSecond(), model); got != 0 {
 		t.Fatalf("embedding the first vault gave %d chunks of the second a vector", got)
 	}
 
@@ -516,7 +516,7 @@ func TestProgressNamesTheSourceBeingEmbedded(t *testing.T) {
 	cutBooks(t, index, shelf, first)
 
 	aChunks := 0
-	for _, chunk := range indexfile.ListSmallChunks(t, index.db, first) {
+	for _, chunk := range indexfile.ListSmallChunks(t.Context(), t, index.db, first) {
 		if chunk.Path == pathA {
 			aChunks++
 		}

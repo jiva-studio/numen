@@ -38,7 +38,6 @@ func openBookIndex(t *testing.T) *bookIndex {
 	return &bookIndex{db: db, written: &extractionLog{SourceRepository: db.Chunks().Sources()}}
 }
 
-// countExtractions returns how many times the chunks of the file at path were written.
 func (x *bookIndex) countExtractions(path string) int {
 	n := 0
 	for _, e := range x.written.extractions {
@@ -49,7 +48,6 @@ func (x *bookIndex) countExtractions(path string) int {
 	return n
 }
 
-// getSource returns what the index holds about the file at path, and false when it holds nothing.
 func (x *bookIndex) getSource(t *testing.T, v domain.Vault, path string) (source.Text, bool) {
 	t.Helper()
 	found, isSource, err := x.db.Chunks().Sources().GetSourceText(t.Context(), v.ID, path)
@@ -59,10 +57,9 @@ func (x *bookIndex) getSource(t *testing.T, v domain.Vault, path string) (source
 	return found, isSource
 }
 
-// isCut reports whether the index holds a small chunk of the file at path.
 func (x *bookIndex) isCut(t *testing.T, v domain.Vault, path string) bool {
 	t.Helper()
-	for _, one := range indexfile.ListSmallChunks(t, x.db, v) {
+	for _, one := range indexfile.ListSmallChunks(t.Context(), t, x.db, v) {
 		if one.Path == path {
 			return true
 		}
@@ -70,7 +67,6 @@ func (x *bookIndex) isCut(t *testing.T, v domain.Vault, path string) bool {
 	return false
 }
 
-// getLargeChunk returns the large chunk the index holds the given small chunk in.
 func (x *bookIndex) getLargeChunk(t *testing.T, v domain.Vault, id domain.ChunkID) chunk.Record {
 	t.Helper()
 	row, err := chunk.ParseRow(id)
@@ -92,10 +88,9 @@ func (x *bookIndex) getLargeChunk(t *testing.T, v domain.Vault, id domain.ChunkI
 	return large
 }
 
-// findWord returns the passages of the files of the vault that hold the word.
-func (x *bookIndex) findWord(t *testing.T, v domain.Vault, word string) []domain.SearchResult {
+func (x *bookIndex) findWord(ctx context.Context, t *testing.T, v domain.Vault, word string) []domain.SearchResult {
 	t.Helper()
-	found, err := x.db.Chunks().Search().FindLexical(t.Context(), v.ID, source.LexicalQuery{
+	found, err := x.db.Chunks().Search().FindLexical(ctx, v.ID, source.LexicalQuery{
 		Text: word, Kinds: []domain.SourceKind{domain.KindFile}, Limit: 20,
 	})
 	if err != nil {

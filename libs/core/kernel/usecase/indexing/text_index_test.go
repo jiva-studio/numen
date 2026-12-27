@@ -64,7 +64,7 @@ func TestABookIsSplitIntoChunksRecordedWithTheRecipeThatSplitThem(t *testing.T) 
 				t.Fatal(err)
 			}
 			located := 0
-			small := indexfile.ListSmallChunks(t, index.db, libraryfake.GetFirst())
+			small := indexfile.ListSmallChunks(ctx, t, index.db, libraryfake.GetFirst())
 			large := map[int64]chunk.Record{}
 			for _, c := range small {
 				if got := domain.HashContent([]byte(getPlace(t, book.Text, c.Start, c.Length))); got != c.ChunkHash {
@@ -94,7 +94,6 @@ func TestABookIsSplitIntoChunksRecordedWithTheRecipeThatSplitThem(t *testing.T) 
 	}
 }
 
-// getPlace returns the length bytes of the text at start.
 func getPlace(t *testing.T, text string, start, length int) string {
 	t.Helper()
 	if start < 0 || start+length > len(text) {
@@ -283,7 +282,7 @@ func TestExtractionStaysInsideItsVault(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.vault.Name, func(t *testing.T) {
-			chunks := indexfile.ListSmallChunks(t, index.db, c.vault)
+			chunks := indexfile.ListSmallChunks(ctx, t, index.db, c.vault)
 			if len(chunks) == 0 {
 				t.Fatalf("%s holds no chunk that carries a vector", c.vault.Name)
 			}
@@ -292,10 +291,10 @@ func TestExtractionStaysInsideItsVault(t *testing.T) {
 					t.Fatalf("%s holds a chunk of %s", c.vault.Name, one.Path)
 				}
 			}
-			if found := index.findWord(t, c.vault, c.holds); len(found) == 0 {
+			if found := index.findWord(ctx, t, c.vault, c.holds); len(found) == 0 {
 				t.Errorf("no chunk of %s holds %q, a word of its book", c.vault.Name, c.holds)
 			}
-			if found := index.findWord(t, c.vault, c.absent); len(found) != 0 {
+			if found := index.findWord(ctx, t, c.vault, c.absent); len(found) != 0 {
 				t.Errorf("%d chunks of %s hold %q, a word of the other vault", len(found), c.vault.Name, c.absent)
 			}
 			recognized, err := index.db.Chunks().Sources().GetFileStats(ctx, c.vault.ID, domain.KindFile)

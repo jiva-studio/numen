@@ -60,10 +60,10 @@ func TestEmbeddingWithAnotherWidthAndAddressWritesNewVectorsAndKeepsTheOldOnes(t
 	index.checkEmbeddedOnce(t, libraryfake.GetFirst(), large, small)
 
 	index.fit(t, large, true)
-	if got := index.countEmbedded(t, libraryfake.GetFirst(), narrow); got != 0 {
+	if got := index.countEmbeddedChunks(t, libraryfake.GetFirst(), narrow); got != 0 {
 		t.Errorf("%d chunks carry a vector of the old recipe after a rebuild, want none", got)
 	}
-	if got := index.countEmbedded(t, libraryfake.GetFirst(), large); got != len(small) {
+	if got := index.countEmbeddedChunks(t, libraryfake.GetFirst(), large); got != len(small) {
 		t.Errorf("%d chunks carry a vector of the new recipe after a rebuild, want %d", got, len(small))
 	}
 }

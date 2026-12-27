@@ -68,8 +68,6 @@ func openChunkIndex(tb testing.TB) *chunkIndex {
 	return x
 }
 
-// fit makes the index hold vectors of the model, as opening a vault does. A rebuild deletes the vectors
-// of every other model.
 func (x *chunkIndex) fit(tb testing.TB, model sourcefake.Embedder, isRebuild bool) {
 	tb.Helper()
 	if err := indexing.NewFitIndex(x.db.Chunks().VectorIndex(), nil, isRebuild).Execute(tb.Context(), sourcefake.Wrap(model)); err != nil {
@@ -77,8 +75,7 @@ func (x *chunkIndex) fit(tb testing.TB, model sourcefake.Embedder, isRebuild boo
 	}
 }
 
-// countEmbedded returns how many small chunks of the vault carry a vector of the model.
-func (x *chunkIndex) countEmbedded(tb testing.TB, v domain.Vault, model sourcefake.Embedder) int {
+func (x *chunkIndex) countEmbeddedChunks(tb testing.TB, v domain.Vault, model sourcefake.Embedder) int {
 	tb.Helper()
 	_, embedded, err := x.db.Chunks().Vectors().GetProgress(tb.Context(), v.ID, model.Describe().Recipe())
 	if err != nil {
@@ -87,8 +84,6 @@ func (x *chunkIndex) countEmbedded(tb testing.TB, v domain.Vault, model sourcefa
 	return int(embedded)
 }
 
-// checkEmbeddedOnce fails the test unless a vector of the model was written once for each of the chunks
-// and the index holds it.
 func (x *chunkIndex) checkEmbeddedOnce(tb testing.TB, v domain.Vault, model sourcefake.Embedder, chunks []domain.SearchResult) {
 	tb.Helper()
 	writes := map[domain.ChunkID]int{}
@@ -104,7 +99,7 @@ func (x *chunkIndex) checkEmbeddedOnce(tb testing.TB, v domain.Vault, model sour
 			tb.Fatalf("a vector was written %d times for chunk %s, want once", writes[chunk.ChunkID], chunk.ChunkID)
 		}
 	}
-	if got := x.countEmbedded(tb, v, model); got != len(chunks) {
+	if got := x.countEmbeddedChunks(tb, v, model); got != len(chunks) {
 		tb.Fatalf("%d chunks of %s carry a vector, want %d", got, v.Name, len(chunks))
 	}
 }

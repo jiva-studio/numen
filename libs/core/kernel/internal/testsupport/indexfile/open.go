@@ -1,6 +1,7 @@
 package indexfile
 
 import (
+	"context"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
@@ -27,10 +28,10 @@ func Open(tb testing.TB, vaults ...domain.Vault) *index.DB {
 
 // ListSmallChunks returns the small chunks the index holds of a vault: the ones that lack a vector
 // under a recipe no model has.
-func ListSmallChunks(tb testing.TB, db *index.DB, v domain.Vault) []domain.SearchResult {
+func ListSmallChunks(ctx context.Context, tb testing.TB, db *index.DB, v domain.Vault) []domain.SearchResult {
 	tb.Helper()
 	const all = 100_000
-	found, _, err := db.Chunks().Sources().GetUnembeddedChunks(tb.Context(), v.ID, "no model", "", all)
+	found, _, err := db.Chunks().Sources().GetUnembeddedChunks(ctx, v.ID, "no model", "", all)
 	if err != nil {
 		tb.Fatal(err)
 	}
