@@ -3,14 +3,15 @@ package vaulttest
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
-// templateEnv names the database that RunTests built for the test process.
-const templateEnv = "NUMEN_TEST_INDEX_TEMPLATE"
+// templateFlag is the flag of the test binary that holds the path of the database RunTests built.
+const templateFlag = "numen.template"
 
 // Template is a database handed out as copies. Each copy is a file of its own, so tests that run
 // in parallel share nothing.
@@ -45,9 +46,7 @@ func (t *Template) runTests(m *testing.M) (code int, err error) {
 	if err := t.buildAt(context.Background(), path); err != nil {
 		return 0, err
 	}
-	if err := os.Setenv(templateEnv, path); err != nil {
-		return 0, err
-	}
+	flag.String(templateFlag, path, "the database the tests copy")
 	return m.Run(), nil
 }
 
@@ -63,14 +62,14 @@ func (t *Template) GetPath(tb testing.TB) string {
 // a package whose TestMain does not call RunTests.
 func (t *Template) CopyTo(tb testing.TB, path string) {
 	tb.Helper()
-	built := os.Getenv(templateEnv)
-	if built == "" {
+	built := flag.Lookup(templateFlag)
+	if built == nil {
 		if err := t.buildAt(tb.Context(), path); err != nil {
 			tb.Fatal(err)
 		}
 		return
 	}
-	body, err := os.ReadFile(built)
+	body, err := os.ReadFile(built.Value.String())
 	if err != nil {
 		tb.Fatal(err)
 	}
