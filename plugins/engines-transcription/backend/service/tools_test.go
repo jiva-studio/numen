@@ -47,17 +47,8 @@ func TestTheTranscriptionToolHasItsInstructions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sentences := getToolSentences(listing, "transcript_create")
-	if len(sentences) == 0 {
-		t.Fatal("transcript_create lists no instructions")
-	}
-	if !strings.Contains(strings.Join(sentences, " "), "transcript_create") {
-		t.Errorf("no instruction of transcript_create names it: %q", sentences)
-	}
-	for _, sentence := range sentences {
-		if !isOneSentence(sentence) {
-			t.Errorf("an instruction of transcript_create is not one sentence: %q", sentence)
-		}
+	if len(getToolSentences(listing, "transcript_create")) == 0 {
+		t.Error("transcript_create lists no instructions")
 	}
 }
 

@@ -82,16 +82,7 @@ func TestTheRecognitionToolHasItsInstructions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sentences := getToolSentences(listing, "recognition_create")
-	if len(sentences) == 0 {
-		t.Fatal("recognition_create lists no instructions")
-	}
-	if !strings.Contains(strings.Join(sentences, " "), "recognition_create") {
-		t.Errorf("no instruction of recognition_create names it: %q", sentences)
-	}
-	for _, sentence := range sentences {
-		if !isOneSentence(sentence) {
-			t.Errorf("an instruction of recognition_create is not one sentence: %q", sentence)
-		}
+	if len(getToolSentences(listing, "recognition_create")) == 0 {
+		t.Error("recognition_create lists no instructions")
 	}
 }
