@@ -5,9 +5,11 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/healthkeytest"
 )
 
 // heldLimit is the most changes a pull holds in one list.
@@ -86,5 +88,30 @@ func TestReportRollbacks_ClearsWithoutRollbacksAndShowsTheFirst(t *testing.T) {
 	item, ok := spy.reported[KeyRollback]
 	if !ok || item.Detail != "first.md" || item.Severity != health.Error {
 		t.Errorf("reported rollback = (%+v, %v)", item, ok)
+	}
+}
+
+func TestTheHealthItemsOfAPullAreValid(t *testing.T) {
+	spy := &spyHealth{reported: map[string]health.Item{}, cleared: nil}
+	r := New(spy, "01M7WEFFR86SKR8EG3SV5HF4XS")
+	if err := errors.Join(r.AddFailure(errors.New("missing blob")), r.AddRollback("a.md"), r.AddJump("a.md")); err != nil {
+		t.Fatal(err)
+	}
+	r.AddUnsaved("a.md")
+
+	if err := errors.Join(r.ReportFailures(t.Context()), r.ReportRollbacks(t.Context()), r.ReportJumps(t.Context()), r.ReportUnsaved(t.Context())); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(spy.reported) != 4 {
+		t.Fatalf("reported = %+v, want four items", spy.reported)
+	}
+	for key, item := range spy.reported {
+		if !healthkeytest.IsValid(key) {
+			t.Errorf("the key %q is not valid", key)
+		}
+		if count := utf8.RuneCountInString(item.Text); count == 0 || count > health.MaxTextLength {
+			t.Errorf("the text %q of %q has %d characters, want 1 to %d", item.Text, key, count, health.MaxTextLength)
+		}
 	}
 }

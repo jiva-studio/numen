@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/healthkeytest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/pulltest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/write"
 )
@@ -50,8 +51,8 @@ func TestDownload_DefersADamagedFileAndReportsIt(t *testing.T) {
 	if len(w.Downloads.Discarded) != 1 {
 		t.Errorf("discarded = %d, want 1", len(w.Downloads.Discarded))
 	}
-	if _, ok := w.Health.Reported[write.KeyIntegrity]; !ok {
-		t.Errorf("missing KeyIntegrity health report")
+	if _, ok := w.Health.Reported[write.KeyIntegrity]; !ok || !healthkeytest.IsValid(write.KeyIntegrity) {
+		t.Errorf("health items = %+v, want one under a valid key %q", w.Health.Reported, write.KeyIntegrity)
 	}
 	if at, isHeld := pulltest.GetHold(w.Progress); !isHeld || at != 5 {
 		t.Errorf("hold = (%d, %v), want (5, true)", at, isHeld)

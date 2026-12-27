@@ -62,9 +62,14 @@ func TestGetCodeAndGetText_DistinguishShareErrorsFromOtherErrors(t *testing.T) {
 		"not a code":       {err: fmt.Errorf("%w: base64", share.ErrBadCode), wantCode: server.CodeInvalidArgument, wantText: "This is not a reader code or an invitation."},
 		"no such share":    {err: share.ErrUnknownShare, wantCode: server.CodeNotFound, wantText: "This share does not exist or is not meant for you."},
 		"another error":    {err: errors.New("broken"), wantCode: server.CodeInternal, wantText: GenericText},
+		"a changed file":   {err: fmt.Errorf("drop: %w", host.ErrChanged), wantCode: server.CodeFailedPrecondition, wantText: "The file changed while it was read. Try again."},
 		"a folder not left": {err: errors.Join(share.ErrNotLeft, errors.New("disk full")),
 			wantCode: server.CodeFailedPrecondition, wantText: "The folder was not left: the change could not be saved on this device"},
-		"changed identity":      {err: share.ErrChangedIdentity, wantCode: server.CodeFailedPrecondition, wantText: "This person has another identity than before"},
+		"changed identity": {err: share.ErrChangedIdentity, wantCode: server.CodeFailedPrecondition, wantText: "This person has another identity than before"},
+		"the most readers": {err: fmt.Errorf("add: %w", share.ErrShareFull), wantCode: server.CodeFailedPrecondition, wantText: "The folder has the most readers (10,000)"},
+		"a full log": {err: fmt.Errorf("rotate: %w", share.ErrShareLogFull),
+			wantCode: server.CodeFailedPrecondition, wantText: "This folder has had too many sharing changes; stop sharing it and share it again"},
+		"a name over 200 bytes": {err: fmt.Errorf("add: %w", share.ErrLabelTooLong), wantCode: server.CodeFailedPrecondition, wantText: "The name is too long"},
 		"refused by the server": {err: share.ErrReaderNotAdded, wantCode: server.CodeFailedPrecondition, wantText: "The reader could not be added; the reader may not have signed in to sync yet"},
 	} {
 		if got := GetCode(one.err); got != one.wantCode {

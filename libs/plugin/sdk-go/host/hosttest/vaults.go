@@ -170,19 +170,6 @@ func (v *Vault) checkOverlap(root string) error {
 	return nil
 }
 
-// Beside links the vault with this one, so each lists the other and resolves it by
-// identity. Vaults linked to one vault are known to all vaults that know either.
-func (v *Vault) LinkBeside(other *Vault) {
-	if v.world == other.world {
-		return
-	}
-	merged := v.world
-	for _, member := range other.world.members {
-		member.world = merged
-		merged.members = append(merged.members, member)
-	}
-}
-
 func (v *Vault) GetVault(ctx context.Context) (domain.Vault, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()

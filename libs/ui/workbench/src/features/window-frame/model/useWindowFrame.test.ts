@@ -1,9 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
+import { hasDocument } from '@numen/ui'
+import type * as Ui from '@numen/ui'
 import { MAC_BUTTONS_INSET } from '../lib/sizes'
 import { getWindowEdge } from './frameEdge'
 import { useWindowFrame } from './useWindowFrame'
+
+vi.mock('@numen/ui', async (importOriginal) => {
+  const ui = await importOriginal<typeof Ui>()
+  return { ...ui, hasDocument: vi.fn(ui.hasDocument) }
+})
 
 type FrameControls = Parameters<typeof useWindowFrame>[0]
 
@@ -92,14 +99,16 @@ describe('useWindowFrame', () => {
     globalThis.dispatchEvent(new Event('resize'))
     await flushPromises()
     expect(resizeReads).toBe(beforeDispose)
+  })
 
-    // Survives when document is undefined.
-    vi.stubGlobal('document', undefined)
-    try {
-      expect(() => useWindowFrame(createRuntime('windows').runtime)).not.toThrow()
-    } finally {
-      vi.unstubAllGlobals()
-    }
+  it('does not reach for the root element where there is no document', () => {
+    const readRoot = vi.spyOn(document, 'documentElement', 'get')
+    vi.mocked(hasDocument).mockReturnValueOnce(false)
+
+    useWindowFrame(createRuntime('windows').runtime)
+
+    expect(readRoot).not.toHaveBeenCalled()
+    readRoot.mockRestore()
   })
 })
 
