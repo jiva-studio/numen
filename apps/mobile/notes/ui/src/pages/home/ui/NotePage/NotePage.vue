@@ -88,21 +88,23 @@ function onSave(): void {
   block-size: 100%;
 }
 
+/* The text scrolls under the folder and fades out there. */
 .note-page__folder {
   position: absolute;
   z-index: 1;
   inset-block-start: 0;
   inset-inline: 0;
   margin: 0;
-  padding: 3.5rem var(--numen-gutter) 0.625rem;
-  background: var(--numen-surface);
+  padding: 3.5rem var(--numen-gutter) 2rem;
+  background: linear-gradient(var(--numen-surface) calc(100% - 2rem), transparent);
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
+  pointer-events: none;
 }
 
 .note-page__text {
   --editor-lead: 7rem;
-  --editor-room-above: 6rem;
+  --editor-room-above: 7rem;
   --editor-room-below: calc(max(var(--numen-float-above), var(--foot)) + 2rem);
   --editor-block-gutter: var(--numen-gutter);
   block-size: 100%;
