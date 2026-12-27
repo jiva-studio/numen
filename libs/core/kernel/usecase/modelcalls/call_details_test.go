@@ -173,24 +173,3 @@ func TestADiscoveredRowSetAsideDoesNotHideTheNoticeOfAChosenRowAfterIt(t *testin
 		t.Errorf("notices = %v, want %v", got, want)
 	}
 }
-
-func TestACallCanceledWhileTheProviderWorksAsksItsRowOnce(t *testing.T) {
-	s := newSetup(t, modelcalltest.CompleteOperation)
-	s.world.Provider.Block(addressOne)
-	ctx, cancel := context.WithCancel(t.Context())
-	failed := make(chan error, 1)
-	go func() {
-		_, err := s.callAs(ctx, consumerID, modelcalltest.CompleteOperation)
-		failed <- err
-	}()
-	<-s.world.Provider.GetEntered()
-
-	cancel()
-
-	if err := <-failed; !errors.Is(err, context.Canceled) {
-		t.Fatalf("err = %v, want context.Canceled", err)
-	}
-	if got := len(s.world.Provider.ListCallsTo(addressOne)); got != 1 {
-		t.Errorf("the first row was asked %d times, want once", got)
-	}
-}

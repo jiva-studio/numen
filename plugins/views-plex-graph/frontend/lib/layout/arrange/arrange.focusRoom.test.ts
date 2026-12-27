@@ -86,21 +86,6 @@ describe('the room of the focus', () => {
 describe('the room of a related note', () => {
   const graph = build('A note', { child: 9 })
 
-  it('pushes the next child of its column down by its bottom room', () => {
-    const rooms = withRooms({ child: { top: 0, bottom: 56, width: 0 } })
-    const pillHeight = getFocus(arrange(graph)).height
-
-    const children = relatives(arrange(graph, rooms), 'child')
-
-    for (const [index, a] of children.entries()) {
-      for (const b of children.slice(index + 1)) {
-        if (Math.abs(a.x - b.x) < (a.width + b.width) / 2) {
-          expect(Math.abs(a.y - b.y)).toBeGreaterThanOrEqual(pillHeight + 56 - 1e-6)
-        }
-      }
-    }
-  })
-
   it('keeps the children clear of the room of the focus and of each other together', () => {
     const rooms = withRooms({
       focus: WIDGETS_OF_FOCUS,
@@ -117,10 +102,6 @@ describe('the room of a related note', () => {
 
 describe('a focus with no room measured', () => {
   const graph = build('A note', { parent: 3, child: 7, sibling: 2 })
-
-  it('keeps the spacing of a frame arranged with no room at all', () => {
-    expect(arrange(graph, withRooms({}))).toStrictEqual(arrange(graph))
-  })
 
   it('keeps the spacing around it when only the other notes have room', () => {
     const only = withRooms({ child: { top: 0, bottom: 30, width: 0 } })

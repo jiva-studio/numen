@@ -376,3 +376,16 @@ func TestARemovalHasNoMetadataOfASourceThatTookItsNumber(t *testing.T) {
 		t.Errorf("the removal is %+v, want the removed path with no hash, size or modification time", removal)
 	}
 }
+
+func saveNoteWithFrontmatter(t *testing.T, db *DB, v domain.Vault, path string, values map[string]any, body string) {
+	t.Helper()
+	n := domain.Note{
+		FileStat:    domain.FileStat{Path: path, Kind: domain.KindNote, Size: int64(len(body)), ModTime: getWalkedTime()},
+		Title:       path,
+		Frontmatter: values,
+		Body:        body,
+	}
+	if err := saveCut(t.Context(), db, v.ID, []domain.Note{n}); err != nil {
+		t.Fatal(err)
+	}
+}

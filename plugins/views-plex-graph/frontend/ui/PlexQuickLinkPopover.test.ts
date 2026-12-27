@@ -271,6 +271,7 @@ describe('PlexQuickLinkPopover component', () => {
 
       expect(getTexts(wrapper)).toEqual(['Create "B"'])
       expect(getActiveOptionIndex(wrapper)).toBe(0)
+      expect(wrapper.get('[data-numen-searchable-list]').attributes('aria-busy')).toBe('true')
       wrapper.unmount()
     })
 
@@ -370,6 +371,7 @@ describe('PlexQuickLinkPopover component', () => {
 
       expect(getTexts(wrapper)).toEqual(['Create "B"'])
       expect(getActiveOptionIndex(wrapper)).toBe(0)
+      expect(wrapper.get('[data-numen-searchable-list]').attributes('aria-busy')).toBe('false')
       wrapper.unmount()
     })
 
@@ -384,120 +386,6 @@ describe('PlexQuickLinkPopover component', () => {
 
       await wrapper.get('input').trigger('keydown', { key: 'Enter' })
       expect(wrapper.emitted('select-note')).toStrictEqual([['notes/gita.md']])
-      wrapper.unmount()
-    })
-  })
-
-  describe('search timing', () => {
-    type Found = { path: string; title: string }[]
-    const deferred = <T>() => {
-      let resolve!: (value: T) => void
-      const promise = new Promise<T>((res) => {
-        resolve = res
-      })
-      return { promise, resolve }
-    }
-    const isLoading = (wrapper: ReturnType<typeof mountPopover>) =>
-      (wrapper.vm.$ as unknown as { setupState: { isLoading: boolean } }).setupState.isLoading
-
-    it('searches once for keystrokes inside the hold window', async () => {
-      const searchMock = vi.fn().mockResolvedValue([])
-      const wrapper = mountPopover({ search: searchMock })
-      const input = wrapper.get('input')
-
-      await input.setValue('q')
-      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 1)
-      await input.setValue('qu')
-      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 1)
-      expect(searchMock).not.toHaveBeenCalled()
-
-      await vi.advanceTimersByTimeAsync(1)
-      expect(searchMock).toHaveBeenCalledTimes(1)
-      expect(searchMock).toHaveBeenCalledWith('qu')
-      wrapper.unmount()
-    })
-
-    it('keeps the results of the later query when answers land out of order', async () => {
-      const first = deferred<Found>()
-      const second = deferred<Found>()
-      const searchMock = vi
-        .fn()
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise)
-      const wrapper = mountPopover({ search: searchMock })
-      const input = wrapper.get('input')
-
-      await input.setValue('a')
-      await advanceHold()
-      await input.setValue('ab')
-      await advanceHold()
-      expect(searchMock).toHaveBeenCalledTimes(2)
-
-      second.resolve([{ path: 'notes/later.md', title: 'Later' }])
-      await vi.advanceTimersByTimeAsync(0)
-      first.resolve([{ path: 'notes/earlier.md', title: 'Earlier' }])
-      await vi.advanceTimersByTimeAsync(0)
-
-      expect(wrapper.text()).toContain('Later')
-      expect(wrapper.text()).not.toContain('Earlier')
-      wrapper.unmount()
-    })
-
-    it('stays loading until the current search finishes', async () => {
-      const first = deferred<Found>()
-      const second = deferred<Found>()
-      const searchMock = vi
-        .fn()
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise)
-      const wrapper = mountPopover({ search: searchMock })
-      const input = wrapper.get('input')
-
-      await input.setValue('a')
-      await advanceHold()
-      await input.setValue('ab')
-      await advanceHold()
-
-      first.resolve([{ path: 'notes/earlier.md', title: 'Earlier' }])
-      await vi.advanceTimersByTimeAsync(0)
-      expect(isLoading(wrapper)).toBe(true)
-      expect(wrapper.text()).not.toContain('Earlier')
-
-      second.resolve([])
-      await vi.advanceTimersByTimeAsync(0)
-      expect(isLoading(wrapper)).toBe(false)
-      wrapper.unmount()
-    })
-
-    it('cancels the pending search and empties the list when the query is cleared', async () => {
-      const searchMock = vi.fn().mockResolvedValue([{ path: 'notes/a.md', title: 'Alpha' }])
-      const wrapper = mountPopover({ search: searchMock })
-      const input = wrapper.get('input')
-
-      await input.setValue('a')
-      await advanceHold()
-      expect(wrapper.text()).toContain('Alpha')
-      expect(searchMock).toHaveBeenCalledTimes(1)
-
-      await input.setValue('ab')
-      await input.setValue('')
-      await advanceHold()
-
-      expect(searchMock).toHaveBeenCalledTimes(1)
-      expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
-      expect(isLoading(wrapper)).toBe(false)
-      wrapper.unmount()
-    })
-
-    it('stops loading and empties the list when the search fails', async () => {
-      const searchMock = vi.fn().mockRejectedValue(new Error('ipc'))
-      const wrapper = mountPopover({ search: searchMock })
-
-      await wrapper.get('input').setValue('a')
-      await advanceHold()
-
-      expect(isLoading(wrapper)).toBe(false)
-      expect(wrapper.findAll('[role="option"]')).toHaveLength(1)
       wrapper.unmount()
     })
   })

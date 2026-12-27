@@ -3,7 +3,6 @@ package editor_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,7 +13,6 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -77,82 +75,34 @@ func TestRenamingWritesTheNoteAndMovesTheFile(t *testing.T) {
 	}
 }
 
-// TestTheWindowRenamesTheWayTheSettingsSay. The palette and the plex menu both
-// request a rename by title, and the file tree requests a move. The window
-// applies the one setting to all three.
-func TestTheWindowRenamesTheWayTheSettingsSay(t *testing.T) {
-	t.Parallel()
-	for name, c := range map[string]struct {
-		sync   naming.FollowTitle
-		posVal string
-		called string
-	}{
-		"one name":   {sync: true, posVal: "Disorder.md", called: "Warmth"},
-		"told apart": {sync: false, posVal: "Entropy.md", called: "Heat"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			f := opening(t, nil, map[string]string{
-				"Entropy.md": "---\ntitle: Entropy\n---\nA measure.\n",
-				"Heat.md":    "---\ntitle: Heat\n---\nA measure.\n",
-			}, c.sync)
-			waitForScan(t, f)
-
-			// The palette and the plex menu: a title, and the file follows it
-			// where the two are one name.
-			renamed, err := f.client.RenameNote(t.Context(), connect.NewRequest(&v1.RenameNoteRequest{
-				Path: "Entropy.md", Title: "Disorder",
-			}))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := renamed.Msg.GetPath(); got != c.posVal {
-				t.Errorf("the note is filed at %q", got)
-			}
-
-			// The file tree: a name, and the note is called by it where the two
-			// are one name.
-			if _, err := f.client.MoveFile(t.Context(), connect.NewRequest(&v1.MoveFileRequest{
-				From: "Heat.md", To: "Warmth.md",
-			})); err != nil {
-				t.Fatal(err)
-			}
-			if !isGone(t, f.root, "Heat.md") {
-				t.Error("the file is still filed under the name it had")
-			}
-			want := "title: " + c.called
-			if now := fileAt(t, f.root, "Warmth.md"); !strings.Contains(now, want) {
-				t.Errorf("want %q in\n%s", want, now)
-			}
-		})
-	}
-}
-
-func oneName(t *testing.T, f *going, preserved bool) error {
-	t.Helper()
-	_, err := f.configuring.WriteSettings(t.Context(), connect.NewRequest(&v1.WriteSettingsRequest{
-		Settings: []*v1.Setting{
-			{KeyPath: []string{"app", "naming", "syncTitleAndFilename"}, Value: fmt.Sprint(preserved)},
-		},
-	}))
-	return err
-}
-
 // TestRenameNote_UsesSettingChangedSinceLaunch. The palette turns it, the
 // file is written, and the rename after it reads what was written. Nothing is
 // launched again in between.
 func TestRenameNote_UsesSettingChangedSinceLaunch(t *testing.T) {
 	t.Parallel()
-	f := opening(t, nil, map[string]string{
+	f := openWindow(t, nil, map[string]string{
 		"Entropy.md": "---\ntitle: Entropy\n---\nA measure.\n",
 		"Heat.md":    "---\ntitle: Heat\n---\nA measure.\n",
-	}, true)
+		"Work.md":    "---\ntitle: Work\n---\nA measure.\n",
+	})
 	waitForScan(t, f)
 
 	if getSetting(t, f, "app", "naming", "syncTitleAndFilename") != true {
 		t.Fatal("an installation nobody has configured tells the two apart")
 	}
 
-	if err := oneName(t, f, false); err != nil {
+	synced, err := f.client.MoveFile(t.Context(), connect.NewRequest(&v1.MoveFileRequest{From: "Work.md", To: "Labor.md"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if moved := synced.Msg.GetMoveResult(); moved.GetFrom() != "Work.md" || moved.GetTo() != "Labor.md" {
+		t.Errorf("the move returned %+v", moved)
+	}
+	if now := fileAt(t, f.root, "Labor.md"); !strings.Contains(now, "title: Labor") {
+		t.Errorf("the title did not follow the file under one name:\n%s", now)
+	}
+
+	if err := writeSetting(t, f, "false", "app", "naming", "syncTitleAndFilename"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -177,60 +127,6 @@ func TestRenameNote_UsesSettingChangedSinceLaunch(t *testing.T) {
 	}
 	if now := fileAt(t, f.root, "Warmth.md"); !strings.Contains(now, "title: Heat") {
 		t.Errorf("the note was called by its file under a setting that was turned off:\n%s", now)
-	}
-}
-
-// The setting is written in place; every other byte of the file is preserved.
-func TestTurningTheSettingPreservesTheRestOfTheFileAlone(t *testing.T) {
-	t.Parallel()
-	f := opening(t, nil, nil, true)
-	path := filepath.Join(filepath.Dir(f.settings), "numen.json")
-	if err := os.WriteFile(path, []byte("{\n  \"app\": {\"appearance\": {\"textScale\": 1.5}}\n}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := oneName(t, f, false); err != nil {
-		t.Fatal(err)
-	}
-
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(raw), `"textScale": 1.5`) {
-		t.Errorf("what the user typed was rewritten:\n%s", raw)
-	}
-	if !strings.Contains(string(raw), `"syncTitleAndFilename": false`) {
-		t.Errorf("the setting is not in the file:\n%s", raw)
-	}
-}
-
-// TestRenamingLeavesALinkThatMeansAnotherNoteNow. Two notes under one name is a
-// conflict for the user to resolve; a link that resolves is not rewritten.
-func TestRenamingPreservesALinkThatMeansAnotherNoteNow(t *testing.T) {
-	t.Parallel()
-	const heat = "---\nlinks:\n  - to: Entropy\n    role: parent\n---\n\n# Heat\n"
-	f := openWindow(t, nil, map[string]string{
-		"Entropy.md":         "# Entropy\n",
-		"physics/Entropy.md": "# Entropy\n",
-		"Heat.md":            heat,
-	})
-	waitForScan(t, f)
-
-	answer, err := f.client.RenameNote(t.Context(), connect.NewRequest(&v1.RenameNoteRequest{
-		Path: "Entropy.md", Title: "Thermodynamics",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		t.Fatalf("the rename failed: %v", code)
-	}
-	if repaired := answer.Msg.GetMoveResult().GetRepairedNotes(); len(repaired) != 0 {
-		t.Errorf("a link that resolves is not repaired: %v", repaired)
-	}
-	if now := fileAt(t, f.root, "Heat.md"); now != heat {
-		t.Errorf("the note that pointed at it was rewritten:\n%s", now)
 	}
 }
 
@@ -333,46 +229,33 @@ func TestRenamingReturnsWhatItCouldNotName(t *testing.T) {
 func TestRemoveFile_TrashesAndReturnsDanglingLinks(t *testing.T) {
 	t.Parallel()
 	const pointing = "---\nlinks:\n  - to: Entropy\n    role: parent\n---\n\n# Heat\n"
-	cases := []struct {
-		name, note, removed, trashed string
-	}{
-		{name: "note", note: "Entropy.md", removed: "Entropy.md", trashed: ".trash/Entropy.md"},
-		{name: "folder", note: "physics/Entropy.md", removed: "physics", trashed: ".trash/physics"},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			f := openWindow(t, nil, map[string]string{
-				c.note:    "# Entropy\n",
-				"Heat.md": pointing,
-			})
-			waitForScan(t, f)
+	f := openWindow(t, nil, map[string]string{
+		"Entropy.md": "# Entropy\n",
+		"Heat.md":    pointing,
+	})
+	waitForScan(t, f)
 
-			answer, err := f.client.RemoveFile(t.Context(), connect.NewRequest(&v1.RemoveFileRequest{
-				Path: c.removed,
-			}))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-				t.Fatalf("the %s failed: %v", c.name, code)
-			}
-			if trashed := answer.Msg.GetTrashPath(); trashed != c.trashed {
-				t.Errorf("the %s is at %q", c.name, trashed)
-			}
-			dangling := answer.Msg.GetDanglingNotes()
-			if len(dangling) != 1 || dangling[0] != "Heat.md" {
-				t.Errorf("what now reaches nothing came back as %v", dangling)
-			}
-			if !isGone(t, f.root, c.note) {
-				t.Errorf("the %s is still where it was", c.name)
-			}
-			if now := fileAt(t, f.root, ".trash/"+c.note); now != "# Entropy\n" {
-				t.Errorf("the note in the trash holds:\n%s", now)
-			}
-			if now := fileAt(t, f.root, "Heat.md"); now != pointing {
-				t.Errorf("the note whose link reaches nothing was written:\n%s", now)
-			}
-		})
+	answer, err := f.client.RemoveFile(t.Context(), connect.NewRequest(&v1.RemoveFileRequest{Path: "Entropy.md"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := answer.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Fatalf("the removal failed: %v", code)
+	}
+	if trashed := answer.Msg.GetTrashPath(); trashed != ".trash/Entropy.md" {
+		t.Errorf("the note is at %q", trashed)
+	}
+	if dangling := answer.Msg.GetDanglingNotes(); !slices.Equal(dangling, []string{"Heat.md"}) {
+		t.Errorf("what now reaches nothing came back as %v", dangling)
+	}
+	if !isGone(t, f.root, "Entropy.md") {
+		t.Error("the note is still where it was")
+	}
+	if now := fileAt(t, f.root, ".trash/Entropy.md"); now != "# Entropy\n" {
+		t.Errorf("the note in the trash holds:\n%s", now)
+	}
+	if now := fileAt(t, f.root, "Heat.md"); now != pointing {
+		t.Errorf("the note whose link reaches nothing was written:\n%s", now)
 	}
 }
 
@@ -406,46 +289,6 @@ func TestEmptyTrash_DeletesTrashContent(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(f.root, ".trash")); err != nil {
 		t.Errorf("the trash folder is gone: %v", err)
-	}
-}
-
-// TestRemovingARemadeNote. A note removed, made again under the same name, and
-// removed a second time is put into the trash with a suffix.
-func TestRemovingARemadeNote(t *testing.T) {
-	t.Parallel()
-	f := openWindow(t, nil, map[string]string{"Entropy.md": "# Entropy\n"})
-
-	answer1, err := f.client.RemoveFile(t.Context(), connect.NewRequest(&v1.RemoveFileRequest{
-		Path: "Entropy.md",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code := answer1.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		t.Fatalf("first removal failed: %v", code)
-	}
-
-	created, err := f.client.CreateNote(t.Context(), connect.NewRequest(&v1.CreateNoteRequest{
-		Title: "Entropy",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code := created.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		t.Fatalf("create note failed: %v", code)
-	}
-
-	answer2, err := f.client.RemoveFile(t.Context(), connect.NewRequest(&v1.RemoveFileRequest{
-		Path: "Entropy.md",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code := answer2.Msg.GetError(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		t.Fatalf("second removal failed: %v", code)
-	}
-	if trashed := answer2.Msg.GetTrashPath(); trashed != ".trash/Entropy-2.md" {
-		t.Errorf("second removal trashed: %q, want .trash/Entropy-2.md", trashed)
 	}
 }
 

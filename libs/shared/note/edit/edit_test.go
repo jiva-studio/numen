@@ -80,6 +80,13 @@ func (f *files) Write(_ context.Context, path string, content []byte, stat domai
 	return f.put(path, string(content)), nil
 }
 
+func (f *files) Create(_ context.Context, path string, content []byte) (domain.FileStat, error) {
+	if _, there := f.content[path]; there {
+		return domain.FileStat{}, edit.ErrStale
+	}
+	return f.put(path, string(content)), nil
+}
+
 func (f *files) Lock(context.Context) (func(), error) {
 	if f.lockErr != nil {
 		return nil, f.lockErr
@@ -520,7 +527,7 @@ func TestEditSpliceAndHelperBranches(t *testing.T) {
 		t.Errorf("expected readErr, got %v", err)
 	}
 
-	// StatFile fails while Read succeeds (e.g. FileStat zero, ShouldOverwrite false): getExpectedStat returns "look at ...".
+	// StatFile fails while Read succeeds (e.g. FileStat zero, ShouldOverwrite false): planWrite returns "look at ...".
 	fStatFail := newFiles(map[string]string{"A.md": "# A\n"})
 	fStatFail.statErr = fs.ErrNotExist
 	_, err = editing(fStatFail).Apply(t.Context(), getVault(), "A.md", func(*markdown.Document) error { return nil })
@@ -528,7 +535,7 @@ func TestEditSpliceAndHelperBranches(t *testing.T) {
 		t.Errorf("expected look at A.md ErrNoNote, got %v", err)
 	}
 
-	// KindFile fails in getExpectedStat with ErrNotANote.
+	// KindFile fails in planWrite with ErrNotANote.
 	fKindFile := newFiles(map[string]string{"Book.epub": "content"})
 	fKindFile.kinds["Book.epub"] = domain.KindFile
 	_, err = editing(fKindFile).Apply(t.Context(), getVault(), "Book.epub", func(*markdown.Document) error { return nil })
@@ -536,7 +543,7 @@ func TestEditSpliceAndHelperBranches(t *testing.T) {
 		t.Errorf("expected ErrNotANote, got %v", err)
 	}
 
-	// Empty Kind in FileStat succeeds in getExpectedStat, and `on` is passed to Write for staleness check.
+	// Empty Kind in FileStat succeeds in planWrite, and `on` is passed to Write for staleness check.
 	fEmptyKind := newFiles(map[string]string{"A.md": "# A\n"})
 	fEmptyKind.kinds["A.md"] = ""
 	_, err = editing(fEmptyKind).Apply(t.Context(), getVault(), "A.md", func(doc *markdown.Document) error {

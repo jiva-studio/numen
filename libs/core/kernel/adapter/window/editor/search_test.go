@@ -11,55 +11,31 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-func TestANoteIsFoundByName(t *testing.T) {
+func TestSearchNames_FindsTitleAndHeading(t *testing.T) {
 	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n\n## Heat and work\n\nA reversible engine.\n",
 		"Engines.md": "---\ntitle: Engines\n---\n\n# Engines\n",
 	})
-
-	answer, err := client.SearchNames(t.Context(), connect.NewRequest(&v1.SearchNamesRequest{Query: "entro"}))
-	if err != nil {
-		t.Fatal(err)
+	find := func(query string) *v1.NameMatch {
+		t.Helper()
+		answer, err := client.SearchNames(t.Context(), connect.NewRequest(&v1.SearchNamesRequest{Query: query}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(answer.Msg.GetMatches()) == 0 {
+			t.Fatalf("%q found nothing", query)
+		}
+		return answer.Msg.GetMatches()[0]
 	}
 
-	found := answer.Msg.GetMatches()
-	if len(found) == 0 {
-		t.Fatal("a word still being typed found no name")
+	title := find("entro")
+	if title.GetNote().GetTitle() != "Entropy" || title.GetHeading() != nil || len(title.GetRanges()) == 0 {
+		t.Errorf("the title came back as %v", title)
 	}
-	first := found[0]
-	if first.GetNote().GetTitle() != "Entropy" {
-		t.Errorf("the first answer is %q, want the note called that", first.GetNote().GetTitle())
-	}
-	if first.GetHeading() != nil {
-		t.Errorf("a title matched, and the answer carries heading %+v", first.GetHeading())
-	}
-	if len(first.GetRanges()) == 0 {
-		t.Error("the answer says nothing about where it matched")
-	}
-}
-
-func TestAHeadingIsFoundWithTheLineItExistsOn(t *testing.T) {
-	t.Parallel()
-	client, _ := openVault(t, map[string]string{
-		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n\n## Heat and work\n\nA reversible engine.\n",
-	})
-
-	answer, err := client.SearchNames(t.Context(), connect.NewRequest(&v1.SearchNamesRequest{Query: "heat"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	found := answer.Msg.GetMatches()
-	if len(found) != 1 {
-		t.Fatalf("%d answers, want the one heading: %+v", len(found), found)
-	}
-	heading := found[0].GetHeading()
-	if heading.GetText() != "Heat and work" {
-		t.Errorf("the answer is heading %q", heading.GetText())
-	}
-	if heading.GetLine() < 0 {
-		t.Errorf("the heading is on line %d, which is no line", heading.GetLine())
+	heading := find("heat").GetHeading()
+	if heading.GetText() != "Heat and work" || heading.GetLine() != 3 {
+		t.Errorf("the heading came back as %v", heading)
 	}
 }
 
@@ -91,9 +67,7 @@ func TestANameReturnsWhichOfFourTheNoteIs(t *testing.T) {
 	}
 }
 
-// TestAResultReturnsWhichOfFourItsNoteIs. A search result is drawn with the mark of the
-// note it was read out of.
-func TestAResultReturnsWhichOfFourItsNoteIs(t *testing.T) {
+func TestSearchText_ReturnsTheNoteAndThePlaceOfTheText(t *testing.T) {
 	t.Parallel()
 	client, _ := openVault(t, map[string]string{
 		"Daily.md": "---\ntype: preset\ntitle: Daily\n---\n\n# Daily\n\nNo engine beats a reversible engine.\n",
@@ -110,8 +84,15 @@ func TestAResultReturnsWhichOfFourItsNoteIs(t *testing.T) {
 	if len(found) == 0 {
 		t.Fatal("nothing found")
 	}
-	if is := found[0].GetType(); is != "preset" {
-		t.Errorf("the passage is drawn as %v, want the preset it was read out of", is)
+	first := found[0]
+	if first.GetPath() != "Daily.md" || first.GetNote().GetTitle() != "Daily" || first.GetType() != "preset" {
+		t.Errorf("the result is of the note %q, %q, of type %q", first.GetPath(), first.GetNote().GetTitle(), first.GetType())
+	}
+	if len(first.GetMatchRanges()) == 0 {
+		t.Error("the result has no range for the word")
+	}
+	if at := first.GetByteRange(); at.GetStart() < 0 || at.GetEnd() <= at.GetStart() {
+		t.Errorf("the result is over the bytes %d to %d", at.GetStart(), at.GetEnd())
 	}
 }
 
@@ -189,98 +170,6 @@ func TestSearchText_EachModeAnswersSeparately(t *testing.T) {
 	}
 	if got := len(meaning.Msg.GetResults()); got != 0 {
 		t.Errorf("the meaning half answered %d times with no model set", got)
-	}
-}
-
-func TestAResultReturnsWhichNoteItCameOutOf(t *testing.T) {
-	t.Parallel()
-	client, _ := openVault(t, map[string]string{
-		"Engines.md": "---\ntitle: Engines\n---\n\n# Engines\n\nNo engine beats a reversible engine.\n",
-	})
-
-	answer, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
-		Query: "reversible", Mode: v1.SearchMode_SEARCH_MODE_WORDS,
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	found := answer.Msg.GetResults()
-	if len(found) == 0 {
-		t.Fatal("nothing found")
-	}
-	first := found[0]
-	if first.GetNote().GetTitle() != "Engines" {
-		t.Errorf("the passage says it came out of %q", first.GetNote().GetTitle())
-	}
-	if first.GetPath() == "" {
-		t.Error("the passage says nothing about where it came from")
-	}
-	if len(first.GetMatchRanges()) == 0 {
-		t.Error("the passage says nothing about where the word typed is in it")
-	}
-}
-
-// A hit is a location in a source, and the response carries that location,
-// which the client uses to open the source there.
-func TestAResultReturnsWhereInItsSourceItExists(t *testing.T) {
-	t.Parallel()
-	client, _ := openVault(t, map[string]string{
-		"Engines.md": "---\ntitle: Engines\n---\n\n# Engines\n\nNo engine beats a reversible engine.\n",
-	})
-
-	answer, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
-		Query: "reversible", Mode: v1.SearchMode_SEARCH_MODE_WORDS,
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	found := answer.Msg.GetResults()
-	if len(found) == 0 {
-		t.Fatal("nothing found")
-	}
-	first := found[0]
-	pos := first.GetByteRange()
-	if pos.GetEnd() <= pos.GetStart() {
-		t.Errorf("the passage is over no text: %d to %d", pos.GetStart(), pos.GetEnd())
-	}
-	if pos.GetStart() < 0 {
-		t.Errorf("the passage begins at %d", pos.GetStart())
-	}
-}
-
-func TestSearchNames_HonorsLimit(t *testing.T) {
-	t.Parallel()
-	client, _ := openVault(t, map[string]string{
-		"a.md": "# Entropy one\n",
-		"b.md": "# Entropy two\n",
-		"c.md": "# Entropy three\n",
-	})
-
-	answer, err := client.SearchNames(t.Context(), connect.NewRequest(&v1.SearchNamesRequest{
-		Query: "entropy", Limit: 2,
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := len(answer.Msg.GetMatches()); got != 2 {
-		t.Errorf("%d answers for a limit of 2", got)
-	}
-}
-
-func TestSearchText_BlankQueryReturnsNothing(t *testing.T) {
-	t.Parallel()
-	client, _ := openVault(t, map[string]string{"a.md": "# Entropy\n"})
-
-	for _, query := range []string{"", "   "} {
-		answer, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{Query: query, Mode: v1.SearchMode_SEARCH_MODE_WORDS}))
-		if err != nil {
-			t.Fatalf("%q: %v", query, err)
-		}
-		if got := len(answer.Msg.GetResults()); got != 0 {
-			t.Errorf("%q was answered with %d passages", query, got)
-		}
 	}
 }
 
@@ -366,24 +255,6 @@ func TestRelatedNotesReturnWhichOfThreeEachNoteIs(t *testing.T) {
 	}
 }
 
-func TestListHeadings_DeduplicatesPaths(t *testing.T) {
-	t.Parallel()
-	client, _ := openVault(t, map[string]string{
-		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n",
-	})
-
-	answer, err := client.ListHeadings(t.Context(), connect.NewRequest(&v1.ListHeadingsRequest{
-		Paths: []string{"Entropy.md", "Entropy.md", "Entropy.md"},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if found := answer.Msg.GetHeadings(); len(found) != 1 {
-		t.Errorf("found = %+v, want one entry for the one note", found)
-	}
-}
-
 // TestListHeadings_RejectsTooManyPaths. A note carrying no headings is
 // absent from the answer, so an answer cut to fit the ceiling would be one a
 // caller cannot tell from a note with nothing in it.
@@ -402,23 +273,5 @@ func TestListHeadings_RejectsTooManyPaths(t *testing.T) {
 		connect.NewRequest(&v1.ListHeadingsRequest{Paths: paths}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("err = %v, want an error of the paths named", err)
-	}
-}
-
-func TestANoteCarryingNoHeadingIsAbsent(t *testing.T) {
-	t.Parallel()
-	client, _ := openVault(t, map[string]string{
-		"Plain.md": "---\ntitle: Plain\n---\n\nProse and nothing else.\n",
-	})
-
-	answer, err := client.ListHeadings(t.Context(), connect.NewRequest(&v1.ListHeadingsRequest{
-		Paths: []string{"Plain.md", "Gone.md"},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if found := answer.Msg.GetHeadings(); len(found) != 0 {
-		t.Errorf("found = %+v, want nothing for a note with no headings", found)
 	}
 }

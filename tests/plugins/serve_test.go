@@ -119,7 +119,7 @@ func (c *core) waitUntilIndexed(t *testing.T, exited chan error) {
 	defer poll.Stop()
 	for {
 		var state vaultState
-		err := c.call(ctx, "numen.v1.VaultService/GetVaultState", &state)
+		err := c.call(ctx, "numen.v1.VaultService/GetVaultState", struct{}{}, &state)
 		if err == nil && state.Scan.Error != "" {
 			t.Fatalf("the vault was not indexed: %s", state.Scan.Error)
 		}
@@ -140,14 +140,18 @@ func (c *core) waitUntilIndexed(t *testing.T, exited chan error) {
 func (c *core) getVaultState(t *testing.T) vaultState {
 	t.Helper()
 	var state vaultState
-	if err := c.call(t.Context(), "numen.v1.VaultService/GetVaultState", &state); err != nil {
+	if err := c.call(t.Context(), "numen.v1.VaultService/GetVaultState", struct{}{}, &state); err != nil {
 		t.Fatal(err)
 	}
 	return state
 }
 
-func (c *core) call(ctx context.Context, method string, answer any) error {
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://numen/"+method, strings.NewReader("{}"))
+func (c *core) call(ctx context.Context, method string, message, answer any) error {
+	raw, err := json.Marshal(message)
+	if err != nil {
+		return err
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://numen/"+method, bytes.NewReader(raw))
 	if err != nil {
 		return err
 	}

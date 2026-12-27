@@ -48,16 +48,9 @@ func (u *DetectMoves) Execute(ctx context.Context, in transfer.ScanInput, seen m
 		return transfer.Scan{}, err
 	}
 	gone, fresh := u.split(seen, in.Records)
-	candidates, listed, err := u.getRenameCandidates(ctx, in, gone)
-	if err != nil {
-		return transfer.Scan{}, err
-	}
-	sighted := map[string]bool{}
-	for path := range seen {
-		sighted[strings.ToLower(path)] = true
-	}
+	sighted := getSightedPaths(seen)
 	scan := transfer.Scan{}
-	moves, err := u.keepGone(ctx, in, sighted, matchMoves(candidates, fresh, listed))
+	moves, err := u.findMoves(ctx, in, sighted, gone, fresh)
 	if err != nil {
 		return transfer.Scan{}, err
 	}
@@ -75,6 +68,30 @@ func (u *DetectMoves) Execute(ctx context.Context, in transfer.ScanInput, seen m
 		return scan, nil
 	}
 	return scan, u.deps.State.WriteAbsences(ctx, in.VaultID, kept)
+}
+
+// FindMoves returns the moves of Execute and the moves of files that have not settled, and keeps nothing.
+func (u *DetectMoves) FindMoves(ctx context.Context, in transfer.ScanInput, seen map[string]note.FileSnapshot) ([]transfer.Move, error) {
+	gone, fresh := splitRecords(seen, in.Records, func(note.FileSnapshot) bool { return true })
+	return u.findMoves(ctx, in, getSightedPaths(seen), gone, fresh)
+}
+
+func (u *DetectMoves) findMoves(
+	ctx context.Context, in transfer.ScanInput, sighted map[string]bool, gone []transfer.FileRecord, fresh map[string]note.FileSnapshot,
+) ([]transfer.Move, error) {
+	candidates, listed, err := u.getRenameCandidates(ctx, in, gone)
+	if err != nil {
+		return nil, err
+	}
+	return u.keepGone(ctx, in, sighted, matchMoves(candidates, fresh, listed))
+}
+
+func getSightedPaths(seen map[string]note.FileSnapshot) map[string]bool {
+	sighted := map[string]bool{}
+	for path := range seen {
+		sighted[strings.ToLower(path)] = true
+	}
+	return sighted
 }
 
 func (u *DetectMoves) findRemovals(
@@ -129,6 +146,13 @@ func (u *DetectMoves) isGone(ctx context.Context, in transfer.ScanInput, sighted
 }
 
 func (u *DetectMoves) split(seen map[string]note.FileSnapshot, records []transfer.FileRecord) (gone []transfer.FileRecord, fresh map[string]note.FileSnapshot) {
+	now := u.deps.Clock.Now()
+	return splitRecords(seen, records, func(one note.FileSnapshot) bool { return one.IsSettled(now, settleTime) })
+}
+
+func splitRecords(
+	seen map[string]note.FileSnapshot, records []transfer.FileRecord, isCounted func(note.FileSnapshot) bool,
+) (gone []transfer.FileRecord, fresh map[string]note.FileSnapshot) {
 	byPath := map[string]bool{}
 	for _, record := range records {
 		byPath[record.Path] = true
@@ -137,9 +161,8 @@ func (u *DetectMoves) split(seen map[string]note.FileSnapshot, records []transfe
 		}
 	}
 	fresh = map[string]note.FileSnapshot{}
-	now := u.deps.Clock.Now()
 	for path, one := range seen {
-		if !byPath[path] && note.IsSyncable(path) && one.IsSettled(now, settleTime) {
+		if !byPath[path] && note.IsSyncable(path) && isCounted(one) {
 			fresh[path] = one
 		}
 	}

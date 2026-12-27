@@ -2,6 +2,7 @@ package settings_test
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -21,51 +22,73 @@ func hasNotice(notices []string, words ...string) bool {
 	return false
 }
 
-func TestAScaleOutsideItsBoundsIsReadAndIgnoredWithANotice(t *testing.T) {
+func TestInvalidValue_IsIgnoredWithNoticeAndKeepsValidValues(t *testing.T) {
 	t.Parallel()
-	cfg, err := openAt(write(t, `{"app":{"appearance":{"textScale":9,"mode":"dark"}}}`))
-	if err != nil {
-		t.Fatalf("the file was refused: %v", err)
-	}
-	if got, _ := settings.NewValues(&cfg).GetValue("app", "appearance", "textScale"); got != 1.0 {
-		t.Errorf("the text scale in force is %v, want the default", got)
-	}
-	if got, _ := settings.NewValues(&cfg).GetValue("app", "appearance", "mode"); got != "dark" {
-		t.Errorf("the mode in force is %v, want the valid value beside it", got)
-	}
-	if !hasNotice(cfg.Header.Notices, "appearance.textScale") {
-		t.Errorf("the notices are %q", cfg.Header.Notices)
-	}
-}
-
-func TestAValueOfTheWrongTypeInTheShellIsReadAndIgnoredWithANotice(t *testing.T) {
-	t.Parallel()
-	cfg, err := openAt(write(t, `{"app":{"appearance":{"textScale":"big"},"naming":{"syncTitleAndFilename":"yes"}}}`))
-	if err != nil {
-		t.Fatalf("the file was refused: %v", err)
-	}
-	if got, _ := settings.NewValues(&cfg).GetValue("app", "appearance", "textScale"); got != 1.0 {
-		t.Errorf("the text scale in force is %v, want the default", got)
-	}
-	if got, _ := settings.NewValues(&cfg).GetValue("app", "naming", "syncTitleAndFilename"); got != true {
-		t.Errorf("the naming in force is %v, want the default", got)
-	}
-	if !hasNotice(cfg.Header.Notices, "appearance.textScale") || !hasNotice(cfg.Header.Notices, "naming.syncTitleAndFilename") {
-		t.Errorf("the notices are %q", cfg.Header.Notices)
-	}
-}
-
-func TestAnUndeclaredKeyOfTheAppearanceIsReadAndIgnoredWithANotice(t *testing.T) {
-	t.Parallel()
-	cfg, err := openAt(write(t, `{"app":{"appearance":{"tint":"warm","mode":"dark"}}}`))
-	if err != nil {
-		t.Fatalf("the file was refused: %v", err)
-	}
-	if got, found := settings.NewValues(&cfg).GetValue("app", "appearance", "tint"); found {
-		t.Errorf("the undeclared key is in force as %v", got)
-	}
-	if !hasNotice(cfg.Header.Notices, "appearance.tint") {
-		t.Errorf("the notices are %q", cfg.Header.Notices)
+	const speech = "md.numen.sample.speech"
+	// A nil value in force is a value that is not there.
+	for body, one := range map[string]struct {
+		notice  string
+		inForce map[string]any
+	}{
+		`{"app":{"appearance":{"textScale":9,"mode":"dark"}}}`: {
+			`"app.appearance.textScale": 9 is out of range 0.8..1.75; the value is ignored`,
+			map[string]any{"app/appearance/textScale": 1.0, "app/appearance/mode": "dark"},
+		},
+		`{"app":{"appearance":{"textScale":"big"}}}`: {
+			`"app.appearance.textScale": wrong type: expected a number; the value is ignored`,
+			map[string]any{"app/appearance/textScale": 1.0},
+		},
+		`{"app":{"naming":{"syncTitleAndFilename":"yes"}}}`: {
+			`"app.naming.syncTitleAndFilename": wrong type: expected true or false; the value is ignored`,
+			map[string]any{"app/naming/syncTitleAndFilename": true},
+		},
+		`{"app":{"appearance":{"tint":"warm","mode":"dark"}}}`: {
+			`"app.appearance.tint": no such setting; the value is ignored`,
+			map[string]any{"app/appearance/tint": nil, "app/appearance/mode": "dark"},
+		},
+		`{"app":{"appearance":{"theme":"mine:absent"}}}`: {
+			`"app.appearance.theme": "mine:absent" is not one of the options listed in themes; the default preset:numen applies`,
+			map[string]any{"app/appearance/theme": "preset:numen"},
+		},
+		`{"app":{"ai":{"default":{"agent":"a"}}}}`: {`"app.ai": no such setting; the value is ignored`, nil},
+		`{"app":3}`: {`app is not a JSON object; its settings are ignored`, nil},
+		`{"importing":{"ffmpeg":{"command":[]}}}`: {`importing is not a valid plugin id; its settings are ignored`, nil},
+		`{"md.numen.sample.speech":3}`:            {`md.numen.sample.speech is not a JSON object; its settings are ignored`, nil},
+		`{"md.numen.ghost":{"model":"small"}}`: {
+			`no installed plugin md.numen.ghost; its settings are ignored`,
+			map[string]any{"md.numen.ghost/model": nil},
+		},
+		`{"md.numen.sample.speech":{"mistyped":1,"model":"small"}}`: {
+			`"md.numen.sample.speech.mistyped": no such setting; the value is ignored`,
+			map[string]any{speech + "/mistyped": nil, speech + "/model": "small"},
+		},
+		`{"md.numen.sample.speech":{"maxTokens":"many","model":"small"}}`: {
+			`"md.numen.sample.speech.maxTokens": wrong type: expected a number; the value is ignored`,
+			map[string]any{speech + "/maxTokens": nil, speech + "/model": "small"},
+		},
+		`{"md.numen.sample.speech":{"model":"huge"}}`: {
+			`"md.numen.sample.speech.model": "huge" is not one of the options; the value is ignored`,
+			map[string]any{speech + "/model": nil},
+		},
+		`{"md.numen.sample.speech":{"temperature":5}}`: {
+			`"md.numen.sample.speech.temperature": 5 is out of range 0..2; the value is ignored`,
+			map[string]any{speech + "/temperature": nil},
+		},
+	} {
+		cfg, err := openAt(write(t, body))
+		if err != nil {
+			t.Fatalf("%s: the file was refused: %v", body, err)
+		}
+		settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
+		if want := []string{"numen.json: " + one.notice}; !slices.Equal(cfg.Header.Notices, want) {
+			t.Errorf("%s: the notices are %q, want %q", body, cfg.Header.Notices, want)
+		}
+		for path, want := range one.inForce {
+			got, found := settings.NewValues(&cfg).GetValue(strings.Split(path, "/")...)
+			if found != (want != nil) || got != want {
+				t.Errorf("%s: %s in force is %v (found %v), want %v", body, path, got, found, want)
+			}
+		}
 	}
 }
 
@@ -95,98 +118,6 @@ func TestAValidFileProducesNoNotice(t *testing.T) {
 	}
 	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
 	if len(cfg.Header.Notices) != 0 {
-		t.Errorf("the notices are %q", cfg.Header.Notices)
-	}
-}
-
-func TestAThemeThatIsNotInstalledIsIgnoredWithANotice(t *testing.T) {
-	t.Parallel()
-	cfg, err := openAt(write(t, `{"app":{"appearance":{"theme":"mine:absent"}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
-	if got, _ := settings.NewValues(&cfg).GetValue("app", "appearance", "theme"); got != "preset:numen" {
-		t.Errorf("the theme in force is %v, want the default", got)
-	}
-	if !hasNotice(cfg.Header.Notices, "appearance.theme") {
-		t.Errorf("the notices are %q", cfg.Header.Notices)
-	}
-}
-
-func TestAnUndeclaredKeyOfAPluginIsIgnoredWithANotice(t *testing.T) {
-	t.Parallel()
-	cfg, err := openAt(write(t, `{"md.numen.sample.speech":{"model":"small","mistyped":1}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
-	owner := settings.NewValues(&cfg).GetOwner("md.numen.sample.speech")
-	if _, found := owner["mistyped"]; found || owner["model"] != "small" {
-		t.Errorf("the object of the plugin is %v", owner)
-	}
-	if !hasNotice(cfg.Header.Notices, "md.numen.sample.speech", "mistyped") {
-		t.Errorf("the notices are %q", cfg.Header.Notices)
-	}
-}
-
-func TestAPluginValueOfTheWrongTypeIsIgnoredWithANotice(t *testing.T) {
-	t.Parallel()
-	cfg, err := openAt(write(t, `{"md.numen.sample.speech":{"maxTokens":"many","model":"small"}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
-	owner := settings.NewValues(&cfg).GetOwner("md.numen.sample.speech")
-	if _, found := owner["maxTokens"]; found || owner["model"] != "small" {
-		t.Errorf("the object of the plugin is %v", owner)
-	}
-	if !hasNotice(cfg.Header.Notices, "maxTokens") {
-		t.Errorf("the notices are %q", cfg.Header.Notices)
-	}
-}
-
-func TestAPluginValueThatIsNoOptionIsIgnoredWithANotice(t *testing.T) {
-	t.Parallel()
-	cfg, err := openAt(write(t, `{"md.numen.sample.speech":{"model":"huge"}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
-	if _, found := settings.NewValues(&cfg).GetOwner("md.numen.sample.speech")["model"]; found {
-		t.Error("the model that is no option is in force")
-	}
-	if !hasNotice(cfg.Header.Notices, "model") {
-		t.Errorf("the notices are %q", cfg.Header.Notices)
-	}
-}
-
-func TestAPluginNumberOutsideItsRangeIsIgnoredWithANotice(t *testing.T) {
-	t.Parallel()
-	cfg, err := openAt(write(t, `{"md.numen.sample.speech":{"temperature":5}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
-	if _, found := settings.NewValues(&cfg).GetOwner("md.numen.sample.speech")["temperature"]; found {
-		t.Error("the temperature outside its range is in force")
-	}
-	if !hasNotice(cfg.Header.Notices, "temperature") {
-		t.Errorf("the notices are %q", cfg.Header.Notices)
-	}
-}
-
-func TestAnObjectOfAnUnknownOwnerIsIgnoredWithANotice(t *testing.T) {
-	t.Parallel()
-	cfg, err := openAt(write(t, `{"md.numen.ghost":{"model":"small"}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
-	if owner := settings.NewValues(&cfg).GetOwner("md.numen.ghost"); len(owner) != 0 {
-		t.Errorf("the object of the unknown owner is in force: %v", owner)
-	}
-	if !hasNotice(cfg.Header.Notices, "md.numen.ghost") {
 		t.Errorf("the notices are %q", cfg.Header.Notices)
 	}
 }

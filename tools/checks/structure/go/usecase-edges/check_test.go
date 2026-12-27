@@ -80,7 +80,7 @@ func TestUseCaseEdgeRule_RejectsImportsBetweenUseCases(t *testing.T) {
 		{"usecase/vault", "internal/adapter", true},
 		{"usecase/vault", "internal/adapter/filesystem/vaultreader", true},
 		{"usecase/vault", "internal/adapterlib/wire", true},
-		{"usecase/vault", "internal/testsupport/indexfake", true},
+		{"usecase/vault", "internal/testsupport/indexfile", true},
 
 		// A package whose directory name ends in "test" is test support: it imports its parent use case
 		// and any other use case or test support, and no production package imports it.

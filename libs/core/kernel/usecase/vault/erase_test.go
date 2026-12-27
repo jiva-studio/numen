@@ -157,14 +157,14 @@ func TestEraseTouchesNothingWhenTheFolderCannotBeRead(t *testing.T) {
 	index := &indexRows{}
 	trash := &bin{}
 	erase := vaults.NewErase(
-		failingIdentity{checkReadable: errors.New("permission denied")},
+		failingIdentity{checkReadable: errFailed},
 		trash,
 		vaults.NewUnregister(registry, registry, index),
 	)
 
 	res, err := erase.Execute(t.Context(), removed)
-	if !errors.Is(err, vaultdomain.ErrUnreadable) {
-		t.Fatalf("want ErrUnreadable, got %v", err)
+	if !errors.Is(err, vaultdomain.ErrUnreadable) || !errors.Is(err, errFailed) {
+		t.Fatalf("want ErrUnreadable and its cause, got %v", err)
 	}
 	if res.IsTrashed || len(trash.moved) != 0 || len(index.unregistered) != 0 {
 		t.Errorf("trashed %v, unregistered %v, result %+v", trash.moved, index.unregistered, res)
@@ -242,20 +242,5 @@ func TestAFolderThatCannotBeTrashedStaysOnTheList(t *testing.T) {
 	}
 	if _, found, err := registry.FindVault(string(removed.ID)); err != nil || !found {
 		t.Errorf("the vault left the list: %v %v", found, err)
-	}
-}
-
-func TestEraseKeepsTheCauseWhenTheFolderCannotBeRead(t *testing.T) {
-	t.Parallel()
-	_, removed, registry := twoVaults(t)
-	erase := vaults.NewErase(
-		failingIdentity{checkReadable: errFailed},
-		&bin{},
-		vaults.NewUnregister(registry, registry, &indexRows{}),
-	)
-
-	_, err := erase.Execute(t.Context(), removed)
-	if !errors.Is(err, vaultdomain.ErrUnreadable) || !errors.Is(err, errFailed) {
-		t.Fatalf("want both the sentinel and the cause, got %v", err)
 	}
 }

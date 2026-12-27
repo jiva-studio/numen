@@ -12,6 +12,7 @@ import (
 	domain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/signin"
 )
 
@@ -28,10 +29,7 @@ func newDevicePair(t *testing.T) *devicePair {
 	server := synctest.NewServer(t, clock)
 	words := synctest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, "Test", words)
-	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
-	if _, err := chaintest.AdoptChain(t.Context(), first); err != nil {
-		t.Fatal(err)
-	}
+	second := synctest.NewSecondComputer(t, server, clock, "Copy", words, first)
 	return &devicePair{server: server, first: first, second: second}
 }
 
@@ -58,7 +56,7 @@ func (p *devicePair) startKeep(t *testing.T) (*session.Keep, *signin.SignIn) {
 		Identity: p.second.Account, Server: p.second.Sessions, Health: p.second.NewHealth(), Clock: p.second.Clock, Chains: p.second.Client,
 		Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
 	}
-	keep, signIn := signIns.NewKeep()
+	keep, signIn, _ := signIns.NewChoosingKeep(contact.New(), chosenSync{})
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- keep.Execute(ctx) }()

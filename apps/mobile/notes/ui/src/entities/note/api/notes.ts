@@ -25,6 +25,11 @@ const readMadePath = (answer: MadeAnswer): Result<string> => {
   return answer.path ? asValue(answer.path) : asFailure(NOTHING_MADE)
 }
 
+const mapNoteError = (error: number) =>
+  error === NOTE_ERROR_CODE.NOT_FOUND
+    ? ({ ok: false, error: formatCodeClause(error), isMissing: true } as const)
+    : ({ ok: false, error: formatCodeClause(error) } as const)
+
 const mapStamp = (stat: Stat | undefined): NoteStamp | null =>
   stat ? { path: stat.path, size: stat.size, mtime: stat.mtime, hash: stat.hash } : null
 
@@ -36,9 +41,7 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
     },
     async readNote(path) {
       const answer = await notes.readNote({ path })
-      if (answer.error === NOTE_ERROR_CODE.NOT_FOUND)
-        return { ok: false, error: formatCodeClause(answer.error), isMissing: true }
-      if (answer.error) return { ok: false, error: formatCodeClause(answer.error) }
+      if (answer.error) return mapNoteError(answer.error)
       return { ok: true, value: { prose: answer.body, stamp: mapStamp(answer.fileStat) } }
     },
     async writeNote(path, prose, baseline) {
@@ -46,8 +49,9 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
         path,
         body: prose,
         baseline: baseline ? { prose: baseline.prose, fileStat: baseline.stamp } : undefined,
+        isOtherVersionKept: true,
       })
-      if (answer.error) return { ok: false, error: formatCodeClause(answer.error) }
+      if (answer.error) return mapNoteError(answer.error)
       return { ok: true, value: mapStamp(answer.fileStat) }
     },
     async createNote(title) {

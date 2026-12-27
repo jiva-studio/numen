@@ -1,4 +1,4 @@
-package embedchunks
+package embedchunks_test
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfake"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/libraryfake"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 )
 
@@ -18,58 +18,49 @@ import (
 // text. What the coarse pass reads is the same either way, so whether a passage
 // enters the rerank is determined by its text.
 func TestAReclaimedVectorCarriesTheCoarseFormItWasBoughtWith(t *testing.T) {
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 900)), 1)
+	t.Parallel()
+	index, shelf := openChunkIndex(t), libraryfake.NewLibrary()
+	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", libraryfake.GetDistinctWords(libraryfake.GetSanskrit(), 900)), 1)
 
-	embed := newEmbed(indexfake.Vaults{indexfake.GetFirst().ID: shelf, indexfake.GetSecond().ID: shelf}, index, index)
-	embed.source = sourcefake.Wrap(&faint{dims: dimensions})
+	model := &faint{dims: dimensions}
+	index.fit(t, model, false)
+	embed := newEmbed(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf, libraryfake.GetSecond().ID: shelf}, index, sourcefake.Wrap(model))
 	embed.BatchCharacters = 4000
 
-	cutBooks(t, index, shelf, indexfake.GetFirst())
-	if _, err := embed.EmbedWithProgress(t.Context(), indexfake.GetFirst(), nil, nil); err != nil {
+	cutBooks(t, index, shelf, libraryfake.GetFirst())
+	if _, err := embed.EmbedWithProgress(t.Context(), libraryfake.GetFirst(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
-	// What the index now holds, as a second vault finds it.
 	bought := map[string]vector.StoredVector{}
-	index.Kept = map[string][]byte{}
-	for _, target := range index.Vectors {
-		for _, v := range target {
-			hash := hex.EncodeToString(v.Hash)
-			bought[hash] = v
-			index.Kept[v.Recipe+"/"+hash] = v.Value
+	for _, group := range index.written.groups {
+		for _, v := range group {
+			bought[hex.EncodeToString(v.Hash)] = v
 		}
 	}
 	if len(bought) == 0 {
 		t.Fatal("nothing was bought")
 	}
 
-	index.Groups = nil
-	cutBooks(t, index, shelf, indexfake.GetSecond())
-	res, err := embed.EmbedWithProgress(t.Context(), indexfake.GetSecond(), nil, nil)
+	index.written.groups = nil
+	small := cutBooks(t, index, shelf, libraryfake.GetSecond())
+	res, err := embed.EmbedWithProgress(t.Context(), libraryfake.GetSecond(), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Reused == 0 {
-		t.Fatal("the second vault reclaimed no vector")
+	if res.Reused != len(small) {
+		t.Fatalf("the second vault reclaimed %d vectors, want one for each of its %d chunks", res.Reused, len(small))
 	}
+	index.checkEmbeddedOnce(t, libraryfake.GetSecond(), model, small)
 
-	var read int
-	for _, group := range index.Groups {
+	for _, group := range index.written.groups {
 		for _, v := range group {
-			was, targetVal := bought[hex.EncodeToString(v.Hash)]
-			if !targetVal {
-				continue
-			}
-			read++
+			was := bought[hex.EncodeToString(v.Hash)]
 			if !bytes.Equal(v.Coarse, was.Coarse) {
 				t.Fatalf("a reclaimed vector carries %d coarse bytes that differ from the %d it was bought with",
 					countDifferingBytes(v.Coarse, was.Coarse), len(was.Coarse))
 			}
 		}
-	}
-	if read == 0 {
-		t.Fatal("no reclaimed vector was written")
 	}
 }
 

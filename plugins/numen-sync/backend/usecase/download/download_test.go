@@ -54,7 +54,7 @@ func (w *world) publish(t *testing.T, file transfer.File) (*syncv1.StoredRevisio
 	if len(stored) != 1 {
 		t.Fatalf("the server holds %d heads, want 1", len(stored))
 	}
-	return stored[0], synctest.OpenMeta(t, w.vault.Key, stored[0].GetRevision())
+	return stored[0], synctest.OpenMeta(t, w.vault.GetNewest().Key, stored[0].GetRevision())
 }
 
 func (w *world) publishBig(t *testing.T, path string, seed uint64) (*syncv1.StoredRevision, synctest.Meta, *synctest.Source) {

@@ -22,7 +22,7 @@ type Pair struct {
 }
 
 // NewPair returns the first and the second computer, each with its vault, the second tied to the synced vault of the
-// first.
+// first, which has a key of the epoch the second computer made when it joined.
 func NewPair(t *testing.T) *Pair {
 	t.Helper()
 	clock := NewClock(GetStart())
@@ -30,12 +30,13 @@ func NewPair(t *testing.T) *Pair {
 	words := NewWords(t)
 	a := NewFirstComputer(t, server, clock, string(FirstVault), words)
 	a.Connect(t, FirstVault)
-	b := NewSecondComputer(t, server, clock, string(SecondVault), words)
+	b := NewSecondComputer(t, server, clock, string(SecondVault), words, a)
+	a.RotateVaultKeys(t)
 	b.ConnectExisting(t, SecondVault, a.Link(t, FirstVault).RemoteVaultID)
 	return &Pair{Server: server, Clock: clock, A: a, B: b}
 }
 
 func (p *Pair) GetVault(t *testing.T) transfer.Vault {
 	t.Helper()
-	return transfer.Vault{ID: p.A.GetRemoteID(t, FirstVault), Key: p.A.GetVaultKey(t, FirstVault), Later: nil}
+	return p.A.GetVault(t, FirstVault)
 }

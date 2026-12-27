@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/chaintest"
 	"math"
 	"strings"
 	"testing"
@@ -191,7 +190,7 @@ func TestPullShare_RefusesAnOwnerChainOlderThanTheOneStored(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := page.OwnerChain
-	synctest.NewSecondComputer(t, server, clock, "Copy", words)
+	synctest.NewSecondComputer(t, server, clock, "Copy", words, first)
 	if err := reader.Sync(t.Context(), received.VaultID); err != nil {
 		t.Fatalf("a chain that extends the stored one is accepted: %v", err)
 	}
@@ -261,10 +260,7 @@ func TestAcceptInvitation_RefusesAnOwnerChainShorterThanTheOneOfTheInvitation(t 
 		t.Fatal(err)
 	}
 	before := page.OwnerChain
-	synctest.NewSecondComputer(t, server, clock, "Copy", words)
-	if adopted, err := chaintest.AdoptChain(t.Context(), first); err != nil || !adopted {
-		t.Fatalf("adopted = %v, error = %v, want the chain of the second device adopted", adopted, err)
-	}
+	synctest.NewSecondComputer(t, server, clock, "Copy", words, first)
 	second := synctest.NewReaderComputer(t, server, clock, "Second")
 	invitation := w.shareWith(t, second, "Bo")
 	group := second.SyncDeps().ReceivedShares

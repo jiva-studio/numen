@@ -140,6 +140,7 @@ func (g Keys) NewRotateDeps() rotatevaultkeys.Deps {
 func (g Keys) NewEndorseDeps(shares endorse.Shares) endorse.Deps {
 	return endorse.Deps{
 		Identity: g.Identity, Catalog: g.Catalog, CatalogFormat: g.CatalogFormat, Bodies: g.Bodies, Chain: g.Chain, Crypto: g.Crypto, Shares: shares,
+		Rotation:  rotatevaultkeys.NewRotateVaultKeys(g.NewRotateDeps()),
 		Revisions: g.Revisions, Format: g.RevisionFormat, Metas: g.Metas, Random: g.Random,
 	}
 }

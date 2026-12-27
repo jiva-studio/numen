@@ -268,19 +268,23 @@ func TestAMoveOntoATakenNameMovesNothing(t *testing.T) {
 	}
 }
 
-// One file moves by the same use case, and a book is a file like any other.
-func TestABookMovesOnItsOwn(t *testing.T) {
+// One file moves by the same use case, whether or not anything reads it.
+func TestMoveFile_MovesABookAndAPicture(t *testing.T) {
 	t.Parallel()
-	f := openFiling(t, map[string]string{"Entropy.md": "# Entropy\n"})
+	const picture = "\x89PNG\r\n\x1a\n"
+	f := openFiling(t, map[string]string{"Diagram.png": picture})
 	vaulttest.WriteBook(t, f.vault.Path, "A Book.epub")
 
-	if _, err := f.move().Execute(t.Context(), f.vault, "A Book.epub", "library/A Book.epub"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(f.vault.Path, "library", "A Book.epub")); err != nil {
-		t.Errorf("the book did not arrive: %v", err)
-	}
-	if _, err := os.Lstat(filepath.Join(f.vault.Path, "A Book.epub")); err == nil {
-		t.Error("the book is still where it was")
+	for from, to := range map[string]string{"A Book.epub": "library/A Book.epub", "Diagram.png": "pictures/Diagram.png"} {
+		before := f.read(t, from)
+		if _, err := f.move().Execute(t.Context(), f.vault, from, to); err != nil {
+			t.Fatal(err)
+		}
+		if f.read(t, to) != before {
+			t.Errorf("%s changed when it moved", from)
+		}
+		if _, err := os.Lstat(filepath.Join(f.vault.Path, from)); err == nil {
+			t.Errorf("%s is still where it was", from)
+		}
 	}
 }

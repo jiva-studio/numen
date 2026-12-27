@@ -128,6 +128,7 @@ describe('createNoteApi.writeNote', () => {
         path: 'Kept.md',
         body: 'Two lines.\n',
         baseline: { prose: 'One line.\n', fileStat: FILE },
+        isOtherVersionKept: true,
       },
     ])
   })
@@ -137,7 +138,19 @@ describe('createNoteApi.writeNote', () => {
 
     await api.writeNote('Kept.md', 'Two lines.\n', null)
 
-    expect(requests).toStrictEqual([{ path: 'Kept.md', body: 'Two lines.\n' }])
+    expect(requests).toStrictEqual([
+      { path: 'Kept.md', body: 'Two lines.\n', isOtherVersionKept: true },
+    ])
+  })
+
+  it('says that the vault does not have the note', async () => {
+    const { api } = answerWith({ error: NOTE_ERROR_CODE.NOT_FOUND })
+
+    expect(await api.writeNote('Gone.md', 'Two lines.\n', null)).toStrictEqual({
+      ok: false,
+      error: 'it is not in the vault',
+      isMissing: true,
+    })
   })
 
   it('formats a write conflict error code as a message', async () => {

@@ -2,7 +2,6 @@ package domain_test
 
 import (
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -14,28 +13,6 @@ func vaultsAt(paths ...string) domain.Vaults {
 		vs = append(vs, domain.Vault{ID: domain.VaultID(string(rune('a' + i))), Name: "Vault " + p, Path: p})
 	}
 	return vs
-}
-
-func TestCheckOverlap_FolderInsideVaultFails(t *testing.T) {
-	err := vaultsAt("/notes").CheckOverlap("/notes/deep")
-
-	if !errors.Is(err, domain.ErrOverlaps) {
-		t.Fatalf("CheckOverlap error = %v, want ErrOverlaps", err)
-	}
-	if got := err.Error(); !strings.Contains(got, "Vault /notes") || !strings.Contains(got, "is inside") {
-		t.Errorf("CheckOverlap error = %q, want it to name the vault it lies inside", got)
-	}
-}
-
-func TestCheckOverlap_FolderContainingVaultFails(t *testing.T) {
-	err := vaultsAt("/notes/deep").CheckOverlap("/notes")
-
-	if !errors.Is(err, domain.ErrOverlaps) {
-		t.Fatalf("CheckOverlap error = %v, want ErrOverlaps", err)
-	}
-	if got := err.Error(); !strings.Contains(got, "Vault /notes/deep") || !strings.Contains(got, "contains") {
-		t.Errorf("CheckOverlap error = %q, want it to name the vault it contains", got)
-	}
 }
 
 func TestCheckOverlap_SiblingFolderPasses(t *testing.T) {

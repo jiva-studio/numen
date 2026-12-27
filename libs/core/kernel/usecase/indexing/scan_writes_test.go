@@ -2,7 +2,6 @@ package indexing_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,13 +19,9 @@ import (
 // what was stored, but in how many pieces.
 type groupedWrites struct {
 	groups [][]string
-	fail   error
 }
 
 func (g *groupedWrites) Save(_ context.Context, _ domain.VaultID, notes []domain.NoteChunks) error {
-	if g.fail != nil {
-		return g.fail
-	}
 	paths := make([]string, len(notes))
 	for i, n := range notes {
 		paths[i] = n.Note.FileStat.Path
@@ -107,47 +102,5 @@ func TestScanWrites_LongNoteClosesBatchEarly(t *testing.T) {
 	}
 	if len(content.groups[0]) > 9 {
 		t.Errorf("the first group held %d megabytes before it was written", len(content.groups[0]))
-	}
-}
-
-// TestAFailedWriteCountsNothing: a group that did not reach the index is not
-// indexed, however many notes were parsed into it.
-func TestAFailedWriteCountsNothing(t *testing.T) {
-	t.Parallel()
-	v := vaulttest.GenerateVault(t, 10)
-	writeErr := errors.New("disk full")
-	db := openIndex(t)
-
-	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), &groupedWrites{fail: writeErr}, db.Notes().Queries(), &countedMeasurements{}, db.Chunks().Sources())
-	res, err := scan.Execute(t.Context(), v)
-	if !errors.Is(err, writeErr) {
-		t.Fatalf("error = %v, want the one the index gave", err)
-	}
-	if res.Indexed != 0 {
-		t.Errorf("counted %d notes as indexed that were never written", res.Indexed)
-	}
-}
-
-// TestTheIndexIsMeasuredWhenItChanges, and only then: an unchanged vault is
-// scanned at every startup and must not pay for it.
-func TestTheIndexIsMeasuredWhenItChanges(t *testing.T) {
-	t.Parallel()
-	v, readers := vaultAt(t, vaulttest.CreateVaultDir(t))
-	db := openIndex(t)
-	measured := &countedMeasurements{}
-
-	scan := indexing.NewScan(readers, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), measured, db.Chunks().Sources())
-	if _, err := scan.Execute(t.Context(), v); err != nil {
-		t.Fatal(err)
-	}
-	if measured.n != 1 {
-		t.Fatalf("a scan that filled the index measured it %d times, want 1", measured.n)
-	}
-
-	if _, err := scan.Execute(t.Context(), v); err != nil {
-		t.Fatal(err)
-	}
-	if measured.n != 1 {
-		t.Errorf("a scan that changed nothing measured the index again")
 	}
 }

@@ -49,8 +49,12 @@ func TestTheRowsAfterAPreferredRowThatFailsAreAskedInOrder(t *testing.T) {
 	if err != nil || text != "answer from "+addressOne {
 		t.Fatalf("Complete = %q, %v, want the answer of the first row", text, err)
 	}
-	if got := len(s.world.Provider.ListCallsTo(addressTwo)); got != 1 {
-		t.Errorf("the preferred row was asked %d times, want once", got)
+	asked := s.world.Provider.ListCallsTo(addressTwo)
+	if len(asked) != 1 {
+		t.Fatalf("the preferred row was asked %d times, want once", len(asked))
+	}
+	if got := asked[0].Call.Options; got == nil || len(got) != 0 {
+		t.Errorf("options = %#v, want an empty map for a preferred row without options", got)
 	}
 }
 

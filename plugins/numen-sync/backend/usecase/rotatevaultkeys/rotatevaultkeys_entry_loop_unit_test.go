@@ -87,7 +87,7 @@ func TestNewEntry_HandlesEmptyCatalogHistory(t *testing.T) {
 	f := newRotateFixture(t, 1)
 	u := NewRotateVaultKeys(f.deps())
 
-	entry, err := u.newEntry(t.Context(), nil, f.remoteID, vaultlink.CatalogBody{LocalID: "v1", Name: "Notes", Key: f.key0}, f.identity.identity)
+	entry, err := u.deps.newCatalog().newEntry(t.Context(), nil, f.remoteID, vaultlink.CatalogBody{LocalID: "v1", Name: "Notes", Key: f.key0}, f.identity.identity)
 
 	if err != nil {
 		t.Fatal(err)

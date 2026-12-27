@@ -25,25 +25,19 @@ const ()
 // the declaration of the shell gives both scales.
 const AsDesigned = 1
 
-// GetInterfaceScaleBounds and GetTextScaleBounds are the allowed range of each of the two scales,
-// as the declaration of the shell gives it.
-func GetInterfaceScaleBounds() settings.Bounds { return getAppBounds(keyInterfaceScale) }
-
-func GetTextScaleBounds() settings.Bounds { return getAppBounds(keyTextScale) }
-
 // DefaultTheme is this product's own palette, used by an installation with no
 // theme chosen. It is the default the declaration of the shell gives the theme.
 const DefaultTheme = "preset:numen"
 
-func getDesktopScale() float64 {
-	return settings.ResolveDesktopScale(os.Getenv, GetInterfaceScaleBounds(), getAppNumber(keyInterfaceScale))
+func (d *AppDeclaration) getDesktopScale() float64 {
+	return settings.ResolveDesktopScale(os.Getenv, d.GetInterfaceScaleBounds(), d.getNumber(keyInterfaceScale))
 }
 
-// Check returns the first of the two scales that is outside the bounds the declaration gives it,
+// CheckAppearance returns the first of the two scales that is outside the bounds the declaration gives it,
 // and nothing where both are within.
-func (a Appearance) Check() error {
+func (d *AppDeclaration) CheckAppearance(a Appearance) error {
 	return settings.CheckAppearanceScales(
-		settings.AppOwner+"."+keyInterfaceScale, GetInterfaceScaleBounds(), a.InterfaceScale,
-		settings.AppOwner+"."+keyTextScale, GetTextScaleBounds(), a.TextScale,
+		settings.AppOwner+"."+keyInterfaceScale, d.GetInterfaceScaleBounds(), a.InterfaceScale,
+		settings.AppOwner+"."+keyTextScale, d.GetTextScaleBounds(), a.TextScale,
 	)
 }

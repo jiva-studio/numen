@@ -193,3 +193,17 @@ func TestTheNotesOfOneTypeAreOneQuestion(t *testing.T) {
 		t.Errorf("the other vault's samples came back as %v", other)
 	}
 }
+
+func saveTypedNote(t *testing.T, db *DB, vault domain.Vault, path, title string, kind domain.NoteType) {
+	t.Helper()
+
+	n := domain.Note{
+		FileStat: domain.FileStat{Path: path, Kind: domain.KindNote, Size: 100, ModTime: getWalkedTime()},
+		Title:    title,
+		Type:     kind,
+		Body:     title,
+	}
+	if err := saveCut(t.Context(), db, vault.ID, []domain.Note{n}); err != nil {
+		t.Fatal(err)
+	}
+}

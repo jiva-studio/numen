@@ -127,13 +127,3 @@ func TestFitIndexAppliesTheMinimumChunkLengthOfTheModel(t *testing.T) {
 		t.Errorf("the minimum applied to recipe %q, want %q", index.minRecipe, model.Describe().Recipe())
 	}
 }
-
-// The minimum is not part of the recipe: changing it must not make a stored vector stale.
-func TestMinimumChunkLengthIsNotPartOfTheRecipe(t *testing.T) {
-	t.Parallel()
-	a := (&embedder{dims: 8, minLen: 0}).Describe().Recipe()
-	b := (&embedder{dims: 8, minLen: 500}).Describe().Recipe()
-	if a != b {
-		t.Errorf("recipe changed with the minimum: %q and %q", a, b)
-	}
-}

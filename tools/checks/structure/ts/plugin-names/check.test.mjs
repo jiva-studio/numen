@@ -55,16 +55,14 @@ describe('the names a plugin coins', () => {
 
 describe('a plugin name in the core, a window or a UI library', () => {
   const names = listCoinedNames(manifests)
+  const findOutsidePlugins = (sources) => findPluginNames(sources, names, new Map())
 
   it('fails a literal equal to a coined name, in Go, TypeScript and a template alike', () => {
-    const found = findPluginNames(
-      [
-        { file: 'libs/core/kernel/domain/searchquery/kind.go', literals: [{ line: 37, value: 'application/pdf' }, { line: 12, value: 'pdf' }] },
-        { file: 'apps/desktop/notes/ui/src/entities/tab/model/kinds.ts', literals: [{ line: 3, value: 'reader:reader-pdf' }, { line: 4, value: 'note' }] },
-        { file: 'libs/ui/workbench/src/features/x/ui/X.vue', literals: [{ line: 9, value: 'md.numen.notes' }, { line: 10, value: 'card-model ' }] },
-      ],
-      names,
-    )
+    const found = findOutsidePlugins([
+      { file: 'libs/core/kernel/domain/searchquery/kind.go', literals: [{ line: 37, value: 'application/pdf' }, { line: 12, value: 'pdf' }] },
+      { file: 'apps/desktop/notes/ui/src/entities/tab/model/kinds.ts', literals: [{ line: 3, value: 'reader:reader-pdf' }, { line: 4, value: 'note' }] },
+      { file: 'libs/ui/workbench/src/features/x/ui/X.vue', literals: [{ line: 9, value: 'md.numen.notes' }, { line: 10, value: 'card-model ' }] },
+    ])
     assert.deepEqual(
       found.map((one) => `${one.file}:${one.line} ${one.symbol}`),
       [
@@ -79,14 +77,14 @@ describe('a plugin name in the core, a window or a UI library', () => {
     const literals = [{ line: 7, value: 'md.numen.notes' }]
     const files = ['libs/plugin/sdk-go/contracts/shelf/shelf.go', 'libs/plugin/sdk-ts/src/contracts/shelf/names.ts']
 
-    assert.deepEqual(findPluginNames(files.map((file) => ({ file, literals })), names), [])
+    assert.deepEqual(findOutsidePlugins(files.map((file) => ({ file, literals }))), [])
   })
 
   it('fails every other coined name in a contract package', () => {
     const coined = [...names.keys()].filter((name) => !['md.numen.readers.pdf', 'md.numen.notes', 'md.numen.views.flashcards.studio'].includes(name))
     const literals = coined.map((value, index) => ({ line: index + 1, value }))
 
-    const found = findPluginNames([{ file: 'libs/plugin/sdk-ts/src/contracts/shelf/names.ts', literals }], names)
+    const found = findOutsidePlugins([{ file: 'libs/plugin/sdk-ts/src/contracts/shelf/names.ts', literals }])
 
     assert.ok(coined.includes('md.numen.views.flashcards.studio.deck') && coined.includes('deck.create'))
     assert.equal(found.length, coined.length)
@@ -105,7 +103,62 @@ describe('a plugin name in the core, a window or a UI library', () => {
     ]
     const literals = [{ line: 7, value: 'md.numen.notes' }]
 
-    assert.deepEqual(findPluginNames(files.map((file) => ({ file, literals })), names).map((one) => one.file), files)
+    assert.deepEqual(findOutsidePlugins(files.map((file) => ({ file, literals }))).map((one) => one.file), files)
+  })
+
+  it('fails an id with a suffix in the core, a window and a contract package', () => {
+    const files = ['libs/core/kernel/usecase/x/x.go', 'apps/mobile/notes/ui/src/app/start.ts', 'libs/plugin/sdk-ts/src/contracts/shelf/names.ts']
+    const literals = [{ line: 7, value: 'md.numen.notes/limit' }]
+
+    assert.deepEqual(
+      findOutsidePlugins(files.map((file) => ({ file, literals }))).map((one) => `${one.file}:${one.line} ${one.symbol}`),
+      files.map((file) => `${file}:7 "md.numen.notes/limit" starts with the md.numen.notes plugin id`),
+    )
+  })
+
+  it('passes a text that only goes on from the letters of an id, or holds the id further on', () => {
+    const literals = ['md.numen.notesbook', 'md.numen.notes2', 'md.numen', 'package=md.numen.notes'].map((value) => ({ line: 7, value }))
+
+    assert.deepEqual(findOutsidePlugins([{ file: 'libs/core/kernel/usecase/x/x.go', literals }]), [])
+  })
+})
+
+describe('the id of a plugin in a plugin', () => {
+  const chat = 'md.numen.agents.chat'
+  const history = 'md.numen.agents.chat.history'
+  const names = listCoinedNames([...manifests, { document: { id: chat } }, { document: { id: history } }])
+  const idsByFolder = new Map([
+    ['agents-chat', chat],
+    ['agents-chat-history', history],
+  ])
+  const findSymbols = (file, values) =>
+    findPluginNames([{ file, literals: values.map((value) => ({ line: 3, value })) }], names, idsByFolder).map((one) => one.symbol)
+
+  it('passes the id of the plugin itself, alone and with a suffix', () => {
+    assert.deepEqual(findSymbols('plugins/agents-chat/backend/api/api.go', [chat, `${chat}/send`, `${chat}.draft`, `${chat}:tab`]), [])
+    assert.deepEqual(findSymbols('plugins/agents-chat-history/frontend/api/call.ts', [history, `${history}/ListChats`]), [])
+  })
+
+  it('fails the id of another plugin, alone and with a suffix', () => {
+    assert.deepEqual(findSymbols('plugins/agents-chat/frontend/ui/Chat.vue', ['md.numen.notes', 'md.numen.notes/open']), [
+      '"md.numen.notes" is the md.numen.notes plugin id',
+      '"md.numen.notes/open" starts with the md.numen.notes plugin id',
+    ])
+  })
+
+  it('reads the longest id where one id goes on from another', () => {
+    assert.deepEqual(findSymbols('plugins/agents-chat/backend/api/api.go', [history, `${history}/ListChats`]), [
+      `"${history}" is the ${history} plugin id`,
+      `"${history}/ListChats" starts with the ${history} plugin id`,
+    ])
+    assert.deepEqual(findSymbols('plugins/agents-chat-history/backend/api/api.go', [chat, `${chat}/send`]), [
+      `"${chat}" is the ${chat} plugin id`,
+      `"${chat}/send" starts with the ${chat} plugin id`,
+    ])
+  })
+
+  it('passes the other names a plugin coins, such as the content type of a reader', () => {
+    assert.deepEqual(findSymbols('plugins/agents-chat/backend/api/api.go', ['application/pdf', 'card-model']), [])
   })
 })
 

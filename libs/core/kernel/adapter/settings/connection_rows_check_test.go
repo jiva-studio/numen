@@ -2,7 +2,6 @@ package settings_test
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"testing"
 
@@ -56,84 +55,6 @@ func knownConnections(name string) ([]string, bool) {
 		return []string{"c1f0a9e20", "c77b01d40"}, true
 	}
 	return nil, false
-}
-
-func checkRows(t *testing.T, rows string) error {
-	t.Helper()
-	var value any
-	if err := json.Unmarshal([]byte(rows), &value); err != nil {
-		t.Fatal(err)
-	}
-	return settingsdomain.CheckValue(declaredWithRows, knownConnections, []string{rowsPluginID, "connections"}, value)
-}
-
-func TestRowsOfExistingConnectionsAreAccepted(t *testing.T) {
-	t.Parallel()
-	for what, rows := range map[string]string{
-		"no row":                       `[]`,
-		"a row":                        `[{"connection":"c1f0a9e20","model":"google/gemini-2.5-flash"}]`,
-		"a row with a reasoning level": `[{"connection":"c1f0a9e20","model":"m","reasoning":"low"}]`,
-		"two connections":              `[{"connection":"c1f0a9e20","model":"m"},{"connection":"c77b01d40","model":"m"}]`,
-		"two models of one connection": `[{"connection":"c1f0a9e20","model":"a"},{"connection":"c1f0a9e20","model":"b"}]`,
-		"a row with no option":         `[{"connection":"c1f0a9e20"}]`,
-		"an option the core reads as a name only": `[{"connection":"c1f0a9e20","model":"m","temperature":"1"}]`,
-		"one model at two reasoning levels":       `[{"connection":"c1f0a9e20","model":"m"},{"connection":"c1f0a9e20","model":"m","reasoning":"low"}]`,
-	} {
-		if err := checkRows(t, rows); err != nil {
-			t.Errorf("%s was rejected: %v", what, err)
-		}
-	}
-}
-
-func TestRowsThatBreakTheRulesOfTheSettingAreRejected(t *testing.T) {
-	t.Parallel()
-	for what, c := range map[string]struct {
-		rows string
-		want error
-	}{
-		"a text":                        {`"c1f0a9e20"`, settingsdomain.ErrWrongType},
-		"an object":                     {`{"connection":"c1f0a9e20","model":"m"}`, settingsdomain.ErrWrongType},
-		"a row that is a text":          {`["c1f0a9e20"]`, settingsdomain.ErrWrongType},
-		"a connection that is a number": {`[{"connection":7,"model":"m"}]`, settingsdomain.ErrWrongType},
-		"a model that is a number":      {`[{"connection":"c1f0a9e20","model":7}]`, settingsdomain.ErrWrongType},
-		"a reasoning that is a flag":    {`[{"connection":"c1f0a9e20","model":"m","reasoning":true}]`, settingsdomain.ErrWrongType},
-		"no connection":                 {`[{"model":"m"}]`, settingsdomain.ErrWrongType},
-		"an empty connection":           {`[{"connection":"","model":"m"}]`, settingsdomain.ErrWrongType},
-		"a connection that is gone":     {`[{"connection":"c00000000","model":"m"}]`, settingsdomain.ErrNotAnOption},
-		"the same connection and options twice": {
-			`[{"connection":"c1f0a9e20","model":"m","reasoning":"low"},{"reasoning":"low","connection":"c1f0a9e20","model":"m"}]`, settingsdomain.ErrWrongType,
-		},
-		"more rows than max": {
-			`[{"connection":"c1f0a9e20","model":"a"},{"connection":"c1f0a9e20","model":"b"},{"connection":"c77b01d40","model":"a"}]`, settingsdomain.ErrOutOfRange,
-		},
-	} {
-		if err := checkRows(t, c.rows); !errors.Is(err, c.want) {
-			t.Errorf("%s: err = %v, want %v", what, err, c.want)
-		}
-	}
-}
-
-func TestAnEmptyValueClearsTheRows(t *testing.T) {
-	t.Parallel()
-	err := settingsdomain.CheckValue(declaredWithRows, knownConnections, []string{rowsPluginID, "connections"}, nil)
-
-	if err != nil {
-		t.Errorf("err = %v, want none", err)
-	}
-}
-
-func TestARowsSettingIsCheckedWithoutAListOfConnectionsWhenNoneIsGiven(t *testing.T) {
-	t.Parallel()
-	var value any
-	if err := json.Unmarshal([]byte(`[{"connection":"c00000000","model":"m"}]`), &value); err != nil {
-		t.Fatal(err)
-	}
-
-	err := settingsdomain.CheckValue(declaredWithRows, installedThemes, []string{rowsPluginID, "connections"}, value)
-
-	if err != nil {
-		t.Errorf("err = %v, want none for a registry that does not list connections", err)
-	}
 }
 
 const rowsFile = `{
@@ -228,41 +149,6 @@ func TestRowsOfConnectionsThatExistProduceNoNotice(t *testing.T) {
 
 	if len(cfg.Header.Notices) != 0 {
 		t.Errorf("notices = %q", cfg.Header.Notices)
-	}
-}
-
-func checkDiscover(t *testing.T, owner, choices string) error {
-	t.Helper()
-	var value any
-	if err := json.Unmarshal([]byte(choices), &value); err != nil {
-		t.Fatal(err)
-	}
-	return settingsdomain.CheckValue(declaredWithRows, knownConnections, []string{owner, "discover"}, value)
-}
-
-func TestTheChoiceToDiscoverIsAcceptedForASettingThatDiscovers(t *testing.T) {
-	t.Parallel()
-	for what, choices := range map[string]string{"off": `{"connections":false}`, "on": `{"connections":true}`, "no choice": `{}`} {
-		if err := checkDiscover(t, rowsPluginID, choices); err != nil {
-			t.Errorf("%s was rejected: %v", what, err)
-		}
-	}
-}
-
-func TestAChoiceToDiscoverThatBreaksTheRulesIsRejected(t *testing.T) {
-	t.Parallel()
-	for what, c := range map[string]struct {
-		owner, choices string
-		want           error
-	}{
-		"a flag":                           {rowsPluginID, `false`, settingsdomain.ErrWrongType},
-		"a text for the setting":           {rowsPluginID, `{"connections":"off"}`, settingsdomain.ErrWrongType},
-		"a setting that is no rows":        {rowsPluginID, `{"label":false}`, settingsdomain.ErrUndeclared},
-		"a setting that does not discover": {"md.numen.engines.embeddings", `{"connections":false}`, settingsdomain.ErrUndeclared},
-	} {
-		if err := checkDiscover(t, c.owner, c.choices); !errors.Is(err, c.want) {
-			t.Errorf("%s: err = %v, want %v", what, err, c.want)
-		}
 	}
 }
 

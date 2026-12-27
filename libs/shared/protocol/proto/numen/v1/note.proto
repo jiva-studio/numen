@@ -314,6 +314,13 @@ message WriteNoteRequest {
   // What this caller last saw of the note. Absent for a write that lands on
   // whatever the note now holds.
   optional ReadBaseline baseline = 3;
+
+  // Writes also a note that is not as the baseline says. The version it holds
+  // is first put beside it in a conflict copy, unless its prose equals `body`.
+  // Without a baseline every version found is kept so. A note that is gone
+  // since the baseline is answered with ERROR_CODE_NOT_FOUND and not created.
+  // Unset, a note that changed is answered with ERROR_CODE_CONFLICT.
+  bool is_other_version_kept = 4;
 }
 
 message WriteNoteResponse {

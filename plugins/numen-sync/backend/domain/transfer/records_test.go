@@ -14,3 +14,10 @@ func TestIsMetadataOnly(t *testing.T) {
 		t.Errorf("IsMetadataOnly(diff hash) = true, want false")
 	}
 }
+
+func TestGetBases_MapsEachPathToItsBaseHash(t *testing.T) {
+	bases := GetBases([]FileRecord{{Path: "a.md", BaseHash: "ha"}, {Path: "b.md", BaseHash: "hb"}})
+	if bases["a.md"] != "ha" || bases["b.md"] != "hb" || len(bases) != 2 {
+		t.Errorf("GetBases = %+v", bases)
+	}
+}

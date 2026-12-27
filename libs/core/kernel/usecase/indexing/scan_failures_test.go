@@ -352,6 +352,20 @@ func TestTheIndexIsMeasuredAfterTheSmallestChange(t *testing.T) {
 			t.Errorf("removed %d, measured %d times, want 1 and 1", res.Removed, m.reports)
 		}
 	})
+	t.Run("nothing changed", func(t *testing.T) {
+		t.Parallel()
+		m := &scanVault{
+			files:      map[string]scanFile{"a.md": noteFile(getEpoch())},
+			indexedVal: map[string]domain.FileStat{"a.md": {Path: "a.md", Size: 10, ModTime: getEpoch()}},
+		}
+		res, err := m.scan().Execute(t.Context(), domain.Vault{ID: "v", Name: "v"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Unchanged != 1 || m.reports != 0 {
+			t.Errorf("unchanged %d, measured %d times, want 1 and 0", res.Unchanged, m.reports)
+		}
+	})
 }
 
 func TestAGroupThatFailsWhenFullStopsTheScanWithWhatWasCounted(t *testing.T) {
@@ -369,6 +383,9 @@ func TestAGroupThatFailsWhenFullStopsTheScanWithWhatWasCounted(t *testing.T) {
 	}
 	if res.Notes != perGroup {
 		t.Errorf("the scan had counted %d notes when its group failed, want %d", res.Notes, perGroup)
+	}
+	if res.Indexed != 0 {
+		t.Errorf("counted %d notes as indexed that were never written", res.Indexed)
 	}
 	if len(m.reads) != perGroup {
 		t.Errorf("read %d files, want the %d that filled the group", len(m.reads), perGroup)

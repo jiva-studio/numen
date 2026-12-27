@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlexFrame } from '../../../lib/layout/frame'
-import type { PlacedNode } from '../../../lib/layout/node'
+import { HANDLE_RADIUS, type PlacedNode } from '../../../lib/layout/node'
 import { getDraggedShape, getPendingThread, getReachGhost, getReachThread } from './threads'
 import type { PlexRelation } from '../../../lib/plexGraph'
 
@@ -136,5 +136,38 @@ describe('something dragged over the picture', () => {
         options,
       ),
     ).toBeNull()
+  })
+})
+
+describe('the line dragged from a node without a pill', () => {
+  it('starts at the disc of the handle beyond the edge of the box', () => {
+    const thread = getReachThread(frame, 'b', { x: 220, y: 150 }, { hasPill: false })
+
+    expect(thread?.startsWith(`M ${100 + 20 + HANDLE_RADIUS} 50 `)).toBe(true)
+  })
+
+  it('starts at the leading side when the handle was drawn there', () => {
+    const thread = getReachThread(
+      frame,
+      'b',
+      { x: -220, y: 150 },
+      {
+        hasPill: false,
+        viewportWidth: 260,
+      },
+    )
+
+    expect(thread?.startsWith(`M ${100 - 20 - HANDLE_RADIUS} 50 `)).toBe(true)
+  })
+
+  it('is the same for a pending line', () => {
+    const thread = getPendingThread(frame, {
+      from: 'b',
+      position: { x: 600, y: 400 },
+      viewport: { width: 1000, height: 800 },
+      hasPill: false,
+    })
+
+    expect(thread?.startsWith(`M ${100 + 20 + HANDLE_RADIUS} 50 `)).toBe(true)
   })
 })
