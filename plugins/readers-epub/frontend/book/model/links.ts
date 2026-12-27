@@ -36,15 +36,15 @@ export function bindBookLinks(props: SettledBookProps, listeners: BookLinkReport
     const href = link.getAttribute('href') as string
 
     press.preventDefault()
-    if (isExternalHref(href, win.location.href)) return
+    if (isExternalHref(href, win.location.href)) return listeners.reportFollow(href)
 
     const place = parseBookLink(href)
     if (place.path !== '' && place.path !== props.path) {
       targetLink = place
-      listeners.reportFollow(place.path)
+      listeners.reportFollow('')
       return
     }
-    listeners.reportMove(findFragmentOffset(place.fragment) ?? props.span.start)
+    listeners.reportMove(props.span.start)
   }
 
   return { takeLedLink, follow }

@@ -4,7 +4,7 @@
 import { computed, ref, type Ref, type ShallowRef } from 'vue'
 import type { Documents, Page } from '../types'
 
-const WIDEST = 4096
+const WIDEST = 9999
 
 export interface DocumentViewportOptions {
   pages: ShallowRef<readonly Page[]>
@@ -28,7 +28,7 @@ export function useDocumentViewport(
 
   const getPageImageUrl = (page: number): string =>
     pages.value.length > 0 && width.value > 0
-      ? documents.getPageUrl(path, page, width.value, stat.value!)
+      ? documents.getPageUrl(path, page, 1, stat.value!)
       : ''
 
   const picture = computed(() => getPageImageUrl(pageNumber.value))

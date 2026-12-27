@@ -62,7 +62,7 @@ export function useHeadings(source: HeadingsSource, getPath: () => string) {
         source.notes.getHeadings([path]),
         source.wait(source.hoverWait),
       ])
-      if (mine.isCurrent) headings.value = found.get(path) ?? []
+      headings.value = found.get(path) ?? []
     } catch (error) {
       if (mine.isCurrent) source.reportFailure(error)
     } finally {

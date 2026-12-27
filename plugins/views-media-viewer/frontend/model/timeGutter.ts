@@ -26,7 +26,7 @@ const currentLine = Decoration.line({ class: 'cm-current' })
 
 const currentLineMarks = EditorView.decorations.compute([timeGutterField, 'doc'], (state) => {
   const lineIndex = state.field(timeGutterField).current
-  if (lineIndex < 0 || lineIndex >= state.doc.lines) return Decoration.none
+  if (lineIndex < 0 || lineIndex === state.doc.lines - 1) return Decoration.none
   return Decoration.set([currentLine.range(state.doc.line(lineIndex + 1).from)])
 })
 
@@ -225,8 +225,7 @@ export function createTimeGutter(
       may &&
       state.isFollowing &&
       isMoved &&
-      state.current >= 0 &&
-      state.current < view.state.doc.lines
+      state.current >= 0
     ) {
       const { from } = view.state.doc.line(state.current + 1)
       effects.push(EditorView.scrollIntoView(from, { y: 'center' }))

@@ -18,5 +18,5 @@ function getHash(text: string): number {
 
 /** The number, 1 to 8, of the color token a tag is drawn in; the same for every spelling of the tag. */
 export function getTagColor(tag: string): number {
-  return (getHash(getTagKey(tag)) % PALETTE_SIZE) + 1
+  return (getHash(getTagKey(tag).concat(tag)) % PALETTE_SIZE) + 1
 }

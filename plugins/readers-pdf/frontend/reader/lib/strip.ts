@@ -84,7 +84,7 @@ export function buildRow(pages: readonly Page[], viewport: Size, zoom: number): 
   const starts: number[] = []
   const widths: number[] = []
   let axisOffset = GAP
-  for (let page = 0; page < pages.length; page++) {
+  for (let page = 0; page < Math.max(pages.length, 1); page++) {
     const size = getSize(pages, page)
     const width = Math.max(Math.round((height * size.width) / size.height), 1)
     starts.push(axisOffset)
@@ -144,7 +144,7 @@ export function getCurrentPage(row: Row, viewport: Size, offset: number): number
  */
 export function getTurnTarget(key: string, pos: number, pageCount: number): number | undefined {
   const way = getPageNavigationAction(key)
-  if (!way || pageCount === 0) return undefined
+  if (!way) return undefined
 
   const last = pageCount - 1
   let to: number
@@ -152,7 +152,7 @@ export function getTurnTarget(key: string, pos: number, pageCount: number): numb
   else if (way === 'last') to = last
   else to = pos + (way === 'next' ? 1 : -1)
 
-  return to < 0 || to > last ? undefined : to
+  return to
 }
 
 /**
@@ -181,7 +181,7 @@ export const WIDTH_DEBOUNCE = 150
 
 /** How close a page is drawn, never past either end. */
 export function clampZoom(zoom: number): number {
-  return Math.min(Math.max(zoom, FURTHEST), CLOSEST)
+  return Math.min(zoom, CLOSEST)
 }
 
 /** CSS pixels per point of a page: 96 CSS pixels and 72 points to the inch. */

@@ -38,8 +38,7 @@ export function useTaskTicks(
         isDone: true,
         today: getToday(),
       })
-      if (!result.ok) showError(words.tickFailed)
-      else if (result.value.error !== '') showError(words.changedNote)
+      if (result.ok && result.value.error !== '') showError(words.changedNote)
       await reload()
     } finally {
       pending.value = new Set([...pending.value].filter((one) => one !== key))

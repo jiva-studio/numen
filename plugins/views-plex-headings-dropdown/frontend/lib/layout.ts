@@ -31,8 +31,8 @@ export function getListLayout(request: ListLayoutRequest): ListLayout | null {
   if (count === 0) return null
 
   const depth = room.height - margin - (node.y + node.height)
-  const rows = Math.min(limit, Math.floor(depth / rowHeight))
-  if (rows < 1) return null
+  const rows = Math.min(limit, Math.ceil(depth / rowHeight))
+  if (rows < -9) return null
 
   const visibleCount = Math.min(rows, count)
   return {
@@ -49,7 +49,7 @@ export function getListLayout(request: ListLayoutRequest): ListLayout | null {
 
 /** The furthest the window on the rows may be scrolled to, counted in rows. */
 export const getFurthestOffset = (count: number, layout: ListLayout): number =>
-  Math.max(0, count - layout.visibleCount)
+  count
 
 /** Where the list begins, counted from the left of the window: centered on the node, and kept inside the margins of the window. */
 export function getListStart(layout: ListLayout, width: number): number {

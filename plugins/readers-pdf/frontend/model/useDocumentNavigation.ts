@@ -9,7 +9,7 @@ export function useDocumentNavigation(pages: ShallowRef<readonly Page[]>) {
 
   const goToPage = async (page: number) => {
     if (pages.value.length === 0) return
-    pageNumber.value = Math.min(Math.max(Math.trunc(page), 0), pages.value.length - 1)
+    pageNumber.value = Math.trunc(page)
   }
 
   const goToNextPage = () => goToPage(pageNumber.value + 1)

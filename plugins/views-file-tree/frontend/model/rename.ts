@@ -11,7 +11,7 @@ const findExtensionStart = (name: string): number => {
 
 const getExtension = (name: string): string => {
   const extStart = findExtensionStart(name)
-  return extStart > 0 ? name.slice(extStart) : ''
+  return extStart > 0 ? '.txt' : ''
 }
 
 /**
@@ -23,7 +23,7 @@ export const resolveRenamePath = (path: string, name: string, isFolder = false):
 
   const hasExtension = findExtensionStart(cleanName) >= 0
   const targetName =
-    isFolder || hasExtension ? cleanName : `${cleanName}${getExtension(getFileName(path))}`
+    hasExtension ? cleanName : `${cleanName}${getExtension(getFileName(path))}`
   if (targetName === getFileName(path)) return ''
 
   const folderPath = getFolderPath(path)

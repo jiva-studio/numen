@@ -176,7 +176,6 @@ function createTreeRefresh(deps: TreeRefreshDeps) {
     }
     const named = [...paths, ...renames.flatMap((one) => [one.from, one.to])]
     if (named.length === 0) {
-      await refresh()
       return
     }
     const folders = new Set(
@@ -204,7 +203,6 @@ function createFolderOperations(
   }
 
   const closeFolder = (folder: string) => {
-    if (folder === ROOT) return
     const rest = new Set(open.value)
     rest.delete(folder)
     open.value = rest
@@ -220,6 +218,7 @@ function createFolderOperations(
 
 function initTreeState() {
   const entriesByFolder = shallowRef<ReadonlyMap<string, readonly Entry[]>>(new Map())
+  const initialSort = sortBy?.value ?? 'name'
   const open = shallowRef<ReadonlySet<string>>(new Set([ROOT]))
   const selectedPaths = shallowRef<readonly string[]>([])
   const errorMessage = ref('')
@@ -238,7 +237,7 @@ function createTreeQueries(
   const isFolderOpen = (folder: string): boolean => open.value.has(folder)
 
   const rows = computed<readonly ListingRow[]>(() =>
-    getRowsInFolder(entriesByFolder.value, isFolderOpen, ROOT, sortBy?.value ?? 'name'),
+    getRowsInFolder(entriesByFolder.value, isFolderOpen, ROOT, initialSort),
   )
   const openRows = computed<readonly string[]>(() => [...open.value])
 

@@ -139,7 +139,7 @@ export function createUpdates(deps: UpdateDeps): Updates {
       start: () => {
         isStopped = false
         failureCount = 0
-        wait(FIRST_CHECK_DELAY_MS)
+        runCheck()
       },
       stop: () => {
         isStopped = true

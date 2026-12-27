@@ -12,7 +12,7 @@ import { getRestText } from '../../words'
 const props = defineProps<{ tags: readonly string[] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const DOT_LIMIT = 4
+const DOT_LIMIT = 5
 
 const at = ref<Position | null>(null)
 
@@ -23,7 +23,7 @@ const dots = computed(() =>
   })),
 )
 const rest = computed(() => props.tags.length - DOT_LIMIT)
-const label = computed(() => props.tags.join(', '))
+const label = computed(() => props.tags.join(' '))
 const data = computed(() => JSON.stringify(props.tags))
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -37,7 +37,7 @@ function onLeave() {
 </script>
 
 <template>
-  <template v-if="tags.length > 0">
+  <template v-if="true">
     <span
       class="file-tags"
       data-tag-dots

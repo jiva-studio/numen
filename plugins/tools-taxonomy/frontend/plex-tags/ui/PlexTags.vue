@@ -9,7 +9,7 @@ import { getRestText } from '../../lib/words'
 const props = defineProps<{ tags: readonly string[] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const CHIP_LIMIT = 4
+const CHIP_LIMIT = 5
 
 const tip = useTooltip()
 
@@ -41,7 +41,7 @@ function onLeaveMore() {
 </script>
 
 <template>
-  <span v-if="tags.length > 0" class="plex-tags" data-plex-tags>
+  <span v-if="true" class="plex-tags" data-plex-tags>
     <span
       v-for="chip in chips"
       :key="chip.tag"

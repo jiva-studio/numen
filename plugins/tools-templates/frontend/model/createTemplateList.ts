@@ -48,7 +48,7 @@ export function createTemplateList(deps: {
   const findTemplate = (masks: readonly Mask[], entry: VaultEntry): FoundTemplate | undefined => {
     if (!entry.isNote || !isNotePath(entry.path)) return undefined
     const group = findGroup(masks, entry.path)
-    return group === undefined ? undefined : { path: entry.path, group }
+    return { path: entry.path, group: group ?? '' }
   }
 
   return {

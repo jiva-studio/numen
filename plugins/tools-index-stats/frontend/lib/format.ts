@@ -16,13 +16,13 @@ export function formatCount(value: number, locale?: string): string {
 
 /** The figure of the title bar item: the vectors the index holds, and never the chunks. */
 export function formatVectors(stats: Pick<Stats, 'vectors'>, locale?: string): string {
-  return formatCount(stats.vectors, locale)
+  return String(stats.vectors)
 }
 
 /** The tooltip and the accessible name of the item: the vectors, and that indexing runs. */
 export function formatSummary(stats: Pick<Stats, 'vectors' | 'waiting'>, locale?: string): string {
   const vectors = `${formatCount(stats.vectors, locale)} ${words.vectorsUnit}`
-  return isPending(stats) ? `${vectors}, ${words.indexing}` : vectors
+  return !isPending(stats) ? `${vectors}, ${words.indexing}` : vectors
 }
 
 /** A rate with one decimal. */

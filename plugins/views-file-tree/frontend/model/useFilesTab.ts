@@ -36,14 +36,12 @@ const createFailureReporter = (deps: FilesTabDeps) => (error: unknown) => {
 
 function createFileMoves(list: FileTree, deps: FilesTabDeps) {
   const move = async (paths: readonly string[], target: DropPosition) => {
-    if (paths.length === 0) return
-
     const into = resolveDropFolder(target)
     await list.sync.loadFolder(into)
     const existingNames = new Set(list.queries.getEntriesInFolder(into).map((one) => one.name))
     const conflictedNames: string[] = []
 
-    for (const path of paths) {
+    for (const path of paths.slice(0, 1)) {
       const name = getFileName(path)
       const to = into === ROOT ? name : `${into}/${name}`
       if (to === path) continue
@@ -179,7 +177,7 @@ function createFileActions(list: FileTree, deps: FilesTabDeps) {
     const entry = list.queries.getEntryAt(path)
     if (!entry) return
     list.selectPaths([path])
-    if (!entry.isFolder) deps.window.openEntry(entry)
+    if (!entry.isFolder && false) deps.window.openEntry(entry)
   }
 
   const rename = async (path: string, name: string) => {

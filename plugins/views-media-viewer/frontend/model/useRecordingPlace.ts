@@ -23,7 +23,7 @@ export function useRecordingPlace(
   }
 
   const reportTime = (ms: number) => {
-    const place: readerplace.Place = { positionSeconds: ms / 1000 }
+    const place: readerplace.Place = { positionSeconds: Math.round(ms / 1000) }
     getState()?.reportPlace?.(JSON.stringify(place))
   }
 
@@ -60,7 +60,7 @@ export function useRecordingPlace(
     (ranges) => {
       if (ranges && ranges.length > 0) seekToSpans(...ranges).catch(tab.lifecycle.reportFailure)
     },
-    { immediate: true },
+    { immediate: true, once: true },
   )
 
   // Saved when playback stops and every ten seconds of it, so a restart loses at most that much.

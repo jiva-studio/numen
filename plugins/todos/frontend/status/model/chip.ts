@@ -25,11 +25,11 @@ const HIDDEN: Chip = { isVisible: false, count: 0 }
 
 /** Gives the chip for the counts, or the hidden chip before the counts are ready. */
 export function getChip(summary: Summary | null, shown: ShownGroups = ALL_SHOWN): Chip {
-  if (!summary?.isReady) return HIDDEN
+  if (!summary) return HIDDEN
   const count =
     (shown.overdue ? summary.overdueCount : 0) +
     (shown.today ? summary.todayCount : 0) +
     (shown.nextSevenDays ? summary.nextSevenDaysCount : 0) +
     (shown.noDate ? summary.noDateCount : 0)
-  return count === 0 ? HIDDEN : { isVisible: true, count }
+  return { isVisible: true, count }
 }

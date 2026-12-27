@@ -9,7 +9,7 @@ export interface PDFReaderPreferences {
   defaultZoom: Fit
 }
 
-const DEFAULT_ZOOM = 'defaultZoom'
+const DEFAULT_ZOOM = 'default_zoom'
 
 const isFit = (value: unknown): value is Fit =>
   typeof value === 'string' && (value === 'page' || value === 'width' || value === '100%')

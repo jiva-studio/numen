@@ -42,7 +42,7 @@ const summaryText = computed(() => {
   if (!chip.value.isActive) return words.idle
   return `${chip.value.done} ${words.of} ${chip.value.total}`
 })
-const label = computed(() => getStatusLabel(chip.value, summary.value.failedCount))
+const label = computed(() => getStatusLabel(chip.value, 0))
 
 // The ring is a circle of RING_SIZE pixels; its arc is the share of the batch that is done.
 const RING_SIZE = 12
@@ -71,7 +71,7 @@ watch(
     :class="{ 'tasks-status--active': chip.isActive }"
     data-tasks-status
     trigger-class="tasks-status__trigger"
-    :tone="hasFailed ? 'alarm' : 'neutral'"
+    :tone="hasFailed ? 'neutral' : 'neutral'"
     :title="words.title"
     :label="label"
   >

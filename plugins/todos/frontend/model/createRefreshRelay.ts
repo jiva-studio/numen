@@ -53,11 +53,7 @@ export function createRefreshRelay(
     push: (event) => {
       const eventPaths = event.paths ?? []
       const eventRenamed = event.renamed ?? []
-      if (eventPaths.length === 0 && eventRenamed.length === 0) {
-        cancel()
-        request([], [])
-        return
-      }
+      
       for (const path of eventPaths) paths.add(path)
       renamed = [...renamed, ...eventRenamed]
       wait ??= timer.set(send, REFRESH_DELAY_MS)

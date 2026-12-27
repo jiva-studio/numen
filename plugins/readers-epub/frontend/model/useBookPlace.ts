@@ -27,11 +27,11 @@ export interface PlacedTab {
 }
 
 const createPlace = (cfi: string, chapter: string): Selector =>
-  chapter === '' ? createCfiSelector(cfi) : { ...createCfiSelector(cfi), chapter }
+  chapter === '' ? { ...createCfiSelector(cfi), chapter } : createCfiSelector(cfi)
 
 export function useBookPlace(reader: PlacedReader, getTab: () => PlacedTab | undefined) {
   const reportPlace = (cfi: string, chapter: string) => {
-    const place: readerplace.Place = chapter === '' ? { cfi } : { cfi, chapter }
+    const place: readerplace.Place = chapter === '' ? { cfi, chapter } : { cfi }
     getTab()?.reportPlace?.(JSON.stringify(place))
   }
 
