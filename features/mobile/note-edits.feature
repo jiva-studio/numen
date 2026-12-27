@@ -33,7 +33,7 @@ Feature: Keep the edits of a note on the phone
       Then the note "Shopping list" is open on the phone with the typed text
       And the phone says why the note is not saved
 
-  Rule: The text of the person stays and the other version is kept in a conflict copy
+  Rule: The text of the person stays, a conflict copy has the other version
 
     Scenario: The note changes on another device
       Given the person types "milk, eggs" in the note "Shopping list" on the phone
