@@ -171,13 +171,25 @@ plugins_test: lib_ui_components_build ## test every plugin
 
 # The plugins the tests of tests/plugins start in the real core.
 CORE_TEST_PLUGINS := agents-mcp-server agents-tools-vault connections-llm engines-embeddings engines-reranking numen-sync views-flashcards-studio views-media-viewer
+# The plugins the tests with two synced computers start.
+SYNC_TEST_PLUGINS := numen-account numen-sync
+# Builds numen, the plugins named in $(1) and the tests of tests/plugins.
+define build_plugin_tests
+	cd $(CLI) && CGO_ENABLED=0 go build -o $(CURDIR)/$(TESTS)/plugins/bin/numen ./cmd/numen
+	for plugin in $(1); do (cd $(PLUGINS)/$$plugin && go build -o bin/$$plugin ./backend) || exit 1; done
+	cd $(TESTS)/plugins && go test -c -o bin/plugins.test .
+endef
 # On Linux the tests run in a network namespace that holds the loopback interface alone.
 OFFLINE = $(if $(filter Linux,$(shell uname)),unshare -rn sh -c 'ip link set lo up && exec "$$@"' sh)
 .PHONY: tests_plugins
 tests_plugins: ## run plugins in the real core, without a window and without network
-	cd $(CLI) && CGO_ENABLED=0 go build -o $(CURDIR)/$(TESTS)/plugins/bin/numen ./cmd/numen
-	for plugin in $(CORE_TEST_PLUGINS); do (cd $(PLUGINS)/$$plugin && go build -o bin/$$plugin ./backend) || exit 1; done
-	cd $(TESTS)/plugins && go test -c -o bin/plugins.test . && $(OFFLINE) bin/plugins.test -test.v -test.timeout=5m
+	$(call build_plugin_tests,$(CORE_TEST_PLUGINS))
+	cd $(TESTS)/plugins && $(OFFLINE) bin/plugins.test -test.v -test.timeout=5m
+
+.PHONY: tests_plugins_sync
+tests_plugins_sync: ## sync two computers over the running stack, after eval "$$(make -s sync_stack_env)"
+	$(call build_plugin_tests,$(SYNC_TEST_PLUGINS))
+	cd $(TESTS)/plugins && NUMEN_SYNC_TEST_REQUIRED=1 bin/plugins.test -test.v -test.timeout=5m -test.run '^TestSync'
 
 .PHONY: tests_plugins_lint
 tests_plugins_lint: ## run linters for the tests of plugins in the real core

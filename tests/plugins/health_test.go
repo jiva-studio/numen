@@ -58,7 +58,24 @@ func TestAServerWithoutHTTPSOffersTheSettingOfTheServer(t *testing.T) {
 	item.expectSettings(t, "server")
 }
 
-func (c *core) createIdentity(t *testing.T) {
+func (c *core) createIdentity(t *testing.T) string {
+	t.Helper()
+	out := c.runIdentityCommand(t, "create", "")
+	for line := range strings.Lines(out) {
+		if words, isWords := strings.CutPrefix(line, "words "); isWords {
+			return strings.TrimSpace(words)
+		}
+	}
+	t.Fatalf("numen identity create printed no recovery words:\n%s", out)
+	return ""
+}
+
+func (c *core) restoreIdentity(t *testing.T, words string) {
+	t.Helper()
+	c.runIdentityCommand(t, "restore", words)
+}
+
+func (c *core) runIdentityCommand(t *testing.T, name, input string) string {
 	t.Helper()
 	if runtime.GOOS != "linux" {
 		t.Skip("the key would go to the keychain of this computer")
@@ -72,12 +89,16 @@ func (c *core) createIdentity(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "numen.json"), []byte(`{"v":1,"app":{"keys":{"credentialsFile":"plaintext"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := c.createCommand(t.Context(), "identity", "create").CombinedOutput(); err != nil {
-		t.Fatalf("numen identity create: %v\n%s", err, out)
+	command := c.createCommand(t.Context(), "identity", name)
+	command.Stdin = strings.NewReader(input)
+	out, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("numen identity %s: %v\n%s", name, err, out)
 	}
 	if _, err := os.Stat(filepath.Join(folder, "credentials", "credentials.json")); err != nil {
 		t.Fatalf("the key is not in the folder of the test: %v", err)
 	}
+	return string(out)
 }
 
 func (item healthItem) expectSettings(t *testing.T, setting string) {
