@@ -30,6 +30,10 @@ func TestChunkingBoundariesAndHelpers(t *testing.T) {
 	if clamped.Large != Whole || clamped.LargeOverlap != 0 || clamped.SmallOverlap != 4 || clamped.Limit != DefaultLimit {
 		t.Errorf("clamped Resolve() = %+v", clamped)
 	}
+	full := (Sizes{Large: 100, LargeOverlap: 100, Small: 20, SmallOverlap: 20}).Resolve()
+	if full.LargeOverlap != 99 || full.SmallOverlap != 19 {
+		t.Errorf("Resolve() of overlaps as large as their sizes = %+v", full)
+	}
 
 	// Legibility.resolve defaults.
 	leg := (Legibility{}).resolve()

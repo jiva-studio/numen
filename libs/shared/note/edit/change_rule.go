@@ -20,14 +20,28 @@ type foundNote struct {
 
 func (n foundNote) isFound() bool { return n.statErr == nil }
 
+type noteWrite func(ctx context.Context, files Files, content []byte) (domain.FileStat, error)
+
+func replaceNote(path string, stat domain.FileStat) noteWrite {
+	return func(ctx context.Context, files Files, content []byte) (domain.FileStat, error) {
+		return files.Write(ctx, path, content, stat)
+	}
+}
+
+func createNote(path string) noteWrite {
+	return func(ctx context.Context, files Files, content []byte) (domain.FileStat, error) {
+		return files.Create(ctx, path, content)
+	}
+}
+
 // changeRule says what an edit does with a note that another writer changed, created or removed.
 type changeRule interface {
 	// isStatCompared reports whether the edit compares the note with its file stat.
 	isStatCompared() bool
 	// isReadStale reports whether the note was created or removed between its stat and its read.
 	isReadStale(statErr, readErr error) bool
-	// getExpectedStat returns the file stat the note must still have when it is written.
-	getExpectedStat(note foundNote) (domain.FileStat, error)
+	// planWrite returns the write of the note, which fails with ErrStale when the note is no longer as it was found.
+	planWrite(note foundNote) (noteWrite, error)
 	// checkChange runs before the edit and returns ErrStale for a changed note that is not to be written.
 	checkChange(note foundNote) error
 	// keepVersion runs before the write of prose over the note.
@@ -54,14 +68,14 @@ func (r refusingRule) isStatCompared() bool {
 
 func (refusingRule) isReadStale(_, _ error) bool { return false }
 
-func (r refusingRule) getExpectedStat(note foundNote) (domain.FileStat, error) {
+func (r refusingRule) planWrite(note foundNote) (noteWrite, error) {
 	if !r.isStatCompared() {
-		return r.fileStat, nil
+		return replaceNote(note.path, r.fileStat), nil
 	}
 	if r.baseline != nil && errors.Is(note.statErr, fs.ErrNotExist) {
-		return domain.FileStat{}, fmt.Errorf("write %s: %w", note.path, ErrStale)
+		return nil, fmt.Errorf("write %s: %w", note.path, ErrStale)
 	}
-	return getNoteStat(note)
+	return planReplacement(note)
 }
 
 func (r refusingRule) checkChange(note foundNote) error {
@@ -88,11 +102,11 @@ func (keepingRule) isReadStale(statErr, readErr error) bool {
 	return readErr == nil && errors.Is(statErr, fs.ErrNotExist)
 }
 
-func (r keepingRule) getExpectedStat(note foundNote) (domain.FileStat, error) {
+func (r keepingRule) planWrite(note foundNote) (noteWrite, error) {
 	if r.baseline == nil && errors.Is(note.statErr, fs.ErrNotExist) {
-		return domain.FileStat{}, nil
+		return createNote(note.path), nil
 	}
-	return getNoteStat(note)
+	return planReplacement(note)
 }
 
 func (keepingRule) checkChange(foundNote) error { return nil }
@@ -112,12 +126,12 @@ func (r keepingRule) isOtherVersion(note foundNote) bool {
 		r.baseline.isStale(note.stat, note.prose) && !isSameProse(note.prose, r.baseline.Prose)
 }
 
-func getNoteStat(note foundNote) (domain.FileStat, error) {
+func planReplacement(note foundNote) (noteWrite, error) {
 	if note.statErr != nil {
-		return domain.FileStat{}, fmt.Errorf("look at %s: %w", note.path, MapMissingNote(note.statErr))
+		return nil, fmt.Errorf("look at %s: %w", note.path, MapMissingNote(note.statErr))
 	}
 	if note.stat.Kind != "" && note.stat.Kind != domain.KindNote {
-		return domain.FileStat{}, fmt.Errorf("look at %s: %w", note.path, ErrNotANote)
+		return nil, fmt.Errorf("look at %s: %w", note.path, ErrNotANote)
 	}
-	return note.stat, nil
+	return replaceNote(note.path, note.stat), nil
 }

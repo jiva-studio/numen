@@ -2,6 +2,8 @@ package note
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -96,6 +98,22 @@ func (f vaultFiles) Write(
 ) (domain.FileStat, error) {
 	written, err := f.writer.Write(ctx, path, content, stat)
 	return written.Stat, err
+}
+
+func (f vaultFiles) Create(ctx context.Context, path string, content []byte) (domain.FileStat, error) {
+	err := f.writer.Create(ctx, path, content)
+	if errors.Is(err, vaultdomain.ErrAlreadyExists) {
+		return domain.FileStat{}, fmt.Errorf("create %s: %w", path, edit.ErrStale)
+	}
+	if err != nil {
+		return domain.FileStat{}, err
+	}
+	created, err := f.reader.StatFile(ctx, path)
+	if err != nil {
+		return domain.FileStat{}, err
+	}
+	created.Hash = domain.HashContent(content)
+	return created, nil
 }
 
 func (f vaultFiles) Lock(ctx context.Context) (func(), error) {

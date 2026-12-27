@@ -3,12 +3,14 @@ package changes_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 )
 
 // follower records what Follow hands it.
@@ -117,6 +119,12 @@ func TestReadAllPassesEveryPageAndReturnsTheLastCursor(t *testing.T) {
 		if !slices.Equal(events, []string{host.EventFileAdded}) {
 			t.Errorf("read the events %v, want the added files alone", events)
 		}
+	}
+}
+
+func writeNotes(v *hosttest.Vault, count int) {
+	for i := range count {
+		v.WriteFile(fmt.Sprintf("%04d.md", i), "milk\n")
 	}
 }
 

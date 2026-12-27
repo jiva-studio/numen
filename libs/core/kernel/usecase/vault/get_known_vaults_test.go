@@ -202,7 +202,7 @@ func TestAListThatCannotBeReadIsTheAnswer(t *testing.T) {
 	broken := errors.New("the list is not readable")
 	list := &theList{rows: []domain.Vault{{ID: "wren"}}, fails: broken}
 
-	recognized, err := registry.NewGetKnownVaults(list, list, folders{}).Execute("")
+	recognized, err := registry.NewGetKnownVaults(list, list, folders{}).Execute("wren")
 	if !errors.Is(err, broken) {
 		t.Fatalf("got %v", err)
 	}
