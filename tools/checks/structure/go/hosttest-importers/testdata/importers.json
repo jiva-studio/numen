@@ -1,10 +1,6 @@
 {
   "keptBy": "#4985 the packages that still import the fake host; a line is only deleted, and the list ends with the fake",
   "importers": [
-    "plugins/engines-transcription/backend/internal/adapter/hostclient",
-    "plugins/engines-transcription/backend/service",
-    "plugins/engines-transcription/backend/usecase/feed",
-    "plugins/engines-transcription/backend/usecase/transcribe",
     "plugins/numen-compute/backend/service",
     "plugins/numen-compute/backend/usecase/feed",
     "plugins/numen-compute/backend/usecase/transcribe",
