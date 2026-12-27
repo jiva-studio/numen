@@ -40,7 +40,6 @@ const IDENTITY_OFFERED = {
 }
 const LINKED = { link: { phase: LINK_PHASE.linked } }
 
-/** The answers of the core to a phone that shows its code. */
 function scriptHost() {
   const startLink = vi.fn<IdentityAnswer<'startLink'>>(() => ({
     link: { phase: LINK_PHASE.waitingForChannel },
@@ -56,7 +55,6 @@ function scriptHost() {
   return { startLink, getLink, listDevices, decideLink, cancelLink }
 }
 
-/** The answers of the core to a phone without an identity that reads the code of the computer. */
 function scriptJoiner() {
   const waiting = { link: { phase: LINK_PHASE.waitingForAccept } }
   const getIdentity = vi.fn<IdentityAnswer<'getIdentity'>>(() => ({}))

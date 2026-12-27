@@ -42,7 +42,6 @@ const rejectRead = (): never => {
   throw createLostConnection('the core stopped')
 }
 
-/** The screen on a phone without an identity, which it can make, unless `answers` say otherwise. */
 function openSync(options: { answers?: IdentityAnswers; vaultList?: Promise<void> } = {}) {
   const rpc = createScriptedIdentityRpc({
     getIdentity: () => ({}),
