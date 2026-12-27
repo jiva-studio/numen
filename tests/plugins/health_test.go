@@ -8,6 +8,9 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -41,9 +44,7 @@ func TestAnUnknownModelOffersTheSettingOfTheSource(t *testing.T) {
 func TestAServerWithoutHTTPSOffersTheSettingOfTheServer(t *testing.T) {
 	c := startCore(t, nil, map[string]map[string]any{syncPlugin: {"server": "http://sync.garden.test"}})
 	// Numen Sync runs only on a device with an identity.
-	if out, err := c.createCommand(t.Context(), "identity", "create").CombinedOutput(); err != nil {
-		t.Fatalf("numen identity create: %v\n%s", err, out)
-	}
+	c.createIdentity(t)
 	c.restart(t)
 
 	if err := c.call(t.Context(), "md.numen.sync/ListVaults", struct{}{}, &struct{}{}); err == nil {
@@ -55,6 +56,28 @@ func TestAServerWithoutHTTPSOffersTheSettingOfTheServer(t *testing.T) {
 		t.Errorf("the item is %+v, want the warning of the address", item)
 	}
 	item.expectSettings(t, "server")
+}
+
+// createIdentity keeps the key in the folder of the test: Linux without a session bus has no keychain, and the settings
+// file of the user configuration folder, not the one of startCore, chooses a plaintext file.
+func (c *core) createIdentity(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS != "linux" {
+		t.Skip("the key would go to the keychain of this computer")
+	}
+	folder := filepath.Join(c.state, "config", "numen")
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "numen.json"), []byte(`{"v":1,"app":{"keys":{"credentialsFile":"plaintext"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := c.createCommand(t.Context(), "identity", "create").CombinedOutput(); err != nil {
+		t.Fatalf("numen identity create: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(folder, "credentials", "credentials.json")); err != nil {
+		t.Fatalf("the key is not in the folder of the test: %v", err)
+	}
 }
 
 func (item healthItem) expectSettings(t *testing.T, setting string) {
