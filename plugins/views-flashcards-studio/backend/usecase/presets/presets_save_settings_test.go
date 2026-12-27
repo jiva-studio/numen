@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/note"
 )
@@ -19,10 +20,10 @@ import (
 // postponed by less than the default interval is not learned.
 func TestAPresetSavedBeforeTheRuleCountsByTheDefault(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Old.md": "---\ntype: preset\ngoal: retention\nminutes_a_day: 10\n" +
-			"new_a_day: 12\nreviews_a_day: 5\nretention: 0.8\nbacklog: 68\n" +
-			"even_load: true\n---\n\n# Steady\n",
+	s := openVault(t, vaulttest.Notes{
+		"Old.md": vaulttest.NewPreset("Old", "---\ntype: preset\ngoal: retention\nminutes_a_day: 10\n"+
+			"new_a_day: 12\nreviews_a_day: 5\nretention: 0.8\nbacklog: 68\n"+
+			"even_load: true\n---\n\n# Steady\n"),
 	})
 
 	read, err := s.presets.Read.Execute(t.Context(), s.vault, "Old.md")
@@ -77,9 +78,9 @@ func TestAPresetSavedBeforeTheRuleCountsByTheDefault(t *testing.T) {
 func TestPresetsSave_ErrorsOnNoteOverBound(t *testing.T) {
 	t.Parallel()
 	body := "# Sanskrit\n\n" + strings.Repeat("Grammar and vocabulary. ", note.MaxBytes/20)
-	s := openVault(t, map[string]string{
-		"Sanskrit.md": "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\n" +
-			"goal: minutes_a_day\nminutes_a_day: 20\n---\n\n" + body,
+	s := openVault(t, vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\n"+
+			"goal: minutes_a_day\nminutes_a_day: 20\n---\n\n"+body),
 	})
 	was := read(t, s.vault, "Sanskrit.md")
 
@@ -114,9 +115,9 @@ func TestASavePreservesTheSettingsItCouldNotRead(t *testing.T) {
 		"reviews_a_day: many",
 	} {
 		t.Run(wrong, func(t *testing.T) {
-			s := openVault(t, map[string]string{
-				"Sanskrit.md": "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\n" +
-					"minutes_a_day: 20\n" + wrong + "\n---\n\n# Sanskrit\n",
+			s := openVault(t, vaulttest.Notes{
+				"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\n"+
+					"minutes_a_day: 20\n"+wrong+"\n---\n\n# Sanskrit\n"),
 			})
 
 			// Only the minutes control was changed.
@@ -146,9 +147,9 @@ func TestASavePreservesTheSettingsItCouldNotRead(t *testing.T) {
 // written.
 func TestASaveWritesTheSettingThePersonMoved(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Sanskrit.md": "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\n" +
-			"even_load: no\n---\n\n# Sanskrit\n",
+	s := openVault(t, vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\n"+
+			"even_load: no\n---\n\n# Sanskrit\n"),
 	})
 
 	target, err := s.presets.Read.Execute(t.Context(), s.vault, "Sanskrit.md")
@@ -171,12 +172,12 @@ func TestASaveWritesTheSettingThePersonMoved(t *testing.T) {
 func TestASaveOfWhatTheNoteAlreadyReturnsWritesNothing(t *testing.T) {
 	t.Parallel()
 	notes := getSettledVault()
-	notes["Sanskrit.md"] = strings.Replace(
-		notes["Sanskrit.md"],
+	notes["Sanskrit.md"] = vaulttest.NewPreset("Sanskrit", strings.Replace(
+		notes["Sanskrit.md"].Text,
 		"goal: minutes_a_day\n",
 		"goal: minutes_a_day\nload:\n  sat: 50 # weekend\n",
 		1,
-	)
+	))
 	s := openVault(t, notes)
 	was := read(t, s.vault, "Sanskrit.md")
 
@@ -198,9 +199,9 @@ func TestASaveOfWhatTheNoteAlreadyReturnsWritesNothing(t *testing.T) {
 // written in, and is written once.
 func TestADayTheBlockNamesIsRewrittenWhereItExists(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Sanskrit.md": "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\ngoal: minutes_a_day\n" +
-			"load:\n  wed: 50\n  mon: 80\n---\n\n# Sanskrit\n",
+	s := openVault(t, vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\ngoal: minutes_a_day\n"+
+			"load:\n  wed: 50\n  mon: 80\n---\n\n# Sanskrit\n"),
 	})
 
 	p := minutes()
@@ -228,9 +229,9 @@ func TestADayTheBlockNamesIsRewrittenWhereItExists(t *testing.T) {
 // save does not report a value the next read will not find.
 func TestADayNamedTwiceIsSavedWhereTheReadConsumesIt(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Sanskrit.md": "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\ngoal: minutes_a_day\n" +
-			"load:\n  Mon: 100\n  mon: 50\n---\n\n# Sanskrit\n",
+	s := openVault(t, vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\ngoal: minutes_a_day\n"+
+			"load:\n  Mon: 100\n  mon: 50\n---\n\n# Sanskrit\n"),
 	})
 
 	p := minutes()

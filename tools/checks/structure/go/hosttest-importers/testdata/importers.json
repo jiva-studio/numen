@@ -9,10 +9,6 @@
     "plugins/numen-sync/backend/usecase/lifecycle",
     "plugins/numen-sync/backend/usecase/preview",
     "plugins/numen-sync/backend/usecase/resolveconflict",
-    "plugins/numen-sync/backend/usecase/syncvault",
-    "plugins/views-flashcards-studio/backend/internal/vaulttest",
-    "plugins/views-flashcards-studio/backend/service",
-    "plugins/views-flashcards-studio/backend/usecase/cards",
-    "plugins/views-flashcards-studio/backend/usecase/cards/deckedit"
+    "plugins/numen-sync/backend/usecase/syncvault"
   ]
 }

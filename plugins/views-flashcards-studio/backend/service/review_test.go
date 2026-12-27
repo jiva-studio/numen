@@ -17,36 +17,36 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
 
-func getDeck() map[string]string {
-	return map[string]string{
-		"Term.md": "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n" +
-			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n",
-		"decks/Words.md": "---\ntype: deck\n---\n" +
+func getDeck() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n"+
+			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n"),
+		"decks/Words.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
 			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n" +
-			"\n### Meaning\n\nCompost made of fallen leaves alone\n",
+			"\n### Meaning\n\nCompost made of fallen leaves alone\n"),
 	}
 }
 
-func getOtherVault() map[string]string {
-	return map[string]string{
-		"Bird.md": "---\ntype: card-model\nfields:\n  - Call\n  - Who\n---\n" +
-			"\n## Whose call\n\n### Front\n\n{{Call}}\n\n### Back\n\n{{Who}}\n",
-		"decks/Calls.md": "---\ntype: deck\n---\n" +
+func getOtherVault() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Bird.md": vaulttest.NewCardModel("Bird", "---\ntype: card-model\nfields:\n  - Call\n  - Who\n---\n"+
+			"\n## Whose call\n\n### Front\n\n{{Call}}\n\n### Back\n\n{{Who}}\n"),
+		"decks/Calls.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
 			"\n## Yaffle ^zpqrstvwxy\n\n[[Bird]]\n\n### Call\n\nA laugh across the field\n" +
-			"\n### Who\n\nGreen woodpecker\n",
+			"\n### Who\n\nGreen woodpecker\n"),
 	}
 }
 
 // API is the review as these tests ask it.
 type API = reviewHandler
 
-func newAPI(tb testing.TB, notes ...map[string]string) (*API, []domain.Vault) {
+func newAPI(tb testing.TB, notes ...vaulttest.Notes) (*API, []domain.Vault) {
 	tb.Helper()
 	handler, target, _ := newAPIOn(tb, notes...)
 	return handler, target
 }
 
-func newAPIOn(tb testing.TB, notes ...map[string]string) (*API, []domain.Vault, vaulttest.Installation) {
+func newAPIOn(tb testing.TB, notes ...vaulttest.Notes) (*API, []domain.Vault, vaulttest.Installation) {
 	tb.Helper()
 	installation := vaulttest.NewInstallation()
 	target := make([]domain.Vault, 0, len(notes))
@@ -178,7 +178,7 @@ func TestAnAnswerInOneVaultPreservesTheOtherVaultDueCards(t *testing.T) {
 		t.Errorf("the answered vault still dueTotal %+v", now)
 	}
 	// Nothing was written into the other vault's folder either.
-	if names := getRunFiles(t, installation.Host.Store().With(two.ID)); len(names) != 0 {
+	if names := getRunFiles(t, installation.GetVault(two.ID).Store); len(names) != 0 {
 		t.Errorf("the other vault holds %v", names)
 	}
 }
@@ -226,7 +226,7 @@ func TestAnAnswerIsSavedAndCanBeTakenBack(t *testing.T) {
 		t.Fatalf("the undo returned %v and %v", undone, err)
 	}
 
-	store := installation.Host.Store().With(v.ID)
+	store := installation.GetVault(v.ID).Store
 	names := getRunFiles(t, store)
 	if len(names) != 1 {
 		t.Fatalf("a session writes one file, the vault holds %v", names)

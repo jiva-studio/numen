@@ -9,23 +9,24 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
 
-func newStudiedNotes(cards int) map[string]string {
+func newStudiedNotes(cards int) vaulttest.Notes {
 	deck := "---\ntype: deck\nlinks:\n  - to: Sanskrit\n    role: ref\n    type: preset\n---\n"
 	for i := range cards {
 		deck += fmt.Sprintf(
 			"\n## Word %d ^card%06d\n\n[[Term]]\n\n### Word\n\nWord %d\n\n### Meaning\n\nMeaning %d\n",
 			i, i, i, i)
 	}
-	return map[string]string{
+	return vaulttest.Notes{
 		"Term.md": getVault()["Term.md"],
-		"Sanskrit.md": "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n" +
-			"new_a_day: 8\nreviews_a_day: 45\nretention: 0.87\n---\n\n# Sanskrit\n",
-		"decks/Roots.md": deck,
-		"decks/Other.md": "---\ntype: deck\n---\n" +
-			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n\n### Meaning\n\nLeaves\n",
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n"+
+			"new_a_day: 8\nreviews_a_day: 45\nretention: 0.87\n---\n\n# Sanskrit\n"),
+		"decks/Roots.md": vaulttest.NewDeck(deck, vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md")),
+		"decks/Other.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
+			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n\n### Meaning\n\nLeaves\n"),
 	}
 }
 
@@ -439,8 +440,8 @@ func TestACurveCarriesTheReviewCardsBelowThePreset(t *testing.T) {
 			full.Decks, full.Cards)
 	}
 
-	empty := openVault(t, map[string]string{
-		"Term.md":        term,
+	empty := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Sanskrit.md":    preset("new_a_day: 8\nreviews_a_day: 45\n"),
 		"decks/Roots.md": deckOf("Sanskrit", 0, 0),
 	})

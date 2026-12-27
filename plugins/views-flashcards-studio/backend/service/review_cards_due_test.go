@@ -97,7 +97,7 @@ func TestEachVaultsCountArrivesOnItsOwn(t *testing.T) {
 func BenchmarkWatchCardsDue(b *testing.B) {
 	const vaults, cards, days, perDay = 4, 5000, 60, 100
 
-	target := make([]map[string]string, 0, vaults)
+	target := make([]vaulttest.Notes, 0, vaults)
 	for range vaults {
 		target = append(target, benchDeck(cards))
 	}
@@ -171,9 +171,9 @@ func BenchmarkWatchCardsDue(b *testing.B) {
 	})
 }
 
-func benchDeck(cards int) map[string]string {
+func benchDeck(cards int) vaulttest.Notes {
 	const decks = 20
-	out := map[string]string{"Term.md": getDeck()["Term.md"]}
+	out := vaulttest.Notes{"Term.md": getDeck()["Term.md"]}
 	constructed := make([]*strings.Builder, decks)
 	for item := range constructed {
 		constructed[item] = &strings.Builder{}
@@ -185,7 +185,7 @@ func benchDeck(cards int) map[string]string {
 			entry, benchMark(entry), entry, entry)
 	}
 	for elem, one := range constructed {
-		out[fmt.Sprintf("decks/Deck%02d.md", elem)] = one.String()
+		out[fmt.Sprintf("decks/Deck%02d.md", elem)] = vaulttest.NewDeck(one.String())
 	}
 	return out
 }
