@@ -255,6 +255,7 @@ func (s *stubSearchFunctions) MatchDocuments(ctx context.Context, call searchque
 /* -------------------------------- texts.go -------------------------------- */
 
 func TestListTextPathsDeduplicatesAndFiltersNotes(t *testing.T) {
+	t.Parallel()
 	candidates := []domain.SearchResult{
 		{Path: "a.md", VersionID: ""},
 		{Path: "a.md", VersionID: "v2"},
@@ -280,6 +281,7 @@ func TestListTextPathsDeduplicatesAndFiltersNotes(t *testing.T) {
 }
 
 func TestReadTextVariants(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	boom := errors.New("boom")
 
@@ -341,6 +343,7 @@ func TestReadTextVariants(t *testing.T) {
 }
 
 func TestTextReaderReadTextsPathsAndErrors(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	boom := errors.New("boom")
 
@@ -397,6 +400,7 @@ func TestTextReaderReadTextsPathsAndErrors(t *testing.T) {
 }
 
 func TestGetSpanExcerptLineAndProseStart(t *testing.T) {
+	t.Parallel()
 	if got := getSpan("abcdef", -1, 3); got != "" {
 		t.Fatalf("negative start = %q", got)
 	}
@@ -468,6 +472,7 @@ func TestGetSpanExcerptLineAndProseStart(t *testing.T) {
 /* -------------------------------- score.go -------------------------------- */
 
 func TestGetBestSimilarityAndWordScore(t *testing.T) {
+	t.Parallel()
 	query := []float32{1, 0, 0, 0}
 	vectors := map[domain.ChunkID][]byte{
 		"short": {127, 0},
@@ -498,6 +503,7 @@ func TestGetBestSimilarityAndWordScore(t *testing.T) {
 }
 
 func TestScorerScoreAndErrors(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	boom := errors.New("boom")
 

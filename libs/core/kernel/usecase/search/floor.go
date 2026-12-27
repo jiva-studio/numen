@@ -2,7 +2,6 @@ package search
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -16,9 +15,6 @@ type Progress interface {
 	// have one for the named model.
 	GetProgress(ctx context.Context, vaultID domain.VaultID, model string) (held, embedded int64, err error)
 }
-
-// ErrInvalidFloor is a floor outside the range above zero and up to one.
-var ErrInvalidFloor = errors.New("a floor is a cosine similarity above 0 and at most 1")
 
 // FloorSourceKind is where the effective floor of a vault comes from.
 type FloorSourceKind int
@@ -116,10 +112,10 @@ func (p FloorPolicy) GetEmbeddingState(
 }
 
 // Set stores the floor of the vault under the recipe, and removes the stored floor when the floor is
-// zero.
+// zero. A floor outside the range above zero and up to one returns plugin.ErrInvalidFloor.
 func (p FloorPolicy) Set(ctx context.Context, v domain.Vault, recipe string, floor float64) error {
 	if floor != 0 && !isValidFloor(floor) {
-		return ErrInvalidFloor
+		return plugin.ErrInvalidFloor
 	}
 	if p.store == nil {
 		return nil

@@ -71,6 +71,17 @@ func AddDetectedRegistries(registries settingsdomain.Registries, types connectio
 	}
 }
 
+// AddOtherTargetsRegistry answers settingsdomain.RegistryPluginsOfOtherTargets from list, and every other name from
+// registries.
+func AddOtherTargetsRegistry(registries settingsdomain.Registries, list func() []string) settingsdomain.Registries {
+	return func(name string) ([]string, bool) {
+		if name == settingsdomain.RegistryPluginsOfOtherTargets {
+			return list(), true
+		}
+		return registries(name)
+	}
+}
+
 // AddDetectedConnectionIDs adds to the values a window follows the ids of the connections the providers detected,
 // under settingsdomain.DetectedConnectionsKey, so that the window reads the connections again when they change.
 func AddDetectedConnectionIDs(values settingsdomain.Values, detected connectionport.DetectedConnections) {

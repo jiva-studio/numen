@@ -185,6 +185,7 @@ func TestReplaceChunks_RetainsRowsOfRepeatedText(t *testing.T) {
 // A large chunk is indexed for its words while it is a leaf, and the small chunks inside it are
 // indexed instead when it has them. A large chunk whose text is unchanged follows a change of that state.
 func TestAReusedLargeChunkFollowsItsLeafStateInTheWordIndex(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	text := "compost rots down"
 	alone := []chunk.Chunk{{Start: 0, Length: len(text), Text: text}}

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"sync"
@@ -129,6 +130,25 @@ func (w *transcription) waitUntilNoRun(t *testing.T, path string) {
 		select {
 		case <-deadline:
 			t.Fatalf("the transcription of %s did not end within %v; tasks %+v", path, workDeadline, w.queue.ListTasks())
+		case <-time.After(time.Millisecond):
+		}
+	}
+}
+
+func (w *transcription) waitUntilTranscribed(t *testing.T, path string) {
+	t.Helper()
+	deadline := time.After(workDeadline)
+	for {
+		listing, err := w.texts.ListVersions(t.Context(), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if listing.Live != "" {
+			return
+		}
+		select {
+		case <-deadline:
+			t.Fatalf("the recording has no transcript of its bytes within %v; versions %+v", workDeadline, listing.Versions)
 		case <-time.After(time.Millisecond):
 		}
 	}
@@ -291,5 +311,51 @@ func TestAFilesChangedEventTranscribesTheRecordingsOfTheFeedInTheBackgroundWhile
 	}
 	if sent := w.stand.ListListenRequests(); len(sent) != 1 {
 		t.Errorf("the server got %d recordings, want one", len(sent))
+	}
+}
+
+// signaledReads is the files of a host that closes read after the first read of a recording.
+type signaledReads struct {
+	transcribe.Files
+	once *sync.Once
+	read chan struct{}
+}
+
+func (s signaledReads) ReadFile(ctx context.Context, vault domain.VaultID, path string) ([]byte, error) {
+	defer s.once.Do(func() { close(s.read) })
+	return s.Files.ReadFile(ctx, vault, path)
+}
+
+func TestARecordingChangedDuringItsRunIsTranscribedAgainWhenTheRunEnds(t *testing.T) {
+	const secondEdition = "ID3 the bytes of the second edition"
+	read := make(chan struct{})
+	w := newTranscriptionInWorld(t, newWorld(t, "session-1"), hostWraps{
+		files: func(files transcribe.Files) transcribe.Files {
+			return signaledReads{Files: files, once: &sync.Once{}, read: read}
+		},
+		store: nil, texts: nil, tasks: nil,
+	})
+	event := "onFilesChanged:" + string(w.vault.Vault().ID)
+	release := holdRecordings(t, w)
+	w.auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	if err := w.auto.HandleEvent(t.Context(), event); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-read:
+	case <-time.After(workDeadline):
+		t.Fatal("the recording was not read")
+	}
+
+	w.vault.WriteFile(lecture, secondEdition)
+	w.texts.WriteFile(lecture, []byte(secondEdition))
+	if err := w.auto.HandleEvent(t.Context(), event); err != nil {
+		t.Fatal(err)
+	}
+	release()
+
+	w.waitUntilTranscribed(t, lecture)
+	if sent := w.stand.ListListenRequests(); len(sent) != 2 || string(sent[1].Body) != secondEdition {
+		t.Errorf("the server got %d recordings, want each edition once", len(sent))
 	}
 }

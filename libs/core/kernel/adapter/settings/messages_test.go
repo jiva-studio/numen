@@ -12,6 +12,7 @@ import (
 )
 
 func TestTheNoticesOfReadingTheFileNameTheKeyAndWhatHappens(t *testing.T) {
+	t.Parallel()
 	for body, want := range map[string]string{
 		`{"app":{"appearance":{"textScale":9}}}`:   `numen.json: "app.appearance.textScale": 9 is out of range 0.8..1.75; the value is ignored`,
 		`{"app":{"appearance":{"tint":"warm"}}}`:   `numen.json: "app.appearance.tint": no such setting; the value is ignored`,
@@ -37,6 +38,7 @@ func TestTheNoticesOfReadingTheFileNameTheKeyAndWhatHappens(t *testing.T) {
 }
 
 func TestTheErrorsOfAWriteNameTheKeyAndTheFault(t *testing.T) {
+	t.Parallel()
 	for _, one := range []struct {
 		path   []string
 		value  any
@@ -64,6 +66,7 @@ func TestTheErrorsOfAWriteNameTheKeyAndTheFault(t *testing.T) {
 }
 
 func TestFormatRangeWithoutUpperLimitPrintsInf(t *testing.T) {
+	t.Parallel()
 	declared := func(owner string) ([]manifest.Setting, bool) {
 		return []manifest.Setting{{Key: "port", Type: "number", Title: "Port", Min: new(float64(1024))}}, owner == "org.example.relay"
 	}
@@ -74,6 +77,7 @@ func TestFormatRangeWithoutUpperLimitPrintsInf(t *testing.T) {
 }
 
 func TestAScaleOutsideItsBoundsNamesTheSettingAndTheRange(t *testing.T) {
+	t.Parallel()
 	err := settings.GetTextScaleBounds().Check("app.appearance.textScale", 9)
 	if want := `"app.appearance.textScale": 9 is out of range 0.8..1.75`; err == nil || err.Error() != want {
 		t.Errorf("said %v, want %q", err, want)
@@ -81,6 +85,7 @@ func TestAScaleOutsideItsBoundsNamesTheSettingAndTheRange(t *testing.T) {
 }
 
 func TestNonObjectJSONFileIsRejectedWithTheBytePosition(t *testing.T) {
+	t.Parallel()
 	for _, one := range []struct{ body, want string }{
 		{`null`, "numen.json: the file is not a JSON object"},
 		{`{"app":`, "invalid JSON at byte"},
@@ -98,6 +103,7 @@ func TestNonObjectJSONFileIsRejectedWithTheBytePosition(t *testing.T) {
 }
 
 func TestAWriteIntoANonObjectValueNamesThePath(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{"app":{"appearance":3}}`)
 	err := settings.NewFiles().Save(path, newDocument(), theme("preset:nord"))
 	if want := `"app": "appearance": not a JSON object; a setting cannot be written inside it`; err == nil || !strings.Contains(err.Error(), want) {
@@ -106,6 +112,7 @@ func TestAWriteIntoANonObjectValueNamesThePath(t *testing.T) {
 }
 
 func TestAWriteIntoASectionWithARepeatedNameNamesIt(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{"app":{"appearance":{"theme":"preset:numen","theme":"preset:dracula"}}}`)
 	err := settings.NewFiles().Save(path, newDocument(), theme("preset:nord"))
 	if want := `"app": "appearance": "theme" appears more than once`; err == nil || !strings.Contains(err.Error(), want) {
@@ -114,6 +121,7 @@ func TestAWriteIntoASectionWithARepeatedNameNamesIt(t *testing.T) {
 }
 
 func TestWriteSettingWithEmptyPathFails(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{}`)
 	err := settings.NewFiles().Save(path, newDocument(), settings.Setting{At: nil, Written: 1})
 	if want := "the setting path is empty"; err == nil || !strings.Contains(err.Error(), want) {

@@ -42,6 +42,7 @@ func poolRefusing(t *testing.T, err error) *sql.DB {
 }
 
 func TestClosingAnIndexReturnsWhatEitherPoolRefused(t *testing.T) {
+	t.Parallel()
 	errWrite := errors.New("the write pool is stuck")
 	errRead := errors.New("the read pool is stuck")
 	for name, c := range map[string]struct {
@@ -61,6 +62,7 @@ func TestClosingAnIndexReturnsWhatEitherPoolRefused(t *testing.T) {
 }
 
 func TestClose_ClosesReadPoolWhenWritePoolFails(t *testing.T) {
+	t.Parallel()
 	read := poolRefusing(t, nil)
 	errStuck := errors.New("stuck")
 	db := &DB{write: poolRefusing(t, errStuck), read: read}
@@ -73,6 +75,7 @@ func TestClose_ClosesReadPoolWhenWritePoolFails(t *testing.T) {
 }
 
 func TestAnIndexThatCannotBeMigratedPreservesNoConnectionOpen(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "index.db")
 
 	// A table the first migration creates is already there.

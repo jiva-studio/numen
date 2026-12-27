@@ -16,6 +16,7 @@ import (
 // A route with nothing mounted falls through to the pages and answers not found; a route a service
 // owns answers a GET with a method-not-allowed error.
 func TestCatalogServiceIsMountedOnlyWhereTheInstallationHasACatalog(t *testing.T) {
+	t.Parallel()
 	route := numenv1connect.CatalogServiceListCatalogProcedure
 	service, err := catalog.NewService(catalog.Config{
 		Target: "desktop.notes", Sources: []catalog.Source{catalogtest.NewFakeSource("local")}, InstallDir: "", CacheDir: "",

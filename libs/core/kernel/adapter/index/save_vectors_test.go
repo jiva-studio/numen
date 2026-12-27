@@ -8,6 +8,7 @@ import (
 )
 
 func TestSaveVectorsBatchedCommit(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 

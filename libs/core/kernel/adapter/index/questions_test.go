@@ -123,6 +123,7 @@ func questions(t *testing.T, ran *atomic.Int64, ask func() error) int64 {
 // a query per entry makes a folder of five hundred notes issue five hundred
 // queries. The cost of opening a folder does not grow with the folder.
 func TestWhatEveryNoteOfAFolderIsCostsTheSameHoweverManyThereAre(t *testing.T) {
+	t.Parallel()
 	db, queries, ran := openCountedDB(t)
 	ctx := t.Context()
 
@@ -154,6 +155,7 @@ func TestWhatEveryNoteOfAFolderIsCostsTheSameHoweverManyThereAre(t *testing.T) {
 // A rename reads every note of one type in the vault, and the index reports which notes those
 // are. Querying them by type is one query regardless of the vault's size.
 func TestTheNotesOfOneTypeAreOneQuestion(t *testing.T) {
+	t.Parallel()
 	db, queries, ran := openCountedDB(t)
 	ctx := t.Context()
 

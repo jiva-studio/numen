@@ -20,16 +20,17 @@ libs/core/kernel/                       the hexagon
 │   ├── index/                   driven: the SQLite index; stores and reads, never cuts or ranks
 │   ├── settings/                driven: the settings file, its lock and its on-disk layout
 │   ├── keychain/                driven: the system keychain and the credentials file beside the settings
+│   ├── plugin/                  driving: the calls a plugin makes to the core (hostendpoint, hosttext, hostvault, hostsearch, hostevents, indexsweep)
 │   └── plugindirs/              the folders of this machine that plugins are discovered from
 ├── internal/
 │   ├── adapter/
 │   │   ├── filesystem/          driven: vault reader, writer, watcher, identity files
 │   │   ├── clock/               driven: the machine clock and a settable clock for tests
 │   │   ├── trash/               driven: the operating system's trash
-│   │   ├── plugin/              the plugin adapter: host* packages drive the core, *bridge packages are driven by it
-│   │   ├── theme/               driving: the stylesheet catalogue a window asks for
-│   │   └── (one folder per other technology: provision, appstate, machine)
-│   ├── adapterlib/              code several adapters share and that is not a port (retry, watchhub, wire)
+│   │   ├── plugin/              the plugin host: its roles, the processes of the plugins, and the *bridge packages that call a plugin for the core
+│   │   ├── themefiles/          driven: the theme files of this machine and of the plugins
+│   │   └── (one folder per other technology: provision, appstate, machine, entropy)
+│   ├── adapterlib/              code several adapters share and that is not a port (broadcast, watchhub, wire)
 │   └── testsupport/             helpers for tests
 └── container/                   the composition root, wiring only: entry points here, its parts in internal/
 
@@ -46,7 +47,7 @@ apps/desktop/                    thin shells
 ## What each folder may import
 
 - `libs/shared/note/*` imports the standard library and its own siblings only, along the edges the `go/note-library` check lists.
-- `domain/<area>` imports the standard library, `libs/shared/note/domain` and itself.
+- `domain/<area>` imports the standard library, `libs/shared/note/domain`, its sibling areas, `libs/plugin/catalog/manifest`, `libs/plugin/catalog/when` and `libs/shared/pathscope`; `go/domain-layer` holds the list.
 - `port/*` imports `domain/<area>`, `libs/shared/note/domain` and the standard library.
 - `usecase/*` imports `port`, `domain/<area>`, `libs/shared/note` and no other use case.
 - A driven adapter imports `port`, `libs/shared/note` and its technology; it imports no other adapter.
@@ -57,6 +58,6 @@ apps/desktop/                    thin shells
 ## Where a type is declared
 
 - A fact about notes, vaults, links, cards or text, or a value both a use case and a port exchange: `libs/shared/note/domain`.
-- The vocabulary of a port that a domain type does not hold (a stored vector, a plugin manifest entry): the port package that owns it.
+- The vocabulary of a port that is not about notes (a stored vector, a plugin's information), and the errors a caller tests: `domain/<area>`.
 - The request and result of one scenario: its use case package.
 - A shape that exists only to cross a wire: the generated protocol, mapped in the driving adapter.

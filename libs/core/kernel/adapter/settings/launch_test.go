@@ -9,6 +9,7 @@ import (
 )
 
 func TestLaunchRulesAreReadFromTheFileAsJSON(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "numen.json")
 	body := `{"v":1,"app":{"launch":{"rules":[{"id":"ubuntu-unprivileged-userns","enabled":false}]}}}`
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
@@ -21,6 +22,7 @@ func TestLaunchRulesAreReadFromTheFileAsJSON(t *testing.T) {
 }
 
 func TestReadLaunchRulesWithoutRules(t *testing.T) {
+	t.Parallel()
 	missing := filepath.Join(t.TempDir(), "numen.json")
 	without := filepath.Join(t.TempDir(), "numen.json")
 	wrong := filepath.Join(t.TempDir(), "numen.json")
@@ -38,6 +40,7 @@ func TestReadLaunchRulesWithoutRules(t *testing.T) {
 }
 
 func TestLaunchRulesAfterWriteOfAnotherSetting(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "numen.json")
 	body := `{"v":1,"app":{"launch":{"rules":[{"id":"a","set":{"A":"1"}}]}}}`
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {

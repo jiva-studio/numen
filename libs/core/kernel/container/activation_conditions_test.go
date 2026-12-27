@@ -30,6 +30,7 @@ func listFilesEvents(m manifest.Manifest) []manifest.ActivationEvent {
 }
 
 func TestPluginsThatWorkOnTheirOwnWakeOnFilesOnlyWhileTheirSwitchIsOn(t *testing.T) {
+	t.Parallel()
 	for id, key := range map[string]string{
 		"md.numen.engines.ocr":           "recognizeAutomatically",
 		"md.numen.engines.transcription": "transcribeAutomatically",
@@ -58,6 +59,7 @@ func TestPluginsThatWorkOnTheirOwnWakeOnFilesOnlyWhileTheirSwitchIsOn(t *testing
 }
 
 func TestPluginsThatKeepTheVaultCurrentWakeOnEveryFileChange(t *testing.T) {
+	t.Parallel()
 	for _, id := range []string{"md.numen.readers.epub", "md.numen.readers.pdf", "md.numen.tools.taxonomy", "md.numen.sync"} {
 		m := findPluginManifest(t, id)
 		if len(listFilesEvents(m)) == 0 {

@@ -13,7 +13,8 @@
     "./testing": "./src/testing/index.ts",
     "./host-modules": "./src/hostModules.ts",
     "./wire": "./src/wire.ts",
-    "./vite": "./src/vite.ts"
+    "./vite": "./src/vite.ts",
+    "./vitest": "./src/vitest.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

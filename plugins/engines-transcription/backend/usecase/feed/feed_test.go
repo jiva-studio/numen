@@ -3,11 +3,13 @@ package feed_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 
@@ -256,6 +258,65 @@ func TestAResetStartsOnlyTheRecordingsWithoutText(t *testing.T) {
 	s.update(t)
 
 	s.checkStartedPaths(t, "lectures/faraday.mp3")
+}
+
+// rebuiltFeed is the feed of a vault whose index is built anew once, after the read of that number.
+type rebuiltFeed struct {
+	*hosttest.Vault
+	rebuildAfter int
+	reads        int
+}
+
+func (r *rebuiltFeed) ListFileChanges(ctx context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
+	page, err := r.Vault.ListFileChanges(ctx, q)
+	r.reads++
+	if r.reads == r.rebuildAfter {
+		r.ResetFeed()
+	}
+	return page, err
+}
+
+func (s *scene) readStoreFile(t *testing.T, name string) string {
+	t.Helper()
+	content, err := s.store.Read(t.Context(), name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(content)
+}
+
+func TestAResetBetweenTwoPagesOfTheRecordingsFailsTheUpdateAndTheNextOneStartsThemAll(t *testing.T) {
+	const added = 1100
+	s := newScene(t, "lectures/ohm.mp3")
+	s.update(t)
+	cursor, pending := s.readStoreFile(t, feed.CursorFile), s.readStoreFile(t, feed.PendingFile)
+	for i := range added {
+		s.vault.WriteFile(fmt.Sprintf("lectures/%04d.mp3", i), "the bytes of a lecture")
+	}
+	s.vault.ResetFeed()
+	// The reads are the changes after the cursor, the head of the feed and the first page of its files.
+	rebuilt := &rebuiltFeed{Vault: s.vault, rebuildAfter: 3}
+	follower := feed.New(func(domain.VaultID) feed.Vault {
+		return feed.Vault{Feed: rebuilt, Store: s.store, Pending: pendingjson.Codec{}}
+	}, s.runs, func(what string, err error) { t.Errorf("%s: %v", what, err) })
+
+	if err := follower.Execute(t.Context(), "Lectures"); !errors.Is(err, changes.ErrReset) {
+		t.Errorf("the update answered %v, want %v", err, changes.ErrReset)
+	}
+	s.checkStartedPaths(t, "lectures/ohm.mp3")
+	if got := s.readStoreFile(t, feed.CursorFile); got != cursor {
+		t.Errorf("the cursor moved from %s to %s", cursor, got)
+	}
+	if got := s.readStoreFile(t, feed.PendingFile); got != pending {
+		t.Errorf("the pending file was written with %d bytes, want it unchanged with %d", len(got), len(pending))
+	}
+
+	if err := follower.Execute(t.Context(), "Lectures"); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(s.runs.getStartedPaths()); got != added+1 {
+		t.Errorf("started %d recordings, want %d", got, added+1)
+	}
 }
 
 func TestARestartReadsOnlyTheChangesAfterTheCursor(t *testing.T) {

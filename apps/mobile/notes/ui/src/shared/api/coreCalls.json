@@ -1,0 +1,93 @@
+{
+  "numen.v1.VaultService": {
+    "GetVaultState": true,
+    "WatchVaultChanges": true
+  },
+  "numen.v1.VaultsService": {
+    "ListVaults": true,
+    "AddVault": true,
+    "OpenVault": true
+  },
+  "numen.v1.RemoteVaultService": {
+    "ListRemoteVaults": true,
+    "SuggestVaultPath": true,
+    "OpenRemoteVault": true,
+    "RemoveVaultCopy": true
+  },
+  "numen.v1.NoteService": {
+    "GetOpeningNote": true,
+    "ListRelatedNotes": true,
+    "ReadNote": true,
+    "WriteNote": true,
+    "CreateNote": true,
+    "GetNoteConnection": true,
+    "SaveNoteConnection": true,
+    "DeleteNoteConnectionSide": true,
+    "DeleteNoteConnection": true,
+    "CreateNoteConnectionSide": true,
+    "CreateRelatedNote": true,
+    "ListBacklinks": true
+  },
+  "numen.v1.FileService": {
+    "ListFiles": true,
+    "FetchFile": true,
+    "DropDownload": true
+  },
+  "numen.v1.PluginHealthService": {
+    "WatchHealth": true
+  },
+  "numen.v1.PluginDataService": {
+    "DeletePluginData": true
+  },
+  "numen.v1.IdentityService": {
+    "GetIdentity": true,
+    "GenerateRecoveryWords": true,
+    "CreateIdentity": true,
+    "StartRestore": true,
+    "DeleteIdentity": true,
+    "StartLink": true,
+    "GetLink": true,
+    "DecideLink": true,
+    "ConfirmJoin": true,
+    "CancelLink": true,
+    "ListDevices": true,
+    "RevokeDevice": true,
+    "GetRecoveryWords": true,
+    "ConfirmRecoveryWords": true
+  },
+  "numen.v1.SearchService": {
+    "SearchNames": true,
+    "SearchText": true,
+    "CancelSearch": true,
+    "GetIndexStats": true
+  },
+  "numen.v1.ConnectionCallService": {
+    "Call": true,
+    "CancelCall": true,
+    "ListRows": true,
+    "ListRowOptions": true
+  },
+  "numen.v1.SettingsService": {
+    "GetSettings": true,
+    "WriteSettings": true
+  },
+  "numen.v1.VectorRecipeService": {
+    "ListVectorRecipes": true,
+    "DeleteVectorRecipe": true
+  },
+  "numen.v1.CommandService": {
+    "RunPluginCommand": true
+  },
+  "numen.v1.TextService": {
+    "ReadLiveText": true
+  },
+  "numen.v1.ThemeService": {
+    "ListThemes": true,
+    "ReadTheme": true,
+    "WriteAppearance": true
+  },
+  "numen.v1.HistoryService": {
+    "UndoChangeSet": true,
+    "ListChanges": true
+  }
+}

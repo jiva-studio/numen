@@ -21,6 +21,7 @@ type unopenable struct{ err error }
 func (u unopenable) Open(domain.Vault) (vaultport.VaultReader, error) { return nil, u.err }
 
 func TestAWalkAnswersHowManyNotesTheVaultContains(t *testing.T) {
+	t.Parallel()
 	cfg, db, v := openVault(t, map[string]string{
 		"One.md":     "---\ntitle: One\n---\n\n# One\n",
 		"Two.md":     "---\ntitle: Two\n---\n\n# Two\n",
@@ -39,6 +40,7 @@ func TestAWalkAnswersHowManyNotesTheVaultContains(t *testing.T) {
 
 // A walk that cannot open the vault returns the error and reports no notes as read.
 func TestAWalkThatCannotOpenTheVaultReturnsSo(t *testing.T) {
+	t.Parallel()
 	cfg, db, v := openVault(t, getNote())
 	broken := errors.New("the disk is gone")
 	open := cfg.VaultOpenerWith(db, unopenable{err: broken}, cfg.VaultWatcher()).Begin(t.Context(), v, nil, nil)
@@ -54,6 +56,7 @@ func TestAWalkThatCannotOpenTheVaultReturnsSo(t *testing.T) {
 
 // A vault that cannot be watched has nothing to run, and running it returns.
 func TestRunningAVaultThatCannotBeWatchedReturns(t *testing.T) {
+	t.Parallel()
 	cfg, db, v := openVault(t, getNote())
 	open := cfg.VaultOpenerWith(db, container.VaultReaders(cfg), refusing{}).Begin(t.Context(), v, nil, nil)
 
@@ -67,6 +70,7 @@ func TestRunningAVaultThatCannotBeWatchedReturns(t *testing.T) {
 
 // The walk of an opener rebuilds the index exactly when the opener requests it.
 func TestTheWalkRebuildsTheIndexWhenTheOpenerReturnsSo(t *testing.T) {
+	t.Parallel()
 	cfg, db, _ := openVault(t, getNote())
 	opening := container.VaultOpener(cfg, db)
 
@@ -86,6 +90,7 @@ func TestTheWalkRebuildsTheIndexWhenTheOpenerReturnsSo(t *testing.T) {
 // Errors raised while the vault is followed reach the opener's handler, as does
 // the end of the follow.
 func TestVaultOpener_ReportsFollowErrorsAndEnd(t *testing.T) {
+	t.Parallel()
 	cfg, db, v := openVault(t, getNote())
 	watcher := makeWatcher()
 	opening := cfg.VaultOpenerWith(db, container.VaultReaders(cfg), watcher)
@@ -140,6 +145,7 @@ func TestAFolderCannotBeOpenedAsAnIndex(t *testing.T) {
 
 // An index returns the path of its file.
 func TestAnIndexReturnsWhereItsFileIs(t *testing.T) {
+	t.Parallel()
 	cfg, db, _ := openVault(t, getNote())
 
 	if db.File != cfg.IndexPath {
@@ -149,6 +155,7 @@ func TestAnIndexReturnsWhereItsFileIs(t *testing.T) {
 
 // Compacting an open index succeeds, and compacting a closed one returns an error.
 func TestCompact_SucceedsOpenAndFailsClosed(t *testing.T) {
+	t.Parallel()
 	_, db, _ := openVault(t, getNote())
 
 	if err := db.Chunks().VectorIndex().Shrink(t.Context()); err != nil {
@@ -182,6 +189,7 @@ func TestWatchingAnIndexWithNoFolderReturnsSo(t *testing.T) {
 
 // Assets are read when an asset changed or everything changed.
 func TestShouldReadAssets_TrueForAssetsOrReload(t *testing.T) {
+	t.Parallel()
 	for _, one := range []struct {
 		what string
 		got  indexing.VaultChanges
@@ -201,6 +209,7 @@ func TestShouldReadAssets_TrueForAssetsOrReload(t *testing.T) {
 
 // The refresh an opener hands out brings named notes up to date.
 func TestTheRefreshAnOpenerPassesOutIndexesNamedNotes(t *testing.T) {
+	t.Parallel()
 	cfg, db, v := openVault(t, getNote())
 
 	res, err := container.VaultOpener(cfg, db).GetRefresh().Execute(t.Context(), v, []string{"Leaf.md"})
@@ -216,6 +225,7 @@ func TestTheRefreshAnOpenerPassesOutIndexesNamedNotes(t *testing.T) {
 }
 
 func TestAWalkThatStopsReturnsHowManyNotesItHadRead(t *testing.T) {
+	t.Parallel()
 	notes := map[string]string{}
 	for _, name := range []string{"a", "b", "c", "d"} {
 		notes[name+".md"] = "---\ntitle: " + name + "\n---\n\n# " + name + "\n"

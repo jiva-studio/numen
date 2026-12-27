@@ -24,6 +24,7 @@ func getPathsUnder(t *testing.T, db *DB, vault domain.Vault, path string) []stri
 // A folder holds what its own path prefixes, and a sibling whose name begins
 // with the folder's is not under it.
 func TestWhatIsBelowAFolderIsEverythingItContains(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "physics/Entropy.md", "Entropy")
 	saveNamedNote(t, db, getFirstVault(), "physics/heat/Heat.md", "Heat")
@@ -39,6 +40,7 @@ func TestWhatIsBelowAFolderIsEverythingItContains(t *testing.T) {
 
 // A file is what is at its own path, and holds nothing.
 func TestWhatIsBelowAFileIsTheFile(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "physics/Entropy.md", "Entropy")
 	saveNamedNote(t, db, getFirstVault(), "physics/Entropy.md.bak.md", "A copy")
@@ -52,6 +54,7 @@ func TestWhatIsBelowAFileIsTheFile(t *testing.T) {
 // What a source is, as well as where it is: a caller acts on the difference
 // between a note and a book.
 func TestWhatIsBelowAPathReturnsWhichKindEachSourceIs(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "physics/Entropy.md", "Entropy")
 	book(t, db, getFirstVault(), "physics/A Book.epub", 1)
@@ -75,6 +78,7 @@ func TestWhatIsBelowAPathReturnsWhichKindEachSourceIs(t *testing.T) {
 // One database holds every vault, and a path means something inside one of
 // them. Both vaults file something under the same folder name.
 func TestWhatIsBelowAPathIsOneVaultsAlone(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "physics/Entropy.md", "Entropy")
 	saveNamedNote(t, db, getSecond(), "physics/Quasar.md", "Quasar")

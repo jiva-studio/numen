@@ -45,6 +45,7 @@ func (s *store) noteName(row int64) (title, folded, indexed string) {
 }
 
 func TestAMovedFolderConsumesEverythingBelowItAndNothingAdjacents(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.saveNote(repoVaultA, "physics/Entropy.md", "Entropy", false)
 	s.saveNote(repoVaultA, "physics/heat/Heat.md", "Heat", false)
@@ -74,6 +75,7 @@ func TestAMovedFolderConsumesEverythingBelowItAndNothingAdjacents(t *testing.T) 
 }
 
 func TestAFileMovedToAnotherNameKeepsItsOwnFolderUnrenamed(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.saveNote(repoVaultA, "Old.md", "Old", false)
 	s.saveNote(repoVaultA, "Old.md.bak", "Backup", false)
@@ -88,6 +90,7 @@ func TestAFileMovedToAnotherNameKeepsItsOwnFolderUnrenamed(t *testing.T) {
 }
 
 func TestAFolderWithANameThatIsNotLatinMovesByCharacters(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.saveNote(repoVaultA, "физика/Энтропия.md", "Энтропия", false)
 
@@ -101,6 +104,7 @@ func TestAFolderWithANameThatIsNotLatinMovesByCharacters(t *testing.T) {
 }
 
 func TestMoveSources_RetainsMovedRowOverExistingTarget(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.cut(repoVaultA, "book", "Old.epub", []chunk.Chunk{{Start: 0, Length: 4, Text: "old words"}})
 	s.cut(repoVaultA, "book", "New.epub", []chunk.Chunk{{Start: 0, Length: 4, Text: "fresh words"}})
@@ -130,6 +134,7 @@ func TestMoveSources_RetainsMovedRowOverExistingTarget(t *testing.T) {
 }
 
 func TestAMoveOntoAFolderDisplacesEverythingActiveBelowIt(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.saveNote(repoVaultA, "draft/Idea.md", "Idea", false)
 	s.saveNote(repoVaultA, "final/Idea.md", "Idea", false)
@@ -150,6 +155,7 @@ func TestAMoveOntoAFolderDisplacesEverythingActiveBelowIt(t *testing.T) {
 }
 
 func TestAFolderMovedInsideItselfKeepsWhatIsMoving(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.saveNote(repoVaultA, "a/One.md", "One", false)
 	s.saveNote(repoVaultA, "a/b/Two.md", "Two", false)
@@ -167,6 +173,7 @@ func TestAFolderMovedInsideItselfKeepsWhatIsMoving(t *testing.T) {
 }
 
 func TestAMoveOntoItsOwnPathChangesNothing(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.cut(repoVaultA, "book", "Same.epub", []chunk.Chunk{{Start: 0, Length: 4, Text: "words"}})
 	target := s.rowsOf(repoVaultA, "Same.epub")
@@ -181,6 +188,7 @@ func TestAMoveOntoItsOwnPathChangesNothing(t *testing.T) {
 }
 
 func TestMoveSources_RenamesFilenameTitledNote(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.saveNote(repoVaultA, "Torpor.md", "Torpor", false)
 	row := s.sourceRow(repoVaultA, "Torpor.md")
@@ -196,6 +204,7 @@ func TestMoveSources_RenamesFilenameTitledNote(t *testing.T) {
 }
 
 func TestMoveSources_ExplicitTitleMatchesSanitizedFilename(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.saveNote(repoVaultA, "Draft.md", "Heat: a study", true)
 	row := s.sourceRow(repoVaultA, "Draft.md")
@@ -214,6 +223,7 @@ func TestMoveSources_ExplicitTitleMatchesSanitizedFilename(t *testing.T) {
 }
 
 func TestMoveSources_ExplicitTitleSurvivesUnrelatedFilename(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.saveNote(repoVaultA, "Draft.md", "Heat", true)
 	row := s.sourceRow(repoVaultA, "Draft.md")
@@ -230,6 +240,7 @@ func TestMoveSources_ExplicitTitleSurvivesUnrelatedFilename(t *testing.T) {
 }
 
 func TestAFileMovedWithoutChangingNameKeepsTheNameOfTheNote(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.saveNote(repoVaultA, "a/Torpor.md", "Custom", false)
 	row := s.sourceRow(repoVaultA, "a/Torpor.md")
@@ -245,6 +256,7 @@ func TestAFileMovedWithoutChangingNameKeepsTheNameOfTheNote(t *testing.T) {
 }
 
 func TestASourceThatIsNoNoteMovesWithoutBeingNamed(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.cut(repoVaultA, "book", "Old.epub", []chunk.Chunk{{Start: 0, Length: 4, Text: "words"}})
 
@@ -258,6 +270,7 @@ func TestASourceThatIsNoNoteMovesWithoutBeingNamed(t *testing.T) {
 }
 
 func TestAMoveOverANoteDeletesTheDisplacedTitleAndHeadings(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.saveNote(repoVaultA, "Draft.md", "Draft", true)
 	displacedNote := domain.Note{

@@ -84,6 +84,21 @@ func (c *stubClock) getWaits() []time.Duration {
 	return slices.Clone(c.waits)
 }
 
+func (c *stubClock) awaitWaitOf(t *testing.T, want time.Duration) waitRequest {
+	t.Helper()
+	limit := time.After(5 * time.Second)
+	for {
+		select {
+		case req := <-c.requests:
+			if req.duration == want {
+				return req
+			}
+		case <-limit:
+			t.Fatalf("no wait of %v", want)
+		}
+	}
+}
+
 type stubWatch struct {
 	heartbeat time.Duration
 	receive   func(ctx context.Context) (ports.HintEvent, error)
@@ -223,6 +238,12 @@ func (w *stubWaker) getWoken() []domain.VaultID {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return slices.Clone(w.woken)
+}
+
+func (w *stubWaker) countAll() (all, allNow int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.all, w.allNow
 }
 
 func TestPickWait_BoundsAndOddDuration(t *testing.T) {
@@ -944,5 +965,54 @@ func TestRunOnce_WakesEveryVaultAtOnceAtTheHeadsOfAStreamAfterOneThatSentThem(t 
 
 	if waker.allNow != 1 || snapshot.opens != 2 {
 		t.Errorf("wakes of every vault at once = %d, opens of the snapshot = %d; want 1 and 2: the heads of the next stream count as read again", waker.allNow, snapshot.opens)
+	}
+}
+
+func TestExecute_WakesEveryVaultAtOnceAfterAReopenForACommitMadeWhileTheStreamWasDown(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	waker, clock, reopened := &stubWaker{}, createBlockingClock(), make(chan struct{})
+	opens := 0
+	// Both streams send the same heads: a commit to a vault changes neither the catalog nor the chain.
+	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
+		opens++
+		isFirst, isSent := opens == 1, false
+		return &stubWatch{heartbeat: time.Minute, receive: func(ctx context.Context) (ports.HintEvent, error) {
+			if !isSent {
+				isSent = true
+				return ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 4, ChainLength: 2}}, nil
+			}
+			if isFirst {
+				return ports.HintEvent{}, errors.New("stream ended")
+			}
+			close(reopened)
+			<-ctx.Done()
+			return ports.HintEvent{}, ctx.Err()
+		}}, nil
+	}}
+	u := NewWatchChanges(Deps{
+		Hints: hints, SignIns: stubSignIns{}, Waker: waker, Snapshot: &stubSnapshot{}, Chain: &stubChain{}, Clock: clock, Jitter: stubJitter{},
+	})
+	finished := make(chan error, 1)
+	go func() { finished <- u.Execute(ctx) }()
+
+	retry := clock.awaitWaitOf(t, retryWait)
+	if _, allNow := waker.countAll(); allNow != 0 {
+		t.Errorf("wakes at once before the stream opened again = %d, want none", allNow)
+	}
+	retry.release <- nil
+	select {
+	case <-reopened:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stream did not open again")
+	}
+
+	cancel()
+	if err := <-finished; !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() = %v, want context.Canceled", err)
+	}
+	if all, allNow := waker.countAll(); all != 1 || allNow != 1 {
+		t.Errorf("wakes of every vault = %d, at once %d; want 1 for the first heads and 1 at once after the reopen", all, allNow)
 	}
 }

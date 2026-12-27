@@ -12,6 +12,7 @@ import (
 // The column is an INTEGER of nanoseconds since the epoch, and it holds that
 // number and no other.
 func TestTheSourceRowContainsNanosecondsSinceTheEpoch(t *testing.T) {
+	t.Parallel()
 	pos := time.Date(2026, 9, 3, 11, 4, 5, 123456789, time.UTC)
 	const nanos = 1788433445123456789
 
@@ -48,6 +49,7 @@ func TestTheSourceRowContainsNanosecondsSinceTheEpoch(t *testing.T) {
 // carries neither. A file read back off the index is still the file that was
 // walked, or every scan indexes the whole vault again.
 func TestAFileStampedByAClockIsUnchangedThroughTheIndex(t *testing.T) {
+	t.Parallel()
 	pos := testsupport.GetMachine().Now()
 	db := openDB(t)
 
@@ -71,6 +73,7 @@ func TestAFileStampedByAClockIsUnchangedThroughTheIndex(t *testing.T) {
 
 // An absent stamp is neither a time nor the epoch, in either direction.
 func TestNoStampIsNoTimeAndNotTheEpoch(t *testing.T) {
+	t.Parallel()
 	if target := chunk.ConvertTimeToNanos(time.Time{}); target != 0 {
 		t.Errorf("no stamp goes into the column as %d", target)
 	}

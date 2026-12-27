@@ -3,14 +3,14 @@
  * The view of the `conversation` capability, drawn into a panel of the plugin that mounts it.
  */
 import { computed, useTemplateRef } from 'vue'
-import type { ConversationContext } from '../types'
+import type { conversationview } from '@numen/plugin-sdk/contracts'
 import Agent from './Agent.vue'
 import type { ComposerChoices, ComposerWords } from '../message-composer'
 import { WORDS as words } from '../words'
 import { useConversationView } from '../model/useConversationView'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ context: ConversationContext }>()
+const props = defineProps<{ context: conversationview.Context }>()
 
 // The panel it is mounted in may still be moving, so taking the keyboard scrolls nothing.
 defineExpose({ focus: () => agent.value?.focus({ preventScroll: true }) })

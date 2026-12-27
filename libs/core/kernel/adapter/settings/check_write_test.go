@@ -39,12 +39,14 @@ func check(path []string, value any) error {
 }
 
 func TestAPluginMayWriteASettingOfTheShell(t *testing.T) {
+	t.Parallel()
 	if err := check([]string{domainsettings.AppOwner, "appearance", "mode"}, "dark"); err != nil {
 		t.Errorf("a declared setting of the shell was rejected: %v", err)
 	}
 }
 
 func TestAThemeThatIsNotInstalledIsRejected(t *testing.T) {
+	t.Parallel()
 	err := check([]string{domainsettings.AppOwner, "appearance", "theme"}, "mine:absent")
 	if !errors.Is(err, domainsettings.ErrNotAnOption) {
 		t.Errorf("a theme outside the registry gave %v", err)
@@ -52,6 +54,7 @@ func TestAThemeThatIsNotInstalledIsRejected(t *testing.T) {
 }
 
 func TestAThemeOfAPluginIsAcceptedWhileItIsInstalled(t *testing.T) {
+	t.Parallel()
 	err := check([]string{domainsettings.AppOwner, "appearance", "theme"}, "plugin:md.numen.sample.themes/night")
 	if err != nil {
 		t.Errorf("an installed plugin theme was rejected: %v", err)

@@ -49,12 +49,16 @@ export type ThemeRpc = Pick<
   'listThemes' | 'readTheme' | 'writeAppearance' | 'watchThemes'
 >
 
-/** The theme service as the windows use it. */
-export interface ThemeClient {
+/** The themes and the appearance the settings apply. */
+export interface AppearanceClient {
   getAppearance(): Promise<ThemeAppearance>
   readTheme(name: string): Promise<string>
   /** Writes the theme and the mode chosen, and answers why they were not written. */
   writeAppearance(name: string, mode: ThemeMode): Promise<Result<void, Failure<'notWritten'>>>
+}
+
+/** The theme service as the windows use it. */
+export interface ThemeClient extends AppearanceClient {
   /**
    * The names of themes changed in the user's folder, and of plugin themes that appeared or vanished
    * with the enabled plugins, until the signal aborts. A theme whose file was deleted is included.
@@ -92,8 +96,8 @@ const parseBounds = (bounds: { min: number; max: number } | undefined): ThemeBou
   max: bounds?.max ?? 0,
 })
 
-/** The theme service over its client. */
-export function createThemeClient(rpc: ThemeRpc): ThemeClient {
+/** The theme service over its client, for a window that does not follow changed themes. */
+export function createAppearanceClient(rpc: Omit<ThemeRpc, 'watchThemes'>): AppearanceClient {
   return {
     getAppearance: async () => {
       const answer = await rpc.listThemes({})
@@ -120,6 +124,16 @@ export function createThemeClient(rpc: ThemeRpc): ThemeClient {
       if (error === WIRE_ERROR_CODE.UNSPECIFIED) return asValue(undefined)
       return asFailure({ error: 'notWritten', message: detail })
     },
+  }
+}
+
+/** The theme service over its client. */
+export function createThemeClient(rpc: ThemeRpc): ThemeClient {
+  const appearance = createAppearanceClient(rpc)
+  return {
+    getAppearance: () => appearance.getAppearance(),
+    readTheme: (name) => appearance.readTheme(name),
+    writeAppearance: (name, mode) => appearance.writeAppearance(name, mode),
     watchThemes: async function* (signal) {
       for await (const update of rpc.watchThemes({}, { signal })) yield update.names
     },

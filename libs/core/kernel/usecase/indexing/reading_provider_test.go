@@ -2,7 +2,6 @@ package indexing_test
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
@@ -16,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
@@ -26,9 +26,10 @@ import (
 // file texts and embed the chunks. They are put together here, in the external package, because those use
 // cases and the index import this package.
 func TestWorker(t *testing.T) {
+	t.Parallel()
 	indexing.RunWorkerTests(t, func(t *testing.T) (indexing.ReadWholeVaultOpener, vaultport.VaultReaders, *indexing.WorkerIndex) {
 		t.Helper()
-		db, err := index.Open(t.Context(), filepath.Join(t.TempDir(), "index.db"))
+		db, err := index.Open(t.Context(), indexfile.GetPath(t))
 		if err != nil {
 			t.Fatal(err)
 		}

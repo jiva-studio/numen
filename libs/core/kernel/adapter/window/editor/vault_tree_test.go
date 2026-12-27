@@ -45,6 +45,7 @@ func folder(t *testing.T, root, path string) bool {
 // TestListingAFolderAnswersInTheOrderToDrawItIn. Folders come first, then
 // files, each group by name with case ignored.
 func TestListingAFolderAnswersInTheOrderToDrawItIn(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Zeta.md":            "# Zeta\n",
 		"alpha.md":           "# Alpha\n",
@@ -91,6 +92,7 @@ func TestListingAFolderAnswersInTheOrderToDrawItIn(t *testing.T) {
 // belongs to a tool, and the folder this application keeps for itself is its
 // own.
 func TestAListingPreservesOutWhatTheVaultPreservesAlone(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Entropy.md":      "# Entropy\n",
 		".secret.md":      "# Secret\n",
@@ -109,6 +111,7 @@ func TestAListingPreservesOutWhatTheVaultPreservesAlone(t *testing.T) {
 // TestAFolderThatIsNotThereIsNotAnEmptyOne. A listing carries no error code, so
 // a missing folder and an empty folder are distinguished by the response itself.
 func TestAFolderThatIsNotThereIsNotAnEmptyOne(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Entropy.md": "# Entropy\n"})
 
 	_, err := f.client.ListFiles(t.Context(), connect.NewRequest(&v1.ListFilesRequest{Path: "physics"}))
@@ -125,6 +128,7 @@ func TestAFolderThatIsNotThereIsNotAnEmptyOne(t *testing.T) {
 // TestEverythingTheVaultHoldsMoves. A file of any kind moves, whether or not
 // anything reads it.
 func TestEverythingTheVaultContainsMoves(t *testing.T) {
+	t.Parallel()
 	const picture = "\x89PNG\r\n\x1a\n"
 	f := openWindow(t, nil, map[string]string{"Diagram.png": picture})
 	vaulttest.WriteBook(t, f.root, "A Book.epub")
@@ -162,6 +166,7 @@ func TestEverythingTheVaultContainsMoves(t *testing.T) {
 // TestAFolderOfNotesMovesAndIsStillLinkedTo. A link written by name finds its
 // note wherever it is filed, so a folder moves without a link being rewritten.
 func TestAFolderOfNotesMovesAndIsStillLinkedTo(t *testing.T) {
+	t.Parallel()
 	const pointing = "---\nlinks:\n  - to: Entropy\n    role: parent\n---\n\n# Heat\n"
 	f := openWindow(t, nil, map[string]string{
 		"physics/Entropy.md": "# Entropy\n",
@@ -206,6 +211,7 @@ func TestAFolderOfNotesMovesAndIsStillLinkedTo(t *testing.T) {
 // TestAMoveOntoATakenNameLeavesBothWhereTheyAre. Two files moving to one path is
 // a conflict only the user can resolve.
 func TestAMoveOntoATakenNamePreservesBothWhereTheyAre(t *testing.T) {
+	t.Parallel()
 	const target = "# Entropy in physics\n"
 	f := openWindow(t, nil, map[string]string{
 		"Entropy.md":         "# Entropy\n",
@@ -236,6 +242,7 @@ func TestAMoveOntoATakenNamePreservesBothWhereTheyAre(t *testing.T) {
 // TestAMoveOfAPathWithNothingAtItLeavesNothingBehind, and reports an error: the
 // core identifies the path as missing.
 func TestAMoveOfAPathWithNothingAtItPreservesNothingPrior(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Entropy.md": "# Entropy\n"})
 
 	answer, err := f.client.MoveFile(t.Context(), connect.NewRequest(&v1.MoveFileRequest{
@@ -258,6 +265,7 @@ func TestAMoveOfAPathWithNothingAtItPreservesNothingPrior(t *testing.T) {
 // TestAFolderIsMadeWithTheFoldersAboveIt. An empty folder is a place to file
 // notes in, and the window can make one before there is anything to put there.
 func TestAFolderIsMadeWithTheFoldersAboveIt(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Entropy.md": "# Entropy\n"})
 
 	answer, err := f.client.CreateFolder(t.Context(), connect.NewRequest(&v1.CreateFolderRequest{
@@ -293,6 +301,7 @@ func TestAFolderIsMadeWithTheFoldersAboveIt(t *testing.T) {
 
 // TestAFolderIsNotMadeWhereAFileIsFiled. Nothing is written over the file.
 func TestAFolderIsNotMadeWhereAFileIsFiled(t *testing.T) {
+	t.Parallel()
 	const target = "# Entropy\n"
 	f := openWindow(t, nil, map[string]string{"Entropy.md": target})
 
@@ -314,6 +323,7 @@ func TestAFolderIsNotMadeWhereAFileIsFiled(t *testing.T) {
 // notes and the index identifies each note's type, so a tree renders a typed
 // note as its type without opening it.
 func TestAListingReturnsWhichOfFourEachNoteIs(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Entropy.md":  "# Entropy\n",
 		"Animal.md":   "---\ntype: form\ncolor: brown\n---\n\n## Layout\n",
@@ -346,6 +356,7 @@ func TestAListingReturnsWhichOfFourEachNoteIs(t *testing.T) {
 // is absent from the answer, so an answer cut to fit the ceiling would be one a
 // caller cannot tell from a path holding nothing.
 func TestMorePathsThanActiveAnswersAtOnceAreRefused(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Entropy.md": "# Entropy\n"})
 	f.read(t)
 
@@ -377,6 +388,7 @@ func getKindsByPath(t *testing.T, f *going, paths ...string) map[string]*v1.File
 // TestAPathSaysWhatStandsThere. A window holding only a path opens it in the
 // matching editor, and this query determines which editor that is.
 func TestAPathReturnsWhatExistsThere(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Entropy.md":   "# Entropy\n",
 		"Animal.md":    "---\ntype: form\ncolor: brown\n---\n\n## Layout\n",
@@ -426,6 +438,7 @@ func TestAPathReturnsWhatExistsThere(t *testing.T) {
 // book and never will, so an answer drawn from it alone leaves every book out
 // and a window reads that absence as an ordinary note.
 func TestABookExistsThereBeforeAnythingHasReadIt(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Entropy.md": "# Entropy\n"})
 
 	// Written after the vault opened and was queried, so no read has occurred.
@@ -445,6 +458,7 @@ func TestABookExistsThereBeforeAnythingHasReadIt(t *testing.T) {
 // The watcher does not report image files, so the stream is the only way the
 // tree learns of one.
 func TestImports_DroppedFileAppearsInTree(t *testing.T) {
+	t.Parallel()
 	opened := openVaultWithWindow(t, map[string]string{
 		"physics/Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n",
 	})
@@ -483,6 +497,7 @@ func TestImports_DroppedFileAppearsInTree(t *testing.T) {
 // A file that already exists is unchanged, and the cause of the failed drop is
 // listed among the window's operations.
 func TestImports_ExistingNameKeepsFileAndReportsTask(t *testing.T) {
+	t.Parallel()
 	opened := openVaultWithWindow(t, map[string]string{"Entropy.md": "# Mine\n"})
 	rendered, root, installation := opened.window, opened.root, opened.installation
 
@@ -526,6 +541,7 @@ func TestImports_ExistingNameKeepsFileAndReportsTask(t *testing.T) {
 }
 
 func TestResolveAddressesRejectsAVaultTheWindowDoesNotShow(t *testing.T) {
+	t.Parallel()
 	client, _ := openVault(t, map[string]string{"Entropy.md": "heat\n"})
 
 	_, err := client.ResolveAddresses(t.Context(), connect.NewRequest(&v1.ResolveAddressesRequest{
@@ -538,6 +554,7 @@ func TestResolveAddressesRejectsAVaultTheWindowDoesNotShow(t *testing.T) {
 }
 
 func TestRenameTitledNoteOntoTakenNameFailsAndWritesNothing(t *testing.T) {
+	t.Parallel()
 	const old = "---\ntitle: Old\n---\n\nA measure.\n"
 	f := openWindow(t, nil, map[string]string{
 		"Old.md":     old,

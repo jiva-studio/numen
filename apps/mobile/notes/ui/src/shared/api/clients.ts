@@ -11,6 +11,7 @@ import {
   createIdentityRpc,
   createNoteRpc,
   createPluginDataRpc,
+  createPluginHealthRpc,
   createRemoteVaultRpc,
   createSearchRpc,
   createSettingsRpc,
@@ -21,11 +22,36 @@ import {
   createVectorRecipeRpc,
   type Transport,
 } from '@numen/core-client'
+import type coreCalls from './coreCalls.json'
 import { NumenCore } from './numenCore'
 import { createPluginCaller, type PluginCaller } from './pluginService'
 
+type CoreCalls = typeof coreCalls
+
+/** The client `create` makes for a service, with only the calls the core of the phone serves to the page. */
+type Served<
+  Service extends keyof CoreCalls,
+  Create extends (transport: Transport) => unknown,
+> = Pick<
+  ReturnType<Create>,
+  keyof ReturnType<Create> & Uncapitalize<keyof CoreCalls[Service] & string>
+>
+
+type ConnectionCalls = Served<'numen.v1.ConnectionCallService', typeof createConnectionCallRpc>
+
+export interface MobileClients {
+  readonly notes: Served<'numen.v1.NoteService', typeof createNoteRpc>
+  readonly connectionCalls: ConnectionCalls
+  readonly files: Served<'numen.v1.FileService', typeof createFileRpc>
+  readonly identity: Served<'numen.v1.IdentityService', typeof createIdentityRpc>
+  readonly vault: Served<'numen.v1.VaultService', typeof createVaultRpc>
+  readonly vaults: Served<'numen.v1.VaultsService', typeof createVaultsRpc>
+  readonly remoteVaults: Served<'numen.v1.RemoteVaultService', typeof createRemoteVaultRpc>
+  readonly search: Served<'numen.v1.SearchService', typeof createSearchRpc>
+}
+
 /** The generated RPC clients bound once to the core transport. */
-export function createMobileClients(transport: Transport) {
+export function createMobileClients(transport: Transport): MobileClients {
   return {
     notes: createNoteRpc(transport),
     connectionCalls: createConnectionCallRpc(transport),
@@ -38,27 +64,37 @@ export function createMobileClients(transport: Transport) {
   }
 }
 
-export type MobileClients = ReturnType<typeof createMobileClients>
+export interface FileTextClients {
+  readonly commands: Served<'numen.v1.CommandService', typeof createCommandRpc>
+  readonly texts: Served<'numen.v1.TextService', typeof createTextRpc>
+}
 
 /** The clients used to create and read the text of a file. */
-export function createFileTextClients(transport: Transport) {
+export function createFileTextClients(transport: Transport): FileTextClients {
   return { commands: createCommandRpc(transport), texts: createTextRpc(transport) }
 }
 
-export type FileTextClients = ReturnType<typeof createFileTextClients>
+export interface AgentClients {
+  readonly connectionCalls: ConnectionCalls
+  readonly history: Served<'numen.v1.HistoryService', typeof createHistoryRpc>
+}
 
 /** The clients of the agent: the connection calls that ask it, and the history its runs are undone through. */
-export function createAgentClients(transport: Transport) {
+export function createAgentClients(transport: Transport): AgentClients {
   return {
     connectionCalls: createConnectionCallRpc(transport),
     history: createHistoryRpc(transport),
   }
 }
 
-export type AgentClients = ReturnType<typeof createAgentClients>
+export interface SettingsClients {
+  readonly settings: Served<'numen.v1.SettingsService', typeof createSettingsRpc>
+  readonly pluginData: Served<'numen.v1.PluginDataService', typeof createPluginDataRpc>
+  readonly vectorRecipes: Served<'numen.v1.VectorRecipeService', typeof createVectorRecipeRpc>
+}
 
 /** The generated RPC clients of the settings and of the vector recipes, bound to the core transport. */
-export function createSettingsClients(transport: Transport) {
+export function createSettingsClients(transport: Transport): SettingsClients {
   return {
     settings: createSettingsRpc(transport),
     pluginData: createPluginDataRpc(transport),
@@ -66,12 +102,16 @@ export function createSettingsClients(transport: Transport) {
   }
 }
 
-export type SettingsClients = ReturnType<typeof createSettingsClients>
+export type ThemeClients = Served<'numen.v1.ThemeService', typeof createThemeRpc>
 
 /** The client of the themes, bound to the core transport. */
-export const createThemeClients = (transport: Transport) => createThemeRpc(transport)
+export const createThemeClients = (transport: Transport): ThemeClients => createThemeRpc(transport)
 
-export type ThemeClients = ReturnType<typeof createThemeClients>
+/** The client of the health items of the plugins, bound to the core transport. */
+export const createHealthClients = (
+  transport: Transport,
+): Served<'numen.v1.PluginHealthService', typeof createPluginHealthRpc> =>
+  createPluginHealthRpc(transport)
 
 const getOrigin = (port: number): string => `http://127.0.0.1:${port}`
 

@@ -73,6 +73,7 @@ func expectWire(t *testing.T, changed []*v1.Setting, path []string, value string
 }
 
 func TestAWriteFromOneWindowReachesTheStreamOfEveryWindowOnce(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, nil)
 	writer, other := f.watchSettings(t), f.watchSettings(t)
 
@@ -90,6 +91,7 @@ func TestAWriteFromOneWindowReachesTheStreamOfEveryWindowOnce(t *testing.T) {
 }
 
 func TestAHandEditOfTheSettingsFileReachesTheStreamOfEveryWindowOnce(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, nil)
 	first, second := f.watchSettings(t), f.watchSettings(t)
 
@@ -105,6 +107,7 @@ func TestAHandEditOfTheSettingsFileReachesTheStreamOfEveryWindowOnce(t *testing.
 }
 
 func TestAWriteTheSettingsRejectReachesNoStream(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, nil)
 	one := f.watchSettings(t)
 

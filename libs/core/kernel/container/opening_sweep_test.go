@@ -20,6 +20,7 @@ import (
 // The text versions recorded for a path the index and the vault no longer hold are removed when the
 // vault opens, with the file the plugin that textVersion each one keeps for it.
 func TestOpeningAVaultRemovesTheTextVersionsOfMissingPaths(t *testing.T) {
+	t.Parallel()
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
 	wiring := cfg.buildVaultWiring()
 	db, err := vaultwiring.OpenIndex(wiring, t.Context())
@@ -74,6 +75,7 @@ func TestOpeningAVaultRemovesTheTextVersionsOfMissingPaths(t *testing.T) {
 // A save writes the note to a hidden copy beside it and renames the copy over the note; a crash in
 // between leaves the copy, and the next opening of the vault removes it.
 func TestOpeningAVaultRemovesTheCopyACrashedSaveLeft(t *testing.T) {
+	t.Parallel()
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
 	wiring := cfg.buildVaultWiring()
 	db, err := vaultwiring.OpenIndex(wiring, t.Context())

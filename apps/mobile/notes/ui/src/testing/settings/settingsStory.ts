@@ -1,6 +1,7 @@
 /** What every story of the settings shares: the knobs, the phone kept in memory each story starts with, the screen. */
 import type { Meta } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { getPointerPosition } from '@numen/ui/testing'
 import { SettingsScreen } from '@/pages/settings'
 import { createSettingsPages } from './pages'
 import { createSettingsPhone, type PhoneSetup } from './phone'
@@ -34,9 +35,14 @@ export const SETTINGS_STORY: Omit<Meta<SettingsKnobs>, 'title'> = {
 
 export const getCanvas = (canvasElement: HTMLElement) => within(canvasElement)
 
-/** Chooses an option of the open sheet once the sheet has slid in: a tap on a moving option misses it. */
+function isUnderFinger(element: HTMLElement): boolean {
+  const { clientX, clientY } = getPointerPosition(element)
+  return element.contains(document.elementFromPoint(clientX, clientY))
+}
+
+/** Chooses an option of the open sheet once a finger can reach it: the sheet has slid in and nothing cuts it off. */
 export const chooseInSheet = async (name: string) => {
   const option = await within(document.body).findByRole('button', { name })
-  await waitFor(() => expect(option).toBeVisible())
+  await waitFor(() => expect(isUnderFinger(option)).toBe(true))
   await userEvent.click(option)
 }

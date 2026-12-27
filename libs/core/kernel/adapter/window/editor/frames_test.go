@@ -16,6 +16,7 @@ import (
 )
 
 func TestTheWindowFramesTheOriginsOfTheEnabledPlugins(t *testing.T) {
+	t.Parallel()
 	services := newBareServices()
 	services.PluginServices = &routedPlugins{frames: map[string][]string{"org.example.player": {"https://player.example"}}}
 
@@ -26,6 +27,7 @@ func TestTheWindowFramesTheOriginsOfTheEnabledPlugins(t *testing.T) {
 }
 
 func TestAPluginFileIsRefusedWithoutTheToken(t *testing.T) {
+	t.Parallel()
 	plugins := &routedPlugins{}
 	back, err := Listen(t.Context(), newBareServices().server, nil)
 	if err != nil {
@@ -45,6 +47,7 @@ type noStart struct{}
 func (noStart) Execute(context.Context, domain.Vault) {}
 
 func TestAPluginPageFramesTheOriginsItsPluginDeclaresOnTheLoopback(t *testing.T) {
+	t.Parallel()
 	policy := getStorePagePolicy(t, &routedPlugins{frames: map[string][]string{importer: {"https://player.example"}}})
 	if !strings.Contains(policy, "frame-src 'self' https://player.example;") {
 		t.Errorf("the page is served under %q", policy)
@@ -52,6 +55,7 @@ func TestAPluginPageFramesTheOriginsItsPluginDeclaresOnTheLoopback(t *testing.T)
 }
 
 func TestAPluginPageThatDeclaresNoOriginsFramesItselfOnTheLoopback(t *testing.T) {
+	t.Parallel()
 	policy := getStorePagePolicy(t, &routedPlugins{})
 	if !strings.Contains(policy, "frame-src 'self';") {
 		t.Errorf("the page is served under %q", policy)
@@ -77,6 +81,7 @@ func getStorePagePolicy(t *testing.T, plugins PluginServices) string {
 }
 
 func TestTheWindowPermitsTheCameraAndTheMicrophoneOfItsOwnPages(t *testing.T) {
+	t.Parallel()
 	services := newBareServices()
 
 	response := getResponse(t, services.NewHandler(http.NotFoundHandler()), "/").Header().Get("Permissions-Policy")

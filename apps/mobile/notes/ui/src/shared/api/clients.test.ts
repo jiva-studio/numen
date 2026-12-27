@@ -2,8 +2,8 @@
  * Where the phone connects to the core: the plugin that starts it, and the address each client
  * uses.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMobileClients, startCore } from './clients'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { createMobileClients, startCore, type MobileClients } from './clients'
 
 const PORT = 41234
 
@@ -55,6 +55,13 @@ describe('startCore and createMobileClients', () => {
       `http://127.0.0.1:${PORT}/numen.v1.FileService/ListFiles`,
     ])
     expect(authorized).toEqual(['Bearer t0ken', 'Bearer t0ken'])
+  })
+})
+
+describe('MobileClients', () => {
+  it('has the calls the core serves to the page and no other', () => {
+    expectTypeOf<MobileClients['notes']>().toHaveProperty('readNote')
+    expectTypeOf<MobileClients['notes']>().not.toHaveProperty('renameNote')
   })
 })
 

@@ -150,6 +150,7 @@ func list(rows []int64) string {
 }
 
 func TestForgettingAVaultEmptiesTheVirtualTablesOfIt(t *testing.T) {
+	t.Parallel()
 	// Nothing cascades into a virtual table. A row remaining in one of them answers a
 	// search with a passage of a vault the index does not contain, and the row it
 	// references is gone, so nothing else reports it either.
@@ -234,6 +235,7 @@ func TestForgettingAVaultEmptiesTheVirtualTablesOfIt(t *testing.T) {
 }
 
 func TestTheVaultThatIsCachedStillAnswers(t *testing.T) {
+	t.Parallel()
 	// Every search runs over one table holding every vault. What the forgotten
 	// vault was filed under is what the other vault's rows are read back by.
 	ctx := t.Context()
@@ -277,6 +279,7 @@ func TestTheVaultThatIsCachedStillAnswers(t *testing.T) {
 }
 
 func TestForgettingAVaultTheIndexDoesNotHold(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 
 	if err := db.Vaults().Repository().Unregister(t.Context(), "01NOTHING"); err != nil {

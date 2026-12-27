@@ -9,6 +9,7 @@ import (
 )
 
 func TestTheRelatedNotesOfANoteTellWhichWayAReferenceIsLinked(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Heat.md":    "---\ntitle: Heat\nlinks:\n  - to: \"[[Area]]\"\n    role: parent\n---\n\n# Heat\n\nSee [[Entropy]].\n",
 		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n",
@@ -51,6 +52,7 @@ func TestTheRelatedNotesOfANoteTellWhichWayAReferenceIsLinked(t *testing.T) {
 }
 
 func TestTwoNotesThatLinkEachOtherAreReferencesInBothDirections(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Focus.md": "---\ntitle: Focus\n---\n\n# Focus\n\nSee [[Alpha]].\n",
 		"Alpha.md": "---\ntitle: Alpha\n---\n\n# Alpha\n\nBack to [[Focus]].\n",

@@ -1,6 +1,6 @@
 ---
 name: nm-place-library
-description: Decides which library a piece of shared frontend or protocol code belongs to (`@numen/ui`, `@numen/workbench`, `@numen/core-client`, `@numen/protocol`, `@numen/result`, `@numen/plugin-manager`, `@numen/plugin-host`, `@numen/plugin-sdk`), or whether it stays in a window or a plugin, and states how a library and a component in it are shaped. Load it before adding or moving a component, composable, style token, wire type, service client, view-model or helper under `libs/**`, or when a window or plugin needs code that another window or plugin also needs. Trigger with "/nm-place-library", "where does this go", or "which library".
+description: Decides which library a piece of shared frontend or protocol code belongs to (`@numen/ui`, `@numen/workbench`, `@numen/mobile-ui`, `@numen/core-client`, `@numen/protocol`, `@numen/result`, `@numen/plugin-manager`, `@numen/plugin-host`, `@numen/plugin-sdk`), or whether it stays in a window or a plugin, and states how a library and a component in it are shaped. Load it before adding or moving a component, composable, style token, wire type, service client, view-model or helper under `libs/**`, or when a window or plugin needs code that another window or plugin also needs. Trigger with "/nm-place-library", "where does this go", or "which library".
 paths:
   - libs/ui/**
   - libs/core/client/**
@@ -15,7 +15,7 @@ paths:
 
 This skill answers one question: which library owns a piece of shared frontend or protocol code, and what shape does the code take there. Checks forbid the imports that cross a boundary; they cannot tell which side of the boundary a new piece of code belongs on. This skill does.
 
-The rules it rests on are in `AGENTS.md`, `.agents/rules/architecture.md` (sections 2, 4, 5, 10 and 11) and `.agents/rules/coding-style-frontend.md`. The user's recorded decisions are stated here as targets. The code in `main` is not the model: where it differs from a target, the target governs. [`examples.md`](examples.md) names code that follows the target and lists the places where `main` differs.
+The rules it rests on are in `AGENTS.md`, `.agents/rules/architecture.md` (sections 2, 4, 5, 10 and 11) and `.agents/rules/coding-style-frontend.md`. The user's recorded decisions are stated here as targets. Where code differs from a target, the target governs. [`examples.md`](examples.md) names code that follows the target.
 
 Files in this skill: [`libraries.md`](libraries.md) holds each library in detail, [`examples.md`](examples.md) holds worked examples, [`checks.md`](checks.md) lists what the checks enforce.
 
@@ -29,6 +29,8 @@ graph TD
     Window --> Manager["@numen/plugin-manager"]
     Window --> Host["@numen/plugin-host"]
     Shell --> UI
+    Window --> Mobile["@numen/mobile-ui"]
+    Mobile --> UI
     Manager --> UI
     Client --> Protocol["@numen/protocol"]
     Host --> SDK["@numen/plugin-sdk"]
@@ -45,6 +47,7 @@ An arrow is a permitted import; the package matrix (`packages` in `tools/checks/
 | --- | --- |
 | `@numen/ui` (`libs/ui/components`) | Pure components of general purpose, the design tokens, and the helpers beneath them (clock types, geometry, text, and the browser access in `shared/api`). No domain, no wire types, no application code. |
 | `@numen/workbench` (`libs/ui/workbench`) | The chrome every desktop window shares: the panes and tabs, the command palette, the notices, the window frame. Built from `@numen/ui` alone; it may hold domain words that every desktop window shares (the welcome page and its vault rows), and its frame takes platform queries and window controls from the application. The plugin loader adapts the desktop shell to those controls. |
+| `@numen/mobile-ui` (`libs/ui/mobile`) | The components of the phone applications: the floating bar, the rows, the sheets, the screen switch. Built from `@numen/ui` alone. |
 | `@numen/core-client` (`libs/core/client`) | The first-party client of the core: service clients, transport, enum codes, error words, the manifest reader, the catalog client. Private. |
 | `@numen/protocol` (`libs/shared/protocol`) | The `.proto` schema, and the Go and TypeScript generated from it. |
 | `@numen/result` (`libs/shared/result`) | `Result`, the error codes of a vault operation and the words of an error. Depends on nothing; the one copy every package takes. |
@@ -62,7 +65,8 @@ Ask in this order. The first question answered yes names the home.
 - Does it call the core, or read what the core returns (service client, enum code, error sentence, manifest, catalog)? It belongs to `@numen/core-client`.
 - Is it drawn, and could any application draw it without knowing a domain term or a wire type? It belongs to `@numen/ui`.
 - Is it window chrome that every desktop window draws the same way? It belongs to `@numen/workbench`.
-- Between the two UI libraries: what plugins need goes into `@numen/ui`; what only applications need goes into `@numen/workbench`, which no plugin imports.
+- Is it drawn by phone applications only? It belongs to `@numen/mobile-ui`.
+- Between `@numen/ui` and `@numen/workbench`: what plugins need goes into `@numen/ui`; what only applications need goes into `@numen/workbench`, which no plugin imports.
 - Is it the plugin list or the plugin page? It belongs to `@numen/plugin-manager`.
 - Does it load, start or host plugin frontends? It belongs to `@numen/plugin-host`.
 - Does a plugin author call it? It belongs to `@numen/plugin-sdk`, and only when plugins of more than one family import it. The shape of an operation of connections is a contract in `src/contracts/<name>`, never a message of `@numen/protocol`.

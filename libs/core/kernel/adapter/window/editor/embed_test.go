@@ -176,6 +176,7 @@ func getVectorProgress(t *testing.T, f *behind, model sourcefake.Embedder) (targ
 // TestANoteSavedGetsItsVectorsBack. A save cuts the note again, and its chunks
 // need their vectors from the moment they are written.
 func TestANoteSavedGetsItsVectorsBack(t *testing.T) {
+	t.Parallel()
 	watcher := newManualWatcher()
 	readers := newWalkCountingReaders()
 	model := &fakeEmbedder{dims: 64}
@@ -206,6 +207,7 @@ func TestANoteSavedGetsItsVectorsBack(t *testing.T) {
 // unfinished edit during typing, so saves arrive in quick succession and one
 // pass handles them all.
 func TestTheCooldownDoesNotFirePerSave(t *testing.T) {
+	t.Parallel()
 	const saves = 8
 
 	watcher := newManualWatcher()
@@ -246,6 +248,7 @@ func TestTheCooldownDoesNotFirePerSave(t *testing.T) {
 // be written to, and a save starts the pass that embeds the chunks the index
 // lists as missing.
 func TestASaveEmbedsWhereTheWatchNeverStarted(t *testing.T) {
+	t.Parallel()
 	// The first asking is turned down, so the note's chunks come out of the
 	// first reading still unembedded their vectors.
 	model := newFailingEmbedder(64, 1)
@@ -276,6 +279,7 @@ func TestASaveEmbedsWhereTheWatchNeverStarted(t *testing.T) {
 // TestANoteWrittenAfterTheScanFailedIsEmbedded. A vault that could not be read
 // can still be written to, and the notes written are embedded.
 func TestANoteSavedAfterTheScanFailedIsEmbedded(t *testing.T) {
+	t.Parallel()
 	watcher := newManualWatcher()
 	model := &fakeEmbedder{dims: 64}
 

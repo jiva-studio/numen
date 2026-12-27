@@ -92,6 +92,7 @@ func listPermissionDifferences(documented, valid []string) []string {
 }
 
 func TestThePermissionsTheGuideListsAreTheValidators(t *testing.T) {
+	t.Parallel()
 	guide, err := os.ReadFile(filepath.Join(docsRoot, "plugins", "README.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -116,6 +117,7 @@ func TestThePermissionsTheGuideListsAreTheValidators(t *testing.T) {
 }
 
 func TestPermissionRule_ReportsPermissionDifferences(t *testing.T) {
+	t.Parallel()
 	valid := []string{"vault:read", "link:open", "index:read"}
 	if got := listPermissionDifferences([]string{"vault:read", "link:open", "index:read"}, valid); len(got) != 0 {
 		t.Errorf("equal lists differ: %v", got)
@@ -187,6 +189,7 @@ func listDifferences(documented, valid []string, itemKind string) []string {
 }
 
 func TestTheCapabilitiesTheGuideListsAreTheValidators(t *testing.T) {
+	t.Parallel()
 	guide, err := os.ReadFile(filepath.Join(docsRoot, "plugins", "README.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -210,6 +213,7 @@ func TestTheCapabilitiesTheGuideListsAreTheValidators(t *testing.T) {
 }
 
 func TestTheActivationEventsTheGuideListsAreTheValidators(t *testing.T) {
+	t.Parallel()
 	guide, err := os.ReadFile(filepath.Join(docsRoot, "plugins", "README.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -235,6 +239,7 @@ func TestTheActivationEventsTheGuideListsAreTheValidators(t *testing.T) {
 }
 
 func TestShippedPluginsDeclareNoWildcardActivationEvent(t *testing.T) {
+	t.Parallel()
 	byID := map[string]manifest.Manifest{}
 	for _, one := range getPluginManifests(t) {
 		if slices.ContainsFunc(one.ActivationEvents, func(declared manifest.ActivationEvent) bool { return declared.Event == "*" }) {
@@ -265,6 +270,7 @@ func hasIssue(issues []error, rule error) bool {
 }
 
 func TestWhatTheCapabilityAndEventDocumentationRulesRefuse(t *testing.T) {
+	t.Parallel()
 	valid := []string{"document", "book"}
 	if got := listDifferences([]string{"document", "book"}, valid, "capability"); len(got) != 0 {
 		t.Errorf("equal lists differ: %v", got)
@@ -406,6 +412,7 @@ func listUnreadSettings(declaring manifest.Manifest, sources []string) []string 
 }
 
 func TestEverySettingAPluginDeclaresIsReadByThePlugin(t *testing.T) {
+	t.Parallel()
 	declared := 0
 	for _, one := range getPluginManifests(t) {
 		files := listBackendSources(t, filepath.Join(one.Dir, "backend"))
@@ -429,6 +436,7 @@ func TestEverySettingAPluginDeclaresIsReadByThePlugin(t *testing.T) {
 }
 
 func TestSettingRule_ReportsUnreadSettings(t *testing.T) {
+	t.Parallel()
 	scans := manifest.Manifest{Settings: []manifest.Setting{
 		{Key: "language"}, {Key: "dpi"},
 	}}
@@ -454,6 +462,7 @@ func TestSettingRule_ReportsUnreadSettings(t *testing.T) {
 
 // The capabilities a manifest may declare are those the adapters of the core resolve a plugin by.
 func TestTheCapabilitiesAManifestMayDeclareAreTheOnesTheHostResolves(t *testing.T) {
+	t.Parallel()
 	want := []string{
 		bridge.CapabilityFilesProvider, bridge.CapabilitySearchCollection, bridge.CapabilitySearchSource,
 		bridge.CapabilityStoreCleanup, bridge.CapabilityStoreOwner, bridge.CapabilityTools, bridge.CapabilityVaultProvider,
@@ -465,6 +474,7 @@ func TestTheCapabilitiesAManifestMayDeclareAreTheOnesTheHostResolves(t *testing.
 }
 
 func TestEveryPluginHasAReadme(t *testing.T) {
+	t.Parallel()
 	for _, one := range getPluginManifests(t) {
 		readme := filepath.Join(one.Dir, "README.md")
 		if _, err := os.Stat(readme); err != nil {
@@ -483,6 +493,7 @@ func listEntrypointIssues(folder, entrypoint string) []string {
 
 // The Makefile every plugin shares builds the backend into bin/<folder of the plugin>.
 func TestEveryBackendEntrypointIsTheBinaryTheMakefileBuilds(t *testing.T) {
+	t.Parallel()
 	checked := 0
 	for _, one := range getPluginManifests(t) {
 		if _, err := os.Stat(filepath.Join(one.Dir, "backend")); err != nil {
@@ -499,6 +510,7 @@ func TestEveryBackendEntrypointIsTheBinaryTheMakefileBuilds(t *testing.T) {
 }
 
 func TestEntrypointRule_ReportsEntrypointIssues(t *testing.T) {
+	t.Parallel()
 	for name, one := range map[string]struct {
 		folder     string
 		entrypoint string
@@ -577,6 +589,7 @@ func listPluginNamingIssues(folder, id string) []string {
 }
 
 func TestEveryPluginFollowsTheNamingRule(t *testing.T) {
+	t.Parallel()
 	for _, one := range getPluginManifests(t) {
 		folder := filepath.Base(one.Dir)
 		for _, issue := range listPluginNamingIssues(folder, one.ID) {
@@ -586,6 +599,7 @@ func TestEveryPluginFollowsTheNamingRule(t *testing.T) {
 }
 
 func TestPluginNamingRule_ReportsNamingIssues(t *testing.T) {
+	t.Parallel()
 	for name, one := range map[string]struct {
 		folder string
 		id     string

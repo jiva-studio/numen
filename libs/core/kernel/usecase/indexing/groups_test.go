@@ -11,6 +11,7 @@ import (
 // notes it wrote through the slice's backing array, so the GC can
 // reclaim them before the next group fills those slots.
 func TestFlushClearsTheBackingArray(t *testing.T) {
+	t.Parallel()
 	g := &grouper{write: func(context.Context, []domain.Note) error { return nil }}
 	note := domain.Note{
 		Title:       "kept",

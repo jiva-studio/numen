@@ -1,11 +1,9 @@
 package chunk_test
 
 import (
-	"context"
 	"database/sql"
 	"encoding/hex"
 	"math"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,8 +14,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
 	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -28,16 +26,6 @@ const (
 	recipe                 = "model"
 	century                = int64(1_000_000_000_000_000_000)
 )
-
-func newMigratedTemplate() *vaulttest.Template {
-	return vaulttest.NewTemplate(func(ctx context.Context, path string) error {
-		db, err := index.Open(ctx, path)
-		if err != nil {
-			return err
-		}
-		return db.Close()
-	})
-}
 
 func seedBits(seed byte) []byte {
 	b := make([]byte, 128)
@@ -70,12 +58,7 @@ func openIndex(t *testing.T) *index.DB {
 
 func openIndexAt(t *testing.T) (*index.DB, string) {
 	t.Helper()
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CACHE_HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", home)
-	path := filepath.Join(t.TempDir(), "index.db")
-	newMigratedTemplate().CopyTo(t, path)
+	path := indexfile.GetPath(t)
 	db, err := index.Open(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
@@ -218,6 +201,7 @@ func closed(t *testing.T) chunkQueries {
 }
 
 func TestAChunkIdentifierIsTheDecimalOfItsRow(t *testing.T) {
+	t.Parallel()
 	for _, row := range []int64{0, 7, 10, 19, 4611686018427387905, math.MaxInt64} {
 		id := chunk.FormatID(row)
 		if string(id) != strconv.FormatInt(row, 10) {
@@ -231,6 +215,7 @@ func TestAChunkIdentifierIsTheDecimalOfItsRow(t *testing.T) {
 }
 
 func TestAnIdentifierThatIsNotDecimalNamesNoChunk(t *testing.T) {
+	t.Parallel()
 	for _, id := range []domain.ChunkID{"", "seven", "1a", "0x10", "9223372036854775808", "1 2"} {
 		row, err := chunk.ParseRow(id)
 		if err == nil {
@@ -247,6 +232,7 @@ func TestAnIdentifierThatIsNotDecimalNamesNoChunk(t *testing.T) {
 }
 
 func TestFingerprintsAreTheFilesOfOneKindInOneVault(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	pos := time.Date(2024, 3, 1, 12, 0, 0, 123, time.UTC)
 	source{path: "n/one.md", kind: "note", size: 11, mtime: pos.UnixNano()}.save(t, db)
@@ -275,6 +261,7 @@ func TestFingerprintsAreTheFilesOfOneKindInOneVault(t *testing.T) {
 }
 
 func TestFingerprintsOfAVaultTheIndexHasNeverReceivedAreAnEmptyMap(t *testing.T) {
+	t.Parallel()
 	got, err := openIndex(t).Chunks().Files().GetFileStats(t.Context(), nobody, "note")
 	if err != nil {
 		t.Fatal(err)
@@ -285,6 +272,7 @@ func TestFingerprintsOfAVaultTheIndexHasNeverReceivedAreAnEmptyMap(t *testing.T)
 }
 
 func TestAFingerprintReadFromAClosedOrBrokenIndexFails(t *testing.T) {
+	t.Parallel()
 	if _, err := closed(t).GetFileStats(t.Context(), vaultA, "note"); err == nil {
 		t.Error("a closed index answered")
 	}
@@ -301,6 +289,7 @@ func TestAFingerprintReadFromAClosedOrBrokenIndexFails(t *testing.T) {
 }
 
 func TestWhatIsBelowAPathIsTheFileOrEverythingTheFolderContains(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	pos := time.Date(2022, 5, 6, 7, 8, 9, 10, time.UTC)
 	source{path: "physics/Entropy.md", kind: "note", size: 40, mtime: pos.UnixNano()}.save(t, db)
@@ -340,6 +329,7 @@ func TestWhatIsBelowAPathIsTheFileOrEverythingTheFolderContains(t *testing.T) {
 }
 
 func TestWhatIsBelowAPathFailsOnAClosedOrBrokenIndex(t *testing.T) {
+	t.Parallel()
 	if _, err := closed(t).GetSourcesUnder(t.Context(), vaultA, "p"); err == nil {
 		t.Error("a closed index answered")
 	}
@@ -375,6 +365,7 @@ func searchFixture(t *testing.T) *index.DB {
 }
 
 func TestASearchByWordsAnswersWithWhereEachHitExists(t *testing.T) {
+	t.Parallel()
 	db := searchFixture(t)
 
 	got, err := db.Chunks().Search().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "stripes", Kinds: []domain.SourceKind{domain.KindFile}, Limit: 10})
@@ -400,6 +391,7 @@ func TestASearchByWordsAnswersWithWhereEachHitExists(t *testing.T) {
 }
 
 func TestASearchByWordsStaysInItsVaultAndItsKinds(t *testing.T) {
+	t.Parallel()
 	db := searchFixture(t)
 	queries := queriesOf(db)
 
@@ -432,6 +424,7 @@ func TestASearchByWordsStaysInItsVaultAndItsKinds(t *testing.T) {
 }
 
 func TestFindLexical_HonorsLimit(t *testing.T) {
+	t.Parallel()
 	db := searchFixture(t)
 	queries := queriesOf(db)
 	for _, kinds := range [][]domain.SourceKind{nil, {domain.KindFile}} {
@@ -443,6 +436,7 @@ func TestFindLexical_HonorsLimit(t *testing.T) {
 }
 
 func TestASearchByWordsAnswersBestFirst(t *testing.T) {
+	t.Parallel()
 	db := searchFixture(t)
 	got, err := db.Chunks().Search().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "zebra", Kinds: nil, Limit: 10})
 	if err != nil {
@@ -454,6 +448,7 @@ func TestASearchByWordsAnswersBestFirst(t *testing.T) {
 }
 
 func TestAWordStillBeingTypedMatchesByItsPrefix(t *testing.T) {
+	t.Parallel()
 	db := searchFixture(t)
 	queries := queriesOf(db)
 
@@ -468,6 +463,7 @@ func TestAWordStillBeingTypedMatchesByItsPrefix(t *testing.T) {
 }
 
 func TestASearchByWordsHasNothingToSayWithoutWordsOrVault(t *testing.T) {
+	t.Parallel()
 	db := searchFixture(t)
 	queries := queriesOf(db)
 
@@ -484,6 +480,7 @@ func TestASearchByWordsHasNothingToSayWithoutWordsOrVault(t *testing.T) {
 }
 
 func TestASearchByWordsNeedsAPositiveLimit(t *testing.T) {
+	t.Parallel()
 	db := searchFixture(t)
 	for _, limit := range []int{0, -1} {
 		got, err := db.Chunks().Search().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "zebra", Kinds: nil, Limit: limit})
@@ -498,6 +495,7 @@ func TestASearchByWordsNeedsAPositiveLimit(t *testing.T) {
 }
 
 func TestASearchByWordsFailsOnAClosedOrBrokenIndex(t *testing.T) {
+	t.Parallel()
 	seed := func(db *index.DB) {
 		source{path: "lib/a.epub", kind: "file", large: "zebra", smalls: []string{"zebra"}}.save(t, db)
 	}
@@ -516,6 +514,7 @@ func TestASearchByWordsFailsOnAClosedOrBrokenIndex(t *testing.T) {
 }
 
 func TestASectionIsFoundByItsNameAndAnswersWithTheChunkItOpens(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{
 		path: "lib/guide.epub", kind: "file", producer: "ocr", hash: "h-guide", location: "chapter 9",
@@ -571,6 +570,7 @@ func TestASectionIsFoundByItsNameAndAnswersWithTheChunkItOpens(t *testing.T) {
 }
 
 func TestASearchByNameHasNothingToSayWithoutWordsOrVault(t *testing.T) {
+	t.Parallel()
 	queries := queriesOf(openIndex(t))
 	for _, input := range []string{"", "  "} {
 		got, err := queries.GetNamedSections(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: input, Kinds: nil, Limit: 10})
@@ -591,6 +591,7 @@ func TestASearchByNameHasNothingToSayWithoutWordsOrVault(t *testing.T) {
 }
 
 func TestASearchByNameFailsOnAClosedOrBrokenIndex(t *testing.T) {
+	t.Parallel()
 	seed := func(db *index.DB) {
 		source{path: "lib/a.epub", kind: "file", large: "t", opens: []string{"Name"}, smalls: []string{"t"}}.save(t, db)
 	}

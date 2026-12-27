@@ -62,7 +62,7 @@ func GetDeclarations(c Parts) settingsdomain.Declarations {
 
 func getRegistries(c Parts) settingsdomain.Registries {
 	themes := getThemeRegistry(c).GetNames()
-	return settingsadapter.AddDetectedRegistries(func(name string) ([]string, bool) {
+	detected := settingsadapter.AddDetectedRegistries(func(name string) ([]string, bool) {
 		if name == settingsdomain.RegistryConnections {
 			ids, err := CreateSettingsStore(c).ListConnectionIDs()
 			if err != nil {
@@ -73,6 +73,7 @@ func getRegistries(c Parts) settingsdomain.Registries {
 		}
 		return themes(name)
 	}, c.ConnectionTypes, c.Detection)
+	return settingsadapter.AddOtherTargetsRegistry(detected, func() []string { return c.Declarations.ListPluginsOfOtherTargets() })
 }
 
 func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {
@@ -212,6 +213,8 @@ type SettingDeclarer interface {
 	// GetPluginSettingDeclarations returns the settings the manifest of the plugin declares, and
 	// false for a plugin the host does not know.
 	GetPluginSettingDeclarations(pluginID string) ([]manifest.Setting, bool)
+	// ListPluginsOfOtherTargets returns the ids of the installed plugins that do not run in this application.
+	ListPluginsOfOtherTargets() []string
 }
 
 func GetWhenConfig(settingsDeps Parts, plugins pluginmanifest.PluginLister) pluginport.WhenConfig {

@@ -63,6 +63,7 @@ func loadTokenSettings(t *testing.T, cfg TestInstallation, plugins, path string)
 }
 
 func TestLoadStoresAGeneratedTokenInNumenJSONAndASecondLoadKeepsIt(t *testing.T) {
+	t.Parallel()
 	for name, body := range map[string]string{
 		"an empty file":        `{}`,
 		"a token stored empty": `{"` + tokenPlugin + `": {"token": ""}}`,
@@ -85,6 +86,7 @@ func TestLoadStoresAGeneratedTokenInNumenJSONAndASecondLoadKeepsIt(t *testing.T)
 }
 
 func TestNumenJSONKeepsATokenThePersonSet(t *testing.T) {
+	t.Parallel()
 	const chosen = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	plugins := writeTokenPlugin(t)
 	cfg, path := writeSettings(t, `{"`+tokenPlugin+`": {"token": "`+chosen+`"}}`)

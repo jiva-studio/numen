@@ -146,6 +146,28 @@ func TestApply_MovesTheLocalFileOverItsStat(t *testing.T) {
 	}
 }
 
+func TestApply_MovesAFileEditedHereToItsNewNameWithTheEdit(t *testing.T) {
+	moved := makeMovedFile(t, 7, "new.md")
+	w, rev, meta, record := moved.world, moved.rev, moved.meta, moved.record
+	edited := domain.FileStat{Path: "old.md", Size: 6, Hash: note.Hash([]byte("edited"))}
+	w.Files.Stats["old.md"] = edited
+
+	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); err != nil {
+		t.Fatal(err)
+	}
+	if moves := w.Transfers.Moves; len(moves) != 1 || moves[0].To != "new.md" || moves[0].Baseline == nil || *moves[0].Baseline != edited {
+		t.Errorf("moves = %+v, want old.md to new.md over the stat of the edit", moves)
+	}
+	if len(w.Files.Created) != 0 || len(w.Files.Written) != 0 || len(w.Conflicts.Inputs) != 0 || len(w.Transfers.Removals) != 0 {
+		t.Errorf("created = %v written = %v conflicts = %d removals = %+v, want the edit moved and nothing written over it",
+			w.Files.Created, w.Files.Written, len(w.Conflicts.Inputs), w.Transfers.Removals)
+	}
+	got, isKnown := w.Records.Get(record.FileID)
+	if !isKnown || got.Path != "new.md" || got.BaseHash != meta.Hash || !bytes.Equal(got.HeadRev, rev.ID) {
+		t.Errorf("record = %+v (known=%v), want new.md at the head with its content as the base, so the next push sends the edit", got, isKnown)
+	}
+}
+
 func TestApply_MovesAListedFileWithoutABaseline(t *testing.T) {
 	moved := makeMovedFile(t, 7, "dest.md")
 	w, rev, meta, record := moved.world, moved.rev, moved.meta, moved.record

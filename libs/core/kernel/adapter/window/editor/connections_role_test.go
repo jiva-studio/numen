@@ -10,6 +10,7 @@ import (
 )
 
 func TestAConnectionRoleFillsTheRecordsThatCarryNone(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Heat.md": windowHeat, "Entropy.md": windowEntropy})
 	waitForScan(t, f)
 
@@ -42,6 +43,7 @@ func TestAConnectionRoleFillsTheRecordsThatCarryNone(t *testing.T) {
 }
 
 func TestANoteWithoutATitleIsNumberedFromTheLowestFreeUntitledName(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Untitled note.md": windowHeat})
 	waitForScan(t, f)
 
@@ -56,6 +58,7 @@ func TestANoteWithoutATitleIsNumberedFromTheLowestFreeUntitledName(t *testing.T)
 }
 
 func TestANoteCreatedInARelationWritesTheMarkerItIsGiven(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Heat.md": windowHeat})
 	waitForScan(t, f)
 

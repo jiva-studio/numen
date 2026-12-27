@@ -31,5 +31,6 @@ func (c *Core) applySettingsFile(ctx context.Context, dir string, cfg container.
 		// gomutants:disable-next-line RETURN_ZERO reason="openAndServe stops on the error and never reads the configuration returned with it"
 		return cfg, err
 	}
+	container.LogSettingNotices(cfg, res, applied.Notices)
 	return cfg.WithAppliedSettings(plugins.execution, plugins.preferences, res, applied), nil
 }

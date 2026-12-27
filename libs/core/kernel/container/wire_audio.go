@@ -13,9 +13,5 @@ func GetPluginEndpoint(endpoints *PluginEndpoints) *hostendpoint.Services {
 
 // OpenAudioInput returns the input of the audio sessions a platform records outside the window protocol.
 func OpenAudioInput(endpoints *PluginEndpoints) *audioinput.Input {
-	sessions := endpoints.audio
-	return audioinput.NewInput(
-		audiousecase.NewOpenAudio(sessions), audiousecase.NewWriteAudio(sessions),
-		audiousecase.NewCloseAudio(sessions), audiousecase.NewCloseAllAudio(sessions),
-	)
+	return audioinput.NewInput(audiousecase.NewSessions(endpoints.audio, endpoints.audio))
 }

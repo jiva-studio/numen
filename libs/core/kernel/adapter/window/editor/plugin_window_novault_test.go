@@ -12,6 +12,7 @@ import (
 )
 
 func TestPluginWindowWithNoVaultReturnsErrNoWindow(t *testing.T) {
+	t.Parallel()
 	state := newTestWindow(run.NewTasks(), nil, nil)
 	window := newPluginWindow(state, nil, file.NewFocusFile(vaultreader.Readers{}, ViewOf(state.Notices)), 0)
 	ctx := t.Context()

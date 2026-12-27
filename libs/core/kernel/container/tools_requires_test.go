@@ -42,6 +42,7 @@ func getRequireCases() map[string]struct {
 }
 
 func TestCallerWithoutRequiredPermissionCannotListOrCallTool(t *testing.T) {
+	t.Parallel()
 	for permission, c := range getRequireCases() {
 		t.Run(permission, func(t *testing.T) {
 			served := &toolPlugin{tools: []*v1.PluginTool{newPluginTool("atlas_open", v1.ToolEffect_TOOL_EFFECT_READ_ONLY), c.tool}}
@@ -69,6 +70,7 @@ func TestCallerWithoutRequiredPermissionCannotListOrCallTool(t *testing.T) {
 }
 
 func TestACallerWithTheRequiredPermissionListsAndCallsTheTool(t *testing.T) {
+	t.Parallel()
 	for permission, c := range getRequireCases() {
 		t.Run(permission, func(t *testing.T) {
 			served := &toolPlugin{tools: []*v1.PluginTool{newPluginTool("atlas_open", v1.ToolEffect_TOOL_EFFECT_READ_ONLY), c.tool}}

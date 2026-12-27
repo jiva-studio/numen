@@ -14,6 +14,7 @@ import (
 )
 
 func TestListDocumentsFindsAComposedPathByADecomposedPrefixWithItsTitleAndVectorCount(t *testing.T) {
+	t.Parallel()
 	composed := norm.NFC.String("Шастры/йога.md")
 	queries := broken(t, func(db *index.DB) {
 		source{path: composed, kind: "note", large: "large text", smalls: []string{"first small", "second small"}}.save(t, db)
@@ -44,6 +45,7 @@ func TestListDocumentsFindsAComposedPathByADecomposedPrefixWithItsTitleAndVector
 }
 
 func TestListDocumentVectorsPagesByChunkIDWithinThePaths(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "a.md", kind: "note", large: "a", smalls: []string{"a one", "a two", "a three"}}.save(t, db)
 	source{path: "b.md", kind: "note", large: "b", smalls: []string{"b one"}}.save(t, db)
@@ -66,6 +68,7 @@ func TestListDocumentVectorsPagesByChunkIDWithinThePaths(t *testing.T) {
 }
 
 func TestFindWordsKeepsToThePathsBestFirst(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "a.md", kind: "note", large: "a", smalls: []string{"tide", "tide tide tide and the tide"}}.save(t, db)
 	source{path: "b.md", kind: "note", large: "b", smalls: []string{"tide tide"}}.save(t, db)
@@ -89,6 +92,7 @@ func TestFindWordsKeepsToThePathsBestFirst(t *testing.T) {
 }
 
 func TestGetWordScoresOmitsTheChunksThatDoNotMatch(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "a.md", kind: "note", large: "a", smalls: []string{"tide", "stone"}}.save(t, db)
 	search := db.Chunks().Search()
@@ -103,6 +107,7 @@ func TestGetWordScoresOmitsTheChunksThatDoNotMatch(t *testing.T) {
 }
 
 func TestListDocumentsWithinPathsReturnsOnlyTheSourcesAtThem(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "a.md", kind: "note", large: "a", smalls: []string{"a one"}}.save(t, db)
 	source{path: "a.md.md", kind: "note", large: "b", smalls: []string{"b one"}}.save(t, db)

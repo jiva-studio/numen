@@ -17,14 +17,16 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 )
 
 // The sizes are part of what a chunk is kept under, and the one thing that
 // assembles a cut carries them.
 func TestTheSplitAssembledCarriesTheSizes(t *testing.T) {
+	t.Parallel()
 	db, err := container.OpenIndex(container.Config{
-		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")},
+		Paths: container.Paths{IndexPath: indexfile.GetPath(t)},
 	}, container.NewResources(), t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -47,8 +49,9 @@ func TestTheSplitAssembledCarriesTheSizes(t *testing.T) {
 // vectors for are its small ones, and each is under the input limit of the
 // model that will embed it.
 func TestANoteIsSplitAtTheSettingsSizes(t *testing.T) {
+	t.Parallel()
 	db, err := container.OpenIndex(container.Config{
-		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")},
+		Paths: container.Paths{IndexPath: indexfile.GetPath(t)},
 	}, container.NewResources(), t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -96,8 +99,9 @@ func TestANoteIsSplitAtTheSettingsSizes(t *testing.T) {
 // The vector index is built for one width, and the width is the model's.
 // Whichever entry point makes a vault searchable settles it.
 func TestMakingAVaultSearchableFitsTheVectorIndex(t *testing.T) {
+	t.Parallel()
 	db, err := container.OpenIndex(container.Config{
-		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")},
+		Paths: container.Paths{IndexPath: indexfile.GetPath(t)},
 	}, container.NewResources(), t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -136,6 +140,7 @@ func (wide) Close() error { return nil }
 // chunking.Legibility. They decide what a chunk is kept under, and a second
 // assembly is a second answer for one settings file.
 func TestNothingElseAssemblesASplit(t *testing.T) {
+	t.Parallel()
 	root := ".."
 	isWithin := func(path, dir string) bool {
 		return strings.HasPrefix(filepath.ToSlash(path), filepath.ToSlash(filepath.Join(root, dir))+"/")

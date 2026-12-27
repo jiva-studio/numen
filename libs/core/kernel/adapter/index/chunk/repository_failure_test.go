@@ -36,6 +36,7 @@ func replaceWith(chunks ...chunk.Chunk) func(s *store) error {
 }
 
 func TestRepositoryWrite_ErrorNamesStatementAndWrapsCause(t *testing.T) {
+	t.Parallel()
 	unchanged := []chunk.Chunk{{
 		Start: 0, Length: 20, Text: "whole", Opens: []string{"Beginnings"}, Small: []chunk.Chunk{
 			{Start: 0, Length: 10, Text: "left"}, {Start: 10, Length: 10, Text: "right"},
@@ -137,6 +138,7 @@ func TestRepositoryWrite_ErrorNamesStatementAndWrapsCause(t *testing.T) {
 }
 
 func TestASourceThatCannotBeLookedUpIsAnErrorAndNotAMissingOne(t *testing.T) {
+	t.Parallel()
 	for name, run := range map[string]func(s *store) error{
 		"replace": func(s *store) error {
 			return s.db.Chunks().Repository().ReplaceChunks(s.t.Context(), repoVaultA, "book", "a.epub", nil)
@@ -156,6 +158,7 @@ func TestASourceThatCannotBeLookedUpIsAnErrorAndNotAMissingOne(t *testing.T) {
 }
 
 func TestReplaceChunks_SmallChunkInsertFailureFails(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	s.cut(repoVaultA, "book", "a.epub", nil)
 	s.exec(`CREATE TRIGGER refuse BEFORE INSERT ON chunks WHEN NEW.parent_id IS NOT NULL BEGIN SELECT RAISE(ABORT, 'boom'); END`)
@@ -168,6 +171,7 @@ func TestReplaceChunks_SmallChunkInsertFailureFails(t *testing.T) {
 }
 
 func TestReplaceChunks_RetainsLargeRowAndNestsNewSmallChunks(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	repo := s.db.Chunks().Repository()
 	s.cut(repoVaultA, "book", "a.epub", []chunk.Chunk{{

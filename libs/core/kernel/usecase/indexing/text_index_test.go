@@ -16,6 +16,7 @@ import (
 const bookPath = "library/book.epub"
 
 func TestABookIsSplitIntoChunksRecordedWithTheRecipeThatSplitThem(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		sizes chunking.Sizes
@@ -91,6 +92,7 @@ func TestABookIsSplitIntoChunksRecordedWithTheRecipeThatSplitThem(t *testing.T) 
 }
 
 func TestABookThatWillNotParseDoesNotStopTheOthers(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 
@@ -135,6 +137,7 @@ func TestABookThatWillNotParseDoesNotStopTheOthers(t *testing.T) {
 }
 
 func TestWhatHasNotChangedIsNotOpenedAgain(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 300)), 1)
@@ -176,6 +179,7 @@ func TestWhatHasNotChangedIsNotOpenedAgain(t *testing.T) {
 // tiling advancing. A recipe recording the configured number would record
 // sizes that were never used, and the source would be re-read on every run.
 func TestTheRecipeNamesTheSizesTheSplitCachedTo(t *testing.T) {
+	t.Parallel()
 	request := chunking.Sizes{Large: 100, LargeOverlap: 100, Small: 20, SmallOverlap: 20}
 	resolved := request.Resolve()
 
@@ -188,6 +192,7 @@ func TestTheRecipeNamesTheSizesTheSplitCachedTo(t *testing.T) {
 }
 
 func TestIndex_RecipeFollowsSizesAndDrivesStaleness(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	one := chunking.Sizes{Large: 100, LargeOverlap: 20, Small: 20, SmallOverlap: 5}
 	other := one
@@ -238,6 +243,7 @@ func TestIndex_RecipeFollowsSizesAndDrivesStaleness(t *testing.T) {
 }
 
 func TestExtractionStaysInsideItsVault(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index := indexfake.NewStore()
 
@@ -295,6 +301,7 @@ func TestExtractionStaysInsideItsVault(t *testing.T) {
 // index. The text of a passage is read from its file, so a passage naming a file
 // that is gone can answer nothing.
 func TestABookTheVaultNoLongerContainsIsTakenOut(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 
@@ -339,6 +346,7 @@ func TestABookTheVaultNoLongerContainsIsTakenOut(t *testing.T) {
 // and a tree synced by `rsync -tc` both produce this, and the chunks then
 // describe text the file does not contain. Rebuilding the index reads every file.
 func TestRebuildingTheIndexReadsEveryFile(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 
@@ -393,6 +401,7 @@ func timedParts() []domain.TextSegment {
 // A recording with no text version is a source identified by its name, with
 // nothing to split into chunks.
 func TestARecordingWithNoVersionIsASourceWithNoChunks(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 	shelf.Put(talkPath, domain.KindFile, []byte("ID3 and then the samples"), 1)
@@ -414,6 +423,7 @@ func TestARecordingWithNoVersionIsASourceWithNoChunks(t *testing.T) {
 }
 
 func TestIndexRecordsAFileWithNoTextSourceWithoutChunks(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 	shelf.Put("pictures/cover.sample", domain.KindFile, []byte("pixels"), 1)
@@ -446,6 +456,7 @@ func TestIndexRecordsAFileWithNoTextSourceWithoutChunks(t *testing.T) {
 }
 
 func TestFileTextAddedLaterIsChunked(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 	shelf.Put(talkPath, domain.KindFile, []byte("ID3 and then the samples"), 1)
@@ -471,6 +482,7 @@ func TestFileTextAddedLaterIsChunked(t *testing.T) {
 
 // The live version of a recording is its text.
 func TestARecordingIsSplitFromItsLiveVersion(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 	shelf.Put(talkPath, domain.KindFile, []byte("ID3 and then the samples"), 1)
@@ -496,6 +508,7 @@ func TestARecordingIsSplitFromItsLiveVersion(t *testing.T) {
 // A version that stops being the live one leaves its chunks pending: the next run
 // splits the file from the current live version, or stores no chunks for it.
 func TestSourceExtractedFromOutdatedVersionIsExtractedAgain(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 	shelf.Put(talkPath, domain.KindFile, []byte("ID3 and then the samples"), 1)
@@ -527,6 +540,7 @@ func TestSourceExtractedFromOutdatedVersionIsExtractedAgain(t *testing.T) {
 
 // ExtractOne is the cut the index makes when a file's versions change.
 func TestExtractOneUsesTheLiveVersion(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 	shelf.Put(talkPath, domain.KindFile, []byte("ID3 and then the samples"), 1)
@@ -550,6 +564,7 @@ func TestExtractOneUsesTheLiveVersion(t *testing.T) {
 // A provider that cannot respond is one failed source: it is reported to the
 // error handler and the run continues.
 func TestATextThatCannotBeReadIsReportedAndTheRunGoesOn(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 200)), 1)
@@ -568,6 +583,7 @@ func TestATextThatCannotBeReadIsReportedAndTheRunGoesOn(t *testing.T) {
 }
 
 func TestTheRecipeNamesTheVersionReaderAndTheSizes(t *testing.T) {
+	t.Parallel()
 	sizes := chunking.Sizes{}.Resolve()
 	if want := "text-version-1/large=200+40/small=50+10/limit=1000"; chunking.GetTextVersionRecipe(sizes) != want {
 		t.Errorf("a source is cut by %q, want %q", chunking.GetTextVersionRecipe(sizes), want)
@@ -580,6 +596,7 @@ const linkPath = "links/tidal mill.md"
 // again once the version is deleted, and a note no version was cut for is left
 // to the notes pass.
 func TestANoteWhoseVersionIsDeletedIsReadAsANoteAgain(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 	shelf.Put(linkPath, domain.KindNote, []byte("---\nurl: http://tidal-mills.test\n---\n"), 1)
@@ -612,6 +629,7 @@ func TestANoteWhoseVersionIsDeletedIsReadAsANoteAgain(t *testing.T) {
 }
 
 func TestExecuteIndexesNoteTextVersion(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 	shelf.Put(linkPath, domain.KindNote, []byte("---\nurl: http://tidal-mills.test\n---\n"), 1)
@@ -655,6 +673,7 @@ func TestExecuteIndexesNoteTextVersion(t *testing.T) {
 }
 
 func TestAnAbsentBookIsNotOpenedAndIsIndexedOnceItsBytesArrive(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 	raw := indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 300))
@@ -683,6 +702,7 @@ func TestAnAbsentBookIsNotOpenedAndIsIndexedOnceItsBytesArrive(t *testing.T) {
 }
 
 func TestABookThatBecomesAbsentKeepsItsChunksAndIsNotReadAgain(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
 	raw := indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 300))

@@ -9,6 +9,7 @@ import (
 )
 
 func TestSearchFloorsKeepOneFloorPerVaultAndRecipeAndReplaceIt(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	repo := openDB(t).Vaults().SearchFloors()
 
@@ -39,6 +40,7 @@ func TestSearchFloorsKeepOneFloorPerVaultAndRecipeAndReplaceIt(t *testing.T) {
 }
 
 func TestSearchFloorsAreStoredPerVaultAndPerRecipe(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	repo := openDB(t).Vaults().SearchFloors()
 	if err := repo.WriteFloor(ctx, getFirstVault(), testRecipe, 0.5); err != nil {
@@ -59,6 +61,7 @@ func TestSearchFloorsAreStoredPerVaultAndPerRecipe(t *testing.T) {
 }
 
 func TestSearchFloorsSurviveReopeningTheIndex(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	path := t.TempDir() + "/index.db"
 	one := openDBAt(t, path)
@@ -80,6 +83,7 @@ func TestSearchFloorsSurviveReopeningTheIndex(t *testing.T) {
 }
 
 func TestSearchSampleChunksAreSmallChunksWithAVectorOfTheRecipe(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 	book(t, db, getFirstVault(), "library/one.epub", 0x0f)
@@ -130,6 +134,7 @@ func TestSearchSampleChunksAreSmallChunksWithAVectorOfTheRecipe(t *testing.T) {
 }
 
 func TestGetBestSimilarityIsTheNearestChunkOfTheVault(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 	book(t, db, getFirstVault(), "library/one.epub", 0x00)

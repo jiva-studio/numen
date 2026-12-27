@@ -27,6 +27,7 @@ func getNotesWithOtherRecipe(t *testing.T, db *DB, vault domain.Vault, recipe st
 }
 
 func TestANoteIsRecordedWithTheChunkingRecipe(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	recipe := saveChunkedAt(t, db, getFirstVault(), 256, noteAt("notes/Hedge.md", "Hedge", wordsOf(80)))
 
@@ -39,6 +40,7 @@ func TestANoteIsRecordedWithTheChunkingRecipe(t *testing.T) {
 }
 
 func TestANoteSavedAgainAtAnotherSizeIsRecordedWithTheNewRecipe(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	note := noteAt("notes/Hedge.md", "Hedge", wordsOf(80))
 	first := saveChunkedAt(t, db, getFirstVault(), 256, note)
@@ -56,6 +58,7 @@ func TestANoteSavedAgainAtAnotherSizeIsRecordedWithTheNewRecipe(t *testing.T) {
 }
 
 func TestOnlyNotesWithAnotherChunkingRecipeAreReportedAndAFileTextKeepsItsOwn(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveChunkedAt(t, db, getFirstVault(), 256, noteAt("notes/Old.md", "Old", wordsOf(80)))
 	current := saveChunkedAt(t, db, getFirstVault(), 512, noteAt("notes/New.md", "New", wordsOf(80)))
@@ -74,6 +77,7 @@ func TestOnlyNotesWithAnotherChunkingRecipeAreReportedAndAFileTextKeepsItsOwn(t 
 }
 
 func TestANoteOfAnotherVaultIsNotReportedForItsChunkingRecipe(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	recipe := saveChunkedAt(t, db, getFirstVault(), 512, noteAt("notes/Hedge.md", "Hedge", wordsOf(80)))
 	saveChunkedAt(t, db, getSecond(), 256, noteAt("notes/Gate.md", "Gate", wordsOf(80)))
@@ -86,6 +90,7 @@ func TestANoteOfAnotherVaultIsNotReportedForItsChunkingRecipe(t *testing.T) {
 // A re-cut at another size saves the note again. The chunk whose text is still a chunk keeps its row
 // and its vector, and a chunk that is new has none.
 func TestAnotherChunkSizeKeepsTheRowAndVectorOfAChunkWhoseTextIsUnchanged(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	path := "notes/Hedge.md"
 	unchanged := domain.Chunk{Start: 0, Length: 12, Text: "gate and shed"}

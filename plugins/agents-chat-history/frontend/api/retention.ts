@@ -5,5 +5,5 @@ export type RetentionClient = ReturnType<typeof chathistory.createRetentionClien
 
 /** Creates the client of the retention setting, one for all vaults on this device. */
 export function createRetentionApi(): RetentionClient {
-  return chathistory.createRetentionClient(createApi('md.numen.agents.chat.history'))
+  return chathistory.createRetentionClient(createApi(chathistory.PLUGIN_ID))
 }

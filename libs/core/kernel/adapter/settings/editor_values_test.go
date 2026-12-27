@@ -26,6 +26,7 @@ func getEditorOf(t *testing.T, content string) map[string]any {
 }
 
 func TestTheEditorSettingsOfTheFileAreInForce(t *testing.T) {
+	t.Parallel()
 	file := readFileWith(t, `{"app":{"editor":{"fontSize":19,"fontFamily":"JetBrains Mono","highlightActiveLine":true,"lineHeight":2,"lineNumbers":true,"softWrap":false}}}`)
 	want := map[string]any{
 		"fontSize": 19.0, "fontFamily": "JetBrains Mono", "highlightActiveLine": true, "lineHeight": 2.0, "lineNumbers": true, "softWrap": false,
@@ -38,6 +39,7 @@ func TestTheEditorSettingsOfTheFileAreInForce(t *testing.T) {
 }
 
 func TestTheAnswerToSavingAnEditorSettingCarriesItsNewValue(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{"v":1,"app":{"appearance":{"mode":"dark"}}}`)
 	content, _, err := newStoreAt(path).WriteJSON([]domainsettings.Setting{
 		{Path: []string{"app", "editor", "fontSize"}, JSON: "19"},
@@ -51,6 +53,7 @@ func TestTheAnswerToSavingAnEditorSettingCarriesItsNewValue(t *testing.T) {
 }
 
 func TestAReadAfterSavingAnEditorSettingReturnsItsNewValue(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{"v":1,"app":{"appearance":{"mode":"dark"}}}`)
 	store := newStoreAt(path)
 	if _, _, err := store.WriteJSON([]domainsettings.Setting{
@@ -69,6 +72,7 @@ func TestAReadAfterSavingAnEditorSettingReturnsItsNewValue(t *testing.T) {
 }
 
 func TestTheEditorSettingsOfTheFileAreNotLostByASavedEdit(t *testing.T) {
+	t.Parallel()
 	body := `{"v":1,"app":{"editor":{"fontSize":19},"appearance":{"mode":"dark"}}}`
 	path := write(t, body)
 	content, _, err := newStoreAt(path).WriteJSON([]domainsettings.Setting{

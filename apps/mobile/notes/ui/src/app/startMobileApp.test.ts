@@ -12,6 +12,7 @@ import { startPhonePlugins } from './plugins/startPhonePlugins'
 import { PHONE_VAULT_ID, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
 
 const native = vi.hoisted(() => ({
+  setDarkMode: async () => undefined,
   start: vi.fn(async () => ({
     port: 45123,
     dir: '/data',

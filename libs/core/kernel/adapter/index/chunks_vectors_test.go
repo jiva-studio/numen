@@ -14,6 +14,7 @@ import (
 // TestAChunkThatWentIsSavedNoVectorAndStopsNothing checks that a save re-splitting
 // a note while a pass is embedding chunks that were pending does not stop the pass.
 func TestAChunkThatWentIsSavedNoVectorAndStopsNothing(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 
@@ -68,6 +69,7 @@ func TestAChunkThatWentIsSavedNoVectorAndStopsNothing(t *testing.T) {
 }
 
 func TestAChunkTooFarFromTheQueryIsNoAnswer(t *testing.T) {
+	t.Parallel()
 	// A nearest-neighbor query returns k rows regardless of distance. A chunk
 	// farther than the floor is not a match.
 	ctx := t.Context()
@@ -94,6 +96,7 @@ func TestAChunkTooFarFromTheQueryIsNoAnswer(t *testing.T) {
 }
 
 func TestTheFullPrecisionVectorsDecideTheOrder(t *testing.T) {
+	t.Parallel()
 	// The two representations of a chunk are written separately here, so the bits
 	// and the full-precision vectors disagree. The coarse pass keeps several
 	// times the requested count, and the result is the chunk that the full
@@ -140,6 +143,7 @@ func TestTheFullPrecisionVectorsDecideTheOrder(t *testing.T) {
 // keyed by the text they were made from, so a vault whose rows are all deleted
 // and recreated does not recompute them.
 func TestAVectorIsCachedByTheTextItWasMadeFrom(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 	cutInto(t, db, getFirstVault(), "library/kept.epub", "the passage that was paid for")
@@ -199,6 +203,7 @@ func TestAVectorIsCachedByTheTextItWasMadeFrom(t *testing.T) {
 // reads both is comparing directions two models chose for themselves. The
 // similarity means nothing and the floor lets it through.
 func TestAVectorOfAnotherModelIsNoAnswer(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 	cutInto(t, db, getFirstVault(), "library/first.epub", "a passage two models read")
@@ -248,6 +253,7 @@ func TestAVectorOfAnotherModelIsNoAnswer(t *testing.T) {
 // files, and recomputing the vector is costly.
 // files were deleted, and recomputing the vector is costly.
 func TestTextThatWentConsumesItsVectorAndASourceThatWentDoesNot(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 	cutInto(t, db, getFirstVault(), "library/edited.epub", "a passage that will be rewritten")
@@ -278,6 +284,7 @@ func TestTextThatWentConsumesItsVectorAndASourceThatWentDoesNot(t *testing.T) {
 // Two sources can contain the same passage, and a vector is created once per
 // text. A source that stops containing it does not affect the others.
 func TestAVectorStaysWhileAnyChunkStillContainsItsText(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 	shared := "the same passage, standing in two books"

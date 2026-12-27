@@ -66,6 +66,7 @@ func newSearchRows(store *settings.Store, writes *[]settingsdomain.Setting) *use
 }
 
 func TestTheRerankingRowsOfTheShellAreReadAndARowOfAMissingConnectionIsDropped(t *testing.T) {
+	t.Parallel()
 	cfg, store := openSearch(t, `{"reranking":[{"connection":"c1f0a9e20","model":"mongodb/rerank-3"},{"connection":"c00000000","model":"x"}]}`)
 
 	if !hasNotice(cfg.Header.Notices, "search.reranking", "row 2") {
@@ -87,6 +88,7 @@ func TestTheRerankingRowsOfTheShellAreReadAndARowOfAMissingConnectionIsDropped(t
 }
 
 func TestTheShellIsAUseOfItsRerankingConnectionAndDeletingTheConnectionRemovesItsRow(t *testing.T) {
+	t.Parallel()
 	_, store := openSearch(t, `{"reranking":[{"connection":"c1f0a9e20","model":"mongodb/rerank-3"}]}`)
 	var writes []settingsdomain.Setting
 	rows := newSearchRows(store, &writes)
@@ -115,6 +117,7 @@ func TestTheShellIsAUseOfItsRerankingConnectionAndDeletingTheConnectionRemovesIt
 }
 
 func TestAWindowOutOfItsBoundsIsRefusedAndTheDefaultApplies(t *testing.T) {
+	t.Parallel()
 	for _, window := range []string{"0", "501"} {
 		cfg, _ := openSearch(t, `{"rerankWindow":`+window+`,"defaultLimit":30}`)
 		limits, stages := cfg.Search.GetLimits()
@@ -131,6 +134,7 @@ func TestAWindowOutOfItsBoundsIsRefusedAndTheDefaultApplies(t *testing.T) {
 }
 
 func TestTheShellRerankingUsesTheDetectedRerankersWhileItIsNotSet(t *testing.T) {
+	t.Parallel()
 	for _, search := range []string{`{}`, `{"reranking":null}`} {
 		_, store := openSearch(t, search)
 		var writes []settingsdomain.Setting
@@ -144,6 +148,7 @@ func TestTheShellRerankingUsesTheDetectedRerankersWhileItIsNotSet(t *testing.T) 
 }
 
 func TestTheShellRerankingEmptiedByThePersonStaysEmpty(t *testing.T) {
+	t.Parallel()
 	_, store := openSearch(t, `{"reranking":[{"connection":"c1f0a9e20"}]}`)
 
 	content, _, err := store.WriteJSON([]settingsdomain.Setting{{Path: []string{"app", "search", "reranking"}, JSON: "[]"}})

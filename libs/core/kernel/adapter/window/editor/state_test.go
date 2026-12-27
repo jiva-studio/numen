@@ -11,6 +11,7 @@ import (
 )
 
 func TestSuccessfulMeaningSearchRemovesTheWordsOnlyTask(t *testing.T) {
+	t.Parallel()
 	tasks := run.NewTasks()
 	state := SearchTasks{Tasks: &windowlifecycle.Window{Tasks: tasks}}
 

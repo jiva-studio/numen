@@ -1,6 +1,6 @@
 // Package indexfile hands a test an index with the migrations already run.
 //
-// Each index is built by opening one, so a migration added later is in it with
+// The index is built by opening one, so a migration added later is in it with
 // nothing else to do.
 package indexfile
 
@@ -21,6 +21,10 @@ func newMigratedTemplate() *vaulttest.Template {
 		return db.Close()
 	})
 }
+
+// RunTests runs the migrations once for the test process, runs its tests and returns their exit
+// code. A package whose tests call GetPath calls it from TestMain.
+func RunTests(m *testing.M) int { return newMigratedTemplate().RunTests(m) }
 
 // GetPath is a migrated index of the test's own, at a path nothing else uses.
 func GetPath(tb testing.TB) string {

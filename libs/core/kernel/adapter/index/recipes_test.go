@@ -12,6 +12,7 @@ import (
 // finds them. The cost is a store carrying both, and this is the only operation
 // that removes the old ones.
 func TestForgettingTheVectorsOfEveryOtherRecipe(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	ctx := t.Context()
 
@@ -95,6 +96,7 @@ func TestForgettingTheVectorsOfEveryOtherRecipe(t *testing.T) {
 
 // A deletion or a compaction that fails is reported.
 func TestForgettingAndCompactingReportTheirFailure(t *testing.T) {
+	t.Parallel()
 	for _, step := range []struct {
 		name   string
 		breaks string

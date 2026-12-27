@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -24,7 +25,7 @@ func makeScannedVault(t *testing.T) (container.TestInstallation, domain.Vault) {
 	}
 	vault := domain.Vault{ID: "01ENTROPY", Name: "physics", Path: dir}
 	cfg := container.NewTestInstallation(container.Config{
-		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")},
+		Paths: container.Paths{IndexPath: indexfile.GetPath(t)},
 	}, nil)
 
 	db, err := container.OpenIndex(cfg.Config, cfg.Resources, t.Context())
@@ -65,6 +66,7 @@ func read(t *testing.T, cfg container.TestInstallation) *container.Index {
 
 // An installation with no model searches by words, and that is a whole answer.
 func TestSearchOver_WithoutModelUsesWords(t *testing.T) {
+	t.Parallel()
 	cfg, vault := makeScannedVault(t)
 
 	found, err := cfg.NewSearchOver(read(t, cfg).Chunks().Search(), nil, nil).
@@ -85,6 +87,7 @@ func TestSearchOver_WithoutModelUsesWords(t *testing.T) {
 
 // A reopened index still lists the vault's sources.
 func TestReopenedIndex_KeepsSources(t *testing.T) {
+	t.Parallel()
 	cfg, vault := makeScannedVault(t)
 
 	target, err := read(t, cfg).Chunks().Sources().GetSourcesUnder(t.Context(), vault.ID, "Entropy.md")
@@ -101,6 +104,7 @@ func TestReopenedIndex_KeepsSources(t *testing.T) {
 
 // A machine where nothing has scanned reads as a vault holding nothing.
 func TestAnIndexThatWasNeverBuiltAnswersEmpty(t *testing.T) {
+	t.Parallel()
 	pos := filepath.Join(t.TempDir(), "index.db")
 	cfg := container.NewTestInstallation(container.Config{Paths: container.Paths{IndexPath: pos}}, nil)
 	vault := domain.Vault{ID: "01ENTROPY", Name: "physics", Path: t.TempDir()}

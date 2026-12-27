@@ -44,6 +44,7 @@ func openList(t *testing.T, body string) settings.File {
 }
 
 func TestAListOfStringsSavedToAListSettingIsReadBackAsTheSameList(t *testing.T) {
+	t.Parallel()
 	written := []any{"templates", "archive/old"}
 	if err := checkList(written); err != nil {
 		t.Fatalf("the list was refused: %v", err)
@@ -69,6 +70,7 @@ func TestAListOfStringsSavedToAListSettingIsReadBackAsTheSameList(t *testing.T) 
 }
 
 func TestAnEmptyListIsSavedToAListSetting(t *testing.T) {
+	t.Parallel()
 	if err := checkList([]any{}); err != nil {
 		t.Fatalf("the empty list was refused: %v", err)
 	}
@@ -82,6 +84,7 @@ func TestAnEmptyListIsSavedToAListSetting(t *testing.T) {
 }
 
 func TestAStringForAListSettingIsRefusedAsTheWrongType(t *testing.T) {
+	t.Parallel()
 	err := checkList("templates,archive")
 
 	if !errors.Is(err, settingsdomain.ErrWrongType) {
@@ -90,6 +93,7 @@ func TestAStringForAListSettingIsRefusedAsTheWrongType(t *testing.T) {
 }
 
 func TestAListWithANumberForAListSettingIsRefusedAsTheWrongType(t *testing.T) {
+	t.Parallel()
 	err := checkList([]any{"templates", 1.0})
 
 	if !errors.Is(err, settingsdomain.ErrWrongType) {
@@ -98,6 +102,7 @@ func TestAListWithANumberForAListSettingIsRefusedAsTheWrongType(t *testing.T) {
 }
 
 func TestAListWithAnEmptyStringForAListSettingIsRefused(t *testing.T) {
+	t.Parallel()
 	for _, item := range []string{"", "  "} {
 		err := checkList([]any{"templates", item})
 
@@ -108,6 +113,7 @@ func TestAListWithAnEmptyStringForAListSettingIsRefused(t *testing.T) {
 }
 
 func TestAListWithOneValueTwiceForAListSettingIsRefused(t *testing.T) {
+	t.Parallel()
 	err := checkList([]any{"templates", "archive", "templates"})
 
 	if !errors.Is(err, settingsdomain.ErrInvalidListItem) {
@@ -116,6 +122,7 @@ func TestAListWithOneValueTwiceForAListSettingIsRefused(t *testing.T) {
 }
 
 func TestAListSettingStoredAsAStringInTheFileIsReadAndIgnoredWithANotice(t *testing.T) {
+	t.Parallel()
 	cfg := openList(t, `{"`+listPluginID+`":{"ignoredFolders":"templates","label":"tasks"}}`)
 
 	if got, found := settings.NewValues(&cfg).GetValue(listPluginID, "ignoredFolders"); found {

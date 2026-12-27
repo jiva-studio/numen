@@ -12,6 +12,7 @@ import (
 )
 
 func TestFeedMigrationBackfillsLiveNotesAndResetsBeforeOldRemovals(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openRawDB(t, filepath.Join(t.TempDir(), "index.db"))
 	defer testsupport.Close(t, db)

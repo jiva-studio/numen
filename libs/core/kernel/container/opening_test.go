@@ -30,6 +30,7 @@ func getNote() map[string]string {
 // newest copy of it lands last. A walk writes in groups from what it read, and
 // its copy of a note lands whenever the group does.
 func TestANoteSavedBelowTheWalkIsReadAgain(t *testing.T) {
+	t.Parallel()
 	cfg, db, v := openVault(t, getNote())
 	opening := container.VaultOpener(cfg, db)
 	open := opening.Begin(t.Context(), v, nil, nil)
@@ -54,6 +55,7 @@ func TestANoteSavedBelowTheWalkIsReadAgain(t *testing.T) {
 // vault whose first walk failed is walked again on the opening it already has,
 // and a note written under that walk is read again after it.
 func TestASecondWalkContainsWhatIsSavedBelowIt(t *testing.T) {
+	t.Parallel()
 	cfg, db, v := openVault(t, getNote())
 
 	target := makeGatedReaders()
@@ -97,6 +99,7 @@ func TestASecondWalkContainsWhatIsSavedBelowIt(t *testing.T) {
 
 // A vault that cannot be watched is still opened, and the error is reported.
 func TestAVaultThatCannotBeWatchedIsOpenedAndReturnsSo(t *testing.T) {
+	t.Parallel()
 	cfg, db, v := openVault(t, getNote())
 	open := cfg.VaultOpenerWith(db, container.VaultReaders(cfg), refusing{}).Begin(t.Context(), v, nil, nil)
 
@@ -116,6 +119,7 @@ func TestAVaultThatCannotBeWatchedIsOpenedAndReturnsSo(t *testing.T) {
 // after the first walk ends. The note on disk is what the index contains
 // afterwards, however old the copy held by the first walk.
 func TestARescanDoesNotRunAdjacentTheFirstWalk(t *testing.T) {
+	t.Parallel()
 	cfg, db, v := openVault(t, getNote())
 
 	watcher := makeWatcher()

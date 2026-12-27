@@ -15,44 +15,50 @@ import (
 // getPluginDependencyRefusal defines the whole rule, so it is tested directly.
 func TestPluginDependencyRule_RejectsForeignDependencies(t *testing.T) {
 	self := load.PluginsPrefix + "sample"
-	for _, one := range []struct {
-		dep       string
-		isRefused bool
-	}{
-		{load.PluginsPrefix + "other", true},
-		{load.PluginsPrefix + "other/backend/service", true},
-		{load.Module + "port", true},
-		{load.Module + "domain/plugin", true},
-		{strings.TrimSuffix(load.Module, "/"), true},
-		{load.NumenRoot + "apps/desktop/notes/app", true},
-		{self, false},
-		{self + "/backend/service", false},
-		{load.SdkModule, false},
-		{load.SdkModule + "/vault", false},
-		{load.SdkModule + "/server", false},
-		{load.Wire, true},
-		{load.Wire + "/gen/numen/v1/numenv1connect", true},
-		{"connectrpc.com/connect", true},
-		{"google.golang.org/protobuf/proto", true},
-		{"google.golang.org/protobufx", false},
-		{load.NotesModule, true},
-		{load.NotesModule + "/domain", true},
-		{load.NotesModule + "/edit", true},
-		{load.NumenRoot + "libs/ui/workbench", true},
-		{load.NumenRoot + "tools/lint-layers", true},
-		{load.NumenRoot + "libs/shared/atomicfile", false},
-		{load.NumenRoot + "libs/shared/onnx", false},
-		{load.NumenRoot + "libs/shared/tokenizer", false},
-		{load.NumenRoot + "libs/shared/tokenizer/x", false},
-		{load.NumenRoot + "libs/sharedx", true},
-		{load.NumenRoot + "libs/sharedx/onnx", true},
-		{load.NumenRoot + "libs/plugin/catalog", true},
-		{load.NumenRoot + "libs/shared/protocol/gen/numen/v1", true},
-		{"golang.org/x/net/html", false},
-		{"github.com/jiva-studio/other", false},
+	const (
+		otherPlugin  = "no other plugin"
+		core         = "no package of the core"
+		wire         = "no wire type"
+		rpc          = "RPC library"
+		notes        = "no package of the notes library"
+		otherLibrary = "only the plugin SDK"
+	)
+	for _, one := range []struct{ dep, refusal string }{
+		{load.PluginsPrefix + "other", otherPlugin},
+		{load.PluginsPrefix + "other/backend/service", otherPlugin},
+		{load.Module + "port", core},
+		{load.Module + "domain/plugin", core},
+		{strings.TrimSuffix(load.Module, "/"), core},
+		{load.NumenRoot + "apps/desktop/notes/app", otherLibrary},
+		{self, ""},
+		{self + "/backend/service", ""},
+		{load.SdkModule, ""},
+		{load.SdkModule + "/vault", ""},
+		{load.SdkModule + "/server", ""},
+		{load.Wire, wire},
+		{load.Wire + "/gen/numen/v1/numenv1connect", wire},
+		{"connectrpc.com/connect", rpc},
+		{"google.golang.org/protobuf/proto", rpc},
+		{"google.golang.org/protobufx", ""},
+		{load.NotesModule, notes},
+		{load.NotesModule + "/domain", notes},
+		{load.NotesModule + "/edit", notes},
+		{load.NumenRoot + "libs/ui/workbench", otherLibrary},
+		{load.NumenRoot + "tools/lint-layers", otherLibrary},
+		{load.NumenRoot + "libs/shared/atomicfile", ""},
+		{load.NumenRoot + "libs/shared/onnx", ""},
+		{load.NumenRoot + "libs/shared/tokenizer", ""},
+		{load.NumenRoot + "libs/shared/tokenizer/x", ""},
+		{load.NumenRoot + "libs/sharedx", otherLibrary},
+		{load.NumenRoot + "libs/sharedx/onnx", otherLibrary},
+		{load.NumenRoot + "libs/plugin/catalog", otherLibrary},
+		{load.NumenRoot + "libs/shared/protocol/gen/numen/v1", wire},
+		{"golang.org/x/net/html", ""},
+		{"github.com/jiva-studio/other", ""},
 	} {
-		if got := load.GetPluginDependencyRefusal(self, one.dep) != ""; got != one.isRefused {
-			t.Errorf("%s names %s: failure is %v, want %v", self, one.dep, got, one.isRefused)
+		got := load.GetPluginDependencyRefusal(self, one.dep)
+		if (got == "") != (one.refusal == "") || !strings.Contains(got, one.refusal) {
+			t.Errorf("%s names %s: the refusal is %q, want %q", self, one.dep, got, one.refusal)
 		}
 	}
 }
@@ -216,19 +222,14 @@ func TestNoHostOrContainerSourceAssertsToAnAnonymousInterface(t *testing.T) {
 	})
 }
 
-// getManifestIssues defines the whole rule, so it is tested directly.
-func TestManifestValidator_RejectsInvalidManifests(t *testing.T) {
-	valid := `{"id":"org.example.sample","name":"Sample","version":"1.0.0"}`
-	if issues := getManifestIssues([]byte(valid)); len(issues) != 0 {
+// The rules of a manifest are tested in manifestjson; a broken rule and a text that is no manifest both reach the check.
+func TestManifestValidator_ReportsWhatTheManifestReaderRefuses(t *testing.T) {
+	if issues := getManifestIssues([]byte(`{"id":"org.example.sample","name":"Sample","version":"1.0.0"}`)); len(issues) != 0 {
 		t.Fatalf("a valid manifest has issues %v", issues)
 	}
-	for name, data := range map[string]string{
-		"a single-segment id":         `{"id":"sample","name":"Sample","version":"1.0.0"}`,
-		"a bad version":               `{"id":"org.example.sample","name":"Sample","version":"1.0"}`,
-		"a document that is not JSON": `{`,
-	} {
-		if len(getManifestIssues([]byte(data))) == 0 {
-			t.Errorf("%s is not rejected", name)
+	for data, want := range map[string]int{`{"id":"sample","name":"Sample","version":"1.0"}`: 2, `{`: 1} {
+		if issues := getManifestIssues([]byte(data)); len(issues) != want {
+			t.Errorf("%s: issues %v, want %d", data, issues, want)
 		}
 	}
 }
