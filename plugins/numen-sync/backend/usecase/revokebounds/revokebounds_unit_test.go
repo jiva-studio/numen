@@ -100,7 +100,6 @@ func (a *stubAccount) appendCatalog(author identity.DeviceKey) {
 	a.catalog = append(a.catalog, entry)
 }
 
-// createShare adds a share whose log the author starts and returns its root id.
 func (a *stubAccount) createShare(author identity.DeviceKey) []byte {
 	root := bytes.Repeat([]byte{byte(len(a.shares)&0x7f) + 1}, 16)
 	a.shares = append(a.shares, share.Summary{ShareRootID: root})

@@ -71,7 +71,7 @@ func TestDropDownload_EvictsTheFileOnlyWithTheContentTheServerHas(t *testing.T) 
 	}
 }
 
-func TestDropDownload_ReturnsTheRefusalOfTheHostForAFileWithChanges(t *testing.T) {
+func TestDropDownload_ReturnsErrChangedForAFileTheHostDoesNotEvict(t *testing.T) {
 	v := newSyncedVault()
 	v.evictErr = host.ErrChanged
 

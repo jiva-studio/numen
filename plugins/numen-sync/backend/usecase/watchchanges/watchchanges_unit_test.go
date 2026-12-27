@@ -84,7 +84,6 @@ func (c *stubClock) getWaits() []time.Duration {
 	return slices.Clone(c.waits)
 }
 
-// awaitWaitOf returns the next wait of the duration and leaves the waits before it, such as those for a silent stream, blocked.
 func (c *stubClock) awaitWaitOf(t *testing.T, want time.Duration) waitRequest {
 	t.Helper()
 	limit := time.After(5 * time.Second)
