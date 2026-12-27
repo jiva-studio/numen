@@ -15,6 +15,8 @@ import (
 // vaultCatalog reads the vaults of the catalog of the account and appends entries with their keys.
 type vaultCatalog struct{ deps Deps }
 
+func (d Deps) newCatalog() vaultCatalog { return vaultCatalog{deps: d} }
+
 // storedVault is a vault of the catalog as its last entry describes it, with the entries it was read from.
 type storedVault struct {
 	id      []byte
