@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { undo } from '@codemirror/commands'
 import { asFailure, isUnsavedBuffersError, type FileFailure } from '@numen/plugin-sdk'
-import { createDisk, holdNextRead, type Disk } from '../../testing/disk'
+import { createDisk, holdNextRead, holdNextWrite, type Disk } from '../../testing/disk'
 import { createTextView, type TextView } from './createTextView'
 import { useTextFile } from './useTextFile'
 
@@ -122,14 +122,7 @@ describe('a text file that is written', () => {
 
   it('is checked against the vault when the write is done, not while it goes on', async () => {
     const disk = createDisk({ [PATH]: 'a' })
-    const write = disk.files.writeText.getMockImplementation()!
-    let finish!: () => void
-    disk.files.writeText.mockImplementationOnce(
-      (path, text, baseline) =>
-        new Promise((resolve) => {
-          finish = () => resolve(write(path, text, baseline))
-        }),
-    )
+    const finishWrite = holdNextWrite(disk)
     const { file, shown } = await open(disk)
     typeAtEnd(shown, 'b')
     await vi.waitFor(() => expect(disk.files.writeText).toHaveBeenCalledTimes(1))
@@ -137,7 +130,7 @@ describe('a text file that is written', () => {
     const checking = file.checkDisk()
     await flushPromises()
     expect(disk.files.readText).toHaveBeenCalledTimes(1)
-    finish()
+    finishWrite()
     await checking
 
     await vi.waitFor(() => expect(disk.files.readText).toHaveBeenCalledTimes(2))
@@ -146,19 +139,12 @@ describe('a text file that is written', () => {
 
   it('checks the vault once for each change that arrived while a write went on', async () => {
     const disk = createDisk({ [PATH]: 'a' })
-    const write = disk.files.writeText.getMockImplementation()!
-    let finish!: () => void
-    disk.files.writeText.mockImplementationOnce(
-      (path, text, baseline) =>
-        new Promise((resolve) => {
-          finish = () => resolve(write(path, text, baseline))
-        }),
-    )
+    const finishWrite = holdNextWrite(disk)
     const { file, shown } = await open(disk)
     typeAtEnd(shown, 'b')
     await vi.waitFor(() => expect(disk.files.writeText).toHaveBeenCalledTimes(1))
     await file.checkDisk()
-    finish()
+    finishWrite()
     await vi.waitFor(() => expect(disk.files.readText).toHaveBeenCalledTimes(2))
 
     typeAtEnd(shown, 'c')
@@ -198,6 +184,21 @@ describe('a text file that is written', () => {
 
     expect(shown.document.getText()).toBe('Milk\nBread\n')
     expect(file.isGone.value).toBe(false)
+  })
+
+  it('shows no read that answers after a later read', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { file, shown } = await open(disk)
+    const answerFirst = holdNextRead(disk)
+    disk.change(PATH, 'Tea\n')
+    const firstCheck = file.checkDisk()
+    disk.change(PATH, 'Coffee\n')
+    await file.checkDisk()
+
+    answerFirst()
+    await firstCheck
+
+    expect(shown.document.getText()).toBe('Coffee\n')
   })
 
   it('shows no failure of a read that cannot say the file is gone', async () => {
@@ -265,6 +266,23 @@ describe('a text file that is typed into', () => {
     expect(disk.getText(PATH)).toBe('Milk\nBread\n')
     await vi.advanceTimersByTimeAsync(1000)
     expect(disk.files.writeText).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a text file typed into while it is written', () => {
+  it('is written again with the newest text before the window quits', async () => {
+    const disk = createDisk({ [PATH]: 'a' })
+    const finishWrite = holdNextWrite(disk)
+    const { file, shown } = await open(disk)
+    typeAtEnd(shown, 'b')
+    await vi.waitFor(() => expect(disk.files.writeText).toHaveBeenCalledTimes(1))
+    typeAtEnd(shown, 'c')
+
+    const quitting = file.buffer.flush()
+    finishWrite()
+    await quitting
+
+    expect(disk.getText(PATH)).toBe('abc')
   })
 })
 

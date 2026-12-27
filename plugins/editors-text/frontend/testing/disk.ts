@@ -28,6 +28,7 @@ export const createDisk = (files: Record<string, string>) => {
   return {
     files: { readText, writeText },
     read,
+    write,
     copies,
     getText: (path: string) => held.get(path)?.text,
     getAt: (path: string) => held.get(path)?.at,
@@ -50,4 +51,16 @@ export const holdNextRead = (disk: Disk) => {
     })
   })
   return () => answer()
+}
+
+/** The next write of the disk is made and answered when the returned function is called. */
+export const holdNextWrite = (disk: Disk) => {
+  let finish!: () => void
+  disk.files.writeText.mockImplementationOnce(
+    (path, text, baseline) =>
+      new Promise((resolve) => {
+        finish = () => resolve(disk.write(path, text, baseline))
+      }),
+  )
+  return () => finish()
 }
