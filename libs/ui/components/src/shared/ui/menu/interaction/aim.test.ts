@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { hasWindow } from '@/shared/api/dom'
+import type * as Dom from '@/shared/api/dom'
 import type { MenuItem } from '../items/item'
 import { createSubmenuAim } from './aim'
 import {
@@ -9,6 +11,11 @@ import {
   type MenuBox,
 } from './aimGeometry'
 import { SUBMENU_CLOSE_GRACE_MS, SUBMENU_OPEN_DELAY_MS } from './aimTiming'
+
+vi.mock('@/shared/api/dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof Dom>()),
+  hasWindow: vi.fn(() => true),
+}))
 
 const PARENT_A: MenuItem = {
   id: 'move',
@@ -513,10 +520,10 @@ describe('createSubmenuAim safe triangle and close grace', () => {
     h.aim.onRowHover(PARENT_B, new MouseEvent('mousemove', { clientX: 150, clientY: 95 }))
     expect(h.getActiveId()).toBe('share')
 
-    // Works safely when window is undefined
-    vi.stubGlobal('window', undefined)
+    // Works safely where there is no window
+    vi.mocked(hasWindow).mockReturnValue(false)
     expect(() => h.aim.onSubmenuOpened()).not.toThrow()
     expect(() => h.aim.clear()).not.toThrow()
-    vi.unstubAllGlobals()
+    vi.mocked(hasWindow).mockReturnValue(true)
   })
 })
