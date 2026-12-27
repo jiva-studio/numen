@@ -19,8 +19,6 @@ type windowAccess struct {
 	vaultsDir string
 }
 
-// listPluginServices lists the services of the plugins the window calls: its own calls, and those of the Taxonomy
-// frontend it carries.
 func listPluginServices() []string {
 	return []string{syncapi.Service, accountapi.Service, computeapi.Service, chatapi.Service, taxonomyapi.Service}
 }

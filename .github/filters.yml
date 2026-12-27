@@ -217,6 +217,8 @@ mobile:
   - apps/mobile/notes/core/**
   - apps/mobile/notes/cmd/**
   - apps/mobile/notes/internal/**
+  # A Go test holds the calls of the window and the calls the core serves the same.
+  - apps/mobile/notes/ui/src/shared/api/coreCalls.json
   - plugins/numen-account/*.go
   - plugins/numen-account/manifest.json
   - plugins/numen-account/go.mod

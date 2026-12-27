@@ -11,10 +11,9 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 )
 
-// getStatus asks with GET, which a served call turns away before it runs and a path the phone does not serve answers
-// with 404.
 func (p *phone) getStatus(t *testing.T, path string) int {
 	t.Helper()
+	// A served call turns GET away before it runs, and a path the phone does not serve answers 404.
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://127.0.0.1:"+strconv.Itoa(p.port)+path, http.NoBody)
 	if err != nil {
 		t.Fatal(err)

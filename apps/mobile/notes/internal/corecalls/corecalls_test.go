@@ -3,6 +3,7 @@ package corecalls_test
 import (
 	"encoding/json"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -78,5 +79,25 @@ func TestEveryCallOfTheCoreHasOneDecision(t *testing.T) {
 		if !slices.ContainsFunc(served, func(call string) bool { return strings.HasPrefix(call, service+"/") }) {
 			t.Errorf("calls.json refuses the service %s, which the core does not have", service)
 		}
+	}
+}
+
+func TestTheWindowCallsWhatIsAllowed(t *testing.T) {
+	text, err := os.ReadFile("../../ui/src/shared/api/coreCalls.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var called corecalls.CallSet
+	if err := json.Unmarshal(text, &called); err != nil {
+		t.Fatal(err)
+	}
+
+	allowed, err := corecalls.ReadAllowed()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(called, allowed) {
+		t.Errorf("coreCalls.json of the window holds %v, and calls.json allows %v", called, allowed)
 	}
 }

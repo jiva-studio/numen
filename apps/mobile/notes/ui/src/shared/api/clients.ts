@@ -2,7 +2,6 @@
  * Reaching the core the application carries and binding the generated RPC clients once over its
  * transport.
  */
-import type calls from '../../../../internal/corecalls/calls.json'
 import {
   createBearerTransport,
   createCommandRpc,
@@ -23,18 +22,19 @@ import {
   createVectorRecipeRpc,
   type Transport,
 } from '@numen/core-client'
+import type coreCalls from './coreCalls.json'
 import { NumenCore } from './numenCore'
 import { createPluginCaller, type PluginCaller } from './pluginService'
 
-type AllowedCalls = (typeof calls)['allowed']
+type CoreCalls = typeof coreCalls
 
 /** The client `create` makes for a service, with only the calls the core of the phone serves to the page. */
 type Served<
-  Service extends keyof AllowedCalls,
+  Service extends keyof CoreCalls,
   Create extends (transport: Transport) => unknown,
 > = Pick<
   ReturnType<Create>,
-  keyof ReturnType<Create> & Uncapitalize<keyof AllowedCalls[Service] & string>
+  keyof ReturnType<Create> & Uncapitalize<keyof CoreCalls[Service] & string>
 >
 
 type ConnectionCalls = Served<'numen.v1.ConnectionCallService', typeof createConnectionCallRpc>
