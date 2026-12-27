@@ -5,7 +5,7 @@
  * folder. The text is read until `isEditing`, and a link in it opens the file or the page of the web it leads to.
  * Without the pane the page shows a spinner while the plugins load, and then why there is none.
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { NoticeCard } from '@numen/mobile-ui'
 import { usePluginStyles, type NoteTabState } from '@numen/plugin-host'
 import { Spinner, reportFailure, runInBackground } from '@numen/ui'
@@ -26,6 +26,8 @@ usePluginStyles(props.plugins.styles, () =>
   kind.value?.pluginId ? [{ pluginId: kind.value.pluginId }] : [],
 )
 const isTitleInView = ref(true)
+// The editor is drawn once the first read is done, and stays while the note is read again after Done.
+const hasText = ref(false)
 const { attachEditor } = useEmptyNoteFocus(
   () => props.isEditing,
   () => props.editor.prose.value,
@@ -46,6 +48,15 @@ const state: NoteTabState = {
   updateTitleInView: onUpdateTitleInView,
   attachEditor,
 }
+
+/* --------------------------------- Hooks ---------------------------------- */
+watch(
+  () => props.editor.isReading.value,
+  (isReading) => {
+    if (!isReading) hasText.value = true
+  },
+  { immediate: true },
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onFollow(address: string): void {
@@ -80,7 +91,9 @@ function onSave(): void {
         <h1 v-else class="note-page__title">{{ file.title }}</h1>
       </Transition>
     </div>
-    <component :is="kind.pane" v-if="kind" class="note-page__text" :state="state" />
+    <template v-if="kind">
+      <component :is="kind.pane" v-if="hasText" class="note-page__text" :state="state" />
+    </template>
     <div v-else class="note-page__empty" :aria-busy="plugins.isLoading">
       <Spinner v-if="plugins.isLoading" class="note-page__spinner" data-testid="note-loading" />
       <NoticeCard

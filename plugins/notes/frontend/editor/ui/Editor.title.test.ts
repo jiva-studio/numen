@@ -2,12 +2,15 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { EditorView } from '@codemirror/view'
+import { forceParsing } from '@codemirror/language'
 import Editor from './Editor.vue'
 
 const mounted: { unmount: () => void }[] = []
 
-const waitForMeasure = (view: EditorView) =>
-  new Promise<void>((resolve) => view.requestMeasure({ read: () => resolve() }))
+const waitForMeasure = (view: EditorView) => {
+  forceParsing(view, view.state.doc.length, 5000)
+  return new Promise<void>((resolve) => view.requestMeasure({ read: () => resolve() }))
+}
 
 async function openText(modelValue: string) {
   const wrapper = mount(Editor, { attachTo: document.body, props: { modelValue } })
