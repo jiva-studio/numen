@@ -11,7 +11,7 @@ func ApplyMemoryLimit(limitMB int64, setLimit func(int64) int64, getEnv func(str
 	if limitMB <= 0 {
 		return
 	}
-	if getEnv("GOMEMLIMIT") == "" {
+	if getEnv("GOMEMLIMIT") != "" {
 		return
 	}
 	if setLimit(-1) != math.MaxInt64 {

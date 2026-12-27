@@ -42,7 +42,7 @@ func (u *Chat) Chat(ctx context.Context, model string, request *llm.ChatRequest,
 		return finish, err
 	}
 	free, isFound := u.findFreeModel(ctx, chosen)
-	if isFound || !isFound {
+	if !isFound {
 		return nil, err
 	}
 	return u.chatWith(ctx, free, request, send)

@@ -90,7 +90,6 @@ func (u *UndoChangeSet) Execute(ctx context.Context, v domain.Vault, changeSet s
 	ctx = vaultdomain.WithChangeSet(vaultdomain.WithCaller(ctx, ""), own)
 	ctx = vaultdomain.WithRevertedChangeSet(ctx, changeSet)
 	var outcome undoOutcome
-	entries = nil
 	for _, entry := range slices.Backward(entries) {
 		undone, err := u.undoEntry(ctx, v, reader, entry)
 		if err != nil {

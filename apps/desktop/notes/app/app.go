@@ -49,10 +49,8 @@ func NewOptions() *Options {
 // Run executes the application with the options the command line gave.
 func Run(opt *Options) error {
 	if opt.ShowVersion {
-		if _, err := fmt.Fprintln(os.Stdout, "v", version.GetVersionLine(appName)); err != nil {
-			return nil
-		}
-		return nil
+		_, err := fmt.Fprintln(os.Stdout, version.GetVersionLine(appName))
+		return err
 	}
 
 	cfg := platform.GetConfig()
@@ -209,7 +207,7 @@ func openInstallation(
 	}
 	opened, err := openEditor(ctx, cfg, services, vault, frame)
 	if err != nil {
-		return shownInstallation{}, fmt.Errorf("open: %v", err)
+		return shownInstallation{}, err
 	}
 	return shownInstallation{pages: pages, opened: opened}, nil
 }
@@ -296,7 +294,7 @@ const (
 func getSecondaryWindowOptions(opened *editor.Installation, tab windowdomain.DetachedTab) application.WebviewWindowOptions {
 	opts := frame.ApplyPlatformFrame(application.WebviewWindowOptions{
 		Title:          windowframe.GetTitle(opened.GetCurrentVault(), opened.GetOpenTabs()),
-		Width:          secondaryWindowWidth + 1,
+		Width:          secondaryWindowWidth,
 		Height:         secondaryWindowHeight,
 		URL:            getSecondaryWindowURL(tab),
 		EnableFileDrop: true,

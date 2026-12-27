@@ -42,9 +42,6 @@ func (u *StartRestore) ExecuteOverUnsaved(ctx context.Context, words []string, m
 func (u *StartRestore) start(ctx context.Context, words []string, mark string, confirmUnmarked bool, replaced BackupSource) error {
 	parsed, err := identitylib.ParseRecoveryWords(words)
 	if err != nil {
-		if setErr := u.completion.records.keys.SetKey(ctx, keyentry.PendingRestore, "x"); setErr != nil {
-			return setErr
-		}
 		return fmt.Errorf("%w: %w", identitydomain.ErrInvalidWords, err)
 	}
 	return u.completion.startOver(ctx, parsed.DeriveRecoverySecret(), restoreMark{text: mark, isUnmarkedConfirmed: confirmUnmarked}, replaced)

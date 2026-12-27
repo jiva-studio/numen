@@ -137,6 +137,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 	cfg := makeConfig(dir)
 	res := makeResources(os.Stderr)
 	if keys := c.getKeyStore(); keys != nil {
+		container.SetKeys(res, keys)
 		// gomutants:disable-next-line STATEMENT_REMOVE reason="nothing follows the identity progress before the plugin host opens below, so the change reaches no listener"
 		container.GetIdentityProgress(res).NotifyChange()
 	}
@@ -527,7 +528,7 @@ func registerVault(cfg container.Config, res *container.Resources, root string) 
 	}
 	registered, err := ensure.Execute(root, "numen", true)
 	if err != nil {
-		return root, nil
+		return "", err
 	}
 	return registered.Path, nil
 }

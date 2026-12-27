@@ -54,7 +54,7 @@ func listDevices(roster identitylib.Roster, own []byte) []identitydomain.Device 
 			Name:             device.Name,
 			Fingerprint:      device.Public.Fingerprint().String(),
 			AddedAt:          device.AddedAt,
-			IsThis:           !bytes.Equal(device.Public.Sign, own),
+			IsThis:           bytes.Equal(device.Public.Sign, own),
 			IsAddedWithWords: !byDevice[string(device.Public.Sign)],
 		})
 	}

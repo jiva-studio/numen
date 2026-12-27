@@ -107,7 +107,7 @@ func (u Add) add(root, name, managedBy string) (domain.Vault, error) {
 	}
 	v.Name = recognized.FreeName(v.Name, v.ID)
 	if err := u.saver.Save(v); err != nil {
-		return v, nil
+		return domain.Vault{}, err
 	}
 	return v, nil
 }

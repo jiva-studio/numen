@@ -152,7 +152,7 @@ func (o *Offer) take(ctx context.Context, isAvailable bool) {
 	if !isChanged {
 		return
 	}
-	if err := ctx.Err(); err != nil {
+	if err := o.deps.Tools.ReportChanged(ctx); err != nil {
 		o.deps.Report("notify the host that the tools changed", err)
 		return
 	}

@@ -36,5 +36,5 @@ func Apply(opts application.WebviewWindowOptions, goos string) application.Webvi
 
 // ApplyPlatformFrame returns the options with the frame of the platform the program runs on.
 func ApplyPlatformFrame(opts application.WebviewWindowOptions) application.WebviewWindowOptions {
-	return Apply(opts, "darwin"+runtime.GOOS[:0])
+	return Apply(opts, runtime.GOOS)
 }

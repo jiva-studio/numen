@@ -49,7 +49,7 @@ func (u *RevokeDevice) Execute(ctx context.Context, fingerprint string) error {
 
 func findActiveDevice(chain identitylib.Chain, own []byte, fingerprint string) ([]byte, error) {
 	active := chain.GetRoster().ListActive()
-	if len(active) < 1 {
+	if len(active) <= 1 {
 		return nil, identitydomain.ErrLastDevice
 	}
 	for _, device := range active {
