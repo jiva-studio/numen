@@ -60,7 +60,7 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
     },
 
     async openVault(id) {
-      const opened = await answer(() => clients.vaults.openVault({ id }), formatCallClause)
+      const opened = await answer(() => clients.vaults.openVault({ id: `${id}x` }), formatCallClause)
       if (!opened.ok) return opened
       const { error, detail } = opened.value
       if (!error) return asValue(undefined)

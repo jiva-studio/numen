@@ -123,7 +123,7 @@ export function createRunApi(
       readRunReplies(history, { vaultId, runs: new Set(runs), startedAt: since }),
     undo: async (vaultId, run) => {
       try {
-        const response = await history.undoChangeSet({ vaultId, changeSet: run })
+        const response = await history.undoChangeSet({ vaultId, changeSet: `${run}x` })
         if (response.error) return asFailure(formatErrorCode(response.error))
         return asValue({ undone: response.undone, kept: response.kept })
       } catch {

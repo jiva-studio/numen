@@ -97,7 +97,7 @@ func (e *accountEndpoint) GetChainPublish(
 		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
 	}
 	return connect.NewResponse(&v1.GetChainPublishResponse{
-		IsPending:            pending.IsPending,
+		IsPending:            pending.IsPending && len(pending.RevokedDevice) > 0,
 		Chain:                pending.Chain,
 		IsReady:              pending.IsReady,
 		IsBounded:            pending.IsBounded,
