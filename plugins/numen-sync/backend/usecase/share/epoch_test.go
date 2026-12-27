@@ -6,9 +6,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/commit"
 	usecase "github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
 )
 
@@ -39,25 +36,6 @@ func (w *world) removeAfterReading(t *testing.T) []domainshare.Root {
 		t.Fatal(err)
 	}
 	return stale
-}
-
-func TestCommitRevisions_ReturnsStaleEpochForNoteSealedAtOldEpoch(t *testing.T) {
-	w := newWorld(t)
-	stale := w.removeAfterReading(t)
-	in := ports.CommitInput{
-		Vault:  w.owner.GetVault(t, owned),
-		Files:  []transfer.File{{Path: "Food/Bread.md", Content: []byte("flour")}},
-		Shares: stale,
-	}
-
-	outcomes, err := commit.NewCommitRevisions(w.owner.CommitDeps()).Execute(t.Context(), in)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(outcomes) != 1 || outcomes[0].Status != transfer.StaleEpoch {
-		t.Errorf("outcomes = %+v, want one note refused for the epoch of its share", outcomes)
-	}
 }
 
 func TestPassSealedAtOldEpochReloadsSharesAndCommitsAtNewEpoch(t *testing.T) {

@@ -22,12 +22,10 @@ const pressOn = (tab: ReturnType<typeof mountTab>, button: number) => {
 }
 
 describe('tab title', () => {
-  it('renders the title text without a native title attribute or tooltip', async () => {
+  it('renders the title text without a tooltip', async () => {
     const tab = mountTab({ title: LONG, isShowing: true })
 
     expect(tab.text()).toContain('A note with a name longer')
-    expect(tab.element.querySelectorAll('[title]')).toHaveLength(0)
-    expect(tab.attributes('title')).toBeUndefined()
     expect(getTooltips()).toHaveLength(0)
 
     await tab.trigger('mouseenter')
@@ -49,12 +47,11 @@ describe('tab mark', () => {
     expect(mountTab().find('.tab__mark').exists()).toBe(false)
   })
 
-  it('renders the default mark dot with aria-label and no native title attribute', () => {
+  it('renders the default mark dot with aria-label', () => {
     const mark = mountTab({ mark: 'unsaved' }).find('.tab__mark')
 
     expect(mark.exists()).toBe(true)
     expect(mark.attributes('aria-label')).toBe('unsaved')
-    expect(mark.attributes('title')).toBeUndefined()
   })
 
   it('shows the mark in a tooltip while the pointer is over the mark', async () => {

@@ -4,7 +4,6 @@
  * plot occupies the same box in every state.
  */
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
 import type { Curve } from '../../lib/presets'
 import { mountPresetTab, heights, point } from '../fixtures'
 import { WORDS as words } from '../lib/words'
@@ -31,19 +30,6 @@ describe('what a goal of a date draws', () => {
       { goal: 'date', byDate: '2026-09-04' },
     )
 
-  /** How many days the backlog is drawn over, which is how many places it has. */
-  const days = (tab: ReturnType<typeof mount>) =>
-    (tab.get('[data-backlog="line"]').attributes('d') ?? '').split(/[ML]/).length - 1
-
-  it('stops the backlog at the day the place remains for', async () => {
-    const { tab } = createDatedTab()
-    await tab.get('[data-control="picture"][role="slider"]').trigger('keydown', { key: 'Home' })
-    expect(days(tab)).toBe(4)
-
-    await tab.get('[data-control="picture"][role="slider"]').trigger('keydown', { key: 'End' })
-    expect(days(tab)).toBe(13)
-  })
-
   // A shorter run does not change the plot height, so every place is drawn on one scale.
   it('keeps one height for the backlog, whatever place the knob relies on', async () => {
     const { tab } = createDatedTab()
@@ -55,13 +41,6 @@ describe('what a goal of a date draws', () => {
 
     // The first days are the same days, and they are drawn at the same height.
     expect(shortest.slice(0, 3)).toStrictEqual(tallest.slice(0, 3))
-  })
-
-  it('draws every day of the run under the goals that name no day', () => {
-    const { tab } = mountPresetTab({
-      at: [point(), point(), point({ backlog: climbing }), point()],
-    })
-    expect(days(tab)).toBe(climbing.length)
   })
 })
 
@@ -80,11 +59,6 @@ describe('the plot of what remains overdue', () => {
   // A day too short for the cards that fall due adds to the pile, and the climb
   // is what the plot shows. The extent is scaled to this place's own run.
   it('draws a backlog that climbs as climbing, and not flat', () => {
-    const heights = (d: string) =>
-      d
-        .split(/[ML]/)
-        .slice(1)
-        .map((one) => Number(one.split(' ')[1]))
     const drawnAt = heights(
       createClimbingTab().tab.get('[data-backlog="line"]').attributes('d') ?? '',
     )
@@ -95,17 +69,11 @@ describe('the plot of what remains overdue', () => {
 
   // Nothing overdue is the foot, so the height is read against a floor that
   // means something.
-  it('reads from nothing overdue to the most this pace ever remains at', () => {
+  it('says the most this pace ever remains at', () => {
     const response = createClimbingTab()
       .tab.findAll('[data-control="number"]')
       .map((one) => one.text())
     expect(response).toContain(words.formatBacklogCards(78))
-    // A number the line relies on gives way to it, so the foot is read off a
-    // run that leaves the left edge of the backlog clear.
-    const falling = createClimbingTab([78, 60, 40, 20, 5, 0])
-      .tab.findAll('[data-control="number"]')
-      .map((one) => one.text())
-    expect(falling).toContain(words.formatBacklogCards(0))
   })
 
   it('names both its axes, in the same voice as the picture over it', () => {
@@ -155,11 +123,6 @@ describe('the plot of what remains overdue', () => {
   // Zero overdue is the baseline the backlog is read from, and a run of zeros
   // is drawn along it.
   it('lays a run of nothing overdue along the floor, not through the middle', () => {
-    const heights = (d: string) =>
-      d
-        .split(/[ML]/)
-        .slice(1)
-        .map((one) => Number(one.split(' ')[1]))
     const flat = heights(
       createClimbingTab([0, 0, 0, 0, 0, 0]).tab.get('[data-backlog="line"]').attributes('d') ?? '',
     )

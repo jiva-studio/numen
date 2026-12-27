@@ -154,7 +154,7 @@ func Build(
 	mountRemoteVaults(window, ports, moves.Change, vaultwiring.CreateIdentity(vaultDeps.Options), plugins, vaultDeps.Clock)
 	window.Plugins = PluginAccess{
 		WriteWake: writeWake, Notes: pluginNotes, Moves: tellMove,
-		Vaults: newPluginVaultList(&state.Runtime, moves.Change, ports.Lookup, vaultDeps.Readers, session.cases.openPlugin), ShowTab: session.tools.showTab,
+		Vaults: newPluginVaultList(state, moves.Change, ports, vaultDeps.Readers, session.cases.openPlugin), ShowTab: session.tools.showTab,
 	}
 	return window, Launch{
 		Start:  session.cases.start,

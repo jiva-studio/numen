@@ -80,17 +80,22 @@ export const createNoteApi = (notes: WindowClients['notes']) => {
      * Prose into a note, keeping the frontmatter the file has when it lands.
      *
      * Observed is what a read gave this caller. Prose on disk that the caller never saw is returned
-     * as changed, and nothing is written. Nothing observed writes over whatever is there.
+     * as changed, and nothing is written. Nothing observed writes over whatever is there. With
+     * `isOtherVersionKept` the note is written too: the prose the caller never saw, any prose with
+     * nothing observed, is first put beside it in a conflict copy, and a note gone since it was
+     * observed is returned as not found.
      */
     writeNote: async (
       path: string,
       body: string,
       observed: { prose: string; stat: string } | null,
+      isOtherVersionKept = false,
     ): Promise<WriteResult> =>
       mapWriteResult(
         await notes.writeNote({
           path,
           body,
+          isOtherVersionKept,
           ...(observed ? { baseline: mapBaseline(observed) } : {}),
         }),
       ),

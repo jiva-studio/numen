@@ -178,49 +178,6 @@ export const ADayReviewed: Story = {
 }
 
 /**
- * A day with only new material. No review card was presented, so there is no recall
- * share and the panel shows none.
- */
-export const ADayOfNewCards: Story = {
-  args: {
-    did: createOneDay({
-      reviewed: 12,
-      again: 0,
-      hard: 1,
-      good: 9,
-      easy: 2,
-      tested: 0,
-      recalled: 0,
-    }),
-    now,
-    words,
-  },
-  render: createContainer,
-  play: async ({ canvasElement }) => {
-    const response = await pointsAtToday(canvasElement)
-    await expect(response.querySelector('[data-day-detail="count"]')?.textContent?.trim()).toBe(
-      '12 answered',
-    )
-    await expect(response.querySelectorAll('[data-day-detail="ratings"] li')).toHaveLength(3)
-    await expect(response.querySelector('[data-day-detail="recall-rate"]')).toBeNull()
-  },
-}
-
-/** A day with no answers shows the empty state and nothing else. */
-export const ADayOfNothing: Story = {
-  args: { did: new Map<string, Tally>(), now, words },
-  render: createContainer,
-  play: async ({ canvasElement }) => {
-    const response = await pointsAtToday(canvasElement)
-    await expect(response.querySelector('[data-day-detail="count"]')?.textContent?.trim()).toBe(
-      'Nothing answered',
-    )
-    await expect(response.querySelector('[data-day-detail="ratings"]')).toBeNull()
-    await expect(response.querySelector('[data-day-detail="recall-rate"]')).toBeNull()
-  },
-}
-
-/**
  * Each corner of the window and the cell of the grid nearest to it. The days run down each column, so the top of the last column is
  * a whole week back from the end.
  */

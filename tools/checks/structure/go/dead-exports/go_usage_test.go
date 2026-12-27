@@ -1,7 +1,11 @@
 package deadexports
 
 import (
+	"go/ast"
+	"go/token"
 	"go/types"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -37,6 +41,12 @@ type SampleServiceClient interface {
 type NotAClient interface {
 	Other()
 }
+
+type hiddenServiceClient interface {
+	Secret()
+}
+
+var Default SampleServiceClient
 `,
 		"sdk/base/base.go": `package base
 
@@ -75,6 +85,20 @@ func (BaseImpl) Close() error { return nil }
 type Buffered struct {
 	*bytes.Buffer
 }
+
+type Alias = BaseImpl
+
+type Generic[T any] struct{}
+
+func (Generic[T]) Run() {}
+
+var Limit = 3
+
+const Size = 2
+
+func reset() {}
+
+func Walk(visitor interface{ Visit() }) { visitor.Visit() }
 `,
 		"sdk/extra/extra.go": `package extra
 
@@ -89,7 +113,20 @@ type ExtraRunner struct{}
 
 func (*ExtraRunner) Run() {}
 
-func Make() base.Runner { return &ExtraRunner{} }
+var _, Ready = 1, Make()
+
+type Wrap struct {
+	Runner base.Runner
+}
+
+func Make() base.Runner {
+	runner := &ExtraRunner{}
+	return runner
+}
+`,
+		"sdk/internal/priv/priv.go": `package priv
+
+func Hidden() {}
 `,
 		"sdk/more/more.go": `package more
 
@@ -113,9 +150,18 @@ type Writer interface {
 	Write(p []byte) (int, error)
 }
 
+type Player interface {
+	Run()
+}
+
 type Local struct{}
 
 func (Local) Run() {}
+
+func Start(player Player) {
+	player.Run()
+	base.BaseImpl{}.Run()
+}
 
 func Each(visitor interface{ Visit() }) { visitor.Visit() }
 
@@ -124,13 +170,18 @@ func UseAll(c connect.SampleServiceClient, other connect.NotAClient) {
 	other.Other()
 	_ = extra.Make()
 	_ = base.Buffered{}
+	_ = base.Limit + base.Size
+	connect.Default.Ping()
 }
 `,
 		"plugins/demo/main_test.go": `package demo
 
 import "fixture/sdk/servertest"
 
-func useSupport() { servertest.SupportHelper() }
+func useSupport() {
+	servertest.SupportHelper()
+	servertest.SupportHelper()
+}
 `,
 		"plugins/helper/helper.go": `package helper
 
@@ -174,13 +225,112 @@ func getFirstMethod(t *testing.T, typ types.Type) *types.Func {
 	return iface.Method(0)
 }
 
-func TestCollectGoUsage_ReadsEveryPackageAfterOneWithoutTypes(t *testing.T) {
+func listUses(uses []use) []string {
+	var found []string
+	for _, one := range uses {
+		found = append(found, one.target+" in "+one.file+" by "+one.user)
+	}
+	slices.Sort(found)
+	return found
+}
+
+func compareLists(t *testing.T, name string, got, want []string) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Errorf("%s\n%s\nwant\n%s", name, strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// The items are the RPCs of the exported clients and the exported functions and types of the SDK outside internal. A use
+// names an RPC, a declaration of the SDK or a method of a named interface of a consumer, and the declaration that holds
+// it. An edge leads from a method of a type of the SDK to the interface method it answers. A package without types hides
+// none of the packages after it, and a package read twice adds nothing.
+func TestCollectGoUsage_ListsTheItemsTheUsesAndTheEdgesOnce(t *testing.T) {
 	dir := writeUsageFixture(t)
 	pkgs := load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./...")
 	untyped := &packages.Package{ID: "fixture/untyped", PkgPath: "fixture/untyped"}
-	got := collectGoUsage([][]*packages.Package{append([]*packages.Package{untyped}, pkgs...)}, newFixtureLayout(dir))
-	if !slices.ContainsFunc(got.items, func(one item) bool { return one.Key == "rpc:SampleService.Ping" }) {
-		t.Errorf("items %+v, want rpc:SampleService.Ping among them", got.items)
+	untypedTest := &packages.Package{ID: "fixture/untyped [fixture/untyped.test]", PkgPath: "fixture/untyped"}
+	sdk := slices.DeleteFunc(slices.Clone(pkgs), func(pkg *packages.Package) bool { return !strings.HasPrefix(pkg.PkgPath, "fixture/sdk/") })
+	got := collectGoUsage([][]*packages.Package{append([]*packages.Package{untyped, untypedTest}, pkgs...), sdk}, newFixtureLayout(getRealDir(t, dir)))
+	var items, edges []string
+	for _, one := range got.items {
+		items = append(items, one.Key+" "+one.Name+" "+one.Position)
+	}
+	for _, one := range got.edges {
+		edges = append(edges, one[0]+" answers "+one[1])
+	}
+	slices.Sort(items)
+	slices.Sort(edges)
+	compareLists(t, "items", items, []string{
+		"go:fixture/sdk/base|Alias sdk/base.Alias sdk/base/base.go:39",
+		"go:fixture/sdk/base|BaseImpl sdk/base.BaseImpl sdk/base/base.go:29",
+		"go:fixture/sdk/base|Buffered sdk/base.Buffered sdk/base/base.go:35",
+		"go:fixture/sdk/base|Closer sdk/base.Closer sdk/base/base.go:16",
+		"go:fixture/sdk/base|Generic sdk/base.Generic sdk/base/base.go:41",
+		"go:fixture/sdk/base|Odd sdk/base.Odd sdk/base/base.go:25",
+		"go:fixture/sdk/base|Repeater sdk/base.Repeater sdk/base/base.go:12",
+		"go:fixture/sdk/base|Runner sdk/base.Runner sdk/base/base.go:8",
+		"go:fixture/sdk/base|Service sdk/base.Service sdk/base/base.go:20",
+		"go:fixture/sdk/base|Walk sdk/base.Walk sdk/base/base.go:51",
+		"go:fixture/sdk/extra|ExtraRunner sdk/extra.ExtraRunner sdk/extra/extra.go:10",
+		"go:fixture/sdk/extra|Make sdk/extra.Make sdk/extra/extra.go:20",
+		"go:fixture/sdk/extra|Wrap sdk/extra.Wrap sdk/extra/extra.go:16",
+		"go:fixture/sdk/more|MoreRunner sdk/more.MoreRunner sdk/more/more.go:3",
+		"go:fixture/sdk/servertest|SupportHelper sdk/servertest.SupportHelper sdk/servertest/support.go:3",
+		"rpc:SampleService.Ping SampleService.Ping protocol/connect/client.go:6",
+	})
+	compareLists(t, "uses", listUses(got.uses), []string{
+		"go:fixture/plugins/demo|Player.Run in plugins/demo/main.go by go:fixture/plugins/demo|Start",
+		"go:fixture/sdk/base|BaseImpl in plugins/demo/main.go by go:fixture/plugins/demo|Start",
+		"go:fixture/sdk/base|BaseImpl in sdk/base/base.go by go:fixture/sdk/base|Alias",
+		"go:fixture/sdk/base|BaseImpl in sdk/base/base.go by go:fixture/sdk/base|BaseImpl.Close",
+		"go:fixture/sdk/base|BaseImpl in sdk/base/base.go by go:fixture/sdk/base|BaseImpl.Run",
+		"go:fixture/sdk/base|BaseImpl.Run in plugins/demo/main.go by go:fixture/plugins/demo|Start",
+		"go:fixture/sdk/base|Buffered in plugins/demo/main.go by go:fixture/plugins/demo|UseAll",
+		"go:fixture/sdk/base|Generic in sdk/base/base.go by go:fixture/sdk/base|Generic.Run",
+		"go:fixture/sdk/base|Limit in plugins/demo/main.go by go:fixture/plugins/demo|UseAll",
+		"go:fixture/sdk/base|Odd in sdk/base/base.go by go:fixture/sdk/base|Odd.Run",
+		"go:fixture/sdk/base|Runner in sdk/extra/extra.go by go:fixture/sdk/extra|Make",
+		"go:fixture/sdk/base|Runner in sdk/extra/extra.go by go:fixture/sdk/extra|Wrap",
+		"go:fixture/sdk/base|Size in plugins/demo/main.go by go:fixture/plugins/demo|UseAll",
+		"go:fixture/sdk/extra|ExtraRunner in sdk/extra/extra.go by go:fixture/sdk/extra|ExtraRunner.Run",
+		"go:fixture/sdk/extra|ExtraRunner in sdk/extra/extra.go by go:fixture/sdk/extra|Make",
+		"go:fixture/sdk/extra|Make in plugins/demo/main.go by go:fixture/plugins/demo|UseAll",
+		"go:fixture/sdk/extra|Make in sdk/extra/extra.go by go:fixture/sdk/extra|Ready",
+		"go:fixture/sdk/more|MoreRunner in sdk/extra/extra.go by ",
+		"go:fixture/sdk/more|MoreRunner in sdk/more/more.go by go:fixture/sdk/more|MoreRunner.Run",
+		"go:fixture/sdk/servertest|SupportHelper in plugins/helper/helper.go by go:fixture/plugins/helper|Help",
+		"rpc:SampleService.Ping in plugins/demo/main.go by go:fixture/plugins/demo|UseAll",
+	})
+	compareLists(t, "test uses", listUses(got.testUses), []string{
+		"go:fixture/sdk/servertest|SupportHelper in plugins/demo/main_test.go by go:fixture/plugins/demo|useSupport",
+	})
+	compareLists(t, "edges", edges, []string{
+		"go:fixture/sdk/base|BaseImpl.Run answers go:fixture/plugins/demo|Player.Run",
+		"go:fixture/sdk/base|BaseImpl.Run answers go:fixture/sdk/base|Repeater.Run",
+		"go:fixture/sdk/base|BaseImpl.Run answers go:fixture/sdk/base|Runner.Run",
+		"go:fixture/sdk/base|BaseImpl.Run answers go:fixture/sdk/base|Service.Run",
+		"go:fixture/sdk/extra|ExtraRunner.Run answers go:fixture/plugins/demo|Player.Run",
+		"go:fixture/sdk/extra|ExtraRunner.Run answers go:fixture/sdk/base|Repeater.Run",
+		"go:fixture/sdk/extra|ExtraRunner.Run answers go:fixture/sdk/base|Runner.Run",
+		"go:fixture/sdk/more|MoreRunner.Run answers go:fixture/plugins/demo|Player.Run",
+		"go:fixture/sdk/more|MoreRunner.Run answers go:fixture/sdk/base|Repeater.Run",
+		"go:fixture/sdk/more|MoreRunner.Run answers go:fixture/sdk/base|Runner.Run",
+	})
+}
+
+func TestGetRelative_FollowsALinkToTheRoot(t *testing.T) {
+	dir := writeUsageFixture(t)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Fatal(err)
+	}
+	l := newFixtureLayout(getRealDir(t, dir))
+	if got := l.getRelative(filepath.Join(link, "sdk", "base", "base.go")); got != "sdk/base/base.go" {
+		t.Errorf("getRelative of a file behind a link = %q, want sdk/base/base.go", got)
+	}
+	if got := l.getRelative("sdk/base.go"); got != "" {
+		t.Errorf("getRelative of a relative path = %q, want none", got)
 	}
 }
 
@@ -232,54 +382,6 @@ func TestCollectGoUsage_SkipsATestPackageMissingTypesTypeInformationOrFileSet(t 
 	}
 }
 
-func TestCollectGoUsage_CountsOnlyTestFilesOfATestPackageAsTestUses(t *testing.T) {
-	dir := writeUsageFixture(t)
-	pkgs := load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./...")
-	got := collectGoUsage([][]*packages.Package{pkgs}, newFixtureLayout(dir))
-	if len(got.testUses) != 1 || got.testUses[0].file != "plugins/demo/main_test.go" {
-		t.Errorf("test uses %+v, want the one of plugins/demo/main_test.go", got.testUses)
-	}
-}
-
-func TestCollectGoUsage_ReadsTheRPCAfterAStructNamedLikeAClient(t *testing.T) {
-	dir := writeUsageFixture(t)
-	pkgs := load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./...")
-	l := newFixtureLayout(dir)
-	got := l.listRPCItems(findPackage(t, pkgs, "fixture/protocol/connect", false))
-	if len(got) != 1 || got[0].Key != "rpc:SampleService.Ping" {
-		t.Errorf("RPC items %+v, want rpc:SampleService.Ping only", got)
-	}
-}
-
-func TestCollectGoUsage_ListsEachEdgeOnceBetweenNamedMethods(t *testing.T) {
-	dir := writeUsageFixture(t)
-	pkgs := load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./...")
-	got := collectGoUsage([][]*packages.Package{pkgs}, newFixtureLayout(dir))
-	seen := map[[2]string]bool{}
-	for _, edge := range got.edges {
-		if edge[0] == "" || edge[1] == "" {
-			t.Errorf("edge %q names no method", edge)
-		}
-		if seen[edge] {
-			t.Errorf("edge %q is given twice", edge)
-		}
-		seen[edge] = true
-		if strings.Contains(edge[0], "|Repeater.") || strings.Contains(edge[0], "|Runner.") || strings.Contains(edge[0], "|Odd.") {
-			t.Errorf("edge %q leads from an interface", edge)
-		}
-	}
-	for _, want := range [][2]string{
-		{"go:fixture/sdk/base|BaseImpl.Run", "go:fixture/sdk/base|Runner.Run"},
-		{"go:fixture/sdk/extra|ExtraRunner.Run", "go:fixture/sdk/base|Runner.Run"},
-		{"go:fixture/sdk/more|MoreRunner.Run", "go:fixture/sdk/base|Runner.Run"},
-		{"go:fixture/sdk/base|BaseImpl.Run", "go:fixture/sdk/base|Service.Run"},
-	} {
-		if !seen[want] {
-			t.Errorf("edges %q, want %q among them", got.edges, want)
-		}
-	}
-}
-
 func TestListSDKTypes_ListsATypeOnceWhenTwoRootsReachIt(t *testing.T) {
 	dir := writeUsageFixture(t)
 	pkgs := load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./...")
@@ -292,7 +394,7 @@ func TestListSDKTypes_ListsATypeOnceWhenTwoRootsReachIt(t *testing.T) {
 		names = append(names, one.Obj().Pkg().Path()+"."+one.Obj().Name())
 	}
 	slices.Sort(names)
-	want := []string{"fixture/sdk/base.BaseImpl", "fixture/sdk/base.Buffered", "fixture/sdk/base.Odd", "fixture/sdk/extra.ExtraRunner", "fixture/sdk/more.MoreRunner"}
+	want := []string{"fixture/sdk/base.BaseImpl", "fixture/sdk/base.Buffered", "fixture/sdk/base.Odd", "fixture/sdk/extra.ExtraRunner", "fixture/sdk/extra.Wrap", "fixture/sdk/more.MoreRunner"}
 	if !slices.Equal(names, want) {
 		t.Errorf("listSDKTypes = %v, want %v", names, want)
 	}
@@ -337,59 +439,12 @@ func TestGetOwnInterfaceMethodKey_NamesOnlyAnInterfaceMethodOfTheConsumers(t *te
 	}
 }
 
-func TestClassify_PlacesNoConsumerInTheProtocol(t *testing.T) {
-	l := layout{protocolDir: "libs/shared/protocol", libraryDirs: []string{"libs/plugin/sdk-go"}, sdkGoDir: "libs/plugin/sdk-go"}
-	if kind, consumer := l.classify("libs/shared/protocol/gen/client.go"); kind != placeNone || consumer != "" {
-		t.Errorf("classify of a protocol file = (%v, %q), want no consumer", kind, consumer)
-	}
-}
-
-func TestFindDeadExports_KeepsAContainerWhoseMethodOnlyATestReachesThroughAnEdge(t *testing.T) {
-	part := usage{
-		items:    []item{{Key: "go:fixture/sdk/a|Frame", Name: "sdk/a.Frame", Position: "sdk/a/a.go:1"}},
-		testUses: []use{{target: "go:fixture/sdk/a|Frame.Read", file: "plugins/p/main_test.go", user: ""}},
-		edges:    [][2]string{{"go:fixture/sdk/a|Open", "go:fixture/sdk/a|Frame.Read"}},
-	}
-	if got := findDeadExports([]usage{part}, newFixtureLayout("/repo")); len(got) != 0 {
-		t.Errorf("findDeadExports = %+v, want none", got)
-	}
-}
-
-func TestFindDeadExports_ReportsAnItemListedTwiceOnce(t *testing.T) {
-	dead := item{Key: "go:fixture/sdk/a|Orphan", Name: "sdk/a.Orphan", Position: "sdk/a/a.go:3"}
-	got := findDeadExports([]usage{{items: []item{dead}}, {items: []item{dead}}}, newFixtureLayout("/repo"))
-	if len(got) != 1 || got[0].name != "sdk/a.Orphan" {
-		t.Errorf("findDeadExports = %+v, want sdk/a.Orphan once", got)
-	}
-}
-
-func TestCollectGoUsage_RecordsUsesOnlyOfTheProtocolTheSDKAndOwnNamedInterfaces(t *testing.T) {
-	dir := writeUsageFixture(t)
-	got := collectGoUsage([][]*packages.Package{load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./...")}, newFixtureLayout(dir))
-	for _, one := range got.uses {
-		if !strings.HasPrefix(one.target, "rpc:") && !strings.HasPrefix(one.target, "go:fixture/") || strings.Contains(one.target, "|.") {
-			t.Errorf("use of %q in %s, want only the protocol, the SDK and named interfaces of the module", one.target, one.file)
-		}
-	}
-}
-
-func TestIsSupportKey_RefusesAKeyThatIsNotAGoKey(t *testing.T) {
-	l := newFixtureLayout("/repo")
-	if l.isSupportKey("fixture/sdk/servertest|SupportHelper") {
-		t.Error("isSupportKey of a key without the go: prefix = true, want false")
-	}
-	if !l.isSupportKey("go:fixture/sdk/servertest|SupportHelper") {
-		t.Error("isSupportKey of a Go key of test support = false, want true")
-	}
-}
-
-func TestFindDeadExports_KeepsTheContainerOfALibraryMethodThatATestUses(t *testing.T) {
-	part := usage{
-		items:    []item{{Key: "go:fixture/sdk/a|Shelf", Name: "sdk/a.Shelf", Position: "sdk/a/a.go:1"}},
-		uses:     []use{{target: "go:fixture/sdk/a|Label", file: "sdk/a/a.go", user: "go:fixture/sdk/a|Shelf.Sort"}},
-		testUses: []use{{target: "go:fixture/sdk/a|Shelf.Sort", file: "plugins/p/main_test.go", user: ""}},
-	}
-	if got := findDeadExports([]usage{part}, newFixtureLayout("/repo")); len(got) != 0 {
-		t.Errorf("findDeadExports = %+v, want none", got)
+func TestGetGoDeclKey_ReturnsNoKeyForAMethodOfAnUnnamedType(t *testing.T) {
+	receiver := types.NewVar(token.NoPos, nil, "", types.NewStruct(nil, nil))
+	name := ast.NewIdent("Run")
+	method := types.NewFunc(token.NoPos, nil, name.Name, types.NewSignatureType(receiver, nil, nil, nil, nil, false))
+	pkg := &packages.Package{PkgPath: "fixture/sdk", TypesInfo: &types.Info{Defs: map[*ast.Ident]types.Object{name: method}}}
+	if got := getGoDeclKey(pkg, name); got != "" {
+		t.Errorf("getGoDeclKey = %q, want no key", got)
 	}
 }

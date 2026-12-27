@@ -96,17 +96,6 @@ const createWindow = (answers: Answers = {}) => {
 }
 
 describe('the commands over files', () => {
-  it('offer a folder to make and a document to open, and no way to move a file', () => {
-    const { set } = createWindow()
-
-    expect(set.commands.map((one) => one.id)).toStrictEqual([
-      'app:file.download',
-      'app:file.dropDownload',
-      'app:folder.create',
-      'app:file.open#document',
-    ])
-  })
-
   it('carry out the commands that make a folder and move a file', () => {
     const { set } = createWindow()
 

@@ -4,6 +4,7 @@ package core
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -172,6 +174,7 @@ func TestOnlyTheTokenOfThePhoneIsABearerToken(t *testing.T) {
 		isAccepted    bool
 	}{
 		{"Bearer " + filterToken, true},
+		{"\u00a0Bearer " + filterToken + "\u00a0", true},
 		{filterToken, false},
 		{"Bearer another-token", false},
 		{"", false},
@@ -191,5 +194,50 @@ func TestTheVaultsFolderItselfIsNoVault(t *testing.T) {
 
 	if answer.Code != http.StatusForbidden || core.calls != 0 {
 		t.Errorf("adding the vaults folder / as a vault answered %d after %d calls of the core, want %d and none", answer.Code, core.calls, http.StatusForbidden)
+	}
+}
+
+func TestRegisterVault_RegistersVaultAtResolvedPath(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := filepath.EvalSymlinks(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := makeConfig(dir)
+	res := makeResources(io.Discard)
+
+	filed, err := registerVault(cfg, res, link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filed != resolved {
+		t.Errorf("filed under %q, want %q", filed, resolved)
+	}
+	again, err := registerVault(cfg, res, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again != filed {
+		t.Errorf("registering the same vault again filed it under %q, want %q", again, filed)
+	}
+}
+
+func TestRegisterVault_ErrorsWithoutConfigFolder(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	filed, err := registerVault(container.Config{}, makeResources(io.Discard), t.TempDir())
+	if err == nil || filed != "" {
+		t.Errorf("registerVault answered %q, %v for a machine with no configuration folder, want no path and an error", filed, err)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -132,5 +133,87 @@ func TestTruncateBodyRedactsAKeyAcrossTheSizeLimit(t *testing.T) {
 
 	if strings.Contains(got, key[:len(key)-1]) {
 		t.Errorf("the logged body ends with %q, the key without its last character", got[len(got)-len(key)-len("…"):])
+	}
+}
+
+type stepClock struct {
+	times []time.Time
+	index atomic.Int32
+}
+
+func (c *stepClock) Now() time.Time {
+	i := int(c.index.Add(1) - 1)
+	if i >= len(c.times) {
+		return c.times[len(c.times)-1]
+	}
+	return c.times[i]
+}
+
+func TestALoggedBodyIsTruncatedOnlyOverTheLimit(t *testing.T) {
+	whole := strings.Repeat("a", 2048)
+
+	if got := truncateBody([]byte(whole), ""); got != whole {
+		t.Errorf("a body of the limit is logged with %d bytes", len(got))
+	}
+	if got := truncateBody([]byte(whole+"b"), ""); got != whole+"…" {
+		t.Errorf("a body over the limit is logged with %d bytes", len(got))
+	}
+}
+
+func TestARequestWithoutBodiesIsTracedInTwoEntriesWithItsTime(t *testing.T) {
+	start := time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC)
+	source := &stepClock{times: []time.Time{start, start.Add(42 * time.Millisecond)}}
+	gateway := New(source)
+	t.Cleanup(gateway.Close)
+	var entries []entry
+	gateway.SetTracer(func(_ context.Context, level logs.Level, message string, properties map[string]any) {
+		entries = append(entries, entry{level, message, properties})
+	})
+	traced := traceCall{path: "/models", started: source.Now(), limit: time.Second}
+
+	gateway.traceRequest(t.Context(), traced, http.MethodGet, "m1", nil)
+	gateway.traceResponse(t.Context(), traced, &http.Response{StatusCode: http.StatusOK, Header: http.Header{}}, nil)
+
+	if len(entries) != 2 || entries[1].properties["elapsed_ms"] != int64(42) {
+		t.Errorf("entries = %v, want two and 42 ms", entries)
+	}
+}
+
+func TestARequestThatGetsNoAnswerIsTracedAsAWarning(t *testing.T) {
+	gateway, entries, call := traceServer(t, func(http.ResponseWriter, *http.Request) {})
+	gateway.clients.loopbackOnly = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) { return nil, errors.New("reset") })}
+	var out map[string]any
+
+	err := gateway.send(t.Context(), call, time.Second, endpoint{http.MethodGet, "/models"}, nil, &out)
+
+	last := (*entries)[len(*entries)-1]
+	if err == nil || last.level != logs.Warning || last.properties["stage"] != "request" || last.properties["status"] != 0 {
+		t.Errorf("err = %v, last entry = %v", err, last)
+	}
+}
+
+func TestTheAnswerOfAFailedStatusIsTraced(t *testing.T) {
+	gateway, entries, call := traceServer(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusMultipleChoices) })
+	var out map[string]any
+
+	err := gateway.send(t.Context(), call, time.Second, endpoint{http.MethodGet, "/models"}, nil, &out)
+
+	last := (*entries)[len(*entries)-1]
+	if err == nil || last.message != "Connection response received" || last.properties["status"] != http.StatusMultipleChoices {
+		t.Errorf("err = %v, last entry = %v", err, last)
+	}
+}
+
+func TestABodyThatCannotBeReadAgainIsNotLogged(t *testing.T) {
+	for name, getBody := range map[string]func() (io.ReadCloser, error){
+		"no copy":              nil,
+		"a copy that fails":    func() (io.ReadCloser, error) { return nil, errors.New("no copy") },
+		"a copy with an error": func() (io.ReadCloser, error) { return io.NopCloser(errReader{err: errors.New("broken")}), nil },
+	} {
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "http://localhost", nil)
+		request.GetBody = getBody
+		if got := readRequestBody(request); got != nil {
+			t.Errorf("%s: body = %q, want none", name, got)
+		}
 	}
 }

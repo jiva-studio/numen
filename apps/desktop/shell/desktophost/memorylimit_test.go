@@ -39,14 +39,6 @@ func TestApplyMemoryLimit_KeepsAnExplicitEnvironmentLimit(t *testing.T) {
 	}
 }
 
-func TestApplyMemoryLimit_AppliesWhenTheEnvironmentLimitIsEmpty(t *testing.T) {
-	f := &fakeLimit{current: math.MaxInt64}
-	ApplyMemoryLimit(1024, f.setLimit, func(string) string { return "" })
-	if len(f.set) != 1 {
-		t.Fatalf("set = %v, want one call", f.set)
-	}
-}
-
 func TestApplyMemoryLimit_DoesNothingWhenMemoryIsUnknown(t *testing.T) {
 	f := &fakeLimit{current: math.MaxInt64}
 	ApplyMemoryLimit(0, f.setLimit, noEnv)

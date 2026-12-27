@@ -16,6 +16,7 @@ describe('a figure still on its way', () => {
 
     expect(pill.attributes('role')).toBe('status')
     expect(pill.attributes('aria-label')).toBe('still being counted')
+    expect(pill.text()).toBe('')
   })
 
   it('gives way to the figure, which is then what is read', () => {

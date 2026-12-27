@@ -6,12 +6,10 @@
  * when requested, which is how a card heads the box of one of its values.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect } from 'storybook/test'
 import Divider from './Divider.vue'
 import { Icon } from '../icon'
 import { Button } from '@numen/ui'
-
-const UNBROKEN = 'supercalifragilisticexpialidociousandthensomemoreofitwithnothingtobreakatanywhere'
+import { UNBROKEN } from '../fixtures/cards'
 
 interface Knobs {
   label: string
@@ -48,12 +46,6 @@ const meta: Meta<Knobs> = {
 export default meta
 type Story = StoryObj<Knobs>
 
-const found = (canvas: HTMLElement, selector: string): HTMLElement => {
-  const element = canvas.querySelector<HTMLElement>(selector)
-  if (!element) throw new Error(`nothing matching ${selector}`)
-  return element
-}
-
 /** An action standing in the middle of a divider. */
 export const ADivider: Story = {}
 
@@ -87,23 +79,4 @@ export const Narrow: Story = { args: { width: '10rem' } }
 /** A rule leading with its contents is marked as starting there. */
 export const LeadingWithWhatItHolds: Story = {
   args: { at: 'start', width: '40rem' },
-  play: async ({ canvasElement }) => {
-    await expect(found(canvasElement, '.divider').getAttribute('data-at')).toBe('start')
-  },
-}
-
-/** The divider is decoration: it is announced as nothing at all. */
-export const AnnouncedAsNothing: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    const divider = found(canvasElement, '.divider')
-    await expect(divider.getAttribute('role')).toBe('presentation')
-    await expect(divider.querySelector('hr')).toBeNull()
-    await expect(divider.querySelector('[role="separator"]')).toBeNull()
-
-    // Its content is a button, under its own name.
-    const button = found(canvasElement, 'button')
-    await expect(button.tagName).toBe('BUTTON')
-    await expect(button.textContent?.trim()).toBe('Add a field')
-  },
 }

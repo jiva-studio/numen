@@ -1,6 +1,6 @@
 /**
  * Messages sent in a saved chat on the home screen, and what the chat shows once it is opened again, over an archive
- * of chats and a history of the vault held in memory.
+ * of chats held in memory.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -11,8 +11,8 @@ import { FloatingBar } from '@numen/mobile-ui'
 import type { Agent } from '@/features/agent-chat'
 import { createAgentApi } from '@/features/agent-chat'
 import { createAgentClients } from '@/shared/api/clients'
+import { createHistoryChanges } from '@/shared/testing/historyWire'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
-import { createRunHistory } from '@/shared/testing/runHistory'
 import { NO_PLUGINS, agent, createStoryPhone } from '@/testing/home'
 import HomeScreen from './HomeScreen.vue'
 
@@ -127,13 +127,13 @@ describe('a message sent in a chat', () => {
 
 describe('a saved answer that changed notes', () => {
   async function openAnsweredChat() {
-    const history = createRunHistory('notebook')
     const archive = await createArchive(true)
-    history.add(RUN, [{ kind: 'write', path: 'Seeds.md' }])
     const undos: string[] = []
     const transport = createCoreTransport({
       history: {
-        listChanges: history.listChanges,
+        listChanges: () => ({
+          changes: createHistoryChanges(RUN, [{ kind: 'write', path: 'Seeds.md' }]),
+        }),
         undoChangeSet: (request) => {
           undos.push(request.changeSet)
           return { undone: ['Seeds.md'] }

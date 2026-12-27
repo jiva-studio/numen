@@ -7,10 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"connectrpc.com/connect"
-
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
@@ -52,27 +49,6 @@ func getToolInstructions(listing ToolList) map[string][]string {
 		byTool[one.GetName()] = one.Instructions
 	}
 	return byTool
-}
-
-func TestAToolListsTheInstructionsOfItsSpecOnTheWire(t *testing.T) {
-	res, err := registryHandler{registry: newRegistryWithInstructions(t)}.ListTools(t.Context(), connect.NewRequest(&v1.ListToolsRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	specs := res.Msg.GetTools()
-	if len(specs) != 3 {
-		t.Fatalf("%d tools listed", len(specs))
-	}
-	if got := specs[0].GetInstructions(); !slices.Equal(got, []string{findSentence, writeSentence}) {
-		t.Errorf("fixture_find lists the instructions %q", got)
-	}
-	if got := specs[1].GetInstructions(); !slices.Equal(got, []string{writeSentence}) {
-		t.Errorf("fixture_write lists the instructions %q", got)
-	}
-	if got := specs[2].GetInstructions(); len(got) != 0 {
-		t.Errorf("fixture_list has no instructions in its spec and lists %q", got)
-	}
 }
 
 func TestToolInstructionsAreSentToAClientOverTheWire(t *testing.T) {

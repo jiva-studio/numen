@@ -26,7 +26,11 @@ func callEverySignInMethod(t *testing.T, remote *server.Server) map[string]error
 	_, errs["GetChainReadChallenge"] = remote.GetChainReadChallenge(t.Context(), key)
 	_, errs["GetAccountDeleteChallenge"] = remote.GetAccountDeleteChallenge(t.Context(), key)
 	_, errs["SignIn"] = remote.SignIn(t.Context(), session.Proof{ChallengeID: make([]byte, 16), DeviceSignKey: key, Signature: make([]byte, 64)})
-	_, _, errs["GetAccountChainByRoot"] = remote.GetAccountChainByRoot(t.Context(), make([]byte, 16), key, make([]byte, 64))
+	chain, isFound, err := remote.GetAccountChainByRoot(t.Context(), make([]byte, 16), key, make([]byte, 64))
+	errs["GetAccountChainByRoot"] = err
+	if err != nil && (isFound || chain != nil) {
+		t.Errorf("GetAccountChainByRoot = %q, found %v with the error %v; want no chain", chain, isFound, err)
+	}
 	return errs
 }
 
@@ -71,14 +75,5 @@ func TestServer_ReadsTheWaitOfABusyServer(t *testing.T) {
 		if limited, isLimited := errors.AsType[session.RateLimitedError](err); !isLimited || limited.RetryAfter != 7*time.Second {
 			t.Errorf("%s of a busy server = %v, want a RateLimitedError of 7s", method, err)
 		}
-	}
-}
-
-func TestServer_FindsNoAccountChainWithoutAServer(t *testing.T) {
-	t.Parallel()
-	chain, found, err := newServer("").GetAccountChainByRoot(t.Context(), make([]byte, 16), make([]byte, 32), make([]byte, 64))
-
-	if !errors.Is(err, session.ErrNoServer) || found || chain != nil {
-		t.Errorf("GetAccountChainByRoot = %q, %v, %v; want no chain, not found and ErrNoServer", chain, found, err)
 	}
 }

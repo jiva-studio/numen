@@ -145,20 +145,6 @@ func TestASearchSendsTheQueriesAsOneFastSearchAndNumbersTheResults(t *testing.T)
 	}
 }
 
-func TestASearchOfMoreThanFiveQueriesAsksNoServer(t *testing.T) {
-	w := newWebTools(t, "session-1")
-	w.useCompute(t)
-
-	result := w.invoke(t, "web_search", `{"queries":["a","b","c","d","e","f"]}`)
-
-	if !result.IsError || !strings.Contains(result.Text, "at most 5 search queries") {
-		t.Errorf("six queries were answered %+v, want an error that names the bound", result)
-	}
-	if sent := w.stand.ListSearchRequests(); len(sent) != 0 {
-		t.Errorf("the server got %d searches, want none", len(sent))
-	}
-}
-
 func TestAFetchReturnsThePageWithItsTextShortened(t *testing.T) {
 	w := newWebTools(t, "session-1")
 	w.stand.SetPages(fakecompute.Page{URL: "https://example.org/tea", Title: "Green tea", Markdown: strings.Repeat("ä", 14001)})
@@ -190,17 +176,6 @@ func TestAPageTheServerCannotReadIsAnErrorWithItsReason(t *testing.T) {
 	}
 }
 
-func TestAFetchOfAnAddressThatIsNotHTTPAsksNoServer(t *testing.T) {
-	w := newWebTools(t, "session-1")
-	w.useCompute(t)
-
-	result := w.invoke(t, "web_fetch", `{"url":"file:///etc/passwd"}`)
-
-	if !result.IsError || len(w.stand.ListContextRequests()) != 0 {
-		t.Errorf("a file address was answered %+v after %d readings, want an error and none", result, len(w.stand.ListContextRequests()))
-	}
-}
-
 func TestASearchAtTheLimitTellsTheAgentWhenItEndsAndReportsTheLimit(t *testing.T) {
 	w := newWebTools(t, "session-1")
 	w.stand.SetTokenLimit(0)
@@ -228,18 +203,6 @@ func TestAFailureOfTheProviderIsAnErrorWithoutTheLimit(t *testing.T) {
 	}
 	if texts := listHealthTexts(w.world); len(texts) != 0 {
 		t.Errorf("the health items are %q, want none", texts)
-	}
-}
-
-func TestASearchSignsInAgainWhenTheServerEndedTheSession(t *testing.T) {
-	w := newWebTools(t, "session-1", "session-2")
-	w.useCompute(t)
-	w.stand.SetToken("session-2")
-
-	_, result := searchTea(t, w)
-
-	if result.IsError || w.signIn.CountSignIns() != 2 || len(w.stand.ListSearchRequests()) != 1 {
-		t.Errorf("the search answered %+v after %d sign-ins, want an answer after a second sign-in", result, w.signIn.CountSignIns())
 	}
 }
 

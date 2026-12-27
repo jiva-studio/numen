@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createMockHostServices, createMockPluginContext } from '../src/testing/mockContext'
-import type { PluginVault } from '../src/context'
 import type { ConnectionHost } from '../src/connections'
 
 const CONVERSATION = 'conversation'
@@ -27,20 +26,6 @@ describe('mock plugin context', () => {
     ])
     d.dispose()
     expect(ctx.getRegisteredTabKinds()).toHaveLength(0)
-  })
-
-  it('holds no editor settings until a test gives them', () => {
-    const ctx = createMockPluginContext()
-
-    expect(ctx.settings.getEditor()).toBeUndefined()
-  })
-
-  it('starts with the editor settings a test gives it', () => {
-    const ctx = createMockPluginContext({
-      initialEditorSettings: { lineNumbers: true, softWrap: false },
-    })
-
-    expect(ctx.settings.getEditor()).toStrictEqual({ lineNumbers: true, softWrap: false })
   })
 
   it('returns the editor settings a test sets and calls the handlers when they arrive', () => {
@@ -125,19 +110,6 @@ describe('mock plugin context', () => {
     expect(ctx.getRegisteredSlotViews()).toEqual([{ id: 'bar', component: {} }])
     d.dispose()
     expect(ctx.getRegisteredSlotViews()).toHaveLength(0)
-  })
-
-  it('describes the application build', () => {
-    const ctx = createMockPluginContext({
-      app: { name: 'numen', version: '2026.10.3', build: 42, platform: 'windows' },
-    })
-    expect(ctx.identity.app).toEqual({
-      name: 'numen',
-      version: '2026.10.3',
-      build: 42,
-      platform: 'windows',
-    })
-    expect(createMockPluginContext().identity.app.platform).toBe('linux')
   })
 
   it('opens web addresses only', async () => {
@@ -285,26 +257,6 @@ describe('mock plugin context', () => {
     expect(ctx.identity.subscriptions.length).toBe(2)
     ctx.dispose()
     expect(ctx.identity.subscriptions.length).toBe(0)
-  })
-
-  it('opens tab through openTab method', async () => {
-    const host = createMockHostServices()
-    const result = await host.tabs.open?.('url', 'https://example.com')
-    expect(result).toBe('url:https://example.com')
-  })
-
-  it('forwards the provided buffers and closeTab, and closes nothing by default', () => {
-    const buffers = { track: () => ({ dispose: vi.fn() }) } as unknown as NonNullable<
-      PluginVault['buffers']
-    >
-    const closeTab = vi.fn()
-
-    const host = createMockHostServices({ buffers, closeTab })
-
-    expect(host.vault.buffers).toBe(buffers)
-    expect(host.tabs.close).toBe(closeTab)
-    expect(createMockHostServices().vault).not.toHaveProperty('buffers')
-    expect(() => createMockHostServices().tabs.close('tab-1')).not.toThrow()
   })
 
   it('tracks license state, key and change listeners', () => {

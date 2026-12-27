@@ -8,8 +8,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { asFailure } from '@numen/plugin-sdk'
 
-vi.stubGlobal('window', { location: { origin: 'http://numen.invalid' } })
-
 /** The request as the transport serialised it. */
 let request: Record<string, unknown>[] = []
 
@@ -64,15 +62,6 @@ describe('the settings of a preset', () => {
       load: { mon: 50 },
     })
     expect(answer.value.at).toBe('12:7:ab 34 Daily.md')
-  })
-
-  it('take the default for a rule the file leaves unnamed', async () => {
-    replyWith({
-      preset: { path: 'Daily.md', title: 'Daily', settings: { learned: 'unspecified' } },
-    })
-
-    const answer = await presets.read('Daily.md')
-    expect(answer.ok ? answer.value.preset?.settings.learned : null).toBe(DEFAULTS.learned)
   })
 
   it('are no preset at all where the read failed', async () => {

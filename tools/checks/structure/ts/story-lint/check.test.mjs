@@ -25,7 +25,7 @@ describe("the libraries whose story files are read", () => {
       "libs/ui/components/src/shared/ui/a/A.stories.ts",
       "libs/ui/components/src/shared/ui/b/B.stories.ts",
       "libs/ui/workbench/src/screens/Window.stories.ts",
-      "libs/plugin/sdk-ts/stories/Loose.stories.ts",
+      "libs/plugin/host/stories/Loose.stories.ts",
       "plugins/notes/frontend/ui/Editor.stories.ts",
     ];
     assert.deepEqual([...findStoryLibraries(files)], [

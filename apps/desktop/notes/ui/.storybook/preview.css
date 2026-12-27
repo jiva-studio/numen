@@ -12,7 +12,7 @@ html {
   background: var(--numen-surface);
   color: var(--numen-ink);
   font-family: var(--numen-font-sans);
-  font-size: var(--numen-font-size);
+  font-size: calc(var(--numen-font-size) * var(--numen-interface-scale));
 }
 
 /* A picture is taken of a still page: nothing moves while it is taken. */

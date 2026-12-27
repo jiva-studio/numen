@@ -310,19 +310,6 @@ describe('the settings read again', () => {
     expect(app.get('[data-setting="md.numen.sync/syncIntervalSeconds"]').element).toBe(row)
   })
 
-  it('keeps the value the person chose when a slower read brings the last one', async () => {
-    const { core, app } = await startPhone()
-    const slow = core.hold('GetSettings')
-    await openSettings('sync')
-    slow.stop()
-
-    await tap(/^Sync interval/)
-    await tap('5 minutes')
-    await slow.answer()
-
-    expect(getInterval(app)).toContain('5 minutes')
-  })
-
   it('shows a value changed elsewhere after the person chose another one', async () => {
     const { core, app } = await startPhone()
     await openSettings('sync')

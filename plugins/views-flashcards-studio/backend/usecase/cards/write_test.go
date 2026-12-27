@@ -113,10 +113,7 @@ func newWriteForDeck(t *testing.T, vs vaulted, path, body string) cards.Write {
 
 func newWriteForDeckIndexed(t *testing.T, vs vaulted, path, body string, index note.IndexUpdater) cards.Write {
 	t.Helper()
-	write(t, vs.first, path, "---\ntype: deck\n---\n"+body)
-	if err := vs.index(t)(t.Context(), vs.first, nil); err != nil {
-		t.Fatal(err)
-	}
+	vs.setNote(t, path, vaulttest.NewDeck("---\ntype: deck\n---\n"+body))
 	return cards.NewWrite(
 		vs.ports.Readers, vs.ports.Writers, vs.queries, index,
 		vaulttest.NewClock(), machineclock.Entropy{})
@@ -193,11 +190,8 @@ func TestWritingADeckMintsAMarkForEveryCardCarryingNone(t *testing.T) {
 func TestAMarkIsSavedInTheFilesOwnLineEnding(t *testing.T) {
 	vs := newVaults(t)
 	body := "\n## Llama\n\n[[Animal]]\n\n### Name\n\nLlama\n"
-	write(t, vs.first, "decks/Crlf.md",
-		strings.ReplaceAll("---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: deck\n---\n"+body, "\n", "\r\n"))
-	if err := vs.index(t)(t.Context(), vs.first, nil); err != nil {
-		t.Fatal(err)
-	}
+	vs.setNote(t, "decks/Crlf.md", vaulttest.NewDeck(
+		strings.ReplaceAll("---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: deck\n---\n"+body, "\n", "\r\n")))
 
 	w := cards.NewWrite(
 		vs.ports.Readers, vs.ports.Writers, vs.queries, indexNothing,
@@ -314,10 +308,7 @@ func TestWritingAnUntouchedDeckChangesNothing(t *testing.T) {
 			vs := newVaults(t)
 			raw := strings.ReplaceAll(
 				"---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: deck\n---\n"+body, "\n", ending)
-			write(t, vs.first, "decks/Whole.md", raw)
-			if err := vs.index(t)(t.Context(), vs.first, nil); err != nil {
-				t.Fatal(err)
-			}
+			vs.setNote(t, "decks/Whole.md", vaulttest.NewDeck(raw))
 
 			w := cards.NewWrite(
 				vs.ports.Readers, vs.ports.Writers,

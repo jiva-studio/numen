@@ -305,13 +305,6 @@ describe('the todos frontend', () => {
     ])
   })
 
-  it('asks for a full check at once when the vault reports a change with no paths', () => {
-    const { host, fake } = setup()
-    host.events.emitVaultChange({})
-
-    expect(fake.calls.refreshIndex).toEqual([{ paths: [], renamed: [] }])
-  })
-
   it('stops following the backend and sends nothing more when the plugin stops', async () => {
     const { context, host, fake, clock } = setup()
     fake.push({ revision: 1, isReady: true })

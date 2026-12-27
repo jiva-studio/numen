@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
 
@@ -15,8 +16,8 @@ import (
 func TestTheMinutesCloseTheDayWhicheverWayThePresetCounts(t *testing.T) {
 	t.Parallel()
 	for _, counts := range []string{"cards", "shows"} {
-		s := openVault(t, map[string]string{
-			"Term.md": term,
+		s := openVault(t, vaulttest.Notes{
+			"Term.md": vaulttest.NewCardModel("Term", term),
 			"On.md": preset("goal: minutes_a_day\nminutes_a_day: 1\n" +
 				"new_a_day: 0\nreviews_a_day: 0\ncounts: " + counts + "\n"),
 			"decks/On.md": deckOf("On", 40, 0),
@@ -81,9 +82,9 @@ const theCeiling = 20 * time.Minute
 func TestAGoalIsACeilingOverEveryDeckOfThePreset(t *testing.T) {
 	t.Parallel()
 	for _, decks := range []int{1, 2, 5} {
-		files := map[string]string{
-			"Sanskrit.md": "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n" +
-				"new_a_day: 9999\nreviews_a_day: 9999\n---\n\n# Sanskrit\n",
+		files := vaulttest.Notes{
+			"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n"+
+				"new_a_day: 9999\nreviews_a_day: 9999\n---\n\n# Sanskrit\n"),
 		}
 		for d := range decks {
 			deck := "---\ntype: deck\nlinks:\n  - to: Sanskrit\n    role: ref\n    type: preset\n---\n"
@@ -92,7 +93,7 @@ func TestAGoalIsACeilingOverEveryDeckOfThePreset(t *testing.T) {
 					"\n## Word %d.%d ^c%02d%06d\n\n[[Term]]\n\n### Word\n\nW\n\n### Meaning\n\nM\n",
 					d, i, d, i)
 			}
-			files[fmt.Sprintf("decks/D%d.md", d)] = deck
+			files[fmt.Sprintf("decks/D%d.md", d)] = vaulttest.NewDeck(deck, vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md"))
 		}
 		files["Term.md"] = getVault()["Term.md"]
 
@@ -132,9 +133,9 @@ func (s vaulted) minutes(t *testing.T, day review.Day, now time.Time) time.Durat
 // The same ceiling holds when sessions are started deck by deck.
 func TestSessionDeckByDeckStaysBelowTheOneCeiling(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{
-		"Sanskrit.md": "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n" +
-			"new_a_day: 9999\nreviews_a_day: 9999\n---\n\n# Sanskrit\n",
+	files := vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n"+
+			"new_a_day: 9999\nreviews_a_day: 9999\n---\n\n# Sanskrit\n"),
 		"Term.md": getVault()["Term.md"],
 	}
 	for d := range 3 {
@@ -144,7 +145,7 @@ func TestSessionDeckByDeckStaysBelowTheOneCeiling(t *testing.T) {
 				"\n## Word %d.%d ^c%02d%06d\n\n[[Term]]\n\n### Word\n\nW\n\n### Meaning\n\nM\n",
 				d, i, d, i)
 		}
-		files[fmt.Sprintf("decks/D%d.md", d)] = deck
+		files[fmt.Sprintf("decks/D%d.md", d)] = vaulttest.NewDeck(deck, vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md"))
 	}
 
 	s := openVault(t, files)
@@ -186,9 +187,9 @@ func TestSessionDeckByDeckStaysBelowTheOneCeiling(t *testing.T) {
 // not open a budget of that deck's own.
 func TestOneDeckIsHandedNoMoreThanTheDayContains(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{
-		"Sanskrit.md": "---\ntype: preset\ngoal: retention\nnew_a_day: 30\n" +
-			"reviews_a_day: 30\nretention: 0.9\n---\n\n# Sanskrit\n",
+	files := vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\ntype: preset\ngoal: retention\nnew_a_day: 30\n"+
+			"reviews_a_day: 30\nretention: 0.9\n---\n\n# Sanskrit\n"),
 		"Term.md": getVault()["Term.md"],
 	}
 	for d := range 3 {
@@ -198,7 +199,7 @@ func TestOneDeckIsHandedNoMoreThanTheDayContains(t *testing.T) {
 				"\n## Word %d.%d ^c%02d%06d\n\n[[Term]]\n\n### Word\n\nW\n\n### Meaning\n\nM\n",
 				d, i, d, i)
 		}
-		files[fmt.Sprintf("decks/D%d.md", d)] = deck
+		files[fmt.Sprintf("decks/D%d.md", d)] = vaulttest.NewDeck(deck, vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md"))
 	}
 
 	s := openVault(t, files)
@@ -240,7 +241,7 @@ func deckAt(pos int) string { return fmt.Sprintf("decks/D%d.md", pos) }
 
 func newDeckVault(tb testing.TB, front string, decks ...int) vaulted {
 	tb.Helper()
-	files := map[string]string{"Term.md": term, "Steady.md": preset(front)}
+	files := vaulttest.Notes{"Term.md": vaulttest.NewCardModel("Term", term), "Steady.md": preset(front)}
 	for item, cards := range decks {
 		files[deckAt(item)] = deckOf("Steady", cards, item*1000)
 	}

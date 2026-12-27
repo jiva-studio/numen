@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 	"unsafe"
+
+	ort "github.com/getcharzp/onnxruntime_purego"
 )
 
 // fakeRuntime records every call a Graph makes and answers with the outputs it
@@ -138,5 +140,47 @@ func TestNewRunnerAndCopyOutputError(t *testing.T) {
 	run.calls.GetData = func(_, _ uintptr) uintptr { return 1 }
 	if err := run.CopyOutput(0, got); err == nil {
 		t.Fatal("CopyOutput succeeded when GetData failed")
+	}
+}
+
+func TestNewGraphValidationAndConstruction(t *testing.T) {
+	inNames := MakeCNames("in")
+	outNames := MakeCNames("out")
+	var val ort.Value
+	*(*uintptr)(unsafe.Pointer(&val)) = 42
+
+	if g, ok := NewGraph(Calls{}, nil, inNames, outNames, []*ort.Value{&val}); ok || g != nil {
+		t.Errorf("NewGraph(nil session) = %v, %v; want nil, false", g, ok)
+	}
+
+	var zeroSess ort.Session
+	if g, ok := NewGraph(Calls{}, &zeroSess, inNames, outNames, []*ort.Value{&val}); ok || g != nil {
+		t.Errorf("NewGraph(zero handle) = %v, %v; want nil, false", g, ok)
+	}
+
+	var sess ort.Session
+	*(*uintptr)(unsafe.Pointer(&sess)) = 99
+	if g, ok := NewGraph(Calls{}, &sess, inNames, outNames, nil); ok || g != nil {
+		t.Errorf("NewGraph(mismatched inputs) = %v, %v; want nil, false", g, ok)
+	}
+
+	g, ok := NewGraph(Calls{}, &sess, inNames, outNames, []*ort.Value{&val})
+	if !ok || g == nil {
+		t.Fatalf("NewGraph valid = %v, %v; want non-nil, true", g, ok)
+	}
+	if g.session != 99 || len(g.inputs) != 1 || g.inputs[0] != 42 {
+		t.Errorf("graph session=%d inputs=%v, want 99 and [42]", g.session, g.inputs)
+	}
+}
+
+func TestCopyOutputNilDataReturnsError(t *testing.T) {
+	f := &fakeRuntime{output: []float32{1}}
+	run := newFakeRun(f, 1)
+	run.calls.GetData = func(_, _ uintptr) uintptr {
+		run.data = nil
+		return 0
+	}
+	if err := run.CopyOutput(0, make([]float32, 1)); err == nil {
+		t.Fatal("CopyOutput with nil data succeeded, want error")
 	}
 }

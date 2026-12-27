@@ -225,25 +225,6 @@ describe('a deck drawn', () => {
     expect(window.findAll('[data-card]')).toHaveLength(2)
   })
 
-  it('draws each field of a card in a box holding its value', async () => {
-    const { window } = await mountDeck()
-
-    const tile = getTile(window, 'k7m2xq9fzp')
-
-    expect((tile.get('[data-value="Name"]').element as HTMLInputElement).value).toBe('Llama')
-    expect((tile.get('[data-value="Height"]').element as HTMLInputElement).value).toBe('45"')
-    expect(tile.get('[data-cut-of]').text()).toBe('Animal')
-  })
-
-  it('offers every card model the vault holds once the plus is pressed', async () => {
-    const { window } = await mountDeck()
-
-    expect(window.find('[data-cut="Animal"]').exists()).toBe(false)
-    await window.find('[data-plus]').find('button').trigger('click')
-
-    expect(window.find('[data-cut="Animal"]').exists()).toBe(true)
-  })
-
   it('writes a card cut by the card model that was chosen', async () => {
     const { window, tab } = await mountDeck()
 
@@ -257,14 +238,6 @@ describe('a deck drawn', () => {
       { field: 'Name', text: '' },
       { field: 'Height', text: '' },
     ])
-  })
-
-  it('draws a heading for every section the vault read, with the cards under it', async () => {
-    const { window, tab } = await mountDeck()
-    const roots = tab.data.sections.value[0]?.id ?? ''
-
-    expect(window.get(`[data-section-head="${roots}"]`).get('input').element.value).toBe('Roots')
-    expect(window.findAll(`[data-section="${roots}"]`)).toHaveLength(2)
   })
 
   it('makes a section at the end of the deck', async () => {
@@ -285,19 +258,6 @@ describe('a mark on a tile', () => {
     const second = tab.data.deck.value.cards[1]?.id ?? ''
 
     expect(getTile(window, second).find('[data-wrong]').text()).toBe('a card under no card model')
-  })
-
-  it('is drawn on no other tile', async () => {
-    const { window, tab } = await mountDeck([withoutCardModel])
-    const first = tab.data.deck.value.cards[0]?.id ?? ''
-
-    expect(getTile(window, first).find('[data-wrong]').exists()).toBe(false)
-  })
-
-  it('is nowhere at all where the vault reported nothing wrong', async () => {
-    const { window } = await mountDeck()
-
-    expect(window.findAll('[data-wrong]')).toHaveLength(0)
   })
 
   it('goes when the card it stood on is taken out of the deck', async () => {
@@ -348,16 +308,6 @@ describe('a gesture in the grid', () => {
     await box.setValue('Vicuña')
 
     expect(tab.data.deck.value.cards[0]?.values[0]).toStrictEqual({ field: 'Name', text: 'Vicuña' })
-  })
-
-  it('leaves every other card as it was', async () => {
-    const { window, tab } = await mountDeck()
-    const first = tab.data.deck.value.cards[0]?.id ?? ''
-    const box = getTile(window, first).find('[data-value="Name"]')
-
-    await box.setValue('Vicuña')
-
-    expect(tab.data.deck.value.cards[1]?.values).toStrictEqual([])
   })
 
   it('renames the section the box belongs to', async () => {

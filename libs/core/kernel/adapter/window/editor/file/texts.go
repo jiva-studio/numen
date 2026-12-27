@@ -22,7 +22,7 @@ import (
 type Texts struct {
 	vault       Vault
 	read        *file.ReadText
-	write       *file.WriteFile
+	save        *file.SaveText
 	reportIndex func(isOutdated bool, err error)
 	wake        indexing.WriteWake
 }
@@ -30,9 +30,9 @@ type Texts struct {
 // NewTexts is the part of FileService that reads and writes whole text files. reportIndex shows what a write did
 // to the index; wake is notified of every write that reached the vault, and may be nil.
 func NewTexts(
-	window Vault, read *file.ReadText, write *file.WriteFile, reportIndex func(isOutdated bool, err error), wake indexing.WriteWake,
+	window Vault, read *file.ReadText, save *file.SaveText, reportIndex func(isOutdated bool, err error), wake indexing.WriteWake,
 ) *Texts {
-	return &Texts{vault: window, read: read, write: write, reportIndex: reportIndex, wake: wake}
+	return &Texts{vault: window, read: read, save: save, reportIndex: reportIndex, wake: wake}
 }
 
 // ReadTextFile reads the file at the path as text, with its stat.
@@ -56,7 +56,7 @@ func (h *Texts) ReadTextFile(
 	}), nil
 }
 
-// WriteTextFile replaces the file at the path with the text, if it still has the hash of the baseline.
+// WriteTextFile replaces the file at the path with the text and keeps a version that is not the baseline in a copy.
 func (h *Texts) WriteTextFile(
 	ctx context.Context, r *connect.Request[v1.WriteTextFileRequest],
 ) (*connect.Response[v1.WriteTextFileResponse], error) {
@@ -64,8 +64,8 @@ func (h *Texts) WriteTextFile(
 	if err != nil {
 		return nil, err
 	}
-	written, err := h.write.Execute(
-		ctx, showing, r.Msg.GetPath(), []byte(r.Msg.GetText()), convertFileStatFromWire(r.Msg.GetBaseline()),
+	written, err := h.save.Execute(
+		ctx, showing, r.Msg.GetPath(), r.Msg.GetText(), convertFileStatFromWire(r.Msg.GetBaseline()),
 	)
 	h.reportIndex(written.IndexOutdated, err)
 	if errors.Is(err, windowdomain.ErrClosing) {

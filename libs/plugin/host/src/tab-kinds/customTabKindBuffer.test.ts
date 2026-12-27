@@ -57,7 +57,6 @@ describe('createBufferedNoteState', () => {
       setBody: vi.fn(),
       save: vi.fn(),
       keep: vi.fn(),
-      take: vi.fn(),
     }
     return { buffer, noteRef, errRef }
   }
@@ -84,9 +83,9 @@ describe('createBufferedNoteState', () => {
     expect(reveal).toHaveBeenCalledExactlyOnceWith(9)
   })
 
-  it('stays on its note when the store keeps the text of a stale tab', async () => {
+  it('stays on its note when the store keeps the text of a removed file', async () => {
     const { buffer, noteRef } = createMockBuffer()
-    noteRef.value = { path: 'notes/Entropy.md', body: 'mine', state: 'stale' }
+    noteRef.value = { path: 'notes/Entropy.md', body: 'mine', state: 'gone' }
     const scope = effectScope()
     const state = scope.run(() =>
       createBufferedNoteState(
@@ -104,7 +103,7 @@ describe('createBufferedNoteState', () => {
       path: 'notes/Entropy.md',
       title: 'Entropy (draft)',
     })
-    expect(state.fileConflict.value).toBe('stale')
+    expect(state.fileConflict.value).toBe('gone')
     scope.stop()
   })
 
@@ -157,14 +156,14 @@ describe('createBufferedNoteState', () => {
     expect(state.isLoading.value).toBe(true)
     expect(state.fileConflict.value).toBeNull()
 
-    noteRef.value = { path: '', body: 'updated', state: 'stale' }
+    noteRef.value = { path: '', body: 'updated', state: 'stuck' }
     errRef.value = 'conflict err'
     await new Promise((r) => setTimeout(r, 0))
     expect(state.path).toBe('notes/buf.md')
     expect(state.title).toBe('buf')
     expect(state.note.value).toEqual({ path: 'notes/buf.md', body: 'updated' })
     expect(state.isLoading.value).toBe(false)
-    expect(state.fileConflict.value).toBe('stale')
+    expect(state.fileConflict.value).toBeNull()
     expect(state.errorMessage.value).toBe('conflict err')
 
     noteRef.value = { path: 'notes/buf.md', body: 'gone body', state: 'gone' }
@@ -173,8 +172,6 @@ describe('createBufferedNoteState', () => {
 
     state.keepMine()
     expect(buffer.keep).toHaveBeenCalledWith('tab-buf')
-    state.takeFile()
-    expect(buffer.take).toHaveBeenCalledWith('tab-buf')
     state.updateBody('new text')
     expect(buffer.setBody).toHaveBeenCalledWith('tab-buf', 'new text')
     state.save()

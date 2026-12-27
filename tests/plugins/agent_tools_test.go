@@ -29,13 +29,14 @@ func (bearerTransport) RoundTrip(request *http.Request) (*http.Response, error) 
 	return http.DefaultTransport.RoundTrip(request)
 }
 
-func startAgent(t *testing.T, toolPlugin string, notes map[string]string) (*core, *agent) {
+func startAgent(t *testing.T, toolPlugin string, notes map[string]string, others ...string) (*core, *agent) {
 	t.Helper()
 	port := findFreePort(t)
-	c := startCore(t, notes, map[string]map[string]any{
-		mcpServerPlugin: {"port": port, "token": mcpToken},
-		toolPlugin:      nil,
-	})
+	enabled := map[string]map[string]any{mcpServerPlugin: {"port": port, "token": mcpToken}, toolPlugin: nil}
+	for _, one := range others {
+		enabled[one] = nil
+	}
+	c := startCore(t, notes, enabled)
 	client := sdk.NewClient(&sdk.Implementation{Name: "plugin-tests", Version: "1"}, nil)
 	session, err := client.Connect(context.WithoutCancel(t.Context()), &sdk.StreamableClientTransport{
 		Endpoint:             "http://127.0.0.1:" + strconv.Itoa(port) + "/mcp",

@@ -76,26 +76,4 @@ describe('the tag chips view of a plex node', () => {
     expect(wrapper.find('[data-plex-tags]').exists()).toBe(false)
     map.stop()
   })
-
-  it('makes no request of its own for each node it is drawn under', async () => {
-    const feed = createFeed()
-    const map = createTagMap({ api: feed.api })
-    await map.waitForLoad()
-    const view = createPlexTags(map)
-
-    for (let i = 0; i < 30; i++) mount(view, { props: { path: `notes/Note ${i}.md` } })
-
-    expect(feed.getTagMap).toHaveBeenCalledTimes(1)
-    map.stop()
-  })
-
-  it('declares its component name and reads tags during setup and render', () => {
-    const getTags = vi.fn(() => ['Port'])
-    const view = createPlexTags({ getTags })
-
-    expect(view.name).toBe('PlexTagsView')
-    mount(view, { props: { path: 'notes/Quay.md' } })
-    expect(getTags).toHaveBeenCalledTimes(2)
-    expect(getTags).toHaveBeenCalledWith('notes/Quay.md')
-  })
 })

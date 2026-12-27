@@ -2,26 +2,22 @@ package link_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/linkjson"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/playerpage"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/random"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/queuetest"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
 )
@@ -46,6 +42,8 @@ type sites struct {
 	startedOnce sync.Once
 	gate        chan struct{}
 	sound       fetch.Copy
+	prose       string
+	textErr     error
 }
 
 func (s *sites) CanCopy(address string) bool { return address == videoAddress }
@@ -60,9 +58,13 @@ func (s *sites) GetMetadata(context.Context, string) (fetch.Metadata, error) {
 
 func (s *sites) GetText(_ context.Context, address string, _ fetch.PreferredCaptions) (fetch.Text, error) {
 	s.texts.Add(1)
+	if s.textErr != nil {
+		return fetch.Text{}, s.textErr
+	}
 	switch address {
 	case articleAddress:
-		return fetch.Text{Producer: "article", Title: "Tidal Mills", Prose: "A tidal mill stored seawater behind a sluice gate."}, nil
+		prose := cmp.Or(s.prose, "A tidal mill stored seawater behind a sluice gate.")
+		return fetch.Text{Producer: "article", Title: "Tidal Mills", Prose: prose}, nil
 	case videoAddress:
 		return fetch.Text{Producer: "captions", Cues: []fetch.Cue{
 			{Text: "The tide comes in.", From: 0, To: 1500},
@@ -101,34 +103,46 @@ func (s *sites) Download(_ context.Context, _ string, media fetch.Media, into io
 	return fetch.Copy{MediaType: "video/mp4", Extension: ".mp4"}, err
 }
 
+// world is the links over the vault Mills and the sites they fetch from.
 type world struct {
-	vault *hosttest.Vault
-	store *hosttest.Store
-	texts *hosttest.Texts
-	queue *queuetest.Log
-	sites *sites
-	links links
-	limit int64
+	spaces *testsupport.Spaces
+	vault  *testsupport.Vault
+	feed   *testsupport.Feed
+	store  *testsupport.Folder
+	texts  *testsupport.Texts
+	queue  *testsupport.Queue
+	sites  *sites
+	links  *link.TestLinks
+	limit  int64
 
 	isTextAutomatic atomic.Bool
 }
 
-func newWorld(t *testing.T) *world {
+func newWorld(t *testing.T, others ...domain.VaultID) *world {
 	t.Helper()
-	vault := hosttest.New("Mills")
-	w := &world{
-		vault: vault, store: vault.Store(), texts: hosttest.NewTexts(vault.Vault().ID, pluginID),
-		queue: queuetest.NewLog(), sites: &sites{clip: bytes.Repeat([]byte("frame "), 1000)},
+	mills := testsupport.NewSpace("Mills", pluginID)
+	beside := make([]*testsupport.Space, 0, len(others))
+	for _, id := range others {
+		beside = append(beside, testsupport.NewSpace(id, pluginID))
 	}
-	w.links = newLinks(link.Host{PluginID: pluginID, GetVault: vaultsOf(vault), Store: foldersOf(vault), GetTexts: textsOf(w.texts), Queue: w.queue,
-		Clock: newFakeClock(time.Unix(1_700_000_000, 0)), Entropy: random.Entropy{}},
+	w := &world{
+		spaces: testsupport.NewSpaces(mills, beside...),
+		vault:  mills.Vault, feed: mills.Feed, store: mills.Folder, texts: mills.Texts,
+		queue: testsupport.NewQueue(), sites: &sites{clip: bytes.Repeat([]byte("frame "), 1000)},
+	}
+	w.links = w.openLinks(t)
+	return w
+}
+
+func (w *world) openLinks(t *testing.T) *link.TestLinks {
+	t.Helper()
+	links := link.NewTestLinks(link.NewTestHost(w.spaces, w.queue),
 		func() ports.Fetcher { return w.sites },
 		func() fetch.Settings {
 			return fetch.Settings{CopyMaxSize: w.limit, IsTextDownloadAutomatic: w.isTextAutomatic.Load()}
 		})
-	w.texts.SetStore(pluginID, w.store)
-	t.Cleanup(w.links.Close)
-	return w
+	t.Cleanup(links.Close)
+	return links
 }
 
 func (w *world) create(t *testing.T, address string) link.Link {
@@ -142,18 +156,13 @@ func (w *world) createIn(t *testing.T, folder, address string) link.Link {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.vault.Scan(t.Context(), []string{made.Path}); err != nil {
-		t.Fatal(err)
-	}
-	content, _ := w.vault.ReadContent(made.Path)
-	w.texts.WriteFile(made.Path, []byte(content))
 	return made
 }
 
 func (w *world) readProperty(t *testing.T, path, key string) string {
 	t.Helper()
 	content, _ := w.vault.ReadContent(path)
-	note := markdown.Parse(domain.FileStat{Path: path, Kind: "", Size: 0, ModTime: time.Time{}}, []byte(content))
+	note := markdown.Parse(domain.FileStat{Path: path}, []byte(content))
 	value, isText := note.Frontmatter[key].(string)
 	if !isText {
 		return ""
@@ -161,23 +170,18 @@ func (w *world) readProperty(t *testing.T, path, key string) string {
 	return value
 }
 
-func (w *world) readLiveText(t *testing.T, path string) string {
+func (w *world) requireVersion(t *testing.T, made link.Link, kind domain.TextKind, text string) {
 	t.Helper()
-	listing, err := w.texts.ListVersions(t.Context(), path)
-	if err != nil {
-		t.Fatal(err)
+	want := host.TextPut{
+		Path: made.Path, Key: made.Key, SourceProperty: domain.TextSourceProperty{Key: "url", Value: made.URL}, Kind: kind, File: made.Key + ".jsonl",
 	}
-	for _, version := range listing.Versions {
-		if version.GetID() != listing.Live {
-			continue
-		}
-		whole, err := host.ReadWholeText(t.Context(), w.texts, version)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return whole.Text
+	if puts := w.texts.ListPuts(); !slices.Equal(puts, []host.TextPut{want}) {
+		t.Errorf("the versions put are %+v, want %+v", puts, want)
 	}
-	return ""
+	content, err := w.store.Read(t.Context(), want.File)
+	if err != nil || string(content) != text {
+		t.Errorf("the text is %s (%v), want %s", content, err, text)
+	}
 }
 
 func TestCreateMakesANoteOfTypeLinkWithTheAddress(t *testing.T) {
@@ -186,6 +190,9 @@ func TestCreateMakesANoteOfTypeLinkWithTheAddress(t *testing.T) {
 
 	if !strings.HasPrefix(made.Path, "links/") || !strings.HasSuffix(made.Path, ".md") {
 		t.Errorf("the link is filed at %s", made.Path)
+	}
+	if want := "8b233f30df0e01b2cd8818df1b267534cfcd030edb7cfa3cba2e865624d18f36"; made.Key != want {
+		t.Errorf("the files of the link are named %q, want the hash of its address %s", made.Key, want)
 	}
 	content, _ := w.vault.ReadContent(made.Path)
 	if !strings.Contains(content, "type: link\n") || !strings.Contains(content, "url: "+articleAddress+"\n") {
@@ -214,19 +221,8 @@ func TestAnArticleIsThePlainTextVersionOfItsLink(t *testing.T) {
 	if err := w.links.FetchText(t.Context(), made); err != nil {
 		t.Fatal(err)
 	}
-	listing, err := w.texts.ListVersions(t.Context(), made.Path)
-	if err != nil || len(listing.Versions) != 1 || listing.Live == "" {
-		t.Fatalf("the versions are %+v (%v)", listing, err)
-	}
-	if kind := listing.Versions[0].Kind; kind != "article" {
-		t.Errorf("an article is %q text", kind)
-	}
-	if text := w.readLiveText(t, made.Path); text != "A tidal mill stored seawater behind a sluice gate." {
-		t.Errorf("the article reads %q", text)
-	}
-	if record, err := w.store.Read(t.Context(), made.Key+".json"); err != nil || !strings.Contains(string(record), `"Tidal Mills"`) {
-		t.Errorf("the record reads %s (%v), want the title Tidal Mills", record, err)
-	}
+
+	w.requireVersion(t, made, "article", `{"text":"A tidal mill stored seawater behind a sluice gate."}`+"\n")
 	if tasks := w.queue.ListTasks(); len(tasks) != 0 {
 		t.Errorf("tasks are left shown: %+v", tasks)
 	}
@@ -239,17 +235,10 @@ func TestCaptionsAreTheTimedTextVersionOfTheirLink(t *testing.T) {
 	if err := w.links.FetchText(t.Context(), made); err != nil {
 		t.Fatal(err)
 	}
-	listing, err := w.texts.ListVersions(t.Context(), made.Path)
-	if err != nil || len(listing.Versions) != 1 || listing.Versions[0].Kind != "captions" {
-		t.Fatalf("the versions are %+v (%v)", listing, err)
-	}
-	page, err := w.texts.ReadText(t.Context(), made.Path, listing.Live, "")
-	if err != nil || len(page.Segments) != 2 {
-		t.Fatalf("the captions read as %+v (%v)", page, err)
-	}
-	if second := page.Segments[1]; second.Text != "The wheel turns.\n" || second.Selector != `{"t":[1.5,3]}` {
-		t.Errorf("the second caption is %+v", second)
-	}
+
+	w.requireVersion(t, made, "captions", `{"text":"The tide comes in.\n","selector":{"t":[0,1.5]}}
+{"text":"The wheel turns.\n","selector":{"t":[1.5,3]}}
+`)
 }
 
 func TestFetchText_AsksAnEmptyAddressOnEachRun(t *testing.T) {
@@ -264,12 +253,8 @@ func TestFetchText_AsksAnEmptyAddressOnEachRun(t *testing.T) {
 	if count := w.sites.texts.Load(); count != 2 {
 		t.Errorf("the address was asked %d times, want twice", count)
 	}
-	listing, err := w.texts.ListVersions(t.Context(), made.Path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(listing.Versions) != 0 {
-		t.Errorf("an address that publishes nothing has versions %+v", listing.Versions)
+	if puts := w.texts.ListPuts(); len(puts) != 0 {
+		t.Errorf("an address that publishes nothing has versions %+v", puts)
 	}
 }
 
@@ -349,48 +334,22 @@ func TestTheTextIsStoredInTheCommonFormatAlone(t *testing.T) {
 	}
 }
 
-func (w *world) deleteVersion(t *testing.T, made link.Link) {
-	t.Helper()
-	if err := w.store.Delete(t.Context(), made.Key+".jsonl"); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.texts.RemoveVersion(t.Context(), made.Path, made.Key); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestFetchTextFetchesADeletedTextAgain(t *testing.T) {
 	w := newWorld(t)
 	made := w.create(t, articleAddress)
 	if err := w.links.FetchText(t.Context(), made); err != nil {
 		t.Fatal(err)
 	}
-	w.deleteVersion(t, made)
-	if text := w.readLiveText(t, made.Path); text != "" {
-		t.Errorf("the deleted article reads %q", text)
+	if err := w.store.Delete(t.Context(), made.Key+".jsonl"); err != nil {
+		t.Fatal(err)
 	}
+	w.texts.RemoveVersions(made.Path)
 
 	if err := w.links.FetchText(t.Context(), made); err != nil {
 		t.Fatal(err)
 	}
-	if count := w.sites.texts.Load(); count != 2 {
-		t.Errorf("the address was asked %d times, want twice", count)
-	}
-	if text := w.readLiveText(t, made.Path); text == "" {
-		t.Error("a second run leaves no article")
-	}
-}
 
-func TestFetchTextStoresTheArticleOfANewLink(t *testing.T) {
-	w := newWorld(t)
-	made := w.create(t, articleAddress)
-
-	if err := w.links.FetchText(t.Context(), made); err != nil {
-		t.Fatal(err)
-	}
-	if text := w.readLiveText(t, made.Path); text == "" {
-		t.Error("the new link has no article")
-	}
+	w.requireVersion(t, made, "article", `{"text":"A tidal mill stored seawater behind a sluice gate."}`+"\n")
 }
 
 func (w *world) edit(t *testing.T, made link.Link) link.Link {
@@ -398,7 +357,6 @@ func (w *world) edit(t *testing.T, made link.Link) link.Link {
 	content, _ := w.vault.ReadContent(made.Path)
 	content += "Seen on a visit to the estuary.\n"
 	w.vault.WriteFile(made.Path, content)
-	w.texts.WriteFile(made.Path, []byte(content))
 	edited, err := w.links.Read(t.Context(), made.Path)
 	if err != nil {
 		t.Fatal(err)
@@ -443,71 +401,23 @@ func TestCopyWritesTheAddressOfTheMediaIntoTheNote(t *testing.T) {
 	}
 }
 
-func TestTheTextIsLiveAfterTheMediaAddressIsSet(t *testing.T) {
-	w := newWorld(t)
-	made := w.create(t, videoAddress)
-	if err := w.links.FetchText(t.Context(), made); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := w.links.Copy(t.Context(), made, fetch.MediaVideo); err != nil {
-		t.Fatal(err)
-	}
-
-	content, _ := w.vault.ReadContent(made.Path)
-	w.texts.WriteFile(made.Path, []byte(content))
-	if text := w.readLiveText(t, made.Path); text == "" {
-		t.Error("the note with its media has no live text")
-	}
-}
-
 func TestTheTextIsMadeFromTheURLAsTheNoteWritesIt(t *testing.T) {
 	w := newWorld(t)
-	made := w.create(t, articleAddress)
-	if err := w.links.FetchText(t.Context(), made); err != nil {
+	const written = "https://Tidal-Mills.example/history/rance#gates"
+	w.vault.WriteFile("links/mill.md", "---\ntype: link\nurl: "+written+"\n---\n")
+	found, err := w.links.Read(t.Context(), "links/mill.md")
+	if err != nil {
 		t.Fatal(err)
 	}
 
-	listing, err := w.texts.ListVersions(t.Context(), made.Path)
-	if err != nil || len(listing.Versions) != 1 {
-		t.Fatalf("the versions are %+v (%v)", listing, err)
-	}
-	version := listing.Versions[0]
-	if want := (domain.TextSourceProperty{Key: "url", Value: articleAddress}); version.SourceProperty != want || version.InputHash != "" {
-		t.Errorf("the version is made from %+v with input hash %q, want %+v and none", version.SourceProperty, version.InputHash, want)
-	}
-}
-
-func TestTheTextStaysLiveAfterAnEditOfTheNote(t *testing.T) {
-	w := newWorld(t)
-	made := w.create(t, articleAddress)
-	if err := w.links.FetchText(t.Context(), made); err != nil {
+	if err := w.links.FetchText(t.Context(), found); err != nil {
 		t.Fatal(err)
 	}
 
-	edited := w.edit(t, made)
-
-	listing, err := w.texts.ListVersions(t.Context(), edited.Path)
-	if err != nil || listing.Live != domain.TextVersionID(pluginID+"/"+made.Key) {
-		t.Errorf("after an edit the live version is %q (%v)", listing.Live, err)
+	if found.Address != articleAddress || found.URL != written {
+		t.Errorf("the link is %+v, want the address %s and the url %s", found, articleAddress, written)
 	}
-}
-
-func TestTheTextIsNotLiveOnceTheURLChanges(t *testing.T) {
-	w := newWorld(t)
-	made := w.create(t, articleAddress)
-	if err := w.links.FetchText(t.Context(), made); err != nil {
-		t.Fatal(err)
-	}
-
-	content, _ := w.vault.ReadContent(made.Path)
-	content = strings.Replace(content, "url: "+articleAddress, "url: https://example.org/another-mill", 1)
-	w.vault.WriteFile(made.Path, content)
-	w.texts.WriteFile(made.Path, []byte(content))
-
-	if listing, err := w.texts.ListVersions(t.Context(), made.Path); err != nil || listing.Live != "" {
-		t.Errorf("after the url changed the live version is %q (%v), want none", listing.Live, err)
-	}
+	w.requireVersion(t, found, "article", `{"text":"A tidal mill stored seawater behind a sluice gate."}`+"\n")
 }
 
 func TestCopyRecordsNoVersion(t *testing.T) {
@@ -516,7 +426,6 @@ func TestCopyRecordsNoVersion(t *testing.T) {
 	if err := w.links.FetchText(t.Context(), made); err != nil {
 		t.Fatal(err)
 	}
-	w.texts.TakeChanges()
 
 	read, err := w.links.Read(t.Context(), made.Path)
 	if err != nil {
@@ -525,8 +434,8 @@ func TestCopyRecordsNoVersion(t *testing.T) {
 	if _, err := w.links.Copy(t.Context(), read, fetch.MediaVideo); err != nil {
 		t.Fatal(err)
 	}
-	if changes := w.texts.TakeChanges(); len(changes) != 0 {
-		t.Errorf("writing the media address put versions of %v", changes)
+	if puts := w.texts.ListPuts(); len(puts) != 1 {
+		t.Errorf("the versions put are %+v, want the one of the text", puts)
 	}
 }
 
@@ -568,8 +477,8 @@ func TestALinkOfTheShownVaultCarriesItsIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if vaultID := w.vault.Vault().ID; made.Vault != vaultID || read.Vault != vaultID {
-		t.Errorf("the link is made in %q and read in %q, want %q both times", made.Vault, read.Vault, vaultID)
+	if made.Vault != "Mills" || read.Vault != "Mills" {
+		t.Errorf("the link is made in %q and read in %q, want Mills both times", made.Vault, read.Vault)
 	}
 }
 
@@ -594,11 +503,7 @@ func TestCopyOfAStoredVideoSetsTheMediaOfANewNote(t *testing.T) {
 }
 
 func TestCopyInTwoVaultsOnTheSamePathReportsTwoTasks(t *testing.T) {
-	w := newWorld(t)
-	chemistry := hosttest.New("Chemistry")
-	w.vault.LinkBeside(chemistry)
-	chemTexts := w.texts.With("Chemistry")
-	chemTexts.SetStore(pluginID, chemistry.Store())
+	w := newWorld(t, "Chemistry")
 
 	const chunk = 1 << 20
 	w.sites.clip = bytes.Repeat([]byte("a"), 2*chunk)
@@ -648,34 +553,8 @@ func TestCopyInTwoVaultsOnTheSamePathReportsTwoTasks(t *testing.T) {
 	if tasks := w.queue.ListTasks(); len(tasks) != 0 {
 		t.Errorf("tasks %+v after both copies ended", tasks)
 	}
+	w.links.Close()
 	if size, isStarted, err := w.links.StartMediaCopy(t.Context(), inMills, fetch.MediaVideo); err != nil || isStarted || size != 2*chunk {
 		t.Errorf("StartMediaCopy when already kept = (%d, %v, %v), want (%d, false, nil)", size, isStarted, err, 2*chunk)
-	}
-}
-
-func newFakeClock(start time.Time) *clocktest.Fake {
-	source := new(clocktest.Fake)
-	source.Set(start)
-	return source
-}
-
-// links is the use cases of the package over one host, built as the service builds them.
-type links struct {
-	*link.Background
-	*link.Notes
-	*link.TextFetch
-	*link.MediaCopy
-	*link.MissingTexts
-	*link.Importer
-}
-
-func newLinks(h link.Host, fetcher func() ports.Fetcher, settings func() fetch.Settings) links {
-	work := link.NewBackground(h)
-	notes := link.NewNotes(h, work, fetcher, playerpage.Renderer{})
-	texts := link.NewTextFetch(h, work, fetcher, settings, linkjson.Codec{})
-	copies := link.NewMediaCopy(h, work, fetcher, settings)
-	return links{
-		Background: work, Notes: notes, TextFetch: texts, MediaCopy: copies,
-		MissingTexts: link.NewMissingTexts(h, work, texts, settings), Importer: link.NewImporter(work, notes, texts, copies),
 	}
 }

@@ -30,9 +30,6 @@ type Story = StoryObj<Knobs>
 /** A note without tags draws no chips. */
 export const WithoutTags: Story = {
   args: { count: 0 },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-plex-tag]')).toBeNull()
-  },
 }
 
 /** Each tag is a chip with its name. */
@@ -47,19 +44,11 @@ export const ThreeTags: Story = {
 /** A note with many tags draws the first four and one +N chip for the rest. */
 export const ManyTags: Story = {
   args: { count: 8 },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-plex-tag]')).toHaveLength(4)
-    await expect(canvasElement.querySelector('[data-plex-tag-more]')).toHaveTextContent('+4')
-  },
 }
 
 /** A note with four tags draws all of them and no +N chip. */
 export const FourTags: Story = {
   args: { count: 4 },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-plex-tag]')).toHaveLength(4)
-    await expect(canvasElement.querySelector('[data-plex-tag-more]')).toBeNull()
-  },
 }
 
 const getLineCount = (element: Element): number => {

@@ -41,7 +41,7 @@ func TestASpliceOutsideTheBodyIsRefused(t *testing.T) {
 	}{
 		{"beginning before the body", -1, 2},
 		{"ending before it begins", 3, 1},
-		{"reaching past the end", 0, 999},
+		{"reaching one byte past the end", 0, len("body\n") + 1},
 	} {
 		if err := d.ReplaceBody(one.start, one.end, "x"); err == nil {
 			t.Errorf("%s: %d:%d was allowed", one.name, one.start, one.end)

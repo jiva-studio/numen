@@ -48,14 +48,6 @@ const openVersions = async (
 }
 
 describe('the Version history tab', () => {
-  it('is the last tab where the registry lists releases of the plugin', () => {
-    const tabs = drawPage(createMockReport())
-      .findAll('[role="tab"]')
-      .map((one) => one.text())
-
-    expect(tabs.at(-1)).toBe('Version history')
-  })
-
   it('is left out where the registry lists no release', () => {
     const tabs = drawPage(createMockReport({ releases: [] }))
       .findAll('[role="tab"]')

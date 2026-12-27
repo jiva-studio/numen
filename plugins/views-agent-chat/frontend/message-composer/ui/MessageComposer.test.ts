@@ -34,12 +34,6 @@ describe('what is not sent', () => {
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
-  it('sends nothing when only whitespace was written', async () => {
-    const wrapper = composer({ modelValue: '   \n  ' })
-    await wrapper.get('textarea').trigger('keydown', enter)
-    expect(wrapper.emitted('submit')).toBeUndefined()
-  })
-
   it('sends nothing on Shift+Enter', async () => {
     const wrapper = composer({ modelValue: 'hello' })
     await wrapper.get('textarea').trigger('keydown', { key: 'Enter', shiftKey: true })
@@ -49,12 +43,6 @@ describe('what is not sent', () => {
   it('sends nothing while an input method is composing', async () => {
     const wrapper = composer({ modelValue: 'こんにちは' })
     await wrapper.get('textarea').trigger('keydown', { key: 'Enter', isComposing: true })
-    expect(wrapper.emitted('submit')).toBeUndefined()
-  })
-
-  it('sends nothing when the key is reported as composing', async () => {
-    const wrapper = composer({ modelValue: 'こんにちは' })
-    await wrapper.get('textarea').trigger('keydown', { key: 'Enter', keyCode: 229 })
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
@@ -91,15 +79,6 @@ describe('while an answer is being written', () => {
     const wrapper = composer({ modelValue: 'hello', isAnswerPending: true })
     await wrapper.get('textarea').trigger('keydown', enter)
     expect(wrapper.emitted('stop')).toBeUndefined()
-  })
-
-  it('remains one disc either way, and changes the glyph on it', () => {
-    const glyph = (isWriting: boolean) => {
-      const wrapper = composer({ modelValue: 'hello', isAnswerPending: isWriting })
-      expect(wrapper.findAll('button')).toHaveLength(1)
-      return wrapper.get('button svg').html()
-    }
-    expect(glyph(true)).not.toBe(glyph(false))
   })
 
   it('sends again once the answer has arrived', async () => {

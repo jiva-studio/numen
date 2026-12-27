@@ -3,7 +3,7 @@
  * uses.
  */
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { createMobileClients, startCore, type MobileClients } from './clients'
+import { createMobileClients, hasCoreMoved, startCore, type MobileClients } from './clients'
 
 const PORT = 41234
 
@@ -99,5 +99,18 @@ describe('startCore and the identity and plugin calls of the page', () => {
     expect(answer).toStrictEqual({ ok: true, value: { vaults: [] } })
     expect(request).toEqual([`http://127.0.0.1:${PORT}/test.sync.service/ListRemoteVaults`])
     expect(authorized).toEqual(['Bearer t0ken'])
+  })
+})
+
+describe('hasCoreMoved', () => {
+  it.each([
+    ['false for the same port and token', {}, false],
+    ['true for another port', { port: PORT + 1 }, true],
+    ['true for another token', { token: 'n3w-t0ken' }, true],
+  ])('returns %s', async (_name, change, expected) => {
+    const wire = { origin: `http://127.0.0.1:${PORT}`, token: 't0ken' }
+    plugin.start.mockResolvedValueOnce({ ...(await plugin.start()), ...change })
+
+    expect(await hasCoreMoved(wire)).toBe(expected)
   })
 })

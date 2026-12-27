@@ -23,7 +23,6 @@ export function createNoteStore(): NoteStore {
     setBody: ignore,
     save: ignore,
     keep: ignore,
-    take: ignore,
     flushPending: () => Promise.resolve(),
     getOpenNote: (id) => {
       const path = paths.get(id) ?? ''

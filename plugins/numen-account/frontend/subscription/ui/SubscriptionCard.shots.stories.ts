@@ -64,7 +64,7 @@ export const KeyRefused: Story = {
 export const KeyLinked: Story = {
   tags: ['screenshot'],
   parameters: {
-    screenshot: [{ name: 'sync-key-linked', app: 'docs', width: 640, height: 236 }],
+    screenshot: [{ name: 'sync-key-linked', app: 'docs', width: 640, height: 236, drawn: 10_000 }],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)

@@ -562,6 +562,13 @@ func TestExecute_ReceivesHeartbeatAndHintEventsAndResetsSilence(t *testing.T) {
 		t.Errorf("woke = %q, want vault-1", woke)
 	}
 
+	// The silence counted from the last hint ends the stream.
+	thirdSilence.release <- nil
+	clock.awaitWaitOf(t, retryWait)
+	if got := w.getCloseCount(); got != 1 {
+		t.Errorf("closes after the silence = %d, want 1", got)
+	}
+
 	cancel()
 	if err := <-finished; !errors.Is(err, context.Canceled) {
 		t.Errorf("Execute() error = %v, want context.Canceled", err)
@@ -588,27 +595,6 @@ func TestExecute_AlreadyCanceledBeforeFirstOpenReturnsImmediately(t *testing.T) 
 	}
 	if len(clock.getWaits()) != 0 {
 		t.Errorf("clock waits = %v, want none", clock.getWaits())
-	}
-}
-
-func TestIsTerminal_CoversEveryTerminalError(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name string
-		err  error
-		want bool
-	}{
-		{"device revoked", session.DeviceRevokedError{}, true},
-		{"update required", session.ErrUpdateRequired, true},
-		{"no identity", session.ErrNoIdentity, true},
-		{"sync not chosen", session.ErrSyncNotChosen, true},
-		{"unauthenticated", session.ErrUnauthenticated, true},
-		{"transient", errors.New("temporary"), false},
-		{"nil", nil, false},
-	} {
-		if got := isTerminal(tc.err); got != tc.want {
-			t.Errorf("isTerminal(%s) = %v, want %v", tc.name, got, tc.want)
-		}
 	}
 }
 

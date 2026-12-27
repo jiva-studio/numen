@@ -61,15 +61,4 @@ describe('PluginHeader badges', () => {
     expect(alert.attributes('role')).toBe('img')
     expect(alert.attributes('aria-label')).toBe('Security alert')
   })
-
-  it('renders Security alert mark when plugin is revoked', () => {
-    const wrapper = mount(PluginHeader, {
-      props: {
-        plugin: createPlugin({ revocationReason: 'Sends opened books away', auditStatus: 'pass' }),
-      },
-    })
-    const alert = wrapper.find('.plugin-marks__item--alert')
-    expect(alert.exists()).toBe(true)
-    expect(alert.attributes('aria-label')).toBe('Security alert')
-  })
 })

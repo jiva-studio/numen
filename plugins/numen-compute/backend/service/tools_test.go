@@ -2,14 +2,10 @@ package service
 
 import (
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"strconv"
-	"sync"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 )
 
@@ -21,37 +17,24 @@ type transcriptAnswer struct {
 	Version string `json:"version"`
 }
 
-// agentTools is the tools of the plugin over the transcription of the test, with the Compute stand-in behind a
-// gate that holds each recording until release.
+// agentTools is the tools of the plugin over the transcription of the test, whose server keeps each recording until
+// release is called.
 type agentTools struct {
 	*transcription
 	registry *tools.Registry
-	gateURL  string
+	server   string
 	release  func()
 }
 
 func newAgentTools(t *testing.T) *agentTools {
 	t.Helper()
 	w := newTranscription(t, "session-1")
-	released := make(chan struct{})
-	gate := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == fakecompute.ListenPath {
-			select {
-			case <-released:
-			case <-r.Context().Done():
-				return
-			}
-		}
-		w.stand.ServeHTTP(rw, r)
-	}))
-	t.Cleanup(gate.Close)
-	release := sync.OnceFunc(func() { close(released) })
-	t.Cleanup(release)
+	release := w.holdRecordings(t)
 	registry, err := newTools(w.transcriber, w.settings, w.built.offer, w.built.web)
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := &agentTools{transcription: w, registry: registry, gateURL: gate.URL + "/", release: release}
+	a := &agentTools{transcription: w, registry: registry, server: w.settings.GetServer(), release: release}
 	a.setOffered(false)
 	a.useCompute(t)
 	return a
@@ -59,7 +42,7 @@ func newAgentTools(t *testing.T) *agentTools {
 
 func (a *agentTools) setOffered(isOffered bool) {
 	a.settings.Apply(map[string]string{
-		hostsettings.SettingServer:       a.gateURL,
+		hostsettings.SettingServer:       a.server,
 		hostsettings.SettingSignInServer: a.signIn.URL,
 		"offerTranscriptionToAgent":      strconv.FormatBool(isOffered),
 	})
@@ -82,7 +65,7 @@ func (a *agentTools) isListed(t *testing.T) bool {
 func (a *agentTools) createTranscript(t *testing.T, path string) (transcriptAnswer, *tools.CallResponse) {
 	t.Helper()
 	response, err := a.registry.InvokeTool(t.Context(), tools.Call{
-		Name: "transcript_create", Arguments: []byte(`{"path":"` + path + `"}`), VaultID: string(a.vault.Vault().ID),
+		Name: "transcript_create", Arguments: []byte(`{"path":"` + path + `"}`), VaultID: string(lectures),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -106,8 +89,8 @@ func TestTranscriptCreateIsNotOfferedWhileTheSettingIsOff(t *testing.T) {
 	if response.GetError() != tools.ErrorCodeUnknownTool {
 		t.Errorf("a call with the setting off was answered %+v, want an unknown tool", response)
 	}
-	if a.transcriber.IsRunning(a.vault.Vault().ID, lecture) || len(a.queue.ListTasks()) != 0 {
-		t.Errorf("a call with the setting off started a transcription; tasks %+v", a.queue.ListTasks())
+	if a.transcriber.IsRunning(lectures, lecture) || len(a.tasks.ListTasks()) != 0 {
+		t.Errorf("a call with the setting off started a transcription; tasks %+v", a.tasks.ListTasks())
 	}
 }
 
@@ -123,7 +106,7 @@ func TestTranscriptCreateTranscribesARecordingWhileTheSettingIsOn(t *testing.T) 
 	if response.GetError() != tools.ErrorCodeUnspecified || response.GetResult().GetIsError() {
 		t.Fatalf("the first call was answered %+v", response)
 	}
-	tasks := a.queue.ListTasks()
+	tasks := a.tasks.ListTasks()
 	if started.State != "started" || started.Path != lecture || started.TaskID == "" || len(tasks) != 1 || tasks[0].ID != started.TaskID {
 		t.Fatalf("the first call answered %+v with the tasks %+v, want the task it started", started, tasks)
 	}
@@ -135,7 +118,8 @@ func TestTranscriptCreateTranscribesARecordingWhileTheSettingIsOn(t *testing.T) 
 
 	a.release()
 	a.waitUntilNoRun(t, lecture)
-	live, _ := a.readLiveTranscript(t, lecture)
+	live := newTranscriptVersion(lecture, lectureSound)
+	a.space.Texts.SetVersions(lecture, live.GetID(), live)
 	done, _ := a.createTranscript(t, lecture)
 	if done.State != "done" || done.Path != lecture || done.Version == "" || done.Version != string(live.GetID()) {
 		t.Errorf("a call on the transcribed recording answered %+v, want done with the live version %s", done, live.GetID())

@@ -2,37 +2,43 @@ package service_test
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/service"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/tagcache"
 )
 
 type plugin struct {
-	vault *hosttest.Vault
-	app   *service.App
+	vault  *testsupport.Garden
+	folder testsupport.Folder
+	app    *service.App
 }
 
-func newPlugin(t *testing.T, files map[string]string) plugin {
+func newPlugin(t *testing.T, values map[string]any) plugin {
 	t.Helper()
-	v := hosttest.New("garden")
-	for path, content := range files {
-		v.WriteFile(path, content)
-	}
+	garden, folder := testsupport.NewGarden(values), testsupport.Folder{}
+	return newPluginOver(t, garden, folder, folder)
+}
+
+func newPluginOver(t *testing.T, garden *testsupport.Garden, folder testsupport.Folder, store tagcache.Store) plugin {
+	t.Helper()
 	app, err := service.NewApp(func(id domain.VaultID) tagcache.Vault {
-		return tagcache.Vault{Frontmatter: v.With(id), Feed: v.With(id), Store: v.Store().With(id)}
+		if id != "garden" {
+			t.Errorf("the plugin opened the vault %q", id)
+		}
+		return tagcache.Vault{Frontmatter: garden, Feed: garden, Store: store, Properties: garden, Files: garden}
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return plugin{vault: v, app: app}
+	return plugin{vault: garden, folder: folder, app: app}
 }
 
 func (p plugin) listTags(t *testing.T, input string) service.TagListOutput {
@@ -57,11 +63,11 @@ func (p plugin) listTags(t *testing.T, input string) service.TagListOutput {
 }
 
 func TestTagListReturnsTheTreeWithTheNotesOfEachTag(t *testing.T) {
-	p := newPlugin(t, map[string]string{
-		"a.md": "---\ntags: [Projects/Web, '#projects']\n---\n",
-		"b.md": "---\ntags: projects/web/api\n---\n",
-		"c.md": "---\ntags: [River]\n---\n",
-		"d.md": "# no tags\n",
+	p := newPlugin(t, map[string]any{
+		"a.md": []any{"Projects/Web", "#projects"},
+		"b.md": "projects/web/api",
+		"c.md": []any{"River"},
+		"d.md": nil,
 	})
 
 	got := p.listTags(t, `{}`)
@@ -78,7 +84,7 @@ func TestTagListReturnsTheTreeWithTheNotesOfEachTag(t *testing.T) {
 }
 
 func TestTagListWithATagListsOnlyThatTagAndItsNestedTags(t *testing.T) {
-	p := newPlugin(t, map[string]string{"a.md": "---\ntags: [Projects/Web, River]\n---\n"})
+	p := newPlugin(t, map[string]any{"a.md": []any{"Projects/Web", "River"}})
 
 	got := p.listTags(t, `{"under":"projects"}`)
 
@@ -95,41 +101,32 @@ func (p plugin) deliver(t *testing.T, event string) {
 	}
 }
 
-func readStoredTags(t *testing.T, p plugin) string {
-	t.Helper()
-	content, err := p.vault.Store().With("garden").Read(t.Context(), tagcache.FileName)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(content)
-}
-
 func TestAFilesChangedEventReadsTheChangedTagsWithoutATrigger(t *testing.T) {
-	p := newPlugin(t, map[string]string{"a.md": "---\ntags: river\n---\n", "b.md": "---\ntags: river\n---\n"})
+	p := newPlugin(t, map[string]any{"a.md": "river", "b.md": "river"})
 	p.deliver(t, "onFilesChanged:garden")
-	if stored := readStoredTags(t, p); !strings.Contains(stored, "river") {
+	if stored := string(p.folder[tagcache.FileName]); !strings.Contains(stored, "river") {
 		t.Fatalf("the first event stored %s", stored)
 	}
 
-	p.vault.WriteFile("a.md", "---\ntags: lake\n---\n")
+	p.vault.SetTags("a.md", "lake")
 	p.deliver(t, "onFilesChanged:garden")
 
-	stored := readStoredTags(t, p)
+	stored := string(p.folder[tagcache.FileName])
 	if !strings.Contains(stored, "lake") || strings.Count(stored, "river") != 1 {
 		t.Errorf("the event stored %s", stored)
 	}
 }
 
 func TestAnEventOfAnotherKindReadsNothing(t *testing.T) {
-	p := newPlugin(t, map[string]string{"a.md": "---\ntags: river\n---\n"})
-	p.deliver(t, hosttest.GetIndexChangedEvent("garden"))
-	if _, err := p.vault.Store().With("garden").Read(t.Context(), tagcache.FileName); err == nil {
-		t.Error("an onIndexChanged event read the tags")
+	p := newPlugin(t, map[string]any{"a.md": "river"})
+	p.deliver(t, "onIndexChanged:garden")
+	if len(p.folder) != 0 {
+		t.Errorf("an onIndexChanged event stored %v", p.folder)
 	}
 }
 
 func TestTagListErrors(t *testing.T) {
-	p := newPlugin(t, map[string]string{"a.md": "---\ntags: [river]\n---\n"})
+	p := newPlugin(t, map[string]any{"a.md": []any{"river"}})
 
 	res, err := p.app.Tools().InvokeTool(t.Context(), tools.Call{Name: "tag_list", Arguments: []byte(`{}`), VaultID: ""})
 	if err != nil {
@@ -139,21 +136,8 @@ func TestTagListErrors(t *testing.T) {
 		t.Fatalf("empty vault result = %+v, want error naming no vault", res.GetResult())
 	}
 
-	v := hosttest.New("garden")
-	v.WriteFile("a.md", "---\ntags: [river]\n---\n")
-	isFailing := &atomic.Bool{}
-	isFailing.Store(true)
-	app, err := service.NewApp(func(id domain.VaultID) tagcache.Vault {
-		return tagcache.Vault{
-			Frontmatter: failingFrontmatter{Frontmatter: v.With(id), isFailing: isFailing},
-			Feed:        v.With(id),
-			Store:       v.Store().With(id),
-		}
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, err = app.Tools().InvokeTool(t.Context(), tools.Call{Name: "tag_list", Arguments: []byte(`{}`), VaultID: "garden"})
+	p.vault.Err = errors.New("the host is not answering")
+	res, err = p.app.Tools().InvokeTool(t.Context(), tools.Call{Name: "tag_list", Arguments: []byte(`{}`), VaultID: "garden"})
 	if err != nil {
 		t.Fatal(err)
 	}

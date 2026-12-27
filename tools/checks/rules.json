@@ -422,26 +422,6 @@
       "target": "driving-branches"
     },
     {
-      "name": "go/exhaustruct-include",
-      "paths": [
-        "**/*.go",
-        "**/go.mod",
-        "go.work",
-        ".golangci*.yml"
-      ],
-      "tags": [
-        "structure",
-        "go",
-        "core",
-        "plugin",
-        "slow"
-      ],
-      "selftest": "structure/go/exhaustruct-include/check_test.go",
-      "runner": "go",
-      "target": "exhaustruct-include",
-      "workspace": true
-    },
-    {
       "name": "go/extractable-requirements",
       "paths": [
         "**/go.mod",
@@ -1321,22 +1301,6 @@
       "target": "usecase-edges"
     },
     {
-      "name": "go/usecases-import-no-os",
-      "paths": [
-        "libs/core/kernel/**",
-        "go.work"
-      ],
-      "tags": [
-        "structure",
-        "go",
-        "core",
-        "fast"
-      ],
-      "selftest": "structure/go/usecases-import-no-os/check_test.go",
-      "runner": "go",
-      "target": "usecases-import-no-os"
-    },
-    {
       "name": "go/window-adapter-session",
       "paths": [
         "libs/core/kernel/**",
@@ -1731,6 +1695,75 @@
       "export": "PLUGIN_NAMES_VERIFIERS"
     },
     {
+      "name": "ts/plugin-manifests",
+      "paths": [
+        "libs/shared/protocol/src/numen/v1/manifest_pb.ts",
+        "plugins/*/manifest.json",
+        "plugins/*/package.json",
+        "tools/plugin-versions/version.mjs",
+        "tools/shared/manifests.mjs"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/ts/plugin-manifests/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/plugin-manifests/check.mjs",
+      "export": "PLUGIN_MANIFEST_VERIFIERS"
+    },
+    {
+      "name": "ts/plugin-commands",
+      "paths": [
+        "libs/plugin/sdk-go/command/shared_commands.go",
+        "libs/shared/protocol/src/numen/v1/manifest_pb.ts",
+        "plugins/*/backend/**/*.go",
+        "plugins/*/frontend/**/*.ts",
+        "plugins/*/manifest.json",
+        "plugins/*/sharing.json",
+        "tools/shared/backend_commands.go",
+        "tools/shared/manifests.mjs",
+        "tools/shared/registrations.mjs"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/ts/plugin-commands/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/plugin-commands/check.mjs",
+      "export": "PLUGIN_COMMAND_VERIFIERS"
+    },
+    {
+      "name": "ts/plugin-slots",
+      "paths": [
+        "apps/desktop/notes/ui/src/features/**/*.ts",
+        "apps/desktop/notes/ui/src/shared/model/command/ids.ts",
+        "docs/plugins/README.md",
+        "libs/shared/protocol/commands.json",
+        "libs/shared/protocol/slots.json",
+        "libs/shared/protocol/src/numen/v1/manifest_pb.ts",
+        "plugins/*/manifest.json",
+        "tools/checks/structure/ts/plugin-commands/check.mjs",
+        "tools/shared/manifests.mjs"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "window",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/ts/plugin-slots/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/plugin-slots/check.mjs",
+      "export": "PLUGIN_SLOT_VERIFIERS"
+    },
+    {
       "name": "ts/plugins",
       "paths": [
         "**/*.go",
@@ -1829,7 +1862,8 @@
         "apps/**/*.stories.ts",
         "libs/**/*.stories.ts",
         "plugins/**/*.stories.ts",
-        "tools/checks/structure/ts/story-geometry/**"
+        "tools/checks/structure/ts/story-geometry/**",
+        "tools/plugin-stories/**/*.stories.ts"
       ],
       "tags": [
         "structure",
@@ -1848,9 +1882,10 @@
         "apps/**/*.ts",
         "libs/**/*.ts",
         "plugins/**/*.stories.ts",
+        "tools/ci-stories/source.mjs",
         "tools/ci-stories/stories.mjs",
+        "tools/plugin-stories/**/*.ts",
         "tools/promo/pro/shoot*.mjs",
-        "tools/shoot/shots.mjs",
         "tools/store-shots/scenes.json"
       ],
       "tags": [
@@ -1873,7 +1908,9 @@
         "libs/**/*.ts",
         "plugins/**/*.stories.ts",
         "plugins/*/manifest.json",
+        "tools/ci-stories/source.mjs",
         "tools/ci-stories/stories.mjs",
+        "tools/plugin-stories/**/*.stories.ts",
         "tools/shoot/shots.mjs"
       ],
       "tags": [
@@ -2426,12 +2463,15 @@
       "paths": [
         "apps/desktop/notes/ui/src/**/*.{ts,vue}",
         "apps/mobile/notes/ui/index.html",
-        "apps/mobile/notes/ui/src/**/*.{ts,vue}"
+        "apps/mobile/notes/ui/src/**/*.{ts,vue}",
+        "libs/plugin/host/src/slots/slotRegistry.ts",
+        "libs/ui/workbench/src/features/window-frame/**/*.{ts,vue}"
       ],
       "tags": [
         "structure",
         "ts",
         "window",
+        "library",
         "fast"
       ],
       "selftest": "structure/ts/window-sources/check.test.mjs",

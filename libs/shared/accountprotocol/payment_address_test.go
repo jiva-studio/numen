@@ -29,6 +29,8 @@ func TestCheckPaymentAddress_AcceptsOnlyThePaymentProviderAndTheFamilyOfTheServe
 		{"a development server sends any https page", "http://127.0.0.1:8080", "https://pay.example/checkout/1", true},
 		{"a development server sends plain http on a remote host", "http://127.0.0.1:8080", "http://pay.example/checkout/1", false},
 		{"a development server sends ftp on loopback", "http://127.0.0.1:8080", "ftp://127.0.0.1:8080/checkout/1", false},
+		{"a development server sends a custom scheme", "http://127.0.0.1:8080", "numen://open", false},
+		{"a development server sends a script", "http://127.0.0.1:8080", "javascript:alert(1)", false},
 		{"a loopback page from a remote server", "https://account.numen.md", "http://127.0.0.1:8080/checkout/1", false},
 		{"a localhost https page from a remote server", "https://account.numen.md", "https://localhost/checkout/1", false},
 		{"a loopback ip matching a remote server suffix", "https://sub.127.0.0.1", "https://127.0.0.1/checkout/1", false},

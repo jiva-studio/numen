@@ -196,67 +196,6 @@ func TestCreemActivateRollsBackSlotOnProductMismatch(t *testing.T) {
 	}
 }
 
-func TestCreemErrorClassification(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name       string
-		statusCode int
-		body       string
-		wantErr    error
-	}{
-		{
-			name:       "not found 404",
-			statusCode: http.StatusNotFound,
-			body:       `{"error":"Not Found","message":["License not found"]}`,
-			wantErr:    licensing.ErrLicenseNotFound,
-		},
-		{
-			name:       "expired 410",
-			statusCode: http.StatusGone,
-			body:       `{"error":"Gone","message":["License has expired"]}`,
-			wantErr:    licensing.ErrLicenseExpired,
-		},
-		{
-			name:       "activation limit 403",
-			statusCode: http.StatusForbidden,
-			body:       `{"error":"Forbidden","message":["Activation limit reached"]}`,
-			wantErr:    licensing.ErrActivationLimitReached,
-		},
-		{
-			name:       "disabled 400",
-			statusCode: http.StatusBadRequest,
-			body:       `{"error":"Bad Request","message":["License is disabled"]}`,
-			wantErr:    licensing.ErrLicenseDisabled,
-		},
-		{
-			name:       "rate limited 429",
-			statusCode: http.StatusTooManyRequests,
-			body:       `{"error":"Too Many Requests"}`,
-			wantErr:    licensing.ErrProviderUnavailable,
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				writeReply(t, w, tc.statusCode, tc.body)
-			}))
-			defer srv.Close()
-
-			p := licensing.NewCreemProvider()
-			p.Configure(srv.URL, "", nil)
-			_, err := p.Activate(t.Context(), licensing.ActivationRequest{
-				Key:          "KEY",
-				InstanceName: "machine",
-			})
-			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("Activate() error = %v, want %v", err, tc.wantErr)
-			}
-		})
-	}
-}
-
 func TestCreemConfigureSelectsTestAPIBaseAndCustomClient(t *testing.T) {
 	t.Parallel()
 	var gotURL, gotKey string
@@ -643,6 +582,27 @@ func TestCreemErrorClassificationAndMessageExtraction(t *testing.T) {
 		wantErr     error
 		wantContain string
 	}{
+		{
+			name:        "404 is not found",
+			code:        http.StatusNotFound,
+			body:        `{"error":"Not Found","message":["License key is unknown"]}`,
+			wantErr:     licensing.ErrLicenseNotFound,
+			wantContain: "License key is unknown",
+		},
+		{
+			name:        "410 is expired",
+			code:        http.StatusGone,
+			body:        `{"error":"Gone","message":["License has ended"]}`,
+			wantErr:     licensing.ErrLicenseExpired,
+			wantContain: "License has ended",
+		},
+		{
+			name:        "429 is unavailable",
+			code:        http.StatusTooManyRequests,
+			body:        `{"error":"Too Many Requests"}`,
+			wantErr:     licensing.ErrProviderUnavailable,
+			wantContain: "Too Many Requests",
+		},
 		{
 			name:        "422 fallback to limit reached",
 			code:        http.StatusUnprocessableEntity,

@@ -99,6 +99,29 @@ func TestADayStopsAtBothItsCounts(t *testing.T) {
 	}
 }
 
+func TestADayIsClosedOnlyByTheCountsThatAreSpent(t *testing.T) {
+	t.Parallel()
+	for _, one := range []struct {
+		name               string
+		newADay, reviewDay int
+		closed             BudgetNames
+	}{
+		{"both counts are spent", 1, 2, BudgetNames{ClosedNew, ClosedReviews}},
+		{"the new cards alone are spent", 1, 50, BudgetNames{ClosedNew}},
+		{"the reviews alone are spent", 50, 2, BudgetNames{ClosedReviews}},
+		{"no count is spent", 50, 50, BudgetNames{}},
+	} {
+		got, err := newTestSimulation(1).Run(
+			t.Context(), getTestNow(), getRetentionSettings(one.newADay, one.reviewDay), getOverdueCards(5), 3)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got.Closed[0], one.closed) {
+			t.Errorf("%s: the day is closed by %v, want %v", one.name, got.Closed[0], one.closed)
+		}
+	}
+}
+
 // A card forgotten on every answer is returned within the day. Counted in cards it is one card
 // however often it is shown, and counted in showings each showing spends a slot.
 func TestACountOfShowingsChargesEveryShowing(t *testing.T) {

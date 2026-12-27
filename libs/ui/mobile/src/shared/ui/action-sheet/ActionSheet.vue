@@ -86,6 +86,7 @@ function onCancel(): void {
     <DialogContent
       class="numen action-sheet rise-numen"
       :class="{ 'action-sheet--menu': isMenu }"
+      aria-modal="true"
       :aria-describedby="undefined"
     >
       <div

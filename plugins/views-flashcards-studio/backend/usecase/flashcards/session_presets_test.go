@@ -5,15 +5,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 )
 
 // A deleted preset note leaves the deck on the defaults, and the unresolved
 // address is reported as a problem on the deck.
 func TestADeckWhosePresetNoteIsMissingExistsOnTheDefaults(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Sanskrit.md":    preset("new_a_day: 2\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"decks/Roots.md": deckOf("Sanskrit", 20, 0),
 	})
@@ -22,6 +24,9 @@ func TestADeckWhosePresetNoteIsMissingExistsOnTheDefaults(t *testing.T) {
 	}
 
 	remove(t, s, "Sanskrit.md")
+	unresolved := deckOf("Sanskrit", 20, 0)
+	unresolved.Links = []domain.ResolvedLink{vaulttest.NewPresetLink("Sanskrit", "")}
+	write(t, s, "decks/Roots.md", unresolved)
 
 	target, err := s.getDeckPreset.Execute(t.Context(), s.vault, "decks/Roots.md")
 	if err != nil {
@@ -46,8 +51,8 @@ func TestADeckWhosePresetNoteIsMissingExistsOnTheDefaults(t *testing.T) {
 // A deck naming two presets is scheduled by the first.
 func TestSession_DeckWithTwoPresetsUsesFirstBudget(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Few.md":         preset("new_a_day: 2\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"Many.md":        preset("new_a_day: 9\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"decks/Roots.md": deckNaming([]string{"Few", "Many"}, 20, 0),

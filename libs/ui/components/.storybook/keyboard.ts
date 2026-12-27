@@ -29,22 +29,29 @@ const PARTED =
 
 const HELD = new Set(['textbox', 'combobox', 'searchbox', 'spinbutton', 'slider'])
 
+const getFocusedElement = (): Element | null => {
+  let focused = document.activeElement
+  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement
+  return focused
+}
+
 /** What a screen reader would call this, as far as the DOM alone can say. */
 export const getName = (element: Element): string => {
+  const root = element.getRootNode() as Document | ShadowRoot
   const label = element.getAttribute('aria-label')
   if (label?.trim()) return label.trim()
   const by = element.getAttribute('aria-labelledby')
   if (by) {
     const response = by
       .split(/\s+/)
-      .map((id) => document.getElementById(id)?.textContent?.trim() ?? '')
+      .map((id) => root.getElementById(id)?.textContent?.trim() ?? '')
       .join(' ')
       .trim()
     if (response) return response
   }
   if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
     const id = element.getAttribute('id')
-    const tied = id ? document.querySelector(`label[for="${CSS.escape(id)}"]`) : null
+    const tied = id ? root.querySelector(`label[for="${CSS.escape(id)}"]`) : null
     if (tied?.textContent?.trim()) return tied.textContent.trim()
     const wrapping = element.closest('label')?.textContent?.trim()
     if (wrapping) return wrapping
@@ -148,13 +155,24 @@ const waitForStill = async (): Promise<boolean> => {
   return true
 }
 
+const restoreScroll = async (x: number, y: number): Promise<void> => {
+  window.scrollTo({ left: x, top: y, behavior: 'instant' })
+  await waitForFrame()
+  await waitForFrame()
+}
+
 /**
  * The keyboard walked through a story from the start, Tab by Tab, until it
  * comes back where it began or leaves the page, and every stop it made along
- * the way.
+ * the way. A stop in a shadow root, where a plugin draws, is the element inside it: the document
+ * names only the host.
+ *
+ * Focus scrolls the page, and the browser reports a scroll a frame later. That report would reach
+ * the next story, where a scroll closes a tooltip, so the walk scrolls back and ends after it.
  */
 export async function walk(): Promise<Walk> {
   const resolved = await waitForStill()
+  const { scrollX, scrollY } = window
 
   const still = document.createElement('style')
   still.textContent = STILL
@@ -176,7 +194,7 @@ export async function walk(): Promise<Walk> {
     const strikes = from.matches?.(PARTED) ? PARTS + 1 : 1
     for (let target = 0; target < strikes; target += 1) {
       await userEvent.tab()
-      const here = document.activeElement
+      const here = getFocusedElement()
       if (!here || here === document.body || here === document.documentElement) return null
       if (here !== from) return here
     }
@@ -209,5 +227,6 @@ export async function walk(): Promise<Walk> {
   document.body.focus()
   document.body.removeAttribute('tabindex')
   still.remove()
+  await restoreScroll(scrollX, scrollY)
   return { stops, trapped, settled: resolved }
 }

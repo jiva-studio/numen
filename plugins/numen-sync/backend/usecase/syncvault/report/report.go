@@ -163,15 +163,8 @@ func (r *Reporter) reportFailures(ctx context.Context, key string, failures []va
 		lines[i] = failure.Path + ": " + failure.Reason
 	}
 	return r.health.Report(ctx, health.Item{
-		Key: key, Severity: health.Warning, Text: GetRejectedText(len(failures)), Detail: truncate(strings.Join(lines, "\n"), health.MaxDetailLength), Action: nil,
+		Key: key, Severity: health.Warning, Text: GetRejectedText(len(failures)), Detail: healthkey.TruncateText(strings.Join(lines, "\n"), health.MaxDetailLength), Action: nil,
 	})
-}
-
-func truncate(text string, limit int) string {
-	if runes := []rune(text); len(runes) > limit {
-		return string(runes[:limit])
-	}
-	return text
 }
 
 // GetConflictText is what the warning of files changed on two computers says.

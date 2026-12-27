@@ -1,18 +1,9 @@
 /**
- * External conflict detection and resolution for open notes.
+ * Changes of the vault under the open notes, and the text of a note that cannot be written.
  */
-import { getState, type Event, type Tab } from './tab'
+import type { Event, Tab } from './tab'
 import type { PathRename } from '@/shared/lib/paths'
-import type { ConflictWords } from './types'
-import { ERROR_MESSAGES, STALE_CONFLICT } from './words'
-
-function isStale(tab: Tab): boolean {
-  return getState(tab) === 'stale'
-}
-
-function findStaleConflict(tab: Tab | undefined): ConflictWords | null {
-  return tab && isStale(tab) ? STALE_CONFLICT : null
-}
+import { ERROR_MESSAGES } from './words'
 
 function getErrorMessage(tab: Tab | undefined): string {
   const error = tab?.error
@@ -38,7 +29,6 @@ export function createConflictCoordinator(
     keep,
     take,
     applyPathChanges,
-    stale: (id: string) => findStaleConflict(getTab(id)),
     getErrorMessage: (id: string) => getErrorMessage(getTab(id)),
   }
 }

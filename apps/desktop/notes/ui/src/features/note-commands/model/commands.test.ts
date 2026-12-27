@@ -201,16 +201,6 @@ describe('the commands over a note', () => {
     expect(over('')).toBe(false)
   })
 
-  it('hold no command of the old ids', () => {
-    const { set } = createWindow()
-    const ids = set.commands.map((one) => one.command ?? one.id)
-
-    expect(ids).not.toContain('app:note.open')
-    expect(ids).not.toContain('app:note.openBeside')
-    expect(ids).not.toContain('app:note.trash')
-    expect(ids).not.toContain('app:note.delete')
-  })
-
   it('carry out every command that has a row of its own, but the one a slot draws', () => {
     const { set } = createWindow()
     const own = set.commands.filter((one) => one.command === undefined)

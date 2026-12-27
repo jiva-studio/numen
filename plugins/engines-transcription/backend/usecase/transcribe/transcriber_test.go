@@ -2,984 +2,641 @@ package transcribe
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"fmt"
-	"runtime"
 	"slices"
-	"strings"
-	"sync"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/speech"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/transcriptjson"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/testsupport"
 )
 
-const (
-	lecture      = "assets/lecture.wav"
-	lectureSound = "RIFF the bytes of a lecture"
-)
-
-func transcribeNow(ctx context.Context, tr *Transcriber, vault domain.VaultID, path string) error {
-	claimed, err := tr.getClaimVault(ctx, vault)
-	if err != nil {
-		return err
-	}
-	key, isClaimed := tr.runs.Claim(claimed, path)
-	if !isClaimed && tr.shutdown.IsClosed() {
-		return fmt.Errorf("%s: %w", path, errClosed)
-	}
-	if !isClaimed {
-		return fmt.Errorf("%s: %w", path, ErrAlreadyTranscribing)
-	}
-	return tr.runTranscription(ctx, key, claimed, path, modelSelection{}, func(ctx context.Context) ([]byte, error) {
-		return tr.files.ReadFile(ctx, claimed, path)
-	})
+func getLecturePut(file string) host.TextPut {
+	return host.TextPut{Path: lecture, Key: getLectureKey(), Kind: "transcript", InputHash: getLectureKey(), File: file}
 }
 
-// heardModel returns, for every audio segment, the words configured for the moment the segment
-// begins, and records each moment a recording was requested for segments from.
-type heardModel struct {
-	mu            sync.Mutex
-	segments      []speech.Audio
-	words         map[int]string
-	opened        int
-	closeErr      error
-	segmentStarts []int
-	batchCounts   []int
-	isBroken      bool
-	segmentErr    error
-	transcribeErr error
-}
-
-var errNoDecoder = errors.New("no decoder reads this")
-
-func (m *heardModel) Open(context.Context, []byte) (ports.Recording, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.isBroken {
-		return nil, errNoDecoder
-	}
-	m.opened++
-	return heardRecording{model: m}, nil
-}
-
-func (m *heardModel) Transcribe(_ context.Context, audio speech.Audio) (string, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.transcribeErr != nil {
-		return "", m.transcribeErr
-	}
-	return m.words[audio.From], nil
-}
-
-func (m *heardModel) Close() error { return nil }
-
-func (m *heardModel) getSegmentStarts() []int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return slices.Clone(m.segmentStarts)
-}
-
-type heardRecording struct {
-	model *heardModel
-}
-
-func (r heardRecording) GetDuration() int {
-	r.model.mu.Lock()
-	defer r.model.mu.Unlock()
-	if len(r.model.segments) == 0 {
-		return 0
-	}
-	return r.model.segments[len(r.model.segments)-1].To
-}
-
-func (r heardRecording) GetSegments(_ context.Context, from, count int) ([]speech.Audio, error) {
-	r.model.mu.Lock()
-	defer r.model.mu.Unlock()
-	if r.model.segmentErr != nil {
-		return nil, r.model.segmentErr
-	}
-	r.model.segmentStarts = append(r.model.segmentStarts, from)
-	r.model.batchCounts = append(r.model.batchCounts, count)
-	var out []speech.Audio
-	for _, one := range r.model.segments {
-		if one.From >= from && len(out) < count {
-			out = append(out, one)
-		}
-	}
-	return out, nil
-}
-
-func (r heardRecording) Close() error {
-	r.model.mu.Lock()
-	defer r.model.mu.Unlock()
-	return r.model.closeErr
-}
-
-func storesOf(store *hosttest.Store) func(domain.VaultID) Folder {
-	return func(id domain.VaultID) Folder { return store.With(id) }
-}
-
-func foldersOf(folder Folder) func(domain.VaultID) Folder {
-	return func(domain.VaultID) Folder { return folder }
-}
-
-func textsOf(texts *hosttest.Texts) func(domain.VaultID) host.TextVersions {
-	return func(id domain.VaultID) host.TextVersions { return texts.With(id) }
-}
-
-type vaultReader interface {
-	host.FileReader
-	GetVault(ctx context.Context) (domain.Vault, error)
-}
-
-// vaultFiles reads files through the vaults of the test host.
-type vaultFiles struct {
-	vaults func(domain.VaultID) vaultReader
-}
-
-func (f vaultFiles) ReadFile(ctx context.Context, vault domain.VaultID, path string) ([]byte, error) {
-	raw, _, err := f.vaults(vault).Read(ctx, path)
-	return raw, err
-}
-
-func (f vaultFiles) GetActiveVaultID(ctx context.Context) (domain.VaultID, error) {
-	shown, err := f.vaults("").GetVault(ctx)
-	if err != nil {
-		return "", err
-	}
-	return shown.ID, nil
-}
-
-type scene struct {
-	vault       *hosttest.Vault
-	store       *hosttest.Store
-	texts       *hosttest.Texts
-	queue       *hosttest.Queue
-	model       *heardModel
-	transcriber *Transcriber
-}
-
-func newScene(t *testing.T) *scene {
-	t.Helper()
-	vault := hosttest.New("Lectures")
-	vault.WriteFile(lecture, lectureSound)
-	texts := hosttest.NewTexts(vault.Vault().ID, PluginID)
-	texts.WriteFile(lecture, []byte(lectureSound))
-	s := &scene{
-		vault: vault, store: vault.Store(), texts: texts, queue: hosttest.NewQueue(),
-		model: &heardModel{
-			segments: []speech.Audio{{From: 0, To: 1000}, {From: 1000, To: 2500}},
-			words:    map[int]string{0: "first words", 1000: "second words"},
-		},
-	}
-	s.transcriber = NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return vault.With(id) }},
-		GetFolder: storesOf(s.store),
-		GetTexts:  textsOf(texts),
-		Queue:     s.queue,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
-		noReport,
-	)
-	t.Cleanup(s.transcriber.Close)
-	texts.SetStore(PluginID, s.store)
-	return s
-}
-
-func (s *scene) transcribe(t *testing.T) {
-	t.Helper()
-	if err := transcribeNow(t.Context(), s.transcriber, s.vault.Vault().ID, lecture); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func (s *scene) readLiveVersionAndText(t *testing.T) (domain.TextVersion, string) {
-	t.Helper()
-	listing, err := s.texts.ListVersions(t.Context(), lecture)
-	if err != nil {
-		t.Fatal(err)
-	}
-	i := slices.IndexFunc(listing.Versions, func(v domain.TextVersion) bool { return v.GetID() == listing.Live })
-	if i < 0 {
-		t.Fatalf("no version of %s is live: %+v", lecture, listing)
-	}
-	text, err := host.ReadWholeText(t.Context(), s.texts, listing.Versions[i])
-	if err != nil {
-		t.Fatal(err)
-	}
-	return listing.Versions[i], text.Text
-}
-
-func TestTranscribeWritesATranscriptVersionInTheCommonFormat(t *testing.T) {
+func TestARunWritesTheTranscriptInTheCommonFormatAndRecordsItsVersions(t *testing.T) {
 	s := newScene(t)
+	key := getLectureKey()
+
 	s.transcribe(t)
 
-	version, text := s.readLiveVersionAndText(t)
-	fileHash := domain.HashContent([]byte(lectureSound))
-	if version.Kind != textKind || version.Key != fileHash || version.InputHash != fileHash || version.File != fileHash+".jsonl" || !version.IsFromFile() {
-		t.Errorf("the version is %+v, want a transcript from the file in %s.jsonl", version, fileHash)
+	want := []host.TextPut{getLecturePut(key + ".partial.jsonl"), getLecturePut(key + ".jsonl")}
+	if puts := s.space.Texts.ListPuts(); !slices.Equal(puts, want) {
+		t.Errorf("the versions put are %+v, want %+v", puts, want)
 	}
-	if text != "first words\nsecond words\n" {
-		t.Errorf("the version reads %q", text)
+	lines := `{"text":"first words\n","selector":{"t":[0,1]}}` + "\n" + `{"text":"second words\n","selector":{"t":[1,2.5]}}` + "\n"
+	if got := s.space.Folder.GetFile(key + ".jsonl"); got != lines {
+		t.Errorf("the file holds\n%s\nwant\n%s", got, lines)
 	}
-	raw, err := s.store.Read(t.Context(), fileHash+".jsonl")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"text":"first words\n","selector":{"t":[0,1]}}` + "\n" + `{"text":"second words\n","selector":{"t":[1,2.5]}}` + "\n"
-	if string(raw) != want {
-		t.Errorf("the file holds\n%s\nwant\n%s", raw, want)
-	}
-	listed, err := s.store.List(t.Context())
-	if err != nil || len(listed) != 1 {
-		t.Errorf("the folder holds %v (%v), want the whole transcript alone", listed, err)
-	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
-		t.Errorf("the tasks %+v are still shown", tasks)
+	if names := s.space.Folder.ListNames(); !slices.Equal(names, []string{key + ".jsonl"}) {
+		t.Errorf("the folder holds %v, want the whole transcript alone", names)
 	}
 }
 
-func TestTranscribeOfASilentRecordingRecordsAnEmptyTranscript(t *testing.T) {
+func TestARunOfASilentRecordingRecordsAnEmptyTranscript(t *testing.T) {
 	s := newScene(t)
 	s.model.words = map[int]string{}
+
 	s.transcribe(t)
 
-	if _, text := s.readLiveVersionAndText(t); text != "" {
-		t.Errorf("a silent recording reads %q", text)
+	checkTranscript(t, s.space, lecture, "")
+}
+
+func TestARunOfARecordingWithoutSpeechRecordsNoVersion(t *testing.T) {
+	s := newScene(t)
+	s.model.segments = nil
+
+	s.transcribe(t)
+
+	if puts := s.space.Texts.ListPuts(); len(puts) != 0 {
+		t.Errorf("the versions put are %+v, want none", puts)
 	}
 	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
 		t.Errorf("the tasks %+v are still shown", tasks)
 	}
 }
 
-func TestTranscribeSkipsWholeTranscript(t *testing.T) {
+func TestALongRecordingIsTranscribedInBatchesOfSixteenSegments(t *testing.T) {
 	s := newScene(t)
-	s.transcribe(t)
+	text := s.model.setSegments(17)
+
 	s.transcribe(t)
 
-	if s.model.opened != 1 {
-		t.Errorf("the recording was opened %d times, want once", s.model.opened)
+	checkTranscript(t, s.space, lecture, text)
+	if starts := s.model.segmentStarts; !slices.Equal(starts, []int{0, 16000, 17000}) {
+		t.Errorf("the recording was asked for segments from %v, want from 0, 16000 and 17000", starts)
+	}
+	if counts := s.model.batchCounts; !slices.Equal(counts, []int{16, 16, 16}) {
+		t.Errorf("the recording was asked for %v segments, want 16 each time", counts)
 	}
 }
 
-func TestTranscribeResumesFromPartialTranscript(t *testing.T) {
+func TestARunWithAWholeTranscriptRecordsItWithoutTheModel(t *testing.T) {
 	s := newScene(t)
-	key := domain.HashContent([]byte(lectureSound))
-	if err := (transcripts{store: s.store, format: transcriptjson.Codec{}}).appendBatch(t.Context(), key, []transcript.Cue{{Text: "heard before", From: 0, To: 1000}}, 1000); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.store.Append(t.Context(), getPartialName(key), []byte(`{"text":"a batch that did not la`)); err != nil {
-		t.Fatal(err)
-	}
+	key := getLectureKey()
+	s.space.Folder.SetFile(key+".jsonl", heardLine)
+	s.space.Folder.SetFile(key+".partial.jsonl", heardLine)
+	s.space.Folder.SetFile(key+".state.json", `{"ms":1000,"size":49}`)
 
 	s.transcribe(t)
 
-	if starts := s.model.getSegmentStarts(); len(starts) == 0 || starts[0] != 1000 {
+	checkTranscript(t, s.space, lecture, "heard before\n")
+	if opened := s.model.getOpenedCount(); opened != 0 {
+		t.Errorf("the recording was opened %d times, want never", opened)
+	}
+	if names := s.space.Folder.ListNames(); !slices.Equal(names, []string{key + ".jsonl"}) {
+		t.Errorf("the folder holds %v, want the whole transcript alone", names)
+	}
+}
+
+func TestAWholeTranscriptIsRecordedUnlessTheHostHasItsVersion(t *testing.T) {
+	key := getLectureKey()
+	for _, tc := range []struct {
+		name  string
+		held  domain.TextVersion
+		isPut bool
+	}{
+		{"the whole transcript", domain.TextVersion{PluginID: PluginID, Key: key, File: key + ".jsonl"}, false},
+		{"the partial transcript", domain.TextVersion{PluginID: PluginID, Key: key, File: key + ".partial.jsonl"}, true},
+		{"the version of another recording", domain.TextVersion{PluginID: PluginID, Key: "other", File: "other.jsonl"}, true},
+		{"the version of another plugin", domain.TextVersion{PluginID: "md.numen.other", Key: key, File: key + ".jsonl"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+			s.space.Folder.SetFile(key+".jsonl", heardLine)
+			s.space.Texts.SetVersions(lecture, tc.held.GetID(), tc.held)
+
+			s.transcribe(t)
+
+			if puts := s.space.Texts.ListPuts(); (len(puts) == 1) != tc.isPut {
+				t.Errorf("the versions put are %+v, want the whole transcript put: %v", puts, tc.isPut)
+			}
+		})
+	}
+}
+
+func TestARunResumesFromThePartialTranscript(t *testing.T) {
+	s := newScene(t)
+	key := getLectureKey()
+	s.space.Folder.SetFile(key+".partial.jsonl", heardLine+`{"text":"a batch that did not la`)
+	s.space.Folder.SetFile(key+".state.json", `{"ms":1000,"size":49}`)
+
+	s.transcribe(t)
+
+	if starts := s.model.segmentStarts; len(starts) == 0 || starts[0] != 1000 {
 		t.Errorf("the recording was asked for segments from %v, want from 1000 first", starts)
 	}
-	if _, text := s.readLiveVersionAndText(t); text != "heard before\nsecond words\n" {
-		t.Errorf("the version reads %q", text)
-	}
+	checkTranscript(t, s.space, lecture, "heard before\nsecond words\n")
 }
 
-func TestTranscribeReturnsTheErrorOfClosingTheRecording(t *testing.T) {
+func TestARunRecordsItsVersionsInTheVaultOfTheRequest(t *testing.T) {
 	s := newScene(t)
-	errRelease := errors.New("the decoder cannot be released")
-	s.model.closeErr = errRelease
+	s.chemistry.Vault.SetFile(lecture, lectureSound)
 
-	if err := transcribeNow(t.Context(), s.transcriber, s.vault.Vault().ID, lecture); !errors.Is(err, errRelease) {
-		t.Errorf("a recording that cannot be closed returned %v, want it to wrap %v", err, errRelease)
+	if err := s.run(t, "Chemistry", lecture); err != nil {
+		t.Fatal(err)
+	}
+
+	checkTranscript(t, s.chemistry, lecture, lectureText)
+	if puts, names := s.space.Texts.ListPuts(), s.space.Folder.ListNames(); len(puts) != 0 || len(names) != 0 {
+		t.Errorf("the shown vault got the versions %+v and the files %v, want none", puts, names)
 	}
 }
 
-func TestTranscribeReportsLoadingAndAFailedModelWithoutCounts(t *testing.T) {
+// checkedFolder calls check after every change of the folder.
+type checkedFolder struct {
+	*testsupport.Folder
+	check func(change string)
+}
+
+func (f checkedFolder) Write(ctx context.Context, name string, content []byte) error {
+	err := f.Folder.Write(ctx, name, content)
+	f.check("write " + name)
+	return err
+}
+
+func (f checkedFolder) Delete(ctx context.Context, name string) error {
+	err := f.Folder.Delete(ctx, name)
+	f.check("delete " + name)
+	return err
+}
+
+func TestTheFileOfTheLastVersionIsThereWhileTheRunEnds(t *testing.T) {
 	s := newScene(t)
-	queue := &faultyQueue{Queue: s.queue}
-	errMissing := errors.New("the model files are missing")
-	tr := NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		GetFolder: storesOf(s.store),
-		GetTexts:  textsOf(s.texts),
-		Queue:     queue,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return nil, errMissing },
-		noReport,
-	)
-	t.Cleanup(tr.Close)
-
-	if err := transcribeNow(t.Context(), tr, s.vault.Vault().ID, lecture); !errors.Is(err, errMissing) {
-		t.Fatalf("a model that cannot be opened returned %v, want it to wrap %v", err, errMissing)
-	}
-
-	var titles []string
-	for _, task := range queue.tasks {
-		titles = append(titles, task.Title)
-		if task.CompletedCount != 0 || task.TotalCount != 0 {
-			t.Errorf("task %q counts %d of %d, want 0 of 0", task.Title, task.CompletedCount, task.TotalCount)
+	folder := checkedFolder{Folder: s.space.Folder, check: func(change string) {
+		puts := s.space.Texts.ListPuts()
+		if len(puts) > 0 && !slices.Contains(s.space.Folder.ListNames(), puts[len(puts)-1].File) {
+			t.Errorf("after %s the file %s of the last version is gone", change, puts[len(puts)-1].File)
 		}
-	}
-	if !slices.Contains(titles, taskLoading) {
-		t.Errorf("the reported tasks are %q, want one of them %q", titles, taskLoading)
-	}
-	if last := queue.tasks[len(queue.tasks)-1]; !strings.Contains(last.FailureReason, errMissing.Error()) {
-		t.Errorf("the last task is %+v, want it to fail with %q", last, errMissing)
-	}
-}
-
-func TestTranscribeReportsUnopenableRecording(t *testing.T) {
-	s := newScene(t)
-	s.model.isBroken = true
-
-	err := transcribeNow(t.Context(), s.transcriber, s.vault.Vault().ID, lecture)
-	if !errors.Is(err, errNoDecoder) {
-		t.Fatalf("a recording that cannot be opened returned %v, want it to wrap the decoder error", err)
-	}
-
-	tasks := s.queue.ListTasks()
-	if len(tasks) != 1 || tasks[0].Detail != lecture || !strings.Contains(tasks[0].FailureReason, "cannot be opened") {
-		t.Errorf("the tasks are %+v, want one saying the recording cannot be opened", tasks)
-	}
-	listing, err := s.texts.ListVersions(t.Context(), lecture)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(listing.Versions) != 0 {
-		t.Errorf("a recording that could not be opened has versions %+v", listing.Versions)
-	}
-}
-
-func waitUntil(t *testing.T, condition func() bool) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	for !condition() {
-		if ctx.Err() != nil {
-			t.Fatal("the condition did not hold within five seconds")
-		}
-		runtime.Gosched()
-	}
-}
-
-func TestTranscribeWaitsForQueueTurn(t *testing.T) {
-	s := newScene(t)
-	held, err := s.queue.EnqueueWork(t.Context(), host.Work{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	result := make(chan error, 1)
-	go func() { result <- transcribeNow(t.Context(), s.transcriber, s.vault.Vault().ID, lecture) }()
-	waitUntil(t, func() bool { return len(s.queue.ListTasks()) == 1 })
-	if tasks := s.queue.ListTasks(); tasks[0].Detail != lecture {
-		t.Fatalf("the tasks are %+v once the transcription was asked for, want it shown", tasks)
-	}
-	if err := held.Release(); err != nil {
-		t.Fatal(err)
-	}
-	if err := <-result; err != nil {
-		t.Fatal(err)
-	}
-
-	if _, text := s.readLiveVersionAndText(t); text != "first words\nsecond words\n" {
-		t.Errorf("the version reads %q", text)
-	}
-}
-
-func TestTranscribeRecordsTheVersionInTheVaultTheRequestNames(t *testing.T) {
-	s := newScene(t)
-	chemistry := hosttest.New("Chemistry")
-	s.vault.LinkBeside(chemistry)
-	chemistry.WriteFile(lecture, lectureSound)
-	other := s.texts.With("Chemistry")
-	other.SetStore(PluginID, chemistry.Store())
-	other.WriteFile(lecture, []byte(lectureSound))
-
-	if err := transcribeNow(t.Context(), s.transcriber, "Chemistry", lecture); err != nil {
-		t.Fatal(err)
-	}
-
-	inChemistry, err := other.ListVersions(t.Context(), lecture)
-	if err != nil || inChemistry.Live == "" {
-		t.Fatalf("Chemistry lists %+v (%v), want the transcript live", inChemistry, err)
-	}
-	inShown, err := s.texts.ListVersions(t.Context(), lecture)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(inShown.Versions) != 0 {
-		t.Errorf("the shown vault holds %+v, want no version", inShown.Versions)
-	}
-	if len(s.model.batchCounts) == 0 || s.model.batchCounts[0] != 16 {
-		t.Errorf("expected batchSize 16, got %v", s.model.batchCounts)
-	}
-}
-
-type faultyStore struct {
-	Folder
-	readErr   func(name string) error
-	writeErr  func(name string) error
-	appendErr error
-	deleteErr error
-}
-
-func (f *faultyStore) Read(ctx context.Context, name string) ([]byte, error) {
-	if f.readErr != nil {
-		if err := f.readErr(name); err != nil {
-			return nil, err
-		}
-	}
-	return f.Folder.Read(ctx, name)
-}
-
-func (f *faultyStore) Write(ctx context.Context, name string, content []byte) error {
-	if f.writeErr != nil {
-		if err := f.writeErr(name); err != nil {
-			return err
-		}
-	}
-	return f.Folder.Write(ctx, name, content)
-}
-
-func (f *faultyStore) Append(ctx context.Context, name string, content []byte) error {
-	if f.appendErr != nil {
-		return f.appendErr
-	}
-	return f.Folder.Append(ctx, name, content)
-}
-
-func (f *faultyStore) Delete(ctx context.Context, name string) error {
-	if f.deleteErr != nil {
-		return f.deleteErr
-	}
-	return f.Folder.Delete(ctx, name)
-}
-
-type faultyTexts struct {
-	host.TextVersions
-	listRes  host.TextVersionList
-	listErr  error
-	putErr   error
-	putErrFn func(req host.TextPut) error
-	puts     int
-}
-
-func (f *faultyTexts) ListVersions(ctx context.Context, path string) (host.TextVersionList, error) {
-	if f.listErr != nil {
-		return host.TextVersionList{}, f.listErr
-	}
-	if len(f.listRes.Versions) > 0 {
-		return f.listRes, nil
-	}
-	return f.TextVersions.ListVersions(ctx, path)
-}
-
-func (f *faultyTexts) PutVersion(ctx context.Context, req host.TextPut) (domain.TextVersion, error) {
-	f.puts++
-	if f.putErrFn != nil {
-		if err := f.putErrFn(req); err != nil {
-			return domain.TextVersion{}, err
-		}
-	}
-	if f.putErr != nil {
-		return domain.TextVersion{}, f.putErr
-	}
-	return f.TextVersions.PutVersion(ctx, req)
-}
-
-type faultyTurn struct {
-	waiting     chan struct{}
-	releaseErr  error
-	releaseOnce bool
-	releases    int
-}
-
-func (t *faultyTurn) Release() error {
-	t.releases++
-	if t.releaseOnce && t.releases > 1 {
-		return nil
-	}
-	return t.releaseErr
-}
-func (t *faultyTurn) WatchWaiting() <-chan struct{} { return t.waiting }
-
-type faultyQueue struct {
-	host.Queue
-	enqueueErr      error
-	enqueueErrAfter int
-	enqueues        int
-	reportErr       error
-	turn            host.Turn
-	tasks           []host.Task
-}
-
-func (q *faultyQueue) EnqueueWork(ctx context.Context, work host.Work) (host.Turn, error) {
-	q.enqueues++
-	if q.enqueueErr != nil && q.enqueues > q.enqueueErrAfter {
-		return nil, q.enqueueErr
-	}
-	if q.turn != nil {
-		return q.turn, nil
-	}
-	return q.Queue.EnqueueWork(ctx, work)
-}
-
-func (q *faultyQueue) ReportTask(ctx context.Context, task host.Task) error {
-	q.tasks = append(q.tasks, task)
-	if q.reportErr != nil {
-		return q.reportErr
-	}
-	return q.Queue.ReportTask(ctx, task)
-}
-
-func TestStoreEdgeCasesAndErrorPropagation(t *testing.T) {
-	ctx := t.Context()
-	s := newScene(t)
-	errDisk := errors.New("disk error")
-
-	// hasWhole error propagation.
-	fs := &faultyStore{Folder: s.store, readErr: func(string) error { return errDisk }}
-	ok, err := (transcripts{store: fs, format: transcriptjson.Codec{}}).hasWhole(ctx, "k")
-	if ok || !errors.Is(err, errDisk) {
-		t.Fatalf("expected (false, errDisk), got (%v, %v)", ok, err)
-	}
-
-	// readProgress when the state does not exist returns (0, Delete error).
-	ms, err := (transcripts{store: s.store, format: transcriptjson.Codec{}}).readProgress(ctx, "none")
-	if ms != 0 || err != nil {
-		t.Fatalf("expected (0, nil), got (%d, %v)", ms, err)
-	}
-	fsDel := &faultyStore{Folder: s.store, deleteErr: errDisk}
-	if _, err := (transcripts{store: fsDel, format: transcriptjson.Codec{}}).readProgress(ctx, "none"); !errors.Is(err, errDisk) {
-		t.Fatalf("expected errDisk from Delete, got %v", err)
-	}
-
-	// readProgress when Read(state) fails with non-ErrNotExist.
-	if ms, err := (transcripts{store: fs, format: transcriptjson.Codec{}}).readProgress(ctx, "k"); ms != 0 || !errors.Is(err, errDisk) {
-		t.Fatalf("expected (0, errDisk) on Read(state), got (%d, %v)", ms, err)
-	}
-
-	// readProgress when the state holds invalid JSON deletes the partial and the state.
-	if err := s.store.Write(ctx, getStateName("corrupt"), []byte("{bad")); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.store.Write(ctx, getPartialName("corrupt"), []byte("partial")); err != nil {
-		t.Fatal(err)
-	}
-	ms, err = (transcripts{store: s.store, format: transcriptjson.Codec{}}).readProgress(ctx, "corrupt")
-	if ms != 0 || err != nil {
-		t.Fatalf("expected (0, nil) on corrupt state JSON, got (%d, %v)", ms, err)
-	}
-	if _, err := s.store.Read(ctx, getPartialName("corrupt")); !errors.Is(err, host.ErrNotExist) {
-		t.Fatalf("expected corrupt partial deleted, got %v", err)
-	}
-	if _, err := s.store.Read(ctx, getStateName("corrupt")); !errors.Is(err, host.ErrNotExist) {
-		t.Fatalf("expected corrupt state deleted, got %v", err)
-	}
-
-	// readProgress when the state has progress but the partial is missing deletes the state.
-	if err := s.store.Write(ctx, getStateName("nopart"), []byte(`{"ms":500,"size":10}`)); err != nil {
-		t.Fatal(err)
-	}
-	ms, err = (transcripts{store: s.store, format: transcriptjson.Codec{}}).readProgress(ctx, "nopart")
-	if ms != 0 || err != nil {
-		t.Fatalf("expected (0, nil) when partial missing, got (%d, %v)", ms, err)
-	}
-	if _, err := s.store.Read(ctx, getStateName("nopart")); !errors.Is(err, host.ErrNotExist) {
-		t.Fatalf("expected orphaned state deleted, got %v", err)
-	}
-
-	// readProgress when Read(partial) fails with non-ErrNotExist.
-	if err := s.store.Write(ctx, getStateName("parterr"), []byte(`{"ms":500,"size":2}`)); err != nil {
-		t.Fatal(err)
-	}
-	fsPartRead := &faultyStore{Folder: s.store, readErr: func(name string) error {
-		if name == getPartialName("parterr") {
-			return errDisk
-		}
-		return nil
 	}}
-	if ms, err := (transcripts{store: fsPartRead, format: transcriptjson.Codec{}}).readProgress(ctx, "parterr"); ms != 0 || !errors.Is(err, errDisk) {
-		t.Fatalf("expected (0, errDisk) reading partial, got (%d, %v)", ms, err)
-	}
+	hosted := s.newHost()
+	hosted.GetFolder = func(domain.VaultID) Folder { return folder }
+	s.connect(t, hosted)
 
-	// readProgress when truncating oversized partial fails on Write.
-	if err := s.store.Write(ctx, getPartialName("parterr"), []byte("12345")); err != nil {
-		t.Fatal(err)
-	}
-	fsPartWrite := &faultyStore{Folder: s.store, writeErr: func(string) error { return errDisk }}
-	if ms, err := (transcripts{store: fsPartWrite, format: transcriptjson.Codec{}}).readProgress(ctx, "parterr"); ms != 0 || !errors.Is(err, errDisk) {
-		t.Fatalf("expected (0, errDisk) truncating partial, got (%d, %v)", ms, err)
-	}
+	s.transcribe(t)
 
-	// appendBatch errors on Append and Read(partial).
-	fsAppend := &faultyStore{Folder: s.store, appendErr: errDisk}
-	if err := (transcripts{store: fsAppend, format: transcriptjson.Codec{}}).appendBatch(ctx, "b", []transcript.Cue{{Text: "hi", From: 0, To: 100}}, 100); !errors.Is(err, errDisk) {
-		t.Fatalf("expected errDisk from Append, got %v", err)
-	}
-	fsReadAfterAppend := &faultyStore{Folder: s.store, readErr: func(string) error { return errDisk }}
-	if err := (transcripts{store: fsReadAfterAppend, format: transcriptjson.Codec{}}).appendBatch(ctx, "b", []transcript.Cue{{Text: "hi", From: 0, To: 100}}, 100); !errors.Is(err, errDisk) {
-		t.Fatalf("expected errDisk reading partial after append, got %v", err)
-	}
+	checkTranscript(t, s.space, lecture, lectureText)
+}
 
-	// writeWhole error on Write.
-	if err := s.store.Write(ctx, getPartialName("b"), []byte("partial")); err != nil {
-		t.Fatal(err)
-	}
-	fsWhole := &faultyStore{Folder: s.store, writeErr: func(string) error { return errDisk }}
-	if err := (transcripts{store: fsWhole, format: transcriptjson.Codec{}}).writeWhole(ctx, "b"); !errors.Is(err, errDisk) {
-		t.Fatalf("expected errDisk from Write, got %v", err)
+func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
+	key := getLectureKey()
+	for _, tc := range []struct {
+		name string
+		fail func(s *scene)
+		puts int
+	}{
+		{"the recording cannot be read", func(s *scene) { s.space.Vault.SetError("Read", errBoom) }, 0},
+		{"the folder cannot be read", func(s *scene) { s.space.Folder.SetError("Read "+key+".jsonl", errBoom) }, 0},
+		{"the state cannot be read", func(s *scene) { s.space.Folder.SetError("Read "+key+".state.json", errBoom) }, 0},
+		{"the queue gives no turn", func(s *scene) { s.queue.SetError("EnqueueWork", errBoom) }, 0},
+		{"the model cannot be opened", func(s *scene) { s.modelErr = errBoom }, 0},
+		{"the recording cannot be opened", func(s *scene) { s.model.openErr = errBoom }, 0},
+		{"the partial transcript cannot be deleted", func(s *scene) { s.space.Folder.SetError("Delete "+key+".partial.jsonl", errBoom) }, 0},
+		{"the recording cannot be cut", func(s *scene) { s.model.segmentErr = errBoom }, 0},
+		{"a segment cannot be transcribed", func(s *scene) { s.model.transcribeErr = errBoom }, 0},
+		{"the batch cannot be written", func(s *scene) { s.space.Folder.SetError("Append", errBoom) }, 0},
+		{"the partial version cannot be put", func(s *scene) { s.space.Texts.SetError("PutVersion "+key+".partial.jsonl", errBoom) }, 0},
+		{"the turn cannot be given back to other work", func(s *scene) {
+			s.queue.SetContended()
+			s.queue.SetError("Release", errBoom)
+		}, 1},
+		{"the queue gives no second turn", func(s *scene) {
+			s.queue.SetContended()
+			s.model.onTranscribe = func() { s.queue.SetError("EnqueueWork", errBoom) }
+		}, 1},
+		{"the whole transcript cannot be written", func(s *scene) { s.space.Folder.SetError("Write "+key+".jsonl", errBoom) }, 1},
+		{"the versions cannot be listed", func(s *scene) { s.space.Texts.SetError("ListVersions", errBoom) }, 1},
+		{"the whole version cannot be put", func(s *scene) { s.space.Texts.SetError("PutVersion "+key+".jsonl", errBoom) }, 1},
+		{"the recording cannot be closed", func(s *scene) { s.model.closeErr = errBoom }, 1},
+		{"the state cannot be deleted", func(s *scene) { s.space.Folder.SetError("Delete "+key+".state.json", errBoom) }, 2},
+		{"the turn ended with an error", func(s *scene) { s.queue.SetError("Release", errBoom) }, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+			tc.fail(s)
+
+			err := s.run(t, "Lectures", lecture)
+
+			if !errors.Is(err, errBoom) {
+				t.Fatalf("the run returned %v, want %v", err, errBoom)
+			}
+			if puts := s.space.Texts.ListPuts(); len(puts) != tc.puts {
+				t.Errorf("the versions put are %+v, want %d", puts, tc.puts)
+			}
+			want := host.Task{ID: lectureTask, Title: "Transcribing a recording", Detail: lecture, FailureReason: err.Error(), IsUserStarted: true}
+			if tasks := s.queue.ListTasks(); !slices.Equal(tasks, []host.Task{want}) {
+				t.Errorf("the tasks are %+v, want %+v", tasks, want)
+			}
+		})
 	}
 }
 
-func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
-	ctx := t.Context()
+func TestTheErrorOfARecordingNamesItsFileAndTheMoment(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		fail func(m *heardModel)
+		want string
+	}{
+		{"a recording that cannot be opened", func(m *heardModel) { m.openErr = errBoom }, "assets/lecture.wav cannot be opened: boom"},
+		{"a recording that cannot be cut", func(m *heardModel) { m.segmentErr = errBoom }, "transcribe assets/lecture.wav at 00:00:00.000: boom"},
+		{"a segment that cannot be transcribed", func(m *heardModel) { m.transcribeErr = errBoom }, "transcribe assets/lecture.wav at 00:00:00.000: boom"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+			tc.fail(s.model)
+
+			if err := s.run(t, "Lectures", lecture); err == nil || err.Error() != tc.want {
+				t.Errorf("the run returned %v, want %s", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestTheTaskCountsTheSecondsHeard(t *testing.T) {
+	const length = 1998
 	s := newScene(t)
-	errBoom := errors.New("boom")
+	s.model.segments[1].To = length*1000 + 999
 
-	// Duplicate claim returns ErrAlreadyTranscribing.
-	key, ok := s.transcriber.runs.Claim(s.vault.Vault().ID, lecture)
-	if !ok {
-		t.Fatal("expected first claim to succeed")
-	}
-	if _, ok2 := s.transcriber.runs.Claim(s.vault.Vault().ID, lecture); ok2 {
-		t.Fatal("expected second claim while running to fail")
-	}
-	if err := transcribeNow(ctx, s.transcriber, s.vault.Vault().ID, lecture); !errors.Is(err, ErrAlreadyTranscribing) {
-		t.Fatalf("expected ErrAlreadyTranscribing, got %v", err)
-	}
-	s.transcriber.clearRunning(key)
+	s.transcribe(t)
 
-	// ReportTask error at start of Transcribe and Start.
-	fq := &faultyQueue{Queue: s.queue, reportErr: errBoom}
-	trReportErr := NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		GetFolder: storesOf(s.store),
-		GetTexts:  textsOf(s.texts),
-		Queue:     fq,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
-		noReport,
-	)
-	if err := transcribeNow(ctx, trReportErr, s.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected ReportTask errBoom, got %v", err)
+	loading := host.Task{ID: lectureTask, Title: "Loading the models", Detail: lecture, IsUserStarted: true}
+	start, first, last := loading, loading, loading
+	start.Title, first.Title, last.Title = "Transcribing a recording", "Transcribing a recording", "Transcribing a recording"
+	first.Unit, last.Unit = host.UnitSeconds, host.UnitSeconds
+	first.TotalCount, last.TotalCount = length, length
+	last.CompletedCount = length
+	if reports, want := s.queue.ListReports(), []host.Task{start, loading, first, last}; !slices.Equal(reports, want) {
+		t.Errorf("the tasks reported are\n%+v\nwant\n%+v", reports, want)
 	}
-	if started, err := trReportErr.Start(ctx, s.vault.Vault().ID, lecture); started || !errors.Is(err, errBoom) {
-		t.Fatalf("expected Start ReportTask (false, errBoom), got (%v, %v)", started, err)
-	}
-	if trReportErr.isRunning(s.vault.Vault().ID, lecture) {
-		t.Fatal("expected failed Start to unclaim running key")
-	}
-
-	// ReadFile error on missing recording wraps ErrNotExist.
-	if err := transcribeNow(ctx, s.transcriber, s.vault.Vault().ID, "missing.wav"); !errors.Is(err, host.ErrNotExist) {
-		t.Fatalf("expected wrapped ErrNotExist for missing recording, got %v", err)
-	}
-
-	// hasWhole store error in run.
-	fileKey := getTranscriptionKey(domain.HashContent([]byte(lectureSound)))
-	fsRead := &faultyStore{Folder: s.store, readErr: func(name string) error {
-		if name == getFileName(fileKey) {
-			return errBoom
-		}
-		return nil
-	}}
-	trStoreErr := NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		GetFolder: foldersOf(fsRead),
-		GetTexts:  textsOf(s.texts),
-		Queue:     s.queue,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
-		noReport,
-	)
-	if err := transcribeNow(ctx, trStoreErr, s.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected store error from hasWhole, got %v", err)
-	}
-
-	// putWholeVersion branches: ListVersions error, non-matching versions vs matching version, PutVersion error.
-	ft := &faultyTexts{TextVersions: s.texts, listErr: errBoom}
-	j := &job{path: lecture, key: "k1", fileHash: "h1", texts: ft}
-	if err := putWholeVersion(ctx, j); !errors.Is(err, errBoom) {
-		t.Fatalf("expected listErr, got %v", err)
-	}
-	ft.listErr = nil
-	ft.listRes = host.TextVersionList{
-		Versions: []domain.TextVersion{
-			{Key: "other", PluginID: PluginID, File: getFileName("other")},
-			{Key: "k1", PluginID: "other.plugin", File: getFileName("k1")},
-			{Key: "k1", PluginID: PluginID, File: getFileName("k1")},
-		},
-	}
-	if err := putWholeVersion(ctx, j); err != nil || ft.puts != 0 {
-		t.Fatalf("expected existing matching version to skip PutVersion, puts=%d, err=%v", ft.puts, err)
-	}
-	ft.listRes = host.TextVersionList{
-		Versions: []domain.TextVersion{
-			{Key: "other", PluginID: PluginID, File: getFileName("other")},
-			{Key: "k1", PluginID: "other.plugin", File: getFileName("k1")},
-		},
-	}
-	ft.putErr = errBoom
-	if err := putWholeVersion(ctx, j); !errors.Is(err, errBoom) || ft.puts != 1 {
-		t.Fatalf("expected non-matching versions to call PutVersion and return putErr, puts=%d, err=%v", ft.puts, err)
-	}
-
-	// takeTurn error when EnqueueWork fails.
-	fqEnq := &faultyQueue{Queue: s.queue, enqueueErr: errBoom}
-	trEnqErr := NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		GetFolder: storesOf(s.store),
-		GetTexts:  textsOf(s.texts),
-		Queue:     fqEnq,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
-		noReport,
-	)
-	if err := transcribeNow(ctx, trEnqErr, s.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected enqueueErr, got %v", err)
-	}
-
-	// engines callback error.
-	trEngineErr := NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		GetFolder: storesOf(s.store),
-		GetTexts:  textsOf(s.texts),
-		Queue:     s.queue,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return nil, errBoom },
-		noReport,
-	)
-	if err := transcribeNow(ctx, trEngineErr, s.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected engine open error, got %v", err)
-	}
-
-	// Zero segments in recording: hearSegments returns nil without creating partial file, finish returns ErrNotExist -> nil.
-	emptyModel := &heardModel{segments: nil}
-	trEmpty := NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		GetFolder: storesOf(s.store),
-		GetTexts:  textsOf(s.texts),
-		Queue:     s.queue,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return emptyModel, nil },
-		noReport,
-	)
-	if err := transcribeNow(ctx, trEmpty, s.vault.Vault().ID, lecture); err != nil {
-		t.Fatalf("expected 0-segment recording to succeed, got %v", err)
-	}
-
-	// writeWhole returning non-ErrNotExist error in run.
-	fsWhole := &faultyStore{Folder: s.store, writeErr: func(name string) error {
-		if name == getFileName(getLectureKey()) {
-			return errBoom
-		}
-		return nil
-	}}
-	trWholeErr := NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		GetFolder: foldersOf(fsWhole),
-		GetTexts:  textsOf(s.texts),
-		Queue:     s.queue,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
-		noReport,
-	)
-	if err := transcribeNow(ctx, trWholeErr, s.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected writeWhole error, got %v", err)
-	}
-
-	// hearSegments errors: readProgress error, GetSegments error, Transcribe error, appendBatch error, putVersion error, yieldTurn error.
-	s2 := newScene(t)
-	s2.model.segmentErr = errBoom
-	if _, reached, err := recognizeBatch(ctx, s2.model, heardRecording{model: s2.model}, lecture, 500); !errors.Is(err, errBoom) || reached != 500 {
-		t.Fatalf("expected (500, segmentErr), got (%d, %v)", reached, err)
-	}
-	if err := transcribeNow(ctx, s2.transcriber, s2.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected segmentErr, got %v", err)
-	}
-	s2.model.segmentErr = nil
-	s2.model.transcribeErr = errBoom
-	if _, reached, err := recognizeBatch(ctx, s2.model, heardRecording{model: s2.model}, lecture, 500); !errors.Is(err, errBoom) || reached != 500 {
-		t.Fatalf("expected (500, transcribeErr), got (%d, %v)", reached, err)
-	}
-	if err := transcribeNow(ctx, s2.transcriber, s2.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected transcribeErr, got %v", err)
-	}
-	s2.model.transcribeErr = nil
-
-	fsStateErr := &faultyStore{Folder: s2.store, readErr: func(name string) error {
-		if strings.HasSuffix(name, ".state.json") {
-			return errBoom
-		}
-		return nil
-	}}
-	trStateErr := NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
-		GetFolder: foldersOf(fsStateErr),
-		GetTexts:  textsOf(s2.texts),
-		Queue:     s2.queue,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return s2.model, nil },
-		noReport,
-	)
-	if err := transcribeNow(ctx, trStateErr, s2.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected readProgress error, got %v", err)
-	}
-
-	fsAppendErr := &faultyStore{Folder: hosttest.New("Tmp").Store(), appendErr: errBoom}
-	trAppendErr := NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
-		GetFolder: foldersOf(fsAppendErr),
-		GetTexts:  textsOf(s2.texts),
-		Queue:     s2.queue,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return s2.model, nil },
-		noReport,
-	)
-	if err := transcribeNow(ctx, trAppendErr, "", lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected appendBatch error, got %v", err)
-	}
-
-	ftPutErr := &faultyTexts{TextVersions: s2.texts, putErrFn: func(req host.TextPut) error {
-		if strings.HasSuffix(req.File, ".partial.jsonl") {
-			return errBoom
-		}
-		return nil
-	}}
-	trPutErr := NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
-		GetFolder: storesOf(hosttest.New("Lectures").Store()),
-		GetTexts:  func(domain.VaultID) host.TextVersions { return ftPutErr },
-		Queue:     s2.queue,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return s2.model, nil },
-		noReport,
-	)
-	if err := transcribeNow(ctx, trPutErr, "", lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected partial putVersion error, got %v", err)
-	}
-
-	waitingCh := make(chan struct{})
-	close(waitingCh)
-	fqYieldErr := &faultyQueue{Queue: s2.queue, turn: &faultyTurn{waiting: waitingCh, releaseErr: errBoom, releaseOnce: true}}
-	trYieldErr := NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
-		GetFolder: storesOf(hosttest.New("Lectures").Store()),
-		GetTexts:  textsOf(s2.texts),
-		Queue:     fqYieldErr,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return s2.model, nil },
-		noReport,
-	)
-	if err := transcribeNow(ctx, trYieldErr, "", lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected yieldTurn releaseErr, got %v", err)
-	}
-
-	sYieldTake := newScene(t)
-	fqYieldTakeErr := &faultyQueue{
-		Queue:           sYieldTake.queue,
-		turn:            &faultyTurn{waiting: waitingCh},
-		enqueueErr:      errBoom,
-		enqueueErrAfter: 1,
-	}
-	trYieldTakeErr := NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return sYieldTake.vault.With(id) }},
-		GetFolder: storesOf(sYieldTake.store),
-		GetTexts:  textsOf(sYieldTake.texts),
-		Queue:     fqYieldTakeErr,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return sYieldTake.model, nil },
-		noReport,
-	)
-	if err := transcribeNow(ctx, trYieldTakeErr, "", lecture); !errors.Is(err, errBoom) {
-		t.Fatalf("expected yieldTurn takeTurn error, got %v", err)
-	}
-
-	// Multi-batch recording (17 segments > batchSize 16) transcribes across two loop iterations.
-	sMulti := newScene(t)
-	sMulti.model.segments = make([]speech.Audio, 17)
-	sMulti.model.words = make(map[int]string, 17)
-	for i := range 17 {
-		sMulti.model.segments[i] = speech.Audio{From: i * 100, To: (i + 1) * 100}
-		sMulti.model.words[i*100] = "word"
-	}
-	sMulti.transcribe(t)
-	if _, text := sMulti.readLiveVersionAndText(t); strings.Count(text, "word\n") != 17 {
-		t.Fatalf("expected 17 transcribed cues across 2 batches, got %d in %q", strings.Count(text, "word\n"), text)
-	}
-
-	// Self-referential source cycle in findLiveVersionOfWholeTranscript terminates with false.
-	ftCycle := &faultyTexts{
-		TextVersions: s2.texts,
-		listRes: host.TextVersionList{
-			Live: "other:cycle",
-			Versions: []domain.TextVersion{
-				{PluginID: "other", Key: "cycle", Source: "other:cycle"},
-			},
-		},
-	}
-	reqCycle := NewRequests(s2.transcriber, func(id domain.VaultID) Vault { return s2.vault.With(id) },
-		func(domain.VaultID) host.TextVersions { return ftCycle })
-	if _, isDone, err := reqCycle.findLiveVersionOfWholeTranscript(ctx, "Lectures", lecture); err != nil || isDone {
-		t.Fatalf("expected (false, nil) on version source cycle, got (%v, %v)", isDone, err)
-	}
-
-	// reportProgress division by 1000 boundaries.
-	fqProgress := &faultyQueue{Queue: s2.queue}
-	trProgress := NewTranscriber(Host{Runs: newRunSet(),
-		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
-		GetFolder: storesOf(s2.store),
-		GetTexts:  textsOf(s2.texts),
-		Queue:     fqProgress,
-		Format:    transcriptjson.Codec{},
-	},
-		func(context.Context) (ports.Recognizer, error) { return s2.model, nil },
-		noReport,
-	)
-	trProgress.transcription.reportProgress(ctx, "Lectures", lecture, 999, 1998)
-	trProgress.transcription.reportProgress(ctx, "Lectures", lecture, 1000, 2000)
-	if len(fqProgress.tasks) != 2 {
-		t.Fatalf("expected 2 progress tasks, got %d", len(fqProgress.tasks))
-	}
-	if fqProgress.tasks[0].CompletedCount != 0 || fqProgress.tasks[0].TotalCount != 1 {
-		t.Fatalf("expected (0, 1) for (999, 1998), got (%d, %d)", fqProgress.tasks[0].CompletedCount, fqProgress.tasks[0].TotalCount)
-	}
-	if fqProgress.tasks[1].CompletedCount != 1 || fqProgress.tasks[1].TotalCount != 2 {
-		t.Fatalf("expected (1, 2) for (1000, 2000), got (%d, %d)", fqProgress.tasks[1].CompletedCount, fqProgress.tasks[1].TotalCount)
+	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
+		t.Errorf("the tasks %+v are still shown after the run", tasks)
 	}
 }
 
-func TestStartReportsTaskBeforeReturning(t *testing.T) {
-	s := newRequestFixture(t)
+func TestATaskThatCannotBeShownIsReportedAndTheRunGoesOn(t *testing.T) {
+	s := newScene(t)
+	s.model.onTranscribe = func() {
+		s.queue.SetError("ReportTask", errBoom)
+		s.queue.SetError("FinishTask", errBoom)
+	}
 
-	started, err := s.transcriber.Start(t.Context(), s.vault.Vault().ID, lecture)
-	if err != nil || !started {
-		t.Fatalf("Start returned (%v, %v)", started, err)
+	s.transcribe(t)
+
+	checkTranscript(t, s.space, lecture, lectureText)
+	if got, want := s.getReportedErrors(), []string{"show the task " + lectureTask, "finish the task of " + lecture}; !slices.Equal(got, want) {
+		t.Errorf("reported %q, want %q", got, want)
+	}
+}
+
+func TestARunWaitsForItsTurn(t *testing.T) {
+	s := newScene(t)
+	release := s.queue.Hold()
+	if _, err := s.transcriber.Start(t.Context(), "Lectures", lecture); err != nil {
+		t.Fatal(err)
+	}
+	want := host.Task{ID: lectureTask, Title: "Waiting for the models", Detail: lecture, IsUserStarted: true}
+	waitUntil(t, "the task waits for the models", func() bool { return slices.Equal(s.queue.ListTasks(), []host.Task{want}) })
+	if opened := s.model.getOpenedCount(); opened != 0 {
+		t.Errorf("the recording was opened %d times before the turn", opened)
+	}
+
+	release()
+	s.wait()
+
+	checkTranscript(t, s.space, lecture, lectureText)
+}
+
+func TestARunRequestsItsTurnAgainAfterEachBatchWhileOtherWorkWaits(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		isContended bool
+		turns       int
+	}{
+		{"no other work waits", false, 1},
+		{"other work waits", true, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+			text := s.model.setSegments(2 * batchSize)
+			if tc.isContended {
+				s.queue.SetContended()
+			}
+
+			s.transcribe(t)
+
+			checkTranscript(t, s.space, lecture, text)
+			if works, released := s.queue.ListWorks(); len(works) != tc.turns || released != tc.turns {
+				t.Errorf("the run took %d turns and released %d, want %d", len(works), released, tc.turns)
+			}
+		})
+	}
+}
+
+func TestTheTurnOfAFailedRunIsReleased(t *testing.T) {
+	s := newScene(t)
+	s.model.openErr = errBoom
+
+	if err := s.run(t, "Lectures", lecture); !errors.Is(err, errBoom) {
+		t.Fatal(err)
+	}
+
+	if works, released := s.queue.ListWorks(); len(works) != 1 || released != 1 {
+		t.Errorf("the run took %d turns and released %d, want 1", len(works), released)
+	}
+}
+
+func TestTheQueueDistinguishesTheWorkOfAPersonFromTheWorkOfThePlugin(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		start         func(*Transcriber, context.Context, domain.VaultID, string) (bool, error)
+		isUserStarted bool
+	}{
+		{"Start", (*Transcriber).Start, true},
+		{"StartInBackground", (*Transcriber).StartInBackground, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+
+			if isStarted, err := tc.start(s.transcriber, t.Context(), "Lectures", lecture); err != nil || !isStarted {
+				t.Fatalf("the start returned %v, %v", isStarted, err)
+			}
+			s.wait()
+
+			checkTranscript(t, s.space, lecture, lectureText)
+			if works, _ := s.queue.ListWorks(); len(works) != 1 || works[0].IsUserStarted != tc.isUserStarted {
+				t.Errorf("the works are %+v, want one started by a person: %v", works, tc.isUserStarted)
+			}
+			for _, task := range s.queue.ListReports() {
+				if task.IsUserStarted != tc.isUserStarted {
+					t.Errorf("the task %+v is shown as started by a person: %v", task, task.IsUserStarted)
+				}
+			}
+			waitUntil(t, "the ended task is not marked as work of the plugin", func() bool { return !s.transcriber.transcription.tasks.IsBackground(lectureTask) })
+		})
+	}
+}
+
+func TestStartReturnsBeforeTheRunEndsWithTheTaskShown(t *testing.T) {
+	s := newScene(t)
+	started, release := s.blockModel()
+
+	isStarted, err := s.transcriber.Start(t.Context(), "Lectures", lecture)
+
+	if err != nil || !isStarted {
+		t.Fatalf("Start = %v, %v", isStarted, err)
 	}
 	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].Detail != lecture {
-		t.Errorf("tasks right after Start = %+v, want the task reported", tasks)
+		t.Errorf("the tasks right after Start are %+v, want the one of the run", tasks)
 	}
-	close(s.blocking.release)
-	s.waitUntilFinished(t, getTaskID("Lectures", lecture))
+	<-started
+	if isStarted, err := s.transcriber.Start(t.Context(), "Lectures", lecture); err != nil || isStarted {
+		t.Errorf("a second start during the run returned %v, %v, want nothing started", isStarted, err)
+	}
+	release()
+	s.wait()
+	checkTranscript(t, s.space, lecture, lectureText)
+	if got := s.getReportedErrors(); len(got) != 0 {
+		t.Errorf("reported %q, want nothing", got)
+	}
 }
 
-func noReport(string, error) {}
+func TestAStartWhoseTaskCannotBeShownStartsNothing(t *testing.T) {
+	s := newScene(t)
+	s.queue.SetError("ReportTask", errBoom)
+
+	isStarted, err := s.transcriber.Start(t.Context(), "Lectures", lecture)
+
+	if isStarted || !errors.Is(err, errBoom) {
+		t.Errorf("Start = %v, %v, want nothing started and %v", isStarted, err, errBoom)
+	}
+	if s.transcriber.isRunning("Lectures", lecture) {
+		t.Error("the recording is still running")
+	}
+	s.wait()
+	if err := s.run(t, "Lectures", lecture); !errors.Is(err, errBoom) {
+		t.Errorf("a run whose task cannot be shown returned %v, want %v", err, errBoom)
+	}
+	if opened := s.model.getOpenedCount(); opened != 0 {
+		t.Errorf("the recording was opened %d times, want never", opened)
+	}
+}
+
+func TestStartWithoutAVaultTranscribesInTheShownOne(t *testing.T) {
+	s := newScene(t)
+
+	if _, err := s.transcriber.Start(t.Context(), "", lecture); err != nil {
+		t.Fatal(err)
+	}
+	s.wait()
+
+	checkTranscript(t, s.space, lecture, lectureText)
+	if reports := s.queue.ListReports(); reports[0].ID != lectureTask {
+		t.Errorf("the task is %s, want %s", reports[0].ID, lectureTask)
+	}
+	s.space.Vault.SetError("GetVault", errBoom)
+	if isStarted, err := s.transcriber.Start(t.Context(), "", lecture); isStarted || !errors.Is(err, errBoom) {
+		t.Errorf("Start without a shown vault = %v, %v, want %v", isStarted, err, errBoom)
+	}
+}
+
+func TestAFailedRunInTheBackgroundIsReported(t *testing.T) {
+	s := newScene(t)
+	s.model.openErr = errBoom
+
+	if _, err := s.transcriber.Start(t.Context(), "Lectures", lecture); err != nil {
+		t.Fatalf("Start = %v, want the failure on the task alone", err)
+	}
+	waitUntil(t, "the failure is reported", func() bool { return len(s.getReportedErrors()) > 0 })
+
+	if got := s.getReportedErrors(); !slices.Equal(got, []string{"transcribe " + lecture}) {
+		t.Errorf("reported %q, want the failed run", got)
+	}
+}
+
+func TestCloseCancelsTheRunAndNothingStartsAfterIt(t *testing.T) {
+	s := newScene(t)
+	started, _ := s.blockModel()
+	if _, err := s.transcriber.Start(t.Context(), "Lectures", lecture); err != nil {
+		t.Fatal(err)
+	}
+	<-started
+
+	s.transcriber.Close()
+
+	if tasks, reported := s.queue.ListTasks(), s.getReportedErrors(); len(tasks) != 0 || len(reported) != 0 {
+		t.Errorf("the canceled run left the tasks %+v and reported %q, want neither", tasks, reported)
+	}
+	if names := s.space.Folder.ListNames(); len(names) != 0 {
+		t.Errorf("the canceled run left the files %v, want none", names)
+	}
+	if isStarted, err := s.transcriber.Start(t.Context(), "Lectures", lecture); isStarted || !errors.Is(err, errClosed) {
+		t.Errorf("Start after Close = %v, %v, want %v", isStarted, err, errClosed)
+	}
+}
+
+func TestTwoCopiesOfOneRecordingShareOneRun(t *testing.T) {
+	const backup = "backup/lecture.wav"
+	s := newScene(t)
+	s.space.Vault.SetFile(backup, lectureSound)
+	text := s.model.setSegments(2*batchSize + 4)
+	release := s.queue.Hold()
+
+	for _, path := range []string{lecture, backup} {
+		if isStarted, err := s.transcriber.Start(t.Context(), "Lectures", path); err != nil || !isStarted {
+			t.Fatalf("starting %s returned %v, %v", path, isStarted, err)
+		}
+	}
+	waitUntil(t, "both copies wait", func() bool {
+		return !slices.ContainsFunc(s.queue.ListTasks(), func(task host.Task) bool { return task.Title != "Waiting for the models" })
+	})
+	release()
+	s.wait()
+
+	if opened := s.model.getOpenedCount(); opened != 1 {
+		t.Errorf("two copies of one recording were transcribed %d times, want one transcription", opened)
+	}
+	checkTranscript(t, s.space, lecture, text)
+	checkTranscript(t, s.space, backup, text)
+}
+
+func (s *scene) failAfterFirstBatch(t *testing.T) {
+	t.Helper()
+	s.space.Folder.SetFile(getLectureKey()+".partial.jsonl", heardLine)
+	s.space.Folder.SetFile(getLectureKey()+".state.json", `{"ms":1000,"size":49}`)
+	s.model.transcribeErr = errBoom
+	if err := s.run(t, "Lectures", lecture); !errors.Is(err, errBoom) {
+		t.Fatalf("the failing run returned %v, want %v", err, errBoom)
+	}
+	s.model.transcribeErr = nil
+}
+
+func TestAFailedRunKeepsItsProgressAndTheReason(t *testing.T) {
+	s := newScene(t)
+
+	s.failAfterFirstBatch(t)
+
+	key := getLectureKey()
+	if names := s.space.Folder.ListNames(); !slices.Equal(names, []string{key + ".partial.jsonl", key + ".state.json"}) {
+		t.Fatalf("the folder holds %v, want the partial transcript and its state", names)
+	}
+	var state struct {
+		MS      int    `json:"ms"`
+		Failure string `json:"failure"`
+	}
+	if err := json.Unmarshal([]byte(s.space.Folder.GetFile(key+".state.json")), &state); err != nil {
+		t.Fatal(err)
+	}
+	if state.MS != 1000 || state.Failure != "transcribe assets/lecture.wav at 00:00:01.000: boom" {
+		t.Errorf("the state is %+v, want 1000 ms and the error of the model", state)
+	}
+}
+
+func TestOnlyAPersonStartsAFailedRecordingAgain(t *testing.T) {
+	s := newScene(t)
+	s.failAfterFirstBatch(t)
+	s.model.segmentStarts = nil
+	opened := s.model.opened
+
+	if _, err := s.transcriber.StartInBackground(t.Context(), "Lectures", lecture); err != nil {
+		t.Fatal(err)
+	}
+	s.wait()
+	if s.model.opened != opened {
+		t.Error("the plugin opened the failed recording again")
+	}
+
+	if _, err := s.transcriber.Start(t.Context(), "Lectures", lecture); err != nil {
+		t.Fatal(err)
+	}
+	s.wait()
+
+	if starts := s.model.segmentStarts; len(starts) == 0 || starts[0] != 1000 {
+		t.Errorf("the recording was asked for segments from %v, want from 1000 first", starts)
+	}
+	checkTranscript(t, s.space, lecture, "heard before\nsecond words\n")
+	if names := s.space.Folder.ListNames(); !slices.Equal(names, []string{getLectureKey() + ".jsonl"}) {
+		t.Errorf("the folder holds %v, want the transcript alone", names)
+	}
+}
+
+func TestThePluginStartsAFailedRecordingAgainOnceItChanged(t *testing.T) {
+	s := newScene(t)
+	s.failAfterFirstBatch(t)
+	s.space.Vault.SetFile(lecture, lectureSound+" edited")
+
+	if _, err := s.transcriber.StartInBackground(t.Context(), "Lectures", lecture); err != nil {
+		t.Fatal(err)
+	}
+	s.wait()
+
+	checkTranscript(t, s.space, lecture, lectureText)
+}
+
+func TestTheEndOfARunIsNotifiedOnceTheRecordingCanBeClaimed(t *testing.T) {
+	s := newScene(t)
+	hosted := s.newHost()
+	var ended []string
+	hosted.NotifyRunEnd = func(_ context.Context, vault domain.VaultID, path string) {
+		if s.transcriber.isRunning(vault, path) {
+			t.Error("the recording still counts as running")
+		}
+		ended = append(ended, string(vault)+" "+path)
+	}
+	s.connect(t, hosted)
+
+	s.transcribe(t)
+
+	if !slices.Equal(ended, []string{"Lectures " + lecture}) {
+		t.Errorf("the ends notified are %q, want that of the run", ended)
+	}
+}
+
+// ownedModel is a model opened for one run, which counts its closes.
+type ownedModel struct {
+	*heardModel
+	closes   int
+	modelErr error
+}
+
+func (m *ownedModel) Close() error {
+	m.closes++
+	return m.modelErr
+}
+
+func TestARunWithASelectedModelKeepsItsOwnTranscriptAndClosesTheModel(t *testing.T) {
+	s := newScene(t)
+	selected := &ownedModel{heardModel: &heardModel{segments: []speech.Audio{{From: 0, To: 1000}}, words: map[int]string{0: "other words"}}, modelErr: errBoom}
+
+	if _, err := s.transcriber.StartWithModel(t.Context(), "Lectures", lecture, "parakeet", func(context.Context) (OpenedModel, error) { return selected, nil }); err != nil {
+		t.Fatal(err)
+	}
+	s.wait()
+
+	checkTranscript(t, s.space, lecture, "other words\n")
+	puts := s.space.Texts.ListPuts()
+	if last := puts[len(puts)-1]; last.Key != getLectureKey()+"-parakeet" || last.InputHash != getLectureKey() {
+		t.Errorf("the version put is %+v, want the key of the recording and the model", last)
+	}
+	if selected.closes != 1 || s.model.getOpenedCount() != 0 {
+		t.Errorf("the selected model was closed %d times and the model of the settings opened %d recordings, want 1 and 0", selected.closes, s.model.getOpenedCount())
+	}
+	if got := s.getReportedErrors(); !slices.Equal(got, []string{"close the transcription model"}) {
+		t.Errorf("reported %q, want the failed close", got)
+	}
+}
+
+func TestASelectedModelThatCannotBeOpenedFailsTheRun(t *testing.T) {
+	s := newScene(t)
+
+	if _, err := s.transcriber.StartWithModel(t.Context(), "Lectures", lecture, "parakeet", func(context.Context) (OpenedModel, error) { return nil, errBoom }); err != nil {
+		t.Fatal(err)
+	}
+	s.wait()
+
+	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != "open the model: boom" {
+		t.Errorf("the tasks are %+v, want that of the run with its failure", tasks)
+	}
+}

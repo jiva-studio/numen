@@ -61,14 +61,6 @@ const getRowCells = (island: DOMWrapper<Element> | undefined) =>
   (island?.findAll('tr') ?? []).map((row) => row.findAll('th, td').map((cell) => cell.text()))
 
 describe('the Quality tab', () => {
-  it('follows Contributes where the registry reports on the plugin', () => {
-    const tabs = drawPage(createMockReport())
-      .findAll('[role="tab"]')
-      .map((one) => one.text())
-
-    expect(tabs).toStrictEqual(['About', 'Contributes', 'Quality', 'Code audit', 'Version history'])
-  })
-
   it.each([
     ['no report', null],
     [

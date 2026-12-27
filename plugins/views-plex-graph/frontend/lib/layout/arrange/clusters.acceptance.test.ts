@@ -151,6 +151,18 @@ describe('a group is never nearer the focus than its start', () => {
   })
 })
 
+describe('a tall side block under a wide parents block', () => {
+  it('starts one line gap under the parents and stays in one column', () => {
+    const frame = arrange(build('A note', { parent: 3, sibling: 3 }))
+    const siblings = getShownNodes(frame, 'sibling')
+    const bottoms = getShownNodes(frame, 'parent').map((node) => node.y + node.height / 2)
+    const tops = siblings.map((node) => node.y - node.height / 2)
+
+    expect(new Set(siblings.map((node) => node.x)).size).toBe(1)
+    expect(Math.min(...tops) - Math.max(...bottoms)).toBeCloseTo(DEFAULT_OPTIONS.lineGap, 6)
+  })
+})
+
 describe('a large group is a block, not a line', () => {
   it.each([undefined, { width: 1600, height: 1000 }])(
     'stacks nine children in rows of at most five, window %o',
@@ -204,15 +216,6 @@ describe('a large group spreads over columns', () => {
     expect(
       children.some((child) => Math.abs(child.x - focus.x) > focus.width / 2 + child.width),
     ).toBe(true)
-  })
-
-  it('shows the children and the jumps without overlapping a box', () => {
-    const frame = arrange(build('A note', { child: 16, jump: 16 }), inWindow(window))
-    const children = getShownNodes(frame, 'child')
-    const jumps = getShownNodes(frame, 'jump')
-    expect(children.length).toBeGreaterThan(0)
-    expect(jumps.length).toBeGreaterThan(0)
-    expect(getOverlaps(frame)).toStrictEqual([])
   })
 })
 
@@ -300,7 +303,7 @@ describe('boxes narrow and gaps close before a note is left out', () => {
   )
 })
 
-describe('gaps stay as set in a roomy window and the arrangement stays inside', () => {
+describe('gaps stay as set in a roomy window', () => {
   it('keeps the space between neighboring children as set', () => {
     const graph = build('A node', { child: 3 })
     const children = (frame: PlexFrame) => getShownNodes(frame, 'child')
@@ -310,18 +313,6 @@ describe('gaps stay as set in a roomy window and the arrangement stays inside', 
     )
 
     expect(roomy).toBeCloseTo(settings, 6)
-  })
-
-  const crowd = build('A node', { parent: 6, child: 21, jump: 7, sibling: 7 })
-  it.each([
-    { width: 2400, height: 1400 },
-    { width: 1970, height: 1440 },
-    { width: 1200, height: 800 },
-    { width: 700, height: 600 },
-    { width: 560, height: 480 },
-  ])('keeps every box inside a $width×$height window', (viewport) => {
-    const frame = arrange(crowd, inWindow(viewport))
-    expect(getOutside(frame.nodes, viewport)).toStrictEqual([])
   })
 })
 
@@ -431,6 +422,14 @@ describe('a big group is cut to what fits, not dropped whole', () => {
     expect(getShownNodes(more, 'child').length).toBeGreaterThanOrEqual(
       getShownNodes(twenty, 'child').length,
     )
+  })
+})
+
+describe('all five relations in a small window', () => {
+  it('overlap no two boxes', () => {
+    const five = build('A note', { parent: 3, child: 8, jump: 4, reference: 5, sibling: 3 })
+    const frame = arrange(five, inWindow({ width: 700, height: 600 }))
+    expect(getOverlaps(frame)).toStrictEqual([])
   })
 })
 

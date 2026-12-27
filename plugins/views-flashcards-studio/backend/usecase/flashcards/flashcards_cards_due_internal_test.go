@@ -18,6 +18,23 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
 )
 
+func TestRowsOfDecksAreSortedByPath(t *testing.T) {
+	rows := make(deckRows)
+	want := make([]string, 0, 26)
+	for letter := 'A'; letter <= 'Z'; letter++ {
+		want = append(want, "decks/"+string(letter)+".md")
+		rows.get("decks/" + string('Z'-letter+'A') + ".md")
+	}
+
+	got := make([]string, 0, len(want))
+	for _, row := range rows.getSortedRows() {
+		got = append(got, row.Deck)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the rows are %v, want %v", got, want)
+	}
+}
+
 func TestCardsDueInternalsAndErrors(t *testing.T) {
 	ctx := t.Context()
 	v := domain.Vault{ID: "v1"}
@@ -82,9 +99,9 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 		t.Fatalf("expected read error for second preset Q.md after pointed P.md, got %v", err)
 	}
 
-	env := vaulttest.New(t, map[string]string{
-		"Term.md":    "---\ntype: card-model\nfields:\n  - Front\n---\n\n## Card\n\n### Front\n\n{{Front}}\n\n### Back\n\n{{Front}}\n",
-		"decks/A.md": "---\ntype: deck\n---\n\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Front\n\nhi\n",
+	env := vaulttest.New(t, vaulttest.Notes{
+		"Term.md":    vaulttest.NewCardModel("Term", "---\ntype: card-model\nfields:\n  - Front\n---\n\n## Card\n\n### Front\n\n{{Front}}\n\n### Back\n\n{{Front}}\n"),
+		"decks/A.md": vaulttest.NewDeck("---\ntype: deck\n---\n\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Front\n\nhi\n"),
 	})
 	rc := NewListReviewCards(env.Ports.Readers, env.Queries, cards.NewRead(env.Ports.Readers, env.Queries))
 	deckPresets := presets.NewOpenReads(presets.Config{
@@ -92,7 +109,7 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 		Writers: env.Ports.Writers,
 		Links:   env.Queries,
 		Notes:   env.Queries,
-		Index:   scanOf(env),
+		Index:   indexNothing,
 		Now:     newFakeClock(now),
 		Day:     day,
 	})
@@ -121,7 +138,7 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 		Writers: env.Ports.Writers,
 		Links:   stubLinkQueries{linksErr: errBoom},
 		Notes:   env.Queries,
-		Index:   scanOf(env),
+		Index:   indexNothing,
 		Now:     newFakeClock(now),
 	})
 	if _, err := NewCountCardsDue(

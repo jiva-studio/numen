@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
-import { COMPUTER_WORDS } from '@/shared/testing/identityCore'
+import { COMPUTER_WORDS } from '@/shared/testing/identityWire'
 import {
   closeSettings,
   listRowElements,
@@ -172,9 +172,11 @@ describe('a subscription never read', () => {
 
     await openSettings('subscription')
     expect(app.text()).not.toContain(NO_SUBSCRIPTION)
+    expect(has(app, 'restore-purchases')).toBe(false)
 
     await answers.answer()
     expect(app.text()).toContain(NO_SUBSCRIPTION)
+    expect(has(app, 'restore-purchases')).toBe(true)
     expect(has(app, 'subscription-placeholder')).toBe(false)
     await tap('Back')
     expect(readLine(app, 'subscription')).toBe('Choose a plan')

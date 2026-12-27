@@ -153,17 +153,15 @@ func TestANoteWithoutAnIdentifierIsStillANote(t *testing.T) {
 	}
 }
 
-func TestLinksEdgeCasesAndProblems(t *testing.T) {
-	// Leading empty line followed by link and fenced link, plus duplicate link before second link on same line.
+func TestALinkRepeatedOnALineIsOneReference(t *testing.T) {
 	n := parse(t, "\n[[First]] [[First]] [[Second]]\n```\n[[Ignored]]\n```\n")
 	if got := targets(n); !slices.Equal(got, []string{"ref name://First", "ref name://Second"}) {
 		t.Errorf("got %v", got)
 	}
+}
 
-	// Frontmatter link problems with a valid entry after each invalid entry.
-	nProblems := parse(t, `---
-id: 123
-title: "   "
+func TestEachInvalidLinkEntryIsAProblemAndTheValidOnesStay(t *testing.T) {
+	n := parse(t, `---
 links:
   - 42
   - role: parent
@@ -176,31 +174,41 @@ links:
 ---
 body
 `)
-	if got := targets(nProblems); !slices.Equal(got, []string{"child name://Valid"}) {
+	if got := targets(n); !slices.Equal(got, []string{"child name://Valid"}) {
 		t.Errorf("got links %v", got)
 	}
-	wantProblems := []string{
+	want := []string{
 		"links: entry is not a mapping",
 		"links: an entry has no target",
 		"links: [[MissingRole]] has no role",
 		"links: [[BadMarker]] has an unknown marker unknown",
-		"id is not text",
 	}
-	if !slices.Equal(nProblems.Problems, wantProblems) {
-		t.Errorf("problems = %v, want %v", nProblems.Problems, wantProblems)
+	if !slices.Equal(n.Problems, want) {
+		t.Errorf("problems = %v, want %v", n.Problems, want)
 	}
-	if nProblems.Title != "Source" {
-		t.Errorf("whitespace title did not fall back to filename: %q", nProblems.Title)
-	}
+}
 
-	nBadID := parse(t, "---\nid: not-a-ulid\n---\nbody\n")
-	if !slices.Equal(nBadID.Problems, []string{"id not-a-ulid is not a ULID"}) {
-		t.Errorf("bad id problems = %v", nBadID.Problems)
+func TestAnIdentifierThatIsNotAULIDIsAProblem(t *testing.T) {
+	for id, want := range map[string]string{
+		"123":        "id is not text",
+		"not-a-ulid": "id not-a-ulid is not a ULID",
+	} {
+		n := parse(t, "---\nid: "+id+"\nlinks:\n  - 42\n---\nbody\n")
+		if !slices.Equal(n.Problems, []string{"links: entry is not a mapping", want}) {
+			t.Errorf("problems of id %s = %v, want the problem of the link and %q", id, n.Problems, want)
+		}
 	}
+}
 
-	nScalarFM := parse(t, "---\na\n---\nbody\n")
-	if nScalarFM.FrontmatterErr == "" {
-		t.Error("expected FrontmatterErr for 1-char non-mapping frontmatter")
+func TestATitleOfSpacesFallsBackToTheFilename(t *testing.T) {
+	if n := parse(t, "---\ntitle: \"   \"\n---\nbody\n"); n.Title != "Source" {
+		t.Errorf("title = %q, want Source", n.Title)
+	}
+}
+
+func TestFrontmatterOfOneCharacterIsAnError(t *testing.T) {
+	if n := parse(t, "---\na\n---\nbody\n"); n.FrontmatterErr == "" {
+		t.Error("frontmatter that is not a mapping gave no error")
 	}
 }
 

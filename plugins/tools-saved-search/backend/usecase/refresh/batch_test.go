@@ -53,7 +53,7 @@ func TestRunDueReportsATaskAndFinishesIt(t *testing.T) {
 
 	w.runDueSearches(t)
 
-	reports := w.tasks.getReports()
+	reports := w.tasks.ListReports()
 	if len(reports) == 0 {
 		t.Fatal("no task reported")
 	}
@@ -64,7 +64,7 @@ func TestRunDueReportsATaskAndFinishesIt(t *testing.T) {
 	if last.CompletedCount != 2 || last.FailureReason != "" {
 		t.Errorf("last report = %+v, want both completed", last)
 	}
-	if got := w.tasks.getFinishedIDs(); len(got) != 1 || got[0] != taskID {
+	if got := w.tasks.ListFinished(); len(got) != 1 || got[0] != taskID {
 		t.Errorf("finished = %v, want the refresh task once", got)
 	}
 }
@@ -72,14 +72,14 @@ func TestRunDueReportsATaskAndFinishesIt(t *testing.T) {
 func TestRunDueReportsNoTaskWhenNothingIsDue(t *testing.T) {
 	w := newWorld(t, 0)
 	w.runDueSearches(t)
-	reports := len(w.tasks.getReports())
+	reports := len(w.tasks.ListReports())
 	if reports == 0 {
 		t.Fatal("no task reported for the first run")
 	}
 
 	w.runDueSearches(t)
 
-	if got := len(w.tasks.getReports()); got != reports {
+	if got := len(w.tasks.ListReports()); got != reports {
 		t.Errorf("%d reports with nothing due, want none", got-reports)
 	}
 }
@@ -87,7 +87,7 @@ func TestRunDueReportsNoTaskWhenNothingIsDue(t *testing.T) {
 func TestOneFailingSearchDoesNotStopTheOthers(t *testing.T) {
 	w := newWorld(t, 0)
 	addGalesNote(w)
-	w.vault.Refuse(galesPath, errors.New("the disk is busy"))
+	w.vault.SetReadError(galesPath, errors.New("the disk is busy"))
 
 	if err := w.batch.RunDue(t.Context(), testVault); err != nil {
 		t.Logf("RunDue = %v", err)
@@ -96,11 +96,11 @@ func TestOneFailingSearchDoesNotStopTheOthers(t *testing.T) {
 	if record := w.readRecord(t, stormsID); len(record.Results) != 2 {
 		t.Errorf("record = %+v, want the storms computed after the gales failed", record)
 	}
-	reports := w.tasks.getReports()
+	reports := w.tasks.ListReports()
 	if len(reports) == 0 || reports[len(reports)-1].FailureReason == "" {
 		t.Errorf("reports = %+v, want the failure in the task", reports)
 	}
-	if got := w.tasks.getFinishedIDs(); len(got) != 1 {
+	if got := w.tasks.ListFinished(); len(got) != 1 {
 		t.Errorf("finished = %v, want the task finished", got)
 	}
 }

@@ -16,14 +16,13 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest/searchtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/recordjson"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/settings"
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/service"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/usecase/refresh"
 )
@@ -36,6 +35,8 @@ const (
 	stormsQuery = `meaning("storm").rerank("Stories of storms at the harbor")`
 	wordsQuery  = `words("storm")`
 	brokenQuery = `meaning("storm") &&`
+
+	indexChangedEvent = "onIndexChanged:" + testVault
 
 	galeText     = "A storm at the harbor mouth."
 	mooringText  = "The storm broke two moorings."
@@ -76,9 +77,9 @@ func getBrokenAnswer() host.SearchState {
 	return host.SearchState{Errors: []host.SearchProblem{{Line: 1, Column: 20, Message: "Syntax error: unexpected end of input"}}}
 }
 
-// failingSearch is the search of the core, failing every read while failure is set.
+// failingSearch fails every read while failure is set.
 type failingSearch struct {
-	*searchtest.Searches
+	*testsupport.Searches
 	mu             sync.Mutex
 	failure        error
 	onGetSearch    func()
@@ -126,10 +127,12 @@ func (f *failingSearch) setHooks(onGet, onRemove func()) {
 // queries of the storms.
 type fixture struct {
 	app      *service.App
-	vault    *hosttest.Vault
-	searches *searchtest.Searches
+	vault    *testsupport.Vault
+	store    *testsupport.Folder
+	window   *testsupport.Window
+	searches *testsupport.Searches
 	search   *failingSearch
-	queue    *hosttest.Queue
+	tasks    *testsupport.Tasks
 	clock    *clocktest.Fake
 	settings *settings.Store
 	registry *tools.Registry
@@ -138,25 +141,28 @@ type fixture struct {
 
 func newFixture(t *testing.T, refreshMinutes int) *fixture {
 	t.Helper()
-	searches := searchtest.NewSearches()
+	searches := testsupport.NewSearches()
 	searches.SetAnswer(stormsQuery, getStormsAnswer(mooringText))
 	searches.SetAnswer(wordsQuery, host.SearchState{Results: []host.SearchResult{passage("Harbor/Gale.md", "Gale", galeText, 1)}, ScoreKind: "words"})
 	searches.SetAnswer(brokenQuery, getBrokenAnswer())
-	vault := hosttest.New(testVault)
+	vault := testsupport.NewVault()
 	vault.WriteFile("Notes/Tides.md", "---\ntitle: Tide Tables\n---\nThe tide at the quay.")
 	fake := new(clocktest.Fake)
 	fake.Set(getStartTime())
 	current := settings.NewStore()
 	current.Update(map[string]string{"refreshMinutes": fmt.Sprint(refreshMinutes)})
 	f := &fixture{
-		vault: vault, searches: searches, search: &failingSearch{Searches: searches},
-		queue: hosttest.NewQueue(), clock: fake, settings: current,
+		vault: vault, store: testsupport.NewFolder(), window: &testsupport.Window{Vault: domain.Vault{ID: testVault}},
+		searches: searches, search: &failingSearch{Searches: searches}, tasks: &testsupport.Tasks{}, clock: fake, settings: current,
 	}
 	f.app = service.NewAppOver(service.Hosts{
 		Open: func(id domain.VaultID) refresh.Vault {
-			return refresh.Vault{Notes: vault.With(id), Lookup: vault.With(id), Search: f.search, Store: vault.Store().With(id), Records: recordjson.Codec{}}
+			if id != testVault {
+				t.Errorf("the vault %q was opened, want %q", id, testVault)
+			}
+			return refresh.Vault{Notes: f.vault, Lookup: f.vault, Search: f.search, Store: f.store, Records: recordjson.Codec{}}
 		},
-		Window: vault, Tasks: f.queue,
+		Window: f.window, Tasks: f.tasks,
 	}, current, fake)
 	registry, err := f.app.NewRegistry()
 	if err != nil {
@@ -182,7 +188,7 @@ func (f *fixture) getStartCount() int {
 
 func (f *fixture) handleIndexChange(t *testing.T) {
 	t.Helper()
-	if err := f.app.HandleEvent(t.Context(), hosttest.GetIndexChangedEvent(testVault)); err != nil {
+	if err := f.app.HandleEvent(t.Context(), indexChangedEvent); err != nil {
 		t.Fatalf("HandleEvent = %v", err)
 	}
 	f.app.Wait()
@@ -190,7 +196,7 @@ func (f *fixture) handleIndexChange(t *testing.T) {
 
 func (f *fixture) readRecord(t *testing.T, noteID string) resultcache.Record {
 	t.Helper()
-	raw, err := f.vault.Store().Read(t.Context(), noteID+".json")
+	raw, err := f.store.Read(t.Context(), noteID+".json")
 	if err != nil {
 		t.Fatalf("read the cache of %s: %v", noteID, err)
 	}

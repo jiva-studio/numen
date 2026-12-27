@@ -3,33 +3,25 @@ package app
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"math"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime/debug"
-	"strings"
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
-	"github.com/jiva-studio/numen/apps/desktop/shell/desktophost"
 	"github.com/jiva-studio/numen/apps/desktop/shell/shutdown"
 	"github.com/jiva-studio/numen/apps/desktop/shell/windowframe"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/platform"
 )
-
-type failingWriter struct{}
-
-func (failingWriter) Write([]byte) (int, error) {
-	return 0, errors.New("write failed")
-}
 
 func makeTestServices() platform.Installation {
 	execution, preferences, endpoints := container.PreparePluginHost(nil, nil, nil, false)
@@ -38,85 +30,6 @@ func makeTestServices() platform.Installation {
 		Preferences: preferences,
 		Endpoints:   endpoints,
 		Resources:   container.NewResources(),
-	}
-}
-
-func TestNewOptions(t *testing.T) {
-	opt := NewOptions()
-	if opt == nil {
-		t.Fatal("NewOptions() returned nil")
-	}
-	if opt.ShowVersion || opt.SafeMode || opt.RebuildIndex {
-		t.Errorf("NewOptions() = %+v, want zero flags", opt)
-	}
-}
-
-func TestRun_ShowVersion(t *testing.T) {
-	origStdout := os.Stdout
-	t.Cleanup(func() {
-		os.Stdout = origStdout
-	})
-
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if closeErr := r.Close(); closeErr != nil {
-			t.Error(closeErr)
-		}
-	}()
-
-	os.Stdout = w
-	opt := NewOptions()
-	opt.ShowVersion = true
-	if err := Run(opt); err != nil {
-		t.Fatalf("Run(ShowVersion) = %v, want nil", err)
-	}
-
-	if err := w.Close(); err != nil {
-		t.Fatal(err)
-	}
-	out, err := io.ReadAll(r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.HasPrefix(string(out), "numen-notes ") {
-		t.Errorf("stdout = %q, want prefix %q", string(out), "numen-notes ")
-	}
-}
-
-func TestMakeServices_IgnoresWriteFailure(t *testing.T) {
-	services := makeServices("", failingWriter{})
-	services.Resources.ErrorHandler(errors.New("ignored"))
-}
-
-func TestMakeServicesWritesPluginHostLogNextToIndexPath(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))
-	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
-	t.Setenv("AppData", filepath.Join(home, "appdata"))
-	t.Setenv("LocalAppData", filepath.Join(home, "localappdata"))
-	t.Setenv("NUMEN_DEV", "")
-
-	pluginsDir := t.TempDir()
-	brokenPlugin := filepath.Join(pluginsDir, "broken")
-	if err := os.MkdirAll(brokenPlugin, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(brokenPlugin, "manifest.json"), []byte("{invalid"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("NUMEN_PLUGINS_PATH", pluginsDir)
-
-	customDir := t.TempDir()
-	_ = makeServices(filepath.Join(customDir, "index.db"), io.Discard)
-
-	records := readLogRecords(t, filepath.Join(customDir, "logs"))
-	if len(records) == 0 {
-		t.Fatal("expected plugin host failure record beside custom index")
 	}
 }
 
@@ -177,40 +90,6 @@ func TestRun_ErrorPaths(t *testing.T) {
 			t.Fatalf("run() with invalid settings = %v, want the settings file refused", err)
 		}
 	})
-
-	t.Run("open installation failure", func(t *testing.T) {
-		dir := t.TempDir()
-		cfg := container.Config{
-			Paths: container.Paths{
-				IndexPath:    dir,
-				RegistryPath: filepath.Join(dir, "vaults.json"),
-				SettingsPath: filepath.Join(dir, "numen.json"),
-			},
-		}
-		err := run(cfg, makeTestServices(), "", scaleSettings{}, &DebugOptions{})
-		if err == nil {
-			t.Fatal("run() with directory as index path = nil, want error")
-		}
-	})
-}
-
-func TestOpenInstallation(t *testing.T) {
-	dir := t.TempDir()
-	cfg := container.Config{
-		Paths: container.Paths{
-			IndexPath:    dir,
-			RegistryPath: filepath.Join(dir, "vaults.json"),
-		},
-	}
-	displayed, err := openInstallation(t.Context(), cfg, makeTestServices(), "", &windowframe.Frame{})
-	if err == nil {
-		t.Cleanup(func() {
-			if closeErr := displayed.opened.Close(); closeErr != nil {
-				t.Error(closeErr)
-			}
-		})
-		t.Fatal("openInstallation() with directory index = nil, want error")
-	}
 }
 
 func TestApplicationAndWindows(t *testing.T) {
@@ -220,12 +99,6 @@ func TestApplicationAndWindows(t *testing.T) {
 	application := makeApplication(opened, http.NotFoundHandler(), seq, visibility{})
 	if application == nil {
 		t.Fatal("makeApplication() returned nil")
-	}
-
-	for _, goos := range []string{"darwin", "linux"} {
-		if menu := desktophost.NewApplicationMenu(appName, goos); menu == nil {
-			t.Fatalf("NewApplicationMenu(%q, %q) returned nil", appName, goos)
-		}
 	}
 
 	window := makeWindow(application, opened)
@@ -309,30 +182,6 @@ func TestTheWindowFrameMovesToAnOpenWindowWhenTheMainWindowCloses(t *testing.T) 
 	}
 }
 
-// A version line that cannot be written is an error, so the command does not report success it did not have.
-func TestRun_ShowVersionFailsWhenTheOutputRefusesWrites(t *testing.T) {
-	origStdout := os.Stdout
-	t.Cleanup(func() {
-		os.Stdout = origStdout
-	})
-	readOnly, err := openReadOnly(t)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if closeErr := readOnly.Close(); closeErr != nil {
-			t.Error(closeErr)
-		}
-	})
-
-	os.Stdout = readOnly
-	opt := NewOptions()
-	opt.ShowVersion = true
-	if err := Run(opt); err == nil {
-		t.Fatal("Run(ShowVersion) with an output that takes no writes = nil, want the write error")
-	}
-}
-
 // A start that stops before its window opens, here for a vault the registry does not hold, has already recorded the
 // start beside the index and bounded its memory by the compute settings.
 func TestRun_AStartThatStopsBeforeTheWindowHasRecordedItself(t *testing.T) {
@@ -376,6 +225,31 @@ func TestOpenEditor_ARegistryThatCannotBeReadStopsTheStart(t *testing.T) {
 			t.Error(closeErr)
 		}
 		t.Fatal("openEditor() with a registry that cannot be read = nil, want error")
+	}
+}
+
+func TestOpenEditor_AnIndexPathThatIsAFolderStopsTheStart(t *testing.T) {
+	cfg := newWindowConfig(t)
+	services := makeTestServices()
+	ensure, err := cfg.OpenEnsureRegistered(services.Resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensure.Execute(t.TempDir(), "one", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(cfg.IndexPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	installation, err := openEditor(t.Context(), cfg, services, "one", &windowframe.Frame{})
+	if err == nil {
+		if closeErr := installation.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	}
+	if failure, ok := index.GetOpenFailure(cfg.IndexPath, err); !ok || failure != index.PathIsFolder {
+		t.Fatalf("openEditor() with a folder as index path = %v, want the index refused as a folder", err)
 	}
 }
 
@@ -445,13 +319,4 @@ func TestATornOffWindowWithASavedVaultCloses(t *testing.T) {
 	if tracker.getCount() != 1 {
 		t.Errorf("got %d open windows after the torn-off window closed, want 1", tracker.getCount())
 	}
-}
-
-func openReadOnly(t *testing.T) (*os.File, error) {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "out")
-	if err := os.WriteFile(path, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return os.Open(path)
 }

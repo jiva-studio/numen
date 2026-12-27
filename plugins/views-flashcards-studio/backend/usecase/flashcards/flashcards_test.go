@@ -19,20 +19,20 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
 )
 
-func getVault() map[string]string {
-	return map[string]string{
-		"Animal.md": "---\ntype: card-model\nfields:\n  - Name\n  - Height\n---\n" +
-			"\n## Recognize\n\n### Front\n\n{{Name}}\n\n### Back\n\n{{Height}}\n" +
-			"\n## Name it\n\n### Front\n\nWhat is {{Height}} at the shoulder?\n\n### Back\n\n{{Name}}\n",
-		"Term.md": "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n" +
-			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n",
-		"decks/Mammals.md": "---\ntype: deck\n---\n" +
+func getVault() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Animal.md": vaulttest.NewCardModel("Animal", "---\ntype: card-model\nfields:\n  - Name\n  - Height\n---\n"+
+			"\n## Recognize\n\n### Front\n\n{{Name}}\n\n### Back\n\n{{Height}}\n"+
+			"\n## Name it\n\n### Front\n\nWhat is {{Height}} at the shoulder?\n\n### Back\n\n{{Name}}\n"),
+		"Term.md": vaulttest.NewCardModel("Term", "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n"+
+			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n"),
+		"decks/Mammals.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
 			"\n# The ones with fur\n" +
 			"\n## Llama ^k7m2xq9fzp\n\n[[Animal]]\n\n### Name\n\nLlama\n\n### Height\n\nabout 45\"\n" +
-			"\n## Otter ^zpqrstvwxy\n\n[[Animal]]\n\n### Name\n\nOtter\n\n### Height\n\nabout 12\"\n",
-		"decks/Words.md": "---\ntype: deck\n---\n" +
+			"\n## Otter ^zpqrstvwxy\n\n[[Animal]]\n\n### Name\n\nOtter\n\n### Height\n\nabout 12\"\n"),
+		"decks/Words.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
 			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n" +
-			"\n### Meaning\n\nCompost made of fallen leaves alone\n",
+			"\n### Meaning\n\nCompost made of fallen leaves alone\n"),
 	}
 }
 
@@ -54,13 +54,10 @@ type vaulted struct {
 	scan          func(ctx context.Context, v domain.Vault, paths []string) error
 }
 
-func openVault(tb testing.TB, notes map[string]string) vaulted {
+func openVault(tb testing.TB, notes vaulttest.Notes) vaulted {
 	tb.Helper()
 	env := vaulttest.New(tb, notes)
-	scanned := func(_ context.Context, _ domain.Vault, _ []string) error {
-		env.Host.Reindex()
-		return nil
-	}
+	scanned := func(context.Context, domain.Vault, []string) error { return nil }
 
 	logs := env.Ports.Logs
 	standings := flashcards.NewListReviewCards(env.Ports.Readers, env.Queries, cards.NewRead(env.Ports.Readers, env.Queries))
@@ -101,25 +98,14 @@ func openVault(tb testing.TB, notes map[string]string) vaulted {
 	}
 }
 
-func write(t *testing.T, s vaulted, path, body string) {
+func write(t *testing.T, s vaulted, path string, one vaulttest.Note) {
 	t.Helper()
-	pos := filepath.Join(s.vault.Path, filepath.FromSlash(path))
-	if err := os.WriteFile(pos, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.scan(t.Context(), s.vault, []string{path}); err != nil {
-		t.Fatal(err)
-	}
+	s.env.Stub.SetNote(t, path, one)
 }
 
 func remove(t *testing.T, s vaulted, path string) {
 	t.Helper()
-	if err := os.Remove(filepath.Join(s.vault.Path, filepath.FromSlash(path))); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.scan(t.Context(), s.vault, []string{path}); err != nil {
-		t.Fatal(err)
-	}
+	s.env.Stub.DeleteNote(t, path)
 }
 
 func read(t *testing.T, v domain.Vault, path string) string {
@@ -245,11 +231,11 @@ func TestACardIsLaidOutWithTheCardsOwnValues(t *testing.T) {
 	t.Error("card not found in vault")
 }
 
-func getHandwrittenVault() map[string]string {
-	return map[string]string{
+func getHandwrittenVault() vaulttest.Notes {
+	return vaulttest.Notes{
 		"Term.md": getVault()["Term.md"],
-		"decks/Own.md": "---\ntype: deck\n---\n" +
-			"\n## Leaf mold\n\n[[Term]]\n\n### Word\n\nLeaf mold\n\n### Meaning\n\nLeaves\n",
+		"decks/Own.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
+			"\n## Leaf mold\n\n[[Term]]\n\n### Word\n\nLeaf mold\n\n### Meaning\n\nLeaves\n"),
 	}
 }
 
@@ -272,16 +258,16 @@ func TestACardWithNoMarkExistsForNothing(t *testing.T) {
 	}
 }
 
-func getMixedVault() map[string]string {
-	return map[string]string{
+func getMixedVault() vaulttest.Notes {
+	return vaulttest.Notes{
 		"Term.md": getVault()["Term.md"],
-		"decks/Mine.md": "---\ntype: deck\n---\n" +
+		"decks/Mine.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
 			"\nWhat I keep meaning to learn, and never do.\n" +
 			"\n# The ones from the garden\n" +
 			"\n## Leaf mold ^k7m2xq9fzp\n\n[[Term]]\n" +
 			"\n### Слово\n\nLeaf mold\n\n### Значение\n\nCompost made of fallen leaves\n" +
 			"\n## Loam\n\n[[Term]]\n" +
-			"\n### Слово\n\nLoam\n\n### Значение\n\nSand, silt and clay in the right measure\n",
+			"\n### Слово\n\nLoam\n\n### Значение\n\nSand, silt and clay in the right measure\n"),
 	}
 }
 
@@ -392,12 +378,12 @@ func TestCountingAVaultWritesNothingToIt(t *testing.T) {
 // card. It is omitted, and the rest of the vault is reviewed.
 func TestACardWithNoCardModelIsLeftOut(t *testing.T) {
 	t.Parallel()
-	notes := map[string]string{
+	notes := vaulttest.Notes{
 		"Term.md":    getVault()["Term.md"],
-		"Weather.md": "# Weather\n\nAn ordinary note.\n",
-		"decks/Mixed.md": "---\ntype: deck\n---\n" +
+		"Weather.md": vaulttest.NewPage("Weather", "# Weather\n\nAn ordinary note.\n"),
+		"decks/Mixed.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
 			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n\n### Meaning\n\nLeaves\n" +
-			"\n## Rain ^m9n8b7v6c5\n\n[[Weather]]\n\n### Word\n\nRain\n",
+			"\n## Rain ^m9n8b7v6c5\n\n[[Weather]]\n\n### Word\n\nRain\n"),
 	}
 	s := openVault(t, notes)
 
@@ -414,13 +400,13 @@ func TestACardWithNoCardModelIsLeftOut(t *testing.T) {
 // The card model's other review cards are presented as usual.
 func TestListReviewCards_SkipsCardMissingSide(t *testing.T) {
 	t.Parallel()
-	notes := map[string]string{
-		"Half.md": "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n" +
-			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n" +
-			"\n## Half a review card\n\n### Front\n\n{{Meaning}}\n",
-		"decks/Half.md": "---\ntype: deck\n---\n" +
+	notes := vaulttest.Notes{
+		"Half.md": vaulttest.NewCardModel("Half", "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n"+
+			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n"+
+			"\n## Half a review card\n\n### Front\n\n{{Meaning}}\n"),
+		"decks/Half.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
 			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Half]]\n\n### Word\n\nLeaf mold\n" +
-			"\n### Meaning\n\nLeaves\n",
+			"\n### Meaning\n\nLeaves\n"),
 	}
 	s := openVault(t, notes)
 
@@ -437,10 +423,10 @@ func TestListReviewCards_SkipsCardMissingSide(t *testing.T) {
 // as empty text, and the card remains a valid card.
 func TestRanking_KeepsCardWithEmptyField(t *testing.T) {
 	t.Parallel()
-	notes := map[string]string{
+	notes := vaulttest.Notes{
 		"Term.md": getVault()["Term.md"],
-		"decks/Empty.md": "---\ntype: deck\n---\n" +
-			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n\n### Meaning\n\n",
+		"decks/Empty.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
+			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n\n### Meaning\n\n"),
 	}
 	s := openVault(t, notes)
 

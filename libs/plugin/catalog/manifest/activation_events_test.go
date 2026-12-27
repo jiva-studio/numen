@@ -21,12 +21,6 @@ func eventsOf(names ...string) ActivationEvents {
 	return events
 }
 
-func TestIndexChangedAndFilesChangedAreTheActivationEventsAPluginDeclares(t *testing.T) {
-	if got := ListPluginActivationEvents(); !slices.Equal(got, []string{"onIndexChanged", "onFilesChanged"}) {
-		t.Errorf("activation events = %v, want [onIndexChanged onFilesChanged]", got)
-	}
-}
-
 func TestAPluginOnIndexChangedIsActivatedByTheIndexChangeOfAnyVault(t *testing.T) {
 	m := Manifest{ID: "a.b", ActivationEvents: eventsOf(ActivationEventIndexChanged)}
 	for _, event := range []string{"onIndexChanged", "onIndexChanged:01VAULT"} {

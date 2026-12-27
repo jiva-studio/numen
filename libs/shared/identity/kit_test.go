@@ -88,22 +88,6 @@ func TestNewKit_FailsWhenTheRandomSourceFails(t *testing.T) {
 	}
 }
 
-func TestRestoreSecret_RestoresTheKeyOfTheWordsFromAnyTwoSheets(t *testing.T) {
-	t.Parallel()
-	words := abandonWords(t)
-	want := deriveRecovery(t, words).Public()
-	kit := newKit(t, 0x21, words)
-	for _, pair := range [][2]int{{0, 1}, {0, 2}, {1, 2}, {2, 0}} {
-		got := restoreKey(t, kit.Sheets[pair[0]], kit.Sheets[pair[1]])
-		if !bytes.Equal(got.Sign, want.Sign) || got.Box != want.Box {
-			t.Errorf("sheets %v restore another recovery key", pair)
-		}
-		if got.Fingerprint() != want.Fingerprint() {
-			t.Errorf("sheets %v restore another account fingerprint", pair)
-		}
-	}
-}
-
 func TestRestoreSecret_UsesTheFirstTwoOfThreeSheets(t *testing.T) {
 	t.Parallel()
 	words := abandonWords(t)
@@ -240,8 +224,9 @@ func TestRestoreSecret_RestoresTheSecretOfAnyWords(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Public().Fingerprint() != deriveRecovery(t, words).Public().Fingerprint() {
-			t.Fatal("two sheets restore another account")
+		restored, want := got.Public(), deriveRecovery(t, words).Public()
+		if !bytes.Equal(restored.Sign, want.Sign) || restored.Box != want.Box {
+			t.Fatal("two sheets restore another recovery key")
 		}
 	})
 }

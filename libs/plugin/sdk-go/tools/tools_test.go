@@ -187,93 +187,6 @@ func TestCall_ContextCarriesVault(t *testing.T) {
 	}
 }
 
-func TestConversionsConstantsAndSchemaErrors(t *testing.T) {
-	if ReadOnly != 1 || ReadWrite != 2 {
-		t.Fatalf("effects = %d, %d", ReadOnly, ReadWrite)
-	}
-	if ErrorCodeUnspecified != 0 || ErrorCodeUnknownTool != 1 || ErrorCodeBadArguments != 2 {
-		t.Fatalf("error codes = %d, %d, %d", ErrorCodeUnspecified, ErrorCodeUnknownTool, ErrorCodeBadArguments)
-	}
-	if readEffect(v1.ToolEffect_TOOL_EFFECT_UNSPECIFIED) != 0 {
-		t.Fatal("expected 0 for unspecified effect")
-	}
-	if readToolInfo(nil) != nil || readCallResponse(nil) != nil {
-		t.Fatal("expected nil for nil conversions")
-	}
-	if res := writeResult(make(chan int)); !res.GetIsError() || !strings.HasPrefix(res.GetText(), "the result cannot be encoded:") {
-		t.Fatalf("writeResult(chan) = %v", res)
-	}
-
-	type unencodable struct {
-		Ch chan int `json:"ch"`
-	}
-	registry := newRegistry(t)
-	_ = call(t, registry, "greet", `{"name":"Ann"}`)
-	if err := Add(registry, Spec{Name: "after-call"}, func(context.Context, greetIn) (greetOut, error) {
-		return greetOut{}, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := Add(registry, Spec{Name: "bad-in"}, func(context.Context, unencodable) (greetOut, error) {
-		return greetOut{}, nil
-	}); err == nil || !strings.HasPrefix(err.Error(), "tool bad-in: arguments: ") {
-		t.Fatalf("expected error for unencodable input schema, got %v", err)
-	}
-	if err := Add(registry, Spec{Name: "bad-out"}, func(context.Context, greetIn) (unencodable, error) {
-		return unencodable{}, nil
-	}); err == nil || !strings.HasPrefix(err.Error(), "tool bad-out: result: ") {
-		t.Fatalf("expected error for unencodable output schema, got %v", err)
-	}
-
-	if err := Add(registry, Spec{Name: "ptr-struct"}, func(context.Context, *greetIn) (*greetOut, error) {
-		return &greetOut{Greeting: "hi"}, nil
-	}); err != nil {
-		t.Fatalf("Add pointer struct failed: %v", err)
-	}
-	listing, err := registry.ListTools(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var ptrInfo *ToolInfo
-	for _, info := range listing.Tools {
-		if info.GetName() == "ptr-struct" {
-			ptrInfo = info
-		}
-	}
-	if ptrInfo == nil || !strings.Contains(string(ptrInfo.GetInputSchema()), `"name"`) || !strings.Contains(string(ptrInfo.GetOutputSchema()), `"greeting"`) {
-		t.Fatalf("expected pointer struct schemas to contain fields, got in=%s out=%s", ptrInfo.GetInputSchema(), ptrInfo.GetOutputSchema())
-	}
-	var nilInfo *ToolInfo
-	if nilInfo.GetName() != "" || nilInfo.GetInputSchema() != nil || nilInfo.GetOutputSchema() != nil {
-		t.Fatal("expected empty name and nil schemas for nil ToolInfo")
-	}
-	var nilRes *CallResult
-	if nilRes.GetText() != "" || nilRes.GetStructured() != nil || nilRes.GetIsError() {
-		t.Fatal("expected zero values for nil CallResult")
-	}
-	var nilResp *CallResponse
-	if nilResp.GetResult() != nil || nilResp.GetError() != ErrorCodeUnspecified {
-		t.Fatal("expected zero values for nil CallResponse")
-	}
-	if err := Add(registry, Spec{Name: "slice-in"}, func(context.Context, []greetIn) ([]greetOut, error) {
-		return nil, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	listing, err = registry.ListTools(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, info := range listing.Tools {
-		if info.GetName() == "slice-in" && (string(info.GetInputSchema()) != `{"type":"object"}` || len(info.GetOutputSchema()) != 0) {
-			t.Fatalf("slice-in schemas: in=%s out=%s", info.GetInputSchema(), info.GetOutputSchema())
-		}
-	}
-	if _, err := NewClient(hostcall.Endpoint{BaseURL: "http://127.0.0.1:1"}).ListTools(t.Context()); err == nil {
-		t.Fatal("expected error from unreachable host endpoint")
-	}
-}
-
 func TestEachListingReadsTheDescriptionAgainAndAFailureListsTheFixedOne(t *testing.T) {
 	registry := New()
 	descriptions := []error{nil, errors.New("the host is gone")}
@@ -332,5 +245,118 @@ func TestAToolIsListedAndCalledOnlyWhileItIsOffered(t *testing.T) {
 	}
 	if answer := call(t, registry, "greet", `{"name":"Sita"}`); string(answer.GetResult().GetStructured()) != `{"greeting":"hello Sita"}` {
 		t.Errorf("a call of an offered tool was answered %v", answer)
+	}
+}
+
+func TestReadEffect_ReturnsNoneForAnUnspecifiedEffect(t *testing.T) {
+	if got := readEffect(v1.ToolEffect_TOOL_EFFECT_UNSPECIFIED); got != 0 {
+		t.Errorf("readEffect(unspecified) = %d, want 0", got)
+	}
+}
+
+func TestNilAnswers_ReadAsEmpty(t *testing.T) {
+	if readToolInfo(nil) != nil || readCallResponse(nil) != nil {
+		t.Error("a nil message was read as a value")
+	}
+	var info *ToolInfo
+	if info.GetName() != "" || info.GetInputSchema() != nil || info.GetOutputSchema() != nil {
+		t.Error("a nil ToolInfo has a name or a schema")
+	}
+	var result *CallResult
+	if result.GetText() != "" || result.GetStructured() != nil || result.GetIsError() {
+		t.Error("a nil CallResult has a content")
+	}
+	var response *CallResponse
+	if response.GetResult() != nil || response.GetError() != ErrorCodeUnspecified {
+		t.Error("a nil CallResponse has a result or an error")
+	}
+}
+
+func TestWriteResult_ReportsAValueThatCannotBeEncoded(t *testing.T) {
+	if result := writeResult(make(chan int)); !result.GetIsError() || !strings.HasPrefix(result.GetText(), "the result cannot be encoded:") {
+		t.Errorf("writeResult(chan) = %v", result)
+	}
+}
+
+func getTool(t *testing.T, registry *Registry, name string) *ToolInfo {
+	t.Helper()
+	listing, err := registry.ListTools(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, info := range listing.Tools {
+		if info.GetName() == name {
+			return info
+		}
+	}
+	t.Fatalf("%s is not listed", name)
+	return nil
+}
+
+func TestAdd_AcceptsAToolAfterACallAndAListing(t *testing.T) {
+	registry := newRegistry(t)
+	_ = call(t, registry, "greet", `{"name":"Ann"}`)
+	getTool(t, registry, "greet")
+
+	if err := Add(registry, Spec{Name: "after-call"}, func(context.Context, greetIn) (greetOut, error) {
+		return greetOut{}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	getTool(t, registry, "after-call")
+}
+
+func TestAdd_RefusesATypeWithoutASchema(t *testing.T) {
+	type unencodable struct {
+		Ch chan int `json:"ch"`
+	}
+	registry := New()
+
+	if err := Add(registry, Spec{Name: "bad-in"}, func(context.Context, unencodable) (greetOut, error) {
+		return greetOut{}, nil
+	}); err == nil || !strings.HasPrefix(err.Error(), "tool bad-in: arguments: ") {
+		t.Errorf("a tool with such arguments was added with %v", err)
+	}
+	if err := Add(registry, Spec{Name: "bad-out"}, func(context.Context, greetIn) (unencodable, error) {
+		return unencodable{}, nil
+	}); err == nil || !strings.HasPrefix(err.Error(), "tool bad-out: result: ") {
+		t.Errorf("a tool with such a result was added with %v", err)
+	}
+}
+
+func TestAdd_ListsTheFieldsOfAPointer(t *testing.T) {
+	registry := New()
+	if err := Add(registry, Spec{Name: "ptr-struct"}, func(context.Context, *greetIn) (*greetOut, error) {
+		return &greetOut{Greeting: "hi"}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	info := getTool(t, registry, "ptr-struct")
+
+	if !strings.Contains(string(info.GetInputSchema()), `"name"`) || !strings.Contains(string(info.GetOutputSchema()), `"greeting"`) {
+		t.Errorf("schemas: in=%s out=%s", info.GetInputSchema(), info.GetOutputSchema())
+	}
+}
+
+func TestAdd_ListsASliceWithoutAnOutputSchema(t *testing.T) {
+	registry := New()
+	if err := Add(registry, Spec{Name: "slice-in"}, func(context.Context, []greetIn) ([]greetOut, error) {
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	info := getTool(t, registry, "slice-in")
+
+	if string(info.GetInputSchema()) != `{"type":"object"}` || len(info.GetOutputSchema()) != 0 {
+		t.Errorf("schemas: in=%s out=%s", info.GetInputSchema(), info.GetOutputSchema())
+	}
+}
+
+func TestListTools_ReturnsTheErrorOfAnUnreachablePlugin(t *testing.T) {
+	if _, err := NewClient(hostcall.Endpoint{BaseURL: "http://127.0.0.1:1"}).ListTools(t.Context()); err == nil {
+		t.Error("an unreachable plugin listed its tools")
 	}
 }

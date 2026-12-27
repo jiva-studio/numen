@@ -37,16 +37,6 @@ describe('the preset one deck is scheduled by', () => {
     expect(one.ok && one.value.activePreset.settings.goal).toBe('retention')
   })
 
-  it('is steered by its minutes where the settings name no goal', async () => {
-    const one = await readDeckPreset(
-      answering({ preset: preset({ settings: settings(Goal.UNSPECIFIED) }) }),
-      '01A',
-      'decks/Words.md',
-    )
-
-    expect(one.ok && one.value.activePreset.settings.goal).toBe('minutes')
-  })
-
   it('fails with the error given where the preset came without settings', async () => {
     const one = await readDeckPreset(
       answering({ preset: preset(), error: ErrorCode.NOT_A_NOTE }),

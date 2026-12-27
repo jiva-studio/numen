@@ -288,3 +288,65 @@ func TestARecordingClosedTwiceEndsItsUseOfTheModelOnce(t *testing.T) {
 		t.Errorf("parakeet-tdt-0.6b-v3-int8 was closed %d times while its second recording was open, want 0", got)
 	}
 }
+
+type failingOpenModel struct {
+	usedModel
+	openErr error
+}
+
+func (m *failingOpenModel) Open(context.Context, []byte) (ports.Recording, error) {
+	return nil, m.openErr
+}
+
+func TestAModelWhoseRecordingCannotBeOpenedIsClosedWithTheHolder(t *testing.T) {
+	errOpen := errors.New("bad audio")
+	opened := &failingOpenModel{openErr: errOpen}
+	holder := NewHolder(settings.NewDefaultConfig(), func(context.Context, settings.Config) (Model, error) { return opened, nil }, &closeErrors{})
+	recognizer, err := holder.GetRecognizer(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := recognizer.Open(t.Context(), []byte("x")); !errors.Is(err, errOpen) {
+		t.Fatalf("Open() = %v, want %v", err, errOpen)
+	}
+	if err := holder.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if opened.closes != 1 {
+		t.Errorf("the model was closed %d times, want 1", opened.closes)
+	}
+}
+
+func TestAClosedModelIsReplacedByTheCurrentOneOnceThatOpens(t *testing.T) {
+	errReopen := errors.New("reopen failed")
+	var opens int
+	holder := NewHolder(settings.NewDefaultConfig(), func(_ context.Context, cfg settings.Config) (Model, error) {
+		opens++
+		if opens == 2 || opens == 3 {
+			return nil, errReopen
+		}
+		return &usedModel{name: cfg.Model.Name}, nil
+	}, &closeErrors{})
+	recognizer, err := holder.GetRecognizer(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := holder.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := recognizer.Open(t.Context(), nil); !errors.Is(err, errReopen) {
+		t.Errorf("Open() = %v, want %v", err, errReopen)
+	}
+	if _, err := recognizer.Transcribe(t.Context(), speech.Audio{}); !errors.Is(err, errReopen) {
+		t.Errorf("Transcribe() = %v, want %v", err, errReopen)
+	}
+	if words, err := recognizer.Transcribe(t.Context(), speech.Audio{}); err != nil || words != settings.GetModels()[0].Name || opens != 4 {
+		t.Errorf("Transcribe() = %q, %v after %d opens, want the model of the settings", words, err, opens)
+	}
+	if err := holder.Close(); err != nil {
+		t.Fatal(err)
+	}
+}

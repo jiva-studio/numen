@@ -48,7 +48,7 @@ export interface NoteEditorContext {
 
 // NoteEditorViewProps is what the host passes the view of NOTE_EDITOR: the context of the mount, and
 // the host's store of the note at its path, the same state a note tab is passed. The host writes
-// unsaved text when the window quits and holds it when the file changed on disk.
+// unsaved text when the window quits and holds it when the file was removed.
 export interface NoteEditorViewProps {
   readonly context: NoteEditorContext
   readonly state: NoteTabState

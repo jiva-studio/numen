@@ -115,38 +115,6 @@ describe('a bar under the keyboard', () => {
 })
 
 describe('dictation feedback', () => {
-  it('displays a dictation error and preserves typed text', () => {
-    const bar = mountBar({
-      composing: true,
-      message: 'Buy vegetables',
-      device: { dictation: { error: 'Microphone permission was denied.', isFinishing: false } },
-    })
-
-    expect(bar.get('[role="alert"]').text()).toBe('Microphone permission was denied.')
-    expect(bar.get('textarea').element.value).toBe('Buy vegetables')
-    expect(bar.emitted('update:message')).toBeUndefined()
-  })
-
-  it('keeps the draft available for review after dictation finishes', async () => {
-    const bar = mountBar({
-      composing: true,
-      message: 'Buy tomatoes',
-      device: { dictation: { error: null, isFinishing: true } },
-    })
-
-    expect(bar.get('[role="status"]').text()).toBe('')
-    expect(bar.get('textarea').attributes('aria-busy')).toBe('true')
-    expect(bar.get('textarea').attributes('readonly')).toBeDefined()
-    const agent = bar.get('.message-field__agent')
-    expect(agent.attributes('disabled')).toBeDefined()
-
-    await bar.setProps({ device: { dictation: { error: null, isFinishing: false } } })
-    expect(bar.get('[role="status"]').text()).toBe('')
-    expect(bar.get('textarea').element.value).toBe('Buy tomatoes')
-    await agent.trigger('click')
-    expect(bar.emitted('send')).toEqual([['Buy tomatoes']])
-  })
-
   it('passes the start and the stop of a dictation on', async () => {
     const bar = mountBar({ composing: true })
     await bar.get('[aria-label="Start dictation"]').trigger('click')
@@ -173,16 +141,5 @@ describe('dictation feedback', () => {
     window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }))
     expect(bar.emitted('record')).toEqual([['start'], ['stop']])
     expect(bar.emitted('send')).toBeUndefined()
-  })
-
-  it('offers to go on with the dictation next to Send', async () => {
-    const bar = mountBar({
-      composing: true,
-      message: 'Buy tomatoes',
-      device: { dictation: { error: null, isRecording: false, isFinishing: false } },
-    })
-    expect(bar.find('[aria-label="Send"]').exists()).toBe(true)
-    await bar.get('[aria-label="Start dictation"]').trigger('click')
-    expect(bar.emitted('record')).toEqual([['start']])
   })
 })

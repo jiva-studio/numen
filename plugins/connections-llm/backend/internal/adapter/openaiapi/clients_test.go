@@ -136,9 +136,6 @@ func TestTheStatusOfAnAnswerDecidesTheKindOfFailureAndTheWaitOfARetry(t *testing
 }
 
 func TestClientPoolSettingsAndTransportClassification(t *testing.T) {
-	if maxResponseBytes != 64*1024*1024 {
-		t.Errorf("maxResponseBytes = %d, want %d", maxResponseBytes, 64*1024*1024)
-	}
 	pool := newClients()
 	defer pool.close()
 	if pool.get(true) == nil || pool.get(false) == nil || pool.get(true) == pool.get(false) {
@@ -153,6 +150,12 @@ func TestClientPoolSettingsAndTransportClassification(t *testing.T) {
 			transport.TLSHandshakeTimeout, transport.IdleConnTimeout, transport.MaxIdleConnsPerHost)
 	}
 
+	if err := controlDial(t.Context(), "tcp", "not-an-ip", nil); !address.IsError(err) {
+		t.Errorf("controlDial(not an address) = %v, want an address error", err)
+	}
+	if err := controlDial(t.Context(), "tcp", "93.184.216.34:443", nil); err != nil {
+		t.Errorf("controlDial(public IP) = %v, want nil", err)
+	}
 	ctxWithLoopbackFalse := context.WithValue(t.Context(), loopbackOnlyKey{}, false)
 	if err := controlDial(ctxWithLoopbackFalse, "tcp", "93.184.216.34:443", nil); err != nil {
 		t.Errorf("controlDial(loopbackOnly=false, public IP) = %v, want nil", err)

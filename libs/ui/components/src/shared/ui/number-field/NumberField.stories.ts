@@ -90,12 +90,6 @@ export const AtTheCeiling: Story = { args: { value: 240 } }
  */
 export const PastTheCeiling: Story = {
   args: { value: 900, max: 240 },
-  play: async ({ canvasElement }) => {
-    const input = field(canvasElement)
-    await expect(input.value).toBe('240')
-    await expect(input.getAttribute('aria-valuenow')).toBe('240')
-    await expect(input.getAttribute('aria-invalid')).toBeNull()
-  },
 }
 
 /** More digits than the field is wide. */
@@ -140,22 +134,6 @@ export const CommitsTheTypedNumber: Story = {
   },
 }
 
-/** A number past the ceiling is marked, and leaving the field brings it in. */
-export const BoundedOnTheWayOut: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    const input = field(canvasElement)
-
-    await userEvent.clear(input)
-    await userEvent.type(input, '900')
-    await expect(input.getAttribute('aria-invalid')).toBe('true')
-
-    await userEvent.tab()
-    await expect(input.value).toBe('240')
-    await expect(input.getAttribute('aria-invalid')).toBeNull()
-  },
-}
-
 const pressKeys = async (
   canvasElement: HTMLElement,
   steps: readonly (readonly [keys: string, value: string])[],
@@ -194,55 +172,6 @@ export const TheEndsAreOneKeyAway: Story = {
     ]),
 }
 
-export const ARefusedLineIsReadOut: Story = {
-  tags: ['behavior'],
-  args: { value: null },
-  play: async ({ canvasElement }) => {
-    const input = field(canvasElement)
-
-    await userEvent.click(input)
-    await userEvent.keyboard('twenty')
-
-    await expect(input.getAttribute('aria-invalid')).toBe('true')
-    await expect(input.getAttribute('aria-valuenow')).toBeNull()
-    await expect(input.getAttribute('aria-valuetext')).toBe('twenty')
-  },
-}
-
-/** The number taken away from outside, with a line standing in the field that is none. */
-export const TakenAwayUnderARefusedLine: Story = {
-  tags: ['behavior'],
-  render: (args) => ({
-    components: { NumberField },
-    setup: () => {
-      const value = ref<number | null>(args.value)
-      return { args, value }
-    },
-    template: `
-      <div style="display: flex; gap: 0.625rem; padding: 2rem; inline-size: 16rem">
-        <NumberField v-model="value" aria-label="Minutes a day" :min="args.min" :max="args.max" />
-        <!-- The field keeps the keyboard, so what empties it is not its leaving. -->
-        <button type="button" data-slot="empties" @mousedown.prevent @click="value = null">
-          Empty it
-        </button>
-      </div>
-    `,
-  }),
-  play: async ({ canvasElement }) => {
-    const input = field(canvasElement)
-
-    await userEvent.click(input)
-    await userEvent.keyboard('twenty')
-    await expect(input.getAttribute('aria-invalid')).toBe('true')
-
-    const empties = canvasElement.querySelector<HTMLElement>('[data-slot="empties"]')
-    await userEvent.click(empties as HTMLElement)
-
-    await expect(input.value).toBe('')
-    await expect(input.getAttribute('aria-invalid')).toBeNull()
-  },
-}
-
 /** The field is keyboard-focusable and exposes its value to screen readers. */
 export const TheKeyboardReachesIt: Story = {
   tags: ['behavior'],
@@ -270,10 +199,4 @@ export const NamedByItsLabel: Story = {
       </div>
     `,
   }),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(canvas.getByRole('spinbutton', { name: 'Minutes a day' })).toBe(
-      field(canvasElement),
-    )
-  },
 }

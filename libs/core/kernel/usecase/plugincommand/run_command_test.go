@@ -84,14 +84,17 @@ func TestRunCommandRefusesACommandWithItemsOverAnItemItDoesNotOffer(t *testing.T
 	declared := newProofreading()
 	commands := newUseCases(declared, declared, getTypes()).withVersions(&proofreadingVersions{})
 
-	for name, call := range map[string]plugin.CommandCall{
-		"no item":         {PluginID: "org.example.ears", Command: "proofread", Path: "talks/a.mp3"},
-		"a version none":  {PluginID: "org.example.ears", Command: "proofread", Path: "talks/a.mp3", ItemID: "org.example.ears/gone"},
-		"delete no item":  {Command: text.DeleteCommand, Path: "talks/a.mp3"},
-		"delete a bad id": {Command: text.DeleteCommand, Path: "talks/a.mp3", ItemID: "org.example.ears/gone"},
+	for name, tc := range map[string]struct {
+		call   plugin.CommandCall
+		reason error
+	}{
+		"no item":         {plugin.CommandCall{PluginID: "org.example.ears", Command: "proofread", Path: "talks/a.mp3"}, plugin.ErrBadArguments},
+		"a version none":  {plugin.CommandCall{PluginID: "org.example.ears", Command: "proofread", Path: "talks/a.mp3", ItemID: "org.example.ears/gone"}, text.ErrInvalidVersion},
+		"delete no item":  {plugin.CommandCall{Command: text.DeleteCommand, Path: "talks/a.mp3"}, plugin.ErrBadArguments},
+		"delete a bad id": {plugin.CommandCall{Command: text.DeleteCommand, Path: "talks/a.mp3", ItemID: "org.example.ears/gone"}, text.ErrInvalidVersion},
 	} {
-		if _, err := commands.RunCommand.Execute(t.Context(), getVault(), call); !errors.Is(err, plugin.ErrBadArguments) {
-			t.Errorf("%s: the call answered %v, want bad arguments", name, err)
+		if _, err := commands.RunCommand.Execute(t.Context(), getVault(), tc.call); !errors.Is(err, plugin.ErrBadArguments) || !errors.Is(err, tc.reason) {
+			t.Errorf("%s: the call answered %v, want %v and %v", name, err, plugin.ErrBadArguments, tc.reason)
 		}
 	}
 }
@@ -147,19 +150,5 @@ func TestListItemsListsTheVersionsOfACommandWithItemsAndNothingForOthers(t *test
 	}
 	if lists[3].Err != nil || len(lists[3].Items) != 2 {
 		t.Errorf("Delete text listed %+v (%v)", lists[3].Items, lists[3].Err)
-	}
-}
-
-func TestRunCommandKeepsTheReasonOfAVersionThatIsNotOffered(t *testing.T) {
-	declared := newProofreading()
-	commands := newUseCases(declared, declared, getTypes()).withVersions(&proofreadingVersions{})
-
-	for name, call := range map[string]plugin.CommandCall{
-		"run":    {PluginID: "org.example.ears", Command: "proofread", Path: "talks/a.mp3", ItemID: "org.example.ears/gone"},
-		"delete": {Command: text.DeleteCommand, Path: "talks/a.mp3", ItemID: "org.example.ears/gone"},
-	} {
-		if _, err := commands.RunCommand.Execute(t.Context(), getVault(), call); !errors.Is(err, plugin.ErrBadArguments) || !errors.Is(err, text.ErrInvalidVersion) {
-			t.Errorf("%s: the call answered %v, want %v and %v", name, err, plugin.ErrBadArguments, text.ErrInvalidVersion)
-		}
 	}
 }

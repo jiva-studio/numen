@@ -6,57 +6,44 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/testsupport"
-	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/extract"
 )
 
-func TestTheHandlerOfCreateTextWritesTheTextLayerOfTheFile(t *testing.T) {
-	texts, server, _ := testsupport.NewVault(t, "books/tiny.pdf", "tiny.pdf")
-	commands, err := newCommands(server)
+func newTestCommands(t *testing.T, space *testsupport.Space) (*command.Registry, func()) {
+	t.Helper()
+	writer := testsupport.NewWriter(t, testsupport.NewSpaces(space), testsupport.NewQueue(), testsupport.NewWorkers(t))
+	commands, err := newCommands(writer)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return commands, writer.Wait
+}
+
+func TestTheHandlerOfCreateTextWritesTheTextLayerOfTheFile(t *testing.T) {
+	space := testsupport.NewSpace("vault")
+	space.Vault.SetFile("books/tiny.pdf", testsupport.ReadFixture(t, "tiny.pdf"))
+	commands, wait := newTestCommands(t, space)
 
 	result, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: "books/tiny.pdf"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	server.Wait()
+	wait()
 
-	if result.Message == "" {
-		t.Error("the handler answered no message")
+	if err != nil || result.Message != "Extracting the text layer of tiny.pdf" || result.OpenedPath != "" {
+		t.Errorf("the handler answered %+v (%v), want the message that the text layer is extracted", result, err)
 	}
-	if text := testsupport.ReadLive(t, texts, "books/tiny.pdf"); text.Version().Kind != extract.TextKind {
-		t.Errorf("the live version is of kind %q, want %q", text.Version().Kind, extract.TextKind)
+	if puts := space.Texts.ListPuts(); len(puts) != 1 || puts[0].Path != "books/tiny.pdf" {
+		t.Errorf("the versions are %+v, want the text layer of books/tiny.pdf", puts)
 	}
 }
 
-func TestTheHandlerOfCreateTextNeedsAFile(t *testing.T) {
-	_, server, _ := testsupport.NewVault(t, "books/tiny.pdf", "tiny.pdf")
-	commands, err := newCommands(server)
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestTheHandlerOfCreateTextNeedsAFileAndAShownVault(t *testing.T) {
+	space := testsupport.NewSpace("vault")
+	commands, _ := newTestCommands(t, space)
 
-	_, err = commands.RunCommand(t.Context(), command.Request{Command: command.CreateText})
-	if !errors.Is(err, command.ErrBadArguments) {
+	if _, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText}); !errors.Is(err, command.ErrBadArguments) {
 		t.Errorf("a run over no file answered %v, want ErrBadArguments", err)
 	}
-	_, err = commands.RunCommand(t.Context(), command.Request{Command: "unknown"})
-	if !errors.Is(err, command.ErrUnknownCommand) {
-		t.Errorf("an unknown command answered %v, want ErrUnknownCommand", err)
-	}
-
-	noVault := hosttest.New("vault")
-	noVault.Hide()
-	noVaultWriter := testsupport.NewWriter(t, testsupport.NewFiles(noVault), noVault, hosttest.NewTexts("vault", testsupport.PluginID), hosttest.NewQueue())
-	noVaultCommands, err := newCommands(noVaultWriter)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = noVaultCommands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: "books/tiny.pdf"})
-	if !errors.Is(err, host.ErrNoVault) {
+	space.Vault.SetError("GetVault", host.ErrNoVault)
+	if _, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: "books/tiny.pdf"}); !errors.Is(err, host.ErrNoVault) {
 		t.Errorf("a run with no shown vault answered %v, want ErrNoVault", err)
 	}
 }

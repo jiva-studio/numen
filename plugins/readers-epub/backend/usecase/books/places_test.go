@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/internal/testsupport"
 )
 
@@ -21,11 +20,11 @@ func (f statFailingFiles) StatFile(context.Context, string) (domain.FileStat, er
 	return domain.FileStat{}, f.err
 }
 
-func newGuidedReader(t *testing.T) (*Reader, *hosttest.Vault) {
+func newGuidedReader(t *testing.T) (*Reader, *testsupport.Vault) {
 	t.Helper()
-	files := hosttest.New("vault")
-	files.WriteFile("guided.epub", string(testsupport.CreateGuidedEpub(t)))
-	books := NewReader(func(id domain.VaultID) host.FileReader { return files.With(id) })
+	files := testsupport.NewVault("vault")
+	files.SetFile("guided.epub", testsupport.CreateGuidedEpub(t))
+	books := NewReader(openVault(files))
 	t.Cleanup(books.Close)
 	return books, files
 }
@@ -67,7 +66,7 @@ func TestGetCfiAndFindOffsetFollowTheFileWhenItChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files.WriteFile("guided.epub", string(testsupport.CreateImageEpub(t)))
+	files.SetFile("guided.epub", testsupport.CreateImageEpub(t))
 
 	second, err := books.GetCfi(t.Context(), "guided.epub", 0)
 
@@ -126,10 +125,10 @@ func TestGetCfiFindsNothingInABookWithNoText(t *testing.T) {
 <spine><itemref idref="c1"/></spine></package>`),
 		"EPUB/c1.xhtml": []byte(`<html><body><img src="cover.png"/></body></html>`),
 	})
-	files := hosttest.New("vault")
-	files.WriteFile("blank.epub", string(raw))
-	files.WriteFile("corrupt.epub", "not an epub")
-	books := NewReader(func(id domain.VaultID) host.FileReader { return files.With(id) })
+	files := testsupport.NewVault("vault")
+	files.SetFile("blank.epub", raw)
+	files.SetFile("corrupt.epub", []byte("not an epub"))
+	books := NewReader(openVault(files))
 	t.Cleanup(books.Close)
 
 	_, err := books.GetCfi(t.Context(), "blank.epub", 0)

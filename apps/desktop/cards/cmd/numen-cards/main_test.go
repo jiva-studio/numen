@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 	"time"
 
@@ -20,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/platform"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 func getNotes() map[string]string {
@@ -93,38 +93,51 @@ func addVaultOf(t *testing.T, install testInstallation, name string) domain.Vaul
 	return added
 }
 
-// The page is given whether a vault is indexed and the plugins' services it
-// forwards.
-func TestThePageIsGivenWhatItWorksThrough(t *testing.T) {
-	install, _ := makeConfigWithVaults(t)
-
-	api := openShell(t, install)
-
-	if api == nil {
-		t.Fatal("the page has no API")
-	}
-	if api.PluginServices == nil {
-		t.Error("the page forwards no services")
-	}
-	for name, wired := range map[string]any{
-		"indexed": api.Ensure,
-	} {
-		if reflect.ValueOf(wired).IsZero() {
-			t.Errorf("the page has no %s", name)
+func waitForIndex(t *testing.T, api *shell.API, vault domain.Vault) {
+	t.Helper()
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(10 * time.Second)
+	for {
+		state, err := api.EnsureIndexed(t.Context(), vault)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if state.Status == plugin.IndexFailed {
+			t.Fatalf("the window read no vault into the index, got %+v", state)
+		}
+		if state.Status == plugin.Indexed {
+			return
+		}
+		select {
+		case <-ticker.C:
+		case <-deadline:
+			t.Fatalf("vault %q did not finish indexing, last state %+v", vault, state)
 		}
 	}
 }
 
 // The page resolves the links of a note against the vaults the application lists.
-func TestTheFlashcardsPageIsGivenTheLinksOfItsVaults(t *testing.T) {
-	install, _ := makeConfigWithVaults(t)
+func TestTheFlashcardsPageResolvesTheLinksOfItsVaults(t *testing.T) {
+	install, target := makeConfigWithVaults(t)
 	api := openShell(t, install)
+	waitForIndex(t, api, target[1])
+	page := httptest.NewServer(api.NewHandler(http.NotFoundHandler()))
+	t.Cleanup(page.Close)
 
-	if api.ResolveLinks == nil {
-		t.Error("the page has no links")
+	answer, err := numenv1connect.NewNoteServiceClient(page.Client(), page.URL).ResolveAddresses(t.Context(), connect.NewRequest(
+		&v1.ResolveAddressesRequest{VaultId: string(target[1].ID), From: "garden/Beds.md", Text: "[[Leaf mold]] goes on in autumn."},
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resolved := answer.Msg.GetResolvedAddresses()
+	if len(resolved) != 1 || resolved[0].GetPath() != "Leaf mold.md" || resolved[0].GetVaultId() != string(target[1].ID) {
+		t.Errorf("the link resolves to %v, want the note in the vault of the request", resolved)
 	}
 	if api.Window.Name != platform.TargetCards {
-		t.Errorf("the window answers as %q", api.Window.Name)
+		t.Errorf("the name of the window is %q, want %q", api.Window.Name, platform.TargetCards)
 	}
 }
 
@@ -134,26 +147,7 @@ func TestTheVaultIndexerIsBoundToTheWindow(t *testing.T) {
 	install, target := makeConfigWithVaults(t)
 	api := openShell(t, install)
 
-	ticker := time.NewTicker(5 * time.Millisecond)
-	defer ticker.Stop()
-	deadline := time.After(10 * time.Second)
-	for {
-		state, err := api.EnsureIndexed(t.Context(), target[0])
-		if err != nil {
-			t.Fatal(err)
-		}
-		if state.Status == plugin.IndexFailed {
-			t.Fatalf("the window read no vault into the index, got %+v", state)
-		}
-		if state.Status == plugin.Indexed {
-			break
-		}
-		select {
-		case <-ticker.C:
-		case <-deadline:
-			t.Fatalf("vault %q did not finish indexing, last state %+v", target[0], state)
-		}
-	}
+	waitForIndex(t, api, target[0])
 
 	moved, err := api.WatchIndexChanges(t.Context())
 	if err != nil {
@@ -165,7 +159,6 @@ func TestTheVaultIndexerIsBoundToTheWindow(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Error("a vault read did not report a change")
 	}
-
 }
 
 // The plugins receive every vault the installation holds, each keyed by its

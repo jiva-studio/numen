@@ -1,10 +1,17 @@
 /** The plex at another size: what a size carries, and what it leaves alone. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
+import { hasDocument } from '@numen/ui'
+import type * as Ui from '@numen/ui'
 import { getOptionsForType, useTypeSize } from './plexScale'
 import { DESIGNED_TYPE, scaleOptions } from './typeScale'
 import { arrangePlex, DEFAULT_OPTIONS, type PlexOptions } from '../../../lib/layout/arrange'
 import { build } from '../../../lib/layout/fixtures/build'
+
+vi.mock('@numen/ui', async (importOriginal) => {
+  const ui = await importOriginal<typeof Ui>()
+  return { ...ui, hasDocument: vi.fn(ui.hasDocument) }
+})
 
 const HALF_AGAIN = 1.5
 
@@ -160,7 +167,7 @@ describe('the size a label is being set at', () => {
 
   it('is the size the plex was designed at where there is no document', () => {
     const { watched } = stubObserver()
-    vi.stubGlobal('document', undefined)
+    vi.mocked(hasDocument).mockReturnValueOnce(false)
     const scope = effectScope()
     const type = scope.run(() => useTypeSize())
     expect(type?.value).toBe(DESIGNED_TYPE)

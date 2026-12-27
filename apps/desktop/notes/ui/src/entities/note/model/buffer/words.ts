@@ -10,10 +10,5 @@ export const ERROR_MESSAGES: Record<NoteErrorCode, string> = {
   unreadable: 'frontmatter unreadable',
   unreachable: 'vault unreachable, note not saved',
   readOnly: 'This vault is read only',
-}
-
-export const STALE_CONFLICT = {
-  says: 'saving paused: the note changed on disk',
-  keep: 'keep my version',
-  take: 'use disk version',
+  changed: 'not saved: the note changed on disk',
 }

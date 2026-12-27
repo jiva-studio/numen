@@ -11,152 +11,58 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
-	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/domain/numbered"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/internal/adapter/model"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/internal/adapter/settings"
+	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/usecase/proofread"
 )
 
-const (
-	ocrID    = "md.test.alpha"
-	scanPath = "books/flywheel.pdf"
-)
+const scanPath = "books/flywheel.pdf"
 
-// scene is a vault with a scan the OCR plugin made a text of, and the proofreading over it as the
-// plugin mounts it.
+// scene is the host of the proofreading with one text version of a scan.
 type scene struct {
-	texts    *hosttest.Texts
-	queue    *hosttest.Queue
-	host     proofread.Host
-	settings *settings.Store
-	requests []*llm.CompleteRequest
-	script   func(prompt string) string
-	run      *proofread.Proofreader
+	folder *testsupport.Folder
+	texts  *testsupport.Texts
+	host   proofread.Host
 }
 
-func newScene(t *testing.T) *scene {
-	t.Helper()
-	vault := hosttest.New("Physics")
-	s := &scene{
-		texts:    hosttest.NewTexts("Physics", PluginID),
-		queue:    hosttest.NewQueue(),
-		settings: settings.NewStore(),
-		script:   func(string) string { return "" },
-	}
-	s.texts.WriteFile(scanPath, []byte("the scan"))
-	store := vault.Store()
-	s.texts.SetStore(PluginID, store)
-	complete := func(_ context.Context, request *llm.CompleteRequest, _ connection.Priority) (*llm.CompleteResult, error) {
-		s.requests = append(s.requests, request)
-		return &llm.CompleteResult{Text: s.script(request.GetMessages()[1].GetText())}, nil
-	}
+func newScene() *scene {
+	s := &scene{folder: testsupport.NewFolder(), texts: testsupport.NewTexts()}
 	s.host = proofread.Host{
-		Store:    func(id domain.VaultID) host.StoreWriter { return store.With(id) },
-		GetTexts: func(id domain.VaultID) proofread.Texts { return s.texts.With(id) },
-		Queue:    s.queue,
+		Store:    func(domain.VaultID) host.StoreWriter { return s.folder },
+		GetTexts: func(domain.VaultID) proofread.Texts { return s.texts },
+		Queue:    &testsupport.Queue{},
 	}
-	s.run = newProofreading(s.host, complete, s.settings)
-	return s
-}
-
-func (s *scene) holdScan(t *testing.T) domain.TextVersion {
-	t.Helper()
-	parts := []domain.TextSegment{
+	s.texts.AddLiveVersion(domain.TextVersion{Path: scanPath, PluginID: "md.test.alpha", Key: "recognition", Kind: "recognition"}, []domain.TextSegment{
 		{Text: "A flywheel keeps energy ", Selector: `{"page":1}`},
 		{Text: "in a rotor spinnig in a vacum.\n\n", Selector: `{"page":1}`},
 		{Text: "Pumped storage lifts water.\n\n", Selector: `{"page":2}`},
-	}
-	if err := host.WriteText(t.Context(), s.texts.GetStore(ocrID), "recognition.jsonl", parts); err != nil {
-		t.Fatal(err)
-	}
-	version, err := s.texts.UsePlugin(ocrID).PutVersion(t.Context(), host.TextPut{
-		Path: scanPath, Key: "recognition", Kind: "recognition", InputHash: domain.HashContent([]byte("the scan")), File: "recognition.jsonl",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return version
+	return s
 }
 
-func (s *scene) readLiveSegments(t *testing.T) ([]domain.TextSegment, domain.TextVersion) {
+func (s *scene) newCommands(t *testing.T, complete model.Completer) *command.Registry {
 	t.Helper()
-	listing, err := s.texts.ListVersions(t.Context(), scanPath)
+	commands, err := newCommands(newProofreading(s.host, complete, settings.NewStore()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, version := range listing.Versions {
-		if version.GetID() == listing.Live {
-			parts, err := proofread.ReadParts(t.Context(), s.texts, version)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return parts, version
-		}
-	}
-	t.Fatalf("%s has no live version: %+v", scanPath, listing)
-	return nil, domain.TextVersion{}
+	return commands
 }
 
-func getRows(text string, replace func(text string) string) string {
-	var rows []string
-	for _, segment := range strings.Split(text, numbered.Opens)[1:] {
-		number, line, _ := strings.Cut(segment, numbered.Closes)
-		line = strings.TrimSpace(line)
-		if fixed := replace(line); fixed != line {
-			rows = append(rows, number+"|"+fixed)
-		}
+func (s *scene) readPutText(t *testing.T) string {
+	t.Helper()
+	if len(s.texts.Puts) == 0 {
+		t.Fatal("no version was put")
 	}
-	return strings.Join(rows, "\n")
+	return string(s.folder.Files[s.texts.Puts[len(s.texts.Puts)-1].File])
 }
 
-func TestProofreadWithoutAVersionUsesTheLiveOne(t *testing.T) {
-	s := newScene(t)
-	s.holdScan(t)
-	s.script = func(text string) string {
-		return getRows(text, func(line string) string { return strings.ReplaceAll(line, "vacum", "vacuum") })
-	}
-
-	res, err := newProofreadCommand(s.run)(t.Context(), command.Request{Command: "proofreading.create", Path: scanPath})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := "proofread 3 lines of books/flywheel.pdf and corrected 1"; res.Message != want {
-		t.Errorf("message = %q, want %q", res.Message, want)
-	}
-
-	if _, live := s.readLiveSegments(t); live.PluginID != PluginID {
-		t.Errorf("the live version is %+v", live)
-	}
-
-	s.script = func(string) string { return "999|invented" }
-	uncorrectedRes, err := newProofreadCommand(s.run)(t.Context(), command.Request{Command: "proofreading.create", Path: scanPath})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := "proofread 3 lines of books/flywheel.pdf and corrected 0; the model returned no reply for 2 batches"; uncorrectedRes.Message != want {
-		t.Errorf("uncorrected message = %q, want %q", uncorrectedRes.Message, want)
-	}
-
-	if failedRes, err := newProofreadCommand(s.run)(t.Context(), command.Request{Command: "proofreading.create", Path: "books/missing.pdf"}); err == nil || failedRes != (command.Result{}) {
-		t.Errorf("missing file gave %+v, %v", failedRes, err)
-	}
-}
-
-func TestThePluginRunsNeitherDeleteTextNorTheCommandOfBefore(t *testing.T) {
-	s := newScene(t)
-	commands, err := newCommands(s.run)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := commands.RunCommand(t.Context(), command.Request{Command: "app:version.delete", Path: scanPath}); !errors.Is(err, command.ErrUnknownCommand) {
-		t.Errorf("Delete text, which the core runs, answered %v, want ErrUnknownCommand", err)
-	}
-	if _, err := commands.RunCommand(t.Context(), command.Request{Command: "proofreading.delete", Path: scanPath}); !errors.Is(err, command.ErrUnknownCommand) {
-		t.Errorf("the command of before answered %v, want ErrUnknownCommand", err)
+func answerWith(text string) model.Completer {
+	return func(context.Context, *llm.CompleteRequest, connection.Priority) (*llm.CompleteResult, error) {
+		return &llm.CompleteResult{Text: text}, nil
 	}
 }
 
@@ -166,101 +72,68 @@ func failWith(err error) model.Completer {
 	}
 }
 
-func TestProofreadWithNoConnectionIsOffAndPointsToTheConnectionsPage(t *testing.T) {
-	s := newScene(t)
-	scan := s.holdScan(t)
-	s.run = newProofreading(s.host, failWith(connection.ErrNoConnection), s.settings)
+func TestBothCommandsProofreadTheLiveVersion(t *testing.T) {
+	for _, id := range []string{"proofreading.create", command.CreateText} {
+		t.Run(id, func(t *testing.T) {
+			s := newScene()
+			commands := s.newCommands(t, answerWith("2|in a rotor spinnig in a vacuum."))
 
-	_, err := s.run.Proofread(t.Context(), proofread.Request{Path: scanPath, Source: scan.GetID()})
+			res, err := commands.RunCommand(t.Context(), command.Request{Command: id, Path: scanPath})
+			if err != nil {
+				t.Fatal(err)
+			}
 
-	if !errors.Is(err, model.ErrNoConnection) || !strings.Contains(err.Error(), "Connections") {
-		t.Fatalf("got %v, want %v", err, model.ErrNoConnection)
-	}
-	tasks := s.queue.ListTasks()
-	if len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, "Connections") {
-		t.Errorf("tasks %+v", tasks)
-	}
-	if _, live := s.readLiveSegments(t); live.PluginID != ocrID {
-		t.Errorf("a proofreading that is off left the live version %+v", live)
-	}
-}
-
-func TestProofreadNamesEveryConnectionThatFailedInTheTask(t *testing.T) {
-	s := newScene(t)
-	scan := s.holdScan(t)
-	failed := &connection.AllFailedError{Failures: []connection.Failure{
-		{ConnectionName: "OpenRouter", Reason: "rate limited"},
-		{ConnectionName: "Local", Reason: "unreachable"},
-	}}
-	s.run = newProofreading(s.host, failWith(failed), s.settings)
-
-	_, err := s.run.Proofread(t.Context(), proofread.Request{Path: scanPath, Source: scan.GetID()})
-
-	all, isAllFailed := errors.AsType[*connection.AllFailedError](err)
-	if !isAllFailed || len(all.Failures) != 2 {
-		t.Fatalf("got %v, want every connection failed", err)
-	}
-	tasks := s.queue.ListTasks()
-	if len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, "OpenRouter: rate limited; Local: unreachable") {
-		t.Errorf("tasks %+v", tasks)
+			want := "proofread 3 lines of books/flywheel.pdf and corrected 1; the model returned no reply for 1 batches"
+			if res != (command.Result{Message: want}) {
+				t.Errorf("the command answered %+v, want the message %q", res, want)
+			}
+			if text := s.readPutText(t); !strings.Contains(text, "spinnig in a vacuum.") {
+				t.Errorf("the corrected text is %s", text)
+			}
+		})
 	}
 }
 
-func TestAMistakeInTheRequestEndsTheProofreadingWithTheConnectionThatFoundIt(t *testing.T) {
-	s := newScene(t)
-	scan := s.holdScan(t)
-	s.run = newProofreading(s.host, failWith(&connection.StoppedError{ConnectionName: "OpenRouter", Reason: "bad request"}), s.settings)
+func TestTheAnswerOfACommandCountsNoBatchWhenTheModelRepliedToAll(t *testing.T) {
+	commands := newScene().newCommands(t, answerWith(""))
 
-	_, err := s.run.Proofread(t.Context(), proofread.Request{Path: scanPath, Source: scan.GetID()})
+	res, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: scanPath})
 
-	var rejected *connection.StoppedError
-	if !errors.As(err, &rejected) || rejected.ConnectionName != "OpenRouter" {
-		t.Fatalf("got %v, want a rejection by OpenRouter", err)
+	if want := "proofread 3 lines of books/flywheel.pdf and corrected 0"; err != nil || res.Message != want {
+		t.Errorf("the command answered %+v (%v), want the message %q", res, err, want)
 	}
 }
 
-func TestTheCreateTextHandlerProofreadsTheLiveVersion(t *testing.T) {
-	s := newScene(t)
-	s.holdScan(t)
-	s.script = func(text string) string {
-		return getRows(text, func(line string) string { return strings.ReplaceAll(line, "vacum", "vacuum") })
-	}
-	commands, err := newCommands(s.run)
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestACommandReadsTheVersionItsArgumentNames(t *testing.T) {
+	s := newScene()
+	commands := s.newCommands(t, answerWith(""))
+	s.texts.AddLiveVersion(domain.TextVersion{Path: scanPath, PluginID: "md.test.beta", Key: "layer", Kind: "page-text"}, nil)
 
-	if _, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: scanPath}); err != nil {
-		t.Fatal(err)
-	}
+	_, err := commands.RunCommand(t.Context(), command.Request{
+		Command: "proofreading.create", Path: scanPath, Arguments: command.Arguments{command.ArgumentVersion: "md.test.alpha/recognition"},
+	})
 
-	parts, live := s.readLiveSegments(t)
-	if live.PluginID != PluginID || !strings.Contains(parts[1].Text, "vacuum") {
-		t.Errorf("the live version is %+v with %q", live, parts[1].Text)
+	if err != nil || len(s.texts.Puts) != 1 || s.texts.Puts[0].Source != "md.test.alpha/recognition" {
+		t.Errorf("the versions put are %+v (%v), want one made from md.test.alpha/recognition", s.texts.Puts, err)
 	}
 }
 
-func TestTheCreateTextHandlerWithNoConnectionFailsAsTheCommandDoes(t *testing.T) {
-	s := newScene(t)
-	s.holdScan(t)
-	s.run = newProofreading(s.host, failWith(connection.ErrNoConnection), s.settings)
-	commands, err := newCommands(s.run)
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestACommandWithNoConnectionFailsWithNoVersion(t *testing.T) {
+	s := newScene()
+	commands := s.newCommands(t, failWith(connection.ErrNoConnection))
 
-	_, err = commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: scanPath})
+	res, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: scanPath})
 
-	if !errors.Is(err, model.ErrNoConnection) {
-		t.Fatalf("got %v, want %v", err, model.ErrNoConnection)
+	if !errors.Is(err, model.ErrNoConnection) || res != (command.Result{}) {
+		t.Fatalf("got %+v and %v, want %v", res, err, model.ErrNoConnection)
 	}
-	if _, live := s.readLiveSegments(t); live.PluginID != ocrID {
-		t.Errorf("the live version is %+v", live)
+	if len(s.texts.Puts) != 0 {
+		t.Errorf("the versions put are %+v, want none", s.texts.Puts)
 	}
 }
 
 func TestMountAndHostValidation(t *testing.T) {
-	s := newScene(t)
+	s := newScene()
 	for _, incomplete := range []proofread.Host{
 		{GetTexts: s.host.GetTexts, Queue: s.host.Queue},
 		{Store: s.host.Store, Queue: s.host.Queue},

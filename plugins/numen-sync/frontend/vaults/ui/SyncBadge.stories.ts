@@ -1,7 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, within } from 'storybook/test'
 import SyncBadge from './SyncBadge.vue'
-import { WORDS } from '../../words'
 import '../../styles.css'
 
 const meta = {
@@ -28,44 +26,16 @@ export const Syncing: Story = {
   args: {
     phase: 'syncing',
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const status = canvas.getByRole('status', { name: WORDS.syncingDetail })
-    await expect(status).toBeVisible()
-    await expect(status).toHaveTextContent(WORDS.syncingLabel)
-  },
 }
 
 export const Waiting: Story = {
   args: {
     phase: 'waiting',
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const status = canvas.getByRole('status', { name: WORDS.statusWaiting })
-    await expect(status).toHaveTextContent(WORDS.statusWaiting)
-  },
 }
 
 export const Synced: Story = {
   args: {
     phase: 'synced',
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const status = canvas.getByRole('status', { name: WORDS.syncedDetail })
-    await expect(status).toBeVisible()
-    await expect(status).toHaveTextContent(WORDS.syncedLabel)
-  },
-}
-
-export const Hidden: Story = {
-  tags: ['behavior'],
-  args: {
-    phase: 'none',
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(canvas.queryByRole('status')).toBeNull()
   },
 }

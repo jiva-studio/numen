@@ -2,72 +2,43 @@ package service
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/plugins/readers-epub/backend/internal/testsupport"
-	"github.com/jiva-studio/numen/plugins/readers-epub/backend/usecase/texts"
 )
 
-const pluginID = "md.numen.readers.epub"
-
-func newTextVault(t *testing.T, name string, raw []byte) (*hosttest.Vault, *hosttest.Texts, *texts.Writer) {
-	t.Helper()
-	files := hosttest.New("vault")
-	files.WriteFile(name, string(raw))
-	versions := hosttest.NewTexts("vault", pluginID)
-	versions.WriteFile(name, raw)
-	versions.SetStore(pluginID, files.Store())
-	writer := texts.NewWriter(
-		func(id domain.VaultID) texts.Vault { return files.With(id) },
-		func(id domain.VaultID) host.TextVersions { return versions.With(id) },
-		func(id domain.VaultID) host.StoreWriter { return files.Store().With(id) },
-		hosttest.NewQueue(), func(string, error) {})
-	t.Cleanup(writer.Close)
-	return files, versions, writer
-}
-
 func TestTheHandlerOfCreateTextWritesTheTextOfTheBook(t *testing.T) {
-	_, versions, writer := newTextVault(t, "book.epub", testsupport.CreateImageEpub(t))
+	space, writer := newTextSpace(t)
 	commands, err := newCommands(writer)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	result, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: "book.epub"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	result, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: "books/book.epub"})
 	writer.Wait()
 
-	if result.Message == "" {
-		t.Error("the handler answered no message")
+	if err != nil || result.Message != "Extracting the text of book.epub" || result.OpenedPath != "" {
+		t.Errorf("the handler answered %+v (%v), want the message that the text is extracted", result, err)
 	}
-	listing, err := versions.ListVersions(t.Context(), "book.epub")
-	if err != nil || len(listing.Versions) != 1 || listing.Versions[0].Kind != texts.Kind {
-		t.Errorf("the versions are %+v (%v), want one of kind %q", listing.Versions, err, texts.Kind)
+	if paths := listPutPaths(space); !slices.Equal(paths, []string{"books/book.epub"}) {
+		t.Errorf("the versions are of %q, want one of books/book.epub", paths)
 	}
 }
 
-func TestTheHandlerOfCreateTextNeedsABook(t *testing.T) {
-	files, _, writer := newTextVault(t, "book.epub", testsupport.CreateImageEpub(t))
+func TestTheHandlerOfCreateTextNeedsABookAndAShownVault(t *testing.T) {
+	space, writer := newTextSpace(t)
 	commands, err := newCommands(writer)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := commands.RunCommand(t.Context(), command.Request{Command: "other"}); !errors.Is(err, command.ErrUnknownCommand) {
-		t.Errorf("unknown command answered %v, want ErrUnknownCommand", err)
-	}
-	_, err = commands.RunCommand(t.Context(), command.Request{Command: command.CreateText})
-	if !errors.Is(err, command.ErrBadArguments) {
+	if _, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText}); !errors.Is(err, command.ErrBadArguments) {
 		t.Errorf("a run over no file answered %v, want ErrBadArguments", err)
 	}
-	files.Hide()
-	if _, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: "book.epub"}); err == nil {
-		t.Error("expected error when active vault is hidden")
+	space.Vault.SetError("GetVault", host.ErrNoVault)
+	if _, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: "books/book.epub"}); !errors.Is(err, host.ErrNoVault) {
+		t.Errorf("a run with no shown vault answered %v, want ErrNoVault", err)
 	}
 }

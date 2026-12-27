@@ -103,12 +103,26 @@ export class SettingsPage {
     return this.getPageButton(panel, getPluginRowPattern(plugin)).and(panel.locator(`:not(${ALARM})`))
   }
 
-  /** The alarm card of a plugin in trouble: the name of the plugin and the reason. */
+  /** The reason in the bar of the page of a plugin that tells of a warning or an error of the plugin. */
+  getPluginNotice(panel: Locator, reason: string): Locator {
+    return panel.locator('.plugin-notice').getByText(reason, { exact: true })
+  }
+
+  /** Waits until the bar shows the reason and looks at every frame, as the bar may show it for less than a second. */
+  async waitForPluginNotice(reason: string, timeout: number): Promise<void> {
+    await this.page.waitForFunction(
+      (text) => [...document.querySelectorAll('.plugin-notice__reason')].some((one) => one.textContent.trim() === text && one.checkVisibility()),
+      reason,
+      { timeout, polling: 'raf' },
+    )
+  }
+
   /** The bar of the page of a plugin that tells of an error of the plugin. */
   getPluginErrorNotice(panel: Locator): Locator {
     return panel.locator('.plugin-notice--error')
   }
 
+  /** The alarm card of a plugin in trouble: the name of the plugin and the reason. */
   getPluginAlarm(panel: Locator, plugin: string): Locator {
     const name = this.page.locator('.plugins-list__alarm-name', { hasText: getPluginNamePattern(plugin) })
     return panel.locator(ALARM).filter({ has: name })

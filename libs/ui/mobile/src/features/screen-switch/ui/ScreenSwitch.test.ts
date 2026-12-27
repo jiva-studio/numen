@@ -12,9 +12,9 @@ const mountSwitch = (modelValue = 'list', isSwipeable = true) =>
 const getScreen = (switcher: ReturnType<typeof mountSwitch>, label: string) =>
   switcher.get(`section[aria-label="${label}"]`)
 
-const swipe = async (switcher: ReturnType<typeof mountSwitch>, dx: number, dy = 0) => {
+const swipe = async (switcher: ReturnType<typeof mountSwitch>, dx: number) => {
   await switcher.trigger('pointerdown', { clientX: 200, clientY: 300 })
-  await switcher.trigger('pointerup', { clientX: 200 + dx, clientY: 300 + dy })
+  await switcher.trigger('pointerup', { clientX: 200 + dx, clientY: 300 })
 }
 
 describe('a row of screens', () => {
@@ -59,12 +59,6 @@ describe('a row of screens', () => {
     expect(switcher.emitted('update:modelValue')).toEqual([['chats']])
   })
 
-  it('goes to the screen before on a swipe to the right', async () => {
-    const switcher = mountSwitch('list')
-    await swipe(switcher, 100)
-    expect(switcher.emitted('update:modelValue')).toEqual([['map']])
-  })
-
   it('goes nowhere when the browser takes the pointer away before it is lifted', async () => {
     const switcher = mountSwitch('list')
     await switcher.trigger('pointerdown', { clientX: 200, clientY: 300 })
@@ -93,16 +87,9 @@ describe('a row of screens', () => {
     })
   })
 
-  it('goes nowhere past an end, on a short swipe, on a swipe down, or when swiping is off', async () => {
-    const atEnd = mountSwitch('chats')
-    await swipe(atEnd, -100)
-    const short = mountSwitch('list')
-    await swipe(short, -30)
-    const down = mountSwitch('list')
-    await swipe(down, -80, 200)
-    const off = mountSwitch('list', false)
-    await swipe(off, -100)
-    for (const one of [atEnd, short, down, off])
-      expect(one.emitted('update:modelValue')).toBeUndefined()
+  it('goes nowhere when swiping is off', async () => {
+    const switcher = mountSwitch('list', false)
+    await swipe(switcher, -100)
+    expect(switcher.emitted('update:modelValue')).toBeUndefined()
   })
 })

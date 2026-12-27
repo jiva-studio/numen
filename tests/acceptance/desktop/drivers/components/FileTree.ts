@@ -5,11 +5,17 @@ export class FileTree {
   constructor(private readonly page: Page) {}
 
   async showTab(): Promise<void> {
-    await this.page.getByRole('tab', { name: /^Files/ }).click()
+    await this.page.getByRole('tab', { name: /^(Linked tab )?Files/ }).click()
   }
 
   getRow(entryPath: string): Locator {
     return this.page.locator(`[data-tree-row="${entryPath}"]`)
+  }
+
+  /** The paths of the rows on the screen. */
+  async listRows(): Promise<string[]> {
+    const rows = this.page.locator('[data-tree-row]').filter({ visible: true })
+    return rows.evaluateAll((all) => all.map((row) => row.getAttribute('data-tree-row') ?? ''))
   }
 
   /** The tags a row shows, read from the list its tag dots hold; none when the row has no dots. */
@@ -27,9 +33,9 @@ export class FileTree {
   }
 
   /** Unfolds the folder at the path once its row is shown. */
-  async expandFolder(folderPath: string): Promise<void> {
+  async expandFolder(folderPath: string, timeout?: number): Promise<void> {
     const parent = this.getRow(folderPath)
-    await expect(parent).toBeVisible()
+    await expect(parent).toBeVisible({ timeout })
     await this.expand(parent)
   }
 

@@ -14,5 +14,6 @@ export const WORDS = {
     keyStoreFailed: 'the key was not saved, check the screen lock',
     lastDevice: 'this is the last device of the identity',
     revokeRaced: 'a device was just added, check the list',
+    unknownDevice: 'the device was already removed',
   },
 } as const

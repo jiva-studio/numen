@@ -248,11 +248,20 @@ describe('which group remains where', () => {
 
   it('draws a group that returned nothing at the foot', async () => {
     mountPalette({
-      groups: [{ id: 'names', title: 'Names', items: [], silence: 'Nothing' }, SECTIONS[1]!],
+      groups: [
+        { id: 'names', title: 'Names', items: [], silence: 'Nothing' },
+        SECTIONS[1]!,
+        {
+          id: 'meaning',
+          title: 'Meaning',
+          items: [{ id: 'chaos', title: 'Chaos', actions: OPEN }],
+          isWorking: true,
+        },
+      ],
     })
     await settle()
 
-    expect(groups()).toEqual(['Text', 'Names'])
+    expect(groups()).toEqual(['Text', 'Meaning', 'Names'])
   })
 
   it('lights the first item there is, wherever its group was offered', async () => {
@@ -300,6 +309,16 @@ describe('what the palette says about itself', () => {
       const named = document.getElementById(group.getAttribute('aria-labelledby') ?? '')
       expect(named?.textContent).toContain(group === groups[0] ? 'Names' : 'Text')
     }
+  })
+
+  it('draws no title row for an untitled group', async () => {
+    mountPalette({ groups: [{ ...SECTIONS[0]!, title: '' }] })
+    await settle()
+
+    expect(document.body.querySelector('[data-palette="title"]')).toBeNull()
+    expect(document.body.querySelector('[role="group"]')?.hasAttribute('aria-labelledby')).toBe(
+      false,
+    )
   })
 
   it('passes a pointer over an item that cannot be chosen', async () => {

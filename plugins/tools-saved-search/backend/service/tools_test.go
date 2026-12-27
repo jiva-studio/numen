@@ -175,8 +175,8 @@ func TestCreateScansTheNote(t *testing.T) {
 		t.Fatal(failure)
 	}
 
-	if !slices.ContainsFunc(f.vault.Scans(), func(paths []string) bool { return slices.Equal(paths, []string{"Winter storms.md"}) }) {
-		t.Errorf("scans = %v, want the new note scanned", f.vault.Scans())
+	if !slices.ContainsFunc(f.vault.ListScans(), func(paths []string) bool { return slices.Equal(paths, []string{"Winter storms.md"}) }) {
+		t.Errorf("scans = %v, want the new note scanned", f.vault.ListScans())
 	}
 }
 
@@ -191,7 +191,7 @@ func TestCreateReturnsTheResultsOfTheFirstRun(t *testing.T) {
 	if out["resultCount"] != float64(1) || out["order"] != "fused" {
 		t.Errorf("output = %v, want one result in fused order", out)
 	}
-	files, err := f.vault.Store().List(t.Context())
+	files, err := f.store.List(t.Context())
 	if err != nil || len(files) != 1 {
 		t.Errorf("store = %v, %v, want the cache of the first run", files, err)
 	}

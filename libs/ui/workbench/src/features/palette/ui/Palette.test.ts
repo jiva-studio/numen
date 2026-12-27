@@ -214,8 +214,10 @@ describe('walking the list', () => {
     expect(options()).toHaveLength(4)
     expect(options()[2]?.textContent).toContain('Not this one')
 
-    for (const _ of options()) await press('ArrowDown')
-    expect(document.body.querySelector('[data-disabled][data-here]')).toBeNull()
+    for (const _ of options()) {
+      await press('ArrowDown')
+      expect(document.body.querySelector('[data-disabled][data-here]')).toBeNull()
+    }
   })
 })
 
@@ -239,7 +241,9 @@ describe('where the keyboard is standing', () => {
   })
 
   it('says nothing where there is nothing to stand on', async () => {
-    const palette = mountPalette({ groups: [{ id: 'names', title: 'Names', items: [] }] })
+    const palette = mountPalette({
+      groups: [{ id: 'names', title: 'Names', items: [], silence: 'Search failed' }],
+    })
     await settle()
 
     await press('ArrowDown')
@@ -363,5 +367,126 @@ describe('choosing', () => {
       ['corner-down-left'],
       ['arrow-big-up', 'corner-down-left'],
     ])
+  })
+})
+
+describe('a heading over the field', () => {
+  it('draws it above the field, outside the list, and names the field with it', async () => {
+    mountPalette({ words: { heading: 'New name' } })
+    await settle()
+
+    const heading = document.body.querySelector('[data-palette="heading"]')
+    expect(heading?.textContent?.trim()).toBe('New name')
+    expect(heading?.closest('[role="listbox"]')).toBeNull()
+    expect(field()?.getAttribute('aria-labelledby')).toBe(heading?.id)
+    expect(field()?.hasAttribute('aria-label')).toBe(false)
+  })
+
+  it('reads it out through the announcement', async () => {
+    mountPalette({ groups: [], words: { heading: 'New name' } })
+    await settle()
+
+    expect(document.body.querySelector('[data-palette="announcement"]')?.textContent).toBe(
+      'New name',
+    )
+  })
+
+  it('draws nothing and keeps the field named without one', async () => {
+    mountPalette()
+    await settle()
+
+    expect(document.body.querySelector('[data-palette="heading"]')).toBeNull()
+    expect(field()?.hasAttribute('aria-labelledby')).toBe(false)
+    expect(field()?.getAttribute('aria-label')).toBe('Palette')
+  })
+})
+
+describe('one step of several', () => {
+  it('says which step the field is on, and says it describes the field', async () => {
+    mountPalette({ words: { crumb: 'New name for «Entropy»' } })
+    await settle()
+
+    const crumb = document.body.querySelector('[data-palette="crumb"]')
+    expect(crumb?.textContent).toBe('New name for «Entropy»')
+    expect(field()?.getAttribute('aria-describedby')).toBe(crumb?.id)
+  })
+
+  it('draws no chip and describes the field with nothing without one', async () => {
+    mountPalette()
+    await settle()
+
+    expect(document.body.querySelector('[data-palette="crumb"]')).toBeNull()
+    expect(field()?.getAttribute('aria-describedby')).toBeNull()
+  })
+
+  it('takes the keyboard back and selects what remains there when the step changes', async () => {
+    const palette = mountPalette({ step: 'find' })
+    await settle()
+
+    await palette.setProps({ step: 'rename', modelValue: 'Entropy' })
+    await settle()
+
+    expect(document.activeElement).toBe(field())
+    expect(field()?.value).toBe('Entropy')
+    expect(field()?.selectionStart).toBe(0)
+    expect(field()?.selectionEnd).toBe('Entropy'.length)
+  })
+
+  it('asks for the step before on Backspace in an empty field', async () => {
+    const palette = mountPalette()
+    await settle()
+
+    await press('Backspace')
+    expect(palette.emitted('back')).toHaveLength(1)
+  })
+
+  it('asks for nothing on Backspace while something is typed', async () => {
+    const palette = mountPalette({ modelValue: 'ent' })
+    await settle()
+
+    await press('Backspace')
+    expect(palette.emitted('back')).toBeUndefined()
+  })
+})
+
+describe('the busy mark of the field', () => {
+  const busy = () => document.body.querySelector('[data-palette="busy"]')
+
+  it('draws a spinner in the row of the field while busy', async () => {
+    mountPalette({ isBusy: true })
+    await settle()
+
+    expect(busy()).not.toBeNull()
+    expect(field()?.getAttribute('aria-busy')).toBe('true')
+  })
+
+  it('draws no spinner and no busy mark when not busy', async () => {
+    mountPalette()
+    await settle()
+
+    expect(busy()).toBeNull()
+    expect(field()?.hasAttribute('aria-busy')).toBe(false)
+  })
+})
+
+describe('a line of text', () => {
+  it('emits the typed text on Enter when no row can be chosen', async () => {
+    const palette = mountPalette({ groups: [], modelValue: 'Kickoff' })
+    await settle()
+
+    await press('Enter')
+
+    expect(palette.emitted('submit')).toEqual([['Kickoff']])
+    expect(palette.emitted('choose')).toBeUndefined()
+  })
+
+  it('chooses the lit row on Enter and submits nothing', async () => {
+    const palette = mountPalette()
+    await settle()
+
+    await press('Enter')
+
+    expect(palette.emitted('choose')).toHaveLength(1)
+    expect(palette.emitted('submit')).toBeUndefined()
   })
 })

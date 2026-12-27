@@ -176,6 +176,8 @@ func (c *VaultClient) GetVaultList(ctx context.Context) ([]VaultEntry, error) {
 	return out, nil
 }
 
+// AddVault adds the folder at root to the list. The folder of a vault this plugin manages stays on the list as a vault
+// anyone may write.
 func (c *VaultClient) AddVault(ctx context.Context, root, name string) (domain.Vault, error) {
 	return c.AddManagedVault(ctx, root, name, "")
 }

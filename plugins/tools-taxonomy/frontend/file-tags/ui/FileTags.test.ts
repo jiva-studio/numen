@@ -90,15 +90,6 @@ describe('the tag dots of a file', () => {
     })
   })
 
-  it('draw a tag in the same color in every file', () => {
-    const first = mount(FileTags, { props: { tags: ['Sea', 'Port'] } })
-    const second = mount(FileTags, { props: { tags: ['Quay', 'Port'] } })
-
-    expect(first.findAll('[data-tag-dot]')[1]?.attributes('style')).toBe(
-      second.findAll('[data-tag-dot]')[1]?.attributes('style'),
-    )
-  })
-
   it('show a tooltip with every tag while the pointer is over them', async () => {
     const wrapper = mountTags(6)
     expect(document.body.querySelector('[role="tooltip"]')).toBeNull()

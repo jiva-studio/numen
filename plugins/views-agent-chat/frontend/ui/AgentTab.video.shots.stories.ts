@@ -2,6 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor, within } from 'storybook/test'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { Bot } from '@lucide/vue'
 import { createPaneTab } from '../fixtures/agentTab'
 import { useAgentConversation, type AgentTabState } from '../model/useAgentConversation'
 import type { Conversation } from '../thread'
@@ -58,7 +59,7 @@ export const ReadyForAQuestion: Story = {
   parameters: {
     frame: {
       place: 'tab',
-      tab: { title: 'Agent', icon: 'agent' },
+      tab: { title: 'Agent', icon: Bot },
       note: 'before',
       share: 0.45,
       notePath: 'Physics/Entropy.md',

@@ -120,25 +120,6 @@ func (v *windowVault) CanQuit() bool {
 	return v.isClosed
 }
 
-// TestRequestQuit_WaitsWhileQuestionPending. The goroutine remaining after a quit
-// may only cancel the quit: the user is responding to a prompt, and the
-// application must not exit while it is open.
-func TestRequestQuit_WaitsWhileQuestionPending(t *testing.T) {
-	vault := newSettler(false)
-	g := newWindowVault(vault, nil)
-
-	quit := make(chan struct{}, 1)
-	if requestQuit(g, makeScreen().sight(), func() { quit <- struct{}{} }) {
-		t.Fatal("the quit went before the vault settled")
-	}
-
-	select {
-	case <-quit:
-		t.Fatal("a question standing quit the application")
-	case <-time.After(300 * time.Millisecond):
-	}
-}
-
 func TestRequestedQuitProceedsOnceVaultIsFlushed(t *testing.T) {
 	vault := newSettler(true)
 	g := newWindowVault(vault, nil)
@@ -210,17 +191,6 @@ func TestCloseWindow_NoRepeatWhenPageClosed(t *testing.T) {
 	case <-again:
 		t.Fatal("the close was asked for again with the question unanswered")
 	case <-time.After(300 * time.Millisecond):
-	}
-}
-
-func TestWindowWithFlushedVaultIsDestroyed(t *testing.T) {
-	g := newWindowVault(newSettler(true), nil)
-
-	if !closeWindow(t.Context(), g, makeScreen().sight(), func(context.Context) bool {
-		t.Error("a settled vault was waited on for an answer")
-		return false
-	}, func() { t.Error("a settled vault asked for the close again") }) {
-		t.Fatal("a settled vault did not let the window go")
 	}
 }
 

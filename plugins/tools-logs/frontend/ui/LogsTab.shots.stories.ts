@@ -1,6 +1,7 @@
 /** The picture of the Logs tab in the window. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { ScrollText } from '@lucide/vue'
 import type { LogEntry } from '@numen/plugin-sdk'
 import { createLogHost, buildEntry, getRows } from '../fixtures/logs'
 import { createLogsView } from '../model/logs'
@@ -68,7 +69,7 @@ export const InTheWindow: Story = {
   parameters: {
     frame: {
       place: 'tab',
-      tab: { title: 'Logs', icon: 'logs' },
+      tab: { title: 'Logs', icon: ScrollText },
       note: 'before',
       share: 0.62,
       notePath: 'Computation/Error-correcting codes.md',
