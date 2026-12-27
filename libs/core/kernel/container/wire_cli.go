@@ -279,10 +279,9 @@ func openCLIPluginWork(
 	return run.CloseAfterWork(ctx, pluginWork, closeAfterPlugins(ctx, openWork.watch, db.Close)), nil
 }
 
-// closeAfterPlugins returns a close that stops the plugins first: a stopping plugin receives the events still queued for
-// it and reads the index to handle them. The plugins stop also when ctx is canceled.
 func closeAfterPlugins(ctx context.Context, watch PluginWatch, closeIndex func() error) func() error {
 	return func() error {
+		// The plugins take the events still queued for them as they stop, and read the index to handle them.
 		err := StopPlugins(watch, context.WithoutCancel(ctx))
 		if err != nil {
 			err = fmt.Errorf("stop plugins: %w", err)

@@ -197,11 +197,10 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	return app.Run()
 }
 
-// newShutdownSequence stops the plugins while the vault is open: a stopping plugin receives the events still queued for it
-// and reads the index to handle them.
 func newShutdownSequence(
 	stop func(), plugins *shutdown.Sequence, installation *editor.Installation, reportClose func(error),
 ) *shutdown.Sequence {
+	// The plugins take the events still queued for them as they stop, and read the index to handle them.
 	return shutdown.NewSequence(stop, plugins.Run, shutdown.Report(installation.Close, reportClose))
 }
 
