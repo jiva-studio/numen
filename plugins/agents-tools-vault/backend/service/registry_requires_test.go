@@ -11,7 +11,6 @@ func TestTheVaultToolsRequireOnlyThePermissionsOfWhatTheyCall(t *testing.T) {
 	want := map[string][]string{
 		"vault_add":             {"vault:manage"},
 		"vault_rename":          {"vault:manage"},
-		"vault_remove":          {"vault:manage"},
 		"vault_open":            {"vault:manage"},
 		"library_search":        {"index:read"},
 		"library_read":          {"index:read"},

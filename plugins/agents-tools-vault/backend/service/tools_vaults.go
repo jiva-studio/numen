@@ -94,11 +94,6 @@ func createVaultListTools() []registration {
 				"another vault has is rejected.",
 			vaultRenameSentence)),
 			(*call).createVaults, vaultswire.RenameVault),
-		bind(requireManagePermission(createWriteSpec("vault_remove", "Remove Vault",
-			"Remove a vault from the installation's list; its folder is not deleted. The current "+
-				"vault and the last vault are rejected.",
-			vaultRemoveSentence)),
-			(*call).createVaults, vaultswire.RemoveVault),
 		bind(requireManagePermission(createWriteSpec("vault_open", "Open Vault",
 			"Switch the window to another vault, named by its name, path or identifier, and return "+
 				"when the window shows it; this session then loses access to the current vault. If the window "+

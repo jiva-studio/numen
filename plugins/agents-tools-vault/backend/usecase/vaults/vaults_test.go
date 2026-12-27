@@ -53,7 +53,6 @@ type stubVaultList struct {
 	listFn   func(ctx context.Context) ([]host.VaultEntry, error)
 	addFn    func(ctx context.Context, root, name string) (domain.Vault, error)
 	renameFn func(ctx context.Context, id domain.VaultID, name string) (domain.Vault, error)
-	removeFn func(ctx context.Context, id domain.VaultID) (string, error)
 	openFn   func(ctx context.Context, id domain.VaultID) error
 }
 
@@ -76,13 +75,6 @@ func (s *stubVaultList) RenameVault(ctx context.Context, id domain.VaultID, name
 		return s.renameFn(ctx, id, name)
 	}
 	return domain.Vault{}, nil
-}
-
-func (s *stubVaultList) RemoveVault(ctx context.Context, id domain.VaultID) (string, error) {
-	if s.removeFn != nil {
-		return s.removeFn(ctx, id)
-	}
-	return "", nil
 }
 
 func (s *stubVaultList) OpenVault(ctx context.Context, id domain.VaultID) error {
@@ -235,9 +227,6 @@ func TestManageVaults(t *testing.T) {
 		renameFn: func(_ context.Context, id domain.VaultID, name string) (domain.Vault, error) {
 			return domain.Vault{ID: id, Name: name, Path: v2.Path}, nil
 		},
-		removeFn: func(_ context.Context, _ domain.VaultID) (string, error) {
-			return v2.Path, nil
-		},
 		openFn: func(_ context.Context, _ domain.VaultID) error {
 			return nil
 		},
@@ -258,19 +247,6 @@ func TestManageVaults(t *testing.T) {
 		got, err := uc.Rename(t.Context(), "Archive", "Renamed")
 		if err != nil || got.ID != "v2" || got.Name != "Renamed" {
 			t.Fatalf("Rename = (%+v, %v)", got, err)
-		}
-	})
-
-	t.Run("Remove rejects current vault and removes other vault", func(t *testing.T) {
-		if _, err := uc.Remove(t.Context(), "Main"); err == nil || !strings.Contains(err.Error(), "current vault") {
-			t.Fatalf("got error %v, want current vault error", err)
-		}
-		if _, err := uc.Remove(t.Context(), "missing"); err == nil {
-			t.Fatal("expected error for unknown vault")
-		}
-		folder, err := uc.Remove(t.Context(), "Archive")
-		if err != nil || folder != "/vaults/archive" {
-			t.Fatalf("Remove = (%q, %v), want /vaults/archive", folder, err)
 		}
 	})
 

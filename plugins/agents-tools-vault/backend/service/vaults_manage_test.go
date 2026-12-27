@@ -23,10 +23,6 @@ type vaultOutput struct {
 	Path string `json:"path"`
 }
 
-type vaultRemoveOutput struct {
-	Path string `json:"path"`
-}
-
 func requireExactKeys(t *testing.T, structured []byte, want ...string) {
 	t.Helper()
 	var answer map[string]any
@@ -149,40 +145,6 @@ func TestVaultRenameOntoTakenNameOrOfUnknownVaultIsRejected(t *testing.T) {
 	}
 }
 
-func TestVaultRemoveByNameFolderOrIDDropsTheVault(t *testing.T) {
-	for kind, address := range getGardenAddresses() {
-		t.Run(kind, func(t *testing.T) {
-			_, _, registry := newTwoVaults(t)
-
-			var out vaultRemoveOutput
-			answer := callTool(t, registry, geologyVault, "vault_remove", fmt.Sprintf(`{"vault":%q}`, address))
-			decodeInto(t, answer, &out)
-			requireExactKeys(t, answer, "path")
-			if out.Path != gardenFolder {
-				t.Errorf("result = %+v, want path %s", out, gardenFolder)
-			}
-			vaults := getVaultsByID(t, registry)
-			if _, ok := vaults[gardenID]; ok {
-				t.Errorf("vault_list still gives %s: %v", gardenID, vaults)
-			}
-			if _, ok := vaults[geologyVault]; !ok {
-				t.Errorf("vault_list no longer gives %s: %v", geologyVault, vaults)
-			}
-		})
-	}
-}
-
-func TestVaultRemoveOfTheVaultOfTheCallIsRejected(t *testing.T) {
-	geology, _, registry := newTwoVaults(t)
-	folder := geology.Vault().Path
-	for _, address := range []string{geologyVault, folder} {
-		requireRejection(t, registry, geologyVault, "vault_remove", fmt.Sprintf(`{"vault":%q}`, address))
-	}
-	if _, ok := getVaultsByID(t, registry)[geologyVault]; !ok {
-		t.Errorf("vault_list no longer gives %s", geologyVault)
-	}
-}
-
 func TestVaultOpenOpensTheVaultByItsNameFolderOrID(t *testing.T) {
 	for kind, address := range getGardenAddresses() {
 		t.Run(kind, func(t *testing.T) {
@@ -247,7 +209,7 @@ func TestVaultListToolsWithoutAVaultListAreNotListed(t *testing.T) {
 	for _, info := range infos.Tools {
 		names[info.GetName()] = true
 	}
-	for _, name := range []string{"vault_add", "vault_rename", "vault_remove", "vault_open"} {
+	for _, name := range []string{"vault_add", "vault_rename", "vault_open"} {
 		if names[name] {
 			t.Errorf("the tool %s is listed without a vault list", name)
 		}
@@ -278,14 +240,12 @@ func TestVaultAddOfFolderContainingVaultReturnsPathAndVault(t *testing.T) {
 	}
 }
 
-func TestVaultOpenAndRemoveRejectTheCurrentVault(t *testing.T) {
+func TestVaultOpenRejectsTheCurrentVault(t *testing.T) {
 	geology, _, registry := newTwoVaults(t)
 	for _, address := range []string{geologyVault, geology.Vault().Path} {
-		for _, name := range []string{"vault_open", "vault_remove"} {
-			text := getRejectionText(t, registry, geologyVault, name, fmt.Sprintf(`{"vault":%q}`, address))
-			if want := name + ": " + address + " is the current vault"; text != want {
-				t.Errorf("the error is %q, want %q", text, want)
-			}
+		text := getRejectionText(t, registry, geologyVault, "vault_open", fmt.Sprintf(`{"vault":%q}`, address))
+		if want := "vault_open: " + address + " is the current vault"; text != want {
+			t.Errorf("the error is %q, want %q", text, want)
 		}
 	}
 }
@@ -297,10 +257,8 @@ func getFailingCalls() []struct{ name, arguments string } {
 		{"vault_rename", `{"vault":"Desert","name":"Dunes"}`},
 		{"vault_rename", `{"vault":"garden-vault","name":"geology-vault"}`},
 		{"vault_rename", `{"vault":"garden-vault","name":""}`},
-		{"vault_remove", `{"vault":"Desert"}`},
-		{"vault_remove", `{"vault":""}`},
-		{"vault_remove", `{"vault":"geology-vault"}`},
 		{"vault_open", `{"vault":"Desert"}`},
+		{"vault_open", `{"vault":""}`},
 		{"vault_open", `{"vault":"geology-vault"}`},
 		{"vault_problem_list", `{"checks":["spelling"]}`},
 		{"note_read", `{"path":"Rocks/Obsidian.md"}`},
@@ -319,7 +277,7 @@ func getFailingCalls() []struct{ name, arguments string } {
 
 func TestToolErrorsHaveToolNameOnceAndNoInnerCallName(t *testing.T) {
 	inner := []string{
-		"host:", "add vault", "rename vault", "remove vault", "open vault", "list vaults",
+		"host:", "add vault", "rename vault", "open vault", "list vaults",
 		"move notes", "remove notes", "was not changed", "this call works on",
 	}
 	for _, c := range getFailingCalls() {

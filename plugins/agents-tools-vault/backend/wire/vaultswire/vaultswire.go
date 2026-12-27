@@ -50,14 +50,6 @@ func RenameVault(ctx context.Context, u *vaults.UseCase, in api.VaultRenameInput
 	return api.VaultRenameOutput{ID: string(vault.ID), Name: vault.Name, Path: vault.Path}, nil
 }
 
-func RemoveVault(ctx context.Context, u *vaults.UseCase, in api.VaultRemoveInput) (api.VaultRemoveOutput, error) {
-	folder, err := u.Remove(ctx, in.Vault)
-	if err != nil {
-		return api.VaultRemoveOutput{}, err
-	}
-	return api.VaultRemoveOutput{Path: folder}, nil
-}
-
 func OpenVault(ctx context.Context, u *vaults.UseCase, in api.VaultOpenInput) (api.VaultOpenOutput, error) {
 	vault, err := u.Open(ctx, in.Vault)
 	if err != nil {
