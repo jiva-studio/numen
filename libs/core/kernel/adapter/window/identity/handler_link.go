@@ -182,7 +182,7 @@ func writeLink(link identitydomain.Link) *v1.LinkInfo {
 		QrText:             link.QRText,
 		PeerName:           link.PeerName,
 		PeerFingerprint:    link.PeerFingerprint,
-		AccountFingerprint: link.AccountFingerprint,
+		AccountFingerprint: "",
 		Reason:             writeLinkReason(link.Reason),
 		DeviceName:         link.DeviceName,
 		DeviceFingerprint:  link.DeviceFingerprint,

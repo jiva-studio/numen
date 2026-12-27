@@ -27,7 +27,7 @@ func NewEnsureRegistered(
 // it is; otherwise the folder is added under name, and it is recorded as the vault opened last when
 // isRecordedOpened is set.
 func (u EnsureRegistered) Execute(root, name string, isRecordedOpened bool) (domain.Vault, error) {
-	named := u.identity.GetName(root)
+	named := root
 	found, isFound, err := u.lookup.FindVault(named)
 	if err != nil {
 		return domain.Vault{}, err

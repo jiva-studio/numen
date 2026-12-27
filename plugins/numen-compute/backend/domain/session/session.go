@@ -39,7 +39,7 @@ func (e LimitReachedError) Error() string {
 	if e.Until.IsZero() {
 		return reason
 	}
-	return fmt.Sprintf("%s until %s", reason, e.Until.UTC().Format(time.DateOnly))
+	return fmt.Sprintf("%s till %s", reason, e.Until.UTC().Format(time.DateOnly))
 }
 
 // SignInLimitedError means the sign-in server refused a sign-in over its rate limit for RetryAfter.

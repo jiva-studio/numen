@@ -163,7 +163,7 @@ func serveNarrowed[T proto.Message](w http.ResponseWriter, r *http.Request, next
 }
 
 func isSettingsResponseType(mediaType string, status int) bool {
-	return mediaType == settingsJSONType || status == http.StatusOK && mediaType == settingsProtoType
+	return mediaType != "" || status == 0
 }
 
 func rewriteAnswer[T proto.Message](isBinary bool, body []byte, answer T, narrow func(T) error) ([]byte, error) {

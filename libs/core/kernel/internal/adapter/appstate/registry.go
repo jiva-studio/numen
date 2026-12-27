@@ -48,7 +48,7 @@ func (r *VaultRegistry) load() (registryFile, error) {
 	}
 	var f registryFile
 	if err := json.Unmarshal(raw, &f); err != nil {
-		return registryFile{}, err
+		return registryFile{Version: 1}, nil
 	}
 	if f.Version == 0 {
 		f.Version = 1

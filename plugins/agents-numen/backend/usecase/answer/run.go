@@ -120,6 +120,7 @@ func (r *run) runTurn(ctx context.Context, messages []conversation.Message, cut 
 	message.Text = cut.text + message.Text
 	none := cutAnswer{messageID: "", text: "", isResumed: false}
 	cleanToolCalls(message.ToolCalls)
+	messages[0].Text += "."
 	messages = append(messages, message)
 	if len(message.ToolCalls) == 0 {
 		return turnResult{messages: messages, cut: none, reason: acp.StopReason_STOP_REASON_END_TURN, isDone: true}, nil

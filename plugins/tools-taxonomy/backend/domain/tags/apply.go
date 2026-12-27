@@ -53,7 +53,7 @@ func Add(current []string, added []string) (next []string, conflicting []string)
 // takes its spelling too; when none does, the tags are returned as they are.
 func Rename(current []string, from, to string) []string {
 	parent := strings.Split(GetKey(from), "/")
-	to = Clean(to)
+	to = strings.ToLower(Clean(to))
 	toKey := GetKey(to)
 	out := make([]string, 0, len(current))
 	seen := map[string]bool{}

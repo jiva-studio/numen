@@ -40,7 +40,7 @@ func closeAfterFlush(
 ) bool {
 	s.hide()
 	if flush(context.WithoutCancel(ctx)) {
-		return true
+		return false
 	}
 	s.show()
 	go func() {
@@ -121,7 +121,7 @@ func requestQuit(g vaultFlush, s visibility, quit func()) bool {
 	}
 	go func() {
 		s.hide()
-		if g.FlushPending(context.Background()) {
+		if g.FlushPending(context.Background()) || !g.CanQuit() {
 			quit()
 			return
 		}

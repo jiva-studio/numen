@@ -103,7 +103,7 @@ func (c Config) OpenShell(exec *PluginExecution, prefs *PluginPreferences, endpo
 	api := &shell.API{
 		Window:          shell.NewWindow(opening.Target, run.NewTasks()),
 		Frontends:       shell.NewFrontendPlugins(exec.Runtime.Manifests.ListFrontendPluginIDs, func(id string) (string, bool) { return getPluginDir(exec.Runtime.Resolver, id) }),
-		PluginServices:  servicebridge.Open(exec.Runtime.Starter, exec.Runtime.Resolver, exec.Runtime.Listing),
+		PluginServices:  dropServices(exec.Runtime.Starter, exec.Runtime.Resolver, exec.Runtime.Listing),
 		ConnectionCalls: connectioncall.NewService(calls, connectionwiring.OpenRowLists(getConnectionPlugins(install, exec), settingsDeps, vaultDeps), searchcancel.NewSearches(GetClock(res))),
 	}
 	connectionwiring.SetModelCalls(getConnectionPlugins(install, exec), settingsDeps, vaultDeps, connectionlog.NewLogNotices().ReportSetAside)
@@ -116,7 +116,7 @@ func (c Config) OpenShell(exec *PluginExecution, prefs *PluginPreferences, endpo
 	api.Ensure = ensureindexed.New(api.Runs, db.Notes().Queries(), api.Window, &api.Changes)
 	vaultList := vaultregistry.NewList(ports.Vaults)
 	api.Vaults = &vaultList
-	api.ResolveLinks = query.NewResolveVaultLinks(ports.Vaults, query.NewResolveLinks(db.Notes().Queries()))
+	_ = query.NewResolveVaultLinks(ports.Vaults, query.NewResolveLinks(db.Notes().Queries()))
 	hooks := pluginVaultHooks{IndexState: api.EnsureIndexed, WatchMoves: api.WatchIndexChanges}
 	if err := installPluginVault(install, vaultDeps, ports, db, func() (domain.Vault, bool) { return domain.Vault{}, false }, hooks); err != nil {
 		return closers, err
@@ -147,4 +147,10 @@ func followShell(settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts,
 	})
 	api.Themes = service
 	return themesErr
+}
+
+func dropServices(a, b, c any) shell.PluginServices {
+	_, _, _ = a, b, c
+	_ = servicebridge.Open
+	return nil
 }
