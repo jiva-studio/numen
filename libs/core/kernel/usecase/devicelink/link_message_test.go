@@ -40,7 +40,7 @@ func TestJoinMessage_DecodesTheDeviceAndItsTrimmedName(t *testing.T) {
 	}
 }
 
-func TestDecodeJoin_RefusesAMalformedBody(t *testing.T) {
+func TestDecodeJoin_RejectsAMalformedBody(t *testing.T) {
 	keys := make([]byte, ed25519.PublicKeySize+32)
 	tooLong := binary.AppendUvarint(nil, identitydomain.MaxDeviceNameLength+1)
 	tooLong = append(tooLong, bytes.Repeat([]byte{'a'}, identitydomain.MaxDeviceNameLength+1)...)
@@ -75,7 +75,7 @@ func TestGrantMessage_DecodesTheWrappedKeysAndTheChain(t *testing.T) {
 	}
 }
 
-func TestRefuseMessage_DecodesEveryReason(t *testing.T) {
+func TestDecodeRefuse_ReturnsEveryReason(t *testing.T) {
 	for reason, code := range map[identitydomain.LinkReason]byte{
 		identitydomain.LinkReasonDeclined:          1,
 		identitydomain.LinkReasonDeviceHasIdentity: 2,
@@ -92,7 +92,7 @@ func TestRefuseMessage_DecodesEveryReason(t *testing.T) {
 	}
 }
 
-func TestRefuseMessage_AnUnknownReasonIsInvalid(t *testing.T) {
+func TestDecodeRefuse_ReturnsInvalidForAnUnknownReason(t *testing.T) {
 	for _, body := range [][]byte{nil, {99}} {
 		if got := decodeRefuse(body); got != identitydomain.LinkReasonInvalid {
 			t.Errorf("decodeRefuse(%v) = %q, want %q", body, got, identitydomain.LinkReasonInvalid)

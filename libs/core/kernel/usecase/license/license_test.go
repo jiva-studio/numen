@@ -473,7 +473,7 @@ func TestVerifyWithoutAKeyIsInactive(t *testing.T) {
 	}
 }
 
-func TestVerifyDisablesALicenseTheProviderRefuses(t *testing.T) {
+func TestVerifyDisablesALicenseTheProviderRejects(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		status license.Status

@@ -23,7 +23,7 @@ func TestLinkHost_ReceivesTheEndOfALink(t *testing.T) {
 		"done after the person confirmed": {
 			phase: identitydomain.LinkPhaseConfirmAccount, message: messageDone, wantPhase: identitydomain.LinkPhaseLinked,
 		},
-		"a refusal": {
+		"a rejected link": {
 			phase: identitydomain.LinkPhaseWaitingForPeer, message: messageRefuse, body: []byte{1},
 			wantPhase: identitydomain.LinkPhaseFailed, wantReason: identitydomain.LinkReasonDeclined,
 		},
