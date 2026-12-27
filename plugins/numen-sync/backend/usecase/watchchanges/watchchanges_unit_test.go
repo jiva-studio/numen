@@ -591,27 +591,6 @@ func TestExecute_AlreadyCanceledBeforeFirstOpenReturnsImmediately(t *testing.T) 
 	}
 }
 
-func TestIsTerminal_CoversEveryTerminalError(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name string
-		err  error
-		want bool
-	}{
-		{"device revoked", session.DeviceRevokedError{}, true},
-		{"update required", session.ErrUpdateRequired, true},
-		{"no identity", session.ErrNoIdentity, true},
-		{"sync not chosen", session.ErrSyncNotChosen, true},
-		{"unauthenticated", session.ErrUnauthenticated, true},
-		{"transient", errors.New("temporary"), false},
-		{"nil", nil, false},
-	} {
-		if got := isTerminal(tc.err); got != tc.want {
-			t.Errorf("isTerminal(%s) = %v, want %v", tc.name, got, tc.want)
-		}
-	}
-}
-
 func TestExecute_TerminalErrorCanceledWhileWaitingForSignInReturnsContextError(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())

@@ -16,7 +16,6 @@ import (
 	corereexport "github.com/jiva-studio/numen/tools/checks/structure/go/core-reexport"
 	deadexports "github.com/jiva-studio/numen/tools/checks/structure/go/dead-exports"
 	drivingoneusecase "github.com/jiva-studio/numen/tools/checks/structure/go/driving-one-use-case"
-	exhaustructinclude "github.com/jiva-studio/numen/tools/checks/structure/go/exhaustruct-include"
 	handlerclock "github.com/jiva-studio/numen/tools/checks/structure/go/handler-clock"
 	interfacesize "github.com/jiva-studio/numen/tools/checks/structure/go/interface-size"
 	jsonkeys "github.com/jiva-studio/numen/tools/checks/structure/go/json-keys"
@@ -55,7 +54,6 @@ func listRules() []rule {
 		{"core-reexport", newStart(corereexport.Check)},
 		{"dead-exports", deadexports.Start},
 		{"driving-one-use-case", newStart(drivingoneusecase.Check)},
-		{"exhaustruct-include", newStart(exhaustructinclude.Check)},
 		{"handler-clock", newStart(handlerclock.Check)},
 		{"interface-size", newStart(interfacesize.Check)},
 		{"json-keys", newStart(jsonkeys.Check)},

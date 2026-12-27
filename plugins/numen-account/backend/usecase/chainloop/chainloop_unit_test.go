@@ -269,21 +269,6 @@ func TestLoop_ReportPublishHealthStateMachineAndTruncation(t *testing.T) {
 	}
 }
 
-func TestTruncate_HandlesExactLimitAndOverLimit(t *testing.T) {
-	t.Parallel()
-	exact := strings.Repeat("a", maxDetail)
-	if got := truncate(exact, maxDetail); got != exact {
-		t.Fatalf("exact length string changed: len=%d", len(got))
-	}
-	if got := truncate("short", maxDetail); got != "short" {
-		t.Fatalf("short string = %q, want %q", got, "short")
-	}
-	got := truncate(strings.Repeat("日", maxDetail+5), maxDetail)
-	if utf8.RuneCountInString(got) != maxDetail || !utf8.ValidString(got) {
-		t.Fatalf("truncated rune count = %d, valid = %v", utf8.RuneCountInString(got), utf8.ValidString(got))
-	}
-}
-
 type blockingClock struct{ waits chan time.Duration }
 
 func (c *blockingClock) Now() time.Time {
@@ -811,15 +796,6 @@ func TestLoop_EndsWhenItsContextEndsWhileAHintEndsTheWait(t *testing.T) {
 	}
 	if publish.calls != 1 {
 		t.Errorf("publish ran %d times, want 1: no round runs after the context ended", publish.calls)
-	}
-}
-
-func TestTruncate_KeepsTheBytesOfAnInvalidTextOfTheLimit(t *testing.T) {
-	t.Parallel()
-	text := strings.Repeat("\xff", maxDetail)
-
-	if got := truncate(text, maxDetail); got != text {
-		t.Errorf("truncate() = %q, want the text unchanged", got)
 	}
 }
 

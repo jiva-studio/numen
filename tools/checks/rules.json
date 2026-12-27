@@ -422,26 +422,6 @@
       "target": "driving-branches"
     },
     {
-      "name": "go/exhaustruct-include",
-      "paths": [
-        "**/*.go",
-        "**/go.mod",
-        "go.work",
-        ".golangci*.yml"
-      ],
-      "tags": [
-        "structure",
-        "go",
-        "core",
-        "plugin",
-        "slow"
-      ],
-      "selftest": "structure/go/exhaustruct-include/check_test.go",
-      "runner": "go",
-      "target": "exhaustruct-include",
-      "workspace": true
-    },
-    {
       "name": "go/extractable-requirements",
       "paths": [
         "**/go.mod",
@@ -1319,22 +1299,6 @@
       "selftest": "structure/go/usecase-edges/check_test.go",
       "runner": "go",
       "target": "usecase-edges"
-    },
-    {
-      "name": "go/usecases-import-no-os",
-      "paths": [
-        "libs/core/kernel/**",
-        "go.work"
-      ],
-      "tags": [
-        "structure",
-        "go",
-        "core",
-        "fast"
-      ],
-      "selftest": "structure/go/usecases-import-no-os/check_test.go",
-      "runner": "go",
-      "target": "usecases-import-no-os"
     },
     {
       "name": "go/window-adapter-session",

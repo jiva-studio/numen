@@ -4,6 +4,21 @@ import { escapeRegExp } from '../rules.js'
 import type { Host } from './host.js'
 import { TabPanels } from './TabPanel.js'
 
+/** The text of a note in the panel of its tab. */
+export class NoteText {
+  readonly content: Locator
+
+  constructor(panel: Locator) {
+    this.content = panel.locator('.note__text .cm-content')
+  }
+
+  /** The text on the screen with the marks of its links: the editor shows them where the text is selected. */
+  async readAsWritten(): Promise<string> {
+    await this.content.press('ControlOrMeta+a')
+    return (await this.content.innerText()).trimEnd()
+  }
+}
+
 export class NoteEditor {
   private readonly panels: TabPanels
 
@@ -19,7 +34,7 @@ export class NoteEditor {
   }
 
   getText(): Locator {
-    return this.getPanel().locator('.note__text .cm-content')
+    return new NoteText(this.getPanel()).content
   }
 
   /** The text of the line that holds the cursor, or null while the editor draws no cursor: the cursor is read where the editor draws it. */

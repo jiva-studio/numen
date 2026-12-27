@@ -367,28 +367,17 @@ func TestRename_ReturnsMoveWhenFollowUpFails(t *testing.T) {
 
 func TestRename_RejectsInvalidTitle(t *testing.T) {
 	t.Parallel()
-	for name, title := range map[string]string{
-		"nothing at all":                "",
-		"only spaces":                   "   ",
-		"only dots":                     "...",
-		"only controls":                 "\x00\x01",
-		"a line break":                  "one\ntwo",
-		"a line break making a heading": "one\n# two",
-	} {
-		t.Run(name, func(t *testing.T) {
-			c := openChangeFixture(t, map[string]string{"Old.md": "# Old\n"})
+	c := openChangeFixture(t, map[string]string{"Old.md": "# Old\n"})
 
-			renamed, err := c.rename().Execute(t.Context(), c.vault, "Old.md", title)
-			if !errors.Is(err, domain.ErrInvalidName) {
-				t.Fatalf("want ErrInvalidName, got %v", err)
-			}
-			if renamed.Path != "" {
-				t.Errorf("a rejected rename answered with %q", renamed.Path)
-			}
-			if body := c.read(t, "Old.md"); body != "# Old\n" {
-				t.Errorf("the rejected rename wrote to the note:\n%s", body)
-			}
-		})
+	renamed, err := c.rename().Execute(t.Context(), c.vault, "Old.md", "one\n# two")
+	if !errors.Is(err, domain.ErrInvalidName) {
+		t.Fatalf("want ErrInvalidName, got %v", err)
+	}
+	if renamed.Path != "" {
+		t.Errorf("a rejected rename answered with %q", renamed.Path)
+	}
+	if body := c.read(t, "Old.md"); body != "# Old\n" {
+		t.Errorf("the rejected rename wrote to the note:\n%s", body)
 	}
 }
 

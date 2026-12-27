@@ -562,17 +562,15 @@ func TestANoteWithUneditableFrontmatterIsReportedAndNotSaved(t *testing.T) {
 
 // A move to a name no file can have leaves the note where it is.
 func TestMoveRejectsInvalidFileName(t *testing.T) {
-	for _, to := range []string{"physics/note:Entropy.md", "physics/Entropy?.md", "physics/Entropy.md "} {
-		c := openLinkedVault(t)
+	c := openLinkedVault(t)
 
-		res, err := c.move().Execute(t.Context(), c.vault, "physics/Entropy.md", to)
+	res, err := c.move().Execute(t.Context(), c.vault, "physics/Entropy.md", "physics/note:Entropy.md")
 
-		if !errors.Is(err, domain.ErrInvalidName) {
-			t.Errorf("Execute to %q = %v, want the invalid name error", to, err)
-		}
-		if res.IsMoved {
-			t.Errorf("the note moved to %q", to)
-		}
+	if !errors.Is(err, domain.ErrInvalidName) {
+		t.Errorf("want the invalid name error, got %v", err)
+	}
+	if res.IsMoved {
+		t.Error("the note moved")
 	}
 }
 

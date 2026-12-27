@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
@@ -316,7 +317,7 @@ func (u *Loop) Execute(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, failure)
 		}
-		if isTerminal(failure) {
+		if session.IsTerminal(failure) {
 			if err := waitForSignIn(ctx, u.signIns.WatchSignIn(u.countOwnSignIn(failure, seen))); err != nil {
 				return errors.Join(err, failure)
 			}
@@ -355,11 +356,6 @@ func (u *Loop) countOwnSignIn(failure error, seen uint64) uint64 {
 	return seen
 }
 
-func isTerminal(err error) bool {
-	return errors.As(err, new(session.DeviceRevokedError)) || errors.Is(err, session.ErrUpdateRequired) || errors.Is(err, session.ErrNoIdentity) ||
-		errors.Is(err, session.ErrSyncNotChosen) || errors.Is(err, session.ErrUnauthenticated) || errors.Is(err, session.ErrAccountDeleted)
-}
-
 func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {
 	select {
 	case <-signedIn:
@@ -383,11 +379,7 @@ func (u *Loop) report(ctx context.Context, failure error) {
 	if ctx.Err() != nil || errors.Is(failure, session.ErrNoIdentity) || errors.Is(failure, session.ErrUnreachable) {
 		return
 	}
-	detail := failure.Error()
-	if runes := []rune(detail); len(runes) > maxDetail {
-		detail = string(runes[:maxDetail])
-	}
-	if u.health.Report(ctx, health.Item{Key: failedKey, Severity: health.Warning, Text: failedText, Detail: detail}) == nil {
+	if u.health.Report(ctx, health.Item{Key: failedKey, Severity: health.Warning, Text: failedText, Detail: healthkey.TruncateText(failure.Error(), maxDetail)}) == nil {
 		u.isFailed = true
 	}
 }

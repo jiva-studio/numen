@@ -61,6 +61,12 @@ func (e RateLimitedError) Is(target error) bool { return target == ErrRateLimite
 
 func (e RateLimitedError) Unwrap() error { return e.Cause }
 
+// IsTerminal reports whether a call that failed with err keeps failing until the next sign-in that succeeds.
+func IsTerminal(err error) bool {
+	return errors.As(err, new(DeviceRevokedError)) || errors.Is(err, ErrUpdateRequired) || errors.Is(err, ErrNoIdentity) ||
+		errors.Is(err, ErrSyncNotChosen) || errors.Is(err, ErrUnauthenticated) || errors.Is(err, ErrAccountDeleted)
+}
+
 // Identity is what is public of the identity of this device.
 type Identity struct {
 	AccountFingerprint string

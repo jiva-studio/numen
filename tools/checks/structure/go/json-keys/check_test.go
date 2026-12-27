@@ -1,6 +1,8 @@
 package jsonkeys
 
 import (
+	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"slices"
@@ -66,6 +68,50 @@ func register() {
 	}
 	if checked != 11 {
 		t.Errorf("checked = %d, want the 11 tags and fields of the fixture", checked)
+	}
+}
+
+func TestIsCamelCaseKey_AcceptsLettersAndDigitsAfterALowerCaseLetter(t *testing.T) {
+	for key, want := range map[string]bool{
+		"":    false,
+		"a":   true,
+		"z":   true,
+		"aZ":  true,
+		"aA":  true,
+		"a0":  true,
+		"a9":  true,
+		"az":  true,
+		"aa":  true,
+		"`":   false,
+		"{":   false,
+		"A":   false,
+		"1":   false,
+		"a`":  false,
+		"a{":  false,
+		"a@":  false,
+		"a[":  false,
+		"a/":  false,
+		"a:":  false,
+		"a_b": false,
+	} {
+		if got := isCamelCaseKey(key); got != want {
+			t.Errorf("isCamelCaseKey(%q) = %v, want %v", key, got, want)
+		}
+	}
+}
+
+func TestIsCheckedNamedType_SkipsProtocolTypes(t *testing.T) {
+	for path, want := range map[string]bool{
+		load.Wire + "/gen": false,
+		"github.com/jiva-studio/numen/libs/core/kernel": true,
+	} {
+		name := types.NewTypeName(token.NoPos, types.NewPackage(path, "p"), "Note", nil)
+		if got := isCheckedNamedType(types.NewNamed(name, types.NewStruct(nil, nil), nil)); got != want {
+			t.Errorf("isCheckedNamedType(%s.Note) = %v, want %v", path, got, want)
+		}
+	}
+	if builtin, isNamed := types.Universe.Lookup("error").Type().(*types.Named); !isNamed || isCheckedNamedType(builtin) {
+		t.Error("the builtin type error is checked, want it skipped")
 	}
 }
 
