@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -38,6 +39,9 @@ func TestReadReturnsALongNoteInPartsThatJoinToItsProse(t *testing.T) {
 		joined.WriteString(part.Text)
 		if part.NextOffset == 0 {
 			break
+		}
+		if len(part.Text) < 16000-utf8.UTFMax {
+			t.Fatalf("part %d is %d bytes and not the last, want about 16000", parts, len(part.Text))
 		}
 		offset = part.NextOffset
 	}
