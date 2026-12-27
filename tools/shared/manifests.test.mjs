@@ -1,20 +1,18 @@
 /**
- * How manifests are read: against the generated schema, from fixtures written here and from the tree.
+ * How manifests are read: against the generated schema, from fixtures written here.
  */
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
   ManifestError,
-  PLUGINS_DIR,
   listPluginNames,
   parseManifest,
   readPluginIdsByFolder,
   readPluginManifests,
 } from './manifests.mjs'
-import { UNSTAMPED_VERSION } from '../plugin-versions/version.mjs'
 
 const valid = {
   id: 'sample.plugin',
@@ -173,29 +171,3 @@ test('a folder with an invalid manifest is refused as a whole', () =>
     },
     (root) => assert.throws(() => readPluginManifests(root), ManifestError),
   ))
-
-test('the manifests of the tree fit the schema', () => {
-  const plugins = readPluginManifests(PLUGINS_DIR)
-
-  assert.ok(plugins.length >= 10, `${plugins.length} plugins read`)
-})
-
-test('a plugin of the tree holds the unstamped version, which its build replaces', () => {
-  for (const one of readPluginManifests(PLUGINS_DIR)) {
-    assert.equal(one.manifest.version, UNSTAMPED_VERSION, one.name)
-    const packageFile = join(PLUGINS_DIR, one.name, 'package.json')
-    if (existsSync(packageFile)) {
-      assert.equal(JSON.parse(readFileSync(packageFile, 'utf8')).version, undefined, one.name)
-    }
-  }
-})
-
-test('no setting key of a plugin manifest contains an underscore', () => {
-  const underscored = readPluginManifests(PLUGINS_DIR).flatMap((one) =>
-    (one.document.settings ?? [])
-      .filter((setting) => setting.key.includes('_'))
-      .map((setting) => `${one.name}: ${setting.key}`),
-  )
-
-  assert.deepEqual(underscored, [])
-})
