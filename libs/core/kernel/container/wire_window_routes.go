@@ -94,10 +94,15 @@ func (c Config) OpenCrashReport(res *Resources) CrashReport {
 	}
 }
 
-func mountLogs(w *windowwiring.Routes, entries *logfiles.Entries, install pluginInstall, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) {
+func lendLogs(install pluginInstall, entries *logfiles.Entries, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) *logsusecase.Record {
 	record := openRecordLog(vaultDeps.IndexPath, entries, settingsDeps.SettingsFiles.GetLogLevel, vaultDeps.Clock)
-	w.Page.Gate.SetCallTrace(vaultDeps.Clock, vaultDeps.RecordLog)
 	install.Endpoints.lender.Update(func(l *hostendpoint.Lent) { l.Logs = record })
+	return record
+}
+
+func mountLogs(w *windowwiring.Routes, entries *logfiles.Entries, install pluginInstall, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) {
+	record := lendLogs(install, entries, settingsDeps, vaultDeps)
+	w.Page.Gate.SetCallTrace(vaultDeps.Clock, vaultDeps.RecordLog)
 	watch := logsusecase.NewWatch(entries, logfiles.NewBesideIndex(vaultDeps.IndexPath), vaultDeps.Clock)
 	handler := windowlogs.NewHandler(watch, record, settingsDeps.SettingsFiles.GetLogLevel, settingswiring.WriteLogLevel(settingsDeps))
 	w.Installation.Mount(editor.NewRoute(windowlogs.NewRoute(handler, w.Page.Gate.CountQuestions())))
