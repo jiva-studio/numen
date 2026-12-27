@@ -16,7 +16,7 @@ import type { Tally } from '../../lib/heatmap/tally'
 import type { Words } from '../../lib/heatmap/words'
 
 const meta = {
-  title: 'Flash Cards/Heatmap',
+  title: 'Plugins/Flashcards Studio/Heatmap',
   component: Heatmap,
 } satisfies Meta<typeof Heatmap>
 
@@ -95,6 +95,7 @@ export const Narrow: Story = {
   },
 }
 
+/** A year with no answers. */
 export const Nothing: Story = {
   args: { did: new Map<string, Tally>(), now, words },
   render: (args) => ({
@@ -220,7 +221,7 @@ export const ADayOfNothing: Story = {
 }
 
 /**
- * that corner. The days run down each column, so the top of the last column is
+ * Each corner of the window and the cell of the grid nearest to it. The days run down each column, so the top of the last column is
  * a whole week back from the end.
  */
 const CORNERS = [
@@ -248,6 +249,7 @@ const CORNERS = [
  * that the whole summary stays readable.
  */
 export const AtEveryEdge: Story = {
+  tags: ['behavior'],
   args: { did: createYear(), now, words },
   render: (args) => ({
     components: { Heatmap },

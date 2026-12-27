@@ -28,7 +28,7 @@ const createRequest = (connection: NoteConnection) => ({
 })
 
 const meta = {
-  title: 'Plex/Link Inspector Popover',
+  title: 'Plugins/Plex Graph/Link inspector popover',
   component: PlexLinkInspectorPopover,
   parameters: { layout: 'fullscreen' },
   args: {
@@ -106,6 +106,7 @@ export const BothDirections: Story = {
 
 /** The direction button turns through none, forward, backward and none again. */
 export const CycleDirection: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const button = canvasElement.querySelector<HTMLButtonElement>('.plex-link-row__dir-btn')!
     const directions = [button.getAttribute('data-direction')]
@@ -120,6 +121,7 @@ export const CycleDirection: Story = {
 
 /** A record of each note without an arrow: each button gives its own record an arrow and takes it away. */
 export const TurnArrowsOfTwoRecords: Story = {
+  tags: ['behavior'],
   args: {
     request: createRequest(
       createNoteConnection({

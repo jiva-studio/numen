@@ -55,7 +55,7 @@ const LANGUAGES: readonly CommandItem[] = [
 ]
 
 const meta = {
-  title: 'Status bar/Bar',
+  title: 'Plugins/Status bar/Bar',
   component: StatusBar,
   parameters: { layout: 'fullscreen' },
   args: {

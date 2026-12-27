@@ -107,7 +107,7 @@ const range = (min: number, max: number, step = 1) => ({
  * knobs that make it.
  */
 const meta: Meta<Knobs> = {
-  title: 'Plex/Node',
+  title: 'Plugins/Plex Graph/Node',
   component: PlexNodeView,
   parameters: {
     layout: 'fullscreen',
@@ -172,6 +172,7 @@ export const Playground: Story = {}
  * Only a browser can verify this: where tab stops fall inside an SVG, and whether preventing the pointer default keeps focus off the node.
  */
 export const Reaching: Story = {
+  tags: ['behavior'],
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
     const node = canvas.getByLabelText('A node, child')

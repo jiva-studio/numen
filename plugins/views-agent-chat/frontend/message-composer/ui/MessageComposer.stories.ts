@@ -12,7 +12,7 @@ import { STORY_BOXES } from '../../fixtures/frame'
 import { ARABIC, DEVANAGARI, LINK, LONG, MULTILINE } from '../../fixtures/prose'
 
 const meta = {
-  title: 'Chat/MessageComposer',
+  title: 'Plugins/Agent Chat/Message composer',
   component: MessageComposer,
   parameters: {
     layout: 'centered',

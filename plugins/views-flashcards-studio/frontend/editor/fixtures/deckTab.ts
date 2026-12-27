@@ -1,21 +1,8 @@
-/**
- * The deck tab: the cards of a deck under the sections they stand in, the card models that cut them and
- * the schedule it keeps.
- */
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
+/** An invented deck of Sanskrit roots, as the deck tab is given it. */
 import { fn } from 'storybook/test'
 import { computed } from 'vue'
-import { createMarks, type Marks } from '../../../lib/marks'
-import DeckTab from './DeckTab.vue'
-import type { DeckTabState } from '../../../lib/tabs'
-
-const meta: Meta = {
-  title: 'Flashcards/Deck',
-  parameters: { layout: 'fullscreen' },
-}
-
-export default meta
-type Story = StoryObj
+import { createMarks, type Marks } from '../../lib/marks'
+import type { DeckTabState } from '../../lib/tabs'
 
 const NO_MARKS: Marks = createMarks([], [], [])
 
@@ -63,7 +50,7 @@ const SECTIONS = [
   { id: 'nouns', name: 'Nouns off them' },
 ]
 
-const DECK_STATE: DeckTabState = {
+export const DECK_STATE: DeckTabState = {
   id: 'Sanskrit/Roots.md',
   data: {
     note: computed(() => ({
@@ -103,39 +90,4 @@ const DECK_STATE: DeckTabState = {
     takeFile: fn(),
     close: fn(),
   },
-}
-
-/** The cards of a deck, under the sections they stand in. */
-export const Deck: Story = {
-  tags: ['screenshot'],
-  parameters: {
-    screenshot: [
-      { name: 'deck', app: 'docs' },
-      { name: 'window-deck', app: 'landing' },
-    ],
-  },
-  render: () => ({
-    components: { DeckTab },
-    setup: () => ({ state: DECK_STATE }),
-    template: '<div style="height: 100vh"><DeckTab :state="state" /></div>',
-  }),
-}
-
-/** The deck open in a tab of the window, its cards under the sections they stand in. */
-export const InTheWindow: Story = {
-  tags: ['screenshot'],
-  parameters: {
-    frame: {
-      place: 'tab',
-      tab: { title: 'Sanskrit roots', icon: 'deck' },
-      otherTabs: [{ title: 'Sanskrit nouns', icon: 'deck' }],
-      selected: 'Decks/Sanskrit roots.md',
-    },
-    screenshot: [{ name: 'deck' }],
-  },
-  render: () => ({
-    components: { DeckTab },
-    setup: () => ({ state: DECK_STATE }),
-    template: '<div style="height: 100%"><DeckTab :state="state" /></div>',
-  }),
 }

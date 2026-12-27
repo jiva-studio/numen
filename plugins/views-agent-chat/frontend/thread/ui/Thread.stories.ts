@@ -18,7 +18,7 @@ import {
 } from '../../fixtures/prose'
 
 const meta = {
-  title: 'Chat/Thread',
+  title: 'Plugins/Agent Chat/Thread',
   component: Thread,
   parameters: {
     layout: 'centered',
@@ -210,6 +210,7 @@ const dragAcross = async (from: Position, to: Position): Promise<string | null> 
  * nothing above. It is asserted only where a browser pointer can be driven.
  */
 export const Selecting: Story = {
+  tags: ['behavior'],
   render: renderThread([
     createRequestedTurn('1', 'Which of these are worth keeping?'),
     createRespondedTurn(

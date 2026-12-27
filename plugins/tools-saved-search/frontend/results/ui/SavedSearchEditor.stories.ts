@@ -10,7 +10,7 @@ import { getDot, renderTab, TAB_ARGS, type Knobs } from '../fixtures/tabStory'
 import { QUERY_PAUSE_MS } from '../model/queryPause'
 
 const meta: Meta<Knobs> = {
-  title: 'Saved search/Query editor',
+  title: 'Plugins/Saved Search/Query editor',
   parameters: { layout: 'fullscreen' },
   args: TAB_ARGS,
   render: renderTab,
@@ -61,6 +61,7 @@ export const ShowsTheErrorOfTheRunApartFromTheQuery: Story = {
 
 /** The edit button shows the query in the editor inside the tab, and hides it again. */
 export const ShowsAndHidesTheEditor: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const button = await waitFor(() => canvas.getByRole('button', { name: 'Edit query' }))
@@ -82,6 +83,7 @@ export const ShowsAndHidesTheEditor: Story = {
 
 /** A valid query is saved once typing pauses, the results are read again, and the editor stays open. */
 export const SavesTheQueryAfterTypingPauses: Story = {
+  tags: ['behavior'],
   parameters: { reach: EDITOR_KEEPS_TAB },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
@@ -238,6 +240,7 @@ export const UnderlinesAQueryNotSaved: Story = {
 
 /** Tab inserts indentation at the cursor and leaves the rest of the line where it is. */
 export const InsertsIndentationAtTheCursor: Story = {
+  tags: ['behavior'],
   parameters: { reach: EDITOR_KEEPS_TAB },
   play: async ({ canvasElement }) => {
     const browser = await import('vitest/browser')
