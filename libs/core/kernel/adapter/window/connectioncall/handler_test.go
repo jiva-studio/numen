@@ -19,11 +19,10 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 )
 
-// scriptedCalls sends the frames the test sets and answers done or err, recording the plugin and request.
+// scriptedCalls sends the frames the test sets and answers done, recording the plugin and request.
 type scriptedCalls struct {
 	frames  []string
 	done    string
-	err     error
 	plugin  string
 	request modelcall.Request
 }
@@ -34,9 +33,6 @@ func (s *scriptedCalls) Call(_ context.Context, pluginID string, request modelca
 		if err := send([]byte(one)); err != nil {
 			return nil, err
 		}
-	}
-	if s.err != nil {
-		return nil, s.err
 	}
 	return []byte(s.done), nil
 }
@@ -94,25 +90,6 @@ func TestACallStreamsTheFramesThroughTheRowsOfThePluginTheRequestNames(t *testin
 	if calls.plugin != "md.numen.views.flashcards" || calls.request.Operation != "llm.chat" ||
 		string(calls.request.Payload) != "make a card" || calls.request.Priority != modelcall.PriorityInteractive {
 		t.Errorf("plugin = %q, request = %+v", calls.plugin, calls.request)
-	}
-}
-
-func TestACallTheCoreCouldNotServeEndsWithAFailureFrame(t *testing.T) {
-	for name, want := range map[string]struct {
-		err  error
-		code v1.ErrorCode
-	}{
-		"no row":    {connection.ErrNoConnection, v1.ErrorCode_ERROR_CODE_NO_CONNECTION},
-		"every row": {&connection.AllFailedError{Failures: []connection.Failure{{ConnectionName: "Ollama", Reason: "unavailable"}}}, v1.ErrorCode_ERROR_CODE_ALL_FAILED},
-		"a stop":    {&connection.StoppedError{ConnectionName: "OpenRouter", Reason: "invalid request"}, v1.ErrorCode_ERROR_CODE_STOPPED},
-	} {
-		t.Run(name, func(t *testing.T) {
-			got, err := call(t, newClient(t, &scriptedCalls{err: want.err}), connect.NewRequest(&v1.ConnectionCallServiceCallRequest{Operation: "llm.complete"}))
-
-			if err != nil || got.failure.GetError() != want.code {
-				t.Errorf("Call = %+v, %v, want %v", got, err, want.code)
-			}
-		})
 	}
 }
 

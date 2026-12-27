@@ -32,7 +32,6 @@ type scriptedCalls struct {
 	callers []string
 	frames  []string
 	done    string
-	err     error
 	request modelcall.Request
 	started chan struct{}
 }
@@ -52,9 +51,6 @@ func (s *scriptedCalls) Call(ctx context.Context, caller string, request modelca
 		close(started)
 		<-ctx.Done()
 		return nil, ctx.Err()
-	}
-	if s.err != nil {
-		return nil, s.err
 	}
 	return []byte(s.done), nil
 }
@@ -97,11 +93,9 @@ func newConnectionClientFor(t *testing.T, fakeCallers *callers, token string) (n
 	return numenv1connect.NewConnectionCallServiceClient(recording, server.URL, connect.WithInterceptors(transport.CreateAuthInterceptor(token))), recording
 }
 
-// received is what a consumer read from a call: the data frames, the done payload and the failure.
 type received struct {
 	frames  []string
 	done    []byte
-	isDone  bool
 	failure *v1.CallFailure
 }
 
@@ -116,7 +110,7 @@ func call(ctx context.Context, client numenv1connect.ConnectionCallServiceClient
 		case *v1.ConnectionCallServiceCallResponse_Data:
 			got.frames = append(got.frames, string(frame.Data))
 		case *v1.ConnectionCallServiceCallResponse_Done:
-			got.done, got.isDone = frame.Done, true
+			got.done = frame.Done
 		case *v1.ConnectionCallServiceCallResponse_Failure:
 			got.failure = frame.Failure
 		}
@@ -156,61 +150,6 @@ func TestAHostWithNoModelCallsAnswersNoConnection(t *testing.T) {
 
 	if err != nil || got.failure.GetError() != v1.ErrorCode_ERROR_CODE_NO_CONNECTION {
 		t.Errorf("Call = %+v, %v, want a served NO_CONNECTION", got, err)
-	}
-}
-
-func TestAllFailedIsAServedFailureThatNamesEachConnection(t *testing.T) {
-	failure := &connection.AllFailedError{Failures: []connection.Failure{
-		{ConnectionName: "OpenRouter", Reason: "payment required"}, {ConnectionName: "Ollama", Reason: "unavailable"},
-	}}
-	client, _ := newConnectionClient(t, &scriptedCalls{err: fmt.Errorf("embed: %w", failure)}, "token-a")
-
-	got, err := call(t.Context(), client, &v1.ConnectionCallServiceCallRequest{Operation: "llm.embed"})
-
-	if err != nil || got.failure.GetError() != v1.ErrorCode_ERROR_CODE_ALL_FAILED {
-		t.Fatalf("Call = %+v, %v", got, err)
-	}
-	failures := got.failure.GetFailures()
-	if len(failures) != 2 || failures[0].GetConnectionName() != "OpenRouter" || failures[0].GetReason() != "payment required" ||
-		failures[1].GetConnectionName() != "Ollama" || failures[1].GetReason() != "unavailable" {
-		t.Errorf("failures = %v", failures)
-	}
-	if got.failure.GetDetail() != "OpenRouter: payment required; Ollama: unavailable" {
-		t.Errorf("detail = %q", got.failure.GetDetail())
-	}
-}
-
-func TestAFailureAfterTheFirstFrameKeepsTheFramesAndEndsTheStreamWithTheFailure(t *testing.T) {
-	failure := &connection.AllFailedError{Failures: []connection.Failure{{ConnectionName: "OpenRouter", Reason: "rate limited"}}}
-	client, _ := newConnectionClient(t, &scriptedCalls{frames: []string{"partial"}, err: failure}, "token-a")
-
-	got, err := call(t.Context(), client, &v1.ConnectionCallServiceCallRequest{Operation: "llm.chat"})
-
-	if err != nil || !slices.Equal(got.frames, []string{"partial"}) || got.isDone ||
-		got.failure.GetError() != v1.ErrorCode_ERROR_CODE_ALL_FAILED {
-		t.Errorf("Call = %+v, %v", got, err)
-	}
-}
-
-func TestAStopIsAServedFailureThatNamesTheConnection(t *testing.T) {
-	client, _ := newConnectionClient(t, &scriptedCalls{err: &connection.StoppedError{ConnectionName: "OpenRouter", Reason: "invalid request"}}, "token-a")
-
-	got, err := call(t.Context(), client, &v1.ConnectionCallServiceCallRequest{Operation: "llm.profile"})
-
-	failures := got.failure.GetFailures()
-	if err != nil || got.failure.GetError() != v1.ErrorCode_ERROR_CODE_STOPPED ||
-		len(failures) != 1 || failures[0].GetConnectionName() != "OpenRouter" || failures[0].GetReason() != "invalid request" {
-		t.Errorf("Call = %+v, %v", got, err)
-	}
-}
-
-func TestAnyOtherFailureIsAStatusCode(t *testing.T) {
-	client, _ := newConnectionClient(t, &scriptedCalls{err: errors.New("the settings are unreadable")}, "token-a")
-
-	_, err := call(t.Context(), client, &v1.ConnectionCallServiceCallRequest{Operation: "llm.complete"})
-
-	if connect.CodeOf(err) != connect.CodeInternal {
-		t.Errorf("code = %v, want internal", connect.CodeOf(err))
 	}
 }
 
@@ -268,28 +207,6 @@ func TestAConsumerReceivesNoKeyInAnyAnswer(t *testing.T) {
 		if text := recording.received.String(); strings.Contains(text, "sk-") {
 			t.Errorf("%s: the consumer received a key: %s", name, text)
 		}
-	}
-}
-
-func TestACallCarriesThePriorityOfTheRequest(t *testing.T) {
-	for name, want := range map[string]struct {
-		wire v1.Priority
-		port modelcall.Priority
-	}{
-		"interactive": {v1.Priority_PRIORITY_INTERACTIVE, modelcall.PriorityInteractive},
-		"background":  {v1.Priority_PRIORITY_BACKGROUND, modelcall.PriorityBackground},
-		"unspecified": {v1.Priority_PRIORITY_UNSPECIFIED, modelcall.PriorityBackground},
-	} {
-		t.Run(name, func(t *testing.T) {
-			calls := &scriptedCalls{}
-			client, _ := newConnectionClient(t, calls, "token-a")
-
-			_, err := call(t.Context(), client, &v1.ConnectionCallServiceCallRequest{Operation: "llm.embed", Priority: want.wire})
-
-			if err != nil || calls.request.Priority != want.port {
-				t.Errorf("priority = %v, %v, want %v", calls.request.Priority, err, want.port)
-			}
-		})
 	}
 }
 

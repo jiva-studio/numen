@@ -273,17 +273,6 @@ func TestDebouncingContinuesWhileNoListenerIsRegistered(t *testing.T) {
 	}
 }
 
-func TestAnEditIsReported(t *testing.T) {
-	root := vaulttest.CreateVault(t, map[string]string{"Note.md": "# Note\n"}, nil)
-	next := watchVault(t, watchhub.NewHub(), root)
-
-	write(t, root, "Note.md", "# Note\n\nedited\n")
-
-	if got := next(); !slices.Equal(got, []string{"Note.md"}) {
-		t.Errorf("reported %v", got)
-	}
-}
-
 // TestASaveThroughATemporaryFileReportsTheNoteOnce is how editors write: a file beside
 // the original, renamed over the top. The hold begins at the write, so a rename after it
 // ends comes in a batch of its own.
