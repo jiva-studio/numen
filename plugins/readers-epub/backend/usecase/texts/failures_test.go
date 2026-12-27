@@ -80,18 +80,13 @@ func TestAFileThatCannotBeReadIsAFailedTaskOfCreateTextOnly(t *testing.T) {
 	}
 }
 
-// brokenFiles returns the book to the first read and panics in the next one.
-type brokenFiles struct {
-	texts.Vault
-	isRead bool
-}
+// brokenFiles returns the book to the first read. The next one panics, as every call on a nil Vault does.
+type brokenFiles struct{ texts.Vault }
 
 func (f *brokenFiles) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
-	if f.isRead {
-		panic("a malformed book")
-	}
-	f.isRead = true
-	return f.Vault.Read(ctx, path)
+	files := f.Vault
+	f.Vault = nil
+	return files.Read(ctx, path)
 }
 
 func TestABookWhoseReadingPanicsIsAFailedTaskAndNoError(t *testing.T) {
@@ -108,7 +103,7 @@ func TestABookWhoseReadingPanicsIsAFailedTaskAndNoError(t *testing.T) {
 		t.Errorf("WriteMissingText = %v, want no error", err)
 	}
 
-	want := "read book.epub: the book cannot be read: a malformed book"
+	want := "read book.epub: the book cannot be read: runtime error: invalid memory address or nil pointer dereference"
 	if reasons := getFailureReasons(queue); !slices.Equal(reasons, []string{want}) {
 		t.Errorf("the failed tasks are %q, want %q", reasons, want)
 	}
