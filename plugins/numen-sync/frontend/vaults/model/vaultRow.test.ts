@@ -38,6 +38,7 @@ describe('the row of a synced vault', () => {
       status: '',
       qualifier: '',
       canResolve: false,
+      pauseId: '',
       isTransferring: false,
     })
     expect(row.facts).toStrictEqual(['3.5 MB in the cloud'])
@@ -65,6 +66,7 @@ describe('the row of a synced vault', () => {
     expect(getRow(syncing, NOW, [])).toMatchObject({
       kind: 'syncing',
       status: 'Syncing',
+      facts: [],
       isTransferring: true,
       progress: 0.5,
     })

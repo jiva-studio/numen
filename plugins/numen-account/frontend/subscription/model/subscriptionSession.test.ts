@@ -256,6 +256,7 @@ describe('the plans of the session', () => {
     const client = createClient([ACTIVE_ON_LIGHT])
     client.listPlans.mockResolvedValueOnce([])
     const { session, stop } = openSession(client)
+    expect(session.problems.plans.value).toBe('')
 
     await session.actions.load()
 
