@@ -9,7 +9,7 @@ import (
 )
 
 // Queue gives every work its turn at once, unless it is held, and records the works, the released turns and the
-// reports of the tasks. A held work is told that it waits. The error of "Release" is returned by the release of a turn.
+// reports of the tasks. A held work is notified that it waits. The error of "Release" is returned by the release of a turn.
 type Queue struct {
 	*callErrors
 	mu       sync.Mutex

@@ -47,7 +47,7 @@ func TestAppHandleEventAndMount(t *testing.T) {
 
 func mountOver(t *testing.T, space *testsupport.Space, queue *testsupport.Queue) *feed.Automatic {
 	t.Helper()
-	hosted := newHosted(space, queue)
+	hosted := newStubHost(space, queue)
 	hosted.FetchDependency = func(context.Context, string) (string, error) { return "", errors.New("offline") }
 	s := server.New()
 	auto, err := mount(s, hosted, settings.NewDefaultConfig())

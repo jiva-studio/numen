@@ -17,7 +17,6 @@ func getCursor(seq int64) host.FileChangeCursor {
 	return host.FileChangeCursor{FeedID: "feed", Seq: seq}
 }
 
-// setFeed gives the vault a feed that ends at the cursor 9 and holds the recording.
 func setFeed(space *testsupport.Space, path string) {
 	space.Feed.SetPage(host.FileChangeCursor{}, host.FileChangePage{Next: getCursor(9), IsReset: true})
 	space.Feed.SetPage(getCursor(0), host.FileChangePage{

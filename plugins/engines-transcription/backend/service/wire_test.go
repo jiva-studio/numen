@@ -66,8 +66,7 @@ func (oneStretch) GetSegments(ctx context.Context, from, _ int) ([]speech.Audio,
 
 func (oneStretch) Close() error { return nil }
 
-// newHosted returns the host over the vault, which has one queue.
-func newHosted(space *testsupport.Space, queue host.Queue) hostclient.Host {
+func newStubHost(space *testsupport.Space, queue host.Queue) hostclient.Host {
 	return hostclient.Host{
 		GetVault: func(domain.VaultID) hostclient.VaultReader { return space.NewReader() },
 		Store:    func(domain.VaultID) transcribe.Folder { return space.Folder },
@@ -96,7 +95,7 @@ func newWire(t *testing.T) *wire {
 		recognizer: &listeningRecognizer{startCh: make(chan struct{}), startOnce: sync.Once{}, release: make(chan struct{}), opened: atomic.Int32{}},
 	}
 	w.space.Vault.SetFile(lecture, lectureSound)
-	hosted := newHosted(w.space, w.queue)
+	hosted := newStubHost(w.space, w.queue)
 	w.transcriber = transcribe.NewTranscriber(transcribe.Host{
 		Files: hostclient.NewFiles(hosted.GetVault), GetFolder: hosted.Store, GetTexts: hosted.GetTexts, Queue: hosted.Queue,
 		Format: transcriptjson.Codec{}, Runs: newRunSet(),
@@ -145,7 +144,6 @@ func (w *wire) waitUntilNoTask(t *testing.T) {
 	}
 }
 
-// listWholeKeys returns the keys of the whole transcripts put for the lecture, in order.
 func (w *wire) listWholeKeys() []string {
 	var keys []string
 	for _, put := range w.space.Texts.ListPuts() {

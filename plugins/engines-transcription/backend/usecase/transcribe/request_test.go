@@ -11,7 +11,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/testsupport"
 )
 
-// create requests the transcription of the recording in the vault, and fails the test when it is rejected.
 func (s *scene) create(t *testing.T, vault domain.VaultID, path string) Outcome {
 	t.Helper()
 	out, err := s.requests.Create(t.Context(), vault, path)
@@ -129,7 +128,7 @@ func TestCreateAfterCloseIsRejected(t *testing.T) {
 	}
 }
 
-func TestCreateStartsNothingOnlyWhenTheLiveVersionComesFromTheWholeTranscript(t *testing.T) {
+func TestCreateStartsNothingOnlyWhenTheLiveVersionIsMadeFromTheWholeTranscript(t *testing.T) {
 	key := getLectureKey()
 	whole := domain.TextVersion{Path: lecture, PluginID: PluginID, Key: key, Kind: textKind, File: key + ".jsonl"}
 	partial := whole

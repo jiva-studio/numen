@@ -93,7 +93,7 @@ func TestARunWithAWholeTranscriptPutsItWithoutTheModel(t *testing.T) {
 	}
 }
 
-func TestAWholeTranscriptIsPutUnlessTheHostHasItsVersion(t *testing.T) {
+func TestAWholeTranscriptIsRecordedUnlessTheHostHasItsVersion(t *testing.T) {
 	key := getLectureKey()
 	for _, tc := range []struct {
 		name  string
@@ -284,7 +284,7 @@ func TestATaskThatCannotBeShownIsReportedAndTheRunGoesOn(t *testing.T) {
 	s.transcribe(t)
 
 	checkTranscript(t, s.space, lecture, lectureText)
-	if got, want := s.getReported(), []string{"show the task " + lectureTask, "finish the task of " + lecture}; !slices.Equal(got, want) {
+	if got, want := s.getReportedErrors(), []string{"show the task " + lectureTask, "finish the task of " + lecture}; !slices.Equal(got, want) {
 		t.Errorf("reported %q, want %q", got, want)
 	}
 }
@@ -306,7 +306,7 @@ func TestARunWaitsForItsTurn(t *testing.T) {
 	checkTranscript(t, s.space, lecture, lectureText)
 }
 
-func TestARunTakesItsTurnAnewAfterEachBatchWhileOtherWorkWaits(t *testing.T) {
+func TestARunRequestsItsTurnAgainAfterEachBatchWhileOtherWorkWaits(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
 		isContended bool
@@ -345,7 +345,7 @@ func TestTheTurnOfAFailedRunIsReleased(t *testing.T) {
 	}
 }
 
-func TestTheWorkOfAPersonIsToldFromTheWorkOfThePlugin(t *testing.T) {
+func TestTheQueueDistinguishesTheWorkOfAPersonFromTheWorkOfThePlugin(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
 		start         func(*Transcriber, context.Context, domain.VaultID, string) (bool, error)
@@ -395,7 +395,7 @@ func TestStartReturnsBeforeTheRunEndsWithTheTaskShown(t *testing.T) {
 	release()
 	s.wait()
 	checkTranscript(t, s.space, lecture, lectureText)
-	if got := s.getReported(); len(got) != 0 {
+	if got := s.getReportedErrors(); len(got) != 0 {
 		t.Errorf("reported %q, want nothing", got)
 	}
 }
@@ -446,9 +446,9 @@ func TestAFailedRunInTheBackgroundIsReported(t *testing.T) {
 	if _, err := s.transcriber.Start(t.Context(), "Lectures", lecture); err != nil {
 		t.Fatalf("Start = %v, want the failure on the task alone", err)
 	}
-	waitUntil(t, "the failure is reported", func() bool { return len(s.getReported()) > 0 })
+	waitUntil(t, "the failure is reported", func() bool { return len(s.getReportedErrors()) > 0 })
 
-	if got := s.getReported(); !slices.Equal(got, []string{"transcribe " + lecture}) {
+	if got := s.getReportedErrors(); !slices.Equal(got, []string{"transcribe " + lecture}) {
 		t.Errorf("reported %q, want the failed run", got)
 	}
 }
@@ -463,7 +463,7 @@ func TestCloseCancelsTheRunAndNothingStartsAfterIt(t *testing.T) {
 
 	s.transcriber.Close()
 
-	if tasks, reported := s.queue.ListTasks(), s.getReported(); len(tasks) != 0 || len(reported) != 0 {
+	if tasks, reported := s.queue.ListTasks(), s.getReportedErrors(); len(tasks) != 0 || len(reported) != 0 {
 		t.Errorf("the canceled run left the tasks %+v and reported %q, want neither", tasks, reported)
 	}
 	if names := s.space.Folder.ListNames(); len(names) != 0 {
@@ -499,7 +499,6 @@ func TestTwoCopiesOfOneRecordingShareOneRun(t *testing.T) {
 	checkTranscript(t, s.space, backup, text)
 }
 
-// failAfterFirstBatch fails a run that resumes after the first second of the recording.
 func (s *scene) failAfterFirstBatch(t *testing.T) {
 	t.Helper()
 	s.space.Folder.SetFile(getLectureKey()+".partial.jsonl", heardLine)
@@ -621,7 +620,7 @@ func TestARunWithASelectedModelKeepsItsOwnTranscriptAndClosesTheModel(t *testing
 	if selected.closes != 1 || s.model.getOpenedCount() != 0 {
 		t.Errorf("the selected model was closed %d times and the model of the settings opened %d recordings, want 1 and 0", selected.closes, s.model.getOpenedCount())
 	}
-	if got := s.getReported(); !slices.Equal(got, []string{"close the transcription model"}) {
+	if got := s.getReportedErrors(); !slices.Equal(got, []string{"close the transcription model"}) {
 		t.Errorf("reported %q, want the failed close", got)
 	}
 }

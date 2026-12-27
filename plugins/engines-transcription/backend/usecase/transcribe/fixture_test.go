@@ -24,7 +24,7 @@ const (
 	lecture      = "assets/lecture.wav"
 	lectureSound = "RIFF the bytes of a lecture"
 	lectureTask  = "transcription:Lectures:" + lecture
-	// lectureText is what the model of a scene hears in the lecture.
+	// lectureText is the text the model of a scene returns for the lecture.
 	lectureText = "first words\nsecond words\n"
 	// workDeadline is how long a transcription may run before the test fails.
 	workDeadline = time.Minute
@@ -125,7 +125,6 @@ func (r heardRecording) GetSegments(ctx context.Context, from, count int) ([]spe
 
 func (r heardRecording) Close() error { return r.model.closeErr }
 
-// setSegments gives the recording the number of segments of a second each, and returns their text.
 func (m *heardModel) setSegments(count int) string {
 	m.segments, m.words = nil, map[int]string{}
 	var text strings.Builder
@@ -178,7 +177,6 @@ func (s *scene) newHost() Host {
 	}
 }
 
-// connect makes the transcriber and the requests of the scene anew over the host.
 func (s *scene) connect(t *testing.T, h Host) {
 	t.Helper()
 	s.transcriber = NewTranscriber(h, func(context.Context) (ports.Recognizer, error) { return s.model, s.modelErr },
@@ -191,13 +189,12 @@ func (s *scene) connect(t *testing.T, h Host) {
 	s.requests = NewRequests(s.transcriber, func(id domain.VaultID) Vault { return s.spaces.Get(id).Vault }, h.GetTexts)
 }
 
-func (s *scene) getReported() []string {
+func (s *scene) getReportedErrors() []string {
 	s.reportedMu.Lock()
 	defer s.reportedMu.Unlock()
 	return slices.Clone(s.reported)
 }
 
-// blockModel makes the opening of a recording wait until release is called. started is closed by the first opening.
 func (s *scene) blockModel() (started <-chan struct{}, release func()) {
 	startedCh, released := make(chan struct{}), make(chan struct{})
 	start := sync.OnceFunc(func() { close(startedCh) })
@@ -213,7 +210,6 @@ func (s *scene) blockModel() (started <-chan struct{}, release func()) {
 	return startedCh, sync.OnceFunc(func() { close(released) })
 }
 
-// run transcribes the recording and returns the error of the run.
 func (s *scene) run(t *testing.T, vault domain.VaultID, path string) error {
 	t.Helper()
 	key, isClaimed := s.transcriber.runs.Claim(vault, path)
@@ -232,10 +228,8 @@ func (s *scene) transcribe(t *testing.T) {
 	}
 }
 
-// wait waits until every transcription has ended.
 func (s *scene) wait() { s.transcriber.shutdown.Wait() }
 
-// checkTranscript checks that the last version put for the recording is its whole transcript with the text.
 func checkTranscript(t *testing.T, space *testsupport.Space, path, want string) {
 	t.Helper()
 	puts := slices.DeleteFunc(space.Texts.ListPuts(), func(put host.TextPut) bool { return put.Path != path })

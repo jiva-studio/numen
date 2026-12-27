@@ -89,8 +89,7 @@ func getCursor(seq int64) host.FileChangeCursor {
 	return host.FileChangeCursor{FeedID: "feed", Seq: seq}
 }
 
-// listAdded returns a change for each file, which is kept under its number in the list, counted from 1.
-func listAdded(files []string) []host.FileChange {
+func listAddedFiles(files []string) []host.FileChange {
 	added := make([]host.FileChange, 0, len(files))
 	for i, path := range files {
 		added = append(added, host.FileChange{SourceID: int64(i + 1), Path: path, Event: host.EventFileAdded, Seq: int64(i + 1)})
@@ -115,16 +114,14 @@ func newScene(t *testing.T, files ...string) *scene {
 	return s
 }
 
-// resetFeed makes every cursor read before reset, over a vault that holds the files.
 func (s *scene) resetFeed(files ...string) {
 	reset := host.FileChangePage{Next: getCursor(s.seq + 100), IsReset: true}
 	s.space.Feed.SetPage(getCursor(s.seq), reset)
 	s.space.Feed.SetPage(host.FileChangeCursor{}, reset)
-	s.space.Feed.SetPage(getCursor(0), host.FileChangePage{Changes: listAdded(files), Next: reset.Next})
+	s.space.Feed.SetPage(getCursor(0), host.FileChangePage{Changes: listAddedFiles(files), Next: reset.Next})
 	s.seq = reset.Next.Seq
 }
 
-// addChange makes the change the one the next update reads.
 func (s *scene) addChange(event string, id int64, path string) {
 	since := getCursor(s.seq)
 	s.seq++
@@ -310,7 +307,7 @@ func TestAResetBetweenTwoPagesOfTheRecordingsFailsTheUpdateAndTheNextOneStartsTh
 	s.update(t)
 	cursor, pending := s.space.Folder.GetFile(feed.CursorFile), s.space.Folder.GetFile(feed.PendingFile)
 	s.resetFeed(ohm)
-	s.space.Feed.SetPage(getCursor(0), host.FileChangePage{Changes: listAdded([]string{ohm, faraday}), Next: getCursor(2), HasMore: true})
+	s.space.Feed.SetPage(getCursor(0), host.FileChangePage{Changes: listAddedFiles([]string{ohm, faraday}), Next: getCursor(2), HasMore: true})
 	s.space.Feed.SetPage(getCursor(2), host.FileChangePage{Next: getCursor(s.seq), IsReset: true})
 
 	if err := s.follower.Execute(t.Context(), "Lectures"); !errors.Is(err, changes.ErrReset) {
