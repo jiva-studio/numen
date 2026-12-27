@@ -557,7 +557,7 @@ func TestGetChoice_SendsTheKeeperTheAnswerAfterACallThatNeverEnds(t *testing.T) 
 	})
 }
 
-func TestGetChoice_AnswersACancelledReadThatWaitsForTheKeeper(t *testing.T) {
+func TestGetChoice_AnswersACanceledReadThatWaitsForTheKeeper(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		choice, keeper := &gatedChoice{isChosen: true}, &scriptedKeeper{}
 		answered := make(chan struct{})
