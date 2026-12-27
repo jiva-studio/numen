@@ -28,9 +28,10 @@ type Clock interface {
 	StartTimer(d time.Duration) <-chan time.Time
 }
 
-// Searches is the kept searches with the cancels, tasks and policy that go with them.
+// Searches is the kept searches with the slots, cancels, tasks and policy that go with them.
 type Searches struct {
 	Store   *Store
+	Slots   *SearchSlots
 	Cancels Cancels
 	Tasks   Tasks
 	Clock   Clock
@@ -87,8 +88,12 @@ func (s *Searches) Touch(id searchrun.ID) {
 	s.Store.ChangeSearch(id, func(r *searchrun.Record) { r.AccessedAt = now })
 }
 
-func NewSearches(store *Store, cancels Cancels, tasks Tasks, clock Clock, entropy machineport.Entropy, policy searchrun.Policy) *Searches {
-	return &Searches{Store: store, Cancels: cancels, Tasks: tasks, Clock: clock, Entropy: entropy, Policy: policy}
+// NewSearches returns no searches, and slots for as many running ones as the policy allows.
+func NewSearches(cancels Cancels, tasks Tasks, clock Clock, entropy machineport.Entropy, policy searchrun.Policy) *Searches {
+	return &Searches{
+		Store: NewStore(), Slots: NewSearchSlots(policy.MaxRunning),
+		Cancels: cancels, Tasks: tasks, Clock: clock, Entropy: entropy, Policy: policy,
+	}
 }
 
 // keptSearches is what the use cases of the searches read of the kept searches; an interface keeps the
@@ -101,5 +106,5 @@ type keptSearches interface {
 	Touch(id searchrun.ID)
 }
 
-// Parts returns the stores and the policy the kept searches hold.
+// Parts returns the store, the slots and the policy the kept searches hold.
 func (s *Searches) Parts() *Searches { return s }

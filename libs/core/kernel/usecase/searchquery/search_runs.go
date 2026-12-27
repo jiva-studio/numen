@@ -31,11 +31,10 @@ type SearchRuns struct {
 
 // NewSearchRuns creates the use cases of the searches over deps.
 func NewSearchRuns(deps Deps) SearchRuns {
-	kept := NewSearches(NewStore(), deps.Cancels, deps.Tasks, deps.Clock, deps.Entropy, deps.Policy)
+	kept := NewSearches(deps.Cancels, deps.Tasks, deps.Clock, deps.Entropy, deps.Policy)
 	return SearchRuns{
 		Start: &StartSearch{
-			kept: kept, generations: deps.Generations, run: deps.Run, names: deps.Names,
-			slots: NewSearchSlots(deps.Policy.MaxRunning), maxResults: deps.MaxResults,
+			kept: kept, generations: deps.Generations, run: deps.Run, names: deps.Names, maxResults: deps.MaxResults,
 		},
 		Get:       &GetSearch{kept: kept, generations: deps.Generations},
 		Remove:    &DeleteSearch{kept: kept},
