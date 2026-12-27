@@ -5,7 +5,7 @@ import { getButton } from '@/testing/home'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 import { PluginRefusal } from '@/shared/testing/pluginFetch'
 
-const meta: Meta = { title: 'Phone/Settings/Failures', ...PHONE_STORY }
+const meta: Meta = { title: 'Screens/Phone/Settings/Failures', ...PHONE_STORY }
 
 export default meta
 type Story = StoryObj

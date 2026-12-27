@@ -46,7 +46,8 @@ const COAST: readonly StoryVault[] = [
 ]
 
 const meta: Meta = {
-  title: 'Phone/Drag on the plex',
+  title: 'Screens/Phone/Home/Drag on the plex',
+  tags: ['behavior'],
   ...PHONE_STORY,
   parameters: { onPhone: GARDEN },
   beforeEach: () => {

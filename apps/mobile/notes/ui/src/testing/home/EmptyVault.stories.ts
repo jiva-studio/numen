@@ -9,7 +9,7 @@ import { EMPTY_VAULTS, openView } from '@/testing/home'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
 const meta: Meta = {
-  title: 'Phone/Empty vault',
+  title: 'Screens/Phone/Vaults/Empty vault',
   ...PHONE_STORY,
   parameters: { onPhone: EMPTY_VAULTS },
 }
@@ -44,6 +44,7 @@ export const TheNotesOfAnEmptyVault: Story = {
 
 /** Create note on the empty Plex asks for the title in the search; the note made is drawn in the middle. */
 export const TheFirstNoteOnThePlex: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const plex = within(within(canvasElement).getByRole('region', { name: 'Plex' }))
     await userEvent.click(await plex.findByRole('button', { name: 'Create note' }))
@@ -57,6 +58,7 @@ export const TheFirstNoteOnThePlex: Story = {
 
 /** Create note in the empty notes asks for the title in the search; the note made is listed. */
 export const TheFirstNoteInTheNotes: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await openView(canvasElement, 'Notes')

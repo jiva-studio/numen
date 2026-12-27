@@ -4,7 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { SYNC_FAILURE, getButton } from '@/testing/home'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
-const meta: Meta = { title: 'Phone/Home screen/Problems', ...PHONE_STORY }
+const meta: Meta = { title: 'Screens/Phone/Vaults/Problems', ...PHONE_STORY }
 
 export default meta
 type Story = StoryObj
@@ -39,6 +39,7 @@ export const TheVaultsWithEndedSubscription: Story = {
 
 /** A tap on the row of the ended subscription opens the Subscription page, which says the same. */
 export const OpensTheEndedSubscription: Story = {
+  tags: ['behavior'],
   parameters: { trouble: { health: [], subscription: 'readOnly' } },
   play: async ({ canvasElement }) => {
     const sheet = await openProblems(canvasElement, [/^Subscription ended/])

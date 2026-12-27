@@ -9,7 +9,7 @@ import { createPlaySubscription } from './playSubscription'
 import { MIXED_OFFERS } from './playStore'
 import { getCanvas, SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
 
-const meta: Meta<SettingsKnobs> = { title: 'Phone/Settings/Subscription purchase', ...SETTINGS_STORY }
+const meta: Meta<SettingsKnobs> = { title: 'Screens/Phone/Subscription/Purchase', ...SETTINGS_STORY }
 export default meta
 type Story = StoryObj<SettingsKnobs>
 
@@ -52,6 +52,7 @@ export const PurchaseThanks: Story = {
 
 /** The Google account pays for nothing: a sheet says so after a tap on the row that restores a purchase. */
 export const RestoreNotFound: Story = {
+  tags: ['behavior'],
   args: { setup: { subscription }, start: ['subscription'] },
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)

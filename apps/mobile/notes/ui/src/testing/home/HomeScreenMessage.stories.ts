@@ -7,7 +7,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { getButton, openView } from '@/testing/home'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
-const meta: Meta = { title: 'Phone/Home screen/Message', ...PHONE_STORY }
+const meta: Meta = { title: 'Screens/Phone/Chats/Message', ...PHONE_STORY }
 
 export default meta
 type Story = StoryObj
@@ -63,6 +63,7 @@ export const ALongMessageInAChat: Story = {
 
 /** A chat read to its end keeps the end above the message field while the message grows to its full height. */
 export const TheEndOfAChatAboveALongMessage: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await openView(canvasElement, 'Chats')

@@ -27,7 +27,8 @@ const JOURNAL: readonly StoryVault[] = [
 ]
 
 const meta: Meta = {
-  title: 'Phone/Swipe between the views',
+  title: 'Screens/Phone/Home/Swipe between the views',
+  tags: ['behavior'],
   ...PHONE_STORY,
   parameters: { onPhone: JOURNAL },
   beforeEach: () => reportTouchPoints(),

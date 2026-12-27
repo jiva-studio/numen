@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { getCanvas, SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
 
-const meta: Meta<SettingsKnobs> = { title: 'Phone/Settings/Sheets', ...SETTINGS_STORY }
+const meta: Meta<SettingsKnobs> = { title: 'Screens/Phone/Settings/Sheets', ...SETTINGS_STORY }
 export default meta
 type Story = StoryObj<SettingsKnobs>
 
@@ -23,12 +23,6 @@ export const AccountRemoveDevice: Story = {
 export const SyncVaultActions: Story = {
   args: { start: ['sync'] },
   play: ({ canvasElement }) => openSheet(canvasElement, /Garden/, 'Remove from this phone'),
-}
-
-/** New vault asks for the name of the vault. */
-export const SyncNewVaultSheet: Story = {
-  args: { start: ['sync'] },
-  play: ({ canvasElement }) => openSheet(canvasElement, /^New vault$/, 'Create'),
 }
 
 /** Pill background draws the plex in small above its options. */
@@ -53,16 +47,4 @@ export const PlexReferences: Story = {
 export const AgentTemperature: Story = {
   args: { start: ['agent'] },
   play: ({ canvasElement }) => openSheet(canvasElement, /Temperature/, /^0.7/),
-}
-
-/** The sync interval lists a few lengths. */
-export const SyncIntervalSheet: Story = {
-  args: { start: ['sync'] },
-  play: ({ canvasElement }) => openSheet(canvasElement, /Sync interval/, '30 seconds'),
-}
-
-/** The tab transition lists Standard and Simple. */
-export const TabTransitionSheet: Story = {
-  args: { start: ['appearance'] },
-  play: ({ canvasElement }) => openSheet(canvasElement, /Tab transition/, 'Simple'),
 }

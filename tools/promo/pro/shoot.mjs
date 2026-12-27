@@ -54,7 +54,7 @@ const save = async (page, name, clip) => {
 const getName = (part, index) => `${part}-${String(index).padStart(2, '0')}`
 
 const recordWindow = async (browser) => {
-  const page = await openStory(browser, WINDOW, 'agent-tab--ready-for-a-question')
+  const page = await openStory(browser, WINDOW, 'screenshots-desktop-video-agent--ready-for-a-question')
   const field = page.getByPlaceholder('Ask about the vault')
   await field.waitFor({ timeout: PATIENCE })
   await page.waitForTimeout(SETTLING)
@@ -88,7 +88,7 @@ const recordWindow = async (browser) => {
 
 /** One picture for each word. The words are heard slower than in the story, so that a picture has time for each. */
 const recordSpeech = async (browser) => {
-  const page = await openStory(browser, PHONE, 'phone-home-screen-agent--speaking', () => {
+  const page = await openStory(browser, PHONE, 'screenshots-phone-video-agent--speaking', () => {
     const start = globalThis.setInterval
     globalThis.setInterval = (call, delay, ...rest) => start(call, delay === 380 ? 1100 : delay, ...rest)
   })
@@ -106,7 +106,7 @@ const recordSpeech = async (browser) => {
 }
 
 const recordVault = async (browser) => {
-  const page = await openStory(browser, PHONE, 'phone-home-screen-agent--the-vault')
+  const page = await openStory(browser, PHONE, 'screenshots-phone-video-agent--the-vault')
   await expect(page.getByLabel('Entropy, focus')).toBeVisible({ timeout: PATIENCE })
   await page.waitForTimeout(SETTLING)
   await page.evaluate(() => document.activeElement?.blur())
@@ -148,7 +148,7 @@ const holdTime = () => {
 
 /** The message ready to send, then sent: the new note comes into the plex and the answer comes up. */
 const recordAnswer = async (browser) => {
-  const page = await openStory(browser, PHONE, 'phone-home-screen-agent--ready-to-send', holdTime)
+  const page = await openStory(browser, PHONE, 'screenshots-phone-video-agent--ready-to-send', holdTime)
   await expect(page.getByRole('textbox', { name: 'Message to Numen' })).toHaveValue(REQUEST, {
     timeout: PATIENCE,
   })

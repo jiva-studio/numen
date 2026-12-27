@@ -40,7 +40,7 @@ try {
     await page.screenshot({ path: file })
     pictures.push(`file '${file}'\nduration ${seconds}`)
   }
-  await page.goto(`${process.env.PLUGINS}/iframe.html?id=recording-tab--transcribed&viewMode=story`)
+  await page.goto(`${process.env.PLUGINS}/iframe.html?id=screenshots-desktop-video-recording--transcribed&viewMode=story`)
   const button = page.getByRole('button', { name: 'Transcribe' })
   await button.waitFor({ timeout: 25_000 })
   await page.waitForTimeout(1_500)
