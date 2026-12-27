@@ -31,11 +31,15 @@ func (u CloseWindow) Execute(ctx context.Context) error {
 	u.door.Close()
 	u.session.stopVault()
 
-	bound, stop := context.WithTimeout(context.WithoutCancel(ctx), ShutdownBound)
-	defer stop()
 	var failures []error
 	for _, closer := range u.closers {
-		failures = append(failures, closer(bound))
+		failures = append(failures, closeResource(context.WithoutCancel(ctx), closer))
 	}
 	return errors.Join(failures...)
+}
+
+func closeResource(ctx context.Context, closer CloseFunc) error {
+	bound, stop := context.WithTimeout(ctx, ShutdownBound)
+	defer stop()
+	return closer(bound)
 }
