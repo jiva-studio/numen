@@ -287,7 +287,6 @@ export class ComputerDriver {
     this.getScenario(computer).getWorld().writeNote(this.resolveVault(computer, vault), getNotePath(title), text)
   }
 
-  /** The files in the window of the computer; a vault the computer does not have is an error. */
   private getReceivedFiles(computer: ComputerName, vault: string | undefined): ReceivedFilesDriver {
     this.resolveVault(computer, vault)
     return new ReceivedFilesDriver(this.getScenario(computer))
