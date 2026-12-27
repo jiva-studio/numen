@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import boundaries from "eslint-plugin-boundaries";
@@ -91,7 +92,7 @@ describe("the layer hierarchy of a window, planted in files", () => {
   };
 
   it("refuses an upward import, a sibling slice and a deep import, and passes the allowed ones", async () => {
-    const dir = fs.mkdtempSync(path.join(import.meta.dirname, ".fsd-self-test-"));
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lint-layers-fsd-")));
     try {
       for (const [name, text] of Object.entries(files)) {
         fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
