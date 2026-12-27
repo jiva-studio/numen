@@ -2,6 +2,7 @@ package pluginhealth_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -109,7 +110,7 @@ func TestAnItemPastTheLimitsIsRefused(t *testing.T) {
 	}
 }
 
-func TestANinthKeyIsRefusedAndAReplacementOfAnEighthIsTaken(t *testing.T) {
+func TestReportHealth_LimitsAPluginToEightItems(t *testing.T) {
 	report, items := newReport()
 	keys := []string{"tiles", "names", "routes", "heights", "rivers", "roads", "borders", "labels"}
 	for _, key := range keys {
@@ -130,6 +131,19 @@ func TestANinthKeyIsRefusedAndAReplacementOfAnEighthIsTaken(t *testing.T) {
 	}
 	if count := len(items.ListItems()); count != 10 {
 		t.Errorf("%d items, want the 8 of the plugin, the item of the core and the item of the other plugin", count)
+	}
+
+	if err := report.Execute(atlasID, plugin.HealthItem{Key: "lakes", Severity: plugin.HealthError, Text: "The lakes are missing"}); err != nil {
+		t.Fatalf("an error past the limit = %v, want it in the place of the oldest warning", err)
+	}
+	var listed []string
+	for _, item := range items.ListItems() {
+		if item.PluginID == atlasID && item.Key != plugin.HealthKeyConfigure {
+			listed = append(listed, item.Key)
+		}
+	}
+	if want := []string{"names", "routes", "heights", "rivers", "roads", "borders", "labels", "lakes"}; !slices.Equal(listed, want) {
+		t.Errorf("keys = %v, want %v", listed, want)
 	}
 }
 
@@ -212,45 +226,6 @@ func TestAPluginReportsADetailOfFiveHundredCharactersAndNoMore(t *testing.T) {
 
 	if list := items.ListItems(); len(list) != 1 || len([]rune(list[0].Detail)) != 500 {
 		t.Fatalf("items = %+v, want the item with the 500-character detail", list)
-	}
-}
-
-func TestAnErrorPastTheLimitReplacesTheOldestWarningAndIsRefusedWhenEveryItemIsAnError(t *testing.T) {
-	report, items := newReport()
-	keys := []string{"tiles", "names", "routes", "heights", "rivers", "roads", "borders", "labels"}
-	for index, key := range keys {
-		severity := plugin.HealthError
-		if index == 2 || index == 5 {
-			severity = plugin.HealthWarning
-		}
-		if err := report.Execute(atlasID, plugin.HealthItem{Key: key, Severity: severity, Text: "The " + key + " are old"}); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	if err := report.Execute(atlasID, plugin.HealthItem{Key: "lakes", Severity: plugin.HealthError, Text: "The lakes are missing"}); err != nil {
-		t.Fatalf("an error past the limit = %v, want it taken", err)
-	}
-	list := items.ListItems()
-	listed := make([]string, 0, len(list))
-	for _, item := range list {
-		listed = append(listed, item.Key)
-	}
-	if want := "tiles names heights rivers roads borders labels lakes"; strings.Join(listed, " ") != want {
-		t.Fatalf("keys = %v, want %q: the oldest warning gives its place", listed, want)
-	}
-
-	if err := report.Execute(atlasID, plugin.HealthItem{Key: "lakes", Severity: plugin.HealthError, Text: "The lakes are gone"}); err != nil {
-		t.Fatalf("a replacement = %v", err)
-	}
-	if err := report.Execute(atlasID, plugin.HealthItem{Key: "coasts", Severity: plugin.HealthError, Text: "The coasts are missing"}); err != nil {
-		t.Fatalf("a second error past the limit = %v, want it in the place of the last warning", err)
-	}
-	if err := report.Execute(atlasID, plugin.HealthItem{Key: "islands", Severity: plugin.HealthError, Text: "The islands are missing"}); !errors.Is(err, plugin.ErrInvalidHealth) {
-		t.Fatalf("an error past eight errors = %v, want %v", err, plugin.ErrInvalidHealth)
-	}
-	if err := report.Execute(atlasID, plugin.HealthItem{Key: "bays", Severity: plugin.HealthWarning, Text: "The bays are old"}); !errors.Is(err, plugin.ErrInvalidHealth) {
-		t.Fatalf("a warning past the limit = %v, want %v", err, plugin.ErrInvalidHealth)
 	}
 }
 

@@ -8,6 +8,7 @@ import {
   lineNumbers,
 } from '@codemirror/view'
 import type { EditorSettings } from '@numen/plugin-sdk'
+import { getMonotonicNow } from '@numen/ui'
 import type { TextDocument } from './useTextFile'
 
 /** A plain text editor over one element, and the document a text file reads and writes through it. */
@@ -17,6 +18,9 @@ export interface TextView {
   applySettings(settings: EditorSettings): void
   destroy(): void
 }
+
+/** The keyboard writes its last characters shortly after it reports the end of a composition. */
+const COMPOSITION_TAIL_MS = 50
 
 const DEFAULT_SETTINGS: EditorSettings = { lineNumbers: false, softWrap: true }
 
@@ -40,6 +44,7 @@ export function createTextView(
   const numbers = new Compartment()
   const wrap = new Compartment()
   const initial = settings ?? DEFAULT_SETTINGS
+  let composedAt = Number.NEGATIVE_INFINITY
   const view = new EditorView({
     parent,
     state: EditorState.create({
@@ -53,6 +58,11 @@ export function createTextView(
         wrap.of(getWrap(initial)),
         theme,
         EditorView.contentAttributes.of({ 'aria-label': 'Text' }),
+        EditorView.domEventHandlers({
+          compositionend: () => {
+            composedAt = getMonotonicNow()
+          },
+        }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) onEdit()
         }),
@@ -64,6 +74,8 @@ export function createTextView(
     document: {
       getLines: () => view.state.doc.toJSON(),
       getText: () => view.state.doc.toString(),
+      isComposing: () =>
+        view.compositionStarted || getMonotonicNow() - composedAt < COMPOSITION_TAIL_MS,
       replace: (next) =>
         view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } }),
     },

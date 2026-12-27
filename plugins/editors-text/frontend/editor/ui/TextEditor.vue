@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * A text file in a tab: its text in a plain editor, saved as it is typed, and a bar that says why
+ * A text file in a tab: its text in a plain editor, saved after a pause in typing, and a bar that says why
  * saving paused or failed.
  */
 import { computed, useTemplateRef } from 'vue'
@@ -21,22 +21,13 @@ const failureText = computed(() => (file.failure.value ? FAILURE_WORDS[file.fail
 function onKeep() {
   file.keepMine().catch(() => undefined)
 }
-
-function onTake() {
-  file.takeFile().catch(() => undefined)
-}
 </script>
 
 <template>
   <div class="text-editor">
-    <div v-if="file.conflict.value" class="caution" role="alert">
-      <span class="caution__text">{{ WORDS[file.conflict.value] }}</span>
-      <Button size="small" @click="onKeep">
-        {{ file.conflict.value === 'gone' ? WORDS.makeAgain : WORDS.keep }}
-      </Button>
-      <Button v-if="file.conflict.value === 'stale'" variant="outline" size="small" @click="onTake">
-        {{ WORDS.take }}
-      </Button>
+    <div v-if="file.isGone.value" class="caution" role="alert">
+      <span class="caution__text">{{ WORDS.gone }}</span>
+      <Button size="small" @click="onKeep">{{ WORDS.makeAgain }}</Button>
     </div>
     <div v-else-if="failureText" class="caution" role="alert">
       <span class="caution__text">{{ failureText }}</span>

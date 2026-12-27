@@ -258,8 +258,8 @@ export interface FileText {
   readonly at: string
 }
 
-// FileFailure is why a file was not read or written: a vault error, or 'changed' where the file is not the
-// one of the baseline, so nothing was written.
+// FileFailure is why a file was not read or written: a vault error, or 'changed' where the file changed at every
+// attempt, so nothing was written.
 export type FileFailure = ErrorCode | 'changed'
 
 // VaultFiles is what a plugin lists of the folders of the vault, and makes and moves in them.
@@ -271,8 +271,10 @@ export interface VaultFiles {
   createNote(folder: string): Promise<string>
   // The whole file as UTF-8 text, as it is on disk, with its fingerprint. A note is read with its frontmatter.
   readText(path: string): Promise<Result<FileText, FileFailure>>
-  // Replaces the whole file with the text if it is still the file of the baseline, the `at` of a read or of the
-  // last write; null writes over whatever is there, or makes the file. The value is the `at` of the file written.
+  // Replaces the whole file with the text. The baseline is the `at` of a read or of the last write. A version of the
+  // file that is not the baseline, or any version with null, is put beside the file in a conflict copy, unless it has
+  // the same text. A file gone since the baseline fails with 'notFound'; null makes the file. The value is the `at` of
+  // the file written.
   writeText(
     path: string,
     text: string,

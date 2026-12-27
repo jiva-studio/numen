@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from 'playwright/test'
 
 const TASK_TRIGGER = '.tasks-status__trigger'
 const TASK_LIST = '.task-popover'
+const CLOSE_BUTTON = '.task-popover__close-btn'
 const TASK = '.task-item'
 const FAILED_TASK = '.task-item--failed'
 
@@ -17,6 +18,14 @@ export class TaskList {
       await expect(list).toBeVisible()
     }
     return list
+  }
+
+  /** Closes the list if it is open: it covers the tabs under it. */
+  async close(): Promise<void> {
+    const list = this.page.locator(TASK_LIST)
+    if (!(await list.isVisible())) return
+    await list.locator(CLOSE_BUTTON).click()
+    await expect(list).toBeHidden()
   }
 
   /** Whether the person can open the list: an open dialog makes the title bar inert. */

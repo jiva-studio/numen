@@ -379,7 +379,7 @@ export const LitFarDown: Story = {
   play: async ({ args }) => {
     await waitFor(() => expect(args.onLight).toHaveBeenCalledWith('note-0'))
 
-    for (let step = 0; step < 59; step += 1) await userEvent.keyboard('{ArrowDown}')
+    await userEvent.keyboard('{ArrowDown}'.repeat(59))
 
     await waitFor(() => expect(args.onLight).toHaveBeenLastCalledWith('note-59'))
     await expect(args.onLight).toHaveBeenCalledTimes(60)
@@ -691,7 +691,7 @@ export const FarTooMany: Story = {
   play: async () => {
     await waitFor(() => expect(activeItem()).not.toBeNull())
 
-    for (let step = 0; step < 59; step += 1) await userEvent.keyboard('{ArrowDown}')
+    await userEvent.keyboard('{ArrowDown}'.repeat(59))
 
     const last = options().at(-1)!
     await expect(last.getAttribute('aria-selected')).toBe('true')

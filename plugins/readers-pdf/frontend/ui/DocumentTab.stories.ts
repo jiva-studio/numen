@@ -11,6 +11,7 @@ import { shallowRef } from 'vue'
 import type { ReaderTabState, Selector } from '@numen/plugin-sdk'
 import DocumentTab from './DocumentTab.vue'
 import { decorateFrame } from '../fixtures/frame'
+import { renderPage } from '../fixtures/page'
 import type { Documents, TextRange } from '../types'
 
 const meta = {
@@ -38,15 +39,6 @@ const RANGES: readonly TextRange[] = [
   { start: 18_204, end: 18_390 },
   { start: 2_310, end: 2_355 },
 ]
-
-const renderPage = (page: number, width: number): string => {
-  const tall = Math.round((width * 792) / 612)
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${tall}">
-    <rect width="100%" height="100%" fill="#ffffff"/>
-    <text x="50%" y="52%" text-anchor="middle" font-family="serif" font-size="${Math.round(width / 5)}" fill="#1d1f22">${page + 1}</text>
-  </svg>`
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-}
 
 const DOCUMENTS: Documents = {
   getDocumentLayout: async () => ({

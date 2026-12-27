@@ -19,16 +19,18 @@ func busyWindow(r *registry, index, windows, rounds int) {
 	mine := func(n int) string { return "tab:" + strconv.Itoa(index) + ":" + strconv.Itoa(n) }
 	for round := range rounds {
 		watch := r.Watch(id)
-		r.WriteTabs(Window{ID: id, IsMain: index == 0, TabCount: 3}, []tablink.Tab{
-			{ID: mine(0), Kind: "files"}, {ID: mine(1), Kind: "plex"}, {ID: mine(2), Kind: "files"},
+		r.WriteTabs(Window{ID: id, IsMain: index == 0, TabCount: 4}, []tablink.Tab{
+			{ID: mine(0), Kind: "files"}, {ID: mine(1), Kind: "plex"}, {ID: mine(2), Kind: "files"}, {ID: "tab:shared", Kind: "plex"},
 		})
 		r.Link(mine(0), mine(1))
 		r.Link(mine(1), mine(2))
+		r.Link(mine(0), "tab:shared")
 		r.SyncPath(mine(0), "notes/"+strconv.Itoa(round)+".md", "Note")
 		r.Highlight(next, round%2 == 0)
 		_ = r.GetSnapshot()
 
 		moved := r.Move(id, next, tablink.SavedTab{ID: mine(2), Kind: "files"})
+		r.Accept(next, mine(2), getMoveID(r, mine(2)))
 		saved := tablink.SavedTab{ID: mine(1), Kind: "plex"}
 		detached := r.Detach(saved)
 		if _, moveID, ok := r.ReadDetached(id, saved.ID); ok {

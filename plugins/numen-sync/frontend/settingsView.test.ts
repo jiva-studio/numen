@@ -3,7 +3,7 @@ import { createMockHostServices, createMockPluginContext } from '@numen/plugin-s
 import { activate } from './index'
 
 describe('the settings views of the sync plugin', () => {
-  it('registers the vaults, shares and subscription views the manifest declares', () => {
+  it('registers the vaults and shares views the manifest declares', () => {
     vi.stubGlobal('fetch', () =>
       Promise.resolve(
         Response.json({

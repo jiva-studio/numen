@@ -108,6 +108,14 @@ export function selectChecks(registry, options, changed) {
   });
 }
 
+/** The packages of structure/go that hold no check: their own tests run with every selection of Go checks. */
+export const SHARED_GO_PACKAGES = ["load"];
+
+/** The folders of structure/go whose own tests a run of these Go checks starts. */
+export function listGoTestFolders(entries) {
+  return [...entries.map((e) => e.target), ...SHARED_GO_PACKAGES];
+}
+
 /** The `-run` pattern of the shared workspace test that selects the rules of these check folders. */
 export function getWorkspaceRunPattern(targets) {
   return `^TestWorkspaceRules$/^(${targets.join("|")})$`;
@@ -173,24 +181,30 @@ function readPackageResults(text) {
 }
 
 /**
- * Runs the packages of the Go checks, and the rules of the checks that read the workspace as subtests of
+ * Runs the packages of the Go checks with the packages they share, and the rules of the checks that read the workspace as subtests of
  * structure/go/workspace on one load of it, side by side.
  */
 async function runGo(entries) {
   const targets = entries.filter((e) => e.workspace).map((e) => e.target);
   const [run, shared] = await Promise.all([
-    runGoCommand(["test", "-p", "3", "-count=1", ...entries.map((e) => `./${e.target}`)]),
+    runGoCommand(["test", "-p", "3", "-count=1", ...listGoTestFolders(entries).map((folder) => `./${folder}`)]),
     targets.length > 0 ? runGoCommand(["test", "-count=1", "-timeout", "30m", "-json", "-run", getWorkspaceRunPattern(targets), "./workspace"]) : null,
   ]);
   const results = readPackageResults(run.text);
   const rules = shared ? readWorkspaceResults(shared.text, targets, shared.code) : new Map();
-  return entries.map((e) => {
-    const own = results.get(e.target) ?? { ok: run.code === 0, ms: run.ms, output: run.code === 0 ? "" : run.text };
+  const getOwnResult = (folder) => results.get(folder) ?? { ok: run.code === 0, ms: run.ms, output: run.code === 0 ? "" : run.text };
+  const checks = entries.map((e) => {
+    const own = getOwnResult(e.target);
     const rule = rules.get(e.target);
     const ok = own.ok && (rule?.ok ?? true);
     const ms = (own.ms ?? run.ms) + (rule ? (rule.ms ?? shared.ms) : 0);
     return { name: e.name, status: ok ? "pass" : "fail", ms, output: [own.output, rule?.output].filter(Boolean).join("\n") };
   });
+  const packages = SHARED_GO_PACKAGES.map((folder) => {
+    const own = getOwnResult(folder);
+    return { name: `go/${folder} (tests)`, status: own.ok ? "pass" : "fail", ms: own.ms ?? run.ms, output: own.output };
+  });
+  return [...checks, ...packages];
 }
 
 async function runVerifiers(entry, options) {

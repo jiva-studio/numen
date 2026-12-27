@@ -18,6 +18,8 @@ export type NoteErrorCode =
   | 'unreachable'
   /** The vault is managed by another plugin and is not written here. */
   | 'readOnly'
+  /** The note changed at every attempt to write it, or no conflict copy could be named. */
+  | 'changed'
 
 /**
  * The errors a keystroke is worth trying again after.
@@ -26,6 +28,7 @@ export const RETRYABLE_ERRORS: readonly NoteErrorCode[] = [
   'tooLarge',
   'bodyUnwritable',
   'unreachable',
+  'changed',
 ]
 
 /** A note that moved to a new path. */
@@ -40,25 +43,29 @@ export interface NoteBaseline {
   readonly stat: string
 }
 
-/** What a tab holds. */
+/**
+ * What a tab holds. A text sent to the core with no answer is unanswered until it is known whether
+ * the core wrote it.
+ */
 export interface Tab {
   readonly path: string
   readonly savedText: string | null
   readonly revision: string | null
   readonly editorText: string
   readonly pendingWrite: string | null
+  readonly unansweredText: string | null
   readonly hasPendingWrite: boolean
   readonly isDeleted: boolean
-  readonly isStale: boolean
   readonly since: number | null
   readonly reading: number
   readonly error: NoteErrorCode | null
 }
 
-export type State = 'loading' | 'stuck' | 'gone' | 'stale' | 'saving' | 'unsaved' | 'clean'
+export type State = 'loading' | 'stuck' | 'gone' | 'saving' | 'unsaved' | 'clean'
 
-/** Dirty is what is shown differing from what was written. */
-export const isDirty = (tab: Tab): boolean => tab.editorText !== tab.savedText
+/** Dirty is what is shown differing from what is known to be written. */
+export const isDirty = (tab: Tab): boolean =>
+  tab.unansweredText !== null || tab.editorText !== tab.savedText
 
 /**
  * The predicates are read in order, so a tab is in exactly one state.
@@ -67,7 +74,6 @@ export const getState = (tab: Tab): State => {
   if (tab.error) return 'stuck'
   if (tab.savedText === null) return 'loading'
   if (tab.isDeleted) return 'gone'
-  if (tab.isStale) return 'stale'
   if (tab.pendingWrite !== null) return 'saving'
   if (isDirty(tab)) return 'unsaved'
   return 'clean'
@@ -79,10 +85,14 @@ export type ReadResult =
   | { readonly kind: 'missing' }
   | { readonly kind: 'error'; readonly error: NoteErrorCode }
 
-/** What a write answers. */
+/**
+ * What a write answers. Missing is a note that is gone from the path written; unanswered is a write
+ * that was sent and got no answer.
+ */
 export type WriteResult =
   | { readonly kind: 'ok'; readonly at: string }
-  | { readonly kind: 'changed' }
+  | { readonly kind: 'missing'; readonly path: string }
+  | { readonly kind: 'unanswered' }
   | { readonly kind: 'error'; readonly error: NoteErrorCode }
 
 /** An event that a tab handles. */
@@ -90,6 +100,7 @@ export type Event =
   | { readonly kind: 'read'; readonly generation: number; readonly answer: ReadResult }
   | { readonly kind: 'edited'; readonly body: string; readonly at: number }
   | { readonly kind: 'timerFired' }
+  | { readonly kind: 'checked'; readonly written: NoteBaseline | null }
   | { readonly kind: 'written'; readonly answer: WriteResult }
   | {
       readonly kind: 'changed'
@@ -110,6 +121,7 @@ export type Effect =
       readonly path: string
       readonly body: string
       readonly baseline: NoteBaseline | null
+      readonly unansweredText: string | null
     }
   | { readonly kind: 'startTimer'; readonly after: number }
   | { readonly kind: 'cancelTimer' }
@@ -123,17 +135,9 @@ export interface Transition {
   readonly effects: readonly Effect[]
 }
 
-/** The two limits a write waits on, in milliseconds. */
-export interface WriteLimits {
-  readonly quiet: number
-  readonly bound: number
-}
-
-export const DEFAULT_WRITE_LIMITS: WriteLimits = { quiet: 800, bound: 5000 }
-
 /**
  * A tab as it opens: nothing read yet, and the first read issued. A tab opened again under the same id
- * starts past its previous generation, so a read still in flight for the previous note is stale.
+ * starts past its previous generation, so a read still in flight for the previous note is dropped.
  */
 export const openTab = (path: string, reading = 1): Transition => ({
   tab: {
@@ -142,9 +146,9 @@ export const openTab = (path: string, reading = 1): Transition => ({
     revision: null,
     editorText: '',
     pendingWrite: null,
+    unansweredText: null,
     hasPendingWrite: false,
     isDeleted: false,
-    isStale: false,
     since: null,
     reading,
     error: null,

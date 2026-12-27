@@ -19,21 +19,6 @@ func TestFlushingTwiceAnswersTrueTheSecondTime(t *testing.T) {
 	}
 }
 
-func TestFlushPendingReturnsFalseWhileAPageAsks(t *testing.T) {
-	w := newTestWindow(t, nil)
-	w.open(t, garden())
-	w.pages.isAsking = true
-
-	if w.useCases.Closing.Flush.Execute(t.Context()) {
-		t.Fatal("the flush ended with a page awaiting an answer")
-	}
-	w.pages.isAsking = false
-
-	if !w.useCases.Closing.Flush.Execute(t.Context()) {
-		t.Error("the flush after the answer did not end")
-	}
-}
-
 type closing struct {
 	log  *eventLog
 	name string

@@ -3,14 +3,12 @@ package changes_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 )
 
 // follower records what Follow hands it.
@@ -96,11 +94,11 @@ func TestAFailedApplyIsHandedTheSameChangesAgain(t *testing.T) {
 	}
 }
 
-func TestReadAllPassesEveryPageAndReturnsTheLastCursor(t *testing.T) {
+func TestReadAllPassesEveryPageAndReturnsTheEndOfTheFeedBeforeTheFirst(t *testing.T) {
 	feed := &fakeChangeFeed{pages: []host.FileChangePage{
 		{IsReset: true, Next: getCursor(7)},
 		{Changes: []host.FileChange{{Path: "a.md"}, {Path: "b.md"}}, HasMore: true, Next: getCursor(2)},
-		{Changes: []host.FileChange{{Path: "c.md"}}, Next: getCursor(7)},
+		{Changes: []host.FileChange{{Path: "c.md"}}, Next: getCursor(9)},
 	}}
 	f := &follower{}
 
@@ -119,76 +117,6 @@ func TestReadAllPassesEveryPageAndReturnsTheLastCursor(t *testing.T) {
 		if !slices.Equal(events, []string{host.EventFileAdded}) {
 			t.Errorf("read the events %v, want the added files alone", events)
 		}
-	}
-}
-
-func writeNotes(v *hosttest.Vault, count int) {
-	for i := range count {
-		v.WriteFile(fmt.Sprintf("%04d.md", i), "milk\n")
-	}
-}
-
-func readAllChanging(t *testing.T, v *hosttest.Vault, change func()) host.FileChangeCursor {
-	t.Helper()
-	pages := 0
-	cursor, err := changes.ReadAll(t.Context(), v, func(context.Context, []host.FileChange) error {
-		if pages++; pages == 1 {
-			change()
-		}
-		return nil
-	})
-	if err != nil || pages < 2 {
-		t.Fatalf("read %d pages (%v), want at least two", pages, err)
-	}
-	return cursor
-}
-
-func TestTheCursorOfReadAllIsBeforeTheChangesMadeBetweenTwoPages(t *testing.T) {
-	v := hosttest.New("garden")
-	writeNotes(v, 1100)
-
-	cursor := readAllChanging(t, v, func() {
-		if _, err := v.MoveFile(t.Context(), "0000.md", "Shopping list.md", nil); err != nil {
-			t.Error(err)
-		}
-		v.Remove("0001.md")
-		v.WriteFile("0002.md", "bread\n")
-	})
-
-	events := []string{host.EventFileAdded, host.EventFileChanged, host.EventFileMoved, host.EventFileRemoved}
-	page, err := v.ListFileChanges(t.Context(), host.FileChangeQuery{Since: cursor, Events: events})
-	if err != nil || page.IsReset {
-		t.Fatalf("read after the cursor: reset %v (%v)", page.IsReset, err)
-	}
-	got := make([]string, 0, len(page.Changes))
-	for _, one := range page.Changes {
-		got = append(got, one.Event+" "+one.Path)
-	}
-	want := []string{host.EventFileMoved + " Shopping list.md", host.EventFileRemoved + " 0001.md", host.EventFileChanged + " 0002.md"}
-	if !slices.Equal(got, want) {
-		t.Errorf("after the cursor come %q, want %q", got, want)
-	}
-}
-
-func TestReadAllAfterRemovalsWereDroppedReturnsACursorThatDoesNotReset(t *testing.T) {
-	v := hosttest.New("garden")
-	writeNotes(v, 1100)
-	isReset := func(cursor host.FileChangeCursor) bool {
-		page, err := v.ListFileChanges(t.Context(), host.FileChangeQuery{Since: cursor, Events: []string{host.EventFileRemoved}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return page.IsReset
-	}
-
-	during := readAllChanging(t, v, func() {
-		v.Remove("0001.md")
-		v.TrimRemovals()
-	})
-	after := readAllChanging(t, v, func() {})
-
-	if isDuring, isAfter := isReset(during), isReset(after); !isDuring || isAfter {
-		t.Errorf("the cursor of the read with the dropped removal resets: %v, that of the next read: %v, want only the first", isDuring, isAfter)
 	}
 }
 

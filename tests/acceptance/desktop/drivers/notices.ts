@@ -1,28 +1,19 @@
 /** What a computer or a reader tells the person: the warnings of Numen Sync and the words the window shows. */
-import { expect } from 'playwright/test'
+import { expect, type Locator } from 'playwright/test'
 import type { ComputerName } from '../support/syncArguments.js'
+import { ApplicationDriver } from './application.js'
+import { SettingsPage } from './components/SettingsPage.js'
 import { TaskList } from './components/TaskList.js'
 import type { ComputerDriver } from './computer.js'
 import type { SharedReaderDriver } from './shared-reader.js'
 import type { SharingDriver } from './sharing.js'
-import type { Scenario } from './scenario.js'
-import { SYNC_PLUGIN } from './sync.js'
-import type { JsonObject } from '../../../e2e/desktop/tests/support/json.js'
+import { SettingsDriver } from './settings.js'
 
 /** A notice shows within a few passes of the plugin on both computers. */
 const TOLD_LIMIT_MS = 20_000
+const SYNC_PLUGIN_NAME = 'Numen Sync'
 
 const escapePattern = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-const WATCH_HEALTH = 'PluginHealthService/WatchHealth'
-
-const getSyncWarnings = (head: JsonObject): string[] => {
-  const items = (head['items'] ?? []) as { pluginId?: string; text?: string }[]
-  return items.flatMap((one) => (one.pluginId === SYNC_PLUGIN && one.text !== undefined ? [one.text] : []))
-}
-
-export const readSyncWarnings = async (scenario: Scenario): Promise<string[]> =>
-  getSyncWarnings(await scenario.getServer().readStreamHead(WATCH_HEALTH, {}))
 
 export class NoticeDriver {
   constructor(
@@ -31,30 +22,24 @@ export class NoticeDriver {
     private readonly readers: SharedReaderDriver,
   ) {}
 
-  async expectSyncWarning(computer: ComputerName, text: string): Promise<void> {
+  private async showSyncPage(computer: ComputerName): Promise<Locator> {
     const scenario = this.computers.getScenario(computer)
-    await expect
-      .poll(() => readSyncWarnings(scenario), { message: `Numen Sync reports "${text}" on the ${computer} computer`, timeout: TOLD_LIMIT_MS })
-      .toContain(text)
+    return new SettingsDriver(scenario, new ApplicationDriver(scenario)).showPage(SYNC_PLUGIN_NAME)
   }
 
+  /** Expects the page of Numen Sync in the settings to show the warning: the window shows a warning of a plugin there. */
+  async expectSyncWarning(computer: ComputerName, text: string): Promise<void> {
+    const panel = await this.showSyncPage(computer)
+    const settings = new SettingsPage(this.computers.getScenario(computer).page)
+    await expect(settings.getPluginNotice(panel, text)).toBeVisible({ timeout: TOLD_LIMIT_MS })
+  }
+
+  /** Expects the open page of Numen Sync to show the warning from the start of the action on; the next pass takes the warning away. */
   async expectSyncWarningDuring(computer: ComputerName, text: string, action: () => Promise<void>): Promise<void> {
-    const server = this.computers.getScenario(computer).getServer()
-    const stop = new AbortController()
-    const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(TOLD_LIMIT_MS)])
-    try {
-      await new Promise<void>((resolve, reject) => {
-        let running: Promise<void> | undefined
-        server.readStreamUntil(WATCH_HEALTH, {}, (message) => {
-          if (running !== undefined) return getSyncWarnings(message).includes(text)
-          running = action()
-          running.catch(reject)
-          return false
-        }, signal).then(() => running).then(resolve, reject)
-      })
-    } finally {
-      stop.abort()
-    }
+    const panel = await this.showSyncPage(computer)
+    const settings = new SettingsPage(this.computers.getScenario(computer).page)
+    await expect(settings.getPluginNotice(panel, text)).toHaveCount(0)
+    await Promise.all([settings.waitForPluginNotice(text, TOLD_LIMIT_MS), action()])
   }
 
   /** Expects the teller to see the words on the screen: any text the window shows, whatever its case, or a failed task of the task list. */

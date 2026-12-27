@@ -46,6 +46,7 @@ describe('useSubscriptionOffers', () => {
     expect(offers.changeOffers.value).toStrictEqual([])
 
     account.status.value = 'ready'
+    expect(offers.buyOffers.value).toStrictEqual([])
     expect(offers.changeOffers.value).toStrictEqual([
       {
         id: 'light',
@@ -77,6 +78,33 @@ describe('useSubscriptionOffers', () => {
 
     expect(offers.currentOffer.value?.id).toBe('light-yearly')
     expect(offers.saving.value).toBe('Save 20%')
+  })
+
+  it('knows no current plan when the server does not list the plan of the account', () => {
+    const offers = useOffersOf({ phase: 'active', actions: ['changePlan'], plan: 'gold' })
+
+    expect(offers.changeOffers.value).toHaveLength(2)
+    expect(offers.currentOffer.value).toBeUndefined()
+  })
+
+  it.each(['none', 'grace', 'readOnly', 'deleted'] as const)(
+    'offers to buy every plan and to change to none in the phase %s',
+    (phase) => {
+      const offers = useOffersOf({ phase })
+
+      expect(offers.buyOffers.value.map((offer) => offer.id)).toStrictEqual([
+        'light',
+        'light-yearly',
+      ])
+      expect(offers.changeOffers.value).toStrictEqual([])
+    },
+  )
+
+  it('offers nothing without an identity', () => {
+    const offers = useOffersOf({ hasIdentity: false, phase: '', actions: ['changePlan'] })
+
+    expect(offers.buyOffers.value).toStrictEqual([])
+    expect(offers.changeOffers.value).toStrictEqual([])
   })
 
   it('offers the portal only when ready with the server action', () => {

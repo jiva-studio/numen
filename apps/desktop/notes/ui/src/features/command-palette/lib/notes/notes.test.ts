@@ -72,13 +72,12 @@ describe('opening a file', () => {
     expect(writeMessage).toHaveBeenCalledWith(expect.any(String), 'error')
   })
 
-  it('resolves open tabs, paths, conflict state, flushes, and closes across stores', async () => {
+  it('resolves open tabs, paths, flushes, and closes across stores', async () => {
     const firstStore = {
       has: (id: string) => id === 'tab-a',
       getTabAt: (path: string) => (path === 'reef/A.md' ? 'tab-a' : null),
       getPath: () => 'reef/A.md',
       getTitle: () => 'A',
-      isAsking: () => false,
       flushPending: vi.fn().mockResolvedValue(undefined),
       close: vi.fn(),
     }
@@ -87,7 +86,6 @@ describe('opening a file', () => {
       getTabAt: (path: string) => (path === 'reef/B.md' ? 'tab-b' : null),
       getPath: () => 'reef/B.md',
       getTitle: () => 'B',
-      isAsking: () => true,
       flushPending: vi.fn().mockResolvedValue(undefined),
       close: vi.fn(),
     }
@@ -102,9 +100,6 @@ describe('opening a file', () => {
     expect(notes.getTabAt('reef/None.md')).toBeNull()
     expect(notes.getPath('tab-b')).toBe('reef/B.md')
     expect(notes.getPath('unheld')).toBe('unheld')
-    expect(notes.isAsking('tab-a')).toBe(false)
-    expect(notes.isAsking('tab-b')).toBe(true)
-    expect(notes.isAsking('unheld')).toBe(false)
 
     await notes.flushPending('tab-b')
     expect(secondStore.flushPending).toHaveBeenCalledExactlyOnceWith('tab-b')

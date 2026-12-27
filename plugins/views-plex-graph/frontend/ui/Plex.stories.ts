@@ -563,16 +563,18 @@ export const Overcrowded: Story = {
 
     const nodes = [...canvasElement.querySelectorAll('.plex__box')]
     await expect(nodes.length).toBeGreaterThan(1)
-    for (const [index, node] of nodes.entries()) {
-      for (const other of nodes.slice(index + 1)) {
-        const separate =
-          isBefore(node, other, 'horizontal') ||
-          isBefore(other, node, 'horizontal') ||
-          isBefore(node, other, 'vertical') ||
-          isBefore(other, node, 'vertical')
-        await expect(separate).toBe(true)
-      }
-    }
+    const isApart = (node: Element, other: Element): boolean =>
+      isBefore(node, other, 'horizontal') ||
+      isBefore(other, node, 'horizontal') ||
+      isBefore(node, other, 'vertical') ||
+      isBefore(other, node, 'vertical')
+    const overlaps = nodes.flatMap((node, index) =>
+      nodes
+        .slice(index + 1)
+        .filter((other) => !isApart(node, other))
+        .map((other) => `${node.textContent} over ${other.textContent}`),
+    )
+    await expect(overlaps).toEqual([])
   },
 }
 

@@ -11,6 +11,7 @@ describe('SyncBadge', () => {
     expect(badge.get('.sync-badge__dot').classes()).toContain('sync-badge__dot--syncing')
     expect(badge.find('svg').exists()).toBe(false)
     expect(badge.get('.sync-badge__label').text()).toBe(WORDS.syncingLabel)
+    expect(badge.attributes('role')).toBe('status')
     expect(badge.attributes('aria-label')).toBe(WORDS.syncingDetail)
   })
 
@@ -34,8 +35,9 @@ describe('SyncBadge', () => {
     expect(badge.attributes('aria-label')).toBe(WORDS.syncedDetail)
   })
 
-  it('names a stopped sync, a conflict and a paused deletion instead of Synced', () => {
+  it('names a wait for the server, a stopped sync, a conflict and a paused deletion instead of Synced', () => {
     const cases = [
+      ['waiting', WORDS.statusWaiting],
       ['notSyncing', WORDS.statusNotSyncing],
       ['conflict', WORDS.statusProblem],
       ['paused', WORDS.statusPaused],

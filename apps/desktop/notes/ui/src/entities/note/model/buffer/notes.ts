@@ -10,8 +10,7 @@ import {
   getState,
   isHoldingText,
   isUnsavedTab,
-  transitionTab,
-  DEFAULT_WRITE_LIMITS,
+  applyTabEvent,
   type Effect,
   type Event,
   type Tab,
@@ -64,10 +63,8 @@ function executeQueueEffect(context: NoteStoreContext, id: string, effect: Effec
       return true
     case 'write':
       queue
-        .write(id, { path: effect.path, body: effect.body, baseline: effect.baseline })
-        .catch(() =>
-          dispatch(id, { kind: 'written', answer: { kind: 'error', error: 'unreachable' } }),
-        )
+        .write(id, effect)
+        .catch(() => dispatch(id, { kind: 'written', answer: { kind: 'unanswered' } }))
       return true
     case 'startTimer':
       queue.startTimer(id, effect.after)
@@ -107,7 +104,7 @@ function executeEffect(context: NoteStoreContext, id: string, effect: Effect): v
 function applyTabTransition(
   context: NoteStoreContext,
   id: string,
-  next: ReturnType<typeof transitionTab>,
+  next: ReturnType<typeof applyTabEvent>,
 ): void {
   context.tabs.set(id, next.tab)
   for (const effect of next.effects) executeEffect(context, id, effect)
@@ -123,12 +120,8 @@ function createNoteStoreContext(
   api: NoteBufferApi,
   tabs: Map<string, Tab>,
   bodies: Map<string, string>,
-  how: {
-    readonly limits: Parameters<typeof transitionTab>[2]
-    readonly onReplaced: (path: string) => void
-  },
+  onReplaced: (path: string) => void,
 ) {
-  const { limits, onReplaced } = how
   const reportedIds = new Set<string>()
   const closeCallbacks = new Map<string, ((removed: boolean) => void)[]>()
 
@@ -154,7 +147,7 @@ function createNoteStoreContext(
   function dispatch(id: string, event: Event): void {
     const tab = tabs.get(id)
     if (!tab) return
-    applyTabTransition(context, id, transitionTab(tab, event, limits))
+    applyTabTransition(context, id, applyTabEvent(tab, event))
   }
 
   return { context, dispatch }
@@ -244,17 +237,13 @@ function createNoteEditing(
 }
 
 export function useOpenNotes(api: NoteBufferApi, how: OpenNotesOptions = {}) {
-  const limits = how.limits ?? DEFAULT_WRITE_LIMITS
   // Without a listener, a replaced body needs no notification.
   const onReplaced = how.onReplaced ?? (() => undefined)
   const now = how.now ?? getMonotonicNow
 
   const tabs = shallowReactive(new Map<string, Tab>())
   const bodies = shallowReactive(new Map<string, string>())
-  const { context, dispatch } = createNoteStoreContext(api, tabs, bodies, {
-    limits,
-    onReplaced,
-  })
+  const { context, dispatch } = createNoteStoreContext(api, tabs, bodies, onReplaced)
 
   const noteOpening = createNoteOpening(context)
   const noteQueries = createNoteQueries(context, how.isReadOnly ?? (() => false))

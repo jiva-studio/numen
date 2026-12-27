@@ -8,7 +8,9 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { getPointerPosition, getVisibleFraction, isBefore } from '@numen/ui/testing'
 import { nextTick, ref } from 'vue'
 import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test'
+import type { Timer } from '@/shared/api/timer'
 import { LONG } from '@/shared/fixtures/prose'
+import { createManualTimer } from '@/shared/fixtures/timer'
 import { createManualDictation, type ManualDictation } from '../../fixtures/dictation'
 import { useSimulatedVoice } from '../../fixtures/voice'
 import { BAR_WORDS } from '../../fixtures/words'
@@ -19,6 +21,7 @@ interface Knobs {
   isPinned: boolean
   text: string
   dictation?: ManualDictation
+  timer?: Timer
   onSend?: (text: string) => void
   onRecord?: (step: string) => void
 }
@@ -29,6 +32,7 @@ const meta: Meta<Knobs> = {
   argTypes: {
     isPinned: { control: 'boolean' },
     dictation: { table: { disable: true } },
+    timer: { table: { disable: true } },
   },
   args: { isOpen: false, isPinned: false, text: '' },
   render: (args) => ({
@@ -48,7 +52,7 @@ const meta: Meta<Knobs> = {
     template: `
       <div style="display: flex; flex-direction: column; justify-content: flex-end; block-size: 100vh; box-sizing: border-box; padding: 0 1rem var(--numen-float-bottom); background: linear-gradient(var(--numen-surface), var(--numen-edge))">
         <MessageField v-model="text" v-model:open="isOpen" :is-pinned="args.isPinned" :words="words"
-          :dictation="status"
+          :dictation="status" :timer="args.timer"
           :start-inset="args.isPinned ? 'calc(var(--numen-float-size) + 0.5rem)' : '0rem'"
           @send="args.onSend?.($event)" @record="onRecord" />
       </div>
@@ -136,6 +140,8 @@ const holdDown = (target: HTMLElement) =>
 const liftFinger = (target: HTMLElement) =>
   fireEvent.pointerUp(target, { pointerId: 1, button: 0, pointerType: 'touch' })
 
+const pressTimer = createManualTimer()
+
 async function hearFrame(words: string): Promise<void> {
   manualDictation.writeFrame(words)
   await waitForLayout()
@@ -185,11 +191,13 @@ export const DictatesWithTapsAndGoesOn: Story = {
 /** A finger held on the chat button, then on the microphone beside Send, dictates while it is down and sends nothing. */
 export const DictatesWhileAFingerIsHeld: Story = {
   tags: ['behavior'],
-  args: { ...DICTATED, onRecord: fn(), onSend: fn() },
+  args: { ...DICTATED, timer: pressTimer.timer, onRecord: fn(), onSend: fn() },
   play: async ({ canvasElement, args, step }) => {
     const field = getField(canvasElement)
     await step('hold the chat button', async () => {
       await holdDown(getAgent(canvasElement, 'Ask'))
+      await expect(args.onRecord).not.toHaveBeenCalled()
+      pressTimer.fire()
       await waitFor(() => expect(getAgent(canvasElement, 'Stop dictation')).toBeVisible())
       await expect(field).not.toHaveFocus()
       await hearFrame('Turn the compost')
@@ -200,6 +208,7 @@ export const DictatesWhileAFingerIsHeld: Story = {
       await waitFor(() => expect(getAgent(canvasElement, 'Send')).toBeVisible())
       const microphone = getAgent(canvasElement, 'Start dictation')
       await holdDown(microphone)
+      pressTimer.fire()
       await waitFor(() => expect(microphone).not.toBeInTheDocument())
       await hearFrame('and water the peas')
       await liftFinger(field)
