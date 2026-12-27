@@ -53,10 +53,15 @@ func TestTheQueueDistinguishesTheWorkOfAPersonFromTheWorkOfThePlugin(t *testing.
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newScene(t)
+			_, release := s.blockModel()
 
 			if err := tc.start(s.newLauncher(t)); err != nil {
 				t.Fatal(err)
 			}
+			if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].IsUserStarted != tc.isUserStarted {
+				t.Errorf("the tasks are %+v, want one started by a person %v", tasks, tc.isUserStarted)
+			}
+			release()
 			waitUntil(t, "the version is put", func() bool { return len(s.space.Texts.ListPuts()) == 1 })
 
 			if works, _ := s.queue.ListWorks(); len(works) != 1 || works[0].IsUserStarted != tc.isUserStarted {
