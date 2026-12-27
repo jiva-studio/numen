@@ -3,14 +3,12 @@ package changes_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 )
 
 // follower records what Follow hands it.
@@ -37,125 +35,110 @@ func (f *follower) review(context.Context) error {
 	return nil
 }
 
-func follow(t *testing.T, v *hosttest.Vault, f *follower) error {
+func follow(t *testing.T, feed *fakeChangeFeed, store *fakeChangeStore, f *follower) error {
 	t.Helper()
-	from := changes.Source{Feed: v, Store: v.Store(), CursorFile: "notes.cursor.json"}
+	from := changes.Source{Feed: feed, Store: store, CursorFile: "notes.cursor.json"}
 	return changes.Follow(t.Context(), from, []string{host.EventFileAdded}, f.apply, f.review)
 }
 
+func getCursor(seq int64) host.FileChangeCursor { return host.FileChangeCursor{FeedID: "f1", Seq: seq} }
+
 func TestTheFirstFollowReviewsAndTheNextOnesReadTheNewChanges(t *testing.T) {
-	v := hosttest.New("garden")
-	v.WriteFile("a.md", "A\n")
+	feed := &fakeChangeFeed{pages: []host.FileChangePage{
+		{IsReset: true, Next: getCursor(1)},
+		{Next: getCursor(1)},
+		{Changes: []host.FileChange{{Path: "b.md"}}, Next: getCursor(2)},
+		{Next: getCursor(2)},
+	}}
+	store := &fakeChangeStore{readErr: host.ErrNotExist}
 	f := &follower{}
 
-	if err := follow(t, v, f); err != nil {
+	if err := follow(t, feed, store, f); err != nil {
 		t.Fatal(err)
 	}
 	if f.reviews != 1 || len(f.batches) != 0 {
 		t.Fatalf("the first follow reviewed %d times and applied %v", f.reviews, f.batches)
 	}
-	v.WriteFile("b.md", "B\n")
-	if err := follow(t, v, f); err != nil {
-		t.Fatal(err)
-	}
-	if err := follow(t, v, f); err != nil {
-		t.Fatal(err)
+	store.readErr = nil
+	for range 2 {
+		if err := follow(t, feed, store, f); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if f.reviews != 1 || !slices.EqualFunc(f.batches, [][]string{{"b.md"}}, slices.Equal) {
 		t.Errorf("reviewed %d times and applied %v, want b.md once", f.reviews, f.batches)
 	}
+	if want := []host.FileChangeCursor{{}, getCursor(1), getCursor(1), getCursor(2)}; !slices.Equal(feed.sinces, want) {
+		t.Errorf("read the feed after %+v, want %+v", feed.sinces, want)
+	}
 }
 
 func TestAFailedApplyIsHandedTheSameChangesAgain(t *testing.T) {
-	v := hosttest.New("garden")
-	f := &follower{}
-	if err := follow(t, v, f); err != nil {
-		t.Fatal(err)
-	}
-	v.WriteFile("a.md", "A\n")
+	added := host.FileChangePage{Changes: []host.FileChange{{Path: "a.md"}}, Next: getCursor(2)}
+	feed := &fakeChangeFeed{pages: []host.FileChangePage{added, added}}
+	store := &fakeChangeStore{data: []byte(`{"feedId":"f1","seq":1}`)}
+	f := &follower{refuse: errors.New("disk full")}
 
-	f.refuse = errors.New("disk full")
-	if err := follow(t, v, f); !errors.Is(err, f.refuse) {
+	if err := follow(t, feed, store, f); !errors.Is(err, f.refuse) {
 		t.Fatalf("a failed apply returned %v", err)
 	}
 	f.refuse = nil
-	if err := follow(t, v, f); err != nil {
+	if err := follow(t, feed, store, f); err != nil {
 		t.Fatal(err)
+	}
+	if want := []host.FileChangeCursor{getCursor(1), getCursor(1)}; !slices.Equal(feed.sinces, want) {
+		t.Errorf("read the feed after %+v, want %+v", feed.sinces, want)
 	}
 	if !slices.EqualFunc(f.batches, [][]string{{"a.md"}}, slices.Equal) {
 		t.Errorf("applied %v, want a.md after the failure", f.batches)
 	}
 }
 
-func TestARebuiltIndexIsReviewedAgain(t *testing.T) {
-	v := hosttest.New("garden")
+func TestReadAllPassesEveryPageAndReturnsTheLastCursor(t *testing.T) {
+	feed := &fakeChangeFeed{pages: []host.FileChangePage{
+		{IsReset: true, Next: getCursor(7)},
+		{Changes: []host.FileChange{{Path: "a.md"}, {Path: "b.md"}}, HasMore: true, Next: getCursor(2)},
+		{Changes: []host.FileChange{{Path: "c.md"}}, Next: getCursor(7)},
+	}}
 	f := &follower{}
-	if err := follow(t, v, f); err != nil {
-		t.Fatal(err)
-	}
-	v.ResetFeed()
-	if err := follow(t, v, f); err != nil {
-		t.Fatal(err)
-	}
-	if f.reviews != 2 {
-		t.Errorf("reviewed %d times, want once more after the index was rebuilt", f.reviews)
-	}
-}
 
-func writeNotes(v *hosttest.Vault, count int) {
-	for i := range count {
-		v.WriteFile(fmt.Sprintf("%04d.md", i), "milk\n")
+	cursor, err := changes.ReadAll(t.Context(), feed, f.apply)
+
+	if err != nil || cursor != getCursor(7) {
+		t.Fatalf("read the cursor %+v (%v), want %+v", cursor, err, getCursor(7))
 	}
-}
-
-func TestReadAllPassesEveryFileAndReturnsTheCursorFollowContinuesFrom(t *testing.T) {
-	const count = 1100
-	v := hosttest.New("garden")
-	writeNotes(v, count)
-	v.WriteFile("0000.md", "bread\n")
-	var paths []string
-
-	cursor, err := changes.ReadAll(t.Context(), v, func(_ context.Context, batch []host.FileChange) error {
-		for _, one := range batch {
-			paths = append(paths, one.Path)
+	if !slices.EqualFunc(f.batches, [][]string{{"a.md", "b.md"}, {"c.md"}}, slices.Equal) {
+		t.Errorf("applied %v, want the two pages", f.batches)
+	}
+	if want := []host.FileChangeCursor{{}, getCursor(0), getCursor(2)}; !slices.Equal(feed.sinces, want) {
+		t.Errorf("read the feed after %+v, want %+v", feed.sinces, want)
+	}
+	for _, events := range feed.events {
+		if !slices.Equal(events, []string{host.EventFileAdded}) {
+			t.Errorf("read the events %v, want the added files alone", events)
 		}
-		return nil
-	})
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if slices.Sort(paths); len(paths) != count || len(slices.Compact(paths)) != count {
-		t.Errorf("read %d files, want each of the %d once", len(paths), count)
-	}
-	v.WriteFile("Shopping list.md", "milk\n")
-	page, err := v.ListFileChanges(t.Context(), host.FileChangeQuery{Since: cursor, Events: []string{host.EventFileAdded, host.EventFileChanged}})
-	if err != nil || page.IsReset || len(page.Changes) != 1 || page.Changes[0].Path != "Shopping list.md" {
-		t.Errorf("after the cursor come %+v (%v), want Shopping list.md alone", page, err)
 	}
 }
 
 func TestReadAllOfAnEmptyVaultAppliesNothing(t *testing.T) {
-	v := hosttest.New("garden")
+	feed := &fakeChangeFeed{pages: []host.FileChangePage{{IsReset: true, Next: getCursor(0)}, {Next: getCursor(0)}}}
+	f := &follower{}
 
-	cursor, err := changes.ReadAll(t.Context(), v, func(context.Context, []host.FileChange) error {
-		t.Error("a batch was applied")
-		return nil
-	})
+	cursor, err := changes.ReadAll(t.Context(), feed, f.apply)
 
-	if err != nil || cursor.FeedID == "" {
-		t.Errorf("read the cursor %+v (%v), want the head of the feed", cursor, err)
+	if err != nil || cursor != getCursor(0) || len(f.batches) != 0 {
+		t.Errorf("read the cursor %+v (%v) and applied %v, want the head of the feed alone", cursor, err, f.batches)
 	}
 }
 
 func TestReadAllFailsWhenTheFeedResetsBetweenTwoPages(t *testing.T) {
-	v := hosttest.New("garden")
-	writeNotes(v, 1100)
+	feed := &fakeChangeFeed{pages: []host.FileChangePage{
+		{IsReset: true, Next: getCursor(7)},
+		{Changes: []host.FileChange{{Path: "a.md"}}, HasMore: true, Next: getCursor(2)},
+		{IsReset: true, Next: host.FileChangeCursor{FeedID: "f2", Seq: 7}},
+	}}
 
-	cursor, err := changes.ReadAll(t.Context(), v, func(context.Context, []host.FileChange) error {
-		v.ResetFeed()
-		return nil
-	})
+	cursor, err := changes.ReadAll(t.Context(), feed, (&follower{}).apply)
 
 	if !errors.Is(err, changes.ErrReset) || cursor != (host.FileChangeCursor{}) {
 		t.Errorf("read the cursor %+v (%v), want none and %v", cursor, err, changes.ErrReset)
@@ -164,36 +147,26 @@ func TestReadAllFailsWhenTheFeedResetsBetweenTwoPages(t *testing.T) {
 
 func TestReadAllStopsAtTheFirstFailure(t *testing.T) {
 	boom := errors.New("disk full")
-	v := hosttest.New("garden")
-	writeNotes(v, 1100)
-	applied := 0
-	refuse := func(context.Context, []host.FileChange) error {
-		applied++
-		return boom
+	head := host.FileChangePage{IsReset: true, Next: getCursor(7)}
+	page := host.FileChangePage{Changes: []host.FileChange{{Path: "a.md"}}, HasMore: true, Next: getCursor(2)}
+	tests := map[string]struct {
+		feed   fakeChangeFeed
+		refuse error
+		calls  int
+	}{
+		"the read of the head": {fakeChangeFeed{err: boom}, nil, 1},
+		"the read of a page":   {fakeChangeFeed{pages: []host.FileChangePage{head, page}, err: boom}, nil, 3},
+		"the apply of a page":  {fakeChangeFeed{pages: []host.FileChangePage{head, page, page}}, boom, 2},
 	}
-	if _, err := changes.ReadAll(t.Context(), v, refuse); !errors.Is(err, boom) || applied != 1 {
-		t.Errorf("a refused batch answered %v after %d batches, want %v after one", err, applied, boom)
-	}
-	if _, err := changes.ReadAll(t.Context(), &fakeChangeFeed{err: boom}, refuse); !errors.Is(err, boom) {
-		t.Errorf("a refused read of the head answered %v, want %v", err, boom)
-	}
-	headOnly := &failingAfterHead{Vault: v, err: boom}
-	if _, err := changes.ReadAll(t.Context(), headOnly, refuse); !errors.Is(err, boom) || applied != 1 {
-		t.Errorf("a refused read of a page answered %v after %d batches, want %v", err, applied, boom)
-	}
-}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			cursor, err := changes.ReadAll(t.Context(), &tc.feed, (&follower{refuse: tc.refuse}).apply)
 
-// failingAfterHead is the feed of a vault that answers only the read of its head.
-type failingAfterHead struct {
-	*hosttest.Vault
-	err error
-}
-
-func (f *failingAfterHead) ListFileChanges(ctx context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
-	if q.Since != (host.FileChangeCursor{}) {
-		return host.FileChangePage{}, f.err
+			if !errors.Is(err, boom) || cursor != (host.FileChangeCursor{}) || tc.feed.calls != tc.calls {
+				t.Errorf("read the cursor %+v (%v) in %d reads, want none and %v in %d", cursor, err, tc.feed.calls, boom, tc.calls)
+			}
+		})
 	}
-	return f.Vault.ListFileChanges(ctx, q)
 }
 
 type fakeChangeStore struct {
@@ -219,23 +192,27 @@ func (s *fakeChangeStore) Write(_ context.Context, _ string, content []byte) err
 	return nil
 }
 
+// fakeChangeFeed returns its pages in turn, then err.
 type fakeChangeFeed struct {
 	pages  []host.FileChangePage
 	err    error
 	calls  int
 	sinces []host.FileChangeCursor
+	events [][]string
 }
 
 func (f *fakeChangeFeed) ListFileChanges(_ context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
 	f.calls++
 	f.sinces = append(f.sinces, q.Since)
-	if f.err != nil {
+	f.events = append(f.events, q.Events)
+	switch {
+	case f.calls <= len(f.pages):
+		return f.pages[f.calls-1], nil
+	case f.err != nil:
 		return host.FileChangePage{}, f.err
-	}
-	if f.calls > len(f.pages) {
+	default:
 		return host.FileChangePage{}, errors.New("unexpected extra feed call")
 	}
-	return f.pages[f.calls-1], nil
 }
 
 func TestReadCursorHandlesErrorsAndPartialJSON(t *testing.T) {
