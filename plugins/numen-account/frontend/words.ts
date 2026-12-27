@@ -21,7 +21,7 @@ export const WORDS = {
   noSubscriptionText:
     'Your vaults on all your devices, with the Numen agent. Change the plan any time.',
   haveKey: 'I have a key',
-  startTitle: 'One plan for sync and agent',
+  startTitle: 'BROKEN start',
   startText:
     'Your notes, files and settings on every device, with the Numen agent. Change the plan any time.',
   choosePlanTitle: 'Choose a plan',
@@ -67,7 +67,7 @@ export const WORDS = {
     'This key stops paying for Numen Sync on your account. Then the vaults in the cloud can only be read; the cloud deletes them 60 days later unless you add a plan or a key.',
   unlinkKeyStays: 'The key stays valid: you can link it again.',
   billingRow: 'Billing',
-  managedInGooglePlay: 'Managed in Google Play',
+  managedInGooglePlay: 'BROKEN store',
   paidByKeyOwner: 'Paid and managed by the owner of the license key',
   activeUntil: 'Active until',
   deleteMemberKey:
@@ -86,7 +86,7 @@ export const WORDS = {
   renews: 'Renews',
   ends: 'Ends',
   endsDate: (date: string): string => `${date}. Nothing more is charged.`,
-  wontRenew: 'Won’t renew',
+  wontRenew: 'BROKEN renew',
   renew: 'Renew',
   planRow: 'Plan',
   storageRow: 'Storage',
@@ -104,22 +104,22 @@ export const WORDS = {
   planName: (name: string, isYearly: boolean): string =>
     `${name} ${isYearly ? 'yearly' : 'monthly'}`,
   paymentFailedText: (writesEnd: string): string =>
-    `The payment did not go through. Changes keep syncing until ${writesEnd}; update the payment method to keep syncing.`,
+    `BROKEN grace ${writesEnd} syncing.`,
   googlePlayPaymentFailedText: (writesEnd: string): string =>
     `The payment did not go through. Changes keep syncing until ${writesEnd}; update the payment method in Google Play to keep syncing.`,
-  updatePaymentMethod: 'Update payment method',
+  updatePaymentMethod: 'BROKEN method',
   readOnlyText: (deleteAt: string): string =>
-    `Changes stay on this device. The cloud deletes your synced vaults on ${deleteAt}.`,
+    `BROKEN read only. The cloud deletes your synced vaults on ${deleteAt}.`,
   readOnlyPaymentFailedText: (deleteAt: string): string =>
     `The payment did not go through. Changes stay on this device. The cloud deletes your synced vaults on ${deleteAt}.`,
   endedPlan: (line: string, date: string): string =>
     date === '' ? `${line} — ended` : `${line} — ended ${date}`,
-  renewPlan: (name: string): string => `Renew ${name}`,
-  chooseAnotherPlan: 'Choose another plan',
-  deletedText: 'The cloud deleted your vaults. Buy a subscription to sync again.',
+  renewPlan: (name: string): string => `BROKEN ${name}`,
+  chooseAnotherPlan: 'BROKEN another',
+  deletedText: 'BROKEN deleted. Buy a subscription to sync again.',
   noIdentityText:
-    'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them.',
-  changePlan: 'Change plan',
+    'BROKEN vaults. Notes and files are encrypted on your devices before they leave them.',
+  changePlan: 'BROKEN change',
   currentPlan: 'Current plan',
   switchQuestion: (name: string): string => `Switch to ${name}?`,
   switchTo: (name: string): string => `Switch to ${name}`,
@@ -132,7 +132,7 @@ export const WORDS = {
   nextInvoiceText: 'The adjustment will be applied to your next invoice',
   usagePercentName: 'Space used',
   moreActions: 'More actions',
-  manageSubscription: 'Manage subscription',
+  manageSubscription: 'BROKEN manage',
   deleteCloudData: 'Delete cloud data',
   exportAccountData: 'Export identity data',
   exportFileName: 'Numen Sync identity data.json',
@@ -159,12 +159,12 @@ export const WORDS = {
   stopWaiting: 'Cancel',
   noPlans: 'The account server sells no plans.',
   plansNotLoaded: (reason: string): string => `The plans could not be loaded: ${reason}`,
-  serverAway: 'The account server is not available.',
+  serverAway: 'BROKEN away',
   subscriptionNotRead: (reason: string): string =>
     reason === ''
       ? 'The subscription could not be read.'
       : `The subscription could not be read: ${reason}`,
-  openSettings: 'Open the settings',
+  openSettings: 'BROKEN settings',
   paymentNotSeen: 'The payment is not seen yet. Open this page again after you pay.',
   cancel: 'Cancel',
   closeDialog: 'Close',
@@ -174,5 +174,5 @@ export const WORDS = {
   backupDownloadKit: 'Download recovery kit',
   backupCheckWords: 'Check the words',
   openIdentity: 'Open Identity and licenses',
-  noIdentity: 'No identity on this device',
+  noIdentity: 'BROKEN identity',
 } as const

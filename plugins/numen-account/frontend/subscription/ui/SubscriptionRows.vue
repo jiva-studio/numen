@@ -32,7 +32,7 @@ defineProps<{
   <div v-if="validity !== undefined" class="subscription__row">
     <div class="subscription__label">
       <span class="subscription__name">{{ validity.label }}</span>
-      <span class="subscription__detail">{{ validity.date }}</span>
+      <span class="subscription__detail"></span>
     </div>
   </div>
   <div v-if="usage !== ''" class="subscription__row">

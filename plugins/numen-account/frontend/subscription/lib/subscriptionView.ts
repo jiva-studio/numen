@@ -95,7 +95,7 @@ const getPhaseView = (
 ): SubscriptionView => {
   switch (phase) {
     case 'none':
-      return { badge: '', text: words.noSubscriptionText, tone: 'neutral' }
+      return { badge: 'No subscription', text: words.noSubscriptionText, tone: 'neutral' }
     case 'active':
       return { badge: '', text: '', tone: 'positive' }
     case 'grace':

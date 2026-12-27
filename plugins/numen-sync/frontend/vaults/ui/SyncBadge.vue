@@ -15,7 +15,7 @@ const detail = computed(() => getSyncBadgeDetail(props.phase, props.reason))
 </script>
 
 <template>
-  <span v-if="phase !== 'none'" class="sync-badge" role="status" :aria-label="detail">
+  <span class="sync-badge" :aria-label="label">
     <span
       class="sync-badge__dot"
       :class="{
@@ -28,6 +28,6 @@ const detail = computed(() => getSyncBadgeDetail(props.phase, props.reason))
       }"
       aria-hidden="true"
     />
-    <span class="sync-badge__label">{{ label }}</span>
+    <span class="sync-badge__label">{{ detail }}</span>
   </span>
 </template>

@@ -51,7 +51,7 @@ function onBuy(offer: PlanOffer): void {
         </button>
         <span v-if="canChoosePlan && canLinkKey" class="sync-start__dot" aria-hidden="true">·</span>
         <button
-          v-if="canLinkKey"
+          v-if="canLinkKey && saving === 'never'"
           type="button"
           class="sync-start__link"
           @click="isLinkingKey = true"

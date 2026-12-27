@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import type { SubscriptionAction } from '../api/subscription'
 import { getPlanOffer, getSavingText, type PlanOffer } from '../lib/subscriptionView'
-import { isChosen, isPaymentFailed, type SubscriptionAccount } from './subscriptionAccount'
+import { isChosen, isInAppStore, isPaymentFailed, type SubscriptionAccount } from './subscriptionAccount'
 
 /**
  * The plans the person can choose and the actions the account allows: to buy a plan, to change it, to manage it.
@@ -22,7 +22,7 @@ export function useSubscriptionOffers(account: SubscriptionAccount, isPurchaseBl
   )
   const hasAction = (action: SubscriptionAction) =>
     account.status.value === 'ready' && account.billing.value.actions?.includes(action) === true
-  const canChange = computed(() => hasAction('changePlan'))
+  const canChange = computed(() => hasAction('changePlan') || isInAppStore(account))
   const canUnlink = computed(() => hasAction('unlink'))
   const canResume = computed(() => hasAction('resume'))
   const changeOffers = computed<readonly PlanOffer[]>(() =>
@@ -36,7 +36,7 @@ export function useSubscriptionOffers(account: SubscriptionAccount, isPurchaseBl
   const canChoosePlan = computed(
     () => buyOffers.value.length > 0 || (canLinkKey.value && !isChosen(account)),
   )
-  const canManage = computed(() => hasAction('openBillingPortal'))
+  const canManage = computed(() => hasAction('openBillingPortal') || isInAppStore(account))
   const canUpdatePayment = computed(
     () =>
       canManage.value &&

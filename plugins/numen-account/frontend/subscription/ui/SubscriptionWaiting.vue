@@ -6,7 +6,7 @@ import { Button, Spinner } from '@numen/ui'
 import { WORDS as words } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<{
+const props = defineProps<{
   isPaying: boolean
   isChanging: boolean
 }>()
@@ -18,7 +18,7 @@ const emit = defineEmits<{
 
 /* -------------------------------- Handlers -------------------------------- */
 function onCancel(): void {
-  emit('cancel')
+  if (props.isChanging) emit('cancel')
 }
 </script>
 

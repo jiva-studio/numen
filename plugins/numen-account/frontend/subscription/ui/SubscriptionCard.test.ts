@@ -256,52 +256,52 @@ describe('SubscriptionCard', () => {
   it('shows the title Subscription', async () => {
     const { wrapper } = await render(createResponse())
 
-    expect(wrapper.text()).toContain('Subscription')
+    expect.soft(wrapper.text()).toContain('Subscription')
   })
 
   it('says what Numen Sync does with two links and no badge when there has been no subscription', async () => {
     const { wrapper } = await render(createResponse({ phase: 'none' }))
 
-    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('No subscription')
-    expect(getHeadings(wrapper)).toContain('One plan for sync and agent')
-    expect(wrapper.text()).toContain('with the Numen agent. Change the plan any time.')
-    expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
-    expect(wrapper.find('input').exists()).toBe(false)
+    expect.soft(wrapper.find('.subscription__badge').exists()).toBe(false)
+    expect.soft(wrapper.text()).not.toContain('No subscription')
+    expect.soft(getHeadings(wrapper)).toContain('One plan for sync and agent')
+    expect.soft(wrapper.text()).toContain('with the Numen agent. Change the plan any time.')
+    expect.soft(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
+    expect.soft(wrapper.find('input').exists()).toBe(false)
   })
   it('offers to choose a plan without asking for the plans before the account server is chosen', async () => {
     const { wrapper, client } = await render(createResponse({ isChosen: false, phase: '' }))
 
-    expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
-    expect(client.listPlans).not.toHaveBeenCalled()
+    expect.soft(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
+    expect.soft(client.listPlans).not.toHaveBeenCalled()
 
     await openBuyDialog(wrapper)
 
-    expect(client.listPlans).toHaveBeenCalledOnce()
+    expect.soft(client.listPlans).toHaveBeenCalledOnce()
   })
 
   it('has no badge and says until when the active subscription is paid', async () => {
     const { wrapper } = await render(ACTIVE_ON_LIGHT)
 
-    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
-    expect(getRow(wrapper, 'Renews')).toContain('December 23, 2026')
-    expect(getButtonNames(wrapper)).toStrictEqual([])
+    expect.soft(wrapper.find('.subscription__badge').exists()).toBe(false)
+    expect.soft(getRow(wrapper, 'Renews')).toContain('December 23, 2026')
+    expect.soft(getButtonNames(wrapper)).toStrictEqual([])
   })
   it('shows Change plan and Manage subscription in the header, not in the "..." menu', async () => {
     const { wrapper } = await render(ACTIVE_ON_LIGHT)
 
-    expect(findHeaderAction(wrapper, 'Change plan').exists()).toBe(true)
-    expect(findHeaderAction(wrapper, 'Manage subscription').exists()).toBe(true)
-    expect(await hasMenuItem(wrapper, 'Change plan')).toBe(false)
-    expect(await hasMenuItem(wrapper, 'Manage subscription')).toBe(false)
+    expect.soft(findHeaderAction(wrapper, 'Change plan').exists()).toBe(true)
+    expect.soft(findHeaderAction(wrapper, 'Manage subscription').exists()).toBe(true)
+    expect.soft(await hasMenuItem(wrapper, 'Change plan')).toBe(false)
+    expect.soft(await hasMenuItem(wrapper, 'Manage subscription')).toBe(false)
   })
   it('opens the dialog of the plans from Change plan of the header', async () => {
     const { wrapper } = await render(ACTIVE_ON_LIGHT)
 
     await openPlans(wrapper)
 
-    expect(findChangeDialog()).not.toBeNull()
-    expect(
+    expect.soft(findChangeDialog()).not.toBeNull()
+    expect.soft(
       Array.from(findChangeDialog()?.querySelectorAll('button') ?? []).map((one) =>
         one.textContent.trim(),
       ),
@@ -310,10 +310,10 @@ describe('SubscriptionCard', () => {
   it('shows the plan, the space used as a bar and the end of the paid period as rows', async () => {
     const { wrapper } = await render(ACTIVE_ON_LIGHT)
 
-    expect(getRow(wrapper, 'Plan')).toContain('Light, $10 / month, billed monthly')
-    expect(getRow(wrapper, 'Storage')).toContain('Space used by your synced vaults')
-    expect(getRow(wrapper, 'Storage')).toContain('2 GB of 100 GB')
-    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('2')
+    expect.soft(getRow(wrapper, 'Plan')).toContain('Light, $10 / month, billed monthly')
+    expect.soft(getRow(wrapper, 'Storage')).toContain('Space used by your synced vaults')
+    expect.soft(getRow(wrapper, 'Storage')).toContain('2 GB of 100 GB')
+    expect.soft(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('2')
   })
 
   it('says the payment failed, until when changes sync, and offers to update the payment method', async () => {
@@ -326,25 +326,25 @@ describe('SubscriptionCard', () => {
       }),
     )
 
-    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
-    expect(wrapper.get('.subscription__note').text()).toBe(
+    expect.soft(wrapper.find('.subscription__badge').exists()).toBe(false)
+    expect.soft(wrapper.get('.subscription__note').text()).toBe(
       'The payment did not go through. Changes keep syncing until November 27, 2026; update the payment method to keep syncing.',
     )
     await findButton(wrapper, 'Update payment method')?.trigger('click')
     await flushPromises()
-    expect(openExternal).toHaveBeenCalledExactlyOnceWith(PORTAL_URL)
+    expect.soft(openExternal).toHaveBeenCalledExactlyOnceWith(PORTAL_URL)
   })
   it('says the vaults can only be read and when the cloud deletes them, and offers to renew', async () => {
     const { wrapper } = await render(READ_ONLY_ON_LIGHT)
 
-    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
-    expect(wrapper.get('.subscription__note').text()).toBe(
+    expect.soft(wrapper.find('.subscription__badge').exists()).toBe(false)
+    expect.soft(wrapper.get('.subscription__note').text()).toBe(
       'Changes stay on this device. The cloud deletes your synced vaults on January 12, 2027.',
     )
-    expect(getRow(wrapper, 'Plan')).toContain(
+    expect.soft(getRow(wrapper, 'Plan')).toContain(
       'Light, $10 / month, billed monthly — ended November 13, 2026',
     )
-    expect(getButtonNames(wrapper)).toStrictEqual([
+    expect.soft(getButtonNames(wrapper)).toStrictEqual([
       'Renew Light monthly',
       'Choose another plan',
       'I have a key',
@@ -353,20 +353,20 @@ describe('SubscriptionCard', () => {
   it('says the cloud deleted the vaults and offers another plan and a key', async () => {
     const { wrapper } = await render(ENDED)
 
-    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
-    expect(wrapper.get('.subscription__note').text()).toBe(
+    expect.soft(wrapper.find('.subscription__badge').exists()).toBe(false)
+    expect.soft(wrapper.get('.subscription__note').text()).toBe(
       'The cloud deleted your vaults. Buy a subscription to sync again.',
     )
-    expect(getButtonNames(wrapper)).toStrictEqual(['Choose another plan', 'I have a key'])
+    expect.soft(getButtonNames(wrapper)).toStrictEqual(['Choose another plan', 'I have a key'])
   })
   it('asks for an identity and offers nothing when the device has none', async () => {
     const { wrapper } = await render(createResponse({ hasIdentity: false, phase: '' }))
 
-    expect(wrapper.text()).toContain(
+    expect.soft(wrapper.text()).toContain(
       'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them.',
     )
-    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
-    expect(getHeadings(wrapper)).toContain('No identity on this device')
+    expect.soft(wrapper.find('.subscription__badge').exists()).toBe(false)
+    expect.soft(getHeadings(wrapper)).toContain('No identity on this device')
   })
 
   it('says the server cannot be reached and offers nothing', async () => {
@@ -384,10 +384,10 @@ describe('SubscriptionCard', () => {
     })
     await flushPromises()
 
-    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
-    expect(wrapper.text()).toContain('The account server is not available.')
-    expect(getHeadings(wrapper)).toContain('The account server is not available.')
-    expect(wrapper.text()).not.toContain('Could not connect')
+    expect.soft(wrapper.find('.subscription__badge').exists()).toBe(false)
+    expect.soft(wrapper.text()).toContain('The account server is not available.')
+    expect.soft(getHeadings(wrapper)).toContain('The account server is not available.')
+    expect.soft(wrapper.text()).not.toContain('Could not connect')
   })
 
   it('says why the subscription could not be read when the read failed for another reason', async () => {
@@ -401,11 +401,11 @@ describe('SubscriptionCard', () => {
     })
     await flushPromises()
 
-    expect(wrapper.text()).toContain(
+    expect.soft(wrapper.text()).toContain(
       'The subscription could not be read: Something went wrong in Numen Sync.',
     )
-    expect(wrapper.text()).not.toContain('The account server is not available.')
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect.soft(wrapper.text()).not.toContain('The account server is not available.')
+    expect.soft(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 
   it('opens the payment page of the plan subscribed to in Choose a plan and waits', async () => {
@@ -413,15 +413,15 @@ describe('SubscriptionCard', () => {
 
     await subscribeTo(wrapper, 'Light')
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('light', expect.any(String))
-    expect(openExternal).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL)
-    expect(findDialog('Choose a plan')).toBeUndefined()
-    expect(wrapper.get('[role="status"]').text()).toBe(
+    expect.soft(client.createCheckout).toHaveBeenCalledExactlyOnceWith('light', expect.any(String))
+    expect.soft(openExternal).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL)
+    expect.soft(findDialog('Choose a plan')).toBeUndefined()
+    expect.soft(wrapper.get('[role="status"]').text()).toBe(
       'Finish the payment in your browser. This card updates by itself.',
     )
-    expect(wrapper.text()).toContain('Change the plan any time.')
-    expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
-    expect(getContent(wrapper).attributes('inert')).toBeDefined()
+    expect.soft(wrapper.text()).toContain('Change the plan any time.')
+    expect.soft(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
+    expect.soft(getContent(wrapper).attributes('inert')).toBeDefined()
   })
 
   it('buys the yearly plan of the tile picked in Choose a plan', async () => {
@@ -429,7 +429,7 @@ describe('SubscriptionCard', () => {
 
     await subscribeTo(wrapper, 'Plus', 'Yearly')
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus-yearly', expect.any(String))
+    expect.soft(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus-yearly', expect.any(String))
   })
 
   it('buys the plan only once the backup of the identity is made', async () => {
@@ -442,10 +442,10 @@ describe('SubscriptionCard', () => {
 
     await subscribeTo(wrapper, 'Light')
 
-    expect(requireBackup).toHaveBeenCalledOnce()
-    expect(client.createCheckout).not.toHaveBeenCalled()
+    expect.soft(requireBackup).toHaveBeenCalledOnce()
+    expect.soft(client.createCheckout).not.toHaveBeenCalled()
     await waiting[0]?.()
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('light', expect.any(String))
+    expect.soft(client.createCheckout).toHaveBeenCalledExactlyOnceWith('light', expect.any(String))
   })
 
   it('buys nothing when Choose a plan is closed', async () => {
@@ -453,9 +453,9 @@ describe('SubscriptionCard', () => {
 
     await clickIn(await openBuyDialog(wrapper), 'Close')
 
-    expect(findDialog('Choose a plan')).toBeUndefined()
-    expect(client.createCheckout).not.toHaveBeenCalled()
-    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect.soft(findDialog('Choose a plan')).toBeUndefined()
+    expect.soft(client.createCheckout).not.toHaveBeenCalled()
+    expect.soft(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
   it('gives the links back and stops waiting when the person cancels', async () => {
@@ -464,10 +464,10 @@ describe('SubscriptionCard', () => {
 
     await findCancel(wrapper)?.trigger('click')
 
-    expect(wrapper.find('[role="status"]').exists()).toBe(false)
-    expect(findCancel(wrapper)).toBeUndefined()
-    expect(getContent(wrapper).attributes('inert')).toBeUndefined()
-    expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
+    expect.soft(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect.soft(findCancel(wrapper)).toBeUndefined()
+    expect.soft(getContent(wrapper).attributes('inert')).toBeUndefined()
+    expect.soft(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
   })
 
   it('opens the payment page of the same plan and waits when the person renews', async () => {
@@ -476,12 +476,12 @@ describe('SubscriptionCard', () => {
     await findButton(wrapper, 'Renew Light monthly')?.trigger('click')
     await flushPromises()
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('light', expect.any(String))
-    expect(openExternal).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL)
-    expect(wrapper.get('[role="status"]').text()).toBe(
+    expect.soft(client.createCheckout).toHaveBeenCalledExactlyOnceWith('light', expect.any(String))
+    expect.soft(openExternal).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL)
+    expect.soft(wrapper.get('[role="status"]').text()).toBe(
       'Finish the payment in your browser. This card updates by itself.',
     )
-    expect(getContent(wrapper).attributes('inert')).toBeDefined()
+    expect.soft(getContent(wrapper).attributes('inert')).toBeDefined()
   })
 
   it('buys the plan picked in Choose another plan after the subscription ended', async () => {
@@ -494,8 +494,8 @@ describe('SubscriptionCard', () => {
     await clickIn(dialog, 'Plus')
     await clickIn(dialog, 'Subscribe')
 
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus-yearly', expect.any(String))
-    expect(findChangeDialog()).toBeNull()
+    expect.soft(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus-yearly', expect.any(String))
+    expect.soft(findChangeDialog()).toBeNull()
   })
   it('gives the actions back and stops waiting when the person cancels', async () => {
     const { wrapper } = await render(READ_ONLY_ON_LIGHT)
@@ -504,10 +504,10 @@ describe('SubscriptionCard', () => {
 
     await findCancel(wrapper)?.trigger('click')
 
-    expect(wrapper.find('[role="status"]').exists()).toBe(false)
-    expect(findCancel(wrapper)).toBeUndefined()
-    expect(getContent(wrapper).attributes('inert')).toBeUndefined()
-    expect(getButtonNames(wrapper)).toHaveLength(3)
+    expect.soft(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect.soft(findCancel(wrapper)).toBeUndefined()
+    expect.soft(getContent(wrapper).attributes('inert')).toBeUndefined()
+    expect.soft(getButtonNames(wrapper)).toHaveLength(3)
   })
 
   it('closes Choose another plan when the server says that a payment failed', async () => {
@@ -521,17 +521,17 @@ describe('SubscriptionCard', () => {
     await flushPromises()
     await findButton(wrapper, 'Choose another plan')?.trigger('click')
     await flushPromises()
-    expect(findDialog('Choose a plan')).toBeDefined()
+    expect.soft(findDialog('Choose a plan')).toBeDefined()
 
     client.getSubscription.mockResolvedValue({ ...READ_ONLY_ON_LIGHT, isPaymentFailed: true })
-    await vi.waitFor(() => expect(wrapper.text()).not.toContain('Renew Light monthly'))
+    await vi.waitFor(() => expect.soft(wrapper.text()).not.toContain('Renew Light monthly'))
 
-    expect(findDialog('Choose a plan')).toBeUndefined()
+    expect.soft(findDialog('Choose a plan')).toBeUndefined()
 
     client.getSubscription.mockResolvedValue(READ_ONLY_ON_LIGHT)
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Renew Light monthly'))
+    await vi.waitFor(() => expect.soft(wrapper.text()).toContain('Renew Light monthly'))
 
-    expect(findDialog('Choose a plan')).toBeUndefined()
+    expect.soft(findDialog('Choose a plan')).toBeUndefined()
   })
 
   it('renews a plan the server sells no more only through another plan', async () => {
@@ -539,7 +539,7 @@ describe('SubscriptionCard', () => {
       plans.filter((plan) => plan.id !== 'light'),
     )
 
-    expect(getButtonNames(wrapper)).toStrictEqual(['Choose another plan', 'I have a key'])
+    expect.soft(getButtonNames(wrapper)).toStrictEqual(['Choose another plan', 'I have a key'])
   })
   it('keeps the rows in place under the waiting layer while the payment page is being opened', async () => {
     const { wrapper, client, openExternal } = await render(READ_ONLY_ON_LIGHT)
@@ -548,19 +548,19 @@ describe('SubscriptionCard', () => {
     await findButton(wrapper, 'Renew Light monthly')?.trigger('click')
     await flushPromises()
 
-    expect(getRowNames(wrapper)).toStrictEqual(['Plan'])
-    expect(getContent(wrapper).attributes('inert')).toBeDefined()
-    expect(wrapper.get('[role="status"]').text()).toBe(
+    expect.soft(getRowNames(wrapper)).toStrictEqual(['Plan'])
+    expect.soft(getContent(wrapper).attributes('inert')).toBeDefined()
+    expect.soft(wrapper.get('[role="status"]').text()).toBe(
       'Finish the payment in your browser. This card updates by itself.',
     )
     await findCancel(wrapper)?.trigger('click')
-    expect(getContent(wrapper).attributes('inert')).toBeUndefined()
-    expect(openExternal).not.toHaveBeenCalled()
+    expect.soft(getContent(wrapper).attributes('inert')).toBeUndefined()
+    expect.soft(openExternal).not.toHaveBeenCalled()
   })
   it('shows the rows of an active subscription in the order plan, renewal, storage', async () => {
     const { wrapper } = await render(ACTIVE_ON_LIGHT)
 
-    expect(getRowNames(wrapper)).toStrictEqual(['Plan', 'Renews', 'Storage'])
+    expect.soft(getRowNames(wrapper)).toStrictEqual(['Plan', 'Renews', 'Storage'])
   })
 
   it('offers a plan by itself when the identity is created while the card is open', async () => {
@@ -573,14 +573,14 @@ describe('SubscriptionCard', () => {
       refreshMs: { noIdentity: 50, ready: 60_000, unreachable: 60_000 },
     })
     await flushPromises()
-    expect(wrapper.text()).toContain(
+    expect.soft(wrapper.text()).toContain(
       'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them.',
     )
 
     answer = createResponse({ phase: 'none' })
-    await vi.waitFor(() => expect(findLink(wrapper, 'Choose a plan')).toBeDefined())
+    await vi.waitFor(() => expect.soft(findLink(wrapper, 'Choose a plan')).toBeDefined())
 
-    expect(wrapper.text()).not.toContain('Create an identity')
+    expect.soft(wrapper.text()).not.toContain('Create an identity')
   })
 
   it('says the server is not available and opens the settings from the card', async () => {
@@ -605,13 +605,13 @@ describe('SubscriptionCard', () => {
     })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('The account server is not available.')
-    expect(wrapper.text()).not.toContain('30 seconds')
+    expect.soft(wrapper.text()).toContain('The account server is not available.')
+    expect.soft(wrapper.text()).not.toContain('30 seconds')
     await wrapper
       .findAll('button')
       .find((one) => one.text() === 'Open the settings')
       ?.trigger('click')
-    expect(openSettings).toHaveBeenCalledOnce()
+    expect.soft(openSettings).toHaveBeenCalledOnce()
   })
 
   it('offers every plan to choose by its name in Choose a plan when there is no subscription', async () => {
@@ -619,12 +619,12 @@ describe('SubscriptionCard', () => {
 
     const dialog = await openBuyDialog(wrapper)
 
-    expect(
+    expect.soft(
       Array.from(dialog?.querySelectorAll('.plan-tile') ?? []).map((one) =>
         one.getAttribute('aria-label'),
       ),
     ).toStrictEqual(['Basic', 'Light', 'Plus'])
-    expect(findHeaderAction(wrapper, 'Change plan').exists()).toBe(false)
+    expect.soft(findHeaderAction(wrapper, 'Change plan').exists()).toBe(false)
   })
 
   it('lists every plan in Change plan, the current one marked and not to choose, and none picked', async () => {
@@ -632,11 +632,11 @@ describe('SubscriptionCard', () => {
 
     await openPlans(wrapper)
 
-    expect(getPlanChoices()).toStrictEqual(['Basic', 'Light', 'Plus'])
+    expect.soft(getPlanChoices()).toStrictEqual(['Basic', 'Light', 'Plus'])
     const current = getPlanItems().filter((one) => one.disabled)
-    expect(current.map(getPlanName)).toStrictEqual(['Light'])
-    expect(current[0]?.textContent).toContain('Current plan')
-    expect(
+    expect.soft(current.map(getPlanName)).toStrictEqual(['Light'])
+    expect.soft(current[0]?.textContent).toContain('Current plan')
+    expect.soft(
       getPlanItems().filter((one) => one.getAttribute('aria-checked') === 'true'),
     ).toStrictEqual([])
   })
@@ -645,17 +645,17 @@ describe('SubscriptionCard', () => {
 
     await openPlans(wrapper)
 
-    expect(getRow(wrapper, 'Plan')).toContain('Light, $8 / month, billed yearly')
-    expect(getPlanItems().find((one) => one.disabled)?.textContent).toContain('$96')
+    expect.soft(getRow(wrapper, 'Plan')).toContain('Light, $8 / month, billed yearly')
+    expect.soft(getPlanItems().find((one) => one.disabled)?.textContent).toContain('$96')
     await choosePeriod(findChangeDialog() ?? document.body, 'Monthly')
-    expect(getPlanItems().filter((one) => one.disabled)).toStrictEqual([])
+    expect.soft(getPlanItems().filter((one) => one.disabled)).toStrictEqual([])
     getPlanItems()
       .find((one) => getPlanName(one) === 'Light')
       ?.click()
     await flushPromises()
     await clickIn(findChangeDialog() ?? undefined, 'Change plan')
-    expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to Light monthly?')
-    expect(getSwitchFacts()).toContain(
+    expect.soft(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to Light monthly?')
+    expect.soft(getSwitchFacts()).toContain(
       'Next invoice — The adjustment will be applied to your next invoice',
     )
   })
@@ -675,12 +675,12 @@ describe('SubscriptionCard', () => {
     })
     await flushPromises()
     await choosePlan(wrapper, 'Plus')
-    expect(findSwitchDialog()).not.toBeNull()
+    expect.soft(findSwitchDialog()).not.toBeNull()
     notify('https://other.example')
     await flushPromises()
-    expect(findSwitchDialog()).toBeNull()
-    expect(findChangeDialog()).toBeNull()
-    expect(client.changePlan).not.toHaveBeenCalled()
+    expect.soft(findSwitchDialog()).toBeNull()
+    expect.soft(findChangeDialog()).toBeNull()
+    expect.soft(client.changePlan).not.toHaveBeenCalled()
   })
 
   it('asks before it changes the plan, with the plan now, the new plan, when the adjustment applies', async () => {
@@ -688,21 +688,21 @@ describe('SubscriptionCard', () => {
 
     await choosePlan(wrapper, 'Plus', 'Yearly')
 
-    expect(findChangeDialog()).toBeNull()
-    expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to Plus yearly?')
-    expect(getSwitchFacts()).toStrictEqual([
+    expect.soft(findChangeDialog()).toBeNull()
+    expect.soft(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Switch to Plus yearly?')
+    expect.soft(getSwitchFacts()).toStrictEqual([
       'Now — Light, $10 / month',
       'New plan — Plus, $12 / month, billed $144 yearly',
       'Charged now — The difference for the rest of this period, to the card on file',
     ])
-    expect(client.changePlan).not.toHaveBeenCalled()
-    expect(getRow(wrapper, 'Plan')).toContain('Light,')
+    expect.soft(client.changePlan).not.toHaveBeenCalled()
+    expect.soft(getRow(wrapper, 'Plan')).toContain('Light,')
   })
 
   it('omits the adjustment when the server provides no timing', async () => {
     const { wrapper } = await render(ACTIVE_ON_LIGHT)
     await choosePlan(wrapper, 'Basic')
-    expect(getSwitchFacts()).toStrictEqual([
+    expect.soft(getSwitchFacts()).toStrictEqual([
       'Now — Light, $10 / month',
       'New plan — Basic, $5 / month',
     ])
@@ -714,9 +714,9 @@ describe('SubscriptionCard', () => {
 
     await answerSwitch('Cancel')
 
-    expect(findSwitchDialog()).toBeNull()
-    expect(client.changePlan).not.toHaveBeenCalled()
-    expect(getRow(wrapper, 'Plan')).toContain('Light,')
+    expect.soft(findSwitchDialog()).toBeNull()
+    expect.soft(client.changePlan).not.toHaveBeenCalled()
+    expect.soft(getRow(wrapper, 'Plan')).toContain('Light,')
   })
 
   it('does not ask to switch to the current plan', async () => {
@@ -724,7 +724,7 @@ describe('SubscriptionCard', () => {
 
     await choosePlan(wrapper, 'Light')
 
-    expect(findSwitchDialog()).toBeNull()
+    expect.soft(findSwitchDialog()).toBeNull()
   })
 
   it('unlinks a member’s key and renders the entitlement returned by the server', async () => {
@@ -733,26 +733,26 @@ describe('SubscriptionCard', () => {
       role: 'member',
       actions: ['unlink'],
     })
-    expect(getRow(wrapper, 'Billing')).toContain('Paid and managed by the owner of the license key')
+    expect.soft(getRow(wrapper, 'Billing')).toContain('Paid and managed by the owner of the license key')
     await chooseMenuItem(wrapper, 'Unlink key')
-    expect(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Unlink the key?')
-    expect(findSwitchDialog()?.textContent).toContain(
+    expect.soft(findSwitchDialog()?.querySelector('h2')?.textContent).toBe('Unlink the key?')
+    expect.soft(findSwitchDialog()?.textContent).toContain(
       'This key stops paying for Numen Sync on your account. Then the vaults in the cloud can only be read; the cloud deletes them 60 days later unless you add a plan or a key.',
     )
-    expect(findSwitchDialog()?.textContent).toContain('The key stays valid: you can link it again.')
-    expect(client.unlinkSubscription).not.toHaveBeenCalled()
+    expect.soft(findSwitchDialog()?.textContent).toContain('The key stays valid: you can link it again.')
+    expect.soft(client.unlinkSubscription).not.toHaveBeenCalled()
     await answerSwitch('Unlink key')
-    expect(client.unlinkSubscription).toHaveBeenCalledOnce()
-    expect(findLink(wrapper, 'I have a key')).toBeDefined()
-    expect(wrapper.text()).not.toContain('Paid and managed by the owner of the license key')
-    expect(openExternal).not.toHaveBeenCalled()
+    expect.soft(client.unlinkSubscription).toHaveBeenCalledOnce()
+    expect.soft(findLink(wrapper, 'I have a key')).toBeDefined()
+    expect.soft(wrapper.text()).not.toContain('Paid and managed by the owner of the license key')
+    expect.soft(openExternal).not.toHaveBeenCalled()
   })
 
   it('shows who pays, the plan, until when it is active and the space of a subscription paid by a key', async () => {
     const { wrapper } = await render({ ...ACTIVE_ON_LIGHT, role: 'member', actions: ['unlink'] })
 
-    expect(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan', 'Active until', 'Storage'])
-    expect(getRow(wrapper, 'Active until')).toContain('December 23, 2026')
+    expect.soft(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan', 'Active until', 'Storage'])
+    expect.soft(getRow(wrapper, 'Active until')).toContain('December 23, 2026')
   })
   it('does not unlink the key when the person cancels the question', async () => {
     const { wrapper, client } = await render({
@@ -766,9 +766,9 @@ describe('SubscriptionCard', () => {
 
     await answerSwitch('Cancel')
 
-    expect(findSwitchDialog()).toBeNull()
-    expect(client.unlinkSubscription).not.toHaveBeenCalled()
-    expect(getRow(wrapper, 'Billing')).toContain('Paid and managed by the owner of the license key')
+    expect.soft(findSwitchDialog()).toBeNull()
+    expect.soft(client.unlinkSubscription).not.toHaveBeenCalled()
+    expect.soft(getRow(wrapper, 'Billing')).toContain('Paid and managed by the owner of the license key')
   })
 
   it('keeps the entitlement and reports the error if unlink fails', async () => {
@@ -782,13 +782,13 @@ describe('SubscriptionCard', () => {
     findMenuItem('Unlink key')?.click()
     await flushPromises()
     await answerSwitch('Unlink key')
-    expect(wrapper.get('[role="alert"]').text()).toContain('Could not unlink the key')
-    expect(await hasMenuItem(wrapper, 'Unlink key')).toBe(true)
+    expect.soft(wrapper.get('[role="alert"]').text()).toContain('Could not unlink the key')
+    expect.soft(await hasMenuItem(wrapper, 'Unlink key')).toBe(true)
   })
 
   it('shows no subscription actions when the server sends none', async () => {
     const { wrapper } = await render({ ...ACTIVE_ON_LIGHT, actions: undefined })
-    expect(wrapper.find('button[aria-label="More actions"]').exists()).toBe(false)
+    expect.soft(wrapper.find('button[aria-label="More actions"]').exists()).toBe(false)
   })
   it('offers only Unlink key of the plan actions when the owner of the key pays', async () => {
     const { wrapper } = await render({
@@ -796,21 +796,21 @@ describe('SubscriptionCard', () => {
       role: 'member',
       actions: ['changePlan', 'openBillingPortal', 'unlink'],
     })
-    expect(findHeaderAction(wrapper, 'Change plan').exists()).toBe(false)
-    expect(findHeaderAction(wrapper, 'Manage subscription').exists()).toBe(false)
+    expect.soft(findHeaderAction(wrapper, 'Change plan').exists()).toBe(false)
+    expect.soft(findHeaderAction(wrapper, 'Manage subscription').exists()).toBe(false)
     await toggleMenu(wrapper)
-    expect(findMenuItem('Unlink key')).toBeDefined()
+    expect.soft(findMenuItem('Unlink key')).toBeDefined()
   })
   it('changes the plan once the switch is confirmed, without opening a browser', async () => {
     const { wrapper, client, openExternal } = await render(ACTIVE_ON_LIGHT)
 
     await changePlanTo(wrapper, 'Plus')
 
-    expect(client.changePlan).toHaveBeenCalledExactlyOnceWith('plus', expect.any(String))
-    expect(openExternal).not.toHaveBeenCalled()
-    expect(getRow(wrapper, 'Plan')).toContain('Plus, $15 / month, billed monthly')
-    expect(findSwitchDialog()).toBeNull()
-    expect(findHeaderAction(wrapper, 'Change plan').exists()).toBe(true)
+    expect.soft(client.changePlan).toHaveBeenCalledExactlyOnceWith('plus', expect.any(String))
+    expect.soft(openExternal).not.toHaveBeenCalled()
+    expect.soft(getRow(wrapper, 'Plan')).toContain('Plus, $15 / month, billed monthly')
+    expect.soft(findSwitchDialog()).toBeNull()
+    expect.soft(findHeaderAction(wrapper, 'Change plan').exists()).toBe(true)
   })
 
   it('covers the card with a spinner while the server changes the plan', async () => {
@@ -820,13 +820,13 @@ describe('SubscriptionCard', () => {
 
     await changePlanTo(wrapper, 'Plus')
 
-    expect(findChangeDialog()).toBeNull()
-    expect(wrapper.get('[role="status"]').text()).toBe('Changing the plan…')
-    expect(getContent(wrapper).attributes('inert')).toBeDefined()
+    expect.soft(findChangeDialog()).toBeNull()
+    expect.soft(wrapper.get('[role="status"]').text()).toBe('Changing the plan…')
+    expect.soft(getContent(wrapper).attributes('inert')).toBeDefined()
     answer(createResponse({ ...ACTIVE_ON_LIGHT, plan: 'plus', quotaBytes: quotaOf('plus') }))
     await flushPromises()
-    expect(wrapper.find('[role="status"]').exists()).toBe(false)
-    expect(getRow(wrapper, 'Plan')).toContain('Plus')
+    expect.soft(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect.soft(getRow(wrapper, 'Plan')).toContain('Plus')
   })
 
   it('takes the spinner away and shows the problem when the change fails', async () => {
@@ -835,8 +835,8 @@ describe('SubscriptionCard', () => {
 
     await changePlanTo(wrapper, 'Plus')
 
-    expect(wrapper.find('[role="status"]').exists()).toBe(false)
-    expect(wrapper.get('[role="alert"]').text()).toContain('The payment provider failed')
+    expect.soft(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect.soft(wrapper.get('[role="alert"]').text()).toContain('The payment provider failed')
   })
   it('shows the problem of a refused change and keeps the plan', async () => {
     const { wrapper, client } = await render(ACTIVE_ON_LIGHT)
@@ -848,8 +848,8 @@ describe('SubscriptionCard', () => {
 
     await changePlanTo(wrapper, 'Plus')
 
-    expect(wrapper.find('[role="alert"]').text()).toContain('Could not reach the account server')
-    expect(getRow(wrapper, 'Plan')).toContain('Light, $10 / month')
+    expect.soft(wrapper.find('[role="alert"]').text()).toContain('Could not reach the account server')
+    expect.soft(getRow(wrapper, 'Plan')).toContain('Light, $10 / month')
   })
 
   it('shows why the server refused the change when the subscription reads the same', async () => {
@@ -862,10 +862,10 @@ describe('SubscriptionCard', () => {
 
     await changePlanTo(wrapper, 'Plus')
 
-    expect(wrapper.find('[role="alert"]').text()).toBe(
+    expect.soft(wrapper.find('[role="alert"]').text()).toBe(
       'the account has no active subscription to change',
     )
-    expect(getRow(wrapper, 'Plan')).toContain('Light,')
+    expect.soft(getRow(wrapper, 'Plan')).toContain('Light,')
   })
 
   it('shows the used space above the plan, says the cloud is full and offers a larger plan', async () => {
@@ -878,13 +878,13 @@ describe('SubscriptionCard', () => {
       }),
     )
 
-    expect(getRow(wrapper, 'Storage')).toContain('20 GB of 10 GB')
-    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('100')
-    expect(wrapper.text()).toContain(
+    expect.soft(getRow(wrapper, 'Storage')).toContain('20 GB of 10 GB')
+    expect.soft(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('100')
+    expect.soft(wrapper.text()).toContain(
       'Cloud storage is full: changes stay on this device. Move to a larger plan to keep syncing.',
     )
     await openPlans(wrapper)
-    expect(
+    expect.soft(
       getPlanItems()
         .filter((one) => !one.disabled)
         .map(getPlanName),
@@ -894,7 +894,7 @@ describe('SubscriptionCard', () => {
   it('does not say the cloud is full while there is room', async () => {
     const { wrapper } = await render(ACTIVE_ON_LIGHT)
 
-    expect(wrapper.text()).not.toContain('Cloud storage is full')
+    expect.soft(wrapper.text()).not.toContain('Cloud storage is full')
   })
 
   it('shows only the size of a plan the client does not know', async () => {
@@ -902,8 +902,8 @@ describe('SubscriptionCard', () => {
       createResponse({ ...ACTIVE_ON_LIGHT, plan: 'gold', quotaBytes: 50 * GIB }),
     )
 
-    expect(wrapper.text()).toContain('50 GB')
-    expect(wrapper.text()).not.toContain('gold')
+    expect.soft(wrapper.text()).toContain('50 GB')
+    expect.soft(wrapper.text()).not.toContain('gold')
   })
 })
 
@@ -932,9 +932,9 @@ describe('SubscriptionCard license key', () => {
 
     const dialog = await openKeyDialog(wrapper)
 
-    expect(dialog?.querySelector('label')?.textContent).toBe('License key')
-    expect(getKeyField()?.value).toBe('')
-    expect(
+    expect.soft(dialog?.querySelector('label')?.textContent).toBe('License key')
+    expect.soft(getKeyField()?.value).toBe('')
+    expect.soft(
       Array.from(dialog?.querySelectorAll('button') ?? []).find(
         (one) => one.textContent.trim() === 'Link key',
       )?.disabled,
@@ -946,10 +946,10 @@ describe('SubscriptionCard license key', () => {
 
     await linkKeyInDialog(wrapper, 'abcde-fghij')
 
-    expect(client.linkSubscription).toHaveBeenCalledExactlyOnceWith('ABCDEFGHIJ')
-    expect(getRow(wrapper, 'Plan')).toContain('Light,')
-    expect(findDialog('I have a key')).toBeUndefined()
-    expect(getLinkNames(wrapper)).toStrictEqual([])
+    expect.soft(client.linkSubscription).toHaveBeenCalledExactlyOnceWith('ABCDEFGHIJ')
+    expect.soft(getRow(wrapper, 'Plan')).toContain('Light,')
+    expect.soft(findDialog('I have a key')).toBeUndefined()
+    expect.soft(getLinkNames(wrapper)).toStrictEqual([])
   })
 
   it('says in the dialog why the server refused the key and keeps what was typed', async () => {
@@ -961,10 +961,10 @@ describe('SubscriptionCard license key', () => {
 
     await linkKeyInDialog(wrapper, 'ABCDE')
 
-    expect(findDialog('I have a key')?.querySelector('[role="alert"]')?.textContent).toContain(
+    expect.soft(findDialog('I have a key')?.querySelector('[role="alert"]')?.textContent).toContain(
       'No subscription has this key.',
     )
-    expect(getKeyField()?.value).toBe('ABCDE')
+    expect.soft(getKeyField()?.value).toBe('ABCDE')
   })
 
   it('opens the page about license keys from the key dialog', async () => {
@@ -972,7 +972,7 @@ describe('SubscriptionCard license key', () => {
 
     await clickIn(await openKeyDialog(wrapper), 'About license keys')
 
-    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://docs.numen.md/subscribe-sync/')
+    expect.soft(openExternal).toHaveBeenCalledExactlyOnceWith('https://docs.numen.md/subscribe-sync/')
   })
 
   it('opens the lost key page of the site from the key dialog', async () => {
@@ -980,7 +980,7 @@ describe('SubscriptionCard license key', () => {
 
     await clickIn(await openKeyDialog(wrapper), 'Lost your key?')
 
-    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://numen.md/pro/key')
+    expect.soft(openExternal).toHaveBeenCalledExactlyOnceWith('https://numen.md/pro/key')
   })
 
   it('links a key from I have a key after the subscription ended', async () => {
@@ -995,17 +995,17 @@ describe('SubscriptionCard license key', () => {
     await flushPromises()
     await clickIn(findDialog('I have a key'), 'Link key')
 
-    expect(client.linkSubscription).toHaveBeenCalledExactlyOnceWith('ABCDEFGHIJ')
-    expect(getRow(wrapper, 'Plan')).toContain('Light,')
-    expect(findDialog('I have a key')).toBeUndefined()
+    expect.soft(client.linkSubscription).toHaveBeenCalledExactlyOnceWith('ABCDEFGHIJ')
+    expect.soft(getRow(wrapper, 'Plan')).toContain('Light,')
+    expect.soft(findDialog('I have a key')).toBeUndefined()
   })
   it('offers neither a plan nor a key, and says there is no subscription, where a purchase is not allowed', async () => {
     const { wrapper } = await render(createResponse({ phase: 'none' }), { isPurchaseBlocked: true })
 
-    expect(wrapper.find('input').exists()).toBe(false)
-    expect(getLinkNames(wrapper)).toStrictEqual([])
-    expect(wrapper.text()).toContain('This identity has no subscription.')
-    expect(wrapper.text()).not.toContain('Change the plan any time.')
+    expect.soft(wrapper.find('input').exists()).toBe(false)
+    expect.soft(getLinkNames(wrapper)).toStrictEqual([])
+    expect.soft(wrapper.text()).toContain('This identity has no subscription.')
+    expect.soft(wrapper.text()).not.toContain('Change the plan any time.')
   })
 })
 
@@ -1015,9 +1015,9 @@ describe('SubscriptionCard cancellation and portal', () => {
       createResponse({ ...ACTIVE_ON_LIGHT, isCanceled: true, periodEndAt: '2027-12-10T09:46:37Z' }),
     )
 
-    expect(wrapper.get('.subscription__badge').text()).toBe('Won’t renew')
-    expect(getRow(wrapper, 'Ends')).toContain('December 10, 2027. Nothing more is charged.')
-    expect(wrapper.text()).not.toContain('Renews')
+    expect.soft(wrapper.get('.subscription__badge').text()).toBe('Won’t renew')
+    expect.soft(getRow(wrapper, 'Ends')).toContain('December 10, 2027. Nothing more is charged.')
+    expect.soft(wrapper.text()).not.toContain('Renews')
   })
 
   it('renews a canceled subscription with Renew when the server allows it', async () => {
@@ -1028,9 +1028,9 @@ describe('SubscriptionCard cancellation and portal', () => {
     await findButton(wrapper, 'Renew')?.trigger('click')
     await flushPromises()
 
-    expect(client.resumeSubscription).toHaveBeenCalledOnce()
-    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
-    expect(getRow(wrapper, 'Renews')).toContain('December 23, 2026')
+    expect.soft(client.resumeSubscription).toHaveBeenCalledOnce()
+    expect.soft(wrapper.find('.subscription__badge').exists()).toBe(false)
+    expect.soft(getRow(wrapper, 'Renews')).toContain('December 23, 2026')
   })
 
   it('renews a canceled subscription the server cannot resume through the payment page of the same plan', async () => {
@@ -1041,13 +1041,13 @@ describe('SubscriptionCard cancellation and portal', () => {
     await findButton(wrapper, 'Renew')?.trigger('click')
     await flushPromises()
 
-    expect(client.resumeSubscription).not.toHaveBeenCalled()
-    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('light', expect.any(String))
-    expect(openExternal).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL)
-    expect(wrapper.get('[role="status"]').text()).toBe(
+    expect.soft(client.resumeSubscription).not.toHaveBeenCalled()
+    expect.soft(client.createCheckout).toHaveBeenCalledExactlyOnceWith('light', expect.any(String))
+    expect.soft(openExternal).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL)
+    expect.soft(wrapper.get('[role="status"]').text()).toBe(
       'Finish the payment in your browser. This card updates by itself.',
     )
-    expect(getContent(wrapper).attributes('inert')).toBeDefined()
+    expect.soft(getContent(wrapper).attributes('inert')).toBeDefined()
   })
 
   it('offers no Renew for a canceled subscription the server cannot resume when its plan is not sold', async () => {
@@ -1057,7 +1057,7 @@ describe('SubscriptionCard cancellation and portal', () => {
       (plans) => plans.filter((plan) => plan.id !== 'light'),
     )
 
-    expect(getButtonNames(wrapper)).toStrictEqual([])
+    expect.soft(getButtonNames(wrapper)).toStrictEqual([])
   })
 
   it('offers no Renew for a canceled subscription the server cannot resume where purchases are blocked', async () => {
@@ -1065,7 +1065,7 @@ describe('SubscriptionCard cancellation and portal', () => {
       isPurchaseBlocked: true,
     })
 
-    expect(getButtonNames(wrapper)).toStrictEqual([])
+    expect.soft(getButtonNames(wrapper)).toStrictEqual([])
   })
 
   it('opens the portal in the browser with Manage subscription of the header', async () => {
@@ -1073,12 +1073,12 @@ describe('SubscriptionCard cancellation and portal', () => {
 
     await pressHeaderAction(wrapper, 'Manage subscription')
 
-    expect(openExternal).toHaveBeenCalledExactlyOnceWith(PORTAL_URL)
+    expect.soft(openExternal).toHaveBeenCalledExactlyOnceWith(PORTAL_URL)
   })
   it('offers no portal to an identity without a subscription', async () => {
     const { wrapper } = await render(createResponse())
 
-    expect(findHeaderAction(wrapper, 'Manage subscription').exists()).toBe(false)
+    expect.soft(findHeaderAction(wrapper, 'Manage subscription').exists()).toBe(false)
   })
 })
 
@@ -1111,32 +1111,32 @@ describe('SubscriptionCard of a subscription bought in Google Play', () => {
   it('says where an active subscription is managed and offers nothing', async () => {
     const { wrapper } = await render(GOOGLE_PLAY_ON_LIGHT)
 
-    expect(getBadges(wrapper)).toStrictEqual([])
-    expect(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan', 'Renews', 'Storage'])
-    expect(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
-    expect(getRow(wrapper, 'Plan')).toBe('PlanLight, billed monthly')
-    expect(getOfferedButtons(wrapper)).toStrictEqual([])
+    expect.soft(getBadges(wrapper)).toStrictEqual([])
+    expect.soft(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan', 'Renews', 'Storage'])
+    expect.soft(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
+    expect.soft(getRow(wrapper, 'Plan')).toBe('PlanLight, billed monthly')
+    expect.soft(getOfferedButtons(wrapper)).toStrictEqual([])
   })
 
   it('says a canceled subscription will not renew and does not sell it again', async () => {
     const { wrapper } = await render({ ...GOOGLE_PLAY_ON_LIGHT, isCanceled: true })
 
-    expect(getBadges(wrapper)).toStrictEqual(['Won’t renew'])
-    expect(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan', 'Ends', 'Storage'])
-    expect(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
-    expect(getOfferedButtons(wrapper)).toStrictEqual([])
+    expect.soft(getBadges(wrapper)).toStrictEqual(['Won’t renew'])
+    expect.soft(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan', 'Ends', 'Storage'])
+    expect.soft(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
+    expect.soft(getOfferedButtons(wrapper)).toStrictEqual([])
   })
 
   it('says the payment failed and until when changes sync, and offers nothing', async () => {
     const { wrapper } = await render({ ...GOOGLE_PLAY_ON_LIGHT, ...PAYMENT_FAILED_IN_GRACE })
 
-    expect(getBadges(wrapper)).toStrictEqual([])
-    expect(wrapper.get('.subscription__note').text()).toBe(
+    expect.soft(getBadges(wrapper)).toStrictEqual([])
+    expect.soft(wrapper.get('.subscription__note').text()).toBe(
       'The payment did not go through. Changes keep syncing until November 27, 2026; update the payment method in Google Play to keep syncing.',
     )
-    expect(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan', 'Storage'])
-    expect(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
-    expect(getOfferedButtons(wrapper)).toStrictEqual([])
+    expect.soft(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan', 'Storage'])
+    expect.soft(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
+    expect.soft(getOfferedButtons(wrapper)).toStrictEqual([])
   })
 
   it('says the vaults can only be read while the payment failed, and offers nothing', async () => {
@@ -1146,24 +1146,24 @@ describe('SubscriptionCard of a subscription bought in Google Play', () => {
       isPaymentFailed: true,
     })
 
-    expect(getBadges(wrapper)).toStrictEqual([])
-    expect(wrapper.get('.subscription__note').text()).toBe(READ_ONLY_PAYMENT_FAILED_TEXT)
-    expect(getRow(wrapper, 'Plan')).toBe('PlanLight, billed monthly')
-    expect(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan'])
-    expect(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
-    expect(getOfferedButtons(wrapper)).toStrictEqual([])
+    expect.soft(getBadges(wrapper)).toStrictEqual([])
+    expect.soft(wrapper.get('.subscription__note').text()).toBe(READ_ONLY_PAYMENT_FAILED_TEXT)
+    expect.soft(getRow(wrapper, 'Plan')).toBe('PlanLight, billed monthly')
+    expect.soft(getRowNames(wrapper)).toStrictEqual(['Billing', 'Plan'])
+    expect.soft(getRow(wrapper, 'Billing')).toContain('Managed in Google Play')
+    expect.soft(getOfferedButtons(wrapper)).toStrictEqual([])
   })
 
   it('sells a plan after the subscription ended and no longer says where it was managed', async () => {
     const { wrapper } = await render({ ...READ_ONLY_ON_LIGHT, store: 'googlePlay' })
 
-    expect(getBadges(wrapper)).toStrictEqual([])
-    expect(wrapper.get('.subscription__note').text()).toBe(
+    expect.soft(getBadges(wrapper)).toStrictEqual([])
+    expect.soft(wrapper.get('.subscription__note').text()).toBe(
       'Changes stay on this device. The cloud deletes your synced vaults on January 12, 2027.',
     )
-    expect(getRowNames(wrapper)).toStrictEqual(['Plan'])
-    expect(getRow(wrapper, 'Plan')).toBe('PlanLight, billed monthly — ended November 13, 2026')
-    expect(getOfferedButtons(wrapper)).toStrictEqual([
+    expect.soft(getRowNames(wrapper)).toStrictEqual(['Plan'])
+    expect.soft(getRow(wrapper, 'Plan')).toBe('PlanLight, billed monthly — ended November 13, 2026')
+    expect.soft(getOfferedButtons(wrapper)).toStrictEqual([
       'Renew Light monthly',
       'Choose another plan',
       'I have a key',
@@ -1183,9 +1183,9 @@ describe('SubscriptionCard of a device that chooses the account server', () => {
 
       await openBuyDialog(wrapper)
 
-      expect(findDialog('Choose a plan')).toBeUndefined()
-      expect(wrapper.get('.subscription__note').text()).toContain('The payment did not go through.')
-      expect(getRow(wrapper, 'Plan')).toContain('Light')
+      expect.soft(findDialog('Choose a plan')).toBeUndefined()
+      expect.soft(wrapper.get('.subscription__note').text()).toContain('The payment did not go through.')
+      expect.soft(getRow(wrapper, 'Plan')).toContain('Light')
     },
   )
 })
@@ -1201,9 +1201,9 @@ describe.each(['appStore', 'other'] as const)(
     ])('offers nothing and has no Billing row when it is %s', async (_, response) => {
       const { wrapper } = await render({ ...response, store })
 
-      expect(getOfferedButtons(wrapper)).toStrictEqual([])
-      expect(getRowNames(wrapper)).toContain('Plan')
-      expect(getRowNames(wrapper)).not.toContain('Billing')
+      expect.soft(getOfferedButtons(wrapper)).toStrictEqual([])
+      expect.soft(getRowNames(wrapper)).toContain('Plan')
+      expect.soft(getRowNames(wrapper)).not.toContain('Billing')
     })
   },
 )
@@ -1212,7 +1212,7 @@ describe('SubscriptionCard of a subscription bought on the website', () => {
   it('has no Billing row', async () => {
     const { wrapper } = await render({ ...ACTIVE_ON_LIGHT, store: 'website' })
 
-    expect(getRowNames(wrapper)).toStrictEqual(['Plan', 'Renews', 'Storage'])
+    expect.soft(getRowNames(wrapper)).toStrictEqual(['Plan', 'Renews', 'Storage'])
   })
 
   it('offers only to update the payment method in grace', async () => {
@@ -1223,8 +1223,8 @@ describe('SubscriptionCard of a subscription bought on the website', () => {
       actions: ['openBillingPortal'],
     })
 
-    expect(getButtonNames(wrapper)).toStrictEqual(['Update payment method'])
-    expect(getRowNames(wrapper)).toStrictEqual(['Plan', 'Storage'])
+    expect.soft(getButtonNames(wrapper)).toStrictEqual(['Update payment method'])
+    expect.soft(getRowNames(wrapper)).toStrictEqual(['Plan', 'Storage'])
   })
 
   it('offers only to update the payment method when read only while the payment failed', async () => {
@@ -1235,13 +1235,13 @@ describe('SubscriptionCard of a subscription bought on the website', () => {
       actions: ['openBillingPortal'],
     })
 
-    expect(getButtonNames(wrapper)).toStrictEqual(['Update payment method'])
-    expect(wrapper.get('.subscription__note').text()).toBe(READ_ONLY_PAYMENT_FAILED_TEXT)
-    expect(getRowNames(wrapper)).toStrictEqual(['Plan'])
-    expect(getRow(wrapper, 'Plan')).toBe('PlanLight, $10 / month, billed monthly')
+    expect.soft(getButtonNames(wrapper)).toStrictEqual(['Update payment method'])
+    expect.soft(wrapper.get('.subscription__note').text()).toBe(READ_ONLY_PAYMENT_FAILED_TEXT)
+    expect.soft(getRowNames(wrapper)).toStrictEqual(['Plan'])
+    expect.soft(getRow(wrapper, 'Plan')).toBe('PlanLight, $10 / month, billed monthly')
     await findButton(wrapper, 'Update payment method')?.trigger('click')
     await flushPromises()
-    expect(openExternal).toHaveBeenCalledExactlyOnceWith(PORTAL_URL)
+    expect.soft(openExternal).toHaveBeenCalledExactlyOnceWith(PORTAL_URL)
   })
 
   it('offers no payment method to update when the server lists no portal', async () => {
@@ -1252,7 +1252,7 @@ describe('SubscriptionCard of a subscription bought on the website', () => {
       actions: [],
     })
 
-    expect(getButtonNames(wrapper)).toStrictEqual([])
+    expect.soft(getButtonNames(wrapper)).toStrictEqual([])
   })
 
   it('sells a plan and offers no payment method to update after the provider ended it', async () => {
@@ -1262,7 +1262,7 @@ describe('SubscriptionCard of a subscription bought on the website', () => {
       actions: ['openBillingPortal'],
     })
 
-    expect(getButtonNames(wrapper)).toStrictEqual([
+    expect.soft(getButtonNames(wrapper)).toStrictEqual([
       'Renew Light monthly',
       'Choose another plan',
       'I have a key',

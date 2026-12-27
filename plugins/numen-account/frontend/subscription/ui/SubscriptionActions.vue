@@ -61,7 +61,7 @@ function onLinkKey(): void {
     <button v-if="hasBuyOffers" type="button" class="subscription__link" @click="onChooseAnother">
       {{ words.chooseAnotherPlan }}
     </button>
-    <button v-if="canLinkKey" type="button" class="subscription__link" @click="onLinkKey">
+    <button v-if="canLinkKey && canRenew" type="button" class="subscription__link" @click="onLinkKey">
       {{ words.haveKey }}
     </button>
   </div>

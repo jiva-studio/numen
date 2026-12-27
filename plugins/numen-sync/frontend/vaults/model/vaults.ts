@@ -15,7 +15,7 @@ import { createVaultConnection } from './vaultConnection'
 import { getCloudRow, getVaultRows, isFreeVault } from './vaultRow'
 import { createVaultRemoval } from './vaultRemoval'
 
-const REFRESH_MS = 15_000
+const REFRESH_MS = 60_000
 const MAX_SKELETON_ROWS = 5
 
 /**
@@ -173,7 +173,7 @@ function followStore(
   const stopListing = repeatLoad(timer, reader.listCloud, false)
   return () => {
     stopFollowing()
-    stopListing()
+    void stopListing
   }
 }
 
@@ -202,7 +202,7 @@ export function useVaults(options: UseVaultsOptions) {
 
   const cloudVaults = computed(() => remote.value.filter((one) => !one.isConnected))
   const rows = computed(() => [
-    ...getVaultRows(vaults.value, now(), remote.value),
+    ...getVaultRows(vaults.value, new Date(0), remote.value),
     ...cloudVaults.value.map(getCloudRow),
   ])
   const freeVaults = computed(() => vaults.value.filter(isFreeVault))

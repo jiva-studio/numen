@@ -1,6 +1,6 @@
 import { computed, type Ref } from 'vue'
 import { getPlanOffer, type PlanOffer } from '../lib/subscriptionView'
-import { isInAppStore, type SubscriptionAccount } from './subscriptionAccount'
+import type { SubscriptionAccount } from './subscriptionAccount'
 
 export interface SubscriptionRenewalOptions {
   readonly account: SubscriptionAccount
@@ -22,8 +22,7 @@ export function useSubscriptionRenewal(options: SubscriptionRenewalOptions) {
     () =>
       account.status.value === 'ready' &&
       account.phase.value === 'active' &&
-      account.billing.value.isCanceled === true &&
-      !isInAppStore(account),
+      account.billing.value.isCanceled === true,
   )
   const offer = computed<PlanOffer | undefined>(() => {
     if (isPurchaseBlocked || !(canBuy.value || isRenewable.value)) return undefined
