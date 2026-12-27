@@ -522,12 +522,15 @@ func TestQueryReadsFrontmatterPropertiesHeadingsAndBatches(t *testing.T) {
 	if cands, err := uncached.GetNoteCandidates(t.Context(), vaultOne, domain.Address{Scheme: "https", Value: "example.com"}); err != nil || len(cands) != 0 {
 		t.Fatalf("GetNoteCandidates(https) = %v, %v", cands, err)
 	}
-	// Insert a non-note source so ListFilePaths returns it.
-	if _, err := db.ExecContext(t.Context(),
-		`INSERT INTO sources (vault_id, path, kind, size, modified_at) SELECT id, 'attachments/pic.png', 'file', 10, 0 FROM vaults WHERE identifier = ?`,
-		string(vaultOne),
-	); err != nil {
-		t.Fatal(err)
+	for path, kind := range map[string]domain.SourceKind{
+		"attachments/pic.png": domain.KindFile, "/plugin/example/messages/group/one": domain.KindPlugin,
+	} {
+		if _, err := db.ExecContext(t.Context(),
+			`INSERT INTO sources (vault_id, path, kind, size, modified_at) SELECT id, ?, ?, 10, 0 FROM vaults WHERE identifier = ?`,
+			path, string(kind), string(vaultOne),
+		); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if paths, err := uncached.ListFilePaths(t.Context(), vaultOne); err != nil || !slices.Equal(paths, []string{"attachments/pic.png"}) {
 		t.Fatalf("ListFilePaths = %v, %v", paths, err)

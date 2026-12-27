@@ -127,3 +127,27 @@ func TestListDocumentsWithinPathsReturnsOnlyTheSourcesAtThem(t *testing.T) {
 		t.Errorf("no paths listed %d documents, %v, want none", len(none), err)
 	}
 }
+
+func TestDocumentsWordsAndVectorsLeaveOutPluginSourcesAtTheGivenPaths(t *testing.T) {
+	db := openIndex(t)
+	const message = "/plugin/example/messages/group/one"
+	source{path: "a.md", kind: "note", large: "a", smalls: []string{"milk and bread"}}.save(t, db)
+	source{path: message, kind: string(domain.KindPlugin), large: "b", smalls: []string{"milk"}}.save(t, db)
+	embed(t, db, vaultA, "a.md", 0xF0)
+	embed(t, db, vaultA, message, 0xF0)
+	search := db.Chunks().Search()
+	paths := []string{"a.md", message}
+
+	listed, err := search.ListDocuments(t.Context(), vaultA, searchquery.DocumentQuery{Paths: paths, IsWithinPaths: true, Recipe: recipe})
+	if err != nil || len(listed) != 1 || listed[0].Path != "a.md" {
+		t.Errorf("listed %+v, %v, want the note", listed, err)
+	}
+	words, err := search.FindWords(t.Context(), vaultA, searchquery.WordQuery{Expression: "milk", Paths: paths, Limit: 10})
+	if err != nil || len(words) != 1 {
+		t.Errorf("found %v by words, %v, want the chunk of the note", words, err)
+	}
+	vectors, err := search.ListDocumentVectors(t.Context(), vaultA, searchquery.DocumentVectorQuery{Paths: paths, Recipe: recipe, Limit: 10})
+	if err != nil || len(vectors) != 1 {
+		t.Errorf("listed %d vectors, %v, want the one of the note", len(vectors), err)
+	}
+}

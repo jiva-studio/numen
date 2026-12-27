@@ -16,7 +16,8 @@ type QueryParser interface {
 	ParseQuery(text string, catalog searchquery.Catalog) (searchquery.RawNode, error)
 }
 
-// DocumentQueries lists the documents of a vault within a scope superset and reads its word index.
+// DocumentQueries lists the documents of a vault within a scope superset and reads its word index, plugin sources
+// left out.
 type DocumentQueries interface {
 	WordQueries
 	// ListDocuments returns the sources of one vault under any of q.PathPrefixes, of q.SourceKinds and at q.Paths,
@@ -32,7 +33,7 @@ type ChunkQueries interface {
 	ChunkPlaces
 }
 
-// VectorQueries reads vectors for a search by meaning.
+// VectorQueries reads vectors for a search by meaning. The searches leave out plugin sources.
 type VectorQueries interface {
 	// FindCoarseCandidates returns the chunks whose one-bit vectors are nearest the query, nearest first.
 	FindCoarseCandidates(ctx context.Context, vaultID domain.VaultID, q source.CoarseQuery) ([]domain.ChunkID, error)
@@ -43,7 +44,7 @@ type VectorQueries interface {
 	ListStoredVectors(ctx context.Context, q source.StoredVectorQuery) ([]source.StoredVector, error)
 }
 
-// WordQueries reads the word index for a words condition.
+// WordQueries reads the word index for a words condition. FindWords leaves out plugin sources.
 type WordQueries interface {
 	// FindWords returns the small chunks whose text matches the FTS5 expression, with their negated bm25,
 	// best first, within q.Paths when set, else within q.PathPrefixes and q.SourceKinds, at most q.Limit. An
@@ -72,7 +73,7 @@ type LinkReaders interface {
 	// for a note address the note with that identifier in this vault, for a name the notes the link
 	// resolution would consider.
 	GetNoteCandidates(ctx context.Context, vaultID domain.VaultID, address domain.Address) ([]string, error)
-	// ListFilePaths returns the paths of the sources of the vault that are not notes, ordered by path.
+	// ListFilePaths returns the paths of the sources of the vault that are neither notes nor plugin sources, ordered by path.
 	ListFilePaths(ctx context.Context, vaultID domain.VaultID) ([]string, error)
 	// ListLinksByName returns the links written in the notes of the vault whose target's last segment folds
 	// to the name, with the path of the note each is written in and without resolution.
