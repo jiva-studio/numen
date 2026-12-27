@@ -36,7 +36,6 @@ const PART_OF_HOOK: Readonly<Record<keyof Hooks, 'display' | 'events' | 'address
 const groupHooks = (hooks: Partial<Hooks>) => {
   const parts: Record<string, Record<string, object>> = {}
   for (const [name, hook] of Object.entries(hooks)) {
-    if (hook === undefined) continue
     const group = PART_OF_HOOK[name as keyof Hooks]
     parts[group] ??= {}
     parts[group][name] = hook as object
