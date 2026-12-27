@@ -7,18 +7,12 @@ import (
 	"time"
 )
 
-// manualClock is the clock of the plugin set by hand: a wait ends when Advance moves the clock past it.
+// manualClock is a clock that stands still: a wait ends only with its context.
 type manualClock struct {
 	mu      sync.Mutex
 	now     time.Time
-	waiters []*waiter
 	waited  []time.Duration
 	arrived chan struct{}
-}
-
-type waiter struct {
-	end  time.Time
-	done chan struct{}
 }
 
 func newManualClock(now time.Time) *manualClock {
@@ -33,33 +27,11 @@ func (c *manualClock) Now() time.Time {
 
 func (c *manualClock) Wait(ctx context.Context, d time.Duration) error {
 	c.mu.Lock()
-	w := &waiter{end: c.now.Add(d), done: make(chan struct{})}
-	c.waiters = append(c.waiters, w)
 	c.waited = append(c.waited, d)
 	c.mu.Unlock()
 	c.arrived <- struct{}{}
-	select {
-	case <-w.done:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-// Advance moves the clock and ends the waits that fall due.
-func (c *manualClock) Advance(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.now = c.now.Add(d)
-	kept := c.waiters[:0]
-	for _, w := range c.waiters {
-		if !w.end.After(c.now) {
-			close(w.done)
-			continue
-		}
-		kept = append(kept, w)
-	}
-	c.waiters = kept
+	<-ctx.Done()
+	return ctx.Err()
 }
 
 func (c *manualClock) awaitWait(t *testing.T) time.Duration {

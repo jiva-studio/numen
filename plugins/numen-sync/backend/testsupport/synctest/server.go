@@ -42,7 +42,6 @@ type Server struct {
 	hookPath     string
 	hookCallback func()
 	requests     int
-	protocol     string
 	seen         map[string]bool
 	ended        map[string]bool
 	streams      map[int]context.CancelFunc
@@ -166,7 +165,7 @@ func replay(w http.ResponseWriter, recorded *httptest.ResponseRecorder) {
 func newServer() *Server {
 	return &Server{
 		URL: "", AccountURL: "", Stack: nil, routes: nil, roots: nil, calls: map[string]int{}, mu: sync.Mutex{}, isDown: false,
-		lostPath: "", hookPath: "", hookCallback: nil, requests: 0, protocol: "", seen: map[string]bool{}, ended: map[string]bool{}, streams: map[int]context.CancelFunc{},
+		lostPath: "", hookPath: "", hookCallback: nil, requests: 0, seen: map[string]bool{}, ended: map[string]bool{}, streams: map[int]context.CancelFunc{},
 		nextStream: 0, channels: nil, bucketHost: "",
 		blob: blobEdge{mu: sync.Mutex{}, gets: 0, budget: 0, hasBudget: false, isCorrupted: false, uploadLimit: 0, hasUpLimit: false, downLimit: 0, hasDownLimit: false, log: nil, putStatuses: nil},
 	}
@@ -205,22 +204,15 @@ func (s *Server) isBlobHost(host string) bool { return s.bucketHost != "" && hos
 func (s *Server) takeToken(r *http.Request) *http.Request {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	changed := r
-	if s.protocol != "" {
-		changed = r.Clone(r.Context())
-		changed.Header.Set(accountprotocol.HeaderVersion, s.protocol)
-	}
 	token, hasToken := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !hasToken {
-		return changed
+		return r
 	}
 	if !s.ended[token] {
 		s.seen[token] = true
-		return changed
+		return r
 	}
-	if changed == r {
-		changed = r.Clone(r.Context())
-	}
+	changed := r.Clone(r.Context())
 	changed.Header.Set("Authorization", "Bearer ended")
 	return changed
 }
@@ -241,12 +233,6 @@ func (s *Server) openStream(r *http.Request) (*http.Request, func()) {
 		delete(s.streams, id)
 		s.mu.Unlock()
 	}
-}
-
-func (s *Server) SetProtocol(version uint32) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.protocol = strconv.FormatUint(uint64(version), 10)
 }
 
 func (s *Server) NewHTTP() *http.Client {
