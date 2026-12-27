@@ -119,7 +119,7 @@ func (p phoneVault) hasBytes() bool {
 	return err == nil
 }
 
-func TestAnAbsentFileIsListedAndRefusesAReadWithFileAbsent(t *testing.T) {
+func TestAnAbsentFileIsListed(t *testing.T) {
 	p := newPhoneVault(t, nil)
 	if res := p.put(t, guideContent); res.GetError() != 0 {
 		t.Fatalf("the put was answered %v", res)
@@ -129,18 +129,6 @@ func TestAnAbsentFileIsListedAndRefusesAReadWithFileAbsent(t *testing.T) {
 	if err != nil || len(listed.Msg.GetFiles()) != 1 || listed.Msg.GetFiles()[0].GetPath() != guidePath ||
 		listed.Msg.GetFiles()[0].GetModifiedUnixMs() != 1_700_000_000_123 {
 		t.Fatalf("the list was %v (%v)", listed.Msg, err)
-	}
-	read, err := p.client.ReadFile(t.Context(), connect.NewRequest(&v1.ReadFileRequest{Path: guidePath}))
-	if err != nil || read.Msg.GetError() != v1.ErrorCode_ERROR_CODE_FILE_ABSENT {
-		t.Errorf("a read of an absent file was answered %v (%v)", read.Msg, err)
-	}
-}
-
-func TestAnAbsentFileIsRefusedWhereAFileOfOtherContentIsHeld(t *testing.T) {
-	p := newPhoneVault(t, map[string]string{guidePath: "my own notes in a file"})
-
-	if res := p.put(t, guideContent); res.GetError() != v1.ErrorCode_ERROR_CODE_FILE_PRESENT {
-		t.Errorf("the put was answered %v, want FILE_PRESENT", res)
 	}
 }
 
@@ -162,34 +150,52 @@ func TestAFileIsFilledFromTheStoreOfThePluginThatCalls(t *testing.T) {
 	}
 }
 
-func TestAFillOfOtherBytesIsRefusedWithHashMismatch(t *testing.T) {
-	p := newPhoneVault(t, nil)
-	p.put(t, guideContent)
-	p.store.files["guide.part"] = []byte("damaged")
-
-	res, err := p.client.FillFile(t.Context(), connect.NewRequest(&v1.FillFileRequest{Path: guidePath, StoreName: "guide.part"}))
-
-	if err != nil || res.Msg.GetError() != v1.ErrorCode_ERROR_CODE_HASH_MISMATCH {
-		t.Errorf("the fill was answered %v (%v)", res.Msg, err)
-	}
-	if p.hasBytes() {
-		t.Error("a file is at the path after a mismatch")
+func TestTheCallsOfAbsentFilesReturnTheirErrorCodes(t *testing.T) {
+	differs := map[string]string{guidePath: "my own notes in a file"}
+	for _, test := range []struct {
+		name string
+		held map[string]string
+		call func(p phoneVault) (v1.ErrorCode, error)
+		want v1.ErrorCode
+	}{
+		{"put over a file that differs", differs, func(p phoneVault) (v1.ErrorCode, error) {
+			return p.put(t, guideContent).GetError(), nil
+		}, v1.ErrorCode_ERROR_CODE_FILE_PRESENT},
+		{"read of an absent file", nil, func(p phoneVault) (v1.ErrorCode, error) {
+			p.put(t, guideContent)
+			res, err := p.client.ReadFile(t.Context(), connect.NewRequest(&v1.ReadFileRequest{Path: guidePath}))
+			return res.Msg.GetError(), err
+		}, v1.ErrorCode_ERROR_CODE_FILE_ABSENT},
+		{"fill with other bytes", nil, func(p phoneVault) (v1.ErrorCode, error) {
+			p.put(t, guideContent)
+			p.store.files["guide.part"] = []byte("damaged")
+			res, err := p.client.FillFile(t.Context(), connect.NewRequest(&v1.FillFileRequest{Path: guidePath, StoreName: "guide.part"}))
+			return res.Msg.GetError(), err
+		}, v1.ErrorCode_ERROR_CODE_HASH_MISMATCH},
+		{"evict a changed file", differs, func(p phoneVault) (v1.ErrorCode, error) {
+			res, err := p.client.EvictFile(t.Context(), connect.NewRequest(&v1.EvictFileRequest{Path: guidePath, ExpectedHash: getGuideHash(guideContent)}))
+			return res.Msg.GetError(), err
+		}, v1.ErrorCode_ERROR_CODE_CHANGED},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			code, err := test.call(newPhoneVault(t, test.held))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if code != test.want {
+				t.Errorf("the call returned %v, want %v", code, test.want)
+			}
+		})
 	}
 }
 
-func TestAFileIsEvictedOnlyWhileItHasTheHashNamed(t *testing.T) {
-	p := newPhoneVault(t, map[string]string{guidePath: guideContent + ", then my notes"})
+func TestAnEvictedFileIsListedAsAbsent(t *testing.T) {
+	p := newPhoneVault(t, map[string]string{guidePath: guideContent})
 
-	changed, err := p.client.EvictFile(t.Context(), connect.NewRequest(&v1.EvictFileRequest{Path: guidePath, ExpectedHash: getGuideHash(guideContent)}))
-	if err != nil || changed.Msg.GetError() != v1.ErrorCode_ERROR_CODE_CHANGED || !p.hasBytes() {
-		t.Fatalf("the eviction of a changed file was answered %v (%v), bytes held: %v", changed.Msg, err, p.hasBytes())
-	}
-	kept, err := p.client.EvictFile(t.Context(), connect.NewRequest(&v1.EvictFileRequest{
-		Path: guidePath, ExpectedHash: getGuideHash(guideContent + ", then my notes"),
-	}))
+	evicted, err := p.client.EvictFile(t.Context(), connect.NewRequest(&v1.EvictFileRequest{Path: guidePath, ExpectedHash: getGuideHash(guideContent)}))
 
-	if err != nil || kept.Msg.GetError() != 0 || p.hasBytes() {
-		t.Fatalf("the eviction was answered %v (%v), bytes held: %v", kept.Msg, err, p.hasBytes())
+	if err != nil || evicted.Msg.GetError() != 0 || p.hasBytes() {
+		t.Fatalf("the eviction was answered %v (%v), bytes on disk: %v", evicted.Msg, err, p.hasBytes())
 	}
 	listed, err := p.client.ListAbsentFiles(t.Context(), connect.NewRequest(&v1.ListAbsentFilesRequest{}))
 	if err != nil || len(listed.Msg.GetFiles()) != 1 {

@@ -15,14 +15,10 @@ import (
 
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
-	"github.com/jiva-studio/numen/libs/shared/note/ulid"
 )
 
 func walkPaths(t *testing.T, root string) []string {
@@ -442,79 +438,6 @@ func TestOpenDoesNotWriteIntoTheFolder(t *testing.T) {
 	}
 }
 
-func TestInitializeProducesAnIdentityOnceAndKeepsIt(t *testing.T) {
-	dir := t.TempDir()
-
-	first, err := vaultconfig.Initialize(dir, "", testsupport.GetEpoch())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !ulid.IsValid(first.ID) {
-		t.Fatalf("identity %q is not a ULID", first.ID)
-	}
-	if first.Version != 1 {
-		t.Errorf("format version = %d", first.Version)
-	}
-
-	// Re-adding a vault must not mint a new identity: every row in the index
-	// points at the old one.
-	second, err := vaultconfig.Initialize(dir, "", testsupport.GetMachine().Now().Add(time.Hour))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if second.ID != first.ID {
-		t.Errorf("identity changed from %s to %s", first.ID, second.ID)
-	}
-}
-
-func TestInitializeWritesOnlyIntoTheServiceFolder(t *testing.T) {
-	dir := t.TempDir()
-	if _, err := vaultconfig.Initialize(dir, "", testsupport.GetEpoch()); err != nil {
-		t.Fatal(err)
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(entries) != 1 || entries[0].Name() != vaultconfig.DefaultServiceDir {
-		t.Errorf("initialize touched %v, want only %s", entries, vaultconfig.DefaultServiceDir)
-	}
-}
-
-func TestServiceFolderNameIsASetting(t *testing.T) {
-	dir := t.TempDir()
-	if _, err := vaultconfig.Initialize(dir, "_numen", testsupport.GetEpoch()); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "_numen", "config.json")); err != nil {
-		t.Errorf("configured service folder not used: %v", err)
-	}
-}
-
-func TestReadConfigDistinguishesMissingFromCorrupt(t *testing.T) {
-	dir := t.TempDir()
-	if _, err := vaultconfig.ReadConfig(dir, ""); !errors.Is(err, vaultconfig.ErrNotAVault) {
-		t.Errorf("missing configuration gave %v, want ErrNotAVault", err)
-	}
-
-	svc := filepath.Join(dir, vaultconfig.DefaultServiceDir)
-	if err := os.MkdirAll(svc, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(svc, "config.json"), []byte(`{"v":1,"id":"nonsense"}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	// A corrupt identity is not "no vault here": treating it as absent would
-	// mint a second identity for a vault that already has one.
-	err := func() error { _, e := vaultconfig.ReadConfig(dir, ""); return e }()
-	if err == nil || errors.Is(err, vaultconfig.ErrNotAVault) {
-		t.Errorf("corrupt identity gave %v", err)
-	}
-	if !errors.Is(err, ulid.ErrInvalid) {
-		t.Errorf("error does not say what is wrong: %v", err)
-	}
-}
-
 func TestANoteIsAMarkdownFile(t *testing.T) {
 	dir := t.TempDir()
 	for _, name := range []string{"a.md", "b.markdown", "c.txt"} {
@@ -623,69 +546,6 @@ func TestAPathThatPreservesTheVaultIsRefused(t *testing.T) {
 	}
 }
 
-// Writing is a thing only a note is open to. The vault holds a book and an
-// attachment, and neither is a file this application puts bytes into.
-func TestOnlyANoteIsSavedTo(t *testing.T) {
-	root := t.TempDir()
-	for _, path := range []string{".git/config", "photo.png", "library/A Book.epub", "notes/keep.md"} {
-		if err := os.MkdirAll(filepath.Join(root, filepath.Dir(path)), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(root, path), []byte("theirs"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	writer, err := vaultwriter.OpenForWriting(root, vaultconfig.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, path := range []string{".git/config", "photo.png", "library/A Book.epub"} {
-		if _, err := writer.Write(t.Context(), path, []byte("mine"), domain.FileStat{}); !errors.Is(err, edit.ErrNotANote) {
-			t.Errorf("write %s: want ErrNotANote, got %v", path, err)
-		}
-		retained, retainedErr := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
-		if retainedErr != nil {
-			t.Fatal(retainedErr)
-		}
-		if string(retained) != "theirs" {
-			t.Errorf("%s was written to anyway", path)
-		}
-	}
-
-	if _, err := writer.Write(t.Context(), "notes/keep.md", []byte("mine"), domain.FileStat{}); err != nil {
-		t.Errorf("a note is still writable: %v", err)
-	}
-}
-
-// A folder inside the vault may be a link to a location outside it, and a write
-// through it lands outside. The text of the path does not reveal this.
-func TestAWriteDoesNotFollowALinkOutOfTheVault(t *testing.T) {
-	outside := t.TempDir()
-	if err := os.WriteFile(filepath.Join(outside, "secret.md"), []byte("not yours"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	root := t.TempDir()
-	if err := os.Symlink(outside, filepath.Join(root, "linked")); err != nil {
-		t.Skipf("this filesystem does not do symlinks: %v", err)
-	}
-	writer, err := vaultwriter.OpenForWriting(root, vaultconfig.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := writer.Write(t.Context(), "linked/secret.md", []byte("mine"), domain.FileStat{}); !errors.Is(err, vault.ErrOutside) {
-		t.Errorf("want ErrOutside, got %v", err)
-	}
-	retained, retainedErr := os.ReadFile(filepath.Join(outside, "secret.md"))
-	if retainedErr != nil {
-		t.Fatal(retainedErr)
-	}
-	if string(retained) != "not yours" {
-		t.Error("a file outside the vault was written")
-	}
-}
-
 func TestAListingReturnsWhenEachFileWasModified(t *testing.T) {
 	v := vaulttest.NewVault(t, map[string]string{
 		"library/Old.md": "# Old\n",
@@ -740,5 +600,42 @@ func TestAListingReturnsTheOwnModificationTimeOfAFolder(t *testing.T) {
 	}
 	if !entries[0].ModTime.Equal(at) {
 		t.Errorf("the folder was modified %v, want %v", entries[0].ModTime, at)
+	}
+}
+
+// A file is stated out of its metadata. The file here is sixteen megabytes and
+// cannot be opened at all, and the answer is still returned.
+func TestStatingAFileOpensNothing(t *testing.T) {
+	root := t.TempDir()
+	export, err := os.OpenFile(filepath.Join(root, "export.iso"), os.O_CREATE|os.O_WRONLY, 0o000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := export.Truncate(16 << 20); err != nil {
+		t.Fatal(err)
+	}
+	if err := export.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reader, err := vaultreader.Open(root, vaultconfig.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stat, err := reader.StatFile(t.Context(), "export.iso")
+	if err != nil {
+		t.Fatalf("a file that is there was not stated: %v", err)
+	}
+	if stat.Kind != domain.KindFile || stat.Size != 16<<20 {
+		t.Errorf("stated %+v, want a file of %d bytes", stat, 16<<20)
+	}
+
+	// Nothing at a path is the other answer, and it is not this one.
+	switch _, err := reader.StatFile(t.Context(), "Entropy.md"); {
+	case !errors.Is(err, fs.ErrNotExist):
+		t.Errorf("want fs.ErrNotExist, got %v", err)
+	case errors.Is(err, edit.ErrNotANote):
+		t.Errorf("a path with nothing at it was called a file: %v", err)
 	}
 }

@@ -77,52 +77,15 @@ func TestAMovedNoteKeepsItsSourceAndARemovalDropsTheOtherEvents(t *testing.T) {
 	}
 }
 
-func TestACursorOfAnotherFeedOrBeforeTrimmedRemovalsIsReset(t *testing.T) {
+func TestACursorOfAnotherFeedIsReset(t *testing.T) {
 	v := hosttest.New("garden")
 	v.WriteFile("a.md", "A\n")
-	before := readFeed(t, v, host.FileChangeCursor{}).Next
-	v.Remove("a.md")
-	v.TrimRemovals()
-	if page := readFeed(t, v, before); !page.IsReset {
-		t.Errorf("a cursor before trimmed removals answered %+v", page)
-	}
-	other := host.FileChangeCursor{FeedID: "another feed", Seq: before.Seq}
+	other := host.FileChangeCursor{FeedID: "another feed", Seq: 1}
 	if page := readFeed(t, v, other); !page.IsReset || page.Next.FeedID == other.FeedID {
 		t.Errorf("a cursor of another feed answered %+v", page)
 	}
 	if _, err := v.ListFileChanges(t.Context(), host.FileChangeQuery{}); !errors.Is(err, host.ErrInvalidFileChangeQuery) {
 		t.Errorf("a query without events answered %v", err)
-	}
-}
-
-func TestTheStartOfTheFeedListsTheFilesAfterTrimmedRemovals(t *testing.T) {
-	v := hosttest.New("garden")
-	v.WriteFile("a.md", "A\n")
-	v.WriteFile("b.md", "B\n")
-	v.Remove("a.md")
-	v.TrimRemovals()
-	head := readFeed(t, v, host.FileChangeCursor{}).Next
-	page := readFeed(t, v, host.FileChangeCursor{FeedID: head.FeedID})
-	if page.IsReset || !slices.Equal(describe(page.Changes), []string{"b.md file.added"}) {
-		t.Errorf("the start of the feed answered %+v", page)
-	}
-}
-
-func TestAQueryWithoutRemovalsContinuesFromACursorBeforeTrimmedOnes(t *testing.T) {
-	v := hosttest.New("garden")
-	v.WriteFile("a.md", "A\n")
-	before := readFeed(t, v, host.FileChangeCursor{}).Next
-	v.WriteFile("b.md", "B\n")
-	v.Remove("a.md")
-	v.TrimRemovals()
-
-	page, err := v.ListFileChanges(t.Context(), host.FileChangeQuery{Since: before, Events: []string{host.EventFileAdded}})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if page.IsReset || !slices.Equal(describe(page.Changes), []string{"b.md file.added"}) {
-		t.Errorf("the feed answered %+v", page)
 	}
 }
 

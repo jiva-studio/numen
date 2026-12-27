@@ -38,8 +38,8 @@ type batchLock interface {
 	list() []domain.VaultID
 }
 
-// batchWatch shows the notes without a good run as running while a batch is to run them, and reports
-// whether a tab of a note is open.
+// batchWatch shows a note as running while a batch is to run it, and reports whether a tab of a note is
+// open.
 type batchWatch interface {
 	queue(key watchKey)
 	dequeue(key watchKey)
@@ -125,9 +125,10 @@ func (b *Batch) MarkStale(ctx context.Context, vault domain.VaultID) error {
 // debounce since it went stale ended. The searches open in a tab go first, the others in path order. A
 // search without a good run is running from the start of the batch. Before each search the batch lets the
 // interactive runs of the vault that wait go first, and an interactive run that comes cancels the search
-// of the batch on its way, which the batch runs again after it. Its searches are background searches, for
-// which the core shows no task; it reports the runs as one task of the plugin. When a stale search waits,
-// a timer runs RunDue again at the end of its wait, for as long as the process lives.
+// of the batch on its way. The note of that search stays running, and the batch runs it again when it is
+// still due after the interactive run. Its searches are background searches, for which the core shows no
+// task; it reports the runs as one task of the plugin. When a stale search waits, a timer runs RunDue
+// again at the end of its wait, for as long as the process lives.
 func (b *Batch) RunDue(ctx context.Context, vault domain.VaultID) error {
 	unlock, err := b.locks.lockBatch(ctx, vault)
 	if err != nil {
@@ -142,12 +143,6 @@ func (b *Batch) RunDue(ctx context.Context, vault domain.VaultID) error {
 	return b.runBatch(ctx, vault, v, due)
 }
 
-// dueSearch is a saved search a batch runs, and whether it has no good run yet.
-type dueSearch struct {
-	search
-	isNew bool
-}
-
 // dueCheck is whether a saved search is due, the time it is due at when it is not, whether it has no good
 // run yet and whether a tab of it is open.
 type dueCheck struct {
@@ -157,7 +152,7 @@ type dueCheck struct {
 	runAt     time.Time
 }
 
-func (b *Batch) listDueSearches(ctx context.Context, vault domain.VaultID, v Vault) ([]dueSearch, error) {
+func (b *Batch) listDueSearches(ctx context.Context, vault domain.VaultID, v Vault) ([]search, error) {
 	_, unlock, err := b.locks.lockBackground(ctx, vault)
 	if err != nil {
 		return nil, err
@@ -171,22 +166,32 @@ func (b *Batch) listDueSearches(ctx context.Context, vault domain.VaultID, v Vau
 		return nil, err
 	}
 	settings, now := b.getSettings(), getNow(b.clock)
-	var due, watched []dueSearch
+	var due, watched []search
 	var wakeAt time.Time
 	for _, one := range searches {
-		isWatched := b.watches.isWatched(watchKey{vault: vault, path: one.path})
-		check := checkDueSearch(ctx, v, one, isWatched, settings, now)
+		key := watchKey{vault: vault, path: one.path}
+		check := checkDueSearch(ctx, v, one, b.watches.isWatched(key), settings, now)
+		if check.isDue && check.isNew {
+			b.watches.queue(key)
+		}
 		switch {
 		case check.isDue && check.isWatched:
-			watched = append(watched, dueSearch{search: one, isNew: check.isNew})
+			watched = append(watched, one)
 		case check.isDue:
-			due = append(due, dueSearch{search: one, isNew: check.isNew})
-		case !check.runAt.IsZero() && (wakeAt.IsZero() || check.runAt.Before(wakeAt)):
-			wakeAt = check.runAt
+			due = append(due, one)
+		default:
+			wakeAt = getEarlierTime(wakeAt, check.runAt)
 		}
 	}
 	b.schedule(ctx, vault, wakeAt)
 	return append(watched, due...), nil
+}
+
+func getEarlierTime(first, second time.Time) time.Time {
+	if second.IsZero() || (!first.IsZero() && !second.Before(first)) {
+		return first
+	}
+	return second
 }
 
 func checkDueSearch(ctx context.Context, v Vault, one search, isWatched bool, settings Settings, now time.Time) dueCheck {
@@ -231,7 +236,7 @@ func (b *Batch) schedule(ctx context.Context, vault domain.VaultID, wakeAt time.
 	})
 }
 
-func (b *Batch) runBatch(ctx context.Context, vault domain.VaultID, v Vault, due []dueSearch) (err error) {
+func (b *Batch) runBatch(ctx context.Context, vault domain.VaultID, v Vault, due []search) (err error) {
 	task := host.Task{
 		ID: taskID, Title: taskTitle, Detail: "", CompletedCount: 0, TotalCount: int64(len(due)), Unit: host.UnitThings,
 		FailureReason: "", IsUserStarted: false,
@@ -240,17 +245,10 @@ func (b *Batch) runBatch(ctx context.Context, vault domain.VaultID, v Vault, due
 	defer func() {
 		err = errors.Join(err, b.tasks.FinishTask(context.WithoutCancel(ctx), taskID))
 	}()
-	for _, one := range due {
-		if one.isNew {
-			b.watches.queue(watchKey{vault: vault, path: one.path})
-		}
-	}
 	next := 0
 	defer func() {
 		for _, one := range due[next:] {
-			if one.isNew {
-				b.watches.dequeue(watchKey{vault: vault, path: one.path})
-			}
+			b.watches.dequeue(watchKey{vault: vault, path: one.path})
 		}
 	}()
 	var failures []error
@@ -275,7 +273,7 @@ func (b *Batch) runBatch(ctx context.Context, vault domain.VaultID, v Vault, due
 	return errors.Join(errors.Join(failures...), reportErr)
 }
 
-func (b *Batch) runQueuedSearch(ctx context.Context, vault domain.VaultID, v Vault, one dueSearch) (bool, error) {
+func (b *Batch) runQueuedSearch(ctx context.Context, vault domain.VaultID, v Vault, one search) (bool, error) {
 	key := watchKey{vault: vault, path: one.path}
 	runCtx, unlock, err := b.locks.lockBackground(ctx, vault)
 	if err != nil {
@@ -283,10 +281,11 @@ func (b *Batch) runQueuedSearch(ctx context.Context, vault domain.VaultID, v Vau
 		return false, err
 	}
 	defer unlock()
-	if !checkDueSearch(runCtx, v, one.search, b.watches.isWatched(key), b.getSettings(), getNow(b.clock)).isDue {
+	if !checkDueSearch(runCtx, v, one, b.watches.isWatched(key), b.getSettings(), getNow(b.clock)).isDue {
 		b.watches.dequeue(key)
 		return false, nil
 	}
+	b.watches.queue(key)
 	batch := job{vaultID: vault, vault: v, path: one.path, priority: host.SearchPriorityBackground, isBackground: true}
 	_, err = b.runs.run(runCtx, batch)
 	if ctx.Err() == nil && errors.Is(context.Cause(runCtx), errYielded) {

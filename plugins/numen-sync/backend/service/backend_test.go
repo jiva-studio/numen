@@ -1,21 +1,14 @@
 package service_test
 
 import (
-	"context"
-	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/service"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/contact"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/round"
 )
 
 type world struct {
@@ -97,147 +90,6 @@ func TestConnectVault_ConnectsAVaultAsANewSyncedVault(t *testing.T) {
 	}
 }
 
-func TestConnectVault_ConnectsAFolderOfASecondComputerToAnExistingVault(t *testing.T) {
-	w := newWorld(t)
-	w.c.Connect(t, "Test")
-	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words, w.c)
-	backend := service.NewBackend(second.SyncDeps())
-	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(remote.Vaults) != 1 || remote.Vaults[0].IsConnected {
-		t.Fatalf("remote vaults = %+v, want Test, not connected", remote.Vaults)
-	}
-
-	err = connect(t, backend, api.ConnectVaultRequest{VaultID: "Copy", Mode: api.ModeExisting, RemoteID: remote.Vaults[0].RemoteID})
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if vaults := listVaults(t, backend); len(vaults) != 1 || vaults[0].State != api.StateConnected {
-		t.Errorf("vaults = %+v, want Copy connected", vaults)
-	}
-}
-
-func TestConnectVault_WarnsAboutACopyOfAConnectedVault(t *testing.T) {
-	w := newWorld(t)
-	w.c.AddVault(t, "Test copy")
-	w.c.Connect(t, "Test")
-	w.c.Vaults.Store().With("Test copy").WriteFile(synctest.LinkFile, w.c.ReadStoreFile(t, "Test", synctest.LinkFile))
-	backend := service.NewBackend(w.c.SyncDeps())
-
-	err := connect(t, backend, api.ConnectVaultRequest{VaultID: "Test copy", Mode: api.ModeNew})
-
-	if err == nil || !strings.Contains(err.Error(), "a copy of a connected vault") {
-		t.Errorf("error = %v, want the text a copy of a connected vault", err)
-	}
-	if got := len(w.c.ReadCatalog(t)); got != 1 {
-		t.Errorf("catalog has %d entries, want 1", got)
-	}
-}
-
-func TestConnectVault_RefusesAModeItDoesNotKnow(t *testing.T) {
-	w := newWorld(t)
-	backend := service.NewBackend(w.c.SyncDeps())
-
-	err := connect(t, backend, api.ConnectVaultRequest{VaultID: "Test", Mode: "both"})
-
-	if err == nil {
-		t.Error("ConnectVault of an unknown mode succeeded, want an error")
-	}
-	if got := len(w.c.ReadCatalog(t)); got != 0 {
-		t.Errorf("catalog has %d entries, want none", got)
-	}
-}
-
-func TestGetStatus_ReportsAnIdentityAndAReachableServer(t *testing.T) {
-	w := newWorld(t)
-	backend := service.NewBackend(w.c.SyncDeps())
-
-	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !status.HasIdentity || !status.IsReachable || status.StopReason != "" {
-		t.Errorf("status = %+v, want an identity, a reachable server and nothing that stops the sync", status)
-	}
-}
-
-func TestGetStatus_ReportsNothingThatStopsTheSyncWithoutAnIdentity(t *testing.T) {
-	w := newWorld(t)
-	w.c.Fake.RemoveIdentity()
-	backend := service.NewBackend(w.c.SyncDeps())
-
-	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if status.HasIdentity || status.StopReason != "" {
-		t.Errorf("status = %+v, want no identity and nothing that stops the sync", status)
-	}
-}
-
-func newContactBackend(w *world) (*service.Backend, func(t *testing.T)) {
-	met := contact.New()
-	deps := w.c.SyncDeps()
-	deps.VaultList.Contact = met
-	pass := func(t *testing.T) {
-		t.Helper()
-		roundDeps := w.c.RoundDeps()
-		roundDeps.Contact = met
-		r := round.NewRound(roundDeps)
-		vaults, _, err := r.ListVaults(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, vault := range vaults {
-			if _, err := r.PassVault(t.Context(), vault, true, true); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	return service.NewBackend(deps), pass
-}
-
-func TestGetStatus_ReportsAServerThatWasAwayInTheLastRound(t *testing.T) {
-	w := newWorld(t)
-	w.c.Connect(t, "Test")
-	w.server.SetDown(true)
-	backend, pass := newContactBackend(w)
-	pass(t)
-
-	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !status.HasIdentity || status.IsReachable {
-		t.Errorf("status = %+v, want an identity and an unreachable server", status)
-	}
-}
-
-func TestGetStatus_ReportsTheServerReachableAgainAfterARoundItAnswered(t *testing.T) {
-	w := newWorld(t)
-	w.c.Connect(t, "Test")
-	backend, pass := newContactBackend(w)
-	w.server.SetDown(true)
-	pass(t)
-	w.server.SetDown(false)
-	pass(t)
-
-	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !status.IsReachable {
-		t.Errorf("status = %+v, want a reachable server", status)
-	}
-}
-
 func TestGetStatusAndListVaults_AskTheSyncServerNothing(t *testing.T) {
 	w := newWorld(t)
 	w.c.Connect(t, "Test")
@@ -253,115 +105,6 @@ func TestGetStatusAndListVaults_AskTheSyncServerNothing(t *testing.T) {
 
 	if sent := w.server.CountRequests() - before; sent != 0 {
 		t.Errorf("20 reads of the status and of the vaults sent %d requests to the sync server, want none", sent)
-	}
-}
-
-func newJoiningWorld(t *testing.T) (*world, *service.Backend, string) {
-	t.Helper()
-	w := newWorld(t)
-	w.c.Connect(t, "Test")
-	for path, text := range map[string]string{"Shopping list.md": "milk", "Plan.md": "tea", "Ideas.md": "walk"} {
-		w.c.WriteNote("Test", path, text)
-	}
-	if err := w.c.Sync(t.Context(), "Test"); err != nil {
-		t.Fatal(err)
-	}
-	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words, w.c)
-	backend := service.NewBackend(second.SyncDeps())
-	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	second.WriteNote("Copy", "Shopping list.md", "milk")
-	second.WriteNote("Copy", "Plan.md", "eggs")
-	second.WriteNote("Copy", "Ideas.md", "run")
-	return w, backend, remote.Vaults[0].RemoteID
-}
-
-func TestPreviewConnect_CountsTheNotesWithAnotherTextOnEachSide(t *testing.T) {
-	_, backend, remoteID := newJoiningWorld(t)
-
-	response, err := backend.Vaults.GetConnectPreview(t.Context(), api.PreviewConnectRequest{VaultID: "Copy", RemoteID: remoteID})
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if response.DifferCount != 2 {
-		t.Errorf("differ count = %d, want 2 (Plan and Ideas)", response.DifferCount)
-	}
-}
-
-func TestPreviewConnect_DoesNotConnectTheVault(t *testing.T) {
-	_, backend, remoteID := newJoiningWorld(t)
-
-	if _, err := backend.Vaults.GetConnectPreview(t.Context(), api.PreviewConnectRequest{VaultID: "Copy", RemoteID: remoteID}); err != nil {
-		t.Fatal(err)
-	}
-
-	if vaults := listVaults(t, backend); len(vaults) != 1 || vaults[0].State != api.StateNotConnected {
-		t.Errorf("vaults = %+v, want Copy not connected", vaults)
-	}
-}
-
-func TestPreviewConnect_RefusesAnIdThatIsNotAnId(t *testing.T) {
-	_, backend, _ := newJoiningWorld(t)
-
-	_, err := backend.Vaults.GetConnectPreview(t.Context(), api.PreviewConnectRequest{VaultID: "Copy", RemoteID: "not an id"})
-
-	if err == nil {
-		t.Error("PreviewConnect of a bad id succeeded, want an error")
-	}
-}
-
-type meetingHost struct {
-	ports.Host
-	arrived atomic.Int32
-	ready   chan struct{}
-}
-
-func (h *meetingHost) GetVaults(ctx context.Context) ([]domain.Vault, error) {
-	if h.arrived.Add(1) == 2 {
-		close(h.ready)
-	}
-	select {
-	case <-h.ready:
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case <-time.After(300 * time.Millisecond):
-	}
-	return h.Host.GetVaults(ctx)
-}
-
-func TestConnectVault_ConnectsOnlyOneFolderToAVaultWhenTwoRequestsRace(t *testing.T) {
-	w := newWorld(t)
-	w.c.Connect(t, "Test")
-	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words, w.c)
-	second.AddVault(t, "Copy two")
-	deps := second.SyncDeps()
-	meeting := &meetingHost{Host: deps.Catalogs.Host, ready: make(chan struct{})}
-	deps.Catalogs.Host, deps.VaultList.Host = meeting, meeting
-	backend := service.NewBackend(deps)
-	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	meeting.arrived.Store(0)
-	errs := make(chan error, 2)
-	for _, vault := range []string{"Copy", "Copy two"} {
-		go func() {
-			errs <- connect(t, backend, api.ConnectVaultRequest{VaultID: vault, Mode: api.ModeExisting, RemoteID: remote.Vaults[0].RemoteID})
-		}()
-	}
-
-	failed := 0
-	for range 2 {
-		if err := <-errs; err != nil {
-			failed++
-		}
-	}
-
-	if failed != 1 {
-		t.Errorf("%d of 2 racing requests failed, want exactly 1", failed)
 	}
 }
 

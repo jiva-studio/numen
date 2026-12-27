@@ -56,14 +56,14 @@ func (t gatedTransfers) PlaceFile(ctx context.Context, name, path, expectedHash 
 }
 
 func TestResolve_KeepsTwoFilesWithTheSameBytesInTheirCopiesAtTheSameTime(t *testing.T) {
-	s := newSetup(t)
-	s.root.WriteFile(pdf, "scanned page \x89\x00\xff")
-	s.root.WriteFile("Papers/Scan.pdf", "scanned page \x89\x00\xff")
+	s := newSetup()
+	s.vault.put(pdf, "scanned page \x89\x00\xff")
+	s.vault.put("Papers/Scan.pdf", "scanned page \x89\x00\xff")
 	inputs := []ports.ConflictInput{
-		s.input(t, pdf, "edited there", new(int)),
-		s.input(t, "Papers/Scan.pdf", "scanned there", new(int)),
+		s.input(pdf, "edited there", new(int)),
+		s.input("Papers/Scan.pdf", "scanned there", new(int)),
 	}
-	gated := gatedHost{Host: s.host, read: newBarrier(), place: newBarrier()}
+	gated := gatedHost{Host: s.vault, read: newBarrier(), place: newBarrier()}
 	res := resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: gated})
 	errs := make([]error, len(inputs))
 	var done sync.WaitGroup
@@ -78,7 +78,7 @@ func TestResolve_KeepsTwoFilesWithTheSameBytesInTheirCopiesAtTheSameTime(t *test
 		}
 	}
 	for _, copyPath := range []string{"Papers/Report (conflict 2026-11-23).pdf", "Papers/Scan (conflict 2026-11-23).pdf"} {
-		if got, _ := s.text(copyPath); got != "scanned page \x89\x00\xff" {
+		if got, _ := s.vault.get(copyPath); got != "scanned page \x89\x00\xff" {
 			t.Errorf("copy %s = %q, want the local bytes", copyPath, got)
 		}
 	}

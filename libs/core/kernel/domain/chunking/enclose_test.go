@@ -47,3 +47,16 @@ func TestASmallChunkBeforeEveryLargeOneDoesNotHideTheNext(t *testing.T) {
 		t.Errorf("the chunk at 110 did not go under the large chunk: %v", target[0].Small)
 	}
 }
+
+func TestASmallChunkOutsideEveryLargeOneIsDropped(t *testing.T) {
+	large := []Chunk{{Start: 10, Length: 20}, {Start: 25, Length: 20}}
+	small := []Chunk{{Start: 0, Length: 4}, {Start: 12, Length: 6}, {Start: 28, Length: 8}, {Start: 60, Length: 4}}
+
+	enclosed := enclose(large, small)
+	if len(enclosed[0].Small) != 1 || enclosed[0].Small[0].Start != 12 {
+		t.Errorf("the first large chunk has %+v, want the small chunk at 12", enclosed[0].Small)
+	}
+	if len(enclosed[1].Small) != 1 || enclosed[1].Small[0].Start != 28 {
+		t.Errorf("the second large chunk has %+v, want the small chunk at 28", enclosed[1].Small)
+	}
+}

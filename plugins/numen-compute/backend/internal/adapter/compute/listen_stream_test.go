@@ -67,6 +67,9 @@ func TestARecognitionAsksNova3WithInterimResultsAndTheLanguageOfTheStream(t *tes
 			t.Error(err)
 		}
 
+		if bearers := fake.ListBearers(); len(bearers) != 1 || bearers[0].Authorization != "Bearer "+token {
+			t.Errorf("%s: bearers %v, want the session once", name, bearers)
+		}
 		streams := fake.ListListenStreams()
 		if len(streams) != 1 {
 			t.Fatalf("%s: %d recognitions, want one", name, len(streams))
@@ -95,12 +98,13 @@ func TestARecognitionReadsTheErrorStatusOfTheServer(t *testing.T) {
 	_, fake, address := newServerAndAddress(t)
 	server := compute.New(http.DefaultClient)
 
-	_, refused := server.OpenListen(t.Context(), address, "ended-session", dictation.Stream{Format: oggStream, Language: ""})
-	fake.SetTokenLimit(0)
+	fake.AnswerUnauthorized(fakecompute.ListenPath)
+	_, refused := server.OpenListen(t.Context(), address, token, dictation.Stream{Format: oggStream, Language: ""})
+	fake.SetLimitCode(fakecompute.LimitReached)
 	_, overLimit := server.OpenListen(t.Context(), address, token, dictation.Stream{Format: oggStream, Language: ""})
 
 	if !errors.Is(refused, session.ErrUnauthenticated) {
-		t.Errorf("another token gave %v, want ErrUnauthenticated", refused)
+		t.Errorf("an answer 401 gave %v, want ErrUnauthenticated", refused)
 	}
 	if _, isLimit := errors.AsType[session.LimitReachedError](overLimit); !isLimit {
 		t.Errorf("a recognition over the limit gave %v, want a LimitReachedError", overLimit)
@@ -244,7 +248,7 @@ func TestARecognitionReturnsTheTextsOfItsResultsAndSkipsTheOtherMessages(t *test
 }
 
 func TestARecognitionOpensOverHTTPS(t *testing.T) {
-	fake := fakecompute.New(token)
+	fake := fakecompute.New()
 	answering := httptest.NewTLSServer(fake)
 	t.Cleanup(answering.Close)
 

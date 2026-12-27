@@ -1,18 +1,14 @@
-// Package healthtest is a host that keeps the health items a plugin reports, for the tests of a plugin.
-// It keeps one list per test and checks the key of every item as the real host does
-// (libs/core/kernel/domain/plugin/health.go, CheckHealthKey) and the limits of the text and the detail, and nothing else.
+// Package healthtest records the health items a plugin reports and clears, for the tests of a plugin. It takes every
+// item and every key: the rules of an item are in the core (libs/core/kernel/domain/plugin/health.go).
 package healthtest
 
 import (
 	"context"
-	"fmt"
 	"net/http/httptest"
 	"net/url"
-	"regexp"
 	"slices"
 	"sync"
 	"testing"
-	"unicode/utf8"
 
 	"connectrpc.com/connect"
 
@@ -90,14 +86,6 @@ func (h *service) ReportHealth(
 	_ context.Context, req *connect.Request[v1.ReportHealthRequest],
 ) (*connect.Response[v1.ReportHealthResponse], error) {
 	in := req.Msg.GetItem()
-	if err := checkKey(in.GetKey()); err != nil {
-		return nil, err
-	}
-	if utf8.RuneCountInString(in.GetText()) > health.MaxTextLength || utf8.RuneCountInString(in.GetDetail()) > health.MaxDetailLength {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(
-			"invalid health item: the text of the item %q is longer than %d characters or its detail longer than %d",
-			in.GetKey(), health.MaxTextLength, health.MaxDetailLength))
-	}
 	item := health.Item{Key: in.GetKey(), Severity: readSeverity(in.GetSeverity()), Text: in.GetText(), Detail: in.GetDetail()}
 	if action := in.GetAction(); action != nil {
 		item.Action = &health.Action{Command: action.GetCommand(), Values: action.GetValues(), Title: action.GetTitle()}
@@ -116,9 +104,6 @@ func (h *service) ClearHealth(
 	_ context.Context, req *connect.Request[v1.ClearHealthRequest],
 ) (*connect.Response[v1.ClearHealthResponse], error) {
 	key := req.Msg.GetKey()
-	if err := checkKey(key); err != nil {
-		return nil, err
-	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.items, key)
@@ -136,15 +121,4 @@ func readSeverity(severity v1.HealthSeverity) health.Severity {
 		return 0
 	}
 	return 0
-}
-
-const maxKeyLength = 32
-
-var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
-
-func checkKey(key string) error {
-	if len(key) > maxKeyLength || !keyPattern.MatchString(key) {
-		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("invalid health item: the key %q is not accepted by the host", key))
-	}
-	return nil
 }

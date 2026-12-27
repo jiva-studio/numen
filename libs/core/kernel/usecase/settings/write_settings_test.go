@@ -8,7 +8,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
@@ -91,5 +90,16 @@ func TestWriteSettingsFailsWhenThePersistedFileCannotBeRead(t *testing.T) {
 	}
 	if !slices.Equal(events, []string{"write file", "refresh events"}) {
 		t.Errorf("events = %v, want the write and the refresh", events)
+	}
+}
+
+func TestAWriteThatFailsRefreshesNoReader(t *testing.T) {
+	var events []string
+	file := &memoryFile{failure: errRead}
+
+	_, err := newWriter(file, none.PluginSettings{}, &events).Write([]settingsdomain.Setting{{Path: []string{"app", "appearance", "theme"}, JSON: `"preset:night"`}})
+
+	if !errors.Is(err, errRead) || slices.Contains(events, "refresh events") {
+		t.Errorf("the error is %v and the events %v, want the reason and no refresh", err, events)
 	}
 }

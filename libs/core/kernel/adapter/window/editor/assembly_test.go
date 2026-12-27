@@ -234,7 +234,7 @@ func (w readingParts) ReadWholeVault(
 	return indexing.NewReadWholeVault(w.scan(db, rebuild), texts, embed.EmbedWithProgress), nil
 }
 
-func openThemes(registryPath string, interfaceScale, textScale float64, say func(string)) (*theme.Service, error) {
+func openThemes(registryPath string, say func(string)) (*theme.Service, error) {
 	folder := filepath.Dir(registryPath)
 	hub := vaultwatch.NewHub()
 	files, err := themefiles.OpenAt(filepath.Join(folder, "themes"), hub.GetShared())
@@ -290,7 +290,7 @@ func openThemes(registryPath string, interfaceScale, textScale float64, say func
 	readAppearance := appearanceReaderFunc(settingsusecase.NewReadAppearance(readUnchecked).Execute)
 	writeAppearance := appearanceWriterFunc(settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, write).Execute)
 	warnings := themeWarningsFunc(say)
-	scales := themeusecase.NewScales(interfaceScale, textScale)
+	scales := themeusecase.NewScales(0, 0)
 	interfaceBounds, textBounds := settingsadapter.NewAppDeclaration().GetInterfaceScaleBounds(), settingsadapter.NewAppDeclaration().GetTextScaleBounds()
 	return theme.NewService(
 		themeusecase.NewGetThemes(sources, readAppearance, warnings, scales,

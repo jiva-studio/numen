@@ -100,6 +100,12 @@ func TestListVaults_SortsClassifiesAndPopulatesFields(t *testing.T) {
 				Files:     []domaintransfer.Removal{{Path: "a.md"}, {Path: "b.md"}},
 				Tracked:   10,
 			},
+			"v-a0": {
+				Direction: domaintransfer.DirectionSend,
+				Files:     []domaintransfer.Removal{{Path: "c.md"}},
+				Tracked:   10,
+				Answer:    &domaintransfer.Answer{Choice: domaintransfer.ChoiceKeep},
+			},
 		},
 	}
 
@@ -135,8 +141,8 @@ func TestListVaults_SortsClassifiesAndPopulatesFields(t *testing.T) {
 		t.Errorf("v-foreign.State = %q, want notConnected", byID["v-foreign"].State)
 	}
 
-	if byID["v-a0"].State != StateConnected {
-		t.Errorf("v-a0.State = %q, want connected", byID["v-a0"].State)
+	if answered := byID["v-a0"]; answered.State != StateConnected || answered.Paused != nil {
+		t.Errorf("v-a0 = %+v, want connected with no pause: its pause is answered", answered)
 	}
 
 	vRecv := byID["v-recv"]

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
@@ -121,6 +122,9 @@ func TestAMissingLocalModelIsReportedAsTheSourceItemUntilAKnownModelAnswers(t *t
 	items := hostHealth.List()
 	if len(items) != 1 || items[0].Key != "source" || items[0].Severity != health.Error || items[0].Text == "" {
 		t.Fatalf("items = %+v, want one error item under source", items)
+	}
+	if count := utf8.RuneCountInString(items[0].Text); count > health.MaxTextLength {
+		t.Errorf("text = %q with %d characters, want at most %d", items[0].Text, count, health.MaxTextLength)
 	}
 	if action := items[0].Action; action == nil || action.Command != "app:settings.open" || action.Values["setting"] != "source" {
 		t.Fatalf("action = %+v, want the settings of the source", items[0].Action)

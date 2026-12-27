@@ -52,7 +52,7 @@ func TestAReachedLimitIsAHealthItemUntilTheNextAnsweredCall(t *testing.T) {
 	for name, call := range map[string]func(*testing.T, world) error{"embedding": embedTide, "chat": askHello, "dictation": dictateKitchen} {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t, "session-1")
-			w.stand.SetTokenLimit(0)
+			w.stand.SetLimitCode(fakecompute.LimitReached)
 
 			if err := call(t, w); err == nil {
 				t.Fatal("a call over the limit was answered")
@@ -63,7 +63,7 @@ func TestAReachedLimitIsAHealthItemUntilTheNextAnsweredCall(t *testing.T) {
 				t.Fatalf("items = %+v, want the monthly limit until the reset of the server", items)
 			}
 
-			w.stand.SetTokenLimit(100)
+			w.stand.SetLimitCode("")
 			if err := call(t, w); err != nil {
 				t.Fatal(err)
 			}
@@ -120,7 +120,7 @@ func TestADictationThatReachesTheLimitWhileItRunsIsRateLimitedAndShowsTheHealthI
 
 func TestEveryServiceAtTheLimitSharesOneHealthItem(t *testing.T) {
 	w := newWorld(t, "session-1")
-	w.stand.SetTokenLimit(0)
+	w.stand.SetLimitCode(fakecompute.LimitReached)
 
 	for _, call := range []func(*testing.T, world) error{embedTide, askHello, dictateKitchen} {
 		if err := call(t, w); err == nil {
@@ -132,7 +132,7 @@ func TestEveryServiceAtTheLimitSharesOneHealthItem(t *testing.T) {
 		t.Fatalf("items = %q, want the monthly limit once", texts)
 	}
 
-	w.stand.SetTokenLimit(100)
+	w.stand.SetLimitCode("")
 	if err := askHello(t, w); err != nil {
 		t.Fatal(err)
 	}
@@ -144,11 +144,11 @@ func TestEveryServiceAtTheLimitSharesOneHealthItem(t *testing.T) {
 
 func TestACallTheServerDoesNotGetKeepsTheHealthItem(t *testing.T) {
 	w := newWorld(t, "session-1")
-	w.stand.SetTokenLimit(0)
+	w.stand.SetLimitCode(fakecompute.LimitReached)
 	if err := embedTide(t, w); err == nil {
 		t.Fatal("a call over the limit was answered")
 	}
-	w.stand.SetTokenLimit(100)
+	w.stand.SetLimitCode("")
 
 	if _, err := w.provider.Embed(t.Context(), newComputeCall(), &llm.EmbedRequest{Texts: nil}); err != nil {
 		t.Fatal(err)
@@ -165,7 +165,6 @@ func TestACallTheServerDoesNotGetKeepsTheHealthItem(t *testing.T) {
 
 func TestThePausedFreeUseIsNotTheMonthlyLimit(t *testing.T) {
 	w := newWorld(t, "session-1")
-	w.stand.SetTokenLimit(0)
 	w.stand.SetLimitCode(fakecompute.FreePoolExhausted)
 
 	if err := askHello(t, w); err == nil {
@@ -179,7 +178,7 @@ func TestThePausedFreeUseIsNotTheMonthlyLimit(t *testing.T) {
 
 func TestAReachedLimitOfATranscriptionIsTheSameHealthItem(t *testing.T) {
 	w := newTranscription(t, "session-1")
-	w.stand.SetTokenLimit(0)
+	w.stand.SetLimitCode(fakecompute.LimitReached)
 
 	w.transcribe(t, lecture)
 	w.waitUntilNoRun(t, lecture)
@@ -188,7 +187,7 @@ func TestAReachedLimitOfATranscriptionIsTheSameHealthItem(t *testing.T) {
 		t.Fatalf("items = %q, want the monthly limit until the reset of the server", texts)
 	}
 
-	w.stand.SetTokenLimit(100)
+	w.stand.SetLimitCode("")
 	w.transcribe(t, lecture)
 	w.waitUntilNoRun(t, lecture)
 

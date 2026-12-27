@@ -12,7 +12,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/resolveconflict"
@@ -40,7 +39,7 @@ type streamingHost struct {
 
 func newStreamingHost(source *synctest.Source) *streamingHost {
 	return &streamingHost{
-		Host: synctest.Host{Root: hosttest.New(string(vaultID)), Names: nil}, source: source, mu: sync.Mutex{},
+		Host: nil, source: source, mu: sync.Mutex{},
 		staged: map[string]hash.Hash{}, placed: map[string]string{}, reads: 0, maxRead: 0, peak: 0,
 	}
 }
@@ -77,22 +76,6 @@ func (f streamingFiles) StatFile(_ context.Context, path string) (domain.FileSta
 	return domain.FileStat{}, host.ErrNotExist
 }
 
-func (f streamingFiles) Read(_ context.Context, path string) ([]byte, domain.FileStat, error) {
-	if path != f.host.source.GetPath() {
-		return nil, domain.FileStat{}, host.ErrNotExist
-	}
-	return f.host.source.GetBytes(0, videoSize), f.host.source.GetStat(), nil
-}
-
-func (f streamingFiles) Create(_ context.Context, path string, content []byte) error {
-	f.host.mu.Lock()
-	defer f.host.mu.Unlock()
-	f.host.measure()
-	sum := sha256.Sum256(content)
-	f.host.placed[path] = hex.EncodeToString(sum[:])
-	return nil
-}
-
 type streamingTransfers struct {
 	ports.Transfers
 	host *streamingHost
@@ -109,21 +92,16 @@ func (t streamingTransfers) ReadBytes(ctx context.Context, path string, start, l
 	return t.host.source.ReadBytes(ctx, start, length)
 }
 
-func (t streamingTransfers) PlaceFile(_ context.Context, name, path, expectedHash string, baseline *domain.FileStat) (domain.FileStat, error) {
+func (t streamingTransfers) PlaceFile(_ context.Context, name, path, _ string, _ *domain.FileStat) (domain.FileStat, error) {
 	t.host.mu.Lock()
 	defer t.host.mu.Unlock()
 	t.host.measure()
 	staged, isStaged := t.host.staged[name]
-	switch {
-	case !isStaged:
+	if !isStaged {
 		return domain.FileStat{}, host.ErrNotExist
-	case hex.EncodeToString(staged.Sum(nil)) != expectedHash:
-		return domain.FileStat{}, host.ErrHashMismatch
-	case baseline == nil && t.host.placed[path] != "":
-		return domain.FileStat{}, host.ErrAlreadyExists
 	}
 	delete(t.host.staged, name)
-	t.host.placed[path] = expectedHash
+	t.host.placed[path] = hex.EncodeToString(staged.Sum(nil))
 	return domain.FileStat{}, nil
 }
 

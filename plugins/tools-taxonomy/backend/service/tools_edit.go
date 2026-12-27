@@ -24,7 +24,7 @@ type TagAddInput struct {
 type TagNoteResult struct {
 	Path        string   `json:"path" jsonschema:"path of the note"`
 	Tags        []string `json:"tags,omitempty" jsonschema:"the tags of the note after the call; absent with an error"`
-	Fingerprint string   `json:"fingerprint,omitempty" jsonschema:"fingerprint of the note after the call, which note_write and note_edit take; absent with an error"`
+	Fingerprint string   `json:"fingerprint,omitempty" jsonschema:"fingerprint of the note after the call, which the tools that write and edit notes take; absent with an error"`
 	Error       string   `json:"error,omitempty" jsonschema:"why the tags were not added; the note is unchanged"`
 }
 
@@ -40,7 +40,7 @@ type TagRemoveInput struct {
 type TagRemoveOutput struct {
 	Path        string   `json:"path" jsonschema:"path of the note"`
 	Tags        []string `json:"tags" jsonschema:"the tags of the note after the call"`
-	Fingerprint string   `json:"fingerprint" jsonschema:"fingerprint of the note after the write, which note_write and note_edit take"`
+	Fingerprint string   `json:"fingerprint" jsonschema:"fingerprint of the note after the write, which the tools that write and edit notes take"`
 }
 
 func registerTagAdd(registry *tools.Registry, editor *edittags.UseCase) error {

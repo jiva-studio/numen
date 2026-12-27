@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"sync"
@@ -136,5 +137,79 @@ func TestApplyToPluginsSavesWhatAPluginChanges(t *testing.T) {
 
 	if err != nil || len(file.writes) != 1 || file.writes[0].JSON != "5" {
 		t.Fatalf("err = %v, writes = %+v", err, file.writes)
+	}
+}
+
+func TestAValueAPluginChangesThatHasNoJSONIsNotSaved(t *testing.T) {
+	host := &pluginHost{}
+	file := &memoryFile{}
+	write := settings.NewWriteSettings(settings.NewCheckSettings(jsonCodec{}, declare([]string{"org.example.scans", "depth"}), nil, host), file, refreshRecorder{new([]string)})
+	apply := settings.NewApplyToPlugins(settings.ApplyToPluginsDeps{
+		Codec: failingCodec{}, Config: host, Write: write, Notify: newNotifier(host, nil, nil), Hosts: &settings.HostSubscriptions{},
+	})
+	apply.Execute(t.Context(), nil, plugin.Performance{Profile: "fast"})
+
+	err := host.persist("org.example.scans", "depth", unencodable)
+
+	if !errors.Is(err, errUnencodable) || len(file.writes) != 0 {
+		t.Errorf("the error is %v and the writes %+v, want the reason and nothing written", err, file.writes)
+	}
+}
+
+func TestOnlyAChangeOfThePerformanceOfTheAppReachesThePerformanceOfTheHost(t *testing.T) {
+	cases := map[string][]settingsdomain.Setting{
+		"a section of the app":               {setting(`{}`, "app", "performance")},
+		"a setting of the app":               {setting(`"dark"`, "app", "appearance", "mode")},
+		"a plugin setting named performance": {setting(`"high"`, "org.example.scans", "performance", "profile")},
+	}
+
+	for name, batch := range cases {
+		host := &pluginHost{}
+
+		newNotifier(host, nil, nil).Execute(t.Context(), batch)
+
+		if len(host.profiles) != 0 {
+			t.Errorf("%s: the host was given the profiles %v", name, host.profiles)
+		}
+	}
+}
+
+func TestAPerformanceChangeAfterAnotherSettingReachesTheHost(t *testing.T) {
+	host := &pluginHost{}
+
+	newNotifier(host, nil, nil).Execute(t.Context(), []settingsdomain.Setting{
+		setting(`"dark"`, "app", "appearance", "mode"),
+		setting(`"high"`, "app", "performance", "profile"),
+	})
+
+	if len(host.profiles) != 1 {
+		t.Errorf("the host was given the profiles %v, want one", host.profiles)
+	}
+}
+
+func TestAPluginSettingThatIsNoJSONIsSkippedAndTheRestIsGiven(t *testing.T) {
+	host := &pluginHost{}
+
+	newNotifier(host, nil, nil).Execute(t.Context(), []settingsdomain.Setting{
+		setting(`{`, "org.example.scans", "depth"),
+		setting(`3`, "org.example.scans", "width"),
+	})
+
+	if !slices.Equal(host.updates, []string{"org.example.scans.width"}) {
+		t.Errorf("the updates are %v, want the width only", host.updates)
+	}
+}
+
+func TestAPluginSettingThePluginRejectsIsReported(t *testing.T) {
+	var reported []error
+	notify := settings.NewNotifyPlugins(settings.NotifyPluginsDeps{
+		Codec: jsonCodec{}, Apply: func(context.Context, string, string, any) error { return errRead }, Config: &pluginHost{},
+		Report: func(err error) { reported = append(reported, err) },
+	})
+
+	notify.Execute(t.Context(), []settingsdomain.Setting{setting(`3`, "org.example.scans", "depth"), setting(`4`, "org.example.scans", "width")})
+
+	if len(reported) != 2 || !errors.Is(reported[0], errRead) {
+		t.Errorf("the reports are %v, want both rejections", reported)
 	}
 }

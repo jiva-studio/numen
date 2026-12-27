@@ -335,6 +335,7 @@ func (f *fixture) watchFirstRun(t *testing.T) <-chan event {
 	if write := receiveEvent(t, events); write.data != `{"computedAt":"2026-11-14T09:30:00Z","isRunning":false}` {
 		t.Fatalf("event = %+v, want the write of the first run", write)
 	}
+	f.app.Wait()
 	return events
 }
 

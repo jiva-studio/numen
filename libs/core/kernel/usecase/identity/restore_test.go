@@ -389,6 +389,18 @@ func TestCompleteRestore_WithNoChainKeepsTheRestoredIdentity(t *testing.T) {
 	}
 }
 
+func TestCompleteRestore_NeedsThePluginID(t *testing.T) {
+	t.Parallel()
+	k := newRestoreKit(t, "Phone")
+	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := k.complete.Execute(t.Context(), "", nil); err == nil {
+		t.Error("the restore completed with no plugin id")
+	}
+}
+
 func TestCompleteRestore_RefusesWhenNothingIsPending(t *testing.T) {
 	t.Parallel()
 	first := newRestoreKit(t, "Desktop")

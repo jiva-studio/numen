@@ -1,6 +1,7 @@
 package vault_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func newEnsure(t *testing.T, registry *appstate.VaultRegistry) vaults.EnsureRegistered {
@@ -73,5 +75,55 @@ func TestEnsureRegistered_RecordsAnAddedVaultWhenAsked(t *testing.T) {
 
 	if last, isRecorded, err := registry.GetLastVault(); err != nil || !isRecorded || last.ID != got.ID {
 		t.Errorf("the vault opened last is %+v, want %+v", last, got)
+	}
+}
+
+type failingRecorder struct{ err error }
+
+func (r failingRecorder) RecordOpened(domain.VaultID) error { return r.err }
+
+func TestEnsureRegisteredAddsNothingWhenTheLookupFails(t *testing.T) {
+	t.Parallel()
+	registry := registryAt(t)
+	identity := vaultreader.Identity{}
+	add := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock(), fixedHome(filepath.Join(t.TempDir(), "home")))
+	ensure := vaults.NewEnsureRegistered(identity, failingRegistry{VaultRegistry: registry, find: errFailed}, add, registry)
+
+	_, err := ensure.Execute(folder(t, "pond"), "", false)
+
+	if !errors.Is(err, errFailed) {
+		t.Errorf("the error is %v, want the one of the lookup", err)
+	}
+	if listed, err := registry.List(); err != nil || len(listed) != 0 {
+		t.Errorf("the list holds %+v (%v), want nothing", listed, err)
+	}
+}
+
+func TestEnsureRegisteredRecordsNothingWhenTheFolderCannotBeAdded(t *testing.T) {
+	t.Parallel()
+	registry := registryAt(t)
+
+	missing := filepath.Join(t.TempDir(), "missing")
+	for _, isRecordedOpened := range []bool{false, true} {
+		if _, err := newEnsure(t, registry).Execute(missing, "", isRecordedOpened); err == nil {
+			t.Errorf("a folder that is not there was added (recorded as opened: %v)", isRecordedOpened)
+		}
+	}
+	if _, isRecorded, err := registry.GetLastVault(); err != nil || isRecorded {
+		t.Errorf("a vault was recorded as opened (%v)", err)
+	}
+}
+
+func TestEnsureRegisteredFailsWhenTheVaultOpenedLastCannotBeRecorded(t *testing.T) {
+	t.Parallel()
+	registry := registryAt(t)
+	identity := vaultreader.Identity{}
+	add := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock(), fixedHome(filepath.Join(t.TempDir(), "home")))
+	ensure := vaults.NewEnsureRegistered(identity, registry, add, failingRecorder{err: errFailed})
+
+	_, err := ensure.Execute(folder(t, "pond"), "", true)
+
+	if !errors.Is(err, errFailed) {
+		t.Errorf("the error is %v, want the one of the recorder", err)
 	}
 }

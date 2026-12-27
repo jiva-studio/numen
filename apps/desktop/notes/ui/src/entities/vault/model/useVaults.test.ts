@@ -6,8 +6,16 @@
  * command updates both the welcome screen and the command target.
  */
 import { describe, expect, it, vi } from 'vitest'
+import type * as Ui from '@numen/ui'
 import { useVaults } from './useVaults'
 import { VAULT_WORDS } from '../words'
+
+const reload = vi.hoisted(() => vi.fn())
+
+vi.mock('@numen/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof Ui>()),
+  win: { location: { reload } },
+}))
 
 const TWO = {
   vaults: [
@@ -64,13 +72,7 @@ describe('the vault list before and after it is requested for', () => {
   })
 
   it('reloads the page through the location', () => {
-    const reload = vi.fn()
-    vi.stubGlobal('location', { reload })
-    try {
-      open().reload()
-    } finally {
-      vi.unstubAllGlobals()
-    }
+    open().reload()
 
     expect(reload).toHaveBeenCalledTimes(1)
   })

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -480,6 +481,9 @@ func TestConnectVaultModeExistingSuccessAndErrors(t *testing.T) {
 		if !errors.Is(err, ErrUnknownRemoteVault) {
 			t.Fatalf("err = %v, want ErrUnknownRemoteVault", err)
 		}
+		if f.links.writeCalled {
+			t.Error("a link was written for a vault the catalog does not list")
+		}
 	})
 
 	t.Run("propagates catalog read and merge errors", func(t *testing.T) {
@@ -502,6 +506,84 @@ func TestConnectVaultModeExistingSuccessAndErrors(t *testing.T) {
 	})
 }
 
+func TestConnectVault_AppendsAfterTheEntryOfADeviceThatAppendedFirst(t *testing.T) {
+	f := newConnectFixture(t)
+	f.catalog.appendFn = func(*vaultlink.CatalogEntry) (bool, error) {
+		if len(f.catalog.appended) > 1 {
+			return true, nil
+		}
+		f.addCatalogVault(t, bytes.Repeat([]byte{0xcd}, 16), "Other", false)
+		return false, nil
+	}
+
+	if err := f.uc.ExecuteHeld(t.Context(), ConnectInput{VaultID: "v1", Mode: ModeNew}); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(f.catalog.appended) != 2 {
+		t.Fatalf("append attempts = %d, want 2", len(f.catalog.appended))
+	}
+	previous := fakeConnectFormat{}.GetEntryID(f.catalog.entries[0])
+	if last := f.catalog.appended[1]; last.Version != 2 || !bytes.Equal(last.PrevHash, previous[:]) {
+		t.Errorf("second attempt = version %d after %x, want version 2 after the entry of the other device", last.Version, last.PrevHash)
+	}
+}
+
+func TestConnectVault_FailsAfterThreeLostRacesAndWritesNoLink(t *testing.T) {
+	f := newConnectFixture(t)
+	rival := byte(0)
+	f.catalog.appendFn = func(*vaultlink.CatalogEntry) (bool, error) {
+		rival++
+		f.addCatalogVault(t, bytes.Repeat([]byte{rival}, 16), "Other", false)
+		return false, nil
+	}
+
+	err := f.uc.ExecuteHeld(t.Context(), ConnectInput{VaultID: "v1", Mode: ModeNew})
+
+	if !errors.Is(err, ErrCatalogBusy) {
+		t.Errorf("err = %v, want ErrCatalogBusy", err)
+	}
+	if len(f.catalog.appended) != 3 {
+		t.Errorf("append attempts = %d, want 3", len(f.catalog.appended))
+	}
+	if f.links.writeCalled {
+		t.Error("a link was written without an entry in the catalog")
+	}
+}
+
+func TestConnectVault_ConnectsOnlyOneFolderToAVaultWhenTwoRequestsRace(t *testing.T) {
+	f := newConnectFixture(t)
+	remoteID := bytes.Repeat([]byte{0xab}, 16)
+	f.addCatalogVault(t, remoteID, "Cloud Notes", false)
+	var arrived atomic.Int32
+	bothArrived := make(chan struct{})
+	f.host.listFn = func(int) ([]domain.Vault, error) {
+		if arrived.Add(1) == 2 {
+			close(bothArrived)
+		}
+		select {
+		case <-bothArrived:
+		case <-time.After(100 * time.Millisecond):
+		}
+		return f.host.vaults, nil
+	}
+	errs := make(chan error, 2)
+	for _, id := range []domain.VaultID{"v1", "v2"} {
+		go func() {
+			errs <- f.uc.ExecuteHeld(t.Context(), ConnectInput{VaultID: id, Mode: ModeExisting, RemoteID: hex.EncodeToString(remoteID)})
+		}()
+	}
+
+	first, second := <-errs, <-errs
+
+	if (first == nil) == (second == nil) || !errors.Is(errors.Join(first, second), ErrCopyOfConnectedVault) {
+		t.Errorf("results = %v and %v, want one connected and ErrCopyOfConnectedVault for the other", first, second)
+	}
+	if len(f.links.links) != 1 {
+		t.Errorf("%d folders are connected to the vault, want 1", len(f.links.links))
+	}
+}
+
 func TestConnectVaultValidationAndPreconditions(t *testing.T) {
 	t.Run("unknown mode", func(t *testing.T) {
 		f := newConnectFixture(t)
@@ -516,6 +598,9 @@ func TestConnectVaultValidationAndPreconditions(t *testing.T) {
 		f.identity.pubErr = wantErr
 		if err := f.uc.ExecuteHeld(t.Context(), ConnectInput{VaultID: "v1", Mode: ModeNew}); !errors.Is(err, wantErr) {
 			t.Fatalf("err = %v, want %v", err, wantErr)
+		}
+		if f.links.readCount != 0 {
+			t.Errorf("%d links were read without an identity, want none", f.links.readCount)
 		}
 	})
 

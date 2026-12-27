@@ -42,7 +42,7 @@ func (h *histories) registerTools(registry *tools.Registry, config *server.Lifec
 			enabled, ok := config.GetConfig("toolsEnabled")
 			return !ok || enabled == "true"
 		},
-		Instructions: []string{"Use each chat's link as returned to open the conversation."},
+		Instructions: []string{"Use each chat's link as chat_list returns it to open the conversation."},
 	}, h.listChatTool)
 }
 

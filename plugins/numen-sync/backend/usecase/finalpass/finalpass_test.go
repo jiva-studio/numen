@@ -6,12 +6,11 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/finalpass"
 )
 
@@ -23,10 +22,9 @@ func (canceledPass) Flush(context.Context, domain.VaultID) error {
 
 func TestFinalPass_ShowsNoFailureForAPassThatAStopOfTheVaultCanceled(t *testing.T) {
 	t.Parallel()
-	vault := hosttest.CreateOnDisk(t, "notes", nil)
-	host := synctest.Host{Root: vault}
+	host := storetest.NewHost("notes")
 	links := hoststore.NewLinks(hoststore.New(host))
-	if err := links.WriteLink(t.Context(), vault.Vault().ID, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
+	if err := links.WriteLink(t.Context(), "notes", vaultlink.Link{RemoteVaultID: "00"}); err != nil {
 		t.Fatal(err)
 	}
 	uc := finalpass.NewFinalPass(finalpass.Deps{

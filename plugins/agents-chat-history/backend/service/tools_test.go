@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/testsupport"
@@ -107,6 +108,10 @@ func TestChatListRequiresReadPermissionAndVault(t *testing.T) {
 	if !invokeChatList(t, registry, "", "{}").GetIsError() || fixture.opened != 0 {
 		t.Fatal("a call without a vault must fail before opening a store")
 	}
+}
+
+func TestTheChatToolTextsFollowTheRules(t *testing.T) {
+	toolstest.CheckTexts(t, createChatTools(t).registry)
 }
 
 func TestChatToolsFollowLiveSettings(t *testing.T) {

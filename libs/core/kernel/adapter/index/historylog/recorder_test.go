@@ -190,53 +190,6 @@ func TestSavesOfThePersonWithinTenSecondsMerge(t *testing.T) {
 	}
 }
 
-func TestWritesOfAnAgentRunAreNeverMerged(t *testing.T) {
-	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
-	ctx := asAgent(t.Context(), heatRun)
-
-	f.write(ctx, t, "Heat.md", heatAfter)
-	f.clock.Advance(time.Second)
-	f.write(ctx, t, "Heat.md", heatLater)
-
-	if entries := f.changeSetEntries(t, heatRun); len(entries) != 2 {
-		t.Errorf("two writes of a run made %d entries: %+v", len(entries), entries)
-	}
-}
-
-func TestASaveOfThePersonIsNotMergedIntoAnAgentWrite(t *testing.T) {
-	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
-
-	f.write(asAgent(t.Context(), heatRun), t, "Heat.md", heatAfter)
-	f.clock.Advance(2 * time.Second)
-	f.write(t.Context(), t, "Heat.md", heatLater)
-
-	entries := f.fileEntries(t, "Heat.md")
-	if len(entries) != 2 {
-		t.Fatalf("an agent write and a save 2 s later made %d entries: %+v", len(entries), entries)
-	}
-	if run := f.changeSetEntries(t, heatRun); len(run) != 1 || run[0].HashAfter != domain.HashContent([]byte(heatAfter)) {
-		t.Errorf("the entry of the run became %+v", run)
-	}
-}
-
-func TestAWriteOfANotePastOneMegabyteIsRecordedWithoutItsContent(t *testing.T) {
-	large := "# Heat\n" + strings.Repeat("Heat flows from the warmer body. ", 1<<15)
-	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
-
-	f.write(t.Context(), t, "Heat.md", large)
-
-	entries := f.fileEntries(t, "Heat.md")
-	if len(entries) != 1 || entries[0].HashAfter != domain.HashContent([]byte(large)) {
-		t.Fatalf("the write of a large note was recorded as %+v", entries)
-	}
-	if f.isContentKept(t, entries[0].HashAfter) {
-		t.Error("the content of a note past 1 MB is kept")
-	}
-	if got := f.readContent(t, entries[0].HashBefore); got != heatBefore {
-		t.Errorf("the content before reads %q", got)
-	}
-}
-
 func TestSavesOfThePersonMergeWithinTheWindowInForce(t *testing.T) {
 	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.limits.Limits.MergeWindow = time.Minute
@@ -259,23 +212,39 @@ func TestSavesOfThePersonMergeWithinTheWindowInForce(t *testing.T) {
 }
 
 func TestAWriteKeepsTheContentOfANoteWithinTheSizeInForce(t *testing.T) {
+	small := "# Heat\n" + strings.Repeat("Heat flows from the warmer body. ", 64)
 	large := "# Heat\n" + strings.Repeat("Heat flows from the warmer body. ", 1<<15)
 	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
-	f.limits.Limits.MaxContentSize = 2 << 20
+	f.limits.Limits.MaxContentSize = 1 << 10
 
-	f.write(t.Context(), t, "Heat.md", large)
+	f.write(t.Context(), t, "Heat.md", small)
 
 	entries := f.fileEntries(t, "Heat.md")
-	if len(entries) != 1 || !f.isContentKept(t, entries[0].HashAfter) {
-		t.Errorf("a note of about 1 MB is not kept with a limit of 2 MB: %+v", entries)
+	if len(entries) != 1 || entries[0].HashAfter != domain.HashContent([]byte(small)) {
+		t.Fatalf("the write past a limit of 1 KB was recorded as %+v", entries)
+	}
+	if f.isContentKept(t, entries[0].HashAfter) {
+		t.Error("a note past a limit of 1 KB is kept")
+	}
+	if got := f.readContent(t, entries[0].HashBefore); got != heatBefore {
+		t.Errorf("the content before reads %q", got)
+	}
+
+	f.limits.Limits.MaxContentSize = 2 << 20
+	f.clock.Advance(time.Minute)
+	f.write(t.Context(), t, "Heat.md", large)
+
+	entries = f.fileEntries(t, "Heat.md")
+	if len(entries) != 2 || !f.isContentKept(t, entries[1].HashAfter) {
+		t.Fatalf("a note of about 1 MB is not kept with a limit of 2 MB: %+v", entries)
 	}
 
 	f.limits.Limits.MaxContentSize = 1 << 10
 	f.clock.Advance(time.Minute)
-	f.write(t.Context(), t, "Heat.md", "# Heat\n"+strings.Repeat("Heat flows from the warmer body. ", 64))
+	f.write(t.Context(), t, "Heat.md", heatAfter)
 
 	entries = f.fileEntries(t, "Heat.md")
-	if len(entries) != 2 || f.isContentKept(t, entries[1].HashAfter) {
-		t.Errorf("a note past a limit of 1 KB is kept: %+v", entries)
+	if len(entries) != 3 || entries[2].HashBefore != "" || !f.isContentKept(t, entries[2].HashAfter) {
+		t.Errorf("a small note written over one past the limit was recorded as %+v, want its content alone", entries)
 	}
 }

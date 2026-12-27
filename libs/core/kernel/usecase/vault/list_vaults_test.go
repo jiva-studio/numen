@@ -70,3 +70,14 @@ func TestARenameFindsTheVaultThenNamesIt(t *testing.T) {
 		t.Errorf("an unknown vault answered %v", err)
 	}
 }
+
+func TestAListThatCannotBeReadIsNoListOfVaults(t *testing.T) {
+	t.Parallel()
+	registry := registryAt(t)
+
+	listed, err := vaults.NewListVaults(failingRegistry{VaultRegistry: registry, list: errFailed}, folders{}).Execute()
+
+	if !errors.Is(err, errFailed) || listed != nil {
+		t.Errorf("the list is %+v and the error %v, want no list and the reason", listed, err)
+	}
+}

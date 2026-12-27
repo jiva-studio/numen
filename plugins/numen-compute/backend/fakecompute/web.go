@@ -82,14 +82,14 @@ func (s *Server) SetWebFailure(status int) {
 	s.webFailure = status
 }
 
-// ListSearchRequests returns the searches that carried the accepted bearer, in order.
+// ListSearchRequests returns the searches that were not answered 401, in order.
 func (s *Server) ListSearchRequests() []SearchRequest {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.searches)
 }
 
-// ListContextRequests returns the page readings that carried the accepted bearer, in order.
+// ListContextRequests returns the page readings that were not answered 401, in order.
 func (s *Server) ListContextRequests() []ContextRequest {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -104,19 +104,16 @@ func (s *Server) serveSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	request, err := readSearch(body)
-	if err != nil || len(request.Query) == 0 || len(request.Query) > 5 {
-		writeError(w, http.StatusBadRequest, "the query must be a string or 1 to 5 strings")
+	if err != nil || len(request.Query) == 0 {
+		writeError(w, http.StatusBadRequest, "the query must be a string or a list of strings")
 		return
 	}
 	s.searches = append(s.searches, request)
-	if !s.countWebRequest(w) {
+	if s.writeWebFailureLocked(w) {
 		return
 	}
 	results := make([]map[string]any, 0, len(s.searchResults))
 	for _, one := range s.searchResults {
-		if request.MaxResults > 0 && len(results) == request.MaxResults {
-			break
-		}
 		results = append(results, map[string]any{
 			"title": one.Title, urlKey: one.URL, "snippet": one.Snippet, "date": one.Date, "last_updated": one.LastUpdated,
 		})
@@ -153,7 +150,7 @@ func (s *Server) serveContext(w http.ResponseWriter, r *http.Request) {
 	}
 	request.Body = body
 	s.contexts = append(s.contexts, request)
-	if !s.countWebRequest(w) {
+	if s.writeWebFailureLocked(w) {
 		return
 	}
 	results := make([]map[string]any, 0, len(request.URLs))
@@ -177,7 +174,7 @@ func (s *Server) serveContext(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) takeWebRequest(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
-	if r.Header.Get("Authorization") != "Bearer "+s.token {
+	if s.takeUnauthorizedLocked(r) {
 		writeError(w, http.StatusUnauthorized, "no live session")
 		return nil, false
 	}
@@ -189,17 +186,16 @@ func (s *Server) takeWebRequest(w http.ResponseWriter, r *http.Request) ([]byte,
 	return body, true
 }
 
-func (s *Server) countWebRequest(w http.ResponseWriter) bool {
+func (s *Server) writeWebFailureLocked(w http.ResponseWriter) bool {
 	if s.webFailure != 0 {
 		writeJSON(w, s.webFailure, map[string]any{errorField: map[string]any{"message": http.StatusText(s.webFailure)}})
-		return false
+		return true
 	}
-	if s.used >= s.limit {
+	if s.limitCode != "" {
 		writeLimit(w, s.limitCode)
-		return false
+		return true
 	}
-	s.used++
-	return true
+	return false
 }
 
 func getStatus(kind string) map[string]any {
