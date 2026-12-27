@@ -172,7 +172,7 @@ plugins_test: lib_ui_components_build ## test every plugin
 # The plugins the tests of tests/plugins start in the real core.
 CORE_TEST_PLUGINS := agents-mcp-server agents-tools-vault connections-llm engines-embeddings engines-reranking numen-sync views-flashcards-studio views-media-viewer
 # The plugins the tests with two synced computers start.
-SYNC_TEST_PLUGINS := numen-account numen-sync
+SYNC_TEST_PLUGINS := numen-account numen-sync engines-embeddings connections-llm
 # Builds numen, the plugins named in $(1) and the tests of tests/plugins.
 define build_plugin_tests
 	cd $(CLI) && CGO_ENABLED=0 go build -o $(CURDIR)/$(TESTS)/plugins/bin/numen ./cmd/numen
