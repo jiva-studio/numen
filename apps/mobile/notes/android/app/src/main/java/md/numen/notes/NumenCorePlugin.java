@@ -12,6 +12,7 @@ import android.util.Log;
 import android.webkit.MimeTypeMap;
 
 import androidx.activity.result.ActivityResult;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.FileProvider;
 import androidx.work.ExistingWorkPolicy;
 import androidx.work.OneTimeWorkRequest;
@@ -36,7 +37,8 @@ import com.getcapacitor.annotation.PermissionCallback;
 /**
  * NumenCorePlugin starts the Go core and says where the page may reach it. It asks for the screen lock before the page
  * shows the recovery words the core keeps, hands text to the share sheet and the clipboard, opens a file of a vault in
- * another app, and passes the back of Android to the page.
+ * another app, passes the back of Android to the page, and draws the bars of Android in
+ * the dark mode of the settings.
  */
 @CapacitorPlugin(name = "NumenCore", permissions = {
         @Permission(alias = "microphone", strings = {Manifest.permission.RECORD_AUDIO})
@@ -283,6 +285,27 @@ public class NumenCorePlugin extends Plugin {
             getActivity().moveTaskToBack(true);
             call.resolve();
         });
+    }
+
+    /** Applies the dark mode of the settings to the bars of Android: "dark", "light", or "system" as the phone is set. */
+    @PluginMethod
+    public void setDarkMode(PluginCall call) {
+        int nightMode = getNightMode(call.getString("mode", "system"));
+        getActivity().runOnUiThread(() -> {
+            AppCompatDelegate.setDefaultNightMode(nightMode);
+            call.resolve();
+        });
+    }
+
+    static int getNightMode(String mode) {
+        switch (mode) {
+            case "dark":
+                return AppCompatDelegate.MODE_NIGHT_YES;
+            case "light":
+                return AppCompatDelegate.MODE_NIGHT_NO;
+            default:
+                return AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
+        }
     }
 
     /**

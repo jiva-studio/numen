@@ -247,6 +247,12 @@ func waitAndDispatch(ctx context.Context, u *RunSync, plan schedule, passes *act
 	if isDue && passes.hasIdleVault() {
 		return dispatchWake(ctx, u, plan, passes, newTimerWake())
 	}
+	if !isBackingOff {
+		// A take during a backoff leaves the hints without a signal, so they are taken here once the backoff ended.
+		if left := u.deps.Wakes.TakeWakes(true); hasPendingWakes(left) {
+			return dispatchWake(ctx, u, plan, passes, wake{isTimer: false, pending: left})
+		}
+	}
 	ev, err := waitEvent(ctx, &u.deps, step, passes.hasIdleVault(), signedIn, passes.done)
 	if ev.result != nil {
 		delete(passes.running, ev.result.vault.ID)
@@ -281,7 +287,8 @@ func dispatchWake(ctx context.Context, u *RunSync, plan schedule, passes *active
 }
 
 func dispatchAllVaults(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, isSending, isExplicitAll bool) (schedule, error) {
-	u.deps.Wakes.TakeWakes(true)
+	left := u.deps.Wakes.TakeWakes(true)
+	isExplicitAll, isSending = isExplicitAll || left.IsAll, isSending || left.IsAll
 	vaults, isFailed, err := u.deps.Round.ListVaults(ctx)
 	if err != nil {
 		return plan, err
@@ -301,15 +308,7 @@ func dispatchAllVaults(ctx context.Context, u *RunSync, plan schedule, passes *a
 	round := &allRound{remaining: map[domain.VaultID]struct{}{}, isFailed: false, isRefused: false, isConnected: false}
 	for _, vault := range vaults {
 		if _, isRunning := passes.running[vault.ID]; isRunning {
-			if isExplicitAll {
-				prev := passes.requeue[vault.ID]
-				passes.requeue[vault.ID] = pendingVault{
-					vault:       vault,
-					isForceSend: true,
-					isChange:    true,
-					hintSeq:     prev.hintSeq,
-				}
-			}
+			addWakesOfRunningVault(passes, vault, left, isExplicitAll)
 			continue
 		}
 		round.remaining[vault.ID] = struct{}{}
@@ -337,6 +336,7 @@ func markAllStarted(u *RunSync, plan schedule) schedule {
 }
 
 func dispatchNamedVaults(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, pending ports.PendingWakes, isSending bool) schedule {
+	pending = moveRunningChanges(passes, pending)
 	picked, isChangePicked := pickVaults(ctx, &u.deps, pending)
 	if isChangePicked && plan.failures > 0 {
 		plan = u.reschedule(plan, false, 0)

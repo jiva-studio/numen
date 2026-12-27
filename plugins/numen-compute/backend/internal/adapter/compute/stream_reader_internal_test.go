@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
@@ -35,10 +36,12 @@ func (f *frames) take(frame *llm.ChatFrame) error {
 	return nil
 }
 
-func readStream(t *testing.T, body string) (frames, *llm.ChatFinish, error) {
+func readStream(t *testing.T, body string) (got frames, finish *llm.ChatFinish, err error) {
 	t.Helper()
-	var got frames
-	finish, err := readChatStream(t.Context(), bufio.NewReader(strings.NewReader(body)), readWait, got.take)
+	// The clock of the bubble stands still while the body is read, however long that takes.
+	synctest.Test(t, func(t *testing.T) {
+		finish, err = readChatStream(t.Context(), bufio.NewReader(strings.NewReader(body)), readWait, got.take)
+	})
 	return got, finish, err
 }
 

@@ -11,7 +11,7 @@ export default defineConfig({
     tailwindcss(),
     dts({
       include: ['src'],
-      exclude: ['src/vite.ts', 'src/**/*.test.ts', 'src/**/*.stories.ts'],
+      exclude: ['src/vite.ts', 'src/vitest*.ts', 'src/**/*.test.ts', 'src/**/*.stories.ts'],
       entryRoot: 'src',
     }),
   ],

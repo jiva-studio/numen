@@ -58,14 +58,16 @@ outside `port/`.
 
 | The rule                                                                                                                                                                                                               | The check                                               |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| An identity is named with the core's own term, in fields and in signatures                                                                                                                                             | `go/identities`, `go/identities`                        |
+| An identity is named with the core's own term, in fields and in signatures                                                                                                                                             | `go/identities`                                         |
 | An instant is a `time.Time`                                                                                                                                                                                            | `go/instants`                                           |
 | A driving adapter calls no port outside its wiring files                                                                                                                                                               | `go/driving-calls`                                      |
-| The machine clock (`time.Now`, `Since`, `Until`) is read only inside a clock port implementation; timers and randomness are not checked; a timer that changes behavior comes from the clock port (`devicelink.Clock`) | `go/machine-clock`, `go/machine-clock`, `go/clock-port` |
+| The machine clock (`time.Now`, `Since`, `Until`) is read only inside a clock port implementation | `go/machine-clock`, `go/clock-port` |
+| A use case waits through `machineport.Timer` and starts no timer of the `time` package | `go/use-case-timer` |
+| A use case and the domain take random bytes from `machineport.Entropy`; they use no `math/rand`, `crypto/rand`, `reflect`, `context.Background` or `time.Local` | `go/ambient-state` |
 | The core probes no value for another interface                                                                                                                                                                         | `go/port-shape`                                         |
 | A port names no type from `internal/`                                                                                                                                                                                  | `go/port-shape`                                         |
 
-The target shape, which the packages of the refactor reach: the core's own concepts are small packages `domain/<area>` that import the standard library, `libs/shared/note/domain`, `libs/plugin/catalog/manifest`, `libs/plugin/catalog/when`, `libs/shared/pathscope` and themselves, and that no plugin and not the SDK imports; a port has at most five methods and three where practical, lives in the package of its one consumer and in `port/<name>port` when several production consumers share it, including driven adapters that delegate or return a factory result; the window adapter is one adapter type per RPC service, with no object that holds them all; no struct holds more than five use cases.
+The core's own concepts are small packages `domain/<area>` that import the standard library, `libs/shared/note/domain`, `libs/plugin/catalog/manifest`, `libs/plugin/catalog/when`, `libs/shared/pathscope` and themselves, and that no plugin and not the SDK imports; a port has at most five methods and three where practical, lives in the package of its one consumer and in `port/<name>port` when several production consumers share it, including driven adapters that delegate or return a factory result; the window adapter is one adapter type per RPC service, with no object that holds them all; no struct holds more than five use cases.
 
 A `domain/<area>` package takes the value types, constants and sentinel errors of its area.
 
@@ -117,3 +119,6 @@ A rule is two things, and a rule missing either is not merged:
 1. the walk over the tree, with a guard that fails when it reads nothing;
 2. a negative control — a fixture written to be rejected, asserting exactly what
    the rule catches and what it lets through.
+
+A new or stricter check lands in the same change as the fixes of what it finds. There is no baseline and no
+list of old violations.

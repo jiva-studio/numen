@@ -57,8 +57,8 @@ import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPho
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startShippedPlugins } from './plugins/startShippedPlugins'
 
-/** The health item Numen Compute reports while its limit is reached; its text names the day the limit ends. */
-const COMPUTE_LIMIT = 'md.numen.compute/limit'
+/** The key of the health item of Numen Compute at its limit; the text of the item names the day the limit ends. */
+const LIMIT_KEY = 'limit'
 
 /** The domain APIs wired over the single core transport started for the app. */
 interface MobileServices {
@@ -141,13 +141,6 @@ function createChangeReporter(
   }
 }
 
-function createLimitLineReader(health: PluginHealthApi): () => Promise<string | undefined> {
-  return async () => {
-    const lines = await health.readHealthLines()
-    return lines.find((line) => line.id === COMPUTE_LIMIT)?.text
-  }
-}
-
 async function readThemes(
   transport: Parameters<typeof createThemeClients>[0],
 ): Promise<ThemeSource | undefined> {
@@ -167,7 +160,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const clients = createMobileClients(transport)
   const { identity, storage, usage, subscription, purchases } = createIdentityApis(clients, core)
   const health = createPluginHealthApi(transport)
-  const readLimitLine = createLimitLineReader(health)
+  const readLimitLine = () => health.readHealthText(core.computeService, LIMIT_KEY)
   const vaults = createVaultApi(clients, dir)
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   const themes = await readThemes(transport)

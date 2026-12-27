@@ -345,3 +345,35 @@ func TestAPendingFileThatCannotBeEncodedFailsTheUpdate(t *testing.T) {
 		t.Errorf("the pending file was read with %v, want none written", err)
 	}
 }
+
+func (s *scene) endRun(t *testing.T, path string) {
+	t.Helper()
+	s.runs.finish(path, false)
+	if err := s.follower.ExecuteAfterRun(t.Context(), "Lectures", path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestARecordingChangedDuringItsRunIsStartedOnceMoreWhenTheRunsFail(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	s.update(t)
+	s.vault.WriteFile("lectures/ohm.mp3", "the second edition")
+	s.update(t)
+
+	s.endRun(t, "lectures/ohm.mp3")
+	s.checkStartedPaths(t, "lectures/ohm.mp3", "lectures/ohm.mp3")
+	s.endRun(t, "lectures/ohm.mp3")
+	s.update(t)
+
+	s.checkStartedPaths(t, "lectures/ohm.mp3", "lectures/ohm.mp3")
+}
+
+func TestTheEndOfTheRunOfAnUnchangedRecordingStartsNothing(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	s.update(t)
+	s.vault.WriteFile("lectures/faraday.mp3", "the bytes of Faraday")
+
+	s.endRun(t, "lectures/ohm.mp3")
+
+	s.checkStartedPaths(t, "lectures/ohm.mp3")
+}

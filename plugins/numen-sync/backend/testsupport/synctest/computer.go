@@ -43,6 +43,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/localchanges"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/preview"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/apply"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/local"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/restore"
@@ -282,12 +283,12 @@ func (c *Computer) WireDeps() assembly.PassDeps {
 			Locker: c.State, State: c.State, Progress: c.State, Clock: c.Clock, Crypto: c.Account, Forget: c.State, Identity: c.Account, Chain: c.Cloud, Notes: c.Notes,
 			Pauses: c.State, Epochs: c.Cloud, Health: c.NewHealth(), Unrestored: c.State, Host: c.Host, Sent: c.State,
 		},
-		Deletions: c.getDeletions(),
-		Changes: groups.Changes{
-			Host: c.Host, State: c.State, Sightings: c.State, Clock: c.Clock, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Settle: nil,
-		},
-		Uploads: c.getUploads(revisions), Downloads: c.getDownloads(), Pull: c.PullDeps(),
+		Deletions: c.getDeletions(), Changes: c.getChanges(), Uploads: c.getUploads(revisions), Downloads: c.getDownloads(), Pull: c.PullDeps(),
 	}
+}
+
+func (c *Computer) getChanges() groups.Changes {
+	return groups.Changes{Host: c.Host, State: c.State, Sightings: c.State, Clock: c.Clock, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Settle: nil}
 }
 
 func (c *Computer) getDeletions() groups.Deletions {
@@ -323,10 +324,9 @@ func (c *Computer) NewUploadFile() *upload.UploadFile {
 // PullDeps returns what the pull of a vault of the computer reads, writes and reports with.
 func (c *Computer) PullDeps() groups.Pulls {
 	return groups.Pulls{
-		Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Crypto: c.Account, Host: c.Host, State: c.State,
-		Unrestored: c.State, Guard: c.getDeletions().NewGuard(), Clock: c.Clock, Health: c.NewHealth(), LazyHeavy: c.LazyHeavy,
-		Retries: c.retries, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Openers: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Downloads: c.getDownloadFile(),
-		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
+		Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Crypto: c.Account, State: c.State, Unrestored: c.State, Clock: c.Clock, Health: c.NewHealth(), Retries: c.retries,
+		Guard: c.getDeletions().NewGuard(), Moves: c.getChanges().NewFindMoves(), Files: local.Source{Vaults: c.Host, IsLazyHeavy: c.LazyHeavy}, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI),
+		Openers: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Downloads: c.getDownloadFile(), Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
 	}
 }
 
@@ -344,7 +344,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 		},
 		Keys: groups.Keys{
 			Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host,
-			Links: c.State, Random: rand.Reader, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Shares: shares, ShareFormat: cloud.ShareFormat{},
+			Links: c.State, Random: rand.Reader, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Shares: shares, ShareFormat: cloud.ShareFormat{}, Core: c.Client,
 		},
 		Shares: c.ShareSources(),
 		ReceivedShares: groups.ReceivedShares{
@@ -352,7 +352,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Logs: syncformat.New()}, Crypto: c.Account, Box: c.Account,
 			Identity: c.Account, Host: c.Host, Notes: c.Notes, State: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
 		},
-		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Identity: c.Account, Health: c.NewHealth(), Creator: c.Account},
+		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Identity: c.Account, Health: c.NewHealth(), Creator: c.Account, AccountPluginID: accountprotocol.AccountPluginID},
 		Recovery: groups.Recovery{
 			Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI),
 			Unrestored: c.State, Chain: c.Cloud, Identity: c.Account, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Crypto: c.Account, Host: c.Host,
@@ -387,7 +387,7 @@ func NewPendingComputer(t *testing.T, server *Server, clock *Clock, vault string
 func (c *Computer) RoundDeps() round.Deps {
 	return round.Deps{
 		Pass: c.NewSyncVault(), Host: c.Host, Links: c.State, Health: besthealth.New(c.NewHealth(), func(string, error) {}),
-		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: c.getSubscriptions(), Health: c.NewHealth()}),
+		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: c.getSubscriptions(), Health: c.NewHealth(), AccountPluginID: accountprotocol.AccountPluginID}),
 		Describe: errorwire.GetText, Report: func(context.Context, domain.VaultID, error) {}, Contact: nil,
 	}
 }

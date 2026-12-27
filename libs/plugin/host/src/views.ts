@@ -34,7 +34,7 @@ interface ViewInstance {
 }
 
 /**
- * What a mounting plugin holds. For a view kind a plugin registers itself (`inherits`), the mount
+ * What a mounting plugin holds. For a view kind with no permissions of its own (`inherits`), the mount
  * also needs every vault permission the registering plugin holds, because the view reads through
  * the services of that plugin.
  */

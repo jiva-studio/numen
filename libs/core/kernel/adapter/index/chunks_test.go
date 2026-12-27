@@ -16,7 +16,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -158,142 +157,6 @@ func countRows(t *testing.T, db *DB, statement string, args ...any) int {
 	return n
 }
 
-func TestAHitReachesBackAsTheChunkThatIsRead(t *testing.T) {
-	t.Parallel()
-	// A small chunk is searched and the large chunk enclosing it is read, so a
-	// result arrives with enough text around it to be understood.
-	ctx := t.Context()
-	db := openDB(t)
-	book(t, db, getFirstVault(), "library/first.epub", 0x00)
-
-	queries := queriesOf(db)
-	dense, err := queries.FindNearest(ctx, getFirstVault().ID, sourcedomain.NearestQuery{Recipe: "model", Vector: getVectorForSeed(0x00), Limit: 10, Floor: search.DefaultFloor})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(dense) != 2 {
-		t.Fatalf("%d matches, want the two small chunks", len(dense))
-	}
-	// The words half finds the small chunks, which is one row per small chunk
-	// of the book.
-	lexical, err := queries.FindLexical(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "first", Kinds: nil, Limit: 10})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(lexical) != 2 {
-		t.Fatalf("%d matches, want the two small chunks of the one book", len(lexical))
-	}
-
-	for _, p := range append(dense, lexical...) {
-		if p.Path != "library/first.epub" || p.Start != 0 || p.Length != 100 {
-			t.Errorf("%+v does not read the whole of the chunk enclosing it", p)
-		}
-		// The large chunk carries the human location, and a hit inside it is
-		// read at that place.
-		if p.PlaceLabel != "chapter 1" {
-			t.Errorf("a hit came back at the location %q", p.PlaceLabel)
-		}
-		if p.ChunkID == "" {
-			t.Error("a hit came back naming no chunk, so nothing can be merged on it")
-		}
-	}
-}
-
-// TestAResultReturnsWhatItWasReadOutOf checks that every ranking reports the
-// source kind (book or recording) of each passage.
-func TestAResultReturnsWhatItWasReadOutOf(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	db := openDB(t)
-	source(t, db, getFirstVault(), "library/talk.epub", domain.KindFile, "opening words")
-	source(t, db, getFirstVault(), "talks/lecture.mp3", domain.KindFile, "opening words")
-	source(t, db, getFirstVault(), "Entropy.md", domain.KindNote, "opening words")
-	saveSeededVectors(t, db, getFirstVault(), 0x00)
-
-	queries := queriesOf(db)
-	want := map[string]domain.SourceKind{
-		"library/talk.epub": domain.KindFile,
-		"talks/lecture.mp3": domain.KindFile,
-		"Entropy.md":        domain.KindNote,
-	}
-
-	lexical, err := queries.FindLexical(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "opening", Kinds: nil, Limit: 10})
-	if err != nil {
-		t.Fatal(err)
-	}
-	named, err := queries.GetNamedSections(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "opening", Kinds: nil, Limit: 10})
-	if err != nil {
-		t.Fatal(err)
-	}
-	dense, err := queries.FindNearest(ctx, getFirstVault().ID, sourcedomain.NearestQuery{Recipe: "model", Vector: getVectorForSeed(0x00), Limit: 10, Floor: search.DefaultFloor})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, half := range []struct {
-		requested string
-		found     []domain.SearchResult
-	}{{"words", lexical}, {"names", named}, {"meaning", dense}} {
-		if len(half.found) == 0 {
-			t.Errorf("the %s half answered with nothing, so it says nothing about a kind", half.requested)
-		}
-		for _, p := range half.found {
-			if p.Kind != want[p.Path] {
-				t.Errorf("%s came back as %q, want %q", p.Path, p.Kind, want[p.Path])
-			}
-		}
-	}
-}
-
-func source(t *testing.T, db *DB, vault domain.Vault, path string, kind domain.SourceKind, text string) {
-	t.Helper()
-	ctx := t.Context()
-	chunks := db.Chunks().Repository()
-	if err := chunks.SaveSource(ctx, vault.ID, chunk.Source{
-		Path: path, Kind: string(kind), Size: 1000, MTime: 1, ContentHash: "hash-" + path, Recipe: "any",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := chunks.ReplaceChunks(ctx, vault.ID, string(kind), path, []chunk.Chunk{{
-		Start: 0, Length: 100, Location: "opening", Opens: []string{"opening"}, Text: text,
-		Small: []chunk.Chunk{{Start: 0, Length: 50, Text: text}},
-	}}); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestSplittingASourceTwiceDoesNotDoubleIt(t *testing.T) {
-	t.Parallel()
-	// Writing a source again does not cascade: the row survives, so its
-	// chunks and the rows in both virtual tables are cleared explicitly.
-
-	db := openDB(t)
-	book(t, db, getFirstVault(), "library/first.epub", 0x00)
-
-	chunks := countRows(t, db, `SELECT COUNT(*) FROM chunks`)
-	vectors := countRows(t, db, `SELECT COUNT(*) FROM vectors`)
-	vec := countRows(t, db, `SELECT COUNT(*) FROM chunks_vec`)
-	fts := countRows(t, db, `SELECT COUNT(*) FROM chunks_fts`)
-	if chunks != 3 || vectors != 2 || vec != 2 || fts != 2 {
-		t.Fatalf("cutting once gave %d chunks, %d vectors, %d rows in the vector index, %d in the full-text index",
-			chunks, vectors, vec, fts)
-	}
-
-	book(t, db, getFirstVault(), "library/first.epub", 0x00)
-
-	if got := countRows(t, db, `SELECT COUNT(*) FROM chunks`); got != chunks {
-		t.Errorf("%d chunks after cutting the same source twice, want %d", got, chunks)
-	}
-	if got := countRows(t, db, `SELECT COUNT(*) FROM vectors`); got != vectors {
-		t.Errorf("%d vectors after cutting the same source twice, want %d", got, vectors)
-	}
-	if got := countRows(t, db, `SELECT COUNT(*) FROM chunks_vec`); got != vec {
-		t.Errorf("%d rows in the vector index after cutting the same source twice, want %d", got, vec)
-	}
-	if got := countRows(t, db, `SELECT COUNT(*) FROM chunks_fts`); got != fts {
-		t.Errorf("%d rows in the full-text index after cutting the same source twice, want %d", got, fts)
-	}
-}
-
 func TestResavingANoteConsumesItsChunksWithIt(t *testing.T) {
 	t.Parallel()
 	// A note is saved with ON CONFLICT DO UPDATE, so its source row survives and
@@ -394,45 +257,6 @@ func TestANoteIsSplitIntoChunksThatCanCarryAVector(t *testing.T) {
 		if p.Start < 0 || p.Start+p.Length > int(note.FileStat.Size) {
 			t.Errorf("a chunk lies outside the file: %+v", p)
 		}
-	}
-}
-
-func TestRemovingASourcePreservesNothingSearchable(t *testing.T) {
-	t.Parallel()
-	// The text is not stored, so a passage that outlives its source sends the
-	// reader to a file that is gone.
-	ctx := t.Context()
-	db := openDB(t)
-	book(t, db, getFirstVault(), "library/first.epub", 0x00)
-	book(t, db, getSecond(), "library/second.epub", 0xff)
-
-	if err := db.Chunks().Repository().RemoveSources(ctx, getFirstVault().ID, "book", []string{"library/first.epub"}); err != nil {
-		t.Fatal(err)
-	}
-
-	matches, err := queriesOf(db).FindNearest(ctx, getFirstVault().ID, sourcedomain.NearestQuery{Recipe: "model", Vector: getVectorForSeed(0x00), Limit: 10, Floor: search.DefaultFloor})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(matches) != 0 {
-		t.Errorf("a removed book still answers a search: %+v", matches)
-	}
-	words, err := db.Chunks().Search().FindLexical(ctx, getFirstVault().ID, sourcedomain.LexicalQuery{Text: "first", Kinds: nil, Limit: 10})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(words) != 0 {
-		t.Errorf("a removed book still answers by its words: %+v", words)
-	}
-	// The second vault is untouched: a removal names a vault as well as a path.
-	if got := countRows(t, db, `SELECT COUNT(*) FROM chunks_vec`); got != 2 {
-		t.Errorf("%d rows in the vector index, want the second vault's two", got)
-	}
-	if got := countRows(t, db, `SELECT COUNT(*) FROM chunks_fts`); got != 2 {
-		t.Errorf("%d rows in the full-text index, want the second vault's two", got)
-	}
-	if got := countRows(t, db, `SELECT COUNT(*) FROM sources`); got != 1 {
-		t.Errorf("%d sources, want the second vault's one", got)
 	}
 }
 

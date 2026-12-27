@@ -4,12 +4,12 @@
  */
 import { nextTick, onScopeDispose, watch, type Ref } from 'vue'
 import type { MountedView } from '@numen/plugin-sdk'
-import { CONVERSATION_VIEW, type ConversationContext } from '../api/conversationView'
+import { conversationview } from '@numen/plugin-sdk/contracts'
 import type { MountView } from './views'
 
 export interface MountedConversationDeps {
   readonly element: Readonly<Ref<HTMLElement | null>>
-  readonly getContext: () => ConversationContext | null
+  readonly getContext: () => conversationview.Context | null
   readonly open: () => boolean
   readonly mountView: MountView
 }
@@ -26,7 +26,7 @@ export function useMountedConversation(deps: MountedConversationDeps): void {
     [deps.element, deps.getContext],
     ([element, context]) => {
       unmount()
-      if (element && context) view = deps.mountView(CONVERSATION_VIEW, element, context)
+      if (element && context) view = deps.mountView(conversationview.CAPABILITY, element, context)
     },
     { immediate: true, flush: 'post' },
   )

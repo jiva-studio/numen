@@ -24,7 +24,7 @@ func openAudioHost(t *testing.T) (*audiosession.Sessions, func(token string) num
 	sessions := audiosession.New()
 	fakeCallers := newCallers()
 	fakeCallers.confined, fakeCallers.granted = true, []string{manifest.PermissionAudioRead}
-	fakeCallers.audio = audiousecase.NewReadAudio(sessions)
+	fakeCallers.audio = audiousecase.NewSessions(sessions, sessions)
 	endpoint, err := Open(t.Context(), Address, fakeCallers.asCallers(), AccountCalls{})
 	if err != nil {
 		t.Fatal(err)

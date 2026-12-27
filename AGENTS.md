@@ -349,14 +349,14 @@ Each surface of the repository takes one casing convention:
 | Surface | Convention | Examples |
 | --- | --- | --- |
 | **JSON keys** (settings files, plugin manifests, plugin RPC payloads, tool argument and result schemas, index and cache payloads, test fixtures) | `camelCase` | `maxTokens`, `floorHint`, `pathPrefix`, `taskId` |
-| **Protobuf `.proto` fields** | `lower_snake_case` (proto3 JSON mapping is `camelCase`) | `max_steps`, `vault_id` |
+| **Protobuf `.proto` fields** | `lower_snake_case` (proto3 JSON mapping is `camelCase`) | `page_size`, `vault_id` |
 | **Note frontmatter keys** | Obsidian convention (`lowercase`) | `id`, `type`, `title`, `tags`, `aliases`, `cssclasses` |
-| **MCP tool names** | `snake_case` (`subject_action`) | `note_search`, `card_create` |
+| **MCP tool names** | `snake_case` (`subject_action`) | `note_search`, `card_edit` |
 | **MCP tool arguments and answer keys** | `camelCase` | `pathPrefix`, `taskId` |
-| **Directories** | `kebab-case` (Go package directories: `lowercase` with no separator) | `status-corner/`, `command-palette/`, `appstate/` |
+| **Directories** | `kebab-case` (Go package directories: `lowercase` with no separator) | `file-commands/`, `command-palette/`, `appstate/` |
 | **Go files** | `snake_case` | `count_reviews.go`, `one_schema_test.go` |
-| **TypeScript / JavaScript files** | `camelCase` | `useWorkspaceTabs.ts`, `useFileRouter.ts`, `transport.ts` |
-| **Vue components** | `PascalCase` | `App.vue`, `NoteTab.vue`, `Field.vue` |
+| **TypeScript / JavaScript files** | `camelCase` | `useOpenTabs.ts`, `useAppHotkeys.ts`, `transport.ts` |
+| **Vue components** | `PascalCase` | `App.vue`, `SettingsTab.vue`, `Field.vue` |
 | **SQL tables and columns** | `snake_case` | `app_state`, `source_id`, `folded_name` |
 | **Environment variables** | `UPPER_SNAKE` | `NUMEN_MODELS_DIR`, `NUMEN_PLUGIN_DATA_DIR` |
 | **CLI flags, CSS classes and variables, URL paths** | `kebab-case` | `--output-format`, `--numen-text-color` |
@@ -398,7 +398,7 @@ To keep code readable, pseudo-literary prose, Anglish idioms, irregular past par
   aside.
 - **The windows import `@numen/ui` from its build.** Run `npm run build` in
   `libs/ui/components`, then in `libs/ui/workbench` (which imports `@numen/ui` from its build too), before the suites in `apps/desktop/notes/ui` and
-  `flashcards`, or they fail on `Cannot find module '@numen/ui'` (or `'@numen/workbench'`).
+  `apps/desktop/cards/ui`, or they fail on `Cannot find module '@numen/ui'` (or `'@numen/workbench'`).
 - **`node_modules` symlinked from the primary checkout resolves
   `@numen/protocol` to whatever branch that checkout has checked out.** A
   generated symbol missing there is that, not the branch under test. Install
@@ -429,6 +429,6 @@ The plugin model, the SDK rules and the import rules for windows, plugins and li
     - Every file and every package is linted and typechecked; a configuration excludes only build output. The duplication check reads code only: declarations (`*.yml`, `go.mod`, `Makefile`, plugin `manifest.json`) repeat by nature and are out of its scope.
     - An exception list stays as it is; the code it would exempt is changed.
     - Logic stays in the folder its layer gives it, where the checks walk.
-17. Every rule that a check enforces is stated in [`.agents/rules/architecture.md`](.agents/rules/architecture.md) with the check's name; a rule with no check is a finding for the gatekeeper.
+17. `make checks LIST=1` prints every check with the rule it enforces, from `tools/checks/rules.json`; [`.agents/rules/architecture.md`](.agents/rules/architecture.md) states the rules an author needs. A rule with no check is a finding for the gatekeeper.
 18. After every wave of packages in a refactor, run an independent fresh-eyes review before the next wave: a reviewer who did not write the wave reads the tree and the checks, reports findings, and changes nothing. The findings are fixed before the next wave starts.
 19. A plugin contacts a server only after the person chose its service. A setting that makes a request defaults to off. At startup and on an identity change a plugin reads local state. On a phone with an identity the app may read the used allowance and, at startup, refresh the subscription from the account server already chosen on that phone ([`.agents/rules/architecture.md`](.agents/rules/architecture.md) §11 (o)).

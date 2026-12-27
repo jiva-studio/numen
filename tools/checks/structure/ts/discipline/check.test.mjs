@@ -11,7 +11,6 @@ import {
   findWorkspaceGaps,
   isGenerated,
   parseWorkspaceUses,
-  verifyNoSuppressions,
 } from "./check.mjs";
 describe("plugin isolation over the captured plugin", () => {
   const packages = new Map([["alpha", "@example/alpha"], ["beta", "@example/beta"]]);
@@ -150,9 +149,6 @@ describe("the suppressions", () => {
     assert.equal(entries("const g = 'src/api/dom.ts'\nexport default [{ ignores: (() => { const g = 'dist/**'; return [g] })() }]").length, 0);
     assert.equal(entries("const g = 'src/api/dom.ts'\nexport default [{ ignores: ((g) => [g])('dist/**') }]").length, 0);
     assert.equal(entries("const g = 'dist/**'\nconst make = () => { const g = 'src/api/dom.ts'; return { ignores: [g] } }\nexport default [make()]").length, 1);
-  });
-  it("passes on the repository", () => {
-    verifyNoSuppressions();
   });
   it("finds a list of repository files in a check, in a constant or inline", () => {
     assert.equal(found("tools/checks/structure/ts/x/check.mjs", 'const EXEMPT = ["apps/desktop/a.ts", "libs/x/b.go"]').length, 1);

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -243,4 +244,26 @@ func TestACoreDoesNotStartOnANamedSettingsFileItCannotRead(t *testing.T) {
 	running.SetSettingsFile(named)
 
 	expectNoStart(t, running, dir, named)
+}
+
+func TestACoreWritesASettingItIgnoresToTheLog(t *testing.T) {
+	running, dir := createCoreWithIdentity(t)
+	writeSettingsFile(t, dir, `{"v":1,"app":{"appearance":{"textScale":9}}}`)
+	startCore(t, running, dir)
+
+	paths, err := filepath.Glob(filepath.Join(dir, "logs", "numen-*.jsonl"))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("log files = %v, %v; want one", paths, err)
+	}
+	var logged strings.Builder
+	for _, path := range paths {
+		content, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		logged.Write(content)
+	}
+	if !strings.Contains(logged.String(), "9 is out of range 0.8..1.75; the value is ignored") {
+		t.Errorf("the log does not name the ignored setting: %s", logged.String())
+	}
 }

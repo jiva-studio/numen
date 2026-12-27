@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/chataddress"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/chathistory"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/folder"
@@ -20,11 +21,7 @@ import (
 
 var errNoLibrary = errors.New("the plugin was given neither text versions nor a search index")
 
-const (
-	chatKind          = "chat"
-	historyPlugin     = "md.numen.agents.chat.history"
-	historyCollection = "chats"
-)
+const chatKind = "chat"
 
 var (
 	errChatFolder  = errors.New("chat search cannot be combined with a folder")
@@ -149,7 +146,7 @@ func applyChatScope(query host.SearchResultQuery, in Query) (host.SearchResultQu
 }
 
 func getCollectionFilter(in Query) *host.CollectionFilter {
-	filter := &host.CollectionFilter{PluginID: historyPlugin, Collection: historyCollection, ExcludeGroupID: in.CurrentChatID, OnlyGroupID: "", BeforeRunID: ""}
+	filter := &host.CollectionFilter{PluginID: chathistory.PluginID, Collection: chathistory.Collection, ExcludeGroupID: in.CurrentChatID, OnlyGroupID: "", BeforeRunID: ""}
 	if in.IncludeCurrentChat {
 		filter.ExcludeGroupID = ""
 		filter.OnlyGroupID = in.CurrentChatID
@@ -176,7 +173,7 @@ func getMatches(found []host.SearchResult, titles map[string]string) ([]Match, e
 
 func getChatMatch(result host.SearchResult) (Match, error) {
 	target := result.Collection
-	if target.PluginID != historyPlugin || target.Collection != historyCollection || result.Path != "" {
+	if target.PluginID != chathistory.PluginID || target.Collection != chathistory.Collection || result.Path != "" {
 		return Match{}, errInvalidChat
 	}
 	uri, err := chataddress.Format(target.GroupID, target.SourceID)

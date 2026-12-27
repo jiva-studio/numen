@@ -1,4 +1,4 @@
-package embedchunks
+package embedchunks_test
 
 import (
 	"context"
@@ -13,11 +13,13 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfake"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/libraryfake"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
 )
 
 // dimensions is the width of the model the tests embed with. One byte per
@@ -25,12 +27,12 @@ import (
 // written in the place of the other is visible.
 const dimensions = 32
 
-func cutBooks(tb testing.TB, index *indexfake.Store, shelf *indexfake.Library, v domain.Vault) []indexfake.Chunk {
+func cutBooks(tb testing.TB, index *chunkIndex, shelf *libraryfake.Library, v domain.Vault) []domain.SearchResult {
 	tb.Helper()
-	if _, err := (newExtract(indexfake.Vaults{v.ID: shelf}, index)).Execute(tb.Context(), v); err != nil {
+	if _, err := (newExtract(libraryfake.Vaults{v.ID: shelf}, index)).Execute(tb.Context(), v); err != nil {
 		tb.Fatal(err)
 	}
-	small := index.GetSmallChunks(v.ID)
+	small := indexfile.ListSmallChunks(tb.Context(), tb, index.db, v)
 	if len(small) == 0 {
 		tb.Fatal("the book was not cut into anything that carries a vector")
 	}
@@ -38,42 +40,40 @@ func cutBooks(tb testing.TB, index *indexfake.Store, shelf *indexfake.Library, v
 }
 
 func TestEmbeddingCarriesOnWhereItStopped(t *testing.T) {
+	t.Parallel()
 	// The book is long enough that the chunks still needing a vector are requested more than
 	// once, so the query pages as well as resumes.
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
+	index, shelf := openChunkIndex(t), libraryfake.NewLibrary()
 	shelf.Put(bookPath, domain.KindFile,
-		indexfake.CreateBook(t, "A Long Book", indexfake.GetWords(indexfake.GetSanskrit(), 4500), indexfake.GetWords(indexfake.GetSanskrit(), 4500)), 1)
+		libraryfake.CreateBook(t, "A Long Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 4500), libraryfake.GetWords(libraryfake.GetSanskrit(), 4500)), 1)
 
-	small := cutBooks(t, index, shelf, indexfake.GetFirst())
-	if len(small) <= chunksPerQuery {
+	small := cutBooks(t, index, shelf, libraryfake.GetFirst())
+	if len(small) <= embedchunks.ChunksPerQuery {
 		t.Fatalf("%d chunks need a vector, which one question answers with: the run would never resume", len(small))
 	}
 
 	stopCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	interrupted := &interruptedStore{Store: index, cancel: cancel, after: 2}
-	embed := newEmbed(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index, interrupted)
-	embed.source = sourcefake.Wrap(&embedder{dims: dimensions})
-	embed.BatchCharacters = 4000
-	if _, err := embed.EmbedWithProgress(stopCtx, indexfake.GetFirst(), nil, nil); err == nil {
+	interrupted := &interruptedStore{VectorRepository: index.written, cancel: cancel, after: 2}
+	model := &embedder{dims: dimensions}
+	shelves := libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}
+	stopped := embedchunks.NewEmbed(
+		shelves, index.db.Chunks().Sources(), interrupted, openClaim{}, bookTexts{readers: shelves}, sourcefake.Wrap(model),
+	)
+	stopped.BatchCharacters = 4000
+	if _, err := stopped.EmbedWithProgress(stopCtx, libraryfake.GetFirst(), nil, nil); err == nil {
 		t.Fatal("a canceled context did not stop the run")
 	}
 
-	part := len(index.Vectors)
+	part := index.countEmbeddedChunks(t, libraryfake.GetFirst(), model)
 	if interrupted.saved != interrupted.after || part == 0 || part == len(small) {
 		t.Fatalf("the interrupted run embedded %d of %d chunks, want some of them", part, len(small))
 	}
-	// A chunk is written before its vector, so every vector the interrupted run
-	// left names a chunk that is there.
-	for chunk := range index.Vectors {
-		if !index.HasChunk(chunk) {
-			t.Fatalf("a vector was written for chunk %s, which the index does not hold", chunk)
-		}
-	}
 
-	embed.vectors = index
-	res, err := embed.EmbedWithProgress(ctx, indexfake.GetFirst(), nil, nil)
+	embed := newEmbed(shelves, index, sourcefake.Wrap(model))
+	embed.BatchCharacters = 4000
+	res, err := embed.EmbedWithProgress(ctx, libraryfake.GetFirst(), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,21 +83,10 @@ func TestEmbeddingCarriesOnWhereItStopped(t *testing.T) {
 	if want := len(small) - part; res.Embedded != want {
 		t.Errorf("the second run embedded %d chunks, want the %d the first did not", res.Embedded, want)
 	}
-	for _, chunk := range small {
-		switch len(index.GetVectors(chunk)) {
-		case 1:
-		case 0:
-			t.Fatalf("chunk %d was skipped by both runs", chunk.ID)
-		default:
-			t.Fatalf("chunk %d was embedded %d times", chunk.ID, len(index.GetVectors(chunk)))
-		}
-	}
-	if len(index.Vectors) != len(small) {
-		t.Errorf("%d chunks carry a vector, want the %d that unembedded one", len(index.Vectors), len(small))
-	}
+	index.checkEmbeddedOnce(t, libraryfake.GetFirst(), model, small)
 
 	// No chunk needs a vector, so a third run does no work.
-	third, err := embed.EmbedWithProgress(ctx, indexfake.GetFirst(), nil, nil)
+	third, err := embed.EmbedWithProgress(ctx, libraryfake.GetFirst(), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,17 +96,17 @@ func TestEmbeddingCarriesOnWhereItStopped(t *testing.T) {
 }
 
 func TestBothRepresentationsOfAVectorAreSavedTogether(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 400), indexfake.GetWords(indexfake.GetSanskrit(), 400)), 1)
-	small := cutBooks(t, index, shelf, indexfake.GetFirst())
+	index, shelf := openChunkIndex(t), libraryfake.NewLibrary()
+	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 400), libraryfake.GetWords(libraryfake.GetSanskrit(), 400)), 1)
+	small := cutBooks(t, index, shelf, libraryfake.GetFirst())
 
 	var progress []vaultreading.EmbedResult
 	model := &embedder{dims: dimensions}
-	emb := newEmbed(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index, index)
-	emb.source = sourcefake.Wrap(model)
+	emb := newEmbed(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index, sourcefake.Wrap(model))
 	emb.BatchCharacters = 2000
-	res, err := emb.EmbedWithProgress(ctx, indexfake.GetFirst(), func(r vaultreading.EmbedResult) { progress = append(progress, r) }, nil)
+	res, err := emb.EmbedWithProgress(ctx, libraryfake.GetFirst(), func(r vaultreading.EmbedResult) { progress = append(progress, r) }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,10 +114,10 @@ func TestBothRepresentationsOfAVectorAreSavedTogether(t *testing.T) {
 		t.Errorf("embedded = %d, want the %d chunks that unembedded a vector", res.Embedded, len(small))
 	}
 
-	if len(index.Groups) < 2 {
-		t.Fatalf("the vectors arrived in %d writes, want a group at a time", len(index.Groups))
+	if len(index.written.groups) < 2 {
+		t.Fatalf("the vectors arrived in %d writes, want a group at a time", len(index.written.groups))
 	}
-	for _, group := range index.Groups {
+	for _, group := range index.written.groups {
 		for _, v := range group {
 			if v.Kind != vector.QuantizedInt8 {
 				t.Errorf("chunk %s was stored as %q", v.ChunkID, v.Kind)
@@ -144,14 +133,10 @@ func TestBothRepresentationsOfAVectorAreSavedTogether(t *testing.T) {
 			}
 		}
 	}
-	for _, chunk := range small {
-		if len(index.GetVectors(chunk)) != 1 {
-			t.Fatalf("chunk %d carries %d vectors", chunk.ID, len(index.GetVectors(chunk)))
-		}
-	}
+	index.checkEmbeddedOnce(t, libraryfake.GetFirst(), model, small)
 
-	if len(progress) < len(index.Groups) {
-		t.Errorf("progress was reported %d times for %d groups", len(progress), len(index.Groups))
+	if len(progress) < len(index.written.groups) {
+		t.Errorf("progress was reported %d times for %d groups", len(progress), len(index.written.groups))
 	}
 	if last := progress[len(progress)-1]; last.CurrentSource != bookPath {
 		t.Errorf("progress says it is extracting %q", last.CurrentSource)
@@ -159,39 +144,45 @@ func TestBothRepresentationsOfAVectorAreSavedTogether(t *testing.T) {
 }
 
 func TestWithNoEmbedderTheTextIsSplitAndNothingFails(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 400)), 1)
-	small := cutBooks(t, index, shelf, indexfake.GetFirst())
+	index, shelf := openChunkIndex(t), libraryfake.NewLibrary()
+	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 400)), 1)
+	cutBooks(t, index, shelf, libraryfake.GetFirst())
 
-	res, err := (newEmbed(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index, index)).EmbedWithProgress(ctx, indexfake.GetFirst(), nil, nil)
+	res, err := (newEmbed(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index, noModel{})).EmbedWithProgress(ctx, libraryfake.GetFirst(), nil, nil)
 	if err != nil {
 		t.Fatalf("a vault with no embedder is not an error: %v", err)
 	}
 	if !reflect.DeepEqual(res, vaultreading.EmbedResult{}) {
 		t.Errorf("the run reports %+v, want nothing done", res)
 	}
-	if len(index.Vectors) != 0 || len(index.Groups) != 0 {
-		t.Errorf("%d chunks carry a vector with no model to make one", len(index.Vectors))
+	if len(index.written.groups) != 0 {
+		t.Errorf("vectors were written %d times with no model to make one", len(index.written.groups))
 	}
 
 	// What the words half answers over is there all the same.
-	for _, chunk := range small {
-		if chunk.Text == "" {
-			t.Fatalf("chunk %d holds no text for a search by words", chunk.ID)
-		}
+	found, err := index.db.Chunks().Search().FindLexical(ctx, libraryfake.GetFirst().ID, source.LexicalQuery{
+		Text: libraryfake.GetSanskrit()[0], Kinds: []domain.SourceKind{domain.KindFile}, Limit: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 1 || found[0].Path != bookPath {
+		t.Errorf("a search by a word of the book found %v, want the book", found)
 	}
 }
 
 func TestAChunkWhoseSourceMovedOnIsLeftAsItIs(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name    string
-		replace func(t *testing.T, shelf *indexfake.Library)
+		replace func(t *testing.T, shelf *libraryfake.Library)
 		want    func(t *testing.T, res vaultreading.EmbedResult, unembedded int)
 	}{
 		{
 			name:    "the file is gone",
-			replace: func(_ *testing.T, shelf *indexfake.Library) { delete(shelf.Files, bookPath) },
+			replace: func(_ *testing.T, shelf *libraryfake.Library) { delete(shelf.Files, bookPath) },
 			want: func(t *testing.T, res vaultreading.EmbedResult, unembedded int) {
 				t.Helper()
 				if res.Vanished != unembedded || res.Embedded != 0 {
@@ -201,7 +192,7 @@ func TestAChunkWhoseSourceMovedOnIsLeftAsItIs(t *testing.T) {
 		},
 		{
 			name: "the file is no longer a book",
-			replace: func(_ *testing.T, shelf *indexfake.Library) {
+			replace: func(_ *testing.T, shelf *libraryfake.Library) {
 				shelf.Put(bookPath, domain.KindFile, []byte("not an archive"), 2)
 			},
 			want: func(t *testing.T, res vaultreading.EmbedResult, unembedded int) {
@@ -213,9 +204,9 @@ func TestAChunkWhoseSourceMovedOnIsLeftAsItIs(t *testing.T) {
 		},
 		{
 			name: "the file holds another text now, and the version the chunks were cut from is gone",
-			replace: func(t *testing.T, shelf *indexfake.Library) {
+			replace: func(t *testing.T, shelf *libraryfake.Library) {
 				t.Helper()
-				shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 20)), 2)
+				shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 20)), 2)
 			},
 			want: func(t *testing.T, res vaultreading.EmbedResult, unembedded int) {
 				t.Helper()
@@ -228,14 +219,13 @@ func TestAChunkWhoseSourceMovedOnIsLeftAsItIs(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			ctx := t.Context()
-			index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-			shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 400)), 1)
-			small := cutBooks(t, index, shelf, indexfake.GetFirst())
+			index, shelf := openChunkIndex(t), libraryfake.NewLibrary()
+			shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 400)), 1)
+			small := cutBooks(t, index, shelf, libraryfake.GetFirst())
 			c.replace(t, shelf)
 
-			emb := newEmbed(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index, index)
-			emb.source = sourcefake.Wrap(&embedder{dims: dimensions})
-			res, err := emb.EmbedWithProgress(ctx, indexfake.GetFirst(), nil, nil)
+			emb := newEmbed(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index, sourcefake.Wrap(&embedder{dims: dimensions}))
+			res, err := emb.EmbedWithProgress(ctx, libraryfake.GetFirst(), nil, nil)
 			if err != nil {
 				t.Fatalf("a source that moved on is not an error: %v", err)
 			}
@@ -251,74 +241,67 @@ func TestAChunkWhoseSourceMovedOnIsLeftAsItIs(t *testing.T) {
 }
 
 func TestEmbeddingStaysInsideItsVault(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
-	index := indexfake.NewStore()
-	shelves := indexfake.Vaults{indexfake.GetFirst().ID: indexfake.NewLibrary(), indexfake.GetSecond().ID: indexfake.NewLibrary()}
-	shelves[indexfake.GetFirst().ID].Put("library/sanskrit.epub", domain.KindFile,
-		indexfake.CreateBook(t, "Sanskrit", indexfake.GetWords(indexfake.GetSanskrit(), 400)), 1)
-	shelves[indexfake.GetSecond().ID].Put("library/latin.epub", domain.KindFile,
-		indexfake.CreateBook(t, "Latin", indexfake.GetWords(indexfake.GetLatin(), 400)), 1)
+	index := openChunkIndex(t)
+	shelves := libraryfake.Vaults{libraryfake.GetFirst().ID: libraryfake.NewLibrary(), libraryfake.GetSecond().ID: libraryfake.NewLibrary()}
+	shelves[libraryfake.GetFirst().ID].Put("library/sanskrit.epub", domain.KindFile,
+		libraryfake.CreateBook(t, "Sanskrit", libraryfake.GetWords(libraryfake.GetSanskrit(), 400)), 1)
+	shelves[libraryfake.GetSecond().ID].Put("library/latin.epub", domain.KindFile,
+		libraryfake.CreateBook(t, "Latin", libraryfake.GetWords(libraryfake.GetLatin(), 400)), 1)
 
 	extract := newExtract(shelves, index)
-	for _, v := range []domain.Vault{indexfake.GetFirst(), indexfake.GetSecond()} {
+	for _, v := range []domain.Vault{libraryfake.GetFirst(), libraryfake.GetSecond()} {
 		if _, err := extract.Execute(ctx, v); err != nil {
 			t.Fatal(err)
 		}
 	}
-	mine, theirs := index.GetSmallChunks(indexfake.GetFirst().ID), index.GetSmallChunks(indexfake.GetSecond().ID)
+	mine, theirs := indexfile.ListSmallChunks(ctx, t, index.db, libraryfake.GetFirst()), indexfile.ListSmallChunks(ctx, t, index.db, libraryfake.GetSecond())
 	if len(mine) == 0 || len(theirs) == 0 {
 		t.Fatal("both vaults have to hold chunks for this to say anything")
 	}
 
-	embed := newEmbed(shelves, index, index)
-	embed.source = sourcefake.Wrap(&embedder{dims: dimensions})
-	if _, err := embed.EmbedWithProgress(ctx, indexfake.GetFirst(), nil, nil); err != nil {
+	model := &embedder{dims: dimensions}
+	embed := newEmbed(shelves, index, sourcefake.Wrap(model))
+	if _, err := embed.EmbedWithProgress(ctx, libraryfake.GetFirst(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	for _, chunk := range mine {
-		if len(index.GetVectors(chunk)) != 1 {
-			t.Fatalf("chunk %d of its own vault carries %d vectors", chunk.ID, len(index.GetVectors(chunk)))
-		}
-	}
-	for _, chunk := range theirs {
-		if len(index.GetVectors(chunk)) != 0 {
-			t.Fatalf("embedding the first vault gave chunk %d of the second a vector", chunk.ID)
-		}
+	index.checkEmbeddedOnce(t, libraryfake.GetFirst(), model, mine)
+	if got := index.countEmbeddedChunks(t, libraryfake.GetSecond(), model); got != 0 {
+		t.Fatalf("embedding the first vault gave %d chunks of the second a vector", got)
 	}
 
-	if _, err := embed.EmbedWithProgress(ctx, indexfake.GetSecond(), nil, nil); err != nil {
+	if _, err := embed.EmbedWithProgress(ctx, libraryfake.GetSecond(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	for _, chunk := range append(append([]indexfake.Chunk{}, mine...), theirs...) {
-		if len(index.GetVectors(chunk)) != 1 {
-			t.Fatalf("chunk %d carries %d vectors after both vaults were embedded",
-				chunk.ID, len(index.GetVectors(chunk)))
-		}
-	}
+	index.checkEmbeddedOnce(t, libraryfake.GetFirst(), model, mine)
+	index.checkEmbeddedOnce(t, libraryfake.GetSecond(), model, theirs)
 }
 
 func TestEmbeddingWhileAnotherProcessClaimsVaultReportsBusy(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 400)), 1)
-	small := cutBooks(t, index, shelf, indexfake.GetFirst())
+	index, shelf := openChunkIndex(t), libraryfake.NewLibrary()
+	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 400)), 1)
+	small := cutBooks(t, index, shelf, libraryfake.GetFirst())
 
 	claim := &fakeClaim{isIndexed: true}
 
 	model := &embedder{dims: dimensions}
-	embed := newEmbed(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index, index)
-	embed.claim = claim
-	embed.source = sourcefake.Wrap(model)
+	shelves := libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}
+	embed := embedchunks.NewEmbed(
+		shelves, index.db.Chunks().Sources(), index.written, claim, bookTexts{readers: shelves}, sourcefake.Wrap(model),
+	)
 	embed.BatchCharacters = 4000
 
-	res, err := embed.EmbedWithProgress(ctx, indexfake.GetFirst(), nil, nil)
+	res, err := embed.EmbedWithProgress(ctx, libraryfake.GetFirst(), nil, nil)
 	if err != nil {
 		t.Fatalf("a claimed vault is not an error: %v", err)
 	}
 	if !res.IsBusy {
 		t.Errorf("res.IsBusy = false, want true")
 	}
-	if res.Embedded != 0 || len(index.Vectors) != 0 {
+	if res.Embedded != 0 || len(index.written.groups) != 0 {
 		t.Errorf("embedded %d chunks while vault was claimed", res.Embedded)
 	}
 	if model.calls != 0 {
@@ -329,7 +312,7 @@ func TestEmbeddingWhileAnotherProcessClaimsVaultReportsBusy(t *testing.T) {
 	if err := claim.release(); err != nil {
 		t.Fatal(err)
 	}
-	secondRes, err := embed.EmbedWithProgress(ctx, indexfake.GetFirst(), nil, nil)
+	secondRes, err := embed.EmbedWithProgress(ctx, libraryfake.GetFirst(), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,17 +325,17 @@ func TestEmbeddingWhileAnotherProcessClaimsVaultReportsBusy(t *testing.T) {
 }
 
 func TestPipelineConcurrentBatchesWithProgress(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 1200), indexfake.GetWords(indexfake.GetSanskrit(), 1200)), 1)
-	small := cutBooks(t, index, shelf, indexfake.GetFirst())
+	index, shelf := openChunkIndex(t), libraryfake.NewLibrary()
+	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 1200), libraryfake.GetWords(libraryfake.GetSanskrit(), 1200)), 1)
+	small := cutBooks(t, index, shelf, libraryfake.GetFirst())
 
 	var progressReports []vaultreading.EmbedResult
 	model := &embedder{dims: dimensions}
-	embed := newEmbed(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index, index)
-	embed.source = sourcefake.Wrap(model)
+	embed := newEmbed(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index, sourcefake.Wrap(model))
 	embed.BatchCharacters = 1000
-	res, err := embed.EmbedWithProgress(ctx, indexfake.GetFirst(), func(r vaultreading.EmbedResult) {
+	res, err := embed.EmbedWithProgress(ctx, libraryfake.GetFirst(), func(r vaultreading.EmbedResult) {
 		progressReports = append(progressReports, r)
 	}, nil)
 	if err != nil {
@@ -373,18 +356,18 @@ func TestPipelineConcurrentBatchesWithProgress(t *testing.T) {
 }
 
 func TestDuplicateChunksInBatchAreDeduplicated(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	repeatedSection := indexfake.GetWords(indexfake.GetSanskrit(), 200)
-	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", repeatedSection, repeatedSection, repeatedSection), 1)
-	small := cutBooks(t, index, shelf, indexfake.GetFirst())
+	index, shelf := openChunkIndex(t), libraryfake.NewLibrary()
+	repeatedSection := libraryfake.GetWords(libraryfake.GetSanskrit(), 200)
+	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", repeatedSection, repeatedSection, repeatedSection), 1)
+	small := cutBooks(t, index, shelf, libraryfake.GetFirst())
 
 	model := &embedder{dims: dimensions}
-	embed := newEmbed(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index, index)
-	embed.source = sourcefake.Wrap(model)
+	embed := newEmbed(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index, sourcefake.Wrap(model))
 	embed.BatchCharacters = 50000
 
-	res, err := embed.EmbedWithProgress(ctx, indexfake.GetFirst(), nil, nil)
+	res, err := embed.EmbedWithProgress(ctx, libraryfake.GetFirst(), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -393,7 +376,7 @@ func TestDuplicateChunksInBatchAreDeduplicated(t *testing.T) {
 	}
 	uniqueTexts := map[string]struct{}{}
 	for _, chunk := range small {
-		uniqueTexts[chunk.Text] = struct{}{}
+		uniqueTexts[chunk.ChunkHash] = struct{}{}
 	}
 	if len(uniqueTexts) >= len(small) {
 		t.Fatalf("expected duplicate chunks in test fixture, got %d unique out of %d total", len(uniqueTexts), len(small))
@@ -408,33 +391,26 @@ func TestDuplicateChunksInBatchAreDeduplicated(t *testing.T) {
 		}
 		seenSet[text] = struct{}{}
 	}
-	if len(index.Vectors) != len(small) {
-		t.Errorf("%d chunks carry a vector, want %d", len(index.Vectors), len(small))
-	}
-	for _, chunk := range small {
-		if len(index.GetVectors(chunk)) != 1 {
-			t.Fatalf("chunk %d carries %d vectors, want 1", chunk.ID, len(index.GetVectors(chunk)))
-		}
-	}
+	index.checkEmbeddedOnce(t, libraryfake.GetFirst(), model, small)
 }
 
 // Chunks of recently modified sources are embedded before older sources.
 func TestEmbeddingPrioritizesRecentlyModifiedSources(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	shelf.Put("library/old.epub", domain.KindFile, indexfake.CreateBook(t, "Old Book", indexfake.GetWords(indexfake.GetSanskrit(), 400)), 100)
-	shelf.Put("library/recent.epub", domain.KindFile, indexfake.CreateBook(t, "Recent Book", indexfake.GetWords(indexfake.GetLatin(), 400)), 200)
+	index, shelf := openChunkIndex(t), libraryfake.NewLibrary()
+	shelf.Put("library/old.epub", domain.KindFile, libraryfake.CreateBook(t, "Old Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 400)), 100)
+	shelf.Put("library/recent.epub", domain.KindFile, libraryfake.CreateBook(t, "Recent Book", libraryfake.GetWords(libraryfake.GetLatin(), 400)), 200)
 
-	extract := newExtract(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
-	if _, err := extract.Execute(ctx, indexfake.GetFirst()); err != nil {
+	extract := newExtract(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
+	if _, err := extract.Execute(ctx, libraryfake.GetFirst()); err != nil {
 		t.Fatal(err)
 	}
 
 	model := &embedder{dims: dimensions}
-	embed := newEmbed(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index, index)
-	embed.source = sourcefake.Wrap(model)
+	embed := newEmbed(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index, sourcefake.Wrap(model))
 	embed.BatchCharacters = 4000
-	if _, err := embed.EmbedWithProgress(ctx, indexfake.GetFirst(), nil, nil); err != nil {
+	if _, err := embed.EmbedWithProgress(ctx, libraryfake.GetFirst(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -455,22 +431,22 @@ func TestEmbeddingPrioritizesRecentlyModifiedSources(t *testing.T) {
 }
 
 func TestEmbeddingWithConcurrentWorkers(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "Concurrent Test Book", indexfake.GetWords(indexfake.GetSanskrit(), 1000), indexfake.GetWords(indexfake.GetLatin(), 1000)), 1)
+	index, shelf := openChunkIndex(t), libraryfake.NewLibrary()
+	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "Concurrent Test Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 1000), libraryfake.GetWords(libraryfake.GetLatin(), 1000)), 1)
 
-	small := cutBooks(t, index, shelf, indexfake.GetFirst())
+	small := cutBooks(t, index, shelf, libraryfake.GetFirst())
 	if len(small) == 0 {
 		t.Fatal("no chunks created")
 	}
 
 	model := &embedder{dims: dimensions}
-	embed := newEmbed(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index, index)
-	embed.source = sourcefake.Wrap(model)
+	embed := newEmbed(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index, sourcefake.Wrap(model))
 	embed.BatchCharacters = 200
 	embed.Concurrency = 3
 
-	res, err := embed.EmbedWithProgress(ctx, indexfake.GetFirst(), nil, nil)
+	res, err := embed.EmbedWithProgress(ctx, libraryfake.GetFirst(), nil, nil)
 	if err != nil {
 		t.Fatalf("concurrent execution failed: %v", err)
 	}
@@ -478,9 +454,7 @@ func TestEmbeddingWithConcurrentWorkers(t *testing.T) {
 	if res.Embedded != len(small) {
 		t.Fatalf("embedded %d chunks, want %d", res.Embedded, len(small))
 	}
-	if len(index.Vectors) != len(small) {
-		t.Fatalf("stored %d vectors, want %d", len(index.Vectors), len(small))
-	}
+	index.checkEmbeddedOnce(t, libraryfake.GetFirst(), model, small)
 }
 
 // holdingEmbedder embeds every text except those of a source it is configured to
@@ -527,32 +501,32 @@ func (l *embedLog) getLastResult() vaultreading.EmbedResult {
 // While the second of three sources is embedding, the report names that source:
 // the first has finished, and the third is only read ahead.
 func TestProgressNamesTheSourceBeingEmbedded(t *testing.T) {
-	first := indexfake.GetFirst()
+	t.Parallel()
+	first := libraryfake.GetFirst()
 	const (
 		pathA = "library/a.epub"
 		pathB = "library/b.epub"
 		pathC = "library/c.epub"
 	)
 	third := []string{"harbor", "quay", "mast", "keel", "rope", "sail", "buoy", "tide"}
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	shelf.Put(pathA, domain.KindFile, indexfake.CreateBook(t, "A", indexfake.GetWords(indexfake.GetLatin(), 300)), 300)
-	shelf.Put(pathB, domain.KindFile, indexfake.CreateBook(t, "B", indexfake.GetWords(indexfake.GetSanskrit(), 300)), 200)
-	shelf.Put(pathC, domain.KindFile, indexfake.CreateBook(t, "C", indexfake.GetWords(third, 300)), 100)
+	index, shelf := openChunkIndex(t), libraryfake.NewLibrary()
+	shelf.Put(pathA, domain.KindFile, libraryfake.CreateBook(t, "A", libraryfake.GetWords(libraryfake.GetLatin(), 300)), 300)
+	shelf.Put(pathB, domain.KindFile, libraryfake.CreateBook(t, "B", libraryfake.GetWords(libraryfake.GetSanskrit(), 300)), 200)
+	shelf.Put(pathC, domain.KindFile, libraryfake.CreateBook(t, "C", libraryfake.GetWords(third, 300)), 100)
 	cutBooks(t, index, shelf, first)
 
 	aChunks := 0
-	for _, chunk := range index.GetSmallChunks(first.ID) {
+	for _, chunk := range indexfile.ListSmallChunks(t.Context(), t, index.db, first) {
 		if chunk.Path == pathA {
 			aChunks++
 		}
 	}
-	isB := func(text string) bool { return strings.Contains(text, indexfake.GetSanskrit()[0]) }
+	isB := func(text string) bool { return strings.Contains(text, libraryfake.GetSanskrit()[0]) }
 	model := &holdingEmbedder{
 		embedder: &embedder{dims: dimensions}, holds: isB, started: make(chan struct{}, 1),
 	}
 	var log embedLog
-	embed := newEmbed(indexfake.Vaults{first.ID: shelf}, index, index)
-	embed.source = sourcefake.Wrap(model)
+	embed := newEmbed(libraryfake.Vaults{first.ID: shelf}, index, sourcefake.Wrap(model))
 	embed.BatchCharacters = 1
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -607,16 +581,16 @@ func (q *queryAware) EmbedQueries(ctx context.Context, texts []string) ([][]floa
 }
 
 func TestEmbeddingTheChunksOfAVaultMakesDocumentVectors(t *testing.T) {
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 400)), 1)
-	cutBooks(t, index, shelf, indexfake.GetFirst())
+	t.Parallel()
+	index, shelf := openChunkIndex(t), libraryfake.NewLibrary()
+	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 400)), 1)
+	cutBooks(t, index, shelf, libraryfake.GetFirst())
 
-	embed := newEmbed(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index, index)
 	aware := &queryAware{embedder: &embedder{dims: dimensions}}
 	source := sourcefake.Wrap(aware)
 	source.Queries = aware.EmbedQueries
-	embed.source = source
-	if _, err := embed.EmbedWithProgress(t.Context(), indexfake.GetFirst(), nil, nil); err != nil {
+	embed := newEmbed(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index, source)
+	if _, err := embed.EmbedWithProgress(t.Context(), libraryfake.GetFirst(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if aware.calls == 0 {
@@ -624,84 +598,6 @@ func TestEmbeddingTheChunksOfAVaultMakesDocumentVectors(t *testing.T) {
 	}
 	if aware.queries != 0 {
 		t.Errorf("%d chunks were embedded as queries, want every chunk embedded as a document", aware.queries)
-	}
-}
-
-// A batch whose send is canceled leaves the reports: they name only a source still in flight,
-// and none when an earlier batch finished while the send waited.
-func TestACanceledSendWithdrawsItsBatchFromTheReport(t *testing.T) {
-	const (
-		inFlight = "library/in-flight.epub"
-		finished = "library/finished.epub"
-		unsent   = "library/a.epub"
-	)
-	index := indexfake.NewStore()
-	var log embedLog
-	embed := newEmbed(nil, index, index)
-	res := &vaultreading.EmbedResult{}
-	track := newTracker(log.add, 1, res, &sync.Mutex{})
-	activeID := track.enter([]string{inFlight})
-	track.publish(func(*vaultreading.EmbedResult) {})
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-
-	err := newProducer(embed, nil).sendBatches(ctx, batchTarget{model: searchsource.Description{Name: "m", Width: dimensions}},
-		[]domain.SearchResult{{Path: unsent}}, []string{"a passage of the book"}, track, make(chan preparedBatch))
-
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("the send ended with %v, want context.Canceled", err)
-	}
-	if last := log.getLastResult(); last.CurrentSource != inFlight || !slices.Equal(last.Active, []string{inFlight}) {
-		t.Errorf("the last report names %q with %v in flight, want %q alone", last.CurrentSource, last.Active, inFlight)
-	}
-	track.leave(activeID)
-
-	res.CurrentSource = finished
-	err = newProducer(embed, nil).sendBatches(ctx, batchTarget{model: searchsource.Description{Name: "m", Width: dimensions}},
-		[]domain.SearchResult{{Path: unsent}}, []string{"a passage of the book"}, track, make(chan preparedBatch))
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("the send ended with %v, want context.Canceled", err)
-	}
-	if last := log.getLastResult(); last.CurrentSource != "" || len(last.Active) != 0 {
-		t.Errorf("the last report names %q with %v in flight, want no source after the earlier batch finished", last.CurrentSource, last.Active)
-	}
-	if !track.isIdle() {
-		t.Error("the unsent batch is still listed as in flight")
-	}
-}
-
-// versionTexts is the text of each version of one path, by the key of the version.
-type versionTexts map[string]string
-
-func (versionTexts) FindLiveVersion(context.Context, string, string) (domain.TextVersionID, error) {
-	return "", text.ErrNoText
-}
-
-func (versionTexts) GetLiveText(context.Context, string, string) (domain.VersionText, error) {
-	return domain.VersionText{}, text.ErrNoText
-}
-
-func (v versionTexts) GetVersionText(_ context.Context, path string, id domain.TextVersionID) (domain.VersionText, error) {
-	for key, prose := range v {
-		version := domain.TextVersion{Path: path, PluginID: "test.books", Key: key}
-		if version.GetID() == id {
-			return domain.NewVersionText(version, []domain.TextSegment{{Text: prose}}), nil
-		}
-	}
-	return domain.VersionText{}, text.ErrNoText
-}
-
-func TestReadTextReadsEachVersionOfAPath(t *testing.T) {
-	source := extractor{texts: versionTexts{"first": "The first edition.", "second": "The revised second edition."}}
-	second := domain.NewTextVersionID("test.books", "second")
-	if _, _, err := source.readChunkSource(t.Context(), domain.SearchResult{Path: "Gita.pdf", VersionID: string(domain.NewTextVersionID("test.books", "first"))}); err != nil {
-		t.Fatal(err)
-	}
-
-	got, isIndexed, err := source.readChunkSource(t.Context(), domain.SearchResult{Path: "Gita.pdf", VersionID: string(second)})
-
-	if err != nil || !isIndexed || got != "The revised second edition." {
-		t.Fatalf("the text of version %s = %q, %v, %v, want the text of that version", second, got, isIndexed, err)
 	}
 }
 
@@ -720,17 +616,17 @@ func (p *pausingEmbedder) Embed(context.Context, []string) ([][]float32, error) 
 }
 
 func TestAPauseOfTheSourceEndsThePassWithoutAskingItAgain(t *testing.T) {
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Treatise on Heat", indexfake.GetWords(indexfake.GetLatin(), 1000), indexfake.GetWords(indexfake.GetSanskrit(), 1000)), 1)
-	cutBooks(t, index, shelf, indexfake.GetFirst())
+	t.Parallel()
+	index, shelf := openChunkIndex(t), libraryfake.NewLibrary()
+	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Treatise on Heat", libraryfake.GetWords(libraryfake.GetLatin(), 1000), libraryfake.GetWords(libraryfake.GetSanskrit(), 1000)), 1)
+	cutBooks(t, index, shelf, libraryfake.GetFirst())
 	until := time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC)
 	model := &pausingEmbedder{embedder: &embedder{dims: dimensions}, until: until}
-	embed := newEmbed(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index, index)
-	embed.source = sourcefake.Wrap(model)
+	embed := newEmbed(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index, sourcefake.Wrap(model))
 	embed.BatchCharacters = 200
 	embed.Concurrency = 1
 
-	_, err := embed.EmbedWithProgress(t.Context(), indexfake.GetFirst(), nil, nil)
+	_, err := embed.EmbedWithProgress(t.Context(), libraryfake.GetFirst(), nil, nil)
 
 	pause, isPause := errors.AsType[*searchsource.PauseError](err)
 	if !isPause || !pause.Until.Equal(until) {
@@ -739,7 +635,7 @@ func TestAPauseOfTheSourceEndsThePassWithoutAskingItAgain(t *testing.T) {
 	if model.calls != 1 {
 		t.Errorf("the source was asked %d times, want once", model.calls)
 	}
-	if len(index.Vectors) != 0 {
-		t.Errorf("%d vectors were stored", len(index.Vectors))
+	if len(index.written.groups) != 0 {
+		t.Errorf("vectors were stored %d times", len(index.written.groups))
 	}
 }

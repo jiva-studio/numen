@@ -11,9 +11,8 @@
 # A rule here has no path exclusion, no exclusion preset and no suppression
 # comment. gochecknoglobals keeps its allowances: error values, compiled regular
 # expressions, embedded files and blank identifiers. Reads of the machine clock are not
-# a forbidigo rule: a type-aware test in
-# libs/core/kernel/container (clock_port_test.go) permits them only inside the Now method
-# of a clock port implementation. Plugin directories carry byte-identical copies of both
+# a forbidigo rule: the type-aware checks go/clock-port and go/machine-clock permit them
+# only inside the Now method of a clock port implementation. Plugin directories carry byte-identical copies of both
 # files; libs/plugin/sdk-go has a .golangci.yml of its own and a copy of
 # .golangci-structure.yml. tools/checks verifies the copies.
 #
@@ -80,22 +79,32 @@ linters:
         - nilness
 
     gosec:
-      # G101 matches names, G103 flags the unsafe FFI code, G204 and G702 flag the agent programs the user configures,
-      # G602 and the taint rules G703-G705 flag paths and addresses the app opens for the user.
       excludes:
+        # Reports the names of environment variables (NUMEN_PLUGIN_TOKEN) and plugin ids beside the word token.
         - G101
+        # The calls into ONNX Runtime, WebKit and the Windows and macOS APIs need unsafe.
         - G103
+        # errcheck reports unhandled errors; this rule adds the writes of a hash and a strings.Builder, which never fail.
         - G104
+        # The plugin backends, the agent programs and yt-dlp are started from a path in a manifest or in the settings.
         - G204
         - G702
+        # The folders of a vault, the settings, the themes and the downloads are 0o755; folders with private data are 0o700.
         - G301
+        # A downloaded program is executable, private folders are 0o700, and the 0o644 files are locks and downloads.
         - G302
+        # The app opens files by a path it is given: a vault, the settings, a manifest, a model, a plugin folder.
         - G304
-        - G306
-        - G404
-        - G602
         - G703
+        # Tests write their fixtures 0o644, and the comment tool writes source files.
+        - G306
+        # math/rand gives the jitter of waits, the suffix of a temporary file and test data; keys come from crypto/rand.
+        - G404
+        # Reports indexes that the loop or the condition around them keeps in range.
+        - G602
+        # The core forwards the request of a window to the address of the plugin backend it started.
         - G704
+        # Test servers answer with the path of the request.
         - G705
 
     misspell:

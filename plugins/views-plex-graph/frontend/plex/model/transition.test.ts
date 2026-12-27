@@ -1,9 +1,14 @@
 /** A manually driven clock: no waiting, no flakiness. */
 import { effectScope, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
-import { usePlexTransition as baseUsePlexTransition, type Clock } from './transition'
+import {
+  usePlexTransition as baseUsePlexTransition,
+  type Clock,
+  type PlexTransitionOptions,
+} from './transition'
 import { arrangePlex, NO_ROOM, type ArrangeInput, type Placement } from '../../lib/layout/arrange'
 import { clusters } from '../../lib/layout/arrange/layout/clusters'
+import { build } from '../../lib/layout/fixtures/build'
 import { graphs } from '../../lib/layout/fixtures/graphs'
 import { stubClock } from '../../fixtures/clock'
 import type { PlacedNode } from '../../lib/layout/node'
@@ -503,5 +508,57 @@ describe('widgets that grow after the notes were shown', () => {
     )
     expect(outside).toStrictEqual([])
     expect(frame.value.overflow.child).toBe(20 - shown.length)
+  })
+})
+
+describe('the widget slots that draw nothing', () => {
+  const arrangeOnce = (
+    graph: PlexGraph,
+    input: ArrangeInput,
+    options: Partial<PlexTransitionOptions>,
+  ) => {
+    const scope = effectScope()
+    const result = scope.run(() =>
+      baseUsePlexTransition(
+        () => graph,
+        () => input,
+        { getDuration: () => 0, clock: stubClock().clock, ...options },
+      ),
+    )
+    if (!result) throw new Error('unreachable')
+    const { frame } = result
+    scope.stop()
+    return frame.value
+  }
+
+  const shapes: Record<string, PlexGraph> = {
+    typical: graphs.typical,
+    crowded: graphs.crowded,
+    overcrowded: graphs.overcrowded,
+    labelled: graphs.labelledRows,
+    family: build('Watershed', { parent: 3, child: 4, jump: 3, reference: 2, sibling: 2 }),
+    many: build('Hub', { parent: 12, child: 30, jump: 12, reference: 12, sibling: 12 }),
+  }
+
+  const viewports = [
+    { width: 1200, height: 1200 },
+    { width: 800, height: 500 },
+    { width: 420, height: 700 },
+  ]
+
+  describe.each(Object.entries(shapes))('in the plex of %s', (_name, graph) => {
+    describe.each([false, true])('with alignToGrid %s', (alignToGrid) => {
+      it.each(viewports)(
+        'leave the plex as it is without them, in a window of $width x $height',
+        (viewport) => {
+          const input: ArrangeInput = { options: { viewport, alignToGrid } }
+          const bare = arrangeOnce(graph, input, {})
+          const empty = arrangeOnce(graph, input, { hasWidgets: () => true, isReady: () => true })
+
+          expect(empty.nodes.length).toBeGreaterThan(0)
+          expect(empty).toStrictEqual(bare)
+        },
+      )
+    })
   })
 })

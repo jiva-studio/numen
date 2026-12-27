@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"testing"
+	"testing/synctest"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
@@ -397,4 +399,189 @@ func TestGetChoice_TellsTheKeeperNoAnswerOfAReadThatANewerReadOvertook(t *testin
 	if want := []bool{true}; !slices.Equal(keeper.keeps, want) {
 		t.Errorf("keeps = %v, want %v: the read made before the choice ended after the one made after it", keeper.keeps, want)
 	}
+}
+
+type gatedChoice struct {
+	mu       sync.Mutex
+	isChosen bool
+	before   chan struct{}
+	after    chan struct{}
+}
+
+func (g *gatedChoice) IsChosen(context.Context, string) (bool, error) {
+	g.mu.Lock()
+	before, after := g.before, g.after
+	g.before, g.after = nil, nil
+	g.mu.Unlock()
+	if before != nil {
+		<-before
+	}
+	isChosen := g.read()
+	if after != nil {
+		<-after
+	}
+	return isChosen, nil
+}
+
+func (g *gatedChoice) read() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.isChosen
+}
+
+func (g *gatedChoice) set(isChosen bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.isChosen = isChosen
+}
+
+func (g *gatedChoice) holdNextRead(before, after chan struct{}) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.before, g.after = before, after
+}
+
+func (g *gatedChoice) Choose(context.Context, string) error { g.set(true); return nil }
+
+func (g *gatedChoice) Clear(context.Context, string) error { g.set(false); return nil }
+
+type scriptedKeeper struct {
+	keeps  []bool
+	answer func(ctx context.Context) error
+}
+
+func (k *scriptedKeeper) Keep(ctx context.Context, keep bool) error {
+	k.keeps = append(k.keeps, keep)
+	answer := k.answer
+	k.answer = nil
+	if answer == nil {
+		return nil
+	}
+	return answer(ctx)
+}
+
+func newGatedGet(choice ports.SyncChoice, keeper ports.ProcessKeeper) *syncchoice.GetChoice {
+	return syncchoice.NewGetChoice(syncchoice.GetDeps{
+		Identity: stubIdentity{id: session.Identity{AccountFingerprint: "acct-1"}}, Choice: choice, Keeper: keeper,
+	})
+}
+
+func readChoice(t *testing.T, get *syncchoice.GetChoice) {
+	t.Helper()
+	if _, err := get.Execute(t.Context()); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestGetChoice_SendsTheKeeperNoAnswerOlderThanTheLast(t *testing.T) {
+	for name, isChosen := range map[string]bool{"the choice is made": true, "the choice goes away": false} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				choice, keeper := &gatedChoice{isChosen: !isChosen}, &scriptedKeeper{}
+				get := newGatedGet(choice, keeper)
+				readChoice(t, get)
+				seesNew, seesOld := make(chan struct{}), make(chan struct{})
+				choice.holdNextRead(seesNew, nil)
+				go readChoice(t, get)
+				synctest.Wait()
+				choice.holdNextRead(nil, seesOld)
+				go readChoice(t, get)
+				synctest.Wait()
+
+				choice.set(isChosen)
+				close(seesNew)
+				synctest.Wait()
+				close(seesOld)
+				synctest.Wait()
+				readChoice(t, get)
+
+				if want := []bool{!isChosen, isChosen}; !slices.Equal(keeper.keeps, want) {
+					t.Errorf("keeps = %v, want %v", keeper.keeps, want)
+				}
+			})
+		})
+	}
+}
+
+func TestGetChoice_SendsTheKeeperAChoiceClearedDuringTheCallBefore(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		choice, keeper := &gatedChoice{}, &scriptedKeeper{}
+		get := newGatedGet(choice, keeper)
+		readChoice(t, get)
+		answered := make(chan struct{})
+		keeper.answer = func(context.Context) error { <-answered; return nil }
+		choice.set(true)
+		go readChoice(t, get)
+		synctest.Wait()
+
+		choice.set(false)
+		go readChoice(t, get)
+		synctest.Wait()
+		close(answered)
+		synctest.Wait()
+
+		if want := []bool{false, true, false}; !slices.Equal(keeper.keeps, want) {
+			t.Errorf("keeps = %v, want %v", keeper.keeps, want)
+		}
+	})
+}
+
+func TestGetChoice_SendsTheKeeperThePreviousAnswerAfterACallThatFailed(t *testing.T) {
+	choice, keeper := &gatedChoice{}, &scriptedKeeper{}
+	get := newGatedGet(choice, keeper)
+	readChoice(t, get)
+	keeper.answer = func(context.Context) error { return errors.New("the reply was lost") }
+	choice.set(true)
+	readChoice(t, get)
+
+	choice.set(false)
+	readChoice(t, get)
+
+	if want := []bool{false, true, false}; !slices.Equal(keeper.keeps, want) {
+		t.Errorf("keeps = %v, want %v: the host may have taken the call that failed", keeper.keeps, want)
+	}
+}
+
+func TestGetChoice_SendsTheKeeperTheAnswerAfterACallThatNeverEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		choice, keeper := &gatedChoice{isChosen: true}, &scriptedKeeper{}
+		keeper.answer = func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }
+		get := newGatedGet(choice, keeper)
+
+		readChoice(t, get)
+		readChoice(t, get)
+
+		if want := []bool{true, true}; !slices.Equal(keeper.keeps, want) {
+			t.Errorf("keeps = %v, want %v", keeper.keeps, want)
+		}
+	})
+}
+
+func TestGetChoice_AnswersACanceledReadThatWaitsForTheKeeper(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		choice, keeper := &gatedChoice{isChosen: true}, &scriptedKeeper{}
+		answered := make(chan struct{})
+		keeper.answer = func(context.Context) error { <-answered; return nil }
+		get := newGatedGet(choice, keeper)
+		go readChoice(t, get)
+		synctest.Wait()
+		ctx, cancel := context.WithCancel(t.Context())
+		ended := make(chan struct{})
+		go func() {
+			defer close(ended)
+			if isChosen, err := get.Execute(ctx); !isChosen || err != nil {
+				t.Errorf("Execute = %v, %v, want the choice that was read", isChosen, err)
+			}
+		}()
+		synctest.Wait()
+
+		cancel()
+		<-ended
+		close(answered)
+		synctest.Wait()
+
+		if want := []bool{true}; !slices.Equal(keeper.keeps, want) {
+			t.Errorf("keeps = %v, want %v", keeper.keeps, want)
+		}
+	})
 }

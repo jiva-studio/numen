@@ -38,6 +38,16 @@ type pluginRetrier interface {
 }
 
 type pluginSettingDeclarer interface {
+	settingDeclarations
+	otherTargets
+}
+
+type otherTargets interface {
+	// ListPluginsOfOtherTargets returns the ids of the installed plugins that do not run in this application.
+	ListPluginsOfOtherTargets() []string
+}
+
+type settingDeclarations interface {
 	// GetPluginSettingDeclarations returns the settings the manifest of the plugin declares, and
 	// false for a plugin the host does not know.
 	GetPluginSettingDeclarations(pluginID string) ([]manifest.Setting, bool)

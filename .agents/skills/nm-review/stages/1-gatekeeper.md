@@ -53,7 +53,7 @@ Never run blanket checks over untouched parts of the monorepo.
 - The story suites did not run in **both** engines → **REJECT the gate as incomplete.** The window is WebKit on this platform and Chromium on Windows; a review in one engine does not cover the product.
 - The library was not rebuilt before the windows' suites → the failure is `Cannot find module '@numen/ui'`, which means the gate was run incorrectly. Rebuild and rerun; do not report it as a finding.
 
-`usecase/flashcards` and `adapter/flashcardsui` run close to the ten-minute per-package limit under the CI `-race` job. A timeout there is a finding: the cause is found and fixed; the run is not repeated until it passes and the limit is not raised.
+`backend/usecase/flashcards` of `plugins/views-flashcards-studio` runs close to the ten-minute per-package limit under the CI `-race` job. A timeout there is a finding: the cause is found and fixed; the run is not repeated until it passes and the limit is not raised.
 
 `node_modules` symlinked from the primary checkout resolves `@numen/protocol` to whatever branch that checkout has checked out. A generated symbol missing there is that, not the branch under test. Install for real when the answer matters.
 
@@ -81,13 +81,13 @@ The same holds for an operation of connections: its name, rows, priority, queue,
 
 - **Dependencies point inward, and the compiler proves it.** `domain/`, `port/` and `usecase/` import nothing from `adapter/` and nothing that is a driver, a framework or a transport. An import going the wrong way is a finding whatever it is for; it is always visible in an import block.
 - **A port is named after the need, an adapter after the technology.** The core requires a place to read a vault from. That the place is a filesystem and that the index is SQLite is known only in `adapter/` and `container/`.
-- **The consumer of an interface declares it.** The implementation never names the interface. An interface declared next to its single implementation, or an adapter importing the port package to declare that it satisfies the port, adds nothing.
+- **The consumer of an interface declares it.** In the core the implementation never names the interface. An interface declared next to its single implementation, or a core adapter importing the port package to declare that it satisfies the port, adds nothing.
 - **A use case is one business scenario, named as one**, and it defines the boundary of one unit of work, which is the transaction boundary. Logic that cannot be exercised without its delivery mechanism is in a handler.
 - **Driving and driven adapters are both adapters.** The core must not depend on which kind of adapter is used. A use case formatting output for a terminal, or an entity that uses a column name, violates the boundary.
 - **Entities contain rules only**: no I/O, no clock, no framework tags, no knowledge of how they are stored.
 - **A repository is a collection, not a service.** Put an aggregate in, take one out, remove one. A long list of methods is the finding; searches and counts are separate queries.
 - **Constructors take their collaborators and return the concrete type.** No validation of collaborators, no error return, no `With*` method that changes a use case after construction. `New…` for constructors, `make` for built-in allocation.
-- **Nothing is logged.** No logging library in the core; an error is returned, reported through `port.Trouble`, or streamed to the interface.
+- **Nothing is logged.** No logging library in the core; an error is returned, reported through a `window.ErrorHandler`, or streamed to the interface.
 - **Everything exists because a decision requires it.** For every field parsed, column stored, syntax accepted or option offered there is a decision that requires it. A parsing rule nobody specified was invented by whoever wrote it, and once a vault is full of what it accepts the guess is permanent.
 - **Do not abstract before there is a second case**, and say so equally when a genuinely needed seam is missing.
 

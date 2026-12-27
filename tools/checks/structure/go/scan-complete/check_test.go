@@ -66,7 +66,7 @@ func TestUseCaseImports_ListsThePlantedEdge(t *testing.T) {
 func TestScanRule_RejectsAPackageOutsideEveryGroup(t *testing.T) {
 	got := getUnplacedPackages([]string{
 		"domain/theme", "port", "port/noteport", "usecase/note/query", "adapter/window/editor", "internal/adapter/clock",
-		"internal/adapterlib/wire", "internal/testsupport/indexfake", "container", "internal/csp",
+		"internal/adapterlib/wire", "internal/testsupport/indexfile", "container", "internal/csp",
 		"internal/adapterx", "scratch", "internal/csp/sub", "internal",
 	})
 	want := []string{
@@ -82,13 +82,13 @@ func TestScanRule_RejectsAPackageOutsideEveryGroup(t *testing.T) {
 func TestUseCaseImportRule_RejectsASharedPackageOutsideDomainPortAndHelpers(t *testing.T) {
 	got := getBadUseCaseImports(map[string][]string{
 		"usecase/note": {
-			"domain/theme", "port/noteport", "internal/text", "internal/vaultreading/sub", "internal/testsupport/indexfake",
+			"domain/theme", "port/noteport", "internal/text", "internal/vaultreading/sub", "internal/testsupport/indexfile",
 			"adapter/index", "usecase/note/query",
 		},
 	})
 	want := []string{
 		"usecase/note imports adapter/index (adapter): a use case imports the domain, ports and its own helpers",
-		"usecase/note imports internal/testsupport/indexfake (internal/testsupport): a use case imports the domain, ports and its own helpers",
+		"usecase/note imports internal/testsupport/indexfile (internal/testsupport): a use case imports the domain, ports and its own helpers",
 		`usecase/note imports internal/vaultreading/sub (): a use case imports the domain, ports and its own helpers`,
 	}
 	if !slices.Equal(got, want) {

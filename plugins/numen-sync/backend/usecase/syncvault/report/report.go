@@ -39,13 +39,15 @@ type SubscriptionReader interface {
 
 // Reporter raises and clears the warnings of the passes over the synced vaults.
 type Reporter struct {
-	health       ports.Health
-	subscription SubscriptionReader
+	health          ports.Health
+	subscription    SubscriptionReader
+	accountPluginID string
 }
 
 // NewReporter returns the warnings over the health items of the plugin and the subscription of the account.
-func NewReporter(health ports.Health, subscription SubscriptionReader) *Reporter {
-	return &Reporter{health: health, subscription: subscription}
+// accountPluginID is the id of Numen Account, which the warning of a missing subscription offers to turn on.
+func NewReporter(health ports.Health, subscription SubscriptionReader, accountPluginID string) *Reporter {
+	return &Reporter{health: health, subscription: subscription, accountPluginID: accountPluginID}
 }
 
 func getKey(key string, id hostdomain.VaultID) string { return healthkey.Create(key, string(id)) }
@@ -90,7 +92,7 @@ func (r *Reporter) Settle(ctx context.Context, id hostdomain.VaultID, err error)
 		}
 		return domain.ErrWritesRefused
 	case errors.Is(err, transfer.ErrWriteNotAllowed):
-		action := health.EnablePlugin(domain.AccountPluginID, domain.EnableAccountTitle)
+		action := health.EnablePlugin(r.accountPluginID, domain.EnableAccountTitle)
 		return r.health.Report(ctx, health.Item{Key: domain.WarningKey, Severity: health.Error, Text: r.getRefusedText(ctx), Detail: "", Action: action})
 	case errors.As(err, &pending):
 		return r.raise(ctx, getKey(share.RotationPendingKey, id), share.GetRotationPendingText(pending.Folders))

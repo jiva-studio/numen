@@ -1,11 +1,11 @@
 /** A box widened while the pointer stays on it: how wide, where, and when. */
 import { effectScope, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getExpandedBox } from './expansion'
+import { getExpandedBox, useOpenBox } from './expansion'
 import { EXPANSION_DURATION } from './expansionDuration'
 import { useExpansion } from './useExpansion'
 import { stubClock } from '../../../fixtures/clock'
-import type { PlacedNode } from '../../../lib/layout/node'
+import { HANDLE_RADIUS, type PlacedNode } from '../../../lib/layout/node'
 
 const WINDOW = { width: 1200, height: 800 }
 const MARGIN = 16
@@ -274,5 +274,42 @@ describe('a box opening under the attention', () => {
     world.tick(EXPANSION_DURATION * (1 - reached))
     expect(open.value).toBe(1)
     expect(world.pending).toBe(false)
+  })
+})
+
+describe('the handle of a box without a pill', () => {
+  const node = createNode({ x: 300, width: 100 })
+  const getHandleOf = (options: { hasPill: boolean; viewportWidth?: number }) =>
+    effectScope().run(
+      () =>
+        useOpenBox({
+          getNode: () => node,
+          getExpanded: () => null,
+          on: () => null,
+          delay: () => 500,
+          hasPill: () => options.hasPill,
+          viewportWidth: () => options.viewportWidth,
+          clock: stubClock().clock,
+        }).handle.value,
+    )!
+
+  describe('the handle of a box without a pill', () => {
+    it('moves to the leading side where the trailing side leaves the window', () => {
+      // The box ends at 350, and its disc would end past half of 700.
+      expect(getHandleOf({ hasPill: false, viewportWidth: 700 }).x).toBe(-(50 + HANDLE_RADIUS))
+    })
+
+    it('stays on the trailing side where the disc fits', () => {
+      expect(getHandleOf({ hasPill: false, viewportWidth: 800 }).x).toBe(50 + HANDLE_RADIUS)
+    })
+  })
+
+  it('moves to the leading side where the trailing side leaves the window', () => {
+    // The box ends at 350, and its disc would end past half of 700.
+    expect(getHandleOf({ hasPill: false, viewportWidth: 700 }).x).toBe(-(50 + HANDLE_RADIUS))
+  })
+
+  it('stays on the trailing side where the disc fits', () => {
+    expect(getHandleOf({ hasPill: false, viewportWidth: 800 }).x).toBe(50 + HANDLE_RADIUS)
   })
 })

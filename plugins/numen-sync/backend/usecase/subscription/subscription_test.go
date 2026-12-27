@@ -174,10 +174,20 @@ func (quietHealth) Report(context.Context, health.Item) error { return nil }
 
 func (quietHealth) Clear(context.Context, string) error { return nil }
 
+type subscriptionServer interface {
+	GetSubscription(ctx context.Context) (accountprotocol.Subscription, error)
+}
+
+func newWarn(remote subscriptionServer, reports ports.Health) *subscription.Warn {
+	return subscription.NewWarn(subscription.WarnDeps{
+		Subscriptions: cloud.NewSubscriptionAccess(remote), Health: reports, AccountPluginID: accountprotocol.AccountPluginID,
+	})
+}
+
 func TestWarn_ReadsTheSubscriptionFromTheServer(t *testing.T) {
 	remote := &askedServer{server: server{state: accountprotocol.Subscription{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_READ_ONLY}}}
 
-	if err := subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloud.NewSubscriptionAccess(remote), Health: quietHealth{}}).Execute(t.Context()); err != nil {
+	if err := newWarn(remote, quietHealth{}).Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -208,7 +218,7 @@ func TestWarn_OffersToEnableNumenAccountWithTheWarning(t *testing.T) {
 		remote := &askedServer{server: server{state: accountprotocol.Subscription{Phase: phase}}}
 		reports := &recordingHealth{}
 
-		if err := subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloud.NewSubscriptionAccess(remote), Health: reports}).Execute(t.Context()); err != nil {
+		if err := newWarn(remote, reports).Execute(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 
@@ -240,7 +250,7 @@ func TestWarn_ClearsTheWarningOnlyForAnActiveSubscriptionOrADeviceWithoutAnAccou
 	} {
 		reports := &recordingHealth{}
 
-		err := subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloud.NewSubscriptionAccess(one.server), Health: reports}).Execute(t.Context())
+		err := newWarn(one.server, reports).Execute(t.Context())
 
 		if !errors.Is(err, one.server.err) {
 			t.Errorf("%s: error = %v, want %v", name, err, one.server.err)

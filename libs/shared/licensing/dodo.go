@@ -112,6 +112,7 @@ func (p *DodoProvider) evaluateDodoActivation(
 	instanceID := strings.TrimSpace(parsed.ID)
 	actualProductID := strings.TrimSpace(parsed.Product.ProductID)
 	if expectedProductID != "" && actualProductID != "" && actualProductID != expectedProductID {
+		// The provider names the product only after the activation has taken a slot of the key.
 		mismatchErr := fmt.Errorf("%w: got %q, want %q", ErrProductMismatch, actualProductID, expectedProductID)
 		if instanceID != "" {
 			return ActivationResult{}, errors.Join(mismatchErr, p.deactivateAfterMismatch(ctx, key, instanceID))

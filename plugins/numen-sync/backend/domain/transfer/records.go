@@ -72,3 +72,12 @@ func (t *Table) MoveFolder(from, to string) {
 func IsMetadataOnly(record FileRecord, blobID []byte, hash string) bool {
 	return len(record.BlobID) > 0 && bytes.Equal(blobID, record.BlobID) && hash == record.BaseHash
 }
+
+// GetBases returns the base hash of each record by its path.
+func GetBases(records []FileRecord) map[string]string {
+	bases := make(map[string]string, len(records))
+	for _, record := range records {
+		bases[record.Path] = record.BaseHash
+	}
+	return bases
+}

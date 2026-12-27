@@ -18,7 +18,7 @@
 ## Where a shared type lives
 
 - A fact about notes, vaults, links, cards or text: `libs/shared/note/domain`.
-- The vocabulary of a port that no domain type holds: the port package that owns it, and only use cases and adapters of that port name it.
+- The vocabulary of a port that is not about notes: `domain/<area>`.
 - The request and result of one scenario: its use case package.
 - A type that appears in a driving adapter's signature but is declared under `port/` is moved: it is a result of a scenario and lives in the use case package, or it is a domain fact and lives in the domain.
 - A name is declared once. A package does not re-declare another package's type under its own name to shorten an import; the importer writes the original package name.
@@ -32,15 +32,15 @@
 
 ## Settings
 
-- The meaning and limits of a setting (a scale between two bounds, a model name, a floor above zero) are values with their checks in `libs/shared/note/domain` or in the settings use cases.
-- Reading, writing, watching and applying settings are use cases over the settings ports (`settingsport`), which hold the file's content as `Setting` values.
+- The meaning and limits of a setting (a scale between two bounds, a model name, a floor above zero) are values with their checks in `domain/settings`, in the domain of their area or in the settings use cases.
+- Reading, writing, watching and applying settings are use cases in `usecase/settings` over the small interfaces that package declares.
 - The file's layout, locking, merge with the defaults and the declared schema are the settings adapter's.
 - The consumer of a setting is handed the value, or a function that returns the current value, by `container`. No consumer opens the file, and `container` computes no setting.
 
 ## Time and identifiers
 
-- The use case receives `machineport.Clock` and calls `Now()` once per scenario, then passes the instant on. Randomness needs no port in Go. A timer whose firing changes what a caller or a test observes (a wait, a quiet period, a timeout) takes `After` and `Wait` from the clock port (`machineport.Timer` in the core), so a test moves the time and the timer fires. A function in the domain takes the instant as an argument.
-- A use case that needs a new identifier receives a port that returns one; the adapter builds the identifier with `ulid`. The domain receives identifiers, never creates them.
+- The use case receives `machineport.Clock` and calls `Now()` once per scenario, then passes the instant on. A wait, a quiet period or a timeout takes `StartTimer`, `Wait` or `Schedule` from `machineport.Timer`, so a test moves the time and the timer fires. Random bytes come from `machineport.Entropy`. A function in the domain takes the instant as an argument.
+- A use case that needs a new identifier builds it with `ulid.NewGenerator` from its `Entropy` and the instant of its `Clock`. The domain receives identifiers, never creates them.
 
 ## What an application may keep
 

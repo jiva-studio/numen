@@ -318,7 +318,7 @@ func TestPullChanges_DownloadsANoteAgainAfterAStopBetweenTheBaseAndTheWrite(t *t
 	p.pull(t, trustAll)
 	p.push(t, "Shopping list.md", "bread", &first)
 	deps := p.b.PullDeps()
-	deps.Host = powerLossHost{Host: p.b.Host}
+	deps.Files.Vaults = powerLossHost{Host: p.b.Host}
 	deps.State = &recordsLostAfterOneWrite{State: deps.State}
 	if _, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
 		t.Fatalf("pull = %v, want the file the host could not write skipped and no error", err)
