@@ -5,12 +5,29 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { getButton, openView, sendMessage } from '@/testing/home'
+import { createStoryTimer } from '@/testing/home/fixtures/storyTimer'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
 const meta: Meta = { title: 'Screens/Phone/Chats/Answer', ...PHONE_STORY }
 
 export default meta
 type Story = StoryObj
+
+const words = createStoryTimer()
+
+const askForPlan = async (canvasElement: HTMLElement, message: string) => {
+  const canvas = within(canvasElement)
+  await userEvent.click(getButton(canvasElement, 'Ask Numen'))
+  await userEvent.type(canvas.getByRole('textbox', { name: 'Message to Numen' }), message)
+  await userEvent.click(getButton(canvasElement, 'Send to Numen'))
+  return waitFor(() => {
+    const found = canvas
+      .getAllByRole('status')
+      .find((one) => one.textContent.includes('note read Launch checklist'))
+    if (!found) throw new Error('no answer yet')
+    return found
+  })
+}
 
 /** A message sent from the notes is answered in a card above the bar, with Undo for the change it made. */
 export const AnAnswerCard: Story = {
@@ -27,17 +44,17 @@ export const AnAnswerCard: Story = {
  * stays at its start until the person scrolls it. It changed no note, so the card has no buttons under it.
  */
 export const ALongAnswerCard: Story = {
+  parameters: { timer: words.timer },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(getButton(canvasElement, 'Ask Numen'))
-    await userEvent.type(
-      canvas.getByRole('textbox', { name: 'Message to Numen' }),
-      'What is still open before the beta?',
-    )
-    await userEvent.click(getButton(canvasElement, 'Send to Numen'))
+    const card = await askForPlan(canvasElement, 'What is still open before the beta?')
+    await words.runNext()
+    const firstHeight = card.clientHeight
+    await words.runAll()
     await expect(
-      await canvas.findByRole('heading', { name: 'What to do first' }, { timeout: 15_000 }),
+      await within(card).findByRole('heading', { name: 'What to do first' }),
     ).toBeInTheDocument()
+    await expect(card.clientHeight).toBeGreaterThan(firstHeight)
     await expect(canvas.queryByRole('button', { name: 'Undo' })).toBeNull()
     await expect(canvas.queryByRole('button', { name: 'OK' })).toBeNull()
   },
@@ -45,17 +62,13 @@ export const ALongAnswerCard: Story = {
 
 /** A long answer that changed a note offers Undo and OK under the card once it is complete. */
 export const ALongAnswerCardWithUndo: Story = {
+  parameters: { timer: words.timer },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(getButton(canvasElement, 'Ask Numen'))
-    await userEvent.type(
-      canvas.getByRole('textbox', { name: 'Message to Numen' }),
-      'Add a plan for the beta to Launch checklist',
-    )
-    await userEvent.click(getButton(canvasElement, 'Send to Numen'))
-    await expect(
-      await canvas.findByRole('button', { name: 'Undo' }, { timeout: 15_000 }),
-    ).toBeVisible()
+    const card = await askForPlan(canvasElement, 'Add a plan for the beta to Launch checklist')
+    await expect(within(card).queryByRole('button', { name: 'Undo' })).toBeNull()
+    await words.runAll()
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Undo' })).toBeVisible())
+    await expect(within(card).getByRole('button', { name: 'OK' })).toBeVisible()
   },
 }
 
