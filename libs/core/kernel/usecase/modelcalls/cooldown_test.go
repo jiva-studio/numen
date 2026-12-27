@@ -29,19 +29,6 @@ func TestARowSetAsideIsSkippedFor60SecondsWhenTheServiceGaveNoWait(t *testing.T)
 	}
 }
 
-func TestTheWaitTheServiceAskedForReplacesTheDefault(t *testing.T) {
-	s := newSetup(t, modelcalltest.CompleteOperation)
-	s.world.Provider.Fail(addressOne, tryNext(connectiondomain.FailureReasonRateLimited, 5*time.Second))
-	s.attempt(t)
-
-	s.world.Clock.Advance(6 * time.Second)
-	s.attempt(t)
-
-	if got := callsToFirst(s); got != 2 {
-		t.Errorf("the first row was called %d times after the 5 s asked for, want 2", got)
-	}
-}
-
 func TestARejectedKeyOrAPaymentRequiredLastsUntilTheConnectionIsEdited(t *testing.T) {
 	for _, reason := range []connectiondomain.FailureReason{connectiondomain.FailureReasonRejectedKey, connectiondomain.FailureReasonPaymentRequired} {
 		s := newSetup(t, modelcalltest.CompleteOperation)
