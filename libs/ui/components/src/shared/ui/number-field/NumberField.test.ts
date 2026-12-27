@@ -88,6 +88,16 @@ describe('the bounds', () => {
     expect(getEmittedEvents(field)).toEqual([])
   })
 
+  it('brings a typed number past them to the nearer end once the field is left', async () => {
+    const field = mountField()
+    await field.get('input').setValue('900')
+    await field.get('input').trigger('blur')
+
+    expect(field.get('input').element.value).toBe('240')
+    expect(field.get('input').attributes('aria-invalid')).toBeUndefined()
+    expect(getEmittedEvents(field)).toEqual([240])
+  })
+
   it('leaves no line that is not a number standing once the field is left', async () => {
     const field = mountField()
     await field.get('input').setValue('twenty')

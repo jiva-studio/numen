@@ -21,7 +21,6 @@ import { createIdentityCore } from '@/shared/testing/identityCore'
 import { COMPUTER_IDENTITY, RECOVERY_WORDS } from '@/shared/testing/identityWire'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createPluginFetch, waitForStream } from '@/shared/testing/pluginFetch'
-import { createSearchCore } from '@/shared/testing/searchCore'
 import {
   PHONE_VAULT_ID,
   SYNC_SERVICE,
@@ -37,6 +36,7 @@ import { createStoryPurchases, type PlayStoreSetup } from './playStore'
 import { createPhoneVaults, createWiredStatus } from './phoneVaults'
 import { createPluginSettings } from './pluginSettings'
 import { CHAT_HISTORY_SERVICE, createStoryChats } from './chatSettings'
+import { createStorySearch } from './searchCore'
 import { getNow, type ScannerCamera } from '@numen/ui'
 
 const GB = 2 ** 30
@@ -147,9 +147,7 @@ export async function createSettingsPhone(setup: PhoneSetup = {}) {
   const opened: string[] = []
   const shown: Vault[] = []
   const settings = createPluginSettings(failingActions.includes('writeSettings'))
-  const search = createSearchSettingsApi(
-    createSearchCore({ settings: { enabled: true }, oldRecipeName: 'E5 small' }).clients,
-  )
+  const search = createSearchSettingsApi(createStorySearch())
   const subscriptionApi = createSubscriptionApi(plugins, 'test.account.service', { storage, identity: identityApi })
   reloads.push(() => subscriptionApi.reloadForIdentity())
   const usage = createUsageApi(plugins, 'test.compute.service', { storage, identity: identityApi, getNow: getStoryNow })

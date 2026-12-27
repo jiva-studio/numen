@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
 import { DEFAULT_OPTIONS } from './options'
 import { build, type RelationCounts } from '../fixtures/build'
-import { getFootprint, getFootprintCenterY, type NodeRoom } from './layout/placement'
+import { getFootprint, isOverlapping, type Footprint } from '../fixtures/footprints'
+import type { NodeRoom } from './layout/placement'
 import type { PlexFrame } from '../frame'
 import type { PlacedNode } from '../node'
 import type { PlexNode } from '../../plexGraph'
@@ -22,34 +23,9 @@ const getRoom = (node: PlexNode): NodeRoom => {
   return node.relation === 'parent' ? PARENT_NAMES : NAMES
 }
 
-interface Box {
-  readonly id: string
-  readonly minX: number
-  readonly maxX: number
-  readonly minY: number
-  readonly maxY: number
-}
+const getBox = (node: PlacedNode): Footprint => getFootprint(node, getRoom(node))
 
-const getBox = (node: PlacedNode): Box => {
-  const room = getRoom(node)
-  const { width, height } = getFootprint(node, room)
-  const y = getFootprintCenterY(node.y, room)
-  return {
-    id: node.id,
-    minX: node.x - width / 2,
-    maxX: node.x + width / 2,
-    minY: y - height / 2,
-    maxY: y + height / 2,
-  }
-}
-
-const isOverlapping = (a: Box, b: Box): boolean =>
-  a.minX < b.maxX - 1e-6 &&
-  b.minX < a.maxX - 1e-6 &&
-  a.minY < b.maxY - 1e-6 &&
-  b.minY < a.maxY - 1e-6
-
-const getBounds = (boxes: readonly Box[]): Box => ({
+const getBounds = (boxes: readonly Footprint[]): Footprint => ({
   id: 'bounds',
   minX: Math.min(...boxes.map((box) => box.minX)),
   maxX: Math.max(...boxes.map((box) => box.maxX)),
@@ -74,7 +50,7 @@ const ofRelation = (frame: PlexFrame, ...relations: string[]) =>
 
 const getFocus = (frame: PlexFrame) => frame.nodes.find((node) => node.relation === 'focus')!
 
-const listInside = (notes: readonly PlacedNode[], area: Box): string[] =>
+const listInside = (notes: readonly PlacedNode[], area: Footprint): string[] =>
   notes.filter((note) => isOverlapping(getBox(note), area)).map((note) => note.id)
 
 function isWholeBlock(notes: readonly PlacedNode[]): boolean {

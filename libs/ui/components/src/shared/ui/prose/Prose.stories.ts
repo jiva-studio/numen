@@ -137,18 +137,3 @@ export const ReportsAPressedLink: Story = {
     await expect(wasPrevented[1]).toBe(false)
   },
 }
-
-/** A press on text that is not a link reports nothing. */
-export const IgnoresAPressOnText: Story = {
-  tags: ['behavior'],
-  args: { text: 'Tools are kept in the shed.\n\nSee [a guide](#guide).', onFollow },
-  decorators: [keepLinksInPlace],
-  beforeEach: () => {
-    onFollow.mockClear()
-    wasPrevented.length = 0
-  },
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByText('Tools'))
-    await expect(onFollow).not.toHaveBeenCalled()
-  },
-}

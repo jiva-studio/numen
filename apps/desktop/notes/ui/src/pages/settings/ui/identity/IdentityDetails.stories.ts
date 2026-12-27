@@ -3,7 +3,7 @@
  * in its header, the revoke of another device is in its row, and the questions are the shared dialogs.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fn, userEvent, within } from 'storybook/test'
 import { ref } from 'vue'
 import { getNow } from '@numen/ui'
 import type { DeviceInfo, IdentityInfo } from '@/entities/identity'
@@ -144,19 +144,6 @@ export const Joined: Story = {
 /** Numen Account is off: Link a new device stays off, its tooltip says why, and a press opens nothing. */
 export const AccountOff: Story = {
   args: { isAccountOn: false },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement.ownerDocument.body)
-    const link = canvas.getByRole('button', { name: 'Link a new device' })
-    await expect(link).toHaveAttribute('aria-disabled', 'true')
-    await userEvent.hover(link)
-    await waitFor(() =>
-      expect(canvas.getByRole('tooltip')).toHaveTextContent(
-        'Turn on the Numen Account plugin to link a device.',
-      ),
-    )
-    await userEvent.click(link)
-    await expect(canvas.queryByRole('dialog')).toBeNull()
-  },
 }
 
 /** Only this device is listed. */

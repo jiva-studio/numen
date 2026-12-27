@@ -4,6 +4,7 @@ import { arrangePlex } from './arrange'
 import type { PlexOptionsInput } from './options'
 import { graphs } from '../fixtures/graphs'
 import { build } from '../fixtures/build'
+import { findOverlaps, getFootprint } from '../fixtures/footprints'
 import type { PlacedNode } from '../node'
 import type { PlexFrame } from '../frame'
 import type { PlexGraph, PlexNode } from '../../plexGraph'
@@ -41,19 +42,8 @@ const getNeighbors = (frame: PlexFrame): PlacedNode[] =>
 const getBoxes = (nodes: readonly PlacedNode[]) =>
   nodes.map((node) => [node.id, node.width, node.height] as const)
 
-function isOverlapping(a: PlacedNode, b: PlacedNode): boolean {
-  return (
-    Math.abs(a.x - b.x) < (a.width + b.width) / 2 - 1e-9 &&
-    Math.abs(a.y - b.y) < (a.height + b.height) / 2 - 1e-9
-  )
-}
-
-const countOverlaps = (frame: PlexFrame): number =>
-  frame.nodes.reduce(
-    (count, a, index) =>
-      count + frame.nodes.slice(index + 1).filter((b) => isOverlapping(a, b)).length,
-    0,
-  )
+const getOverlaps = (frame: PlexFrame): string[] =>
+  findOverlaps(frame.nodes.map((node) => getFootprint(node)))
 
 const getChildSeparation = (frame: PlexFrame): number => {
   const children = frame.nodes.filter((node) => node.relation === 'child')
@@ -135,7 +125,7 @@ describe('Focus size', () => {
   })
 
   it('lets no box overlap another at the largest focus', () => {
-    expect(countOverlaps(arrange(graphs.typical, { focusScale: 2.5 }))).toBe(0)
+    expect(getOverlaps(arrange(graphs.typical, { focusScale: 2.5 }))).toStrictEqual([])
   })
 })
 
@@ -152,7 +142,9 @@ describe('Room around a note', () => {
   })
 
   it('keeps every box clear of every other at the widest room', () => {
-    expect(countOverlaps(arrange(crowd, { room: 40 }, { width: 4000, height: 3000 }))).toBe(0)
+    const frame = arrange(crowd, { room: 40 }, { width: 4000, height: 3000 })
+
+    expect(getOverlaps(frame)).toStrictEqual([])
   })
 
   it('moves the boxes apart where no window limits them', () => {
@@ -171,6 +163,6 @@ describe('Room around a note', () => {
     const separation = getChildSeparation(frame)
 
     expect(separation).toBeLessThan(16 + 2 * 20)
-    expect(countOverlaps(frame)).toBe(0)
+    expect(getOverlaps(frame)).toStrictEqual([])
   })
 })

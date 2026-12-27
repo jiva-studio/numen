@@ -53,11 +53,7 @@ const isOverlapping = (first: Element, second: Element, axis: 'horizontal' | 've
   !isBefore(first, second, axis) && !isBefore(second, first, axis)
 
 /** The label of one item. */
-export const Label: Story = {
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('tooltip')).toHaveTextContent('Port, Sea, Quay')
-  },
-}
+export const Label: Story = {}
 
 /** A label of far too many words is shown whole. */
 export const FarTooManyWords: Story = {

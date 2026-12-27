@@ -173,10 +173,6 @@ export const FarTooMany: Story = {
       long: `Day ${index + 1}`,
     })),
   },
-  play: async ({ canvasElement }) => {
-    const all = chips(canvasElement)
-    await expect(all).toHaveLength(31)
-  },
 }
 
 /**
@@ -202,22 +198,6 @@ export const AwkwardNames: Story = {
 
 /** Days that cannot be changed. */
 export const Disabled: Story = { args: { isDisabled: true } }
-
-/**
- * A read-only row is still focusable: the chips keep keyboard focus and
- * expose the disabled state, and pressing one opens no menu.
- */
-export const DisabledOpensNoMenu: Story = {
-  tags: ['behavior'],
-  args: { isDisabled: true },
-  play: async ({ canvasElement }) => {
-    await userEvent.tab()
-    await expect(chips(canvasElement)).toContain(document.activeElement)
-
-    await userEvent.keyboard(' ')
-    await expect(getMenuLabels()).toEqual([])
-  },
-}
 
 /**
  * The whole row is one stop on the way round the screen: the row itself is

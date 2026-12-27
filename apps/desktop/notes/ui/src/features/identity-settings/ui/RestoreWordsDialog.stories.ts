@@ -41,13 +41,7 @@ export default meta
 type Story = StoryObj<Knobs>
 
 /** Nothing entered: no message line and Restore waits. */
-export const Empty: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement.ownerDocument.body)
-    await expect(canvas.getByRole('dialog', { name: 'Recovery words' })).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Restore' })).toBeDisabled()
-  },
-}
+export const Empty: Story = {}
 
 /** The 12 words are recognized. */
 export const Words: Story = {

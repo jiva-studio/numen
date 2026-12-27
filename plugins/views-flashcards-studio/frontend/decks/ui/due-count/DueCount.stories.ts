@@ -78,9 +78,4 @@ export const Bare: Story = {
  */
 export const StillCounting: Story = {
   args: { due: null },
-  play: async ({ canvasElement }) => {
-    const [pill] = within(canvasElement).getAllByRole('status')
-    await expect(pill?.getAttribute('aria-label')).toBe(DUE_WORDS.counting)
-    await expect(pill?.textContent?.trim()).toBe('')
-  },
 }

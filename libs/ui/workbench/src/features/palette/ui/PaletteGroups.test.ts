@@ -248,11 +248,20 @@ describe('which group remains where', () => {
 
   it('draws a group that returned nothing at the foot', async () => {
     mountPalette({
-      groups: [{ id: 'names', title: 'Names', items: [], silence: 'Nothing' }, SECTIONS[1]!],
+      groups: [
+        { id: 'names', title: 'Names', items: [], silence: 'Nothing' },
+        SECTIONS[1]!,
+        {
+          id: 'meaning',
+          title: 'Meaning',
+          items: [{ id: 'chaos', title: 'Chaos', actions: OPEN }],
+          isWorking: true,
+        },
+      ],
     })
     await settle()
 
-    expect(groups()).toEqual(['Text', 'Names'])
+    expect(groups()).toEqual(['Text', 'Meaning', 'Names'])
   })
 
   it('lights the first item there is, wherever its group was offered', async () => {
