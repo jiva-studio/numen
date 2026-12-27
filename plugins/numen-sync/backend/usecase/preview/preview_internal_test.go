@@ -129,6 +129,58 @@ func TestPreviewConnect_MatchesAllGroupsSortedAndPaginates(t *testing.T) {
 	}
 }
 
+func previewChanges(t *testing.T, listed []host.FileChange, onStat func(string) (domain.FileStat, error), heads []ports.Head) Preview {
+	t.Helper()
+	next := host.FileChangeCursor{FeedID: "feed-1", Seq: 1}
+	files := &stubFiles{onStat: onStat, onList: func(call int, _ host.FileChangeQuery) (host.FileChangePage, error) {
+		if call == 1 {
+			return host.FileChangePage{Next: next}, nil
+		}
+		return host.FileChangePage{Changes: listed, Next: next}, nil
+	}}
+	got, err := NewPreviewConnect(Deps{Heads: stubHeads{heads: heads}, Host: stubHost{files: files}}).Execute(
+		t.Context(), Input{VaultID: "v1", RemoteID: "r1"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestPreviewConnect_ReadsHashesMissingFromTheFileChangeFeed(t *testing.T) {
+	hashes := map[string]string{"Shopping list.md": "h-milk", "Plan.md": "h-tea"}
+	readStat := func(path string) (domain.FileStat, error) {
+		return domain.FileStat{Path: path, Hash: hashes[path]}, nil
+	}
+
+	got := previewChanges(t, []host.FileChange{{Path: "Shopping list.md"}, {Path: "Plan.md"}}, readStat,
+		[]ports.Head{{Path: "Shopping list.md", Hash: "h-milk"}, {Path: "Plan.md", Hash: "h-eggs"}})
+
+	if !slices.Equal(got.Same, []string{"Shopping list.md"}) || !slices.Equal(got.Differ, []string{"Plan.md"}) {
+		t.Errorf("preview = %+v, want Shopping list.md the same and Plan.md different", got)
+	}
+}
+
+func TestPreviewConnect_TreatsANoteRemovedAfterEnumerationAsRemoteOnly(t *testing.T) {
+	readStat := func(string) (domain.FileStat, error) { return domain.FileStat{}, host.ErrNotExist }
+
+	got := previewChanges(t, []host.FileChange{{Path: "Plan.md"}}, readStat, []ports.Head{{Path: "Plan.md", Hash: "h-eggs"}})
+
+	if !slices.Equal(got.RemoteOnly, []string{"Plan.md"}) || len(got.Same)+len(got.LocalOnly)+len(got.Differ) != 0 {
+		t.Errorf("preview = %+v, want the note only on the server", got)
+	}
+}
+
+func TestPreviewConnect_MatchesPathsThatDifferInUnicodeCompositionOnly(t *testing.T) {
+	const decomposed, composed = "Cafe\u0301.md", "Caf\u00e9.md"
+
+	got := previewChanges(t, []host.FileChange{{Path: decomposed, Hash: "h-latte"}}, nil, []ports.Head{{Path: composed, Hash: "h-latte"}})
+
+	if !slices.Equal(got.Same, []string{decomposed}) || len(got.LocalOnly)+len(got.RemoteOnly)+len(got.Differ) != 0 {
+		t.Errorf("preview = %+v, want the two spellings as one equal note", got)
+	}
+}
+
 func TestPreviewConnect_PropagatesErrors(t *testing.T) {
 	errHeads := errors.New("heads failed")
 	errHeadFeed := errors.New("initial feed failed")
