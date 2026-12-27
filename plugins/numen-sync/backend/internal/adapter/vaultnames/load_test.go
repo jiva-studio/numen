@@ -18,7 +18,6 @@ const (
 	missingComposed   string = "\u0419од.md"
 )
 
-// changingVault is a vault that somebody changes once, after the first of several pages of its feed was read.
 type changingVault struct {
 	ports.Files
 	change func()

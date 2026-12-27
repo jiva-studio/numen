@@ -135,7 +135,6 @@ func TestReadAllPassesEveryFileAndReturnsTheCursorFollowContinuesFrom(t *testing
 	}
 }
 
-// readAllChanging reads the feed of the vault and calls change once, after the first page.
 func readAllChanging(t *testing.T, v *hosttest.Vault, change func()) host.FileChangeCursor {
 	t.Helper()
 	pages := 0
