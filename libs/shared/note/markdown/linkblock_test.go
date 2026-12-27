@@ -394,7 +394,7 @@ func TestFindTypedEntriesRefusesAnEntryWithAnUnknownKey(t *testing.T) {
 	}
 }
 
-func TestSetOfTypeLeavesOneEntryOfTheType(t *testing.T) {
+func TestSetOfTypeKeepsOneEntryOfTheType(t *testing.T) {
 	d := reopen(t, "---\nlinks:\n  - to: P1\n    role: ref\n    type: preset\n  - to: P2\n    role: ref\n    type: preset\n---\n")
 	if err := d.Links().SetOfType("preset", domain.ParseAddress("P3"), domain.RoleRef); err != nil {
 		t.Fatalf("SetOfType: %v", err)
