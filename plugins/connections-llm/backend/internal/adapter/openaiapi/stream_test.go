@@ -398,3 +398,17 @@ func TestStreamFailsOnAnOverlongLine(t *testing.T) {
 		t.Fatalf("the stream read %d bytes of one line and returned %v, want a failure before %d bytes", body.served, err, body.budget)
 	}
 }
+
+func TestAWholeReplyIsReadUpToSixtyFourMiB(t *testing.T) {
+	const limit = 67108864
+	const start, end = `{"choices":[{"message":{"content":"`, `"},"finish_reason":"stop"}]}`
+	reply := start + strings.Repeat("x", limit-len(start)-len(end)) + end
+	send := func(*llm.ChatFrame) error { return nil }
+
+	if _, err := readWholeReply(bufio.NewReader(strings.NewReader(reply)), &chatReader{send: send}); err != nil {
+		t.Errorf("a reply of the limit: err = %v", err)
+	}
+	if _, err := readWholeReply(bufio.NewReader(strings.NewReader(reply+" ")), &chatReader{send: send}); err == nil {
+		t.Error("a reply over the limit was read")
+	}
+}

@@ -150,7 +150,7 @@ func (c *stepClock) Now() time.Time {
 }
 
 func TestALoggedBodyIsTruncatedOnlyOverTheLimit(t *testing.T) {
-	whole := strings.Repeat("a", maxLoggedBodyBytes)
+	whole := strings.Repeat("a", 2048)
 
 	if got := truncateBody([]byte(whole), ""); got != whole {
 		t.Errorf("a body of the limit is logged with %d bytes", len(got))

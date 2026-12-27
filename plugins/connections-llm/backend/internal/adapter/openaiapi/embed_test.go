@@ -42,13 +42,13 @@ func TestEmbedSendsTheTextsAndReturnsOneVectorForEach(t *testing.T) {
 }
 
 func TestEmbedOrdersTheVectorsByTheIndexInTheAnswer(t *testing.T) {
-	address := startAnswer(t, `{"data":[{"index":1,"embedding":[0,1]},{"index":0,"embedding":[1,0]}]}`)
+	address := startAnswer(t, `{"data":[{"index":1,"embedding":[2]},{"index":0,"embedding":[1]}]}`)
 
 	vectors, err := newGateway(t).Embed(newContext(t), newCall("openai-compatible", address, "", "m"), answerLimit, []string{"a", "b"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(vectors[0], []float32{1, 0}) || !slices.Equal(vectors[1], []float32{0, 1}) {
+	if !slices.Equal(vectors[0], []float32{1}) || !slices.Equal(vectors[1], []float32{2}) {
 		t.Errorf("vectors = %v", vectors)
 	}
 }
@@ -58,7 +58,7 @@ func TestEmbedStopsOnAnAnswerThatDoesNotMatchTheTexts(t *testing.T) {
 		"fewer vectors than texts": `{"data":[{"index":0,"embedding":[1,0]}]}`,
 		"an empty vector":          `{"data":[{"index":0,"embedding":[]},{"index":1,"embedding":[1]}]}`,
 		"a repeated index":         `{"data":[{"index":0,"embedding":[1]},{"index":0,"embedding":[1]}]}`,
-		"an index out of range":    `{"data":[{"index":0,"embedding":[1]},{"index":5,"embedding":[1]}]}`,
+		"an index out of range":    `{"data":[{"index":0,"embedding":[1]},{"index":2,"embedding":[1]}]}`,
 		"a negative index":         `{"data":[{"index":0,"embedding":[1]},{"index":-1,"embedding":[1]}]}`,
 		"not JSON":                 `<html>`,
 	}

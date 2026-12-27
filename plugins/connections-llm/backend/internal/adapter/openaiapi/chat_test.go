@@ -209,10 +209,7 @@ func TestAnAnswerTruncatedAtTheLengthLimitFinishesWithLength(t *testing.T) {
 }
 
 func TestAServerThatAnswersAWholeMessageToAStreamRequestIsRead(t *testing.T) {
-	fake, address := startFakeServer(t, fakeopenai.Config{})
-	fake.QueueStream(fakeopenai.Stream{Chunks: []string{
-		`{"choices":[{"message":{"role":"assistant","content":"whole","tool_calls":[{"id":"c","type":"function","function":{"name":"ping","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`,
-	}})
+	address := startAnswer(t, `{"choices":[{"message":{"role":"assistant","content":"whole","tool_calls":[{"id":"c","type":"function","function":{"name":"ping","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`)
 
 	events, err := runChat(t, newGateway(t), newCall("openai-compatible", address, "", "m"), chatUser("go"))
 
