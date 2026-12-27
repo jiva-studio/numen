@@ -235,7 +235,7 @@ func TestChatNamesTheReasoningLevelAsTheServiceExpectsIt(t *testing.T) {
 	}
 }
 
-func TestTheContentOfAMessageIsLeftOutOnlyBesideToolCalls(t *testing.T) {
+func TestOnlyAMessageOfToolCallsOmitsItsContent(t *testing.T) {
 	calls := []*llm.ToolCall{{Id: "1", Name: "f", ArgumentsJson: "{}"}}
 
 	empty := newStreamMessage(&llm.ChatMessage{Role: "user", Text: ""})

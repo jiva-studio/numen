@@ -149,7 +149,7 @@ func (c *stepClock) Now() time.Time {
 	return c.times[i]
 }
 
-func TestALoggedBodyIsCutAfterTheLimitAlone(t *testing.T) {
+func TestALoggedBodyIsTruncatedOnlyOverTheLimit(t *testing.T) {
 	whole := strings.Repeat("a", maxLoggedBodyBytes)
 
 	if got := truncateBody([]byte(whole), ""); got != whole {
