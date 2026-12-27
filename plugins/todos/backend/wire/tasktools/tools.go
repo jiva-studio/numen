@@ -15,9 +15,9 @@ import (
 
 const (
 	fieldsSentence   = "A task is a line `- [ ] text` of a note; its fields are written in the text as todo.txt does: `due:YYYY-MM-DD`, `rec:1w`, `pri:A` or a leading `(A)`, `+project` and `@context`."
-	lineSentence     = "A task is addressed by its note path and its line from task_list; a write is refused when the line is no longer that task."
+	lineSentence     = "A task is addressed by its note path and its line from task_list; a write is rejected when the line is no longer that task."
 	expectedSentence = "expectedText is required: pass the text of the task from task_list, so a line number gone stale never changes another task."
-	conflictSentence = "A write goes through the note with the conflict check of a tick in the editor, so a note changed meanwhile is refused or retried once."
+	conflictSentence = "A write goes through the note with the conflict check of a tick in the editor, so a write to a note changed meanwhile is rejected or retried once."
 )
 
 // TaskListInput selects the tasks task_list returns.
@@ -128,7 +128,7 @@ func (t *Tools) addTaskAdd(registry *tools.Registry) error {
 type TaskSetDoneInput struct {
 	Path         string `json:"path" jsonschema:"the path of the note"`
 	Line         int    `json:"line" jsonschema:"the line of the task from task_list"`
-	ExpectedText string `json:"expectedText" jsonschema:"required: the text of the task from task_list; the change is refused when the task now has other text"`
+	ExpectedText string `json:"expectedText" jsonschema:"required: the text of the task from task_list; the change is rejected when the task now has other text"`
 	IsDone       bool   `json:"done" jsonschema:"true ticks an open task and adds done: today, false unticks a done task"`
 }
 
@@ -165,7 +165,7 @@ type TaskEditInput struct {
 	Path         string `json:"path" jsonschema:"the path of the note"`
 	Line         int    `json:"line" jsonschema:"the line of the task from task_list"`
 	Text         string `json:"text" jsonschema:"the new text with its fields, on one line, replacing everything after the checkbox"`
-	ExpectedText string `json:"expectedText" jsonschema:"required: the text of the task from task_list; the edit is refused when the task now has other text"`
+	ExpectedText string `json:"expectedText" jsonschema:"required: the text of the task from task_list; the edit is rejected when the task now has other text"`
 }
 
 func (t *Tools) addTaskEdit(registry *tools.Registry) error {
@@ -189,7 +189,7 @@ func (t *Tools) addTaskEdit(registry *tools.Registry) error {
 type TaskRemoveInput struct {
 	Path         string `json:"path" jsonschema:"the path of the note"`
 	Line         int    `json:"line" jsonschema:"the line of the task from task_list"`
-	ExpectedText string `json:"expectedText" jsonschema:"required: the text of the task from task_list; the removal is refused when the task now has other text"`
+	ExpectedText string `json:"expectedText" jsonschema:"required: the text of the task from task_list; the removal is rejected when the task now has other text"`
 }
 
 func (t *Tools) addTaskRemove(registry *tools.Registry) error {
