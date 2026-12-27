@@ -25,7 +25,7 @@ for plugin in numen-account numen-sync numen-compute; do
 done
 (cd "$repo/plugins/numen-compute" && go build -o "$work/bin/fakecompute" ./backend/cmd/fakecompute)
 
-"$work/bin/fakecompute" -any-session >"$work/compute.out" 2>"$work/compute.err" &
+"$work/bin/fakecompute" >"$work/compute.out" 2>"$work/compute.err" &
 fake=$!
 for _ in $(seq 50); do [ -s "$work/compute.out" ] && break; sleep 0.1; done
 compute=$(head -n 1 "$work/compute.out")

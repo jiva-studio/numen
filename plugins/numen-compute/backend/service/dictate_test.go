@@ -118,7 +118,7 @@ func TestTheServerEndsAnUtteranceAfter100MillisecondsOfSilenceOnlyForSwitchingLa
 
 func TestAReachedLimitAtTheOpenIsRateLimitedUntilTheResetOfTheServer(t *testing.T) {
 	w := newWorld(t, "session-1")
-	w.stand.SetTokenLimit(0)
+	w.stand.SetLimitCode(fakecompute.LimitReached)
 	w.say("kitchen", "\x10\x00")
 
 	_, err := w.dictate(t, &speech.DictateRequest{SourceId: "kitchen"})

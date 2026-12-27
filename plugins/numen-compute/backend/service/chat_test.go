@@ -90,12 +90,10 @@ func TestAChatGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDuringThe
 	}
 }
 
-// The model a row that names none is answered with is the free one of the server, so an account without a plan gets an
-// answer.
+// The default is the free model of the server, which an account without a plan may use too.
 func TestChatAsksTheFreeModelOfTheServerForARowThatNamesNone(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.stand.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-large"}, fakecompute.ChatModelInfo{ID: fakecompute.FreeChatModel, Free: true})
-	w.stand.SetAccountWithoutPlan()
 
 	answer, err := chatWith(t, w, map[string]string{}, newChatRequest("Hello"))
 
@@ -109,8 +107,7 @@ func TestChatAsksTheFreeModelOfTheServerForARowThatNamesNone(t *testing.T) {
 func TestChatOfAModelOutsideThePlanIsAnsweredByTheFreeModel(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.stand.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-large"}, fakecompute.ChatModelInfo{ID: "example/wren-lite", Free: true})
-	w.stand.SetAccountWithoutPlan()
-	w.stand.SetReplies(fakecompute.Reply{Text: "By the reeds."})
+	w.stand.SetReplies(fakecompute.Reply{ForbiddenCode: fakecompute.ModelNotInPlan}, fakecompute.Reply{Text: "By the reeds."})
 
 	answer, err := chatWith(t, w, map[string]string{llm.OptionModel: "example/heron-large"}, newChatRequest("Where does the heron nest?"))
 
@@ -130,7 +127,7 @@ func TestChatOfAModelOutsideThePlanIsAnsweredByTheFreeModel(t *testing.T) {
 func TestChatOfAModelOutsideThePlanStopsWhereNoModelIsFree(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.stand.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-large"})
-	w.stand.SetAccountWithoutPlan()
+	w.stand.SetReplies(fakecompute.Reply{ForbiddenCode: fakecompute.ModelNotInPlan})
 
 	call := newComputeCall()
 	call.Options = map[string]string{llm.OptionModel: "example/heron-large"}
@@ -162,7 +159,7 @@ func TestChatStreamsTheToolCallsOfTheModel(t *testing.T) {
 
 func TestAChatOverTheLimitSetsTheConnectionAsideUntilTheResetOfTheServer(t *testing.T) {
 	w := newWorld(t, "session-1")
-	w.stand.SetTokenLimit(0)
+	w.stand.SetLimitCode(fakecompute.LimitReached)
 
 	_, err := w.provider.Chat(t.Context(), newComputeCall(), newChatRequest("Hello"), func(*llm.ChatFrame) error { return nil })
 
@@ -174,7 +171,7 @@ func TestAChatOverTheLimitSetsTheConnectionAsideUntilTheResetOfTheServer(t *test
 
 func TestAChatTheServerRefusesIsLoggedWithTheModelAndWhatTheServerAnswered(t *testing.T) {
 	w := newWorld(t, "session-1")
-	w.stand.SetTokenLimit(0)
+	w.stand.SetLimitCode(fakecompute.LimitReached)
 
 	if _, err := chatWith(t, w, map[string]string{llm.OptionModel: "example/heron-small"}, newChatRequest("Where does the heron nest?")); err == nil {
 		t.Fatal("the chat over the limit was answered")
@@ -275,40 +272,50 @@ func listModelIDs(t *testing.T, w world) []string {
 	return ids
 }
 
+func listModelBearers(w world) []string {
+	var bearers []string
+	for _, one := range w.stand.ListBearers() {
+		if one.Path == fakecompute.ModelsPath {
+			bearers = append(bearers, one.Authorization)
+		}
+	}
+	return bearers
+}
+
 func TestTheModelsAreListedForTheAccountWhileASessionLives(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.stand.SetChatModels(fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true})
+	if _, err := chatWith(t, w, map[string]string{}, newChatRequest("Hello")); err != nil {
+		t.Fatal(err)
+	}
+
+	listsBefore := len(listModelBearers(w))
+	ids := listModelIDs(t, w)
+
+	if bearers := listModelBearers(w)[listsBefore:]; !slices.Equal(ids, []string{chatmodel.DefaultID}) || !slices.Equal(bearers, []string{"Bearer session-1"}) {
+		t.Errorf("models = %v after requests with %q, want the models after one with the session", ids, bearers)
+	}
+}
+
+func TestTheModelsAreListedFromThePublicListWhenTheServerEndedTheSession(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.stand.SetChatModels(
 		fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true},
 		fakecompute.ChatModelInfo{ID: "example/heron-large", Name: "Heron Large", Free: false},
 	)
-	w.stand.SetAccountModels(fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true})
 	if _, err := chatWith(t, w, map[string]string{}, newChatRequest("Hello")); err != nil {
 		t.Fatal(err)
 	}
+	w.stand.AnswerUnauthorized(fakecompute.ModelsPath)
 
-	listsBefore := w.stand.CountModelLists()
-	ids := listModelIDs(t, w)
-
-	if lists := w.stand.CountModelLists() - listsBefore; !slices.Equal(ids, []string{chatmodel.DefaultID}) || lists != 1 {
-		t.Errorf("models = %v after %d requests, want the models of the account after one", ids, lists)
-	}
-}
-
-func TestTheModelsAreListedFromThePublicListWhenTheServerEndedTheSession(t *testing.T) {
-	w := newWorld(t, "session-1", "session-2")
-	w.stand.SetChatModels(
-		fakecompute.ChatModelInfo{ID: chatmodel.DefaultID, Name: "Gemini Flash", Free: true},
-		fakecompute.ChatModelInfo{ID: "example/heron-large", Name: "Heron Large", Free: false},
-	)
-	if _, err := chatWith(t, w, map[string]string{}, newChatRequest("Hello")); err != nil {
-		t.Fatal(err)
-	}
-	w.stand.SetToken("session-2")
-
+	listsBefore := len(listModelBearers(w))
 	ids := listModelIDs(t, w)
 
 	if !slices.Equal(ids, []string{chatmodel.DefaultID, "example/heron-large"}) {
 		t.Errorf("models = %v, want the public list", ids)
+	}
+	if bearers := listModelBearers(w)[listsBefore:]; !slices.Equal(bearers, []string{"Bearer session-1", ""}) {
+		t.Errorf("the lists were asked with %q, want the session and then no bearer", bearers)
 	}
 	if got := w.signIn.CountSignIns(); got != 1 {
 		t.Errorf("signed in %d times, want only the sign-in of the chat", got)

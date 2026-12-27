@@ -17,14 +17,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
 )
 
-type usageAnswer struct {
+type vectorAnswer struct {
 	Data []struct {
 		Embedding []float32 `json:"embedding"`
 	} `json:"data"`
-	Usage struct {
-		PromptTokens int `json:"prompt_tokens"`
-		TotalTokens  int `json:"total_tokens"`
-	} `json:"usage"`
 }
 
 func postBody(t *testing.T, server *fakecompute.Server, body io.Reader) *httptest.ResponseRecorder {
@@ -36,14 +32,14 @@ func postBody(t *testing.T, server *fakecompute.Server, body io.Reader) *httptes
 	return recorder
 }
 
-func embed(t *testing.T, server *fakecompute.Server, texts ...string) (int, usageAnswer) {
+func embed(t *testing.T, server *fakecompute.Server, texts ...string) (int, vectorAnswer) {
 	t.Helper()
 	body, err := json.Marshal(fakecompute.EmbedRequest{Model: fakecompute.Model, Input: texts})
 	if err != nil {
 		t.Fatal(err)
 	}
 	recorder := postBody(t, server, bytes.NewReader(body))
-	var got usageAnswer
+	var got vectorAnswer
 	if err := json.NewDecoder(recorder.Body).Decode(&got); err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +47,7 @@ func embed(t *testing.T, server *fakecompute.Server, texts ...string) (int, usag
 }
 
 func TestTheVectorsHaveEightValuesUntilTheModelChanges(t *testing.T) {
-	status, got := embed(t, fakecompute.New(token), "passage: Garden")
+	status, got := embed(t, fakecompute.New(), "passage: Garden")
 
 	if status != http.StatusOK || len(got.Data) != 1 || len(got.Data[0].Embedding) != 8 {
 		t.Errorf("status %d, %+v, want one vector of 8 values", status, got.Data)
@@ -59,7 +55,7 @@ func TestTheVectorsHaveEightValuesUntilTheModelChanges(t *testing.T) {
 }
 
 func TestTheVectorOfATextIsItsSHA256CenteredOnZeroAndOfLengthOne(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	server.SetModel(fakecompute.Model, 40)
 	text := "passage: Garden"
 
@@ -84,32 +80,11 @@ func TestTheVectorOfATextIsItsSHA256CenteredOnZeroAndOfLengthOne(t *testing.T) {
 	}
 }
 
-func TestTheServerCountsAWordAsATokenAndReportsItsUse(t *testing.T) {
-	status, got := embed(t, fakecompute.New(token), "passage: spring tide", "passage: moon")
-
-	if status != http.StatusOK || got.Usage.PromptTokens != 5 || got.Usage.TotalTokens != 5 {
-		t.Errorf("status %d, usage %+v, want 5 tokens", status, got.Usage)
-	}
-}
-
-func TestTheServerEmbedsUpToTheLimitAndNotOneTokenMore(t *testing.T) {
-	server := fakecompute.New(token)
-	server.SetTokenLimit(5)
-
-	first, _ := embed(t, server, "passage: spring tide")
-	second, _ := embed(t, server, "passage: moon")
-	third, _ := embed(t, server, "moon")
-
-	if first != http.StatusOK || second != http.StatusOK || third != http.StatusTooManyRequests {
-		t.Errorf("statuses %d, %d, %d, want 200, 200 and 429 past 5 tokens", first, second, third)
-	}
-}
-
 func TestTheResetTimeOfTheLimitIsTheFirstOf2027(t *testing.T) {
-	server := fakecompute.New(token)
-	server.SetTokenLimit(0)
+	server := fakecompute.New()
+	server.SetLimitCode(fakecompute.LimitReached)
 
-	_, got := post(t, server, token, fakecompute.EmbedRequest{Model: fakecompute.Model, Input: []string{"query: tide"}})
+	_, got := post(t, server, fakecompute.EmbedRequest{Model: fakecompute.Model, Input: []string{"query: tide"}})
 
 	if want := time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC); !got.ResetAt.Equal(want) {
 		t.Errorf("reset_at = %v, want %v", got.ResetAt, want)
@@ -125,7 +100,7 @@ func TestTheServerRefusesARequestWithoutModelOrInputOrThatFailsToRead(t *testing
 		"a body cut short": io.MultiReader(strings.NewReader(valid), iotest.ErrReader(io.ErrUnexpectedEOF)),
 	}
 	for name, body := range cases {
-		server := fakecompute.New(token)
+		server := fakecompute.New()
 
 		recorder := postBody(t, server, body)
 
@@ -136,7 +111,7 @@ func TestTheServerRefusesARequestWithoutModelOrInputOrThatFailsToRead(t *testing
 }
 
 func TestTheServerKeepsTheBytesOfARequestAndAnswersJSON(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	body := `{"model":"fakecompute","input":["query: tide"]}`
 
 	recorder := postBody(t, server, strings.NewReader(body))
@@ -150,7 +125,7 @@ func TestTheServerKeepsTheBytesOfARequestAndAnswersJSON(t *testing.T) {
 }
 
 func TestTheVectorizerOfATestMakesTheVectors(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	server.SetVectorizer(func(text string, width int) []float32 {
 		return slices.Repeat([]float32{float32(len(text))}, width)
 	})
