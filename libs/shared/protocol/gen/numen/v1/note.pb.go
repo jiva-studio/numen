@@ -1398,9 +1398,15 @@ type WriteNoteRequest struct {
 	Body string `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
 	// What this caller last saw of the note. Absent for a write that lands on
 	// whatever the note now holds.
-	Baseline      *ReadBaseline `protobuf:"bytes,3,opt,name=baseline,proto3,oneof" json:"baseline,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Baseline *ReadBaseline `protobuf:"bytes,3,opt,name=baseline,proto3,oneof" json:"baseline,omitempty"`
+	// Writes also a note that is not as the baseline says. The version it holds
+	// is first put beside it in a conflict copy, unless its prose equals `body`.
+	// Without a baseline every version found is kept so. A note that is gone
+	// since the baseline is answered with ERROR_CODE_NOT_FOUND and not created.
+	// Unset, a note that changed is answered with ERROR_CODE_CONFLICT.
+	IsOtherVersionKept bool `protobuf:"varint,4,opt,name=is_other_version_kept,json=isOtherVersionKept,proto3" json:"is_other_version_kept,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *WriteNoteRequest) Reset() {
@@ -1452,6 +1458,13 @@ func (x *WriteNoteRequest) GetBaseline() *ReadBaseline {
 		return x.Baseline
 	}
 	return nil
+}
+
+func (x *WriteNoteRequest) GetIsOtherVersionKept() bool {
+	if x != nil {
+		return x.IsOtherVersionKept
+	}
+	return false
 }
 
 type WriteNoteResponse struct {
@@ -3154,11 +3167,12 @@ const file_numen_v1_note_proto_rawDesc = "" +
 	"_file_stat\"U\n" +
 	"\fReadBaseline\x12\x14\n" +
 	"\x05prose\x18\x01 \x01(\tR\x05prose\x12/\n" +
-	"\tfile_stat\x18\x02 \x01(\v2\x12.numen.v1.FileStatR\bfileStat\"\x80\x01\n" +
+	"\tfile_stat\x18\x02 \x01(\v2\x12.numen.v1.FileStatR\bfileStat\"\xb3\x01\n" +
 	"\x10WriteNoteRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x127\n" +
-	"\bbaseline\x18\x03 \x01(\v2\x16.numen.v1.ReadBaselineH\x00R\bbaseline\x88\x01\x01B\v\n" +
+	"\bbaseline\x18\x03 \x01(\v2\x16.numen.v1.ReadBaselineH\x00R\bbaseline\x88\x01\x01\x121\n" +
+	"\x15is_other_version_kept\x18\x04 \x01(\bR\x12isOtherVersionKeptB\v\n" +
 	"\t_baseline\"\xae\x01\n" +
 	"\x11WriteNoteResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x124\n" +
