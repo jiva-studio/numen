@@ -301,20 +301,28 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 }
 
 func TestTheErrorOfSendingAFrameEndsTheTask(t *testing.T) {
-	runner, err := task.New(task.Dependencies{
-		Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: new(recordingCommands),
-		Launcher: new(scriptedLauncher), Tools: gardenTools{}, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	errClosed := errors.New("chat closed")
+	for name, process := range map[string]*stubProcess{
+		"the answer":              {stdout: `{"type":"item.completed","item":{"type":"agent_message","text":"Raised beds."}}` + "\n"},
+		"the reason of a failure": {stderr: "error: not signed in\n", waitErr: errors.New("exit 1")},
+	} {
+		launcher := &scriptedLauncher{runs: []func(context.Context, task.Command) (task.Process, error){
+			func(context.Context, task.Command) (task.Process, error) { return process, nil },
+		}}
+		runner, err := task.New(task.Dependencies{
+			Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: new(recordingCommands),
+			Launcher: launcher, Tools: gardenTools{}, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 
-	done, err := runner.RunTask(t.Context(), connection.Call{ConnectionID: "conn-1"}, &contract.TaskRequest{Prompt: "p"},
-		func(*contract.TaskFrame) error { return errClosed })
+		done, err := runner.RunTask(t.Context(), connection.Call{ConnectionID: "conn-1"}, &contract.TaskRequest{Prompt: "p"},
+			func(*contract.TaskFrame) error { return errClosed })
 
-	if done != nil || !errors.Is(err, errClosed) {
-		t.Errorf("RunTask = %v, %v, want %v", done, err, errClosed)
+		if done != nil || !errors.Is(err, errClosed) {
+			t.Errorf("%s: RunTask = %v, %v, want %v", name, done, err, errClosed)
+		}
 	}
 }
 
