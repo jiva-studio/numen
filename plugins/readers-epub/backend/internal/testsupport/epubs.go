@@ -1,4 +1,6 @@
-// Package testsupport builds the EPUB files the tests of the backend packages read.
+// Package testsupport builds the EPUB files the tests of the backend packages read, and holds the stubs of the host
+// the plugin reaches. Like every call to the host, a call of a stub with a canceled context returns the error of the
+// context.
 package testsupport
 
 import (

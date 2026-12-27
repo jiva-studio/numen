@@ -172,9 +172,11 @@ describe('a subscription never read', () => {
 
     await openSettings('subscription')
     expect(app.text()).not.toContain(NO_SUBSCRIPTION)
+    expect(has(app, 'restore-purchases')).toBe(false)
 
     await answers.answer()
     expect(app.text()).toContain(NO_SUBSCRIPTION)
+    expect(has(app, 'restore-purchases')).toBe(true)
     expect(has(app, 'subscription-placeholder')).toBe(false)
     await tap('Back')
     expect(readLine(app, 'subscription')).toBe('Choose a plan')

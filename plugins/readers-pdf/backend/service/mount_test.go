@@ -86,22 +86,19 @@ func TestTheLinkedHandlerAnswersTheDocumentAPI(t *testing.T) {
 }
 
 func TestServerCloseClosesTheTextWriter(t *testing.T) {
-	texts, writer, _ := testsupport.NewVault(t, "books/tiny.pdf", "tiny.pdf")
-	reader := newReader(t, newTestdataVault(t), texts)
+	space := newTinySpace(t, "vault")
+	spaces := testsupport.NewSpaces(space)
+	writer := testsupport.NewWriter(t, spaces, testsupport.NewQueue(), testsupport.NewWorkers(t))
 	srv := server.New()
-	if err := mount(srv, reader, writer, extract.NewFollower(writer, nil, nil), func(string, error) {}); err != nil {
+	if err := mount(srv, newReader(t, spaces), writer, extract.NewFollower(writer, nil, nil), func(string, error) {}); err != nil {
 		t.Fatalf("mount: %v", err)
 	}
 	if err := srv.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
-	testsupport.CreateText(t, writer, extract.Request{Vault: "vault", Path: "books/tiny.pdf"})
-	listing, err := texts.ListVersions(t.Context(), "books/tiny.pdf")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(listing.Versions) != 0 {
-		t.Fatalf("versions after server Close = %v, want none", listing.Versions)
+	testsupport.CreateText(t, writer, extract.Request{Vault: "vault", Path: "tiny.pdf"})
+	if puts := space.Texts.ListPuts(); len(puts) != 0 {
+		t.Fatalf("versions after server Close = %v, want none", puts)
 	}
 }
 

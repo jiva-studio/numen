@@ -8,7 +8,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
 import type { Usage } from '@/entities/usage'
 import { COMPUTER_IDENTITY, COMPUTER_WORDS } from '@/shared/testing/identityWire'
-import { answerOpenStream } from '@/shared/testing/vaultsCore'
+import { answerOpenStream } from '@/shared/testing/openStream'
 import App from './App.vue'
 import { startMobileApp } from './startMobileApp'
 
