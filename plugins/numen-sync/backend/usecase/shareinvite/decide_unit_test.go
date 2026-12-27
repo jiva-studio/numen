@@ -239,6 +239,10 @@ func TestApprove_ExecuteClaimValidationAndAddReader(t *testing.T) {
 		if len(envCloseRetry.hub.tasks) != 1 {
 			t.Fatalf("queued tasks = %d, want 1", len(envCloseRetry.hub.tasks))
 		}
+		(<-envCloseRetry.hub.tasks)(t.Context())
+		if len(envCloseRetry.relay.closeCalls) < 2 {
+			t.Fatalf("closeCalls = %d, want the queued task to close the channel again", len(envCloseRetry.relay.closeCalls))
+		}
 	})
 }
 
