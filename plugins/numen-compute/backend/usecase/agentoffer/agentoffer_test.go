@@ -120,9 +120,9 @@ func (h *waitingHost) ReportChanged(ctx context.Context) error {
 	return fmt.Errorf("canceled: %w", ctx.Err())
 }
 
-type refusingHost struct{ err error }
+type failingHost struct{ err error }
 
-func (h refusingHost) ReportChanged(context.Context) error { return h.err }
+func (h failingHost) ReportChanged(context.Context) error { return h.err }
 
 func newOfferTo(tools agentoffer.Tools, kept *store, report agentoffer.ReportFault) *agentoffer.Offer {
 	return agentoffer.New(agentoffer.Deps{
@@ -156,15 +156,15 @@ func TestANotificationThatEndsWithItsContextIsNoFaultAndStaysUndelivered(t *test
 	}
 }
 
-func TestANotificationTheHostRefusesIsReported(t *testing.T) {
-	refusal := errors.New("the host is gone")
+func TestAnErrorOfTheHostIsReported(t *testing.T) {
+	hostErr := errors.New("the host is gone")
 	var reported []error
-	offer := newOfferTo(refusingHost{err: refusal}, &store{isAvailable: false, isKept: false}, func(_ string, err error) { reported = append(reported, err) })
+	offer := newOfferTo(failingHost{err: hostErr}, &store{isAvailable: false, isKept: false}, func(_ string, err error) { reported = append(reported, err) })
 
 	offer.Check(t.Context())
 
-	if len(reported) != 1 || !errors.Is(reported[0], refusal) {
-		t.Errorf("reported %v, want the refusal once", reported)
+	if len(reported) != 1 || !errors.Is(reported[0], hostErr) {
+		t.Errorf("reported %v, want the error of the host once", reported)
 	}
 }
 
