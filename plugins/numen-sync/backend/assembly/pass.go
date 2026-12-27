@@ -18,7 +18,8 @@ import (
 )
 
 // PassDeps are what a pass over a vault is built from besides Deps, one group for each part of the pass that consumes
-// it. Pull.Downloads can share its staging with fetch on demand; NewSyncVault gives Pull the guard of Deletions.
+// it. Pull.Downloads can share its staging with fetch on demand; NewSyncVault gives Pull the guard of Deletions
+// and the moves of Changes.
 type PassDeps struct {
 	Passes    groups.Passes
 	Deletions groups.Deletions
@@ -42,7 +43,7 @@ func NewSyncVault(deps Deps, pass PassDeps) *syncvault.SyncVault {
 func NewSyncVaultReading(deps Deps, pass PassDeps, shares SharesReader) *syncvault.SyncVault {
 	guard := pass.Deletions.NewGuard()
 	pulling := pass.Pull
-	pulling.Guard = guard
+	pulling.Guard, pulling.Moves = guard, pass.Changes.NewFindMoves()
 	if pulling.Downloads == nil {
 		pulling.Downloads = pass.Downloads.NewDownloads()
 	}

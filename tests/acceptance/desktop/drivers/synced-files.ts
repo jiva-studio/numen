@@ -65,8 +65,6 @@ export class SyncedFilesDriver {
     if (answer['error'] && answer['error'] !== 'ERROR_CODE_UNSPECIFIED') {
       throw new Error(`the ${kind} "${from}" was not moved to "${to}": ${JSON.stringify(answer)}`)
     }
-    // Numen Sync joins a rename with a change of the other computer only when the rename reaches the server first: issue #4965.
-    if (this.sync.isServerStopped()) this.sync.runBeforeResume(() => this.computers.connectToServer(computer))
   }
 
   /** Removes a file or a folder as the person does in the application: it goes to the trash of the vault. */
