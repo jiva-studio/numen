@@ -17,8 +17,6 @@ type fullChain struct {
 	device   identity.DeviceKey
 }
 
-// fillChain has a device add and revoke guests until a pair of entries no longer fits. Each revoke records the heads of many
-// logs, so a few entries fill the chain; the number of logs halves whenever a pair is refused, down to a revoke without any.
 func fillChain(tb testing.TB) (fullChain, error) {
 	tb.Helper()
 	a := newChainOf(tb)
