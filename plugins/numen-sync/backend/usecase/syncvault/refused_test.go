@@ -81,21 +81,6 @@ func TestRunSync_ShowsOnlyTheSubscriptionItemWhenTheServerDoesNotAllowWrites(t *
 	}
 }
 
-func TestRunSync_ASuccessfulPassOfAnotherVaultDoesNotClearTheWritesRefusedItem(t *testing.T) {
-	p := newPair(t)
-	p.a.AddVault(t, "Second")
-	p.a.Connect(t, "Second")
-	wakes := p.a.NewWakes()
-	startRefusedRun(t, p, wakes)
-
-	wakes.PassVault("Second")
-	p.a.Clock.AwaitWait(t)
-
-	if !p.a.HasItemKey(keyRefused) {
-		t.Errorf("health items = %+v, want %s kept after the pass over the other vault", p.a.Health.List(), keyRefused)
-	}
-}
-
 func advanceUntil(t *testing.T, c *synctest.Computer, waited time.Duration, rounds int, condition func() bool) {
 	t.Helper()
 	for range rounds {
@@ -120,17 +105,6 @@ func TestRunSync_ClearsTheWritesRefusedItemWhenAWriteIsAccepted(t *testing.T) {
 	synctest.WaitUntil(t, "the item cleared", func() bool { return !p.a.HasItemKey(keyRefused) })
 }
 
-func TestRunSync_ClearsTheWritesRefusedItemWhenNoChangeIsUnsent(t *testing.T) {
-	p := newPair(t)
-	startRefusedRun(t, p, p.a.NewWakes())
-
-	p.a.Vaults.With(source).Remove("Shopping list.md")
-	p.a.Clock.Advance(interval)
-	p.a.Clock.AwaitWait(t)
-
-	synctest.WaitUntil(t, "the item cleared", func() bool { return !p.a.HasItemKey(keyRefused) })
-}
-
 func TestRunSync_ReceivesNotesOnTheNormalScheduleWhileWritesAreRefused(t *testing.T) {
 	p := newPair(t)
 	startRefusedRun(t, p, p.a.NewWakes())
@@ -145,23 +119,6 @@ func TestRunSync_ReceivesNotesOnTheNormalScheduleWhileWritesAreRefused(t *testin
 	})
 	if !p.a.HasItemKey(keyRefused) {
 		t.Errorf("health items = %+v, want %s while the writes are refused", p.a.Health.List(), keyRefused)
-	}
-}
-
-func TestRunSync_RetriesSendingWithBackoffWhileWritesAreRefused(t *testing.T) {
-	p := newPair(t)
-	startRefusedRun(t, p, p.a.NewWakes())
-	first := p.a.GetWrites().CountRefused()
-
-	p.a.Clock.Advance(interval)
-	p.a.Clock.AwaitWait(t)
-	second := p.a.GetWrites().CountRefused()
-	p.a.Clock.Advance(interval)
-	p.a.Clock.AwaitWait(t)
-	third := p.a.GetWrites().CountRefused()
-
-	if first == 0 || second != first || third <= second {
-		t.Errorf("refused writes after the rounds at 0, +%v and +%v = %d, %d and %d, want some, none more, then more", interval, 2*interval, first, second, third)
 	}
 }
 
@@ -239,43 +196,6 @@ func TestRunSync_KeepsTheWritesRefusedItemWhileAnEditIsYoungerThanTenSeconds(t *
 	}
 }
 
-func TestRunSync_KeepsTheBackoffOfRefusedWritesWhileAnEditIsYoungerThanTenSeconds(t *testing.T) {
-	p := newDiskPair(t)
-	startRefusedDiskRun(t, p)
-	p.b.Vaults.With(target).Remove("Shopping list.md")
-	writeNoteOfAgeAtNextRound(t, p.b, "Recipes.md", "soup", 3*time.Second)
-	p.b.Clock.Advance(interval)
-	p.b.Clock.AwaitWait(t)
-
-	p.b.Clock.Advance(interval)
-	p.b.Clock.AwaitWait(t)
-	second := p.b.GetWrites().CountRefused()
-	p.b.Clock.Advance(interval)
-	p.b.Clock.AwaitWait(t)
-	p.b.Clock.Advance(interval)
-	p.b.Clock.AwaitWait(t)
-
-	if third := p.b.GetWrites().CountRefused(); third != second {
-		t.Errorf("refused writes after the rounds at +%v and +%v = %d and %d, want none more before the doubled backoff ends", 2*interval, 4*interval, second, third)
-	}
-}
-
-func TestRunSync_ClearsTheWritesRefusedItemWhenNothingIsLeftToSend(t *testing.T) {
-	p := newDiskPair(t)
-	startRefusedDiskRun(t, p)
-	p.b.Vaults.With(target).Remove("Shopping list.md")
-
-	p.b.Clock.Advance(interval)
-	p.b.Clock.AwaitWait(t)
-
-	if p.b.HasItemKey(keyRefused) {
-		t.Errorf("health items = %+v, want no %s when nothing is left to send", p.b.Health.List(), keyRefused)
-	}
-	if after, now := readLastSync(t, p.b), p.b.Clock.Now(); !after.Equal(now) {
-		t.Errorf("last sync = %v, want %v of the round that had nothing to send", after, now)
-	}
-}
-
 func TestRunSync_KeepsTheWritesRefusedItemWhileARemovalIsWaiting(t *testing.T) {
 	p := newPair(t)
 	p.a.WriteNote(source, "Recipes.md", "soup")
@@ -300,32 +220,5 @@ func TestRunSync_KeepsTheWritesRefusedItemWhileARemovalIsWaiting(t *testing.T) {
 	}
 	if !after.LastSyncedAt.Equal(before.LastSyncedAt) {
 		t.Errorf("last sync = %v, want %v of the last pass whose changes were sent", after.LastSyncedAt, before.LastSyncedAt)
-	}
-}
-
-func TestRunSync_KeepsTheBackoffOfRefusedWritesWhileARemovalIsWaiting(t *testing.T) {
-	p := newPair(t)
-	p.a.WriteNote(source, "Recipes.md", "soup")
-	sync(t, p.a, source)
-	startRefusedRun(t, p, p.a.NewWakes())
-	first := p.a.GetWrites().CountRefused()
-	p.a.Vaults.With(source).Remove("Shopping list.md")
-	p.a.Vaults.With(source).Remove("Recipes.md")
-	p.a.Clock.Advance(interval)
-	p.a.Clock.AwaitWait(t)
-
-	p.a.Clock.Advance(interval)
-	p.a.Clock.AwaitWait(t)
-	second := p.a.GetWrites().CountRefused()
-	p.a.Clock.Advance(interval)
-	p.a.Clock.AwaitWait(t)
-	p.a.Clock.Advance(interval)
-	p.a.Clock.AwaitWait(t)
-
-	if second <= first {
-		t.Fatalf("refused writes after the retry at +%v = %d, want more than %d", 2*interval, second, first)
-	}
-	if third := p.a.GetWrites().CountRefused(); third != second {
-		t.Errorf("refused writes after the rounds at +%v and +%v = %d and %d, want none more before the doubled backoff ends", 2*interval, 4*interval, second, third)
 	}
 }

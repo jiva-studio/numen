@@ -86,7 +86,7 @@ func TestTakeBatch_LimitsABatchToTwoHundredFiles(t *testing.T) {
 	}
 
 	batch, rest := takeBatch(notes[:200])
-	if len(batch) != 200 || len(rest) != 0 {
+	if len(batch) != 200 || rest != nil {
 		t.Errorf("200 notes go in batches of %d and %d, want one batch of 200", len(batch), len(rest))
 	}
 	batch, rest = takeBatch(notes)
@@ -111,6 +111,17 @@ func TestTakeBatch_LimitsABatchToSixteenMebibytesOfSmallFiles(t *testing.T) {
 	}
 	if batch, rest := takeBatch(append(slices.Clone(photos), transfer.Change{Path: "Notes/Empty.md", Size: 0})); len(batch) != 5 || len(rest) != 0 {
 		t.Errorf("16 MiB in five files go in batches of %d and %d, want one batch of 5", len(batch), len(rest))
+	}
+}
+
+func TestTakeBatch_CountsNoBytesOfABigFile(t *testing.T) {
+	videos := make([]transfer.Change, 5)
+	for i := range videos {
+		videos[i] = transfer.Change{Path: fmt.Sprintf("Videos/%d.mp4", i), Size: note.SmallFileLimit + 1}
+	}
+
+	if batch, rest := takeBatch(videos); len(batch) != 5 || len(rest) != 0 {
+		t.Errorf("five big files go in batches of %d and %d, want one batch of 5: their bytes go through the upload", len(batch), len(rest))
 	}
 }
 
@@ -184,6 +195,9 @@ func TestSendBatch_ReturnsTheRecordsWhenNoFileIsRead(t *testing.T) {
 
 	if err != nil || isRetry || len(records) != 1 || records[0].Path != "Old.md" {
 		t.Errorf("sendBatch = (%+v, %v, %v), want the record of Old.md", records, isRetry, err)
+	}
+	if len(f.commit.Inputs) != 0 {
+		t.Errorf("commits = %d, want none without a file", len(f.commit.Inputs))
 	}
 }
 
@@ -365,6 +379,23 @@ func TestGetEditsOverRemovals_LooksPastAnAcceptedFile(t *testing.T) {
 
 	if again := getEditsOverRemovals(files, outcomes); len(again) != 1 || again[0].index != 1 {
 		t.Errorf("repeats = %+v, want Pruned.md", again)
+	}
+}
+
+func TestGetEditsOverRemovals_RepeatsNoFileWithoutARemovedHead(t *testing.T) {
+	files := []transfer.File{
+		{FileID: []byte{1}, Path: "New.md"},
+		{FileID: []byte{2}, ParentRev: []byte{9}, ParentVersion: 1, Path: "Edited.md"},
+		{FileID: []byte{3}, ParentRev: []byte{9}, ParentVersion: 1, Path: "Unopened.md"},
+	}
+	outcomes := []ports.CommitOutcome{
+		{Status: transfer.ParentMismatch, Head: nil},
+		{Status: transfer.ParentMismatch, Head: &note.StoredRevision{ID: []byte{8}, Revision: &note.Revision{IsDeleted: false}}},
+		{Status: transfer.ParentMismatch, Head: &note.StoredRevision{ID: []byte{7}}},
+	}
+
+	if again := getEditsOverRemovals(files, outcomes); len(again) != 0 {
+		t.Errorf("repeats = %+v, want none: no parent, a live head, a head without a revision", again)
 	}
 }
 

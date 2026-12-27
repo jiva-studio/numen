@@ -216,6 +216,27 @@ func TestListRemoteVaults_MergesVersionsFiltersRemovedAndMarksConnected(t *testi
 	}
 }
 
+func TestListRemoteVaults_KeepsACachedCatalogLongerThanTheLogOfTheServer(t *testing.T) {
+	f := newListFixture(t)
+	f.appendEntry(t, bytes.Repeat([]byte{0x11}, 16), vaultlink.CatalogBody{Name: "Notes"})
+	f.appendEntry(t, bytes.Repeat([]byte{0x22}, 16), vaultlink.CatalogBody{Name: "Work"})
+	if _, err := NewListRemoteVaults(f.deps).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.journals.journals[restore.KindCatalog].Entries; len(got) != 2 || len(got[0]) == 0 || len(got[1]) == 0 {
+		t.Fatalf("cached entries = %x, want both of the server", got)
+	}
+	f.catalog.entries = f.catalog.entries[:1]
+
+	if _, err := NewListRemoteVaults(f.deps).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := f.journals.journals[restore.KindCatalog].Entries; len(got) != 2 {
+		t.Errorf("cached entries = %x, want both kept when the server went back to one", got)
+	}
+}
+
 func TestListRemoteVaults_ReadErrors(t *testing.T) {
 	t.Run("identity error", func(t *testing.T) {
 		f := newListFixture(t)
