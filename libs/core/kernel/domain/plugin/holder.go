@@ -48,9 +48,23 @@ type callerKey struct{}
 
 type purposeKey struct{}
 
+type processKey struct{}
+
 // WithCaller returns a context whose leases are held in the name of the caller.
 func WithCaller(ctx context.Context, caller Caller) context.Context {
 	return context.WithValue(ctx, callerKey{}, caller)
+}
+
+// WithCallingProcess returns the context of a call the process of the plugin made to the core.
+func WithCallingProcess(ctx context.Context, pluginID string) context.Context {
+	return context.WithValue(ctx, processKey{}, pluginID)
+}
+
+// IsCallingProcess reports whether the process of the plugin made the call of ctx itself. A view of the plugin that
+// asks is a caller with the same id, but not its process.
+func IsCallingProcess(ctx context.Context, pluginID string) bool {
+	calling, ok := ctx.Value(processKey{}).(string)
+	return ok && calling == pluginID
 }
 
 // WithBackground returns a context whose leases are held in the name of a part of Numen that works in

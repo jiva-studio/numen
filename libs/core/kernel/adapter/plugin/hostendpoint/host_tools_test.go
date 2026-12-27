@@ -2,6 +2,7 @@ package hostendpoint
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -249,5 +250,41 @@ func TestAReportOfChangedToolsWithAnUnknownTokenDropsNothing(t *testing.T) {
 
 	if readCode(t, err) != connect.CodeUnauthenticated || len(tools.dropped) != 0 {
 		t.Errorf("the report answered %v and dropped the listings of %v, want unauthenticated and none", err, tools.dropped)
+	}
+}
+
+// processTools records whether the process of a plugin made the call itself.
+type processTools struct {
+	recordedTools
+	isCallingProcess bool
+}
+
+func (p *processTools) CallTool(ctx context.Context, callerID string, call *v1.CallToolRequest) (*v1.CallToolResponse, error) {
+	p.isCallingProcess = plugin.IsCallingProcess(ctx, callerID)
+	return p.recordedTools.CallTool(ctx, callerID, call)
+}
+
+func TestACallToTheHostEndpointIsMarkedAsMadeByTheProcess(t *testing.T) {
+	tools := &processTools{}
+	fakeCallers := newCallers()
+	fakeCallers.tools = tools
+	endpoint, err := Open(t.Context(), Address, fakeCallers.asCallers(), AccountCalls{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := endpoint.Close(context.WithoutCancel(t.Context())); err != nil {
+			t.Error(err)
+		}
+	})
+	client := numenv1connect.NewPluginToolServiceClient(
+		http.DefaultClient, fmt.Sprintf("http://127.0.0.1:%d", endpoint.GetPort()), connect.WithInterceptors(transport.CreateAuthInterceptor("token-a")))
+
+	if _, err := client.CallTool(t.Context(), connect.NewRequest(&v1.CallToolRequest{Name: "note_read", ConnectionId: "conn-keeper"})); err != nil {
+		t.Fatal(err)
+	}
+
+	if !tools.isCallingProcess {
+		t.Error("the call of the process is not marked as its own")
 	}
 }

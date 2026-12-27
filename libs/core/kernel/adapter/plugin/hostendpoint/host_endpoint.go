@@ -29,14 +29,14 @@ const (
 )
 
 var (
-	errUnknownCaller = errors.New("the token names no running plugin")
+	errUnknownCaller = errors.New("the token names no plugin that runs or starts")
 	errNotTCP        = errors.New("the host endpoint has no TCP address")
 	errNotLoopback   = errors.New("the host endpoint is not bound to the loopback interface")
 )
 
 // Endpoint serves the calls plugins make to the host. It binds the loopback
-// interface and serves a call only for a token the host issued to a running
-// plugin.
+// interface and serves a call only for the token the host issued to a plugin that
+// runs or starts.
 type Endpoint struct {
 	callers     Callers
 	tasks       taskLeases
@@ -85,7 +85,7 @@ func Open(ctx context.Context, address string, callers Callers, accounts Account
 		endpoint.connections.StartCall(r.Context())
 		if pluginID, err := endpoint.Authenticate(r.Header.Get("Authorization")); err == nil {
 			caller := plugin.Caller{PluginID: pluginID}
-			r = r.WithContext(plugin.WithCaller(r.Context(), caller))
+			r = r.WithContext(plugin.WithCallingProcess(plugin.WithCaller(r.Context(), caller), pluginID))
 		}
 		mux.ServeHTTP(w, r)
 	})
