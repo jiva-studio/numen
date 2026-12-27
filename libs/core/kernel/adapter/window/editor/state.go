@@ -37,9 +37,6 @@ func NewSession(frame Frame) *Session {
 // GetCurrentVault is the vault the window shows.
 func (s *Session) GetCurrentVault() domain.Vault { return s.Runtime.GetCurrentVault() }
 
-// UpdateVault replaces what the window knows of the vault it shows, and has its views read the vault again.
-func (s *Session) UpdateVault(v domain.Vault) { s.Runtime.UpdateVault(v, &s.Notices.ChangeEvents) }
-
 // GetShownVault is the vault the window shows, and false while it shows none.
 func (s *Session) GetShownVault() (domain.Vault, bool) {
 	current := s.GetCurrentVault()

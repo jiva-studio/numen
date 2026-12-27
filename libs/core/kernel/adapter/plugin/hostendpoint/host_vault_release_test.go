@@ -25,11 +25,6 @@ type ignoredChanges struct{}
 
 func (ignoredChanges) Publish(window.Change) {}
 
-// windowRuntime is the vault of a window that tells no view of a change.
-type windowRuntime struct{ *windowsession.Runtime }
-
-func (r windowRuntime) UpdateVault(v domain.Vault) { r.Runtime.UpdateVault(v, ignoredChanges{}) }
-
 type folderAsHome string
 
 func (h folderAsHome) GetHomeFolder() (string, error) { return string(h), nil }
@@ -44,7 +39,7 @@ func TestAPluginMakesTheShownVaultItManagesAVaultAnyoneMayWrite(t *testing.T) {
 	runtime := &windowsession.Runtime{}
 	runtime.SetVault(food)
 	access := vaultapi.NewListAccess(
-		vault.NewAddPluginVault(add, windowRuntime{runtime}), nil, vault.Remove{}, windowsession.OpenPluginVault{},
+		vault.NewAddPluginVault(add, windowsession.NewVaultUpdates(runtime, ignoredChanges{})), nil, vault.Remove{}, windowsession.OpenPluginVault{},
 		registry.FolderCheck{}, runtime.GetCurrentVault,
 	)
 	client, _, _ := newArrangeClient(t, access, manifest.PermissionVaultManage)
