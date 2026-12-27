@@ -50,11 +50,8 @@ func TestAMovedNoteKeepsItsSourceAndARemovalDropsTheOtherEvents(t *testing.T) {
 	v := hosttest.New("garden")
 	v.WriteFile("a.md", "---\ntags: lake\n---\nA\n")
 	v.WriteFile("b.md", "B\n")
-	page, err := v.ReadFrontmatter(t.Context(), host.FrontmatterQuery{Paths: []string{"a.md"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	id, cursor := page.Notes[0].SourceID, page.Cursor
+	page := readFeed(t, v, host.FileChangeCursor{})
+	id, cursor := page.Changes[0].SourceID, page.Next
 
 	if _, err := v.MoveNotes(t.Context(), []string{"a.md"}, "lakes"); err != nil {
 		t.Fatal(err)

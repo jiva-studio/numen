@@ -115,8 +115,6 @@ func (f *feed) isReset(q host.FileChangeQuery) bool {
 	return q.Since.Seq > 0 && q.Since.Seq < f.trimmed && slices.Contains(q.Events, host.EventFileRemoved)
 }
 
-func (f *feed) getSourceID(filePath string) int64 { return f.files[filePath].id }
-
 func encodeFrontmatter(frontmatter map[string]any) string {
 	if frontmatter == nil {
 		return ""

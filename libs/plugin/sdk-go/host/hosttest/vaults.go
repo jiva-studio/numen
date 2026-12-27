@@ -14,40 +14,6 @@ import (
 	notesdomain "github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// SetMissing marks the vault as one whose folder is gone, as the list of vaults reports it. A vault
-// kept on disk whose folder was removed is missing too.
-func (v *Vault) SetMissing(isMissing bool) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	v.isMissing = isMissing
-}
-
-// GetOpenedVault returns the vault OpenVault last opened, and false before any was.
-func (v *Vault) GetOpenedVault() (domain.Vault, bool) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if v.world.openedVault == nil {
-		return domain.Vault{}, false
-	}
-	return v.world.openedVault.vault, true
-}
-
-func (v *Vault) GetVaultList(ctx context.Context) ([]host.VaultEntry, error) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if err := v.checkListMember(ctx); err != nil {
-		return nil, err
-	}
-	out := []host.VaultEntry{}
-	for _, member := range v.world.members {
-		if member.isShown {
-			out = append(out, host.VaultEntry{Vault: member.vault, IsMissing: member.isMissing || member.reach() != nil})
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out, nil
-}
-
 // AddVault adds an in-memory vault at the root, in addition to this vault. Its identity is its name,
 // and a duplicate name gets a numeric suffix, as in the host.
 func (v *Vault) AddVault(ctx context.Context, root, name string) (domain.Vault, error) {
@@ -132,7 +98,7 @@ func (v *Vault) RemoveVault(ctx context.Context, id domain.VaultID) (string, err
 	return target.vault.Path, nil
 }
 
-// OpenVault records the vault as the one the window shows; GetOpenedVault returns it.
+// OpenVault records the vault as the one the window shows, which RemoveVault refuses to remove.
 func (v *Vault) OpenVault(ctx context.Context, id domain.VaultID) error {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
