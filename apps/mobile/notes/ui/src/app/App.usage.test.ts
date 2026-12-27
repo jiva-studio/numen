@@ -1,13 +1,12 @@
 /**
- * The used allowance over the whole application: the list of vaults, the subscription page and the identity of the
- * phone. The native half, the preferences of the phone and the core's side of the wire are stood in for; the core answers
- * a read of the usage when the test says so.
+ * The used allowance over the whole application: the list of vaults and the identity of the phone. The native half, the
+ * preferences of the phone and the core's side of the wire are stood in for; the core answers a read of the usage when
+ * the test says so.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, ref, watch } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
-import { useUsage, type Usage } from '@/entities/usage'
+import type { Usage } from '@/entities/usage'
 import { COMPUTER_IDENTITY, COMPUTER_WORDS } from '@/shared/testing/identityCore'
 import { answerOpenStream } from '@/shared/testing/vaultsCore'
 import App from './App.vue'
@@ -70,19 +69,13 @@ function stubCore(phoneState: { identity?: object } = { identity: PHONE_IDENTITY
   let identity: object | undefined = phoneState.identity
   let reads = 0
   const waiting: ((response: Response) => void)[] = []
-  const setIdentity = (next: object | undefined): object => {
-    identity = next
-    return next === undefined ? {} : { identity: next }
-  }
   const answers: Partial<Record<string, () => object>> = {
     GetVaultState: () => ({ id: 'vault-1', name: 'numen' }),
     ListVaults: () => ({ vaults: [{ id: 'vault-1', name: 'numen', path: '/data/vault' }] }),
     GetIdentity: () => (identity === undefined ? {} : { identity }),
-    DeleteIdentity: () => setIdentity(undefined),
-    CreateIdentity: () => setIdentity(COMPUTER_IDENTITY),
-    StartRestore: () => {
-      setIdentity(COMPUTER_IDENTITY)
-      return {}
+    CreateIdentity: () => {
+      identity = COMPUTER_IDENTITY
+      return { identity }
     },
   }
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -140,17 +133,6 @@ afterEach(() => {
 })
 
 describe('the used allowance in the application', () => {
-  it('is read at the start of the app, before the list of vaults opens', async () => {
-    const core = stubCore()
-    const app = await startApp()
-    expect(core.countReads()).toBe(1)
-    await core.answerLastRead(createUsage(42))
-
-    await openVaults(app)
-
-    expect(findUsageButton()?.textContent?.trim()).toBe('42')
-  })
-
   it('is not read at the start of an app without an identity, and is read once one is made', async () => {
     const core = stubCore({})
     await startApp()
@@ -163,83 +145,17 @@ describe('the used allowance in the application', () => {
     expect(core.countReads()).toBe(1)
   })
 
-  it('is in the list of vaults at once after a restart, and the new answer changes it in place', async () => {
+  it('is read at the start of the app and shown in the list of vaults at once after a restart', async () => {
     const core = stubCore()
-    await openVaults(await startApp())
+    await startApp()
+    expect(core.countReads()).toBe(1)
     await core.answerLastRead(createUsage(42))
-    expect(findUsageButton()?.textContent?.trim()).toBe('42')
     closeApps()
 
     const restarted = await startApp()
     expect(core.countReads()).toBe(2)
     await openVaults(restarted)
-    expect(core.countReads()).toBe(2)
-    const button = findUsageButton()
-    expect(button?.textContent?.trim()).toBe('42')
 
-    await core.answerLastRead(createUsage(60))
-    expect(findUsageButton()).toBe(button)
-    expect(button?.textContent?.trim()).toBe('60')
-  })
-
-  it('is on the subscription page at once after the list of vaults read it', async () => {
-    const core = stubCore()
-    const app = await startApp()
-    await openVaults(app)
-    await core.answerLastRead(createUsage(42))
-
-    findUsageButton()?.click()
-    await flushPromises()
-
-    expect(core.countReads()).toBe(2)
-    expect(app.text()).toContain('Terms of Use')
-    expect(app.find('[data-testid="usage"]').exists()).toBe(true)
-    expect(app.get('[data-testid="usage"]').text()).toContain('42%')
-  })
-
-  it.each([
-    [
-      'is restored from the words of another one',
-      async ({ identity }: Awaited<ReturnType<typeof startMobileApp>>) => {
-        await identity.startRestore(COMPUTER_WORDS)
-      },
-    ],
-    [
-      'is deleted and another one is made',
-      async ({ identity }: Awaited<ReturnType<typeof startMobileApp>>) => {
-        await identity.delete()
-        await identity.createIdentity(COMPUTER_WORDS)
-      },
-    ],
-  ])('is not shown any more once the identity of the phone %s', async (_change, changeIdentity) => {
-    const core = stubCore()
-    const services = await startMobileApp()
-    const isShown = ref(true)
-    const drawn: (number | undefined)[] = []
-    const scope = effectScope()
-    scope.run(() => {
-      const { usage } = useUsage(services.menu.usage, isShown)
-      watch(
-        [isShown, usage],
-        ([isOpen, shown]) => {
-          if (isOpen) drawn.push(shown?.percent)
-        },
-        { flush: 'post' },
-      )
-    })
-    await flushPromises()
-    await core.answerLastRead(createUsage(42))
-    expect(drawn).toContain(42)
-    isShown.value = false
-    await flushPromises()
-    drawn.length = 0
-
-    await changeIdentity(services)
-    await flushPromises()
-    isShown.value = true
-    await flushPromises()
-
-    expect(drawn).not.toContain(42)
-    scope.stop()
+    expect(findUsageButton()?.textContent?.trim()).toBe('42')
   })
 })

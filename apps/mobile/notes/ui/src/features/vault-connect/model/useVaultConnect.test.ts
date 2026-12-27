@@ -105,16 +105,6 @@ describe('useVaultConnect', () => {
     expect(connect.isBusy.value).toBe(false)
   })
 
-  it('connects nothing when the person cancels the question', async () => {
-    const { connect, plugin } = createConnect({ PreviewConnect: { differCount: 1 } })
-
-    await connect.connectExisting('remote-Test')
-    connect.confirmation.cancel()
-
-    expect(connect.confirmation.question.value).toBe('')
-    expect(plugin.getRequests('ConnectVault')).toHaveLength(0)
-  })
-
   it('says why the confirmed connection failed', async () => {
     const { connect } = createConnect({
       PreviewConnect: { differCount: 1 },

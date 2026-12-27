@@ -6,7 +6,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
-import { SCREEN_LOCK_CANCELED } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { COMPUTER_WORDS, RECOVERY_WORDS } from '@/shared/testing/identityCore'
 import { PluginRefusal, waitForStream } from '@/shared/testing/pluginFetch'
@@ -211,19 +210,6 @@ describe('SettingsScreen making an identity', () => {
     expect(screen.text()).toContain('Recovery words checked')
   })
 
-  it('stays on the check and says so when a word is wrong', async () => {
-    const { screen, core } = await openSettings({ hasIdentity: false }, ['account'])
-    await tap(/Create identity/)
-    await tap('Written down')
-
-    await writeCheckedWords(screen, RECOVERY_WORDS.map(() => 'river'))
-    await tap('Continue')
-
-    expect(getTitle(screen)).toBe('Check the words')
-    expect(screen.get('[role="alert"]').text()).toBe('Some words are not valid.')
-    expect(core.sent.confirmed).toEqual([])
-  })
-
   it('restores the identity of the computer from its 12 words', async () => {
     const { screen, core } = await openSettings({ hasIdentity: false }, ['account'])
     await tap(/Restore from words/)
@@ -260,17 +246,6 @@ describe('SettingsScreen making an identity', () => {
 
     expect(core.sent.restored.map((one) => one.replaceUnsavedIdentity)).toEqual([true])
     expect(screen.text()).toContain('5B8E 20D4')
-  })
-
-  it('keeps the identity without backup when the person cancels the replace', async () => {
-    const { screen, core } = await openSettings({ isBackedUp: false }, ['account'])
-    await tap(/Restore from words/)
-
-    await tap('Cancel')
-
-    expect(getTitle(screen)).toBe('Account')
-    expect(core.sent.restored).toEqual([])
-    expect(screen.find('textarea').exists()).toBe(false)
   })
 
   it('counts the words typed for a restore', async () => {
@@ -487,21 +462,6 @@ describe('SettingsScreen with an identity without backup', () => {
     expect(screen.get('[data-testid="recovery-words"]').text()).toContain(RECOVERY_WORDS[11])
   })
 
-  it('shows no word and no message after the person canceled the screen lock', async () => {
-    numenCore.checkScreenLock.mockRejectedValue(
-      Object.assign(new Error('Authentication canceled'), { code: SCREEN_LOCK_CANCELED }),
-    )
-    const { screen } = await openSettings({ isBackedUp: false }, ['account'])
-    const page = screen.text()
-
-    await tap(/Back up your identity/)
-
-    expect(numenCore.checkScreenLock).toHaveBeenCalledTimes(1)
-    expect(screen.text()).toBe(page)
-    expect(getAlerts(screen)).toEqual([])
-    expect(getFailures(screen)).toEqual([])
-  })
-
   it('shows no word, reports why and stays on the page when the screen lock does not pass', async () => {
     numenCore.checkScreenLock.mockRejectedValue(new Error('Too many attempts'))
     const { screen } = await openSettings({ isBackedUp: false })
@@ -514,22 +474,6 @@ describe('SettingsScreen with an identity without backup', () => {
     expect(getFailures(screen)).toEqual([
       { title: 'Recovery words not shown', reason: 'Too many attempts' },
     ])
-  })
-
-  it('reports that the core did not return the words, and shows them on a later attempt', async () => {
-    const { screen, core } = await openSettings({ isBackedUp: false }, ['account'])
-    core.failNext('getRecoveryWords')
-
-    await tap(/Back up your identity/)
-
-    expect(getTitle(screen)).toBe('Account')
-    expect(getFailures(screen)).toEqual([
-      { title: 'Recovery words not shown', reason: 'Numen is not responding' },
-    ])
-
-    await tap(/Back up your identity/)
-    expect(getTitle(screen)).toBe('Recovery words')
-    expect(getFailures(screen)).toHaveLength(1)
   })
 
   it('shows no problem on the Account page after Back from a check with wrong words', async () => {

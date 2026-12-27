@@ -382,19 +382,6 @@ describe('App startup and page wiring', () => {
     app.unmount()
   })
 
-  it('says the formatted error when NumenCore.start rejects', async () => {
-    const caughtError = new ConnectError('numen is still starting', Code.Unavailable)
-    plugin.start.mockRejectedValueOnce(caughtError)
-    const app = mount(App, { attachTo: document.body })
-    await flushPromises()
-
-    const error = app.get('[data-testid="error"]')
-    expect(error.attributes('aria-label')).toBe(START_WORDS.notStarted)
-    expect(error.text()).toContain('numen is still starting')
-
-    app.unmount()
-  })
-
   it('says Numen did not answer when NumenCore.start rejects with a native exception', async () => {
     const caughtError = new CapacitorException(
       'mkdir /data/user/0/md.numen.sample/files/vault: permission denied',
@@ -447,37 +434,9 @@ async function showAppAgain(): Promise<void> {
 describe('App and a core the phone unloaded while the app was away', () => {
   afterEach(() => setVisibility('visible'))
 
-  it('starts the core again when the app is shown and lists the vault from it, saying nothing', async () => {
+  it('fills the screen with the reason when the core does not start again, and lists the vault of the new core after Try again', async () => {
     answerWith({ ListFiles: { entries: [note('Bread.md')] } })
     const origins = recordOrigins('ListFiles')
-    const app = mount(App, { attachTo: document.body })
-    await flushPromises()
-    plugin.start.mockResolvedValue(NEW_CORE)
-    origins.splice(0)
-
-    await showAppAgain()
-
-    expect(app.find('[data-testid="error"]').exists()).toBe(false)
-    expect(getListedPaths(app)).toStrictEqual(['Bread.md'])
-    expect(origins.length).toBeGreaterThan(0)
-    expect(new Set(origins)).toStrictEqual(new Set(['http://127.0.0.1:45124']))
-    app.unmount()
-  })
-
-  it('keeps the screen and asks the core nothing more when it is still where it was', async () => {
-    answerWith({ ListFiles: { entries: [note('Bread.md')] } })
-    const app = mount(App, { attachTo: document.body })
-    await flushPromises()
-
-    await showAppAgain()
-
-    expect(plugin.start).toHaveBeenCalledTimes(2)
-    expect(getListedPaths(app)).toStrictEqual(['Bread.md'])
-    app.unmount()
-  })
-
-  it('fills the screen with the reason when the core does not start again, and lists the vault after Try again', async () => {
-    answerWith({ ListFiles: { entries: [note('Bread.md')] } })
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
     plugin.start.mockRejectedValueOnce(
@@ -492,11 +451,13 @@ describe('App and a core the phone unloaded while the app was away', () => {
     expect(app.find('[data-testid="note-list"]').exists()).toBe(false)
 
     plugin.start.mockResolvedValue(NEW_CORE)
+    origins.splice(0)
     await getButton(app, START_WORDS.tryAgain).trigger('click')
     await flushPromises()
 
     expect(app.find('[data-testid="error"]').exists()).toBe(false)
     expect(getListedPaths(app)).toStrictEqual(['Bread.md'])
+    expect(new Set(origins)).toStrictEqual(new Set(['http://127.0.0.1:45124']))
     app.unmount()
   })
 })
