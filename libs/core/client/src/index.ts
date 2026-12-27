@@ -137,7 +137,11 @@ export {
   type DevicesClient,
   type BackupClient,
   type IdentityClient,
+  createBackupClient,
+  createDevicesClient,
   createIdentityClient,
+  createLinkClient,
+  createWordsAccountClient,
   parseRecoveryWords,
 } from './identity'
 export {

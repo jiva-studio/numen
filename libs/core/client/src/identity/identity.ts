@@ -87,17 +87,13 @@ type Rpc<Name extends keyof Client<typeof IdentityService>> = Pick<
   Name
 >
 
-/** The calls of IdentityService that keep the identity of this device. */
-type AccountRpc = Rpc<
-  | 'getIdentity'
-  | 'watchIdentity'
-  | 'generateRecoveryWords'
-  | 'createIdentity'
-  | 'startRestore'
-  | 'deleteIdentity'
-  | 'saveRecoveryKit'
-  | 'startRestoreFromKit'
+/** The calls of IdentityService that keep the identity of this device with its recovery words. */
+type WordsAccountRpc = Rpc<
+  'getIdentity' | 'generateRecoveryWords' | 'createIdentity' | 'startRestore' | 'deleteIdentity'
 >
+
+/** The calls of IdentityService that keep the identity of this device. */
+type AccountRpc = WordsAccountRpc & Rpc<'watchIdentity' | 'saveRecoveryKit' | 'startRestoreFromKit'>
 
 /** What proves the account when a kit is saved: the 12 words or two sheets of an earlier kit. */
 export type KitProof =
@@ -144,6 +140,9 @@ export interface AccountClient {
     isUnsavedReplaced?: boolean,
   ): Promise<Result<undefined, IdentityFailure>>
 }
+
+/** The identity of this device, for a window with no recovery kit that does not follow its changes. */
+type WordsAccountClient = Omit<AccountClient, 'watch' | 'saveKit' | 'startRestoreFromKit'>
 
 /** The link of this device to an account. */
 export interface LinkClient {
@@ -262,7 +261,7 @@ const readLinkAnswer = (
   return asValue(readLink(answer.link))
 }
 
-const createAccountClient = (rpc: AccountRpc): AccountClient => ({
+export const createWordsAccountClient = (rpc: WordsAccountRpc): WordsAccountClient => ({
   get: async () => {
     const answer = await rpc.getIdentity({})
     const failure = readFailure(answer)
@@ -270,11 +269,6 @@ const createAccountClient = (rpc: AccountRpc): AccountClient => ({
       return asFailure(failure)
     }
     return asValue(answer.identity === undefined ? undefined : readInfo(answer.identity))
-  },
-  watch: async function* (signal: AbortSignal): AsyncGenerator<void> {
-    for await (const update of rpc.watchIdentity({}, { signal })) {
-      if (update.isChanged) yield
-    }
   },
   generateWords: async () => [...(await rpc.generateRecoveryWords({})).words],
   create: async (words) => {
@@ -296,6 +290,15 @@ const createAccountClient = (rpc: AccountRpc): AccountClient => ({
   delete: async () => {
     await rpc.deleteIdentity({})
   },
+})
+
+const createAccountClient = (rpc: AccountRpc): AccountClient => ({
+  ...createWordsAccountClient(rpc),
+  watch: async function* (signal: AbortSignal): AsyncGenerator<void> {
+    for await (const update of rpc.watchIdentity({}, { signal })) {
+      if (update.isChanged) yield
+    }
+  },
   saveKit: async (proof) => {
     const answer = await rpc.saveRecoveryKit({ proof: writeProof(proof) })
     const failure = readFailure(answer)
@@ -311,7 +314,7 @@ const createAccountClient = (rpc: AccountRpc): AccountClient => ({
     ),
 })
 
-const createLinkClient = (rpc: LinkRpc): LinkClient => ({
+export const createLinkClient = (rpc: LinkRpc): LinkClient => ({
   startLink: async (role, mode, scannedText) =>
     readLinkAnswer(
       await rpc.startLink({
@@ -326,7 +329,7 @@ const createLinkClient = (rpc: LinkRpc): LinkClient => ({
   cancelLink: async () => readStartAnswer(await rpc.cancelLink({})),
 })
 
-const createDevicesClient = (rpc: DevicesRpc): DevicesClient => ({
+export const createDevicesClient = (rpc: DevicesRpc): DevicesClient => ({
   listDevices: async () => {
     const answer = await rpc.listDevices({})
     const failure = readFailure(answer)

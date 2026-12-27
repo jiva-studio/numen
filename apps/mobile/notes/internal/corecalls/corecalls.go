@@ -11,13 +11,13 @@ import (
 //go:embed calls.json
 var callsJSON []byte
 
-// Allowed holds the calls the window may make: the full name of a service, and the names of its calls.
-type Allowed map[string]map[string]bool
+// CallSet holds calls of the core: the full name of a service, and the names of its calls.
+type CallSet map[string]map[string]bool
 
 // ReadAllowed returns the calls the window may make.
-func ReadAllowed() (Allowed, error) {
+func ReadAllowed() (CallSet, error) {
 	var decisions struct {
-		Allowed Allowed `json:"allowed"`
+		Allowed CallSet `json:"allowed"`
 	}
 	err := json.Unmarshal(callsJSON, &decisions)
 	return decisions.Allowed, err

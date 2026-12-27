@@ -15,7 +15,7 @@ import (
 
 // windowAccess is what the window reaches: the calls of the core, and the folder its vaults are added in.
 type windowAccess struct {
-	calls     corecalls.Allowed
+	calls     corecalls.CallSet
 	vaultsDir string
 }
 
@@ -25,7 +25,7 @@ func listPluginServices() []string {
 	return []string{syncapi.Service, accountapi.Service, computeapi.Service, chatapi.Service, taxonomyapi.Service}
 }
 
-func refuseUnlistedCalls(allowed corecalls.Allowed, pluginServices []string, next http.Handler) http.Handler {
+func refuseUnlistedCalls(allowed corecalls.CallSet, pluginServices []string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		service, call, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
 		if !allowed[service][call] && !slices.Contains(pluginServices, service) {

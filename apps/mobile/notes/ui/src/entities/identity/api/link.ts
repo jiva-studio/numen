@@ -3,7 +3,7 @@
  * answers for the new device, the phone with none reads the code of another device and answers for the identity it is
  * offered.
  */
-import { createIdentityClient, type IdentityFailure, type LinkInfo } from '@numen/core-client'
+import { createLinkClient, type IdentityFailure, type LinkInfo } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
 import type { PhoneLink } from '../lib/link'
@@ -35,7 +35,7 @@ const readLink = (link: LinkInfo): PhoneLink => ({
 })
 
 export function createLinkApi(rpc: MobileClients['identity'], onChange: () => void): LinkApi {
-  const { link } = createIdentityClient(rpc)
+  const link = createLinkClient(rpc)
   const readAnswer = <T, U>(
     answer: Result<T, IdentityFailure>,
     read: (value: T) => U,

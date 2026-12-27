@@ -3,7 +3,7 @@
  * starting a restore from the words of another device, deleting it from the phone; its backup (`backup`), the link of a
  * device to it by a QR code (`link`) and its devices (`devices`).
  */
-import { createIdentityClient, type IdentityInfo } from '@numen/core-client'
+import { createWordsAccountClient, type IdentityInfo } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCallClause } from '@/shared/api/errors'
@@ -42,7 +42,7 @@ export function createIdentityApi(
   rpc: MobileClients['identity'],
   onChange: () => void = () => undefined,
 ): IdentityApi {
-  const { account } = createIdentityClient(rpc)
+  const account = createWordsAccountClient(rpc)
   return {
     getIdentity: () =>
       runCall(async () => {
