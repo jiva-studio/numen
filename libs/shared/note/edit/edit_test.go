@@ -547,7 +547,7 @@ func (leftover) Read(context.Context, string) ([]byte, error) {
 	return []byte("Left over."), fs.ErrNotExist
 }
 
-func TestAnOverwriteOfAMissingNoteHoldsOnlyTheNewText(t *testing.T) {
+func TestApply_OverwriteOfMissingNoteWritesOnlyTheNewText(t *testing.T) {
 	f := newFiles(nil)
 	e := editing(f)
 	e.ShouldOverwrite = true
