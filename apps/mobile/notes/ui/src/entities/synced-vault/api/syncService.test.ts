@@ -193,9 +193,7 @@ describe('createSyncApi.watchStatus', () => {
 describe('createSyncApi reading the answers of another version of the plugin', () => {
   it('reads a synced vault with missing or mistyped fields as empty', async () => {
     const { api } = createApi({
-      ListRemoteVaults: {
-        vaults: [null, 'Work', { remoteId: 7, name: false, isConnected: 'yes' }],
-      },
+      ListRemoteVaults: { vaults: [null, 'Work', { remoteId: 7, name: false, isConnected: 'yes' }] },
     })
 
     const empty = { remoteId: '', name: '', isConnected: false }
@@ -228,10 +226,7 @@ describe('createSyncApi reading the answers of another version of the plugin', (
   it('reads a count of differing notes that is not a number as none', async () => {
     const { api } = createApi({ PreviewConnect: { differCount: '2' } })
 
-    expect(await api.getConnectPreview(PHONE_VAULT_ID, 'remote-Test')).toStrictEqual({
-      ok: true,
-      value: 0,
-    })
+    expect(await api.getConnectPreview(PHONE_VAULT_ID, 'remote-Test')).toStrictEqual({ ok: true, value: 0 })
   })
 
   it('reads a status with no identity and no sync chosen, and a vault with no phase', async () => {

@@ -61,8 +61,7 @@ const getTitle = (screen: VueWrapper): string => screen.get('h1').text()
 
 const getFailures = (screen: VueWrapper): unknown[] => (screen.emitted('failure') ?? []).flat()
 
-const getAlerts = (screen: VueWrapper): string[] =>
-  screen.findAll('[role="alert"]').map((alert) => alert.text())
+const getAlerts = (screen: VueWrapper): string[] => screen.findAll('[role="alert"]').map((alert) => alert.text())
 
 async function writeCheckedWords(screen: VueWrapper, words: readonly string[]): Promise<void> {
   for (const field of screen.findAll('input')) {
@@ -197,9 +196,7 @@ describe('SettingsScreen making an identity', () => {
     await tap('Copy')
 
     expect(numenCore.shareText).toHaveBeenCalledWith({ text: expect.stringContaining('1. legal') })
-    expect(numenCore.copySensitiveText).toHaveBeenCalledWith({
-      text: expect.stringContaining('12. yellow'),
-    })
+    expect(numenCore.copySensitiveText).toHaveBeenCalledWith({ text: expect.stringContaining('12. yellow') })
   })
 
   it('makes the backup with the three right words and goes back to the identity', async () => {
@@ -219,10 +216,7 @@ describe('SettingsScreen making an identity', () => {
     await tap(/Create identity/)
     await tap('Written down')
 
-    await writeCheckedWords(
-      screen,
-      RECOVERY_WORDS.map(() => 'river'),
-    )
+    await writeCheckedWords(screen, RECOVERY_WORDS.map(() => 'river'))
     await tap('Continue')
 
     expect(getTitle(screen)).toBe('Check the words')
@@ -302,9 +296,7 @@ describe('SettingsScreen with the devices of the identity', () => {
   it('shows the fingerprint of the identity in two lines of four groups', async () => {
     const { screen } = await openAccount()
 
-    expect(screen.get('.code-heading__code').text()).toBe(
-      '3F2A 91C0 7D4E 1B88\n5A60 C2F7 0E39 84D1',
-    )
+    expect(screen.get('.code-heading__code').text()).toBe('3F2A 91C0 7D4E 1B88\n5A60 C2F7 0E39 84D1')
   })
 
   it('lists this phone and the other device of the identity, with the day the other was linked', async () => {
@@ -319,9 +311,10 @@ describe('SettingsScreen with the devices of the identity', () => {
   it('shows the first and the last group of the fingerprint of each device, this phone marked', async () => {
     const { screen } = await openAccount()
 
-    expect(
-      screen.findAll('[data-testid="device"]').map((row) => row.get('.value-row__value').text()),
-    ).toEqual(['1234 … DEF0', '09B4 … F863'])
+    expect(screen.findAll('[data-testid="device"]').map((row) => row.get('.value-row__value').text())).toEqual([
+      '1234 … DEF0',
+      '09B4 … F863',
+    ])
   })
 
   it('opens this phone in a sheet with its whole fingerprint in lines of four groups and no removal', async () => {
@@ -377,24 +370,19 @@ describe('SettingsScreen with the cloud data of the identity', () => {
     return opened
   }
 
-  const hasDeleteRow = (screen: VueWrapper): boolean =>
-    screen.find('[data-testid="delete-cloud-data"]').exists()
+  const hasDeleteRow = (screen: VueWrapper): boolean => screen.find('[data-testid="delete-cloud-data"]').exists()
 
   it('deletes the cloud data on the account server after the sheet asks and says it is deleted', async () => {
     const { screen, plugin } = await openAccount()
 
     await tap(/Delete cloud data/)
-    expect(document.body.textContent).toContain(
-      'The cloud copies of your vaults are deleted now. They cannot be restored.',
-    )
+    expect(document.body.textContent).toContain('The cloud copies of your vaults are deleted now. They cannot be restored.')
     await tap('Delete')
 
     await vi.waitFor(async () => {
       await flushPromises()
       expect(plugin.getRequests('DeleteCloudData')).toHaveLength(1)
-      expect(screen.text()).toContain(
-        'The cloud data of this identity is deleted. Syncing is stopped.',
-      )
+      expect(screen.text()).toContain('The cloud data of this identity is deleted. Syncing is stopped.')
     })
     expect(hasDeleteRow(screen)).toBe(false)
   })
@@ -423,20 +411,12 @@ describe('SettingsScreen with the cloud data of the identity', () => {
     })
 
     expect(hasDeleteRow(screen)).toBe(false)
-    expect(screen.text()).toContain(
-      'The cloud data of this identity is deleted. Syncing is stopped.',
-    )
+    expect(screen.text()).toContain('The cloud data of this identity is deleted. Syncing is stopped.')
   })
 
   it('keeps the deletion offered and reports why when the account server does not answer', async () => {
     const { screen } = await openAccount({
-      answers: {
-        DeleteCloudData: new PluginRefusal(
-          'unavailable',
-          'The account server is not available.',
-          503,
-        ),
-      },
+      answers: { DeleteCloudData: new PluginRefusal('unavailable', 'The account server is not available.', 503) },
     })
 
     await tap(/Delete cloud data/)
@@ -556,10 +536,7 @@ describe('SettingsScreen with an identity without backup', () => {
     const { screen } = await openSettings({ isBackedUp: false }, ['account'])
     await tap(/Back up your identity/)
     await tap('Written down')
-    await writeCheckedWords(
-      screen,
-      RECOVERY_WORDS.map(() => 'river'),
-    )
+    await writeCheckedWords(screen, RECOVERY_WORDS.map(() => 'river'))
     await tap('Continue')
     expect(getAlerts(screen)).toEqual(['Some words are not valid.'])
 
@@ -589,11 +566,10 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
       expect.stringContaining('Recipes'),
       expect.stringContaining('Only on this phone'),
     ])
-    expect(
-      screen
-        .findAll('[data-testid="remote-vault"]')
-        .map((row) => row.attributes('data-vault-name')),
-    ).toEqual(['Work', 'Reading'])
+    expect(screen.findAll('[data-testid="remote-vault"]').map((row) => row.attributes('data-vault-name'))).toEqual([
+      'Work',
+      'Reading',
+    ])
   })
 
   it('says "Updating Sync key" only on the vault that waits for its key', async () => {
@@ -621,9 +597,9 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     await flushPromises()
     await tap('Turn on sync')
 
-    expect(
-      plugin.requests.filter((one) => one.method === 'ConnectVault').map((one) => one.body),
-    ).toEqual([{ vaultId: 'vault-journal', mode: 'new' }])
+    expect(plugin.requests.filter((one) => one.method === 'ConnectVault').map((one) => one.body)).toEqual([
+      { vaultId: 'vault-journal', mode: 'new' },
+    ])
   })
 
   it('reports that sync was not turned on, and leaves the vault only on the phone', async () => {
@@ -647,11 +623,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
   it('reports each step of getting, making and removing a vault that did not work', async () => {
     const { screen, apis } = await openSync()
     const refuse = () => Promise.resolve({ ok: false as const, error: 'the phone is out of space' })
-    Object.assign(apis.vaults, {
-      createSyncedVault: refuse,
-      createVault: refuse,
-      removeVaultCopy: refuse,
-    })
+    Object.assign(apis.vaults, { createSyncedVault: refuse, createVault: refuse, removeVaultCopy: refuse })
 
     await screen.get('[data-testid="remote-vault"][data-vault-name="Reading"]').trigger('click')
     await flushPromises()
@@ -702,12 +674,8 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     await flushPromises()
     await tap('Turn on sync')
 
-    expect(screen.find('[data-testid="phone-vault"][data-vault-name="Reading"]').exists()).toBe(
-      true,
-    )
-    expect(screen.find('[data-testid="remote-vault"][data-vault-name="Reading"]').exists()).toBe(
-      false,
-    )
+    expect(screen.find('[data-testid="phone-vault"][data-vault-name="Reading"]').exists()).toBe(true)
+    expect(screen.find('[data-testid="remote-vault"][data-vault-name="Reading"]').exists()).toBe(false)
   })
 
   it('removes a synced vault from the phone after the sheet asks, and offers it again in the cloud', async () => {
@@ -719,13 +687,9 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
 
     await vi.waitFor(async () => {
       await flushPromises()
-      expect(screen.find('[data-testid="phone-vault"][data-vault-name="Recipes"]').exists()).toBe(
-        false,
-      )
+      expect(screen.find('[data-testid="phone-vault"][data-vault-name="Recipes"]').exists()).toBe(false)
     })
-    expect(screen.find('[data-testid="remote-vault"][data-vault-name="Recipes"]').exists()).toBe(
-      true,
-    )
+    expect(screen.find('[data-testid="remote-vault"][data-vault-name="Recipes"]').exists()).toBe(true)
   })
 
   it('opens another vault of the phone before it removes the open one', async () => {
@@ -739,9 +703,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
       await flushPromises()
       expect(shown.map((one) => one.name)).toEqual(['Recipes'])
     })
-    expect(screen.find('[data-testid="phone-vault"][data-vault-name="Garden"]').exists()).toBe(
-      false,
-    )
+    expect(screen.find('[data-testid="phone-vault"][data-vault-name="Garden"]').exists()).toBe(false)
   })
 
   it('makes a new synced vault under the name given at the foot of the page', async () => {
@@ -754,33 +716,26 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     name.dispatchEvent(new Event('input'))
     await tap('Create')
 
-    expect(
-      plugin.requests.filter((one) => one.method === 'ConnectVault').map((one) => one.body),
-    ).toEqual([{ vaultId: 'vault-seeds', mode: 'new' }])
+    expect(plugin.requests.filter((one) => one.method === 'ConnectVault').map((one) => one.body)).toEqual([
+      { vaultId: 'vault-seeds', mode: 'new' },
+    ])
     expect(screen.find('[data-testid="phone-vault"][data-vault-name="Seeds"]').exists()).toBe(true)
   })
 })
 
 describe('SettingsScreen with the subscription', () => {
   it('offers no plan to choose with a subscription', async () => {
-    const { screen } = await openSettings({ subscription: createSubscription('active') }, [
-      'subscription',
-    ])
+    const { screen } = await openSettings({ subscription: createSubscription('active') }, ['subscription'])
 
     expect(screen.find('[data-testid="plan"]').exists()).toBe(false)
     expect(screen.text()).not.toContain('Change plan')
   })
 
   it('keeps the page of plans, which nothing opens, showing the prices of the period chosen', async () => {
-    const { screen } = await openSettings({ subscription: createSubscription('none') }, [
-      'subscription',
-      'plans',
-    ])
+    const { screen } = await openSettings({ subscription: createSubscription('none') }, ['subscription', 'plans'])
     expect(screen.text()).toContain('6,00 €per month')
 
-    screen
-      .get('[role="radio"][value="yearly"]')
-      .element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    screen.get('[role="radio"][value="yearly"]').element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await flushPromises()
 
     expect(screen.text()).toContain('54,00 €per year')
@@ -815,21 +770,18 @@ describe('SettingsScreen with the subscription', () => {
       'with a subscription that renews on the same day',
       { ...createSubscription('active'), plan: 'plus-month', periodEndAt: '2027-01-12T12:00:00Z' },
     ],
-  ])(
-    'shows the used percent of the allowance and the day it resets %s',
-    async (_state, subscription) => {
-      const usage = { percent: 50, resetsAt: '2027-01-12T12:00:00Z' }
-      const { screen, plugin } = await openSettings({ subscription, usage })
-      expect(plugin.getRequests('GetUsage')).toHaveLength(0)
+  ])('shows the used percent of the allowance and the day it resets %s', async (_state, subscription) => {
+    const usage = { percent: 50, resetsAt: '2027-01-12T12:00:00Z' }
+    const { screen, plugin } = await openSettings({ subscription, usage })
+    expect(plugin.getRequests('GetUsage')).toHaveLength(0)
 
-      await screen.get('[data-testid="settings-subscription"]').trigger('click')
-      await flushPromises()
+    await screen.get('[data-testid="settings-subscription"]').trigger('click')
+    await flushPromises()
 
-      expect(plugin.getRequests('GetUsage')).toHaveLength(1)
+    expect(plugin.getRequests('GetUsage')).toHaveLength(1)
 
-      expect(screen.get('[data-testid="usage"]').text()).toMatch(/^50%\s*used\s*Resets 12 January$/)
-    },
-  )
+    expect(screen.get('[data-testid="usage"]').text()).toMatch(/^50%\s*used\s*Resets 12 January$/)
+  })
 
   it('shows the plan, the date it renews and the space used of the subscription the account server reads', async () => {
     const { screen } = await openSettings({}, ['subscription'])
@@ -841,11 +793,7 @@ describe('SettingsScreen with the subscription', () => {
 
   it('says why the plans could not be read and shows the subscription it read', async () => {
     const { screen } = await openSettings(
-      {
-        answers: {
-          ListPlans: new PluginRefusal('unavailable', 'the plans could not be read', 503),
-        },
-      },
+      { answers: { ListPlans: new PluginRefusal('unavailable', 'the plans could not be read', 503) } },
       ['subscription'],
     )
 

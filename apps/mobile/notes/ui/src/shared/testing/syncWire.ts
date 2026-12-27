@@ -3,8 +3,7 @@
  */
 
 /** The phase of the sync of a vault, or of all the vaults of the phone. */
-type WirePhase =
-  'none' | 'notSyncing' | 'waiting' | 'updatingKey' | 'paused' | 'conflict' | 'syncing' | 'synced'
+type WirePhase = 'none' | 'notSyncing' | 'waiting' | 'updatingKey' | 'paused' | 'conflict' | 'syncing' | 'synced'
 
 /** The vault of the phone, as WatchStatus lists it. */
 export interface WireVault {

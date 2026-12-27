@@ -7,7 +7,14 @@ export interface RemoteVault {
 
 /** The one state the sync of a vault is shown in, as Numen Sync gives it; `none` is a vault that does not sync. */
 export type SyncPhase =
-  'none' | 'notSyncing' | 'waiting' | 'updatingKey' | 'paused' | 'conflict' | 'syncing' | 'synced'
+  | 'none'
+  | 'notSyncing'
+  | 'waiting'
+  | 'updatingKey'
+  | 'paused'
+  | 'conflict'
+  | 'syncing'
+  | 'synced'
 
 /** The vault of the phone and how it syncs; `lastSyncedAt` is an RFC 3339 time, empty before the first sync. */
 export interface PhoneVault {

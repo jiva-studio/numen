@@ -13,12 +13,7 @@ import { createPluginCaller } from '@/shared/api/pluginService'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
 import { createPluginFetch, waitForStream } from '@/shared/testing/pluginFetch'
-import {
-  PHONE_VAULT_ID,
-  SYNC_SERVICE,
-  createStatusChange,
-  createWireVault,
-} from '@/shared/testing/syncWire'
+import { PHONE_VAULT_ID, SYNC_SERVICE, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
 import { useSyncPage } from './useSyncPage'
 
 const numenCore = vi.hoisted(() => ({
@@ -201,10 +196,7 @@ describe('useSyncPage replacing an identity without backup', () => {
   })
 
   it('asks before a restore when the identity of the phone could not be read', async () => {
-    const { page } = await openSync({
-      hasIdentity: true,
-      core: { failingCalls: { getIdentity: 1 } },
-    })
+    const { page } = await openSync({ hasIdentity: true, core: { failingCalls: { getIdentity: 1 } } })
     await flushPromises()
 
     page.steps.startRestore()
@@ -239,9 +231,7 @@ describe('useSyncPage with the vault of the phone', () => {
   })
 
   it('shows the status of a connected vault and offers no connection', async () => {
-    const { page } = await openWithStatus([
-      createWireVault({ state: 'connected', remoteId: 'remote-Test' }),
-    ])
+    const { page } = await openWithStatus([createWireVault({ state: 'connected', remoteId: 'remote-Test' })])
 
     expect(page.connection.isConnectable.value).toBe(false)
     expect(page.connection.label.value).toBe('Synced')
@@ -252,9 +242,7 @@ describe('useSyncPage with the vault of the phone', () => {
     const stream = await waitForStream(plugin)
     const vault = createWireVault({ state: 'connected', remoteId: 'remote-Test' })
 
-    stream.send(
-      createStatusChange({ phase: 'updatingKey', vaults: [{ ...vault, phase: 'updatingKey' }] }),
-    )
+    stream.send(createStatusChange({ phase: 'updatingKey', vaults: [{ ...vault, phase: 'updatingKey' }] }))
     await flushPromises()
     expect(page.connection.label.value).toBe('Updating Sync key')
 
@@ -329,11 +317,7 @@ describe('useSyncPage with an identity call that throws', () => {
           ...createIdentityApi(core.rpc),
           getIdentity: () => Promise.reject(new Error('the core stopped')),
         },
-        sync: createSyncApi(
-          createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch),
-          SYNC_SERVICE,
-          () => PHONE_VAULT_ID,
-        ),
+        sync: createSyncApi(createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch), SYNC_SERVICE, () => PHONE_VAULT_ID),
         words: createRecoveryWordsApi(),
       }),
     )

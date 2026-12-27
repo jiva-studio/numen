@@ -51,9 +51,6 @@ describe('getSyncLabel', () => {
   })
 
   it('says "Synced" of a synced vault with no time of its last sync', async () => {
-    expect(await getLabelsOf({ phase: 'synced' })).toStrictEqual({
-      label: 'Synced',
-      timed: 'Synced',
-    })
+    expect(await getLabelsOf({ phase: 'synced' })).toStrictEqual({ label: 'Synced', timed: 'Synced' })
   })
 })

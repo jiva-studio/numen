@@ -1,12 +1,7 @@
 /** The vaults of the phone for the stories of the settings, kept in memory. Everything is invented. */
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { Vault, VaultApi } from '@/entities/vault'
-import {
-  PHONE_VAULT_ID,
-  createStatusChange,
-  createWireVault,
-  type WireVault,
-} from '@/shared/testing/syncWire'
+import { PHONE_VAULT_ID, createStatusChange, createWireVault, type WireVault } from '@/shared/testing/syncWire'
 
 export const RECIPES_ID = 'vault-recipes'
 
@@ -39,10 +34,7 @@ export function createPhoneVaults() {
     },
     removeVaultCopy: (id) => {
       const index = vaults.findIndex((one) => one.id === id)
-      if (id === openId)
-        return Promise.resolve(
-          asFailure(`${vaults[index]?.name ?? id} is the vault the window shows`),
-        )
+      if (id === openId) return Promise.resolve(asFailure(`${vaults[index]?.name ?? id} is the vault the window shows`))
       vaults.splice(index, 1)
       return Promise.resolve(asValue(undefined))
     },
@@ -63,12 +55,7 @@ export function createWiredStatus(isConnected: boolean) {
       state: isConnected ? 'connected' : 'notConnected',
       lastSyncedAt: '2026-12-21T09:40:00',
     }),
-    createWireVault({
-      id: RECIPES_ID,
-      name: 'Recipes',
-      state: 'connected',
-      lastSyncedAt: '2026-12-21T09:38:00',
-    }),
+    createWireVault({ id: RECIPES_ID, name: 'Recipes', state: 'connected', lastSyncedAt: '2026-12-21T09:38:00' }),
   ]
   const status = {
     vaults,
