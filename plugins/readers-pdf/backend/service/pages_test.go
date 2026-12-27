@@ -7,25 +7,23 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"path/filepath"
 	"strconv"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/document"
 )
 
-func newLinkedPages(t *testing.T, files *hosttest.Vault) *httptest.Server {
+func newLinkedPages(t *testing.T, space *testsupport.Space) *httptest.Server {
 	t.Helper()
 	handler, err := servertest.NewHandler(map[string]string{
 		"NUMEN_PLUGIN_TOKEN": "linked-token",
 		"NUMEN_HOST_PORT":    "1",
 	}, func(s *server.Server) error {
-		s.RegisterRoute(pagesPattern, NewPageServer(newReader(t, files, hosttest.NewTexts("vault", testsupport.PluginID)), func(string, error) {}))
+		s.RegisterRoute(pagesPattern, NewPageServer(newReader(t, testsupport.NewSpaces(space)), func(string, error) {}))
 		return nil
 	})
 	if err != nil {
@@ -66,13 +64,8 @@ func getPage(t *testing.T, web *httptest.Server, path string) page {
 	return page{status: resp.StatusCode, header: resp.Header, body: body}
 }
 
-func newTestdataVault(t *testing.T) *hosttest.Vault {
-	t.Helper()
-	return hosttest.CreateOnDisk(t, "vault", map[string]string{"tiny.pdf": string(testsupport.ReadFixture(t, "tiny.pdf"))})
-}
-
 func TestPageRouteServesAPageAsJPEG(t *testing.T) {
-	web := newLinkedPages(t, newTestdataVault(t))
+	web := newLinkedPages(t, newTinySpace(t, "vault"))
 
 	got := getPage(t, web, "/plugin/pages/0?path=tiny.pdf&wide=400")
 
@@ -89,20 +82,16 @@ func TestPageRouteServesAPageAsJPEG(t *testing.T) {
 }
 
 func TestPageRouteRejectsAFileOutsideTheVault(t *testing.T) {
-	files := hosttest.New("vault")
-	outside := filepath.Join(t.TempDir(), "outside.pdf")
-	web := newLinkedPages(t, files)
+	space := newTinySpace(t, "vault")
+	space.Vault.SetError("Read", host.ErrOutside)
 
-	for _, path := range []string{outside, "../" + filepath.Base(filepath.Dir(outside)) + "/outside.pdf"} {
-		got := getPage(t, web, "/plugin/pages/0?path="+url.QueryEscape(path)+"&wide=400")
-		if got.status != http.StatusForbidden {
-			t.Errorf("%q was answered %d", path, got.status)
-		}
+	if got := getPage(t, newLinkedPages(t, space), "/plugin/pages/0?path=../tiny.pdf&wide=400"); got.status != http.StatusForbidden {
+		t.Errorf("a file outside the vault was answered %d, want 403", got.status)
 	}
 }
 
 func TestPageRouteRejectsABadRequest(t *testing.T) {
-	web := newLinkedPages(t, newTestdataVault(t))
+	web := newLinkedPages(t, newTinySpace(t, "vault"))
 
 	for path, want := range map[string]int{
 		"/plugin/pages/0":                          http.StatusBadRequest,
@@ -122,7 +111,7 @@ func TestPageRouteRejectsABadRequest(t *testing.T) {
 }
 
 func TestPageRouteRequiresTheHostToken(t *testing.T) {
-	web := newLinkedPages(t, newTestdataVault(t))
+	web := newLinkedPages(t, newTinySpace(t, "vault"))
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, web.URL+"/plugin/pages/0?path=tiny.pdf&wide=400", nil)
 	if err != nil {
@@ -142,7 +131,7 @@ func TestPageRouteRequiresTheHostToken(t *testing.T) {
 }
 
 func TestPageRouteDrawsThePageAsWideAsAsked(t *testing.T) {
-	web := newLinkedPages(t, newTestdataVault(t))
+	web := newLinkedPages(t, newTinySpace(t, "vault"))
 
 	for _, pixelWidth := range []int{200, 400, 1000} {
 		got := getPage(t, web, "/plugin/pages/0?path=tiny.pdf&wide="+strconv.Itoa(pixelWidth))
@@ -157,7 +146,7 @@ func TestPageRouteDrawsThePageAsWideAsAsked(t *testing.T) {
 }
 
 func TestPageRouteDrawsAPageNoLargerThanTheMostPixels(t *testing.T) {
-	web := newLinkedPages(t, newTestdataVault(t))
+	web := newLinkedPages(t, newTinySpace(t, "vault"))
 
 	got := getPage(t, web, "/plugin/pages/0?path=tiny.pdf&wide=100000")
 	drawing, err := jpeg.Decode(bytes.NewReader(got.body))
@@ -191,9 +180,8 @@ func (w *rawResponseWriter) Write(p []byte) (int, error) {
 }
 
 func TestPageServerServeHTTPCanceledAndHeaders(t *testing.T) {
-	vault := newTestdataVault(t)
 	reported := 0
-	srv := NewPageServer(newReader(t, vault, hosttest.NewTexts("vault", testsupport.PluginID)), func(string, error) {
+	srv := NewPageServer(newReader(t, testsupport.NewSpaces(newTinySpace(t, "vault"))), func(string, error) {
 		reported++
 	})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/pages/0?path=tiny.pdf&wide=100", nil)

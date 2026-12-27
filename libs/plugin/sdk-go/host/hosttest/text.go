@@ -44,7 +44,6 @@ type textWorld struct {
 	versions []domain.TextVersion
 	files    map[string][]byte
 	stores   map[string]*Store
-	changes  []string
 	clock    time.Time
 }
 
@@ -129,15 +128,6 @@ func (w *textWorld) getStore(pluginID string) *Store {
 	return store
 }
 
-// TakeChanges returns every file whose versions changed since the last call, in order.
-func (t *Texts) TakeChanges() []string {
-	t.world.mu.Lock()
-	defer t.world.mu.Unlock()
-	out := t.world.changes
-	t.world.changes = nil
-	return out
-}
-
 func (w *textWorld) isValidPut(params host.TextPut, version domain.TextVersion) bool {
 	if params.Path == "" || params.Key == "" || params.Kind == "" || params.File == "" {
 		return false
@@ -172,7 +162,6 @@ func (t *Texts) PutVersion(ctx context.Context, params host.TextPut) (domain.Tex
 		version.CreateTime = w.clock
 		w.versions = append(w.versions, version)
 	}
-	w.changes = append(w.changes, params.Path)
 	return version, nil
 }
 
@@ -183,7 +172,6 @@ func (t *Texts) RemoveVersion(_ context.Context, path, key string) error {
 	defer w.mu.Unlock()
 	id := notesdomain.NewTextVersionID(t.pluginID, key)
 	w.versions = slices.DeleteFunc(w.versions, func(v domain.TextVersion) bool { return v.Path == path && v.GetID() == id })
-	w.changes = append(w.changes, path)
 	return nil
 }
 

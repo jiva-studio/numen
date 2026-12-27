@@ -10,7 +10,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/usecase/books"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/wire/bookwire"
@@ -27,10 +26,10 @@ func (w *failingResponseWriter) Write([]byte) (int, error) {
 
 func serveEntries(t *testing.T) (*http.ServeMux, *books.Reader) {
 	t.Helper()
-	current := hosttest.CreateOnDisk(t, "Physics", map[string]string{"Note.md": "# Note\n"})
-	other := hosttest.CreateOnDisk(t, "Chemistry", map[string]string{"pictured.epub": string(testsupport.CreateImageEpub(t))})
-	current.LinkBeside(other)
-	reader := books.NewReader(func(id domain.VaultID) host.FileReader { return current.With(id) })
+	chemistry := testsupport.NewSpace("Chemistry")
+	chemistry.Vault.SetFile("pictured.epub", testsupport.CreateImageEpub(t))
+	spaces := testsupport.NewSpaces(testsupport.NewSpace("Physics"), chemistry)
+	reader := books.NewReader(func(id domain.VaultID) host.FileReader { return spaces.Get(id).Vault })
 	t.Cleanup(reader.Close)
 	mux := http.NewServeMux()
 	mux.Handle("GET /"+entriesPattern, NewEntryServer(bookwire.NewMethods(reader), func(string, error) {}))
@@ -65,8 +64,8 @@ func TestEntriesRoute_ServesBookImageFromRequestedVault(t *testing.T) {
 	}
 	current := httptest.NewRecorder()
 	mux.ServeHTTP(current, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/entries/EPUB/cover.png?path=pictured.epub", nil))
-	if current.Code == http.StatusOK {
-		t.Error("a request naming no vault served a book the current vault does not hold")
+	if current.Code != http.StatusNotFound {
+		t.Errorf("a request naming no vault answered %d, want 404 for a book the shown vault does not have", current.Code)
 	}
 }
 
