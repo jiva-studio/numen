@@ -305,7 +305,7 @@ describe('a wheel', () => {
   })
 
   it('is taken back off a stop the owner did not accept', async () => {
-    const owner = computed<PanelPlace>({ get: () => 'here', set: () => undefined })
+    const owner = computed<PanelPlace>({ get: (): PanelPlace => 'here', set: () => undefined })
     const { window_, scrollTo } = createStrip('here', { owner })
 
     scrollTo(380)

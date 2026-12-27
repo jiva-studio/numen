@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULTS, type Curve, type Settings } from '../../lib/presets'
+import { DEFAULTS, NO_BOUNDS, type Curve, type Settings } from '../../lib/presets'
 import { BOUNDS } from '../fixtures'
 import {
   NOW,
