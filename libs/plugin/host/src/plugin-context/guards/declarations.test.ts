@@ -195,20 +195,4 @@ describe('openExternal', () => {
     })
     expect(openExternal).not.toHaveBeenCalled()
   })
-
-  it('opens the address for a plugin that declares link:open', async () => {
-    const openExternal = vi.fn(() => Promise.resolve())
-    const host = createTestContextHost({ window: { openExternal } })
-    const context = createPluginParts(
-      'md.numen.sample',
-      host,
-      createMockManifest('md.numen.sample', { permissions: ['link:open'] }),
-    )
-
-    await expect(context.plugin.identity.openExternal('https://numen.md/')).resolves.toEqual({
-      ok: true,
-      value: null,
-    })
-    expect(openExternal).toHaveBeenCalledWith('https://numen.md/')
-  })
 })

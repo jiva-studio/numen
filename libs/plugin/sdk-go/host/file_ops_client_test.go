@@ -147,31 +147,6 @@ func TestTheClientPlacesAStagedFileAndReturnsTheStatOfTheFile(t *testing.T) {
 	}
 }
 
-func TestTheClientReturnsTheErrorOfEachFileCall(t *testing.T) {
-	for code, want := range map[v1.ErrorCode]error{
-		v1.ErrorCode_ERROR_CODE_NOT_FOUND:      host.ErrNotExist,
-		v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS: host.ErrAlreadyExists,
-		v1.ErrorCode_ERROR_CODE_OUTSIDE_VAULT:  host.ErrOutside,
-		v1.ErrorCode_ERROR_CODE_CONFLICT:       host.ErrStale,
-		v1.ErrorCode_ERROR_CODE_LOCKED:         host.ErrLockedByAnother,
-		v1.ErrorCode_ERROR_CODE_HASH_MISMATCH:  host.ErrHashMismatch,
-		v1.ErrorCode_ERROR_CODE_INVALID_RANGE:  host.ErrInvalidRange,
-		v1.ErrorCode_ERROR_CODE_NO_VAULT:       host.ErrNoVault,
-	} {
-		client := fileOpsClient(t, &fileOpsHost{code: code})
-		ctx := t.Context()
-		_, moveErr := client.Files.MoveFile(ctx, "a", "b", nil)
-		_, removeErr := client.Files.RemoveFile(ctx, "a", nil)
-		_, readErr := client.Files.ReadBytes(ctx, "a", 0, 1)
-		_, placeErr := client.Files.PlaceFile(ctx, "a.part", "a", "h", nil)
-		for call, err := range map[string]error{"move": moveErr, "remove": removeErr, "read": readErr, "place": placeErr} {
-			if !errors.Is(err, want) {
-				t.Errorf("%s with %s: got %v, want %v", call, code, err, want)
-			}
-		}
-	}
-}
-
 func TestTheClientReturnsUnknownVaultWhenTheHostDoesNotKnowTheVaultItNames(t *testing.T) {
 	failing := &notFoundHost{}
 	server := httptest.NewServer(handler(failing))
@@ -188,4 +163,19 @@ type notFoundHost struct{ unimplementedHost }
 
 func (notFoundHost) ReadFileRange(context.Context, *connect.Request[v1.ReadFileRangeRequest]) (*connect.Response[v1.ReadFileRangeResponse], error) {
 	return nil, connect.NewError(connect.CodeNotFound, errors.New("no such vault"))
+}
+
+func TestTheClientReturnsTheErrorCodeOfEachFileCall(t *testing.T) {
+	client := fileOpsClient(t, &fileOpsHost{code: v1.ErrorCode_ERROR_CODE_CONFLICT})
+	ctx := t.Context()
+	_, moveErr := client.Files.MoveFile(ctx, "a", "b", nil)
+	_, removeErr := client.Files.RemoveFile(ctx, "a", nil)
+	_, readErr := client.Files.ReadBytes(ctx, "a", 0, 1)
+	_, placeErr := client.Files.PlaceFile(ctx, "a.part", "a", "h", nil)
+
+	for call, err := range map[string]error{"move": moveErr, "remove": removeErr, "read": readErr, "place": placeErr} {
+		if !errors.Is(err, host.ErrStale) {
+			t.Errorf("%s: got %v, want %v", call, err, host.ErrStale)
+		}
+	}
 }

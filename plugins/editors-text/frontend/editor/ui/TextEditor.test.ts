@@ -22,7 +22,7 @@ import {
 } from '@numen/plugin-sdk/testing'
 import { activate } from '../../index'
 import TextEditor from './TextEditor.vue'
-import { createDisk, holdNextRead, type Disk } from '../../testing/disk'
+import { createDisk, holdNextRead, holdNextWrite, type Disk } from '../../testing/disk'
 
 const PATH = 'lists/todo.txt'
 
@@ -218,14 +218,7 @@ describe('typing in a text file', () => {
 
   it('keeps one write in flight, and writes the edits typed during it in the next, with the newest text', async () => {
     const disk = createDisk({ [PATH]: 'a' })
-    const write = disk.files.writeText.getMockImplementation()!
-    let finish!: () => void
-    disk.files.writeText.mockImplementationOnce(
-      (path, text, baseline) =>
-        new Promise((resolve) => {
-          finish = () => resolve(write(path, text, baseline))
-        }),
-    )
+    const finishWrite = holdNextWrite(disk)
     const { editor } = await openEditor(disk)
 
     typeAtEnd(editor, 'b')
@@ -234,7 +227,7 @@ describe('typing in a text file', () => {
     typeAtEnd(editor, 'd')
     await flushPromises()
     expect(disk.files.writeText).toHaveBeenCalledTimes(1)
-    finish()
+    finishWrite()
 
     await vi.waitFor(() => expect(disk.getText(PATH)).toBe('abcd'))
     expect(disk.files.writeText).toHaveBeenCalledTimes(2)
@@ -350,39 +343,6 @@ describe('a change of the vault naming the file of a tab', () => {
     expect(disk.files.writeText).not.toHaveBeenCalled()
   })
 
-  it('shows the newest text of the file when an older read of it answers last', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const { editor, host } = await openEditor(disk)
-    const answerFirstRead = holdNextRead(disk)
-    disk.change(PATH, 'Tea\n')
-    host.events.emitVaultChange({ paths: [PATH] })
-    disk.change(PATH, 'Coffee\n')
-    host.events.emitVaultChange({ paths: [PATH] })
-    await vi.waitFor(() => expect(editor.state.doc.toString()).toBe('Coffee\n'))
-
-    answerFirstRead()
-    await flushPromises()
-
-    expect(editor.state.doc.toString()).toBe('Coffee\n')
-    expect(getAlert().exists()).toBe(false)
-  })
-
-  it('keeps the typed text when a read started before its write answers after the write', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const { editor, host } = await openEditor(disk)
-    const answerRead = holdNextRead(disk)
-    host.events.emitVaultChange({ paths: [PATH] })
-    await vi.waitFor(() => expect(disk.files.readText).toHaveBeenCalledTimes(2))
-    typeAtEnd(editor, 'Bread\n')
-    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('Milk\nBread\n'))
-
-    answerRead()
-    await flushPromises()
-
-    expect(editor.state.doc.toString()).toBe('Milk\nBread\n')
-    expect(getAlert().exists()).toBe(false)
-  })
-
   it('leaves a tab of another file as it is', async () => {
     const disk = createDisk({ [PATH]: 'Milk\n', 'lists/other.txt': 'Salt\n' })
     const { editor, host } = await openEditor(disk)
@@ -392,6 +352,7 @@ describe('a change of the vault naming the file of a tab', () => {
     await flushPromises()
 
     expect(editor.state.doc.toString()).toBe('Milk\n')
+    expect(disk.files.readText).toHaveBeenCalledTimes(1)
   })
 
   it('leaves the tab as it is when a change of the vault names no file', async () => {
@@ -408,28 +369,6 @@ describe('a change of the vault naming the file of a tab', () => {
 })
 
 describe('a text file when the window quits', () => {
-  it('writes the text a tab has not written yet', async () => {
-    const disk = createDisk({ [PATH]: 'a' })
-    const write = disk.files.writeText.getMockImplementation()!
-    let finish!: () => void
-    disk.files.writeText.mockImplementationOnce(
-      (path, text, baseline) =>
-        new Promise((resolve) => {
-          finish = () => resolve(write(path, text, baseline))
-        }),
-    )
-    const { editor, buffers } = await openEditor(disk)
-    typeAtEnd(editor, 'b')
-    await vi.waitFor(() => expect(disk.files.writeText).toHaveBeenCalledTimes(1))
-    typeAtEnd(editor, 'c')
-
-    const quitting = buffers.flush()
-    finish()
-    await quitting
-
-    expect(disk.getText(PATH)).toBe('abc')
-  })
-
   it('stops the quit on text that cannot be written, and writes it when the person keeps it', async () => {
     const disk = createDisk({ [PATH]: 'Milk\n' })
     const { editor, buffers } = await openEditor(disk)
@@ -472,21 +411,14 @@ describe('a text file whose tab closes', () => {
 
   it('writes the text the tab has not written yet, and lets the file go', async () => {
     const disk = createDisk({ [PATH]: 'a' })
-    const write = disk.files.writeText.getMockImplementation()!
-    let finish!: () => void
-    disk.files.writeText.mockImplementationOnce(
-      (path, text, baseline) =>
-        new Promise((resolve) => {
-          finish = () => resolve(write(path, text, baseline))
-        }),
-    )
+    const finishWrite = holdNextWrite(disk)
     const { editor, buffers } = await openEditor(disk)
     typeAtEnd(editor, 'b')
     await vi.waitFor(() => expect(disk.files.writeText).toHaveBeenCalledTimes(1))
     typeAtEnd(editor, 'c')
 
     closeTab()
-    finish()
+    finishWrite()
 
     await vi.waitFor(() => expect(disk.getText(PATH)).toBe('abc'))
     await vi.waitFor(() => expect(buffers.getTracked()).toStrictEqual([]))

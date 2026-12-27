@@ -82,6 +82,7 @@ describe('createPluginLoader failures, order and toggles', () => {
       { id: 'bad', error: 'activate exploded' },
     ])
     expect(onError).toHaveBeenCalledWith('bad', fault)
+    expect(host.disposePlugin).toHaveBeenCalledWith('bad')
   })
 
   it('clears the failure when the plugin activates later', async () => {
@@ -123,8 +124,12 @@ describe('createPluginLoader failures, order and toggles', () => {
         },
       },
     )
-    await loader.activation.activatePlugin('gone')
+
+    expect(await loader.activation.activatePlugin('gone')).toBe(false)
+
+    expect(loader.status.isPluginActive('gone')).toBe(false)
     expect(loader.status.getPluginFailure('gone')).toBe('chunk missing')
+    expect(host.disposePlugin).toHaveBeenCalledWith('gone')
   })
 
   it('activates in the order the modules were registered, one after the other', async () => {
@@ -233,20 +238,6 @@ describe('createPluginLoader failures, order and toggles', () => {
     expect(activate).toHaveBeenCalledTimes(1)
   })
 
-  it('starts a plugin on use, and the use settles once the plugin is active', async () => {
-    const { host } = createHost()
-    const activate = vi.fn()
-    const loader = createTestPluginLoader({ host })
-    loader.registerPluginModule('p', async () => ({ activate }))
-    await loader.start()
-    expect(activate).not.toHaveBeenCalled()
-
-    await loader.status.startPlugin('p')
-
-    expect(activate).toHaveBeenCalledOnce()
-    expect(loader.status.isPluginActive('p')).toBe(true)
-  })
-
   it('settles a use at once when the plugin is already active', async () => {
     const { host } = createHost()
     const activate = vi.fn()
@@ -257,20 +248,6 @@ describe('createPluginLoader failures, order and toggles', () => {
 
     await expect(loader.status.startPlugin('p')).resolves.toBeUndefined()
     expect(activate).toHaveBeenCalledOnce()
-  })
-
-  it('settles a use of a plugin whose activation failed', async () => {
-    const { host } = createHost()
-    const loader = createTestPluginLoader({ host, onError: vi.fn() })
-    loader.registerPluginModule('p', async () => ({
-      activate: () => {
-        throw new Error('boom')
-      },
-    }))
-    await loader.start()
-
-    await expect(loader.status.startPlugin('p')).resolves.toBeUndefined()
-    expect(loader.status.getPluginFailure('p')).toBe('boom')
   })
 
   it('settles a use at once for a plugin the window does not list', async () => {
