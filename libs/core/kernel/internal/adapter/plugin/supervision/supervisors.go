@@ -22,17 +22,22 @@ const rpcShutdownGrace = 2 * time.Second
 // signaled under either side of the lock and changed only under the write side.
 type Supervisors struct {
 	mu         sync.RWMutex
-	byPlugin   map[string]*lifecycle.Supervisor
+	byPlugin   map[string]registeredPlugin
 	runs       map[string]*processRun
 	starts     map[<-chan struct{}]*processStart
 	clients    *transport.Clients
 	report     func(error)
 	handleDrop func(pluginID string)
-	idleLimits map[string]time.Duration
 	stopIdle   func(pluginID string)
 
 	Exits    exitwatch.Hook
 	watchers []chan struct{}
+}
+
+// registeredPlugin is the supervisor of a plugin and the idle limit its manifest sets, zero for none.
+type registeredPlugin struct {
+	sup       *lifecycle.Supervisor
+	idleLimit time.Duration
 }
 
 // processRun is the process of a plugin that runs: its endpoint, the ports it reported for its
@@ -49,11 +54,10 @@ type processRun struct {
 // a supervisor meets, and onDrop is called with the id of a plugin whose process ended.
 func NewSupervisors(report func(error), handleDrop func(pluginID string)) *Supervisors {
 	return &Supervisors{
-		byPlugin:   make(map[string]*lifecycle.Supervisor),
+		byPlugin:   make(map[string]registeredPlugin),
 		runs:       make(map[string]*processRun),
 		starts:     make(map[<-chan struct{}]*processStart),
 		clients:    transport.NewClients(),
-		idleLimits: make(map[string]time.Duration),
 		report:     report,
 		handleDrop: handleDrop,
 	}
@@ -65,29 +69,26 @@ func (s *Supervisors) Register(p manifest.DiscoveredPlugin) *lifecycle.Superviso
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id := p.Manifest.ID
-	sup, exists := s.byPlugin[id]
+	sup, exists := getSupervisorLocked(s, id)
 	if !exists {
 		sup = lifecycle.New(s.report)
 		sup.SetOnExit(func(lifecycle.Exit) { s.Drop(id) })
-		s.byPlugin[id] = sup
 	}
 	sup.Permissions.Set(p.Manifest.Permissions)
-	s.idleLimits[id] = p.Manifest.Backend.GetIdleStopTime()
+	s.byPlugin[id] = registeredPlugin{sup: sup, idleLimit: p.Manifest.Backend.GetIdleStopTime()}
 	return sup
-}
-
-// Put sets the supervisor of the plugin to one made elsewhere.
-func (s *Supervisors) Put(pluginID string, sup *lifecycle.Supervisor) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.byPlugin[pluginID] = sup
 }
 
 func (s *Supervisors) Get(pluginID string) (*lifecycle.Supervisor, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	sup, ok := s.byPlugin[pluginID]
+	sup, ok := getSupervisorLocked(s, pluginID)
 	return sup, ok
+}
+
+func getSupervisorLocked(s *Supervisors, pluginID string) (*lifecycle.Supervisor, bool) {
+	registered, ok := s.byPlugin[pluginID]
+	return registered.sup, ok
 }
 
 // Forget removes the supervisor of the plugin.
@@ -149,7 +150,7 @@ func (s *Supervisors) FindByToken(token string) (string, bool) {
 func (s *Supervisors) IsActive(pluginID string) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	sup, ok := s.byPlugin[pluginID]
+	sup, ok := getSupervisorLocked(s, pluginID)
 	if !ok {
 		return false
 	}
@@ -162,7 +163,8 @@ func (s *Supervisors) ListRunning() []string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	ids := make([]string, 0, len(s.byPlugin))
-	for id, sup := range s.byPlugin {
+	for id, registered := range s.byPlugin {
+		sup := registered.sup
 		if sup.GetState() != lifecycle.StateDormant {
 			ids = append(ids, id)
 		}
@@ -206,7 +208,7 @@ func (s *Supervisors) Release(pluginID, token string, lease lifecycle.Lease, now
 		}
 		return
 	}
-	sup, ok := s.byPlugin[pluginID]
+	sup, ok := getSupervisorLocked(s, pluginID)
 	if !ok || token == "" || getEndpointLocked(s, pluginID).Token != token {
 		return
 	}
@@ -223,7 +225,7 @@ func (s *Supervisors) AcquireOwn(pluginID, token string, holder plugin.Holder, n
 		start.own = append(start.own, holder)
 		return true
 	}
-	sup, ok := s.byPlugin[pluginID]
+	sup, ok := getSupervisorLocked(s, pluginID)
 	if !ok || token == "" || getEndpointLocked(s, pluginID).Token != token {
 		return false
 	}

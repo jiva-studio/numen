@@ -33,10 +33,10 @@ func (s *Supervisors) RegisterStart(pluginID, token string, sup *lifecycle.Super
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.starts[start] = &processStart{pluginID: pluginID, token: token, sup: sup}
-	return func() { s.endStart(start) }
+	return func() { endStart(s, start) }
 }
 
-func (s *Supervisors) endStart(signal <-chan struct{}) {
+func endStart(s *Supervisors, signal <-chan struct{}) {
 	s.mu.Lock()
 	start, isPending := s.starts[signal]
 	delete(s.starts, signal)

@@ -27,7 +27,8 @@ func (r *RunningProcesses) ListProcesses() []plugindomain.Process {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	processes := make([]plugindomain.Process, 0, len(s.byPlugin))
-	for id, sup := range s.byPlugin {
+	for id, registered := range s.byPlugin {
+		sup := registered.sup
 		usage, isRunning := sup.GetUsage()
 		if !isRunning {
 			continue
