@@ -22,6 +22,7 @@ func (r *readOnce) Execute(_ context.Context, _ domain.Vault, paths []string) (i
 }
 
 func TestReadNoteAgainReturnsAnErrorForAnUnreadableNote(t *testing.T) {
+	t.Parallel()
 	read := indexing.NewReadNoteAgain(&readOnce{unreadable: []string{"notes/a.md"}})
 
 	if err := read.Execute(t.Context(), domain.Vault{}, "notes/a.md"); !errors.Is(err, indexing.ErrNoteUnreadable) {
@@ -30,6 +31,7 @@ func TestReadNoteAgainReturnsAnErrorForAnUnreadableNote(t *testing.T) {
 }
 
 func TestReadNoteAgainReturnsTheRefreshError(t *testing.T) {
+	t.Parallel()
 	failure := errors.New("index closed")
 	read := indexing.NewReadNoteAgain(&readOnce{err: failure})
 
@@ -39,6 +41,7 @@ func TestReadNoteAgainReturnsTheRefreshError(t *testing.T) {
 }
 
 func TestReadNoteAgainReturnsNilForAnIndexedNote(t *testing.T) {
+	t.Parallel()
 	refresh := &readOnce{}
 	read := indexing.NewReadNoteAgain(refresh)
 

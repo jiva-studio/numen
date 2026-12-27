@@ -88,6 +88,7 @@ func checkPaths(t *testing.T, w world, text string, want ...string) {
 }
 
 func TestHasLinkToFindsLinksByNamePathIdentifierAndBlock(t *testing.T) {
+	t.Parallel()
 	w := newLinkWorld(t)
 	checkPaths(t, w, `hasLinkTo("Entropy")`, "by-block.md", "by-id.md", "by-name.md", "by-path.md")
 	checkPaths(t, w, `hasLinkTo("notes/Entropy.md")`, "by-block.md", "by-id.md", "by-name.md", "by-path.md")
@@ -96,6 +97,7 @@ func TestHasLinkToFindsLinksByNamePathIdentifierAndBlock(t *testing.T) {
 }
 
 func TestATypeArgumentKeepsOnlyLinksOfThatType(t *testing.T) {
+	t.Parallel()
 	w := newLinkWorld(t)
 	checkPaths(t, w, `hasLinkTo("Entropy", "requires")`, "by-block.md")
 	checkPaths(t, w, `hasJumpTo("Entropy")`, "by-block.md")
@@ -105,6 +107,7 @@ func TestATypeArgumentKeepsOnlyLinksOfThatType(t *testing.T) {
 }
 
 func TestParentAndChildCountTheEdgeAtEitherEnd(t *testing.T) {
+	t.Parallel()
 	w := newLinkWorld(t)
 	checkPaths(t, w, `isChildOf("Physics")`, "Mechanics.md", "Thermo.md", "cycle/A.md")
 	checkPaths(t, w, `isParentOf("Mechanics")`, "Physics.md")
@@ -112,6 +115,7 @@ func TestParentAndChildCountTheEdgeAtEitherEnd(t *testing.T) {
 }
 
 func TestDescendantsAndAncestorsFollowTheHierarchyAndEndOnACycle(t *testing.T) {
+	t.Parallel()
 	w := newLinkWorld(t)
 	checkPaths(t, w, `isDescendantOf("Physics")`, "Mechanics.md", "Thermo.md", "cycle/A.md", "cycle/B.md", "notes/Entropy.md")
 	checkPaths(t, w, `isAncestorOf("Entropy")`, "Physics.md", "Thermo.md")
@@ -119,6 +123,7 @@ func TestDescendantsAndAncestorsFollowTheHierarchyAndEndOnACycle(t *testing.T) {
 }
 
 func TestAHierarchyDeeperThanTheLimitIsRefused(t *testing.T) {
+	t.Parallel()
 	w := newLinkWorld(t)
 	find := w.newLinkFind()
 	find.Limits.MaxLinkDepth = 2
@@ -133,6 +138,7 @@ func TestAHierarchyDeeperThanTheLimitIsRefused(t *testing.T) {
 }
 
 func TestAttachmentsResolveByRootAndFolderPath(t *testing.T) {
+	t.Parallel()
 	w := newLinkWorld(t)
 	checkPaths(t, w, `hasAttachment("scans/1897-letter.pdf")`, "Letters.md", "scans/index.md")
 	checkPaths(t, w, `hasAttachment("https://example.org/letter")`, "Letters.md")
@@ -140,6 +146,7 @@ func TestAttachmentsResolveByRootAndFolderPath(t *testing.T) {
 }
 
 func TestHasLinkToAFileCountsAWikilinkToIt(t *testing.T) {
+	t.Parallel()
 	w := newLinkWorld(t)
 	checkPaths(t, w, `hasLinkTo("reading/book.pdf")`, "reading/book.md")
 	checkPaths(t, w, `hasAttachment("reading/book.pdf")`)
@@ -147,6 +154,7 @@ func TestHasLinkToAFileCountsAWikilinkToIt(t *testing.T) {
 }
 
 func TestABareFileNameResolvesAsTheWikilinkDoes(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{
 		"journal/today.md":  "Found [[1897-letter.pdf]] in the attic.\n",
 		"Letters.md":        withLinks("Letters.\n", "attachment 1897-letter.pdf"),
@@ -168,12 +176,14 @@ func TestABareFileNameResolvesAsTheWikilinkDoes(t *testing.T) {
 }
 
 func TestANegatedLinkFunctionFiltersOtherDocuments(t *testing.T) {
+	t.Parallel()
 	w := newLinkWorld(t)
 	checkPaths(t, w, `!hasLinkFrom("Index") && kind == "pdf"`, "books/b.pdf", "reading/book.pdf", "scans/1897-letter.pdf")
 	checkPaths(t, w, `!hasLinkTo("Entropy") && path.startsWith("by-")`)
 }
 
 func TestAnAmbiguousOrUnknownTargetIsAProblem(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{
 		"a/Entropy.md": "One.\n",
 		"b/Entropy.md": "Two.\n",
@@ -197,6 +207,7 @@ func TestAnAmbiguousOrUnknownTargetIsAProblem(t *testing.T) {
 }
 
 func TestAMeaningAmongDescendantsFindsAFragmentThoughNearerOnesAreOutside(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{
 		"Physics.md":      withLinks("Physics.\n", "child [[Heat]]"),
 		"Heat.md":         "The heat of the sun warms the stones. " + strings.Repeat("calm water ", 10),

@@ -262,6 +262,7 @@ func (s *session) checkHeardNothing(t *testing.T) {
 }
 
 func TestPassThatOnlyRemovesChunksEmitsIndexChanged(t *testing.T) {
+	t.Parallel()
 	s := newSession(true)
 	s.steps.texts = []vaultreading.IndexResult{{Seen: 2, Unchanged: 1, Removed: 1}}
 	s.steps.vectors = append(s.steps.vectors, func(context.Context, func(vaultreading.EmbedResult)) (vaultreading.EmbedResult, error) {
@@ -296,6 +297,7 @@ func TestNotesWakeWithoutSourceEmitsAfterQuietTimer(t *testing.T) {
 }
 
 func TestFirstWalkWithoutSourceOverShortNoteEmits(t *testing.T) {
+	t.Parallel()
 	s := newSession(false)
 	// A note shorter than the shortest chunk is saved with no chunk that needs a vector.
 	s.steps.read = vaultreading.ScanResult{Notes: 1, Indexed: 1}
@@ -358,6 +360,7 @@ func failVectors(context.Context, func(vaultreading.EmbedResult)) (vaultreading.
 }
 
 func TestFailedVectorStepWithChangedChunksEmits(t *testing.T) {
+	t.Parallel()
 	s := newSession(true)
 	s.steps.isPending = true
 	s.steps.texts = []vaultreading.IndexResult{{Seen: 1, Extracted: 1}}
@@ -385,6 +388,7 @@ func TestFailedVectorStepWithNothingChangedEmitsNothing(t *testing.T) {
 }
 
 func TestVectorStepStoppedByWakeEmitsNothing(t *testing.T) {
+	t.Parallel()
 	s := newSession(true)
 	s.steps.isPending = true
 	s.steps.texts = []vaultreading.IndexResult{{Seen: 1, Extracted: 1}}
@@ -407,6 +411,7 @@ func TestVectorStepStoppedByWakeEmitsNothing(t *testing.T) {
 }
 
 func TestVectorStepCanceledByAPersonAfterWritingVectorsEmits(t *testing.T) {
+	t.Parallel()
 	s := newSession(true)
 	s.steps.isPending = true
 	started := make(chan struct{})
@@ -435,6 +440,7 @@ func TestVectorStepCanceledByAPersonAfterWritingVectorsEmits(t *testing.T) {
 }
 
 func TestCanceledSessionEmitsNothing(t *testing.T) {
+	t.Parallel()
 	for _, withSource := range []bool{false, true} {
 		s := newSession(withSource)
 		s.steps.read = vaultreading.ScanResult{Notes: 1, Indexed: 1}

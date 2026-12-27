@@ -131,6 +131,7 @@ func newTideWorld(t *testing.T) world {
 func byLength(text string) float32 { return float32(len(text)) / 100 }
 
 func TestTheSecondRowAnswersWhenTheFirstFailsAndTheResultIsInItsOrder(t *testing.T) {
+	t.Parallel()
 	w := newTideWorld(t)
 	s := newServices(t)
 	s.world.Provider.FailAlways(firstAddress, &connection.TryNextError{Reason: connection.FailureReasonUnavailable})
@@ -153,6 +154,7 @@ func TestTheSecondRowAnswersWhenTheFirstFailsAndTheResultIsInItsOrder(t *testing
 }
 
 func TestARerankWithNoRowOrWithEveryRowFailingIsAQueryError(t *testing.T) {
+	t.Parallel()
 	w := newTideWorld(t)
 	s := newServices(t)
 	s.setRows()
@@ -175,6 +177,7 @@ func TestARerankWithNoRowOrWithEveryRowFailingIsAQueryError(t *testing.T) {
 }
 
 func TestASecondRunReusesTheScoresAndAChangedChunkIsSentAlone(t *testing.T) {
+	t.Parallel()
 	w := newTideWorld(t)
 	s := newServices(t)
 	s.setRows(s.second)
@@ -212,6 +215,7 @@ func TestASecondRunReusesTheScoresAndAChangedChunkIsSentAlone(t *testing.T) {
 }
 
 func TestScoresOfUnchangedTextsAreReusedAfterTheFilesAreChunkedAgain(t *testing.T) {
+	t.Parallel()
 	w := newTideWorld(t)
 	s := newServices(t)
 	s.setRows(s.second)
@@ -237,6 +241,7 @@ func TestScoresOfUnchangedTextsAreReusedAfterTheFilesAreChunkedAgain(t *testing.
 }
 
 func TestAWrongCountOfScoresFailsTheRowAndTheNextIsAsked(t *testing.T) {
+	t.Parallel()
 	w := newTideWorld(t)
 	s := newServices(t)
 	s.world.Provider.Answer(firstAddress, func([]byte) ([]byte, error) { return writeRerankResult([]float32{1}), nil })
@@ -253,6 +258,7 @@ func TestAWrongCountOfScoresFailsTheRowAndTheNextIsAsked(t *testing.T) {
 }
 
 func TestALongChunkIsSentTruncatedAndAWholeFileAsItsTitleAndTheStartOfItsText(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("tide ", 200)
 	w := newWorld(t, map[string]string{
 		"long.md": long,
@@ -281,6 +287,7 @@ func TestALongChunkIsSentTruncatedAndAWholeFileAsItsTitleAndTheStartOfItsText(t 
 }
 
 func TestTheCountOfResultsFollowsTheLimitAndTheTopStage(t *testing.T) {
+	t.Parallel()
 	files := map[string]string{}
 	for i := range 40 {
 		files["n"+strings.Repeat("x", i)+".md"] = "the tide again"
@@ -315,6 +322,7 @@ func TestTheCountOfResultsFollowsTheLimitAndTheTopStage(t *testing.T) {
 }
 
 func TestACanceledCallReturnsTheCancellationAndStoresNothing(t *testing.T) {
+	t.Parallel()
 	w := newTideWorld(t)
 	s := newServices(t)
 	s.setRows(s.second)
@@ -344,6 +352,7 @@ func writeFile(t *testing.T, w world, name, text string) {
 }
 
 func TestTheResultsBeforeTheFirstRerankAreReportedBeforeTheServiceIsAsked(t *testing.T) {
+	t.Parallel()
 	w := newTideWorld(t)
 	s := newServices(t)
 	s.setRows(s.second)
@@ -387,6 +396,7 @@ func newShoreWorld(t *testing.T, count int) world {
 }
 
 func TestARerankSendsItsTextsInBatchesOfAtMost32(t *testing.T) {
+	t.Parallel()
 	w := newShoreWorld(t, 40)
 	s := newServices(t)
 	s.setRows(s.second)
@@ -411,6 +421,7 @@ func TestARerankSendsItsTextsInBatchesOfAtMost32(t *testing.T) {
 }
 
 func TestAWaitingInteractiveRerankGoesBeforeTheNextBatchOfABackgroundRerank(t *testing.T) {
+	t.Parallel()
 	w := newShoreWorld(t, 40)
 	s := newServices(t)
 	s.setRows(s.second)
@@ -447,6 +458,7 @@ func TestAWaitingInteractiveRerankGoesBeforeTheNextBatchOfABackgroundRerank(t *t
 }
 
 func TestAPassageThatIsNotUTF8FailsTheRerankWithoutACall(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{"a.md": "The tide comes over the sand \xff at night."})
 	w.cutBySize(t, "a.md", 400)
 	s := newServices(t)

@@ -14,6 +14,7 @@ import (
 )
 
 func TestDocumentReaderSetsAndLoadDocuments(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	boom := errors.New("boom")
 
@@ -151,6 +152,7 @@ func TestDocumentReaderSetsAndLoadDocuments(t *testing.T) {
 /* ------------------------------- meaning.go ------------------------------- */
 
 func TestMeaningSearchEmbedScanCoarseAndBest(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	boom := errors.New("boom")
 
@@ -261,6 +263,7 @@ func TestMeaningSearchEmbedScanCoarseAndBest(t *testing.T) {
 /* ------------------------------ documents.go ------------------------------ */
 
 func TestDocumentsListAndFill(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	boom := errors.New("boom")
 
@@ -326,6 +329,7 @@ func TestDocumentsListAndFill(t *testing.T) {
 /* ------------------------------ functions.go ------------------------------ */
 
 func TestFunctionCallsFindMatchAndErrors(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	boom := errors.New("boom")
 	q := searchquery.Query{
@@ -407,6 +411,7 @@ func TestFunctionCallsFindMatchAndErrors(t *testing.T) {
 /* --------------------------- words.go & links.go -------------------------- */
 
 func TestWordSearchAndLinkHelpers(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	warns := &warnings{}
 	ws := &wordSearch{
