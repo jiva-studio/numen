@@ -17,8 +17,7 @@ import { createSettingsState } from '@/features/settings-state'
 import type { SettingsApis } from '@/pages/settings'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
-import { createIdentityCore } from '@/shared/testing/identityCore'
-import { COMPUTER_IDENTITY, RECOVERY_WORDS } from '@/shared/testing/identityWire'
+import type { IdentityAnswers } from '@/shared/testing/identityWire'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createPluginFetch, waitForStream } from '@/shared/testing/pluginFetch'
 import {
@@ -36,11 +35,11 @@ import { createStoryPurchases, type PlayStoreSetup } from './playStore'
 import { createPhoneVaults, createWiredStatus } from './phoneVaults'
 import { createPluginSettings } from './pluginSettings'
 import { CHAT_HISTORY_SERVICE, createStoryChats } from './chatSettings'
+import { createStoryIdentity } from './identityCore'
 import { createStorySearch } from './searchCore'
-import { getNow, type ScannerCamera } from '@numen/ui'
+import type { ScannerCamera } from '@numen/ui'
 
 const GB = 2 ** 30
-const DAY_MS = 24 * 60 * 60 * 1000
 
 /** The plans the account server sells: three sizes, by the month and by the year. */
 export const PLANS = [
@@ -71,9 +70,10 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
 }
 
 /**
- * What a story starts the phone with; `answers` replace the answers of the plugin service, by method; `hasJoinedDevice`
+ * What a story starts the phone with; `answers` replace the answers of the plugin service, by method, and `identity`
+ * those of the identity calls of the core; `hasJoinedDevice`
  * adds a device that joined the identity yesterday. A call of a method `unansweredMethods` names
- * gets no answer, and the actions in `failingActions` do not work. `play` is what Google Play sells and what its account pays for. The computer the phone links with offers the identity of the computer.
+ * gets no answer, and the actions in `failingActions` do not work. `play` is what Google Play sells and what its account pays for.
  */
 export interface PhoneSetup {
   readonly hasIdentity?: boolean
@@ -81,6 +81,7 @@ export interface PhoneSetup {
   readonly subscription?: ReturnType<typeof createSubscription>
   readonly isConnected?: boolean
   readonly answers?: Parameters<typeof createPluginFetch>[0]
+  readonly identity?: IdentityAnswers
   readonly words?: RecoveryWordsApi
   readonly camera?: ScannerCamera
   readonly themes?: SettingsApis['themes']
@@ -89,34 +90,22 @@ export interface PhoneSetup {
   readonly health?: readonly StoryHealthItem[]
   readonly play?: PlayStoreSetup
   readonly unansweredMethods?: readonly string[]
-  readonly failingActions?: readonly ('revokeDevice' | 'writeSettings' | 'deleteChats')[]
-}
-
-async function createStoryIdentity(api: ReturnType<typeof createIdentityApi>, isBackedUp: boolean): Promise<void> {
-  await api.createIdentity(RECOVERY_WORDS)
-  if (!isBackedUp) return
-  await api.backup.confirmWords([1, 2, 3].map((position) => ({ position, word: RECOVERY_WORDS[position - 1] ?? '' })))
+  readonly failingActions?: readonly ('writeSettings' | 'deleteChats')[]
 }
 
 /** The phone of a story, with the APIs the settings screen takes and what a story can change while it runs. */
-export async function createSettingsPhone(setup: PhoneSetup = {}) {
+export function createSettingsPhone(setup: PhoneSetup = {}) {
   const { failingActions = [] } = setup
-  const identity = createIdentityCore({
-    link: { offeredAccount: COMPUTER_IDENTITY.accountFingerprint },
-    isRevokeRaced: failingActions.includes('revokeDevice'),
+  const identity = createStoryIdentity({
+    hasIdentity: setup.hasIdentity !== false,
+    isBackedUp: setup.isBackedUp !== false,
+    hasJoinedDevice: setup.hasJoinedDevice === true,
+    answers: setup.identity,
   })
   const reloads: (() => void)[] = []
   const identityApi = createIdentityApi(identity.rpc, () => {
     for (const reload of reloads) reload()
   })
-  if (setup.hasIdentity !== false) await createStoryIdentity(identityApi, setup.isBackedUp !== false)
-  if (setup.hasJoinedDevice === true) {
-    identity.addDevice({
-      name: 'Studio iMac',
-      fingerprint: '7C21 0A9F 33B8 E412 9D6C 05FA 81E7 2B90',
-      addedAt: new Date(getNow() - DAY_MS).toISOString(),
-    })
-  }
   const subscription = setup.subscription ?? createSubscription('active')
   const account = { isDeleted: false }
   const vaults = createPhoneVaults()

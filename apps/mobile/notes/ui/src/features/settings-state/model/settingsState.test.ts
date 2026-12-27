@@ -1,25 +1,27 @@
 /** What the settings know between two openings, against the identity calls and the settings of a phone kept in memory. */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { readIdentity } from '@/entities/identity'
-import { createSettingsPhone } from '@/testing/settings/phone'
+import { createWireIdentity, type IdentityAnswer } from '@/shared/testing/identityWire'
+import { createSettingsPhone, type PhoneSetup } from '@/testing/settings/phone'
 import { createSettingsState } from './settingsState'
 
-async function openPhone() {
-  const phone = await createSettingsPhone()
+async function openPhone(setup: PhoneSetup = {}) {
+  const phone = createSettingsPhone(setup)
   await flushPromises()
   return phone
 }
 
 describe('the state of the settings', () => {
   it('forgets the devices and the vaults in the cloud with the identity they belong to', async () => {
-    const { apis } = await openPhone()
+    const getIdentity = vi.fn<IdentityAnswer<'getIdentity'>>(() => ({ identity: createWireIdentity() }))
+    const { apis } = await openPhone({ identity: { getIdentity } })
     const { identity, sync, devices } = apis.state
     await sync.remote.update(() => apis.sync.listRemoteVaults())
     expect(devices.list.current.value).not.toHaveLength(0)
     expect(sync.remote.current.value).not.toHaveLength(0)
 
-    await apis.identity.delete()
+    getIdentity.mockReturnValue({})
     await readIdentity(identity, apis.identity)
 
     expect(identity.current.value).toBeNull()

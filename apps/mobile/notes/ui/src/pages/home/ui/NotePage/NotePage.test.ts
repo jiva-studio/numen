@@ -179,7 +179,7 @@ describe('the head of a note', () => {
 
   it('names the folder while the text of the note is read', async () => {
     let endRead = (): void => undefined
-    const { home } = await openNote(PEAS, {
+    const { home } = await openNote(BEANS, {
       notes: {
         readNote: () =>
           new Promise((resolve) => {
@@ -189,12 +189,12 @@ describe('the head of a note', () => {
     })
     await new Promise((resolve) => requestAnimationFrame(resolve))
     await flushPromises()
-    expect(home.get('.note-page__head').text()).toBe('Garden')
+    expect(home.get('.note-page__head').text()).toBe('Beds')
 
     endRead()
     await flushPromises()
     expect(readDrawnText(home)).toContain('Sow them early')
-    expect(home.get('.note-page__head').text()).toBe('Garden')
+    expect(home.get('.note-page__head').text()).toBe('Beds')
   })
 
   it('names a note that starts with no heading at once', async () => {

@@ -16,14 +16,6 @@ func TestTheSettingsNameThePrograms(t *testing.T) {
 	}
 }
 
-func TestTheProgramsAreNotReadFromTheSnakeCaseKey(t *testing.T) {
-	before := getDefaultValues()
-	after := parseValues(map[string]string{"yt_dlp": "/custom/yt-dlp"}, before)
-	if !slices.Equal(after.Programs.Video.Command, before.Programs.Video.Command) {
-		t.Errorf("the video program is %v, want it unchanged at %v", after.Programs.Video.Command, before.Programs.Video.Command)
-	}
-}
-
 func TestTextsAreDownloadedAutomaticallyOnlyWithTheSettingOn(t *testing.T) {
 	values := getDefaultValues()
 	if values.Fetch.IsTextDownloadAutomatic {

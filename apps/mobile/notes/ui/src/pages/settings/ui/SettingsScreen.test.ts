@@ -1,13 +1,23 @@
 /**
- * The settings screen of the phone over a phone kept in memory: the identity made, checked and restored there, the
+ * The settings screen of the phone: the identity made, checked and restored with the answers a test gives, the
  * vault of the phone synced with a vault in the cloud, the subscription bought or switched, and a setting a plugin
  * declares written. The native half is the NumenCore plugin of Capacitor.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
+import { createLostConnection } from '@numen/core-client/testing'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
-import { COMPUTER_WORDS, RECOVERY_WORDS } from '@/shared/testing/identityWire'
+import {
+  COMPUTER_IDENTITY,
+  COMPUTER_WORDS,
+  OTHER_DEVICE,
+  RECOVERY_WORDS,
+  REMOVAL_PENDING,
+  createWireIdentity,
+  type IdentityAnswer,
+} from '@/shared/testing/identityWire'
 import { PluginRefusal, waitForStream } from '@/shared/testing/pluginFetch'
 import { PHONE_VAULT_ID, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
 import { COMPUTE_LIMIT } from '@/testing/home'
@@ -31,7 +41,7 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
 const mounted: VueWrapper[] = []
 
 async function openSettings(setup: PhoneSetup = {}, start: readonly string[] = []) {
-  const phone = await createSettingsPhone({ words: createRecoveryWordsApi(), ...setup })
+  const phone = createSettingsPhone({ words: createRecoveryWordsApi(), ...setup })
   const stack = createSettingsPages(start)
   const screen = mount(SettingsScreen, {
     props: { apis: phone.apis, stack },
@@ -67,6 +77,30 @@ async function writeCheckedWords(screen: VueWrapper, words: readonly string[]): 
     const position = Number((field.attributes('aria-label') ?? '').replace('Word ', ''))
     await field.setValue(words[position - 1] ?? '')
   }
+}
+
+const NOT_BACKED_UP = { identity: createWireIdentity({ isBackedUp: false }) }
+
+function scriptCreate() {
+  const getIdentity = vi.fn<IdentityAnswer<'getIdentity'>>(() => ({}))
+  const createIdentity = vi.fn<IdentityAnswer<'createIdentity'>>(() => {
+    getIdentity.mockReturnValue(NOT_BACKED_UP)
+    return NOT_BACKED_UP
+  })
+  const confirmRecoveryWords = vi.fn<IdentityAnswer<'confirmRecoveryWords'>>(() => {
+    getIdentity.mockReturnValue({ identity: createWireIdentity() })
+    return {}
+  })
+  return { getIdentity, createIdentity, confirmRecoveryWords }
+}
+
+function scriptRestore(before: ReturnType<IdentityAnswer<'getIdentity'>>) {
+  const getIdentity = vi.fn<IdentityAnswer<'getIdentity'>>(() => before)
+  const startRestore = vi.fn<IdentityAnswer<'startRestore'>>(() => {
+    getIdentity.mockReturnValue({ identity: createWireIdentity(COMPUTER_IDENTITY) })
+    return {}
+  })
+  return { getIdentity, startRestore }
 }
 
 beforeEach(() => {
@@ -175,14 +209,15 @@ describe('SettingsScreen making an identity', () => {
   })
 
   it('shows the new words, creates the identity once they are written down, and asks for three of them', async () => {
-    const { screen, core } = await openSettings({ hasIdentity: false }, ['account'])
+    const core = scriptCreate()
+    const { screen } = await openSettings({ identity: core }, ['account'])
     await tap(/Create identity/)
     expect(screen.get('[data-testid="recovery-words"]').text()).toContain(RECOVERY_WORDS[0])
-    expect(core.sent.created).toEqual([])
+    expect(core.createIdentity).not.toHaveBeenCalled()
 
     await tap('Written down')
 
-    expect(core.sent.created).toEqual([[...RECOVERY_WORDS]])
+    expect(core.createIdentity.mock.calls.map(([sent]) => sent.words)).toEqual([[...RECOVERY_WORDS]])
     expect(getTitle(screen)).toBe('Check the words')
     expect(screen.findAll('input')).toHaveLength(3)
   })
@@ -199,19 +234,26 @@ describe('SettingsScreen making an identity', () => {
   })
 
   it('makes the backup with the three right words and goes back to the identity', async () => {
-    const { screen } = await openSettings({ hasIdentity: false }, ['account'])
+    const core = scriptCreate()
+    const { screen } = await openSettings({ identity: core }, ['account'])
     await tap(/Create identity/)
     await tap('Written down')
 
     await writeCheckedWords(screen, RECOVERY_WORDS)
     await tap('Continue')
 
+    const answers = core.confirmRecoveryWords.mock.calls.map(([sent]) => sent.answers)
+    expect(answers).toHaveLength(1)
+    expect(answers[0]?.map(({ word }) => word)).toEqual(
+      answers[0]?.map(({ position }) => RECOVERY_WORDS[position - 1]),
+    )
     expect(getTitle(screen)).toBe('Account')
     expect(screen.text()).toContain('Recovery words checked')
   })
 
   it('restores the identity of the computer from its 12 words', async () => {
-    const { screen, core } = await openSettings({ hasIdentity: false }, ['account'])
+    const core = scriptRestore({})
+    const { screen } = await openSettings({ identity: core }, ['account'])
     await tap(/Restore from words/)
     await screen.get('textarea').setValue(COMPUTER_WORDS.join(' '))
     await tap('Restore')
@@ -223,12 +265,13 @@ describe('SettingsScreen making an identity', () => {
       { timeout: 5000 },
     )
 
-    expect(core.sent.restored.map((one) => one.words)).toEqual([[...COMPUTER_WORDS]])
+    expect(core.startRestore.mock.calls.map(([sent]) => sent.words)).toEqual([[...COMPUTER_WORDS]])
     expect(screen.text()).toContain('5B8E 20D4')
   })
 
   it('replaces an identity without backup by the one of the computer once the person agrees', async () => {
-    const { screen, core } = await openSettings({ isBackedUp: false }, ['account'])
+    const core = scriptRestore(NOT_BACKED_UP)
+    const { screen } = await openSettings({ identity: core }, ['account'])
     await tap(/Restore from words/)
     expect(document.body.textContent).toContain('Replace the identity of this device?')
     expect(getTitle(screen)).toBe('Account')
@@ -244,7 +287,7 @@ describe('SettingsScreen making an identity', () => {
       { timeout: 5000 },
     )
 
-    expect(core.sent.restored.map((one) => one.replaceUnsavedIdentity)).toEqual([true])
+    expect(core.startRestore.mock.calls.map(([sent]) => sent.replaceUnsavedIdentity)).toEqual([true])
     expect(screen.text()).toContain('5B8E 20D4')
   })
 
@@ -259,8 +302,8 @@ describe('SettingsScreen making an identity', () => {
 })
 
 describe('SettingsScreen with the devices of the identity', () => {
-  async function openAccount() {
-    const opened = await openSettings({}, ['account'])
+  async function openAccount(setup: PhoneSetup = {}) {
+    const opened = await openSettings(setup, ['account'])
     await vi.waitFor(async () => {
       await flushPromises()
       expect(opened.screen.findAll('[data-testid="device"]')).toHaveLength(2)
@@ -304,7 +347,15 @@ describe('SettingsScreen with the devices of the identity', () => {
   })
 
   it('removes the other device after the sheet asks, with its whole fingerprint', async () => {
-    const { screen } = await openAccount()
+    const addedAt = '2026-12-15T10:00:00Z'
+    const phone = { name: 'Pixel 8', fingerprint: '1234 5678', addedAt, isThis: true }
+    const other = { ...OTHER_DEVICE, addedAt }
+    const listDevices = vi.fn<IdentityAnswer<'listDevices'>>(() => ({ devices: [phone, other] }))
+    const revokeDevice = vi.fn<IdentityAnswer<'revokeDevice'>>(() => {
+      listDevices.mockReturnValue({ devices: [phone, { ...other, removal: REMOVAL_PENDING }] })
+      return {}
+    })
+    const { screen } = await openAccount({ identity: { listDevices, revokeDevice } })
 
     await tap(/MacBook Air/)
     expect(document.body.querySelector('[data-testid="device-fingerprint"]')?.textContent).toBe(
@@ -316,17 +367,23 @@ describe('SettingsScreen with the devices of the identity', () => {
       await flushPromises()
       expect(screen.findAll('[data-testid="device"]')[1]?.text()).toContain('Removing')
     })
+    expect(revokeDevice.mock.calls.map(([sent]) => sent.fingerprint)).toEqual([OTHER_DEVICE.fingerprint])
   })
 
   it('deletes the identity from the phone after the sheet asks and forgets its subscription', async () => {
-    const { screen, core } = await openAccount()
+    const getIdentity = vi.fn<IdentityAnswer<'getIdentity'>>(() => ({ identity: createWireIdentity() }))
+    const deleteIdentity = vi.fn<IdentityAnswer<'deleteIdentity'>>(() => {
+      getIdentity.mockReturnValue({})
+      return {}
+    })
+    const { screen } = await openAccount({ identity: { getIdentity, deleteIdentity } })
 
     await tap(/Delete identity/)
     await tap('Delete')
 
     await vi.waitFor(async () => {
       await flushPromises()
-      expect(core.calls.deleteIdentity).toBe(1)
+      expect(deleteIdentity).toHaveBeenCalledTimes(1)
       expect(screen.find('[data-testid="create-identity"]').exists()).toBe(true)
     })
     await tap('Back')
@@ -410,7 +467,10 @@ describe('SettingsScreen with the cloud data of the identity', () => {
 
 describe('SettingsScreen when an action of the identity fails', () => {
   it('reports that a device was not removed, and keeps it listed', async () => {
-    const { screen } = await openSettings({ failingActions: ['revokeDevice'] }, ['account'])
+    const { screen } = await openSettings(
+      { identity: { revokeDevice: () => ({ error: WIRE_ERROR_CODE.REVOKE_RACED }) } },
+      ['account'],
+    )
 
     await tap(/MacBook Air/)
     await tap('Remove')
@@ -423,8 +483,10 @@ describe('SettingsScreen when an action of the identity fails', () => {
   })
 
   it('reports that the identity was not deleted, and keeps it', async () => {
-    const { screen, core } = await openSettings({}, ['account'])
-    core.failNext('deleteIdentity')
+    const deleteIdentity = (): never => {
+      throw createLostConnection('the core stopped')
+    }
+    const { screen } = await openSettings({ identity: { deleteIdentity } }, ['account'])
 
     await tap(/Delete identity/)
     await tap('Delete')
@@ -437,9 +499,9 @@ describe('SettingsScreen when an action of the identity fails', () => {
   })
 
   it('reports that the identity was not created, and keeps the words on the page', async () => {
-    const { screen, core } = await openSettings({ hasIdentity: false }, ['account'])
+    const createIdentity = () => ({ error: WIRE_ERROR_CODE.KEY_STORE_FAILED })
+    const { screen } = await openSettings({ hasIdentity: false, identity: { createIdentity } }, ['account'])
     await tap(/Create identity/)
-    core.failNext('createIdentity')
 
     await tap('Written down')
 
@@ -610,7 +672,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
   })
 
   it('keeps the reason on the page while the vaults of the phone cannot be listed', async () => {
-    const { apis } = await createSettingsPhone()
+    const { apis } = createSettingsPhone()
     const screen = mount(SettingsScreen, {
       props: {
         apis: {
