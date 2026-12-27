@@ -9,7 +9,7 @@ describe('cutting a text to a room', () => {
   })
 
   it('trims the end of the cut and leaves its start as written', () => {
-    expect(cutToFit('  ab cd', 4, perLetter)).toBe('  a…')
+    expect(cutToFit('  ab cd', 6, perLetter)).toBe('  ab…')
   })
 
   it('returns the ellipsis alone where no text fits', () => {
