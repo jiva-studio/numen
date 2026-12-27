@@ -6,7 +6,7 @@ import '../../styles.css'
 import '../../ui/settings.css'
 
 const meta = {
-  title: 'NumenSync/EndSyncDialog',
+  title: 'Plugins/Numen Sync/End sync dialog',
   component: EndSyncDialog,
   decorators: [decorateWithFrame],
   render: (args) => ({

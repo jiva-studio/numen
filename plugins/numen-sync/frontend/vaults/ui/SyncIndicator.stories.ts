@@ -40,7 +40,7 @@ const frame = (indicator: string): string => `
 `
 
 const meta = {
-  title: 'NumenSync/Indicator',
+  title: 'Plugins/Numen Sync/Indicator',
   component: SyncIndicator,
   parameters: { layout: 'fullscreen' },
   args: { state },

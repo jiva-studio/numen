@@ -15,7 +15,7 @@ interface Knobs {
 const camera = () => new Promise<MediaStream>(() => undefined)
 
 const meta: Meta<Knobs> = {
-  title: 'Window/Identity/RestoreSheets',
+  title: 'Screens/Desktop/Identity/Restore from sheets',
   component: RestoreSheetsDialog,
   parameters: { layout: 'fullscreen' },
   args: { slots: [undefined, undefined], note: '', problem: '', isBusy: false },

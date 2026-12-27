@@ -15,7 +15,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Window/Identity/Link dialog',
+  title: 'Screens/Desktop/Identity/Link dialog',
   component: HostHarness,
   parameters: { layout: 'fullscreen' },
   args: { calls: createCalls(createInfo()), stallMs: 15_000, onClose: fn() },
@@ -109,6 +109,7 @@ export const NewDeviceAsked: Story = {
 
 /** Declining the new device. */
 export const Declined: Story = {
+  tags: ['behavior'],
   args: { calls: createCalls(peer()) },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body)

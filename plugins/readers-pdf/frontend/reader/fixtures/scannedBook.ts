@@ -1,12 +1,6 @@
-/**
- * A scanned book open where a search found something, with the passage it
- * found highlighted on the page. The manual takes its picture of the reader
- * from here.
- */
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, waitFor } from 'storybook/test'
+/** A scanned book open where a search found something, with the passage highlighted on the page. */
 import { ref } from 'vue'
-import Reader from './Reader.vue'
+import Reader from '../ui/Reader.vue'
 
 /**
  * The document a search navigates into, as the lines on each of its pages. It is
@@ -74,7 +68,7 @@ const BOOK_PAGES: readonly (readonly string[])[] = [
  * the number printed on the page.
  */
 const BOOK_LEAVES = 412
-const BOOK_FIRST = 372
+export const BOOK_FIRST = 372
 
 /** How a page of that document is drawn: letter paper, one line at a time. */
 const PAPER = { wide: 612, high: 792 }
@@ -110,15 +104,8 @@ const overLines = (from: number, to: number, ends: number) => ({
 /** The passage a search found in it: the sentence the count is defined by. */
 const HIGHLIGHTS = [overLines(8, 9, 420), overLines(10, 11, 360)]
 
-const meta = {
-  title: 'Reading/Book',
-  parameters: { layout: 'fullscreen' },
-} satisfies Meta
-
-export default meta
-type Story = StoryObj<typeof meta>
-
-const renderBook = (height: string) => () => ({
+/** The reader over that book, in an area of the given height. */
+export const renderBook = (height: string) => () => ({
   components: { Reader },
   setup() {
     const page = ref(BOOK_FIRST)
@@ -146,40 +133,3 @@ const renderBook = (height: string) => () => ({
     </div>
   `,
 })
-
-/** The book open at the page the search landed on. */
-export const Reading: Story = {
-  tags: ['screenshot'],
-  parameters: {
-    screenshot: [{ name: 'reader', app: 'docs' }],
-  },
-  render: renderBook('100vh'),
-  play: async ({ canvasElement }) => {
-    // Reading means the document is open at the page the search landed on,
-    // with the passage it found highlighted on it.
-    await waitFor(async () => {
-      const page = canvasElement.querySelector(`.reader__page[data-page="${BOOK_FIRST}"]`)
-      await expect(page).not.toBeNull()
-      await expect(page?.querySelectorAll('.reader__highlight').length).toBeGreaterThan(0)
-    })
-  },
-}
-
-/** The book in a tab of the window, beside the note that cites the page. */
-export const InTheWindow: Story = {
-  ...Reading,
-  tags: ['screenshot'],
-  parameters: {
-    frame: {
-      place: 'tab',
-      tab: { title: 'Boltzmann 1877', icon: 'book' },
-      otherTabs: [{ title: 'Shannon 1948', icon: 'book' }],
-      note: 'after',
-      share: 0.55,
-      notePath: 'Physics/The second law.md',
-      selected: 'Reading/Boltzmann 1877.pdf',
-    },
-    screenshot: [{ name: 'reader' }],
-  },
-  render: renderBook('100%'),
-}

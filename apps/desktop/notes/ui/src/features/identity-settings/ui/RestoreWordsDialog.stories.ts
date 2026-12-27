@@ -16,7 +16,7 @@ interface Knobs {
 const PHRASE = Array.from({ length: 12 }, (_, index) => `word${index + 1}`).join(' ')
 
 const meta: Meta<Knobs> = {
-  title: 'Window/Identity/RestoreWords',
+  title: 'Screens/Desktop/Identity/Restore from words',
   component: RestoreWordsDialog,
   parameters: { layout: 'fullscreen' },
   args: { problem: '', isBusy: false },

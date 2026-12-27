@@ -13,7 +13,7 @@ import Book from './Book.vue'
 import { PROSE, VERSES, createChapter, type Chapter } from '../fixtures/book'
 
 const meta = {
-  title: 'Reading/Book section turns',
+  title: 'Plugins/EPUB Book Reader/Book section turns',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 
@@ -200,6 +200,7 @@ const recordCopyFrames = (canvasElement: HTMLElement) => {
  * of the old page overlaps a line of the new page.
  */
 export const TwoQuickForwardTurnsAcrossSectionsDoNotOverlap: Story = {
+  tags: ['behavior'],
   decorators: [WIDE],
   render: renderTwoSections([LONG_FIRST, SHORT_SECOND]),
   play: async ({ canvasElement }) => {
@@ -228,6 +229,7 @@ export const TwoQuickForwardTurnsAcrossSectionsDoNotOverlap: Story = {
  * copy of the old page never overlaps the new page and is removed when the turn ends.
  */
 export const TwoQuickBackwardTurnsAcrossSectionsMoveCopyOut: Story = {
+  tags: ['behavior'],
   decorators: [WIDE],
   render: renderTwoSections([LONG_FIRST, LONG_SECOND], { startIn: 1 }),
   play: async ({ canvasElement }) => {
@@ -256,6 +258,7 @@ export const TwoQuickBackwardTurnsAcrossSectionsMoveCopyOut: Story = {
 
 /** The copy of the old page shows the highlights of its text on every frame of the turn. */
 export const CopyOfOldPageKeepsHighlights: Story = {
+  tags: ['behavior'],
   decorators: [WIDE],
   render: renderTwoSections([LONG_FIRST, SHORT_SECOND], { isHighlighted: true }),
   play: async ({ canvasElement }) => {
@@ -289,6 +292,7 @@ export const CopyOfOldPageKeepsHighlights: Story = {
 
 /** A link in the copy of the old page cannot receive focus during the turn. */
 export const CopyOfOldPageIsNotFocusable: Story = {
+  tags: ['behavior'],
   decorators: [WIDE],
   render: renderTwoSections([LONG_FIRST, SHORT_SECOND]),
   play: async ({ canvasElement }) => {

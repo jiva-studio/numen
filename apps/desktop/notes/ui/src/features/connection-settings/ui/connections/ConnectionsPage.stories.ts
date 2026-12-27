@@ -149,7 +149,7 @@ const render =
   })
 
 const meta: Meta<typeof ConnectionsPage> = {
-  title: 'Window/Connections page',
+  title: 'Screens/Desktop/Connections/Connections page',
   component: ConnectionsPage,
   parameters: { layout: 'fullscreen' },
   render: render(LIST, [SERVICE, SERVER, AGENT]),
@@ -246,6 +246,7 @@ export const RequiredValueIsAsked: Story = {
 
 /** Deleting asks first, over the page. */
 export const DeletionAsksFirst: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body)
     await userEvent.click(canvas.getByRole('button', { name: 'Work' }))

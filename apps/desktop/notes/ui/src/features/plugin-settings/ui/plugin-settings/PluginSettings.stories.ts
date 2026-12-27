@@ -41,7 +41,7 @@ const draw = (overrides: Partial<PluginInfo>) => {
 }
 
 const meta: Meta = {
-  title: 'Window/Settings/PluginSettings',
+  title: 'Screens/Desktop/Settings/Plugin settings',
   parameters: { layout: 'fullscreen' },
 }
 

@@ -13,7 +13,7 @@ const RECIPES: readonly VectorRecipe[] = [
 const onDelete = fn()
 
 const meta: Meta<typeof VectorRecipeList> = {
-  title: 'Window/Settings/Stored vectors',
+  title: 'Screens/Desktop/Settings/Stored vectors',
   component: VectorRecipeList,
   parameters: { layout: 'padded' },
   args: { recipes: RECIPES, deleting: '', problem: '', onDelete },
