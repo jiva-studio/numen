@@ -382,6 +382,24 @@ func TestGetEditsOverRemovals_LooksPastAnAcceptedFile(t *testing.T) {
 	}
 }
 
+func TestGetEditsOverRemovals_CommitsAnEditOverTheRemovalOfItsFile(t *testing.T) {
+	removal := &note.StoredRevision{ID: []byte{8}, Revision: &note.Revision{IsDeleted: true, FileVersion: 5}}
+	files := []transfer.File{
+		{FileID: []byte{1}, ParentRev: []byte{9}, ParentVersion: 2, Path: "Edited.md"},
+		{FileID: []byte{2}, ParentRev: []byte{9}, ParentVersion: 2, Path: "Taken.md"},
+	}
+	outcomes := []ports.CommitOutcome{{Status: transfer.ParentMismatch, Head: removal}, {Status: transfer.PathTaken, Head: removal}}
+
+	again := getEditsOverRemovals(files, outcomes)
+
+	if len(again) != 1 || again[0].index != 0 || again[0].replaced != nil {
+		t.Fatalf("repeats = %+v, want Edited.md under its own id", again)
+	}
+	if file := again[0].file; !bytes.Equal(file.FileID, []byte{1}) || !bytes.Equal(file.ParentRev, []byte{8}) || file.ParentVersion != 5 {
+		t.Errorf("file = %+v, want the removal as its parent", file)
+	}
+}
+
 func TestGetEditsOverRemovals_RepeatsNoFileWithoutARemovedHead(t *testing.T) {
 	files := []transfer.File{
 		{FileID: []byte{1}, Path: "New.md"},

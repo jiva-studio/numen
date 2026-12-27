@@ -95,7 +95,7 @@ func (r *Reporter) Settle(ctx context.Context, id hostdomain.VaultID, err error)
 		action := health.EnablePlugin(r.accountPluginID, domain.EnableAccountTitle)
 		return r.health.Report(ctx, health.Item{Key: domain.WarningKey, Severity: health.Error, Text: r.getRefusedText(ctx), Detail: "", Action: action})
 	case errors.As(err, &pending):
-		return r.raise(ctx, getKey(share.RotationPendingKey, id), share.GetRotationPendingText(pending.Folders))
+		return r.raise(ctx, getKey(share.RotationPendingKey, id), share.GetRotationPendingText(pending.Folders, health.MaxTextLength))
 	case errors.As(err, &notReady):
 		return nil
 	}

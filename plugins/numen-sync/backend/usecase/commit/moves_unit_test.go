@@ -590,3 +590,28 @@ func TestCommitRemovalsExecuteErrorsAndConflicts(t *testing.T) {
 		}
 	})
 }
+
+func TestCommitMoves_SealsAFileMovedOutOfASharedFolderForTheVaultOnly(t *testing.T) {
+	h := newMoveHarness()
+	rec := sampleRecord(5, "team/doc.md")
+
+	_, err := h.moves.Execute(t.Context(), ports.MoveInput{
+		Vault: h.vault,
+		Moves: []transfer.Move{{Record: rec, To: "Plans/doc.md"}},
+		Shares: []share.Root{{
+			ID: bytes.Repeat([]byte{0x77}, 16), Folder: "team", Epoch: 4, Keys: share.Keys{}.Add(4, [32]byte{9}),
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rev := h.revisions.calls[0].revisions[0]
+	if rev.ShareRootID != nil || rev.Epoch != 0 {
+		t.Errorf("share fields = (%x, %d), want none", rev.ShareRootID, rev.Epoch)
+	}
+	meta, err := syncformat.New().OpenVaultMeta(h.vault.Key, h.vault.ID, rec.FileID, rev.EncryptedMeta)
+	if err != nil || meta.Path != "Plans/doc.md" {
+		t.Errorf("meta = (%+v, %v), want Plans/doc.md under the key of the vault", meta, err)
+	}
+}

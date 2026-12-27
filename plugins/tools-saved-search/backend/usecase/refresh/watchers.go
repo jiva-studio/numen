@@ -16,8 +16,8 @@ type watchKey struct {
 	path  string
 }
 
-// watchers are the watches of the notes, the notes whose run is on its way and the notes without a good
-// run that a batch is to run.
+// watchers are the watches of the notes, the notes whose run is on its way and the notes a batch is to
+// run.
 type watchers struct {
 	mu        sync.Mutex
 	next      int

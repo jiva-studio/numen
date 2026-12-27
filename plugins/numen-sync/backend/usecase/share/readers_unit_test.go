@@ -655,6 +655,9 @@ func TestStopShare_AppendsCloseAndMarksAllRemoved(t *testing.T) {
 	if !root.IsClosed {
 		t.Errorf("the share is open after the close")
 	}
+	if overview, err := NewGetShare(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food"); err != nil || overview.State != domainshare.StateNotShared {
+		t.Errorf("GetShare = (%+v, %v) after the close, want %s", overview, err, domainshare.StateNotShared)
+	}
 	if key, ok := root.Keys.Get(1); !ok || key != oldKey {
 		t.Errorf("keys should be preserved on close")
 	}

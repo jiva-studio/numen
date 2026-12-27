@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 )
 
@@ -127,4 +128,13 @@ func TestTranscriptCreateTranscribesARecordingWhileTheSettingIsOn(t *testing.T) 
 	if sent := a.stand.ListListenRequests(); len(sent) != 1 {
 		t.Errorf("the server got %d recordings, want one", len(sent))
 	}
+}
+
+func TestTheToolTextsFollowTheRules(t *testing.T) {
+	a := newAgentTools(t)
+	a.setOffered(true)
+	if !a.isListed(t) {
+		t.Fatal("transcript_create is not listed")
+	}
+	toolstest.CheckTexts(t, a.registry)
 }
