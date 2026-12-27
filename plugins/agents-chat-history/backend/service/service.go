@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/chathistory"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/collection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -53,7 +54,7 @@ func (a *App) Mount(s *server.Server) error {
 	s.AddCloser(vaults.Close)
 	a.vaults = vaults
 	s.SetUpdateConfig(vaults.Configure)
-	vaults.SetIndex(context.Background(), index.New(host.NewCollectionClient(endpoint, "chats")))
+	vaults.SetIndex(context.Background(), index.New(host.NewCollectionClient(endpoint, chathistory.Collection)))
 	history := &histories{vaults: vaults, retention: deviceRetention{
 		registry: host.NewHost(endpoint).Vaults, store: store, confirmation: new(archive.DeviceConfirmation),
 	}}

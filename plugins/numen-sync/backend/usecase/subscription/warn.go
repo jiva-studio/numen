@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	domain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
@@ -52,6 +53,6 @@ func (u *Warn) Execute(ctx context.Context) error {
 	if state.Phase == domain.PhaseGrace {
 		severity = health.Warning
 	}
-	action := health.EnablePlugin(domain.AccountPluginID, domain.EnableAccountTitle)
+	action := health.EnablePlugin(accountprotocol.AccountPluginID, domain.EnableAccountTitle)
 	return u.health.Report(ctx, health.Item{Key: domain.WarningKey, Severity: severity, Text: text, Detail: "", Action: action})
 }

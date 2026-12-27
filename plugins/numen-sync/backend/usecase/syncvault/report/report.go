@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	hostdomain "github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	domain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
@@ -90,7 +91,7 @@ func (r *Reporter) Settle(ctx context.Context, id hostdomain.VaultID, err error)
 		}
 		return domain.ErrWritesRefused
 	case errors.Is(err, transfer.ErrWriteNotAllowed):
-		action := health.EnablePlugin(domain.AccountPluginID, domain.EnableAccountTitle)
+		action := health.EnablePlugin(accountprotocol.AccountPluginID, domain.EnableAccountTitle)
 		return r.health.Report(ctx, health.Item{Key: domain.WarningKey, Severity: health.Error, Text: r.getRefusedText(ctx), Detail: "", Action: action})
 	case errors.As(err, &pending):
 		return r.raise(ctx, getKey(share.RotationPendingKey, id), share.GetRotationPendingText(pending.Folders))

@@ -24,6 +24,7 @@ The SDK is a base module and a feature module in each folder that has a `go.mod`
 | `contracts/llm`, `llmtest`       | the messages, typed client and provider adapter of `llm.complete`, `llm.chat`, `llm.embed`, `llm.rerank` and others |
 | `contracts/acp`, `acptest`       | the messages and provider adapter of `acp.task`                                                                     |
 | `contracts/speech`, `speechtest` | the messages and provider adapter of `speech.dictate`                                                               |
+| `contracts/chathistory`          | the id of the plugin that keeps the chats and the name of its search collection                                     |
 | `contracts/readerplace`          | the place a reader tab shows, as JSON in the Place of an open tab                                                   |
 | `health`, `health/healthtest`    | the health items a plugin reports                                                                                   |
 | `process`, `process/processtest` | the release of the process of a plugin whose work is done                                                           |
