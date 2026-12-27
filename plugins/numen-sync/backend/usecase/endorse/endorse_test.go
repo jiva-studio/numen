@@ -35,7 +35,8 @@ func newAccount(t *testing.T) *account {
 	a := &account{server: server, clock: clock, words: words}
 	a.laptop = synctest.NewFirstComputer(t, server, clock, string(laptop), words)
 	a.laptop.Connect(t, laptop)
-	a.phone = synctest.NewSecondComputer(t, server, clock, string(phone), words)
+	a.phone = synctest.NewSecondComputer(t, server, clock, string(phone), words, a.laptop)
+	a.laptop.RotateVaultKeys(t)
 	a.phone.ConnectExisting(t, phone, a.laptop.Link(t, laptop).RemoteVaultID)
 	a.phone.WriteNote(phone, list, "milk")
 	if err := a.phone.Sync(t.Context(), phone); err != nil {
@@ -46,9 +47,6 @@ func newAccount(t *testing.T) *account {
 	}
 	if text, isThere := a.laptop.ReadNote(laptop, list); !isThere || text != "milk" {
 		t.Fatalf("the laptop reads %q (%v) before the revoke, want what the phone wrote", text, isThere)
-	}
-	if _, err := chaintest.AdoptChain(t.Context(), a.laptop); err != nil {
-		t.Fatal(err)
 	}
 	return a
 }
@@ -117,7 +115,7 @@ func TestPublish_ADeviceThatJoinsAfterTheRevokeStillReadsTheNotesTheRevokedPhone
 	a := newAccount(t)
 	a.revokePhone(t)
 	a.publish(t)
-	late := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words)
+	late := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words, a.laptop)
 	late.ConnectExisting(t, tablet, a.laptop.Link(t, laptop).RemoteVaultID)
 
 	if err := late.Sync(t.Context(), tablet); err != nil {
@@ -141,7 +139,7 @@ func TestPublish_TheLaptopKeepsWorkingOnTheListAfterThePhoneIsRevoked(t *testing
 	if err := a.laptop.Sync(t.Context(), laptop); err != nil {
 		t.Fatal(err)
 	}
-	late := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words)
+	late := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words, a.laptop)
 	late.ConnectExisting(t, tablet, a.laptop.Link(t, laptop).RemoteVaultID)
 	if err := late.Sync(t.Context(), tablet); err != nil {
 		t.Fatal(err)
@@ -156,7 +154,7 @@ func TestPublish_ARevokedDevicesUnendorsedNoteIsNotTaken(t *testing.T) {
 	a := newAccount(t)
 	a.revokePhone(t)
 	a.publishWithoutEndorsing(t)
-	late := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words)
+	late := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words, a.laptop)
 	late.ConnectExisting(t, tablet, a.laptop.Link(t, laptop).RemoteVaultID)
 	if err := late.Sync(t.Context(), tablet); err != nil {
 		t.Fatal(err)

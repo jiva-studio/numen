@@ -17,7 +17,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
@@ -46,9 +45,10 @@ func newPair(t *testing.T) *pair {
 	words := synctest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, source, words)
 	a.Connect(t, source)
-	b := synctest.NewSecondComputer(t, server, clock, target, words)
+	b := synctest.NewSecondComputer(t, server, clock, target, words, a)
+	a.RotateVaultKeys(t)
 	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
-	return &pair{server: server, a: a, b: b, vault: transfer.Vault{ID: a.GetRemoteID(t, source), Key: a.GetVaultKey(t, source)}}
+	return &pair{server: server, a: a, b: b, vault: a.GetVault(t, source)}
 }
 
 func newOwnPair(t *testing.T) *pair {
@@ -352,12 +352,7 @@ func TestPullChanges_KeepsPositionOnRevisionOfUnfetchedEpoch(t *testing.T) {
 	if rotated, err := rotatevaultkeys.NewRotateVaultKeys(p.a.RotateDeps()).Execute(t.Context()); err != nil || rotated != 1 {
 		t.Fatalf("rotated = %d, error = %v, want the vault rotated", rotated, err)
 	}
-	keys, err := vaultlink.OpenKeys(t.Context(), p.a.Account, p.a.Link(t, source))
-	if err != nil || len(keys) != 2 {
-		t.Fatalf("keys = %d, error = %v, want epochs 0 and 1", len(keys), err)
-	}
-	p.vault.Later = []transfer.EpochKey{{Epoch: keys[1].Epoch, Key: [32]byte(keys[1].Key)}}
-	p.vault.Key = [32]byte(keys[0].Key)
+	p.vault = p.a.GetVault(t, source)
 	p.push(t, "Shopping list.md", "milk", nil)
 
 	result := p.pull(t, trustAll)
@@ -372,7 +367,7 @@ func TestPullChanges_KeepsPositionOnRevisionOfUnfetchedEpoch(t *testing.T) {
 
 func TestPullChanges_KeepsPositionOnARevisionWhoseMetadataDoesNotOpenWithTheKeyOfItsEpoch(t *testing.T) {
 	p := newPair(t)
-	p.vault.Key = [32]byte(bytes.Repeat([]byte{0x5a}, 32))
+	p.vault.Later[0].Key = [32]byte(bytes.Repeat([]byte{0x5a}, 32))
 	p.push(t, "Shopping list.md", "milk", nil)
 
 	result := p.pull(t, trustAll)

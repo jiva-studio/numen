@@ -55,7 +55,7 @@ func newSyncedVaultOfANewEpoch(t *testing.T) (*synctest.Server, *synctest.Comput
 	if err := first.Sync(t.Context(), "Test"); err != nil {
 		t.Fatal(err)
 	}
-	restored := synctest.NewRestoredComputer(t, server, clock, "Copy", words)
+	restored := synctest.NewSecondComputer(t, server, clock, "Copy", words)
 	restored.ConnectExisting(t, "Copy", first.Link(t, "Test").RemoteVaultID)
 	if rotated, err := rotatevaultkeys.NewRotateVaultKeys(restored.RotateDeps()).Execute(t.Context()); err != nil || rotated != 1 {
 		t.Fatalf("rotated = %d, error = %v, want the synced vault given a key of the new epoch", rotated, err)

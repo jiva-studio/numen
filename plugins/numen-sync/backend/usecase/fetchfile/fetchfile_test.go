@@ -255,7 +255,7 @@ func TestFetchFile_PlacesAFileSealedAtALaterEpochOfTheVault(t *testing.T) {
 	if err := computer.Sync(t.Context(), synctest.ComputerVault); err != nil {
 		t.Fatal(err)
 	}
-	phone := synctest.NewPhone(t, server, clock, synctest.PhoneVault, words)
+	phone := synctest.NewPhone(t, server, clock, synctest.PhoneVault, words, computer)
 	phone.ConnectExisting(t, synctest.PhoneVault, computer.Link(t, synctest.ComputerVault).RemoteVaultID)
 	if err := phone.Sync(t.Context(), synctest.PhoneVault); err != nil {
 		t.Fatal(err)

@@ -45,7 +45,7 @@ func TestCommitRevisions_ReturnsStaleEpochForNoteSealedAtOldEpoch(t *testing.T) 
 	w := newWorld(t)
 	stale := w.removeAfterReading(t)
 	in := ports.CommitInput{
-		Vault:  transfer.Vault{ID: w.owner.GetRemoteID(t, owned), Key: w.owner.GetVaultKey(t, owned)},
+		Vault:  w.owner.GetVault(t, owned),
 		Files:  []transfer.File{{Path: "Food/Bread.md", Content: []byte("flour")}},
 		Shares: stale,
 	}
