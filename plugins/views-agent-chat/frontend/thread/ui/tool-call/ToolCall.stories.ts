@@ -48,10 +48,10 @@ export const InAThread: Story = {
     setup: () => ({ STORY_BOXES }),
     template: `
       <div :class="STORY_BOXES.toolCalls">
-        <ToolCall tool="note_search" about="entropy" />
-        <ToolCall tool="note_read" about="Entropy" />
-        <ToolCall tool="link_add" about="Entropy → Thermodynamics" />
-        <ToolCall tool="note_rewrite" about="Simple pendulum" is-working />
+        <ToolCall tool="note_search" subject="entropy" />
+        <ToolCall tool="note_read" subject="Entropy" />
+        <ToolCall tool="link_add" subject="Entropy → Thermodynamics" />
+        <ToolCall tool="note_rewrite" subject="Simple pendulum" is-working />
       </div>
     `,
   }),

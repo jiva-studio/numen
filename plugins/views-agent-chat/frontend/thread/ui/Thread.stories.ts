@@ -160,7 +160,7 @@ export const OwnTurn: Story = {
       <div :class="STORY_BOXES.shortThread">
         <Thread :turns="turns" class="h-full">
           <template #turn="{ turn }">
-            <code v-if="turn.voice === 'answered'" :class="STORY_BOXES.code">
+            <code v-if="turn.voice === 'response'" :class="STORY_BOXES.code">
               {{ turn.text }}
             </code>
             <span v-else>{{ turn.text }}</span>
