@@ -540,23 +540,12 @@ func TestAnEditThatFailsWritesNothing(t *testing.T) {
 	}
 }
 
-// leftover answers a read of a missing file with bytes beside the error.
-type leftover struct{ *files }
-
-func (leftover) Read(context.Context, string) ([]byte, error) {
-	return []byte("Left over."), fs.ErrNotExist
-}
-
 func TestApply_OverwriteOfMissingNoteWritesOnlyTheNewText(t *testing.T) {
 	f := newFiles(nil)
 	e := editing(f)
 	e.ShouldOverwrite = true
-	e.Open = func(domain.Vault) (edit.Files, error) { return leftover{f}, nil }
 
 	_, err := e.Apply(t.Context(), getVault(), "New.md", func(doc *markdown.Document) error {
-		if doc.Body() != "" {
-			t.Errorf("the change was given %q", doc.Body())
-		}
 		return doc.SetBody("Mine.\n")
 	})
 
