@@ -7,7 +7,7 @@ import { readStoryFile } from './source.mjs'
 /**
  * The Storybooks a story is drawn in, each by the folder it is started from:
  * the components' own, the shell's, the phone components', the editor window's, the phone screens', and the plugins',
- * which draws every plugin's frontend.
+ * which draws every plugin's frontend and a story of its own.
  */
 export const BOOKS = {
   ui: 'libs/ui/components',
@@ -15,17 +15,18 @@ export const BOOKS = {
   phone: 'libs/ui/mobile',
   editor: 'apps/desktop/notes/ui',
   phoneScreens: 'apps/mobile/notes/ui',
-  plugins: 'libs/plugin/sdk-ts/stories',
+  plugins: 'tools/plugin-stories',
 }
 
 /**
  * Everywhere a story can be written, and the Storybook that draws it: the
- * hand-written source of every module the repository has, and the frontend of
- * every plugin. Each folder is relative to the repository.
+ * hand-written source of every module the repository has, the frontend of
+ * every plugin and the source of the plugins' Storybook. Each folder is relative to the repository.
  */
 const ROOTS = [
   ...modules.map((one) => ({ at: one.written, book: one.book, only: /./ })),
   { at: 'plugins', book: 'plugins', only: /^[^/]+\/frontend\// },
+  { at: `${BOOKS.plugins}/src`, book: 'plugins', only: /./ },
 ]
 
 /** The story files under `at`, relative to it. */

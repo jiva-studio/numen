@@ -1,5 +1,5 @@
 /**
- * Editing, conflict handling, and flushing for open notes.
+ * Editing and flushing for open notes.
  */
 import { formatError } from '@/shared/api/errors'
 import { runInBackground } from '@numen/ui'
@@ -13,7 +13,6 @@ import {
 import type { QuitApi } from '@/entities/window'
 import type { WindowTabs } from '@/entities/tab'
 import type { MessageLog } from '@/shared/model/notices/messages'
-import { raiseConflicts } from './conflicts'
 import { createFileFlush } from './flush'
 import { createNoteFlushHandler } from './noteFlush'
 
@@ -34,7 +33,7 @@ export interface NoteEditorsDeps {
 /** What the store of the notes of the window reads and releases of the notes it opens. */
 type OpenNotes = Pick<
   ReturnType<typeof flattenOpenNotes>,
-  'has' | 'getPath' | 'stale' | 'flushPending' | 'close' | 'getOpenIds'
+  'has' | 'getPath' | 'flushPending' | 'close' | 'getOpenIds'
 >
 
 function createNoteStore(
@@ -47,7 +46,6 @@ function createNoteStore(
     getPath: (id: string) => notes.getPath(id),
     getTitle: (id: string) =>
       windowTabs.tabs.tabs.value.find((one) => one.id === id)?.title || notes.getPath(id),
-    isAsking: (id: string) => notes.stale(id) !== null,
     flushPending: (id: string) => notes.flushPending(id),
     close: (id: string) => runInBackground(notes.close(id), reportError),
     getTabAt: (path: string) => notes.getOpenIds().find((id) => notes.getPath(id) === path) ?? null,
@@ -59,7 +57,6 @@ export function createNoteEditors({ api, log, windowTabs, isReadOnly }: NoteEdit
   const noteMaking = createNoteWriter(api.noteMaking, log.getWriter('made'))
   const fileFlush = createFileFlush(api.quit)
   fileFlush.addHandler(createNoteFlushHandler(notes))
-  raiseConflicts(notes, fileFlush)
 
   const store = createNoteStore(notes, windowTabs, (error) =>
     log.getWriter('editing')(`A note did not close: ${formatError(error)}`, 'error'),

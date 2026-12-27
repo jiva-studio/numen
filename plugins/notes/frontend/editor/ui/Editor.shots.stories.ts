@@ -1,5 +1,6 @@
 /** The pictures of the editor in the window, and of the themes it is drawn with. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { BookOpen, FileText } from '@lucide/vue'
 import Editor from './Editor.vue'
 
 /** A note of the vault on entropy, as it is written. */
@@ -47,10 +48,10 @@ export const InTheWindow: Story = {
   parameters: {
     frame: {
       place: 'tab',
-      tab: { title: 'Entropy', icon: 'note' },
+      tab: { title: 'Entropy', icon: FileText },
       otherTabs: [
-        { title: "Maxwell's demon", icon: 'note' },
-        { title: 'Boltzmann 1877', icon: 'book' },
+        { title: "Maxwell's demon", icon: FileText },
+        { title: 'Boltzmann 1877', icon: BookOpen },
       ],
       selected: 'Physics/Entropy.md',
     },

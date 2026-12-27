@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { modules } from '../shared/modules.mjs'
-import { countStories, getStoryId, readStories } from './stories.mjs'
+import { BOOKS, countStories, getStoryId, readStories } from './stories.mjs'
 
 test('a story id is the title and the export name in lower case and dashes', () => {
   assert.equal(
@@ -37,7 +37,7 @@ test('every story the tree declares is found where it stands', async () => {
 /** A tree with every folder the walk reads and one story file in the components' library. */
 const plantTree = async (text) => {
   const at = await mkdtemp(join(tmpdir(), 'stories-'))
-  for (const folder of [...modules.map((one) => one.written), 'plugins']) {
+  for (const folder of [...modules.map((one) => one.written), 'plugins', `${BOOKS.plugins}/src`]) {
     await mkdir(join(at, folder), { recursive: true })
   }
   await writeFile(join(at, 'libs/ui/components/src/Shed.stories.ts'), text)

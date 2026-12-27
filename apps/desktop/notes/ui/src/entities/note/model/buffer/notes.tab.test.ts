@@ -6,7 +6,8 @@
  * rendered over the latest edit.
  */
 import { describe, expect, it } from 'vitest'
-import { isDirty, openTab, getState, transitionTab, DEFAULT_WRITE_LIMITS, type Tab } from './tab'
+import { getWriteDelay } from '@numen/ui'
+import { isDirty, openTab, getState, applyTabEvent, type Tab } from './tab'
 
 const tab = (overrides: Partial<Tab> = {}): Tab => ({
   path: 'Note.md',
@@ -14,9 +15,9 @@ const tab = (overrides: Partial<Tab> = {}): Tab => ({
   revision: 'a1',
   editorText: 'one',
   pendingWrite: null,
+  unansweredText: null,
   hasPendingWrite: false,
   isDeleted: false,
-  isStale: false,
   since: null,
   reading: 1,
   error: null,
@@ -45,7 +46,7 @@ describe('the states', () => {
 
     expect(getState(everything)).toBe('stuck')
     expect(getState(readable)).toBe('loading')
-    expect(getState({ ...readable, savedText: 'one', isStale: true })).toBe('stale')
+    expect(getState({ ...readable, savedText: 'one', isDeleted: true })).toBe('gone')
     expect(getState({ ...readable, savedText: 'one' })).toBe('saving')
     expect(getState({ ...readable, savedText: 'one', pendingWrite: null })).toBe('unsaved')
     expect(getState(tab())).toBe('clean')
@@ -54,7 +55,7 @@ describe('the states', () => {
 
 describe('a read answers with a body', () => {
   it('fills a loading tab and leaves it clean', () => {
-    const next = transitionTab(tab({ savedText: null, editorText: '' }), {
+    const next = applyTabEvent(tab({ savedText: null, editorText: '' }), {
       kind: 'read',
       generation: 1,
       answer: { kind: 'body', body: 'one', at: 'a1' },
@@ -68,7 +69,7 @@ describe('a read answers with a body', () => {
   })
 
   it('replaces the document when the body differs from what is shown', () => {
-    const next = transitionTab(tab(), {
+    const next = applyTabEvent(tab(), {
       kind: 'read',
       generation: 1,
       answer: { kind: 'body', body: 'two', at: 'a2' },
@@ -82,7 +83,7 @@ describe('a read answers with a body', () => {
   it('replaces nothing when the body is what is already shown', () => {
     // The tab's own save returning. Replacing here collapses the caret
     // in the middle of a sentence.
-    const next = transitionTab(tab(), {
+    const next = applyTabEvent(tab(), {
       kind: 'read',
       generation: 1,
       answer: { kind: 'body', body: 'one', at: 'a1' },
@@ -94,7 +95,7 @@ describe('a read answers with a body', () => {
 
   it('is discarded while something is unsaved', () => {
     const unsaved = tab({ editorText: 'mine', since: 10 })
-    const next = transitionTab(unsaved, {
+    const next = applyTabEvent(unsaved, {
       kind: 'read',
       generation: 1,
       answer: { kind: 'body', body: 'theirs', at: 'a2' },
@@ -106,7 +107,7 @@ describe('a read answers with a body', () => {
 
   it('discards response when superseded by newer read request', () => {
     const initialTab = tab({ reading: 3 })
-    const next = transitionTab(initialTab, {
+    const next = applyTabEvent(initialTab, {
       kind: 'read',
       generation: 2,
       answer: { kind: 'body', body: 'stale', at: 'a2' },
@@ -119,7 +120,7 @@ describe('a read answers with a body', () => {
 
 describe('a read answers missing', () => {
   it('empties a loading tab, and the next write creates the file', () => {
-    const next = transitionTab(tab({ savedText: null, editorText: '' }), {
+    const next = applyTabEvent(tab({ savedText: null, editorText: '' }), {
       kind: 'read',
       generation: 1,
       answer: { kind: 'missing' },
@@ -129,9 +130,15 @@ describe('a read answers missing', () => {
     expect(next.tab.editorText).toBe('')
     expect(getState(next.tab)).toBe('clean')
 
-    const editedTab = transitionTab(next.tab, { kind: 'edited', body: 'again', at: 0 })
-    expect(transitionTab(editedTab.tab, { kind: 'timerFired' }).effects).toEqual([
-      { kind: 'write', path: 'Note.md', body: 'again', baseline: null },
+    const editedTab = applyTabEvent(next.tab, { kind: 'edited', body: 'again', at: 0 })
+    expect(applyTabEvent(editedTab.tab, { kind: 'timerFired' }).effects).toEqual([
+      {
+        kind: 'write',
+        path: 'Note.md',
+        body: 'again',
+        baseline: null,
+        unansweredText: null,
+      },
     ])
   })
 
@@ -139,7 +146,7 @@ describe('a read answers missing', () => {
     // The note was removed or renamed while its tab was open. The tab keeps
     // displaying its buffer and stops writing it.
     const initialTab = tab({ reading: 2 })
-    const next = transitionTab(initialTab, {
+    const next = applyTabEvent(initialTab, {
       kind: 'read',
       generation: 2,
       answer: { kind: 'missing' },
@@ -153,7 +160,7 @@ describe('a read answers missing', () => {
   it('leaves a tab standing on a live file alone where the read was stale', () => {
     // answers about the name the tab has left, and the file it is on is there.
     const initialTab = tab({ reading: 3 })
-    const next = transitionTab(initialTab, {
+    const next = applyTabEvent(initialTab, {
       kind: 'read',
       generation: 2,
       answer: { kind: 'missing' },
@@ -166,7 +173,7 @@ describe('a read answers missing', () => {
 
 describe('a read answers an error', () => {
   it('sticks a loading tab', () => {
-    const next = transitionTab(tab({ savedText: null, editorText: '' }), {
+    const next = applyTabEvent(tab({ savedText: null, editorText: '' }), {
       kind: 'read',
       generation: 1,
       answer: { kind: 'error', error: 'notText' },
@@ -179,7 +186,7 @@ describe('a read answers an error', () => {
 
   it('leaves a loading tab alone where the read was stale', () => {
     const initialTab = tab({ savedText: null, editorText: '', reading: 2 })
-    const next = transitionTab(initialTab, {
+    const next = applyTabEvent(initialTab, {
       kind: 'read',
       generation: 1,
       answer: { kind: 'error', error: 'notText' },
@@ -192,18 +199,18 @@ describe('a read answers an error', () => {
   it('strands nothing: a tab that never read its note is not mended by typing', () => {
     // Clearing the error here would return the tab to loading, where the interval
     // does nothing, and the typed text would never be written.
-    const stuck = transitionTab(tab({ savedText: null, editorText: '' }), {
+    const stuck = applyTabEvent(tab({ savedText: null, editorText: '' }), {
       kind: 'read',
       generation: 1,
       answer: { kind: 'error', error: 'tooLarge' },
     }).tab
 
-    const editedTab = transitionTab(stuck, { kind: 'edited', body: 'anything', at: 10 })
+    const editedTab = applyTabEvent(stuck, { kind: 'edited', body: 'anything', at: 10 })
 
     expect(editedTab.tab.error).toBe('tooLarge')
     expect(getState(editedTab.tab)).toBe('stuck')
-    expect(transitionTab(editedTab.tab, { kind: 'timerFired' }).effects).toEqual([])
-    expect(transitionTab(editedTab.tab, { kind: 'close' }).effects).toEqual([
+    expect(applyTabEvent(editedTab.tab, { kind: 'timerFired' }).effects).toEqual([])
+    expect(applyTabEvent(editedTab.tab, { kind: 'close' }).effects).toEqual([
       { kind: 'reportError', error: 'tooLarge' },
       { kind: 'close' },
     ])
@@ -211,7 +218,7 @@ describe('a read answers an error', () => {
 
   it('is discarded out of a re-read', () => {
     const initialTab = tab({ reading: 2 })
-    const next = transitionTab(initialTab, {
+    const next = applyTabEvent(initialTab, {
       kind: 'read',
       generation: 2,
       answer: { kind: 'error', error: 'tooLarge' },
@@ -224,16 +231,16 @@ describe('a read answers an error', () => {
 
 describe('the person types', () => {
   it('changes what is shown, marks when it began, and arms the interval', () => {
-    const next = transitionTab(tab(), { kind: 'edited', body: 'onemore', at: 1000 })
+    const next = applyTabEvent(tab(), { kind: 'edited', body: 'onemore', at: 1000 })
 
     expect(next.tab.editorText).toBe('onemore')
     expect(next.tab.since).toBe(1000)
     expect(getState(next.tab)).toBe('unsaved')
-    expect(next.effects).toEqual([{ kind: 'startTimer', after: DEFAULT_WRITE_LIMITS.quiet }])
+    expect(next.effects).toEqual([{ kind: 'startTimer', after: getWriteDelay(0, 0) }])
   })
 
   it('keeps when the first unwritten change was made', () => {
-    const next = transitionTab(tab({ editorText: 'on', since: 1000 }), {
+    const next = applyTabEvent(tab({ editorText: 'on', since: 1000 }), {
       kind: 'edited',
       body: 'one',
       at: 1200,
@@ -243,7 +250,7 @@ describe('the person types', () => {
   })
 
   it('puts the write off while a write is in the air', () => {
-    const next = transitionTab(tab({ editorText: 'one!', pendingWrite: 'one', since: 1000 }), {
+    const next = applyTabEvent(tab({ editorText: 'one!', pendingWrite: 'one', since: 1000 }), {
       kind: 'edited',
       body: 'one!!',
       at: 1100,
@@ -251,11 +258,11 @@ describe('the person types', () => {
 
     expect(next.tab.editorText).toBe('one!!')
     expect(getState(next.tab)).toBe('saving')
-    expect(next.effects).toEqual([{ kind: 'startTimer', after: DEFAULT_WRITE_LIMITS.quiet }])
+    expect(next.effects).toEqual([{ kind: 'startTimer', after: getWriteDelay(0, 0) }])
   })
 
   it('mends an error that is about the body', () => {
-    const next = transitionTab(tab({ editorText: 'huge', error: 'tooLarge', since: 10 }), {
+    const next = applyTabEvent(tab({ editorText: 'huge', error: 'tooLarge', since: 10 }), {
       kind: 'edited',
       body: 'small',
       at: 20,
@@ -266,7 +273,7 @@ describe('the person types', () => {
   })
 
   it('leaves an error that is a condition of the file', () => {
-    const next = transitionTab(tab({ editorText: 'edit', error: 'unreadable', since: 10 }), {
+    const next = applyTabEvent(tab({ editorText: 'edit', error: 'unreadable', since: 10 }), {
       kind: 'edited',
       body: 'edited',
       at: 20,
@@ -278,7 +285,7 @@ describe('the person types', () => {
 
   it('leaves the editor showing the text a tab that has not read its note holds', () => {
     const loading = tab({ savedText: null, editorText: '' })
-    const next = transitionTab(loading, { kind: 'edited', body: 'early', at: 10 })
+    const next = applyTabEvent(loading, { kind: 'edited', body: 'early', at: 10 })
     const replaced = next.effects.find((effect) => effect.kind === 'replace')
     const shown = replaced?.kind === 'replace' ? replaced.body : 'early'
 
@@ -288,7 +295,7 @@ describe('the person types', () => {
 
 describe('the interval fires', () => {
   it('begins a write of what is on screen when something is unsaved', () => {
-    const next = transitionTab(tab({ editorText: 'two', since: 10 }), { kind: 'timerFired' })
+    const next = applyTabEvent(tab({ editorText: 'two', since: 10 }), { kind: 'timerFired' })
 
     expect(getState(next.tab)).toBe('saving')
     expect(next.tab.pendingWrite).toBe('two')
@@ -298,12 +305,13 @@ describe('the interval fires', () => {
         path: 'Note.md',
         body: 'two',
         baseline: { prose: 'one', stat: 'a1' },
+        unansweredText: null,
       },
     ])
   })
 
   it('has a write pending while one is in the air', () => {
-    const next = transitionTab(tab({ editorText: 'three', pendingWrite: 'two', since: 10 }), {
+    const next = applyTabEvent(tab({ editorText: 'three', pendingWrite: 'two', since: 10 }), {
       kind: 'timerFired',
     })
 
@@ -312,7 +320,7 @@ describe('the interval fires', () => {
   })
 
   it('writes nothing when nothing changed', () => {
-    const next = transitionTab(tab(), { kind: 'timerFired' })
+    const next = applyTabEvent(tab(), { kind: 'timerFired' })
 
     expect(next.tab).toEqual(tab())
     expect(next.effects).toEqual([])
@@ -320,7 +328,7 @@ describe('the interval fires', () => {
 
   it('writes nothing for a tab that has not read its note', () => {
     const loading = tab({ savedText: null, editorText: '' })
-    const next = transitionTab(loading, { kind: 'timerFired' })
+    const next = applyTabEvent(loading, { kind: 'timerFired' })
 
     expect(next.tab).toEqual(loading)
     expect(next.effects).toEqual([])
@@ -328,7 +336,7 @@ describe('the interval fires', () => {
 
   it('writes nothing while the tab is stuck', () => {
     const stuck = tab({ editorText: 'two', error: 'unreadable', since: 10 })
-    const next = transitionTab(stuck, { kind: 'timerFired' })
+    const next = applyTabEvent(stuck, { kind: 'timerFired' })
 
     expect(next.tab).toEqual(stuck)
     expect(next.effects).toEqual([])
@@ -338,22 +346,22 @@ describe('the interval fires', () => {
     // Typing without a pause: every keystroke puts the write off, and the bound
     // is what makes one happen.
     let currentTab = tab()
-    let after = DEFAULT_WRITE_LIMITS.quiet
-    for (let offset = 0; offset <= DEFAULT_WRITE_LIMITS.bound; offset += 100) {
-      const next = transitionTab(currentTab, { kind: 'edited', body: `${offset}`, at: offset })
+    let after = getWriteDelay(0, 0)
+    for (let offset = 0; offset <= 5000; offset += 100) {
+      const next = applyTabEvent(currentTab, { kind: 'edited', body: `${offset}`, at: offset })
       currentTab = next.tab
       after = next.effects[0]?.kind === 'startTimer' ? next.effects[0].after : after
-      expect(offset + after).toBeLessThanOrEqual(DEFAULT_WRITE_LIMITS.bound)
+      expect(offset + after).toBeLessThanOrEqual(5000)
     }
 
     expect(after).toBe(0)
-    expect(getState(transitionTab(currentTab, { kind: 'timerFired' }).tab)).toBe('saving')
+    expect(getState(applyTabEvent(currentTab, { kind: 'timerFired' }).tab)).toBe('saving')
   })
 })
 
 describe('a write answers ok', () => {
   it('takes the body it carried as written, and forgets when the change was made', () => {
-    const next = transitionTab(tab({ editorText: 'two', pendingWrite: 'two', since: 10 }), {
+    const next = applyTabEvent(tab({ editorText: 'two', pendingWrite: 'two', since: 10 }), {
       kind: 'written',
       answer: { kind: 'ok', at: 'a2' },
     })
@@ -366,7 +374,7 @@ describe('a write answers ok', () => {
   })
 
   it('leaves the tab unsaved when the person typed while it was in the air', () => {
-    const next = transitionTab(tab({ editorText: 'three', pendingWrite: 'two', since: 10 }), {
+    const next = applyTabEvent(tab({ editorText: 'three', pendingWrite: 'two', since: 10 }), {
       kind: 'written',
       answer: { kind: 'ok', at: 'a2' },
     })
@@ -377,7 +385,7 @@ describe('a write answers ok', () => {
   })
 
   it('begins the pending write', () => {
-    const next = transitionTab(
+    const next = applyTabEvent(
       tab({ editorText: 'three', pendingWrite: 'two', hasPendingWrite: true, since: 10 }),
       {
         kind: 'written',
@@ -393,6 +401,7 @@ describe('a write answers ok', () => {
         path: 'Note.md',
         body: 'three',
         baseline: { prose: 'two', stat: 'a2' },
+        unansweredText: null,
       },
     ])
   })
@@ -402,7 +411,7 @@ describe('the fingerprint the file was read at', () => {
   it('is what the next write presents, taken from the write that answered', () => {
     // Two saves with no read between. The file is what this tab's own write left
     // behind, and the file stat that write answered with is its value.
-    const first = transitionTab(transitionTab(tab(), { kind: 'edited', body: 'two', at: 0 }).tab, {
+    const first = applyTabEvent(applyTabEvent(tab(), { kind: 'edited', body: 'two', at: 0 }).tab, {
       kind: 'timerFired',
     })
     expect(first.effects).toEqual([
@@ -411,15 +420,16 @@ describe('the fingerprint the file was read at', () => {
         path: 'Note.md',
         body: 'two',
         baseline: { prose: 'one', stat: 'a1' },
+        unansweredText: null,
       },
     ])
 
-    const writtenTab = transitionTab(first.tab, {
+    const writtenTab = applyTabEvent(first.tab, {
       kind: 'written',
       answer: { kind: 'ok', at: 'a2' },
     })
-    const again = transitionTab(writtenTab.tab, { kind: 'edited', body: 'three', at: 100 })
-    const second = transitionTab(again.tab, { kind: 'timerFired' })
+    const again = applyTabEvent(writtenTab.tab, { kind: 'edited', body: 'three', at: 100 })
+    const second = applyTabEvent(again.tab, { kind: 'timerFired' })
 
     expect(second.effects).toEqual([
       {
@@ -427,12 +437,13 @@ describe('the fingerprint the file was read at', () => {
         path: 'Note.md',
         body: 'three',
         baseline: { prose: 'two', stat: 'a2' },
+        unansweredText: null,
       },
     ])
   })
 
   it('is nothing for a file that was not there, and that write compares nothing', () => {
-    const made = transitionTab(tab({ savedText: null, editorText: '' }), {
+    const made = applyTabEvent(tab({ savedText: null, editorText: '' }), {
       kind: 'read',
       generation: 1,
       answer: { kind: 'missing' },

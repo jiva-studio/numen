@@ -1,6 +1,7 @@
 /** The picture of a saved search in the window. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor, within } from 'storybook/test'
+import { Search } from '@lucide/vue'
 import type { GetResultsResponse } from '../api/types'
 import { FUSED } from '../fixtures/responses'
 import { renderTab, TAB_ARGS, type Knobs } from '../fixtures/tabStory'
@@ -75,7 +76,7 @@ export const InTheWindow: Story = {
   parameters: {
     frame: {
       place: 'tab',
-      tab: { title: 'What erasing costs', icon: 'search' },
+      tab: { title: 'What erasing costs', icon: Search },
       note: 'after',
       share: 0.58,
       notePath: 'Computation/Reversible computing.md',

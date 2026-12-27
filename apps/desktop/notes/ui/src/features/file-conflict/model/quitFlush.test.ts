@@ -655,7 +655,7 @@ describe('a page holding text the vault would not take', () => {
     return { refusing, files, mockStream, fakeCore, notes, going }
   }
 
-  it.each(['tooLarge', 'bodyUnwritable', 'unreachable'])(
+  it.each(['tooLarge', 'bodyUnwritable', 'unreachable', 'changed'])(
     'does not say it has written when the vault answers %s',
     async (code) => {
       const { fakeCore, going } = await quitWith(code)

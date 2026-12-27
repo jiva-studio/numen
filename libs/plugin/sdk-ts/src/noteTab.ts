@@ -1,5 +1,4 @@
 import type { Ref } from 'vue'
-import type { FileConflict } from './buffers'
 
 export interface WikilinkChoice {
   readonly title: string
@@ -22,7 +21,7 @@ export interface NoteTabState {
   readonly body: Readonly<Ref<string>>
   readonly isLoading: Readonly<Ref<boolean>>
   readonly errorMessage: Readonly<Ref<string>>
-  readonly fileConflict?: Readonly<Ref<FileConflict>>
+  readonly fileConflict?: Readonly<Ref<'gone' | null>>
   readonly isReadOnly?: Readonly<Ref<boolean>>
   readonly wikilinks?: {
     search(query: string): Promise<readonly WikilinkChoice[]>
@@ -30,10 +29,8 @@ export interface NoteTabState {
   }
   updateBody(text: string): void
   save(): void
-  // Keeps the text on screen over the file that changed on disk.
+  // Writes the text on screen as the file again, when the file was removed.
   keepMine?(): void
-  // Reads the file that changed on disk, dropping the text on screen.
-  takeFile?(): void
   followLink?(address: string): void
   // Tells the window whether the heading the note starts with is in view; false for a note without one.
   updateTitleInView?(isInView: boolean): void

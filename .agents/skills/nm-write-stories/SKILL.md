@@ -67,7 +67,7 @@ All Storybooks share one tree of titles. A slash separates levels only; a name i
 
 | Title | Stories of |
 | --- | --- |
-| `Components/Common/<Controls, Feedback, Overlays or Content>/<Name>` | `libs/ui/components` |
+| `Components/Common/<Controls, Feedback, Overlays or Content>/<Name>` | `libs/ui/components`; under `Controls` also the story of `tools/plugin-stories` its keyboard walk is proved against |
 | `Components/Desktop/<Workspace, Palette, Welcome page or Settings>/<Name>` | `libs/ui/workbench`; under `Settings` also the settings rows of `apps/desktop/notes/ui` |
 | `Components/Phone/<Bar, Rows, Sheets, Messages, Feedback or Pages>/<Name>` | `libs/ui/mobile` |
 | `Screens/Desktop/<Settings, Identity, Connections or Workspace>/<Name>` | `apps/desktop/notes/ui` |

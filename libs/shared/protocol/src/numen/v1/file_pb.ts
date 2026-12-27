@@ -667,7 +667,7 @@ export type WriteTextFileRequest = Message<"numen.v1.WriteTextFileRequest"> & {
   text: string;
 
   /**
-   * The file stat a read or the last write answered. Absent: nothing is compared.
+   * The file stat a read or the last write answered. Absent: every version found is kept.
    *
    * @generated from field: optional numen.v1.FileStat baseline = 3;
    */
@@ -686,7 +686,7 @@ export const WriteTextFileRequestSchema: GenMessage<WriteTextFileRequest> = /*@_
  */
 export type WriteTextFileResponse = Message<"numen.v1.WriteTextFileResponse"> & {
   /**
-   * CONFLICT, READ_ONLY, NOT_A_NOTE for a path in the service folder or one the vault ignores,
+   * CONFLICT, NOT_FOUND, READ_ONLY, NOT_A_NOTE for a path in the service folder or one the vault ignores,
    * INVALID_NAME, ALREADY_EXISTS for a file in the way of a folder of the path, OUTSIDE_VAULT.
    *
    * @generated from field: numen.v1.ErrorCode error = 1;
@@ -837,9 +837,10 @@ export const FileService: GenService<{
     output: typeof ReadTextFileResponseSchema;
   },
   /**
-   * WriteTextFile replaces a whole file of the vault with text, if the file still has the hash of the
-   * baseline. A file changed or removed since returns CONFLICT and nothing is written. No baseline
-   * writes over whatever is there, or makes the file. A note is written as it is given.
+   * WriteTextFile replaces a whole file of the vault with text. A version that has not the hash of the
+   * baseline is first put beside the file in a conflict copy, unless it has the same text. A file removed
+   * since the baseline returns NOT_FOUND and is not created. No baseline keeps every version found, or
+   * makes the file. A file that changes at every attempt returns CONFLICT. A note is written as it is given.
    *
    * @generated from rpc numen.v1.FileService.WriteTextFile
    */

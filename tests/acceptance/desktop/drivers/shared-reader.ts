@@ -11,6 +11,7 @@ import { ApplicationDriver } from './application.js'
 import { FileTreeDriver } from './file-tree.js'
 import { IdentityDriver } from './identity.js'
 import { PaletteDriver } from './palette.js'
+import { ReceivedFilesDriver } from './received-files.js'
 import { SubscriptionDriver } from './subscription.js'
 import { Scenario } from './scenario.js'
 import { SettingsDriver } from './settings.js'
@@ -170,17 +171,16 @@ export class SharedReaderDriver {
     return (await listVaults(reader.scenario.page.request)).find((one) => one.name === vault)?.path
   }
 
+  /** Expects the window of the reader to show the shared vault with the note in its file tree, and the tab of the note to show the text. */
   async expectNote(name: ReaderName, vault: string, title: string, text: string): Promise<void> {
     const reader = this.require(name)
+    const deadline = Date.now() + ARRIVAL_LIMIT_MS
     await expect
-      .poll(
-        async () => {
-          const folder = await this.findVaultFolder(reader, vault)
-          return folder === undefined ? undefined : readNote(folder, getSharedNotePath(title))
-        },
-        { timeout: ARRIVAL_LIMIT_MS },
-      )
-      .toBe(text)
+      .poll(() => this.findVaultFolder(reader, vault), { message: `the ${name} has the vault "${vault}"`, timeout: ARRIVAL_LIMIT_MS })
+      .toBeDefined()
+    await this.showVault(name, vault)
+    const received = new ReceivedFilesDriver(reader.scenario, vault)
+    await received.expectNote(getSharedNotePath(title), text, Math.max(1, deadline - Date.now()))
   }
 
   async expectNoFile(name: ReaderName, vault: string, filePath: string): Promise<void> {
@@ -197,13 +197,15 @@ export class SharedReaderDriver {
   }
 
   /**
-   * Leaves the shared folder from the row menu of the page "Shared folders" and remembers where its folder was. The page
-   * reads the shares when it is shown, so it is shown again from another tab: a share accepted while it was open appears.
+   * Opens the own vault of the reader, because the application does not remove the vault its window shows, leaves the
+   * shared folder from the row menu of the page "Shared folders" and remembers where its folder was. The page reads the
+   * shares when it is shown, so it is shown again from another tab: a share accepted while it was open appears.
    */
   async leaveShare(name: ReaderName, vault: string): Promise<void> {
     const reader = this.require(name)
     const folder = await this.findVaultFolder(reader, vault)
     if (folder !== undefined) this.left.set(`${name}/${vault}`, folder)
+    await this.showVault(name, HOME_VAULT)
     const panel = await this.reopenShares(reader)
     const actions = panel.getByRole('button', { name: `Actions for ${vault}`, exact: true })
     await actions.click()

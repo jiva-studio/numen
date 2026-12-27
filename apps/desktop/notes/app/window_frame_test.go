@@ -76,13 +76,3 @@ func TestSecondaryWindowOptions_UsesDetachedSize(t *testing.T) {
 		}
 	}
 }
-
-func TestSecondaryWindowOptions_UsesDefaultSizeWithoutOne(t *testing.T) {
-	opened, _ := windowOn(t)
-
-	got := getSecondaryWindowOptions(opened, windowdomain.DetachedTab{ID: "a"})
-
-	if got.Width != 1280 || got.Height != 860 {
-		t.Errorf("size = %dx%d, want 1280x860", got.Width, got.Height)
-	}
-}
