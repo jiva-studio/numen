@@ -694,7 +694,7 @@ func TestVaultList_ReadStatusChangeListsNoVaultsWithoutIdentity(t *testing.T) {
 
 	change, err := rig.vaults.ReadStatusChange(t.Context())
 
-	if err != nil || change.Status.HasIdentity || change.Phase != api.SyncPhaseNone || change.Vaults != nil {
+	if err != nil || change.Status.HasIdentity || change.Phase != api.SyncPhaseNone || len(change.Vaults) != 0 {
 		t.Errorf("ReadStatusChange without identity = (%+v, %v), want no identity, no vaults and no error", change, err)
 	}
 }

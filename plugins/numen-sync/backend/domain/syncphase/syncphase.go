@@ -23,11 +23,16 @@ const (
 	Synced Phase = "synced"
 )
 
-// Device is what holds the sync of every vault of a device.
+// Device is the state of the sync of a device. IsChosen is whether the person chose Numen Sync on it; the server is not
+// asked while it is false. StopReason is the text of the error that stops the sync, empty while none does.
+// SubscriptionChanges and CatalogChanges are zero when HasIdentity is false.
 type Device struct {
-	IsChosen    bool
-	IsStopped   bool
-	IsReachable bool
+	HasIdentity         bool
+	IsChosen            bool
+	IsReachable         bool
+	StopReason          string
+	SubscriptionChanges uint64
+	CatalogChanges      uint64
 }
 
 // Vault is what a synced vault is in, several at once.
@@ -45,7 +50,7 @@ func GetPhase(device Device, vaults ...Vault) Phase {
 	switch {
 	case !device.IsChosen && len(vaults) == 0:
 		return None
-	case device.IsStopped:
+	case device.StopReason != "":
 		return NotSyncing
 	case !device.IsReachable:
 		return Waiting

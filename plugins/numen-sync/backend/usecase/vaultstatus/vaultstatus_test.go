@@ -101,12 +101,12 @@ func TestGetStatus_TellsTheErrorThatStopsTheSyncOnlyOnceItIsChosen(t *testing.T)
 	choice := &fakeChoice{isChosen: false}
 	use := NewGetStatus(Deps{Identity: &fakeIdentity{}, Choice: choice, Contact: nil, Errors: fakeErrors{text: "This device was revoked"}})
 
-	if got, err := use.Execute(t.Context()); err != nil || got.Error != "" {
+	if got, err := use.Execute(t.Context()); err != nil || got.StopReason != "" {
 		t.Errorf("not chosen = (%+v, %v), want no error text", got, err)
 	}
 
 	choice.isChosen = true
-	if got, err := use.Execute(t.Context()); err != nil || got.Error != "This device was revoked" {
+	if got, err := use.Execute(t.Context()); err != nil || got.StopReason != "This device was revoked" {
 		t.Errorf("chosen = (%+v, %v), want the error text", got, err)
 	}
 }

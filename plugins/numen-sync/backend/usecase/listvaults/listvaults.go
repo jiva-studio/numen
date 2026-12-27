@@ -39,12 +39,10 @@ type PausedRemovals struct {
 	Direction transfer.Direction
 }
 
-// Vault is a vault of the installation with its state. LastSyncedAt is zero when it never synced. Problem is why the
-// state of the vault could not be read; empty when it was read.
+// Vault is a vault of the installation, Local, with its state. LastSyncedAt is zero when it never synced. Problem is why
+// the state of the vault could not be read; empty when it was read.
 type Vault struct {
-	ID       domain.VaultID
-	Name     string
-	Path     string
+	Local    domain.Vault
 	State    State
 	Phase    syncphase.Phase
 	RemoteID string
@@ -65,15 +63,22 @@ func (v *Vault) getFacts() syncphase.Vault {
 	}
 }
 
-// DeviceVaults is the vaults of this device. Phase is the one phase of its connected vaults and of those whose state could
-// not be read.
+// DeviceVaults is the state of the sync of this device and its vaults. Phase is the one phase of its connected vaults and
+// of those whose state could not be read.
 type DeviceVaults struct {
+	Device syncphase.Device
 	Phase  syncphase.Phase
 	Vaults []Vault
 }
 
+// Status reads the state of the sync of this device.
+type Status interface {
+	Execute(ctx context.Context) (syncphase.Device, error)
+}
+
 // Deps are what the list reads. Pending, Downloads, Uploads and Transfers may be nil.
 type Deps struct {
+	Status    Status
 	Host      ports.Host
 	Links     ports.Links
 	Records   ports.Records
@@ -91,10 +96,18 @@ type ListVaults struct{ deps Deps }
 // NewListVaults returns the use case over the dependencies.
 func NewListVaults(deps Deps) *ListVaults { return &ListVaults{deps: deps} }
 
-// Execute returns the vaults ordered by name, then by id. Of vaults linked to one synced vault only the first is
-// connected and the others are copies. A vault whose key this identity cannot open is not connected. A vault whose
-// state cannot be read is listed with the problem, and the others as they are. The state of the device is part of each phase.
-func (u *ListVaults) Execute(ctx context.Context, device syncphase.Device) (DeviceVaults, error) {
+// Execute returns the state of the device with its vaults, none on a device without identity. The vaults are ordered by
+// name, then by id. Of vaults linked to one synced vault only the first is connected and the others are copies. A vault
+// whose key this identity cannot open is not connected. A vault whose state cannot be read is listed with the problem, and
+// the others as they are. The state of the device is part of each phase.
+func (u *ListVaults) Execute(ctx context.Context) (DeviceVaults, error) {
+	device, err := u.deps.Status.Execute(ctx)
+	if err != nil {
+		return DeviceVaults{}, err
+	}
+	if !device.HasIdentity {
+		return DeviceVaults{Device: device, Phase: syncphase.None, Vaults: nil}, nil
+	}
 	vaults, err := u.deps.Host.GetVaults(ctx)
 	if err != nil {
 		return DeviceVaults{}, err
@@ -121,12 +134,12 @@ func (u *ListVaults) Execute(ctx context.Context, device syncphase.Device) (Devi
 		}
 		listed = append(listed, one)
 	}
-	return DeviceVaults{Phase: syncphase.GetPhase(device, facts...), Vaults: listed}, nil
+	return DeviceVaults{Device: device, Phase: syncphase.GetPhase(device, facts...), Vaults: listed}, nil
 }
 
 func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders map[string]bool) (Vault, error) {
 	one := Vault{
-		ID: vault.ID, Name: vault.Name, Path: vault.Path, State: StateNotConnected, Phase: syncphase.None, RemoteID: "", Paused: nil,
+		Local: vault, State: StateNotConnected, Phase: syncphase.None, RemoteID: "", Paused: nil,
 		Status:   ports.Status{LastSyncedAt: time.Time{}, ConflictCount: 0, IsKeyPending: false},
 		Progress: transfer.NewProgress(nil, nil, nil, false), Problem: "",
 	}

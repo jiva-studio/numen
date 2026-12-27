@@ -10,7 +10,7 @@ func TestGetPhase_ReturnsTheFirstPhaseTheDeviceOrAVaultIsIn(t *testing.T) {
 	t.Parallel()
 	ready := syncphase.Device{IsChosen: true, IsReachable: true}
 	away := syncphase.Device{IsChosen: true}
-	stopped := syncphase.Device{IsChosen: true, IsStopped: true}
+	stopped := syncphase.Device{IsChosen: true, StopReason: "the disk is full"}
 	everything := syncphase.Vault{IsKeyPending: true, IsPaused: true, NeedsAttention: true, IsSyncing: true}
 	quiet := syncphase.Vault{}
 	cases := []struct {

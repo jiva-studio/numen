@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/syncphase"
 	domaintransfer "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
@@ -109,13 +110,9 @@ func (v *VaultList) SetList(list *listvaults.ListVaults) { v.list = list }
 // SetResolver gives the methods the answer to the pause before many removals.
 func (v *VaultList) SetResolver(resolve *deletions.ResolveDeletions) { v.resolve = resolve }
 
-// ListVaults lists every vault of the installation with its state.
+// ListVaults lists every vault of the installation with its state, none on a device without identity.
 func (v *VaultList) ListVaults(ctx context.Context, _ api.ListVaultsRequest) (api.ListVaultsResponse, error) {
-	status, err := v.status.Execute(ctx)
-	if err != nil {
-		return api.ListVaultsResponse{Vaults: nil}, err
-	}
-	listed, err := v.list.Execute(ctx, status.GetDevice())
+	listed, err := v.list.Execute(ctx)
 	return api.ListVaultsResponse{Vaults: getAPIVaults(listed.Vaults)}, err
 }
 
@@ -137,7 +134,7 @@ func getAPIVault(one listvaults.Vault) api.Vault {
 		paused = &api.PausedDeletions{ID: one.Paused.ID, Count: one.Paused.Count, Tracked: one.Paused.Tracked, Direction: api.Direction(one.Paused.Direction)}
 	}
 	return api.Vault{
-		ID: string(one.ID), Name: one.Name, Path: one.Path, State: api.State(one.State), Phase: api.SyncPhase(one.Phase), LastSyncedAt: lastSynced,
+		ID: string(one.Local.ID), Name: one.Local.Name, Path: one.Local.Path, State: api.State(one.State), Phase: api.SyncPhase(one.Phase), LastSyncedAt: lastSynced,
 		ConflictCount: one.Status.ConflictCount, PausedDeletions: paused, RemoteID: one.RemoteID, SyncedBytes: one.Progress.SyncedBytes, TotalBytes: one.Progress.TotalBytes,
 		PendingFiles: one.Progress.PendingFiles, OnDemandFiles: one.Progress.OnDemandFiles, OnDemandBytes: one.Progress.OnDemandBytes, Problem: one.Problem,
 	}
@@ -221,9 +218,9 @@ func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.
 	return getAPIStatus(status), err
 }
 
-func getAPIStatus(status vaultstatus.Status) api.GetStatusResponse {
+func getAPIStatus(status syncphase.Device) api.GetStatusResponse {
 	return api.GetStatusResponse{
-		HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, StopReason: status.Error,
+		HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, StopReason: status.StopReason,
 		SubscriptionChanges: status.SubscriptionChanges, CatalogChanges: status.CatalogChanges,
 	}
 }

@@ -42,23 +42,6 @@ type Deps struct {
 	Subscription SubscriptionChanges
 }
 
-// Status is the state of the sync of this device. IsChosen is whether the person chose Numen Sync on this device; the
-// server is not asked while it is false. Error is the text of what stops the sync of a device that chose it, empty while
-// nothing does. SubscriptionChanges and CatalogChanges are zero when HasIdentity is false.
-type Status struct {
-	HasIdentity         bool
-	IsChosen            bool
-	IsReachable         bool
-	Error               string
-	SubscriptionChanges uint64
-	CatalogChanges      uint64
-}
-
-// GetDevice returns what the phase of each vault of this device depends on.
-func (s *Status) GetDevice() syncphase.Device {
-	return syncphase.Device{IsChosen: s.IsChosen, IsStopped: s.Error != "", IsReachable: s.IsReachable}
-}
-
 // GetStatus reports the sync of this device from the identity, the choice and the last call to the server.
 type GetStatus struct{ deps Deps }
 
@@ -68,25 +51,25 @@ func NewGetStatus(deps Deps) *GetStatus { return &GetStatus{deps: deps} }
 // Execute returns the status without calling the sync server. A device with no identity has no reachable server.
 // A device that did not choose Numen Sync calls no server, so none is reachable. The server is reachable unless the last
 // call to it failed with session.ErrUnreachable.
-func (u *GetStatus) Execute(ctx context.Context) (Status, error) {
+func (u *GetStatus) Execute(ctx context.Context) (syncphase.Device, error) {
 	_, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if errors.Is(err, session.ErrNoIdentity) {
-		return Status{HasIdentity: false, IsChosen: false, IsReachable: false, Error: "", SubscriptionChanges: 0, CatalogChanges: 0}, nil
+		return syncphase.Device{HasIdentity: false, IsChosen: false, IsReachable: false, StopReason: "", SubscriptionChanges: 0, CatalogChanges: 0}, nil
 	}
 	if err != nil {
-		return Status{}, err
+		return syncphase.Device{}, err
 	}
 	isChosen, err := u.isChosen(ctx)
 	if err != nil {
-		return Status{}, err
+		return syncphase.Device{}, err
 	}
 	reachable := isChosen && (u.deps.Contact == nil || !errors.Is(u.deps.Contact.GetFailure(), session.ErrUnreachable))
 	text := ""
 	if isChosen && u.deps.Errors != nil {
 		text = u.deps.Errors.GetError()
 	}
-	status := Status{
-		HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, Error: text,
+	status := syncphase.Device{
+		HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, StopReason: text,
 		SubscriptionChanges: 0, CatalogChanges: 0,
 	}
 	if u.deps.Subscription != nil {

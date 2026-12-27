@@ -18,11 +18,15 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
 
-func getOnlineDevice() syncphase.Device {
-	return syncphase.Device{IsChosen: true, IsReachable: true}
+type fakeStatus struct {
+	device syncphase.Device
+	err    error
 }
 
+func (s *fakeStatus) Execute(context.Context) (syncphase.Device, error) { return s.device, s.err }
+
 type rig struct {
+	status   *fakeStatus
 	host     *fakeHost
 	state    *fakeState
 	progress *fakeProgress
@@ -33,7 +37,8 @@ type rig struct {
 
 func newRig() *rig {
 	r := &rig{
-		host: &fakeHost{absents: map[domain.VaultID]*fakeAbsent{}},
+		status: &fakeStatus{device: syncphase.Device{HasIdentity: true, IsChosen: true, IsReachable: true}},
+		host:   &fakeHost{absents: map[domain.VaultID]*fakeAbsent{}},
 		state: &fakeState{
 			links: map[domain.VaultID]vaultlink.Link{}, linkErrs: map[domain.VaultID]error{},
 			records: map[domain.VaultID][]domaintransfer.FileRecord{}, recordErrs: map[domain.VaultID]error{},
@@ -43,7 +48,7 @@ func newRig() *rig {
 		moves:    &fakeTransfers{moved: map[domain.VaultID]int64{}, pending: map[domain.VaultID]int64{}},
 	}
 	r.deps = Deps{
-		Host: r.host, Links: r.state, Records: r.state, Statuses: r.progress, Crypto: r.crypto,
+		Status: r.status, Host: r.host, Links: r.state, Records: r.state, Statuses: r.progress, Crypto: r.crypto,
 		Pending: nil, Downloads: nil, Uploads: nil, Transfers: r.moves,
 	}
 	return r
@@ -98,7 +103,7 @@ func TestListVaults_SortsClassifiesAndPopulatesFields(t *testing.T) {
 		},
 	}
 
-	listing, err := NewListVaults(r.deps).Execute(t.Context(), getOnlineDevice())
+	listing, err := NewListVaults(r.deps).Execute(t.Context())
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -107,8 +112,8 @@ func TestListVaults_SortsClassifiesAndPopulatesFields(t *testing.T) {
 	gotOrder := make([]domain.VaultID, len(listed))
 	byID := map[domain.VaultID]Vault{}
 	for i, v := range listed {
-		gotOrder[i] = v.ID
-		byID[v.ID] = v
+		gotOrder[i] = v.Local.ID
+		byID[v.Local.ID] = v
 	}
 	if !slices.Equal(gotOrder, wantOrder) {
 		t.Fatalf("order = %v, want %v", gotOrder, wantOrder)
@@ -140,7 +145,7 @@ func TestListVaults_SortsClassifiesAndPopulatesFields(t *testing.T) {
 	}
 
 	vPlain := byID["v-plain"]
-	if vPlain.State != StateNotConnected || vPlain.Name != "Local" || vPlain.Path != "/local" {
+	if vPlain.State != StateNotConnected || vPlain.Local.Name != "Local" || vPlain.Local.Path != "/local" {
 		t.Errorf("v-plain = %+v, want notConnected Local /local", vPlain)
 	}
 }
@@ -153,8 +158,17 @@ func TestListVaults_ErrorPaths(t *testing.T) {
 		t.Parallel()
 		r := newRig()
 		r.host.err = boom
-		if _, err := NewListVaults(r.deps).Execute(t.Context(), getOnlineDevice()); !errors.Is(err, boom) {
+		if _, err := NewListVaults(r.deps).Execute(t.Context()); !errors.Is(err, boom) {
 			t.Errorf("GetVaults err = %v, want boom", err)
+		}
+	})
+
+	t.Run("status", func(t *testing.T) {
+		t.Parallel()
+		r := newRig()
+		r.status.err = boom
+		if _, err := NewListVaults(r.deps).Execute(t.Context()); !errors.Is(err, boom) {
+			t.Errorf("status err = %v, want boom", err)
 		}
 	})
 }
@@ -178,12 +192,12 @@ func TestListVaults_ListsAVaultWhoseStateCannotBeReadWithTheProblemAndTheOtherVa
 			r.progress.statuses["v2"] = ports.Status{ConflictCount: 2}
 			breakFirst(r)
 
-			listing, err := NewListVaults(r.deps).Execute(t.Context(), getOnlineDevice())
+			listing, err := NewListVaults(r.deps).Execute(t.Context())
 			if err != nil {
 				t.Fatalf("Execute: %v, want the vaults listed", err)
 			}
 			vaults := listing.Vaults
-			if len(vaults) != 2 || vaults[0].ID != "v1" || vaults[0].Problem != "boom" {
+			if len(vaults) != 2 || vaults[0].Local.ID != "v1" || vaults[0].Problem != "boom" {
 				t.Fatalf("vaults = %+v, want v1 listed with the problem %q", vaults, "boom")
 			}
 			if vaults[1].Problem != "" || vaults[1].State != StateConnected || vaults[1].Status.ConflictCount != 2 {
@@ -196,7 +210,7 @@ func TestListVaults_ListsAVaultWhoseStateCannotBeReadWithTheProblemAndTheOtherVa
 func getPhases(listing DeviceVaults) map[domain.VaultID]syncphase.Phase {
 	phases := map[domain.VaultID]syncphase.Phase{}
 	for _, one := range listing.Vaults {
-		phases[one.ID] = one.Phase
+		phases[one.Local.ID] = one.Phase
 	}
 	return phases
 }
@@ -212,7 +226,7 @@ func TestListVaults_ReturnsOnePhaseForEachVaultAndOneForAll(t *testing.T) {
 	r.progress.statuses["recipes"] = ports.Status{ConflictCount: 1}
 	list := NewListVaults(r.deps)
 
-	listing, err := list.Execute(t.Context(), getOnlineDevice())
+	listing, err := list.Execute(t.Context())
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -223,7 +237,8 @@ func TestListVaults_ReturnsOnePhaseForEachVaultAndOneForAll(t *testing.T) {
 		t.Errorf("phases = %v and %q for all, want %v and %q", got, listing.Phase, want, syncphase.UpdatingKey)
 	}
 
-	listing, err = list.Execute(t.Context(), syncphase.Device{IsChosen: true})
+	r.status.device.IsReachable = false
+	listing, err = list.Execute(t.Context())
 	if err != nil {
 		t.Fatalf("Execute with the server away: %v", err)
 	}
@@ -243,7 +258,7 @@ func TestListVaults_IgnoresAReceivedVaultInThePhaseOfAll(t *testing.T) {
 	r.state.links["recipes"] = vaultlink.Link{RemoteVaultID: "0304"}
 	r.progress.statuses["shared"] = ports.Status{ConflictCount: 1}
 
-	listing, err := NewListVaults(r.deps).Execute(t.Context(), getOnlineDevice())
+	listing, err := NewListVaults(r.deps).Execute(t.Context())
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -258,7 +273,7 @@ func TestListVaults_CountsAVaultWhoseLinkCannotBeReadInThePhaseOfAll(t *testing.
 	r.host.vaults = []domain.Vault{{ID: "recipes", Name: "Recipes"}}
 	r.state.linkErrs["recipes"] = errors.New("the link cannot be read")
 
-	listing, err := NewListVaults(r.deps).Execute(t.Context(), getOnlineDevice())
+	listing, err := NewListVaults(r.deps).Execute(t.Context())
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -276,7 +291,7 @@ func TestListVaults_FailsWhenTheContextEnds(t *testing.T) {
 	cancel()
 	r.state.linkErrs["v1"] = ctx.Err()
 
-	if _, err := NewListVaults(r.deps).Execute(ctx, getOnlineDevice()); !errors.Is(err, context.Canceled) {
+	if _, err := NewListVaults(r.deps).Execute(ctx); !errors.Is(err, context.Canceled) {
 		t.Errorf("Execute = %v, want %v", err, context.Canceled)
 	}
 }
