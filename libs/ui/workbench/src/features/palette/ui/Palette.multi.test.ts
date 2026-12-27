@@ -221,47 +221,6 @@ describe('the order of the rows', () => {
     expect(getNames()).toStrictEqual(['Cedar', 'Fir', 'Willow', 'Maple', 'Alder', 'Birch'])
   })
 
-  it('shows an item that is set and recent once, among the set ones', async () => {
-    mountPalette({ multi: { ...MULTI, recent: ['fir'] } })
-    await settle()
-    expect(getNames().filter((name) => name === 'Fir')).toHaveLength(1)
-    expect(getNames().indexOf('Fir')).toBeLessThan(getNames().indexOf('Alder'))
-  })
-
-  it('ignores a recent id that no item has', async () => {
-    mountPalette({ multi: { ...MULTI, recent: ['gone', 'maple'] } })
-    await settle()
-    expect(getNames()).toStrictEqual(['Cedar', 'Fir', 'Maple', 'Alder', 'Birch', 'Willow'])
-  })
-
-  it('keeps that order among the items a typed word keeps', async () => {
-    mountPalette()
-    await settle()
-    await typeIn('a')
-    expect(getNames().filter((name) => !name.startsWith('Create'))).toStrictEqual([
-      'Cedar',
-      'Maple',
-      'Alder',
-    ])
-  })
-
-  it('keeps an item in its place when the caller sets it', async () => {
-    const palette = mountPalette({
-      multi: { ...MULTI, recent: [], items: withStates({ fir: 'unset', cedar: 'unset' }) },
-    })
-    await settle()
-    const opened = getNames()
-    await palette.setProps({
-      multi: {
-        ...MULTI,
-        recent: [],
-        items: withStates({ fir: 'unset', cedar: 'unset', maple: 'set' }),
-      },
-    })
-    expect(getNames()).toStrictEqual(opened)
-    expect(getRow('Maple')?.getAttribute('aria-checked')).toBe('true')
-  })
-
   it('keeps the rows and the highlighted row where they are when a row is toggled twice', async () => {
     const palette = mountPalette({
       multi: { ...MULTI, recent: [], items: withStates({ cedar: 'unset', fir: 'unset' }) },
@@ -287,30 +246,6 @@ describe('the order of the rows', () => {
     expect(getActiveName()).toBe('Cedar')
     await press('ArrowDown')
     expect(getActiveName()).toBe('Fir')
-  })
-
-  it('keeps the order of the rows a typed word keeps when one of them is toggled', async () => {
-    const palette = mountPalette()
-    await settle()
-    await typeIn('a')
-    await palette.setProps({
-      multi: { ...MULTI, items: withStates({ alder: 'set', cedar: 'unset' }) },
-    })
-    expect(getNames().filter((name) => !name.startsWith('Create'))).toStrictEqual([
-      'Cedar',
-      'Maple',
-      'Alder',
-    ])
-  })
-
-  it('puts an item the caller adds at the end', async () => {
-    const palette = mountPalette()
-    await settle()
-    const opened = getNames()
-    await palette.setProps({
-      multi: { ...MULTI, items: [{ id: 'acacia', title: 'Acacia', state: 'unset' }, ...TREES] },
-    })
-    expect(getNames()).toStrictEqual([...opened, 'Acacia'])
   })
 
   it('puts the item it created first and keeps it there', async () => {

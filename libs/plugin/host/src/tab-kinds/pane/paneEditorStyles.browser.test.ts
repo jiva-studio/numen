@@ -1,19 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { EditorView, highlightActiveLine } from '@codemirror/view'
 import { createApp, defineComponent, h, nextTick, onMounted, ref, type App } from 'vue'
-import {
-  createPluginHost,
-  NO_COMMANDS,
-  NO_KINDS,
-  NO_PLUGINS,
-  NO_SLOTS,
-  NO_TABS,
-  NO_VAULT,
-  NO_WINDOW,
-  NO_WORK,
-  type AnyTabKind,
-} from '@numen/plugin-host'
-import type { Manifest } from '@numen/core-client'
+import { createMockManifest } from '@numen/core-client/testing'
+import { createTestPluginHost } from '../../testing/hostDeps'
+import type { AnyTabKind } from '../tabKinds'
 
 const READING_FONT = 'Georgia, serif'
 
@@ -45,47 +35,30 @@ const createTextPane = (text: string, extensions: readonly (typeof readingTheme)
 const kinds = new Map<string, AnyTabKind>()
 const apps: App[] = []
 
-const host = createPluginHost({
-  window: { ...NO_WINDOW, target: 'desktop.notes' },
-  plugins: NO_PLUGINS,
-  commands: NO_COMMANDS,
-  slots: NO_SLOTS,
-  kinds: {
-    ...NO_KINDS,
-    registerKind: (kind: AnyTabKind) => {
-      kinds.set(kind.kind, kind)
-      return () => kinds.delete(kind.kind)
-    },
+const host = createTestPluginHost({
+  target: 'desktop.notes',
+  registerKind: (kind: AnyTabKind) => {
+    kinds.set(kind.kind, kind)
+    return () => kinds.delete(kind.kind)
   },
-  tabs: NO_TABS,
-  vault: NO_VAULT,
-  work: NO_WORK,
 })
 
-const MANIFESTS = import.meta.glob<Manifest>('../../../../../../../../plugins/*/manifest.json', {
-  eager: true,
-  import: 'default',
-})
+const createPlugin = (id: string, declared: Parameters<typeof createMockManifest>[1]) =>
+  host.lifecycle.createContext(id, createMockManifest(id, declared)).plugin
 
-const createPluginContext = (folder: string) => {
-  const manifest = MANIFESTS[`../../../../../../../../plugins/${folder}/manifest.json`]
-  if (!manifest) throw new Error(`no plugin folder ${folder}`)
-  return host.lifecycle.createContext(manifest.id, manifest).plugin
-}
-
-createPluginContext('tools-saved-search').register.addTabKind({
+createPlugin('org.example.search', { tabKinds: ['saved-search'] }).register.addTabKind({
   kind: 'saved-search',
   title: 'Saved Search',
   open: (path: string) => ({ path }),
   component: createTextPane('words("lantern")'),
 })
 
-createPluginContext('views-media-viewer').register.addReader({
-  id: 'media-viewer',
+createPlugin('org.example.transcripts', { readers: ['transcript'] }).register.addReader({
+  id: 'transcript',
   component: createTextPane('The lantern keeper climbs the tower at dusk.', [readingTheme]),
 })
 
-createPluginContext('notes').register.addTabKind({
+createPlugin('org.example.notes', { tabKinds: ['note'] }).register.addTabKind({
   kind: 'note',
   title: 'Note',
   component: createTextPane('# Lantern keeper', [readingTheme]),
@@ -126,12 +99,12 @@ afterEach(() => {
 
 describe('the code editor of a plugin pane', () => {
   it('keeps one set of editor rules in a transcript opened after a saved search', async () => {
-    expect(countEditorSheets(await openTab('reader:media-viewer', 'Lecture.mp3'))).toBe(1)
+    expect(countEditorSheets(await openTab('reader:transcript', 'Lecture.mp3'))).toBe(1)
 
     await openTab('saved-search', 'Lantern search.md')
 
     expect(
-      countEditorSheets(await openTab('reader:media-viewer', 'Lecture.mp3')),
+      countEditorSheets(await openTab('reader:transcript', 'Lecture.mp3')),
       COPIED_RULES,
     ).toBe(1)
   })
