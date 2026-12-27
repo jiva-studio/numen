@@ -114,9 +114,9 @@ func TestLeave_CancelsActivePassBeforeRemovingShare(t *testing.T) {
 	}
 }
 
-type refusingVaults struct{ *recordingVaults }
+type failingVaults struct{ *recordingVaults }
 
-func (refusingVaults) RemoveVault(context.Context, domain.VaultID) (string, error) {
+func (failingVaults) RemoveVault(context.Context, domain.VaultID) (string, error) {
 	return "", errors.New("the host refuses")
 }
 
@@ -127,7 +127,7 @@ func TestLeave_RestoresTheLinkFromTheStartWhenTheHostKeepsTheVault(t *testing.T)
 	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00", Kind: vaultlink.KindReceived, ServerSeq: 7}); err != nil {
 		t.Fatal(err)
 	}
-	leave := unlink.NewLeave(unlink.Deps{Links: state, Forget: state, Vaults: refusingVaults{&recordingVaults{}}, Cloud: nil, Locker: state, Errors: nil})
+	leave := unlink.NewLeave(unlink.Deps{Links: state, Forget: state, Vaults: failingVaults{&recordingVaults{}}, Cloud: nil, Locker: state, Errors: nil})
 
 	if err := leave.Execute(t.Context(), id); err == nil {
 		t.Fatal("the refusal of the host was not seen")
@@ -205,13 +205,13 @@ func TestLeave_KeepsTheShareWhenTheShownVaultCannotBeMadeOrdinary(t *testing.T) 
 	}
 }
 
-// refusingForgetter fails while it has an error, and otherwise forgets for real.
-type refusingForgetter struct {
+// failingForgetter fails while it has an error, and otherwise forgets for real.
+type failingForgetter struct {
 	*hoststore.Links
 	err error
 }
 
-func (f *refusingForgetter) ForgetVault(ctx context.Context, id domain.VaultID) error {
+func (f *failingForgetter) ForgetVault(ctx context.Context, id domain.VaultID) error {
 	if f.err != nil {
 		return f.err
 	}
@@ -221,7 +221,7 @@ func (f *refusingForgetter) ForgetVault(ctx context.Context, id domain.VaultID) 
 func TestLeave_FinishesASecondTimeWhenTheShownVaultWasMadeOrdinaryAndTheShareWasNotForgotten(t *testing.T) {
 	state, food := newReceivedVault(t)
 	vaults := &recordingVaults{listed: []domain.Vault{food}, shown: food.ID}
-	forget := &refusingForgetter{Links: state, err: errors.New("the disk is full")}
+	forget := &failingForgetter{Links: state, err: errors.New("the disk is full")}
 	leave := unlink.NewLeave(unlink.Deps{Links: state, Forget: forget, Vaults: vaults, Cloud: nil, Locker: state, Errors: nil})
 	if err := leave.Execute(t.Context(), food.ID); !errors.Is(err, domainshare.ErrNotLeft) {
 		t.Fatalf("err = %v, want %v", err, domainshare.ErrNotLeft)
