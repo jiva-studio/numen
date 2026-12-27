@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/process"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 
@@ -25,10 +25,18 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/usecase/reranking"
 )
 
+type grantedTurn struct{}
+
+func (grantedTurn) Release() error { return nil }
+
+func (grantedTurn) WatchWaiting() <-chan struct{} { return nil }
+
+func grantTurn(context.Context, host.Work) (host.Turn, error) { return grantedTurn{}, nil }
+
 func newTestProvider(t *testing.T) connection.Provider {
 	t.Helper()
 	t.Setenv("NUMEN_PLUGIN_DATA_DIR", t.TempDir())
-	r, err := openRerankingUseCase(hosttest.NewQueue().EnqueueWork, engine.Fetch{
+	r, err := openRerankingUseCase(grantTurn, engine.Fetch{
 		Dependency: func(context.Context, string) (string, error) { return "", errors.New("model unavailable offline") },
 		File: func(context.Context, string, string) (string, error) {
 			return "", errors.New("model unavailable offline")
@@ -111,7 +119,7 @@ func TestRerankScoresTheDocumentsAgainstTheQueryWithoutTheInstruction(t *testing
 	t.Setenv("NUMEN_PLUGIN_DATA_DIR", t.TempDir())
 	scorer := &recordingScorer{}
 	open := func(context.Context, profile.Profile) (ports.Scorer, error) { return scorer, nil }
-	use, err := reranking.New(profilefiles.GetDefaultDirectory(), open, hosttest.NewQueue().EnqueueWork, console.Report)
+	use, err := reranking.New(profilefiles.GetDefaultDirectory(), open, grantTurn, console.Report)
 	if err != nil {
 		t.Fatal(err)
 	}

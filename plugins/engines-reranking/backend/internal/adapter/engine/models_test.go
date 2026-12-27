@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/performance"
 	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
@@ -20,6 +20,14 @@ import (
 // named by its id with the slash written as two dashes, laid out as the repository is (onnx/<file> and
 // tokenizer.json). NUMEN_ONNX_RUNTIME_LIB names the library. Without it the tests skip, so CI skips them.
 const envTestModels = "NUMEN_TEST_MODELS"
+
+type grantedTurn struct{}
+
+func (grantedTurn) Release() error { return nil }
+
+func (grantedTurn) WatchWaiting() <-chan struct{} { return nil }
+
+func grantTurn(context.Context, host.Work) (host.Turn, error) { return grantedTurn{}, nil }
 
 func getTestModels(t *testing.T) string {
 	t.Helper()
@@ -136,7 +144,7 @@ func TestShippedProfilesScoreARelevantDocumentAboveAnUnrelatedOne(t *testing.T) 
 				}
 				return "", fmt.Errorf("%s declares no %s", p.ID, id)
 			}}
-			scorer, err := Open(t.Context(), onnx.NewLibrary(), p, fetch, hosttest.NewQueue().EnqueueWork, performance.Compute{})
+			scorer, err := Open(t.Context(), onnx.NewLibrary(), p, fetch, grantTurn, performance.Compute{})
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}

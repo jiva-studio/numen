@@ -3,12 +3,12 @@ package serving
 import (
 	"context"
 	"errors"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/console"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/environment"
@@ -17,6 +17,14 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/profilefiles"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
+
+type grantedTurn struct{}
+
+func (grantedTurn) Release() error { return nil }
+
+func (grantedTurn) WatchWaiting() <-chan struct{} { return nil }
+
+func grantTurn(context.Context, host.Work) (host.Turn, error) { return grantedTurn{}, nil }
 
 func newEmbeddingServer() *Server {
 	return newServerWith()
@@ -34,7 +42,7 @@ func getTestPorts(edits ...func(p *Ports)) Ports {
 	var p Ports
 	report := func(what string, err error) { p.Report(what, err) }
 	p = Ports{
-		Queue: hosttest.NewQueue().EnqueueWork, Machine: process.Process{},
+		Queue: grantTurn, Machine: process.Process{},
 		Catalog: NewCatalog(profilefiles.GetDefaultDirectory(cache.GetDataDir), environment.Variables{}, report),
 		OpenLocal: func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
 			return mockembedder.Embedder{}, nil
