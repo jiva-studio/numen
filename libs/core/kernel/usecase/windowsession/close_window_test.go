@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func TestAResourceThatClosesSlowlyLeavesTheNextOneItsWholeTime(t *testing.T) {
+func TestCloseWindowBoundsEachResourceSeparately(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var left time.Duration
