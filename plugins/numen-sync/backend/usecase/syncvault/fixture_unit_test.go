@@ -39,6 +39,7 @@ type passFixture struct {
 	recoverVlt *syncvaulttest.VaultRecover
 	shares     *syncvaulttest.SharesReader
 	rewrap     *syncvaulttest.Rewrap
+	rotate     *syncvaulttest.Rotate
 	state      *syncvaulttest.State
 	progress   *syncvaulttest.Progress
 	health     *syncvaulttest.Health
@@ -53,7 +54,7 @@ func newPassFixture(t *testing.T) *passFixture {
 	f := &passFixture{
 		sweep: &syncvaulttest.Sweep{}, pauses: &syncvaulttest.Pauses{}, pull: &syncvaulttest.Pull{Result: restore.PullResult{Verdict: restore.Same}},
 		scan: &syncvaulttest.Scan{}, detect: &syncvaulttest.Detect{}, commit: &syncvaulttest.Commit{},
-		recoverAcc: &syncvaulttest.AccountRecover{}, recoverVlt: &syncvaulttest.VaultRecover{}, shares: &syncvaulttest.SharesReader{}, rewrap: &syncvaulttest.Rewrap{},
+		recoverAcc: &syncvaulttest.AccountRecover{}, recoverVlt: &syncvaulttest.VaultRecover{}, shares: &syncvaulttest.SharesReader{}, rewrap: &syncvaulttest.Rewrap{}, rotate: &syncvaulttest.Rotate{},
 		state: &syncvaulttest.State{Link: vaultlink.Link{
 			RemoteVaultID: hex.EncodeToString(bytes.Repeat([]byte{0xab}, 16)), SealedKey: bytes.Repeat([]byte{0x11}, 32), ServerSeq: 10,
 		}},
@@ -69,7 +70,7 @@ func newPassFixture(t *testing.T) *passFixture {
 
 func (f *passFixture) newSyncVault() *SyncVault {
 	reports := report.NewReporter(f.health, &syncvaulttest.Subscription{State: subscriptiondomain.State{Phase: subscriptiondomain.PhaseReadOnly}}, accountprotocol.AccountPluginID)
-	keys := sharekeys.NewShareKeys(sharekeys.Deps{Shares: f.shares, Rewrap: f.rewrap, Health: f.health})
+	keys := sharekeys.NewShareKeys(sharekeys.Deps{Shares: f.shares, Rewrap: f.rewrap, Rotate: f.rotate, Health: f.health})
 	files := &syncvaulttest.HostFiles{Stats: map[string]domain.FileStat{}, StatErr: map[string]error{}}
 	steps := Steps{
 		Prepare: prepare.NewPrepare(prepare.Deps{

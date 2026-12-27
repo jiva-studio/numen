@@ -207,7 +207,9 @@ func TestWatchResultsSendsTheStateFirstAndThenEachChange(t *testing.T) {
 
 	f.searches.SetAnswer(stormsQuery, getStormsAnswer(mooringsText))
 	f.clock.Advance(time.Minute)
-	f.handleIndexChange(t)
+	if err := f.app.HandleEvent(t.Context(), indexChangedEvent); err != nil {
+		t.Fatal(err)
+	}
 
 	if start := receiveEvent(t, events); !strings.Contains(start.data, `"isRunning":true`) {
 		t.Errorf("event = %+v, want the start of the run", start)

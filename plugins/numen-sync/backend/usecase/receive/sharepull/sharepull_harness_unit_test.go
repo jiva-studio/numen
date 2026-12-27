@@ -286,7 +286,7 @@ func (h *pullHarness) makeRemovalChange(seq uint64, fileID []byte, version uint6
 	metaHash := sha256.Sum256(nil)
 	shareRootID := h.shareID
 	if hasLeft {
-		shareRootID = nil
+		shareRootID, metaHash = nil, sha256.Sum256([]byte("sealed meta"))
 	}
 	rev := &note.Revision{
 		VaultID:     h.vaultID,

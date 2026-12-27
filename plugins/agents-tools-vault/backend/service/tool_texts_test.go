@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 )
 
 func requireKeys(t *testing.T, what string, object map[string]any, want, absent []string) {
@@ -72,95 +73,6 @@ func getSchemaProperties(t *testing.T, schema map[string]any, path ...string) ma
 	return properties
 }
 
-func visitSchema(node any, onProperty, onDescription func(string)) {
-	object, ok := node.(map[string]any)
-	if !ok {
-		return
-	}
-	if description, isText := object["description"].(string); isText {
-		onDescription(description)
-	}
-	if properties, isObject := object["properties"].(map[string]any); isObject {
-		for name, property := range properties {
-			onProperty(name)
-			visitSchema(property, onProperty, onDescription)
-		}
-	}
-	for _, key := range []string{"items", "additionalProperties"} {
-		visitSchema(object[key], onProperty, onDescription)
-	}
-	for _, key := range []string{"$defs", "definitions"} {
-		if definitions, isObject := object[key].(map[string]any); isObject {
-			for _, definition := range definitions {
-				visitSchema(definition, onProperty, onDescription)
-			}
-		}
-	}
-	for _, key := range []string{"anyOf", "oneOf", "allOf"} {
-		if variants, isList := object[key].([]any); isList {
-			for _, variant := range variants {
-				visitSchema(variant, onProperty, onDescription)
-			}
-		}
-	}
-}
-
-func visitEveryToolSchema(t *testing.T, registry *tools.Registry, onProperty, onDescription func(tool, text string)) {
-	t.Helper()
-	listing, err := registry.ListTools(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, info := range listing.Tools {
-		onDescription(info.GetName(), info.GetDescription())
-		for _, raw := range [][]byte{info.GetInputSchema(), info.GetOutputSchema()} {
-			if len(raw) == 0 {
-				continue
-			}
-			var schema any
-			if err := json.Unmarshal(raw, &schema); err != nil {
-				t.Fatalf("schema of %s: %v in %s", info.GetName(), err, raw)
-			}
-			name := info.GetName()
-			visitSchema(schema,
-				func(text string) { onProperty(name, text) },
-				func(text string) { onDescription(name, text) })
-		}
-	}
-}
-
-func getNarrativeMarkers() []*regexp.Regexp {
-	return []*regexp.Regexp{
-		regexp.MustCompile(`(?i)\bperson\b`),
-		regexp.MustCompile(`(?i)\bin front of\b`),
-		regexp.MustCompile(`(?i)\bstand(s|ing)?\b`),
-		regexp.MustCompile(`(?i)\bcut by\b`),
-		regexp.MustCompile(`(?i)\blights?\b`),
-		regexp.MustCompile(`(?i)\bis called\b`),
-		regexp.MustCompile(`(?i)\byou did not see\b`),
-		regexp.MustCompile(`(?i)\bhand this\b`),
-		regexp.MustCompile(`(?i)\bsay back\b`),
-		regexp.MustCompile(`(?i)\bfiles it under\b`),
-		regexp.MustCompile(`(?i)\bspeak\b`),
-		regexp.MustCompile(`(?i)\bhold(s|ing)?\b`),
-		regexp.MustCompile(`(?i)\breach(es|ing)?\b`),
-		regexp.MustCompile(`(?i)\bcarr(y|ies|ied|ying)\b`),
-		regexp.MustCompile(`(?i)\brefus(e|es|ed|ing)\b`),
-		regexp.MustCompile(`(?i)\blies inside\b`),
-		regexp.MustCompile(`(?i)\bgoes to\b`),
-		regexp.MustCompile(`(?i)\blit\b`),
-		regexp.MustCompile(`(?i)\btak(e|es|ing)\b[^.;]*\boff\b`),
-	}
-}
-
-func getForeignToolNames() []string {
-	return []string{
-		"recognition_create", "transcript_create", "url_import",
-		"note_focus", "source_focus", "window_tab_list", "window_tab_activate", "note_edit_preview",
-		"card_add", "card_read", "card_edit", "card_remove", "card_current_get", "card_deck_create",
-	}
-}
-
 func TestVaultListDescriptionDoesNotNameTheShowingKey(t *testing.T) {
 	registry := newToolHost(t).registry
 	listing, err := registry.ListTools(t.Context())
@@ -189,25 +101,6 @@ func TestLibrarySearchFolderHasTheDescriptionOfTheNoteListFolder(t *testing.T) {
 	}
 	if search, list := getDescription("library_search"), getDescription("note_list"); search != list {
 		t.Errorf("the folder of library_search is described as %q, want the text of note_list %q", search, list)
-	}
-}
-
-func TestVaultToolTextsNameNoToolOfAnotherPlugin(t *testing.T) {
-	visitEveryToolSchema(t, newToolHost(t).registry, func(string, string) {}, func(tool, text string) {
-		for _, name := range getForeignToolNames() {
-			if strings.Contains(text, name) {
-				t.Errorf("a description of %s or its schema names %s: %q", tool, name, text)
-			}
-		}
-	})
-	for _, tool := range listVaultTools(t).Tools {
-		for _, sentence := range tool.Instructions {
-			for _, name := range getForeignToolNames() {
-				if strings.Contains(sentence, name) {
-					t.Errorf("an instruction of %s names %s: %q", tool.Name, name, sentence)
-				}
-			}
-		}
 	}
 }
 
@@ -275,17 +168,6 @@ func TestVaultProblemListNamesTheChecksInItsDescriptionOnly(t *testing.T) {
 	}
 }
 
-func TestVaultToolDescriptionsContainNoNarrativeMarker(t *testing.T) {
-	markers := getNarrativeMarkers()
-	visitEveryToolSchema(t, newToolHost(t).registry, func(string, string) {}, func(tool, description string) {
-		for _, marker := range markers {
-			if marker.MatchString(description) {
-				t.Errorf("a description of %s or its schema matches %s: %q", tool, marker, description)
-			}
-		}
-	})
-}
-
 func TestVaultInstructionsNameTheKeysInCamelCase(t *testing.T) {
 	instructions := joinToolInstructions(listVaultTools(t))
 	for _, want := range []string{"`uri`", "kinds", "isCurrent"} {
@@ -298,33 +180,6 @@ func TestVaultInstructionsNameTheKeysInCamelCase(t *testing.T) {
 			t.Errorf("the instructions name %q:\n%s", old, instructions)
 		}
 	}
-}
-
-func TestVaultToolInstructionsContainNoNarrativeMarker(t *testing.T) {
-	listing := listVaultTools(t)
-	if joinToolInstructions(listing) == "" {
-		t.Fatal("no tool lists instructions")
-	}
-	for _, tool := range listing.Tools {
-		for _, sentence := range tool.Instructions {
-			for _, marker := range getNarrativeMarkers() {
-				if marker.MatchString(sentence) {
-					t.Errorf("an instruction of %s matches %s: %q", tool.Name, marker, sentence)
-				}
-			}
-		}
-	}
-}
-
-// lowerCamelCase is the form of every property name of a tool schema.
-var lowerCamelCase = regexp.MustCompile(`^[a-z][a-zA-Z0-9]*$`)
-
-func TestVaultToolSchemasNameEveryPropertyInLowerCamelCase(t *testing.T) {
-	visitEveryToolSchema(t, newToolHost(t).registry, func(tool, name string) {
-		if !lowerCamelCase.MatchString(name) {
-			t.Errorf("the schema of %s names the property %q, which is not lowerCamelCase", tool, name)
-		}
-	}, func(string, string) {})
 }
 
 func TestTheDescriptionsSayWhichToolReadsWhat(t *testing.T) {
@@ -423,4 +278,8 @@ func TestTheInputOfNoteEditHasNoFingerprintAndTheInputOfNoteWriteHasOne(t *testi
 		[]string{"path", "oldText", "newText"}, []string{"fingerprint"})
 	requireKeys(t, "the input schema of note_write", getSchemaProperties(t, getToolSchema(t, registry, "note_write", false)),
 		[]string{"path", "text", "fingerprint"}, nil)
+}
+
+func TestTheVaultToolTextsFollowTheRules(t *testing.T) {
+	toolstest.CheckTexts(t, newToolHost(t).registry)
 }

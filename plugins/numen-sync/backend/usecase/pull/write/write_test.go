@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
@@ -41,7 +44,7 @@ func TestDownload_CreatesAnAbsentNoteAndWritesAPresentOne(t *testing.T) {
 
 func TestDownload_DefersADamagedFileAndReportsIt(t *testing.T) {
 	w := pulltest.NewWorld(t)
-	rev, meta := w.MakeRevision(t, 6, pulltest.MakeFileID(1), 1, "corrupt.bin", []byte("x"))
+	rev, meta := w.MakeRevision(t, 6, pulltest.MakeFileID(1), 1, strings.Repeat("Beds/", 120)+"corrupt.bin", []byte("x"))
 	meta.Kind = note.KindBinary
 	w.Transfers.PlaceErr = transfer.ErrIntegrity
 
@@ -51,8 +54,12 @@ func TestDownload_DefersADamagedFileAndReportsIt(t *testing.T) {
 	if len(w.Downloads.Discarded) != 1 {
 		t.Errorf("discarded = %d, want 1", len(w.Downloads.Discarded))
 	}
-	if _, ok := w.Health.Reported[write.KeyIntegrity]; !ok || !healthkeytest.IsValid(write.KeyIntegrity) {
+	item, ok := w.Health.Reported[write.KeyIntegrity]
+	if !ok || !healthkeytest.IsValid(write.KeyIntegrity) {
 		t.Errorf("health items = %+v, want one under a valid key %q", w.Health.Reported, write.KeyIntegrity)
+	}
+	if count := utf8.RuneCountInString(item.Detail); count != health.MaxDetailLength {
+		t.Errorf("the detail has %d characters, want the long path cut to %d", count, health.MaxDetailLength)
 	}
 	if at, isHeld := pulltest.GetHold(w.Progress); !isHeld || at != 5 {
 		t.Errorf("hold = (%d, %v), want (5, true)", at, isHeld)

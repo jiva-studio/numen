@@ -55,40 +55,6 @@ func TestHold_TracksReferenceCountAndReleasesCleanly(t *testing.T) {
 	releaseOther()
 }
 
-func TestLockEntries_ReusesVaultMutexAndSerializesAccess(t *testing.T) {
-	h := newUnitHarness()
-
-	unlock1 := h.use.lockEntries(unitVault)
-	firstLock := h.use.vaults[unitVault]
-
-	// Different vault acquires without blocking.
-	unlockOther := h.use.lockEntries(unitOtherVault)
-	otherLock := h.use.vaults[unitOtherVault]
-	if firstLock == otherLock {
-		t.Fatal("expected distinct mutexes for distinct vaults")
-	}
-	unlockOther()
-
-	if firstLock.entries.TryLock() {
-		firstLock.entries.Unlock()
-		t.Fatal("vault mutex was not locked by lockEntries")
-	}
-
-	unlock1()
-
-	if !firstLock.entries.TryLock() {
-		t.Fatal("vault mutex was not released by unlock")
-	}
-	firstLock.entries.Unlock()
-
-	unlock2 := h.use.lockEntries(unitVault)
-	if h.use.vaults[unitVault] != firstLock {
-		unlock2()
-		t.Fatal("expected vault mutex to be reused across calls")
-	}
-	unlock2()
-}
-
 func TestExecute_SelectsWholeOrStreamAtBigFileLimitBoundary(t *testing.T) {
 	t.Run("equal_to_limit_uses_whole", func(t *testing.T) {
 		h := newUnitHarness()

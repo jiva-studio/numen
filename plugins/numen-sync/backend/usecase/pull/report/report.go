@@ -104,7 +104,7 @@ func (r *Report) ReportRollbacks(ctx context.Context) error {
 		return r.health.Clear(ctx, KeyRollback)
 	}
 	return r.health.Report(ctx, health.Item{
-		Key: KeyRollback, Severity: health.Error, Text: "The sync server sent an older version of a file", Detail: r.rolledBack[0], Action: nil,
+		Key: KeyRollback, Severity: health.Error, Text: "The sync server sent an older version of a file", Detail: healthkey.TruncateText(r.rolledBack[0], health.MaxDetailLength), Action: nil,
 	})
 }
 

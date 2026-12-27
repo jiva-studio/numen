@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -639,6 +640,25 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 			t.Fatalf("cleared = %+v, want [%s]", env.health.cleared, HealthKey)
 		}
 	})
+}
+
+func TestSharer_ALongDeviceNameAndFolderFitTheHealthItem(t *testing.T) {
+	t.Parallel()
+	env := newUnitEnv(newUnitPerson(t))
+	env.hub.offers["active"] = &offer{
+		id: []byte{3}, vault: "v2", folder: "Recipes " + strings.Repeat("of the garden ", 14), name: "V2",
+		request: &domainshare.LinkRequest{Name: "Tablet " + strings.Repeat("a", 113), Fingerprint: "FP-1", Code: "123-456"},
+	}
+
+	newOffers(env.deps, env.hub).reportWaiting(t.Context())
+
+	if len(env.health.reported) != 1 {
+		t.Fatalf("reported = %+v, want one item", env.health.reported)
+	}
+	text := env.health.reported[0].Text
+	if count := utf8.RuneCountInString(text); count > health.MaxTextLength || !strings.HasPrefix(text, "Tablet aaa") || !strings.Contains(text, "… wants to read Recipes of the garden") {
+		t.Errorf("text %q of %d characters, want at most %d with the person and the folder", text, count, health.MaxTextLength)
+	}
 }
 
 func failRelayAndStopAtFourthWait(env *unitEnv) {

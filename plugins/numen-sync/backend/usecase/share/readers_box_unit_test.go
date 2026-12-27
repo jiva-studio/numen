@@ -6,8 +6,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
@@ -133,7 +135,7 @@ func TestRemoveReader_RemovesWithTheBoxOfTheLogWhenTheChainsCannotBeRead(t *test
 	l := newOwnerLog(t, env)
 	anna := l.addRevokingReader(t, "Anna")
 	l.add(t, "Bo")
-	env.shares.chainsErr = errors.New("the server is unreachable")
+	env.shares.chainsErr = errors.New("the server is unreachable: " + strings.Repeat("no route ", 100))
 
 	sealed := findSeal(t, l.removeAs(t, "Bo"), anna.root)
 
@@ -141,6 +143,9 @@ func TestRemoveReader_RemovesWithTheBoxOfTheLogWhenTheChainsCannotBeRead(t *test
 		t.Error("the seal of epoch 1 is not sealed to the box the log holds")
 	}
 	env.wantOldBoxesReported(t)
+	if count := utf8.RuneCountInString(env.health.items[oldBoxesKey].Detail); count != health.MaxDetailLength {
+		t.Errorf("the detail has %d characters, want the long cause cut to %d", count, health.MaxDetailLength)
+	}
 }
 
 func TestRemoveReader_SealsToTheBoxOfTheLogWithNoWarningForAReaderTheServerOmits(t *testing.T) {
