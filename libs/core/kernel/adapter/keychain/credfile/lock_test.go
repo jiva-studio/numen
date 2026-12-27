@@ -127,7 +127,7 @@ func TestAWriteWaitingForTheLockReturnsWhenItsContextEnds(t *testing.T) {
 	}
 }
 
-func TestACanceledChangeLeavesTheFileAlone(t *testing.T) {
+func TestACanceledChangeIsNotCarriedOut(t *testing.T) {
 	store := newTestStore(t.TempDir())
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
