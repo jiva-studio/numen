@@ -140,3 +140,25 @@ func TestALocalModelRequestsNothingFromTheHost(t *testing.T) {
 		t.Fatal("downloaded an absent model with downloads disabled")
 	}
 }
+
+func TestLocateResolveAllErrorStagesAndCacheRoot(t *testing.T) {
+	// getCacheRoot returns without error.
+	_ = getCacheRoot()
+
+	dir := t.TempDir()
+	cfg := settings.NewDefaultConfig()
+	allFiles := []string{encoderFile, decoderFile, joinerFile, tokensFile, "silero.onnx"}
+	for stopAt := range allFiles {
+		sub := filepath.Join(dir, allFiles[stopAt])
+		if err := os.MkdirAll(sub, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for i := range stopAt {
+			writeFile(t, filepath.Join(sub, allFiles[i]), []byte("x"), 0o644)
+		}
+		files := modelFiles{dir: sub, shouldDownload: false}
+		if _, err := files.resolveAll(t.Context(), cfg); err == nil {
+			t.Errorf("resolveAll missing %s succeeded, want error", allFiles[stopAt])
+		}
+	}
+}

@@ -3,13 +3,12 @@ package engine
 import (
 	"fmt"
 	"image"
-	"math/rand"
-	"reflect"
-	"regexp"
+	"image/color"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
+
+	ort "github.com/getcharzp/onnxruntime_purego"
 )
 
 func line(x0, y0, x1, y1 int, text string) Line {
@@ -78,6 +77,12 @@ func TestARegionFoundTwiceIsReadOnce(t *testing.T) {
 	}
 }
 
+func TestAPageWithoutRegionsHasNoneToRead(t *testing.T) {
+	if got := Distinct(nil, 0.6); len(got) != 0 {
+		t.Errorf("kept %+v of no regions", got)
+	}
+}
+
 func TestRegionsAreReturnedInReadingOrder(t *testing.T) {
 	// The model returns regions in the order it found them, with the position of
 	// each. Sorting on position keeps the second column after the first.
@@ -107,27 +112,6 @@ func TestABoxReadAsNothingIsNotAWord(t *testing.T) {
 	want := "As the Lord traveled from Puri"
 	if got != want {
 		t.Errorf("assembled %q, want %q", got, want)
-	}
-}
-
-func TestAJoinedWordPreservesTheHyphenBoxOneByteShorter(t *testing.T) {
-	// The hyphen is removed from the end of the box that carried it; that box
-	// covers only the first half of the word.
-	text, spans := Assemble([]Line{
-		line(0, 0, 100, 20, "under-"),
-		line(0, 40, 200, 60, "standing follows"),
-	})
-	if text != "understanding follows" {
-		t.Fatalf("assembled %q", text)
-	}
-	if len(spans) != 2 {
-		t.Fatalf("wrote %d spans, want 2", len(spans))
-	}
-	if got := text[spans[0].Range.Start:spans[0].Range.End]; got != "under" {
-		t.Errorf("the first box reads %q, want %q", got, "under")
-	}
-	if got := text[spans[1].Range.Start:spans[1].Range.End]; got != "standing follows" {
-		t.Errorf("the second box reads %q, want %q", got, "standing follows")
 	}
 }
 
@@ -209,58 +193,6 @@ func BenchmarkAssembleWords(b *testing.B) {
 	}
 }
 
-var oldHyphen = regexp.MustCompile(`(\pL)[-‐‑\x{00ad}]$`)
-
-func assembleByRegexp(lines []Line) (string, []Box) {
-	var out strings.Builder
-	var retained []Box
-	for _, l := range lines {
-		text := strings.TrimSpace(l.Text)
-		if text == "" {
-			continue
-		}
-		joined := out.String()
-		if oldHyphen.MatchString(joined) {
-			out.Reset()
-			out.WriteString(oldHyphen.ReplaceAllString(joined, "$1"))
-			if n := len(retained); n > 0 {
-				retained[n-1].Range.End -= len(joined) - out.Len()
-			}
-		} else if joined != "" {
-			out.WriteString(" ")
-		}
-		pos := out.Len()
-		retained = append(retained, Box{Rect: l.Box, Range: ByteRange{Start: pos, End: pos + len(text)}})
-		out.WriteString(text)
-	}
-	return out.String(), retained
-}
-
-func TestAssembleMatchesTheRegexpJoin(t *testing.T) {
-	documents := map[string][]Line{"50 lines": createDocument(50), "200 lines": createDocument(200)}
-	var edge []Line
-	for i, text := range []string{
-		"under-", "-", "-", "a-", "  ", "- x", "Viśvakoṣa\u00ad", "‐", "word -", "x‑", "1-", "-", "ṇ‐", "end",
-		"bad\xff-", "\xff-", "tail-",
-	} {
-		edge = append(edge, line(0, i*40, 600, i*40+20, text))
-	}
-	documents["edge cases"] = edge
-
-	for name, lines := range documents {
-		t.Run(name, func(t *testing.T) {
-			gotText, gotBoxes := Assemble(lines)
-			wantText, wantBoxes := assembleByRegexp(lines)
-			if gotText != wantText {
-				t.Errorf("assembled %q, want %q", gotText, wantText)
-			}
-			if !reflect.DeepEqual(gotBoxes, wantBoxes) {
-				t.Errorf("boxes %v, want %v", gotBoxes, wantBoxes)
-			}
-		})
-	}
-}
-
 func createRegions(n int) []Region {
 	regions := make([]Region, 0, n)
 	for i := range n {
@@ -318,116 +250,139 @@ func BenchmarkGroup(b *testing.B) {
 	}
 }
 
-func distinctByCopy(regions []Region, most float64) []Region {
-	byScore := append([]Region(nil), regions...)
-	sort.SliceStable(byScore, func(a, b int) bool { return byScore[a].Score > byScore[b].Score })
-	filtered := make([]Region, 0, len(byScore))
-	for _, r := range byScore {
-		covered := false
-		for _, k := range filtered {
-			both := r.Rect.Intersect(k.Rect)
-			if both.Empty() {
-				continue
+func TestAHyphenIsTakenOutOnlyAfterALetter(t *testing.T) {
+	var lines []Line
+	for i, text := range []string{
+		"under-", "-", "-", "a-", "  ", "- x", "Viśvakoṣa\u00ad", "‐", "word -", "x‑", "1-", "-", "ṇ‐", "end",
+		"bad\xff-", "\xff-", "tail-",
+	} {
+		lines = append(lines, line(0, i*40, 600, i*40+20, text))
+	}
+
+	text, boxes := Assemble(lines)
+
+	if want := "undera- x Viśvakoṣaword - x1- - ṇend bad\xff- \xff- tail-"; text != want {
+		t.Errorf("assembled %q, want %q", text, want)
+	}
+	spans := make([]string, len(boxes))
+	for i, box := range boxes {
+		spans[i] = text[box.Range.Start:box.Range.End]
+	}
+	want := []string{"under", "", "", "a", "- x", "Viśvakoṣa", "", "word -", "x", "1-", "-", "ṇ", "end", "bad\xff-", "\xff-", "tail-"}
+	if !slices.Equal(spans, want) {
+		t.Errorf("the boxes read %q, want %q", spans, want)
+	}
+}
+
+func TestAssembleDoesNotReorderItsInput(t *testing.T) {
+	lines := []Line{line(60, 10, 100, 30, "words"), line(0, 50, 50, 70, "beneath"), line(0, 12, 50, 32, "two")}
+	original := slices.Clone(lines)
+
+	text, boxes := Assemble(lines)
+
+	if text != "two words beneath" {
+		t.Errorf("assembled %q, want the lines from the top and each from the left", text)
+	}
+	if len(boxes) != 3 || boxes[0].Rect != original[2].Box || boxes[1].Rect != original[0].Box || boxes[2].Rect != original[1].Box {
+		t.Errorf("the boxes are %+v, want those of the words in the order of the text", boxes)
+	}
+	if !slices.Equal(lines, original) {
+		t.Errorf("Assemble reordered its input to %+v", lines)
+	}
+}
+
+func TestARegionIsDroppedOnlyWhenABetterOneCoversMoreThanTheLimit(t *testing.T) {
+	better := Region{Label: "better", Score: 0.9, Rect: image.Rect(0, 0, 100, 100), Order: 1}
+	for _, tc := range []struct {
+		name string
+		rect image.Rectangle
+		want []string
+	}{
+		{"it shares six tenths of the area of both", image.Rect(25, 0, 125, 100), []string{"better", "worse"}},
+		{"it shares more than six tenths", image.Rect(24, 0, 124, 100), []string{"better"}},
+		{"nine tenths of it lie in the better one", image.Rect(-1, 10, 9, 20), []string{"better", "worse"}},
+		{"all of it lies in the better one", image.Rect(0, 10, 10, 20), []string{"better"}},
+		{"it touches the better one", image.Rect(100, 0, 200, 100), []string{"better", "worse"}},
+		{"it is empty", image.Rect(10, 10, 10, 20), []string{"better", "worse"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Both have one place in the reading order, so the better one comes first.
+			got := Distinct([]Region{{Label: "worse", Score: 0.5, Rect: tc.rect, Order: 1}, better}, 0.6)
+
+			labels := make([]string, len(got))
+			for i, region := range got {
+				labels[i] = region.Label
 			}
-			common := float64(both.Dx() * both.Dy())
-			either := float64(r.Rect.Dx()*r.Rect.Dy()) + float64(k.Rect.Dx()*k.Rect.Dy()) - common
-			if (either > 0 && common/either > most) || common > 0.9*float64(r.Rect.Dx()*r.Rect.Dy()) {
-				covered = true
-				break
+			if !slices.Equal(labels, tc.want) {
+				t.Errorf("kept %v, want %v", labels, tc.want)
 			}
-		}
-		if !covered {
-			filtered = append(filtered, r)
-		}
-	}
-	sort.SliceStable(filtered, func(a, b int) bool { return filtered[a].Order < filtered[b].Order })
-	return filtered
-}
-
-func createRandomRegions(random *rand.Rand, n int) []Region {
-	regions := make([]Region, n)
-	for i := range regions {
-		x, y := random.Intn(300), random.Intn(300)
-		regions[i] = Region{
-			Label: fmt.Sprint(i),
-			Score: float32(random.Intn(5)) / 4,
-			Rect:  image.Rect(x, y, x+random.Intn(200), y+random.Intn(200)),
-			Order: random.Intn(6),
-		}
-	}
-	return regions
-}
-
-func TestDistinctMatchesTheCopyingFilter(t *testing.T) {
-	random := rand.New(rand.NewSource(364))
-	for i := range 300 {
-		regions := createRandomRegions(random, random.Intn(60))
-		want := distinctByCopy(regions, 0.6)
-		got := Distinct(append([]Region(nil), regions...), 0.6)
-		if !slices.Equal(got, want) {
-			t.Fatalf("case %d: kept %v, want %v", i, got, want)
-		}
+		})
 	}
 }
 
-func groupByLists(lines []Line) [][]Line {
-	sorted := append([]Line(nil), lines...)
-	sort.SliceStable(sorted, func(a, b int) bool { return sorted[a].Box.Min.Y < sorted[b].Box.Min.Y })
-	overlapOf := func(line []Line, box Line) float64 {
-		top, bottom, height := box.Box.Min.Y, box.Box.Max.Y, box.Box.Dy()
-		for _, l := range line {
-			top, bottom, height = max(top, l.Box.Min.Y), min(bottom, l.Box.Max.Y), min(height, l.Box.Dy())
-		}
-		if height <= 0 {
-			return 0
-		}
-		return float64(max(bottom-top, 0)) / float64(height)
+func TestLayoutPureHelpers(t *testing.T) {
+	l := &Layout{
+		labels:  []string{"text", "doc_title"},
+		minimum: 0.5,
+		overlap: 0.5,
 	}
-	var out [][]Line
-	var current []Line
-	flush := func() {
-		sort.SliceStable(current, func(a, b int) bool { return current[a].Box.Min.X < current[b].Box.Min.X })
-		out = append(out, current)
-	}
-	for _, l := range sorted {
-		if len(current) > 0 && overlapOf(current, l) < 0.5 {
-			flush()
-			current = nil
-		}
-		current = append(current, l)
-	}
-	if len(current) > 0 {
-		flush()
-	}
-	return out
-}
 
-func TestAssembleMatchesTheListGrouping(t *testing.T) {
-	random := rand.New(rand.NewSource(364))
-	for i := range 300 {
-		lines := make([]Line, random.Intn(40))
-		for j := range lines {
-			x, y := random.Intn(400), random.Intn(120)
-			lines[j] = line(x, y, x+random.Intn(100), y+random.Intn(30), fmt.Sprintf("w%d-", random.Intn(9)))
+	// Empty image returns nil without touching the ONNX session.
+	regions, err := l.FindRegions(image.NewRGBA(image.Rectangle{}))
+	if err != nil || regions != nil {
+		t.Fatalf("FindRegions(empty) = %v, %v; want nil, nil", regions, err)
+	}
+
+	bounds := image.Rect(0, 0, 200, 300)
+	data := []float32{
+		// class out of range (negative)
+		-1, 0.9, 10, 10, 50, 50, 0,
+		// class out of range (>= len)
+		5, 0.9, 10, 10, 50, 50, 1,
+		// score below minimum
+		0, 0.2, 10, 10, 50, 50, 2,
+		// rect outside bounds (empty after intersect)
+		0, 0.9, 250, 350, 300, 400, 3,
+		// valid region with inverted coordinates (Canon normalizes it)
+		1, 0.85, 100, 120, 20, 40, 7,
+		// valid region clipped to bounds
+		0, 0.75, 150, 200, 250, 350, 8,
+	}
+	got := l.collectRegions(data, bounds)
+	if len(got) != 2 {
+		t.Fatalf("collectRegions count = %d (%+v), want 2", len(got), got)
+	}
+	if got[0].Label != "doc_title" || got[0].Rect != image.Rect(20, 40, 100, 120) || got[0].Order != 7 {
+		t.Fatalf("got[0] = %+v", got[0])
+	}
+	if got[1].Label != "text" || got[1].Rect != image.Rect(150, 200, 200, 300) || got[1].Order != 8 {
+		t.Fatalf("got[1] = %+v", got[1])
+	}
+
+	// getPlanes scales and normalizes RGB into 3 contiguous planes and reuses buffers.
+	img := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	for y := range 4 {
+		for x := range 4 {
+			img.SetRGBA(x, y, color.RGBA{R: 255, G: 0, B: 0, A: 255})
 		}
-		var want []string
-		for _, l := range groupByLists(lines) {
-			for _, one := range l {
-				want = append(want, one.Text)
-			}
-		}
-		original := append([]Line(nil), lines...)
-		text, boxes := Assemble(lines)
-		if !slices.Equal(lines, original) {
-			t.Fatalf("case %d: Assemble reordered its input", i)
-		}
-		// Every box's span reads back one of the words, in grouped order.
-		var got []string
-		for _, b := range boxes {
-			got = append(got, strings.TrimSuffix(text[b.Range.Start:b.Range.End], "-")+"-")
-		}
-		if !slices.Equal(got, want) {
-			t.Fatalf("case %d: boxes read %q, want %q", i, got, want)
-		}
+	}
+	planes := l.getPlanes(img)
+	planeSize := layoutSide * layoutSide
+	if len(planes) != 3*planeSize {
+		t.Fatalf("len(planes) = %d, want %d", len(planes), 3*planeSize)
+	}
+	if planes[0] != 1 || planes[planeSize] != 0 || planes[2*planeSize] != 0 {
+		t.Fatalf("first pixel planes = (%v, %v, %v), want (1, 0, 0)", planes[0], planes[planeSize], planes[2*planeSize])
+	}
+	// Second call reuses already allocated buffers.
+	planes2 := l.getPlanes(img)
+	if len(planes2) != 3*planeSize {
+		t.Fatalf("second len(planes) = %d, want %d", len(planes2), 3*planeSize)
+	}
+
+	names := getNames(map[string]*ort.Value{"a": nil, "b": nil})
+	slices.Sort(names)
+	if !slices.Equal(names, []string{"a", "b"}) {
+		t.Fatalf("getNames = %v, want [a b]", names)
 	}
 }

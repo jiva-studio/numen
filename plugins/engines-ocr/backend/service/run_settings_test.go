@@ -8,13 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/engines"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
@@ -74,8 +72,10 @@ func (r *modelRecognizer) Recognize(_ context.Context, page image.Image) ([]scan
 
 func runChangingSettings(t *testing.T, values map[string]string) ([]pageRead, *progress.Record) {
 	t.Helper()
-	vault := hosttest.New("Physics")
-	vault.WriteFile(atlasPath, "atlas scan")
+	space := testsupport.NewSpace("Physics")
+	space.Vault.SetFile(atlasPath, "atlas scan")
+	hosted := newStubHost(space, testsupport.NewQueue())
+	hosted.Documents = atlasDocs{}
 	var reads []pageRead
 	var holder *engines.Holder
 	opened := 0
@@ -87,14 +87,7 @@ func runChangingSettings(t *testing.T, values map[string]string) ([]pageRead, *p
 		}
 		return r, nil
 	}, noopCloseReporter{})
-	recognitions, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
-		GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
-		Store:     foldersOf(vault.Store()),
-		GetTexts:  func(id domain.VaultID) host.TextVersions { return hosttest.NewTexts(id, PluginID) },
-		Queue:     hosttest.NewQueue(),
-		Documents: atlasDocs{},
-		Report:    nil,
-	}, holder.GetEngine)
+	recognitions, err := recognition.New(hosted, holder.GetEngine)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,14 +97,10 @@ func runChangingSettings(t *testing.T, values map[string]string) ([]pageRead, *p
 	}
 	select {
 	case <-runEnd:
-	case <-time.After(callDeadline):
-		t.Fatalf("the recognition of %s did not end within %v", atlasPath, callDeadline)
+	case <-time.After(workDeadline):
+		t.Fatalf("the recognition of %s did not end within %v", atlasPath, workDeadline)
 	}
-	raw, err := vault.Store().With("Physics").Read(t.Context(), progress.GetRecordName(atlasPath))
-	if err != nil {
-		t.Fatalf("read the progress record of %s: %v", atlasPath, err)
-	}
-	rec, err := progressjson.Codec{}.ParseRecord(raw)
+	rec, err := progressjson.Codec{}.ParseRecord([]byte(space.Folder.GetFile(progress.GetRecordName(atlasPath))))
 	if err != nil {
 		t.Fatal(err)
 	}

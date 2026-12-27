@@ -4,21 +4,20 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/testsupport"
 )
 
-func newFiles(lectures *hosttest.Vault) Files {
-	return NewFiles(func(id domain.VaultID) VaultReader { return lectures.With(id) })
+func newFiles(spaces testsupport.Spaces) Files {
+	return NewFiles(func(id domain.VaultID) VaultReader { return spaces.Get(id).NewReader() })
 }
 
 func TestReadFileReadsTheVaultNamed(t *testing.T) {
-	lectures := hosttest.New("Lectures")
-	chemistry := hosttest.New("Chemistry")
-	lectures.LinkBeside(chemistry)
-	chemistry.WriteFile("assets/only-chemistry.wav", "chem bytes")
+	chemistry := testsupport.NewSpace("Chemistry")
+	chemistry.Vault.SetFile("assets/only-chemistry.wav", "chem bytes")
+	files := newFiles(testsupport.NewSpaces(testsupport.NewSpace("Lectures"), chemistry))
 
-	raw, err := newFiles(lectures).ReadFile(t.Context(), "Chemistry", "assets/only-chemistry.wav")
+	raw, err := files.ReadFile(t.Context(), "Chemistry", "assets/only-chemistry.wav")
 
 	if err != nil || string(raw) != "chem bytes" {
 		t.Fatalf("ReadFile in Chemistry = %q, %v", raw, err)
@@ -26,12 +25,12 @@ func TestReadFileReadsTheVaultNamed(t *testing.T) {
 }
 
 func TestGetActiveVaultIDIsTheVaultTheHostShows(t *testing.T) {
-	lectures := hosttest.New("Lectures")
+	files := newFiles(testsupport.NewSpaces(testsupport.NewSpace("Lectures"), testsupport.NewSpace("Chemistry")))
 
-	id, err := newFiles(lectures).GetActiveVaultID(t.Context())
+	id, err := files.GetActiveVaultID(t.Context())
 
-	if err != nil || id != lectures.Vault().ID {
-		t.Fatalf("GetActiveVaultID = %q, %v, want %q", id, err, lectures.Vault().ID)
+	if err != nil || id != "Lectures" {
+		t.Fatalf("GetActiveVaultID = %q, %v, want Lectures", id, err)
 	}
 }
 

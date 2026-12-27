@@ -1,13 +1,13 @@
 /**
- * The page of connections in the settings tab, opened by the id `connections`. The connections,
- * the types and every key here are invented.
+ * The page of connections: the list, the dialog that adds or edits a connection, and the deletion.
+ * The connections, the types and every key here are invented.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { ConnectionFieldInfo, ConnectionInfo, ConnectionTypeInfo } from '@/entities/connection'
-import SettingsTab from './SettingsTab.vue'
-import { createInstallation, createSettingsState } from '@/testing/settings/installation'
+import ConnectionsPage from './ConnectionsPage.vue'
+import { createInstallation } from '@/testing/settings/installation'
 import { asFailure, asValue } from '@numen/result'
 import {
   click,
@@ -100,9 +100,9 @@ const mountPage = (
     types: ref(types),
     ...overrides,
   })
-  const wrapper = mount(SettingsTab, {
+  const wrapper = mount(ConnectionsPage, {
     attachTo: document.body,
-    props: { state: createSettingsState(installation, { initialPluginId: ref('connections') }) },
+    props: { connections: installation.connections },
   })
   return { installation, wrapper }
 }
