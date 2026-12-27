@@ -594,13 +594,13 @@ describe('the devices and the link of the identity store', () => {
   })
 
   it('says that the device was already removed when another device removed it first', async () => {
-    const { identity } = createAnsweredApi({
+    const { configuration } = createAnsweredApi({
       identity: {
         listDevices: () => ({ devices: [] }),
         revokeDevice: () => ({ error: WIRE_ERROR_CODE.NOT_FOUND }),
       },
     })
-    const store = createIdentityStore(identity, vi.fn())
+    const store = createIdentityStore(configuration.identity, vi.fn())
     expect(await store.devices.revoke('B')).toStrictEqual({
       ok: false,
       error: 'The device was already removed.',

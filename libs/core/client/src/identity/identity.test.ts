@@ -557,6 +557,17 @@ describe('createIdentityClient backup', () => {
     expect(sent).toMatchObject(answers)
   })
 
+  it('reads a check of words the core does not keep as no kept words', async () => {
+    const client = createClient({
+      confirmRecoveryWords: () =>
+        create(ConfirmRecoveryWordsResponseSchema, { error: ErrorCode.NOT_FOUND, detail: 'no' }),
+    })
+    expect(await client.backup.confirmWords([])).toStrictEqual({
+      ok: false,
+      error: { error: 'noKeptWords', message: 'no' },
+    })
+  })
+
   it('sends no proof to save a kit of the kept words', async () => {
     let sent: unknown = 'unset'
     const client = createClient({
