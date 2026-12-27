@@ -1,5 +1,5 @@
 /**
- * The changes of the history as the table shows them: the rows, the groups of agent runs and the
+ * The changes of the history as the table shows them: the rows, the change sets and the
  * choices of the source filter.
  */
 import type {
@@ -7,7 +7,7 @@ import type {
   HistoryKind,
   HistorySource,
   RestoreErrorCode,
-  UndoRunOutcome,
+  UndoChangeSetOutcome,
 } from '@numen/plugin-sdk'
 import type { ChangeRow, HistoryItem, Choice } from '../types'
 import { WORDS } from '../words'
@@ -28,7 +28,7 @@ const ACTIONS: Readonly<Record<HistoryKind, string>> = {
 const PLUGIN_PREFIX = 'plugin:'
 
 const getSourceText = (change: HistoryChange): string => {
-  if (change.run !== '') return WORDS.sourceAgent
+  if (change.changeSet !== '' && change.revertsChangeSet === '') return WORDS.sourceAgent
   if (change.caller === '') return WORDS.sourceYou
   return change.callerName === '' ? change.caller : change.callerName
 }
@@ -50,7 +50,7 @@ const createChangeRow = (change: HistoryChange, format: TimeFormat): ChangeRow =
 })
 
 /**
- * The items of the table, newest first: each change of an agent run goes under its run, which
+ * The items of the table, newest first: each change of a change set goes under its set, which
  * stands where the newest of its changes is.
  */
 export const groupChanges = (
@@ -58,26 +58,27 @@ export const groupChanges = (
   format: TimeFormat,
 ): readonly HistoryItem[] => {
   const items: HistoryItem[] = []
-  const runs = new Map<string, ChangeRow[]>()
+  const sets = new Map<string, ChangeRow[]>()
   for (const change of changes) {
     const row = createChangeRow(change, format)
-    if (change.run === '') {
+    if (change.changeSet === '') {
       items.push({ kind: 'change', key: `change:${change.id}`, row })
       continue
     }
-    const rows = runs.get(change.run)
+    const rows = sets.get(change.changeSet)
     if (rows) {
       rows.push(row)
       continue
     }
     const started = [row]
-    runs.set(change.run, started)
+    sets.set(change.changeSet, started)
     items.push({
-      kind: 'run',
-      key: `run:${change.run}`,
-      run: change.run,
+      kind: 'changeSet',
+      key: `set:${change.changeSet}`,
+      changeSet: change.changeSet,
       rows: started,
-      isUndone: change.isRunUndone,
+      isUndo: change.revertsChangeSet !== '',
+      isUndone: change.isReverted,
     })
   }
   return items
@@ -95,14 +96,14 @@ export const listSourceChoices = (plugins: ReadonlyMap<string, string>): readonl
   ...[...plugins].map(([id, name]) => ({ id: `${PLUGIN_PREFIX}${id}`, text: name })),
 ]
 
-/** The plugins that made changes outside an agent run, by id, with their names. */
+/** The plugins that made changes outside a change set, by id, with their names. */
 export const addPlugins = (
   known: ReadonlyMap<string, string>,
   changes: readonly HistoryChange[],
 ): ReadonlyMap<string, string> => {
   const plugins = new Map(known)
   for (const change of changes) {
-    if (change.caller !== '' && change.run === '') {
+    if (change.caller !== '' && change.changeSet === '') {
       plugins.set(change.caller, change.callerName === '' ? change.caller : change.callerName)
     }
   }
@@ -130,11 +131,11 @@ const RESTORE_FAILURES: Readonly<Record<RestoreErrorCode, string>> = {
 /** Why a change was not undone, in words. */
 export const describeRestoreFailure = (code: RestoreErrorCode): string => RESTORE_FAILURES[code]
 
-/** What an undo of a run did, in words: the files undone, then the files kept. */
-export const describeRunOutcome = (outcome: UndoRunOutcome): string => {
+/** What an undo of a change set did, in words: the files undone, then the files kept. */
+export const describeSetOutcome = (outcome: UndoChangeSetOutcome): string => {
   const parts = [
-    ...(outcome.undone.length > 0 ? [WORDS.runUndone(outcome.undone)] : []),
-    ...(outcome.kept.length > 0 ? [WORDS.runKept(outcome.kept)] : []),
+    ...(outcome.undone.length > 0 ? [WORDS.setUndone(outcome.undone)] : []),
+    ...(outcome.kept.length > 0 ? [WORDS.setKept(outcome.kept)] : []),
   ]
-  return parts.length === 0 ? WORDS.runNothing : parts.join('. ')
+  return parts.length === 0 ? WORDS.setNothing : parts.join('. ')
 }

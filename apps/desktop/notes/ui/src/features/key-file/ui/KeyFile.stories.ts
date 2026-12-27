@@ -16,7 +16,7 @@ const FRAME =
   'position:relative;contain:strict;inline-size:48rem;block-size:34rem;background:var(--numen-surface)'
 
 const meta: Meta = {
-  title: 'Window/Identity/Keychain',
+  title: 'Screens/Desktop/Identity/Keychain',
   parameters: { layout: 'fullscreen' },
 }
 

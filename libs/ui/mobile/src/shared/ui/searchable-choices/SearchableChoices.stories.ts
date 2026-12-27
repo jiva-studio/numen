@@ -13,7 +13,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Searchable choices',
+  title: 'Components/Phone/Rows/Searchable choices',
   component: SearchableChoices,
   args: { onChoose: fn() },
   render: (args) => ({
@@ -45,6 +45,7 @@ export const NarrowsAndChooses: Story = {
 
 /** An item that cannot be chosen stays unchosen when it is tapped. */
 export const KeepsADisabledItem: Story = {
+  tags: ['behavior'],
   play: async ({ args, canvasElement }) => {
     const garlic = within(canvasElement).getByRole('button', { name: 'Garlic' })
     await expect(garlic).toBeDisabled()

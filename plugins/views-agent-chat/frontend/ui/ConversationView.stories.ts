@@ -17,7 +17,7 @@ const { host: noAgent } = createAgentConnections({
 })
 
 const meta = {
-  title: 'Agent/Conversation view',
+  title: 'Plugins/Agent Chat/Conversation view',
   component: ConversationView,
   decorators: [decorateFrame],
   parameters: { layout: 'fullscreen' },

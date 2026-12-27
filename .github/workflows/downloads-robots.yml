@@ -1,0 +1,64 @@
+name: Downloads robots.txt
+
+# Puts .github/downloads/robots.txt at https://dl.numen.md/robots.txt, which keeps crawlers from
+# fetching the builds.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/downloads/robots.txt
+      - .github/workflows/downloads-robots.yml
+  workflow_dispatch:
+
+concurrency:
+  group: downloads-robots
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish
+    if: ${{ github.ref == 'refs/heads/main' }}
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - uses: ./.github/actions/install-lock-packages
+        with:
+          packages: "@bufbuild/protobuf"
+
+      - name: Publish robots.txt
+        env:
+          BUNNY_STORAGE_ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
+          BUNNY_STORAGE_ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
+          BUNNY_STORAGE_KEY: ${{ secrets.BUNNY_STORAGE_KEY }}
+          BUNNY_API_KEY: ${{ secrets.BUNNY_API_KEY }}
+          BUNNY_SERVED_FROM: ${{ vars.BUNNY_SERVED_FROM }}
+        run: |
+          set -euo pipefail
+          node tools/plugin-registry/storage.mjs put .github/downloads/robots.txt robots.txt
+          node tools/plugin-registry/storage.mjs purge robots.txt
+
+      # A purge is answered before it has reached every edge.
+      - name: Verify robots.txt
+        env:
+          SERVED_FROM: ${{ vars.BUNNY_SERVED_FROM }}
+        run: |
+          set -euo pipefail
+          for try in 1 2 3 4 5 6; do
+            [ "$try" = 1 ] || sleep 10
+            if curl -fsS "$SERVED_FROM/robots.txt" | cmp - .github/downloads/robots.txt; then exit 0; fi
+          done
+          echo "::error::$SERVED_FROM/robots.txt is not the published file"
+          exit 1

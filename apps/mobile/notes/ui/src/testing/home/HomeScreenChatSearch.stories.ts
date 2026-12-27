@@ -6,7 +6,7 @@ import { createHistoryAgent } from '@/testing/home/fixtures/historySearch'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
 const meta: Meta = {
-  title: 'Phone/Home screen/Chat search',
+  title: 'Screens/Phone/Chats/Chat search',
   ...PHONE_STORY,
   parameters: { trouble: { health: [], hasChatResults: true }, createAgent: createHistoryAgent },
 }
@@ -36,6 +36,7 @@ export const MixedResults: Story = {
 }
 
 export const ScrolledResults: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const results = await searchVault(canvasElement)
     const filters = within(results).getByRole('radio', { name: 'All' })

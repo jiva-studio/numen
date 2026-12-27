@@ -29,8 +29,14 @@ const getChoice = (line: string, pos: number) => {
   return { id, text, ...(group ? { group } : {}) }
 }
 
+const getChoices = (words: string) =>
+  words
+    .split('\n')
+    .filter((line) => line.length > 0)
+    .map(getChoice)
+
 const meta: Meta<Knobs> = {
-  title: 'Controls/Select',
+  title: 'Components/Common/Controls/Select',
   component: Select,
   parameters: { layout: 'centered' },
   argTypes: {
@@ -50,12 +56,7 @@ const meta: Meta<Knobs> = {
   render: (args) => ({
     components: { Select },
     setup: () => {
-      const choices = computed(() =>
-        args.words
-          .split('\n')
-          .filter((line) => line.length > 0)
-          .map(getChoice),
-      )
+      const choices = computed(() => getChoices(args.words))
       const current = ref(args.chosen)
       const onChange = (value: string): void => {
         current.value = value
@@ -126,19 +127,26 @@ export const OnShelves: Story = {
   },
 }
 
-/** Words far longer than the box drawing them. */
-export const FarTooLong: Story = {
-  args: { ...LONG_CHOICES, width: '10rem' },
-}
+const AWKWARD = [
+  { ...LONG_CHOICES, width: '10rem' },
+  { ...CYRILLIC_CHOICES, width: '14rem' },
+  { ...UNBROKEN_CHOICES, width: '10rem' },
+]
 
-/** Words in another script. */
-export const OtherScripts: Story = {
-  args: CYRILLIC_CHOICES,
-}
-
-/** A word with nothing in it to break at. */
-export const Unbroken: Story = {
-  args: { ...UNBROKEN_CHOICES, width: '10rem' },
+/** Words far longer than the box, words in another script, and a word with nothing in it to break at. */
+export const AwkwardText: Story = {
+  render: (args) => ({
+    components: { Select },
+    setup: () => ({
+      args,
+      rows: ref(AWKWARD.map((one) => ({ ...one, choices: getChoices(one.words) }))),
+    }),
+    template: `
+      <div v-for="(row, at) in rows" :key="at" :style="{ padding: '1rem 2rem', inlineSize: row.width }">
+        <Select v-model="row.chosen" aria-label="How large it is drawn" name="Choices" search-name="Search" empty-text="Nothing to choose" :choices="row.choices" :is-disabled="args.isDisabled" :is-searchable="args.isSearchable" />
+      </div>
+    `,
+  }),
 }
 
 /** No options: the list shows an empty message and offers nothing. */
@@ -203,6 +211,7 @@ export const Disabled: Story = { args: { isDisabled: true } }
 
 /** The keyboard focuses the control, opens it, and moves through the options. */
 export const OneStopOnTheWayRound: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await userEvent.tab()
     await expect(document.activeElement).toBe(control(canvasElement))
@@ -219,6 +228,7 @@ export const OneStopOnTheWayRound: Story = {
 
 /** Choosing an option hands on its id. */
 export const HandsOnTheChosenOption: Story = {
+  tags: ['behavior'],
   args: { onChange: fn() },
   play: async ({ canvasElement, args }) => {
     await openSelect(canvasElement)
@@ -231,6 +241,7 @@ export const HandsOnTheChosenOption: Story = {
 
 /** Typing jumps to the choice the letter begins. */
 export const TypingToJump: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await openSelect(canvasElement)
     await userEvent.keyboard('l')
@@ -240,6 +251,7 @@ export const TypingToJump: Story = {
 
 /** Escape puts the choices away and leaves what is in force alone. */
 export const EscapePutsItAway: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await openSelect(canvasElement)
     await userEvent.keyboard('{Escape}')
@@ -250,6 +262,7 @@ export const EscapePutsItAway: Story = {
 
 /** A press on the trigger of the open choices closes them, and the next press opens them again. */
 export const ClosesFromTheTrigger: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await pressTriggerThrice(canvasElement, rows)
   },
@@ -257,6 +270,7 @@ export const ClosesFromTheTrigger: Story = {
 
 /** A press on the trigger of an open searchable select closes its list, and the next opens it. */
 export const ClosesFromTheTriggerWhenSearchable: Story = {
+  tags: ['behavior'],
   args: { isSearchable: true },
   play: async ({ canvasElement }) => {
     await pressTriggerThrice(canvasElement, options)

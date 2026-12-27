@@ -238,7 +238,7 @@ func TestTheWriteOfARestoreIsRecordedAsThePersons(t *testing.T) {
 	f.restore(t, f.lastEntry(t, "Heat.md").ID)
 
 	last := f.lastEntry(t, "Heat.md")
-	if last.Caller != "" || last.Run != "" || last.HashAfter != domain.HashContent([]byte(heatBefore)) {
+	if last.Caller != "" || last.ChangeSet != "" || last.HashAfter != domain.HashContent([]byte(heatBefore)) {
 		t.Errorf("the write of the restore was recorded as %+v", last)
 	}
 }

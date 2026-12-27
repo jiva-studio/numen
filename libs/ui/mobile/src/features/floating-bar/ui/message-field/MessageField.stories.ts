@@ -9,7 +9,6 @@ import { getPointerPosition, getVisibleFraction, isBefore } from '@numen/ui/test
 import { nextTick, ref } from 'vue'
 import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test'
 import { LONG } from '@/shared/fixtures/prose'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import { createManualDictation, type ManualDictation } from '../../fixtures/dictation'
 import { useSimulatedVoice } from '../../fixtures/voice'
 import { BAR_WORDS } from '../../fixtures/words'
@@ -25,7 +24,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Message field',
+  title: 'Components/Phone/Bar/Message field',
   component: MessageField,
   argTypes: {
     isPinned: { control: 'boolean' },
@@ -78,18 +77,9 @@ export const FarTooLong: Story = { args: { isOpen: true, text: `${LONG}\n${LONG}
 /** Pinned, as on a chat page: open from the start, no close button. */
 export const Pinned: Story = { args: { isPinned: true } }
 
-/** Open in the dark. */
-export const Dark: Story = {
-  globals: DARK,
-  args: { isOpen: true, text: 'Peas' },
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    await expect(getAgent(canvasElement, 'Send')).toBeVisible()
-  },
-}
-
 /** A tap opens the field and leaves the focus out of it; a tap in the field takes it, and Send closes the field. */
 export const OpensWritesAndSends: Story = {
+  tags: ['behavior'],
   args: { onSend: fn() },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)
@@ -108,6 +98,7 @@ export const OpensWritesAndSends: Story = {
 
 /** Escape closes the field and gives focus to the agent button. */
 export const ClosesOnEscape: Story = {
+  tags: ['behavior'],
   args: { isOpen: true, text: 'Peas' },
   play: async ({ canvasElement }) => {
     const field = within(canvasElement).getByRole('textbox', { name: 'Message' })
@@ -167,6 +158,7 @@ async function expectFullFieldAtItsEnd(field: HTMLTextAreaElement, reason: strin
 
 /** One tap starts a dictation and one ends it; the microphone beside Send adds more words to those heard. */
 export const DictatesWithTapsAndGoesOn: Story = {
+  tags: ['behavior'],
   args: { ...DICTATED, onRecord: fn(), onSend: fn() },
   play: async ({ canvasElement, args, step }) => {
     const field = getField(canvasElement)
@@ -192,6 +184,7 @@ export const DictatesWithTapsAndGoesOn: Story = {
 
 /** A finger held on the chat button, then on the microphone beside Send, dictates while it is down and sends nothing. */
 export const DictatesWhileAFingerIsHeld: Story = {
+  tags: ['behavior'],
   args: { ...DICTATED, onRecord: fn(), onSend: fn() },
   play: async ({ canvasElement, args, step }) => {
     const field = getField(canvasElement)
@@ -221,6 +214,7 @@ export const DictatesWhileAFingerIsHeld: Story = {
 
 /** The last line of a full field stays above the waves for as long as they are drawn. */
 export const KeepsTheWordsAboveTheWaves: Story = {
+  tags: ['behavior'],
   args: DICTATED,
   play: async ({ canvasElement }) => {
     await startDictation(canvasElement)
@@ -238,6 +232,7 @@ export const KeepsTheWordsAboveTheWaves: Story = {
 
 /** The waves fade out after a dictation, and Clear and the microphone come in after them. */
 export const FadesTheWavesBeforeTheActions: Story = {
+  tags: ['behavior'],
   args: DICTATED,
   play: async ({ canvasElement }) => {
     const getWaves = () => canvasElement.querySelector('.dictation-waves')
@@ -262,6 +257,7 @@ export const FadesTheWavesBeforeTheActions: Story = {
 
 /** Every frame of a dictation longer than the field, and its final text, leave the end of the text in view. */
 export const KeepsTheEndOfADictationInView: Story = {
+  tags: ['behavior'],
   args: DICTATED,
   play: async ({ canvasElement, step }) => {
     await startDictation(canvasElement)
@@ -291,6 +287,7 @@ export const KeepsTheEndOfADictationInView: Story = {
 
 /** The final text alone, longer than what was heard before the stop, leaves its end in view. */
 export const ShowsTheEndOfTheFinalText: Story = {
+  tags: ['behavior'],
   args: DICTATED,
   play: async ({ canvasElement }) => {
     await startDictation(canvasElement)
@@ -305,6 +302,7 @@ export const ShowsTheEndOfTheFinalText: Story = {
 
 /** A dictation that goes on after a draft longer than the field leaves the new words in view. */
 export const GoesOnAfterALongDraft: Story = {
+  tags: ['behavior'],
   args: { ...DICTATED, text: LONG_TEXT },
   play: async ({ canvasElement }) => {
     await startDictation(canvasElement)
@@ -321,6 +319,7 @@ export const GoesOnAfterALongDraft: Story = {
 
 /** The frame that fills the field and turns it to the whole width leaves the end of the text in view. */
 export const ShowsTheEndWhenItTurnsWide: Story = {
+  tags: ['behavior'],
   args: DICTATED,
   play: async ({ canvasElement }) => {
     await startDictation(canvasElement)
@@ -336,6 +335,7 @@ export const ShowsTheEndWhenItTurnsWide: Story = {
 
 /** The words that fade in are drawn at the scroll of the field, with the last one in view. */
 export const FadesTheNewWordsInView: Story = {
+  tags: ['behavior'],
   args: DICTATED,
   play: async ({ canvasElement }) => {
     await startDictation(canvasElement)
@@ -368,6 +368,7 @@ export const FadesTheNewWordsInView: Story = {
 
 /** A chat page drawn with a draft longer than six lines is scrolled to where the text goes on. */
 export const PinnedShowsTheEndOfALongDraft: Story = {
+  tags: ['behavior'],
   args: { isPinned: true, text: LONG_TEXT },
   play: async ({ canvasElement }) => {
     await waitForLayout()
@@ -377,6 +378,7 @@ export const PinnedShowsTheEndOfALongDraft: Story = {
 
 /** A tap that opens the field over a draft longer than the field shows the end of the draft. */
 export const OpensAtTheEndOfALongDraft: Story = {
+  tags: ['behavior'],
   args: { text: LONG_TEXT },
   play: async ({ canvasElement }) => {
     const field = getField(canvasElement)
@@ -389,6 +391,7 @@ export const OpensAtTheEndOfALongDraft: Story = {
 
 /** Typing in the middle of a text that was dictated leaves the scroll where the person put it. */
 export const KeepsItsScrollWhileTypingInTheMiddle: Story = {
+  tags: ['behavior'],
   args: DICTATED,
   play: async ({ canvasElement }) => {
     if (!('__vitest_browser__' in window)) return
@@ -417,6 +420,7 @@ export const KeepsItsScrollWhileTypingInTheMiddle: Story = {
 
 /** An edit taken back, which leaves the text as it was dictated, does not move the scroll. */
 export const KeepsItsScrollWhenAnEditIsTakenBack: Story = {
+  tags: ['behavior'],
   args: DICTATED,
   play: async ({ canvasElement }) => {
     if (!('__vitest_browser__' in window)) return

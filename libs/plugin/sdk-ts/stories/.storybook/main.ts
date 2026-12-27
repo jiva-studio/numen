@@ -23,6 +23,7 @@ const extendViteConfig: NonNullable<StorybookConfig['viteFinal']> = (config) => 
 const config: StorybookConfig = {
   stories: ['../../../../../plugins/*/frontend/**/*.stories.ts'],
   addons: ['@storybook/addon-vitest'],
+  tags: { behavior: { defaultFilterSelection: 'exclude' } },
   framework: { name: '@storybook/vue3-vite', options: {} },
   ...(drawing ? { viteFinal: extendViteConfig } : {}),
 }

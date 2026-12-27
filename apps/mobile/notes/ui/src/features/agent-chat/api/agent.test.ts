@@ -19,8 +19,8 @@ import { WORDS } from '../words'
 import { createAgentApi } from './agent'
 
 type CallRequest = Parameters<NonNullable<NonNullable<CoreAnswers['connectionCalls']>['call']>>[0]
-type UndoRun = NonNullable<NonNullable<CoreAnswers['history']>['undoRun']>
-type UndoRequest = Parameters<UndoRun>[0]
+type UndoChangeSet = NonNullable<NonNullable<CoreAnswers['history']>['undoChangeSet']>
+type UndoRequest = Parameters<UndoChangeSet>[0]
 
 // The values of ErrorCode, FailureReason and HealthSeverity of numen.v1, which a window reads through @numen/core-client
 // only.
@@ -89,7 +89,7 @@ function createAgentCore(
   frames: readonly object[],
   onFrame: (index: number) => void = () => undefined,
   healthItems: readonly (typeof LIMIT)[] = [],
-  undoRun: UndoRun = () => ({ undone: [], kept: [] }),
+  undoChangeSet: UndoChangeSet = () => ({ undone: [], kept: [] }),
 ) {
   const calls: CallRequest[] = []
   const undos: UndoRequest[] = []
@@ -129,9 +129,9 @@ function createAgentCore(
       },
     },
     history: {
-      undoRun: (request, context) => {
+      undoChangeSet: (request, context) => {
         undos.push(request)
-        return undoRun(request, context)
+        return undoChangeSet(request, context)
       },
     },
   })
@@ -350,7 +350,7 @@ describe('the agent of the core', () => {
 
     const undone = await core.agent.undo('garden', 'run-seeds')
 
-    expect(core.undos).toMatchObject([{ vaultId: 'garden', run: 'run-seeds' }])
+    expect(core.undos).toMatchObject([{ vaultId: 'garden', changeSet: 'run-seeds' }])
     expect(undone).toStrictEqual({
       ok: true,
       value: { undone: ['Plans/Seeds 2027.md'], kept: ['Beds/Compost.md'] },

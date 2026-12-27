@@ -33,8 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// HistoryServiceUndoRunProcedure is the fully-qualified name of the HistoryService's UndoRun RPC.
-	HistoryServiceUndoRunProcedure = "/numen.v1.HistoryService/UndoRun"
+	// HistoryServiceUndoChangeSetProcedure is the fully-qualified name of the HistoryService's
+	// UndoChangeSet RPC.
+	HistoryServiceUndoChangeSetProcedure = "/numen.v1.HistoryService/UndoChangeSet"
 	// HistoryServiceListChangesProcedure is the fully-qualified name of the HistoryService's
 	// ListChanges RPC.
 	HistoryServiceListChangesProcedure = "/numen.v1.HistoryService/ListChanges"
@@ -45,12 +46,14 @@ const (
 
 // HistoryServiceClient is a client for the numen.v1.HistoryService service.
 type HistoryServiceClient interface {
-	// UndoRun gives the files an agent run wrote the state they had before it:
-	// a written file its content before, a created file goes to the trash, a
-	// moved or removed file goes back where it was. A file changed since the run
-	// is left as it is and named in kept. A vault not on the list answers
-	// NOT_FOUND.
-	UndoRun(context.Context, *connect.Request[v1.UndoRunRequest]) (*connect.Response[v1.UndoRunResponse], error)
+	// UndoChangeSet gives the files a change set wrote the state they had before
+	// it: a written file its content before, a created file goes to the trash, a
+	// moved or removed file goes back where it was. A file changed since is left
+	// as it is and named in kept. The writes of the undo are the person's, in a
+	// new change set that reverts the one named, so the undo is undone the same
+	// way. An undo that writes nothing records nothing. A vault not on the list
+	// answers NOT_FOUND.
+	UndoChangeSet(context.Context, *connect.Request[v1.UndoChangeSetRequest]) (*connect.Response[v1.UndoChangeSetResponse], error)
 	// ListChanges lists the writes made to a vault through the core, newest
 	// first, a page at a time. The history of a vault taken off the list stays
 	// and is listed.
@@ -77,10 +80,10 @@ func NewHistoryServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 	baseURL = strings.TrimRight(baseURL, "/")
 	historyServiceMethods := v1.File_numen_v1_history_proto.Services().ByName("HistoryService").Methods()
 	return &historyServiceClient{
-		undoRun: connect.NewClient[v1.UndoRunRequest, v1.UndoRunResponse](
+		undoChangeSet: connect.NewClient[v1.UndoChangeSetRequest, v1.UndoChangeSetResponse](
 			httpClient,
-			baseURL+HistoryServiceUndoRunProcedure,
-			connect.WithSchema(historyServiceMethods.ByName("UndoRun")),
+			baseURL+HistoryServiceUndoChangeSetProcedure,
+			connect.WithSchema(historyServiceMethods.ByName("UndoChangeSet")),
 			connect.WithClientOptions(opts...),
 		),
 		listChanges: connect.NewClient[v1.ListChangesRequest, v1.ListChangesResponse](
@@ -100,14 +103,14 @@ func NewHistoryServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // historyServiceClient implements HistoryServiceClient.
 type historyServiceClient struct {
-	undoRun       *connect.Client[v1.UndoRunRequest, v1.UndoRunResponse]
+	undoChangeSet *connect.Client[v1.UndoChangeSetRequest, v1.UndoChangeSetResponse]
 	listChanges   *connect.Client[v1.ListChangesRequest, v1.ListChangesResponse]
 	restoreChange *connect.Client[v1.RestoreChangeRequest, v1.RestoreChangeResponse]
 }
 
-// UndoRun calls numen.v1.HistoryService.UndoRun.
-func (c *historyServiceClient) UndoRun(ctx context.Context, req *connect.Request[v1.UndoRunRequest]) (*connect.Response[v1.UndoRunResponse], error) {
-	return c.undoRun.CallUnary(ctx, req)
+// UndoChangeSet calls numen.v1.HistoryService.UndoChangeSet.
+func (c *historyServiceClient) UndoChangeSet(ctx context.Context, req *connect.Request[v1.UndoChangeSetRequest]) (*connect.Response[v1.UndoChangeSetResponse], error) {
+	return c.undoChangeSet.CallUnary(ctx, req)
 }
 
 // ListChanges calls numen.v1.HistoryService.ListChanges.
@@ -122,12 +125,14 @@ func (c *historyServiceClient) RestoreChange(ctx context.Context, req *connect.R
 
 // HistoryServiceHandler is an implementation of the numen.v1.HistoryService service.
 type HistoryServiceHandler interface {
-	// UndoRun gives the files an agent run wrote the state they had before it:
-	// a written file its content before, a created file goes to the trash, a
-	// moved or removed file goes back where it was. A file changed since the run
-	// is left as it is and named in kept. A vault not on the list answers
-	// NOT_FOUND.
-	UndoRun(context.Context, *connect.Request[v1.UndoRunRequest]) (*connect.Response[v1.UndoRunResponse], error)
+	// UndoChangeSet gives the files a change set wrote the state they had before
+	// it: a written file its content before, a created file goes to the trash, a
+	// moved or removed file goes back where it was. A file changed since is left
+	// as it is and named in kept. The writes of the undo are the person's, in a
+	// new change set that reverts the one named, so the undo is undone the same
+	// way. An undo that writes nothing records nothing. A vault not on the list
+	// answers NOT_FOUND.
+	UndoChangeSet(context.Context, *connect.Request[v1.UndoChangeSetRequest]) (*connect.Response[v1.UndoChangeSetResponse], error)
 	// ListChanges lists the writes made to a vault through the core, newest
 	// first, a page at a time. The history of a vault taken off the list stays
 	// and is listed.
@@ -150,10 +155,10 @@ type HistoryServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewHistoryServiceHandler(svc HistoryServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	historyServiceMethods := v1.File_numen_v1_history_proto.Services().ByName("HistoryService").Methods()
-	historyServiceUndoRunHandler := connect.NewUnaryHandler(
-		HistoryServiceUndoRunProcedure,
-		svc.UndoRun,
-		connect.WithSchema(historyServiceMethods.ByName("UndoRun")),
+	historyServiceUndoChangeSetHandler := connect.NewUnaryHandler(
+		HistoryServiceUndoChangeSetProcedure,
+		svc.UndoChangeSet,
+		connect.WithSchema(historyServiceMethods.ByName("UndoChangeSet")),
 		connect.WithHandlerOptions(opts...),
 	)
 	historyServiceListChangesHandler := connect.NewUnaryHandler(
@@ -170,8 +175,8 @@ func NewHistoryServiceHandler(svc HistoryServiceHandler, opts ...connect.Handler
 	)
 	return "/numen.v1.HistoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case HistoryServiceUndoRunProcedure:
-			historyServiceUndoRunHandler.ServeHTTP(w, r)
+		case HistoryServiceUndoChangeSetProcedure:
+			historyServiceUndoChangeSetHandler.ServeHTTP(w, r)
 		case HistoryServiceListChangesProcedure:
 			historyServiceListChangesHandler.ServeHTTP(w, r)
 		case HistoryServiceRestoreChangeProcedure:
@@ -185,8 +190,8 @@ func NewHistoryServiceHandler(svc HistoryServiceHandler, opts ...connect.Handler
 // UnimplementedHistoryServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedHistoryServiceHandler struct{}
 
-func (UnimplementedHistoryServiceHandler) UndoRun(context.Context, *connect.Request[v1.UndoRunRequest]) (*connect.Response[v1.UndoRunResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HistoryService.UndoRun is not implemented"))
+func (UnimplementedHistoryServiceHandler) UndoChangeSet(context.Context, *connect.Request[v1.UndoChangeSetRequest]) (*connect.Response[v1.UndoChangeSetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HistoryService.UndoChangeSet is not implemented"))
 }
 
 func (UnimplementedHistoryServiceHandler) ListChanges(context.Context, *connect.Request[v1.ListChangesRequest]) (*connect.Response[v1.ListChangesResponse], error) {

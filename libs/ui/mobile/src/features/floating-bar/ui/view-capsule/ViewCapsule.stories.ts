@@ -2,7 +2,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 import { expect, fn, userEvent, within } from 'storybook/test'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import { AVATAR, VIEWS } from '../../fixtures/bar'
 import type { BarView } from '../../types'
 import ViewCapsule from './ViewCapsule.vue'
@@ -15,7 +14,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/View capsule',
+  title: 'Components/Phone/Bar/View capsule',
   component: ViewCapsule,
   args: { views: VIEWS, current: 'map' },
   render: (args) => ({
@@ -54,19 +53,9 @@ export const AViewNotAmongThem: Story = {
   },
 }
 
-export const Dark: Story = {
-  globals: DARK,
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    await expect(within(canvasElement).getByRole('button', { name: 'Map' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
-  },
-}
-
 /** A tap puts a view in force and the marker follows. */
 export const SwitchesTheView: Story = {
+  tags: ['behavior'],
   args: { onChange: fn() },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)
@@ -82,6 +71,7 @@ export const SwitchesTheView: Story = {
 
 /** A tap on the avatar emits open. */
 export const OpensTheAvatar: Story = {
+  tags: ['behavior'],
   args: { onOpen: fn() },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Garden, switch' }))

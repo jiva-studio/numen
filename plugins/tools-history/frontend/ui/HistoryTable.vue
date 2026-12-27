@@ -1,9 +1,9 @@
 <script setup lang="ts">
-/** The table of changes, newest first, the changes of an agent run under a row of the run. */
+/** The table of changes, newest first, the changes of a change set under a row of the set. */
 import type { HistoryItem } from '../types'
 import { WORDS as words } from '../words'
 import ChangeRow from './ChangeRow.vue'
-import RunRow from './RunRow.vue'
+import ChangeSetRow from './ChangeSetRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
@@ -14,7 +14,7 @@ defineProps<{
 /* --------------------------------- Emits ---------------------------------- */
 const emit = defineEmits<{
   undoChange: [id: number]
-  undoRun: [run: string]
+  undoChangeSet: [changeSet: string]
 }>()
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -22,8 +22,8 @@ function onUndoChange(id: number) {
   emit('undoChange', id)
 }
 
-function onUndoRun(run: string) {
-  emit('undoRun', run)
+function onUndoChangeSet(changeSet: string) {
+  emit('undoChangeSet', changeSet)
 }
 </script>
 
@@ -39,14 +39,14 @@ function onUndoRun(run: string) {
       </tr>
     </thead>
     <tbody v-for="item in items" :key="item.key">
-      <template v-if="item.kind === 'run'">
-        <RunRow :item="item" :result="results.get(item.key) ?? ''" @undo="onUndoRun" />
+      <template v-if="item.kind === 'changeSet'">
+        <ChangeSetRow :item="item" :result="results.get(item.key) ?? ''" @undo="onUndoChangeSet" />
         <ChangeRow
           v-for="row in item.rows"
           :key="row.id"
           :row="row"
           :result="results.get(`change:${row.id}`) ?? ''"
-          is-in-run
+          is-in-set
           @undo="onUndoChange"
         />
       </template>
@@ -54,7 +54,7 @@ function onUndoRun(run: string) {
         v-else
         :row="item.row"
         :result="results.get(item.key) ?? ''"
-        :is-in-run="false"
+        :is-in-set="false"
         @undo="onUndoChange"
       />
     </tbody>

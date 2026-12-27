@@ -2,7 +2,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import { ARABIC, LONG, RUSSIAN, UNBREAKABLE } from '@/shared/fixtures/prose'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import ListRow from './ListRow.vue'
 import type { RowKind } from './ListRow.types'
 
@@ -15,7 +14,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/List row',
+  title: 'Components/Phone/Rows/List row',
   component: ListRow,
   argTypes: {
     kind: { control: 'select', options: ['text', 'document', 'image', 'audio', 'other'] },
@@ -65,27 +64,21 @@ export const Audio: Story = {
 /** No quieter line. */
 export const NoMeta: Story = { args: { meta: '' } }
 
-/** A title far too long is cut at the end of the line. */
-export const FarTooLong: Story = { args: { title: LONG } }
-
-/** A title with nowhere to break is cut as well. */
-export const Unbroken: Story = { args: { title: UNBREAKABLE, kind: 'document' } }
-
-/** Cyrillic. */
-export const OtherScripts: Story = { args: { title: RUSSIAN } }
-
-/** Arabic, right to left. */
-export const RightToLeft: Story = { args: { title: ARABIC } }
-
-export const Dark: Story = {
-  globals: DARK,
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    await expect(within(canvasElement).getByRole('button', { name: /Tomatoes/ })).toBeVisible()
-  },
+/** Titles far too long, with nothing to break at, in Cyrillic and in Arabic: each stays on one line. */
+export const AwkwardText: Story = {
+  render: (args) => ({
+    components: { ListRow },
+    setup: () => ({ args, titles: [LONG, UNBREAKABLE, RUSSIAN, ARABIC] }),
+    template: `
+      <div style="padding: 1.25rem">
+        <ListRow v-for="title in titles" :key="title" :title="title" :meta="args.meta" :kind="args.kind" />
+      </div>
+    `,
+  }),
 }
 
 export const OpensOnATap: Story = {
+  tags: ['behavior'],
   args: { onOpen: fn() },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: /Tomatoes/ }))

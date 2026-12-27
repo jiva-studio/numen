@@ -48,7 +48,7 @@ const createPage = (setup: Setup) => {
 }
 
 const meta = {
-  title: 'NumenSync/SharedFolders',
+  title: 'Plugins/Numen Sync/Shared folders',
   decorators: [decorateWithFrame],
   render: (args) => ({
     components: { Page: args.page },

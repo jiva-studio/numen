@@ -10,7 +10,7 @@ import WorkspacePane from './WorkspacePane.vue'
 import { RUSSIAN } from '@/shared/fixtures/prose'
 
 const meta = {
-  title: 'Workspace/Pane',
+  title: 'Components/Desktop/Workspace/Pane',
   component: WorkspacePane,
   parameters: {
     layout: 'fullscreen',
@@ -91,6 +91,7 @@ export const ShownAgain: Story = {
 
 /** A tab shows no tooltip for its title; hovering its mark shows the mark tooltip. */
 export const TabNamedByTooltip: Story = {
+  tags: ['behavior'],
   args: { pane: createPane('main', [NOTE_TAB, BESIDE], NOTE_TAB) },
   render: (args) => ({
     components: { WorkspacePane },

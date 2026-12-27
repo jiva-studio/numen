@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import QrCode from './QrCode.vue'
 
 const meta = {
-  title: 'QrCode',
+  title: 'Components/Common/Content/QR code',
   component: QrCode,
   parameters: { layout: 'centered' },
 } satisfies Meta<typeof QrCode>

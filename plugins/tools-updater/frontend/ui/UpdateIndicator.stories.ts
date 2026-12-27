@@ -4,21 +4,12 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, within } from 'storybook/test'
-import type { Update } from '../api/updater'
+import { UPDATE } from '../fixtures/update'
 import UpdateIndicator from './UpdateIndicator.vue'
 import '../styles.css'
 
-const UPDATE: Update = {
-  version: '2026.11.12',
-  build: 960,
-  channel: 'stable',
-  releasedAt: '2026-11-08T12:00:00Z',
-  notesUrl: 'https://example.org/notes',
-  downloadUrl: 'https://example.org/download',
-}
-
 const meta = {
-  title: 'Update notifier/Version chip',
+  title: 'Plugins/Update Notifier/Version chip',
   component: UpdateIndicator,
   parameters: { layout: 'fullscreen' },
   args: { version: '2026.11.2', update: UPDATE, platform: 'linux' },
@@ -47,19 +38,4 @@ export const Available: Story = {
       'Update available',
     )
   },
-}
-
-/** The chip in the title bar of the window while an update waits, its tooltip shown. */
-export const InTheWindow: Story = {
-  ...Available,
-  tags: ['screenshot'],
-  parameters: {
-    frame: { place: 'title-status', notePath: 'Physics/Heat death.md' },
-    screenshot: [{ name: 'update' }],
-  },
-  render: (args) => ({
-    components: { UpdateIndicator },
-    setup: () => ({ args }),
-    template: '<UpdateIndicator v-bind="args" />',
-  }),
 }

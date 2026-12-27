@@ -20,7 +20,7 @@ const LONG: Found = Array.from({ length: 30 }, (_, index) => ({
 }))
 
 const meta = {
-  title: 'Plex/Quick Link Popover',
+  title: 'Plugins/Plex Graph/Quick link popover',
   component: PlexQuickLinkPopover,
   parameters: { layout: 'fullscreen' },
   args: { at: { x: 300.4, y: 200.6 }, relation: 'child', search: async () => [] },

@@ -29,7 +29,7 @@ func getSave(path string, at time.Time) history.Entry {
 
 func getAgentWrite(path string, at time.Time) history.Entry {
 	entry := getSave(path, at)
-	entry.Caller, entry.Run = agentsPlugin, heatRun
+	entry.Caller, entry.ChangeSet = agentsPlugin, heatRun
 	return entry
 }
 
@@ -162,6 +162,33 @@ func TestQueryLimitIsWithinOneAndTheMaximum(t *testing.T) {
 	for limit, want := range cases {
 		if got := (history.Query{Limit: limit}).GetLimit(); got != want {
 			t.Errorf("a query with limit %d holds %d entries, want %d", limit, got, want)
+		}
+	}
+}
+
+func TestARevertThatIsNotRevertedMarksTheChangeSet(t *testing.T) {
+	undo := history.Revert{ChangeSet: "undo", Reverts: "run", LastID: 2}
+	redo := history.Revert{ChangeSet: "redo", Reverts: "undo", LastID: 3}
+	again := history.Revert{ChangeSet: "again", Reverts: "redo", LastID: 4}
+	cases := []struct {
+		name    string
+		reverts []history.Revert
+		want    bool
+	}{
+		{"nothing reverts it", nil, false},
+		{"undone", []history.Revert{undo}, true},
+		{"the undo is undone", []history.Revert{undo, redo}, false},
+		{"the undo of the undo is undone", []history.Revert{undo, redo, again}, true},
+		{"undone once more", []history.Revert{undo, redo, {ChangeSet: "second", Reverts: "run", LastID: 5}}, true},
+		{"written after the undo", []history.Revert{{ChangeSet: "undo", Reverts: "run", LastID: 0}}, false},
+	}
+	for _, c := range cases {
+		entries := []history.Entry{{ID: 1, ChangeSet: "run"}}
+
+		history.MarkReverted(entries, c.reverts)
+
+		if entries[0].IsReverted != c.want {
+			t.Errorf("%s: reverted is %v, want %v", c.name, entries[0].IsReverted, c.want)
 		}
 	}
 }

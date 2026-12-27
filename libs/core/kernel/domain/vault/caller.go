@@ -4,7 +4,8 @@ import "context"
 
 type (
 	callerKey        struct{}
-	runKey           struct{}
+	changeSetKey     struct{}
+	revertedKey      struct{}
 	vaultProviderKey struct{}
 )
 
@@ -23,18 +24,32 @@ func GetCaller(ctx context.Context) string {
 	return pluginID
 }
 
-// WithRun returns a context that names the agent run a write is made for.
-func WithRun(ctx context.Context, run string) context.Context {
-	return context.WithValue(ctx, runKey{}, run)
+// WithChangeSet returns a context that names the change set a write belongs to.
+func WithChangeSet(ctx context.Context, changeSet string) context.Context {
+	return context.WithValue(ctx, changeSetKey{}, changeSet)
 }
 
-// GetRun returns the run WithRun named, or "" for a write outside a run.
-func GetRun(ctx context.Context) string {
-	run, ok := ctx.Value(runKey{}).(string)
+// A write on its own, one that no run and no undo groups, has the empty change set.
+func GetChangeSet(ctx context.Context) string {
+	changeSet, ok := ctx.Value(changeSetKey{}).(string)
 	if !ok {
 		return ""
 	}
-	return run
+	return changeSet
+}
+
+// WithRevertedChangeSet returns a context that names the change set a write undoes.
+func WithRevertedChangeSet(ctx context.Context, changeSet string) context.Context {
+	return context.WithValue(ctx, revertedKey{}, changeSet)
+}
+
+// GetRevertedChangeSet returns the change set WithRevertedChangeSet named, or "" for a write that undoes none.
+func GetRevertedChangeSet(ctx context.Context) string {
+	changeSet, ok := ctx.Value(revertedKey{}).(string)
+	if !ok {
+		return ""
+	}
+	return changeSet
 }
 
 // WithVaultProvider returns a context that marks the caller as a plugin whose manifest declares the capability

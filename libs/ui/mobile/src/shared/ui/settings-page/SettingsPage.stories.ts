@@ -6,7 +6,7 @@ import { ValueRow } from '../value-row'
 import SettingsPage from './SettingsPage.vue'
 
 const meta: Meta = {
-  title: 'Phone/Settings page',
+  title: 'Components/Phone/Pages/Settings page',
   component: SettingsPage,
   render: () => ({
     components: { SettingsPage, SettingsGroup, ValueRow },

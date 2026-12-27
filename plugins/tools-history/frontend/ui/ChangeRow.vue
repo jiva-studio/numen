@@ -8,7 +8,7 @@ import { WORDS as words } from '../words'
 const props = defineProps<{
   row: ChangeRow
   result: string
-  isInRun: boolean
+  isInSet: boolean
 }>()
 
 /* --------------------------------- Emits ---------------------------------- */
@@ -21,7 +21,7 @@ function onUndo() {
 </script>
 
 <template>
-  <tr class="history-row" :class="{ 'history-row--in-run': isInRun }">
+  <tr class="history-row" :class="{ 'history-row--in-run': isInSet }">
     <td class="history-row__time">{{ row.timeText }}</td>
     <td class="history-row__file">
       <span class="history-row__path">{{ row.path }}</span>

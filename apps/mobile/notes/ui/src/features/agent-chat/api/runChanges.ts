@@ -31,7 +31,7 @@ async function listRunEntries(
 ): Promise<Result<readonly HistoryEntry[], string>> {
   const entries: HistoryEntry[] = []
   const isOlder = (entry: HistoryEntry): boolean =>
-    !runs.has(entry.run) && Number(entry.timeUnixMs) < startedAt
+    !runs.has(entry.changeSet) && Number(entry.timeUnixMs) < startedAt
   let before = 0n
   for (;;) {
     const page = await history.listChanges({
@@ -41,7 +41,7 @@ async function listRunEntries(
       limit: PAGE_SIZE,
     })
     if (page.error) return asFailure(formatErrorCode(page.error))
-    entries.push(...page.changes.filter((entry) => runs.has(entry.run)))
+    entries.push(...page.changes.filter((entry) => runs.has(entry.changeSet)))
     const last = page.changes.at(-1)
     if (!last || page.changes.length < PAGE_SIZE || page.changes.some(isOlder))
       return asValue(entries)
@@ -90,10 +90,10 @@ async function readRunReplies(
   const replies = new Map<string, RunReply>()
   if (!entries.ok) return replies
   for (const run of asked.runs) {
-    const written = entries.value.filter((entry) => entry.run === run)
+    const written = entries.value.filter((entry) => entry.changeSet === run)
     const changes = getChanges(written)
-    // An undo marks every change the run had by then: an unmarked newest change was written after it.
-    const undo = written[0]?.isRunUndone ? { isOffered: false, note: WORDS.undone } : undefined
+    // An undo reverts every change the run had by then: a newest change that is not reverted was written after it.
+    const undo = written[0]?.isReverted ? { isOffered: false, note: WORDS.undone } : undefined
     if (changes.length > 0) replies.set(run, { changes, run, ...(undo ? { undo } : {}) })
   }
   return replies
@@ -116,14 +116,14 @@ export async function readRunReply(
 
 /** The runs of the agent over the history of the core: what they changed, and their undo. */
 export function createRunApi(
-  history: Pick<HistoryClient, 'listChanges' | 'undoRun'>,
+  history: Pick<HistoryClient, 'listChanges' | 'undoChangeSet'>,
 ): Pick<Agent, 'readRunReplies' | 'undo'> {
   return {
     readRunReplies: (vaultId, runs, since) =>
       readRunReplies(history, { vaultId, runs: new Set(runs), startedAt: since }),
     undo: async (vaultId, run) => {
       try {
-        const response = await history.undoRun({ vaultId, run })
+        const response = await history.undoChangeSet({ vaultId, changeSet: run })
         if (response.error) return asFailure(formatErrorCode(response.error))
         return asValue({ undone: response.undone, kept: response.kept })
       } catch {

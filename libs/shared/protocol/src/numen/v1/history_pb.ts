@@ -12,46 +12,47 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/history.proto.
  */
 export const file_numen_v1_history: GenFile = /*@__PURE__*/
-  fileDesc("ChZudW1lbi92MS9oaXN0b3J5LnByb3RvEghudW1lbi52MSIvCg5VbmRvUnVuUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRILCgNydW4YAiABKAkiUwoPVW5kb1J1blJlc3BvbnNlEg4KBnVuZG9uZRgBIAMoCRIMCgRrZXB0GAIgAygJEiIKBWVycm9yGAMgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIowBChJMaXN0Q2hhbmdlc1JlcXVlc3QSEAoIdmF1bHRfaWQYASABKAkSDgoGYmVmb3JlGAIgASgDEg0KBWxpbWl0GAMgASgFEgwKBHBhdGgYBCABKAkSJwoGc291cmNlGAUgASgOMhcubnVtZW4udjEuSGlzdG9yeVNvdXJjZRIOCgZjYWxsZXIYBiABKAkiqwEKDUhpc3RvcnlDaGFuZ2USCgoCaWQYASABKAMSFAoMdGltZV91bml4X21zGAIgASgDEgwKBGtpbmQYAyABKAkSDAoEcGF0aBgEIAEoCRITCgtwYXRoX2JlZm9yZRgFIAEoCRIOCgZjYWxsZXIYBiABKAkSCwoDcnVuGAcgASgJEhMKC2NhbGxlcl9uYW1lGAggASgJEhUKDWlzX3J1bl91bmRvbmUYCSABKAgiYwoTTGlzdENoYW5nZXNSZXNwb25zZRIoCgdjaGFuZ2VzGAEgAygLMhcubnVtZW4udjEuSGlzdG9yeUNoYW5nZRIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSI0ChRSZXN0b3JlQ2hhbmdlUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIKCgJpZBgCIAEoAyI7ChVSZXN0b3JlQ2hhbmdlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUqfwoNSGlzdG9yeVNvdXJjZRIeChpISVNUT1JZX1NPVVJDRV9VTlNQRUNJRklFRBAAEhkKFUhJU1RPUllfU09VUkNFX1BFUlNPThABEhgKFEhJU1RPUllfU09VUkNFX0FHRU5UEAISGQoVSElTVE9SWV9TT1VSQ0VfUExVR0lOEAMy7gEKDkhpc3RvcnlTZXJ2aWNlEj4KB1VuZG9SdW4SGC5udW1lbi52MS5VbmRvUnVuUmVxdWVzdBoZLm51bWVuLnYxLlVuZG9SdW5SZXNwb25zZRJKCgtMaXN0Q2hhbmdlcxIcLm51bWVuLnYxLkxpc3RDaGFuZ2VzUmVxdWVzdBodLm51bWVuLnYxLkxpc3RDaGFuZ2VzUmVzcG9uc2USUAoNUmVzdG9yZUNoYW5nZRIeLm51bWVuLnYxLlJlc3RvcmVDaGFuZ2VSZXF1ZXN0Gh8ubnVtZW4udjEuUmVzdG9yZUNoYW5nZVJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_shared]);
+  fileDesc("ChZudW1lbi92MS9oaXN0b3J5LnByb3RvEghudW1lbi52MSI8ChRVbmRvQ2hhbmdlU2V0UmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRISCgpjaGFuZ2Vfc2V0GAIgASgJIlkKFVVuZG9DaGFuZ2VTZXRSZXNwb25zZRIOCgZ1bmRvbmUYASADKAkSDAoEa2VwdBgCIAMoCRIiCgVlcnJvchgDIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSKMAQoSTGlzdENoYW5nZXNSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgJEg4KBmJlZm9yZRgCIAEoAxINCgVsaW1pdBgDIAEoBRIMCgRwYXRoGAQgASgJEicKBnNvdXJjZRgFIAEoDjIXLm51bWVuLnYxLkhpc3RvcnlTb3VyY2USDgoGY2FsbGVyGAYgASgJIswBCg1IaXN0b3J5Q2hhbmdlEgoKAmlkGAEgASgDEhQKDHRpbWVfdW5peF9tcxgCIAEoAxIMCgRraW5kGAMgASgJEgwKBHBhdGgYBCABKAkSEwoLcGF0aF9iZWZvcmUYBSABKAkSDgoGY2FsbGVyGAYgASgJEhIKCmNoYW5nZV9zZXQYByABKAkSEwoLY2FsbGVyX25hbWUYCCABKAkSGgoScmV2ZXJ0c19jaGFuZ2Vfc2V0GAkgASgJEhMKC2lzX3JldmVydGVkGAogASgIImMKE0xpc3RDaGFuZ2VzUmVzcG9uc2USKAoHY2hhbmdlcxgBIAMoCzIXLm51bWVuLnYxLkhpc3RvcnlDaGFuZ2USIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiNAoUUmVzdG9yZUNoYW5nZVJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAkSCgoCaWQYAiABKAMiOwoVUmVzdG9yZUNoYW5nZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlKn8KDUhpc3RvcnlTb3VyY2USHgoaSElTVE9SWV9TT1VSQ0VfVU5TUEVDSUZJRUQQABIZChVISVNUT1JZX1NPVVJDRV9QRVJTT04QARIYChRISVNUT1JZX1NPVVJDRV9BR0VOVBACEhkKFUhJU1RPUllfU09VUkNFX1BMVUdJThADMoACCg5IaXN0b3J5U2VydmljZRJQCg1VbmRvQ2hhbmdlU2V0Eh4ubnVtZW4udjEuVW5kb0NoYW5nZVNldFJlcXVlc3QaHy5udW1lbi52MS5VbmRvQ2hhbmdlU2V0UmVzcG9uc2USSgoLTGlzdENoYW5nZXMSHC5udW1lbi52MS5MaXN0Q2hhbmdlc1JlcXVlc3QaHS5udW1lbi52MS5MaXN0Q2hhbmdlc1Jlc3BvbnNlElAKDVJlc3RvcmVDaGFuZ2USHi5udW1lbi52MS5SZXN0b3JlQ2hhbmdlUmVxdWVzdBofLm51bWVuLnYxLlJlc3RvcmVDaGFuZ2VSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared]);
 
 /**
- * @generated from message numen.v1.UndoRunRequest
+ * @generated from message numen.v1.UndoChangeSetRequest
  */
-export type UndoRunRequest = Message<"numen.v1.UndoRunRequest"> & {
+export type UndoChangeSetRequest = Message<"numen.v1.UndoChangeSetRequest"> & {
   /**
    * @generated from field: string vault_id = 1;
    */
   vaultId: string;
 
   /**
-   * The id the window gave the question as app/run in the tool context.
+   * The change set. The writes of an agent run are in the one named by the id
+   * the window gave the question as app/run in the tool context.
    *
-   * @generated from field: string run = 2;
+   * @generated from field: string change_set = 2;
    */
-  run: string;
+  changeSet: string;
 };
 
 /**
- * Describes the message numen.v1.UndoRunRequest.
- * Use `create(UndoRunRequestSchema)` to create a new message.
+ * Describes the message numen.v1.UndoChangeSetRequest.
+ * Use `create(UndoChangeSetRequestSchema)` to create a new message.
  */
-export const UndoRunRequestSchema: GenMessage<UndoRunRequest> = /*@__PURE__*/
+export const UndoChangeSetRequestSchema: GenMessage<UndoChangeSetRequest> = /*@__PURE__*/
   messageDesc(file_numen_v1_history, 0);
 
 /**
- * @generated from message numen.v1.UndoRunResponse
+ * @generated from message numen.v1.UndoChangeSetResponse
  */
-export type UndoRunResponse = Message<"numen.v1.UndoRunResponse"> & {
+export type UndoChangeSetResponse = Message<"numen.v1.UndoChangeSetResponse"> & {
   /**
-   * The files given back their state before the run, by the path they had
-   * before it.
+   * The files given back their state before the change set, by the path they
+   * had before it.
    *
    * @generated from field: repeated string undone = 1;
    */
   undone: string[];
 
   /**
-   * The files left as they are because they changed since the run.
+   * The files left as they are because they changed since.
    *
    * @generated from field: repeated string kept = 2;
    */
@@ -64,10 +65,10 @@ export type UndoRunResponse = Message<"numen.v1.UndoRunResponse"> & {
 };
 
 /**
- * Describes the message numen.v1.UndoRunResponse.
- * Use `create(UndoRunResponseSchema)` to create a new message.
+ * Describes the message numen.v1.UndoChangeSetResponse.
+ * Use `create(UndoChangeSetResponseSchema)` to create a new message.
  */
-export const UndoRunResponseSchema: GenMessage<UndoRunResponse> = /*@__PURE__*/
+export const UndoChangeSetResponseSchema: GenMessage<UndoChangeSetResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_history, 1);
 
 /**
@@ -169,11 +170,11 @@ export type HistoryChange = Message<"numen.v1.HistoryChange"> & {
   caller: string;
 
   /**
-   * The agent run the change was made for; empty outside a run.
+   * The change set the change belongs to; empty for a write on its own.
    *
-   * @generated from field: string run = 7;
+   * @generated from field: string change_set = 7;
    */
-  run: string;
+  changeSet: string;
 
   /**
    * The name of the plugin in caller, as its manifest gives it, or its id
@@ -184,12 +185,19 @@ export type HistoryChange = Message<"numen.v1.HistoryChange"> & {
   callerName: string;
 
   /**
-   * Whether an UndoRun of the run has gone over this change, whether it gave
-   * the file its state back or kept it as changed since.
+   * The change set this change undid; empty for a change that undid none.
    *
-   * @generated from field: bool is_run_undone = 9;
+   * @generated from field: string reverts_change_set = 9;
    */
-  isRunUndone: boolean;
+  revertsChangeSet: string;
+
+  /**
+   * Whether the change set of this one is undone: a later change reverts it, and
+   * that change set is not undone itself.
+   *
+   * @generated from field: bool is_reverted = 10;
+   */
+  isReverted: boolean;
 };
 
 /**
@@ -276,21 +284,21 @@ export enum HistorySource {
   UNSPECIFIED = 0,
 
   /**
-   * The changes of the person: no plugin and no agent run.
+   * The changes of the person: undos, and those of no plugin and no change set.
    *
    * @generated from enum value: HISTORY_SOURCE_PERSON = 1;
    */
   PERSON = 1,
 
   /**
-   * The changes made for an agent run.
+   * The changes of the change sets that revert none, which agent runs make.
    *
    * @generated from enum value: HISTORY_SOURCE_AGENT = 2;
    */
   AGENT = 2,
 
   /**
-   * The changes of plugins outside an agent run: of the plugin the request
+   * The changes of plugins outside a change set: of the plugin the request
    * names in caller when it names one.
    *
    * @generated from enum value: HISTORY_SOURCE_PLUGIN = 3;
@@ -306,24 +314,26 @@ export const HistorySourceSchema: GenEnum<HistorySource> = /*@__PURE__*/
 
 /**
  * HistoryService is the history of the writes made to the vaults through the
- * core, with their author and the agent run they were made for.
+ * core, with their author and the change set they belong to.
  *
  * @generated from service numen.v1.HistoryService
  */
 export const HistoryService: GenService<{
   /**
-   * UndoRun gives the files an agent run wrote the state they had before it:
-   * a written file its content before, a created file goes to the trash, a
-   * moved or removed file goes back where it was. A file changed since the run
-   * is left as it is and named in kept. A vault not on the list answers
-   * NOT_FOUND.
+   * UndoChangeSet gives the files a change set wrote the state they had before
+   * it: a written file its content before, a created file goes to the trash, a
+   * moved or removed file goes back where it was. A file changed since is left
+   * as it is and named in kept. The writes of the undo are the person's, in a
+   * new change set that reverts the one named, so the undo is undone the same
+   * way. An undo that writes nothing records nothing. A vault not on the list
+   * answers NOT_FOUND.
    *
-   * @generated from rpc numen.v1.HistoryService.UndoRun
+   * @generated from rpc numen.v1.HistoryService.UndoChangeSet
    */
-  undoRun: {
+  undoChangeSet: {
     methodKind: "unary";
-    input: typeof UndoRunRequestSchema;
-    output: typeof UndoRunResponseSchema;
+    input: typeof UndoChangeSetRequestSchema;
+    output: typeof UndoChangeSetResponseSchema;
   },
   /**
    * ListChanges lists the writes made to a vault through the core, newest

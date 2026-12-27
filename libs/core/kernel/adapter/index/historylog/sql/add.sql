@@ -1,2 +1,2 @@
-INSERT INTO history (vault_id, kind, path, path_before, hash_before, hash_after, caller, run, time)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO history (vault_id, kind, path, path_before, hash_before, hash_after, caller, change_set, time, reverts_change_set)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);

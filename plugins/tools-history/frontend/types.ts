@@ -9,16 +9,17 @@ export interface ChangeRow {
 }
 
 /**
- * What the table shows, newest first: a change on its own, or the changes of one agent run under
- * the run, placed where its newest change is.
+ * What the table shows, newest first: a change on its own, or the changes of one change set, an
+ * agent run or an undo, under the set, placed where its newest change is.
  */
 export type HistoryItem =
   | { readonly kind: 'change'; readonly key: string; readonly row: ChangeRow }
   | {
-      readonly kind: 'run'
+      readonly kind: 'changeSet'
       readonly key: string
-      readonly run: string
+      readonly changeSet: string
       readonly rows: readonly ChangeRow[]
+      readonly isUndo: boolean
       readonly isUndone: boolean
     }
 

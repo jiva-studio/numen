@@ -33,8 +33,8 @@ func TestAnEditorWriteRecordsTheContentBeforeAndAfter(t *testing.T) {
 	if got.HashBefore != domain.HashContent([]byte(heatBefore)) || got.HashAfter != domain.HashContent([]byte(heatAfter)) {
 		t.Errorf("the write was recorded from %s to %s", got.HashBefore, got.HashAfter)
 	}
-	if got.Caller != "" || got.Run != "" {
-		t.Errorf("a write of the person was recorded as %q in run %q", got.Caller, got.Run)
+	if got.Caller != "" || got.ChangeSet != "" {
+		t.Errorf("a write of the person was recorded as %q in run %q", got.Caller, got.ChangeSet)
 	}
 	if !got.Time.Equal(f.clock.Now()) {
 		t.Errorf("the write was recorded at %v, want %v", got.Time, f.clock.Now())
@@ -52,11 +52,11 @@ func TestAPluginWriteRecordsThePluginAndTheRun(t *testing.T) {
 
 	f.write(asAgent(t.Context(), heatRun), t, "Heat.md", heatAfter)
 
-	entries := f.runEntries(t, heatRun)
+	entries := f.changeSetEntries(t, heatRun)
 	if len(entries) != 1 {
 		t.Fatalf("%d entries in the run for one write: %+v", len(entries), entries)
 	}
-	if got := entries[0]; got.Caller != agentsPlugin || got.Run != heatRun || got.Path != "Heat.md" {
+	if got := entries[0]; got.Caller != agentsPlugin || got.ChangeSet != heatRun || got.Path != "Heat.md" {
 		t.Errorf("the write of the agent was recorded as %+v", got)
 	}
 	if got := f.readContent(t, entries[0].HashBefore); got != heatBefore {
@@ -124,7 +124,7 @@ func TestACreatedNoteIsRecordedWithNothingBefore(t *testing.T) {
 
 	f.create(asAgent(t.Context(), heatRun), t, "Warm.md", "# Warm\n")
 
-	entries := f.runEntries(t, heatRun)
+	entries := f.changeSetEntries(t, heatRun)
 	if len(entries) != 1 {
 		t.Fatalf("%d entries for one creation: %+v", len(entries), entries)
 	}
@@ -139,7 +139,7 @@ func TestAMoveIsRecordedWithBothPaths(t *testing.T) {
 
 	f.move(asAgent(t.Context(), heatRun), t, "Heat.md", "Physics/Heat.md")
 
-	entries := f.runEntries(t, heatRun)
+	entries := f.changeSetEntries(t, heatRun)
 	if len(entries) != 1 {
 		t.Fatalf("%d entries for one move: %+v", len(entries), entries)
 	}
@@ -154,7 +154,7 @@ func TestAMoveIntoTheTrashIsRecordedAsARemoval(t *testing.T) {
 
 	f.move(asAgent(t.Context(), heatRun), t, "Heat.md", ".trash/Heat.md")
 
-	entries := f.runEntries(t, heatRun)
+	entries := f.changeSetEntries(t, heatRun)
 	if len(entries) != 1 {
 		t.Fatalf("%d entries for one removal: %+v", len(entries), entries)
 	}
@@ -198,7 +198,7 @@ func TestWritesOfAnAgentRunAreNeverMerged(t *testing.T) {
 	f.clock.Advance(time.Second)
 	f.write(ctx, t, "Heat.md", heatLater)
 
-	if entries := f.runEntries(t, heatRun); len(entries) != 2 {
+	if entries := f.changeSetEntries(t, heatRun); len(entries) != 2 {
 		t.Errorf("two writes of a run made %d entries: %+v", len(entries), entries)
 	}
 }
@@ -214,7 +214,7 @@ func TestASaveOfThePersonIsNotMergedIntoAnAgentWrite(t *testing.T) {
 	if len(entries) != 2 {
 		t.Fatalf("an agent write and a save 2 s later made %d entries: %+v", len(entries), entries)
 	}
-	if run := f.runEntries(t, heatRun); len(run) != 1 || run[0].HashAfter != domain.HashContent([]byte(heatAfter)) {
+	if run := f.changeSetEntries(t, heatRun); len(run) != 1 || run[0].HashAfter != domain.HashContent([]byte(heatAfter)) {
 		t.Errorf("the entry of the run became %+v", run)
 	}
 }

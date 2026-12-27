@@ -72,7 +72,7 @@ const render = (args: Knobs) => {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Window/Unavailable tab',
+  title: 'Screens/Desktop/Workspace/Unavailable tab',
   parameters: { layout: 'fullscreen' },
   argTypes: {
     answer: {

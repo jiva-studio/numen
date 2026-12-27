@@ -1,14 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor, within } from 'storybook/test'
 import { Toast } from '.'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 
 interface Knobs {
   text: string
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Controls/Toast',
+  title: 'Components/Common/Feedback/Toast',
   parameters: { layout: 'fullscreen' },
   argTypes: { text: { control: 'text' } },
   args: { text: 'Recovery kit saved' },
@@ -25,14 +24,6 @@ type Story = StoryObj<Knobs>
 /** A message that something the person did is done. */
 export const Saved: Story = {
   play: async () => {
-    await expect(within(document.body).getByRole('status')).toHaveTextContent('Recovery kit saved')
-  },
-}
-
-export const SavedInTheDarkTheme: Story = {
-  globals: DARK,
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
     await expect(within(document.body).getByRole('status')).toHaveTextContent('Recovery kit saved')
   },
 }

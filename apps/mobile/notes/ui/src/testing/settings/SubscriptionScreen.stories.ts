@@ -5,7 +5,7 @@ import { createSubscription } from './phone'
 import { createPlaySubscription } from './playSubscription'
 import { getCanvas, SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
 
-const meta: Meta<SettingsKnobs> = { title: 'Phone/Settings/Subscription', ...SETTINGS_STORY }
+const meta: Meta<SettingsKnobs> = { title: 'Screens/Phone/Subscription/Subscription page', ...SETTINGS_STORY }
 export default meta
 type Story = StoryObj<SettingsKnobs>
 

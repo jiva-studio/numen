@@ -5,7 +5,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import PageStack from './PageStack.vue'
 
 const meta: Meta = {
-  title: 'Phone/Page stack',
+  title: 'Components/Phone/Pages/Page stack',
   component: PageStack,
   render: () => ({
     components: { PageStack },

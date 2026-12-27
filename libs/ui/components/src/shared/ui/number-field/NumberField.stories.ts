@@ -21,7 +21,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Controls/Number field',
+  title: 'Components/Common/Controls/Number field',
   component: NumberField,
   parameters: { layout: 'centered' },
   argTypes: {
@@ -125,6 +125,7 @@ export const KeepsWhatWasTyped: Story = {
 
 /** The typed number is emitted once, when the field is left. */
 export const CommitsTheTypedNumber: Story = {
+  tags: ['behavior'],
   args: { value: null, onCommit: fn() },
   play: async ({ canvasElement, args }) => {
     const input = field(canvasElement)
@@ -141,6 +142,7 @@ export const CommitsTheTypedNumber: Story = {
 
 /** A number past the ceiling is marked, and leaving the field brings it in. */
 export const BoundedOnTheWayOut: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const input = field(canvasElement)
 
@@ -168,6 +170,7 @@ const pressKeys = async (
 
 /** The arrow keys move the number one step, and stop at the bounds. */
 export const ArrowKeysStep: Story = {
+  tags: ['behavior'],
   args: { value: 1, step: 5, min: 0, max: 20 },
   play: ({ canvasElement }) =>
     pressKeys(canvasElement, [
@@ -180,6 +183,7 @@ export const ArrowKeysStep: Story = {
 
 /** The page keys move ten steps, and home and end take the number to the ends. */
 export const TheEndsAreOneKeyAway: Story = {
+  tags: ['behavior'],
   args: { value: 100, step: 5, min: 0, max: 240 },
   play: ({ canvasElement }) =>
     pressKeys(canvasElement, [
@@ -191,6 +195,7 @@ export const TheEndsAreOneKeyAway: Story = {
 }
 
 export const ARefusedLineIsReadOut: Story = {
+  tags: ['behavior'],
   args: { value: null },
   play: async ({ canvasElement }) => {
     const input = field(canvasElement)
@@ -206,6 +211,7 @@ export const ARefusedLineIsReadOut: Story = {
 
 /** The number taken away from outside, with a line standing in the field that is none. */
 export const TakenAwayUnderARefusedLine: Story = {
+  tags: ['behavior'],
   render: (args) => ({
     components: { NumberField },
     setup: () => {
@@ -239,6 +245,7 @@ export const TakenAwayUnderARefusedLine: Story = {
 
 /** The field is keyboard-focusable and exposes its value to screen readers. */
 export const TheKeyboardReachesIt: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const input = field(canvasElement)
 

@@ -5,7 +5,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import RiseTransition from './RiseTransition.vue'
 
 const meta: Meta = {
-  title: 'Phone/Rise transition',
+  title: 'Components/Phone/Messages/Rise transition',
   component: RiseTransition,
   render: () => ({
     components: { RiseTransition },

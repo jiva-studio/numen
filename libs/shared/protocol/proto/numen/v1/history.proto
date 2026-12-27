@@ -7,14 +7,16 @@ import "numen/v1/shared.proto";
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
 
 // HistoryService is the history of the writes made to the vaults through the
-// core, with their author and the agent run they were made for.
+// core, with their author and the change set they belong to.
 service HistoryService {
-  // UndoRun gives the files an agent run wrote the state they had before it:
-  // a written file its content before, a created file goes to the trash, a
-  // moved or removed file goes back where it was. A file changed since the run
-  // is left as it is and named in kept. A vault not on the list answers
-  // NOT_FOUND.
-  rpc UndoRun(UndoRunRequest) returns (UndoRunResponse);
+  // UndoChangeSet gives the files a change set wrote the state they had before
+  // it: a written file its content before, a created file goes to the trash, a
+  // moved or removed file goes back where it was. A file changed since is left
+  // as it is and named in kept. The writes of the undo are the person's, in a
+  // new change set that reverts the one named, so the undo is undone the same
+  // way. An undo that writes nothing records nothing. A vault not on the list
+  // answers NOT_FOUND.
+  rpc UndoChangeSet(UndoChangeSetRequest) returns (UndoChangeSetResponse);
 
   // ListChanges lists the writes made to a vault through the core, newest
   // first, a page at a time. The history of a vault taken off the list stays
@@ -32,19 +34,20 @@ service HistoryService {
   rpc RestoreChange(RestoreChangeRequest) returns (RestoreChangeResponse);
 }
 
-message UndoRunRequest {
+message UndoChangeSetRequest {
   string vault_id = 1;
 
-  // The id the window gave the question as app/run in the tool context.
-  string run = 2;
+  // The change set. The writes of an agent run are in the one named by the id
+  // the window gave the question as app/run in the tool context.
+  string change_set = 2;
 }
 
-message UndoRunResponse {
-  // The files given back their state before the run, by the path they had
-  // before it.
+message UndoChangeSetResponse {
+  // The files given back their state before the change set, by the path they
+  // had before it.
   repeated string undone = 1;
 
-  // The files left as they are because they changed since the run.
+  // The files left as they are because they changed since.
   repeated string kept = 2;
 
   ErrorCode error = 3;
@@ -55,13 +58,13 @@ enum HistorySource {
   // Every change.
   HISTORY_SOURCE_UNSPECIFIED = 0;
 
-  // The changes of the person: no plugin and no agent run.
+  // The changes of the person: undos, and those of no plugin and no change set.
   HISTORY_SOURCE_PERSON = 1;
 
-  // The changes made for an agent run.
+  // The changes of the change sets that revert none, which agent runs make.
   HISTORY_SOURCE_AGENT = 2;
 
-  // The changes of plugins outside an agent run: of the plugin the request
+  // The changes of plugins outside a change set: of the plugin the request
   // names in caller when it names one.
   HISTORY_SOURCE_PLUGIN = 3;
 }
@@ -105,16 +108,19 @@ message HistoryChange {
   // The plugin that made the change; empty for the person.
   string caller = 6;
 
-  // The agent run the change was made for; empty outside a run.
-  string run = 7;
+  // The change set the change belongs to; empty for a write on its own.
+  string change_set = 7;
 
   // The name of the plugin in caller, as its manifest gives it, or its id
   // when the core does not know it; empty for the person.
   string caller_name = 8;
 
-  // Whether an UndoRun of the run has gone over this change, whether it gave
-  // the file its state back or kept it as changed since.
-  bool is_run_undone = 9;
+  // The change set this change undid; empty for a change that undid none.
+  string reverts_change_set = 9;
+
+  // Whether the change set of this one is undone: a later change reverts it, and
+  // that change set is not undone itself.
+  bool is_reverted = 10;
 }
 
 message ListChangesResponse {

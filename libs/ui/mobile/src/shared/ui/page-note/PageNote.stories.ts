@@ -10,7 +10,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Page note',
+  title: 'Components/Phone/Pages/Page note',
   component: PageNote,
   args: { tone: undefined, isIntro: false, isCentered: false },
   render: (args) => ({

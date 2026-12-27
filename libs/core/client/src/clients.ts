@@ -129,7 +129,7 @@ export type TextClient = Pick<Client<typeof TextService>, 'readLiveText' | 'crea
 /** The calls of HistoryService the history of the vaults is listed, restored and undone through. */
 export type HistoryClient = Pick<
   Client<typeof HistoryService>,
-  'listChanges' | 'restoreChange' | 'undoRun'
+  'listChanges' | 'restoreChange' | 'undoChangeSet'
 >
 
 /** The search calls available to the plugin host. */

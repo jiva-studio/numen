@@ -24,13 +24,14 @@ const LISTED: Partial<Answer<'listChanges'>> = {
       pathBefore: '',
       caller: 'md.numen.agents.tools.vault',
       callerName: 'Vault tools',
-      run: '01JRUNTOMATO00000000000000',
-      isRunUndone: false,
+      changeSet: '01JRUNTOMATO00000000000000',
+      revertsChangeSet: '',
+      isReverted: false,
     },
   ],
 }
 const REFUSED: Partial<Answer<'restoreChange'>> = { error: WIRE_ERROR_CODE.CHANGED }
-const UNDONE: Partial<Answer<'undoRun'>> = {
+const UNDONE: Partial<Answer<'undoChangeSet'>> = {
   error: WIRE_ERROR_CODE.UNSPECIFIED,
   undone: ['Garden/Tomatoes.md'],
   kept: [],
@@ -40,7 +41,7 @@ const createContext = (permissions: readonly string[]) => {
   const client: HistoryClient = {
     listChanges: vi.fn(async () => LISTED as Answer<'listChanges'>),
     restoreChange: vi.fn(async () => REFUSED as Answer<'restoreChange'>),
-    undoRun: vi.fn(async () => UNDONE as Answer<'undoRun'>),
+    undoChangeSet: vi.fn(async () => UNDONE as Answer<'undoChangeSet'>),
   }
   const host = createTestContextHost({ vault: { getHistory: () => createPluginHistory(client) } })
   const context = createPluginParts(PLUGIN, host, {
@@ -73,8 +74,9 @@ describe('the history of a plugin', () => {
           pathBefore: '',
           caller: 'md.numen.agents.tools.vault',
           callerName: 'Vault tools',
-          run: '01JRUNTOMATO00000000000000',
-          isRunUndone: false,
+          changeSet: '01JRUNTOMATO00000000000000',
+          revertsChangeSet: '',
+          isReverted: false,
         },
       ],
     })
@@ -107,19 +109,19 @@ describe('the history of a plugin', () => {
     const { context, client } = createContext(['history:read'])
 
     const restored = await context.host.history!.restoreChange('garden', 7)
-    const undone = await context.host.history!.undoRun('garden', '01JRUNTOMATO00000000000000')
+    const undone = await context.host.history!.undoChangeSet('garden', '01JRUNTOMATO00000000000000')
 
     expect(restored.ok || restored.error.error).toBe('permissionDenied')
     expect(undone.ok || undone.error.error).toBe('permissionDenied')
     expect(client.restoreChange).not.toHaveBeenCalled()
-    expect(client.undoRun).not.toHaveBeenCalled()
+    expect(client.undoChangeSet).not.toHaveBeenCalled()
   })
 
   it('answers why a change was not restored, and what an undo of a run did, with history:write', async () => {
     const { context } = createContext(['history:write'])
 
     const restored = await context.host.history!.restoreChange('garden', 7)
-    const undone = await context.host.history!.undoRun('garden', '01JRUNTOMATO00000000000000')
+    const undone = await context.host.history!.undoChangeSet('garden', '01JRUNTOMATO00000000000000')
 
     expect(restored.ok || restored.error.error).toBe('changedSince')
     expect(undone).toStrictEqual({ ok: true, value: { undone: ['Garden/Tomatoes.md'], kept: [] } })

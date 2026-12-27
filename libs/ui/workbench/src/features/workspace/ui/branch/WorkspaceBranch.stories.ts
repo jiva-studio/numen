@@ -50,7 +50,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Workspace/Branch',
+  title: 'Components/Desktop/Workspace/Branch',
   component: WorkspaceBranch,
   parameters: { layout: 'fullscreen' },
   argTypes: {
@@ -153,6 +153,7 @@ export const ThreeAcross: Story = {
 
 /** Caps minimum pane size at an equal share when total width is below the sum of minimums. */
 export const CrowdedByTheLeastSpace: Story = {
+  tags: ['behavior'],
   args: { arrangement: 'three across, unevenly', minimum: 400, room: '600px' },
   play: async ({ canvasElement }) => {
     const handle = within(canvasElement).getAllByRole('separator')[0]!

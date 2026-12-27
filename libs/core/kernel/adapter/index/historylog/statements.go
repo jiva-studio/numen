@@ -14,8 +14,11 @@ var mergeSQL string
 //go:embed sql/list_of_file.sql
 var listOfFileSQL string
 
-//go:embed sql/list_of_run.sql
-var listOfRunSQL string
+//go:embed sql/list_of_change_set.sql
+var listOfChangeSetSQL string
+
+//go:embed sql/list_reverts.sql
+var listRevertsSQL string
 
 //go:embed sql/list_hashes.sql
 var listHashesSQL string
@@ -28,9 +31,6 @@ var findEntrySQL string
 
 //go:embed sql/has_change_after.sql
 var hasChangeAfterSQL string
-
-//go:embed sql/mark_run_undone.sql
-var markRunUndoneSQL string
 
 //go:embed sql/remove_before.sql
 var removeBeforeSQL string

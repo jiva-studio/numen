@@ -35,7 +35,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Controls/Weekday chips',
+  title: 'Plugins/Flashcards Studio/Weekday chips',
   component: WeekdayChips,
   parameters: { layout: 'centered' },
   argTypes: {
@@ -105,6 +105,7 @@ export const TheDaysOfTheWeek: Story = {}
 /** Every day at the full level, which is a week with no levels configured. */
 export const NoneAtAll: Story = { args: { levelOf: {} } }
 
+/** One day at the level zero. */
 export const ADayAtNothing: Story = { args: { levelOf: { sun: 0 } } }
 
 /** Every day cut, each to a different level. */
@@ -207,6 +208,7 @@ export const Disabled: Story = { args: { isDisabled: true } }
  * expose the disabled state, and pressing one opens no menu.
  */
 export const DisabledOpensNoMenu: Story = {
+  tags: ['behavior'],
   args: { isDisabled: true },
   play: async ({ canvasElement }) => {
     await userEvent.tab()
@@ -217,16 +219,12 @@ export const DisabledOpensNoMenu: Story = {
   },
 }
 
-export const EachChipShowsItsState: Story = {}
-
-/** Pressing a day offers the levels, and the day it was chosen for is returned with it. */
-export const PressingDayOpensLevelMenu: Story = { args: { levelOf: {} } }
-
 /**
  * The whole row is one stop on the way round the screen: the row itself is
  * what the keyboard arrives at, and no chip is a stop of its own.
  */
 export const OneStopForTheWholeRow: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const row = canvasElement.querySelector<HTMLElement>('[data-slot="weekday-chips"]')
     await expect(row?.tabIndex).toBe(0)
@@ -239,10 +237,9 @@ export const OneStopForTheWholeRow: Story = {
   },
 }
 
-/**
- * the chip it was on — whether a level was chosen or nothing was.
- */
+/** Closing the menu returns the keyboard to the chip that opened it, whether a level was chosen or not. */
 export const TheKeyboardComesBack: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     await userEvent.tab()
     await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
@@ -271,6 +268,7 @@ export const TheKeyboardComesBack: Story = {
 
 /** The arrows walk the row, and the space bar offers the levels of the day on. */
 export const KeyboardNavigatesAndOpensMenu: Story = {
+  tags: ['behavior'],
   args: { levelOf: {} },
   play: async ({ canvasElement }) => {
     await userEvent.tab()

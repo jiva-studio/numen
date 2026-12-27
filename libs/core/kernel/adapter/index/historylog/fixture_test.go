@@ -57,7 +57,7 @@ func openHistoryFixture(t *testing.T, notes map[string]string) historyFixture {
 }
 
 func asAgent(ctx context.Context, run string) context.Context {
-	return vaultdomain.WithRun(vaultdomain.WithCaller(ctx, agentsPlugin), run)
+	return vaultdomain.WithChangeSet(vaultdomain.WithCaller(ctx, agentsPlugin), run)
 }
 
 func asVaultProvider(ctx context.Context) context.Context {
@@ -113,9 +113,9 @@ func (f historyFixture) fileEntries(t *testing.T, path string) []historydomain.E
 	return entries
 }
 
-func (f historyFixture) runEntries(t *testing.T, run string) []historydomain.Entry {
+func (f historyFixture) changeSetEntries(t *testing.T, run string) []historydomain.Entry {
 	t.Helper()
-	entries, err := f.db.Vaults().History().ListRunEntries(t.Context(), f.vault.ID, run)
+	entries, err := f.db.Vaults().History().ListChangeSetEntries(t.Context(), f.vault.ID, run)
 	if err != nil {
 		t.Fatal(err)
 	}

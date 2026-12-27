@@ -4,7 +4,7 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import { browserClock } from '@numen/ui'
 import { acp } from '@numen/plugin-sdk/contracts'
 import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
-import type { AgentModel, Ask, LiveTurn, Undo } from '../lib/chat'
+import type { AgentModel, Ask, LiveTurn, ReadRunReplies, Undo } from '../lib/chat'
 import { getReplyActions } from '../lib/chat'
 import { createAgentModel } from './createAgentModel'
 import { useChats } from './useChats'
@@ -19,6 +19,7 @@ function startChats(
   ask: Ask,
   getModel: () => Promise<Result<AgentModel, string>> = withHeron,
   undo: Undo = () => Promise.resolve(asValue({ undone: ['Seeds.md'], kept: [] })),
+  readRunReplies: ReadRunReplies = () => Promise.resolve(new Map()),
 ) {
   const history = chathistorytest.createMemoryArchive()
   const rejected: (string | undefined)[][] = []
@@ -26,7 +27,7 @@ function startChats(
     history,
     ask,
     undo,
-    readRunReplies: () => Promise.resolve(new Map()),
+    readRunReplies,
     onRejected: (text, reason) => {
       rejected.push([text, reason])
     },
@@ -276,6 +277,47 @@ describe('the undo of a reply', () => {
     })
     expect(getReplyActions(getReply(talk)!)).toEqual([])
     expect(talk.card.value).toBeNull()
+  })
+
+  it('offers the undo again when the history read again holds the run as not undone', async () => {
+    let run = ''
+    const ask: Ask = (question) => {
+      run = question.runId!
+      return Promise.resolve(asValue({ ...PEAS, run }))
+    }
+    const talk = startChats(ask, withHeron, undefined, (_vaultId, runs) =>
+      Promise.resolve(
+        new Map(runs.map((one) => [one, { changes: PEAS.changes, run: one }] as const)),
+      ),
+    )
+    talk.send('Add peas', null)
+    await flushPromises()
+    talk.undo(run)
+    await flushPromises()
+    const chatId = talk.chats.value[0]!.id
+    const elsewhere = { chatId, runId: 'run-elsewhere' }
+    await talk.history.turns.beginTurn({
+      ...elsewhere,
+      questionId: 'elsewhere-question',
+      answerId: 'elsewhere-answer',
+      parentId: talk.chats.value[0]!.turns.at(-1)!.messageId!,
+      text: 'And beans?',
+      agent: 'numen-agent',
+      model: 'example/heron',
+    })
+    await talk.history.turns.finishTurn({
+      ...elsewhere,
+      sequence: 1,
+      text: 'Beans too',
+      status: 'completed',
+    })
+
+    await talk.archive.open({ chatId })
+    await flushPromises()
+
+    const reply = talk.chats.value[0]!.turns.find((turn) => turn.run === run)
+    expect(reply).toBeDefined()
+    expect(reply?.undo).toBeUndefined()
   })
 
   it('shows one undo in the card and in the chat', async () => {

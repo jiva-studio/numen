@@ -5,7 +5,7 @@ import { createRetentionClient, type RetentionSetup } from '../testing/retention
 import RetentionPanel from './RetentionPanel.vue'
 
 const meta: Meta<RetentionSetup> = {
-  title: 'Chat history/Retention',
+  title: 'Plugins/Chat History/Retention',
   parameters: { layout: 'fullscreen' },
   render: (setup) => ({
     components: { RetentionPanel },
@@ -34,6 +34,7 @@ export const Settings: Story = {}
 
 /** A period that deletes chats asks first and is saved by Apply. */
 export const AppliesAPeriod: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body)
     await choose(canvasElement, '6 months')

@@ -6,7 +6,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import Spinner from './Spinner.vue'
 
 const meta = {
-  title: 'Spinner',
+  title: 'Components/Common/Feedback/Spinner',
   component: Spinner,
   parameters: {
     layout: 'centered',

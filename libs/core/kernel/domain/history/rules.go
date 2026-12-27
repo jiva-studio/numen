@@ -1,6 +1,7 @@
 package history
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -35,10 +36,36 @@ func CanMerge(last, next Entry, window time.Duration) bool {
 }
 
 func isSaveOfThePerson(e Entry) bool {
-	return e.Kind == KindWrite && e.Caller == "" && e.Run == ""
+	return e.Kind == KindWrite && e.Caller == "" && e.ChangeSet == ""
 }
 
 // IsContentKept reports whether the content of the file at the path with size bytes is kept: notes up to maxSize.
 func IsContentKept(path string, size, maxSize int64) bool {
 	return domain.IsNoteFile(path) && size <= maxSize
+}
+
+// Revert is that the entries of ChangeSet undid the change set Reverts, the last of them at LastID.
+type Revert struct {
+	ChangeSet string
+	Reverts   string
+	LastID    EntryID
+}
+
+// MarkReverted sets IsReverted on each entry whose change set is undone after it: a later revert of the change set
+// stands. A revert stands while no later revert of its own change set does, so undoing an undo gives the change set
+// its changes back.
+func MarkReverted(entries []Entry, reverts []Revert) {
+	of := make(map[string][]Revert, len(reverts))
+	for _, r := range reverts {
+		of[r.Reverts] = append(of[r.Reverts], r)
+	}
+	var isUndone func(changeSet string, after EntryID) bool
+	isUndone = func(changeSet string, after EntryID) bool {
+		return slices.ContainsFunc(of[changeSet], func(r Revert) bool {
+			return r.LastID > after && !isUndone(r.ChangeSet, r.LastID)
+		})
+	}
+	for i, e := range entries {
+		entries[i].IsReverted = e.ChangeSet != "" && isUndone(e.ChangeSet, e.ID)
+	}
 }

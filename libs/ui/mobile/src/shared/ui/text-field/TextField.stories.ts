@@ -10,7 +10,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Text field',
+  title: 'Components/Phone/Rows/Text field',
   component: TextField,
   args: { isSearch: true, onEnter: fn() },
   render: (args) => ({

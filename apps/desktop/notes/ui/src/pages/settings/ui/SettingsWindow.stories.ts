@@ -1,188 +1,28 @@
 /**
- * The window around the settings, the tab the window adds to what the library draws.
+ * The settings tab, on the page of a plugin and on the page of the application.
  *
- * No vault is contacted. The tab receives its state as input, so it
- * renders in its settled state and can be captured as a screenshot.
+ * No vault is contacted. The tab receives its state as input.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, within } from 'storybook/test'
-import { WorkspaceLayout, createPane } from '@numen/workbench'
-import type { Tab, Workspace } from '@numen/workbench'
-import { Settings as SettingsIcon } from '@lucide/vue'
-import { computed, ref, shallowReactive, type Component } from 'vue'
+import { ref } from 'vue'
 
-import type { Installation } from '../types'
 import SettingsTab from './SettingsTab.vue'
 import { asFailure, asValue } from '@numen/result'
 import type { PluginAudit } from '@numen/plugin-manager'
 import { createMockReport } from '@numen/plugin-manager/testing'
-import type { AuditAnswer, PluginHealthItem } from '@/entities/plugin'
-import type { PluginInfo, SettingEdit } from '@/entities/settings'
-import type { JsonValue } from '@/shared/api/json'
-import { SETTINGS } from '@/entities/tab'
-import { createInstallation, createSettingsState } from '@/testing/settings/installation'
-import {
-  SHIPPED_CATALOG,
-  SHIPPED_PLUGINS,
-  SHIPPED_READMES,
-} from '@/testing/settings/shippedPlugins'
-
-/** Every tab this file draws, under the identity the window opens it at. */
-const TABS: readonly Tab[] = [{ id: SETTINGS, title: 'Settings' }]
-
-const getTabIcon = () => SettingsIcon
-
-const window = (tab: string, tabPane: Component, state: unknown) => ({
-  components: { WorkspaceLayout },
-  setup() {
-    const layout = ref<Workspace>({
-      root: createPane(
-        'main',
-        TABS.map((one) => one.id),
-        tab,
-      ),
-      axis: 'horizontal',
-      focus: 'main',
-    })
-    return { layout, TABS, tab, tabPane, state, getTabIcon }
-  },
-  template: `
-    <div style="height: 100vh">
-      <WorkspaceLayout v-model="layout" :tabs="TABS" handle-label="Resize panes">
-        <!-- Lucide draws on a 24 grid, and the stroke is given in those units. -->
-        <template #icon="{ id }">
-          <component
-            :is="getTabIcon(id)"
-            v-if="getTabIcon(id)"
-            style="inline-size: 100%; block-size: 100%; stroke-width: 1.75; opacity: 0.75"
-          />
-        </template>
-
-        <template #tab="{ id }">
-          <component :is="tabPane" v-if="id === tab" :state="state" />
-          <div v-else />
-        </template>
-      </WorkspaceLayout>
-    </div>
-  `,
-})
+import type { AuditAnswer } from '@/entities/plugin'
+import { createSettingsState } from '@/testing/settings/installation'
+import { createShippedInstallation } from '@/testing/settings/shippedInstallation'
+import { SHIPPED_CATALOG } from '@/testing/settings/shippedPlugins'
 
 const meta: Meta = {
-  title: 'Desktop/Window',
+  title: 'Screens/Desktop/Settings/Settings tab',
   parameters: { layout: 'fullscreen' },
 }
 
 export default meta
 type Story = StoryObj
-
-/* The settings. ------------------------------------------------------------ */
-
-/** Document OCR suspended after a failed start. */
-const HEALTH: readonly PluginHealthItem[] = [
-  {
-    pluginId: 'md.numen.engines.ocr',
-    key: 'start',
-    severity: 'error',
-    text: 'The engine exited while starting: the model file pp-ocrv6-tiny.onnx is missing.',
-    detail: 'open models/pp-ocrv6-tiny.onnx: no such file or directory',
-  },
-]
-
-/** What numen.json holds: EPUB Book Reader turned off and two values changed from their defaults. */
-const VALUES = shallowReactive(
-  new Map<string, JsonValue>([
-    ['md.numen.readers.epub/enabled', false],
-    ['md.numen.agents.numen/temperature', 0.4],
-    ['md.numen.tools.media.importer/copyMaxSizeMb', 2000],
-  ]),
-)
-
-const readValue = (path: readonly string[]) => VALUES.get(path.join('/'))
-
-const writeValues = (edits: readonly SettingEdit[]) => {
-  for (const edit of edits) VALUES.set(edit.at.join('/'), JSON.parse(edit.value))
-}
-
-const APP_SETTINGS: Installation['settings']['app'] = ref([
-  {
-    key: 'appearance.theme',
-    type: 'enum',
-    title: 'Theme',
-    description: 'The stylesheet the window is drawn with.',
-    default: 'preset:numen',
-    optionsFrom: 'themes',
-    preview: true,
-    activeOptions: [
-      { value: 'preset:numen', title: 'numen', detail: '' },
-      { value: 'preset:dracula', title: 'dracula', detail: '' },
-    ],
-    isShown: true,
-    value: 'preset:numen',
-  },
-  {
-    key: 'appearance.textScale',
-    type: 'range',
-    title: 'Reading size',
-    description: 'Scale of note and book text. 1 is the default.',
-    default: 1,
-    min: 0.8,
-    max: 1.75,
-    step: 0.1,
-    preview: true,
-    isShown: true,
-    value: 1.25,
-  },
-])
-
-const withShownSettings = (plugin: PluginInfo): PluginInfo => {
-  const valueOf = (key: string) =>
-    VALUES.get(`${plugin.id}/${key}`) ?? plugin.settings.find((one) => one.key === key)?.default
-  return {
-    ...plugin,
-    settings: plugin.settings.map((one) => ({
-      ...one,
-      isShown:
-        one.when === undefined || one.when.is.includes(String(valueOf(one.when.setting) ?? '')),
-    })),
-  }
-}
-
-/** The places of the slots the shipped plugins draw, as the window names them. */
-const SLOT_PLACES = new Map([['fileTree.context', 'File Tree Explorer › Row menu']])
-
-const createShippedInstallation = (
-  getAudits: Installation['plugin']['getAudits'] = () => Promise.resolve(asValue([])),
-  getReport?: Installation['plugin']['getReport'],
-): Installation =>
-  createInstallation({
-    getSetting: readValue,
-    write: writeValues,
-    app: APP_SETTINGS,
-    plugins: computed<readonly PluginInfo[]>(() => SHIPPED_PLUGINS.map(withShownSettings)),
-    catalog: ref(SHIPPED_CATALOG),
-    getAudits,
-    ...(getReport ? { getReport } : {}),
-    getSlotPlace: (slot) => SLOT_PLACES.get(slot) ?? '',
-    getReadme: (pluginId) => Promise.resolve(SHIPPED_READMES[pluginId] ?? ''),
-    getPluginData: () => Promise.resolve(42),
-    items: ref(HEALTH),
-  })
-
-const drawSettings = () =>
-  window(
-    SETTINGS,
-    SettingsTab,
-    createSettingsState(createShippedInstallation(), { initialPluginId: ref(null) }),
-  )
-
-/** The settings of the window and of every plugin installed, each reached from its row. */
-export const Settings: Story = {
-  tags: ['screenshot'],
-  parameters: {
-    screenshot: [{ name: 'settings', app: 'docs' }],
-  },
-  render: () => drawSettings(),
-}
 
 /**
  * The page of a plugin: the heading is the path from Settings to the plugin,
@@ -190,6 +30,7 @@ export const Settings: Story = {
  * list with the search kept; there is no back arrow.
  */
 export const SettingsHeadingOfAPluginPage: Story = {
+  tags: ['behavior'],
   render: () => ({
     components: { SettingsTab },
     setup: () => ({
@@ -228,6 +69,7 @@ export const SettingsHeadingOfAPluginPage: Story = {
  * the list and Appearance is the title.
  */
 export const SettingsHeadingOfAnApplicationPage: Story = {
+  tags: ['behavior'],
   render: () => ({
     components: { SettingsTab },
     setup: () => ({

@@ -25,6 +25,7 @@ export const WORDS = {
   agentRun: (count: number) =>
     count === 1 ? 'Agent run, 1 change' : `Agent run, ${count} changes`,
   undo: 'Undo',
+  undoChanges: (count: number) => (count === 1 ? 'Undo, 1 change' : `Undo, ${count} changes`),
   undoRun: 'Undo run',
   loadMore: 'Show older changes',
   loading: 'Loading changes…',
@@ -36,7 +37,7 @@ export const WORDS = {
   notFound: 'Not undone: the file is no longer there.',
   alreadyExists: 'Not undone: another file is in its place.',
   permissionDenied: 'Not undone: the plugin may not change files.',
-  runUndone: (paths: readonly string[]) => `Undone: ${paths.join(', ')}`,
-  runKept: (paths: readonly string[]) => `Kept, changed since: ${paths.join(', ')}`,
-  runNothing: 'No changes to undo.',
+  setUndone: (paths: readonly string[]) => `Undone: ${paths.join(', ')}`,
+  setKept: (paths: readonly string[]) => `Kept, changed since: ${paths.join(', ')}`,
+  setNothing: 'No changes to undo.',
 } as const

@@ -1,6 +1,7 @@
 /**
  * The registry entry of a plugin of this repository: a folder of `plugins/` with a manifest.json.
  */
+import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -94,12 +95,24 @@ const readReleaseFeed = async (github) => {
   }
 }
 
+const getSha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
+
+/** The digest of the commit, the builds and the policy of a verification, null when a build has no SHA-256. */
+const getVerificationDigest = (commitSha, assets, policy) =>
+  assets.every((one) => one.sha256)
+    ? getSha256(JSON.stringify([commitSha, assets.map((one) => [one.url, one.sha256]), policy]))
+    : null
+
 /**
  * The commit the latest Numen release was built from, and the build provenance of every installable
- * artifact of that release, verified once per registry run. An internal plugin of the release is
- * listed at the version that commit gives it, and inherits that provenance.
+ * artifact of that release. When `verified` covers the same commit, builds and policy, it is the
+ * answer and no build is downloaded. An internal plugin of the release is listed at the version that
+ * commit gives it, and inherits that provenance.
  *
- * @returns {Promise<{ commit: string | null, check: object, provenance: object | null }>}
+ * @param {object} options
+ * @param {{ digest: string, check: object, provenance: object | null } | null} [options.verified] -
+ *   the last verification that passed
+ * @returns {Promise<{ commit: string | null, check: object, provenance: object | null, verified?: object }>}
  */
 export const verifyInternalRelease = async ({
   github,
@@ -107,6 +120,7 @@ export const verifyInternalRelease = async ({
   predicateTypes,
   runnerEnvironments,
   verifiers = DEFAULT_VERIFIERS,
+  verified = null,
 }) => {
   const latest = await github.getJson(`/repos/${INTERNAL_REPO}/releases/latest`)
   if (latest.status !== 200 || !latest.body) {
@@ -119,7 +133,7 @@ export const verifyInternalRelease = async ({
   const release = latest.body
   const commitSha = await resolveTagCommit(INTERNAL_REPO, release.tag_name, github)
   if (!commitSha) throw new Error(`the tag ${release.tag_name} resolves to no commit`)
-  const verified = await verifyReleaseBuilds({
+  const builds = await verifyReleaseBuilds({
     github,
     release,
     commitSha,
@@ -127,8 +141,9 @@ export const verifyInternalRelease = async ({
     predicateTypes,
     runnerEnvironments,
     verifiers,
+    lastVerified: verified,
   })
-  return { commit: commitSha, ...verified }
+  return { commit: commitSha, ...builds }
 }
 
 const verifyReleaseBuilds = async ({
@@ -139,6 +154,7 @@ const verifyReleaseBuilds = async ({
   predicateTypes,
   runnerEnvironments,
   verifiers,
+  lastVerified,
 }) => {
   if (!verifiers.canVerifyAttestation()) {
     return {
@@ -166,6 +182,7 @@ const verifyReleaseBuilds = async ({
   const assets = (feed.files ?? []).map((one) => ({
     name: one.url.split('/').at(-1),
     url: one.url,
+    sha256: one.sha256 ?? null,
   }))
   if (assets.length === 0) {
     return {
@@ -173,12 +190,35 @@ const verifyReleaseBuilds = async ({
       provenance: null,
     }
   }
+  const digest = getVerificationDigest(commitSha, assets, {
+    trustedSigners,
+    predicateTypes,
+    runnerEnvironments,
+  })
+  if (digest !== null && lastVerified?.digest === digest) {
+    return {
+      check: lastVerified.check,
+      provenance: lastVerified.provenance,
+      verified: lastVerified,
+    }
+  }
   const work = mkdtempSync(join(tmpdir(), 'numen-release-'))
   try {
     let provenance = null
     for (const asset of assets) {
       const file = join(work, asset.name)
-      writeFileSync(file, await github.getBytes(asset.url))
+      const bytes = await github.getBytes(asset.url)
+      if (asset.sha256 && getSha256(bytes) !== asset.sha256) {
+        return {
+          check: createCheck(
+            'attestation',
+            'fail',
+            `${asset.name} does not have the SHA-256 the release feed names.`,
+          ),
+          provenance: null,
+        }
+      }
+      writeFileSync(file, bytes)
       const verified = await verifiers.verifyAttestation({
         repo: INTERNAL_REPO,
         file,
@@ -211,13 +251,15 @@ const verifyReleaseBuilds = async ({
       }
       provenance = provenance ?? normalized.provenance
     }
+    const check = createCheck(
+      'attestation',
+      'pass',
+      `${assets.length} release artifacts with verified provenance.`,
+    )
     return {
-      check: createCheck(
-        'attestation',
-        'pass',
-        `${assets.length} release artifacts with verified provenance.`,
-      ),
+      check,
       provenance,
+      ...(digest === null ? {} : { verified: { digest, check, provenance } }),
     }
   } finally {
     rmSync(work, { recursive: true, force: true })

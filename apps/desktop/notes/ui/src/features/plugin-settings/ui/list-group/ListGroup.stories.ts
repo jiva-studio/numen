@@ -58,7 +58,7 @@ const render = (args: Knobs) => ({
 })
 
 const meta: Meta<Knobs> = {
-  title: 'Window/List group',
+  title: 'Components/Desktop/Settings/List group',
   component: ListGroup,
   parameters: { layout: 'fullscreen' },
   args: {
@@ -132,6 +132,7 @@ export const AboutAndMark: Story = {
 }
 
 export const AddByEnter: Story = {
+  tags: ['behavior'],
   name: 'Add opens a focused row at the end, and Enter commits the trimmed text as the last item',
   play: async ({ canvasElement, args }) => {
     const { add, field, queryField, items } = getGroup(canvasElement)
@@ -149,6 +150,7 @@ export const AddByEnter: Story = {
 }
 
 export const AddByLeavingTheField: Story = {
+  tags: ['behavior'],
   name: 'Leaving the field commits the text as the last item',
   play: async ({ canvasElement, args }) => {
     const { add, field, queryField, items } = getGroup(canvasElement)
@@ -164,6 +166,7 @@ export const AddByLeavingTheField: Story = {
 }
 
 export const EscapeDiscards: Story = {
+  tags: ['behavior'],
   name: 'Escape discards the row and adds nothing',
   play: async ({ canvasElement, args }) => {
     const { add, field, queryField, items } = getGroup(canvasElement)
@@ -178,6 +181,7 @@ export const EscapeDiscards: Story = {
 }
 
 export const EmptyValueDiscards: Story = {
+  tags: ['behavior'],
   name: 'An empty value adds nothing',
   play: async ({ canvasElement, args }) => {
     const { add, field, queryField, items } = getGroup(canvasElement)
@@ -192,6 +196,7 @@ export const EmptyValueDiscards: Story = {
 }
 
 export const DuplicateIsNotAdded: Story = {
+  tags: ['behavior'],
   name: 'A value already in the list is not added, and the row closes without a message',
   play: async ({ canvasElement, args }) => {
     const { canvas, add, field, queryField, items } = getGroup(canvasElement)
@@ -207,6 +212,7 @@ export const DuplicateIsNotAdded: Story = {
 }
 
 export const RemoveOneItem: Story = {
+  tags: ['behavior'],
   name: 'The remove button of an item removes only that item',
   play: async ({ canvasElement, args }) => {
     const { items, remove } = getGroup(canvasElement)
@@ -220,6 +226,7 @@ export const RemoveOneItem: Story = {
 }
 
 export const ResetGivesBackTheList: Story = {
+  tags: ['behavior'],
   name: 'Reset appears once the list changed and gives the first list back',
   play: async ({ canvasElement, args }) => {
     const { canvas, items, remove } = getGroup(canvasElement)

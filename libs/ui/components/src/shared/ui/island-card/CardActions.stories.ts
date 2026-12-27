@@ -26,7 +26,7 @@ const ITEMS: readonly CardActionItem[] = [
 const onChoose = fn()
 
 const meta: Meta = {
-  title: 'Controls/IslandCard/Actions',
+  title: 'Components/Common/Content/Island card actions',
   component: CardActions,
   args: { onChoose },
   render: (args, { parameters }) => ({
@@ -87,6 +87,7 @@ export const Narrowest: Story = {
 
 /** A press on an action gives the id of the action. */
 export const Choosing: Story = {
+  tags: ['behavior'],
   parameters: { cardWidth: '60rem' },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Create' }))

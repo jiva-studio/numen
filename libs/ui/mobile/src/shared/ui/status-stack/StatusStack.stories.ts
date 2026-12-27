@@ -21,7 +21,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Status stack',
+  title: 'Components/Phone/Feedback/Status stack',
   component: StatusStack,
   args: { count: 3, isSpread: false, onOpen: fn() },
   render: (args) => ({
@@ -60,6 +60,7 @@ export const Stacked: Story = {
 
 /** "+2 more" spreads the stack in place; a tap on a card there opens it; Show less gathers it again. */
 export const Spread: Story = {
+  tags: ['behavior'],
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: '+2 more' }))
@@ -81,6 +82,7 @@ export const One: Story = { args: { count: 1 } }
  * own.
  */
 export const DismissOneOfThree: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: 'Dismiss: The pump stopped' }))
@@ -93,6 +95,7 @@ export const DismissOneOfThree: Story = {
 
 /** Dismissing the last one folds the stack away. */
 export const DismissTheLast: Story = {
+  tags: ['behavior'],
   args: { count: 1 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)

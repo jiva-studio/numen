@@ -14,7 +14,7 @@ Storage on bunny.net is never readable from the web: reading it needs the zone's
 
 Every store is in Falkenstein, so the endpoint is `storage.bunnycdn.com`. Each zone serves from every continent and caches files for thirty days.
 
-The page and the manual go into the root of their stores. The builds and the release feeds go into `releases/` of the `numen` store, the plugin registry and the quality data into `plugins/`.
+The page and the manual go into the root of their stores. The builds and the release feeds go into `releases/` of the `numen` store, the plugin registry and the quality data into `plugins/`. `robots.txt` at its root, published by `downloads-robots.yml` from `.github/downloads/robots.txt`, keeps crawlers out of `releases/`.
 
 The manual is a folder of folders, each holding an `index.html`, and a pull zone in front of storage returns the file inside for `/install/` and `/install` alike. Nothing has to be configured for that.
 

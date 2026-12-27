@@ -10,6 +10,7 @@
     "*.config.ts",
     "../components/.storybook/browser.ts",
     "../components/.storybook/check.ts",
+    "../components/.storybook/main.ts",
     "../components/.storybook/keyboard.ts",
     "../components/.storybook/reach.ts",
     "../components/.storybook/toolbar.ts"

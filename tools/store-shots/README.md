@@ -18,8 +18,10 @@ The phone screens' Storybook uses `@numen/ui`, `@numen/workbench` and `@numen/mo
 `scenes.json` lists the scenes in the order the listing shows them. A scene names a story and the Storybook that draws it (a key of `BOOKS` in `tools/ci-stories/stories.mjs`):
 
 ```json
-{ "name": "note", "story": "phone-home-screen--a-note", "book": "phoneScreens", "theme": "dark" }
+{ "name": "note", "story": "screenshots-phone-google-play-home-screen--a-note", "book": "phoneScreens", "theme": "dark" }
 ```
+
+The stories are in the `*.shots.stories.ts` files titled `Screenshots/Phone/Google Play/<name>`. The check `ts/story-ids` of `tools/checks` fails a scene whose story its Storybook does not declare.
 
 The picture shows the story once its `play` function has finished, in the light theme unless `theme` names `dark`. Change what a picture shows by changing the story. The data is the invented notebook vault of `apps/mobile/notes/ui/src/testing/home`.
 

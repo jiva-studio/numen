@@ -1,5 +1,5 @@
 // Package history holds the values of the history of a vault: the writes made through the core, with their author
-// and the agent run they were made for, and the rules of what is recorded and kept.
+// and the change set they belong to, and the rules of what is recorded and kept.
 package history
 
 import (
@@ -18,8 +18,9 @@ var ErrEntryNotFound = errors.New("the history holds no such change")
 // ErrChangedSince is a restore of an entry that is not the latest of its file: a later change would be lost.
 var ErrChangedSince = errors.New("the file changed after this change")
 
-// ErrNoRun is an undo that names no run. The writes of the person carry no run, so an empty run would undo them.
-var ErrNoRun = errors.New("no run is named")
+// ErrNoChangeSet is an undo that names no change set. The saves of the person carry none, so an empty one would
+// undo them.
+var ErrNoChangeSet = errors.New("no change set is named")
 
 // Kind is what a write did to a file.
 type Kind string
@@ -41,7 +42,8 @@ type EntryID int64
 // Entry is one write through the core to a file of a vault, with ID its place in the history. Path is where the file
 // is after the write; PathBefore is where a move or a removal found it, and empty for a write and a creation. A hash
 // is the SHA-256 of the content, and empty where there was no file. Caller is the plugin that made the write, empty
-// for the person, and Run the agent run it was made for. IsRunUndone is set once an undo of the run has gone over it.
+// for the person. ChangeSet is what the entry was written together with, empty for a write on its own, and
+// RevertsChangeSet the change set the write undid. IsReverted is set in a listing by MarkReverted.
 type Entry struct {
 	ID         EntryID
 	Kind       Kind
@@ -50,10 +52,11 @@ type Entry struct {
 	HashBefore string
 	HashAfter  string
 	Caller     string
-	Run        string
+	ChangeSet  string
 	Time       time.Time
 
-	IsRunUndone bool
+	RevertsChangeSet string
+	IsReverted       bool
 }
 
 // Source is who made the entries a listing keeps.
@@ -62,11 +65,11 @@ type Source string
 const (
 	// SourceAll keeps every entry.
 	SourceAll Source = ""
-	// SourcePerson keeps the writes of the person: no caller and no run.
+	// SourcePerson keeps the writes of the person: an undo, or no caller and no change set.
 	SourcePerson Source = "person"
-	// SourceAgent keeps the writes made for an agent run.
+	// SourceAgent keeps the writes of the change sets that revert none, which agent runs make.
 	SourceAgent Source = "agent"
-	// SourcePlugin keeps the writes of plugins outside an agent run, only those of Query.Caller when it is set.
+	// SourcePlugin keeps the writes of plugins outside a change set, only those of Query.Caller when it is set.
 	SourcePlugin Source = "plugin"
 )
 
@@ -117,7 +120,7 @@ type StoredContent struct {
 	Time time.Time
 }
 
-// UndoResult is what an undo of an agent run did: the files it gave back their state before the run, and the files
+// UndoResult is what an undo of a change set did: the files it gave back their state before it, and the files
 // it left as they are because they changed since.
 type UndoResult struct {
 	Undone []string

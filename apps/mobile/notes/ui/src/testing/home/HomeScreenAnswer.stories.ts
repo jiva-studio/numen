@@ -7,7 +7,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { getButton, openView, sendMessage } from '@/testing/home'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
-const meta: Meta = { title: 'Phone/Home screen/Answer', ...PHONE_STORY }
+const meta: Meta = { title: 'Screens/Phone/Chats/Answer', ...PHONE_STORY }
 
 export default meta
 type Story = StoryObj
@@ -74,8 +74,9 @@ export const ALongMessageUnderAnAnswer: Story = {
   },
 }
 
-/** A message sent from the views is answered in a card above the bar, and the card opens the chat. */
-export const AnAnswer: Story = {
+/** The button in the card of an answer opens the chat the answer belongs to. */
+export const OpensTheChatOfAnAnswer: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const answer = await sendMessage(canvasElement)
@@ -89,6 +90,7 @@ export const AnAnswer: Story = {
 
 /** The next answer takes the place of the one before it, whose Undo and OK slide away behind the card. */
 export const TheNextAnswer: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const card = await sendMessage(canvasElement)

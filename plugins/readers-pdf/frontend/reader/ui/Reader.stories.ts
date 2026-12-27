@@ -15,7 +15,7 @@ import { NEARER } from '../lib/strip'
 import { decorateFrame } from '../../fixtures/frame'
 
 const meta = {
-  title: 'Reading/Reader',
+  title: 'Plugins/PDF Reader/Reader',
   decorators: [decorateFrame],
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
@@ -108,6 +108,7 @@ export const Playground: Story = {
 
 /** The width the reader requests for a page is the screen width and not the layout width. */
 export const Opened: Story = {
+  tags: ['behavior'],
   render: book(),
   play: async ({ canvasElement }) => {
     await waitFor(async () => await expect(getImage(canvasElement, 0)).toBeInTheDocument())
@@ -123,6 +124,7 @@ export const Opened: Story = {
  * every page at half a megabyte each would allocate a book's worth of pixels.
  */
 export const OnlyWhatIsInTheViewport: Story = {
+  tags: ['behavior'],
   render: book([], MANY),
   play: async ({ canvasElement }) => {
     await waitFor(async () => await expect(getImage(canvasElement, 0)).toBeInTheDocument())
@@ -145,6 +147,7 @@ export const OnlyWhatIsInTheViewport: Story = {
 
 /** The pages turned, by the arrows and by the page typed into the controls. */
 export const Turning: Story = {
+  tags: ['behavior'],
   render: book(),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -174,6 +177,7 @@ export const Turning: Story = {
  * controls say and what is on the screen are one thing.
  */
 export const Scrolling: Story = {
+  tags: ['behavior'],
   render: book(),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -195,6 +199,7 @@ export const Scrolling: Story = {
  * narrower, and Further has no press at the width the document opened at.
  */
 export const ZoomedByEachPress: Story = {
+  tags: ['behavior'],
   render: book(),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -270,6 +275,7 @@ export const Undrawn: Story = {
  * a page still coming is a mark on nothing, standing where the page is not.
  */
 export const HighlightedOnlyOnceThePageIsThere: Story = {
+  tags: ['behavior'],
   render: book(HIGHLIGHTS),
   play: async ({ canvasElement }) => {
     // Before anything has arrived, the first page is a ring turning and no
@@ -295,6 +301,7 @@ export const HighlightedOnlyOnceThePageIsThere: Story = {
  * the scrollbar alone.
  */
 export const Pulled: Story = {
+  tags: ['behavior'],
   render: book([], MANY),
   play: async ({ canvasElement }) => {
     await waitFor(async () => await expect(getImage(canvasElement, 0)).toBeInTheDocument())

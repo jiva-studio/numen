@@ -37,7 +37,7 @@ func (b *bearer) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 			req.Header().Set("Authorization", "Bearer "+b.token)
 		}
 		if run := getRun(ctx); run != "" {
-			req.Header().Set(runHeader, run)
+			req.Header().Set(changeSetHeader, run)
 		}
 		return next(ctx, req)
 	}

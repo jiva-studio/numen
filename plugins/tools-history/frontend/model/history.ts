@@ -15,7 +15,7 @@ import type {
 import {
   addPlugins,
   describeRestoreFailure,
-  describeRunOutcome,
+  describeSetOutcome,
   groupChanges,
   listSourceChoices,
   parseSourceChoice,
@@ -54,11 +54,11 @@ interface ChangeList {
   loadMore(): void
 }
 
-/** The undo of a change and of an agent run, and what each answered, by the key of its item. */
+/** The undo of a change and of a change set, and what each answered, by the key of its item. */
 interface ChangeUndo {
   readonly results: Readonly<Ref<ReadonlyMap<string, string>>>
   undoChange(id: number): void
-  undoRun(run: string): void
+  undoChangeSet(changeSet: string): void
 }
 
 export interface HistoryView {
@@ -161,13 +161,13 @@ function createUndo(
         }),
       )
     },
-    undoRun: (agentRun) => {
+    undoChangeSet: (changeSet) => {
       if (!history) return
       run(
-        history.undoRun(vaultId.value, agentRun).then(async (answer) => {
+        history.undoChangeSet(vaultId.value, changeSet).then(async (answer) => {
           setResult(
-            `run:${agentRun}`,
-            answer.ok ? describeRunOutcome(answer.value) : answer.error.message,
+            `set:${changeSet}`,
+            answer.ok ? describeSetOutcome(answer.value) : answer.error.message,
           )
           await reload()
         }),

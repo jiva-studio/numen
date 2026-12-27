@@ -13,7 +13,7 @@ import BookContents from './BookContents.vue'
 import type { ContentsEntry } from '../../../types'
 
 const meta = {
-  title: 'Reading/BookContents',
+  title: 'Plugins/EPUB Book Reader/Book contents',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta
 

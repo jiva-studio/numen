@@ -66,7 +66,7 @@ func (u *RestoreChange) Execute(ctx context.Context, vaultID domain.VaultID, id 
 	if err := u.checkLatest(ctx, vaultID, entry); err != nil {
 		return fmt.Errorf("restore change %d of %s: %w", id, entry.Path, err)
 	}
-	ctx = vaultdomain.WithRun(vaultdomain.WithCaller(ctx, ""), "")
+	ctx = vaultdomain.WithChangeSet(vaultdomain.WithCaller(ctx, ""), "")
 	if err := u.restore(ctx, v, entry); err != nil {
 		return fmt.Errorf("restore change %d of %s: %w", id, entry.Path, err)
 	}

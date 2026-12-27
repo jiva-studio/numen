@@ -18,16 +18,14 @@ configure({ asyncUtilTimeout: 5_000 })
  * of its tab order in either engine: WebKit on macOS does not stop on buttons,
  * so WebKit finds six stops there where Chromium finds seven.
  */
-const PROOF: Proof = { story: 'flash-cards-card--what-is-wrong-with-it', stops: 6 }
+const PROOF: Proof = { story: 'plugins-flashcards-studio-card--what-is-wrong-with-it', stops: 6 }
 
 const preview: Preview = {
   parameters: {
     layout: 'fullscreen',
     backgrounds: { disable: true },
-    // A card model cuts the cards a deck holds, and a card is what the two of
-    // them come to, so the three read in that order.
     options: {
-      storySort: { order: ['*', 'Flash Cards', ['Card model', 'Deck', 'Card']] },
+      storySort: { order: ['Components', 'Screens', 'Plugins', 'Screenshots'] },
     },
   },
   ...toolbar,

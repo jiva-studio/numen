@@ -47,7 +47,7 @@ const renderScene =
   })
 
 const meta: Meta<Knobs> = {
-  title: 'Plex/Node Handle',
+  title: 'Plugins/Plex Graph/Node handle',
   component: PlexNodeHandle,
   parameters: {
     layout: 'fullscreen',
@@ -80,6 +80,7 @@ const meta: Meta<Knobs> = {
 export default meta
 type Story = StoryObj<Knobs>
 
+/** The handle enlarged, with its place, its relation and its zoom as controls. */
 export const Playground: Story = {}
 
 /**
@@ -89,6 +90,7 @@ export const Playground: Story = {}
  * Only a browser can answer it — what tab stops on inside an SVG.
  */
 export const Pressing: Story = {
+  tags: ['behavior'],
   play: async ({ args, canvasElement }) => {
     const disc = canvasElement.querySelector('.plex__handle')!
     const cross = canvasElement.querySelector('.plex__handle-mark')!

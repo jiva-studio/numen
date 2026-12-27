@@ -78,7 +78,7 @@ func listRunChanges(t *testing.T, p *phone, vaultID, run string) []string {
 	}
 	var history struct {
 		Changes []struct {
-			Run        string `json:"run"`
+			ChangeSet  string `json:"changeSet"`
 			Kind       string `json:"kind"`
 			Path       string `json:"path"`
 			PathBefore string `json:"pathBefore"`
@@ -89,7 +89,7 @@ func listRunChanges(t *testing.T, p *phone, vaultID, run string) []string {
 	}
 	var changes []string
 	for _, change := range slices.Backward(history.Changes) {
-		if change.Run != run {
+		if change.ChangeSet != run {
 			continue
 		}
 		line := change.Kind

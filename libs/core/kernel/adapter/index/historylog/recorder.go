@@ -24,7 +24,7 @@ type Clock interface {
 	Now() time.Time
 }
 
-// Recorder records each write the vault writer hands it, with the author and the agent run its context names.
+// Recorder records each write the vault writer hands it, with the author and the change set its context names.
 type Recorder struct {
 	repo     *Repository
 	contents Contents
@@ -57,6 +57,7 @@ func (r *Recorder) Record(ctx context.Context, change history.Change) error {
 	return r.repo.addEntry(ctx, change.Vault, history.Entry{
 		Kind: change.Kind, Path: change.Path, PathBefore: change.PathBefore,
 		HashBefore: change.Before.Hash, HashAfter: change.After.Hash,
-		Caller: vaultdomain.GetCaller(ctx), Run: vaultdomain.GetRun(ctx), Time: r.clock.Now(),
+		Caller: vaultdomain.GetCaller(ctx), ChangeSet: vaultdomain.GetChangeSet(ctx), Time: r.clock.Now(),
+		RevertsChangeSet: vaultdomain.GetRevertedChangeSet(ctx),
 	}, r.limits.GetLimits().MergeWindow)
 }

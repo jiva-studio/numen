@@ -1,5 +1,4 @@
 import { branch, createPane, type Tab, type Workspace } from '@/features/workspace'
-import { BOLTZMANN_PATH } from './documents'
 
 export type TabKind = 'files' | 'plex' | 'agent' | 'note' | 'pdf' | 'recording' | 'link' | 'deck'
 
@@ -12,7 +11,10 @@ const RECORDING_TAB = 'recording'
 const LINK_TAB = 'link'
 const DECK_TAB = 'deck'
 
-/** The tabs the window opens with, and the kind each one draws. */
+/**
+ * The tabs the window opens with, and the kind each one draws. The PDF, the recording, the link and the
+ * deck have a tab and no contents: they stay behind the note.
+ */
 export const DEMO_TABS: readonly (Tab & { readonly kind: TabKind })[] = [
   { id: FILES_TAB, kind: 'files', title: 'Files' },
   { id: PLEX_TAB, kind: 'plex', title: 'Entropy' },
@@ -23,9 +25,6 @@ export const DEMO_TABS: readonly (Tab & { readonly kind: TabKind })[] = [
   { id: LINK_TAB, kind: 'link', title: 'Feynman 1964' },
   { id: DECK_TAB, kind: 'deck', title: 'Thermodynamics' },
 ]
-
-/** The paper the pdf tab shows. */
-export const PDF_TAB_PATH = BOLTZMANN_PATH
 
 /** The panes the window opens with: the files, the plex and the note tabs, and the agent. */
 export function createDemoWorkspace(): Workspace {

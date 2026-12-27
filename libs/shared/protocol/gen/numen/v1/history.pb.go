@@ -27,11 +27,11 @@ type HistorySource int32
 const (
 	// Every change.
 	HistorySource_HISTORY_SOURCE_UNSPECIFIED HistorySource = 0
-	// The changes of the person: no plugin and no agent run.
+	// The changes of the person: undos, and those of no plugin and no change set.
 	HistorySource_HISTORY_SOURCE_PERSON HistorySource = 1
-	// The changes made for an agent run.
+	// The changes of the change sets that revert none, which agent runs make.
 	HistorySource_HISTORY_SOURCE_AGENT HistorySource = 2
-	// The changes of plugins outside an agent run: of the plugin the request
+	// The changes of plugins outside a change set: of the plugin the request
 	// names in caller when it names one.
 	HistorySource_HISTORY_SOURCE_PLUGIN HistorySource = 3
 )
@@ -79,29 +79,30 @@ func (HistorySource) EnumDescriptor() ([]byte, []int) {
 	return file_numen_v1_history_proto_rawDescGZIP(), []int{0}
 }
 
-type UndoRunRequest struct {
+type UndoChangeSetRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	VaultId string                 `protobuf:"bytes,1,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
-	// The id the window gave the question as app/run in the tool context.
-	Run           string `protobuf:"bytes,2,opt,name=run,proto3" json:"run,omitempty"`
+	// The change set. The writes of an agent run are in the one named by the id
+	// the window gave the question as app/run in the tool context.
+	ChangeSet     string `protobuf:"bytes,2,opt,name=change_set,json=changeSet,proto3" json:"change_set,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UndoRunRequest) Reset() {
-	*x = UndoRunRequest{}
+func (x *UndoChangeSetRequest) Reset() {
+	*x = UndoChangeSetRequest{}
 	mi := &file_numen_v1_history_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UndoRunRequest) String() string {
+func (x *UndoChangeSetRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UndoRunRequest) ProtoMessage() {}
+func (*UndoChangeSetRequest) ProtoMessage() {}
 
-func (x *UndoRunRequest) ProtoReflect() protoreflect.Message {
+func (x *UndoChangeSetRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_history_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -113,51 +114,51 @@ func (x *UndoRunRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UndoRunRequest.ProtoReflect.Descriptor instead.
-func (*UndoRunRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use UndoChangeSetRequest.ProtoReflect.Descriptor instead.
+func (*UndoChangeSetRequest) Descriptor() ([]byte, []int) {
 	return file_numen_v1_history_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *UndoRunRequest) GetVaultId() string {
+func (x *UndoChangeSetRequest) GetVaultId() string {
 	if x != nil {
 		return x.VaultId
 	}
 	return ""
 }
 
-func (x *UndoRunRequest) GetRun() string {
+func (x *UndoChangeSetRequest) GetChangeSet() string {
 	if x != nil {
-		return x.Run
+		return x.ChangeSet
 	}
 	return ""
 }
 
-type UndoRunResponse struct {
+type UndoChangeSetResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The files given back their state before the run, by the path they had
-	// before it.
+	// The files given back their state before the change set, by the path they
+	// had before it.
 	Undone []string `protobuf:"bytes,1,rep,name=undone,proto3" json:"undone,omitempty"`
-	// The files left as they are because they changed since the run.
+	// The files left as they are because they changed since.
 	Kept          []string  `protobuf:"bytes,2,rep,name=kept,proto3" json:"kept,omitempty"`
 	Error         ErrorCode `protobuf:"varint,3,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UndoRunResponse) Reset() {
-	*x = UndoRunResponse{}
+func (x *UndoChangeSetResponse) Reset() {
+	*x = UndoChangeSetResponse{}
 	mi := &file_numen_v1_history_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UndoRunResponse) String() string {
+func (x *UndoChangeSetResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UndoRunResponse) ProtoMessage() {}
+func (*UndoChangeSetResponse) ProtoMessage() {}
 
-func (x *UndoRunResponse) ProtoReflect() protoreflect.Message {
+func (x *UndoChangeSetResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_history_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -169,26 +170,26 @@ func (x *UndoRunResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UndoRunResponse.ProtoReflect.Descriptor instead.
-func (*UndoRunResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use UndoChangeSetResponse.ProtoReflect.Descriptor instead.
+func (*UndoChangeSetResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_history_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *UndoRunResponse) GetUndone() []string {
+func (x *UndoChangeSetResponse) GetUndone() []string {
 	if x != nil {
 		return x.Undone
 	}
 	return nil
 }
 
-func (x *UndoRunResponse) GetKept() []string {
+func (x *UndoChangeSetResponse) GetKept() []string {
 	if x != nil {
 		return x.Kept
 	}
 	return nil
 }
 
-func (x *UndoRunResponse) GetError() ErrorCode {
+func (x *UndoChangeSetResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
@@ -299,14 +300,16 @@ type HistoryChange struct {
 	PathBefore string `protobuf:"bytes,5,opt,name=path_before,json=pathBefore,proto3" json:"path_before,omitempty"`
 	// The plugin that made the change; empty for the person.
 	Caller string `protobuf:"bytes,6,opt,name=caller,proto3" json:"caller,omitempty"`
-	// The agent run the change was made for; empty outside a run.
-	Run string `protobuf:"bytes,7,opt,name=run,proto3" json:"run,omitempty"`
+	// The change set the change belongs to; empty for a write on its own.
+	ChangeSet string `protobuf:"bytes,7,opt,name=change_set,json=changeSet,proto3" json:"change_set,omitempty"`
 	// The name of the plugin in caller, as its manifest gives it, or its id
 	// when the core does not know it; empty for the person.
 	CallerName string `protobuf:"bytes,8,opt,name=caller_name,json=callerName,proto3" json:"caller_name,omitempty"`
-	// Whether an UndoRun of the run has gone over this change, whether it gave
-	// the file its state back or kept it as changed since.
-	IsRunUndone   bool `protobuf:"varint,9,opt,name=is_run_undone,json=isRunUndone,proto3" json:"is_run_undone,omitempty"`
+	// The change set this change undid; empty for a change that undid none.
+	RevertsChangeSet string `protobuf:"bytes,9,opt,name=reverts_change_set,json=revertsChangeSet,proto3" json:"reverts_change_set,omitempty"`
+	// Whether the change set of this one is undone: a later change reverts it, and
+	// that change set is not undone itself.
+	IsReverted    bool `protobuf:"varint,10,opt,name=is_reverted,json=isReverted,proto3" json:"is_reverted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -383,9 +386,9 @@ func (x *HistoryChange) GetCaller() string {
 	return ""
 }
 
-func (x *HistoryChange) GetRun() string {
+func (x *HistoryChange) GetChangeSet() string {
 	if x != nil {
-		return x.Run
+		return x.ChangeSet
 	}
 	return ""
 }
@@ -397,9 +400,16 @@ func (x *HistoryChange) GetCallerName() string {
 	return ""
 }
 
-func (x *HistoryChange) GetIsRunUndone() bool {
+func (x *HistoryChange) GetRevertsChangeSet() string {
 	if x != nil {
-		return x.IsRunUndone
+		return x.RevertsChangeSet
+	}
+	return ""
+}
+
+func (x *HistoryChange) GetIsReverted() bool {
+	if x != nil {
+		return x.IsReverted
 	}
 	return false
 }
@@ -557,11 +567,12 @@ var File_numen_v1_history_proto protoreflect.FileDescriptor
 
 const file_numen_v1_history_proto_rawDesc = "" +
 	"\n" +
-	"\x16numen/v1/history.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\"=\n" +
-	"\x0eUndoRunRequest\x12\x19\n" +
-	"\bvault_id\x18\x01 \x01(\tR\avaultId\x12\x10\n" +
-	"\x03run\x18\x02 \x01(\tR\x03run\"h\n" +
-	"\x0fUndoRunResponse\x12\x16\n" +
+	"\x16numen/v1/history.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\"P\n" +
+	"\x14UndoChangeSetRequest\x12\x19\n" +
+	"\bvault_id\x18\x01 \x01(\tR\avaultId\x12\x1d\n" +
+	"\n" +
+	"change_set\x18\x02 \x01(\tR\tchangeSet\"n\n" +
+	"\x15UndoChangeSetResponse\x12\x16\n" +
 	"\x06undone\x18\x01 \x03(\tR\x06undone\x12\x12\n" +
 	"\x04kept\x18\x02 \x03(\tR\x04kept\x12)\n" +
 	"\x05error\x18\x03 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"\xba\x01\n" +
@@ -571,7 +582,7 @@ const file_numen_v1_history_proto_rawDesc = "" +
 	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12\x12\n" +
 	"\x04path\x18\x04 \x01(\tR\x04path\x12/\n" +
 	"\x06source\x18\x05 \x01(\x0e2\x17.numen.v1.HistorySourceR\x06source\x12\x16\n" +
-	"\x06caller\x18\x06 \x01(\tR\x06caller\"\xf9\x01\n" +
+	"\x06caller\x18\x06 \x01(\tR\x06caller\"\xb1\x02\n" +
 	"\rHistoryChange\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12 \n" +
 	"\ftime_unix_ms\x18\x02 \x01(\x03R\n" +
@@ -580,11 +591,15 @@ const file_numen_v1_history_proto_rawDesc = "" +
 	"\x04path\x18\x04 \x01(\tR\x04path\x12\x1f\n" +
 	"\vpath_before\x18\x05 \x01(\tR\n" +
 	"pathBefore\x12\x16\n" +
-	"\x06caller\x18\x06 \x01(\tR\x06caller\x12\x10\n" +
-	"\x03run\x18\a \x01(\tR\x03run\x12\x1f\n" +
+	"\x06caller\x18\x06 \x01(\tR\x06caller\x12\x1d\n" +
+	"\n" +
+	"change_set\x18\a \x01(\tR\tchangeSet\x12\x1f\n" +
 	"\vcaller_name\x18\b \x01(\tR\n" +
-	"callerName\x12\"\n" +
-	"\ris_run_undone\x18\t \x01(\bR\visRunUndone\"s\n" +
+	"callerName\x12,\n" +
+	"\x12reverts_change_set\x18\t \x01(\tR\x10revertsChangeSet\x12\x1f\n" +
+	"\vis_reverted\x18\n" +
+	" \x01(\bR\n" +
+	"isReverted\"s\n" +
 	"\x13ListChangesResponse\x121\n" +
 	"\achanges\x18\x01 \x03(\v2\x17.numen.v1.HistoryChangeR\achanges\x12)\n" +
 	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"A\n" +
@@ -597,9 +612,9 @@ const file_numen_v1_history_proto_rawDesc = "" +
 	"\x1aHISTORY_SOURCE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15HISTORY_SOURCE_PERSON\x10\x01\x12\x18\n" +
 	"\x14HISTORY_SOURCE_AGENT\x10\x02\x12\x19\n" +
-	"\x15HISTORY_SOURCE_PLUGIN\x10\x032\xee\x01\n" +
-	"\x0eHistoryService\x12>\n" +
-	"\aUndoRun\x12\x18.numen.v1.UndoRunRequest\x1a\x19.numen.v1.UndoRunResponse\x12J\n" +
+	"\x15HISTORY_SOURCE_PLUGIN\x10\x032\x80\x02\n" +
+	"\x0eHistoryService\x12P\n" +
+	"\rUndoChangeSet\x12\x1e.numen.v1.UndoChangeSetRequest\x1a\x1f.numen.v1.UndoChangeSetResponse\x12J\n" +
 	"\vListChanges\x12\x1c.numen.v1.ListChangesRequest\x1a\x1d.numen.v1.ListChangesResponse\x12P\n" +
 	"\rRestoreChange\x12\x1e.numen.v1.RestoreChangeRequest\x1a\x1f.numen.v1.RestoreChangeResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
@@ -619,8 +634,8 @@ var file_numen_v1_history_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_numen_v1_history_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_numen_v1_history_proto_goTypes = []any{
 	(HistorySource)(0),            // 0: numen.v1.HistorySource
-	(*UndoRunRequest)(nil),        // 1: numen.v1.UndoRunRequest
-	(*UndoRunResponse)(nil),       // 2: numen.v1.UndoRunResponse
+	(*UndoChangeSetRequest)(nil),  // 1: numen.v1.UndoChangeSetRequest
+	(*UndoChangeSetResponse)(nil), // 2: numen.v1.UndoChangeSetResponse
 	(*ListChangesRequest)(nil),    // 3: numen.v1.ListChangesRequest
 	(*HistoryChange)(nil),         // 4: numen.v1.HistoryChange
 	(*ListChangesResponse)(nil),   // 5: numen.v1.ListChangesResponse
@@ -629,15 +644,15 @@ var file_numen_v1_history_proto_goTypes = []any{
 	(ErrorCode)(0),                // 8: numen.v1.ErrorCode
 }
 var file_numen_v1_history_proto_depIdxs = []int32{
-	8, // 0: numen.v1.UndoRunResponse.error:type_name -> numen.v1.ErrorCode
+	8, // 0: numen.v1.UndoChangeSetResponse.error:type_name -> numen.v1.ErrorCode
 	0, // 1: numen.v1.ListChangesRequest.source:type_name -> numen.v1.HistorySource
 	4, // 2: numen.v1.ListChangesResponse.changes:type_name -> numen.v1.HistoryChange
 	8, // 3: numen.v1.ListChangesResponse.error:type_name -> numen.v1.ErrorCode
 	8, // 4: numen.v1.RestoreChangeResponse.error:type_name -> numen.v1.ErrorCode
-	1, // 5: numen.v1.HistoryService.UndoRun:input_type -> numen.v1.UndoRunRequest
+	1, // 5: numen.v1.HistoryService.UndoChangeSet:input_type -> numen.v1.UndoChangeSetRequest
 	3, // 6: numen.v1.HistoryService.ListChanges:input_type -> numen.v1.ListChangesRequest
 	6, // 7: numen.v1.HistoryService.RestoreChange:input_type -> numen.v1.RestoreChangeRequest
-	2, // 8: numen.v1.HistoryService.UndoRun:output_type -> numen.v1.UndoRunResponse
+	2, // 8: numen.v1.HistoryService.UndoChangeSet:output_type -> numen.v1.UndoChangeSetResponse
 	5, // 9: numen.v1.HistoryService.ListChanges:output_type -> numen.v1.ListChangesResponse
 	7, // 10: numen.v1.HistoryService.RestoreChange:output_type -> numen.v1.RestoreChangeResponse
 	8, // [8:11] is the sub-list for method output_type

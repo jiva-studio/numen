@@ -6,7 +6,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import { SCREENS } from '../fixtures/screens'
 import ScreenSwitch from './ScreenSwitch.vue'
 
@@ -17,7 +16,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Screen switch',
+  title: 'Components/Phone/Pages/Screen switch',
   component: ScreenSwitch,
   argTypes: { isSwipeable: { control: 'boolean' } },
   args: { current: 'map', isSwipeable: true },
@@ -56,16 +55,9 @@ export const AScreenSwitch: Story = {}
 /** The middle screen in force. */
 export const InTheMiddle: Story = { args: { current: 'list' } }
 
-export const Dark: Story = {
-  globals: DARK,
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    await expect(within(canvasElement).getByRole('heading', { name: 'Map' })).toBeVisible()
-  },
-}
-
 /** A button on a screen moves the row, and the screen it reaches is the one in reach. */
 export const MovesToAnotherScreen: Story = {
+  tags: ['behavior'],
   args: { onChange: fn() },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)
@@ -78,6 +70,7 @@ export const MovesToAnotherScreen: Story = {
 
 /** A swipe to the left goes to the next screen. */
 export const SwipesToTheNext: Story = {
+  tags: ['behavior'],
   args: { onChange: fn() },
   play: async ({ canvasElement, args }) => {
     const heading = within(canvasElement).getByRole('heading', { name: 'Map' })

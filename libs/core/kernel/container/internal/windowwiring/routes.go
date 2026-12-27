@@ -135,7 +135,7 @@ func mountHistory(w *Routes, ports registry.Ports, vaultDeps vaultwiring.Parts, 
 	handler := windowhistory.NewHandler(
 		vaultwiring.NewListChanges(db, names),
 		vaultwiring.NewRestoreChange(vaultDeps, db, ports.Vaults, moveFile, removeFile),
-		vaultwiring.NewUndoVaultRun(vaultDeps, db, ports.Vaults, moveFile, removeFile),
+		vaultwiring.NewUndoVaultChangeSet(vaultDeps, db, ports.Vaults, moveFile, removeFile),
 	)
 	w.Installation.Mount(editor.NewRoute(windowhistory.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }

@@ -20,7 +20,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Divider',
+  title: 'Plugins/Flashcards Studio/Divider',
   component: Divider,
   parameters: { layout: 'fullscreen' },
   argTypes: {
@@ -60,17 +60,25 @@ export const ADivider: Story = {}
 /** The shortest thing anything is added by. */
 export const One: Story = { args: { label: 'Add' } }
 
-/** A word far longer than anything a list is added to by. */
-export const FarTooMany: Story = {
-  args: { label: 'Add a field '.repeat(12).trim() },
+/** Labels far too long, in another script and with nothing to break at. */
+export const AwkwardText: Story = {
+  render: () => ({
+    components: { Divider, Button, Icon },
+    setup: () => ({ labels: ['Add a field '.repeat(12).trim(), 'Добавить поле', UNBROKEN] }),
+    template: `
+      <div style="display: grid; gap: 2rem; padding: 2rem">
+        <Divider v-for="label in labels" :key="label">
+          <Button variant="outline" size="small" aria-label="Add a field">
+            <Icon name="plus" />
+            {{ label }}
+          </Button>
+        </Divider>
+      </div>
+    `,
+  }),
 }
 
-/** A name that is not Latin. */
-export const OtherScripts: Story = { args: { label: 'Добавить поле' } }
-
-/** A word with nothing in it to break at. */
-export const Unbroken: Story = { args: { label: UNBROKEN } }
-
+/** An action with no words, its icon alone. */
 export const NoTextAtAll: Story = { args: { label: '' } }
 
 /** A window too narrow for the word and the line both. */
@@ -86,6 +94,7 @@ export const LeadingWithWhatItHolds: Story = {
 
 /** The divider is decoration: it is announced as nothing at all. */
 export const AnnouncedAsNothing: Story = {
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const divider = found(canvasElement, '.divider')
     await expect(divider.getAttribute('role')).toBe('presentation')

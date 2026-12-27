@@ -78,6 +78,6 @@ func TestWatchVaultChanges_ReportsTheMoveOfAnAgentRenameAndOfItsUndo(t *testing.
 		t.Errorf("the note at Egret.md is titled %q, want Egret", title)
 	}
 
-	p.ask(t, numenv1connect.HistoryServiceUndoRunProcedure, map[string]any{"vaultId": vaultID, "run": "run-rename"})
+	p.ask(t, numenv1connect.HistoryServiceUndoChangeSetProcedure, map[string]any{"vaultId": vaultID, "changeSet": "run-rename"})
 	waitForMove(ctx, t, changes, notes, "Egret.md", "Heron.md")
 }

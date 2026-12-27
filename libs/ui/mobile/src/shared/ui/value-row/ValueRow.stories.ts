@@ -15,7 +15,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Value row',
+  title: 'Components/Phone/Rows/Value row',
   component: ValueRow,
   args: { title: 'Watering', detail: '', value: 'Every day', valueDetail: '', isStatic: false, isMono: false, onOpen: fn() },
   render: (args) => ({

@@ -6,7 +6,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import NamedIcon from './NamedIcon.vue'
 
 const meta = {
-  title: 'NamedIcon',
+  title: 'Components/Common/Content/Named icon',
   component: NamedIcon,
   parameters: {
     layout: 'centered',

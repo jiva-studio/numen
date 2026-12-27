@@ -3,15 +3,19 @@ import type { Failure, Result } from '@numen/result'
 // HistoryKind is what a change did to a file.
 export type HistoryKind = 'write' | 'create' | 'move' | 'remove'
 
-// HistorySource is who made the changes a listing keeps: everyone, the person (no plugin and no
-// agent run), an agent run, or plugins outside a run.
+// HistorySource is who made the changes a listing keeps: everyone, the person (undos, and writes of
+// no plugin and no change set), an agent (change sets that revert none), or plugins outside a change
+// set.
 export type HistorySource = 'all' | 'person' | 'agent' | 'plugin'
 
 // HistoryChange is one write through the core to a file of a vault. `time` is milliseconds since
 // the Unix epoch. `pathBefore` is where a move or a removal found the file, empty otherwise.
 // `caller` is the id of the plugin that made the change and `callerName` its name, both empty for
-// the person, and `run` the agent run it was made for, empty outside a run. `isRunUndone` is set
-// once an undo of that run has gone over the change.
+// the person. `changeSet` is what the change was written together with, such as an agent run, empty
+// for a write on its own. `revertsChangeSet` is the change set the change undid, empty when it undid
+// none. `isReverted`
+// is set while the change set of this one is undone: a later change reverts it, and that change
+// set is not undone itself.
 export interface HistoryChange {
   readonly id: number
   readonly time: number
@@ -20,8 +24,9 @@ export interface HistoryChange {
   readonly pathBefore: string
   readonly caller: string
   readonly callerName: string
-  readonly run: string
-  readonly isRunUndone: boolean
+  readonly changeSet: string
+  readonly revertsChangeSet: string
+  readonly isReverted: boolean
 }
 
 // HistoryQuery is which changes of a vault a listing returns, newest first: those older than the
@@ -36,14 +41,14 @@ export interface HistoryQuery {
   readonly caller?: string
 }
 
-// UndoRunOutcome is what an undo of an agent run did: the files it gave back their state before
-// the run, and the files it left as they are because they changed since.
-export interface UndoRunOutcome {
+// UndoChangeSetOutcome is what an undo of a change set did: the files it gave back their state
+// before it, and the files it left as they are because they changed since.
+export interface UndoChangeSetOutcome {
   readonly undone: readonly string[]
   readonly kept: readonly string[]
 }
 
-// HistoryErrorCode is why a listing or an undo of a run did not happen: the vault is not on the
+// HistoryErrorCode is why a listing or an undo of a change set did not happen: the vault is not on the
 // list, the request is invalid, or the plugin lacks the permission.
 export type HistoryErrorCode = 'notFound' | 'invalid' | 'permissionDenied'
 
@@ -62,7 +67,10 @@ export interface HistoryHost {
   // Gives the file the state it had before the change, when the change is the latest of its file.
   // The writes of the restore are the person's. Requires `history:write`.
   restoreChange(vaultId: string, id: number): Promise<Result<void, Failure<RestoreErrorCode>>>
-  // Gives the files an agent run wrote the state they had before it, leaving the files changed since.
-  // Requires `history:write`.
-  undoRun(vaultId: string, run: string): Promise<Result<UndoRunOutcome, Failure<HistoryErrorCode>>>
+  // Gives the files a change set wrote the state they had before it, leaving the files changed since.
+  // The writes are a change set of their own that reverts it. Requires `history:write`.
+  undoChangeSet(
+    vaultId: string,
+    changeSet: string,
+  ): Promise<Result<UndoChangeSetOutcome, Failure<HistoryErrorCode>>>
 }

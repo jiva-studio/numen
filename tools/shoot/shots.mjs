@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { hasPreset } from '../ci-stories/presets.mjs'
-import { getStoryId, listStoryFiles, stories } from '../ci-stories/stories.mjs'
+import { getStoryId, listStoryFiles } from '../ci-stories/stories.mjs'
 import { root } from '../shared/modules.mjs'
 
 export const TAG = 'screenshot'
@@ -72,7 +72,8 @@ const getProperty = (object, key) =>
       property.name.text === key,
   )?.initializer
 
-const getTags = (object) => {
+/** The literal tags of a meta or a story object; none when it has no tags. */
+export const getTags = (object) => {
   const tags = object && getProperty(object, 'tags')
   if (!tags) return []
   try {
@@ -83,8 +84,8 @@ const getTags = (object) => {
   }
 }
 
-/** The meta object, the exported story objects and their names, of one story source. */
-const readStoryFile = (path, text) => {
+/** The title, the meta object, the exported story objects and their names, of one story source. */
+export const readStoryFile = (path, text) => {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
   const objects = new Map()
   const exported = []
@@ -119,6 +120,25 @@ const readStoryFile = (path, text) => {
     meta,
     stories: exported.map((name) => ({ name, object: objects.get(name) })),
   }
+}
+
+/**
+ * Every story id the tree at `from` declares against the Storybook it is drawn in. An id two
+ * Storybooks declare is drawn in `both`, which names neither. Throws on a story file whose title
+ * cannot be read, since its stories would be missing from the answer.
+ */
+export const readStories = async (from = root) => {
+  const found = new Map()
+  for (const { path, book } of await listStoryFiles(from)) {
+    const { title, stories } = readStoryFile(path, await readFile(path, 'utf8'))
+    if (!title) throw new Error(`${path} has no literal title in its meta`)
+    for (const { name } of stories) {
+      const id = getStoryId(title, name)
+      const before = found.get(id)
+      found.set(id, before && before !== book ? 'both' : book)
+    }
+  }
+  return found
 }
 
 /** The plugin folder that holds a story file, or undefined outside `plugins/`. */
@@ -246,7 +266,7 @@ export const readShots = async () => {
     faults.push(...read.faults)
     for (const shot of read.shots) shots.push({ ...shot, book })
   }
-  const declared = await stories()
+  const declared = await readStories()
   for (const story of new Set(shots.map((shot) => shot.story))) {
     if (declared.get(story) === 'both') {
       faults.push(`${story} is declared in two Storybooks, so it cannot be told which to start`)

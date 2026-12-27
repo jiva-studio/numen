@@ -12,7 +12,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Settings group',
+  title: 'Components/Phone/Rows/Settings group',
   component: SettingsGroup,
   args: { title: 'Garden shed' },
   render: (args) => ({

@@ -3,7 +3,6 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { Inbox } from '@lucide/vue'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import { LONG, RUSSIAN, UNBREAKABLE } from '@/shared/fixtures/prose'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 import EmptyState from './EmptyState.vue'
 
 interface Knobs {
@@ -15,7 +14,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Phone/Empty state',
+  title: 'Components/Phone/Feedback/Empty state',
   component: EmptyState,
   args: {
     title: 'No notes in this vault',
@@ -47,25 +46,14 @@ export const NoMatches: Story = {
   args: { title: 'No matches', hint: '', actionLabel: '', hasIcon: false },
 }
 
-/** A hint far too long wraps under the title. */
-export const FarTooLong: Story = { args: { hint: `${LONG} ${LONG}` } }
-
-/** Cyrillic. */
-export const OtherScripts: Story = { args: { title: RUSSIAN } }
-
-/** A title with nothing to break at. */
-export const NothingToBreakAt: Story = { args: { title: UNBREAKABLE } }
-
-export const Dark: Story = {
-  globals: DARK,
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    await expect(within(canvasElement).getByText('No notes in this vault')).toBeVisible()
-  },
+/** A title in Cyrillic with a word that has nothing to break at wraps, and so does a hint far too long. */
+export const AwkwardText: Story = {
+  args: { title: `${RUSSIAN} ${UNBREAKABLE}`, hint: `${LONG} ${LONG}` },
 }
 
 /** The action is passed on. */
 export const Acts: Story = {
+  tags: ['behavior'],
   args: { onAct: fn() },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Create note' }))

@@ -28,37 +28,29 @@ func NewRepository(read, write *sql.DB) *Repository {
 
 // ListFileEntries returns the entries of the file at path, oldest first.
 func (r *Repository) ListFileEntries(ctx context.Context, vaultID domain.VaultID, path string) ([]history.Entry, error) {
-	entries, err := r.list(ctx, listOfFileSQL, string(vaultID), path)
+	entries, err := r.list(ctx, vaultID, listOfFileSQL, path)
 	if err != nil {
 		return nil, fmt.Errorf("list the history of %s in %s: %w", path, vaultID, err)
 	}
 	return entries, nil
 }
 
-// ListRunEntries returns the entries of the agent run, oldest first.
-func (r *Repository) ListRunEntries(ctx context.Context, vaultID domain.VaultID, run string) ([]history.Entry, error) {
-	entries, err := r.list(ctx, listOfRunSQL, string(vaultID), run)
+// ListChangeSetEntries returns the entries of the change set, oldest first.
+func (r *Repository) ListChangeSetEntries(ctx context.Context, vaultID domain.VaultID, changeSet string) ([]history.Entry, error) {
+	entries, err := r.list(ctx, vaultID, listOfChangeSetSQL, changeSet)
 	if err != nil {
-		return nil, fmt.Errorf("list the history of run %s in %s: %w", run, vaultID, err)
+		return nil, fmt.Errorf("list the history of change set %s in %s: %w", changeSet, vaultID, err)
 	}
 	return entries, nil
 }
 
 // ListChanges returns the entries of the vault the query keeps, newest first.
 func (r *Repository) ListChanges(ctx context.Context, vaultID domain.VaultID, q history.Query) ([]history.Entry, error) {
-	entries, err := r.list(ctx, listChangesSQL, string(vaultID), q.Before, q.Path, string(q.Source), q.Caller, q.GetLimit())
+	entries, err := r.list(ctx, vaultID, listChangesSQL, q.Before, q.Path, string(q.Source), q.Caller, q.GetLimit())
 	if err != nil {
 		return nil, fmt.Errorf("list the history of %s: %w", vaultID, err)
 	}
 	return entries, nil
-}
-
-// MarkRunUndone marks the entries of the run up to and including last as gone over by an undo.
-func (r *Repository) MarkRunUndone(ctx context.Context, vaultID domain.VaultID, run string, last history.EntryID) error {
-	if _, err := r.write.ExecContext(ctx, markRunUndoneSQL, string(vaultID), run, last); err != nil {
-		return fmt.Errorf("mark run %s in %s as undone: %w", run, vaultID, err)
-	}
-	return nil
 }
 
 // FindEntry fails with history.ErrEntryNotFound for an id another vault holds or none does.
@@ -111,7 +103,38 @@ func (r *Repository) ListReferencedHashes(ctx context.Context) (hashes []string,
 	return hashes, nil
 }
 
-func (r *Repository) list(ctx context.Context, query string, args ...any) (entries []history.Entry, err error) {
+func (r *Repository) list(
+	ctx context.Context, vaultID domain.VaultID, query string, args ...any,
+) ([]history.Entry, error) {
+	entries, err := r.listEntries(ctx, query, append([]any{string(vaultID)}, args...)...)
+	if err != nil {
+		return nil, err
+	}
+	reverts, err := r.listReverts(ctx, vaultID)
+	if err != nil {
+		return nil, err
+	}
+	history.MarkReverted(entries, reverts)
+	return entries, nil
+}
+
+func (r *Repository) listReverts(ctx context.Context, vaultID domain.VaultID) (reverts []history.Revert, err error) {
+	rows, err := r.read.QueryContext(ctx, listRevertsSQL, string(vaultID))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
+	for rows.Next() {
+		var one history.Revert
+		if err := rows.Scan(&one.ChangeSet, &one.Reverts, &one.LastID); err != nil {
+			return nil, err
+		}
+		reverts = append(reverts, one)
+	}
+	return reverts, rows.Err()
+}
+
+func (r *Repository) listEntries(ctx context.Context, query string, args ...any) (entries []history.Entry, err error) {
 	rows, err := r.read.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -138,7 +161,8 @@ func (r *Repository) addEntry(ctx context.Context, vaultID domain.VaultID, entry
 			return err
 		}
 		_, err = tx.ExecContext(ctx, addSQL, string(vaultID), string(entry.Kind), entry.Path, entry.PathBefore,
-			entry.HashBefore, entry.HashAfter, entry.Caller, entry.Run, entry.Time.UnixNano())
+			entry.HashBefore, entry.HashAfter, entry.Caller, entry.ChangeSet, entry.Time.UnixNano(),
+			entry.RevertsChangeSet)
 		return err
 	})
 	if err != nil {
@@ -156,7 +180,8 @@ func scan(s scanner) (history.EntryID, history.Entry, error) {
 		kind  string
 		nanos int64
 	)
-	if err := s.Scan(&id, &kind, &e.Path, &e.PathBefore, &e.HashBefore, &e.HashAfter, &e.Caller, &e.Run, &nanos, &e.IsRunUndone); err != nil {
+	if err := s.Scan(&id, &kind, &e.Path, &e.PathBefore, &e.HashBefore, &e.HashAfter, &e.Caller, &e.ChangeSet, &nanos,
+		&e.RevertsChangeSet); err != nil {
 		return 0, history.Entry{}, err
 	}
 	e.ID = id
