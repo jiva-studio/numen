@@ -46,7 +46,7 @@ const RIGHT_ANSWERS = [
   { position: 11, word: 'orbit' },
 ]
 
-const readConfirmed = (confirm: Mock<IdentityAnswer<'confirmRecoveryWords'>>) =>
+const getSentPositions = (confirm: Mock<IdentityAnswer<'confirmRecoveryWords'>>) =>
   confirm.mock.calls.map(([sent]) => sent.answers.map(({ position, word }) => ({ position, word })))
 
 function openBackup() {
@@ -167,7 +167,7 @@ describe('useRecoveryWords checking three words', () => {
 
     expect(await words.actions.confirm()).toBe(true)
 
-    expect(readConfirmed(confirmRecoveryWords)).toStrictEqual([RIGHT_ANSWERS])
+    expect(getSentPositions(confirmRecoveryWords)).toStrictEqual([RIGHT_ANSWERS])
     expect(words.step.value).toBe('hidden')
     expect(words.shown.value).toStrictEqual([])
     expect(words.notice.value).toStrictEqual({ text: 'Recovery words checked', isProblem: false })
@@ -218,7 +218,7 @@ describe('useRecoveryWords checking three words', () => {
 
     expect(await words.actions.confirm()).toBe(true)
     expect(numenCore.checkScreenLock).not.toHaveBeenCalled()
-    expect(readConfirmed(confirmRecoveryWords)).toStrictEqual([RIGHT_ANSWERS])
+    expect(getSentPositions(confirmRecoveryWords)).toStrictEqual([RIGHT_ANSWERS])
   })
 })
 
