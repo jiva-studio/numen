@@ -59,22 +59,22 @@ func findImporters(root string, modules []string) ([]string, error) {
 	return slices.Compact(found), nil
 }
 
-func listMissing(from, in []string) []string {
-	var missing []string
+func getDifference(from, in []string) []string {
+	var difference []string
 	for _, one := range from {
 		if !slices.Contains(in, one) {
-			missing = append(missing, one)
+			difference = append(difference, one)
 		}
 	}
-	return missing
+	return difference
 }
 
 func listProblems(importers, allowed []string) []string {
 	var problems []string
-	for _, dir := range listMissing(importers, allowed) {
+	for _, dir := range getDifference(importers, allowed) {
 		problems = append(problems, dir+" imports the fake host "+fakeHostDir+": write a small stub of the port the code takes beside the test, or a case in tests/plugins on the real core")
 	}
-	for _, dir := range listMissing(allowed, importers) {
+	for _, dir := range getDifference(allowed, importers) {
 		problems = append(problems, dir+" does not import the fake host "+fakeHostDir+": delete its line from tools/checks/structure/go/hosttest-importers/testdata/importers.json")
 	}
 	return problems
