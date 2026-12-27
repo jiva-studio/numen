@@ -68,3 +68,14 @@ func TestAPluginFunctionAcceptsOnlyLiteralArgumentsOfItsTypes(t *testing.T) {
 		}
 	}
 }
+
+func TestAPluginFunctionWithoutArgumentNamesIsRejected(t *testing.T) {
+	catalog := getShelfCatalog()
+	catalog.Functions = append(catalog.Functions, searchquery.Function{
+		PluginID: shelfPlugin, Name: "unnamed", Args: []searchquery.ValueType{searchquery.TypeString}, Result: searchquery.TypeBool,
+	})
+
+	if _, err := parseOver(`unnamed("x")`, catalog); err == nil {
+		t.Error("a function with fewer argument names than arguments was parsed")
+	}
+}

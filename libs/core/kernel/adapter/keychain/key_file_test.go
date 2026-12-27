@@ -1,12 +1,14 @@
 package keychain
 
 import (
+	"context"
 	"errors"
 	"os"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/keychain/credfile"
 	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
 func newKeyFile(dir string) (*KeyFile, *Store) {
@@ -174,5 +176,86 @@ func TestKeyFileWritesTheKeysAgainWhenTheModeChanges(t *testing.T) {
 	}
 	if !credfile.IsEncryptedFile(raw) {
 		t.Fatal("the keys stayed as plaintext after the passphrase was chosen")
+	}
+}
+
+func TestAPlaintextChoiceClearsThePassphrase(t *testing.T) {
+	store := newStubStore(t.TempDir(), unavailableKeychain{})
+	var passphrase Passphrase
+	passphrase.Set(passphraseOne)
+
+	if err := NewKeyFile(store, &passphrase).UsePlaintext(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := passphrase.GetPassphrase(t.Context()); !errors.Is(err, ErrPassphraseNeeded) {
+		t.Errorf("GetPassphrase = %v, want ErrPassphraseNeeded", err)
+	}
+	if store.file.GetMode() != domainkeyfile.Plaintext {
+		t.Errorf("mode = %v, want Plaintext", store.file.GetMode())
+	}
+}
+
+func TestAChangedPassphraseReplacesTheOldOne(t *testing.T) {
+	useNoKeychain(t)
+	dir := t.TempDir()
+	file, store := newKeyFile(dir)
+	if err := file.UsePassphrase(t.Context(), passphraseOne); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetKey(t.Context(), entryName, seedValue); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.UsePassphrase(t.Context(), "pass-two"); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, reopenedStore := newKeyFile(dir)
+	reopenedStore.UsePassphraseFile(reopened.passphrase)
+
+	if err := reopened.Unlock(t.Context(), passphraseOne); !errors.Is(err, domainkeyfile.ErrWrongPassphrase) {
+		t.Errorf("Unlock with the old passphrase = %v, want ErrWrongPassphrase", err)
+	}
+	if _, err := reopened.passphrase.GetPassphrase(t.Context()); !errors.Is(err, ErrPassphraseNeeded) {
+		t.Errorf("GetPassphrase after a wrong one = %v, want ErrPassphraseNeeded", err)
+	}
+	if err := reopened.Unlock(t.Context(), "pass-two"); err != nil {
+		t.Errorf("Unlock with the new passphrase = %v", err)
+	}
+}
+
+func TestUnlockReturnsTheErrorOfAFailedMove(t *testing.T) {
+	dir := t.TempDir()
+	writeEncryptedFileWithoutKeychain(t, dir)
+	store := newStubStore(dir, &stubBackend{setFn: func(string, string) error { return errors.New("denied") }})
+	file := NewKeyFile(store, &Passphrase{})
+	store.UsePassphraseFile(file.passphrase)
+
+	if err := file.Unlock(t.Context(), passphraseOne); !errors.Is(err, plugin.ErrNoKeyStore) {
+		t.Errorf("Unlock = %v, want ErrNoKeyStore", err)
+	}
+}
+
+func TestUnlockReturnsTheErrorOfACorruptFile(t *testing.T) {
+	dir := t.TempDir()
+	writeCredentials(t, dir, "NMCREDshort")
+	store := newStubStore(dir, unavailableKeychain{})
+	file := NewKeyFile(store, &Passphrase{})
+	store.UsePassphraseFile(file.passphrase)
+
+	if err := file.Unlock(t.Context(), passphraseOne); !errors.Is(err, credfile.ErrBadEncryptedFile) {
+		t.Errorf("Unlock = %v, want ErrBadEncryptedFile", err)
+	}
+}
+
+func TestTheKeyFileStateFailsWithACanceledContext(t *testing.T) {
+	for _, isKeychainUp := range []bool{false, true} {
+		store := newStubStore(t.TempDir(), unavailableKeychain{})
+		store.isKeychainUp = isKeychainUp
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if _, err := NewKeyFile(store, &Passphrase{}).GetState(ctx); !errors.Is(err, context.Canceled) {
+			t.Errorf("GetState with a reachable keychain %t = %v, want context.Canceled", isKeychainUp, err)
+		}
 	}
 }
