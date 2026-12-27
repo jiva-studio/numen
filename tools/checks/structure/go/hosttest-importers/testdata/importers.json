@@ -2,7 +2,6 @@
   "keptBy": "#4985 the packages that still import the fake host; a line is only deleted, and the list ends with the fake",
   "importers": [
     "plugins/numen-sync/backend/testsupport/synctest",
-    "plugins/numen-sync/backend/usecase/lifecycle",
-    "plugins/numen-sync/backend/usecase/syncvault"
+    "plugins/numen-sync/backend/usecase/lifecycle"
   ]
 }

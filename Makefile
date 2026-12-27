@@ -170,7 +170,7 @@ plugins_test: lib_ui_components_build ## test every plugin
 	$(call run_in_plugins,test)
 
 # The plugins the tests of tests/plugins start in the real core.
-CORE_TEST_PLUGINS := agents-mcp-server agents-tools-vault connections-llm engines-embeddings engines-reranking numen-sync todos views-flashcards-studio views-media-viewer
+CORE_TEST_PLUGINS := agents-mcp-server agents-tools-vault agents-tools-window connections-llm engines-embeddings engines-reranking numen-sync readers-epub todos tools-media-importer tools-saved-search tools-search-relevance tools-taxonomy tools-templates views-flashcards-studio views-media-viewer
 # The plugins the tests with two synced computers start.
 SYNC_TEST_PLUGINS := numen-account numen-sync
 # Builds numen, the plugins named in $(1) and the tests of tests/plugins.
