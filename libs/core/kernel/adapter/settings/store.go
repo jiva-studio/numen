@@ -115,7 +115,7 @@ func (s *Store) ReadHostSettings() (settingsdomain.HostSettings, error) {
 		return settingsdomain.HostSettings{}, err
 	}
 	return settingsdomain.HostSettings{
-		Plugins: file.Plugins, Profile: file.Performance.Profile, Device: file.Compute.Device, Notices: file.Header.Notices,
+		Plugins: file.Plugins, Profile: file.Performance.Profile, Device: file.Texts[keyDevice], Notices: file.Header.Notices,
 	}, nil
 }
 

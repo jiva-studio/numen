@@ -82,7 +82,7 @@ func (f *Files) compareWrittenSettings(raw []byte, wrote []Setting, into Documen
 	if !isObject {
 		return nil
 	}
-	for _, declared := range f.declaration.settings {
+	for _, declared := range f.declaration.manifest.Settings {
 		steps := strings.Split(declared.Key, ".")
 		label := settingsdomain.AppOwner + "." + declared.Key
 		value, found := lookupPath(app, steps)

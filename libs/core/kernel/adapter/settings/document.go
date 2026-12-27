@@ -22,7 +22,6 @@ type File struct {
 	Titles      Titles     `json:"naming"`
 	Sections    Sections
 	Performance Performance `json:"performance"`
-	Compute     Compute     `json:"compute"`
 	Search      Search      `json:"search"`
 	Texts       Texts
 	Plugins     map[string]map[string]any
@@ -91,7 +90,7 @@ func (f *File) MarshalJSON() ([]byte, error) {
 	}{
 		{keyVersion, f.Header.Version},
 		{settings.AppOwner, appValue{object: appObject{
-			f.Appearance, f.Titles, f.Performance, f.Compute, &f.Search,
+			f.Appearance, f.Titles, f.Performance, Compute{f.Texts[keyDevice]}, &f.Search,
 			&LoggingSettings{f.Texts[keyLogLevel]}, &Keys{f.Texts[keyCredentialsFile]}, &Vaults{f.Texts[keyVaultsFolder]}, newLaunch(f.Texts),
 		}, sections: f.Sections}},
 	}
@@ -167,7 +166,7 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 		return false, nil
 	}
 	declaration, valid := f.getDeclaration(), map[string]any{}
-	for _, declared := range declaration.settings {
+	for _, declared := range declaration.manifest.Settings {
 		path := strings.Split(declared.Key, ".")
 		value, found := lookupPath(app, path)
 		if !found || value == nil {
@@ -180,7 +179,7 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 		storePath(valid, path, value)
 		hasInterfaceScale = hasInterfaceScale || declared.Key == keyInterfaceScale
 	}
-	for _, path := range declaration.listUndeclaredKeys(app) {
+	for _, path := range listUndeclaredKeys(declaration.manifest.Settings, app) {
 		f.AddNotice(fmt.Sprintf("numen.json: %q: no such setting; the value is ignored", settings.AppOwner+"."+path))
 	}
 	content, err := json.Marshal(valid)
@@ -188,11 +187,13 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 		return false, err
 	}
 	logging, keys, vaults := LoggingSettings{f.Texts[keyLogLevel]}, Keys{f.Texts[keyCredentialsFile]}, Vaults{f.Texts[keyVaultsFolder]}
-	launch := launchSection{Rules: json.RawMessage(f.Texts[keyLaunchRules])}
-	sections := appSections{&f.Appearance, &f.Titles, &f.Performance, &f.Compute, &f.Search, &logging, &keys, &vaults, &launch}
+	compute, launch := Compute{f.Texts[keyDevice]}, launchSection{Rules: json.RawMessage(f.Texts[keyLaunchRules])}
+	sections := appSections{&f.Appearance, &f.Titles, &f.Performance, &compute, &f.Search, &logging, &keys, &vaults, &launch}
 	err = json.Unmarshal(content, &sections)
 	f.Sections.merge(valid)
-	f.Texts = Texts{keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder}
+	f.Texts = Texts{
+		keyDevice: compute.Device, keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder,
+	}
 	if len(launch.Rules) > 0 {
 		f.Texts[keyLaunchRules] = string(launch.Rules)
 	}
@@ -223,10 +224,10 @@ func (f *File) readPlugin(id string, raw json.RawMessage) {
 	f.Plugins[id] = values
 }
 
-func (d *AppDeclaration) listUndeclaredKeys(app map[string]any) []string {
+func listUndeclaredKeys(list manifest.Settings, app map[string]any) []string {
 	declared := map[string]bool{}
 	parents := map[string]bool{}
-	for _, one := range d.settings {
+	for _, one := range list {
 		declared[one.Key] = true
 		steps := strings.Split(one.Key, ".")
 		for end := 1; end < len(steps); end++ {
@@ -292,7 +293,6 @@ func (d *AppDeclaration) CreateDefaultFile() File {
 		Titles:      d.createTitles(),
 		Sections:    d.createSections(),
 		Performance: d.createPerformance(),
-		Compute:     Compute{Device: d.getString(keyDevice)},
 		Search:      d.createSearch(),
 		Texts:       d.createTexts(),
 		Plugins:     map[string]map[string]any{},

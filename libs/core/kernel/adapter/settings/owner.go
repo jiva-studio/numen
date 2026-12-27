@@ -107,7 +107,7 @@ func (c Check) DropInvalid(f *File) {
 }
 
 func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries settingsdomain.Registries) {
-	for _, one := range f.getDeclaration().settings {
+	for _, one := range f.getDeclaration().manifest.Settings {
 		path := settingsdomain.GetAppPath(one.Key)
 		value, found := NewValues(f).GetValue(path...)
 		if !found || value == one.Default {
@@ -136,7 +136,7 @@ func (f *File) resetApp(declared manifest.Setting) {
 	case keyProfile:
 		f.Performance.Profile = declaration.getString(keyProfile)
 	case keyDevice:
-		f.Compute.Device = declaration.getString(keyDevice)
+		f.Texts.set(keyDevice, declaration.getString(keyDevice))
 	default:
 		f.Sections.reset(declared.Key, declaration.getDefault(declared.Key))
 		f.Search.reset(declared.Key, declaration.getNumber(declared.Key))

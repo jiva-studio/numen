@@ -38,7 +38,7 @@ func (c TestInstallation) Settings() (settingsadapter.File, error) {
 // SetSettings returns the configuration with the values of a settings file applied.
 func (c TestInstallation) SetSettings(tb testing.TB, s settingsadapter.File) TestInstallation {
 	tb.Helper()
-	file := hostSettingsFile{Plugins: s.Plugins, Profile: s.Performance.Profile, Device: s.Compute.Device, Notices: s.Header.Notices}
+	file := hostSettingsFile{Plugins: s.Plugins, Profile: s.Performance.Profile, Device: s.Texts["compute.device"], Notices: s.Header.Notices}
 	applied, err := c.Config.openApplySettings(c.Execution, c.Preferences, c.Resources, file).Execute(tb.Context())
 	if err != nil {
 		tb.Fatal(err)

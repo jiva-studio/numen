@@ -31,7 +31,7 @@ func (d *AppDeclaration) createSections() Sections {
 	for _, section := range getListedSections() {
 		s[section] = map[string]any{}
 	}
-	for _, declared := range d.settings {
+	for _, declared := range d.manifest.Settings {
 		section, name, _ := strings.Cut(declared.Key, ".")
 		if values, isListed := s[section]; isListed {
 			values[name] = manifest.CloneSettingValue(declared.Default)

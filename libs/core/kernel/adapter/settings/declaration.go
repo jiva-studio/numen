@@ -87,8 +87,7 @@ func AddDetectedConnectionIDs(values settingsdomain.Values, detected connectionp
 // AppDeclaration is the settings of the owner app as this build declares them, decoded once by NewAppDeclaration. It
 // never changes, and what it returns is a copy.
 type AppDeclaration struct {
-	settings manifest.Settings
-	groups   manifest.SettingGroups
+	manifest manifest.Manifest
 }
 
 // NewAppDeclaration decodes the declaration. A composition root decodes it once, with its Files.
@@ -97,15 +96,17 @@ func NewAppDeclaration() *AppDeclaration {
 	if err != nil {
 		return &AppDeclaration{}
 	}
-	return &AppDeclaration{settings: settings, groups: groups}
+	return &AppDeclaration{manifest: manifest.Manifest{Settings: settings, SettingGroups: groups}}
 }
 
 // GetAppDeclaration returns the settings of the owner app, declared in the format of a manifest
 // setting. A key is the path under the owner, joined by dots.
-func (d *AppDeclaration) GetAppDeclaration() []manifest.Setting { return d.settings.Clone() }
+func (d *AppDeclaration) GetAppDeclaration() []manifest.Setting { return d.manifest.Settings.Clone() }
 
 // GetAppSettingGroups returns the groups the settings of the owner app name, in the order their islands are drawn.
-func (d *AppDeclaration) GetAppSettingGroups() []manifest.SettingGroup { return slices.Clone(d.groups) }
+func (d *AppDeclaration) GetAppSettingGroups() []manifest.SettingGroup {
+	return slices.Clone(d.manifest.SettingGroups)
+}
 
 // GetInterfaceScaleBounds returns the allowed range of the scale of the interface.
 func (d *AppDeclaration) GetInterfaceScaleBounds() settingsdomain.Bounds {
@@ -116,7 +117,7 @@ func (d *AppDeclaration) GetInterfaceScaleBounds() settingsdomain.Bounds {
 func (d *AppDeclaration) GetTextScaleBounds() settingsdomain.Bounds { return d.getBounds(keyTextScale) }
 
 func (d *AppDeclaration) find(key string) manifest.Setting {
-	declared, _ := d.settings.Get(key)
+	declared, _ := d.manifest.Settings.Get(key)
 	return declared
 }
 
