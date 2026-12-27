@@ -80,6 +80,9 @@ func TestNilFiles_HasDefaultsAndRefusesSave(t *testing.T) {
 func TestFiles_LogLevelOutsideRangeIsDefault(t *testing.T) {
 	t.Parallel()
 	files := NewFiles()
+	if got := files.GetLogLevel(); got != logs.DefaultLevel {
+		t.Errorf("the level before any is set is %v, want %v", got, logs.DefaultLevel)
+	}
 	for _, one := range []struct{ set, want logs.Level }{
 		{logs.LevelDebug, logs.LevelDebug},
 		{logs.Level(999), logs.DefaultLevel},
