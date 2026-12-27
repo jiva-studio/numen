@@ -1,7 +1,7 @@
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { KEEP_LIGHT_DARK } from '@numen/ui/vite'
+import { THEME_SWITCHING_OPTIONS } from '@numen/ui/vite'
 import {
   createHostModuleEntries,
   getEntryFileName,
@@ -31,7 +31,7 @@ export default defineConfig({
       ),
     },
   },
-  css: { lightningcss: KEEP_LIGHT_DARK },
+  css: { lightningcss: THEME_SWITCHING_OPTIONS },
   build: {
     outDir: 'dist',
     rollupOptions: {
