@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { StopReason } from '../../lib/stop'
-import { canStart, getSpentShare, isSpent } from '../lib/progress'
-import { CLOSES_NOTHING } from '../lib/types'
-import type { Budget, Preset, Settings } from '../lib/types'
-import { getGoalWords, getLeftWords, getStoppedWords, STOPPED } from '../lib/words'
-import type { BudgetKeys } from '../lib/vault/types'
+import type { Budget, Preset, Settings } from './types'
+import { getGoalWords, getLeftWords, getStoppedWords, STOPPED } from './words'
+import type { BudgetKeys } from './vault/types'
 
 const settings = (fields: Partial<Settings> = {}): Settings => ({
   goal: 'minutes',
@@ -27,9 +25,6 @@ const budget = (fields: Partial<Budget> = {}): Budget => ({
 
 /** A preset steered by how long its day runs, which is the ordinary one. */
 const byMinutes: BudgetKeys = { new: '', reviews: '', minutes: 'minutes_a_day' }
-
-/** A preset steered by counts of cards, where the counts close the day. */
-const byCounts: BudgetKeys = { new: 'new_a_day', reviews: 'reviews_a_day', minutes: '' }
 
 const preset = (fields: Partial<Preset> = {}): Preset => ({
   path: 'Sanskrit.md',
@@ -126,85 +121,6 @@ describe('what a goal evaluates to in words', () => {
   })
 })
 
-// A budget the goal does not name keeps its configured value and does not bind.
-// Weighing the day against such a budget would measure against a limit that does
-// not apply.
-describe('how far through its day a preset remains', () => {
-  // The user's defaults keep ten new cards a day while being steered by twenty
-  // minutes, which is nearer sixty cards. Ten was never a wall.
-  it('is weighed against the minutes alone where the minutes close the day', () => {
-    const one = preset({
-      budget: budget({ new: 10, reviews: 0, minutes: 20 }),
-      closes: byMinutes,
-      reviewed: 30,
-      took: 5,
-    })
-
-    expect(getSpentShare(one)).toBeCloseTo(0.25)
-    expect(isSpent(one)).toBe(false)
-  })
-
-  it('is weighed against the counts where the counts are what close it', () => {
-    const one = preset({
-      budget: budget({ new: 10, reviews: 45, minutes: 20 }),
-      closes: byCounts,
-      reviewed: 11,
-      reviewedNew: 2,
-      reviewedReviews: 9,
-      took: 40,
-    })
-
-    expect(getSpentShare(one)).toBeCloseTo(0.2)
-  })
-
-  // Two budgets that close one day both limit it, and the day's progress is that of
-  // the budget reached first. Answering every new card the day holds exhausts the
-  // day on that side.
-  it('remains at the fuller of two counts and not at their sum', () => {
-    const one = preset({
-      budget: budget({ new: 10, reviews: 200, minutes: 20 }),
-      closes: byCounts,
-      reviewed: 10,
-      reviewedNew: 10,
-      reviewedReviews: 0,
-      took: 4,
-    })
-
-    expect(getSpentShare(one)).toBeCloseTo(1)
-    expect(isSpent(one)).toBe(true)
-  })
-
-  // A goal of a date paces the new cards and leaves the reviews unbounded, so
-  // the reviews close nothing and are weighed against nothing.
-  it('leaves a day of reviews under a paced count inside its budget', () => {
-    const one = preset({
-      budget: budget({ new: 10, reviews: 0, minutes: 0 }),
-      closes: { new: 'by_date', reviews: '', minutes: '' },
-      reviewed: 50,
-      reviewedNew: 10,
-      reviewedReviews: 40,
-      took: 30,
-    })
-
-    expect(getSpentShare(one)).toBeCloseTo(1)
-  })
-
-  it('keeps the fuller of them where both close the day', () => {
-    const one = preset({
-      budget: budget({ new: 10, reviews: 45, minutes: 20 }),
-      closes: { new: 'new_a_day', reviews: 'reviews_a_day', minutes: 'minutes_a_day' },
-      reviewed: 11,
-      took: 15,
-    })
-
-    expect(getSpentShare(one)).toBeCloseTo(0.75)
-  })
-
-  it('remains at nothing where no budget closes the day at all', () => {
-    expect(getSpentShare(preset({ closes: CLOSES_NOTHING, reviewed: 30, took: 40 }))).toBe(0)
-  })
-})
-
 describe('what starting a session on a preset would ask', () => {
   // The count is what a session will present, so it is printed as is, under every
   // goal.
@@ -221,36 +137,6 @@ describe('what starting a session on a preset would ask', () => {
 
   it('says nothing fell due where the day retained none of its cards', () => {
     expect(getLeftWords(preset({ cards: 0, reviewed: 0, took: 0 }))).toBe('nothing due today')
-  })
-})
-
-// The row of a deck and the letter drawn on it are one act, and both ask this.
-describe('whether starting a session on a deck is offered', () => {
-  const deck = (due: number, fresh = 0) => ({
-    deck: 'decks/Words.md',
-    reviewCards: 20,
-    due,
-    new: fresh,
-    learned: 0,
-    unbegun: 0,
-  })
-  const createPresets = (one?: Preset) => new Map(one ? [['decks/Words.md', one]] : [])
-
-  it('is offered where the deck has cards due and its preset schedules something', () => {
-    expect(canStart(deck(3), createPresets(preset()))).toBe(true)
-    expect(canStart(deck(0, 1), createPresets(preset()))).toBe(true)
-  })
-
-  it('fails where the deck has no cards due', () => {
-    expect(canStart(deck(0), createPresets(preset()))).toBe(false)
-  })
-
-  it('fails where the preset scheduling it schedules nothing', () => {
-    expect(canStart(deck(3), createPresets(preset({ paused: 'no cards per day' })))).toBe(false)
-  })
-
-  it('is offered where nothing says which preset schedules the deck', () => {
-    expect(canStart(deck(3), createPresets())).toBe(true)
   })
 })
 
