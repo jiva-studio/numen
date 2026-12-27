@@ -179,12 +179,20 @@ func (b *Batch) listDueSearches(ctx context.Context, vault domain.VaultID, v Vau
 			watched = append(watched, one)
 		case check.isDue:
 			due = append(due, one)
-		case !check.runAt.IsZero() && (wakeAt.IsZero() || check.runAt.Before(wakeAt)):
-			wakeAt = check.runAt
+		default:
+			wakeAt = getEarlierTime(wakeAt, check.runAt)
 		}
 	}
 	b.schedule(ctx, vault, wakeAt)
 	return append(watched, due...), nil
+}
+
+// getEarlierTime returns the earlier of two times. A zero time is no time: the other one is returned.
+func getEarlierTime(first, second time.Time) time.Time {
+	if second.IsZero() || (!first.IsZero() && !second.Before(first)) {
+		return first
+	}
+	return second
 }
 
 func checkDueSearch(ctx context.Context, v Vault, one search, isWatched bool, settings Settings, now time.Time) dueCheck {
