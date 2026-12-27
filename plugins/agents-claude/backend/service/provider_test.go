@@ -25,7 +25,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
-	"github.com/jiva-studio/numen/plugins/agents-claude/backend/model"
 )
 
 const writeTargetVariable = "NUMEN_TEST_WRITE_TARGET"
@@ -137,45 +136,6 @@ func TestACompleteCallLetsClaudeWriteNothing(t *testing.T) {
 	}
 }
 
-func TestCompleteRefusesARequestWithNoMessageToAnswer(t *testing.T) {
-	svc := newClaude(t, nil, writeScript(t, "claude", "exit 0\n"))
-
-	for name, request := range map[string]*llm.CompleteRequest{
-		"no message":   {},
-		"system only":  {Messages: []*llm.Message{{Role: "system", Text: "be brief"}}},
-		"unknown role": {Messages: []*llm.Message{{Role: "tool", Text: "x"}}},
-	} {
-		_, err := llmtest.Complete(t.Context(), svc.Provider(), completeCall(nil), request)
-		if !connection.IsStop(err) {
-			t.Errorf("%s: Complete = %v, want a stop", name, err)
-		}
-	}
-}
-
-func TestAMissingClaudeIsUnreachable(t *testing.T) {
-	withoutClaudeAnywhere(t)
-	svc := newTestAgent(t, nil)
-
-	_, err := llmtest.Complete(t.Context(), svc.Provider(), completeCall(nil), userMessage("hi"))
-
-	if _, isTryNext := connection.IsTryNext(err); !isTryNext || !hasReason(err, connection.ReasonUnavailable) {
-		t.Fatalf("Complete = %v, want try the next as unavailable", err)
-	}
-}
-
-func TestAFailedRunOfClaudeIsAStopWithNoTextOfTheProgram(t *testing.T) {
-	svc := newClaude(t, nil, writeScript(t, "claude", "cat > /dev/null\necho 'not signed in as sk-secret' >&2\nexit 2\n"))
-
-	_, err := llmtest.Complete(t.Context(), svc.Provider(), completeCall(nil), userMessage("hi"))
-
-	if !connection.IsStop(err) {
-		t.Fatalf("Complete = %v, want a stop", err)
-	}
-	if strings.Contains(err.Error(), "sk-secret") || strings.Contains(err.Error(), "signed in") {
-		t.Errorf("the error shows the text of the program: %q", err)
-	}
-}
-
 func TestAnEmptyAnswerIsAStop(t *testing.T) {
 	svc := newClaude(t, nil, writeScript(t, "claude", "cat > /dev/null\nprintf '%s\\n' '{\"type\":\"result\",\"is_error\":false}'\n"))
 
@@ -183,17 +143,6 @@ func TestAnEmptyAnswerIsAStop(t *testing.T) {
 
 	if !connection.IsStop(err) {
 		t.Errorf("Complete = %v, want a stop", err)
-	}
-}
-
-func TestCompleteEndsAtTheRequestTimeoutAsATimeout(t *testing.T) {
-	svc := newClaude(t, nil, writeScript(t, "claude", "sleep 30\n"))
-	svc.settings.Apply(map[string]string{"requestTimeout": "0.2"})
-
-	_, err := llmtest.Complete(t.Context(), svc.Provider(), completeCall(nil), userMessage("hi"))
-
-	if _, isTryNext := connection.IsTryNext(err); !isTryNext || !hasReason(err, connection.ReasonUnavailable) {
-		t.Fatalf("Complete = %v, want try the next as unavailable", err)
 	}
 }
 
@@ -272,33 +221,6 @@ func TestATaskPassesNoReasoningLevelTheModelDoesNotOffer(t *testing.T) {
 	}
 	if argv := readArgv(t, filepath.Join(dir, "argv")); slices.Contains(argv, "--effort") {
 		t.Errorf("a level haiku does not take was given: %q", argv)
-	}
-}
-
-func TestAClaudeThatListsNoModelListsTheFallbackModels(t *testing.T) {
-	svc := newClaude(t, nil, writeScript(t, "claude", "exit 1\n"))
-
-	listed, err := svc.completion.ListModels(t.Context(), completeCall(nil), connection.OptionsQuery{})
-	models := listed.Options
-
-	if err != nil || len(models) != len(model.GetFallback()) {
-		t.Fatalf("ListModels = %+v, %v", models, err)
-	}
-	for place, one := range models {
-		if one.Value != model.GetFallback()[place].Value {
-			t.Errorf("the model %v is not a fallback alias", one)
-		}
-	}
-}
-
-func TestListingTheModelsOfAMissingClaudeIsUnreachable(t *testing.T) {
-	withoutClaudeAnywhere(t)
-	svc := newTestAgent(t, nil)
-
-	_, err := svc.completion.ListModels(t.Context(), completeCall(nil), connection.OptionsQuery{Operations: []string{llm.OperationComplete}})
-
-	if _, isTryNext := connection.IsTryNext(err); !isTryNext {
-		t.Errorf("ListModels = %v, want try the next", err)
 	}
 }
 

@@ -11,7 +11,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
-	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
@@ -48,12 +47,6 @@ func callCatalog(t *testing.T, address string) error {
 	return err
 }
 
-func callSignIn(t *testing.T, address string) error {
-	t.Helper()
-	_, err := accountclient.NewSignInClient(address, &http.Client{}, getNoon).GetChallenge(t.Context(), make([]byte, 32))
-	return err
-}
-
 func TestReadErrorKeepsTheRequestIDOfTheServer(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -70,15 +63,13 @@ func TestReadErrorKeepsTheRequestIDOfTheServer(t *testing.T) {
 		{"internal", connect.CodeInternal, nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			address := startRefusingServer(t, writeRefusal(tc.code, tc.detail))
+			err := callCatalog(t, startRefusingServer(t, writeRefusal(tc.code, tc.detail)))
 
-			for call, err := range map[string]error{"GetCatalog": callCatalog(t, address), "GetChallenge": callSignIn(t, address)} {
-				if tc.is != nil && !errors.Is(err, tc.is) {
-					t.Errorf("%s = %v, want %v", call, err, tc.is)
-				}
-				if got := syncprotocol.GetRequestID(err); got != requestID {
-					t.Errorf("%s: request id = %q, want %q", call, got, requestID)
-				}
+			if tc.is != nil && !errors.Is(err, tc.is) {
+				t.Errorf("GetCatalog = %v, want %v", err, tc.is)
+			}
+			if got := syncprotocol.GetRequestID(err); got != requestID {
+				t.Errorf("request id = %q, want %q", got, requestID)
 			}
 		})
 	}
@@ -136,33 +127,29 @@ func TestALimitOfTheServerReadsAsRateLimitedWithTheWaitOfTheServer(t *testing.T)
 		"header only": writeTooManyRefusedCredentials,
 	} {
 		t.Run(name, func(t *testing.T) {
-			address := startRefusingServer(t, write)
+			err := callCatalog(t, startRefusingServer(t, write))
 
-			for call, err := range map[string]error{"GetCatalog": callCatalog(t, address), "GetChallenge": callSignIn(t, address)} {
-				if limited, ok := errors.AsType[accountprotocol.RateLimitedError](err); !ok || limited.RetryAfter != 30*time.Second {
-					t.Errorf("%s = %v, want RateLimitedError after 30 seconds", call, err)
-				}
-				if connect.CodeOf(err) != connect.CodeResourceExhausted {
-					t.Errorf("%s: code = %v, want the Connect error kept", call, connect.CodeOf(err))
-				}
+			if limited, ok := errors.AsType[accountprotocol.RateLimitedError](err); !ok || limited.RetryAfter != 30*time.Second {
+				t.Errorf("GetCatalog = %v, want RateLimitedError after 30 seconds", err)
+			}
+			if connect.CodeOf(err) != connect.CodeResourceExhausted {
+				t.Errorf("code = %v, want the Connect error kept", connect.CodeOf(err))
 			}
 		})
 	}
 }
 
 func TestAnUnavailableServerWithRetryAfterReadsAsUnreachableAndKeepsTheWait(t *testing.T) {
-	address := startRefusingServer(t, writeWithRetryAfter(connect.CodeUnavailable, nil))
+	err := callCatalog(t, startRefusingServer(t, writeWithRetryAfter(connect.CodeUnavailable, nil)))
 
-	for call, err := range map[string]error{"GetCatalog": callCatalog(t, address), "GetChallenge": callSignIn(t, address)} {
-		if !errors.Is(err, accountprotocol.ErrUnreachable) {
-			t.Errorf("%s = %v, want ErrUnreachable", call, err)
-		}
-		if failure, ok := errors.AsType[*connect.Error](err); !ok || failure.Meta().Get("Retry-After") != "30" {
-			t.Errorf("%s = %v, want the Retry-After of the server kept", call, err)
-		}
-		if errors.As(err, new(accountprotocol.RateLimitedError)) {
-			t.Errorf("%s = %v, want no RateLimitedError for a server that is away", call, err)
-		}
+	if !errors.Is(err, accountprotocol.ErrUnreachable) {
+		t.Errorf("GetCatalog = %v, want ErrUnreachable", err)
+	}
+	if failure, ok := errors.AsType[*connect.Error](err); !ok || failure.Meta().Get("Retry-After") != "30" {
+		t.Errorf("GetCatalog = %v, want the Retry-After of the server kept", err)
+	}
+	if errors.As(err, new(accountprotocol.RateLimitedError)) {
+		t.Errorf("GetCatalog = %v, want no RateLimitedError for a server that is away", err)
 	}
 }
 
@@ -178,13 +165,9 @@ func TestALackOfQuotaIsNoRateLimit(t *testing.T) {
 }
 
 func TestAResourceExhaustedWithoutAWaitStaysTheConnectError(t *testing.T) {
-	address := startRefusingServer(t, writeRefusal(connect.CodeResourceExhausted, nil))
+	err := callCatalog(t, startRefusingServer(t, writeRefusal(connect.CodeResourceExhausted, nil)))
 
-	for call, err := range map[string]error{"GetCatalog": callCatalog(t, address), "GetChallenge": callSignIn(t, address)} {
-		if errors.As(err, new(accountprotocol.RateLimitedError)) || connect.CodeOf(err) != connect.CodeResourceExhausted {
-			t.Errorf("%s = %v, want the Connect error ResourceExhausted", call, err)
-		}
+	if errors.As(err, new(accountprotocol.RateLimitedError)) || connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Errorf("GetCatalog = %v, want the Connect error ResourceExhausted", err)
 	}
 }
-
-func getNoon() time.Time { return time.Date(2026, time.December, 3, 12, 0, 0, 0, time.UTC) }

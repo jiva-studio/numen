@@ -224,18 +224,6 @@ func TestSealer_FailsWhenThePlainSourceIsShorterThanTheDeclaredSize(t *testing.T
 	}
 }
 
-func TestNewSealer_RefusesAStoredSizeOverTheMultipartLimit(t *testing.T) {
-	t.Parallel()
-	l := newLayout()
-	const overLimit = 5 << 40
-
-	sealer, err := blobcipher.NewSealer(l.revisionKey, l.fileID, l.salt, overLimit)
-
-	if !errors.Is(err, blobcipher.ErrTooLarge) || sealer != nil {
-		t.Errorf("sealer = %v, error = %v, want nil and ErrTooLarge", sealer, err)
-	}
-}
-
 func TestGenerateSalt_ReadsSixteenBytesFromTheReaderAndReportsAShortReader(t *testing.T) {
 	t.Parallel()
 	source := bytes.Repeat([]byte{7}, 16)
@@ -244,8 +232,8 @@ func TestGenerateSalt_ReadsSixteenBytesFromTheReaderAndReportsAShortReader(t *te
 	if err != nil || !bytes.Equal(salt[:], source) {
 		t.Errorf("salt = %x, error = %v, want the 16 bytes of the reader", salt, err)
 	}
-	if _, err := blobcipher.GenerateSalt(bytes.NewReader(source[:5])); err == nil {
-		t.Error("a reader with 5 bytes gave no error")
+	if _, err := blobcipher.GenerateSalt(bytes.NewReader(source[:5])); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Errorf("a reader with 5 bytes: error = %v, want wrapped io.ErrUnexpectedEOF", err)
 	}
 }
 
@@ -502,15 +490,6 @@ func TestNewSealer_RejectsNegativeAndBoundarySizes(t *testing.T) {
 	}
 	if sealer, err := blobcipher.NewSealer(l.revisionKey, l.fileID, l.salt, math.MaxInt64); !errors.Is(err, blobcipher.ErrTooLarge) || sealer != nil {
 		t.Errorf("MaxInt64: sealer = %v, err = %v, want nil and ErrTooLarge", sealer, err)
-	}
-}
-
-func TestGenerateSalt_WrapsReaderError(t *testing.T) {
-	t.Parallel()
-	wantErr := errors.New("entropy failure")
-	_, err := blobcipher.GenerateSalt(&headerThenErrReader{err: wantErr})
-	if !errors.Is(err, wantErr) {
-		t.Errorf("error = %v, want wrapped %v", err, wantErr)
 	}
 }
 

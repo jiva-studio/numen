@@ -1,9 +1,6 @@
 {
   "keptBy": "#4985 the packages that still import the fake host; a line is only deleted, and the list ends with the fake",
   "importers": [
-    "plugins/numen-compute/backend/service",
-    "plugins/numen-compute/backend/usecase/feed",
-    "plugins/numen-compute/backend/usecase/transcribe",
     "plugins/numen-sync/backend/internal/adapter/hoststore",
     "plugins/numen-sync/backend/internal/adapter/vaultnames",
     "plugins/numen-sync/backend/service",

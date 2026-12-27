@@ -551,6 +551,20 @@ func TestCommitRemovalsExecuteErrorsAndConflicts(t *testing.T) {
 		}
 	})
 
+	t.Run("mismatched stored revision count", func(t *testing.T) {
+		h := newMoveHarness()
+		h.revisions.commitFn = func(int, []byte, []*note.Revision) (note.CommitResult, error) {
+			return note.CommitResult{IsCommitted: true, Revisions: nil}, nil
+		}
+		_, err := h.removals.Execute(t.Context(), transfer.RemoveInput{
+			Vault:   h.vault,
+			Records: []transfer.FileRecord{sampleRecord(1, "a.md")},
+		})
+		if !errors.Is(err, errUnexpectedAnswer) {
+			t.Fatalf("err = %v, want errUnexpectedAnswer", err)
+		}
+	})
+
 	t.Run("conflict preserves path and record", func(t *testing.T) {
 		h := newMoveHarness()
 		rec := sampleRecord(4, "old.md")

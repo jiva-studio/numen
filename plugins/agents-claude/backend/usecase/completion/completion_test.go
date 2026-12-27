@@ -78,22 +78,10 @@ func (f answerFunc) Answer(ctx context.Context, _ connection.Call, _, _ string) 
 	return f(ctx)
 }
 
-func TestCompleteHandlesTimeoutAndRunErrors(t *testing.T) {
+func TestCompleteHandlesRunErrors(t *testing.T) {
 	req := &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hi"}}}
 	values := new(stubSettings)
-	values.timeout = 100 * time.Microsecond
 
-	timedOut, err := New(Dependencies{Settings: values, Answerer: slowProgram{}, Models: noModels{}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := timedOut.Complete(t.Context(), connection.Call{}, req); err == nil {
-		t.Error("expected timeout error")
-	} else if _, isTryNext := connection.IsTryNext(err); !isTryNext {
-		t.Errorf("timeout err = %v, want TryNext", err)
-	}
-
-	values.timeout = 0
 	tryNextSubj, err := New(Dependencies{
 		Settings: values,
 		Answerer: answerFunc(func(context.Context) (string, error) {
@@ -120,10 +108,8 @@ func TestCompleteHandlesTimeoutAndRunErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := stopSubj.Complete(t.Context(), connection.Call{}, req); err == nil {
-		t.Error("expected stop error")
-	} else if _, isTryNext := connection.IsTryNext(err); isTryNext {
-		t.Errorf("err = %v, want non-TryNext stop error", err)
+	if _, err := stopSubj.Complete(t.Context(), connection.Call{}, req); !connection.IsStop(err) || err.Error() != connection.ReasonUnavailable.String() {
+		t.Errorf("err = %v, want a stop, unavailable, without the text of the program", err)
 	}
 
 	okSubj, err := New(Dependencies{
@@ -179,7 +165,7 @@ func TestCompleteValidationAndModelListing(t *testing.T) {
 	values.timeout = 100 * time.Microsecond
 	if _, err := subj.Complete(t.Context(), connection.Call{}, &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hi"}}}); err == nil {
 		t.Fatal("expected timeout error")
-	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 || err.Error() != connection.ReasonUnavailable.String() {
 		t.Errorf("timeout err = %v (tryNext=%v wait=%v), want try-next wait 0", err, isTryNext, wait)
 	}
 
@@ -202,12 +188,17 @@ func TestCompleteValidationAndModelListing(t *testing.T) {
 	}
 	if _, err := missing.Complete(t.Context(), connection.Call{}, &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hi"}}}); err == nil {
 		t.Fatal("expected error for missing program")
-	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 || err.Error() != connection.ReasonUnavailable.String() {
 		t.Errorf("missing Complete = (tryNext=%v wait=%v)", isTryNext, wait)
 	}
 	if _, err := missing.ListReasoningLevels(t.Context(), connection.Call{Options: map[string]string{llm.OptionModel: "m2"}}); err == nil {
 		t.Fatal("expected error for missing program in ListReasoningLevels")
 	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {
 		t.Errorf("missing ListReasoningLevels = (tryNext=%v wait=%v)", isTryNext, wait)
+	}
+	if _, err := missing.ListModels(t.Context(), connection.Call{}, connection.OptionsQuery{}); err == nil {
+		t.Error("ListModels of a missing program returned no error")
+	} else if _, isTryNext := connection.IsTryNext(err); !isTryNext {
+		t.Errorf("missing ListModels = %v, want try-next", err)
 	}
 }

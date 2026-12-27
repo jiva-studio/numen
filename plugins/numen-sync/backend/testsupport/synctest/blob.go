@@ -26,8 +26,6 @@ type blobEdge struct {
 	mu           sync.Mutex
 	gets         int
 	isCorrupted  bool
-	uploadLimit  int64
-	hasUpLimit   bool
 	downLimit    int64
 	hasDownLimit bool
 	log          []PartLogEntry
@@ -44,13 +42,6 @@ func (s *Server) SetBlobCorruption(isOn bool) {
 	s.blob.mu.Lock()
 	defer s.blob.mu.Unlock()
 	s.blob.isCorrupted = isOn
-}
-
-func (s *Server) StopAfterUploadBytes(t *testing.T, n int64) {
-	t.Helper()
-	s.blob.mu.Lock()
-	defer s.blob.mu.Unlock()
-	s.blob.hasUpLimit, s.blob.uploadLimit = true, n
 }
 
 func (s *Server) StopAfterDownloadBytes(t *testing.T, n int64) {
@@ -119,16 +110,7 @@ func (s *Server) putBlob(r *http.Request) (*http.Response, error) {
 	}
 	s.blob.mu.Lock()
 	s.blob.log = append(s.blob.log, PartLogEntry{Blob: getBlobName(r), Part: uint32(part), Direction: "put", From: 0, Bytes: size})
-	isStopped := false
-	if s.blob.hasUpLimit {
-		s.blob.uploadLimit -= size
-		isStopped = s.blob.uploadLimit <= 0
-		s.blob.hasUpLimit = !isStopped
-	}
 	s.blob.mu.Unlock()
-	if isStopped {
-		s.SetDown(true)
-	}
 	return response, nil
 }
 

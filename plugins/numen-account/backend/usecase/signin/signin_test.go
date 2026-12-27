@@ -106,6 +106,9 @@ func TestSignIn_ClearsTheDeletionOfTheAccountAndWakesTheWatchers(t *testing.T) {
 	t.Parallel()
 	signIn, _ := newSignIn(t, &clock{now: getNoon()}, "session-1")
 	signIn.SetDeleted()
+	if !signIn.IsDeleted() {
+		t.Fatal("the account is not deleted after SetDeleted, want it deleted")
+	}
 	watched := signIn.WatchSignIn(signIn.CountSignIns())
 
 	if _, err := signIn.GetToken(t.Context()); err != nil {
@@ -336,17 +339,6 @@ func TestGetToken_SignsInAgainOnceTheDeviceHasAnotherKey(t *testing.T) {
 
 	if err != nil || token != "session-of-the-new-key" {
 		t.Errorf("GetToken after the key changed = %q, %v, want the session of the new key", token, err)
-	}
-}
-
-func TestDeletion_IsRecordedUntilTheNextSignIn(t *testing.T) {
-	t.Parallel()
-	signIn, _ := newSignIn(t, &clock{now: getNoon()}, "session-1")
-
-	signIn.SetDeleted()
-
-	if !signIn.IsDeleted() {
-		t.Error("the account is not deleted after SetDeleted, want it deleted")
 	}
 }
 
