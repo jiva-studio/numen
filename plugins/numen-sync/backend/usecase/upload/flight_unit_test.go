@@ -163,6 +163,22 @@ func TestFlight_CountsTheBytesOfEachPartWithThePartsOnTheServer(t *testing.T) {
 	}
 }
 
+func TestFlight_CountsNoBytesOfAPartTheServerDidNotStore(t *testing.T) {
+	t.Parallel()
+	rejected := errors.New("the bucket answered 503")
+	log := &flightLog{}
+	r := newFlightRun(&fakeUploads{putErr: rejected, putErrPart: 3}, log)
+	s := newFlightSession(r, &fakeStoredBlob{storedSize: 24, readFn: newNumberedBlob(8, 3, log).readFn}, 8, 3, nil)
+
+	if err := newFlight(s).send(t.Context(), r, s); !errors.Is(err, rejected) {
+		t.Fatalf("send = %v, want the answer of the bucket", err)
+	}
+
+	if log.sent != 16 {
+		t.Errorf("bytes counted as sent = %d, want the 16 of the two parts the server stored", log.sent)
+	}
+}
+
 func TestFlight_ReturnsTheFailureOfAReadOfAPart(t *testing.T) {
 	t.Parallel()
 	rejected := errors.New("the file cannot be read")

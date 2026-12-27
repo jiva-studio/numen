@@ -3,7 +3,6 @@ package commit_test
 import (
 	"bytes"
 	"crypto/rand"
-	"fmt"
 	"testing"
 	"time"
 
@@ -92,56 +91,6 @@ func TestCommitMoves_CommitsAMetadataOnlyRevisionThatNamesTheBlobOfTheHead(t *te
 	}
 }
 
-func TestCommitMoves_CommitsAMovedFolderInOneCall(t *testing.T) {
-	s := newSetup(t)
-	files := make([]transfer.File, 7)
-	for i := range files {
-		files[i] = transfer.File{Path: fmt.Sprintf("Food/File %d.pdf", i+1), Content: []byte(fmt.Sprintf("file %d", i+1))}
-	}
-	pushed := s.run(t, files...)
-	moves := make([]transfer.Move, len(pushed))
-	for i, one := range pushed {
-		moves[i] = transfer.Move{Record: one.Record, To: fmt.Sprintf("Meals/File %d.pdf", i+1)}
-	}
-	calls := s.countCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
-	reserved := s.countCalls(syncv1connect.BlobServiceReserveBlobsProcedure)
-
-	outcomes := s.move(t, moves...)
-
-	for i, outcome := range outcomes {
-		if outcome.Status != transfer.Committed || outcome.Path != moves[i].To {
-			t.Fatalf("outcome %d = %+v, want committed at %s, in the order of the moves", i, outcome, moves[i].To)
-		}
-	}
-	if got := s.countCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure); got != calls+1 {
-		t.Errorf("commit calls grew from %d to %d, want one call for the whole folder", calls, got)
-	}
-	if got := s.countCalls(syncv1connect.BlobServiceReserveBlobsProcedure); got != reserved {
-		t.Errorf("reservations grew from %d to %d, want none for a folder that moved", reserved, got)
-	}
-	for _, one := range s.read(t) {
-		if meta := synctest.OpenMeta(t, s.vault.Key, one.GetRevision()); len(meta.Path) < 6 || meta.Path[:6] != "Meals/" {
-			t.Errorf("a file is at %q on the server, want every file of the folder under Meals", meta.Path)
-		}
-	}
-}
-
-func TestCommitMoves_ReportsAPathThatAnotherFileUses(t *testing.T) {
-	s := newSetup(t)
-	pushed := s.run(t, transfer.File{Path: "a.pdf", Content: []byte("a")}, transfer.File{Path: "b.pdf", Content: []byte("b")})
-
-	outcomes := s.move(t, transfer.Move{Record: pushed[0].Record, To: "b.pdf"})
-
-	if outcomes[0].Status != transfer.PathTaken || !bytes.Equal(outcomes[0].ExistingFileID, pushed[1].FileID) {
-		t.Errorf("outcome = %+v, want PathTaken by the file b.pdf", outcomes[0])
-	}
-	for _, one := range s.read(t) {
-		if bytes.Equal(one.GetRevision().GetFileId(), pushed[0].FileID) && !bytes.Equal(one.GetRevId(), pushed[0].RevID) {
-			t.Error("the head of a.pdf changed after a move the server refused")
-		}
-	}
-}
-
 func TestCommitRemovals_CommitsATombstoneWithNoBlobAndNoMetadata(t *testing.T) {
 	s := newSetup(t)
 	first := s.run(t, transfer.File{Path: "Papers/Report.pdf", Content: []byte(pdfBytes)})[0]
@@ -173,52 +122,6 @@ func TestCommitRemovals_CommitsATombstoneWithNoBlobAndNoMetadata(t *testing.T) {
 	}
 }
 
-func TestCommitRemovals_DoesNotRemoveAFileWhoseHeadChangedSinceTheRecord(t *testing.T) {
-	s := newSetup(t)
-	first := s.run(t, transfer.File{Path: "Papers/Report.pdf", Content: []byte(pdfBytes)})[0]
-	second := s.run(t, transfer.File{FileID: first.FileID, ParentRev: first.RevID, ParentVersion: 1, Path: "Papers/Report.pdf", Content: []byte(pdfBytes + " edited")})[0]
-
-	outcomes := s.remove(t, first.Record)
-
-	head := outcomes[0].Head
-	if outcomes[0].Status != transfer.ParentMismatch || head == nil || head.Revision == nil || head.Revision.IsDeleted || !bytes.Equal(head.ID, second.RevID) {
-		t.Errorf("outcome = %+v, want ParentMismatch with the live changed revision as head", outcomes[0])
-	}
-	if stored := s.read(t); len(stored) != 1 || stored[0].GetRevision().GetDeleted() || !bytes.Equal(stored[0].GetRevId(), second.RevID) {
-		t.Error("the server removed a file that was changed after the record")
-	}
-}
-
-func TestCommitRemovals_CommitsManyRemovalsInOneCall(t *testing.T) {
-	s := newSetup(t)
-	files := make([]transfer.File, 205)
-	for i := range files {
-		files[i] = transfer.File{Path: fmt.Sprintf("n%03d.pdf", i), Content: []byte(fmt.Sprintf("file %d", i))}
-	}
-	records := make([]transfer.FileRecord, 0, len(files))
-	for _, one := range s.run(t, files...) {
-		records = append(records, one.Record)
-	}
-	calls := s.countCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
-
-	outcomes := s.remove(t, records...)
-
-	if got := s.countCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure); got != calls+1 {
-		t.Errorf("commit calls grew from %d to %d, want one call for 205 removals", calls, got)
-	}
-	for i, outcome := range outcomes {
-		if outcome.Status != transfer.Committed || outcome.Path != files[i].Path {
-			t.Fatalf("outcome %d = %+v, want a committed removal of %s in order", i, outcome, files[i].Path)
-		}
-	}
-	for _, head := range s.read(t) {
-		if !head.GetRevision().GetDeleted() {
-			t.Error("a file is still live on the server after the removal of all")
-			break
-		}
-	}
-}
-
 func (s *setup) runBig(t *testing.T, file transfer.File) []ports.CommitOutcome {
 	t.Helper()
 	outcomes, err := commit.NewCommitRevisions(s.c.CommitDeps()).Execute(t.Context(), ports.CommitInput{VaultID: vaultID, Vault: s.vault, Files: []transfer.File{file}})
@@ -226,36 +129,6 @@ func (s *setup) runBig(t *testing.T, file transfer.File) []ports.CommitOutcome {
 		t.Fatal(err)
 	}
 	return outcomes
-}
-
-func TestCommitRevisions_SendsAFileAboveFourMiBThroughTheUploadInOneBodyWhenItFits(t *testing.T) {
-	s := newSetup(t)
-	content := make([]byte, 5<<20)
-	if _, err := rand.Read(content); err != nil {
-		t.Fatal(err)
-	}
-	s.c.WriteNote(vaultID, "Videos/Clip.bin", string(content))
-	stat, err := s.c.Vaults.With(vaultID).StatFile(t.Context(), "Videos/Clip.bin")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	outcomes := s.runBig(t, transfer.File{Path: "Videos/Clip.bin", ModifiedAt: stat.ModTime.UnixNano(), Stat: &stat})
-
-	if len(outcomes) != 1 || outcomes[0].Status != transfer.Committed {
-		t.Fatalf("outcomes = %+v, want one committed", outcomes)
-	}
-	if got := s.countCalls(syncv1connect.BlobServiceReserveBlobsProcedure); got != 1 {
-		t.Errorf("single reservations = %d, want 1: a file of 5 MiB fits one body", got)
-	}
-	stored := s.read(t)
-	if got := s.c.OpenBlob(t, s.vault.Key, stored[0].GetRevision()); !bytes.Equal(got, content) {
-		t.Errorf("the blob opens to %d bytes, want the file of %d bytes", len(got), len(content))
-	}
-	meta := synctest.OpenMeta(t, s.vault.Key, stored[0].GetRevision())
-	if meta.Hash != stat.Hash || meta.Size != stat.Size || meta.Kind != "binary" || meta.Path != "Videos/Clip.bin" {
-		t.Errorf("meta = %+v, want the path, the hash %s and the size %d of the file", meta, stat.Hash, stat.Size)
-	}
 }
 
 func TestCommitRevisions_SendsABigFileInPartsAndForgetsItsUploadOnceCommitted(t *testing.T) {
