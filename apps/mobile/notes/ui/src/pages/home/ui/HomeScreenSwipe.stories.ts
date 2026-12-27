@@ -6,10 +6,10 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor, within } from 'storybook/test'
 import { getBrowserPointerPosition, getPointerPosition } from '@numen/ui/testing'
 import { openView } from '@/testing/home'
-import { createNote } from './fixtures/entries'
-import { getScreenPosition, reportTouchPoints } from './fixtures/touch'
-import type { StoryVault } from './fixtures/vaults'
-import { PHONE_STORY } from './phoneStory'
+import { createNote } from '@/testing/home/fixtures/entries'
+import { getScreenPosition, reportTouchPoints } from '@/testing/home/fixtures/touch'
+import type { StoryVault } from '@/testing/home/fixtures/vaults'
+import { PHONE_STORY } from '@/testing/home/phoneStory'
 
 /** More notes than the screen has room for. */
 const JOURNAL: readonly StoryVault[] = [

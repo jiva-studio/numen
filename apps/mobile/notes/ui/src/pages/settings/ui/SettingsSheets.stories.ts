@@ -1,7 +1,7 @@
 /** The sheets of the settings of the phone, each opened by its row. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { chooseInSheet, getCanvas, SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
+import { chooseInSheet, getCanvas, SETTINGS_STORY, type SettingsKnobs } from '@/testing/settings/settingsStory'
 
 const meta: Meta<SettingsKnobs> = { title: 'Screens/Phone/Settings/Sheets', ...SETTINGS_STORY }
 export default meta
