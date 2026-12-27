@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
@@ -51,7 +52,7 @@ func (r *linkRelay) CreateChannel(
 	context.Context, *connect.Request[accountv1.CreateChannelRequest],
 ) (*connect.Response[accountv1.CreateChannelResponse], error) {
 	return connect.NewResponse(&accountv1.CreateChannelResponse{
-		ChannelId: []byte("0123456789abcdef"), ExpiresAt: time.Now().Add(10 * time.Minute).Unix(),
+		ChannelId: []byte("0123456789abcdef"), ExpiresAt: container.GetClock(container.NewResources()).Now().Add(10 * time.Minute).Unix(),
 	}), nil
 }
 
