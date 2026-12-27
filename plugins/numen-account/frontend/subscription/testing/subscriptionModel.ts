@@ -49,7 +49,8 @@ export const PLANS = [
   },
 ] as const
 
-const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.quotaBytes ?? 0
+export const getQuota = (plan: string): number =>
+  PLANS.find((one) => one.id === plan)?.quotaBytes ?? 0
 
 export const ACTIVE_ON_LIGHT = createResponse({
   phase: 'active',
@@ -74,7 +75,7 @@ export const createClient = (answers: readonly SubscriptionResponse[]) => {
     }),
     listPlans: vi.fn<SubscriptionClient['listPlans']>(() => Promise.resolve(PLANS)),
     changePlan: vi.fn<SubscriptionClient['changePlan']>((plan) =>
-      Promise.resolve(createResponse({ ...ACTIVE_ON_LIGHT, plan, quotaBytes: quotaOf(plan) })),
+      Promise.resolve(createResponse({ ...ACTIVE_ON_LIGHT, plan, quotaBytes: getQuota(plan) })),
     ),
     createCheckout: vi.fn<SubscriptionClient['createCheckout']>(() =>
       Promise.resolve(CHECKOUT_URL),

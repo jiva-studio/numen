@@ -11,6 +11,7 @@ import {
   createClient,
   createFailure,
   createOpen,
+  getQuota,
   mountSubscription,
 } from '../testing/subscriptionModel'
 import { createResponse, type SubscriptionResponse } from '../testing/subscriptionCard'
@@ -478,7 +479,7 @@ describe('useSubscription runs one operation at a time for the server it was mad
 
     const first = subscription.session.actions.change('plus')
     const second = subscription.session.actions.change('plus')
-    answer(createResponse({ ...ACTIVE_ON_LIGHT, plan: 'plus', quotaBytes: quotaOf('plus') }))
+    answer(createResponse({ ...ACTIVE_ON_LIGHT, plan: 'plus', quotaBytes: getQuota('plus') }))
     await Promise.all([first, second])
 
     expect(client.changePlan).toHaveBeenCalledTimes(1)

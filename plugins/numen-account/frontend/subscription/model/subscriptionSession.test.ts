@@ -43,7 +43,6 @@ const openSession = (
   return { session, openExternal, stop: () => scope.stop() }
 }
 
-/** Settings whose server address the test changes. */
 const createSettings = (server: string) => {
   let onServerChange: (address: string) => void = () => undefined
   const dispose = vi.fn()
@@ -83,7 +82,7 @@ describe('useSubscriptionSession', () => {
     stop()
   })
 
-  it('says whether the server could be read', async () => {
+  it('returns whether the server could be read', async () => {
     const client = createClient([ACTIVE_ON_LIGHT])
     const { session, stop } = openSession(client)
 
@@ -154,7 +153,7 @@ describe('the reads of the subscription over time', () => {
     stop()
   })
 
-  it('reads no more and leaves the settings once the card is gone', async () => {
+  it('reads no more and stops following the settings after the card is unmounted', async () => {
     const client = createClient([ACTIVE_ON_LIGHT])
     const { settings, dispose } = createSettings('')
     const { session, stop } = openSession(client, {
@@ -171,7 +170,7 @@ describe('the reads of the subscription over time', () => {
     expect(client.getSubscription).not.toHaveBeenCalled()
   })
 
-  it('reads no more when the card is gone before a read is answered', async () => {
+  it('reads no more when the card is unmounted before a read is answered', async () => {
     const client = createClient([ACTIVE_ON_LIGHT])
     let answerRead: (answer: SubscriptionResponse) => void = () => undefined
     client.getSubscription.mockImplementationOnce(
@@ -234,7 +233,7 @@ describe('the problem of an action', () => {
 })
 
 describe('the plans of the session', () => {
-  it('are asked once for an identity, and again after a failed read', async () => {
+  it('are read once for an identity, and again after a failed read', async () => {
     const client = createClient([NO_IDENTITY])
     const { session, stop } = openSession(client)
     await session.actions.load()
