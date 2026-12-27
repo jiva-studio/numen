@@ -1,12 +1,6 @@
 name: Coverage
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "{apps,libs,plugins,tools,tests}/**"
-      - "!docs/**"
-      - "!**.md"
   schedule:
     - cron: "0 4 * * *"
   workflow_dispatch:
