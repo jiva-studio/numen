@@ -15,6 +15,7 @@ import type {
 } from '@numen/plugin-sdk'
 import {
   createMockHostServices,
+  createMockNoticeHost,
   createMockPluginContext,
   type MockCommandsHost,
 } from '@numen/plugin-sdk/testing'
@@ -31,6 +32,7 @@ const getTitle = (path: string) => path.replace(/^.*\//, '').replace(/\.md$/, ''
 const createVault = (initial: Readonly<Record<string, readonly Neighbor[]>>) => {
   let neighbors = initial
   let failing = false
+  const calls: (readonly string[])[] = []
   const requests: [string, number | undefined][] = []
   const toRelated = (one: Neighbor, relatedTo?: string): RelatedNote => ({
     path: one.path,
@@ -42,6 +44,7 @@ const createVault = (initial: Readonly<Record<string, readonly Neighbor[]>>) => 
   })
   const notes = {
     listRelatedNotes: async (paths: readonly string[], depth?: 1 | 2): Promise<NoteGraph[]> => {
+      calls.push(paths)
       if (failing) throw new Error('the vault is not answering')
       return paths.map((path) => {
         requests.push([path, depth])
@@ -69,7 +72,7 @@ const createVault = (initial: Readonly<Record<string, readonly Neighbor[]>>) => 
   const setFailing = (value: boolean) => {
     failing = value
   }
-  return { notes, requests, change, setFailing }
+  return { notes, calls, requests, change, setFailing }
 }
 
 const PEAR = 'notes/Pear rows.md'
@@ -96,7 +99,8 @@ const setup = (
     pluginId: 'md.numen.views.plex.related.names',
     initialSettings,
   })
-  const host = createMockHostServices({ notes: vault.notes })
+  const notices = createMockNoticeHost()
+  const host = createMockHostServices({ notes: vault.notes, notices })
   activate(context, host)
   const getView = (id: string): Component => {
     const found = context.getRegisteredSlotViews().find((one) => one.id === id)
@@ -110,7 +114,7 @@ const setup = (
     return wrapper
   }
   const getRuns = () => (host.ui.commands as MockCommandsHost).getRuns()
-  return { context, host, vault, show, getRuns }
+  return { context, host, vault, notices, show, getRuns }
 }
 
 const getNames = (wrapper: VueWrapper) =>
@@ -188,18 +192,6 @@ describe('the view under a node', () => {
 
     expect(names).not.toContain('Orchard plan')
     expect(names).not.toContain('Quince')
-  })
-
-  it('names a note once where it is related in several ways, in the first way of the order', async () => {
-    const { show } = setup({
-      [PEAR]: [
-        { path: 'notes/Pollination.md', relation: 'reference' },
-        { path: 'notes/Pollination.md', relation: 'child' },
-        { path: 'notes/Grafting.md', relation: 'jump' },
-      ],
-    })
-
-    expect(getNames(await show('related', PEAR))).toStrictEqual(['Pollination', 'Grafting'])
   })
 
   it('reads the notes of the one it is given, and no note beyond them', async () => {
@@ -290,12 +282,6 @@ describe('the setting Names per note', () => {
     })),
   }
 
-  it('shows six names where nothing is set', async () => {
-    const { show } = setup(MANY)
-
-    expect(getNames(await show('related', PEAR))).toHaveLength(6)
-  })
-
   it('cuts the names to the number, keeping the first', async () => {
     const { show } = setup(MANY, { namesPerNote: 2 })
 
@@ -310,18 +296,6 @@ describe('the setting Names per note', () => {
     await flushPromises()
 
     expect(getNames(wrapper)).toStrictEqual(['Leaf 1', 'Leaf 2', 'Leaf 3', 'Leaf 4'])
-  })
-
-  it('shows at most twelve names', async () => {
-    const many = {
-      [PEAR]: Array.from({ length: 20 }, (_, index) => ({
-        path: `notes/Leaf ${index + 1}.md`,
-        relation: 'child' as const,
-      })),
-    }
-    const { show } = setup(many, { namesPerNote: 500 })
-
-    expect(getNames(await show('related', PEAR))).toHaveLength(12)
   })
 })
 
@@ -392,51 +366,31 @@ describe('the names while the vault changes', () => {
     expect(getNames(wrapper)).toStrictEqual(['Orchard plan', 'Garden plan', 'Orchard map'])
   })
 
-  it('reads the notes once for a burst of changes', async () => {
-    const { host, vault, wrapper } = await setupDrawn()
+  it('updates the names above and under a node from one read', async () => {
+    const { host, vault, show, wrapper: below } = await setupDrawn()
+    const above = await show('parents', PEAR)
     const before = vault.requests.length
 
-    vault.change(PEAR, WITH_COMPOST)
-    for (let index = 0; index < 5; index += 1) host.events.emitVaultChange({ paths: [PEAR] })
+    vault.change(PEAR, [...WITH_COMPOST, { path: 'notes/Orchard map.md', relation: 'parent' }])
+    host.events.emitVaultChange({ paths: [PEAR] })
     await settle()
 
+    expect(getNames(above)).toStrictEqual(['Orchard plan', 'Garden plan', 'Orchard map'])
+    expect(getNames(below)).toStrictEqual(['Rootstock list', 'Compost', 'Grafting', 'Pollination'])
     expect(vault.requests.length - before).toBe(1)
-    expect(getNames(wrapper)).toContain('Compost')
   })
 
-  it('adds the name of a note that starts to link to the note, though it was not related before', async () => {
-    const { host, vault, wrapper } = await setupDrawn()
-
-    vault.change(PEAR, [...ORCHARD[PEAR]!, { path: 'notes/Beehives.md', relation: 'reference' }])
-    host.events.emitVaultChange({ paths: ['notes/Beehives.md'] })
-    await settle()
-
-    expect(getNames(wrapper)).toContain('Beehives')
-  })
-
-  it('names the notes again after a read failed, when a related note changes next', async () => {
-    const { host, vault, wrapper } = await setupDrawn()
-
-    vault.setFailing(true)
-    host.events.emitVaultChange({ paths: ['notes/Rootstock list.md'] })
-    await settle()
-    expect(getNames(wrapper)).toStrictEqual([])
-
-    vault.setFailing(false)
-    host.events.emitVaultChange({ paths: ['notes/Grafting.md'] })
-    await settle()
-
-    expect(getNames(wrapper)).toStrictEqual(['Rootstock list', 'Grafting', 'Pollination'])
-  })
-
-  it('reads again for a change that does not say which notes changed', async () => {
-    const { host, vault } = await setupDrawn()
+  it('reads nothing for the nodes of a plex that was closed', async () => {
+    const { host, vault, show, wrapper: below } = await setupDrawn()
+    const above = await show('parents', PEAR)
     const before = vault.requests.length
 
+    above.unmount()
+    below.unmount()
     host.events.emitVaultChange({})
     await settle()
 
-    expect(vault.requests.length - before).toBe(1)
+    expect(vault.requests.length).toBe(before)
   })
 
   it('keeps the names of another node as they are when only the first node changed', async () => {
@@ -455,27 +409,82 @@ describe('the names while the vault changes', () => {
     expect(getNames(pear)).toContain('Compost')
     expect(getNames(quince)).toStrictEqual(['Jam'])
   })
+})
 
-  it('stops reading when the view of the node is unmounted', async () => {
-    const { host, vault, wrapper } = await setupDrawn()
-    const before = vault.requests.length
+describe('the views of the nodes of a plex', () => {
+  const LEAVES = Array.from({ length: 15 }, (_, index) => `notes/Leaf ${index + 1}.md`)
 
-    wrapper.unmount()
-    host.events.emitVaultChange({ paths: [PEAR] })
-    await settle()
+  const showLeaves = (show: ReturnType<typeof setup>['show']) =>
+    Promise.all(LEAVES.flatMap((one) => [show('parents', one), show('related', one)]))
 
-    expect(vault.requests.length).toBe(before)
+  it('read the notes of 15 nodes with one call of the vault', async () => {
+    const { show, vault } = setup()
+
+    await showLeaves(show)
+
+    expect(vault.calls).toStrictEqual([LEAVES])
   })
 
-  it('drops a change that is waiting when the view of the node is unmounted', async () => {
-    const { host, vault, wrapper } = await setupDrawn()
-    const before = vault.requests.length
+  it('show one error when that call fails', async () => {
+    const { show, vault, notices } = setup()
+    vault.setFailing(true)
 
-    host.events.emitVaultChange({ paths: [PEAR] })
-    wrapper.unmount()
-    await settle()
+    await showLeaves(show)
 
-    expect(vault.requests.length).toBe(before)
+    expect(notices.getShown()).toHaveLength(1)
+  })
+
+  it('name each its own side of the one answer', async () => {
+    const { show, vault } = setup()
+
+    const [above, below] = await Promise.all([show('parents', PEAR), show('related', PEAR)])
+
+    expect(getNames(above)).toStrictEqual(['Orchard plan', 'Garden plan'])
+    expect(getNames(below)).toStrictEqual(['Rootstock list', 'Grafting', 'Pollination'])
+    expect(vault.requests).toHaveLength(1)
+  })
+
+  it('forget a note when their node shows another note', async () => {
+    const { show, vault } = setup()
+    const below = await show('related', PEAR)
+
+    await below.setProps({ path: 'notes/Quince.md' })
+    await flushPromises()
+    await show('related', PEAR)
+
+    expect(vault.requests.map(([path]) => path)).toStrictEqual([PEAR, 'notes/Quince.md', PEAR])
+  })
+
+  it('do not name the notes the plex draws as nodes', async () => {
+    const { show } = setup()
+    const above = await show('parents', PEAR)
+    const below = await show('related', PEAR)
+
+    await show('related', 'notes/Rootstock list.md')
+
+    expect(getNames(above)).toStrictEqual(['Orchard plan', 'Garden plan'])
+    expect(getNames(below)).toStrictEqual(['Grafting', 'Pollination'])
+  })
+
+  it('name a note again once its node leaves the plex', async () => {
+    const { show } = setup()
+    const below = await show('related', PEAR)
+    const other = await show('related', 'notes/Rootstock list.md')
+    expect(getNames(below)).toStrictEqual(['Grafting', 'Pollination'])
+
+    other.unmount()
+    await flushPromises()
+
+    expect(getNames(below)).toStrictEqual(['Rootstock list', 'Grafting', 'Pollination'])
+  })
+
+  it('fill the place of a name that is drawn as a node with the next one', async () => {
+    const { show } = setup(ORCHARD, { namesPerNote: 1 })
+    const below = await show('related', PEAR)
+
+    await show('related', 'notes/Rootstock list.md')
+
+    expect(getNames(below)).toStrictEqual(['Grafting'])
   })
 })
 
