@@ -93,7 +93,7 @@ func listCopies(t *testing.T, folder *testsupport.Folder) []string {
 func (s *fixture) runImport(t *testing.T, address string) command.Result {
 	t.Helper()
 	answer, err := s.commands.RunCommand(t.Context(), command.Request{
-		Command: commandImport, Arguments: command.Arguments{argumentAddress: address},
+		Command: "link.import", Arguments: command.Arguments{"address": address},
 	})
 	if err != nil {
 		t.Fatalf("Import link of %s failed: %v", address, err)

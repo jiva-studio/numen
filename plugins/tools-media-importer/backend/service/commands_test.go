@@ -46,8 +46,8 @@ func TestTheHandlersDownloadAndDeleteTheMediaAndTheText(t *testing.T) {
 		command, want, task string
 		copies, texts       int
 	}{
-		{commandDownloadMedia, "Downloading the media of " + path, "copy:Mills:" + path, 1, 0},
-		{commandDeleteMedia, "Deleted the media of " + path, "", 0, 0},
+		{"link.downloadMedia", "Downloading the media of " + path, "copy:Mills:" + path, 1, 0},
+		{"link.deleteMedia", "Deleted the media of " + path, "", 0, 0},
 		{commandCreateText, "Fetching the text of " + path, "text:Mills:" + path, 0, 1},
 	} {
 		answer, err := s.commands.RunCommand(t.Context(), command.Request{Command: step.command, Path: path})
@@ -105,29 +105,29 @@ func TestACommandReturnsTheErrorOfItsLink(t *testing.T) {
 	path := s.runImport(t, "https://a3.example/video-bg").OpenedPath
 
 	if _, err := s.commands.RunCommand(t.Context(), command.Request{
-		Command: commandImport, Arguments: command.Arguments{argumentAddress: "not-a-url"},
+		Command: "link.import", Arguments: command.Arguments{"address": "not-a-url"},
 	}); err == nil {
 		t.Error("import(not-a-url) succeeded")
 	}
-	for _, id := range []string{commandCreateText, commandDownloadMedia, commandDeleteMedia} {
+	for _, id := range []string{commandCreateText, "link.downloadMedia", "link.deleteMedia"} {
 		if _, err := s.commands.RunCommand(t.Context(), command.Request{Command: id, Path: "missing.md"}); !errors.Is(err, host.ErrNotExist) {
 			t.Errorf("%s(missing.md) = %v, want ErrNotExist", id, err)
 		}
 	}
-	if _, err := s.commands.RunCommand(t.Context(), command.Request{Command: commandDownloadMedia, Path: path}); !errors.Is(err, link.ErrNotCopyable) {
-		t.Errorf("%s of an address nothing copies = %v, want ErrNotCopyable", commandDownloadMedia, err)
+	if _, err := s.commands.RunCommand(t.Context(), command.Request{Command: "link.downloadMedia", Path: path}); !errors.Is(err, link.ErrNotCopyable) {
+		t.Errorf("%s of an address nothing copies = %v, want ErrNotCopyable", "link.downloadMedia", err)
 	}
 	boom := errors.New("the folder is away")
 	s.mills.Folder.SetError("List", boom)
-	if _, err := s.commands.RunCommand(t.Context(), command.Request{Command: commandDeleteMedia, Path: path}); !errors.Is(err, boom) {
-		t.Errorf("%s = %v, want %v", commandDeleteMedia, err, boom)
+	if _, err := s.commands.RunCommand(t.Context(), command.Request{Command: "link.deleteMedia", Path: path}); !errors.Is(err, boom) {
+		t.Errorf("%s = %v, want %v", "link.deleteMedia", err, boom)
 	}
 }
 
 func TestDownloadMediaWhileTheDownloadRunsAnswersThatItRuns(t *testing.T) {
 	sites := &blockingSites{canCopy: true, started: make(chan struct{}), gate: make(chan struct{})}
 	s := newFixture(t, sites)
-	request := command.Request{Command: commandDownloadMedia, Path: s.runImport(t, "https://a3.example/video-bg").OpenedPath}
+	request := command.Request{Command: "link.downloadMedia", Path: s.runImport(t, "https://a3.example/video-bg").OpenedPath}
 	if _, err := s.commands.RunCommand(t.Context(), request); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestDownloadMediaWhileTheDownloadRunsAnswersThatItRuns(t *testing.T) {
 	close(sites.gate)
 
 	if want := "Already downloading the media of " + request.Path; err != nil || answer.Message != want {
-		t.Errorf("%s answered %+v (%v), want %q", commandDownloadMedia, answer, err, want)
+		t.Errorf("%s answered %+v (%v), want %q", "link.downloadMedia", answer, err, want)
 	}
 	s.queue.WaitForEnd(t, "copy:Mills:"+request.Path)
 }
@@ -149,7 +149,7 @@ func TestAFailedFetchFailsTheTaskAndNotTheCommand(t *testing.T) {
 
 	for _, one := range []struct{ command, task, reason string }{
 		{commandCreateText, "text:Mills:" + path, "404 Not Found"},
-		{commandDownloadMedia, "copy:Mills:" + path, "403 Forbidden"},
+		{"link.downloadMedia", "copy:Mills:" + path, "403 Forbidden"},
 	} {
 		if _, err := s.commands.RunCommand(t.Context(), command.Request{Command: one.command, Path: path}); err != nil {
 			t.Fatalf("%s answered %v, want the failure on its task alone", one.command, err)
@@ -168,7 +168,7 @@ func TestDownloadMediaDownloadsTheItemPicked(t *testing.T) {
 			s := newMockFixture(t)
 			path := s.runImport(t, videoAddress).OpenedPath
 
-			_, err := s.commands.RunCommand(t.Context(), command.Request{Command: commandDownloadMedia, Path: path, ItemID: item})
+			_, err := s.commands.RunCommand(t.Context(), command.Request{Command: "link.downloadMedia", Path: path, ItemID: item})
 
 			if err != nil {
 				t.Fatal(err)
@@ -183,7 +183,7 @@ func TestDownloadMediaDownloadsTheItemPicked(t *testing.T) {
 
 func TestDownloadMediaOfAStoredCopyAnswersItsSize(t *testing.T) {
 	s := newFixture(t, &blockingSites{canCopy: true})
-	request := command.Request{Command: commandDownloadMedia, Path: s.runImport(t, "https://a3.example/video-bg").OpenedPath}
+	request := command.Request{Command: "link.downloadMedia", Path: s.runImport(t, "https://a3.example/video-bg").OpenedPath}
 	if _, err := s.commands.RunCommand(t.Context(), request); err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestDownloadMediaOfAStoredCopyAnswersItsSize(t *testing.T) {
 	answer, err := s.commands.RunCommand(t.Context(), request)
 
 	if want := "Downloaded the media of " + request.Path + " (10 bytes)"; err != nil || answer.Message != want {
-		t.Errorf("%s answered %+v (%v), want %q", commandDownloadMedia, answer, err, want)
+		t.Errorf("%s answered %+v (%v), want %q", "link.downloadMedia", answer, err, want)
 	}
 }
 
@@ -201,7 +201,7 @@ func TestDownloadMediaRejectsAnUnknownItem(t *testing.T) {
 	s := newMockFixture(t)
 	made := s.runImport(t, videoAddress)
 
-	_, err := s.commands.RunCommand(t.Context(), command.Request{Command: commandDownloadMedia, Path: made.OpenedPath, ItemID: "subtitles"})
+	_, err := s.commands.RunCommand(t.Context(), command.Request{Command: "link.downloadMedia", Path: made.OpenedPath, ItemID: "subtitles"})
 
 	if !errors.Is(err, command.ErrBadArguments) {
 		t.Errorf("Download media of the item subtitles answered %v, want ErrBadArguments", err)

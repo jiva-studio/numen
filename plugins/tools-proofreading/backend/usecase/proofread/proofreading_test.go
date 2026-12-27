@@ -147,6 +147,27 @@ func TestProofreadAddsTheVersionMadeFromTheScan(t *testing.T) {
 	}
 }
 
+func TestProofreadReadsTheLiveVersionUnlessTheRequestNamesAnother(t *testing.T) {
+	s := newScene(t)
+	scan := s.addScan(t)
+	layer := domain.TextVersion{Path: scanPath, PluginID: layerID, Key: "layer", Kind: kindRecognition, TextHash: "hash of the layer text"}
+	s.texts.AddLiveVersion(layer, []domain.TextSegment{{Text: "A flywheel keeps energy."}})
+
+	for _, source := range []domain.TextVersionID{"", scan.GetID(), layer.GetID()} {
+		if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: source}); err != nil {
+			t.Fatalf("Proofread of %q: %v", source, err)
+		}
+	}
+
+	var read []domain.TextVersionID
+	for _, put := range s.texts.Puts {
+		read = append(read, put.Source)
+	}
+	if want := []domain.TextVersionID{layer.GetID(), scan.GetID(), layer.GetID()}; !slices.Equal(read, want) {
+		t.Errorf("the versions read are %q, want %q", read, want)
+	}
+}
+
 func TestProofreadReleasesTheTurnItGot(t *testing.T) {
 	modelErr := errors.New("the model is away")
 	for name, failure := range map[string]error{"a finished run": nil, "a failed run": modelErr} {
