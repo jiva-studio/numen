@@ -46,14 +46,28 @@ func newOwnPair(t *testing.T) *pair {
 
 func newPairOnPlan(t *testing.T, plan string) *pair {
 	t.Helper()
+	p, clock, words := newFirstOfPair(t, plan)
+	p.b = synctest.NewSecondComputer(t, p.server, clock, string(target), words, p.a)
+	p.b.ConnectExisting(t, target, p.a.Link(t, source).RemoteVaultID)
+	return p
+}
+
+func newLinkedPair(t *testing.T) *pair {
+	t.Helper()
+	p, clock, words := newFirstOfPair(t, synctest.DefaultPlan)
+	p.b = synctest.NewLinkedComputer(t, p.server, clock, string(target), words)
+	p.b.ConnectExisting(t, target, p.a.Link(t, source).RemoteVaultID)
+	return p
+}
+
+func newFirstOfPair(t *testing.T, plan string) (*pair, *synctest.Clock, []string) {
+	t.Helper()
 	clock := synctest.NewClock(synctest.GetStart())
 	server := synctest.NewServer(t, clock)
 	words := synctest.NewWords(t)
 	a := synctest.NewFirstComputerOnPlan(t, server, clock, string(source), words, plan)
 	a.Connect(t, source)
-	b := synctest.NewSecondComputer(t, server, clock, string(target), words)
-	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
-	return &pair{server: server, a: a, b: b}
+	return &pair{server: server, a: a}, clock, words
 }
 
 func sync(t *testing.T, c *synctest.Computer, id domain.VaultID) {
@@ -133,7 +147,7 @@ func TestSyncVault_UploadsTheNotesThatWereThereBeforeTheVaultWasConnected(t *tes
 	a.WriteNote(source, "Shopping list.md", "milk")
 	a.WriteNote(source, "Plan.md", "tea")
 	a.Connect(t, source)
-	b := synctest.NewSecondComputer(t, server, clock, string(target), words)
+	b := synctest.NewSecondComputer(t, server, clock, string(target), words, a)
 	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
 
 	sync(t, a, source)
@@ -289,8 +303,8 @@ func TestSyncVault_FollowsTheNewNameOfTheVault(t *testing.T) {
 	sync(t, p.a, source)
 
 	entries := p.a.ReadCatalog(t)
-	if len(entries) != 2 || entries[1].GetCreatesVault() || p.a.OpenCatalogBody(t, entries[1]).Name != "Work" {
-		t.Fatalf("catalog = %v, want a second entry that renames the vault to Work", entries)
+	if last := entries[len(entries)-1]; last.GetCreatesVault() || p.a.OpenCatalogBody(t, last).Name != "Work" {
+		t.Fatalf("catalog = %v, want the last entry to rename the vault to Work", entries)
 	}
 	listed, err := catalog.NewListRemoteVaults(p.b.CatalogDeps()).Execute(t.Context())
 	if err != nil {
@@ -363,7 +377,7 @@ func TestSyncVault_AVaultWhoseKeyBelongsToAnotherIdentityIsRegisteredAgainAndUpl
 	if got := p.a.Link(t, source).RemoteVaultID; got == old {
 		t.Error("the vault kept its old registration")
 	}
-	p.a.GetVaultKey(t, source)
+	p.a.GetVault(t, source)
 	if len(p.a.ReadFileRows(t, source)) == 0 {
 		t.Error("the note was not uploaded after the vault was registered again")
 	}
@@ -382,7 +396,7 @@ func TestConnectVault_SyncThisVaultRegistersAgainWithAFreshKey(t *testing.T) {
 	if got := p.a.Link(t, source).RemoteVaultID; got == old {
 		t.Error("the vault kept its old registration")
 	}
-	p.a.GetVaultKey(t, source)
+	p.a.GetVault(t, source)
 }
 
 func hasError(c *synctest.Computer, text string) bool {

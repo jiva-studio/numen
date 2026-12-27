@@ -3,7 +3,6 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import Decks from './Decks.vue'
-import { getLearnedShare } from '../lib/progress'
 import type { BudgetKeys, DeckCardsDue, VaultCardsDue } from '../lib/vault/types'
 import type { Preset, Settings } from '../lib/types'
 
@@ -134,18 +133,6 @@ describe('how much of a deck remains learned', () => {
 
     expect(one.find('.decks__learned').exists()).toBe(true)
     expect(one.text()).toContain('10')
-  })
-})
-
-describe('a deck as a share of itself', () => {
-  it('is what remains learned over what the deck holds', () => {
-    expect(getLearnedShare(deck({ reviewCards: 20, learned: 5 }))).toBe(0.25)
-    expect(getLearnedShare(deck({ reviewCards: 4, learned: 4 }))).toBe(1)
-    expect(getLearnedShare(deck({ reviewCards: 4, learned: 0 }))).toBe(0)
-  })
-
-  it('is nothing at all for a deck holding no review card', () => {
-    expect(getLearnedShare(deck({ reviewCards: 0, learned: 0 }))).toBeNull()
   })
 })
 

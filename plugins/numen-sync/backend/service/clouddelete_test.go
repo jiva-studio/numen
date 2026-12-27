@@ -112,7 +112,7 @@ func TestStopSyncingVault_ClosesTheSharesAndKeepsTheVaultLinkedWhenTheServerRefu
 
 func TestStopSyncingVault_AnotherDeviceDropsTheLinkOfADeletedCloudCopy(t *testing.T) {
 	w, backend, remote := syncedWorld(t)
-	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words)
+	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words, w.c)
 	if err := connect(t, service.NewBackend(second.SyncDeps()), api.ConnectVaultRequest{VaultID: "Copy", Mode: api.ModeExisting, RemoteID: remote.RemoteID}); err != nil {
 		t.Fatal(err)
 	}

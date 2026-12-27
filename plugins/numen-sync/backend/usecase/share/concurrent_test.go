@@ -32,7 +32,7 @@ func TestRemoveReader_LosingDeviceAdoptsWinnerKeyAndSealsNewKey(t *testing.T) {
 	server := synctest.NewServer(t, clock)
 	first := synctest.NewFirstComputer(t, server, clock, string(owned), words)
 	first.Connect(t, owned)
-	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
+	second := synctest.NewSecondComputer(t, server, clock, "Copy", words, first)
 	second.ConnectExisting(t, "Copy", first.Link(t, owned).RemoteVaultID)
 	w := &world{server: server, clock: clock, owner: first, reader: synctest.NewReaderComputer(t, server, clock, "Reader")}
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")

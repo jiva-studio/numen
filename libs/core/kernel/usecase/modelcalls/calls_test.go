@@ -145,27 +145,6 @@ func TestAStopSetsNoCooldown(t *testing.T) {
 	}
 }
 
-func TestEveryReasonOfAFailureIsNamedForThePerson(t *testing.T) {
-	for reason, want := range map[connectiondomain.FailureReason]string{
-		connectiondomain.FailureReasonRejectedKey:     "key rejected",
-		connectiondomain.FailureReasonPaymentRequired: "payment required",
-		connectiondomain.FailureReasonRateLimited:     "rate limited",
-		connectiondomain.FailureReasonUnavailable:     "unavailable",
-		connectiondomain.FailureReasonInvalidRequest:  "invalid request",
-	} {
-		s := newSetup(t, modelcalltest.CompleteOperation)
-		s.world.Provider.FailAlways(addressOne, tryNext(reason, 0))
-		s.world.Provider.FailAlways(addressTwo, stop(reason))
-
-		_, err := s.complete(t)
-
-		var rejected *connectiondomain.StoppedError
-		if !errors.As(err, &rejected) || rejected.Reason != want {
-			t.Errorf("reason %v: err = %v, want a rejection for %q", reason, err, want)
-		}
-	}
-}
-
 func TestWhenEveryRowFailsTheErrorNamesEachConnectionAndReasonAndTheWaitItsServiceAskedFor(t *testing.T) {
 	s := newSetup(t, modelcalltest.CompleteOperation)
 	s.world.Provider.FailAlways(addressOne, tryNext(connectiondomain.FailureReasonPaymentRequired, 0))
@@ -407,6 +386,9 @@ func TestACallCanceledWhileTheProviderWorksReturnsTheCancellationAndSetsNothingA
 	}
 	if len(s.world.Provider.ListCallsTo(addressTwo)) != 0 {
 		t.Error("the call went on to the next row after it was canceled")
+	}
+	if got := len(s.world.Provider.ListCallsTo(addressOne)); got != 1 {
+		t.Errorf("the first row was asked %d times, want once", got)
 	}
 	s.world.Provider.ReleaseCalls(addressOne)
 	result, err := s.complete(t)

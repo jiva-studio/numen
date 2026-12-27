@@ -36,7 +36,7 @@ func newReaderRevokeWorld(t *testing.T) *readerRevokeWorld {
 	w := &world{server: server, clock: clock, owner: owner, reader: synctest.NewReaderComputer(t, server, clock, "Reader")}
 	words := synctest.NewWords(t)
 	laptop := synctest.NewFirstComputer(t, w.server, w.clock, "Laptop", words)
-	phone := synctest.NewSecondComputer(t, w.server, w.clock, "Phone", words)
+	phone := synctest.NewSecondComputer(t, w.server, w.clock, "Phone", words, laptop)
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	w.syncOwner(t)
 	w.shareFolder(t)
@@ -155,7 +155,7 @@ func TestAddReader_AnOwnerThatHasNotSyncedSinceAReaderRevokedADeviceRotatesFirst
 
 func TestSyncVault_TwoComputersOfTheOwnerRotateOnce(t *testing.T) {
 	w := newReaderRevokeWorld(t)
-	second := synctest.NewSecondComputer(t, w.server, w.clock, string(owned), w.ownerWords)
+	second := synctest.NewSecondComputer(t, w.server, w.clock, string(owned), w.ownerWords, w.owner)
 	second.ConnectExisting(t, owned, w.owner.Link(t, owned).RemoteVaultID)
 	revokePhone(t, w.laptop, w.phone)
 
@@ -171,7 +171,7 @@ func TestSyncVault_TwoComputersOfTheOwnerRotateOnce(t *testing.T) {
 
 func TestSyncVault_TwoRevokesBeforeTheOwnerSyncsGiveOneRotation(t *testing.T) {
 	w := newReaderRevokeWorld(t)
-	tablet := synctest.NewSecondComputer(t, w.server, w.clock, "Tablet", w.words)
+	tablet := synctest.NewSecondComputer(t, w.server, w.clock, "Tablet", w.words, w.laptop, w.phone)
 	revokePhone(t, w.laptop, w.phone)
 	revokePhone(t, w.laptop, tablet)
 
@@ -250,7 +250,7 @@ func (r *racingCommits) CommitRevisions(ctx context.Context, vaultID []byte, rev
 
 func TestSyncVault_RotatesBeforeSendingAgainWhenARemovalOnAnotherComputerLeftTheShareDue(t *testing.T) {
 	w := newReaderRevokeWorld(t)
-	second := synctest.NewSecondComputer(t, w.server, w.clock, string(owned), w.ownerWords)
+	second := synctest.NewSecondComputer(t, w.server, w.clock, string(owned), w.ownerWords, w.owner)
 	second.ConnectExisting(t, owned, w.owner.Link(t, owned).RemoteVaultID)
 	if err := second.Sync(t.Context(), owned); err != nil {
 		t.Fatalf("pass of the second computer: %v", err)

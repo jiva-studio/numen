@@ -26,7 +26,7 @@ func newOwnerRevokeWorld(t *testing.T) *ownerRevokeWorld {
 	owner := synctest.NewFirstComputer(t, server, clock, string(owned), ownerWords)
 	owner.Connect(t, owned)
 	w := &world{server: server, clock: clock, owner: owner, reader: synctest.NewReaderComputer(t, server, clock, "Bo")}
-	phone := synctest.NewSecondComputer(t, server, clock, "Phone", ownerWords)
+	phone := synctest.NewSecondComputer(t, server, clock, "Phone", ownerWords, owner)
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	w.syncOwner(t)
 	w.shareFolder(t)
@@ -106,7 +106,7 @@ func TestSyncVault_RotatesTheKeyOfTheSharedFolderAfterTheOwnerRevokesTheirPhone(
 
 func TestSyncVault_TwoComputersOfTheOwnerRotateOnceAfterTheOwnerRevokesTheirPhone(t *testing.T) {
 	w := newOwnerRevokeWorld(t)
-	tablet := synctest.NewSecondComputer(t, w.server, w.clock, string(owned), w.ownerWords)
+	tablet := synctest.NewSecondComputer(t, w.server, w.clock, string(owned), w.ownerWords, w.owner, w.phone)
 	tablet.ConnectExisting(t, owned, w.owner.Link(t, owned).RemoteVaultID)
 	revokePhone(t, w.owner, w.phone)
 	if _, err := chaintest.AdoptChain(t.Context(), tablet); err != nil {

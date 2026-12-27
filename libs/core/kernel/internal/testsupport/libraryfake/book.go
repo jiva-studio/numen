@@ -1,4 +1,4 @@
-package indexfake
+package libraryfake
 
 import (
 	"bytes"

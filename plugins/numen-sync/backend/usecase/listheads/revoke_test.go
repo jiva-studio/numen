@@ -15,7 +15,7 @@ func TestExecute_ListsTheHeadsOfAVaultThatAComputerRevokedWithTheCatalogBoundary
 	first := synctest.NewFirstComputer(t, server, clock, "Test", words)
 	first.Connect(t, "Test")
 	remote := first.Link(t, "Test").RemoteVaultID
-	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
+	second := synctest.NewSecondComputer(t, server, clock, "Copy", words, first)
 	second.ConnectExisting(t, "Copy", remote)
 	second.WriteNote("Copy", "Soup.md", "leek")
 	if err := second.Sync(t.Context(), "Copy"); err != nil {

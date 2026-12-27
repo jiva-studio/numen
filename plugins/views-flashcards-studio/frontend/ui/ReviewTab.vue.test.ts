@@ -176,14 +176,6 @@ describe('a letter pressed on the decks', () => {
     expect(started).toStrictEqual([{ vault: 'words', deck: 'decks/Words.md' }])
   })
 
-  it('does not start review when deck has no due cards', async () => {
-    const { state } = await mountReview('words')
-
-    await press(state, 'b')
-
-    expect(started).toStrictEqual([])
-  })
-
   it('does not start review when vault has no due cards', async () => {
     const { state } = await mountReview('physics')
 

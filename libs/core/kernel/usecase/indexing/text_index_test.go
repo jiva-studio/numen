@@ -1,4 +1,4 @@
-package indexing
+package indexing_test
 
 import (
 	"context"
@@ -8,8 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfake"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/libraryfake"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -27,28 +30,24 @@ func TestABookIsSplitIntoChunksRecordedWithTheRecipeThatSplitThem(t *testing.T) 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			ctx := t.Context()
-			index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-			raw := indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 400), indexfake.GetWords(indexfake.GetSanskrit(), 400))
+			index, shelf := openBookIndex(t), libraryfake.NewLibrary()
+			raw := libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 400), libraryfake.GetWords(libraryfake.GetSanskrit(), 400))
 			shelf.Put(bookPath, domain.KindFile, raw, 1)
 
-			extract := newIndex(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
-			extract.sizes = c.sizes
-			res, err := extract.Execute(ctx, indexfake.GetFirst())
+			extract := newIndexWithSizes(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index, c.sizes)
+			res, err := extract.Execute(ctx, libraryfake.GetFirst())
 			if err != nil {
 				t.Fatal(err)
 			}
 			if res.Seen != 1 || res.Recorded != 1 || res.Extracted != 1 || res.Unreadable != 0 {
 				t.Errorf("the run reports %+v, want one book found, recorded and extracted", res)
 			}
-			if res.Chunks != len(index.Chunks) {
-				t.Errorf("the run counted %d chunks and wrote %d", res.Chunks, len(index.Chunks))
-			}
-			if index.Extractions[bookPath] != 1 {
-				t.Errorf("the source was written %d times, want one write", index.Extractions[bookPath])
+			if index.countExtractions(bookPath) != 1 {
+				t.Errorf("the source was written %d times, want one write", index.countExtractions(bookPath))
 			}
 
-			source := index.Sources[indexfake.GetFirst().ID][bookPath]
-			if want := chunking.GetTextVersionRecipe(extract.sizes.Resolve()); source.Recipe != want {
+			source, _ := index.getSource(t, libraryfake.GetFirst(), bookPath)
+			if want := chunking.GetTextVersionRecipe(c.sizes.Resolve()); source.Recipe != want {
 				t.Errorf("recipe = %q, want %q", source.Recipe, want)
 			}
 			if source.ContentHash == "" {
@@ -60,29 +59,33 @@ func TestABookIsSplitIntoChunksRecordedWithTheRecipeThatSplitThem(t *testing.T) 
 			}
 
 			// A chunk keeps a place in the extracted text and not the text
-			book, err := indexfake.ReadBook(raw)
+			book, err := libraryfake.ReadBook(raw)
 			if err != nil {
 				t.Fatal(err)
 			}
-			large, small, located := 0, 0, 0
-			for _, c := range index.Chunks {
-				if c.Start < 0 || c.Start+c.Length > len(book.Text) {
-					t.Fatalf("chunk %d runs outside the book's text", c.ID)
+			located := 0
+			small := indexfile.ListSmallChunks(ctx, t, index.db, libraryfake.GetFirst())
+			large := map[int64]chunk.Record{}
+			for _, c := range small {
+				if got := domain.HashContent([]byte(getPlace(t, book.Text, c.Start, c.Length))); got != c.ChunkHash {
+					t.Errorf("chunk %s has the hash %s and its place the hash %s", c.ChunkID, c.ChunkHash, got)
 				}
-				if got := book.Text[c.Start : c.Start+c.Length]; got != c.Text {
-					t.Errorf("chunk %d says %q and its place holds %q", c.ID, c.Text, got)
-				}
-				if c.Parent == 0 {
-					large++
-				} else {
-					small++
-				}
-				if strings.Contains(c.Location, "Part 2") {
+				if strings.Contains(c.PlaceLabel, "Part 2") {
 					located++
 				}
+				parent := index.getLargeChunk(t, libraryfake.GetFirst(), c.ChunkID)
+				large[parent.Chunk] = parent
 			}
-			if large == 0 || small == 0 {
-				t.Errorf("%d large chunks and %d small ones, want both sizes", large, small)
+			for _, c := range index.written.extractions[0].Chunks {
+				if got := getPlace(t, book.Text, c.Start, c.Length); got != c.Text {
+					t.Errorf("a large chunk says %q and its place holds %q", c.Text, got)
+				}
+			}
+			if len(large) == 0 || len(small) == 0 {
+				t.Errorf("%d large chunks and %d small ones, want both sizes", len(large), len(small))
+			}
+			if res.Chunks != len(large)+len(small) {
+				t.Errorf("the run counted %d chunks and the index holds %d", res.Chunks, len(large)+len(small))
 			}
 			if located == 0 {
 				t.Error("no chunk is where the book says it is: nothing carries the name of a part")
@@ -91,19 +94,27 @@ func TestABookIsSplitIntoChunksRecordedWithTheRecipeThatSplitThem(t *testing.T) 
 	}
 }
 
+func getPlace(t *testing.T, text string, start, length int) string {
+	t.Helper()
+	if start < 0 || start+length > len(text) {
+		t.Fatalf("a chunk of %d bytes at %d lies outside the %d bytes of the text", length, start, len(text))
+	}
+	return text[start : start+length]
+}
+
 func TestABookThatWillNotParseDoesNotStopTheOthers(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
 
 	// The unreadable one sorts between the two books, so a run that stops at it
 	// leaves the second uncut.
-	shelf.Put("library/a.epub", domain.KindFile, indexfake.CreateBook(t, "A", indexfake.GetWords(indexfake.GetSanskrit(), 200)), 1)
+	shelf.Put("library/a.epub", domain.KindFile, libraryfake.CreateBook(t, "A", libraryfake.GetWords(libraryfake.GetSanskrit(), 200)), 1)
 	shelf.Put("library/broken.epub", domain.KindFile, []byte("this is not an archive at all"), 1)
-	shelf.Put("library/z.epub", domain.KindFile, indexfake.CreateBook(t, "Z", indexfake.GetWords(indexfake.GetSanskrit(), 200)), 1)
+	shelf.Put("library/z.epub", domain.KindFile, libraryfake.CreateBook(t, "Z", libraryfake.GetWords(libraryfake.GetSanskrit(), 200)), 1)
 	shelf.Put("notes/one.md", domain.KindNote, []byte("# One\n\nA note.\n"), 1)
 
-	res, err := newIndex(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index).Execute(ctx, indexfake.GetFirst())
+	res, err := newIndex(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index).Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatalf("one book that will not parse ended the run: %v", err)
 	}
@@ -114,24 +125,24 @@ func TestABookThatWillNotParseDoesNotStopTheOthers(t *testing.T) {
 		t.Errorf("the run reports %+v, want two books extracted and one unreadable", res)
 	}
 	for _, path := range []string{"library/a.epub", "library/z.epub"} {
-		if !index.IsCut(indexfake.GetFirst().ID, path) {
+		if !index.isCut(t, libraryfake.GetFirst(), path) {
 			t.Errorf("%s was not cut", path)
 		}
 	}
-	if index.IsCut(indexfake.GetFirst().ID, "library/broken.epub") {
+	if index.isCut(t, libraryfake.GetFirst(), "library/broken.epub") {
 		t.Error("something that is not a book was cut into chunks")
 	}
 	if got := shelf.Reads["library/broken.epub"]; got != 1 {
 		t.Errorf("the unreadable book was read %d times, want one attempt in a run", got)
 	}
-	broken, recognized := index.Sources[indexfake.GetFirst().ID]["library/broken.epub"]
+	broken, recognized := index.getSource(t, libraryfake.GetFirst(), "library/broken.epub")
 	if !recognized {
 		t.Error("the file the vault holds is not a source the index knows about")
 	}
 	if broken.Recipe != "" {
 		t.Errorf("a file nothing could read claims to have been cut by %q", broken.Recipe)
 	}
-	if index.IsCut(indexfake.GetFirst().ID, "notes/one.md") {
+	if index.isCut(t, libraryfake.GetFirst(), "notes/one.md") {
 		t.Error("a note was cut by the pass over books")
 	}
 }
@@ -139,16 +150,16 @@ func TestABookThatWillNotParseDoesNotStopTheOthers(t *testing.T) {
 func TestWhatHasNotChangedIsNotOpenedAgain(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 300)), 1)
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
+	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 300)), 1)
 
-	extract := newIndex(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
-	if _, err := extract.Execute(ctx, indexfake.GetFirst()); err != nil {
+	extract := newIndex(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
+	if _, err := extract.Execute(ctx, libraryfake.GetFirst()); err != nil {
 		t.Fatal(err)
 	}
 	reads := shelf.Reads[bookPath]
 
-	res, err := extract.Execute(ctx, indexfake.GetFirst())
+	res, err := extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,20 +169,20 @@ func TestWhatHasNotChangedIsNotOpenedAgain(t *testing.T) {
 	if shelf.Reads[bookPath] != reads {
 		t.Errorf("the file was read %d times over two runs, want %d", shelf.Reads[bookPath], reads)
 	}
-	if index.Extractions[bookPath] != 1 {
-		t.Errorf("the source was written %d times, want the one write", index.Extractions[bookPath])
+	if index.countExtractions(bookPath) != 1 {
+		t.Errorf("the source was written %d times, want the one write", index.countExtractions(bookPath))
 	}
 
-	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 400)), 2)
-	res, err = extract.Execute(ctx, indexfake.GetFirst())
+	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 400)), 2)
+	res, err = extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Recorded != 1 || res.Extracted != 1 {
 		t.Errorf("the run after the file changed reports %+v, want it read again", res)
 	}
-	if index.Extractions[bookPath] != 2 {
-		t.Errorf("the source was written %d times, want a second write", index.Extractions[bookPath])
+	if index.countExtractions(bookPath) != 2 {
+		t.Errorf("the source was written %d times, want a second write", index.countExtractions(bookPath))
 	}
 }
 
@@ -202,16 +213,15 @@ func TestIndex_RecipeFollowsSizesAndDrivesStaleness(t *testing.T) {
 		t.Fatal("one word of difference in a chunk size is not in the recipe")
 	}
 
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 300)), 1)
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
+	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 300)), 1)
 
-	extract := newIndex(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
-	extract.sizes = one
-	if _, err := extract.Execute(ctx, indexfake.GetFirst()); err != nil {
+	extract := newIndexWithSizes(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index, one)
+	if _, err := extract.Execute(ctx, libraryfake.GetFirst()); err != nil {
 		t.Fatal(err)
 	}
 
-	stale, err := index.GetSourcesWithOtherRecipe(ctx, indexfake.GetFirst().ID, domain.KindFile, []string{chunking.GetTextVersionRecipe(other.Resolve())}, 10)
+	stale, err := index.db.Chunks().Sources().GetSourcesWithOtherRecipe(ctx, libraryfake.GetFirst().ID, domain.KindFile, []string{chunking.GetTextVersionRecipe(other.Resolve())}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,42 +229,43 @@ func TestIndex_RecipeFollowsSizesAndDrivesStaleness(t *testing.T) {
 		t.Errorf("%v were cut by another recipe, want the one book", stale)
 	}
 
-	extract.sizes = other
-	res, err := extract.Execute(ctx, indexfake.GetFirst())
+	extract = newIndexWithSizes(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index, other)
+	res, err := extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Extracted != 1 || res.Recorded != 0 {
 		t.Errorf("the run at other sizes reports %+v, want the book cut again and nothing recorded", res)
 	}
-	if index.Extractions[bookPath] != 2 {
-		t.Errorf("the source was written %d times, want the cut at each of the two sizes", index.Extractions[bookPath])
+	if index.countExtractions(bookPath) != 2 {
+		t.Errorf("the source was written %d times, want the cut at each of the two sizes", index.countExtractions(bookPath))
 	}
-	if want := chunking.GetTextVersionRecipe(extract.sizes.Resolve()); index.Sources[indexfake.GetFirst().ID][bookPath].Recipe != want {
-		t.Errorf("recipe = %q, want %q", index.Sources[indexfake.GetFirst().ID][bookPath].Recipe, want)
+	recut, _ := index.getSource(t, libraryfake.GetFirst(), bookPath)
+	if want := chunking.GetTextVersionRecipe(other.Resolve()); recut.Recipe != want {
+		t.Errorf("recipe = %q, want %q", recut.Recipe, want)
 	}
 
-	if _, err := extract.Execute(ctx, indexfake.GetFirst()); err != nil {
+	if _, err := extract.Execute(ctx, libraryfake.GetFirst()); err != nil {
 		t.Fatal(err)
 	}
-	if index.Extractions[bookPath] != 2 {
-		t.Errorf("a run at the sizes already used wrote the source again, %d writes in all", index.Extractions[bookPath])
+	if index.countExtractions(bookPath) != 2 {
+		t.Errorf("a run at the sizes already used wrote the source again, %d writes in all", index.countExtractions(bookPath))
 	}
 }
 
 func TestExtractionStaysInsideItsVault(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index := indexfake.NewStore()
+	index := openBookIndex(t)
 
-	shelves := indexfake.Vaults{indexfake.GetFirst().ID: indexfake.NewLibrary(), indexfake.GetSecond().ID: indexfake.NewLibrary()}
-	shelves[indexfake.GetFirst().ID].Put("library/sanskrit.epub", domain.KindFile,
-		indexfake.CreateBook(t, "Sanskrit", indexfake.GetWords(indexfake.GetSanskrit(), 300), indexfake.GetWords(indexfake.GetSanskrit(), 300)), 1)
-	shelves[indexfake.GetSecond().ID].Put("library/latin.epub", domain.KindFile,
-		indexfake.CreateBook(t, "Latin", indexfake.GetWords(indexfake.GetLatin(), 300), indexfake.GetWords(indexfake.GetLatin(), 300)), 1)
+	shelves := libraryfake.Vaults{libraryfake.GetFirst().ID: libraryfake.NewLibrary(), libraryfake.GetSecond().ID: libraryfake.NewLibrary()}
+	shelves[libraryfake.GetFirst().ID].Put("library/sanskrit.epub", domain.KindFile,
+		libraryfake.CreateBook(t, "Sanskrit", libraryfake.GetWords(libraryfake.GetSanskrit(), 300), libraryfake.GetWords(libraryfake.GetSanskrit(), 300)), 1)
+	shelves[libraryfake.GetSecond().ID].Put("library/latin.epub", domain.KindFile,
+		libraryfake.CreateBook(t, "Latin", libraryfake.GetWords(libraryfake.GetLatin(), 300), libraryfake.GetWords(libraryfake.GetLatin(), 300)), 1)
 
 	extract := newIndex(shelves, index)
-	for _, v := range []domain.Vault{indexfake.GetFirst(), indexfake.GetSecond()} {
+	for _, v := range []domain.Vault{libraryfake.GetFirst(), libraryfake.GetSecond()} {
 		if _, err := extract.Execute(ctx, v); err != nil {
 			t.Fatal(err)
 		}
@@ -266,27 +277,27 @@ func TestExtractionStaysInsideItsVault(t *testing.T) {
 		holds  string
 		absent string
 	}{
-		{indexfake.GetFirst(), "library/sanskrit.epub", indexfake.GetSanskrit()[0], indexfake.GetLatin()[0]},
-		{indexfake.GetSecond(), "library/latin.epub", indexfake.GetLatin()[0], indexfake.GetSanskrit()[0]},
+		{libraryfake.GetFirst(), "library/sanskrit.epub", libraryfake.GetSanskrit()[0], libraryfake.GetLatin()[0]},
+		{libraryfake.GetSecond(), "library/latin.epub", libraryfake.GetLatin()[0], libraryfake.GetSanskrit()[0]},
 	}
 	for _, c := range cases {
 		t.Run(c.vault.Name, func(t *testing.T) {
-			chunks := index.GetSmallChunks(c.vault.ID)
+			chunks := indexfile.ListSmallChunks(ctx, t, index.db, c.vault)
 			if len(chunks) == 0 {
 				t.Fatalf("%s holds no chunk that carries a vector", c.vault.Name)
 			}
-			for _, chunk := range chunks {
-				if chunk.Path != c.path {
-					t.Fatalf("%s holds a chunk of %s", c.vault.Name, chunk.Path)
-				}
-				if !strings.Contains(chunk.Text, c.holds) {
-					t.Fatalf("a chunk of %s is not written in its words: %q", c.vault.Name, chunk.Text)
-				}
-				if strings.Contains(chunk.Text, c.absent) {
-					t.Fatalf("a chunk of %s holds the other vault's words: %q", c.vault.Name, chunk.Text)
+			for _, one := range chunks {
+				if one.Path != c.path {
+					t.Fatalf("%s holds a chunk of %s", c.vault.Name, one.Path)
 				}
 			}
-			recognized, err := index.GetFileStats(ctx, c.vault.ID, domain.KindFile)
+			if found := index.findWord(ctx, t, c.vault, c.holds); len(found) == 0 {
+				t.Errorf("no chunk of %s holds %q, a word of its book", c.vault.Name, c.holds)
+			}
+			if found := index.findWord(ctx, t, c.vault, c.absent); len(found) != 0 {
+				t.Errorf("%d chunks of %s hold %q, a word of the other vault", len(found), c.vault.Name, c.absent)
+			}
+			recognized, err := index.db.Chunks().Sources().GetFileStats(ctx, c.vault.ID, domain.KindFile)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -303,40 +314,40 @@ func TestExtractionStaysInsideItsVault(t *testing.T) {
 func TestABookTheVaultNoLongerContainsIsTakenOut(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
 
-	shelf.Put("library/kept.epub", domain.KindFile, indexfake.CreateBook(t, "Kept", indexfake.GetWords(indexfake.GetSanskrit(), 200)), 1)
-	shelf.Put("library/gone.epub", domain.KindFile, indexfake.CreateBook(t, "Gone", indexfake.GetWords(indexfake.GetLatin(), 200)), 1)
+	shelf.Put("library/kept.epub", domain.KindFile, libraryfake.CreateBook(t, "Kept", libraryfake.GetWords(libraryfake.GetSanskrit(), 200)), 1)
+	shelf.Put("library/gone.epub", domain.KindFile, libraryfake.CreateBook(t, "Gone", libraryfake.GetWords(libraryfake.GetLatin(), 200)), 1)
 
-	extract := newIndex(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
-	if _, err := extract.Execute(ctx, indexfake.GetFirst()); err != nil {
+	extract := newIndex(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
+	if _, err := extract.Execute(ctx, libraryfake.GetFirst()); err != nil {
 		t.Fatal(err)
 	}
-	if !index.IsCut(indexfake.GetFirst().ID, "library/gone.epub") {
+	if !index.isCut(t, libraryfake.GetFirst(), "library/gone.epub") {
 		t.Fatal("the book was not cut, so its removal proves nothing")
 	}
 
 	delete(shelf.Files, "library/gone.epub")
 
-	res, err := extract.Execute(ctx, indexfake.GetFirst())
+	res, err := extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Removed != 1 {
 		t.Errorf("removed = %d, want the one book the vault no longer holds", res.Removed)
 	}
-	if _, recognized := index.Sources[indexfake.GetFirst().ID]["library/gone.epub"]; recognized {
+	if _, recognized := index.getSource(t, libraryfake.GetFirst(), "library/gone.epub"); recognized {
 		t.Error("a book the vault does not hold is still a source the index knows about")
 	}
-	if index.IsCut(indexfake.GetFirst().ID, "library/gone.epub") {
+	if index.isCut(t, libraryfake.GetFirst(), "library/gone.epub") {
 		t.Error("the chunks of a book that is gone are still in the index")
 	}
 
 	// The one that stayed is untouched: removal names paths.
-	if _, recognizedVal := index.Sources[indexfake.GetFirst().ID]["library/kept.epub"]; !recognizedVal {
+	if _, recognizedVal := index.getSource(t, libraryfake.GetFirst(), "library/kept.epub"); !recognizedVal {
 		t.Error("the book that is still there was taken out as well")
 	}
-	if !index.IsCut(indexfake.GetFirst().ID, "library/kept.epub") {
+	if !index.isCut(t, libraryfake.GetFirst(), "library/kept.epub") {
 		t.Error("the chunks of the book that is still there were taken out as well")
 	}
 }
@@ -348,9 +359,9 @@ func TestABookTheVaultNoLongerContainsIsTakenOut(t *testing.T) {
 func TestRebuildingTheIndexReadsEveryFile(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
 
-	was := indexfake.GetWords(indexfake.GetLatin(), 200)
+	was := libraryfake.GetWords(libraryfake.GetLatin(), 200)
 	// Other words, letter for letter, so the size is the same one.
 	now := strings.Map(func(r rune) rune {
 		if r == 'a' {
@@ -358,7 +369,7 @@ func TestRebuildingTheIndexReadsEveryFile(t *testing.T) {
 		}
 		return r
 	}, was)
-	before, after := indexfake.CreateBook(t, "A", was), indexfake.CreateBook(t, "A", now)
+	before, after := libraryfake.CreateBook(t, "A", was), libraryfake.CreateBook(t, "A", now)
 	if len(before) != len(after) || string(before) == string(after) {
 		t.Fatalf("the two books are %d and %d bytes, and this asks about equal ones",
 			len(before), len(after))
@@ -366,8 +377,8 @@ func TestRebuildingTheIndexReadsEveryFile(t *testing.T) {
 
 	shelf.Put("library/A.epub", domain.KindFile, before, 1)
 
-	extract := newIndex(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
-	if res, err := extract.Execute(ctx, indexfake.GetFirst()); err != nil {
+	extract := newIndex(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
+	if res, err := extract.Execute(ctx, libraryfake.GetFirst()); err != nil {
 		t.Fatal(err)
 	} else if res.Extracted != 1 {
 		t.Fatalf("read %d books", res.Extracted)
@@ -375,14 +386,15 @@ func TestRebuildingTheIndexReadsEveryFile(t *testing.T) {
 
 	shelf.Put("library/A.epub", domain.KindFile, after, 1)
 
-	if res, err := extract.Execute(ctx, indexfake.GetFirst()); err != nil {
+	if res, err := extract.Execute(ctx, libraryfake.GetFirst()); err != nil {
 		t.Fatal(err)
 	} else if res.Unchanged != 1 || res.Extracted != 0 {
 		t.Errorf("the fingerprint is the path, the size and the time: %+v", res)
 	}
 
-	extract.shouldRebuildIndex = true
-	if res, err := extract.Execute(ctx, indexfake.GetFirst()); err != nil {
+	deps := newIndexDeps(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
+	deps.ShouldRebuildIndex = true
+	if res, err := indexing.NewIndex(deps).Execute(ctx, libraryfake.GetFirst()); err != nil {
 		t.Fatal(err)
 	} else if res.Extracted != 1 {
 		t.Errorf("rebuilding read %d books: %+v", res.Extracted, res)
@@ -393,8 +405,8 @@ const talkPath = "talks/a lecture.mp3"
 
 func timedParts() []domain.TextSegment {
 	return []domain.TextSegment{
-		{Text: indexfake.GetWords(indexfake.GetSanskrit(), 200) + "\n", Selector: `{"t":[1.5,4]}`},
-		{Text: indexfake.GetWords(indexfake.GetLatin(), 200) + "\n", Selector: `{"t":[5025,5030]}`},
+		{Text: libraryfake.GetWords(libraryfake.GetSanskrit(), 200) + "\n", Selector: `{"t":[1.5,4]}`},
+		{Text: libraryfake.GetWords(libraryfake.GetLatin(), 200) + "\n", Selector: `{"t":[5025,5030]}`},
 	}
 }
 
@@ -403,11 +415,11 @@ func timedParts() []domain.TextSegment {
 func TestARecordingWithNoVersionIsASourceWithNoChunks(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
 	shelf.Put(talkPath, domain.KindFile, []byte("ID3 and then the samples"), 1)
 
-	extract, _ := newIndexWithTexts(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
-	res, err := extract.Execute(ctx, indexfake.GetFirst())
+	extract, _ := newIndexWithTexts(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
+	res, err := extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -417,7 +429,7 @@ func TestARecordingWithNoVersionIsASourceWithNoChunks(t *testing.T) {
 	if res.Chunks != 0 || res.Extracted != 0 {
 		t.Errorf("the run cut %d chunks out of a recording with no text", res.Chunks)
 	}
-	if _, target := index.Sources[indexfake.GetFirst().ID][talkPath]; !target {
+	if _, target := index.getSource(t, libraryfake.GetFirst(), talkPath); !target {
 		t.Error("the vault holds a recording the index does not")
 	}
 }
@@ -425,32 +437,32 @@ func TestARecordingWithNoVersionIsASourceWithNoChunks(t *testing.T) {
 func TestIndexRecordsAFileWithNoTextSourceWithoutChunks(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
 	shelf.Put("pictures/cover.sample", domain.KindFile, []byte("pixels"), 1)
 
-	run, texts := newIndexWithTexts(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
+	run, texts := newIndexWithTexts(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
 	texts.leaveOut("pictures/cover.sample")
-	res, err := run.Execute(ctx, indexfake.GetFirst())
+	res, err := run.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Seen != 1 || res.Recorded != 1 || res.Extracted != 0 || res.Unreadable != 0 {
 		t.Errorf("the run reports %+v, want the file recorded and nothing cut", res)
 	}
-	src, isIndexed := index.Sources[indexfake.GetFirst().ID]["pictures/cover.sample"]
+	src, isIndexed := index.getSource(t, libraryfake.GetFirst(), "pictures/cover.sample")
 	if !isIndexed {
 		t.Fatal("the index holds no source for a file that has no text")
 	}
 	if src.ContentHash != "" || src.Producer != "" {
 		t.Errorf("the source of a file with no text is %+v, want no content hash and no producer", src)
 	}
-	if index.IsCut(indexfake.GetFirst().ID, "pictures/cover.sample") {
+	if index.isCut(t, libraryfake.GetFirst(), "pictures/cover.sample") {
 		t.Error("a file with no text has chunks")
 	}
-	if _, err := run.Execute(ctx, indexfake.GetFirst()); err != nil {
+	if _, err := run.Execute(ctx, libraryfake.GetFirst()); err != nil {
 		t.Fatal(err)
 	}
-	if n := index.Extractions["pictures/cover.sample"]; n != 1 {
+	if n := index.countExtractions("pictures/cover.sample"); n != 1 {
 		t.Errorf("a file with no text was written %d times over two runs, want once", n)
 	}
 }
@@ -458,24 +470,24 @@ func TestIndexRecordsAFileWithNoTextSourceWithoutChunks(t *testing.T) {
 func TestFileTextAddedLaterIsChunked(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
 	shelf.Put(talkPath, domain.KindFile, []byte("ID3 and then the samples"), 1)
 
-	run, texts := newIndexWithTexts(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
+	run, texts := newIndexWithTexts(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
 	texts.leaveOut(talkPath)
-	if _, err := run.Execute(ctx, indexfake.GetFirst()); err != nil {
+	if _, err := run.Execute(ctx, libraryfake.GetFirst()); err != nil {
 		t.Fatal(err)
 	}
 	texts.takeIn(talkPath)
-	texts.put(indexfake.GetFirst(), talkPath, "test.transcriber", "transcript", timedParts())
-	res, err := run.IndexOne(ctx, indexfake.GetFirst(), talkPath)
+	texts.put(libraryfake.GetFirst(), talkPath, "test.transcriber", "transcript", timedParts())
+	res, err := run.IndexOne(ctx, libraryfake.GetFirst(), talkPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Extracted != 1 || res.Chunks == 0 {
 		t.Errorf("the text supplied later was not cut: %+v", res)
 	}
-	if !index.IsCut(indexfake.GetFirst().ID, talkPath) {
+	if !index.isCut(t, libraryfake.GetFirst(), talkPath) {
 		t.Error("the file has no chunks after its text was supplied")
 	}
 }
@@ -484,23 +496,23 @@ func TestFileTextAddedLaterIsChunked(t *testing.T) {
 func TestARecordingIsSplitFromItsLiveVersion(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
 	shelf.Put(talkPath, domain.KindFile, []byte("ID3 and then the samples"), 1)
 
-	extract, texts := newIndexWithTexts(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
-	transcript := texts.put(indexfake.GetFirst(), talkPath, "test.transcriber", "transcript", timedParts())
-	res, err := extract.Execute(ctx, indexfake.GetFirst())
+	extract, texts := newIndexWithTexts(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
+	transcript := texts.put(libraryfake.GetFirst(), talkPath, "test.transcriber", "transcript", timedParts())
+	res, err := extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Extracted != 1 || res.Chunks == 0 {
 		t.Fatalf("the run reports %+v, want the recording cut into chunks", res)
 	}
-	src := index.Sources[indexfake.GetFirst().ID][talkPath]
+	src, _ := index.getSource(t, libraryfake.GetFirst(), talkPath)
 	if src.Producer != string(transcript.GetID()) {
 		t.Errorf("the source names %q as the version it was cut from, want %q", src.Producer, transcript.GetID())
 	}
-	if want := chunking.GetTextVersionRecipe(extract.sizes.Resolve()); src.Recipe != want {
+	if want := chunking.GetTextVersionRecipe(chunking.Sizes{}.Resolve()); src.Recipe != want {
 		t.Errorf("recipe = %q, want %q", src.Recipe, want)
 	}
 }
@@ -510,31 +522,31 @@ func TestARecordingIsSplitFromItsLiveVersion(t *testing.T) {
 func TestSourceExtractedFromOutdatedVersionIsExtractedAgain(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
 	shelf.Put(talkPath, domain.KindFile, []byte("ID3 and then the samples"), 1)
 
-	extract, texts := newIndexWithTexts(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
-	texts.put(indexfake.GetFirst(), talkPath, "test.transcriber", "transcript", timedParts())
-	if _, err := extract.Execute(ctx, indexfake.GetFirst()); err != nil {
+	extract, texts := newIndexWithTexts(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
+	texts.put(libraryfake.GetFirst(), talkPath, "test.transcriber", "transcript", timedParts())
+	if _, err := extract.Execute(ctx, libraryfake.GetFirst()); err != nil {
 		t.Fatal(err)
 	}
-	if !index.IsCut(indexfake.GetFirst().ID, talkPath) {
+	if !index.isCut(t, libraryfake.GetFirst(), talkPath) {
 		t.Fatal("the recording was not cut, so dropping its version proves nothing")
 	}
 
 	texts.drop(talkPath)
-	res, err := extract.Execute(ctx, indexfake.GetFirst())
+	res, err := extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Outdated != 1 || res.Unreadable != 1 {
 		t.Errorf("the run reports %+v, want the source outdated and left without text", res)
 	}
-	if index.IsCut(indexfake.GetFirst().ID, talkPath) {
+	if index.isCut(t, libraryfake.GetFirst(), talkPath) {
 		t.Error("the chunks of a version that is not live are still in the index")
 	}
-	if got := index.Sources[indexfake.GetFirst().ID][talkPath].Producer; got != "" {
-		t.Errorf("the source still names %q as its version", got)
+	if got, _ := index.getSource(t, libraryfake.GetFirst(), talkPath); got.Producer != "" {
+		t.Errorf("the source still names %q as its version", got.Producer)
 	}
 }
 
@@ -542,21 +554,21 @@ func TestSourceExtractedFromOutdatedVersionIsExtractedAgain(t *testing.T) {
 func TestExtractOneUsesTheLiveVersion(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
 	shelf.Put(talkPath, domain.KindFile, []byte("ID3 and then the samples"), 1)
 
-	extract, texts := newIndexWithTexts(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
-	if _, err := extract.Execute(ctx, indexfake.GetFirst()); err != nil {
+	extract, texts := newIndexWithTexts(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
+	if _, err := extract.Execute(ctx, libraryfake.GetFirst()); err != nil {
 		t.Fatal(err)
 	}
-	transcript := texts.put(indexfake.GetFirst(), talkPath, "test.transcriber", "transcript", timedParts())
-	if _, err := extract.IndexOne(ctx, indexfake.GetFirst(), talkPath); err != nil {
+	transcript := texts.put(libraryfake.GetFirst(), talkPath, "test.transcriber", "transcript", timedParts())
+	if _, err := extract.IndexOne(ctx, libraryfake.GetFirst(), talkPath); err != nil {
 		t.Fatal(err)
 	}
-	if got := index.Sources[indexfake.GetFirst().ID][talkPath].Producer; got != string(transcript.GetID()) {
-		t.Fatalf("the source names %q, want %q", got, transcript.GetID())
+	if got, _ := index.getSource(t, libraryfake.GetFirst(), talkPath); got.Producer != string(transcript.GetID()) {
+		t.Fatalf("the source names %q, want %q", got.Producer, transcript.GetID())
 	}
-	if !index.IsCut(indexfake.GetFirst().ID, talkPath) {
+	if !index.isCut(t, libraryfake.GetFirst(), talkPath) {
 		t.Fatal("the new version was not cut")
 	}
 }
@@ -566,14 +578,14 @@ func TestExtractOneUsesTheLiveVersion(t *testing.T) {
 func TestATextThatCannotBeReadIsReportedAndTheRunGoesOn(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	shelf.Put(bookPath, domain.KindFile, indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 200)), 1)
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
+	shelf.Put(bookPath, domain.KindFile, libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 200)), 1)
 
-	extract, texts := newIndexWithTexts(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
+	extract, texts := newIndexWithTexts(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
 	texts.failure = errors.New("the plugin is not running")
 	var errs []error
-	extract.errorHandler = func(err error) { errs = append(errs, err) }
-	res, err := extract.Execute(ctx, indexfake.GetFirst())
+	extract = indexing.NewHandlingIndex(extract, func(err error) { errs = append(errs, err) }, nil)
+	res, err := extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatalf("a provider that failed ended the run: %v", err)
 	}
@@ -598,29 +610,29 @@ const linkPath = "links/tidal mill.md"
 func TestANoteWhoseVersionIsDeletedIsReadAsANoteAgain(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
 	shelf.Put(linkPath, domain.KindNote, []byte("---\nurl: http://tidal-mills.test\n---\n"), 1)
 	shelf.Put("notes/plain.md", domain.KindNote, []byte("# Plain\n\nA note.\n"), 1)
 
-	extract, texts := newIndexWithTexts(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
+	extract, texts := newIndexWithTexts(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
 	var reread []string
-	extract.readNote = func(_ context.Context, _ domain.Vault, path string) error {
+	extract = indexing.NewHandlingIndex(extract, nil, func(_ context.Context, _ domain.Vault, path string) error {
 		reread = append(reread, path)
 		return nil
-	}
-	texts.put(indexfake.GetFirst(), linkPath, "test.importer", "article", timedParts())
-	if _, err := extract.IndexOne(ctx, indexfake.GetFirst(), linkPath); err != nil {
+	})
+	texts.put(libraryfake.GetFirst(), linkPath, "test.importer", "article", timedParts())
+	if _, err := extract.IndexOne(ctx, libraryfake.GetFirst(), linkPath); err != nil {
 		t.Fatal(err)
 	}
-	if !index.IsCut(indexfake.GetFirst().ID, linkPath) {
+	if !index.isCut(t, libraryfake.GetFirst(), linkPath) {
 		t.Fatal("the link note was not cut from its version, so deleting it proves nothing")
 	}
 
 	texts.drop(linkPath)
-	if _, err := extract.IndexOne(ctx, indexfake.GetFirst(), linkPath); err != nil {
+	if _, err := extract.IndexOne(ctx, libraryfake.GetFirst(), linkPath); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := extract.IndexOne(ctx, indexfake.GetFirst(), "notes/plain.md"); err != nil {
+	if _, err := extract.IndexOne(ctx, libraryfake.GetFirst(), "notes/plain.md"); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(reread, []string{linkPath}) {
@@ -631,30 +643,30 @@ func TestANoteWhoseVersionIsDeletedIsReadAsANoteAgain(t *testing.T) {
 func TestExecuteIndexesNoteTextVersion(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
 	shelf.Put(linkPath, domain.KindNote, []byte("---\nurl: http://tidal-mills.test\n---\n"), 1)
 	shelf.Put("notes/plain.md", domain.KindNote, []byte("# Plain\n\nA note.\n"), 1)
 
-	extract, texts := newIndexWithTexts(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
+	extract, texts := newIndexWithTexts(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
 	var reread []string
-	extract.readNote = func(_ context.Context, _ domain.Vault, path string) error {
+	extract = indexing.NewHandlingIndex(extract, nil, func(_ context.Context, _ domain.Vault, path string) error {
 		reread = append(reread, path)
 		return nil
-	}
-	article := texts.put(indexfake.GetFirst(), linkPath, "test.importer", "article", timedParts())
+	})
+	article := texts.put(libraryfake.GetFirst(), linkPath, "test.importer", "article", timedParts())
 
-	res, err := extract.Execute(ctx, indexfake.GetFirst())
+	res, err := extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Seen != 1 || res.Recorded != 1 || res.Extracted != 1 {
 		t.Fatalf("first run reports %+v, want only the link note seen, recorded and extracted", res)
 	}
-	if got := index.Sources[indexfake.GetFirst().ID][linkPath].Producer; got != string(article.GetID()) {
-		t.Errorf("producer = %q, want %q", got, article.GetID())
+	if got, _ := index.getSource(t, libraryfake.GetFirst(), linkPath); got.Producer != string(article.GetID()) {
+		t.Errorf("producer = %q, want %q", got.Producer, article.GetID())
 	}
 
-	res, err = extract.Execute(ctx, indexfake.GetFirst())
+	res, err = extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -663,7 +675,7 @@ func TestExecuteIndexesNoteTextVersion(t *testing.T) {
 	}
 
 	texts.drop(linkPath)
-	res, err = extract.Execute(ctx, indexfake.GetFirst())
+	res, err = extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -675,28 +687,28 @@ func TestExecuteIndexesNoteTextVersion(t *testing.T) {
 func TestAnAbsentBookIsNotOpenedAndIsIndexedOnceItsBytesArrive(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	raw := indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 300))
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
+	raw := libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 300))
 	shelf.PutAbsent(bookPath, domain.KindFile, int64(len(raw)), 1)
-	extract := newIndex(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
+	extract := newIndex(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
 
-	res, err := extract.Execute(ctx, indexfake.GetFirst())
+	res, err := extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if shelf.Reads[bookPath] != 0 || res.Extracted != 0 || res.Unreadable != 0 || res.Removed != 0 {
 		t.Errorf("the run over an absent book reports %+v with %d reads, want the book left alone", res, shelf.Reads[bookPath])
 	}
-	if _, isSource := index.Sources[indexfake.GetFirst().ID][bookPath]; isSource || index.Extractions[bookPath] != 0 {
+	if _, isSource := index.getSource(t, libraryfake.GetFirst(), bookPath); isSource || index.countExtractions(bookPath) != 0 {
 		t.Error("an absent book was recorded as a source")
 	}
 
 	shelf.Fill(bookPath, raw)
-	res, err = extract.Execute(ctx, indexfake.GetFirst())
+	res, err = extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Extracted != 1 || !index.IsCut(indexfake.GetFirst().ID, bookPath) {
+	if res.Extracted != 1 || !index.isCut(t, libraryfake.GetFirst(), bookPath) {
 		t.Errorf("the run after the fill reports %+v, want the book extracted", res)
 	}
 }
@@ -704,21 +716,21 @@ func TestAnAbsentBookIsNotOpenedAndIsIndexedOnceItsBytesArrive(t *testing.T) {
 func TestABookThatBecomesAbsentKeepsItsChunksAndIsNotReadAgain(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	index, shelf := indexfake.NewStore(), indexfake.NewLibrary()
-	raw := indexfake.CreateBook(t, "A Book", indexfake.GetWords(indexfake.GetSanskrit(), 300))
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
+	raw := libraryfake.CreateBook(t, "A Book", libraryfake.GetWords(libraryfake.GetSanskrit(), 300))
 	shelf.Put(bookPath, domain.KindFile, raw, 1)
-	extract := newIndex(indexfake.Vaults{indexfake.GetFirst().ID: shelf}, index)
-	if _, err := extract.Execute(ctx, indexfake.GetFirst()); err != nil {
+	extract := newIndex(libraryfake.Vaults{libraryfake.GetFirst().ID: shelf}, index)
+	if _, err := extract.Execute(ctx, libraryfake.GetFirst()); err != nil {
 		t.Fatal(err)
 	}
 	reads := shelf.Reads[bookPath]
 
 	shelf.PutAbsent(bookPath, domain.KindFile, int64(len(raw)), 1)
-	res, err := extract.Execute(ctx, indexfake.GetFirst())
+	res, err := extract.Execute(ctx, libraryfake.GetFirst())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if shelf.Reads[bookPath] != reads || res.Removed != 0 || !index.IsCut(indexfake.GetFirst().ID, bookPath) {
+	if shelf.Reads[bookPath] != reads || res.Removed != 0 || !index.isCut(t, libraryfake.GetFirst(), bookPath) {
 		t.Errorf("after the eviction the run reports %+v with %d reads, want the chunks kept and no read", res, shelf.Reads[bookPath])
 	}
 }

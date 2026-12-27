@@ -44,7 +44,7 @@ func newWorld(t *testing.T) *world {
 
 func (w *world) newSecond(t *testing.T) *synctest.Computer {
 	t.Helper()
-	return synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words)
+	return synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words, w.first)
 }
 
 func listRemote(t *testing.T, c *synctest.Computer) []vaultlink.RemoteVault {
@@ -186,7 +186,7 @@ func TestConnectVault_StoresTheLinkWithTheVaultKeySealed(t *testing.T) {
 	if bytes.Contains(link.SealedKey, body.Key) {
 		t.Error("link.json holds the vault key as plain bytes")
 	}
-	if key := w.first.GetVaultKey(t, "Test"); !bytes.Equal(key[:], body.Key) {
+	if key := w.first.GetVault(t, "Test").Key; !bytes.Equal(key[:], body.Key) {
 		t.Error("the sealed key of link.json opens to another key than the one of the catalog")
 	}
 }
@@ -205,7 +205,7 @@ func TestConnectVault_ConnectsAFolderOfASecondComputerToAnExistingVault(t *testi
 	if link := second.Link(t, "Copy"); link.RemoteVaultID != w.first.Link(t, "Test").RemoteVaultID {
 		t.Errorf("remote id of the copy = %s, want the one of the first computer", link.RemoteVaultID)
 	}
-	firstKey, secondKey := w.first.GetVaultKey(t, "Test"), second.GetVaultKey(t, "Copy")
+	firstKey, secondKey := w.first.GetVault(t, "Test").Key, second.GetVault(t, "Copy").Key
 	if firstKey != secondKey {
 		t.Error("the second computer opened another vault key than the first one made")
 	}
