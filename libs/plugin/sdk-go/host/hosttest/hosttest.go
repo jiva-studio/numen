@@ -35,7 +35,6 @@ type Vault struct {
 	absent     map[string]host.AbsentFile
 	locked     chan struct{}
 	unknown    bool
-	isMissing  bool
 	state      host.IndexState
 	moves      []chan struct{}
 	folder     *folder

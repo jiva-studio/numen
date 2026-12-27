@@ -30,11 +30,20 @@ describe('VectorRecipeList', () => {
   })
 
   it('holds every button while a recipe is deleted', () => {
-    const wrapper = mountList({ deleting: 'wide' })
+    const wrapper = mountList({
+      deleting: 'wide',
+      recipes: [
+        ...RECIPES,
+        { recipe: 'old', name: 'Old model', width: 768, size: 314_572_800, isCurrent: false },
+      ],
+    })
 
     const button = wrapper.get('button[aria-label="Delete the vectors of Wide model"]')
     expect(button.attributes('disabled')).toBeDefined()
     expect(button.text()).toBe('Deleting…')
+    expect(
+      wrapper.get('button[aria-label="Delete the vectors of Old model"]').attributes('disabled'),
+    ).toBeDefined()
   })
 
   it('draws nothing while the index keeps no vectors', () => {

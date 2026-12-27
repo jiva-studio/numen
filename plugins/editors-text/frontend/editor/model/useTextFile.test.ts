@@ -201,6 +201,19 @@ describe('a text file that is written', () => {
     expect(shown.document.getText()).toBe('Coffee\n')
   })
 
+  it('makes no conflict copy of a change of the vault that the tab shows', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { file, shown } = await open(disk)
+    disk.change(PATH, 'Tea\n')
+    await file.checkDisk()
+
+    typeAtEnd(shown, 'Coffee\n')
+    await file.buffer.flush()
+
+    expect(disk.getText(PATH)).toBe('Tea\nCoffee\n')
+    expect(disk.copies).toStrictEqual([])
+  })
+
   it('shows no failure of a read that cannot say the file is gone', async () => {
     const disk = createDisk({ [PATH]: 'Milk\n' })
     const { file, shown } = await open(disk)

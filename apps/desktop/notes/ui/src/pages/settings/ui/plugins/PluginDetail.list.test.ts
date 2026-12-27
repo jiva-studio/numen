@@ -97,6 +97,7 @@ describe('a list setting on the page of a plugin', () => {
     })
 
     expect(getCard().get('h3').text()).toBe('Ignored folders')
+    expect(getCard().find('header button[aria-label="Add"]').exists()).toBe(true)
     expect(getCard().text()).toContain('Folders whose notes are not searched for tasks')
     expect(getItems()).toStrictEqual(['templates', 'archive/old'])
   })

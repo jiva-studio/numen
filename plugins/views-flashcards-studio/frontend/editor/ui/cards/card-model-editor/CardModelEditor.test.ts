@@ -257,6 +257,7 @@ describe('Card model, the fields', () => {
     const target = mountCardModel({ fields: ['Name', 'Height', 'Height'] })
     expect(getDrawnFields(target)).toEqual(['Name', 'Height'])
     expect(target.findAll('.card-model__field input')).toHaveLength(2)
+    expect(target.findAll('[data-insert]').map((chip) => chip.text())).toEqual(['Name', 'Height'])
   })
 
   it('says what is wrong with a name to the box it is wrong about', async () => {

@@ -153,12 +153,25 @@ describe('the dialog that links a new device', () => {
   })
 
   it('ends with one action, Done, once the device is linked', async () => {
-    await mountDialog(createLinkInfo({ phase: 'linked' }))
+    const dialog = await mountDialog(createLinkInfo({ phase: 'linked' }))
     expect(findButton(/^Done$/)).toBeTruthy()
     expect(findButtons(/^Cancel$|^Link device$/)).toHaveLength(0)
     expect(findButtons(/^Close$/)).toStrictEqual([
       getScreen().get('[role="dialog"] header button').element,
     ])
+    await click(findButton(/^Done$/))
+    expect(dialog.emitted('close')).toHaveLength(1)
+  })
+
+  it('says why the core did not start the link and offers to try again', async () => {
+    const startLink = () =>
+      Promise.resolve({
+        ok: false as const,
+        error: { error: 'linkActive' as const, message: 'x' },
+      })
+    await mountDialog(createLinkInfo(), { startLink })
+    expect(getScreen().get('[role="alert"]').text()).toContain('Another link is in progress.')
+    expect(findButton(/^Try again$/)).toBeTruthy()
   })
 
   it('says why a link failed and offers to try again', async () => {

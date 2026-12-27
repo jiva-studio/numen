@@ -20,7 +20,11 @@ const NODE: PlacedNode = {
   opacity: 1,
 }
 
-function createPress(gestureRole: GestureRole = 'open', middle: Position | null = { x: 5, y: 7 }) {
+function createPress(
+  gestureRole: GestureRole = 'open',
+  middle: Position | null = { x: 5, y: 7 },
+  node: Partial<PlacedNode> = {},
+) {
   const response = {
     activate: vi.fn<NodePressReport['activate']>(),
     show: vi.fn<NodePressReport['show']>(),
@@ -36,7 +40,7 @@ function createPress(gestureRole: GestureRole = 'open', middle: Position | null 
     },
   }
   const props: NodePressProps = {
-    node: NODE,
+    node: { ...NODE, ...node },
     gestureRole,
     behavior: { reaching, showing: byDoubleClick },
   }
@@ -68,6 +72,79 @@ describe('a node that takes a gesture', () => {
   })
 })
 
+describe('the state of a node', () => {
+  const states: {
+    name: string
+    gestureRole: GestureRole
+    node: Partial<PlacedNode>
+    canReach: boolean
+    canStop: boolean
+    isAnnounced: boolean
+  }[] = [
+    {
+      name: 'a related note',
+      gestureRole: 'open',
+      node: {},
+      canReach: true,
+      canStop: true,
+      isAnnounced: true,
+    },
+    {
+      name: 'the focus',
+      gestureRole: 'open',
+      node: { relation: 'focus' },
+      canReach: false,
+      canStop: true,
+      isAnnounced: true,
+    },
+    {
+      name: 'a node on its way in or out',
+      gestureRole: 'open',
+      node: { opacity: 0.4 },
+      canReach: false,
+      canStop: false,
+      isAnnounced: false,
+    },
+    {
+      name: 'a node that is not there yet',
+      gestureRole: 'ghost',
+      node: {},
+      canReach: false,
+      canStop: false,
+      isAnnounced: false,
+    },
+  ]
+
+  it.each(states)(
+    'of $name: chosen $canReach, opened $canStop, announced $isAnnounced',
+    ({ gestureRole, node, canReach, canStop, isAnnounced }) => {
+      const { press, response } = createPress(gestureRole, null, node)
+
+      press.handlers.onClick()
+      press.handlers.onKeyDown(key('Enter'))
+      press.handlers.onDoubleClick(new MouseEvent('dblclick'))
+      press.handlers.onKeyDown(key('Enter', { shiftKey: true }))
+
+      expect(response.activate).toHaveBeenCalledTimes(canReach ? 2 : 0)
+      expect(response.show).toHaveBeenCalledTimes(canStop ? 2 : 0)
+      expect(press.role.canReach.value).toBe(canReach)
+      expect(press.role.canStop.value).toBe(canStop)
+      expect(press.role.isAnnounced.value).toBe(isAnnounced)
+    },
+  )
+})
+
+describe('a double click', () => {
+  it('opens the node here, and in a split with Alt', () => {
+    const { press, response } = createPress()
+
+    press.handlers.onDoubleClick(new MouseEvent('dblclick'))
+    press.handlers.onDoubleClick(new MouseEvent('dblclick', { altKey: true }))
+
+    expect(response.show.mock.calls).toStrictEqual([['current'], ['split']])
+  })
+})
+
 describe('the menu key', () => {
   it('opens the menu at the middle of the node and keeps the browser from acting on it', () => {
     const { press, response } = createPress()
@@ -95,13 +172,17 @@ describe('the menu key', () => {
 })
 
 describe('the keys that choose and show', () => {
-  it('asks for the node on its own on Shift and Enter, and keeps the browser from acting', () => {
-    const { press, response } = createPress()
-    const event = key('Enter', { shiftKey: true })
-    press.handlers.onKeyDown(event)
-    expect(response.show).toHaveBeenCalledWith('current')
-    expect(event.defaultPrevented).toBe(true)
-  })
+  it.each(['Enter', ' '])(
+    'opens the node on Shift and the key "%s", and keeps the browser from acting',
+    (name) => {
+      const { press, response } = createPress()
+      const event = key(name, { shiftKey: true })
+      press.handlers.onKeyDown(event)
+      expect(response.show).toHaveBeenCalledWith('current')
+      expect(response.activate).not.toHaveBeenCalled()
+      expect(event.defaultPrevented).toBe(true)
+    },
+  )
 
   it('asks for it alongside the reader with Alt retained', () => {
     const { press, response } = createPress()
@@ -114,12 +195,13 @@ describe('the keys that choose and show', () => {
     const event = key('Enter')
     press.handlers.onKeyDown(event)
     expect(response.activate).toHaveBeenCalledTimes(1)
+    expect(response.show).not.toHaveBeenCalled()
     expect(event.defaultPrevented).toBe(true)
   })
 
-  it('leaves every other key to the browser', () => {
+  it.each(['a', 'ArrowDown'])('leaves the key %s to the browser', (name) => {
     const { press, response } = createPress()
-    const event = key('a')
+    const event = key(name)
     press.handlers.onKeyDown(event)
     expect(response.activate).not.toHaveBeenCalled()
     expect(event.defaultPrevented).toBe(false)

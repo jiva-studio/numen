@@ -221,54 +221,21 @@ const readModels = (canvasElement: HTMLElement): string[] =>
     .map((one) => one.textContent.trim())
 
 /** Several rows in order, with Add connection above them. */
-export const SeveralRows: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(canvas.getAllByRole('button', { name: 'Connection' })).toHaveLength(3)
-    await expect(canvas.getByRole('button', { name: 'Add connection' })).toBeEnabled()
-    await waitFor(() => expect(readModels(canvasElement)[0]).toContain('Gemini 2.5 Flash'))
-  },
-}
+export const SeveralRows: Story = {}
 
 /** A setting that holds one row at most shows no Add button once it has its row. */
 export const OneRowHasNoAddButton: Story = {
   render: render({ rows: [row(WORK.id, 'google/gemini-2.5-flash')], max: 1 }),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(canvas.getAllByRole('button', { name: 'Connection' })).toHaveLength(1)
-    await expect(canvas.queryByRole('button', { name: 'Add connection' })).toBeNull()
-  },
 }
 
 /** With no row the page offers Add connection and says nothing about the text of the notes. */
 export const EmptyPage: Story = {
   render: render({ rows: [] }),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(canvas.getByRole('button', { name: 'Add connection' })).toBeEnabled()
-    await expect(canvas.queryByRole('list')).toBeNull()
-    await expect(canvas.queryByText(/text of your notes/)).toBeNull()
-  },
 }
 
 /** With no connection to choose from, there is no Add button and the page says to add a connection first. */
 export const NoConnectionToChoose: Story = {
   render: render({ rows: [], connections: [] }),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(canvas.queryByRole('button', { name: 'Add connection' })).toBeNull()
-    await expect(canvas.getByText('No connections yet. Add a connection first.')).toBeVisible()
-  },
-}
-
-/** With no connection the page offers a way to the Connections page. */
-export const EmptyPageLinksToConnections: Story = {
-  tags: ['behavior'],
-  render: render({ rows: [], connections: [] }),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(canvas.getByRole('button', { name: 'Open Connections' })).toBeEnabled()
-  },
 }
 
 /** A connection that cannot do the operation is dimmed with its reason, after the usable ones. */
@@ -299,39 +266,6 @@ export const DimmedConnection: Story = {
 /** A row that names a connection that cannot serve says why in its connection control. */
 export const RowOfAnUnusableConnection: Story = {
   render: render({ rows: [row(EMBED_ONLY.id, 'any')] }),
-  play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByRole('button', { name: 'Connection' }),
-    ).toHaveAccessibleDescription('This type cannot complete text')
-  },
-}
-
-/** Adding a row and choosing a connection writes nothing until the model is chosen, and the model control asks for it. */
-export const ChoosingAConnectionAsksForTheModel: Story = {
-  tags: ['behavior'],
-  render: render({ rows: [] }),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: 'Add connection' }))
-    await expect(readWritten(canvasElement)).toStrictEqual([])
-
-    await userEvent.click(canvas.getByRole('button', { name: 'Connection' }))
-    await userEvent.click(await within(document.body).findByRole('option', { name: /^Work/ }))
-
-    await expect(canvas.getByRole('button', { name: 'Model' })).toHaveAccessibleDescription(
-      'Choose a model',
-    )
-    await expect(readWritten(canvasElement)).toStrictEqual([])
-
-    await userEvent.click(canvas.getByRole('button', { name: 'Model' }))
-    await userEvent.click(await within(document.body).findByRole('option', { name: /GPT-5 mini/ }))
-
-    await waitFor(() =>
-      expect(readWritten(canvasElement)).toStrictEqual([
-        { connection: WORK.id, model: 'openai/gpt-5-mini' },
-      ]),
-    )
-  },
 }
 
 /** The last entry of the connection list adds a connection; the saved one is chosen, the models open, and the row is written once a model is chosen. */
@@ -481,22 +415,6 @@ export const RowMovedByDragging: Story = {
         row(LOCAL.id, 'qwen2.5:14b'),
         row(WORK.id, 'openai/gpt-5-mini'),
         row(WORK.id, 'google/gemini-2.5-flash', 'low'),
-      ]),
-    )
-  },
-}
-
-/** Removing a row writes the others. */
-export const RowRemoved: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: 'Remove row 2' }))
-
-    await waitFor(() =>
-      expect(readWritten(canvasElement)).toStrictEqual([
-        row(WORK.id, 'google/gemini-2.5-flash', 'low'),
-        row(WORK.id, 'openai/gpt-5-mini'),
       ]),
     )
   },

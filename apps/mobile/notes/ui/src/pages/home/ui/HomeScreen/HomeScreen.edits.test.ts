@@ -1,15 +1,23 @@
 /**
  * The edits of the open note as the person leaves it in each way the home screen has, and as the note changes
- * elsewhere, over the real note client and a core in memory.
+ * elsewhere: what the page writes and over which version, over the real note client. The core keeps every version a
+ * write is not over in a conflict copy.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { browserTimer, type Timer } from '@numen/mobile-ui'
+import { NOTE_ERROR_CODE } from '@numen/core-client'
+import { createLostConnection } from '@numen/core-client/testing'
 import { asValue } from '@numen/result'
 import { createVaultFile } from '@/entities/file'
 import { createNoteApi } from '@/entities/note'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
-import { createNoteCore } from '@/shared/testing/noteCore'
+import {
+  FIRST_HASH,
+  REMOVED,
+  createNoteAnswers,
+  getWrittenHash,
+} from '@/shared/testing/noteAnswers'
 import { agent, createStoryPhone } from '@/testing/home'
 import {
   composeLine,
@@ -25,7 +33,8 @@ const LIST = 'Shopping list.md'
 const COOKING = 'Cooking.md'
 const TEXTS = { [LIST]: 'milk\nbread\n', [COOKING]: 'salt\n' }
 const EDITED = 'milk, eggs\nbread\n'
-const REFUSED = '---\nmilk, eggs\n'
+const UNWRITABLE = '---\nmilk, eggs\n'
+const FIRST_READ = { prose: TEXTS[LIST], hash: FIRST_HASH }
 const ANSWER = '.home-foot [role="status"]'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
@@ -38,7 +47,8 @@ const linking: typeof agent = {
 }
 
 async function openList(timer = NO_TIMER) {
-  const core = createNoteCore(TEXTS)
+  const core = createNoteAnswers(TEXTS)
+  let paths = Object.keys(TEXTS)
   const phone = createStoryPhone({ health: [] })
   const home = mount(HomeScreen, {
     attachTo: document.body,
@@ -48,7 +58,7 @@ async function openList(timer = NO_TIMER) {
       files: {
         ...phone.files,
         listVaultFiles: () =>
-          Promise.resolve(core.listPaths().map((path) => createVaultFile(path, true, false))),
+          Promise.resolve(paths.map((path) => createVaultFile(path, true, false))),
       },
       menu: {
         vaults: phone.vaults,
@@ -71,7 +81,19 @@ async function openList(timer = NO_TIMER) {
   await flushPromises()
   await home.setProps({ requested: { path: LIST } })
   await flushPromises()
-  return { core, home }
+  const removeList = async (): Promise<void> => {
+    paths = [COOKING]
+    core.changeText(LIST, REMOVED)
+    await flushPromises()
+  }
+  const renameList = async (path: string): Promise<void> => {
+    paths = [COOKING, path]
+    core.setText(LIST, REMOVED)
+    core.setText(path, { body: TEXTS[LIST], hash: FIRST_HASH })
+    core.tell({ paths: [path], renamed: [{ from: LIST, to: path }] })
+    await flushPromises()
+  }
+  return { core, home, removeList, renameList }
 }
 
 type Home = Awaited<ReturnType<typeof openList>>['home']
@@ -137,51 +159,53 @@ describe('leaving a note', () => {
 
     await leave(home)
 
-    expect(core.getText(LIST)).toBe(EDITED)
-    expect(core.getText(COOKING)).toBe(TEXTS[COOKING])
+    expect(core.writes).toEqual([{ path: LIST, body: EDITED, over: FIRST_READ }])
     expect(document.querySelector('[role="alert"]')?.textContent).toBe('')
   })
 
   it('stays on the note and says why when its edits cannot be saved and the person opens another', async () => {
     const { core, home } = await openList()
-    await editNote(home, REFUSED)
+    core.answerWrite.mockReturnValue({ error: NOTE_ERROR_CODE.BODY_UNWRITABLE })
+    await editNote(home, UNWRITABLE)
 
     await openCookingNote(home)
 
     expect(isPageOpen(home)).toBe(true)
     expect(getOpenPath(home)).toBe(LIST)
-    expect(readMarkdown(home)).toBe(REFUSED)
+    expect(readMarkdown(home)).toBe(UNWRITABLE)
     expect(document.querySelector('[role="alert"]')?.textContent).toContain('Note not saved')
-    expect(core.getText(LIST)).toBe(TEXTS[LIST])
   })
 
   it('makes a note removed elsewhere again with the edits of the person', async () => {
-    const { core, home } = await openList()
+    const { core, home, removeList } = await openList()
     await editNote(home, EDITED)
-    core.removeNote(LIST)
-    await flushPromises()
+    await removeList()
+    core.answerWrite.mockReturnValueOnce(REMOVED)
 
     await goBack(home)
 
-    expect(core.getText(LIST)).toBe(EDITED)
+    expect(core.writes).toEqual([
+      { path: LIST, body: EDITED, over: FIRST_READ },
+      { path: LIST, body: EDITED, over: null },
+    ])
     expect(isPageOpen(home)).toBe(false)
   })
 })
 
 describe('a save that runs while the screen of the vault is unmounted', () => {
   it('does not make a removed note again', async () => {
-    const { core, home } = await openList()
+    const { core, home, removeList } = await openList()
     await editNote(home, EDITED)
     core.writeGate.close()
     await goBack(home)
-    core.removeNote(LIST)
+    core.answerWrite.mockReturnValue(REMOVED)
+    await removeList()
 
     home.unmount()
     core.writeGate.open()
     await flushPromises()
 
-    expect(core.written).toEqual([])
-    expect(core.getText(LIST)).toBeUndefined()
+    expect(core.writes).toEqual([{ path: LIST, body: EDITED, over: FIRST_READ }])
   })
 })
 
@@ -195,7 +219,10 @@ describe('the app put away while a note is edited', () => {
     await editNote(home, `${EDITED}tea\n`)
     await hideApp()
 
-    expect(core.getText(LIST)).toBe(`${EDITED}tea\n`)
+    expect(core.writes).toEqual([
+      { path: LIST, body: EDITED, over: FIRST_READ },
+      { path: LIST, body: `${EDITED}tea\n`, over: { prose: EDITED, hash: getWrittenHash(1) } },
+    ])
   })
 
   it('saves the word the keyboard still composes', async () => {
@@ -206,23 +233,29 @@ describe('the app put away while a note is edited', () => {
 
     await hideApp()
 
-    expect(core.getText(LIST)).toBe('milk, eggs\n')
+    expect(core.writes).toEqual([{ path: LIST, body: 'milk, eggs', over: FIRST_READ }])
   })
 
-  it('saves the composed word and keeps the text of another device in a conflict copy', async () => {
+  it('saves the composed word over the version it was typed in, not over the text of another device', async () => {
     const { core, home } = await openList()
     await tap(home, '[data-testid="edit"]')
     await sendComposition(home, 'compositionstart')
     await composeLine(home, 0, 'milk, eg')
-    core.changeNote(LIST, 'milk\nbread\ntea\n')
+    core.changeText(LIST, { body: 'milk\nbread\ntea\n', hash: 'elsewhere' })
     await flushPromises()
     expect(readMarkdown(home)).toBe('milk, eg\nbread\n')
     await composeLine(home, 0, 'milk, eggs')
 
     await hideApp()
 
-    expect(core.getText(LIST)).toBe(EDITED)
-    expect(core.getCopies(LIST)).toEqual(['milk\nbread\ntea\n'])
+    expect(core.writes).toEqual([
+      { path: LIST, body: 'milk, eg\nbread\n', over: FIRST_READ },
+      {
+        path: LIST,
+        body: EDITED,
+        over: { prose: 'milk, eg\nbread\n', hash: getWrittenHash(1) },
+      },
+    ])
     await sendComposition(home, 'compositionend')
     expect(readMarkdown(home)).toBe(EDITED)
   })
@@ -231,44 +264,36 @@ describe('the app put away while a note is edited', () => {
     const { core, home } = await openList()
     await tap(home, '[data-testid="edit"]')
     await sendComposition(home, 'compositionstart')
-    core.changeNote(LIST, 'milk\nbread\ntea\n')
+    core.changeText(LIST, { body: 'milk\nbread\ntea\n', hash: 'elsewhere' })
     await flushPromises()
     await composeLine(home, 0, 'milk, eggs')
 
     await hideApp()
 
-    expect(core.getText(LIST)).toBe('milk, eggs\nbread\ntea\n')
-    expect(core.getCopies(LIST)).toEqual([])
+    expect(core.writes).toEqual([
+      {
+        path: LIST,
+        body: 'milk, eggs\nbread\ntea\n',
+        over: { prose: 'milk\nbread\ntea\n', hash: 'elsewhere' },
+      },
+    ])
     await sendComposition(home, 'compositionend')
     await vi.waitFor(() => expect(readMarkdown(home)).toBe('milk, eggs\nbread\ntea\n'))
   })
 })
 
 describe('a change from elsewhere while the note is edited', () => {
-  it('leaves the text of the person in the note and goes to a conflict copy', async () => {
+  it('leaves the text of the person in the note, which is written over the version it was read as', async () => {
     const { core, home } = await openList()
     await editNote(home, EDITED)
 
-    core.changeNote(LIST, 'oat milk\nbread\n')
+    core.changeText(LIST, { body: 'oat milk\nbread\n', hash: 'elsewhere' })
     await flushPromises()
 
     expect(readMarkdown(home)).toBe(EDITED)
-    expect(core.getText(LIST)).toBe(EDITED)
-    expect(core.getCopies(LIST)).toEqual(['oat milk\nbread\n'])
+    expect(core.writes).toEqual([{ path: LIST, body: EDITED, over: FIRST_READ }])
     expect(document.querySelector('[role="alert"]')?.textContent).toBe('')
     expect(isNoteEditable(home)).toBe(true)
-  })
-
-  it('makes no conflict copy when it is the text of the person', async () => {
-    const { core, home } = await openList()
-    await editNote(home, EDITED)
-
-    core.changeNote(LIST, EDITED)
-    await flushPromises()
-    await goBack(home)
-
-    expect(core.getText(LIST)).toBe(EDITED)
-    expect(core.getCopies(LIST)).toEqual([])
   })
 })
 
@@ -286,12 +311,11 @@ describe('a pause in typing', () => {
     await wait(PAUSE_MS - 100)
     await editNote(home, EDITED)
     await wait(PAUSE_MS - 100)
-    expect(core.written).toEqual([])
+    expect(core.writes).toEqual([])
 
     await wait(100)
 
-    expect(core.getText(LIST)).toBe(EDITED)
-    expect(core.written).toEqual([LIST])
+    expect(core.writes).toEqual([{ path: LIST, body: EDITED, over: FIRST_READ }])
     expect(getOpenPath(home)).toBe(LIST)
     expect(isNoteEditable(home)).toBe(true)
   })
@@ -305,7 +329,7 @@ describe('a pause in typing', () => {
       await wait(500)
     }
 
-    expect(core.written).toEqual([LIST, LIST])
+    expect(core.writes).toHaveLength(2)
   })
 
   it('saves next what is typed during a save, one save at a time', async () => {
@@ -315,15 +339,16 @@ describe('a pause in typing', () => {
     await wait(PAUSE_MS)
     await editNote(home, `${EDITED}tea\n`)
     await wait(PAUSE_MS)
-    expect(core.writeGate.getWaitingCount()).toBe(1)
+    expect(core.writes).toHaveLength(1)
     expect(readMarkdown(home)).toBe(`${EDITED}tea\n`)
 
     core.writeGate.open()
     await wait(0)
 
-    expect(core.getText(LIST)).toBe(`${EDITED}tea\n`)
-    expect(core.written).toEqual([LIST, LIST])
-    expect(core.getCopies(LIST)).toEqual([])
+    expect(core.writes).toEqual([
+      { path: LIST, body: EDITED, over: FIRST_READ },
+      { path: LIST, body: `${EDITED}tea\n`, over: { prose: EDITED, hash: getWrittenHash(1) } },
+    ])
   })
 
   it('saves a word the keyboard composes and leaves the word as it is', async () => {
@@ -332,9 +357,9 @@ describe('a pause in typing', () => {
     await sendComposition(home, 'compositionstart')
     await composeLine(home, 0, 'milk, eg')
     await wait(PAUSE_MS)
-    expect(core.getText(LIST)).toBe('milk, eg\nbread\n')
+    expect(core.writes.map((one) => one.body)).toEqual(['milk, eg\nbread\n'])
 
-    core.changeNote(LIST, 'milk, eg\nbread\ntea\n')
+    core.changeText(LIST, { body: 'milk, eg\nbread\ntea\n', hash: 'elsewhere' })
     await wait(PAUSE_MS)
     expect(readMarkdown(home)).toBe('milk, eg\nbread\n')
     await composeLine(home, 0, 'milk, eggs')
@@ -342,8 +367,12 @@ describe('a pause in typing', () => {
     await wait(PAUSE_MS)
 
     expect(readMarkdown(home)).toBe('milk, eggs\nbread\ntea\n')
-    expect(core.getText(LIST)).toBe('milk, eggs\nbread\ntea\n')
-    expect(core.getCopies(LIST)).toEqual([])
+    expect(core.writes).toHaveLength(2)
+    expect(core.writes[1]).toEqual({
+      path: LIST,
+      body: 'milk, eggs\nbread\ntea\n',
+      over: { prose: 'milk, eg\nbread\ntea\n', hash: 'elsewhere' },
+    })
   })
 
   it('leaves the text in the editor as it is when the core ends it with a line break', async () => {
@@ -353,8 +382,11 @@ describe('a pause in typing', () => {
     await composeLine(home, 0, 'milk, eg')
 
     await wait(PAUSE_MS)
+    expect(core.writes.at(-1)?.body).toBe('milk, eg')
+    const saved = getWrittenHash(core.writes.length)
+    core.changeText(LIST, { body: 'milk, eg\n', hash: saved })
+    await wait(0)
 
-    expect(core.getText(LIST)).toBe('milk, eg\n')
     expect(readMarkdown(home)).toBe('milk, eg')
 
     await composeLine(home, 0, 'milk, eggs')
@@ -362,79 +394,91 @@ describe('a pause in typing', () => {
     await wait(PAUSE_MS)
 
     expect(readMarkdown(home)).toBe('milk, eggs')
-    expect(core.getText(LIST)).toBe('milk, eggs\n')
-    expect(core.getCopies(LIST)).toEqual([])
+    expect(core.writes.at(-1)).toEqual({
+      path: LIST,
+      body: 'milk, eggs',
+      over: { prose: 'milk, eg', hash: saved },
+    })
   })
 
   it('does not make a note removed elsewhere again, and going back does', async () => {
     const { core, home } = await openListWithTime()
     await editNote(home, EDITED)
-    core.removeNote(LIST, false)
+    core.answerWrite.mockReturnValueOnce(REMOVED).mockReturnValueOnce(REMOVED)
 
     await wait(PAUSE_MS)
 
-    expect(core.getText(LIST)).toBeUndefined()
+    expect(core.writes).toEqual([{ path: LIST, body: EDITED, over: FIRST_READ }])
     expect(readMarkdown(home)).toBe(EDITED)
     expect(getAlert()).toBe('')
 
     await goBack(home)
-    expect(core.getText(LIST)).toBe(EDITED)
+    expect(core.writes.slice(1)).toEqual([
+      { path: LIST, body: EDITED, over: FIRST_READ },
+      { path: LIST, body: EDITED, over: null },
+    ])
   })
 
   it('saves a note renamed elsewhere at its new path alone, once the rename is known', async () => {
-    const { core, home } = await openListWithTime()
+    const { core, home, renameList } = await openListWithTime()
     await editNote(home, EDITED)
-    const tellRename = core.renameNote(LIST, 'Food.md')
+    core.answerWrite.mockReturnValueOnce(REMOVED)
     await wait(PAUSE_MS)
-    expect(core.listPaths()).toEqual([COOKING, 'Food.md'])
-    expect(core.getText('Food.md')).toBe(TEXTS[LIST])
+    expect(core.writes).toEqual([{ path: LIST, body: EDITED, over: FIRST_READ }])
 
-    tellRename()
+    await renameList('Food.md')
     await wait(PAUSE_MS)
 
-    expect(core.listPaths()).toEqual([COOKING, 'Food.md'])
-    expect(core.getText('Food.md')).toBe(EDITED)
+    expect(core.writes.slice(1)).toEqual([{ path: 'Food.md', body: EDITED, over: FIRST_READ }])
   })
 
   it('shows no message when the text cannot be saved, and going back says why', async () => {
     const { core, home } = await openListWithTime()
-    await editNote(home, REFUSED)
+    core.answerWrite.mockReturnValue({ error: NOTE_ERROR_CODE.BODY_UNWRITABLE })
+    await editNote(home, UNWRITABLE)
 
     await wait(PAUSE_MS)
 
     expect(getAlert()).toBe('')
-    expect(core.getText(LIST)).toBe(TEXTS[LIST])
     await goBack(home)
     expect(getAlert()).toContain('Note not saved')
   })
 
-  it('makes one conflict copy of a change from elsewhere during a save', async () => {
+  it('writes once over a change from elsewhere during a save, and then over its own save', async () => {
     const { core, home } = await openListWithTime()
     await editNote(home, EDITED)
     core.writeGate.close()
     await wait(PAUSE_MS)
-    core.changeNote(LIST, 'oat milk\n')
+    core.changeText(LIST, { body: EDITED, hash: getWrittenHash(1) })
     core.writeGate.open()
     await wait(PAUSE_MS)
     await editNote(home, `${EDITED}tea\n`)
     await wait(PAUSE_MS)
 
-    expect(core.getText(LIST)).toBe(`${EDITED}tea\n`)
-    expect(core.getCopies(LIST)).toEqual(['oat milk\n'])
+    expect(core.writes).toEqual([
+      { path: LIST, body: EDITED, over: FIRST_READ },
+      { path: LIST, body: `${EDITED}tea\n`, over: { prose: EDITED, hash: getWrittenHash(1) } },
+    ])
   })
 
-  it('makes no conflict copy of the text of the person when the answer of a save is lost', async () => {
+  it('writes over the text of a save whose answer is lost', async () => {
     const { core, home } = await openListWithTime()
     await editNote(home, EDITED)
-    core.loseNextAnswer()
+    core.answerWrite.mockImplementationOnce(() => {
+      throw createLostConnection('the connection was lost')
+    })
+    core.setText(LIST, { body: EDITED, hash: getWrittenHash(1) })
     await wait(PAUSE_MS)
     expect(getAlert()).toBe('')
 
     await editNote(home, `${EDITED}tea\n`)
     await wait(PAUSE_MS)
 
-    expect(core.getText(LIST)).toBe(`${EDITED}tea\n`)
-    expect(core.getCopies(LIST)).toEqual([])
+    expect(core.writes.at(-1)).toEqual({
+      path: LIST,
+      body: `${EDITED}tea\n`,
+      over: { prose: EDITED, hash: getWrittenHash(1) },
+    })
   })
 
   it('writes nothing once the screen of the vault is gone', async () => {
@@ -444,6 +488,6 @@ describe('a pause in typing', () => {
     home.unmount()
     await wait(10_000)
 
-    expect(core.written).toEqual([])
+    expect(core.writes).toEqual([])
   })
 })

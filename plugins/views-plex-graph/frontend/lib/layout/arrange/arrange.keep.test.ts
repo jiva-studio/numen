@@ -1,7 +1,7 @@
 /** A frame that keeps the notes an arrangement showed puts each of them where that arrangement put it, and cuts and counts those their grown rooms leave no window for. */
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
-import { getFootprint, getFootprintCenterY } from './layout/placement'
+import { getFootprint } from '../fixtures/footprints'
 import type { PlexGraph, PlexNode, PlexRelation } from '../../plexGraph'
 
 const COUNTS: Readonly<Record<string, number>> = { parent: 3, sibling: 6, child: 10, reference: 24 }
@@ -85,14 +85,11 @@ const findOutside = (
 ) =>
   frame.nodes
     .filter((node) => node.relation !== 'focus')
-    .filter((node) => {
-      const footprint = getFootprint(node, room(node))
-      const y = getFootprintCenterY(node.y, room(node))
-      return (
-        Math.abs(node.x) + footprint.width / 2 > VIEWPORT.width / 2 ||
-        Math.abs(y) + footprint.height / 2 > VIEWPORT.height / 2
-      )
-    })
+    .map((node) => getFootprint(node, room(node)))
+    .filter(
+      ({ minX, maxX, minY, maxY }) =>
+        Math.max(-minX, maxX) > VIEWPORT.width / 2 || Math.max(-minY, maxY) > VIEWPORT.height / 2,
+    )
     .map((node) => node.id)
 
 describe('a focus with twenty children whose widgets grow after they were shown', () => {

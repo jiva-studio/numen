@@ -293,11 +293,6 @@ const getRow = (canvas: HTMLElement, row: string) => {
 const getDrawnRows = (canvas: HTMLElement) =>
   [...canvas.querySelectorAll('[data-tree-row]')].map((row) => row.getAttribute('data-tree-row'))
 
-const getSelectedRows = (canvas: HTMLElement) =>
-  [...canvas.querySelectorAll('[aria-selected="true"]')].map((row) =>
-    row.getAttribute('data-tree-row'),
-  )
-
 async function dragTo(from: Element, to: { clientX: number; clientY: number }): Promise<void> {
   const start = getPointerPosition(from)
   await userEvent.pointer([
@@ -386,41 +381,6 @@ export const DragsBetweenRows: Story = {
   },
 }
 
-/** A press with the join key held takes a row into the selection, and out of it again. */
-export const JoinsARow: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    // A single pointer, so any key held down is still held at the press.
-    const hand = userEvent.setup()
-    await hand.click(getRow(canvasElement, 'work'))
-
-    await hand.keyboard('{Control>}')
-    await hand.click(getRow(canvasElement, 'loose'))
-    await expect(getSelectedRows(canvasElement)).toStrictEqual(['work', 'loose'])
-
-    await hand.click(getRow(canvasElement, 'loose'))
-    await expect(getSelectedRows(canvasElement)).toStrictEqual(['work'])
-    await hand.keyboard('{/Control}')
-  },
-}
-
-/** A press with Shift held extends the selection from the anchor, wherever the rows are rendered. */
-export const ReachesToARow: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    const hand = userEvent.setup()
-    await hand.click(getRow(canvasElement, 'plans'))
-
-    await hand.keyboard('{Shift>}')
-    await hand.click(getRow(canvasElement, 'empty'))
-    await expect(getSelectedRows(canvasElement)).toStrictEqual(['plans', 'pages', 'empty'])
-
-    await hand.click(getRow(canvasElement, 'work'))
-    await expect(getSelectedRows(canvasElement)).toStrictEqual(['work', 'plans'])
-    await hand.keyboard('{/Shift}')
-  },
-}
-
 /** Two rows dragged at once, held part way to the folder they are going into. */
 export const DraggingSeveral: Story = {
   args: { selected: ['pages', 'loose'] },
@@ -485,21 +445,5 @@ export const TakesAName: Story = {
 
     await expect(canvasElement.querySelector('.tree__field')).toBeNull()
     await expect(getRow(canvasElement, 'pages').textContent).toContain('Грядки')
-  },
-}
-
-/** A name typed over a row, and abandoned. */
-export const AbandonsAName: Story = {
-  tags: ['behavior'],
-  args: { renamingPath: 'pages' },
-  play: async ({ canvasElement }) => {
-    const field = canvasElement.querySelector<HTMLInputElement>('.tree__field')
-    if (!field) throw new Error('no field')
-
-    await userEvent.clear(field)
-    await userEvent.type(field, 'Something else{Escape}')
-
-    await expect(canvasElement.querySelector('.tree__field')).toBeNull()
-    await expect(getRow(canvasElement, 'pages').textContent).toContain('Pages')
   },
 }

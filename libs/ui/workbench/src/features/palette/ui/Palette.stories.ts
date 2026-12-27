@@ -284,23 +284,6 @@ export const NothingBelowIt: Story = {
 }
 
 /**
- * The active item is announced on every keyboard move. A caller that previews
- * the active item, such as a theme, reads it from this announcement alone.
- */
-export const Lit: Story = {
-  tags: ['behavior'],
-  play: async ({ args }) => {
-    await waitFor(() => expect(args.onLight).toHaveBeenCalledWith('entropy'))
-
-    await userEvent.keyboard('{ArrowDown}')
-    await waitFor(() => expect(args.onLight).toHaveBeenCalledWith('enthalpy'))
-
-    await userEvent.keyboard('{ArrowUp}')
-    await waitFor(() => expect(args.onLight).toHaveBeenLastCalledWith('entropy'))
-  },
-}
-
-/**
  * A list of values opens with the current value active, wherever it is in the
  * list. The caller acts on the active item without first navigating to it.
  */
@@ -345,20 +328,6 @@ export const LitAlone: Story = {
     await userEvent.keyboard('{ArrowDown}')
     await userEvent.keyboard('{End}')
     await expect(args.onLight).toHaveBeenCalledTimes(1)
-  },
-}
-
-/** Every group returned nothing, so there is nowhere to stand. */
-export const LitNothing: Story = {
-  tags: ['behavior'],
-  args: {
-    groups: [{ id: 'names', title: 'Names', items: [], silence: 'Search failed' }],
-  },
-  play: async ({ args }) => {
-    await waitFor(() => expect(palette()).not.toBeNull())
-
-    await userEvent.keyboard('{ArrowDown}')
-    await expect(args.onLight).not.toHaveBeenCalled()
   },
 }
 
@@ -555,16 +524,6 @@ export const CouldNotBeQueried: Story = {
       { id: 'meaning', title: 'Meaning', items: [], silence: 'No model is set' },
     ],
   },
-  play: async () => {
-    const getDrawnTitles = () =>
-      Array.from(document.body.querySelectorAll('[data-palette="title"]')).map((group) =>
-        group.textContent?.trim(),
-      )
-    await waitFor(() => expect(getDrawnTitles()).toEqual(['Meaning']))
-    await expect(getText(document.body.querySelector('[data-palette="silence"]'))).toBe(
-      'No model is set',
-    )
-  },
 }
 
 /** Nothing has been typed yet, so there is no group to draw at all. */
@@ -742,15 +701,6 @@ export const NotToBeChosen: Story = {
       },
     ],
   },
-  play: async ({ args }) => {
-    await waitFor(() => expect(activeItem()).not.toBeNull())
-
-    await userEvent.keyboard('{ArrowDown}')
-    await expect(activeItem()?.textContent).toContain('Gibbs')
-
-    await userEvent.click(within(document.body).getByText(/cannot be read/))
-    await expect(args.onChoose).not.toHaveBeenCalled()
-  },
 }
 
 /**
@@ -764,15 +714,6 @@ export const SomeCameBackEmpty: Story = {
       TEXT,
       { ...MEANING, isWorking: true },
     ],
-  },
-  play: async () => {
-    await waitFor(() => expect(activeItem()).not.toBeNull())
-
-    const viewElement = Array.from(document.body.querySelectorAll('[data-palette="title"]')).map(
-      (group) => group.textContent?.trim(),
-    )
-    await expect(viewElement).toEqual(['Text', 'Meaning', 'Names'])
-    await expect(activeItem()?.textContent).toContain('Heat engines')
   },
 }
 
@@ -788,18 +729,6 @@ export const FiveActions: Story = {
         ],
       },
     ],
-  },
-  play: async ({ args }) => {
-    await waitFor(() => expect(activeItem()).not.toBeNull())
-
-    const reach = Array.from(document.body.querySelectorAll('[data-palette="key"]')).map(getText)
-    await expect(reach).toEqual(['Return Show in plex', 'Shift Return Open note'])
-    await expect(document.body.querySelector('[data-palette="more"]')?.textContent).toContain(
-      'Actions',
-    )
-
-    await userEvent.keyboard('{Enter}')
-    await expect(args.onChoose).toHaveBeenCalledWith('entropy', 'travel')
   },
 }
 

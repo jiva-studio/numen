@@ -147,9 +147,8 @@ describe('what a note in the picture is called', () => {
   })
 
   it('is the title of a note around it', () => {
-    expect(openTab('Root.md', ['Deep/Child.md']).state.nodes.getName('Deep/Child.md')).toBe(
-      'Deep/Child',
-    )
+    const { state } = openTab('Root.md', ['Other.md', 'Deep/Child.md'])
+    expect(state.nodes.getName('Deep/Child.md')).toBe('Deep/Child')
   })
 
   it('is the file it is filed under, for a note the picture does not name', () => {

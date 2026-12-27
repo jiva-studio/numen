@@ -1,6 +1,6 @@
 /**
  * The page of a note on the home screen: the note is read and edited in the editor of the plugin Notes, over the real
- * note client and a core in memory.
+ * note client.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -9,7 +9,7 @@ import { asValue } from '@numen/result'
 import { createVaultFile } from '@/entities/file'
 import { createNoteApi, type NoteApi } from '@/entities/note'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
-import { createNoteCore } from '@/shared/testing/noteCore'
+import { FIRST_HASH, createNoteAnswers, getWrittenHash } from '@/shared/testing/noteAnswers'
 import { NO_PLUGINS, agent, createStoryPhone } from '@/testing/home'
 import {
   editNote,
@@ -43,7 +43,7 @@ async function openNote(
   path: string,
   options: { plugins?: typeof plugins; notes?: Partial<NoteApi> } = {},
 ) {
-  const core = createNoteCore(TEXTS)
+  const core = createNoteAnswers(TEXTS)
   const phone = createStoryPhone({ health: [] })
   const home = mount(HomeScreen, {
     attachTo: document.body,
@@ -53,7 +53,7 @@ async function openNote(
       files: {
         ...phone.files,
         listVaultFiles: () =>
-          Promise.resolve(core.listPaths().map((one) => createVaultFile(one, true, false))),
+          Promise.resolve(Object.keys(TEXTS).map((one) => createVaultFile(one, true, false))),
       },
       menu: {
         vaults: phone.vaults,
@@ -237,8 +237,16 @@ describe('a note that is edited', () => {
     const readScroll = scrollDown(home)
 
     await tapEditOrDone(home)
+    core.changeText(PEAS, { body: '# Peas and beans\n', hash: getWrittenHash(1) })
+    await flushPromises()
 
-    expect(core.getText(PEAS)).toBe('# Peas and beans\n')
+    expect(core.writes).toEqual([
+      {
+        path: PEAS,
+        body: '# Peas and beans\n',
+        over: { prose: PEAS_TEXT, hash: FIRST_HASH },
+      },
+    ])
     expect(isNoteEditable(home)).toBe(false)
     expect(hasFocus(home)).toBe(false)
     expect(readDrawnText(home)).toBe('Peas and beans\n')
@@ -252,7 +260,7 @@ describe('a note that is edited', () => {
 
     await tapEditOrDone(home)
 
-    expect(core.written).toEqual([])
+    expect(core.writes).toEqual([])
     expect(isNoteEditable(home)).toBe(false)
     expect(readMarkdown(home)).toBe(PEAS_TEXT)
   })
