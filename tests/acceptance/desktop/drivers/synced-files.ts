@@ -103,7 +103,7 @@ export class SyncedFilesDriver {
         .filter((one) => world.readBytes(name, one)?.equals(changed) === true)
     const deadline = Date.now() + ARRIVAL_LIMIT_MS
     await expect.poll(listCopies, { timeout: ARRIVAL_LIMIT_MS }).not.toHaveLength(0)
-    const received = new ReceivedFilesDriver(this.computers.getScenario(holder.computer))
+    const received = new ReceivedFilesDriver(this.computers.getScenario(holder.computer), name)
     for (const copy of listCopies()) await received.expectFile(copy, deadline - Date.now())
   }
 

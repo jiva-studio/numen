@@ -2,6 +2,7 @@
 import path from 'node:path'
 import { expect } from 'playwright/test'
 import { NoteText } from './components/NoteEditor.js'
+import { TitleBar } from './components/TitleBar.js'
 import { isConflictCopy } from './conflict-copies.js'
 import { FileTreeDriver } from './file-tree.js'
 import type { Scenario } from './scenario.js'
@@ -11,18 +12,25 @@ export class ReceivedFilesDriver {
   private readonly tabs: TabDriver
   private readonly tree: FileTreeDriver
 
-  constructor(scenario: Scenario) {
+  /** The window of the scenario has to show the vault: every check fails when another vault is open. */
+  constructor(
+    private readonly scenario: Scenario,
+    private readonly vault: string,
+  ) {
     this.tabs = new TabDriver(scenario)
     this.tree = new FileTreeDriver(scenario)
   }
 
   async expectFile(filePath: string, timeout: number): Promise<void> {
-    await this.tree.expectRow(filePath, Date.now() + timeout)
+    const deadline = Date.now() + timeout
+    await this.expectVault()
+    await this.tree.expectRow(filePath, deadline)
   }
 
   /** Expects the file tree to show the note, opens it from there and expects its tab to show the text and no other. */
   async expectNote(notePath: string, text: string, timeout: number): Promise<void> {
     const deadline = Date.now() + timeout
+    await this.expectVault()
     await this.tree.expectRow(notePath, deadline)
     const shown = await this.openNote(notePath)
     await expect
@@ -32,9 +40,16 @@ export class ReceivedFilesDriver {
 
   /** Expects the file tree to show a conflict copy of the note next to it, and the tab of that copy to show the text. */
   async expectConflictCopy(title: string, text: string, timeout: number): Promise<void> {
+    await this.expectVault()
     await expect
       .poll(() => this.readConflictCopies(title), { message: `the window shows the conflict copies of the note "${title}"`, timeout })
       .toContain(text)
+  }
+
+  private async expectVault(): Promise<void> {
+    await this.scenario.ensureWorkspace()
+    const name = new TitleBar(this.scenario.page).getVaultName(this.vault)
+    await expect(name, `the window has the vault "${this.vault}" open, which the step names`).toBeVisible()
   }
 
   private async readConflictCopies(title: string): Promise<string[]> {

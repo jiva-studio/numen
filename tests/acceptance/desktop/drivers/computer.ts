@@ -288,8 +288,7 @@ export class ComputerDriver {
   }
 
   private getReceivedFiles(computer: ComputerName, vault: string | undefined): ReceivedFilesDriver {
-    this.resolveVault(computer, vault)
-    return new ReceivedFilesDriver(this.getScenario(computer))
+    return new ReceivedFilesDriver(this.getScenario(computer), this.resolveVault(computer, vault))
   }
 
   private async expectNoteBy(holder: Holder, title: string, text: string, timeout: number): Promise<void> {
