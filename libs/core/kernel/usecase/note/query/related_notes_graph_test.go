@@ -238,11 +238,14 @@ func TestTheFirstOfTwoEqualLinksIsTheOneGenerated(t *testing.T) {
 	}
 }
 
-func TestALineJoinsTwoDifferentNotesOfTheGraph(t *testing.T) {
+func TestALineJoinsTwoNotesOfTheGraphInOneVault(t *testing.T) {
 	t.Parallel()
 	g := graph{out: map[string][]domain.ResolvedLink{
 		"F.md": {createOutgoingLink("C.md", domain.RoleChild, ""), createOutgoingLink("F.md", domain.RoleJump, "")},
-		"C.md": {createOutgoingLink("G.md", domain.RoleChild, "")},
+		"C.md": {
+			createOutgoingLink("G.md", domain.RoleChild, ""),
+			{Link: domain.Link{Role: domain.RoleParent}, To: "F.md", ToVault: "another vault"},
+		},
 	}}
 
 	got, err := showGraph(g, &pathLookup{}, "F.md")
