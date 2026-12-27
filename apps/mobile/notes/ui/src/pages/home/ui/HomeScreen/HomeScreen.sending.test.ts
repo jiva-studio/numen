@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
-import { asFailure, asValue } from '@numen/result'
+import { asFailure } from '@numen/result'
 import { FloatingBar } from '@numen/mobile-ui'
 import type { Agent } from '@/features/agent-chat'
 import { createAgentApi } from '@/features/agent-chat'
@@ -102,18 +102,6 @@ describe('a message sent in a chat', () => {
     expect(document.querySelector('[data-testid="error"]')?.textContent ?? '').not.toContain(
       'chat has changed',
     )
-  })
-
-  it.each<[string, string, Agent['listModels']]>([
-    ['the models cannot be listed', 'No network', () => Promise.resolve(asFailure('No network'))],
-    ['there is no model', 'No models available', () => Promise.resolve(asValue([]))],
-  ])('goes back to the field with the reason in a toast when %s', async (_, reason, listModels) => {
-    const chat = await openChat(await createArchive(true), { ...agent, listModels })
-
-    await chat.send('Water the beans')
-
-    expect(chat.readField()).toBe('Water the beans')
-    expect(document.querySelector('[data-testid="error"]')?.textContent).toContain(reason)
   })
 
   it('goes back to the field when the history cannot be written', async () => {

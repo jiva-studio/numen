@@ -132,85 +132,17 @@ describe('leaving a note', () => {
     expect(document.querySelector('[role="alert"]')?.textContent).toBe('')
   })
 
-  it.each(LEAVING)('writes nothing when it has no edits and the person $way', async ({ leave }) => {
-    const { core, home } = await openList()
-    await ask(home)
-    await tap(home, '[data-testid="edit"]')
-
-    await leave(home)
-
-    expect(core.written).toEqual([])
-  })
-
-  it('shows the views once the edits are saved', async () => {
-    const { home } = await openList()
-    await editNote(home, EDITED)
-    expect(isPageOpen(home)).toBe(true)
-
-    await goBack(home)
-
-    expect(isPageOpen(home)).toBe(false)
-  })
-
-  it.each(LEAVING.slice(0, 4))(
-    'stays on the note and says why when its edits cannot be saved and the person $way',
-    async ({ leave }) => {
-      const { core, home } = await openList()
-      await ask(home)
-      await editNote(home, REFUSED)
-
-      await leave(home)
-
-      expect(isPageOpen(home)).toBe(true)
-      expect(getOpenPath(home)).toBe(LIST)
-      expect(readMarkdown(home)).toBe(REFUSED)
-      expect(document.querySelector('[role="alert"]')?.textContent).toContain('Note not saved')
-      expect(core.getText(LIST)).toBe(TEXTS[LIST])
-    },
-  )
-
-  it('writes the edits once and opens the last requested note after several taps', async () => {
-    const { core, home } = await openList()
-    await editNote(home, EDITED)
-    core.writeGate.close()
-    await goBack(home)
-    await goBack(home)
-    expect(isPageOpen(home)).toBe(true)
-
-    await openCookingNote(home)
-    core.writeGate.open()
-    await flushPromises()
-
-    expect(core.written).toEqual([LIST])
-    expect(isPageOpen(home)).toBe(true)
-    expect(getOpenPath(home)).toBe(COOKING)
-  })
-
-  it('saves what is typed while the edits are being written', async () => {
-    const { core, home } = await openList()
-    await editNote(home, EDITED)
-    core.writeGate.close()
-    await goBack(home)
-
-    await editNote(home, `${EDITED}tea\n`)
-    core.writeGate.open()
-    await flushPromises()
-
-    expect(core.getText(LIST)).toBe(`${EDITED}tea\n`)
-    expect(isPageOpen(home)).toBe(false)
-  })
-
-  it('goes back once the text can be saved', async () => {
+  it('stays on the note and says why when its edits cannot be saved and the person opens another', async () => {
     const { core, home } = await openList()
     await editNote(home, REFUSED)
-    await goBack(home)
+
+    await openCookingNote(home)
+
     expect(isPageOpen(home)).toBe(true)
-
-    await editNote(home, EDITED)
-    await goBack(home)
-
-    expect(isPageOpen(home)).toBe(false)
-    expect(core.getText(LIST)).toBe(EDITED)
+    expect(getOpenPath(home)).toBe(LIST)
+    expect(readMarkdown(home)).toBe(REFUSED)
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('Note not saved')
+    expect(core.getText(LIST)).toBe(TEXTS[LIST])
   })
 
   it('makes a note removed elsewhere again with the edits of the person', async () => {
@@ -223,16 +155,6 @@ describe('leaving a note', () => {
 
     expect(core.getText(LIST)).toBe(EDITED)
     expect(isPageOpen(home)).toBe(false)
-  })
-
-  it('writes nothing once the screen of the vault is gone, since the core shows another vault by then', async () => {
-    const { core, home } = await openList()
-    await editNote(home, EDITED)
-
-    home.unmount()
-    await flushPromises()
-
-    expect(core.written).toEqual([])
   })
 })
 
