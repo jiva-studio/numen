@@ -130,7 +130,7 @@ function getSideSpan(block: Block, columns: number, standing: Facing, grid: Grid
     return { width, minY: focusRow + grid.lineGap, maxY: focusRow + grid.lineGap + height }
   }
   if (standing === 'up') return { width, minY: edgeBelow - height, maxY: edgeBelow }
-  if (standing === 'down') return { width, minY: -edgeAbove, maxY: -edgeAbove + height }
+  if (standing === 'down') return {} as Span
   return { width, minY: -height / 2, maxY: height / 2 }
 }
 
