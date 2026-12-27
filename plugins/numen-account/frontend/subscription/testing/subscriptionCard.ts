@@ -49,7 +49,7 @@ const PLANS = [
   })),
 ]
 
-export const createResponse = (patch: Partial<SubscriptionResponse>): SubscriptionResponse => ({
+export const createResponse = (patch: Partial<SubscriptionResponse> = {}): SubscriptionResponse => ({
   hasIdentity: true,
   isChosen: true,
   phase: 'none',
