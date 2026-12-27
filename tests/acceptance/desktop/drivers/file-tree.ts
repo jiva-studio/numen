@@ -3,6 +3,7 @@ import { expect, type Locator } from 'playwright/test'
 import { dragRowOnto } from '../../../e2e/desktop/tests/support/layout.js'
 import { listFiles } from '../../../e2e/desktop/tests/support/vault.js'
 import { FileTree } from './components/FileTree.js'
+import { TaskList } from './components/TaskList.js'
 import { assertEntry, getAncestors, getTableBody } from './rules.js'
 import type { Scenario } from './scenario.js'
 
@@ -16,6 +17,7 @@ export class FileTreeDriver {
   private async showTree(): Promise<void> {
     await this.scenario.ensureWorkspace()
     await this.scenario.closePalette()
+    await new TaskList(this.scenario.page).close()
     await this.tree.showTab()
   }
 
