@@ -221,6 +221,13 @@ func TestAFileIsSavedOnlyOverWhatWasRead(t *testing.T) {
 	if before.GetHash() != domain.HashContent([]byte("body")) || after.GetHash() != domain.HashContent([]byte("new")) || after.GetVersion() <= before.GetVersion() {
 		t.Errorf("the stat went from %v to %v, want the hash of each content and a higher version", before, after)
 	}
+	found, err := client.StatFile(t.Context(), connect.NewRequest(&v1.StatFileRequest{Path: "samples/A.md"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stat := found.Msg.GetStat(); stat.GetHash() != after.GetHash() || stat.GetVersion() != after.GetVersion() {
+		t.Errorf("a stat after the write returned %v, the write returned %v", stat, after)
+	}
 	second, err := client.WriteFile(t.Context(), connect.NewRequest(&v1.WriteFileRequest{
 		Path: "samples/A.md", Content: []byte("again"), Baseline: read.Msg.GetStat(),
 	}))
