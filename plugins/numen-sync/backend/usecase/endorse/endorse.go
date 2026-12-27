@@ -172,10 +172,8 @@ func (u *Endorse) confirmVault(ctx context.Context, target vault, own []byte, re
 		if err != nil || len(stored) == 0 {
 			return err
 		}
-		if vaultlink.GetNewestEpoch(target.keys) < target.keyEpoch {
-			if target.keys, err = u.deps.Rotation.RotateRemote(ctx, target.remote); err != nil {
-				return err
-			}
+		if target.keys, err = u.readCurrentKeys(ctx, target); err != nil {
+			return err
 		}
 		for start := 0; start < len(stored); start += note.BatchFiles {
 			if err := u.commit(ctx, target, own, stored[start:min(start+note.BatchFiles, len(stored))]); err != nil {
@@ -191,6 +189,13 @@ func (u *Endorse) confirmVault(ctx context.Context, target vault, own []byte, re
 		return ErrNotEndorsed
 	}
 	return nil
+}
+
+func (u *Endorse) readCurrentKeys(ctx context.Context, target vault) ([]vaultlink.VaultKey, error) {
+	if vaultlink.GetNewestEpoch(target.keys) >= target.keyEpoch {
+		return target.keys, nil
+	}
+	return u.deps.Rotation.RotateRemote(ctx, target.remote)
 }
 
 func (u *Endorse) listHeads(ctx context.Context, target vault, revoked [][]byte) ([]*note.StoredRevision, error) {
