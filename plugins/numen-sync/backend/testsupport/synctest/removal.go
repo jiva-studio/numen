@@ -21,13 +21,14 @@ func (c *Computer) CommitRemoval(t *testing.T, vault transfer.Vault, notePath st
 	if err != nil {
 		t.Fatal(err)
 	}
-	sealed, err := syncformat.New().SealVaultMeta(rand.Reader, vault.Key, vault.ID, previous.FileID, note.Meta{Path: notePath, Size: 0, MTime: 0, Hash: "", Key: key, Kind: note.KindMarkdown})
+	newest := vault.GetNewest()
+	sealed, err := syncformat.New().SealVaultMeta(rand.Reader, newest.Key, vault.ID, previous.FileID, note.Meta{Path: notePath, Size: 0, MTime: 0, Hash: "", Key: key, Kind: note.KindMarkdown})
 	if err != nil {
 		t.Fatal(err)
 	}
 	revision := &syncv1.Revision{
 		VaultId: vault.ID, FileId: previous.FileID, ParentRev: previous.RevID, Deleted: true, EncMeta: sealed, FileVersion: previous.Record.Version + 1,
-		PathHash: note.HashPath(vault.Key, notePath), AuthorDeviceSignKey: signKey,
+		PathHash: note.HashPath(vault.Key, notePath), AuthorDeviceSignKey: signKey, Epoch: newest.Epoch,
 	}
 	if revision.Signature, err = c.Account.SignAsDevice(t.Context(), syncprotocol.GetRevisionMessage(revision)); err != nil {
 		t.Fatal(err)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/restore"
@@ -198,10 +199,11 @@ func TestSyncVault_SendsTheNoteOfAComputerThatWasAwayDuringTheRestoreOnce(t *tes
 
 	sync(t, p.b, target)
 
-	wantServerNote(t, p, "Shopping list.md", "eggs")
 	if got := countCommits(p); got != commits+1 {
 		t.Errorf("commits = %d, want %d: one commit for the note", got, commits+1)
 	}
+	sync(t, p.a, source)
+	wantServerNote(t, p, "Shopping list.md", "eggs")
 }
 
 func TestSyncVault_ListsTheVaultConnectedAfterTheBackupAgain(t *testing.T) {
@@ -456,8 +458,11 @@ func TestSyncVault_RecreatesVaultOnCatalogEntryOfOtherIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || !bytes.Equal(entries[0].GetAuthorDeviceSignKey(), public.DeviceSignKey) {
-		t.Errorf("catalog = %d entries, want one authored by this device", len(entries))
+	isByOther := func(entry *syncv1.CatalogEntry) bool {
+		return !bytes.Equal(entry.GetAuthorDeviceSignKey(), public.DeviceSignKey)
+	}
+	if len(entries) == 0 || !entries[0].GetCreatesVault() || slices.ContainsFunc(entries, isByOther) {
+		t.Errorf("catalog = %d entries, want the vault created again and every entry authored by this device", len(entries))
 	}
 }
 
