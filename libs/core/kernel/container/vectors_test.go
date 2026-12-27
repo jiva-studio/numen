@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -16,6 +17,7 @@ import (
 // A container with no configuration builds no embedder, and the machine's own
 // settings are not read here.
 func TestAContainerWithoutSettingsEmbedsWithNothing(t *testing.T) {
+	t.Parallel()
 	cfg := container.NewTestInstallation(container.Config{}, nil)
 	if cfg.EmbedderReady() {
 		t.Error("embedder is ready when no plugin host is configured")
@@ -47,6 +49,7 @@ func TestAContainerWithoutSettingsEmbedsWithNothing(t *testing.T) {
 }
 
 func TestAnEmbeddingPluginIsReadyWherePluginIsAvailable(t *testing.T) {
+	t.Parallel()
 	cfg := container.NewTestInstallation(container.Config{}, nil)
 	if cfg.EmbedderReady() {
 		t.Error("embedder is ready when no plugin host is configured")
@@ -82,8 +85,9 @@ func TestAnEmbeddingPluginIsReadyWherePluginIsAvailable(t *testing.T) {
 // When the embedding plugin is absent, search queries seamlessly fall back to
 // lexical full-text search without throwing errors.
 func TestSearchDegradesGracefullyWithoutPlugin(t *testing.T) {
+	t.Parallel()
 	db, err := container.OpenIndex(container.Config{
-		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")},
+		Paths: container.Paths{IndexPath: indexfile.GetPath(t)},
 	}, container.NewResources(), t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -128,6 +132,7 @@ func writeEmbeddingPlugin(t *testing.T, manifest string) *pluginhost.Host {
 // The provider is the plugin that declares the capability. A plugin that only
 // names the embedding service is not queried for vectors.
 func TestAPluginWithoutTheEmbeddingCapabilityIsNotTheProvider(t *testing.T) {
+	t.Parallel()
 	host := writeEmbeddingPlugin(t, `{
 		"id": "test.vectors",
 		"name": "Vectors",
@@ -148,6 +153,7 @@ func TestAPluginWithoutTheEmbeddingCapabilityIsNotTheProvider(t *testing.T) {
 
 // With the provider disabled, the vault is read and searched by its words.
 func TestSearchWithDisabledEmbeddingProviderMatchesWords(t *testing.T) {
+	t.Parallel()
 	host := writeEmbeddingPlugin(t, `{
 		"id": "test.vectors",
 		"name": "Vectors",

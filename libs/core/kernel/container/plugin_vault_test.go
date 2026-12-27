@@ -34,6 +34,7 @@ func openPluginVault(t *testing.T, notes map[string]string) (domain.Vault, func(
 }
 
 func TestAPluginNoteIsInTheIndexOnceItsFileIsScanned(t *testing.T) {
+	t.Parallel()
 	v, current, assembly := openPluginVault(t, getNote())
 	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{})
 	if err != nil {
@@ -54,6 +55,7 @@ func TestAPluginNoteIsInTheIndexOnceItsFileIsScanned(t *testing.T) {
 }
 
 func TestAPluginKeepsItsFolderAndItsCacheApart(t *testing.T) {
+	t.Parallel()
 	_, current, assembly := openPluginVault(t, getNote())
 	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{})
 	if err != nil {
@@ -84,6 +86,7 @@ func TestAPluginKeepsItsFolderAndItsCacheApart(t *testing.T) {
 }
 
 func TestAnotherVaultOfTheInstallationIsWorkedByItsIdentity(t *testing.T) {
+	t.Parallel()
 	v, _, assembly := openPluginVault(t, getNote())
 	nothing := func() (domain.Vault, bool) { return domain.Vault{}, false }
 	shared, err := assembly.OpenPluginVault(nothing, container.PluginVaultHooks{})
@@ -110,6 +113,7 @@ func TestAnotherVaultOfTheInstallationIsWorkedByItsIdentity(t *testing.T) {
 }
 
 func TestAWriteByAPluginIsReportedToTheWindow(t *testing.T) {
+	t.Parallel()
 	_, current, assembly := openPluginVault(t, getNote())
 	notifyCount := 0
 	shared, err := assembly.OpenPluginVault(current, container.PluginVaultHooks{WriteWake: func(domain.VaultID) { notifyCount++ }})
@@ -127,6 +131,7 @@ func TestAWriteByAPluginIsReportedToTheWindow(t *testing.T) {
 }
 
 func TestAPluginLooksUpTheNotesAndTheLinksOfTheVault(t *testing.T) {
+	t.Parallel()
 	_, shared := openScannedPluginVault(t, map[string]string{
 		"Rivers/Danube.md": "# Danube\n",
 		"Ships/Danube.md":  "# Danube\n",

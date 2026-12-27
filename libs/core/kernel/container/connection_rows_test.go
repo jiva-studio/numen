@@ -71,6 +71,7 @@ func openRowsInstallation(t *testing.T) (TestInstallation, string) {
 }
 
 func TestTheConnectionsListWhereTheirRowsAre(t *testing.T) {
+	t.Parallel()
 	cfg, _ := openRowsInstallation(t)
 
 	entries, err := connectionwiring.OpenConnectionUseCases(getConnectionPlugins(cfg.buildPluginInstall(), cfg.Execution), cfg.buildSettingsWiring(), cfg.buildVaultWiring()).List.Execute(t.Context())
@@ -85,6 +86,7 @@ func TestTheConnectionsListWhereTheirRowsAre(t *testing.T) {
 }
 
 func TestDeletingAConnectionRemovesTheRowsThatNameItFromTheFile(t *testing.T) {
+	t.Parallel()
 	cfg, path := openRowsInstallation(t)
 
 	useCases := connectionwiring.OpenConnectionUseCases(getConnectionPlugins(cfg.buildPluginInstall(), cfg.Execution), cfg.buildSettingsWiring(), cfg.buildVaultWiring())
@@ -109,6 +111,7 @@ func TestDeletingAConnectionRemovesTheRowsThatNameItFromTheFile(t *testing.T) {
 }
 
 func TestAWriteOfRowsThatNameNoConnectionIsRefused(t *testing.T) {
+	t.Parallel()
 	cfg, _ := openRowsInstallation(t)
 
 	err := GetSettingsWriter(cfg)([]settingsdomain.Setting{{Path: []string{rowsPlugin, "connections"}, JSON: `[{"connection":"c00000000","model":"m"}]`}})
@@ -119,6 +122,7 @@ func TestAWriteOfRowsThatNameNoConnectionIsRefused(t *testing.T) {
 }
 
 func TestAPluginAsksTheRowsOfItsOwnSettingForAConnection(t *testing.T) {
+	t.Parallel()
 	cfg, _ := openRowsInstallation(t)
 	connectionwiring.SetModelCalls(getConnectionPlugins(cfg.buildPluginInstall(), cfg.Execution), cfg.buildSettingsWiring(), cfg.buildVaultWiring(), noNotices{}.ReportSetAside)
 
@@ -139,6 +143,7 @@ func TestAPluginAsksTheRowsOfItsOwnSettingForAConnection(t *testing.T) {
 }
 
 func TestAPluginWithoutRowsGetsNoConnection(t *testing.T) {
+	t.Parallel()
 	cfg, _ := openRowsInstallation(t)
 	connectionwiring.SetModelCalls(getConnectionPlugins(cfg.buildPluginInstall(), cfg.Execution), cfg.buildSettingsWiring(), cfg.buildVaultWiring(), noNotices{}.ReportSetAside)
 
@@ -151,6 +156,7 @@ func TestAPluginWithoutRowsGetsNoConnection(t *testing.T) {
 
 // A reader of the setting changes is notified that the connections changed once a connection is deleted.
 func TestDeletingAConnectionTellsTheReadersOfTheSettings(t *testing.T) {
+	t.Parallel()
 	cfg, _ := openRowsInstallation(t)
 	changes, stop := settingswiring.GetFeed(cfg.buildSettingsWiring()).Subscribe()
 	t.Cleanup(stop)

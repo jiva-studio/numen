@@ -18,6 +18,7 @@ func applyingHost(applied *[]string) settingsusecase.PluginSettingApplier {
 }
 
 func TestAPluginChangeIsReportedOnceTheHostAppliedTheSettings(t *testing.T) {
+	t.Parallel()
 	var applied []string
 	c := NewTestInstallation(Config{}, &TestPlugins{
 		Execution:   &PluginExecution{Runtime: pluginRuntime{pluginBinding: absent.Runtime{}}},
@@ -39,6 +40,7 @@ func TestAPluginChangeIsReportedOnceTheHostAppliedTheSettings(t *testing.T) {
 }
 
 func TestAPluginChangeIsNotReportedAfterTheWatchStops(t *testing.T) {
+	t.Parallel()
 	c := NewTestInstallation(Config{}, &TestPlugins{
 		Execution:   &PluginExecution{Runtime: pluginRuntime{pluginBinding: absent.Runtime{}}},
 		Preferences: &PluginPreferences{ApplySetting: applyingHost(new([]string))},

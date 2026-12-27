@@ -31,6 +31,7 @@ func readFrontendSource(t *testing.T, dir string) string {
 var registersTab = regexp.MustCompile(`\bregister\.(addTabKind|addReader)\b`)
 
 func TestAPluginThatRegistersTabsDeclaresThemInItsManifest(t *testing.T) {
+	t.Parallel()
 	checked := 0
 	for _, one := range getPluginManifests(t) {
 		source := readFrontendSource(t, one.Dir)
@@ -54,6 +55,7 @@ func TestAPluginThatRegistersTabsDeclaresThemInItsManifest(t *testing.T) {
 }
 
 func TestTheGeneratedPluginIndexEqualsTheManifests(t *testing.T) {
+	t.Parallel()
 	// The plugin index make plugins_index writes next to the manifests of the plugins.
 	indexPath := filepath.Join(modulesRoot, "plugins", indexsource.FileName)
 	manifests := slices.DeleteFunc(getPluginManifests(t), func(one pluginManifest) bool { return !one.Manifest.IsPublic })
@@ -97,6 +99,7 @@ func writeCatalogPlugin(t *testing.T, dir, id, targets string) {
 }
 
 func TestTheCatalogListsThePluginsOnDiskWithTheirEnabledFlagAndTheAvailableOnes(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writeCatalogPlugin(t, dir, "org.example.on", `"desktop.notes"`)
 	writeCatalogPlugin(t, dir, "org.example.off", `"desktop.notes"`)
@@ -153,6 +156,7 @@ func findEntry(listing catalog.EntryList, id string) (catalog.Entry, bool) {
 }
 
 func TestAnInstallationThatNamesNoTargetHasNoCatalog(t *testing.T) {
+	t.Parallel()
 	cfg := NewTestInstallation(Config{}, newPluginHost(t, "desktop.notes", t.TempDir()))
 
 	if getPluginCatalog(cfg.Resources.PluginCatalog, getErrorHandler(cfg.IndexPath, cfg.Resources)) != nil {

@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -23,7 +24,7 @@ import (
 func makeIndex(t *testing.T) *container.Index {
 	t.Helper()
 	db, err := container.OpenIndex(container.Config{
-		Paths: container.Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")},
+		Paths: container.Paths{IndexPath: indexfile.GetPath(t)},
 	}, container.NewResources(), t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -57,6 +58,7 @@ func missingVault(t *testing.T) domain.Vault {
 }
 
 func TestAScanConsumesItsTurnsFromTheIndexAndHonorsARebuild(t *testing.T) {
+	t.Parallel()
 	db := makeIndex(t)
 
 	scan := container.Scan(container.NewTestInstallation(container.Config{ShouldRebuildIndex: true}, nil), db)
@@ -72,6 +74,7 @@ func TestAScanConsumesItsTurnsFromTheIndexAndHonorsARebuild(t *testing.T) {
 }
 
 func TestTheSplitOfASourceIsGivenWhatItReadsWith(t *testing.T) {
+	t.Parallel()
 	db := makeIndex(t)
 	v := vaulttest.NewVault(t, map[string]string{"a.md": "# A\n"})
 	target := container.NewTestInstallation(container.Config{
@@ -92,6 +95,7 @@ func TestTheSplitOfASourceIsGivenWhatItReadsWith(t *testing.T) {
 }
 
 func TestTheVectorsOfASourceAreMadeByTheModelGiven(t *testing.T) {
+	t.Parallel()
 	db := makeIndex(t)
 	v := vaulttest.NewVault(t, map[string]string{"a.md": "# A\n\nsome words to be cut into a chunk\n"})
 	target := container.NewTestInstallation(container.Config{Paths: container.Paths{ServiceDir: ".numen"}}, nil)
@@ -120,6 +124,7 @@ func TestTheVectorsOfASourceAreMadeByTheModelGiven(t *testing.T) {
 }
 
 func TestAVaultWhoseFolderIsMissingIsNotMadeSearchable(t *testing.T) {
+	t.Parallel()
 	db := makeIndex(t)
 	target := container.NewTestInstallation(container.Config{Paths: container.Paths{ServiceDir: ".numen"}}, nil)
 	v := missingVault(t)
@@ -180,6 +185,7 @@ func unembeddedAfterAModelSwitch(t *testing.T, shouldRebuild bool) int {
 // selected; every other run keeps them, so switching back to a model finds all
 // of its vectors present.
 func TestOnlyARebuildForgetsTheVectorsOfAnotherModel(t *testing.T) {
+	t.Parallel()
 	if got := unembeddedAfterAModelSwitch(t, false); got != 0 {
 		t.Errorf("a run that was not a rebuild forgot the vectors of the first model: %d chunks need one", got)
 	}
@@ -207,6 +213,7 @@ func makeSwitchedIndex(t *testing.T) (*container.Index, domain.Vault) {
 // A rebuild that cannot delete the vectors of the other model fails and
 // reports the error.
 func TestARebuildThatCannotForgetTheOtherVectorsIsRefused(t *testing.T) {
+	t.Parallel()
 	db, v := makeSwitchedIndex(t)
 	raw, err := sql.Open("sqlite", db.File)
 	if err != nil {
@@ -228,6 +235,7 @@ func TestARebuildThatCannotForgetTheOtherVectorsIsRefused(t *testing.T) {
 }
 
 func TestSearch_WithoutModelUsesWords(t *testing.T) {
+	t.Parallel()
 	cfg, vault := makeScannedVault(t)
 
 	found, err := container.NewSearch(cfg, read(t, cfg), nil, nil).Execute(t.Context(), vault, "disorder", search.Parameters{})

@@ -71,6 +71,7 @@ func countNotices(notices []string, words ...string) int {
 }
 
 func TestAValueOfTheWrongTypeInTheShellIsDroppedAndTheFileReads(t *testing.T) {
+	t.Parallel()
 	cfg, _ := installationWith(t, `{"app":{"appearance":{"textScale":"big"}}}`)
 	got, err := cfg.Settings()
 	if err != nil {
@@ -85,6 +86,7 @@ func TestAValueOfTheWrongTypeInTheShellIsDroppedAndTheFileReads(t *testing.T) {
 }
 
 func TestAnObjectWhereAPluginDeclaresTextIsDroppedAndTheFileReads(t *testing.T) {
+	t.Parallel()
 	cfg, _ := installationWith(t, `{"`+importerID+`":{"ytDlp":{"environment":{"A":"b"}},"retries":5}}`)
 	got, err := cfg.Settings()
 	if err != nil {
@@ -100,6 +102,7 @@ func TestAnObjectWhereAPluginDeclaresTextIsDroppedAndTheFileReads(t *testing.T) 
 }
 
 func TestATextWhereAPluginDeclaresANumberIsDroppedAndTheFileReads(t *testing.T) {
+	t.Parallel()
 	cfg, _ := installationWith(t, `{"`+importerID+`":{"retries":"many","verbose":true}}`)
 	got, err := cfg.Settings()
 	if err != nil {
@@ -115,6 +118,7 @@ func TestATextWhereAPluginDeclaresANumberIsDroppedAndTheFileReads(t *testing.T) 
 }
 
 func TestATextWhereThePluginIsSwitchedOnOrOffIsDroppedAndTheFileReads(t *testing.T) {
+	t.Parallel()
 	cfg, _ := installationWith(t, `{"`+importerID+`":{"enabled":"yes","retries":2}}`)
 	got, err := cfg.Settings()
 	if err != nil {
@@ -130,6 +134,7 @@ func TestATextWhereThePluginIsSwitchedOnOrOffIsDroppedAndTheFileReads(t *testing
 }
 
 func TestTheFileIsUnchangedByReadingValuesOfTheWrongType(t *testing.T) {
+	t.Parallel()
 	const body = `{"app":{"appearance":{"textScale":"big"}},"` + importerID +
 		`":{"ytDlp":{"a":1},"retries":"many","enabled":"yes"}}`
 	cfg, path := installationWith(t, body)
@@ -146,6 +151,7 @@ func TestTheFileIsUnchangedByReadingValuesOfTheWrongType(t *testing.T) {
 }
 
 func TestAFileThatIsNoJSONStillStopsTheReadAndNamesTheFile(t *testing.T) {
+	t.Parallel()
 	cfg, path := installationWith(t, `{"app": {"appearance": `)
 	_, err := cfg.Settings()
 	if err == nil {
@@ -157,6 +163,7 @@ func TestAFileThatIsNoJSONStillStopsTheReadAndNamesTheFile(t *testing.T) {
 }
 
 func TestOldKeysOfTheFileAreIgnoredWithNoticesThatNameThemAndNothingIsCarriedIntoAPlugin(t *testing.T) {
+	t.Parallel()
 	const old = `{"importing":{"yt_dlp":{"environment":{"A":"b"}},"ffmpeg":{"command":["ffmpeg","-y"]}},"review":{"day_start_time":"05:00"}}`
 	cfg, path := installationWith(t, old)
 	got, err := cfg.Settings()
@@ -181,6 +188,7 @@ func TestOldKeysOfTheFileAreIgnoredWithNoticesThatNameThemAndNothingIsCarriedInt
 }
 
 func TestAnObjectInsideTheKeyPluginsIsIgnoredWithANotice(t *testing.T) {
+	t.Parallel()
 	cfg, _ := installationWith(t, `{"plugins":{"`+importerID+`":{"ytDlp":{"environment":{"A":"b"}}}}}`)
 	got, err := cfg.Settings()
 	if err != nil {
@@ -195,6 +203,7 @@ func TestAnObjectInsideTheKeyPluginsIsIgnoredWithANotice(t *testing.T) {
 }
 
 func TestNoPathCarriesAnOldKeyIntoASettingOfAPlugin(t *testing.T) {
+	t.Parallel()
 	removed := []string{"MigratePluginSettings", "collectPluginSettingsMigrations", "migrateOneSetting"}
 	files, err := filepath.Glob("*.go")
 	if err != nil {
