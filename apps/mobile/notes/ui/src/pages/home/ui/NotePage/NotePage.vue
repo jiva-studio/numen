@@ -87,7 +87,7 @@ function onSave(): void {
   >
     <div class="note-page__head">
       <Transition name="note-page__swap">
-        <p v-if="isTitleInView" class="note-page__folder">{{ file.folder || vaultName }}</p>
+        <p v-if="isTitleInView" class="note-page__folder">{{ vaultName || file.folder }}</p>
         <h1 v-else class="note-page__title">{{ file.title }}</h1>
       </Transition>
     </div>
