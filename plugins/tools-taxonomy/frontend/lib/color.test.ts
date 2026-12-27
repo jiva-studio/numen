@@ -23,6 +23,7 @@ describe('the color of a tag', () => {
 
   it('is the same for every spelling of a tag', () => {
     expect(getTagColor(' #Projects / Web ')).toBe(getTagColor('projects/web'))
+    expect(getTagColor('Harbour')).toBe(getTagColor('#harbour'))
   })
 
   it('is not one color for tags that differ only in characters outside the basic plane', () => {

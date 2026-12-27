@@ -1,5 +1,5 @@
 import { shallowRef, type ShallowRef } from 'vue'
-import type { StatusChange, SyncPhase, Vault } from '../vaults/api/vaults'
+import type { RemoteVault, StatusChange, SyncPhase, Vault } from '../vaults/api/vaults'
 
 /** The phase and the transfer counts of a synced vault that moves nothing. */
 export const NO_TRANSFER = {
@@ -10,6 +10,12 @@ export const NO_TRANSFER = {
   onDemandFiles: 0,
   onDemandBytes: 0,
 } as const
+
+/** The vaults of the cloud: one already on this device, and one that is not. */
+export const CLOUD_VAULTS: RemoteVault[] = [
+  { remoteId: 'aa11', name: 'Work', isConnected: true, sizeBytes: 1_048_576 },
+  { remoteId: 'bb22', name: 'Recipes', isConnected: false, sizeBytes: 3_670_016 },
+]
 
 /** A status source that answers the vaults and their one phase once, for a device with an identity that chose Numen Sync. */
 export const createStatusSource = (

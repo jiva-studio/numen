@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref, type Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { FileConflict, NoteTabState } from '@numen/plugin-sdk'
+import type { NoteTabState } from '@numen/plugin-sdk'
 import MarkdownNoteEditor from './MarkdownNoteEditor.vue'
 import { createNoteEditorEnvironment } from '../model/createNoteEditorEnvironment'
 import { createEditorSettingsContext } from '../testing/editorSettings'
@@ -124,51 +124,25 @@ describe('MarkdownNoteEditor error banner', () => {
   })
 })
 
-describe('MarkdownNoteEditor over a note whose file changed on disk', () => {
-  it('offers to keep the typed text or take the file, and passes the choice to the tab', async () => {
-    const fileConflict = ref<FileConflict>('stale')
-    const choices: string[] = []
+describe('MarkdownNoteEditor over a note whose file was removed', () => {
+  it('offers to write the text again, and passes the choice to the tab', async () => {
+    const fileConflict = ref<'gone' | null>('gone')
+    const keepMine = vi.fn()
     const wrapper = mountEditor({
-      props: {
-        path: 'notes/Tide.md',
-        state: createState({
-          fileConflict,
-          keepMine: () => {
-            choices.push('keep')
-          },
-          takeFile: () => {
-            choices.push('take')
-          },
-        }),
-      },
-    })
-    await nextTick()
-
-    const banner = wrapper.get('[role="alert"]')
-    expect(banner.text()).toContain('Saving paused: the file changed on disk.')
-    const answers = banner.findAll('button')
-    expect(answers.map((one) => one.text())).toStrictEqual(['Keep my version', 'Use disk version'])
-    await answers[0]!.trigger('click')
-    await answers[1]!.trigger('click')
-    expect(choices).toStrictEqual(['keep', 'take'])
-
-    fileConflict.value = null
-    await nextTick()
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-  })
-
-  it('offers to write the text again when the file was removed', async () => {
-    const wrapper = mountEditor({
-      props: {
-        path: 'notes/Tide.md',
-        state: createState({ fileConflict: ref<FileConflict>('gone') }),
-      },
+      props: { path: 'notes/Tide.md', state: createState({ fileConflict, keepMine }) },
     })
     await nextTick()
 
     const banner = wrapper.get('[role="alert"]')
     expect(banner.text()).toContain('the note was removed from the vault')
-    expect(banner.findAll('button').map((one) => one.text())).toStrictEqual(['Recreate it'])
+    const answers = banner.findAll('button')
+    expect(answers.map((one) => one.text())).toStrictEqual(['Recreate it'])
+    await answers[0]!.trigger('click')
+    expect(keepMine).toHaveBeenCalledOnce()
+
+    fileConflict.value = null
+    await nextTick()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 })
 

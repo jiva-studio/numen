@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -52,6 +53,7 @@ type fakeModel struct {
 
 func (f *fakeModel) Stream(_ context.Context, request conversation.Turn, emit func(string) error) (conversation.Reply, error) {
 	f.mu.Lock()
+	request.Messages = slices.Clone(request.Messages)
 	f.requests = append(f.requests, request)
 	one := f.turns[min(len(f.requests), len(f.turns))-1]
 	f.mu.Unlock()

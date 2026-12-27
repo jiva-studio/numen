@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, within } from 'storybook/test'
-import type { RemoteVault, Vault, VaultsClient } from '../api/vaults'
+import type { Vault, VaultsClient } from '../api/vaults'
 import GetVaultDialog from './GetVaultDialog.vue'
 import { decorateWithFrame } from '../../testing/storyFrame'
-import { NO_TRANSFER } from '../../testing/vaultFixture'
+import { CLOUD_VAULTS, NO_TRANSFER } from '../../testing/vaultFixture'
 import '../../styles.css'
 import '../../ui/settings.css'
 
@@ -19,14 +19,9 @@ const vault = (id: string, state: Vault['state']): Vault => ({
   problem: '',
 })
 
-const cloud: RemoteVault[] = [
-  { remoteId: 'aa11', name: 'Work', isConnected: true, sizeBytes: 1_048_576 },
-  { remoteId: 'bb22', name: 'Recipes', isConnected: false, sizeBytes: 3_670_016 },
-]
-
 const createClient = (vaults: Vault[], differCount = 0): VaultsClient => ({
   listVaults: () => Promise.resolve({ vaults }),
-  listRemoteVaults: () => Promise.resolve({ vaults: cloud }),
+  listRemoteVaults: () => Promise.resolve({ vaults: CLOUD_VAULTS }),
   getConnectPreview: () => Promise.resolve({ differCount }),
   resolveDeletions: () => Promise.resolve(),
   connectVault: () => Promise.resolve(),

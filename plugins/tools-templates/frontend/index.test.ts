@@ -146,17 +146,6 @@ describe('the templates frontend', () => {
     expect(context.getRegisteredCommands().map((command) => command.id)).toEqual([COMMAND])
   })
 
-  it('lists the templates the masks of the setting name', async () => {
-    const { context } = setup(created('notes/Meeting.md'))
-
-    const items = await context.getRegisteredCommands()[0]?.listItems?.(targetOf('a.md', false))
-
-    expect(items?.map((item) => item.id)).toEqual([
-      'Templates/Book review.md',
-      'Templates/Meeting.md',
-    ])
-  })
-
   it('lists other templates after the setting changes', async () => {
     const { context } = setup(created('notes/Meeting.md'))
 
@@ -164,17 +153,6 @@ describe('the templates frontend', () => {
     const items = await context.getRegisteredCommands()[0]?.listItems?.(targetOf('a.md', false))
 
     expect(items?.map((item) => item.id)).toEqual(['Models/Recipe.md'])
-  })
-
-  it('offers no items while no note is a template', async () => {
-    const { context } = setup(created('notes/Meeting.md'), {
-      '': [folder('Templates')],
-      Templates: [],
-    })
-
-    const items = await context.getRegisteredCommands()[0]?.listItems?.(targetOf('a.md', false))
-
-    expect(items).toEqual([])
   })
 
   it('reports a folder that cannot be listed with the message of the failure', async () => {

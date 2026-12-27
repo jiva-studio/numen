@@ -763,6 +763,10 @@ func TestScanLocalChangesAsksForAWakeWhenAChangeItLeftForLaterSettles(t *testing
 	if len(spy.times) != 1 || spy.vaults[0] != "v1" || !spy.times[0].Equal(written.Add(settleTime)) {
 		t.Errorf("wakes = %v at %v, want v1 once at %v", spy.vaults, spy.times, written.Add(settleTime))
 	}
+	sf.clock.now = written.Add(settleTime)
+	if paths := sf.listPaths(t, map[string]string{"Shopping list.md": "h1"}); len(paths) != 1 {
+		t.Errorf("paths once the note is ten seconds old = %v, want the note without a new change", paths)
+	}
 }
 
 func TestScanLocalChangesAsksForAWakeToReadAChangedFileItCouldNotRead(t *testing.T) {
@@ -798,9 +802,12 @@ func TestScanLocalChangesExecuteSightings(t *testing.T) {
 		sf.sightings.snapshots["a.md"] = note.FileSnapshot{Hash: "old", Size: 3, SourceID: 1}
 		sf.files.stats["a.md"] = domain.FileStat{Hash: "new", Size: 5, ModTime: modTime}
 
-		_, seen, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		changes, seen, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
+		}
+		if len(changes) != 1 || changes[0].Hash != "new" {
+			t.Errorf("changes = %+v, want one change with the new hash", changes)
 		}
 		got, isPresent := seen["a.md"]
 		if !isPresent || got.Hash != "new" || got.Size != 5 || got.ModifiedAt != modTime.UnixNano() {

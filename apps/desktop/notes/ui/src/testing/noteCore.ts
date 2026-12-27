@@ -7,7 +7,7 @@ import { NOTE_ERROR_CODE, parseFingerprint, type NoteErrorCodeValue } from '@num
 import type { CoreAnswers } from '@numen/core-client/testing'
 import { formatFingerprint } from '@numen/plugin-host'
 import { createNoteApi, type NoteApi } from '@/entities/note'
-import type { Result } from '@numen/result'
+import { asFailure, asValue, type Result } from '@numen/result'
 import { createAnsweredClients } from './coreAnswers'
 
 /** What a read or a write of a note returned: its prose and the file it is in, or why it is not. */
@@ -20,6 +20,7 @@ export interface NoteCore {
     path: string,
     body: string,
     observed: { readonly prose: string; readonly stat: string } | null,
+    isOtherVersionKept: boolean,
   ): Promise<NoteAnswer>
 }
 
@@ -66,6 +67,7 @@ export const createNoteAnswers = (core: Partial<NoteCore>): CoreAnswers => {
                 stat: formatFingerprint(request.baseline.fileStat) ?? '',
               }
             : null,
+          request.isOtherVersionKept,
         ),
       )
   }
@@ -75,3 +77,41 @@ export const createNoteAnswers = (core: Partial<NoteCore>): CoreAnswers => {
 /** The note calls of a window whose core reads and writes notes as `core` says. */
 export const answerNotes = (core: Partial<NoteCore>): NoteApi =>
   createNoteApi(createAnsweredClients(createNoteAnswers(core)).notes)
+
+/** The file a note with this prose is in. */
+export const statFile = (body: string): string => `1:0: 1 at:${body}`
+
+const isObservedProse = (body: string, observed: Parameters<NoteCore['write']>[2]): boolean =>
+  body === observed?.prose || statFile(body) === observed?.stat
+
+/**
+ * Notes held in memory, and what the core answers about them. A note that is not as the caller
+ * observed it is answered as changed; for a caller that keeps the other version its prose goes to
+ * `copies` and the note is written.
+ */
+export function createNoteFiles(overrides: Partial<NoteCore> = {}) {
+  const files = new Map<string, string>()
+  const wrote: { path: string; body: string }[] = []
+  const copies: { path: string; body: string }[] = []
+  const core: NoteCore = {
+    read: (path) => {
+      const body = files.get(path)
+      return Promise.resolve(
+        body === undefined ? asFailure('notFound') : asValue({ body, at: statFile(body) }),
+      )
+    },
+    write: (path, body, observed, isOtherVersionKept) => {
+      wrote.push({ path, body })
+      const existing = files.get(path)
+      if (observed && existing === undefined) return Promise.resolve(asFailure('notFound'))
+      if (existing !== undefined && !isObservedProse(existing, observed)) {
+        if (!isOtherVersionKept) return Promise.resolve(asFailure('changed'))
+        if (existing !== body) copies.push({ path, body: existing })
+      }
+      files.set(path, body)
+      return Promise.resolve(asValue({ body: '', at: statFile(body) }))
+    },
+    ...overrides,
+  }
+  return { core, files, wrote, copies }
+}

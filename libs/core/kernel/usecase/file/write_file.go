@@ -17,19 +17,12 @@ type FileWriters interface {
 
 // WriteFile replaces a file of a vault, a note or any other file, and updates the index for it.
 type WriteFile struct {
-	writers   FileWriters
-	index     edit.IndexUpdater
-	admission vaultport.WriteAdmission
+	writers FileWriters
+	index   edit.IndexUpdater
 }
 
 func NewWriteFile(writers FileWriters, index edit.IndexUpdater) WriteFile {
 	return WriteFile{writers: writers, index: index}
-}
-
-// WithAdmission returns the use case that writes only what admission admits.
-func (u WriteFile) WithAdmission(admission vaultport.WriteAdmission) WriteFile {
-	u.admission = admission
-	return u
 }
 
 // WriteResult is the file stat a write left, with its hash and the version of the vault. IndexOutdated is true
@@ -48,11 +41,6 @@ func (u WriteFile) Execute(
 	if err := vaultdomain.CheckWrite(ctx, v); err != nil {
 		return WriteResult{}, err
 	}
-	release, err := u.admission.Begin()
-	if err != nil {
-		return WriteResult{}, err
-	}
-	defer release()
 	writer, err := u.writers.OpenFileWriter(v)
 	if err != nil {
 		return WriteResult{}, err

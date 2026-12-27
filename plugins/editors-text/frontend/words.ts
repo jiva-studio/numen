@@ -4,10 +4,7 @@ import type { FileFailure } from '@numen/plugin-sdk'
 // Stryker disable StringLiteral: interface copy that code never compares
 export const WORDS = {
   title: 'Text Editor',
-  stale: 'Saving paused: the file changed on disk.',
   gone: 'Saving paused: the file was removed from the vault. Your text is kept.',
-  keep: 'Keep my version',
-  take: 'Use disk version',
   makeAgain: 'Recreate it',
 }
 

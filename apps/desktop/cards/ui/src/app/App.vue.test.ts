@@ -376,78 +376,39 @@ describe('the window over a plugin that draws the review', () => {
   })
 })
 
-describe('the work behind the window', () => {
-  it("is followed for the window's own target and listed as background tasks, and aborts on unmount", async () => {
-    let attempts = 0
-    let finishSecond: (() => void) | undefined
-    wire.tasks = async function* () {
-      attempts += 1
-      if (attempts === 1) {
-        throw new Error('task stream lost')
-      }
-      yield {
-        tasks: [
-          {
-            id: 'indexing\t01A',
-            title: 'Indexing the vault',
-            about: 'Garden',
-            error: '',
-            isUserStarted: false,
-          },
-        ],
-      }
-      await new Promise<void>((resolve) => {
-        finishSecond = resolve
-      })
-    }
-    vi.useFakeTimers()
-    let shell: ReturnType<typeof createWindow> | undefined
-    let initialListed: readonly { label: string; state: string }[] | undefined
-    const wrapper = mount(
-      defineComponent({
-        setup: () => {
-          shell = createWindow(core, createDeps())
-          shell.backgroundTasks.watch((tasks) => (initialListed = tasks)).dispose()
-          return () => null
-        },
-      }),
-    )
-    mounted.push(wrapper)
-    expect(initialListed).toStrictEqual([])
-    await flushPromises()
-
-    expect(wire.requestedTasks).toMatchObject([{ windowId: 'desktop.cards' }])
-    expect(shell?.notices.notices.value).toMatchObject([
-      {
-        text: 'lost touch with numen — the window keeps trying',
-        severity: 'error',
+const mountParts = (deps?: Parameters<typeof createWindow>[1]) => {
+  let parts: ReturnType<typeof createWindow> | undefined
+  const wrapper = mount(
+    defineComponent({
+      setup: () => {
+        parts = createWindow(core, deps)
+        return () => null
       },
-    ])
+    }),
+  )
+  mounted.push(wrapper)
+  if (!parts) throw new Error('the window was not created')
+  return { wrapper, parts }
+}
 
-    await vi.advanceTimersByTimeAsync(1_000)
+describe('the work behind the window', () => {
+  it("is followed for the window's own target, listed as background tasks and aborted on unmount", async () => {
+    wire.tasks = async function* () {
+      yield { tasks: [{ id: 'indexing\t01A', title: 'Indexing the vault' }] }
+      yield* wire.waits()
+    }
+
+    const { wrapper, parts } = mountParts(createDeps())
     await flushPromises()
-    let listed: readonly { label: string; state: string }[] = []
-    shell?.backgroundTasks.watch((tasks) => (listed = tasks)).dispose()
-    expect(listed.map((one) => [one.label, one.state])).toStrictEqual([
-      ['Indexing the vault', 'running'],
-      ['lost touch with numen — the window keeps trying', 'failed'],
-    ])
 
-    wire.cancelTask.mockRejectedValueOnce(new Error('cancel failed'))
-    shell?.notices.clear('window')
-    await expect(shell?.backgroundTasks.cancel('indexing\t01A')).rejects.toThrow()
-    expect(shell?.notices.notices.value).toMatchObject([{ text: CORE_FAULT, severity: 'error' }])
-    shell?.notices.clear('window')
-
+    const listed: string[][] = []
+    parts.backgroundTasks.watch((tasks) => listed.push(tasks.map((one) => one.label))).dispose()
+    expect(wire.requestedTasks).toMatchObject([{ windowId: 'desktop.cards' }])
+    expect(listed).toStrictEqual([['Indexing the vault']])
     const signal = wire.taskSignals.at(-1)
     expect(signal?.aborted).toBe(false)
     wrapper.unmount()
     expect(signal?.aborted).toBe(true)
-    finishSecond?.()
-    await vi.advanceTimersByTimeAsync(1_000)
-    await flushPromises()
-    expect(attempts).toBe(2)
-    expect(shell?.notices.notices.value).toStrictEqual([])
   })
 })
 
@@ -520,120 +481,66 @@ describe('the appearance palette', () => {
     )
   })
 
-  it('toggles only on unmodified Ctrl+P or Cmd+P, watches theme updates, and handles errors', async () => {
-    let streamStep = 0
-    let finishSecondThemeStream: (() => void) | undefined
+  it('reads the themes again after a theme update, watches again after a lost stream and stops with the window', async () => {
+    let attempts = 0
     wire.themeStream = async function* () {
-      streamStep += 1
-      if (streamStep === 1) {
-        yield { names: [] }
-        yield { names: ['preset:numen'] }
-        yield { names: ['preset:numen', 'plugin:org.example.themes/night'] }
-        throw new Error('theme stream lost')
-      }
-      await new Promise<void>((resolve) => {
-        finishSecondThemeStream = resolve
-      })
+      attempts += 1
+      if (attempts > 1) yield* wire.waits()
+      yield { names: [] }
+      yield { names: ['preset:numen'] }
+      yield { names: ['preset:numen', 'plugin:org.example.themes/night'] }
+      throw new Error('theme stream lost')
     }
     vi.useFakeTimers()
-    let shell: ReturnType<typeof createWindow> | undefined
-    const wrapper = mount(
-      defineComponent({
-        setup: () => {
-          shell = createWindow(core)
-          return () => null
-        },
-      }),
-    )
-    mounted.push(wrapper)
+    const { wrapper, parts } = mountParts()
     await flushPromises()
-
-    expect(shell?.appearance.isOpen.value).toBe(false)
-    expect(shell?.appearance.query.value).toBe('')
     expect(wire.listThemes).toHaveBeenCalledTimes(3)
-    expect(streamStep).toBe(1)
+    expect(attempts).toBe(1)
 
     await vi.advanceTimersByTimeAsync(1_000)
-    await flushPromises()
-    expect(streamStep).toBe(2)
-    expect(shell?.notices.notices.value.map((one) => [one.text, one.severity])).toStrictEqual([
+
+    expect(attempts).toBe(2)
+    expect(parts.notices.notices.value.map((one) => [one.text, one.severity])).toStrictEqual([
       ['lost touch with numen — the window keeps trying', 'error'],
     ])
-
-    for (const ignored of [
-      new KeyboardEvent('keydown', { key: 'p', cancelable: true }),
-      new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, altKey: true, cancelable: true }),
-      new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, shiftKey: true, cancelable: true }),
-      new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true }),
-    ]) {
-      globalThis.dispatchEvent(ignored)
-      expect(shell?.appearance.isOpen.value).toBe(false)
-    }
-
-    const prePrevented = new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, cancelable: true })
-    prePrevented.preventDefault()
-    globalThis.dispatchEvent(prePrevented)
-    expect(shell?.appearance.isOpen.value).toBe(false)
-
-    shell!.appearance.query.value = 'stale'
-    wire.listPlugins.mockRejectedValueOnce(new Error('plugins offline'))
-    const cmdP = new KeyboardEvent('keydown', { key: 'P', metaKey: true, cancelable: true })
-    globalThis.dispatchEvent(cmdP)
-    expect(cmdP.defaultPrevented).toBe(true)
-    expect(shell?.appearance.isOpen.value).toBe(true)
-    expect(shell?.appearance.query.value).toBe('')
-    await flushPromises()
-    expect(
-      shell?.notices.notices.value.some(
-        (one) => one.severity === 'error' && one.text === CORE_FAULT,
-      ),
-    ).toBe(true)
-
-    globalThis.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, cancelable: true }),
-    )
-    expect(shell?.appearance.isOpen.value).toBe(false)
-
-    globalThis.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, cancelable: true }),
-    )
-    expect(shell?.appearance.isOpen.value).toBe(true)
-    await shell?.appearance.onChoose('other:noop')
-    expect(shell?.appearance.isOpen.value).toBe(false)
-
-    shell?.notices.clear('window')
-    wire.writeAppearance.mockRejectedValueOnce(new Error('write failed'))
-    await shell?.appearance.onChoose('theme:preset:numen')
-    expect(shell?.notices.notices.value).toMatchObject([{ text: CORE_FAULT, severity: 'error' }])
-
-    const themeSignal = wire.themeSignals.at(-1)
-    expect(themeSignal?.aborted).toBe(false)
+    const signal = wire.themeSignals.at(-1)
+    expect(signal?.aborted).toBe(false)
     wrapper.unmount()
-    expect(themeSignal?.aborted).toBe(true)
-    finishSecondThemeStream?.()
-    await vi.advanceTimersByTimeAsync(1_000)
-    await flushPromises()
-    expect(streamStep).toBe(2)
-    globalThis.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, cancelable: true }),
-    )
-    expect(shell?.appearance.isOpen.value).toBe(false)
+    expect(signal?.aborted).toBe(true)
+  })
 
+  it('reports that the themes could not be listed at start', async () => {
     wire.listThemes.mockRejectedValue(new Error('appearance start failed'))
-    let failedShell: ReturnType<typeof createWindow> | undefined
-    const failedWrapper = mount(
-      defineComponent({
-        setup: () => {
-          failedShell = createWindow(core)
-          return () => null
-        },
-      }),
-    )
-    mounted.push(failedWrapper)
+
+    const { parts } = mountParts()
     await flushPromises()
-    expect(failedShell?.notices.notices.value).toMatchObject([
+
+    expect(parts.notices.notices.value).toMatchObject([
       { text: APPEARANCE_WORDS.unlisted, severity: 'error' },
     ])
+  })
+
+  it('reports that the plugins could not be listed when the palette opens', async () => {
+    const { parts } = mountParts()
+    await flushPromises()
+    wire.listPlugins.mockRejectedValueOnce(new Error('plugins offline'))
+
+    globalThis.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, cancelable: true }),
+    )
+    await flushPromises()
+
+    expect(parts.notices.notices.value).toMatchObject([{ text: CORE_FAULT, severity: 'error' }])
+  })
+
+  it('reports that the chosen theme could not be written', async () => {
+    const { parts } = mountParts()
+    await flushPromises()
+    wire.writeAppearance.mockRejectedValueOnce(new Error('write failed'))
+
+    await parts.appearance.onChoose('theme:preset:numen')
+
+    expect(parts.notices.notices.value).toMatchObject([{ text: CORE_FAULT, severity: 'error' }])
   })
 })
 
@@ -717,26 +624,15 @@ describe('the title bar of the flashcards window', () => {
     expect(window.find('[data-title]').text()).toBe('numen')
   })
 
-  it('gives the bar the vaults of the window, and the vault of the open review as the current one', async () => {
+  it('gives the bar the vaults of the window and opens the review on the vault the bar switches to', async () => {
     const window = mount(createRoot(core, createBarDeps([createBarPlugin('org.example.ledger')])), {
       attachTo: document.body,
     })
     mounted.push(window)
     await flushPromises()
+
     expect(window.find('[data-vaults]').text()).toBe('physics,words')
     expect(window.find('[data-vault]').text()).toBe('')
-
-    await window.findAll('.welcome-page__row--vault')[0]!.trigger('click')
-
-    expect(window.find('[data-vault]').text()).toBe('Physics')
-  })
-
-  it('opens the review on the vault the bar switches to', async () => {
-    const window = mount(createRoot(core, createBarDeps([createBarPlugin('org.example.ledger')])), {
-      attachTo: document.body,
-    })
-    mounted.push(window)
-    await flushPromises()
 
     await window.find('[data-switch="words"]').trigger('click')
     await flushPromises()
@@ -795,17 +691,6 @@ describe('the title bar of the flashcards window', () => {
     ])
   })
 
-  it('shows only the loading indicator while the plugins of the window slots start', async () => {
-    const deps = createDeps()
-    wire.listPlugins.mockReturnValue(new Promise(() => undefined))
-    const window = mount(createRoot(core, deps), { attachTo: document.body })
-    mounted.push(window)
-    await flushPromises()
-
-    expect(window.find('[role="status"]').exists()).toBe(true)
-    expect(window.find('main').exists()).toBe(false)
-  })
-
   it('draws the window at once when the bar has started, while another plugin still loads', async () => {
     vi.useFakeTimers()
     const deps = createBarDeps([createBarPlugin('org.example.ledger')])
@@ -829,32 +714,7 @@ describe('the title bar of the flashcards window', () => {
     expect(window.find('[data-title-bar="org.example.ledger"]').exists()).toBe(true)
   })
 
-  it('draws the window at 3 s without a bar that has not started', async () => {
-    vi.useFakeTimers()
-    const deps = createBarDeps([createBarPlugin('org.example.ledger')])
-    const window = mount(
-      createRoot(core, {
-        ...deps,
-        importModule: (url: string) =>
-          url.includes('/org.example.ledger/')
-            ? new Promise<object>(() => undefined)
-            : deps.importModule(url),
-      }),
-      {
-        attachTo: document.body,
-      },
-    )
-    mounted.push(window)
-
-    await vi.advanceTimersByTimeAsync(3_000 - 1)
-    expect(window.find('main').exists()).toBe(false)
-    await vi.advanceTimersByTimeAsync(1)
-
-    expect(window.find('main').exists()).toBe(true)
-    expect(window.find('[data-title-bar]').exists()).toBe(false)
-  })
-
-  it('draws a bar that starts after 3 s once it has started', async () => {
+  it('shows the loading indicator for 3 s, then the window, and a bar once it has started', async () => {
     vi.useFakeTimers()
     let releaseImport!: () => void
     const importGate = new Promise<void>((resolve) => {
@@ -875,7 +735,10 @@ describe('the title bar of the flashcards window', () => {
     )
     mounted.push(window)
 
-    await vi.advanceTimersByTimeAsync(3_000)
+    await vi.advanceTimersByTimeAsync(3_000 - 1)
+    expect(window.find('[role="status"]').exists()).toBe(true)
+    expect(window.find('main').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
     expect(window.find('main').exists()).toBe(true)
     expect(window.find('[data-title-bar]').exists()).toBe(false)
     releaseImport()

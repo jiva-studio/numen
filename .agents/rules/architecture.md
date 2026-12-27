@@ -11,7 +11,7 @@ numen/
 ├── Makefile                      # every gate and build; `make help` lists them
 ├── go.work                       # the Go modules below, used together in development
 ├── tests/                        # the one committed fixture vault, read-only and deliberately irregular; end-to-end suites
-├── tools/                        # checks (registry, structural, style and documentation checks), lint-layers (ESLint and stylelint rules), lint-quality (knip), CI scripts
+├── tools/                        # checks (registry, structural, style and documentation checks), lint-layers (ESLint and stylelint rules), lint-quality (knip), plugin-stories (the Storybook of the plugins), CI scripts
 ├── libs/
 │   ├── core/
 │   │   ├── kernel/               # Go: the hexagon

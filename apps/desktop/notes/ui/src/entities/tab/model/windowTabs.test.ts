@@ -243,16 +243,16 @@ describe('a tab of a kind', () => {
   it('is a placeholder tab for a kind the window was never notified about', async () => {
     const window = notifiedCalls([kind().declared])
 
-    const id = await window.tabs.openTabOfKind('nothing', 'One.md')
+    const id = await window.tabs.openTabOfKind('nothing', 'notes/One.md')
 
-    expect(id).toBe('nothing:One.md')
+    expect(id).toBe('nothing:notes/One.md')
     expect(onScreen(window.panes.layout.value)).toEqual([id])
     expect(window.tabs.getTab(id)?.kind.kind).toBe('nothing')
     expect(window.tabs.getTab(id)?.kind.getTitle?.(window.tabs.getTab(id)!.state)).toBe('One.md')
     expect(
       window.tabs.getTab(id)?.kind.address?.getOpenTab?.(window.tabs.getTab(id)!.state),
     ).toEqual({
-      path: 'One.md',
+      path: 'notes/One.md',
     })
   })
 })
@@ -291,6 +291,7 @@ describe('a tab that closes', () => {
     expect(window.panes.closeTab(id)).toBe(true)
     expect(thing.closedPaths).toEqual(['Note.md'])
     expect(window.tabs.getTab(id)).toBeNull()
+    expect(onScreen(window.panes.layout.value)).not.toContain(id)
   })
 
   it('says it went, for an identity the window does not hold', () => {
@@ -320,20 +321,6 @@ describe('a tab that closes', () => {
 
     window.handle.closeTab(id)
 
-    expect(window.tabs.getTab(id)).toBeNull()
-    expect(onScreen(window.panes.layout.value)).not.toContain(id)
-  })
-})
-
-describe('a tab release from outside', () => {
-  it('releases what it retained and arrives off the screen', async () => {
-    const thing = kind()
-    const window = notifiedCalls([thing.declared])
-    const id = await window.tabs.openTabOfKind('thing', 'Note.md')
-
-    window.panes.closeTab(id)
-
-    expect(thing.closedPaths).toEqual(['Note.md'])
     expect(window.tabs.getTab(id)).toBeNull()
     expect(onScreen(window.panes.layout.value)).not.toContain(id)
   })
@@ -409,57 +396,7 @@ describe('the tab the person is looking at', () => {
 })
 
 describe('a key struck on the window', () => {
-  /** A kind whose tabs take the arrows and record what they were struck with. */
-  const readTabs = () => {
-    const took: string[] = []
-    return {
-      took,
-      one: kind({
-        onKeyPress: (state: { targetPath: string }, event: KeyboardEvent) => {
-          if (!event.key.startsWith('Arrow')) return false
-          took.push(`${state.targetPath} ${event.key}`)
-          return true
-        },
-      }),
-    }
-  }
-
   const createKeyEvent = (key: string) => new KeyboardEvent('keydown', { key })
-
-  it('routes to the tab of the pane the person is in, and to no other', async () => {
-    // Two panes render at once, so a tab that listened on its own would cause both
-    // to respond to the same key.
-    const readItem = readTabs()
-    const window = notifiedCalls([readItem.one.declared])
-    const one = await window.tabs.openTabOfKind('thing', 'One.epub')
-    await window.handle.openTabAdjacent('thing', 'Two.epub')
-    window.panes.show(one)
-
-    expect(window.panes.onKeyPress(createKeyEvent('ArrowRight'))).toBe(true)
-
-    expect(readItem.took).toStrictEqual(['One.epub ArrowRight'])
-  })
-
-  it('routes to the other pane once the person is in it', async () => {
-    const readItem = readTabs()
-    const window = notifiedCalls([readItem.one.declared])
-    await window.tabs.openTabOfKind('thing', 'One.epub')
-    const two = await window.handle.openTabAdjacent('thing', 'Two.epub')
-    window.panes.show(two)
-
-    window.panes.onKeyPress(createKeyEvent('ArrowLeft'))
-
-    expect(readItem.took).toStrictEqual(['Two.epub ArrowLeft'])
-  })
-
-  it('is left alone where the tab in front does not read it', async () => {
-    const readItem = readTabs()
-    const window = notifiedCalls([readItem.one.declared])
-    await window.tabs.openTabOfKind('thing', 'One.epub')
-
-    expect(window.panes.onKeyPress(createKeyEvent('k'))).toBe(false)
-    expect(readItem.took).toStrictEqual([])
-  })
 
   it('is left alone where the kind in front reads no key at all', async () => {
     const one = kind().one
@@ -476,7 +413,7 @@ describe('a key struck on the window', () => {
   })
 
   it('is left alone while the pane in front holds no tab', () => {
-    const window = notifiedCalls([readTabs().one.declared])
+    const window = notifiedCalls([kind({ onKeyPress: () => true }).declared])
 
     expect(window.panes.onKeyPress(createKeyEvent('ArrowRight'))).toBe(false)
   })

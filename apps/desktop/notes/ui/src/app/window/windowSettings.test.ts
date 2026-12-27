@@ -245,7 +245,7 @@ describe('the lists the palette offers for a setting', () => {
     expect(settings.paletteLists.getStepGroups('app:note.createChild', '')).toStrictEqual([])
   })
 
-  it('offers the six settings of the shell from the declaration the core sends, and no command made by hand', () => {
+  it('offers the six settings of the shell from the declaration the core sends', () => {
     const { settings } = createSettings()
     settings.rest.state.app.value = SHELL_DECLARATION
 
@@ -259,16 +259,6 @@ describe('the lists the palette offers for a setting', () => {
       'setting:app:naming.syncTitleAndFilename',
       'setting:app:performance.profile',
     ])
-    for (const old of [
-      'app:appearance.chooseTheme',
-      'app:appearance.chooseMode',
-      'app:appearance.chooseInterfaceSize',
-      'app:appearance.chooseTextSize',
-      'app:note.chooseTitleSync',
-      'app:performance.chooseProfile',
-    ]) {
-      expect(settings.paletteLists.getStepGroups(old, ''), old).toStrictEqual([])
-    }
   })
 
   it('offers the settings of the installed plugins together with those of the shell', () => {

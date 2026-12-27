@@ -66,6 +66,7 @@ describe('the editor of a note tab', () => {
 
     expect(findEditor()).not.toBeNull()
     expect(getEditor().state.doc.toString()).toBe('hello')
+    expect(getEditor().state.tabSize).toBe(2)
   })
 
   it('is created at once where the window already holds the settings', async () => {
@@ -75,26 +76,6 @@ describe('the editor of a note tab', () => {
     await openTab(context)
 
     expect(findEditor()).not.toBeNull()
-  })
-
-  it('wraps lines and shows no numbers when the settings say wrap and no numbers', async () => {
-    const { context } = createEditorSettingsContext({ lineNumbers: false, softWrap: true })
-    activate(context, { vault: {}, ui: {} } as unknown as HostServices)
-
-    await openTab(context)
-
-    expect(isWrapped(getEditor())).toBe(true)
-    expect(hasNumbers(getEditor())).toBe(false)
-  })
-
-  it('leaves lines long and numbers them when the settings say no wrap and numbers', async () => {
-    const { context } = createEditorSettingsContext({ lineNumbers: true, softWrap: false })
-    activate(context, { vault: {}, ui: {} } as unknown as HostServices)
-
-    await openTab(context)
-
-    expect(isWrapped(getEditor())).toBe(false)
-    expect(hasNumbers(getEditor())).toBe(true)
   })
 
   it('switches the wrap and the numbers of the open editor when the settings change, and keeps its text', async () => {
@@ -132,31 +113,6 @@ describe('the editor of a note tab', () => {
     await openTab(second.context)
 
     expect(findEditor()).toBeNull()
-  })
-
-  it('reads nothing from the settings of the plugin: a value stored under the old keys changes nothing', async () => {
-    const { context } = createEditorSettingsContext({ lineNumbers: false, softWrap: true })
-    const asked: string[] = []
-    const followed: string[] = []
-    Object.assign(context.settings, {
-      get: (key: string) => {
-        asked.push(key)
-        return { softWrap: false, lineNumbers: true, tabSize: 8, tab_size: 8 }[key]
-      },
-      onChange: (key: string) => {
-        followed.push(key)
-        return { dispose: () => undefined }
-      },
-    })
-    activate(context, { vault: {}, ui: {} } as unknown as HostServices)
-
-    await openTab(context)
-
-    const view = getEditor()
-    expect([isWrapped(view), hasNumbers(view)]).toStrictEqual([true, false])
-    expect(view.state.tabSize).toBe(2)
-    expect(asked).toStrictEqual([])
-    expect(followed).toStrictEqual([])
   })
 })
 

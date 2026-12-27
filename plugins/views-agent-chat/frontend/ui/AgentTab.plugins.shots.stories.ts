@@ -2,6 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
+import { Bot } from '@lucide/vue'
 import { byWholeText, createAgentConnections } from '../fixtures'
 import { createPaneTab, createRecordedState } from '../fixtures/agentTab'
 import { createAgentList, useAgentChoice } from '../model/agents'
@@ -38,7 +39,7 @@ export const InTheWindow: Story = {
   parameters: {
     frame: {
       place: 'tab',
-      tab: { title: 'Agent', icon: 'agent' },
+      tab: { title: 'Agent', icon: Bot },
       note: 'before',
       share: 0.45,
       notePath: "Computation/Landauer's principle.md",
@@ -130,7 +131,7 @@ const openModels =
 
 const AGENT_FRAME = {
   place: 'tab',
-  tab: { title: 'Agent', icon: 'agent' },
+  tab: { title: 'Agent', icon: Bot },
   note: 'before',
   share: 0.45,
 }

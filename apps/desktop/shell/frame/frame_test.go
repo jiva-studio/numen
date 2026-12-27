@@ -65,11 +65,19 @@ func TestApplyKeepsTheRestOfTheOptions(t *testing.T) {
 }
 
 func TestApplyPlatformFrame(t *testing.T) {
-	in := application.WebviewWindowOptions{Title: "numen", Width: 800, Height: 600}
-	got := ApplyPlatformFrame(in)
-	want := Apply(in, runtime.GOOS)
-	if got.Frameless != want.Frameless || got.Mac.TitleBar != want.Mac.TitleBar ||
-		got.Windows.WebView2CompositionHosting != want.Windows.WebView2CompositionHosting {
-		t.Errorf("ApplyPlatformFrame() = %+v, want %+v", got, want)
+	got := ApplyPlatformFrame(application.WebviewWindowOptions{})
+
+	var wantBar application.MacTitleBar
+	if runtime.GOOS == "darwin" {
+		wantBar = application.MacTitleBarHidden
+	}
+	if got.Mac.TitleBar != wantBar {
+		t.Errorf("title bar on %s = %+v, want %+v", runtime.GOOS, got.Mac.TitleBar, wantBar)
+	}
+	if want := runtime.GOOS != "darwin"; got.Frameless != want {
+		t.Errorf("frameless on %s = %v, want %v", runtime.GOOS, got.Frameless, want)
+	}
+	if want := runtime.GOOS == "windows"; got.Windows.WebView2CompositionHosting != want {
+		t.Errorf("composition hosting on %s = %v, want %v", runtime.GOOS, got.Windows.WebView2CompositionHosting, want)
 	}
 }

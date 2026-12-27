@@ -9,7 +9,7 @@
 import type { Ref } from 'vue'
 import type { CloudVault, VaultList } from '@/entities/vault'
 import type { NameMatch } from '@/entities/search'
-import type { StepGroup } from '@/shared/model/command'
+import type { Notes, StepGroup } from '@/shared/model/command'
 
 export type { StepRow } from '@/shared/model/command'
 
@@ -56,6 +56,9 @@ export interface NoteLookup {
   getTabAt(path: string): string | null
 }
 
+/** The open files of the stores. A store settles a changed file itself, so it asks the person nothing. */
+export type StoredNotes = Omit<Notes, 'isAsking'>
+
 /**
  * One store of open files, as accessed by commands. Each note-type editor
  * keeps one.
@@ -66,7 +69,6 @@ export interface Store {
   getPath(id: string): string
   /** What it is called, under the identity it opened under. */
   getTitle(id: string): string
-  isAsking(id: string): boolean
   /** Answers once nothing of it is on its way to the file. */
   flushPending(id: string): Promise<void>
   /** The tab holding it releases it. */

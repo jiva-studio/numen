@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ReportedError } from '@numen/plugin-sdk'
-import type { MockVaultsHost } from '@numen/plugin-sdk/testing'
 import {
   createMockDialogHost,
   createMockHostServices,
@@ -12,268 +11,200 @@ import type { Vault, VaultsClient } from './vaults/api/vaults'
 import EndSyncDialog from './vaults/ui/EndSyncDialog.vue'
 import { NO_TRANSFER } from './testing/vaultFixture'
 import { registerUnsync } from './ui/unsyncCommand'
+import { WORDS } from './words'
 
-const calls: string[] = []
-const bodies: unknown[] = []
+const WORK = { id: 'v1', name: 'Work' }
 
-const run = async (state: 'notConnected' | 'connected' | 'received') => {
-  calls.length = 0
-  vi.stubGlobal('fetch', (url: string | URL | Request, init?: RequestInit) => {
-    const method = String(url).split('/').at(-1) ?? ''
-    calls.push(method)
-    if (method === 'StopSyncingVault') bodies.push(JSON.parse(String(init?.body)))
-    if (method !== 'ListVaults') return Promise.resolve(Response.json({}))
-    const vault = { id: 'v1', name: 'Work', path: '/Work', lastSyncedAt: '', conflictCount: 0 }
-    return Promise.resolve(Response.json({ vaults: [{ ...vault, state }] }))
-  })
+const createVault = (patch: Partial<Vault> = {}): Vault => ({
+  ...WORK,
+  path: '/Work',
+  state: 'connected',
+  lastSyncedAt: '',
+  conflictCount: 0,
+  remoteId: '',
+  ...NO_TRANSFER,
+  problem: '',
+  ...patch,
+})
+
+type TestHost = ReturnType<typeof createMockHostServices>
+
+const createHost = (current: typeof WORK | null = WORK) => {
   const dialogs = createMockDialogHost()
   const host = createMockHostServices({ dialogs })
-  const current = { id: 'v1', name: 'Work' } as never
-  ;(host.vault.vaults as MockVaultsHost).setState({ vaults: [current], current })
-  const context = createMockPluginContext({ pluginId: 'md.numen.sync' })
-  activate(context, host)
-  const command = context.getRegisteredCommands().find((one) => one.id === 'vault.stopSync')
-  await command?.handler({ path: '' } as never)
-  return { context, dialogs }
+  host.vault.vaults.setState({ vaults: current === null ? [] : [current], current })
+  const showNotice = vi.spyOn(host.ui.notices, 'show')
+  return { host, dialogs, showNotice }
 }
 
-afterEach(() => {
-  vi.unstubAllGlobals()
+const createClients = (vaults: readonly Vault[]) => ({
+  vaults: {
+    listVaults: vi.fn<VaultsClient['listVaults']>(() => Promise.resolve({ vaults })),
+    listRemoteVaults: vi.fn<VaultsClient['listRemoteVaults']>(),
+    getConnectPreview: vi.fn<VaultsClient['getConnectPreview']>(),
+    connectVault: vi.fn<VaultsClient['connectVault']>(),
+    resolveDeletions: vi.fn<VaultsClient['resolveDeletions']>(),
+    getStatus: vi.fn<VaultsClient['getStatus']>(),
+    stopSyncingVault: vi.fn<VaultsClient['stopSyncingVault']>(() => Promise.resolve()),
+    deleteCloudVault: vi.fn<VaultsClient['deleteCloudVault']>(),
+  },
+  shareInbox: {
+    listReceived: vi.fn<ReceivedSharesClient['listReceived']>(),
+    leaveShare: vi.fn<ReceivedSharesClient['leaveShare']>(() => Promise.resolve()),
+  },
 })
+
+const runCommand = async (host: TestHost, clients: ReturnType<typeof createClients>) => {
+  const context = createMockPluginContext({ pluginId: 'md.numen.sync' })
+  const onEnded = vi.fn()
+  registerUnsync(context, host, clients, onEnded)
+  await context
+    .getRegisteredCommands()
+    .at(0)
+    ?.handler({ path: '' } as never)
+  context.dispose()
+  return { onEnded }
+}
+
+const confirm = (dialogs: ReturnType<typeof createMockDialogHost>, deleteCloudCopy: boolean) => {
+  const props = dialogs.getOpened().at(0)?.props
+  ;(props?.['onConfirm'] as (deleteCloudCopy: boolean) => void)(deleteCloudCopy)
+}
 
 describe('the command "Stop syncing this vault"', () => {
   it('asks before it stops a synced vault, and stops it on the answer', async () => {
-    const { context, dialogs } = await run('connected')
+    const { host, dialogs } = createHost()
+    const clients = createClients([createVault()])
 
-    const opened = dialogs.getOpened().at(0)
-    expect(opened?.component).toBe(EndSyncDialog)
-    expect(opened?.props).toMatchObject({ kind: 'stop', name: 'Work' })
-    expect(calls).not.toContain('StopSyncingVault')
-    ;(opened?.props?.['onConfirm'] as (deleteCloudCopy: boolean) => void)(true)
-    await vi.waitFor(() => expect(calls).toContain('StopSyncingVault'))
-    expect(bodies.at(-1)).toStrictEqual({ vaultId: 'v1', deleteCloudCopy: true })
+    const { onEnded } = await runCommand(host, clients)
+
+    expect(dialogs.getOpened().at(0)?.component).toBe(EndSyncDialog)
+    expect(dialogs.getOpened().at(0)?.props).toMatchObject({ kind: 'stop', name: 'Work' })
+    expect(clients.vaults.stopSyncingVault).not.toHaveBeenCalled()
+
+    confirm(dialogs, true)
+
+    await vi.waitFor(() => expect(onEnded).toHaveBeenCalledOnce())
+    expect(clients.vaults.stopSyncingVault).toHaveBeenCalledExactlyOnceWith({
+      vaultId: 'v1',
+      deleteCloudCopy: true,
+    })
     expect(dialogs.getOpened()).toHaveLength(0)
-    context.dispose()
   })
 
   it('stops nothing when the question is cancelled', async () => {
-    const { context, dialogs } = await run('connected')
+    const { host, dialogs } = createHost()
+    const clients = createClients([createVault()])
+    await runCommand(host, clients)
 
     ;(dialogs.getOpened().at(0)?.props?.['onCancel'] as () => void)()
 
-    expect(calls).not.toContain('StopSyncingVault')
+    expect(clients.vaults.stopSyncingVault).not.toHaveBeenCalled()
     expect(dialogs.getOpened()).toHaveLength(0)
-    context.dispose()
   })
 
-  it('asks to leave when the vault is a received folder and leaves on confirm', async () => {
-    const { context, dialogs } = await run('received')
+  it('asks to leave the received folder the window shows and leaves it on the answer', async () => {
+    const { host, dialogs } = createHost({ id: 'v2', name: 'Notes' })
+    const clients = createClients([
+      createVault({ id: 'v1', name: 'Other' }),
+      createVault({ id: 'v2', name: 'Notes', state: 'received' }),
+    ])
+    await runCommand(host, clients)
 
-    const opened = dialogs.getOpened().at(0)
-    expect(opened?.props).toMatchObject({ kind: 'leave', name: 'Work' })
-    ;(opened?.props?.['onConfirm'] as (deleteCloudCopy: boolean) => void)(false)
-    await vi.waitFor(() => expect(calls).toContain('LeaveShare'))
-    expect(calls).not.toContain('StopSyncingVault')
-    context.dispose()
+    expect(dialogs.getOpened().at(0)?.props).toMatchObject({ kind: 'leave', name: 'Notes' })
+    confirm(dialogs, false)
+
+    await vi.waitFor(() =>
+      expect(clients.shareInbox.leaveShare).toHaveBeenCalledExactlyOnceWith({ vaultId: 'v2' }),
+    )
+    expect(clients.vaults.stopSyncingVault).not.toHaveBeenCalled()
   })
 
-  it('opens no question and shows a notice for a vault that is not synced', async () => {
-    const { context, dialogs } = await run('notConnected')
+  it.each([
+    ['does not sync', WORK, [createVault({ state: 'notConnected' })]],
+    ['is not in the list', { id: 'missing', name: 'Missing' }, [createVault()]],
+    ['is not open', null, [createVault()]],
+  ])('shows a notice and asks nothing when the vault %s', async (_case, current, vaults) => {
+    const { host, dialogs, showNotice } = createHost(current)
+
+    await runCommand(host, createClients(vaults))
 
     expect(dialogs.getOpened()).toHaveLength(0)
-    context.dispose()
+    expect(showNotice).toHaveBeenCalledExactlyOnceWith(WORDS.notSyncedHere)
+  })
+
+  it('shows a notice when the window has no vaults', async () => {
+    const { host, showNotice } = createHost()
+    Object.defineProperty(host.vault, 'vaults', { value: undefined })
+
+    await runCommand(host, createClients([createVault()]))
+
+    expect(showNotice).toHaveBeenCalledExactlyOnceWith(WORDS.notSyncedHere)
+  })
+
+  it('does nothing when the host has no dialogs', async () => {
+    const { host, showNotice } = createHost()
+    Object.defineProperty(host.ui, 'dialogs', { value: undefined })
+    const clients = createClients([createVault()])
+
+    await runCommand(host, clients)
+
+    expect(clients.vaults.stopSyncingVault).not.toHaveBeenCalled()
+    expect(showNotice).not.toHaveBeenCalled()
+  })
+
+  it('shows why the vaults could not be listed', async () => {
+    const { host, showNotice } = createHost()
+    const clients = createClients([])
+    clients.vaults.listVaults.mockRejectedValue(new ReportedError('server down'))
+
+    await runCommand(host, clients)
+
+    expect(showNotice).toHaveBeenCalledExactlyOnceWith('server down', 'error')
+  })
+
+  it('shows why the sync could not be stopped', async () => {
+    const { host, dialogs, showNotice } = createHost()
+    const clients = createClients([createVault()])
+    clients.vaults.stopSyncingVault.mockRejectedValue(new ReportedError('stop failed'))
+    const { onEnded } = await runCommand(host, clients)
+
+    confirm(dialogs, false)
+
+    await vi.waitFor(() =>
+      expect(showNotice).toHaveBeenCalledExactlyOnceWith('stop failed', 'error'),
+    )
+    expect(onEnded).not.toHaveBeenCalled()
   })
 })
 
-describe('registerUnsync', () => {
-  const createVault = (patch: Partial<Vault> = {}): Vault => ({
-    id: 'v1',
-    name: 'Work',
-    path: '/Work',
-    state: 'connected',
-    lastSyncedAt: '',
-    conflictCount: 0,
-    remoteId: '',
-    ...NO_TRANSFER,
-    problem: '',
-    ...patch,
+describe('the command as the plugin registers it', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
-  const createVaultsClient = (overrides: Partial<VaultsClient> = {}): VaultsClient => ({
-    listVaults: vi.fn(() => Promise.resolve({ vaults: [] })),
-    listRemoteVaults: vi.fn(),
-    getConnectPreview: vi.fn(),
-    connectVault: vi.fn(),
-    resolveDeletions: vi.fn(),
-    getStatus: vi.fn(),
-    stopSyncingVault: vi.fn(() => Promise.resolve()),
-    deleteCloudVault: vi.fn(),
-    ...overrides,
-  })
-
-  const createShareInboxClient = (
-    overrides: Partial<ReceivedSharesClient> = {},
-  ): ReceivedSharesClient => ({
-    listReceived: vi.fn(),
-    leaveShare: vi.fn(() => Promise.resolve()),
-    ...overrides,
-  })
-
-  it('matches the current vault among multiple vaults and sends vaultId on leave', async () => {
-    const dialogs = createMockDialogHost()
-    const host = createMockHostServices({ dialogs })
-    const current = { id: 'v2', name: 'Notes' } as never
-    ;(host.vault.vaults as MockVaultsHost).setState({ vaults: [current], current })
-    const shareInbox = createShareInboxClient()
-    const vaults = createVaultsClient({
-      listVaults: vi.fn(() =>
-        Promise.resolve({
-          vaults: [
-            createVault({ id: 'v1', name: 'Other', path: '/Other', state: 'connected' }),
-            createVault({ id: 'v2', name: 'Notes', path: '/Notes', state: 'received' }),
-          ],
-        }),
-      ),
+  it.each([
+    ['connected', 'StopSyncingVault'],
+    ['received', 'LeaveShare'],
+  ] as const)('sends the end of the sync of a vault that is %s to %s', async (state, method) => {
+    const calls: string[] = []
+    vi.stubGlobal('fetch', (url: string | URL | Request) => {
+      const called = String(url).split('/').at(-1) ?? ''
+      calls.push(called)
+      const answer = called === 'ListVaults' ? { vaults: [createVault({ state })] } : {}
+      return Promise.resolve(Response.json(answer))
     })
+    const { host, dialogs } = createHost()
     const context = createMockPluginContext({ pluginId: 'md.numen.sync' })
-    registerUnsync(context, host, { vaults, shareInbox })
+    activate(context, host)
 
     await context
       .getRegisteredCommands()
-      .at(0)
+      .find((one) => one.id === 'vault.stopSync')
       ?.handler({ path: '' } as never)
+    confirm(dialogs, false)
 
-    const opened = dialogs.getOpened().at(0)
-    expect(opened?.props).toMatchObject({ kind: 'leave', name: 'Notes' })
-    ;(opened?.props?.['onConfirm'] as (deleteCloudCopy: boolean) => void)(false)
-    await vi.waitFor(() => expect(shareInbox.leaveShare).toHaveBeenCalledWith({ vaultId: 'v2' }))
-    expect(vaults.stopSyncingVault).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(calls).toContain(method))
     context.dispose()
-  })
-
-  it('shows a notice when the current vault is absent from listVaults', async () => {
-    const dialogs = createMockDialogHost()
-    const host = createMockHostServices({ dialogs })
-    const showNotice = vi.spyOn(host.ui.notices, 'show')
-    const current = { id: 'missing', name: 'Missing' } as never
-    ;(host.vault.vaults as MockVaultsHost).setState({ vaults: [current], current })
-    const context = createMockPluginContext({ pluginId: 'md.numen.sync' })
-    registerUnsync(context, host, {
-      vaults: createVaultsClient(),
-      shareInbox: createShareInboxClient(),
-    })
-
-    await context
-      .getRegisteredCommands()
-      .at(0)
-      ?.handler({ path: '' } as never)
-
-    expect(dialogs.getOpened()).toHaveLength(0)
-    expect(showNotice).toHaveBeenCalledWith('This vault is not synced.')
-    context.dispose()
-  })
-
-  it('falls back to empty vault id when vaults host or current vault is absent', async () => {
-    const dialogs = createMockDialogHost()
-    const hostWithoutVaults = createMockHostServices({ dialogs })
-    Object.defineProperty(hostWithoutVaults.vault, 'vaults', { value: undefined })
-    const showNotice = vi.spyOn(hostWithoutVaults.ui.notices, 'show')
-    const vaults = createVaultsClient({
-      listVaults: vi.fn(() =>
-        Promise.resolve({
-          vaults: [createVault({ id: '', name: 'Empty', path: '/', state: 'connected' })],
-        }),
-      ),
-    })
-    const context = createMockPluginContext({ pluginId: 'md.numen.sync' })
-    registerUnsync(context, hostWithoutVaults, { vaults, shareInbox: createShareInboxClient() })
-
-    await context
-      .getRegisteredCommands()
-      .at(0)
-      ?.handler({ path: '' } as never)
-
-    expect(dialogs.getOpened().at(0)?.props).toMatchObject({ kind: 'stop', name: 'Empty' })
-    expect(showNotice).not.toHaveBeenCalled()
-
-    const hostWithoutCurrent = createMockHostServices({ dialogs: createMockDialogHost() })
-    ;(hostWithoutCurrent.vault.vaults as MockVaultsHost).setState({ vaults: [], current: null })
-    const showNotice2 = vi.spyOn(hostWithoutCurrent.ui.notices, 'show')
-    const context2 = createMockPluginContext({ pluginId: 'md.numen.sync' })
-    registerUnsync(context2, hostWithoutCurrent, {
-      vaults: createVaultsClient(),
-      shareInbox: createShareInboxClient(),
-    })
-
-    await context2
-      .getRegisteredCommands()
-      .at(0)
-      ?.handler({ path: '' } as never)
-
-    expect(showNotice2).toHaveBeenCalledWith('This vault is not synced.')
-    context.dispose()
-    context2.dispose()
-  })
-
-  it('does nothing when the host provides no dialogs', async () => {
-    const host = createMockHostServices()
-    Object.defineProperty(host.ui, 'dialogs', { value: undefined })
-    const current = { id: 'v1', name: 'Work' } as never
-    ;(host.vault.vaults as MockVaultsHost).setState({ vaults: [current], current })
-    const vaults = createVaultsClient({
-      listVaults: vi.fn(() => Promise.resolve({ vaults: [createVault()] })),
-    })
-    const context = createMockPluginContext({ pluginId: 'md.numen.sync' })
-    registerUnsync(context, host, { vaults, shareInbox: createShareInboxClient() })
-
-    await expect(
-      context
-        .getRegisteredCommands()
-        .at(0)
-        ?.handler({ path: '' } as never),
-    ).resolves.toBeUndefined()
-    context.dispose()
-  })
-
-  it('shows an error notice when listing or stopping fails', async () => {
-    const dialogs = createMockDialogHost()
-    const host = createMockHostServices({ dialogs })
-    const showNotice = vi.spyOn(host.ui.notices, 'show')
-    const current = { id: 'v1', name: 'Work' } as never
-    ;(host.vault.vaults as MockVaultsHost).setState({ vaults: [current], current })
-    const context = createMockPluginContext({ pluginId: 'md.numen.sync' })
-    registerUnsync(context, host, {
-      vaults: createVaultsClient({
-        listVaults: vi.fn(() => Promise.reject(new ReportedError('server down'))),
-      }),
-      shareInbox: createShareInboxClient(),
-    })
-
-    await context
-      .getRegisteredCommands()
-      .at(0)
-      ?.handler({ path: '' } as never)
-
-    expect(showNotice).toHaveBeenCalledWith('server down', 'error')
-
-    showNotice.mockClear()
-    const context2 = createMockPluginContext({ pluginId: 'md.numen.sync' })
-    registerUnsync(context2, host, {
-      vaults: createVaultsClient({
-        listVaults: vi.fn(() => Promise.resolve({ vaults: [createVault()] })),
-        stopSyncingVault: vi.fn(() => Promise.reject(new ReportedError('stop failed'))),
-      }),
-      shareInbox: createShareInboxClient(),
-    })
-
-    await context2
-      .getRegisteredCommands()
-      .at(0)
-      ?.handler({ path: '' } as never)
-    ;(dialogs.getOpened().at(0)?.props?.['onConfirm'] as (deleteCloudCopy: boolean) => void)(false)
-    await vi.waitFor(() => expect(showNotice).toHaveBeenCalledWith('stop failed', 'error'))
-
-    context.dispose()
-    context2.dispose()
   })
 })

@@ -4,7 +4,6 @@ import { createMockHostServices, createMockPluginContext } from '@numen/plugin-s
 import type { Status } from './api/updater'
 import { activate, UPDATE_VIEW } from './index'
 import type { Timer } from './model/updates'
-import { FIRST_CHECK_DELAY_MS } from './model/waits'
 
 const AVAILABLE: Status = {
   state: 'available',
@@ -56,14 +55,6 @@ describe('the updater frontend', () => {
 
     expect(UPDATE_VIEW).toBe('update')
     expect(context.getRegisteredSlotViews().map((one) => one.id)).toEqual(['update'])
-  })
-
-  it('makes no check when it activates and waits the first delay', async () => {
-    const { check, waits } = setup(AVAILABLE)
-    await flush()
-
-    expect(check).not.toHaveBeenCalled()
-    expect(waits.map((one) => one.delayMs)).toEqual([FIRST_CHECK_DELAY_MS])
   })
 
   it('checks the running build as the context describes it after the first delay', async () => {

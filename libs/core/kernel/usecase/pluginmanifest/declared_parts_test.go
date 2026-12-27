@@ -93,3 +93,16 @@ func TestGetParts_ReadsTheNameAndTheTextKindsOfThePlugin(t *testing.T) {
 		t.Fatalf("got %+v", parts)
 	}
 }
+
+func TestGetParts_ReportsNothingOfADisabledPlugin(t *testing.T) {
+	const id = "org.example.off"
+	host := &manifestHost{
+		plugins:   []manifest.DiscoveredPlugin{{Manifest: manifest.Manifest{ID: id, Frontend: &manifest.Frontend{}}}},
+		disabled:  map[string]bool{id: true},
+		suspended: map[string]bool{id: true},
+	}
+
+	if parts := New(host).GetParts(id); parts.IsSuspended || parts.HasFrontend {
+		t.Fatalf("got %+v, want no parts", parts)
+	}
+}

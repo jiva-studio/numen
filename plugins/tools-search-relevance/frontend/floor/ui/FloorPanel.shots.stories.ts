@@ -1,6 +1,7 @@
 /** The picture of the search relevance section in the settings of the window. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, within } from 'storybook/test'
+import { Settings } from '@lucide/vue'
 import { createClient, STATE } from '../fixtures/client'
 import { WORDS } from '../lib/words'
 import FloorPanel from './FloorPanel.vue'
@@ -19,7 +20,7 @@ type Story = StoryObj<typeof meta>
 export const InTheWindow: Story = {
   tags: ['screenshot'],
   parameters: {
-    frame: { place: 'tab', tab: { title: 'Settings', icon: 'settings' } },
+    frame: { place: 'tab', tab: { title: 'Settings', icon: Settings } },
     screenshot: [{ name: 'relevance' }],
   },
   args: { client: createClient({ ...STATE, model: 'bge-m3' }) },

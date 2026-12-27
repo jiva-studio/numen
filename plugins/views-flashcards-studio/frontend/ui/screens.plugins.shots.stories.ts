@@ -1,5 +1,6 @@
 /** The picture of a review in a tab of the window. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { Layers } from '@lucide/vue'
 import { Reviewing } from './screens.manual.shots.stories'
 
 const meta: Meta = {
@@ -17,7 +18,7 @@ export const ReviewingInTheWindow: Story = {
   parameters: {
     frame: {
       place: 'tab',
-      tab: { title: 'Review', icon: 'deck' },
+      tab: { title: 'Review', icon: Layers },
       files: false,
       title: 'Flash Cards',
     },

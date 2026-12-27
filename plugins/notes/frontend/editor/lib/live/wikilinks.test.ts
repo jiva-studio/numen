@@ -95,6 +95,49 @@ describe('getWikilinkMarks', () => {
     ])
   })
 
+  it.each([0, 11])('shows the marks with the caret at the edge of the link, at %i', (caret) => {
+    const doc = '[[Entropy]]\n\nelsewhere'
+    expect(collectMarks(doc, caret, true)).toStrictEqual([
+      { from: 0, to: 11, name: 'cm-wikilink' },
+      { from: 0, to: 2, name: 'cm-wikilink-mark' },
+      { from: 9, to: 11, name: 'cm-wikilink-mark' },
+    ])
+  })
+
+  it('shows only the alias, and hides the brackets and the target before it', () => {
+    const doc = '[[Entropy|disorder]]\n\nelsewhere'
+    expect(collectMarks(doc, doc.length, true)).toStrictEqual([
+      { from: 0, to: 10, name: 'hidden' },
+      { from: 10, to: 18, name: 'cm-wikilink' },
+      { from: 18, to: 20, name: 'hidden' },
+    ])
+  })
+
+  it('shows the heading with the target', () => {
+    const doc = '[[Entropy#Heat]]\n\nelsewhere'
+    expect(collectMarks(doc, doc.length, true)).toStrictEqual([
+      { from: 0, to: 2, name: 'hidden' },
+      { from: 2, to: 14, name: 'cm-wikilink' },
+      { from: 14, to: 16, name: 'hidden' },
+    ])
+  })
+
+  it('draws two links of one line apart, one at the start and one at the end', () => {
+    const doc = '[[A]] and [[B]]\n\nelsewhere'
+    const links = collectMarks(doc, doc.length, true).filter((one) => one.name === 'cm-wikilink')
+    expect(links).toStrictEqual([
+      { from: 2, to: 3, name: 'cm-wikilink' },
+      { from: 12, to: 13, name: 'cm-wikilink' },
+    ])
+  })
+
+  it.each([
+    ['an unfinished link', '[[b\n\nelsewhere'],
+    ['a link inside code', '`[[A]]`\n\nelsewhere'],
+  ])('leaves %s as plain text', (_name, doc) => {
+    expect(collectMarks(doc, doc.length, true)).toStrictEqual([])
+  })
+
   it('draws a wikilink with an empty alias', () => {
     const doc = '[[Entropy|]]\n\nelsewhere'
     expect(collectMarks(doc, doc.length, true)).toStrictEqual([

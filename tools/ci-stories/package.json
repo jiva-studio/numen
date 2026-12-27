@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Every story the tree declares and the Storybook that draws it. Depends on nothing, so any machine with node runs it.",
+  "description": "Every story the tree declares and the Storybook that draws it.",
+  "dependencies": {
+    "typescript": "^6.0.3"
+  },
   "scripts": {
     "check": "node --test ./*.test.mjs"
   }

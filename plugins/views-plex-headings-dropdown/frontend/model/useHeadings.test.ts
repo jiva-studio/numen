@@ -72,6 +72,38 @@ describe('useHeadings', () => {
     expect(getHeadings).toHaveBeenCalledTimes(2)
   })
 
+  it('shows no headings when the answer arrives after the pointer left', async () => {
+    const req = createDeferred<Map<string, readonly NoteHeading[]>>()
+    const { source } = createSource({ notes: { getHeadings: vi.fn(() => req.promise) } })
+    const { headings, enter, leave } = useHeadings(source, () => 'note.md')
+
+    const pending = enter()
+    await leave()
+    req.resolve(new Map([['note.md', SAMPLE]]))
+    await pending
+
+    expect(headings.value).toStrictEqual([])
+  })
+
+  it('keeps the headings of the later read when an earlier answer arrives after them', async () => {
+    const req = createDeferred<Map<string, readonly NoteHeading[]>>()
+    const fresh: readonly NoteHeading[] = [{ text: 'Fresh', level: 1, line: 2 }]
+    const getHeadings = vi
+      .fn<HeadingsSource['notes']['getHeadings']>()
+      .mockReturnValueOnce(req.promise)
+      .mockResolvedValueOnce(new Map([['note.md', fresh]]))
+    const { source } = createSource({ notes: { getHeadings } })
+    const { headings, enter, leave } = useHeadings(source, () => 'note.md')
+
+    const pending = enter()
+    await leave()
+    await enter()
+    req.resolve(new Map([['note.md', SAMPLE]]))
+    await pending
+
+    expect(headings.value).toStrictEqual(fresh)
+  })
+
   it('does not report failure for a request cancelled before it rejects', async () => {
     const req = createDeferred<Map<string, readonly NoteHeading[]>>()
     const { source, reportFailure } = createSource({

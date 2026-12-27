@@ -23,7 +23,7 @@ export async function waitForPageLayout(
     while (stable < frames) {
       if (browserClock.now() > deadline) throw new Error('the page layout did not settle')
       const before = revision
-      await new Promise<void>((resolve) => browserClock.schedule(() => resolve()))
+      await waitForFrame()
       stable = before === revision ? stable + 1 : 0
     }
   } finally {
@@ -31,6 +31,21 @@ export async function waitForPageLayout(
     content.disconnect()
   }
 }
+
+/** The area the reader draws its columns in. */
+export const getArea = (canvasElement: HTMLElement) =>
+  canvasElement.querySelector('.book__area') as HTMLElement
+
+/** The first page the reader draws. */
+export const getPaper = (canvasElement: HTMLElement) =>
+  canvasElement.querySelector('.book__paper') as HTMLElement
+
+/** The offset in front, as the harness of the story keeps it in `data-front`. */
+export const getFrontOffset = (canvasElement: HTMLElement) =>
+  Number(canvasElement.querySelector('[data-front]')?.getAttribute('data-front'))
+
+export const waitForFrame = () =>
+  new Promise<void>((resolve) => browserClock.schedule(() => resolve()))
 
 /** Whether the reader occupies the given point on screen. */
 export function isOnPage(area: HTMLElement, x: number, y: number): boolean {

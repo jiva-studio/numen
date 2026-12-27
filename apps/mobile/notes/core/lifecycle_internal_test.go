@@ -3,7 +3,11 @@ package core
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -16,6 +20,10 @@ import (
 	audiousecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/audio"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	chatapi "github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
+	accountapi "github.com/jiva-studio/numen/plugins/numen-account/backend/api"
+	computeapi "github.com/jiva-studio/numen/plugins/numen-compute/backend/api"
+	syncapi "github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 )
 
 const lifecycleService = "md.numen.test"
@@ -241,5 +249,86 @@ func TestCollectLifecycles_WiresDeclaredLifecycleServices(t *testing.T) {
 	}
 	if got := plugin.getCallNames(); !slices.Equal(got, []string{"Suspend", "Resume"}) {
 		t.Errorf("plugin calls = %v, want [Suspend Resume]", got)
+	}
+}
+
+func TestStart_WiresPluginLifecyclesForSuspendAndResume(t *testing.T) {
+	core := NewCore()
+	startIn(t, core, t.TempDir())
+
+	core.mu.Lock()
+	lifecycles := core.running.lifecycles
+	core.mu.Unlock()
+	if len(lifecycles) != 1 || lifecycles[0].service != syncapi.Service {
+		t.Fatalf("running.lifecycles = %+v, want one call for %s", lifecycles, syncapi.Service)
+	}
+
+	// Without an identity the sync plugin does not start, so it has nothing to suspend or resume.
+	for name, call := range map[string]func() error{"Suspend": core.Suspend, "Resume": core.Resume} {
+		if err := call(); err != nil {
+			t.Errorf("%s() with no identity = %v, want nil", name, err)
+		}
+	}
+}
+
+func TestGetServiceName_ReturnsTheServiceOfThePlugin(t *testing.T) {
+	want := map[string]string{
+		"sync": syncapi.Service, "account": accountapi.Service, "compute": computeapi.Service,
+		"chatHistory": chatapi.Service, "camera": "",
+	}
+	for plugin, service := range want {
+		if got := NewCore().GetServiceName(plugin); got != service {
+			t.Errorf("GetServiceName(%q) = %q, want %q", plugin, got, service)
+		}
+	}
+}
+
+func TestStart_WithIdentityDeliversSuspendAndResumeToSyncPlugin(t *testing.T) {
+	core := NewCore()
+	core.SetKeyVault(memoryKeys{keys: map[string]string{"identity": "record"}})
+	startIn(t, core, t.TempDir())
+
+	answered := map[string]int{}
+	core.mu.Lock()
+	lifecycle := &core.running.lifecycles[0]
+	handler := lifecycle.handler
+	lifecycle.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path, answer := r.URL.Path, httptest.NewRecorder()
+		handler.ServeHTTP(answer, r)
+		answered[path] = answer.Code
+		w.WriteHeader(answer.Code)
+		if _, err := w.Write(answer.Body.Bytes()); err != nil {
+			t.Error(err)
+		}
+	})
+	core.mu.Unlock()
+
+	if err := core.Suspend(); err != nil {
+		t.Fatalf("Suspend() with stored identity = %v, want nil", err)
+	}
+	if err := core.Resume(); err != nil {
+		t.Fatalf("Resume() with stored identity = %v, want nil", err)
+	}
+
+	// A plugin that does not run answers with another status, which Suspend and Resume report as no error.
+	want := map[string]int{"/" + syncapi.Service + "/Suspend": http.StatusOK, "/" + syncapi.Service + "/Resume": http.StatusOK}
+	if !maps.Equal(answered, want) {
+		t.Errorf("the sync plugin answered %v, want %v", answered, want)
+	}
+}
+
+func TestTheSyncPluginKeepsItsFilesInTheFolderOfTheCore(t *testing.T) {
+	core := NewCore()
+	core.SetKeyVault(memoryKeys{keys: map[string]string{"identity": "record"}})
+	dir := t.TempDir()
+	startIn(t, core, dir)
+
+	if err := core.Resume(); err != nil {
+		t.Fatalf("Resume() with stored identity = %v, want nil", err)
+	}
+	for _, root := range []string{"plugin-cache", "plugin-data"} {
+		if info, err := os.Stat(filepath.Join(dir, root, "plugins")); err != nil || !info.IsDir() {
+			t.Errorf("the plugin folders under %s: %v, want a folder", root, err)
+		}
 	}
 }

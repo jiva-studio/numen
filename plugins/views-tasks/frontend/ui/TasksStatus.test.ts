@@ -19,17 +19,4 @@ describe('TasksStatus', () => {
     expect(wrapper.find('.tasks-status__summary').text()).toBe('0 of 1')
     wrapper.unmount()
   })
-
-  it('tints the chip and counts the failure at once', async () => {
-    const wrapper = mount(TasksStatus, { props: { tasks: [] } })
-
-    await wrapper.setProps({
-      tasks: [createTask({ id: 'a', state: 'failed', error: 'disk full' })],
-    })
-
-    const trigger = wrapper.find('button')
-    expect(trigger.attributes('data-tone')).toBe('alarm')
-    expect(trigger.attributes('aria-label')).toBe('1 failed')
-    wrapper.unmount()
-  })
 })

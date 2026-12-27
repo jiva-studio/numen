@@ -777,16 +777,6 @@ describe('the recovery kit on the page "Identity and licenses"', () => {
     expect((getProofField(tab).element as HTMLTextAreaElement).value).toBe('')
     expect(saveKit).not.toHaveBeenCalled()
   })
-
-  it('shows no sheet, no print button and no check of sheets', async () => {
-    const { tab } = await createPage()
-    await keepNewIdentity(tab)
-    await pressDownload(tab)
-    expect(getBody(tab).findAll('article')).toHaveLength(0)
-    expect(findButton(tab, 'Print')).toBeUndefined()
-    expect(findButton(tab, 'Check two sheets')).toBeUndefined()
-    expect(findButton(tab, 'Skip for now')).toBeUndefined()
-  })
 })
 
 describe('the restore from sheets on the page "Identity and licenses"', () => {

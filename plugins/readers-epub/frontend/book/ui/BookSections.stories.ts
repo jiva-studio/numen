@@ -7,7 +7,7 @@
  * section. A move to another section without a page turn shows the page without
  * animation.
  */
-import { waitForPageLayout, isOnPage } from '../fixtures/pages'
+import { getArea, getFrontOffset, getPaper, isOnPage, waitForPageLayout } from '../fixtures/pages'
 import type { Decorator, Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
@@ -111,15 +111,6 @@ const renderTwoSections =
       </div>
     `,
   })
-
-const getArea = (canvasElement: HTMLElement) =>
-  canvasElement.querySelector('.book__area') as HTMLElement
-
-const getPaper = (canvasElement: HTMLElement) =>
-  canvasElement.querySelector('.book__paper') as HTMLElement
-
-const getFrontOffset = (canvasElement: HTMLElement) =>
-  Number(canvasElement.querySelector('[data-front]')?.getAttribute('data-front'))
 
 const waitForSettledLayout = async (canvasElement: HTMLElement) => {
   await waitFor(

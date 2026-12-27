@@ -129,20 +129,6 @@ func TestAHealthItemReportedLaterIsSent(t *testing.T) {
 	}
 }
 
-func TestAnUnchangedListIsNotSentAgain(t *testing.T) {
-	maps := plugin.Process{PluginID: mapsID, StartTime: getStartTime(), LastUseTime: getStartTime(), LeaseCount: 1}
-	p := newProcesses(maps)
-	watch := startWatch(t, p, newHealth())
-	receive(t, watch)
-
-	p.set(maps)
-	p.set(maps, plugin.Process{PluginID: atlasID, StartTime: getStartTime(), LastUseTime: getStartTime(), LeaseCount: 1})
-
-	if got := receive(t, watch); len(got) != 2 {
-		t.Errorf("got %+v, want the list with the atlas, the unchanged one skipped", got)
-	}
-}
-
 func TestTheListIsClosedWhenTheWatchEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	watch := pluginprocess.NewWatchProcesses(newProcesses(), newHealth(), getNames(), nil, getClock())

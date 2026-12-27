@@ -14,6 +14,7 @@ const TAB_CODES: ReadonlySet<string> = new Set<NoteErrorCode>([
   'unreadable',
   'unreachable',
   'readOnly',
+  'changed',
 ])
 
 const TAB_CODE_OF: Readonly<Record<string, NoteErrorCode>> = {
@@ -40,6 +41,7 @@ export interface NoteWriteRequest {
   path: string
   body: string
   baseline: NoteBaseline | null
+  unansweredText: string | null
 }
 
 function toReadResult(reply: NoteResult): ReadResult {
@@ -50,11 +52,15 @@ function toReadResult(reply: NoteResult): ReadResult {
   return { kind: 'error', error: convertErrorCode(reply.error) }
 }
 
-function toWriteResult(reply: CoreWriteResult): WriteResult {
+function toWriteResult(reply: CoreWriteResult, path: string): WriteResult {
   if (reply.ok) return { kind: 'ok', at: reply.value.at ?? '' }
-  if (reply.error === 'changed') return { kind: 'changed' }
+  if (reply.error === 'notFound') return { kind: 'missing', path }
   return { kind: 'error', error: convertErrorCode(reply.error) }
 }
+
+const endLine = (text: string): string => (text.endsWith('\n') ? text : `${text}\n`)
+
+const isSameText = (one: string, other: string): boolean => endLine(one) === endLine(other)
 
 function createQueueTimers(dispatch: NoteQueueDeps['dispatch']) {
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -110,14 +116,38 @@ export function createNoteQueue(deps: NoteQueueDeps) {
     dispatch(id, { kind: 'read', generation, answer: toReadResult(reply) })
   }
 
-  const write = async (id: string, request: NoteWriteRequest): Promise<void> => {
-    let answer: WriteResult
+  const checkUnansweredText = async (
+    id: string,
+    { path, baseline, unansweredText }: NoteWriteRequest,
+  ): Promise<NoteBaseline | null> => {
+    if (unansweredText === null) return baseline
+    const read = await api.readNote(path)
+    // The core ends the text it writes with a line break, so the texts are compared with one each.
+    const written =
+      read.ok && isSameText(read.value.body, unansweredText)
+        ? { prose: read.value.body, stat: read.value.at ?? '' }
+        : null
+    dispatch(id, { kind: 'checked', written })
+    return written ?? baseline
+  }
+
+  const send = async (id: string, request: NoteWriteRequest): Promise<WriteResult> => {
+    const { path, body } = request
+    let baseline: NoteBaseline | null
     try {
-      answer = toWriteResult(await api.writeNote(request.path, request.body, request.baseline))
+      baseline = await checkUnansweredText(id, request)
     } catch {
-      answer = { kind: 'error', error: 'unreachable' }
+      return { kind: 'error', error: 'unreachable' }
     }
-    dispatch(id, { kind: 'written', answer })
+    try {
+      return toWriteResult(await api.writeNote(path, body, baseline, true), path)
+    } catch {
+      return { kind: 'unanswered' }
+    }
+  }
+
+  const write = async (id: string, request: NoteWriteRequest): Promise<void> => {
+    dispatch(id, { kind: 'written', answer: await send(id, request) })
     resumeClosing(id)
   }
 

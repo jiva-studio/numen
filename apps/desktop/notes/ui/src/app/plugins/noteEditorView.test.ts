@@ -1,7 +1,8 @@
 /**
  * A note edited through the view of the note-editor capability is held in the window's store of
  * open notes, as a note tab is: the window writes it when it quits, reports what it could not
- * write, and pauses on a file changed on disk until the person keeps their text or takes the file.
+ * write, keeps the other version of a file that changed on disk in a copy, and pauses on a removed
+ * file until the person recreates it.
  * The store, the quit and the plugin host are the window's own; only the core is answered.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -20,41 +21,25 @@ import {
   NO_WORK,
   type NoteTabState,
 } from '@numen/plugin-host'
-import { asFailure, asValue } from '@numen/result'
 import { createNoteEditors } from '@/features/file-conflict'
 import { createAnsweredApi } from '@/testing/coreAnswers'
-import { createNoteAnswers } from '@/testing/noteCore'
+import { createNoteAnswers, createNoteFiles } from '@/testing/noteCore'
 import { createTestTabs } from '@/testing/tabs'
 import { createMessageLog } from '@/shared/model/notices/messages'
 
 const NOTE_EDITOR = 'note-editor'
-
-const stat = (body: string): string => `1:0: 1 at:${body}`
 
 const settle = async () => {
   for (let i = 0; i < 10; i++) await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
 function createCore() {
-  const files = new Map<string, string>()
+  const { core, files, copies } = createNoteFiles()
   const reported: number[] = []
   let requestQuit: () => void = () => undefined
   const isQuitRequested = new Promise<void>((resolve) => (requestQuit = resolve))
   const api = createAnsweredApi({
-    ...createNoteAnswers({
-      read: async (path) => {
-        const body = files.get(path)
-        return body === undefined ? asFailure('notFound') : asValue({ body, at: stat(body) })
-      },
-      write: async (path, body, observed) => {
-        const onDisk = files.get(path)
-        if (observed && onDisk !== undefined && onDisk !== observed.prose) {
-          return asFailure('changed')
-        }
-        files.set(path, body)
-        return asValue({ body: '', at: stat(body) })
-      },
-    }),
+    ...createNoteAnswers(core),
     windowService: {
       watchWindowClose: async function* (_request, context) {
         await isQuitRequested
@@ -67,7 +52,7 @@ function createCore() {
       },
     },
   })
-  return { api, files, reported, requestQuit }
+  return { api, files, copies, reported, requestQuit }
 }
 
 let closeWindow: () => void = () => undefined
@@ -157,58 +142,56 @@ describe('a note edited through the note-editor view', () => {
     expect(core.files.get('Journal/Harbor.md')).toBe('Boats out at sea.')
   })
 
-  it('is reported unsaved at quit while its file changed on disk under the typed text', async () => {
+  it('is written when the window quits after its file changed, with the other version in a copy', async () => {
     const core = createCore()
     core.files.set('Journal/Harbor.md', 'Boats at the pier.')
     const { state, editors } = openNoteEditorView('Journal/Harbor.md', core)
     await settle()
     core.files.set('Journal/Harbor.md', 'Written by another program.')
     state.updateBody('Boats out at sea.')
+
+    core.requestQuit()
+    await vi.waitFor(() => expect(core.reported).toStrictEqual([FLUSH_RESULT.WRITTEN]))
+
+    expect(editors.fileFlush.conflicts.value).toHaveLength(0)
+    expect(core.files.get('Journal/Harbor.md')).toBe('Boats out at sea.')
+    expect(core.copies).toEqual([
+      { path: 'Journal/Harbor.md', body: 'Written by another program.' },
+    ])
+  })
+
+  it('is reported unsaved at quit while its file is removed under the typed text', async () => {
+    const core = createCore()
+    core.files.set('Journal/Harbor.md', 'Boats at the pier.')
+    const { state, editors } = openNoteEditorView('Journal/Harbor.md', core)
+    await settle()
+    core.files.delete('Journal/Harbor.md')
+    state.updateBody('Boats out at sea.')
     state.save()
     await settle()
+    expect(state.fileConflict?.value).toBe('gone')
 
     core.requestQuit()
     await vi.waitFor(() => expect(core.reported).toStrictEqual([FLUSH_RESULT.UNSAVED]))
 
     expect(editors.fileFlush.conflicts.value).toHaveLength(1)
-    expect(core.files.get('Journal/Harbor.md')).toBe('Written by another program.')
+    expect(core.files.has('Journal/Harbor.md')).toBe(false)
   })
 
-  it('pauses on a file changed on disk and writes the typed text on keep-mine', async () => {
+  it('writes a removed file again on keep-mine', async () => {
     const core = createCore()
     core.files.set('Journal/Harbor.md', 'Boats at the pier.')
     const { state } = openNoteEditorView('Journal/Harbor.md', core)
     await settle()
-    core.files.set('Journal/Harbor.md', 'Written by another program.')
-
+    core.files.delete('Journal/Harbor.md')
     state.updateBody('Boats out at sea.')
     state.save()
     await settle()
-    expect(state.fileConflict?.value).toBe('stale')
-    expect(core.files.get('Journal/Harbor.md')).toBe('Written by another program.')
 
     state.keepMine?.()
     await settle()
 
     expect(core.files.get('Journal/Harbor.md')).toBe('Boats out at sea.')
     expect(state.fileConflict?.value).toBeNull()
-  })
-
-  it('pauses on a file changed on disk and shows the file on take-file', async () => {
-    const core = createCore()
-    core.files.set('Journal/Harbor.md', 'Boats at the pier.')
-    const { state, element } = openNoteEditorView('Journal/Harbor.md', core)
-    await settle()
-    core.files.set('Journal/Harbor.md', 'Written by another program.')
-    state.updateBody('Boats out at sea.')
-    state.save()
-    await settle()
-
-    state.takeFile?.()
-    await settle()
-
-    expect(state.fileConflict?.value).toBeNull()
-    expect(element.textContent).toBe('Written by another program.')
-    expect(core.files.get('Journal/Harbor.md')).toBe('Written by another program.')
   })
 })

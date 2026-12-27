@@ -232,9 +232,12 @@ jobs:
 
       - uses: ./.github/actions/build-ui
 
+      - name: Typecheck the Storybook of the plugins
+        run: npm run typecheck --prefix tools/plugin-stories
+
       # The image has no make; this is the command of `make plugins_stories`.
       - name: Run plugin stories
-        run: node tools/ci-stories/run.mjs libs/plugin/sdk-ts/stories plugins
+        run: node tools/ci-stories/run.mjs tools/plugin-stories plugins tools/plugin-stories/src
 
   # The tools that read the plugins of the tree: the versions read from git, the index, the selection
   # an application carries, and the manifests with the version a build replaces.

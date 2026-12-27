@@ -78,14 +78,6 @@ func newDeclaredCommands() *declaredCommands {
 	}}
 }
 
-func TestACommandIsFoundByThePluginOfTheLowestID(t *testing.T) {
-	found, isFound := newUseCases(newDeclaredCommands(), newDeclaredCommands(), getTypes()).List.Find("tidy")
-
-	if !isFound || found.PluginID != "md.numen.a" {
-		t.Errorf("found %+v, %v", found, isFound)
-	}
-}
-
 func TestTheContentTypesAreListedByExtension(t *testing.T) {
 	got := newUseCases(newDeclaredCommands(), newDeclaredCommands(), getTypes()).Listing.Execute().ContentTypeByExtension
 

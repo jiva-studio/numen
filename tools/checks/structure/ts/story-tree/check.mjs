@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import { getTags, readStoryFile } from "../../../../ci-stories/source.mjs";
 import { listStoryFiles } from "../../../../ci-stories/stories.mjs";
-import { TAG, getTags, readStoryFile } from "../../../../shoot/shots.mjs";
+import { TAG } from "../../../../shoot/shots.mjs";
 import { REPO_ROOT, failOnFindings, requireMatches } from "../../../lib/graph.mjs";
 
 const SHOTS = "Screenshots";
@@ -33,6 +34,7 @@ const BRANCHES = [
   { folder: "apps/desktop/", branches: ["Screens/Desktop", "Components/Desktop/Settings", "Screenshots/Desktop"] },
   { folder: "apps/mobile/", branches: ["Screens/Phone", "Screenshots/Phone"] },
   { folder: "plugins/", branches: ["Plugins", "Screenshots/Desktop", "Screenshots/Phone"] },
+  { folder: "tools/plugin-stories/", branches: ["Components/Common/Controls"] },
 ];
 
 const isBelow = (title, branch) => title.startsWith(`${branch}/`);

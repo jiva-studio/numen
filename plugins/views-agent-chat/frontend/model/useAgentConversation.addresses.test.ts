@@ -145,11 +145,13 @@ describe('a turn drawn with the notes that reach nothing', () => {
   it('names the notes again once they change while the turn stays', async () => {
     const one = open([turn('a', 'See [[Entropy]].')])
     await settle()
-    expect(one.state.addresses.turns.value[0]?.unresolved).toEqual(['name://Entropy'])
+    const before = one.state.addresses.turns.value[0]
+    expect(before?.unresolved).toEqual(['name://Entropy'])
 
     rewrite(one.turns.value[0]!, 'See [[Entropy]] and [[Order]].')
     await settle()
 
+    expect(one.state.addresses.turns.value[0]).not.toBe(before)
     expect(one.state.addresses.turns.value[0]?.unresolved).toEqual([
       'name://Entropy',
       'name://Order',
@@ -191,28 +193,42 @@ describe('a link inside an answer', () => {
     expect(one.requests).toEqual([])
   })
 
-  it('reports a malformed chat link without opening a file', () => {
+  it('reports a malformed chat link, also one that names a passage, without opening a file', () => {
     const errors: string[] = []
     const one = open([], {}, { reportChatError: (message) => errors.push(message) })
     const press = createPress()
-    one.state.addresses.followLink(turn('a', ''), 'numen://chat/missing', press.press)
+    const href = 'numen://chat/missing?start=1&length=4'
+    one.state.addresses.followLink(turn('a', ''), href, press.press)
     expect(press.was()).toBe(true)
     expect(errors).toHaveLength(1)
     expect(one.opened).toEqual([])
     expect(one.adjacentItems).toEqual([])
   })
 
+  it('is left to the browser when it names a web address', () => {
+    const one = open()
+    const press = createPress()
+    const href = 'https://example.com'
+
+    one.state.addresses.followLink(turn('a', `read ${href}`), href, press.press)
+
+    expect(press.was()).toBe(false)
+    expect(one.opened).toEqual([])
+  })
+
   it('lights only the places of the file it names', () => {
     const one = open()
+    const press = createPress()
     const text =
       '[a](numen:Source.pdf?start=10&length=4) [b](numen:Other.pdf?start=5&length=2) [c](numen:Source.pdf?start=90&length=2)'
 
     one.state.addresses.followLink(
       turn('a', text),
       'numen:Source.pdf?start=10&length=4',
-      createPress().press,
+      press.press,
     )
 
+    expect(press.was()).toBe(true)
     expect(one.opened).toEqual([
       [
         'Source.pdf',

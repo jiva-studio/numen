@@ -1,6 +1,7 @@
 import { type CommandDeps } from '@/shared/model/command'
 import { runInBackground } from '@numen/ui'
-import type { CommandRegistry, Notes, RunSupport, SettingsRequest } from '@/shared/model/command'
+import type { CommandRegistry, RunSupport, SettingsRequest } from '@/shared/model/command'
+import type { StoredNotes } from '../../types'
 import { createCommandNotes } from '../notes/createCommandNotes'
 import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
@@ -14,7 +15,7 @@ interface NavigationOptions {
 
 export interface CommandDepsOptions {
   windowTabs: Pick<WindowTabs, 'tabs' | 'panes'>
-  reached: Notes
+  reached: StoredNotes
   settingPalette: { choose: (command: string, item: string) => Promise<void> }
   runs: RunSupport
   registry: Pick<CommandRegistry, 'get'>

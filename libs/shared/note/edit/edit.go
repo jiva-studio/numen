@@ -47,7 +47,8 @@ func (s *Baseline) isStale(on domain.FileStat, prose string) bool {
 	return prose != s.Prose && on.Hash != s.FileStat.Hash
 }
 
-func isSameProse(a, b string) bool {
+// IsSameProse reports whether two texts differ at most in the line break that ends them.
+func IsSameProse(a, b string) bool {
 	return strings.TrimSuffix(a, "\n") == strings.TrimSuffix(b, "\n")
 }
 
