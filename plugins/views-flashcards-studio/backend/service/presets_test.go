@@ -211,6 +211,11 @@ func TestPresetMethodsReturnTheErrorOfTheCall(t *testing.T) {
 			_, err := f.writes.WritePreset(ctx, &api.WritePresetRequest{Path: "Sanskrit.md", Settings: settings})
 			return api.ErrorCodeUnspecified, err
 		}},
+		{name: "writing a date that is not a date", code: server.CodeInvalidArgument, call: func(ctx context.Context, f *scheduling, settings *api.Settings) (api.ErrorCode, error) {
+			settings.ByDate = "30 September"
+			_, err := f.writes.WritePreset(ctx, &api.WritePresetRequest{Path: "Sanskrit.md", Settings: settings})
+			return api.ErrorCodeUnspecified, err
+		}},
 		{name: "writing no unit of the budget", code: server.CodeInvalidArgument, call: func(ctx context.Context, f *scheduling, settings *api.Settings) (api.ErrorCode, error) {
 			settings.Counts = api.BudgetUnitUnspecified
 			_, err := f.writes.WritePreset(ctx, &api.WritePresetRequest{Path: "Sanskrit.md", Settings: settings})
