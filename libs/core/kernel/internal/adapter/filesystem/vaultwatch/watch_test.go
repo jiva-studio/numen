@@ -292,9 +292,10 @@ func TestASaveThroughATemporaryFileReportsTheNoteOnce(t *testing.T) {
 	for !slices.Contains(reported, "Note.md") || !slices.Contains(reported, "Note.md.tmp") {
 		reported = append(reported, next()...)
 	}
-	slices.Sort(reported)
-	if !slices.Equal(reported, []string{"Note.md", "Note.md.tmp"}) {
-		t.Errorf("reported %v, want the note once and the temporary name that is gone", reported)
+	// The write and the rename can be two batches, and both have the temporary name.
+	others := slices.DeleteFunc(slices.Clone(reported), func(path string) bool { return path == "Note.md.tmp" })
+	if !slices.Equal(others, []string{"Note.md"}) {
+		t.Errorf("reported %v, want the note once beside the temporary name", reported)
 	}
 }
 
