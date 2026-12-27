@@ -131,7 +131,7 @@ func TestGetDownloads_ListsAStartedDownloadWhoseProgressIsNotKnownWhileItDoesNot
 	entries := &stubDownloadEntries{started: []transfer.DownloadEntry{{Path: "Books/Guide.pdf", NextChunk: 2}}}
 	h := &stubHost{absent: map[domain.VaultID]*stubAbsent{"vault-a": {listed: []host.AbsentFile{{Path: "Books/Guide.pdf", Size: 500}}}}}
 	fetch := fetchfile.NewFetchFile(fetchfile.Deps{Fill: fill.NewFill(fill.Deps{Host: h})})
-	getReceivedBytes := func(_ []byte, chunk uint64) int64 { return int64(chunk) * 100 }
+	getReceivedBytes := func(_ []byte, chunk uint64) int64 { return map[uint64]int64{2: 200}[chunk] }
 	d := New(
 		fetch,
 		dropdownload.NewDropDownload(dropdownload.Deps{Host: h}),

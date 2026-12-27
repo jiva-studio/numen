@@ -531,8 +531,10 @@ func TestConnectVault_AppendsAfterTheEntryOfADeviceThatAppendedFirst(t *testing.
 
 func TestConnectVault_FailsAfterThreeLostRacesAndWritesNoLink(t *testing.T) {
 	f := newConnectFixture(t)
+	rival := byte(0)
 	f.catalog.appendFn = func(*vaultlink.CatalogEntry) (bool, error) {
-		f.addCatalogVault(t, bytes.Repeat([]byte{byte(len(f.catalog.appended))}, 16), "Other", false)
+		rival++
+		f.addCatalogVault(t, bytes.Repeat([]byte{rival}, 16), "Other", false)
 		return false, nil
 	}
 
