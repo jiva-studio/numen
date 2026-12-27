@@ -1,738 +1,755 @@
-package recognition_test
+package recognition
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"image"
-	"os"
+	"slices"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/wasm"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/document"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
 
-const pluginID = "md.numen.engines.ocr"
+// The lines of a version file the model of the tests makes of each page.
+const (
+	firstPageLines = `{"text":"Heading\n\n","heading":"Heading","selector":{"page":1}}
+{"text":"line one ","selector":{"page":1,"boxes":[[0,0,1,0.5]]}}
+{"text":"line two\n\n","selector":{"page":1,"boxes":[[0,0.5,1,1]]}}
+`
+	secondPageLines = `{"text":"Heading\n\n","heading":"Heading","selector":{"page":2}}
+{"text":"line one ","selector":{"page":2,"boxes":[[0,0,1,0.5]]}}
+{"text":"line two\n\n","selector":{"page":2,"boxes":[[0,0.5,1,1]]}}
+`
+)
 
-// cacheEnv names the folder the tests of this package compile PDFium into once.
-const cacheEnv = "NUMEN_TEST_WASM_CACHE"
+func TestARunWritesThePositionedTextAndRecordsItsVersion(t *testing.T) {
+	s := newScene(t)
 
-// TestMain sets one shared folder to cache the compiled PDFium module across tests.
-func TestMain(m *testing.M) {
-	dir := os.Getenv(cacheEnv)
-	isOwned := false
-	if dir == "" {
-		var err error
-		dir, err = os.MkdirTemp("", "numen-ocr-wasm-")
-		if err != nil {
-			os.Exit(1)
+	res, err := s.run(t.Context(), Request{Vault: "Physics", Path: book, IsUserStarted: true})
+
+	if err != nil || res != (Result{Pages: 2}) {
+		t.Fatalf("the run returned %+v, %v, want two pages", res, err)
+	}
+	want := []host.TextPut{{
+		Path: book, Key: "recognition", Kind: "recognition", InputHash: domain.HashContent([]byte(bookContent)), File: getBookFileName(),
+	}}
+	if puts := s.space.Texts.ListPuts(); !slices.Equal(puts, want) {
+		t.Errorf("the versions put are %+v, want %+v", puts, want)
+	}
+	if got := s.space.Folder.GetFile(getBookFileName()); got != firstPageLines+secondPageLines {
+		t.Errorf("the file holds\n%s\nwant\n%s", got, firstPageLines+secondPageLines)
+	}
+	s.checkFolder(t, getBookFileName())
+	s.checkNoTask(t)
+	if !slices.Equal(s.scans.drawnAt, []int{72, 72}) {
+		t.Errorf("the pages were drawn at %v dpi, want the 72 of the model", s.scans.drawnAt)
+	}
+	if s.scans.closes != 1 || s.model.closes != 1 {
+		t.Errorf("the document was closed %d times and the model %d times, want once each", s.scans.closes, s.model.closes)
+	}
+}
+
+func TestARunReadsARecognizedFileAgain(t *testing.T) {
+	s := newScene(t)
+
+	s.recognize(t)
+	s.recognize(t)
+
+	if got := s.model.getReadCount(); got != 4 {
+		t.Errorf("%d pages were read, want both pages twice", got)
+	}
+}
+
+func TestARunResumesOnlyFromTheRecordOfTheSameFileAndModel(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(rec *progress.Record)
+		reads  int
+		text   string
+	}{
+		{"the record of the file", func(*progress.Record) {}, 1, `{"text":"kept from before\n\n","selector":{"page":1}}` + "\n" + secondPageLines},
+		{"the record of other bytes", func(rec *progress.Record) { rec.InputHash = "other" }, 2, firstPageLines + secondPageLines},
+		{"the record of another model", func(rec *progress.Record) { rec.Recipe = "a test|layout|lines|300" }, 2, firstPageLines + secondPageLines},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+			rec := newPartialRecord()
+			tc.change(rec)
+			setRecord(t, s.space.Folder, rec)
+
+			s.recognize(t)
+
+			if got := s.model.getReadCount(); got != tc.reads {
+				t.Errorf("%d pages were read, want %d", got, tc.reads)
+			}
+			if got := s.space.Folder.GetFile(getBookFileName()); got != tc.text {
+				t.Errorf("the file holds\n%s\nwant\n%s", got, tc.text)
+			}
+			s.checkFolder(t, getBookFileName())
+		})
+	}
+}
+
+func TestABlankScanKeepsOnlyTheReason(t *testing.T) {
+	const reason = "books/scan.pdf says nothing that could be read, and nothing was kept"
+	s := newScene(t)
+	s.model.isBlank = true
+
+	res, err := s.run(t.Context(), Request{Vault: "Physics", Path: book, IsUserStarted: true})
+
+	if err != nil || res != (Result{Pages: 2, IsEmpty: true}) {
+		t.Fatalf("the run returned %+v, %v, want an empty result of two pages", res, err)
+	}
+	if puts := s.space.Texts.ListPuts(); len(puts) != 0 {
+		t.Errorf("the versions put are %+v, want none", puts)
+	}
+	s.checkFolder(t, getBookRecordName())
+	if rec := s.readRecord(t); rec.Failure != reason || len(rec.Pages) != 0 || rec.PageCount != 2 || rec.Recipe != bookRecipe {
+		t.Errorf("the record is %+v, want the reason without pages", rec)
+	}
+	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != reason {
+		t.Errorf("the tasks are %+v, want that of the run with the reason", tasks)
+	}
+}
+
+func TestAFailedRunKeepsThePagesReadAndTheReason(t *testing.T) {
+	s := newScene(t)
+	s.model.onRecognize = func(context.Context) error {
+		if s.model.getReadCount() == 2 {
+			return errBoom
 		}
-		if err := os.Setenv(cacheEnv, dir); err != nil {
-			os.Exit(1)
-		}
-		isOwned = true
+		return nil
 	}
-	code := m.Run()
-	if isOwned {
-		if err := os.RemoveAll(dir); err != nil && code == 0 {
-			code = 1
-		}
+
+	_, err := s.run(t.Context(), Request{Vault: "Physics", Path: book, IsUserStarted: true})
+
+	const reason = "recognize page 2 of books/scan.pdf: boom"
+	if !errors.Is(err, errBoom) || err.Error() != reason {
+		t.Errorf("the run returned %v, want %s", err, reason)
 	}
-	os.Exit(code)
-}
-
-// pages returns "page N" for the Nth page, in one block whose two lines are in the top
-// and the bottom half of the page, and counts the pages.
-type pages struct {
-	mu          sync.Mutex
-	pageCount   int
-	err         error
-	says        string
-	onRecognize func()
-}
-
-func (p *pages) Close() error { return nil }
-
-func (p *pages) GetRecognitionModel() scan.Model {
-	return scan.Model{Layout: "layout", Recognizer: "lines", DPI: 72, From: "a test"}
-}
-
-func (p *pages) Recognize(_ context.Context, page image.Image) ([]scan.Block, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.pageCount++
-	if p.onRecognize != nil {
-		p.onRecognize()
+	if rec := s.readRecord(t); rec.Failure != reason || len(rec.Pages) != 1 {
+		t.Errorf("the record is %+v, want the first page and the reason", rec)
 	}
-	if p.err != nil {
-		return nil, p.err
+	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != reason || !tasks[0].IsUserStarted {
+		t.Errorf("the tasks are %+v, want that of the run with the reason", tasks)
 	}
-	if p.says == "" {
-		return nil, nil
+
+	s.model.onRecognize = nil
+	s.recognize(t)
+
+	if got := s.model.getReadCount(); got != 3 {
+		t.Errorf("%d pages were read, want the second page alone read again", got)
 	}
-	b := page.Bounds()
-	first := p.says + " one"
-	text := first + " " + p.says + " two"
-	return []scan.Block{
-		{Label: "doc_title", Text: "Heading", IsHeading: true},
-		{Label: "text", Text: text, Boxes: []scan.Box{
-			{Rect: image.Rect(0, 0, b.Dx(), b.Dy()/2), Range: scan.ByteRange{End: len(first)}},
-			{Rect: image.Rect(0, b.Dy()/2, b.Dx(), b.Dy()), Range: scan.ByteRange{Start: len(first) + 1, End: len(text)}},
-		}},
-	}, nil
+	s.checkNoTask(t)
+	s.checkFolder(t, getBookFileName())
 }
 
-func (p *pages) getPageCount() int {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.pageCount
-}
+func TestAFailedFileIsReadAgainOnceItChangedOrAPersonAsks(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		content       string
+		isUserStarted bool
+		reads         int
+	}{
+		{"the unchanged file in the background", bookContent, false, 0},
+		{"the changed file in the background", bookContent + " scanned again", false, 2},
+		{"the unchanged file a person asks for", bookContent, true, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+			rec := newPartialRecord()
+			rec.Failure = "the model ran out of memory"
+			setRecord(t, s.space.Folder, rec)
+			s.space.Vault.SetFile(book, tc.content)
 
-// textsOfVault are texts that reject a version of a missing file, as the host does.
-type textsOfVault struct {
-	host.TextVersions
-	vault *hosttest.Vault
-}
-
-func (t textsOfVault) PutVersion(ctx context.Context, params host.TextPut) (domain.TextVersion, error) {
-	if _, isThere := t.vault.ReadContent(params.Path); !isThere {
-		return domain.TextVersion{}, fmt.Errorf("%s: %w", params.Path, host.ErrNotExist)
-	}
-	return t.TextVersions.PutVersion(ctx, params)
-}
-
-func (s *scene) textsOf(id domain.VaultID) host.TextVersions {
-	return textsOfVault{TextVersions: s.texts.With(id), vault: s.vault.With(id)}
-}
-
-func foldersOf(store *hosttest.Store) func(domain.VaultID) recognition.Folder {
-	return func(id domain.VaultID) recognition.Folder { return store.With(id) }
-}
-
-// scene is one vault holding a scan and a PDF with a text layer, and the plugin over it.
-type scene struct {
-	vault      *hosttest.Vault
-	store      *hosttest.Store
-	texts      *hosttest.Texts
-	queue      *hosttest.Queue
-	recognizer *pages
-	documents  *document.Reader
-	run        *recognition.Recognition
-
-	mu       sync.Mutex
-	failures []error
-}
-
-func (s *scene) keepFailure(_ string, err error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.failures = append(s.failures, err)
-}
-
-func (s *scene) recognize(t *testing.T, req recognition.Request) error {
-	t.Helper()
-	runEnd, isStarted, err := s.run.Start(t.Context(), req)
-	if err != nil {
-		return err
-	}
-	if !isStarted {
-		return recognition.ErrAlreadyRecognizing
-	}
-	<-runEnd
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	err = errors.Join(s.failures...)
-	s.failures = nil
-	return err
-}
-
-func readFixture(t *testing.T, name string) string {
-	t.Helper()
-	raw, err := os.ReadFile("../../internal/adapter/document/testdata/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
-}
-
-func newScene(t *testing.T) *scene {
-	t.Helper()
-	s := &scene{
-		vault:      hosttest.New("Physics"),
-		texts:      hosttest.NewTexts("Physics", pluginID),
-		queue:      hosttest.NewQueue(),
-		recognizer: &pages{says: "page"},
-	}
-	s.store = s.vault.Store()
-	s.texts.SetStore(pluginID, s.store)
-	for path, name := range map[string]string{"books/scan.pdf": "scan.pdf", "books/layer.pdf": "tiny.pdf"} {
-		raw := readFixture(t, name)
-		s.vault.WriteFile(path, raw)
-		s.texts.WriteFile(path, []byte(raw))
-	}
-	s.documents = document.NewReader()
-	compilation := wasm.NewCompilationCache(os.Getenv(cacheEnv))
-	t.Cleanup(func() {
-		if err := compilation.Close(context.WithoutCancel(t.Context())); err != nil {
-			t.Error(err)
-		}
-	})
-	s.documents.SetCompilationCache(compilation)
-	s.restart(t)
-	return s
-}
-
-func (s *scene) restart(t *testing.T) {
-	t.Helper()
-	run, err := recognition.New(
-		recognition.Host{Records: progressjson.Codec{},
-			GetVault: func(id domain.VaultID) recognition.Files { return s.vault.With(id) }, Store: foldersOf(s.store),
-			GetTexts: s.textsOf, Queue: s.queue, Documents: s.documents, Report: s.keepFailure,
-		},
-		func(context.Context) (ports.Recognizer, error) { return s.recognizer, nil },
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.run = run
-}
-
-func (s *scene) readLiveText(t *testing.T, path string) domain.VersionText {
-	t.Helper()
-	listing, err := s.texts.ListVersions(t.Context(), path)
-	if err != nil || listing.Live == "" {
-		t.Fatalf("%s has no live version: %+v (%v)", path, listing, err)
-	}
-	for _, version := range listing.Versions {
-		if version.GetID() == listing.Live {
-			text, err := host.ReadWholeText(t.Context(), s.texts, version)
-			if err != nil {
+			if _, err := s.run(t.Context(), Request{Vault: "Physics", Path: book, IsUserStarted: tc.isUserStarted}); err != nil {
 				t.Fatal(err)
 			}
-			return text
+
+			if got := s.model.getReadCount(); got != tc.reads {
+				t.Errorf("%d pages were read, want %d", got, tc.reads)
+			}
+			if puts := s.space.Texts.ListPuts(); (len(puts) == 1) != (tc.reads > 0) {
+				t.Errorf("the versions put are %+v after %d pages read", puts, tc.reads)
+			}
+			s.checkNoTask(t)
+		})
+	}
+}
+
+func TestTheFailureOfAFileThatCannotBeOpenedIsRecorded(t *testing.T) {
+	s := newScene(t)
+	s.scans.openErr = errBoom
+	setRecord(t, s.space.Folder, &progress.Record{Path: book, InputHash: "other", PageCount: 9})
+
+	if _, err := s.run(t.Context(), Request{Vault: "Physics", Path: book}); !errors.Is(err, errBoom) {
+		t.Fatalf("the run returned %v, want %v", err, errBoom)
+	}
+
+	if rec := s.readRecord(t); !rec.HasFailed(domain.HashContent([]byte(bookContent))) || rec.Failure != "boom" || rec.PageCount != 0 {
+		t.Errorf("the record is %+v, want the failure of the bytes of now", rec)
+	}
+}
+
+func TestARemovedFileHasNoTaskAndNoRecord(t *testing.T) {
+	const other = "books/atlas.pdf"
+	for _, tc := range []struct {
+		name string
+		kept [][]progress.Part
+		gone func(s *scene, cancel context.CancelFunc)
+		want error
+	}{
+		{"before its run", newPartialRecord().Pages, func(s *scene, _ context.CancelFunc) { s.space.Vault.RemoveFile(book) }, host.ErrNotExist},
+		{"during its run", newPartialRecord().Pages, func(s *scene, _ context.CancelFunc) {
+			s.space.Texts.SetError("PutVersion", host.ErrNotExist)
+			s.model.onRecognize = func(context.Context) error {
+				s.space.Vault.RemoveFile(book)
+				return nil
+			}
+		}, host.ErrNotExist},
+		{"during a run that is canceled", newPartialRecord().Pages, func(s *scene, cancel context.CancelFunc) {
+			s.model.onRecognize = func(ctx context.Context) error {
+				s.space.Vault.RemoveFile(book)
+				cancel()
+				return ctx.Err()
+			}
+		}, context.Canceled},
+		{"during the run of a blank scan", nil, func(s *scene, _ context.CancelFunc) {
+			s.model.isBlank = true
+			s.model.onRecognize = func(context.Context) error {
+				s.space.Vault.RemoveFile(book)
+				return nil
+			}
+		}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+			partial := newPartialRecord()
+			partial.Pages = tc.kept
+			setRecord(t, s.space.Folder, partial)
+			setRecord(t, s.space.Folder, &progress.Record{Path: other, InputHash: "h1", Failure: "failed before"})
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			tc.gone(s, cancel)
+
+			if _, err := s.run(ctx, Request{Vault: "Physics", Path: book, IsUserStarted: true}); !errors.Is(err, tc.want) {
+				t.Errorf("the run returned %v, want %v", err, tc.want)
+			}
+
+			if names := s.space.Folder.ListNames(); slices.Contains(names, getBookRecordName()) || !slices.Contains(names, progress.GetRecordName(other)) {
+				t.Errorf("the folder holds %v, want the record of %s without that of %s", names, other, book)
+			}
+			s.checkNoTask(t)
+		})
+	}
+}
+
+func TestARecordOfARemovedFileThatCannotBeDeletedIsReported(t *testing.T) {
+	s := newScene(t)
+	s.space.Vault.RemoveFile(book)
+	s.space.Folder.SetError("Delete", errBoom)
+
+	if _, err := s.run(t.Context(), Request{Vault: "Physics", Path: book}); !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("the run returned %v, want %v", err, host.ErrNotExist)
+	}
+
+	if got := s.getReportedErrors(); !slices.Equal(got, []string{"delete the progress of " + book}) {
+		t.Errorf("reported %q, want the failed delete", got)
+	}
+}
+
+// recordedFolder records how many pages each progress record written holds.
+type recordedFolder struct {
+	*testsupport.Folder
+	pageCounts []int
+}
+
+func (f *recordedFolder) Write(ctx context.Context, name string, content []byte) error {
+	if progress.IsRecordName(name) {
+		rec, err := progressjson.Codec{}.ParseRecord(content)
+		if err != nil {
+			return err
+		}
+		f.pageCounts = append(f.pageCounts, len(rec.Pages))
+	}
+	return f.Folder.Write(ctx, name, content)
+}
+
+func TestARunKeepsItsPagesAfterEachBatchAndCountsThemOnItsTask(t *testing.T) {
+	s := newScene(t)
+	s.scans.pages = 9
+	folder := &recordedFolder{Folder: s.space.Folder}
+	hosted := s.newHost()
+	hosted.Store = func(domain.VaultID) Folder { return folder }
+	s.connect(t, hosted)
+
+	s.recognize(t)
+
+	if !slices.Equal(folder.pageCounts, []int{8}) {
+		t.Errorf("records of %v pages were written, want one of 8", folder.pageCounts)
+	}
+	want := make([]host.Task, 0, 10)
+	for count := range int64(10) {
+		want = append(want, host.Task{
+			ID: bookTask, Title: "Recognizing scan.pdf", Detail: book, CompletedCount: count, TotalCount: 9, IsUserStarted: true,
+		})
+	}
+	if reports := s.queue.ListReports(); !slices.Equal(reports, want) {
+		t.Errorf("the tasks reported are\n%+v\nwant\n%+v", reports, want)
+	}
+}
+
+func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		fail func(s *scene)
+		want string
+	}{
+		{"the file cannot be read", func(s *scene) { s.space.Vault.SetError("Read", errBoom) }, "read books/scan.pdf: boom"},
+		{"the record cannot be read", func(s *scene) { s.space.Folder.SetError("Read", errBoom) }, "read the recognition of books/scan.pdf: boom"},
+		{"the queue gives no turn", func(s *scene) { s.queue.SetError("EnqueueWork", errBoom) }, "wait for a turn to recognize books/scan.pdf: boom"},
+		{"the file cannot be opened", func(s *scene) { s.scans.openErr = errBoom }, "boom"},
+		{"the model cannot be opened", func(s *scene) { s.modelErr = errBoom }, "open the recognizer: boom"},
+		{"a page cannot be drawn", func(s *scene) { s.scans.drawErr = errBoom }, "boom"},
+		{"the pages cannot be kept", func(s *scene) {
+			s.scans.pages = 8
+			s.space.Folder.SetError("Write "+getBookRecordName(), errBoom)
+		}, "keep the progress of the recognition of books/scan.pdf: boom"},
+		{"the text cannot be written", func(s *scene) { s.space.Folder.SetError("Write "+getBookFileName(), errBoom) }, "boom"},
+		{"the version cannot be put", func(s *scene) { s.space.Texts.SetError("PutVersion", errBoom) }, "report the recognition of books/scan.pdf: boom"},
+		{"the record cannot be deleted", func(s *scene) { s.space.Folder.SetError("Delete", errBoom) }, "boom"},
+		{"the reason of a blank scan cannot be kept", func(s *scene) {
+			s.model.isBlank = true
+			s.space.Folder.SetError("Write", errBoom)
+		}, "keep the progress of the recognition of books/scan.pdf: boom"},
+		{"the document cannot be closed", func(s *scene) { s.scans.closeErr = errBoom }, "boom"},
+		{"the model cannot be closed", func(s *scene) { s.model.closeErr = errBoom }, "boom"},
+		{"the turn ended with an error", func(s *scene) { s.queue.SetError("Release", errBoom) }, "boom"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+			tc.fail(s)
+
+			_, err := s.run(t.Context(), Request{Vault: "Physics", Path: book, IsUserStarted: true})
+
+			if !errors.Is(err, errBoom) || !strings.HasPrefix(err.Error(), tc.want) {
+				t.Errorf("the run returned %v, want %s", err, tc.want)
+			}
+			if tasks := s.queue.ListTasks(); len(tasks) != 1 || err == nil || tasks[0].FailureReason != err.Error() {
+				t.Errorf("the tasks are %+v, want that of the run with the error", tasks)
+			}
+		})
+	}
+}
+
+func TestARunWhoseTaskCannotBeShownFails(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		fail  func(s *scene)
+		reads int
+	}{
+		{"at its start", func(s *scene) { s.queue.SetError("ReportTask", errBoom) }, 0},
+		{"after a page", func(s *scene) {
+			s.model.onRecognize = func(context.Context) error {
+				s.queue.SetError("ReportTask", errBoom)
+				return nil
+			}
+		}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+			tc.fail(s)
+
+			if _, err := s.run(t.Context(), Request{Vault: "Physics", Path: book}); !errors.Is(err, errBoom) {
+				t.Errorf("the run returned %v, want %v", err, errBoom)
+			}
+			if got := s.model.getReadCount(); got != tc.reads {
+				t.Errorf("%d pages were read, want %d", got, tc.reads)
+			}
+			if rec := s.readRecord(t); rec.Failure != errBoom.Error() {
+				t.Errorf("the record is %+v, want the reason %v", rec, errBoom)
+			}
+		})
+	}
+}
+
+func TestARunWhoseTurnEndsWithAnErrorReturnsItsResult(t *testing.T) {
+	errDenied := errors.New("permission denied")
+	for _, reportErr := range []error{nil, errBoom} {
+		s := newScene(t)
+		hosted := s.newHost()
+		hosted.Queue = releaseQueue{Queue: s.queue, onRelease: func() error {
+			s.queue.SetError("ReportTask", reportErr)
+			return errDenied
+		}}
+		s.connect(t, hosted)
+
+		res, err := s.run(t.Context(), Request{Vault: "Physics", Path: book})
+
+		if res != (Result{Pages: 2}) || !errors.Is(err, errDenied) || (reportErr != nil && !errors.Is(err, reportErr)) {
+			t.Errorf("the run returned %+v, %v, want two pages, %v and %v", res, err, errDenied, reportErr)
 		}
 	}
-	t.Fatalf("the live version %s is not listed", listing.Live)
-	return domain.VersionText{}
 }
 
-func TestRecognizePDFWritesPositionedText(t *testing.T) {
+func TestARunWhoseTaskCannotBeFinishedReturnsItsResultAndTheError(t *testing.T) {
 	s := newScene(t)
+	s.queue.SetError("FinishTask", errBoom)
 
-	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil || s.recognizer.getPageCount() != 2 {
-		t.Fatalf("recognized %d pages (%v), want two", s.recognizer.getPageCount(), err)
-	}
-	text := s.readLiveText(t, "books/scan.pdf")
-	if text.Version().Kind != "recognition" || text.Version().Key != recognition.VersionKey {
-		t.Fatalf("the version is %+v", text.Version())
-	}
-	if !strings.Contains(text.Text, "page two\n\nHeading") {
-		t.Errorf("the text reads %q, want the pages in order with their blocks apart", text.Text)
-	}
-	offset := strings.LastIndex(text.Text, "page two")
-	var selector struct {
-		Page  int          `json:"page"`
-		Boxes [][4]float32 `json:"boxes"`
-	}
-	err := json.Unmarshal([]byte(text.GetSelector(offset)), &selector)
-	if err != nil || selector.Page != 2 || len(selector.Boxes) != 1 || selector.Boxes[0][1] != 0.5 || selector.Boxes[0][3] != 1 {
-		t.Errorf("selector of the last line: %+v (%v), want the bottom half of the second page", selector, err)
-	}
-	if got := text.Locate(offset); got != "Heading" {
-		t.Errorf("location of the last line: %q", got)
-	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
-		t.Errorf("a finished recognition still shows %+v", tasks)
+	if res, err := s.run(t.Context(), Request{Vault: "Physics", Path: book}); !errors.Is(err, errBoom) || res.Pages != 2 {
+		t.Errorf("the run returned %+v, %v, want two pages and %v", res, err, errBoom)
 	}
 }
 
-func TestRecognizeReadsAPDFWithATextLayer(t *testing.T) {
+func TestACanceledRunEndsItsTaskWithoutAFailure(t *testing.T) {
 	s := newScene(t)
-
-	if err := s.recognize(t, recognition.Request{Path: "books/layer.pdf", IsUserStarted: true}); err != nil || s.recognizer.getPageCount() == 0 {
-		t.Fatalf("a PDF with a layer: %v, %d pages read", err, s.recognizer.getPageCount())
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s.model.onRecognize = func(ctx context.Context) error {
+		cancel()
+		return ctx.Err()
 	}
-	s.readLiveText(t, "books/layer.pdf")
+
+	if _, err := s.run(ctx, Request{Vault: "Physics", Path: book, IsUserStarted: true}); !errors.Is(err, context.Canceled) {
+		t.Errorf("the run returned %v, want %v", err, context.Canceled)
+	}
+
+	s.checkNoTask(t)
+	s.checkFolder(t)
 }
 
-func TestRecognizeReadsARecognizedFileAgain(t *testing.T) {
+// releaseQueue calls onRelease when a turn ends, and returns its error from the release of the turn.
+type releaseQueue struct {
+	*testsupport.Queue
+	onRelease func() error
+}
+
+func (q releaseQueue) EnqueueWork(ctx context.Context, work host.Work) (host.Turn, error) {
+	turn, err := q.Queue.EnqueueWork(ctx, work)
+	return releaseTurn{Turn: turn, onRelease: q.onRelease}, err
+}
+
+type releaseTurn struct {
+	host.Turn
+	onRelease func() error
+}
+
+func (t releaseTurn) Release() error { return errors.Join(t.onRelease(), t.Turn.Release()) }
+
+func TestARunCanceledAtTheEndOfItsTurnReturnsItsResult(t *testing.T) {
+	for _, isBlank := range []bool{false, true} {
+		s := newScene(t)
+		s.model.isBlank = isBlank
+		ctx, cancel := context.WithCancel(t.Context())
+		hosted := s.newHost()
+		hosted.Queue = releaseQueue{Queue: s.queue, onRelease: func() error {
+			cancel()
+			return context.Canceled
+		}}
+		s.connect(t, hosted)
+
+		res, err := s.run(ctx, Request{Vault: "Physics", Path: book})
+		cancel()
+
+		if !errors.Is(err, context.Canceled) || res != (Result{Pages: 2, IsEmpty: isBlank}) {
+			t.Errorf("the run returned %+v, %v, want two pages, empty %v, and %v", res, err, isBlank, context.Canceled)
+		}
+		s.checkNoTask(t)
+	}
+}
+
+func TestARunPreparesTheDocumentsAndCountsItsPagesWhileItWaitsForItsTurn(t *testing.T) {
 	s := newScene(t)
-	for range 2 {
-		if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
-			t.Fatal(err)
+	s.scans.prepareErr = errBoom
+	setRecord(t, s.space.Folder, newPartialRecord())
+	letGo := s.queue.Hold()
+
+	runEnd, _, err := s.recognitions.Start(t.Context(), Request{Vault: "Physics", Path: book})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "the task counts the page kept", func() bool {
+		tasks := s.queue.ListTasks()
+		return len(tasks) == 1 && tasks[0].CompletedCount == 1 && tasks[0].TotalCount == 2
+	})
+
+	if prepares, reads := s.scans.getPrepareCount(), s.model.getReadCount(); prepares != 1 || reads != 0 {
+		t.Errorf("the documents were prepared %d times and %d pages read before the turn, want 1 and 0", prepares, reads)
+	}
+	letGo()
+	<-runEnd
+	if got := s.getReportedErrors(); !slices.Equal(got, []string{"prepare the documents"}) {
+		t.Errorf("reported %q, want the failed preparation", got)
+	}
+}
+
+func TestEveryTurnIsReleased(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		isUserStarted bool
+		fail          func(s *scene)
+	}{
+		{"of a run a person started", true, func(*scene) {}},
+		{"of a run of the plugin", false, func(*scene) {}},
+		{"of a file that cannot be opened", true, func(s *scene) { s.scans.openErr = errBoom }},
+		{"of a model that cannot be opened", true, func(s *scene) { s.modelErr = errBoom }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+			tc.fail(s)
+
+			if _, err := s.run(t.Context(), Request{Vault: "Physics", Path: book, IsUserStarted: tc.isUserStarted}); err != nil && !errors.Is(err, errBoom) {
+				t.Fatal(err)
+			}
+
+			works, released := s.queue.ListWorks()
+			if len(works) != 1 || released != 1 || works[0].IsUserStarted != tc.isUserStarted {
+				t.Errorf("the run took the turns %+v and released %d, want one, started by a person %v", works, released, tc.isUserStarted)
+			}
+		})
+	}
+}
+
+func TestRunsOfOnePathInTwoVaultsHaveTheirOwnTasksAndTexts(t *testing.T) {
+	s := newScene(t)
+	s.chemistry.Vault.SetFile(book, bookContent)
+	started, release := s.blockModel()
+
+	physicsEnd, _, err := s.recognitions.Start(t.Context(), Request{Vault: "Physics", Path: book})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	chemistryEnd, isStarted, err := s.recognitions.Start(t.Context(), Request{Vault: "Chemistry", Path: book})
+	if err != nil || !isStarted {
+		t.Fatalf("the start in Chemistry returned %v, %v", isStarted, err)
+	}
+
+	if tasks := s.queue.ListTasks(); len(tasks) != 2 || tasks[0].ID != bookTask || tasks[1].ID != "recognize:Chemistry:"+book {
+		t.Errorf("the tasks are %+v, want one for each vault", tasks)
+	}
+	release()
+	<-physicsEnd
+	<-chemistryEnd
+	for _, space := range []*testsupport.Space{s.space, s.chemistry} {
+		if puts := space.Texts.ListPuts(); len(puts) != 1 || !strings.HasPrefix(space.Folder.GetFile(puts[0].File), firstPageLines) {
+			t.Errorf("the versions put in a vault are %+v, want its recognition", puts)
 		}
 	}
-	if got := s.recognizer.getPageCount(); got != 4 {
-		t.Fatalf("%d pages were read, want the file read twice", got)
-	}
 }
 
-func (s *scene) getStoreNames(t *testing.T) []string {
-	t.Helper()
-	files, err := s.store.List(t.Context())
+func TestARunWritesOnlyInTheVaultOfTheRequest(t *testing.T) {
+	s := newScene(t)
+	s.chemistry.Vault.SetFile(book, bookContent)
+
+	if _, err := s.run(t.Context(), Request{Vault: "Chemistry", Path: book}); err != nil {
+		t.Fatal(err)
+	}
+
+	if puts := s.chemistry.Texts.ListPuts(); len(puts) != 1 {
+		t.Errorf("the versions put in Chemistry are %+v, want one", puts)
+	}
+	if puts := s.space.Texts.ListPuts(); len(puts) != 0 {
+		t.Errorf("the versions put in the shown vault are %+v, want none", puts)
+	}
+	s.checkFolder(t)
+}
+
+func TestARunStaysInTheVaultShownAtItsStart(t *testing.T) {
+	s := newScene(t)
+	shown := s.space
+	hosted := s.newHost()
+	spaces := testsupport.NewSpaces(s.space, s.chemistry)
+	get := func(id domain.VaultID) *testsupport.Space {
+		if id == "" {
+			return shown
+		}
+		return spaces.Get(id)
+	}
+	hosted.GetVault = func(id domain.VaultID) Files { return get(id).Vault }
+	hosted.Store = func(id domain.VaultID) Folder { return get(id).Folder }
+	hosted.GetTexts = func(id domain.VaultID) host.TextVersions { return get(id).Texts }
+	s.connect(t, hosted)
+	req, key, err := s.recognitions.claim(t.Context(), Request{Path: book})
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := make([]string, len(files))
-	for i, file := range files {
-		names[i] = file.Name
-	}
-	return names
-}
 
-func TestRecognizeKeepsOnlyTheVersionFile(t *testing.T) {
-	s := newScene(t)
-
-	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
+	shown = s.chemistry
+	if _, err := s.recognitions.runRecognition(t.Context(), req, func() { s.recognitions.release(key) }); err != nil {
 		t.Fatal(err)
 	}
 
-	text := s.readLiveText(t, "books/scan.pdf")
-	if names := s.getStoreNames(t); len(names) != 1 || names[0] != text.Version().File || !strings.HasSuffix(names[0], ".jsonl") {
-		t.Errorf("the folder holds %v, want only the version file %s", names, text.Version().File)
+	if puts, other := s.space.Texts.ListPuts(), s.chemistry.Texts.ListPuts(); len(puts) != 1 || len(other) != 0 {
+		t.Errorf("the versions put are %+v in Physics and %+v in Chemistry, want one in Physics", puts, other)
 	}
 }
 
-func TestRecognizeReadsAgainOnceTheVersionIsRemoved(t *testing.T) {
+func TestStartShowsTheTaskAndReservesTheFileUntilTheRunEnds(t *testing.T) {
 	s := newScene(t)
-	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.texts.RemoveVersion(t.Context(), "books/scan.pdf", recognition.VersionKey); err != nil {
-		t.Fatal(err)
-	}
+	started, release := s.blockModel()
 
-	err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
+	runEnd, isStarted, err := s.recognitions.Start(t.Context(), Request{Path: book, IsUserStarted: true})
 
-	if err != nil || s.recognizer.getPageCount() != 4 {
-		t.Fatalf("recognized (%v) after %d pages, want the file read again", err, s.recognizer.getPageCount())
+	if err != nil || !isStarted {
+		t.Fatalf("Start = %v, %v", isStarted, err)
+	}
+	want := host.Task{ID: bookTask, Title: "Recognizing scan.pdf", Detail: book, IsUserStarted: true}
+	if reports := s.queue.ListReports(); len(reports) == 0 || reports[0] != want {
+		t.Errorf("the tasks reported right after Start are %+v, want first %+v", reports, want)
+	}
+	<-started
+	if isRunning, err := s.recognitions.IsRunning(t.Context(), "", book); err != nil || !isRunning {
+		t.Errorf("IsRunning during the run = %v, %v, want true", isRunning, err)
+	}
+	if ch, isStarted, err := s.recognitions.Start(t.Context(), Request{Vault: "Physics", Path: book}); ch != nil || isStarted || err != nil {
+		t.Errorf("a second Start = %v, %v, %v, want nothing started", ch, isStarted, err)
+	}
+	release()
+	<-runEnd
+	if isRunning, err := s.recognitions.IsRunning(t.Context(), "Physics", book); err != nil || isRunning {
+		t.Errorf("IsRunning after the run = %v, %v, want false", isRunning, err)
+	}
+	if got := s.getReportedErrors(); len(got) != 0 {
+		t.Errorf("reported %q, want nothing", got)
 	}
 }
 
-func TestRecognizeResumesFromTheProgressRecord(t *testing.T) {
+func TestStartReportsTheFailureOfItsRun(t *testing.T) {
 	s := newScene(t)
-	raw := readFixture(t, "scan.pdf")
-	sum := sha256.Sum256([]byte("books/scan.pdf"))
-	progress := `{"path":"books/scan.pdf","inputHash":"` + domain.HashContent([]byte(raw)) +
-		`","recipe":"a test|layout|lines|72","pageCount":2,"pages":[[{"text":"kept from before\n\n"}]]}`
-	if err := s.store.Write(t.Context(), hex.EncodeToString(sum[:])+".progress.json", []byte(progress)); err != nil {
-		t.Fatal(err)
-	}
+	s.modelErr = errBoom
 
-	err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
-
-	if err != nil || s.recognizer.getPageCount() != 1 {
-		t.Fatalf("recognized (%v) after %d pages, want only the second page read", err, s.recognizer.getPageCount())
-	}
-	if text := s.readLiveText(t, "books/scan.pdf"); !strings.HasPrefix(text.Text, "kept from before\n\nHeading") {
-		t.Errorf("the text reads %q, want the kept page first", text.Text)
-	}
-	if names := s.getStoreNames(t); len(names) != 1 {
-		t.Errorf("the folder holds %v, want the progress deleted", names)
-	}
-}
-
-func TestRecognizeEmptyScanKeepsItsFailure(t *testing.T) {
-	s := newScene(t)
-	s.recognizer.says = ""
-
-	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
-		t.Fatal(err)
-	}
-	listing, err := s.texts.ListVersions(t.Context(), "books/scan.pdf")
+	runEnd, _, err := s.recognitions.Start(t.Context(), Request{Vault: "Physics", Path: book})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listing.Versions) != 0 {
-		t.Errorf("a scan that says nothing has versions %+v", listing.Versions)
-	}
-	const reason = "books/scan.pdf says nothing that could be read, and nothing was kept"
-	if rec := s.readRecord(t, "books/scan.pdf"); rec.Failure != reason || len(rec.Pages) != 0 {
-		t.Errorf("a scan that says nothing keeps %+v, want only its failure", rec)
-	}
-	tasks := s.queue.ListTasks()
-	if len(tasks) != 1 || tasks[0].FailureReason != reason {
-		t.Errorf("tasks %+v, want the task failed with what was read", tasks)
-	}
-	s.restart(t)
+	<-runEnd
 
-	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: false}); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := s.recognizer.getPageCount(); got != 2 {
-		t.Errorf("%d pages were read, want the unchanged scan that says nothing not read again", got)
+	if got := s.getReportedErrors(); !slices.Equal(got, []string{"recognize " + book}) {
+		t.Errorf("reported %q, want the failed run", got)
 	}
 }
 
-func (s *scene) readRecord(t *testing.T, path string) *progress.Record {
-	t.Helper()
-	raw, err := s.store.Read(t.Context(), progress.GetRecordName(path))
-	if err != nil {
-		t.Fatalf("read the record of %s: %v", path, err)
-	}
-	rec, err := progressjson.Codec{}.ParseRecord(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rec
-}
-
-func (s *scene) failInBackground(t *testing.T) {
-	t.Helper()
-	s.recognizer.err = errors.New("the model ran out of memory")
-	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: false}); err == nil {
-		t.Fatal("a recognizer that failed recognized the file")
-	}
-	s.recognizer.err = nil
-	s.restart(t)
-}
-
-func TestRecognizeKeepsTheFailureOfAFile(t *testing.T) {
+func TestAStartWhoseTaskCannotBeShownStartsNothing(t *testing.T) {
 	s := newScene(t)
+	s.queue.SetError("ReportTask", errBoom)
 
-	s.failInBackground(t)
+	ch, isStarted, err := s.recognitions.Start(t.Context(), Request{Vault: "Physics", Path: book})
 
-	if rec := s.readRecord(t, "books/scan.pdf"); !strings.Contains(rec.Failure, "out of memory") {
-		t.Errorf("the record %+v keeps no reason of the failure", rec)
+	if ch != nil || isStarted || !errors.Is(err, errBoom) {
+		t.Errorf("Start = %v, %v, %v, want nothing started and %v", ch, isStarted, err, errBoom)
+	}
+	if isRunning, err := s.recognitions.IsRunning(t.Context(), "Physics", book); err != nil || isRunning {
+		t.Errorf("IsRunning after the failed start = %v, %v, want false", isRunning, err)
 	}
 }
 
-func TestRecognizeDoesNotRetryAnUnchangedFailedFileInBackground(t *testing.T) {
+func TestTheErrorOfTheShownVaultIsReturned(t *testing.T) {
 	s := newScene(t)
-	s.failInBackground(t)
+	s.space.Vault.SetError("GetVault", errBoom)
 
-	err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: false})
-
-	if err != nil || s.recognizer.getPageCount() != 1 {
-		t.Fatalf("recognized (%v) after %d pages, want the unchanged failed file not read again", err, s.recognizer.getPageCount())
+	if _, err := s.recognitions.GetVaultID(t.Context(), ""); !errors.Is(err, errBoom) {
+		t.Errorf("GetVaultID = %v, want %v", err, errBoom)
 	}
-	if listing, err := s.texts.ListVersions(t.Context(), "books/scan.pdf"); err != nil || len(listing.Versions) != 0 {
-		t.Errorf("the skipped file has versions %+v (%v)", listing.Versions, err)
+	if isRunning, err := s.recognitions.IsRunning(t.Context(), "", book); isRunning || !errors.Is(err, errBoom) {
+		t.Errorf("IsRunning = %v, %v, want %v", isRunning, err, errBoom)
 	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
-		t.Errorf("tasks %+v after the skipped run", tasks)
+	if ch, isStarted, err := s.recognitions.Start(t.Context(), Request{Path: book}); ch != nil || isStarted || !errors.Is(err, errBoom) {
+		t.Errorf("Start = %v, %v, %v, want nothing started and %v", ch, isStarted, err, errBoom)
 	}
 }
 
-func TestRecognizeRetriesAFailedFileThatChanged(t *testing.T) {
-	s := newScene(t)
-	s.failInBackground(t)
-	changed := readFixture(t, "scan.pdf") + "\n% scanned again\n"
-	s.vault.WriteFile("books/scan.pdf", changed)
-	s.texts.WriteFile("books/scan.pdf", []byte(changed))
-
-	err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: false})
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if text := s.readLiveText(t, "books/scan.pdf"); !strings.Contains(text.Text, "page one") {
-		t.Errorf("the changed file reads %q, want it recognized", text.Text)
-	}
+// endingQueue calls onFinish before a task ends.
+type endingQueue struct {
+	*testsupport.Queue
+	onFinish func()
 }
 
-func TestRecognizeRetriesAFailedFileTheUserAsksFor(t *testing.T) {
-	s := newScene(t)
-	s.failInBackground(t)
-
-	err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := s.readLiveText(t, "books/scan.pdf")
-	if names := s.getStoreNames(t); len(names) != 1 || names[0] != text.Version().File {
-		t.Errorf("the folder holds %v, want only the version file %s", names, text.Version().File)
-	}
+func (q endingQueue) FinishTask(ctx context.Context, id string) error {
+	q.onFinish()
+	return q.Queue.FinishTask(ctx, id)
 }
 
-func TestRecognizeFailureReportsTaskError(t *testing.T) {
+func TestTheFileIsNotRunningWhenItsTaskEnds(t *testing.T) {
 	s := newScene(t)
-	s.recognizer.err = errors.New("the model ran out of memory")
+	var running []bool
+	hosted := s.newHost()
+	hosted.Queue = endingQueue{Queue: s.queue, onFinish: func() {
+		isRunning, err := s.recognitions.IsRunning(t.Context(), "Physics", book)
+		if err != nil {
+			t.Error(err)
+		}
+		running = append(running, isRunning)
+	}}
+	s.connect(t, hosted)
 
-	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err == nil {
-		t.Fatal("a recognizer that failed recognized the file")
-	}
-	tasks := s.queue.ListTasks()
-	if len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, "out of memory") || !tasks[0].IsUserStarted {
-		t.Fatalf("tasks %+v, want the failure pageCount", tasks)
-	}
+	s.recognize(t)
 
-	s.recognizer.err = nil
-	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
-		t.Fatal(err)
-	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
-		t.Errorf("tasks %+v after the file was recognized", tasks)
-	}
-}
-
-func TestRecognizeMissingFileFails(t *testing.T) {
-	s := newScene(t)
-	if err := s.recognize(t, recognition.Request{Path: "books/gone.pdf", IsUserStarted: true}); !errors.Is(err, host.ErrNotExist) {
-		t.Fatalf("a file that is not there answered %v", err)
-	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
-		t.Errorf("tasks %+v for a file that is not there", tasks)
-	}
-}
-
-func TestRecognizeFileDeletedDuringRecognitionReportsNoTask(t *testing.T) {
-	s := newScene(t)
-	s.recognizer.onRecognize = func() { s.vault.Remove("books/scan.pdf") }
-
-	err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
-
-	if !errors.Is(err, host.ErrNotExist) {
-		t.Fatalf("a file deleted during its recognition answered %v", err)
-	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
-		t.Errorf("tasks %+v after the file was deleted", tasks)
+	if !slices.Equal(running, []bool{false}) {
+		t.Errorf("IsRunning while the task ends = %v, want false once", running)
 	}
 }
 
 func TestNewRequiresHostAndRecognizer(t *testing.T) {
-	v := hosttest.New("Physics")
-	open := func(context.Context) (ports.Recognizer, error) { return &pages{}, nil }
-	texts := hosttest.NewTexts("Physics", pluginID)
-	full := recognition.Host{Records: progressjson.Codec{},
-		GetVault: func(id domain.VaultID) recognition.Files { return v.With(id) },
-		Store:    foldersOf(v.Store()), GetTexts: func(id domain.VaultID) host.TextVersions { return texts.With(id) }, Queue: hosttest.NewQueue(), Documents: document.NewReader()}
-	for name, h := range map[string]recognition.Host{
-		"no vault":     {Store: full.Store, GetTexts: full.GetTexts, Queue: full.Queue, Documents: full.Documents, Records: full.Records},
-		"no store":     {GetVault: full.GetVault, GetTexts: full.GetTexts, Queue: full.Queue, Documents: full.Documents, Records: full.Records},
-		"no texts":     {GetVault: full.GetVault, Store: full.Store, Queue: full.Queue, Documents: full.Documents, Records: full.Records},
-		"no queue":     {GetVault: full.GetVault, Store: full.Store, GetTexts: full.GetTexts, Documents: full.Documents, Records: full.Records},
-		"no documents": {GetVault: full.GetVault, Store: full.Store, GetTexts: full.GetTexts, Queue: full.Queue, Records: full.Records},
-		"no records":   {GetVault: full.GetVault, Store: full.Store, GetTexts: full.GetTexts, Queue: full.Queue, Documents: full.Documents},
+	open := func(context.Context) (ports.Recognizer, error) { return &readModel{}, nil }
+	for name, remove := range map[string]func(h *Host){
+		"no vault":     func(h *Host) { h.GetVault = nil },
+		"no store":     func(h *Host) { h.Store = nil },
+		"no texts":     func(h *Host) { h.GetTexts = nil },
+		"no queue":     func(h *Host) { h.Queue = nil },
+		"no documents": func(h *Host) { h.Documents = nil },
+		"no records":   func(h *Host) { h.Records = nil },
 	} {
-		if _, err := recognition.New(h, open); err == nil {
+		hosted := newScene(t).newHost()
+		remove(&hosted)
+		if _, err := New(hosted, open); err == nil {
 			t.Errorf("%s: a recognition was made", name)
 		}
 	}
-	if _, err := recognition.New(full, nil); err == nil {
+	if _, err := New(newScene(t).newHost(), nil); err == nil {
 		t.Error("a recognition was made with nothing to recognize with")
 	}
 }
 
-func TestRecognizeRecordsTheVersionInTheVaultTheRequestNames(t *testing.T) {
-	s := newScene(t)
-	chemistry := hosttest.New("Chemistry")
-	s.vault.LinkBeside(chemistry)
-	raw := readFixture(t, "scan.pdf")
-	chemistry.WriteFile("books/scan.pdf", raw)
-	other := s.texts.With("Chemistry")
-	other.SetStore(pluginID, chemistry.Store())
-	other.WriteFile("books/scan.pdf", []byte(raw))
+func TestFindLiveDerivedVersionFollowsTheSourcesOfTheLiveVersion(t *testing.T) {
+	recognized := domain.TextVersion{Path: book, PluginID: pluginID, Key: VersionKey}
+	proofread := domain.TextVersion{Path: book, PluginID: "md.numen.tools.proofreading", Key: "proofread-1", Source: recognized.GetID()}
+	ofTheFile, foreign := proofread, recognized
+	ofTheFile.Source = ""
+	foreign.PluginID = "md.numen.other"
+	first := domain.TextVersion{Path: book, PluginID: "md.numen.other", Key: "a"}
+	second := domain.TextVersion{Path: book, PluginID: "md.numen.other", Key: "b", Source: first.GetID()}
+	first.Source = second.GetID()
+	for _, tc := range []struct {
+		name     string
+		live     domain.TextVersionID
+		versions []domain.TextVersion
+		isFound  bool
+	}{
+		{"the recognition", recognized.GetID(), []domain.TextVersion{recognized}, true},
+		{"a version made from the recognition", proofread.GetID(), []domain.TextVersion{recognized, proofread}, true},
+		{"a version made from the file", ofTheFile.GetID(), []domain.TextVersion{recognized, ofTheFile}, false},
+		{"the recognition of another plugin", foreign.GetID(), []domain.TextVersion{foreign}, false},
+		{"two versions made from each other", first.GetID(), []domain.TextVersion{first, second}, false},
+		{"no live version, as for a changed file", "", []domain.TextVersion{recognized}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScene(t)
+			s.space.Texts.SetVersions(book, tc.live, tc.versions...)
 
-	if err := s.recognize(t, recognition.Request{Vault: "Chemistry", Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
-		t.Fatal(err)
-	}
+			version, isFound, err := s.recognitions.FindLiveDerivedVersion(t.Context(), "Physics", book, pluginID)
 
-	inChemistry, err := other.ListVersions(t.Context(), "books/scan.pdf")
-	if err != nil || inChemistry.Live == "" {
-		t.Fatalf("Chemistry lists %+v (%v), want the recognition live", inChemistry, err)
-	}
-	inPhysics, err := s.texts.ListVersions(t.Context(), "books/scan.pdf")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(inPhysics.Versions) != 0 {
-		t.Errorf("the shown vault holds %+v, want no version", inPhysics.Versions)
-	}
-	names, err := s.store.List(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(names) != 0 {
-		t.Errorf("the shown vault's folder holds %v, want nothing", names)
-	}
-}
-
-func TestRecognizeInTwoVaultsOnTheSamePathReportsTwoTasks(t *testing.T) {
-	s := newScene(t)
-	chemistry := hosttest.New("Chemistry")
-	s.vault.LinkBeside(chemistry)
-	raw := readFixture(t, "scan.pdf")
-	chemistry.WriteFile("books/scan.pdf", raw)
-	other := s.texts.With("Chemistry")
-	other.SetStore(pluginID, chemistry.Store())
-	other.WriteFile("books/scan.pdf", []byte(raw))
-
-	sum := sha256.Sum256([]byte("books/scan.pdf"))
-	progress := `{"path":"books/scan.pdf","inputHash":"` + domain.HashContent([]byte(raw)) +
-		`","recipe":"a test|layout|lines|72","pageCount":2,"pages":[[{"text":"kept\n\n"}]]}`
-	if err := chemistry.Store().Write(t.Context(), hex.EncodeToString(sum[:])+".progress.json", []byte(progress)); err != nil {
-		t.Fatal(err)
-	}
-
-	firstPage := make(chan struct{})
-	release := make(chan struct{})
-	var once sync.Once
-	s.recognizer.onRecognize = func() {
-		once.Do(func() {
-			close(firstPage)
-			<-release
+			if err != nil || isFound != tc.isFound {
+				t.Fatalf("FindLiveDerivedVersion = %+v, %v, %v, want found %v", version, isFound, err, tc.isFound)
+			}
+			if isFound && version.GetID() != tc.live {
+				t.Errorf("found the version %s, want the live %s", version.GetID(), tc.live)
+			}
 		})
-	}
-
-	physicsErr := make(chan error, 1)
-	go func() {
-		physicsErr <- s.recognize(t, recognition.Request{Vault: "Physics", Path: "books/scan.pdf", IsUserStarted: true})
-	}()
-	<-firstPage
-
-	if err := s.recognize(t, recognition.Request{Vault: "Physics", Path: "books/scan.pdf", IsUserStarted: true}); !errors.Is(err, recognition.ErrAlreadyRecognizing) {
-		t.Fatalf("second run in Physics returned %v, want %v", err, recognition.ErrAlreadyRecognizing)
-	}
-
-	chemErr := make(chan error, 1)
-	go func() {
-		chemErr <- s.recognize(t, recognition.Request{Vault: "Chemistry", Path: "books/scan.pdf", IsUserStarted: true})
-	}()
-
-	physicsID := recognition.GetTaskID("Physics", "books/scan.pdf")
-	chemID := recognition.GetTaskID("Chemistry", "books/scan.pdf")
-	deadline := time.After(30 * time.Second)
-	for {
-		byID := map[string]host.Task{}
-		for _, task := range s.queue.ListTasks() {
-			byID[task.ID] = task
-		}
-		p, c := byID[physicsID], byID[chemID]
-		if p.CompletedCount == 0 && p.TotalCount == 2 && c.CompletedCount == 1 && c.TotalCount == 2 {
-			break
-		}
-		select {
-		case <-deadline:
-			t.Fatalf("tasks %+v, want 0/2 in %s and 1/2 in %s", s.queue.ListTasks(), physicsID, chemID)
-		case <-time.After(10 * time.Millisecond):
-		}
-	}
-
-	close(release)
-	if err := <-physicsErr; err != nil {
-		t.Fatalf("Physics failed: %v", err)
-	}
-	if err := <-chemErr; err != nil {
-		t.Fatalf("Chemistry failed: %v", err)
-	}
-}
-
-func TestStartReportsTaskBeforeReturning(t *testing.T) {
-	s := newScene(t)
-	release := make(chan struct{})
-	var once sync.Once
-	s.recognizer.onRecognize = func() {
-		once.Do(func() { <-release })
-	}
-
-	done, started, err := s.run.Start(t.Context(), recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
-	if err != nil || !started {
-		t.Fatalf("Start returned (%v, %v)", started, err)
-	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].Detail != "books/scan.pdf" {
-		t.Errorf("tasks right after Start = %+v, want the task reported", tasks)
-	}
-	close(release)
-	<-done
-}
-
-func TestRecognizeFileDeletedPartWayDeletesItsProgressRecord(t *testing.T) {
-	s := newScene(t)
-	raw := readFixture(t, "scan.pdf")
-	recName := progress.GetRecordName("books/scan.pdf")
-	keptName := progress.GetRecordName("books/layer.pdf")
-	partway, err := (progressjson.Codec{}).EncodeRecord(&progress.Record{
-		Path: "books/scan.pdf", InputHash: domain.HashContent([]byte(raw)),
-		Recipe: "a test|layout|lines|72", PageCount: 2, Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	kept, err := (progressjson.Codec{}).EncodeRecord(&progress.Record{
-		Path: "books/layer.pdf", InputHash: "other", Failure: "failed earlier",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.store.WriteFile(recName, partway)
-	s.store.WriteFile(keptName, kept)
-
-	s.recognizer.onRecognize = func() { s.vault.Remove("books/scan.pdf") }
-	err = s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
-	if !errors.Is(err, host.ErrNotExist) {
-		t.Fatalf("a file deleted during its recognition answered %v", err)
-	}
-	if _, err := s.store.Read(t.Context(), recName); !errors.Is(err, host.ErrNotExist) {
-		t.Errorf("progress record of deleted file remained: %v", err)
-	}
-	if _, err := s.store.Read(t.Context(), keptName); err != nil {
-		t.Errorf("progress record of file still in vault was affected: %v", err)
-	}
-}
-
-func TestRecognizeFileDeletedAndCanceledDeletesItsProgressRecord(t *testing.T) {
-	s := newScene(t)
-	raw := readFixture(t, "scan.pdf")
-	recName := progress.GetRecordName("books/scan.pdf")
-	partway, err := (progressjson.Codec{}).EncodeRecord(&progress.Record{
-		Path: "books/scan.pdf", InputHash: domain.HashContent([]byte(raw)),
-		Recipe: "a test|layout|lines|72", PageCount: 2, Pages: [][]progress.Part{{{Text: "page 1\n\n"}}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.store.WriteFile(recName, partway)
-
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	s.recognizer.onRecognize = func() {
-		s.vault.Remove("books/scan.pdf")
-		cancel()
-		s.recognizer.err = context.Canceled
-	}
-	done, started, err := s.run.Start(ctx, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true})
-	if err != nil || !started {
-		t.Fatalf("Start returned (%v, %v)", started, err)
-	}
-	<-done
-
-	if _, err := s.store.Read(t.Context(), recName); !errors.Is(err, host.ErrNotExist) {
-		t.Errorf("progress record of deleted canceled file remained: %v", err)
-	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
-		t.Errorf("tasks %+v after canceled deleted file", tasks)
-	}
-}
-
-func TestRecognizeFileDeletedWithEmptyTextDeletesItsProgressRecord(t *testing.T) {
-	s := newScene(t)
-	s.recognizer.says = ""
-	s.recognizer.onRecognize = func() { s.vault.Remove("books/scan.pdf") }
-
-	if err := s.recognize(t, recognition.Request{Path: "books/scan.pdf", IsUserStarted: true}); err != nil {
-		t.Fatalf("empty recognition of deleted file answered %v", err)
-	}
-	if _, err := s.store.Read(t.Context(), progress.GetRecordName("books/scan.pdf")); !errors.Is(err, host.ErrNotExist) {
-		t.Errorf("progress record of deleted empty file remained: %v", err)
-	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
-		t.Errorf("tasks %+v after empty recognition of deleted file", tasks)
 	}
 }

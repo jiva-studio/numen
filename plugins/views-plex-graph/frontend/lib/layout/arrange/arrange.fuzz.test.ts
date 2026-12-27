@@ -4,7 +4,7 @@ import { arrangePlex } from './arrange'
 import type { NodeRoom } from './layout/placement'
 import { resolveOptions } from './options'
 import { RELATION_NAMES } from '../relation'
-import type { PlacedNode } from '../node'
+import { findOverlaps, getFootprint } from '../fixtures/footprints'
 import { createRandom } from '../fixtures/random'
 import type { PlexEdge, PlexGraph, PlexNode, PlexRelation } from '../../plexGraph'
 
@@ -54,23 +54,8 @@ const arrangeCase = ({ graph, viewport, widths, rooms }: Case) =>
     room: (node) => rooms.get(node.id) ?? { top: 0, bottom: 0, width: 0 },
   })
 
-const getFootprintBox = (node: PlacedNode, rooms: ReadonlyMap<string, NodeRoom>) => {
-  const room = rooms.get(node.id) ?? { top: 0, bottom: 0, width: 0 }
-  return {
-    x: node.x,
-    y: node.y + (room.bottom - room.top) / 2,
-    width: Math.max(node.width, room.width),
-    height: node.height + room.top + room.bottom,
-  }
-}
-
 const countByRelation = (nodes: readonly { relation: string }[], relation: string) =>
   nodes.filter((node) => node.relation === relation).length
-
-const getFocusBox = (frame: ReturnType<typeof arrangeCase>) => {
-  const focus = frame.nodes.find((node) => node.relation === 'focus')!
-  return { x: focus.x, y: focus.y, width: focus.width, height: focus.height }
-}
 
 describe('what is visible of a graph', () => {
   it.each([...cases, ...casesWithRoomAbove].map((one, round) => [round, one] as const))(
@@ -86,27 +71,14 @@ describe('what is visible of a graph', () => {
       }
 
       const { margin } = resolveOptions({ viewport: one.viewport })
-      const boxes = visible.map((node) => getFootprintBox(node, one.rooms))
-      for (const box of boxes) {
-        expect(Math.abs(box.x) + box.width / 2).toBeLessThanOrEqual(
-          one.viewport.width / 2 - margin + 1,
-        )
-        expect(Math.abs(box.y) + box.height / 2).toBeLessThanOrEqual(
-          one.viewport.height / 2 - margin + 1,
-        )
+      const footprints = visible.map((node) => getFootprint(node, one.rooms.get(node.id)))
+      for (const { minX, maxX, minY, maxY } of footprints) {
+        expect(Math.max(-minX, maxX)).toBeLessThanOrEqual(one.viewport.width / 2 - margin + 1)
+        expect(Math.max(-minY, maxY)).toBeLessThanOrEqual(one.viewport.height / 2 - margin + 1)
       }
       // The focus is a box like the others: no note lies over it.
-      const all = [getFocusBox(frame), ...boxes]
-      const overlaps = all.filter((box, index) =>
-        all
-          .slice(0, index)
-          .some(
-            (other) =>
-              Math.abs(box.x - other.x) < (box.width + other.width) / 2 - 1e-6 &&
-              Math.abs(box.y - other.y) < (box.height + other.height) / 2 - 1e-6,
-          ),
-      )
-      expect(overlaps).toStrictEqual([])
+      const focus = frame.nodes.find((node) => node.relation === 'focus')!
+      expect(findOverlaps([getFootprint(focus), ...footprints])).toStrictEqual([])
 
       // A line is drawn for each note that is visible, and for no note that is not.
       const visibleIds = new Set(visible.map((node) => node.id))

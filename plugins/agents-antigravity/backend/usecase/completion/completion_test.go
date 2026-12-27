@@ -92,8 +92,8 @@ func TestCompleteAnswersAndClassifiesFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := failComp.Complete(t.Context(), connection.Call{}, req); !connection.IsStop(err) {
-		t.Errorf("Complete runErr = %v, want a stop", err)
+	if _, err := failComp.Complete(t.Context(), connection.Call{}, req); !connection.IsStop(err) || err.Error() != connection.ReasonUnavailable.String() {
+		t.Errorf("Complete runErr = %v, want a stop, unavailable, without the text of the program", err)
 	}
 
 	values.limit = 20 * time.Millisecond
@@ -103,7 +103,7 @@ func TestCompleteAnswersAndClassifiesFailures(t *testing.T) {
 	}
 	if _, err := slowComp.Complete(t.Context(), connection.Call{}, req); err == nil {
 		t.Error("Complete timeout succeeded, want try-next error")
-	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 || err.Error() != connection.ReasonUnavailable.String() {
 		t.Errorf("Complete timeout = %v (tryNext=%v wait=%v), want try-next wait 0", err, isTryNext, wait)
 	}
 }
@@ -155,7 +155,7 @@ func TestCompleteValidationAndFamilyListing(t *testing.T) {
 	}
 	if _, err := missing.Complete(t.Context(), connection.Call{}, &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hi"}}}); err == nil {
 		t.Fatal("expected error for missing program")
-	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 || err.Error() != connection.ReasonUnavailable.String() {
 		t.Errorf("missing Complete = (tryNext=%v wait=%v)", isTryNext, wait)
 	}
 	if _, err := missing.ListReasoningLevels(t.Context(), connection.Call{Options: map[string]string{llm.OptionModel: "f2"}}); err == nil {

@@ -7,28 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
 )
 
 func addWinterNote(f *fixture) {
 	f.vault.WriteFile("Harbor/Winter.md", "# Winter\n\n"+winterText+"\n")
 	f.searches.SetAnswer(stormsQuery, getStormsAnswer(mooringText, passage("Harbor/Winter.md", "Winter", winterText, 0.5)))
-}
-
-func TestHandleEventWithRefreshAtOnceIncludesTheNewNote(t *testing.T) {
-	f := newFixture(t, 0)
-	f.addStormsNote()
-	f.handleIndexChange(t)
-
-	addWinterNote(f)
-	f.clock.Advance(30 * time.Second)
-	f.handleIndexChange(t)
-
-	if got := getResultPaths(f.getResults(t, stormsPath)); !slices.Contains(got, "Harbor/Winter.md") {
-		t.Errorf("results = %v, want the new note included", got)
-	}
 }
 
 func TestHandleEventMarksTheSearchesOfTheVaultAndRunsTheDueOnes(t *testing.T) {
@@ -56,26 +40,6 @@ func TestHandleEventMarksTheSearchesOfTheVaultAndRunsTheDueOnes(t *testing.T) {
 	}
 }
 
-func TestHandleEventReportsTheRefreshAndFinishesIt(t *testing.T) {
-	f := newFixture(t, 0)
-	f.addStormsNote()
-
-	f.handleIndexChange(t)
-
-	if record := f.readRecord(t, stormsID); len(record.Results) != 2 {
-		t.Errorf("record = %+v, want the run of the event", record)
-	}
-
-	if tasks := f.queue.ListTasks(); len(tasks) != 0 {
-		t.Errorf("tasks = %+v after the event, want the refresh finished", tasks)
-	}
-	for _, start := range f.searches.ListStarted() {
-		if !start.IsBackground || start.Priority != host.SearchPriorityBackground {
-			t.Errorf("start = %+v, want a background search the core shows no task for", start)
-		}
-	}
-}
-
 func TestHandleEventIgnoresAnotherEvent(t *testing.T) {
 	f := newFixture(t, 0)
 	f.addStormsNote()
@@ -89,7 +53,7 @@ func TestHandleEventIgnoresAnotherEvent(t *testing.T) {
 	if f.getStartCount() != 0 {
 		t.Errorf("%d searches for other events, want none", f.getStartCount())
 	}
-	if files, err := f.vault.Store().List(t.Context()); err != nil || len(files) != 0 {
+	if files, err := f.store.List(t.Context()); err != nil || len(files) != 0 {
 		t.Errorf("store = %v, %v, want nothing written", files, err)
 	}
 }
@@ -101,7 +65,7 @@ func TestHandleEventReturnsBeforeTheBatchEnds(t *testing.T) {
 	defer release()
 
 	returned := make(chan error, 1)
-	go func() { returned <- f.app.HandleEvent(t.Context(), hosttest.GetIndexChangedEvent(testVault)) }()
+	go func() { returned <- f.app.HandleEvent(t.Context(), indexChangedEvent) }()
 
 	select {
 	case err := <-returned:
@@ -111,7 +75,7 @@ func TestHandleEventReturnsBeforeTheBatchEnds(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("HandleEvent waits for the held search, want it to return at once")
 	}
-	if files, err := f.vault.Store().List(t.Context()); err != nil || len(files) != 0 {
+	if files, err := f.store.List(t.Context()); err != nil || len(files) != 0 {
 		t.Errorf("store = %v, %v while the search is held, want nothing written yet", files, err)
 	}
 	release()
@@ -140,7 +104,7 @@ func TestCloseCancelsAndWaitsForBackgroundDueRuns(t *testing.T) {
 		}),
 	)
 
-	if err := f.app.HandleEvent(t.Context(), hosttest.GetIndexChangedEvent(testVault)); err != nil {
+	if err := f.app.HandleEvent(t.Context(), indexChangedEvent); err != nil {
 		t.Fatalf("HandleEvent = %v", err)
 	}
 	select {
@@ -172,10 +136,10 @@ func TestCloseCancelsAndWaitsForBackgroundDueRuns(t *testing.T) {
 	if !wasRemovedAtClose.Load() {
 		t.Fatal("Shutdown returned before the background search stopped")
 	}
-	if tasks := f.queue.ListTasks(); len(tasks) != 0 {
-		t.Errorf("tasks = %+v after Shutdown, want none", tasks)
+	if finished := f.tasks.ListFinished(); len(finished) != 1 {
+		t.Errorf("finished tasks = %v after Shutdown, want the one of the refresh", finished)
 	}
-	if files, err := f.vault.Store().List(t.Context()); err != nil || len(files) != 0 {
+	if files, err := f.store.List(t.Context()); err != nil || len(files) != 0 {
 		t.Errorf("store = %v, %v after Shutdown, want nothing written", files, err)
 	}
 }

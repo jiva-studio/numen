@@ -116,30 +116,6 @@ func TestTheServerEndsAnUtteranceAfter100MillisecondsOfSilenceOnlyForSwitchingLa
 	}
 }
 
-func TestASessionClosedBeforeAnySoundIsNoSpeech(t *testing.T) {
-	w := newWorld(t, "session-1")
-	w.say("kitchen")
-
-	frames, err := w.dictate(t, &speech.DictateRequest{SourceId: "kitchen"})
-
-	if err != nil || len(frames) != 0 || len(w.stand.ListListenStreams()) != 0 {
-		t.Fatalf("frames = %v, err = %v, streams = %d, want nothing", frames, err, len(w.stand.ListListenStreams()))
-	}
-}
-
-func TestTheDictationSignsInAgainWhenTheServerRefusesTheSessionAtTheOpen(t *testing.T) {
-	w := newWorld(t, "session-1", "session-2")
-	w.stand.SetToken("session-2")
-	w.stand.SetTranscripts(fakecompute.Transcript{Text: "tomatoes", IsFinal: true})
-	w.say("kitchen", "\x10\x00")
-
-	frames, err := w.dictate(t, &speech.DictateRequest{SourceId: "kitchen"})
-
-	if err != nil || len(frames) != 1 || w.signIn.CountSignIns() != 2 {
-		t.Fatalf("frames = %v, err = %v after %d sign-ins, want the text after a second sign-in", frames, err, w.signIn.CountSignIns())
-	}
-}
-
 func TestAReachedLimitAtTheOpenIsRateLimitedUntilTheResetOfTheServer(t *testing.T) {
 	w := newWorld(t, "session-1")
 	w.stand.SetTokenLimit(0)

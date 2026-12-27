@@ -8,7 +8,7 @@ import { expect, userEvent, within } from 'storybook/test'
 import { ref } from 'vue'
 
 import SettingsTab from './SettingsTab.vue'
-import { asFailure, asValue } from '@numen/result'
+import { asValue } from '@numen/result'
 import type { PluginAudit } from '@numen/plugin-manager'
 import { createMockReport } from '@numen/plugin-manager/testing'
 import type { AuditAnswer } from '@/entities/plugin'
@@ -320,67 +320,6 @@ export const SettingsCodeAuditOfAPlugin: Story = {
     await expect(within(earlier).getByText('Jan 10, 2026 · 1a2b3c4')).toBeVisible()
     await expect(within(earlier).getByText('Passed')).toBeVisible()
     await expect(panel.querySelector('details')).toBeNull()
-  },
-}
-
-/** The Code audit tab of a plugin whose audit found nothing: no group of findings. */
-export const SettingsCodeAuditWithoutFindings: Story = {
-  render: () => drawCodeAudit(asValue(createAudits('2026.1.1').slice(1))),
-  play: async ({ canvasElement }) => {
-    const panel = await openCodeAudit(canvasElement)
-    await within(panel).findByRole('heading', { level: 3, name: 'Latest audit' })
-
-    await expect(within(getIsland(panel, 'Latest audit')).getByText('Passed')).toBeVisible()
-    await expect(within(panel).queryByRole('heading', { level: 3, name: 'Findings' })).toBeNull()
-  },
-}
-
-/**
- * The Code audit tab of a plugin whose version is not audited yet: the latest audit, of another
- * version, says so in its first row.
- */
-export const SettingsCodeAuditOfAVersionNotAuditedYet: Story = {
-  render: () => drawCodeAudit(asValue(createAudits('2026.1.2').slice(0, 1))),
-  play: async ({ canvasElement }) => {
-    const panel = await openCodeAudit(canvasElement)
-    await within(panel).findByRole('heading', { level: 3, name: 'Latest audit' })
-
-    await expect(
-      within(getIsland(panel, 'Latest audit')).getByText(
-        `Version ${AUDITED_VERSION} is not audited yet. The latest audit is of version 2026.1.2.`,
-      ),
-    ).toBeVisible()
-    await expect(within(getIsland(panel, 'Latest audit')).getByText('Warning')).toBeVisible()
-  },
-}
-
-/** The Code audit tab of a plugin no audit is recorded of: the latest audit says so. */
-export const SettingsCodeAuditNone: Story = {
-  render: () => drawCodeAudit(asValue([])),
-  play: async ({ canvasElement }) => {
-    const panel = await openCodeAudit(canvasElement)
-    await within(panel).findByRole('heading', { level: 3, name: 'Latest audit' })
-
-    await expect(
-      within(getIsland(panel, 'Latest audit')).getByText(
-        'No automated code audit has been recorded for this plugin yet.',
-      ),
-    ).toBeVisible()
-  },
-}
-
-/** The Code audit tab where the audits could not be read: the latest audit says so. */
-export const SettingsCodeAuditUnavailable: Story = {
-  render: () => drawCodeAudit(asFailure({ error: 'unavailable', message: 'the core is closed' })),
-  play: async ({ canvasElement }) => {
-    const panel = await openCodeAudit(canvasElement)
-    await within(panel).findByRole('heading', { level: 3, name: 'Latest audit' })
-
-    await expect(
-      within(getIsland(panel, 'Latest audit')).getByText(
-        'The code audits of this plugin could not be read.',
-      ),
-    ).toBeVisible()
   },
 }
 

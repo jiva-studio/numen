@@ -99,3 +99,30 @@ func TestScanLocalChanges_ListsANoteAgainWhenTheSightingsCouldNotBeStored(t *tes
 		t.Errorf("paths of the next scan = %v, want the note", paths)
 	}
 }
+
+func TestScanLocalChanges_ListsANoteAgainWhenTheSightingsOfANewFeedCouldNotBeStored(t *testing.T) {
+	sf := newScanFixture()
+	end := sf.addToFeed("Shopping list.md", "milk", sf.clock.now.Add(-time.Minute))
+	listFeed := sf.files.listFn
+	sf.setCursor(host.FileChangeCursor{FeedID: "feed-0", Seq: 9})
+	sf.files.listFn = func(ctx context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
+		if q.Since.FeedID == "feed-0" {
+			return host.FileChangePage{IsReset: true, Next: end}, nil
+		}
+		return listFeed(ctx, q)
+	}
+	errFull := errors.New("disk full")
+	sf.sightings.writeFn = func(call int, _ map[string]note.FileSnapshot) error {
+		if call == 1 {
+			return errFull
+		}
+		return nil
+	}
+	if _, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"}); !errors.Is(err, errFull) {
+		t.Fatalf("Execute() err = %v, want %v", err, errFull)
+	}
+
+	if paths := sf.listPaths(t, nil); len(paths) != 1 {
+		t.Errorf("paths of the next scan = %v, want the note", paths)
+	}
+}

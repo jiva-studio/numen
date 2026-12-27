@@ -11,8 +11,7 @@ import (
 
 func listVaultTools(t *testing.T) tools.ToolList {
 	t.Helper()
-	_, _, registry := newTwoVaults(t)
-	listing, err := registry.ListTools(t.Context())
+	listing, err := newToolHost(t).registry.ListTools(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,6 +135,17 @@ func TestTheReadOnlyToolsOfTheVaultHaveInstructions(t *testing.T) {
 	for _, want := range []string{"library_search", "library_read", "note_search", "`uri`"} {
 		if !strings.Contains(instructions, want) {
 			t.Errorf("the instructions of the read-only tools do not contain %q:\n%s", want, instructions)
+		}
+	}
+}
+
+func TestTheInstructionsOfEveryToolThatArrangesNotesOrVaultsNameIt(t *testing.T) {
+	for _, tool := range listVaultTools(t).Tools {
+		if isReadOnly(tool) || slices.Contains([]string{"note_create", "note_write", "note_edit"}, tool.Name) {
+			continue
+		}
+		if !slices.ContainsFunc(tool.Instructions, func(sentence string) bool { return hasToolName(sentence, tool.Name) }) {
+			t.Errorf("no instruction of %s names it: %q", tool.Name, tool.Instructions)
 		}
 	}
 }

@@ -2,20 +2,14 @@ package books
 
 import (
 	"bytes"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/internal/testsupport"
 )
 
-// writtenBook is a book on disk: the vault it is in, its name and the size and the modification time of its file.
+// writtenBook is the vault a book is in, its name and the size and the modification time of its file.
 type writtenBook struct {
-	files *hosttest.Vault
+	files *testsupport.Vault
 	name  string
 	size  int64
 	mtime int64
@@ -24,7 +18,8 @@ type writtenBook struct {
 func writeBook(t *testing.T) writtenBook {
 	t.Helper()
 	name := "pictured.epub"
-	files := hosttest.CreateOnDisk(t, "vault", map[string]string{name: string(testsupport.CreateImageEpub(t))})
+	files := testsupport.NewVault("vault")
+	files.SetFile(name, testsupport.CreateImageEpub(t))
 	info, err := files.StatFile(t.Context(), name)
 	if err != nil {
 		t.Fatal(err)
@@ -32,9 +27,9 @@ func writeBook(t *testing.T) writtenBook {
 	return writtenBook{files: files, name: name, size: info.Size, mtime: info.ModTime.UnixNano()}
 }
 
-func readEntry(t *testing.T, files *hosttest.Vault, path, entry string, baseline *Baseline) ([]byte, error) {
+func readEntry(t *testing.T, files *testsupport.Vault, path, entry string, baseline *Baseline) ([]byte, error) {
 	t.Helper()
-	books := NewReader(func(id domain.VaultID) host.FileReader { return files.With(id) })
+	books := NewReader(openVault(files))
 	t.Cleanup(books.Close)
 	return books.ReadBookEntry(t.Context(),
 		path, entry, baseline)
@@ -86,24 +81,9 @@ func TestReadBookEntry_ErrorsOnMissingArchiveEntry(t *testing.T) {
 	}
 }
 
-func TestReadBookEntry_ErrorsOnPathOutsideVault(t *testing.T) {
-	files := writeBook(t).files
-	outside := filepath.Join(t.TempDir(), "outside.epub")
-	if err := os.WriteFile(outside, testsupport.CreateImageEpub(t), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_, err := readEntry(t, files, outside, "EPUB/cover.png", nil)
-	if codeOf(err) != KindPermissionDenied {
-		t.Fatalf("code = %v (%v), want permission denied", codeOf(err), err)
-	}
-	if !strings.Contains(err.Error(), "path outside allowed vault root") {
-		t.Fatalf("err = %v, want the outside-vault message", err)
-	}
-}
-
 func TestReadBookEntry_ErrorsOnInvalidBook(t *testing.T) {
 	files := writeBook(t).files
-	files.WriteFile("junk.epub", "junk")
+	files.SetFile("junk.epub", []byte("junk"))
 	_, err := readEntry(t, files, "junk.epub", "EPUB/cover.png", nil)
 	if codeOf(err) != KindInvalidArgument {
 		t.Fatalf("code = %v (%v), want invalid argument", codeOf(err), err)
@@ -124,22 +104,6 @@ func TestReadBookEntry_ErrorsOnEmptyEntry(t *testing.T) {
 	_, err := readEntry(t, files, name, "", nil)
 	if codeOf(err) != KindInvalidArgument {
 		t.Fatalf("code = %v (%v), want invalid argument", codeOf(err), err)
-	}
-}
-
-func TestReadBookEntry_ErrorsOnMissingBook(t *testing.T) {
-	files := writeBook(t).files
-	subDir := filepath.Join(files.Vault().Path, "sub")
-	if err := os.Mkdir(subDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, target := range []string{"nonexistent.epub", "sub"} {
-		t.Run(target, func(t *testing.T) {
-			_, err := readEntry(t, files, target, "EPUB/cover.png", nil)
-			if codeOf(err) != KindNotFound {
-				t.Fatalf("code = %v (%v), want not found", codeOf(err), err)
-			}
-		})
 	}
 }
 

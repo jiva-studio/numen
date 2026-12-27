@@ -192,7 +192,8 @@ type Locks interface {
 // plugins that have vault:manage. The window provides it; a host with no window has none.
 type List interface {
 	// AddVault adds the folder at the absolute root. An empty name means the folder's name.
-	// A managedBy that is not empty makes the vault one that only the plugin with that id writes.
+	// A managedBy that is not empty makes the vault one that only the plugin with that id writes. An empty one makes a
+	// vault the calling plugin manages a vault anyone may write.
 	AddVault(ctx context.Context, root, name, managedBy string) (domain.Vault, error)
 	RenameVault(ctx context.Context, id domain.VaultID, name string) (domain.Vault, error)
 	// RemoveVault removes the vault from the list and from the index. The folder stays.

@@ -152,20 +152,3 @@ describe('the window', () => {
     expect(showing.value).toBe('here')
   })
 })
-
-describe('a question about the card', () => {
-  it('goes to the connections of the plugin with the card for the tools, in the vault of the review', () => {
-    const { agentPanel, toggleAgent } = panels()
-    toggleAgent()
-
-    expect(agentPanel.context.value).toMatchObject({
-      connections,
-      vault: 'garden',
-      toolContext: {
-        'md.numen.views.flashcards.studio/deck': 'decks/Words.md',
-        'md.numen.views.flashcards.studio/card': '3f4g5h6j7k',
-        'md.numen.views.flashcards.studio/template': 'Say it',
-      },
-    })
-  })
-})

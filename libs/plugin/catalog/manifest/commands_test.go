@@ -13,7 +13,7 @@ const commandManifestHead = `{"id":"a.b","name":"A","version":"1.0.0","backend":
 
 func TestAManifestDeclaresCommandsWithTheirConditionAndArguments(t *testing.T) {
 	text := commandManifestHead + `[{
-		"id": "pages.convert", "title": "Convert", "when": "target.contentType in ['application/pdf', 'image/vnd.djvu']",
+		"id": "pages.convert", "title": "Convert", "icon": "file-text", "when": "target.contentType in ['application/pdf', 'image/vnd.djvu']",
 		"permission": "vault:manage",
 		"arguments": [
 			{"name": "pages", "title": "Pages", "type": "number", "required": true},
@@ -31,7 +31,7 @@ func TestAManifestDeclaresCommandsWithTheirConditionAndArguments(t *testing.T) {
 		t.Fatalf("the commands came out as %+v", parsed.Contributes.Commands)
 	}
 	command := parsed.Contributes.Commands[0]
-	if command.ID != "pages.convert" || command.Title != "Convert" || len(command.Arguments) != 3 ||
+	if command.ID != "pages.convert" || command.Title != "Convert" || command.Icon != "file-text" || len(command.Arguments) != 3 ||
 		command.When != "target.contentType in ['application/pdf', 'image/vnd.djvu']" ||
 		command.Permission != manifest.PermissionVaultManage {
 		t.Fatalf("the command came out as %+v", command)

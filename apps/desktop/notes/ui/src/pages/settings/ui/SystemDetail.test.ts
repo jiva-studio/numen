@@ -469,6 +469,7 @@ describe('the page of the shell settings', () => {
       'file:harbor',
     ])
     expect(choices.map((one) => one.text)).toStrictEqual(['Numen', 'Dusk', 'Harbor'])
+    expect(choices.map((one) => one.group)).toStrictEqual([undefined, undefined, undefined])
   })
 
   it('shows the value the core resolved for each setting', () => {

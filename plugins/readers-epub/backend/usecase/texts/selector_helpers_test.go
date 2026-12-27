@@ -1,4 +1,4 @@
-package texts
+package texts_test
 
 import (
 	"encoding/json"

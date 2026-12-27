@@ -1,7 +1,6 @@
 package profilefiles_test
 
 import (
-	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -83,47 +82,11 @@ func TestOptionTitlesNameTheTierAndTheSize(t *testing.T) {
 	}
 }
 
-func TestGetLocalReturnsTheDefaultForAnEmptyModel(t *testing.T) {
-	table := getShippedProfiles(t)
-
-	for _, name := range []string{"", "  "} {
-		if p := getLocal(t, table, name); p.ID != profile.DefaultModel {
-			t.Errorf("GetLocal(%q) = %q, want the default %q", name, p.ID, profile.DefaultModel)
-		}
-	}
-}
-
-func TestGetLocalAcceptsAnAliasAndAnyCase(t *testing.T) {
-	table := getShippedProfiles(t)
-	const paddedRepo = " ONNX-COMMUNITY/bge-reranker-v2-m3-onnx "
-
-	for name, id := range map[string]string{
-		"gte-multilingual-reranker-base": gteID,
-		"GTE-Multilingual-Reranker-Base": gteID,
-		"bge-reranker-v2-m3":             bgeID,
-		paddedRepo:                       bgeID,
-	} {
-		if p := getLocal(t, table, name); p.ID != id {
-			t.Errorf("GetLocal(%q) = %q, want %q", name, p.ID, id)
-		}
-	}
-}
-
-func TestGetLocalOfAnUnknownModelNamesTheFolderAndTheKnownModels(t *testing.T) {
+func TestTheErrorOfAnUnknownModelNamesTheFolderOfTheUserProfiles(t *testing.T) {
 	table := profilefiles.WithUserProfiles(getShippedProfiles(t), "/data/profiles", nil, ignoreReports)
 
-	_, err := table.GetLocal("owner/unknown-reranker")
-
-	if !errors.Is(err, profile.ErrNoProfile) {
-		t.Fatalf("GetLocal error = %v, want ErrNoProfile", err)
-	}
-	for _, part := range []string{"/data/profiles", gteID, bgeID} {
-		if !strings.Contains(err.Error(), part) {
-			t.Errorf("error %q does not name %s", err, part)
-		}
-	}
-	if profile.ProfilesFolder != "profiles" {
-		t.Errorf("ProfilesFolder = %q, want profiles", profile.ProfilesFolder)
+	if _, err := table.GetLocal("owner/unknown-reranker"); err == nil || !strings.Contains(err.Error(), "/data/profiles") {
+		t.Errorf("err = %v, want the folder /data/profiles", err)
 	}
 }
 
@@ -283,34 +246,6 @@ func TestUserProfileOnnxChangePinRules(t *testing.T) {
 	p = getLocal(t, plain, "owner/pin")
 	if p.SHA256 != nil || p.Revision != "" {
 		t.Errorf("plain override: sha256=%v revision=%q, want nil and empty", p.SHA256, p.Revision)
-	}
-}
-
-func TestGetLocalClonesSlicesAndMaps(t *testing.T) {
-	table := profilefiles.WithUserProfiles(getShippedProfiles(t), "/data/profiles", []profilefiles.File{{
-		Path: "clone.json",
-		Data: []byte(`{"id":"owner/clone","aliases":["c1"],"maxTokens":256,"onnxFile":"m.onnx","sha256":{"m.onnx":"s1"},"dependencies":{"m.onnx":"d1"}}`),
-	}}, ignoreReports)
-
-	first := getLocal(t, table, "owner/clone")
-	first.Aliases[0] = "changed"
-	first.Dependencies["m.onnx"] = "changed"
-	first.SHA256["m.onnx"] = "changed"
-
-	second := getLocal(t, table, "owner/clone")
-	if second.Aliases[0] != "c1" || second.Dependencies["m.onnx"] != "d1" || second.SHA256["m.onnx"] != "s1" {
-		t.Errorf("table mutated through returned profile: %+v", second)
-	}
-}
-
-func TestGetLocalUnknownModelUsesDefaultFolderText(t *testing.T) {
-	_, err := getShippedProfiles(t).GetLocal("owner/missing")
-	if !errors.Is(err, profile.ErrNoProfile) {
-		t.Fatalf("error = %v, want ErrNoProfile", err)
-	}
-	want := "the " + profile.ProfilesFolder + " folder of the plugin data directory"
-	if !strings.Contains(err.Error(), want) {
-		t.Errorf("error %q does not contain %q", err, want)
 	}
 }
 

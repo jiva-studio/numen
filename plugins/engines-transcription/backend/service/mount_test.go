@@ -5,9 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	modelprocess "github.com/jiva-studio/numen/libs/plugin/sdk-go/process"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -16,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/hostclient"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/model"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribe"
 )
 
 type closingModel struct{ model.Model }
@@ -49,28 +45,20 @@ func TestAppHandleEventAndMount(t *testing.T) {
 	}
 }
 
-func TestMountWithHostedVault(t *testing.T) {
-	vault := hosttest.New("Lectures")
-	vault.WriteFile("lectures/a.mp3", "bytes")
-	texts := hosttest.NewTexts(vault.Vault().ID, transcribe.PluginID)
-	hosted := hostclient.Host{
-		GetVault:        func(id domain.VaultID) hostclient.VaultReader { return vault.With(id) },
-		Store:           func(id domain.VaultID) transcribe.Folder { return vault.With(id).Store() },
-		GetTexts:        func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		Queue:           hosttest.NewQueue(),
-		FetchDependency: func(context.Context, string) (string, error) { return "", errors.New("offline") },
-	}
+func mountOver(t *testing.T, hosted hostclient.Host) *feed.Automatic {
+	t.Helper()
+	hosted.FetchDependency = func(context.Context, string) (string, error) { return "", errors.New("offline") }
 	s := server.New()
 	auto, err := mount(s, hosted, settings.NewDefaultConfig())
 	if err != nil {
 		t.Fatalf("mount: %v", err)
 	}
-	if auto == nil {
-		t.Fatal("mount returned nil Automatic")
-	}
-	if err := s.Close(); err != nil {
-		t.Errorf("server Close = %v", err)
-	}
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Errorf("server Close = %v", err)
+		}
+	})
+	return auto
 }
 
 func TestNewOpenerNonMockErrorAndActiveTranscriberClose(t *testing.T) {
@@ -96,30 +84,4 @@ func TestNewOpenerNonMockErrorAndActiveTranscriberClose(t *testing.T) {
 	if !released {
 		t.Error("activeTranscriber.Close did not call release")
 	}
-}
-
-func TestRequestRunsStartErrorAndRunningStates(t *testing.T) {
-	w := newWire(t)
-	reqs := transcribe.NewRequests(w.transcriber, func(id domain.VaultID) transcribe.Vault { return w.vault.With(id) }, func(id domain.VaultID) host.TextVersions { return w.texts.With(id) })
-	runs := requestRuns{requests: reqs}
-
-	// Empty vault returns error.
-	if _, err := runs.Start(t.Context(), "", lecture); err == nil {
-		t.Error("Start with empty vault succeeded, want error")
-	}
-
-	// Start while already running returns StateRunning.
-	state, err := runs.Start(t.Context(), w.vault.Vault().ID, lecture)
-	if err != nil || state != feed.StateStarted {
-		t.Fatalf("first Start = %v, %v; want StateStarted", state, err)
-	}
-	w.waitUntilStarted(t)
-
-	state, err = runs.Start(t.Context(), w.vault.Vault().ID, lecture)
-	if err != nil || state != feed.StateRunning {
-		t.Errorf("second Start while running = %v, %v; want StateRunning", state, err)
-	}
-
-	close(w.recognizer.release)
-	w.waitUntilNoTask(t)
 }

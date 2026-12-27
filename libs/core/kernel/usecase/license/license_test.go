@@ -417,3 +417,107 @@ func TestListCloseCancelsAndWaitsForBackgroundRevalidation(t *testing.T) {
 		t.Fatalf("validateCalls after Close() = %d, want 1", calls)
 	}
 }
+
+type verifySetup struct {
+	verify   *licenseusecase.Verify
+	activate *licenseusecase.Activate
+	clock    *fakeClock
+	changes  *fakeChangeHub
+}
+
+func newVerifySetup(status license.Status, validateErr error) *verifySetup {
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	expires := now.Add(30 * 24 * time.Hour)
+	validator := &fakeValidator{
+		activateResult: license.ActivationResult{
+			Provider:   "creem",
+			InstanceID: "li_1",
+			Status:     license.StatusActive,
+			ExpiresAt:  &expires,
+		},
+		validateResult: license.ValidationResult{Status: status, ExpiresAt: &expires},
+		validateErr:    validateErr,
+	}
+	s := &verifySetup{clock: &fakeClock{now: now}, changes: newFakeChangeHub()}
+	deps := licenseusecase.NewDeps(
+		&fakeDeclarations{plugins: syncPlugins()},
+		licenseusecase.NewEnvelopes(newFakeKeyStore(), fakeCodec{}),
+		validator,
+		fakeMachine{fingerprint: "fp-1", instanceName: "box"},
+		s.clock,
+		s.changes,
+	)
+	s.verify, s.activate = licenseusecase.NewVerify(deps), licenseusecase.NewActivate(deps)
+	return s
+}
+
+func (s *verifySetup) activateKey(t *testing.T) {
+	t.Helper()
+	if _, err := s.activate.Execute(t.Context(), licenseusecase.ActivateRequest{LicenseID: "sync", Key: "KEY-0001"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestVerifyOfALicenseNoPluginDeclaresFails(t *testing.T) {
+	t.Parallel()
+	if _, err := newVerifySetup(license.StatusActive, nil).verify.Execute(t.Context(), "unknown-id"); err == nil {
+		t.Fatal("Verify accepted an unknown license")
+	}
+}
+
+func TestVerifyWithoutAKeyIsInactive(t *testing.T) {
+	t.Parallel()
+	info, err := newVerifySetup(license.StatusActive, nil).verify.Execute(t.Context(), "sync")
+	if err != nil || info.HasKey || info.IsActive {
+		t.Fatalf("Verify = (%+v, %v), want an inactive license without a key", info, err)
+	}
+}
+
+func TestVerifyDisablesALicenseTheProviderRejects(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		status license.Status
+		err    error
+	}{
+		"expired":   {license.StatusExpired, license.ErrExpired},
+		"disabled":  {license.StatusDisabled, license.ErrDisabled},
+		"not found": {license.StatusDisabled, license.ErrNotFound},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := newVerifySetup(c.status, c.err)
+			s.activateKey(t)
+			s.clock.set(s.clock.now.Add(48 * time.Hour))
+			before := s.changes.count
+			info, err := s.verify.Execute(t.Context(), "sync")
+			if err != nil || info.IsActive {
+				t.Errorf("Verify = (%+v, %v), want an inactive license", info, err)
+			}
+			if errors.Is(c.err, license.ErrExpired) && info.Status != license.StatusExpired {
+				t.Errorf("the status = %q, want %q", info.Status, license.StatusExpired)
+			}
+			if s.changes.count <= before {
+				t.Error("Verify notified no change")
+			}
+		})
+	}
+}
+
+func TestVerifyKeepsTheLicenseActiveWhileTheProviderIsUnreachable(t *testing.T) {
+	t.Parallel()
+	s := newVerifySetup(license.StatusActive, errors.New("network unreachable"))
+	s.activateKey(t)
+	s.clock.set(s.clock.now.Add(48 * time.Hour))
+	if info, err := s.verify.Execute(t.Context(), "sync"); err != nil || !info.IsActive {
+		t.Fatalf("Verify = (%+v, %v), want an active license", info, err)
+	}
+}
+
+func TestVerifyOfAFreshLicenseDoesNotAskTheProvider(t *testing.T) {
+	t.Parallel()
+	s := newVerifySetup(license.StatusDisabled, license.ErrDisabled)
+	s.activateKey(t)
+	if info, err := s.verify.Execute(t.Context(), "sync"); err != nil || !info.IsActive {
+		t.Fatalf("Verify = (%+v, %v), want an active license", info, err)
+	}
+}

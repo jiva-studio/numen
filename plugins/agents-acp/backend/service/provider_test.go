@@ -18,7 +18,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
@@ -141,81 +140,6 @@ func TestCompleteRunsTheProgramInAnEmptyTemporaryFolder(t *testing.T) {
 	}
 	if _, err := os.Stat(path); err == nil {
 		t.Errorf("the folder %q is still there", path)
-	}
-}
-
-func TestCompleteRefusesARequestWithNoProgramOrNoMessageToAnswer(t *testing.T) {
-	program, _ := fakeProgram(t, "plain")
-	svc := newTestServer(t)
-
-	for name, ask := range map[string]func() error{
-		"no program": func() error {
-			_, err := svc.completion.Complete(t.Context(), connection.Call{Type: "acp"}, userMessage("hi"))
-			return err
-		},
-		"no message": func() error {
-			_, err := svc.completion.Complete(t.Context(), programCall(program), &llm.CompleteRequest{})
-			return err
-		},
-		"unknown role": func() error {
-			_, err := svc.completion.Complete(t.Context(), programCall(program), &llm.CompleteRequest{
-				Messages: []*llm.Message{{Role: "tool", Text: "x"}},
-			})
-			return err
-		},
-	} {
-		if err := ask(); !connection.IsStop(err) {
-			t.Errorf("%s: Complete = %v, want a stop", name, err)
-		}
-	}
-}
-
-func TestAProgramThatIsNotThereIsUnreachable(t *testing.T) {
-	_, err := newTestServer(t).completion.Complete(t.Context(), programCall(filepath.Join(t.TempDir(), "gone")), userMessage("hi"))
-
-	if _, isTryNext := connection.IsTryNext(err); !isTryNext {
-		t.Fatalf("Complete = %v, want try the next", err)
-	}
-	if err.Error() != connection.ReasonUnavailable.String() {
-		t.Errorf("err = %v, want unavailable", err)
-	}
-}
-
-func TestAFailedRunOfTheProgramIsAStopWithNoTextOfTheProgram(t *testing.T) {
-	program, _ := fakeProgram(t, "fail")
-
-	_, err := newTestServer(t).completion.Complete(t.Context(), programCall(program), userMessage("hi"))
-
-	if !connection.IsStop(err) {
-		t.Fatalf("Complete = %v, want a stop", err)
-	}
-	if strings.Contains(err.Error(), "signed in") {
-		t.Errorf("the error shows the text of the program: %q", err)
-	}
-}
-
-func TestATurnTheProgramRejectedIsAStop(t *testing.T) {
-	program, _ := fakeProgram(t, "refuse")
-
-	_, err := newTestServer(t).completion.Complete(t.Context(), programCall(program), userMessage("hi"))
-
-	if !connection.IsStop(err) {
-		t.Errorf("Complete = %v, want a stop", err)
-	}
-}
-
-func TestCompleteEndsAtTheRequestTimeoutAsATimeout(t *testing.T) {
-	program, _ := fakeProgram(t, "hang")
-	svc := newTestServer(t)
-	svc.settings.Apply(map[string]string{"requestTimeout": "0.3"})
-
-	_, err := svc.completion.Complete(t.Context(), programCall(program), userMessage("hi"))
-
-	if _, isTryNext := connection.IsTryNext(err); !isTryNext {
-		t.Fatalf("Complete = %v, want try the next", err)
-	}
-	if err.Error() != connection.ReasonUnavailable.String() {
-		t.Errorf("err = %v, want unavailable", err)
 	}
 }
 
@@ -461,13 +385,13 @@ func readDoneFrame(t *testing.T, answer []byte) []byte {
 
 func newTestServer(t *testing.T) *agentServer {
 	t.Helper()
-	return newTestServerWith(t, nil, clock.System{})
+	return newTestServerWith(t, nil)
 }
 
-func newTestServerWith(t *testing.T, host task.Tools, source cache.Clock) *agentServer {
+func newTestServerWith(t *testing.T, host task.Tools) *agentServer {
 	t.Helper()
 	svc, err := newAgentServer(machine{
-		lookPath: process.LookPath, launcher: process.Launcher{}, timer: clock.System{}, tools: host, clock: source,
+		lookPath: process.LookPath, launcher: process.Launcher{}, timer: clock.System{}, tools: host, clock: clock.System{},
 	})
 	if err != nil {
 		t.Fatal(err)

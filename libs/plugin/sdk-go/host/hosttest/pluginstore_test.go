@@ -58,14 +58,12 @@ func TestPluginStore_RejectsWhatHostRejects(t *testing.T) {
 		}
 	}
 	_, unknownErr := s.With("Biology").Read(ctx, "locked")
-	v.Hide()
-	_, noVaultErr := s.Read(ctx, "locked")
 
 	if !errors.Is(readErr, fs.ErrPermission) || len(files) != 1 {
 		t.Errorf("got %v and %v", readErr, files)
 	}
-	if !errors.Is(unknownErr, host.ErrUnknownVault) || !errors.Is(noVaultErr, host.ErrNoVault) {
-		t.Errorf("got %v and %v", unknownErr, noVaultErr)
+	if !errors.Is(unknownErr, host.ErrUnknownVault) {
+		t.Errorf("got %v", unknownErr)
 	}
 }
 

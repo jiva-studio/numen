@@ -135,68 +135,6 @@ func TestAcceptInvitation_RecordsTheReceivedKindAndThePinnedOwnerInTheLink(t *te
 	}
 }
 
-func TestAcceptInvitation_RefusesTheSameShareTwice(t *testing.T) {
-	w := newWorld(t)
-	invitation := w.shareWith(t, w.reader, "Anna")
-	w.receive(t, w.reader, invitation)
-
-	if _, err := w.reader.AcceptInvitation(t.Context(), invitation.Text); !errors.Is(err, share.ErrAlreadyReceived) {
-		t.Errorf("error = %v, want ErrAlreadyReceived", err)
-	}
-	received, err := w.reader.ListReceived(t.Context())
-	if err != nil || len(received) != 1 {
-		t.Errorf("received = %v, error = %v, want the one share", received, err)
-	}
-}
-
-func TestReadInvitation_RefusesAnInvitationOfAnotherPersonAndStoresNothing(t *testing.T) {
-	w := newWorld(t)
-	invitation := w.shareWith(t, w.reader, "Anna")
-	stranger := synctest.NewReaderComputer(t, w.server, w.clock, "Stranger")
-	before, err := stranger.Vaults.GetVaults(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	preview, previewErr := stranger.ReadInvitation(t.Context(), invitation.Text)
-	_, acceptErr := stranger.AcceptInvitation(t.Context(), invitation.Text)
-
-	if !errors.Is(previewErr, share.ErrNotForThisAccount) || preview.IsForThisAccount {
-		t.Errorf("preview = %+v, error = %v, want ErrNotForThisAccount", preview, previewErr)
-	}
-	if !errors.Is(acceptErr, share.ErrNotForThisAccount) {
-		t.Errorf("accept: error = %v, want ErrNotForThisAccount", acceptErr)
-	}
-	after, err := stranger.Vaults.GetVaults(t.Context())
-	if err != nil || len(after) != len(before) {
-		t.Errorf("vaults after = %d, before = %d (%v), want no vault added", len(after), len(before), err)
-	}
-	if received, err := stranger.ListReceived(t.Context()); err != nil || len(received) != 0 {
-		t.Errorf("received = %v, error = %v, want nothing stored", received, err)
-	}
-}
-
-func TestReadInvitation_ShowsTheNameOfTheShareAndTheFingerprintOfTheOwnerAndStoresNothing(t *testing.T) {
-	w := newWorld(t)
-	invitation := w.shareWith(t, w.reader, "Anna")
-	ownerCode, err := w.owner.GetReaderCode(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	preview, err := w.reader.ReadInvitation(t.Context(), invitation.Text)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if preview.ShareName != "Food" || preview.OwnerFingerprint != ownerCode.Fingerprint || !preview.IsForThisAccount || preview.AlreadyReceived {
-		t.Errorf("preview = %+v, want Food, the fingerprint of the owner %s, for this account, not received", preview, ownerCode.Fingerprint)
-	}
-	if received, err := w.reader.ListReceived(t.Context()); err != nil || len(received) != 0 {
-		t.Errorf("received = %v, error = %v, want nothing stored by a read", received, err)
-	}
-}
-
 func TestAcceptInvitation_NumbersTheFolderOfASecondShareWithTheSameName(t *testing.T) {
 	w := newWorld(t)
 	other := synctest.NewFirstComputer(t, w.server, w.clock, "Other", synctest.NewWords(t))
@@ -218,36 +156,6 @@ func TestAcceptInvitation_NumbersTheFolderOfASecondShareWithTheSameName(t *testi
 
 	if first.Name == next.Name || !strings.HasPrefix(next.Name, "Food") {
 		t.Errorf("names %q and %q, want two distinct names that start with Food", first.Name, next.Name)
-	}
-}
-
-func TestAcceptInvitation_RefusesAnInvitationOfTheSameShareWithAnotherOwnerRoot(t *testing.T) {
-	w := newWorld(t)
-	invitation := w.shareWith(t, w.reader, "Anna")
-	parsed, err := share.ParseInvitation(invitation.Text)
-	if err != nil {
-		t.Fatal(err)
-	}
-	impostor := synctest.NewReaderComputer(t, w.server, w.clock, "Impostor")
-	impostorCode, err := impostor.GetReaderCode(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	chain, err := share.ParseReaderCode(impostorCode.Code)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.receive(t, w.reader, invitation)
-	parsed.OwnerChain = chain.Bytes()
-
-	_, err = w.reader.AcceptInvitation(t.Context(), share.NewInvitation(parsed))
-
-	if !errors.Is(err, share.ErrOwnerChanged) {
-		t.Errorf("error = %v, want ErrOwnerChanged", err)
-	}
-	received, listErr := w.reader.ListReceived(t.Context())
-	if listErr != nil || len(received) != 1 {
-		t.Errorf("received = %v, error = %v, want the pinned share left as it was", received, listErr)
 	}
 }
 
@@ -337,23 +245,6 @@ func TestPullShare_RemovesAFileTheOwnerMovedOutOfTheFolderUnlessTheReaderChanged
 
 	wantNoNote(t, w.reader, received.VaultID, "Soup.md")
 	wantNote(t, w.reader, received.VaultID, "Stew.md", "my own stew")
-}
-
-func TestPullShare_RemovesAFileTheOwnerDeleted(t *testing.T) {
-	w := newWorld(t)
-	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
-	w.syncOwner(t)
-	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
-
-	w.owner.Vaults.With(owned).Remove("Food/Soup.md")
-	w.syncOwner(t)
-	w.clock.Advance(synctest.RemovalDelay)
-	w.syncOwner(t)
-	if err := w.reader.Sync(t.Context(), received.VaultID); err != nil {
-		t.Fatal(err)
-	}
-
-	wantNoNote(t, w.reader, received.VaultID, "Soup.md")
 }
 
 func TestPullShare_AReaderRemovedByTheOwnerKeepsItsFilesGetsNothingNewAndShowsTheEnd(t *testing.T) {

@@ -107,6 +107,13 @@ func TestIsPropertyMatchFollowsTheStoredType(t *testing.T) {
 		{"map ==", storedMap, searchquery.ComparisonEqual, []searchquery.Value{text("a")}, false},
 		{"map in", storedMap, searchquery.ComparisonContains, []searchquery.Value{text("a")}, false},
 		{"present", storedNull, searchquery.ComparisonPresent, nil, true},
+		{"no operands", storedText("a"), searchquery.ComparisonEqual, nil, false},
+		{"true == false", storedTrue, searchquery.ComparisonEqual, []searchquery.Value{{Kind: searchquery.ValueBool, Bool: false}}, false},
+		{"map == null", storedMap, searchquery.ComparisonEqual, []searchquery.Value{null}, false},
+		{"word > date", storedText("not-a-date"), searchquery.ComparisonGreater, []searchquery.Value{instant(may)}, false},
+		{"date string > date", storedText("2026-05-02"), searchquery.ComparisonGreater, []searchquery.Value{instant(may)}, true},
+		{"5.5 > 5", searchquery.PropertyValue{Kind: searchquery.PropertyDouble, Double: 5.5}, searchquery.ComparisonGreater, []searchquery.Value{integer(5)}, true},
+		{"2.5 < 3.5", searchquery.PropertyValue{Kind: searchquery.PropertyDouble, Double: 2.5}, searchquery.ComparisonLess, []searchquery.Value{double(3.5)}, true},
 	}
 	for _, c := range cases {
 		if got := searchquery.IsPropertyMatch(c.value, c.comparison, c.operands, zone); got != c.want {

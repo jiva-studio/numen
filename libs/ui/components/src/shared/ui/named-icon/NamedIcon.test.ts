@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createNamedIcon } from './create'
 import { getIconKey, isIconKey } from './iconKey'
@@ -50,6 +50,12 @@ describe('NamedIcon', () => {
 
     expect(icon.find('svg.mark').exists()).toBe(true)
     expect(icon.find('svg').attributes('aria-hidden')).toBe('true')
+  })
+
+  it('draws a placeholder icon for a name the set does not have', async () => {
+    const icon = mount(NamedIcon, { props: { name: 'no-such-icon' }, attrs: { class: 'mark' } })
+
+    await vi.waitFor(() => expect(icon.find('svg.mark').exists()).toBe(true))
   })
 
   it('draws nothing for an empty name', async () => {

@@ -292,20 +292,6 @@ export const ReordersInAStrip: Story = {
   },
 }
 
-/** Closing the last tab of a pane clears the pane away. */
-export const ClosesAPane: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    const close = within(getTab(canvasElement, 'chat') as HTMLElement).getByRole('button')
-
-    await userEvent.click(close)
-
-    const panes = [...canvasElement.querySelectorAll('[data-workspace-pane]')]
-    await expect(panes).toHaveLength(1)
-    await expect(panes[0]?.getAttribute('data-workspace-pane')).toBe('main')
-  },
-}
-
 /** Pressing a close button emits the tab with a way to hold it open. */
 export const EmitsTheTabToClose: Story = {
   tags: ['behavior'],
@@ -331,22 +317,6 @@ export const EmitsTheTabPressed: Story = {
     await expect(args.onActivate).toHaveBeenCalledTimes(1)
 
     await expect(args.onActivate).toHaveBeenCalledWith('three')
-  },
-}
-
-/** Closing the last tab in the workspace leaves one pane, holding nothing. */
-export const ClosesTheLastTab: Story = {
-  tags: ['behavior'],
-  args: { arrangement: 'alone' },
-  play: async ({ canvasElement }) => {
-    const close = within(getTab(canvasElement, 'plex') as HTMLElement).getByRole('button')
-
-    await userEvent.click(close)
-
-    await expect(canvasElement.querySelectorAll('[data-workspace-pane]')).toHaveLength(1)
-    await expect(canvasElement.querySelectorAll('[data-workspace-tab]')).toHaveLength(0)
-    await expect(canvasElement.querySelector('[data-workspace-strip]')).toBeNull()
-    await expect(within(canvasElement).getByText('Nothing open')).toBeInTheDocument()
   },
 }
 

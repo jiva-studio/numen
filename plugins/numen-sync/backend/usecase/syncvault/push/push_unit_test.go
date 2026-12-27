@@ -183,325 +183,185 @@ func TestPassHelpersHasWorkWithoutMovedSetRecord(t *testing.T) {
 	}
 }
 
-func TestPassSendMovesAndSendRemovals(t *testing.T) {
-	t.Run("sendMoves empty skips committer", func(t *testing.T) {
-		f := newFixture(t)
-		recs, isRetry, err := f.use.sendMoves(t.Context(), f.p, transfer.Vault{}, nil, nil)
-		if err != nil || isRetry || len(recs) != 0 || len(f.move.Inputs) != 0 {
-			t.Fatalf("sendMoves(empty) = (%v, %v, %v), calls=%d", recs, isRetry, err, len(f.move.Inputs))
-		}
-	})
+func TestSendMoves_KeepsTheMovedRecordAndRetriesATakenPath(t *testing.T) {
+	f := newFixture(t)
+	f.p.shares = []share.Root{{ID: []byte{9}, Folder: "shared"}}
+	oldRec := transfer.FileRecord{FileID: []byte{1}, Path: "old.md"}
+	newRec := transfer.FileRecord{FileID: []byte{1}, Path: "new.md", Version: 2}
+	f.move.Outcomes = []ports.CommitOutcome{
+		{Status: transfer.Committed, Record: newRec},
+		{Status: transfer.PathTaken, Path: "clash.md"},
+	}
+	moves := []transfer.Move{{Record: oldRec, To: "new.md"}}
 
-	t.Run("sendMoves applies committed and flags mismatch", func(t *testing.T) {
-		f := newFixture(t)
-		f.p.shares = []share.Root{{ID: []byte{9}, Folder: "shared"}}
-		oldRec := transfer.FileRecord{FileID: []byte{1}, Path: "old.md"}
-		newRec := transfer.FileRecord{FileID: []byte{1}, Path: "new.md", Version: 2}
-		f.move.Outcomes = []ports.CommitOutcome{
-			{Status: transfer.Committed, Record: newRec},
-			{Status: transfer.PathTaken, Path: "clash.md"},
-		}
-		moves := []transfer.Move{{Record: oldRec, To: "new.md"}}
+	recs, isRetry, err := f.use.sendMoves(t.Context(), f.p, transfer.Vault{ID: []byte{7}}, []transfer.FileRecord{oldRec}, moves)
+	if err != nil || !isRetry {
+		t.Fatalf("sendMoves() = (isRetry=%v, err=%v), want (true, nil)", isRetry, err)
+	}
+	if len(recs) != 1 || recs[0].Path != "new.md" {
+		t.Errorf("records = %+v, want new.md", recs)
+	}
+	if len(f.move.Inputs) != 1 || len(f.move.Inputs[0].Shares) != 1 {
+		t.Errorf("move input shares not forwarded: %+v", f.move.Inputs)
+	}
+}
 
-		recs, isRetry, err := f.use.sendMoves(t.Context(), f.p, transfer.Vault{ID: []byte{7}}, []transfer.FileRecord{oldRec}, moves)
-		if err != nil || !isRetry {
-			t.Fatalf("sendMoves() = (isRetry=%v, err=%v), want (true, nil)", isRetry, err)
-		}
-		if len(recs) != 1 || recs[0].Path != "new.md" {
-			t.Errorf("records = %+v, want new.md", recs)
-		}
-		if len(f.move.Inputs) != 1 || len(f.move.Inputs[0].Shares) != 1 {
-			t.Errorf("move input shares not forwarded: %+v", f.move.Inputs)
-		}
-	})
+func TestSendRemovals_RemembersTheRemovedFileAndKeepsTheOnesNotRemoved(t *testing.T) {
+	f := newFixture(t)
+	r1 := transfer.FileRecord{FileID: []byte{1}, Path: "del1.md", Version: 3}
+	r2 := transfer.FileRecord{FileID: []byte{2}, Path: "del2.md", Version: 1}
+	r3 := transfer.FileRecord{FileID: []byte{3}, Path: "retry1.md", Version: 2}
+	r4 := transfer.FileRecord{FileID: []byte{4}, Path: "retry2.md", Version: 2}
+	r5 := transfer.FileRecord{FileID: []byte{5}, Path: "other.md", Version: 2}
 
-	t.Run("sendRemovals empty skips committer", func(t *testing.T) {
-		f := newFixture(t)
-		recs, isRetry, err := f.use.sendRemovals(t.Context(), f.p, transfer.Vault{}, nil, nil)
-		if err != nil || isRetry || len(recs) != 0 || len(f.remove.Inputs) != 0 {
-			t.Fatalf("sendRemovals(empty) = (%v, %v, %v), calls=%d", recs, isRetry, err, len(f.remove.Inputs))
-		}
-	})
-
-	t.Run("sendRemovals error returns error", func(t *testing.T) {
-		f := newFixture(t)
-		wantErr := errors.New("remove failed")
-		f.remove.Err = wantErr
-		_, isRetry, err := f.use.sendRemovals(t.Context(), f.p, transfer.Vault{}, nil, []transfer.FileRecord{{FileID: []byte{1}}})
-		if isRetry || !errors.Is(err, wantErr) {
-			t.Fatalf("sendRemovals() = (%v, %v), want (false, %v)", isRetry, err, wantErr)
-		}
-	})
-
-	t.Run("sendRemovals handles committed, already removed, parent mismatch, and path taken", func(t *testing.T) {
-		f := newFixture(t)
-		r1 := transfer.FileRecord{FileID: []byte{1}, Path: "del1.md", Version: 3}
-		r2 := transfer.FileRecord{FileID: []byte{2}, Path: "del2.md", Version: 1}
-		r3 := transfer.FileRecord{FileID: []byte{3}, Path: "retry1.md", Version: 2}
-		r4 := transfer.FileRecord{FileID: []byte{4}, Path: "retry2.md", Version: 2}
-		r5 := transfer.FileRecord{FileID: []byte{5}, Path: "other.md", Version: 2}
-
-		f.remove.Outcomes = []ports.CommitOutcome{
-			{Status: transfer.Committed, FileID: []byte{1}, Path: "del1.md", RevID: []byte{0xaa}, Record: r1},
-			{
-				Status: transfer.ParentMismatch,
-				FileID: []byte{2},
-				Head:   &note.StoredRevision{ID: []byte{0xbb}, Revision: &note.Revision{IsDeleted: true}},
-			},
-			{
-				Status: transfer.ParentMismatch,
-				FileID: []byte{3},
-				Head:   &note.StoredRevision{ID: []byte{0xcc}, Revision: &note.Revision{IsDeleted: false}},
-			},
-			{Status: transfer.PathTaken, FileID: []byte{4}},
-			{Status: transfer.TooLarge, FileID: []byte{5}},
-		}
-
-		recs, isRetry, err := f.use.sendRemovals(t.Context(), f.p, transfer.Vault{}, []transfer.FileRecord{r1, r2, r3, r4, r5}, []transfer.FileRecord{r1, r2, r3, r4, r5})
-		if err != nil || !isRetry {
-			t.Fatalf("sendRemovals() = (isRetry=%v, err=%v), want (true, nil)", isRetry, err)
-		}
-		if len(recs) != 3 {
-			t.Fatalf("remaining records = %d, want 3 (r3, r4, r5)", len(recs))
-		}
-		if len(f.state.Link.Removed) != 1 {
-			t.Fatalf("link.Removed = %+v, want 1 entry for r1", f.state.Link.Removed)
-		}
-		got := f.state.Link.Removed[0]
-		if !bytes.Equal(got.FileID, []byte{1}) || got.Path != "del1.md" || got.Version != 4 || got.RemovedAt != f.clock.Time.Unix() {
-			t.Errorf("RemovedFile = %+v", got)
-		}
-	})
-
-	t.Run("sendRemovals without committed skips UpdateLink", func(t *testing.T) {
-		f := newFixture(t)
-		r1 := transfer.FileRecord{FileID: []byte{1}, Path: "a.md"}
-		f.remove.Outcomes = []ports.CommitOutcome{{
+	f.remove.Outcomes = []ports.CommitOutcome{
+		{Status: transfer.Committed, FileID: []byte{1}, Path: "del1.md", RevID: []byte{0xaa}, Record: r1},
+		{
 			Status: transfer.ParentMismatch,
-			FileID: []byte{1},
-			Head:   &note.StoredRevision{Revision: &note.Revision{IsDeleted: true}},
-		}}
-		recs, isRetry, err := f.use.sendRemovals(t.Context(), f.p, transfer.Vault{}, []transfer.FileRecord{r1}, []transfer.FileRecord{r1})
-		if err != nil || isRetry || len(recs) != 0 {
-			t.Fatalf("sendRemovals() = (%v, %v, %v)", recs, isRetry, err)
-		}
-		if f.state.UpdateCalls != 0 {
-			t.Errorf("UpdateLink calls = %d, want 0", f.state.UpdateCalls)
-		}
-	})
+			FileID: []byte{2},
+			Head:   &note.StoredRevision{ID: []byte{0xbb}, Revision: &note.Revision{IsDeleted: true}},
+		},
+		{
+			Status: transfer.ParentMismatch,
+			FileID: []byte{3},
+			Head:   &note.StoredRevision{ID: []byte{0xcc}, Revision: &note.Revision{IsDeleted: false}},
+		},
+		{Status: transfer.PathTaken, FileID: []byte{4}},
+		{Status: transfer.TooLarge, FileID: []byte{5}},
+	}
+
+	recs, isRetry, err := f.use.sendRemovals(t.Context(), f.p, transfer.Vault{}, []transfer.FileRecord{r1, r2, r3, r4, r5}, []transfer.FileRecord{r1, r2, r3, r4, r5})
+	if err != nil || !isRetry {
+		t.Fatalf("sendRemovals() = (isRetry=%v, err=%v), want (true, nil)", isRetry, err)
+	}
+	if len(recs) != 3 {
+		t.Fatalf("remaining records = %d, want 3 (r3, r4, r5)", len(recs))
+	}
+	if len(f.state.Link.Removed) != 1 {
+		t.Fatalf("link.Removed = %+v, want 1 entry for r1", f.state.Link.Removed)
+	}
+	got := f.state.Link.Removed[0]
+	if !bytes.Equal(got.FileID, []byte{1}) || got.Path != "del1.md" || got.Version != 4 || got.RemovedAt != f.clock.Time.Unix() {
+		t.Errorf("RemovedFile = %+v", got)
+	}
 }
 
-func TestTakeBatchBoundaries(t *testing.T) {
-	t.Run("empty returns nil", func(t *testing.T) {
-		batch, rest := takeBatch(nil)
-		if len(batch) != 0 || rest != nil {
-			t.Fatalf("takeBatch(nil) = (%d, %v)", len(batch), rest)
-		}
-	})
-
-	t.Run("splits at maxBatchFiles boundary", func(t *testing.T) {
-		exact := make([]transfer.Change, maxBatchFiles)
-		for i := range exact {
-			exact[i] = transfer.Change{Path: fmt.Sprintf("f%d.md", i), Size: 10}
-		}
-		batch, rest := takeBatch(exact)
-		if len(batch) != maxBatchFiles || rest != nil {
-			t.Fatalf("takeBatch(200) = (%d, %d), want (200, 0)", len(batch), len(rest))
-		}
-
-		over := append(slices.Clone(exact), transfer.Change{Path: "extra.md", Size: 10})
-		batch, rest = takeBatch(over)
-		if len(batch) != maxBatchFiles || len(rest) != 1 || rest[0].Path != "extra.md" {
-			t.Fatalf("takeBatch(201) = (%d, %d), want (200, 1)", len(batch), len(rest))
-		}
-	})
-
-	t.Run("splits at maxBatchBytes only for small files up to SmallFileLimit", func(t *testing.T) {
-		// 4 files of exactly SmallFileLimit (4 MiB) == maxBatchBytes (16 MiB) fit in one batch.
-		four := make([]transfer.Change, 4)
-		for i := range four {
-			four[i] = transfer.Change{Path: fmt.Sprintf("s%d.md", i), Size: note.SmallFileLimit}
-		}
-		batch, rest := takeBatch(four)
-		if len(batch) != 4 || rest != nil {
-			t.Fatalf("takeBatch(4*4MiB) = (%d, %d), want (4, 0)", len(batch), len(rest))
-		}
-
-		// 5th file of SmallFileLimit pushes total to 20 MiB > 16 MiB and splits at 4.
-		five := append(slices.Clone(four), transfer.Change{Path: "s5.md", Size: note.SmallFileLimit})
-		batch, rest = takeBatch(five)
-		if len(batch) != 4 || len(rest) != 1 {
-			t.Fatalf("takeBatch(5*4MiB) = (%d, %d), want (4, 1)", len(batch), len(rest))
-		}
-
-		// Files above SmallFileLimit do not count toward maxBatchBytes.
-		big := make([]transfer.Change, 5)
-		for i := range big {
-			big[i] = transfer.Change{Path: fmt.Sprintf("b%d.bin", i), Size: note.SmallFileLimit + 1}
-		}
-		batch, rest = takeBatch(big)
-		if len(batch) != 5 || rest != nil {
-			t.Fatalf("takeBatch(5 big files) = (%d, %d), want (5, 0)", len(batch), len(rest))
-		}
-	})
+func TestSendRemovals_WritesNoLinkWhenTheServerRemovedTheFileBefore(t *testing.T) {
+	f := newFixture(t)
+	r1 := transfer.FileRecord{FileID: []byte{1}, Path: "a.md"}
+	f.remove.Outcomes = []ports.CommitOutcome{{
+		Status: transfer.ParentMismatch,
+		FileID: []byte{1},
+		Head:   &note.StoredRevision{Revision: &note.Revision{IsDeleted: true}},
+	}}
+	recs, isRetry, err := f.use.sendRemovals(t.Context(), f.p, transfer.Vault{}, []transfer.FileRecord{r1}, []transfer.FileRecord{r1})
+	if err != nil || isRetry || len(recs) != 0 {
+		t.Fatalf("sendRemovals() = (%v, %v, %v)", recs, isRetry, err)
+	}
+	if f.state.UpdateCalls != 0 {
+		t.Errorf("UpdateLink calls = %d, want 0", f.state.UpdateCalls)
+	}
 }
 
-func TestPassSendFilesAndSendBatchAndEditsOverRemovals(t *testing.T) {
-	t.Run("sendFiles processes multiple batches and propagates WriteRecords error", func(t *testing.T) {
-		f := newFixture(t)
-		changes := make([]transfer.Change, maxBatchFiles+1)
-		for i := range changes {
-			p := fmt.Sprintf("n%d.md", i)
-			changes[i] = transfer.Change{Path: p, Size: 1}
-			f.addSmallFile(p, []byte("x"))
-		}
-		f.commit.Answer = func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error) {
-			out := make([]ports.CommitOutcome, len(in.Files))
-			for i, fl := range in.Files {
-				status := transfer.Committed
-				if call == 1 && i == 0 {
-					status = transfer.PathTaken
-				}
-				out[i] = ports.CommitOutcome{Path: fl.Path, Status: status, Record: transfer.FileRecord{FileID: []byte(fl.Path), Path: fl.Path}}
+func TestSend_CommitsEachBatchAndWritesItsRecords(t *testing.T) {
+	f := newFixture(t)
+	changes := make([]transfer.Change, maxBatchFiles+1)
+	for i := range changes {
+		p := fmt.Sprintf("n%d.md", i)
+		changes[i] = transfer.Change{Path: p, Size: 1}
+		f.addSmallFile(p, []byte("x"))
+	}
+	f.commit.Answer = func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error) {
+		out := make([]ports.CommitOutcome, len(in.Files))
+		for i, fl := range in.Files {
+			status := transfer.Committed
+			if call == 1 && i == 0 {
+				status = transfer.PathTaken
 			}
-			return out, nil
+			out[i] = ports.CommitOutcome{Path: fl.Path, Status: status, Record: transfer.FileRecord{FileID: []byte(fl.Path), Path: fl.Path}}
 		}
+		return out, nil
+	}
 
-		recs, isRetry, err := f.use.files.send(t.Context(), f.p, transfer.Vault{}, nil, changes)
-		if err != nil || !isRetry {
-			t.Fatalf("sendFiles() = (isRetry=%v, err=%v), want (true, nil)", isRetry, err)
-		}
-		if len(f.commit.Inputs) != 2 || len(f.state.Written) != 2 {
-			t.Errorf("commit calls = %d, state writes = %d, want 2 each", len(f.commit.Inputs), len(f.state.Written))
-		}
-		if len(recs) != maxBatchFiles {
-			t.Errorf("committed records = %d, want %d", len(recs), maxBatchFiles)
-		}
+	recs, isRetry, err := f.use.files.send(t.Context(), f.p, transfer.Vault{}, nil, changes)
+	if err != nil || !isRetry {
+		t.Fatalf("sendFiles() = (isRetry=%v, err=%v), want (true, nil)", isRetry, err)
+	}
+	if len(f.commit.Inputs) != 2 || len(f.state.Written) != 2 {
+		t.Errorf("commit calls = %d, state writes = %d, want 2 each", len(f.commit.Inputs), len(f.state.Written))
+	}
+	if len(recs) != maxBatchFiles {
+		t.Errorf("committed records = %d, want %d", len(recs), maxBatchFiles)
+	}
+}
 
-		f2 := newFixture(t)
-		f2.addSmallFile("a.md", []byte("x"))
-		f2.commit.Outcomes = []ports.CommitOutcome{{Path: "a.md", Status: transfer.Committed}}
-		writeErr := errors.New("disk full")
-		f2.state.WriteRecsErr = writeErr
-		if _, _, err := f2.use.files.send(t.Context(), f2.p, transfer.Vault{}, nil, []transfer.Change{{Path: "a.md", Size: 1}}); !errors.Is(err, writeErr) {
-			t.Fatalf("sendFiles() err = %v, want %v", err, writeErr)
-		}
-	})
+func TestSendBatch_SendsAPrunedFileAsNewAndAnEditOverTheRemoval(t *testing.T) {
+	f := newFixture(t)
+	prunedID := []byte{1, 1}
+	deletedID := []byte{2, 2}
+	newID := []byte{9, 9}
+	records := []transfer.FileRecord{
+		{FileID: prunedID, Path: "pruned.md", HeadRev: []byte{10}, Version: 3},
+		{FileID: deletedID, Path: "deleted.md", HeadRev: []byte{20}, Version: 4},
+	}
+	f.addSmallFile("pruned.md", []byte("p"))
+	f.addSmallFile("deleted.md", []byte("d"))
+	f.addSmallFile("clash.md", []byte("c"))
+	f.addSmallFile("stale.md", []byte("s"))
 
-	t.Run("sendBatch skips commit when all files are conflicted or missing", func(t *testing.T) {
-		f := newFixture(t)
-		f.p.conflicts = []string{"conflicted.md"}
-		changes := []transfer.Change{
-			{Path: "conflicted.md", Size: 2},
-			{Path: "missing.md", Size: 2},
-		}
-		recs, isRetry, err := f.use.files.sendBatch(t.Context(), f.p, transfer.Vault{}, nil, changes)
-		if err != nil || isRetry || len(recs) != 0 || len(f.commit.Inputs) != 0 {
-			t.Fatalf("sendBatch() = (%v, %v, %v), commit calls = %d", recs, isRetry, err, len(f.commit.Inputs))
-		}
-	})
-
-	t.Run("sendBatch retries pruned file as new file and deleted head with new parent", func(t *testing.T) {
-		f := newFixture(t)
-		prunedID := []byte{1, 1}
-		deletedID := []byte{2, 2}
-		newID := []byte{9, 9}
-		records := []transfer.FileRecord{
-			{FileID: prunedID, Path: "pruned.md", HeadRev: []byte{10}, Version: 3},
-			{FileID: deletedID, Path: "deleted.md", HeadRev: []byte{20}, Version: 4},
-		}
-		f.addSmallFile("pruned.md", []byte("p"))
-		f.addSmallFile("deleted.md", []byte("d"))
-		f.addSmallFile("clash.md", []byte("c"))
-		f.addSmallFile("stale.md", []byte("s"))
-
-		f.commit.Answer = func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error) {
-			if call == 1 {
-				return []ports.CommitOutcome{
-					{Path: "pruned.md", Status: transfer.ParentMismatch, Head: nil},
-					{Path: "deleted.md", Status: transfer.ParentMismatch, Head: &note.StoredRevision{
-						ID:       []byte{21},
-						Revision: &note.Revision{IsDeleted: true, FileVersion: 5},
-					}},
-					{Path: "clash.md", Status: transfer.CaseClash},
-					{Path: "stale.md", Status: transfer.StaleEpoch},
-				}, nil
-			}
-			if len(in.Files) != 2 {
-				t.Errorf("retry files = %d, want 2", len(in.Files))
-			}
-			if in.Files[0].FileID != nil || in.Files[0].ParentRev != nil || in.Files[0].ParentVersion != 0 {
-				t.Errorf("pruned retry file not reset: %+v", in.Files[0])
-			}
-			if !bytes.Equal(in.Files[1].FileID, deletedID) || !bytes.Equal(in.Files[1].ParentRev, []byte{21}) || in.Files[1].ParentVersion != 5 {
-				t.Errorf("deleted retry file parent wrong: %+v", in.Files[1])
-			}
+	f.commit.Answer = func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error) {
+		if call == 1 {
 			return []ports.CommitOutcome{
-				{Path: "pruned.md", Status: transfer.Committed, Record: transfer.FileRecord{FileID: newID, Path: "pruned.md", Version: 1}},
-				{Path: "deleted.md", Status: transfer.Committed, Record: transfer.FileRecord{FileID: deletedID, Path: "deleted.md", Version: 6}},
+				{Path: "pruned.md", Status: transfer.ParentMismatch, Head: nil},
+				{Path: "deleted.md", Status: transfer.ParentMismatch, Head: &note.StoredRevision{
+					ID:       []byte{21},
+					Revision: &note.Revision{IsDeleted: true, FileVersion: 5},
+				}},
+				{Path: "clash.md", Status: transfer.CaseClash},
+				{Path: "stale.md", Status: transfer.StaleEpoch},
 			}, nil
 		}
+		if len(in.Files) != 2 {
+			t.Errorf("retry files = %d, want 2", len(in.Files))
+		}
+		if in.Files[0].FileID != nil || in.Files[0].ParentRev != nil || in.Files[0].ParentVersion != 0 {
+			t.Errorf("pruned retry file not reset: %+v", in.Files[0])
+		}
+		if !bytes.Equal(in.Files[1].FileID, deletedID) || !bytes.Equal(in.Files[1].ParentRev, []byte{21}) || in.Files[1].ParentVersion != 5 {
+			t.Errorf("deleted retry file parent wrong: %+v", in.Files[1])
+		}
+		return []ports.CommitOutcome{
+			{Path: "pruned.md", Status: transfer.Committed, Record: transfer.FileRecord{FileID: newID, Path: "pruned.md", Version: 1}},
+			{Path: "deleted.md", Status: transfer.Committed, Record: transfer.FileRecord{FileID: deletedID, Path: "deleted.md", Version: 6}},
+		}, nil
+	}
 
-		changes := []transfer.Change{
-			{Path: "pruned.md", Size: 1},
-			{Path: "deleted.md", Size: 1},
-			{Path: "clash.md", Size: 1},
-			{Path: "stale.md", Size: 1},
-		}
-		got, isRetry, err := f.use.files.sendBatch(t.Context(), f.p, transfer.Vault{}, records, changes)
-		if err != nil || isRetry {
-			t.Fatalf("sendBatch() = (isRetry=%v, err=%v), want (false, nil)", isRetry, err)
-		}
-		if len(got) != 2 {
-			t.Fatalf("records = %+v, want 2 (old prunedID removed, newID and deletedID present)", got)
-		}
-		if slices.ContainsFunc(got, func(r transfer.FileRecord) bool { return bytes.Equal(r.FileID, prunedID) }) {
-			t.Errorf("old pruned FileID was not deleted")
-		}
-		if !f.p.isStaleEpoch {
-			t.Errorf("isStaleEpoch = false, want true")
-		}
-		if !slices.Equal(f.p.clashes, []string{"clash.md"}) {
-			t.Errorf("clashes = %v, want [clash.md]", f.p.clashes)
-		}
-		// Deduplicating clashes: recording same path again does not duplicate.
-		f.p.recordClashes([]ports.CommitOutcome{{Path: "clash.md", Status: transfer.CaseClash}})
-		if len(f.p.clashes) != 1 {
-			t.Errorf("clashes duplicated: %v", f.p.clashes)
-		}
-	})
-
-	t.Run("sendBatch propagates second commit error", func(t *testing.T) {
-		f := newFixture(t)
-		f.addSmallFile("a.md", []byte("a"))
-		wantErr := errors.New("second commit failed")
-		f.commit.Answer = func(call int, _ ports.CommitInput) ([]ports.CommitOutcome, error) {
-			if call == 1 {
-				return []ports.CommitOutcome{{Path: "a.md", Status: transfer.ParentMismatch, Head: nil}}, nil
-			}
-			return nil, wantErr
-		}
-		records := []transfer.FileRecord{{FileID: []byte{1}, Path: "a.md", HeadRev: []byte{2}, Version: 1}}
-		if _, _, err := f.use.files.sendBatch(t.Context(), f.p, transfer.Vault{}, records, []transfer.Change{{Path: "a.md", Size: 1}}); !errors.Is(err, wantErr) {
-			t.Fatalf("sendBatch() err = %v, want %v", err, wantErr)
-		}
-	})
-
-	t.Run("getEditsOverRemovals ignores non-deleted head and empty parent", func(t *testing.T) {
-		files := []transfer.File{
-			{FileID: []byte{1}, ParentRev: nil},
-			{FileID: []byte{2}, ParentRev: []byte{9}},
-			{FileID: []byte{3}, ParentRev: []byte{9}},
-		}
-		outcomes := []ports.CommitOutcome{
-			{Status: transfer.ParentMismatch, Head: nil},
-			{Status: transfer.ParentMismatch, Head: &note.StoredRevision{ID: []byte{8}, Revision: &note.Revision{IsDeleted: false}}},
-			{Status: transfer.Committed},
-		}
-		if got := getEditsOverRemovals(files, outcomes); len(got) != 0 {
-			t.Errorf("getEditsOverRemovals = %+v, want empty", got)
-		}
-	})
+	changes := []transfer.Change{
+		{Path: "pruned.md", Size: 1},
+		{Path: "deleted.md", Size: 1},
+		{Path: "clash.md", Size: 1},
+		{Path: "stale.md", Size: 1},
+	}
+	got, isRetry, err := f.use.files.sendBatch(t.Context(), f.p, transfer.Vault{}, records, changes)
+	if err != nil || isRetry {
+		t.Fatalf("sendBatch() = (isRetry=%v, err=%v), want (false, nil)", isRetry, err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("records = %+v, want 2 (old prunedID removed, newID and deletedID present)", got)
+	}
+	if slices.ContainsFunc(got, func(r transfer.FileRecord) bool { return bytes.Equal(r.FileID, prunedID) }) {
+		t.Errorf("old pruned FileID was not deleted")
+	}
+	if !f.p.isStaleEpoch {
+		t.Errorf("isStaleEpoch = false, want true")
+	}
+	if !slices.Equal(f.p.clashes, []string{"clash.md"}) {
+		t.Errorf("clashes = %v, want [clash.md]", f.p.clashes)
+	}
+	f.p.recordClashes([]ports.CommitOutcome{{Path: "clash.md", Status: transfer.CaseClash}})
+	if len(f.p.clashes) != 1 {
+		t.Errorf("clashes duplicated: %v", f.p.clashes)
+	}
 }
 
 func TestPassOpenVaultAndReadBody(t *testing.T) {

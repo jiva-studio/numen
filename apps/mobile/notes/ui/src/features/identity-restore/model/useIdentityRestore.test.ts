@@ -2,40 +2,48 @@
  * How the phone restores the identity of the computer from its recovery words: the core writes it at once, and the
  * phone reads it once.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
+import { createLostConnection } from '@numen/core-client/testing'
 import { createIdentityApi } from '@/entities/identity'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import {
   COMPUTER_IDENTITY,
   COMPUTER_WORDS,
-  createIdentityCore,
-} from '@/shared/testing/identityCore'
+  createScriptedIdentityRpc,
+  createWireIdentity,
+  type IdentityAnswer,
+} from '@/shared/testing/identityWire'
 import { useIdentityRestore } from './useIdentityRestore'
 
-function createRestore(core: ReturnType<typeof createIdentityCore>) {
+function openRestore() {
+  const startRestore = vi.fn<IdentityAnswer<'startRestore'>>(() => ({}))
+  const getIdentity = vi.fn<IdentityAnswer<'getIdentity'>>(() => ({
+    identity: createWireIdentity(COMPUTER_IDENTITY),
+  }))
   const failures: ActionFailure[] = []
-  const restore = useIdentityRestore(createIdentityApi(core.rpc), (failure) =>
-    failures.push(failure),
+  const restore = useIdentityRestore(
+    createIdentityApi(createScriptedIdentityRpc({ startRestore, getIdentity })),
+    (failure) => failures.push(failure),
   )
-  return { restore, failures }
+  return { startRestore, getIdentity, restore, failures }
 }
 
 describe('useIdentityRestore', () => {
   it('restores the identity of the words and reads it once, with no wait', async () => {
-    const core = createIdentityCore()
-    const restore = useIdentityRestore(createIdentityApi(core.rpc))
+    const { startRestore, getIdentity, restore, failures } = openRestore()
     restore.text.value = COMPUTER_WORDS.join(' ')
 
     expect(await restore.restore()).toStrictEqual({ ...COMPUTER_IDENTITY, isBackedUp: true })
-    expect(core.calls.startRestore).toBe(1)
-    expect(core.calls.getIdentity).toBe(1)
+    expect(startRestore.mock.calls.map(([sent]) => sent.words)).toStrictEqual([[...COMPUTER_WORDS]])
+    expect(getIdentity).toHaveBeenCalledTimes(1)
     expect(restore.problem.value).toBe('')
+    expect(failures).toStrictEqual([])
     expect(restore.isBusy.value).toBe(false)
   })
 
   it('forgets the words once the identity is restored', async () => {
-    const core = createIdentityCore()
-    const restore = useIdentityRestore(createIdentityApi(core.rpc))
+    const { restore } = openRestore()
     restore.text.value = COMPUTER_WORDS.join(' ')
 
     await restore.restore()
@@ -44,41 +52,43 @@ describe('useIdentityRestore', () => {
   })
 
   it('restores from a numbered list with the numbers attached to the words', async () => {
-    const core = createIdentityCore()
-    const restore = useIdentityRestore(createIdentityApi(core.rpc))
+    const { startRestore, restore } = openRestore()
     restore.text.value = COMPUTER_WORDS.map((word, index) => `${index + 1}.${word}`).join('\n')
 
-    expect(await restore.restore()).toStrictEqual({ ...COMPUTER_IDENTITY, isBackedUp: true })
-    expect(core.sent.restored.map((sent) => sent.words)).toStrictEqual([[...COMPUTER_WORDS]])
+    await restore.restore()
+
+    expect(startRestore.mock.calls.map(([sent]) => sent.words)).toStrictEqual([[...COMPUTER_WORDS]])
   })
 
   it('says that some words are not valid and reads nothing', async () => {
-    const core = createIdentityCore()
-    const { restore, failures } = createRestore(core)
+    const { startRestore, getIdentity, restore, failures } = openRestore()
+    startRestore.mockReturnValue({
+      error: WIRE_ERROR_CODE.INVALID_WORDS,
+      detail: 'word 1 is not valid',
+    })
     restore.text.value = Array.from({ length: 12 }, () => 'zoo').join(' ')
 
     expect(await restore.restore()).toBeUndefined()
     expect(restore.problem.value).toBe('Some words are not valid.')
     expect(failures).toStrictEqual([])
-    expect(core.calls.getIdentity).toBe(0)
+    expect(getIdentity).not.toHaveBeenCalled()
     expect(restore.isBusy.value).toBe(false)
   })
 
   it.each([11, 13])('asks nothing of the core for %i words', async (count) => {
-    const core = createIdentityCore()
-    const restore = useIdentityRestore(createIdentityApi(core.rpc))
+    const { startRestore, restore } = openRestore()
     restore.text.value = Array.from(
       { length: count },
       (_, index) => COMPUTER_WORDS[index % 12],
     ).join(' ')
 
     expect(await restore.restore()).toBeUndefined()
-    expect(core.calls.startRestore).toBe(0)
+    expect(startRestore).not.toHaveBeenCalled()
   })
 
   it('reports a restore that failed, says nothing of the words and keeps them', async () => {
-    const core = createIdentityCore({ failingCalls: { startRestore: 1 } })
-    const { restore, failures } = createRestore(core)
+    const { startRestore, restore, failures } = openRestore()
+    startRestore.mockReturnValue({ error: WIRE_ERROR_CODE.KEY_STORE_FAILED })
     restore.text.value = COMPUTER_WORDS.join(' ')
 
     expect(await restore.restore()).toBeUndefined()
@@ -90,8 +100,10 @@ describe('useIdentityRestore', () => {
   })
 
   it('says why the identity could not be read after the restore and keeps the words', async () => {
-    const core = createIdentityCore({ failingCalls: { getIdentity: 1 } })
-    const { restore, failures } = createRestore(core)
+    const { getIdentity, restore, failures } = openRestore()
+    getIdentity.mockImplementation(() => {
+      throw createLostConnection('the core stopped')
+    })
     restore.text.value = COMPUTER_WORDS.join(' ')
 
     expect(await restore.restore()).toBeUndefined()
@@ -102,7 +114,7 @@ describe('useIdentityRestore', () => {
   })
 
   it('holds no words and no problem before the person types', () => {
-    const restore = useIdentityRestore(createIdentityApi(createIdentityCore().rpc))
+    const { restore } = openRestore()
 
     expect(restore.text.value).toBe('')
     expect(restore.problem.value).toBe('')
@@ -110,7 +122,7 @@ describe('useIdentityRestore', () => {
   })
 
   it('forgets the words when the person cancels', () => {
-    const restore = useIdentityRestore(createIdentityApi(createIdentityCore().rpc))
+    const { restore } = openRestore()
     restore.text.value = COMPUTER_WORDS.join(' ')
 
     restore.cancel()

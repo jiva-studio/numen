@@ -87,11 +87,11 @@ func TestARunThatHasNotChangedIsNotCountedAgain(t *testing.T) {
 	if len(target) != 1 {
 		t.Fatalf("the vault holds %v", target)
 	}
-	was, err := s.env.Store.Read(t.Context(), target[0])
+	was, err := s.env.Stub.Store.Read(t.Context(), target[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.env.Store.WriteFile(target[0], spaces(len(was)))
+	s.env.Stub.Store.WriteFile(target[0], spaces(len(was)))
 
 	got, err := s.counted.Execute(t.Context(), s.vault)
 	if err != nil {
@@ -165,19 +165,19 @@ func TestARunCopiedBelowAnotherNameIsCountedOnce(t *testing.T) {
 func writeConflictedCopies(t *testing.T, s vaulted) {
 	t.Helper()
 	for _, name := range getRunFiles(t, s) {
-		raw, err := s.env.Store.Read(t.Context(), name)
+		raw, err := s.env.Stub.Store.Read(t.Context(), name)
 		if err != nil {
 			t.Fatal(err)
 		}
 		stem := strings.TrimSuffix(name, ".jsonl") +
 			" (conflicted copy).jsonl"
-		s.env.Store.WriteFile(stem, raw)
+		s.env.Stub.Store.WriteFile(stem, raw)
 	}
 }
 
 func getRunFiles(t *testing.T, s vaulted) []string {
 	t.Helper()
-	entries, err := s.env.Store.List(t.Context())
+	entries, err := s.env.Stub.Store.List(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,6 +223,33 @@ func TestWhatIsStillToComeIsCountedByDay(t *testing.T) {
 	}
 	if len(got.Due) != 1 {
 		t.Errorf("what is still to come is %v, want the one card", got.Due)
+	}
+}
+
+func TestACardDueTodayIsNotCountedAsStillToCome(t *testing.T) {
+	t.Parallel()
+	s := openVault(t, newStudiedNotes(40))
+	run := s.run(t, vaulttest.GetEpoch())
+	for i := range 40 {
+		rating := review.Again
+		if i%2 == 0 {
+			rating = review.Easy
+		}
+		if _, err := run.Answer(t.Context(), review.CardID{Card: cardID(i), Template: "Recognize"}, rating, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := s.counted.Execute(t.Context(), s.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	total := 0
+	for _, cards := range got.Due {
+		total += cards
+	}
+	if total != 20 {
+		t.Errorf("%d cards are still to come, want the 20 answered easily: %v", total, got.Due)
 	}
 }
 

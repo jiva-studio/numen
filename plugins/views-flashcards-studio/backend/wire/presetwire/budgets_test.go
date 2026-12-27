@@ -1,6 +1,7 @@
 package presetwire
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
@@ -38,13 +39,18 @@ func TestEveryBudgetTheSchemaNamesIsOneTheCoreContains(t *testing.T) {
 }
 
 func TestTheBudgetsThatClosedADayTravelInTheOrderTheyWereNamed(t *testing.T) {
-	got := ConvertBudgetsToWire(projection.BudgetNames{projection.ClosedNew, projection.ClosedReviews})
+	got := ConvertBudgetsToWire(projection.BudgetNames{
+		projection.ClosedNew, projection.ClosedReviews, projection.ClosedDate, projection.ClosedMinutes, projection.ClosedPaused,
+	})
 	want := []api.BudgetName{
 		api.BudgetNameNewADay,
 		api.BudgetNameReviewsADay,
+		api.BudgetNameByDate,
+		api.BudgetNameMinutesADay,
+		api.BudgetNamePaused,
 	}
 
-	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+	if !slices.Equal(got, want) {
 		t.Errorf("the day was closed by %v, want %v", got, want)
 	}
 }

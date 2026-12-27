@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -33,8 +34,11 @@ const (
 // core is a running `numen serve` on a new vault, indexed. Only the plugins the test names are enabled, and each plugin
 // setting whose default is an address holds closedAddress. Its settings, index and caches are in a folder of the test.
 type core struct {
-	vault  string
-	client *http.Client
+	vault         string
+	state         string
+	client        *http.Client
+	createCommand func(ctx context.Context, args ...string) *exec.Cmd
+	stop          func()
 }
 
 type pluginManifest struct {
@@ -61,7 +65,7 @@ func startCore(t *testing.T, notes map[string]string, settings map[string]map[st
 		t.Fatal(err)
 	}
 	state := t.TempDir()
-	c := &core{vault: createVault(t, "garden", notes)}
+	c := &core{vault: createVault(t, "garden", notes), state: state}
 	writeSettings(t, repo, filepath.Join(state, "numen.json"), settings)
 
 	socket := filepath.Join(state, "serve.sock")
@@ -72,7 +76,7 @@ func startCore(t *testing.T, notes map[string]string, settings map[string]map[st
 	}}
 	t.Cleanup(c.client.CloseIdleConnections)
 
-	numen := func(ctx context.Context, args ...string) *exec.Cmd {
+	c.createCommand = func(ctx context.Context, args ...string) *exec.Cmd {
 		locations := []string{
 			"--registry", filepath.Join(state, "vaults.json"), "--index", filepath.Join(state, "index.db"), "--socket", socket,
 		}
@@ -80,35 +84,48 @@ func startCore(t *testing.T, notes map[string]string, settings map[string]map[st
 		cmd.Env = createEnvironment(repo, state)
 		return cmd
 	}
-	if out, err := numen(t.Context(), "vault", "add", c.vault, "--name", "garden").CombinedOutput(); err != nil {
+	if out, err := c.createCommand(t.Context(), "vault", "add", c.vault, "--name", "garden").CombinedOutput(); err != nil {
 		t.Fatalf("numen vault add: %v\n%s", err, out)
 	}
 
-	ctx, stop := context.WithCancel(context.WithoutCancel(t.Context()))
-	serve := numen(ctx, "serve", "garden")
+	c.serve(t)
+	return c
+}
+
+func (c *core) serve(t *testing.T) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
+	serve := c.createCommand(ctx, "serve", "garden")
 	var output bytes.Buffer
 	serve.Stdout, serve.Stderr = &output, &output
 	serve.Cancel = func() error { return serve.Process.Signal(syscall.SIGTERM) }
 	serve.WaitDelay = stopLimit
 	if err := serve.Start(); err != nil {
-		stop()
+		cancel()
 		t.Fatal(err)
 	}
 	exited := make(chan error, 1)
 	go func() { exited <- serve.Wait() }()
-	t.Cleanup(func() {
-		stop()
+	c.stop = sync.OnceFunc(func() {
+		cancel()
 		if err := <-exited; !errors.Is(err, context.Canceled) {
 			t.Errorf("numen serve did not end cleanly: %v", err)
 		}
 		if t.Failed() {
 			t.Logf("numen serve:\n%s", output.String())
-			logFiles(t, state)
+			logFiles(t, c.state)
 		}
 	})
+	t.Cleanup(c.stop)
 
 	c.waitUntilIndexed(t, exited)
-	return c
+}
+
+func (c *core) restart(t *testing.T) {
+	t.Helper()
+	c.stop()
+	c.client.CloseIdleConnections()
+	c.serve(t)
 }
 
 func (c *core) waitUntilIndexed(t *testing.T, exited chan error) {

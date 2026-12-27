@@ -75,31 +75,6 @@ func TestPreviewConnect_SortsEveryNoteOfBothSidesByHowTheyMeet(t *testing.T) {
 	}
 }
 
-func TestPreviewConnect_ListsEachGroupInPathOrder(t *testing.T) {
-	w := newWorld(t)
-	w.syncedNote(t, "Zebra.md", "one")
-	w.syncedNote(t, "Apple.md", "two")
-	w.syncedNote(t, "Mango.md", "three")
-
-	got := w.preview(t)
-
-	if !slices.Equal(got.RemoteOnly, []string{"Apple.md", "Mango.md", "Zebra.md"}) {
-		t.Errorf("remote only = %v, want the paths in order", got.RemoteOnly)
-	}
-}
-
-func TestPreviewConnect_FindsNoDifferenceInAFolderWithEqualNotesOnly(t *testing.T) {
-	w := newWorld(t)
-	w.syncedNote(t, "Shopping list.md", "milk")
-	w.b.WriteNote(target, "Shopping list.md", "milk")
-
-	got := w.preview(t)
-
-	if len(got.Differ) != 0 || len(got.LocalOnly) != 0 || len(got.RemoteOnly) != 0 || !slices.Equal(got.Same, []string{"Shopping list.md"}) {
-		t.Errorf("preview = %+v, want one equal note and no difference", got)
-	}
-}
-
 func TestPreviewConnect_ReadsHashesMissingFromTheFileChangeFeed(t *testing.T) {
 	local := map[string]string{"Shopping list.md": "bread", "Plan.md": "tea"}
 	remote := remoteHeads{

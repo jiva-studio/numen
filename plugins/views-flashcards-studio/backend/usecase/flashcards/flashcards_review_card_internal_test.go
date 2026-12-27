@@ -200,12 +200,12 @@ func TestReviewCardInternalsAndCache(t *testing.T) {
 		t.Fatalf("expected nil from parseDeck when read.Deck fails, got %v", gotNil)
 	}
 
-	env := vaulttest.New(t, map[string]string{
-		"NotAModel.md": "---\ntype: preset\n---\n",
-		"Model.md": "---\ntype: card-model\nfields:\n  - Front\n---\n" +
-			"\n## EmptyFront\n\n### Front\n\n\n### Back\n\n{{Front}}\n" +
-			"\n## EmptyBack\n\n### Front\n\n{{Front}}\n\n### Back\n\n\n" +
-			"\n## Valid\n\n### Front\n\n{{Front}}\n\n### Back\n\n{{Front}}\n",
+	env := vaulttest.New(t, vaulttest.Notes{
+		"NotAModel.md": vaulttest.NewPreset("NotAModel", "---\ntype: preset\n---\n"),
+		"Model.md": vaulttest.NewCardModel("Model", "---\ntype: card-model\nfields:\n  - Front\n---\n"+
+			"\n## EmptyFront\n\n### Front\n\n\n### Back\n\n{{Front}}\n"+
+			"\n## EmptyBack\n\n### Front\n\n{{Front}}\n\n### Back\n\n\n"+
+			"\n## Valid\n\n### Front\n\n{{Front}}\n\n### Back\n\n{{Front}}\n"),
 	})
 	memoEnv := &cardModelMemo{
 		read:       cards.NewRead(env.Ports.Readers, env.Queries),

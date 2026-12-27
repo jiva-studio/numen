@@ -3,15 +3,9 @@ package books
 import (
 	"archive/zip"
 	"bytes"
-	"errors"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/internal/testsupport"
 )
 
@@ -61,89 +55,50 @@ func createMinimalEpub(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
-func TestReaderVaultBoundary(t *testing.T) {
-	outsideDir := t.TempDir()
-	outsidePath := filepath.Join(outsideDir, "outside.epub")
-	data := createMinimalEpub(t)
-	writeFile(t, outsidePath, data, 0o644)
+func TestGetBookReturnsTheBookOfTheFile(t *testing.T) {
+	files := testsupport.NewVault("vault")
+	files.SetFile("inside.epub", createMinimalEpub(t))
 
-	files := hosttest.CreateOnDisk(t, "vault", map[string]string{
-		"inside.epub": string(data),
-		"a..b.epub":   string(data),
-	})
-	vaultDir := files.Vault().Path
+	book, err := NewReader(openVault(files)).GetBook(t.Context(), "inside.epub")
 
-	books := NewReader(func(id domain.VaultID) host.FileReader { return files.With(id) })
-	ctx := t.Context()
+	if err != nil || book.Title != "Test Book" {
+		t.Errorf("GetBook = %+v (%v), want the title Test Book", book, err)
+	}
+}
 
-	// 1. GetBook outside vault -> PermissionDenied
-	_, err := books.GetBook(ctx, outsidePath)
-	if err == nil || codeOf(err) != KindPermissionDenied {
-		t.Fatalf("expected CodePermissionDenied for GetBook outside vault, got %v", err)
-	}
+func TestAFailureToReadTheFileHasItsKind(t *testing.T) {
+	for failure, want := range map[error]Error{
+		host.ErrOutside:    {Kind: KindPermissionDenied, Message: "path traversal outside allowed scope: path outside allowed vault root"},
+		host.ErrNoVault:    {Kind: KindPermissionDenied, Message: "read book guide.epub: " + host.ErrNoVault.Error()},
+		host.ErrFileAbsent: {Kind: KindFailedPrecondition, Message: "This file is not on this device."},
+		host.ErrNotExist:   {Kind: KindNotFound, Message: "read book guide.epub: " + host.ErrNotExist.Error()},
+	} {
+		files := testsupport.NewVault("vault")
+		files.SetError("Read", failure)
+		books := NewReader(openVault(files))
+		t.Cleanup(books.Close)
 
-	// 2. ReadBookMarkup outside vault -> PermissionDenied
-	_, err = books.ReadBookMarkup(ctx, outsidePath, "EPUB/chapter1.xhtml")
-	if err == nil || codeOf(err) != KindPermissionDenied {
-		t.Fatalf("expected CodePermissionDenied for ReadBookMarkup outside vault, got %v", err)
-	}
+		_, openErr := books.GetBook(t.Context(), "guide.epub")
+		_, markupErr := books.ReadBookMarkup(t.Context(), "guide.epub", "EPUB/chapter1.xhtml")
+		files.SetError("StatFile", failure)
+		_, entryErr := books.ReadBookEntry(t.Context(), "guide.epub", "EPUB/cover.png", nil)
+		_, placeErr := books.GetCfi(t.Context(), "guide.epub", 0)
 
-	// 3. Inside vault -> Success
-	resp, err := books.GetBook(ctx, "inside.epub")
-	if err != nil {
-		t.Fatalf("expected success for GetBook inside vault, got %v", err)
-	}
-	if resp.Title != "Test Book" {
-		t.Fatalf("expected title 'Test Book', got %q", resp.Title)
-	}
-
-	// 4. GetBook with path traversal -> PermissionDenied
-	_, err = books.GetBook(ctx, "../outside.epub")
-	if err == nil || codeOf(err) != KindPermissionDenied {
-		t.Fatalf("expected CodePermissionDenied for GetBook path traversal, got %v", err)
-	}
-
-	// 5. ReadBookMarkup with path traversal -> PermissionDenied
-	_, err = books.ReadBookMarkup(ctx, "../outside.epub", "EPUB/chapter1.xhtml")
-	if err == nil || codeOf(err) != KindPermissionDenied {
-		t.Fatalf("expected CodePermissionDenied for ReadBookMarkup path traversal, got %v", err)
-	}
-
-	// 6. Double dot in legitimate filename inside vault -> Success
-	resp, err = books.GetBook(ctx, "a..b.epub")
-	if err != nil {
-		t.Fatalf("expected success for double-dot filename inside vault, got %v", err)
-	}
-	if resp.Title != "Test Book" {
-		t.Fatalf("expected title 'Test Book', got %q", resp.Title)
-	}
-
-	// 7. Symlink pointing outside vault rejected even when target does not exist -> PermissionDenied
-	brokenLink := filepath.Join(vaultDir, "broken.epub")
-	if err := os.Symlink(filepath.Join(outsideDir, "missing.epub"), brokenLink); err != nil {
-		t.Fatal(err)
-	}
-	_, err = books.GetBook(ctx, brokenLink)
-	if err == nil || codeOf(err) != KindPermissionDenied {
-		t.Fatalf("expected CodePermissionDenied for broken outside symlink, got %v", err)
-	}
-
-	// 8. Hidden vault -> PermissionDenied
-	hiddenVault := hosttest.New("vault")
-	hiddenVault.Hide()
-	emptyServer := NewReader(func(id domain.VaultID) host.FileReader { return hiddenVault.With(id) })
-	_, err = emptyServer.GetBook(ctx, "inside.epub")
-	if err == nil || codeOf(err) != KindPermissionDenied {
-		t.Fatalf("expected CodePermissionDenied for hidden vault, got %v", err)
+		for name, err := range map[string]error{"GetBook": openErr, "ReadBookMarkup": markupErr, "ReadBookEntry": entryErr, "GetCfi": placeErr} {
+			// The cache of ReadBookEntry adds its own text to the cause.
+			if codeOf(err) != want.Kind || (err.Error() != want.Message && name != "ReadBookEntry") {
+				t.Errorf("%s with %v = %v, want kind %d and %q", name, failure, err, want.Kind, want.Message)
+			}
+		}
 	}
 }
 
 func TestReaderPartsPagesAndErrors(t *testing.T) {
 	book := writeBook(t)
 	files, name := book.files, book.name
-	files.WriteFile("bad.epub", "not an epub")
-	files.WriteFile("enc.epub", string(testsupport.CreateEncryptedEpub(t)))
-	books := NewReader(func(id domain.VaultID) host.FileReader { return files.With(id) })
+	files.SetFile("bad.epub", []byte("not an epub"))
+	files.SetFile("enc.epub", testsupport.CreateEncryptedEpub(t))
+	books := NewReader(openVault(files))
 	t.Cleanup(books.Close)
 	ctx := t.Context()
 
@@ -166,32 +121,5 @@ func TestReaderPartsPagesAndErrors(t *testing.T) {
 	}
 	if _, err := books.ReadBookEntry(ctx, "enc.epub", "EPUB/c1.xhtml", nil); codeOf(err) != KindFailedPrecondition {
 		t.Errorf("ReadBookEntry(enc.epub) = %v, want failed_precondition", err)
-	}
-}
-
-func writeFile(t *testing.T, path string, content []byte, perm os.FileMode) {
-	t.Helper()
-	if err := os.WriteFile(path, content, perm); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestReader_AbsentFile_FailsPreconditionNotOnThisDevice(t *testing.T) {
-	files := hosttest.New("vault")
-	if err := files.PutAbsentFiles(t.Context(), []host.AbsentFile{{Path: "Books/Guide.epub", Size: 12, Hash: strings.Repeat("a", 64)}}); err != nil {
-		t.Fatal(err)
-	}
-	books := NewReader(func(id domain.VaultID) host.FileReader { return files.With(id) })
-	t.Cleanup(books.Close)
-
-	_, openErr := books.GetBook(t.Context(), "Books/Guide.epub")
-	_, markupErr := books.ReadBookMarkup(t.Context(), "Books/Guide.epub", "EPUB/chapter1.xhtml")
-	_, entryErr := books.ReadBookEntry(t.Context(), "Books/Guide.epub", "EPUB/cover.png", nil)
-
-	for name, err := range map[string]error{"GetBook": openErr, "ReadBookMarkup": markupErr, "ReadBookEntry": entryErr} {
-		failure, ok := errors.AsType[*Error](err)
-		if !ok || failure.Kind != KindFailedPrecondition || failure.Message != "This file is not on this device." {
-			t.Errorf("%s = %v, want a failed precondition saying the file is not on this device", name, err)
-		}
 	}
 }

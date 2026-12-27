@@ -17,12 +17,12 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/todos/backend/api"
 	"github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/snapshot"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport"
+	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport/vaulttest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/persist"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/scan"
@@ -32,8 +32,7 @@ import (
 const today = "2026-11-14"
 
 type app struct {
-	vault *hosttest.Vault
-	index testsupport.Tasks
+	vault *vaulttest.Vault
 	web   *httptest.Server
 }
 
@@ -42,12 +41,9 @@ func start(t *testing.T, notes map[string]string) *app {
 	return startWithWriter(t, notes, nil)
 }
 
-func startWithWriter(t *testing.T, notes map[string]string, getWriter func(*hosttest.Vault) ports.FileWriter) *app {
+func startWithWriter(t *testing.T, notes map[string]string, getWriter func(*vaulttest.Vault) ports.FileWriter) *app {
 	t.Helper()
-	vault := hosttest.New("notes")
-	for path, text := range notes {
-		vault.WriteFile(path, text)
-	}
+	vault := vaulttest.New(notes)
 	var writer ports.FileWriter = vault
 	if getWriter != nil {
 		writer = getWriter(vault)
@@ -65,7 +61,7 @@ func startWithWriter(t *testing.T, notes map[string]string, getWriter func(*host
 	}
 	web := httptest.NewServer(handler)
 	t.Cleanup(web.Close)
-	return &app{vault: vault, index: tasks, web: web}
+	return &app{vault: vault, web: web}
 }
 
 func (a *app) request(ctx context.Context, t *testing.T, path, body string) *http.Response {
@@ -123,14 +119,16 @@ func (a *app) list(t *testing.T, f api.Filter, limit int) api.ListTasksResponse 
 
 func TestGetSummaryCountsTheOpenTasksOfTheDay(t *testing.T) {
 	a := start(t, map[string]string{
-		"a.md": "- [ ] late due:2026-11-01\n- [ ] now due:2026-11-14\n- [ ] floating\n- [x] finished",
+		"a.md": "- [ ] late due:2026-11-01\n- [ ] now due:2026-11-14\n- [ ] today due:2026-11-14\n- [x] finished",
 		"b.md": "---\nbroken",
+		"c.md": "- [ ] a due:2026-11-15\n- [ ] b due:2026-11-15\n- [ ] c due:2026-11-16\n- [ ] d\n- [ ] e\n- [ ] f\n- [ ] g",
+		"d.md": "---\nbroken", "e.md": "---\nbroken", "f.md": "---\nbroken", "g.md": "---\nbroken",
 	})
 
 	var got api.Summary
 	status, _ := a.call(t, api.MethodGetSummary, api.GetSummaryRequest{Today: today}, &got)
 
-	want := api.Summary{IsReady: true, OverdueCount: 1, TodayCount: 1, NextSevenDaysCount: 0, NoDateCount: 1, UnreadableCount: 1}
+	want := api.Summary{IsReady: true, OverdueCount: 1, TodayCount: 2, NextSevenDaysCount: 3, NoDateCount: 4, UnreadableCount: 5}
 	if status != http.StatusOK || got != want {
 		t.Errorf("GetSummary = %d %+v, want %+v", status, got, want)
 	}
@@ -166,26 +164,9 @@ func TestListTasksReturnsAtMostFiveHundredTasksWhenNoLimitIsAskedAndTwoThousandW
 	}
 }
 
-func TestRefreshIndexReadsAChangedNoteAndTheNextListShowsIt(t *testing.T) {
-	a := start(t, map[string]string{"a.md": "- [ ] first"})
-	before := a.list(t, api.Filter{}, 10)
-
-	a.vault.WriteFile("a.md", "- [ ] first\n- [ ] second")
-	var empty api.RefreshIndexResponse
-	status, failure := a.call(t, api.MethodRefreshIndex, api.RefreshIndexRequest{Paths: []string{"a.md"}, Renamed: []api.Rename{}}, &empty)
-	after := a.list(t, api.Filter{}, 10)
-
-	if status != http.StatusOK {
-		t.Fatalf("RefreshIndex = %d %+v", status, failure)
-	}
-	if len(before.Tasks) != 1 || len(after.Tasks) != 2 || after.Revision <= before.Revision {
-		t.Errorf("before = %+v, after = %+v", before, after)
-	}
-}
-
 func TestRefreshIndexOfAHostWithNoVaultIsAFailedPrecondition(t *testing.T) {
 	a := start(t, map[string]string{"a.md": "- [ ] first"})
-	a.vault.Hide()
+	a.vault.Err = host.ErrNoVault
 
 	var empty api.RefreshIndexResponse
 	status, failure := a.call(t, api.MethodRefreshIndex, api.RefreshIndexRequest{Paths: []string{}, Renamed: []api.Rename{}}, &empty)
@@ -236,7 +217,7 @@ func (a *app) events(ctx context.Context, t *testing.T, method string, count int
 	return out
 }
 
-func TestWatchTasksSendsOnceAtTheStartAndAgainAfterAChangeOfTheIndex(t *testing.T) {
+func TestWatchTasksSendsOnceAtTheStartAndAgainAfterARefreshOfAChangedNote(t *testing.T) {
 	a := start(t, map[string]string{"a.md": "- [ ] first"})
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
@@ -260,12 +241,14 @@ func TestWatchTasksSendsOnceAtTheStartAndAgainAfterAChangeOfTheIndex(t *testing.
 		t.Errorf("first message = %+v, want a ready index with a revision", first)
 	}
 
-	a.vault.WriteFile("a.md", "- [ ] first\n- [ ] second")
-	if err := a.index.Refresh(t.Context(), []string{"a.md"}, nil); err != nil {
-		t.Fatal(err)
+	a.vault.SetNote("a.md", "- [ ] first\n- [ ] second")
+	var empty api.RefreshIndexResponse
+	if status, failure := a.call(t, api.MethodRefreshIndex, api.RefreshIndexRequest{Paths: []string{"a.md"}, Renamed: []api.Rename{}}, &empty); status != http.StatusOK {
+		t.Fatalf("RefreshIndex = %d %+v", status, failure)
 	}
-	if second := next(); second.Revision <= first.Revision {
-		t.Errorf("second message = %+v, want a revision after %d", second, first.Revision)
+	second := next()
+	if got := a.list(t, api.Filter{}, 10); second.Revision <= first.Revision || got.Revision != second.Revision || len(got.Tasks) != 2 {
+		t.Errorf("second message = %+v and tasks = %+v, want both tasks at a revision after %d", second, got, first.Revision)
 	}
 }
 
@@ -296,7 +279,7 @@ func TestTickOverHTTPWritesTheLineAndTheNextListShowsTheTaskTicked(t *testing.T)
 		task.Raw != "- [x] fix the tap +home done:2026-11-14" || task.Projects[0] != "home" {
 		t.Errorf("task = %+v", task)
 	}
-	if note, _ := a.vault.ReadContent("Home.md"); note != "# Chores\n- [x] fix the tap +home done:2026-11-14\n- [ ] buy milk\n" {
+	if note, _ := a.vault.GetNote("Home.md"); note != "# Chores\n- [x] fix the tap +home done:2026-11-14\n- [ ] buy milk\n" {
 		t.Errorf("note = %q", note)
 	}
 	open := a.list(t, api.Filter{}, 10)
@@ -319,17 +302,17 @@ func TestUntickOverHTTPReopensATickedTask(t *testing.T) {
 	if status != http.StatusOK || got.Error != "" || got.Change != "reopened" || got.Task.Status != "open" {
 		t.Fatalf("SetTaskDone = %d %+v %+v", status, got, failure)
 	}
-	if note, _ := a.vault.ReadContent("a.md"); note != "- [ ] buy milk\n" {
+	if note, _ := a.vault.GetNote("a.md"); note != "- [ ] buy milk\n" {
 		t.Errorf("note = %q", note)
 	}
 }
 
 // staleWriter is a vault that another window changes before each write.
-type staleWriter struct{ vault *hosttest.Vault }
+type staleWriter struct{ vault *vaulttest.Vault }
 
 func (w staleWriter) Write(ctx context.Context, path string, content []byte, baseline domain.FileStat) (domain.FileStat, error) {
-	now, _ := w.vault.ReadContent(path)
-	w.vault.WriteFile(path, now+"typed\n")
+	now, _ := w.vault.GetNote(path)
+	w.vault.SetNote(path, now+"typed\n")
 	return w.vault.Write(ctx, path, content, baseline)
 }
 
@@ -338,7 +321,7 @@ func TestTickOverHTTPAnswersAChangeTheNoteDoesNotAllowWithItsErrorWord(t *testin
 		name      string
 		note      string
 		req       api.SetTaskDoneRequest
-		getWriter func(*hosttest.Vault) ports.FileWriter
+		getWriter func(*vaulttest.Vault) ports.FileWriter
 		want      api.Refusal
 	}{
 		{"a line whose text changed", "- [ ] buy milk and bread\n", tickRequest("a.md", 1, "- [ ] buy milk"), nil, "notFound"},
@@ -351,7 +334,7 @@ func TestTickOverHTTPAnswersAChangeTheNoteDoesNotAllowWithItsErrorWord(t *testin
 		},
 		{
 			"a note that changes before each write", "- [ ] buy milk\n", tickRequest("a.md", 1, "- [ ] buy milk"),
-			func(v *hosttest.Vault) ports.FileWriter { return staleWriter{vault: v} }, "stale",
+			func(v *vaulttest.Vault) ports.FileWriter { return staleWriter{vault: v} }, "stale",
 		},
 	}
 	for _, tc := range cases {
@@ -363,7 +346,7 @@ func TestTickOverHTTPAnswersAChangeTheNoteDoesNotAllowWithItsErrorWord(t *testin
 			if status != http.StatusOK || got.Error != tc.want || got.Change != "" {
 				t.Errorf("SetTaskDone = %d %+v %+v, want error %q", status, got, failure, tc.want)
 			}
-			if note, _ := a.vault.ReadContent("a.md"); strings.Contains(note, "[x] buy milk done:") {
+			if note, _ := a.vault.GetNote("a.md"); strings.Contains(note, "[x] buy milk done:") {
 				t.Errorf("note = %q, want no tick written", note)
 			}
 		})
@@ -373,13 +356,13 @@ func TestTickOverHTTPAnswersAChangeTheNoteDoesNotAllowWithItsErrorWord(t *testin
 func TestTickOverHTTPAnswersAHostFailureWithAnAPIError(t *testing.T) {
 	cases := []struct {
 		name    string
-		arrange func(*hosttest.Vault)
+		arrange func(*vaulttest.Vault)
 		status  int
 		code    server.ErrorCode
 	}{
-		{"no vault", func(v *hosttest.Vault) { v.Hide() }, http.StatusPreconditionFailed, server.CodeFailedPrecondition},
-		{"a note the plugin may not write", func(v *hosttest.Vault) { v.RefuseWriting("a.md", host.ErrPermissionDenied) }, http.StatusForbidden, server.CodePermissionDenied},
-		{"a failure the host does not name", func(v *hosttest.Vault) { v.RefuseWriting("a.md", errors.New("disk full")) }, http.StatusInternalServerError, server.CodeInternal},
+		{"no vault", func(v *vaulttest.Vault) { v.Err = host.ErrNoVault }, http.StatusPreconditionFailed, server.CodeFailedPrecondition},
+		{"a note the plugin may not write", func(v *vaulttest.Vault) { v.WriteErr = host.ErrPermissionDenied }, http.StatusForbidden, server.CodePermissionDenied},
+		{"a failure the host does not name", func(v *vaulttest.Vault) { v.WriteErr = errors.New("disk full") }, http.StatusInternalServerError, server.CodeInternal},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -407,7 +390,7 @@ func TestTickOverHTTPAnswersAMalformedDayWithAnInvalidArgumentError(t *testing.T
 			if status != http.StatusBadRequest || failure.Code != server.CodeInvalidArgument {
 				t.Errorf("SetTaskDone = %d %+v, want %d %s", status, failure, http.StatusBadRequest, server.CodeInvalidArgument)
 			}
-			if note, _ := a.vault.ReadContent("a.md"); note != "- [ ] buy milk\n" {
+			if note, _ := a.vault.GetNote("a.md"); note != "- [ ] buy milk\n" {
 				t.Errorf("note = %q, want it untouched", note)
 			}
 		})
@@ -416,9 +399,15 @@ func TestTickOverHTTPAnswersAMalformedDayWithAnInvalidArgumentError(t *testing.T
 
 func TestListFieldsReturnsTheProjectsContextsAndTagsMostUsedFirst(t *testing.T) {
 	a := start(t, map[string]string{
-		"a.md": "---\ntags: [Port, sea]\n---\n- [ ] one +home @phone\n- [ ] two +home +work",
-		"b.md": "---\ntags: port\n---\n- [ ] three +work +home",
+		"a.md": "- [ ] one +home @phone\n- [ ] two +home +work",
+		"b.md": "- [ ] three +work +home",
 	})
+	a.vault.SetTags("a.md", []any{"Port", "sea"})
+	a.vault.SetTags("b.md", "port")
+	var empty api.RefreshIndexResponse
+	if status, failure := a.call(t, api.MethodRefreshIndex, api.RefreshIndexRequest{Paths: []string{}, Renamed: []api.Rename{}}, &empty); status != http.StatusOK {
+		t.Fatalf("RefreshIndex = %d %+v", status, failure)
+	}
 
 	var got api.ListFieldsResponse
 	status, _ := a.call(t, api.MethodListFields, api.ListFieldsRequest{}, &got)
@@ -466,7 +455,7 @@ func (b *blockingSnapshots) listEvents() []string {
 }
 
 func TestCloseStopsStartIndexBeforeFlushing(t *testing.T) {
-	vault := hosttest.New("notes")
+	vault := vaulttest.New(nil)
 	store := todos.NewIndex()
 	snaps := &blockingSnapshots{entered: make(chan struct{})}
 	saver := persist.NewSaver(store, snaps, func(_ time.Duration, _ func()) func() { return func() {} }, fakeLog{})

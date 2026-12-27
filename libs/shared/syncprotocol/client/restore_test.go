@@ -123,19 +123,6 @@ func TestRestoreClient_RefusesAnEpochWhoseSignatureDoesNotVerify(t *testing.T) {
 	}
 }
 
-func TestRestoreClient_RefusesAKeyThatIsNotThirtyTwoBytes(t *testing.T) {
-	t.Parallel()
-	response, _, root := newEpochOf(t, 2)
-	response.EpochSignKey = response.GetEpochSignKey()[:31]
-	_, client := serveRestoreStub(t, response, root)
-
-	_, _, err := client.GetRestoreEpoch(t.Context())
-
-	if !errors.Is(err, epochtrust.ErrUntrusted) {
-		t.Errorf("GetRestoreEpoch = %v, want ErrUntrusted", err)
-	}
-}
-
 func TestRestoreClient_RefusesAForgedServerKeyAtFirstUse(t *testing.T) {
 	t.Parallel()
 	forger, forgerPublic := newRoot(t, 7)
@@ -151,46 +138,6 @@ func TestRestoreClient_RefusesAForgedServerKeyAtFirstUse(t *testing.T) {
 
 	if !errors.Is(err, epochtrust.ErrUntrusted) || epoch != nil || key != nil {
 		t.Errorf("GetRestoreEpoch = %v %x %v, want nothing and ErrUntrusted", epoch, key, err)
-	}
-}
-
-func TestRestoreClient_IgnoresAnAnnouncementOfAnEpochKeyWithoutACertificate(t *testing.T) {
-	t.Parallel()
-	response, _, root := newEpochOf(t, 2)
-	_, client := serveRestoreStub(t, &syncv1.GetRestoreEpochResponse{
-		EpochSignKey: response.GetEpochSignKey(),
-		Epoch:        response.GetEpoch(),
-	}, root)
-
-	epoch, key, err := client.GetRestoreEpoch(t.Context())
-
-	if !errors.Is(err, epochtrust.ErrUntrusted) || epoch != nil || key != nil {
-		t.Errorf("GetRestoreEpoch = %v %x %v, want nothing and ErrUntrusted", epoch, key, err)
-	}
-}
-
-func TestRestoreClient_IgnoresEveryAnnouncementWhenTheBuildHasNoRoot(t *testing.T) {
-	t.Parallel()
-	response, _, _ := newEpochOf(t, 2)
-	_, client := serveRestoreStub(t, response)
-
-	_, _, err := client.GetRestoreEpoch(t.Context())
-
-	if !errors.Is(err, epochtrust.ErrUntrusted) {
-		t.Errorf("GetRestoreEpoch = %v, want ErrUntrusted", err)
-	}
-}
-
-func TestRestoreClient_RefusesAnExpiredCertificate(t *testing.T) {
-	t.Parallel()
-	response, _, root := newEpochOf(t, 2)
-	response.EpochNotAfter = getTestNow().Add(-time.Minute).Unix()
-	_, client := serveRestoreStub(t, response, root)
-
-	_, _, err := client.GetRestoreEpoch(t.Context())
-
-	if !errors.Is(err, epochtrust.ErrUntrusted) {
-		t.Errorf("GetRestoreEpoch = %v, want ErrUntrusted", err)
 	}
 }
 

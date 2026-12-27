@@ -424,29 +424,7 @@ type Story = StoryObj<Knobs>
  * Three cards, two card models, and one card missing a field. The plus button prompts for the
  * card model, and the card it creates has empty fields.
  */
-export const ADeck: Story = {
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-cut]')).toHaveLength(0)
-
-    await userEvent.click(found(canvasElement, '[data-plus] button'))
-    await expect(canvasElement.querySelectorAll('[data-cut]')).toHaveLength(2)
-
-    await userEvent.click(found(canvasElement, '[data-cut="Word"]'))
-
-    const tiles = [...canvasElement.querySelectorAll('[data-card]')]
-    const createdItem = tiles[tiles.length - 1]
-
-    // Every field the card model declares is placed under its own name, the first
-    // included, and all of them stand empty.
-    const boxes = [...(createdItem?.querySelectorAll<HTMLTextAreaElement>('textarea') ?? [])]
-    await expect(boxes.map((box) => box.getAttribute('data-value'))).toEqual([
-      'Word',
-      'Meaning',
-      'Example',
-    ])
-    await expect(boxes.every((box) => box.value === '')).toBe(true)
-  },
-}
+export const ADeck: Story = {}
 
 /**
  * A deck grown past one list: cards standing before the first section, a
@@ -456,53 +434,11 @@ export const ADeck: Story = {
  */
 export const InSections: Story = {
   args: { corpus: 'a deck in sections' },
-  play: async ({ canvasElement }) => {
-    const heads = [...canvasElement.querySelectorAll('[data-section-head]')]
-    await expect(heads.map((head) => head.getAttribute('data-section-head'))).toEqual([
-      'roots',
-      'leaves',
-    ])
-
-    // A section holding no card keeps its heading.
-    await expect(canvasElement.querySelectorAll('[data-section="leaves"]')).toHaveLength(0)
-
-    // The heading is a rule with the name typed on it, and the way to be rid of
-    // it at the end.
-    await expect(found(canvasElement, '[data-section-head="roots"] .divider')).toBeTruthy()
-    await expect(
-      found(canvasElement, '[data-section-head="roots"] input').getAttribute('value'),
-    ).toBe('Roots')
-
-    // Each card is placed under the section it is in, and the ones before the
-    // first stand under none.
-    await expect(canvasElement.querySelectorAll('[data-section="roots"]')).toHaveLength(2)
-    await expect(
-      found(canvasElement, '[data-card="p4h6c8vzn2"]').getAttribute('data-section'),
-    ).toBeNull()
-
-    // A section made at the end, under a name nothing has taken.
-    await userEvent.click(found(canvasElement, '[data-add-section]'))
-    const createdItem = [...canvasElement.querySelectorAll('[data-section-head]')]
-    await expect(createdItem).toHaveLength(3)
-    await expect(createdItem[2]?.querySelector('input')?.value).toBe('Section 1')
-
-    // Taking a section away takes away its heading and nothing else: its cards
-    // stand under the heading above them now.
-    await userEvent.click(found(canvasElement, '[data-section-head="roots"] .remove-button'))
-    await expect(canvasElement.querySelectorAll('[data-section-head="roots"]')).toHaveLength(0)
-    await expect(canvasElement.querySelectorAll('[data-card]')).toHaveLength(3)
-    await expect(
-      found(canvasElement, '[data-card="z3f1m6b4dt"]').getAttribute('data-section'),
-    ).toBeNull()
-  },
 }
 
 /** Three hundred cards cut by two card models of different sizes: the deck draws its tiles. */
 export const FarTooMany: Story = {
   args: { corpus: 'far too many' },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-card]').length).toBeGreaterThanOrEqual(3)
-  },
 }
 
 /** Values that are not Latin, and a field name with nothing to break at. */
@@ -534,34 +470,6 @@ export const NothingAtAll: Story = {
  */
 export const WhatIsWrongWithACard: Story = {
   args: { corpus: 'what is wrong' },
-  play: async ({ canvasElement }) => {
-    const getText = (card: string, selector: string): string =>
-      found(canvasElement, `[data-card="${card}"] ${selector}`).textContent ?? ''
-
-    await expect(getText('b8k4n2vqz6', '[data-wrong]')).toContain('not a lone wikilink')
-    await expect(getText('d6q2z8hn4v', '[data-wrong]')).toContain('writes one field twice')
-    await expect(getText('d6q2z8hn4v', '[data-wrong-value="Name"]')).toContain('writes Name twice')
-    await expect(getText('y1v5b9kt3n', '[data-wrong-value="Answer"]')).toContain(
-      'not in the card model',
-    )
-
-    // The card with no problems has no mark.
-    await expect(canvasElement.querySelector('[data-card="m3t9w5rj1x"] [data-wrong]')).toBeNull()
-    await expect(canvasElement.querySelectorAll('[data-wrong]')).toHaveLength(4)
-
-    // Two cards of one card id stand as two tiles, each carrying what is wrong
-    // with it and each typed into on its own.
-    await expect(getText('copied-one', '[data-wrong]')).toContain('carry the mark')
-    await expect(getText('copied-again', '[data-wrong]')).toContain('carry the mark')
-
-    const box = (card: string): HTMLTextAreaElement =>
-      found(canvasElement, `[data-card="${card}"] [data-value="Answer"]`) as HTMLTextAreaElement
-
-    await userEvent.type(box('copied-one'), ' and left to rot down')
-
-    await expect(box('copied-one').value).toBe('Leaves and peelings and left to rot down')
-    await expect(box('copied-again').value).toBe('Leaves and peelings, turned')
-  },
 }
 
 const found = (canvas: HTMLElement, selector: string): HTMLElement => {

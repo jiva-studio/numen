@@ -2,9 +2,11 @@ package presetwire
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
@@ -276,22 +278,66 @@ func TestAWordTheSchemaDoesNotNameCrossesAsUnspecified(t *testing.T) {
 	}
 }
 
+func TestTheAnswerToAReadHasTheFingerprintOfThePreset(t *testing.T) {
+	found := review.PresetNote{Path: "Sanskrit.md", FileStat: domain.FileStat{Size: 7, Hash: "abc"}}
+
+	out, err := NewReadPresetResponse(found, nil, func(path string) string { return "title of " + path })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if out.At == nil || out.At.Size != 7 || out.At.Hash != "abc" {
+		t.Errorf("the fingerprint is %+v, want the one of the note", out.At)
+	}
+	if out.Preset == nil || out.Preset.Title != "title of Sanskrit.md" {
+		t.Errorf("the preset is %+v, want the title of its path", out.Preset)
+	}
+}
+
 // A day that is not one, and a load kept on something that is not a day of the
 // week, are the client's to correct.
 func TestSettingsTheCoreCannotMakeOutAreRefused(t *testing.T) {
 	for _, one := range []struct {
 		named    string
 		settings *api.Settings
+		text     string
 	}{
-		{"a day written in no form the core reads", &api.Settings{ByDate: "30 September"}},
-		{"a load on a name no week carries", &api.Settings{Load: map[string]int32{"caturday": 50}}},
+		{"a day written in no form the core reads", &api.Settings{ByDate: "30 September"}, "30 September"},
+		{"a load on a name no week carries", &api.Settings{Load: map[string]int32{"caturday": 50}}, "caturday"},
 	} {
 		p, err := ConvertSettingsFromWire(one.settings)
-		if err == nil {
-			t.Errorf("%s is taken", one.named)
+		if err == nil || !strings.Contains(err.Error(), one.text) {
+			t.Errorf("%s returned the error %v, want one that names %q", one.named, err, one.text)
 		}
 		if !reflect.DeepEqual(p, review.Preset{}) {
 			t.Errorf("%s comes back as a preset", one.named)
 		}
+	}
+}
+
+func TestACurveKeepsEachOfItsNumbers(t *testing.T) {
+	got := ConvertCurveToWire(flashcards.Curve{Curve: projection.Curve{
+		Goal: projection.GoalMinutes, Grid: []float64{1.5}, Days: []string{"2026-03-02"},
+		Now:       projection.CurvePoint{Index: 1, Value: 2, Day: "2026-03-03"},
+		Suggested: projection.CurvePoint{Index: 3, Value: 4, Day: "2026-03-04"},
+		Decks:     5, Cards: 6, Overdue: 7, Unbegun: 8,
+		Points: []projection.Point{{
+			Reviews: 9, Minutes: 10, Retained: 0.11, Due: 12, Share: 0.13, IsEnough: true, Short: 14,
+			Closed: projection.BudgetNames{projection.ClosedMinutes}, Clears: 15, Learned: 16, Learns: 17, Backlog: []int{18},
+		}},
+	}})
+
+	want := &api.Curve{
+		Goal: api.GoalMinutesADay, Grid: []float64{1.5}, Days: []string{"2026-03-02"},
+		Now:       &api.CurvePoint{At: 1, Value: 2, Day: "2026-03-03"},
+		Suggested: &api.CurvePoint{At: 3, Value: 4, Day: "2026-03-04"},
+		Decks:     5, Cards: 6, Overdue: 7, Unbegun: 8,
+		At: []*api.Point{{
+			Reviews: 9, Minutes: 10, Retained: 0.11, Due: 12, Through: 0.13, IsEnough: true, Short: 14,
+			Closed: []api.BudgetName{api.BudgetNameMinutesADay}, Clears: 15, Learned: 16, Learns: new(int32(17)), Backlog: []int32{18},
+		}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the curve is %+v with the point %+v, want %+v with %+v", got, got.At[0], want, want.At[0])
 	}
 }

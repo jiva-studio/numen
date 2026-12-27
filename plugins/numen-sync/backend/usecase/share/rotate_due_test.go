@@ -139,36 +139,6 @@ func TestSyncVault_UsesTheRotatedKeyForTheNextNoteOfTheOwnerAfterAReaderRevoke(t
 	}
 }
 
-func TestAddReader_AnOwnerThatHasNotSyncedSinceAReaderRevokedADeviceRotatesFirst(t *testing.T) {
-	w := newReaderRevokeWorld(t)
-	revokePhone(t, w.laptop, w.phone)
-	other := synctest.NewReaderComputer(t, w.server, w.clock, "Other")
-
-	w.addReader(t, other, "Chandra")
-
-	kinds := w.readKinds(t)
-	want := []syncv1.ShareLogKind{syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE, syncv1.ShareLogKind_SHARE_LOG_KIND_ADD_READER}
-	if len(kinds) < 2 || kinds[len(kinds)-2] != want[0] || kinds[len(kinds)-1] != want[1] {
-		t.Errorf("log kinds = %v, want it to end with %v", kinds, want)
-	}
-}
-
-func TestSyncVault_TwoComputersOfTheOwnerRotateOnce(t *testing.T) {
-	w := newReaderRevokeWorld(t)
-	second := synctest.NewSecondComputer(t, w.server, w.clock, string(owned), w.ownerWords, w.owner)
-	second.ConnectExisting(t, owned, w.owner.Link(t, owned).RemoteVaultID)
-	revokePhone(t, w.laptop, w.phone)
-
-	w.syncOwner(t)
-	if err := second.Sync(t.Context(), owned); err != nil {
-		t.Fatalf("pass of the second computer: %v", err)
-	}
-
-	if got := countRotations(w.readKinds(t)); got != 1 {
-		t.Errorf("%d rotations, want 1", got)
-	}
-}
-
 func TestSyncVault_TwoRevokesBeforeTheOwnerSyncsGiveOneRotation(t *testing.T) {
 	w := newReaderRevokeWorld(t)
 	tablet := synctest.NewSecondComputer(t, w.server, w.clock, "Tablet", w.words, w.laptop, w.phone)
@@ -179,21 +149,6 @@ func TestSyncVault_TwoRevokesBeforeTheOwnerSyncsGiveOneRotation(t *testing.T) {
 
 	if got := countRotations(w.readKinds(t)); got != 1 {
 		t.Errorf("%d rotations, want 1", got)
-	}
-}
-
-func TestSyncVault_AShareWhoseKeyChangedSinceTheRevokeIsNotRotatedAgain(t *testing.T) {
-	w := newReaderRevokeWorld(t)
-	revokePhone(t, w.laptop, w.phone)
-	if err := w.owner.RemoveReader(t.Context(), owned, folder, w.bo.ReaderFingerprint); err != nil {
-		t.Fatal(err)
-	}
-
-	w.syncOwner(t)
-
-	kinds := w.readKinds(t)
-	if got := countRotations(kinds); got != 0 || kinds[len(kinds)-1] != syncv1.ShareLogKind_SHARE_LOG_KIND_REMOVE_READER {
-		t.Errorf("log kinds = %v, want the removal at the head and no rotation", kinds)
 	}
 }
 

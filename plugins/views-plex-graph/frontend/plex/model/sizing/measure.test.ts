@@ -6,8 +6,15 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
+import { hasDocument } from '@numen/ui'
+import type * as Ui from '@numen/ui'
 import { useTitleWidths, type PlexType, type TitleRoom } from './measure'
 import type { PlexNode } from '../../../lib/plexGraph'
+
+vi.mock('@numen/ui', async (importOriginal) => {
+  const ui = await importOriginal<typeof Ui>()
+  return { ...ui, hasDocument: vi.fn(ui.hasDocument) }
+})
 
 const node = (title: string): PlexNode => ({ id: title, title, relation: 'child' })
 
@@ -326,7 +333,7 @@ describe('a page the plex cannot stand a box in', () => {
   })
 
   it('gives nothing where there is no document at all', () => {
-    vi.stubGlobal('document', undefined)
+    vi.mocked(hasDocument).mockReturnValueOnce(false)
 
     expect(widths()).toBeUndefined()
   })

@@ -91,6 +91,9 @@ func TestSectionAndLinkHelpers(t *testing.T) {
 		got[2][0] != 15 || got[2][1] != 19 || got[3][0] != 20 || got[3][1] != 43 {
 		t.Fatalf("unexpected nested/bracketed links: %v", got)
 	}
+	if got := findLinks("[[Animal]]"); len(got) != 1 || got[0][0] != 0 || got[0][1] != 10 {
+		t.Fatalf("unexpected link of a whole line: %v", got)
+	}
 	if got := findLinks("plain["); len(got) != 0 {
 		t.Fatalf("expected no links in plain[, got %v", got)
 	}

@@ -5,31 +5,31 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest/searchtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/process/processtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/internal/adapter/floorrecords"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/service"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
 )
 
 const (
-	maxNotes    = 100
 	token       = "plugin-token"
-	modelRecipe = "test|test-model|4|0|mean|int8@0.4"
+	modelRecipe = testsupport.ModelRecipe
+
+	indexChangedEvent = "onIndexChanged:physics"
 )
 
 func getMeasuredAt() time.Time {
@@ -39,46 +39,43 @@ func getMeasuredAt() time.Time {
 // fixture is a plugin over a host that shows an embedded vault of 25 notes.
 type fixture struct {
 	app       *service.App
-	search    *searchtest.Search
-	vault     *hosttest.Vault
-	queue     *hosttest.Queue
+	search    *testsupport.Search
+	queue     *testsupport.Tasks
 	processes *processtest.Host
 	web       *httptest.Server
 }
 
-func sampledChunks(n, sources int) []searchtest.SampledChunk {
-	out := make([]searchtest.SampledChunk, n)
-	for i := range out {
-		out[i] = searchtest.SampledChunk{Path: fmt.Sprintf("source-%d.md", 100+i%sources), Vector: []float32{64, 64, 64, 64}}
-	}
-	return out
-}
-
-func setNotes(vault *hosttest.Vault, n int) {
-	for i := 1; i <= maxNotes; i++ {
-		if i > n {
-			vault.Remove(fmt.Sprintf("note-%d.md", i))
-			continue
+func newFloorsHost(t *testing.T, search *testsupport.Search) relevance.Host {
+	t.Helper()
+	notes, folder := testsupport.NewNotes(25), testsupport.NewFolder()
+	checkVault := func(id domain.VaultID) {
+		if id != "" && id != "physics" {
+			t.Errorf("the vault %q was opened, want the shown one", id)
 		}
-		vault.WriteFile(fmt.Sprintf("note-%d.md", i), "---\ntitle: title\n---\n")
+	}
+	return relevance.Host{
+		Search: func(id domain.VaultID) relevance.Search {
+			checkVault(id)
+			return relevance.Search{Index: search, Policy: search}
+		},
+		GetVault: func(id domain.VaultID) host.NoteLookup {
+			checkVault(id)
+			return notes
+		},
+		Store: func(id domain.VaultID) relevance.Records {
+			checkVault(id)
+			return floorrecords.New(folder)
+		},
 	}
 }
 
 func newFixture(t *testing.T, hint float64) *fixture {
 	t.Helper()
-	search := searchtest.NewSearch("physics", "chemistry")
-	search.SetModel(searchtest.SearchModel{Name: "test-model", Recipe: modelRecipe, FloorHint: hint})
-	search.SetEmbedder(func(string) []float32 { return []float32{1, 0, 0, 0} })
-	search.SetSampledChunks(modelRecipe, sampledChunks(60, 3))
-	search.SetProgress(60, 60)
-
-	vault := hosttest.New("physics")
-	vault.LinkBeside(hosttest.New("chemistry"))
-	setNotes(vault, 25)
-	queue := hosttest.NewQueue()
+	search := testsupport.NewSearch(hint)
+	queue := &testsupport.Tasks{}
 	processes := processtest.NewHost(t)
 	app := service.NewAppOver(service.Hosts{
-		Floors: relevance.Host{Search: searchOf(search), GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) }, Store: foldersOf(vault)},
+		Floors: newFloorsHost(t, search),
 		Queue:  queue,
 	}, newFakeClock(getMeasuredAt()), processes.NewClient(t))
 
@@ -88,7 +85,7 @@ func newFixture(t *testing.T, hint float64) *fixture {
 	}
 	web := httptest.NewServer(handler)
 	t.Cleanup(web.Close)
-	return &fixture{app: app, search: search, vault: vault, queue: queue, processes: processes, web: web}
+	return &fixture{app: app, search: search, queue: queue, processes: processes, web: web}
 }
 
 func (f *fixture) call(t *testing.T, method string, req, res any) (int, server.APIError) {
@@ -167,7 +164,7 @@ func TestTheServiceCalibratesSetsAndReadsTheFloor(t *testing.T) {
 		t.Errorf("the host applies %v, want 0.7", stored)
 	}
 
-	f.search.SetSampledChunks(modelRecipe, []searchtest.SampledChunk{{Path: "note-1.md", Vector: []float32{127, 0, 0, 0}}})
+	f.search.Best = 1
 	var probe api.ProbeFloorResponse
 	if status, failure := f.call(t, api.MethodProbeFloor, api.ProbeFloorRequest{Query: "entropy"}, &probe); status != http.StatusOK {
 		t.Fatalf("probe: %d %v", status, failure)
@@ -184,7 +181,7 @@ func TestTheServiceAnswersCodesForWhatItCannotServe(t *testing.T) {
 	if failure.Code != server.CodeInvalidArgument {
 		t.Errorf("a floor above one gave %+v", failure)
 	}
-	f.search.FailEmbedding(errors.New("the plugin is not running"))
+	f.search.EmbedErr = host.ErrEmbeddingFailed
 	_, failure = f.call(t, api.MethodCalibrateFloor, api.CalibrateFloorRequest{}, &api.CalibrateFloorResponse{})
 	if failure.Code != server.CodeUnavailable {
 		t.Errorf("a model that fails gave %+v", failure)
@@ -193,7 +190,7 @@ func TestTheServiceAnswersCodesForWhatItCannotServe(t *testing.T) {
 	if failure.Code != server.CodeUnavailable {
 		t.Errorf("a probe on a model that fails gave %+v", failure)
 	}
-	f.search.Deny(host.PermissionIndexRead)
+	f.search.StateErr = host.ErrPermissionDenied
 	_, failure = f.call(t, api.MethodGetFloor, api.GetFloorRequest{}, &api.GetFloorResponse{})
 	if failure.Code != server.CodePermissionDenied {
 		t.Errorf("a permission the manifest lacks gave %+v", failure)
@@ -215,21 +212,19 @@ func TestACallWithoutTheTokenOfTheHostIsRefused(t *testing.T) {
 func TestAnIndexChangedEventMeasuresTheVaultOnceHoweverOftenItRepeats(t *testing.T) {
 	ctx := t.Context()
 	f := newFixture(t, 0.4)
-	event := hosttest.GetIndexChangedEvent("physics")
-
 	for range 3 {
-		if err := f.app.HandleEvent(ctx, event); err != nil {
+		if err := f.app.HandleEvent(ctx, indexChangedEvent); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if batches := f.search.EmbeddedBatches(); len(batches) != 1 {
+	if batches := f.search.EmbeddedBatches; len(batches) != 1 {
 		t.Errorf("the vault was measured %d times, want once", len(batches))
 	}
 	if stored, found := f.search.GetStoredFloor(modelRecipe); !found || stored < 0.51 || stored > 0.53 {
 		t.Errorf("the host applies %v (%v), want the measured floor", stored, found)
 	}
-	if f.search.FloorWrites() != 1 {
-		t.Errorf("the floor was written %d times, want once", f.search.FloorWrites())
+	if f.search.FloorWriteCount != 1 {
+		t.Errorf("the floor was written %d times, want once", f.search.FloorWriteCount)
 	}
 }
 
@@ -240,57 +235,74 @@ func TestAnEventOtherThanIndexChangedMeasuresNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, found := f.search.GetStoredFloor(modelRecipe); found || len(f.search.EmbeddedBatches()) != 0 {
+	if _, found := f.search.GetStoredFloor(modelRecipe); found || len(f.search.EmbeddedBatches) != 0 {
 		t.Error("an event other than index changed measured the vault")
 	}
 }
 
 func TestAnEventForAnotherVaultMeasuresThatVault(t *testing.T) {
-	ctx := t.Context()
-	f := newFixture(t, 0.4)
-	if err := f.app.HandleEvent(ctx, hosttest.GetIndexChangedEvent("chemistry")); err != nil {
+	search := testsupport.NewSearch(0.4)
+	opened := map[domain.VaultID]bool{}
+	app := service.NewAppOver(service.Hosts{
+		Floors: relevance.Host{
+			Search: func(id domain.VaultID) relevance.Search {
+				opened[id] = true
+				return relevance.Search{Index: search, Policy: search}
+			},
+			GetVault: func(id domain.VaultID) host.NoteLookup {
+				opened[id] = true
+				return testsupport.NewNotes(25)
+			},
+			Store: func(id domain.VaultID) relevance.Records {
+				opened[id] = true
+				return floorrecords.New(testsupport.NewFolder())
+			},
+		},
+		Queue: &testsupport.Tasks{},
+	}, newFakeClock(getMeasuredAt()), nil)
+	if _, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": token}, app.Mount); err != nil {
 		t.Fatal(err)
 	}
-	if _, found := f.search.GetStoredFloor(modelRecipe); found {
-		t.Error("the shown vault was given the floor measured on another")
+
+	if err := app.HandleEvent(t.Context(), "onIndexChanged:chemistry"); err != nil {
+		t.Fatal(err)
 	}
-	if batches := f.search.EmbeddedBatches(); len(batches) != 0 {
-		t.Errorf("an empty vault was measured: %d", len(batches))
+
+	if len(opened) != 1 || !opened["chemistry"] {
+		t.Errorf("opened %v, want only the vault of the event", opened)
 	}
-	err := f.app.HandleEvent(ctx, hosttest.GetIndexChangedEvent("biology"))
-	if !errors.Is(err, host.ErrUnknownVault) {
-		t.Errorf("an unknown vault gave %v", err)
+	if _, found := search.GetStoredFloor(modelRecipe); !found {
+		t.Error("the vault of the event was not measured")
 	}
 }
 
 func TestAFailedMeasurementIsListedAsATaskAndAFinishedOneRemovesIt(t *testing.T) {
 	ctx := t.Context()
 	f := newFixture(t, 0.4)
-	event := hosttest.GetIndexChangedEvent("physics")
 
-	f.search.FailEmbedding(errors.New("the plugin is not running"))
-	if err := f.app.HandleEvent(ctx, event); !errors.Is(err, host.ErrEmbeddingFailed) {
+	f.search.EmbedErr = host.ErrEmbeddingFailed
+	if err := f.app.HandleEvent(ctx, indexChangedEvent); !errors.Is(err, host.ErrEmbeddingFailed) {
 		t.Fatalf("got %v, want the failure of the model", err)
 	}
-	tasks := f.queue.ListTasks()
+	tasks := f.queue.Shown
 	if len(tasks) != 1 || tasks[0].FailureReason == "" || tasks[0].CompletedCount != 0 || tasks[0].TotalCount != 0 {
 		t.Fatalf("tasks %+v, want the failure listed with zero counts", tasks)
 	}
 
-	f.search.FailEmbedding(nil)
-	if err := f.app.HandleEvent(ctx, event); err != nil {
+	f.search.EmbedErr = nil
+	if err := f.app.HandleEvent(ctx, indexChangedEvent); err != nil {
 		t.Fatal(err)
 	}
-	if tasks := f.queue.ListTasks(); len(tasks) != 0 {
+	if tasks := f.queue.Shown; len(tasks) != 0 {
 		t.Errorf("tasks %v, want the failure taken out", tasks)
 	}
 
 	canceledCtx, cancel := context.WithCancel(ctx)
 	cancel()
-	if err := f.app.HandleEvent(canceledCtx, event); !errors.Is(err, context.Canceled) {
-		t.Errorf("canceled event gave %v, want context.Canceled", err)
+	if err := f.app.HandleEvent(canceledCtx, indexChangedEvent); !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "report the task") {
+		t.Errorf("canceled event gave %v, want context.Canceled and no report of a task", err)
 	}
-	if tasks := f.queue.ListTasks(); len(tasks) != 0 {
+	if tasks := f.queue.Shown; len(tasks) != 0 {
 		t.Errorf("canceled event listed tasks %v, want none", tasks)
 	}
 }
@@ -320,19 +332,19 @@ func TestMountAndEventReportingValidateDependenciesAndQueueErrors(t *testing.T) 
 		t.Errorf("Mount without host env gave %v, want ErrNoHost", err)
 	}
 
-	search := searchtest.NewSearch("physics")
-	vault := hosttest.New("physics")
-	queue := hosttest.NewQueue()
+	search := testsupport.NewSearch(0.4)
+	floors := newFloorsHost(t, search)
+	queue := &testsupport.Tasks{}
 	clk := newFakeClock(getMeasuredAt())
 
 	for _, tc := range []struct {
 		name  string
 		hosts service.Hosts
 	}{
-		{"missing search", service.Hosts{Floors: relevance.Host{GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) }, Store: foldersOf(vault)}, Queue: queue}},
-		{"missing vault", service.Hosts{Floors: relevance.Host{Search: searchOf(search), Store: foldersOf(vault)}, Queue: queue}},
-		{"missing store", service.Hosts{Floors: relevance.Host{Search: searchOf(search), GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) }}, Queue: queue}},
-		{"missing queue", service.Hosts{Floors: relevance.Host{Search: searchOf(search), GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) }, Store: foldersOf(vault)}}},
+		{"missing search", service.Hosts{Floors: relevance.Host{GetVault: floors.GetVault, Store: floors.Store}, Queue: queue}},
+		{"missing vault", service.Hosts{Floors: relevance.Host{Search: floors.Search, Store: floors.Store}, Queue: queue}},
+		{"missing store", service.Hosts{Floors: relevance.Host{Search: floors.Search, GetVault: floors.GetVault}, Queue: queue}},
+		{"missing queue", service.Hosts{Floors: floors}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			app := service.NewAppOver(tc.hosts, clk, nil)
@@ -344,54 +356,38 @@ func TestMountAndEventReportingValidateDependenciesAndQueueErrors(t *testing.T) 
 
 	errReport := errors.New("report task failed")
 	errFinish := errors.New("finish task failed")
-	search.SetModel(searchtest.SearchModel{Name: "test-model", Recipe: modelRecipe, FloorHint: 0.4})
-	search.SetEmbedder(func(string) []float32 { return []float32{1, 0, 0, 0} })
-	search.SetSampledChunks(modelRecipe, sampledChunks(60, 3))
-	search.SetProgress(60, 60)
-	setNotes(vault, 25)
 
 	appReportFail := service.NewAppOver(service.Hosts{
-		Floors: relevance.Host{Search: searchOf(search), GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) }, Store: foldersOf(vault)},
+		Floors: floors,
 		Queue:  failingQueue{Queue: queue, reportErr: errReport},
 	}, clk, nil)
 	if _, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": token}, appReportFail.Mount); err != nil {
 		t.Fatal(err)
 	}
-	search.FailEmbedding(errors.New("embed fail"))
-	err := appReportFail.HandleEvent(t.Context(), hosttest.GetIndexChangedEvent("physics"))
+	search.EmbedErr = host.ErrEmbeddingFailed
+	err := appReportFail.HandleEvent(t.Context(), indexChangedEvent)
 	if !errors.Is(err, host.ErrEmbeddingFailed) || !errors.Is(err, errReport) {
 		t.Errorf("HandleEvent with failing ReportTask gave %v, want both errors", err)
 	}
 
-	search.FailEmbedding(nil)
+	search.EmbedErr = nil
 	appFinishFail := service.NewAppOver(service.Hosts{
-		Floors: relevance.Host{Search: searchOf(search), GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) }, Store: foldersOf(vault)},
+		Floors: floors,
 		Queue:  failingQueue{Queue: queue, finishErr: errFinish},
 	}, clk, nil)
 	if _, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": token}, appFinishFail.Mount); err != nil {
 		t.Fatal(err)
 	}
-	if err := appFinishFail.HandleEvent(t.Context(), hosttest.GetIndexChangedEvent("physics")); !errors.Is(err, errFinish) {
+	if err := appFinishFail.HandleEvent(t.Context(), indexChangedEvent); !errors.Is(err, errFinish) {
 		t.Errorf("HandleEvent with failing FinishTask gave %v, want errFinish", err)
 	}
 }
 
 func TestAnEventBeforeTheAppIsMountedIsIgnored(t *testing.T) {
 	app := service.NewApp()
-	if err := app.HandleEvent(t.Context(), hosttest.GetIndexChangedEvent("physics")); err != nil {
+	if err := app.HandleEvent(t.Context(), indexChangedEvent); err != nil {
 		t.Errorf("got %v, want the event ignored", err)
 	}
-}
-
-func searchOf(search *searchtest.Search) func(domain.VaultID) relevance.Search {
-	return func(id domain.VaultID) relevance.Search {
-		on := search.With(id)
-		return relevance.Search{Index: on, Policy: on}
-	}
-}
-
-func foldersOf(vault *hosttest.Vault) func(domain.VaultID) relevance.Records {
-	return func(id domain.VaultID) relevance.Records { return floorrecords.New(vault.Store().With(id)) }
 }
 
 func newFakeClock(start time.Time) *clocktest.Fake {
@@ -403,7 +399,7 @@ func newFakeClock(start time.Time) *clocktest.Fake {
 func TestAnEventReleasesTheProcessOnceItIsHandled(t *testing.T) {
 	f := newFixture(t, 0.4)
 
-	if err := f.app.HandleEvent(t.Context(), hosttest.GetIndexChangedEvent("physics")); err != nil {
+	if err := f.app.HandleEvent(t.Context(), indexChangedEvent); err != nil {
 		t.Fatal(err)
 	}
 
@@ -414,9 +410,9 @@ func TestAnEventReleasesTheProcessOnceItIsHandled(t *testing.T) {
 
 func TestAnEventThatFailsReleasesTheProcessToo(t *testing.T) {
 	f := newFixture(t, 0.4)
-	f.search.FailEmbedding(errors.New("model stopped"))
+	f.search.EmbedErr = host.ErrEmbeddingFailed
 
-	if err := f.app.HandleEvent(t.Context(), hosttest.GetIndexChangedEvent("physics")); err == nil {
+	if err := f.app.HandleEvent(t.Context(), indexChangedEvent); err == nil {
 		t.Fatal("the measurement succeeded without embeddings")
 	}
 

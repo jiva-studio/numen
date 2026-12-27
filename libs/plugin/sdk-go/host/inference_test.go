@@ -115,3 +115,44 @@ func TestCanceledInferenceWaitingForAnotherEngineNeverRuns(t *testing.T) {
 		}
 	})
 }
+
+// countedTurn counts its releases and, unlike oneTurn, does not end with its context.
+type countedTurn struct {
+	releases int
+	err      error
+}
+
+func (c *countedTurn) Release() error {
+	c.releases++
+	return c.err
+}
+
+func (c *countedTurn) WatchWaiting() <-chan struct{} { return nil }
+
+func TestReleaseOfAnAcquiredTurnReleasesTheTurnOfTheQueueAndEndsItsContext(t *testing.T) {
+	errLost := errors.New("the host lost the turn")
+	backing := &countedTurn{err: errLost}
+	var queueContext context.Context
+	queue := host.InferenceQueue(func(ctx context.Context, _ host.Work) (host.Turn, error) {
+		queueContext = ctx
+		return backing, nil
+	})
+	turn, err := queue.Acquire(t.Context(), host.Work{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if backing.releases != 0 || queueContext.Err() != nil {
+		t.Fatalf("before the release: %d releases, context error %v", backing.releases, queueContext.Err())
+	}
+
+	if err := turn.Release(); !errors.Is(err, errLost) {
+		t.Errorf("the release returned %v, want %v", err, errLost)
+	}
+
+	if backing.releases != 1 {
+		t.Errorf("the turn of the queue was released %d times, want 1", backing.releases)
+	}
+	if !errors.Is(queueContext.Err(), context.Canceled) {
+		t.Errorf("the context of the queue has the error %v after the release, want %v", queueContext.Err(), context.Canceled)
+	}
+}

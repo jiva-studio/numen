@@ -13,13 +13,9 @@ import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { NOTES_PLUGIN } from '@/testing/home/fixtures/pluginFiles'
 import { editNote, readDrawnText } from '@/testing/noteEditor'
-import { COMPUTE_CONNECTION, SEARCH_PLUGIN } from '@/shared/testing/searchCore'
-import {
-  VAULTS_FOLDER,
-  answerOpenStream,
-  createVaultsCore,
-  stubVaultsFetch,
-} from '@/shared/testing/vaultsCore'
+import { answerOpenStream } from '@/shared/testing/openStream'
+import { COMPUTE_CONNECTION, SEARCH_PLUGIN } from '@/shared/testing/searchWire'
+import { FIRST, GARDEN } from '@/shared/testing/vaultsWire'
 import App from './App.vue'
 import type * as StartPhonePlugins from './plugins/startPhonePlugins'
 
@@ -767,13 +763,6 @@ describe('App and a dictation', () => {
     app.unmount()
   })
 
-  it('stops the microphone when a tap outside the message closes it', async () => {
-    const app = await startDictation()
-    await tap(app, '.home-foot__veil')
-    expect(plugin.closeAudio).toHaveBeenCalledExactlyOnceWith(CLOSED)
-    app.unmount()
-  })
-
   it('moves the waves with the microphone and draws neither the app nor the screen again', async () => {
     const updated: string[] = []
     const app = await startDictation(updated)
@@ -792,48 +781,39 @@ describe('App and a dictation', () => {
 
 describe('App and the vaults of the phone', () => {
   it('names the open vault on its avatar and shows the files of the vault opened from the sheet', async () => {
-    const core = createVaultsCore([
-      { id: 'vault-1', name: 'numen', path: '/data/vault' },
-      { id: 'vault-2', name: 'Garden', path: `${VAULTS_FOLDER}/Garden` },
-    ])
-    const notesOf: Record<string, readonly string[]> = {
-      'vault-1': ['Cooking.md'],
-      'vault-2': ['Seeds.md'],
-    }
-    const answerCore = stubVaultsFetch(core, (method) =>
-      method === 'ListFiles' ? { entries: (notesOf[core.getOpenId()] ?? []).map(note) } : {},
-    )
     let releaseList!: () => void
     const waiting = new Promise<void>((resolve) => {
       releaseList = resolve
     })
-    let listRequests = 0
-    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = new Request(input, init)
-      if (request.url.endsWith('/ListVaults')) {
-        listRequests += 1
+    const answers: Record<string, Answer> = {
+      GetVaultState: FIRST,
+      ListFiles: { entries: [note('Cooking.md')] },
+      ListVaults: async () => {
         await waiting
-      }
-      return answerCore(request)
-    })
+        return { vaults: [FIRST, GARDEN] }
+      },
+    }
+    const core = answerWith(answers)
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
     expect(getListedPaths(app)).toStrictEqual(['Cooking.md'])
-    const requestsAtStart = listRequests
+    const requestsAtStart = core.getBodies('ListVaults').length
 
     await getButton(app, 'numen, switch vault').trigger('click')
     await flushPromises()
     expect(document.querySelector('[role="dialog"] [aria-label="Loading vaults"]')).not.toBeNull()
-    expect(listRequests).toBe(requestsAtStart)
+    expect(core.getBodies('ListVaults')).toHaveLength(requestsAtStart)
     releaseList()
     await flushPromises()
     const garden = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
       (button) => button.textContent?.includes('Garden'),
     )
+    answers['GetVaultState'] = GARDEN
+    answers['ListFiles'] = { entries: [note('Seeds.md')] }
     garden?.click()
     await flushPromises()
 
-    expect(core.getOpenId()).toBe('vault-2')
+    expect(core.getBodies('OpenVault')).toStrictEqual([{ id: GARDEN.id }])
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     expect(getButton(app, 'Garden, switch vault').exists()).toBe(true)
     expect(getListedPaths(app)).toStrictEqual(['Seeds.md'])

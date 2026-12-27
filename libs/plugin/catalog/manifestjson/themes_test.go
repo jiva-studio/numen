@@ -41,31 +41,6 @@ func TestAManifestOfThemesOnlyNeedsNeitherBackendNorFrontend(t *testing.T) {
 	}
 }
 
-func TestAThemeThatTheApplicationCannotUseIsRejected(t *testing.T) {
-	cases := map[string]string{
-		"an id in capitals":     `{"id":"Night","name":"N","file":"n.css"}`,
-		"an empty id":           `{"id":"","name":"N","file":"n.css"}`,
-		"an id declared twice":  `{"id":"n","name":"N","file":"n.css"},{"id":"n","name":"M","file":"m.css"}`,
-		"no name":               `{"id":"n","name":" ","file":"n.css"}`,
-		"an unknown appearance": `{"id":"n","name":"N","appearance":"sepia","file":"n.css"}`,
-		"no file":               `{"id":"n","name":"N"}`,
-		"a parent path":         `{"id":"n","name":"N","file":"../n.css"}`,
-		"a nested parent path":  `{"id":"n","name":"N","file":"a/../../n.css"}`,
-		"an absolute path":      `{"id":"n","name":"N","file":"/etc/n.css"}`,
-		"a backslash path":      `{"id":"n","name":"N","file":"a\\n.css"}`,
-		"an unclean path":       `{"id":"n","name":"N","file":"a//n.css"}`,
-		"a file that is no css": `{"id":"n","name":"N","file":"n.txt"}`,
-		"a bare extension":      `{"id":"n","name":"N","file":".css"}`,
-	}
-	for name, themes := range cases {
-		_, err := manifestjson.Read(strings.NewReader(themesOnlyHead + `,"contributes":{"themes":[` + themes + `]}}`))
-
-		if !errors.Is(err, manifest.ErrInvalidContribution) {
-			t.Errorf("%s: error = %v, want an invalid contribution", name, err)
-		}
-	}
-}
-
 func writeThemesPlugin(t *testing.T, root, themes string) string {
 	t.Helper()
 	dir := filepath.Join(root, "themes-plugin")

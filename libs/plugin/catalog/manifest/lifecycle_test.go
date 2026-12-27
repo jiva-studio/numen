@@ -38,9 +38,6 @@ func TestABackendThatNamesThePersistentLifecycleIsPersistent(t *testing.T) {
 	if !m.Backend.IsPersistent() || m.Backend.Lifecycle != manifest.LifecyclePersistent {
 		t.Errorf("lifecycle = %q, persistent = %v", m.Backend.Lifecycle, m.Backend.IsPersistent())
 	}
-	if manifest.LifecyclePersistent != "persistent" || manifest.LifecycleOnDemand != "onDemand" {
-		t.Errorf("lifecycle names = %q, %q", manifest.LifecycleOnDemand, manifest.LifecyclePersistent)
-	}
 }
 
 func TestAnUnknownLifecycleIsRefused(t *testing.T) {
@@ -74,27 +71,14 @@ func TestALifecycleWithoutAnEntrypointIsRefused(t *testing.T) {
 	}
 }
 
-func TestTheIdentityPermissionIsDeclarable(t *testing.T) {
-	if manifest.PermissionIdentity != "identity" {
-		t.Fatalf("PermissionIdentity = %q", manifest.PermissionIdentity)
-	}
-	if !slices.Contains(manifest.ListPluginPermissions(), manifest.PermissionIdentity) {
-		t.Error("PluginPermissions does not list identity")
-	}
-	m, err := manifestjson.Read(strings.NewReader(`{"id":"org.example.atlas","name":"Atlas","version":"1.0.0","permissions":["identity"]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(m.Permissions, []string{"identity"}) {
-		t.Errorf("permissions = %v", m.Permissions)
-	}
-}
-
-func TestTheIdentityLinkPermissionIsDeclarableApartFromIdentity(t *testing.T) {
-	if manifest.PermissionIdentityLink != "identity:link" {
-		t.Fatalf("PermissionIdentityLink = %q", manifest.PermissionIdentityLink)
-	}
-	if !slices.Contains(manifest.ListPluginPermissions(), manifest.PermissionIdentityLink) {
-		t.Error("PluginPermissions does not list identity:link")
+func TestTheIdentityPermissionsAreDeclaredApart(t *testing.T) {
+	for _, permission := range []string{"identity", "identity:link"} {
+		m, err := manifestjson.Read(strings.NewReader(`{"id":"org.example.atlas","name":"Atlas","version":"1.0.0","permissions":["` + permission + `"]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(m.Permissions, []string{permission}) {
+			t.Errorf("permissions = %v, want %s alone", m.Permissions, permission)
+		}
 	}
 }

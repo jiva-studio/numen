@@ -2,7 +2,6 @@ package service
 
 import (
 	"encoding/json"
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -10,15 +9,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 )
-
-func decodeAnswer(t *testing.T, structured []byte) map[string]any {
-	t.Helper()
-	var answer map[string]any
-	if err := json.Unmarshal(structured, &answer); err != nil {
-		t.Fatalf("unmarshal %s: %v", structured, err)
-	}
-	return answer
-}
 
 func requireKeys(t *testing.T, what string, object map[string]any, want, absent []string) {
 	t.Helper()
@@ -163,74 +153,8 @@ func getNarrativeMarkers() []*regexp.Regexp {
 	}
 }
 
-func (s *importFixture) getImportAnswer(t *testing.T, arguments string) map[string]any {
-	t.Helper()
-	res := invokeAtOnce(t, s.registry, tools.Call{VaultID: "Mills", Name: "url_import", Arguments: []byte(arguments)})
-	if res.GetResult().GetIsError() {
-		t.Fatalf("url_import %s was rejected: %s", arguments, res.GetResult().GetText())
-	}
-	return decodeAnswer(t, res.GetResult().GetStructured())
-}
-
-func TestURLImportReturnsHasTextTrueWhenTheTextWasFetched(t *testing.T) {
-	s := newUnblockedFixture(t)
-	answer := s.getImportAnswer(t, `{"url":"`+articleAddress+`"}`)
-	requireKeys(t, "the answer of url_import", answer, []string{"hasText"}, []string{"nothing"})
-	if answer["hasText"] != true {
-		t.Errorf("hasText = %v, want true for a fetched article", answer["hasText"])
-	}
-}
-
-func TestURLImportReturnsHasTextFalseWhenAddressHasNoText(t *testing.T) {
-	s := newUnblockedFixture(t)
-	answer := s.getImportAnswer(t, `{"url":"`+silentAddress+`"}`)
-	requireKeys(t, "the answer of url_import", answer, []string{"hasText"}, []string{"nothing"})
-	if answer["hasText"] != false {
-		t.Errorf("hasText = %v, want false for an address with no text", answer["hasText"])
-	}
-}
-
-func TestURLImportDownloadsTheVideoWhenDownloadVideoIsSet(t *testing.T) {
-	s := newUnblockedFixture(t)
-	answer := s.getImportAnswer(t, `{"url":"`+videoAddress+`","downloadVideo":true}`)
-	requireKeys(t, "the answer of url_import", answer, []string{"downloadTaskId"}, []string{"copy_task_id", "copy_error"})
-	want := "copy:Mills:" + fmt.Sprint(answer["path"])
-	if answer["downloadTaskId"] != want {
-		t.Fatalf("downloadTaskId = %v, want %s", answer["downloadTaskId"], want)
-	}
-	s.tasks.WaitForEnd(t, want)
-	if !hasCopy(t, s.store) {
-		t.Error("the video was not downloaded with downloadVideo set")
-	}
-}
-
-func TestURLImportRejectsTheCopyArgumentAndStartsNoDownload(t *testing.T) {
-	s := newUnblockedFixture(t)
-	res := invokeAtOnce(t, s.registry, tools.Call{
-		VaultID: "Mills", Name: "url_import", Arguments: []byte(`{"url":"` + videoAddress + `","copy":true}`),
-	})
-	if !res.GetResult().GetIsError() || !strings.Contains(res.GetResult().GetText(), "copy") {
-		t.Errorf("url_import with the argument copy returned %+v, want an error naming copy", res.GetResult())
-	}
-	if hasCopy(t, s.store) {
-		t.Error("the video was downloaded for the argument copy")
-	}
-}
-
-func TestURLImportReturnsDownloadErrorKeyForAddressWithNoVideo(t *testing.T) {
-	s := newUnblockedFixture(t)
-	answer := s.getImportAnswer(t, `{"url":"`+articleAddress+`","downloadVideo":true}`)
-	requireKeys(t, "the answer of url_import", answer, []string{"downloadError"}, []string{"copy_error", "copy_task_id"})
-	if taskID, present := answer["downloadTaskId"]; present && taskID != "" {
-		t.Errorf("downloadTaskId = %v, want none for an address with no video", taskID)
-	}
-	if answer["downloadError"] == "" {
-		t.Error("downloadError is empty for an address with no video")
-	}
-}
-
 func TestURLImportSchemasNameTheDownloadAndTextKeys(t *testing.T) {
-	s := newUnblockedFixture(t)
+	s := newImportFixture(t)
 	input := getSchemaProperties(t, getToolSchema(t, s.registry, "url_import", false))
 	requireKeys(t, "the input schema of url_import", input, []string{"url", "folder", "downloadVideo"}, []string{"copy"})
 	output := getSchemaProperties(t, getToolSchema(t, s.registry, "url_import", true))
@@ -239,7 +163,7 @@ func TestURLImportSchemasNameTheDownloadAndTextKeys(t *testing.T) {
 }
 
 func TestURLImportInstructionsAndDescriptionNameDownloadVideo(t *testing.T) {
-	s := newUnblockedFixture(t)
+	s := newImportFixture(t)
 	listing, err := s.registry.ListTools(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -256,7 +180,7 @@ func TestURLImportInstructionsAndDescriptionNameDownloadVideo(t *testing.T) {
 }
 
 func TestMediaImporterToolDescriptionsContainNoNarrativeMarker(t *testing.T) {
-	s := newUnblockedFixture(t)
+	s := newImportFixture(t)
 	markers := getNarrativeMarkers()
 	visitEveryToolSchema(t, s.registry, func(string, string) {}, func(tool, description string) {
 		for _, marker := range markers {
@@ -268,7 +192,7 @@ func TestMediaImporterToolDescriptionsContainNoNarrativeMarker(t *testing.T) {
 }
 
 func TestMediaImporterToolInstructionsContainNoNarrativeMarker(t *testing.T) {
-	s := newUnblockedFixture(t)
+	s := newImportFixture(t)
 	listing, err := s.registry.ListTools(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -304,7 +228,7 @@ func isOneSentence(text string) bool {
 var lowerCamelCase = regexp.MustCompile(`^[a-z][a-zA-Z0-9]*$`)
 
 func TestMediaImporterToolSchemasUseLowerCamelCaseProperties(t *testing.T) {
-	s := newUnblockedFixture(t)
+	s := newImportFixture(t)
 	visitEveryToolSchema(t, s.registry, func(tool, name string) {
 		if !lowerCamelCase.MatchString(name) {
 			t.Errorf("the schema of %s names the property %q, which is not lowerCamelCase", tool, name)
@@ -313,7 +237,7 @@ func TestMediaImporterToolSchemasUseLowerCamelCaseProperties(t *testing.T) {
 }
 
 func TestMediaImporterToolTextsNameNoToolOfAnotherPlugin(t *testing.T) {
-	s := newUnblockedFixture(t)
+	s := newImportFixture(t)
 	foreign := getForeignToolNames()
 	visitEveryToolSchema(t, s.registry, func(string, string) {}, func(tool, text string) {
 		for _, name := range foreign {

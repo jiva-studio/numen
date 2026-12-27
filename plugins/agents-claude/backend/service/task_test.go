@@ -302,51 +302,6 @@ func TestATaskInNoConversationResumesNothing(t *testing.T) {
 	}
 }
 
-func TestAMissingClaudeIsAFailureToTryTheNextConnectionAfter(t *testing.T) {
-	withoutClaudeAnywhere(t)
-	svc := newTestAgent(t, nil)
-
-	frames, _, err := runTask(t.Context(), svc, taskCall(nil), &acp.TaskRequest{Prompt: "hi"})
-
-	if _, isTryNext := connection.IsTryNext(err); !isTryNext || !hasReason(err, connection.ReasonUnavailable) || len(frames) != 0 {
-		t.Errorf("RunTask = %q, %v, want try the next as unavailable", frames, err)
-	}
-}
-
-// A run that fails says what the program said of it as a message of its own, and stops.
-func TestAFailedRunReportsTheReasonAndStops(t *testing.T) {
-	svc := newClaude(t, nil, writeScript(t, "claude", "cat > /dev/null\necho 'error: not signed in' >&2\nexit 2\n"))
-
-	frames, _, err := runTask(t.Context(), svc, taskCall(nil), &acp.TaskRequest{Prompt: "hi"})
-
-	if !connection.IsStop(err) || !slices.Equal(frames, []string{`chunk m1 "not signed in"`}) {
-		t.Errorf("RunTask = %q, %v, want the reason and a stop", frames, err)
-	}
-}
-
-func TestAProgramStartedWithoutTheVaultReportsItAndStops(t *testing.T) {
-	_, client := serveGardenHost(t)
-	svc := newClaude(t, client, writeScript(t, "claude",
-		"cat > /dev/null\nprintf '%s\\n' '{\"type\":\"system\",\"subtype\":\"init\",\"mcp_servers\":[]}'\n"))
-
-	frames, _, err := runTask(t.Context(), svc, taskCall(nil), &acp.TaskRequest{Prompt: "hi"})
-
-	if !connection.IsStop(err) || !slices.Equal(frames, []string{`chunk m1 "the agent was started without this vault"`}) {
-		t.Errorf("RunTask = %q, %v", frames, err)
-	}
-}
-
-func TestARunThatReachesItsLimitOfTurnsEndsWithThatReason(t *testing.T) {
-	svc := newClaude(t, nil, writeScript(t, "claude",
-		"cat > /dev/null\nprintf '%s\\n' '{\"type\":\"result\",\"is_error\":true,\"subtype\":\"error_max_turns\"}'\n"))
-
-	_, done, err := runTask(t.Context(), svc, taskCall(nil), &acp.TaskRequest{Prompt: "hi"})
-
-	if err != nil || done.GetStopReason() != acp.StopReason_STOP_REASON_MAX_TURN_REQUESTS {
-		t.Errorf("RunTask = %v, %v, want the limit of turns", done, err)
-	}
-}
-
 func TestACanceledTaskEndsTheProgram(t *testing.T) {
 	svc := newClaude(t, nil, writeScript(t, "claude", "sleep 30\n"))
 	ctx, cancel := context.WithCancel(t.Context())

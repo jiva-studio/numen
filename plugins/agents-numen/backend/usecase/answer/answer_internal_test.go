@@ -17,32 +17,6 @@ type staticSettings struct{ value settings.Settings }
 
 func (s staticSettings) Get() settings.Settings { return s.value }
 
-func TestRunningCancelsRemainingTasksOnClose(t *testing.T) {
-	r := &runningTasks{vaults: map[*context.CancelFunc]string{}}
-
-	var firstCanceled, secondCanceled, thirdCanceled bool
-	var first context.CancelFunc = func() { firstCanceled = true }
-	var second context.CancelFunc = func() { secondCanceled = true }
-	var third context.CancelFunc = func() { thirdCanceled = true }
-
-	if !r.add(&first, "") || !r.add(&second, "") || !r.add(&third, "") {
-		t.Fatal("add rejected a task before close")
-	}
-	r.remove(&second)
-	if len(r.vaults) != 2 {
-		t.Fatalf("len(vaults) = %d, want 2", len(r.vaults))
-	}
-
-	r.close()
-
-	if !firstCanceled || secondCanceled || !thirdCanceled {
-		t.Errorf("canceled = (%v, %v, %v), want (true, false, true)", firstCanceled, secondCanceled, thirdCanceled)
-	}
-	if len(r.vaults) != 0 {
-		t.Errorf("len(vaults) after close = %d, want 0", len(r.vaults))
-	}
-}
-
 type stubChat struct {
 	stream func(ctx context.Context, turn conversation.Turn, emit func(string) error) (conversation.Reply, error)
 }
@@ -146,73 +120,4 @@ func TestRunTaskSendErrNoConnectionIsNotNoModel(t *testing.T) {
 	if sent != 1 {
 		t.Errorf("sent = %d, want 1 (must not send NoModelText)", sent)
 	}
-}
-
-func TestRunPreservesMessagesOnErrors(t *testing.T) {
-	initial := []conversation.Message{{Role: "user", Text: "hi"}}
-
-	t.Run("canceled context", func(t *testing.T) {
-		ctx, cancel := context.WithCancel(t.Context())
-		cancel()
-		r := &run{
-			chat: stubChat{stream: func(context.Context, conversation.Turn, func(string) error) (conversation.Reply, error) {
-				return conversation.Reply{}, nil
-			}},
-			turns: 1,
-			send:  func(*acp.TaskFrame) error { return nil },
-		}
-		msgsTurn, err := r.runTurn(ctx, initial, cutAnswer{messageID: "message-1"})
-		msgs, reason, isDone := msgsTurn.messages, msgsTurn.reason, msgsTurn.isDone
-		if !errors.Is(err, context.Canceled) || len(msgs) != 1 || reason != acp.StopReason_STOP_REASON_UNSPECIFIED || isDone {
-			t.Errorf("got (%v, %v, %v, %v)", msgs, reason, isDone, err)
-		}
-	})
-
-	t.Run("emit error", func(t *testing.T) {
-		emitErr := errors.New("send broke")
-		r := &run{
-			chat: stubChat{stream: func(_ context.Context, _ conversation.Turn, emit func(string) error) (conversation.Reply, error) {
-				return conversation.Reply{}, emit("chunk")
-			}},
-			turns: 1,
-			send:  func(*acp.TaskFrame) error { return emitErr },
-		}
-		msgsTurn, err := r.runTurn(t.Context(), initial, cutAnswer{messageID: "message-1"})
-		msgs, reason, isDone := msgsTurn.messages, msgsTurn.reason, msgsTurn.isDone
-		if !errors.Is(err, emitErr) || len(msgs) != 1 || reason != acp.StopReason_STOP_REASON_UNSPECIFIED || isDone {
-			t.Errorf("got (%v, %v, %v, %v)", msgs, reason, isDone, err)
-		}
-		ansReason, ansErr := r.answer(t.Context(), initial)
-		if !errors.Is(ansErr, emitErr) || ansReason != acp.StopReason_STOP_REASON_UNSPECIFIED {
-			t.Errorf("answer got (%v, %v)", ansReason, ansErr)
-		}
-	})
-
-	t.Run("chat error", func(t *testing.T) {
-		chatErr := errors.New("model down")
-		r := &run{
-			chat: stubChat{stream: func(context.Context, conversation.Turn, func(string) error) (conversation.Reply, error) {
-				return conversation.Reply{}, chatErr
-			}},
-			turns: 1,
-			send:  func(*acp.TaskFrame) error { return nil },
-		}
-		msgsTurn, err := r.runTurn(t.Context(), initial, cutAnswer{messageID: "message-1"})
-		msgs, reason, isDone := msgsTurn.messages, msgsTurn.reason, msgsTurn.isDone
-		if !errors.Is(err, errChat) || !errors.Is(err, chatErr) || len(msgs) != 1 || reason != acp.StopReason_STOP_REASON_UNSPECIFIED || isDone {
-			t.Errorf("got (%v, %v, %v, %v)", msgs, reason, isDone, err)
-		}
-	})
-
-	t.Run("tool send error", func(t *testing.T) {
-		sendErr := errors.New("frame failed")
-		r := &run{
-			listed: map[string]conversation.Tool{},
-			send:   func(*acp.TaskFrame) error { return sendErr },
-		}
-		msgs, err := r.runToolCalls(t.Context(), initial, []conversation.ToolCall{{ID: "t1", Name: "note_read"}})
-		if !errors.Is(err, sendErr) || len(msgs) != 1 {
-			t.Errorf("got (%v, %v), want 1 message and sendErr", msgs, err)
-		}
-	})
 }

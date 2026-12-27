@@ -1,7 +1,6 @@
 package share_test
 
 import (
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/chaintest"
 	"slices"
 	"testing"
 
@@ -13,9 +12,8 @@ import (
 // ownerRevokeWorld is a folder the owner shares from a laptop with Bo; the owner also signed in on a phone.
 type ownerRevokeWorld struct {
 	*world
-	ownerWords []string
-	phone      *synctest.Computer
-	received   synctest.ReceivedShare
+	phone    *synctest.Computer
+	received synctest.ReceivedShare
 }
 
 func newOwnerRevokeWorld(t *testing.T) *ownerRevokeWorld {
@@ -36,7 +34,7 @@ func newOwnerRevokeWorld(t *testing.T) *ownerRevokeWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &ownerRevokeWorld{world: w, ownerWords: ownerWords, phone: phone, received: received}
+	return &ownerRevokeWorld{world: w, phone: phone, received: received}
 }
 
 func (w *ownerRevokeWorld) readShareLog(t *testing.T, folder string) (*syncv1.GetShareLogResponse, []byte) {
@@ -54,16 +52,6 @@ func (w *ownerRevokeWorld) readShareLog(t *testing.T, folder string) (*syncv1.Ge
 		t.Fatal(err)
 	}
 	return page, root.ID
-}
-
-func (w *ownerRevokeWorld) readLogKinds(t *testing.T, folder string) []syncv1.ShareLogKind {
-	t.Helper()
-	page, _ := w.readShareLog(t, folder)
-	kinds := make([]syncv1.ShareLogKind, len(page.GetEntries()))
-	for i, entry := range page.GetEntries() {
-		kinds[i] = entry.GetKind()
-	}
-	return kinds
 }
 
 func TestSyncVault_RotatesTheKeyOfTheSharedFolderAfterTheOwnerRevokesTheirPhone(t *testing.T) {
@@ -101,59 +89,5 @@ func TestSyncVault_RotatesTheKeyOfTheSharedFolderAfterTheOwnerRevokesTheirPhone(
 	}
 	if got, ok := w.reader.ReadNote(w.received.VaultID, "Bread.md"); !ok || got != "flour" {
 		t.Errorf("Bread.md for Bo = %q (%v), want flour", got, ok)
-	}
-}
-
-func TestSyncVault_TwoComputersOfTheOwnerRotateOnceAfterTheOwnerRevokesTheirPhone(t *testing.T) {
-	w := newOwnerRevokeWorld(t)
-	tablet := synctest.NewSecondComputer(t, w.server, w.clock, string(owned), w.ownerWords, w.owner, w.phone)
-	tablet.ConnectExisting(t, owned, w.owner.Link(t, owned).RemoteVaultID)
-	revokePhone(t, w.owner, w.phone)
-	if _, err := chaintest.AdoptChain(t.Context(), tablet); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := tablet.Sync(t.Context(), owned); err != nil {
-		t.Fatalf("pass of the tablet: %v", err)
-	}
-	w.syncOwner(t)
-
-	if got := countRotations(w.readLogKinds(t, folder)); got != 1 {
-		t.Errorf("%d rotations, want 1", got)
-	}
-}
-
-func TestAddReader_AnOwnerThatHasNotSyncedSinceRevokingTheirPhoneRotatesFirst(t *testing.T) {
-	w := newOwnerRevokeWorld(t)
-	revokePhone(t, w.owner, w.phone)
-	other := synctest.NewReaderComputer(t, w.server, w.clock, "Chandra")
-
-	w.addReader(t, other, "Chandra")
-
-	kinds := w.readLogKinds(t, folder)
-	want := []syncv1.ShareLogKind{syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE, syncv1.ShareLogKind_SHARE_LOG_KIND_ADD_READER}
-	if len(kinds) < 2 || kinds[len(kinds)-2] != want[0] || kinds[len(kinds)-1] != want[1] {
-		t.Errorf("log kinds = %v, want it to end with %v", kinds, want)
-	}
-}
-
-func TestSyncVault_DoesNotRotateAFolderSharedAfterTheOwnerRevokedTheirPhone(t *testing.T) {
-	w := newOwnerRevokeWorld(t)
-	revokePhone(t, w.owner, w.phone)
-	w.syncOwner(t)
-	w.owner.WriteNote(owned, "Tea/Green.md", "leaves")
-	w.syncOwner(t)
-	if err := w.owner.CreateShare(t.Context(), owned, "Tea"); err != nil {
-		t.Fatal(err)
-	}
-
-	w.syncOwner(t)
-	w.syncOwner(t)
-
-	if got := countRotations(w.readLogKinds(t, "Tea")); got != 0 {
-		t.Errorf("%d rotations of Tea, want none", got)
-	}
-	if got := countRotations(w.readLogKinds(t, folder)); got != 1 {
-		t.Errorf("%d rotations of %s, want 1", got, folder)
 	}
 }

@@ -438,12 +438,9 @@ func (c *Computer) PreviewDeps() preview.Deps {
 	}
 }
 
-func (c *Computer) RestoreDeps() restore.VaultDeps { return c.RestoreDepsOver(c.SyncDeps().Recovery) }
-
-// RestoreDepsOver returns the dependencies of the recovery of a vault built over recovery.
-func (c *Computer) RestoreDepsOver(recovery groups.Recovery) restore.VaultDeps {
+func (c *Computer) RestoreDeps() restore.VaultDeps {
 	shares := readshares.NewReadShares(c.ShareSources().Read)
-	return recovery.NewVaultDeps(commit.NewCommitRevisions(c.CommitDeps()), commit.NewCommitRemovals(c.CommitDeps()), shares)
+	return c.SyncDeps().Recovery.NewVaultDeps(commit.NewCommitRevisions(c.CommitDeps()), commit.NewCommitRemovals(c.CommitDeps()), shares)
 }
 
 // NewCloud returns the cloud adapter of this computer over the address, with the stream client that has no

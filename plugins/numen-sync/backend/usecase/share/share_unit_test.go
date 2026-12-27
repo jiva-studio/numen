@@ -107,8 +107,8 @@ func TestWriter_SignAppendChangePhaseAndGetShare(t *testing.T) {
 		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) {
 			return false, fmt.Errorf("wrapped: %w", domainshare.ErrReaderNotAdded)
 		}
-		if err := writer.Append(t.Context(), entry, nil, 0); !errors.Is(err, domainshare.ErrReaderNotAdded) {
-			t.Fatalf("err = %v, want ErrReaderNotAdded", err)
+		if err := writer.Append(t.Context(), entry, nil, 0); !errors.Is(err, domainshare.ErrReaderNotAdded) || err.Error() != domainshare.ErrReaderNotAdded.Error() {
+			t.Fatalf("err = %v, want ErrReaderNotAdded without the words of the server", err)
 		}
 
 		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) { return false, sentinel }
@@ -290,6 +290,21 @@ func TestCreateShare_ExecuteAndCreateErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("a failed commit of the rewrap ends with the share in PhaseCreated", func(t *testing.T) {
+		t.Parallel()
+		env := newShareEnv(t)
+		revision := env.makeStoredRevision(t, bytes.Repeat([]byte{1}, 16), "Docs/readme.md", 1, 0, env.vaultKey0)
+		env.revs.pages = []note.RevisionPage{{Changes: []*note.StoredRevision{revision}, HasMore: false}}
+		env.revs.commitFn = func(_ int, _ []*note.Revision) (note.CommitResult, error) { return note.CommitResult{}, sentinel }
+
+		if err := NewCreateShare(env.deps.wire()).Execute(t.Context(), unitShareVault, "Docs"); !errors.Is(err, sentinel) {
+			t.Fatalf("CreateShare err = %v, want %v", err, sentinel)
+		}
+		if len(env.states.states) != 1 || env.states.states[0].Phase != domainshare.PhaseCreated {
+			t.Errorf("states = %+v, want PhaseCreated for the next pass to rewrap", env.states.states)
+		}
+	})
+
 	t.Run("refuses not connected, received, nesting conflict, and read error", func(t *testing.T) {
 		t.Parallel()
 		env := newShareEnv(t)
@@ -305,6 +320,12 @@ func TestCreateShare_ExecuteAndCreateErrors(t *testing.T) {
 		}
 
 		env.shares.listErr = nil
+		env.links.link.Kind = vaultlink.KindReceived
+		if err := NewCreateShare(env.deps.wire()).Execute(t.Context(), unitShareVault, "Docs"); !errors.Is(err, domainshare.ErrReceivedVault) {
+			t.Fatalf("received err = %v, want ErrReceivedVault", err)
+		}
+
+		env.links.link.Kind = vaultlink.KindOwn
 		shareID := []byte{4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4}
 		entry := env.makeCreateEntry(t, shareID, "Docs", [32]byte{1})
 		env.shares.summaries = []domainshare.Summary{{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 1}}

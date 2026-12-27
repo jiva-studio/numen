@@ -3,15 +3,17 @@ package vaultcount_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
-	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/vaultcount"
 )
 
@@ -76,41 +78,50 @@ func TestStartCountsEveryVaultAndThenCloses(t *testing.T) {
 }
 
 func TestStartBoundsConcurrencyToFour(t *testing.T) {
-	var vaults []domain.Vault
-	for _, id := range []domain.VaultID{"a", "b", "c", "d", "e"} {
-		vaults = append(vaults, domain.Vault{ID: id})
-	}
-	var inFlight atomic.Int32
-	var maxInFlight atomic.Int32
-	fourEntered := make(chan struct{})
-	release := make(chan struct{})
-	var closeOnce sync.Once
+	synctest.Test(t, func(t *testing.T) {
+		vaults := []domain.Vault{{ID: "a"}, {ID: "b"}, {ID: "c"}, {ID: "d"}, {ID: "e"}, {ID: "f"}}
+		var running atomic.Int32
+		release := make(chan struct{})
 
-	counted := vaultcount.Start(t.Context(), vaults, func(_ context.Context, v domain.Vault) string {
-		cur := inFlight.Add(1)
-		for {
-			prev := maxInFlight.Load()
-			if cur <= prev || maxInFlight.CompareAndSwap(prev, cur) {
-				break
-			}
+		counted := vaultcount.Start(t.Context(), vaults, func(context.Context, domain.Vault) int {
+			running.Add(1)
+			<-release
+			return 1
+		})
+		synctest.Wait()
+		if got := running.Load(); got != 4 {
+			t.Errorf("%d vaults are counted at once, want 4", got)
 		}
-		if cur == 4 {
-			closeOnce.Do(func() { close(fourEntered) })
+
+		close(release)
+		for range counted {
 		}
-		<-release
-		inFlight.Add(-1)
-		return string(v.ID)
+		if got := running.Load(); got != 6 {
+			t.Errorf("%d vaults were counted, want 6", got)
+		}
 	})
-	<-fourEntered
-	if got := inFlight.Load(); got != 4 {
-		t.Fatalf("inFlight when fourth worker entered = %d, want 4", got)
-	}
-	close(release)
-	for range counted {
-	}
-	if got := maxInFlight.Load(); got != 4 {
-		t.Fatalf("maxInFlight = %d, want 4", got)
-	}
+}
+
+func TestStartEndsAfterTheRunningCountsWhenTheContextEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		vaults := []domain.Vault{{ID: "a"}, {ID: "b"}, {ID: "c"}, {ID: "d"}, {ID: "e"}}
+		ctx, cancel := context.WithCancel(t.Context())
+		release := make(chan struct{})
+		counted := vaultcount.Start(ctx, vaults, func(context.Context, domain.Vault) int { <-release; return 1 })
+		ended := drain(counted)
+		synctest.Wait()
+
+		cancel()
+		synctest.Wait()
+		select {
+		case <-ended:
+			t.Error("the counting ended before the vaults that are being counted")
+		default:
+		}
+
+		close(release)
+		<-ended
+	})
 }
 
 func TestStartStopsWhenTheContextEnds(t *testing.T) {
@@ -165,5 +176,103 @@ func TestForwardCallsIdleWhileNothingArrives(t *testing.T) {
 	})
 	if err != nil || idles != 1 {
 		t.Errorf("idle ran %d times, ended with %v", idles, err)
+	}
+}
+
+func TestForwardStopsOnTheErrorOfIdle(t *testing.T) {
+	idle := make(chan time.Time, 1)
+	idle <- time.Time{}
+	errClosed := errors.New("the page is closed")
+
+	err := vaultcount.Forward(make(chan int), idle, func(int) error { return nil }, func() error { return errClosed })
+
+	if !errors.Is(err, errClosed) {
+		t.Errorf("the error is %v, want %v", err, errClosed)
+	}
+}
+
+// recordedTicker fires when a test sends to its channel, and records the intervals it was reset to.
+type recordedTicker struct {
+	channel chan time.Time
+	created time.Duration
+	resets  []time.Duration
+	stopped bool
+}
+
+func (r *recordedTicker) CreateTicker(d time.Duration) ports.Ticker {
+	r.created = d
+	return r
+}
+
+func (r *recordedTicker) GetChannel() <-chan time.Time { return r.channel }
+
+func (r *recordedTicker) Reset(d time.Duration) { r.resets = append(r.resets, d) }
+
+func (r *recordedTicker) Stop() { r.stopped = true }
+
+func TestWatchRestartsTheIdleIntervalAfterEachCount(t *testing.T) {
+	ticker := &recordedTicker{channel: make(chan time.Time)}
+	var events []string
+
+	err := vaultcount.Watch(t.Context(), []domain.Vault{{ID: "a"}, {ID: "b"}}, ticker,
+		func(_ context.Context, v domain.Vault) string { return string(v.ID) },
+		func(string) error {
+			events = append(events, fmt.Sprintf("count after %d resets", len(ticker.resets)))
+			return nil
+		},
+		func() error {
+			events = append(events, "idle")
+			return nil
+		})
+
+	if err != nil || !slices.Equal(events, []string{"idle", "count after 0 resets", "count after 1 resets"}) {
+		t.Errorf("the watch sent %q and ended with %v", events, err)
+	}
+	if ticker.created != vaultcount.Interval || !slices.Equal(ticker.resets, []time.Duration{vaultcount.Interval, vaultcount.Interval}) || !ticker.stopped {
+		t.Errorf("the ticker of %v was reset to %v and stopped %v", ticker.created, ticker.resets, ticker.stopped)
+	}
+}
+
+func TestWatchSendsAgainWhileAVaultIsBeingCounted(t *testing.T) {
+	ticker := &recordedTicker{channel: make(chan time.Time, 1)}
+	ticker.channel <- time.Time{}
+	release := make(chan struct{})
+	idles := 0
+
+	err := vaultcount.Watch(t.Context(), []domain.Vault{{ID: "a"}}, ticker,
+		func(context.Context, domain.Vault) int { <-release; return 1 },
+		func(int) error { return nil },
+		func() error {
+			idles++
+			if idles == 2 {
+				close(release)
+			}
+			return nil
+		})
+
+	if err != nil || idles != 2 {
+		t.Errorf("the watch was idle %d times and ended with %v, want 2 times", idles, err)
+	}
+}
+
+func TestWatchEndsWithTheErrorOfItsCallbacks(t *testing.T) {
+	errClosed := errors.New("the page is closed")
+	count := func(context.Context, domain.Vault) int { return 1 }
+	succeed := func() error { return nil }
+
+	for name, one := range map[string]struct {
+		handleCount func(int) error
+		handleIdle  func() error
+	}{
+		"idle":  {func(int) error { return nil }, func() error { return errClosed }},
+		"count": {func(int) error { return errClosed }, succeed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ticker := &recordedTicker{channel: make(chan time.Time)}
+			err := vaultcount.Watch(t.Context(), []domain.Vault{{ID: "a"}}, ticker, count, one.handleCount, one.handleIdle)
+			if !errors.Is(err, errClosed) || len(ticker.resets) != 0 {
+				t.Errorf("the watch ended with %v after the resets %v, want the error of the callback", err, ticker.resets)
+			}
+		})
 	}
 }

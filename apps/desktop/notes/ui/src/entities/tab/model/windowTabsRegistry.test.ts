@@ -1,93 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { onScopeDispose } from 'vue'
-import { getPanes, findPane } from '@numen/workbench'
-import type { Workspace } from '@numen/workbench'
-import type { AnyTabKind, WindowHandle } from '../lib/kinds'
+import { findPane, getPanes } from '@numen/workbench'
+import type { AnyTabKind } from '../lib/kinds'
+import { createKind, createTabsOfKinds, getTabsOnScreen } from '@/testing/tabKind'
 import { createTestTabs } from '@/testing/tabs'
-
-type Hooks = NonNullable<AnyTabKind['display']> &
-  NonNullable<AnyTabKind['events']> &
-  NonNullable<AnyTabKind['address']>
-
-type KindOptions = Partial<
-  Pick<AnyTabKind, 'kind' | 'pluginId' | 'open' | 'pane' | 'getTitle'> & Hooks
->
-
-const PART_OF_HOOK: Readonly<Record<keyof Hooks, 'display' | 'events' | 'address'>> = {
-  onShow: 'display',
-  getMark: 'display',
-  icon: 'display',
-  placement: 'display',
-  isTool: 'display',
-  onClose: 'events',
-  onDestroy: 'events',
-  flushPending: 'events',
-  receiveText: 'events',
-  onKeyPress: 'events',
-  isAsking: 'events',
-  getState: 'address',
-  getIdentity: 'address',
-  canShow: 'address',
-  navigate: 'address',
-  getTarget: 'address',
-  getAddress: 'address',
-  getOpenTab: 'address',
-  createFile: 'address',
-}
-
-const groupHooks = (hooks: Partial<Hooks>) => {
-  const parts: Record<string, Record<string, object>> = {}
-  for (const [name, hook] of Object.entries(hooks)) {
-    if (hook === undefined) continue
-    const group = PART_OF_HOOK[name as keyof Hooks]
-    parts[group] ??= {}
-    parts[group][name] = hook as object
-  }
-  return parts as Pick<AnyTabKind, 'display' | 'events' | 'address'>
-}
-
-const kind = ({ isKept = false, ...options }: KindOptions & { isKept?: boolean } = {}) => {
-  const openedTab: string[] = []
-  const closedPaths: string[] = []
-  const observed: string[] = []
-  const { kind: kindId, pluginId, open, pane, getTitle, ...hooks } = options
-  const one: AnyTabKind = {
-    kind: kindId ?? 'thing',
-    ...(pluginId === undefined ? {} : { pluginId }),
-    open:
-      open ??
-      ((targetPath: string) => {
-        openedTab.push(targetPath)
-        return { targetPath, title: targetPath || 'a thing' }
-      }),
-    pane: pane ?? {},
-    getTitle: getTitle ?? ((state: { title: string }) => state.title),
-    ...groupHooks({
-      onClose: (state: { targetPath: string }) => {
-        closedPaths.push(state.targetPath)
-        return !isKept
-      },
-      onShow: (state: { targetPath: string }) => {
-        observed.push(state.targetPath)
-      },
-      ...hooks,
-    }),
-  }
-  return { declared: () => one, one, opened: openedTab, closedPaths, inspected: observed }
-}
-
-const notifiedCalls = (declared: readonly ((handle: WindowHandle) => AnyTabKind)[]) => {
-  const window = createTestTabs()
-  window.kinds.registerKinds(declared.map((one) => one(window.handle)))
-  return window
-}
-
-const onScreen = (layout: Workspace) => getPanes(layout.root).flatMap((pane) => pane.tabs)
 
 describe('the registration of a kind', () => {
   it('is removed by its own disposer', async () => {
     const window = createTestTabs()
-    const dispose = window.kinds.registerKind(kind().one)
+    const dispose = window.kinds.registerKind(createKind().one)
 
     dispose()
 
@@ -97,8 +18,8 @@ describe('the registration of a kind', () => {
 
   it('is refused for a kind another registration holds, which keeps its kind', async () => {
     const window = createTestTabs()
-    const first = { ...kind().one, pluginId: 'md.numen.first' }
-    const second = { ...kind().one, pluginId: 'md.numen.second' }
+    const first = { ...createKind().one, pluginId: 'md.numen.first' }
+    const second = { ...createKind().one, pluginId: 'md.numen.second' }
     window.kinds.registerKind(first)
 
     expect(() => window.kinds.registerKind(second)).toThrowError(
@@ -112,7 +33,7 @@ describe('the registration of a kind', () => {
   it('is refused in a list of kinds that names a kind twice, and registers none of them', () => {
     const window = createTestTabs()
 
-    expect(() => window.kinds.registerKinds([kind().one, kind().one])).toThrowError(
+    expect(() => window.kinds.registerKinds([createKind().one, createKind().one])).toThrowError(
       /^The tab kind "thing" is registered already$/,
     )
 
@@ -121,10 +42,10 @@ describe('the registration of a kind', () => {
 
   it('is free again after the disposer of the registration runs', () => {
     const window = createTestTabs()
-    const disposeFirst = window.kinds.registerKind(kind().one)
+    const disposeFirst = window.kinds.registerKind(createKind().one)
     disposeFirst()
 
-    const second = kind().one
+    const second = createKind().one
     expect(() => window.kinds.registerKind(second)).not.toThrow()
     disposeFirst()
     expect(window.kinds.hasKind('thing')).toBe(true)
@@ -132,7 +53,7 @@ describe('the registration of a kind', () => {
 
   it('names the plugin of the kind of a tab', async () => {
     const window = createTestTabs()
-    window.kinds.registerKind({ ...kind().one, kind: 'reader:x', pluginId: 'md.numen.x' })
+    window.kinds.registerKind({ ...createKind().one, kind: 'reader:x', pluginId: 'md.numen.x' })
 
     const id = await window.tabs.createTab('reader:x', 'a.x')
 
@@ -144,7 +65,7 @@ describe('a tab of a kind that is not registered', () => {
   it('does not stop the kind being registered and opened later', async () => {
     const window = createTestTabs()
     const missing = await window.tabs.createTab('thing', 'a')
-    const thing = kind()
+    const thing = createKind()
     window.kinds.registerKind(thing.one)
 
     const openedTab = await window.tabs.createTab('thing', 'b')
@@ -157,7 +78,7 @@ describe('a tab of a kind that is not registered', () => {
 describe('the identity a kind is given as its tab opens', () => {
   it('is the one the window files the tab under', async () => {
     const provided: string[] = []
-    const thing = kind({
+    const thing = createKind({
       open: (targetPath: string, id: string) => {
         provided.push(id)
         return { targetPath, title: targetPath }
@@ -173,7 +94,7 @@ describe('the identity a kind is given as its tab opens', () => {
 
   it('reuses a tab id from another window when one is given', async () => {
     const provided: string[] = []
-    const thing = kind({
+    const thing = createKind({
       open: (targetPath: string, id: string) => {
         provided.push(id)
         return { targetPath, title: targetPath }
@@ -186,14 +107,14 @@ describe('the identity a kind is given as its tab opens', () => {
 
     expect(id).toBe('thing:4f1c')
     expect(provided).toEqual(['thing:4f1c'])
-    expect(onScreen(window.panes.layout.value)).toContain('thing:4f1c')
+    expect(getTabsOnScreen(window.panes.layout.value)).toContain('thing:4f1c')
   })
 })
 
 describe('the kinds the window holds', () => {
   it('are the ones registered, and a kind removed is no longer listed', () => {
     const window = createTestTabs()
-    const release = window.kinds.registerKind(kind().one)
+    const release = window.kinds.registerKind(createKind().one)
 
     expect(window.kinds.hasKind('thing')).toBe(true)
     expect(window.kinds.hasKind('other')).toBe(false)
@@ -202,8 +123,8 @@ describe('the kinds the window holds', () => {
   })
   it('finds the first registered that answers, and none where none does', () => {
     const window = createTestTabs()
-    window.kinds.registerKind(kind().one)
-    window.kinds.registerKind(kind({ kind: 'chat', receiveText: vi.fn() }).one)
+    window.kinds.registerKind(createKind().one)
+    window.kinds.registerKind(createKind({ kind: 'chat', receiveText: vi.fn() }).one)
 
     expect(window.kinds.findKind((one) => one.events?.receiveText !== undefined)?.kind).toBe('chat')
     expect(window.kinds.findKind((one) => one.display?.isTool === true)).toBeUndefined()
@@ -212,11 +133,11 @@ describe('the kinds the window holds', () => {
 
 describe('a window opened with nothing to restore', () => {
   const placedTab = (name: string, pane: 'main' | 'aside', order: number) =>
-    kind({ kind: name, placement: { pane, order } }).one
+    createKind({ kind: name, placement: { pane, order } }).one
 
   it('opens one tab of every placed kind, in the pane and the order each declares', async () => {
     const window = createTestTabs()
-    const bareOne = kind({ kind: 'bare' }).one
+    const bareOne = createKind({ kind: 'bare' }).one
     const withoutDisplay: AnyTabKind = {
       kind: bareOne.kind,
       open: bareOne.open,
@@ -225,7 +146,7 @@ describe('a window opened with nothing to restore', () => {
     }
     window.kinds.registerKinds([
       placedTab('files', 'aside', 1),
-      kind({ kind: 'unplaced' }).one,
+      createKind({ kind: 'unplaced' }).one,
       withoutDisplay,
       placedTab('agent', 'aside', 0),
       placedTab('plex', 'main', 0),
@@ -255,7 +176,7 @@ describe('a window opened with nothing to restore', () => {
         address: { getIdentity: () => 'main' },
       },
       placedTab('agent', 'aside', 0),
-      kind({ kind: 'settings' }).one,
+      createKind({ kind: 'settings' }).one,
     ])
     // Opening a placed singleton before openPlacedTabs does not duplicate it
     await window.tabs.openTabOfKind('plex')
@@ -283,7 +204,7 @@ describe('a window opened with nothing to restore', () => {
     })
 
     expect(getPanes(window.panes.layout.value.root).map((one) => one.id)).toStrictEqual(['main'])
-    expect(onScreen(window.panes.layout.value).map((id) => id.split(':')[0])).toStrictEqual([
+    expect(getTabsOnScreen(window.panes.layout.value).map((id) => id.split(':')[0])).toStrictEqual([
       'agent',
     ])
   })
@@ -295,8 +216,8 @@ describe('a placed kind whose tab fails to open', () => {
     const stoppedTabs: string[] = []
     const window = createTestTabs()
     window.kinds.registerKinds([
-      kind({ kind: 'agent', placement: { pane: 'aside', order: 0 } }).one,
-      kind({
+      createKind({ kind: 'agent', placement: { pane: 'aside', order: 0 } }).one,
+      createKind({
         kind: 'plex',
         placement: { pane: 'main', order: 0 },
         open: () => {
@@ -311,7 +232,7 @@ describe('a placed kind whose tab fails to open', () => {
 
     expect(notifiedCalls).toStrictEqual([['plex', failure]])
     expect(stoppedTabs).toStrictEqual(['plex'])
-    expect(onScreen(window.panes.layout.value).map((id) => id.split(':')[0])).toStrictEqual([
+    expect(getTabsOnScreen(window.panes.layout.value).map((id) => id.split(':')[0])).toStrictEqual([
       'agent',
     ])
     expect(window.tabs.tabs.value.map((tab) => tab.id.split(':')[0])).toStrictEqual(['agent'])
@@ -322,7 +243,7 @@ describe('a tab of a kind moved to a path', () => {
   /** A kind whose tabs have a path and move when requested. */
   const navigations: string[] = []
   const walker = (name = 'walker') =>
-    kind({
+    createKind({
       kind: name,
       open: (targetPath: string) => ({ targetPath, title: targetPath }),
       getOpenTab: (state: { targetPath: string }) => ({ path: state.targetPath }),
@@ -336,7 +257,7 @@ describe('a tab of a kind moved to a path', () => {
     navigations.length = 0
     const one = walker()
     const window = createTestTabs()
-    window.kinds.registerKinds([one.one, kind().one])
+    window.kinds.registerKinds([one.one, createKind().one])
     const zero = await window.tabs.openTabOfKind('walker', 'Zero.md')
     const first = await window.tabs.openTabOfKind('walker', 'One.md')
     const second = await window.tabs.openTabOfKind('walker', 'Two.md')
@@ -372,12 +293,12 @@ describe('the tabs standing on a path that went', () => {
   it('move to another, every one of a kind that navigates, and no other', async () => {
     const window = createTestTabs()
     const receivedQueries: string[] = []
-    const fixed = kind({
+    const fixed = createKind({
       kind: 'fixed',
       getOpenTab: (state: { targetPath: string }) => ({ path: state.targetPath }),
     })
     window.kinds.registerKinds([
-      kind({
+      createKind({
         kind: 'walker',
         getOpenTab: (state: { targetPath: string }) => ({ path: state.targetPath }),
         navigate: (state: { targetPath: string }, path: string, query: string) => {
@@ -403,8 +324,8 @@ describe('the tabs standing on a path that went', () => {
 describe('a file made as the kind that edits it', () => {
   it('is requested of that kind, under the folder and the name given', async () => {
     const createdItem: string[][] = []
-    const window = notifiedCalls([
-      kind({
+    const window = createTabsOfKinds([
+      createKind({
         createFile: async (folder, name) => {
           createdItem.push([folder, name])
           return { ok: true, value: { path: `${folder}/${name}.md` } }
@@ -420,9 +341,9 @@ describe('a file made as the kind that edits it', () => {
   })
 
   it('is requested of nothing where the kind makes no file or is not registered', () => {
-    const window = notifiedCalls([
-      kind().declared,
-      kind({ kind: 'addressed', getIdentity: (p) => p }).declared,
+    const window = createTabsOfKinds([
+      createKind().declared,
+      createKind({ kind: 'addressed', getIdentity: (p) => p }).declared,
     ])
 
     expect(window.kinds.createFileOfKind('thing', 'dir', 'Name')).toBeUndefined()

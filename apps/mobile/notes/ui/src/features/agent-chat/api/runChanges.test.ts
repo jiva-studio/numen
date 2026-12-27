@@ -14,25 +14,29 @@ interface Entry {
   readonly isReverted?: boolean
 }
 
-function createHistory(entries: readonly Entry[]) {
-  const pages: bigint[] = []
-  const changes = entries.map(({ kind = 'write', pathBefore = '', age = 0, ...entry }, at) => ({
-    ...entry,
-    kind,
-    pathBefore,
-    id: BigInt(entries.length - at),
-    timeUnixMs: BigInt(STARTED_AT - age),
+const NEWEST_ID = 1000
+
+function createHistory(...pages: ReadonlyArray<readonly Entry[]>) {
+  const asked: bigint[] = []
+  let id = NEWEST_ID
+  const answers = pages.map((entries) => ({
+    changes: entries.map(({ kind = 'write', pathBefore = '', age = 0, ...entry }) => ({
+      ...entry,
+      kind,
+      pathBefore,
+      id: BigInt(id--),
+      timeUnixMs: BigInt(STARTED_AT - age),
+    })),
   }))
   const transport = createCoreTransport({
     history: {
-      listChanges: ({ before, limit }) => {
-        pages.push(before)
-        const older = changes.filter(({ id }) => before === 0n || id < before)
-        return { changes: older.slice(0, limit) }
+      listChanges: ({ before }) => {
+        asked.push(before)
+        return answers[asked.length - 1] ?? {}
       },
     },
   })
-  return { pages, history: createAgentClients(transport).history }
+  return { asked, history: createAgentClients(transport).history }
 }
 
 const listEntries = (count: number, entry: Entry): Entry[] =>
@@ -44,20 +48,21 @@ const RUN = { vaultId: 'garden', run: 'run-tidy', startedAt: STARTED_AT }
 
 describe('the changes of a run', () => {
   it('reads no page past the entries older than the run', async () => {
-    const { history, pages } = createHistory([
+    const { history, asked } = createHistory([
       { changeSet: 'run-tidy', path: 'Seeds.md' },
-      ...listEntries(600, { changeSet: 'run-before', path: 'Beds.md', age: 1 }),
+      ...listEntries(199, { changeSet: 'run-before', path: 'Beds.md', age: 1 }),
     ])
     expect(await readRunReply(history, RUN, true)).toEqual(SEEDS)
-    expect(pages).toHaveLength(1)
+    expect(asked).toEqual([0n])
   })
 
   it('finds the entries under those another run wrote at the same time', async () => {
-    const { history } = createHistory([
-      ...listEntries(300, { changeSet: 'run-other', path: 'Beds.md' }),
-      { changeSet: 'run-tidy', path: 'Seeds.md' },
-    ])
+    const { history, asked } = createHistory(
+      listEntries(200, { changeSet: 'run-other', path: 'Beds.md' }),
+      [{ changeSet: 'run-tidy', path: 'Seeds.md' }],
+    )
     expect(await readRunReply(history, RUN, true)).toEqual(SEEDS)
+    expect(asked).toEqual([0n, 801n])
   })
 
   it('names a note moved to the path of a deleted one once, as changed', async () => {

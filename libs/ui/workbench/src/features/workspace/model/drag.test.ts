@@ -298,14 +298,6 @@ describe('dropping a tab', () => {
     expect(getTabs(workspace.value)).toStrictEqual([['plex', 'chat', 'notes']])
   })
 
-  it('resolves the source pane from the pointerdown position', () => {
-    const { workspace, dragTo, release } = start()
-    dragTo('chat', [650, 60], [790, 60])
-    release(790, 60)
-
-    expect(getTabs(workspace.value)).toStrictEqual([['plex'], ['notes', 'chat']])
-  })
-
   it('falls back to the focused pane when pointerdown is not over a pane', () => {
     const { workspace, state, drag, release } = start()
     const origTargetElement = state.targetElement

@@ -331,8 +331,9 @@ func TestScanLocalChangesScanFileEdgeCases(t *testing.T) {
 		sf := newScanFixture()
 		sf.sightings.snapshots["absent.md"] = note.FileSnapshot{Hash: "h1", SourceID: 1}
 		sf.files.statErr["absent.md"] = host.ErrFileAbsent
+		mode := transfer.ScanMode{IsSettlingListed: false, IsUnreadableRefused: true}
 
-		changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", ScanMode: mode})
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}
@@ -660,7 +661,7 @@ func TestScanLocalChangesFollowAndReview(t *testing.T) {
 			}
 		}
 
-		changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
+		changes, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Bases: map[string]string{"stale.md": "old"}})
 		if err != nil {
 			t.Fatalf("Execute() err = %v", err)
 		}

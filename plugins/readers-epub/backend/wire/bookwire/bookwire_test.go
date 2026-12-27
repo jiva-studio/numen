@@ -9,7 +9,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/api"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/epub"
@@ -19,12 +18,13 @@ import (
 
 func newMethods(t *testing.T) (*Methods, *books.Reader) {
 	t.Helper()
-	files := hosttest.New("vault")
-	files.WriteFile("guided.epub", string(testsupport.CreateGuidedEpub(t)))
-	files.WriteFile("pictured.epub", string(testsupport.CreateImageEpub(t)))
-	files.WriteFile("enc.epub", string(testsupport.CreateEncryptedEpub(t)))
-	files.WriteFile("bad.epub", "not an epub")
-	reader := books.NewReader(func(id domain.VaultID) host.FileReader { return files.With(id) })
+	files := testsupport.NewVault("vault")
+	files.SetFile("guided.epub", testsupport.CreateGuidedEpub(t))
+	files.SetFile("pictured.epub", testsupport.CreateImageEpub(t))
+	files.SetFile("enc.epub", testsupport.CreateEncryptedEpub(t))
+	files.SetFile("bad.epub", []byte("not an epub"))
+	files.SetError("Read ../outside.epub", host.ErrOutside)
+	reader := books.NewReader(func(domain.VaultID) host.FileReader { return files })
 	t.Cleanup(reader.Close)
 	return NewMethods(reader), reader
 }
@@ -91,8 +91,15 @@ func TestMethodsAnswerTheBookAndItsPlaces(t *testing.T) {
 	ctx := t.Context()
 
 	book, err := methods.GetBook(ctx, api.GetBookRequest{Path: "guided.epub"})
-	if err != nil || len(book.Documents) < 2 {
+	if err != nil || len(book.Documents) != 2 {
 		t.Fatalf("GetBook = %+v (%v), want two documents", book, err)
+	}
+	if book.Title != "Guided" || book.Documents[0].Path != "EPUB/c1.xhtml" {
+		t.Errorf("GetBook has the title %q and starts with %q, want Guided and EPUB/c1.xhtml", book.Title, book.Documents[0].Path)
+	}
+	document, err := methods.ReadBookMarkup(ctx, api.ReadBookMarkupRequest{Path: "guided.epub", Document: "EPUB/c2.xhtml"})
+	if err != nil || !strings.Contains(document.Markup, "Epilogue of the") {
+		t.Errorf("ReadBookMarkup = %+v (%v), want the text of the second document", document, err)
 	}
 	place, err := methods.GetCfi(ctx, api.GetCfiRequest{Path: "guided.epub", Offset: book.Documents[1].Offset + len("Epilogue of the ")})
 	if err != nil || place.Cfi != "epubcfi(/8/4!/4/2/1:17)" {

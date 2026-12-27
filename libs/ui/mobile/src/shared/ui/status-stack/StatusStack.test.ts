@@ -35,6 +35,13 @@ describe('a status stack', () => {
     expect(stack.get('[aria-expanded]').text()).toBe('Show less')
   })
 
+  it('opens the first card of a gathered stack and leaves the stack gathered', async () => {
+    const stack = mountStack(ITEMS)
+    await stack.get('.status-card__open').trigger('click')
+    expect(stack.emitted('open')).toEqual([['pump']])
+    expect(stack.emitted('update:spread')).toBeUndefined()
+  })
+
   it('opens a card by its id and dismisses one by its close control', async () => {
     const stack = mountStack(ITEMS, true)
     await stack.findAll('.status-card__open')[1]?.trigger('click')

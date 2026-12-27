@@ -8,7 +8,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 )
 
-// Vault keeps the text of files by path, records the paths of each scan and returns the errors it is given.
+// Vault keeps the text of files by path, records the paths of each scan and returns the errors it is given. Like every
+// call to the host, a call with a canceled context returns the error of the context.
 type Vault struct {
 	Files     map[string]string
 	Scans     [][]string
@@ -18,7 +19,10 @@ type Vault struct {
 }
 
 // Read returns the text of the file, ReadErr when it is set, and ErrNotExist for a path with no file.
-func (v *Vault) Read(_ context.Context, path string) ([]byte, domain.FileStat, error) {
+func (v *Vault) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, domain.FileStat{}, err
+	}
 	if v.ReadErr != nil {
 		return nil, domain.FileStat{}, v.ReadErr
 	}
@@ -30,7 +34,10 @@ func (v *Vault) Read(_ context.Context, path string) ([]byte, domain.FileStat, e
 }
 
 // StatFile returns ErrNotExist for a path with no file.
-func (v *Vault) StatFile(_ context.Context, path string) (domain.FileStat, error) {
+func (v *Vault) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
+	if err := ctx.Err(); err != nil {
+		return domain.FileStat{}, err
+	}
 	if _, isThere := v.Files[path]; !isThere {
 		return domain.FileStat{}, host.ErrNotExist
 	}
@@ -38,7 +45,10 @@ func (v *Vault) StatFile(_ context.Context, path string) (domain.FileStat, error
 }
 
 // Create stores the file, also over one that is there, or returns CreateErr when it is set.
-func (v *Vault) Create(_ context.Context, path string, content []byte) error {
+func (v *Vault) Create(ctx context.Context, path string, content []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if v.CreateErr != nil {
 		return v.CreateErr
 	}
@@ -47,7 +57,10 @@ func (v *Vault) Create(_ context.Context, path string, content []byte) error {
 }
 
 // Scan records the paths and returns ScanErr.
-func (v *Vault) Scan(_ context.Context, paths []string) error {
+func (v *Vault) Scan(ctx context.Context, paths []string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	v.Scans = append(v.Scans, paths)
 	return v.ScanErr
 }

@@ -1,6 +1,6 @@
 /**
- * What a node decides on its own: whether it can be selected, what it announces to a
- * screen reader, and what the handle does that the box must not.
+ * What a node draws and announces to a screen reader, and which gesture on it is reported. The
+ * rules of a press are tested in `press.test.ts`, the place of the handle in `node.test.ts`.
  *
  * jsdom has no `:focus-visible`, so keyboard focus is never visible on a node here, and
  * the handle it offers the keyboard is covered by `Plex.stories.ts`.
@@ -39,18 +39,6 @@ const hover = async (node: ReturnType<typeof mountNode>) => {
 describe('a node that is not fully there', () => {
   const halfway = { opacity: 0.4 }
 
-  it('cannot be chosen by clicking it', async () => {
-    const node = mountNode(halfway)
-    await node.trigger('click')
-    expect(node.emitted('activate')).toBeUndefined()
-  })
-
-  it('cannot be chosen from the keyboard either', async () => {
-    const node = mountNode(halfway)
-    await node.trigger('keydown', { key: 'Enter' })
-    expect(node.emitted('activate')).toBeUndefined()
-  })
-
   it('is not stopped at by tab, and is not announced', () => {
     const node = mountNode(halfway)
     expect(node.attributes('tabindex')).toBe('-1')
@@ -59,13 +47,6 @@ describe('a node that is not fully there', () => {
 })
 
 describe('the node in focus', () => {
-  it('cannot be chosen, because it is where the reader already is', async () => {
-    const node = mountNode({ relation: 'focus' })
-    await node.trigger('click')
-    await node.trigger('keydown', { key: 'Enter' })
-    expect(node.emitted('activate')).toBeUndefined()
-  })
-
   it('is stopped at by tab, and is announced', () => {
     // A menu is requested from wherever keyboard focus is, and the note being read is
     // the most likely one to request it.
@@ -73,27 +54,6 @@ describe('the node in focus', () => {
     expect(node.attributes('tabindex')).toBe('0')
     expect(node.attributes('aria-hidden')).toBeUndefined()
     expect(node.attributes('role')).toBe('img')
-  })
-})
-
-describe('the title of the node in focus', () => {
-  const mountTitle = (props: Record<string, unknown>, overrides: Partial<PlacedNode> = {}) => {
-    const node = mount(PlexNodeView, {
-      props: { node: createNode({ width: 200, height: 40, ...overrides }), ...props },
-    })
-    return { title: node.get('foreignObject') }
-  }
-
-  it('keeps the box its text is laid out in the same size through the move to focus, so a title that fits is never cut', () => {
-    // The node grows from a note at rest to the focus; its width grows with its height.
-    const laidOut = [0, 0.25, 0.5, 0.75, 1].map((t) => {
-      const { title } = mountTitle(
-        { restHeight: 40 },
-        { relation: 'focus', width: 160 * (1 + 0.5 * t), height: 40 * (1 + 0.5 * t) },
-      )
-      return Number(title.attributes('width'))
-    })
-    for (const width of laidOut) expect(width).toBeCloseTo(160)
   })
 })
 
@@ -111,13 +71,6 @@ describe('a node that can be chosen', () => {
     expect(node.emitted('activate')).toHaveLength(2)
   })
 
-  it('is left alone by any other key', async () => {
-    const node = mountNode()
-    await node.trigger('keydown', { key: 'a' })
-    await node.trigger('keydown', { key: 'ArrowDown' })
-    expect(node.emitted('activate')).toBeUndefined()
-  })
-
   it('is a tab stop, and is announced as something to press', () => {
     const node = mountNode()
     expect(node.attributes('tabindex')).toBe('0')
@@ -132,47 +85,6 @@ describe('a node requested for on its own', () => {
     await node.trigger('dblclick')
     expect(node.emitted('show')).toStrictEqual([['current']])
   })
-
-  it('is requested for alongside where the reader is when the modifier is retained', async () => {
-    const node = mountNode()
-    await node.trigger('dblclick', { altKey: true })
-    expect(node.emitted('show')).toStrictEqual([['split']])
-  })
-
-  it('is requested for by a press with Shift, and by Shift and the modifier', async () => {
-    const node = mountNode()
-    await node.trigger('keydown', { key: 'Enter', shiftKey: true })
-    await node.trigger('keydown', { key: ' ', shiftKey: true, altKey: true })
-    expect(node.emitted('show')).toStrictEqual([['current'], ['split']])
-  })
-
-  it('is not requested for by a press on its own, which travels there instead', async () => {
-    const node = mountNode()
-    await node.trigger('keydown', { key: 'Enter' })
-    await node.trigger('keydown', { key: ' ' })
-    expect(node.emitted('show')).toBeUndefined()
-    expect(node.emitted('activate')).toHaveLength(2)
-  })
-
-  it('is requested for on the focus too, which is the node being read', async () => {
-    const node = mountNode({ relation: 'focus' })
-    await node.trigger('dblclick')
-    expect(node.emitted('show')).toStrictEqual([['current']])
-    expect(node.emitted('activate')).toBeUndefined()
-  })
-
-  it('is not requested for by a node on its way in or out', async () => {
-    const node = mountNode({ opacity: 0.4 })
-    await node.trigger('dblclick')
-    await node.trigger('keydown', { key: 'Enter', shiftKey: true })
-    expect(node.emitted('show')).toBeUndefined()
-  })
-
-  it('is not requested for by a node that is not there yet', async () => {
-    const ghost = mount(PlexNodeView, { props: { node: createNode(), gestureRole: 'ghost' } })
-    await ghost.trigger('dblclick')
-    expect(ghost.emitted('show')).toBeUndefined()
-  })
 })
 
 describe('the handle', () => {
@@ -184,14 +96,6 @@ describe('the handle', () => {
     expect(node.find('.plex__handle').exists()).toBe(true)
 
     await node.trigger('pointerleave')
-    expect(node.find('.plex__handle').exists()).toBe(false)
-  })
-
-  it('is not offered to a focus the keyboard is not visibly on', async () => {
-    // Which is every focus jsdom has: whether the keyboard is visibly on a
-    // node is a browser's own reckoning.
-    const node = mountNode()
-    await node.trigger('focusin')
     expect(node.find('.plex__handle').exists()).toBe(false)
   })
 
@@ -242,42 +146,14 @@ describe('the handle', () => {
 })
 
 describe('the handle against the box it is drawn at', () => {
-  const getRightEdge = (node: ReturnType<typeof mount>, selector: string) => {
-    const box = node.get(selector)
-    return Number(box.attributes('x')) + Number(box.attributes('width'))
-  }
-  const getCentre = (node: ReturnType<typeof mount>) =>
-    Number(
-      /translate\((\S+) /.exec(node.get('.plex__handle-at').attributes('transform') ?? '')?.[1],
-    )
-
-  it.each([100, 144, 230])('sits on the right edge of a pill %i wide', async (width) => {
-    const node = await hover(mount(PlexNodeView, { props: { node: createNode({ width }) } }))
-
-    expect(getCentre(node)).toBe(getRightEdge(node, '.plex__box'))
-  })
-
-  it.each([100, 144, 230])('sits at the vertical middle of a pill %i wide', async (width) => {
-    const node = await hover(mount(PlexNodeView, { props: { node: createNode({ width }) } }))
+  it('is on the trailing edge of the pill, at its vertical middle', async () => {
+    const node = await hover(mountNode())
     const box = node.get('.plex__box')
-    const middle = Number(box.attributes('y')) + Number(box.attributes('height')) / 2
-    const [, y] =
-      /translate\(\S+ (\S+)\)/.exec(node.get('.plex__handle-at').attributes('transform') ?? '') ??
-      []
 
-    expect(Number(y)).toBe(middle)
+    expect([box.attributes('x'), box.attributes('width')]).toStrictEqual(['-72', '144'])
+    expect([box.attributes('y'), box.attributes('height')]).toStrictEqual(['-18', '36'])
+    expect(node.get('.plex__handle-at').attributes('transform')).toBe('translate(72 0)')
   })
-
-  it.each([100, 144, 230])(
-    'starts at the right edge of a box %i wide with no pill',
-    async (width) => {
-      const node = await hover(
-        mount(PlexNodeView, { props: { node: createNode({ width }), hasPills: false } }),
-      )
-
-      expect(getCentre(node) - HANDLE_RADIUS).toBe(getRightEdge(node, '.plex__area'))
-    },
-  )
 })
 
 describe('the icon', () => {
@@ -302,16 +178,9 @@ describe('a node that is not there yet', () => {
       props: { node: createNode({ title: 'parent', relation: 'parent' }), gestureRole: 'ghost' },
     })
 
-  it('cannot be chosen, and is not a tab stop', async () => {
+  it('is not a tab stop and is not announced: it has no name and no role', () => {
     const ghost = mountGhost()
-    await ghost.trigger('click')
-    await ghost.trigger('keydown', { key: 'Enter' })
-    expect(ghost.emitted('activate')).toBeUndefined()
     expect(ghost.attributes('tabindex')).toBe('-1')
-  })
-
-  it('is not announced to anyone: it has no name, and is not something to press', () => {
-    const ghost = mountGhost()
     expect(ghost.attributes('aria-hidden')).toBe('true')
     expect(ghost.attributes('aria-label')).toBeUndefined()
     expect(ghost.attributes('role')).toBeUndefined()
@@ -332,12 +201,6 @@ describe('a node that is not there yet', () => {
     ghost.element.dispatchEvent(event)
     expect(ghost.emitted('open-menu')).toBeUndefined()
     expect(event.defaultPrevented).toBe(false)
-  })
-})
-
-describe('what a node is drawn as', () => {
-  it('has a name for a screen reader even with no title at all', () => {
-    expect(mountNode({ title: '' }).attributes('aria-label')).toBe('Untitled, child')
   })
 })
 
@@ -392,19 +255,6 @@ describe('a box with more of its title to show', () => {
     await mounted.node.trigger('pointerenter')
     await vi.advanceTimersByTimeAsync(WAIT - 1)
     expect(getBox(mounted.node)).toStrictEqual({ width: 144, x: -72 })
-  })
-
-  it('opens across several frames and not in one', async () => {
-    const mounted = mountExpandedNode()
-    await mounted.node.trigger('pointerenter')
-    await vi.advanceTimersByTimeAsync(WAIT)
-
-    mounted.world.tick(0)
-    mounted.world.tick(EXPANSION_DURATION / 2)
-    await mounted.node.vm.$nextTick()
-    const halfway = getBox(mounted.node).width
-    expect(halfway).toBeGreaterThan(144)
-    expect(halfway).toBeLessThan(400)
   })
 
   it('widens at its current position once the hand has rested there', async () => {
@@ -540,17 +390,11 @@ describe('a node with Pill background off', () => {
   const mountBare = (overrides: Partial<PlacedNode> = {}, props: Record<string, unknown> = {}) =>
     mount(PlexNodeView, { props: { node: createNode(overrides), hasPills: false, ...props } })
 
-  it('draws no pill, the focus included', () => {
-    for (const relation of RELATIONS) {
-      expect(mountBare({ relation }).find('.plex__box').exists(), relation).toBe(false)
-    }
-  })
-
-  it('draws its title alone, with no dot before it', () => {
+  it('draws its title and no pill, the focus included', () => {
     for (const relation of RELATIONS) {
       const node = mountBare({ relation, title: 'Hydrology' })
-      expect(node.find('.plex__dot').exists(), relation).toBe(false)
-      expect(node.get('.plex__title-text').text()).toBe('Hydrology')
+      expect(node.find('.plex__box').exists(), relation).toBe(false)
+      expect(node.get('.plex__title-text').text(), relation).toBe('Hydrology')
     }
   })
 
@@ -594,11 +438,10 @@ describe('a node with Pill background off', () => {
 })
 
 describe('a node with Pill background on', () => {
-  it('draws its pill and no dot, as it does when nothing is set', () => {
+  it('draws its pill, as it does when nothing is set', () => {
     for (const props of [{ hasPills: true }, {}]) {
       const node = mount(PlexNodeView, { props: { node: createNode(), ...props } })
       expect(node.find('.plex__box').exists()).toBe(true)
-      expect(node.find('.plex__dot').exists()).toBe(false)
     }
   })
 })

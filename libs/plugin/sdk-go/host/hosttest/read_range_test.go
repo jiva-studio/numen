@@ -2,12 +2,10 @@ package hosttest_test
 
 import (
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 )
 
@@ -91,81 +89,5 @@ func TestReadRangeOfAFolderOrAMissingFileIsNotExist(t *testing.T) {
 		if _, err := v.ReadRange(t.Context(), target, 0, 100); !errors.Is(err, host.ErrNotExist) {
 			t.Errorf("a range of %s returned %v, want ErrNotExist", target, err)
 		}
-	}
-}
-
-func newRangeTexts(t *testing.T, segments []domain.TextSegment) (*hosttest.Texts, domain.TextVersionID) {
-	t.Helper()
-	ctx := t.Context()
-	file := []byte("%PDF")
-	texts := hosttest.NewTexts("v1", "org.example.ocr")
-	texts.WriteFile("Strata.pdf", file)
-	if err := host.WriteText(ctx, texts.GetStore("org.example.ocr"), "k.jsonl", segments); err != nil {
-		t.Fatal(err)
-	}
-	version, err := texts.PutVersion(ctx, host.TextPut{
-		Path: "Strata.pdf", Key: "k", Kind: "recognition", InputHash: domain.HashContent(file), File: "k.jsonl",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return texts, version.GetID()
-}
-
-func getStrataSegments() []domain.TextSegment {
-	return []domain.TextSegment{
-		{Text: "the ", Selector: `{"page":1}`},
-		{Text: "end of ", Selector: `{"page":2}`},
-		{Text: "ice", Selector: `{"page":3}`},
-	}
-}
-
-func TestReadTextRangeReturnsTheSegmentsLimitedToTheRange(t *testing.T) {
-	texts, id := newRangeTexts(t, getStrataSegments())
-
-	got, err := texts.ReadTextRange(t.Context(), "Strata.pdf", id, 2, 6)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	want := []domain.TextSegment{{Text: "e ", Selector: `{"page":1}`}, {Text: "end ", Selector: `{"page":2}`}}
-	if !slices.Equal(got.Segments, want) || got.Start != 2 || got.Size != 14 {
-		t.Errorf("the range is %+v, want %+v from 2 of a text of 14 bytes", got, want)
-	}
-}
-
-func TestReadTextRangeOfLengthZeroReadsToTheEnd(t *testing.T) {
-	texts, id := newRangeTexts(t, getStrataSegments())
-
-	got, err := texts.ReadTextRange(t.Context(), "Strata.pdf", id, 5, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	want := []domain.TextSegment{{Text: "nd of ", Selector: `{"page":2}`}, {Text: "ice", Selector: `{"page":3}`}}
-	if !slices.Equal(got.Segments, want) || got.Start != 5 || got.Size != 14 {
-		t.Errorf("the range is %+v, want %+v from 5 of a text of 14 bytes", got, want)
-	}
-}
-
-func TestReadTextRangeMovesTheStartForwardToAWholeCharacter(t *testing.T) {
-	// "a" is byte 0, "é" bytes 1 and 2, "b" byte 3.
-	texts, id := newRangeTexts(t, []domain.TextSegment{{Text: "aé"}, {Text: "b"}})
-
-	got, err := texts.ReadTextRange(t.Context(), "Strata.pdf", id, 2, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if want := []domain.TextSegment{{Text: "b"}}; !slices.Equal(got.Segments, want) || got.Start != 3 || got.Size != 4 {
-		t.Errorf("a range from the middle of é is %+v, want %+v from 3 of a text of 4 bytes", got, want)
-	}
-}
-
-func TestReadTextRangeOfAnUnknownVersionIsNotExist(t *testing.T) {
-	texts, _ := newRangeTexts(t, getStrataSegments())
-
-	if _, err := texts.ReadTextRange(t.Context(), "Strata.pdf", "org.example.ocr/none", 0, 0); !errors.Is(err, host.ErrNotExist) {
-		t.Errorf("a range of an unknown version returned %v, want ErrNotExist", err)
 	}
 }

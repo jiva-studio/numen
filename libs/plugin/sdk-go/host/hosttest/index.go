@@ -11,7 +11,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	notesdomain "github.com/jiva-studio/numen/libs/shared/note/domain"
 	notesmarkdown "github.com/jiva-studio/numen/libs/shared/note/markdown"
-	"github.com/jiva-studio/numen/libs/shared/protocol"
 )
 
 func getKind(filePath string) domain.SourceKind {
@@ -120,30 +119,6 @@ func (v *Vault) resolve(notes map[string]domain.Note, from string, r *domain.Res
 
 func (v *Vault) vaultsHolding() []*Vault { return v.world.members }
 
-func (v *Vault) SetIndexState(state host.IndexState) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	v.state = state
-}
-
-// Scans returns the lists of paths the plugin requested the index to scan, in order.
-func (v *Vault) Scans() [][]string {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	return append([][]string(nil), v.scanned...)
-}
-
-func (v *Vault) Scan(ctx context.Context, paths []string) error {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if err := v.checkContext(ctx); err != nil {
-		return err
-	}
-	v.scanned = append(v.scanned, append([]string(nil), paths...))
-	v.rescan(paths...)
-	return nil
-}
-
 func (v *Vault) GetNotes(ctx context.Context, paths []string) (map[string]domain.NoteRef, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
@@ -160,65 +135,11 @@ func (v *Vault) GetNotes(ctx context.Context, paths []string) (map[string]domain
 	return out, nil
 }
 
-func (v *Vault) GetTypes(ctx context.Context, paths []string) (map[string]domain.NoteType, error) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if err := v.checkContext(ctx); err != nil {
-		return nil, err
-	}
-	notes := v.parsed()
-	out := map[string]domain.NoteType{}
-	for _, p := range paths {
-		if n, ok := notes[p]; ok {
-			out[p] = n.Type
-		}
-	}
-	return out, nil
-}
-
-func (v *Vault) ListNamedPaths(ctx context.Context, name string) ([]string, error) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if err := v.checkContext(ctx); err != nil {
-		return nil, err
-	}
-	folded := notesdomain.NormalizeName(name)
-	var out []string
-	for _, p := range listSortedPaths(v.parsed()) {
-		if notesdomain.NormalizeName(domain.GetBasename(p)) == folded {
-			out = append(out, p)
-		}
-	}
-	return out, nil
-}
-
-func (v *Vault) ListPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if err := v.checkContext(ctx); err != nil {
-		return nil, err
-	}
-	notes := v.parsed()
-	var out []string
-	for _, p := range listSortedPaths(notes) {
-		if notes[p].Type == noteType {
-			out = append(out, p)
-		}
-	}
-	return out, nil
-}
-
 func (v *Vault) EnsureIndexed(ctx context.Context) (host.IndexState, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
 	if err := v.checkContext(ctx); err != nil {
 		return host.IndexState{}, err
 	}
-	return v.state, nil
-}
-
-// GetIndexChangedEvent returns the event the host emits when an indexing pass changed the index of the vault
-// of the given identity, for a test that delivers it to a plugin.
-func GetIndexChangedEvent(vaultID string) string {
-	return protocol.GetIndexChangedEvent(vaultID)
+	return host.IndexState{Status: host.Indexed}, nil
 }

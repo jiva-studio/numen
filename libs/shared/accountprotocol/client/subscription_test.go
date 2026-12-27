@@ -152,7 +152,7 @@ func TestGetSubscription_RefusesAnUnspecifiedPhase(t *testing.T) {
 	}
 }
 
-func TestCreateCheckout_ReturnsTheUrlOfTheServer(t *testing.T) {
+func TestCreateCheckout_SendsThePlanAndReturnsTheUrlOfTheServer(t *testing.T) {
 	t.Parallel()
 	stub, address := serveSubscriptionStub(t, accountprotocol.Version)
 	stub.checkout = "https://pay.example/checkout/abc"
@@ -162,42 +162,22 @@ func TestCreateCheckout_ReturnsTheUrlOfTheServer(t *testing.T) {
 	if err != nil || got != "https://pay.example/checkout/abc" {
 		t.Errorf("url = %q, error = %v, want the url of the server", got, err)
 	}
-}
-
-func TestCreateCheckout_AcceptsHttpOnALoopbackHost(t *testing.T) {
-	t.Parallel()
-	for _, url := range []string{"http://127.0.0.1:8080/pay/1", "http://localhost:8080/pay/1", "http://[::1]:8080/pay/1"} {
-		stub, address := serveSubscriptionStub(t, accountprotocol.Version)
-		stub.checkout = url
-
-		got, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus", "action-1")
-
-		if err != nil || got != url {
-			t.Errorf("url %q: got %q, error = %v, want the url accepted", url, got, err)
-		}
+	stub.mu.Lock()
+	defer stub.mu.Unlock()
+	if !slices.Equal(stub.asked, []string{"plus"}) {
+		t.Errorf("plans asked = %v, want [plus]", stub.asked)
 	}
 }
 
 func TestCreateCheckout_RefusesAnAddressThatABrowserMustNotOpen(t *testing.T) {
 	t.Parallel()
-	for name, url := range map[string]string{
-		"empty":              "",
-		"http remote":        "http://pay.example/checkout/1",
-		"file":               "file:///etc/passwd",
-		"custom scheme":      "numen://open",
-		"javascript":         "javascript:alert(1)",
-		"no scheme":          "pay.example/checkout/1",
-		"not a url":          "https://%zz",
-		"https without host": "https:///checkout",
-	} {
-		stub, address := serveSubscriptionStub(t, accountprotocol.Version)
-		stub.checkout = url
+	stub, address := serveSubscriptionStub(t, accountprotocol.Version)
+	stub.checkout = "http://pay.example/checkout/1"
 
-		got, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus", "action-1")
+	got, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus", "action-1")
 
-		if err == nil {
-			t.Errorf("%s: CreateCheckout returned %q, want an error", name, got)
-		}
+	if err == nil || got != "" {
+		t.Errorf("CreateCheckout = %q, %v, want no address and an error", got, err)
 	}
 }
 
@@ -220,12 +200,16 @@ func TestSubscriptionClient_MapsServerFailuresToTheErrorsOfThePackage(t *testing
 
 		_, getErr := client.GetSubscription(t.Context())
 		_, checkoutErr := client.CreateCheckout(t.Context(), "plus", "action-1")
+		_, plansErr := client.ListPlans(t.Context())
 
 		if !errors.Is(getErr, one.want) {
 			t.Errorf("GetSubscription of %s: error = %v, want %v", name, getErr, one.want)
 		}
 		if !errors.Is(checkoutErr, one.want) {
 			t.Errorf("CreateCheckout of %s: error = %v, want %v", name, checkoutErr, one.want)
+		}
+		if !errors.Is(plansErr, one.want) {
+			t.Errorf("ListPlans of %s: error = %v, want %v", name, plansErr, one.want)
 		}
 	}
 }
@@ -325,49 +309,6 @@ func TestListPlans_ReturnsThePlansInTheOrderOfTheServer(t *testing.T) {
 	}
 }
 
-func TestListPlans_SendsTheVersionAndTheBearerOfTheToken(t *testing.T) {
-	t.Parallel()
-	stub, address := serveSubscriptionStub(t, accountprotocol.Version)
-
-	if _, err := newSubscriptionClient(address).ListPlans(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-
-	stub.mu.Lock()
-	defer stub.mu.Unlock()
-	if len(stub.headers) != 1 || stub.headers[0].Get("Authorization") != "Bearer token-of-the-session" {
-		t.Errorf("headers = %v, want one request with the bearer of the token", stub.headers)
-	}
-}
-
-func TestListPlans_ReportsAServerThatSellsNoSubscriptionsAsBillingUnavailable(t *testing.T) {
-	t.Parallel()
-	stub, address := serveSubscriptionStub(t, accountprotocol.Version)
-	stub.fail = connect.NewError(connect.CodeUnimplemented, errors.New("no billing"))
-
-	_, err := newSubscriptionClient(address).ListPlans(t.Context())
-
-	if !errors.Is(err, accountprotocol.ErrBillingUnavailable) {
-		t.Errorf("error = %v, want ErrBillingUnavailable", err)
-	}
-}
-
-func TestCreateCheckout_SendsThePlanToTheServer(t *testing.T) {
-	t.Parallel()
-	stub, address := serveSubscriptionStub(t, accountprotocol.Version)
-	stub.checkout = "https://pay.example/checkout/abc"
-
-	if _, err := newSubscriptionClient(address).CreateCheckout(t.Context(), "plus", "action-1"); err != nil {
-		t.Fatal(err)
-	}
-
-	stub.mu.Lock()
-	defer stub.mu.Unlock()
-	if !slices.Equal(stub.asked, []string{"plus"}) {
-		t.Errorf("plans asked = %v, want [plus]", stub.asked)
-	}
-}
-
 func TestCreateCheckout_ReportsAnUnknownPlan(t *testing.T) {
 	t.Parallel()
 	stub, address := serveSubscriptionStub(t, accountprotocol.Version)
@@ -426,34 +367,9 @@ func TestChangePlan_MapsServerFailuresToTheErrorsOfThePackage(t *testing.T) {
 		if !errors.Is(err, one.want) {
 			t.Errorf("ChangePlan of %s: error = %v, want %v", name, err, one.want)
 		}
-	}
-}
-
-func TestChangePlan_ReportsASamePlanNotAsAnActiveSubscription(t *testing.T) {
-	t.Parallel()
-	stub, address := serveSubscriptionStub(t, accountprotocol.Version)
-	stub.fail = connect.NewError(connect.CodeAlreadyExists, errors.New("same"))
-
-	_, err := newSubscriptionClient(address).ChangePlan(t.Context(), "plus", "action-1")
-
-	if errors.Is(err, accountprotocol.ErrAlreadySubscribed) {
-		t.Errorf("error = %v, want ErrSamePlan and not ErrAlreadySubscribed", err)
-	}
-}
-
-func TestChangePlan_ReportsAServerOfAnotherVersionAsUpdateRequired(t *testing.T) {
-	t.Parallel()
-	stub, address := serveSubscriptionStub(t, accountprotocol.Version+1)
-
-	_, err := newSubscriptionClient(address).ChangePlan(t.Context(), "plus", "action-1")
-
-	if !errors.Is(err, accountprotocol.ErrUpdateRequired) || errors.Is(err, accountprotocol.ErrNoActiveSubscription) {
-		t.Errorf("error = %v, want ErrUpdateRequired and not ErrNoActiveSubscription", err)
-	}
-	stub.mu.Lock()
-	defer stub.mu.Unlock()
-	if len(stub.headers) != 0 {
-		t.Errorf("the server ran %d calls, want none", len(stub.headers))
+		if errors.Is(err, accountprotocol.ErrAlreadySubscribed) {
+			t.Errorf("ChangePlan of %s: error = %v, want no ErrAlreadySubscribed", name, err)
+		}
 	}
 }
 
@@ -530,17 +446,6 @@ func TestLinkSubscription_ReadsTheWaitOfTheLimit(t *testing.T) {
 	var limited accountprotocol.RateLimitedError
 	if !errors.As(err, &limited) || limited.RetryAfter != 90*time.Second {
 		t.Errorf("error = %v, want RateLimitedError after 90 seconds", err)
-	}
-}
-
-func TestLinkSubscription_KeepsAnUpdateRequiredApartFromARefusedLink(t *testing.T) {
-	t.Parallel()
-	_, address := serveSubscriptionStub(t, accountprotocol.Version+1)
-
-	_, err := newSubscriptionClient(address).LinkSubscription(t.Context(), "key")
-
-	if !errors.Is(err, accountprotocol.ErrUpdateRequired) || errors.Is(err, accountprotocol.ErrAlreadySubscribed) {
-		t.Errorf("error = %v, want ErrUpdateRequired only", err)
 	}
 }
 

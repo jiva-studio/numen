@@ -64,6 +64,7 @@ export function createVaultServices(deps: VaultServicesDeps) {
         navigation,
         renames: renameEmitter,
         notifyPlugins: (event) => vaultChanges.emit(event),
+        loadVaults: vaults.loadVaults,
         writeMessage,
       }),
       ...createFocusHandlers({ navigation, tabOpeners, windowTabs, writeMessage }),

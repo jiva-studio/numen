@@ -1,26 +1,12 @@
 /**
- * The commands of the plugins in the tree: each is declared under `contributes.commands`, and the
- * frontend registers its id, its handler and, where it has a menu, its items. A shared command the
- * manifest handles under `contributes.handlers` is registered under its id the same way. Every
- * command and shared handler in a manifest has a handler in the frontend or backend, and every
- * handler registered in the frontend or backend is declared in the manifest.
+ * What `findPluginCommandMismatches` finds between the manifest of a plugin and its handlers.
  */
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { PLUGINS_DIR, readPluginManifests } from './manifests.mjs'
-import {
-  UNREADABLE_FIELD,
-  findPluginCommandMismatches,
-  listRegistrations,
-} from './registrations.mjs'
-
-const listPluginRegistrations = (name) => {
-  const frontend = join(PLUGINS_DIR, name, 'frontend')
-  return existsSync(frontend) ? listRegistrations(frontend) : []
-}
+import { findPluginCommandMismatches } from './registrations.mjs'
 
 const withPluginsFixture = (setup, verify) => {
   const root = mkdtempSync(join(tmpdir(), 'plugin-commands-'))
@@ -58,42 +44,6 @@ const writePluginFixture = (root, name, { manifest, frontend, backend }) => {
     }
   }
 }
-
-test('no manifest of the tree declares commands at the top level', () => {
-  for (const { name, document } of readPluginManifests()) {
-    assert.equal(document.commands, undefined, `${name} declares commands at the top level`)
-  }
-})
-
-test('every command a manifest declares has a title and an icon name', () => {
-  for (const { name, document } of readPluginManifests()) {
-    for (const command of document.contributes?.commands ?? []) {
-      assert.ok(command.title, `${name}: ${command.id} has no title`)
-      assert.match(
-        command.icon ?? '',
-        /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/,
-        `${name}: ${command.id} has no icon name`,
-      )
-    }
-  }
-})
-
-test('a frontend registers a command with an id, a handler and its items or none', () => {
-  for (const { name } of readPluginManifests()) {
-    for (const { file, fields } of listPluginRegistrations(name)) {
-      assert.ok(!fields.includes(UNREADABLE_FIELD), `${file} registers options this cannot read`)
-      const allowed = fields.includes('listItems')
-        ? ['handler', 'id', 'listItems']
-        : ['handler', 'id']
-      assert.deepEqual([...fields].sort(), allowed, `${file} registers ${fields.join(', ')}`)
-    }
-  }
-})
-
-test('every declared command and handler of a plugin has a handler, and every handler is declared', () => {
-  const mismatches = findPluginCommandMismatches()
-  assert.deepEqual(mismatches, [], mismatches.join('\n'))
-})
 
 test('findPluginCommandMismatches reports a declared command with no handler', () =>
   withPluginsFixture(

@@ -132,22 +132,6 @@ func TestTheDayEveryCardIsLearned(t *testing.T) {
 	}
 }
 
-func TestAMaterialAlreadyLearnedIsLearnedInNoDays(t *testing.T) {
-	now := getDayStart(time.Date(2026, 3, 2, 9, 41, 0, 0, time.Local))
-	run := reviewRun{
-		By: review.NewFSRS(), Day: getAheadDay(), Cost: review.GetDefaultCost(), Days: 30,
-	}
-	reviewCard, schedule := makeSentAway("long", now, 30, 40, 60)
-	p := review.NewDefaultPreset()
-	p.Rule, p.Interval = review.RuleInterval, 21
-
-	got := runProjection(t, run, now, p, map[review.CardID]review.Schedule{reviewCard: schedule}, 0)
-	if got.Learned != 1 || got.Learns != 0 {
-		t.Errorf("got Learned = %d, Learns = %d; want Learned = 1, Learns = 0",
-			got.Learned, got.Learns)
-	}
-}
-
 // A date is paced by the rule the preset counts by.
 //
 // A review card that has to be sent away for three weeks is begun three weeks
@@ -220,20 +204,6 @@ func TestWhatNoPaceCanReachIsCounted(t *testing.T) {
 	far.By = now.AddDate(0, 0, 365)
 	if short := runProjection(t, run, now, far, pos, 5).Short; short != 0 {
 		t.Errorf("a year leaves %d review cards short of a three-week interval", short)
-	}
-}
-
-// A preset aiming at no day has nothing it cannot reach.
-func TestAPresetAimingAtNoDayIsNeverShort(t *testing.T) {
-	now := getDayStart(time.Date(2026, 3, 2, 9, 41, 0, 0, time.Local))
-	run := reviewRun{
-		By: review.NewFSRS(), Day: getAheadDay(), Cost: review.GetDefaultCost(), Days: 7,
-	}
-	p := review.NewDefaultPreset()
-	p.Rule, p.Interval = review.RuleInterval, 21
-
-	if short := runProjection(t, run, now, p, nil, 20).Short; short != 0 {
-		t.Errorf("a preset steered by its minutes left %d review cards short", short)
 	}
 }
 

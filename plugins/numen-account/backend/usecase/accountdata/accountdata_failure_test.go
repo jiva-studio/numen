@@ -212,14 +212,3 @@ func TestFinishLoop_ReturnsTheFailureOfTheLastLookWithTheEndOfItsContext(t *test
 		t.Errorf("Execute = %v, want the end of the context with ErrUnreachable", err)
 	}
 }
-
-func TestDeleteCloudData_KeepsAWaitingDeletionWhenTheServerStillDoesNotAnswer(t *testing.T) {
-	t.Parallel()
-	answer, waiting, device := &countingServer{err: session.ErrUnreachable}, &marks{pending: []string{account}}, &deletion{}
-
-	err := accountdata.NewDeleteCloudData(newMarkedDeps(answer, waiting, device)).Execute(t.Context())
-
-	if !errors.Is(err, session.ErrUnreachable) || device.isDeleted || !slices.Equal(waiting.pending, []string{account}) {
-		t.Errorf("Execute = %v, deleted %v, waiting %v; want ErrUnreachable, nothing deleted and the deletion kept", err, device.isDeleted, waiting.pending)
-	}
-}
