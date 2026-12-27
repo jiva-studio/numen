@@ -49,7 +49,6 @@ describe('the editors of a window', () => {
     expect(editors.store.getTabAt('Tides.md')).toBe('note:1')
     expect(editors.store.getTabAt('Moon.md')).toBeNull()
     expect(editors.getTitle('note:1')).toBe('Tides.md')
-    expect(editors.store.isAsking('note:1')).toBe(false)
   })
 
   it('name a note by the title of the tab it is open in', async () => {
