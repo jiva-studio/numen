@@ -40,7 +40,7 @@ func TestReadingAKeyOfEmptyOrUnreadableFrontmatterFindsNothing(t *testing.T) {
 	}
 }
 
-func TestListEntryNamesRefusesUnreadableFrontmatter(t *testing.T) {
+func TestListEntryNamesRejectsUnreadableFrontmatter(t *testing.T) {
 	d := &Document{front: &yamlBlock{text: []byte(": bad")}}
 	if names, ok := d.Frontmatter().ListEntryNames("load"); names != nil || ok {
 		t.Errorf("ListEntryNames = (%v, %v), want (nil, false)", names, ok)
@@ -153,14 +153,14 @@ func TestGetSpellingOfAScalarIsEmpty(t *testing.T) {
 	}
 }
 
-func TestSetMappingRefusesUnreadableFrontmatter(t *testing.T) {
+func TestSetMappingRejectsUnreadableFrontmatter(t *testing.T) {
 	d := &Document{front: &yamlBlock{isUnterminated: true, text: []byte(": bad")}}
 	if err := d.Frontmatter().SetMapping("load", []Entry{{Key: "a", Value: 1}}); !errors.Is(err, ErrUnreadable) {
 		t.Errorf("SetMapping = %v, want ErrUnreadable", err)
 	}
 }
 
-func TestAValueThatCannotBeEncodedIsRefused(t *testing.T) {
+func TestAValueThatCannotBeEncodedIsAnError(t *testing.T) {
 	d := reopen(t, "---\nload:\n---\n")
 	if err := d.Frontmatter().SetMapping("load", []Entry{{Key: "a", Value: failingYAMLMarshaler{}}}); err == nil {
 		t.Error("SetMapping of a value that cannot be encoded succeeded")

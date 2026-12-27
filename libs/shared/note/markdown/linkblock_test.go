@@ -13,7 +13,7 @@ import (
 
 // Everything under `links:` but a block sequence fails: an entry is
 // replaced on its own, and nothing else there is laid out a line at a time.
-func TestLinksThatAreNotABlockSequenceAreRefused(t *testing.T) {
+func TestLinksThatAreNotABlockSequenceAreAnError(t *testing.T) {
 	for name, raw := range map[string]string{
 		"a flow mapping":  "---\nid: 01\nlinks: {}\ntype: sample\n---\nbody\n",
 		"a filled one":    "---\nid: 01\nlinks: {a: b}\ntype: sample\n---\nbody\n",
@@ -355,7 +355,7 @@ func TestSetKeepsTheFirstEntryOfTheTargetAndItsOtherAddress(t *testing.T) {
 	}
 }
 
-func TestSetRefusesAnEntryWithAnUnknownKey(t *testing.T) {
+func TestSetRejectsAnEntryWithAnUnknownKey(t *testing.T) {
 	d := reopen(t, "---\nlinks:\n  - to: A\n    role: parent\n    custom: 1\n---\n")
 	if err := d.Links().Set(domain.Link{Target: domain.ParseAddress("A"), Role: domain.RoleRef}); !errors.Is(err, ErrNotOwned) {
 		t.Errorf("Set = %v, want ErrNotOwned", err)
@@ -383,7 +383,7 @@ func TestFindTypedEntriesCountsTheEntriesOfOtherTypes(t *testing.T) {
 	}
 }
 
-func TestFindTypedEntriesRefusesAnEntryWithAnUnknownKey(t *testing.T) {
+func TestFindTypedEntriesRejectsAnEntryWithAnUnknownKey(t *testing.T) {
 	typed, otherCount, err := findTypedEntries([]entry{{
 		link:       domain.Link{Target: domain.ParseAddress("A"), Type: "preset"},
 		isReadable: true,

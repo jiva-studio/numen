@@ -40,7 +40,7 @@ func TestFindHeadingsReturnsTheLineAndTheOffset(t *testing.T) {
 	}
 }
 
-func TestParseHeadingRefusesALineThatIsNoHeading(t *testing.T) {
+func TestParseHeadingRejectsALineThatIsNoHeading(t *testing.T) {
 	for _, line := range []string{"", "plain", "#", "###", "####### Seven", "#NoSpace", "#a ", "# ", "#   \t  "} {
 		if level, heading, ok := parseHeading(line); ok || level != 0 || heading != "" {
 			t.Errorf("parseHeading(%q) = %d, %q, %v, want 0, empty and false", line, level, heading, ok)

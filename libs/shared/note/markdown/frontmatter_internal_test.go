@@ -142,7 +142,7 @@ func TestReadMappingReturnsTheSameNodeAgain(t *testing.T) {
 	}
 }
 
-func TestReadMappingRefusesTextThatIsNotAMapping(t *testing.T) {
+func TestReadMappingRejectsTextThatIsNotAMapping(t *testing.T) {
 	for name, text := range map[string]string{
 		"invalid YAML": "[",
 		"a sequence":   "- item\n",
@@ -156,7 +156,7 @@ func TestReadMappingRefusesTextThatIsNotAMapping(t *testing.T) {
 	}
 }
 
-func TestGetWritableNodeRefusesUnreadableFrontmatter(t *testing.T) {
+func TestGetWritableNodeRejectsUnreadableFrontmatter(t *testing.T) {
 	front := &yamlBlock{text: []byte(": bad")}
 	if node, err := front.getWritableNode(); node != nil || !errors.Is(err, ErrUnreadable) {
 		t.Errorf("getWritableNode = (%v, %v), want (nil, ErrUnreadable)", node, err)

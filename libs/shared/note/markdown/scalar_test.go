@@ -61,7 +61,7 @@ func TestAScalarSpanIsTheValueAndNothingBeforeIt(t *testing.T) {
 	}
 }
 
-func TestFindScalarSpanRefusesANodeThatDoesNotMatchTheText(t *testing.T) {
+func TestFindScalarSpanRejectsANodeThatDoesNotMatchTheText(t *testing.T) {
 	front := &yamlBlock{text: []byte("\"actual\"\n")}
 	for name, node := range map[string]*yaml.Node{
 		"a mapping":       {Kind: yaml.MappingNode, Style: yaml.DoubleQuotedStyle, Line: 1, Column: 1, Value: "actual"},
@@ -76,7 +76,7 @@ func TestFindScalarSpanRefusesANodeThatDoesNotMatchTheText(t *testing.T) {
 	}
 }
 
-func TestReadScalarStartRefusesAPositionOutsideTheText(t *testing.T) {
+func TestReadScalarStartRejectsAPositionOutsideTheText(t *testing.T) {
 	for name, c := range map[string]struct {
 		text string
 		node *yaml.Node
@@ -124,7 +124,7 @@ func TestFindScalarEndMatchesAPlainValueWithTheText(t *testing.T) {
 	}
 }
 
-func TestIsValidScalarSpanRefusesTextThatReadsDifferently(t *testing.T) {
+func TestIsValidScalarSpanRejectsTextThatReadsDifferently(t *testing.T) {
 	if isValidScalarSpan([]byte("[unclosed"), 0, 9, "") {
 		t.Error("isValidScalarSpan(invalid YAML, empty want) = true")
 	}
