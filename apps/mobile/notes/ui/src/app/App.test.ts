@@ -13,7 +13,7 @@ import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { NOTES_PLUGIN } from '@/testing/home/fixtures/pluginFiles'
 import { editNote, readDrawnText } from '@/testing/noteEditor'
-import { COMPUTE_CONNECTION, SEARCH_PLUGIN } from '@/shared/testing/searchCore'
+import { COMPUTE_CONNECTION, SEARCH_PLUGIN } from '@/shared/testing/searchWire'
 import {
   VAULTS_FOLDER,
   answerOpenStream,
