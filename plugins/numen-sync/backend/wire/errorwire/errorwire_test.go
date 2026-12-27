@@ -62,6 +62,7 @@ func TestGetCodeAndGetText_DistinguishShareErrorsFromOtherErrors(t *testing.T) {
 		"not a code":            {err: fmt.Errorf("%w: base64", share.ErrBadCode), wantCode: server.CodeInvalidArgument, wantText: "This is not a reader code or an invitation."},
 		"no such share":         {err: share.ErrUnknownShare, wantCode: server.CodeNotFound, wantText: "This share does not exist or is not meant for you."},
 		"another error":         {err: errors.New("broken"), wantCode: server.CodeInternal, wantText: GenericText},
+		"a folder not left":     {err: errors.Join(share.ErrNotLeft, errors.New("disk full")), wantCode: server.CodeFailedPrecondition, wantText: "The folder was not left: the change could not be saved on this device"},
 		"changed identity":      {err: share.ErrChangedIdentity, wantCode: server.CodeFailedPrecondition, wantText: "This person has another identity than before"},
 		"refused by the server": {err: share.ErrReaderNotAdded, wantCode: server.CodeFailedPrecondition, wantText: "The reader could not be added; the reader may not have signed in to sync yet"},
 	} {

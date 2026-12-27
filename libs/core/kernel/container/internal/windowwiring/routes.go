@@ -193,11 +193,12 @@ func ShareEditorWindow(db *vaultwiring.Index, opened *Routes, showTab windowsess
 }
 
 func newPluginVaultList(
-	runtime *windowsession.Runtime, changes vaultwiring.VaultListUseCases, lookup vaultport.VaultLookup, readers vaultport.VaultReaders, open windowsession.OpenPluginVault,
+	state *editor.Session, changes vaultwiring.VaultListUseCases, ports registry.Ports, readers vaultport.VaultReaders, open windowsession.OpenPluginVault,
 ) pluginvault.ListAccess {
 	return pluginvault.NewListAccess(
-		vault.NewAddVault(changes.Add, readers), vault.NewRenameVault(lookup, changes.Rename, readers), changes.Remove, open,
-		registry.NewFolderCheck(readers), runtime.GetCurrentVault,
+		vault.NewAddVault(changes.Add, readers), vault.NewRenameVault(ports.Lookup, changes.Rename, readers), changes.Remove, open,
+		windowsession.NewReleaseVault(ports.Vaults, ports.Saver, &state.Runtime, &state.Notices.ChangeEvents),
+		registry.NewFolderCheck(readers), state.GetCurrentVault,
 	)
 }
 
