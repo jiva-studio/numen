@@ -1,17 +1,10 @@
 import type { Preview } from '@storybook/vue3-vite'
-import { configure } from 'storybook/test'
-// The one keyboard walk and the one toolbar, where they are written. A plugin
-// draws the components, so it is judged by what they are judged by.
 import { reachCheck, type Proof } from '../../../../ui/components/.storybook/check'
-import { toolbar } from '../../../../ui/components/.storybook/toolbar'
+import { sharedPreview } from '../../../../ui/components/.storybook/sharedPreview'
 import { withWindowFrame } from './frame/frame'
 import '@numen/ui/styles.css'
 import 'virtual:plugin-utilities.css'
 import './preview.css'
-
-// A story waits on a real browser drawing a frame, and two engines draw at
-// once on one machine.
-configure({ asyncUtilTimeout: 5_000 })
 
 /**
  * The story the plugins' walk is proved against. The number is the fewest stops
@@ -21,15 +14,8 @@ configure({ asyncUtilTimeout: 5_000 })
 const PROOF: Proof = { story: 'plugins-flashcards-studio-card--what-is-wrong-with-it', stops: 6 }
 
 const preview: Preview = {
-  parameters: {
-    layout: 'fullscreen',
-    backgrounds: { disable: true },
-    options: {
-      storySort: { order: ['Components', 'Screens', 'Plugins', 'Screenshots'] },
-    },
-  },
-  ...toolbar,
-  decorators: [withWindowFrame, ...toolbar.decorators],
+  ...sharedPreview,
+  decorators: [withWindowFrame, ...sharedPreview.decorators],
   afterEach: reachCheck(PROOF),
 }
 

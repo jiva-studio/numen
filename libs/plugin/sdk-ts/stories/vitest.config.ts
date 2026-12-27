@@ -20,8 +20,6 @@ export default defineConfig({
   ],
   test: {
     name: 'stories',
-    // Every story is drawn twice, and the frames of all of them come off one
-    // machine.
     testTimeout: 30_000,
     browser: getStoryBrowser(),
   },

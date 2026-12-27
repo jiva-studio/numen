@@ -1,6 +1,7 @@
 import { fileURLToPath, URL } from 'node:url'
 import type { StorybookConfig } from '@storybook/vue3-vite'
 import vue from '@vitejs/plugin-vue'
+import shared from '../../../../ui/components/.storybook/main'
 import { createStoryUtilitiesPlugin } from './utilities.ts'
 
 /**
@@ -21,10 +22,9 @@ const extendViteConfig: NonNullable<StorybookConfig['viteFinal']> = (config) => 
 
 /** The stories every plugin writes beside its frontend. */
 const config: StorybookConfig = {
+  ...shared,
   stories: ['../../../../../plugins/*/frontend/**/*.stories.ts'],
   addons: ['@storybook/addon-vitest'],
-  tags: { behavior: { defaultFilterSelection: 'exclude' } },
-  framework: { name: '@storybook/vue3-vite', options: {} },
   ...(drawing ? { viteFinal: extendViteConfig } : {}),
 }
 
