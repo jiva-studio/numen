@@ -224,6 +224,7 @@ function composeCommands(options: ComposeOptions, appCommands: readonly Command[
       writeMessage,
       plugins: settings.state.plugins,
       isPluginEnabled: settings.read.isPluginEnabled,
+      getAnnouncementCount: settings.read.getAnnouncementCount,
     },
     commands.palette.open,
   )

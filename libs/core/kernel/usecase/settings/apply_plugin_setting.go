@@ -16,7 +16,7 @@ type PluginHealth interface {
 	RemovePlugin(pluginID string)
 }
 
-// EnabledAnnouncer tells the windows that the host has switched a plugin on or off.
+// EnabledAnnouncer notifies the windows that the host has switched a plugin on or off.
 type EnabledAnnouncer interface {
 	AnnounceEnabled(pluginID string, isEnabled bool)
 }
@@ -25,7 +25,7 @@ type EnabledAnnouncer interface {
 // stops the plugin when its dependencies are others, and syncs its listeners and sends it its
 // configuration. A listener that cannot be bound puts the previous value back. A plugin switched off
 // loses its health items and its indexed sources. A plugin that asks to be kept is kept, and one that no longer asks is
-// released. The windows are told that a plugin is on once it is served, and that it is off before it is stopped.
+// released. The windows are notified that a plugin is on after it is served, and that it is off before it is stopped.
 type ApplyPluginSetting struct {
 	values    PluginSettingValues
 	stopper   PluginStopper

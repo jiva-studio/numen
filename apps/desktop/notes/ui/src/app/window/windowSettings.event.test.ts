@@ -287,6 +287,39 @@ describe('a setting that changes', () => {
     settings.close()
   })
 
+  it('loads again a plugin that failed because the window read the settings before the core served it', async () => {
+    const { settings, feed, windowTabs } = create([EVENTFUL])
+    const support = createTestPluginSupport({
+      windowTabs,
+      tabOpeners: {
+        registerExtensionReader: vi.fn(() => () => undefined),
+        registerEditor: vi.fn(() => () => undefined),
+      } as never,
+      rest: settings.rest,
+      getServices: () => ({}),
+    })
+    let isServed = false
+    const load = vi.fn(async () => {
+      if (!isServed) throw new Error('manifest.json answered 404')
+      return { activate: () => undefined }
+    })
+    const { status, start, registerPluginModule } = support.pluginLoader
+    await settings.start()
+    registerPluginModule(PLUGIN, load)
+    await start()
+    await status.startPlugin(PLUGIN)
+    expect(status.getFailedPlugins()).toHaveLength(1)
+
+    isServed = true
+    change(feed, [PLUGIN, 'enabled'], true)
+    await vi.advanceTimersByTimeAsync(0)
+    await settle()
+
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(status.getFailedPlugins()).toStrictEqual([])
+    settings.close()
+  })
+
   it('does not call the handler of a plugin for a setting of another plugin', async () => {
     const { settings, feed, windowTabs } = create()
     const support = createTestPluginSupport({

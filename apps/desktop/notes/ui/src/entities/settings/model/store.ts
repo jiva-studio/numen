@@ -7,9 +7,8 @@
 import { ref, shallowRef } from 'vue'
 import { ReportedError } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
-import { createEmitter } from '@/shared/api/emitter'
 import type { JsonValue } from '@/shared/api/json'
-import { createEnabledPlugins, HOST_FIELD_ENABLED } from './enabledPlugins'
+import { createPluginSwitches, HOST_FIELD_ENABLED } from './pluginSwitches'
 import { createRemoteValues } from './remoteValues'
 import type {
   Configuration,
@@ -141,7 +140,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
       plugins.value = answer.plugins ?? []
       app.value = answer.app ?? []
       hasDeclarations = true
-      enabledPlugins.takePlugins()
+      pluginSwitches.takePlugins()
     })
     if (isTaken || !hasDeclarations) appGroups.value = answer.appGroups ?? []
     if (isTaken || hasDeclarations) return
@@ -152,7 +151,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
     plugins.value = values.plugins
     app.value = values.app
     hasDeclarations = true
-    enabledPlugins.takePlugins()
+    pluginSwitches.takePlugins()
   }
 
   const start = async (): Promise<void> => {
@@ -186,9 +185,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
     return value !== undefined ? value : getDeclaredDefault(app.value, plugins.value, path)
   }
 
-  const changes = createEmitter<readonly SettingEdit[]>()
-  // The first subscriber, so every other one finds the plugins as the batch announces them.
-  const enabledPlugins = createEnabledPlugins({ changes, plugins, getCommittedSetting })
+  const pluginSwitches = createPluginSwitches(plugins, getCommittedSetting)
 
   const getSetting = (path: readonly string[]): JsonValue | undefined => {
     const edit = remoteValues.getRequestedValue(getPathKey(path))?.value
@@ -199,12 +196,13 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
     start,
     refresh,
     /** The batches of the stream of changes of the settings, emitted as the window follows them. */
-    changes,
+    changes: pluginSwitches.changes,
     state: { target, path, plugins, app, appGroups },
     read: {
       getSetting,
       getCommittedSetting,
-      isPluginEnabled: enabledPlugins.isPluginEnabled,
+      isPluginEnabled: pluginSwitches.isPluginEnabled,
+      getAnnouncementCount: pluginSwitches.getAnnouncementCount,
       isPending,
       isRequested,
     },

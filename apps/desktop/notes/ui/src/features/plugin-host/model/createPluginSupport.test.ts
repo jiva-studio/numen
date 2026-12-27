@@ -283,7 +283,11 @@ describe('the settings and notices a plugin is given', () => {
           { id: 'md.numen.job', hasFrontend: false },
         ]),
       },
-      read: { getCommittedSetting: () => undefined, isPluginEnabled: () => true },
+      read: {
+        getCommittedSetting: () => undefined,
+        isPluginEnabled: () => true,
+        getAnnouncementCount: () => 0,
+      },
     }
     const { pluginHost, pluginLoader } = createWith({
       rest: rest as never,

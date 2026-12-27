@@ -11,12 +11,14 @@ function setup(load = vi.fn(async (): Promise<void> => undefined)) {
   const writeMessage = vi.fn()
   const plugins = ref([{ id: PLEX, isActive: false }])
   const disabled = ref<readonly string[]>([])
+  const announcementCount = ref(0)
   watchCommandLists(
     {
       commandDeclarations: { load } as unknown as DeclaredCommands,
       writeMessage,
       plugins,
       isPluginEnabled: (pluginId) => !disabled.value.includes(pluginId),
+      getAnnouncementCount: () => announcementCount.value,
     },
     isOpen,
   )
@@ -24,7 +26,7 @@ function setup(load = vi.fn(async (): Promise<void> => undefined)) {
     disabled.value = [PLEX]
     await nextTick()
   }
-  return { load, switchOff, plugins, isOpen, writeMessage }
+  return { load, switchOff, plugins, isOpen, writeMessage, announcementCount }
 }
 
 describe('the lists of declared commands', () => {
@@ -36,6 +38,15 @@ describe('the lists of declared commands', () => {
     const { load, switchOff } = setup()
 
     await switchOff()
+
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('are read again when the core announces a plugin the settings already have enabled', async () => {
+    const { load, announcementCount } = setup()
+
+    announcementCount.value += 1
+    await nextTick()
 
     expect(load).toHaveBeenCalledTimes(2)
   })

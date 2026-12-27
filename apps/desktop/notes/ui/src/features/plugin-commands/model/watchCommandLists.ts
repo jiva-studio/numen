@@ -13,10 +13,11 @@ interface CommandListSources {
   readonly writeMessage: MessageWriter
   readonly plugins: Ref<readonly { readonly id: string; readonly isActive: boolean }[]>
   readonly isPluginEnabled: (pluginId: string) => boolean
+  readonly getAnnouncementCount: (pluginId: string) => number
 }
 
 export function watchCommandLists(sources: CommandListSources, isOpen: Ref<boolean>): void {
-  const { commandDeclarations: declaredCommands, writeMessage, plugins, isPluginEnabled } = sources
+  const { commandDeclarations: declaredCommands, writeMessage, plugins } = sources
   const loadDeclaredCommands = () => {
     declaredCommands.load().catch((error: unknown) => writeMessage(formatError(error), 'error'))
   }
@@ -25,7 +26,12 @@ export function watchCommandLists(sources: CommandListSources, isOpen: Ref<boole
     if (open) loadDeclaredCommands()
   })
   watch(
-    () => plugins.value.map((one) => `${one.id}:${one.isActive}:${isPluginEnabled(one.id)}`).join(),
+    () =>
+      plugins.value
+        .map(({ id, isActive }) =>
+          [id, isActive, sources.isPluginEnabled(id), sources.getAnnouncementCount(id)].join(':'),
+        )
+        .join(),
     loadDeclaredCommands,
   )
 }

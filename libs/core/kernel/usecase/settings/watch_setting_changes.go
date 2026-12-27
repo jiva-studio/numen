@@ -9,14 +9,16 @@ import (
 
 // WatchSettingChanges follows the settings that change, whoever changes them: a write by a window,
 // a plugin or the palette, and an edit of the file by hand. Whether a plugin is enabled is followed in the
-// plugin host and not in the file, so a reader told of it finds the plugin served, or no longer served.
+// plugin host and not in the file, so a reader that receives it finds the plugin served, or
+// no longer served.
 type WatchSettingChanges struct {
 	subscribe ChangeSubscriber
 	enabled   ChangeSubscriber
 }
 
 // NewWatchSettingChanges makes the use case over the changes of the file and the plugins the host switched on
-// or off. enabled is nil where there is no plugin host, and then every change is one of the file.
+// or off. enabled is nil where there is no plugin host, and then every change is one of the file. The host
+// does not announce a plugin that is gone, so its null is taken from the file.
 func NewWatchSettingChanges(subscribe, enabled ChangeSubscriber) *WatchSettingChanges {
 	return &WatchSettingChanges{subscribe: subscribe, enabled: enabled}
 }
@@ -65,8 +67,6 @@ func mergeChanges(changes chan<- []settingsdomain.Setting, stored, enabled <-cha
 	}
 }
 
-// isPluginSwitch reports whether the entry switches a plugin on or off. The null of a plugin that is gone does not:
-// the host announces nothing for it.
 func isPluginSwitch(one settingsdomain.Setting) bool {
 	return isEnabledEntry(one) && (one.JSON == "true" || one.JSON == "false")
 }

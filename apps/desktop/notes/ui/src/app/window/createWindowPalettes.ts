@@ -117,6 +117,7 @@ export function createWindowPalettes(deps: WindowPalettesDeps) {
       writeMessage,
       plugins: rest.state.plugins,
       isPluginEnabled: rest.read.isPluginEnabled,
+      getAnnouncementCount: rest.read.getAnnouncementCount,
     },
     palette.commands.palette.open,
   )

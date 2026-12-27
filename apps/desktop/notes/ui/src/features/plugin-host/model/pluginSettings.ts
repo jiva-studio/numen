@@ -9,7 +9,6 @@ import {
 } from '@numen/plugin-host'
 import type { SettingEdit, SettingsStore } from '@/entities/settings'
 
-/** A setting of a plugin; its switch is as the core last announced it. */
 const getPluginSetting = (
   rest: SettingsStore,
   pluginId: string,
@@ -58,8 +57,11 @@ export function createPluginSettingsAccessor(
     handler: (value: JsonValue | undefined) => void | Promise<void>,
   ): Disposable => ({
     dispose: watch(
-      () => getSetting(pluginId, key),
-      (newVal) => {
+      [
+        () => getSetting(pluginId, key),
+        () => (key === 'enabled' ? rest.read.getAnnouncementCount(pluginId) : 0),
+      ],
+      ([newVal]) => {
         runInBackground(Promise.resolve(handler(newVal)), (error) => reportError(pluginId, error))
       },
     ),

@@ -1,9 +1,7 @@
 /** Which plugins the window takes as enabled, from the settings and from what the core announces. */
 import { describe, expect, it } from 'vitest'
 import { shallowRef } from 'vue'
-import { createEmitter } from '@/shared/api/emitter'
-import type { SettingEdit } from '../lib/configuration'
-import { createEnabledPlugins } from './enabledPlugins'
+import { createPluginSwitches } from './pluginSwitches'
 
 const PLEX = 'org.example.plex'
 const SCANS = 'org.example.scans'
@@ -11,14 +9,9 @@ const SCANS = 'org.example.scans'
 const setup = () => {
   const listed = shallowRef([{ id: PLEX }])
   const disabled = new Set<string>()
-  const changes = createEmitter<readonly SettingEdit[]>()
-  const plugins = createEnabledPlugins({
-    changes,
-    plugins: listed,
-    getCommittedSetting: ([id = '']) => !disabled.has(id),
-  })
+  const plugins = createPluginSwitches(listed, ([id = '']) => !disabled.has(id))
   plugins.takePlugins()
-  return { plugins, listed, disabled, announce: changes.emit }
+  return { plugins, listed, disabled, announce: plugins.changes.emit }
 }
 
 describe('the enabled plugins', () => {
@@ -64,6 +57,17 @@ describe('the enabled plugins', () => {
     announce([])
 
     expect(plugins.isPluginEnabled(PLEX)).toBe(false)
+  })
+
+  it('count each announcement, also of the value they already have', () => {
+    const { plugins, announce } = setup()
+    expect(plugins.getAnnouncementCount(PLEX)).toBe(0)
+
+    announce([{ at: [PLEX, 'enabled'], value: 'true' }])
+    announce([{ at: [PLEX, 'enabled'], value: 'true' }])
+
+    expect(plugins.getAnnouncementCount(PLEX)).toBe(2)
+    expect(plugins.getAnnouncementCount(SCANS)).toBe(0)
   })
 
   it('forget a plugin whose switch is gone', () => {

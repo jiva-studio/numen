@@ -24,9 +24,9 @@ func writePluginSetting(t *testing.T, cfg container.TestInstallation, key, json 
 }
 
 // The host of this installation is held before it applies the switch, as a host still stopping the plugin for the switch
-// before. A window loads the files of a plugin as soon as it is told that the plugin is on, so it is told after the host
+// before. A window loads the files of a plugin when it receives that the plugin is on, so it must receive it after the host
 // serves them; the other settings do not wait for the host.
-func TestAWindowIsToldOfASwitchedPluginOnceTheHostHasSwitchedIt(t *testing.T) {
+func TestAWindowReceivesTheSwitchOfAPluginAfterTheHostAppliedIt(t *testing.T) {
 	t.Parallel()
 	for _, isEnabled := range []bool{true, false} {
 		t.Run("enabled "+strconv.FormatBool(isEnabled), func(t *testing.T) {
@@ -51,7 +51,7 @@ func TestAWindowIsToldOfASwitchedPluginOnceTheHostHasSwitchedIt(t *testing.T) {
 			close(released)
 			expectChange(t, window.await(t), []string{eventPlugin, settings.HostFieldEnabled}, strconv.FormatBool(isEnabled))
 			if _, isServed := cfg.Execution.Runtime.Resolver.GetPlugin(eventPlugin); isServed != isEnabled {
-				t.Errorf("the plugin is served = %v when the window is told that it is %v", isServed, isEnabled)
+				t.Errorf("the plugin is served = %v when the window receives that it is %v", isServed, isEnabled)
 			}
 		})
 	}

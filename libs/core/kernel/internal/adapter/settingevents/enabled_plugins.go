@@ -7,7 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
-// EnabledPlugins tells the readers that joined that the plugin host has switched a plugin on or off.
+// EnabledPlugins notifies its readers that the plugin host has switched a plugin on or off.
 type EnabledPlugins struct {
 	mu          sync.Mutex
 	subscribers map[*subscriber]struct{}
@@ -37,7 +37,7 @@ func (e *EnabledPlugins) Subscribe() (<-chan []settings.Setting, func()) {
 	}
 }
 
-// AnnounceEnabled tells every reader whether the host now has the plugin enabled.
+// AnnounceEnabled notifies every reader whether the host now has the plugin enabled.
 func (e *EnabledPlugins) AnnounceEnabled(pluginID string, isEnabled bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
