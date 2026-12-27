@@ -5,13 +5,11 @@
     "plugins/numen-compute/backend/usecase/feed",
     "plugins/numen-compute/backend/usecase/transcribe",
     "plugins/numen-sync/backend/internal/adapter/hoststore",
-    "plugins/numen-sync/backend/internal/adapter/vaultnames",
     "plugins/numen-sync/backend/service",
     "plugins/numen-sync/backend/testsupport/synctest",
     "plugins/numen-sync/backend/usecase/finalpass",
     "plugins/numen-sync/backend/usecase/lifecycle",
     "plugins/numen-sync/backend/usecase/preview",
-    "plugins/numen-sync/backend/usecase/resolveconflict",
     "plugins/numen-sync/backend/usecase/syncvault",
     "plugins/numen-sync/backend/usecase/unlink"
   ]
