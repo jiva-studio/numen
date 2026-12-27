@@ -1,10 +1,19 @@
 /**
- * How a plex offers to reach out from a node and to open it, for a mouse and for a touch.
+ * The default behavior of a plex when no option is set.
  */
 import { describe, expect, it } from 'vitest'
-import { getInputStrategies } from './behavior'
+import { DEFAULT_BEHAVIOR, getInputStrategies } from './behavior'
+import { EXPANSION_DELAY } from './sizing/expansion'
 import { byHandle } from './interaction/reachStrategy'
 import { byDoubleClick } from './interaction/destination'
+
+describe('the behavior a plex has by default', () => {
+  it('waits the usual while, offers the handle and asks for a node by its second click', () => {
+    expect(DEFAULT_BEHAVIOR.expansionDelay).toBe(EXPANSION_DELAY)
+    expect(DEFAULT_BEHAVIOR.reaching).toBe(byHandle)
+    expect(DEFAULT_BEHAVIOR.showing).toBe(byDoubleClick)
+  })
+})
 
 describe('the input strategies a plex takes for a pointer', () => {
   it('offers the handle and the second click to a mouse', () => {
