@@ -47,9 +47,9 @@ func openCloudVault(t *testing.T, files map[string]string) (domain.Vault, *conta
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	held := map[string]string{"Reading list.md": "# Reading list\n"}
-	maps.Copy(held, files)
-	v := vaulttest.NewVault(t, held)
+	content := map[string]string{"Reading list.md": "# Reading list\n"}
+	maps.Copy(content, files)
+	v := vaulttest.NewVault(t, content)
 	testsupport.SaveVaults(t, cfg.RegistryPath, v)
 	shared, err := windowVaults{cfg: cfg, db: db}.OpenPluginVault(func() (domain.Vault, bool) { return v, true }, container.PluginVaultHooks{})
 	if err != nil {
@@ -154,7 +154,7 @@ func TestEvictingAnIndexedFileAddsNoRemovalToTheFileChanges(t *testing.T) {
 	}
 
 	assertNoFileChange(t, shared, since)
-	if _, isHeld := readVaultFile(t, v, guidePath); isHeld {
+	if _, isPresent := readVaultFile(t, v, guidePath); isPresent {
 		t.Error("the bytes of the guide are still in the vault")
 	}
 }
