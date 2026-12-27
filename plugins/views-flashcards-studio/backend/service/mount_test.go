@@ -7,10 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/service"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/wire/rpcwire"
 )
 
 const mountToken = "mount-token"
@@ -64,6 +66,18 @@ func TestTheServiceAnswersACollectionAsAnArray(t *testing.T) {
 
 	if !strings.Contains(recorded.Body.String(), `"presets":[]`) {
 		t.Errorf("response %s", recorded.Body)
+	}
+}
+
+func TestAServiceWithoutANameIsNotMounted(t *testing.T) {
+	env := vaulttest.New(t, nil)
+	backend := service.New(service.Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()})
+
+	_, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": mountToken}, func(s *server.Server) error {
+		return rpcwire.Mount(s.NewAPI(""), backend.Handlers())
+	})
+	if err == nil {
+		t.Error("the service is mounted under an empty name")
 	}
 }
 

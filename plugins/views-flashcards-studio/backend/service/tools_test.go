@@ -39,6 +39,7 @@ func TestToolsReportWhyACallFailed(t *testing.T) {
 	}{
 		{"card models over the limit", "card_model_list", map[string]any{"limit": 51}, "at most 50"},
 		{"cards over the limit", "card_read", map[string]any{"path": "Animals.md", "limit": 51}, "at most 50"},
+		{"reading the cards of a path without a note", "card_read", map[string]any{"path": "Missing.md"}, "no note"},
 		{"reading a card model at a path without a note", "card_model_read", map[string]any{"path": "Missing.md"}, "no note"},
 		{"reading a note that is not a card model", "card_model_read", map[string]any{"path": "Entropy.md"}, "not a card model"},
 		{
@@ -68,6 +69,11 @@ func TestToolsReportWhyACallFailed(t *testing.T) {
 			"more than this writes at once",
 		},
 		{
+			"adding a card to a deck that changed since the read", "card_add",
+			map[string]any{"path": "Animals.md", "cardModel": "Animal", "values": []map[string]string{{"field": "Name", "text": "Okapi"}}, "fingerprint": stale},
+			"changed",
+		},
+		{
 			"editing a deck without a fingerprint", "card_section_add",
 			map[string]any{"path": "Animals.md", "name": "Others", "fingerprint": ""}, "fingerprint",
 		},
@@ -83,6 +89,21 @@ func TestToolsReportWhyACallFailed(t *testing.T) {
 				t.Errorf("%s answered %q, want the text %q", c.tool, got, c.want)
 			}
 		})
+	}
+}
+
+func TestCardReadReturnsAsManyCardsAsTheLimit(t *testing.T) {
+	session, _ := newSession(t, vault())
+
+	answer := call[struct {
+		Cards []struct {
+			CardID string `json:"cardId"`
+		} `json:"cards"`
+		Total int `json:"total"`
+	}](t, session, "card_read", map[string]any{"path": "Animals.md", "limit": 1})
+
+	if len(answer.Cards) != 1 || answer.Cards[0].CardID != llama || answer.Total != 2 {
+		t.Errorf("the answer is %+v, want the first of the two cards", answer)
 	}
 }
 

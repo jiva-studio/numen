@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
@@ -274,6 +275,22 @@ func TestAWordTheSchemaDoesNotNameCrossesAsUnspecified(t *testing.T) {
 	}
 	if got := ConvertBudgetUnitToWire(review.BudgetUnit("sideways")); got != api.BudgetUnitUnspecified {
 		t.Errorf("a count the schema does not name crosses as %v", got)
+	}
+}
+
+func TestTheAnswerToAReadHasTheFingerprintOfThePreset(t *testing.T) {
+	found := review.PresetNote{Path: "Sanskrit.md", FileStat: domain.FileStat{Size: 7, Hash: "abc"}}
+
+	out, err := NewReadPresetResponse(found, nil, func(path string) string { return "title of " + path })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if out.At == nil || out.At.Size != 7 || out.At.Hash != "abc" {
+		t.Errorf("the fingerprint is %+v, want the one of the note", out.At)
+	}
+	if out.Preset == nil || out.Preset.Title != "title of Sanskrit.md" {
+		t.Errorf("the preset is %+v, want the title of its path", out.Preset)
 	}
 }
 
