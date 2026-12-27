@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -223,8 +224,41 @@ func TestCloseWaitsForTheRunningText(t *testing.T) {
 	select {
 	case <-closed:
 		t.Error("Close returned before the running read was released")
-	default:
+	case <-time.After(50 * time.Millisecond):
 	}
 	close(files.release)
 	<-closed
+}
+
+// removedFiles returns the file to the first read and has no file in the next one.
+type removedFiles struct {
+	texts.Vault
+	isRemoved bool
+}
+
+func (f *removedFiles) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
+	if f.isRemoved {
+		return nil, domain.FileStat{}, host.ErrNotExist
+	}
+	f.isRemoved = true
+	return f.Vault.Read(ctx, path)
+}
+
+func TestAFileRemovedBeforeItsTurnIsNoError(t *testing.T) {
+	space, queue := newSpaceWith("book.epub", testsupport.CreateImageEpub(t)), testsupport.NewQueue()
+	files := &removedFiles{Vault: space.Vault}
+	writer := texts.NewWriter(
+		func(domain.VaultID) texts.Vault { return files },
+		func(domain.VaultID) host.TextVersions { return space.Texts },
+		func(domain.VaultID) host.StoreWriter { return space.Folder },
+		queue, func(what string, err error) { t.Errorf("%s: %v", what, err) })
+	t.Cleanup(writer.Close)
+
+	if err := writer.WriteMissingText(t.Context(), texts.Request{Vault: "vault", Path: "book.epub"}); err != nil {
+		t.Errorf("WriteMissingText = %v, want no error", err)
+	}
+
+	if puts := space.Texts.ListPuts(); len(puts) != 0 {
+		t.Errorf("the versions are %+v, want none", puts)
+	}
 }

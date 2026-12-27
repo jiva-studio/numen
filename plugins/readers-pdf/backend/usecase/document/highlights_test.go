@@ -1,6 +1,7 @@
 package document
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"slices"
@@ -137,5 +138,32 @@ func TestGetHighlightsReturnsTheFailureToReachTheFile(t *testing.T) {
 		if !errors.Is(err, failure) || errors.Is(err, ErrText) {
 			t.Errorf("GetHighlights = %v, want %v", err, failure)
 		}
+	}
+}
+
+// repeatedTexts names the page it returns as the page after it.
+type repeatedTexts struct{ *testsupport.Texts }
+
+func (r repeatedTexts) ReadText(ctx context.Context, path string, id domain.TextVersionID, cursor string) (host.TextPage, error) {
+	page, err := r.Texts.ReadText(ctx, path, id, cursor)
+	if cursor != "" {
+		page.NextCursor = cursor
+	}
+	return page, err
+}
+
+func TestGetHighlightsEndsAtAPageThatNamesItselfAsTheNext(t *testing.T) {
+	space := newSpaceWith("tiny.pdf", nil)
+	setLayer(space)
+	reader := NewReader(
+		func(domain.VaultID) host.FileReader { return space.Vault },
+		func(domain.VaultID) LiveTexts { return repeatedTexts{space.Texts} }, nil)
+
+	if _, err := reader.GetHighlights(t.Context(), "vault", "tiny.pdf", []domain.ByteRange{{Start: 0, End: 40}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if cursors := space.Texts.ListCursors(); !slices.Equal(cursors, []string{"", "1"}) {
+		t.Errorf("the pages read are %q, want the first two", cursors)
 	}
 }

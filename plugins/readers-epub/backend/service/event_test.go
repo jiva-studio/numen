@@ -71,3 +71,9 @@ func TestAStartedPluginFollowsTheFeedOfTheShownVault(t *testing.T) {
 		}
 	}
 }
+
+func TestAnEventBeforeTheStartOfThePluginIsIgnored(t *testing.T) {
+	if err := NewApp().HandleEvent(t.Context(), "onFilesChanged:vault"); err != nil {
+		t.Errorf("HandleEvent = %v, want no error", err)
+	}
+}

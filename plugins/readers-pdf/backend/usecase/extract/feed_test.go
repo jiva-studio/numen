@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/testsupport"
@@ -221,4 +222,55 @@ func TestAFollowingThatFailsIsReported(t *testing.T) {
 	if !slices.Equal(reported, []string{"follow the file changes of vault"}) {
 		t.Errorf("reported %q, want the failure to follow the vault", reported)
 	}
+}
+
+func TestAResetWhoseReadingFailsKeepsNoCursor(t *testing.T) {
+	space, writer := testsupport.NewSpace("vault"), testsupport.NewTextRequests()
+	space.Feed.SetPage(host.FileChangeCursor{}, host.FileChangePage{Next: getCursor(9), IsReset: true})
+	space.Feed.SetPage(getCursor(0), host.FileChangePage{
+		Changes: []host.FileChange{{SourceID: 1, Path: "tiny.pdf", Event: host.EventFileAdded, Seq: 1}}, Next: getCursor(9),
+	})
+	writer.SetError("WriteMissingText tiny.pdf", errDisk)
+
+	if err := newFollower(t, space, writer).Follow(t.Context(), "vault"); !errors.Is(err, errDisk) {
+		t.Errorf("Follow = %v, want %v", err, errDisk)
+	}
+	if _, err := space.Folder.Read(t.Context(), extract.CursorFile); !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("reading the cursor = %v, want ErrNotExist", err)
+	}
+}
+
+// heldWriter returns from a request after its context is canceled and the test releases it.
+type heldWriter struct{ started, canceled, release chan struct{} }
+
+func (w heldWriter) WriteMissingText(ctx context.Context, _ extract.Request) error {
+	close(w.started)
+	<-ctx.Done()
+	close(w.canceled)
+	<-w.release
+	return ctx.Err()
+}
+
+func TestCloseWaitsForTheRunningFollow(t *testing.T) {
+	space := testsupport.NewSpace("vault")
+	writer := heldWriter{started: make(chan struct{}), canceled: make(chan struct{}), release: make(chan struct{})}
+	setCursor(t, space, getCursor(3))
+	setChangedFile(space, 3, "tiny.pdf")
+	follower := newFollower(t, space, writer)
+	follower.Wake(t.Context(), "vault")
+	<-writer.started
+
+	closed := make(chan struct{})
+	go func() {
+		follower.Close()
+		close(closed)
+	}()
+	<-writer.canceled
+	select {
+	case <-closed:
+		t.Error("Close returned while the follow was running")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(writer.release)
+	<-closed
 }

@@ -99,3 +99,23 @@ func TestGetPagesNamesTheFailureToOpenAFile(t *testing.T) {
 		t.Errorf("missing error %v, want ErrNotExist", missingErr)
 	}
 }
+
+// unclosedScan is a document of no pages whose Close fails.
+type unclosedScan struct{ PageScan }
+
+func (unclosedScan) GetPageCount() int { return 0 }
+
+func (unclosedScan) Close() error { return errWorker }
+
+var errWorker = errors.New("the worker is away")
+
+func TestGetPagesNamesTheFailureToCloseTheFile(t *testing.T) {
+	space := newSpaceWith("tiny.pdf", nil)
+	reader := NewReader(func(domain.VaultID) host.FileReader { return space.Vault }, nil, func([]byte) (PageScan, error) { return unclosedScan{}, nil })
+
+	_, _, err := reader.GetPages(t.Context(), "", "tiny.pdf")
+
+	if !errors.Is(err, ErrClose) || !errors.Is(err, errWorker) {
+		t.Errorf("GetPages = %v, want ErrClose wrapping %v", err, errWorker)
+	}
+}

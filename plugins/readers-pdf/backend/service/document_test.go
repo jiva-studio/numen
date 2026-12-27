@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -56,11 +57,11 @@ func TestDocumentServerEmptyPath(t *testing.T) {
 	documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(testsupport.NewSpace("vault"))))
 	ctx := t.Context()
 
-	if _, err := documents.GetDocument(ctx, api.GetDocumentRequest{Path: ""}); codeOf(err) != server.CodeInvalidArgument {
-		t.Errorf("GetDocument with empty path = %v, want invalid_argument", err)
+	if _, err := documents.GetDocument(ctx, api.GetDocumentRequest{Path: ""}); codeOf(err) != server.CodeInvalidArgument || !strings.Contains(err.Error(), "path required") {
+		t.Errorf("GetDocument with empty path = %v, want the path required", err)
 	}
-	if _, err := documents.GetHighlights(ctx, api.GetHighlightsRequest{Path: ""}); codeOf(err) != server.CodeInvalidArgument {
-		t.Errorf("GetHighlights with empty path = %v, want invalid_argument", err)
+	if _, err := documents.GetHighlights(ctx, api.GetHighlightsRequest{Path: ""}); codeOf(err) != server.CodeInvalidArgument || !strings.Contains(err.Error(), "path required") {
+		t.Errorf("GetHighlights with empty path = %v, want the path required", err)
 	}
 }
 
