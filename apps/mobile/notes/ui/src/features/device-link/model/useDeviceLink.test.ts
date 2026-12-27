@@ -60,7 +60,6 @@ const IDENTITY_OFFERED = {
 const LINKED = { link: { phase: LINK_PHASE.linked } }
 const DECLINED = { link: { phase: LINK_PHASE.failed, reason: LINK_REASON.declined } }
 
-/** A phone whose link starts as `started`, which every read answers until the test sets another answer. */
 function openLink(started: { link: { phase: number } }) {
   const startLink = vi.fn<IdentityAnswer<'startLink'>>(() => started)
   const getLink = vi.fn<IdentityAnswer<'getLink'>>(() => started)
