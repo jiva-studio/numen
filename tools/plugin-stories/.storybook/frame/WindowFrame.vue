@@ -3,39 +3,23 @@ import { computed } from 'vue'
 import {
   AudioLines,
   Book,
-  BookOpen,
-  Bot,
   FilePlus,
   FileText,
   Folder,
   FolderOpen,
   FolderTree,
-  Layers,
   Minus,
-  ScrollText,
-  Search,
-  Settings,
   Square,
   Waypoints,
   X,
 } from '@lucide/vue'
 import { Prose, Tree } from '@numen/ui'
-import type { Frame, TabIcon } from './frame'
+import type { Frame } from './frame'
 import { DEFAULT_NOTE, getNoteTitle, NOTES, OPEN, ROWS, VAULT_NAME } from './vault'
 
 const props = defineProps<{ frame: Frame }>()
 
-const TAB_ICONS: Record<TabIcon, typeof FileText> = {
-  note: FileText,
-  book: BookOpen,
-  plex: Waypoints,
-  agent: Bot,
-  audio: AudioLines,
-  logs: ScrollText,
-  search: Search,
-  settings: Settings,
-  deck: Layers,
-}
+const FILES_TAB = 'Files'
 
 const isWindows = computed(() => props.frame.platform === 'windows')
 const hasFiles = computed(() => props.frame.files !== false)
@@ -52,7 +36,7 @@ const open = computed(() => {
   return folder && !OPEN.includes(folder) ? [...OPEN, folder] : OPEN
 })
 const storyTabs = computed(() => [
-  props.frame.tab ?? { title: 'Untitled', icon: 'note' },
+  props.frame.tab ?? { title: 'Untitled' },
   ...(props.frame.otherTabs ?? []),
 ])
 const share = computed(() => props.frame.share ?? 0.6)
@@ -100,7 +84,7 @@ const getRowIcon = (id: string, isOpen: boolean) => {
         <div class="window-frame__strip">
           <span class="window-frame__tab" data-showing>
             <FolderTree class="window-frame__tab-icon" />
-            Files
+            {{ FILES_TAB }}
             <b>×</b>
           </span>
         </div>
@@ -148,7 +132,7 @@ const getRowIcon = (id: string, isOpen: boolean) => {
             class="window-frame__tab"
             :data-showing="index === 0 || undefined"
           >
-            <component :is="TAB_ICONS[tab.icon]" class="window-frame__tab-icon" />
+            <component :is="tab.icon ?? FileText" class="window-frame__tab-icon" />
             {{ tab.title }}
             <b v-if="index === 0">×</b>
           </span>

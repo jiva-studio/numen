@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import type { Plugin } from 'vite'
 import { UI_STYLES, removePresentRules } from '@numen/ui/vite'
-import { getCandidates, getUtilityCss } from '../../src/utilityCss.ts'
+import { getCandidates, getUtilityCss } from '../../../libs/plugin/sdk-ts/src/utilityCss.ts'
 
 /** The id the stories import the utilities of every plugin frontend by. */
 const STORY_UTILITIES = 'virtual:plugin-utilities.css'

@@ -12,7 +12,10 @@ export default [
   {
     // The page functions of shoot.mjs run in the browser.
     files: ['**/*.mjs'],
-    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser },
+      parserOptions: { tsconfigRootDir: import.meta.dirname },
+    },
     rules: { ...createStrictScriptRules() },
   },
   {

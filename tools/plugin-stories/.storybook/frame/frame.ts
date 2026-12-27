@@ -1,15 +1,13 @@
+import type { Component } from 'vue'
 import type { Decorator } from '@storybook/vue3-vite'
 import PhoneFrame from './PhoneFrame.vue'
 import WindowFrame from './WindowFrame.vue'
 import type { NotePath } from './vault'
 
-/** The icons a tab of the window is drawn with. */
-export type TabIcon =
-  'note' | 'book' | 'plex' | 'agent' | 'audio' | 'logs' | 'search' | 'settings' | 'deck'
-
+/** A tab of the window. One without an `icon` is drawn with the icon of a note. */
 export interface FrameTab {
   readonly title: string
-  readonly icon: TabIcon
+  readonly icon?: Component
 }
 
 /**

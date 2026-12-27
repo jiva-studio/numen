@@ -1,5 +1,6 @@
 /** The picture of a deck in a tab of the window. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { Layers } from '@lucide/vue'
 import { DECK_STATE } from '../../fixtures/deckTab'
 import DeckTab from './DeckTab.vue'
 
@@ -17,8 +18,8 @@ export const InTheWindow: Story = {
   parameters: {
     frame: {
       place: 'tab',
-      tab: { title: 'Sanskrit roots', icon: 'deck' },
-      otherTabs: [{ title: 'Sanskrit nouns', icon: 'deck' }],
+      tab: { title: 'Sanskrit roots', icon: Layers },
+      otherTabs: [{ title: 'Sanskrit nouns', icon: Layers }],
       selected: 'Decks/Sanskrit roots.md',
     },
     screenshot: [{ name: 'deck' }],
