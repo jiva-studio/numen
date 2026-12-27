@@ -1,6 +1,6 @@
 /**
  * The note calls of the phone over the answers a test sets: what each note is read as, what a write is answered, and
- * the changes the page is told of. It keeps no text of a write; a test that reads the note again sets what it reads.
+ * the changes the page receives. It keeps no text of a write; a test that reads the note again sets what it reads.
  */
 import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { createCoreTransport, type CoreAnswers } from '@numen/core-client/testing'
@@ -96,7 +96,7 @@ export function createNoteAnswers(texts: Readonly<Record<string, string>>) {
     answerWrite,
     setText,
     tell: (event: VaultChangeEvent): void => stream.send(event),
-    /** Sets what the note is read as from now on and tells the page that it changed. */
+    /** Sets what the note is read as from now on and sends the page its change. */
     changeText: (path: string, text: NoteText): void => {
       setText(path, text)
       stream.send({ paths: [path] })
