@@ -99,7 +99,7 @@ describe('moving the handle', () => {
     expect(getEmittedEvents(least)).toEqual([])
   })
 
-  it('moves ten steps under an arrow held with shift', async () => {
+  it('moves ten steps under an arrow with shift', async () => {
     const control = mountSlider()
     await handle(control).trigger('keydown', { key: 'ArrowRight', shiftKey: true })
     expect(getEmittedEvents(control)).toEqual([50])
