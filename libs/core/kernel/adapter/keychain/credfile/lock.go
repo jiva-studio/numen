@@ -24,6 +24,9 @@ const lockPollInterval = 20 * time.Millisecond
 var errLocked = errors.New("the file is locked")
 
 func (s *Store) changeEntries(ctx context.Context, work func() error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	select {
 	case s.writer <- struct{}{}:
 	case <-ctx.Done():

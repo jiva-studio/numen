@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/zalando/go-keyring"
@@ -107,22 +108,25 @@ func (b *cancelingBackend) Set(name, _ string) error { b.stored <- name; return 
 func (b *cancelingBackend) Delete(string) error      { return nil }
 
 func TestAKeyIsNotMovedIntoTheKeychainOnceTheContextEnded(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	backend := &cancelingBackend{cancel: cancel, stored: make(chan string, 1)}
-	store := newTestStore(t.TempDir())
-	store.backend = backend
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		backend := &cancelingBackend{cancel: cancel, stored: make(chan string, 1)}
+		store := newTestStore(t.TempDir())
+		store.backend = backend
 
-	err := store.moveToKeychain(ctx, entryName, valueOne)
+		err := store.moveToKeychain(ctx, entryName, valueOne)
 
-	if !errors.Is(err, context.Canceled) {
-		t.Errorf("moveToKeychain = %v, want context.Canceled", err)
-	}
-	select {
-	case name := <-backend.stored:
-		t.Errorf("%s was stored after the context ended", name)
-	default:
-	}
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("moveToKeychain = %v, want context.Canceled", err)
+		}
+		synctest.Wait()
+		select {
+		case name := <-backend.stored:
+			t.Errorf("%s was stored after the context ended", name)
+		default:
+		}
+	})
 }
 
 func TestAReachableKeychainIsProbedOnce(t *testing.T) {
