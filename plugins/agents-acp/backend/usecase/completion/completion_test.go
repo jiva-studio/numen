@@ -144,7 +144,7 @@ func newChunks(texts ...string) []acp.Update {
 	return updates
 }
 
-func checkUnavailable(t *testing.T, err error) {
+func checkUnavailableError(t *testing.T, err error) {
 	t.Helper()
 	retryAfter, isTryNext := connection.IsTryNext(err)
 	if !isTryNext || retryAfter != 0 || err.Error() != connection.ReasonUnavailable.String() {
@@ -261,7 +261,7 @@ func TestATurnThatOutlastsTheRequestTimeoutIsUnavailable(t *testing.T) {
 
 			_, err := subject.Complete(t.Context(), newCall(nil), newQuestion())
 
-			checkUnavailable(t, err)
+			checkUnavailableError(t, err)
 			if !session.deadline.Equal(want) {
 				t.Errorf("with the setting %v the turn had to end by %v, want %v", setting, session.deadline, want)
 			}
@@ -328,7 +328,7 @@ func TestAProgramThatIsNotFoundIsUnavailable(t *testing.T) {
 
 			_, err = subject.Complete(t.Context(), newCall(nil), newQuestion())
 
-			checkUnavailable(t, err)
+			checkUnavailableError(t, err)
 			if len(sessions.starts) != 0 {
 				t.Errorf("%d sessions were opened", len(sessions.starts))
 			}

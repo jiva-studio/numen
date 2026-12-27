@@ -147,7 +147,6 @@ func newValidDeps() Dependencies {
 	}
 }
 
-// sendAll sends every report to a turn that serves note_read and note_write, and returns its frames.
 func sendAll(t *testing.T, reports ...func(*turn) error) []*contract.TaskFrame {
 	t.Helper()
 	var frames []*contract.TaskFrame
