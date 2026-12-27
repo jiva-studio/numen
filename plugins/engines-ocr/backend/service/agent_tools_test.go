@@ -50,8 +50,7 @@ func TestRecognitionCreateAnswersWithTheStateOfTheRecognition(t *testing.T) {
 	s.checkAnswer(t, `{"taskId":"recognize:Physics:books/scan.pdf","path":"books/scan.pdf","state":"started"}`)
 	s.waitUntilStarted(t)
 	s.checkAnswer(t, `{"taskId":"recognize:Physics:books/scan.pdf","path":"books/scan.pdf","state":"running"}`)
-	close(s.recognizer.release)
-	s.launcher.Close()
+	s.finishRun(t)
 
 	if puts := s.space.Texts.ListPuts(); len(puts) != 1 || puts[0].Path != scanPath {
 		t.Errorf("the versions put are %+v, want that of the scan", puts)

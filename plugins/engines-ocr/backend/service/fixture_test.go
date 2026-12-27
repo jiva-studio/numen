@@ -132,3 +132,13 @@ func waitUntil(t *testing.T, what string, condition func() bool) {
 		}
 	}
 }
+
+func (s *toolFixture) finishRun(t *testing.T) {
+	t.Helper()
+	close(s.recognizer.release)
+	waitUntil(t, "the recognition of the scan ended", func() bool {
+		isRunning, err := s.launcher.IsRunning(t.Context(), "Physics", scanPath)
+		return err == nil && !isRunning
+	})
+	s.launcher.Close()
+}

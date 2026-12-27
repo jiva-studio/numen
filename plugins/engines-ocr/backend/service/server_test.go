@@ -33,8 +33,7 @@ func TestTheHandlerOfCreateTextAnswersWhileTheTaskRecognizes(t *testing.T) {
 	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].ID != scanTask {
 		t.Errorf("the tasks are %+v, want that of the scan", tasks)
 	}
-	close(s.recognizer.release)
-	s.launcher.Close()
+	s.finishRun(t)
 	if puts := s.space.Texts.ListPuts(); len(puts) != 1 {
 		t.Errorf("the versions put are %+v, want that of the scan", puts)
 	}

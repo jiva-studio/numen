@@ -440,6 +440,7 @@ func TestARunCanceledAtTheEndOfItsTurnReturnsItsResult(t *testing.T) {
 		s.connect(t, hosted)
 
 		res, err := s.run(ctx, Request{Vault: "Physics", Path: book})
+		cancel()
 
 		if !errors.Is(err, context.Canceled) || res != (Result{Pages: 2, IsEmpty: isBlank}) {
 			t.Errorf("the run returned %+v, %v, want two pages, empty %v, and %v", res, err, isBlank, context.Canceled)
