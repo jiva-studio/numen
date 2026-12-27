@@ -459,9 +459,12 @@ describe('a box with more of its title to show', () => {
   it('says it is no longer open when its note is removed', async () => {
     const node = await rest(mountExpandedNode())
 
+    const onSettle = vi.fn()
+    await node.setProps({ onSettle })
+
     node.unmount()
 
-    expect(node.emitted('settle')).toStrictEqual([[true], [false]])
+    expect(onSettle).toHaveBeenCalledExactlyOnceWith(false)
   })
 
   it('begins the wait again where the picture moved it under the hand', async () => {
