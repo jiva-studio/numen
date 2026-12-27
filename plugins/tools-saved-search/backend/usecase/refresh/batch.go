@@ -126,9 +126,9 @@ func (b *Batch) MarkStale(ctx context.Context, vault domain.VaultID) error {
 // search without a good run is running from the start of the batch. Before each search the batch lets the
 // interactive runs of the vault that wait go first, and an interactive run that comes cancels the search
 // of the batch on its way. The note of that search stays running, and the batch runs it again when it is
-// still due after the interactive run. Its searches are background searches, for
-// which the core shows no task; it reports the runs as one task of the plugin. When a stale search waits,
-// a timer runs RunDue again at the end of its wait, for as long as the process lives.
+// still due after the interactive run. Its searches are background searches, for which the core shows no
+// task; it reports the runs as one task of the plugin. When a stale search waits, a timer runs RunDue
+// again at the end of its wait, for as long as the process lives.
 func (b *Batch) RunDue(ctx context.Context, vault domain.VaultID) error {
 	unlock, err := b.locks.lockBatch(ctx, vault)
 	if err != nil {
