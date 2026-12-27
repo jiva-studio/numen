@@ -3,11 +3,14 @@ package library
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/internal/testsupport"
+	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/textplace"
 )
 
 type stubFileReader struct {
@@ -362,4 +365,77 @@ func TestReadVersionAndFindPage(t *testing.T) {
 			t.Fatalf("got (%d, %d), want (0, 0)", start, end)
 		}
 	})
+}
+
+func TestReadReturnsTheRangeWithItsVersionAndItsPlaces(t *testing.T) {
+	version := domain.TextVersion{Path: "Tides.pdf", PluginID: "ocr", Key: "v1", Kind: "ocr"}
+	stored := &testsupport.Library{
+		Versions: host.TextVersionList{Live: version.GetID(), Versions: []domain.TextVersion{
+			version, {Path: "Tides.pdf", PluginID: "ocr", Key: "v0", Kind: "draft"},
+		}},
+		Range: host.TextRange{Start: 4, Size: 30, Segments: []domain.TextSegment{
+			{Text: "high ", Selector: `{"page":1}`}, {Text: "low", Selector: `{"page":2}`},
+		}},
+	}
+	vault := testsupport.NewVault(nil)
+
+	got, err := New(vault, vault, stored, stored, stored).Read(t.Context(), ReadRequest{Path: "Tides.pdf", Start: 4, Length: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	next := 12
+	want := Text{
+		Path: "Tides.pdf", Kind: "ocr", Version: "ocr/v1", Text: "high low", Start: 4, Size: 30, NextStart: &next,
+		Ranges: []Range{{Start: 4, Length: 5, Place: &textplace.Place{Page: 1}}, {Start: 9, Length: 3, Place: &textplace.Place{Page: 2}}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Read gave %+v, want %+v", got, want)
+	}
+	if calls := []testsupport.Call{{"ReadTextRange", "Tides.pdf", version.GetID(), 4, 8}}; !reflect.DeepEqual(stored.Calls, calls) {
+		t.Errorf("the host got %+v, want %+v", stored.Calls, calls)
+	}
+}
+
+func TestReadOfATextFileReturnsThePartAndWhereTheTextContinues(t *testing.T) {
+	next := 9
+	for _, c := range []struct {
+		text string
+		next *int
+	}{
+		{"flows", &next},
+		{"flows from hot to cold", nil},
+	} {
+		files := &stubFileReader{readRangeFn: func(_ context.Context, _ string, start, _ int) (host.FileRange, error) {
+			return host.FileRange{Text: c.text, Start: start, Stat: domain.FileStat{Size: 26}}, nil
+		}}
+
+		got, err := New(files, &stubNoteLookup{}, &stubVersionLister{}, &stubTextReader{}, &stubTextSearch{}).
+			Read(t.Context(), ReadRequest{Path: "Heat.md", Start: 4})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if want := (Text{Path: "Heat.md", Text: c.text, Start: 4, Size: 26, NextStart: c.next}); !reflect.DeepEqual(got, want) {
+			t.Errorf("Read gave %+v, want %+v", got, want)
+		}
+	}
+}
+
+func TestReadRejectsAPartThatIsNotValidBeforeItAsksTheHost(t *testing.T) {
+	versions := &stubVersionLister{listFn: func(context.Context, string) (host.TextVersionList, error) {
+		t.Error("Read listed the text versions")
+		return host.TextVersionList{}, nil
+	}}
+	uc := New(&stubFileReader{}, &stubNoteLookup{}, versions, &stubTextReader{}, &stubTextSearch{})
+	for _, in := range []ReadRequest{
+		{Path: "Tides.pdf", Page: 2, Start: 5},
+		{Path: "Tides.pdf", Page: -1},
+		{Path: "Tides.pdf", Start: -1},
+		{Path: "Tides.pdf", Length: -1},
+	} {
+		if got, err := uc.Read(t.Context(), in); err == nil {
+			t.Errorf("Read of %+v gave %+v, want an error", in, got)
+		}
+	}
 }

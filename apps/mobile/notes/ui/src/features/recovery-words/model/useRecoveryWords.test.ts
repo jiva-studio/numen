@@ -1,15 +1,20 @@
 /**
  * The backup of the recovery words the core of the phone keeps: the words shown after the screen lock, the check of
- * three of them, which makes the backup, and the line under the words after they were copied or not. The core is the
- * in-memory IdentityService; the native half is the NumenCore plugin of Capacitor.
+ * three of them, which makes the backup, and the line under the words after they were copied or not. The native half is
+ * the NumenCore plugin of Capacitor.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import type * as Capacitor from '@capacitor/core'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
 import { createIdentityApi } from '@/entities/identity'
 import { SCREEN_LOCK_CANCELED } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
-import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
+import {
+  RECOVERY_WORDS,
+  createScriptedIdentityRpc,
+  type IdentityAnswer,
+} from '@/shared/testing/identityWire'
 import { useRecoveryWords } from './useRecoveryWords'
 
 const numenCore = vi.hoisted(() => ({
@@ -30,23 +35,40 @@ const drawPositions = (): ((limit: number) => number) => {
 
 const NO_NOTICE = { text: '', isProblem: false }
 
-function openBackup(core: ReturnType<typeof createIdentityCore>) {
+const NO_KEPT_WORDS = {
+  error: WIRE_ERROR_CODE.NOT_FOUND,
+  detail: 'this device keeps no recovery words',
+}
+
+const RIGHT_ANSWERS = [
+  { position: 3, word: 'thank' },
+  { position: 7, word: 'worth' },
+  { position: 11, word: 'orbit' },
+]
+
+const getSentPositions = (confirm: Mock<IdentityAnswer<'confirmRecoveryWords'>>) =>
+  confirm.mock.calls.map(([sent]) => sent.answers.map(({ position, word }) => ({ position, word })))
+
+function openBackup() {
+  const getRecoveryWords = vi.fn<IdentityAnswer<'getRecoveryWords'>>(() => ({
+    words: [...RECOVERY_WORDS],
+  }))
+  const confirmRecoveryWords = vi.fn<IdentityAnswer<'confirmRecoveryWords'>>(() => ({}))
   const failures: ActionFailure[] = []
   const words = useRecoveryWords(
-    { identity: createIdentityApi(core.rpc), words: createRecoveryWordsApi() },
+    {
+      identity: createIdentityApi(
+        createScriptedIdentityRpc({ getRecoveryWords, confirmRecoveryWords }),
+      ),
+      words: createRecoveryWordsApi(),
+    },
     (failure) => failures.push(failure),
     drawPositions(),
   )
-  return { core, words, failures }
+  return { getRecoveryWords, confirmRecoveryWords, words, failures }
 }
 
-async function createWords() {
-  const core = createIdentityCore()
-  await createIdentityApi(core.rpc).createIdentity(RECOVERY_WORDS)
-  return openBackup(core)
-}
-
-function enterWords(words: Awaited<ReturnType<typeof createWords>>['words'], typed: string[]): void {
+function enterWords(words: ReturnType<typeof openBackup>['words'], typed: string[]): void {
   words.check.positions.value.forEach((position, index) => words.check.setEntered(position, typed[index] ?? ''))
 }
 
@@ -58,12 +80,12 @@ beforeEach(() => {
 
 describe('useRecoveryWords showing the kept words', () => {
   it('shows the words the core keeps once the screen lock passed', async () => {
-    const { core, words } = await createWords()
+    const { getRecoveryWords, words } = openBackup()
 
     await words.actions.open('show')
 
     expect(numenCore.checkScreenLock).toHaveBeenCalledTimes(1)
-    expect(core.calls.getRecoveryWords).toBe(1)
+    expect(getRecoveryWords).toHaveBeenCalledTimes(1)
     expect(words.step.value).toBe('words')
     expect(words.shown.value).toStrictEqual(RECOVERY_WORDS)
   })
@@ -72,11 +94,11 @@ describe('useRecoveryWords showing the kept words', () => {
     numenCore.checkScreenLock.mockRejectedValue(
       Object.assign(new Error('Authentication canceled'), { code: SCREEN_LOCK_CANCELED }),
     )
-    const { core, words, failures } = await createWords()
+    const { getRecoveryWords, words, failures } = openBackup()
 
     await words.actions.open('show')
 
-    expect(core.calls.getRecoveryWords).toBe(0)
+    expect(getRecoveryWords).not.toHaveBeenCalled()
     expect(words.step.value).toBe('hidden')
     expect(words.shown.value).toStrictEqual([])
     expect(words.notice.value).toStrictEqual(NO_NOTICE)
@@ -85,11 +107,11 @@ describe('useRecoveryWords showing the kept words', () => {
 
   it('asks the core for no word when the screen lock did not pass, and says why', async () => {
     numenCore.checkScreenLock.mockRejectedValue(new Error('Too many attempts'))
-    const { core, words, failures } = await createWords()
+    const { getRecoveryWords, words, failures } = openBackup()
 
     await words.actions.open('show')
 
-    expect(core.calls.getRecoveryWords).toBe(0)
+    expect(getRecoveryWords).not.toHaveBeenCalled()
     expect(words.step.value).toBe('hidden')
     expect(words.shown.value).toStrictEqual([])
     expect(words.notice.value).toStrictEqual(NO_NOTICE)
@@ -98,15 +120,15 @@ describe('useRecoveryWords showing the kept words', () => {
     ])
   })
 
-  it('hides the words and keeps them in the core', async () => {
-    const { core, words } = await createWords()
+  it('hides the words and leaves them in the core', async () => {
+    const { confirmRecoveryWords, words } = openBackup()
     await words.actions.open('show')
 
     words.actions.hide()
 
     expect(words.step.value).toBe('hidden')
     expect(words.shown.value).toStrictEqual([])
-    expect(core.getKeptWords()).toStrictEqual([...RECOVERY_WORDS])
+    expect(confirmRecoveryWords).not.toHaveBeenCalled()
   })
 })
 
@@ -114,7 +136,7 @@ describe('useRecoveryWords hiding the words', () => {
   it('shows no words that arrive after the words were hidden', async () => {
     let unlock: () => void = () => undefined
     numenCore.checkScreenLock.mockReturnValue(new Promise((resolve) => (unlock = () => resolve(undefined))))
-    const { words } = await createWords()
+    const { words } = openBackup()
 
     const opening = words.actions.open('show')
     words.actions.hide()
@@ -128,7 +150,7 @@ describe('useRecoveryWords hiding the words', () => {
 
 describe('useRecoveryWords checking three words', () => {
   it('asks for the words #3, #7 and #11 after the person wrote the words down', async () => {
-    const { words } = await createWords()
+    const { words } = openBackup()
     await words.actions.open('check')
 
     words.actions.startCheck()
@@ -138,28 +160,21 @@ describe('useRecoveryWords checking three words', () => {
   })
 
   it('makes the backup with three right words, hides the words and says they were checked', async () => {
-    const { core, words } = await createWords()
+    const { confirmRecoveryWords, words } = openBackup()
     await words.actions.open('check')
     words.actions.startCheck()
     enterWords(words, ['thank', 'Worth ', 'orbit'])
 
     expect(await words.actions.confirm()).toBe(true)
 
-    expect(core.sent.confirmed).toStrictEqual([
-      [
-        { position: 3, word: 'thank' },
-        { position: 7, word: 'worth' },
-        { position: 11, word: 'orbit' },
-      ],
-    ])
-    expect(core.getKeptWords()).toBeUndefined()
+    expect(getSentPositions(confirmRecoveryWords)).toStrictEqual([RIGHT_ANSWERS])
     expect(words.step.value).toBe('hidden')
     expect(words.shown.value).toStrictEqual([])
     expect(words.notice.value).toStrictEqual({ text: 'Recovery words checked', isProblem: false })
   })
 
   it('marks a wrong word, keeps the check open and sends nothing to the core', async () => {
-    const { core, words } = await createWords()
+    const { confirmRecoveryWords, words } = openBackup()
     await words.actions.open('check')
     words.actions.startCheck()
     enterWords(words, ['thank', 'wave', 'orbit'])
@@ -168,13 +183,12 @@ describe('useRecoveryWords checking three words', () => {
 
     expect(words.check.wrong.value).toStrictEqual([7])
     expect(words.step.value).toBe('check')
-    expect(core.calls.confirmRecoveryWords).toBe(0)
-    expect(core.getKeptWords()).toStrictEqual([...RECOVERY_WORDS])
+    expect(confirmRecoveryWords).not.toHaveBeenCalled()
     expect(words.notice.value).toStrictEqual({ text: 'Some words are not valid.', isProblem: true })
   })
 
   it('takes the mark off a word once the person types it again', async () => {
-    const { words } = await createWords()
+    const { words } = openBackup()
     await words.actions.open('check')
     words.actions.startCheck()
     enterWords(words, ['thank', 'wave', 'orbit'])
@@ -186,7 +200,7 @@ describe('useRecoveryWords checking three words', () => {
   })
 
   it('goes back from the check to the words', async () => {
-    const { words } = await createWords()
+    const { words } = openBackup()
     await words.actions.open('check')
     words.actions.startCheck()
 
@@ -197,20 +211,20 @@ describe('useRecoveryWords checking three words', () => {
   })
 
   it('checks the words of a new identity it is given, without the screen lock', async () => {
-    const { core, words } = await createWords()
+    const { confirmRecoveryWords, words } = openBackup()
 
     words.actions.startCheck(RECOVERY_WORDS)
     enterWords(words, ['thank', 'worth', 'orbit'])
 
     expect(await words.actions.confirm()).toBe(true)
     expect(numenCore.checkScreenLock).not.toHaveBeenCalled()
-    expect(core.getKeptWords()).toBeUndefined()
+    expect(getSentPositions(confirmRecoveryWords)).toStrictEqual([RIGHT_ANSWERS])
   })
 })
 
 describe('useRecoveryWords handing the words off the phone', () => {
   it('copies the words numbered one a line and says the clipboard is cleared in a minute', async () => {
-    const { words } = await createWords()
+    const { words } = openBackup()
 
     await words.handOff.copy(RECOVERY_WORDS)
 
@@ -225,7 +239,7 @@ describe('useRecoveryWords handing the words off the phone', () => {
 
   it('reports why the words were not copied', async () => {
     numenCore.copySensitiveText.mockRejectedValue(new Error('the clipboard is busy'))
-    const { words, failures } = await createWords()
+    const { words, failures } = openBackup()
 
     await words.handOff.copy(RECOVERY_WORDS)
 
@@ -237,7 +251,7 @@ describe('useRecoveryWords handing the words off the phone', () => {
 
   it('reports why the share sheet did not open', async () => {
     numenCore.shareText.mockRejectedValue(new Error('no app can share text'))
-    const { words, failures } = await createWords()
+    const { words, failures } = openBackup()
 
     await words.handOff.share(RECOVERY_WORDS)
 
@@ -250,7 +264,7 @@ describe('useRecoveryWords handing the words off the phone', () => {
 
 describe('useRecoveryWords before anything is shown', () => {
   it('shows nothing and hides the words on Done before any check', async () => {
-    const { words } = await createWords()
+    const { words } = openBackup()
 
     expect(words.step.value).toBe('hidden')
     expect(words.purpose.value).toBe('show')
@@ -261,11 +275,12 @@ describe('useRecoveryWords before anything is shown', () => {
 
 describe('useRecoveryWords when the core keeps no words', () => {
   it('says why the words could not be shown and shows none', async () => {
-    const { core, words, failures } = openBackup(createIdentityCore())
+    const { getRecoveryWords, words, failures } = openBackup()
+    getRecoveryWords.mockReturnValue(NO_KEPT_WORDS)
 
     await words.actions.open('show')
 
-    expect(core.calls.getRecoveryWords).toBe(1)
+    expect(getRecoveryWords).toHaveBeenCalledTimes(1)
     expect(words.step.value).toBe('hidden')
     expect(words.shown.value).toStrictEqual([])
     expect(words.notice.value).toStrictEqual(NO_NOTICE)
@@ -275,25 +290,26 @@ describe('useRecoveryWords when the core keeps no words', () => {
   })
 
   it('says why the words could not be checked and keeps the check open', async () => {
-    const { core, words, failures } = openBackup(createIdentityCore())
+    const { confirmRecoveryWords, words, failures } = openBackup()
+    confirmRecoveryWords.mockReturnValue(NO_KEPT_WORDS)
     words.actions.startCheck(RECOVERY_WORDS)
     enterWords(words, ['thank', 'worth', 'orbit'])
 
     expect(await words.actions.confirm()).toBe(false)
 
-    expect(core.calls.confirmRecoveryWords).toBe(1)
+    expect(confirmRecoveryWords).toHaveBeenCalledTimes(1)
     expect(words.step.value).toBe('check')
     expect(words.isBusy.value).toBe(false)
     expect(words.notice.value).toStrictEqual(NO_NOTICE)
     expect(failures).toStrictEqual([
-      { title: 'Recovery words not checked', reason: 'No recovery words are kept' },
+      { title: 'Recovery words not checked', reason: 'This device keeps no recovery words' },
     ])
   })
 })
 
 describe('useRecoveryWords going back from the check', () => {
   it('returns to the check on Done after the person went back to the words of a new identity', async () => {
-    const { words } = await createWords()
+    const { words } = openBackup()
     words.actions.startCheck(RECOVERY_WORDS)
     words.actions.back()
 
@@ -304,7 +320,7 @@ describe('useRecoveryWords going back from the check', () => {
   })
 
   it('forgets the words typed and the marks of the check when the words are hidden', async () => {
-    const { words } = await createWords()
+    const { words } = openBackup()
     words.actions.startCheck(RECOVERY_WORDS)
     enterWords(words, ['thank', 'wave', 'orbit'])
     await words.actions.confirm()
@@ -319,7 +335,7 @@ describe('useRecoveryWords going back from the check', () => {
 
 describe('useRecoveryWords confirming twice', () => {
   it('is busy while the backup is made and makes it once for two taps', async () => {
-    const { core, words } = await createWords()
+    const { confirmRecoveryWords, words } = openBackup()
     words.actions.startCheck(RECOVERY_WORDS)
     enterWords(words, ['thank', 'worth', 'orbit'])
 
@@ -329,7 +345,7 @@ describe('useRecoveryWords confirming twice', () => {
 
     expect(await second).toBe(false)
     expect(await first).toBe(true)
-    expect(core.calls.confirmRecoveryWords).toBe(1)
+    expect(confirmRecoveryWords).toHaveBeenCalledTimes(1)
     expect(words.isBusy.value).toBe(false)
   })
 })

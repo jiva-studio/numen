@@ -126,20 +126,12 @@ func (v *Vault) SetIndexState(state host.IndexState) {
 	v.state = state
 }
 
-// Scans returns the lists of paths the plugin requested the index to scan, in order.
-func (v *Vault) Scans() [][]string {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	return append([][]string(nil), v.scanned...)
-}
-
 func (v *Vault) Scan(ctx context.Context, paths []string) error {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
 	if err := v.checkContext(ctx); err != nil {
 		return err
 	}
-	v.scanned = append(v.scanned, append([]string(nil), paths...))
 	v.rescan(paths...)
 	return nil
 }

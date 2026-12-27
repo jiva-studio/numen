@@ -5,26 +5,14 @@
  * identity. It counts every call it gets.
  */
 import { WIRE_ERROR_CODE } from '@numen/core-client'
-
-/** The text of the QR code the phone shows, and the one the camera of the phone reads from the computer. */
-export const LINK_TEXT = 'numen://link?v=1&c=8f3a-test-channel'
-
-/** The computer that scans the code of the phone. */
-export const NEW_DEVICE = { name: 'Studio laptop', fingerprint: '5E5E 6F6F 7A7A 8B8B' } as const
-
-const PHASE = {
-  waitingForChannel: 1,
-  waitingForPeer: 2,
-  confirmPeer: 3,
-  waitingForAccept: 4,
-  confirmAccount: 6,
-  linked: 7,
-  failed: 8,
-} as const
-
-const ROLE = { host: 1, joiner: 2 } as const
-const MODE = { show: 1, scan: 2 } as const
-const REASON = { declined: 1, cancelled: 4 } as const
+import {
+  LINK_MODE as MODE,
+  LINK_PHASE as PHASE,
+  LINK_REASON as REASON,
+  LINK_ROLE as ROLE,
+  LINK_TEXT,
+  NEW_DEVICE,
+} from './identityWire'
 
 interface WireLink {
   phase: number
