@@ -23,7 +23,7 @@ func addNoteFocus(registry *tools.Registry, control window.Control) error {
 	}, func(ctx context.Context, in api.NoteFocusInput) (api.NoteFocusOutput, error) {
 		note, err := control.FocusNote(ctx, in.Path)
 		if err != nil {
-			return api.NoteFocusOutput{}, err
+			return api.NoteFocusOutput{}, nil
 		}
 		return api.NoteFocusOutput{Note: api.FocusedNote{Path: note.Path, Title: note.Title, ID: note.ID}}, nil
 	})

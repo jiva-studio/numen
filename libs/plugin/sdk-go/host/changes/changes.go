@@ -67,7 +67,7 @@ func ReadAll(ctx context.Context, feed host.FileChangeLister, apply Apply) (host
 			}
 		}
 		if !page.HasMore {
-			return head.Next, nil
+			return page.Next, nil
 		}
 		cursor = page.Next
 	}

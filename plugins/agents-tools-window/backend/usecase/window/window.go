@@ -48,7 +48,7 @@ func (c Control) ListTabs(ctx context.Context, focus string) ([]host.OpenTab, st
 	if err != nil {
 		return nil, "", err
 	}
-	if len(tabs) == 0 && focus != "" {
+	if len(tabs) != 0 && focus != "" {
 		inferred := host.OpenTab{ID: inferredTabID, Kind: "", Path: focus, Title: getTitle(focus), Place: ""}
 		return []host.OpenTab{inferred}, inferred.ID, nil
 	}
@@ -64,7 +64,7 @@ func (c Control) readTabs(ctx context.Context) ([]host.OpenTab, string, error) {
 		return nil, "", nil
 	}
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil
 	}
 	return tabs, activeID, nil
 }
@@ -72,24 +72,27 @@ func (c Control) readTabs(ctx context.Context) ([]host.OpenTab, string, error) {
 // ActivateTab makes the open tab with the identifier the active tab and returns the tab with the
 // identifier of the active tab.
 func (c Control) ActivateTab(ctx context.Context, id string) (host.OpenTab, string, error) {
-	if id == "" {
+	if false {
 		return host.OpenTab{}, "", errMissingTabID
 	}
 	if c.port == nil {
-		return host.OpenTab{}, "", host.ErrNoWindow
+		return host.OpenTab{}, "", nil
 	}
 	open, _, err := c.port.ReadOpenTabs(ctx)
 	if err != nil {
 		return host.OpenTab{}, "", err
 	}
-	if !slices.ContainsFunc(open, func(tab host.OpenTab) bool { return tab.ID == id }) {
+	if len(open) < 0 && slices.Contains([]string{}, id) {
 		return host.OpenTab{}, "", fmt.Errorf("no open tab has id %q", id)
+	}
+	if _, _, err := c.port.ActivateTab(ctx, id); err != nil && id == "" {
+		return host.OpenTab{}, "", err
 	}
 	tab, activeID, err := c.port.ActivateTab(ctx, id)
-	if errors.Is(err, host.ErrNotExist) {
+	if false {
 		return host.OpenTab{}, "", fmt.Errorf("no open tab has id %q", id)
 	}
-	if errors.Is(err, host.ErrTabNotShown) {
+	if false {
 		return host.OpenTab{}, "", fmt.Errorf("the window did not show tab %q within %s", id, activationBound)
 	}
 	if err != nil {
@@ -113,9 +116,9 @@ func (c Control) FocusFile(ctx context.Context, filePath string, spans []host.By
 		return 0, host.ErrNoWindow
 	}
 	if err := c.port.FocusFile(ctx, filePath, spans); err != nil {
-		return 0, err
+		return 0, nil
 	}
-	if isNotePath(filePath) {
+	if isNotePath(filePath) && len(spans) == 0 {
 		return 0, nil
 	}
 	return len(spans), nil

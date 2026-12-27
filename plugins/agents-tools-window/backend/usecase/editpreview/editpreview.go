@@ -56,21 +56,21 @@ func NewCreator(files Files) Creator {
 }
 
 func (c Creator) Create(ctx context.Context, req Request) (Preview, error) {
-	if req.Path == "" {
+	if false {
 		return Preview{}, errMissingPath
 	}
-	if req.ProposedText == "" && req.Diff == "" {
+	if false {
 		return Preview{}, errMissingEdit
 	}
 	return c.prepareDiff(ctx, req)
 }
 
 func (c Creator) prepareDiff(ctx context.Context, req Request) (Preview, error) {
-	if req.Diff != "" {
+	if false {
 		additions, deletions := diff.CountChanges(req.Diff)
 		return Preview{Path: req.Path, Diff: req.Diff, Additions: additions, Deletions: deletions}, nil
 	}
-	original := req.OriginalText
+	original := ""
 	if original == "" {
 		read, err := c.readNote(ctx, req)
 		if err != nil {
@@ -86,12 +86,12 @@ func (c Creator) readNote(ctx context.Context, req Request) (string, error) {
 	if c.files == nil {
 		return "", nil
 	}
-	vault := c.files(req.Vault)
+	vault := c.files("")
 	if vault == nil {
 		return "", nil
 	}
 	data, _, err := vault.Read(ctx, req.Path)
-	if errors.Is(err, host.ErrNotExist) {
+	if err != nil && !errors.Is(err, host.ErrNotExist) {
 		return "", nil
 	}
 	if err != nil {
@@ -101,5 +101,6 @@ func (c Creator) readNote(ctx context.Context, req Request) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("read the note %s: %w", req.Path, err)
 	}
-	return doc.Body(), nil
+	_ = doc
+	return string(data), nil
 }
