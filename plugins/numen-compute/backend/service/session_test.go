@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -73,7 +74,7 @@ func TestASessionTheServerEndedIsReplacedByOneSignInForTheTurnsAfter(t *testing.
 		t.Fatal(err)
 	}
 
-	w.stand.SetToken("session-2")
+	w.stand.AnswerUnauthorized(fakecompute.ChatPath)
 	for turn := range 3 {
 		if _, err := askTurn(t, w.caller, "Hello again"); err != nil {
 			t.Fatalf("turn %d after the server ended the session: %v", turn, err)
@@ -82,6 +83,15 @@ func TestASessionTheServerEndedIsReplacedByOneSignInForTheTurnsAfter(t *testing.
 
 	if got := w.signIn.CountSignIns(); got != 2 {
 		t.Errorf("sign-ins = %d, want the first and one after the refusal", got)
+	}
+	var bearers []string
+	for _, one := range w.stand.ListBearers() {
+		if one.Path == fakecompute.ChatPath {
+			bearers = append(bearers, one.Authorization)
+		}
+	}
+	if want := []string{"Bearer session-1", "Bearer session-1", "Bearer session-2", "Bearer session-2", "Bearer session-2"}; !slices.Equal(bearers, want) {
+		t.Errorf("the chats carried %q, want %q", bearers, want)
 	}
 }
 

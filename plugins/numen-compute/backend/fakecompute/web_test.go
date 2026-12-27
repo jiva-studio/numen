@@ -25,7 +25,7 @@ func postWeb(t *testing.T, server *fakecompute.Server, path, body string) (int, 
 }
 
 func TestASearchOfOneQueryIsRecordedAsAListOfOne(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	server.SetSearchResults(fakecompute.SearchResult{Title: "Green tea", URL: "https://example.org/tea", Snippet: "Leaves.", Date: "", LastUpdated: ""})
 
 	status, answer := postWeb(t, server, fakecompute.SearchPath, `{"query":"green tea","max_results":5,"search_type":"fast"}`)
@@ -40,18 +40,29 @@ func TestASearchOfOneQueryIsRecordedAsAListOfOne(t *testing.T) {
 	}
 }
 
-func TestASearchOfSixQueriesIsRefused(t *testing.T) {
-	server := fakecompute.New(token)
+func TestASearchWithoutAQueryIsABadRequest(t *testing.T) {
+	server := fakecompute.New()
 
-	status, _ := postWeb(t, server, fakecompute.SearchPath, `{"query":["a","b","c","d","e","f"]}`)
+	status, _ := postWeb(t, server, fakecompute.SearchPath, `{"query":[]}`)
 
 	if status != http.StatusBadRequest || len(server.ListSearchRequests()) != 0 {
 		t.Errorf("status %d after %d recorded searches, want 400 and none", status, len(server.ListSearchRequests()))
 	}
 }
 
+func TestAnUnauthorizedSearchIsNotRecorded(t *testing.T) {
+	server := fakecompute.New()
+	server.AnswerUnauthorized(fakecompute.SearchPath)
+
+	status, _ := postWeb(t, server, fakecompute.SearchPath, `{"query":["green tea"]}`)
+
+	if status != http.StatusUnauthorized || len(server.ListSearchRequests()) != 0 {
+		t.Errorf("status %d after %d recorded searches, want 401 and none", status, len(server.ListSearchRequests()))
+	}
+}
+
 func TestAReadingAnswersTheKnownPageAndNamesTheCostOfIt(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	server.SetPages(fakecompute.Page{URL: "https://example.org/tea", Title: "Green tea", Markdown: "# Green tea"})
 
 	status, answer := postWeb(t, server, fakecompute.ContextPath, `{"urls":["https://example.org/tea","https://example.org/missing"]}`)
@@ -67,20 +78,20 @@ func TestAReadingAnswersTheKnownPageAndNamesTheCostOfIt(t *testing.T) {
 	}
 }
 
-func TestASearchOverTheLimitIsRefusedWithItsEnd(t *testing.T) {
-	server := fakecompute.New(token)
-	server.SetTokenLimit(0)
+func TestASearchAtTheLimitIsAnsweredWithTheCodeAndItsEnd(t *testing.T) {
+	server := fakecompute.New()
+	server.SetLimitCode(fakecompute.FreePoolExhausted)
 
 	status, answer := postWeb(t, server, fakecompute.SearchPath, `{"query":["green tea"]}`)
 
 	refusal, isObject := answer["error"].(map[string]any)
-	if status != http.StatusTooManyRequests || !isObject || refusal["code"] != fakecompute.LimitReached || answer["reset_at"] == nil {
-		t.Errorf("status %d, answer %v, want 429 LIMIT_REACHED with reset_at", status, answer)
+	if status != http.StatusTooManyRequests || !isObject || refusal["code"] != fakecompute.FreePoolExhausted || answer["reset_at"] == nil {
+		t.Errorf("status %d, answer %v, want 429 FREE_POOL_EXHAUSTED with reset_at", status, answer)
 	}
 }
 
 func TestAWebFailureHasNoCode(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	server.SetWebFailure(http.StatusBadGateway)
 
 	status, answer := postWeb(t, server, fakecompute.ContextPath, `{"urls":["https://example.org/tea"]}`)

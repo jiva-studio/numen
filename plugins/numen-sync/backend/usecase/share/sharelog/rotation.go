@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
@@ -135,7 +136,7 @@ func applyCurrentBoxes(readers []domainshare.Reader, chains map[string][]byte) (
 }
 
 func (r *Rotation) reportOldBoxes(ctx context.Context, cause error) error {
-	return r.health.Report(ctx, health.Item{Key: oldBoxesKey, Severity: health.Warning, Text: oldBoxesText, Detail: cause.Error(), Action: nil})
+	return r.health.Report(ctx, health.Item{Key: oldBoxesKey, Severity: health.Warning, Text: oldBoxesText, Detail: healthkey.TruncateText(cause.Error(), health.MaxDetailLength), Action: nil})
 }
 
 func (r *Rotation) sealTo(reader domainshare.Reader, shareID []byte, epoch uint32, key [32]byte) (*domainshare.MemberSeal, error) {

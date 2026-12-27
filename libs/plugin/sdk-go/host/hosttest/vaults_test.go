@@ -50,16 +50,10 @@ func TestRenameVaultToATakenNameIsNameTaken(t *testing.T) {
 	}
 }
 
-func TestRemoveVaultRejectsTheLastAndTheOpenedVault(t *testing.T) {
+func TestRemoveVaultRejectsTheLastVault(t *testing.T) {
 	physics := hosttest.New("Physics")
 	chemistry := addVault(t, physics, "Chemistry")
-	if err := physics.OpenVault(t.Context(), physics.Vault().ID); err != nil {
-		t.Fatal(err)
-	}
 
-	if _, err := physics.RemoveVault(t.Context(), physics.Vault().ID); !errors.Is(err, host.ErrVaultActive) {
-		t.Errorf("got %v", err)
-	}
 	folder, err := physics.RemoveVault(t.Context(), chemistry.Vault().ID)
 	if err != nil || folder != "/vaults/Chemistry" {
 		t.Errorf("got %q, %v", folder, err)
@@ -68,14 +62,6 @@ func TestRemoveVaultRejectsTheLastAndTheOpenedVault(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 	if _, err := chemistry.GetVault(t.Context()); !errors.Is(err, host.ErrUnknownVault) {
-		t.Errorf("got %v", err)
-	}
-}
-
-func TestOpenVaultOfAnUnknownVaultIsAnError(t *testing.T) {
-	physics := hosttest.New("Physics")
-
-	if err := physics.OpenVault(t.Context(), "nowhere"); !errors.Is(err, host.ErrUnknownVault) {
 		t.Errorf("got %v", err)
 	}
 }

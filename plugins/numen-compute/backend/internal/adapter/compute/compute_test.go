@@ -23,7 +23,7 @@ const token = "session-1"
 
 func newServerAndAddress(t *testing.T) (*compute.Server, *fakecompute.Server, string) {
 	t.Helper()
-	fake := fakecompute.New(token)
+	fake := fakecompute.New()
 	listener := httptest.NewServer(fake)
 	t.Cleanup(listener.Close)
 	return compute.New(http.DefaultClient), fake, listener.URL
@@ -48,14 +48,15 @@ func TestEmbedTextsSendsTheModelAndTheTextsAndReturnsTheVectorsInOrder(t *testin
 
 func TestEmbedTextsReturnsErrUnauthenticatedAndLimitReachedError(t *testing.T) {
 	server, fake, address := newServerAndAddress(t)
-	fake.SetTokenLimit(0)
+	fake.AnswerUnauthorized(fakecompute.EmbeddingsPath)
+	fake.SetLimitCode(fakecompute.LimitReached)
 	batch := embedding.Batch{Model: fakecompute.Model, Texts: []string{"passage: tide"}}
 
-	_, refused := server.EmbedTexts(t.Context(), address, "ended-session", batch)
+	_, refused := server.EmbedTexts(t.Context(), address, token, batch)
 	_, overLimit := server.EmbedTexts(t.Context(), address, token, batch)
 
 	if !errors.Is(refused, session.ErrUnauthenticated) {
-		t.Errorf("another token gave %v, want ErrUnauthenticated", refused)
+		t.Errorf("an answer 401 gave %v, want ErrUnauthenticated", refused)
 	}
 	limit, isLimit := errors.AsType[session.LimitReachedError](overLimit)
 	if !isLimit || !limit.Until.Equal(time.Unix(fakecompute.LimitEnd, 0)) {

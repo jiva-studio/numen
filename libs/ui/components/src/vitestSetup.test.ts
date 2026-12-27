@@ -2,7 +2,7 @@
 /** The setup file, loaded where streams are missing and a body is parsed in another realm. */
 import { existsSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { UNIT_TESTS } from './vitest'
 
 const STREAMS = [
@@ -15,19 +15,30 @@ const STREAMS = [
 
 const BODY = { vaults: [{ id: 'v1', tags: ['Port', 'Sea'] }] }
 
-const parseOutsideWindow = async (response: Response): Promise<unknown> =>
-  runInNewContext(`(${await response.text()})`)
+const parseOutsideWindow = async (body: Body): Promise<unknown> =>
+  runInNewContext(`(${await body.text()})`)
+
+const createRequest = (): Request =>
+  new Request('http://localhost/', { method: 'POST', body: JSON.stringify(BODY) })
 
 describe('the setup file of the unit tests', () => {
   beforeAll(async () => {
-    Response.prototype.json = function parseBody(this: Response) {
+    function parseBody(this: Body) {
       return parseOutsideWindow(this)
     }
+    Request.prototype.json = parseBody
+    Response.prototype.json = parseBody
+    expect(await createRequest().json()).not.toStrictEqual(BODY)
     expect(await Response.json(BODY).json()).not.toStrictEqual(BODY)
     for (const name of STREAMS) Reflect.deleteProperty(globalThis, name)
+    vi.stubGlobal('Performance', class {})
 
     vi.resetModules()
     await import('./vitestSetup')
+  })
+
+  afterAll(() => {
+    vi.unstubAllGlobals()
   })
 
   it('is a file the setting names', () => {
@@ -36,6 +47,20 @@ describe('the setup file of the unit tests', () => {
 
   it('parses a response body into objects equal to a literal', async () => {
     expect(await Response.json(BODY).json()).toStrictEqual(BODY)
+  })
+
+  it('parses a request body into objects equal to a literal', async () => {
+    expect(await createRequest().json()).toStrictEqual(BODY)
+  })
+
+  it('records a measure of the page and clears it', () => {
+    const page = new Performance()
+
+    page.measure('watering', { start: 100, end: 131 })
+    expect(page.getEntriesByName('watering')).toMatchObject([{ startTime: 100, duration: 31 }])
+
+    page.clearMeasures('watering')
+    expect(page.getEntriesByName('watering')).toHaveLength(0)
   })
 
   it.each(STREAMS)('defines %s', (name) => {

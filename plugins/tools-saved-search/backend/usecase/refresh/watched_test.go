@@ -1,11 +1,14 @@
 package refresh_test
 
 import (
+	"context"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/usecase/refresh"
 )
 
 func (w *world) watchStorms(t *testing.T) func() {
@@ -113,5 +116,66 @@ func TestEditOfAnOpenSearchMarkedStaleByTheIndexRunsAgainAfterTheDebounce(t *tes
 
 	if record := w.readRecord(t, stormsID); !record.ComputedAt.Equal(ranAt) || record.StaleSince != nil {
 		t.Errorf("record = %+v, want a run at the end of the debounce that is not stale", record)
+	}
+}
+
+func listChanges(changes <-chan refresh.Change) []refresh.Change {
+	var received []refresh.Change
+	for change := range changes {
+		received = append(received, change)
+	}
+	return received
+}
+
+func TestARunOfTheBatchCanceledByAnInteractiveRunReportsNoEndToTheWatch(t *testing.T) {
+	for _, tt := range []struct {
+		name        string
+		start       func(ctx context.Context, w *world)
+		wantStarted []string
+	}{
+		{
+			name:        "opened tab of the same note",
+			start:       func(ctx context.Context, w *world) { w.interactive.StartRunIfDue(ctx, testVault, stormsPath) },
+			wantStarted: []string{stormsQuery, stormsQuery, galesQuery},
+		},
+		{
+			name:        "edit of another note",
+			start:       func(ctx context.Context, w *world) { w.interactive.StartRunNow(ctx, testVault, galesPath) },
+			wantStarted: []string{stormsQuery, galesQuery, stormsQuery},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				w := newWorld(t, 0)
+				addGalesNote(w)
+				w.runDueSearches(t)
+				before := w.getStartCount()
+				ranAt := w.clock.Advance(time.Minute)
+				if err := w.batch.MarkStale(t.Context(), testVault); err != nil {
+					t.Fatal(err)
+				}
+				changes, stop := w.view.Watch(testVault, stormsPath)
+				release := w.searches.HoldSearch(stormsQuery)
+
+				w.batch.StartRunDue(t.Context(), testVault)
+				synctest.Wait()
+				tt.start(t.Context(), w)
+				synctest.Wait()
+				release()
+				w.interactive.Wait()
+				stop()
+
+				if started := listStartedQueries(w)[before:]; !slices.Equal(started, tt.wantStarted) {
+					t.Errorf("started = %v, want %v", started, tt.wantStarted)
+				}
+				want := []refresh.Change{{IsRunning: true}, {ComputedAt: ranAt}}
+				if got := listChanges(changes); !slices.Equal(got, want) {
+					t.Errorf("changes = %+v, want %+v", got, want)
+				}
+				if w.view.IsRunning(testVault, stormsPath) {
+					t.Error("the note is running after its last run ended")
+				}
+			})
+		})
 	}
 }
