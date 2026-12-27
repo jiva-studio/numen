@@ -7,6 +7,7 @@ import {
   createPurchasePhone,
   createReport,
   listReports,
+  listRestores,
   PAID,
   PAID_BEFORE,
 } from '@/testing/settings/purchasePhone'
@@ -96,6 +97,7 @@ describe('the check of the purchases', () => {
     expect(phone.store.countCalls('getPurchases')).toBe(3)
     expect(phone.core.countCalls('GetSubscription')).toBe(reads)
     expect(listReports(phone.core)).toStrictEqual([])
+    expect(listRestores(phone.core)).toStrictEqual([])
   })
 
   it('ends with its scope', async () => {

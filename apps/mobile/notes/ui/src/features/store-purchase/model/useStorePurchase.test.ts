@@ -330,6 +330,7 @@ describe('a Google account that pays for another identity', () => {
 
     expectMoveOffered(phone)
     expect(phone.core.countCalls('PrepareStorePurchase')).toBe(0)
+    expect(listRestores(phone.core)).toStrictEqual([])
     expect(phone.store.requests).toStrictEqual([])
   })
 
@@ -384,7 +385,7 @@ describe('a restore', () => {
   })
 
   it('stops a purchase from starting while it runs', async () => {
-    const { core, purchase } = await loadPlans({}, { purchases: [PAID_BEFORE] })
+    const { core, purchase } = await loadPlans({}, { purchases: [PAID] })
     const held = core.hold('RestoreStorePurchase')
     const restored = purchase.restore.start()
     await flushPromises()
@@ -393,6 +394,7 @@ describe('a restore', () => {
     await held.answer()
     await restored
 
+    expect(listReports(core)).toStrictEqual([])
     expect(core.countCalls('PrepareStorePurchase')).toBe(0)
     expect(purchase.restore.notice.value).toStrictEqual(SERVER_FAILED)
   })

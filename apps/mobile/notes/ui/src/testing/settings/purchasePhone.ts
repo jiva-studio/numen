@@ -115,7 +115,7 @@ export async function createPurchasePhone(
     getNow: () => Date.parse('2026-12-23T12:00:00Z'),
   }
   const subscription = createSubscriptionApi(plugins, STARTED_CORE.accountService, device)
-  const purchases = createStorePurchases({
+  const storePurchases = createStorePurchases({
     plugins,
     service: STARTED_CORE.accountService,
     play: createPlayBillingApi(store.plugin),
@@ -123,5 +123,5 @@ export async function createPurchasePhone(
     usage: createUsageApi(plugins, STARTED_CORE.computeService, device),
   })
   await subscription.read()
-  return { core, store, subscription, purchases }
+  return { core, store, subscription, purchases: storePurchases }
 }

@@ -210,14 +210,14 @@ describe('the plans', () => {
 
 describe('a purchase', () => {
   it.each([
-    ['without a subscription', NO_SUBSCRIPTION],
-    ['with an expired one', createSubscription('readOnly')],
-  ])('goes %s from the tap over the price and the thanks to the shown plan', async (_state, subscription) => {
+    ['without a subscription', NO_SUBSCRIPTION, '14,00 € / month'],
+    ['with an expired one for a year', createSubscription('readOnly'), '117,60 € / year'],
+  ])('goes %s from the tap over the price and the thanks to the shown plan', async (_state, subscription, price) => {
     const identity = { ...PHONE_IDENTITY, isBackedUp: false }
     const { app } = await openSubscription({ identity, subscription })
 
     await tap(/^Plus/)
-    expect(readSheet()).toContain('14,00 € / month, renewed automatically')
+    expect(readSheet()).toContain(`${price}, renewed automatically`)
     await tap('Subscribe')
 
     const thanks = app.get('[data-testid="subscription-thanks"]').text()

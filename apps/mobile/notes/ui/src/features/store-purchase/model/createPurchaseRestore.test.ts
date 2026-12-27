@@ -15,7 +15,6 @@ import {
 import { createPurchaseRestore } from './createPurchaseRestore'
 import type { PurchaseNotice } from './purchaseNotice'
 
-/** A purchase for each token, bought in the order of the times. */
 const createPurchases = (times: Readonly<Record<string, number>>) =>
   Object.entries(times).map(([purchaseToken, purchasedAt]) => ({
     ...PAID_BEFORE,
