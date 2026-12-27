@@ -18,7 +18,7 @@ type Transcript struct {
 	IsLast  bool
 }
 
-// ListenStream is what one recognition with the accepted bearer sent: its query, its sound and its text messages.
+// ListenStream is what one recognition sent: its query, its sound and its text messages.
 type ListenStream struct {
 	Query url.Values
 	Audio []byte
@@ -33,7 +33,7 @@ func (s *Server) SetTranscripts(transcripts ...Transcript) {
 	s.transcripts = slices.Clone(transcripts)
 }
 
-// ListListenStreams returns the recognitions that carried the accepted bearer, in order.
+// ListListenStreams returns the recognitions that were not answered 401, in order.
 func (s *Server) ListListenStreams() []ListenStream {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -46,12 +46,12 @@ func (s *Server) ListListenStreams() []ListenStream {
 
 func (s *Server) serveListenStream(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
-	if r.Header.Get("Authorization") != "Bearer "+s.token {
+	if s.takeUnauthorizedLocked(r) {
 		s.mu.Unlock()
 		writeError(w, http.StatusUnauthorized, "no live session")
 		return
 	}
-	if s.used >= s.limit {
+	if s.limitCode != "" {
 		code := s.limitCode
 		s.mu.Unlock()
 		writeLimit(w, code)

@@ -16,12 +16,13 @@ const (
 	ModelsPath = "/v1/models"
 	// ChatModel is the one chat model the fake offers until SetChatModels changes the list.
 	ChatModel = "fakecompute-chat"
-	// FreeChatModel is the chat model the Compute server lets an account without a plan use by default, as its
-	// NUMEN_COMPUTE_FREE_CHAT_MODELS sets it.
+	// FreeChatModel is the chat model the Compute server marks free by default, as its NUMEN_COMPUTE_FREE_CHAT_MODELS sets it.
 	FreeChatModel = "google/gemini-3.1-flash-lite"
+	// ModelNotInPlan is the code of a 403 for a model the plan of the account does not include.
+	ModelNotInPlan = "MODEL_NOT_IN_PLAN"
 )
 
-// ChatModelInfo is a chat model the fake offers: its id, its name and whether an account without a plan may use it.
+// ChatModelInfo is a chat model the fake lists: its id, its name and whether the list marks it free.
 type ChatModelInfo struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -34,11 +35,12 @@ type ToolCall struct {
 	Arguments string
 }
 
-// Reply is one turn the fake answers a chat request with: its text, streamed word by word, or the tool calls it
-// makes.
+// Reply is what the fake answers one chat request with: its text, streamed word by word, or the tool calls it makes, or a 403
+// with the ForbiddenCode where that is set.
 type Reply struct {
-	Text      string
-	ToolCalls []ToolCall
+	Text          string
+	ToolCalls     []ToolCall
+	ForbiddenCode string
 }
 
 // ChatMessage is a message of a chat request: who wrote it and its text.
@@ -55,30 +57,14 @@ type ChatRequest struct {
 	Body     []byte        `json:"-"`
 }
 
-// SetChatModels sets the chat models the fake offers, in order: the public list it answers a request without a bearer.
+// SetChatModels sets the list of models the fake answers, in order.
 func (s *Server) SetChatModels(models ...ChatModelInfo) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.chatModels = slices.Clone(models)
 }
 
-// SetAccountModels sets the chat models the account of the session may use, in order, which the fake answers a request
-// with the accepted bearer. Until it is called that is the public list.
-func (s *Server) SetAccountModels(models ...ChatModelInfo) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.accountModels = slices.Clone(models)
-}
-
-// SetAccountWithoutPlan makes the account of the session one without a plan: as the Compute server does, a chat request
-// that names a model the public list does not mark free is refused with 403 MODEL_NOT_IN_PLAN.
-func (s *Server) SetAccountWithoutPlan() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.isWithoutPlan = true
-}
-
-// SetReplies sets the turns the fake answers the next chat requests with, one for each request in order. Once they
+// SetReplies sets what the fake answers the next chat requests with, one for each request in order. Once they
 // are used up, a request is answered with a reply that names the model and repeats the last message.
 func (s *Server) SetReplies(replies ...Reply) {
 	s.mu.Lock()
@@ -86,14 +72,14 @@ func (s *Server) SetReplies(replies ...Reply) {
 	s.replies = slices.Clone(replies)
 }
 
-// ListChatRequests returns the chat requests that carried the accepted bearer, in order.
+// ListChatRequests returns the chat requests that were not answered 401, in order.
 func (s *Server) ListChatRequests() []ChatRequest {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.chats)
 }
 
-// CountModelLists returns how many requests for the list of models the fake received, with or without a bearer.
+// CountModelLists returns how many requests for the list of models the fake received.
 func (s *Server) CountModelLists() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -104,16 +90,11 @@ func (s *Server) serveModels(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.modelLists++
-	bearer := r.Header.Get("Authorization")
-	if bearer != "" && bearer != "Bearer "+s.token {
+	if s.takeUnauthorizedLocked(r) {
 		writeError(w, http.StatusUnauthorized, "no live session")
 		return
 	}
-	models := s.chatModels
-	if bearer != "" && s.accountModels != nil {
-		models = s.accountModels
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": models})
+	writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": s.chatModels})
 }
 
 func (s *Server) serveChat(w http.ResponseWriter, r *http.Request) {
@@ -151,36 +132,33 @@ func (s *Server) serveChat(w http.ResponseWriter, r *http.Request) {
 func (s *Server) takeChat(w http.ResponseWriter, r *http.Request) (Reply, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if r.Header.Get("Authorization") != "Bearer "+s.token {
+	if s.takeUnauthorizedLocked(r) {
 		writeError(w, http.StatusUnauthorized, "no live session")
 		// gomutants:disable-next-line RETURN_ZERO reason="the literal is the zero value of Reply, so returning a new zero Reply returns the same"
-		return Reply{Text: "", ToolCalls: nil}, false
+		return Reply{Text: "", ToolCalls: nil, ForbiddenCode: ""}, false
 	}
 	body, err := io.ReadAll(r.Body)
 	var request ChatRequest
 	if err != nil || json.Unmarshal(body, &request) != nil || request.Model == "" || len(request.Messages) == 0 {
 		writeError(w, http.StatusBadRequest, "the model or the messages are missing")
 		// gomutants:disable-next-line RETURN_ZERO reason="the literal is the zero value of Reply, so returning a new zero Reply returns the same"
-		return Reply{Text: "", ToolCalls: nil}, false
+		return Reply{Text: "", ToolCalls: nil, ForbiddenCode: ""}, false
 	}
 	request.Body = body
 	s.chats = append(s.chats, request)
-	if s.isWithoutPlan && !s.isFreeLocked(request.Model) {
-		writeJSON(w, http.StatusForbidden, map[string]any{
-			errorField: newError("MODEL_NOT_IN_PLAN", "the model is not in the plan of the account"),
-		})
-		// gomutants:disable-next-line RETURN_ZERO reason="the literal is the zero value of Reply, so returning a new zero Reply returns the same"
-		return Reply{Text: "", ToolCalls: nil}, false
-	}
-	if s.used >= s.limit {
+	if s.limitCode != "" {
 		writeLimit(w, s.limitCode)
 		// gomutants:disable-next-line RETURN_ZERO reason="the literal is the zero value of Reply, so returning a new zero Reply returns the same"
-		return Reply{Text: "", ToolCalls: nil}, false
+		return Reply{Text: "", ToolCalls: nil, ForbiddenCode: ""}, false
 	}
-	s.used++
 	if len(s.replies) > 0 {
 		reply := s.replies[0]
 		s.replies = s.replies[1:]
+		if reply.ForbiddenCode != "" {
+			writeJSON(w, http.StatusForbidden, map[string]any{errorField: newError(reply.ForbiddenCode, "the model is not in the plan of the account")})
+			// gomutants:disable-next-line RETURN_ZERO reason="the caller reads no reply of a request that is answered already"
+			return reply, false
+		}
 		return reply, true
 	}
 	last := request.Messages[len(request.Messages)-1].Content
@@ -188,11 +166,7 @@ func (s *Server) takeChat(w http.ResponseWriter, r *http.Request) (Reply, bool) 
 	if last != nil {
 		text = *last
 	}
-	return Reply{Text: request.Model + " heard: " + text, ToolCalls: nil}, true
-}
-
-func (s *Server) isFreeLocked(model string) bool {
-	return slices.ContainsFunc(s.chatModels, func(one ChatModelInfo) bool { return one.ID == model && one.Free })
+	return Reply{Text: request.Model + " heard: " + text, ToolCalls: nil, ForbiddenCode: ""}, true
 }
 
 func writeDelta(w http.ResponseWriter, delta map[string]any, finish string) {

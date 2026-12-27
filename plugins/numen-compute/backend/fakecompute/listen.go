@@ -61,7 +61,7 @@ func (s *Server) SetUtterances(utterances []Utterance) {
 	s.utterances = slices.Clone(utterances)
 }
 
-// ListListenRequests returns the requests of ListenPath that carried the accepted bearer, in order.
+// ListListenRequests returns the requests of ListenPath that were not answered 401, in order.
 func (s *Server) ListListenRequests() []ListenRequest {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -71,7 +71,7 @@ func (s *Server) ListListenRequests() []ListenRequest {
 func (s *Server) serveListen(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if r.Header.Get("Authorization") != "Bearer "+s.token {
+	if s.takeUnauthorizedLocked(r) {
 		writeError(w, http.StatusUnauthorized, "no live session")
 		return
 	}
@@ -81,11 +81,10 @@ func (s *Server) serveListen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.listened = append(s.listened, ListenRequest{Query: r.URL.Query(), ContentType: r.Header.Get("Content-Type"), Body: body})
-	if s.used+1 > s.limit {
+	if s.limitCode != "" {
 		writeLimit(w, s.limitCode)
 		return
 	}
-	s.used++
 	answer := listenAnswer{
 		Metadata: listenMetadata{Duration: 0},
 		Results:  listenResults{Channels: []listenChannel{{Alternatives: []listenAlternative{{Transcript: ""}}}}, Utterances: slices.Clone(s.utterances)},

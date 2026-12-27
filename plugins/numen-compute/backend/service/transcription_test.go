@@ -189,7 +189,7 @@ func TestATranscriptionGoesToTheServerTheSessionWasOpenedForWhenTheServerChanges
 
 func TestAReachedLimitIsShownAsTheFailureOfTheTaskAndWritesNoTranscript(t *testing.T) {
 	w := newTranscription(t, "session-1")
-	w.stand.SetTokenLimit(0)
+	w.stand.SetLimitCode(fakecompute.LimitReached)
 
 	w.transcribe(t, lecture)
 	w.waitUntilNoRun(t, lecture)

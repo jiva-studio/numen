@@ -35,14 +35,15 @@ func TestTranscribeRecordingReturnsTheUtterancesInMilliseconds(t *testing.T) {
 
 func TestTranscribeRecordingReturnsErrUnauthenticatedAndLimitReachedError(t *testing.T) {
 	server, fake, address := newServerAndAddress(t)
-	fake.SetTokenLimit(0)
+	fake.AnswerUnauthorized(fakecompute.ListenPath)
+	fake.SetLimitCode(fakecompute.LimitReached)
 	recording := transcript.Recording{Content: []byte("RIFF a field recording"), ContentType: "audio/vnd.wave"}
 
-	_, refused := server.TranscribeRecording(t.Context(), address, "ended-session", recording)
+	_, refused := server.TranscribeRecording(t.Context(), address, token, recording)
 	_, overLimit := server.TranscribeRecording(t.Context(), address, token, recording)
 
 	if !errors.Is(refused, session.ErrUnauthenticated) {
-		t.Errorf("another token gave %v, want ErrUnauthenticated", refused)
+		t.Errorf("an answer 401 gave %v, want ErrUnauthenticated", refused)
 	}
 	limit, isLimit := errors.AsType[session.LimitReachedError](overLimit)
 	if !isLimit || !limit.Until.Equal(time.Unix(fakecompute.LimitEnd, 0)) {

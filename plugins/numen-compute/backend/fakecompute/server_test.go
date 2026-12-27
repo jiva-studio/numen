@@ -24,14 +24,14 @@ type answer struct {
 	ResetAt time.Time `json:"reset_at"`
 }
 
-func post(t *testing.T, server *fakecompute.Server, bearer string, request fakecompute.EmbedRequest) (int, answer) {
+func post(t *testing.T, server *fakecompute.Server, request fakecompute.EmbedRequest) (int, answer) {
 	t.Helper()
 	body, err := json.Marshal(request)
 	if err != nil {
 		t.Fatal(err)
 	}
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, fakecompute.EmbeddingsPath, bytes.NewReader(body))
-	req.Header.Set("Authorization", "Bearer "+bearer)
+	req.Header.Set("Authorization", "Bearer "+token)
 	recorder := httptest.NewRecorder()
 	server.ServeHTTP(recorder, req)
 	var got answer
@@ -42,10 +42,10 @@ func post(t *testing.T, server *fakecompute.Server, bearer string, request fakec
 }
 
 func TestTheServerAnswersAUnitVectorForEachTextInOrder(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	server.SetModel("multilingual-reader", 70)
 
-	status, got := post(t, server, token, fakecompute.EmbedRequest{Model: "multilingual-reader", Input: []string{"passage: Garden", "passage: Lecture", "passage: Garden"}})
+	status, got := post(t, server, fakecompute.EmbedRequest{Model: "multilingual-reader", Input: []string{"passage: Garden", "passage: Lecture", "passage: Garden"}})
 
 	if status != http.StatusOK || got.Model != "multilingual-reader" || len(got.Data) != 3 {
 		t.Fatalf("status %d, model %q, %d vectors", status, got.Model, len(got.Data))
@@ -64,23 +64,35 @@ func TestTheServerAnswersAUnitVectorForEachTextInOrder(t *testing.T) {
 	}
 }
 
-func TestTheServerRefusesAnotherBearerAndKeepsNothing(t *testing.T) {
-	server := fakecompute.New(token)
+func TestOneRequestOfThePathIsAnsweredUnauthorizedAndNotRecorded(t *testing.T) {
+	server := fakecompute.New()
+	server.AnswerUnauthorized(fakecompute.ChatPath)
+	server.AnswerUnauthorized(fakecompute.EmbeddingsPath)
+	request := fakecompute.EmbedRequest{Model: fakecompute.Model, Input: []string{"query: tide"}}
 
-	status, _ := post(t, server, "ended-session", fakecompute.EmbedRequest{Model: fakecompute.Model, Input: []string{"query: tide"}})
+	first, _ := post(t, server, request)
+	kept := len(server.ListEmbedRequests())
+	second, _ := post(t, server, request)
 
-	if status != http.StatusUnauthorized || len(server.ListEmbedRequests()) != 0 {
-		t.Errorf("status %d with %d kept requests, want 401 and none", status, len(server.ListEmbedRequests()))
+	if first != http.StatusUnauthorized || kept != 0 || second != http.StatusOK || len(server.ListEmbedRequests()) != 1 {
+		t.Errorf("statuses %d and %d, %d and %d kept requests, want 401 and 200, none and one", first, second, kept, len(server.ListEmbedRequests()))
+	}
+	want := fakecompute.Bearer{Path: fakecompute.EmbeddingsPath, Authorization: "Bearer " + token}
+	if bearers := server.ListBearers(); !slices.Equal(bearers, []fakecompute.Bearer{want, want}) {
+		t.Errorf("bearers %v, want %v of both requests", bearers, want)
 	}
 }
 
-func TestACallOverTheLimitIsTooManyRequestsWithTheResetTime(t *testing.T) {
-	server := fakecompute.New(token)
-	server.SetTokenLimit(2)
+func TestACallAtTheLimitIsTooManyRequestsWithTheResetTimeUntilTheLimitEnds(t *testing.T) {
+	server := fakecompute.New()
+	server.SetLimitCode(fakecompute.LimitReached)
+	request := fakecompute.EmbedRequest{Model: fakecompute.Model, Input: []string{"query: garden beds in spring"}}
 
-	status, got := post(t, server, token, fakecompute.EmbedRequest{Model: fakecompute.Model, Input: []string{"query: garden beds in spring"}})
+	status, got := post(t, server, request)
+	server.SetLimitCode("")
+	after, _ := post(t, server, request)
 
-	if status != http.StatusTooManyRequests || !got.ResetAt.Equal(time.Unix(fakecompute.LimitEnd, 0)) {
-		t.Errorf("status %d, reset_at %v, want 429 until the end of the limit", status, got.ResetAt)
+	if status != http.StatusTooManyRequests || !got.ResetAt.Equal(time.Unix(fakecompute.LimitEnd, 0)) || after != http.StatusOK {
+		t.Errorf("status %d, reset_at %v, then %d, want 429 until the end of the limit, then 200", status, got.ResetAt, after)
 	}
 }
