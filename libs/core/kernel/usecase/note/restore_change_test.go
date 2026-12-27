@@ -45,6 +45,7 @@ func (f undoFixture) restore(t *testing.T, id historydomain.EntryID) {
 }
 
 func TestRestoreOfAWriteRestoresTheContentBefore(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.write(t.Context(), t, "Heat.md", heatAfter)
 
@@ -56,6 +57,7 @@ func TestRestoreOfAWriteRestoresTheContentBefore(t *testing.T) {
 }
 
 func TestARestoreRightAfterASaveKeepsTheSaveInTheHistory(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.write(t.Context(), t, "Heat.md", heatAfter)
 	save := f.lastEntry(t, "Heat.md")
@@ -73,6 +75,7 @@ func TestARestoreRightAfterASaveKeepsTheSaveInTheHistory(t *testing.T) {
 }
 
 func TestRestoreOfAPluginWriteRestoresTheContentBefore(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Cold.md": coldBefore})
 	f.write(vaultdomain.WithCaller(t.Context(), "md.numen.importers.clip"), t, "Cold.md", coldAfter)
 
@@ -84,6 +87,7 @@ func TestRestoreOfAPluginWriteRestoresTheContentBefore(t *testing.T) {
 }
 
 func TestRestoreOfACreationSendsTheNoteToTheTrash(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.create(t.Context(), t, "Warm.md", warm)
 
@@ -98,6 +102,7 @@ func TestRestoreOfACreationSendsTheNoteToTheTrash(t *testing.T) {
 }
 
 func TestRestoreOfAMoveMovesTheNoteBack(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	if _, _, err := f.moveFile().Execute(t.Context(), f.vault, "Heat.md", "Physics/Heat.md"); err != nil {
 		t.Fatal(err)
@@ -114,6 +119,7 @@ func TestRestoreOfAMoveMovesTheNoteBack(t *testing.T) {
 }
 
 func TestRestoreOfARemovalMovesTheNoteBackFromTheTrash(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Steam.md": steam})
 	if _, err := f.remove().Execute(t.Context(), f.vault, "Steam.md"); err != nil {
 		t.Fatal(err)
@@ -134,6 +140,7 @@ func TestRestoreOfARemovalMovesTheNoteBackFromTheTrash(t *testing.T) {
 }
 
 func TestRestoreOfADeletionRestoresTheContent(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Steam.md": steam})
 	f.write(t.Context(), t, "Steam.md", steam+"It condenses on glass.\n")
 	f.clock.Advance(time.Minute)
@@ -155,6 +162,7 @@ func TestRestoreOfADeletionRestoresTheContent(t *testing.T) {
 }
 
 func TestRestoreOfTheLatestChangeAppliesOverAChangeMadeOutsideTheCore(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Cold.md": coldBefore})
 	f.write(t.Context(), t, "Cold.md", coldAfter)
 	f.writeOutside(t, "Cold.md", coldMine)
@@ -167,6 +175,7 @@ func TestRestoreOfTheLatestChangeAppliesOverAChangeMadeOutsideTheCore(t *testing
 }
 
 func TestRestoreRefusesAChangeWithALaterChangeOfTheFile(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Cold.md": coldBefore})
 	f.write(asAgent(t.Context(), heatRun), t, "Cold.md", coldAfter)
 	agentWrite := f.lastEntry(t, "Cold.md")
@@ -184,6 +193,7 @@ func TestRestoreRefusesAChangeWithALaterChangeOfTheFile(t *testing.T) {
 }
 
 func TestRestoreRefusesAWriteOfANoteMovedAfterIt(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Cold.md": coldBefore})
 	f.write(t.Context(), t, "Cold.md", coldAfter)
 	write := f.lastEntry(t, "Cold.md")
@@ -203,6 +213,7 @@ func TestRestoreRefusesAWriteOfANoteMovedAfterIt(t *testing.T) {
 }
 
 func TestRestoreRefusesAWriteWithoutContentBefore(t *testing.T) {
+	t.Parallel()
 	large := "# Atlas\n" + strings.Repeat("Mountains and rivers.\n", 1<<20/20)
 	f := openUndoFixture(t, map[string]string{"Atlas.md": large})
 	f.write(t.Context(), t, "Atlas.md", large+"The last page.\n")
@@ -218,6 +229,7 @@ func TestRestoreRefusesAWriteWithoutContentBefore(t *testing.T) {
 }
 
 func TestRestoreRefusesAnUnknownChangeAndAVaultNotOnTheList(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.write(t.Context(), t, "Heat.md", heatAfter)
 	id := f.lastEntry(t, "Heat.md").ID
@@ -231,6 +243,7 @@ func TestRestoreRefusesAnUnknownChangeAndAVaultNotOnTheList(t *testing.T) {
 }
 
 func TestTheWriteOfARestoreIsRecordedAsThePersons(t *testing.T) {
+	t.Parallel()
 	f := openUndoFixture(t, map[string]string{"Heat.md": heatBefore})
 	f.write(asAgent(t.Context(), heatRun), t, "Heat.md", heatAfter)
 	f.clock.Advance(time.Minute)

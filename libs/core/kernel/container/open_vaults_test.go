@@ -18,6 +18,7 @@ import (
 
 // A vault is walked once however many counts ask for it at the same moment.
 func TestAVaultIsWalkedOnceHoweverManyAsk(t *testing.T) {
+	t.Parallel()
 	vaults, target, openings := makeOpenVaults(t)
 	v := target[0]
 
@@ -39,6 +40,7 @@ func TestAVaultIsWalkedOnceHoweverManyAsk(t *testing.T) {
 
 // A closing window walks no vault after the index has been waited for.
 func TestClosingWindowReadsNothing(t *testing.T) {
+	t.Parallel()
 	vaults, target, _ := makeOpenVaults(t)
 
 	vaults.CloseAndWait()

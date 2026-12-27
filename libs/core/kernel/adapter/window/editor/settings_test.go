@@ -35,6 +35,7 @@ func getSetting(t *testing.T, f *going, pos ...string) any {
 // The settings read out hold what the file leaves out, so the window draws what
 // this installation is doing.
 func TestTheSettingsReadOutStandOnTheDefaults(t *testing.T) {
+	t.Parallel()
 	f := opening(t, nil, nil, true)
 
 	response, err := f.configuring.GetSettings(t.Context(), connect.NewRequest(&v1.GetSettingsRequest{}))
@@ -56,6 +57,7 @@ func TestTheSettingsReadOutStandOnTheDefaults(t *testing.T) {
 
 // A written setting is returned by the next read.
 func TestWriteSettings_NextGetSettingsReturnsSaved(t *testing.T) {
+	t.Parallel()
 	f := opening(t, nil, nil, true)
 
 	_, err := f.configuring.WriteSettings(t.Context(), connect.NewRequest(&v1.WriteSettingsRequest{
@@ -79,6 +81,7 @@ func TestWriteSettings_NextGetSettingsReturnsSaved(t *testing.T) {
 // A value the settings could not be read out of again is the client's to
 // correct, and nothing is written.
 func TestAValueTheSettingsCannotHoldIsRefused(t *testing.T) {
+	t.Parallel()
 	for _, one := range []struct {
 		what   string
 		posVal []string
@@ -120,6 +123,7 @@ func TestAValueTheSettingsCannotHoldIsRefused(t *testing.T) {
 // Settings are written together or not at all, so one the settings cannot hold
 // leaves the ones beside it where they were.
 func TestSettingsSavedTogetherLeaveTheFileAloneWhereOneIsRefused(t *testing.T) {
+	t.Parallel()
 	f := opening(t, nil, nil, true)
 
 	_, err := f.configuring.WriteSettings(t.Context(), connect.NewRequest(&v1.WriteSettingsRequest{
@@ -160,6 +164,7 @@ func writeSetting(t *testing.T, f *going, value string, path ...string) error {
 
 // GetSettings returns a value WriteSettings stored, without a restart.
 func TestGetSettingsReturnsTheNewValueAfterWriteSettings(t *testing.T) {
+	t.Parallel()
 	f := opening(t, nil, nil, true)
 
 	if !isSyncing(t, f) {
@@ -176,6 +181,7 @@ func TestGetSettingsReturnsTheNewValueAfterWriteSettings(t *testing.T) {
 // A number the setting does not accept is not written, and the settings are left
 // as they are.
 func TestWriteSettingsRejectsANumberOutOfBounds(t *testing.T) {
+	t.Parallel()
 	f := opening(t, nil, nil, true)
 
 	if err := writeSetting(t, f, "20", "app", "appearance", "textScale"); err == nil {
@@ -189,6 +195,7 @@ func TestWriteSettingsRejectsANumberOutOfBounds(t *testing.T) {
 // A written setting is stored at its path in the file, and every other byte of
 // the file keeps its original formatting.
 func TestWriteSettingsKeepsTheRestOfTheFile(t *testing.T) {
+	t.Parallel()
 	f := opening(t, nil, nil, true)
 	path := filepath.Join(filepath.Dir(f.settings), "numen.json")
 	if err := os.WriteFile(path, []byte("{\n  \"app\": {\"appearance\": {\"textScale\": 1.5}}\n}\n"), 0o644); err != nil {

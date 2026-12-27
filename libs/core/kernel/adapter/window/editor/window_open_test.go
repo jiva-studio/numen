@@ -20,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -46,7 +47,7 @@ func vaultConfig(t *testing.T) testInstallation {
 	}
 	cfg := newTestInstallation(container.Config{
 		Paths: container.Paths{
-			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			IndexPath:    indexfile.GetPath(t),
 			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
 		},
 	})
@@ -63,6 +64,7 @@ func vaultConfig(t *testing.T) testInstallation {
 // The embedder configured for an installation serves search as well as index
 // filling; this test checks both.
 func TestEmbedder_ConfiguredEmbedderServesSearch(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	pDir := filepath.Join(tmp, "embeddings")
 	if err := os.MkdirAll(pDir, 0o755); err != nil {
@@ -130,6 +132,7 @@ func TestEmbedder_ConfiguredEmbedderServesSearch(t *testing.T) {
 
 // An installation with no model opens, and reports that by having none.
 func TestAVaultWithNoModelOpensAnyway(t *testing.T) {
+	t.Parallel()
 	installation, err := openRegisteredWindow(vaultConfig(t), t.Context(), "", os.Stderr)
 	if err != nil {
 		t.Fatal(err)

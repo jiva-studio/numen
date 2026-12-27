@@ -10,6 +10,7 @@ import (
 )
 
 func TestStartWritesOneRecordNamingTheBuild(t *testing.T) {
+	t.Parallel()
 	index := filepath.Join(t.TempDir(), "index.db")
 	res := NewResources()
 	build := logs.Build{
@@ -37,6 +38,7 @@ func TestStartWritesOneRecordNamingTheBuild(t *testing.T) {
 }
 
 func TestStartWithoutResourcesWritesNothing(t *testing.T) {
+	t.Parallel()
 	index := filepath.Join(t.TempDir(), "index.db")
 	Config{Paths: Paths{IndexPath: index}}.RecordStart(nil, logs.Build{Version: "1.0.0"})
 	entries, err := logfiles.NewBesideIndex(index).ReadRecent(GetClock(NewResources()).Now(), 10)

@@ -10,6 +10,7 @@ import (
 )
 
 func TestPluginSourcesShareVectorsUntilTheLastSourceIsRemoved(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	repo := s.db.Chunks().Repository()
 	ctx := t.Context()
@@ -60,6 +61,7 @@ func TestPluginSourcesShareVectorsUntilTheLastSourceIsRemoved(t *testing.T) {
 }
 
 func TestPluginSearchFiltersBeforeLimiting(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	ctx := t.Context()
 	repo := s.db.Chunks().Repository()
@@ -99,6 +101,7 @@ func TestPluginSearchFiltersBeforeLimiting(t *testing.T) {
 }
 
 func TestPluginVectorSearchExcludesTheCurrentGroupBeforeTheLimit(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	ctx := t.Context()
 	repo := s.db.Chunks().Repository()
@@ -129,6 +132,7 @@ func TestPluginVectorSearchExcludesTheCurrentGroupBeforeTheLimit(t *testing.T) {
 }
 
 func TestPluginCandidatesKeepAnotherGroupWhenOneFillsBothRankings(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	ctx := t.Context()
 	repo := s.db.Chunks().Repository()
@@ -168,6 +172,7 @@ func TestPluginCandidatesKeepAnotherGroupWhenOneFillsBothRankings(t *testing.T) 
 }
 
 func TestMixedCandidatesKeepAPluginGroupWhenOneFileFillsBothRankings(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	ctx := t.Context()
 	repo := s.db.Chunks().Repository()
@@ -215,6 +220,7 @@ func TestMixedCandidatesKeepAPluginGroupWhenOneFileFillsBothRankings(t *testing.
 }
 
 func TestDefaultVectorSearchExcludesPluginSourcesBeforeTheLimit(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	ctx := t.Context()
 	repo := s.db.Chunks().Repository()
@@ -248,6 +254,7 @@ func TestDefaultVectorSearchExcludesPluginSourcesBeforeTheLimit(t *testing.T) {
 }
 
 func TestASearchIncludingPluginSourcesRanksFilesAsASearchOfFilesDoes(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	ctx := t.Context()
 	repo := s.db.Chunks().Repository()

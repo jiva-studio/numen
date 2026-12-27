@@ -8,6 +8,7 @@ import (
 )
 
 func TestLinkEditOfUnlinkedTargetReportsTargetWithoutScheme(t *testing.T) {
+	t.Parallel()
 	_, shared := openScannedPluginVault(t, getRivers(), container.PluginVaultHooks{})
 	volga := domain.Address{Scheme: domain.SchemeName, Value: "Volga"}
 	const want = "Deltas.md: no link to Volga is written here"

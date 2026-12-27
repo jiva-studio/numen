@@ -604,6 +604,7 @@ func TestMoveRefusesANameWithABracket(t *testing.T) {
 // A note already named with a bracket keeps its name when it moves to another
 // folder, so the move goes through and the links to it are left as written.
 func TestANoteNamedWithABracketMovesToAnotherFolder(t *testing.T) {
+	t.Parallel()
 	const heat = "---\nlinks:\n  - to: Chapter [1]\n    role: parent\n---\n# Heat\n"
 	c := openChangeFixture(t, map[string]string{
 		"physics/Chapter [1].md": "A measure of disorder.\n",

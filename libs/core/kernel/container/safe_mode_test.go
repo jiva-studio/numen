@@ -11,6 +11,7 @@ import (
 )
 
 func TestContainerSafeModeDegradation(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	pDir := filepath.Join(tmp, "doc")
 	if err := os.MkdirAll(pDir, 0o755); err != nil {
@@ -70,6 +71,7 @@ func TestContainerSafeModeDegradation(t *testing.T) {
 }
 
 func TestAnInstallationWithoutAPluginHostHasNoPluginInstalled(t *testing.T) {
+	t.Parallel()
 	cfg := NewTestInstallation(Config{}, nil)
 	_, err := getRunningExecution(cfg.Execution, cfg.SafeMode).Runtime.Resolver.ResolveCapability(bridge.CapabilitySearchSource)
 	var missing *plugindomain.UnavailableError
@@ -89,6 +91,7 @@ func TestAnInstallationWithoutAPluginHostHasNoPluginInstalled(t *testing.T) {
 
 // Safe mode and the vault reach the plugin host the configuration holds.
 func TestTheConfigurationSetsItsPluginHost(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
 	pDir := filepath.Join(tmp, "ocr")
 	if err := os.MkdirAll(pDir, 0o755); err != nil {

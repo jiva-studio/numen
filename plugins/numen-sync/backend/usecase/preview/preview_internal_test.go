@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
@@ -190,8 +191,8 @@ func TestPreviewConnect_PropagatesErrors(t *testing.T) {
 			Heads: stubHeads{},
 			Host:  stubHost{files: files},
 		}).Execute(t.Context(), Input{VaultID: "v1", RemoteID: "r1"})
-		if !errors.Is(err, errFeedReset) {
-			t.Errorf("error = %v, want %v", err, errFeedReset)
+		if !errors.Is(err, changes.ErrReset) {
+			t.Errorf("error = %v, want %v", err, changes.ErrReset)
 		}
 	})
 

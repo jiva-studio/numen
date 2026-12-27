@@ -27,6 +27,7 @@ func newDeepWorld(t *testing.T) world {
 }
 
 func TestAMeaningInAScopeFindsItsChunkThoughNearerChunksAreOutsideIt(t *testing.T) {
+	t.Parallel()
 	w := newDeepWorld(t)
 	find := w.newFind(texts{"a": newVector(0)})
 	find.Limits.CandidatesPerCondition = 5
@@ -45,6 +46,7 @@ func TestAMeaningInAScopeFindsItsChunkThoughNearerChunksAreOutsideIt(t *testing.
 }
 
 func TestAMeaningInAScopeOverTheExactScanFindsItsChunkByTheApproximateSearch(t *testing.T) {
+	t.Parallel()
 	w := newDeepWorld(t)
 	for _, text := range []string{`meaning("a") && path.startsWith("deep/")`, `meaning("a") && !path.startsWith("out/")`} {
 		find := w.newFind(texts{"a": newVector(0)})
@@ -62,6 +64,7 @@ func TestAMeaningInAScopeOverTheExactScanFindsItsChunkByTheApproximateSearch(t *
 }
 
 func TestAMeaningWithFewChunksAboveTheFloorSearchesOnceWithoutAWarning(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{
 		"near.md": "The harbor at dusk, where the boats come home. " + strings.Repeat("calm water ", 6),
 		"far.md":  repeatSentences("far", 200),
@@ -88,6 +91,7 @@ func TestAMeaningWithFewChunksAboveTheFloorSearchesOnceWithoutAWarning(t *testin
 }
 
 func TestAMeaningWhoseNearestChunksAreOutOfScopeWidensTheSearch(t *testing.T) {
+	t.Parallel()
 	w := newDeepWorld(t)
 	find, counted := w.newCountedFind(texts{"a": newVector(0)})
 	find.Limits.ExactScanChunks = 0
@@ -106,6 +110,7 @@ func TestAMeaningWhoseNearestChunksAreOutOfScopeWidensTheSearch(t *testing.T) {
 }
 
 func TestWordsOrMeaningFusesAndTheChunkMatchedByBothRanksFirst(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{
 		"a.md": "The tide comes over the sand at night.",
 		"b.md": "A tide table, printed on paper.",
@@ -130,6 +135,7 @@ func TestWordsOrMeaningFusesAndTheChunkMatchedByBothRanksFirst(t *testing.T) {
 }
 
 func TestAKindAloneReturnsOneWholeFilePerDocumentByPath(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{"notes/x.md": "A note."})
 	for _, p := range []string{"books/b.pdf", "books/a.pdf"} {
 		if err := w.db.Chunks().Repository().SaveSource(t.Context(), w.v.ID, chunk.Source{Path: p, Kind: "file", Size: 4, MTime: 1, ContentHash: "h-" + p}); err != nil {
@@ -151,6 +157,7 @@ func TestAKindAloneReturnsOneWholeFilePerDocumentByPath(t *testing.T) {
 }
 
 func TestAFileOfAnApplicationTypeNoReaderDeclaresIsOfKindFile(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, nil)
 	if err := w.db.Chunks().Repository().SaveSource(t.Context(), w.v.ID, chunk.Source{Path: "books/a.pdf", Kind: "file", Size: 4, MTime: 1, ContentHash: "h"}); err != nil {
 		t.Fatal(err)
@@ -173,6 +180,7 @@ func TestAFileOfAnApplicationTypeNoReaderDeclaresIsOfKindFile(t *testing.T) {
 }
 
 func TestAMeaningWithoutASourceReturnsErrNoMeaningSourceAndReadsNothing(t *testing.T) {
+	t.Parallel()
 	find := searchquerytest.New(searchquerytest.Deps{Parser: celquery.NewParser(searchquerydomain.DefaultLimits()), Clock: newClock()})
 	_, err := find.Execute(t.Context(), newWorld(t, nil).v, searchquerydomain.Request{Text: `meaning("a")`})
 	if !errors.Is(err, searchquerydomain.ErrNoMeaningSource) {
@@ -181,6 +189,7 @@ func TestAMeaningWithoutASourceReturnsErrNoMeaningSourceAndReadsNothing(t *testi
 }
 
 func TestAWordsExpressionTheIndexRejectsIsAProblemAtItsPosition(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{"a.md": "Some words here."})
 	w.cutBySize(t, "a.md", 400)
 	_, err := w.newFind(nil).Execute(t.Context(), w.v, searchquerydomain.Request{Text: `words("here") || words("\"unterminated")`})
@@ -194,6 +203,7 @@ func TestAWordsExpressionTheIndexRejectsIsAProblemAtItsPosition(t *testing.T) {
 }
 
 func TestTwoMatchingChunksCloseInOneFileAreOneResult(t *testing.T) {
+	t.Parallel()
 	text := "Tide one. " + strings.Repeat("a", 190) + strings.Repeat("b", 100) + "Tide two. " + strings.Repeat("c", 190)
 	w := newWorld(t, map[string]string{"a.md": text})
 	w.cutRanges(t, "a.md", [2]int{0, 200}, [2]int{300, 500})
@@ -207,6 +217,7 @@ func TestTwoMatchingChunksCloseInOneFileAreOneResult(t *testing.T) {
 }
 
 func TestFiveChunksFarApartAreFiveResultsAmongTheOthersByScore(t *testing.T) {
+	t.Parallel()
 	var text string
 	for _, letter := range []string{"v", "w", "x", "y", "z"} {
 		text += strings.Repeat(letter, 100) + strings.Repeat(" ", 400)
@@ -231,6 +242,7 @@ func TestFiveChunksFarApartAreFiveResultsAmongTheOthersByScore(t *testing.T) {
 }
 
 func TestMoreCandidatesThanTheLimitAreTruncatedWithAWarning(t *testing.T) {
+	t.Parallel()
 	text := strings.Repeat("tide "+strings.Repeat("a", 295), 3)
 	w := newWorld(t, map[string]string{"a.md": text})
 	w.cutRanges(t, "a.md", [2]int{0, 300}, [2]int{300, 600}, [2]int{600, 900})
@@ -246,6 +258,7 @@ func TestMoreCandidatesThanTheLimitAreTruncatedWithAWarning(t *testing.T) {
 }
 
 func TestDocumentConditionsOverTheDocumentLimitAreRefused(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{"a.md": "A.", "b.md": "B."})
 	find := w.newFind(nil)
 	find.Limits.MaxDocuments = 1
@@ -256,6 +269,7 @@ func TestDocumentConditionsOverTheDocumentLimitAreRefused(t *testing.T) {
 }
 
 func TestACanceledQueryReturnsTheCancellation(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{"a.md": "Tide."})
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -266,6 +280,7 @@ func TestACanceledQueryReturnsTheCancellation(t *testing.T) {
 }
 
 func TestWordsWhoseBestChunksAreOutOfScopeWidenTheSearch(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{
 		"deep/target.md": "The boats come home to the harbor at dusk. " + strings.Repeat("calm water ", 10),
 		"out/many.md":    strings.Repeat("Harbor, harbor, harbor. ", 200),
@@ -285,6 +300,7 @@ func TestWordsWhoseBestChunksAreOutOfScopeWidenTheSearch(t *testing.T) {
 }
 
 func TestADocumentLoadedForANegatedCompareCountsTheChunksOfTheActiveRecipe(t *testing.T) {
+	t.Parallel()
 	w := newDeepWorld(t)
 	find := w.newFind(texts{"a": newVector(0)})
 	got, err := find.Execute(t.Context(), w.v, searchquerydomain.Request{Text: `meaning("a") && path.startsWith("deep/") && !(title == "other")`})

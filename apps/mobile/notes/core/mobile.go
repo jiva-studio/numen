@@ -12,15 +12,18 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/jiva-studio/numen/apps/mobile/notes/internal/corecalls"
 	"github.com/jiva-studio/numen/apps/mobile/notes/internal/platform"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audioinput"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/identityfile"
@@ -28,7 +31,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
-	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 	chathistory "github.com/jiva-studio/numen/plugins/agents-chat-history"
 	chatapi "github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	chatservice "github.com/jiva-studio/numen/plugins/agents-chat-history/backend/service"
@@ -124,6 +126,10 @@ func (c *Core) Start(dir string) (int, error) {
 }
 
 func (c *Core) openAndServe(dir string) (int, error) {
+	allowed, err := corecalls.ReadAllowed()
+	if err != nil {
+		return 0, err
+	}
 	if err := setHomeFolders(dir); err != nil {
 		return 0, err
 	}
@@ -180,7 +186,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		return 0, errors.Join(err, plugins.stop(context.Background()), opened.Close())
 	}
 
-	return c.startLocalServer(listener, stop, opened, plugins, res, filepath.Join(dir, vaultsFolder))
+	return c.startLocalServer(listener, stop, opened, plugins, res, windowAccess{calls: allowed, vaultsDir: filepath.Join(dir, vaultsFolder)})
 }
 
 func (c *Core) startLocalServer(
@@ -189,45 +195,24 @@ func (c *Core) startLocalServer(
 	opened *editor.Installation,
 	plugins mobilePlugins,
 	res *container.Resources,
-	vaultsDir string,
+	access windowAccess,
 ) (int, error) {
-	// The phone shows the vault, its notes and the tree they are filed in, the search over their text, the list of its
-	// vaults and the synced vaults it can open, the health items of the plugins, the calls of the operations of the
-	// connections, which run the agent, the semantic search settings and vectors, file text commands and results,
-	// the themes, the history the runs of the agent are undone through, and the services of the plugins of the phone.
-	// The socket is reachable by every process on the phone.
-	handler, token := opened.NewLocalHandler(
-		http.NotFoundHandler(),
-		numenv1connect.VaultServiceName,
-		numenv1connect.VaultsServiceName,
-		numenv1connect.RemoteVaultServiceName,
-		numenv1connect.NoteServiceName,
-		numenv1connect.FileServiceName,
-		numenv1connect.PluginHealthServiceName,
-		numenv1connect.PluginDataServiceName,
-		numenv1connect.IdentityServiceName,
-		numenv1connect.SearchServiceName,
-		numenv1connect.ConnectionCallServiceName,
-		numenv1connect.SettingsServiceName,
-		numenv1connect.VectorRecipeServiceName,
-		numenv1connect.CommandServiceName,
-		numenv1connect.TextServiceName,
-		numenv1connect.ThemeServiceName,
-		numenv1connect.HistoryServiceName,
-		editor.AllPluginServices,
-	)
+	// The socket is reachable by every process on the phone, so only the services the window calls are served, and of
+	// the core only the calls corecalls allows.
+	services := slices.AppendSeq([]string{editor.AllPluginServices}, maps.Keys(access.calls))
+	handler, token := opened.NewLocalHandler(http.NotFoundHandler(), services...)
 	streams := &streamCanceler{}
-	// A vault is added, or made from a synced vault, only as a folder directly in vaultsDir, and the folder of a vault
-	// that is added is made first: the phone has no folder picker. The phone renames no vault, and removes only the
-	// copy of a synced vault.
+	// A vault is added, or made from a synced vault, only as a folder directly in access.vaultsDir, and the folder of a vault
+	// that is added is made first: the phone has no folder picker.
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.
-	limited := limitSettingsCalls(newPhoneSettingKeys(plugins.settingPlugins), token, limitVaultCalls(vaultsDir, token, handler))
+	limited := limitSettingsCalls(newPhoneSettingKeys(plugins.settingPlugins), token, limitVaultCalls(access.vaultsDir, token, handler))
 	limited = limitFileTextCalls(token, plugins.fileTextPluginID, limited)
 	limited = limitPluginDataCalls(token, limited)
+	limited = refuseUnlistedCalls(access.calls, listPluginServices(), limited)
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
-		Handler:           allowOrigin(c.platform.GetPageOrigin(Page), withStreamCancel(streams, refuseIdentityCalls(limited))),
+		Handler:           allowOrigin(c.platform.GetPageOrigin(Page), withStreamCancel(streams, limited)),
 	}
 	c.running = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),

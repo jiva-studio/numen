@@ -1,8 +1,8 @@
 import { computed, shallowRef } from 'vue'
 import type { ConnectionHost } from '@numen/plugin-sdk'
+import type { conversationview } from '@numen/plugin-sdk/contracts'
 
 import { WORDS as words } from '../lib/agentWords'
-import type { ConversationContext } from '../api/conversationView'
 import { getCardToolContext } from '../api/agent'
 import type { ReviewCard } from '../lib/cards'
 
@@ -24,7 +24,7 @@ export function useAgentPanel(deps: AgentPanelDeps) {
   const open = computed(() => deps.open())
 
   /** The card in question and the context of its conversation, created when the first question about a card is sent. */
-  const current = shallowRef<{ card: ReviewCard; context: ConversationContext } | null>(null)
+  const current = shallowRef<{ card: ReviewCard; context: conversationview.Context } | null>(null)
 
   /** The card the open conversation is about, and nothing while none is. */
   const about = computed(() => current.value?.card ?? null)

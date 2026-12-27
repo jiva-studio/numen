@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
 import { readPluginManifests } from '../../../../shared/manifests.mjs'
+import { CONTRACT_DIRS } from '../contracts-imports/check.mjs'
 import { CHECKS_DIR, REPO_ROOT, failOnFindings, listShippedFiles, readSource, requireMatches } from '../../../lib/graph.mjs'
 
 /**
@@ -27,6 +28,9 @@ function getReadPathspecs() {
  */
 export const isCoinedName = (name) => typeof name === 'string' && /[^A-Za-z]/.test(name)
 
+/** What listCoinedNames calls the id of a plugin. */
+const PLUGIN_ID = 'plugin id'
+
 /** The slots owned by the application itself, declared in `libs/shared/protocol/slots.json`. */
 function readApplicationSlots() {
   const { slots } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'libs/shared/protocol/slots.json'), 'utf8'))
@@ -49,7 +53,7 @@ export function listCoinedNames(manifests, applicationSlots = readApplicationSlo
     const add = (name, what) => {
       if (isCoinedName(name) && !names.has(name)) names.set(name, `${manifest.id} ${what}`)
     }
-    add(manifest.id, 'plugin id')
+    add(manifest.id, PLUGIN_ID)
     for (const one of c.tabKinds ?? []) add(one.kind, 'tab kind')
     for (const one of c.readers ?? []) {
       add(one.id, 'reader id')
@@ -116,8 +120,14 @@ export function readTemplateLiterals(text) {
 /** A Go package below a folder whose name ends in `test` or `testsupport` is test support, imported only by tests. */
 export const isGoTestSupport = (file) => file.endsWith('.go') && path.posix.dirname(file).split('/').some((name) => /test(support)?$/.test(name))
 
+/** A file of a contract package of an SDK: one below `contracts/<name>/`, the only place that publishes a plugin id. */
+const isContractFile = (file) => Object.values(CONTRACT_DIRS).some((dir) => file.startsWith(`${dir}/`) && file.slice(dir.length + 1).includes('/'))
+
+const isPluginId = (value, names) => names.get(value) === `${value} ${PLUGIN_ID}`
+
 /**
- * The string literals of the files that equal a name a plugin coined.
+ * The string literals of the files that equal a name a plugin coined. A contract package may hold the id of a plugin,
+ * under which other plugins reach the plugin of the contract, and no other coined name.
  *
  * @param {Array<{ file: string, literals: Array<{ line: number, value: string }> }>} sources The literals of each file
  * @param {Map<string, string>} names The coined names and who gave them
@@ -127,7 +137,7 @@ export function findPluginNames(sources, names) {
   const findings = []
   for (const { file, literals } of sources) {
     for (const { line, value } of literals) {
-      if (names.has(value)) findings.push({ file, line, symbol: `"${value}" is the ${names.get(value)}` })
+      if (names.has(value) && !(isContractFile(file) && isPluginId(value, names))) findings.push({ file, line, symbol: `"${value}" is the ${names.get(value)}` })
     }
   }
   return findings
@@ -148,7 +158,7 @@ export function verifyNoPluginNames() {
   const files = listShippedFiles(getReadPathspecs()).filter((file) => /\.(go|ts|vue)$/.test(file) && !/\.d\.ts$/.test(file) && !isGoTestSupport(file))
   requireMatches('Files of the core, the windows and the UI libraries', files.length)
   const sources = files.map(readLiterals).filter(Boolean)
-  failOnFindings('The core, a window or a UI library names a plugin, its tab kind, reader, text kind, note type or content type', findPluginNames(sources, names))
+  failOnFindings('The core, a window or a UI library names a plugin outside a contract package of an SDK, or its tab kind, reader, text kind, note type or content type', findPluginNames(sources, names))
 }
 
 export const PLUGIN_NAMES_VERIFIERS = [
@@ -156,7 +166,7 @@ export const PLUGIN_NAMES_VERIFIERS = [
     id: 'no-plugin-names',
     scope: 'libs',
     module: 'boundary',
-    name: 'The Core, the Windows and the UI Libraries Name No Plugin Id, Tab Kind, Reader, Text Kind, Note Type or Content Type a Plugin Contributes',
+    name: 'The Core, the Windows and the UI Libraries Name No Plugin Id, Tab Kind, Reader, Text Kind, Note Type or Content Type a Plugin Contributes (a contract package, libs/plugin/sdk-go/contracts/<name> or libs/plugin/sdk-ts/src/contracts/<name>, may hold a plugin id and no other of these names)',
     run: verifyNoPluginNames,
   },
 ]

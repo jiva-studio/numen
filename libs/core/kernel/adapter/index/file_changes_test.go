@@ -55,6 +55,7 @@ func getSourceID(t *testing.T, db *DB, v domain.Vault, path string) filechange.S
 }
 
 func TestAFileChangedTwiceHasOneRowForEachEvent(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	saveNoteWithFrontmatter(t, db, v, "notes/river.md", map[string]any{"tags": "water"}, "River")
@@ -70,6 +71,7 @@ func TestAFileChangedTwiceHasOneRowForEachEvent(t *testing.T) {
 }
 
 func TestTheChangesOfAVaultAreNumberedInTheOrderTheyWereStored(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "a.md", nil, "A")
 	saveNoteWithFrontmatter(t, db, getSecond(), "x.md", nil, "X")
@@ -94,6 +96,7 @@ func TestTheChangesOfAVaultAreNumberedInTheOrderTheyWereStored(t *testing.T) {
 }
 
 func TestARemovalReplacesTheOtherEventsOfItsFile(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	saveNoteWithFrontmatter(t, db, v, "notes/river.md", map[string]any{"tags": "water"}, "River")
@@ -110,6 +113,7 @@ func TestARemovalReplacesTheOtherEventsOfItsFile(t *testing.T) {
 }
 
 func TestAMovedFileKeepsItsSourceAndHasOneMoveChange(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	saveNoteWithFrontmatter(t, db, v, "physics/Entropy.md", map[string]any{"tags": "heat"}, "Entropy")
@@ -131,6 +135,7 @@ func TestAMovedFileKeepsItsSourceAndHasOneMoveChange(t *testing.T) {
 }
 
 func TestTrimmedRemovalsMakeAnOlderCursorReset(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	saveNoteWithFrontmatter(t, db, v, "a.md", nil, "A")
@@ -163,6 +168,7 @@ func TestTrimmedRemovalsMakeAnOlderCursorReset(t *testing.T) {
 }
 
 func TestANewIndexStartsAFeedOfAnotherID(t *testing.T) {
+	t.Parallel()
 	first := openDB(t)
 	second := openDB(t)
 	a, b := getFeedHead(t, first, getFirstVault()), getFeedHead(t, second, getFirstVault())
@@ -181,6 +187,7 @@ func TestANewIndexStartsAFeedOfAnotherID(t *testing.T) {
 }
 
 func TestAVaultOfAnIndexOfTheVersionBeforeGetsAFeed(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "index.db")
 	raw := openRawDB(t, path)
@@ -207,6 +214,7 @@ func TestAVaultOfAnIndexOfTheVersionBeforeGetsAFeed(t *testing.T) {
 }
 
 func TestAChangeDuringAFullReadIsAfterTheCursorTakenBeforeIt(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	saveNoteWithFrontmatter(t, db, v, "a.md", map[string]any{"tags": "one"}, "A")
@@ -224,6 +232,7 @@ func TestAChangeDuringAFullReadIsAfterTheCursorTakenBeforeIt(t *testing.T) {
 }
 
 func TestTheStartOfTheFeedReadsAfterTrimmedRemovals(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	saveNoteWithFrontmatter(t, db, v, "a.md", nil, "A")
@@ -292,6 +301,7 @@ func TestAddedFilesAreReadOverTwoPagesAfterATrimmedRemoval(t *testing.T) {
 }
 
 func TestFeedKeepsChangedNoteTypesSinceTheCursor(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	const path = "source.md"
@@ -342,6 +352,7 @@ func TestFeedKeepsChangedNoteTypesSinceTheCursor(t *testing.T) {
 }
 
 func TestARemovalHasNoMetadataOfASourceThatTookItsNumber(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	saveNoteWithFrontmatter(t, db, v, "notes/river.md", map[string]any{"tags": "water"}, "River")

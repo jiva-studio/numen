@@ -102,6 +102,7 @@ func getSourcePaths(results []domain.SearchResult) []string {
 // own vault once, newest source first, regardless of page size, source
 // timestamp, or row numbering.
 func TestAWalkInPagesVisitsEveryUnembeddedChunkOfItsVaultOnce(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	numberRowsPast2To62(t, db)
 	saveThroughPort(t, db, getFirstVault(), "library/last.epub", getLastInstant(), "anchors weigh", "chains rattle")
@@ -138,6 +139,7 @@ func TestAWalkInPagesVisitsEveryUnembeddedChunkOfItsVaultOnce(t *testing.T) {
 // A cursor of an earlier shape carries on no later than where it points: one
 // number is a chunk at the start, and two are an instant and a chunk at it.
 func TestACursorOfAnEarlierShapeCarriesOnNoLaterThanItPoints(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveThroughPort(t, db, getFirstVault(), "library/last.epub", getLastInstant(), "anchors weigh", "chains rattle")
 	saveThroughPort(t, db, getFirstVault(), "library/later.epub", getFarFuture().AddDate(1, 0, 0), "tides turn", "moons wane")
@@ -169,6 +171,7 @@ func TestACursorOfAnEarlierShapeCarriesOnNoLaterThanItPoints(t *testing.T) {
 
 // A cursor this index did not issue is rejected, and nothing is visited.
 func TestGetUnembeddedChunks_RejectsForeignCursor(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveThroughPort(t, db, getFirstVault(), "library/a.epub", getThisYear(), "bread rises", "yeast ferments")
 
@@ -182,6 +185,7 @@ func TestGetUnembeddedChunks_RejectsForeignCursor(t *testing.T) {
 
 // A walk over an index that cannot be read is reported.
 func TestAWalkOverAClosedIndexFails(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveThroughPort(t, db, getFirstVault(), "library/a.epub", getThisYear(), "bread rises", "yeast ferments")
 	if err := db.Close(); err != nil {
@@ -194,6 +198,7 @@ func TestAWalkOverAClosedIndexFails(t *testing.T) {
 }
 
 func TestASourceSavedThroughThePortReadsBackAsGiven(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 	sources := db.Chunks().Sources()
@@ -227,6 +232,7 @@ func TestASourceSavedThroughThePortReadsBackAsGiven(t *testing.T) {
 
 // A path the vault holds no source at is not held.
 func TestGetSourceText_UnknownPathReturnsNotFound(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveThroughPort(t, db, getSecond(), "library/a.epub", getThisYear(), "violins tune")
 
@@ -242,6 +248,7 @@ func TestGetSourceText_UnknownPathReturnsNotFound(t *testing.T) {
 // Vectors saved through the port clear the chunks that needed them, and a
 // vector for a chunk this index did not issue is rejected.
 func TestVectorsSavedThroughThePortSettleWhatWasUnembedded(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 	saveThroughPort(t, db, getFirstVault(), "library/a.epub", getThisYear(), "bread rises", "yeast ferments")
@@ -277,6 +284,7 @@ func TestVectorsSavedThroughThePortSettleWhatWasUnembedded(t *testing.T) {
 // The sources a producer made the text of are listed with the producer and the
 // hash their recognition is kept under.
 func TestRecognizedSourcesAreListedWithTheirProducer(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 	if err := db.Chunks().Sources().SaveSource(ctx, getFirstVault().ID, domain.Source{
@@ -305,6 +313,7 @@ func TestRecognizedSourcesAreListedWithTheirProducer(t *testing.T) {
 
 // Reading a source out of an index that cannot be read is reported.
 func TestReadingASourceOfAClosedIndexFails(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveThroughPort(t, db, getFirstVault(), "library/a.epub", getThisYear(), "bread rises")
 	if err := db.Close(); err != nil {
@@ -318,6 +327,7 @@ func TestReadingASourceOfAClosedIndexFails(t *testing.T) {
 
 // Removing sources from an index that cannot be written is reported.
 func TestRemovingSourcesFromAClosedIndexFails(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveThroughPort(t, db, getFirstVault(), "library/a.epub", getThisYear(), "bread rises")
 	if err := db.Close(); err != nil {
@@ -333,6 +343,7 @@ func TestRemovingSourcesFromAClosedIndexFails(t *testing.T) {
 // gives the positions it names, the ones it leaves out standing at the end of
 // the ordering.
 func TestACursorIsReadIntoThePositionItNames(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		cursor               vector.ChunkCursor
 		mtime, source, chunk int64

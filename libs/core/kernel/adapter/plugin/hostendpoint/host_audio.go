@@ -17,7 +17,7 @@ var errNoAudio = errors.New("the host keeps no audio sessions")
 // AudioReads streams the sound of an audio session to the plugin the core routed the call that names it to. It
 // returns audio.ErrNoSession and audio.ErrNotRouted where they apply.
 type AudioReads interface {
-	Execute(ctx context.Context, pluginID, id string, send func(audio.Chunk) error) error
+	ExecuteRead(ctx context.Context, pluginID, id string, send func(audio.Chunk) error) error
 }
 
 // audioEndpoint answers HostAudioService for the plugins that call the host.
@@ -39,7 +39,7 @@ func (e *audioEndpoint) ReadAudio(
 	if reads == nil {
 		return connect.NewError(connect.CodeUnavailable, errNoAudio)
 	}
-	err = reads.Execute(ctx, pluginID, req.Msg.GetSourceId(), func(chunk audio.Chunk) error {
+	err = reads.ExecuteRead(ctx, pluginID, req.Msg.GetSourceId(), func(chunk audio.Chunk) error {
 		return stream.Send(&v1.ReadAudioResponse{Chunk: chunk.Data, Format: string(chunk.Format)})
 	})
 	switch {

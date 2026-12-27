@@ -1,6 +1,7 @@
 import { fileURLToPath, URL } from 'node:url'
 import { coverageConfigDefaults, defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+import { UNIT_TESTS } from '@numen/ui/vitest'
 import tailwindcss from '@tailwindcss/vite'
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import { createLayeredStylesPlugin } from '@numen/ui/vite'
@@ -37,7 +38,7 @@ export default defineConfig({
         resolve: { alias },
         test: {
           name: 'unit',
-          environment: 'jsdom',
+          ...UNIT_TESTS,
           include: ['src/**/*.test.ts'],
           testTimeout: 30_000,
         },

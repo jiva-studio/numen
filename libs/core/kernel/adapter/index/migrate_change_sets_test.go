@@ -8,6 +8,7 @@ import (
 )
 
 func TestTheHistoryOfAnIndexAtVersionNineIsListedByChangeSet(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "index.db")
 	raw := openRawDB(t, path)

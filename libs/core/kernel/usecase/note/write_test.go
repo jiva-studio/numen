@@ -215,6 +215,7 @@ func TestAWriteWhoseObserverCannotBeNotifiedIsRefused(t *testing.T) {
 }
 
 func TestWriteReturnsTheAdmissionErrorBeforeOpeningTheVault(t *testing.T) {
+	t.Parallel()
 	errBusy := errors.New("the vault is temporarily read-only")
 	write := note.NewWrite(nil, nil, nil, nil, nil, func() (func(), error) {
 		return nil, errBusy

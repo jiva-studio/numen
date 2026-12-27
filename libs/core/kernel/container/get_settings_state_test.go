@@ -83,6 +83,7 @@ func findSetting(t *testing.T, infos []plugindomain.Info, pluginID, key string) 
 // the settings that depend on it from the plugins of the answer, so those match the version the answer carries:
 // otherwise the page shows the source before the change, with the settings of that source, and keeps it.
 func TestGetSettingsListsThePluginValuesOfTheFileBeforeTheHostAppliesThem(t *testing.T) {
+	t.Parallel()
 	cfg := openBusyEmbedder(t)
 
 	if err := container.GetSettingsWriter(cfg)([]settings.Setting{

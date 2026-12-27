@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
@@ -22,13 +23,14 @@ import (
 // Reading a vault is work, and work is one entry in the list of operations. Each
 // pass removes its entry when it ends, so a fully read vault reports no operations.
 func TestAVaultReportsNoOperationsOnceItIsRead(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if _, err := vaultconfig.Initialize(root, vaultconfig.DefaultServiceDir, testsupport.GetEpoch()); err != nil {
 		t.Fatal(err)
 	}
 	cfg := container.NewTestInstallation(container.Config{
 		Paths: container.Paths{
-			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			IndexPath:    indexfile.GetPath(t),
 			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
 		},
 	}, nil)

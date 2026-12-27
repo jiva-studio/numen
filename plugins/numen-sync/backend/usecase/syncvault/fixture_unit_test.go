@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/restore"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
@@ -67,7 +68,7 @@ func newPassFixture(t *testing.T) *passFixture {
 }
 
 func (f *passFixture) newSyncVault() *SyncVault {
-	reports := report.NewReporter(f.health, &syncvaulttest.Subscription{State: subscriptiondomain.State{Phase: subscriptiondomain.PhaseReadOnly}})
+	reports := report.NewReporter(f.health, &syncvaulttest.Subscription{State: subscriptiondomain.State{Phase: subscriptiondomain.PhaseReadOnly}}, accountprotocol.AccountPluginID)
 	keys := sharekeys.NewShareKeys(sharekeys.Deps{Shares: f.shares, Rewrap: f.rewrap, Health: f.health})
 	files := &syncvaulttest.HostFiles{Stats: map[string]domain.FileStat{}, StatErr: map[string]error{}}
 	steps := Steps{

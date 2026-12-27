@@ -63,6 +63,7 @@ func watchChunkSizes(embedder *announcing, sizes ...int) []bool {
 }
 
 func TestANewChunkSizeIsAnnouncedAsAChange(t *testing.T) {
+	t.Parallel()
 	got := watchChunkSizes(newChunking(256), 128)
 
 	if len(got) != 1 || !got[0] {
@@ -71,6 +72,7 @@ func TestANewChunkSizeIsAnnouncedAsAChange(t *testing.T) {
 }
 
 func TestAChunkSizeThatStaysIsNotAChange(t *testing.T) {
+	t.Parallel()
 	embedder := newChunking(256)
 	var changed []bool
 	indexing.NewEmbedding(watched(embedder), watched(embedder), nil).SubscribeModelChange(func(isChunkSizeChanged bool) {
@@ -88,6 +90,7 @@ func TestAChunkSizeThatStaysIsNotAChange(t *testing.T) {
 }
 
 func TestEachChangeOfTheChunkSizeIsComparedWithTheOneBefore(t *testing.T) {
+	t.Parallel()
 	got := watchChunkSizes(newChunking(256), 128, 128, 256)
 
 	want := []bool{true, false, true}
@@ -97,6 +100,7 @@ func TestEachChangeOfTheChunkSizeIsComparedWithTheOneBefore(t *testing.T) {
 }
 
 func TestAChunkSizeThatBecomesKnownIsAChange(t *testing.T) {
+	t.Parallel()
 	got := watchChunkSizes(newChunking(0), 256)
 
 	if len(got) != 1 || !got[0] {
@@ -105,6 +109,7 @@ func TestAChunkSizeThatBecomesKnownIsAChange(t *testing.T) {
 }
 
 func TestAnEmbedderThatAnnouncesNothingIsNotFollowed(t *testing.T) {
+	t.Parallel()
 	var absent *indexing.EmbeddingSetup
 	absent.SubscribeModelChange(func(bool) { t.Error("a window without an embedder announced a change") })
 	indexing.NewEmbedding(sourcefake.Wrap(silent{}), nil, nil).SubscribeModelChange(func(bool) { t.Error("a silent embedder announced a change") })

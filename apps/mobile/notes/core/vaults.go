@@ -40,9 +40,6 @@ func limitVaultCalls(vaultsDir, token string, next http.Handler) http.Handler {
 			r.Header.Del(vault.Header)
 		}
 		switch r.URL.Path {
-		case numenv1connect.VaultsServiceRenameVaultProcedure, numenv1connect.VaultsServiceRemoveVaultProcedure:
-			http.NotFound(w, r)
-			return
 		case numenv1connect.VaultsServiceAddVaultProcedure:
 			serveInVaultsFolder(w, r, vaultsDir, true, &v1.AddVaultRequest{}, next)
 			return

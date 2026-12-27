@@ -20,7 +20,7 @@ apps/desktop/         # the window's host: cmd/ and shell/
 
 `go.work` joins the modules for development. Each module is built and tested from its own directory.
 
-**Identifiers live in `libs/shared/note/domain/`**: `NoteID`, `VaultID`, `CardFaceID`. Any field named `*Time` in `domain/` or `port/` is a `time.Time` — `MTime` on raw file metadata is the one unix-timestamp exception.
+**Identifiers live in `libs/shared/note/domain/`**: `VaultID`, `ChunkID`, `TextVersionID`. Any field named `*Time` in `domain/` or `port/` is a `time.Time`.
 
 ---
 
@@ -40,7 +40,7 @@ apps/desktop/         # the window's host: cmd/ and shell/
 - Sentinels compared with `errors.Is`, types reached with `errors.As`, never string matching. Discriminants are `ErrorCode` and `error`, never `refusal`.
 - `panic` only for a programmer error that cannot be recovered from — never for bad input or a missing file.
 - Errors from `Close` checked where the write matters, and ignored visibly where it does not.
-- **Nothing is logged.** No logging library in the core. An error is returned, reported through `port.Trouble(err)` from a background process, or streamed to the interface.
+- **Nothing is logged.** No logging library in the core. An error is returned, reported through a `window.ErrorHandler` from a background process, or streamed to the interface.
 
 ### Interfaces
 

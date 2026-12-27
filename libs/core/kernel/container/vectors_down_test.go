@@ -87,6 +87,7 @@ func (h *downEmbeddingHost) lend() *container.TestPlugins {
 // A plugin that does not answer names no model: the window opens its source undescribed, and a vault read
 // without a model leaves the vectors of the index where they are.
 func TestDownEmbeddingPluginPreservesIndexVectors(t *testing.T) {
+	t.Parallel()
 	db, v := makeSwitchedIndex(t)
 	host := newDownEmbeddingHost(t)
 	target := container.NewTestInstallation(container.Config{

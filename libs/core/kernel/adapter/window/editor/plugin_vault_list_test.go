@@ -124,6 +124,7 @@ func requireUnsavedChanges(t *testing.T, openResult <-chan error, action string)
 }
 
 func TestPluginOpenVaultWithUnsavedChangesPromptsTheUser(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
@@ -172,6 +173,7 @@ func TestPluginOpenVaultWithUnsavedChangesPromptsTheUser(t *testing.T) {
 }
 
 func TestPluginOpenVaultWithoutUnsavedChangesShowsVaultFirst(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
@@ -201,6 +203,7 @@ func TestPluginOpenVaultWithoutUnsavedChangesShowsVaultFirst(t *testing.T) {
 // A close rejected because a page prompts the user waits until the prompt closes (closeAsDesktopApp). A
 // plugin's open that starts in that wait returns ErrUnsavedChanges and does not end the user's flush.
 func TestPluginOpenDuringClosePromptFailsAndCloseKeepsWaiting(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
@@ -251,6 +254,7 @@ func TestPluginOpenDuringClosePromptFailsAndCloseKeepsWaiting(t *testing.T) {
 }
 
 func TestPluginOpenVaultDuringWindowCloseIsRejected(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
@@ -298,6 +302,7 @@ func TestPluginOpenVaultDuringWindowCloseIsRejected(t *testing.T) {
 }
 
 func TestTwoPluginOpenVaultCallsAtOnceDoNotReturnUnsavedChanges(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
@@ -336,6 +341,7 @@ func TestTwoPluginOpenVaultCallsAtOnceDoNotReturnUnsavedChanges(t *testing.T) {
 }
 
 func TestPluginOpenVaultOfMissingFolderReturnsUnreadable(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	if err := os.RemoveAll(f.second.Path); err != nil {
 		t.Fatal(err)
@@ -405,6 +411,7 @@ func closeAsDesktopApp(ctx context.Context, o *editor.Installation) bool {
 }
 
 func TestACloseDuringAPluginOpenWithASilentPageClosesTheWindow(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
@@ -419,6 +426,7 @@ func TestACloseDuringAPluginOpenWithASilentPageClosesTheWindow(t *testing.T) {
 }
 
 func TestAQuitDuringAPluginOpenIsAccepted(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
@@ -449,6 +457,7 @@ func TestAQuitDuringAPluginOpenIsAccepted(t *testing.T) {
 }
 
 func TestUserVaultSwitchDuringPluginOpenIsAccepted(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
@@ -478,6 +487,7 @@ func TestUserVaultSwitchDuringPluginOpenIsAccepted(t *testing.T) {
 }
 
 func TestPluginOpenVaultDuringUserSwitchIsUnavailable(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
@@ -571,6 +581,7 @@ func (f *showing) respondToAllFlushes(t *testing.T, stream *connect.ServerStream
 // The user switches vault again and again while plugins keep opening vaults: every user switch
 // completes within its bound and no plugin open blocks the window.
 func TestUserVaultSwitchesSucceedDuringRepeatedPluginOpens(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
@@ -632,6 +643,7 @@ func TestUserVaultSwitchesSucceedDuringRepeatedPluginOpens(t *testing.T) {
 // Two user actions, a close and a vault switch, arrive while a plugin opens a vault. Neither hangs,
 // one succeeds and the plugin open is canceled.
 func TestTwoUserActionsDuringPluginOpenBothReturn(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
@@ -675,6 +687,7 @@ func TestTwoUserActionsDuringPluginOpenBothReturn(t *testing.T) {
 // A plugin call that ends during its open (the host endpoint closes, the plugin hangs up) returns
 // unavailable and does not change the vault of the window.
 func TestAPluginCallThatEndsDuringItsOpenIsUnavailable(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()

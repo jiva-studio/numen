@@ -26,6 +26,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -168,6 +169,7 @@ func waitForNoTasks(t *testing.T, installation *editor.Installation) {
 // The first indexing of a vault of nine markdown notes wakes the plugin that follows markdown files once, with
 // one event, and the log tells that start and that delivery.
 func TestTheFirstIndexingOfNineNotesDeliversOneEventToAPluginThatFollowsMarkdown(t *testing.T) {
+	t.Parallel()
 	outline := &outlinePlugin{}
 	pluginDir, port := serveOutlinePlugin(t, outline)
 	log := &applicationLog{}
@@ -176,7 +178,7 @@ func TestTheFirstIndexingOfNineNotesDeliversOneEventToAPluginThatFollowsMarkdown
 
 	cfg := container.NewTestInstallation(container.Config{
 		Paths: container.Paths{
-			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			IndexPath:    indexfile.GetPath(t),
 			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
 		},
 	}, container.AdaptTestPlugins(roles.Management, roles.Supervision))

@@ -21,6 +21,7 @@ const (
 )
 
 func TestAStartReturnsBeforeTheSearchEndsAndAReadWaitsForTheEnd(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	q := w.hold(`words("tide")`)
 	q.results = getResults("a.md", "b.md")
@@ -48,6 +49,7 @@ func TestAStartReturnsBeforeTheSearchEndsAndAReadWaitsForTheEnd(t *testing.T) {
 }
 
 func TestAQueryThatFailsEndsWithItsProblemsAndNoResults(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	w.answer("mening(\"x\")", &runQuery{err: &searchquerydomain.ParseError{Problems: []searchquerydomain.Problem{
 		{Position: searchquerydomain.Position{Line: 1, Column: 1}, Message: "unknown function mening", Suggestion: "meaning"},
@@ -67,6 +69,7 @@ func TestAQueryThatFailsEndsWithItsProblemsAndNoResults(t *testing.T) {
 }
 
 func TestAnEmptyQueryEndsAtOnceWithAProblem(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	page, err := w.runs.Get.Execute(t.Context(), searchquery.Read{Owner: owner, ID: w.start(t, owner, "  ")})
 	if err != nil || page.Record.IsRunning || len(page.Record.Errors) != 1 {
@@ -75,6 +78,7 @@ func TestAnEmptyQueryEndsAtOnceWithAProblem(t *testing.T) {
 }
 
 func TestAnotherPluginCannotReadOrRemoveASearch(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	id := w.start(t, owner, `words("tide")`)
 
@@ -90,6 +94,7 @@ func TestAnotherPluginCannotReadOrRemoveASearch(t *testing.T) {
 }
 
 func TestGetSearchReturnsNotFoundTenMinutesAfterTheLastRead(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	id := w.start(t, owner, `words("tide")`)
 	w.readFinalPage(t, owner, id)
@@ -109,6 +114,7 @@ func TestGetSearchReturnsNotFoundTenMinutesAfterTheLastRead(t *testing.T) {
 }
 
 func TestTheTwentyFirstSearchDropsTheOneReadLeastRecently(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	var ids []searchrundomain.ID
 	for i := range 20 {
@@ -128,6 +134,7 @@ func TestTheTwentyFirstSearchDropsTheOneReadLeastRecently(t *testing.T) {
 }
 
 func TestTwentyRunningSearchesRefuseAnother(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	for i := range 20 {
 		w.hold(fmt.Sprintf("words(\"tide%d\")", i))
@@ -140,6 +147,7 @@ func TestTwentyRunningSearchesRefuseAnother(t *testing.T) {
 }
 
 func TestAnEqualRunningSearchOfThePluginIsShared(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	q := w.hold(`words("tide")`)
 	first := w.start(t, owner, `words("tide")`)
@@ -185,6 +193,7 @@ func TestAnInteractiveSearchRunsBeforeWaitingBackgroundOnes(t *testing.T) {
 }
 
 func TestASearchForAPersonShowsATaskThatCancelsIt(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	w.hold(`words("tide")`)
 	id := w.start(t, owner, `words("tide")`)
@@ -206,6 +215,7 @@ func TestASearchForAPersonShowsATaskThatCancelsIt(t *testing.T) {
 }
 
 func TestABackgroundSearchShowsNoTask(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	w.hold(`words("tide")`)
 	if _, err := w.runs.Start.Execute(t.Context(), searchrundomain.Start{
@@ -220,6 +230,7 @@ func TestABackgroundSearchShowsNoTask(t *testing.T) {
 }
 
 func TestAChangeOfTheIndexMakesAFinishedSearchStale(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	id := w.start(t, owner, `words("tide")`)
 	before := w.readFinalPage(t, owner, id)
@@ -232,6 +243,7 @@ func TestAChangeOfTheIndexMakesAFinishedSearchStale(t *testing.T) {
 }
 
 func TestAReadDuringTheRerankReturnsThePartialResults(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	q := w.hold(`words("tide").rerank()`)
 	partial := getResults("a.md", "b.md")
@@ -252,6 +264,7 @@ func TestAReadDuringTheRerankReturnsThePartialResults(t *testing.T) {
 }
 
 func TestGetSearchReturnsPagesOfTwentyAndRefusesATokenOfAnotherSearch(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	var paths []string
 	for i := range 45 {
@@ -285,6 +298,7 @@ func TestGetSearchReturnsPagesOfTwentyAndRefusesATokenOfAnotherSearch(t *testing
 }
 
 func TestRemovingARunningSearchCancelsItsQuery(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	w.hold(`words("tide")`)
 	id := w.start(t, owner, `words("tide")`)
@@ -305,6 +319,7 @@ func TestRemovingARunningSearchCancelsItsQuery(t *testing.T) {
 }
 
 func TestListSearchFunctionsReturnsTheCatalogAndItsRevision(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	catalog, revision := w.runs.Functions.Execute()
 	if len(catalog.Functions) != len(searchquerydomain.GetBuiltinCatalog().Functions) || revision != searchquerydomain.GetCatalogRevision(catalog) {
@@ -313,6 +328,7 @@ func TestListSearchFunctionsReturnsTheCatalogAndItsRevision(t *testing.T) {
 }
 
 func TestASearchRunsTheQueryOnTheGenerationItStartedOn(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	id := w.start(t, owner, `words("tide")`)
 	page := w.readFinalPage(t, owner, id)
@@ -325,6 +341,7 @@ func TestASearchRunsTheQueryOnTheGenerationItStartedOn(t *testing.T) {
 }
 
 func TestRemovingASharedSearchKeepsItForTheOtherStarter(t *testing.T) {
+	t.Parallel()
 	w := newRunWorld(t, searchrundomain.DefaultPolicy())
 	q := w.hold(`words("tide")`)
 	q.results = getResults("a.md")

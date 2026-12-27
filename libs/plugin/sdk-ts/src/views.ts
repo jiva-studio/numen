@@ -5,9 +5,9 @@ import type { Disposable } from './types'
 // ViewRegistration declares a view another plugin mounts by its capability, without knowing which
 // plugin draws it. The manifest lists the capability under `contributes.viewCapabilities`, only one
 // plugin draws a capability, and the plugin holds the permissions its context gives the view
-// (note-editor: vault:read and vault:write; vault-summary: vault:read). A kind named after the plugin
-// that draws it, `<plugin id>.<name>`, passes the mounter an object the two plugins agree on. Otherwise
-// `register.addView` throws.
+// (note-editor: vault:read and vault:write; vault-summary: vault:read). The kind `conversation` takes
+// the context of its contract, and a kind named after the plugin that draws it, `<plugin id>.<name>`, an
+// object the two plugins agree on. Otherwise `register.addView` throws.
 export interface ViewRegistration {
   readonly capability: string
   readonly component: Component
@@ -19,7 +19,7 @@ export interface ViewContexts {
   readonly 'note-editor': NoteEditorContext
 }
 
-// ViewCapability names a kind of view the application defines, which one plugin draws and another mounts.
+// ViewCapability names a kind of view whose context the SDK defines, which one plugin draws and another mounts.
 export type ViewCapability = keyof ViewContexts
 
 // MountedView is a view of another plugin drawn into an element of the plugin that mounted it.

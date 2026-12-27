@@ -139,6 +139,7 @@ func readsEverything(step string) bool {
 // planner uses rules of thumb for an empty one, and the plans are obtained
 // through the call a scan makes.
 func TestQueryPlans_UseIndexes(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openPopulatedDB(t)
 

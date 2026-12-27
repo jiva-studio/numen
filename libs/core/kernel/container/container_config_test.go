@@ -38,6 +38,7 @@ func isolateWithNoHome(t *testing.T) {
 }
 
 func TestTheClockIsTheOneTheInstallationNamed(t *testing.T) {
+	t.Parallel()
 	named := time.Date(2020, 2, 3, 4, 5, 6, 0, time.UTC)
 	resources := NewResources()
 	resources.now = testsupport.NewClockAt(named)
@@ -47,6 +48,7 @@ func TestTheClockIsTheOneTheInstallationNamed(t *testing.T) {
 }
 
 func TestAnInstallationNamingNoClockReadsTheMachinesOwn(t *testing.T) {
+	t.Parallel()
 	before := testsupport.GetMachine().Now()
 	got := GetClock(NewResources()).Now()
 	if got.Before(before) || got.After(testsupport.GetMachine().Now()) {
@@ -55,6 +57,7 @@ func TestAnInstallationNamingNoClockReadsTheMachinesOwn(t *testing.T) {
 }
 
 func TestReadSettings_InvalidJSONReturnsPath(t *testing.T) {
+	t.Parallel()
 	cfg, path := writeSettings(t, `{not json`)
 
 	store := settingswiring.CreateSettingsStore(cfg.buildSettingsWiring())
@@ -119,6 +122,7 @@ func TestSettingsFile_FollowsRegistryDirectory(t *testing.T) {
 }
 
 func TestVaultsAreOpenedForWritingWithTheOptionsOfTheInstallation(t *testing.T) {
+	t.Parallel()
 	cfg := NewTestInstallation(Config{Paths: Paths{ServiceDir: ".mine"}}, nil)
 
 	opened := cfg.buildVaultWiring().Writers
@@ -171,6 +175,7 @@ func TestAnIndexWhoseFolderCannotBeMadeIsAReason(t *testing.T) {
 }
 
 func TestHandleError_CallsConfiguredHandler(t *testing.T) {
+	t.Parallel()
 	var notified []error
 	problem := errors.New("a vacuum that could not run")
 
@@ -197,6 +202,7 @@ func TestWithNoFolderForSettingsTheFileIsNotSaved(t *testing.T) {
 }
 
 func TestASettingThatIsNotJSONIsNotASetting(t *testing.T) {
+	t.Parallel()
 	cfg, path := writeSettings(t, `{}`)
 
 	err := settingswiring.GetSettingsWriter(cfg.buildSettingsWiring())([]settings.Setting{{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `nope`}})
@@ -252,6 +258,7 @@ func TestEveryFolderOfTheMachineIsGivenAnIdentityAndATrash(t *testing.T) {
 }
 
 func TestTheVaultWaitsOnTheClockTheInstallationNamed(t *testing.T) {
+	t.Parallel()
 	named := testsupport.NewClock()
 	resources := NewResources()
 	resources.now = named

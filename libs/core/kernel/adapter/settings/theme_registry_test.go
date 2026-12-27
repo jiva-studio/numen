@@ -10,6 +10,7 @@ import (
 )
 
 func TestTheThemeRegistryOffersTheThemesAndKnowsNoOtherRegistry(t *testing.T) {
+	t.Parallel()
 	registry := settingsadapter.BuildThemeRegistry(func() []themedomain.Theme {
 		return []themedomain.Theme{{Name: "dusk", Title: "Dusk"}, {Name: "dawn", Title: "Dawn"}}
 	})

@@ -17,6 +17,7 @@ import (
 /* -------------------------------- save.go --------------------------------- */
 
 func TestSaveHelpersIndentRangeAndShape(t *testing.T) {
+	t.Parallel()
 	// isFieldCovered matches exact field and nested prefix, not partial segment.
 	if !isFieldCovered([]string{"app", "appearance"}, "app.appearance") {
 		t.Fatalf("exact match should be covered")
@@ -127,6 +128,7 @@ func TestSaveHelpersIndentRangeAndShape(t *testing.T) {
 /* -------------------------- document.go & search.go ----------------------- */
 
 func TestDocumentLookupStoreAndUnmarshalNotices(t *testing.T) {
+	t.Parallel()
 	// lookupPath & storePath handle nested maps and non-object intermediate values.
 	obj := map[string]any{"a": "scalar"}
 	if _, ok := lookupPath(obj, []string{"a", "b"}); ok {
@@ -173,6 +175,7 @@ func TestDocumentLookupStoreAndUnmarshalNotices(t *testing.T) {
 }
 
 func TestSearchMarshalUnmarshalResetAndLimits(t *testing.T) {
+	t.Parallel()
 	s := DefaultSearch()
 	s.Reranking = []any{map[string]any{"connection": "c1"}}
 	s.Numbers["defaultLimit"] = 25
@@ -221,6 +224,7 @@ func TestSearchMarshalUnmarshalResetAndLimits(t *testing.T) {
 // The test holds the lock the first writer holds, so OpenAt has found no file
 // and waits on the lock while the other process writes.
 func TestOpenAtKeepsTheFileAnotherProcessWroteFirst(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "numen.json")
 	release, err := lockFile(path + lockSuffix)
 	if err != nil {

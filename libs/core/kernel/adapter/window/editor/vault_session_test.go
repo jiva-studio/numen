@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
@@ -59,7 +60,7 @@ func openTwoVaultsWith(t *testing.T, open openTestWindow) *showing {
 
 	cfg := newTestInstallation(container.Config{
 		Paths: container.Paths{
-			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			IndexPath:    indexfile.GetPath(t),
 			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
 		},
 	})
@@ -171,6 +172,7 @@ func (f *showing) getFoundNames(t *testing.T, query string) []string {
 // installation, so the vault identity is the window's answer and not the
 // list's.
 func TestTheWindowReturnsWhichVaultItIsShowing(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaults(t)
 
 	if got := f.getShownVault(t, windowlifecycle.Editor); got != string(f.first.ID) {
@@ -209,6 +211,7 @@ func (f *showing) getShownVault(t *testing.T, window string) string {
 // the new vault only, and every page is notified that its content was read
 // from another vault.
 func TestAnotherVaultOpensInTheWindowThatIsOpen(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaults(t)
 
 	changes := openChanges(t, f.client)
@@ -264,6 +267,7 @@ func TestAnotherVaultOpensInTheWindowThatIsOpen(t *testing.T) {
 // TestTheWindowOpensTheVaultItShowedLast: the vault shown last is reopened on
 // the next start.
 func TestTheWindowOpensTheVaultItShowedLast(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaults(t)
 
 	if err := f.installation.Show(t.Context(), f.second, nil); err != nil {
@@ -287,6 +291,7 @@ func TestTheWindowOpensTheVaultItShowedLast(t *testing.T) {
 // TestTheVaultThatWentIsNoLongerFollowed. The watch and the passes behind a
 // vault end with it, so later changes in that vault produce no events.
 func TestTheVaultThatWentIsNoLongerFollowed(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaults(t)
 
 	if err := f.installation.Show(t.Context(), f.second, nil); err != nil {
@@ -336,6 +341,7 @@ func write(t *testing.T, v domain.Vault, path, body string) {
 // TestTheVaultAlreadyShownIsNotOpenedAgain. Nothing is taken down and nothing
 // is read again, and the window is where it was.
 func TestTheVaultAlreadyShownIsNotOpenedAgain(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaults(t)
 
 	if err := f.installation.Show(t.Context(), f.first, nil); err != nil {
@@ -352,6 +358,7 @@ func TestTheVaultAlreadyShownIsNotOpenedAgain(t *testing.T) {
 // TestAVaultThatCannotBeShownIsRefusedAndTheWindowStays. Nothing changes
 // until the requested vault can be shown by the window.
 func TestAVaultThatCannotBeShownIsRefusedAndTheWindowStays(t *testing.T) {
+	t.Parallel()
 	for _, one := range []struct {
 		name  string
 		spoil func(t *testing.T, v domain.Vault)
@@ -412,6 +419,7 @@ func (f *showing) watchWindowClose(t *testing.T) (*connect.ServerStreamForClient
 // TestAPageThatSaysNothingCostsTheSwapItsBound. A page whose script stopped
 // responding never answers; the swap proceeds once the bound elapses.
 func TestAPageThatReturnsNothingCostsTheSwapItsBound(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaults(t)
 
 	// A page that subscribes and never answers.
@@ -438,6 +446,7 @@ func TestAPageThatReturnsNothingCostsTheSwapItsBound(t *testing.T) {
 // belongs to the user to answer, and the vault it was entered in stays
 // displayed.
 func TestAPageContainingAnUnansweredQuestionCallsTheSwapOff(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaults(t)
 
 	stream, isDone := f.watchWindowClose(t)
@@ -483,6 +492,7 @@ func TestAPageContainingAnUnansweredQuestionCallsTheSwapOff(t *testing.T) {
 // TestVaultSession_ConcurrentSwapAndCloseDoNotCancel. One settling runs at a
 // time. The second to arrive fails, and the first runs to its end.
 func TestVaultSession_ConcurrentSwapAndCloseDoNotCancel(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaults(t)
 
 	stream, isDone := f.watchWindowClose(t)

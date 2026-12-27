@@ -14,7 +14,7 @@ import { requireMountAccess, requireViewRegistration } from './viewPermissions'
 import { createTestContextHost } from '../../testing/contextHost'
 import { STUB_COMPONENT } from '../../testing/stubComponent'
 
-const CONVERSATION = 'md.numen.views.agent.chat.conversation'
+const CONVERSATION = 'conversation'
 
 const PERMISSIONS = ['vault:read', 'vault:write']
 

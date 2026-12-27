@@ -68,9 +68,13 @@ func (a *account) newEntry(prev *vaultlink.CatalogEntry, author identity.DeviceK
 		id := (cloud.CatalogFormat{}).GetEntryID(prev)
 		entry.Version, entry.PrevHash = prev.Version+1, id[:]
 	}
+	sign(entry, author)
+	return entry
+}
+
+func sign(entry *vaultlink.CatalogEntry, author identity.DeviceKey) {
 	signature := author.SignForPlugin(accountprotocol.SignInPluginID, (cloud.CatalogFormat{}).GetEntryMessage(entry))
 	entry.Signature = signature[:]
-	return entry
 }
 
 func (a *account) append(author identity.DeviceKey, name string) *vaultlink.CatalogEntry {
@@ -98,6 +102,46 @@ func (a *account) revokePhone(t *testing.T, boundaries []identity.LogPosition) t
 		t.Fatal(err)
 	}
 	return authors
+}
+
+func TestCheckCatalog_RefusesACatalogTheDevicesOfTheAccountDidNotWrite(t *testing.T) {
+	t.Parallel()
+	for name, forge := range map[string]func(t *testing.T, a *account) []*vaultlink.CatalogEntry{
+		"a gap in the versions": func(_ *testing.T, a *account) []*vaultlink.CatalogEntry { return a.entries[1:] },
+		"a flipped signature": func(_ *testing.T, a *account) []*vaultlink.CatalogEntry {
+			a.entries[1].Signature[0] ^= 1
+			return a.entries
+		},
+		"a wrong previous hash under a valid signature": func(_ *testing.T, a *account) []*vaultlink.CatalogEntry {
+			a.entries[1].PrevHash = make([]byte, 32)
+			sign(a.entries[1], a.laptop)
+			return a.entries
+		},
+		"an author that is not a device of the account": func(t *testing.T, a *account) []*vaultlink.CatalogEntry {
+			t.Helper()
+			return []*vaultlink.CatalogEntry{a.entries[0], a.newEntry(a.entries[0], newAccount(t).laptop, "Journal")}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAccount(t)
+			a.append(a.laptop, "Notes")
+			a.append(a.laptop, "Journal")
+			authors, err := trust.NewAuthors(a.chain.Bytes(), a.chain.Bytes())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := vaultlink.CheckCatalog(a.entries, authors, cloud.CatalogFormat{}, syncprotocol.GetCatalogLogID()); err != nil {
+				t.Fatalf("the catalog before the change = %v, want it accepted", err)
+			}
+
+			err = vaultlink.CheckCatalog(forge(t, a), authors, cloud.CatalogFormat{}, syncprotocol.GetCatalogLogID())
+
+			if !errors.Is(err, vaultlink.ErrInvalidCatalog) {
+				t.Errorf("error = %v, want ErrInvalidCatalog", err)
+			}
+		})
+	}
 }
 
 func TestCheckCatalog_AcceptsTheEntriesOfARevokedDeviceUpToItsBoundary(t *testing.T) {

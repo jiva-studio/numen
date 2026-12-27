@@ -17,6 +17,7 @@ func getKanaDecomposed() string { return norm.NFD.String("がき") }
 // A link written in one case resolves to the note filed under another case, in
 // every script that has cases.
 func TestANameReachesItsNoteWhateverCaseItIsSavedIn(t *testing.T) {
+	t.Parallel()
 	for _, one := range []struct {
 		what   string
 		output string
@@ -44,6 +45,7 @@ func TestANameReachesItsNoteWhateverCaseItIsSavedIn(t *testing.T) {
 // A script with no case is carried by the normal form alone: the two spellings
 // of one Korean or Japanese name are different bytes and one name.
 func TestANameReachesItsNoteWhicheverWayItIsComposed(t *testing.T) {
+	t.Parallel()
 	for _, one := range []struct {
 		what   string
 		output string
@@ -73,6 +75,7 @@ func TestANameReachesItsNoteWhicheverWayItIsComposed(t *testing.T) {
 
 // The folders on the way to a note answer the way the note's own name does.
 func TestAPathReachesItsNoteWhateverCaseItIsSavedIn(t *testing.T) {
+	t.Parallel()
 	db, v := newIndexedVault(t, map[string]string{
 		"source.md":           "Points at [[ЗАМЕТКИ/ЭНТРОПИЯ]].\n",
 		"Заметки/Энтропия.md": "# The one that was asked for\n",
@@ -90,6 +93,7 @@ func TestAPathReachesItsNoteWhateverCaseItIsSavedIn(t *testing.T) {
 
 // The note a link resolves to lists it as a backlink.
 func TestANoteListsABacklinkSavedInAnotherCase(t *testing.T) {
+	t.Parallel()
 	db, v := newIndexedVault(t, map[string]string{
 		"source.md":   "Points at [[энтропия]].\n",
 		"Энтропия.md": "# Энтропия\n",
@@ -107,6 +111,7 @@ func TestANoteListsABacklinkSavedInAnotherCase(t *testing.T) {
 // A dotted capital I is a letter of its own outside Turkish, so it names a note
 // of its own.
 func TestATurkishDottedIIsAName(t *testing.T) {
+	t.Parallel()
 	db, v := newIndexedVault(t, map[string]string{
 		"source.md":   "Points at [[İstanbul]].\n",
 		"istanbul.md": "# Somewhere else\n",

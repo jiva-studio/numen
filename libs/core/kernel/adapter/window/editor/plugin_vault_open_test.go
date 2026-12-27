@@ -12,6 +12,7 @@ import (
 // The user's own switch is rejected while a page prompts; the user then closes the prompt, so nothing is
 // unsaved. A plugin's open after that shows the vault.
 func TestPluginOpenVaultAfterSwitchPromptClosesShowsVault(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	stream, isDone := f.watchWindowClose(t)
 	defer isDone()
@@ -43,6 +44,7 @@ func TestPluginOpenVaultAfterSwitchPromptClosesShowsVault(t *testing.T) {
 }
 
 func TestPluginCanEditTheShownVaultWhileTheWindowDrainsWrites(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	writes := editor.PagesOf(f.installation).Writes
 	<-writes.Seal()

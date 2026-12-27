@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 
@@ -251,7 +252,6 @@ func TestFeedErrorPaths(t *testing.T) {
 		t.Errorf("Execute review page error = %v, want %v", err, errPage)
 	}
 
-	var resetReported []error
 	sfReset := &scriptFeed{
 		pages: []host.FileChangePage{
 			{IsReset: true},
@@ -264,13 +264,10 @@ func TestFeedErrorPaths(t *testing.T) {
 			return feed.Vault{Feed: sfReset, Store: hosttest.New("C").Store(), Pending: pendingjson.Codec{}}
 		},
 		newRuns(),
-		func(_ string, err error) { resetReported = append(resetReported, err) },
+		func(_ string, _ error) {},
 	)
-	if err := fReset.Execute(t.Context(), "v1"); err != nil {
-		t.Fatalf("Execute review reset = %v", err)
-	}
-	if len(resetReported) != 1 {
-		t.Errorf("reset reports = %v, want 1", resetReported)
+	if err := fReset.Execute(t.Context(), "v1"); !errors.Is(err, changes.ErrReset) {
+		t.Errorf("Execute review reset = %v, want %v", err, changes.ErrReset)
 	}
 
 	// writePendingFiles error.
@@ -429,5 +426,56 @@ func TestOnlyTurningTheSettingOnReadsTheShownVault(t *testing.T) {
 
 	if count := asked.Load(); count != 1 {
 		t.Errorf("the shown vault was read %d times, want once when the setting turned on", count)
+	}
+}
+
+func TestTheEndOfARunStartsTheChangedRecordingOnlyWhileTheSettingIsOn(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	auto := feed.NewAutomatic(
+		s.follower,
+		func(context.Context) (domain.VaultID, error) { return "", errors.New("no vault") },
+		func(what string, err error) { t.Errorf("%s: %v", what, err) },
+	)
+	s.update(t)
+	s.vault.WriteFile("lectures/ohm.mp3", "the second edition")
+	s.update(t)
+	s.runs.finish("lectures/ohm.mp3", false)
+
+	auto.HandleRunEnd(t.Context(), "Lectures", "lectures/ohm.mp3")
+	s.checkStartedPaths(t, "lectures/ohm.mp3")
+
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	auto.HandleRunEnd(t.Context(), "Lectures", "lectures/ohm.mp3")
+	s.checkStartedPaths(t, "lectures/ohm.mp3", "lectures/ohm.mp3")
+
+	s.vault.WriteFile("lectures/ohm.mp3", "the third edition")
+	s.update(t)
+	s.runs.finish("lectures/ohm.mp3", false)
+	auto.Close()
+	auto.HandleRunEnd(t.Context(), "Lectures", "lectures/ohm.mp3")
+	s.checkStartedPaths(t, "lectures/ohm.mp3", "lectures/ohm.mp3")
+}
+
+func TestAFailedUpdateAtTheEndOfARunIsReported(t *testing.T) {
+	s := newScene(t, "lectures/ohm.mp3")
+	var reported []error
+	auto := feed.NewAutomatic(
+		s.follower,
+		func(context.Context) (domain.VaultID, error) { return "", errors.New("no vault") },
+		func(_ string, err error) { reported = append(reported, err) },
+	)
+	defer auto.Close()
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	s.update(t)
+	s.vault.WriteFile("lectures/ohm.mp3", "the second edition")
+	s.update(t)
+	s.runs.finish("lectures/ohm.mp3", true)
+	diskFull := errors.New("disk full")
+	s.store.Refuse(feed.PendingFile, diskFull)
+
+	auto.HandleRunEnd(t.Context(), "Lectures", "lectures/ohm.mp3")
+
+	if len(reported) != 1 || !errors.Is(reported[0], diskFull) {
+		t.Errorf("reported %v, want %v", reported, diskFull)
 	}
 }

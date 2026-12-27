@@ -3,6 +3,7 @@ package changes_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -99,6 +100,100 @@ func TestARebuiltIndexIsReviewedAgain(t *testing.T) {
 	if f.reviews != 2 {
 		t.Errorf("reviewed %d times, want once more after the index was rebuilt", f.reviews)
 	}
+}
+
+func writeNotes(v *hosttest.Vault, count int) {
+	for i := range count {
+		v.WriteFile(fmt.Sprintf("%04d.md", i), "milk\n")
+	}
+}
+
+func TestReadAllPassesEveryFileAndReturnsTheCursorFollowContinuesFrom(t *testing.T) {
+	const count = 1100
+	v := hosttest.New("garden")
+	writeNotes(v, count)
+	v.WriteFile("0000.md", "bread\n")
+	var paths []string
+
+	cursor, err := changes.ReadAll(t.Context(), v, func(_ context.Context, batch []host.FileChange) error {
+		for _, one := range batch {
+			paths = append(paths, one.Path)
+		}
+		return nil
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Sort(paths); len(paths) != count || len(slices.Compact(paths)) != count {
+		t.Errorf("read %d files, want each of the %d once", len(paths), count)
+	}
+	v.WriteFile("Shopping list.md", "milk\n")
+	page, err := v.ListFileChanges(t.Context(), host.FileChangeQuery{Since: cursor, Events: []string{host.EventFileAdded, host.EventFileChanged}})
+	if err != nil || page.IsReset || len(page.Changes) != 1 || page.Changes[0].Path != "Shopping list.md" {
+		t.Errorf("after the cursor come %+v (%v), want Shopping list.md alone", page, err)
+	}
+}
+
+func TestReadAllOfAnEmptyVaultAppliesNothing(t *testing.T) {
+	v := hosttest.New("garden")
+
+	cursor, err := changes.ReadAll(t.Context(), v, func(context.Context, []host.FileChange) error {
+		t.Error("a batch was applied")
+		return nil
+	})
+
+	if err != nil || cursor.FeedID == "" {
+		t.Errorf("read the cursor %+v (%v), want the head of the feed", cursor, err)
+	}
+}
+
+func TestReadAllFailsWhenTheFeedResetsBetweenTwoPages(t *testing.T) {
+	v := hosttest.New("garden")
+	writeNotes(v, 1100)
+
+	cursor, err := changes.ReadAll(t.Context(), v, func(context.Context, []host.FileChange) error {
+		v.ResetFeed()
+		return nil
+	})
+
+	if !errors.Is(err, changes.ErrReset) || cursor != (host.FileChangeCursor{}) {
+		t.Errorf("read the cursor %+v (%v), want none and %v", cursor, err, changes.ErrReset)
+	}
+}
+
+func TestReadAllStopsAtTheFirstFailure(t *testing.T) {
+	boom := errors.New("disk full")
+	v := hosttest.New("garden")
+	writeNotes(v, 1100)
+	applied := 0
+	refuse := func(context.Context, []host.FileChange) error {
+		applied++
+		return boom
+	}
+	if _, err := changes.ReadAll(t.Context(), v, refuse); !errors.Is(err, boom) || applied != 1 {
+		t.Errorf("a refused batch answered %v after %d batches, want %v after one", err, applied, boom)
+	}
+	if _, err := changes.ReadAll(t.Context(), &fakeChangeFeed{err: boom}, refuse); !errors.Is(err, boom) {
+		t.Errorf("a refused read of the head answered %v, want %v", err, boom)
+	}
+	headOnly := &failingAfterHead{Vault: v, err: boom}
+	if _, err := changes.ReadAll(t.Context(), headOnly, refuse); !errors.Is(err, boom) || applied != 1 {
+		t.Errorf("a refused read of a page answered %v after %d batches, want %v", err, applied, boom)
+	}
+}
+
+// failingAfterHead is the feed of a vault that answers only the read of its head.
+type failingAfterHead struct {
+	*hosttest.Vault
+	err error
+}
+
+func (f *failingAfterHead) ListFileChanges(ctx context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
+	if q.Since != (host.FileChangeCursor{}) {
+		return host.FileChangePage{}, f.err
+	}
+	return f.Vault.ListFileChanges(ctx, q)
 }
 
 type fakeChangeStore struct {

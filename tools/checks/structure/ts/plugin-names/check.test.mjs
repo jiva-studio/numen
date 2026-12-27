@@ -74,6 +74,39 @@ describe('a plugin name in the core, a window or a UI library', () => {
       ],
     )
   })
+
+  it('allows the id of a plugin in a contract package of either SDK', () => {
+    const literals = [{ line: 7, value: 'md.numen.notes' }]
+    const files = ['libs/plugin/sdk-go/contracts/shelf/shelf.go', 'libs/plugin/sdk-ts/src/contracts/shelf/names.ts']
+
+    assert.deepEqual(findPluginNames(files.map((file) => ({ file, literals })), names), [])
+  })
+
+  it('fails every other coined name in a contract package', () => {
+    const coined = [...names.keys()].filter((name) => !['md.numen.readers.pdf', 'md.numen.notes', 'md.numen.views.flashcards.studio'].includes(name))
+    const literals = coined.map((value, index) => ({ line: index + 1, value }))
+
+    const found = findPluginNames([{ file: 'libs/plugin/sdk-ts/src/contracts/shelf/names.ts', literals }], names)
+
+    assert.ok(coined.includes('md.numen.views.flashcards.studio.deck') && coined.includes('deck.create'))
+    assert.equal(found.length, coined.length)
+  })
+
+  it('fails the id of a plugin in the rest of the SDKs, the core, the windows and the UI libraries', () => {
+    const files = [
+      'libs/plugin/sdk-go/host/shelf.go',
+      'libs/plugin/sdk-go/contracts/shelf.go',
+      'libs/plugin/sdk-go/contractshelf/shelf.go',
+      'libs/plugin/sdk-ts/src/views.ts',
+      'libs/plugin/sdk-ts/src/contracts/index.ts',
+      'libs/core/kernel/contracts/shelf/shelf.go',
+      'apps/desktop/notes/ui/src/contracts/shelf/names.ts',
+      'libs/ui/components/src/contracts/shelf/names.ts',
+    ]
+    const literals = [{ line: 7, value: 'md.numen.notes' }]
+
+    assert.deepEqual(findPluginNames(files.map((file) => ({ file, literals })), names).map((one) => one.file), files)
+  })
 })
 
 describe('the strings of a template', () => {

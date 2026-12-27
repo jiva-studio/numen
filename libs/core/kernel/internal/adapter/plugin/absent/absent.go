@@ -116,6 +116,9 @@ func (Settings) GetPluginSettingDeclarations(string) ([]manifest.Setting, bool) 
 	return nil, false
 }
 
+// ListPluginsOfOtherTargets lists none: no plugin is installed.
+func (Settings) ListPluginsOfOtherTargets() []string { return nil }
+
 // Refresh configures no plugin.
 func (Settings) Refresh(context.Context, ...string) error { return nil }
 

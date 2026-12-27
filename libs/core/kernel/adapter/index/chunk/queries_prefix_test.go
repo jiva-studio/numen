@@ -11,6 +11,7 @@ import (
 )
 
 func TestFindLexicalLimitsWithinPathPrefix(t *testing.T) {
+	t.Parallel()
 	db := searchFixture(t)
 	queries := queriesOf(db)
 
@@ -39,6 +40,7 @@ func TestFindLexicalLimitsWithinPathPrefix(t *testing.T) {
 }
 
 func TestAPathPrefixIsNotAPattern(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "a_b/one.md", kind: "note", large: "zebra", smalls: []string{"zebra"}}.save(t, db)
 	source{path: "aXb/two.md", kind: "note", large: "zebra", smalls: []string{"zebra"}}.save(t, db)
@@ -55,6 +57,7 @@ func TestAPathPrefixIsNotAPattern(t *testing.T) {
 }
 
 func TestGetNamedSectionsLimitsWithinPathPrefix(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{
 		path: "lib/guide.epub", kind: "file", producer: "ocr", large: "text", opens: []string{"Gardening"}, smalls: []string{"x"},
@@ -71,6 +74,7 @@ func TestGetNamedSectionsLimitsWithinPathPrefix(t *testing.T) {
 }
 
 func TestFindNearestWithinPathPrefixReturnsOnlyPrefixChunks(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	for i := range 12 {
 		path := fmt.Sprintf("lib/near-%02d.epub", i)
@@ -108,6 +112,7 @@ func TestFindNearestWithinPathPrefixReturnsOnlyPrefixChunks(t *testing.T) {
 // A Linux file name need not be UTF-8, and its bytes after the prefix may sort above every
 // character: the range on the path is bounded by bytes, not by the largest character.
 func TestFindNearestWithinPathPrefixFindsAPathThatIsNotUTF8(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	for _, path := range []string{"notes/\xff.md", "\xff\xff.md", "notes0.md"} {
 		source{path: path, kind: "note", hash: "h-" + path, large: "large " + path, smalls: []string{"first " + path}}.save(t, db)
@@ -146,6 +151,7 @@ func openShelfIndex(t *testing.T, shelf string) (*index.DB, string) {
 }
 
 func TestAPathPrefixMatchesTheFolderInEitherNormalForm(t *testing.T) {
+	t.Parallel()
 	for _, stored := range []string{shelfDecomposed, shelfComposed} {
 		db, book := openShelfIndex(t, stored)
 		queries := queriesOf(db)

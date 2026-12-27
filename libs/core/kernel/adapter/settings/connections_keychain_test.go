@@ -69,6 +69,7 @@ func keychainType() connection.Type {
 }
 
 func TestTheKeyOfAConnectionIsInTheKeyStoreAndNotInTheFile(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{}`)
 	keys := &mapKeys{values: map[string]string{}}
 	repository := settings.NewConnectionRepository(settings.NewFiles(),

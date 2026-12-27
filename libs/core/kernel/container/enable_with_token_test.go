@@ -84,6 +84,7 @@ func readCourierToken(t *testing.T, path string) any {
 }
 
 func TestEnablingAPluginTogetherWithATokenKeepsThePersonsToken(t *testing.T) {
+	t.Parallel()
 	for name, write := range map[string]func(t *testing.T, cfg container.TestInstallation, path string){
 		"one write of both settings": func(t *testing.T, cfg container.TestInstallation, _ string) {
 			t.Helper()

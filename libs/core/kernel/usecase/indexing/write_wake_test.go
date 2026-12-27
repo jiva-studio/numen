@@ -10,6 +10,7 @@ import (
 )
 
 func TestCommittedWritesWakeOnlyThePassOverTheirVault(t *testing.T) {
+	t.Parallel()
 	worker := NewWorker(Config{})
 	writes := WriteWake(worker.WakeWrittenVault)
 	first := domain.Vault{ID: "first"}

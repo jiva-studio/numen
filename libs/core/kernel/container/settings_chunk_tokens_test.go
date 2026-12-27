@@ -16,6 +16,7 @@ import (
 // The size a note is cut at is a setting of the embedding plugin, and the core settings hold none.
 
 func TestTheSettingsFileHasNoIndexingSection(t *testing.T) {
+	t.Parallel()
 	if _, has := reflect.TypeFor[settings.File]().FieldByName("Indexing"); has {
 		t.Error("the settings still have an Indexing section")
 	}
@@ -29,6 +30,7 @@ func TestTheSettingsFileHasNoIndexingSection(t *testing.T) {
 }
 
 func TestAFirstRunWritesNoIndexingSection(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "numen", "numen.json")
 	if _, err := openSettingsAt(path); err != nil {
 		t.Fatal(err)
@@ -43,6 +45,7 @@ func TestAFirstRunWritesNoIndexingSection(t *testing.T) {
 }
 
 func TestAFileWithTheOldIndexingKeyLoadsAndSetsNoChunkSize(t *testing.T) {
+	t.Parallel()
 	path := writeSettingsFile(t, `{"indexing":{"embedding":{"max_tokens":128}}}`)
 	cfg, err := openSettingsAt(path)
 	if err != nil {
@@ -58,6 +61,7 @@ func TestAFileWithTheOldIndexingKeyLoadsAndSetsNoChunkSize(t *testing.T) {
 }
 
 func TestDefaultSettingsChunkNotesAtTheDefaultLimit(t *testing.T) {
+	t.Parallel()
 	cfg := container.NewTestInstallation(container.Config{}, nil).SetSettings(t, container.DefaultSettings())
 
 	if got := cfg.CutNotes().Sizes.Limit; got != chunking.DefaultLimit {

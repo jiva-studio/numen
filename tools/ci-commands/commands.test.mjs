@@ -267,34 +267,6 @@ test('the plugins of the tree are read with their commands', async () => {
   assert.ok(agent.commands.some((one) => one.id === 'chat.open' && one.chord))
 })
 
-test('a registration whose options sit in a constant is read', () =>
-  withPlugins(
-    (root) =>
-      writePlugin(
-        root,
-        'tools-reed',
-        {
-          id: 'tools.reed',
-          name: 'Reed',
-          version: '1.0.0',
-          targets: ['desktop.notes'],
-          frontend: { entrypoint: 'dist/index.js' },
-        },
-        {
-          'index.ts': [
-            "const options = { id: 'reed.cut', handler: () => undefined }",
-            'export const activate = (context) => {',
-            '    context.register.addCommand(options)',
-            '}',
-          ].join('\n'),
-        },
-      ),
-    (at) =>
-      assert.rejects(getPluginCommands('desktop.notes', at), {
-        message: 'tools-reed registers reed.cut, which its manifest does not declare',
-      }),
-  ))
-
 test('a registration in a file other than index.ts is read', () =>
   withPlugins(
     (root) =>

@@ -87,6 +87,7 @@ func searchFromPlugin(t *testing.T, source *sourcefake.Source) []string {
 // A search source that misses the timeout of one search, as one busy indexing a large vault does, leaves the
 // answer to the words and adds no task.
 func TestASearchSourceSlowerThanTheSearchAddsNoTask(t *testing.T) {
+	t.Parallel()
 	slow := newOrchardSource(func(ctx context.Context) ([][]float32, error) {
 		<-ctx.Done()
 		return nil, ctx.Err()
@@ -98,6 +99,7 @@ func TestASearchSourceSlowerThanTheSearchAddsNoTask(t *testing.T) {
 
 // A search source that fails leaves the search to the words, and the task list says so.
 func TestAFailingSearchSourceIsASearchByWordsOnly(t *testing.T) {
+	t.Parallel()
 	failing := newOrchardSource(func(context.Context) ([][]float32, error) {
 		return nil, errors.New("dial tcp: network is unreachable")
 	})
@@ -108,6 +110,7 @@ func TestAFailingSearchSourceIsASearchByWordsOnly(t *testing.T) {
 
 // A similarity floor stored in an index that cannot be read is the task "Read search floor".
 func TestAFloorThatCannotBeReadIsReported(t *testing.T) {
+	t.Parallel()
 	cfg, vault := makeScannedVault(t)
 	db := read(t, cfg)
 	raw, err := sql.Open("sqlite", db.File)

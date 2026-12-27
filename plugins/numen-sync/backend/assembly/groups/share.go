@@ -143,10 +143,11 @@ func (g ReceivedShares) NewReceiverUses() (*receive.ReadInvitation, *receive.Acc
 
 // Subscription is what the use cases of the subscription of the account work with: Sync reads it to gate the changes it sends.
 type Subscription struct {
-	Subscriptions ports.Subscriptions
-	Identity      ports.Identity
-	Health        ports.Health
-	Creator       identitysetup.Creator
+	Subscriptions   ports.Subscriptions
+	Identity        ports.Identity
+	Health          ports.Health
+	Creator         identitysetup.Creator
+	AccountPluginID string
 }
 
 // NewReadSubscription returns the use case that reads the subscription of the account, which the warnings of a pass
@@ -157,7 +158,7 @@ func (g Subscription) NewReadSubscription() *subscription.ReadSubscription {
 
 // NewWarn returns the use case that tells, once per round of sync, what the subscription means for the changes.
 func (g Subscription) NewWarn() *subscription.Warn {
-	return subscription.NewWarn(subscription.WarnDeps{Subscriptions: g.Subscriptions, Health: g.Health})
+	return subscription.NewWarn(subscription.WarnDeps{Subscriptions: g.Subscriptions, Health: g.Health, AccountPluginID: g.AccountPluginID})
 }
 
 // NewGetOrCreate returns the use case that creates the identity where there is none and reads whether its backup is made.

@@ -146,7 +146,7 @@ export interface PluginUi {
   readonly drops?: DropHost
   // Draws the view a plugin declares for `capability` into `element`, passed `context`. While no
   // plugin declares one the element stays empty, and the view is drawn once one does.
-  // A kind named after the plugin that draws it takes any object the two plugins agree on.
+  // Any other kind takes the object its contract states, or the one the two plugins agree on.
   mountView<C extends string>(
     capability: C,
     element: HTMLElement,

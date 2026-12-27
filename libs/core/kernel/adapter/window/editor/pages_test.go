@@ -84,6 +84,7 @@ func getResponse(tb testing.TB, handler http.Handler, path string) *httptest.Res
 // have been downloaded and the policy is the only control that stops it
 // reaching the network: a remote `url()` is blocked unless `style-src` permits its origin.
 func TestHandler_AppliesOneContentSecurityPolicy(t *testing.T) {
+	t.Parallel()
 	target := csp.Sources{}.Policy()
 
 	handler := newBareServices().NewHandler(http.NotFoundHandler())
@@ -99,6 +100,7 @@ func TestHandler_AppliesOneContentSecurityPolicy(t *testing.T) {
 // pages and returns not found; a route a service owns answers a GET with a
 // method-not-allowed error.
 func TestHandler_MountsEveryVaultService(t *testing.T) {
+	t.Parallel()
 	services := newBareServices()
 	vaultHandler := windowvault.NewHandler(services.state, services.state.Notices)
 	vaultPath, vaultServed := windowvault.NewRoute(vaultHandler, services.state.Gate.CountQuestions())
@@ -119,6 +121,7 @@ func TestHandler_MountsEveryVaultService(t *testing.T) {
 // TestPluginProcessServiceIsMounted asserts that PluginProcessServiceHandler is mounted
 // behind the handler the application assembles.
 func TestPluginProcessServiceIsMounted(t *testing.T) {
+	t.Parallel()
 	handler := newBareServices().NewHandler(http.NotFoundHandler())
 	route := numenv1connect.PluginProcessServiceWatchPluginProcessesProcedure
 	if code := getResponse(t, handler, route).Code; code != http.StatusMethodNotAllowed {
@@ -130,6 +133,7 @@ func TestPluginProcessServiceIsMounted(t *testing.T) {
 // closes behind the door. Every question fails at it, whatever it would
 // have reached into.
 func TestAWindowBeingTakenAwayAnswersNothing(t *testing.T) {
+	t.Parallel()
 	services := newBareServices()
 	handler := services.NewHandler(http.NotFoundHandler())
 	questions := "/" + numenv1connect.VaultServiceName + "/"
@@ -152,6 +156,7 @@ func TestAWindowBeingTakenAwayAnswersNothing(t *testing.T) {
 
 // The page is served with the theme applied at every address.
 func TestThePageOpensWithTheTheme(t *testing.T) {
+	t.Parallel()
 	cfg := newConfig(t)
 	handler, themes := newPageHandler(t, cfg)
 	writeTheme(t, cfg, "sea.css", mine)
@@ -182,6 +187,7 @@ func TestThePageOpensWithTheTheme(t *testing.T) {
 // the later wins: the theme follows the built stylesheet's link and the mode,
 // so a theme pinning the scheme takes effect. The sizes follow the theme.
 func TestTheStyleElementsAreTheLastThingInTheHead(t *testing.T) {
+	t.Parallel()
 	cfg := newConfig(t)
 	handler, themes := newPageHandler(t, cfg)
 	writeTheme(t, cfg, "sea.css", mine)
@@ -219,6 +225,7 @@ func TestTheStyleElementsAreTheLastThingInTheHead(t *testing.T) {
 
 // The page is drawn at the interface scale the file names.
 func TestPageUsesInterfaceScaleOfFile(t *testing.T) {
+	t.Parallel()
 	cfg := newConfig(t)
 	file := filepath.Join(filepath.Dir(cfg.RegistryPath), "numen.json")
 	if err := os.WriteFile(file, []byte(`{"app":{"appearance":{"interfaceScale":1.5}}}`), 0o600); err != nil {
@@ -234,6 +241,7 @@ func TestPageUsesInterfaceScaleOfFile(t *testing.T) {
 // The built stylesheet declares `color-scheme` at zero weight alone, so the
 // element the page carries takes effect regardless of the theme.
 func TestTheBuiltStylesheetDoesNotPinTheColorScheme(t *testing.T) {
+	t.Parallel()
 	constructed, err := pageserve.GetInterface(pages)
 	if err != nil {
 		t.Skipf("no interface in this binary: %v", err)
@@ -264,6 +272,7 @@ func TestTheBuiltStylesheetDoesNotPinTheColorScheme(t *testing.T) {
 // The head is read for each request: a newly chosen theme applies on the next
 // reload.
 func TestTheHeadIsReadForEachRequest(t *testing.T) {
+	t.Parallel()
 	cfg := newConfig(t)
 	handler, themes := newPageHandler(t, cfg)
 	writeTheme(t, cfg, "sea.css", mine)
@@ -286,6 +295,7 @@ func TestTheHeadIsReadForEachRequest(t *testing.T) {
 // A build that cannot report its theme serves the page as built, and the
 // build's tokens apply.
 func TestPages_ServesUnthemedPageUnchanged(t *testing.T) {
+	t.Parallel()
 	files, err := CreatePagesHandler()
 	if err != nil {
 		t.Skipf("no interface in this binary: %v", err)
@@ -302,6 +312,7 @@ func TestPages_ServesUnthemedPageUnchanged(t *testing.T) {
 
 // A theme naming the end of the element it is spliced into does not end it.
 func TestAThemeCannotEndTheElementItIsIn(t *testing.T) {
+	t.Parallel()
 	cfg := newConfig(t)
 	handler, themes := newPageHandler(t, cfg)
 	writeTheme(t, cfg, "loud.css", ":root{--numen-surface:#010203}</STYLE><b>out here</b>")
@@ -341,6 +352,7 @@ func (b blockingVaults) List() ([]domain.Vault, error) {
 // answered from the index. A request admitted immediately before the handler closes
 // still uses the index while everything its answer depends on is torn down.
 func TestHandler_ClosingWaitsForInFlightRequests(t *testing.T) {
+	t.Parallel()
 	begun := make(chan struct{}, 1)
 	until := make(chan struct{})
 	b := blockingVaults{begun: begun, until: until}
@@ -381,6 +393,7 @@ func TestHandler_ClosingWaitsForInFlightRequests(t *testing.T) {
 }
 
 func TestPluginAssetsAreServed(t *testing.T) {
+	t.Parallel()
 	fixture := makePluginFixture(t)
 
 	t.Run("serves javascript module with correct mime", func(t *testing.T) {
@@ -571,6 +584,7 @@ func verifyAssetResponse(t *testing.T, w *httptest.ResponseRecorder, wantStatus 
 }
 
 func TestPluginPicturesAreServedForEveryInstalledPlugin(t *testing.T) {
+	t.Parallel()
 	enabledDir, disabledDir := t.TempDir(), t.TempDir()
 	for _, dir := range []string{enabledDir, disabledDir} {
 		if err := os.MkdirAll(filepath.Join(dir, "screenshots"), 0o755); err != nil {

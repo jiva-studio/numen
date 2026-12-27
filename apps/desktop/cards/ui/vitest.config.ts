@@ -5,6 +5,7 @@
  */
 import { coverageConfigDefaults, defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+import { UNIT_TESTS } from '@numen/ui/vitest'
 import { createWindowAliases } from '@numen/workbench/vite'
 
 const alias = createWindowAliases(import.meta.url, {
@@ -20,7 +21,7 @@ export default defineConfig({
       exclude: [...coverageConfigDefaults.exclude],
       reporter: ['text-summary'],
     },
-    environment: 'jsdom',
+    ...UNIT_TESTS,
     include: ['src/**/*.test.ts'],
     testTimeout: 30_000,
   },

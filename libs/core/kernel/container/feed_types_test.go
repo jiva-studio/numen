@@ -43,5 +43,6 @@ func checkFeedTypes(t *testing.T, id string, takes, ignores []domain.ContentType
 }
 
 func TestTaxonomyFeedTypes(t *testing.T) {
+	t.Parallel()
 	checkFeedTypes(t, "md.numen.tools.taxonomy", []domain.ContentType{noteType}, []domain.ContentType{pdfType, epubType, pngType, mp3Type, mp4Type})
 }

@@ -13,6 +13,7 @@ import (
 )
 
 func TestBackgroundErrorIsRecordedAndReported(t *testing.T) {
+	t.Parallel()
 	index := filepath.Join(t.TempDir(), "index.db")
 	problem := errors.New("watcher stopped")
 	var reported []error
@@ -32,6 +33,7 @@ func TestBackgroundErrorIsRecordedAndReported(t *testing.T) {
 }
 
 func TestDependencyLogRecordsOnlyTerminalStates(t *testing.T) {
+	t.Parallel()
 	var entries []logs.Entry
 	record := func(entry logs.Entry) { entries = append(entries, entry) }
 	supervision.RecordDependencyStatus(record, "model", plugin.DependencyStatus{State: plugin.DependencyStateProvisioning})
@@ -49,6 +51,7 @@ func TestDependencyLogRecordsOnlyTerminalStates(t *testing.T) {
 }
 
 func TestBackgroundLogWriteFailureIsReportedWithoutRecursion(t *testing.T) {
+	t.Parallel()
 	parent := filepath.Join(t.TempDir(), "file")
 	if err := os.WriteFile(parent, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -64,6 +67,7 @@ func TestBackgroundLogWriteFailureIsReportedWithoutRecursion(t *testing.T) {
 }
 
 func TestNewErrorLogWritesTheStartFailureToTheLogFile(t *testing.T) {
+	t.Parallel()
 	index := filepath.Join(t.TempDir(), "index.db")
 	res := NewResources()
 	NewErrorLog(Config{Paths: Paths{IndexPath: index}}, res, "Numen could not start")(errors.New("the settings file is not valid JSON"))

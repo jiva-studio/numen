@@ -119,6 +119,7 @@ func (p *CreemProvider) evaluateCreemActivation(
 		instanceID = strings.TrimSpace(parsed.Instance.ID)
 	}
 	if expectedProductID != "" && parsed.ProductID != "" && parsed.ProductID != expectedProductID {
+		// The provider names the product only after the activation has taken a slot of the key.
 		mismatchErr := fmt.Errorf("%w: got %q, want %q", ErrProductMismatch, parsed.ProductID, expectedProductID)
 		if instanceID != "" {
 			return ActivationResult{}, errors.Join(mismatchErr, p.deactivateAfterMismatch(ctx, key, instanceID))

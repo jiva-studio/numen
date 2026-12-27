@@ -42,6 +42,7 @@ func notesAt(paths ...string) []domain.NoteChunks {
 // Each path written through the index while a walk runs is held once, in the
 // order it was first written, whether it was saved or removed.
 func TestBufferedNoteRepository_RecordsPathsOnceInOrder(t *testing.T) {
+	t.Parallel()
 	buffered := &indexnote.BufferedNoteRepository{NoteRepository: repositoryAnswering{}}
 	buffered.StartRecording()
 
@@ -66,6 +67,7 @@ func TestBufferedNoteRepository_RecordsPathsOnceInOrder(t *testing.T) {
 
 // A write that fails is answered with the failure.
 func TestBufferedNoteRepository_ReturnsWriteError(t *testing.T) {
+	t.Parallel()
 	broken := errors.New("the index is full")
 	buffered := &indexnote.BufferedNoteRepository{NoteRepository: repositoryAnswering{err: broken}}
 
@@ -80,6 +82,7 @@ func TestBufferedNoteRepository_ReturnsWriteError(t *testing.T) {
 // After the paths are taken the walk is over and later writes are not recorded;
 // the next walk starts recording again.
 func TestBufferedNoteRepository_StopsRecordingAfterStop(t *testing.T) {
+	t.Parallel()
 	buffered := &indexnote.BufferedNoteRepository{NoteRepository: repositoryAnswering{}}
 	buffered.StartRecording()
 	if err := buffered.Save(t.Context(), "v", notesAt("a.md")); err != nil {
@@ -108,6 +111,7 @@ func TestBufferedNoteRepository_StopsRecordingAfterStop(t *testing.T) {
 // What is written under a walk and then fails to be read again is reported to
 // the handler, and a walk with nothing written under it reports nothing.
 func TestARefreshAfterTheWalkReportsItsFailure(t *testing.T) {
+	t.Parallel()
 	for _, one := range []struct {
 		what    string
 		encoded bool
@@ -164,6 +168,7 @@ func TestARefreshAfterTheWalkReportsItsFailure(t *testing.T) {
 // The notes indexed while their modification time is recent are remembered in
 // one ledger by every refresh of the index.
 func TestEveryRefreshOfAnIndexSharesItsLedger(t *testing.T) {
+	t.Parallel()
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
 	db, err := vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {

@@ -44,6 +44,7 @@ func getCrashPath(index string) string {
 }
 
 func TestCrashOfAnEarlierRunBecomesOneErrorInTheLog(t *testing.T) {
+	t.Parallel()
 	index, now, reported := startWithCrashFile(t, earlierCrash)
 	if len(reported) != 0 {
 		t.Fatalf("reported = %v", reported)
@@ -72,6 +73,7 @@ func TestCrashOfAnEarlierRunBecomesOneErrorInTheLog(t *testing.T) {
 }
 
 func TestStartWithoutAnEarlierCrashRecordsNothing(t *testing.T) {
+	t.Parallel()
 	index, now, reported := startWithCrashFile(t, "")
 	if len(reported) != 0 {
 		t.Fatalf("reported = %v", reported)
@@ -83,6 +85,7 @@ func TestStartWithoutAnEarlierCrashRecordsNothing(t *testing.T) {
 }
 
 func TestUnreadableCrashFileIsReported(t *testing.T) {
+	t.Parallel()
 	index := filepath.Join(t.TempDir(), "index.db")
 	if err := os.MkdirAll(getCrashPath(index), 0o700); err != nil {
 		t.Fatal(err)
@@ -96,6 +99,7 @@ func TestUnreadableCrashFileIsReported(t *testing.T) {
 }
 
 func TestLongCrashTextIsTruncated(t *testing.T) {
+	t.Parallel()
 	long := earlierCrash + strings.Repeat("created by main.watch in goroutine 1\n", logs.MaxCrashTextBytes/16)
 	index, now, reported := startWithCrashFile(t, long)
 	if len(reported) != 0 {
@@ -111,6 +115,7 @@ func TestLongCrashTextIsTruncated(t *testing.T) {
 }
 
 func TestReportCrashKeepsCrashFileOnFullDailyLog(t *testing.T) {
+	t.Parallel()
 	index := filepath.Join(t.TempDir(), "index.db")
 	logsDir := filepath.Join(filepath.Dir(index), "logs")
 	if err := os.MkdirAll(logsDir, 0o700); err != nil {

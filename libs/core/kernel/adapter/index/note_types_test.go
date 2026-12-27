@@ -22,6 +22,7 @@ func saveTypedNote(t *testing.T, db *DB, vault domain.Vault, path, title string,
 
 // A note carrying no type is a note.
 func TestANoteWhoseFileReturnsNothingIsANote(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "notes/entropy.md", "Entropy")
 
@@ -39,6 +40,7 @@ func TestANoteWhoseFileReturnsNothingIsANote(t *testing.T) {
 // The two vaults share no word, and both directions are asserted: a leak in either is a note whose
 // path cannot be mistaken for one of this vault's.
 func TestTheNotesOfATypeInOneVaultAreNotAnotherVaultsNotes(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveTypedNote(t, db, getFirstVault(), "sheets/animal.md", "Animal", formType)
 	saveTypedNote(t, db, getFirstVault(), "samples/mammals.md", "Mammals", sampleType)
@@ -65,6 +67,7 @@ func TestTheNotesOfATypeInOneVaultAreNotAnotherVaultsNotes(t *testing.T) {
 // The type of every entry of a folder is one query, so a file tree distinguishes a
 // typed note from a plain note without opening either.
 func TestTheTypeOfEveryEntryOfAFolderIsOneQuestion(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveTypedNote(t, db, getFirstVault(), "mixed/mammals.md", "Mammals", sampleType)
 	saveTypedNote(t, db, getFirstVault(), "mixed/animal.md", "Animal", formType)
@@ -100,6 +103,7 @@ func TestTheTypeOfEveryEntryOfAFolderIsOneQuestion(t *testing.T) {
 
 // A note saved again with another type carries that type, and the column holds the change.
 func TestSavingANoteAgainWritesTheTypeItNowCarries(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveTypedNote(t, db, getFirstVault(), "mixed/mammals.md", "Mammals", domain.TypeNote)
 	saveTypedNote(t, db, getFirstVault(), "mixed/mammals.md", "Mammals", sampleType)

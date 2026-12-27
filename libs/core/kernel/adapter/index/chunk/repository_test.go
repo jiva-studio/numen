@@ -6,6 +6,7 @@ import (
 )
 
 func TestVectorRowsAreAddressedByTheChunkNumber(t *testing.T) {
+	t.Parallel()
 	// The vector index has no key but its rowid, which is the chunk's own
 	// number. A delete that filters on a metadata column reads the whole index,
 	// The vector index has no key but its rowid, which is the chunk's own
@@ -25,6 +26,7 @@ func TestVectorRowsAreAddressedByTheChunkNumber(t *testing.T) {
 }
 
 func TestFullTextRowsAreAddressedByTheChunkNumber(t *testing.T) {
+	t.Parallel()
 	// An FTS5 table has no key but its rowid, which is the chunk's own number.
 	// Filtering on the indexed column scans the entire index, and every chunk
 	// The full-text index has no key but its rowid, which is the chunk's own
@@ -41,6 +43,7 @@ func TestFullTextRowsAreAddressedByTheChunkNumber(t *testing.T) {
 }
 
 func TestTheCoarsePassIsConstrainedInsideTheQuery(t *testing.T) {
+	t.Parallel()
 	// A nearest-neighbor search returns the best k of the whole table. A vault
 	// filter applied to the result instead returns fewer than k passages, or
 	// none, and a query plan shows neither case: it shows only that the virtual
@@ -54,6 +57,7 @@ func TestTheCoarsePassIsConstrainedInsideTheQuery(t *testing.T) {
 }
 
 func TestABitVectorReturnsThatItIsOne(t *testing.T) {
+	t.Parallel()
 	// The 128 bytes of a 1024-bit vector are also 32 float32 dimensions, and the
 	// extension reads them as the latter unless the type is named.
 	for _, name := range []string{"insert_vec", "coarse"} {
@@ -64,6 +68,7 @@ func TestABitVectorReturnsThatItIsOne(t *testing.T) {
 }
 
 func TestTheVaultOfAVectorRowReachesFromItsChunk(t *testing.T) {
+	t.Parallel()
 	// The vault a chunk carries comes from its source, so the two cannot
 	// disagree.
 	statement := withoutComments(getStatement("insert_vec"))
@@ -73,6 +78,7 @@ func TestTheVaultOfAVectorRowReachesFromItsChunk(t *testing.T) {
 }
 
 func TestNothingIsStoredAgainstAPath(t *testing.T) {
+	t.Parallel()
 	// A chunk is pointed at by its source's identity in this database, and the
 	// path that source is filed under lives in one place.
 	for _, name := range []string{
@@ -97,6 +103,7 @@ func withoutComments(sql string) string {
 }
 
 func TestTheCoarseRowReadsTheChunkItBelongsTo(t *testing.T) {
+	t.Parallel()
 	// A chunk that went while its vector was being made is given no coarse row,
 	// so the coarse index never names a chunk that is not there. The vector
 	// itself is kept whatever became of the chunk: it was paid for, and the

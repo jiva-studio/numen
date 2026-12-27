@@ -16,6 +16,7 @@ import (
 // Numen Sync files a note another device renamed through the file calls of the plugin vault. The window
 // receives both paths, so a view that shows the note stays on it.
 func TestWatchVaultChanges_ReportsTheNoteAPluginMovesAsAFile(t *testing.T) {
+	t.Parallel()
 	f := openTwoVaultsWith(t, container.Config.OpenEditor)
 	changes := openChanges(t, f.client)
 	access := container.GetPluginEndpoint(f.cfg.Endpoints).GetPluginVault()
