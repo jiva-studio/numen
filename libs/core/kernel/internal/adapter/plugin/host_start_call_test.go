@@ -151,8 +151,10 @@ func TestAPluginThatCallsItselfDuringItsStartIsRefusedAtOnce(t *testing.T) {
 	result := startInBackground(t, host, workingPlugin)
 	launch := receive(t, "the launch", launches)
 
-	ctx := plugindomain.WithCallingProcess(t.Context(), workingPlugin)
-	_, err := host.Management.Activation.EnsureActive(ctx, workingPlugin, getTestHolder())
+	// A call that waited for the start would wait for as long as the launch is held.
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	_, err := host.Management.Activation.EnsureActive(plugindomain.WithCallingProcess(ctx, workingPlugin), workingPlugin, getTestHolder())
 	close(launch.proceed)
 
 	if unavailable, ok := errors.AsType[*plugindomain.UnavailableError](err); !ok || unavailable.Reason != plugindomain.NotStarted {
