@@ -1,6 +1,7 @@
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+import { UNIT_TESTS } from '@numen/ui/vitest'
 
 /**
  * `@numen/ui` is imported through its build, the way a window does: run `npm run build` in
@@ -17,7 +18,7 @@ export default defineConfig({
   plugins: [vue()],
   resolve: { alias },
   test: {
-    environment: 'jsdom',
+    ...UNIT_TESTS,
     include: ['src/**/*.test.ts'],
     testTimeout: 30_000,
   },
