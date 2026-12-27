@@ -288,7 +288,9 @@ describe('an open note whose save must find the note', () => {
     expect(await note.keepExisting()).toStrictEqual(SAVED)
     await note.keepExisting()
 
-    expect(core.writes).toHaveLength(1)
+    expect(core.writes).toStrictEqual([
+      { path: LIST, body: 'milk, eggs\n', over: { prose: 'milk\n', hash: FIRST_HASH } },
+    ])
   })
 })
 
