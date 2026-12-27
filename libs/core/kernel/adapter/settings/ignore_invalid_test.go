@@ -38,6 +38,10 @@ func TestInvalidValue_IsIgnoredWithNoticeAndKeepsValidValues(t *testing.T) {
 			`"app.appearance.textScale": wrong type: expected a number; the value is ignored`,
 			map[string]any{"app/appearance/textScale": 1.0},
 		},
+		`{"app":{"history":{"days":-1,"maxNoteSize":4}}}`: {
+			`"app.history.days": -1 is out of range 0..3650; the value is ignored`,
+			map[string]any{"app/history/days": 0.0, "app/history/maxNoteSize": 4.0},
+		},
 		`{"app":{"naming":{"syncTitleAndFilename":"yes"}}}`: {
 			`"app.naming.syncTitleAndFilename": wrong type: expected true or false; the value is ignored`,
 			map[string]any{"app/naming/syncTitleAndFilename": true},
