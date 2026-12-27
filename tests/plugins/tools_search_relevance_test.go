@@ -18,7 +18,7 @@ type searchFloor struct {
 	} `json:"calibration"`
 }
 
-func TestMeasuredSearchFloorIsKeptAfterARestart(t *testing.T) {
+func TestMeasuredSearchFloorIsTheSameAfterARestart(t *testing.T) {
 	// The plugin measures a vault of at least 20 titles and 50 passages.
 	const count = 50
 	notes := map[string]string{}

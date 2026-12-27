@@ -54,8 +54,6 @@ func TestActivatingATabThatIsNotOpenIsAToolError(t *testing.T) {
 	}
 }
 
-// openStream returns the messages of a Connect stream, which ends after startLimit. The core answers with the first
-// message, so a stream that is returned is already subscribed.
 func (c *core) openStream(t *testing.T, method string) io.Reader {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), startLimit)
@@ -65,6 +63,7 @@ func (c *core) openStream(t *testing.T, method string) io.Reader {
 		t.Fatal(err)
 	}
 	request.Header.Set("Content-Type", "application/connect+json")
+	// The core answers with the first message, so the stream is subscribed when this returns.
 	response, err := c.client.Do(request)
 	if err != nil {
 		t.Fatal(err)

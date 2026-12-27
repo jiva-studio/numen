@@ -22,7 +22,7 @@ weeks before the first beans are sown, and leave it to the worms to carry it dow
 </article></body></html>`
 )
 
-func TestLinkNoteWrittenByHandGetsTheTextOfItsPage(t *testing.T) {
+func TestALinkNoteGetsTheTextOfItsPage(t *testing.T) {
 	const address = "http://compost.garden.test/winter"
 	servePageThroughProxy(t, address, compostPage)
 	c := startCore(t, nil, map[string]map[string]any{importerPlugin: {"downloadCaptionsAutomatically": true}})
@@ -42,10 +42,9 @@ func TestLinkNoteWrittenByHandGetsTheTextOfItsPage(t *testing.T) {
 	})
 }
 
-// servePageThroughProxy makes the core and its plugins reach the web through a server of the test that has one page. The
-// importer does not fetch a page of this computer, so the page has a name that is not known here.
 func servePageThroughProxy(t *testing.T, address, page string) {
 	t.Helper()
+	// The importer does not fetch a page of this computer, so the page has a name that only this proxy knows.
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.String() != address {
 			http.NotFound(w, r)

@@ -22,7 +22,7 @@ type task struct {
 	Status string `json:"status"`
 }
 
-func TestTickedTaskIsDoneInTheFile(t *testing.T) {
+func TestTickingATaskChangesTheFile(t *testing.T) {
 	c := startCore(t, map[string]string{"Beds.md": "# May\n\n- [ ] Sow the beans\n- [ ] Water the peas\n"}, map[string]map[string]any{todosPlugin: nil})
 	tasks := c.waitForTasks(t, "Sow the beans", "Water the peas")
 
