@@ -42,7 +42,8 @@ const createPanel = (): AgentPanelState => {
 }
 
 const createHost = () => {
-  const mounts: { capability: string; context: conversationview.Context; isDisposed: boolean }[] = []
+  const mounts: { capability: string; context: conversationview.Context; isDisposed: boolean }[] =
+    []
   let focusCount = 0
   const mountView: MountView = (capability, element, context) => {
     const one = { capability, context: context as conversationview.Context, isDisposed: false }

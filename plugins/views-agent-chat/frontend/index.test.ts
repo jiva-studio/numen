@@ -84,7 +84,9 @@ describe('view-agent-chat plugin', () => {
     const services = createMockHostServices()
     activate(ctx, services)
 
-    expect(ctx.getRegisteredViews().map((one) => one.capability)).toStrictEqual([conversationview.CAPABILITY])
+    expect(ctx.getRegisteredViews().map((one) => one.capability)).toStrictEqual([
+      conversationview.CAPABILITY,
+    ])
     expect(ctx.getRegisteredTabKinds()).toHaveLength(0)
     expect(ctx.getRegisteredCommands()).toHaveLength(0)
   })

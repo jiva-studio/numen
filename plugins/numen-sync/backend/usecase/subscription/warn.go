@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
-	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	domain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
@@ -16,17 +15,20 @@ import (
 type WarnDeps struct {
 	Subscriptions ports.Subscriptions
 	Health        ports.Health
+	// AccountPluginID is the id of Numen Account, which the warning offers to turn on.
+	AccountPluginID string
 }
 
 // Warn tells, once per round of sync, what the subscription means for the changes.
 type Warn struct {
-	read   *ReadSubscription
-	health ports.Health
+	read            *ReadSubscription
+	health          ports.Health
+	accountPluginID string
 }
 
 // NewWarn returns the use case over the dependencies.
 func NewWarn(deps WarnDeps) *Warn {
-	return &Warn{read: NewReadSubscription(Deps{Subscriptions: deps.Subscriptions}), health: deps.Health}
+	return &Warn{read: NewReadSubscription(Deps{Subscriptions: deps.Subscriptions}), health: deps.Health, accountPluginID: deps.AccountPluginID}
 }
 
 // Execute reads the subscription from the server, since its end and its grace pass with time and no hint names them, and
@@ -53,6 +55,6 @@ func (u *Warn) Execute(ctx context.Context) error {
 	if state.Phase == domain.PhaseGrace {
 		severity = health.Warning
 	}
-	action := health.EnablePlugin(accountprotocol.AccountPluginID, domain.EnableAccountTitle)
+	action := health.EnablePlugin(u.accountPluginID, domain.EnableAccountTitle)
 	return u.health.Report(ctx, health.Item{Key: domain.WarningKey, Severity: severity, Text: text, Detail: "", Action: action})
 }
