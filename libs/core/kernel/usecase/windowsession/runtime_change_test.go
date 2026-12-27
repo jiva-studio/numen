@@ -41,3 +41,24 @@ func TestPublishVaultChange_ChecksVaultID(t *testing.T) {
 	runtime.SetVault(domain.Vault{ID: "second", Path: "/vaults/second"})
 	runtime.PublishVaultChange("first", notice, publisher)
 }
+
+func TestUpdateVault_PublishesAReloadOfTheShownVaultOnly(t *testing.T) {
+	var runtime Runtime
+	managed := domain.Vault{ID: "food", Path: "/vaults/Food", ManagedBy: "md.numen.sync"}
+	runtime.SetVault(managed)
+	var published []window.Change
+	publisher := publishVaultChange(func(change window.Change) { published = append(published, change) })
+
+	updates := NewVaultUpdates(&runtime, publisher)
+
+	updates.UpdateVault(domain.Vault{ID: "home", Path: "/vaults/Home"})
+	if shown := runtime.GetCurrentVault(); shown != managed || len(published) != 0 {
+		t.Errorf("after an update of another vault the window shows %+v and published %+v, want %+v and nothing", shown, published, managed)
+	}
+
+	ordinary := domain.Vault{ID: "food", Path: "/vaults/Food"}
+	updates.UpdateVault(ordinary)
+	if shown := runtime.GetCurrentVault(); shown != ordinary || len(published) != 1 || !published[0].ShouldReload {
+		t.Errorf("the window shows %+v and published %+v, want %+v and one reload", shown, published, ordinary)
+	}
+}

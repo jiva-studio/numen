@@ -435,3 +435,20 @@ func TestFinish_SavesAfterSettlingTheRemovals(t *testing.T) {
 		t.Errorf("removals = %+v, records = %+v, ServerSeq = %d", w.Transfers.Removals, w.State.Records, w.State.Link.ServerSeq)
 	}
 }
+
+func TestExecute_StopsThePositionBeforeTheRemovalsThatWaitForTheAnswer(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.Guard.Verdict = transfer.Pause
+	queued := transfer.FileRecord{FileID: pulltest.MakeFileID(1), Path: "a.md", BaseHash: "h1", HeadRev: []byte{1}, Version: 1}
+	w.State.Records = []transfer.FileRecord{queued}
+	w.Files.Stats["a.md"] = domain.FileStat{Path: "a.md", Hash: "h1"}
+	w.Revisions.Pages = []note.RevisionPage{{Changes: []*note.StoredRevision{w.MakeRemoval(12, queued.FileID, 2)}, NextSeq: 12, HeadSeq: 12}}
+
+	if _, err := execute(t, w); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.Transfers.Removals) != 0 || len(w.State.Records) != 1 || w.State.Link.ServerSeq != 11 {
+		t.Errorf("removals = %+v, records = %+v, ServerSeq = %d, want the file kept and the position before its removal",
+			w.Transfers.Removals, w.State.Records, w.State.Link.ServerSeq)
+	}
+}

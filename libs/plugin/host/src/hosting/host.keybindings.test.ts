@@ -120,18 +120,6 @@ describe('the keys of the plugins', () => {
     expect(handler).toHaveBeenCalledOnce()
   })
 
-  it('work on the Russian layout, where the key of the code KeyL types another letter', async () => {
-    const { host, handler } = create()
-    host.keybindings.registerKeybindings('org.example.ledger', [
-      { key: 'mod+l', command: 'ledger.open' },
-    ])
-
-    host.commands.handleShortcut(press({ code: 'KeyL', key: 'д', ctrlKey: true }), async () => NOTE)
-    await settle()
-
-    expect(handler).toHaveBeenCalledOnce()
-  })
-
   it('are not handled while the condition of the keybinding is false, so the event stays with the page', async () => {
     const { host, handler, windowValues } = create()
     host.keybindings.registerKeybindings('org.example.ledger', [

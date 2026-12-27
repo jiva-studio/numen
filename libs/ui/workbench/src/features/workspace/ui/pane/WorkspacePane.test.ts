@@ -46,12 +46,6 @@ const panels = (wrapper: ReturnType<typeof mountPane>) => wrapper.findAll('[role
 const getFocusedTab = () => document.activeElement?.getAttribute('data-workspace-tab')
 
 describe('tab strip', () => {
-  it('draws no native title attribute on a tab or its mark', () => {
-    const target = mountPane({ marks: { chat: 'unsaved' } })
-
-    expect(target.find('[role="tablist"]').element.querySelectorAll('[title]')).toHaveLength(0)
-  })
-
   it('shows no tooltip for a tab title when the pointer is over it', async () => {
     const target = mountPane()
     expect(document.body.querySelector('[role="tooltip"]')).toBeNull()

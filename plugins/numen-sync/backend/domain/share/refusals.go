@@ -88,6 +88,9 @@ var (
 	ErrReceivedStop = errors.New("this folder is shared with you; leave it instead")
 	// ErrNotReceived means the vault is not a folder another person shares with this account.
 	ErrNotReceived = errors.New("this folder is not shared with you")
+	// ErrNotLeft means a shared folder is still shared with this account on this device, because a change of the list of
+	// the vaults or of the files of the sync failed.
+	ErrNotLeft = errors.New("the folder was not left: the change could not be saved on this device")
 )
 
 // EndedError names the log entry at which a share ended.

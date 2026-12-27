@@ -136,6 +136,23 @@ func TestApplyPage_ReportsAnOlderVersionOfALiveFile(t *testing.T) {
 	if got := w.ReadRollback(t); got != "old.md" {
 		t.Errorf("rollback = %q, want old.md", got)
 	}
+	if len(w.Files.Created) != 0 {
+		t.Errorf("created = %q, want the older text not written", w.Files.Created)
+	}
+}
+
+func TestApplyPage_ReportsAnOlderRevisionOfARemovedFile(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	id := pulltest.MakeFileID(1)
+	w.Link.AddRetired(vaultlink.CreateRetiredFile(id, 2, w.Clock.Time))
+	rev, _ := w.MakeRevision(t, 5, id, 1, "Draft.md", []byte("draft"))
+
+	if err := applyPage(t, w, rev); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.ReadRollback(t); got != "Draft.md" || len(w.Files.Created) != 0 {
+		t.Errorf("rollback = %q, created = %q, want Draft.md reported and not written", got, w.Files.Created)
+	}
 }
 
 func TestApplyPage_ReportsAnOlderRemovalOfAKnownFile(t *testing.T) {
@@ -148,6 +165,9 @@ func TestApplyPage_ReportsAnOlderRemovalOfAKnownFile(t *testing.T) {
 	}
 	if got := w.ReadRollback(t); got != hex.EncodeToString(id) {
 		t.Errorf("rollback = %q, want the file id", got)
+	}
+	if _, isKnown := w.Records.Get(id); !isKnown {
+		t.Error("the older removal dropped the record of the file")
 	}
 }
 

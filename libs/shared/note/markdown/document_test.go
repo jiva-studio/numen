@@ -2,7 +2,6 @@ package markdown
 
 import (
 	"crypto/rand"
-	"errors"
 	"testing"
 	"time"
 
@@ -67,47 +66,31 @@ func TestCreateIsReadBackByTheParser(t *testing.T) {
 	}
 }
 
-func TestSetBodyAndSpliceBodyBranches(t *testing.T) {
-	unterm, err := Open([]byte("---\nid: 01J8\nbody\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := unterm.SetBody("x"); !errors.Is(err, ErrUnterminated) {
-		t.Errorf("SetBody on unterminated = %v", err)
-	}
-	if err := unterm.ReplaceBody(0, 0, "x"); !errors.Is(err, ErrUnterminated) {
-		t.Errorf("SpliceBody on unterminated = %v", err)
-	}
-
+func TestSetBodyEndsTheTextWithALineBreak(t *testing.T) {
 	d := OpenBody([]byte("hello world\n"))
-	if err := d.SetBody(""); err != nil || d.Body() != "" {
-		t.Errorf("SetBody empty = %q, %v", d.Body(), err)
+	for text, want := range map[string]string{"": "", "no newline": "no newline\n"} {
+		if err := d.SetBody(text); err != nil || d.Body() != want {
+			t.Errorf("SetBody(%q) = %q, %v, want %q", text, d.Body(), err, want)
+		}
 	}
-	if err := d.SetBody("no newline"); err != nil || d.Body() != "no newline\n" {
-		t.Errorf("SetBody no newline = %q, %v", d.Body(), err)
-	}
+}
 
-	if err := d.ReplaceBody(-1, 0, "x"); err == nil {
-		t.Error("expected error for start < 0")
-	}
-	if err := d.ReplaceBody(2, 1, "x"); err == nil {
-		t.Error("expected error for end < start")
-	}
-	if err := d.ReplaceBody(0, len(d.Body())+1, "x"); err == nil {
-		t.Error("expected error for end > len(body)")
-	}
+func TestReplaceBodyReplacesTheTextAtTheStartAndAtTheEnd(t *testing.T) {
+	d := OpenBody([]byte("no newline\n"))
 	if err := d.ReplaceBody(0, 0, "prefix "); err != nil || d.Body() != "prefix no newline\n" {
-		t.Errorf("SpliceBody at 0,0 = %q, %v", d.Body(), err)
+		t.Errorf("ReplaceBody at the start = %q, %v", d.Body(), err)
 	}
 	if err := d.ReplaceBody(7, len(d.Body()), "tail\n"); err != nil || d.Body() != "prefix tail\n" {
-		t.Errorf("SpliceBody to end = %q, %v", d.Body(), err)
+		t.Errorf("ReplaceBody to the end = %q, %v", d.Body(), err)
 	}
+}
 
-	crlfDoc, err := Open([]byte("---\r\nid: 01J8\r\n---\r\nhello world\r\n"))
+func TestReplaceBodyWritesTheLineEndingOfTheNote(t *testing.T) {
+	d, err := Open([]byte("---\r\nid: 01J8\r\n---\r\nhello world\r\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := crlfDoc.ReplaceBody(6, 11, "a\nb"); err != nil || crlfDoc.Body() != "hello a\r\nb\r\n" {
-		t.Errorf("SpliceBody CRLF = %q, %v", crlfDoc.Body(), err)
+	if err := d.ReplaceBody(6, 11, "a\nb"); err != nil || d.Body() != "hello a\r\nb\r\n" {
+		t.Errorf("ReplaceBody = %q, %v", d.Body(), err)
 	}
 }

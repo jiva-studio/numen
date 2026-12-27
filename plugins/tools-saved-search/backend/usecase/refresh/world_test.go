@@ -12,10 +12,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest/searchtest"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/recordjson"
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/usecase/refresh"
 )
 
@@ -62,10 +61,10 @@ func getStormsAnswer(results ...host.SearchResult) host.SearchState {
 	}
 }
 
-// countingSearch is the search of the core, counting the searches on their way between their start and
-// their removal. onStart, when set, runs at each start; failure, when set, is the answer of every read.
+// countingSearch counts the searches on their way between their start and their removal. onStart, when set, runs
+// after each start; failure, when set, is the answer of every read.
 type countingSearch struct {
-	*searchtest.Searches
+	*testsupport.Searches
 	mu        sync.Mutex
 	active    int
 	maxActive int
@@ -74,6 +73,10 @@ type countingSearch struct {
 }
 
 func (c *countingSearch) StartSearch(ctx context.Context, start host.SearchStart) (string, error) {
+	id, err := c.Searches.StartSearch(ctx, start)
+	if err != nil {
+		return "", err
+	}
 	c.mu.Lock()
 	c.active++
 	c.maxActive = max(c.maxActive, c.active)
@@ -82,7 +85,7 @@ func (c *countingSearch) StartSearch(ctx context.Context, start host.SearchStart
 	if hook != nil {
 		hook()
 	}
-	return c.Searches.StartSearch(ctx, start)
+	return id, nil
 }
 
 func (c *countingSearch) GetSearch(ctx context.Context, id string, read host.SearchRead) (host.SearchState, error) {
@@ -126,44 +129,12 @@ func (c *countingSearch) setFailure(failure error) {
 	c.failure = failure
 }
 
-// recordingTasks is the task list of the host, recording every report and every finish.
-type recordingTasks struct {
-	mu       sync.Mutex
-	reports  []host.Task
-	finished []string
-}
-
-func (r *recordingTasks) ReportTask(_ context.Context, task host.Task) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.reports = append(r.reports, task)
-	return nil
-}
-
-func (r *recordingTasks) FinishTask(_ context.Context, id string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.finished = append(r.finished, id)
-	return nil
-}
-
-func (r *recordingTasks) getReports() []host.Task {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return slices.Clone(r.reports)
-}
-
-func (r *recordingTasks) getFinishedIDs() []string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return slices.Clone(r.finished)
-}
-
 type world struct {
-	vault       *hosttest.Vault
-	searches    *searchtest.Searches
+	vault       *testsupport.Vault
+	store       *testsupport.Folder
+	searches    *testsupport.Searches
 	host        *countingSearch
-	tasks       *recordingTasks
+	tasks       *testsupport.Tasks
 	clock       *clocktest.Fake
 	mu          sync.Mutex
 	settings    refresh.Settings
@@ -174,14 +145,15 @@ type world struct {
 
 func newWorld(t *testing.T, refreshMinutes int) *world {
 	t.Helper()
-	searches := searchtest.NewSearches()
+	searches := testsupport.NewSearches()
 	fake := new(clocktest.Fake)
 	fake.Set(getStartTime())
 	w := &world{
-		vault:    hosttest.New(string(testVault)),
+		vault:    testsupport.NewVault(),
+		store:    testsupport.NewFolder(),
 		searches: searches,
 		host:     &countingSearch{Searches: searches},
-		tasks:    &recordingTasks{},
+		tasks:    &testsupport.Tasks{},
 		clock:    fake,
 		settings: refresh.Settings{RefreshMinutes: refreshMinutes},
 	}
@@ -189,16 +161,23 @@ func newWorld(t *testing.T, refreshMinutes int) *world {
 	w.setStorms(passage("Harbor/Gale.md", galeText, 0.9), passage("Logbooks/1911.md", mooringText, 0.6))
 	searches.SetAnswer(galesQuery, host.SearchState{Results: []host.SearchResult{passage("Harbor/Gale.md", galeText, 1)}, ScoreKind: "words"})
 	searches.SetAnswer(brokenQuery, host.SearchState{Errors: []host.SearchProblem{{Line: 1, Column: 20, Message: "Syntax error: unexpected end of input"}}})
-	w.startRunner()
+	w.startRunner(t)
 	return w
 }
 
-func (w *world) startRunner() {
-	w.batch, w.interactive, w.view = refresh.New(refresh.Dependencies{Open: w.open, Tasks: w.tasks, Log: slog.Default(), Timer: w.clock}, w.getSettings, w.clock)
+func (w *world) startRunner(t *testing.T) {
+	t.Helper()
+	w.batch, w.interactive, w.view = refresh.New(refresh.Dependencies{Open: w.getOpener(t), Tasks: w.tasks, Log: slog.Default(), Timer: w.clock}, w.getSettings, w.clock)
 }
 
-func (w *world) open(id domain.VaultID) refresh.Vault {
-	return refresh.Vault{Notes: w.vault.With(id), Lookup: w.vault.With(id), Search: w.host, Store: w.vault.Store().With(id), Records: recordjson.Codec{}}
+func (w *world) getOpener(t *testing.T) func(domain.VaultID) refresh.Vault {
+	t.Helper()
+	return func(id domain.VaultID) refresh.Vault {
+		if id != testVault {
+			t.Errorf("the vault %q was opened, want %q", id, testVault)
+		}
+		return refresh.Vault{Notes: w.vault, Lookup: w.vault, Search: w.host, Store: w.store, Records: recordjson.Codec{}}
+	}
 }
 
 func (w *world) getSettings() refresh.Settings {
@@ -250,7 +229,7 @@ func (w *world) runNow(t *testing.T, notePath string) resultcache.Record {
 
 func (w *world) hasRecord(t *testing.T, name string) bool {
 	t.Helper()
-	files, err := w.vault.Store().List(t.Context())
+	files, err := w.store.List(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +238,7 @@ func (w *world) hasRecord(t *testing.T, name string) bool {
 
 func (w *world) readRecord(t *testing.T, noteID string) resultcache.Record {
 	t.Helper()
-	raw, err := w.vault.Store().Read(t.Context(), noteID+".json")
+	raw, err := w.store.Read(t.Context(), noteID+".json")
 	if err != nil {
 		t.Fatalf("read the cache of %s: %v", noteID, err)
 	}

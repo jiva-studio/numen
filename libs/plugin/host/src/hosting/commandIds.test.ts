@@ -64,6 +64,7 @@ describe('a command a plugin registers', () => {
 
     expect(host.commands.hasCommand('tree.open')).toBe(false)
     expect(host.commands.hasCommand('plugin:tree.open')).toBe(false)
+    expect(host.commands.hasCommand('md.example.filesxtree.open')).toBe(false)
     expect(await host.commands.executeCommand('plugin:tree.open', NOTE)).toBe(false)
   })
 

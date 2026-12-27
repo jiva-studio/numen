@@ -77,65 +77,6 @@ func TestGetResultsOfASearchNeverComputedHasNoTime(t *testing.T) {
 	}
 }
 
-func TestGetResultsReadsTheQueryFromTheNoteAsItIsNow(t *testing.T) {
-	f := newFixture(t, 10)
-	f.addStormsNote()
-	f.handleIndexChange(t)
-
-	f.vault.WriteFile(stormsPath, formatSearchNote(stormsID, wordsQuery))
-	res := f.getResults(t, stormsPath)
-
-	if res.Query != wordsQuery || !res.IsStale {
-		t.Errorf("response = %+v, want the query of the note now, stale", res)
-	}
-	if len(res.Results) != 2 || res.ComputedAt != "2026-11-14T09:30:00Z" {
-		t.Errorf("response = %+v, want the cached results of the last run", res)
-	}
-}
-
-func TestGetResultsKeepsTheLastGoodResultsWithTheProblemsOfTheQuery(t *testing.T) {
-	f := newFixture(t, 10)
-	f.addStormsNote()
-	f.handleIndexChange(t)
-
-	f.clock.Advance(time.Minute)
-	f.vault.WriteFile(stormsPath, formatSearchNote(stormsID, brokenQuery))
-	f.handleIndexChange(t)
-
-	res := f.getResults(t, stormsPath)
-	if len(res.Errors) != 1 || res.Errors[0].Line != 1 || res.Errors[0].Column != 20 {
-		t.Errorf("errors = %+v, want the problem at line 1, column 20 of the query", res.Errors)
-	}
-	if got := getResultPaths(res); len(got) != 2 || res.ComputedAt != "2026-11-14T09:30:00Z" || res.FailedAt != "2026-11-14T09:31:00Z" {
-		t.Errorf("response = %+v, want the last good results and the time of the failed run", res)
-	}
-}
-
-func TestGetResultsCountsTheProblemsFromTheQueryAfterTheFrontmatterGrows(t *testing.T) {
-	f := newFixture(t, 10)
-	f.vault.WriteFile(stormsPath, formatSearchNote(stormsID, brokenQuery))
-	f.handleIndexChange(t)
-
-	grown := strings.Replace(formatSearchNote(stormsID, brokenQuery), "---\n", "---\ntitle: Winter storms\nsource: logbooks\n", 1)
-	f.vault.WriteFile(stormsPath, grown)
-	res := f.getResults(t, stormsPath)
-
-	if len(res.Errors) != 1 || res.Errors[0].Line != 1 || res.Errors[0].Column != 20 {
-		t.Errorf("errors = %+v, want the problem at line 1, column 20 of the query", res.Errors)
-	}
-}
-
-func TestGetResultsReturnsAProblemOfTheNoteAtLineOneColumnOneOfTheQuery(t *testing.T) {
-	f := newFixture(t, 10)
-	f.vault.WriteFile(stormsPath, "---\nid: "+stormsID+"\ntype: search\n---\nStories of storms.\n\n```numen-query\n```\n")
-
-	res := f.getResults(t, stormsPath)
-
-	if len(res.Errors) != 1 || res.Errors[0].Line != 1 || res.Errors[0].Column != 1 || !strings.Contains(res.Errors[0].Message, "empty") {
-		t.Errorf("errors = %+v, want the empty block at line 1, column 1 of the query", res.Errors)
-	}
-}
-
 func TestGetResultsKeepsTheRangeOfAProblemAndNamesItsSuggestionOnce(t *testing.T) {
 	f := newFixture(t, 0)
 	f.searches.SetAnswer(stormsQuery, host.SearchState{Errors: []host.SearchProblem{
@@ -155,51 +96,6 @@ func TestGetResultsKeepsTheRangeOfAProblemAndNamesItsSuggestionOnce(t *testing.T
 	}
 	if !slices.Equal(res.Errors, want) {
 		t.Errorf("errors = %+v, want %+v", res.Errors, want)
-	}
-}
-
-func TestGetResultsShowsAFailingProviderAsAProblemWithTheLastGoodResults(t *testing.T) {
-	f := newFixture(t, 0)
-	f.addStormsNote()
-	f.handleIndexChange(t)
-
-	f.searches.SetAnswer(stormsQuery, host.SearchState{Errors: []host.SearchProblem{{Message: "the reranking service did not answer"}}})
-	f.clock.Advance(time.Minute)
-	f.handleIndexChange(t)
-
-	res := f.getResults(t, stormsPath)
-	if len(res.Errors) != 1 || res.Errors[0].Message != "the reranking service did not answer" || res.FailedAt != "2026-11-14T09:31:00Z" {
-		t.Errorf("response = %+v, want the problem of the provider and the time of the failed run", res)
-	}
-	if got := getResultPaths(res); !slices.Equal(got, []string{"Harbor/Gale.md", "Logbooks/1911.md"}) || res.Results[1].Text != mooringText {
-		t.Errorf("results = %+v, want the last good results", res.Results)
-	}
-}
-
-func TestGetResultsIsStaleAfterAnIndexChange(t *testing.T) {
-	f := newFixture(t, 10)
-	f.addStormsNote()
-	f.handleIndexChange(t)
-
-	f.clock.Advance(time.Minute)
-	f.handleIndexChange(t)
-
-	if res := f.getResults(t, stormsPath); !res.IsStale || res.ComputedAt != "2026-11-14T09:30:00Z" {
-		t.Errorf("response = %+v, want the first results, stale", res)
-	}
-}
-
-func TestGetResultsIsStaleWhenTheCoreReportsTheIndexChangedDuringTheRun(t *testing.T) {
-	f := newFixture(t, 10)
-	answer := getStormsAnswer(mooringText)
-	answer.IsStale = true
-	f.searches.SetAnswer(stormsQuery, answer)
-	f.addStormsNote()
-
-	f.handleIndexChange(t)
-
-	if res := f.getResults(t, stormsPath); !res.IsStale || len(res.Results) != 2 {
-		t.Errorf("response = %+v, want the results of the run, stale", res)
 	}
 }
 
@@ -240,7 +136,7 @@ func TestGetResultsOfAnotherTypeIsInvalid(t *testing.T) {
 func TestGetResultsWithoutAShownVaultFailsThePrecondition(t *testing.T) {
 	f := newFixture(t, 10)
 	f.addStormsNote()
-	f.vault.Hide()
+	f.window.Err = host.ErrNoVault
 
 	failure := f.call(t, api.MethodGetResults, api.GetResultsRequest{Path: stormsPath}, &api.GetResultsResponse{})
 

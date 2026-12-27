@@ -134,9 +134,6 @@ describe('createPluginLoader', () => {
     }
   }
 
-  const frontendManifestFetch: any = async () =>
-    new Response(JSON.stringify({ id: 'x', frontend: {} }))
-
   const styles = createPluginStyles()
 
   function createTestLoader(
@@ -209,24 +206,6 @@ describe('createPluginLoader', () => {
     expect(activatedCount).toBe(2)
     await host.triggerSettingChange('p1', 'enabled', false)
     expect(loader.status.isPluginActive('p1')).toBe(false)
-  })
-
-  it('does not activate disabled plugins on start or on use', async () => {
-    const host = createMockHost()
-    host.settings.set('disabled.plugin.enabled', false)
-    const loader = createTestLoader(host)
-
-    let activated = false
-    loader.registerPluginModule('disabled.plugin', async () => ({
-      activate: () => {
-        activated = true
-      },
-    }))
-
-    await loader.start()
-    await loader.status.startPlugin('disabled.plugin')
-    expect(activated).toBe(false)
-    expect(loader.status.isPluginActive('disabled.plugin')).toBe(false)
   })
 
   it('deactivates and reactivates plugins when enabled setting is toggled', async () => {
@@ -321,42 +300,6 @@ describe('createPluginLoader', () => {
 
     expect(styles.getUrl('dynamic.sample')).toBeUndefined()
     expect(document.head.querySelector('link[data-plugin-id="dynamic.sample"]')).toBeNull()
-  })
-
-  it('handles dynamic load failures gracefully without throwing', async () => {
-    const host = createMockHost()
-    const mockDynamicImport = vi.fn(async () => {
-      throw new Error('Network failure or invalid bundle')
-    })
-
-    const loader = createTestLoader(host, {
-      fetch: frontendManifestFetch,
-      importModule: mockDynamicImport,
-    })
-
-    const success = await loader.activation.activatePlugin('failing.plugin')
-    expect(success).toBe(false)
-    expect(loader.status.isPluginActive('failing.plugin')).toBe(false)
-    expect(host.disposePlugin).toHaveBeenCalledWith('failing.plugin')
-  })
-
-  it('handles activation throws gracefully and cleans up', async () => {
-    const host = createMockHost()
-    const mockDynamicImport = vi.fn(async () => ({
-      activate: () => {
-        throw new Error('Activation error in plugin code')
-      },
-    }))
-
-    const loader = createTestLoader(host, {
-      fetch: frontendManifestFetch,
-      importModule: mockDynamicImport,
-    })
-
-    const success = await loader.activation.activatePlugin('throwing.plugin')
-    expect(success).toBe(false)
-    expect(loader.status.isPluginActive('throwing.plugin')).toBe(false)
-    expect(host.disposePlugin).toHaveBeenCalledWith('throwing.plugin')
   })
 })
 

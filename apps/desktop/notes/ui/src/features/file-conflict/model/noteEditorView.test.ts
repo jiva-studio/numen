@@ -19,7 +19,7 @@ import {
   NO_WORK,
   type NoteTabState,
 } from '@numen/plugin-host'
-import { createNoteEditors } from '@/features/file-conflict'
+import { createNoteEditors } from './createNoteEditors'
 import { createAnsweredApi } from '@/testing/coreAnswers'
 import { createNoteAnswers, createNoteFiles } from '@/testing/noteCore'
 import { createTestTabs } from '@/testing/tabs'
@@ -61,7 +61,10 @@ function openNoteEditorView(path: string, core: ReturnType<typeof createCore>) {
   const editors = createNoteEditors({
     api: {
       notes: core.api.vault.note,
-      noteMaking: { createNote: core.api.vault.note.createNote, relations: core.api.vault.relations },
+      noteMaking: {
+        createNote: core.api.vault.note.createNote,
+        relations: core.api.vault.relations,
+      },
       quit: core.api.window.quit,
     },
     log: createMessageLog(),

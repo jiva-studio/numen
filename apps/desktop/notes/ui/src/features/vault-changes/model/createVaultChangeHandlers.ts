@@ -1,6 +1,6 @@
 import { formatError } from '@/shared/api/errors'
 import type { VaultChangeEvent } from '@numen/plugin-host'
-import { runInBackground, win } from '@numen/ui'
+import { reportFailure, runInBackground, win } from '@numen/ui'
 import type { Emitter } from '@/shared/api/emitter'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { PathRename } from '@/shared/lib/paths'
@@ -17,6 +17,7 @@ export interface VaultChangeDeps {
   }
   renames: Emitter<readonly PathRename[]>
   notifyPlugins: (event: VaultChangeEvent) => void
+  loadVaults: () => Promise<void>
   writeMessage: MessageWriter
 }
 
@@ -25,7 +26,7 @@ export interface VaultChangeDeps {
  * once another vault is under the window.
  */
 export function createVaultChangeHandlers(deps: VaultChangeDeps) {
-  const { editing, navigation, renames, notifyPlugins, writeMessage } = deps
+  const { editing, navigation, renames, notifyPlugins, loadVaults, writeMessage } = deps
   return {
     onVaultChanged: (
       paths: readonly string[],
@@ -38,6 +39,8 @@ export function createVaultChangeHandlers(deps: VaultChangeDeps) {
         notifyPlugins({ paths: changed, renamed })
         return
       }
+      // A change that names no file is a reload, and what is known of the shown vault may have changed too.
+      if (changed.length === 0 && renamed.length === 0) runInBackground(loadVaults(), reportFailure)
       editing.notes.applyPathChanges(paths, renamed)
       // Every open tab on a moved or renamed file is navigated to the new path.
       for (const one of renamed) {

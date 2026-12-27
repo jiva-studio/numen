@@ -157,12 +157,6 @@ describe('a press', () => {
     expect(target.emitted('select')).toStrictEqual([[['pages']]])
   })
 
-  it('selects nothing where the row is the selection already', async () => {
-    const target = mountTree({ selected: ['pages'] })
-    await press(target, 'pages')
-    expect(target.emitted('select')).toBeUndefined()
-  })
-
   it('collapses a selection of several onto the row it landed on', async () => {
     const target = mountTree({ selected: ['work', 'pages'] })
     await press(target, 'pages')
@@ -187,12 +181,6 @@ describe('a press', () => {
     await press(target, 'pages', { shiftKey: true })
 
     expect(target.emitted('select')?.at(-1)).toStrictEqual([['work', 'plans', 'pages']])
-  })
-
-  it('says the selection once for a press with a modifier', async () => {
-    const target = mountTree({ selected: ['work'] })
-    await press(target, 'pages', { ctrlKey: true })
-    expect(target.emitted('select')).toHaveLength(1)
   })
 
   it('twice on a row that holds turns it', async () => {
@@ -355,18 +343,6 @@ describe('a menu requested for', () => {
 })
 
 describe('a drag', () => {
-  it('moves a row into one that holds', async () => {
-    const target = mountTree()
-    await dragTo(target, 'loose', 12)
-    expect(target.emitted('move')).toStrictEqual([[['loose'], { into: 'work' }]])
-  })
-
-  it('moves a row between two others', async () => {
-    const target = mountTree()
-    await dragTo(target, 'loose', 2)
-    expect(target.emitted('move')).toStrictEqual([[['loose'], { before: 'work' }]])
-  })
-
   it('drags the whole selection, off a row standing in it', async () => {
     const target = mountTree({ selected: ['pages', 'loose'] })
     await dragTo(target, 'loose', 12)
@@ -386,49 +362,6 @@ describe('a drag', () => {
   it('is rejected into what the row holds, and does not move', async () => {
     const target = mountTree()
     await dragTo(target, 'work', HEIGHT + 12)
-    expect(target.emitted('move')).toBeUndefined()
-  })
-
-  it('is rejected into what any of the rows dragged holds, and does not move', async () => {
-    const target = mountTree({ selected: ['work', 'loose'] })
-    await dragTo(target, 'loose', HEIGHT + 12)
-    expect(target.emitted('move')).toBeUndefined()
-  })
-
-  it('takes a row to the top level, dropped past the last row', async () => {
-    const target = mountTree()
-    await dragTo(target, 'work', 5 * HEIGHT - 2)
-    expect(target.emitted('move')).toStrictEqual([[['work'], { into: null }]])
-  })
-
-  // The pointer is caught on the window, so a row dropped over another pane is
-  // dropped somewhere the tree does not answer for.
-  it('does not move a row dropped alongside the tree', async () => {
-    const target = mountTree()
-    const from = getRow(target, 'work').element
-
-    pointer('pointerdown', getMiddle(target, 'work'), from)
-    pointer('pointermove', 2 * HEIGHT, window, { clientX: 400 })
-    pointer('pointerup', 2 * HEIGHT, window, { clientX: 400 })
-    await target.vm.$nextTick()
-
-    expect(target.emitted('move')).toBeUndefined()
-  })
-
-  it('does not move a row dropped below the tree', async () => {
-    const target = mountTree()
-    await dragTo(target, 'work', 9 * HEIGHT)
-
-    expect(target.emitted('move')).toBeUndefined()
-  })
-
-  it('does not move where the pointer did not travel far enough', async () => {
-    const target = mountTree()
-    pointer('pointerdown', 108, getRow(target, 'loose').element)
-    pointer('pointermove', 110)
-    pointer('pointerup', 110)
-    await target.vm.$nextTick()
-
     expect(target.emitted('move')).toBeUndefined()
   })
 

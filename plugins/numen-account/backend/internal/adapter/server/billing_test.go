@@ -238,6 +238,7 @@ func TestSubscriptionAccess_ListsTheProductsOfTheStoresItKnows(t *testing.T) {
 	sent := []accountprotocol.Plan{
 		{ID: "plus", StoreProducts: []accountprotocol.StoreProduct{
 			{Store: accountv1.SubscriptionStore(99), ProductID: "plus.other", BasePlanID: "monthly"},
+			{Store: accountv1.SubscriptionStore_SUBSCRIPTION_STORE_UNSPECIFIED, ProductID: "plus.none", BasePlanID: "monthly"},
 			{Store: accountv1.SubscriptionStore_SUBSCRIPTION_STORE_GOOGLE_PLAY, ProductID: "plus", BasePlanID: "monthly"},
 			{Store: accountv1.SubscriptionStore_SUBSCRIPTION_STORE_APP_STORE, ProductID: "plus.monthly"},
 		}},
