@@ -145,11 +145,10 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	applied, err := cfg.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute(ctx)
+	cfg, notices, err := cfg.ApplySettings(ctx, services.Execution, services.Preferences, services.Resources)
 	if err != nil {
 		return err
 	}
-	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
 	cfg.RecordStart(services.Resources, version.GetBuild())
 	desktophost.ApplyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.Getenv)
 
@@ -160,7 +159,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 		return err
 	}
 	pages, installation := displayed.pages, displayed.opened
-	installation.Report(applied.Notices)
+	installation.Report(notices)
 
 	shutdownSeq := newShutdownSequence(
 		stop, pluginsStop, installation, reportShutdown(os.Stderr, cfg, services.Resources, "", "Numen could not close the vault"),

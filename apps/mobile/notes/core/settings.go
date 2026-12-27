@@ -26,10 +26,11 @@ func (c *Core) applySettingsFile(ctx context.Context, dir string, cfg container.
 		// gomutants:disable-next-line STATEMENT_REMOVE reason="the settings store falls back to numen.json beside vaults.json, which makeConfig keeps in the same folder, so an empty path names the same file"
 		cfg.SettingsPath = filepath.Join(dir, settingsFileName)
 	}
-	applied, err := cfg.OpenApplySettings(plugins.execution, plugins.preferences, res).Execute(ctx)
+	cfg, notices, err := cfg.ApplySettings(ctx, plugins.execution, plugins.preferences, res)
 	if err != nil {
 		// gomutants:disable-next-line RETURN_ZERO reason="openAndServe stops on the error and never reads the configuration returned with it"
 		return cfg, err
 	}
-	return cfg.WithAppliedSettings(plugins.execution, plugins.preferences, res, applied), nil
+	container.LogSettingNotices(cfg, res, notices)
+	return cfg, nil
 }

@@ -83,11 +83,11 @@ func applySettings(t *testing.T, install testInstallation, content string) testI
 		t.Fatal(err)
 	}
 	services := install.services
-	applied, err := install.cfg.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute(t.Context())
+	applied, _, err := install.cfg.ApplySettings(t.Context(), services.Execution, services.Preferences, services.Resources)
 	if err != nil {
 		t.Fatal(err)
 	}
-	install.cfg = install.cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
+	install.cfg = applied
 	return install
 }
 

@@ -1,6 +1,9 @@
 package container
 
 import (
+	"context"
+	"errors"
+
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
@@ -10,10 +13,24 @@ import (
 	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
-// OpenApplySettings returns the use case that reads the settings file and applies it to the plugin host. Its
-// result goes to WithAppliedSettings. An unconfigured installation applies the default settings.
-func (c Config) OpenApplySettings(exec *PluginExecution, prefs *PluginPreferences, res *Resources) *settingsusecase.ApplySettingsFile {
-	return c.openApplySettings(exec, prefs, res, settingswiring.CreateSettingsStore(createSettingsWiring(c, exec, prefs, res)))
+// ApplySettings reads the settings file and applies it to the plugin host. It returns the configuration with the
+// compute the file resolved, and a notice for each setting of the file that is ignored. An unconfigured installation
+// applies the default settings.
+func (c Config) ApplySettings(ctx context.Context, exec *PluginExecution, prefs *PluginPreferences, res *Resources) (Config, []string, error) {
+	file := settingswiring.CreateSettingsStore(createSettingsWiring(c, exec, prefs, res))
+	applied, err := c.openApplySettings(exec, prefs, res, file).Execute(ctx)
+	if err != nil {
+		return c, nil, err
+	}
+	return c.withAppliedSettings(exec, prefs, res, applied), applied.Notices, nil
+}
+
+// LogSettingNotices writes the notices of ApplySettings to the log beside the index.
+func LogSettingNotices(c Config, res *Resources, notices []string) {
+	record := NewErrorLog(c, res, "Read settings")
+	for _, notice := range notices {
+		record(errors.New(notice))
+	}
 }
 
 func (c Config) openApplySettings(exec *PluginExecution, prefs *PluginPreferences, res *Resources, file settingsusecase.HostSettingsReader) *settingsusecase.ApplySettingsFile {
@@ -22,9 +39,9 @@ func (c Config) openApplySettings(exec *PluginExecution, prefs *PluginPreference
 	return settingsusecase.NewApplySettingsFile(file, settingsusecase.NewResolveCompute(machineadapter.SpecsReader{}), openApplyToPlugins(settings, prefs, &res.subscriptions.Hosts))
 }
 
-// WithAppliedSettings returns the configuration with the compute the settings file resolved, and has the
+// withAppliedSettings returns the configuration with the compute the settings file resolved, and has the
 // activation events of the plugins read the settings.
-func (c Config) WithAppliedSettings(exec *PluginExecution, prefs *PluginPreferences, res *Resources, applied settingsusecase.AppliedSettings) Config {
+func (c Config) withAppliedSettings(exec *PluginExecution, prefs *PluginPreferences, res *Resources, applied settingsusecase.AppliedSettings) Config {
 	c.machine = Machine{ResolvedCompute: applied.Compute}
 	exec = getPluginExecution(exec)
 	exec.Runtime.SetWhenConfig(settingswiring.GetWhenConfig(createSettingsWiring(c, exec, prefs, res), exec.Runtime.Listing).GetWhenConfig)

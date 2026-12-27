@@ -41,6 +41,8 @@ type pluginSettingDeclarer interface {
 	// GetPluginSettingDeclarations returns the settings the manifest of the plugin declares, and
 	// false for a plugin the host does not know.
 	GetPluginSettingDeclarations(pluginID string) ([]manifest.Setting, bool)
+	// ListPluginsOfOtherTargets returns the ids of the installed plugins that do not run in this application.
+	ListPluginsOfOtherTargets() []string
 }
 
 // pluginLifecycle stops the plugins when the host shuts down and starts the ones that stay running.

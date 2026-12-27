@@ -59,11 +59,13 @@ func run() (code int) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	context.AfterFunc(ctx, stop)
-	applied, err := cfg.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute(ctx)
+	cfg, notices, err := cfg.ApplySettings(ctx, services.Execution, services.Preferences, services.Resources)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "numen:", err)
 		return 1
 	}
-	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
-	return cli.Execute(ctx, os.Stdout, os.Stderr, os.Args[1:], makeDeps(ctx, cfg, services))
+	for _, notice := range notices {
+		fmt.Fprintln(os.Stderr, "numen: warning:", notice)
+	}
+	return cli.Execute(ctx, os.Stdout, os.Stderr, os.Args[1:], makeDeps(cfg, services))
 }

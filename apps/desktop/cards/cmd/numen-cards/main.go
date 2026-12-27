@@ -90,11 +90,14 @@ func run(cfg container.Config, services platform.Installation, debugOpts debugOp
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	applied, err := cfg.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute(ctx)
+	cfg, notices, err := cfg.ApplySettings(ctx, services.Execution, services.Preferences, services.Resources)
 	if err != nil {
 		return err
 	}
-	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
+	for _, notice := range notices {
+		notifyUser(appName + ": " + notice)
+	}
+	container.LogSettingNotices(cfg, services.Resources, notices)
 	desktophost.ApplyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.Getenv)
 	if err := debugOpts.registerVault(cfg, services.Resources); err != nil {
 		return err

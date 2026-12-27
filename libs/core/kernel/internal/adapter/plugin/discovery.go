@@ -29,6 +29,7 @@ type cacheRemover interface {
 type discoveredPlugins interface {
 	refuseConflicts(discovered []manifest.DiscoveredPlugin, problems []manifestjson.DiscoveryProblem) ([]manifest.DiscoveredPlugin, []manifestjson.DiscoveryProblem)
 	replaceDiscovered(discovered []manifest.DiscoveredPlugin, problems []manifestjson.DiscoveryProblem) []string
+	setOtherTargets(ids []string)
 	isOnDisk(pluginID string) bool
 	isRegistered(pluginID string) bool
 }
@@ -112,6 +113,7 @@ func (d *Discovery) discoverPlugins() error {
 		return nil
 	}
 	stalePlugins := d.set.replaceDiscovered(discovered, problems)
+	d.set.setOtherTargets(d.listOtherTargets(all))
 
 	for _, problem := range problems {
 		d.report(problem.Err)
@@ -124,6 +126,16 @@ func (d *Discovery) discoverPlugins() error {
 		}
 	}
 	return nil
+}
+
+func (d *Discovery) listOtherTargets(all []manifest.DiscoveredPlugin) []string {
+	var ids []string
+	for _, p := range all {
+		if !p.Manifest.Targets.CanRunIn(d.target) {
+			ids = append(ids, p.Manifest.ID)
+		}
+	}
+	return ids
 }
 
 func (d *Discovery) retirePlugin(pluginID string) {

@@ -48,6 +48,8 @@ type PluginSet struct {
 	onDisk   map[string]bool
 	builtIns map[string]builtInPlugin
 	problems []manifestjson.DiscoveryProblem
+	// otherTargets holds the ids of the plugins the last scan met that do not run in the target of the host.
+	otherTargets []string
 }
 
 // PluginSetDeps are what a PluginSet reads: the supervisors of the running plugins, the values of their settings and
@@ -247,6 +249,18 @@ func (s *PluginSet) refuseConflicts(discovered []manifest.DiscoveredPlugin, prob
 		}
 	}
 	return accepted, problems
+}
+
+func (s *PluginSet) setOtherTargets(ids []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.otherTargets = ids
+}
+
+func (s *PluginSet) listOtherTargets() []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return slices.Clone(s.otherTargets)
 }
 
 func (s *PluginSet) replaceDiscovered(discovered []manifest.DiscoveredPlugin, problems []manifestjson.DiscoveryProblem) []string {
