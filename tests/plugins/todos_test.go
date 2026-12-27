@@ -2,6 +2,7 @@ package plugins
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -53,11 +54,18 @@ func TestNoteEditedOutsideChangesTheListOfTasks(t *testing.T) {
 
 func (c *core) waitForTasks(t *testing.T, texts ...string) []task {
 	t.Helper()
-	return waitUntil(t, "the tasks "+strings.Join(texts, ", "), func(ctx context.Context) ([]task, bool, error) {
-		var list struct {
-			Tasks []task `json:"tasks"`
+	var list struct {
+		Tasks []task `json:"tasks"`
+	}
+	waitFor(t, "the tasks "+strings.Join(texts, ", "), func(ctx context.Context) error {
+		list.Tasks = nil
+		if err := c.call(ctx, "md.numen.todos/ListTasks", map[string]any{"today": today}, &list); err != nil {
+			return err
 		}
-		err := c.call(ctx, "md.numen.todos/ListTasks", map[string]any{"today": today}, &list)
-		return list.Tasks, slices.EqualFunc(list.Tasks, texts, func(one task, text string) bool { return one.Text == text }), err
+		if !slices.EqualFunc(list.Tasks, texts, func(one task, text string) bool { return one.Text == text }) {
+			return fmt.Errorf("the tasks are %+v", list.Tasks)
+		}
+		return nil
 	})
+	return list.Tasks
 }
