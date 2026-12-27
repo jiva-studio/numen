@@ -49,6 +49,14 @@ describe('fieldRows', () => {
   })
 })
 
+describe('CARD_MODEL_WORDS', () => {
+  it('says what is wrong with a field name', () => {
+    expect(CARD_MODEL_WORDS.describeObjection('blank')).toBe('A field needs a name')
+    expect(CARD_MODEL_WORDS.describeObjection('taken')).toBe('That name is taken')
+    expect(CARD_MODEL_WORDS.describeObjection('braced')).toBe('A name cannot hold a brace')
+  })
+})
+
 describe('templateRows', () => {
   const FIELDS = ['Name', 'Height']
   const TEMPLATES: readonly CardModelTemplate[] = [
