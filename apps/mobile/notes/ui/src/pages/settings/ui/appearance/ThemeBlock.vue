@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ActionSheet, ValueRow } from '@numen/mobile-ui'
+import { ActionSheet, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import type { ThemeMode } from '@/entities/theme'
 import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<{ mode: ThemeMode; isDisabled: boolean }>()
+defineProps<{ themeName: string; mode: ThemeMode; isDisabled: boolean }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ choose: [mode: ThemeMode] }>()
+const emit = defineEmits<{ open: []; choose: [mode: ThemeMode] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const isOpen = ref(false)
@@ -22,13 +22,21 @@ function onChoose(id: string): void {
 </script>
 
 <template>
-  <ValueRow
-    :title="WORDS.darkMode"
-    :value="labels[mode]"
-    :is-static="isDisabled"
-    data-testid="dark-mode"
-    @open="isOpen = true"
-  />
+  <SettingsGroup>
+    <ValueRow
+      :title="WORDS.theme"
+      :value="themeName"
+      data-testid="theme"
+      @open="emit('open')"
+    />
+    <ValueRow
+      :title="WORDS.darkMode"
+      :value="labels[mode]"
+      :is-static="isDisabled"
+      data-testid="dark-mode"
+      @open="isOpen = true"
+    />
+  </SettingsGroup>
   <ActionSheet
     v-model:open="isOpen"
     :title="WORDS.darkMode"

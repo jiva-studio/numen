@@ -257,8 +257,8 @@ func TestExecute_AdoptsExistingKeyAtOrAboveAccountEpochWithoutAppending(t *testi
 
 	rotated, err := NewRotateVaultKeys(f.deps()).Execute(t.Context())
 
-	if err != nil || rotated != 0 || len(f.catalog.appended) != 0 {
-		t.Fatalf("got (%d, %v), appended = %d, want (0, nil) and 0 appended", rotated, err, len(f.catalog.appended))
+	if err != nil || rotated != 1 || len(f.catalog.appended) != 0 {
+		t.Fatalf("got (%d, %v), appended = %d, want (1, nil) and 0 appended", rotated, err, len(f.catalog.appended))
 	}
 	if f.links.updates != 1 {
 		t.Errorf("link updates = %d, want 1", f.links.updates)

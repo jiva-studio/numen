@@ -97,7 +97,7 @@ describe('useSyncPage opening', () => {
 })
 
 describe('useSyncPage with an identity the settings know', () => {
-  async function openKnown(setup: Parameters<typeof createSettingsPhone>[0] = {}) {
+  async function openSettingsWithIdentity(setup: Parameters<typeof createSettingsPhone>[0] = {}) {
     const phone = await createSettingsPhone(setup)
     await flushPromises()
     const openPage = () => {
@@ -111,7 +111,7 @@ describe('useSyncPage with an identity the settings know', () => {
   }
 
   it('shows the identity before the core answered', async () => {
-    const { openPage } = await openKnown()
+    const { openPage } = await openSettingsWithIdentity()
 
     const page = openPage()
 
@@ -122,7 +122,7 @@ describe('useSyncPage with an identity the settings know', () => {
   })
 
   it('keeps the identity when it cannot be read again, with the reason', async () => {
-    const { core, openPage } = await openKnown()
+    const { core, openPage } = await openSettingsWithIdentity()
     core.failNext('getIdentity')
 
     const page = openPage()
@@ -134,7 +134,7 @@ describe('useSyncPage with an identity the settings know', () => {
   })
 
   it('leaves the restore the person began while the identity was read', async () => {
-    const { openPage } = await openKnown({ isBackedUp: false })
+    const { openPage } = await openSettingsWithIdentity({ isBackedUp: false })
     const page = openPage()
 
     page.steps.startRestore()

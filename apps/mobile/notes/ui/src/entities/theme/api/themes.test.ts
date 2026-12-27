@@ -7,7 +7,12 @@ import type * as Ui from '@numen/ui'
 import { createThemeClients } from '@/shared/api/clients'
 import { createThemeSource } from './themes'
 
-const reported = vi.hoisted((): unknown[] => [])
+const { reported, setDarkMode } = vi.hoisted(() => ({
+  reported: [] as unknown[],
+  setDarkMode: vi.fn(async (_request: { mode: string }) => undefined),
+}))
+
+vi.mock('@/shared/api/numenCore', () => ({ NumenCore: { setDarkMode } }))
 
 vi.mock('@numen/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof Ui>()),
@@ -26,7 +31,10 @@ const THEMES = [
   { name: DRACULA, title: 'Dracula', origin: THEME_ORIGIN.PLUGIN },
   { name: NORD, title: 'Nord', origin: THEME_ORIGIN.PLUGIN },
 ]
-const READ_ONLY = { error: WIRE_ERROR_CODE.BODY_UNWRITABLE, detail: 'the settings file is read-only' }
+const READ_ONLY = {
+  error: WIRE_ERROR_CODE.BODY_UNWRITABLE,
+  detail: 'the settings file is read-only',
+}
 
 type ThemeAnswers = NonNullable<CoreAnswers['theme']>
 
@@ -35,7 +43,10 @@ async function openThemes({
   mode = THEME_MODE.SYSTEM,
   readTheme = ({ name }) => ({ css: THEME_CSS[name] ?? '' }),
   writeAppearance = () => ({}),
-}: Partial<ThemeAnswers> & { applied?: string; mode?: (typeof THEME_MODE)[keyof typeof THEME_MODE] } = {}) {
+}: Partial<ThemeAnswers> & {
+  applied?: string
+  mode?: (typeof THEME_MODE)[keyof typeof THEME_MODE]
+} = {}) {
   const writes: { name: string; mode: number }[] = []
   const transport = createCoreTransport({
     theme: {
@@ -58,11 +69,13 @@ function createGate() {
   return { opened, open }
 }
 
-const readStyle = (id: string): string | null | undefined => document.getElementById(id)?.textContent
-const takeReported = (): string[] => reported.splice(0).map(String)
+const readStyle = (id: string): string | null | undefined =>
+  document.getElementById(id)?.textContent
+const drainReports = (): string[] => reported.splice(0).map(String)
 
 afterEach(() => {
   for (const style of document.head.querySelectorAll('style[id^="numen-theme"]')) style.remove()
+  setDarkMode.mockClear()
   expect(reported.splice(0)).toEqual([])
 })
 
@@ -98,6 +111,12 @@ describe('a mode chosen', () => {
       { name: NORD, mode: THEME_MODE.LIGHT },
       { name: NORD, mode: THEME_MODE.SYSTEM },
     ])
+    expect(setDarkMode.mock.calls.map(([request]) => request.mode)).toEqual([
+      'system',
+      'dark',
+      'light',
+      'system',
+    ])
   })
 
   it('stays when an earlier write of the same mode fails', async () => {
@@ -120,7 +139,7 @@ describe('a mode chosen', () => {
     await vi.waitFor(() => expect(writes).toHaveLength(2))
     await flushPromises()
 
-    expect(takeReported()).toEqual(['Error: the settings file is read-only'])
+    expect(drainReports()).toEqual(['Error: the settings file is read-only'])
     expect(source.mode.value).toBe('dark')
     expect(readStyle('numen-theme-mode')).toContain('color-scheme: dark')
     expect(writes.map((one) => one.mode)).toEqual([THEME_MODE.DARK, THEME_MODE.DARK])
@@ -132,7 +151,7 @@ describe('a mode chosen', () => {
     source.chooseMode('light')
     await vi.waitFor(() => expect(source.mode.value).toBe('dark'))
 
-    expect(takeReported()).toEqual(['Error: the settings file is read-only'])
+    expect(drainReports()).toEqual(['Error: the settings file is read-only'])
     expect(readStyle('numen-theme-mode')).toContain('color-scheme: dark')
   })
 })
@@ -190,6 +209,6 @@ describe('a theme chosen', () => {
     expect(await result).toEqual({ ok: false, applied: NORD })
     expect(source.applied).toBe(NORD)
     expect(readStyle('numen-theme')).toBe(THEME_CSS[NORD])
-    expect(takeReported()).toEqual(['Error: the settings file is read-only'])
+    expect(drainReports()).toEqual(['Error: the settings file is read-only'])
   })
 })

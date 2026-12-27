@@ -1,6 +1,8 @@
 package container
 
 import (
+	"errors"
+
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
@@ -29,6 +31,14 @@ func (c Config) WithAppliedSettings(exec *PluginExecution, prefs *PluginPreferen
 	exec = getPluginExecution(exec)
 	exec.Runtime.SetWhenConfig(settingswiring.GetWhenConfig(createSettingsWiring(c, exec, prefs, res), exec.Runtime.Listing).GetWhenConfig)
 	return c
+}
+
+// LogSettingNotices writes the notices of the applied settings to the log beside the index.
+func LogSettingNotices(c Config, res *Resources, notices []string) {
+	record := NewErrorLog(c, res, "Read settings")
+	for _, notice := range notices {
+		record(errors.New(notice))
+	}
 }
 
 // OpenStopFollowingSettings returns the use case that ends the delivery of setting changes to the plugin host of prefs.
