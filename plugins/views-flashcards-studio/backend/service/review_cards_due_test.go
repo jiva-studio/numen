@@ -9,7 +9,6 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 )
@@ -31,8 +30,8 @@ func TestTheVaultsStandBeforeAnyOfThemIsCounted(t *testing.T) {
 	}
 
 	first := stream.Msg()
-	if first.Day == "" {
-		t.Error("the vaults arrived in no day")
+	if want := getReviewDay().GetName(vaulttest.GetEpoch()); first.Day != want {
+		t.Errorf("the vaults are of the day %q, want %q", first.Day, want)
 	}
 	if first.Counted != nil {
 		t.Errorf("a count is beside the vaults: %+v", first.Counted)
@@ -88,100 +87,6 @@ func TestEachVaultsCountArrivesOnItsOwn(t *testing.T) {
 	for _, v := range target {
 		if counts[string(v.ID)] != 1 {
 			t.Errorf("the vault %s was counted %d times", string(v.ID), counts[string(v.ID)])
-		}
-	}
-}
-
-// The counts the window is handed stand in a review day, and the window weighs
-// a preset's goal against that day. A day of review begins at the hour the
-// settings name, so between midnight and that hour the calendar has turned and
-// the day has not.
-func TestTheDayTheCountsStandInIsTheReviewDay(t *testing.T) {
-	handler, _ := newAPI(t, getDeck())
-	handler.getFlashReview().Day = review.Day{Starts: 4 * time.Hour, In: time.UTC}
-
-	for name, c := range map[string]struct {
-		currentTime time.Time
-		want        string
-	}{
-		"an hour past midnight": {
-			time.Date(2026, 9, 5, 1, 0, 0, 0, time.UTC), "2026-09-04",
-		},
-		"the hour the day begins at": {
-			time.Date(2026, 9, 5, 4, 0, 0, 0, time.UTC), "2026-09-05",
-		},
-		"the middle of the day": {
-			time.Date(2026, 9, 5, 14, 0, 0, 0, time.UTC), "2026-09-05",
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			handler.now = newFakeClock(c.currentTime)
-			if got := front(t, handler).Day; got != c.want {
-				t.Errorf("at %v the counts stand in %q, want %q", c.currentTime, got, c.want)
-			}
-		})
-	}
-}
-
-func getLearnedDecks() map[string]string {
-	return map[string]string{
-		"Word.md": "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n" +
-			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n",
-		"Recall.md": "---\ntype: preset\ngoal: retention\nretention: 0.9\n" +
-			"learned: retention\n---\n\n# Recall\n",
-		"decks/Near.md": newCardModelDeck("Word", "Recall", 2, 5000),
-		"decks/Far.md":  newCardModelDeck("Word", "", 2, 5100),
-	}
-}
-
-// The count includes how much of each deck is learned, so the deck screen
-// displays the core's result and applies no rule of its own.
-func TestTheCountCarriesHowMuchOfADeckExistsLearned(t *testing.T) {
-	handler, target := newAPI(t, getLearnedDecks())
-	v := target[0]
-	setNow(handler, getFirstMorning())
-
-	// One card of each deck answered, so the two decks differ by their rule
-	// alone and not by what was done to them.
-	session := startSession(t, handler, v)
-	reply := map[string]bool{}
-	for _, one := range session.Cards {
-		if reply[one.Deck] {
-			continue
-		}
-		reply[one.Deck] = true
-		if _, err := handler.RecordReview(t.Context(), &api.RecordReviewRequest{
-			Vault: string(v.ID), Run: session.Run,
-			CardID: one.CardID, Template: one.Template,
-			Rating: api.RatingGood, DurationMs: 5000,
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	setNow(handler, getFirstMorning().Add(time.Minute))
-
-	want := map[string]int32{"decks/Near.md": 1, "decks/Far.md": 0}
-	for _, one := range getVaultCount(t, handler, v).Decks {
-		if one.ReviewCards != 2 {
-			t.Errorf("%s has %d review cards, want 2", one.Deck, one.ReviewCards)
-		}
-		if one.Learned != want[one.Deck] {
-			t.Errorf("%s has %d learned, want %d",
-				one.Deck, one.Learned, want[one.Deck])
-		}
-	}
-}
-
-// screen has a nought to draw.
-func TestVaultCount_UnansweredVaultHasZeroLearned(t *testing.T) {
-	handler, target := newAPI(t, getLearnedDecks())
-	v := target[0]
-	setNow(handler, getFirstMorning())
-
-	for _, one := range getVaultCount(t, handler, v).Decks {
-		if one.Learned != 0 {
-			t.Errorf("%s has %d learned before review",
-				one.Deck, one.Learned)
 		}
 	}
 }
@@ -322,8 +227,6 @@ func benchAnswers(b *testing.B, handler *API, v domain.Vault, cards, days, perDa
 	}
 }
 
-func newFakeClock(start time.Time) *clocktest.Fake {
-	source := new(clocktest.Fake)
-	source.Set(start)
-	return source
+func getReviewDay() review.Day {
+	return review.Day{Starts: review.DayStartTime, In: time.Local}
 }

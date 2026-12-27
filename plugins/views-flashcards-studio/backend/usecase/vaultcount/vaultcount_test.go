@@ -3,6 +3,7 @@ package vaultcount_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -12,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/vaultcount"
 )
 
@@ -165,5 +167,91 @@ func TestForwardCallsIdleWhileNothingArrives(t *testing.T) {
 	})
 	if err != nil || idles != 1 {
 		t.Errorf("idle ran %d times, ended with %v", idles, err)
+	}
+}
+
+// recordedTicker fires when a test sends to its channel, and records the intervals it was reset to.
+type recordedTicker struct {
+	channel chan time.Time
+	created time.Duration
+	resets  []time.Duration
+	stopped bool
+}
+
+func (r *recordedTicker) CreateTicker(d time.Duration) ports.Ticker {
+	r.created = d
+	return r
+}
+
+func (r *recordedTicker) GetChannel() <-chan time.Time { return r.channel }
+
+func (r *recordedTicker) Reset(d time.Duration) { r.resets = append(r.resets, d) }
+
+func (r *recordedTicker) Stop() { r.stopped = true }
+
+func TestWatchRestartsTheIdleIntervalAfterEachCount(t *testing.T) {
+	ticker := &recordedTicker{channel: make(chan time.Time)}
+	var events []string
+
+	err := vaultcount.Watch(t.Context(), []domain.Vault{{ID: "a"}, {ID: "b"}}, ticker,
+		func(_ context.Context, v domain.Vault) string { return string(v.ID) },
+		func(string) error {
+			events = append(events, fmt.Sprintf("count after %d resets", len(ticker.resets)))
+			return nil
+		},
+		func() error {
+			events = append(events, "idle")
+			return nil
+		})
+
+	if err != nil || !slices.Equal(events, []string{"idle", "count after 0 resets", "count after 1 resets"}) {
+		t.Errorf("the watch sent %q and ended with %v", events, err)
+	}
+	if ticker.created != vaultcount.Interval || !slices.Equal(ticker.resets, []time.Duration{vaultcount.Interval, vaultcount.Interval}) || !ticker.stopped {
+		t.Errorf("the ticker of %v was reset to %v and stopped %v", ticker.created, ticker.resets, ticker.stopped)
+	}
+}
+
+func TestWatchSendsAgainWhileAVaultIsBeingCounted(t *testing.T) {
+	ticker := &recordedTicker{channel: make(chan time.Time, 1)}
+	ticker.channel <- time.Time{}
+	release := make(chan struct{})
+	idles := 0
+
+	err := vaultcount.Watch(t.Context(), []domain.Vault{{ID: "a"}}, ticker,
+		func(context.Context, domain.Vault) int { <-release; return 1 },
+		func(int) error { return nil },
+		func() error {
+			idles++
+			if idles == 2 {
+				close(release)
+			}
+			return nil
+		})
+
+	if err != nil || idles != 2 {
+		t.Errorf("the watch was idle %d times and ended with %v, want 2 times", idles, err)
+	}
+}
+
+func TestWatchEndsWithTheErrorOfItsCallbacks(t *testing.T) {
+	errClosed := errors.New("the page is closed")
+	count := func(context.Context, domain.Vault) int { return 1 }
+	succeed := func() error { return nil }
+
+	for name, one := range map[string]struct {
+		handleCount func(int) error
+		handleIdle  func() error
+	}{
+		"idle":  {func(int) error { return nil }, func() error { return errClosed }},
+		"count": {func(int) error { return errClosed }, succeed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ticker := &recordedTicker{channel: make(chan time.Time)}
+			err := vaultcount.Watch(t.Context(), []domain.Vault{{ID: "a"}}, ticker, count, one.handleCount, one.handleIdle)
+			if !errors.Is(err, errClosed) || len(ticker.resets) != 0 {
+				t.Errorf("the watch ended with %v after the resets %v, want the error of the callback", err, ticker.resets)
+			}
+		})
 	}
 }
