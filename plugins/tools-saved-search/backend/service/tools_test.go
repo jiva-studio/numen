@@ -11,9 +11,10 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 )
 
-const linkSentence = "Link the saved search note where you mention it, as a markdown link to the uri that saved_search_create returns."
+const linkSentence = "Link the saved search note where you mention it, as a markdown link to the uri that saved_search_create and saved_search_update return."
 
 func mustJSON(t *testing.T, value any) string {
 	t.Helper()
@@ -59,7 +60,11 @@ func TestRegistryListsCreateAndUpdateAsReadWriteWithIndexRead(t *testing.T) {
 	}
 }
 
-func TestCreateDescriptionPointsToLibraryQueryAndTheStages(t *testing.T) {
+func TestTheSavedSearchToolTextsFollowTheRules(t *testing.T) {
+	toolstest.CheckTexts(t, newFixture(t, 10).registry)
+}
+
+func TestCreateDescriptionPointsToTheSearchLanguageAndTheStages(t *testing.T) {
 	listing, err := newFixture(t, 10).registry.ListTools(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -69,7 +74,7 @@ func TestCreateDescriptionPointsToLibraryQueryAndTheStages(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("tools = %+v, want saved_search_create", listing.Tools)
 	}
-	for _, part := range []string{"library_query", ".rerank(", ".top(N)", "numen-query"} {
+	for _, part := range []string{"search language", ".rerank(", ".top(N)", "numen-query"} {
 		if !strings.Contains(listing.Tools[i].Description, part) {
 			t.Errorf("description = %q, want %q", listing.Tools[i].Description, part)
 		}
@@ -175,8 +180,8 @@ func TestCreateScansTheNote(t *testing.T) {
 		t.Fatal(failure)
 	}
 
-	if !slices.ContainsFunc(f.vault.Scans(), func(paths []string) bool { return slices.Equal(paths, []string{"Winter storms.md"}) }) {
-		t.Errorf("scans = %v, want the new note scanned", f.vault.Scans())
+	if !slices.ContainsFunc(f.vault.ListScans(), func(paths []string) bool { return slices.Equal(paths, []string{"Winter storms.md"}) }) {
+		t.Errorf("scans = %v, want the new note scanned", f.vault.ListScans())
 	}
 }
 
@@ -191,7 +196,7 @@ func TestCreateReturnsTheResultsOfTheFirstRun(t *testing.T) {
 	if out["resultCount"] != float64(1) || out["order"] != "fused" {
 		t.Errorf("output = %v, want one result in fused order", out)
 	}
-	files, err := f.vault.Store().List(t.Context())
+	files, err := f.store.List(t.Context())
 	if err != nil || len(files) != 1 {
 		t.Errorf("store = %v, %v, want the cache of the first run", files, err)
 	}

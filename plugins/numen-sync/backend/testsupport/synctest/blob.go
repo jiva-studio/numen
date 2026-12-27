@@ -25,11 +25,7 @@ type PartLogEntry struct {
 type blobEdge struct {
 	mu           sync.Mutex
 	gets         int
-	budget       int
-	hasBudget    bool
 	isCorrupted  bool
-	uploadLimit  int64
-	hasUpLimit   bool
 	downLimit    int64
 	hasDownLimit bool
 	log          []PartLogEntry
@@ -42,25 +38,10 @@ func (s *Server) CountBlobGets() int {
 	return s.blob.gets
 }
 
-// FailBlobGetsAfter makes every download of a blob answer 503 once n more have been started, as a connection that
-// drops in the middle of a file does. A negative n lifts the limit.
-func (s *Server) FailBlobGetsAfter(n int) {
-	s.blob.mu.Lock()
-	defer s.blob.mu.Unlock()
-	s.blob.hasBudget, s.blob.budget = n >= 0, n
-}
-
 func (s *Server) SetBlobCorruption(isOn bool) {
 	s.blob.mu.Lock()
 	defer s.blob.mu.Unlock()
 	s.blob.isCorrupted = isOn
-}
-
-func (s *Server) StopAfterUploadBytes(t *testing.T, n int64) {
-	t.Helper()
-	s.blob.mu.Lock()
-	defer s.blob.mu.Unlock()
-	s.blob.hasUpLimit, s.blob.uploadLimit = true, n
 }
 
 func (s *Server) StopAfterDownloadBytes(t *testing.T, n int64) {
@@ -81,8 +62,8 @@ func (s *Server) roundTripBlob(r *http.Request) (*http.Response, error) {
 	if s.isUnreachable() {
 		return bucketedge.AnswerError(r, http.StatusServiceUnavailable), nil
 	}
-	if r.Method == http.MethodGet && s.blob.takeGet() {
-		return bucketedge.AnswerError(r, http.StatusServiceUnavailable), nil
+	if r.Method == http.MethodGet {
+		s.blob.addGet()
 	}
 	if r.Method == http.MethodPut {
 		if status := s.blob.takePutStatus(); status != 0 {
@@ -103,18 +84,10 @@ func (s *Server) isUnreachable() bool {
 	return s.isDown
 }
 
-func (e *blobEdge) takeGet() bool {
+func (e *blobEdge) addGet() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.gets++
-	if !e.hasBudget {
-		return false
-	}
-	if e.budget <= 0 {
-		return true
-	}
-	e.budget--
-	return false
 }
 
 func (s *Server) putBlob(r *http.Request) (*http.Response, error) {
@@ -137,16 +110,7 @@ func (s *Server) putBlob(r *http.Request) (*http.Response, error) {
 	}
 	s.blob.mu.Lock()
 	s.blob.log = append(s.blob.log, PartLogEntry{Blob: getBlobName(r), Part: uint32(part), Direction: "put", From: 0, Bytes: size})
-	isStopped := false
-	if s.blob.hasUpLimit {
-		s.blob.uploadLimit -= size
-		isStopped = s.blob.uploadLimit <= 0
-		s.blob.hasUpLimit = !isStopped
-	}
 	s.blob.mu.Unlock()
-	if isStopped {
-		s.SetDown(true)
-	}
 	return response, nil
 }
 

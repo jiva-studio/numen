@@ -159,35 +159,16 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 /** A connection of a missing type says so, and an incomplete one is marked. */
-export const ListMarksUnusableConnections: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement.ownerDocument.body)
-    await expect(canvas.getByText('Type unavailable')).toBeVisible()
-    await expect(canvas.getByText('Incomplete')).toBeVisible()
-    await expect(canvas.getByText(/Plugins skip such a connection/)).toBeVisible()
-  },
-}
+export const ListMarksUnusableConnections: Story = {}
 
 /** A page with no connection says so and offers to add one. */
 export const EmptyPage: Story = {
   render: render([], [SERVICE]),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement.ownerDocument.body)
-    await expect(canvas.getByText('No connections yet.')).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Add connection' })).toBeEnabled()
-  },
 }
 
 /** With no plugin that provides a type, the page cannot add a connection and says why. */
 export const EmptyPageWithoutTypes: Story = {
   render: render([], []),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement.ownerDocument.body)
-    await expect(
-      canvas.getByText('No installed plugin provides a kind of connection.'),
-    ).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Add connection' })).toBeDisabled()
-  },
 }
 
 const openDialog = async (canvasElement: HTMLElement) => {

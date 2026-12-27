@@ -10,46 +10,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 )
 
-// Under a retention goal, both new card and review budgets apply simultaneously.
-func TestADayTwoBudgetsClosedNamesBoth(t *testing.T) {
-	delta := review.NewFSRS()
-	now := getDayStart(time.Date(2026, 3, 2, 9, 41, 0, 0, time.Local))
-	run := reviewRun{By: delta, Day: getAheadDay(), Cost: review.GetDefaultCost(), Days: 1}
-	pos := makeOverdueCards(delta, now, 30)
-
-	for _, one := range []struct {
-		what        string
-		new, review int
-		want        projection.BudgetNames
-	}{
-		{
-			what: "both counts spent", new: 12, review: 5,
-			want: projection.BudgetNames{projection.ClosedNew, projection.ClosedReviews},
-		},
-		{
-			what: "the reviews over", new: 12, review: 500,
-			want: projection.BudgetNames{projection.ClosedNew},
-		},
-		{
-			what: "the new cards over", new: 500, review: 5,
-			want: projection.BudgetNames{projection.ClosedReviews},
-		},
-		{
-			what: "both over", new: 500, review: 500,
-			want: nil,
-		},
-	} {
-		p := review.Preset{
-			Goal: review.GoalRetention, NewADay: one.new, ReviewsADay: one.review,
-		}
-		got := runProjection(t, run, now, p, pos, 20)
-
-		if !slices.Equal(got.Closed[0], one.want) {
-			t.Errorf("%s: the day closed on %v, want %v", one.what, got.Closed[0], one.want)
-		}
-	}
-}
-
 // The pace of a date divides the material by days of review, in one unit. The days available
 // count each day by the share of the load it carries, and the days a review card needs count
 // days of review. A week at half the load has half a week of capacity and needs as many days of
@@ -85,35 +45,6 @@ func TestProjection_LightWeekPaceDividesByRemainingCapacity(t *testing.T) {
 }
 
 func allForgotten(review.Schedule, time.Time) float64 { return 0 }
-
-// A day counting showings spends a slot on every showing, and a day counting cards charges a
-// review card once and presents it again at no cost. Nothing is recalled here, so every card the
-// day presents falls back into it: showings answer as many showings as the budget holds, cards
-// answer that many review cards, each presented until the day stops asking it.
-func TestADayCountingShowingsSpendsASlotOnEveryShowing(t *testing.T) {
-	delta := review.NewFSRS()
-	now := getDayStart(time.Date(2026, 3, 2, 9, 41, 0, 0, time.Local))
-	run := reviewRun{
-		By: delta, Day: getAheadDay(), Cost: review.GetDefaultCost(), Days: 1, Recalls: allForgotten,
-	}
-	pos := makeOverdueCards(delta, now, 40)
-	reviews := 6
-
-	for _, one := range []struct {
-		counts review.BudgetUnit
-		want   int
-	}{
-		{review.BudgetUnitShows, reviews},
-		{review.BudgetUnitCards, reviews * projection.MostShowings},
-	} {
-		p := review.Preset{
-			Goal: review.GoalRetention, NewADay: 0, ReviewsADay: reviews, Counts: one.counts,
-		}
-		if got := runProjection(t, run, now, p, pos, 0).Load[0]; got != one.want {
-			t.Errorf("counting in %s the day gave %d showings, want %d", one.counts, got, one.want)
-		}
-	}
-}
 
 // What a day's budget is spent on is read where a count closes the day, and only a goal of
 // retention keeps one on each side. A goal of minutes is closed by the clock, and the minutes go

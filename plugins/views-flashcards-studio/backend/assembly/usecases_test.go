@@ -17,13 +17,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
 )
 
-func getWordsVault() map[string]string {
-	return map[string]string{
-		"Term.md": "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n" +
-			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n",
-		"decks/Words.md": "---\ntype: deck\n---\n" +
+func getWordsVault() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n"+
+			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n"),
+		"decks/Words.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
 			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n" +
-			"\n### Meaning\n\nCompost made of fallen leaves alone\n",
+			"\n### Meaning\n\nCompost made of fallen leaves alone\n"),
 	}
 }
 

@@ -56,7 +56,7 @@ func TestStreamPhoneDictationThroughCompute(t *testing.T) {
 
 func TestTheMicrophoneStopsNormallyWhenDictationReachesTheLimit(t *testing.T) {
 	stand := startComputeStandIn(t)
-	stand.compute.SetTokenLimit(0)
+	stand.compute.SetLimitCode(fakecompute.LimitReached)
 	p, client := startPhoneOnCompute(t, stand)
 	audio := p.core.GetAudio()
 	id := openAudio(t, p.core)

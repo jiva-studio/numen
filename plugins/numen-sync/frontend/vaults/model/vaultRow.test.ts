@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RemoteVault, Vault } from '../api/vaults'
 import { NO_TRANSFER } from '../../testing/vaultFixture'
+import { WORDS as words } from '../../words'
 import { getCloudRow, getVaultRows, type VaultRow } from './vaultRow'
 
 const NOW = new Date('2026-11-23T12:00:00Z')
@@ -31,7 +32,15 @@ describe('the row of a synced vault', () => {
     const row = getRow(createVault(), NOW, [
       { remoteId: 'aa11', name: 'Notes', isConnected: true, sizeBytes: 3_670_016 },
     ])
-    expect(row).toMatchObject({ kind: 'ok', tone: 'ok', status: '', isTransferring: false })
+    expect(row).toMatchObject({
+      kind: 'ok',
+      tone: 'ok',
+      status: '',
+      qualifier: '',
+      canResolve: false,
+      pauseId: '',
+      isTransferring: false,
+    })
     expect(row.facts).toStrictEqual(['3.5 MB in the cloud'])
   })
 
@@ -57,8 +66,44 @@ describe('the row of a synced vault', () => {
     expect(getRow(syncing, NOW, [])).toMatchObject({
       kind: 'syncing',
       status: 'Syncing',
+      facts: [],
       isTransferring: true,
       progress: 0.5,
+    })
+  })
+
+  it('leaves the files on demand out of the progress', () => {
+    const syncing = { phase: 'syncing', totalBytes: 5_000, onDemandBytes: 3_000 } as const
+
+    expect(getRow(createVault({ ...syncing, syncedBytes: 1_000 }), NOW, []).progress).toBe(0.5)
+    expect(getRow(createVault({ ...syncing, syncedBytes: 2_000 }), NOW, []).progress).toBe(1)
+  })
+
+  it.each([
+    [1, '1 file on demand'],
+    [12, '12 files on demand'],
+  ])('says that %i files stay on demand, before the size in the cloud', (onDemandFiles, text) => {
+    const vault = createVault({ onDemandFiles, totalBytes: 525_336_576 })
+
+    expect(getRow(vault, NOW, [])).toMatchObject({
+      status: '',
+      kind: 'ok',
+      isTransferring: false,
+      facts: [text, '501 MB in the cloud'],
+    })
+  })
+
+  it('shows a vault whose state could not be read with the problem, also when it does not sync', () => {
+    const vault = createVault({
+      state: 'notConnected',
+      phase: 'conflict',
+      problem: 'read the link: disk I/O error',
+    })
+
+    expect(getRow(vault, NOW, [])).toMatchObject({
+      tone: 'alarm',
+      qualifier: words.stateUnreadable,
+      facts: ['read the link: disk I/O error'],
     })
   })
 

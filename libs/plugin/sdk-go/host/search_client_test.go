@@ -280,7 +280,7 @@ func TestTheIndexChangedEventNamesTheVaultAndOnlyThatEvent(t *testing.T) {
 		t.Errorf("read %q, %v", id, ok)
 	}
 	for _, event := range []string{"", "onFile:md", "onIndexChanged:", "onIndexChanged", "*"} {
-		if id, ok := host.ReadIndexChangedEvent(event); ok {
+		if id, ok := host.ReadIndexChangedEvent(event); ok || id != "" {
 			t.Errorf("%q was read as the event of the vault %q", event, id)
 		}
 	}

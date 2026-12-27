@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
 	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/hostports"
@@ -20,20 +19,20 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/note"
 )
 
-func getAnimals() map[string]string {
-	return map[string]string{
-		"Animal.md": "---\n" +
-			"type: card-model\n" +
-			"mine: keep me verbatim\n" +
-			"fields:\n" +
-			"  - Name\n" +
-			"  - Height\n" +
-			"  - Life span\n" +
-			"---\n" +
-			"\n## Recognize\n\n### Front\n\n{{Name}}\n\n### Back\n\n{{Height}}\n",
-		"Term.md": "---\ntype: card-model\nfields:\n  - Word\n  - Height\n---\n" +
-			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Height}}\n",
-		"decks/Mammals.md": "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: deck\nmine: keep me verbatim\n---\n" +
+func getAnimals() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Animal.md": vaulttest.NewCardModel("Animal", "---\n"+
+			"type: card-model\n"+
+			"mine: keep me verbatim\n"+
+			"fields:\n"+
+			"  - Name\n"+
+			"  - Height\n"+
+			"  - Life span\n"+
+			"---\n"+
+			"\n## Recognize\n\n### Front\n\n{{Name}}\n\n### Back\n\n{{Height}}\n"),
+		"Term.md": vaulttest.NewCardModel("Term", "---\ntype: card-model\nfields:\n  - Word\n  - Height\n---\n"+
+			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Height}}\n"),
+		"decks/Mammals.md": vaulttest.NewDeck("---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: deck\nmine: keep me verbatim\n---\n" +
 			"\nCards I am learning.\n" +
 			"\n# The ones with fur\n" +
 			"\nThe section says something of its own.\n" +
@@ -41,24 +40,24 @@ func getAnimals() map[string]string {
 			"\n### Height\n\nabout 45\"\n" +
 			"\n### Life span\n\nabout 20 years\n" +
 			"\n## Gloss ^zpqrstvwxy\n\n[[Term]]\n\n### Height\n\nnot a length at all\n" +
-			"\n### Word\n\nGloss\n",
-		"decks/Birds.md": "---\ntype: deck\n---\n" +
-			"\n## Wren ^3f4g5h6j7k\n\n[[Animal]]\n\n### Name\n\nWren\n\n### Height\n\nabout 4\"\n",
-		"Weather.md": "# Weather\n\nNo card in here.\n",
+			"\n### Word\n\nGloss\n"),
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
+			"\n## Wren ^3f4g5h6j7k\n\n[[Animal]]\n\n### Name\n\nWren\n\n### Height\n\nabout 4\"\n"),
+		"Weather.md": vaulttest.NewPage("Weather", "# Weather\n\nNo card in here.\n"),
 	}
 }
 
-func getMinerals() map[string]string {
-	return map[string]string{
-		"Mineral.md": "---\ntype: card-model\nfields:\n  - Sample\n  - Height\n---\n" +
-			"\n## Spot it\n\n### Front\n\n{{Sample}}\n\n### Back\n\n{{Height}}\n",
+func getMinerals() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Mineral.md": vaulttest.NewCardModel("Mineral", "---\ntype: card-model\nfields:\n  - Sample\n  - Height\n---\n"+
+			"\n## Spot it\n\n### Front\n\n{{Sample}}\n\n### Back\n\n{{Height}}\n"),
 		// A card of this vault's own card model, and a card naming the other
 		// vault's by the name it is filed under there.
-		"decks/Quartz.md": "---\ntype: deck\n---\n" +
+		"decks/Quartz.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
 			"\n## Quartz ^m9n8b7v6c5\n\n[[Mineral]]\n\n### Sample\n\nQuartz\n" +
 			"\n### Height\n\na crystal habit\n" +
 			"\n## Llama ^q1w2e3r4t5\n\n[[Animal]]\n\n### Height\n\nabout 45\"\n" +
-			"\n### Name\n\nLlama\n",
+			"\n### Name\n\nLlama\n"),
 	}
 }
 
@@ -66,30 +65,33 @@ func getMinerals() map[string]string {
 type vaulted struct {
 	first   domain.Vault
 	second  domain.Vault
-	hosts   map[domain.VaultID]*hosttest.Vault
+	stubs   vaulttest.Installation
 	ports   hostports.Ports
 	queries vaulttest.Queries
 }
 
 func newVaults(t *testing.T) vaulted {
 	t.Helper()
-	first, second := vaulttest.New(t, getAnimals()), vaulttest.New(t, getMinerals())
-	first.Host.LinkBeside(second.Host)
+	stubs := vaulttest.NewInstallation()
 	return vaulted{
-		first: first.Vault, second: second.Vault, ports: first.Ports, queries: first.Queries,
-		hosts: map[domain.VaultID]*hosttest.Vault{first.Vault.ID: first.Host, second.Vault.ID: second.Host},
+		first: stubs.Add(t, getAnimals()), second: stubs.Add(t, getMinerals()),
+		stubs: stubs, ports: stubs.Ports, queries: stubs.Queries,
 	}
 }
 
-func (vs vaulted) index(t *testing.T) func(context.Context, domain.Vault, []string) error {
+func (vs vaulted) setNote(t *testing.T, path string, one vaulttest.Note) {
 	t.Helper()
-	return func(_ context.Context, v domain.Vault, _ []string) error {
-		vs.hosts[v.ID].Reindex()
-		return nil
-	}
+	vs.stubs.GetVault(vs.first.ID).SetNote(t, path, one)
 }
 
 func indexNothing(context.Context, domain.Vault, []string) error { return nil }
+
+func recordIndexed(on *[]string) note.IndexUpdater {
+	return func(_ context.Context, _ domain.Vault, paths []string) error {
+		*on = append(*on, paths...)
+		return nil
+	}
+}
 
 func read(t *testing.T, v domain.Vault, path string) string {
 	t.Helper()
@@ -190,12 +192,9 @@ func TestACardWritingItsFirstFieldTwiceIsOneFieldSavedTwice(t *testing.T) {
 // reports a problem against that card.
 func TestACardNamingANoteThatIsNotACardModelIsReported(t *testing.T) {
 	vs := newVaults(t)
-	write(t, vs.first, "decks/Loose.md", "---\ntype: deck\n---\n"+
+	vs.setNote(t, "decks/Loose.md", vaulttest.NewDeck("---\ntype: deck\n---\n"+
 		"\n## Llama\n\n[[Animal]]\n\n### Height\n\nabout 45\"\n"+
-		"\n## Rain\n\n[[Weather]]\n\n### Height\n\nno card model says what this is\n")
-	if err := vs.index(t)(t.Context(), vs.first, nil); err != nil {
-		t.Fatal(err)
-	}
+		"\n## Rain\n\n[[Weather]]\n\n### Height\n\nno card model says what this is\n"))
 
 	u := cards.NewRead(vs.ports.Readers, vs.queries)
 	got, err := u.ReadDeck(t.Context(), vs.first, "decks/Loose.md")
@@ -318,7 +317,8 @@ func TestADeckThatChangedSinceItWasReadIsNotSavedOver(t *testing.T) {
 // written into it.
 func TestWhatIsMadeReturnsWhatItIs(t *testing.T) {
 	vs := newVaults(t)
-	u := cards.NewCreate(vs.ports.Writers, vs.index(t), vaulttest.NewClock(), machineclock.Entropy{})
+	var indexed []string
+	u := cards.NewCreate(vs.ports.Writers, recordIndexed(&indexed), vaulttest.NewClock(), machineclock.Entropy{})
 
 	deck, err := u.CreateDeck(t.Context(), vs.first, cards.New{Title: "Birds of prey", Path: "decks"})
 	if err != nil {
@@ -342,12 +342,8 @@ func TestWhatIsMadeReturnsWhatItIs(t *testing.T) {
 		t.Errorf("card model written wrong: %q", got)
 	}
 
-	types, err := vs.queries.GetTypes(t.Context(), vs.first.ID, []string{deck.Path, cardModel.Path})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if types[deck.Path] != format.TypeDeck || types[cardModel.Path] != format.TypeCardModel {
-		t.Errorf("the index does not hold them as what they are: %v", types)
+	if !slices.Equal(indexed, []string{deck.Path, cardModel.Path}) {
+		t.Errorf("the index was updated for %v, want the deck and the card model", indexed)
 	}
 }
 
@@ -355,7 +351,8 @@ func TestWhatIsMadeReturnsWhatItIs(t *testing.T) {
 // settings.
 func TestAPresetIsMadeNamingNoneOfItsSettings(t *testing.T) {
 	vs := newVaults(t)
-	u := cards.NewCreate(vs.ports.Writers, vs.index(t), vaulttest.NewClock(), machineclock.Entropy{})
+	var indexed []string
+	u := cards.NewCreate(vs.ports.Writers, recordIndexed(&indexed), vaulttest.NewClock(), machineclock.Entropy{})
 
 	made, err := u.CreatePreset(t.Context(), vs.first, cards.New{Title: "Prosody", Path: "presets"})
 	if err != nil {
@@ -374,12 +371,8 @@ func TestAPresetIsMadeNamingNoneOfItsSettings(t *testing.T) {
 		}
 	}
 
-	types, err := vs.queries.GetTypes(t.Context(), vs.first.ID, []string{made.Path})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if types[made.Path] != format.TypePreset {
-		t.Errorf("the index does not hold it as what it is: %v", types)
+	if !slices.Equal(indexed, []string{made.Path}) {
+		t.Errorf("the index was updated for %v, want the preset", indexed)
 	}
 }
 
@@ -387,7 +380,7 @@ func TestAPresetIsMadeNamingNoneOfItsSettings(t *testing.T) {
 // with one and nothing is written where there is none.
 func TestACardModelIsMadeWithAFirstField(t *testing.T) {
 	vs := newVaults(t)
-	u := cards.NewCreate(vs.ports.Writers, vs.index(t), vaulttest.NewClock(), machineclock.Entropy{})
+	u := cards.NewCreate(vs.ports.Writers, indexNothing, vaulttest.NewClock(), machineclock.Entropy{})
 
 	if _, err := u.CreateCardModel(t.Context(), vs.first, cards.New{Title: "Bird"}); !errors.Is(
 		err, cards.ErrNoFields,

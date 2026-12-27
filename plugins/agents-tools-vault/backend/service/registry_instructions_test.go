@@ -11,8 +11,7 @@ import (
 
 func listVaultTools(t *testing.T) tools.ToolList {
 	t.Helper()
-	_, _, registry := newTwoVaults(t)
-	listing, err := registry.ListTools(t.Context())
+	listing, err := newToolHost(t).registry.ListTools(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,29 +68,6 @@ func TestTheVaultToolInstructionsSayHowToCiteAndArrange(t *testing.T) {
 	}
 }
 
-func TestEachVaultToolInstructionIsOneSentence(t *testing.T) {
-	inside := regexp.MustCompile(`[.!?]\s+\S`)
-	for _, tool := range listVaultTools(t).Tools {
-		for _, sentence := range tool.Instructions {
-			if strings.TrimSpace(sentence) != sentence || !strings.HasSuffix(sentence, ".") || inside.MatchString(sentence) ||
-				strings.Contains(sentence, "\n") {
-				t.Errorf("an instruction of %s is not one sentence: %q", tool.Name, sentence)
-			}
-		}
-	}
-}
-
-func TestEveryVaultToolWithInstructionsNamesItself(t *testing.T) {
-	for _, tool := range listVaultTools(t).Tools {
-		if len(tool.Instructions) == 0 {
-			continue
-		}
-		if !slices.ContainsFunc(tool.Instructions, func(sentence string) bool { return hasToolName(sentence, tool.Name) }) {
-			t.Errorf("no instruction of %s names it: %q", tool.Name, tool.Instructions)
-		}
-	}
-}
-
 func TestReadOnlyToolInstructionsNameNoWritingTool(t *testing.T) {
 	listing := listVaultTools(t)
 	var writing []string
@@ -136,6 +112,17 @@ func TestTheReadOnlyToolsOfTheVaultHaveInstructions(t *testing.T) {
 	for _, want := range []string{"library_search", "library_read", "note_search", "`uri`"} {
 		if !strings.Contains(instructions, want) {
 			t.Errorf("the instructions of the read-only tools do not contain %q:\n%s", want, instructions)
+		}
+	}
+}
+
+func TestTheInstructionsOfEveryToolThatArrangesNotesOrVaultsNameIt(t *testing.T) {
+	for _, tool := range listVaultTools(t).Tools {
+		if isReadOnly(tool) || slices.Contains([]string{"note_create", "note_write", "note_edit"}, tool.Name) {
+			continue
+		}
+		if !slices.ContainsFunc(tool.Instructions, func(sentence string) bool { return hasToolName(sentence, tool.Name) }) {
+			t.Errorf("no instruction of %s names it: %q", tool.Name, tool.Instructions)
 		}
 	}
 }

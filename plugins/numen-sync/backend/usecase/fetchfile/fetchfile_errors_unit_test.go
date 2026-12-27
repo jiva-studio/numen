@@ -3,14 +3,18 @@ package fetchfile
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
 
 func TestFetchFile_BlobAndPlaceErrorPaths(t *testing.T) {
@@ -82,6 +86,9 @@ func TestFetchFile_BlobAndPlaceErrorPaths(t *testing.T) {
 		}
 		if h.store.has(note.GetFetchPartName(h.blobID)) {
 			t.Fatal("expected part file to be dropped on corrupt blob")
+		}
+		if h.absent.fillCalls != 0 || len(h.absent.listed) != 1 {
+			t.Fatalf("fillCalls=%d listed=%v, want nothing placed and the file still listed", h.absent.fillCalls, h.absent.listed)
 		}
 	})
 
@@ -179,6 +186,7 @@ func TestFetchFile_LargeFileStagerPath(t *testing.T) {
 		h := newFetchHarness(t, "Big.bin", plain)
 		h.revisions.pages[0].Changes[0] = h.makeStoredRevision(t, 1, h.fileID, h.blobID, "Big.bin", plain, bigSize, 0, h.vaultKey)
 		h.absent.fillErr = errFakeFill
+		h.store.files[h.stager.stagedName] = slices.Clone(plain)
 
 		err := h.uc.Execute(t.Context(), testFetchVault, "Big.bin")
 		if !errors.Is(err, errFakeFill) {
@@ -186,6 +194,9 @@ func TestFetchFile_LargeFileStagerPath(t *testing.T) {
 		}
 		if h.stager.forgetCalls != 0 {
 			t.Fatalf("forgetCalls = %d, want 0", h.stager.forgetCalls)
+		}
+		if !h.store.has(h.stager.stagedName) {
+			t.Fatal("expected the staged file to stay for the next try")
 		}
 	})
 }
@@ -366,6 +377,36 @@ func TestFetchFile_ConcurrencyProgressCancellationAndClose(t *testing.T) {
 		}
 	})
 
+	t.Run("Close returns after the running download ended and placed nothing", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			h := newFetchHarness(t, "Slow.pdf", []byte("closing"))
+			if _, isRunning := h.uc.GetProgress(testFetchVault, "Slow.pdf"); isRunning {
+				t.Fatal("a download runs before the first call")
+			}
+			h.blobs.onOpen = func(ctx context.Context, _ int64) error {
+				<-ctx.Done()
+				time.Sleep(time.Second)
+				return ctx.Err()
+			}
+			errCh := make(chan error, 1)
+			go func() { errCh <- h.uc.Execute(t.Context(), testFetchVault, "Slow.pdf") }()
+			synctest.Wait()
+
+			h.uc.Close()
+
+			if _, isRunning := h.uc.GetProgress(testFetchVault, "Slow.pdf"); isRunning {
+				t.Error("a download still runs after Close returned")
+			}
+			if err := <-errCh; !errors.Is(err, context.Canceled) {
+				t.Errorf("in-flight err after Close = %v, want context.Canceled", err)
+			}
+			if h.absent.fillCalls != 0 {
+				t.Errorf("fillCalls = %d, want the stopped download to place nothing", h.absent.fillCalls)
+			}
+		})
+	})
+
 	t.Run("Close cancels running downloads and refuses subsequent calls with ErrClosed", func(t *testing.T) {
 		t.Parallel()
 		plain := []byte("closing")
@@ -388,6 +429,49 @@ func TestFetchFile_ConcurrencyProgressCancellationAndClose(t *testing.T) {
 		}
 		if err := h.uc.Execute(t.Context(), testFetchVault, "Close.pdf"); !errors.Is(err, ErrClosed) {
 			t.Fatalf("post-Close Execute err = %v, want %v", err, ErrClosed)
+		}
+	})
+}
+
+type blockedFills struct {
+	started chan string
+	release chan struct{}
+}
+
+func (f blockedFills) Execute(ctx context.Context, _ ports.FetchCount, _ domain.VaultID, path string) error {
+	f.started <- path
+	select {
+	case <-f.release:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func TestFetchFile_FillsFourFilesAtOnce(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		const calls = 8
+		fills := blockedFills{started: make(chan string, calls), release: make(chan struct{})}
+		use := NewFetchFile(Deps{Fill: fills})
+		finished := make(chan error, calls)
+		for i := range calls {
+			go func() { finished <- use.Execute(t.Context(), testFetchVault, fmt.Sprintf("Books/Volume %d.pdf", i)) }()
+		}
+		synctest.Wait()
+
+		if got := len(fills.started); got != 4 {
+			t.Errorf("fills running at once = %d, want 4", got)
+		}
+
+		close(fills.release)
+		for range calls {
+			if err := <-finished; err != nil {
+				t.Errorf("a download failed: %v", err)
+			}
+		}
+		if got := len(fills.started); got != calls {
+			t.Errorf("fills started = %d, want one for each of the %d files", got, calls)
 		}
 	})
 }

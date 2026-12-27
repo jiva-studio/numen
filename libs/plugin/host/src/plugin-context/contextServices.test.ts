@@ -17,17 +17,6 @@ import { createTestContextHost } from '../testing/contextHost'
 
 const createEmptyHost = (): PluginContextHost => createTestContextHost()
 
-const LISTED_COMMANDS = [
-  'app:note.trash',
-  'app:note.createChild',
-  'app:note.rename',
-  'md.numen.engines.transcription:transcript.create',
-]
-
-const COMMAND_PERMISSIONS: Readonly<Record<string, string>> = {
-  'md.numen.other:vault.archive': 'vault:manage',
-}
-
 const createServices = () => {
   const workspace: any = {
     files: { open: vi.fn() },
@@ -74,12 +63,6 @@ const createServices = () => {
       getFiles: () => files,
     },
     window: { getWorkspace: () => workspace, getCommands: () => commands },
-    ui: {
-      commandAccess: {
-        isListed: (command) => LISTED_COMMANDS.includes(command) || command in COMMAND_PERMISSIONS,
-        getPermission: (command) => COMMAND_PERMISSIONS[command],
-      },
-    },
   })
   return { host, workspace, notes, relations, files, buffers, commands }
 }
@@ -214,14 +197,6 @@ describe('a note a plugin reads and writes', () => {
       `Plugin "md.numen.sample" lacks required permission "vault:read" for notes.${name}`,
     )
     expect(notes[name as keyof VaultNotes]).not.toHaveBeenCalled()
-  })
-
-  it.each(Object.entries(NOTE_READS))('fails through %s with no permission', async (name, call) => {
-    const { context } = createContext([])
-
-    await expect(Promise.resolve().then(() => call(context.host))).rejects.toThrowError(
-      `Plugin "md.numen.sample" lacks required permission "vault:read" for notes.${name}`,
-    )
   })
 
   it.each(Object.entries(NOTE_READS))('is read through %s with vault:read', async (name, call) => {
@@ -439,107 +414,7 @@ describe('a file a plugin lists and writes', () => {
   })
 })
 
-describe('a command a plugin runs over the vault', () => {
-  const target = { path: 'a.md', title: 'A', isFolder: false, others: [], tab: '' }
-  const WRITES = LISTED_COMMANDS
-
-  it.each(WRITES)('runs %s through the commands of the window with vault:write', async (id) => {
-    const { context, commands } = createContext(['vault:write'])
-
-    await context.host.ui.commands!.run(id, target)
-
-    expect(commands.getRuns()).toStrictEqual([{ command: id, target, itemId: undefined }])
-  })
-
-  it('runs a command of its own that no slot lists', async () => {
-    const { context, commands } = createContext(['vault:write'])
-
-    await context.host.ui.commands!.run('md.numen.sample:deck.create', target)
-
-    expect(commands.getRuns()).toHaveLength(1)
-  })
-
-  it.each(['app:vault.create', 'app:settings.open'])(
-    'runs the application command %s that no slot lists',
-    async (id) => {
-      const { context, commands } = createContext(['vault:write'])
-
-      await context.host.ui.commands!.run(id)
-
-      expect(commands.getRuns()).toHaveLength(1)
-    },
-  )
-
-  it('opens the page "Identity and licenses" through app:settings.open with vault:read', async () => {
-    const { context, commands } = createContext(['vault:read'])
-
-    await context.host.ui.commands!.run('app:settings.open', undefined, undefined, {
-      page: 'identity',
-    })
-
-    expect(commands.getRuns()).toStrictEqual([
-      {
-        command: 'app:settings.open',
-        target: undefined,
-        itemId: undefined,
-        values: { page: 'identity' },
-      },
-    ])
-  })
-
-  it.each([
-    ['app:settings.open', { page: 'system' }, 'page'],
-    ['app:settings.open', { plugin: 'md.numen.sample', section: 'identity' }, 'section'],
-  ])(
-    'rejects %s with the values %o, as the command does not take a value of %s',
-    async (id, values, name) => {
-      const { context, commands } = createContext(['vault:write'])
-
-      await expect(
-        context.host.ui.commands!.run(id, undefined, undefined, values),
-      ).rejects.toThrowError(`with a value of "${name}" that the command does not take`)
-      expect(commands.getRuns()).toStrictEqual([])
-    },
-  )
-
-  it.each([
-    'app:vault.delete',
-    'md.numen.other:deck.remove',
-    'md.numen.sample.evil:deck.remove',
-    'x:md.numen.sample:deck.remove',
-    'deck.remove',
-    'md.numen.sample',
-  ])('rejects %s, a command it does not own that no slot lists', async (id) => {
-    const { context, commands } = createContext(['vault:write'])
-
-    await expect(context.host.ui.commands!.run(id, target)).rejects.toThrowError(
-      /does not own and no slot lists/,
-    )
-    expect(commands.getRuns()).toStrictEqual([])
-  })
-
-  it('asks the permission before the command', async () => {
-    const { context } = createContext([])
-
-    await expect(context.host.ui.commands!.run('app:note.trash', target)).rejects.toThrowError(
-      'lacks required permission "vault:write" for commands.run',
-    )
-  })
-
-  it('checks the permission a command declares before running it', async () => {
-    const withoutManage = createContext(['vault:write'])
-    await expect(
-      withoutManage.context.host.ui.commands!.run('md.numen.other:vault.archive', target),
-    ).rejects.toThrowError('lacks required permission "vault:manage" for commands.run')
-    expect(withoutManage.commands.getRuns()).toStrictEqual([])
-
-    const withManage = createContext(['vault:write', 'vault:manage'])
-    await withManage.context.host.ui.commands!.run('md.numen.other:vault.archive', target)
-    expect(withManage.commands.getRuns()).toStrictEqual([
-      { command: 'md.numen.other:vault.archive', target, itemId: undefined },
-    ])
-  })
-
+describe('the commands and the workspace of the window', () => {
   it('reads the commands of the window and their items with no permission', () => {
     const { context, commands } = createContext([])
     const handler = vi.fn()

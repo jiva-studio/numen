@@ -93,6 +93,24 @@ const ALPACA = '3n8vr4tqch'
 const deck = (overrides: Partial<VaultDeck> = {}): BufferDeck =>
   deserializeVaultDeck(readItem(overrides), createIds())
 
+const createThreeHeadingDeck = (): BufferDeck => {
+  const baseCard = readItem().cards[0]!
+  return deck({
+    sections: [
+      { name: 'Roots', preamble: 'about the roots\n' },
+      { name: 'Leaves', preamble: 'about the leaves\n' },
+      { name: 'Shoots', preamble: 'about the shoots\n' },
+    ],
+    cards: [
+      { ...baseCard, cardId: 'ma', sectionIndex: null },
+      { ...baseCard, cardId: 'mb', sectionIndex: 0 },
+      { ...baseCard, cardId: 'mc', sectionIndex: 1 },
+    ],
+  })
+}
+
+const place = (card: BufferDeck) => card.cards.map((card) => [card.id, card.section])
+
 describe('a deck as the window holds it', () => {
   it('knows every card by the card id the file carries for it', () => {
     expect(deck().cards.map((card) => card.id)).toStrictEqual([LLAMA, ALPACA])
@@ -380,6 +398,47 @@ describe('a card added', () => {
     const card = addCard(deck(), 'Animal', '', [], null, () => 'c9')
     expect(card.cards[2]?.cardModelLink).toBe('Animal')
   })
+
+  it('remains after the cards before the first heading and ahead of the headed ones', () => {
+    const card = createThreeHeadingDeck()
+    const added = addCard(card, 'Animal', '', [], null, () => 'new')
+    expect(place(added)).toStrictEqual([
+      ['ma', null],
+      ['new', null],
+      ['mb', card.sections[0]?.id],
+      ['mc', card.sections[1]?.id],
+    ])
+  })
+
+  it('remains after the cards of the section above and ahead of the section below', () => {
+    const card = createThreeHeadingDeck()
+    const roots = card.sections[0]?.id ?? ''
+    const added = addCard(card, 'Animal', '', [], roots, () => 'new')
+    expect(place(added)).toStrictEqual([
+      ['ma', null],
+      ['mb', roots],
+      ['new', roots],
+      ['mc', card.sections[1]?.id],
+    ])
+  })
+
+  it('remains last under the last section that holds cards, when the section is below it', () => {
+    const card = createThreeHeadingDeck()
+    const leaves = card.sections[1]?.id ?? ''
+    const added = addCard(card, 'Animal', '', [], leaves, () => 'new')
+    expect(place(added).at(-1)).toStrictEqual(['new', leaves])
+  })
+
+  it('remains before the first heading where the section it was requested for is not in the deck', () => {
+    const currentDeck = createThreeHeadingDeck()
+    const added = addCard(currentDeck, 'Animal', '', [], 'ghost', () => 'new')
+    expect(place(added)).toStrictEqual([
+      ['ma', null],
+      ['new', null],
+      ['mb', currentDeck.sections[0]?.id],
+      ['mc', currentDeck.sections[1]?.id],
+    ])
+  })
 })
 
 describe('a card taken out and dragged', () => {
@@ -461,14 +520,10 @@ describe('a card dragged among the sections', () => {
     expect(dropCard(card, LLAMA, 'nowhere')).toStrictEqual(card)
   })
 
-  it('remains last under the section it was dropped past the end of', () => {
-    const card = createSectionedDeck()
-    const roots = card.sections[0]?.id ?? ''
-    const moved = dropCard(card, LLAMA, getCardRunEndPoint(roots))
-    expect(moved.cards.map((card) => [card.id, card.section])).toStrictEqual([
-      [ALPACA, roots],
-      [LLAMA, roots],
-    ])
+  it('is placed under the last section of the deck where it was dropped on nothing', () => {
+    const currentDeck = createThreeHeadingDeck()
+    const moved = dropCard(currentDeck, 'ma', null)
+    expect(place(moved).at(-1)).toStrictEqual(['ma', currentDeck.sections[2]?.id])
   })
 
   it('remains last under no section where it was dropped past those before the first', () => {
@@ -512,6 +567,47 @@ describe('a card dragged among the sections', () => {
       [ALPACA, null],
       [LLAMA, null],
     ])
+  })
+
+  it('is nothing for an identity the deck does not hold', () => {
+    const currentDeck = createThreeHeadingDeck()
+    expect(dropCard(currentDeck, 'ghost', null)).toBe(currentDeck)
+  })
+
+  it('lands before a card that is not the first, leaving the cards ahead of it in place', () => {
+    const currentDeck = createThreeHeadingDeck()
+    const moved = dropCard(currentDeck, 'ma', 'mc')
+    expect(place(moved)).toStrictEqual([
+      ['mb', currentDeck.sections[0]?.id],
+      ['ma', currentDeck.sections[1]?.id],
+      ['mc', currentDeck.sections[1]?.id],
+    ])
+  })
+
+  it("stays before later sections' cards when the section it was dropped past has no cards", () => {
+    const currentDeck = createThreeHeadingDeck()
+    const roots = currentDeck.sections[0]?.id ?? ''
+    const moved = dropCard(removeCard(currentDeck, 'mb'), 'ma', getCardRunEndPoint(roots))
+    expect(place(moved)).toStrictEqual([
+      ['ma', roots],
+      ['mc', currentDeck.sections[1]?.id],
+    ])
+  })
+
+  it('remains after the last card of the section it was dropped past, ahead of later sections', () => {
+    const currentDeck = createThreeHeadingDeck()
+    const roots = currentDeck.sections[0]?.id ?? ''
+    const moved = dropCard(currentDeck, 'ma', getCardRunEndPoint(roots))
+    expect(place(moved)).toStrictEqual([
+      ['mb', roots],
+      ['ma', roots],
+      ['mc', currentDeck.sections[1]?.id],
+    ])
+  })
+
+  it('moves nothing where it was dropped past a section the deck does not hold', () => {
+    const currentDeck = createThreeHeadingDeck()
+    expect(dropCard(currentDeck, 'ma', getCardRunEndPoint('ghost'))).toStrictEqual(currentDeck)
   })
 })
 
@@ -608,6 +704,36 @@ describe('a section of a deck', () => {
     const removed = removeSection(card, card.sections[0]?.id ?? '')
     expect(removed.sections).toStrictEqual([])
     expect(removed.cards.map((card) => card.section)).toStrictEqual([null, null])
+  })
+
+  it('is nothing for an identity the deck does not hold', () => {
+    const currentDeck = createThreeHeadingDeck()
+    expect(removeSection(currentDeck, 'ghost')).toBe(currentDeck)
+  })
+
+  it('leaves the text of the sections other than the one above it as it was', () => {
+    const currentDeck = createThreeHeadingDeck()
+    const remainingDeck = removeSection(currentDeck, currentDeck.sections[2]?.id ?? '')
+    expect(remainingDeck.sections.map((section) => section.preamble)).toStrictEqual([
+      'about the roots\n',
+      'about the leaves\n\nabout the shoots\n',
+    ])
+  })
+
+  it('leaves the text of the sections below it as it was where it is the first', () => {
+    const currentDeck = createThreeHeadingDeck()
+    const remainingDeck = removeSection(currentDeck, currentDeck.sections[0]?.id ?? '')
+    expect(remainingDeck.preamble).toBe('about the animals\n\nabout the roots\n')
+    expect(remainingDeck.sections.map((section) => section.preamble)).toStrictEqual([
+      'about the leaves\n',
+      'about the shoots\n',
+    ])
+  })
+
+  it('leaves the cards of other sections under the sections they stood under', () => {
+    const currentDeck = createThreeHeadingDeck()
+    const remainingDeck = removeSection(currentDeck, currentDeck.sections[2]?.id ?? '')
+    expect(place(remainingDeck)).toStrictEqual(place(currentDeck))
   })
 })
 
@@ -707,150 +833,5 @@ describe('whether two evaluations of a file read the same', () => {
 
   it('is not so for a card taken out, the ones left over reading the same', () => {
     expect(areDecksEqual(deck(), deck({ cards: readItem().cards.slice(0, 1) }))).toBe(false)
-  })
-})
-
-describe('cards and sections standing among three headings', () => {
-  /** Cards a (before the first heading), b (Roots) and c (Leaves), then Shoots holding none. */
-  const createThreeHeadingDeck = (): BufferDeck => {
-    const baseCard = readItem().cards[0]!
-    return deck({
-      sections: [
-        { name: 'Roots', preamble: 'about the roots\n' },
-        { name: 'Leaves', preamble: 'about the leaves\n' },
-        { name: 'Shoots', preamble: 'about the shoots\n' },
-      ],
-      cards: [
-        { ...baseCard, cardId: 'ma', sectionIndex: null },
-        { ...baseCard, cardId: 'mb', sectionIndex: 0 },
-        { ...baseCard, cardId: 'mc', sectionIndex: 1 },
-      ],
-    })
-  }
-
-  const place = (card: BufferDeck) => card.cards.map((card) => [card.id, card.section])
-
-  describe('a card added', () => {
-    it('remains after the cards before the first heading and ahead of the headed ones', () => {
-      const card = createThreeHeadingDeck()
-      const added = addCard(card, 'Animal', '', [], null, () => 'new')
-      expect(place(added)).toStrictEqual([
-        ['ma', null],
-        ['new', null],
-        ['mb', card.sections[0]?.id],
-        ['mc', card.sections[1]?.id],
-      ])
-    })
-
-    it('remains after the cards of the section above and ahead of the section below', () => {
-      const card = createThreeHeadingDeck()
-      const roots = card.sections[0]?.id ?? ''
-      const added = addCard(card, 'Animal', '', [], roots, () => 'new')
-      expect(place(added)).toStrictEqual([
-        ['ma', null],
-        ['mb', roots],
-        ['new', roots],
-        ['mc', card.sections[1]?.id],
-      ])
-    })
-
-    it('remains last under the last section that holds cards, when the section is below it', () => {
-      const card = createThreeHeadingDeck()
-      const leaves = card.sections[1]?.id ?? ''
-      const added = addCard(card, 'Animal', '', [], leaves, () => 'new')
-      expect(place(added).at(-1)).toStrictEqual(['new', leaves])
-    })
-
-    it('remains before the first heading where the section it was requested for is not in the deck', () => {
-      const currentDeck = createThreeHeadingDeck()
-      const added = addCard(currentDeck, 'Animal', '', [], 'ghost', () => 'new')
-      expect(place(added)).toStrictEqual([
-        ['ma', null],
-        ['new', null],
-        ['mb', currentDeck.sections[0]?.id],
-        ['mc', currentDeck.sections[1]?.id],
-      ])
-    })
-  })
-
-  describe('a card dragged', () => {
-    it('is nothing for an identity the deck does not hold', () => {
-      const currentDeck = createThreeHeadingDeck()
-      expect(dropCard(currentDeck, 'ghost', null)).toBe(currentDeck)
-    })
-
-    it('lands before a card that is not the first, leaving the cards ahead of it in place', () => {
-      const currentDeck = createThreeHeadingDeck()
-      const moved = dropCard(currentDeck, 'ma', 'mc')
-      expect(place(moved)).toStrictEqual([
-        ['mb', currentDeck.sections[0]?.id],
-        ['ma', currentDeck.sections[1]?.id],
-        ['mc', currentDeck.sections[1]?.id],
-      ])
-    })
-
-    it('is placed under the last section of the deck where it was dropped on nothing', () => {
-      const currentDeck = createThreeHeadingDeck()
-      const moved = dropCard(currentDeck, 'ma', null)
-      expect(place(moved).at(-1)).toStrictEqual(['ma', currentDeck.sections[2]?.id])
-    })
-
-    it("stays before later sections' cards when the section it was dropped past has no cards", () => {
-      const currentDeck = createThreeHeadingDeck()
-      const roots = currentDeck.sections[0]?.id ?? ''
-      const moved = dropCard(removeCard(currentDeck, 'mb'), 'ma', getCardRunEndPoint(roots))
-      expect(place(moved)).toStrictEqual([
-        ['ma', roots],
-        ['mc', currentDeck.sections[1]?.id],
-      ])
-    })
-
-    it('remains after the last card of the section it was dropped past, ahead of later sections', () => {
-      const currentDeck = createThreeHeadingDeck()
-      const roots = currentDeck.sections[0]?.id ?? ''
-      const moved = dropCard(currentDeck, 'ma', getCardRunEndPoint(roots))
-      expect(place(moved)).toStrictEqual([
-        ['mb', roots],
-        ['ma', roots],
-        ['mc', currentDeck.sections[1]?.id],
-      ])
-    })
-
-    it('moves nothing where it was dropped past a section the deck does not hold', () => {
-      const currentDeck = createThreeHeadingDeck()
-      expect(dropCard(currentDeck, 'ma', getCardRunEndPoint('ghost'))).toStrictEqual(currentDeck)
-    })
-  })
-
-  describe('a section removed', () => {
-    it('is nothing for an identity the deck does not hold', () => {
-      const currentDeck = createThreeHeadingDeck()
-      expect(removeSection(currentDeck, 'ghost')).toBe(currentDeck)
-    })
-
-    it('leaves the text of the sections other than the one above it as it was', () => {
-      const currentDeck = createThreeHeadingDeck()
-      const remainingDeck = removeSection(currentDeck, currentDeck.sections[2]?.id ?? '')
-      expect(remainingDeck.sections.map((section) => section.preamble)).toStrictEqual([
-        'about the roots\n',
-        'about the leaves\n\nabout the shoots\n',
-      ])
-    })
-
-    it('leaves the text of the sections below it as it was where it is the first', () => {
-      const currentDeck = createThreeHeadingDeck()
-      const remainingDeck = removeSection(currentDeck, currentDeck.sections[0]?.id ?? '')
-      expect(remainingDeck.preamble).toBe('about the animals\n\nabout the roots\n')
-      expect(remainingDeck.sections.map((section) => section.preamble)).toStrictEqual([
-        'about the leaves\n',
-        'about the shoots\n',
-      ])
-    })
-
-    it('leaves the cards of other sections under the sections they stood under', () => {
-      const currentDeck = createThreeHeadingDeck()
-      const remainingDeck = removeSection(currentDeck, currentDeck.sections[2]?.id ?? '')
-      expect(place(remainingDeck)).toStrictEqual(place(currentDeck))
-    })
   })
 })

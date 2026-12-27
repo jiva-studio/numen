@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
@@ -154,7 +155,7 @@ func (w *Writer) settleFailure(ctx context.Context, stored *note.StoredRevision,
 	case errors.Is(err, host.ErrHashMismatch), errors.Is(err, transfer.ErrIntegrity):
 		w.parts.Progress.Hold(stored.Seq)
 		return errors.Join(w.deps.Downloads.Discard(ctx, w.parts.Vault, rev.FileID), w.deps.Health.Report(ctx, health.Item{
-			Key: KeyIntegrity, Severity: health.Error, Text: "A file from the sync server is damaged", Detail: filePath, Action: nil,
+			Key: KeyIntegrity, Severity: health.Error, Text: "A file from the sync server is damaged", Detail: healthkey.TruncateText(filePath, health.MaxDetailLength), Action: nil,
 		}))
 	}
 	return err

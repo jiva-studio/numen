@@ -101,8 +101,22 @@ func TestANoteWithAnUnclosedBlockRejectsAFrontmatterWrite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading it is still fine: %v", err)
 	}
-	if err := d.Frontmatter().SetIdentifier("01J8"); !errors.Is(err, ErrUnterminated) {
-		t.Fatalf("want ErrUnterminated, got %v", err)
+	target := domain.ParseAddress("A")
+	for name, write := range map[string]func() (int, error){
+		"the identifier": func() (int, error) { return 0, d.Frontmatter().SetIdentifier("01J8") },
+		"a link": func() (int, error) {
+			return 0, d.Links().Set(domain.Link{Target: target, Role: domain.RoleRef})
+		},
+		"a link of a type":  func() (int, error) { return 0, d.Links().SetOfType("preset", target, domain.RoleRef) },
+		"a removed link":    func() (int, error) { return d.Links().Remove(domain.LinkKey{Target: target}) },
+		"a changed link":    func() (int, error) { return d.Links().Update(target, domain.Link{Role: domain.RoleJump}) },
+		"a redirected link": func() (int, error) { return d.Links().Redirect(target, "B") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			if n, err := write(); !errors.Is(err, ErrUnterminated) || n != 0 {
+				t.Errorf("the write = (%d, %v), want (0, ErrUnterminated)", n, err)
+			}
+		})
 	}
 	if got := string(d.Bytes()); got != raw {
 		t.Errorf("the note changed\n want %q\n  got %q", raw, got)
@@ -119,6 +133,9 @@ func TestANoteWithAnUnclosedBlockRejectsABodyWrite(t *testing.T) {
 	}
 	if err := d.SetBody("mine\n"); !errors.Is(err, ErrUnterminated) {
 		t.Fatalf("SetBody: want ErrUnterminated, got %v", err)
+	}
+	if err := d.ReplaceBody(0, 0, "mine\n"); !errors.Is(err, ErrUnterminated) {
+		t.Fatalf("ReplaceBody: want ErrUnterminated, got %v", err)
 	}
 	moved, err := d.RedirectProse(domain.ParseAddress("notes/Old"), "New")
 	if !errors.Is(err, ErrUnterminated) {
@@ -376,6 +393,25 @@ func TestAnAnchoredFrontmatterIsRefused(t *testing.T) {
 		"a list":          func() error { return d.Frontmatter().SetList("tags", []string{"study"}) },
 		"a link":          func() error { return d.Links().Add(added) },
 		"a key not there": func() error { return d.Frontmatter().SetValue("new_a_day", 8) },
+		"an empty value":  func() error { return d.Frontmatter().SetScalar("id", "") },
+		"the link block": func() error {
+			_, err := d.Links().block()
+			return err
+		},
+		"a whole link": func() error { return d.Links().Set(added) },
+		"a removed link": func() error {
+			_, err := d.Links().Remove(domain.LinkKey{Target: added.Target})
+			return err
+		},
+		"a link of a type": func() error { return d.Links().SetOfType("preset", added.Target, domain.RoleRef) },
+		"a changed link": func() error {
+			_, err := d.Links().Update(added.Target, domain.Link{Role: domain.RoleJump})
+			return err
+		},
+		"a redirected link": func() error {
+			_, err := d.Links().Redirect(added.Target, "B")
+			return err
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := write(); !errors.Is(err, ErrAnchored) {

@@ -9,7 +9,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/apps/desktop/shell/desktophost"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/platform"
 )
 
 // The notes window and the cards window read one settings file, so the file holds settings of plugins that run only in
@@ -44,7 +46,7 @@ func TestTheCardsWindowReportsASettingItIgnores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	services := makeServices(cfg.IndexPath, io.Discard)
+	services := desktophost.NewServices(platform.TargetCards, appName, cfg.IndexPath, io.Discard)
 	origStderr := os.Stderr
 	os.Stderr = stderr
 	t.Cleanup(func() { os.Stderr = origStderr })

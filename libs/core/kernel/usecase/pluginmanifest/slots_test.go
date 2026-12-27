@@ -47,8 +47,8 @@ func TestListSlotPoints_ReadsEnabledPluginsOnly(t *testing.T) {
 	}
 	host := &manifestHost{
 		plugins: []manifest.DiscoveredPlugin{
-			{Manifest: manifest.Manifest{ID: "org.example.atlas", Frontend: &manifest.Frontend{}, Contributes: points("atlas.row")}},
 			{Manifest: manifest.Manifest{ID: "org.example.off", Frontend: &manifest.Frontend{}, Contributes: points("off.row")}},
+			{Manifest: manifest.Manifest{ID: "org.example.atlas", Frontend: &manifest.Frontend{}, Contributes: points("atlas.row")}},
 		},
 		disabled: map[string]bool{"org.example.off": true},
 	}

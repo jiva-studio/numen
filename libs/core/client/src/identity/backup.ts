@@ -2,7 +2,7 @@
 import type { Client } from '@connectrpc/connect'
 import { ErrorCode as ProtoErrorCode, type IdentityService } from '@numen/protocol'
 import { asFailure, asValue, formatErrorCodeMessage, type Result } from '@numen/result'
-import { type IdentityFailure, type Refusal, readFailure, readStartAnswer } from './answers'
+import { type IdentityFailure, type Refusal, readFailure } from './answers'
 
 /** The calls of IdentityService that make the backup of the kept recovery words. */
 export type BackupRpc = Pick<Client<typeof IdentityService>, 'getRecoveryWords' | 'confirmRecoveryWords'>
@@ -32,10 +32,12 @@ export const createBackupClient = (rpc: BackupRpc): BackupClient => ({
     const failure = readWordsFailure(answer)
     return failure === undefined ? asValue([...answer.words]) : asFailure(failure)
   },
-  confirmWords: async (answers) =>
-    readStartAnswer(
+  confirmWords: async (answers) => {
+    const failure = readWordsFailure(
       await rpc.confirmRecoveryWords({
         answers: answers.map(({ position, word }) => ({ position, word })),
       }),
-    ),
+    )
+    return failure === undefined ? asValue(undefined) : asFailure(failure)
+  },
 })

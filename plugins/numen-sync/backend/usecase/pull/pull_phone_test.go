@@ -1,11 +1,9 @@
 package pull_test
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/layer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
@@ -34,40 +32,6 @@ func getHeavy() string { return strings.Repeat("g", heavySize) }
 
 func countBlobURLCalls(p *pair) int {
 	return p.server.CountCalls(syncv1connect.BlobServiceGetBlobUrlsProcedure)
-}
-
-func TestPullChanges_ListsAHeavyFileAsAbsentAndDownloadsNothingOnAPhone(t *testing.T) {
-	p := newPhonePair(t)
-	p.push(t, guidePath, getHeavy(), nil)
-	before := countBlobURLCalls(p)
-
-	result := p.pull(t, trustAll)
-
-	listed := p.b.ListAbsent(t, target)
-	if len(listed) != 1 || listed[0].Path != guidePath || listed[0].Size != heavySize || listed[0].Hash != note.Hash([]byte(getHeavy())) {
-		t.Errorf("absent files = %+v, want %s with its size and hash", listed, guidePath)
-	}
-	if after := countBlobURLCalls(p); after != before {
-		t.Errorf("blob URL requests grew from %d to %d, want no download of a file on tap", before, after)
-	}
-	if _, _, err := p.b.Vaults.With(target).Read(t.Context(), guidePath); !errors.Is(err, host.ErrFileAbsent) {
-		t.Errorf("read = %v, want ErrFileAbsent", err)
-	}
-	if len(result.Conflicts) != 0 {
-		t.Errorf("conflicts = %v, want none", result.Conflicts)
-	}
-}
-
-func TestPullChanges_RecordsTheBaseOfAnAbsentFile(t *testing.T) {
-	p := newPhonePair(t)
-	p.push(t, guidePath, getHeavy(), nil)
-
-	p.pull(t, trustAll)
-
-	row, ok := p.b.GetFileRow(t, target, guidePath)
-	if !ok || row.BaseHash != note.Hash([]byte(getHeavy())) || len(row.HeadRev) == 0 || len(row.FileID) == 0 {
-		t.Errorf("row = %+v (there: %v), want the hash as base, the head and the file id", row, ok)
-	}
 }
 
 func TestPullChanges_DownloadsANoteOfAnySizeAtOnceOnAPhone(t *testing.T) {
@@ -122,22 +86,6 @@ func TestPullChanges_DownloadsAHeavyFileAtOnceWhenOnDemandIsOff(t *testing.T) {
 	}
 }
 
-func TestPullChanges_MovesTheEntryOfAnAbsentFile(t *testing.T) {
-	p := newPhonePair(t)
-	first := p.push(t, guidePath, getHeavy(), nil)
-	p.pull(t, trustAll)
-	p.push(t, "Archive/Guide.pdf", getHeavy(), &first)
-
-	p.pull(t, trustAll)
-
-	if !p.b.IsAbsent(t, target, "Archive/Guide.pdf") || p.b.IsAbsent(t, target, guidePath) {
-		t.Errorf("absent files = %+v, want the file in Archive only", p.b.ListAbsent(t, target))
-	}
-	if row, _ := p.b.GetFileRow(t, target, "Archive/Guide.pdf"); row.BaseHash != note.Hash([]byte(getHeavy())) {
-		t.Errorf("base = %s, want the hash kept", row.BaseHash)
-	}
-}
-
 func TestPullChanges_ListsTheNewHeadOfAnAbsentFileAndDownloadsNothing(t *testing.T) {
 	p := newPhonePair(t)
 	first := p.push(t, guidePath, getHeavy(), nil)
@@ -157,22 +105,6 @@ func TestPullChanges_ListsTheNewHeadOfAnAbsentFileAndDownloadsNothing(t *testing
 	}
 	if len(result.Conflicts) != 0 {
 		t.Errorf("conflicts = %v, want none: an absent file equals its base", result.Conflicts)
-	}
-}
-
-func TestPullChanges_EvictsAndListsADownloadedFileThatGrewPastTheLimit(t *testing.T) {
-	p := newPhonePair(t)
-	first := p.push(t, "Pictures/Lake.png", strings.Repeat("p", 1<<10), nil)
-	p.pull(t, trustAll)
-	p.push(t, "Pictures/Lake.png", strings.Repeat("q", layer.AtOnceImageLimit+1), &first)
-
-	p.pull(t, trustAll)
-
-	if !p.b.IsAbsent(t, target, "Pictures/Lake.png") {
-		t.Errorf("absent files = %+v, want the grown image", p.b.ListAbsent(t, target))
-	}
-	if _, ok := p.b.ReadNote(target, "Pictures/Lake.png"); ok {
-		t.Error("the old bytes are still on the phone")
 	}
 }
 

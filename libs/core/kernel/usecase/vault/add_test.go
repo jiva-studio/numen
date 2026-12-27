@@ -511,3 +511,14 @@ func TestAddStopsWhenHomeFolderCannotBeRead(t *testing.T) {
 		t.Errorf("the list holds %v, want empty", recognized)
 	}
 }
+
+func TestANewFolderIsAddedWithoutAskingAnOldLocation(t *testing.T) {
+	t.Parallel()
+	registry := registryAt(t)
+	identity := failingIdentity{vaultID: func(string) (domain.VaultID, bool, error) { return "", false, errFailed }}
+	add := vaults.NewAdd(identity, registry, registry, registry, testsupport.NewClock(), fixedHome(filepath.Join(t.TempDir(), "home")))
+
+	if _, err := add.Execute(folder(t, "notes"), ""); err != nil {
+		t.Errorf("adding a new folder failed: %v", err)
+	}
+}

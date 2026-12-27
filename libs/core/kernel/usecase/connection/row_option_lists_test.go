@@ -313,3 +313,8 @@ func TestTheNextCallerGetsTheListingAnEarlierCallerStoppedWaitingFor(t *testing.
 		}
 	})
 }
+
+func TestRefreshRunningOfNoOptionsDoesNothing(_ *testing.T) {
+	var options *connection.Options
+	options.RefreshRunning("c1")
+}

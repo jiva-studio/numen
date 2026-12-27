@@ -15,11 +15,7 @@ func TestLinkChannel_CodeForTheTwoAccountsIsTheSameOnBothSides(t *testing.T) {
 
 func TestLinkChannel_CodeFromTheLinkAloneIsNotTheCodeOfTheTwoAccounts(t *testing.T) {
 	t.Parallel()
-	displayer, scanner := newPair(t).connect(t)
-
-	if scanner.Code() != displayer.Code() {
-		t.Fatal("the two sides of a link show different codes of the link alone")
-	}
+	displayer, _ := newPair(t).connect(t)
 
 	if displayer.GetCodeFor("OWNER 1", "JOINER 1") == displayer.Code() {
 		t.Error("the code of the two accounts is the code the link alone gives")

@@ -154,8 +154,17 @@ jobs:
           eval "$settings"
           tests/e2e/cli/sync.sh
 
-      - name: Print RPC logs for the command line run
-        if: ${{ !cancelled() && steps.cli-sync.outcome == 'failure' }}
+      # Each test makes an identity of its own, so these tests share the stack of the command line run.
+      - id: serve-sync
+        name: Sync two computers that run numen serve
+        if: ${{ !cancelled() }}
+        run: |
+          settings=$(bash tests/server/stack.sh env "$NUMEN_SYNC_OWN_STACK")
+          eval "$settings"
+          make tests_plugins_sync
+
+      - name: Print RPC logs for the runs of two computers
+        if: ${{ !cancelled() && (steps.cli-sync.outcome == 'failure' || steps.serve-sync.outcome == 'failure') }}
         run: bash .github/scripts/print-sync-rpc-log.sh "$NUMEN_SYNC_OWN_STACK"
 
       - name: Stop the server

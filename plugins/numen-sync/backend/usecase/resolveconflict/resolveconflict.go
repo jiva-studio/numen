@@ -13,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"golang.org/x/text/unicode/norm"
 )
 
 // errFileChanged means the local file changed while it was copied; the conflict is settled on a later pass.
@@ -112,7 +111,7 @@ func findCopy(ctx context.Context, files ports.Files, filePath string, day time.
 		if !ok {
 			return "", false, errNoRoom
 		}
-		if name == norm.NFC.String(filePath) || !note.IsSyncable(name) {
+		if !note.IsSyncable(name) {
 			continue
 		}
 		stat, err := files.StatFile(ctx, name)

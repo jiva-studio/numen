@@ -2,7 +2,7 @@
  * The window changing vault: the writes of the open tabs are held while the other vault opens, so
  * a write cannot reach the vault the window is going to, and go on where the switch is refused.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { COMMAND } from '@/shared/model/command'
 import { createInvocation } from '@/features/command-palette'
 import {
@@ -17,14 +17,6 @@ import {
 } from '@/testing/window'
 
 type Window = Awaited<ReturnType<typeof mountWindow>>
-
-beforeEach(() => {
-  vi.stubGlobal('location', { ...globalThis.location, reload: vi.fn() })
-})
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 const closeFrontTab = (): void => {
   globalThis.dispatchEvent(

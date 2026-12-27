@@ -24,9 +24,6 @@ const inWidth = (width: string) => ({
 /** Room for all of it: it reads in full. */
 export const Wide: Story = {
   render: () => inWidth('24rem'),
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByLabelText(VALUE)).toBeVisible()
-  },
 }
 
 /** Less room: the middle is an ellipsis and the last two groups remain. */

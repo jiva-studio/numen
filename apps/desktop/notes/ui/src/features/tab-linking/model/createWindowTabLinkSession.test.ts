@@ -147,45 +147,16 @@ describe('the tab link session of a window', () => {
     expect(watched).not.toHaveBeenCalled()
   })
 
-  it('writes link changes after reports and reports errors from linking, reports and cancelling', async () => {
+  it('reports that its watch could not be cancelled in the core', async () => {
     const windowTabs = createTestTabs()
-    windowTabs.kinds.registerKinds([linkable])
     const writeMessage = vi.fn()
-    const writeTabLinks = vi
-      .fn<Parameters<typeof createTabLinking>[0]['writeTabLinks']>()
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(new ReportedError('link failed'))
-      .mockRejectedValueOnce(new ReportedError('report failed'))
-
     const { tabLinks, reports } = createTabLinking({
-      writeTabLinks,
+      writeTabLinks: vi.fn(async () => undefined),
       windowId: 'window-a',
       windowTabs,
       isMain: true,
       writeMessage,
     })
-
-    tabLinks.linkTabs('a', 'b')
-    await vi.waitFor(() =>
-      expect(writeTabLinks).toHaveBeenCalledWith('window-a', {
-        link: { source: 'a', target: 'b' },
-      }),
-    )
-
-    tabLinks.linkTabs('a', 'c')
-    await vi.waitFor(() =>
-      expect(writeMessage).toHaveBeenCalledWith('The tabs were not linked: link failed', 'error'),
-    )
-
-    reports.reportTabs()
-    await vi.waitFor(() =>
-      expect(writeMessage).toHaveBeenCalledWith(
-        'The tab links were not written: report failed',
-        'error',
-      ),
-    )
-    reports.stop()
-
     const session = createWindowTabLinkSession({
       api: {
         watchTabLinks: () => {
@@ -204,11 +175,65 @@ describe('the tab link session of a window', () => {
     })
 
     session.close()
+
     await vi.waitFor(() =>
       expect(writeMessage).toHaveBeenCalledWith(
         'The tab links were not written: cancel failed',
         'error',
       ),
     )
+  })
+})
+
+describe('the links a window writes', () => {
+  const link = (writeTabLinks: Parameters<typeof createTabLinking>[0]['writeTabLinks']) => {
+    const windowTabs = createTestTabs()
+    windowTabs.kinds.registerKinds([linkable])
+    const writeMessage = vi.fn()
+    const linking = createTabLinking({
+      writeTabLinks,
+      windowId: 'window-a',
+      windowTabs,
+      isMain: true,
+      writeMessage,
+    })
+    return { ...linking, writeMessage }
+  }
+
+  it('name the two tabs that are linked', async () => {
+    const writeTabLinks = vi.fn(async () => undefined)
+    const { tabLinks } = link(writeTabLinks)
+
+    tabLinks.linkTabs('a', 'b')
+
+    await vi.waitFor(() =>
+      expect(writeTabLinks).toHaveBeenCalledWith('window-a', {
+        link: { source: 'a', target: 'b' },
+      }),
+    )
+  })
+
+  it('report the tabs that could not be linked', async () => {
+    const { tabLinks, writeMessage } = link(() => Promise.reject(new ReportedError('link failed')))
+
+    tabLinks.linkTabs('a', 'c')
+
+    await vi.waitFor(() =>
+      expect(writeMessage).toHaveBeenCalledWith('The tabs were not linked: link failed', 'error'),
+    )
+  })
+
+  it('report the list of tabs that could not be written', async () => {
+    const { reports, writeMessage } = link(() => Promise.reject(new ReportedError('report failed')))
+
+    reports.reportTabs()
+
+    await vi.waitFor(() =>
+      expect(writeMessage).toHaveBeenCalledWith(
+        'The tab links were not written: report failed',
+        'error',
+      ),
+    )
+    reports.stop()
   })
 })

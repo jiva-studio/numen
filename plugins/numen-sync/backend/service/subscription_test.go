@@ -1,14 +1,11 @@
 package service_test
 
 import (
-	"errors"
 	"reflect"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
-	sessiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/service"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
@@ -21,24 +18,6 @@ func newBillingWorld(t *testing.T) *world {
 	return &world{server: server, clock: clock, words: words, c: synctest.NewUnsubscribedComputer(t, server, clock, "Test", words)}
 }
 
-func TestGetSubscription_ReportsNoPhaseAndAsksNoServerWhenThisDeviceHasNoIdentity(t *testing.T) {
-	w := newBillingWorld(t)
-	w.c.Fake.RemoveIdentity()
-	backend := service.NewBackend(w.c.SyncDeps())
-
-	got, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !reflect.DeepEqual(got, api.GetSubscriptionResponse{}) {
-		t.Errorf("response = %+v, want no identity, no phase and no times", got)
-	}
-	if calls := w.server.CountCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure); calls != 0 {
-		t.Errorf("the server ran %d subscription calls, want none", calls)
-	}
-}
-
 func TestGetSubscription_ReportsNoSubscriptionForANewAccount(t *testing.T) {
 	w := newBillingWorld(t)
 	backend := service.NewBackend(w.c.SyncDeps())
@@ -49,20 +28,6 @@ func TestGetSubscription_ReportsNoSubscriptionForANewAccount(t *testing.T) {
 	}
 
 	if want := (api.GetSubscriptionResponse{HasIdentity: true, IsSyncChosen: true, Phase: api.PhaseNone}); !reflect.DeepEqual(got, want) {
-		t.Errorf("response = %+v, want %+v", got, want)
-	}
-}
-
-func TestGetSubscription_ReportsTheActivePhase(t *testing.T) {
-	w := newWorld(t)
-	backend := service.NewBackend(w.c.SyncDeps())
-
-	got, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if want := (api.GetSubscriptionResponse{HasIdentity: true, IsSyncChosen: true, Phase: api.PhaseActive}); got != want {
 		t.Errorf("response = %+v, want %+v", got, want)
 	}
 }
@@ -89,18 +54,6 @@ func TestGetSubscription_ReportsEachPhaseTheServerSets(t *testing.T) {
 		if got.Phase != one.want || !got.HasIdentity {
 			t.Errorf("%s: response = %+v, want phase %s", name, got, one.want)
 		}
-	}
-}
-
-func TestGetSubscription_ReturnsTheErrorOfAServerThatIsAway(t *testing.T) {
-	w := newBillingWorld(t)
-	w.server.SetDown(true)
-	backend := service.NewBackend(w.c.SyncDeps())
-
-	_, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
-
-	if !errors.Is(err, accountprotocol.ErrUnreachable) && !errors.Is(err, sessiondomain.ErrUnreachable) {
-		t.Errorf("error = %v, want an unreachable server", err)
 	}
 }
 

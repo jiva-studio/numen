@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var (
@@ -88,6 +89,9 @@ var (
 	ErrReceivedStop = errors.New("this folder is shared with you; leave it instead")
 	// ErrNotReceived means the vault is not a folder another person shares with this account.
 	ErrNotReceived = errors.New("this folder is not shared with you")
+	// ErrNotLeft means a shared folder is still shared with this account on this device, because a change of the list of
+	// the vaults or of the files of the sync failed.
+	ErrNotLeft = errors.New("the folder was not left: the change could not be saved on this device")
 )
 
 // EndedError names the log entry at which a share ended.
@@ -135,14 +139,32 @@ func (e RotationPendingError) Unwrap() error { return ErrRotationPending }
 // RotationPendingKey is the prefix of the key of the warning of the shared folders of a vault that wait for a new key.
 const RotationPendingKey = "share-rotation-pending"
 
-// GetRotationPendingText is what the warning of shared folders that wait for a new key says.
-func GetRotationPendingText(folders []string) string {
+// GetRotationPendingText is what the warning of shared folders that wait for a new key says, in at most limit characters. Where
+// the names of all folders do not fit, it names the first, shortened, and the count of the others.
+func GetRotationPendingText(folders []string, limit int) string {
 	quoted := make([]string, len(folders))
 	for i, folder := range folders {
 		quoted[i] = strconv.Quote(folder)
 	}
-	if len(folders) == 1 {
-		return fmt.Sprintf("The shared folder %s needs a new key before notes are sent; the next sync tries again", quoted[0])
+	if len(folders) > 1 {
+		text := fmt.Sprintf("The shared folders %s need a new key before notes are sent; the next sync tries again", strings.Join(quoted, ", "))
+		if utf8.RuneCountInString(text) <= limit {
+			return text
+		}
 	}
-	return fmt.Sprintf("The shared folders %s need a new key before notes are sent; the next sync tries again", strings.Join(quoted, ", "))
+	first := folders[0]
+	text := formatFirstPending(first, len(folders)-1)
+	if over := utf8.RuneCountInString(text) - limit; over > 0 {
+		runes := []rune(first)
+		return formatFirstPending(string(runes[:max(len(runes)-over-1, 0)])+"…", len(folders)-1)
+	}
+	return text
+}
+
+func formatFirstPending(first string, others int) string {
+	subject := fmt.Sprintf("The shared folder %q needs", first)
+	if others > 0 {
+		subject = fmt.Sprintf("The shared folder %q and %d more need", first, others)
+	}
+	return subject + " a new key before notes are sent; the next sync tries again"
 }

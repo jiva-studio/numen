@@ -1,118 +1,95 @@
 package service
 
 import (
-	"slices"
+	"context"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/pendingjson"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/testsupport"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/engines"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
 
-func (s *toolFixture) newAutomatic(t *testing.T) *feed.Automatic {
-	t.Helper()
-	follower := newFollower(s.launcher, func(id domain.VaultID) feed.Vault {
-		return feed.Vault{Feed: s.vault.With(id), Store: s.vault.Store().With(id), Pending: pendingjson.Codec{}, Records: progressjson.Codec{}}
-	}, nil)
-	s.auto = feed.NewAutomatic(follower, s.launcher.GetShownVaultID, func(what string, err error) { t.Errorf("%s: %v", what, err) })
-	t.Cleanup(s.auto.Close)
-	return s.auto
+func getCursor(seq int64) host.FileChangeCursor {
+	return host.FileChangeCursor{FeedID: "feed", Seq: seq}
 }
 
-func (s *toolFixture) deliver(t *testing.T, auto *feed.Automatic, event string) {
-	t.Helper()
-	if err := auto.HandleEvent(t.Context(), event); err != nil {
-		t.Fatal(err)
-	}
+func setFeed(space *testsupport.Space) {
+	space.Feed.SetPage(host.FileChangeCursor{}, host.FileChangePage{Next: getCursor(9), IsReset: true})
+	space.Feed.SetPage(getCursor(0), host.FileChangePage{
+		Changes: []host.FileChange{{SourceID: 1, Path: scanPath, Event: host.EventFileAdded, Seq: 1}}, Next: getCursor(9),
+	})
 }
 
-func TestAFilesChangedEventRecognizesTheScanOfTheFeedOnceInTheBackground(t *testing.T) {
+func TestTheMountedPluginRecognizesAScanAgainThatChangedDuringItsRun(t *testing.T) {
 	s := newToolFixture(t)
-	auto := s.newAutomatic(t)
-	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
-
-	s.deliver(t, auto, "onFilesChanged:Physics")
-	s.waitUntilStarted(t)
-	s.deliver(t, auto, "onFilesChanged:Physics")
-	close(s.recognizer.release)
-	s.waitUntilFinished(t, recognition.GetTaskID("Physics", scanPath))
-	s.deliver(t, auto, "onFilesChanged:Physics")
-
-	if !hasRecognition(t, s.texts, scanPath) {
-		t.Error("the scan has no recognition once its task ended")
-	}
-	if count := s.openCount.Load(); count != 1 {
-		t.Errorf("the recognizer was opened %d times, want once", count)
-	}
-	if got := s.queue.calls.listUserStarted(); len(got) == 0 || slices.Contains(got, true) {
-		t.Errorf("the run asked the queue as started by a person: %v", got)
-	}
-}
-
-func TestAFilesChangedEventRecognizesNothingWhileTheSettingIsOff(t *testing.T) {
-	s := newToolFixture(t)
-	auto := s.newAutomatic(t)
-
-	s.deliver(t, auto, "onFilesChanged:Physics")
-	s.deliver(t, auto, hosttest.GetIndexChangedEvent("Physics"))
-
-	s.checkNoRun(t)
-}
-
-func TestTurningTheSettingOnRecognizesTheScansOfTheShownVault(t *testing.T) {
-	s := newToolFixture(t)
-	auto := s.newAutomatic(t)
-
-	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
-	s.waitUntilStarted(t)
-	close(s.recognizer.release)
-	s.waitUntilFinished(t, recognition.GetTaskID("Physics", scanPath))
-
-	if !hasRecognition(t, s.texts, scanPath) {
-		t.Error("the scan has no recognition once its task ended")
-	}
-}
-
-func TestTheUpdateWithARecognitionSkipsTheScan(t *testing.T) {
-	s := newToolFixture(t)
-	s.putRecognition(t)
-	auto := s.newAutomatic(t)
-	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
-
-	s.deliver(t, auto, "onFilesChanged:Physics")
-
-	s.checkNoRun(t)
-}
-
-func TestAScanChangedDuringItsRunIsRecognizedAgainWhenTheRunEnds(t *testing.T) {
-	s := newToolFixture(t)
-	auto := s.newAutomatic(t)
-	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
-	s.deliver(t, auto, "onFilesChanged:Physics")
-	s.waitUntilStarted(t)
-
-	raw, _, err := s.vault.Read(t.Context(), scanPath)
+	setFeed(s.space)
+	holder := engines.NewHolder(settings.NewDefaultConfig(), func(context.Context, settings.Config) (engines.Recognizer, error) {
+		return s.recognizer, nil
+	}, noopCloseReporter{})
+	srv := server.New()
+	auto, err := mount(srv, newStubHost(s.space, s.queue), newFeeds(s.space), holder)
 	if err != nil {
 		t.Fatal(err)
 	}
-	edition := slices.Concat(raw, []byte("\n% the second edition\n"))
-	s.vault.WriteFile(scanPath, string(edition))
-	s.texts.WriteFile(scanPath, edition)
-	s.deliver(t, auto, "onFilesChanged:Physics")
+	t.Cleanup(func() {
+		if err := srv.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	s.waitUntilStarted(t)
+	const edition = "%PDF the second edition"
+	s.space.Vault.SetFile(scanPath, edition)
+	s.space.Feed.SetPage(getCursor(9), host.FileChangePage{
+		Changes: []host.FileChange{{SourceID: 1, Path: scanPath, Event: host.EventFileChanged, Seq: 10}}, Next: getCursor(10),
+	})
+
+	if err := auto.HandleEvent(t.Context(), "onFilesChanged:Physics"); err != nil {
+		t.Fatal(err)
+	}
 	close(s.recognizer.release)
 
-	taskID := recognition.GetTaskID("Physics", scanPath)
-	s.waitUntilFinished(t, taskID)
-	delete(s.ended, taskID)
-	s.waitUntilFinished(t, taskID)
-	listing, err := s.texts.ListVersions(t.Context(), scanPath)
-	if err != nil || listing.Live == "" {
-		t.Errorf("the scan lists %+v (%v), want the recognition of its bytes live", listing, err)
+	waitUntil(t, "both editions are recognized", func() bool { return len(s.space.Texts.ListPuts()) == 2 })
+	if last := s.space.Texts.ListPuts()[1]; last.InputHash != domain.HashContent([]byte(edition)) {
+		t.Errorf("the last version put is %+v, want that of the second edition", last)
 	}
-	if count := s.openCount.Load(); count != 2 {
-		t.Errorf("the recognizer was opened %d times, want once for each edition", count)
+	for _, task := range s.queue.ListReports() {
+		if task.IsUserStarted {
+			t.Errorf("the task %+v is shown as started by a person", task)
+		}
+	}
+}
+
+func TestTheRunsOfTheFeedReportTheStateOfTheLauncher(t *testing.T) {
+	s := newToolFixture(t)
+	runs := launchRuns{launcher: s.launcher}
+
+	if _, err := runs.Start(t.Context(), "Physics", "books/missing.pdf"); err == nil {
+		t.Error("the start of a file that is not there succeeded")
+	}
+	if state, err := runs.Start(t.Context(), "Physics", scanPath); err != nil || state != feed.StateStarted {
+		t.Fatalf("the first start = %v, %v, want started", state, err)
+	}
+	s.waitUntilStarted(t)
+	if state, err := runs.Start(t.Context(), "Physics", scanPath); err != nil || state != feed.StateRunning {
+		t.Errorf("a start during the run = %v, %v, want running", state, err)
+	}
+	if isRunning, err := runs.IsRunning(t.Context(), "Physics", scanPath); err != nil || !isRunning {
+		t.Errorf("IsRunning during the run = %v, %v, want true", isRunning, err)
+	}
+	runs.Cancel("Physics", scanPath)
+	waitUntil(t, "the canceled run ended", func() bool { return len(s.queue.ListTasks()) == 0 })
+	if puts := s.space.Texts.ListPuts(); len(puts) != 0 {
+		t.Errorf("the canceled run put %+v", puts)
+	}
+	version := domain.TextVersion{Path: scanPath, PluginID: PluginID, Key: recognition.VersionKey}
+	s.space.Texts.SetVersions(scanPath, version.GetID(), version)
+	if state, err := runs.Start(t.Context(), "Physics", scanPath); err != nil || state != feed.StateDone {
+		t.Errorf("a start over the live recognition = %v, %v, want done", state, err)
 	}
 }

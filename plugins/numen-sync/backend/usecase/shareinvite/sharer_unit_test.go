@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -19,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/healthkeytest"
 )
 
 type relaySendCall struct {
@@ -587,7 +589,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 			t.Fatalf("health reported = %d, want 1", len(env.health.reported))
 		}
 		item := env.health.reported[0]
-		if item.Key != HealthKey || item.Severity != health.Warning ||
+		if item.Key != HealthKey || !healthkeytest.IsValid(item.Key) || item.Severity != health.Warning ||
 			!strings.Contains(item.Text, "AnnaLaptop") || !strings.Contains(item.Text, "Root Vault") ||
 			!strings.Contains(item.Detail, wantCode) {
 			t.Fatalf("health item = %+v", item)
@@ -638,6 +640,25 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 			t.Fatalf("cleared = %+v, want [%s]", env.health.cleared, HealthKey)
 		}
 	})
+}
+
+func TestSharer_ALongDeviceNameAndFolderFitTheHealthItem(t *testing.T) {
+	t.Parallel()
+	env := newUnitEnv(newUnitPerson(t))
+	env.hub.offers["active"] = &offer{
+		id: []byte{3}, vault: "v2", folder: "Recipes " + strings.Repeat("of the garden ", 14), name: "V2",
+		request: &domainshare.LinkRequest{Name: "Tablet " + strings.Repeat("a", 113), Fingerprint: "FP-1", Code: "123-456"},
+	}
+
+	newOffers(env.deps, env.hub).reportWaiting(t.Context())
+
+	if len(env.health.reported) != 1 {
+		t.Fatalf("reported = %+v, want one item", env.health.reported)
+	}
+	text := env.health.reported[0].Text
+	if count := utf8.RuneCountInString(text); count > health.MaxTextLength || !strings.HasPrefix(text, "Tablet aaa") || !strings.Contains(text, "… wants to read Recipes of the garden") {
+		t.Errorf("text %q of %d characters, want at most %d with the person and the folder", text, count, health.MaxTextLength)
+	}
 }
 
 func failRelayAndStopAtFourthWait(env *unitEnv) {

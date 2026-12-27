@@ -55,9 +55,8 @@ type TextPage struct {
 }
 
 // TextVersions records the text versions of a plugin in the vault the host shows. TextClient records
-// them through HostTextService; tests record them through hosttest.Texts. A plugin that works another
-// vault than the shown one calls With on TextClient and keeps the narrow interface of the calls it
-// needs on the result.
+// them through HostTextService. A plugin that works another vault than the shown one calls With on
+// TextClient and keeps the narrow interface of the calls it needs on the result.
 type TextVersions interface {
 	// PutVersion records a version of the plugin from the file it wrote, or replaces the one it has
 	// under the key, and reindexes the file.

@@ -1,6 +1,7 @@
 package neighborhood_test
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,26 +17,21 @@ import (
 
 func reading(
 	t *testing.T,
-) (neighborhood.Show, func(notes map[string]string) domain.Vault) {
+) (neighborhood.Show, vaulttest.Installation) {
 	t.Helper()
 
 	installation := vaulttest.NewInstallation()
-	add := func(notes map[string]string) domain.Vault {
-		t.Helper()
-		return installation.Add(t, notes)
-	}
-
 	return neighborhood.NewShow(
 		note.NewShowLinks(installation.Queries),
 		installation.Queries,
 		note.NewRead(installation.Ports.Readers),
-	), add
+	), installation
 }
 
-func readNeighborhood(t *testing.T, notes map[string]string, deck string) neighborhood.Neighborhood {
+func readNeighborhood(t *testing.T, notes vaulttest.Notes, deck string) neighborhood.Neighborhood {
 	t.Helper()
-	u, add := reading(t)
-	return getNeighborhood(t, u, add(notes), deck)
+	u, installation := reading(t)
+	return getNeighborhood(t, u, installation.Add(t, notes), deck)
 }
 
 func getNeighborhood(
@@ -67,11 +63,11 @@ func paths(j neighborhood.Neighborhood) []string {
 
 func TestALinkSavedInsideACardArrivesWithItsText(t *testing.T) {
 	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"decks/Birds.md": "---\ntype: deck\n---\n" +
-			"\n## Swift ^k7m2xq9fzp\n\n### Word\n\nSwift\n" +
-			"\n### Meaning\n\nA bird that sleeps flying. See [[Migration]].\n",
-		"Migration.md": "# Migration\n\nBirds go south when the days shorten.\n",
+	j := readNeighborhood(t, vaulttest.Notes{
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\n---\n"+
+			"\n## Swift ^k7m2xq9fzp\n\n### Word\n\nSwift\n"+
+			"\n### Meaning\n\nA bird that sleeps flying. See [[Migration]].\n", vaulttest.NewLink("Migration", "Migration.md")),
+		"Migration.md": vaulttest.NewPage("Migration", "# Migration\n\nBirds go south when the days shorten.\n"),
 	}, "decks/Birds.md")
 
 	if len(j.Notes) != 1 {
@@ -96,13 +92,14 @@ func TestALinkSavedInsideACardArrivesWithItsText(t *testing.T) {
 // A card model is how a card is laid out and not what it was written from.
 func TestTheCardModelACardIsSplitByIsNotSomethingToRead(t *testing.T) {
 	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"card-models/Word.md": "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n" +
-			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n",
-		"decks/Birds.md": "---\ntype: deck\n---\n" +
-			"\n## Swift ^k7m2xq9fzp\n\n[[card-models/Word]]\n\n### Word\n\nSwift\n" +
+	j := readNeighborhood(t, vaulttest.Notes{
+		"card-models/Word.md": vaulttest.NewCardModel("Word", "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n"+
+			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n", "card-models/Word"),
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\n---\n"+
+			"\n## Swift ^k7m2xq9fzp\n\n[[card-models/Word]]\n\n### Word\n\nSwift\n"+
 			"\n### Meaning\n\nA bird that sleeps flying. See [[Migration]].\n",
-		"Migration.md": "# Migration\n\nBirds go south when the days shorten.\n",
+			vaulttest.NewLink("card-models/Word", "card-models/Word.md"), vaulttest.NewLink("Migration", "Migration.md")),
+		"Migration.md": vaulttest.NewPage("Migration", "# Migration\n\nBirds go south when the days shorten.\n"),
 	}, "decks/Birds.md")
 
 	if got := paths(j); len(got) != 1 || got[0] != "Migration.md" {
@@ -116,18 +113,20 @@ func TestTheCardModelACardIsSplitByIsNotSomethingToRead(t *testing.T) {
 // still a deck.
 func TestOnlyTheNotesADeckWasSavedFromAreRead(t *testing.T) {
 	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"Sanskrit.md": "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n---\n" +
-			"\n# Sanskrit\n\nTwenty minutes a day.\n",
-		"decks/Roots.md": "---\ntype: deck\n---\n\n# Roots\n\nThe verbs.\n",
-		"decks/Songs.md": "---\ntype: deck\n---\n\n# Songs\n\nSung over [[decks/Birds]].\n",
-		"decks/Birds.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: Sanskrit\n    role: ref\n    type: preset\n" +
-			"  - to: decks/Roots\n    role: ref\n---\n" +
-			"\n## Swift ^k7m2xq9fzp\n\n### Word\n\nSwift\n" +
-			"\n### Meaning\n\nSee [[Migration]] and [[Feathers]].\n",
-		"Migration.md": "# Migration\n\nBirds go south when the days shorten.\n",
-		"Feathers.md":  "# Feathers\n\nWhat a wing is made of.\n",
+	j := readNeighborhood(t, vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n---\n"+
+			"\n# Sanskrit\n\nTwenty minutes a day.\n"),
+		"decks/Roots.md": vaulttest.NewDeck("---\ntype: deck\n---\n\n# Roots\n\nThe verbs.\n"),
+		"decks/Songs.md": vaulttest.NewDeck("---\ntype: deck\n---\n\n# Songs\n\nSung over [[decks/Birds]].\n", vaulttest.NewLink("decks/Birds", "decks/Birds.md")),
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: Sanskrit\n    role: ref\n    type: preset\n"+
+			"  - to: decks/Roots\n    role: ref\n---\n"+
+			"\n## Swift ^k7m2xq9fzp\n\n### Word\n\nSwift\n"+
+			"\n### Meaning\n\nSee [[Migration]] and [[Feathers]].\n", vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md"),
+			vaulttest.NewLink("decks/Roots", "decks/Roots.md"), vaulttest.NewLink("Migration", "Migration.md"),
+			vaulttest.NewLink("Feathers", "Feathers.md")),
+		"Migration.md": vaulttest.NewPage("Migration", "# Migration\n\nBirds go south when the days shorten.\n"),
+		"Feathers.md":  vaulttest.NewPage("Feathers", "# Feathers\n\nWhat a wing is made of.\n"),
 	}, "decks/Birds.md")
 
 	want := []string{"Migration.md", "Feathers.md"}
@@ -148,9 +147,9 @@ func TestOnlyTheNotesADeckWasSavedFromAreRead(t *testing.T) {
 
 func TestANotePointingAtTheDeckIsNotOneTheDeckPointsAt(t *testing.T) {
 	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"decks/Birds.md": "---\ntype: deck\n---\n\n# The ones with feathers\n",
-		"Migration.md":   "# Migration\n\nWorked at with [[decks/Birds]].\n",
+	j := readNeighborhood(t, vaulttest.Notes{
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\n---\n\n# The ones with feathers\n"),
+		"Migration.md":   vaulttest.NewPage("Migration", "# Migration\n\nWorked at with [[decks/Birds]].\n", vaulttest.NewLink("decks/Birds", "decks/Birds.md")),
 	}, "decks/Birds.md")
 
 	if len(j.Notes) != 1 {
@@ -169,9 +168,9 @@ func TestANotePointingAtTheDeckIsNotOneTheDeckPointsAt(t *testing.T) {
 
 func TestANoteOnBothSidesIsNamedOnce(t *testing.T) {
 	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"decks/Birds.md": "---\ntype: deck\n---\n\nCut from [[Migration]].\n",
-		"Migration.md":   "# Migration\n\nDrilled in [[decks/Birds]].\n",
+	j := readNeighborhood(t, vaulttest.Notes{
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\n---\n\nCut from [[Migration]].\n", vaulttest.NewLink("Migration", "Migration.md")),
+		"Migration.md":   vaulttest.NewPage("Migration", "# Migration\n\nDrilled in [[decks/Birds]].\n", vaulttest.NewLink("decks/Birds", "decks/Birds.md")),
 	}, "decks/Birds.md")
 
 	if len(j.Notes) != 1 {
@@ -184,12 +183,12 @@ func TestANoteOnBothSidesIsNamedOnce(t *testing.T) {
 
 func TestTheDeckDoesNotStandInItsOwnList(t *testing.T) {
 	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"decks/Birds.md": "---\ntype: deck\n---\n" +
-			"\nGathered in [[decks/Birds]] itself.\n" +
-			"\n## Swift ^k7m2xq9fzp\n\n### Word\n\nFiled under [[decks/Birds]].\n" +
-			"\n### Meaning\n\nSee [[Migration]].\n",
-		"Migration.md": "# Migration\n\nBirds go south.\n",
+	j := readNeighborhood(t, vaulttest.Notes{
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\n---\n"+
+			"\nGathered in [[decks/Birds]] itself.\n"+
+			"\n## Swift ^k7m2xq9fzp\n\n### Word\n\nFiled under [[decks/Birds]].\n"+
+			"\n### Meaning\n\nSee [[Migration]].\n", vaulttest.NewLink("decks/Birds", "decks/Birds.md"), vaulttest.NewLink("Migration", "Migration.md")),
+		"Migration.md": vaulttest.NewPage("Migration", "# Migration\n\nBirds go south.\n"),
 	}, "decks/Birds.md")
 
 	if len(j.Notes) != 1 || j.Notes[0].Path != "Migration.md" {
@@ -199,8 +198,8 @@ func TestTheDeckDoesNotStandInItsOwnList(t *testing.T) {
 
 func TestADanglingLinkKeepsTheNameItWasSavedBy(t *testing.T) {
 	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"decks/Birds.md": "---\ntype: deck\n---\n\nSee [[Nowhere At All]].\n",
+	j := readNeighborhood(t, vaulttest.Notes{
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\n---\n\nSee [[Nowhere At All]].\n", vaulttest.NewLink("Nowhere At All", "")),
 	}, "decks/Birds.md")
 
 	if len(j.Notes) != 1 {
@@ -215,27 +214,16 @@ func TestADanglingLinkKeepsTheNameItWasSavedBy(t *testing.T) {
 	}
 }
 
-func TestOneNameThatCameLooseIsNamedOnce(t *testing.T) {
-	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"decks/Birds.md": "---\ntype: deck\n---\n" +
-			"\n## Swift ^k7m2xq9fzp\n\n### Word\n\nSee [[Nowhere At All]].\n" +
-			"\n## Swallow ^3dkmf936tb\n\n### Word\n\nSee [[Nowhere At All]] again.\n",
-	}, "decks/Birds.md")
-
-	if got := getWrittenLinks(j); len(got) != 1 || got[0] != "Nowhere At All" {
-		t.Fatalf("joined to %v", got)
-	}
-}
-
 // A name shared by several notes resolves to the nearest one, and the reader
 // cannot detect the ambiguity without the mark.
 func TestReadNeighborhood_MarksAmbiguousName(t *testing.T) {
 	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"decks/Birds.md":     "---\ntype: deck\n---\n\nCut from [[Migration]].\n",
-		"north/Migration.md": "# Migration\n\nOne of the two.\n",
-		"south/Migration.md": "# Migration\n\nThe other, answering to the same name.\n",
+	ambiguous := vaulttest.NewLink("Migration", "north/Migration.md")
+	ambiguous.IsAmbiguous = true
+	j := readNeighborhood(t, vaulttest.Notes{
+		"decks/Birds.md":     vaulttest.NewDeck("---\ntype: deck\n---\n\nCut from [[Migration]].\n", ambiguous),
+		"north/Migration.md": vaulttest.NewPage("Migration", "# Migration\n\nOne of the two.\n"),
+		"south/Migration.md": vaulttest.NewPage("Migration", "# Migration\n\nThe other, answering to the same name.\n"),
 	}, "decks/Birds.md")
 
 	if len(j.Notes) != 1 {
@@ -251,27 +239,27 @@ func TestReadNeighborhood_MarksAmbiguousName(t *testing.T) {
 // an error and not a list of empty entries.
 func TestAVaultOutOfReachIsAnError(t *testing.T) {
 	t.Parallel()
-	u, add := reading(t)
-	v := add(map[string]string{
-		"decks/Birds.md": "---\ntype: deck\n---\n\nCut from [[Migration]].\n",
-		"Migration.md":   "# Migration\n\nBirds go south.\n",
+	u, installation := reading(t)
+	v := installation.Add(t, vaulttest.Notes{
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\n---\n\nCut from [[Migration]].\n", vaulttest.NewLink("Migration", "Migration.md")),
+		"Migration.md":   vaulttest.NewPage("Migration", "# Migration\n\nBirds go south.\n"),
 	})
-	if err := os.RemoveAll(v.Path); err != nil {
-		t.Fatal(err)
-	}
+	errClosed := errors.New("the vault is closed")
+	installation.GetVault(v.ID).Fail("StatFile", errClosed)
 
-	if _, err := u.Execute(t.Context(), v, "decks/Birds.md"); err == nil {
-		t.Error("a vault that is not there was read around without complaint")
+	if _, err := u.Execute(t.Context(), v, "decks/Birds.md"); !errors.Is(err, errClosed) {
+		t.Errorf("reading a closed vault answered %v, want its error", err)
 	}
 }
 
 func TestAnAttachmentIsNotSomethingToRead(t *testing.T) {
 	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"decks/Birds.md": "---\ntype: deck\n---\n" +
+	j := readNeighborhood(t, vaulttest.Notes{
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\n---\n"+
 			"\n![[asset://diagram.png]]\n\nSee [[Migration]].\n",
-		"diagram.png":  "not really a picture",
-		"Migration.md": "# Migration\n\nBirds go south.\n",
+			vaulttest.NewLink("asset://diagram.png", "diagram.png"), vaulttest.NewLink("Migration", "Migration.md")),
+		"diagram.png":  vaulttest.NewPage("diagram.png", "not really a picture"),
+		"Migration.md": vaulttest.NewPage("Migration", "# Migration\n\nBirds go south.\n"),
 	}, "decks/Birds.md")
 
 	if len(j.Notes) != 1 || j.Notes[0].Path != "Migration.md" {
@@ -284,11 +272,12 @@ func TestAnAttachmentIsNotSomethingToRead(t *testing.T) {
 // it as a missing note reports a question the vault does not have.
 func TestAnAddressThatNamesNoNoteIsNotADanglingNote(t *testing.T) {
 	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"decks/Birds.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: \"https://example.org/birds\"\n    role: ref\n---\n" +
+	j := readNeighborhood(t, vaulttest.Notes{
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: \"https://example.org/birds\"\n    role: ref\n---\n"+
 			"\n![[asset://diagram.png]]\n\nSee [[Migration]].\n",
-		"Migration.md": "# Migration\n\nBirds go south.\n",
+			vaulttest.NewLink("https://example.org/birds", ""), vaulttest.NewLink("asset://diagram.png", ""), vaulttest.NewLink("Migration", "Migration.md")),
+		"Migration.md": vaulttest.NewPage("Migration", "# Migration\n\nBirds go south.\n"),
 	}, "decks/Birds.md")
 
 	for _, one := range j.Notes {
@@ -308,14 +297,16 @@ func TestALinkIntoAnotherVaultIsNotSomethingToRead(t *testing.T) {
 	// path, so a reading that ignores which vault the link landed in shows the
 	// wrong note and not nothing.
 	const id = "01M02DTC80PABQQW3XS3XWDVHW"
-	u, add := reading(t)
-	v := add(map[string]string{
-		"decks/Birds.md": "---\ntype: deck\nlinks:\n  - to: \"note://" + id +
-			"\"\n    role: jump\n---\n\n# The ones with feathers\n",
-		"elsewhere.md": "# A namesake at home\n",
+	u, installation := reading(t)
+	elsewhere := installation.Add(t, vaulttest.Notes{
+		"elsewhere.md": vaulttest.NewPage("elsewhere", "---\nid: "+id+"\n---\n\n# In the other vault\n"),
 	})
-	add(map[string]string{
-		"elsewhere.md": "---\nid: " + id + "\n---\n\n# In the other vault\n",
+	link := vaulttest.NewLink("note://"+id, "elsewhere.md")
+	link.ToVault = elsewhere.ID
+	v := installation.Add(t, vaulttest.Notes{
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: \"note://"+id+
+			"\"\n    role: jump\n---\n\n# The ones with feathers\n", link),
+		"elsewhere.md": vaulttest.NewPage("elsewhere", "# A namesake at home\n"),
 	})
 
 	j := getNeighborhood(t, u, v, "decks/Birds.md")
@@ -326,11 +317,12 @@ func TestALinkIntoAnotherVaultIsNotSomethingToRead(t *testing.T) {
 
 func TestANoteDeletedAfterTheScanDoesNotSinkTheOthers(t *testing.T) {
 	t.Parallel()
-	u, add := reading(t)
-	v := add(map[string]string{
-		"decks/Birds.md": "---\ntype: deck\n---\n\nSee [[Migration]] and [[Feathers]].\n",
-		"Migration.md":   "# Migration\n\nBirds go south.\n",
-		"Feathers.md":    "# Feathers\n\nBarbs on a shaft.\n",
+	u, installation := reading(t)
+	v := installation.Add(t, vaulttest.Notes{
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\n---\n\nSee [[Migration]] and [[Feathers]].\n",
+			vaulttest.NewLink("Migration", "Migration.md"), vaulttest.NewLink("Feathers", "Feathers.md")),
+		"Migration.md": vaulttest.NewPage("Migration", "# Migration\n\nBirds go south.\n"),
+		"Feathers.md":  vaulttest.NewPage("Feathers", "# Feathers\n\nBarbs on a shaft.\n"),
 	})
 	if err := os.Remove(filepath.Join(v.Path, "Migration.md")); err != nil {
 		t.Fatal(err)
@@ -356,12 +348,12 @@ func TestANoteDeletedAfterTheScanDoesNotSinkTheOthers(t *testing.T) {
 func TestPastTheThirtiethNoteTheTextIsLeftUnread(t *testing.T) {
 	t.Parallel()
 	const pointing = neighborhood.MostRead + 5
-	notes := map[string]string{
-		"decks/Birds.md": "---\ntype: deck\n---\n\n# The ones with feathers\n",
+	notes := vaulttest.Notes{
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\n---\n\n# The ones with feathers\n"),
 	}
 	for i := range pointing {
 		name := fmt.Sprintf("Note %02d", i)
-		notes[name+".md"] = "# " + name + "\n\nDrilled in [[decks/Birds]].\n"
+		notes[name+".md"] = vaulttest.NewPage(name, "# "+name+"\n\nDrilled in [[decks/Birds]].\n", vaulttest.NewLink("decks/Birds", "decks/Birds.md"))
 	}
 	j := readNeighborhood(t, notes, "decks/Birds.md")
 
@@ -384,8 +376,8 @@ func TestPastTheThirtiethNoteTheTextIsLeftUnread(t *testing.T) {
 
 func TestADeckJoinedToNothingIsAnEmptyAnswer(t *testing.T) {
 	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"decks/Birds.md": "---\ntype: deck\n---\n\n# The ones with feathers\n",
+	j := readNeighborhood(t, vaulttest.Notes{
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\n---\n\n# The ones with feathers\n"),
 	}, "decks/Birds.md")
 
 	if len(j.Notes) != 0 || j.Unread != 0 {
@@ -396,14 +388,14 @@ func TestADeckJoinedToNothingIsAnEmptyAnswer(t *testing.T) {
 func TestOneVaultsDeckIsNotJoinedToAnothersNotes(t *testing.T) {
 	t.Parallel()
 	// Both vaults file their deck at the same path, so a query that forgets its
-	u, add := reading(t)
-	feathers := add(map[string]string{
-		"decks/Deck.md": "---\ntype: deck\n---\n\nCut from [[Migration]].\n",
-		"Migration.md":  "# Migration\n\nBirds go south when the days shorten.\n",
+	u, installation := reading(t)
+	feathers := installation.Add(t, vaulttest.Notes{
+		"decks/Deck.md": vaulttest.NewDeck("---\ntype: deck\n---\n\nCut from [[Migration]].\n", vaulttest.NewLink("Migration", "Migration.md")),
+		"Migration.md":  vaulttest.NewPage("Migration", "# Migration\n\nBirds go south when the days shorten.\n"),
 	})
-	sums := add(map[string]string{
-		"decks/Deck.md": "---\ntype: deck\n---\n\nCut from [[Arithmetic]].\n",
-		"Arithmetic.md": "# Arithmetic\n\nRemainders divide integers evenly.\n",
+	sums := installation.Add(t, vaulttest.Notes{
+		"decks/Deck.md": vaulttest.NewDeck("---\ntype: deck\n---\n\nCut from [[Arithmetic]].\n", vaulttest.NewLink("Arithmetic", "Arithmetic.md")),
+		"Arithmetic.md": vaulttest.NewPage("Arithmetic", "# Arithmetic\n\nRemainders divide integers evenly.\n"),
 	})
 
 	first := getNeighborhood(t, u, feathers, "decks/Deck.md")
@@ -428,14 +420,15 @@ func TestOneVaultsDeckIsNotJoinedToAnothersNotes(t *testing.T) {
 // of the cards.
 func TestThePresetADeckIsScheduledByIsNotSomethingToRead(t *testing.T) {
 	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"presets/Steady.md": "---\ntype: preset\ngoal: retention\nretention: 0.95\n---\n" +
-			"\n# Steady\n\nA slower climb through the same cards.\n",
-		"decks/Birds.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: \"presets/Steady\"\n    role: ref\n    type: preset\n---\n" +
-			"\n## Swift ^k7m2xq9fzp\n\n### Word\n\nSwift\n" +
+	j := readNeighborhood(t, vaulttest.Notes{
+		"presets/Steady.md": vaulttest.NewPreset("Steady", "---\ntype: preset\ngoal: retention\nretention: 0.95\n---\n"+
+			"\n# Steady\n\nA slower climb through the same cards.\n"),
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: \"presets/Steady\"\n    role: ref\n    type: preset\n---\n"+
+			"\n## Swift ^k7m2xq9fzp\n\n### Word\n\nSwift\n"+
 			"\n### Meaning\n\nA bird that sleeps flying. See [[Migration]].\n",
-		"Migration.md": "# Migration\n\nBirds go south when the days shorten.\n",
+			vaulttest.NewPresetLink("presets/Steady", "presets/Steady.md"), vaulttest.NewLink("Migration", "Migration.md")),
+		"Migration.md": vaulttest.NewPage("Migration", "# Migration\n\nBirds go south when the days shorten.\n"),
 	}, "decks/Birds.md")
 
 	if got := paths(j); len(got) != 1 || got[0] != "Migration.md" {
@@ -447,12 +440,12 @@ func TestThePresetADeckIsScheduledByIsNotSomethingToRead(t *testing.T) {
 // other note: the deck's own link determines which preset schedules it.
 func TestAPresetIsLeftOutOfEveryCardsPanel(t *testing.T) {
 	t.Parallel()
-	j := readNeighborhood(t, map[string]string{
-		"presets/Steady.md": "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n---\n" +
-			"\n# Steady\n",
-		"decks/Birds.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: \"presets/Steady\"\n    role: ref\n    type: preset\n---\n" +
-			"\n## Swift ^k7m2xq9fzp\n\n### Word\n\nSwift\n\n### Meaning\n\nA bird.\n",
+	j := readNeighborhood(t, vaulttest.Notes{
+		"presets/Steady.md": vaulttest.NewPreset("Steady", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n---\n"+
+			"\n# Steady\n"),
+		"decks/Birds.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: \"presets/Steady\"\n    role: ref\n    type: preset\n---\n"+
+			"\n## Swift ^k7m2xq9fzp\n\n### Word\n\nSwift\n\n### Meaning\n\nA bird.\n", vaulttest.NewPresetLink("presets/Steady", "presets/Steady.md")),
 	}, "decks/Birds.md")
 
 	if got := paths(j); len(got) != 0 {

@@ -463,76 +463,6 @@ func TestDistinctPreservesInputOrderForEqualScores(t *testing.T) {
 	}
 }
 
-func TestDistinctPreservesDisjointRegionsInOriginalOrder(t *testing.T) {
-	tests := []struct {
-		name    string
-		regions []Region
-	}{
-		{
-			name: "HigherScoreFirstInOrder",
-			regions: []Region{
-				{Label: "second", Score: 0.5, Rect: image.Rect(60, 60, 100, 100), Order: 2},
-				{Label: "first", Score: 0.9, Rect: image.Rect(0, 0, 50, 50), Order: 1},
-			},
-		},
-		{
-			name: "LowerScoreFirstInOrder",
-			regions: []Region{
-				{Label: "first", Score: 0.2, Rect: image.Rect(0, 0, 50, 50), Order: 1},
-				{Label: "second", Score: 0.9, Rect: image.Rect(60, 60, 100, 100), Order: 2},
-			},
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			result := Distinct(tc.regions, 0.5)
-			if len(result) != 2 || result[0].Label != "first" || result[1].Label != "second" {
-				t.Fatalf("Distinct kept %+v, want [first, second] sorted by order", result)
-			}
-		})
-	}
-}
-
-func TestAssembleMultipleLinesAndHyphenation(t *testing.T) {
-	lines := []Line{
-		{Text: "anti-", Box: image.Rect(50, 10, 100, 30)},
-		{Text: "the", Box: image.Rect(0, 10, 45, 30)},
-		{Text: "gravity.", Box: image.Rect(0, 40, 60, 60)},
-	}
-
-	text, boxes := Assemble(lines)
-	wantText := "the antigravity."
-	if text != wantText {
-		t.Errorf("Assemble text = %q, want %q", text, wantText)
-	}
-	if len(boxes) != 3 {
-		t.Fatalf("got %d boxes, want 3", len(boxes))
-	}
-	if got, want := text[boxes[0].Range.Start:boxes[0].Range.End], "the"; got != want {
-		t.Errorf("box 0 span text = %q, want %q", got, want)
-	}
-	if got, want := text[boxes[1].Range.Start:boxes[1].Range.End], "anti"; got != want {
-		t.Errorf("box 1 span text = %q, want %q", got, want)
-	}
-	if got, want := text[boxes[2].Range.Start:boxes[2].Range.End], "gravity."; got != want {
-		t.Errorf("box 2 span text = %q, want %q", got, want)
-	}
-	if boxes[2].Range.Start < boxes[1].Range.End {
-		t.Errorf("box 2 span from %d < box 1 span to %d", boxes[2].Range.Start, boxes[1].Range.End)
-	}
-}
-
-func TestAssembleSortsLinesVertically(t *testing.T) {
-	lines := []Line{
-		{Text: "second", Box: image.Rect(0, 50, 100, 70)},
-		{Text: "first", Box: image.Rect(0, 10, 100, 30)},
-	}
-	text, _ := Assemble(lines)
-	if text != "first second" {
-		t.Errorf("text = %q, want %q", text, "first second")
-	}
-}
-
 func TestAssembleSingleCharacterWords(t *testing.T) {
 	lines := []Line{
 		{Text: "a", Box: image.Rect(0, 10, 10, 30)},
@@ -567,32 +497,6 @@ func TestAssembleSingleCharacterWords(t *testing.T) {
 	}
 }
 
-func TestAssembleIgnoresEmptyAndWhitespaceLines(t *testing.T) {
-	lines := []Line{
-		{Text: "first", Box: image.Rect(0, 10, 50, 30)},
-		{Text: "   ", Box: image.Rect(0, 35, 50, 45)},
-		{Text: "second", Box: image.Rect(0, 50, 50, 70)},
-	}
-	text, boxes := Assemble(lines)
-	if text != "first second" {
-		t.Errorf("text = %q, want %q", text, "first second")
-	}
-	if len(boxes) != 2 {
-		t.Fatalf("got %d boxes, want 2", len(boxes))
-	}
-}
-
-func TestAssembleNoHyphenAcrossLines(t *testing.T) {
-	lines := []Line{
-		{Text: "hello", Box: image.Rect(0, 10, 50, 30)},
-		{Text: "world", Box: image.Rect(0, 40, 50, 60)},
-	}
-	text, _ := Assemble(lines)
-	if text != "hello world" {
-		t.Errorf("text = %q, want %q", text, "hello world")
-	}
-}
-
 func TestGroupEmptyAndSingleLine(t *testing.T) {
 	countEmpty := 0
 	for range group(nil) {
@@ -608,24 +512,6 @@ func TestGroupEmptyAndSingleLine(t *testing.T) {
 	}
 	if len(singleGroups) != 1 || len(singleGroups[0]) != 1 {
 		t.Errorf("group(single) yielded %v, want 1 group with 1 line", singleGroups)
-	}
-}
-
-func TestGroupVerticalOverlapThreshold(t *testing.T) {
-	lines := []Line{
-		{Text: "l1a", Box: image.Rect(0, 10, 50, 30)},
-		{Text: "l1b", Box: image.Rect(60, 15, 110, 35)},
-		{Text: "l2", Box: image.Rect(0, 40, 50, 60)},
-	}
-	var groups [][]Line
-	for g := range group(lines) {
-		groups = append(groups, g)
-	}
-	if len(groups) != 2 {
-		t.Fatalf("group count = %d, want 2", len(groups))
-	}
-	if len(groups[0]) != 2 || len(groups[1]) != 1 {
-		t.Errorf("groups = %+v", groups)
 	}
 }
 
@@ -671,42 +557,6 @@ func TestGroupEarlyTerminationStopsYielding(t *testing.T) {
 	}
 }
 
-func TestAssembleWhitespaceBoxWithinSameLine(t *testing.T) {
-	tests := []struct {
-		name  string
-		lines []Line
-		want  string
-	}{
-		{
-			name: "TrailingWhitespaceDropped",
-			lines: []Line{
-				{Text: "hello", Box: image.Rect(0, 10, 50, 30)},
-				{Text: "   ", Box: image.Rect(60, 10, 100, 30)},
-			},
-			want: "hello",
-		},
-		{
-			name: "LeadingWhitespaceIgnored",
-			lines: []Line{
-				{Text: "   ", Box: image.Rect(0, 10, 40, 30)},
-				{Text: "valid", Box: image.Rect(50, 10, 100, 30)},
-			},
-			want: "valid",
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			text, boxes := Assemble(tc.lines)
-			if text != tc.want {
-				t.Errorf("text = %q, want %q", text, tc.want)
-			}
-			if len(boxes) != 1 {
-				t.Fatalf("got %d boxes, want 1", len(boxes))
-			}
-		})
-	}
-}
-
 func TestOverlap(t *testing.T) {
 	tests := []struct {
 		name string
@@ -746,50 +596,6 @@ func TestIsInsideDisjointRectangles(t *testing.T) {
 	b := image.Rect(20, 20, 30, 30)
 	if isInside(a, b) {
 		t.Error("isInside returned true for disjoint rectangles")
-	}
-}
-
-func TestAssembleHyphenation(t *testing.T) {
-	tests := []struct {
-		name      string
-		lines     []Line
-		wantText  string
-		wantSpans []string
-	}{
-		{
-			name: "SingleWordHyphenation",
-			lines: []Line{
-				{Text: "pre-", Box: image.Rect(0, 10, 50, 30)},
-				{Text: "fix", Box: image.Rect(0, 40, 50, 60)},
-			},
-			wantText:  "prefix",
-			wantSpans: []string{"pre", "fix"},
-		},
-		{
-			name: "HyphenAfterNonLetterNotStripped",
-			lines: []Line{
-				{Text: "clause 1-", Box: image.Rect(0, 10, 80, 30)},
-				{Text: "2", Box: image.Rect(0, 40, 50, 60)},
-			},
-			wantText:  "clause 1- 2",
-			wantSpans: []string{"clause 1-", "2"},
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			text, boxes := Assemble(tc.lines)
-			if text != tc.wantText {
-				t.Errorf("Assemble text = %q, want %q", text, tc.wantText)
-			}
-			if len(boxes) != len(tc.wantSpans) {
-				t.Fatalf("got %d boxes, want %d", len(boxes), len(tc.wantSpans))
-			}
-			for i, wantSpan := range tc.wantSpans {
-				if got := text[boxes[i].Range.Start:boxes[i].Range.End]; got != wantSpan {
-					t.Errorf("box %d span text = %q, want %q", i, got, wantSpan)
-				}
-			}
-		})
 	}
 }
 

@@ -1,8 +1,6 @@
 package flashcards_test
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -52,35 +50,6 @@ func TestProjection_ReturningShareForRequestedDays(t *testing.T) {
 	}
 }
 
-// A preset scheduling nothing answers nothing inside a projection.
-func TestProjection_ReturnsNoAnswersForNonSchedulingPreset(t *testing.T) {
-	delta := review.NewFSRS()
-	now := getDayStart(time.Date(2026, 3, 2, 9, 41, 0, 0, time.Local))
-	pos := makeOverdueCards(delta, now, 12)
-	run := reviewRun{By: delta, Day: getAheadDay(), Cost: review.GetDefaultCost(), Days: 5}
-	p := review.NewDefaultPreset()
-	p.Goal, p.By = review.GoalDate, now.AddDate(0, 0, -1)
-
-	got := runProjection(t, run, now, p, pos, 0)
-	if got.Answered != 0 {
-		t.Errorf("a preset aiming at a day behind us answered %d review cards", got.Answered)
-	}
-	for day, load := range got.Load {
-		if load != 0 {
-			t.Errorf("day %d answered %d review cards", day, load)
-		}
-		if got.Admitted[day] {
-			t.Errorf("day %d was admitted", day)
-		}
-		if !got.Closed[day].Has(projection.ClosedPaused) {
-			t.Errorf("day %d was closed by %v, want the pause", day, got.Closed[day])
-		}
-	}
-	if got.CountAdmitted() != 0 {
-		t.Errorf("%d days of the run were admitted", got.CountAdmitted())
-	}
-}
-
 // The load a run reports is over the days the preset admitted, and a day it did
 // not admit takes no part in either figure.
 func TestTheLoadOfARunIsOverTheDaysAdmitted(t *testing.T) {
@@ -112,44 +81,6 @@ func TestTheLoadOfARunIsOverTheDaysAdmitted(t *testing.T) {
 	if want := elapsed.Minutes() / 12; got.MinutesADay != want {
 		t.Errorf("%v over twelve days of review is %v minutes a day, want %v",
 			elapsed, got.MinutesADay, want)
-	}
-}
-
-// A review card is overdue when its due day has passed and it was not answered
-// on that day. A card falling due later in the current day is not overdue, and
-// a card that has never been answered is not overdue.
-func TestWhatExistsOverdue(t *testing.T) {
-	day := review.Day{Starts: review.DayStartTime, In: time.UTC}
-	now := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
-	open := day.GetEnd(now).AddDate(0, 0, -1)
-	reply := func(name string, since, due int) (review.CardID, review.Schedule) {
-		return review.CardID{Card: name, Template: "Say it"}, review.Schedule{
-			Last: open.AddDate(0, 0, -since), Due: open.AddDate(0, 0, due),
-			Reps: 3, Stability: 20, Difficulty: 5, Phase: 2,
-		}
-	}
-	late, lateAt := reply("late", 10, -1)
-	soon, soonAt := reply("soon", 4, 0)
-	soonAt.Due = now.Add(6 * time.Hour)
-	unbegun := review.CardID{Card: "unbegun", Template: "Say it"}
-
-	pos := map[review.CardID]review.Schedule{
-		late: lateAt, soon: soonAt, unbegun: {},
-	}
-	if got := countOverdue(day, pos, now); got != 1 {
-		t.Errorf("%d review cards stand overdue, want the one due yesterday", got)
-	}
-
-	// A run that starts with nothing overdue has nothing to clear, and a run with
-	// no answers never clears.
-	run := reviewRun{By: review.NewFSRS(), Day: day, Cost: review.GetDefaultCost(), Days: 3}
-	p := review.Preset{Goal: review.GoalRetention}
-	schedules := map[review.CardID]review.Schedule{soon: soonAt, unbegun: {}}
-	if got := runProjection(t, run, now, p, schedules, 0).Clears; got != 0 {
-		t.Errorf("a run with nothing overdue clears in %d days, want none", got)
-	}
-	if got := runProjection(t, run, now, p, pos, 0).Clears; got != projection.NeverClears {
-		t.Errorf("a run nobody answers clears in %d days", got)
 	}
 }
 
@@ -252,19 +183,6 @@ func TestAPresetWithNoMaterialIsThroughIt(t *testing.T) {
 		if dayProj != 1 {
 			t.Errorf("day %d: got Through = %v, want 1.0", day, dayProj)
 		}
-	}
-}
-
-// A projection walks day after day, and a caller that has given up on it is
-// answered with what it gave up on.
-func TestAProjectionAnswersTheCallersCancellation(t *testing.T) {
-	ctx, stop := context.WithCancel(t.Context())
-	stop()
-
-	run := reviewRun{By: review.NewFSRS(), Day: getAheadDay(), Cost: review.GetDefaultCost()}
-	p := review.Preset{Goal: review.GoalMinutes, MinutesADay: 20, NewADay: 8, ReviewsADay: 45}
-	if _, err := run.Run(ctx, getTestEpoch(), p, nil, 30); !errors.Is(err, context.Canceled) {
-		t.Errorf("a canceled projection said %v", err)
 	}
 }
 

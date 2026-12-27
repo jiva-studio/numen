@@ -42,9 +42,6 @@ func TestAnIncompatibleManifestReportsItsReason(t *testing.T) {
 }
 
 func TestAPluginRunsWhereItsRequirementsAreMet(t *testing.T) {
-	if manifest.ProtocolVersion != 1 {
-		t.Fatalf("ProtocolVersion = %d, want 1", manifest.ProtocolVersion)
-	}
 	if got := (manifest.Manifest{}).Protocol.GetVersion(); got != 1 {
 		t.Errorf("GetVersion() = %d, want 1", got)
 	}

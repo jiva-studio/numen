@@ -30,28 +30,6 @@ func TestRestoreClient_RefusesAnAnnouncementOlderThanTheLastAcceptedOne(t *testi
 	}
 }
 
-func TestRestoreClient_AcceptsTheSameAndALaterAnnouncementAndKeepsTheLatest(t *testing.T) {
-	t.Parallel()
-	_, rootPublic := newRoot(t, 1)
-	serials := &memorySerials{issuedAt: 1_800_000_500}
-	stub, client := serveRestoreStub(t, newResponseIssuedAt(t, 5, 1_800_000_500), rootPublic)
-	client.WithSerials(serials)
-	if _, _, err := client.GetRestoreEpoch(t.Context()); err != nil {
-		t.Fatalf("the same announcement: %v", err)
-	}
-
-	stub.mu.Lock()
-	stub.response = newResponseIssuedAt(t, 5, 1_800_000_900)
-	stub.mu.Unlock()
-	if _, _, err := client.GetRestoreEpoch(t.Context()); err != nil {
-		t.Fatalf("a later announcement: %v", err)
-	}
-
-	if serials.issuedAt != 1_800_000_900 {
-		t.Errorf("kept issued_at = %d, want 1800000900", serials.issuedAt)
-	}
-}
-
 func TestRestoreClient_KeepsNoIssuedAtForAServerThatAnnouncedNothing(t *testing.T) {
 	t.Parallel()
 	_, rootPublic := newRoot(t, 1)

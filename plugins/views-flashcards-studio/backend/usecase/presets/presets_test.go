@@ -15,16 +15,16 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
 )
 
-func getPointingVault() map[string]string {
-	return map[string]string{
-		"Sanskrit.md": "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n" +
-			"new_a_day: 8\nreviews_a_day: 45\nretention: 0.87\nload: {sat: 50}\n---\n\n# Sanskrit\n",
-		"Grammar.md": "---\ntype: note\n---\n\n# Grammar\n",
-		"decks/Roots.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: Sanskrit\n    role: ref\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n",
-		"decks/Mantras.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: Grammar\n    role: ref\n    type: preset\n---\n\n## Gayatri ^zpqrstvwxy\n",
-		"decks/Terms.md": "---\ntype: deck\n---\n\n## Term ^3f4g5h6j7k\n",
+func getPointingVault() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 20\n"+
+			"new_a_day: 8\nreviews_a_day: 45\nretention: 0.87\nload: {sat: 50}\n---\n\n# Sanskrit\n"),
+		"Grammar.md": vaulttest.NewPage("Grammar", "---\ntype: note\n---\n\n# Grammar\n"),
+		"decks/Roots.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: Sanskrit\n    role: ref\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n", vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md")),
+		"decks/Mantras.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: Grammar\n    role: ref\n    type: preset\n---\n\n## Gayatri ^zpqrstvwxy\n", vaulttest.NewPresetLink("Grammar", "Grammar.md")),
+		"decks/Terms.md": vaulttest.NewDeck("---\ntype: deck\n---\n\n## Term ^3f4g5h6j7k\n"),
 	}
 }
 
@@ -68,11 +68,13 @@ func TestADeckNamingNoPreset(t *testing.T) {
 // schedules nothing. The deck reports why it is on the defaults.
 func TestADeckWhosePresetLinkHasNoRole(t *testing.T) {
 	t.Parallel()
-	notes := map[string]string{
+	notes := vaulttest.Notes{
 		"Sanskrit.md": getPointingVault()["Sanskrit.md"],
-		"decks/Roots.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: Sanskrit\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n",
 	}
+	roots := vaulttest.NewDeck("---\ntype: deck\nlinks:\n" +
+		"  - to: Sanskrit\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n")
+	roots.Problems = []string{"links: Sanskrit" + markdown.NoRole}
+	notes["decks/Roots.md"] = roots
 	s := openVault(t, notes)
 
 	target, err := s.presets.GetForDeck.Execute(t.Context(), s.vault, "decks/Roots.md")
@@ -202,12 +204,12 @@ func TestADeckNamingANoteThatIsNotAPreset(t *testing.T) {
 // A deck naming two presets is scheduled by the first and carries a problem.
 func TestADeckNamingTwoPresets(t *testing.T) {
 	t.Parallel()
-	notes := map[string]string{
-		"Sanskrit.md": "---\ntype: preset\nnew_a_day: 8\n---\n\n# Sanskrit\n",
-		"Mantras.md":  "---\ntype: preset\nnew_a_day: 3\n---\n\n# Mantras\n",
-		"decks/Roots.md": "---\ntype: deck\nlinks:\n" +
-			"  - to: Sanskrit\n    role: ref\n    type: preset\n" +
-			"  - to: Mantras\n    role: ref\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n",
+	notes := vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\ntype: preset\nnew_a_day: 8\n---\n\n# Sanskrit\n"),
+		"Mantras.md":  vaulttest.NewPreset("Mantras", "---\ntype: preset\nnew_a_day: 3\n---\n\n# Mantras\n"),
+		"decks/Roots.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n"+
+			"  - to: Sanskrit\n    role: ref\n    type: preset\n"+
+			"  - to: Mantras\n    role: ref\n    type: preset\n---\n\n## Root ^k7m2xq9fzp\n", vaulttest.NewPresetLink("Sanskrit", "Sanskrit.md"), vaulttest.NewPresetLink("Mantras", "Mantras.md")),
 	}
 	s := openVault(t, notes)
 
@@ -223,13 +225,13 @@ func TestADeckNamingTwoPresets(t *testing.T) {
 	}
 }
 
-func getSettledVault() map[string]string {
-	return map[string]string{
-		"Sanskrit.md": "---\nid: 01J8F3K2M9QRSTVWXYZ012\ncolor: green\ntype: preset\n" +
-			"# how long a day runs\nminutes_a_day: 20 # twenty is plenty\n" +
-			"tags:\n  - study\ngoal: minutes_a_day\n---\n\n" +
-			"# Sanskrit\n\nGrammar and vocabulary.\n",
-		"Grammar.md": "---\ntype: note\n---\n\n# Grammar\n",
+func getSettledVault() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\nid: 01J8F3K2M9QRSTVWXYZ012\ncolor: green\ntype: preset\n"+
+			"# how long a day runs\nminutes_a_day: 20 # twenty is plenty\n"+
+			"tags:\n  - study\ngoal: minutes_a_day\n---\n\n"+
+			"# Sanskrit\n\nGrammar and vocabulary.\n"),
+		"Grammar.md": vaulttest.NewPage("Grammar", "---\ntype: note\n---\n\n# Grammar\n"),
 	}
 }
 
@@ -296,9 +298,9 @@ func TestAWritePreservesWhatItDoesNotOwn(t *testing.T) {
 // are not read.
 func TestAWriteIntoAnIndentedBlock(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Sanskrit.md": "---\n  id: 01J8F3K2M9QRSTVWXYZ012\n  type: preset\n" +
-			"  goal: minutes_a_day\n  minutes_a_day: 20\n  color: green\n---\n\n# Sanskrit\n",
+	s := openVault(t, vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\n  id: 01J8F3K2M9QRSTVWXYZ012\n  type: preset\n"+
+			"  goal: minutes_a_day\n  minutes_a_day: 20\n  color: green\n---\n\n# Sanskrit\n"),
 	})
 
 	if _, err := s.presets.Save.Execute(t.Context(), s.vault, "Sanskrit.md", minutes(), domain.FileStat{}); err != nil {
@@ -327,9 +329,9 @@ func TestAWriteIntoAnIndentedBlock(t *testing.T) {
 // way comes out of a write written the same way.
 func TestAWriteKeepsTheLineEndingsAndTheMark(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Sanskrit.md": "\xef\xbb\xbf---\r\nid: 01J8F3K2M9QRSTVWXYZ012\r\ntype: preset\r\n" +
-			"minutes_a_day: 20\r\n---\r\n\r\n# Sanskrit\r\n",
+	s := openVault(t, vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "\xef\xbb\xbf---\r\nid: 01J8F3K2M9QRSTVWXYZ012\r\ntype: preset\r\n"+
+			"minutes_a_day: 20\r\n---\r\n\r\n# Sanskrit\r\n"),
 	})
 
 	if _, err := s.presets.Save.Execute(t.Context(), s.vault, "Sanskrit.md", minutes(), domain.FileStat{}); err != nil {
@@ -408,9 +410,9 @@ func TestTheLoadReachesBackAsItWentIn(t *testing.T) {
 // the week.
 func TestASavePreservesTheLoadItCouldNotRead(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Sanskrit.md": "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\ngoal: minutes_a_day\n" +
-			"load:\n  sat: 50\n  fri: half\n  caturdasi: 20\n---\n\n# Sanskrit\n",
+	s := openVault(t, vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\ngoal: minutes_a_day\n"+
+			"load:\n  sat: 50\n  fri: half\n  caturdasi: 20\n---\n\n# Sanskrit\n"),
 	})
 
 	p := minutes()
@@ -444,9 +446,9 @@ func TestASavePreservesTheLoadItCouldNotRead(t *testing.T) {
 // out leaves the key at its current position.
 func TestASavePreservesALoadItCouldReadNoneOf(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Sanskrit.md": "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\ngoal: minutes_a_day\n" +
-			"load:\n  fri: half\n---\n\n# Sanskrit\n",
+	s := openVault(t, vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\ngoal: minutes_a_day\n"+
+			"load:\n  fri: half\n---\n\n# Sanskrit\n"),
 	})
 
 	p := minutes()
@@ -465,9 +467,9 @@ func TestASavePreservesALoadItCouldReadNoneOf(t *testing.T) {
 // unchanged.
 func TestASavePreservesALoadThatIsNotAWeek(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Sanskrit.md": "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\ngoal: minutes_a_day\n" +
-			"load: every other day\n---\n\n# Sanskrit\n",
+	s := openVault(t, vaulttest.Notes{
+		"Sanskrit.md": vaulttest.NewPreset("Sanskrit", "---\nid: 01J8F3K2M9QRSTVWXYZ012\ntype: preset\ngoal: minutes_a_day\n"+
+			"load: every other day\n---\n\n# Sanskrit\n"),
 	})
 
 	p := minutes()

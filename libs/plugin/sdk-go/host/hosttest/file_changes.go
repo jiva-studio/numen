@@ -33,9 +33,7 @@ type changeKey struct {
 // each file, numbered in the order the files changed.
 type feed struct {
 	id      string
-	resets  int
 	lastSeq int64
-	trimmed int64
 	lastID  int64
 	files   map[string]heldFile
 	changes map[changeKey]int64
@@ -109,13 +107,8 @@ func (f *feed) getCursor() host.FileChangeCursor {
 }
 
 func (f *feed) isReset(q host.FileChangeQuery) bool {
-	if q.Since.FeedID != f.id {
-		return true
-	}
-	return q.Since.Seq > 0 && q.Since.Seq < f.trimmed && slices.Contains(q.Events, host.EventFileRemoved)
+	return q.Since.FeedID != f.id
 }
-
-func (f *feed) getSourceID(filePath string) int64 { return f.files[filePath].id }
 
 func encodeFrontmatter(frontmatter map[string]any) string {
 	if frontmatter == nil {
@@ -126,27 +119,6 @@ func encodeFrontmatter(frontmatter map[string]any) string {
 		return fmt.Sprint(frontmatter)
 	}
 	return string(raw)
-}
-
-// ResetFeed starts the feed anew, as a rebuilt index does: every cursor read before resets.
-func (v *Vault) ResetFeed() {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	v.feed.resets++
-	v.feed.id = fmt.Sprintf("feed-%d", v.feed.resets)
-}
-
-// TrimRemovals drops every removal from the feed, as the host does with removals six months old: a
-// query for removals from a cursor before the last of them resets.
-func (v *Vault) TrimRemovals() {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	for key, seq := range v.feed.changes {
-		if key.event == host.EventFileRemoved {
-			v.feed.trimmed = max(v.feed.trimmed, seq)
-			delete(v.feed.changes, key)
-		}
-	}
 }
 
 // ListFileChanges returns a page of the feed after the cursor, as the host does.

@@ -1,10 +1,11 @@
-// Package healthkey builds the keys of the health items of the plugin.
+// Package healthkey builds the keys of the health items of the plugin and truncates their texts to the lengths the host takes.
 package healthkey
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
 	"strings"
+	"unicode/utf8"
 )
 
 // MaxLength is the longest key the host takes.
@@ -29,4 +30,20 @@ func IsOf(key, id string) bool {
 func getToken(id string) string {
 	sum := sha256.Sum256([]byte(id))
 	return hex.EncodeToString(sum[:])[:tokenLength]
+}
+
+// TruncateText returns the first limit characters of text, or text itself, byte for byte, when it has no more.
+func TruncateText(text string, limit int) string {
+	if runes := []rune(text); len(runes) > limit {
+		return string(runes[:limit])
+	}
+	return text
+}
+
+// ShortenName returns name, or its first characters and an ellipsis when it has more than limit characters, limit in all.
+func ShortenName(name string, limit int) string {
+	if utf8.RuneCountInString(name) <= limit {
+		return name
+	}
+	return TruncateText(name, max(limit-1, 0)) + "…"
 }

@@ -92,8 +92,8 @@ func TestCompleteAnswersAndClassifiesFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := failComp.Complete(t.Context(), connection.Call{}, req); !connection.IsStop(err) {
-		t.Errorf("Complete runErr = %v, want a stop", err)
+	if _, err := failComp.Complete(t.Context(), connection.Call{}, req); !connection.IsStop(err) || err.Error() != connection.ReasonUnavailable.String() {
+		t.Errorf("Complete runErr = %v, want a stop, unavailable, without the text of the program", err)
 	}
 
 	values.limit = 20 * time.Millisecond
@@ -103,7 +103,42 @@ func TestCompleteAnswersAndClassifiesFailures(t *testing.T) {
 	}
 	if _, err := slowComp.Complete(t.Context(), connection.Call{}, req); err == nil {
 		t.Error("Complete timeout succeeded, want try-next error")
-	} else if _, isTryNext := connection.IsTryNext(err); !isTryNext {
+	} else if _, isTryNext := connection.IsTryNext(err); !isTryNext || err.Error() != connection.ReasonUnavailable.String() {
 		t.Errorf("Complete timeout = %v, want try-next error", err)
+	}
+}
+
+// missingProgram is a program that is not installed.
+type missingProgram struct{ stubProgram }
+
+func (missingProgram) FindProgram() string { return "" }
+
+func TestARequestWithoutAQuestionIsInvalid(t *testing.T) {
+	subject, err := New(Dependencies{Settings: new(requestTimeout), Answerer: stubProgram{answer: "done"}, Models: noModels{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, request := range map[string]*llm.CompleteRequest{
+		"no message":   {},
+		"system only":  {Messages: []*llm.Message{{Role: "system", Text: "be brief"}}},
+		"unknown role": {Messages: []*llm.Message{{Role: "tool", Text: "x"}, {Role: "user", Text: "hi"}}},
+	} {
+		_, err := subject.Complete(t.Context(), connection.Call{}, request)
+		if !connection.IsStop(err) || err.Error() != connection.ReasonInvalidRequest.String() {
+			t.Errorf("%s: Complete = %v, want a stop for an invalid request", name, err)
+		}
+	}
+}
+
+func TestAMissingProgramIsUnavailable(t *testing.T) {
+	subject, err := New(Dependencies{Settings: new(requestTimeout), Answerer: missingProgram{}, Models: noModels{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = subject.Complete(t.Context(), connection.Call{}, &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hi"}}})
+
+	if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 || err.Error() != connection.ReasonUnavailable.String() {
+		t.Errorf("Complete = %v (tryNext=%v wait=%v), want try-next wait 0, unavailable", err, isTryNext, wait)
 	}
 }

@@ -32,3 +32,25 @@ func TestDeviceRevokedError_NamesTheRevokedDeviceAndNotTheServerAnswer(t *testin
 		t.Errorf("Error() = %q, want %q", got, "sign in: this device was revoked")
 	}
 }
+
+func TestIsTerminal_CoversEveryTerminalError(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"device revoked", session.DeviceRevokedError{}, true},
+		{"update required", session.ErrUpdateRequired, true},
+		{"no identity", session.ErrNoIdentity, true},
+		{"sync not chosen", session.ErrSyncNotChosen, true},
+		{"unauthenticated", session.ErrUnauthenticated, true},
+		{"account deleted", session.ErrAccountDeleted, true},
+		{"transient", errors.New("temporary"), false},
+		{"nil", nil, false},
+	} {
+		if got := session.IsTerminal(tc.err); got != tc.want {
+			t.Errorf("IsTerminal(%s) = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

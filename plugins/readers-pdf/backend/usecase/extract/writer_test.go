@@ -2,37 +2,47 @@ package extract_test
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/textlayer"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/extract"
 )
 
-const pluginID = testsupport.PluginID
-
 // TestMain makes the folder the pools of the tests keep the compiled PDFium in.
 func TestMain(m *testing.M) {
 	os.Exit(testsupport.Run(m))
 }
 
-func TestTheTextLayerOfAFileIsItsLiveVersion(t *testing.T) {
-	texts, writer, raw := testsupport.NewVault(t, "books/tiny.pdf", "tiny.pdf")
+func newSpaceWith(path string, content []byte) *testsupport.Space {
+	space := testsupport.NewSpace("vault")
+	space.Vault.SetFile(path, content)
+	return space
+}
 
-	testsupport.CreateText(t, writer, extract.Request{Path: "books/tiny.pdf"})
+func writeLayerOf(t *testing.T, path, fixture string) (*testsupport.Space, []byte) {
+	t.Helper()
+	raw := testsupport.ReadFixture(t, fixture)
+	space := newSpaceWith(path, raw)
+	writer := testsupport.NewWriter(t, testsupport.NewSpaces(space), testsupport.NewQueue(), testsupport.NewWorkers(t))
+	testsupport.CreateText(t, writer, extract.Request{Path: path})
+	return space, raw
+}
 
-	text := testsupport.ReadLive(t, texts, "books/tiny.pdf")
-	if text.Version().Kind != extract.TextKind {
-		t.Errorf("kind %q, want %q", text.Version().Kind, extract.TextKind)
+func TestTheTextLayerOfAFileIsAVersionMadeFromTheFile(t *testing.T) {
+	space, raw := writeLayerOf(t, "books/tiny.pdf", "tiny.pdf")
+
+	hash := domain.HashContent(raw)
+	want := host.TextPut{Path: "books/tiny.pdf", Key: "layer", Kind: "page-text", InputHash: hash, File: hash + ".jsonl"}
+	if puts := space.Texts.ListPuts(); !slices.Equal(puts, []host.TextPut{want}) {
+		t.Errorf("the versions are %+v, want %+v", puts, want)
 	}
-	if text.Version().InputHash != domain.HashContent(raw) || !text.Version().IsFromFile() {
-		t.Errorf("version %+v is not made from the file as it is", text.Version())
-	}
+	text := testsupport.ReadPutText(t, space, "books/tiny.pdf")
 	if want := "Alpha beta gamma\nDelta epsilon zeta\n"; text.Text != want {
 		t.Errorf("text %q, want %q", text.Text, want)
 	}
@@ -42,9 +52,8 @@ func TestTheTextLayerOfAFileIsItsLiveVersion(t *testing.T) {
 }
 
 func TestARunOfTheLayerIsLitOverTheWordsItCovers(t *testing.T) {
-	texts, writer, _ := testsupport.NewVault(t, "tiny.pdf", "tiny.pdf")
-	testsupport.CreateText(t, writer, extract.Request{Path: "tiny.pdf"})
-	text := testsupport.ReadLive(t, texts, "tiny.pdf")
+	space, _ := writeLayerOf(t, "tiny.pdf", "tiny.pdf")
+	text := testsupport.ReadPutText(t, space, "tiny.pdf")
 
 	from := strings.Index(text.Text, "Delta")
 	boxes := textlayer.GetBoxes(text, pdf.ByteRange{Start: from, End: from + len("Delta epsilon")})
@@ -63,14 +72,13 @@ func TestARunOfTheLayerIsLitOverTheWordsItCovers(t *testing.T) {
 }
 
 func TestTheOutlineOpensTheSectionsOfTheLayer(t *testing.T) {
-	texts, writer, raw := testsupport.NewVault(t, "outline.pdf", "outline.pdf")
-	testsupport.CreateText(t, writer, extract.Request{Path: "outline.pdf"})
+	space, raw := writeLayerOf(t, "outline.pdf", "outline.pdf")
 	book, err := testsupport.NewWorkers(t).Read(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	sections := testsupport.ReadLive(t, texts, "outline.pdf").GetHeadings()
+	sections := testsupport.ReadPutText(t, space, "outline.pdf").GetHeadings()
 
 	if len(sections) != len(book.Parts) {
 		t.Fatalf("%d sections, want the %d the outline names", len(sections), len(book.Parts))
@@ -84,28 +92,17 @@ func TestTheOutlineOpensTheSectionsOfTheLayer(t *testing.T) {
 
 func TestAFileWithNoTextLayerGetsNoVersion(t *testing.T) {
 	for name, raw := range map[string][]byte{
-		"scan.pdf":      nil,
+		"scan.pdf":      testsupport.ReadFixture(t, "scan.pdf"),
 		"corrupted.pdf": []byte("INVALID_PDF_HEADER"),
 	} {
 		t.Run(name, func(t *testing.T) {
-			if raw == nil {
-				raw = testsupport.ReadFixture(t, name)
-			}
-			files := hosttest.CreateOnDisk(t, "vault", map[string]string{name: string(raw)})
-			texts := hosttest.NewTexts("vault", pluginID)
-			texts.WriteFile(name, raw)
-			texts.SetStore(pluginID, files.Store())
-			queue := hosttest.NewQueue()
-			writer := testsupport.NewWriter(t, testsupport.NewFiles(files), files, texts, queue)
+			space, queue := newSpaceWith(name, raw), testsupport.NewQueue()
+			writer := testsupport.NewWriter(t, testsupport.NewSpaces(space), queue, testsupport.NewWorkers(t))
 
 			testsupport.CreateText(t, writer, extract.Request{Path: name})
 
-			listing, err := texts.ListVersions(t.Context(), name)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(listing.Versions) != 0 {
-				t.Errorf("versions %v, want none", listing.Versions)
+			if puts := space.Texts.ListPuts(); len(puts) != 0 {
+				t.Errorf("versions %v, want none", puts)
 			}
 			if tasks := queue.ListTasks(); len(tasks) != 0 {
 				t.Errorf("tasks %v, want none", tasks)
@@ -115,65 +112,78 @@ func TestAFileWithNoTextLayerGetsNoVersion(t *testing.T) {
 }
 
 func TestTheTextLayerIsRecordedInTheVaultTheRequestNames(t *testing.T) {
-	raw := testsupport.ReadFixture(t, "tiny.pdf")
-	physics := hosttest.New("Physics")
-	chemistry := hosttest.New("Chemistry")
-	physics.LinkBeside(chemistry)
-	chemistry.WriteFile("tiny.pdf", string(raw))
-	texts := hosttest.NewTexts("Physics", pluginID)
-	other := texts.With("Chemistry")
-	other.WriteFile("tiny.pdf", raw)
-	other.SetStore(pluginID, chemistry.Store())
-	writer := testsupport.NewWriter(t, testsupport.NewFiles(physics), physics, texts, hosttest.NewQueue())
+	physics, chemistry := testsupport.NewSpace("Physics"), testsupport.NewSpace("Chemistry")
+	chemistry.Vault.SetFile("tiny.pdf", []byte("Alpha"))
+	spaces := testsupport.NewSpaces(physics, chemistry)
+	writer := testsupport.NewWriter(t, spaces, testsupport.NewQueue(), newStubEngine())
 
 	testsupport.CreateText(t, writer, extract.Request{Vault: "Chemistry", Path: "tiny.pdf"})
 
-	if text := testsupport.ReadLive(t, other, "tiny.pdf"); text.Version().Kind != extract.TextKind {
-		t.Errorf("Chemistry's live version is %+v", text.Version())
+	if asked := spaces.TakeAskedIDs(); !slices.Equal(slices.Compact(asked), []domain.VaultID{"Chemistry"}) {
+		t.Errorf("the writer asked for the vaults %q, want Chemistry only", asked)
 	}
-	inShown, err := texts.ListVersions(t.Context(), "tiny.pdf")
-	if err != nil {
+	if text := testsupport.ReadPutText(t, chemistry, "tiny.pdf"); text.Text != "Alpha" {
+		t.Errorf("the text in Chemistry is %q, want Alpha", text.Text)
+	}
+}
+
+func TestCreateTextKeepsTheVaultActiveOnEntry(t *testing.T) {
+	atlas, botany := testsupport.NewSpace("Atlas"), testsupport.NewSpace("Botany")
+	atlas.Vault.SetFile("books/tiny.pdf", []byte("Alpha"))
+	botany.Vault.SetFile("books/tiny.pdf", []byte("Alpha"))
+	spaces, queue := testsupport.NewSpaces(atlas, botany), testsupport.NewQueue()
+	writer := testsupport.NewWriter(t, spaces, queue, newStubEngine())
+	release := queue.Hold()
+
+	if err := writer.CreateText(t.Context(), extract.Request{Path: "books/tiny.pdf"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(inShown.Versions) != 0 {
-		t.Errorf("the shown vault holds %+v, want no version", inShown.Versions)
+	spaces.Show("Botany")
+	release()
+	writer.Wait()
+
+	if inAtlas, inBotany := atlas.Texts.ListPuts(), botany.Texts.ListPuts(); len(inAtlas) != 1 || len(inBotany) != 0 {
+		t.Errorf("the versions in Atlas are %+v and in Botany %+v, want one in Atlas", inAtlas, inBotany)
+	}
+}
+
+func TestCreateTextWithNoShownVaultFails(t *testing.T) {
+	space, queue := testsupport.NewSpace("vault"), testsupport.NewQueue()
+	space.Vault.SetError("GetVault", host.ErrNoVault)
+	writer := testsupport.NewWriter(t, testsupport.NewSpaces(space), queue, newStubEngine())
+
+	err := writer.CreateText(t.Context(), extract.Request{Path: "a.pdf"})
+	writer.Wait()
+
+	if works, _ := queue.ListWorks(); err == nil || err.Error() != "get the shown vault: "+host.ErrNoVault.Error() || len(works) != 0 {
+		t.Errorf("CreateText = %v with the works %+v, want the failure to get the vault and no work", err, works)
 	}
 }
 
 func TestCreateTextWritesTheLayerInATurnOfTheQueue(t *testing.T) {
-	raw := testsupport.ReadFixture(t, "tiny.pdf")
-	files := hosttest.CreateOnDisk(t, "vault", map[string]string{"tiny.pdf": string(raw)})
-	texts := hosttest.NewTexts("vault", pluginID)
-	texts.WriteFile("tiny.pdf", raw)
-	queue := hosttest.NewQueue()
-	held, err := queue.EnqueueWork(t.Context(), host.Work{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	texts.SetStore(pluginID, files.Store())
-	writer := testsupport.NewWriter(t, testsupport.NewFiles(files), files, texts, queue)
+	space, queue := newSpaceWith("books/tiny.pdf", []byte("Alpha")), testsupport.NewQueue()
+	writer := testsupport.NewWriter(t, testsupport.NewSpaces(space), queue, newStubEngine())
+	release := queue.Hold()
 
-	if err := writer.CreateText(t.Context(), extract.Request{Path: "tiny.pdf"}); err != nil {
+	if err := writer.CreateText(t.Context(), extract.Request{Path: "books/tiny.pdf"}); err != nil {
 		t.Fatalf("CreateText: %v", err)
 	}
-	listing, err := texts.ListVersions(t.Context(), "tiny.pdf")
-	if err != nil {
-		t.Fatal(err)
+	if reads := space.Vault.ListReads(); len(reads) != 0 {
+		t.Fatalf("%v were read while the queue is held, want none", reads)
 	}
-	if len(listing.Versions) != 0 {
-		t.Fatalf("versions %v while the queue is held, want none", listing.Versions)
-	}
-	if err := held.Release(); err != nil {
-		t.Fatal(err)
-	}
+	release()
 	writer.Wait()
 
-	listing, err = texts.ListVersions(t.Context(), "tiny.pdf")
-	if err != nil {
-		t.Fatal(err)
+	if puts := space.Texts.ListPuts(); len(puts) != 1 {
+		t.Errorf("versions %v after the turn, want the text layer", puts)
 	}
-	if len(listing.Versions) != 1 {
-		t.Errorf("versions %v after the turn, want the text layer", listing.Versions)
+	works, releases := queue.ListWorks()
+	if len(works) != 1 || works[0].IsUserStarted || releases != 1 {
+		t.Errorf("the works are %+v with %d turns released, want one background work and its turn released", works, releases)
+	}
+	task := host.Task{ID: "text:books/tiny.pdf", Title: "Reading the text of tiny.pdf", Detail: "books/tiny.pdf", Unit: host.UnitThings}
+	if reports := queue.ListReports(); !slices.Equal(reports, []host.Task{task}) {
+		t.Errorf("the reports are %+v, want %+v", reports, task)
 	}
 	if tasks := queue.ListTasks(); len(tasks) != 0 {
 		t.Errorf("tasks %v after the layer was written, want none", tasks)
@@ -181,44 +191,58 @@ func TestCreateTextWritesTheLayerInATurnOfTheQueue(t *testing.T) {
 }
 
 func TestTheWriterIgnoresARepeatedAndALateRequest(t *testing.T) {
-	raw := testsupport.ReadFixture(t, "tiny.pdf")
-	files := hosttest.CreateOnDisk(t, "vault", map[string]string{"tiny.pdf": string(raw)})
-	texts := hosttest.NewTexts("vault", pluginID)
-	texts.WriteFile("tiny.pdf", raw)
-	queue := hosttest.NewQueue()
-	held, err := queue.EnqueueWork(t.Context(), host.Work{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	texts.SetStore(pluginID, files.Store())
-	writer := testsupport.NewWriter(t, testsupport.NewFiles(files), files, texts, queue)
+	space, queue := newSpaceWith("tiny.pdf", []byte("Alpha")), testsupport.NewQueue()
+	engine := newStubEngine()
+	writer := testsupport.NewWriter(t, testsupport.NewSpaces(space), queue, engine)
+	request := extract.Request{Path: "tiny.pdf"}
+	release := queue.Hold()
 
-	if err := writer.CreateText(t.Context(), extract.Request{Path: "tiny.pdf"}); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		if err := writer.CreateText(t.Context(), request); err != nil {
+			t.Fatal(err)
+		}
 	}
-	// Duplicate call while running is a no-op
-	if err := writer.CreateText(t.Context(), extract.Request{Path: "tiny.pdf"}); err != nil {
-		t.Fatal(err)
-	}
-	// Close cancels running task and unlocks
-	writer.Close()
-	if err := held.Release(); err != nil {
-		t.Error(err)
-	}
-
-	// CreateText after Close is a no-op
-	if err := writer.CreateText(t.Context(), extract.Request{Path: "tiny.pdf"}); err != nil {
-		t.Fatal(err)
-	}
+	release()
 	writer.Wait()
-	listing, err := texts.ListVersions(t.Context(), "tiny.pdf")
-	if err != nil {
+	if puts := space.Texts.ListPuts(); len(puts) != 1 {
+		t.Errorf("a request repeated while its layer is written made the versions %+v, want one", puts)
+	}
+
+	writer.Close()
+	testsupport.CreateText(t, writer, request)
+	if puts := space.Texts.ListPuts(); len(puts) != 1 {
+		t.Errorf("a request after Close made the versions %+v, want the one of before", puts)
+	}
+}
+
+func TestCloseStopsAWaitingLayerWithNoFailedTask(t *testing.T) {
+	space, queue := newSpaceWith("tiny.pdf", []byte("Alpha")), testsupport.NewQueue()
+	writer := testsupport.NewWriter(t, testsupport.NewSpaces(space), queue, newStubEngine())
+	queue.Hold()
+	if err := writer.CreateText(t.Context(), extract.Request{Path: "tiny.pdf"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(listing.Versions) != 0 {
-		t.Errorf("versions %v after Close, want none", listing.Versions)
+
+	writer.Close()
+
+	if puts, tasks := space.Texts.ListPuts(), queue.ListTasks(); len(puts) != 0 || len(tasks) != 0 {
+		t.Errorf("Close made the versions %+v and the tasks %+v, want none", puts, tasks)
 	}
-	if tasks := queue.ListTasks(); len(tasks) != 0 {
-		t.Errorf("tasks %v after Close, want none", tasks)
+}
+
+func TestAChangedFileIsReadAgainAndAnUnchangedOneIsNot(t *testing.T) {
+	space, engine := newSpaceWith("a.pdf", []byte("Alpha")), newStubEngine()
+	writer := testsupport.NewWriter(t, testsupport.NewSpaces(space), testsupport.NewQueue(), engine)
+
+	testsupport.CreateText(t, writer, extract.Request{Path: "a.pdf"})
+	testsupport.CreateText(t, writer, extract.Request{Path: "a.pdf"})
+	space.Vault.SetFile("a.pdf", []byte("Beta"))
+	testsupport.CreateText(t, writer, extract.Request{Path: "a.pdf"})
+
+	if contents := engine.listContents(); !slices.Equal(contents, []string{"Alpha", "Beta"}) {
+		t.Errorf("the engine read %q, want each content once", contents)
+	}
+	if text := testsupport.ReadPutText(t, space, "a.pdf"); text.Text != "Beta" {
+		t.Errorf("the text of the changed file is %q, want Beta", text.Text)
 	}
 }

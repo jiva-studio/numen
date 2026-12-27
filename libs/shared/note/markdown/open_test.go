@@ -41,7 +41,7 @@ func TestASpliceOutsideTheBodyIsRefused(t *testing.T) {
 	}{
 		{"beginning before the body", -1, 2},
 		{"ending before it begins", 3, 1},
-		{"reaching past the end", 0, 999},
+		{"reaching one byte past the end", 0, len("body\n") + 1},
 	} {
 		if err := d.ReplaceBody(one.start, one.end, "x"); err == nil {
 			t.Errorf("%s: %d:%d was allowed", one.name, one.start, one.end)
@@ -90,5 +90,23 @@ func TestOpenSplitsTheProseFromTheFrontmatterAndSaveRestoresTheFrontmatter(t *te
 				t.Errorf("saved %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+func TestIsFrontmatterStart(t *testing.T) {
+	for text, want := range map[string]bool{
+		"---\nid: x\n---\nMine.\n":   true,
+		"---\r\nid: x\r\n---\r\n":    true,
+		"\ufeff---\nid: x\n---\n":    true,
+		"---":                        false,
+		"--- a line\n":               false,
+		"----\n":                     false,
+		"Mine.\n---\nid: x\n---\n":   false,
+		"\n---\nid: x\n---\nMine.\n": false,
+		"":                           false,
+	} {
+		if got := markdown.IsFrontmatterStart(text); got != want {
+			t.Errorf("IsFrontmatterStart(%q) = %v, want %v", text, got, want)
+		}
 	}
 }

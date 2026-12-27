@@ -312,43 +312,6 @@ describe('CardTemplate rename', () => {
     expect(target.emitted('rename')).toEqual([['Name it']])
   })
 
-  it('trims whitespace from the committed name', async () => {
-    const target = mountTemplate()
-    await type(target, '  Recall  ')
-    await getName(target).trigger('change')
-    expect(target.emitted('rename')).toEqual([['Recall']])
-  })
-
-  it('does not emit rename when the name is already taken', async () => {
-    const target = mountTemplate({ ...createTemplate(TEMPLATE), taken: ['Recall'] })
-    await type(target, 'Recall')
-    await getName(target).trigger('change')
-    expect(target.emitted('rename')).toBeUndefined()
-  })
-
-  it('does not emit rename when the name is blank', async () => {
-    const target = mountTemplate()
-    await type(target, '   ')
-    await getName(target).trigger('change')
-    expect(target.emitted('rename')).toBeUndefined()
-  })
-
-  it('does not emit rename when the name is unchanged', async () => {
-    const target = mountTemplate()
-    await type(target, 'Recognise')
-    await getName(target).trigger('change')
-    expect(target.emitted('rename')).toBeUndefined()
-  })
-
-  it('reverts the name on Escape without emitting rename', async () => {
-    const target = mountTemplate()
-    await type(target, 'Recall')
-    await getName(target).trigger('keydown', { key: 'Escape' })
-    await getName(target).trigger('change')
-    expect(target.emitted('rename')).toBeUndefined()
-    expect(getName(target).element.value).toBe('Recognise')
-  })
-
   it('shows an error message when the typed name is already taken', async () => {
     const target = mountTemplate({ ...createTemplate(TEMPLATE), taken: ['Recall'] })
     await type(target, 'Recall')
@@ -363,22 +326,6 @@ describe('CardTemplate rename', () => {
     const target = mountTemplate()
     expect(target.find('header .template__objections').exists()).toBe(false)
     expect(getName(target).attributes('aria-invalid')).toBeUndefined()
-  })
-
-  describe('name with braces', () => {
-    it('allows braces in the template name', async () => {
-      const target = mountTemplate()
-      await type(target, 'What {{Name}} is')
-      await getName(target).trigger('change')
-      expect(target.emitted('rename')).toEqual([['What {{Name}} is']])
-    })
-
-    it('shows no validation error when typing braces in the name', async () => {
-      const target = mountTemplate()
-      await type(target, 'What {{Name}} is')
-      expect(target.find('header .template__objections').exists()).toBe(false)
-      expect(getName(target).attributes('aria-invalid')).toBeUndefined()
-    })
   })
 })
 

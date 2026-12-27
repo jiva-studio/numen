@@ -32,6 +32,16 @@ func (v *Vaults) GetVaults(ctx context.Context) ([]domain.Vault, error) {
 	return v.client.Vaults.GetVaults(ctx)
 }
 
+// GetVault returns the vault the window shows, and host.ErrNoVault when it shows none.
+func (v *Vaults) GetVault(ctx context.Context) (domain.Vault, error) {
+	return v.client.Vaults.GetVault(ctx)
+}
+
+// AddVault adds the folder as a vault anyone may write, also when this plugin manages the vault in it.
+func (v *Vaults) AddVault(ctx context.Context, path, name string) (domain.Vault, error) {
+	return v.client.Vaults.AddVault(ctx, path, name)
+}
+
 func (v *Vaults) GetFiles(id domain.VaultID) ports.Files {
 	return v.names.GetFiles(id, v.client.Files.With(id))
 }

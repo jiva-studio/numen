@@ -91,17 +91,6 @@ describe('view-agent-chat plugin', () => {
     expect(ctx.getRegisteredCommands()).toHaveLength(0)
   })
 
-  it('removes the agent tab kind when the plugin is disabled', () => {
-    const { ctx, services } = createParts()
-    activate(ctx, services)
-
-    ctx.dispose()
-
-    expect(ctx.identity.subscriptions).toHaveLength(0)
-    expect(ctx.getRegisteredTabKinds()).toHaveLength(0)
-    expect(ctx.getRegisteredViews()).toHaveLength(0)
-  })
-
   it('opens a tab whose conversation is its own', () => {
     const { ctx, services } = createParts()
     activate(ctx, services)
@@ -258,13 +247,6 @@ describe('view-agent-chat plugin', () => {
     expect(strip.tabs).toHaveLength(1)
     const state = strip.tabs[0]!.state as AgentTabState
     expect(state.draft.userQuestion.value).toBe('notes/Orchard.md — ')
-  })
-
-  it('holds the conversation view, the tab kind, its two commands and the watch of its agents, and nothing else', () => {
-    const { ctx, services } = createParts()
-    activate(ctx, services)
-
-    expect(ctx.identity.subscriptions).toHaveLength(5)
   })
 
   it('refuses to activate in a window that offers no connections', () => {

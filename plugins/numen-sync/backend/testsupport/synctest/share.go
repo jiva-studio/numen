@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
@@ -52,16 +51,6 @@ type ShareState struct {
 func NewReaderComputer(t *testing.T, server *Server, clock *Clock, vault string) *Computer {
 	t.Helper()
 	return NewUnsubscribedComputer(t, server, clock, vault, NewWords(t))
-}
-
-func NewUnsignedComputer(t *testing.T, server *Server, clock *Clock, vault string) *Computer {
-	t.Helper()
-	c := NewComputer(t, server, clock, hosttest.New(vault))
-	c.Fake.StartRestore(NewWords(t))
-	if err := c.Client.CompleteRestore(t.Context(), nil); err != nil {
-		t.Fatal(err)
-	}
-	return c
 }
 
 func (c *Computer) GetReaderCode(ctx context.Context) (ReaderCode, error) {
@@ -123,11 +112,4 @@ func (c *Computer) ListReceived(ctx context.Context) ([]ReceivedShare, error) {
 
 func (c *Computer) ConnectVault(ctx context.Context, id domain.VaultID) error {
 	return catalog.NewConnectVault(c.CatalogDeps()).Execute(ctx, catalog.ConnectInput{VaultID: id, Mode: catalog.ModeNew, RemoteID: ""})
-}
-
-func (c *Computer) MoveNote(t *testing.T, id domain.VaultID, from, folder string) {
-	t.Helper()
-	if _, err := c.Vaults.With(id).MoveNotes(t.Context(), []string{from}, folder); err != nil {
-		t.Fatal(err)
-	}
 }

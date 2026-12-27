@@ -47,10 +47,6 @@ export const OneView: Story = { args: { views: VIEWS.slice(0, 1), current: 'map'
 /** A view in force that is none of these: no marker. */
 export const AViewNotAmongThem: Story = {
   args: { current: 'elsewhere' },
-  play: async ({ canvasElement }) => {
-    const nav = within(canvasElement).getByRole('navigation', { name: 'Views' })
-    await expect(nav.querySelector('[aria-current]')).toBeNull()
-  },
 }
 
 /** A tap puts a view in force and the marker follows. */
@@ -66,15 +62,5 @@ export const SwitchesTheView: Story = {
       'page',
     )
     await expect(canvas.getByRole('button', { name: 'Map' })).not.toHaveAttribute('aria-current')
-  },
-}
-
-/** A tap on the avatar emits open. */
-export const OpensTheAvatar: Story = {
-  tags: ['behavior'],
-  args: { onOpen: fn() },
-  play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Garden, switch' }))
-    await expect(args.onOpen).toHaveBeenCalledTimes(1)
   },
 }

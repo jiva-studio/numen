@@ -9,7 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport/vaulttest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 )
 
@@ -19,7 +19,7 @@ const today = "2026-11-14"
 // writes, another window replaces the note with what edit returns, so that write finds the
 // note changed since its read.
 type writer struct {
-	vault *hosttest.Vault
+	vault *vaulttest.Vault
 	edit  func(content string) string
 	stale int
 
@@ -33,8 +33,8 @@ func (w *writer) Write(ctx context.Context, path string, content []byte, baselin
 	isStale := w.writes <= w.stale
 	w.mu.Unlock()
 	if isStale {
-		now, _ := w.vault.ReadContent(path)
-		w.vault.WriteFile(path, w.edit(now))
+		now, _ := w.vault.GetNote(path)
+		w.vault.SetNote(path, w.edit(now))
 	}
 	return w.vault.Write(ctx, path, content, baseline)
 }
@@ -49,10 +49,9 @@ type discardStore struct{}
 
 func (discardStore) StoreNote(string, []byte, domain.FileStat) {}
 
-func setup(t *testing.T, path, content string) (*hosttest.Vault, *writer, *SetTaskDone) {
+func setup(t *testing.T, path, content string) (*vaulttest.Vault, *writer, *SetTaskDone) {
 	t.Helper()
-	vault := hosttest.New("notes")
-	vault.WriteFile(path, content)
+	vault := vaulttest.New(map[string]string{path: content})
 	w := &writer{vault: vault}
 	return vault, w, New(vault, w, discardStore{}, &sync.Mutex{})
 }
@@ -66,9 +65,9 @@ func execute(t *testing.T, u *SetTaskDone, req Request) Result {
 	return result
 }
 
-func content(t *testing.T, vault *hosttest.Vault, path string) string {
+func content(t *testing.T, vault *vaulttest.Vault, path string) string {
 	t.Helper()
-	text, ok := vault.ReadContent(path)
+	text, ok := vault.GetNote(path)
 	if !ok {
 		t.Fatalf("%s is gone", path)
 	}
@@ -195,7 +194,7 @@ func TestExecuteUnticksATickedTaskAndRemovesItsCompletionDate(t *testing.T) {
 
 func TestExecuteFindsALineThatMovedByItsText(t *testing.T) {
 	vault, _, u := setup(t, "a.md", "- [ ] one\n- [ ] two\n")
-	vault.WriteFile("a.md", "new first\nnew second\n- [ ] one\n- [ ] two\n")
+	vault.SetNote("a.md", "new first\nnew second\n- [ ] one\n- [ ] two\n")
 
 	got := execute(t, u, tick("a.md", 2, "- [ ] two"))
 
@@ -361,7 +360,7 @@ func TestExecuteRefusesANoteThatChangedSinceTheReadTwiceAsStale(t *testing.T) {
 func TestExecuteReturnsTheHostFailureAsAnError(t *testing.T) {
 	t.Run("no vault", func(t *testing.T) {
 		vault, _, u := setup(t, "a.md", "- [ ] one\n")
-		vault.Hide()
+		vault.Err = host.ErrNoVault
 
 		_, err := u.Execute(t.Context(), tick("a.md", 1, "- [ ] one"))
 
@@ -371,7 +370,7 @@ func TestExecuteReturnsTheHostFailureAsAnError(t *testing.T) {
 	})
 	t.Run("a note the plugin may not write", func(t *testing.T) {
 		vault, _, u := setup(t, "a.md", "- [ ] one\n")
-		vault.RefuseWriting("a.md", host.ErrPermissionDenied)
+		vault.WriteErr = host.ErrPermissionDenied
 
 		_, err := u.Execute(t.Context(), tick("a.md", 1, "- [ ] one"))
 
@@ -388,8 +387,8 @@ func TestExecuteReturnsTheHostFailureAsAnError(t *testing.T) {
 
 		got, err := u.Execute(t.Context(), tick("a.md", 1, "- [ ] one"))
 
-		if err == nil && got.Refusal != RefusalNotFound {
-			t.Errorf("result = %+v, want an error or %q", got, RefusalNotFound)
+		if err != nil || got.Refusal != RefusalNotFound {
+			t.Errorf("result = %+v, %v, want %q", got, err, RefusalNotFound)
 		}
 	})
 }

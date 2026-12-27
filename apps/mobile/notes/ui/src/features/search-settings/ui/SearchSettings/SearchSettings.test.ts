@@ -1,25 +1,33 @@
 /**
- * The search settings screen of the phone over its core held in memory: the switch "Semantic search", the recipes
+ * The search settings screen of the phone over the real clients of the core: the switch "Semantic search", the recipes
  * the index keeps vectors of, and how far indexing the notes and indexing them by meaning are.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { browserTimer } from '@numen/mobile-ui'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
-import { COMPUTE_CONNECTION, createSearchCore } from '@/shared/testing/searchCore'
+import {
+  COMPUTE_CONNECTION,
+  CURRENT_RECIPE,
+  INDEX_STATS,
+  OLD_RECIPE,
+  createScriptedSearchClients,
+  createSettingsAnswer,
+  type SearchAnswer,
+  type SearchAnswers,
+} from '@/shared/testing/searchWire'
 import SearchSettings from './SearchSettings.vue'
 
 const mounted: VueWrapper[] = []
 
-async function openPage(options: Parameters<typeof createSearchCore>[0] = {}) {
-  const core = createSearchCore(options)
+async function openPage(answers: SearchAnswers = {}) {
   const page = mount(SearchSettings, {
-    props: { api: createSearchSettingsApi(core.clients), timer: browserTimer },
+    props: { api: createSearchSettingsApi(createScriptedSearchClients(answers)), timer: browserTimer },
     attachTo: document.body,
   })
   mounted.push(page)
   await flushPromises()
-  return { core, page }
+  return page
 }
 
 afterEach(() => {
@@ -29,7 +37,8 @@ afterEach(() => {
 
 describe('SearchSettings', () => {
   it('turns semantic search on through Numen Compute with the switch', async () => {
-    const { core, page } = await openPage()
+    const writeSettings = vi.fn<SearchAnswer<'writeSettings'>>(() => ({}))
+    const page = await openPage({ writeSettings })
     expect(page.text()).toContain('Semantic search')
     expect(
       page.get('[data-testid="semantic-search"] [role="switch"]').attributes('aria-checked'),
@@ -38,17 +47,25 @@ describe('SearchSettings', () => {
     await page.get('[data-testid="semantic-search"] [role="switch"]').trigger('click')
     await flushPromises()
 
-    expect(core.getSettings()).toMatchObject({
-      enabled: true,
-      connections: [{ connection: COMPUTE_CONNECTION }],
-    })
+    expect(writeSettings.mock.calls[0]?.[0].settings.map((one) => one.value)).toStrictEqual([
+      'true',
+      '"connection"',
+      JSON.stringify([{ connection: COMPUTE_CONNECTION }]),
+    ])
     expect(
       page.get('[data-testid="semantic-search"] [role="switch"]').attributes('aria-checked'),
     ).toBe('true')
   })
 
   it('lists the stored vectors with the one in use first and deletes another', async () => {
-    const { core, page } = await openPage()
+    const listVectorRecipes = vi.fn<SearchAnswer<'listVectorRecipes'>>(() => ({
+      recipes: [OLD_RECIPE, CURRENT_RECIPE],
+    }))
+    const deleteVectorRecipe = vi.fn<SearchAnswer<'deleteVectorRecipe'>>(() => {
+      listVectorRecipes.mockReturnValue({ recipes: [CURRENT_RECIPE] })
+      return {}
+    })
+    const page = await openPage({ listVectorRecipes, deleteVectorRecipe })
 
     const rows = page.findAll('[data-testid="vector-recipe"]')
     expect(rows.map((row) => row.text())).toStrictEqual([
@@ -67,14 +84,16 @@ describe('SearchSettings', () => {
     remove?.click()
     await flushPromises()
 
-    expect(core.listRecipes()).toHaveLength(1)
+    expect(deleteVectorRecipe.mock.calls.map(([sent]) => sent.recipe)).toStrictEqual([
+      OLD_RECIPE.recipe,
+    ])
     expect(page.findAll('[data-testid="vector-recipe"]')).toHaveLength(1)
   })
 
   it('says how far indexing by meaning is while semantic search is on', async () => {
-    const { page } = await openPage({
-      settings: { enabled: true },
-      chunks: { vectorCount: 3, chunkCount: 10 },
+    const page = await openPage({
+      getSettings: () => createSettingsAnswer({ enabled: true }),
+      getIndexStats: () => ({ ...INDEX_STATS, vectorCount: 3n, chunkCount: 10n }),
     })
 
     expect(page.text()).toContain('Indexed by meaning: 3 of 10')

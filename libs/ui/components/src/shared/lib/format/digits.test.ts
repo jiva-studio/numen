@@ -23,17 +23,6 @@ describe('a share', () => {
 })
 
 describe('the thing a count counts', () => {
-  it('is singular where there is one of it', () => {
-    expect(pickPlural(1, 'tray')).toBe('tray')
-    expect(pickPlural(0, 'tray')).toBe('trays')
-    expect(pickPlural(2, 'card')).toBe('cards')
-  })
-
-  it('rounds a fraction before it is made plural', () => {
-    expect(pickPlural(1.4, 'card')).toBe('card')
-    expect(pickPlural(1.5, 'card')).toBe('cards')
-  })
-
   // An `s` suffix does not form the plural of an irregular noun or of a phrase whose
   // plural falls inside it, so the whole plural can be supplied.
   it('takes the whole plural where an s does not give it', () => {

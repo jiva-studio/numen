@@ -12,7 +12,7 @@ import (
 // ListAccess is the List a window gives the plugins that have vault:manage, made of the use cases the window itself
 // changes the list with, so a plugin and the user see the same errors.
 type ListAccess struct {
-	add             *vaults.AddVault
+	add             vaults.AddPluginVault
 	rename          *vaults.RenameVault
 	remove          vaults.Remove
 	open            windowsession.OpenPluginVault
@@ -22,17 +22,17 @@ type ListAccess struct {
 
 // NewListAccess makes the list over the use cases, and current, the vault the window shows.
 func NewListAccess(
-	add *vaults.AddVault, rename *vaults.RenameVault, remove vaults.Remove, open windowsession.OpenPluginVault,
+	add vaults.AddPluginVault, rename *vaults.RenameVault, remove vaults.Remove, open windowsession.OpenPluginVault,
 	missing registry.FolderCheck, getCurrentVault func() domain.Vault,
 ) ListAccess {
 	return ListAccess{add: add, rename: rename, remove: remove, open: open, missing: missing, getCurrentVault: getCurrentVault}
 }
 
 // AddVault adds the folder at the absolute root. An empty name means the folder's name. A managedBy that is not empty
-// makes the vault one that only the plugin with that id writes.
-func (l ListAccess) AddVault(_ context.Context, root, name, managedBy string) (domain.Vault, error) {
-	added, err := l.add.ExecuteManaged(root, name, managedBy)
-	return added.Vault, err
+// makes the vault one that only the plugin with that id writes. The folder of a vault the calling plugin manages, added
+// with an empty managedBy, stays on the list under its name as a vault anyone may write.
+func (l ListAccess) AddVault(ctx context.Context, root, name, managedBy string) (domain.Vault, error) {
+	return l.add.Execute(ctx, root, name, managedBy)
 }
 
 func (l ListAccess) RenameVault(ctx context.Context, id domain.VaultID, name string) (domain.Vault, error) {

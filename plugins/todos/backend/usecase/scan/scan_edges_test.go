@@ -12,9 +12,9 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
 	"github.com/jiva-studio/numen/plugins/todos/backend/index"
+	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport/vaulttest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 )
 
@@ -119,7 +119,7 @@ func TestScanPropagatesErrorsFromListerReaderAndFrontmatter(t *testing.T) {
 	errBoom := errors.New("boom")
 
 	t.Run("lister error", func(t *testing.T) {
-		vault := hosttest.New("notes")
+		vault := vaulttest.New(nil)
 		idx := newTasks(vault, errNoteLister{err: errBoom}, vault, todo.ParseNote)
 		if err := idx.Scan(t.Context()); !errors.Is(err, errBoom) {
 			t.Errorf("Scan error = %v, want %v", err, errBoom)
@@ -131,7 +131,7 @@ func TestScanPropagatesErrorsFromListerReaderAndFrontmatter(t *testing.T) {
 
 	t.Run("reader vault error", func(t *testing.T) {
 		f := newFixture(map[string]string{"a.md": "- [ ] one"})
-		f.vault.Refuse("a.md", host.ErrNoVault)
+		f.vault.Refused["a.md"] = host.ErrNoVault
 		if err := f.index.Scan(t.Context()); !errors.Is(err, host.ErrNoVault) {
 			t.Errorf("Scan error = %v, want ErrNoVault", err)
 		}
@@ -141,8 +141,7 @@ func TestScanPropagatesErrorsFromListerReaderAndFrontmatter(t *testing.T) {
 	})
 
 	t.Run("frontmatter error", func(t *testing.T) {
-		vault := hosttest.New("notes")
-		vault.WriteFile("a.md", "- [ ] one")
+		vault := vaulttest.New(map[string]string{"a.md": "- [ ] one"})
 		idx := newTasks(vault, vault, errFrontmatter{err: errBoom}, todo.ParseNote)
 		if err := idx.Scan(t.Context()); !errors.Is(err, errBoom) {
 			t.Errorf("Scan error = %v, want %v", err, errBoom)
@@ -198,7 +197,7 @@ func TestRefreshHandlesInitialScanRenamesOnlyAndFullCheckErrors(t *testing.T) {
 		f := newFixture(map[string]string{"a.md": "- [ ] a1", "b.md": "- [ ] b1"})
 		f.scan(t)
 
-		f.vault.WriteFile("b.md", "- [ ] b2")
+		f.vault.SetNote("b.md", "- [ ] b2")
 		f.refresh(t, "a.md")
 
 		if got, want := texts(f.list()), []string{"a.md: a1", "b.md: b1"}; !reflect.DeepEqual(got, want) {
@@ -223,8 +222,7 @@ func TestRefreshHandlesInitialScanRenamesOnlyAndFullCheckErrors(t *testing.T) {
 	t.Run("refresh propagates stat, lister, and frontmatter errors", func(t *testing.T) {
 		errBoom := errors.New("boom")
 
-		vault := hosttest.New("notes")
-		vault.WriteFile("a.md", "- [ ] one")
+		vault := vaulttest.New(map[string]string{"a.md": "- [ ] one"})
 		override := &statOverrideReader{reader: newReader(vault)}
 		idx := newTasks(override, vault, vault, todo.ParseNote)
 		if err := idx.Scan(t.Context()); err != nil {
@@ -365,9 +363,7 @@ func TestVisitPreservesChangedAndFirstErrorAndContextCancellation(t *testing.T) 
 }
 
 func TestCheckNoteRecordFailureDropAndIsSameEdgeCases(t *testing.T) {
-	vault := hosttest.New("notes")
-	vault.WriteFile("a.md", "- [ ] one")
-	vault.WriteFile("empty.md", "no tasks")
+	vault := vaulttest.New(map[string]string{"a.md": "- [ ] one", "empty.md": "no tasks"})
 	baseReader := newReader(vault)
 	override := &statOverrideReader{reader: baseReader}
 	idx := newTasks(override, vault, vault, todo.ParseNote)

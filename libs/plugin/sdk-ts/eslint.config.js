@@ -6,8 +6,6 @@ export default tseslint.config(
     extraIgnores: [
       'eslint.config.js',
       'vitest.config.ts',
-      'stories/vitest.config.ts',
-      'stories/.storybook/**',
     ],
   }),
 

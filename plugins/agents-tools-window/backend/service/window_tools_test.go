@@ -1,7 +1,6 @@
 package service_test
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -10,11 +9,8 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest/windowtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-tools-window/backend/api"
+	"github.com/jiva-studio/numen/plugins/agents-tools-window/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/agents-tools-window/backend/service"
 )
 
@@ -25,24 +21,17 @@ const (
 	guidePath = "library/Bird Guide.pdf"
 	bookPath  = "library/Marsh Book.epub"
 	talkPath  = "recordings/Marsh Talk.mp3"
-	pdfBytes  = "%PDF-1.7\n\x00\x01binary body"
 )
 
 type windowTools struct {
-	window   *windowtest.Window
+	window   *testsupport.Window
 	registry *tools.Registry
 }
 
 func newWindowTools(t *testing.T) windowTools {
 	t.Helper()
-	vault := hosttest.New(testVault)
-	vault.WriteFile(notePath, "---\nid: 01H7X1234567890ABCDEFGHJKM\ntitle: Gray Heron\n---\nHerons fish at dusk.")
-	vault.WriteFile(guidePath, pdfBytes)
-	vault.WriteFile(bookPath, "PK\x03\x04epub body")
-	vault.WriteFile(talkPath, "ID3\x00\x03audio")
-
-	window := windowtest.NewWindow(vault)
-	return windowTools{window: window, registry: newRegistry(t, service.Host{GetFiles: filesOf(vault), Window: window})}
+	window := new(testsupport.Window)
+	return windowTools{window: window, registry: newRegistry(t, service.Host{Window: window})}
 }
 
 func newRegistry(t *testing.T, on service.Host) *tools.Registry {
@@ -149,6 +138,7 @@ func TestNoteFocusDescriptionExplainsWhenToMoveTheWindow(t *testing.T) {
 
 func TestNoteFocusReturnsTheFocusedNoteAndMovesTheWindowToIt(t *testing.T) {
 	w := newWindowTools(t)
+	w.window.Note = host.FocusedNote{Path: notePath, Title: "Gray Heron", ID: "01H7X1234567890ABCDEFGHJKM"}
 	var out struct {
 		Note struct {
 			Path  string `json:"path"`
@@ -162,17 +152,7 @@ func TestNoteFocusReturnsTheFocusedNoteAndMovesTheWindowToIt(t *testing.T) {
 	if out.Note.Path != notePath || out.Note.Title != "Gray Heron" || out.Note.ID != "01H7X1234567890ABCDEFGHJKM" {
 		t.Errorf("note %+v", out.Note)
 	}
-	if focused := w.window.GetFocusedNotes(); !slices.Equal(focused, []string{notePath}) {
-		t.Errorf("the window received a call to focus %v", focused)
-	}
-}
-
-func TestNoteFocusOfNoteNotInVaultIsAToolErrorAndMovesNothing(t *testing.T) {
-	w := newWindowTools(t)
-	if failure := w.call(t, "note_focus", `{"path":"notes/Gone.md"}`, nil, nil); failure == "" {
-		t.Error("a note not in the vault was focused")
-	}
-	if focused := w.window.GetFocusedNotes(); len(focused) != 0 {
+	if focused := w.window.FocusedNotes; !slices.Equal(focused, []string{notePath}) {
 		t.Errorf("the window received a call to focus %v", focused)
 	}
 }
@@ -190,8 +170,8 @@ func TestSourceFocusPassesSpansAndReturnsPathAndCount(t *testing.T) {
 	if out.Path != guidePath || out.HighlightCount == nil || *out.HighlightCount != 2 {
 		t.Errorf("returned %+v", out)
 	}
-	want := []windowtest.FocusRequest{{Path: guidePath, Spans: []host.ByteSpan{{Start: 1500, Length: 80}, {Start: 400, Length: 700}}}}
-	if got := w.window.GetFocusRequests(); !reflect.DeepEqual(got, want) {
+	want := []testsupport.FocusRequest{{Path: guidePath, Spans: []host.ByteSpan{{Start: 1500, Length: 80}, {Start: 400, Length: 700}}}}
+	if got := w.window.FocusedFiles; !reflect.DeepEqual(got, want) {
 		t.Errorf("the window received %+v, want %+v", got, want)
 	}
 }
@@ -208,26 +188,15 @@ func TestSourceFocusWithNoSpansOpensTheFileAtItsBeginning(t *testing.T) {
 	if out.Path != guidePath || out.HighlightCount == nil || *out.HighlightCount != 0 {
 		t.Errorf("returned %+v", out)
 	}
-	got := w.window.GetFocusRequests()
+	got := w.window.FocusedFiles
 	if len(got) != 1 || got[0].Path != guidePath || len(got[0].Spans) != 0 {
 		t.Errorf("the window received %+v", got)
 	}
 }
 
-func TestSourceFocusReportsAHostErrorAsAToolError(t *testing.T) {
-	w := newWindowTools(t)
-	if failure := w.call(t, "source_focus", `{"path":"library/Gone.pdf"}`, nil, nil); failure == "" {
-		t.Error("a file not in the vault was reported as shown")
-	}
-	w.window.SetNoWindow()
-	if failure := w.call(t, "source_focus", `{"path":"library/Bird Guide.pdf"}`, nil, nil); failure == "" {
-		t.Error("a host with no window reported the file as shown")
-	}
-}
-
 func (w windowTools) readTabs(t *testing.T, tabs []host.OpenTab, activeID string) tabsOutput {
 	t.Helper()
-	w.window.SetOpenTabs(tabs, activeID)
+	w.window.Tabs, w.window.ActiveID = tabs, activeID
 	var out tabsOutput
 	if failure := w.call(t, "window_tab_list", `{}`, nil, &out); failure != "" {
 		t.Fatal(failure)
@@ -311,73 +280,6 @@ func TestWindowTabListReturnsThePlaceTheReaderReported(t *testing.T) {
 	}
 }
 
-// The place comes from the place the reader reported alone, so window_tab_list has no saved state
-// to fail on and returns no error for any tab.
-func TestWindowTabListReturnsNoErrorForAnyTab(t *testing.T) {
-	w := newWindowTools(t)
-	w.window.SetOpenTabs(getGuideTabs(), "tab-1")
-
-	var out struct {
-		Tabs []map[string]json.RawMessage `json:"tabs"`
-	}
-	if failure := w.call(t, "window_tab_list", `{}`, nil, &out); failure != "" {
-		t.Fatal(failure)
-	}
-	if len(out.Tabs) != len(getGuideTabs()) {
-		t.Fatalf("returned %d tabs, want %d", len(out.Tabs), len(getGuideTabs()))
-	}
-	for _, tab := range out.Tabs {
-		if message, hasError := tab["error"]; hasError {
-			t.Errorf("the tab %s returns the error %s", tab["tabId"], message)
-		}
-	}
-	if _, hasError := reflect.TypeFor[api.TabInfo]().FieldByName("Error"); hasError {
-		t.Error("api.TabInfo has the field Error; a tab whose reader reported no place has no place and no error")
-	}
-}
-
-func TestWindowToolsHostHasNoTextVersions(t *testing.T) {
-	if field, hasTexts := reflect.TypeFor[service.Host]().FieldByName("Texts"); hasTexts {
-		t.Errorf("service.Host has the field %s of type %s; window_tab_list reads the place from the place the reader reported alone", field.Name, field.Type)
-	}
-}
-
-func TestWindowTabListUsesTheCallFocusWithoutAWindow(t *testing.T) {
-	w := newWindowTools(t)
-	w.window.SetOpenTabs([]host.OpenTab{{ID: "tab-1", Kind: "note", Path: notePath, Title: "Gray Heron"}}, "tab-1")
-	w.window.SetNoWindow()
-
-	var out tabsOutput
-	if failure := w.call(t, "window_tab_list", `{}`, map[string]string{"focus": "notes/Inferred.md"}, &out); failure != "" {
-		t.Fatal(failure)
-	}
-	if len(out.Tabs) != 1 || out.Tabs[0].Path != "notes/Inferred.md" || out.ActiveTabID != "front-tab" || out.Tabs[0].Title != "Inferred" {
-		t.Fatalf("returned %+v, want the focus of the call as the one tab", out)
-	}
-	requirePlace(t, "the tab of the focus", out.Tabs[0].Place, "")
-
-	var none tabsOutput
-	if failure := w.call(t, "window_tab_list", `{}`, nil, &none); failure != "" {
-		t.Fatal(failure)
-	}
-	if len(none.Tabs) != 0 {
-		t.Errorf("returned %+v, want nothing open", none)
-	}
-}
-
-func TestWindowTabListPrefersWindowTabsToTheCallFocus(t *testing.T) {
-	w := newWindowTools(t)
-	w.window.SetOpenTabs([]host.OpenTab{{ID: "tab-1", Kind: "note", Path: notePath, Title: "Gray Heron"}}, "tab-1")
-
-	var out tabsOutput
-	if failure := w.call(t, "window_tab_list", `{}`, map[string]string{"focus": "notes/Inferred.md"}, &out); failure != "" {
-		t.Fatal(failure)
-	}
-	if len(out.Tabs) != 1 || out.Tabs[0].Path != notePath || out.ActiveTabID != "tab-1" {
-		t.Errorf("returned %+v, want the tab of the window", out)
-	}
-}
-
 func TestWindowTabListMarksATabWithoutAnIDInactive(t *testing.T) {
 	w := newWindowTools(t)
 	out := w.readTabs(t, []host.OpenTab{{ID: "", Kind: "note", Path: notePath, Title: "Gray Heron"}}, "")
@@ -386,23 +288,20 @@ func TestWindowTabListMarksATabWithoutAnIDInactive(t *testing.T) {
 	}
 }
 
-type failingListWindow struct {
-	*windowtest.Window
-}
+func TestAWindowToolReportsAHostErrorAsAToolError(t *testing.T) {
+	for name, arguments := range map[string]string{
+		"window_tab_list":     `{}`,
+		"window_tab_activate": `{"tabId":"tab-2"}`,
+		"note_focus":          `{"path":"notes/Heron.md"}`,
+		"source_focus":        `{"path":"library/Bird Guide.pdf"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWindowTools(t)
+			w.window.Err = errors.New("window bus failed")
 
-func (failingListWindow) ReadOpenTabs(context.Context) ([]host.OpenTab, string, error) {
-	return nil, "", errors.New("window bus failed")
-}
-
-func TestWindowTabListReportsAHostErrorAsAToolError(t *testing.T) {
-	vault := hosttest.New(testVault)
-	window := windowtest.NewWindow(vault)
-	w := windowTools{window: window, registry: newRegistry(t, service.Host{GetFiles: filesOf(vault), Window: failingListWindow{Window: window}})}
-	if failure := w.call(t, "window_tab_list", `{}`, nil, nil); !strings.Contains(failure, "window bus failed") {
-		t.Errorf("failure = %q, want window bus failed", failure)
+			if failure := w.call(t, name, arguments, nil, nil); !strings.Contains(failure, "window bus failed") {
+				t.Errorf("the tool error is %q, want window bus failed", failure)
+			}
+		})
 	}
-}
-
-func filesOf(vault *hosttest.Vault) func(domain.VaultID) host.FileReader {
-	return func(id domain.VaultID) host.FileReader { return vault.With(id) }
 }

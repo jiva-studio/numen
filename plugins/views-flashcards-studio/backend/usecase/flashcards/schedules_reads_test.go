@@ -18,8 +18,8 @@ import (
 // for the preset that schedules it.
 func TestCountingAVaultReadsItsDecksOnce(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Sanskrit.md":    preset("new_a_day: 8\nreviews_a_day: 45\n"),
 		"decks/One.md":   deckOf("Sanskrit", 2, 0),
 		"decks/Two.md":   deckOf("Sanskrit", 2, 100),
@@ -60,8 +60,8 @@ func TestCountingAVaultReadsItsDecksOnce(t *testing.T) {
 // A preset note is opened once however many decks name it.
 func TestAPresetIsOpenedOncePerCall(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Sanskrit.md":    preset("new_a_day: 8\nreviews_a_day: 45\n"),
 		"decks/One.md":   deckOf("Sanskrit", 2, 0),
 		"decks/Two.md":   deckOf("Sanskrit", 2, 100),
@@ -93,8 +93,8 @@ func TestAPresetIsOpenedOncePerCall(t *testing.T) {
 // both computed from that one read.
 func TestTheAnswerLogIsReadOnce(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"decks/Roots.md": deckOf("", 3, 0),
 	})
 	answer(t, s.run(t, getSaturday().AddDate(0, 0, -1)), "card000000", 6*time.Second)

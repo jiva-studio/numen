@@ -217,6 +217,23 @@ func TestSettingsTheCoreAnswersInAShapeThePhoneCannotNarrowAreNotPassedOn(t *tes
 	}
 }
 
+func TestSettingsResponseEscapesMarkupInJSON(t *testing.T) {
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil)
+	upstream := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if _, err := w.Write([]byte(`{"settingsJson":"notes < draft >"}`)); err != nil {
+			t.Fatal(err)
+		}
+	})
+	out := httptest.NewRecorder()
+	serveNarrowed(out, req, upstream, &v1.GetSettingsResponse{}, func(*v1.GetSettingsResponse) error { return nil })
+
+	if out.Code != http.StatusOK || out.Header().Get("Content-Type") != "application/json" ||
+		out.Header().Get("X-Content-Type-Options") != "nosniff" || strings.Contains(out.Body.String(), "<") {
+		t.Errorf("settings response = %d %v %q", out.Code, out.Header(), out.Body)
+	}
+}
+
 func TestSettingsFilterPassesOnTheErrorStatusOfTheCore(t *testing.T) {
 	refusal := `{"code":"not_found","message":"no such plugin"}`
 	core := &coreBehindFilter{t: t, contentType: "application/json", status: http.StatusNotFound, answer: []byte(refusal)}

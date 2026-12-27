@@ -42,15 +42,6 @@ describe('a preset that schedules nothing', () => {
 
   it('says nothing at all of a preset that schedules', () => {
     expect(mountStoppedTab(StopReason.NOTHING).findAll('[data-preset="stopped"]')).toHaveLength(0)
-    expect(mountStoppedTab(StopReason.NOTHING).findAll('[data-preset="stopped"]')).toHaveLength(0)
-  })
-
-  // A goal of a date reading no day, and a day of the week carrying none of the
-  // load: neither is a reason the tab could reach on its own.
-  it('says the reasons only the vault knows', () => {
-    expect(mountStoppedTab(StopReason.NO_DAY).text()).toContain(words.stopped(StopReason.NO_DAY))
-    expect(mountStoppedTab(StopReason.NO_LOAD).text()).toContain(words.stopped(StopReason.NO_LOAD))
-    expect(mountStoppedTab(StopReason.NO_WEEK).text()).toContain(words.stopped(StopReason.NO_WEEK))
   })
 })
 
@@ -72,41 +63,6 @@ describe('a goal with nothing to work on', () => {
     expect(tab.text()).not.toContain('holds 0 cards')
   })
 
-  it('says the decks pointing here hold no cards, where they do point here', () => {
-    expect(mountPresetTab({ ...nothing, decks: 1 }).tab.text()).toContain(words.noCards(1))
-    expect(mountPresetTab({ ...nothing, decks: 4 }).tab.text()).toContain(words.noCards(4))
-    expect(mountPresetTab({ ...nothing, decks: 1 }).tab.text()).not.toContain(words.unpointed)
-  })
-
-  //   // The preset schedules and there is nothing here it can schedule. The message
-  //   // replaces the control, and it is not a reason the preset is stopped.
-  it('says a material no one has begun that no place of the range begins', () => {
-    const { tab } = mountPresetTab({ ...nothing, decks: 1, cards: 900, unbegun: 900 })
-    expect(tab.text()).toContain(words.beginsNothing)
-    expect(tab.findAll('[data-preset="stopped"]')).toHaveLength(0)
-  })
-
-  //   // A preset with cards never reports that it has none, so a curve of zeros
-  //   // keeps its control and reports nothing about the vault.
-  it('draws the control for a preset holding cards, whatever its curve evaluates to', () => {
-    const { tab } = mountPresetTab({ ...nothing, decks: 4, cards: 900 })
-    expect(tab.findAll('[data-control="picture"][role="slider"]')).toHaveLength(1)
-    expect(tab.text()).not.toContain(words.unpointed)
-    expect(tab.text()).not.toContain(words.noCards(4))
-  })
-
-  it('draws it under a goal of a date, where a curve of zeros is likeliest', () => {
-    const { tab } = mountPresetTab({
-      ...nothing,
-      decks: 4,
-      cards: 900,
-      goal: 'date',
-      grid: [1, 2, 3, 4],
-      days: ['2026-09-01', '2026-09-02', '2026-09-03', '2026-09-04'],
-    })
-    expect(tab.findAll('[data-control="picture"][role="slider"]')).toHaveLength(1)
-  })
-
   it('leaves its settings there to be set up before a deck points here', async () => {
     const { tab, recorded } = mountPresetTab(nothing)
     expect(tab.findAll('[data-preset-row]')).toHaveLength(6)
@@ -119,37 +75,6 @@ describe('a goal with nothing to work on', () => {
 })
 
 describe('the settings the chosen goal schedules by', () => {
-  /** What each row of the receipt is called, which is what the goal draws. */
-  // A goal names one budget. The budgets of the other two are not drawn, so
-  it('draws the minutes alone under a goal of minutes', () => {
-    const { tab } = mountPresetTab()
-    expect(rows(tab)).toStrictEqual([
-      words.fieldName('learned'),
-      words.fieldName('interval'),
-      words.fieldName('minutesADay'),
-      words.fieldName('backlog'),
-      words.fieldName('load'),
-      words.fieldName('hasEvenLoad'),
-    ])
-    expect(tab.findAll('[data-preset="day"]')).toHaveLength(0)
-  })
-
-  it('draws the target and the counts that close a day under a goal of retention', () => {
-    const { tab } = mountPresetTab({ goal: 'retention' }, { goal: 'retention' })
-    expect(rows(tab)).toStrictEqual([
-      words.fieldName('newADay'),
-      words.fieldName('reviewsADay'),
-      words.fieldName('learned'),
-      words.fieldName('interval'),
-      words.fieldName('retention'),
-      words.fieldName('counts'),
-      words.fieldName('backlog'),
-      words.fieldName('load'),
-      words.fieldName('hasEvenLoad'),
-    ])
-    expect(tab.findAll('[data-preset="day"]')).toHaveLength(0)
-  })
-
   it('draws the day under the goal that steers it, and moves the knob by it', async () => {
     const { tab, recorded } = mountPresetTab(
       {

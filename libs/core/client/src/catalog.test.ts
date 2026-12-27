@@ -9,8 +9,8 @@ import {
   ListCatalogAuditsResponseSchema,
   ListCatalogResponseSchema,
 } from '@numen/protocol'
-import { CATALOG_STATE, createPluginCatalog, type CatalogClient } from './catalog'
-import { createMockCatalogEntry, createMockPluginCatalog } from './testing/mockCatalog'
+import { createPluginCatalog, type CatalogClient } from './catalog'
+import { createMockCatalogEntry } from './testing/mockCatalog'
 
 const notes = createMockCatalogEntry('notes', { tabKinds: ['note'], feature: 'Markdown notes' })
 
@@ -223,31 +223,5 @@ describe('createPluginCatalog', () => {
       expect(answer.ok).toBe(false)
       if (!answer.ok) expect(answer.error.error).toBe('unavailable')
     }
-  })
-})
-
-describe('createMockPluginCatalog', () => {
-  it('finds the plugin that provides a kind and records the question', async () => {
-    const catalog = createMockPluginCatalog([
-      createMockCatalogEntry('off', { state: CATALOG_STATE.DISABLED, tabKinds: ['off-kind'] }),
-    ])
-
-    const found = await catalog.findByTabKind('off-kind')
-    const missing = await catalog.findByTabKind('other')
-
-    expect(found.ok && found.value.entry.id).toBe('off')
-    expect(missing.ok).toBe(false)
-    expect(catalog.getAskedKinds()).toStrictEqual(['off-kind', 'other'])
-  })
-
-  it('gets an entry by id and follows the entries set by a test', async () => {
-    const catalog = createMockPluginCatalog()
-
-    expect((await catalog.get('a')).ok).toBe(false)
-    catalog.setEntries([createMockCatalogEntry('a')])
-
-    expect((await catalog.get('a')).ok).toBe(true)
-    const listing = await catalog.list()
-    expect(listing.ok && listing.value.entries).toHaveLength(1)
   })
 })

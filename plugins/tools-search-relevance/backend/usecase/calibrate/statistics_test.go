@@ -54,6 +54,15 @@ func TestSummarizeFloorIsMedianPlusTwoSpreads(t *testing.T) {
 	}
 }
 
+func TestSummarizeInterpolatesAQuantileBetweenTwoValues(t *testing.T) {
+	// The median is halfway between 0.2 and 0.3, the quartiles are 0.175 and 0.325.
+	got := calibrate.Summarize([]float64{0.4, 0.1, 0.3, 0.2})
+
+	if wantSpread := (0.325 - 0.175) / 1.349; math.Abs(got.Median-0.25) > 1e-9 || math.Abs(got.Spread-wantSpread) > 1e-9 {
+		t.Errorf("median = %v and spread = %v, want 0.25 and %v", got.Median, got.Spread, wantSpread)
+	}
+}
+
 func TestSummarizeClampsTheFloorAndTheSpread(t *testing.T) {
 	for _, tc := range []struct {
 		name       string

@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/healthkeytest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/deletedaccount"
 )
 
@@ -155,6 +156,9 @@ func TestForgetReportsThatTheAccountWasDeleted(t *testing.T) {
 	}
 	if item.Severity != health.Warning || item.Text != "The account was deleted. The vaults of this device stay here and are no longer synced." {
 		t.Errorf("item = %+v, want the warning that the account was deleted", item)
+	}
+	if !healthkeytest.IsValid(item.Key) {
+		t.Errorf("the key %q is not valid", item.Key)
 	}
 }
 

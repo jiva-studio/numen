@@ -2,6 +2,7 @@ package indexing_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -15,12 +16,12 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 func newRefresh(t *testing.T, notes map[string]string) (indexing.Refresh, *scanIndex, domain.Vault) {
@@ -509,32 +510,6 @@ func TestForceSavesANoteTheIndexContainsAsItIs(t *testing.T) {
 	}
 }
 
-func TestARecentNoteTheLedgerDoesNotHoldIsSaved(t *testing.T) {
-	t.Parallel()
-	v := vaulttest.NewVault(t, map[string]string{"Note.md": settledNote})
-	db := openIndex(t)
-	if _, err := scanner(vaultreader.Readers{}, db).Execute(t.Context(), v); err != nil {
-		t.Fatal(err)
-	}
-	stat, err := os.Stat(filepath.Join(v.Path, "Note.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	saves := &savesCounted{NoteRepository: db.Notes().Repository()}
-	// The clock is set to the modification time, so the note is recent however long the scan took.
-	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vaultreader.Readers{}, Vaults: db.Vaults().Repository(), Notes: saves,
-		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.NewClockAt(stat.ModTime()),
-		Ledger: indexing.NewLedger(),
-	})
-
-	refreshOne(t, refresh, v, "Note.md")
-
-	if n := saves.saved.Load(); n != 1 {
-		t.Errorf("%d notes were saved", n)
-	}
-}
-
 func TestAWriteFollowedByTheWatchersRefreshIsIndexedOnce(t *testing.T) {
 	t.Parallel()
 	counting := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
@@ -603,60 +578,231 @@ func TestADeletedNoteIsRemovedWithoutBeingSaved(t *testing.T) {
 	}
 }
 
-// tickingClock reports start moved forward by the nanoseconds in tick.
-type tickingClock struct {
-	start time.Time
-	tick  *atomic.Int64
-}
-
-func (c tickingClock) Now() time.Time { return c.start.Add(time.Duration(c.tick.Load())) }
-
-func TestRefresh_LongSaveRunKeepsOnlyRecentLedgerWindow(t *testing.T) {
-	t.Parallel()
-	v := vaulttest.NewVault(t, map[string]string{"Note.md": settledNote})
-	db := openIndex(t)
-	if _, err := scanner(vaultreader.Readers{}, db).Execute(t.Context(), v); err != nil {
-		t.Fatal(err)
-	}
-	var tick atomic.Int64
-	start := testsupport.GetEpoch()
-	ticking := tickingClock{start: start, tick: &tick}
-	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vaultreader.Readers{}, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
-		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: ticking,
-		Ledger: indexing.NewLedger(),
-	})
-
-	const perWindow = 4
-	step := indexing.TimestampGranularity / perWindow
-	for i := range 10 * perWindow {
-		tick.Store(int64(step) * int64(i))
-		rewrite(t, v, "Note.md", fmt.Sprintf("---\ntitle: Note\n---\n\n# Note\n\nversion %03d\n", i))
-		pos := ticking.Now()
-		if err := os.Chtimes(filepath.Join(v.Path, "Note.md"), pos, pos); err != nil {
-			t.Fatal(err)
-		}
-		refreshOne(t, refresh, v, "Note.md")
-		if n := refresh.Ledger.Len(); n > 1 {
-			t.Fatalf("the ledger holds %d entries after save %d", n, i)
-		}
-	}
-	tick.Add(int64(2 * indexing.TimestampGranularity))
-	other := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vaultreader.Readers{}, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(),
-		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: ticking,
-		Ledger: indexing.NewLedger(),
-	})
-
-	other.Ledger = refresh.Ledger
-	refreshOne(t, other, v, "Note.md")
-	if n := refresh.Ledger.Len(); n != 0 {
-		t.Errorf("the ledger holds %d entries once the window has passed", n)
-	}
-}
-
 // vaultRows is a VaultRepository that accepts every vault.
 type vaultRows struct{}
 
-func (*vaultRows) Register(context.Context, domain.VaultID) error   { return nil }
+func (*vaultRows) Register(context.Context, domain.VaultID) error { return nil }
+
 func (*vaultRows) Unregister(context.Context, domain.VaultID) error { return nil }
+
+func TestARefreshOfNoPathsOpensNothing(t *testing.T) {
+	t.Parallel()
+	w := newMemWorld()
+	w.openErr = errMemory
+
+	res, err := w.refresh().Execute(t.Context(), getMemVault(), nil)
+	if err != nil {
+		t.Fatalf("no paths were named, yet: %v", err)
+	}
+	if len(res.GetChangedPaths()) != 0 {
+		t.Errorf("changed %v", res.GetChangedPaths())
+	}
+	if w.opens != 0 || w.registers != 0 {
+		t.Errorf("opened %d times and registered %d times", w.opens, w.registers)
+	}
+}
+
+func TestARefreshFailsWhenTheVaultCannotBeOpened(t *testing.T) {
+	t.Parallel()
+	w := newMemWorld()
+	w.openErr = errMemory
+	w.addNote("Note.md", "entropy", getMemBase().Add(-time.Hour))
+
+	_, err := w.refresh().Execute(t.Context(), getMemVault(), []string{"Note.md"})
+	if !errors.Is(err, errMemory) {
+		t.Fatalf("got %v", err)
+	}
+	if w.registers != 0 {
+		t.Errorf("the vault was registered %d times", w.registers)
+	}
+}
+
+func TestARefreshFailsWhenTheVaultCannotBeRegistered(t *testing.T) {
+	t.Parallel()
+	w := newMemWorld()
+	w.registerErr = errMemory
+	w.addNote("Note.md", "entropy", getMemBase().Add(-time.Hour))
+
+	_, err := w.refresh().Execute(t.Context(), getMemVault(), []string{"Note.md"})
+	if !errors.Is(err, errMemory) {
+		t.Fatalf("got %v", err)
+	}
+	if len(w.saves) != 0 {
+		t.Errorf("saved %v", w.saves)
+	}
+}
+
+func TestACanceledRefreshSavesNothing(t *testing.T) {
+	t.Parallel()
+	w := newMemWorld()
+	w.addNote("Note.md", "entropy", getMemBase().Add(-time.Hour))
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := w.refresh().Execute(ctx, getMemVault(), []string{"Note.md"})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v", err)
+	}
+	if len(w.saves) != 0 {
+		t.Errorf("saved %v", w.saves)
+	}
+}
+
+func TestEveryNamedPathIsSortedIntoItsOutcome(t *testing.T) {
+	t.Parallel()
+	w := newMemWorld()
+	old := getMemBase().Add(-time.Hour)
+	w.addNote("Settled.md", "settled", old)
+	w.index("Settled.md")
+	w.files["Gone.md"] = &memFile{statErr: fs.ErrNotExist}
+	w.files["Foreign.png"] = &memFile{statErr: edit.ErrNotANote}
+	w.files["Locked.md"] = &memFile{statErr: fs.ErrPermission}
+	w.addNote("Vanish.md", "vanish", old).readErr = fs.ErrNotExist
+	w.addNote("Denied.md", "denied", old).readErr = fs.ErrPermission
+	w.files["Book.epub"] = &memFile{fp: domain.FileStat{Path: "Book.epub", Kind: domain.KindFile, Size: 3, ModTime: old}}
+	w.addNote("Edited.md", "edited", old)
+
+	res := execute(t, w.refresh(),
+		"Settled.md", "Gone.md", "Foreign.png", "Locked.md", "Vanish.md", "Denied.md", "Book.epub", "Edited.md")
+
+	want := map[string][]string{
+		"indexed":    {"Settled.md", "Edited.md"},
+		"removed":    {"Gone.md"},
+		"left alone": {"Foreign.png"},
+		"unreadable": {"Locked.md", "Denied.md"},
+		"assets":     {"Book.epub"},
+	}
+	got := map[string][]string{
+		"indexed":    res.Indexed,
+		"removed":    res.Removed,
+		"left alone": res.LeftAlone,
+		"unreadable": res.Unreadable,
+		"assets":     res.Assets,
+	}
+	for name, paths := range want {
+		if fmt.Sprint(got[name]) != fmt.Sprint(paths) {
+			t.Errorf("%s: %v, want %v", name, got[name], paths)
+		}
+	}
+	if fmt.Sprint(w.savedPaths()) != "[Edited.md]" {
+		t.Errorf("saved %v", w.savedPaths())
+	}
+	if fmt.Sprint(w.removedNotes) != "[[Gone.md Foreign.png]]" {
+		t.Errorf("took %v out of the note index", w.removedNotes)
+	}
+}
+
+func TestARefreshFailsWhenTheIndexCannotSaveTheLastGroup(t *testing.T) {
+	t.Parallel()
+	w := newMemWorld()
+	w.saveFailures = 1
+	w.addNote("Note.md", "entropy", getMemBase().Add(-time.Hour))
+
+	res, err := w.refresh().Execute(t.Context(), getMemVault(), []string{"Note.md"})
+	if !errors.Is(err, errMemory) {
+		t.Fatalf("got %v", err)
+	}
+	if len(res.Indexed) == 0 {
+		t.Errorf("the result lost what was done before the failure")
+	}
+}
+
+func TestARefreshFailsWhenTheIndexCannotSaveAFullGroup(t *testing.T) {
+	t.Parallel()
+	w := newMemWorld()
+	w.saveFailures = 1
+	paths := make([]string, 0, 1200)
+	for i := range 1200 {
+		path := fmt.Sprintf("note-%04d.md", i)
+		w.addNote(path, "entropy", getMemBase().Add(-time.Hour))
+		paths = append(paths, path)
+	}
+
+	res, err := w.refresh().Execute(t.Context(), getMemVault(), paths)
+	if !errors.Is(err, errMemory) {
+		t.Fatalf("got %v", err)
+	}
+	if len(res.Indexed) == 0 {
+		t.Errorf("the result lost what was done before the failure")
+	}
+}
+
+func TestARefreshFailsWhenTheIndexCannotRemoveANote(t *testing.T) {
+	t.Parallel()
+	w := newMemWorld()
+	w.removeErr = errMemory
+	w.files["Gone.md"] = &memFile{statErr: fs.ErrNotExist}
+
+	res, err := w.refresh().Execute(t.Context(), getMemVault(), []string{"Gone.md"})
+	if !errors.Is(err, errMemory) {
+		t.Fatalf("got %v", err)
+	}
+	if len(res.Removed) == 0 {
+		t.Errorf("the result lost what was done before the failure")
+	}
+}
+
+func TestRefresh_ErrorsWhenSourceListingFailsForRemovedPath(t *testing.T) {
+	t.Parallel()
+	w := newMemWorld()
+	w.queriesErr = errMemory
+	w.files["Gone.md"] = &memFile{statErr: fs.ErrNotExist}
+
+	res, err := w.refresh().Execute(t.Context(), getMemVault(), []string{"Gone.md"})
+	if !errors.Is(err, errMemory) {
+		t.Fatalf("got %v", err)
+	}
+	if len(res.Removed) == 0 {
+		t.Errorf("the result lost what was done before the failure")
+	}
+}
+
+func TestARefreshFailsWhenASourceCannotBeRemoved(t *testing.T) {
+	t.Parallel()
+	w := newMemWorld()
+	w.sourcesErr = errMemory
+	w.files["Gone"] = &memFile{statErr: fs.ErrNotExist}
+	w.item["Gone"] = []domain.FileStat{{Path: "Gone/b.epub", Kind: domain.KindFile}}
+
+	_, err := w.refresh().Execute(t.Context(), getMemVault(), []string{"Gone"})
+	if !errors.Is(err, errMemory) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestRefresh_RemovedFolderRemovesSourcesByKind(t *testing.T) {
+	t.Parallel()
+	w := newMemWorld()
+	w.files["Gone"] = &memFile{statErr: fs.ErrNotExist}
+	w.item["Gone"] = []domain.FileStat{
+		{Path: "Gone/a.md", Kind: domain.KindNote},
+		{Path: "Gone/c.mp3", Kind: domain.KindFile},
+		{Path: "Gone/b.epub", Kind: domain.KindFile},
+	}
+
+	execute(t, w.refresh(), "Gone")
+
+	want := []sourceRemoval{
+		{kind: domain.KindFile, paths: []string{"Gone/c.mp3", "Gone/b.epub"}},
+	}
+	if fmt.Sprint(w.removedSources) != fmt.Sprint(want) {
+		t.Errorf("removed %v, want %v", w.removedSources, want)
+	}
+}
+
+func TestACanceledRefreshReportsWhatItDidFirst(t *testing.T) {
+	t.Parallel()
+	w := newMemWorld()
+	w.addNote("First.md", "entropy", getMemBase().Add(-time.Hour))
+	w.addNote("Second.md", "entropy", getMemBase().Add(-time.Hour))
+	ctx, cancel := context.WithCancel(t.Context())
+	w.afterRead = cancel
+
+	res, err := w.refresh().Execute(ctx, getMemVault(), []string{"First.md", "Second.md"})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v", err)
+	}
+	if fmt.Sprint(res.Indexed) != "[First.md]" {
+		t.Errorf("indexed %v", res.Indexed)
+	}
+}

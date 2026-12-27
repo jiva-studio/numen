@@ -7,10 +7,11 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
@@ -31,7 +32,7 @@ func finishQuestion(t *testing.T, a *archive.Archive, id string) {
 	}
 }
 
-func createRetentionVault(t *testing.T, id string) (*archive.Vaults, *hosttest.Vault, *clocktest.Fake) {
+func createRetentionVault(t *testing.T, id domain.VaultID) (*archive.Vaults, testsupport.VaultList, *clocktest.Fake) {
 	t.Helper()
 	_, store, clock := createArchive()
 	vaults := archive.NewVaults(func(string) ports.Records { return records.New(store) }, clock)
@@ -40,7 +41,7 @@ func createRetentionVault(t *testing.T, id string) (*archive.Vaults, *hosttest.V
 			t.Error(err)
 		}
 	})
-	return vaults, hosttest.New(id), clock
+	return vaults, testsupport.NewVaultList(id), clock
 }
 
 func keepPolicy(context.Context, retention.Policy) error {
@@ -167,7 +168,7 @@ func TestFailedExpiryCannotReturnOldMessagesAndRecoversAfterRestart(t *testing.T
 	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
 	policy := getDayPolicy(t)
-	failed := archive.NewWithRetention("writing", records.New(&failingCatalog{Store: store, writes: 0}), clock, policy)
+	failed := archive.NewWithRetention("writing", records.New(&failingCatalog{Folder: store, writes: 0}), clock, policy)
 	if page, err := failed.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); err == nil || len(page.Messages) != 0 {
 		t.Fatalf("interrupted expiry: %+v, %v", page, err)
 	}

@@ -58,21 +58,19 @@ func TestPluginStore_RejectsWhatHostRejects(t *testing.T) {
 		}
 	}
 	_, unknownErr := s.With("Biology").Read(ctx, "locked")
-	v.Hide()
-	_, noVaultErr := s.Read(ctx, "locked")
 
 	if !errors.Is(readErr, fs.ErrPermission) || len(files) != 1 {
 		t.Errorf("got %v and %v", readErr, files)
 	}
-	if !errors.Is(unknownErr, host.ErrUnknownVault) || !errors.Is(noVaultErr, host.ErrNoVault) {
-		t.Errorf("got %v and %v", unknownErr, noVaultErr)
+	if !errors.Is(unknownErr, host.ErrUnknownVault) {
+		t.Errorf("got %v", unknownErr)
 	}
 }
 
 func TestEachVaultHasAStoreOfItsOwn(t *testing.T) {
 	ctx := t.Context()
-	physics, chemistry := hosttest.New("Physics"), hosttest.New("Chemistry")
-	physics.LinkBeside(chemistry)
+	physics := hosttest.New("Physics")
+	chemistry := addVault(t, physics, "Chemistry")
 	if err := physics.Store().Append(ctx, "a", []byte("p")); err != nil {
 		t.Fatal(err)
 	}

@@ -5,10 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 )
 
 func newRemovals() []transfer.Removal {
@@ -59,14 +58,12 @@ const (
 )
 
 func TestLinks_WritesTheRecordsAndTheUnfinishedTransfersAsJSONFiles(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, vaultName, nil)
-	host := synctest.Host{Root: vault}
-	id := vault.Vault().ID
+	host := storetest.NewHost(vaultID)
 	links := hoststore.NewLinks(hoststore.New(host))
 	records, uploads, downloads := newFiles()
 
 	for _, err := range []error{
-		links.WriteRecords(t.Context(), id, records), links.WriteUploads(t.Context(), id, uploads), links.WriteDownloads(t.Context(), id, downloads),
+		links.WriteRecords(t.Context(), vaultID, records), links.WriteUploads(t.Context(), vaultID, uploads), links.WriteDownloads(t.Context(), vaultID, downloads),
 	} {
 		if err != nil {
 			t.Fatal(err)
@@ -74,28 +71,23 @@ func TestLinks_WritesTheRecordsAndTheUnfinishedTransfersAsJSONFiles(t *testing.T
 	}
 
 	for file, want := range map[string]string{"files.json": recordsJSON, "uploads.json": uploadsJSON, "downloads.json": downloadsJSON} {
-		got, err := host.Store(id).Read(t.Context(), file)
-		if err != nil || string(got) != want {
-			t.Errorf("%s = %s, %v, want %s", file, got, err, want)
+		if got := string(host.Stores[vaultID].Files[file]); got != want {
+			t.Errorf("%s = %s, want %s", file, got, want)
 		}
 	}
 }
 
 func TestLinks_ReadsTheRecordsAndTheUnfinishedTransfersFromJSONFiles(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, vaultName, nil)
-	host := synctest.Host{Root: vault}
-	id := vault.Vault().ID
+	host := storetest.NewHost(vaultID)
 	links := hoststore.NewLinks(hoststore.New(host))
 	for file, content := range map[string]string{"files.json": recordsJSON, "uploads.json": uploadsJSON, "downloads.json": downloadsJSON} {
-		if err := host.Store(id).Write(t.Context(), file, []byte(content)); err != nil {
-			t.Fatal(err)
-		}
+		host.Stores[vaultID].Files[file] = []byte(content)
 	}
 	wantRecords, wantUploads, wantDownloads := newFiles()
 
-	records, recordsErr := links.ReadRecords(t.Context(), id)
-	uploads, uploadsErr := links.ReadUploads(t.Context(), id)
-	downloads, downloadsErr := links.ReadDownloads(t.Context(), id)
+	records, recordsErr := links.ReadRecords(t.Context(), vaultID)
+	uploads, uploadsErr := links.ReadUploads(t.Context(), vaultID)
+	downloads, downloadsErr := links.ReadDownloads(t.Context(), vaultID)
 
 	if recordsErr != nil || uploadsErr != nil || downloadsErr != nil {
 		t.Fatalf("read errors = %v, %v, %v", recordsErr, uploadsErr, downloadsErr)
@@ -106,24 +98,21 @@ func TestLinks_ReadsTheRecordsAndTheUnfinishedTransfersFromJSONFiles(t *testing.
 }
 
 func TestRemovals_WritesThePausedRemovalsWithTheAnswerAsOneJSONFile(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, vaultName, nil)
-	host := synctest.Host{Root: vault}
-	id := vault.Vault().ID
+	host := storetest.NewHost(vaultID)
 	store := hoststore.NewRemovals(hoststore.New(host))
 	paused := transfer.PausedRemovals{
 		ID: "p1", Direction: transfer.DirectionSend, Files: newRemovals(), Tracked: 5, CreatedAt: getGivenAt(),
 		Answer: &transfer.Answer{Choice: transfer.ChoiceKeep, GivenAt: getGivenAt()},
 	}
 
-	if err := store.WritePending(t.Context(), id, paused); err != nil {
+	if err := store.WritePending(t.Context(), vaultID, paused); err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := host.Store(id).Read(t.Context(), "pending-deletions.json")
-	if err != nil || string(got) != pendingJSON {
-		t.Errorf("pending-deletions.json = %s, %v, want %s", got, err, pendingJSON)
+	if got := string(host.Stores[vaultID].Files["pending-deletions.json"]); got != pendingJSON {
+		t.Errorf("pending-deletions.json = %s, want %s", got, pendingJSON)
 	}
-	read, err := store.ReadPending(t.Context(), id)
+	read, err := store.ReadPending(t.Context(), vaultID)
 	if err != nil || !reflect.DeepEqual(*read, paused) {
 		t.Errorf("read = %+v, %v, want the value written", read, err)
 	}

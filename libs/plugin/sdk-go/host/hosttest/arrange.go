@@ -11,68 +11,11 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	notesdomain "github.com/jiva-studio/numen/libs/shared/note/domain"
-	notesmarkdown "github.com/jiva-studio/numen/libs/shared/note/markdown"
 	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // trashDir is the folder of the vault that removed notes are moved to.
 const trashDir = ".trash"
-
-// RenameNote sets the title key of the note's frontmatter, or leaves the note unwritten when it has no
-// title key and the title can be stored in its filename, and moves the file to the filename of the title in
-// its folder. It repairs no link.
-func (v *Vault) RenameNote(ctx context.Context, notePath, title string) (host.NoteRename, error) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if err := v.checkNote(ctx, notePath); err != nil {
-		return host.NoteRename{}, err
-	}
-	title = strings.TrimSpace(title)
-	name, exact, err := notesdomain.CreateFilename(title)
-	if err != nil {
-		return host.NoteRename{}, err
-	}
-	target := path.Join(path.Dir(notePath), name+path.Ext(notePath))
-	if !strings.EqualFold(notePath, target) && v.isPresent(target) {
-		return host.NoteRename{}, notesdomain.NewDetailError(fmt.Sprintf("%s already exists; %s is unchanged", target, notePath), host.ErrAlreadyExists)
-	}
-	isFilenamed, err := v.writeTitle(notePath, title, exact)
-	if err != nil {
-		return host.NoteRename{}, err
-	}
-	out := host.NoteRename{Path: notePath, Title: title, IsFilenamed: isFilenamed}
-	if target == notePath {
-		return out, nil
-	}
-	if err := v.moveFile(notePath, target); err != nil {
-		return out, err
-	}
-	out.Path = target
-	out.Move = &domain.MoveResult{From: notePath, To: target, IsMoved: true}
-	return out, nil
-}
-
-func (v *Vault) writeTitle(notePath, title string, isExact bool) (bool, error) {
-	raw, err := v.files.read(notePath)
-	if err != nil {
-		return false, err
-	}
-	doc, err := notesmarkdown.Open(raw)
-	if err != nil {
-		return false, err
-	}
-	if _, isTitled := doc.Frontmatter().GetTitle(); !isTitled && isExact {
-		return true, nil
-	}
-	if err := doc.Frontmatter().SetTitle(title); err != nil {
-		return false, err
-	}
-	if _, err := v.put(notePath, doc.Bytes()); err != nil {
-		return false, err
-	}
-	v.rescan(notePath)
-	return false, nil
-}
 
 // MoveNotes moves each file to the folder under its own filename. It repairs no link.
 func (v *Vault) MoveNotes(ctx context.Context, paths []string, folder string) ([]host.NoteMove, error) {

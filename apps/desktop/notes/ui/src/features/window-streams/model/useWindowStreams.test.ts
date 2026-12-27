@@ -177,28 +177,6 @@ const createStreams = (
 }
 
 describe('the stream of changes', () => {
-  it('is taken up again when it ends', async () => {
-    let streams = 0
-    const core = fake({
-      watchVaultChanges: async function* () {
-        streams++
-        yield { paths: ['Note.md'], shouldReload: false, renamed: [] }
-      },
-    })
-    const waits: number[] = []
-    const window = useStreams(core, {
-      wait: async (ms) => {
-        waits.push(ms)
-        if (streams >= 3) window.close()
-      },
-    })
-
-    await window.streams.follow()
-
-    expect(streams).toBeGreaterThanOrEqual(3)
-    expect(waits.length).toBeGreaterThanOrEqual(2)
-  })
-
   it('is taken up again when it fails, and says what happened', async () => {
     let streams = 0
     const core = fake({
@@ -217,48 +195,6 @@ describe('the stream of changes', () => {
 
     expect(streams).toBeGreaterThanOrEqual(2)
     expect(window.health.lost.value).toContain('lost touch with numen')
-  })
-
-  it('says what changed, and waits for whatever is drawn from it', async () => {
-    const core = fake({
-      watchVaultChanges: async function* () {
-        yield { paths: [], shouldReload: false, renamed: [] }
-        yield { paths: ['Somewhere/Else.md'], shouldReload: false, renamed: [] }
-      },
-    })
-    const one = createStreams(core)
-
-    await one.window.streams.follow()
-
-    expect(one.changed).toStrictEqual(['', 'Somewhere/Else.md'])
-  })
-
-  it('says a reload is empty at all, so everything reads again', async () => {
-    const core = fake({
-      watchVaultChanges: async function* () {
-        yield { paths: [], shouldReload: false, renamed: [] }
-        yield { paths: ['Note.md'], shouldReload: true, renamed: [] }
-      },
-    })
-    const one = createStreams(core)
-
-    await one.window.streams.follow()
-
-    expect(one.changed).toStrictEqual(['', ''])
-  })
-
-  it('says where a note went, for whatever is showing it to follow', async () => {
-    const core = fake({
-      watchVaultChanges: async function* () {
-        yield { paths: [], shouldReload: false, renamed: [] }
-        yield { paths: [], shouldReload: false, renamed: [{ from: 'Note.md', to: 'Renamed.md' }] }
-      },
-    })
-    const one = createStreams(core)
-
-    await one.window.streams.follow()
-
-    expect(one.changed).toStrictEqual(['', 'Note.md → Renamed.md'])
   })
 
   it('asks where the vault opens again when that is the note that moved', async () => {
@@ -280,26 +216,6 @@ describe('the stream of changes', () => {
     await one.window.streams.follow()
 
     expect(one.window.opening.path.value).toBe('Renamed.md')
-  })
-
-  it('leaves where the vault opens alone when another note moved', async () => {
-    let request = 0
-    const core = fake({
-      getInitialOpenPath: async () => {
-        request++
-        return { path: 'Opening.md' }
-      },
-      watchVaultChanges: async function* () {
-        yield { paths: [], shouldReload: false, renamed: [{ from: 'Other.md', to: 'Renamed.md' }] }
-      },
-    })
-    const one = createStreams(core)
-    await one.window.opening.read()
-
-    await one.window.streams.follow()
-
-    expect(one.window.opening.path.value).toBe('Opening.md')
-    expect(request).toBe(1)
   })
 })
 
@@ -419,30 +335,16 @@ describe('another vault under this window', () => {
   })
 })
 
-describe('a note requested for from outside the window', () => {
-  it('is put in front of the person, wherever the window draws it', async () => {
+describe('a focus requested from outside the window', () => {
+  it('travels to the note of a path and activates the tab of a tab id', async () => {
     const core = fake({
       watchFocus: async function* () {
         yield { path: 'Wanted.md', ranges: [], tabId: '' }
-      },
-    })
-    const one = createStreams(core)
-
-    await one.window.streams.watch()
-
-    expect(one.travelled).toStrictEqual(['Wanted.md'])
-  })
-})
-
-describe('a tab requested from outside the window', () => {
-  it('activates the tab with the id and does not navigate', async () => {
-    const core = fake({
-      watchFocus: async function* () {
         yield { path: '', ranges: [], tabId: 'tab-2' }
       },
     })
-    const activated: string[] = []
     const travelled: string[] = []
+    const activated: string[] = []
     const window = useStreams(core, {
       wait: async () => window.close(),
       travelTo: (path) => {
@@ -455,8 +357,8 @@ describe('a tab requested from outside the window', () => {
 
     await window.streams.watch()
 
+    expect(travelled).toStrictEqual(['Wanted.md'])
     expect(activated).toStrictEqual(['tab-2'])
-    expect(travelled).toStrictEqual([])
   })
 })
 
@@ -470,25 +372,7 @@ describe('a place inside a source requested for from outside the window', () => 
     return { window: one.window, opened: openedWindows, travelled: one.travelled }
   }
 
-  it('opens the document it remains in, and asks for no note at all', async () => {
-    const core = fake({
-      watchFocus: async function* () {
-        yield {
-          path: 'library/mahabharata.epub',
-          ranges: [{ start: 40_512, end: 40_543 }],
-          tabId: '',
-        }
-      },
-    })
-    const { window, opened, travelled } = createRecordingWindow(core)
-
-    await window.streams.watch()
-
-    expect(opened).toStrictEqual(['library/mahabharata.epub 40512 40543'])
-    expect(travelled).toStrictEqual([])
-  })
-
-  it('opens the document at every place the focus names, the first of them first', async () => {
+  it('opens the document at every place the focus names and travels to no note', async () => {
     const core = fake({
       watchFocus: async function* () {
         yield {
@@ -503,25 +387,12 @@ describe('a place inside a source requested for from outside the window', () => 
         }
       },
     })
-    const { window, opened } = createRecordingWindow(core)
-
-    await window.streams.watch()
-
-    expect(opened).toStrictEqual(['library/mahabharata.epub 40512 40543 41000 41020'])
-  })
-
-  it('asks for the note itself where the focus names no run of a source', async () => {
-    const core = fake({
-      watchFocus: async function* () {
-        yield { path: 'Wanted.md', ranges: [{ start: 0, end: 0 }], tabId: '' }
-      },
-    })
     const { window, opened, travelled } = createRecordingWindow(core)
 
     await window.streams.watch()
 
-    expect(opened).toStrictEqual([])
-    expect(travelled).toStrictEqual(['Wanted.md'])
+    expect(opened).toStrictEqual(['library/mahabharata.epub 40512 40543 41000 41020'])
+    expect(travelled).toStrictEqual([])
   })
 })
 

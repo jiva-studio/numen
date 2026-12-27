@@ -7,7 +7,7 @@
     "exports": "error",
     "types": "error"
   },
-  "ignoreWorkspaces": [".", "tools/*"],
+  "ignoreWorkspaces": [".", "tools/!(plugin-stories)"],
   "workspaces": {
     "libs/ui/components": {
       "entry": [
@@ -68,13 +68,12 @@
       "project": ["src/**/*.{ts,vue}!"]
     },
     "libs/plugin/sdk-ts": {
-      "entry": [
-        "src/**/*.test.ts",
-        "test/**/*.test.ts",
-        "stories/vitest.config.ts",
-        "stories/.storybook/**/*.{ts,js}"
-      ],
-      "project": ["src/**/*.{ts,vue}!", "test/**/*.ts", "stories/**/*.{ts,js}"]
+      "entry": ["src/**/*.test.ts", "test/**/*.test.ts"],
+      "project": ["src/**/*.{ts,vue}!", "test/**/*.ts"]
+    },
+    "tools/plugin-stories": {
+      "entry": ["src/**/*.stories.ts", ".storybook/**/*.{ts,js}"],
+      "project": ["src/**/*.ts", ".storybook/**/*.{ts,vue}"]
     },
     "apps/desktop/notes/ui": {
       "entry": [

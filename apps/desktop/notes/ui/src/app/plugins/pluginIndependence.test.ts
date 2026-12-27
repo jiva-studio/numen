@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { mockVaultState } from '@/testing/answers'
 import { getTabs, mountWindow } from '@/testing/window'
 
@@ -12,19 +12,20 @@ describe('restoring a session with a disabled plugin', () => {
         title: 'sample.pdf',
         state: '',
       }
-      vi.stubGlobal(
-        'location',
-        new URL('http://localhost/?window=secondary&id=disabled-plugin:/docs/sample.pdf'),
+      window.history.replaceState(
+        null,
+        '',
+        '/?window=secondary&id=disabled-plugin:/docs/sample.pdf',
       )
 
-      const window = await mountWindow()
-      expect(getTabs(window)).toEqual([
+      const wrapper = await mountWindow()
+      expect(getTabs(wrapper)).toEqual([
         { id: 'disabled-plugin:/docs/sample.pdf', title: 'sample.pdf' },
       ])
-      expect(window.text()).toContain('Plugin unavailable')
-      expect(window.text()).toContain('The plugin for this tab is disabled or missing.')
+      expect(wrapper.text()).toContain('Plugin unavailable')
+      expect(wrapper.text()).toContain('The plugin for this tab is disabled or missing.')
     } finally {
-      vi.unstubAllGlobals()
+      window.history.replaceState(null, '', '/')
     }
   })
 })

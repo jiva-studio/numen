@@ -174,17 +174,10 @@ func (u *Loop) reportPublish(ctx context.Context, published error) {
 		}
 		return
 	}
-	item := health.Item{Key: publishFailedKey, Severity: health.Warning, Text: publishFailedText, Detail: truncate(published.Error(), maxDetail)}
+	item := health.Item{Key: publishFailedKey, Severity: health.Warning, Text: publishFailedText, Detail: session.TruncateText(published.Error(), maxDetail)}
 	if u.deps.Health.Report(ctx, item) == nil {
 		u.health = healthRaised
 	}
-}
-
-func truncate(text string, limit int) string {
-	if runes := []rune(text); len(runes) > limit {
-		return string(runes[:limit])
-	}
-	return text
 }
 
 func (u *Loop) wait(ctx context.Context, d time.Duration, isRateLimited bool) error {

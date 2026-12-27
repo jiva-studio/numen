@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
@@ -194,7 +195,7 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 	}
 	if _, err := missingRunner.RunTask(t.Context(), connection.Call{}, &contract.TaskRequest{Prompt: "hi"}, func(*contract.TaskFrame) error { return nil }); err == nil {
 		t.Error("RunTask with missing program succeeded")
-	} else if _, isTryNext := connection.IsTryNext(err); !isTryNext {
+	} else if _, isTryNext := connection.IsTryNext(err); !isTryNext || err.Error() != connection.ReasonUnavailable.String() {
 		t.Errorf("RunTask missing program = %v, want TryNextError", err)
 	}
 
@@ -276,8 +277,12 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 	if _, err := runner.RunTask(t.Context(), call, &contract.TaskRequest{Prompt: "p1", Conversation: "conv-1"}, func(*contract.TaskFrame) error { return nil }); err != nil {
 		t.Fatalf("turn 1: %v", err)
 	}
-	if _, err := runner.RunTask(t.Context(), call, &contract.TaskRequest{Prompt: "p2", Conversation: "conv-1"}, func(*contract.TaskFrame) error { return nil }); err != nil {
-		t.Fatalf("turn 2 (retry): %v", err)
+	var retryTexts []string
+	if _, err := runner.RunTask(t.Context(), call, &contract.TaskRequest{Prompt: "p2", Conversation: "conv-1"}, func(f *contract.TaskFrame) error {
+		retryTexts = append(retryTexts, f.GetAgentMessageChunk().GetText())
+		return nil
+	}); err != nil || !slices.Equal(retryTexts, []string{"Second."}) {
+		t.Fatalf("turn 2 (retry): texts=%q err=%v, want the answer of the new thread alone", retryTexts, err)
 	}
 	var failureFrames []string
 	if _, err := runner.RunTask(t.Context(), call, &contract.TaskRequest{Prompt: "p3"}, func(f *contract.TaskFrame) error {
@@ -293,13 +298,31 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 		cmds.specs[3].Thread != "" || cmds.specs[3].IsKept {
 		t.Errorf("recorded specs = %+v", cmds.specs)
 	}
+}
 
-	// 5. Sink error.
-	sinkErr := errors.New("chat closed")
-	if _, err := runner.RunTask(t.Context(), call, &contract.TaskRequest{Prompt: "p"}, func(*contract.TaskFrame) error {
-		return sinkErr
-	}); !errors.Is(err, sinkErr) {
-		t.Errorf("RunTask sink error = %v, want %v", err, sinkErr)
+func TestTheErrorOfSendingAFrameEndsTheTask(t *testing.T) {
+	errClosed := errors.New("chat closed")
+	for name, process := range map[string]*stubProcess{
+		"the answer":              {stdout: `{"type":"item.completed","item":{"type":"agent_message","text":"Raised beds."}}` + "\n"},
+		"the reason of a failure": {stderr: "error: not signed in\n", waitErr: errors.New("exit 1")},
+	} {
+		launcher := &scriptedLauncher{runs: []func(context.Context, task.Command) (task.Process, error){
+			func(context.Context, task.Command) (task.Process, error) { return process, nil },
+		}}
+		runner, err := task.New(task.Dependencies{
+			Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: new(recordingCommands),
+			Launcher: launcher, Tools: gardenTools{}, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		done, err := runner.RunTask(t.Context(), connection.Call{ConnectionID: "conn-1"}, &contract.TaskRequest{Prompt: "p"},
+			func(*contract.TaskFrame) error { return errClosed })
+
+		if done != nil || !errors.Is(err, errClosed) {
+			t.Errorf("%s: RunTask = %v, %v, want %v", name, done, err, errClosed)
+		}
 	}
 }
 
@@ -457,4 +480,39 @@ func TestAnswerEndsAfterAnOverlongOutputLine(t *testing.T) {
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
+}
+
+// slowTools lists no tool and keeps the time by which the list has to be there.
+type slowTools struct {
+	gardenTools
+	deadline time.Time
+}
+
+func (s *slowTools) ListTools(ctx context.Context) (tools.ToolList, error) {
+	s.deadline, _ = ctx.Deadline()
+	<-ctx.Done()
+	return tools.ToolList{}, ctx.Err()
+}
+
+func TestATaskStopsWhenTheHostDoesNotListItsToolsInTenSeconds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		host := &slowTools{}
+		launcher := &scriptedLauncher{}
+		runner, err := task.New(task.Dependencies{
+			Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: &recordingCommands{}, Launcher: launcher,
+			Tools: host, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		limited, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		want, _ := limited.Deadline()
+
+		_, err = runner.RunTask(t.Context(), connection.Call{}, &contract.TaskRequest{Prompt: "hi"}, func(*contract.TaskFrame) error { return nil })
+
+		if !connection.IsStop(err) || len(launcher.commands) != 0 || !host.deadline.Equal(want) {
+			t.Errorf("RunTask = %v after %d runs, the tools had to be listed by %v, want a stop without a run at %v", err, len(launcher.commands), host.deadline, want)
+		}
+	})
 }

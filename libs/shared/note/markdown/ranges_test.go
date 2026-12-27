@@ -82,14 +82,17 @@ func TestDiffBoundaries(t *testing.T) {
 	if sp, ins := Diff("abc ", "abd\n"); sp != (Range{Start: 0, End: 4}) || ins != "abd\n" {
 		t.Errorf("Diff(abc , abd\\n) = %+v, %q", sp, ins)
 	}
+	if sp, ins := Diff(" a", "b"); sp != (Range{Start: 0, End: 2}) || ins != "b" {
+		t.Errorf("Diff( a, b) = %+v, %q", sp, ins)
+	}
 	if sp, ins := Diff("a  ", "a "); sp != (Range{Start: 2, End: 3}) || ins != "" {
 		t.Errorf("Diff(a  , a ) = %+v, %q", sp, ins)
 	}
 
-	if !canSpanBeginAt("a", -1) || !canSpanBeginAt("a", 0) || canSpanBeginAt("a", 1) || !canSpanBeginAt("a ", 2) || canSpanBeginAt("é", 1) {
+	if !canSpanBeginAt("a", -1) || !canSpanBeginAt("a", 0) || canSpanBeginAt("a", 1) || !canSpanBeginAt("a ", 2) || canSpanBeginAt("é", 1) || canSpanBeginAt(" \x80", 1) {
 		t.Error("canSpanBeginAt boundary failure")
 	}
-	if !canSpanEndAt("a", 1) || !canSpanEndAt("a", 2) || canSpanEndAt("a", 0) || !canSpanEndAt("a b", 1) || canSpanEndAt("é", 1) {
+	if !canSpanEndAt("a", 1) || !canSpanEndAt("a", 2) || canSpanEndAt("a", 0) || !canSpanEndAt("a b", 1) || canSpanEndAt("é", 1) || canSpanEndAt("\x80 ", 0) {
 		t.Error("canSpanEndAt boundary failure")
 	}
 	if !isSpace(' ') || !isSpace('\t') || !isSpace('\n') || !isSpace('\r') || isSpace('a') {

@@ -3,6 +3,7 @@ package settings_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -145,4 +146,18 @@ func (f hostFile) ReadHostSettings() (settingsdomain.HostSettings, error) { retu
 
 func getEightCores() machineOf {
 	return machineOf{LogicalCPUs: 8, PhysicalCPUs: 8, PerformanceCPUs: 8, TotalRAMMB: 16384}
+}
+
+const unencodable = "unencodable"
+
+var errUnencodable = errors.New("the value has no JSON")
+
+// failingCodec is JSON that has no text for the string unencodable.
+type failingCodec struct{ jsonCodec }
+
+func (c failingCodec) Encode(value any) (string, error) {
+	if value == any(unencodable) {
+		return "", errUnencodable
+	}
+	return c.jsonCodec.Encode(value)
 }

@@ -189,11 +189,11 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		t.Fatalf("expected log.Read error in Session.Execute, got %v", err)
 	}
 
-	env := vaulttest.New(t, map[string]string{
-		"Term.md": "---\ntype: card-model\nfields:\n  - Front\n---\n\n## Card\n\n### Front\n\n{{Front}}\n\n### Back\n\n{{Front}}\n",
-		"P.md":    "---\ntype: preset\n---\n",
-		"decks/A.md": "---\ntype: deck\nlinks:\n  - to: P\n    role: ref\n    type: preset\n---\n" +
-			"\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Front\n\nhi\n",
+	env := vaulttest.New(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", "---\ntype: card-model\nfields:\n  - Front\n---\n\n## Card\n\n### Front\n\n{{Front}}\n\n### Back\n\n{{Front}}\n"),
+		"P.md":    vaulttest.NewPreset("P", "---\ntype: preset\n---\n"),
+		"decks/A.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: P\n    role: ref\n    type: preset\n---\n"+
+			"\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Front\n\nhi\n", vaulttest.NewPresetLink("P", "P.md")),
 	})
 	rcEnv := NewListReviewCards(env.Ports.Readers, env.Queries, cards.NewRead(env.Ports.Readers, env.Queries))
 	presetsFail := presets.NewOpenReads(presets.Config{
@@ -201,7 +201,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		Writers: env.Ports.Writers,
 		Links:   stubLinkQueries{linksErr: errBoom},
 		Notes:   env.Queries,
-		Index:   scanOf(env),
+		Index:   indexNothing,
 		Now:     newFakeClock(now),
 	})
 	schedEnvFail := NewSchedules(env.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), dayLoc, rcEnv, presetsFail)
@@ -211,12 +211,12 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 
 	// Test Session.Execute with Scope{Preset: "P.md", IsNamed: true} when len(dueCards)==1 and len(newCards)==1
 	// so len(dueCards)+len(newCards) != 0 while len(dueCards)-len(newCards) == 0!
-	envTwo := vaulttest.New(t, map[string]string{
-		"Term.md": "---\ntype: card-model\nfields:\n  - Front\n---\n\n## Card\n\n### Front\n\n{{Front}}\n\n### Back\n\n{{Front}}\n",
-		"P.md":    "---\ntype: preset\n---\n",
-		"decks/A.md": "---\ntype: deck\nlinks:\n  - to: P\n    role: ref\n    type: preset\n---\n" +
-			"\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Front\n\none\n" +
-			"\n## Two ^3f4g5h6j7k\n\n[[Term]]\n\n### Front\n\ntwo\n",
+	envTwo := vaulttest.New(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", "---\ntype: card-model\nfields:\n  - Front\n---\n\n## Card\n\n### Front\n\n{{Front}}\n\n### Back\n\n{{Front}}\n"),
+		"P.md":    vaulttest.NewPreset("P", "---\ntype: preset\n---\n"),
+		"decks/A.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: P\n    role: ref\n    type: preset\n---\n"+
+			"\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Front\n\none\n"+
+			"\n## Two ^3f4g5h6j7k\n\n[[Term]]\n\n### Front\n\ntwo\n", vaulttest.NewPresetLink("P", "P.md")),
 	})
 	wTwo, err := Log{Stores: envTwo.Ports.Logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(ctx, envTwo.Vault, now.Add(-48*time.Hour))
 	if err != nil {
@@ -233,7 +233,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		Writers: envTwo.Ports.Writers,
 		Links:   envTwo.Queries,
 		Notes:   envTwo.Queries,
-		Index:   scanOf(envTwo),
+		Index:   indexNothing,
 		Now:     newFakeClock(now),
 		Day:     dayLoc,
 	})
@@ -245,12 +245,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 	}
 }
 
-func scanOf(env vaulttest.Env) func(context.Context, domain.Vault, []string) error {
-	return func(context.Context, domain.Vault, []string) error {
-		env.Host.Reindex()
-		return nil
-	}
-}
+func indexNothing(context.Context, domain.Vault, []string) error { return nil }
 
 func readVaultFile(t *testing.T, env vaulttest.Env, path string) string {
 	t.Helper()

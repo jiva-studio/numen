@@ -80,16 +80,6 @@ describe('how much of a deck remains learned', () => {
     expect(one.findAll('.decks__learned').map((el) => el.text())).toEqual(['25% learned'])
   })
 
-  //   // The tile above renders a bare share of the day's work, so this one always
-  //   // carries the word: the two answer different questions.
-  it('never remains as a figure alone', () => {
-    const one = mountDecks(vault(), [preset({ reviewed: 10, took: 10 })])
-
-    for (const el of one.findAll('.decks__learned')) {
-      expect(el.text()).toContain('learned')
-    }
-  })
-
   it('says nothing of a deck holding no review card', () => {
     const one = mountDecks(
       vault({

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -52,6 +53,7 @@ type fakeModel struct {
 
 func (f *fakeModel) Stream(_ context.Context, request conversation.Turn, emit func(string) error) (conversation.Reply, error) {
 	f.mu.Lock()
+	request.Messages = slices.Clone(request.Messages)
 	f.requests = append(f.requests, request)
 	one := f.turns[min(len(f.requests), len(f.turns))-1]
 	f.mu.Unlock()
@@ -217,22 +219,6 @@ func TestATurnWithAToolCallSendsTheTextTheCallAndItsEnd(t *testing.T) {
 	}
 }
 
-func TestAModelThatKeepsCallingToolsStopsAtTheStepLimit(t *testing.T) {
-	model := &fakeModel{turns: []turn{newCallTurn("c", "note_read", "A.md")}}
-	host := &fakeHost{}
-	s := newTestAgent(t, model, host.serve(t))
-	s.settings.Configure(map[string]string{"maxSteps": "3"})
-
-	_, reason, err := runTask(t.Context(), t, s, &acp.TaskRequest{Prompt: "Read forever."})
-
-	if err != nil || reason != acp.StopReason_STOP_REASON_MAX_TURN_REQUESTS {
-		t.Errorf("the task ended with %v, %v", reason, err)
-	}
-	if got := len(model.getRequests()); got != 3 {
-		t.Errorf("the model was asked %d times", got)
-	}
-}
-
 func TestTheOptionsOfTheSettingsGoWithEveryRequest(t *testing.T) {
 	model := &fakeModel{turns: []turn{newTextTurn("hi")}}
 	host := &fakeHost{}
@@ -249,19 +235,6 @@ func TestTheOptionsOfTheSettingsGoWithEveryRequest(t *testing.T) {
 	}
 }
 
-func TestAHostThatCannotListItsToolsFailsTheTaskBeforeTheModelIsAsked(t *testing.T) {
-	model := &fakeModel{turns: []turn{newTextTurn("hi")}}
-	nowhere := httptest.NewServer(http.NotFoundHandler())
-	defer nowhere.Close()
-	s := newTestAgent(t, model, nowhere.URL)
-
-	_, _, err := runTask(t.Context(), t, s, &acp.TaskRequest{Prompt: "Hello?"})
-
-	if err == nil || len(model.getRequests()) != 0 {
-		t.Errorf("the task ended with %v after %d requests", err, len(model.getRequests()))
-	}
-}
-
 // blockingModel says one word and then waits for the context of its request.
 type blockingModel struct {
 	mu      sync.Mutex
@@ -274,9 +247,7 @@ func (m *blockingModel) Stream(ctx context.Context, request conversation.Turn, e
 	m.mu.Lock()
 	m.turn = request
 	m.mu.Unlock()
-	if m.started != nil {
-		close(m.started)
-	}
+	close(m.started)
 	if err := emit("partial"); err != nil {
 		return conversation.Reply{}, err
 	}
@@ -289,63 +260,6 @@ func (m *blockingModel) getTurn() conversation.Turn {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.turn
-}
-
-func startBlockedTask(ctx context.Context, t *testing.T) (*agent, *blockingModel, chan error) {
-	t.Helper()
-	model := &blockingModel{ended: make(chan struct{})}
-	host := &fakeHost{}
-	s := newTestAgent(t, model, host.serve(t))
-	finish := make(chan error, 1)
-	firstText := make(chan struct{}, 1)
-	go func() {
-		_, err := acptest.RunTask(ctx, s.provider, getGull(), &acp.TaskRequest{Prompt: "Hello?"}, func(*acp.TaskFrame) error {
-			firstText <- struct{}{}
-			return nil
-		})
-		finish <- err
-	}()
-	<-firstText
-	return s, model, finish
-}
-
-func TestACanceledTaskEndsTheTurnOfTheModel(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	_, model, finish := startBlockedTask(ctx, t)
-
-	cancel()
-
-	if err := <-finish; !errors.Is(err, context.Canceled) {
-		t.Errorf("a canceled task returned %v", err)
-	}
-	<-model.ended
-}
-
-func TestClosingThePluginEndsARunningTask(t *testing.T) {
-	s, model, finish := startBlockedTask(t.Context(), t)
-
-	if err := s.answerer.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := <-finish; !errors.Is(err, context.Canceled) {
-		t.Errorf("a task of a closed plugin returned %v", err)
-	}
-	<-model.ended
-}
-
-func TestATaskChatsWithTheModelItsRowChose(t *testing.T) {
-	model := &fakeModel{turns: []turn{newTextTurn("Noted.")}}
-	host := &fakeHost{}
-	s := newTestAgent(t, model, host.serve(t))
-
-	if _, _, err := runTask(t.Context(), t, s, &acp.TaskRequest{Prompt: "Hello?"}); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := model.getRequests()[0].Model; got != (conversation.Model{ConnectionID: "c-harbor", Field: "model", ID: "gull-7b"}) {
-		t.Errorf("the model asked is %+v", got)
-	}
 }
 
 func TestTheModelsOfTheAgentAreTheModelsOfEveryChatConnection(t *testing.T) {

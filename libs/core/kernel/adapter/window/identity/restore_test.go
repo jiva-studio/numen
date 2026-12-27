@@ -40,7 +40,8 @@ func TestStartRestore_WritesTheIdentityOfTheWordsThatGetIdentityReturns(t *testi
 
 func TestStartRestore_RefusesWordsThatAreNotValidWithoutEchoingAWord(t *testing.T) {
 	t.Parallel()
-	h := newHandler(newKeys())
+	keys := newKeys()
+	h := newHandler(keys)
 	words := getLegalWords()
 	words[3] = "numen"
 
@@ -57,6 +58,9 @@ func TestStartRestore_RefusesWordsThatAreNotValidWithoutEchoingAWord(t *testing.
 	checksum := startRestore(t, h, strings.Fields(strings.Repeat("abandon ", 12)))
 	if checksum.GetError() != v1.ErrorCode_ERROR_CODE_INVALID_WORDS || strings.Contains(checksum.GetDetail(), "abandon") {
 		t.Errorf("checksum answer = %v", checksum)
+	}
+	if len(keys.keys) != 0 {
+		t.Errorf("the key store holds %v after refused words, want nothing", keys.keys)
 	}
 }
 

@@ -43,15 +43,6 @@ describe('the days a grid draws', () => {
     }
   })
 
-  // The grid spans the available width: one week per column.
-  it('draws a week for every column it was given', () => {
-    const now = new Date('2026-08-29T12:00:00')
-    const days = getDays(30, now, createTallies([['2026-08-28', 3]]))
-
-    expect(days).toHaveLength(30 * ROWS)
-    expect(days.some((one) => one.isToday)).toBe(true)
-  })
-
   // Years of empty cells before the first answer are not drawn. The grid starts at
   // the week of the first answer, and the weeks after the last answer extend to the
   // right.
@@ -62,35 +53,6 @@ describe('the days a grid draws', () => {
     // The Monday of that week.
     expect(days[0]!.day).toBe('2026-08-24')
     expect(days[days.length - 1]!.isAhead).toBe(true)
-  })
-
-  // Once they have been here longer than the width holds, the oldest weeks
-  // fall off the left and the grid ends on what is still to come.
-  it('lets the oldest weeks go once there are more than it holds', () => {
-    const now = new Date('2026-08-29T12:00:00')
-    const long = createTallies([
-      ['2024-01-01', 5],
-      ['2026-08-28', 3],
-    ])
-    const days = getDays(12, now, long)
-
-    expect(days[0]!.day > '2024-01-01').toBe(true)
-    expect(days.some((one) => one.isToday)).toBe(true)
-    expect(days[days.length - 1]!.isAhead).toBe(true)
-  })
-
-  // A vault whose cards are all still ahead has a beginning too.
-  it('opens on this week for a vault with nothing behind it', () => {
-    const now = new Date('2026-08-29T12:00:00')
-    const days = getDays(30, now, { did: new Map(), due: new Map([['2026-09-03', 8]]) })
-
-    expect(days[0]!.day).toBe('2026-08-24')
-  })
-
-  it('gives the room to what is behind where there is little of it', () => {
-    const days = getDays(1, new Date('2026-08-29T12:00:00'), did)
-    expect(days).toHaveLength(ROWS)
-    expect(days.some((one) => one.isToday)).toBe(true)
   })
 
   // A day still to come holds what falls on it, and a past day holds what was

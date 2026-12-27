@@ -4,100 +4,49 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	ocr "github.com/jiva-studio/numen/plugins/engines-ocr"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
 
-func (s *toolFixture) runHandlerWithin(t *testing.T, req command.Request) (command.Result, error) {
+func (s *toolFixture) createText(t *testing.T, path string) (command.Result, error) {
 	t.Helper()
 	commands, err := newCommands(s.launcher)
 	if err != nil {
 		t.Fatal(err)
 	}
-	type answer struct {
-		res command.Result
-		err error
-	}
-	answers := make(chan answer, 1)
-	go func() {
-		res, err := commands.RunCommand(t.Context(), req)
-		answers <- answer{res, err}
-	}()
-	select {
-	case got := <-answers:
-		return got.res, got.err
-	case <-time.After(workDeadline):
-		t.Fatalf("%s did not answer within %v while the file was recognized", req.Command, workDeadline)
-		return command.Result{}, nil
-	}
+	return commands.RunCommand(t.Context(), command.Request{Command: "app:file.createText", Path: path})
 }
 
 func TestTheHandlerOfCreateTextAnswersWhileTheTaskRecognizes(t *testing.T) {
 	s := newToolFixture(t)
 
-	res, err := s.runHandlerWithin(t, command.Request{Command: "app:file.createText", Path: scanPath})
+	res, err := s.createText(t, scanPath)
 
 	if err != nil || res.Message != "recognizing "+scanPath {
 		t.Fatalf("answered %+v (%v)", res, err)
 	}
 	s.waitUntilStarted(t)
-	close(s.recognizer.release)
-	s.waitUntilFinished(t, recognition.GetTaskID("Physics", scanPath))
-	if !hasRecognition(t, s.texts, scanPath) {
-		t.Error("the scan has no recognition once its task ended")
+	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].ID != scanTask {
+		t.Errorf("the tasks are %+v, want that of the scan", tasks)
 	}
-}
-
-func TestCreateTextFailsTheTaskOfAFailedRecognition(t *testing.T) {
-	s := newToolFixture(t)
-	s.recognizer.failure = errors.New("the page cannot be decoded")
-	close(s.recognizer.release)
-
-	_, err := s.runHandlerWithin(t, command.Request{Command: "app:file.createText", Path: scanPath})
-
-	if err != nil {
-		t.Errorf("a failed recognition was answered %v, want the failure on its task alone", err)
+	s.finishRun(t)
+	if puts := s.space.Texts.ListPuts(); len(puts) != 1 {
+		t.Errorf("the versions put are %+v, want that of the scan", puts)
 	}
-	deadline := time.After(workDeadline)
-	for !hasFailedTask(s.queue.Queue, recognition.GetTaskID("Physics", scanPath), "the page cannot be decoded") {
-		select {
-		case <-deadline:
-			t.Fatalf("no task failed within %v; tasks %+v", workDeadline, s.queue.ListTasks())
-		case <-time.After(10 * time.Millisecond):
-		}
-	}
-}
-
-func hasFailedTask(queue *hosttest.Queue, id, text string) bool {
-	for _, one := range queue.ListTasks() {
-		if one.ID == id && strings.Contains(one.FailureReason, text) {
-			return true
-		}
-	}
-	return false
 }
 
 func TestTheHandlerOfCreateTextFailsBeforeAnyTask(t *testing.T) {
 	s := newToolFixture(t)
 
-	if _, err := s.runHandlerWithin(t, command.Request{Command: "app:file.createText", Path: "books/gone.pdf"}); err == nil {
-		t.Error("a file that is not there was answered as started")
+	if _, err := s.createText(t, "books/gone.pdf"); !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("a file that is not there was answered %v, want %v", err, host.ErrNotExist)
 	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
-		t.Errorf("the tasks %+v are shown for a file that is not there", tasks)
-	}
-	if _, err := s.runHandlerWithin(t, command.Request{Command: "app:version.delete", Path: scanPath}); !errors.Is(err, command.ErrUnknownCommand) {
-		t.Errorf("Delete text, which the core runs, answered %v, want ErrUnknownCommand", err)
-	}
-	if _, err := s.runHandlerWithin(t, command.Request{Command: "recognition.create", Path: scanPath}); !errors.Is(err, command.ErrUnknownCommand) {
-		t.Errorf("the command of before answered %v, want ErrUnknownCommand", err)
+	if reports := s.queue.ListReports(); len(reports) != 0 {
+		t.Errorf("the tasks %+v were shown for a file that is not there", reports)
 	}
 }
 

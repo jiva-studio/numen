@@ -1,11 +1,17 @@
 package recognition
 
 import (
+	"encoding/json"
+	"errors"
 	"image"
+	"math"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/testsupport"
 )
 
 func TestNewPageSplitsBlocksByBox(t *testing.T) {
@@ -40,8 +46,86 @@ func TestNewPageSplitsBlocksByBox(t *testing.T) {
 	}
 }
 
-func TestGetFractionsOfEmptyPage(t *testing.T) {
-	if got := getFractions(image.Rectangle{}, image.Rect(0, 0, 5, 5)); got != [4]float32{} {
-		t.Fatalf("got %v", got)
+func TestABlockIsSplitWhereItsBoxesBegin(t *testing.T) {
+	bounds := image.Rect(0, 0, 100, 100)
+	top, bottom := image.Rect(0, 20, 50, 40), image.Rect(0, 40, 50, 80)
+	for _, tc := range []struct {
+		name  string
+		boxes []scan.Box
+		want  []string
+		rects [][4]float32
+	}{
+		{"two boxes begin at one byte", []scan.Box{
+			{Rect: image.Rect(0, 0, 10, 10), Range: scan.ByteRange{Start: 0, End: 0}},
+			{Rect: top, Range: scan.ByteRange{Start: 0, End: 3}}, {Rect: bottom, Range: scan.ByteRange{Start: 3, End: 6}},
+		}, []string{"abc", "def"}, [][4]float32{{0, 0.2, 0.5, 0.4}, {0, 0.4, 0.5, 0.8}}},
+		{"the first box begins inside the text", []scan.Box{
+			{Rect: top, Range: scan.ByteRange{Start: 2, End: 4}}, {Rect: bottom, Range: scan.ByteRange{Start: 4, End: 6}},
+		}, []string{"abcd", "ef"}, [][4]float32{{0, 0.2, 0.5, 0.4}, {0, 0.4, 0.5, 0.8}}},
+		{"the boxes begin before the text", []scan.Box{
+			{Rect: top, Range: scan.ByteRange{Start: -5, End: 0}}, {Rect: bottom, Range: scan.ByteRange{Start: -1, End: 6}},
+		}, []string{"abcdef"}, [][4]float32{{0, 0.4, 0.5, 0.8}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			parts := newBlockParts(bounds, scan.Block{Text: "abcdef", Boxes: tc.boxes})
+
+			got, rects := make([]string, len(parts)), make([][4]float32, 0, len(parts))
+			for i, part := range parts {
+				got[i] = part.Text
+				rects = append(rects, part.Rects...)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("the parts read %q, want %q", got, tc.want)
+			}
+			if !slices.Equal(rects, tc.rects) {
+				t.Errorf("the parts lie in %v, want in %v", rects, tc.rects)
+			}
+		})
+	}
+}
+
+func TestGetFractionsOfAPage(t *testing.T) {
+	for _, tc := range []struct {
+		page, rect image.Rectangle
+		want       [4]float32
+	}{
+		{image.Rect(0, 0, 1, 2), image.Rect(0, 0, 1, 2), [4]float32{0, 0, 1, 1}},
+		{image.Rect(0, 0, 2, 1), image.Rect(0, 0, 2, 1), [4]float32{0, 0, 1, 1}},
+		{image.Rect(10, 20, 110, 220), image.Rect(35, 70, 85, 170), [4]float32{0.25, 0.25, 0.75, 0.75}},
+		{image.Rectangle{Max: image.Pt(0, 10)}, image.Rect(0, 0, 5, 5), [4]float32{}},
+		{image.Rectangle{Max: image.Pt(10, 0)}, image.Rect(0, 0, 5, 5), [4]float32{}},
+		{image.Rectangle{Min: image.Pt(5, 0), Max: image.Pt(2, 10)}, image.Rect(0, 0, 5, 5), [4]float32{}},
+		{image.Rectangle{Min: image.Pt(0, 5), Max: image.Pt(10, 2)}, image.Rect(0, 0, 5, 5), [4]float32{}},
+	} {
+		if got := getFractions(tc.page, tc.rect); got != tc.want {
+			t.Errorf("getFractions(%v, %v) = %v, want %v", tc.page, tc.rect, got, tc.want)
+		}
+	}
+}
+
+func TestARecordThatIsNotJSONIsAnError(t *testing.T) {
+	folder := testsupport.NewSpace("Physics").Folder
+	folder.SetFile(getBookRecordName(), "{invalid-json")
+
+	var syntaxErr *json.SyntaxError
+	if rec, err := readRecord(t.Context(), folder, progressjson.Codec{}, book); rec != nil || !errors.As(err, &syntaxErr) {
+		t.Errorf("readRecord = %+v, %v, want a syntax error", rec, err)
+	}
+}
+
+func TestARecordWithABoxThatIsNoNumberIsNotSaved(t *testing.T) {
+	folder := testsupport.NewSpace("Physics").Folder
+	rec := newPartialRecord()
+	rec.Pages[0][0].Rects = [][4]float32{{float32(math.NaN()), 0, 1, 1}}
+
+	var unsupported *json.UnsupportedValueError
+	if err := writeRecord(t.Context(), folder, progressjson.Codec{}, rec); !errors.As(err, &unsupported) {
+		t.Errorf("writeRecord = %v, want an unsupported value", err)
+	}
+	if _, err := putVersion(t.Context(), reach{store: folder, format: progressjson.Codec{}}, rec); err == nil {
+		t.Error("the version of the record was put")
+	}
+	if names := folder.ListNames(); len(names) != 0 {
+		t.Errorf("the folder holds %v, want nothing", names)
 	}
 }

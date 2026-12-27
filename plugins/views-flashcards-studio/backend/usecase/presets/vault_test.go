@@ -17,16 +17,16 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
 )
 
-func getVault() map[string]string {
-	return map[string]string{
-		"Term.md": "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n" +
-			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n",
-		"decks/Words.md": "---\ntype: deck\n---\n" +
+func getVault() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", "---\ntype: card-model\nfields:\n  - Word\n  - Meaning\n---\n"+
+			"\n## Say it\n\n### Front\n\n{{Word}}\n\n### Back\n\n{{Meaning}}\n"),
+		"decks/Words.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
 			"\n## Leaf mold ^3f4g5h6j7k\n\n[[Term]]\n\n### Word\n\nLeaf mold\n" +
-			"\n### Meaning\n\nCompost made of fallen leaves alone\n",
-		"decks/Roots.md": "---\ntype: deck\n---\n" +
+			"\n### Meaning\n\nCompost made of fallen leaves alone\n"),
+		"decks/Roots.md": vaulttest.NewDeck("---\ntype: deck\n---\n" +
 			"\n## Taproot ^k7m2xq9fzp\n\n[[Term]]\n\n### Word\n\nTaproot\n" +
-			"\n### Meaning\n\nThe main root, growing straight down\n",
+			"\n### Meaning\n\nThe main root, growing straight down\n"),
 	}
 }
 
@@ -54,13 +54,15 @@ type vaulted struct {
 	notes   vaulttest.Queries
 	links   ports.LinkQueries
 	scan    func(ctx context.Context, v domain.Vault, paths []string) error
+	indexed *[]string
 }
 
-func openVault(tb testing.TB, notes map[string]string) vaulted {
+func openVault(tb testing.TB, notes vaulttest.Notes) vaulted {
 	tb.Helper()
 	env := vaulttest.New(tb, notes)
-	scanned := func(_ context.Context, _ domain.Vault, _ []string) error {
-		env.Host.Reindex()
+	indexed := new([]string)
+	scanned := func(_ context.Context, _ domain.Vault, paths []string) error {
+		*indexed = append(*indexed, paths...)
 		return nil
 	}
 
@@ -83,6 +85,7 @@ func openVault(tb testing.TB, notes map[string]string) vaulted {
 		notes:   env.Queries,
 		links:   env.Queries,
 		scan:    scanned,
+		indexed: indexed,
 	}
 }
 

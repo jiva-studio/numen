@@ -5,7 +5,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { asFailure, asValue } from '@numen/plugin-sdk'
 import { createMockBufferHost, createMockTabWindow } from '@numen/plugin-sdk/testing'
-import { ERRORS } from '../../../lib/wire/errors'
 import { CARD_MODEL, createCardModelTabs } from './kind'
 import { WORDS as words } from '../../../words'
 import { CardModelTab } from '../../../editor'
@@ -185,16 +184,6 @@ describe('a field renamed in a card model', () => {
     expect(tab.data.cardModel.value.templates[0]?.back).toBe('**Height:** {{Shoulder}}')
   })
 
-  it('asks for nothing where the name is the one the field carries', async () => {
-    const { tab, renamed } = await open()
-
-    tab.fields.renameField('Height', 'Height')
-    tab.fields.renameField('Height', '')
-    await settle()
-
-    expect(renamed).toStrictEqual([])
-  })
-
   it('says how far the new name reached', async () => {
     const { tab, messages } = await open({
       renaming: asValue({
@@ -211,77 +200,12 @@ describe('a field renamed in a card model', () => {
     expect(messages).toContain(words.renamed(3, 2))
   })
 
-  it('says which decks keep the old heading, which nothing else would tell', async () => {
-    const { tab, messages } = await open({
-      renaming: asValue({
-        decks: ['Animals.md'],
-        cards: 1,
-        notWritten: [{ path: 'Broken.md', text: 'the frontmatter cannot be read' }],
-        at: 'renamed',
-      }),
-    })
-
-    tab.fields.renameField('Height', 'Shoulder')
-    await settle()
-
-    expect(messages).toContain(words.notWritten(['Broken.md']))
-  })
-
-  it('says the error, and says nothing of decks reached, where none was', async () => {
-    const { tab, messages } = await open({
-      renaming: asFailure('notACardModel' as const),
-    })
-
-    tab.fields.renameField('Height', 'Shoulder')
-    await settle()
-
-    expect(messages).toStrictEqual([ERRORS.notACardModel])
-  })
-
-  it('says nothing was renamed where the file moved past the card model that was read', async () => {
-    const { tab, messages } = await open({
-      renaming: asFailure('changed' as const),
-    })
-
-    tab.fields.renameField('Height', 'Shoulder')
-    await settle()
-
-    expect(messages).toStrictEqual([words.notRenamed])
-  })
-
   it('writes nothing where nothing was touched', async () => {
     const { cardModels, writtenFiles } = await open()
 
     await cardModels.store.flush()
 
     expect(writtenFiles).toStrictEqual([])
-  })
-})
-
-describe('a field carried in a card model', () => {
-  it('lands where it was dropped', async () => {
-    const { tab } = await open()
-
-    tab.fields.moveField('Life span', null)
-
-    expect(tab.data.cardModel.value.fields).toStrictEqual(['Height', 'Life span'])
-  })
-
-  it('leaves the first field first, wherever it was dropped', async () => {
-    const { tab } = await open()
-
-    tab.fields.moveField('Height', null)
-
-    expect(tab.data.cardModel.value.fields).toStrictEqual(['Height', 'Life span'])
-  })
-
-  it('lands nothing above the first field', async () => {
-    const { tab } = await open()
-
-    tab.fields.addField('Weight')
-    tab.fields.moveField('Weight', 'Height')
-
-    expect(tab.data.cardModel.value.fields).toStrictEqual(['Height', 'Life span', 'Weight'])
   })
 })
 

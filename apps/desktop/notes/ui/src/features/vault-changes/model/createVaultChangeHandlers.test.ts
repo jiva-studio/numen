@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
+import type * as Ui from '@numen/ui'
 import { createEmitter } from '@/shared/api/emitter'
 import type { PathRename } from '@/shared/lib/paths'
 import { createVaultChangeHandlers, type VaultChangeDeps } from './createVaultChangeHandlers'
+
+const reload = vi.hoisted(() => vi.fn())
+
+vi.mock('@numen/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof Ui>()),
+  win: { location: { reload } },
+}))
 
 const createDeps = (leavePath: (from: string, to: string) => Promise<void>) => {
   const writeMessage = vi.fn()
@@ -10,6 +18,7 @@ const createDeps = (leavePath: (from: string, to: string) => Promise<void>) => {
     navigation: { leavePath },
     renames: createEmitter<readonly PathRename[]>(),
     notifyPlugins: vi.fn(),
+    loadVaults: vi.fn(() => Promise.resolve()),
     writeMessage,
   } as unknown as VaultChangeDeps
   return { deps, writeMessage }
@@ -62,21 +71,8 @@ describe('a change of the vault', () => {
       [{ from: 'a.md', to: 'b.md' }],
     )
 
-    const reload = vi.fn()
-    const originalLocation = window.location
-    Object.defineProperty(window, 'location', {
-      value: { ...originalLocation, reload },
-      configurable: true,
-    })
-    try {
-      handlers.reload()
-      expect(reload).toHaveBeenCalledOnce()
-    } finally {
-      Object.defineProperty(window, 'location', {
-        value: originalLocation,
-        configurable: true,
-      })
-    }
+    handlers.reload()
+    expect(reload).toHaveBeenCalledOnce()
   })
 
   it('reports a tab that failed to move', async () => {
@@ -85,6 +81,27 @@ describe('a change of the vault', () => {
     createVaultChangeHandlers(deps).onVaultChanged([], [{ from: 'a.md', to: 'b.md' }])
 
     await vi.waitFor(() => expect(writeMessage).toHaveBeenCalledWith(expect.any(String), 'error'))
+  })
+})
+
+describe('a change of the vault that names no file', () => {
+  it('reads the list of the vaults again, so a vault that became writable is shown as one', () => {
+    const { deps } = createDeps(() => Promise.resolve())
+
+    createVaultChangeHandlers(deps).onVaultChanged([], [])
+
+    expect(deps.loadVaults).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the list after a change of files', () => {
+    const { deps } = createDeps(() => Promise.resolve())
+    const handlers = createVaultChangeHandlers(deps)
+
+    handlers.onVaultChanged(['notes/a.md'], [])
+    handlers.onVaultChanged([], [{ from: 'a.md', to: 'b.md' }])
+    handlers.onVaultChanged([], [], ['talks/b.mp3'])
+
+    expect(deps.loadVaults).not.toHaveBeenCalled()
   })
 })
 

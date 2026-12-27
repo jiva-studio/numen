@@ -14,40 +14,6 @@ import (
 	notesdomain "github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// SetMissing marks the vault as one whose folder is gone, as the list of vaults reports it. A vault
-// kept on disk whose folder was removed is missing too.
-func (v *Vault) SetMissing(isMissing bool) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	v.isMissing = isMissing
-}
-
-// GetOpenedVault returns the vault OpenVault last opened, and false before any was.
-func (v *Vault) GetOpenedVault() (domain.Vault, bool) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if v.world.openedVault == nil {
-		return domain.Vault{}, false
-	}
-	return v.world.openedVault.vault, true
-}
-
-func (v *Vault) GetVaultList(ctx context.Context) ([]host.VaultEntry, error) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if err := v.checkListMember(ctx); err != nil {
-		return nil, err
-	}
-	out := []host.VaultEntry{}
-	for _, member := range v.world.members {
-		if member.isShown {
-			out = append(out, host.VaultEntry{Vault: member.vault, IsMissing: member.isMissing || member.reach() != nil})
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out, nil
-}
-
 // AddVault adds an in-memory vault at the root, in addition to this vault. Its identity is its name,
 // and a duplicate name gets a numeric suffix, as in the host.
 func (v *Vault) AddVault(ctx context.Context, root, name string) (domain.Vault, error) {
@@ -103,7 +69,7 @@ func (v *Vault) RenameVault(ctx context.Context, id domain.VaultID, name string)
 }
 
 // RemoveVault removes a vault from the list. A call on it afterwards returns host.ErrUnknownVault. The last
-// vault and the vault last opened are rejected.
+// vault is rejected.
 func (v *Vault) RemoveVault(ctx context.Context, id domain.VaultID) (string, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
@@ -118,9 +84,6 @@ func (v *Vault) RemoveVault(ctx context.Context, id domain.VaultID) (string, err
 		return "", notesdomain.NewDetailError(
 			fmt.Sprintf("%s is the only vault; the last vault cannot be removed", target.vault.Name), host.ErrLastVault)
 	}
-	if v.world.openedVault == target {
-		return "", notesdomain.NewDetailError(fmt.Sprintf("%s is the vault the window shows", target.vault.Name), host.ErrVaultActive)
-	}
 	remaining := make([]*Vault, 0, len(v.world.members)-1)
 	for _, member := range v.world.members {
 		if member != target {
@@ -130,32 +93,6 @@ func (v *Vault) RemoveVault(ctx context.Context, id domain.VaultID) (string, err
 	v.world.members = remaining
 	target.unknown = true
 	return target.vault.Path, nil
-}
-
-// SetUnsavedChanges makes OpenVault return host.ErrUnsavedChanges, as a window whose pages have
-// unsaved changes does, and false lets it open vaults again.
-func (v *Vault) SetUnsavedChanges(hasUnsavedChanges bool) {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	v.world.hasUnsavedChanges = hasUnsavedChanges
-}
-
-// OpenVault records the vault as the one the window shows; GetOpenedVault returns it.
-func (v *Vault) OpenVault(ctx context.Context, id domain.VaultID) error {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if err := v.checkListMember(ctx); err != nil {
-		return err
-	}
-	target, isKnown := v.findByID(id)
-	if !isKnown {
-		return notesdomain.NewDetailError(fmt.Sprintf("the vault %s is not on the list", id), host.ErrUnknownVault)
-	}
-	if v.world.hasUnsavedChanges {
-		return host.ErrUnsavedChanges
-	}
-	v.world.openedVault = target
-	return nil
 }
 
 func (v *Vault) checkListMember(ctx context.Context) error {
@@ -215,19 +152,6 @@ func (v *Vault) checkOverlap(root string) error {
 	return nil
 }
 
-// Beside links the vault with this one, so each lists the other and resolves it by
-// identity. Vaults linked to one vault are known to all vaults that know either.
-func (v *Vault) LinkBeside(other *Vault) {
-	if v.world == other.world {
-		return
-	}
-	merged := v.world
-	for _, member := range other.world.members {
-		member.world = merged
-		merged.members = append(merged.members, member)
-	}
-}
-
 func (v *Vault) GetVault(ctx context.Context) (domain.Vault, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
@@ -241,13 +165,8 @@ func (v *Vault) GetVaults(ctx context.Context) ([]domain.Vault, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
 	out := []domain.Vault{}
-	if v.isShown {
-		out = append(out, v.vault)
-	}
-	for _, other := range v.world.members {
-		if other != v && other.isShown {
-			out = append(out, other.vault)
-		}
+	for _, one := range v.world.members {
+		out = append(out, one.vault)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil

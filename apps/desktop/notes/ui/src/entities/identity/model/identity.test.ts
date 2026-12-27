@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
 import type { Result } from '@numen/result'
 import type { IdentityFailure, IdentityInfo } from '../lib/types'
 import { IDENTITY_WORDS } from '../words'
 import { createIdentityStore } from './identity'
+import { createAnsweredApi } from '@/testing/coreAnswers'
 import { type IdentityCalls, wrapIdentityClient } from '@/testing/identityClient'
 
 const asValue = <T>(value: T): Result<T, IdentityFailure> => ({ ok: true, value })
@@ -588,6 +590,20 @@ describe('the devices and the link of the identity store', () => {
     expect(await store.devices.revoke('A')).toStrictEqual({
       ok: false,
       error: 'This device cannot revoke itself.',
+    })
+  })
+
+  it('says that the device was already removed when another device removed it first', async () => {
+    const { configuration } = createAnsweredApi({
+      identity: {
+        listDevices: () => ({ devices: [] }),
+        revokeDevice: () => ({ error: WIRE_ERROR_CODE.NOT_FOUND }),
+      },
+    })
+    const store = createIdentityStore(configuration.identity, vi.fn())
+    expect(await store.devices.revoke('B')).toStrictEqual({
+      ok: false,
+      error: 'The device was already removed.',
     })
   })
 

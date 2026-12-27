@@ -77,3 +77,29 @@ func TestWikilinksInTextReadsALineEndingInACarriageReturn(t *testing.T) {
 		t.Errorf("found %+v", found)
 	}
 }
+
+func TestFindWikilinksSkipsEmptyAndUnclosedMarks(t *testing.T) {
+	found := markdown.FindWikilinks("[[A]] text [[B]] and [[]] and [[[Good]] and `unclosed [[AfterUnclosed]]")
+
+	var inside []string
+	for _, one := range found {
+		inside = append(inside, one.Inside)
+	}
+	if !slices.Equal(inside, []string{"A", "B", "Good", "AfterUnclosed"}) || found[1].At != 11 {
+		t.Errorf("found %+v", found)
+	}
+}
+
+func TestFindWikilinksReadsALinkRightAfterEmptyBrackets(t *testing.T) {
+	found := markdown.FindWikilinks("[[]][[A]]")
+	if len(found) != 1 || found[0].Inside != "A" {
+		t.Errorf("found %+v", found)
+	}
+}
+
+func TestWikilinksInTextSkipsAFenceAfterABlankFirstLine(t *testing.T) {
+	found := markdown.FindTextWikilinks("\n```\n[[Ignored]]\n```\n[[Kept]]")
+	if len(found) != 1 || found[0].Inside != "Kept" {
+		t.Errorf("found %+v", found)
+	}
+}

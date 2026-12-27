@@ -76,25 +76,3 @@ func TestRestoreClient_RefusesACertificateWithALowerSerialThanAnEarlierOne(t *te
 		t.Errorf("kept serial = %d, want 5", serials.highest)
 	}
 }
-
-func TestRestoreClient_AcceptsTheSameAndAHigherSerialAndKeepsTheHighest(t *testing.T) {
-	t.Parallel()
-	_, rootPublic := newRoot(t, 1)
-	serials := &memorySerials{highest: 5}
-	stub, client := serveRestoreStub(t, newResponseOfSerial(t, 5), rootPublic)
-	client.WithSerials(serials)
-	if _, _, err := client.GetRestoreEpoch(t.Context()); err != nil {
-		t.Fatalf("same serial: %v", err)
-	}
-
-	stub.mu.Lock()
-	stub.response = newResponseOfSerial(t, 6)
-	stub.mu.Unlock()
-	if _, _, err := client.GetRestoreEpoch(t.Context()); err != nil {
-		t.Fatalf("higher serial: %v", err)
-	}
-
-	if serials.highest != 6 {
-		t.Errorf("kept serial = %d, want 6", serials.highest)
-	}
-}

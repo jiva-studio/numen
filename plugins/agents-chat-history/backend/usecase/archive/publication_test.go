@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
@@ -28,7 +28,7 @@ func createPublicationQueue(t *testing.T) (*publicationQueue, *Archive) {
 	t.Helper()
 	clock := &clocktest.Fake{}
 	clock.Set(time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC))
-	a := New("writing", records.New(hosttest.New("writing").Store()), clock)
+	a := New("writing", records.New(testsupport.NewFolder()), clock)
 	start := Start{ChatID: publicationChat, ParentID: "", Text: "Wolves\nDraft outline", Agent: "agent", Model: "",
 		Reference: conversation.Reference{QuestionID: publicationQuestion, AnswerID: publicationAnswer, RunID: publicationRun}}
 	if _, err := a.BeginTurn(t.Context(), start); err != nil {

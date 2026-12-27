@@ -3,78 +3,8 @@ import { effectScope, onScopeDispose } from 'vue'
 import { getPanes } from '@numen/workbench'
 import { ReportedError } from '@numen/result'
 import type { AnyTabKind } from '../lib/kinds'
+import { createKind } from '@/testing/tabKind'
 import { createTestTabs, NO_TAB_KIND_PLUGINS } from '@/testing/tabs'
-
-type Hooks = NonNullable<AnyTabKind['display']> &
-  NonNullable<AnyTabKind['events']> &
-  NonNullable<AnyTabKind['address']>
-
-type KindOptions = Partial<
-  Pick<AnyTabKind, 'kind' | 'pluginId' | 'open' | 'pane' | 'getTitle'> & Hooks
->
-
-const PART_OF_HOOK: Readonly<Record<keyof Hooks, 'display' | 'events' | 'address'>> = {
-  onShow: 'display',
-  getMark: 'display',
-  icon: 'display',
-  placement: 'display',
-  isTool: 'display',
-  onClose: 'events',
-  onDestroy: 'events',
-  flushPending: 'events',
-  receiveText: 'events',
-  onKeyPress: 'events',
-  isAsking: 'events',
-  getState: 'address',
-  getIdentity: 'address',
-  canShow: 'address',
-  navigate: 'address',
-  getTarget: 'address',
-  getAddress: 'address',
-  getOpenTab: 'address',
-  createFile: 'address',
-}
-
-const groupHooks = (hooks: Partial<Hooks>) => {
-  const parts: Record<string, Record<string, object>> = {}
-  for (const [name, hook] of Object.entries(hooks)) {
-    if (hook === undefined) continue
-    const group = PART_OF_HOOK[name as keyof Hooks]
-    parts[group] ??= {}
-    parts[group][name] = hook as object
-  }
-  return parts as Pick<AnyTabKind, 'display' | 'events' | 'address'>
-}
-
-const kind = ({ isKept = false, ...options }: KindOptions & { isKept?: boolean } = {}) => {
-  const openedTab: string[] = []
-  const closedPaths: string[] = []
-  const observed: string[] = []
-  const { kind: kindId, pluginId, open, pane, getTitle, ...hooks } = options
-  const one: AnyTabKind = {
-    kind: kindId ?? 'thing',
-    ...(pluginId === undefined ? {} : { pluginId }),
-    open:
-      open ??
-      ((targetPath: string) => {
-        openedTab.push(targetPath)
-        return { targetPath, title: targetPath || 'a thing' }
-      }),
-    pane: pane ?? {},
-    getTitle: getTitle ?? ((state: { title: string }) => state.title),
-    ...groupHooks({
-      onClose: (state: { targetPath: string }) => {
-        closedPaths.push(state.targetPath)
-        return !isKept
-      },
-      onShow: (state: { targetPath: string }) => {
-        observed.push(state.targetPath)
-      },
-      ...hooks,
-    }),
-  }
-  return { declared: () => one, one, opened: openedTab, closedPaths, inspected: observed }
-}
 
 const pagedKind = (pluginId = 'viewer.plugin'): AnyTabKind => ({
   kind: 'paged',
@@ -347,7 +277,7 @@ describe('a tab of a kind whose plugin has not started', () => {
     const id = await window.tabs.openTabOfKind('thing', 'One.md')
 
     expect(started).toStrictEqual(['thing'])
-    const thing = kind()
+    const thing = createKind()
     window.kinds.registerKind(thing.one)
 
     expect(window.tabs.getTab(id)?.kind).toBe(thing.one)
@@ -360,7 +290,7 @@ describe('a tab of a kind whose plugin has not started', () => {
       ...NO_TAB_KIND_PLUGINS,
       startKindPlugin: (one) => started.push(one),
     })
-    window.kinds.registerKind(kind().one)
+    window.kinds.registerKind(createKind().one)
 
     await window.tabs.openTabOfKind('thing', 'One.md')
 

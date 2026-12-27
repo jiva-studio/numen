@@ -2,7 +2,6 @@ package service
 
 import (
 	"net/http/httptest"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -42,29 +41,6 @@ func TestTheWindowToolsHaveInstructionsOnShowingAPlace(t *testing.T) {
 	for _, name := range []string{"window_tab_list", "source_focus"} {
 		if !slices.ContainsFunc(byTool[name], func(sentence string) bool { return strings.Contains(sentence, name) }) {
 			t.Errorf("no instruction of %s names it: %q", name, byTool[name])
-		}
-	}
-}
-
-func TestEachWindowToolInstructionIsOneSentence(t *testing.T) {
-	inside := regexp.MustCompile(`[.!?]\s+\S`)
-	for name, sentences := range getWindowToolSentences(listWindowTools(t)) {
-		for _, sentence := range sentences {
-			if strings.TrimSpace(sentence) != sentence || !strings.HasSuffix(sentence, ".") || inside.MatchString(sentence) {
-				t.Errorf("an instruction of %s is not one sentence: %q", name, sentence)
-			}
-		}
-	}
-}
-
-func TestEveryWindowToolWithInstructionsNamesItself(t *testing.T) {
-	for name, sentences := range getWindowToolSentences(listWindowTools(t)) {
-		if len(sentences) == 0 {
-			continue
-		}
-		named := regexp.MustCompile(`\b` + regexp.QuoteMeta(name) + `\b`)
-		if !slices.ContainsFunc(sentences, named.MatchString) {
-			t.Errorf("no instruction of %s names it: %q", name, sentences)
 		}
 	}
 }

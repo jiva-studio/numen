@@ -337,22 +337,6 @@ func TestTheSourceSwitchesBetweenTheLocalModelAndTheConnection(t *testing.T) {
 	}
 }
 
-// The settings provider and baseUrl of earlier versions are not read: a stored value changes nothing.
-func TestTheRemovedProviderSettingIsIgnored(t *testing.T) {
-	host := &hostModels{profile: openAIProfile()}
-	srv := newConnectionServer(host)
-	srv.Update(map[string]string{"provider": "openai", "baseUrl": "https://example.org/v1"})
-
-	info := getModelInfoOf(t, srv)
-
-	if info.Name != model.DefaultModel {
-		t.Errorf("model = %s, want the local default", info.Name)
-	}
-	if host.countProfileCalls() != 0 {
-		t.Error("a stored provider sent the plugin to the host")
-	}
-}
-
 func TestTheMockModelServesTheLocalSourceOnly(t *testing.T) {
 	host := &hostModels{profile: openAIProfile()}
 	srv := newServerWith(func(p *Ports) { p.OpenModels = func() (ports.Models, error) { return host, nil } }, withMock(""))

@@ -63,8 +63,19 @@ func TestAFunctionOfAPluginNotInTheCatalogIsUnknown(t *testing.T) {
 
 func TestAPluginFunctionAcceptsOnlyLiteralArgumentsOfItsTypes(t *testing.T) {
 	for _, text := range []string{`shelved(1)`, `shelved("a", "b")`, `shelved(kind)`} {
-		if _, err := parseOver(text, getShelfCatalog()); !errors.As(err, new(*searchquery.ParseError)) {
+		if _, err := celquery.NewParser(searchquery.DefaultLimits()).ParseQuery(text, getShelfCatalog()); !errors.As(err, new(*searchquery.ParseError)) {
 			t.Errorf("%s returned %v, want a ParseError", text, err)
 		}
+	}
+}
+
+func TestAPluginFunctionWithoutArgumentNamesIsRejected(t *testing.T) {
+	catalog := getShelfCatalog()
+	catalog.Functions = append(catalog.Functions, searchquery.Function{
+		PluginID: shelfPlugin, Name: "unnamed", Args: []searchquery.ValueType{searchquery.TypeString}, Result: searchquery.TypeBool,
+	})
+
+	if _, err := celquery.NewParser(searchquery.DefaultLimits()).ParseQuery(`unnamed("x")`, catalog); err == nil {
+		t.Error("a function with fewer argument names than arguments was parsed")
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -118,15 +119,31 @@ func TestSearchClientReturnsErrorsOfTextSearch(t *testing.T) {
 	}
 }
 
-func TestASearchClientSendsALimitBeyondInt32AsTheNearestInt32(t *testing.T) {
+func TestASearchClientSendsTheLimitUnchangedOrAsTheNearestInt32(t *testing.T) {
 	h := &textSearchHost{}
 	c := dialTextSearch(t, h)
-	for limit, want := range map[int]int32{1 << 40: math.MaxInt32, -(1 << 40): math.MinInt32, 7: 7} {
+	for limit, want := range map[int]int32{1 << 40: math.MaxInt32, -(1 << 40): math.MinInt32, 500: 500, 7: 7, 0: 0} {
 		if _, err := c.SearchText(t.Context(), host.SearchResultQuery{Query: "heron", Limit: limit}); err != nil {
 			t.Fatal(err)
 		}
 		if got := h.request.GetLimit(); got != want {
 			t.Errorf("a limit of %d was sent as %d, want %d", limit, got, want)
 		}
+	}
+}
+
+func TestASearchClientSendsAnUnknownKindAndReturnsTheHostError(t *testing.T) {
+	const rejection = `invalid source kind "recording": use "note" or "file"`
+	h := &textSearchHost{status: connect.NewError(connect.CodeInvalidArgument, errors.New(rejection))}
+
+	_, err := dialTextSearch(t, h).SearchText(t.Context(), host.SearchResultQuery{
+		Query: "heron", Kinds: []domain.SourceKind{"recording", domain.KindNote},
+	})
+
+	if got := h.request.GetKinds(); !slices.Equal(got, []string{"recording", "note"}) {
+		t.Errorf("the host received the kinds %v, want [recording note]", got)
+	}
+	if err == nil || !strings.Contains(err.Error(), rejection) {
+		t.Errorf("the search returned %v, want the host's rejection %q", err, rejection)
 	}
 }

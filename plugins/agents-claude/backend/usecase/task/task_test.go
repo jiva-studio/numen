@@ -147,157 +147,162 @@ func newValidDeps() Dependencies {
 	}
 }
 
-func TestTurnFramesAndDescriptions(t *testing.T) {
-	if previewChunk != 200 {
-		t.Fatalf("previewChunk = %d, want 200", previewChunk)
-	}
-
-	readTool := &tools.ToolInfo{Name: "note_read", Title: "Read note", Effect: tools.ReadOnly}
-	writeTool := &tools.ToolInfo{Name: "note_write", Title: "", Effect: tools.ReadWrite}
-	listed := map[string]*tools.ToolInfo{"note_read": readTool, "note_write": writeTool}
-
+func sendAll(t *testing.T, reports ...func(*turn) error) []*contract.TaskFrame {
+	t.Helper()
 	var frames []*contract.TaskFrame
-	tr := newTurn(listed, toolarguments.Codec{}, func(f *contract.TaskFrame) error {
-		frames = append(frames, f)
+	tr := newTurn(map[string]*tools.ToolInfo{
+		"note_read":  {Name: "note_read", Title: "Read note", Effect: tools.ReadOnly},
+		"note_write": {Name: "note_write", Effect: tools.ReadWrite},
+	}, toolarguments.Codec{}, func(frame *contract.TaskFrame) error {
+		frames = append(frames, frame)
 		return nil
 	})
+	for _, report := range reports {
+		if err := report(tr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return frames
+}
 
-	// Text -> Thought -> Text -> Message -> Text increments message IDs properly.
-	if err := tr.SendText("hello "); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendText("world"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendThought("thinking"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendText("after thought"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendMessage("standalone"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendText("next"); err != nil {
-		t.Fatal(err)
-	}
+func reportText(text string) func(*turn) error {
+	return func(tr *turn) error { return tr.SendText(text) }
+}
 
-	if len(frames) != 6 {
-		t.Fatalf("frames = %d, want 6", len(frames))
-	}
-	if frames[0].GetAgentMessageChunk().GetMessageId() != "m1" ||
-		frames[1].GetAgentMessageChunk().GetMessageId() != "m1" ||
-		frames[2].GetAgentThoughtChunk().GetMessageId() != "t2" ||
-		frames[3].GetAgentMessageChunk().GetMessageId() != "m2" ||
-		frames[4].GetAgentMessageChunk().GetMessageId() != "m3" ||
-		frames[5].GetAgentMessageChunk().GetMessageId() != "m4" {
-		t.Errorf("unexpected message ids: %v", frames)
-	}
+func reportCall(id, tool, arguments string) func(*turn) error {
+	return func(tr *turn) error { return tr.SendToolCall(id, tool, arguments) }
+}
 
-	// SendToolCall pending -> SendToolInput preview -> SendToolCall update -> SendToolResult completed -> duplicate ignored.
-	frames = nil
-	if err := tr.SendToolCall("c1", "note_write", ""); err != nil {
-		t.Fatal(err)
-	}
-	if len(frames) != 1 || frames[0].GetToolCall().GetStatus() != contract.ToolCallStatus_TOOL_CALL_STATUS_PENDING ||
-		frames[0].GetToolCall().GetTitle() != "note_write" || frames[0].GetToolCall().GetKind() != contract.ToolKind_TOOL_KIND_EDIT {
-		t.Fatalf("pending tool call = %+v", frames)
-	}
+func reportInput(id, tool, arguments string) func(*turn) error {
+	return func(tr *turn) error { return tr.SendToolInput(id, tool, arguments) }
+}
 
-	// Unknown id, too short, missing path/text -> no preview frame.
-	if err := tr.SendToolInput("unknown", "note_write", strings.Repeat("a", 250)); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendToolInput("c1", "note_write", `{"path":"a.md","text":"short"}`); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendToolInput("c1", "note_write", `{"text":"`+strings.Repeat("x", 220)+`"}`); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendToolInput("c1", "note_write", `{"path":"a.md","other":"`+strings.Repeat("x", 220)+`"}`); err != nil {
-		t.Fatal(err)
-	}
-	if len(frames) != 1 {
-		t.Fatalf("expected no preview frames yet, got %d", len(frames))
-	}
+func reportResult(id string, isFailed bool) func(*turn) error {
+	return func(tr *turn) error { return tr.SendToolResult(id, isFailed) }
+}
 
-	// Exactly 200 bytes with path and text emits diff preview.
+func TestAThoughtAndAMessageEndTheMessageBeforeThem(t *testing.T) {
+	frames := sendAll(t,
+		reportText("hello "), reportText("world"),
+		func(tr *turn) error { return tr.SendThought("thinking") },
+		reportText("after thought"),
+		func(tr *turn) error { return tr.SendMessage("standalone") },
+		reportText("next"))
+
+	var ids []string
+	for _, frame := range frames {
+		ids = append(ids, frame.GetAgentMessageChunk().GetMessageId()+frame.GetAgentThoughtChunk().GetMessageId())
+	}
+	if want := []string{"m1", "m1", "t2", "m2", "m3", "m4"}; !slices.Equal(ids, want) {
+		t.Errorf("the ids of the messages are %q, want %q", ids, want)
+	}
+}
+
+func TestACallIsShownWithTheTitleAndTheKindOfItsTool(t *testing.T) {
+	frames := sendAll(t, reportCall("c1", "note_write", ""), reportCall("c2", "note_read", `{"path":"b.md"}`), reportCall("c3", "WebSearch", ""))
+
+	want := []struct {
+		title  string
+		kind   contract.ToolKind
+		status contract.ToolCallStatus
+	}{
+		{"note_write", contract.ToolKind_TOOL_KIND_EDIT, contract.ToolCallStatus_TOOL_CALL_STATUS_PENDING},
+		{"Read note", contract.ToolKind_TOOL_KIND_READ, contract.ToolCallStatus_TOOL_CALL_STATUS_IN_PROGRESS},
+		{"WebSearch", contract.ToolKind_TOOL_KIND_OTHER, contract.ToolCallStatus_TOOL_CALL_STATUS_PENDING},
+	}
+	if len(frames) != len(want) {
+		t.Fatalf("%d frames were sent, want %d", len(frames), len(want))
+	}
+	for i, one := range want {
+		if call := frames[i].GetToolCall(); call.GetTitle() != one.title || call.GetKind() != one.kind || call.GetStatus() != one.status {
+			t.Errorf("the call %d is shown as %v, want %+v", i, call, one)
+		}
+	}
+}
+
+func TestTheWriteOfACallIsPreviewedOnceTwoHundredBytesOfItsArgumentsArrived(t *testing.T) {
 	prefix := `{"path":"a.md","text":"`
-	longText := strings.Repeat("z", 200-len(prefix))
-	if err := tr.SendToolInput("c1", "note_write", prefix+longText); err != nil {
-		t.Fatal(err)
-	}
-	if len(frames) != 2 || len(frames[1].GetToolCallUpdate().GetDiffs()) != 1 || frames[1].GetToolCallUpdate().GetDiffs()[0].GetPath() != "a.md" {
-		t.Fatalf("expected diff preview frame, got %+v", frames)
-	}
+	whole := prefix + strings.Repeat("z", 200-len(prefix))
+	for name, one := range map[string]struct {
+		id, tool, arguments string
+		isPreviewed         bool
+	}{
+		"200 bytes":                  {"c1", "note_write", whole, true},
+		"199 bytes":                  {"c1", "note_write", whole[:199], false},
+		"no path":                    {"c1", "note_write", `{"text":"` + strings.Repeat("x", 220) + `"}`, false},
+		"no text":                    {"c1", "note_write", `{"path":"a.md","other":"` + strings.Repeat("x", 220) + `"}`, false},
+		"unknown call":               {"unknown", "note_write", whole, false},
+		"a tool that writes nothing": {"c1", "note_read", whole, false},
+	} {
+		frames := sendAll(t, reportCall("c1", one.tool, ""), reportInput(one.id, one.tool, one.arguments))[1:]
 
-	// Update for existing call, then finish, then further calls/inputs/results are ignored.
-	if err := tr.SendToolCall("c1", "note_write", `{"path":"a.md","text":"done"}`); err != nil {
-		t.Fatal(err)
+		if !one.isPreviewed {
+			if len(frames) != 0 {
+				t.Errorf("%s: the preview %v was sent", name, frames)
+			}
+			continue
+		}
+		if len(frames) != 1 || len(frames[0].GetToolCallUpdate().GetDiffs()) != 1 || frames[0].GetToolCallUpdate().GetDiffs()[0].GetPath() != "a.md" {
+			t.Errorf("%s: the frames are %v, want one diff of a.md", name, frames)
+		}
 	}
-	if err := tr.SendToolResult("c1", false); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendToolResult("c1", true); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendToolCall("c1", "note_write", `{"path":"a.md"}`); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendToolInput("c1", "note_write", prefix+strings.Repeat("z", 500)); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendToolResult("unknown", true); err != nil {
-		t.Fatal(err)
-	}
-	if len(frames) != 4 || frames[3].GetToolCallUpdate().GetStatus() != contract.ToolCallStatus_TOOL_CALL_STATUS_COMPLETED {
-		t.Fatalf("after finish frames = %d %+v", len(frames), frames)
-	}
+}
 
-	// Failed tool result and read-only tool input ignored.
-	frames = nil
-	if err := tr.SendToolCall("c2", "note_read", `{"path":"b.md"}`); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendToolInput("c2", "note_read", prefix+strings.Repeat("z", 300)); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.SendToolResult("c2", true); err != nil {
-		t.Fatal(err)
-	}
-	if len(frames) != 2 || frames[0].GetToolCall().GetKind() != contract.ToolKind_TOOL_KIND_READ ||
-		frames[0].GetToolCall().GetTitle() != "Read note" ||
-		frames[1].GetToolCallUpdate().GetStatus() != contract.ToolCallStatus_TOOL_CALL_STATUS_FAILED {
-		t.Fatalf("read tool frames = %+v", frames)
-	}
+func TestACallIsReportedNoMoreAfterItsResult(t *testing.T) {
+	for isFailed, status := range map[bool]contract.ToolCallStatus{
+		false: contract.ToolCallStatus_TOOL_CALL_STATUS_COMPLETED,
+		true:  contract.ToolCallStatus_TOOL_CALL_STATUS_FAILED,
+	} {
+		frames := sendAll(t,
+			reportCall("c1", "note_write", ""),
+			reportCall("c1", "note_write", `{"path":"a.md","text":"done"}`),
+			reportResult("c1", isFailed),
+			reportResult("c1", !isFailed),
+			reportCall("c1", "note_write", `{"path":"a.md"}`),
+			reportInput("c1", "note_write", `{"path":"a.md","text":"`+strings.Repeat("z", 500)),
+			reportResult("unknown", true))
 
-	// Unlisted tool and argument descriptions.
-	title, kind := describeTool(nil, "WebSearch")
-	if title != "WebSearch" || kind != contract.ToolKind_TOOL_KIND_OTHER {
-		t.Errorf("describeTool(nil) = (%q, %v)", title, kind)
+		if len(frames) != 3 || frames[1].GetToolCallUpdate().GetStatus() != contract.ToolCallStatus_TOOL_CALL_STATUS_IN_PROGRESS ||
+			frames[2].GetToolCallUpdate().GetStatus() != status {
+			t.Errorf("failed %v: the frames are %v, want the call, its arguments and %v", isFailed, frames, status)
+		}
 	}
-	content, locs := describeArguments(toolarguments.Codec{}, readTool, "")
-	if content != nil || locs != nil {
-		t.Errorf("describeArguments(empty) = (%v, %v)", content, locs)
-	}
-	content, locs = describeArguments(toolarguments.Codec{}, nil, `{"path":"x.md"}`)
-	if locs != nil || len(content) != 1 {
-		t.Errorf("describeArguments(unlisted) = (%v, %v)", content, locs)
-	}
-	content, locs = describeArguments(toolarguments.Codec{}, readTool, `{"path":"x.md"}`)
-	if len(locs) != 1 || locs[0].GetPath() != "x.md" || locs[0].GetLine() != 0 || len(content) != 1 {
-		t.Errorf("describeArguments(listed) = (%v, %v)", content, locs)
-	}
-	content, locs = describeArguments(toolarguments.Codec{}, readTool, `{}`)
-	if content != nil || locs != nil {
-		t.Errorf("describeArguments(empty obj) = (%v, %v)", content, locs)
-	}
+}
 
-	// SendMessage error propagation records sendErr.
+func TestTheArgumentsOfACallAreDescribedByTheirSubject(t *testing.T) {
+	readTool := &tools.ToolInfo{Name: "note_read", Title: "Read note", Effect: tools.ReadOnly}
+	for name, one := range map[string]struct {
+		tool      *tools.ToolInfo
+		arguments string
+		contents  int
+		paths     []string
+	}{
+		"no arguments":     {readTool, "", 0, nil},
+		"no subject":       {readTool, "{}", 0, nil},
+		"a listed tool":    {readTool, `{"path":"x.md"}`, 1, []string{"x.md"}},
+		"an unlisted tool": {nil, `{"path":"x.md"}`, 1, nil},
+	} {
+		content, locations := describeArguments(toolarguments.Codec{}, one.tool, one.arguments)
+
+		var paths []string
+		for _, location := range locations {
+			if location.GetLine() != 0 {
+				t.Errorf("%s: the location is at the line %d", name, location.GetLine())
+			}
+			paths = append(paths, location.GetPath())
+		}
+		if len(content) != one.contents || !slices.Equal(paths, one.paths) {
+			t.Errorf("%s: described as %v at %q, want %d contents at %q", name, content, paths, one.contents, one.paths)
+		}
+	}
+}
+
+func TestAMessageThatCannotBeSentKeepsItsError(t *testing.T) {
 	boom := errors.New("send failed")
-	errTurn := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return boom })
-	if err := errTurn.SendMessage("oops"); !errors.Is(err, boom) || !errors.Is(errTurn.sendErr, boom) {
-		t.Errorf("SendMessage err = %v, sendErr = %v", err, errTurn.sendErr)
+	tr := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return boom })
+
+	if err := tr.SendMessage("oops"); !errors.Is(err, boom) || !errors.Is(tr.sendErr, boom) {
+		t.Errorf("SendMessage err = %v, sendErr = %v", err, tr.sendErr)
 	}
 }
 
@@ -375,8 +380,8 @@ func TestRunnerRunTaskAndEndTurn(t *testing.T) {
 		}
 		_, err = r.RunTask(t.Context(), connection.Call{}, &contract.TaskRequest{Prompt: "hi"}, func(*contract.TaskFrame) error { return nil })
 		wait, isTryNext := connection.IsTryNext(err)
-		if !isTryNext || wait != 0 {
-			t.Errorf("err = %v, want try-next wait 0", err)
+		if !isTryNext || wait != 0 || err.Error() != connection.ReasonUnavailable.String() {
+			t.Errorf("err = %v, want try-next wait 0, unavailable", err)
 		}
 	})
 
@@ -466,6 +471,62 @@ func TestRunnerRunTaskAndEndTurn(t *testing.T) {
 			t.Errorf("endTurn(send err) = %v, want boom", err)
 		}
 	})
+}
+
+func TestTheEndOfARunIsReportedAsItsReasonOrAsAMessage(t *testing.T) {
+	for name, one := range map[string]struct {
+		output, stderr string
+		waitErr        error
+		texts          []string
+		reason         contract.StopReason
+	}{
+		"the program fails": {
+			stderr: "noise\nerror: not signed in\n", waitErr: errors.New("exit status 2"), texts: []string{"not signed in"},
+		},
+		"the program has no vault": {
+			output: `{"type":"system","subtype":"init","mcp_servers":[]}` + "\n",
+			texts:  []string{"the agent was started without this vault"},
+		},
+		"the program reaches its limit of turns": {
+			output: `{"type":"result","is_error":true,"subtype":"error_max_turns"}` + "\n",
+			reason: contract.StopReason_STOP_REASON_MAX_TURN_REQUESTS,
+		},
+	} {
+		deps := newValidDeps()
+		deps.Tools = &stubTools{listed: []*tools.ToolInfo{{Name: "note_read"}}}
+		deps.Launcher = &stubLauncher{proc: &stubProcess{output: io.NopCloser(strings.NewReader(one.output)), stderr: one.stderr, waitErr: one.waitErr}}
+		r, err := New(deps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var texts []string
+
+		done, err := r.RunTask(t.Context(), connection.Call{}, &contract.TaskRequest{Prompt: "hi"}, func(frame *contract.TaskFrame) error {
+			texts = append(texts, frame.GetAgentMessageChunk().GetText())
+			return nil
+		})
+
+		if connection.IsStop(err) != (len(one.texts) != 0) || done.GetStopReason() != one.reason || !slices.Equal(texts, one.texts) {
+			t.Errorf("%s: RunTask = %v, %v after %q, want %v after %q", name, done, err, texts, one.reason, one.texts)
+		}
+	}
+}
+
+func TestAnAnswerThatFailsReturnsTheErrorTheProgramWrote(t *testing.T) {
+	deps := newValidDeps()
+	deps.Launcher = &stubLauncher{proc: &stubProcess{
+		output: io.NopCloser(strings.NewReader("")), stderr: "error: not signed in\n", waitErr: errors.New("exit status 2"),
+	}}
+	r, err := New(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	answer, err := r.Answer(t.Context(), connection.Call{}, "", "hi")
+
+	if answer != "" || err == nil || err.Error() != "not signed in" {
+		t.Errorf("Answer = %q, %v, want the error of the program", answer, err)
+	}
 }
 
 type memorySessions struct{ byKey map[string]string }

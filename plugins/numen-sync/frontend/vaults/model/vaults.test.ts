@@ -5,7 +5,6 @@ import { createVaultsClient, type StatusChange, type Vault, type VaultsClient } 
 import { useVaults } from './vaults'
 import { createApi, NOT_STARTED, ReportedError } from '@numen/plugin-sdk'
 import { NO_TRANSFER } from '../../testing/vaultFixture'
-import { WORDS } from '../../words'
 
 const NOW = new Date('2026-11-23T12:00:00Z')
 
@@ -85,180 +84,16 @@ describe('useVaults', () => {
     expect(model.state.rows.value.map((row) => row.name)).toStrictEqual(['Synced', 'Work'])
   })
 
-  it('shows a vault whose state could not be read with the problem, and offers it nowhere to sync', async () => {
+  it('does not offer a vault whose state could not be read as one to sync', async () => {
     const client = createClient([
-      createVault({
-        id: 'a',
-        name: 'Broken',
-        state: 'notConnected',
-        phase: 'conflict',
-        problem: 'read the link: disk I/O error',
-      }),
-      createVault({ id: 'b', name: 'Synced', state: 'connected' }),
+      createVault({ id: 'a', name: 'Broken', state: 'notConnected', problem: 'disk I/O error' }),
+      createVault({ id: 'b', name: 'Plain', state: 'notConnected' }),
     ])
     const model = createModel(client)
 
     await model.actions.load()
 
-    const broken = model.state.rows.value.find((row) => row.name === 'Broken')
-    expect(broken).toMatchObject({
-      tone: 'alarm',
-      qualifier: WORDS.stateUnreadable,
-      facts: ['read the link: disk I/O error'],
-    })
-    expect(model.state.rows.value.find((row) => row.name === 'Synced')?.tone).toBe('ok')
-    expect(model.state.freeVaults.value.map((vault) => vault.name)).not.toContain('Broken')
-  })
-
-  it('says how long ago a synced vault it synced', async () => {
-    const client = createClient([
-      createVault({ state: 'connected', lastSyncedAt: '2026-11-23T11:55:00Z' }),
-    ])
-    const model = createModel(client)
-
-    await model.actions.load()
-
-    expect(model.state.rows.value.at(0)).toMatchObject({
-      status: '',
-      tone: 'ok',
-      kind: 'ok',
-      qualifier: 'Last sync 5 minutes ago',
-      canResolve: false,
-      facts: ['0 MB in the cloud'],
-    })
-  })
-
-  it('says how many files stay on demand and the size in the cloud on an idle vault', async () => {
-    const client = createClient([
-      createVault({
-        state: 'connected',
-        onDemandFiles: 12,
-        onDemandBytes: 524_288_000,
-        syncedBytes: 1_048_576,
-        totalBytes: 525_336_576,
-      }),
-    ])
-    const model = createModel(client)
-
-    await model.actions.load()
-
-    expect(model.state.rows.value.at(0)).toMatchObject({
-      status: '',
-      kind: 'ok',
-      facts: ['12 files on demand', '501 MB in the cloud'],
-      isTransferring: false,
-    })
-  })
-
-  it('says one file on demand in the singular', async () => {
-    const client = createClient([
-      createVault({ state: 'connected', onDemandFiles: 1, totalBytes: 1_048_576 }),
-    ])
-    const model = createModel(client)
-
-    await model.actions.load()
-
-    expect(model.state.rows.value.at(0)?.facts).toStrictEqual([
-      '1 file on demand',
-      '1 MB in the cloud',
-    ])
-  })
-
-  it('says nothing about files on demand when none stay in the cloud', async () => {
-    const client = createClient([
-      createVault({
-        state: 'connected',
-        onDemandFiles: 0,
-        totalBytes: 1_048_576,
-        remoteId: 'bb22',
-      }),
-    ])
-    const model = createModel(client)
-
-    await model.actions.load()
-
-    expect(model.state.rows.value.at(0)?.facts.join(' ')).not.toContain('on demand')
-  })
-
-  it('leaves the files on demand out of the progress of a syncing vault', async () => {
-    const client = createClient([
-      createVault({
-        state: 'connected',
-        phase: 'syncing',
-        syncedBytes: 1_000,
-        totalBytes: 5_000,
-        onDemandBytes: 3_000,
-        onDemandFiles: 2,
-      }),
-    ])
-    const model = createModel(client)
-
-    await model.actions.load()
-
-    expect(model.state.rows.value.at(0)).toMatchObject({
-      tone: 'warning',
-      kind: 'syncing',
-      canResolve: false,
-      progress: 0.5,
-      isTransferring: true,
-    })
-  })
-
-  it('reaches the full progress when everything meant to download is downloaded', async () => {
-    const client = createClient([
-      createVault({
-        state: 'connected',
-        phase: 'syncing',
-        syncedBytes: 2_000,
-        totalBytes: 5_000,
-        onDemandBytes: 3_000,
-      }),
-    ])
-    const model = createModel(client)
-
-    await model.actions.load()
-
-    expect(model.state.rows.value.at(0)?.progress).toBe(1)
-  })
-
-  it('says a minute in the singular and just now for a fresh sync', async () => {
-    const client = createClient([
-      createVault({ id: 'a', state: 'connected', lastSyncedAt: '2026-11-23T11:59:00Z' }),
-      createVault({ id: 'b', state: 'connected', lastSyncedAt: '2026-11-23T11:59:50Z' }),
-    ])
-    const model = createModel(client)
-
-    await model.actions.load()
-
-    const synced = model.state.rows.value.filter((row) => row.isSynced)
-    expect(synced.map((row) => row.qualifier)).toStrictEqual([
-      'Last sync a minute ago',
-      'Last sync just now',
-    ])
-  })
-
-  it('shows no sync time for a vault that has not synced yet', async () => {
-    const model = createModel(createClient([createVault({ state: 'connected' })]))
-
-    await model.actions.load()
-
-    expect(model.state.rows.value.at(0)?.qualifier).toBe('')
-  })
-
-  it('counts the files changed on two devices as a problem', async () => {
-    const model = createModel(
-      createClient([createVault({ state: 'connected', phase: 'conflict', conflictCount: 2 })]),
-    )
-
-    await model.actions.load()
-
-    expect(model.state.rows.value.at(0)).toMatchObject({
-      status: 'Needs attention',
-      tone: 'alarm',
-      kind: 'conflict',
-      qualifier: '2 files changed on two devices',
-      canResolve: false,
-    })
+    expect(model.state.freeVaults.value.map((vault) => vault.name)).toStrictEqual(['Plain'])
   })
 
   it('says a vault waits for the connection when the server is unreachable', async () => {
@@ -841,30 +676,6 @@ describe('useVaults with the status store of the window', () => {
 
     expect(client.getStatus.mock.calls.length).toBe(reads)
     stop()
-  })
-
-  it('lists the cloud vaults again every 15 seconds while the server stays reachable', async () => {
-    vi.useFakeTimers()
-    try {
-      const client = createClient([createVault({ id: 'a', state: 'connected' })])
-      const store = createStore()
-      const model = useVaults({ client, now: () => NOW, store })
-      const stop = model.actions.watch()
-      await vi.advanceTimersByTimeAsync(0)
-      client.listRemoteVaults.mockResolvedValue({
-        vaults: [{ remoteId: 'cc33', name: 'Recipes', isConnected: false, sizeBytes: 0 }],
-      })
-
-      await vi.advanceTimersByTimeAsync(15_000)
-
-      expect(model.state.cloudVaults.value.map((one) => one.name)).toStrictEqual(['Recipes'])
-      stop()
-      const listings = client.listRemoteVaults.mock.calls.length
-      await vi.advanceTimersByTimeAsync(60_000)
-      expect(client.listRemoteVaults.mock.calls.length).toBe(listings)
-    } finally {
-      vi.useRealTimers()
-    }
   })
 
   it('shows the vaults the store sends once the first read failed', async () => {

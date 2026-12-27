@@ -2,7 +2,8 @@ import type { VaultNotes, WorkspaceHost } from '@numen/plugin-sdk'
 
 /**
  * The window's store of open notes, by the id of the tab each is open in: it writes after typing
- * settles, against the file the tab read, and holds the text when the file changed on disk.
+ * settles, against the file the tab read. The other version of a file that changed on disk is kept
+ * in a conflict copy, and the text of a removed file is held.
  */
 export interface NoteBuffer {
   open(id: string, path: string): void
@@ -10,10 +11,8 @@ export interface NoteBuffer {
   close(id: string): Promise<boolean>
   setBody(id: string, body: string): void
   save(id: string): void
-  /** Writes the text on screen over the file that changed on disk. */
+  /** Writes the text on screen as the file again, when the file was removed. */
   keep(id: string): void
-  /** Reads the file that changed on disk, dropping the text on screen. */
-  take(id: string): void
   flushPending(id: string): Promise<void>
   getOpenNote(id: string): {
     readonly path: string

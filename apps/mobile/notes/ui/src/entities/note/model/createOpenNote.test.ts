@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createMobileClients } from '@/shared/api/clients'
+import { FIRST_HASH, createNoteAnswers, getWrittenHash } from '@/shared/testing/noteAnswers'
 import { createNoteApi } from '../api/notes'
 import type { NoteApi } from '../lib/note'
 import { createOpenNote } from './createOpenNote'
@@ -243,38 +244,23 @@ describe('createOpenNote keepEdits', () => {
 })
 
 describe('createOpenNote typing during a save', () => {
-  it('writes the text typed while the save before it was running', async () => {
-    let body = 'One line.\n'
-    let hash = 'f1'
-    const holds: Array<() => void> = []
-    const getStat = () => ({ path: 'Kept.md', size: BigInt(body.length), mtime: 1n, hash })
-    const transport = createCoreTransport({
-      notes: {
-        readNote: () => ({ body, fileStat: getStat() }),
-        writeNote: async (request) => {
-          await new Promise<void>((resolve) => holds.push(resolve))
-          const { prose, fileStat } = request.baseline ?? {}
-          if (prose !== body && fileStat?.hash !== hash) return { error: NOTE_ERROR_CODE.CHANGED }
-          body = request.body.endsWith('\n') ? request.body : `${request.body}\n`
-          hash += '+'
-          return { fileStat: getStat() }
-        },
-      },
-    })
-    const note = createOpenNote(createNoteApi(createMobileClients(transport).notes), 'Kept.md')
+  it('writes the text typed while the save before it was running, over the text of that save', async () => {
+    const core = createNoteAnswers({ 'Kept.md': 'One line.\n' })
+    const note = createOpenNote(createNoteApi(core.clients.notes), 'Kept.md')
     await note.read()
+    core.writeGate.close()
 
     note.prose.value = 'Two'
     const first = note.keepEdits()
-    await vi.waitFor(() => expect(holds).toHaveLength(1))
+    await vi.waitFor(() => expect(core.writeGate.getWaitingCount()).toBe(1))
     note.prose.value = 'Two lines.'
-    holds[0]?.()
+    core.writeGate.open()
     await first
-    const second = note.keepEdits()
-    await vi.waitFor(() => expect(holds).toHaveLength(2))
-    holds[1]?.()
 
-    expect(await second).toStrictEqual({ ok: true, value: null })
-    expect(body).toBe('Two lines.\n')
+    expect(await note.keepEdits()).toStrictEqual({ ok: true, value: null })
+    expect(core.writes).toStrictEqual([
+      { path: 'Kept.md', body: 'Two', over: { prose: 'One line.\n', hash: FIRST_HASH } },
+      { path: 'Kept.md', body: 'Two lines.', over: { prose: 'Two', hash: getWrittenHash(1) } },
+    ])
   })
 })

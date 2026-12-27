@@ -11,6 +11,11 @@ export class TitleBar {
     return this.page.locator('[data-title-bar]').getByRole('button', { name: label, exact: true })
   }
 
+  /** The name of the open vault in the title of the window. */
+  getVaultName(vault: string): Locator {
+    return this.page.locator('[data-title]').getByText(vault, { exact: true })
+  }
+
   getUpdateButton(): Locator {
     return this.page.getByRole('button', { name: UPDATE_BUTTON })
   }

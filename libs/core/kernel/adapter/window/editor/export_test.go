@@ -28,6 +28,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 )
 
 // Services is the handlers a window answers through, one for each service of the schema, for the
@@ -111,6 +112,8 @@ func createServices(state *testWindow) *Services {
 	services.UseNotes()
 	return services
 }
+
+func newBareServices() *Services { return createServices(newTestWindow(run.NewTasks(), nil, nil)) }
 
 // NewHandler is the handler of the pages with these services in front of them.
 func (s *Services) NewHandler(files http.Handler, named ...string) http.Handler {

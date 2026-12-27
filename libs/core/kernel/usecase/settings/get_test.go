@@ -4,9 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
@@ -119,5 +118,15 @@ func TestGetAnswersTheDeclarationOfTheShell(t *testing.T) {
 	}
 	if len(got.AppGroups) != 1 || got.AppGroups[0].ID != "a" {
 		t.Errorf("the groups of the shell are %v", got.AppGroups)
+	}
+}
+
+func TestGetFailsWhenThePathOfTheFileCannotBeFound(t *testing.T) {
+	get := settings.NewGet(read, func() (string, error) { return "", errRead }, nil, nil, nil)
+
+	got, err := get.Execute()
+
+	if !errors.Is(err, errRead) || got.Written != "" {
+		t.Errorf("the settings are %+v and the error %v, want none and the reason", got, err)
 	}
 }

@@ -2,11 +2,13 @@ package blobseal_test
 
 import (
 	"bytes"
+	"crypto/rand"
 	"errors"
 	"io"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/blobseal"
 )
@@ -44,6 +46,14 @@ func TestCipher_ResumesFromAnExistingBlobHeader(t *testing.T) {
 	resumed, err := io.ReadAll(reader)
 	if err != nil || !bytes.Equal(resumed, plain[plainOffset:]) {
 		t.Fatalf("opened %d bytes, %v, want the exact %d remaining bytes", len(resumed), err, len(plain[plainOffset:]))
+	}
+}
+
+func TestCipher_ReturnsErrBlobTooLargeForABodyOverTheLimitOfTheServer(t *testing.T) {
+	_, err := blobseal.New().Seal(rand.Reader, [32]byte{1}, [16]byte{2}, make([]byte, note.BigFileLimit), false)
+
+	if !errors.Is(err, transfer.ErrBlobTooLarge) {
+		t.Errorf("error = %v, want ErrBlobTooLarge", err)
 	}
 }
 

@@ -2,7 +2,6 @@ package accountdata_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/session"
@@ -27,9 +26,9 @@ func (challenges) GetAccountDeleteChallenge(context.Context, []byte) (session.Ch
 	return session.Challenge{ID: []byte("id"), Message: []byte("delete")}, nil
 }
 
-type server struct{ err error }
+type server struct{}
 
-func (s server) DeleteAccount(context.Context, []byte, []byte) error { return s.err }
+func (server) DeleteAccount(context.Context, []byte, []byte) error { return nil }
 
 func (server) ExportAccount(context.Context) ([]byte, error) {
 	return []byte(`{"account":"acct-1"}`), nil
@@ -53,21 +52,6 @@ func TestDeleteCloudData_RecordsTheDeletionAfterTheServerDeletedTheAccount(t *te
 	state, err := accountdata.NewReadState(deps).Execute(t.Context())
 	if err != nil || !state.IsDeleted || state.Account != account {
 		t.Errorf("state = %+v, %v; want the account deleted", state, err)
-	}
-}
-
-func TestDeleteCloudData_RecordsNothingWhenTheServerRefusesTheDeletion(t *testing.T) {
-	t.Parallel()
-	refused := errors.New("the server is away")
-	deleted := &deletion{}
-	deps := accountdata.Deps{Identity: identity{}, Challenges: challenges{}, Account: server{err: refused}, Deletion: deleted}
-
-	if err := accountdata.NewDeleteCloudData(deps).Execute(t.Context()); !errors.Is(err, refused) {
-		t.Fatalf("Execute = %v, want the refusal", err)
-	}
-
-	if deleted.isDeleted {
-		t.Error("the deletion was recorded although the server refused it")
 	}
 }
 

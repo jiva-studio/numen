@@ -95,7 +95,7 @@ func (r *Reporter) Settle(ctx context.Context, id hostdomain.VaultID, err error)
 		action := health.EnablePlugin(r.accountPluginID, domain.EnableAccountTitle)
 		return r.health.Report(ctx, health.Item{Key: domain.WarningKey, Severity: health.Error, Text: r.getRefusedText(ctx), Detail: "", Action: action})
 	case errors.As(err, &pending):
-		return r.raise(ctx, getKey(share.RotationPendingKey, id), share.GetRotationPendingText(pending.Folders))
+		return r.raise(ctx, getKey(share.RotationPendingKey, id), share.GetRotationPendingText(pending.Folders, health.MaxTextLength))
 	case errors.As(err, &notReady):
 		return nil
 	}
@@ -163,15 +163,8 @@ func (r *Reporter) reportFailures(ctx context.Context, key string, failures []va
 		lines[i] = failure.Path + ": " + failure.Reason
 	}
 	return r.health.Report(ctx, health.Item{
-		Key: key, Severity: health.Warning, Text: GetRejectedText(len(failures)), Detail: truncate(strings.Join(lines, "\n"), health.MaxDetailLength), Action: nil,
+		Key: key, Severity: health.Warning, Text: GetRejectedText(len(failures)), Detail: healthkey.TruncateText(strings.Join(lines, "\n"), health.MaxDetailLength), Action: nil,
 	})
-}
-
-func truncate(text string, limit int) string {
-	if runes := []rune(text); len(runes) > limit {
-		return string(runes[:limit])
-	}
-	return text
 }
 
 // GetConflictText is what the warning of files changed on two computers says.

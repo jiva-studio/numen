@@ -34,7 +34,11 @@ const withStates = (states: Record<string, State>, items = TREES): readonly Item
   items.map((one) => ({ ...one, state: states[one.id] ?? one.state }))
 
 const setUp = (multi: PaletteMultiProps = makeMulti()) => {
-  const props = reactive<{ groups: never[]; multi: PaletteMultiProps }>({ groups: [], multi })
+  const props = reactive<{ groups: never[]; isOpen: boolean; multi: PaletteMultiProps }>({
+    groups: [],
+    isOpen: true,
+    multi,
+  })
   const typed = ref('')
   const emit = vi.fn()
   const pick = useMultiPick(props, typed, emit as never)
@@ -48,6 +52,27 @@ describe('useMultiPick order', () => {
   it('opens with the set and mixed rows first, the recent ones next and the rest by title', () => {
     const { getTitles } = setUp()
     expect(getTitles()).toStrictEqual(OPENED)
+  })
+
+  it('has an item that is set and recent once, among the set ones', () => {
+    const { getTitles } = setUp(makeMulti(TREES, ['fir']))
+    expect(getTitles()).toStrictEqual(['Cedar', 'Fir', 'Alder', 'Birch', 'Maple', 'Willow'])
+  })
+
+  it('ignores a recent id that no item has', () => {
+    const { getTitles } = setUp(makeMulti(TREES, ['gone', 'maple']))
+    expect(getTitles()).toStrictEqual(['Cedar', 'Fir', 'Maple', 'Alder', 'Birch', 'Willow'])
+  })
+
+  it('orders the rows anew when the palette is closed and opened again', () => {
+    const { props, getTitles } = setUp()
+    getTitles()
+    props.multi = makeMulti(withStates({ birch: 'set' }))
+    expect(getTitles()).toStrictEqual(OPENED)
+
+    props.isOpen = false
+    props.isOpen = true
+    expect(getTitles()).toStrictEqual(['Birch', 'Cedar', 'Fir', 'Willow', 'Maple', 'Alder'])
   })
 
   it('keeps the order when a row that was not set is set', () => {

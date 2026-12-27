@@ -8,19 +8,13 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 )
 
-func TestGetVaultListMarksAMissingVault(t *testing.T) {
-	physics, chemistry := hosttest.New("Physics"), hosttest.New("Chemistry")
-	physics.LinkBeside(chemistry)
-	chemistry.SetMissing(true)
-
-	got, err := physics.GetVaultList(t.Context())
+func addVault(t *testing.T, to *hosttest.Vault, name string) *hosttest.Vault {
+	t.Helper()
+	added, err := to.AddVault(t.Context(), "/vaults/"+name, name)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	if len(got) != 2 || got[0].Name != "Chemistry" || !got[0].IsMissing || got[1].IsMissing {
-		t.Errorf("got %+v", got)
-	}
+	return to.With(added.ID)
 }
 
 func TestAddVaultJoinsTheList(t *testing.T) {
@@ -44,8 +38,8 @@ func TestAddVaultJoinsTheList(t *testing.T) {
 }
 
 func TestRenameVaultToATakenNameIsNameTaken(t *testing.T) {
-	physics, chemistry := hosttest.New("Physics"), hosttest.New("Chemistry")
-	physics.LinkBeside(chemistry)
+	physics := hosttest.New("Physics")
+	chemistry := addVault(t, physics, "Chemistry")
 
 	if _, err := physics.RenameVault(t.Context(), chemistry.Vault().ID, "physics"); !errors.Is(err, host.ErrVaultNameTaken) {
 		t.Errorf("got %v", err)
@@ -56,16 +50,10 @@ func TestRenameVaultToATakenNameIsNameTaken(t *testing.T) {
 	}
 }
 
-func TestRemoveVaultRejectsTheLastAndTheOpenedVault(t *testing.T) {
-	physics, chemistry := hosttest.New("Physics"), hosttest.New("Chemistry")
-	physics.LinkBeside(chemistry)
-	if err := physics.OpenVault(t.Context(), physics.Vault().ID); err != nil {
-		t.Fatal(err)
-	}
+func TestRemoveVaultRejectsTheLastVault(t *testing.T) {
+	physics := hosttest.New("Physics")
+	chemistry := addVault(t, physics, "Chemistry")
 
-	if _, err := physics.RemoveVault(t.Context(), physics.Vault().ID); !errors.Is(err, host.ErrVaultActive) {
-		t.Errorf("got %v", err)
-	}
 	folder, err := physics.RemoveVault(t.Context(), chemistry.Vault().ID)
 	if err != nil || folder != "/vaults/Chemistry" {
 		t.Errorf("got %q, %v", folder, err)
@@ -74,23 +62,6 @@ func TestRemoveVaultRejectsTheLastAndTheOpenedVault(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 	if _, err := chemistry.GetVault(t.Context()); !errors.Is(err, host.ErrUnknownVault) {
-		t.Errorf("got %v", err)
-	}
-}
-
-func TestOpenVaultRecordsTheVault(t *testing.T) {
-	physics, chemistry := hosttest.New("Physics"), hosttest.New("Chemistry")
-	physics.LinkBeside(chemistry)
-
-	if err := physics.OpenVault(t.Context(), chemistry.Vault().ID); err != nil {
-		t.Fatal(err)
-	}
-
-	opened, isOpened := physics.GetOpenedVault()
-	if !isOpened || opened.ID != chemistry.Vault().ID {
-		t.Errorf("got %+v, %v", opened, isOpened)
-	}
-	if err := physics.OpenVault(t.Context(), "nowhere"); !errors.Is(err, host.ErrUnknownVault) {
 		t.Errorf("got %v", err)
 	}
 }
@@ -128,7 +99,7 @@ func TestAddManagedVaultJoinsTheListWithItsManager(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	listed, err := physics.GetVaultList(t.Context())
+	listed, err := physics.GetVaults(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

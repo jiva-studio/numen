@@ -4,6 +4,7 @@ import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import { getStoryBrowser } from './.storybook/browser'
+import { UNIT_TESTS } from './src/vitest'
 
 const src = fileURLToPath(new URL('./src', import.meta.url))
 
@@ -24,7 +25,7 @@ export default defineConfig({
         resolve: { alias: { '@': src } },
         test: {
           name: 'unit',
-          environment: 'jsdom',
+          ...UNIT_TESTS,
           include: ['src/**/*.test.ts', '.storybook/**/*.test.ts'],
           testTimeout: 30_000,
         },
@@ -40,8 +41,6 @@ export default defineConfig({
         resolve: { alias: { '@': src } },
         test: {
           name: 'stories',
-          // Every story is drawn twice, and the frames of all of them come off
-          // one machine.
           testTimeout: 30_000,
           browser: getStoryBrowser(),
         },

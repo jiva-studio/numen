@@ -1325,7 +1325,7 @@ type WriteTextFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	Text  string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
-	// The file stat a read or the last write answered. Absent: nothing is compared.
+	// The file stat a read or the last write answered. Absent: every version found is kept.
 	Baseline      *FileStat `protobuf:"bytes,3,opt,name=baseline,proto3,oneof" json:"baseline,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1384,7 +1384,7 @@ func (x *WriteTextFileRequest) GetBaseline() *FileStat {
 
 type WriteTextFileResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// CONFLICT, READ_ONLY, NOT_A_NOTE for a path in the service folder or one the vault ignores,
+	// CONFLICT, NOT_FOUND, READ_ONLY, NOT_A_NOTE for a path in the service folder or one the vault ignores,
 	// INVALID_NAME, ALREADY_EXISTS for a file in the way of a folder of the path, OUTSIDE_VAULT.
 	Error ErrorCode `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	// The file the write produced, with its hash. Absent when nothing was written.

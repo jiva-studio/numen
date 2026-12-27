@@ -11,17 +11,17 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/domain/tags"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/internal/adapter/storefile"
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/tagcache"
 )
 
 // recordedReads is the frontmatter and the feed of a vault, recording each query asked of them. A read
 // of frontmatter waits on hold when hold is set, and fails while failing is set.
 type recordedReads struct {
-	*hosttest.Vault
+	*testsupport.Garden
 	mu      sync.Mutex
 	asked   []host.FrontmatterQuery
 	feeds   int
@@ -46,14 +46,14 @@ func (r *recordedReads) ReadFrontmatter(ctx context.Context, q host.FrontmatterQ
 	if failing {
 		return host.FrontmatterPage{}, errors.New("the index is busy")
 	}
-	return r.Vault.ReadFrontmatter(ctx, q)
+	return r.Garden.ReadFrontmatter(ctx, q)
 }
 
 func (r *recordedReads) ListFileChanges(ctx context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
 	r.mu.Lock()
 	r.feeds++
 	r.mu.Unlock()
-	return r.Vault.ListFileChanges(ctx, q)
+	return r.Garden.ListFileChanges(ctx, q)
 }
 
 func (r *recordedReads) take() []host.FrontmatterQuery {
@@ -73,7 +73,7 @@ func (r *recordedReads) getFeedReads() int {
 // cursorStore is the plugin's store folder of a vault whose writes of the cursor fail while
 // isRefused is set.
 type cursorStore struct {
-	*hosttest.Store
+	testsupport.Folder
 	isRefused    bool
 	readErr      error
 	writeTagsErr error
@@ -87,7 +87,7 @@ func (c *cursorStore) Read(ctx context.Context, name string) ([]byte, error) {
 			return nil, c.readErr
 		}
 	}
-	return c.Store.Read(ctx, name)
+	return c.Folder.Read(ctx, name)
 }
 
 func (c *cursorStore) Write(ctx context.Context, name string, content []byte) error {
@@ -97,22 +97,19 @@ func (c *cursorStore) Write(ctx context.Context, name string, content []byte) er
 	if c.writeTagsErr != nil && name == tagcache.FileName {
 		return c.writeTagsErr
 	}
-	return c.Store.Write(ctx, name, content)
+	return c.Folder.Write(ctx, name, content)
 }
 
 type scene struct {
-	vault *hosttest.Vault
+	vault *testsupport.Garden
 	reads *recordedReads
 	store *cursorStore
 	cache *tagcache.Caches
 }
 
-func newScene(files map[string]string) *scene {
-	v := hosttest.New("garden")
-	for path, content := range files {
-		v.WriteFile(path, content)
-	}
-	s := &scene{vault: v, reads: &recordedReads{Vault: v}, store: &cursorStore{Store: v.Store()}}
+func newScene(values map[string]any) *scene {
+	garden := testsupport.NewGarden(values)
+	s := &scene{vault: garden, reads: &recordedReads{Garden: garden}, store: &cursorStore{Folder: testsupport.Folder{}}}
 	s.restart()
 	return s
 }
@@ -125,7 +122,7 @@ func (s *scene) restart() {
 
 func (s *scene) readFile(t *testing.T) map[string][]string {
 	t.Helper()
-	raw, err := s.vault.Store().Read(t.Context(), tagcache.FileName)
+	raw, err := s.store.Folder.Read(t.Context(), tagcache.FileName)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,8 +172,8 @@ func (s *scene) update(t *testing.T) {
 }
 
 func TestTheFirstUseReadsEveryNoteAndWritesTheTags(t *testing.T) {
-	s := newScene(map[string]string{
-		"a.md": "---\ntags: [river, delta]\n---\n", "b.md": "---\ntags: river\n---\n", "c.md": "# no tags\n",
+	s := newScene(map[string]any{
+		"a.md": []any{"river", "delta"}, "b.md": "river", "c.md": nil,
 	})
 
 	counts := s.getCounts(t)
@@ -197,12 +194,41 @@ func TestTheFirstUseReadsEveryNoteAndWritesTheTags(t *testing.T) {
 	}
 }
 
+// pagedReads gives the notes of a vault one page at a time, one note to a page.
+type pagedReads struct {
+	*testsupport.Garden
+}
+
+func (p pagedReads) ReadFrontmatter(ctx context.Context, q host.FrontmatterQuery) (host.FrontmatterPage, error) {
+	page, err := p.Garden.ReadFrontmatter(ctx, q)
+	at := slices.IndexFunc(page.Notes, func(note host.NoteFrontmatter) bool { return note.Path == q.PageToken })
+	at = max(at, 0)
+	if at+1 < len(page.Notes) {
+		page.NextPageToken = page.Notes[at+1].Path
+	}
+	page.Notes = page.Notes[at : at+1]
+	return page, err
+}
+
+func TestEveryPageOfTheNotesIsRead(t *testing.T) {
+	garden := testsupport.NewGarden(map[string]any{"a.md": "river", "b.md": "delta", "c.md": "sea"})
+	cache := tagcache.New(func(domain.VaultID) tagcache.Vault {
+		return tagcache.Vault{Frontmatter: pagedReads{garden}, Feed: garden, Store: testsupport.Folder{}}
+	}, storefile.Tags{})
+
+	notes, err := cache.GetMap(t.Context(), "garden")
+
+	if err != nil || len(notes) != 3 {
+		t.Errorf("the map is %v, %v, want the tags of three notes", notes, err)
+	}
+}
+
 func TestAnUpdateReadsTheNoteWhoseFrontmatterChangedAlone(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n", "b.md": "---\ntags: river\n---\n"})
+	s := newScene(map[string]any{"a.md": "river", "b.md": "river"})
 	s.getCounts(t)
 	s.reads.take()
 
-	s.vault.WriteFile("a.md", "---\ntags: [lake]\n---\n")
+	s.vault.SetTags("a.md", []any{"lake"})
 	s.update(t)
 
 	if asked := s.reads.take(); len(asked) != 1 || !slices.Equal(asked[0].Paths, []string{"a.md"}) {
@@ -217,7 +243,7 @@ func TestAnUpdateReadsTheNoteWhoseFrontmatterChangedAlone(t *testing.T) {
 }
 
 func TestARemovedNoteIsDroppedWithoutARead(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n", "b.md": "---\ntags: lake\n---\n"})
+	s := newScene(map[string]any{"a.md": "river", "b.md": "lake"})
 	s.getCounts(t)
 	s.reads.take()
 
@@ -236,13 +262,11 @@ func TestARemovedNoteIsDroppedWithoutARead(t *testing.T) {
 }
 
 func TestAMovedNoteKeepsItsTagsWithoutARead(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+	s := newScene(map[string]any{"a.md": "river"})
 	s.getCounts(t)
 	s.reads.take()
 
-	if _, err := s.vault.MoveNotes(t.Context(), []string{"a.md"}, "rivers"); err != nil {
-		t.Fatal(err)
-	}
+	s.vault.Move("a.md", "rivers/a.md")
 	s.update(t)
 
 	if asked := s.reads.take(); len(asked) != 0 {
@@ -254,7 +278,7 @@ func TestAMovedNoteKeepsItsTagsWithoutARead(t *testing.T) {
 }
 
 func TestAListAskedDuringTheFirstReadWaitsForIt(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+	s := newScene(map[string]any{"a.md": "river"})
 	s.reads.hold, s.reads.started = make(chan struct{}), make(chan struct{}, 2)
 	ctx := t.Context()
 	first := make(chan error, 1)
@@ -287,9 +311,9 @@ func TestAListAskedDuringTheFirstReadWaitsForIt(t *testing.T) {
 }
 
 func TestAFailedUpdateReadsTheSameChangesAtTheNextUse(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+	s := newScene(map[string]any{"a.md": "river"})
 	s.getCounts(t)
-	s.vault.WriteFile("a.md", "---\ntags: lake\n---\n")
+	s.vault.SetTags("a.md", "lake")
 	s.reads.failing = true
 	if err := s.cache.UpdateVault(t.Context(), "garden"); err == nil {
 		t.Fatal("a failed read was not reported")
@@ -308,9 +332,9 @@ func TestAFailedUpdateReadsTheSameChangesAtTheNextUse(t *testing.T) {
 }
 
 func TestApplyingABatchTwiceMatchesApplyingItOnce(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n", "b.md": "---\ntags: lake\n---\n"})
+	s := newScene(map[string]any{"a.md": "river", "b.md": "lake"})
 	s.getCounts(t)
-	s.vault.WriteFile("a.md", "---\ntags: delta\n---\n")
+	s.vault.SetTags("a.md", "delta")
 	s.vault.Remove("b.md")
 	s.store.isRefused = true
 	if err := s.cache.UpdateVault(t.Context(), "garden"); err == nil {
@@ -328,12 +352,12 @@ func TestApplyingABatchTwiceMatchesApplyingItOnce(t *testing.T) {
 }
 
 func TestAnUpdateOfSeveralNotesReadsThemInOneRead(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n", "b.md": "---\ntags: river\n---\n", "c.md": "---\ntags: river\n---\n"})
+	s := newScene(map[string]any{"a.md": "river", "b.md": "river", "c.md": "river"})
 	s.getCounts(t)
 	s.reads.take()
 
-	s.vault.WriteFile("a.md", "---\ntags: lake\n---\n")
-	s.vault.WriteFile("b.md", "---\ntags: delta\n---\n")
+	s.vault.SetTags("a.md", "lake")
+	s.vault.SetTags("b.md", "delta")
 	s.update(t)
 
 	if asked := s.reads.take(); len(asked) != 1 || !slices.Equal(asked[0].Paths, []string{"a.md", "b.md"}) {
@@ -345,11 +369,11 @@ func TestAnUpdateOfSeveralNotesReadsThemInOneRead(t *testing.T) {
 }
 
 func TestARestartReadsOnlyTheChangesMadeWhileThePluginWasNotRunning(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n", "b.md": "---\ntags: river\n---\n"})
+	s := newScene(map[string]any{"a.md": "river", "b.md": "river"})
 	s.getCounts(t)
 
-	s.vault.WriteFile("a.md", "---\ntags: lake\n---\n")
-	s.vault.WriteFile("c.md", "---\ntags: delta\n---\n")
+	s.vault.SetTags("a.md", "lake")
+	s.vault.SetTags("c.md", "delta")
 	s.vault.Remove("b.md")
 	s.restart()
 	s.reads.take()
@@ -368,11 +392,11 @@ func TestARestartReadsOnlyTheChangesMadeWhileThePluginWasNotRunning(t *testing.T
 }
 
 func TestARebuiltIndexReadsEveryNoteAgain(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+	s := newScene(map[string]any{"a.md": "river"})
 	s.getCounts(t)
 	s.reads.take()
 
-	s.vault.ResetFeed()
+	s.vault.FeedID = "feed-2"
 	s.update(t)
 
 	if asked := s.reads.take(); len(asked) != 1 || len(asked[0].Paths) != 0 {
@@ -381,7 +405,7 @@ func TestARebuiltIndexReadsEveryNoteAgain(t *testing.T) {
 }
 
 func TestCacheReuseAndReloadOnError(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+	s := newScene(map[string]any{"a.md": "river"})
 
 	s.getCounts(t)
 	if s.store.readCount != 1 {
@@ -393,7 +417,7 @@ func TestCacheReuseAndReloadOnError(t *testing.T) {
 	}
 
 	errBusy := errors.New("index busy")
-	s.vault.WriteFile("a.md", "---\ntags: lake\n---\n")
+	s.vault.SetTags("a.md", "lake")
 	s.reads.readErr = errBusy
 	err := s.cache.UpdateVault(t.Context(), "garden")
 	if !errors.Is(err, errBusy) {
@@ -413,7 +437,7 @@ func TestCacheErrorPathsAndCorruptRecovery(t *testing.T) {
 	errDisk := errors.New("store write failed")
 
 	t.Run("GetMap and GetTree propagate review error", func(t *testing.T) {
-		s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+		s := newScene(map[string]any{"a.md": "river"})
 		s.reads.readErr = errBusy
 		if _, err := s.cache.GetMap(t.Context(), "garden"); !errors.Is(err, errBusy) {
 			t.Fatalf("GetMap err = %v, want %v", err, errBusy)
@@ -424,7 +448,7 @@ func TestCacheErrorPathsAndCorruptRecovery(t *testing.T) {
 	})
 
 	t.Run("store read error", func(t *testing.T) {
-		s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+		s := newScene(map[string]any{"a.md": "river"})
 		s.store.readErr = errStore
 		if err := s.cache.UpdateVault(t.Context(), "garden"); !errors.Is(err, errStore) {
 			t.Fatalf("UpdateVault err = %v, want %v", err, errStore)
@@ -432,7 +456,7 @@ func TestCacheErrorPathsAndCorruptRecovery(t *testing.T) {
 	})
 
 	t.Run("store write error", func(t *testing.T) {
-		s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+		s := newScene(map[string]any{"a.md": "river"})
 		s.store.writeTagsErr = errDisk
 		if err := s.cache.UpdateVault(t.Context(), "garden"); !errors.Is(err, errDisk) {
 			t.Fatalf("UpdateVault err = %v, want %v", err, errDisk)
@@ -440,9 +464,9 @@ func TestCacheErrorPathsAndCorruptRecovery(t *testing.T) {
 	})
 
 	t.Run("corrupt tags file forgets cursor and recovers", func(t *testing.T) {
-		s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n"})
+		s := newScene(map[string]any{"a.md": "river"})
 		s.getCounts(t)
-		if err := s.vault.Store().Write(t.Context(), tagcache.FileName, []byte("not json")); err != nil {
+		if err := s.store.Folder.Write(t.Context(), tagcache.FileName, []byte("not json")); err != nil {
 			t.Fatal(err)
 		}
 		s.restart()
@@ -459,17 +483,15 @@ func TestCacheErrorPathsAndCorruptRecovery(t *testing.T) {
 }
 
 func TestANoteMovedWhileItsTagsAreReadKeepsItsTags(t *testing.T) {
-	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n", "b.md": "---\ntags: river\n---\n"})
+	s := newScene(map[string]any{"a.md": "river", "b.md": "river"})
 	s.getCounts(t)
-	s.vault.WriteFile("a.md", "---\ntags: [lake]\n---\n")
+	s.vault.SetTags("a.md", []any{"lake"})
 	s.reads.hold, s.reads.started = make(chan struct{}), make(chan struct{}, 1)
 	updated := make(chan error, 1)
 	go func() { updated <- s.cache.UpdateVault(t.Context(), "garden") }()
 
 	<-s.reads.started
-	if _, err := s.vault.MoveNotes(t.Context(), []string{"a.md"}, "lakes"); err != nil {
-		t.Fatal(err)
-	}
+	s.vault.Move("a.md", "lakes/a.md")
 	close(s.reads.hold)
 	if err := <-updated; err != nil {
 		t.Fatal(err)

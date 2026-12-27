@@ -82,6 +82,9 @@ func TestRecoverVault_ReadsTheHashOfAnAbsentFileFromTheList(t *testing.T) {
 	if f.absent.listCalls != 1 {
 		t.Errorf("reads of the absent list = %d, want 1", f.absent.listCalls)
 	}
+	if f.lost.writes != 0 {
+		t.Errorf("writes of the unrestored files = %d, want none for files the server has", f.lost.writes)
+	}
 	f.checkRecoveryFinished(t)
 }
 

@@ -11,8 +11,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/note"
@@ -171,11 +173,8 @@ func TestADeckNamingNoCardModelAsksNoLinkQuestion(t *testing.T) {
 // card is cut by a card model of nothing.
 func TestTheOneCardNamingANoteThatIsNotACardModelIsReported(t *testing.T) {
 	vs := newVaults(t)
-	write(t, vs.first, "decks/Rain.md", "---\ntype: deck\n---\n"+
-		"\n## Rain\n\n[[Weather]]\n\n### Height\n\nno card model says what this is\n")
-	if err := vs.index(t)(t.Context(), vs.first, nil); err != nil {
-		t.Fatal(err)
-	}
+	vs.setNote(t, "decks/Rain.md", vaulttest.NewDeck("---\ntype: deck\n---\n"+
+		"\n## Rain\n\n[[Weather]]\n\n### Height\n\nno card model says what this is\n"))
 
 	u := cards.NewRead(vs.ports.Readers, vs.queries)
 	got, err := u.ReadDeck(t.Context(), vs.first, "decks/Rain.md")
@@ -244,7 +243,7 @@ func TestACardModelNamedTwoWaysIsOpenedOnce(t *testing.T) {
 // A card model exactly at a note's bound is read.
 func TestACardModelAtTheBoundIsRead(t *testing.T) {
 	vs := newVaults(t)
-	raw := getAnimals()["Animal.md"] + "\n"
+	raw := getAnimals()["Animal.md"].Text + "\n"
 	raw += strings.Repeat("x", note.MaxBytes-len(raw)-1) + "\n"
 	write(t, vs.first, "Animal.md", raw)
 
@@ -374,9 +373,9 @@ func TestADeckOverTheBoundReturnsItsSize(t *testing.T) {
 // passed.
 func TestAFileTheVaultPreservesAloneIsNotADeck(t *testing.T) {
 	vs := newVaults(t)
-	write(t, vs.first, "decks/.Hidden.md", "---\ntype: deck\n---\n\n## Wren\n\n[[Animal]]\n")
+	ignored := faulty{inner: vs.ports.Readers, stat: map[string]error{"decks/Birds.md": host.ErrNotANote}}
 
-	got, err := cards.NewRead(vs.ports.Readers, nil).ReadDeck(t.Context(), vs.first, "decks/.Hidden.md")
+	got, err := cards.NewRead(ignored, nil).ReadDeck(t.Context(), vs.first, "decks/Birds.md")
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	domain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/backoff"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/failure"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/signin"
@@ -185,7 +186,7 @@ func newKeepHarness() *keepHarness {
 		Health: hlth, Jitter: h.jitter, Report: func(_ context.Context, err error) { h.reported = append(h.reported, err) },
 	})
 	h.contact = contact.New()
-	h.keep = NewKeep(Deps{SignIn: h.signIn, Failures: failures, Clock: clk, Chains: ch, Contact: h.contact})
+	h.keep = NewKeep(Deps{SignIn: h.signIn, Failures: failures, Backoff: backoff.New(clk), Clock: clk, Chains: ch, Contact: h.contact})
 	return h
 }
 
@@ -388,6 +389,36 @@ func TestKeepBackOffExponentialCapAndReset(t *testing.T) {
 			t.Errorf("after reset wait = %v, want 30s", got)
 		}
 	})
+}
+
+func TestKeepAsksForTheIdentityAfterWaitsThatDoubleAndSignsInOnceItExists(t *testing.T) {
+	h := newKeepHarness()
+	h.identity.getFn = func(context.Context) (domain.Identity, error) {
+		if len(h.clock.waits) < 3 {
+			return domain.Identity{}, domain.ErrNoIdentity
+		}
+		return domain.Identity{DeviceSignKey: []byte("dev-sign-key"), Chain: []byte("dev-chain")}, nil
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	h.clock.waitFn = func(waitCtx context.Context, _ time.Duration) error {
+		if len(h.clock.waits) == 4 {
+			cancel()
+		}
+		return waitCtx.Err()
+	}
+
+	if err := h.keep.Execute(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute = %v, want context.Canceled", err)
+	}
+
+	want := []time.Duration{retryWithoutIdentity, 2 * retryWithoutIdentity, 4 * retryWithoutIdentity, 9*time.Minute - time.Second}
+	if !slices.Equal(h.clock.waits, want) {
+		t.Errorf("waits = %v, want %v", h.clock.waits, want)
+	}
+	if h.signIn.GetToken() != "tok-1" || len(h.server.challengeKeys) != 1 || len(h.health.reported) != 0 {
+		t.Errorf("token = %q, challenges = %d, health items = %+v; want tok-1, one challenge and no item", h.signIn.GetToken(), len(h.server.challengeKeys), h.health.reported)
+	}
 }
 
 func TestKeepWaitsAtLeastTheRetryAfterOfARateLimitedSignIn(t *testing.T) {

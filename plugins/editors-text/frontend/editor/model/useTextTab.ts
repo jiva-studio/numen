@@ -58,9 +58,8 @@ export function useTextTab(
   })
 
   return {
-    conflict: file.conflict,
+    isGone: file.isGone,
     failure: file.failure,
     keepMine: file.keepMine,
-    takeFile: file.takeFile,
   }
 }

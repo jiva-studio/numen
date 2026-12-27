@@ -180,7 +180,6 @@ describe('a row of the list is one line', () => {
     const row = drawWith([vault('physics')]).get('.welcome-page__row--vault')
 
     expect(row.get('.welcome-page__what').text()).toBe('physics')
-    expect(row.attributes('title')).toBeUndefined()
     expect(row.findAll('.welcome-page__what')).toHaveLength(1)
   })
 

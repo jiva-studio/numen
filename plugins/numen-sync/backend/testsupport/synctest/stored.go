@@ -59,29 +59,6 @@ func (c *Computer) ReadStoredBlobs(t *testing.T) []byte {
 	return stored
 }
 
-func (c *Computer) DropBlob(t *testing.T, vaultID, blobID []byte) {
-	t.Helper()
-	address, err := url.Parse(c.getBlobURL(t, vaultID, blobID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, address.Scheme+"://"+address.Host+address.EscapedPath(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	signBucketRequest(request, GetNow().UTC())
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := response.Body.Close(); err != nil {
-		t.Error(err)
-	}
-	if response.StatusCode >= 300 {
-		t.Fatalf("delete the object of the blob: status %d", response.StatusCode)
-	}
-}
-
 func (c *Computer) getBlobURL(t *testing.T, vaultID, blobID []byte) string {
 	t.Helper()
 	downloads, err := c.Cloud.GetBlobUrls(t.Context(), vaultID, [][]byte{blobID})

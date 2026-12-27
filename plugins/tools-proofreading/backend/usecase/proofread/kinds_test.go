@@ -33,10 +33,11 @@ func TestProofreadReadsTheKindsItIsGiven(t *testing.T) {
 	s := newScene(t)
 	s.run.kinds = map[domain.TextKind]bool{"subtitle": true}
 	cue := encodeSelector(t, numbered.Selector{T: []float64{0, 1}})
-	subtitle := s.hold(t, speechID, talkPath, "subtitle", "subtitle", "the recording", []domain.TextSegment{
+	subtitle := domain.TextVersion{Path: talkPath, PluginID: speechID, Key: "subtitle", Kind: "subtitle"}
+	s.texts.AddLiveVersion(subtitle, []domain.TextSegment{
 		{Text: "a flywheel spinnig\n", Selector: cue},
 	})
-	scan := s.holdScan(t)
+	scan := s.addScan(t)
 	s.model.script = func(prompt string) string {
 		return getRows(prompt, func(_, text string) string { return strings.ReplaceAll(text, "spinnig", "spinning") })
 	}
@@ -48,9 +49,8 @@ func TestProofreadReadsTheKindsItIsGiven(t *testing.T) {
 		t.Errorf("a recognition outside the kinds: got %v, want %v", err, errFormat)
 	}
 
-	parts, live := s.readLiveSegments(t, talkPath)
-	if live.Kind != ProofreadingKind || len(parts) != 1 || parts[0].Text != "a flywheel spinning\n" {
-		t.Errorf("the live version %+v reads %+v", live, parts)
+	if got, want := s.readPutText(t), `{"text":"a flywheel spinning\n","selector":{"t":[0,1]}}`+"\n"; got != want {
+		t.Errorf("the corrected text is %s, want %s", got, want)
 	}
 	if instruction := s.model.instructions[0]; instruction != numbered.SpeechInstruction {
 		t.Errorf("timed text was not asked about as speech: %q", instruction)

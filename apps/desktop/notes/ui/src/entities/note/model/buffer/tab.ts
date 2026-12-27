@@ -1,10 +1,10 @@
 /**
  * Pure state machine transitions and effects for note tab editing and auto-save.
  */
+import { getWriteDelay } from '@numen/ui'
 import {
   isDirty,
   getState,
-  DEFAULT_WRITE_LIMITS,
   RETRYABLE_ERRORS,
   type Event,
   type Move,
@@ -12,29 +12,26 @@ import {
   type ReadResult,
   type Tab,
   type Transition,
-  type WriteLimits,
   type WriteResult,
 } from './tabState'
 
 export * from './tabState'
 
 /** An event that requests an action and carries no payload. */
-type RequestedKind = Exclude<Event['kind'], 'read' | 'edited' | 'written' | 'changed'>
+type RequestedKind = Exclude<Event['kind'], 'read' | 'edited' | 'checked' | 'written' | 'changed'>
 
-export const transitionTab = (
-  tab: Tab,
-  event: Event,
-  limits: WriteLimits = DEFAULT_WRITE_LIMITS,
-): Transition => {
+export const applyTabEvent = (tab: Tab, event: Event): Transition => {
   switch (event.kind) {
     case 'read':
-      return applyRead(tab, event.generation, event.answer)
+      return applyRead(tab, event)
     case 'edited':
-      return applyEdit(tab, event, limits)
+      return applyEdit(tab, event)
+    case 'checked':
+      return applyCheck(tab, event.written)
     case 'written':
       return applyWrite(tab, event.answer)
     case 'changed':
-      return applyChange(tab, event.paths, event.renamed)
+      return applyChange(tab, event)
     default:
       return applyRequestedKind(tab, event.kind)
   }
@@ -60,6 +57,11 @@ const applyRequestedKind = (tab: Tab, kind: RequestedKind): Transition => {
 
 const keepTab = (tab: Tab): Transition => ({ tab, effects: [] })
 
+const resumeWrites = (tab: Tab): Transition => ({
+  tab,
+  effects: [{ kind: 'startTimer', after: getWriteDelay(0, 0) }],
+})
+
 const applyBody = (tab: Tab, body: string, revision: string | null): Transition => ({
   tab: { ...tab, savedText: body, revision, editorText: body, since: null },
   effects: body === tab.editorText ? [] : [{ kind: 'replace', body }],
@@ -72,63 +74,57 @@ const getBaseline = (tab: Tab): NoteBaseline | null =>
     : { prose: tab.savedText, stat: tab.revision }
 
 const beginWrite = (tab: Tab, baseline: NoteBaseline | null): Transition => ({
-  tab: { ...tab, pendingWrite: tab.editorText, hasPendingWrite: false, isStale: false },
-  effects: [{ kind: 'write', path: tab.path, body: tab.editorText, baseline }],
+  tab: { ...tab, pendingWrite: tab.editorText, hasPendingWrite: false },
+  effects: [
+    {
+      kind: 'write',
+      path: tab.path,
+      body: tab.editorText,
+      baseline,
+      unansweredText: tab.unansweredText,
+    },
+  ],
 })
 
-const applyRead = (tab: Tab, generation: number, answer: ReadResult): Transition => {
+const applyRead = (
+  tab: Tab,
+  read: { readonly generation: number; readonly answer: ReadResult },
+): Transition => {
+  if (read.generation !== tab.reading) return keepTab(tab)
+  const { answer } = read
   const loading = getState(tab) === 'loading'
-  const isStale = generation !== tab.reading
   if (answer.kind === 'error') {
-    return loading && !isStale
-      ? { tab: { ...tab, error: answer.error }, effects: [] }
-      : keepTab(tab)
+    return loading ? keepTab({ ...tab, error: answer.error }) : keepTab(tab)
   }
   if (answer.kind === 'missing') {
-    if (isStale) return keepTab(tab)
     return loading ? applyBody(tab, '', null) : keepTab({ ...tab, isDeleted: true })
   }
-  return applyReadBody(tab, answer, isStale)
+  return applyReadBody(tab, answer)
 }
 
-const applyReadBody = (
-  tab: Tab,
-  answer: { body: string; at: string },
-  isStale: boolean,
-): Transition => {
+const applyReadBody = (tab: Tab, answer: { body: string; at: string }): Transition => {
   const { body, at: revision } = answer
-  if (isStale) return keepTab(tab)
   const state = getState(tab)
   if (state === 'loading') return applyBody(tab, body, revision)
-  if (state === 'gone' && isDirty(tab)) return keepTab({ ...tab, isDeleted: false, isStale: true })
+  if (state === 'gone' && isDirty(tab)) return resumeWrites({ ...tab, isDeleted: false })
   if (state === 'gone') return applyBody({ ...tab, isDeleted: false }, body, revision)
-  if (state === 'stale') return applyBody({ ...tab, isStale: false }, body, revision)
   if (isDirty(tab)) return keepTab(tab)
   return applyBody(tab, body, revision)
 }
-
-const getWriteDelay = (since: number, now: number, limits: WriteLimits): number =>
-  Math.max(0, Math.min(limits.quiet, since + limits.bound - now))
 
 const isRetryable = (tab: Tab): boolean =>
   // Stryker disable next-line ConditionalExpression: RETRYABLE_ERRORS.includes(null) evaluates to false.
   tab.savedText !== null && tab.error !== null && RETRYABLE_ERRORS.includes(tab.error)
 
-const applyEdit = (
-  tab: Tab,
-  edit: { body: string; at: number },
-  limits: WriteLimits,
-): Transition => {
+const applyEdit = (tab: Tab, edit: { body: string; at: number }): Transition => {
   const { body, at: editTime } = edit
-  const state = getState(tab)
-  if (state === 'loading') return keepTab({ ...tab, editorText: body })
+  if (getState(tab) === 'loading') return keepTab({ ...tab, editorText: body })
   const error = isRetryable(tab) ? null : tab.error
   const since = tab.since ?? editTime
   const next: Tab = { ...tab, editorText: body, since, error }
-  if (state === 'stale') return keepTab(next)
   return {
     tab: next,
-    effects: [{ kind: 'startTimer', after: getWriteDelay(since, editTime, limits) }],
+    effects: [{ kind: 'startTimer', after: getWriteDelay(since, editTime) }],
   }
 }
 
@@ -141,17 +137,35 @@ const applyTimer = (tab: Tab): Transition => {
   return keepTab(tab)
 }
 
+const applyCheck = (tab: Tab, written: NoteBaseline | null): Transition =>
+  keepTab({
+    ...tab,
+    unansweredText: null,
+    ...(written ? { savedText: written.prose, revision: written.stat } : {}),
+  })
+
+const applyMissingFile = (tab: Tab, path: string): Transition => {
+  const unwritten: Tab = { ...tab, pendingWrite: null, hasPendingWrite: false }
+  // A note renamed while its write was in flight is missing only at its old path.
+  if (path !== tab.path) return beginWrite(unwritten, getBaseline(unwritten))
+  return keepTab({ ...unwritten, isDeleted: true, since: null })
+}
+
 const applyWrite = (tab: Tab, answer: WriteResult): Transition => {
   if (tab.pendingWrite === null) return keepTab(tab)
+  if (answer.kind === 'missing') return applyMissingFile(tab, answer.path)
+  if (answer.kind === 'unanswered') {
+    return keepTab({
+      ...tab,
+      pendingWrite: null,
+      hasPendingWrite: false,
+      unansweredText: tab.pendingWrite,
+      error: 'unreachable',
+    })
+  }
   if (answer.kind === 'error') {
     return {
       tab: { ...tab, pendingWrite: null, hasPendingWrite: false, error: answer.error },
-      effects: [],
-    }
-  }
-  if (answer.kind === 'changed') {
-    return {
-      tab: { ...tab, pendingWrite: null, hasPendingWrite: false, isStale: true, since: null },
       effects: [],
     }
   }
@@ -160,18 +174,24 @@ const applyWrite = (tab: Tab, answer: WriteResult): Transition => {
     savedText: tab.pendingWrite,
     revision: answer.at,
     pendingWrite: null,
+    unansweredText: null,
     since: null,
     isDeleted: false,
   }
   return tab.hasPendingWrite ? beginWrite(content, getBaseline(content)) : keepTab(content)
 }
 
-const applyChange = (tab: Tab, paths: readonly string[], renames: readonly Move[]): Transition => {
-  const went = renames.find((one) => one.from === tab.path)
+const applyChange = (
+  tab: Tab,
+  change: { readonly paths: readonly string[]; readonly renamed: readonly Move[] },
+): Transition => {
+  const { paths, renamed } = change
+  const went = renamed.find((one) => one.from === tab.path)
   const next = went ? { ...tab, path: went.to, isDeleted: false } : tab
 
   const mine = paths.length === 0 || paths.includes(next.path) || went !== undefined
   const state = getState(next)
+  if (tab.isDeleted && state === 'unsaved') return resumeWrites(next)
   if (!mine || (state !== 'clean' && state !== 'gone')) return keepTab(next)
   const nextReading = next.reading + 1
   return {
@@ -214,30 +234,18 @@ const applyFlush = (tab: Tab): Transition => {
   return { tab, effects: [{ kind: 'cancelTimer' }] }
 }
 
-const applyKeep = (tab: Tab): Transition => {
-  const state = getState(tab)
-  if (state !== 'stale' && state !== 'gone') return keepTab(tab)
-  return beginWrite(tab, null)
-}
+const applyKeep = (tab: Tab): Transition =>
+  getState(tab) === 'gone' ? beginWrite(tab, null) : keepTab(tab)
 
 const applyTake = (tab: Tab): Transition => {
-  const state = getState(tab)
-  if (isUnsavedTab(tab) && tab.savedText !== null) {
-    return {
-      tab: { ...tab, editorText: tab.savedText, error: null, since: null },
-      effects: [{ kind: 'cancelTimer' }, { kind: 'replace', body: tab.savedText }],
-    }
-  }
-  if (state !== 'stale') return keepTab(tab)
-  const nextReading = tab.reading + 1
+  if (!isUnsavedTab(tab) || tab.savedText === null) return keepTab(tab)
   return {
-    tab: { ...tab, reading: nextReading },
-    effects: [{ kind: 'read', path: tab.path, generation: nextReading }],
+    tab: { ...tab, editorText: tab.savedText, unansweredText: null, error: null, since: null },
+    effects: [{ kind: 'cancelTimer' }, { kind: 'replace', body: tab.savedText }],
   }
 }
 
-export const isHoldingText = (tab: Tab): boolean =>
-  getState(tab) === 'stale' || (getState(tab) === 'gone' && isDirty(tab))
+export const isHoldingText = (tab: Tab): boolean => getState(tab) === 'gone' && isDirty(tab)
 
 const applyClose = (tab: Tab): Transition => {
   const state = getState(tab)

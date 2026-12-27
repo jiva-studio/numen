@@ -7,6 +7,7 @@ import stylelint from "stylelint";
 import config from "../../../../../stylelint.config.mjs";
 import { findScaledTokens, isTokenFile, readDeclaredTokens } from "../../../../lint-layers/stylelint-plugin.mjs";
 import { REPO_ROOT } from "../../../lib/graph.mjs";
+import { findSheetsWithoutTitleBar } from "./check.mjs";
 
 describe("the style rules", () => {
   let tokens;
@@ -381,5 +382,15 @@ describe("the token files", () => {
   it("of this repository declare the tokens the components use", () => {
     const declared = readDeclaredTokens(fs.readFileSync(path.join(REPO_ROOT, "libs/ui/components/src/shared/tokens/tokens.css"), "utf8"));
     assert.ok(declared.has("--numen-ink"));
+  });
+});
+
+describe("the color of the title bar", () => {
+  it("fails a stylesheet that only reads or comments the token, and passes one that declares it", () => {
+    const sheets = [
+      { file: "themes/lamp.css", text: ":root { --numen-titlebar: #111; }" },
+      { file: "themes/wick.css", text: ":root { /* --numen-titlebar: #111; */ --numen-ink: var(--numen-titlebar); }" },
+    ];
+    assert.deepEqual(findSheetsWithoutTitleBar(sheets), [{ file: "themes/wick.css", line: 1, symbol: "does not declare --numen-titlebar" }]);
   });
 });

@@ -9,7 +9,6 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"runtime"
@@ -52,7 +51,7 @@ func main() {
 	desktophost.RecordCrashes(cfg.IndexPath, appName, os.Stderr)
 	desktophost.ApplyLaunchRules(cfg, appName, os.Stderr)
 	desktophost.ApplyWebviewEnvironment(cfg, appName)
-	services := makeServices(cfg.IndexPath, os.Stderr)
+	services := desktophost.NewServices(platform.TargetCards, appName, cfg.IndexPath, os.Stderr)
 	services.ReadPluginRegistry()
 	services.Execution, services.Preferences, services.Endpoints = container.PreparePluginHost(
 		services.Execution, services.Preferences, services.Endpoints, cfg.SafeMode,
@@ -73,17 +72,6 @@ func reportStartFailure(cfg container.Config, services platform.Installation, de
 	if err := desktophost.ShowStartFailure(appName, cfg, why); err != nil {
 		fmt.Fprintln(os.Stderr, appName+":", err)
 	}
-}
-
-func makeServices(indexPath string, out io.Writer) platform.Installation {
-	services := platform.NewPluginServices(platform.TargetCards, indexPath)
-	services.Resources.ErrorHandler = func(err error) {
-		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
-		if _, writeErr := fmt.Fprintln(out, appName+":", err); writeErr != nil {
-			return
-		}
-	}
-	return services
 }
 
 func run(cfg container.Config, services platform.Installation, debugOpts debugOptions) error {

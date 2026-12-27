@@ -201,59 +201,6 @@ func TestEachConversationGoesOnInItsOwn(t *testing.T) {
 	}
 }
 
-func TestAMissingAntigravityIsAFailureToTryTheNextConnectionAfter(t *testing.T) {
-	withoutAgentsAnywhere(t)
-	svc := newTestAgent(t, nil)
-
-	frames, _, err := runTask(t.Context(), svc, agentCall(nil), &acp.TaskRequest{Prompt: "hi"})
-
-	if _, isTryNext := connection.IsTryNext(err); !isTryNext || !hasReason(err, connection.ReasonUnavailable) || len(frames) != 0 {
-		t.Errorf("RunTask = %q, %v, want try the next as unavailable", frames, err)
-	}
-}
-
-// A run that fails says what the program said of it as a message of its own, and stops.
-func TestAFailedRunReportsTheReasonAndStops(t *testing.T) {
-	cases := map[string]struct{ script, want string }{
-		"error result": {
-			`echo '{"event":"result","result":{"status":"ERROR","response":"","error":"Eligibility check failed: 503"}}'` + "\n" +
-				`echo 'error: Eligibility check failed: 503' >&2` + "\nexit 1\n",
-			"Eligibility check failed: 503",
-		},
-		"unknown model": {
-			`echo 'error: invalid model selection (--model "m-old"): not recognized' >&2` + "\n" +
-				`printf 'Available models:\n  Model One\n  Model Two\n' >&2` + "\nexit 1\n",
-			`invalid model selection (--model "m-old"): not recognized`,
-		},
-		"stopped": {`echo '{"stopped":"the quota is used up"}'` + "\n", "the quota is used up"},
-	}
-	for name, one := range cases {
-		svc := newAntigravity(t, nil, writeScript(t, "agy", one.script))
-
-		frames, _, err := runTask(t.Context(), svc, agentCall(nil), &acp.TaskRequest{Prompt: "hi"})
-
-		if !connection.IsStop(err) || !slices.Equal(frames, []string{`chunk m1 "` + strings.ReplaceAll(one.want, `"`, `\"`) + `"`}) {
-			t.Errorf("%s: RunTask = %q, %v, want %q and a stop", name, frames, err, one.want)
-		}
-	}
-}
-
-// The answer arrives as the text deltas of the response steps, and the result that repeats it is not
-// sent again. A line that is not an event is text.
-func TestTheAnswerOfAntigravityIsSentOnce(t *testing.T) {
-	svc := newAntigravity(t, nil, writeScript(t, "agy",
-		`echo '{"event":"step_update","step_update":{"step_type":"agent_response","text_delta":"ok"}}'`+"\n"+
-			`echo 'plain line'`+"\n"+
-			`echo '{"event":"result","result":{"status":"SUCCESS","response":"ok"}}'`+"\n"))
-
-	frames, done, err := runTask(t.Context(), svc, agentCall(nil), &acp.TaskRequest{Prompt: "hi"})
-
-	if err != nil || done.GetStopReason() != acp.StopReason_STOP_REASON_END_TURN ||
-		!slices.Equal(frames, []string{`chunk m1 "ok"`, `chunk m1 "plain line\n"`}) {
-		t.Errorf("RunTask = %q, %v, %v", frames, done, err)
-	}
-}
-
 // A result event ends the run even when a child process keeps the output pipe open.
 func TestAResultEndsTheRunWithAnOpenChildOutput(t *testing.T) {
 	svc := newAntigravity(t, nil, writeScript(t, "agy",

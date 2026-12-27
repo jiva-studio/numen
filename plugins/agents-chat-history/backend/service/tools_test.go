@@ -9,11 +9,12 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
@@ -35,9 +36,9 @@ func createChatTools(t *testing.T) *chatTools {
 	clock := &clocktest.Fake{}
 	clock.Set(time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC))
 	fixture := &chatTools{clock: clock, registry: tools.New(), history: nil, opened: 0}
-	vaults := archive.NewVaults(func(id string) ports.Records {
+	vaults := archive.NewVaults(func(string) ports.Records {
 		fixture.opened++
-		return records.New(hosttest.New(id).Store())
+		return records.New(testsupport.NewFolder())
 	}, clock)
 	t.Cleanup(func() {
 		if err := vaults.Close(); err != nil {
@@ -107,6 +108,10 @@ func TestChatListRequiresReadPermissionAndVault(t *testing.T) {
 	if !invokeChatList(t, registry, "", "{}").GetIsError() || fixture.opened != 0 {
 		t.Fatal("a call without a vault must fail before opening a store")
 	}
+}
+
+func TestTheChatToolTextsFollowTheRules(t *testing.T) {
+	toolstest.CheckTexts(t, createChatTools(t).registry)
 }
 
 func TestChatToolsFollowLiveSettings(t *testing.T) {

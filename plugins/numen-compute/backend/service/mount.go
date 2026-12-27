@@ -98,6 +98,7 @@ func (a *App) Mount(s *server.Server) error {
 	identityTicks := time.NewTicker(identityReadInterval)
 	s.AddCloser(func() error {
 		stopWatch()
+		built.offer.WaitWatchEnd()
 		identityTicks.Stop()
 		return nil
 	})
