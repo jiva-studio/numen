@@ -99,10 +99,16 @@ describe('useWindowFrame', () => {
     globalThis.dispatchEvent(new Event('resize'))
     await flushPromises()
     expect(resizeReads).toBe(beforeDispose)
+  })
 
-    // Survives where there is no document.
+  it('does not reach for the root element where there is no document', () => {
+    const readRoot = vi.spyOn(document, 'documentElement', 'get')
     vi.mocked(hasDocument).mockReturnValueOnce(false)
-    expect(() => useWindowFrame(createRuntime('windows').runtime)).not.toThrow()
+
+    useWindowFrame(createRuntime('windows').runtime)
+
+    expect(readRoot).not.toHaveBeenCalled()
+    readRoot.mockRestore()
   })
 })
 
