@@ -205,6 +205,44 @@ func TestLeave_LeavesTheShareAsItWasWhenTheShownVaultCannotBeMadeOrdinary(t *tes
 	}
 }
 
+// refusingForgetter fails while it has an error, and otherwise forgets for real.
+type refusingForgetter struct {
+	*hoststore.Links
+	err error
+}
+
+func (f *refusingForgetter) ForgetVault(ctx context.Context, id domain.VaultID) error {
+	if f.err != nil {
+		return f.err
+	}
+	return f.Links.ForgetVault(ctx, id)
+}
+
+func TestLeave_FinishesASecondTimeWhenTheShownVaultWasMadeOrdinaryAndTheShareWasNotForgotten(t *testing.T) {
+	state, food := newReceivedVault(t)
+	vaults := &recordingVaults{listed: []domain.Vault{food}, shown: food.ID}
+	forget := &refusingForgetter{Links: state, err: errors.New("the disk is full")}
+	leave := unlink.NewLeave(unlink.Deps{Links: state, Forget: forget, Vaults: vaults, Cloud: nil, Locker: state, Errors: nil})
+	if err := leave.Execute(t.Context(), food.ID); !errors.Is(err, domainshare.ErrNotLeft) {
+		t.Fatalf("err = %v, want %v", err, domainshare.ErrNotLeft)
+	}
+	if link, err := state.ReadLink(t.Context(), food.ID); err != nil || link.Kind != vaultlink.KindReceived {
+		t.Fatalf("link = %+v, error = %v, want the share still received", link, err)
+	}
+
+	forget.err = nil
+	if err := leave.Execute(t.Context(), food.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := state.ReadLink(t.Context(), food.ID); !errors.Is(err, vaultlink.ErrNotConnected) {
+		t.Errorf("ReadLink = %v, want ErrNotConnected", err)
+	}
+	if vaults.called {
+		t.Error("the shown vault was removed from the list")
+	}
+}
+
 type stubLocker struct {
 	ports.VaultLocker
 	err error

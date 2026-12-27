@@ -2,6 +2,7 @@ package hostendpoint
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -12,6 +13,8 @@ import (
 	vaultapi "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
@@ -22,29 +25,41 @@ type ignoredChanges struct{}
 
 func (ignoredChanges) Publish(window.Change) {}
 
+type folderAsHome string
+
+func (h folderAsHome) GetHomeFolder() (string, error) { return string(h), nil }
+
 func TestAPluginMakesTheShownVaultItManagesAVaultAnyoneMayWrite(t *testing.T) {
 	list := appstate.OpenAt(filepath.Join(t.TempDir(), "vaults.json"))
-	food := domain.Vault{ID: "v2", Name: "Food", Path: "/vaults/Food", ManagedBy: "md.numen.a"}
-	if err := list.Save(food); err != nil {
+	add := vault.NewAdd(vaultreader.Identity{}, list, list, list, testsupport.NewClock(), folderAsHome(t.TempDir()))
+	food, err := add.ExecuteManaged(t.TempDir(), "Food", "md.numen.a")
+	if err != nil {
 		t.Fatal(err)
 	}
 	runtime := &windowsession.Runtime{}
 	runtime.SetVault(food)
 	access := vaultapi.NewListAccess(
-		nil, nil, vault.Remove{}, windowsession.OpenPluginVault{}, windowsession.NewReleaseVault(list, list, runtime, ignoredChanges{}),
+		vault.NewAddVault(add, vaultreader.Readers{}), nil, vault.Remove{}, windowsession.OpenPluginVault{}, windowsession.NewReleaseVault(list, list, runtime, ignoredChanges{}),
 		registry.FolderCheck{}, runtime.GetCurrentVault,
 	)
 	client, _, _ := newArrangeClient(t, access, manifest.PermissionVaultManage)
 
-	res, err := client.AddVault(t.Context(), connect.NewRequest(&v1.AddVaultRequest{Path: "/vaults/Food", Name: "Food"}))
-	if err != nil {
-		t.Fatal(err)
-	}
+	// The second call adds an ordinary vault of the list again, which changes nothing.
+	for range 2 {
+		res, err := client.AddVault(t.Context(), connect.NewRequest(&v1.AddVaultRequest{Path: food.Path, Name: "Food"}))
+		if err != nil {
+			t.Fatal(err)
+		}
 
-	if one := res.Msg.GetVault(); res.Msg.GetError() != 0 || one.GetId() != "v2" || one.GetManagedBy() != "" {
-		t.Errorf("the answer was %v, want v2 with no manager", res.Msg)
-	}
-	if shown := runtime.GetCurrentVault(); shown.ID != "v2" || shown.ManagedBy != "" {
-		t.Errorf("the window shows %+v, want v2 with no manager", shown)
+		if one := res.Msg.GetVault(); res.Msg.GetError() != 0 || one.GetId() != string(food.ID) || one.GetManagedBy() != "" {
+			t.Errorf("the answer was %v, want %s with no manager", res.Msg, food.ID)
+		}
+		ordinary := domain.Vault{ID: food.ID, Name: "Food", Path: food.Path}
+		if shown := runtime.GetCurrentVault(); shown != ordinary {
+			t.Errorf("the window shows %+v, want %+v", shown, ordinary)
+		}
+		if listed, err := list.List(); err != nil || !slices.Equal(listed, []domain.Vault{ordinary}) {
+			t.Errorf("list = %+v, error = %v, want only %+v", listed, err, ordinary)
+		}
 	}
 }
