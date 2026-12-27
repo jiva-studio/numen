@@ -1,6 +1,6 @@
 /** The check of three recovery words: the positions it asks for and the words it finds wrong. */
 import { describe, expect, it } from 'vitest'
-import { RECOVERY_WORDS } from '@/shared/testing/identityCore'
+import { RECOVERY_WORDS } from '@/shared/testing/identityWire'
 import { findWrongPositions, pickPositions } from './wordsCheck'
 
 describe('pickPositions', () => {
