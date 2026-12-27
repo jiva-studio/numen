@@ -25,7 +25,7 @@ func addNoteFocus(registry *tools.Registry, control window.Control) error {
 		if err != nil {
 			return api.NoteFocusOutput{}, err
 		}
-		return api.NoteFocusOutput{Note: api.FocusedNote{Path: note.Path, Title: note.Title, ID: note.ID}}, nil
+		return api.NoteFocusOutput{Note: api.FocusedNote{Path: note.Path, Title: note.Path, ID: note.ID}}, nil
 	})
 }
 

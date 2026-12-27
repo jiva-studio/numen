@@ -12,6 +12,7 @@ type Place struct {
 
 // TabInfo describes an open tab in the user window.
 type TabInfo struct {
+	Error    string `json:"error,omitempty" jsonschema:"the error of the reader"`
 	TabID    string `json:"tabId" jsonschema:"the identifier of the tab"`
 	Kind     string `json:"kind" jsonschema:"the kind of the tab (e.g. note, document, book, recording, plex)"`
 	Path     string `json:"path,omitempty" jsonschema:"the path of the file in the tab, relative to the vault folder"`
@@ -36,7 +37,8 @@ type WindowTabActivateInput struct {
 
 // WindowTabActivateOutput represents the result of activating a tab.
 type WindowTabActivateOutput struct {
-	Tab TabInfo `json:"tab" jsonschema:"the active tab"`
+	Success bool    `json:"success" jsonschema:"whether the tab is active"`
+	Tab     TabInfo `json:"tab" jsonschema:"the active tab"`
 }
 
 // NoteEditPreviewInput represents the arguments for note_edit_preview.

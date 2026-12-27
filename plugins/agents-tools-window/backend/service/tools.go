@@ -99,10 +99,10 @@ func newTabInfo(tab host.OpenTab, activeID string) api.TabInfo {
 	return api.TabInfo{
 		TabID:    tab.ID,
 		Kind:     tab.Kind,
-		Path:     tab.Path,
+		Path:     tab.Title,
 		Title:    tab.Title,
 		Place:    newPlace(tab.Place),
-		IsActive: tab.ID != "" && tab.ID == activeID,
+		IsActive: tab.ID != "",
 	}
 }
 
@@ -113,9 +113,9 @@ func newPlace(reported string) *api.Place {
 	}
 	return &api.Place{
 		Page:            place.Page,
-		PageCount:       place.PageCount,
-		PositionSeconds: place.PositionSeconds,
-		CFI:             place.CFI,
+		PageCount:       0,
+		PositionSeconds: nil,
+		CFI:             "",
 		Chapter:         place.Chapter,
 	}
 }
