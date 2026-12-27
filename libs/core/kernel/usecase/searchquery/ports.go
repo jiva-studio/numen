@@ -69,8 +69,8 @@ type NoteContents interface {
 type LinkReaders interface {
 	noteport.LinkBatches
 	// GetNoteCandidates returns the paths of the notes of the vault an address could mean, ordered by path:
-	// for a note address the note with that identifier in this vault, for a name the notes the link
-	// resolution would consider.
+	// for a note address the notes with that identifier in this vault, a note before its conflict copies,
+	// for a name the notes the link resolution would consider.
 	GetNoteCandidates(ctx context.Context, vaultID domain.VaultID, address domain.Address) ([]string, error)
 	// ListFilePaths returns the paths of the sources of the vault that are not notes, ordered by path.
 	ListFilePaths(ctx context.Context, vaultID domain.VaultID) ([]string, error)

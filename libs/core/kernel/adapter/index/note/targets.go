@@ -1,20 +1,26 @@
 package note
 
 import (
+	"cmp"
 	"context"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // GetNoteCandidates returns the paths of the notes of one vault an address could mean, ordered by path: for
-// a note address the notes of the vault with that identifier, for a name the candidates the link resolution
-// reads.
+// a note address the notes of the vault with that identifier, a note before its conflict copies, for a name
+// the candidates the link resolution reads.
 func (q *QueryReads) GetNoteCandidates(ctx context.Context, vaultID domain.VaultID, address domain.Address) ([]string, error) {
 	return runResolution(ctx, q.db, q.cache, vaultID, nil, func(r *resolution) ([]string, error) {
 		switch address.Scheme {
 		case domain.SchemeNote:
-			return r.queryPaths(ctx, noteInVaultByIdentifierSQL, address.Value, r.vault)
+			paths, err := r.queryPaths(ctx, noteInVaultByIdentifierSQL, address.Value, r.vault)
+			slices.SortStableFunc(paths, func(a, b string) int {
+				return cmp.Compare(domain.CountConflictMarks(a), domain.CountConflictMarks(b))
+			})
+			return paths, err
 		case domain.SchemeName:
 			return r.getCandidates(ctx, address.Value)
 		}

@@ -91,7 +91,7 @@ func loadVaultLinks(ctx context.Context, db *sql.DB, vault int64) (loaded vaultL
 }
 
 func loadIdentifiedNotes(
-	ctx context.Context, db *sql.DB, noteIDs []string,
+	ctx context.Context, db rowsQuerier, noteIDs []string,
 ) (_ map[string]identifiedNote, err error) {
 	identified := make(map[string]identifiedNote, len(noteIDs))
 	if len(noteIDs) == 0 {
@@ -112,7 +112,8 @@ func loadIdentifiedNotes(
 		if err := rows.Scan(&id, &vault, &path); err != nil {
 			return nil, err
 		}
-		if identified[id].path == "" {
+		best, isFound := identified[id]
+		if !isFound || domain.CountConflictMarks(path) < domain.CountConflictMarks(best.path) {
 			identified[id] = identifiedNote{vault: vault, path: path}
 		}
 	}
