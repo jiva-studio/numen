@@ -48,9 +48,10 @@ func TestListFileChangesReturnsTheLatestEventOfEachKindOfEachFile(t *testing.T) 
 
 func TestAMovedNoteKeepsItsSourceAndARemovalDropsTheOtherEvents(t *testing.T) {
 	v := hosttest.New("garden")
+	start := readFeed(t, v, host.FileChangeCursor{}).Next
 	v.WriteFile("a.md", "---\ntags: lake\n---\nA\n")
 	v.WriteFile("b.md", "B\n")
-	page := readFeed(t, v, host.FileChangeCursor{})
+	page := readFeed(t, v, start)
 	id, cursor := page.Changes[0].SourceID, page.Next
 
 	if _, err := v.MoveNotes(t.Context(), []string{"a.md"}, "lakes"); err != nil {
