@@ -83,7 +83,7 @@ func (l *applicationLog) listEntries(message string) []domainlogs.Entry {
 	return found
 }
 
-func serveOutlinePlugin(t *testing.T, plugin *outlinePlugin) (pluginDir string, port int) {
+func serveOutlinePlugin(t *testing.T, plugin numenv1connect.PluginEventServiceHandler) (pluginDir string, port int) {
 	t.Helper()
 	mux := http.NewServeMux()
 	wiretest.HandlePluginLifecycle(mux)
@@ -96,7 +96,7 @@ func serveOutlinePlugin(t *testing.T, plugin *outlinePlugin) (pluginDir string, 
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	text := `{"id": "` + outlinePluginID + `", "name": "Outline", "version": "1.0.0", "targets": ["desktop.notes"],
+	text := `{"id": "` + outlinePluginID + `", "name": "Outline", "version": "1.0.0", "targets": ["desktop.notes"], "permissions": ["vault:read"],
 		"activationEvents": [{"event": "onFilesChanged:text/markdown"}], "backend": {"entrypoint": "bin/outline"}}`
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
@@ -104,7 +104,7 @@ func serveOutlinePlugin(t *testing.T, plugin *outlinePlugin) (pluginDir string, 
 	return pluginDir, wiretest.GetPort(t, server)
 }
 
-func openOutlineHost(t *testing.T, pluginDir string, port int, log *applicationLog) *pluginhost.Host {
+func openOutlineHost(t *testing.T, pluginDir string, port int, log *applicationLog, onLaunch func(token string)) *pluginhost.Host {
 	t.Helper()
 	roles := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", pluginDir)
 	roles.Management.ContentTypes.SetContentTypeTable(contenttype.Open())
@@ -114,10 +114,11 @@ func openOutlineHost(t *testing.T, pluginDir string, port int, log *applicationL
 	roles.Supervision.Processes.Output.Set(log.record)
 	process := wiretest.StartSleepProcess(t)
 	launches := &atomic.Int32{}
-	roles.Supervision.Processes.SetLauncher(func(context.Context, manifest.DiscoveredPlugin, int, string) (*os.Process, io.ReadCloser, error) {
+	roles.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, token string) (*os.Process, io.ReadCloser, error) {
 		if launches.Add(1) > 1 {
 			return nil, nil, errors.New("the outline plugin was started a second time")
 		}
+		onLaunch(token)
 		return process.Process, wiretest.GetReadyOutput(port), nil
 	})
 	t.Cleanup(func() {
@@ -170,7 +171,7 @@ func TestTheFirstIndexingOfNineNotesDeliversOneEventToAPluginThatFollowsMarkdown
 	outline := &outlinePlugin{}
 	pluginDir, port := serveOutlinePlugin(t, outline)
 	log := &applicationLog{}
-	roles := openOutlineHost(t, pluginDir, port, log)
+	roles := openOutlineHost(t, pluginDir, port, log, func(string) {})
 	root := writeNineNotes(t)
 
 	cfg := container.NewTestInstallation(container.Config{
