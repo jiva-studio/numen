@@ -625,6 +625,7 @@ func TestRefresh_SeparatesIgnoredFilesFromRemovedNotes(t *testing.T) {
 type watchedReaders struct {
 	inner vaultport.VaultReaders
 	read  func(path string)
+	stat  func(path string)
 }
 
 func (w watchedReaders) Open(v domain.Vault) (vaultport.VaultReader, error) {
@@ -632,12 +633,13 @@ func (w watchedReaders) Open(v domain.Vault) (vaultport.VaultReader, error) {
 	if err != nil {
 		return nil, err
 	}
-	return watchedReader{VaultReader: reader, read: w.read}, nil
+	return watchedReader{VaultReader: reader, read: w.read, stat: w.stat}, nil
 }
 
 type watchedReader struct {
 	vaultport.VaultReader
 	read func(path string)
+	stat func(path string)
 }
 
 func (w watchedReader) Read(ctx context.Context, path string) ([]byte, error) {
@@ -646,6 +648,14 @@ func (w watchedReader) Read(ctx context.Context, path string) ([]byte, error) {
 		w.read(path)
 	}
 	return raw, err
+}
+
+func (w watchedReader) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
+	ref, err := w.VaultReader.StatFile(ctx, path)
+	if w.stat != nil {
+		w.stat(path)
+	}
+	return ref, err
 }
 
 // watchedWriters records when the write lock was requested, before waiting for
