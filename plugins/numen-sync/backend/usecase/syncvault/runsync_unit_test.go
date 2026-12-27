@@ -328,6 +328,42 @@ func TestRunSyncPassesOverAVaultAtOnceWhenItsChangeSettles(t *testing.T) {
 	})
 }
 
+func TestRunSync_BacksOffWhileTheServerIsAwayAndPassesAtEachIntervalAfterASuccess(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newRunFixture()
+		f.addVault("Notes", 4)
+		f.jitter.PickFn = func(limit time.Duration) time.Duration { return limit }
+		start := f.clock.Now()
+		var passedAt []time.Duration
+		var isWarned []bool
+		f.pass.Run = func(context.Context, domain.VaultID) error {
+			passedAt = append(passedAt, f.clock.Now().Sub(start))
+			isWarned = append(isWarned, f.health.IsRaised(keyUnreachable))
+			if len(passedAt) <= 2 {
+				return sessiondomain.ErrUnreachable
+			}
+			return nil
+		}
+
+		f.runFor(t, 8*time.Minute+30*time.Second, map[time.Duration]func(){
+			7*time.Minute + 30*time.Second: func() {
+				f.work.mu.Lock()
+				f.work.vaults["Notes"] = true
+				f.work.mu.Unlock()
+				f.wakes.Wake("Notes")
+			},
+		})
+
+		want := []time.Duration{0, 2 * time.Minute, 6 * time.Minute, 7 * time.Minute, 7*time.Minute + 30*time.Second, 8 * time.Minute}
+		if !slices.Equal(passedAt, want) {
+			t.Errorf("passes at %v, want %v: 2 and 4 minutes after the failures, then at each minute whatever changed between", passedAt, want)
+		}
+		if wantWarned := []bool{false, true, true, false, false, false}; !slices.Equal(isWarned, wantWarned) {
+			t.Errorf("warning of the server at the passes = %v, want %v: until the pass that succeeded", isWarned, wantWarned)
+		}
+	})
+}
+
 func TestRunSyncPassesOnceOverAVaultTheServerNamesALaterSeqOf(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newRunFixture()

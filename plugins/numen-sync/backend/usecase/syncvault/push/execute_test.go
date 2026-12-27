@@ -201,9 +201,9 @@ func TestSendMoves_KeepsTheRecords(t *testing.T) {
 
 	t.Run("no move", func(t *testing.T) {
 		f := newFixture(t)
-		got, _, err := f.use.sendMoves(t.Context(), f.p, transfer.Vault{}, records, nil)
-		if err != nil || len(got) != 1 {
-			t.Errorf("sendMoves = (%+v, %v), want the record of Plan.md", got, err)
+		got, isRetry, err := f.use.sendMoves(t.Context(), f.p, transfer.Vault{}, records, nil)
+		if err != nil || isRetry || len(got) != 1 || len(f.move.Inputs) != 0 {
+			t.Errorf("sendMoves = (%+v, %v, %v) with %d calls, want the record of Plan.md and no call", got, isRetry, err, len(f.move.Inputs))
 		}
 	})
 
@@ -234,18 +234,19 @@ func TestSendRemovals_KeepsTheRecords(t *testing.T) {
 
 	t.Run("no removal", func(t *testing.T) {
 		f := newFixture(t)
-		got, _, err := f.use.sendRemovals(t.Context(), f.p, transfer.Vault{}, records, nil)
-		if err != nil || len(got) != 1 {
-			t.Errorf("sendRemovals = (%+v, %v), want the record of Plan.md", got, err)
+		got, isRetry, err := f.use.sendRemovals(t.Context(), f.p, transfer.Vault{}, records, nil)
+		if err != nil || isRetry || len(got) != 1 || len(f.remove.Inputs) != 0 {
+			t.Errorf("sendRemovals = (%+v, %v, %v) with %d calls, want the record of Plan.md and no call", got, isRetry, err, len(f.remove.Inputs))
 		}
 	})
 
 	t.Run("the removals fail", func(t *testing.T) {
 		f := newFixture(t)
-		f.remove.Err = errors.New("the server is unavailable")
-		got, _, err := f.use.sendRemovals(t.Context(), f.p, transfer.Vault{}, records, records)
-		if err == nil || len(got) != 1 {
-			t.Errorf("sendRemovals = (%+v, %v), want the record of Plan.md and the error", got, err)
+		failed := errors.New("the server is unavailable")
+		f.remove.Err = failed
+		got, isRetry, err := f.use.sendRemovals(t.Context(), f.p, transfer.Vault{}, records, records)
+		if !errors.Is(err, failed) || isRetry || len(got) != 1 {
+			t.Errorf("sendRemovals = (%+v, %v, %v), want the record of Plan.md, no retry and %v", got, isRetry, err, failed)
 		}
 	})
 }
