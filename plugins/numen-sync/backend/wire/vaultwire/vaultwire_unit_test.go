@@ -546,7 +546,7 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 	vaults := newVaults(
 		groups.Catalogs{
 			Log:  cataloglog.Deps{Catalog: cat, Format: fakeCatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: chPort, Crypto: cr, Identity: idPort, Journals: fakeMirror{}},
-			Host: h, Links: st, Cloud: cl, Locker: lock,
+			Host: h, Links: st, Cloud: cl, Locker: lock, Health: &fakeHealth{},
 		},
 		groups.VaultList{Choice: fakeChosen{}, Contact: contact.New(), Crypto: cr, Identity: idPort, Host: h, State: st},
 		hd,
@@ -610,6 +610,15 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 	hd.err = errors.New("heads error")
 	if _, err := vaults.GetConnectPreview(t.Context(), api.PreviewConnectRequest{VaultID: "v1", RemoteID: remoteHex}); err == nil {
 		t.Error("GetConnectPreview with heads error returned nil, want error")
+	}
+
+	// ConnectVault ModeExisting links the folder to the vault of the request.
+	delete(st.links, "v1")
+	if _, err := vaults.ConnectVault(t.Context(), api.ConnectVaultRequest{VaultID: "v1", Mode: api.ModeExisting, RemoteID: remoteHex}); err != nil {
+		t.Fatalf("ConnectVault ModeExisting: %v", err)
+	}
+	if got := st.links["v1"].RemoteVaultID; got != remoteHex {
+		t.Errorf("remote vault of the link = %q, want %q", got, remoteHex)
 	}
 }
 

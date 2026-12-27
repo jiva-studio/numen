@@ -597,6 +597,9 @@ func TestConnectVaultValidationAndPreconditions(t *testing.T) {
 		if err := f.uc.ExecuteHeld(t.Context(), ConnectInput{VaultID: "v1", Mode: ModeNew}); !errors.Is(err, wantErr) {
 			t.Fatalf("err = %v, want %v", err, wantErr)
 		}
+		if f.links.readCount != 0 {
+			t.Errorf("%d links were read without an identity, want none", f.links.readCount)
+		}
 	})
 
 	t.Run("rejects received share vault", func(t *testing.T) {
