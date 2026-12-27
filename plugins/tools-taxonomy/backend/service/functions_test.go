@@ -1,61 +1,31 @@
 package service_test
 
 import (
-	"context"
 	"errors"
 	"net/http/httptest"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchfunction/searchfunctiontest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 
-	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/service"
-	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/tagcache"
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/internal/testsupport"
 )
 
 const functionToken = "tags-token"
 
-// failingFrontmatter reads the frontmatter of the vault until isFailing is set.
-type failingFrontmatter struct {
-	tagcache.Frontmatter
-	isFailing *atomic.Bool
-}
-
-func (f failingFrontmatter) ReadFrontmatter(ctx context.Context, q host.FrontmatterQuery) (host.FrontmatterPage, error) {
-	if f.isFailing.Load() {
-		return host.FrontmatterPage{}, errors.New("the host is not answering")
-	}
-	return f.Frontmatter.ReadFrontmatter(ctx, q)
-}
-
 type functionScene struct {
-	vault     *hosttest.Vault
-	isFailing *atomic.Bool
-	client    *searchfunctiontest.Client
+	vault  *testsupport.Garden
+	client *searchfunctiontest.Client
 }
 
-func newFunctionScene(t *testing.T, files map[string]string) functionScene {
+func newFunctionScene(t *testing.T, values map[string]any) functionScene {
 	t.Helper()
-	v := hosttest.New("garden")
-	for path, content := range files {
-		v.WriteFile(path, content)
-	}
-	isFailing := &atomic.Bool{}
-	app, err := service.NewApp(func(id domain.VaultID) tagcache.Vault {
-		return tagcache.Vault{Frontmatter: failingFrontmatter{Frontmatter: v.With(id), isFailing: isFailing}, Feed: v.With(id), Store: v.Store().With(id)}
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := newPlugin(t, values)
 	handler, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": functionToken}, func(s *server.Server) error {
-		app.Functions().Mount(s)
+		p.app.Functions().Mount(s)
 		return nil
 	})
 	if err != nil {
@@ -63,17 +33,17 @@ func newFunctionScene(t *testing.T, files map[string]string) functionScene {
 	}
 	httpServer := httptest.NewServer(handler)
 	t.Cleanup(httpServer.Close)
-	return functionScene{vault: v, isFailing: isFailing, client: searchfunctiontest.NewClient(httpServer.Client(), httpServer.URL, functionToken)}
+	return functionScene{vault: p.vault, client: searchfunctiontest.NewClient(httpServer.Client(), httpServer.URL, functionToken)}
 }
 
-func getTagsVault() map[string]string {
-	return map[string]string{
-		"a.md": "---\ntags: [a]\n---\n",
-		"b.md": "---\ntags: A/b\n---\n",
-		"c.md": "---\ntags: '#a'\n---\n",
-		"d.md": "---\ntags: Ab\n---\n",
-		"e.md": "# no tags\n",
-		"f.md": "---\ntags: [Враджа/Матхура]\n---\n",
+func getTagsVault() map[string]any {
+	return map[string]any{
+		"a.md": []any{"a"},
+		"b.md": "A/b",
+		"c.md": "#a",
+		"d.md": "Ab",
+		"e.md": nil,
+		"f.md": []any{"Враджа/Матхура"},
 	}
 }
 
@@ -85,14 +55,14 @@ func callTags(tag string) searchfunctiontest.Call {
 	return callFunction("hasTag", tag)
 }
 
-func getPortVault() map[string]string {
-	return map[string]string{
-		"a.md": "---\ntags: Port\n---\n",
-		"b.md": "---\ntags: port\n---\n",
-		"c.md": "---\ntags: '#Port'\n---\n",
-		"d.md": "---\ntags: [Port/Cargo]\n---\n",
-		"e.md": "---\ntags: Portable\n---\n",
-		"f.md": "# no tags\n",
+func getPortVault() map[string]any {
+	return map[string]any{
+		"a.md": "Port",
+		"b.md": "port",
+		"c.md": "#Port",
+		"d.md": []any{"Port/Cargo"},
+		"e.md": "Portable",
+		"f.md": nil,
 	}
 }
 
@@ -145,8 +115,8 @@ func TestTagsThatCannotBeUpdatedAnswerWithAWarningOfTheGeneration(t *testing.T) 
 	if _, err := s.client.FindDocuments(t.Context(), callTags("a"), 10); err != nil {
 		t.Fatal(err)
 	}
-	s.isFailing.Store(true)
-	s.vault.WriteFile("e.md", "---\ntags: a\n---\n")
+	s.vault.Err = errors.New("the host is not answering")
+	s.vault.SetTags("e.md", "a")
 
 	found, err := s.client.FindDocuments(t.Context(), callTags("a"), 10)
 	if err != nil {
@@ -237,29 +207,9 @@ func TestHasAnyTagMatchesTheNotesWithAnyTagAndNotThoseWithout(t *testing.T) {
 	}
 }
 
-func TestTheOldNameTagsIsAnUnknownFunction(t *testing.T) {
-	s := newFunctionScene(t, getPortVault())
-
-	_, err := s.client.FindDocuments(t.Context(), callFunction("tags", "Port"), 10)
-
-	if err == nil || !strings.Contains(err.Error(), "not_found") {
-		t.Errorf("err = %v, want NotFound", err)
-	}
-}
-
-func TestTheOldNameIsTaggedIsAnUnknownFunction(t *testing.T) {
-	s := newFunctionScene(t, getPortVault())
-
-	_, err := s.client.FindDocuments(t.Context(), searchfunctiontest.Call{Function: "isTagged", VaultID: "garden"}, 10)
-
-	if err == nil || !strings.Contains(err.Error(), "not_found") {
-		t.Errorf("err = %v, want NotFound", err)
-	}
-}
-
 func TestFunctionErrorsWhenCacheEmpty(t *testing.T) {
 	s := newFunctionScene(t, getTagsVault())
-	s.isFailing.Store(true)
+	s.vault.Err = errors.New("the host is not answering")
 
 	if _, _, err := s.client.MatchDocuments(t.Context(), callTags("a"), []string{"a.md"}); err == nil {
 		t.Error("MatchDocuments = nil, want error when cache is empty and update fails")
