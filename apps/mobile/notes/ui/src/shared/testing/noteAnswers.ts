@@ -31,7 +31,6 @@ export const REMOVED = { error: NOTE_ERROR_CODE.NOT_FOUND } as const
 
 const createStat = (path: string, hash: string) => ({ path, size: 1n, mtime: 1n, hash })
 
-/** Holds calls back between `close` and `open`. */
 function createGate() {
   let waiting: Array<() => void> = []
   let isClosed = false
@@ -92,13 +91,10 @@ export function createNoteAnswers(texts: Readonly<Record<string, string>>) {
     watch: stream.watch,
     readGate,
     writeGate,
-    /** The writes the page sent, in order. */
     writes,
     /** The answer of a write; the file written unless the test sets another. */
     answerWrite,
-    /** Sets what the note is read as from now on. */
     setText,
-    /** Tells the page of a change of the vault. */
     tell: (event: VaultChangeEvent): void => stream.send(event),
     /** Sets what the note is read as from now on and tells the page that it changed. */
     changeText: (path: string, text: NoteText): void => {
