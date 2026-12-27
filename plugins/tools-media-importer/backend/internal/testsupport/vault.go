@@ -11,8 +11,10 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 )
 
-// Vault keeps the text of the notes by path and reads the type of a note from its text.
+// Vault keeps the text of the notes by path and reads the type of a note from its text. The plugin takes no lock, so
+// Lock is not implemented.
 type Vault struct {
+	host.FileWriter
 	*callErrors
 	id    domain.VaultID
 	mu    sync.Mutex
@@ -21,7 +23,7 @@ type Vault struct {
 }
 
 func NewVault(id domain.VaultID) *Vault {
-	return &Vault{callErrors: newCallErrors(), id: id, mu: sync.Mutex{}, notes: map[string]string{}, scans: nil}
+	return &Vault{FileWriter: nil, callErrors: newCallErrors(), id: id, mu: sync.Mutex{}, notes: map[string]string{}, scans: nil}
 }
 
 // WriteFile puts the note in the vault, or replaces it.

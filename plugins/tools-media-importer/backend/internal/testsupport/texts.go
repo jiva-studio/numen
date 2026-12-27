@@ -33,7 +33,6 @@ func (x *Texts) ListPuts() []host.TextPut {
 	return slices.Clone(x.puts)
 }
 
-// RemoveVersions removes the versions of the note.
 func (x *Texts) RemoveVersions(path string) {
 	x.mu.Lock()
 	defer x.mu.Unlock()

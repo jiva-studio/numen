@@ -92,7 +92,7 @@ func TestACopyThatFailsReturnsTheErrorAndLetsTheNextRun(t *testing.T) {
 	}
 }
 
-func TestACopyTakesOneTurnAndReleasesIt(t *testing.T) {
+func TestACopyReleasesTheTurnItGot(t *testing.T) {
 	s := newStubbedLinks(t)
 	made := s.create(t, "https://example.com/a")
 
@@ -105,7 +105,7 @@ func TestACopyTakesOneTurnAndReleasesIt(t *testing.T) {
 	}
 }
 
-func TestACopyInAFileThatIsNotPlayedFailsAndLeavesNoFile(t *testing.T) {
+func TestACopyInAFileThatIsNotPlayedFailsAndIsRemoved(t *testing.T) {
 	s := newStubbedLinks(t)
 	made := s.create(t, "https://example.com/a")
 	s.fetcher.copyRes = fetch.Copy{MediaType: "application/octet-stream", Extension: ".exe"}
@@ -140,7 +140,7 @@ func TestAnEmptyCopyIsDownloadedAgain(t *testing.T) {
 	}
 }
 
-func TestACopyOfOneByteIsReportedAndKept(t *testing.T) {
+func TestACopyOfOneByteIsReportedAndStored(t *testing.T) {
 	s := newStubbedLinks(t)
 	made := s.create(t, "https://example.com/a")
 	s.setSettings(fetch.Settings{CopyMaxSize: 1})
@@ -224,7 +224,7 @@ func TestDeleteCopyOfAMissingNoteFails(t *testing.T) {
 	}
 }
 
-func TestDeleteCopyCanceledWhileACopyRunsLeavesTheCopyItsClaim(t *testing.T) {
+func TestDeleteCopyCanceledWhileACopyRunsKeepsTheClaimOfTheCopy(t *testing.T) {
 	s := newStubbedLinks(t)
 	made := s.create(t, "https://example.com/a")
 	s.MediaCopy.claims.claim(made)
@@ -236,7 +236,7 @@ func TestDeleteCopyCanceledWhileACopyRunsLeavesTheCopyItsClaim(t *testing.T) {
 	}
 }
 
-func TestACopyOfANoteThatIsGoneIsDeleted(t *testing.T) {
+func TestACopyOfARemovedNoteIsDeleted(t *testing.T) {
 	s := newStubbedLinks(t)
 	s.writeFile(t, "k1.video.mp4", "data")
 

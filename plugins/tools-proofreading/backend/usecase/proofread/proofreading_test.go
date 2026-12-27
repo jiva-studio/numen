@@ -86,7 +86,6 @@ func (s *scene) addTalk(t *testing.T, lines ...string) domain.TextVersion {
 	return talk
 }
 
-// readPutText returns the file of the only version put.
 func (s *scene) readPutText(t *testing.T) string {
 	t.Helper()
 	if len(s.texts.Puts) != 1 {
@@ -111,7 +110,7 @@ func getRows(prompt string, replace func(number, text string) string) string {
 	return strings.Join(rows, "\n")
 }
 
-func TestProofreadPutsTheVersionMadeFromTheScan(t *testing.T) {
+func TestProofreadAddsTheVersionMadeFromTheScan(t *testing.T) {
 	s := newScene(t)
 	scan := s.addScan(t)
 	s.texts.PutVersionResult = domain.TextVersion{Path: scanPath, Key: "recorded"}
@@ -148,7 +147,7 @@ func TestProofreadPutsTheVersionMadeFromTheScan(t *testing.T) {
 	}
 }
 
-func TestProofreadTakesOneTurnAndReleasesIt(t *testing.T) {
+func TestProofreadReleasesTheTurnItGot(t *testing.T) {
 	modelErr := errors.New("the model is away")
 	for name, failure := range map[string]error{"a finished run": nil, "a failed run": modelErr} {
 		t.Run(name, func(t *testing.T) {

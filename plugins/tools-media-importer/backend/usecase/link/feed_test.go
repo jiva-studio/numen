@@ -19,7 +19,6 @@ func getCursorAt(seq int64) host.FileChangeCursor {
 	return host.FileChangeCursor{FeedID: "feed", Seq: seq}
 }
 
-// newAutomaticWorld is a world with the setting on, whose feed resets for a reader with no cursor and continues at 1.
 func newAutomaticWorld(t *testing.T) *world {
 	t.Helper()
 	w := newWorld(t)

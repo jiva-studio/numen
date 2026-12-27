@@ -75,7 +75,6 @@ func newMockFixture(t *testing.T) *fixture {
 	return newFixture(t, downloadtest.NewMock(webpage.New()))
 }
 
-// listCopies returns the names of the copies the folder has.
 func listCopies(t *testing.T, folder *testsupport.Folder) []string {
 	t.Helper()
 	files, err := folder.List(t.Context())

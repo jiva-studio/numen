@@ -52,7 +52,6 @@ func (s *scene) newCommands(t *testing.T, complete model.Completer) *command.Reg
 	return commands
 }
 
-// readPutText returns the file of the last version put.
 func (s *scene) readPutText(t *testing.T) string {
 	t.Helper()
 	if len(s.texts.Puts) == 0 {
@@ -119,7 +118,7 @@ func TestACommandReadsTheVersionItsArgumentNames(t *testing.T) {
 	}
 }
 
-func TestACommandWithNoConnectionFailsAndPutsNoVersion(t *testing.T) {
+func TestACommandWithNoConnectionFailsWithNoVersion(t *testing.T) {
 	s := newScene()
 	commands := s.newCommands(t, failWith(connection.ErrNoConnection))
 

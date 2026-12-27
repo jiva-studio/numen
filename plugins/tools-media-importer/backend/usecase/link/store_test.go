@@ -23,7 +23,7 @@ func TestATextWithCuesIsCaptionsAndAnyOtherAnArticle(t *testing.T) {
 	}
 }
 
-func TestTheRecordOfALinkReadsBackAsItWasWritten(t *testing.T) {
+func TestTheRecordOfALinkIsReadBackUnchanged(t *testing.T) {
 	stub := testsupport.NewFolder()
 	kept := records{store: Folder{Files: stub, Writer: stub}, files: linkjson.Codec{}}
 

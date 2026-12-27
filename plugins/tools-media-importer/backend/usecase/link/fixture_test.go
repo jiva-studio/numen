@@ -108,7 +108,6 @@ func (s *stubbedLinks) setSettings(settings fetch.Settings) {
 	s.settings = settings
 }
 
-// takeFailures returns the background failures reported since the last call.
 func (s *stubbedLinks) takeFailures() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
