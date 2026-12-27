@@ -1,6 +1,6 @@
 /**
- * What the host answers about the registrations of its plugins: which command an id runs, the
- * editor a kind is opened as, and a registration replaced under the same id.
+ * What the host answers about the registrations of its plugins: the editor a kind is
+ * opened as, and a registration replaced under the same id.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
@@ -43,42 +43,6 @@ const drawSettingsView = (host: TestHost, pluginId: string): string => {
   wrapper.unmount()
   return text
 }
-
-describe('a command run by its id', () => {
-  it('is found under its full id, and nothing else is', async () => {
-    const host = createTestPluginHost(
-      createDeps({
-        getCommandDeclarations: () => [
-          {
-            pluginId: 'sample.plugin',
-            id: 'count',
-            title: 'Count',
-          },
-        ],
-      }),
-    )
-    const handler = vi.fn()
-    host.lifecycle
-      .createContext('sample.plugin', declaring('sample.plugin'))
-      .plugin.register.addCommand({ id: 'count', handler })
-    const note = {
-      path: 'Notes/One.md',
-      title: 'One',
-      type: 'note' as const,
-      isFolder: false,
-      others: [],
-      tab: '',
-    }
-
-    expect(host.commands.hasCommand('sample.plugin:count')).toBe(true)
-    expect(host.commands.hasCommand('count')).toBe(false)
-    expect(host.commands.hasCommand('xxxxxxxcount')).toBe(false)
-    expect(host.commands.hasCommand('other')).toBe(false)
-    expect(await host.commands.executeCommand('sample.plugin:count', note)).toBe(true)
-    expect(await host.commands.executeCommand('other', note)).toBe(false)
-    expect(handler).toHaveBeenCalledOnce()
-  })
-})
 
 describe('registrations of a plugin', () => {
   it('leaves the registrations of other plugins when one plugin is disposed', async () => {

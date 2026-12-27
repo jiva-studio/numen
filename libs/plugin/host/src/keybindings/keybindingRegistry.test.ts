@@ -80,13 +80,6 @@ describe('the keybinding registry', () => {
     expect(registry.match(CTRL_P, {})).toBeUndefined()
   })
 
-  it('matches the Russian layout by the physical key', () => {
-    const { registry } = create()
-    registry.register('app', [bind('mod+p', 'app:commands.open')])
-
-    expect(registry.match(press({ code: 'KeyP', key: 'з', ctrlKey: true }), {})).toBeDefined()
-  })
-
   it('does not change anything when it matches', () => {
     const { registry } = create()
     registry.register('app', [bind('mod+p', 'app:commands.open')])

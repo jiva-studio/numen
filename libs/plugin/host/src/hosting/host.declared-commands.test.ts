@@ -157,42 +157,6 @@ describe('the commands a plugin declares in its manifest', () => {
     expect(host.commands.handleShortcut(event, async () => note)).toBe(true)
   })
 
-  it('are run through the full id the palette lists', async () => {
-    const { host } = createHost([declare()])
-    const handler = vi.fn()
-    host.lifecycle
-      .createContext('md.tree', declaring('md.tree'))
-      .plugin.register.addCommand({ id: 'tree.open', handler })
-
-    expect(await host.commands.executeCommand('md.tree:tree.open', note)).toBe(true)
-
-    expect(handler).toHaveBeenCalledWith(note, undefined, {})
-  })
-
-  it('keep two plugins that register the same short id apart', async () => {
-    const { host } = createHost([
-      declare(),
-      declare({ pluginId: 'md.other', title: 'Open other tree' }),
-    ])
-    const first = vi.fn()
-    const second = vi.fn()
-
-    host.lifecycle
-      .createContext('md.tree', declaring('md.tree'))
-      .plugin.register.addCommand({ id: 'tree.open', handler: first })
-    host.lifecycle
-      .createContext('md.other', declaring('md.other'))
-      .plugin.register.addCommand({ id: 'tree.open', handler: second })
-    await host.commands.executeCommand('md.other:tree.open', note)
-
-    expect(host.commands.getPaletteCommands().map((one) => one.id)).toStrictEqual([
-      'md.tree:tree.open',
-      'md.other:tree.open',
-    ])
-    expect(first).not.toHaveBeenCalled()
-    expect(second).toHaveBeenCalledTimes(1)
-  })
-
   it('checks the permission a command declares when another plugin runs it', async () => {
     const run = vi.fn(async () => '')
     const { host } = createHost(

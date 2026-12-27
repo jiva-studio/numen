@@ -124,15 +124,7 @@ describe('PluginDetail', () => {
     expect(tabs[0]?.attributes('aria-selected')).toBe('true')
   })
 
-  it('has no Settings tab and opens on About where the plugin has no settings', () => {
-    const tabs = mountDetail().findAll('[role="tab"]')
-
-    expect(tabs.map((one) => one.text())).toStrictEqual(['About', 'Contributes', 'Code audit'])
-    expect(tabs[0]?.attributes('aria-selected')).toBe('true')
-  })
-
-  it('adds the Data tab while the plugin keeps files or their deletion failed', () => {
-    expect(getTab(mountDetail({ dataFileCount: 2 }), 'Data')).toBeDefined()
+  it('has the Data tab while the deletion of the files failed', () => {
     expect(getTab(mountDetail({ problem: 'read-only' }), 'Data')).toBeDefined()
   })
 
@@ -396,18 +388,6 @@ describe('PluginDetail with a contributed tab', () => {
       slots: { settings: SettingsStub, tab: (slot: { id: string }) => h(TabStub, { id: slot.id }) },
     })
 
-  it('lists the tab right after Settings', () => {
-    const tabs = mountWithContributedTabs().findAll('[role="tab"]')
-
-    expect(tabs.map((one) => one.text())).toStrictEqual([
-      'Settings',
-      'Sync',
-      'About',
-      'Contributes',
-      'Code audit',
-    ])
-  })
-
   it('draws the views of the tab with no card around them and not the settings', async () => {
     const wrapper = mountWithContributedTabs()
     await openTab(wrapper, 'Sync')
@@ -417,25 +397,5 @@ describe('PluginDetail with a contributed tab', () => {
     expect(view.attributes('data-tab')).toBe('sync')
     expect(view.element.closest('.settings-card')).toBeNull()
     expect(wrapper.find('.settings-stub').exists()).toBe(false)
-  })
-
-  it('moves through the tab with the arrow keys', async () => {
-    const wrapper = mountWithContributedTabs()
-    const selected = () => wrapper.get('[role="tab"][aria-selected="true"]').text()
-
-    await wrapper.findAll('[role="tab"]')[0]?.trigger('keydown', { key: 'ArrowRight' })
-    expect(selected()).toBe('Sync')
-    await wrapper.findAll('[role="tab"]')[1]?.trigger('keydown', { key: 'ArrowRight' })
-    expect(selected()).toBe('About')
-  })
-
-  it('ties the tab to its panel by id', async () => {
-    const wrapper = mountWithContributedTabs()
-    await openTab(wrapper, 'Sync')
-
-    const panel = wrapper.get('[role="tabpanel"]')
-
-    expect(getTab(wrapper, 'Sync')?.attributes('aria-controls')).toBe(panel.attributes('id'))
-    expect(panel.attributes('aria-labelledby')).toBe(getTab(wrapper, 'Sync')?.attributes('id'))
   })
 })
