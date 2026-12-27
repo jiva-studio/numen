@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -14,11 +13,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/speech"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/hostclient"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/pendingjson"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribe"
 )
 
@@ -85,7 +82,6 @@ type wire struct {
 	requests    *transcribe.Requests
 	registry    *tools.Registry
 	commands    *command.Registry
-	auto        *feed.Automatic
 }
 
 func newWire(t *testing.T) *wire {
@@ -99,7 +95,6 @@ func newWire(t *testing.T) *wire {
 	w.transcriber = transcribe.NewTranscriber(transcribe.Host{
 		Files: hostclient.NewFiles(hosted.GetVault), GetFolder: hosted.Store, GetTexts: hosted.GetTexts, Queue: hosted.Queue,
 		Format: transcriptjson.Codec{}, Runs: newRunSet(),
-		NotifyRunEnd: func(ctx context.Context, vault domain.VaultID, path string) { w.auto.HandleRunEnd(ctx, vault, path) },
 	},
 		func(context.Context) (ports.Recognizer, error) { return w.recognizer, nil },
 		func(string, error) {},
@@ -114,11 +109,6 @@ func newWire(t *testing.T) *wire {
 	if err != nil {
 		t.Fatal(err)
 	}
-	feeds := func(domain.VaultID) feed.Vault {
-		return feed.Vault{Feed: w.space.Feed, Store: w.space.Folder, Pending: pendingjson.Codec{}}
-	}
-	w.auto = feed.NewAutomatic(newFollower(w.requests, feeds, func(string, error) {}), w.requests.GetShownVaultID, func(what string, err error) { t.Errorf("%s: %v", what, err) })
-	t.Cleanup(w.auto.Close)
 	w.registry, w.commands = registry, commands
 	return w
 }
@@ -142,14 +132,4 @@ func (w *wire) waitUntilNoTask(t *testing.T) {
 		case <-time.After(time.Millisecond):
 		}
 	}
-}
-
-func (w *wire) listWholeKeys() []string {
-	var keys []string
-	for _, put := range w.space.Texts.ListPuts() {
-		if put.Path == lecture && put.File == put.Key+".jsonl" && !slices.Contains(keys, put.Key) {
-			keys = append(keys, put.Key)
-		}
-	}
-	return keys
 }

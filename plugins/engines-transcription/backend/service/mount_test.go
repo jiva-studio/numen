@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/testsupport"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/hostclient"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/model"
 )
@@ -45,9 +45,8 @@ func TestAppHandleEventAndMount(t *testing.T) {
 	}
 }
 
-func mountOver(t *testing.T, space *testsupport.Space, queue *testsupport.Queue) *feed.Automatic {
+func mountOver(t *testing.T, hosted hostclient.Host) *feed.Automatic {
 	t.Helper()
-	hosted := newStubHost(space, queue)
 	hosted.FetchDependency = func(context.Context, string) (string, error) { return "", errors.New("offline") }
 	s := server.New()
 	auto, err := mount(s, hosted, settings.NewDefaultConfig())

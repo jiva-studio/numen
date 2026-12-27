@@ -1,13 +1,16 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/hostclient"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribe"
@@ -24,36 +27,81 @@ func setFeed(space *testsupport.Space, path string) {
 	})
 }
 
-func TestARecordingChangedDuringItsRunIsTranscribedAgainWhenTheRunEnds(t *testing.T) {
+// heldReader reads a file once release is closed. The first read closes started.
+type heldReader struct {
+	hostclient.VaultReader
+	started func()
+	release <-chan struct{}
+}
+
+func (r heldReader) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
+	raw, stat, err := r.VaultReader.Read(ctx, path)
+	r.started()
+	select {
+	case <-r.release:
+		return raw, stat, err
+	case <-ctx.Done():
+		return nil, domain.FileStat{}, ctx.Err()
+	}
+}
+
+// The folder has the whole transcript of both editions, so a run needs no model.
+func TestTheMountedPluginTranscribesARecordingAgainThatChangedDuringItsRun(t *testing.T) {
 	const changedSound = "RIFF the bytes of the second edition"
-	w := newWire(t)
-	setFeed(w.space, lecture)
-	w.auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
-	w.waitUntilStarted(t)
-	w.space.Vault.SetFile(lecture, changedSound)
-	w.space.Feed.SetPage(getCursor(9), host.FileChangePage{
+	space, queue := testsupport.NewSpace("Lectures"), testsupport.NewQueue()
+	space.Vault.SetFile(lecture, lectureSound)
+	setFeed(space, lecture)
+	want := []string{domain.HashContent([]byte(lectureSound)), domain.HashContent([]byte(changedSound))}
+	for _, key := range want {
+		space.Folder.SetFile(key+".jsonl", `{"text":"first words"}`+"\n")
+	}
+	startCh, releaseCh := make(chan struct{}), make(chan struct{})
+	started, release := sync.OnceFunc(func() { close(startCh) }), sync.OnceFunc(func() { close(releaseCh) })
+	hosted := newStubHost(space, queue)
+	hosted.GetVault = func(domain.VaultID) hostclient.VaultReader {
+		return heldReader{VaultReader: space.NewReader(), started: started, release: releaseCh}
+	}
+	auto := mountOver(t, hosted)
+	t.Cleanup(release)
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	select {
+	case <-startCh:
+	case <-time.After(workDeadline):
+		t.Fatalf("no recording was read within %v; tasks %+v", workDeadline, queue.ListTasks())
+	}
+
+	space.Vault.SetFile(lecture, changedSound)
+	space.Feed.SetPage(getCursor(9), host.FileChangePage{
 		Changes: []host.FileChange{{SourceID: 1, Path: lecture, Event: host.EventFileChanged, Seq: 10}}, Next: getCursor(10),
 	})
-
-	if err := w.auto.HandleEvent(t.Context(), "onFilesChanged:Lectures"); err != nil {
+	if err := auto.HandleEvent(t.Context(), "onFilesChanged:Lectures"); err != nil {
 		t.Fatal(err)
 	}
-	close(w.recognizer.release)
+	release()
 
-	want := []string{domain.HashContent([]byte(lectureSound)), domain.HashContent([]byte(changedSound))}
 	deadline := time.After(workDeadline)
-	for !slices.Equal(w.listWholeKeys(), want) {
+	for !slices.Equal(listWholeKeys(space), want) {
 		select {
 		case <-deadline:
-			t.Fatalf("the transcripts put are %v, want one for each edition: %v", w.listWholeKeys(), want)
+			t.Fatalf("the transcripts put are %v, want one for each edition: %v", listWholeKeys(space), want)
 		case <-time.After(time.Millisecond):
 		}
 	}
-	for _, task := range w.queue.ListReports() {
+	for _, task := range queue.ListReports() {
 		if task.IsUserStarted {
 			t.Errorf("the task %+v is shown as started by a person", task)
 		}
 	}
+}
+
+func listWholeKeys(space *testsupport.Space) []string {
+	var keys []string
+	for _, put := range space.Texts.ListPuts() {
+		if put.Path == lecture && put.File == put.Key+".jsonl" && !slices.Contains(keys, put.Key) {
+			keys = append(keys, put.Key)
+		}
+	}
+	return keys
 }
 
 func TestTheRunsOfTheFeedReportTheStateOfTheRequest(t *testing.T) {
@@ -89,7 +137,7 @@ func TestTheMountedPluginStartsTheRecordingsOfTheFeed(t *testing.T) {
 	space, queue := testsupport.NewSpace("Lectures"), testsupport.NewQueue()
 	space.Vault.SetFile(lecture, lectureSound)
 	setFeed(space, lecture)
-	auto := mountOver(t, space, queue)
+	auto := mountOver(t, newStubHost(space, queue))
 	errStore := errors.New("the store cannot be read")
 
 	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})

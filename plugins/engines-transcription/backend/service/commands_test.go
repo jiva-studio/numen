@@ -21,7 +21,7 @@ func TestTheHandlerOfCreateTextAnswersWhileTheTaskTranscribes(t *testing.T) {
 	w.waitUntilStarted(t)
 	close(w.recognizer.release)
 	w.waitUntilNoTask(t)
-	if keys, want := w.listWholeKeys(), []string{domain.HashContent([]byte(lectureSound))}; !slices.Equal(keys, want) {
+	if keys, want := listWholeKeys(w.space), []string{domain.HashContent([]byte(lectureSound))}; !slices.Equal(keys, want) {
 		t.Errorf("the transcripts put are %v once the task ended, want %v", keys, want)
 	}
 }

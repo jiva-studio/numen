@@ -198,6 +198,21 @@ func TestCreateDuringARunReportsItRunningOverAWholeTranscript(t *testing.T) {
 	s.wait()
 }
 
+func TestCreateLooksForTheVersionInTheVaultOfTheRequest(t *testing.T) {
+	s := newScene(t)
+	s.chemistry.Vault.SetFile(lecture, lectureSound)
+	key := getLectureKey()
+	whole := domain.TextVersion{Path: lecture, PluginID: PluginID, Key: key, File: key + ".jsonl"}
+	s.chemistry.Texts.SetVersions(lecture, whole.GetID(), whole)
+
+	inChemistry, inLectures := s.create(t, "Chemistry", lecture), s.create(t, "Lectures", lecture)
+	s.wait()
+
+	if inChemistry.State != "done" || inChemistry.Version != string(whole.GetID()) || inLectures.State != "started" {
+		t.Errorf("Create = %+v in Chemistry and %+v in Lectures, want done and started", inChemistry, inLectures)
+	}
+}
+
 func TestCreateTranscribesOnePathInTwoVaultsAtOnce(t *testing.T) {
 	s := newScene(t)
 	s.chemistry.Vault.SetFile(lecture, lectureSound)

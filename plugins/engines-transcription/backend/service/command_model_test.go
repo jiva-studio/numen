@@ -61,7 +61,7 @@ func TestCacheTranscriptsBySelectedModel(t *testing.T) {
 	}
 
 	fileHash := domain.HashContent([]byte(lectureSound))
-	if keys, want := w.listWholeKeys(), []string{fileHash, fileHash + "-" + selected.ID}; !slices.Equal(keys, want) {
+	if keys, want := listWholeKeys(w.space), []string{fileHash, fileHash + "-" + selected.ID}; !slices.Equal(keys, want) {
 		t.Errorf("the transcripts put have the keys %v, want one default and one for the model: %v", keys, want)
 	}
 }
