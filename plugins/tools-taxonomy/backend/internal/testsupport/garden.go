@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -145,11 +146,11 @@ func formatTags(value any) string {
 	case string:
 		return fmt.Sprintf("%s: %q\n", tagsKey, value)
 	case []any:
-		lines := tagsKey + ":\n"
-		for _, tag := range value {
-			lines += fmt.Sprintf("  - %q\n", tag)
+		lines := make([]string, len(value))
+		for i, tag := range value {
+			lines[i] = fmt.Sprintf("  - %q\n", tag)
 		}
-		return lines
+		return tagsKey + ":\n" + strings.Join(lines, "")
 	}
 	return ""
 }
