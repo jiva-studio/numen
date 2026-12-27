@@ -15,7 +15,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 )
 
-// selectVault returns a host that lists only the vault of the host.
 func selectVault(from *storetest.Host, id domain.VaultID) *storetest.Host {
 	one := storetest.NewHost(id)
 	one.Stores[id] = from.Stores[id]
