@@ -4,15 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest/searchtest"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibrate"
 )
 
@@ -29,8 +29,7 @@ func TestCalibrateMeasuresTheNoise(t *testing.T) {
 	if calibration.Calibrated != 1 || calibration.TooFew != 2 {
 		t.Fatalf("outcomes %d and %d, want 1 and 2", calibration.Calibrated, calibration.TooFew)
 	}
-	search, vault := newHost(0)
-	fill(search, vault, 25, sampledChunksOf(60, 3))
+	search, vault := testsupport.NewSearch(0), testsupport.NewNotes(25)
 
 	outcome, got, err := runCalibration(t, search, vault)
 	if err != nil || outcome != calibration.Calibrated {
@@ -49,22 +48,45 @@ func TestCalibrateMeasuresTheNoise(t *testing.T) {
 	if !got.CalibratedTime.Equal(getMeasuredAt()) {
 		t.Errorf("calibrated at %v, want the injected clock's %v", got.CalibratedTime, getMeasuredAt())
 	}
-	if batches := search.EmbeddedBatches(); len(batches) != 1 || len(batches[0]) != 25 {
+	if batches := search.EmbeddedBatches; len(batches) != 1 || len(batches[0]) != 25 {
 		t.Errorf("titles were embedded in %d calls, want one call of 25", len(batches))
 	}
 }
 
-func TestCalibrateComparesATitleOnlyWithChunksOfOtherSources(t *testing.T) {
-	search, vault := newHost(0)
-	// This passage is the first note's: identical in direction to every title.
-	chunks := append(sampledChunksOf(60, 2), searchtest.SampledChunk{Path: notePath(1), Vector: []float32{127, 0, 0, 0}})
-	fill(search, vault, 20, chunks)
+func TestCalibrateSendsThePathAndTheVectorOfEachTitle(t *testing.T) {
+	search, vault := testsupport.NewSearch(0), testsupport.NewNotes(20)
+	search.GetVector = func(text string) []float32 {
+		return []float32{float32(slices.IndexFunc(vault.Refs, func(ref domain.NoteRef) bool { return ref.Title == text }))}
+	}
+
+	if _, _, err := runCalibration(t, search, vault); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(search.Queries) != 20 {
+		t.Fatalf("%d queries, want one for each title", len(search.Queries))
+	}
+	for i, query := range search.Queries {
+		if query.Path != notePath(i+1) || !slices.Equal(query.Vector, []float32{float32(i)}) {
+			t.Errorf("query %d = %+v, want the path and the vector of title %d", i, query, i)
+		}
+	}
+}
+
+func TestCalibrateCountsRowsOfDifferentLengths(t *testing.T) {
+	search, vault := testsupport.NewSearch(0), testsupport.NewNotes(20)
+	getCommonRow := search.GetRow
+	search.GetRow = func(query host.SimilarityQuery) []float64 {
+		if query.Path == notePath(1) {
+			return getCommonRow(query)
+		}
+		return append(getCommonRow(query), 1)
+	}
 
 	_, got, err := runCalibration(t, search, vault)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Titles 2 to 20 meet the passage at similarity 1, and title 1 belongs to its source.
 	if got.Histogram[19] != 19 {
 		t.Errorf("the last bin holds %d pairs, want 19", got.Histogram[19])
 	}
@@ -75,23 +97,24 @@ func TestCalibrateComparesATitleOnlyWithChunksOfOtherSources(t *testing.T) {
 
 func TestCalibrateHasTooFewToMeasure(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		titles int
-		chunks []searchtest.SampledChunk
+		name    string
+		titles  int
+		chunks  int
+		sources int
 	}{
-		{"19 titles", 19, sampledChunksOf(60, 3)},
-		{"49 passages", 25, sampledChunksOf(49, 3)},
-		{"one source", 25, sampledChunksOf(60, 1)},
-		{"nothing", 0, nil},
+		{"19 titles", 19, 60, 3},
+		{"49 passages", 25, 49, 3},
+		{"one source", 25, 60, 1},
+		{"nothing", 0, 0, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			search, vault := newHost(0)
-			fill(search, vault, tc.titles, tc.chunks)
+			search, vault := testsupport.NewSearch(0), testsupport.NewNotes(tc.titles)
+			search.ChunkCount, search.SourceCount = tc.chunks, tc.sources
 			outcome, _, err := runCalibration(t, search, vault)
 			if err != nil || outcome != calibration.TooFew {
 				t.Fatalf("got %v, %v, want TooFew", outcome, err)
 			}
-			if batches := search.EmbeddedBatches(); len(batches) != 0 {
+			if batches := search.EmbeddedBatches; len(batches) != 0 {
 				t.Errorf("the model was called for a vault too small to measure")
 			}
 		})
@@ -99,8 +122,8 @@ func TestCalibrateHasTooFewToMeasure(t *testing.T) {
 }
 
 func TestCalibrateThresholdsAreInclusive(t *testing.T) {
-	search, vault := newHost(0)
-	fill(search, vault, 20, sampledChunksOf(50, 2))
+	search, vault := testsupport.NewSearch(0), testsupport.NewNotes(20)
+	search.ChunkCount, search.SourceCount = 50, 2
 	outcome, _, err := runCalibration(t, search, vault)
 	if err != nil || outcome != calibration.Calibrated {
 		t.Errorf("20 titles and 50 passages over 2 sources gave %v, %v, want Calibrated", outcome, err)
@@ -108,20 +131,19 @@ func TestCalibrateThresholdsAreInclusive(t *testing.T) {
 }
 
 func TestCalibrateCountsOnlyTitlesThatGotAVector(t *testing.T) {
-	search, vault := newHost(0)
-	search.SetEmbedder(func(text string) []float32 {
+	search, vault := testsupport.NewSearch(0), testsupport.NewNotes(20)
+	search.GetVector = func(text string) []float32 {
 		if text == "title 0" {
 			return nil
 		}
 		return []float32{1, 0, 0, 0}
-	})
-	fill(search, vault, 20, sampledChunksOf(60, 3))
+	}
 	outcome, _, err := runCalibration(t, search, vault)
 	if err != nil || outcome != calibration.TooFew {
 		t.Errorf("got %v, %v, want TooFew", outcome, err)
 	}
 
-	fill(search, vault, 21, sampledChunksOf(60, 3))
+	vault.SetCount(21)
 	outcome, got, err := runCalibration(t, search, vault)
 	if err != nil || outcome != calibration.Calibrated || got.QueryCount != 20 {
 		t.Errorf("21 titles with one empty vector gave %v, %+v, %v, want Calibrated with 20 queries", outcome, got, err)
@@ -153,8 +175,7 @@ func (n noteLookup) GetNotes(ctx context.Context, paths []string) (map[string]do
 }
 
 func TestCalibrateSamplesAtMostTwoHundredNonBlankTitles(t *testing.T) {
-	search, vault := newHost(0)
-	fill(search, vault, 25, sampledChunksOf(60, 3))
+	search, vault := testsupport.NewSearch(0), testsupport.NewNotes(25)
 
 	paths := make([]string, 420)
 	for i := range paths {
@@ -187,7 +208,7 @@ func TestCalibrateSamplesAtMostTwoHundredNonBlankTitles(t *testing.T) {
 	if err != nil || outcome != calibration.Calibrated || got.QueryCount != 200 {
 		t.Fatalf("got %v, %+v, %v, want 200 queries", outcome, got, err)
 	}
-	batch := search.EmbeddedBatches()[0]
+	batch := search.EmbeddedBatches[0]
 	if batch[0] != "title 206" || batch[199] != "title 405" {
 		t.Errorf("embedded %q..%q, want title 206..title 405", batch[0], batch[199])
 	}
@@ -234,11 +255,10 @@ func TestCalibrateSamplesAtMostTwoHundredNonBlankTitles(t *testing.T) {
 }
 
 func TestCalibrateClipsALongTitleAtTheEmbeddingLimit(t *testing.T) {
-	search, vault := newHost(0)
+	search, vault := testsupport.NewSearch(0), testsupport.NewNotes(25)
 	exact := strings.Repeat("a", host.MaxEmbeddedBytes)
 	multiByte := strings.Repeat("€", host.MaxEmbeddedBytes)
 	continuation := strings.Repeat("\x80", host.MaxEmbeddedBytes+5)
-	fill(search, vault, 25, sampledChunksOf(60, 3))
 	lookup := noteLookup{
 		NoteLookup: vault,
 		getNotes: func(ctx context.Context, batch []string) (map[string]domain.NoteRef, error) {
@@ -257,7 +277,7 @@ func TestCalibrateClipsALongTitleAtTheEmbeddingLimit(t *testing.T) {
 	if err != nil || outcome != calibration.Calibrated {
 		t.Fatalf("got %v, %v", outcome, err)
 	}
-	embedded := search.EmbeddedBatches()[0]
+	embedded := search.EmbeddedBatches[0]
 	if embedded[0] != exact {
 		t.Errorf("exact limit title was embedded as %d bytes, want %d", len(embedded[0]), len(exact))
 	}
@@ -325,8 +345,7 @@ func TestCalibrateKeepsNothingWhenTheModelChangesDuringTheRun(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			search, vault := newHost(0)
-			fill(search, vault, 25, sampledChunksOf(60, 3))
+			search, vault := testsupport.NewSearch(0), testsupport.NewNotes(25)
 			state, err := search.GetEmbeddingState(t.Context())
 			if err != nil {
 				t.Fatal(err)
@@ -346,8 +365,7 @@ func TestCalibrateKeepsNothingWhenTheModelChangesDuringTheRun(t *testing.T) {
 		})
 	}
 
-	search, vault := newHost(0)
-	fill(search, vault, 25, sampledChunksOf(60, 3))
+	search, vault := testsupport.NewSearch(0), testsupport.NewNotes(25)
 	state, err := search.GetEmbeddingState(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -366,35 +384,44 @@ func TestCalibrateKeepsNothingWhenTheModelChangesDuringTheRun(t *testing.T) {
 func TestCalibrateReportsTheFailuresOfTheHost(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		set  func(search *searchtest.Search, vault *hosttest.Vault) (host.SearchIndex, host.NoteLookup)
+		set  func(search *testsupport.Search, vault *testsupport.Notes) (host.SearchIndex, host.NoteLookup)
 		want error
 	}{
 		{
 			name: "a model that fails",
-			set: func(search *searchtest.Search, vault *hosttest.Vault) (host.SearchIndex, host.NoteLookup) {
-				search.FailEmbedding(errors.New("the plugin is not running"))
+			set: func(search *testsupport.Search, vault *testsupport.Notes) (host.SearchIndex, host.NoteLookup) {
+				search.EmbedErr = host.ErrEmbeddingFailed
 				return search, vault
 			},
 			want: host.ErrEmbeddingFailed,
 		},
 		{
 			name: "a permission that is denied",
-			set: func(search *searchtest.Search, vault *hosttest.Vault) (host.SearchIndex, host.NoteLookup) {
-				search.Deny(host.PermissionIndexRead)
+			set: func(search *testsupport.Search, vault *testsupport.Notes) (host.SearchIndex, host.NoteLookup) {
+				search.SampleErr = host.ErrPermissionDenied
 				return search, vault
 			},
 			want: host.ErrPermissionDenied,
 		},
 		{
+			name: "comparing the titles fails",
+			set: func(search *testsupport.Search, vault *testsupport.Notes) (host.SearchIndex, host.NoteLookup) {
+				return changingSearch{SearchIndex: search, sample: func(context.Context, string, []host.SimilarityQuery) (host.SimilaritySample, error) {
+					return host.SimilaritySample{}, host.ErrInvalidQuery
+				}}, vault
+			},
+			want: host.ErrInvalidQuery,
+		},
+		{
 			name: "listing notes fails",
-			set: func(search *searchtest.Search, vault *hosttest.Vault) (host.SearchIndex, host.NoteLookup) {
+			set: func(search *testsupport.Search, vault *testsupport.Notes) (host.SearchIndex, host.NoteLookup) {
 				return search, noteLookup{NoteLookup: vault, pathsErr: host.ErrUnknownVault}
 			},
 			want: host.ErrUnknownVault,
 		},
 		{
 			name: "reading note titles fails",
-			set: func(search *searchtest.Search, vault *hosttest.Vault) (host.SearchIndex, host.NoteLookup) {
+			set: func(search *testsupport.Search, vault *testsupport.Notes) (host.SearchIndex, host.NoteLookup) {
 				return search, noteLookup{
 					NoteLookup: vault,
 					getNotes: func(context.Context, []string) (map[string]domain.NoteRef, error) {
@@ -406,8 +433,7 @@ func TestCalibrateReportsTheFailuresOfTheHost(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			search, vault := newHost(0)
-			fill(search, vault, 25, sampledChunksOf(60, 3))
+			search, vault := testsupport.NewSearch(0), testsupport.NewNotes(25)
 			state, err := search.GetEmbeddingState(t.Context())
 			if err != nil {
 				t.Fatal(err)
@@ -421,17 +447,8 @@ func TestCalibrateReportsTheFailuresOfTheHost(t *testing.T) {
 	}
 }
 
-func TestCalibrateRefusesAChunkOfAnotherWidth(t *testing.T) {
-	search, vault := newHost(0)
-	fill(search, vault, 25, append(sampledChunksOf(60, 3), searchtest.SampledChunk{Path: "narrow.md", Vector: []float32{1, 2}}))
-	if outcome, _, err := runCalibration(t, search, vault); outcome != 0 || !errors.Is(err, host.ErrInvalidQuery) {
-		t.Errorf("got outcome %v, err %v, want 0 and ErrInvalidQuery", outcome, err)
-	}
-}
-
 func TestCalibrateStopsWhenTheContextEnds(t *testing.T) {
-	search, vault := newHost(0)
-	fill(search, vault, 25, sampledChunksOf(60, 3))
+	search, vault := testsupport.NewSearch(0), testsupport.NewNotes(25)
 	state, err := search.GetEmbeddingState(t.Context())
 	if err != nil {
 		t.Fatal(err)
