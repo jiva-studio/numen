@@ -339,6 +339,24 @@ func createIdentity(t *testing.T, p *phone) {
 	}
 }
 
+// With nothing set, the agent of a phone that holds an identity is offered transcript_create of Numen Compute once a
+// chat of the agent through Compute signed in: Compute tells the core its tools changed.
+func TestThePhoneAgentIsOfferedTheTranscriptionOfComputeOnceSignedIn(t *testing.T) {
+	stand := startComputeStandIn(t)
+	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
+	p, client := startPhoneOnCompute(t, stand)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: acp.OperationTask}))
+	if err != nil || len(rows.Msg.GetRows()) != 1 {
+		t.Fatalf("the rows of acp.task are %v, %v, want the one of the agent", rows, err)
+	}
+	row := rows.Msg.GetRows()[0]
+	model := listAgentModels(ctx, t, client, row)[0]
+
+	runTasksUntilToolIsOffered(ctx, t, stand, client, row, model.GetValue(), getOpenVaultID(t, p), "transcript_create")
+}
+
 func runTasksUntilToolIsOffered(
 	ctx context.Context, t *testing.T, stand computeStandIn, client numenv1connect.ConnectionCallServiceClient, row *v1.CallRow, model, vaultID, tool string,
 ) {
