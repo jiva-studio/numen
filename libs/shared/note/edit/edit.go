@@ -154,7 +154,7 @@ func (e Edit) findNote(ctx context.Context, files Reader, path string, rule chan
 	note := foundNote{path: path}
 	// The file stat is read before the file bytes, matching the order in which a read
 	// returns them.
-	if rule.needsStat() {
+	if rule.isStatCompared() {
 		note.stat, note.statErr = files.StatFile(ctx, path)
 	}
 	content, err := files.Read(ctx, path)

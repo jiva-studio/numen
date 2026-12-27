@@ -20,8 +20,8 @@ type foundNote struct {
 
 // changeRule says what an edit does with a note that another writer changed, created or removed.
 type changeRule interface {
-	// needsStat reports whether the edit compares the note with its file stat.
-	needsStat() bool
+	// isStatCompared reports whether the edit compares the note with its file stat.
+	isStatCompared() bool
 	// isReadStale reports whether the note was created or removed between its stat and its read.
 	isReadStale(statErr, readErr error) bool
 	// getExpectedStat returns the file stat the note must still have when it is written.
@@ -46,14 +46,14 @@ type refusingRule struct {
 	shouldOverwrite bool
 }
 
-func (r refusingRule) needsStat() bool {
+func (r refusingRule) isStatCompared() bool {
 	return r.baseline != nil || (r.fileStat.IsZero() && !r.shouldOverwrite)
 }
 
 func (refusingRule) isReadStale(_, _ error) bool { return false }
 
 func (r refusingRule) getExpectedStat(note foundNote) (domain.FileStat, error) {
-	if !r.needsStat() {
+	if !r.isStatCompared() {
 		return r.fileStat, nil
 	}
 	if r.baseline != nil && errors.Is(note.statErr, fs.ErrNotExist) {
@@ -77,7 +77,7 @@ type keepingRule struct {
 	keep     func(ctx context.Context, content []byte) error
 }
 
-func (keepingRule) needsStat() bool { return true }
+func (keepingRule) isStatCompared() bool { return true }
 
 func (keepingRule) isReadStale(statErr, readErr error) bool {
 	if statErr == nil {
