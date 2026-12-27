@@ -24,7 +24,6 @@ const (
 	guideContent = "the guide, page one"
 )
 
-// openCloudVault opens a vault that lists absent files, with an indexed note and the plugin that provides the files.
 func openCloudVault(t *testing.T, files map[string]string) (domain.Vault, *container.Index, *vaultapi.Access) {
 	t.Helper()
 	plugins := t.TempDir()
