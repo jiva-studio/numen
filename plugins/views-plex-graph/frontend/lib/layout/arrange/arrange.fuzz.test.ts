@@ -30,6 +30,7 @@ const createCase = (): Case => {
   const edges: PlexEdge[] = []
   const widths = new Map<string, number>()
   const rooms = new Map<string, NodeRoom>()
+  const maxTopRows = Math.floor(randomTop() * 2) * 2
   for (const relation of RELATIONS_ALL) {
     for (let index = whole(0, 22); index > 0; index--) {
       const id = `${relation}-${index}`
@@ -37,7 +38,7 @@ const createCase = (): Case => {
       edges.push(relation === 'parent' ? { from: id, to: 'focus' } : { from: 'focus', to: id })
       widths.set(id, whole(60, 190))
       const bottom = whole(0, 3) * 14
-      const top = Math.floor(randomTop() * 3) * 14
+      const top = Math.floor(randomTop() * (maxTopRows + 1)) * 14
       rooms.set(id, { top, bottom, width: bottom === 0 ? 0 : whole(80, 170) })
     }
   }
