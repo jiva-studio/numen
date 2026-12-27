@@ -1,6 +1,8 @@
 package deadexports
 
 import (
+	"go/ast"
+	"go/token"
 	"go/types"
 	"os"
 	"path/filepath"
@@ -434,5 +436,15 @@ func TestGetOwnInterfaceMethodKey_NamesOnlyAnInterfaceMethodOfTheConsumers(t *te
 		if got := l.getOwnInterfaceMethodKey(one.fn); got != one.want {
 			t.Errorf("getOwnInterfaceMethodKey of %s = %q, want %q", one.name, got, one.want)
 		}
+	}
+}
+
+func TestGetGoDeclKey_ReturnsNoKeyForAMethodOfAnUnnamedType(t *testing.T) {
+	receiver := types.NewVar(token.NoPos, nil, "", types.NewStruct(nil, nil))
+	name := ast.NewIdent("Run")
+	method := types.NewFunc(token.NoPos, nil, name.Name, types.NewSignatureType(receiver, nil, nil, nil, nil, false))
+	pkg := &packages.Package{PkgPath: "fixture/sdk", TypesInfo: &types.Info{Defs: map[*ast.Ident]types.Object{name: method}}}
+	if got := getGoDeclKey(pkg, name); got != "" {
+		t.Errorf("getGoDeclKey = %q, want no key", got)
 	}
 }

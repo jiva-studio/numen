@@ -61,6 +61,7 @@ type Payload struct {
 	Skipped    string          'json:"-"'
 	unexported string
 	Untagged   string          'yaml:"other"'
+	Nested     Book
 	Bytes      []byte          'json:"bytes"'
 	Numbers    [2]int          'json:"numbers"'
 	Books      []Book          'json:"books"'
@@ -92,6 +93,7 @@ type Payload struct {
 		"embeddedWithName": {Shape: book},
 		"shadowed":         {Shape: number},
 		"Untagged":         {Shape: text},
+		"Nested":           {Shape: book},
 		"bytes":            {Shape: text},
 		"numbers":          {Shape: newList(kindArray, number)},
 		"books":            {Shape: newList(kindArray, book)},

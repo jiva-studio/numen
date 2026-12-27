@@ -36,6 +36,7 @@ func TestCompareShapes_ReportsEachDifference(t *testing.T) {
 		},
 		{name: "the same values in another order", goShape: newEnum("a", "b"), tsShape: newEnum("b", "a", "")},
 		{name: "other values", goShape: newEnum("a", "b"), tsShape: newEnum("b", "c"), want: []string{"x: value a is missing in TypeScript", "x: value c is not in Go"}},
+		{name: "two single values", goShape: newEnum("a"), tsShape: newEnum("b"), want: []string{"x: value a is missing in TypeScript", "x: value b is not in Go"}},
 		{name: "one value and a plain string", goShape: newEnum("a"), tsShape: text, want: []string{"x: Go has an enumeration (a), TypeScript has a plain string"}},
 		{name: "a plain string and one value", goShape: text, tsShape: newEnum("a"), want: []string{"x: TypeScript has an enumeration (a), Go has a plain string"}},
 		{name: "a plain string and values", goShape: text, tsShape: newEnum("z", "a"), want: []string{"x: TypeScript has an enumeration (a, z), Go has a plain string"}},

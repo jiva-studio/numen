@@ -64,13 +64,14 @@ func TestIsSupportKey_AcceptsOnlyAGoKeyOfATestPackageOfTheSDK(t *testing.T) {
 
 func TestClassify_NamesTheConsumerOfAFile(t *testing.T) {
 	l := newFixtureLayout("/repo")
+	l.protocolDir = "libs/protocol"
 	for _, one := range []struct {
 		rel      string
 		kind     place
 		consumer string
 	}{
 		{"", placeNone, ""},
-		{"protocol/connect/client.go", placeNone, ""},
+		{"libs/protocol/connect/client.go", placeNone, ""},
 		{"sdk", placeLibrary, ""},
 		{"sdk/server/a.go", placeLibrary, ""},
 		{"sdk-ts/src/index.ts", placeLibrary, ""},
@@ -89,6 +90,16 @@ func TestClassify_NamesTheConsumerOfAFile(t *testing.T) {
 		if kind != one.kind || consumer != one.consumer {
 			t.Errorf("classify(%q) = (%v, %q), want (%v, %q)", one.rel, kind, consumer, one.kind, one.consumer)
 		}
+	}
+}
+
+func TestConsumerGraph_IgnoresAnEdgeWithoutTwoKeys(t *testing.T) {
+	g := consumerGraph{consumers: map[string]map[string]bool{}, users: map[string]map[string]bool{}}
+	for _, edge := range [][2]string{{"", "user"}, {"target", ""}, {"same", "same"}} {
+		g.addEdge(edge[0], edge[1])
+	}
+	if len(g.users) != 0 {
+		t.Errorf("users = %v, want none", g.users)
 	}
 }
 

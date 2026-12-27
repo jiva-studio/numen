@@ -100,7 +100,7 @@ func TestIsCamelCaseKey_AcceptsLettersAndDigitsAfterALowerCaseLetter(t *testing.
 	}
 }
 
-func TestIsCheckedNamedType_LeavesOutTheProtocol(t *testing.T) {
+func TestIsCheckedNamedType_SkipsProtocolTypes(t *testing.T) {
 	for path, want := range map[string]bool{
 		load.Wire + "/gen": false,
 		"github.com/jiva-studio/numen/libs/core/kernel": true,
@@ -109,6 +109,9 @@ func TestIsCheckedNamedType_LeavesOutTheProtocol(t *testing.T) {
 		if got := isCheckedNamedType(types.NewNamed(name, types.NewStruct(nil, nil), nil)); got != want {
 			t.Errorf("isCheckedNamedType(%s.Note) = %v, want %v", path, got, want)
 		}
+	}
+	if failure := types.Universe.Lookup("error").Type().(*types.Named); isCheckedNamedType(failure) {
+		t.Error("isCheckedNamedType(error) = true, want false")
 	}
 }
 
