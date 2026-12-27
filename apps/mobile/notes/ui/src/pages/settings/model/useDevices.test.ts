@@ -56,17 +56,25 @@ describe('the note of a device that joined the identity', () => {
     ])
   })
 
-  it('is not there for a device linked before the phone or more than 30 days ago', async () => {
-    setNow('2027-01-21T12:00:00Z')
-    const api = createApi(IMAC, {
-      name: 'Old tablet',
-      fingerprint: '11AA 22BB 33CC 44DD 55EE 66FF 7700 8811',
-      addedAt: '2026-12-01T09:00:00Z',
-    })
+  it.each([
+    {
+      rule: 'linked before the phone',
+      now: '2026-12-21T12:00:00Z',
+      device: {
+        name: 'Old tablet',
+        fingerprint: '11AA 22BB 33CC 44DD 55EE 66FF 7700 8811',
+        addedAt: '2026-12-01T09:00:00Z',
+      },
+    },
+    { rule: 'linked more than 30 days ago', now: '2027-01-21T12:00:00Z', device: IMAC },
+  ])('is not there for a device $rule', async ({ now, device }) => {
+    setNow(now)
+    const api = createApi(device)
     const devices = useDevices(api, { reloadIdentity: () => Promise.resolve() }, createMemoryStorage())
 
     await devices.load()
 
+    expect(devices.rows.value).toHaveLength(2)
     expect(devices.joined.value).toStrictEqual([])
   })
 })
