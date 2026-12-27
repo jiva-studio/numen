@@ -69,7 +69,7 @@ func (v *Vault) RenameVault(ctx context.Context, id domain.VaultID, name string)
 }
 
 // RemoveVault removes a vault from the list. A call on it afterwards returns host.ErrUnknownVault. The last
-// vault and the vault last opened are rejected.
+// vault is rejected.
 func (v *Vault) RemoveVault(ctx context.Context, id domain.VaultID) (string, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
@@ -84,9 +84,6 @@ func (v *Vault) RemoveVault(ctx context.Context, id domain.VaultID) (string, err
 		return "", notesdomain.NewDetailError(
 			fmt.Sprintf("%s is the only vault; the last vault cannot be removed", target.vault.Name), host.ErrLastVault)
 	}
-	if v.world.openedVault == target {
-		return "", notesdomain.NewDetailError(fmt.Sprintf("%s is the vault the window shows", target.vault.Name), host.ErrVaultActive)
-	}
 	remaining := make([]*Vault, 0, len(v.world.members)-1)
 	for _, member := range v.world.members {
 		if member != target {
@@ -96,21 +93,6 @@ func (v *Vault) RemoveVault(ctx context.Context, id domain.VaultID) (string, err
 	v.world.members = remaining
 	target.unknown = true
 	return target.vault.Path, nil
-}
-
-// OpenVault records the vault as the one the window shows, which RemoveVault refuses to remove.
-func (v *Vault) OpenVault(ctx context.Context, id domain.VaultID) error {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	if err := v.checkListMember(ctx); err != nil {
-		return err
-	}
-	target, isKnown := v.findByID(id)
-	if !isKnown {
-		return notesdomain.NewDetailError(fmt.Sprintf("the vault %s is not on the list", id), host.ErrUnknownVault)
-	}
-	v.world.openedVault = target
-	return nil
 }
 
 func (v *Vault) checkListMember(ctx context.Context) error {

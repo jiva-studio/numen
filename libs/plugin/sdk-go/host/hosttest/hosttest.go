@@ -85,9 +85,8 @@ func newVault(v domain.Vault, files vaultFiles) *Vault {
 
 // world is the set of vaults of a host. One lock guards them.
 type world struct {
-	mu          sync.Mutex
-	members     []*Vault
-	openedVault *Vault
+	mu      sync.Mutex
+	members []*Vault
 }
 
 // Vault is the vault as the host names it: its identity, its name and where it is.

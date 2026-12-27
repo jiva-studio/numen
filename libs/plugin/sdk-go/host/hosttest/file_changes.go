@@ -33,7 +33,6 @@ type changeKey struct {
 // each file, numbered in the order the files changed.
 type feed struct {
 	id      string
-	resets  int
 	lastSeq int64
 	lastID  int64
 	files   map[string]heldFile
@@ -120,14 +119,6 @@ func encodeFrontmatter(frontmatter map[string]any) string {
 		return fmt.Sprint(frontmatter)
 	}
 	return string(raw)
-}
-
-// ResetFeed starts the feed anew, as a rebuilt index does: every cursor read before resets.
-func (v *Vault) ResetFeed() {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	v.feed.resets++
-	v.feed.id = fmt.Sprintf("feed-%d", v.feed.resets)
 }
 
 // ListFileChanges returns a page of the feed after the cursor, as the host does.

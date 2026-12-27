@@ -6,8 +6,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { asFailure, asValue } from '@numen/plugin-sdk'
 import { ErrorCode } from '../lib/wire/notes'
 
-vi.stubGlobal('window', { location: { origin: 'http://numen.invalid' } })
-
 /** The requests as the transport serialized them. */
 let requests: Record<string, unknown>[] = []
 

@@ -1,8 +1,15 @@
+import { hasWindow } from '@numen/ui'
+import type * as Ui from '@numen/ui'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref, nextTick, type Ref } from 'vue'
 import { usePageWidth, type PageWidthState } from './width'
 import { WIDTH_DEBOUNCE, WIDTH_STEP, type Row } from '../lib/strip'
+
+vi.mock('@numen/ui', async (importOriginal) => {
+  const ui = await importOriginal<typeof Ui>()
+  return { ...ui, hasWindow: vi.fn(ui.hasWindow) }
+})
 
 const createRow = (...widths: number[]): Row => ({
   height: 100,
@@ -58,11 +65,9 @@ describe('the width pages are requested for at', () => {
 
   it('takes one where there is no window', () => {
     const { row, state } = setup(200)
-    vi.stubGlobal('window', undefined)
+    vi.mocked(hasWindow).mockReturnValueOnce(false)
     row.value = createRow(300)
-    const needed = state.needed.value
-    vi.unstubAllGlobals()
-    expect(needed).toBe(3 * WIDTH_STEP)
+    expect(state.needed.value).toBe(3 * WIDTH_STEP)
   })
 
   it('asks at once for the first width', async () => {
