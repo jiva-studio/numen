@@ -4,7 +4,7 @@ import { expect, within } from 'storybook/test'
 import type { RemoteVault, Vault, VaultsClient } from '../api/vaults'
 import { decorateWithFrame } from '../../testing/storyFrame'
 import VaultsView from './VaultsView.vue'
-import { NO_TRANSFER } from '../../testing/vaultFixture'
+import { CLOUD_VAULTS, NO_TRANSFER } from '../../testing/vaultFixture'
 import '../../styles.css'
 import '../../ui/settings.css'
 
@@ -41,11 +41,6 @@ const plain: Vault = {
   ...NO_TRANSFER,
   problem: '',
 }
-
-const cloud: RemoteVault[] = [
-  { remoteId: 'aa11', name: 'Work', isConnected: true, sizeBytes: 1_048_576 },
-  { remoteId: 'bb22', name: 'Recipes', isConnected: false, sizeBytes: 3_670_016 },
-]
 
 interface Setup {
   readonly vaults?: Vault[]
@@ -177,7 +172,7 @@ export const ServerAway: Story = {
 }
 
 export const NotSyncingHere: Story = {
-  args: { client: createClient({ vaults: [work], remote: cloud }), now: () => NOW },
+  args: { client: createClient({ vaults: [work], remote: CLOUD_VAULTS }), now: () => NOW },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('Recipes')).toBeVisible()

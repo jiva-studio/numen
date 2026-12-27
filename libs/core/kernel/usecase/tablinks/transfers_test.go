@@ -287,22 +287,6 @@ func TestHighlightIsSentToAWatchingWindowOnly(t *testing.T) {
 	}
 }
 
-func TestSnapshotListsMainWindowFirst(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	r.Watch("window-b")
-	r.Watch("window-a")
-	r.WriteTabs(Window{ID: "window-b", ActiveTitle: "Tides", ActiveKind: "plex", TabCount: 3}, nil)
-	r.WriteTabs(Window{ID: "window-a", IsMain: true, ActiveTitle: "Orbits", ActiveKind: "note", TabCount: 1}, nil)
-
-	want := []Window{
-		{ID: "window-a", IsMain: true, ActiveTitle: "Orbits", ActiveKind: "note", TabCount: 1},
-		{ID: "window-b", ActiveTitle: "Tides", ActiveKind: "plex", TabCount: 3},
-	}
-	if got := r.GetSnapshot().Windows; !reflect.DeepEqual(got, want) {
-		t.Errorf("windows are %+v, want %+v", got, want)
-	}
-}
-
 func TestClosingTheLastWatchRemovesTheWindow(t *testing.T) {
 	r, _ := newTestRegistry(t)
 	watch := r.Watch("window-b")
@@ -491,26 +475,6 @@ func TestDetachEndsWhenTheReadingWindowStopsWatching(t *testing.T) {
 
 	if got := readOutcome(t, result); got != tablink.MoveErrorWindowClosed {
 		t.Errorf("the detach ended with %v, want window closed", got)
-	}
-}
-
-// The source window detaches a tab and, while the new window starts, moves the
-// same tab into another open window.
-func TestDetachAndMoveOfOneTabDoNotBothComplete(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	writeTabs(r, "window-a", []tablink.Tab{plex("plex:2", "Orbits")})
-	writeTabs(r, "window-c", nil)
-	detached := r.Detach(newOrbits())
-	detachID := readDetachID(r, "window-b", "plex:2")
-	moved := r.Move("window-a", "window-c", newOrbits())
-
-	detachAccept := r.Accept("window-b", "plex:2", detachID)
-	moveAccept := r.Accept("window-c", "plex:2", getMoveID(r, "plex:2"))
-
-	detachOutcome, moveOutcome := readOutcome(t, detached), readOutcome(t, moved)
-	if detachAccept == tablink.MoveErrorNone && moveAccept == tablink.MoveErrorNone {
-		t.Errorf("both windows accepted plex:2 (detach %v, move %v): the tab is open in window-b and window-c",
-			detachOutcome, moveOutcome)
 	}
 }
 

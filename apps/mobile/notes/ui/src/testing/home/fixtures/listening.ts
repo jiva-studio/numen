@@ -3,23 +3,40 @@
  * sentence into the message every 380 ms, after what the message held when the recording started.
  */
 import { onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
+import { browserTimer, type Timer } from '@numen/mobile-ui'
 
 /** The sentence the stand-in writes into the message during a recording. */
 export const HEARD =
   'Add to the launch checklist: Marco runs the load test on Thursday and Lena writes the guide'
 
-export function useListeningStandIn(message: Ref<string>, sentence = HEARD) {
+/** The time between two words, in milliseconds. */
+const WORD_INTERVAL = 380
+
+export function useListeningStandIn(
+  message: Ref<string>,
+  sentence = HEARD,
+  timer: Timer = browserTimer,
+) {
   const words = sentence.split(' ')
   const recognition = shallowRef<{ draft: string; start: number }>()
   const isRecording = ref(false)
-  let ticker: ReturnType<typeof setInterval> | undefined
+  let pending: number | undefined
   let before = ''
   let heard = 0
 
   const stop = (): void => {
-    clearInterval(ticker)
-    ticker = undefined
+    if (pending !== undefined) timer.stop(pending)
+    pending = undefined
     isRecording.value = false
+  }
+
+  const waitForWord = (): void => {
+    pending = timer.start(() => {
+      heard += 1
+      message.value = [before, ...words.slice(0, heard)].join(' ').trim()
+      recognition.value = { draft: message.value, start: before.length }
+      if (heard < words.length) waitForWord()
+    }, WORD_INTERVAL)
   }
 
   onBeforeUnmount(stop)
@@ -30,11 +47,7 @@ export function useListeningStandIn(message: Ref<string>, sentence = HEARD) {
     isRecording.value = true
     before = message.value
     heard = 0
-    ticker = setInterval(() => {
-      heard = Math.min(heard + 1, words.length)
-      message.value = [before, ...words.slice(0, heard)].join(' ').trim()
-      recognition.value = { draft: message.value, start: before.length }
-    }, 380)
+    waitForWord()
   }
 
   return { listen, recognition, isRecording }

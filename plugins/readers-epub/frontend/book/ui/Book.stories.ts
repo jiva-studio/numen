@@ -8,7 +8,14 @@
  * changes. Sizes and spacing of the columns are not asserted.
  */
 import { getPointerPosition } from '@numen/ui/testing'
-import { waitForPageLayout, isOnPage } from '../fixtures/pages'
+import {
+  getArea,
+  getFrontOffset,
+  getPaper,
+  isOnPage,
+  waitForFrame,
+  waitForPageLayout,
+} from '../fixtures/pages'
 import type { Decorator, Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { onMounted, ref } from 'vue'
@@ -92,18 +99,9 @@ const outOfSight =
     `,
   })
 
-const getArea = (canvasElement: HTMLElement) =>
-  canvasElement.querySelector('.book__area') as HTMLElement
-
-const getPaper = (canvasElement: HTMLElement) =>
-  canvasElement.querySelector('.book__paper') as HTMLElement
-
 const getRunsOf = (canvasElement: HTMLElement) => [
   ...getPaper(canvasElement).querySelectorAll<HTMLElement>('[data-offset]'),
 ]
-
-const getFrontOffset = (canvasElement: HTMLElement) =>
-  Number(canvasElement.querySelector('[data-front]')?.getAttribute('data-front'))
 
 const waitForLayout = async (canvasElement: HTMLElement) =>
   await waitFor(
@@ -113,8 +111,6 @@ const waitForLayout = async (canvasElement: HTMLElement) =>
     },
     { timeout: ITS_OWN_PACE },
   )
-
-const waitForFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
 
 const getPageCount = (canvasElement: HTMLElement) =>
   canvasElement.querySelector('.book__count')?.textContent ?? ''

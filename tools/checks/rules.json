@@ -1812,9 +1812,9 @@
         "apps/**/*.ts",
         "libs/**/*.ts",
         "plugins/**/*.stories.ts",
+        "tools/ci-stories/source.mjs",
         "tools/ci-stories/stories.mjs",
         "tools/promo/pro/shoot*.mjs",
-        "tools/shoot/shots.mjs",
         "tools/store-shots/scenes.json"
       ],
       "tags": [
@@ -1837,6 +1837,7 @@
         "libs/**/*.ts",
         "plugins/**/*.stories.ts",
         "plugins/*/manifest.json",
+        "tools/ci-stories/source.mjs",
         "tools/ci-stories/stories.mjs",
         "tools/shoot/shots.mjs"
       ],

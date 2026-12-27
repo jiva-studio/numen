@@ -1,11 +1,9 @@
 {
   "keptBy": "#4985 the packages that still import the fake host; a line is only deleted, and the list ends with the fake",
   "importers": [
-    "libs/plugin/sdk-go/host/changes",
     "plugins/agents-chat-history/backend/service",
     "plugins/agents-chat-history/backend/usecase/archive",
     "plugins/agents-tools-vault/backend/service",
-    "plugins/agents-tools-window/backend/service",
     "plugins/engines-ocr/backend/service",
     "plugins/engines-ocr/backend/usecase/feed",
     "plugins/engines-ocr/backend/usecase/recognition",
@@ -56,8 +54,6 @@
     "plugins/tools-taxonomy/backend/service",
     "plugins/tools-taxonomy/backend/usecase/settags",
     "plugins/tools-taxonomy/backend/usecase/tagcache",
-    "plugins/tools-templates/backend/service",
-    "plugins/tools-templates/backend/usecase/newnote",
     "plugins/views-flashcards-studio/backend/internal/vaulttest",
     "plugins/views-flashcards-studio/backend/service",
     "plugins/views-flashcards-studio/backend/usecase/cards",
