@@ -1,6 +1,7 @@
 /** The picture of the Back and Forward buttons in a plex tab of the window. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
+import { Waypoints } from '@lucide/vue'
 import PlexNavigation from './PlexNavigation.vue'
 
 const meta = {
@@ -53,7 +54,7 @@ const renderBoard = (view: string) => `
 
 const PLEX_FRAME = {
   place: 'tab',
-  tab: { title: 'Entropy', icon: 'plex' },
+  tab: { title: 'Entropy', icon: Waypoints },
   note: 'after',
   share: 0.62,
   selected: 'Physics/Entropy.md',

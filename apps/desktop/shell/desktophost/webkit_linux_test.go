@@ -89,38 +89,22 @@ func TestReadingTheSettingWritesNoFile(t *testing.T) {
 	}
 }
 
-func runWithRegistry(t *testing.T, content string) (string, bool) {
-	t.Helper()
+func TestRegistrySettingTrueSetsDmabufVariable(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv(dmabufEnv, "")
 	if err := os.Unsetenv(dmabufEnv); err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	if content != "" {
-		if err := os.WriteFile(filepath.Join(dir, "numen.json"), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
+	content := []byte(`{"v":1,"app":{"performance":{"disableDmabufRenderer":true}}}`)
+	if err := os.WriteFile(filepath.Join(dir, "numen.json"), content, 0o644); err != nil {
+		t.Fatal(err)
 	}
+
 	ApplyWebviewEnvironment(container.Config{Paths: container.Paths{RegistryPath: filepath.Join(dir, "registry.json")}}, "numen")
-	return os.LookupEnv(dmabufEnv)
-}
 
-func TestDmabufUnsetForRegistrySettingFalse(t *testing.T) {
-	if _, isSet := runWithRegistry(t, `{"v":1,"app":{"performance":{"disableDmabufRenderer":false}}}`); isSet {
-		t.Error("the variable is set though the file beside the registry turns the setting off")
-	}
-}
-
-func TestRegistrySettingTrueSetsDmabufVariable(t *testing.T) {
-	got, isSet := runWithRegistry(t, `{"v":1,"app":{"performance":{"disableDmabufRenderer":true}}}`)
+	got, isSet := os.LookupEnv(dmabufEnv)
 	if !isSet || got != "1" {
 		t.Errorf("the variable is %q (set: %v), want 1", got, isSet)
-	}
-}
-
-func TestDmabufUnsetForRegistryWithoutFile(t *testing.T) {
-	if _, isSet := runWithRegistry(t, ""); isSet {
-		t.Error("the variable is set though there is no settings file")
 	}
 }

@@ -34,6 +34,7 @@ const BRANCHES = [
   { folder: "apps/desktop/", branches: ["Screens/Desktop", "Components/Desktop/Settings", "Screenshots/Desktop"] },
   { folder: "apps/mobile/", branches: ["Screens/Phone", "Screenshots/Phone"] },
   { folder: "plugins/", branches: ["Plugins", "Screenshots/Desktop", "Screenshots/Phone"] },
+  { folder: "tools/plugin-stories/", branches: ["Components/Common/Controls"] },
 ];
 
 const isBelow = (title, branch) => title.startsWith(`${branch}/`);

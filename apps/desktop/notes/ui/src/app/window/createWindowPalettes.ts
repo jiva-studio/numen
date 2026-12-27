@@ -7,10 +7,11 @@ import {
   createSearchRequests,
   createWindowPalette,
   runSupport,
+  type StoredNotes,
 } from '@/features/command-palette'
 import { watchCommandLists, type CommandItemLists } from '@/features/plugin-commands'
 import { createCommandIconFinder, createSearchMenu } from '@/features/plugin-host'
-import type { CommandRegistry, Notes, SettingsRequest } from '@/shared/model/command'
+import type { CommandRegistry, SettingsRequest } from '@/shared/model/command'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
 import { connectHostPort, createHostCommands } from './createHostConnection'
@@ -22,7 +23,7 @@ import type { createWindowPlugins } from './createWindowPlugins'
 /** What the palettes and the runs of the commands share. */
 export interface PaletteBaseDeps {
   readonly windowTabs: Pick<WindowTabs, 'tabs' | 'panes'>
-  readonly reached: Notes
+  readonly reached: StoredNotes
   readonly settingPalette: { choose: (command: string, item: string) => Promise<void> }
   readonly registry: Pick<CommandRegistry, 'get'>
   readonly writeMessage: MessageWriter

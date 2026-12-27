@@ -1,11 +1,9 @@
 package core_test
 
 import (
-	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 )
 
@@ -27,25 +25,7 @@ func TestThePhoneServesTheTagsOfTheNotesToThePlex(t *testing.T) {
 	}
 	p := startPhone(t, dir, newMemoryKeyVault())
 
-	status, answer := p.send(t, "/md.numen.tools.taxonomy/GetTagMap", map[string]any{}, true)
-	if status != http.StatusOK {
-		t.Fatalf("GetTagMap answered %d: %s", status, answer)
-	}
-	var got struct {
-		Tags map[string][]string `json:"tags"`
-	}
-	if err := json.Unmarshal(answer, &got); err != nil {
-		t.Fatalf("GetTagMap answered %q: %v", answer, err)
-	}
-	if lisbon := got.Tags["Lisbon.md"]; !slices.Equal(lisbon, []string{"travel", "spring"}) && !slices.Equal(lisbon, []string{"spring", "travel"}) {
-		t.Errorf("the tags of Lisbon.md are %v, want travel and spring", lisbon)
-	}
-	if packing := got.Tags["Packing.md"]; !slices.Equal(packing, []string{"travel"}) {
-		t.Errorf("the tags of Packing.md are %v, want travel", packing)
-	}
-	if untagged, ok := got.Tags["Untagged.md"]; ok && len(untagged) > 0 {
-		t.Errorf("Untagged.md has the tags %v", untagged)
-	}
+	waitTagMap(t, p, map[string][]string{"Lisbon.md": {"travel", "spring"}, "Packing.md": {"travel"}})
 }
 
 func TestThePhoneRefusesTheTagsWithoutTheToken(t *testing.T) {

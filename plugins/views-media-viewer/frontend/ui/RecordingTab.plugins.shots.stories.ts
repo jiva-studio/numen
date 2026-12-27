@@ -1,6 +1,7 @@
 /** The pictures of a recording in a tab of the window. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor } from 'storybook/test'
+import { AudioLines } from '@lucide/vue'
 import { renderRecording, SPOKEN } from '../fixtures/recording'
 import { Playing } from './RecordingTab.manual.shots.stories'
 
@@ -12,7 +13,7 @@ const meta: Meta = {
 export default meta
 type Story = StoryObj
 
-const LECTURE = { title: 'Lecture 4', icon: 'audio' }
+const LECTURE = { title: 'Lecture 4', icon: AudioLines }
 
 /** The lecture playing in a tab of the window, beside the note it is about. */
 export const InTheWindow: Story = {
@@ -39,7 +40,7 @@ export const TranscriptInTheWindow: Story = {
     frame: {
       place: 'tab',
       tab: LECTURE,
-      otherTabs: [{ title: 'Lecture 5', icon: 'audio' }],
+      otherTabs: [{ title: 'Lecture 5', icon: AudioLines }],
       selected: 'Lectures/Lecture 4.mp3',
     },
     screenshot: [{ name: 'transcript', plugin: 'engines-transcription' }],
