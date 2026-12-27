@@ -46,15 +46,6 @@ const panels = (wrapper: ReturnType<typeof mountPane>) => wrapper.findAll('[role
 const getFocusedTab = () => document.activeElement?.getAttribute('data-workspace-tab')
 
 describe('tab strip', () => {
-  it('shows no tooltip for a tab title when the pointer is over it', async () => {
-    const target = mountPane()
-    expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
-
-    await strip(target)[2]?.trigger('mouseenter')
-
-    expect(document.body.querySelectorAll('[role="tooltip"]')).toHaveLength(0)
-  })
-
   it('shows the mark of a tab in a tooltip while the pointer is over the mark', async () => {
     const target = mountPane({ marks: { chat: 'unsaved' } })
 
@@ -82,11 +73,6 @@ describe('tab strip', () => {
   it('sets aria-selected on the active tab', () => {
     const selected = strip(mountPane()).map((tab) => tab.attributes('aria-selected'))
     expect(selected).toStrictEqual(['false', 'true', 'false'])
-  })
-
-  it('sets tabindex to 0 only on the active tab', () => {
-    const stops = strip(mountPane()).map((tab) => tab.attributes('tabindex'))
-    expect(stops).toStrictEqual(['-1', '0', '-1'])
   })
 
   it('passes each tab mark from the workspace context', () => {

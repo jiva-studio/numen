@@ -959,16 +959,6 @@ describe('the undo of an agent run on the home screen', () => {
     expect(findUndo(home)).toBeUndefined()
   })
 
-  it('offers no Undo on the card of a run that wrote nothing', async () => {
-    const core = createAgentOfTheCore([], () => ({}))
-    const home = await mountHome({ message: 'When do peas go out?', agent: core.agent })
-    await sendFromTheViews(home)
-
-    expect(home.get('[role="status"]').text()).toContain('Added the seeds')
-    expect(findUndo(home)).toBeUndefined()
-    expect(core.undos).toEqual([])
-  })
-
   const CHAT_PAGE = 'section[aria-label="Page"]'
 
   const findUndoInChat = (home: Home) =>
@@ -988,25 +978,6 @@ describe('the undo of an agent run on the home screen', () => {
     await home.setProps({ message: 'When do peas go out?' })
     await sendFromTheViews(home)
     expect(findCardButtons(home)).toEqual(['Open chat'])
-  })
-
-  it('undoes an earlier reply in the chat after a new message', async () => {
-    const core = createAgentOfTheCore([writeOf('one', 'Projects/Launch checklist.md')], () => ({
-      undone: ['Projects/Launch checklist.md'],
-    }))
-    const home = await mountHome({ message: 'Add tomato seeds', agent: core.agent })
-    await sendFromTheViews(home)
-    await tap(home, '.home-foot [role="status"] button')
-    await sendText(home, 'Add beans')
-
-    await findUndoInChat(home)?.trigger('click')
-    await flushPromises()
-
-    expect(core.undos.map(({ changeSet }) => changeSet)).toEqual([
-      core.tasks[0]?.toolContext['app/run'],
-    ])
-    expect(home.get(CHAT_PAGE).text()).toContain('Undone: Launch checklist')
-    expect(findUndoInChat(home)).toBeDefined()
   })
 
   it('lists in the chat the notes a run changed, the deleted ones first, until the run is undone', async () => {

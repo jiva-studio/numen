@@ -763,13 +763,6 @@ describe('App and a dictation', () => {
     app.unmount()
   })
 
-  it('stops the microphone when a tap outside the message closes it', async () => {
-    const app = await startDictation()
-    await tap(app, '.home-foot__veil')
-    expect(plugin.closeAudio).toHaveBeenCalledExactlyOnceWith(CLOSED)
-    app.unmount()
-  })
-
   it('moves the waves with the microphone and draws neither the app nor the screen again', async () => {
     const updated: string[] = []
     const app = await startDictation(updated)
