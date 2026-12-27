@@ -79,7 +79,7 @@ func NewCheck(declared settingsdomain.Declarations, registries settingsdomain.Re
 // settingsdomain.CheckValue refuses for the declarations: an undeclared key, a value of the wrong type or outside its
 // bounds, a value that is no option, and an object of an owner that has no declaration. In a setting of type
 // connections only the rows that fail are left out, and the rows beyond max, each with a notice. Each one adds a
-// notice to the file and is applied nowhere.
+// notice to the file and is applied nowhere. The settings of a plugin of another target are left out without a notice.
 func (c Check) DropInvalid(f *File) {
 	f.dropInvalidConnections()
 	if c.declared == nil {
@@ -89,10 +89,14 @@ func (c Check) DropInvalid(f *File) {
 	registries := withConnectionIDs(f.Connections, c.registries)
 	dropInvalidAppRows(f, registries)
 	f.dropInvalidApp(declared, registries)
+	otherTargets, _ := registries(settingsdomain.RegistryPluginsOfOtherTargets)
 	for _, id := range slices.Sorted(maps.Keys(f.Plugins)) {
 		settings, found := declared(id)
 		if !found {
 			delete(f.Plugins, id)
+			if slices.Contains(otherTargets, id) {
+				continue
+			}
 			f.AddNotice(fmt.Sprintf("numen.json: no installed plugin %s; its settings are ignored", id))
 			continue
 		}

@@ -77,6 +77,7 @@ export function createDevNumenCore(
     shareText: ({ text }) => clipboard.writeText(text),
     copySensitiveText: ({ text }) => clipboard.writeText(text),
     moveToBackground: () => answer(() => undefined),
+    setDarkMode: () => answer(() => undefined),
     openFile: () =>
       Promise.reject(new Error('The development browser opens no file in another app.')),
   } satisfies Omit<NumenCorePlugin, 'openAudio' | 'closeAudio' | 'addListener'>)

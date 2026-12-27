@@ -3,7 +3,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import dts from 'vite-plugin-dts'
-import { LIGHTNING_CSS, createLayeredStylesPlugin } from '@numen/ui/vite'
+import { THEME_SWITCHING_OPTIONS, createLayeredStylesPlugin } from '@numen/ui/vite'
 
 const src = fileURLToPath(new URL('./src', import.meta.url))
 
@@ -20,7 +20,7 @@ export default defineConfig({
     }),
   ],
   resolve: { alias: { '@': src } },
-  css: { lightningcss: LIGHTNING_CSS },
+  css: { lightningcss: THEME_SWITCHING_OPTIONS },
   build: {
     lib: {
       entry: fileURLToPath(new URL('./src/index.ts', import.meta.url)),

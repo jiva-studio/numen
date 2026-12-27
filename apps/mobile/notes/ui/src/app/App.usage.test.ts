@@ -19,6 +19,7 @@ const phone = vi.hoisted(() => ({
     addListener: async () => ({ remove: async () => undefined }),
     getPurchases: async () => ({ purchases: [] }),
     getOffers: async () => ({ offers: [] }),
+    setDarkMode: async () => undefined,
     start: async () => ({
       port: 45123,
       dir: '/data',

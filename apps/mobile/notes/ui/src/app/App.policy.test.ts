@@ -18,6 +18,7 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
   registerPlugin: () => ({
     addListener: async () => ({ remove: async () => undefined }),
     getPurchases: async () => ({ purchases: [] }),
+    setDarkMode: async () => undefined,
     start: async () => ({
       port: 45123,
       dir: '/data',

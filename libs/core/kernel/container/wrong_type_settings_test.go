@@ -35,6 +35,11 @@ const importerManifest = `{
 
 func installationWith(t *testing.T, content string) (container.TestInstallation, string) {
 	t.Helper()
+	return installationIn(t, "desktop.notes", content)
+}
+
+func installationIn(t *testing.T, target, content string) (container.TestInstallation, string) {
+	t.Helper()
 	plugins := t.TempDir()
 	dir := filepath.Join(plugins, importerID)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -43,7 +48,7 @@ func installationWith(t *testing.T, content string) (container.TestInstallation,
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(importerManifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", plugins)
+	host := pluginhost.New(t, testsupport.GetMachine(), target, plugins)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
@@ -97,6 +102,20 @@ func TestAnObjectWhereAPluginDeclaresTextIsDroppedAndTheFileReads(t *testing.T) 
 		t.Errorf("the object of the plugin is %v", owner)
 	}
 	if len(got.Header.Notices) != 1 || countNotices(got.Header.Notices, importerID+".ytDlp", "wrong type") != 1 {
+		t.Errorf("the notices are %q", got.Header.Notices)
+	}
+}
+
+func TestTheSettingsOfAPluginOfAnotherApplicationAreLeftOutWithoutANotice(t *testing.T) {
+	cfg, _ := installationIn(t, "desktop.cards", `{"`+importerID+`":{"retries":5},"org.example.missing":{"retries":5}}`)
+	got, err := cfg.Settings()
+	if err != nil {
+		t.Fatalf("the read stops: %v", err)
+	}
+	if owner := settingsadapter.NewValues(&got).GetOwner(importerID); len(owner) != 0 {
+		t.Errorf("the object of the plugin is %v", owner)
+	}
+	if len(got.Header.Notices) != 1 || countNotices(got.Header.Notices, "org.example.missing") != 1 {
 		t.Errorf("the notices are %q", got.Header.Notices)
 	}
 }

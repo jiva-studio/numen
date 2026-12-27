@@ -33,6 +33,11 @@ var ErrOlderKey = errors.New("the catalog offers a vault key older than the stor
 // ErrCatalogBusy means other devices appended to the catalog first, every time.
 var ErrCatalogBusy = errors.New("the catalog changed on another device again and again")
 
+// ChainAdopter is the core, which takes a chain of the server that is ahead of the chain of this device.
+type ChainAdopter interface {
+	AdoptChain(ctx context.Context, chain []byte) error
+}
+
 // Deps are what the use case needs.
 type Deps struct {
 	Catalog  ports.CatalogAccess
@@ -44,6 +49,7 @@ type Deps struct {
 	Host     ports.Host
 	State    ports.Links
 	Random   io.Reader
+	Core     ChainAdopter
 }
 
 // RotateVaultKeys appends the catalog entries that carry a new vault key for the epoch of the account.
@@ -52,8 +58,8 @@ type RotateVaultKeys struct{ deps Deps }
 // NewRotateVaultKeys returns the use case over the dependencies.
 func NewRotateVaultKeys(deps Deps) *RotateVaultKeys { return &RotateVaultKeys{deps: deps} }
 
-// Execute returns the number of vaults it gave a new key. A vault whose newest key has the epoch of the account keys, or a later
-// one, is left alone, so the device that loses the race of the catalog finds the entry of the winner and makes no second key. A received
+// Execute returns the number of vaults it gave a new key, made here or by another device. A vault whose newest key has the
+// epoch of the account keys, or a later one, is left alone, so the device that loses the race of the catalog finds the entry of the winner and makes no second key. A received
 // share is left alone too, as only its owner rotates its key.
 func (u *RotateVaultKeys) Execute(ctx context.Context) (int, error) {
 	own, err := u.deps.Identity.GetPublicIdentity(ctx)
@@ -78,8 +84,9 @@ func (u *RotateVaultKeys) Execute(ctx context.Context) (int, error) {
 }
 
 // RotateVault gives the vault a key of the epoch of the account keys when the chain of the server is at a later epoch than
-// the newest key of the vault and the device holds the keys of that epoch. It reports whether the newest key of the vault
-// changed and whether it is still of an earlier epoch than the chain. A vault that is not connected and a received share,
+// the newest key of the vault. Where the core does not hold the account keys of that epoch yet, as after another device
+// restored the identity, it takes the chain of the server first, which carries them. It reports whether the newest key of
+// the vault changed and whether it is still of an earlier epoch than the chain. A vault that is not connected and a received share,
 // which only its owner rotates, are never pending.
 func (u *RotateVaultKeys) RotateVault(ctx context.Context, id domain.VaultID) (ports.VaultKeyState, error) {
 	unchanged := ports.VaultKeyState{IsChanged: false, IsPending: false}
@@ -94,9 +101,12 @@ func (u *RotateVaultKeys) RotateVault(ctx context.Context, id domain.VaultID) (p
 	if err != nil {
 		return unchanged, err
 	}
-	epoch, err := u.readChainEpoch(ctx, own)
+	stored, epoch, err := u.readChainEpoch(ctx, own)
 	before := target.link.GetNewestKeyEpoch()
 	if err != nil || before >= epoch {
+		return unchanged, err
+	}
+	if own, err = u.adoptNewerKeys(ctx, own, stored, epoch); err != nil {
 		return unchanged, err
 	}
 	if own.KeyEpoch > before && !own.IsRevoked {
@@ -112,16 +122,24 @@ func (u *RotateVaultKeys) RotateVault(ctx context.Context, id domain.VaultID) (p
 	return ports.VaultKeyState{IsChanged: after > before, IsPending: after < epoch}, nil
 }
 
-func (u *RotateVaultKeys) readChainEpoch(ctx context.Context, own session.Identity) (uint32, error) {
+func (u *RotateVaultKeys) adoptNewerKeys(ctx context.Context, own session.Identity, stored []byte, epoch uint32) (session.Identity, error) {
+	// A core that refuses the chain leaves the vault pending; the next pass tries again.
+	if own.KeyEpoch < epoch && !own.IsRevoked && u.deps.Core.AdoptChain(ctx, stored) == nil {
+		return u.deps.Identity.GetPublicIdentity(ctx)
+	}
+	return own, nil
+}
+
+func (u *RotateVaultKeys) readChainEpoch(ctx context.Context, own session.Identity) ([]byte, uint32, error) {
 	stored, err := u.deps.Chain.GetAccountChain(ctx)
 	if err != nil {
-		return 0, err
+		return nil, 0, err
 	}
 	authors, err := trust.NewAuthors(own.Chain, stored)
 	if err != nil {
-		return 0, err
+		return nil, 0, err
 	}
-	return authors.GetKeyEpoch(), nil
+	return stored, authors.GetKeyEpoch(), nil
 }
 
 func (u *RotateVaultKeys) rotate(ctx context.Context, id domain.VaultID, own session.Identity) (bool, error) {
@@ -135,10 +153,14 @@ func (u *RotateVaultKeys) rotate(ctx context.Context, id domain.VaultID, own ses
 	if target.link.Kind == vaultlink.KindReceived || isRotatedFor(target.link, own) {
 		return false, nil
 	}
+	before := target.link.GetNewestKeyEpoch()
 	for range maxTries {
-		isRotated, isDone, err := u.tryRotate(ctx, &target, own)
-		if err != nil || isDone {
-			return isRotated, err
+		isDone, err := u.tryRotate(ctx, &target, own)
+		if err != nil {
+			return false, err
+		}
+		if isDone {
+			return target.link.GetNewestKeyEpoch() > before, nil
 		}
 	}
 	return false, ErrCatalogBusy
@@ -156,40 +178,40 @@ func (u *RotateVaultKeys) readTarget(ctx context.Context, id domain.VaultID) (co
 	return connectedVault{id: id, remote: remote, link: link}, nil
 }
 
-func (u *RotateVaultKeys) tryRotate(ctx context.Context, target *connectedVault, own session.Identity) (isRotated, isDone bool, err error) {
+func (u *RotateVaultKeys) tryRotate(ctx context.Context, target *connectedVault, own session.Identity) (isDone bool, err error) {
 	entries, err := u.readEntries(ctx, own)
 	if err != nil {
-		return false, true, err
+		return true, err
 	}
 	last := getLastEntry(entries, target.remote)
 	if last == nil {
-		return false, true, nil
+		return true, nil
 	}
 	body, err := u.openBody(ctx, last)
 	if err != nil {
-		return false, true, err
+		return true, err
 	}
 	if body.Removed {
-		return false, true, nil
+		return true, nil
 	}
 	if err := u.store(ctx, target, body.GetKeys()); err != nil {
-		return false, true, err
+		return true, err
 	}
 	if vaultlink.GetNewestEpoch(body.GetKeys()) >= own.KeyEpoch {
-		return false, true, nil
+		return true, nil
 	}
 	next, err := addFreshKey(u.deps.Random, body.GetKeys(), own.KeyEpoch)
 	if err != nil {
-		return false, true, err
+		return true, err
 	}
 	keys, err := u.append(ctx, entries, last.VaultID, withKeys(body, next), own)
 	if err != nil {
-		return false, true, err
+		return true, err
 	}
 	if keys == nil {
-		return false, false, nil
+		return false, nil
 	}
-	return true, true, u.store(ctx, target, keys)
+	return true, u.store(ctx, target, keys)
 }
 
 func (u *RotateVaultKeys) readEntries(ctx context.Context, own session.Identity) ([]*vaultlink.CatalogEntry, error) {
@@ -312,10 +334,9 @@ const (
 	failedText    = "Could not give a vault its new key"
 )
 
-// LoopDeps are what the loop needs besides the use case.
+// LoopDeps are the rotation the loop runs and what it runs it with.
 type LoopDeps struct {
-	Deps
-
+	Rotate  Rotation
 	Health  ports.Health
 	Jitter  ports.Jitter
 	SignIns ports.SignIns
@@ -326,14 +347,14 @@ type Waker interface {
 	WakeAll()
 }
 
-// rotation gives each vault the key of the newest epoch.
-type rotation interface {
+// Rotation gives each vault the key of the newest epoch and returns how many vaults it gave a new key.
+type Rotation interface {
 	Execute(ctx context.Context) (int, error)
 }
 
 // Loop gives the vaults the keys of a new epoch as soon as the device holds the account keys of it, and again at each round.
 type Loop struct {
-	rotate   rotation
+	rotate   Rotation
 	clock    ports.Clock
 	jitter   ports.Jitter
 	signIns  ports.SignIns
@@ -347,7 +368,7 @@ type Loop struct {
 // after a round that gave a vault a new key. Waker may be nil.
 func NewLoop(deps LoopDeps, clock ports.Clock, waker Waker) *Loop {
 	return &Loop{
-		rotate:   NewRotateVaultKeys(deps.Deps),
+		rotate:   deps.Rotate,
 		clock:    clock,
 		jitter:   deps.Jitter,
 		signIns:  deps.SignIns,

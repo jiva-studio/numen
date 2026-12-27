@@ -120,13 +120,14 @@ type Keys struct {
 	Metas          ports.Metas
 	Shares         ports.ShareOwner
 	ShareFormat    domainshare.LogFormat
+	Core           rotatevaultkeys.ChainAdopter
 }
 
 // NewRotateDeps returns the dependencies of the rotation of the vault keys.
 func (g Keys) NewRotateDeps() rotatevaultkeys.Deps {
 	return rotatevaultkeys.Deps{
 		Catalog: g.Catalog, Format: g.CatalogFormat, Bodies: g.Bodies, Chain: g.Chain, Crypto: g.Crypto, Identity: g.Identity, Host: g.Host,
-		State: g.Links, Random: g.Random,
+		State: g.Links, Random: g.Random, Core: g.Core,
 	}
 }
 
