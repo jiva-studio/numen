@@ -45,10 +45,11 @@ func TestConfigureLocations(t *testing.T) {
 		SafeMode:   true,
 	}
 
-	base, _, err := base.ApplySettings(t.Context(), services.Execution, services.Preferences, services.Resources)
+	applied, err := base.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
+	base = base.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
 
 	got := configureLocations(base, services.Execution, where)
 	if got.IndexPath != where.Index {

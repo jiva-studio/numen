@@ -62,7 +62,7 @@ func GetDeclarations(c Parts) settingsdomain.Declarations {
 
 func getRegistries(c Parts) settingsdomain.Registries {
 	themes := getThemeRegistry(c).GetNames()
-	return settingsadapter.AddDetectedRegistries(func(name string) ([]string, bool) {
+	detected := settingsadapter.AddDetectedRegistries(func(name string) ([]string, bool) {
 		if name == settingsdomain.RegistryConnections {
 			ids, err := CreateSettingsStore(c).ListConnectionIDs()
 			if err != nil {
@@ -71,11 +71,9 @@ func getRegistries(c Parts) settingsdomain.Registries {
 			}
 			return ids, true
 		}
-		if name == settingsdomain.RegistryPluginsOfOtherTargets {
-			return c.Declarations.ListPluginsOfOtherTargets(), true
-		}
 		return themes(name)
 	}, c.ConnectionTypes, c.Detection)
+	return settingsadapter.AddOtherTargetsRegistry(detected, func() []string { return c.Declarations.ListPluginsOfOtherTargets() })
 }
 
 func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {

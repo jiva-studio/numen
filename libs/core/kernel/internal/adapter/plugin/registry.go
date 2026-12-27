@@ -155,11 +155,6 @@ func (r *Registry) GetPluginSettingDeclarations(pluginID string) ([]manifest.Set
 	return slices.Clone(p.Manifest.Settings), true
 }
 
-// ListPluginsOfOtherTargets returns the ids of the plugins on disk that do not run in the target of this host.
-func (r *Registry) ListPluginsOfOtherTargets() []string {
-	return r.set.listOtherTargets()
-}
-
 // HasCapability reports whether the manifest of the plugin declares the capability. It is false for a plugin the host
 // does not know.
 func (r *Registry) HasCapability(pluginID, capability string) bool {

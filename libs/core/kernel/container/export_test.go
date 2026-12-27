@@ -43,7 +43,7 @@ func (c TestInstallation) SetSettings(tb testing.TB, s settingsadapter.File) Tes
 	if err != nil {
 		tb.Fatal(err)
 	}
-	c.Config = c.Config.withAppliedSettings(c.Execution, c.Preferences, c.Resources, applied)
+	c.Config = c.Config.WithAppliedSettings(c.Execution, c.Preferences, c.Resources, applied)
 	return c
 }
 
