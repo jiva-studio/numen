@@ -32,7 +32,12 @@ describe('the editor names no plugin', () => {
     ])
   })
 
-  it('passes the real editor', () => {
+  it('fails the prefix of a plugin id that a name is added to', () => {
+    const found = findPluginNames([{ file: `${EDITOR}/a.ts`, text: 'const id = `md.numen.${name}`' }])
+    assert.deepEqual(at(found), ['a.ts:1 spells out md.numen.'])
+  })
+
+  it('passes the real sources', () => {
     verifyHostNamesNoPlugin()
   })
 })
