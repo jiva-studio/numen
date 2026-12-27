@@ -426,3 +426,15 @@ func TestAPluginThatRequiresTheIdentityServesOnADeviceWithOne(t *testing.T) {
 		t.Error("a plugin that requires the identity does not serve on a device that has one")
 	}
 }
+
+func TestTheDesktopConfigurationKeepsTheIndexInTheDataFolder(t *testing.T) {
+	isolateUserFolders(t)
+	want, err := GetIndexPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := GetConfig().IndexPath; got != want {
+		t.Errorf("index of the desktop configuration = %q, want %q", got, want)
+	}
+}
