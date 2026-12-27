@@ -278,6 +278,7 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 				registrar.RegisterBuiltIn(chathistory.Manifest, serveChatHistoryPlugin, nil),
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin, nil),
 				registrar.RegisterBuiltIn(vaulttools.Manifest, serveVaultToolsPlugin, nil),
+				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin, nil),
 				registrar.RegisterBuiltIn(plexgraph.Manifest, nil, nil),
 				registrar.RegisterBuiltIn(notes.Manifest, nil, nil),
 				registrar.RegisterBuiltIn(themespresets.Manifest, nil, themespresets.Files),
@@ -486,7 +487,7 @@ func (c *Core) Port() int {
 	return c.running.port
 }
 
-var _, _, _ = serveComputePlugin, taxonomy.Manifest, taxonomyservice.ServeLinked
+var _, _ = taxonomy.Manifest, taxonomyservice.ServeLinked
 
 // phoneHistorySize is the bytes the contents of the history of the vaults take at most on a phone.
 const phoneHistorySize = 100 << 20
