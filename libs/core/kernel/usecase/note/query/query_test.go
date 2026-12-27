@@ -560,8 +560,8 @@ func TestLinkAndMetadataQueryUseCases(t *testing.T) {
 	if _, err := query.NewShowLinks(&stubLinkQueries{linksErr: boom}).Execute(t.Context(), getTestVault(), "b.md"); !errors.Is(err, boom) {
 		t.Errorf("ShowLinks linksErr: %v", err)
 	}
-	if _, err := query.NewShowLinks(&stubLinkQueries{backErr: boom}).Execute(t.Context(), getTestVault(), "b.md"); !errors.Is(err, boom) {
-		t.Errorf("ShowLinks backErr: %v", err)
+	if nl, err := query.NewShowLinks(&stubLinkQueries{backErr: boom, links: lq.links}).Execute(t.Context(), getTestVault(), "b.md"); !errors.Is(err, boom) || nl.Links != nil {
+		t.Errorf("ShowLinks backErr: %+v, %v", nl, err)
 	}
 
 	byName := query.NewShowLinksByName(stubVaultLookup{vaults: []domain.Vault{getTestVault()}}, show)

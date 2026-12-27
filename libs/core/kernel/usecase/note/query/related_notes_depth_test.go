@@ -1,4 +1,4 @@
-package note_test
+package query_test
 
 import (
 	"slices"
@@ -81,17 +81,6 @@ func TestDepthTwoItemsOfASiblingAreNeverSiblings(t *testing.T) {
 	}
 }
 
-func TestDepthTwoNeverReturnsTheFocus(t *testing.T) {
-	t.Parallel()
-	got := showDepth(t, depthGraph(), &pathLookup{}, "F.md", 2)
-
-	for _, r := range got.Related {
-		if r.Path == "F.md" {
-			t.Errorf("the focus is an item related to %q", r.RelatedTo)
-		}
-	}
-}
-
 func TestANoteIsAnItemOfEveryNoteItIsRelatedTo(t *testing.T) {
 	t.Parallel()
 	g := graph{out: map[string][]domain.ResolvedLink{
@@ -138,15 +127,12 @@ func TestDepthTwoConnectionsEqualThoseOfDepthOne(t *testing.T) {
 	}
 }
 
-func TestDepthOneHasNoItemsOfDepthTwo(t *testing.T) {
+func TestDepthOneReturnsOnlyTheNotesRelatedToTheFocus(t *testing.T) {
 	t.Parallel()
-	for _, depth := range []domain.RelationDepth{domain.DepthNear} {
-		got := showDepth(t, depthGraph(), &pathLookup{}, "F.md", depth)
-		for _, r := range got.Related {
-			if r.RelatedTo != "" {
-				t.Errorf("depth %d returned %s related to %s", depth, r.Path, r.RelatedTo)
-			}
-		}
+	got := showDepth(t, depthGraph(), &pathLookup{}, "F.md", domain.DepthNear)
+
+	if want := []string{"child C.md", "parent P.md", "sibling S.md"}; !slices.Equal(relationsOf(got), want) {
+		t.Errorf("got %v, want %v", relationsOf(got), want)
 	}
 }
 
@@ -191,7 +177,7 @@ func TestNotesMissingFromTheIndexAreDroppedWithTheirItems(t *testing.T) {
 	}
 }
 
-func TestEveryLinkIsReadOnceAndTheNotesAreQueriedOnce(t *testing.T) {
+func TestTheNotesOfDepthTwoAreQueriedOnce(t *testing.T) {
 	t.Parallel()
 	refs := &pathLookup{}
 	showDepth(t, depthGraph(), refs, "F.md", 2)

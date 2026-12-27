@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
@@ -21,6 +22,7 @@ import (
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 )
 
 // changeFixture is a vault that can be both queried and written to, with the index
@@ -29,6 +31,22 @@ type changeFixture struct {
 	db    *index.DB
 	vault domain.Vault
 	index func(ctx context.Context, v domain.Vault, paths []string) error
+}
+
+func newIndexedVault(t *testing.T, notes map[string]string) (*index.DB, domain.Vault) {
+	t.Helper()
+	v := vaulttest.NewVault(t, notes)
+	db, err := index.Open(t.Context(), indexfile.GetPath(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	testsupport.CloseAfter(t, db)
+
+	scan := indexing.NewScan(vaultreader.Readers{}, db.Vaults().Repository(), db.Notes().Repository(), db.Notes().Queries(), db.Maintenance(), db.Chunks().Sources())
+	if _, err := scan.Execute(t.Context(), v); err != nil {
+		t.Fatal(err)
+	}
+	return db, v
 }
 
 func openChangeFixture(t *testing.T, notes map[string]string) changeFixture {
@@ -77,6 +95,15 @@ func (c changeFixture) remove() note.Remove {
 func (c changeFixture) newEditLinks() note.EditLinks {
 	return note.NewEditLinks(
 		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), testsupport.NewEntropy())
+}
+
+func (c changeFixture) listLinks(t *testing.T, path string) []domain.ResolvedLink {
+	t.Helper()
+	found, err := c.db.Notes().Queries().ListLinks(t.Context(), c.vault.ID, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
 }
 
 func (c changeFixture) read(t *testing.T, path string) string {
@@ -176,9 +203,9 @@ func TestMovingPreservesLinksSavedByNameAlone(t *testing.T) {
 	})
 	moveWithoutRepair(t, c, "Entropy.md", "physics/Entropy.md", "Heat.md")
 
-	found := links(t, c.db, c.vault, "Heat.md")
-	if len(found.Links) != 1 || found.Links[0].To != "physics/Entropy.md" {
-		t.Errorf("the link did not follow the note: %+v", found.Links)
+	found := c.listLinks(t, "Heat.md")
+	if len(found) != 1 || found[0].To != "physics/Entropy.md" {
+		t.Errorf("the link did not follow the note: %+v", found)
 	}
 }
 
@@ -192,9 +219,9 @@ func TestMove_RetitledNoteKeepsNameLinksResolving(t *testing.T) {
 	})
 	moveWithoutRepair(t, c, "physics/Old.md", "physics/Thermodynamics.md", "Heat.md")
 
-	found := links(t, c.db, c.vault, "Heat.md")
-	if len(found.Links) != 1 || found.Links[0].To != "physics/Thermodynamics.md" {
-		t.Errorf("the link written by the name reaches %+v", found.Links)
+	found := c.listLinks(t, "Heat.md")
+	if len(found) != 1 || found[0].To != "physics/Thermodynamics.md" {
+		t.Errorf("the link written by the name reaches %+v", found)
 	}
 }
 
@@ -243,9 +270,9 @@ func TestRenamingTheFileOfAnUntitledNoteNamesItByItsNewFilename(t *testing.T) {
 		t.Errorf("the repair writes the new name:\n%s", body)
 	}
 
-	found := links(t, c.db, c.vault, "Heat.md")
-	if len(found.Links) != 1 || found.Links[0].To != "physics/Entropy.md" {
-		t.Errorf("the repaired link reaches %+v", found.Links)
+	found := c.listLinks(t, "Heat.md")
+	if len(found) != 1 || found[0].To != "physics/Entropy.md" {
+		t.Errorf("the repaired link reaches %+v", found)
 	}
 
 	// The note answers to the name it is filed under now, wherever a link
@@ -286,9 +313,9 @@ func TestMovingRepairsALinkThatStoppedResolving(t *testing.T) {
 		t.Errorf("the repair writes the new name:\n%s", body)
 	}
 
-	found := links(t, c.db, c.vault, "physics/Heat.md")
-	if len(found.Links) != 1 || found.Links[0].To != "archive/Thermodynamics.md" {
-		t.Errorf("the repaired link does not reach the note: %+v", found.Links)
+	found := c.listLinks(t, "physics/Heat.md")
+	if len(found) != 1 || found[0].To != "archive/Thermodynamics.md" {
+		t.Errorf("the repaired link does not reach the note: %+v", found)
 	}
 }
 
@@ -302,7 +329,7 @@ func TestMovingPreservesALinkThatNowMeansAnotherNote(t *testing.T) {
 		"chemistry/Heat.md":    "---\nlinks:\n  - to: physics/Entropy.md\n    role: parent\n---\n# Heat\n",
 	})
 	moveWithoutRepair(t, c, "physics/Entropy.md", "archive/Entropy.md", "chemistry/Heat.md")
-	if to := links(t, c.db, c.vault, "chemistry/Heat.md").Links[0].To; to != "chemistry/Entropy.md" {
+	if to := c.listLinks(t, "chemistry/Heat.md")[0].To; to != "chemistry/Entropy.md" {
 		t.Errorf("the link reaches %q", to)
 	}
 }
@@ -325,7 +352,7 @@ func TestRepairingALinkWritesThePathWhereTheNameIsShared(t *testing.T) {
 	if len(moved.Repaired) != 1 || moved.Repaired[0] != "Ref.md" {
 		t.Fatalf("want the note whose link broke, got %+v", moved)
 	}
-	if to := links(t, c.db, c.vault, "Ref.md").Links[0].To; to != "archive/Entropy.md" {
+	if to := c.listLinks(t, "Ref.md")[0].To; to != "archive/Entropy.md" {
 		t.Errorf("the repaired link reaches %q", to)
 	}
 }
@@ -425,9 +452,9 @@ func TestLinkingWritesTheIdentifierTheNoteDidNotHave(t *testing.T) {
 		t.Errorf("the prose was lost:\n%s", body)
 	}
 
-	found := links(t, c.db, c.vault, "Heat.md")
-	if len(found.Links) != 1 || found.Links[0].To != "Entropy.md" {
-		t.Errorf("the link does not reach the note: %+v", found.Links)
+	found := c.listLinks(t, "Heat.md")
+	if len(found) != 1 || found[0].To != "Entropy.md" {
+		t.Errorf("the link does not reach the note: %+v", found)
 	}
 }
 
@@ -461,7 +488,7 @@ func TestPointingANoteAtAPlaceBelowATypeReplacesTheEntryItHad(t *testing.T) {
 	}
 
 	named := 0
-	for _, link := range links(t, c.db, c.vault, "Roots.md").Links {
+	for _, link := range c.listLinks(t, "Roots.md") {
 		if link.Type != "preset" {
 			continue
 		}

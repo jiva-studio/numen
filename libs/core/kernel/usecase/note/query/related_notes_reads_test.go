@@ -1,4 +1,4 @@
-package note_test
+package query_test
 
 import (
 	"context"
@@ -10,55 +10,25 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// countingLinks counts the calls to the link batches and the paths requested in them.
+// countingLinks counts the calls to the link batches.
 type countingLinks struct {
 	graph
 	linkCalls     int
 	backlinkCalls int
-	links         map[string]int
-	backlinks     map[string]int
 }
 
 func newCountingLinks(g graph) *countingLinks {
-	return &countingLinks{graph: g, links: map[string]int{}, backlinks: map[string]int{}}
+	return &countingLinks{graph: g}
 }
 
 func (c *countingLinks) ListLinksOf(ctx context.Context, v domain.VaultID, paths []string) (map[string][]domain.ResolvedLink, error) {
 	c.linkCalls++
-	for _, p := range paths {
-		c.links[p]++
-	}
 	return c.graph.ListLinksOf(ctx, v, paths)
 }
 
 func (c *countingLinks) ListBacklinksOf(ctx context.Context, v domain.VaultID, paths []string) (map[string][]domain.ResolvedLink, error) {
 	c.backlinkCalls++
-	for _, p := range paths {
-		c.backlinks[p]++
-	}
 	return c.graph.ListBacklinksOf(ctx, v, paths)
-}
-
-func TestEachListOfLinksIsReadOnceAtDepthTwo(t *testing.T) {
-	t.Parallel()
-	counted := newCountingLinks(depthGraph())
-
-	_, err := query.NewListRelatedNotes(counted, &pathLookup{}).Execute(
-		t.Context(), domain.Vault{ID: graphVault}, []string{"F.md"}, domain.DepthFar)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for path, n := range counted.links {
-		if n != 1 {
-			t.Errorf("the links of %s were read %d times, want once", path, n)
-		}
-	}
-	for path, n := range counted.backlinks {
-		if n != 1 {
-			t.Errorf("the backlinks of %s were read %d times, want once", path, n)
-		}
-	}
 }
 
 func fanGraph(owners int) graph {

@@ -18,19 +18,6 @@ func (NoDetection) Detect(string)                           {}
 func (NoDetection) Refresh()                                {}
 func (NoDetection) WatchChanges() (<-chan struct{}, func()) { return nil, func() {} }
 
-// EmptyNoteQueries is an index that holds no vault, no note and no name.
-type EmptyNoteQueries struct{}
-
-func (EmptyNoteQueries) ListNamedPaths(context.Context, domain.VaultID, string) ([]string, error) {
-	return nil, nil
-}
-
-func (EmptyNoteQueries) GetNotes(context.Context, domain.VaultID, []string) (map[string]domain.NoteRef, error) {
-	return nil, nil
-}
-
-func (EmptyNoteQueries) Has(context.Context, domain.VaultID) (bool, error) { return false, nil }
-
 // EmptySourceBacklog is the backlog of an index that has no source to cut again.
 type EmptySourceBacklog struct{}
 

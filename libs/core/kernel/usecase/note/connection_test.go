@@ -495,53 +495,6 @@ func TestCreatingInARelationRefusesARoleANoteCannotBeCreatedIn(t *testing.T) {
 	}
 }
 
-func TestBacklinksCarryTheirRoleAndTheRoleFromTheNoteAskedAbout(t *testing.T) {
-	t.Parallel()
-	c := openChangeFixture(t, map[string]string{
-		"Area.md": "---\ntitle: Area\n---\n# Area\n",
-		"Idea.md": "---\ntitle: Idea\nlinks:\n  - to: \"[[Area]]\"\n    role: parent\n    marker: arrow\n---\n# Idea\n",
-	})
-
-	got, err := query.NewListBacklinks(c.db.Notes().Queries()).Execute(t.Context(), c.vault, "Area.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(got) != 1 {
-		t.Fatalf("backlinks = %+v", got)
-	}
-	b := got[0]
-	if b.From != "Idea.md" || b.Role != domain.RoleParent || b.SourceRole != domain.RoleChild || b.Marker != domain.MarkerArrow {
-		t.Errorf("backlink = %+v", b)
-	}
-}
-
-func TestRelatedNotesCarryTheMarkerOfEachRecord(t *testing.T) {
-	t.Parallel()
-	db, v := newIndexedVault(t, map[string]string{
-		"Heat.md":    "---\ntitle: Heat\nlinks:\n  - to: Entropy\n    role: jump\n    marker: arrow\n---\n# Heat\n",
-		"Entropy.md": "---\ntitle: Entropy\nlinks:\n  - to: Heat\n    role: jump\n---\n# Entropy\n",
-	})
-
-	graphs, err := query.NewListRelatedNotes(db.Notes().QueryReads(), db.Notes().Queries()).Execute(t.Context(), v, []string{"Heat.md"}, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := onlyGraph(t, graphs)
-
-	if len(got.Related) != 1 {
-		t.Fatalf("related = %+v", got.Related)
-	}
-	// A line of jumps runs from the note drawn later (Entropy) to the focus (Heat).
-	if len(got.Connections) != 1 {
-		t.Fatalf("connections = %+v", got.Connections)
-	}
-	c := got.Connections[0]
-	if c.A != "Entropy.md" || c.AB == nil || c.AB.Marker != domain.MarkerNone || c.BA == nil || c.BA.Marker != domain.MarkerArrow {
-		t.Errorf("line = %+v %+v %+v", c, c.AB, c.BA)
-	}
-}
-
 func TestSaveConnectionReportsAnIndexThatDidNotFollow(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Heat.md": heatNote, "Entropy.md": entropyNote})

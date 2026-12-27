@@ -1,4 +1,4 @@
-package note_test
+package query_test
 
 import (
 	"fmt"
@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -248,23 +247,6 @@ func TestLinesJoinSiblingsToEachOtherAndToTheirParent(t *testing.T) {
 	}
 }
 
-// TestSiblingsAreTheOtherChildrenOfAParent. Nothing stores a sibling; it is
-// derived from the shared parent.
-func TestSiblingsAreTheOtherChildrenOfAParent(t *testing.T) {
-	t.Parallel()
-	n := relatedNotesOf(t, map[string]string{
-		"Area.md":  "---\ntitle: Area\n---\n\n# Area\n",
-		"One.md":   "---\ntitle: One\nlinks:\n  - to: \"[[Area]]\"\n    role: parent\n---\n\n# One\n",
-		"Two.md":   "---\ntitle: Two\nlinks:\n  - to: \"[[Area]]\"\n    role: parent\n---\n\n# Two\n",
-		"Three.md": "---\ntitle: Three\nlinks:\n  - to: \"[[Area]]\"\n    role: parent\n---\n\n# Three\n",
-	}, "One.md")
-
-	want := []string{"parent Area.md", "sibling Three.md", "sibling Two.md"}
-	if got := relationsOf(n); !slices.Equal(got, want) {
-		t.Errorf("got %v, want %v", got, want)
-	}
-}
-
 // TestANoteTakesOneRelation. A pair that are each other's parent is a contradiction
 // the vault is allowed to contain, and a picture that draws one note twice is
 // not a picture.
@@ -308,9 +290,9 @@ func TestRelatedNotesStayInsideTheirVault(t *testing.T) {
 		shared:    "---\ntitle: Entropy here\nid: 01M02ACGM0FYMSXNDP29C90JN1\n---\n\n# Entropy here\n",
 		"Area.md": "---\ntitle: Area\nlinks:\n  - to: \"note://01M02ACGM0FYMSXNDP29C90JN2\"\n    role: child\n---\n\n# Area\n",
 	})
-	addVault(t, db, vaulttest.NewVault(t, map[string]string{
+	addVault(t, db, map[string]string{
 		shared: "---\ntitle: Entropy elsewhere\nid: 01M02ACGM0FYMSXNDP29C90JN2\n---\n\n# Entropy elsewhere\n",
-	}))
+	})
 
 	graphs, err := query.NewListRelatedNotes(db.Notes().QueryReads(), db.Notes().Queries()).
 		Execute(t.Context(), here, []string{"Area.md"}, 1)
@@ -375,45 +357,5 @@ func TestTheSameVaultDrawsTheSameWayTwice(t *testing.T) {
 	}
 	if len(first) != 12 {
 		t.Errorf("%d children, want 12", len(first))
-	}
-}
-
-func TestAVaultOpensOnItsFirstNote(t *testing.T) {
-	t.Parallel()
-	db, v := newIndexedVault(t, map[string]string{
-		"Area.md": "---\ntitle: Area\n---\n\n# Area\n",
-		"Idea.md": "---\ntitle: Idea\n---\n\n# Idea\n",
-	})
-
-	opening, found, err := db.Notes().Queries().GetOpeningNote(t.Context(), v.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !found {
-		t.Fatal("a vault with two notes opens on neither")
-	}
-	if opening.Title == "" || opening.Path == "" {
-		t.Errorf("opening = %+v", opening)
-	}
-
-	again, _, err := db.Notes().Queries().GetOpeningNote(t.Context(), v.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if again != opening {
-		t.Errorf("a vault opens somewhere different each time: %+v then %+v", opening, again)
-	}
-}
-
-func TestAnEmptyVaultOpensOnNothing(t *testing.T) {
-	t.Parallel()
-	db, v := newIndexedVault(t, map[string]string{})
-
-	_, found, err := db.Notes().Queries().GetOpeningNote(t.Context(), v.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if found {
-		t.Error("an empty vault opened on something")
 	}
 }

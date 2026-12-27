@@ -228,12 +228,12 @@ func TestARenamedNoteIsStillReachedByTheLinksThatNameIt(t *testing.T) {
 				t.Fatalf("no link can be written by the name of %q", renamed.Path)
 			}
 
-			found := links(t, c.db, c.vault, "Heat.md")
-			if len(found.Links) != 1 {
-				t.Fatalf("want the one link, got %+v", found.Links)
+			found := c.listLinks(t, "Heat.md")
+			if len(found) != 1 {
+				t.Fatalf("want the one link, got %+v", found)
 			}
-			if found.Links[0].To != renamed.Path {
-				t.Errorf("the link reaches %q, and the note is at %q", found.Links[0].To, renamed.Path)
+			if found[0].To != renamed.Path {
+				t.Errorf("the link reaches %q, and the note is at %q", found[0].To, renamed.Path)
 			}
 		})
 	}
@@ -448,9 +448,9 @@ func TestRenamingRepairsALinkThatStoppedResolving(t *testing.T) {
 		t.Fatalf("want the note whose link broke, got %+v", renamed.Moved)
 	}
 
-	found := links(t, c.db, c.vault, "physics/Heat.md")
-	if len(found.Links) != 1 || found.Links[0].To != renamed.Path {
-		t.Errorf("the repaired link does not reach the note: %+v", found.Links)
+	found := c.listLinks(t, "physics/Heat.md")
+	if len(found) != 1 || found[0].To != renamed.Path {
+		t.Errorf("the repaired link does not reach the note: %+v", found)
 	}
 }
 
