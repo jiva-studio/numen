@@ -1,6 +1,6 @@
 // Package hosttestimporters is the check `go/hosttest-importers`, run on the tree with the planted violations that prove it.
 //
-// importers.json names the folders whose Go files import the fake host. Lines are only deleted from it.
+// testdata/importers.json names the folders whose Go files import the fake host. Lines are only deleted from it.
 package hosttestimporters
 
 import (

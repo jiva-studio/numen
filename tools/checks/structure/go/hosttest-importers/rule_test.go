@@ -12,7 +12,7 @@ import (
 
 const fakeHostDir = "libs/plugin/sdk-go/host/hosttest"
 
-//go:embed importers.json
+//go:embed testdata/importers.json
 var importersFile []byte
 
 func readAllowedImporters() ([]string, error) {
@@ -20,7 +20,7 @@ func readAllowedImporters() ([]string, error) {
 		Importers []string `json:"importers"`
 	}
 	if err := json.Unmarshal(importersFile, &list); err != nil {
-		return nil, fmt.Errorf("importers.json: %w", err)
+		return nil, fmt.Errorf("testdata/importers.json: %w", err)
 	}
 	return list.Importers, nil
 }
@@ -75,7 +75,7 @@ func listProblems(importers, allowed []string) []string {
 		problems = append(problems, dir+" imports the fake host "+fakeHostDir+": write a small stub of the port the code takes beside the test, or a case in tests/plugins on the real core")
 	}
 	for _, dir := range listMissing(allowed, importers) {
-		problems = append(problems, dir+" does not import the fake host "+fakeHostDir+": delete its line from importers.json")
+		problems = append(problems, dir+" does not import the fake host "+fakeHostDir+": delete its line from tools/checks/structure/go/hosttest-importers/testdata/importers.json")
 	}
 	return problems
 }
