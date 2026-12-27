@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -188,6 +189,7 @@ func TestPresetMethodsReturnTheErrorOfTheCall(t *testing.T) {
 		call func(context.Context, *scheduling, *api.Settings) (api.ErrorCode, error)
 		want api.ErrorCode
 		code server.ErrorCode
+		text string
 	}{
 		{name: "writing a preset that changed since the read", want: api.ErrorCodeConflict, call: func(ctx context.Context, f *scheduling, settings *api.Settings) (api.ErrorCode, error) {
 			settings.MinutesADay = 35
@@ -211,7 +213,7 @@ func TestPresetMethodsReturnTheErrorOfTheCall(t *testing.T) {
 			_, err := f.writes.WritePreset(ctx, &api.WritePresetRequest{Path: "Sanskrit.md", Settings: settings})
 			return api.ErrorCodeUnspecified, err
 		}},
-		{name: "writing a date that is not a date", code: server.CodeInvalidArgument, call: func(ctx context.Context, f *scheduling, settings *api.Settings) (api.ErrorCode, error) {
+		{name: "writing a date that is not a date", code: server.CodeInvalidArgument, text: "30 September", call: func(ctx context.Context, f *scheduling, settings *api.Settings) (api.ErrorCode, error) {
 			settings.ByDate = "30 September"
 			_, err := f.writes.WritePreset(ctx, &api.WritePresetRequest{Path: "Sanskrit.md", Settings: settings})
 			return api.ErrorCodeUnspecified, err
@@ -228,8 +230,8 @@ func TestPresetMethodsReturnTheErrorOfTheCall(t *testing.T) {
 
 			got, err := c.call(t.Context(), f, readPreset(t, f, "Sanskrit.md").Preset.Settings)
 
-			if got != c.want || codeOf(err) != c.code {
-				t.Errorf("the call returned %q and %v, want %q and the code %q", got, err, c.want, c.code)
+			if got != c.want || codeOf(err) != c.code || !strings.Contains(fmt.Sprint(err), c.text) {
+				t.Errorf("the call returned %q and %v, want %q and the code %q with the text %q", got, err, c.want, c.code, c.text)
 			}
 			for path, content := range notes {
 				if onDisk(t, f.root, path) != content {
