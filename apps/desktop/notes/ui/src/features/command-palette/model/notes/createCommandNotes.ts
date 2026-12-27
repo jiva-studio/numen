@@ -1,4 +1,5 @@
 import type { Notes } from '@/shared/model/command'
+import type { StoredNotes } from '../../types'
 import type { WindowTabs } from '@/entities/tab'
 
 type TabsOfWindow = Pick<WindowTabs, 'tabs' | 'panes'>
@@ -30,7 +31,7 @@ function findActiveTabAt(windowTabs: TabsOfWindow, path: string): string | null 
  * The open files a command can access: those held by the note editors, and those
  * a tab kind serves.
  */
-export function createCommandNotes(reached: Notes, windowTabs: TabsOfWindow): Notes {
+export function createCommandNotes(reached: StoredNotes, windowTabs: TabsOfWindow): Notes {
   const getTab = (id: string) => windowTabs.tabs.getTab(id)
   return {
     openFile: (path, title, placement, place) => reached.openFile(path, title, placement, place),
@@ -43,7 +44,7 @@ export function createCommandNotes(reached: Notes, windowTabs: TabsOfWindow): No
     },
     isAsking: (id: string) => {
       const tab = getTab(id)
-      return reached.isAsking(id) || (tab?.kind.events?.isAsking?.(tab.state) ?? false)
+      return tab?.kind.events?.isAsking?.(tab.state) ?? false
     },
     flushPending: async (id: string) => {
       await reached.flushPending(id)

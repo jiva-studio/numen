@@ -7,6 +7,7 @@ const COMPONENT = "libs/ui/components/src/Shed.stories.ts";
 const SHELL = "libs/ui/workbench/src/Shed.stories.ts";
 const PLUGIN = "plugins/tools-shed/frontend/Shed.stories.ts";
 const PLUGIN_SHOTS = "plugins/tools-shed/frontend/Shed.shots.stories.ts";
+const PLUGIN_BOOK = "tools/plugin-stories/src/Shed.stories.ts";
 const DESKTOP = "apps/desktop/notes/ui/src/Shed.stories.ts";
 const PHONE_SHOTS = "apps/mobile/notes/ui/src/Shed.shots.stories.ts";
 
@@ -25,6 +26,7 @@ describe("the tree of the story titles", () => {
         at("apps/mobile/notes/ui/src/Shed.stories.ts", "Screens/Phone/Home/Search"),
         at(PLUGIN, "Plugins/Garden Shed/Tool rack"),
         at(PLUGIN_SHOTS, "Screenshots/Desktop/Manual/Tool rack", "Rakes"),
+        at(PLUGIN_BOOK, "Components/Common/Controls/Key order"),
         at(PHONE_SHOTS, "Screenshots/Phone/Google Play/Home"),
       ),
       [],
@@ -57,6 +59,12 @@ describe("the tree of the story titles", () => {
       PHONE_SHOTS,
       "Screenshots/Desktop/Video/Tour",
       "Screenshots/Desktop/Video/Tour is under none of Screens/Phone, Screenshots/Phone, the places of its folder",
+    ],
+    [
+      "another group in the Storybook of the plugins",
+      PLUGIN_BOOK,
+      "Components/Common/Content/Shed",
+      "Components/Common/Content/Shed is under none of Components/Common/Controls, the places of its folder",
     ],
     ["a folder without a place", "libs/plugin/manager/src/Shed.stories.ts", "Screens/Desktop/Settings/Shed", "Screens/Desktop/Settings/Shed is in a folder the tree has no place for"],
   ]) {

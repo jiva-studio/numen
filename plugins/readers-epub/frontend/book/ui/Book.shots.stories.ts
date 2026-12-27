@@ -1,5 +1,6 @@
 /** The picture of the EPUB reader in the window. */
 import type { Decorator, Meta, StoryObj } from '@storybook/vue3-vite'
+import { BookOpen, FileText } from '@lucide/vue'
 import { activeReading } from '../fixtures/activeReading'
 import { createChapter, type Run } from '../fixtures/book'
 
@@ -59,8 +60,8 @@ export const BookInTheWindow: Story = {
   parameters: {
     frame: {
       place: 'tab',
-      tab: { title: 'On Heat and Order', icon: 'book' },
-      otherTabs: [{ title: 'Carnot cycle', icon: 'note' }],
+      tab: { title: 'On Heat and Order', icon: BookOpen },
+      otherTabs: [{ title: 'Carnot cycle', icon: FileText }],
       selected: 'Reading/On Heat and Order.epub',
     },
     screenshot: [{ name: 'book' }],

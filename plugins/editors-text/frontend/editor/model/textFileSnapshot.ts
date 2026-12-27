@@ -5,6 +5,8 @@ import { findLineBreak, type LineBreak } from '../lib/lineBreak'
 export interface TextDocument {
   getLines(): readonly string[]
   getText(): string
+  /** Whether the keyboard composes a word, which a change of the text would cut. */
+  isComposing(): boolean
   replace(text: string): void
 }
 
@@ -15,6 +17,7 @@ function holdText(text: string): TextDocument {
   return {
     getLines: () => held.split('\n'),
     getText: () => held,
+    isComposing: () => false,
     replace: (next) => {
       held = toDocumentText(next)
     },
@@ -23,8 +26,8 @@ function holdText(text: string): TextDocument {
 
 /**
  * What the editor shows of one file against what the disk held when it was last read or written: the line
- * break the file uses, the fingerprint a write is made over, the text that was saved, and the file as the
- * disk holds it when it changed under the person.
+ * break the file uses, the fingerprint a write is made over, the text that was saved, and the text of a
+ * write that got no answer, so it is not known whether the file has it.
  */
 export function createTextFileSnapshot() {
   const snapshot = {
@@ -32,14 +35,17 @@ export function createTextFileSnapshot() {
     lineBreak: '\n' as LineBreak,
     baseline: null as string | null,
     saved: '',
-    onDisk: null as FileText | null,
+    unanswered: null as string | null,
     isWriteForced: false,
     /** Counts the reads and writes begun, so a read that answers after a later one is known as older. */
     generation: 0,
 
     isDirty(): boolean {
       const { shown } = snapshot
-      return shown !== null && (snapshot.isWriteForced || shown.getText() !== snapshot.saved)
+      if (shown === null) return false
+      return (
+        snapshot.isWriteForced || snapshot.unanswered !== null || shown.getText() !== snapshot.saved
+      )
     },
 
     /** Takes the line break, the fingerprint and the text of a file the disk answered. */
@@ -52,16 +58,24 @@ export function createTextFileSnapshot() {
     /** Shows the file in the editor, forgetting what was held against it. */
     show(file: FileText): void {
       snapshot.read(file)
-      snapshot.onDisk = null
+      snapshot.unanswered = null
       snapshot.isWriteForced = false
       snapshot.shown?.replace(file.text)
     },
 
-    /** The person keeps their text over the file: it is written even if it did not change, over the fingerprint of the file that is there, or over none where the file is gone. */
-    keepMine(isGone: boolean): void {
-      snapshot.isWriteForced ||= isGone
-      snapshot.baseline = isGone ? null : (snapshot.onDisk?.at ?? snapshot.baseline)
-      snapshot.onDisk = null
+    /** The person makes the file again: its text is written even if it did not change, over no fingerprint. */
+    recreate(): void {
+      snapshot.isWriteForced = true
+      snapshot.baseline = null
+    },
+
+    /** The file was read after a write that got no answer: if it has the text of that write, the write was done. */
+    settleUnanswered(found: FileText | null): void {
+      const { unanswered } = snapshot
+      snapshot.unanswered = null
+      if (!found || unanswered === null || toDocumentText(found.text) !== unanswered) return
+      snapshot.baseline = found.at
+      snapshot.saved = unanswered
     },
 
     /** Keeps the text of an editor that goes away, so it is written without the editor. */

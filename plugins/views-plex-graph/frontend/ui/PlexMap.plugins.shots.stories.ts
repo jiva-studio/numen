@@ -2,6 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
+import { Waypoints } from '@lucide/vue'
 import { WIDE } from '../fixtures/entropy'
 import { RELATION_NAMES } from '../lib/layout/relation'
 import type { PlexGraph } from '../lib/plexGraph'
@@ -21,7 +22,7 @@ export const InTheWindow: Story = {
   parameters: {
     frame: {
       place: 'tab',
-      tab: { title: 'Entropy', icon: 'plex' },
+      tab: { title: 'Entropy', icon: Waypoints },
       note: 'after',
       share: 0.6,
       selected: 'Physics/Entropy.md',
@@ -48,7 +49,7 @@ export const OnWindows: Story = {
   parameters: {
     frame: {
       place: 'tab',
-      tab: { title: 'Entropy', icon: 'plex' },
+      tab: { title: 'Entropy', icon: Waypoints },
       note: 'before',
       share: 0.5,
       files: false,

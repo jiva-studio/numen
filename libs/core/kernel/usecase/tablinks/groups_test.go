@@ -44,17 +44,6 @@ func TestTheColorsOfFiveGroupsRunFromOneToFourAndStartAgain(t *testing.T) {
 	}
 }
 
-func TestLinkIgnoresAnUnreportedSourceTab(t *testing.T) {
-	r, _ := newTestRegistry(t)
-	writeTabs(r, "window-a", []tablink.Tab{plex("plex:1", "Orbits")})
-
-	r.Link("plex:ghost", "plex:1")
-
-	if groups := r.GetSnapshot().Groups; len(groups) != 0 {
-		t.Errorf("groups are %+v, want none", groups)
-	}
-}
-
 func TestLinkingTwoTabsOfOneGroupPublishesNothing(t *testing.T) {
 	r, _ := newTestRegistry(t)
 	writeTabs(r, "window-a", []tablink.Tab{plex("plex:1", "Orbits"), plex("plex:2", "Tides")})

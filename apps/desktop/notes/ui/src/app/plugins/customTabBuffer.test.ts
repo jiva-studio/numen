@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
+import { getWriteDelay } from '@numen/ui'
 import { useOpenNotes, flattenOpenNotes } from '@/entities/note'
 import {
   createCustomTabKind,
@@ -10,42 +11,14 @@ import {
   NO_WINDOW,
 } from '@numen/plugin-host'
 import { blank } from '@/testing/stubs'
-import { answerNotes, type NoteCore as Notes } from '@/testing/noteCore'
+import { answerNotes, createNoteFiles, type NoteCore as Notes } from '@/testing/noteCore'
 
-const statFile = (body: string): string => `1:0: 1 at:${body}`
-
-const openNotes = (core: Notes, how: Parameters<typeof useOpenNotes>[1]) => {
-  return flattenOpenNotes(useOpenNotes(answerNotes(core), how))
-}
-
-function createFiles() {
-  const files = new Map<string, string>()
-  const core: Notes = {
-    read: async (path) =>
-      files.has(path)
-        ? { ok: true, value: { body: files.get(path) ?? '', at: statFile(files.get(path) ?? '') } }
-        : { ok: false, error: 'notFound' },
-    write: async (path, body, seen) => {
-      const existing = files.get(path)
-      if (
-        seen &&
-        existing !== undefined &&
-        existing !== seen.prose &&
-        statFile(existing) !== seen.stat
-      ) {
-        return { ok: false, error: 'changed' }
-      }
-      files.set(path, body)
-      return { ok: true, value: { body: '', at: statFile(body) } }
-    },
-  }
-  return { core, files }
-}
+const openNotes = (core: Notes) => flattenOpenNotes(useOpenNotes(answerNotes(core)))
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
-const wait = (ms = 20) => vi.advanceTimersByTimeAsync(ms)
+const wait = () => vi.advanceTimersByTimeAsync(getWriteDelay(0, 0))
 
 interface BufferedState {
   readonly path: string
@@ -54,13 +27,12 @@ interface BufferedState {
   readonly fileConflict: { readonly value: string | null }
   updateBody(body: string): void
   keepMine(): void
-  takeFile(): void
 }
 
 function openNoteTab(path: string) {
-  const { core, files } = createFiles()
+  const { core, files, copies } = createNoteFiles()
   files.set(path, 'The tide turns at noon.')
-  const notes = openNotes(core, { limits: { quiet: 1, bound: 5 } })
+  const notes = openNotes(core)
   const kind = createCustomTabKind(
     'md.numen.notes',
     pickCustomTabParts({ kind: 'note', component: blank, title: 'Note' }),
@@ -74,7 +46,7 @@ function openNoteTab(path: string) {
   )
   const scope = effectScope(true)
   const state = scope.run(() => kind.open(path, 'note:tab')) as unknown as BufferedState
-  return { state, notes, files, scope }
+  return { state, notes, files, copies, scope }
 }
 
 describe('a note tab of the note kind', () => {
@@ -101,37 +73,37 @@ describe('a note tab of the note kind', () => {
     expect(state.fileConflict.value).toBeNull()
   })
 
-  it('pauses saving when the file changed under unsaved text, and keeps the text on request', async () => {
-    const { state, files } = openNoteTab('notes/Tide.md')
+  it('writes unsaved text over a file that changed, and keeps the other version in a copy', async () => {
+    const { state, files, copies } = openNoteTab('notes/Tide.md')
     await wait()
 
     files.set('notes/Tide.md', 'Written by another program.')
     state.updateBody('Typed in the window.')
     await wait()
 
-    expect(state.fileConflict.value).toBe('stale')
-    expect(files.get('notes/Tide.md')).toBe('Written by another program.')
+    expect(state.fileConflict.value).toBeNull()
+    expect(state.body.value).toBe('Typed in the window.')
+    expect(files.get('notes/Tide.md')).toBe('Typed in the window.')
+    expect(copies).toEqual([{ path: 'notes/Tide.md', body: 'Written by another program.' }])
+  })
+
+  it('pauses saving when the file is removed, and writes it again on request', async () => {
+    const { state, notes, files } = openNoteTab('notes/Tide.md')
+    await wait()
+
+    files.delete('notes/Tide.md')
+    notes.applyPathChanges(['notes/Tide.md'])
+    await wait()
+    state.updateBody('Typed in the window.')
+    await wait()
+    expect(state.fileConflict.value).toBe('gone')
+    expect(files.has('notes/Tide.md')).toBe(false)
 
     state.keepMine()
     await wait()
 
     expect(files.get('notes/Tide.md')).toBe('Typed in the window.')
     expect(state.fileConflict.value).toBeNull()
-  })
-
-  it('takes the file and drops the unsaved text on request', async () => {
-    const { state, files } = openNoteTab('notes/Tide.md')
-    await wait()
-    files.set('notes/Tide.md', 'Written by another program.')
-    state.updateBody('Typed in the window.')
-    await wait()
-
-    state.takeFile()
-    await wait()
-
-    expect(state.body.value).toBe('Written by another program.')
-    expect(state.fileConflict.value).toBeNull()
-    expect(files.get('notes/Tide.md')).toBe('Written by another program.')
   })
 
   it('follows its note to the name it is renamed to', async () => {
@@ -171,9 +143,9 @@ describe('the links of a note tab of the note kind', () => {
   /** A tab whose host answers searches, headings and addresses from what a test puts in it. */
   function openLinkingTab() {
     const openCalls: { path: string; placement?: string }[] = []
-    const { core, files } = createFiles()
+    const { core, files } = createNoteFiles()
     files.set('notes/Tide.md', 'See [[Entropy]].')
-    const notes = openNotes(core, { limits: { quiet: 1, bound: 5 } })
+    const notes = openNotes(core)
     const kind = createCustomTabKind(
       'md.numen.notes',
       pickCustomTabParts({ kind: 'note', component: blank, title: 'Note' }),

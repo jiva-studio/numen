@@ -1,51 +1,30 @@
 import type { Preview } from '@storybook/vue3-vite'
-import { configure } from 'storybook/test'
+import { reachCheck, type Proof } from '../../../../../libs/ui/components/.storybook/check'
+import { sharedPreview } from '../../../../../libs/ui/components/.storybook/sharedPreview'
 import '@numen/ui/styles.css'
 import '@numen/workbench/styles.css'
 import '@numen/plugin-manager'
 import './preview.css'
 
-// A story waits on a real browser drawing a frame, and two engines draw at
-// once on one machine.
-configure({ asyncUtilTimeout: 5_000 })
+/**
+ * The story the keyboard walk is proved against. The number is the fewest stops
+ * of its tab order in either engine: WebKit on macOS does not stop on buttons,
+ * so WebKit finds ten stops there where Chromium finds twenty-six.
+ */
+const PROOF: Proof = {
+  story: 'screens-desktop-settings-settings-tab--settings-in-groups',
+  stops: 10,
+}
 
 const preview: Preview = {
+  ...sharedPreview,
   loaders: [
     async () => {
       await document.fonts.ready
       return {}
     },
   ],
-  parameters: {
-    layout: 'fullscreen',
-    backgrounds: { disable: true },
-    options: {
-      storySort: { order: ['Components', 'Screens', 'Plugins', 'Screenshots'] },
-    },
-  },
-  decorators: [
-    (story, context) => {
-      const theme = context.globals['theme'] === 'dark' ? 'dark' : 'light'
-      document.documentElement.style.colorScheme = theme
-      document.documentElement.dataset['theme'] = theme
-      return { components: { story }, template: '<story />' }
-    },
-  ],
-  globalTypes: {
-    theme: {
-      description: 'Light or dark, as the viewer would see it',
-      toolbar: {
-        title: 'Theme',
-        icon: 'circlehollow',
-        items: [
-          { value: 'light', icon: 'sun', title: 'Light' },
-          { value: 'dark', icon: 'moon', title: 'Dark' },
-        ],
-        dynamicTitle: true,
-      },
-    },
-  },
-  initialGlobals: { theme: 'light' },
+  afterEach: reachCheck(PROOF),
 }
 
 export default preview

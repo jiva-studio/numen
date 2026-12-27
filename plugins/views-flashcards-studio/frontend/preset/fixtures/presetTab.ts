@@ -4,29 +4,14 @@ import { ref, shallowRef } from 'vue'
 import {
   DEFAULTS,
   type Curve,
-  type Point,
   type PresetCounts,
   type Settings,
   type SettingsBounds,
 } from '../../lib/presets'
 import { StopReason } from '../../lib/stop'
 import type { PresetTabState } from '../model/types'
+import { buildPoint } from './point'
 import PresetTab from '../ui/PresetTab.vue'
-
-const buildPoint = (overrides: Partial<Point> = {}): Point => ({
-  reviews: 0,
-  minutes: 0,
-  retained: 0,
-  due: 0,
-  through: 0,
-  canLearnEveryCard: true,
-  closed: [],
-  clears: 0,
-  learned: 0,
-  short: 0,
-  backlog: [],
-  ...overrides,
-})
 
 const buildCurve = (overrides: Partial<Curve> = {}): Curve => ({
   goal: 'minutes',

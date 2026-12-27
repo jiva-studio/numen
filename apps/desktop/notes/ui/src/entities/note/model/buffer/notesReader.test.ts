@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
-import { asFailure, asValue } from '@numen/result'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { asValue } from '@numen/result'
+import { getWriteDelay } from '@numen/ui'
 import { computed, watch } from 'vue'
-import { answerNotes, type NoteCore as Notes } from '@/testing/noteCore'
+import { answerNotes, createNoteFiles, statFile, type NoteCore as Notes } from '@/testing/noteCore'
 import { useOpenNotes, flattenOpenNotes, type OpenNotesOptions } from './notes'
 
 const openNotes = (core: Partial<Notes>, how?: OpenNotesOptions) => {
@@ -12,53 +13,28 @@ function rethrow(error: unknown): never {
   throw error
 }
 
-const statFile = (body: string): string => `1:0: 1 at:${body}`
-
-function fake(overrides: Partial<Notes> = {}) {
-  const files = new Map<string, string>()
-  const wrote: { path: string; body: string }[] = []
-  const core: Notes = {
-    read: async (path) =>
-      files.has(path)
-        ? asValue({ body: files.get(path) ?? '', at: statFile(files.get(path) ?? '') })
-        : asFailure('notFound'),
-    write: async (path, body, seen) => {
-      wrote.push({ path, body })
-      const existing = files.get(path)
-      // A note still holding either the prose or the file that prose came out of
-      // is the note this caller read.
-      if (
-        seen &&
-        existing !== undefined &&
-        existing !== seen.prose &&
-        statFile(existing) !== seen.stat
-      ) {
-        return asFailure('changed' as const)
-      }
-      files.set(path, body)
-      return asValue({ body: '', at: statFile(body) })
-    },
-    ...overrides,
-  }
-  return { core, files, wrote }
-}
-
-/** The timer of the machine, kept from the fake timers some tests install. */
+/** The timer of the machine, kept from the fake timers of the tests. */
 const turn = globalThis.setTimeout
 
 const settle = async () => {
   for (let i = 0; i < 4; i++) await new Promise((resolve) => turn(resolve, 0))
 }
 
-const quick = { quiet: 1, bound: 5 }
+const waitForSave = async () => {
+  await vi.advanceTimersByTimeAsync(getWriteDelay(0, 0))
+  await settle()
+}
+
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => vi.useRealTimers())
 
 describe('a reader of one open note', () => {
   /** Two notes open, each with a computed that counts how often it is evaluated. */
   const createReaders = async () => {
-    const { core, files } = fake()
+    const { core, files } = createNoteFiles()
     files.set('A.md', 'a')
     files.set('B.md', 'b')
-    const notes = openNotes(core, { limits: { quiet: 1000, bound: 5000 } })
+    const notes = openNotes(core)
     notes.open('A.md')
     notes.open('B.md')
     await settle()
@@ -103,10 +79,10 @@ describe('a reader of one open note', () => {
 
 describe('the ids of the open notes', () => {
   it('are read again when a note is opened or closed, and only then', async () => {
-    const { core, files } = fake()
+    const { core, files } = createNoteFiles()
     files.set('A.md', 'a')
     files.set('B.md', 'b')
-    const notes = openNotes(core, { limits: quick })
+    const notes = openNotes(core)
     const observed: string[][] = []
     const stop = watch(
       () => [...notes.getOpenIds()],
@@ -132,9 +108,9 @@ describe('the ids of the open notes', () => {
   })
 
   it('keep the order of opening and the history of a note across typing', async () => {
-    const { core, files, wrote } = fake()
+    const { core, files, wrote } = createNoteFiles()
     files.set('A.md', 'a')
-    const notes = openNotes(core, { limits: quick })
+    const notes = openNotes(core)
     notes.open('A.md')
     await settle()
 
@@ -143,36 +119,16 @@ describe('the ids of the open notes', () => {
     expect(notes.getOpenNote('A.md')).toMatchObject({ body: 'a12', state: 'unsaved' })
     expect(notes.getOpenIds()).toEqual(['A.md'])
 
-    await vi.waitFor(() => expect(wrote.at(-1)?.body).toBe('a12'))
+    await waitForSave()
+    expect(wrote.at(-1)?.body).toBe('a12')
     expect(notes.getOpenNote('A.md').state).toBe('clean')
-  })
-})
-
-describe('the limits a store is given', () => {
-  it('set how long the text is still before it is written', async () => {
-    vi.useFakeTimers()
-    try {
-      const { core, files, wrote } = fake()
-      files.set('Heat.md', 'one')
-      const notes = openNotes(core, { limits: { quiet: 50, bound: 500 } })
-      notes.open('Heat.md')
-      await settle()
-
-      notes.setBody('Heat.md', 'one two')
-      vi.advanceTimersByTime(60)
-      await settle()
-
-      expect(wrote).toHaveLength(1)
-    } finally {
-      vi.useRealTimers()
-    }
   })
 })
 
 describe('an id the store does not hold', () => {
   it('is turned by nothing that is sent to it', () => {
-    const { core } = fake()
-    const notes = openNotes(core, { limits: quick })
+    const { core } = createNoteFiles()
+    const notes = openNotes(core)
 
     expect(() => {
       notes.setBody('ghost.md', 'text')
@@ -184,15 +140,15 @@ describe('an id the store does not hold', () => {
   })
 
   it('is closed at once', async () => {
-    const { core } = fake()
-    const notes = openNotes(core, { limits: quick })
+    const { core } = createNoteFiles()
+    const notes = openNotes(core)
 
     expect(await notes.close('ghost.md')).toBe(true)
   })
 
   it('is a note still loading, standing at no path or file, with nothing to say', () => {
-    const { core } = fake()
-    const notes = openNotes(core, { limits: quick })
+    const { core } = createNoteFiles()
+    const notes = openNotes(core)
 
     expect(notes.getOpenNote('ghost.md')).toEqual({
       path: '',
@@ -208,9 +164,9 @@ describe('an id the store does not hold', () => {
 
 describe('a note with nothing wrong', () => {
   it('has no error message', async () => {
-    const { core, files } = fake()
+    const { core, files } = createNoteFiles()
     files.set('Heat.md', 'one')
-    const notes = openNotes(core, { limits: quick })
+    const notes = openNotes(core)
     notes.open('Heat.md')
     await settle()
 
@@ -220,10 +176,10 @@ describe('a note with nothing wrong', () => {
 
 describe('a note replaced by what its file holds', () => {
   it('is announced by the path it remains at', async () => {
-    const { core, files } = fake()
+    const { core, files } = createNoteFiles()
     files.set('Heat.md', 'entropy grows')
     const onReplaced = vi.fn<(path: string) => void>()
-    const notes = openNotes(core, { limits: quick, onReplaced })
+    const notes = openNotes(core, { onReplaced })
 
     notes.open('tab-1', 'Heat.md')
     await settle()
@@ -235,10 +191,10 @@ describe('a note replaced by what its file holds', () => {
 
 describe('reloading a note that retained something', () => {
   it('shows an empty file as empty', async () => {
-    const { core, files } = fake()
+    const { core, files } = createNoteFiles()
     files.set('Heat.md', 'first body')
     files.set('Cold.md', '')
-    const notes = openNotes(core, { limits: quick })
+    const notes = openNotes(core)
     notes.open('Heat.md')
     await settle()
 
@@ -249,53 +205,43 @@ describe('reloading a note that retained something', () => {
   })
 
   it('leaves no timer running for the text typed before it', async () => {
-    vi.useFakeTimers()
-    try {
-      const { core, files } = fake()
-      files.set('Heat.md', 'one')
-      const notes = openNotes(core, { limits: { quiet: 50, bound: 500 } })
-      notes.open('Heat.md')
-      await settle()
-      notes.setBody('Heat.md', 'one two')
-      expect(vi.getTimerCount()).toBe(1)
+    const { core, files } = createNoteFiles()
+    files.set('Heat.md', 'one')
+    const notes = openNotes(core)
+    notes.open('Heat.md')
+    await settle()
+    notes.setBody('Heat.md', 'one two')
+    expect(vi.getTimerCount()).toBe(1)
 
-      notes.reload('Heat.md')
+    notes.reload('Heat.md')
 
-      expect(vi.getTimerCount()).toBe(0)
-    } finally {
-      vi.useRealTimers()
-    }
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
 
 describe('closing a note', () => {
   it('leaves no timer running for the text it wrote', async () => {
-    vi.useFakeTimers()
-    try {
-      const { core, files } = fake()
-      files.set('Heat.md', 'one')
-      const notes = openNotes(core, { limits: { quiet: 50, bound: 500 } })
-      notes.open('Heat.md')
-      await settle()
-      notes.setBody('Heat.md', 'one two')
+    const { core, files } = createNoteFiles()
+    files.set('Heat.md', 'one')
+    const notes = openNotes(core)
+    notes.open('Heat.md')
+    await settle()
+    notes.setBody('Heat.md', 'one two')
 
-      expect(await notes.close('Heat.md')).toBe(true)
+    expect(await notes.close('Heat.md')).toBe(true)
 
-      expect(vi.getTimerCount()).toBe(0)
-    } finally {
-      vi.useRealTimers()
-    }
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('leaves no text behind', async () => {
-    const { core } = fake({
+    const { core } = createNoteFiles({
       read: async () =>
         asValue({
           body: 'What I made of it.',
           at: statFile('What I made of it.'),
         }),
     })
-    const notes = openNotes(core, { limits: quick })
+    const notes = openNotes(core)
     notes.open('Entropy.md')
     await settle()
 
@@ -305,7 +251,7 @@ describe('closing a note', () => {
   })
 
   it('is not answered while a write in the air is still being waited on', async () => {
-    const base = fake()
+    const base = createNoteFiles()
     base.files.set('Heat.md', 'one')
     let release: () => void = vi.fn()
     const gate = new Promise<void>((done) => {
@@ -314,14 +260,13 @@ describe('closing a note', () => {
     let calls = 0
     const core: Notes = {
       ...base.core,
-      write: async (path, body) => {
+      write: async (path, body, seen, isOtherVersionKept) => {
         calls += 1
         if (calls === 1) await gate
-        base.files.set(path, body)
-        return asValue({ body: '', at: statFile(body) })
+        return base.core.write(path, body, seen, isOtherVersionKept)
       },
     }
-    const notes = openNotes(core, { limits: { quiet: 10_000, bound: 50_000 } })
+    const notes = openNotes(core)
     notes.open('Heat.md')
     await settle()
     notes.setBody('Heat.md', 'one two')
@@ -336,21 +281,34 @@ describe('closing a note', () => {
     expect(answers).toEqual([])
 
     release()
-    await vi.waitFor(() => expect(answers).toEqual([true]))
+    await settle()
+    expect(answers).toEqual([true])
     expect(base.files.get('Heat.md')).toBe('one two three')
   })
 
-  it('answers that a stale note was kept open, every time it is requested', async () => {
-    const base = fake()
+  it('writes the text over a changed file and closes, with the other version in a copy', async () => {
+    const base = createNoteFiles()
     base.files.set('Heat.md', 'one')
-    const notes = openNotes(base.core, { limits: quick })
+    const notes = openNotes(base.core)
     notes.open('Heat.md')
     await settle()
     notes.setBody('Heat.md', 'mine')
     base.files.set('Heat.md', 'theirs')
-    notes.save('Heat.md')
+
+    expect(await notes.close('Heat.md')).toBe(true)
+
+    expect(base.files.get('Heat.md')).toBe('mine')
+    expect(base.copies).toEqual([{ path: 'Heat.md', body: 'theirs' }])
+  })
+
+  it('answers that a removed note with unsaved text was kept open, every time', async () => {
+    const base = createNoteFiles()
+    base.files.set('Heat.md', 'one')
+    const notes = openNotes(base.core)
+    notes.open('Heat.md')
     await settle()
-    expect(notes.getOpenNote('Heat.md').state).toBe('stale')
+    notes.setBody('Heat.md', 'mine')
+    base.files.delete('Heat.md')
 
     expect(await notes.close('Heat.md')).toBe(false)
     expect(await notes.close('Heat.md')).toBe(false)
@@ -361,15 +319,14 @@ describe('closing a note', () => {
 describe('a note that could not be written, closed, and opened again', () => {
   /** A core whose writes fail while `down.on` is set and succeed when it is cleared. */
   const createFlakyCore = () => {
-    const base = fake()
+    const base = createNoteFiles()
     base.files.set('Heat.md', 'one')
     const down = { on: true }
     const core: Notes = {
       ...base.core,
-      write: async (path, body) => {
+      write: async (path, body, seen, isOtherVersionKept) => {
         if (down.on) throw new Error('no transport')
-        base.files.set(path, body)
-        return asValue({ body: '', at: statFile(body) })
+        return base.core.write(path, body, seen, isOtherVersionKept)
       },
     }
     return { core, down }
@@ -377,11 +334,12 @@ describe('a note that could not be written, closed, and opened again', () => {
 
   it('is retained again, and is not closed by the writes of the note it was', async () => {
     const { core, down } = createFlakyCore()
-    const notes = openNotes(core, { limits: quick })
+    const notes = openNotes(core)
     notes.open('Heat.md')
     await settle()
     notes.setBody('Heat.md', 'one two')
-    await vi.waitFor(() => expect(notes.getOpenNote('Heat.md').state).toBe('stuck'))
+    await waitForSave()
+    expect(notes.getOpenNote('Heat.md').state).toBe('stuck')
     expect(await notes.close('Heat.md')).toBe(false)
     expect(await notes.close('Heat.md')).toBe(true)
 
@@ -389,28 +347,32 @@ describe('a note that could not be written, closed, and opened again', () => {
     notes.open('Heat.md')
     await settle()
     notes.setBody('Heat.md', 'three')
-    await vi.waitFor(() => expect(notes.getOpenNote('Heat.md').state).toBe('clean'))
+    await waitForSave()
+    expect(notes.getOpenNote('Heat.md').state).toBe('clean')
     expect(notes.has('Heat.md')).toBe(true)
 
     down.on = true
     notes.setBody('Heat.md', 'four')
-    await vi.waitFor(() => expect(notes.getOpenNote('Heat.md').state).toBe('stuck'))
+    await waitForSave()
+    expect(notes.getOpenNote('Heat.md').state).toBe('stuck')
     expect(await notes.close('Heat.md')).toBe(false)
   })
 
   it('is retained again once it is reloaded and fails again', async () => {
     const { core } = createFlakyCore()
-    const notes = openNotes(core, { limits: quick })
+    const notes = openNotes(core)
     notes.open('Heat.md')
     await settle()
     notes.setBody('Heat.md', 'one two')
-    await vi.waitFor(() => expect(notes.getOpenNote('Heat.md').state).toBe('stuck'))
+    await waitForSave()
+    expect(notes.getOpenNote('Heat.md').state).toBe('stuck')
     expect(await notes.close('Heat.md')).toBe(false)
 
     notes.reload('Heat.md')
     await settle()
     notes.setBody('Heat.md', 'three')
-    await vi.waitFor(() => expect(notes.getOpenNote('Heat.md').state).toBe('stuck'))
+    await waitForSave()
+    expect(notes.getOpenNote('Heat.md').state).toBe('stuck')
 
     expect(await notes.close('Heat.md')).toBe(false)
   })
@@ -434,16 +396,13 @@ describe('a note closed while its write is in flight', () => {
     const writeGate = new Promise<void>((done) => {
       releaseWrite = done
     })
-    const notes = openNotes(
-      {
-        read: async (path) => (reads.push(path), core.read(path)),
-        write: async (path, body, seen) => {
-          await writeGate
-          return core.write(path, body, seen)
-        },
+    const notes = openNotes({
+      read: async (path) => (reads.push(path), core.read(path)),
+      write: async (path, body, seen, isOtherVersionKept) => {
+        await writeGate
+        return core.write(path, body, seen, isOtherVersionKept)
       },
-      { limits: { quiet: 10_000, bound: 10_000 } },
-    )
+    })
     return { notes, reads, releaseWrite: () => releaseWrite() }
   }
 
@@ -461,7 +420,7 @@ describe('a note closed while its write is in flight', () => {
   }
 
   it('removes a note closed while its write is in flight', async () => {
-    const { core, files } = fake()
+    const { core, files } = createNoteFiles()
     files.set('Heat.md', 'one')
     const { notes, releaseWrite } = openGatedNotes(core)
 
@@ -473,7 +432,7 @@ describe('a note closed while its write is in flight', () => {
   })
 
   it('does not read the closed note again on a change in the vault', async () => {
-    const { core, files } = fake()
+    const { core, files } = createNoteFiles()
     files.set('Heat.md', 'one')
     const { notes, reads, releaseWrite } = openGatedNotes(core)
     await closeDuringSave(notes, releaseWrite)

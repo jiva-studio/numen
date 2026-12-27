@@ -1,5 +1,6 @@
 /** The picture of the PDF reader in the window. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { BookOpen } from '@lucide/vue'
 import { renderBook } from '../fixtures/scannedBook'
 import { Reading } from './ReaderManual.shots.stories'
 
@@ -18,8 +19,8 @@ export const InTheWindow: Story = {
   parameters: {
     frame: {
       place: 'tab',
-      tab: { title: 'Boltzmann 1877', icon: 'book' },
-      otherTabs: [{ title: 'Shannon 1948', icon: 'book' }],
+      tab: { title: 'Boltzmann 1877', icon: BookOpen },
+      otherTabs: [{ title: 'Shannon 1948', icon: BookOpen }],
       note: 'after',
       share: 0.55,
       notePath: 'Physics/The second law.md',

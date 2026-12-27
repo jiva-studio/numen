@@ -4,11 +4,13 @@
  */
 import { expect, type ViewportSize } from 'playwright/test'
 import { ApplicationDriver } from './application.js'
+import { isConflictCopy } from './conflict-copies.js'
 import { DevicesDriver } from './devices.js'
 import type { IdentityComputer } from './identity-seed.js'
 import { IdentityDriver } from './identity.js'
 import { SubscriptionDriver } from './subscription.js'
 import { Markers } from './markers.js'
+import { ReceivedFilesDriver } from './received-files.js'
 import { DEFAULT_VAULT } from './rules.js'
 import { Scenario } from './scenario.js'
 import { SettingsDriver } from './settings.js'
@@ -38,14 +40,6 @@ export interface Place {
 
 /** The path of a note a scenario names by its title. */
 export const getNotePath = (title: string): string => `${title}.md`
-
-const escapePattern = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/** The texts of the conflict copies of a note: the files named "Title (conflict 2026-11-23).md", with a number after the date once that name is taken. */
-export const findConflictCopies = (files: readonly { path: string; text: string }[], title: string): string[] => {
-  const pattern = new RegExp(`^${escapePattern(title)} \\(conflict \\d{4}-\\d{2}-\\d{2}(?: \\d+)?\\)\\.md$`)
-  return files.filter((file) => pattern.test(file.path)).map((file) => file.text.trimEnd())
-}
 
 /** What the first computer keeps of the person's account and vaults. */
 interface FirstComputer {
@@ -293,10 +287,12 @@ export class ComputerDriver {
     this.getScenario(computer).getWorld().writeNote(this.resolveVault(computer, vault), getNotePath(title), text)
   }
 
+  private getReceivedFiles(computer: ComputerName, vault: string | undefined): ReceivedFilesDriver {
+    return new ReceivedFilesDriver(this.getScenario(computer), this.resolveVault(computer, vault))
+  }
+
   private async expectNoteBy(holder: Holder, title: string, text: string, timeout: number): Promise<void> {
-    const world = this.getScenario(holder.computer).getWorld()
-    const name = this.resolveVault(holder.computer, holder.vault)
-    await expect.poll(() => world.readText(name, getNotePath(title))?.trimEnd(), { timeout }).toBe(text)
+    await this.getReceivedFiles(holder.computer, holder.vault).expectNote(getNotePath(title), text, timeout)
   }
 
   /** Makes the second computer ask for changes only when the server tells it to. */
@@ -328,16 +324,12 @@ export class ComputerDriver {
       this.expectNoteBy({ computer: 'second', vault: undefined }, title, text, ARRIVAL_LIMIT_MS).then(() => Date.now()),
     ])
     const latency = receivedAt - committedAt
-    expect(latency, 'the recipient read the note after the stand committed it').toBeGreaterThanOrEqual(0)
-    expect(latency, 'time from the stand commit to the second computer reading the note').toBeLessThanOrEqual(seconds * 1000)
+    expect(latency, 'the window of the recipient showed the note after the stand committed it').toBeGreaterThanOrEqual(0)
+    expect(latency, 'time from the stand commit to the window of the second computer showing the note').toBeLessThanOrEqual(seconds * 1000)
   }
 
   async expectConflictCopy(holder: Holder, title: string, text: string, vault: string | undefined): Promise<void> {
-    const world = this.getScenario(holder.computer).getWorld()
-    const name = this.resolveVault(holder.computer, holder.vault ?? vault)
-    await expect
-      .poll(() => findConflictCopies(world.listNoteFiles(name), title), { timeout: ARRIVAL_LIMIT_MS })
-      .toContain(text)
+    await this.getReceivedFiles(holder.computer, holder.vault ?? vault).expectConflictCopy(title, text, ARRIVAL_LIMIT_MS)
   }
 
   /** A conflict makes its copy in the pass that brings the other version, so the check looks after such a pass has ended. */
@@ -345,7 +337,8 @@ export class ComputerDriver {
     const world = this.getScenario(holder.computer).getWorld()
     const name = this.resolveVault(holder.computer, holder.vault ?? vault)
     await this.markers.exchange(this.getScenario(holder.computer === 'first' ? 'second' : 'first'), this.getScenario(holder.computer))
-    expect(findConflictCopies(world.listNoteFiles(name), title)).toEqual([])
+    const files = world.listNoteFiles(name).map((file) => file.path)
+    expect(files.filter((file) => isConflictCopy(file, title))).toEqual([])
   }
 
   /** Makes the other computer reach the sync server only after this one sent its changes. */

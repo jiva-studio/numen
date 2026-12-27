@@ -19,7 +19,11 @@ async function expectToast(canvasElement: HTMLElement, title: string, reason: st
 
 /** A note that another app changed is not written, and stays in editing. */
 export const ANoteNotSaved: Story = {
-  parameters: { trouble: { health: [], failing: ['saveNote'] } },
+  parameters: {
+    trouble: { health: [], failing: ['saveNote'] },
+    // The note stays in editing, where Tab indents.
+    reach: { keeps: 'Escape hands Tab back to the page' },
+  },
   play: async ({ canvasElement }) => {
     await openNote(canvasElement)
     await userEvent.click(getButton(canvasElement, 'Edit'))

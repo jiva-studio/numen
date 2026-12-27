@@ -10,16 +10,12 @@ import { ref, watch } from 'vue'
 import CardModel from './CardModelEditor.vue'
 import { orderNames, reorderFields, type Half, type InsertionPoint } from '../../../../lib/cards'
 import type { CardModelTemplate } from '../../../../lib/cards'
+import { UNBROKEN, createFieldNames, getElement } from '../fixtures/cards'
 
 interface Corpus {
   readonly fields: readonly string[]
   readonly templates: readonly CardModelTemplate[]
 }
-
-const UNBROKEN = 'supercalifragilisticexpialidociousandthensomemoreofitwithnothingtobreakatanywhere'
-
-const many = (count: number): readonly string[] =>
-  Array.from({ length: count }, (_, index) => `Field ${index + 1}`)
 
 const CORPORA = {
   'a card model': {
@@ -40,12 +36,12 @@ const CORPORA = {
     ],
   },
   'far too many': {
-    fields: many(40),
+    fields: createFieldNames(40),
     templates: Array.from({ length: 12 }, (_, index) => ({
       id: `template-${index}`,
       name: `Template ${index + 1}`,
       front: '{{Field 1}}',
-      back: many(40)
+      back: createFieldNames(40)
         .map((field) => `<b>${field}:</b> {{${field}}}`)
         .join('\n\n'),
     })),
@@ -240,12 +236,6 @@ const getBox = (canvas: HTMLElement, id: string, half: Half) => {
   return box
 }
 
-const found = (canvas: HTMLElement, selector: string): HTMLElement => {
-  const element = canvas.querySelector<HTMLElement>(selector)
-  if (!element) throw new Error(`nothing matching ${selector}`)
-  return element
-}
-
 const buttonSaying = (canvas: HTMLElement, text: string) => {
   const element = [...canvas.querySelectorAll<HTMLElement>('button')].find(
     (each) => each.textContent?.trim() === text,
@@ -265,8 +255,8 @@ export const ACardModel: Story = {
   args: { width: '64rem' },
   play: async ({ canvasElement }) => {
     // The first field stays first.
-    const first = found(canvasElement, '[data-field="Name"]')
-    const second = found(canvasElement, '[data-field="Height"]')
+    const first = getElement(canvasElement, '[data-field="Name"]')
+    const second = getElement(canvasElement, '[data-field="Height"]')
     await expect(first.getAttribute('data-names')).toBe('true')
     await expect(first.querySelector('[data-grip]')?.getAttribute('draggable')).toBe('false')
     await expect(first.querySelector('button')?.disabled).toBe(true)
@@ -302,7 +292,7 @@ export const WhatAPersonDoesToIt: Story = {
     front.setSelectionRange(front.value.length, front.value.length)
 
     await userEvent.click(
-      found(canvasElement, '[data-template="recognise"] [data-insert="Weight"]'),
+      getElement(canvasElement, '[data-template="recognise"] [data-insert="Weight"]'),
     )
     await expect(getBox(canvasElement, 'recognise', 'front').value).toBe('{{Name}}{{Weight}}')
     await expect(getBox(canvasElement, 'name-it', 'back').value).toBe('{{Name}}')
@@ -324,10 +314,10 @@ export const WhatAPersonDoesToIt: Story = {
       )
     await expect(getDrawnTemplates()).toEqual(['recognise', 'name-it'])
 
-    const header = found(canvasElement, '[data-template="name-it"] .card-header')
+    const header = getElement(canvasElement, '[data-template="name-it"] .card-header')
     await expect(header.getAttribute('draggable')).toBe('true')
     header.dispatchEvent(new DragEvent('dragstart', { bubbles: true }))
-    const onto = found(canvasElement, '[data-template="recognise"]')
+    const onto = getElement(canvasElement, '[data-template="recognise"]')
     onto.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true }))
 
     onto.dispatchEvent(new DragEvent('drop', { bubbles: true }))
@@ -373,7 +363,7 @@ export const WhatIsWrong: Story = {
     // What the caller found wrong with one template is placed under that template's name,
     // and under no other's.
     await expect(
-      found(
+      getElement(
         canvasElement,
         '[data-template="stray"] [data-pane="front-written"]',
       ).textContent?.trim(),

@@ -1793,7 +1793,8 @@
         "apps/**/*.stories.ts",
         "libs/**/*.stories.ts",
         "plugins/**/*.stories.ts",
-        "tools/checks/structure/ts/story-geometry/**"
+        "tools/checks/structure/ts/story-geometry/**",
+        "tools/plugin-stories/**/*.stories.ts"
       ],
       "tags": [
         "structure",
@@ -1812,9 +1813,10 @@
         "apps/**/*.ts",
         "libs/**/*.ts",
         "plugins/**/*.stories.ts",
+        "tools/ci-stories/source.mjs",
         "tools/ci-stories/stories.mjs",
+        "tools/plugin-stories/**/*.ts",
         "tools/promo/pro/shoot*.mjs",
-        "tools/shoot/shots.mjs",
         "tools/store-shots/scenes.json"
       ],
       "tags": [
@@ -1837,7 +1839,9 @@
         "libs/**/*.ts",
         "plugins/**/*.stories.ts",
         "plugins/*/manifest.json",
+        "tools/ci-stories/source.mjs",
         "tools/ci-stories/stories.mjs",
+        "tools/plugin-stories/**/*.stories.ts",
         "tools/shoot/shots.mjs"
       ],
       "tags": [

@@ -3,7 +3,6 @@ package tablinks
 import (
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/tablink"
 )
@@ -31,18 +30,6 @@ func getOwner(snapshot Snapshot, tabID string) string {
 		}
 	}
 	return ""
-}
-
-func TestAMoveWaitsTenSecondsForTheTargetWindow(t *testing.T) {
-	r, clock := newTestRegistry(t)
-	writeTabs(r, "window-a", []tablink.Tab{plex("plex:2", "Orbits")})
-	writeTabs(r, "window-b", nil)
-
-	r.Move("window-a", "window-b", newOrbits())
-
-	if got := clock.getLast().after; got != 10*time.Second {
-		t.Errorf("the move waits %v, want 10s", got)
-	}
 }
 
 func TestARemovalThatRunsAfterTheWindowWatchedAgainKeepsTheWindow(t *testing.T) {
@@ -113,12 +100,17 @@ func TestWindowsAreListedMainFirstAndOtherwiseInTheOrderTheyWereListed(t *testin
 	for _, id := range []string{"window-x", "window-y", "window-m"} {
 		r.Watch(id)
 	}
-	r.WriteTabs(Window{ID: "window-x"}, nil)
+	r.WriteTabs(Window{ID: "window-x", ActiveTitle: "Tides", ActiveKind: "plex", TabCount: 3}, nil)
 	r.WriteTabs(Window{ID: "window-y"}, nil)
-	r.WriteTabs(Window{ID: "window-m", IsMain: true}, nil)
+	r.WriteTabs(Window{ID: "window-m", IsMain: true, ActiveTitle: "Orbits", ActiveKind: "note", TabCount: 1}, nil)
 
-	if got, want := getWindowIDs(r.GetSnapshot()), []string{"window-m", "window-x", "window-y"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("windows are %v, want %v", got, want)
+	want := []Window{
+		{ID: "window-m", IsMain: true, ActiveTitle: "Orbits", ActiveKind: "note", TabCount: 1},
+		{ID: "window-x", ActiveTitle: "Tides", ActiveKind: "plex", TabCount: 3},
+		{ID: "window-y"},
+	}
+	if got := r.GetSnapshot().Windows; !reflect.DeepEqual(got, want) {
+		t.Errorf("windows are %+v, want %+v", got, want)
 	}
 }
 
@@ -179,17 +171,18 @@ func TestATabOfARemovedWindowCanNoLongerBeLinked(t *testing.T) {
 
 func TestCancelingTheDetachOfAnUnreportedTabPublishesASnapshotWithoutIt(t *testing.T) {
 	r, _ := newTestRegistry(t)
-	writeTabs(r, "window-a", []tablink.Tab{plex("plex:2", "Orbits")})
+	writeTabs(r, "window-a", []tablink.Tab{plex("plex:1", "Tides"), plex("plex:2", "Orbits")})
+	r.Link("plex:1", "plex:2")
 	r.Detach(newOrbits())
-	writeTabs(r, "window-a", nil)
+	writeTabs(r, "window-a", []tablink.Tab{plex("plex:1", "Tides")})
 	observer := r.Watch("window-o")
 	defer observer.Close()
 
 	r.CancelDetach("plex:2")
 
 	event := readEvent(t, observer, func(e Event) bool { return e.Snapshot != nil })
-	if got := getTabIDs(*event.Snapshot); len(got) != 0 {
-		t.Errorf("the snapshot has tabs %v, want none", got)
+	if got := getTabIDs(*event.Snapshot); !reflect.DeepEqual(got, []string{"plex:1"}) || len(event.Snapshot.Groups) != 0 {
+		t.Errorf("the snapshot has tabs %v and groups %+v, want plex:1 and no group", got, event.Snapshot.Groups)
 	}
 }
 

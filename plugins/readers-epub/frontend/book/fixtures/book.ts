@@ -17,7 +17,7 @@ export interface Run {
   readonly inside?: string
 }
 
-/** One document of a book, and at its current position in the book's text. */
+/** One document of a book, and the span it takes in the book's text. */
 export interface Chapter {
   readonly markup: string
   readonly span: TextRange
@@ -63,7 +63,7 @@ export const VERSES: readonly Run[] = [
 
 /**
  * Verse as a book converted from plain text carries it: one pre element holding
- * the lines it was written on. Long enough to run over several countSpreads, so a
+ * the lines it was written on. Long enough to run over several spreads, so a
  * document that stopped at the first is one that stopped.
  */
 export const VERSE: string = Array.from(
@@ -74,7 +74,7 @@ export const VERSE: string = Array.from(
     '      unborn, unending, ancient of the worlds."',
 ).join('\n')
 
-/** Enough prose to run over several countSpreads at any size the text is set at. */
+/** Enough prose to run over several spreads at any size the text is set at. */
 export const PROSE: readonly Run[] = Array.from({ length: 24 }, (_, index) => ({
   tag: 'p',
   text:
