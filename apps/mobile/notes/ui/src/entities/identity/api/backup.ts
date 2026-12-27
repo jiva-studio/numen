@@ -23,7 +23,7 @@ export function createBackupApi(rpc: MobileClients['identity']): BackupApi {
       }, formatCallClause),
     confirmWords: (answers) =>
       runCall(async () => {
-        const confirmed = await backup.confirmWords(answers)
+        const confirmed = await backup.confirmWords(answers.map((one) => ({ ...one, position: 0 })))
         return confirmed.ok ? asValue(undefined) : asFailure(formatFailureClause(confirmed.error))
       }, formatCallClause),
   }

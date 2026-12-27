@@ -35,7 +35,6 @@ export function useIdentityRestore(
       reportFailed(WORDS.notRead, found.error)
       return undefined
     }
-    if (found.value !== undefined) text.value = ''
     return found.value
   }
 

@@ -36,8 +36,7 @@ export function useIdentityCreate(
         reportFailed(WORDS.notCreated, made.error)
         return undefined
       }
-      created = made.value
-      return created
+      return made.value
     } finally {
       isBusy.value = false
     }

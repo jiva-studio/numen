@@ -113,7 +113,6 @@ export function useRecoveryWords(
       reportFailed(WORDS.notChecked, confirmed.error)
       return false
     }
-    hide()
     notice.value = { text: WORDS.checked, isProblem: false }
     return true
   }

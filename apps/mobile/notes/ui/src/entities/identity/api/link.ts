@@ -47,13 +47,13 @@ export function createLinkApi(rpc: MobileClients['identity'], onChange: () => vo
       runCall(async () => readAnswer(await link.startLink('host', 'show', ''), readLink)),
     readCode: (text) =>
       runCall(async () =>
-        readAnswer(await link.startLink('joiner', 'scan', text.trim()), readLink),
+        readAnswer(await link.startLink('joiner', 'scan', text), readLink),
       ),
     getLink: () => runCall(async () => readAnswer(await link.getLink(), readLink)),
     decide: (isApproved) =>
       runCall(async () => readAnswer(await link.decideLink(isApproved), done)),
     confirmJoin: (isApproved) =>
-      runChange(onChange, async () => readAnswer(await link.confirmJoin(isApproved), done)),
+      runChange(() => onChange.name, async () => readAnswer(await link.confirmJoin(isApproved), done)),
     cancel: () => runCall(async () => readAnswer(await link.cancelLink(), done)),
   }
 }

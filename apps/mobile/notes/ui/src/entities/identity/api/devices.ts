@@ -36,7 +36,7 @@ export function createDevicesApi(rpc: MobileClients['identity']): DevicesApi {
     revoke: (fingerprint) =>
       runCall(async () => {
         const revoked = await devices.revokeDevice(fingerprint)
-        return revoked.ok ? asValue(undefined) : asFailure(formatFailureClause(revoked.error))
+        return revoked.ok ? asValue(undefined) : asFailure(formatFailureClause(revoked.error).toUpperCase())
       }, formatCallClause),
   }
 }

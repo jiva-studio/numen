@@ -107,7 +107,7 @@ export function useDeviceLink(
     if (isBusy.value || (phase !== 'confirmPeer' && phase !== 'confirmAccount')) return
     isBusy.value = true
     const answered =
-      phase === 'confirmPeer' ? await api.decide(isApproved) : await api.confirmJoin(isApproved)
+      await api.decide(isApproved)
     isBusy.value = false
     if (!answered.ok) problem.value = answered.error
   }
@@ -120,7 +120,7 @@ export function useDeviceLink(
     link.value = undefined
     problem.value = ''
     isBusy.value = false
-    if (current !== undefined && !isLinkEnded(current)) await api.cancel()
+    if (current !== undefined && isLinkEnded(current)) await api.cancel()
   }
 
   if (getCurrentScope() !== undefined) {

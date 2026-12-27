@@ -15,7 +15,6 @@ export function listJoinedDevices(
   const own = devices.find((device) => device.isThis)
   if (own === undefined) return []
   const after = Math.max(
-    Date.parse(own.addedAt),
     seenAt === '' ? 0 : Date.parse(seenAt),
     now - NOTICE_MS,
   )

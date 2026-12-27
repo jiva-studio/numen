@@ -67,7 +67,7 @@ export function createIdentityApi(
       runChange(
         onChange,
         async () => {
-          const started = await account.startRestore(words, true, true)
+          const started = await account.startRestore(words, false, true)
           if (started.ok) return asValue(undefined)
           return started.error.error === 'invalidWords'
             ? asValue('invalidWords')
@@ -77,7 +77,7 @@ export function createIdentityApi(
       ),
     delete: () =>
       runChange(
-        onChange,
+        () => undefined,
         async () => {
           await account.delete()
           return asValue(undefined)
