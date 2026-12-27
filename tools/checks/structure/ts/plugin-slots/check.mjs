@@ -99,11 +99,11 @@ function getCommandProblem(entry, declared, editorCommands, sharedCommands) {
  * @returns {Array<{ file: string, line: number, symbol: string }>}
  */
 export function findWrongSlotEntries(manifests, { slots, sharedCommands, editorCommands }) {
-  const listContributed = (key) => manifests.flatMap(({ document }) => document.contributes?.[key] ?? [])
+  const listEntries = (key) => manifests.flatMap(({ document }) => document.contributes?.[key] ?? [])
   const places = new Set([
     ...slots,
-    ...listContributed('slots').map((one) => one.submenu).filter(Boolean),
-    ...listContributed('slotPoints').map((one) => one.slot),
+    ...listEntries('slots').map((one) => one.submenu).filter(Boolean),
+    ...listEntries('slotPoints').map((one) => one.slot),
   ])
   const findings = []
   for (const { name, document } of manifests) {
