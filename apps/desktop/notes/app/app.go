@@ -65,7 +65,7 @@ func Run(opt *Options) error {
 	cfg.SafeMode = opt.SafeMode
 	desktophost.ApplyLaunchRules(cfg, appName, os.Stderr)
 	desktophost.ApplyWebviewEnvironment(cfg, appName)
-	services := makeServices(cfg.IndexPath, os.Stderr)
+	services := desktophost.NewServices(platform.TargetNotes, appName, cfg.IndexPath, os.Stderr)
 	services.ReadPluginRegistry()
 	services.Execution, services.Preferences, services.Endpoints = container.PreparePluginHost(
 		services.Execution, services.Preferences, services.Endpoints, cfg.SafeMode,
@@ -88,17 +88,6 @@ func Run(opt *Options) error {
 		return errors.Join(err, dialogErr)
 	}
 	return err
-}
-
-func makeServices(indexPath string, out io.Writer) platform.Installation {
-	services := platform.NewPluginServices(platform.TargetNotes, indexPath)
-	services.Resources.ErrorHandler = func(err error) {
-		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="the branch returns where the function ends, so skipping it or inverting its condition ends the function at the same point"
-		if _, writeErr := fmt.Fprintln(out, appName+":", err); writeErr != nil {
-			return
-		}
-	}
-	return services
 }
 
 func reportShutdown(out io.Writer, cfg container.Config, res *container.Resources, label, message string) func(error) {

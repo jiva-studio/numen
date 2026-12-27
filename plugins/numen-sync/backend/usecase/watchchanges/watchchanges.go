@@ -85,7 +85,7 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 		if u.heads == firstHeadsUnread {
 			u.heads = laterHeadsUnread
 		}
-		if isTerminal(openErr) {
+		if session.IsTerminal(openErr) {
 			if err := waitForSignIn(ctx, u.deps.SignIns.WatchSignIn(u.countOwnSignIn(openErr, seen))); err != nil {
 				return err
 			}
@@ -109,11 +109,6 @@ func (u *WatchChanges) countOwnSignIn(openErr error, seen uint64) uint64 {
 		return seen + 1
 	}
 	return seen
-}
-
-func isTerminal(err error) bool {
-	return errors.As(err, new(session.DeviceRevokedError)) || errors.Is(err, session.ErrUpdateRequired) || errors.Is(err, session.ErrNoIdentity) ||
-		errors.Is(err, session.ErrSyncNotChosen) || errors.Is(err, session.ErrUnauthenticated) || errors.Is(err, session.ErrAccountDeleted)
 }
 
 func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {

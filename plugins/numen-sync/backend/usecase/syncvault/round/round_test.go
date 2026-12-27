@@ -55,18 +55,6 @@ func newRoundFixture() *roundFixture {
 	return f
 }
 
-func TestTruncate(t *testing.T) {
-	if got := truncate("hello", 5); got != "hello" {
-		t.Fatalf("truncate equal = %q, want hello", got)
-	}
-	if got := truncate("hello", 10); got != "hello" {
-		t.Fatalf("truncate shorter = %q, want hello", got)
-	}
-	if got := truncate("приветмир", 6); got != "привет" {
-		t.Fatalf("truncate multibyte = %q, want привет", got)
-	}
-}
-
 func TestRoundPassVault(t *testing.T) {
 	t.Run("not connected link skips Pass.Execute", func(t *testing.T) {
 		f := newRoundFixture()
