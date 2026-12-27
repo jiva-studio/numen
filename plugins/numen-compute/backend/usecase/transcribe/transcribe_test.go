@@ -124,10 +124,9 @@ func newScene(t *testing.T, sessions *scriptedSessions, server *recordingServer,
 	listings := &versionListings{}
 	transcriber := transcribe.New(transcribe.Deps{
 		Host: transcribe.Host{
-			Files:     files,
-			GetFolder: func(id domain.VaultID) transcribe.Folder { return store.With(id) },
-			GetTexts: func(id domain.VaultID) host.TextVersions {
-				return trackedVersions{TextVersions: texts.With(id), listings: listings}
+			Files: files,
+			GetVault: func(id domain.VaultID) transcribe.Vault {
+				return transcribe.Vault{Folder: store.With(id), Texts: trackedVersions{TextVersions: texts.With(id), listings: listings}}
 			},
 			Tasks:        queue,
 			Format:       format,

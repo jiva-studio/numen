@@ -89,13 +89,12 @@ type TextFormat interface {
 	EncodeSelector(from, to int) (domain.Selector, error)
 }
 
-// Host is what the transcriptions work through: the files of the vaults, the plugin's folder in the store of each
-// vault, the text versions of each vault, the list of tasks, and the format of the selectors of the transcripts.
+// Host is what the transcriptions work through: the files of the vaults, the transcripts of each vault, the list of
+// tasks, and the format of the selectors of the transcripts.
 // NotifyRunEnd is called in the goroutine of each run after another run can claim the recording, and Close waits for it.
 type Host struct {
 	Files        Files
-	GetFolder    func(domain.VaultID) Folder
-	GetTexts     func(domain.VaultID) host.TextVersions
+	GetVault     func(domain.VaultID) Vault
 	Tasks        Tasks
 	Format       TextFormat
 	NotifyRunEnd func(ctx context.Context, vault domain.VaultID, path string)
@@ -200,7 +199,7 @@ func (t *Transcriber) startWithVersionCheck(ctx context.Context, vault domain.Va
 	// Listing versions can read the entire recording on a cache miss.
 	if !t.runs.reserveCheck() {
 		check := func(ctx context.Context) (bool, error) {
-			_, isDone, err := t.findDoneVersion(ctx, vault, path)
+			_, isDone, err := t.deps.Host.GetVault(vault).findDoneVersion(ctx, path)
 			if err != nil && retry != nil {
 				retry()
 			}
@@ -211,7 +210,7 @@ func (t *Transcriber) startWithVersionCheck(ctx context.Context, vault domain.Va
 	defer t.runs.releaseCheck()
 	checkCtx, cancel := t.runs.cancelOnClose(ctx)
 	defer cancel()
-	version, isDone, err := t.findDoneVersion(checkCtx, vault, path)
+	version, isDone, err := t.deps.Host.GetVault(vault).findDoneVersion(checkCtx, path)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -288,10 +287,7 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 	if err != nil {
 		return fmt.Errorf("read %s: %w", path, err)
 	}
-	j := job{
-		path: path, key: domain.HashContent(raw),
-		folder: t.deps.Host.GetFolder(vault), texts: t.deps.Host.GetTexts(vault),
-	}
+	j := job{path: path, key: domain.HashContent(raw), vault: t.deps.Host.GetVault(vault)}
 	isKept, err := j.putKeptVersion(ctx)
 	if err != nil || isKept {
 		return err
@@ -308,7 +304,7 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 	if err != nil {
 		return err
 	}
-	if err := host.WriteText(ctx, j.folder, j.getFileName(), segments); err != nil {
+	if err := host.WriteText(ctx, j.vault.Folder, j.getFileName(), segments); err != nil {
 		return err
 	}
 	return j.putVersion(ctx)
@@ -330,28 +326,4 @@ func (t *Transcriber) transcribeRecording(ctx context.Context, rec transcript.Re
 		return nil, err
 	}
 	return t.deps.Server.TranscribeRecording(ctx, access.Addresses.Server, access.Token, rec)
-}
-
-func (t *Transcriber) findDoneVersion(ctx context.Context, vault domain.VaultID, path string) (domain.TextVersionID, bool, error) {
-	listing, err := t.deps.Host.GetTexts(vault).ListVersions(ctx, path)
-	if err != nil {
-		// gomutants:disable-next-line RETURN_TRUE reason="both callers return the error before they read whether the transcript is done"
-		return "", false, err
-	}
-	byID := make(map[domain.TextVersionID]domain.TextVersion, len(listing.Versions))
-	for _, version := range listing.Versions {
-		byID[version.GetID()] = version
-	}
-	for id := listing.Live; ; {
-		version, isFound := byID[id]
-		if !isFound {
-			return "", false, nil
-		}
-		if version.PluginID == PluginID && version.File == version.Key+fileExtension {
-			return listing.Live, true, nil
-		}
-		// gomutants:disable-next-line STATEMENT_REMOVE reason="the live version heads a chain the host checked for cycles, so the walk never meets an id twice"
-		delete(byID, id)
-		id = version.Source
-	}
 }

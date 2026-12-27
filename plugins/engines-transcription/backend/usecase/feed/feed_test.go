@@ -308,7 +308,7 @@ func TestAResetBetweenTwoPagesOfTheRecordingsFailsTheUpdateAndTheNextOneStartsTh
 		t.Errorf("the cursor moved from %s to %s", cursor, got)
 	}
 	if got := s.readStoreFile(t, feed.PendingFile); got != pending {
-		t.Errorf("the pending file holds %s, want %s", got, pending)
+		t.Errorf("the pending file was written with %d bytes, want it unchanged with %d", len(got), len(pending))
 	}
 
 	if err := follower.Execute(t.Context(), "Lectures"); err != nil {

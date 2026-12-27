@@ -240,9 +240,10 @@ func buildTranscription(sessions ports.AccessSessions, speech ports.SpeechServer
 	var auto *feed.Automatic
 	transcriber := transcribe.New(transcribe.Deps{
 		Host: transcribe.Host{
-			Files:        clients.files,
-			GetFolder:    clients.getStore,
-			GetTexts:     clients.getTexts,
+			Files: clients.files,
+			GetVault: func(id domain.VaultID) transcribe.Vault {
+				return transcribe.Vault{Folder: clients.getStore(id), Texts: clients.getTexts(id)}
+			},
 			Tasks:        clients.tasks,
 			Format:       transcriptjson.Codec{},
 			NotifyRunEnd: func(ctx context.Context, vault domain.VaultID, path string) { auto.HandleRunEnd(ctx, vault, path) },
