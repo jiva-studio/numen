@@ -17,7 +17,7 @@ const (
 	mcpToken        = "garden-token-4417"
 )
 
-// agent is an MCP client connected to the agents-mcp-server plugin of a core.
+// agent calls the tools of the plugins of a core through agents-mcp-server, as a program outside Numen does.
 type agent struct {
 	session *sdk.ClientSession
 }
@@ -30,7 +30,6 @@ func (bearerTransport) RoundTrip(request *http.Request) (*http.Response, error) 
 	return http.DefaultTransport.RoundTrip(request)
 }
 
-// startAgent starts a core with the notes and the tool plugin, and connects to its tools as a program outside Numen does.
 func startAgent(t *testing.T, toolPlugin string, notes map[string]string) (*core, *agent) {
 	t.Helper()
 	port := findFreePort(t)

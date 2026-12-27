@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -28,7 +29,8 @@ const (
 	pollInterval  = 20 * time.Millisecond
 )
 
-// core is a running `numen serve` with the vault it shows.
+// core is a running `numen serve` on a new vault, indexed. Only the plugins the test names are enabled, and each plugin
+// setting whose default is an address holds closedAddress. Its settings, index and caches are in a folder of the test.
 type core struct {
 	vault  string
 	client *http.Client
@@ -51,8 +53,6 @@ type vaultState struct {
 	} `json:"scan"`
 }
 
-// startCore writes the notes to a new vault and opens it with `numen serve`, with the plugins of the folders of
-// settings enabled and every other plugin disabled. It returns when the vault is indexed.
 func startCore(t *testing.T, notes map[string]string, settings map[string]map[string]any) *core {
 	t.Helper()
 	repo, err := filepath.Abs("../..")
@@ -181,7 +181,6 @@ func createVault(t *testing.T, name string, notes map[string]string) string {
 	return vault
 }
 
-// writeSettings sets every address a manifest has as a default to closedAddress, so no plugin reaches a server of Numen.
 func writeSettings(t *testing.T, repo, path string, enabled map[string]map[string]any) {
 	t.Helper()
 	manifests, err := filepath.Glob(filepath.Join(repo, "plugins/*/manifest.json"))
@@ -230,7 +229,6 @@ func writeSettings(t *testing.T, repo, path string, enabled map[string]map[strin
 	}
 }
 
-// createEnvironment keeps the run in the state folder and off the network and the session bus of the machine.
 func createEnvironment(repo, state string) []string {
 	inherited := slices.DeleteFunc(os.Environ(), func(one string) bool {
 		return strings.HasPrefix(one, "NUMEN_") || strings.HasPrefix(one, "XDG_") || strings.HasPrefix(one, "DBUS_")
@@ -249,13 +247,14 @@ func createEnvironment(repo, state string) []string {
 
 func logFiles(t *testing.T, state string) {
 	t.Helper()
-	err := filepath.WalkDir(state, func(path string, entry os.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || filepath.Ext(path) != ".log" {
+	files := os.DirFS(state)
+	err := fs.WalkDir(files, ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".log") {
 			return err
 		}
-		raw, err := os.ReadFile(path)
+		raw, err := fs.ReadFile(files, path)
 		if err == nil {
-			t.Logf("%s:\n%s", filepath.Base(path), raw)
+			t.Logf("%s:\n%s", path, raw)
 		}
 		return err
 	})
