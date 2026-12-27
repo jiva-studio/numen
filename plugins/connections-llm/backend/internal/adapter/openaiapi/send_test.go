@@ -150,16 +150,27 @@ func TestAFailureOfACanceledCallIsNotReported(t *testing.T) {
 }
 
 func TestARequestWithoutAnAnswerEndsAtTheLimitOfTheCall(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		gateway, _ := newRecordingGateway(t, roundTripFunc(waitForTheEndOfTheRequest))
-		call := newCall("openai", "https://api.test/v1", "", "m")
-		ctx, cancel := context.WithTimeout(t.Context(), answerLimit+time.Nanosecond)
-		defer cancel()
+	call := newCall("openai", "https://api.test/v1", "", "m")
+	for name, request := range map[string]func(context.Context, *Gateway) error{
+		"complete": func(ctx context.Context, gateway *Gateway) error {
+			_, err := gateway.Complete(ctx, call, answerLimit, oneUserMessage("hi"))
+			return err
+		},
+		"embed": func(ctx context.Context, gateway *Gateway) error {
+			_, err := gateway.Embed(ctx, call, answerLimit, []string{"a"})
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				gateway, _ := newRecordingGateway(t, roundTripFunc(waitForTheEndOfTheRequest))
+				ctx, cancel := context.WithTimeout(t.Context(), answerLimit+time.Nanosecond)
+				defer cancel()
 
-		_, err := gateway.Complete(ctx, call, answerLimit, oneUserMessage("hi"))
-
-		if err == nil || ctx.Err() != nil {
-			t.Errorf("err = %v, the context of the caller: %v; want an end before the context of the caller", err, ctx.Err())
-		}
-	})
+				if err := request(ctx, gateway); err == nil || ctx.Err() != nil {
+					t.Errorf("err = %v, the context of the caller: %v; want an end before the context of the caller", err, ctx.Err())
+				}
+			})
+		})
+	}
 }
