@@ -338,7 +338,7 @@ func (e *endorseEnv) stageHeadOf(t *testing.T, key [32]byte, path string) {
 	}
 }
 
-func TestEndorse_GivesAVaultWithAnOlderKeyANewKeyBeforeItSignsItsHeads(t *testing.T) {
+func TestEndorse_AddsANewKeyToAVaultWithAnOlderKeyBeforeItSignsItsHeads(t *testing.T) {
 	t.Parallel()
 	env := newEndorseEnv()
 	older, newer := [32]byte(env.target.keys[0].Key), [32]byte(bytes.Repeat([]byte{0x04}, 32))
@@ -376,7 +376,7 @@ func TestEndorse_SignsNothingWhenTheVaultGetsNoNewKey(t *testing.T) {
 	}
 }
 
-func TestEndorse_GivesNoNewKeyToAVaultWithoutHeadsOfTheRevokedDevice(t *testing.T) {
+func TestEndorse_AddsNoKeyToAVaultWithoutHeadsOfTheRevokedDevice(t *testing.T) {
 	t.Parallel()
 	env := newEndorseEnv()
 	rotation := &stubRotation{}

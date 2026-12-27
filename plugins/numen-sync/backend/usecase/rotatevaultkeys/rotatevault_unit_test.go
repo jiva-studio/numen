@@ -167,7 +167,7 @@ func TestLoop_WakesThePassesAfterARotation(t *testing.T) {
 	}
 }
 
-func TestRotateRemote_GivesAVaultThatIsNotConnectedAKeyOfTheAccountEpoch(t *testing.T) {
+func TestRotateRemote_AddsAKeyOfTheAccountEpochToAVaultThatIsNotConnected(t *testing.T) {
 	t.Parallel()
 	f := newRotatedFixture(t, 1)
 	f.links.links = map[domain.VaultID]vaultlink.Link{}
