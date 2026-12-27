@@ -1,6 +1,5 @@
 import { ref, toValue, type MaybeRef } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
-import { reportFailure, runInBackground } from '@numen/ui'
 import type { NoteApi, NoteBaseline, NoteRead } from '../lib/note'
 import { createEditedText } from './createEditedText'
 
@@ -121,18 +120,10 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
     return runAfterLastCall(() => write(false))
   }
 
-  async function writeEdits(): Promise<Result<null>> {
-    if (!text.hasEdits()) return asValue(null)
-    const answer = await write(true)
-    // The core ends the text with a line break, and the field shows the text it holds.
-    if (answer.ok) runInBackground(refresh(), reportFailure)
-    return answer
-  }
-
-  /** Writes the edits the core does not hold yet as `keep` does, and reads the note again. */
+  /** Writes the edits the core does not hold yet as `keep` does, also while the note is being read. */
   async function keepEdits(): Promise<Result<null>> {
     if (!isWriting && !text.hasEdits()) return asValue(null)
-    return runAfterLastCall(writeEdits)
+    return runAfterLastCall(() => write(true))
   }
 
   return {

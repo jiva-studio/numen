@@ -106,6 +106,21 @@ describe('an open note with edits that changed elsewhere', () => {
     expect(core.written).toEqual([LIST])
   })
 
+  it('shows the text of the person after its save, without the line break the core adds', async () => {
+    const { core, note } = await openList('milk\n')
+    note.prose.value = 'milk, eggs'
+    await note.keepExisting()
+
+    await note.refresh()
+    expect(note.prose.value).toBe('milk, eggs')
+    expect(note.hasEdits()).toBe(false)
+    note.prose.value = 'milk, eggs, tea'
+    await note.keepExisting()
+
+    expect(core.getText(LIST)).toBe('milk, eggs, tea\n')
+    expect(core.getCopies(LIST)).toEqual([])
+  })
+
   it.each(['keep', 'keepEdits'] as const)(
     'is made again with %s when it was removed, with the text of the person',
     async (save) => {

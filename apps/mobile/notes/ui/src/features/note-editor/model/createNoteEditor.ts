@@ -52,7 +52,7 @@ export function createNoteEditor(options: NoteEditorOptions) {
 
   async function refreshNote(): Promise<void> {
     await note.refresh()
-    if (note.hasEdits()) pauseSaver.schedule()
+    if (note.hasEdits() && !pauseSaver.isWaiting()) pauseSaver.schedule()
   }
 
   async function writeNote(): Promise<void> {

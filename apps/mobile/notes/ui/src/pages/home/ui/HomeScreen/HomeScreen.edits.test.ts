@@ -346,6 +346,29 @@ describe('a pause in typing', () => {
     expect(core.getCopies(LIST)).toEqual([])
   })
 
+  it('leaves the text and the caret as they are when the core ends the text with a line break', async () => {
+    const { core, home } = await openListWithTime()
+    await editNote(home, 'milk')
+    await sendComposition(home, 'compositionstart')
+    await composeLine(home, 0, 'milk, eg')
+
+    await wait(PAUSE_MS)
+
+    expect(core.getText(LIST)).toBe('milk, eg\n')
+    expect(readMarkdown(home)).toBe('milk, eg')
+    const selection = document.getSelection()
+    expect(selection?.anchorNode?.textContent).toBe('milk, eg')
+    expect(selection?.anchorOffset).toBe('milk, eg'.length)
+
+    await composeLine(home, 0, 'milk, eggs')
+    await sendComposition(home, 'compositionend')
+    await wait(PAUSE_MS)
+
+    expect(readMarkdown(home)).toBe('milk, eggs')
+    expect(core.getText(LIST)).toBe('milk, eggs\n')
+    expect(core.getCopies(LIST)).toEqual([])
+  })
+
   it('does not make a note removed elsewhere again, and going back does', async () => {
     const { core, home } = await openListWithTime()
     await editNote(home, EDITED)

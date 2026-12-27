@@ -29,11 +29,14 @@ export function createEditedText() {
     hasUnansweredText: (): boolean => unansweredText !== null,
     getBaseline: (): NoteBaseline => ({ prose: coreProse, stamp: coreStamp }),
     isChanged: (read: NoteRead): boolean => !isSameText(read.prose, coreProse),
-    /** Shows a text read again, unless there are edits. */
+    /**
+     * Shows a text read again, unless there are edits. The text shown stays when only the line break the core ends a
+     * text with is new.
+     */
     applyRead: (read: NoteRead): void => {
       if (hasEdits()) return
-      prose.value = read.prose
-      setCoreText(read.prose, read.stamp)
+      if (!isSameText(read.prose, prose.value)) prose.value = read.prose
+      setCoreText(prose.value, read.stamp)
     },
     /**
      * Starts a write of the text. The function returned takes the answer: the file written, null for a write that names

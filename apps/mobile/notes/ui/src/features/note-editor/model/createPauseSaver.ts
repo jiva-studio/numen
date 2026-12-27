@@ -30,6 +30,7 @@ export function createPauseSaver(timer: Timer, save: () => void) {
       since = firstEditAt
       handle = timer.start(onPause, getWriteDelay(firstEditAt, now))
     },
+    isWaiting: (): boolean => handle !== null,
     clear,
     stop: (): void => {
       isStopped = true

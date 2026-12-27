@@ -18,6 +18,7 @@ function createEditor(text: string) {
     open: () => undefined,
     refresh: () => undefined,
     save: () => undefined,
+    stop: () => undefined,
     saveEdits: () => {
       written.push(prose.value)
       return new Promise((resolve) => answers.push(resolve))
