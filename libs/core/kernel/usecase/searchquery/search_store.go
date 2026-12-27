@@ -1,6 +1,4 @@
-// Package searchstore keeps the searches of the core in memory, each with a channel closed when it stops
-// running.
-package searchstore
+package searchquery
 
 import (
 	"sync"
@@ -8,26 +6,28 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchrun"
 )
 
-type entry struct {
+type storedSearch struct {
 	record  searchrun.Record
 	stopped chan struct{}
 }
 
-// Store is the searches by id. It is safe to use from several goroutines.
+// Store keeps the searches in memory by id, each with a channel closed when it stops running. It is safe to
+// use from several goroutines.
 type Store struct {
 	mu      sync.Mutex
-	entries map[searchrun.ID]*entry
+	entries map[searchrun.ID]*storedSearch
 }
 
-// New returns an empty store.
-func New() *Store {
-	return &Store{entries: map[searchrun.ID]*entry{}}
+// NewStore returns an empty store.
+func NewStore() *Store {
+	return &Store{entries: map[searchrun.ID]*storedSearch{}}
 }
 
+// AddSearch stores a new record and returns the channel closed when the search stops running.
 func (s *Store) AddSearch(r searchrun.Record) <-chan struct{} {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	e := &entry{record: r, stopped: make(chan struct{})}
+	e := &storedSearch{record: r, stopped: make(chan struct{})}
 	if !r.IsRunning {
 		close(e.stopped)
 	}
@@ -35,6 +35,7 @@ func (s *Store) AddSearch(r searchrun.Record) <-chan struct{} {
 	return e.stopped
 }
 
+// FindSearch returns the record and its stop channel.
 func (s *Store) FindSearch(id searchrun.ID) (searchrun.Record, <-chan struct{}, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -45,6 +46,8 @@ func (s *Store) FindSearch(id searchrun.ID) (searchrun.Record, <-chan struct{}, 
 	return e.record, e.stopped, true
 }
 
+// ChangeSearch applies change to the record under the lock of the store and closes the stop channel
+// when change ends the run. It returns false when the store has no record with the id.
 func (s *Store) ChangeSearch(id searchrun.ID, change func(*searchrun.Record)) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -60,6 +63,7 @@ func (s *Store) ChangeSearch(id searchrun.ID, change func(*searchrun.Record)) bo
 	return true
 }
 
+// RemoveSearches forgets the searches with the ids.
 func (s *Store) RemoveSearches(ids []searchrun.ID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -68,6 +72,7 @@ func (s *Store) RemoveSearches(ids []searchrun.ID) {
 	}
 }
 
+// ListSearches returns the records of every search, in no order.
 func (s *Store) ListSearches() []searchrun.Record {
 	s.mu.Lock()
 	defer s.mu.Unlock()

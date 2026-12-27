@@ -1,14 +1,14 @@
-package searchstore_test
+package searchquery_test
 
 import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchrun"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchstore"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 )
 
 func TestChangeSearchOfAnUnknownIDChangesNothing(t *testing.T) {
-	store := searchstore.New()
+	store := searchquery.NewStore()
 	store.AddSearch(searchrun.Record{ID: "tide-1", IsRunning: true})
 
 	isChanged := store.ChangeSearch("tide-2", func(r *searchrun.Record) { t.Fatalf("changed %+v", *r) })
@@ -19,7 +19,7 @@ func TestChangeSearchOfAnUnknownIDChangesNothing(t *testing.T) {
 }
 
 func TestASearchAddedStoppedHasItsStopClosed(t *testing.T) {
-	store := searchstore.New()
+	store := searchquery.NewStore()
 
 	stopped := store.AddSearch(searchrun.Record{ID: "tide-3"})
 
@@ -31,7 +31,7 @@ func TestASearchAddedStoppedHasItsStopClosed(t *testing.T) {
 }
 
 func TestFindSearchOfARemovedSearchFindsNothing(t *testing.T) {
-	store := searchstore.New()
+	store := searchquery.NewStore()
 	store.AddSearch(searchrun.Record{ID: "tide-4", IsRunning: true})
 	store.RemoveSearches([]searchrun.ID{"tide-4"})
 

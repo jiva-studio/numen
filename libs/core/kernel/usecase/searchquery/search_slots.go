@@ -1,5 +1,4 @@
-// Package searchslot limits how many searches run at once and queues the others by priority.
-package searchslot
+package searchquery
 
 import (
 	"context"
@@ -9,20 +8,23 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 )
 
-// Slots counts the running searches. A search waiting for a slot is queued by its priority, interactive
-// before background, each in the order of arrival.
-type Slots struct {
+// SearchSlots limits how many searches run at once. A search waiting for a slot is queued by its priority,
+// interactive before background, each in the order of arrival.
+type SearchSlots struct {
 	mu          sync.Mutex
 	free        int
 	interactive []chan struct{}
 	background  []chan struct{}
 }
 
-func New(count int) *Slots {
-	return &Slots{free: count}
+// NewSearchSlots returns count free slots.
+func NewSearchSlots(count int) *SearchSlots {
+	return &SearchSlots{free: count}
 }
 
-func (s *Slots) Acquire(ctx context.Context, priority modelcall.Priority) error {
+// Acquire takes a slot, and waits for one while every slot is taken or another search waits. It returns the
+// error of ctx when ctx ends first.
+func (s *SearchSlots) Acquire(ctx context.Context, priority modelcall.Priority) error {
 	s.mu.Lock()
 	if s.free > 0 && len(s.interactive)+len(s.background) == 0 {
 		s.free--
@@ -45,7 +47,7 @@ func (s *Slots) Acquire(ctx context.Context, priority modelcall.Priority) error 
 	}
 }
 
-func (s *Slots) leave(granted chan struct{}) {
+func (s *SearchSlots) leave(granted chan struct{}) {
 	s.mu.Lock()
 	before := len(s.interactive) + len(s.background)
 	s.interactive = slices.DeleteFunc(s.interactive, func(c chan struct{}) bool { return c == granted })
@@ -57,7 +59,8 @@ func (s *Slots) leave(granted chan struct{}) {
 	}
 }
 
-func (s *Slots) Release() {
+// Release gives the slot to the next search that waits, or frees it.
+func (s *SearchSlots) Release() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {

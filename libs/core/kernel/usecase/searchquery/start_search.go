@@ -25,7 +25,7 @@ type StartSearch struct {
 	generations IndexGenerations
 	run         RunQuery
 	names       PluginNames
-	slots       SearchSlots
+	slots       *SearchSlots
 	maxResults  int
 	mu          sync.Mutex
 }

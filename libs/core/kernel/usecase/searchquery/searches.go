@@ -10,19 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 )
 
-// Store keeps the searches in memory.
-type Store interface {
-	// AddSearch stores a new record and returns the channel closed when the search stops running.
-	AddSearch(r searchrun.Record) <-chan struct{}
-	// FindSearch returns the record and its stop channel.
-	FindSearch(id searchrun.ID) (searchrun.Record, <-chan struct{}, bool)
-	// ChangeSearch applies change to the record under the lock of the store and closes the stop channel
-	// when change ends the run. It returns false when the store has no record with the id.
-	ChangeSearch(id searchrun.ID, change func(*searchrun.Record)) bool
-	RemoveSearches(ids []searchrun.ID)
-	ListSearches() []searchrun.Record
-}
-
 // Cancels holds the cancel of each running search.
 type Cancels interface {
 	Start(ctx context.Context, id string) (context.Context, func())
@@ -43,7 +30,7 @@ type Clock interface {
 
 // Searches is the kept searches with the cancels, tasks and policy that go with them.
 type Searches struct {
-	Store   Store
+	Store   *Store
 	Cancels Cancels
 	Tasks   Tasks
 	Clock   Clock
@@ -100,7 +87,7 @@ func (s *Searches) Touch(id searchrun.ID) {
 	s.Store.ChangeSearch(id, func(r *searchrun.Record) { r.AccessedAt = now })
 }
 
-func NewSearches(store Store, cancels Cancels, tasks Tasks, clock Clock, entropy machineport.Entropy, policy searchrun.Policy) *Searches {
+func NewSearches(store *Store, cancels Cancels, tasks Tasks, clock Clock, entropy machineport.Entropy, policy searchrun.Policy) *Searches {
 	return &Searches{Store: store, Cancels: cancels, Tasks: tasks, Clock: clock, Entropy: entropy, Policy: policy}
 }
 

@@ -1,4 +1,4 @@
-package searchslot_test
+package searchquery_test
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"testing/synctest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchslot"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 )
 
 // grantOrder is the order in which waiting searches got a slot.
@@ -29,7 +29,7 @@ func (a *grantOrder) get() []string {
 	return append([]string(nil), a.names...)
 }
 
-func acquireLater(ctx context.Context, slots *searchslot.Slots, priority modelcall.Priority, name string, got *grantOrder, errs chan<- error) {
+func acquireLater(ctx context.Context, slots *searchquery.SearchSlots, priority modelcall.Priority, name string, got *grantOrder, errs chan<- error) {
 	go func() {
 		err := slots.Acquire(ctx, priority)
 		if err == nil {
@@ -44,7 +44,7 @@ func acquireLater(ctx context.Context, slots *searchslot.Slots, priority modelca
 
 func TestAcquireWaitsWhileEverySlotIsTaken(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		slots := searchslot.New(1)
+		slots := searchquery.NewSearchSlots(1)
 		if err := slots.Acquire(t.Context(), modelcall.PriorityInteractive); err != nil {
 			t.Fatal(err)
 		}
@@ -65,7 +65,7 @@ func TestAcquireWaitsWhileEverySlotIsTaken(t *testing.T) {
 
 func TestAReleasedSlotGoesToTheInteractiveSearchBeforeTheBackgroundOne(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		slots := searchslot.New(1)
+		slots := searchquery.NewSearchSlots(1)
 		if err := slots.Acquire(t.Context(), modelcall.PriorityBackground); err != nil {
 			t.Fatal(err)
 		}
@@ -91,7 +91,7 @@ func TestACanceledWaitReturnsItsErrorAndKeepsTheSlotsCount(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				slots := searchslot.New(1)
+				slots := searchquery.NewSearchSlots(1)
 				if err := slots.Acquire(t.Context(), modelcall.PriorityInteractive); err != nil {
 					t.Fatal(err)
 				}
@@ -127,7 +127,7 @@ func TestACanceledWaitAfterAnotherGrantsNoSlot(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				slots := searchslot.New(1)
+				slots := searchquery.NewSearchSlots(1)
 				if err := slots.Acquire(t.Context(), modelcall.PriorityInteractive); err != nil {
 					t.Fatal(err)
 				}
