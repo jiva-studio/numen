@@ -33,7 +33,6 @@ type Transcriber struct {
 	report        func(what string, err error)
 	runs          Runs
 	shutdown      Shutdown
-	tasks         Tasks
 	transcription *transcription
 	notifyRunEnd  func(ctx context.Context, vault domain.VaultID, path string)
 }
@@ -55,7 +54,7 @@ type Host struct {
 // failures of the background work.
 func NewTranscriber(h Host, engines Engines, report func(what string, err error)) *Transcriber {
 	return &Transcriber{
-		files: h.Files, report: report, runs: h.Runs.Runs, shutdown: h.Runs.Shutdown, tasks: h.Runs.Tasks,
+		files: h.Files, report: report, runs: h.Runs.Runs, shutdown: h.Runs.Shutdown,
 		transcription: &transcription{getFolder: h.GetFolder, getTexts: h.GetTexts, queue: h.Queue, engines: engines, format: h.Format, report: report, tasks: h.Runs.Tasks},
 		notifyRunEnd:  h.NotifyRunEnd,
 	}
@@ -113,7 +112,7 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 		return false, nil
 	}
 	taskID := getTaskID(claimed, path)
-	clearMark := t.tasks.MarkBackground(taskID, !isUserStarted)
+	clearMark := t.transcription.tasks.MarkBackground(taskID, !isUserStarted)
 	if err := t.transcription.reportStart(ctx, claimed, path); err != nil {
 		clearMark()
 		t.clearRunning(key)
