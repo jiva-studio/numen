@@ -684,6 +684,9 @@ func TestEveryNamedPathIsSortedIntoItsOutcome(t *testing.T) {
 			t.Errorf("%s: %v, want %v", name, got[name], paths)
 		}
 	}
+	if changed := []string{"Settled.md", "Edited.md", "Gone.md"}; !slices.Equal(res.GetChangedPaths(), changed) {
+		t.Errorf("the changed paths are %v, want %v", res.GetChangedPaths(), changed)
+	}
 	if fmt.Sprint(w.savedPaths()) != "[Edited.md]" {
 		t.Errorf("saved %v", w.savedPaths())
 	}

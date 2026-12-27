@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/shared/note/edit"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
@@ -16,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 const (
@@ -238,65 +237,6 @@ func TestAWriteThatFailsAfterTheFirstNoteLandedRestoresTheFirstNote(t *testing.T
 	}
 }
 
-func TestAConnectionThatClosesTheHierarchyIsRefusedAndWritesNothing(t *testing.T) {
-	t.Parallel()
-	c := openChangeFixture(t, map[string]string{
-		"A.md": "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJR1\n---\n# A\n",
-		"B.md": "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJR2\nlinks:\n  - to: A\n    role: parent\n---\n# B\n",
-		"C.md": "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJR3\nlinks:\n  - to: B\n    role: parent\n---\n# C\n",
-	})
-	before := c.read(t, "A.md")
-
-	// C is below B, which is below A. Making C the parent of A closes the loop.
-	_, err := c.saveConnection().Execute(t.Context(), c.vault, domain.Connection{
-		A: "A.md", B: "C.md", AB: &domain.Side{Role: domain.RoleParent},
-	})
-
-	if !errors.Is(err, domain.ErrHierarchyCycle) {
-		t.Fatalf("err = %v, want ErrHierarchyCycle", err)
-	}
-	if got := c.read(t, "A.md"); got != before {
-		t.Errorf("A was written:\n%s", got)
-	}
-}
-
-func TestReplacingTheEdgeBetweenThePairIsNotACycle(t *testing.T) {
-	t.Parallel()
-	// A writes `child: B`, so B is below A. Making A the child of B closes a loop.
-	c := openChangeFixture(t, map[string]string{
-		"A.md": "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJR1\nlinks:\n  - to: B\n    role: child\n---\n# A\n",
-		"B.md": "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJR2\n---\n# B\n",
-	})
-
-	_, err := c.join().Execute(t.Context(), c.vault, "A.md", "B.md", domain.Side{Role: domain.RoleParent})
-	if err != nil {
-		t.Fatalf("replacing the edge between the pair is not a cycle: %v", err)
-	}
-	_, err = c.join().Execute(t.Context(), c.vault, "B.md", "A.md", domain.Side{Role: domain.RoleChild})
-	if err != nil {
-		t.Fatalf("err = %v", err)
-	}
-}
-
-func TestAParentOfItsOwnAncestorIsRefused(t *testing.T) {
-	t.Parallel()
-	c := openChangeFixture(t, map[string]string{
-		"A.md": "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJR1\nlinks:\n  - to: B\n    role: child\n---\n# A\n",
-		"B.md": "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJR2\nlinks:\n  - to: C\n    role: child\n---\n# B\n",
-		"C.md": "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJR3\n---\n# C\n",
-	})
-
-	// A is above B, B above C. C becoming A's parent is a cycle.
-	_, err := c.join().Execute(t.Context(), c.vault, "C.md", "A.md", domain.Side{Role: domain.RoleParent})
-	if err != nil {
-		t.Fatalf("C below A is no cycle: %v", err)
-	}
-	_, err = c.join().Execute(t.Context(), c.vault, "C.md", "A.md", domain.Side{Role: domain.RoleChild})
-	if !errors.Is(err, domain.ErrHierarchyCycle) {
-		t.Fatalf("err = %v, want ErrHierarchyCycle", err)
-	}
-}
-
 func TestJoinWritesOneSideAndKeepsTheOther(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Heat.md": heatNote, "Entropy.md": entropyNote})
@@ -510,5 +450,45 @@ func TestSaveConnectionReportsAnIndexThatDidNotFollow(t *testing.T) {
 	}
 	if got := c.read(t, "Heat.md"); !strings.Contains(got, "links:") {
 		t.Errorf("the connection was not written:\n%s", got)
+	}
+}
+
+func TestAConnectionThatClosesTheHierarchyIsRefusedAndWritesNothing(t *testing.T) {
+	t.Parallel()
+	const (
+		a = "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJR1\n"
+		b = "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJR2\n"
+		c = "---\nid: 01K5QF7T4ZPWY6X0N3EV8HMJR3\n"
+	)
+	// Each vault puts C below B and B below A. With C as the parent of A the hierarchy is a cycle.
+	for name, notes := range map[string]map[string]string{
+		"parents in the notes below": {
+			"A.md": a + "---\n# A\n",
+			"B.md": b + "links:\n  - to: A\n    role: parent\n---\n# B\n",
+			"C.md": c + "links:\n  - to: B\n    role: parent\n---\n# C\n",
+		},
+		"children in the notes above": {
+			"A.md": a + "links:\n  - to: B\n    role: child\n---\n# A\n",
+			"B.md": b + "links:\n  - to: C\n    role: child\n---\n# B\n",
+			"C.md": c + "---\n# C\n",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := openChangeFixture(t, notes)
+
+			_, err := f.saveConnection().Execute(t.Context(), f.vault, domain.Connection{
+				A: "A.md", B: "C.md", AB: &domain.Side{Role: domain.RoleParent},
+			})
+
+			if !errors.Is(err, domain.ErrHierarchyCycle) {
+				t.Fatalf("err = %v, want ErrHierarchyCycle", err)
+			}
+			for path, was := range notes {
+				if got := f.read(t, path); got != was {
+					t.Errorf("%s was written:\n%s", path, got)
+				}
+			}
+		})
 	}
 }

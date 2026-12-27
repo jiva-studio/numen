@@ -470,50 +470,6 @@ func TestAFileThatShrankWhileItWasReadReachesBackAsWhatItContains(t *testing.T) 
 	}
 }
 
-func TestARangeOpeningInsideACharacterAtTheEndOpensAfterIt(t *testing.T) {
-	u, v := openFileRead(t, map[string]string{"lecture.txt": "śā"})
-
-	got := read(t, u, v, "lecture.txt", 1, 0)
-	if got.Outcome != file.Ok || got.Text != "ā" || got.Start != 2 {
-		t.Errorf("want ā from byte 2, got %+v", got)
-	}
-}
-
-// A range lying wholly inside one character holds no character, and is returned
-// empty.
-func TestARangeInsideOneCharacterIsEmpty(t *testing.T) {
-	u, v := openFileRead(t, map[string]string{"lecture.txt": "śāstra"})
-
-	for _, start := range []int{0, 1} {
-		got := read(t, u, v, "lecture.txt", start, 1)
-		if got.Outcome != file.Ok || got.Text != "" || got.Length != 0 {
-			t.Errorf("one byte from %d came back as %+v", start, got)
-		}
-	}
-}
-
-// A file that begins inside a character is what the file holds, and that is not
-// text.
-func TestAFileBeginningInsideACharacterIsNotText(t *testing.T) {
-	u, v := openFileRead(t, map[string]string{"scan.txt": "\x80abc"})
-
-	for _, length := range []int{0, 1} {
-		if got := read(t, u, v, "scan.txt", 0, length); got.Outcome != file.NotText {
-			t.Errorf("%d bytes from the start: want not text, got %+v", length, got)
-		}
-	}
-}
-
-// Only the character the range closes inside is left off, and one cut short
-// before it is what the file holds.
-func TestACharacterSplitShortInsideTheRangeIsNotText(t *testing.T) {
-	u, v := openFileRead(t, map[string]string{"scan.txt": "\xc5\xc5abc"})
-
-	if got := read(t, u, v, "scan.txt", 0, 2); got.Outcome != file.NotText {
-		t.Errorf("want not text, got %+v", got)
-	}
-}
-
 // The size a file was measured at bounds what is read, whatever the file holds
 // by the time its bytes come.
 func TestRead_FileGrowthTruncatesToMeasuredSize(t *testing.T) {

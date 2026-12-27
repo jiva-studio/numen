@@ -4,17 +4,20 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
-	"github.com/jiva-studio/numen/libs/shared/note/edit"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 // trashSources is the index saying which sources sit under a path.
@@ -137,21 +140,6 @@ func TestRemove_StopsWhenLinksQueryFails(t *testing.T) {
 	}
 	if len(*tr.moves) != 0 {
 		t.Errorf("a note was moved before its links were known: %v", *tr.moves)
-	}
-}
-
-func TestRemovingStopsWhenTheVaultCannotBeOpenedForWriting(t *testing.T) {
-	t.Parallel()
-	tr := newTrashScene()
-	broken := errors.New("the vault is read-only")
-	tr.writers.openErr = broken
-
-	_, err := tr.remove().Execute(t.Context(), domain.Vault{}, "Entropy.md")
-	if !errors.Is(err, broken) {
-		t.Fatalf("want the vault's own error, got %v", err)
-	}
-	if len(*tr.moves) != 0 {
-		t.Errorf("a note was moved in a vault that could not be written: %v", *tr.moves)
 	}
 }
 
@@ -348,15 +336,19 @@ func TestRemove_ReportsIndexFailureWithRemoval(t *testing.T) {
 func TestAFailureToOpenTheVaultForWritingKeepsThePathInTheAnswer(t *testing.T) {
 	t.Parallel()
 	tr := newTrashScene()
-	tr.writers.openErr = errors.New("the vault is read-only")
+	broken := errors.New("the vault is read-only")
+	tr.writers.openErr = broken
 
 	got, err := tr.remove().Execute(t.Context(), domain.Vault{}, "Entropy.md")
-	if err == nil || got.Path != "Entropy.md" {
-		t.Errorf("want an error beside the path, got %+v and %v", got, err)
+	if !errors.Is(err, broken) || got.Path != "Entropy.md" {
+		t.Errorf("want the error of the vault and the path, got %+v and %v", got, err)
 	}
 	got, err = tr.remove().Destroy(t.Context(), domain.Vault{}, "Entropy.md")
-	if err == nil || got.Path != "Entropy.md" {
-		t.Errorf("want an error beside the path, got %+v and %v", got, err)
+	if !errors.Is(err, broken) || got.Path != "Entropy.md" {
+		t.Errorf("want the error of the vault and the path, got %+v and %v", got, err)
+	}
+	if len(*tr.moves) != 0 {
+		t.Errorf("a note was moved in a vault that cannot be written: %v", *tr.moves)
 	}
 }
 
@@ -435,5 +427,111 @@ func TestRemoveFile_ReportsTheIndexFollowed(t *testing.T) {
 	}
 	if isOutdated {
 		t.Error("want the index reported followed, got outdated")
+	}
+}
+
+func TestRemovingInsertsTheNoteInTheTrashAndOutOfTheIndex(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"Entropy.md": "# Entropy\n\nA measure of disorder.\n",
+		"Heat.md":    "---\nlinks:\n  - to: Entropy\n    role: parent\n---\n# Heat\n",
+	})
+
+	removeToTrash(t, c, "Entropy.md", "Heat.md")
+	if _, err := os.Stat(filepath.Join(c.vault.Path, ".trash", "Entropy.md")); err != nil {
+		t.Errorf("the note is not in the trash: %v", err)
+	}
+
+	checkNoNoteMentions(t, c, "disorder")
+}
+
+func TestRemovingRemadeNoteInsertsItInTrashWithSuffix(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"Entropy.md": "# Entropy\n\nA measure of disorder.\n",
+	})
+
+	removed1, err := c.remove().Execute(t.Context(), c.vault, "Entropy.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if removed1.Trashed != ".trash/Entropy.md" {
+		t.Fatalf("want .trash/Entropy.md, got %q", removed1.Trashed)
+	}
+
+	_, err = c.create().Execute(t.Context(), c.vault, note.NewNote{
+		Title: "Entropy", Body: "New Entropy content\n",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	removed2, err := c.remove().Execute(t.Context(), c.vault, "Entropy.md")
+	if err != nil {
+		t.Fatalf("remove remade note failed: %v", err)
+	}
+	if removed2.Trashed != ".trash/Entropy-2.md" {
+		t.Fatalf("want .trash/Entropy-2.md, got %q", removed2.Trashed)
+	}
+	if _, err := os.Stat(filepath.Join(c.vault.Path, ".trash", "Entropy-2.md")); err != nil {
+		t.Errorf("the second note is not in the trash: %v", err)
+	}
+}
+
+// A folder goes to the trash whole, in one move, and the notes that pointed
+// into it are named. A note that went with the folder points at nothing from
+// the trash, so it is not among them.
+func TestRemovingAFolderConsumesWhatIsBelowItAndNamesTheLinksLeft(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"physics/Entropy.md": "# Entropy\n\nA measure of disorder.\n",
+		"physics/Heat.md":    "---\nlinks:\n  - to: Entropy\n    role: parent\n---\n# Heat\n",
+		"Outside.md":         "---\nlinks:\n  - to: Entropy\n    role: parent\n---\n# Outside\n",
+	})
+
+	removeToTrash(t, c, "physics", "Outside.md")
+	for _, path := range []string{"Entropy.md", "Heat.md"} {
+		if _, err := os.Stat(filepath.Join(c.vault.Path, ".trash", "physics", path)); err != nil {
+			t.Errorf("%s is not in the trash: %v", path, err)
+		}
+	}
+
+	checkNoNoteMentions(t, c, "disorder")
+}
+
+func removeToTrash(t *testing.T, c changeFixture, path, dangling string) {
+	t.Helper()
+	removed, err := c.remove().Execute(t.Context(), c.vault, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if removed.Trashed != ".trash/"+path {
+		t.Errorf("want %s kept under its own path, got %q", path, removed.Trashed)
+	}
+	if len(removed.Dangling) != 1 || removed.Dangling[0] != dangling {
+		t.Errorf("want the note left pointing at nothing, got %v", removed.Dangling)
+	}
+}
+
+func checkNoNoteMentions(t *testing.T, c changeFixture, word string) {
+	t.Helper()
+	found, err := c.search().Execute(t.Context(), c.vault, word, search.Parameters{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 0 {
+		t.Errorf("a removed note is still in the index: %v", found)
+	}
+}
+
+// Removing a note deletes it from the vault. Removing a note that does not
+// exist reports it as missing, not as a vault failure.
+func TestRemovingReturnsWhenThereIsNoSuchNote(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Old.md": "# Old\n"})
+	remove := note.NewRemove(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.Notes().Queries(), c.db.Chunks().Sources(), c.db.Chunks().Sources(), c.index, nil)
+
+	if _, err := remove.Execute(t.Context(), c.vault, "Missing.md"); !errors.Is(err, edit.ErrNoNote) {
+		t.Errorf("want ErrNoNote, got %v", err)
 	}
 }
