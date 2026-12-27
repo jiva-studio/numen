@@ -22,8 +22,12 @@ func TestWaitOnTimer(t *testing.T) {
 
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		if err := waitOnTimer(ctx, -time.Millisecond); !errors.Is(err, context.Canceled) {
-			t.Errorf("waitOnTimer(canceled, -1ms) = %v, want context.Canceled", err)
+		for range 50 {
+			for _, wait := range []time.Duration{0, -time.Millisecond} {
+				if err := waitOnTimer(ctx, wait); !errors.Is(err, context.Canceled) {
+					t.Fatalf("waitOnTimer(canceled, %v) = %v, want context.Canceled", wait, err)
+				}
+			}
 		}
 	})
 
