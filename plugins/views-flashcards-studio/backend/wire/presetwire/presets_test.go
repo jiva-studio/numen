@@ -2,6 +2,7 @@ package presetwire
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -282,13 +283,14 @@ func TestSettingsTheCoreCannotMakeOutAreRefused(t *testing.T) {
 	for _, one := range []struct {
 		named    string
 		settings *api.Settings
+		text     string
 	}{
-		{"a day written in no form the core reads", &api.Settings{ByDate: "30 September"}},
-		{"a load on a name no week carries", &api.Settings{Load: map[string]int32{"caturday": 50}}},
+		{"a day written in no form the core reads", &api.Settings{ByDate: "30 September"}, "30 September"},
+		{"a load on a name no week carries", &api.Settings{Load: map[string]int32{"caturday": 50}}, "caturday"},
 	} {
 		p, err := ConvertSettingsFromWire(one.settings)
-		if err == nil {
-			t.Errorf("%s is taken", one.named)
+		if err == nil || !strings.Contains(err.Error(), one.text) {
+			t.Errorf("%s returned the error %v, want one that names %q", one.named, err, one.text)
 		}
 		if !reflect.DeepEqual(p, review.Preset{}) {
 			t.Errorf("%s comes back as a preset", one.named)

@@ -81,13 +81,6 @@ func getToolError(t *testing.T, s *session, name string, args any) string {
 	return res.GetText()
 }
 
-func deckFingerprint(t *testing.T, s *session, path string) string {
-	t.Helper()
-	return call[struct {
-		Fingerprint string `json:"fingerprint"`
-	}](t, s, "card_read", map[string]any{"path": path}).Fingerprint
-}
-
 // A call works the vault the host names, though the host shows none of its own, and a call that
 // names none is refused.
 func TestACallWorksTheVaultTheHostNames(t *testing.T) {
@@ -100,7 +93,12 @@ func TestACallWorksTheVaultTheHostNames(t *testing.T) {
 	}
 	s := &session{registry: registry, vault: garden.ID}
 
-	if read := readCards(t, s, map[string]any{"path": "Animals.md"}); len(read.Cards) != 2 || read.Cards[0].CardID != llama {
+	read := call[struct {
+		Cards []struct {
+			CardID string `json:"cardId"`
+		} `json:"cards"`
+	}](t, s, "card_read", map[string]any{"path": "Animals.md"})
+	if len(read.Cards) != 2 || read.Cards[0].CardID != llama {
 		t.Errorf("the call read %+v", read.Cards)
 	}
 
