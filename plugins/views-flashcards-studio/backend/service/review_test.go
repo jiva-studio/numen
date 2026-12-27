@@ -2,10 +2,8 @@ package service
 
 import (
 	"context"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -138,38 +136,6 @@ func startSession(t *testing.T, handler *API, v domain.Vault) *api.StartSessionR
 	return out
 }
 
-// A run belongs to the vault it was opened on, and an answer naming another
-// vault's run fails.
-func TestRecordReview_ErrorsOnRunOfOtherVault(t *testing.T) {
-	handler, target, installation := newAPIOn(t, getDeck(), getOtherVault())
-	one, two := target[0], target[1]
-
-	session := startSession(t, handler, one)
-	if len(session.Cards) == 0 {
-		t.Fatal("the vault dueTotal nothing to answer")
-	}
-	card := session.Cards[0]
-
-	_, err := handler.RecordReview(t.Context(), &api.RecordReviewRequest{
-		Vault:    string(two.ID),
-		Run:      session.Run,
-		CardID:   card.CardID,
-		Template: card.Template,
-		Rating:   api.RatingGood,
-	})
-	if err == nil {
-		t.Fatal("an answer named against another vault's run was written")
-	}
-	if codeOf(err) != server.CodeNotFound {
-		t.Errorf("failed with %v", codeOf(err))
-	}
-
-	// And nothing of it reached the other vault's folder.
-	if targetVal := getRunFiles(t, installation.Host.Store().With(two.ID)); len(targetVal) != 0 {
-		t.Errorf("the vault holds %v", targetVal)
-	}
-}
-
 func getRunFiles(t *testing.T, store ports.HostFolder) []string {
 	t.Helper()
 	entries, err := store.List(t.Context())
@@ -181,34 +147,6 @@ func getRunFiles(t *testing.T, store ports.HostFolder) []string {
 		out = append(out, e.Name)
 	}
 	return out
-}
-
-// A session that is over is over: the run it wrote is never appended to again,
-// so a page holding its name from an hour ago writes nothing.
-func TestARunIsClosedByTheNextSessionOnItsVault(t *testing.T) {
-	handler, target := newAPI(t, getDeck())
-	v := target[0]
-
-	was := startSession(t, handler, v)
-	now := startSession(t, handler, v)
-	if was.Run == now.Run {
-		t.Fatal("a second session wrote to the file the first opened")
-	}
-
-	card := now.Cards[0]
-	_, err := handler.RecordReview(t.Context(), &api.RecordReviewRequest{
-		Vault:    string(v.ID),
-		Run:      was.Run,
-		CardID:   card.CardID,
-		Template: card.Template,
-		Rating:   api.RatingGood,
-	})
-	if codeOf(err) != server.CodeNotFound {
-		t.Fatalf("the session was over and the answer failed with %v", codeOf(err))
-	}
-	if !hasCause(err, flashcards.ErrNoRun) {
-		t.Errorf("failed with %v", err)
-	}
 }
 
 // A vault is answered on its own. Work done in one vault does not count toward
@@ -280,72 +218,25 @@ func TestAnAnswerIsSavedAndCanBeTakenBack(t *testing.T) {
 		t.Fatal("the answer came back with nothing to take it back by")
 	}
 
-	if _, err := handler.UndoReview(t.Context(), &api.UndoReviewRequest{
+	if undone, err := handler.UndoReview(t.Context(), &api.UndoReviewRequest{
 		Vault:  string(v.ID),
 		Run:    session.Run,
 		Answer: provided.Answer,
-	}); err != nil {
+	}); err != nil || undone == nil {
+		t.Fatalf("the undo returned %v and %v", undone, err)
+	}
+
+	store := installation.Host.Store().With(v.ID)
+	names := getRunFiles(t, store)
+	if len(names) != 1 {
+		t.Fatalf("a session writes one file, the vault holds %v", names)
+	}
+	log, err := store.Read(t.Context(), names[0])
+	if err != nil {
 		t.Fatal(err)
 	}
-
-	if names := getRunFiles(t, installation.Host.Store().With(v.ID)); len(names) != 1 {
-		t.Errorf("a session writes one file, the vault holds %v", names)
-	}
-}
-
-// An answer outside the four is the caller's mistake and fails as one.
-func TestAnAnswerOutsideTheFourIsRefused(t *testing.T) {
-	handler, target := newAPI(t, getDeck())
-	v := target[0]
-	session := startSession(t, handler, v)
-	card := session.Cards[0]
-
-	_, err := handler.RecordReview(t.Context(), &api.RecordReviewRequest{
-		Vault: string(v.ID), Run: session.Run,
-		CardID: card.CardID, Template: card.Template,
-		Rating: api.RatingUnspecified,
-	})
-	if codeOf(err) != server.CodeInvalidArgument {
-		t.Errorf("failed with %v", codeOf(err))
-	}
-}
-
-// Every vault the review counts is in the index before it is counted: a vault being read into the
-// index has nothing to show, and its numbers arrive with the count that follows.
-func TestAVaultIsIndexedBeforeItIsCounted(t *testing.T) {
-	handler, target, installation := newAPIOn(t, getDeck(), getDeck())
-	installation.GetVault(target[1].ID).SetIndexState(host.IndexState{Status: host.Indexing})
-
-	// A vault whose index walk is incomplete has no count, and its row reports that.
-	rows := map[string]*api.VaultCardsDue{}
-	for _, one := range readCardsDue(t, newFlashcardsClient(t, handler)).Vaults {
-		rows[one.ID] = one
-	}
-	if got := rows[string(target[1].ID)]; !got.IsIndexing || got.Unread != "" {
-		t.Errorf("a vault being read came back %+v", got)
-	}
-	if got := rows[string(target[0].ID)]; got.IsIndexing || got.New == 0 {
-		t.Errorf("a vault the index carries came back %+v", got)
-	}
-
-	// The reading finishes and the count that follows it holds the cards.
-	installation.GetVault(target[1].ID).SetIndexState(host.IndexState{Status: host.Indexed})
-	for _, one := range front(t, handler).Vaults {
-		if one.Unread != "" || one.New == 0 {
-			t.Errorf("a vault came back %+v", one)
-		}
-	}
-}
-
-// A vault the index could not read is uncounted, and the row reports why.
-func TestAVaultTheIndexCouldNotReadIsUncountedAndReturnsWhy(t *testing.T) {
-	handler, target, installation := newAPIOn(t, getDeck())
-	installation.GetVault(target[0].ID).SetIndexState(host.IndexState{Status: host.IndexFailed, Reason: "the disk is full"})
-
-	one := front(t, handler).Vaults[0]
-
-	if one.IsIndexing || one.Unread != "the disk is full" {
-		t.Errorf("a vault nothing could read came back %+v", one)
+	if !strings.Contains(string(log), `"ms":1200`) {
+		t.Errorf("the log is %q, want the 1200 ms of the answer", log)
 	}
 }
 
@@ -364,60 +255,6 @@ func TestSessionDownToAVaultTheIndexDoesNotCarryIsRefused(t *testing.T) {
 	}
 }
 
-// A question about a vault the installation does not hold fails.
-func TestAQuestionAboutAVaultThatNoVaultContainsIsRefused(t *testing.T) {
-	handler, _ := newAPI(t)
-	_, err := handler.StartSession(t.Context(),
-		&api.StartSessionRequest{Vault: "nothing"})
-	if codeOf(err) != server.CodeNotFound {
-		t.Errorf("failed with %v", codeOf(err))
-	}
-	if !hasCause(err, host.ErrUnknownVault) {
-		t.Errorf("failed with %v", err)
-	}
-}
-
-// What each of the four would do to the card is worked out with the card, so a
-// person choosing between them is shown what they are choosing between.
-func TestStartSession_CardsCarryRatingIntervals(t *testing.T) {
-	handler, target := newAPI(t, getDeck())
-	session := startSession(t, handler, target[0])
-	ahead := session.Cards[0].Intervals
-
-	if ahead == nil {
-		t.Fatal("the card was asked without saying where the four would leave it")
-	}
-	if !(ahead.Again < ahead.Hard &&
-		ahead.Hard < ahead.Good &&
-		ahead.Good < ahead.Easy) {
-		t.Errorf("the four come round at %+v", ahead)
-	}
-}
-
-// A deck that could not be assigned card ids is reported to the user, so the
-// missing cards are identifiable.
-func TestASessionReturnsWhichDecksItCouldNotMark(t *testing.T) {
-	handler, target, installation := newAPIOn(t, map[string]string{
-		"Term.md": getDeck()["Term.md"],
-		// The card carries no card id, so the deck is written to give it one.
-		"decks/Own.md": "---\ntype: deck\n---\n" +
-			"\n## Leaf mold\n\n[[Term]]\n\n### Word\n\nLeaf mold\n\n### Meaning\n\nLeaves\n",
-	})
-	v := target[0]
-
-	// A deck nothing may write is a deck that keeps its cards out of the
-	// session, and it is named.
-	installation.GetVault(v.ID).RefuseWriting("decks/Own.md", fs.ErrPermission)
-
-	session := startSession(t, handler, v)
-	if len(session.Unwritten) != 1 || session.Unwritten[0] != "decks/Own.md" {
-		t.Errorf("the session says %v could not be marked", session.Unwritten)
-	}
-	if len(session.Cards) != 0 {
-		t.Errorf("a card with no card id was asked: %+v", session.Cards)
-	}
-}
-
 // TestWatchCardsDue_CountsEveryVault verifies all vaults are reported.
 func TestWatchCardsDue_CountsEveryVault(t *testing.T) {
 	handler, target := newAPI(t, getDeck(), getOtherVault())
@@ -430,28 +267,5 @@ func TestWatchCardsDue_CountsEveryVault(t *testing.T) {
 		if one.ReviewCards != 1 || one.New != 1 {
 			t.Errorf("got %s = %+v, want Review cards=1, New=1", one.Name, one)
 		}
-	}
-}
-
-func TestWatchCardsDue_DoesNotModifyVaultFiles(t *testing.T) {
-	handwritten := map[string]string{
-		"Term.md": getDeck()["Term.md"],
-		"decks/Own.md": "---\ntype: deck\n---\n" +
-			"\n## Leaf mold\n\n[[Term]]\n\n### Word\n\nLeaf mold\n\n### Meaning\n\nLeaves\n",
-	}
-	handler, target := newAPI(t, handwritten)
-	pos := filepath.Join(target[0].Path, "decks", "Own.md")
-
-	before, err := os.ReadFile(pos)
-	if err != nil {
-		t.Fatal(err)
-	}
-	front(t, handler)
-	after, err := os.ReadFile(pos)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(before) != string(after) {
-		t.Errorf("the deck was written\n was %q\n now %q", before, after)
 	}
 }

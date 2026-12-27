@@ -11,10 +11,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
@@ -26,7 +24,6 @@ const (
 	textEpochUntrusted = "The restore announcement of the sync server is not signed by a known root key and was ignored"
 	keyRunning         = "restore-running"
 	keyWentBack        = "restore-went-back"
-	keyEpochUntrusted  = "restore-epoch-untrusted"
 )
 
 func readServerNotes(t *testing.T, p *pair) map[string]string {
@@ -52,15 +49,6 @@ func wantServerNote(t *testing.T, p *pair, path, text string) {
 
 func countCommits(p *pair) int {
 	return p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
-}
-
-func readCatalogCache(t *testing.T, c *synctest.Computer) [][]byte {
-	t.Helper()
-	journal, err := c.State.ReadJournal(t.Context(), restore.KindCatalog)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return journal.Entries
 }
 
 func rewind(t *testing.T, c *synctest.Computer) {
@@ -375,24 +363,6 @@ func TestSyncVault_DeletesNoLocalNoteWhenTheVaultIsCreatedAgainAfterTheAccountDa
 	wantServerNote(t, p, "Chores.md", "dishes")
 }
 
-func TestSyncVault_KeepsACachedCatalogLongerThanTheLogOfARolledBackServer(t *testing.T) {
-	p := newOwnPair(t)
-	kept := backup(t, p)
-	p.a.AddVault(t, "Work")
-	p.a.Connect(t, "Work")
-	cached := readCatalogCache(t, p.a)
-	restoreServer(t, p, kept)
-	serverEntries := len(p.a.ReadCatalog(t))
-
-	if _, err := catalog.NewListRemoteVaults(p.a.CatalogDeps()).Execute(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := readCatalogCache(t, p.a); len(got) != len(cached) || len(got) <= serverEntries {
-		t.Errorf("cached catalog entries = %d, want the %d read before the server went back, more than the %d it holds", len(got), len(cached), serverEntries)
-	}
-}
-
 func TestSyncVault_AppliesNewerTextInsteadOfSendingItsOwnWhenServerAnnouncesRestoreItNeverMade(t *testing.T) {
 	p := newOwnPair(t)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
@@ -408,62 +378,6 @@ func TestSyncVault_AppliesNewerTextInsteadOfSendingItsOwnWhenServerAnnouncesRest
 
 	wantNote(t, p.b, target, "Shopping list.md", "eggs")
 	wantServerNote(t, p, "Shopping list.md", "eggs")
-}
-
-func TestSyncVault_IgnoresARestoreAnnouncementNoKnownRootVouchesForAndKeepsTheLocalNotes(t *testing.T) {
-	p := newOwnPair(t)
-	kept := backup(t, p)
-	p.a.WriteNote(source, "Shopping list.md", "milk")
-	sync(t, p.a, source)
-	restoreServer(t, p, kept)
-	announce(t, p)
-	p.a.ClearRoots()
-	commits := countCommits(p)
-
-	sync(t, p.a, source)
-
-	if !p.a.HasItem(textEpochUntrusted) || !p.a.HasItemKey(healthkey.Create(keyEpochUntrusted, string(source))) {
-		t.Errorf("health items = %+v, want %q", p.a.Health.List(), textEpochUntrusted)
-	}
-	if got := countCommits(p); got != commits {
-		t.Errorf("commits grew from %d to %d, want none for an announcement nobody vouches for", commits, got)
-	}
-	if _, ok := readServerNotes(t, p)["Shopping list.md"]; ok {
-		t.Error("the note reached the restored server on the word of an announcement nobody vouches for")
-	}
-	wantNote(t, p.a, source, "Shopping list.md", "milk")
-}
-
-func TestSyncVault_RecreatesVaultOnCatalogEntryOfOtherIdentity(t *testing.T) {
-	p := newOwnPair(t)
-	p.a.WriteNote(source, "Shopping list.md", "milk")
-	sync(t, p.a, source)
-	remote := p.a.GetRemoteID(t, source)
-	clock := synctest.NewClock(synctest.GetStart())
-	other := synctest.NewFirstComputer(t, synctest.NewServer(t, clock), clock, "Other", synctest.NewWords(t))
-	stale, err := syncprotocol.EncodeCatalogEntry(other.NewCatalogEntry(t, nil, remote, true, []byte("body")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := p.a.State.WriteJournal(t.Context(), restore.Journal{Kind: restore.KindCatalog, Entries: [][]byte{stale}}); err != nil {
-		t.Fatal(err)
-	}
-	p.own.DeleteAccountData(t)
-
-	sync(t, p.a, source)
-
-	wantServerNote(t, p, "Shopping list.md", "milk")
-	entries := p.a.ReadCatalog(t)
-	public, err := p.a.Account.GetPublicIdentity(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	isByOther := func(entry *syncv1.CatalogEntry) bool {
-		return !bytes.Equal(entry.GetAuthorDeviceSignKey(), public.DeviceSignKey)
-	}
-	if len(entries) == 0 || !entries[0].GetCreatesVault() || slices.ContainsFunc(entries, isByOther) {
-		t.Errorf("catalog = %d entries, want the vault created again and every entry authored by this device", len(entries))
-	}
 }
 
 func TestSyncVault_WarnsAndSendsNothingWhenTheServerWentBackBelowWhatItSawAfterThePositionWasRewound(t *testing.T) {

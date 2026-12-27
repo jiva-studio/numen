@@ -390,6 +390,36 @@ func TestKeepBackOffExponentialCapAndReset(t *testing.T) {
 	})
 }
 
+func TestKeepAsksForTheIdentityAfterWaitsThatDoubleAndSignsInOnceItExists(t *testing.T) {
+	h := newKeepHarness()
+	h.identity.getFn = func(context.Context) (domain.Identity, error) {
+		if len(h.clock.waits) < 3 {
+			return domain.Identity{}, domain.ErrNoIdentity
+		}
+		return domain.Identity{DeviceSignKey: []byte("dev-sign-key"), Chain: []byte("dev-chain")}, nil
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	h.clock.waitFn = func(waitCtx context.Context, _ time.Duration) error {
+		if len(h.clock.waits) == 4 {
+			cancel()
+		}
+		return waitCtx.Err()
+	}
+
+	if err := h.keep.Execute(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute = %v, want context.Canceled", err)
+	}
+
+	want := []time.Duration{retryWithoutIdentity, 2 * retryWithoutIdentity, 4 * retryWithoutIdentity, 9*time.Minute - time.Second}
+	if !slices.Equal(h.clock.waits, want) {
+		t.Errorf("waits = %v, want %v", h.clock.waits, want)
+	}
+	if h.signIn.GetToken() != "tok-1" || len(h.server.challengeKeys) != 1 || len(h.health.reported) != 0 {
+		t.Errorf("token = %q, challenges = %d, health items = %+v; want tok-1, one challenge and no item", h.signIn.GetToken(), len(h.server.challengeKeys), h.health.reported)
+	}
+}
+
 func TestKeepWaitsAtLeastTheRetryAfterOfARateLimitedSignIn(t *testing.T) {
 	for _, tc := range []struct {
 		name       string

@@ -92,6 +92,21 @@ func TestAStaleWritePassesBackNothing(t *testing.T) {
 	}
 }
 
+func TestAStaleWriteOfACardModelWritesNothing(t *testing.T) {
+	vs := newVaults(t)
+	w := newWriteForDeck(t, vs, "decks/Wrens.md", wrenDeck)
+	before := read(t, vs.first, "Animal.md")
+
+	got, err := w.WriteCardModel(t.Context(), vs.first, "Animal.md", "", []string{"Species"},
+		domain.FileStat{Path: "Animal.md", Size: 1, Hash: domain.HashContent([]byte("moved on"))})
+	if !errors.Is(err, ports.ErrStale) || !got.IsZero() {
+		t.Fatalf("write = %+v and %v, want stale", got, err)
+	}
+	if after := read(t, vs.first, "Animal.md"); after != before {
+		t.Errorf("the card model contains %q, want %q", after, before)
+	}
+}
+
 // A deck written to disk whose index could not be updated is an error
 func TestADeckSavedAndNotIndexedPassesBackWhatItExistsAt(t *testing.T) {
 	vs := newVaults(t)

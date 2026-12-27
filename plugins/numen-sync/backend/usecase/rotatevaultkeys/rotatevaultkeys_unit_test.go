@@ -140,20 +140,22 @@ func TestExecute_RejectsInvalidRemoteVaultIDHex(t *testing.T) {
 	}
 }
 
-func TestExecute_SkipsVaultWithHigherStoredEpochWithoutServerCalls(t *testing.T) {
+func TestExecute_SkipsAVaultWithAKeyOfTheAccountEpochOrALaterOneWithoutServerCalls(t *testing.T) {
 	t.Parallel()
-	f := newRotateFixture(t, 1)
-	link := f.links.links["v1"]
-	link.LaterKeys = []vaultlink.SealedKey{{Epoch: 3, Sealed: []byte("sealed")}}
-	f.links.links["v1"] = link
+	for _, epoch := range []uint32{1, 3} {
+		f := newRotateFixture(t, 1)
+		link := f.links.links["v1"]
+		link.LaterKeys = []vaultlink.SealedKey{{Epoch: epoch, Sealed: []byte("sealed")}}
+		f.links.links["v1"] = link
 
-	rotated, err := NewRotateVaultKeys(f.deps()).Execute(t.Context())
+		rotated, err := NewRotateVaultKeys(f.deps()).Execute(t.Context())
 
-	if err != nil || rotated != 0 {
-		t.Fatalf("got (%d, %v), want (0, nil)", rotated, err)
-	}
-	if f.chain.calls != 0 || f.catalog.getCalls != 0 {
-		t.Errorf("chain calls = %d, catalog calls = %d, want 0", f.chain.calls, f.catalog.getCalls)
+		if err != nil || rotated != 0 {
+			t.Fatalf("epoch %d: got (%d, %v), want (0, nil)", epoch, rotated, err)
+		}
+		if f.chain.calls != 0 || f.catalog.getCalls != 0 {
+			t.Errorf("epoch %d: chain calls = %d, catalog calls = %d, want 0", epoch, f.chain.calls, f.catalog.getCalls)
+		}
 	}
 }
 

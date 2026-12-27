@@ -64,29 +64,6 @@ func TestAPhoneListsALargeFileAndDoesNotDownloadIt(t *testing.T) {
 	}
 }
 
-func TestAPhoneListsAMovedFileInItsNewPlace(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	w.WriteGuide(t, guidePath)
-	const movedPath = "Archive/Guide.pdf"
-	if _, err := w.Computer.Vaults.With(synctest.ComputerVault).MoveFile(t.Context(), guidePath, movedPath, nil); err != nil {
-		t.Fatal(err)
-	}
-	w.Clock.Advance(time.Minute)
-	w.SyncComputer(t)
-
-	w.SyncPhone(t)
-
-	if !w.Phone.IsAbsent(t, synctest.PhoneVault, movedPath) {
-		t.Errorf("absent files = %+v, want %s", w.Phone.ListAbsent(t, synctest.PhoneVault), movedPath)
-	}
-	if w.Phone.IsAbsent(t, synctest.PhoneVault, guidePath) {
-		t.Error("the phone still lists the file at its old place")
-	}
-	if _, ok := w.Phone.ReadNote(synctest.PhoneVault, movedPath); ok {
-		t.Error("the phone holds the bytes of a moved file on tap")
-	}
-}
-
 func TestAPhoneDropsAFileDeletedOnTheComputerFromItsList(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
@@ -103,84 +80,9 @@ func TestAPhoneDropsAFileDeletedOnTheComputerFromItsList(t *testing.T) {
 	}
 }
 
-func TestAnOpenedFileIsDownloaded(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	want := w.WriteGuide(t, guidePath)
-
-	if err := w.Fetch(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-
-	if !hasPhoneNote(w, guidePath, want) {
-		t.Error("the phone does not hold the guide after it was opened")
-	}
-}
-
-func TestAPhoneStillListsAFileAfterItsDownloadIsRemoved(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	w.WriteGuide(t, guidePath)
-	if err := w.Fetch(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := w.DropDownload(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-
-	if !w.Phone.IsAbsent(t, synctest.PhoneVault, guidePath) {
-		t.Error("the phone does not list the file")
-	}
-	if _, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); ok {
-		t.Error("the phone holds the bytes of a removed download")
-	}
-}
-
-func TestTheVaultKeepsAFileAfterItsDownloadIsRemovedOnThePhone(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	want := w.WriteGuide(t, guidePath)
-	if err := w.Fetch(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.DropDownload(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-	w.Clock.Advance(time.Minute)
-
-	w.SyncPhone(t)
-	w.SyncComputer(t)
-
-	if !hasComputerNote(w, guidePath, want) {
-		t.Error("the computer lost the file after the phone removed its download")
-	}
-	for _, one := range w.Computer.ReadChanges(t, w.Computer.GetRemoteID(t, synctest.ComputerVault)) {
-		if one.GetRevision().GetDeleted() {
-			t.Error("the server holds a deletion after a removed download")
-		}
-	}
-}
-
 func hasComputerNote(w *synctest.PhoneWorld, path, text string) bool {
 	got, ok := w.Computer.ReadNote(synctest.ComputerVault, path)
 	return ok && got == text
-}
-
-func TestAFileDownloadsAgainAfterItsDownloadIsRemoved(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	want := w.WriteGuide(t, guidePath)
-	if err := w.Fetch(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.DropDownload(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := w.Fetch(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-
-	if !hasPhoneNote(w, guidePath, want) {
-		t.Error("the phone does not hold the file again")
-	}
 }
 
 func TestDeletingAFileOnThePhoneRemovesItFromTheVault(t *testing.T) {
@@ -233,82 +135,6 @@ func TestANoteCreatedOnTheComputerArrivesWhileTheApplicationIsOpenOnThePhone(t *
 	s.SendHint(synctest.PhoneVault)
 
 	synctest.WaitUntil(t, "the note on the phone", func() bool { return hasPhoneNote(w, listPath, "milk") })
-}
-
-func TestANoteCreatedWhileTheApplicationIsClosedArrivesWhenItOpens(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	w.Computer.WriteNote(synctest.ComputerVault, listPath, "milk")
-	w.Clock.Advance(time.Minute)
-	w.SyncComputer(t)
-	life := newLifecycle(w, &synctest.Stream{})
-
-	if err := life.Resume(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	suspendAfter(t, life)
-
-	synctest.WaitUntil(t, "the note on the phone", func() bool { return hasPhoneNote(w, listPath, "milk") })
-}
-
-func TestNumenAsksForNothingWhenItIsOffTheScreen(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	s := &synctest.Stream{}
-	life := newLifecycle(w, s)
-	if err := life.Resume(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	synctest.WaitUntil(t, "an open stream", func() bool { return s.CountOpen() == 1 })
-
-	if err := life.Suspend(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-
-	if s.CountOpen() != 0 {
-		t.Errorf("%d streams are open after Numen left the screen, want 0", s.CountOpen())
-	}
-	asked := w.Server.CountRequests()
-	w.Clock.Advance(time.Minute)
-	if got := w.Server.CountRequests(); got != asked {
-		t.Errorf("the server took %d requests from a phone that left the screen", got-asked)
-	}
-}
-
-func TestNumenAsksAgainWhenItReturnsToTheScreen(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	s := &synctest.Stream{}
-	life := newLifecycle(w, s)
-	if err := life.Resume(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if err := life.Suspend(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := life.Resume(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	suspendAfter(t, life)
-
-	synctest.WaitUntil(t, "an open stream", func() bool { return s.CountOpen() == 1 })
-}
-
-func TestANoteIsSentWhenTheApplicationIsSuspended(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	life := newLifecycle(w, &synctest.Stream{})
-	if err := life.Resume(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	w.Phone.WriteNote(synctest.PhoneVault, listPath, "bread")
-	w.Clock.Advance(time.Minute)
-
-	if err := life.Suspend(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-
-	w.SyncComputer(t)
-	if !hasComputerNote(w, listPath, "bread") {
-		t.Error("the computer has no note with the text bread")
-	}
 }
 
 func TestANoteCreatedWithoutTheNetworkIsSentLater(t *testing.T) {

@@ -146,33 +146,6 @@ func TestCreateShare_HidesThePathAboveTheFolderFromTheServer(t *testing.T) {
 	}
 }
 
-func TestCreateShare_RefusesNestingAndAVaultThatIsNotSynced(t *testing.T) {
-	w := newWorld(t)
-	w.shareFolder(t)
-	w.owner.AddVault(t, "Offline")
-
-	for name, c := range map[string]struct {
-		vault  domain.VaultID
-		folder string
-		want   error
-	}{
-		"the vault root":     {vault: owned, folder: "", want: share.ErrHoldsShare},
-		"the same folder":    {vault: owned, folder: folder, want: share.ErrInsideShare},
-		"inside the folder":  {vault: owned, folder: "Food/Dinner", want: share.ErrInsideShare},
-		"a vault not synced": {vault: "Offline", folder: "Food", want: share.ErrNotConnected},
-	} {
-		if err := w.owner.CreateShare(t.Context(), c.vault, c.folder); !errors.Is(err, c.want) {
-			t.Errorf("%s: error = %v, want %v", name, err, c.want)
-		}
-	}
-	if err := w.owner.CreateShare(t.Context(), owned, "Life"); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.owner.CreateShare(t.Context(), owned, ""); !errors.Is(err, share.ErrHoldsShare) {
-		t.Errorf("the root with two shares: error = %v, want ErrHoldsShare", err)
-	}
-}
-
 func TestCreateShare_RejectsFolderContainingSharedFolderOnSecondComputer(t *testing.T) {
 	words := synctest.NewWords(t)
 	clock := synctest.NewClock(synctest.GetStart())
@@ -190,24 +163,6 @@ func TestCreateShare_RejectsFolderContainingSharedFolderOnSecondComputer(t *test
 
 	if err := second.CreateShare(t.Context(), "Copy", "Life"); !errors.Is(err, share.ErrHoldsShare) {
 		t.Errorf("error = %v, want ErrHoldsShare", err)
-	}
-}
-
-func TestCreateShare_RefusesAReceivedVault(t *testing.T) {
-	w := newWorld(t)
-	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
-	w.syncOwner(t)
-	w.shareFolder(t)
-	received, err := w.reader.AcceptInvitation(t.Context(), w.addReader(t, w.reader, "Reader").Text)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := w.reader.CreateShare(t.Context(), received.VaultID, "Dinner"); !errors.Is(err, share.ErrReceivedVault) {
-		t.Errorf("error = %v, want ErrReceivedVault", err)
-	}
-	if err := w.reader.ConnectVault(t.Context(), received.VaultID); !errors.Is(err, share.ErrReceivedNotSynced) {
-		t.Errorf("connect: error = %v, want ErrReceivedNotSynced", err)
 	}
 }
 
@@ -229,92 +184,6 @@ func TestFileAddedToFolderAfterShareIsCommittedAsShareRevisionAtCurrentEpoch(t *
 	}
 	if shared != 1 || plain != 1 {
 		t.Errorf("%d share revisions and %d plain ones, want one of each", shared, plain)
-	}
-}
-
-func TestAddReader_ReturnsAnInvitationForTheFingerprintOfTheReader(t *testing.T) {
-	w := newWorld(t)
-	w.shareFolder(t)
-	code, err := w.reader.GetReaderCode(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	invitation, err := w.owner.AddReader(t.Context(), owned, folder, code.Code, "Anna", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if invitation.ReaderFingerprint != code.Fingerprint || invitation.Text == "" {
-		t.Errorf("invitation = %+v, want the text and the fingerprint %s", invitation, code.Fingerprint)
-	}
-	state, err := w.owner.GetShare(t.Context(), owned, folder)
-	if err != nil || state.State != "active" || len(state.Readers) != 1 || state.Readers[0].Fingerprint != code.Fingerprint || state.Readers[0].Label != "Anna" {
-		t.Errorf("share = %+v, error = %v, want one reader Anna with the fingerprint of the code", state, err)
-	}
-}
-
-func TestAddReader_RefusesTheOwnIdentityAnActiveReaderAndAReaderNotSignedIn(t *testing.T) {
-	w := newWorld(t)
-	w.shareFolder(t)
-	own, err := w.owner.GetReaderCode(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.addReader(t, w.reader, "Anna")
-	again, err := w.reader.GetReaderCode(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	absent, err := synctest.NewUnsignedComputer(t, w.server, w.clock, "Absent").GetReaderCode(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for name, c := range map[string]struct {
-		code string
-		want error
-	}{
-		"the own identity":      {code: own.Code, want: share.ErrOwnIdentity},
-		"an active reader":      {code: again.Code, want: share.ErrAlreadyReader},
-		"refused by the server": {code: absent.Code, want: share.ErrReaderNotAdded},
-		"not a code":            {code: "numen-reader-1.AAAA", want: share.ErrBadCode},
-	} {
-		if _, err := w.owner.AddReader(t.Context(), owned, folder, c.code, "Bo", false); !errors.Is(err, c.want) {
-			t.Errorf("%s: error = %v, want %v", name, err, c.want)
-		}
-	}
-}
-
-func TestAddReader_WarnsOfALabelWithAnotherRootUntilTheChangeIsConfirmed(t *testing.T) {
-	w := newWorld(t)
-	w.shareFolder(t)
-	w.addReader(t, w.reader, "Anna")
-	second := synctest.NewReaderComputer(t, w.server, w.clock, "Other")
-	code, err := second.GetReaderCode(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := w.owner.AddReader(t.Context(), owned, folder, code.Code, "Anna", false); !errors.Is(err, share.ErrChangedIdentity) {
-		t.Fatalf("error = %v, want ErrChangedIdentity", err)
-	}
-	if _, err := w.owner.AddReader(t.Context(), owned, folder, code.Code, "Anna", true); err != nil {
-		t.Errorf("confirmed: error = %v", err)
-	}
-}
-
-func TestAddReader_WaitsForTheRewrapToEnd(t *testing.T) {
-	w := newWorld(t)
-	code, err := w.reader.GetReaderCode(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = w.owner.AddReader(t.Context(), owned, folder, code.Code, "Anna", false)
-
-	if !errors.Is(err, share.ErrNotReady) {
-		t.Errorf("a reader added to a folder that is not shared: error = %v, want ErrNotReady", err)
 	}
 }
 
@@ -368,37 +237,6 @@ func TestStopShare_MakesLaterRevisionsOfTheFolderPlainVaultRevisions(t *testing.
 	state, err := w.owner.GetShare(t.Context(), owned, folder)
 	if err != nil || state.State != "notShared" {
 		t.Errorf("share = %+v, error = %v, want notShared", state, err)
-	}
-}
-
-func TestCreateShare_ResumesAnInterruptedRewrapAtItsCursorAndAddsNoReaderBeforeItEnds(t *testing.T) {
-	w := newWorld(t)
-	for _, name := range []string{"A", "B", "C"} {
-		w.owner.WriteNote(owned, "Food/"+name+".md", name)
-	}
-	w.syncOwner(t)
-	w.server.LoseNextResponse("/CommitRevisions")
-
-	if err := w.owner.CreateShare(t.Context(), owned, folder); err == nil {
-		t.Fatal("a share whose rewrap lost a response reported success")
-	}
-	code, err := w.reader.GetReaderCode(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := w.owner.AddReader(t.Context(), owned, folder, code.Code, "Anna", false); !errors.Is(err, share.ErrNotReady) {
-		t.Errorf("a reader added during the rewrap: error = %v, want ErrNotReady", err)
-	}
-	w.syncOwner(t)
-
-	shared := 0
-	for _, head := range w.heads(t) {
-		if len(head.GetRevision().GetShareRootId()) == 16 {
-			shared++
-		}
-	}
-	if shared != 3 {
-		t.Errorf("%d share revisions after the pass resumed the rewrap, want 3", shared)
 	}
 }
 

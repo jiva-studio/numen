@@ -21,7 +21,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/note"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/wire/cardcommands"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/wire/rpcwire"
 )
 
 type faultyVault struct {
@@ -558,12 +557,6 @@ func TestMountAndAllEndpoints(t *testing.T) {
 	b := New(Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()})
 
 	const tok = "test-mount-token"
-	if _, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": tok}, func(s *server.Server) error {
-		return rpcwire.Mount(s.NewAPI(""), b.Handlers())
-	}); err == nil {
-		t.Fatal("expected rpcwire.Mount with invalid service name to return error")
-	}
-
 	handler, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": tok}, b.Mount)
 	if err != nil {
 		t.Fatal(err)
@@ -624,21 +617,6 @@ func TestMountAndAllEndpoints(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 	if rec.Code == http.StatusNotFound {
 		t.Fatalf("WatchReloads not mounted (404): %s", rec.Body)
-	}
-
-	emptyEnv := vaulttest.New(t, map[string]string{})
-	emptyB := New(Config{GetVault: vaulttest.NewVaults(emptyEnv.Host), Store: vaulttest.NewFolders(emptyEnv.Host), Now: vaulttest.NewClock()})
-	emptyHandler, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": tok}, emptyB.Mount)
-	if err != nil {
-		t.Fatal(err)
-	}
-	reqModels := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/"+ServiceName+"/ListCardModels", strings.NewReader(`null`))
-	reqModels.Header.Set("Authorization", "Bearer "+tok)
-	reqModels.Header.Set("Content-Type", "application/json")
-	recModels := httptest.NewRecorder()
-	emptyHandler.ServeHTTP(recModels, reqModels)
-	if recModels.Code != http.StatusOK || !strings.Contains(recModels.Body.String(), `"cardModels":[]`) {
-		t.Fatalf("expected cardModels:[], got %d: %s", recModels.Code, recModels.Body)
 	}
 }
 

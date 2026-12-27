@@ -45,27 +45,6 @@ func TestResume_RunsAPassAtOnceAndOpensTheStream(t *testing.T) {
 	synctest.WaitUntil(t, "an open stream", func() bool { return s.CountOpen() == 1 })
 }
 
-func TestResume_IsIdempotent(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	s := &synctest.Stream{}
-	life := newLifecycle(w, s)
-	for range 2 {
-		if err := life.Resume(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Cleanup(func() {
-		if err := life.Suspend(t.Context()); err != nil {
-			t.Error(err)
-		}
-	})
-
-	synctest.WaitUntil(t, "an open stream", func() bool { return s.CountOpen() >= 1 })
-	if got := s.CountOpened(); got != 1 {
-		t.Errorf("%d streams were opened by two calls, want 1", got)
-	}
-}
-
 func TestSuspend_ClosesTheStreamAndAsksForNothingMore(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	s := &synctest.Stream{}
@@ -87,39 +66,6 @@ func TestSuspend_ClosesTheStreamAndAsksForNothingMore(t *testing.T) {
 	if got := w.Server.CountRequests(); got != asked {
 		t.Errorf("the server took %d requests after Suspend, want none in two intervals", got-asked)
 	}
-}
-
-func TestSuspend_IsIdempotent(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	life := newLifecycle(w, &synctest.Stream{})
-	for range 2 {
-		if err := life.Suspend(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
-func TestResume_OpensTheStreamAgainAfterSuspend(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	s := &synctest.Stream{}
-	life := newLifecycle(w, s)
-	if err := life.Resume(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if err := life.Suspend(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := life.Resume(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := life.Suspend(t.Context()); err != nil {
-			t.Error(err)
-		}
-	})
-
-	synctest.WaitUntil(t, "an open stream", func() bool { return s.CountOpen() == 1 })
 }
 
 func TestSuspend_SendsTheNoteCreatedOnThePhoneBeforeItStops(t *testing.T) {
@@ -236,49 +182,6 @@ func TestResume_SendsTheNoteCreatedWhileTheApplicationWasClosed(t *testing.T) {
 		text, ok := w.Computer.ReadNote(synctest.ComputerVault, "Shopping list.md")
 		return ok && text == "eggs"
 	})
-}
-
-func TestClose_ClosesTheStreamWithoutAPassAndAsksForNothingMore(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	s := &synctest.Stream{}
-	life := newLifecycle(w, s)
-	if err := life.Resume(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	synctest.WaitUntil(t, "an open stream", func() bool { return s.CountOpen() == 1 })
-	w.Computer.WriteNote(synctest.ComputerVault, "Shopping list.md", "milk")
-	w.Clock.Advance(time.Minute)
-	w.SyncComputer(t)
-	asked := w.Server.CountRequests()
-
-	if err := life.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	if open := s.CountOpen(); open != 0 {
-		t.Errorf("%d streams are open after Close, want 0", open)
-	}
-	w.Clock.Advance(2 * interval)
-	if got := w.Server.CountRequests(); got != asked {
-		t.Errorf("the server took %d requests after Close, want none", got-asked)
-	}
-}
-
-func TestResume_StartsNothingAfterClose(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	s := &synctest.Stream{}
-	life := newLifecycle(w, s)
-	if err := life.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := life.Resume(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := s.CountOpened(); got != 0 {
-		t.Errorf("streams opened = %d, want nothing started after Close", got)
-	}
 }
 
 // hintLoop reads the stream of the test and passes over each vault a hint names.

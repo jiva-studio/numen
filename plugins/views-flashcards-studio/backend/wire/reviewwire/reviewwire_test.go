@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/apitest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/enumtest"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/reloads"
 )
 
@@ -73,6 +74,29 @@ func TestTheDaysAreReturnedOldestFirst(t *testing.T) {
 		if one.Day != want[item] {
 			t.Errorf("the day at %d is %s, want %s", item, one.Day, want[item])
 		}
+	}
+}
+
+func TestTheScopeOfASessionIsTheDeckOrTheNamedPreset(t *testing.T) {
+	for name, one := range map[string]struct {
+		request *api.StartSessionRequest
+		want    flashcards.Scope
+	}{
+		"a deck":        {&api.StartSessionRequest{Deck: "Words.md"}, flashcards.Scope{Deck: "Words.md"}},
+		"a preset":      {&api.StartSessionRequest{Preset: new("Slow.md")}, flashcards.Scope{Preset: "Slow.md", IsNamed: true}},
+		"no preset set": {&api.StartSessionRequest{Preset: new("")}, flashcards.Scope{IsNamed: true}},
+	} {
+		if got := NewScope(one.request); got != one.want {
+			t.Errorf("the scope of %s is %+v, want %+v", name, got, one.want)
+		}
+	}
+}
+
+func TestAnUnexpectedErrorOfASessionIsInternal(t *testing.T) {
+	cause := errors.New("the disk is gone")
+	err := NewSessionError(cause)
+	if failure, ok := errors.AsType[*server.APIError](err); !ok || failure.Code != server.CodeInternal || failure.Message != cause.Error() {
+		t.Errorf("the error is %v, want an internal API error with the text of the cause", err)
 	}
 }
 

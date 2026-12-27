@@ -14,18 +14,20 @@ import (
 
 func TestARefusedChallengeReadsAsTheSessionErrorAndKeepsTheRequestID(t *testing.T) {
 	for _, tc := range []struct {
-		status int
-		code   string
-		want   error
+		status  int
+		code    string
+		details string
+		want    error
 	}{
-		{http.StatusUnauthorized, "unauthenticated", session.ErrUnauthenticated},
-		{http.StatusServiceUnavailable, "unavailable", session.ErrUnreachable},
+		{http.StatusUnauthorized, "unauthenticated", "", session.ErrUnauthenticated},
+		{http.StatusServiceUnavailable, "unavailable", "", session.ErrUnreachable},
+		{http.StatusBadRequest, "failed_precondition", `{"type":"numen.account.v1.UpdateRequired","value":""}`, session.ErrUpdateRequired},
 	} {
 		refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("X-Request-ID", "41aa0c9e2b7d3f60")
 			w.WriteHeader(tc.status)
-			if _, err := w.Write([]byte(`{"code":"` + tc.code + `","message":"refused"}`)); err != nil {
+			if _, err := w.Write([]byte(`{"code":"` + tc.code + `","message":"refused","details":[` + tc.details + `]}`)); err != nil {
 				t.Error(err)
 			}
 		}))

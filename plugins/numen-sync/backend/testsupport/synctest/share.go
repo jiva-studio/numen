@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
@@ -52,16 +51,6 @@ type ShareState struct {
 func NewReaderComputer(t *testing.T, server *Server, clock *Clock, vault string) *Computer {
 	t.Helper()
 	return NewUnsubscribedComputer(t, server, clock, vault, NewWords(t))
-}
-
-func NewUnsignedComputer(t *testing.T, server *Server, clock *Clock, vault string) *Computer {
-	t.Helper()
-	c := NewComputer(t, server, clock, hosttest.New(vault))
-	c.Fake.StartRestore(NewWords(t))
-	if err := c.Client.CompleteRestore(t.Context(), nil); err != nil {
-		t.Fatal(err)
-	}
-	return c
 }
 
 func (c *Computer) GetReaderCode(ctx context.Context) (ReaderCode, error) {

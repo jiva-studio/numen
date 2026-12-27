@@ -220,6 +220,36 @@ func TestADeckEditOverAnEditThatWasNeverReadIsRefused(t *testing.T) {
 	}
 }
 
+func TestARemovalReturnsTheErrorOfTheWrite(t *testing.T) {
+	stale := deckedit.DeckVersion{Path: mammals, FileStat: domain.FileStat{Size: 1}}
+	missing := deckedit.DeckVersion{Path: "gone.md"}
+
+	for name, remove := range map[string]func(editorFixture, deckedit.DeckVersion) error{
+		"a card": func(e editorFixture, version deckedit.DeckVersion) error {
+			_, err := e.removeCard.Execute(t.Context(), e.vs.first, version, "k7m2xq9fzp")
+			return err
+		},
+		"a value": func(e editorFixture, version deckedit.DeckVersion) error {
+			_, err := e.removeValue.Execute(t.Context(), e.vs.first, version, "k7m2xq9fzp", "Height")
+			return err
+		},
+		"a section": func(e editorFixture, version deckedit.DeckVersion) error {
+			_, err := e.removeSection.Execute(t.Context(), e.vs.first, version, 0)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEditorFixture(t)
+			if err := remove(e, stale); !errors.Is(err, ports.ErrStale) {
+				t.Errorf("the error for a deck that changed is %v, want %v", err, ports.ErrStale)
+			}
+			if err := remove(e, missing); err == nil || err.Error() != "gone.md: there is no note at this path" {
+				t.Errorf("the error for a path without a note is %v", err)
+			}
+		})
+	}
+}
+
 func TestEditingACardReplacesAndAddsValues(t *testing.T) {
 	e := newEditorFixture(t)
 

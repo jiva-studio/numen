@@ -83,8 +83,8 @@ func TestALevelOfReasoningOutsideTheLevelsOfTheModelIsAStopBeforeAnyRequest(t *t
 	_, chatErr := subject.Chat(t.Context(), call("openai", "gpt-4o", "high"), &llm.ChatRequest{}, ignoreFrame)
 
 	for _, err := range []error{completeErr, chatErr} {
-		if err == nil {
-			t.Errorf("err = %v, want a stop", err)
+		if !connection.IsStop(err) || err.Error() != connection.ReasonInvalidRequest.String() {
+			t.Errorf("err = %v, want a stop of an invalid request", err)
 		}
 	}
 	if g.calls != 0 {
@@ -145,5 +145,19 @@ func TestTheFirstCompatibleCompleteAndChatEndTheLongFirstLimit(t *testing.T) {
 	}
 	if _, err := subject.Chat(t.Context(), chatCall, &llm.ChatRequest{}, ignoreFrame); err != nil || g.limit != limits.DefaultOtherLimit {
 		t.Errorf("second Chat limit = %v, err = %v", g.limit, err)
+	}
+}
+
+func TestAFailedCompleteOrChatDoesNotEndTheLongFirstLimit(t *testing.T) {
+	g := &gateway{err: errors.New("down")}
+	subject := newCompletion(t, g)
+
+	for range 2 {
+		if _, err := subject.Complete(t.Context(), call("openai-compatible", "qwen-complete", ""), &llm.CompleteRequest{}); err == nil || g.limit != limits.FirstRequestLimit {
+			t.Errorf("Complete = %v with the limit %v, want a failure with the first limit", err, g.limit)
+		}
+		if _, err := subject.Chat(t.Context(), call("openai-compatible", "qwen-chat", ""), &llm.ChatRequest{}, ignoreFrame); err == nil || g.limit != limits.FirstRequestLimit {
+			t.Errorf("Chat = %v with the limit %v, want a failure with the first limit", err, g.limit)
+		}
 	}
 }

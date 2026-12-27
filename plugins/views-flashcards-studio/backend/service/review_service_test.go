@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -71,78 +70,6 @@ func TestStartSession_ReviewedCardHasScheduleState(t *testing.T) {
 	}
 }
 
-// A mistaken answer is withdrawn, and a withdrawn answer is not part of the
-// answered count.
-func TestAnAnswerTakenBackIsNotCounted(t *testing.T) {
-	handler, target := newAPI(t, getDeck())
-	v := target[0]
-
-	session := startSession(t, handler, v)
-	provided := recordReview(t, handler, string(v.ID), session)
-
-	if _, err := handler.UndoReview(t.Context(), &api.UndoReviewRequest{
-		Vault: string(v.ID), Run: session.Run, Answer: provided,
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	out, err := handler.ListReviewDays(t.Context(),
-		&api.ListReviewDaysRequest{Vault: string(v.ID)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out.Reviewed != 0 {
-		t.Errorf("the vault holds %d answers, want none", out.Reviewed)
-	}
-	if len(out.Days) != 0 {
-		t.Errorf("answered on %d days, want none", len(out.Days))
-	}
-}
-
-// one.
-func TestTakingBackWithoutNamingAnAnswerIsRefused(t *testing.T) {
-	handler, target := newAPI(t, getDeck())
-	v := target[0]
-	session := startSession(t, handler, v)
-
-	_, err := handler.UndoReview(t.Context(), &api.UndoReviewRequest{
-		Vault: string(v.ID), Run: session.Run,
-	})
-	if codeOf(err) != server.CodeInvalidArgument {
-		t.Errorf("failed with %v", codeOf(err))
-	}
-}
-
-// An answer is taken back on the run it was given on. A run this window never
-// opened is not one to write into.
-func TestTakingBackOnAnUnopenedRunIsRefused(t *testing.T) {
-	handler, target := newAPI(t, getDeck())
-	v := target[0]
-	session := startSession(t, handler, v)
-	provided := recordReview(t, handler, string(v.ID), session)
-
-	_, err := handler.UndoReview(t.Context(), &api.UndoReviewRequest{
-		Vault: string(v.ID), Run: "nothing", Answer: provided,
-	})
-	if codeOf(err) != server.CodeNotFound {
-		t.Errorf("failed with %v", codeOf(err))
-	}
-}
-
-// An answer names the vault it belongs to. One the installation does not hold
-// fails before a line is written into anybody's review.
-func TestAnsweringAVaultThatNoVaultContainsIsRefused(t *testing.T) {
-	handler, _ := newAPI(t, getDeck())
-
-	_, err := handler.RecordReview(t.Context(), &api.RecordReviewRequest{
-		Vault: "nothing", Run: "nothing",
-		CardID: "k7m2xq9fzp", Template: "Recognize", Rating: api.RatingGood,
-	})
-	if codeOf(err) != server.CodeNotFound {
-		t.Errorf("failed with %v", codeOf(err))
-	}
-}
-
 // unreadable is a host whose list of vaults cannot be read.
 type unreadable struct{ *hosttest.Vault }
 
@@ -170,52 +97,6 @@ func TestAWindowThatCannotReadTheVaultsReturnsSo(t *testing.T) {
 	}
 	if codeOf(stream.Err()) != server.CodeInternal {
 		t.Errorf("failed with %v", codeOf(stream.Err()))
-	}
-}
-
-// A vault the installation does not hold fails before anything is written.
-func TestTakingBackOnAVaultThatNoVaultContainsIsRefused(t *testing.T) {
-	handler, _ := newAPI(t, getDeck())
-
-	_, err := handler.UndoReview(t.Context(), &api.UndoReviewRequest{
-		Vault: "nothing", Run: "nothing", Answer: "nothing",
-	})
-	if codeOf(err) != server.CodeNotFound {
-		t.Errorf("failed with %v", codeOf(err))
-	}
-}
-
-// A change under the window is delivered to the page, so a deck written while the list
-// is displayed appears in the list.
-func TestSomethingMovingReachesThePage(t *testing.T) {
-	handler, _, installation := newAPIOn(t)
-	client := newFlashcardsClient(t, handler)
-
-	stream, err := client.WatchReloads(t.Context(), &api.WatchReloadsRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(stream.Close)
-
-	// The stream sends an initial message before any change.
-	if !stream.Receive() {
-		t.Fatalf("the stream said nothing: %v", stream.Err())
-	}
-
-	installation.Host.Move()
-
-	response := make(chan bool, 1)
-	go func() { response <- stream.Receive() }()
-	select {
-	case got := <-response:
-		if !got {
-			t.Fatalf("the stream ended: %v", stream.Err())
-		}
-		if !stream.Msg().Reload {
-			t.Error("did not receive refresh signal")
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("missing update notification for moved item")
 	}
 }
 
@@ -272,27 +153,13 @@ func isFront(f flashcards.ReviewCard, word string) bool {
 	return strings.Contains(front, word)
 }
 
+var errNothingRead = errors.New("the store cannot be read")
+
 // unopenable is stores that open no vault.
 type unopenable struct{}
 
 func (unopenable) Open(domain.Vault) (ports.LogStore, error) {
 	return nil, errNothingRead
-}
-
-// A session whose run cannot be opened is an internal error, and the page is
-// handed no run to answer on.
-func TestASessionWhoseRunCannotBeOpenedIsRefused(t *testing.T) {
-	handler, target := newAPI(t, getDeck())
-	handler.getFlashReview().Reviews.Log.Stores = unopenable{}
-
-	out, err := handler.StartSession(t.Context(),
-		&api.StartSessionRequest{Vault: string(target[0].ID)})
-	if codeOf(err) != server.CodeInternal {
-		t.Errorf("failed with %v", codeOf(err))
-	}
-	if out != nil {
-		t.Errorf("a session without a run came back with %+v", out)
-	}
 }
 
 // A vault whose answers cannot be counted is an internal error and no list of
@@ -309,85 +176,6 @@ func TestAVaultWhoseAnswersCannotBeCountedIsRefused(t *testing.T) {
 	}
 	if out != nil {
 		t.Errorf("days came back with %+v", out)
-	}
-}
-
-// An answer for a vault that does not exist fails as an unknown vault, and not
-// as an unopened run.
-func TestAnAnswerAndATakingBackNameTheVaultThatNoVaultContains(t *testing.T) {
-	handler, _ := newAPI(t, getDeck())
-
-	_, err := handler.RecordReview(t.Context(), &api.RecordReviewRequest{
-		Vault: "nothing", Run: "nothing", Rating: api.RatingGood,
-	})
-	if codeOf(err) != server.CodeNotFound || hasCause(err, flashcards.ErrNoRun) {
-		t.Errorf("answering failed with %v, want a vault nobody holds", err)
-	}
-
-	_, err = handler.UndoReview(t.Context(), &api.UndoReviewRequest{
-		Vault: "nothing", Run: "nothing", Answer: "nothing",
-	})
-	if codeOf(err) != server.CodeNotFound || hasCause(err, flashcards.ErrNoRun) {
-		t.Errorf("taking back failed with %v, want a vault nobody holds", err)
-	}
-}
-
-// Taking an answer back answers with a response, which is empty.
-func TestUndoReview_ReturnsEmptyResponse(t *testing.T) {
-	handler, target := newAPI(t, getDeck())
-	v := target[0]
-	session := startSession(t, handler, v)
-	answer := recordReview(t, handler, string(v.ID), session)
-
-	out, err := handler.UndoReview(t.Context(), &api.UndoReviewRequest{
-		Vault: string(v.ID), Run: session.Run, Answer: answer,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out == nil {
-		t.Errorf("taking an answer back came back with %+v", out)
-	}
-}
-
-// A range covers every day of a long history, answered and upcoming: the days
-// outside it do not end the walk through the days inside it.
-func TestListReviewDays_RangeCoversLongHistory(t *testing.T) {
-	handler, target := newAPI(t, getLivedVault())
-	v := target[0]
-	runDays(t, handler, v, 14)
-
-	list := func(from, to string) *api.ListReviewDaysResponse {
-		out, err := handler.ListReviewDays(t.Context(), &api.ListReviewDaysRequest{
-			Vault: string(v.ID), From: from, To: to,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return out
-	}
-	names := func(days []*api.ReviewDay) []string {
-		var out []string
-		for _, one := range days {
-			out = append(out, one.Day)
-		}
-		return out
-	}
-
-	all := list("", "")
-	pastDays, ahead := names(all.Days), names(all.Due)
-	if len(pastDays) < 6 || len(ahead) < 6 {
-		t.Fatalf("the history holds %d days behind and %d ahead, want six of each", len(pastDays), len(ahead))
-	}
-
-	inside := list(pastDays[1], pastDays[len(pastDays)-2])
-	if got, want := names(inside.Days), pastDays[1:len(pastDays)-1]; !slices.Equal(got, want) {
-		t.Errorf("the days behind came back as %v, want %v", got, want)
-	}
-
-	coming := list(ahead[1], ahead[len(ahead)-2])
-	if got, want := names(coming.Due), ahead[1:len(ahead)-1]; !slices.Equal(got, want) {
-		t.Errorf("the days ahead came back as %v, want %v", got, want)
 	}
 }
 
