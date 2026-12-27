@@ -4,6 +4,7 @@
  */
 import { expect, type ViewportSize } from 'playwright/test'
 import { ApplicationDriver } from './application.js'
+import { TabStrip } from './components/TabStrip.js'
 import { isConflictCopy } from './conflict-copies.js'
 import { DevicesDriver } from './devices.js'
 import type { IdentityComputer } from './identity-seed.js'
@@ -332,11 +333,12 @@ export class ComputerDriver {
     await this.getReceivedFiles(holder.computer, holder.vault ?? vault).expectConflictCopy(title, text, ARRIVAL_LIMIT_MS)
   }
 
-  /** A conflict makes its copy in the pass that brings the other version, so the check looks after such a pass has ended. */
+  /** A copy is made by a pass of the sync or, on a computer alone, by a save of the open note: the check looks after it ended. */
   async expectNoConflictCopy(holder: Holder, title: string, vault: string | undefined): Promise<void> {
     const world = this.getScenario(holder.computer).getWorld()
     const name = this.resolveVault(holder.computer, holder.vault ?? vault)
-    await this.markers.exchange(this.getScenario(holder.computer === 'first' ? 'second' : 'first'), this.getScenario(holder.computer))
+    if (this.second === undefined) await new TabStrip(this.first).closeNote(title)
+    else await this.markers.exchange(this.getScenario(holder.computer === 'first' ? 'second' : 'first'), this.getScenario(holder.computer))
     const files = world.listNoteFiles(name).map((file) => file.path)
     expect(files.filter((file) => isConflictCopy(file, title))).toEqual([])
   }
