@@ -27,7 +27,7 @@ import {
 import { WORDS as words } from '../../words'
 import { JoinDialog } from '@/features/identity-link'
 import IdentityDetails from './IdentityDetails.vue'
-import { deleteBeforeJoin, getNoneActions } from './restoreActions'
+import { getNoneActions } from './restoreActions'
 import { watchBackupRequest, type BackupRequest } from './backupRequest'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -46,20 +46,20 @@ const section = useIdentitySection(() => props.identity, kit.actions.hold)
 const { identity: current, step, setup, call, confirmation, restore, deletion, actions } = section
 const { words: restoring, typed: typing, scanning } = restore
 const { stage, recoveryWords } = setup
+const isBackupMissing = computed(
+  () => current.value !== undefined && !current.value.isBackedUp && !current.value.isRevoked,
+)
 const {
   join,
   open: openJoin,
   close: closeJoin,
 } = useIdentityJoin({
   getCalls: () => props.identity.devices.link,
-  canJoin: () => current.value === undefined && step.value === 'idle',
+  canJoin: () => (current.value === undefined || isBackupMissing.value) && step.value === 'idle',
   onLinked: onLoadLinkedIdentity,
 })
 const isBusy = computed(
   () => call.isBusy.value || kit.call.isBusy.value || backup.call.isBusy.value,
-)
-const isReminded = computed(
-  () => current.value !== undefined && !current.value.isBackedUp && !current.value.isRevoked,
 )
 const toast = computed(() => {
   if (backup.isChecked.value) return words.wordsChecked
@@ -79,7 +79,7 @@ watchBackupRequest(() => props.backupRequest, current, {
 })
 
 /* -------------------------------- Handlers -------------------------------- */
-function onChooseNone(id: string): void {
+function onChoose(id: string): void {
   if (id === 'restore-words' || id === 'restore-sheets' || id === 'restore-typed')
     actions.startRestore(id)
   else if (id === 'join') openJoin()
@@ -88,20 +88,6 @@ function onChooseNone(id: string): void {
 
 function onCheckWords(): void {
   runInBackground(backup.actions.open(), (caught) => (call.problem.value = formatError(caught)))
-}
-
-function onReplace(id: string): void {
-  if (id !== 'join') {
-    onChooseNone(id)
-    return
-  }
-  const report = (problem: string): void => {
-    call.problem.value = problem
-  }
-  runInBackground(
-    deleteBeforeJoin(() => props.identity.delete(), openJoin, report),
-    (caught) => report(formatError(caught)),
-  )
 }
 
 function onLoadLinkedIdentity(): void {
@@ -114,6 +100,7 @@ function onLoadLinkedIdentity(): void {
 <template>
   <template v-if="current">
     <IdentityDetails
+      :key="current.deviceFingerprint"
       :info="current"
       :problem="call.problem.value"
       :is-busy="isBusy"
@@ -121,12 +108,12 @@ function onLoadLinkedIdentity(): void {
       :devices="identity.devices"
       :account="identity.account"
       @ask="deletion.askDelete"
-      @replace="onReplace"
+      @replace="onChoose"
       @confirm="deletion.confirmDelete"
       @cancel="deletion.cancelDelete"
     >
       <BackupReminder
-        v-if="isReminded"
+        v-if="isBackupMissing"
         :problem="backup.isOpen.value ? '' : backup.call.problem.value"
         :is-busy="isBusy"
         @download="kit.actions.download"
@@ -172,7 +159,7 @@ function onLoadLinkedIdentity(): void {
 
   <IslandCard v-else :title="words.identitySection">
     <template #aside>
-      <CardActions :items="noneActions" :more-label="words.moreActions" @choose="onChooseNone" />
+      <CardActions :items="noneActions" :more-label="words.moreActions" @choose="onChoose" />
     </template>
     <EmptyBlock
       :icon="KeyRound"

@@ -1,6 +1,5 @@
 /** The actions that bring an identity to this device: a restore from the words or a kit, and the link of another device, which is off with its reason while Numen Account is off. */
 import { Keyboard, KeyRound, Plus, QrCode, RotateCcw, ScanQrCode } from '@lucide/vue'
-import type { Result } from '@numen/result'
 import type { CardActionItem } from '@numen/ui'
 import { WORDS as words } from '../../words'
 
@@ -58,14 +57,3 @@ export const getNoneActions = (
     isLabelKept: true,
   },
 ]
-
-/** Deletes the identity of this device before the link of another device takes its place. */
-export const deleteBeforeJoin = async (
-  remove: () => Promise<Result<unknown, string>>,
-  join: () => void,
-  report: (problem: string) => void,
-): Promise<void> => {
-  const removed = await remove()
-  if (removed.ok) join()
-  else report(removed.error)
-}

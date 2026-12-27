@@ -9,7 +9,7 @@ export interface IdentityJoinOptions {
 
 /**
  * The link of this device to an identity of another device: made when the person chooses it, ended when it closes
- * or when `canJoin` turns false (the section has an identity, or another dialog is open).
+ * or when `canJoin` turns false (the section has an identity that cannot be replaced, or another dialog is open).
  */
 export function useIdentityJoin(options: IdentityJoinOptions) {
   const join = shallowRef<JoinLink | undefined>(undefined)
