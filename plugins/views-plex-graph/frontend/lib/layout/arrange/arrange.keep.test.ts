@@ -120,4 +120,8 @@ describe('a focus with twenty children whose widgets grow after they were shown'
 
     expect(again.overflow.child ?? 0).toBe(20 - children)
   })
+
+  it('shows only notes the former arrangement showed', () => {
+    expect(again.nodes.every((node) => shown.has(node.id))).toBe(true)
+  })
 })
