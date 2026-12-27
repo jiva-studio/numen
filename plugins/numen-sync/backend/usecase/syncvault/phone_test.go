@@ -3,7 +3,7 @@ package syncvault_test
 import (
 	"context"
 	"errors"
-	"sync"
+	gosync "sync"
 	"testing"
 	"time"
 
@@ -164,7 +164,7 @@ type hintLoop struct {
 }
 
 func (l hintLoop) Execute(ctx context.Context) error {
-	var mu sync.Mutex
+	var mu gosync.Mutex
 	var failed []error
 	err := l.stream.Watch(ctx, func(id domain.VaultID) {
 		if err := l.pass.Execute(ctx, id); err != nil {
