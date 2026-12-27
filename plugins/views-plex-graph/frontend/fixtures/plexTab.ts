@@ -76,7 +76,6 @@ export const buildTabDeps = (editor: PlexEditor, overrides: DepsOverrides = {}):
   ...(overrides.searchNames ? { searchNames: overrides.searchNames } : {}),
 })
 
-/** The look a plex reads from these settings. */
 export const readLookOf = (settings: Record<string, JsonValue>) =>
   readLook(
     createMockPluginContext({ pluginId: 'md.numen.views.plex.graph', initialSettings: settings }),
