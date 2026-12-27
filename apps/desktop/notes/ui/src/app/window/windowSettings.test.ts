@@ -394,7 +394,7 @@ describe('the settings tab', () => {
     }
   })
 
-  it('answers a path that could not be asked for with the reason', async () => {
+  it('answers with the reason when the path dialog fails', async () => {
     const { settings, core } = createSettings()
     vi.mocked(core.choosePluginPath).mockRejectedValueOnce(createLostConnection('dialog crashed'))
 
