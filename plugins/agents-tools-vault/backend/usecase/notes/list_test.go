@@ -3,10 +3,12 @@ package notes_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/notes"
 )
 
@@ -91,6 +93,34 @@ func TestList(t *testing.T) {
 			t.Fatalf("unexpected page2: %+v", page2)
 		}
 	})
+}
+
+func TestListReturnsAHundredNotesWithoutALimitAndUpToFiveHundredWithOne(t *testing.T) {
+	stored := map[string]string{}
+	for i := range 501 {
+		stored[fmt.Sprintf("Shells/%03d.md", i)] = "A shell.\n"
+	}
+	vault := testsupport.NewVault(stored)
+	for limit, want := range map[int]int{0: 100, 500: 500} {
+		page, err := notes.NewFinder(vault, vault).List(t.Context(), "", limit, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Notes) != want || page.NextOffset != want || page.Total != 501 {
+			t.Errorf("List with the limit %d gave %d of %d notes and the next offset %d, want %d of 501",
+				limit, len(page.Notes), page.Total, page.NextOffset, want)
+		}
+	}
+}
+
+func TestListTitlesReadsFiftyPathsAtOnce(t *testing.T) {
+	vault := testsupport.NewVault(nil)
+
+	found, missing, err := notes.NewFinder(vault, vault).ListTitles(t.Context(), make([]string, 50))
+
+	if err != nil || len(found) != 0 || len(missing) != 50 {
+		t.Errorf("ListTitles of 50 paths gave %d found, %d missing and the error %v, want 50 missing", len(found), len(missing), err)
+	}
 }
 
 func TestListTitles(t *testing.T) {
