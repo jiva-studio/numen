@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"strconv"
 	"testing"
-	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -37,7 +36,6 @@ func startAgent(t *testing.T, toolPlugin string, notes map[string]string) (*core
 		mcpServerPlugin: {"port": port, "token": mcpToken},
 		toolPlugin:      nil,
 	})
-	started := time.Now()
 	client := sdk.NewClient(&sdk.Implementation{Name: "plugin-tests", Version: "1"}, nil)
 	session, err := client.Connect(context.WithoutCancel(t.Context()), &sdk.StreamableClientTransport{
 		Endpoint:             "http://127.0.0.1:" + strconv.Itoa(port) + "/mcp",
@@ -47,7 +45,6 @@ func startAgent(t *testing.T, toolPlugin string, notes map[string]string) (*core
 	if err != nil {
 		t.Fatalf("connect to %s: %v", mcpServerPlugin, err)
 	}
-	t.Logf("%s answered the connection in %s", mcpServerPlugin, time.Since(started).Round(time.Millisecond))
 	t.Cleanup(func() {
 		if err := session.Close(); err != nil {
 			t.Errorf("close the MCP session: %v", err)
@@ -91,12 +88,10 @@ func (a *agent) callToolForError(t *testing.T, name string, arguments any) strin
 
 func (a *agent) requestTool(t *testing.T, name string, arguments any) (text string, isError bool) {
 	t.Helper()
-	started := time.Now()
 	result, err := a.session.CallTool(t.Context(), &sdk.CallToolParams{Name: name, Arguments: arguments})
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}
-	t.Logf("%s answered in %s", name, time.Since(started).Round(time.Millisecond))
 	if len(result.Content) == 0 {
 		t.Fatalf("%s returned no content", name)
 	}

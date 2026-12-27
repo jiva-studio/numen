@@ -179,12 +179,14 @@ jobs:
           make tests_plugins_lint
 
       - name: Allow user namespaces, where the tests cut the network
+        if: ${{ !cancelled() }}
         run: |
           if sysctl -n kernel.apparmor_restrict_unprivileged_userns > /dev/null 2>&1; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
 
       - name: Run the plugins in the core
+        if: ${{ !cancelled() }}
         run: make tests_plugins
 
       - if: ${{ !cancelled() }}

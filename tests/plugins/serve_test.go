@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -83,7 +84,6 @@ func startCore(t *testing.T, notes map[string]string, settings map[string]map[st
 		t.Fatalf("numen vault add: %v\n%s", err, out)
 	}
 
-	started := time.Now()
 	ctx, stop := context.WithCancel(context.WithoutCancel(t.Context()))
 	serve := numen(ctx, "serve", "garden")
 	var output bytes.Buffer
@@ -108,7 +108,6 @@ func startCore(t *testing.T, notes map[string]string, settings map[string]map[st
 	})
 
 	c.waitUntilIndexed(t, exited)
-	t.Logf("numen serve was ready in %s", time.Since(started).Round(time.Millisecond))
 	return c
 }
 
@@ -212,9 +211,7 @@ func writeSettings(t *testing.T, repo, path string, enabled map[string]map[strin
 				t.Fatalf("the plugin is not built, run `make tests_plugins`: %v", err)
 			}
 		}
-		for key, value := range values {
-			plugin[key] = value
-		}
+		maps.Copy(plugin, values)
 		written[manifest.ID] = plugin
 	}
 	if found != len(enabled) {
