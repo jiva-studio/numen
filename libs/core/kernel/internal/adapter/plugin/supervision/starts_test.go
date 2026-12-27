@@ -126,7 +126,7 @@ func TestAnOwnLeaseOfAStartIsALeaseOnTheRunningPlugin(t *testing.T) {
 	sups.Release(mapsID, mapsToken, getUseLease(), getStartTime())
 
 	if usage, _ := start.sup.GetUsage(); !slices.Equal(usage.Holders, []plugindomain.Holder{getOwnLease().Holder}) {
-		t.Errorf("held by %+v, want the task alone", usage.Holders)
+		t.Errorf("the leases are of %+v, want only the task", usage.Holders)
 	}
 }
 
@@ -144,7 +144,7 @@ func TestAReleaseDuringTheStartLetsTheStartGoOn(t *testing.T) {
 
 	start.attach(t, sups, mapsToken)
 	if usage, _ := start.sup.GetUsage(); !slices.Equal(usage.Holders, []plugindomain.Holder{getUseLease().Holder}) {
-		t.Errorf("held by %+v, want the caller of the start alone", usage.Holders)
+		t.Errorf("the leases are of %+v, want only the caller of the start", usage.Holders)
 	}
 }
 

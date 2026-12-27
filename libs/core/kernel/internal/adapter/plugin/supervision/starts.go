@@ -27,8 +27,8 @@ type processDetails struct {
 }
 
 // RegisterStart makes the token name the plugin while the start, named by its signal, is under way. Attaching the
-// process hands the token over to the running plugin. The caller calls end when the start has ended, however it
-// ended: a token that was not handed over names no plugin from then on, and what the host held for it is dropped.
+// process moves the token to the running plugin. The caller calls end when the start has ended, however it ended: a
+// token that was not moved names no plugin from then on, and the tasks, turns and vault locks of the process are cleared.
 func (s *Supervisors) RegisterStart(pluginID, token string, sup *lifecycle.Supervisor, start <-chan struct{}) (end func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -59,11 +59,10 @@ func hasProcessLocked(s *Supervisors, pluginID string) bool {
 	return false
 }
 
-// findStartLocked returns the start whose process was given the token, or nil. A start the supervisor no longer
-// runs, as one stopped before its process was attached, is not found.
 func findStartLocked(s *Supervisors, token string) *processStart {
 	var found *processStart
 	for signal, start := range s.starts {
+		// The supervisor no longer runs a start that was stopped before its process was attached.
 		if localendpoint.IsTokenEqual(start.token, token) && isActivatingFor(start.sup, signal) {
 			found = start
 		}
@@ -84,8 +83,6 @@ func (p *processStart) removeOwn(holder plugin.Holder) {
 	}
 }
 
-// takeOverStartLocked records the run of a plugin the supervisor has activated, with the details and the own leases
-// its process reported during the start. The token passes from the start to the run under one lock.
 func takeOverStartLocked(s *Supervisors, signal <-chan struct{}, pluginID string, sup *lifecycle.Supervisor, run *processRun) {
 	if start, isPending := s.starts[signal]; isPending {
 		run.details = start.details
