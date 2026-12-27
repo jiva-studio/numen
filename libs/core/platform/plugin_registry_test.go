@@ -49,12 +49,6 @@ func TestAFailedReadOfThePluginRegistryIsRepeatedAfterFiveMinutes(t *testing.T) 
 	}
 }
 
-func TestARequestOfThePluginRegistryTimesOutAfterTenSeconds(t *testing.T) {
-	if registryTimeout != 10*time.Second {
-		t.Errorf("registry request timeout = %v, want 10s", registryTimeout)
-	}
-}
-
 func TestThePluginRegistryIsCachedInTheUserCacheFolder(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())

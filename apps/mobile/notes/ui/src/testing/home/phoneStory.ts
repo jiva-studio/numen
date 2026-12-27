@@ -3,12 +3,12 @@
  * a note or a chat opened over them, the settings, and the floating bar. The notes, files and vaults come through
  * the real clients, and Plex is the real Plex plugin, started on the phone's plugin host as the app starts it. A story
  * sets the trouble of the core in `trouble`, the vaults on the phone in `onPhone`, the phone behind the settings in `settings`, the recognized sentence in
- * `heard`, the agent over the notes of the phone in `createAgent`, and the used percent of the allowance, not known
+ * `heard`, the timer the recognized words and the words of a long answer arrive on in `timer`, the agent over the notes of the phone in `createAgent`, and the used percent of the allowance, not known
  * by default and read when the sheet of vaults or the subscription opens, in the control `usedPercent`.
  */
 import type { Meta } from '@storybook/vue3-vite'
 import { computed, ref, shallowRef } from 'vue'
-import { browserKeyboard, browserTimer } from '@numen/mobile-ui'
+import { browserKeyboard, browserTimer, type Timer } from '@numen/mobile-ui'
 import type { NoteApi, NoteRequest } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
 import type { Agent } from '@/features/agent-chat'
@@ -19,7 +19,7 @@ import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
 import { createStoryUsage } from '@/testing/usage'
 import { createStoryThemes } from '@/testing/settings/storyThemes'
-import { agent } from './fixtures/chats'
+import { createChatAgent } from './fixtures/chats'
 import type { StoryTrouble } from './fixtures/core'
 import { useListeningStandIn } from './fixtures/listening'
 import { startPlex } from './fixtures/plex'
@@ -96,7 +96,8 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
       const message = ref('')
       const createAgent = parameters['createAgent'] as ((notes: NoteApi) => Agent) | undefined
       const heard = parameters['heard'] as string | undefined
-      const { listen, recognition, isRecording } = useListeningStandIn(message, heard)
+      const timer = parameters['timer'] as Timer | undefined
+      const { listen, recognition, isRecording } = useListeningStandIn(message, heard, timer)
       const device = computed(() => ({
         ...phone.device,
         dictation: {
@@ -122,7 +123,7 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
         device,
         usage,
         message,
-        agent: { ...agent, ...createAgent?.(phone.notes) },
+        agent: { ...createChatAgent(timer), ...createAgent?.(phone.notes) },
         listen,
         onVaultOpened,
       }

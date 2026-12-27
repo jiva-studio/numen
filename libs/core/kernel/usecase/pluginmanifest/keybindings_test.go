@@ -9,12 +9,12 @@ import (
 func TestListKeybindings_ReadsTheManifestsOfEnabledPluginsInOrder(t *testing.T) {
 	host := &manifestHost{
 		plugins: []manifest.DiscoveredPlugin{
+			{Manifest: manifest.Manifest{ID: "org.example.off", Frontend: &manifest.Frontend{}, Contributes: manifest.Contributes{Keybindings: []manifest.Keybinding{
+				{Key: "o", Command: "off.run"},
+			}}}},
 			{Manifest: manifest.Manifest{ID: "org.example.atlas", Frontend: &manifest.Frontend{}, Contributes: manifest.Contributes{Keybindings: []manifest.Keybinding{
 				{Key: "mod+shift+a", Command: "atlas.open"},
 				{Key: "a", Command: "atlas.open", When: "!window.isFieldFocused"},
-			}}}},
-			{Manifest: manifest.Manifest{ID: "org.example.off", Frontend: &manifest.Frontend{}, Contributes: manifest.Contributes{Keybindings: []manifest.Keybinding{
-				{Key: "o", Command: "off.run"},
 			}}}},
 		},
 		disabled: map[string]bool{"org.example.off": true},

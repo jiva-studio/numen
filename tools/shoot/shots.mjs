@@ -11,7 +11,8 @@ import { readFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { hasPreset } from '../ci-stories/presets.mjs'
-import { getStoryId, listStoryFiles } from '../ci-stories/stories.mjs'
+import { getProperty, getTags, readLiteral, readStoryFile, unwrap } from '../ci-stories/source.mjs'
+import { getStoryId, listStoryFiles, readStories } from '../ci-stories/stories.mjs'
 import { root } from '../shared/modules.mjs'
 
 export const TAG = 'screenshot'
@@ -30,116 +31,6 @@ const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 /** The folder of the screenshots of a plugin, relative to the repository. */
 export const getPluginFolder = (plugin) => `plugins/${plugin}/screenshots`
-
-class NotLiteral extends Error {}
-
-const unwrap = (node) => {
-  let at = node
-  while (
-    at &&
-    (ts.isAsExpression(at) || ts.isSatisfiesExpression(at) || ts.isParenthesizedExpression(at))
-  ) {
-    at = at.expression
-  }
-  return at
-}
-
-const readLiteral = (node) => {
-  const at = unwrap(node)
-  if (ts.isStringLiteral(at) || ts.isNoSubstitutionTemplateLiteral(at)) return at.text
-  if (ts.isNumericLiteral(at)) return Number(at.text)
-  if (at.kind === ts.SyntaxKind.TrueKeyword) return true
-  if (at.kind === ts.SyntaxKind.FalseKeyword) return false
-  if (ts.isArrayLiteralExpression(at)) return at.elements.map(readLiteral)
-  if (ts.isObjectLiteralExpression(at)) {
-    const value = {}
-    for (const property of at.properties) {
-      if (!ts.isPropertyAssignment(property)) throw new NotLiteral()
-      const key = property.name
-      if (!ts.isIdentifier(key) && !ts.isStringLiteral(key)) throw new NotLiteral()
-      value[key.text] = readLiteral(property.initializer)
-    }
-    return value
-  }
-  throw new NotLiteral()
-}
-
-const getProperty = (object, key) =>
-  object.properties.find(
-    (property) =>
-      ts.isPropertyAssignment(property) &&
-      (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) &&
-      property.name.text === key,
-  )?.initializer
-
-/** The literal tags of a meta or a story object; none when it has no tags. */
-export const getTags = (object) => {
-  const tags = object && getProperty(object, 'tags')
-  if (!tags) return []
-  try {
-    const value = readLiteral(tags)
-    return Array.isArray(value) ? value : []
-  } catch {
-    return []
-  }
-}
-
-/** The title, the meta object, the exported story objects and their names, of one story source. */
-export const readStoryFile = (path, text) => {
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-  const objects = new Map()
-  const exported = []
-  let defaultName
-  for (const statement of source.statements) {
-    if (ts.isExportAssignment(statement)) {
-      const value = unwrap(statement.expression)
-      if (ts.isIdentifier(value)) defaultName = value.text
-      else if (ts.isObjectLiteralExpression(value)) objects.set('default', value)
-      continue
-    }
-    if (!ts.isVariableStatement(statement)) continue
-    const isExported = statement.modifiers?.some((one) => one.kind === ts.SyntaxKind.ExportKeyword)
-    for (const declaration of statement.declarationList.declarations) {
-      if (!ts.isIdentifier(declaration.name)) continue
-      const name = declaration.name.text
-      const value = declaration.initializer && unwrap(declaration.initializer)
-      if (value && ts.isObjectLiteralExpression(value)) objects.set(name, value)
-      if (isExported && /^[A-Z]/.test(name)) exported.push(name)
-    }
-  }
-  const meta = objects.get(defaultName ?? 'default')
-  const titleNode = meta && getProperty(meta, 'title')
-  let title
-  try {
-    title = titleNode ? readLiteral(titleNode) : undefined
-  } catch {
-    title = undefined
-  }
-  return {
-    title,
-    meta,
-    stories: exported.map((name) => ({ name, object: objects.get(name) })),
-  }
-}
-
-/**
- * Every story id the tree at `from` declares against the Storybook it is drawn in. An id two
- * Storybooks declare is drawn in `both`, which names neither. Throws on a story file whose title
- * cannot be read, since its stories would be missing from the answer.
- */
-export const readStories = async (from = root) => {
-  const found = new Map()
-  for (const { path, book } of await listStoryFiles(from)) {
-    const { title, stories } = readStoryFile(path, await readFile(path, 'utf8'))
-    if (!title) throw new Error(`${path} has no literal title in its meta`)
-    for (const { name } of stories) {
-      const id = getStoryId(title, name)
-      const before = found.get(id)
-      found.set(id, before && before !== book ? 'both' : book)
-    }
-  }
-  return found
-}
 
 /** The plugin folder that holds a story file, or undefined outside `plugins/`. */
 const getHomePlugin = (file) => {

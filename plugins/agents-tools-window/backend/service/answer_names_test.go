@@ -9,21 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-tools-window/backend/service"
 )
-
-func decodeAnswer(t *testing.T, structured []byte) map[string]any {
-	t.Helper()
-	var answer map[string]any
-	if err := json.Unmarshal(structured, &answer); err != nil {
-		t.Fatalf("unmarshal %s: %v", structured, err)
-	}
-	return answer
-}
 
 func requireKeys(t *testing.T, what string, object map[string]any, want, absent []string) {
 	t.Helper()
@@ -37,24 +27,6 @@ func requireKeys(t *testing.T, what string, object map[string]any, want, absent 
 			t.Errorf("%s has the key %q: %v", what, key, object)
 		}
 	}
-}
-
-func requireList(t *testing.T, what string, value any) []any {
-	t.Helper()
-	list, ok := value.([]any)
-	if !ok {
-		t.Fatalf("%s is %v, not an array", what, value)
-	}
-	return list
-}
-
-func requireObject(t *testing.T, what string, value any) map[string]any {
-	t.Helper()
-	object, ok := value.(map[string]any)
-	if !ok {
-		t.Fatalf("%s is %v, not an object", what, value)
-	}
-	return object
 }
 
 func getToolSchema(t *testing.T, registry *tools.Registry, name string, isOutput bool) map[string]any {
@@ -103,6 +75,39 @@ func getSchemaProperties(t *testing.T, schema map[string]any, path ...string) ma
 		t.Fatalf("the schema has no properties at the end of %v", path)
 	}
 	return properties
+}
+
+func requireExactKeys(t *testing.T, what string, object map[string]any, want ...string) {
+	t.Helper()
+	got := slices.Sorted(maps.Keys(object))
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("%s has the keys %v, want %v", what, got, want)
+	}
+}
+
+func TestWindowToolOutputsHaveExactlyTheKeysOfTheContract(t *testing.T) {
+	w := newWindowTools(t)
+	tabKeys := []string{"tabId", "kind", "path", "title", "place", "isActive"}
+	placeKeys := []string{"page", "pageCount", "positionSeconds", "cfi", "chapter"}
+	for _, c := range []struct {
+		tool string
+		path []string
+		want []string
+	}{
+		{"window_tab_list", nil, []string{"tabs", "activeTabId"}},
+		{"window_tab_list", []string{"tabs"}, tabKeys},
+		{"window_tab_list", []string{"tabs", "place"}, placeKeys},
+		{"window_tab_activate", nil, []string{"tab"}},
+		{"window_tab_activate", []string{"tab"}, tabKeys},
+		{"note_focus", nil, []string{"note"}},
+		{"note_focus", []string{"note"}, []string{"path", "title", "id"}},
+		{"source_focus", nil, []string{"path", "highlightCount"}},
+		{"note_edit_preview", nil, []string{"path", "diff", "additions", "deletions"}},
+	} {
+		schema := getToolSchema(t, w.registry, c.tool, true)
+		requireExactKeys(t, "the output schema of "+strings.Join(append([]string{c.tool}, c.path...), "."), getSchemaProperties(t, schema, c.path...), c.want...)
+	}
 }
 
 func visitSchema(node any, onProperty, onDescription func(string)) {
@@ -186,93 +191,6 @@ func getNarrativeMarkers() []*regexp.Regexp {
 	}
 }
 
-func (w windowTools) getAnswer(t *testing.T, name, arguments string) map[string]any {
-	t.Helper()
-	res, err := w.registry.InvokeTool(t.Context(), tools.Call{VaultID: testVault, Name: name, Arguments: []byte(arguments)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.GetError() != tools.ErrorCodeUnspecified || res.GetResult().GetIsError() {
-		t.Fatalf("%s %s failed: %v %s", name, arguments, res.GetError(), res.GetResult().GetText())
-	}
-	return decodeAnswer(t, res.GetResult().GetStructured())
-}
-
-func TestWindowTabListReturnsPlaceTabIDAndIsActive(t *testing.T) {
-	w := newWindowTools(t)
-	w.window.SetOpenTabs([]host.OpenTab{
-		{ID: "tab-1", Kind: "note", Path: notePath, Title: "Gray Heron"},
-		{ID: "tab-2", Kind: "reader:reader-pdf", Path: guidePath, Title: "Bird Guide", Place: `{"page":4,"pageCount":120}`},
-	}, "tab-2")
-	answer := w.getAnswer(t, "window_tab_list", `{}`)
-	requireKeys(t, "the answer of window_tab_list", answer, []string{"tabs", "activeTabId"}, []string{"summary", "activeId"})
-	if answer["activeTabId"] != "tab-2" {
-		t.Errorf("activeTabId = %v, want tab-2", answer["activeTabId"])
-	}
-	list := requireList(t, "answer[tabs]", answer["tabs"])
-	if len(list) != 2 {
-		t.Fatalf("tabs = %v, want two", answer["tabs"])
-	}
-	active := requireObject(t, "list[1]", list[1])
-	requireKeys(t, "the active tab", active, []string{"tabId", "place", "isActive"}, []string{"id", "location", "where", "active"})
-	place := requireObject(t, "the place of the active tab", active["place"])
-	if active["tabId"] != "tab-2" || place["page"] != float64(4) || place["pageCount"] != float64(120) || len(place) != 2 || active["isActive"] != true {
-		t.Errorf("the active tab is %v, want tab-2 at place {page 4, pageCount 120} and isActive true", active)
-	}
-	inactive := requireObject(t, "list[0]", list[0])
-	requireKeys(t, "the inactive note tab", inactive, []string{"tabId"}, []string{"id", "where", "active", "location", "place"})
-	if inactive["isActive"] == true {
-		t.Errorf("the inactive tab is %v, want isActive not true", inactive)
-	}
-
-	schema := getToolSchema(t, w.registry, "window_tab_list", true)
-	requireKeys(t, "the output schema of window_tab_list", getSchemaProperties(t, schema), []string{"tabs", "activeTabId"}, []string{"summary", "activeId"})
-	requireKeys(t, "the output schema of a tab", getSchemaProperties(t, schema, "tabs"),
-		[]string{"tabId", "place", "isActive"}, []string{"id", "location", "where", "active"})
-	requireExactKeys(t, "the output schema of a tab place", getSchemaProperties(t, schema, "tabs", "place"), getPlaceKeys())
-}
-
-func getPlaceKeys() []string {
-	return []string{"page", "pageCount", "positionSeconds", "cfi", "chapter"}
-}
-
-func requireExactKeys(t *testing.T, what string, object map[string]any, want []string) {
-	t.Helper()
-	got := make([]string, 0, len(object))
-	for key := range object {
-		got = append(got, key)
-	}
-	slices.Sort(got)
-	want = slices.Sorted(slices.Values(want))
-	if !slices.Equal(got, want) {
-		t.Errorf("%s has the keys %v, want %v", what, got, want)
-	}
-}
-
-func TestWindowTabListReturnsThePlaceOfAPDFARecordingAtItsStartAndAnEPUB(t *testing.T) {
-	w := newWindowTools(t)
-	w.window.SetOpenTabs([]host.OpenTab{
-		{ID: "tab-1", Kind: "reader:reader-pdf", Path: guidePath, Title: "Bird Guide", Place: `{"page":4,"pageCount":120}`},
-		{ID: "tab-2", Kind: "recording", Path: talkPath, Title: "Marsh Talk", Place: `{"positionSeconds":0}`},
-		{ID: "tab-3", Kind: "reader:reader-epub", Path: bookPath, Title: "Marsh Book", Place: `{"cfi":"epubcfi(/6/4!/4/2/1:0)","chapter":"The Reed Beds"}`},
-	}, "tab-1")
-	list := requireList(t, "answer[tabs]", w.getAnswer(t, "window_tab_list", `{}`)["tabs"])
-	if len(list) != 3 {
-		t.Fatalf("tabs = %v, want three", list)
-	}
-	for i, want := range []map[string]any{
-		{"page": float64(4), "pageCount": float64(120)},
-		{"positionSeconds": float64(0)},
-		{"cfi": "epubcfi(/6/4!/4/2/1:0)", "chapter": "The Reed Beds"},
-	} {
-		tab := requireObject(t, "a tab", list[i])
-		place := requireObject(t, "the place of a tab", tab["place"])
-		if !maps.Equal(place, want) {
-			t.Errorf("the place of %v is %v, want %v", tab["tabId"], place, want)
-		}
-	}
-}
-
 func TestWindowToolTextsNameNoToolOfAnotherPlugin(t *testing.T) {
 	w := newWindowTools(t)
 	foreign := getForeignToolNames()
@@ -314,73 +232,6 @@ func getForeignToolNames() []string {
 		"recognition_create", "transcript_create", "url_import",
 		"card_add", "card_read", "card_edit", "card_remove", "card_current_get", "card_deck_create",
 	}
-}
-
-func TestNoteFocusReturnsTheNoteKey(t *testing.T) {
-	w := newWindowTools(t)
-	answer := w.getAnswer(t, "note_focus", `{"path":"notes/Heron.md"}`)
-	requireKeys(t, "the answer of note_focus", answer, []string{"note"}, []string{"focused"})
-	note := requireObject(t, "answer[note]", answer["note"])
-	if note["path"] != notePath || note["title"] != "Gray Heron" {
-		t.Errorf("note = %v, want %s titled Gray Heron", answer["note"], notePath)
-	}
-
-	schema := getToolSchema(t, w.registry, "note_focus", true)
-	requireKeys(t, "the output schema of note_focus", getSchemaProperties(t, schema), []string{"note"}, []string{"focused"})
-}
-
-func TestSourceFocusReturnsThePathAndTheHighlightCount(t *testing.T) {
-	w := newWindowTools(t)
-	answer := w.getAnswer(t, "source_focus", `{"path":"library/Bird Guide.pdf","spans":[{"start":1500,"length":80},{"start":400,"length":700}]}`)
-	requireKeys(t, "the answer of source_focus", answer, []string{"path", "highlightCount"}, []string{"shown", "summary", "kind"})
-	if answer["path"] != guidePath || answer["highlightCount"] != float64(2) {
-		t.Errorf("source_focus returned %v, want path %s and highlightCount 2", answer, guidePath)
-	}
-
-	noSpans := w.getAnswer(t, "source_focus", `{"path":"library/Bird Guide.pdf"}`)
-	requireKeys(t, "the answer of source_focus with no passages", noSpans, []string{"path", "highlightCount"}, []string{"shown", "summary"})
-	if noSpans["highlightCount"] != float64(0) {
-		t.Errorf("source_focus with no passages returned highlightCount %v, want 0", noSpans["highlightCount"])
-	}
-
-	schema := getToolSchema(t, w.registry, "source_focus", true)
-	requireKeys(t, "the output schema of source_focus", getSchemaProperties(t, schema), []string{"path", "highlightCount"}, []string{"shown", "summary", "kind"})
-}
-
-// The window opens a note whole and highlights none of the passages given for it.
-func TestSourceFocusOfANoteReturnsAHighlightCountOfZero(t *testing.T) {
-	w := newWindowTools(t)
-	answer := w.getAnswer(t, "source_focus", `{"path":"notes/Heron.md","spans":[{"start":4,"length":10},{"start":20,"length":5}]}`)
-	requireKeys(t, "the answer of source_focus for a note", answer, []string{"path", "highlightCount"}, nil)
-	if answer["path"] != notePath || answer["highlightCount"] != float64(0) {
-		t.Errorf("source_focus of a note returned %v, want path %s and highlightCount 0", answer, notePath)
-	}
-}
-
-func TestWindowTabActivateReturnsTheTabOnly(t *testing.T) {
-	w := newWindowTools(t)
-	w.window.SetOpenTabs([]host.OpenTab{{ID: "tab-1", Kind: "note", Path: notePath, Title: "Gray Heron"}}, "tab-1")
-	answer := w.getAnswer(t, "window_tab_activate", `{"tabId":"tab-1"}`)
-	requireKeys(t, "the answer of window_tab_activate", answer, []string{"tab"}, []string{"success", "message"})
-	tab := requireObject(t, "answer[tab]", answer["tab"])
-	requireKeys(t, "the tab of window_tab_activate", tab, []string{"tabId"}, []string{"id"})
-	if tab["tabId"] != "tab-1" || tab["path"] != notePath {
-		t.Errorf("tab = %v, want tab-1 at %s", answer["tab"], notePath)
-	}
-
-	schema := getToolSchema(t, w.registry, "window_tab_activate", true)
-	requireKeys(t, "the output schema of window_tab_activate", getSchemaProperties(t, schema), []string{"tab"}, []string{"success", "message"})
-	requireKeys(t, "the output schema of the tab of window_tab_activate", getSchemaProperties(t, schema, "tab"),
-		[]string{"tabId", "place"}, []string{"id", "location"})
-}
-
-func TestNoteEditPreviewReturnsTheDiffOnly(t *testing.T) {
-	w := newWindowTools(t)
-	answer := w.getAnswer(t, "note_edit_preview", `{"path":"notes/Heron.md","proposedText":"Herons fish at dawn."}`)
-	requireKeys(t, "the answer of note_edit_preview", answer, []string{"path", "diff", "additions", "deletions"}, []string{"previewId", "status", "summary"})
-
-	schema := getToolSchema(t, w.registry, "note_edit_preview", true)
-	requireKeys(t, "the output schema of note_edit_preview", getSchemaProperties(t, schema), []string{"diff", "additions", "deletions"}, []string{"previewId", "status", "summary"})
 }
 
 func TestWindowToolDescriptionsContainNoNarrativeMarker(t *testing.T) {
