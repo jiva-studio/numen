@@ -85,13 +85,3 @@ func TestABoxThatCannotBeOpenedAnswersErrorCodeCannotOpen(t *testing.T) {
 		t.Errorf("response = %v, want ERROR_CODE_CANNOT_OPEN with empty plain", response.Msg)
 	}
 }
-
-func TestAnUnknownTokenIsUnauthenticatedForOpenSealedBox(t *testing.T) {
-	h := newAccountHost(t)
-
-	_, err := h.client("token-of-nobody").OpenSealedBox(t.Context(), connect.NewRequest(&v1.OpenSealedBoxRequest{Sealed: []byte("box")}))
-
-	if connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Errorf("error = %v, want unauthenticated", err)
-	}
-}

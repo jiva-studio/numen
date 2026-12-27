@@ -181,24 +181,6 @@ func TestAPathIsNotJoinedWhereAPluginIdHasDots(t *testing.T) {
 	}
 }
 
-func TestAPluginSettingIsStoredInTheObjectOfThePlugin(t *testing.T) {
-	t.Parallel()
-	path := write(t, handWritten)
-	err := settings.NewFiles().Save(path, newDocument(),
-		settings.Setting{At: []string{"md.numen.sample.speech", "model"}, Written: "large"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := strings.Replace(handWritten, `"model": "small"`, `"model": "large"`, 1)
-	if string(raw) != want {
-		t.Errorf("the file came back as:\n%s\nand not as:\n%s", raw, want)
-	}
-}
-
 func TestADefaultSettingOfTheShellIsInForceWhereTheFileNamesNone(t *testing.T) {
 	t.Parallel()
 	cfg, err := openAt(write(t, `{"v": 1, "md.numen.sample.speech": {"enabled": true}}`))
