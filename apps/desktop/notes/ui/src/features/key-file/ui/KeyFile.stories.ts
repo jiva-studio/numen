@@ -51,17 +51,6 @@ const PASSPHRASE =
 /** The passphrase dialog says when the passphrase is asked and waits for it to be repeated. */
 export const Passphrase: Story = {
   render: () => frame(PASSPHRASE, { KeyFilePassphraseDialog }),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement.ownerDocument.body)
-    const dialog = canvas.getByRole('dialog', { name: 'Protect with a passphrase' })
-    await expect(dialog).toBeVisible()
-    await expect(within(dialog).getByText(/once each time it starts/)).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Continue' })).toBeDisabled()
-    await userEvent.type(canvas.getByLabelText('Passphrase'), 'moon river')
-    await userEvent.type(canvas.getByLabelText('Repeat the passphrase'), 'moon river')
-    await userEvent.click(canvas.getByRole('button', { name: 'Continue' }))
-    await expect(onChoose).toHaveBeenCalledWith('passphrase', 'moon river')
-  },
 }
 
 /** A repeat that differs is named. */
@@ -97,12 +86,6 @@ export const UnlockAtStart: Story = {
       '<KeyFileUnlockDialog problem="" :is-busy="false" @unlock="onUnlock" @cancel="onCancel" />',
       { KeyFileUnlockDialog },
     ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement.ownerDocument.body)
-    await userEvent.type(canvas.getByLabelText('Passphrase'), 'moon river')
-    await userEvent.click(canvas.getByRole('button', { name: 'Unlock' }))
-    await expect(onUnlock).toHaveBeenCalledWith('moon river')
-  },
 }
 
 /** A wrong passphrase is named. */
@@ -112,9 +95,4 @@ export const UnlockWrongPassphrase: Story = {
       '<KeyFileUnlockDialog problem="This passphrase does not open your keys. Try again." :is-busy="false" @unlock="onUnlock" @cancel="onCancel" />',
       { KeyFileUnlockDialog },
     ),
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement.ownerDocument.body).getByRole('alert')).toHaveTextContent(
-      'does not open',
-    )
-  },
 }

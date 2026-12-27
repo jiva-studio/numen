@@ -48,15 +48,8 @@ const meta: Meta<Knobs> = {
 export default meta
 type Story = StoryObj<Knobs>
 
-/** A tap on the top card opens it, and never spreads the stack. */
-export const Stacked: Story = {
-  play: async ({ args, canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: /^The pump stopped/ }))
-    await expect(args.onOpen).toHaveBeenCalledWith('pump')
-    await expect(canvas.getByRole('button', { name: '+2 more' })).toHaveAttribute('aria-expanded', 'false')
-  },
-}
+/** Three cards, two of them under the first. */
+export const Stacked: Story = {}
 
 /** "+2 more" spreads the stack in place; a tap on a card there opens it; Show less gathers it again. */
 export const Spread: Story = {

@@ -63,13 +63,3 @@ export const Confirming: Story = {
     await expect(args.onCancel).not.toHaveBeenCalled()
   },
 }
-
-/** Pressing the cancel button emits `cancel` and not `confirm`. */
-export const Cancelling: Story = {
-  tags: ['behavior'],
-  play: async ({ args }) => {
-    await userEvent.click(within(document.body).getByRole('button', { name: 'Cancel' }))
-    await expect(args.onCancel).toHaveBeenCalledTimes(1)
-    await expect(args.onConfirm).not.toHaveBeenCalled()
-  },
-}

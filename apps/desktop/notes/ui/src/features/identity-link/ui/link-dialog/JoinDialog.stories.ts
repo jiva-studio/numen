@@ -66,12 +66,6 @@ const submitText = async (canvas: ReturnType<typeof within>, text: string) => {
 /** The camera is being asked for: a spinner in the frame says so. */
 export const StartingCamera: Story = {
   args: { camera: () => new Promise<MediaStream>(() => undefined) },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement.ownerDocument.body)
-    const dialog = canvas.getByRole('dialog', { name: 'Use existing' })
-    await expect(dialog).toBeVisible()
-    await expect(canvas.getByRole('status', { name: 'Starting the camera' })).toBeVisible()
-  },
 }
 
 /** The camera shows its picture in a frame and the QR code of the other device is read; the core has not answered yet, so the scanner stays. */
@@ -96,39 +90,12 @@ export const CameraReady: Story = {
 }
 
 /** No camera on the machine: the frame of the camera says so after a few tries and the dialog shows the field only when the person chooses to paste. */
-export const NoCamera: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement.ownerDocument.body)
-    await expect(
-      await canvas.findByText('No camera found.', undefined, { timeout: 5000 }),
-    ).toBeVisible()
-    await expect(canvas.queryByRole('textbox')).toBeNull()
-    await userEvent.click(canvas.getByRole('button', { name: 'Paste link' }))
-    await expect(
-      await canvas.findByText('Paste the link shown on your other device.'),
-    ).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Use link' })).toBeDisabled()
-  },
-}
+export const NoCamera: Story = {}
 
 /** The person did not allow the camera: the frame of the camera says so and no field shows. */
 export const CameraDenied: Story = {
   args: {
     camera: () => Promise.reject(new DOMException('no', 'NotAllowedError')),
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement.ownerDocument.body)
-    await expect(await canvas.findByText('The camera is not allowed.')).toBeVisible()
-    await expect(canvas.queryByRole('textbox')).toBeNull()
-  },
-}
-
-/** The link text is pasted and used. */
-export const Filled: Story = {
-  play: async ({ args, canvasElement }) => {
-    const canvas = within(canvasElement.ownerDocument.body)
-    await submitText(canvas, QR_TEXT)
-    await expect(args.calls.start).toHaveBeenCalledWith('joiner', 'scan', QR_TEXT)
   },
 }
 

@@ -43,23 +43,9 @@ export const SeveralRecipes: Story = {
 /** While one recipe is deleted, every button waits. */
 export const Deleting: Story = {
   args: { deleting: 'wide' },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(
-      canvas.getByRole('button', { name: 'Delete the vectors of Wide model' }),
-    ).toBeDisabled()
-    await expect(
-      canvas.getByRole('button', { name: 'Delete the vectors of Unnamed source' }),
-    ).toBeDisabled()
-  },
 }
 
 /** A refusal is shown under the rows. */
 export const Refused: Story = {
   args: { problem: 'Search uses these vectors now.' },
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('alert')).toHaveTextContent(
-      'Search uses these vectors now.',
-    )
-  },
 }

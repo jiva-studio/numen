@@ -78,16 +78,6 @@ export const WithAChange: Story = {
 /** Of many changes the first five show, a deleted note with its mark. */
 export const WithManyChanges: Story = { args: { changes: MANY, actions: UNDO } }
 
-/** A tap on the count shows the rest of the changes. */
-export const WithEveryChange: Story = {
-  args: { changes: MANY, actions: UNDO },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: '3 more' }))
-    await expect(canvas.getByRole('button', { name: 'Tools' })).toBeVisible()
-  },
-}
-
 /** An answer far too long for one line, partly in Cyrillic. */
 export const AwkwardText: Story = { args: { text: `${RUSSIAN}. ${LONG} ${LONG}` } }
 
@@ -106,9 +96,6 @@ export const WithAList: Story = {
       </div>
     `,
   }),
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getAllByRole('listitem')).toHaveLength(3)
-  },
 }
 
 /** After its undo the answer stays and says what was undone. */

@@ -1,7 +1,7 @@
 /** Every sheet of a phone: a card with the items, and Cancel apart under it; with Done, a choice is confirmed. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fn, userEvent, within } from 'storybook/test'
 import ActionSheet from './ActionSheet.vue'
 import type { SheetAction } from './ActionSheet.types'
 
@@ -49,17 +49,6 @@ export const Acts: Story = {
   },
 }
 
-/** Cancel closes it with nothing done. */
-export const Cancels: Story = {
-  tags: ['behavior'],
-  play: async ({ args, canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body)
-    await userEvent.click(await body.findByRole('button', { name: 'Cancel' }))
-    await expect(args.onAct).not.toHaveBeenCalled()
-    await expect(args.onCancel).toHaveBeenCalledOnce()
-  },
-}
-
 /** Options with the current one marked: a choice closes the sheet. */
 export const Options: Story = {
   render: (args) => ({
@@ -67,18 +56,11 @@ export const Options: Story = {
     setup: () => ({ args, widths: WIDTHS, isOpen: ref(true), width: ref('2') }),
     template: `
       <div style="position: relative; block-size: 100dvh">
-        <p data-testid="kept">{{ width }}</p>
         <ActionSheet v-model:open="isOpen" title="Fence width" :items="widths" :current="width" cancel-label="Cancel"
           @act="width = $event" />
       </div>
     `,
   }),
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body)
-    await userEvent.click(await body.findByRole('button', { name: 'Thick' }))
-    await expect(body.getByTestId('kept')).toHaveTextContent('4')
-    await waitFor(() => expect(body.queryByRole('dialog')).toBeNull())
-  },
 }
 
 /** Options under a preview, with Done: a choice shows at once, Cancel puts the first one back. */

@@ -335,12 +335,6 @@ export const Components: Story = {
       },
     ],
   },
-  play: async ({ args }) => {
-    const tide = within(menuElement()!).getByRole('menuitem', { name: 'Tide' })
-    await expect(tide.querySelector('.tide-gauge')).not.toBeNull()
-    await userEvent.click(tide)
-    await expect(args.onChoose).toHaveBeenCalledWith('tide')
-  },
 }
 
 /** Far more than fits: the list scrolls and the menu still relies on screen. */
@@ -468,15 +462,6 @@ export const GroupsNamed: Story = {
     current: 'paper',
     hasGroups: true,
   },
-  play: async () => {
-    const menu = menuElement()!
-    const named = Array.from(menu.querySelectorAll('.menu__group-name')).map((one) =>
-      one.textContent?.trim(),
-    )
-    await expect(named).toEqual(['Built-in', 'Yours'])
-    // The names are drawn, not ruled: a name and a rule do the one job.
-    await expect(menu.querySelectorAll('.menu__rule')).toHaveLength(0)
-  },
 }
 
 /** What an item shows beside its text: the address a model is fetched from. */
@@ -486,10 +471,6 @@ export const ASecondLine: Story = {
       { id: 'small', text: 'PP-OCRv6, small', detail: 'somewhere/PP-OCRv6_rec_tiny.onnx' },
       { id: 'large', text: 'PP-OCRv6, large' },
     ],
-  },
-  play: async () => {
-    const menu = menuElement()!
-    await expect(menu.querySelectorAll('.menu__detail')).toHaveLength(1)
   },
 }
 

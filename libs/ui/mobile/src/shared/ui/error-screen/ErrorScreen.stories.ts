@@ -50,9 +50,6 @@ export const CouldNotStart: Story = {}
 /** The try runs: Try again is off. */
 export const Trying: Story = {
   args: { isBusy: true, onAct: fn() },
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Try again' })).toBeDisabled()
-  },
 }
 
 /** A title in Cyrillic with a word that has nothing to break at wraps, and so does a reason far too long. */

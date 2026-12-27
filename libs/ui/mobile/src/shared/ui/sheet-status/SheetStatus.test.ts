@@ -8,6 +8,8 @@ describe('a status at the head of a sheet', () => {
   it('is a status that takes no tap by default', async () => {
     const status = mount(SheetStatus, { props: WORDS })
     expect(status.attributes('role')).toBe('status')
+    expect(status.text()).toContain(WORDS.title)
+    expect(status.text()).toContain(WORDS.detail)
 
     await status.trigger('click')
 

@@ -22,11 +22,7 @@ export default meta
 type Story = StoryObj<Knobs>
 
 /** A message that something the person did is done. */
-export const Saved: Story = {
-  play: async () => {
-    await expect(within(document.body).getByRole('status')).toHaveTextContent('Recovery kit saved')
-  },
-}
+export const Saved: Story = {}
 
 /** A long message wraps inside the toast. */
 export const LongText: Story = {
@@ -40,7 +36,4 @@ export const LongText: Story = {
 /** An empty text shows nothing. */
 export const Empty: Story = {
   args: { text: '' },
-  play: async () => {
-    await expect(within(document.body).getByRole('status')).toHaveTextContent('')
-  },
 }

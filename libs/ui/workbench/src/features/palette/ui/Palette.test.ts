@@ -214,8 +214,10 @@ describe('walking the list', () => {
     expect(options()).toHaveLength(4)
     expect(options()[2]?.textContent).toContain('Not this one')
 
-    for (const _ of options()) await press('ArrowDown')
-    expect(document.body.querySelector('[data-disabled][data-here]')).toBeNull()
+    for (const _ of options()) {
+      await press('ArrowDown')
+      expect(document.body.querySelector('[data-disabled][data-here]')).toBeNull()
+    }
   })
 })
 
@@ -239,7 +241,9 @@ describe('where the keyboard is standing', () => {
   })
 
   it('says nothing where there is nothing to stand on', async () => {
-    const palette = mountPalette({ groups: [{ id: 'names', title: 'Names', items: [] }] })
+    const palette = mountPalette({
+      groups: [{ id: 'names', title: 'Names', items: [], silence: 'Search failed' }],
+    })
     await settle()
 
     await press('ArrowDown')
