@@ -16,8 +16,8 @@ import { createAgentClients, createFileTextClients } from '@/shared/api/clients'
 import { asFailure, asValue } from '@numen/result'
 import { createIdentityCore } from '@/shared/testing/identityCore'
 import { RECOVERY_WORDS } from '@/shared/testing/identityWire'
+import { createHistoryChanges, type HistoryWrite } from '@/shared/testing/historyWire'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
-import { createRunHistory, type HistoryWrite } from '@/shared/testing/runHistory'
 import { createVaultStream } from '@/shared/testing/vaultStream'
 import { createAgentApi, type Agent } from '@/features/agent-chat'
 import {
@@ -848,7 +848,7 @@ function createAgentOfTheCore(
 ) {
   const tasks: acp.TaskRequest[] = []
   const undos: Array<{ vaultId: string; changeSet: string }> = []
-  const history = createRunHistory('notebook')
+  const written: ReturnType<typeof createHistoryChanges> = []
   const frame = (update: MessageInitShape<typeof acp.TaskFrameSchema>['update']) => ({
     frame: {
       case: 'data' as const,
@@ -862,8 +862,11 @@ function createAgentOfTheCore(
         tasks.push(task)
         for (const change of changes) {
           yield frame({ case: 'toolCall', value: change })
-          const written = change.locations.map(({ path }) => ({ kind: 'write' as const, path }))
-          history.add(task.toolContext['app/run'] ?? '', change.writes ?? written)
+          const writes =
+            change.writes ??
+            change.locations.map(({ path }) => ({ kind: 'write' as const, path }))
+          const run = task.toolContext['app/run'] ?? ''
+          written.unshift(...createHistoryChanges(run, writes, written.length + 1))
           yield frame({
             case: 'toolCallUpdate',
             value: { toolCallId: change.toolCallId, status: acp.ToolCallStatus.COMPLETED },
@@ -893,12 +896,10 @@ function createAgentOfTheCore(
       listRowOptions: () => ({ options: [{ value: 'example/heron', title: 'Heron' }] }),
     },
     history: {
-      listChanges: history.listChanges,
+      listChanges: () => ({ changes: written }),
       undoChangeSet: (request) => {
         undos.push({ vaultId: request.vaultId, changeSet: request.changeSet })
-        const answer = undoRun(request)
-        if (answer.undone?.length) history.revert(request.changeSet)
-        return answer
+        return undoRun(request)
       },
     },
   })
