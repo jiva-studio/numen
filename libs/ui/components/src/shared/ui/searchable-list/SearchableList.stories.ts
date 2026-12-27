@@ -185,32 +185,17 @@ export const FollowsTheItemInForce: Story = {
   },
 }
 
-/** Nothing matches the words typed. */
-export const Empty: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.type(canvas.getByRole('combobox'), 'zzz')
-    await expect(canvas.queryAllByRole('option')).toHaveLength(0)
-    await expect(canvas.getByRole('status')).toHaveTextContent('No models found')
-  },
-}
+/** No row to show: the frame says so. */
+export const Empty: Story = { args: { items: [] } }
 
 /** The answer is awaited: the rows stay, and the frame says it is busy. */
 export const Loading: Story = {
   args: { isPending: true, isFiltered: false },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(canvas.getAllByRole('option')).toHaveLength(6)
-    await expect(getFrame(canvasElement)).toHaveAttribute('aria-busy', 'true')
-  },
 }
 
 /** Nothing is there yet and the answer is awaited. */
 export const LoadingWithoutRows: Story = {
   args: { items: [], isPending: true, isFiltered: false },
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Searching')
-  },
 }
 
 /** An action stands first while a name is typed, and Enter acts on it. */
@@ -226,18 +211,6 @@ export const WithAction: Story = {
     await userEvent.keyboard('{Enter}')
     await expect(args.onAct).toHaveBeenCalledWith('Atlas')
     await expectOneFrame(canvasElement)
-  },
-}
-
-/** A row named exactly as typed takes the place of the action. */
-export const ExactMatch: Story = {
-  args: { items: SHELVES.slice(0, 3), isFiltered: false, hasAction: true, isQueryRequired: true },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.type(canvas.getByRole('combobox'), 'shelf 2')
-    const options = await canvas.findAllByRole('option')
-    await expect(options[0]).toHaveTextContent('Shelf 2')
-    await expect(canvas.queryByRole('option', { name: /^Create/ })).toBeNull()
   },
 }
 

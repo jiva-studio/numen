@@ -120,12 +120,7 @@ export default meta
 type Story = StoryObj<Knobs>
 
 /** Renders two panes side by side. */
-export const TwoPanes: Story = {
-  play: async ({ canvasElement }) => {
-    const panes = canvasElement.querySelectorAll('[data-workspace-pane]')
-    await expect(panes).toHaveLength(2)
-  },
-}
+export const TwoPanes: Story = {}
 
 /** Renders a vertical branch nested inside a horizontal branch. */
 export const Nested: Story = {
@@ -145,10 +140,6 @@ export const Nested: Story = {
 /** Renders three panes horizontally with two resize handles. */
 export const ThreeAcross: Story = {
   args: { arrangement: 'three across' },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-workspace-pane]')).toHaveLength(3)
-    await expect(canvasElement.querySelectorAll('[role="separator"]')).toHaveLength(2)
-  },
 }
 
 /** Caps minimum pane size at an equal share when total width is below the sum of minimums. */

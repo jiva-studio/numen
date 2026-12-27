@@ -56,6 +56,7 @@ describe('createLinkSession', () => {
     const { session } = openSession({ startLink, getLink: () => ok(createLinkInfo()) })
     await session.start('scan', 'numen://x')
     await session.retry()
+    expect(startLink).toHaveBeenCalledTimes(2)
     expect(startLink).toHaveBeenLastCalledWith('joiner', 'scan', 'numen://x')
   })
 

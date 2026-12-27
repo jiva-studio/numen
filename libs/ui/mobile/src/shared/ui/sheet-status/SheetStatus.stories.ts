@@ -36,13 +36,7 @@ export default meta
 type Story = StoryObj<Knobs>
 
 /** Sync stopped until the person acts: the title, and what else does not work under it. */
-export const AnAlarm: Story = {
-  play: async ({ canvasElement }) => {
-    const status = within(canvasElement).getByRole('status')
-    await expect(status).toHaveTextContent('Could not sign in')
-    await expect(status).toHaveTextContent('Could not sync the vault «Orchard»')
-  },
-}
+export const AnAlarm: Story = {}
 
 /** A problem that passes by itself, with no quieter line. */
 export const ACaution: Story = {

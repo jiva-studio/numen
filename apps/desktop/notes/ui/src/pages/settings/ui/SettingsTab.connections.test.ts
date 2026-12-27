@@ -238,6 +238,7 @@ describe('the page of connections', () => {
     const { wrapper } = mountPage([], [SERVICE])
     await flushPromises()
 
+    expect(findText('No connections yet.')).not.toBeNull()
     expect(findText(/You enter the address and the key once/)).not.toBeNull()
     expect(findButton(/add connection/i).hasAttribute('disabled')).toBe(false)
     dispose(wrapper)

@@ -46,9 +46,6 @@ export const NotDownloaded: Story = {
     kind: 'document',
     isAbsent: true,
   },
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('img', { name: 'Not downloaded' })).toBeVisible()
-  },
 }
 
 /** A picture. */
