@@ -192,6 +192,9 @@ func TestResolve_ReusesACopyOfTheSameTextAfterACrash(t *testing.T) {
 	if _, ok := s.vault.get(listCopy2); ok {
 		t.Error("a second copy of the same text was made")
 	}
+	if len(s.vault.places) != 0 {
+		t.Errorf("placed %+v, want the copy that exists used as it is", s.vault.places)
+	}
 	if got, _ := s.vault.get(list); got != "bread" || outcome.Copy != listCopy {
 		t.Errorf("note = %q with the copy %q, want the head and the copy that exists", got, outcome.Copy)
 	}
@@ -267,6 +270,9 @@ func TestResolve_ReusesTheCopyOfAFileWithTheSameBytes(t *testing.T) {
 	}
 	if _, ok := s.vault.get("Papers/Report (conflict 2026-11-23 2).pdf"); ok {
 		t.Error("a second copy of the same bytes was made")
+	}
+	if len(s.vault.places) != 0 {
+		t.Errorf("placed %+v, want the copy that exists used as it is", s.vault.places)
 	}
 	if got, _ := s.vault.get(pdf); got != "edited there" || outcome.Copy != "Papers/Report (conflict 2026-11-23).pdf" {
 		t.Errorf("file = %q with the copy %q, want the head and the copy that exists", got, outcome.Copy)
