@@ -23,6 +23,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -63,7 +64,7 @@ func openVaultWithWindow(t *testing.T, notes map[string]string) openedWindow {
 
 	settings := newTestInstallation(container.Config{
 		Paths: container.Paths{
-			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			IndexPath:    indexfile.GetPath(t),
 			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
 		},
 	})
@@ -113,6 +114,7 @@ func openVaultWithWindow(t *testing.T, notes map[string]string) openedWindow {
 // TestAnEditReachesAListener covers the whole path: a file on disk, the
 // watcher, the index, and the stream a window subscribes to.
 func TestAnEditReachesAListener(t *testing.T) {
+	t.Parallel()
 	client, root := openVault(t, map[string]string{
 		"Note.md":  "---\ntitle: Note\n---\n\n# Note\n",
 		"Other.md": "---\ntitle: Other\n---\n\n# Other\n",
@@ -158,6 +160,7 @@ func TestAnEditReachesAListener(t *testing.T) {
 // TestABookDroppedInReachesAListener. A client draws every file the vault
 // holds, and a book is one of them.
 func TestABookDroppedInReachesAListener(t *testing.T) {
+	t.Parallel()
 	client, root := openVault(t, map[string]string{
 		"library/Note.md": "---\ntitle: Note\n---\n\n# Note\n",
 	})
@@ -309,7 +312,7 @@ func opening(t *testing.T, hold *held, notes map[string]string, sync naming.Foll
 
 	cfg := newTestInstallation(container.Config{
 		Paths: container.Paths{
-			IndexPath:       filepath.Join(t.TempDir(), "index.db"),
+			IndexPath:       indexfile.GetPath(t),
 			RegistryPath:    filepath.Join(t.TempDir(), "vaults.json"),
 			PluginCachePath: filepath.Join(t.TempDir(), "plugins"),
 		},

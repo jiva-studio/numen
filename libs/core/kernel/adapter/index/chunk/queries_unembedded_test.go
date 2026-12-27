@@ -15,6 +15,7 @@ import (
 )
 
 func TestUnembeddedChunksAreSmallOnesNewestSourceFirst(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/old.epub", mtime: century + 1, producer: "ocr", hash: "h-old", large: "l", smalls: []string{"o1", "o2"}}.save(t, db)
 	source{path: "lib/new.epub", mtime: century + 5, large: "l", smalls: []string{"n1", "n2"}}.save(t, db)
@@ -44,6 +45,7 @@ func TestUnembeddedChunksAreSmallOnesNewestSourceFirst(t *testing.T) {
 }
 
 func TestGetUnembeddedChunks_OtherRecipeReturnsAllChunks(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/a.epub", large: "l", smalls: []string{"s1", "s2"}}.save(t, db)
 	embed(t, db, vaultA, "lib/a.epub", 0xF0)
@@ -59,6 +61,7 @@ func TestGetUnembeddedChunks_OtherRecipeReturnsAllChunks(t *testing.T) {
 }
 
 func TestAWalkOfUnembeddedChunksInPagesVisitsGetDistinctPaths(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/a.epub", mtime: century + 1, large: "l", smalls: []string{"a1", "a2", "a3"}}.save(t, db)
 	source{path: "lib/b.epub", mtime: century + 2, large: "l", smalls: []string{"b1", "b2"}}.save(t, db)
@@ -97,6 +100,7 @@ func TestAWalkOfUnembeddedChunksInPagesVisitsGetDistinctPaths(t *testing.T) {
 }
 
 func TestGetUnembeddedChunks_CursorPastEndReturnsNone(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/a.epub", mtime: century, large: "l", smalls: []string{"a1"}}.save(t, db)
 	queries := queriesOf(db)
@@ -114,6 +118,7 @@ func TestGetUnembeddedChunks_CursorPastEndReturnsNone(t *testing.T) {
 }
 
 func TestUnembeddedChunksNeedAPositiveLimitAndAKnownVault(t *testing.T) {
+	t.Parallel()
 	queries := queriesOf(openIndex(t))
 	for _, limit := range []int{0, -1} {
 		got, err := queries.GetUnembeddedChunks(t.Context(), vaultA, recipe, chunk.Cursor{}, limit)
@@ -128,6 +133,7 @@ func TestUnembeddedChunksNeedAPositiveLimitAndAKnownVault(t *testing.T) {
 }
 
 func TestUnembeddedChunksFailOnAClosedOrBrokenIndex(t *testing.T) {
+	t.Parallel()
 	if _, err := closed(t).GetUnembeddedChunks(t.Context(), vaultA, recipe, chunk.Cursor{}, 5); err == nil {
 		t.Error("a closed index answered")
 	}
@@ -143,6 +149,7 @@ func TestUnembeddedChunksFailOnAClosedOrBrokenIndex(t *testing.T) {
 }
 
 func TestGetProgress_CountsSmallChunksAndEmbeddedByRecipe(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/a.epub", large: "l", smalls: []string{"a1", "a2", "a3"}}.save(t, db)
 	source{path: "lib/b.epub", large: "l", smalls: []string{"b1", "b2"}}.save(t, db)
@@ -165,6 +172,7 @@ func TestGetProgress_CountsSmallChunksAndEmbeddedByRecipe(t *testing.T) {
 }
 
 func TestProgressFailsOnAClosedOrBrokenIndex(t *testing.T) {
+	t.Parallel()
 	target, embedded, err := closed(t).GetProgress(t.Context(), vaultA, recipe)
 	if err == nil || target != 0 || embedded != 0 {
 		t.Errorf("a closed index answered %d, %d, %v", target, embedded, err)
@@ -176,6 +184,7 @@ func TestProgressFailsOnAClosedOrBrokenIndex(t *testing.T) {
 }
 
 func TestCachedVectorsAreFoundByTheHashOfTheirTextBelowTheRecipe(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/a.epub", large: "l", smalls: []string{"a1", "a2"}}.save(t, db)
 	chunks := getUnembeddedChunks(t, db, vaultA)
@@ -212,6 +221,7 @@ func TestCachedVectorsAreFoundByTheHashOfTheirTextBelowTheRecipe(t *testing.T) {
 }
 
 func TestCachedVectorsOfNoHashAreNone(t *testing.T) {
+	t.Parallel()
 	queries := queriesOf(openIndex(t))
 	for _, of := range [][][]byte{nil, {}, {nil}, {{}, nil}} {
 		got, err := queries.GetKeptVectors(t.Context(), recipe, of)
@@ -226,6 +236,7 @@ func TestCachedVectorsOfNoHashAreNone(t *testing.T) {
 }
 
 func TestCachedVectorsFailOnAClosedOrBrokenIndex(t *testing.T) {
+	t.Parallel()
 	hashes := [][]byte{{1, 2, 3}}
 	if _, err := closed(t).GetKeptVectors(t.Context(), recipe, hashes); err == nil {
 		t.Error("a closed index answered")
@@ -237,6 +248,7 @@ func TestCachedVectorsFailOnAClosedOrBrokenIndex(t *testing.T) {
 }
 
 func TestASourceTextReturnsWhatMadeItAndTheFileItWasMadeFrom(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/scan.pdf", kind: "book", size: 321, mtime: century + 7, producer: "ocr", hash: "h-scan"}.save(t, db)
 	source{path: "lib/plain.epub", size: 12}.save(t, db)
@@ -268,6 +280,7 @@ func TestASourceTextReturnsWhatMadeItAndTheFileItWasMadeFrom(t *testing.T) {
 }
 
 func TestASourceTextFailsOnAClosedOrBrokenIndex(t *testing.T) {
+	t.Parallel()
 	if _, found, err := closed(t).GetSourceText(t.Context(), vaultA, "lib/a.pdf"); err == nil || found {
 		t.Errorf("a closed index answered %v, %v", found, err)
 	}
@@ -284,6 +297,7 @@ func TestASourceTextFailsOnAClosedOrBrokenIndex(t *testing.T) {
 }
 
 func TestRecognizedSourcesAreTheOnesAProducerMadeTheTextOf(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/b.pdf", producer: "ocr", hash: "h-b"}.save(t, db)
 	source{path: "lib/a.pdf", producer: "asr", hash: "h-a"}.save(t, db)
@@ -312,6 +326,7 @@ func TestRecognizedSourcesAreTheOnesAProducerMadeTheTextOf(t *testing.T) {
 }
 
 func TestRecognizedSourcesFailOnAClosedOrBrokenIndex(t *testing.T) {
+	t.Parallel()
 	if _, err := closed(t).GetRecognizedSources(t.Context(), vaultA, "book"); err == nil {
 		t.Error("a closed index answered")
 	}
@@ -322,6 +337,7 @@ func TestRecognizedSourcesFailOnAClosedOrBrokenIndex(t *testing.T) {
 }
 
 func TestEveryQueryFailsWhenTheVaultCannotBeLooked(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	q := broken(t, func(*index.DB) {}, `ALTER TABLE vaults RENAME TO gone`)
 	kinds := []domain.SourceKind{domain.KindFile}
@@ -374,6 +390,7 @@ func TestEveryQueryFailsWhenTheVaultCannotBeLooked(t *testing.T) {
 }
 
 func TestACursorOfOneIsAPositionAndNotTheStart(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/a.epub", mtime: century, large: "l", smalls: []string{"a1"}}.save(t, db)
 	for _, cursor := range [][3]int64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}} {
@@ -385,6 +402,7 @@ func TestACursorOfOneIsAPositionAndNotTheStart(t *testing.T) {
 }
 
 func TestASourceModifiedAtTheLatestInstantIsStillWalked(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/last.epub", mtime: math.MaxInt64, large: "l", smalls: []string{"x"}}.save(t, db)
 	got, err := db.Chunks().Vectors().GetUnembeddedChunks(t.Context(), vaultA, recipe, chunk.Cursor{}, 10)
@@ -394,6 +412,7 @@ func TestASourceModifiedAtTheLatestInstantIsStillWalked(t *testing.T) {
 }
 
 func TestASearchByMeaningThatNothingReachesAnswersWithNoChunks(t *testing.T) {
+	t.Parallel()
 	got, err := queriesOf(meaningFixture(t)).FindNearest(t.Context(), vaultA, sourcedomain.NearestQuery{Recipe: recipe, Vector: seedVector(0xF0), Limit: 5, Floor: 2})
 	if err != nil || got != nil {
 		t.Errorf("a floor nothing reaches answered %v, %v", got, err)
@@ -401,6 +420,7 @@ func TestASearchByMeaningThatNothingReachesAnswersWithNoChunks(t *testing.T) {
 }
 
 func TestAChunkWhoseOffsetIsNoNumberIsACorruptRow(t *testing.T) {
+	t.Parallel()
 	queries := broken(t, func(db *index.DB) {
 		source{path: "lib/a.epub", large: "t", smalls: []string{"t"}}.save(t, db)
 		embed(t, db, vaultA, "lib/a.epub", 0xF0)

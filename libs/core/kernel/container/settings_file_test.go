@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 )
 
 // A file without a size uses the desktop's scale; unsetting GDK_DPI_SCALE keeps
@@ -19,7 +20,7 @@ func TestMain(m *testing.M) {
 	if err := os.Unsetenv("GDK_DPI_SCALE"); err != nil {
 		log.Fatal(err)
 	}
-	os.Exit(m.Run())
+	os.Exit(indexfile.RunTests(m))
 }
 
 func writeSettingsFile(t *testing.T, body string) string {
@@ -38,6 +39,7 @@ func openSettingsAt(path string) (settings.File, error) {
 }
 
 func TestAnUntouchedInstallationIsGeneratedAsDesigned(t *testing.T) {
+	t.Parallel()
 	cfg, err := openSettingsAt(filepath.Join(t.TempDir(), "numen.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -61,6 +63,7 @@ func TestAnUntouchedInstallationIsGeneratedAsDesigned(t *testing.T) {
 // The appearance settings are four fields of one section; a file that sets one
 // of them leaves the others at their defaults.
 func TestOpen_PartialAppearanceKeepsDefaults(t *testing.T) {
+	t.Parallel()
 	cfg, err := openSettingsAt(writeSettingsFile(t, `{"app":{"appearance":{"textScale":1.5}}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -75,6 +78,7 @@ func TestOpen_PartialAppearanceKeepsDefaults(t *testing.T) {
 
 // A number outside the setting's range is not applied, and the file is still read.
 func TestASizeOutsideWhatItGoesToIsReadAndNotApplied(t *testing.T) {
+	t.Parallel()
 	for body, key := range map[string]string{
 		`{"app":{"appearance":{"interfaceScale":2.5}}}`: "interfaceScale",
 		`{"app":{"appearance":{"interfaceScale":0.5}}}`: "interfaceScale",
@@ -97,6 +101,7 @@ func TestASizeOutsideWhatItGoesToIsReadAndNotApplied(t *testing.T) {
 }
 
 func TestASizeAtEitherEndIsTaken(t *testing.T) {
+	t.Parallel()
 	cfg, err := openSettingsAt(writeSettingsFile(t, `{"app":{"appearance":{"interfaceScale":0.8,"textScale":1.75}}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -150,6 +155,7 @@ func TestADesktopScaleOutsideWhatTheSizeGoesToIsNotTaken(t *testing.T) {
 }
 
 func TestAWindowAppliesTheThemeTheFileNames(t *testing.T) {
+	t.Parallel()
 	cfg, err := openSettingsAt(writeSettingsFile(t, `{"app":{"appearance":{"mode":"dark","theme":"mine:dracula"}}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -162,6 +168,7 @@ func TestAWindowAppliesTheThemeTheFileNames(t *testing.T) {
 // A first run with no other configuration has a settings file to read and edit,
 // containing the application's active settings.
 func TestAnUnconfiguredInstallationWritesItsSettingsDown(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "numen", "numen.json")
 	cfg, err := openSettingsAt(path)
 	if err != nil {
@@ -186,6 +193,7 @@ func TestAnUnconfiguredInstallationWritesItsSettingsDown(t *testing.T) {
 }
 
 func TestOneSettingIsAValidFile(t *testing.T) {
+	t.Parallel()
 	cfg, err := openSettingsAt(writeSettingsFile(t, `{"app":{"appearance":{"interfaceScale":1.5}}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -235,6 +243,7 @@ func TestNoEnvironmentVariableProducesTheServiceAKey(t *testing.T) {
 }
 
 func TestWritingTheSettingsBackDoesNotCarryTheKey(t *testing.T) {
+	t.Parallel()
 	cfg, err := openSettingsAt(writeSettingsFile(t, `{"indexing":{"embedding":{"indexing":{"service":{"key":"sk-secret"}}}}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -249,12 +258,14 @@ func TestWritingTheSettingsBackDoesNotCarryTheKey(t *testing.T) {
 }
 
 func TestBrokenJSONIsAnError(t *testing.T) {
+	t.Parallel()
 	if _, err := openSettingsAt(writeSettingsFile(t, `{"app":{"appearance":`)); err == nil {
 		t.Error("want an error")
 	}
 }
 
 func TestThereIsOneFileAndItIsNamedForWhatItIs(t *testing.T) {
+	t.Parallel()
 	path, err := settings.GetPath()
 	if err != nil {
 		t.Fatal(err)
@@ -270,6 +281,7 @@ func TestThereIsOneFileAndItIsNamedForWhatItIs(t *testing.T) {
 // omitting the field and writing false are three distinct inputs, and only the
 // last turns it off.
 func TestATitleAndAFilenameAreOneNameUntilTheFileReturnsOtherwise(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		file       string
 		shouldSync bool
@@ -309,6 +321,7 @@ func TestATitleAndAFilenameAreOneNameUntilTheFileReturnsOtherwise(t *testing.T) 
 // An unconfigured installation writes out its active settings, so a setting the
 // user can turn off is visible in the file.
 func TestAnUntouchedInstallationWritesTheNamingDown(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "numen.json")
 	if _, err := openSettingsAt(path); err != nil {
 		t.Fatal(err)

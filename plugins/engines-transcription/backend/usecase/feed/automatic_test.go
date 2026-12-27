@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 
@@ -250,7 +251,6 @@ func TestFeedErrorPaths(t *testing.T) {
 		t.Errorf("Execute review page error = %v, want %v", err, errPage)
 	}
 
-	var resetReported []error
 	sfReset := &scriptFeed{
 		pages: []host.FileChangePage{
 			{IsReset: true},
@@ -263,13 +263,10 @@ func TestFeedErrorPaths(t *testing.T) {
 			return feed.Vault{Feed: sfReset, Store: hosttest.New("C").Store(), Pending: pendingjson.Codec{}}
 		},
 		newRuns(),
-		func(_ string, err error) { resetReported = append(resetReported, err) },
+		func(_ string, _ error) {},
 	)
-	if err := fReset.Execute(t.Context(), "v1"); err != nil {
-		t.Fatalf("Execute review reset = %v", err)
-	}
-	if len(resetReported) != 1 {
-		t.Errorf("reset reports = %v, want 1", resetReported)
+	if err := fReset.Execute(t.Context(), "v1"); !errors.Is(err, changes.ErrReset) {
+		t.Errorf("Execute review reset = %v, want %v", err, changes.ErrReset)
 	}
 
 	// writePendingFiles error.

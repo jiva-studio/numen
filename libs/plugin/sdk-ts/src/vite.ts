@@ -7,7 +7,7 @@ import { existsSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Plugin, PluginOption, UserConfig } from 'vite'
 import { HOST_MODULES } from './hostModules.ts'
-import { LIGHTNING_CSS } from '@numen/ui/vite'
+import { THEME_SWITCHING_OPTIONS } from '@numen/ui/vite'
 import { createUtilitiesPlugin } from './viteStyles.ts'
 
 function createStylesPlugin(root: string): Plugin {
@@ -28,7 +28,7 @@ export interface PluginBuildOptions {
   readonly plugins: readonly PluginOption[]
 }
 
-const CSS_OPTIONS = { lightningcss: LIGHTNING_CSS }
+const CSS_OPTIONS = { lightningcss: THEME_SWITCHING_OPTIONS }
 
 /**
  * The build of one plugin frontend into `dist/index.js` and `dist/styles.css`. The modules the

@@ -18,9 +18,6 @@ var (
 	// never kept anywhere else, and the caller is notified.
 	ErrNoKeyStore = errors.New("this machine has no key store")
 
-	// ErrPathTraversal is returned when a path escapes the active vault boundary.
-	ErrPathTraversal = errors.New("path traversal outside active vault is prohibited")
-
 	// ErrPermissionDenied is returned when a plugin lacks the required permission.
 	ErrPermissionDenied = errors.New("plugin permission denied")
 

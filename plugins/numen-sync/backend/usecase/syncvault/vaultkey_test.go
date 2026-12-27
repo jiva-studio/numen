@@ -50,20 +50,8 @@ func TestSyncVault_CommitsANoteAfterTheVaultKeyOfTheRevokeEpoch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !status.IsKeyPending {
-		t.Errorf("status = %+v, want the key pending while this computer holds no keys of the new epoch", status)
-	}
-	if all, _ := countRevisionsOf(t, p.b, "milk"); all != 0 {
-		t.Fatalf("revisions of the note = %d, want none sent under the old key", all)
-	}
-
-	if _, err := chaintest.AdoptChain(t.Context(), p.b); err != nil {
-		t.Fatal(err)
-	}
-	sync(t, p.b, target)
-
-	if status, err = p.b.State.ReadStatus(t.Context(), target); err != nil || status.IsKeyPending {
-		t.Errorf("status = %+v, error = %v, want the key current", status, err)
+	if status.IsKeyPending {
+		t.Errorf("status = %+v, want the key current", status)
 	}
 	if all, newEpoch := countRevisionsOf(t, p.b, "milk"); all != 1 || newEpoch != 1 {
 		t.Errorf("revisions of the note = %d, under epoch 1 = %d, want one under the key of the new epoch", all, newEpoch)

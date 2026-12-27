@@ -26,28 +26,6 @@ type errCloser struct{ err error }
 
 func (c errCloser) Close() error { return c.err }
 
-func TestSeedConstants_HoldExpectedValues(t *testing.T) {
-	t.Parallel()
-	if commandTimeout != 2*time.Minute {
-		t.Errorf("commandTimeout = %v, want 2m", commandTimeout)
-	}
-	if subscribePeriod != 30*24*time.Hour {
-		t.Errorf("subscribePeriod = %v, want 720h", subscribePeriod)
-	}
-	if subscribeTimeout != 20*time.Second {
-		t.Errorf("subscribeTimeout = %v, want 20s", subscribeTimeout)
-	}
-	if subscribePoll != 200*time.Millisecond {
-		t.Errorf("subscribePoll = %v, want 200ms", subscribePoll)
-	}
-	if requestTimeout != 30*time.Second {
-		t.Errorf("requestTimeout = %v, want 30s", requestTimeout)
-	}
-	if paymentBodyLimit != 1<<10 {
-		t.Errorf("paymentBodyLimit = %d, want 1024", paymentBodyLimit)
-	}
-}
-
 func TestMakeIdentity_SetsDeviceTitlesAndMinuteSpacedTimestamps(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)

@@ -9,6 +9,7 @@ import (
 )
 
 func TestTheIndexOfAPluginCommandClosesOnceThePluginWorkFinished(t *testing.T) {
+	t.Parallel()
 	work := run.NewPluginWork(&run.Lock{}, run.NewTasks(), nil)
 	work.ReportTask("org.example.ears", plugin.Task{ID: "talk", Title: "Transcribing"})
 	closed := make(chan struct{})

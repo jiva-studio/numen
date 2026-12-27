@@ -23,6 +23,7 @@ func readFileWith(t *testing.T, body string) settings.File {
 // Every setting the shell declares is read from the file into force, not only the ones whose
 // section the document has a field for.
 func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
+	t.Parallel()
 	file := readFileWith(t, `{"app":{
 		"appearance":{"theme":"mine:sea","mode":"dark","interfaceScale":1.25,"textScale":1.5},
 		"naming":{"syncTitleAndFilename":false},
@@ -79,6 +80,7 @@ func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 }
 
 func TestLogLevelReadsApplicationLoggingSetting(t *testing.T) {
+	t.Parallel()
 	defaultFile := settings.DefaultFile()
 	if got := defaultFile.LogLevel(); got != logs.DefaultLevel {
 		t.Fatalf("default LogLevel = %v, want %v", got, logs.DefaultLevel)

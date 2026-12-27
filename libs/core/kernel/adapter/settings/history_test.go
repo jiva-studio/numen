@@ -10,6 +10,7 @@ import (
 )
 
 func TestTheHistoryKeepsTheDefaultLimitsOfTheDeclaration(t *testing.T) {
+	t.Parallel()
 	want := historydomain.Limits{Size: 500 << 20, MergeWindow: 10 * time.Second, MaxContentSize: 1 << 20}
 
 	file := settings.DefaultFile()
@@ -19,6 +20,7 @@ func TestTheHistoryKeepsTheDefaultLimitsOfTheDeclaration(t *testing.T) {
 }
 
 func TestTheHistoryKeepsTheLimitsTheFileSets(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"app": {"history": {"size": 200, "days": 30, "mergeSeconds": 60, "maxNoteSize": 4}}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -31,6 +33,7 @@ func TestTheHistoryKeepsTheLimitsTheFileSets(t *testing.T) {
 }
 
 func TestAHistoryLimitOutsideItsBoundsKeepsTheDefault(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"app": {"history": {"days": -1, "maxNoteSize": 4}}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -55,6 +58,7 @@ func openHistoryLimits(t *testing.T, body string, size int64) (*settings.History
 }
 
 func TestTheHistoryLimitsFollowAnEditOfTheFile(t *testing.T) {
+	t.Parallel()
 	limits, path, _ := openHistoryLimits(t, `{"app": {"history": {"mergeSeconds": 60}}}`, 0)
 	if got := limits.GetLimits().MergeWindow; got != time.Minute {
 		t.Fatalf("the merge window is %v, want the minute the file sets", got)
@@ -75,6 +79,7 @@ func TestTheHistoryLimitsFollowAnEditOfTheFile(t *testing.T) {
 }
 
 func TestTheHistoryLimitsKeepTheSizeGivenOverTheFile(t *testing.T) {
+	t.Parallel()
 	limits, _, _ := openHistoryLimits(t, `{"app": {"history": {"size": 200}}}`, 100<<20)
 
 	if got := limits.GetLimits().Size; got != 100<<20 {
@@ -83,6 +88,7 @@ func TestTheHistoryLimitsKeepTheSizeGivenOverTheFile(t *testing.T) {
 }
 
 func TestTheHistoryLimitsOfAnUnreadableFileAreTheDefaults(t *testing.T) {
+	t.Parallel()
 	limits, _, reported := openHistoryLimits(t, `{"app": `, 0)
 	want := historydomain.Limits{Size: 500 << 20, MergeWindow: 10 * time.Second, MaxContentSize: 1 << 20}
 

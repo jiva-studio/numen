@@ -26,6 +26,7 @@ func openReadWindow(t *testing.T, hold *held, notes map[string]string) *going {
 // TestAWriteInFlightAtTheQuitLandsBeforeTheDatabaseCloses. The window may not
 // take the vault away from a write that is already on its way to it.
 func TestAWriteInFlightAtTheQuitLandsBeforeTheDatabaseCloses(t *testing.T) {
+	t.Parallel()
 	hold := newBlockedWriter()
 	f := openReadWindow(t, hold, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 	defer hold.release()
@@ -92,6 +93,7 @@ func TestAWriteInFlightAtTheQuitLandsBeforeTheDatabaseCloses(t *testing.T) {
 // webview: the quit requests the flush and does not proceed until it has
 // landed.
 func TestQuit_WaitsForPageFlush(t *testing.T) {
+	t.Parallel()
 	f := openReadWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 
 	listening, hangUp := context.WithCancel(t.Context())
@@ -168,6 +170,7 @@ func TestQuit_WaitsForPageFlush(t *testing.T) {
 // TestAPageThatNeverAnswersDoesNotHoldTheQuitPastTheBound. A webview whose
 // go gets it.
 func TestAPageThatNeverAnswersDoesNotHoldTheQuitPastTheBound(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 	testsupport.CloseAfter(t, f.installation)
 
@@ -301,6 +304,7 @@ func (p *speaking) endStream(t *testing.T) {
 // reports a pending question: the text exists only in that buffer, and the user
 // decides where it goes.
 func TestAPageWithAQuestionActiveDoesNotLetTheWindowGo(t *testing.T) {
+	t.Parallel()
 	f := openReadWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 	testsupport.CloseAfter(t, f.installation)
 
@@ -336,6 +340,7 @@ func TestAPageWithAQuestionActiveDoesNotLetTheWindowGo(t *testing.T) {
 }
 
 func TestFlushPending_ClosesAfterPromptsResolved(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 	testsupport.CloseAfter(t, f.installation)
 
@@ -375,6 +380,7 @@ func TestFlushPending_ClosesAfterPromptsResolved(t *testing.T) {
 // TestACloseCalledOffAsksThePageAgain. A second quit is a second ask, and what
 // the page holds is written for it.
 func TestACloseCalledOffAsksThePageAgain(t *testing.T) {
+	t.Parallel()
 	f := openReadWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 	testsupport.CloseAfter(t, f.installation)
 
@@ -423,6 +429,7 @@ func TestACloseCalledOffAsksThePageAgain(t *testing.T) {
 // stream that ends while a question is pending. A closed stream is not an
 // answer, so the window waits for the page up to the timeout and then proceeds.
 func TestFlushPending_BoundsWaitForDepartedPageWithQuestion(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 	testsupport.CloseAfter(t, f.installation)
 
@@ -457,6 +464,7 @@ func TestFlushPending_BoundsWaitForDepartedPageWithQuestion(t *testing.T) {
 // TestAPageThatComesBackRaisesItsQuestionAgain. The client is back after a
 // second under a token of its own, and the text it holds is still its own.
 func TestAPageThatReachesBackRaisesItsQuestionAgain(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 	testsupport.CloseAfter(t, f.installation)
 

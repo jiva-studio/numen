@@ -25,22 +25,40 @@ func fillChain(tb testing.TB) (fullChain, error) {
 	if err != nil {
 		tb.Fatal(err)
 	}
-	keys := a.keys
-	for i := range 2000 {
-		at := epoch().Add(time.Duration(i+1) * time.Second)
-		next, err := appended(chain, signer, newDeviceOf(tb).Public(), "Guest", at)
-		if err != nil {
-			return fullChain{recovery: a.recovery, chain: chain, keys: keys, device: signer}, err
+	full := fullChain{recovery: a.recovery, chain: chain, keys: a.keys, device: signer}
+	at := epoch()
+	for logs := 1024; ; logs /= 2 {
+		for {
+			at = at.Add(time.Second)
+			next, err := addAndRevokeGuest(tb, full, logs, at)
+			if err != nil {
+				if logs > 0 && errors.Is(err, identity.ErrChainTooLong) {
+					break
+				}
+				return full, err
+			}
+			full = next
 		}
-		guest := next.GetRoster().ListActive()[len(next.GetRoster().ListActive())-1].Public.Sign
-		revoked, nextKeys, err := next.RevokeDevice(signer, keys, guest, nil, rand.Reader, at)
-		if err != nil {
-			return fullChain{recovery: a.recovery, chain: chain, keys: keys, device: signer}, err
-		}
-		chain, keys = revoked, nextKeys
 	}
-	tb.Fatal("2000 devices did not reach the limit of the chain")
-	return fullChain{}, nil
+}
+
+func addAndRevokeGuest(tb testing.TB, full fullChain, logs int, at time.Time) (fullChain, error) {
+	tb.Helper()
+	guest := newDeviceOf(tb).Public()
+	chain, err := appended(full.chain, full.device, guest, "Guest", at)
+	if err != nil {
+		return fullChain{}, err
+	}
+	full.chain, full.keys, err = chain.RevokeDevice(full.device, full.keys, guest.Sign, createLogPositions(logs), rand.Reader, at)
+	return full, err
+}
+
+func createLogPositions(count int) []identity.LogPosition {
+	positions := make([]identity.LogPosition, count)
+	for i := range positions {
+		positions[i] = identity.LogPosition{Log: []byte{1, byte(i >> 8), byte(i)}, Version: 1}
+	}
+	return positions
 }
 
 func TestChain_RefusesADeviceEntryThatMakesItLongerThanTheDeviceLimit(t *testing.T) {

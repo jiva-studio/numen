@@ -19,6 +19,7 @@ import (
 )
 
 func TestObservedDependencyProvisioningReachesTasks(t *testing.T) {
+	t.Parallel()
 	host := openPluginRoles(t, "desktop.notes")
 	t.Cleanup(func() {
 		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
@@ -100,6 +101,7 @@ func startHeldDownload(t *testing.T) (*testPluginRoles, *run.Tasks, <-chan error
 }
 
 func TestTheCancelOfTheTaskOfADownloadStopsTheDownload(t *testing.T) {
+	t.Parallel()
 	_, tasks, answer := startHeldDownload(t)
 
 	if !tasks.Cancel("provision:whisper") {
@@ -114,6 +116,7 @@ func TestTheCancelOfTheTaskOfADownloadStopsTheDownload(t *testing.T) {
 }
 
 func TestStoppingThePluginsStopsTheDownloadsInProgress(t *testing.T) {
+	t.Parallel()
 	host, _, answer := startHeldDownload(t)
 
 	if err := StopPlugins(AdaptTestPlugins(host.Management, host.Supervision).Execution.Watch, context.WithoutCancel(t.Context())); err != nil {

@@ -7,6 +7,7 @@ import (
 )
 
 func TestTheHeadOfANoteIsItsTypeAndItsFrontmatterWithWholeNumbersWhole(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	err := saveCut(t.Context(), db, getFirstVault().ID, []domain.Note{
 		{

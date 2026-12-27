@@ -50,6 +50,7 @@ func saveNoteWithFrontmatter(t *testing.T, db *DB, v domain.Vault, path string, 
 }
 
 func TestASaveThatChangesTheFrontmatterOfANoteReportsItsPath(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "notes/river.md", map[string]any{"tags": []any{"water"}}, "River")
 	reports := watchFrontmatter(t, db, getFirstVault())
@@ -65,6 +66,7 @@ func TestASaveThatChangesTheFrontmatterOfANoteReportsItsPath(t *testing.T) {
 }
 
 func TestASaveThatKeepsTheFrontmatterReportsNothing(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "notes/river.md", map[string]any{"tags": []any{"water"}}, "River")
 	reports := watchFrontmatter(t, db, getFirstVault())
@@ -77,6 +79,7 @@ func TestASaveThatKeepsTheFrontmatterReportsNothing(t *testing.T) {
 }
 
 func TestRemovingANoteReportsItOnlyWhenItHadFrontmatter(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "notes/river.md", map[string]any{"tags": []any{"water"}}, "River")
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "notes/plain.md", nil, "Plain")
@@ -93,6 +96,7 @@ func TestRemovingANoteReportsItOnlyWhenItHadFrontmatter(t *testing.T) {
 }
 
 func TestAChangeOfTheFrontmatterOfOneVaultIsNotReportedToAnother(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	reports := watchFrontmatter(t, db, getSecond())
 
@@ -104,6 +108,7 @@ func TestAChangeOfTheFrontmatterOfOneVaultIsNotReportedToAnother(t *testing.T) {
 }
 
 func TestTheFrontmatterOfEveryNoteIsReadInPagesInPathOrder(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "c.md", map[string]any{"tags": []any{"c"}, "status": "done"}, "C")
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "a.md", map[string]any{"tags": "a", "status": "open"}, "A")
@@ -128,6 +133,7 @@ func TestTheFrontmatterOfEveryNoteIsReadInPagesInPathOrder(t *testing.T) {
 }
 
 func TestTheFrontmatterOfNamedNotesOmitsAPathWithNoNote(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "a.md", map[string]any{"tags": "a"}, "A")
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "b.md", map[string]any{"tags": "b"}, "B")

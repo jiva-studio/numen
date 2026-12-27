@@ -8,6 +8,7 @@ import (
 )
 
 func TestThePagesLoadOnlyThePluginsThatDeclareAFrontend(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	manifests := map[string]string{
 		"server": `{"id": "md.numen.server", "name": "Server", "version": "1.0.0", "targets": ["desktop.notes"],

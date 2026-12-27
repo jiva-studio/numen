@@ -31,6 +31,7 @@ func atScale(t *testing.T, m searchsource.Description, scale float64) string {
 // for. A byte quantized at one scale means something else at another, and the
 // index has nothing but the recipe to tell it so.
 func TestAScaleThatMovedBuysTheVectorsAgain(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	ctx := t.Context()
 

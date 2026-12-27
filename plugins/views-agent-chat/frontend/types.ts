@@ -1,7 +1,7 @@
 /**
  * Types and interfaces for agent conversation tabs.
  */
-import type { ConnectionHost, Failure, Result, TextLink, TextRange } from '@numen/plugin-sdk'
+import type { Failure, Result, TextLink, TextRange } from '@numen/plugin-sdk'
 import type { LinkPiece } from '@numen/ui'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 
@@ -83,18 +83,4 @@ export interface AgentTabDeps {
   resolveLinks(text: string): Promise<readonly TextLink[]>
   /** Opens the settings page of the plugin, where its agents are chosen. */
   openSettings(): void
-}
-
-/** The capability under which this plugin draws one conversation with an agent for another plugin to mount. */
-export const CONVERSATION_VIEW = 'md.numen.views.agent.chat.conversation'
-
-/**
- * What a plugin passes the conversation view it mounts. The view runs its tasks on the connections of
- * the mounting plugin and calls the tools of a task with the keys of `toolContext`.
- */
-export interface ConversationContext {
-  readonly connections: ConnectionHost
-  readonly toolContext?: Readonly<Record<string, string>>
-  readonly vault?: string
-  readonly placeholder?: string
 }

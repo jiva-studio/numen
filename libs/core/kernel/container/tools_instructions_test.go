@@ -124,6 +124,7 @@ func getSentencesByTool(listing *v1.ListToolsResponse) map[string][]string {
 }
 
 func TestTheHostListsEachToolWithItsOwnSentencesInPluginIdOrder(t *testing.T) {
+	t.Parallel()
 	host := hostOver(t,
 		getInstructionsAt(zitherPlugin, []string{"vault:read"}, newToolsPlugin(newReadOnlyTool("zither_tune", zitherTuneSentence))),
 		getInstructionsAt(atlasPlugin, []string{"vault:read"}, newToolsPlugin(
@@ -154,6 +155,7 @@ func TestTheHostListsEachToolWithItsOwnSentencesInPluginIdOrder(t *testing.T) {
 
 // The caller has vault:read only, so a read-write tool and its sentence are not listed to it.
 func TestListedToolsHaveNoSentenceOfAnOmittedTool(t *testing.T) {
+	t.Parallel()
 	burnSentence := "Burn the old maps with atlas_burn after you copy them."
 	host := hostOver(t,
 		getInstructionsAt(atlasPlugin, []string{"vault:read", "vault:write"}, newToolsPlugin(
@@ -174,6 +176,7 @@ func TestListedToolsHaveNoSentenceOfAnOmittedTool(t *testing.T) {
 }
 
 func TestTheHostListsTheToolsOfTheOthersWhenAPluginFailsToList(t *testing.T) {
+	t.Parallel()
 	failingPlugin := newToolsPlugin(newReadOnlyTool("bellows_pump", "Pump the bellows with bellows_pump."))
 	failingPlugin.err = errors.New("the bellows are torn")
 	host := hostOver(t,
@@ -190,6 +193,7 @@ func TestTheHostListsTheToolsOfTheOthersWhenAPluginFailsToList(t *testing.T) {
 }
 
 func TestDisablingAPluginRemovesItsToolsAndTheirSentences(t *testing.T) {
+	t.Parallel()
 	host := hostOver(t,
 		getInstructionsAt(atlasPlugin, []string{"vault:read"}, newToolsPlugin(newReadOnlyTool("atlas_open", atlasOpenSentence))),
 		getInstructionsAt(zitherPlugin, []string{"vault:read"}, newToolsPlugin(newReadOnlyTool("zither_tune", zitherTuneSentence))),
@@ -210,6 +214,7 @@ func TestDisablingAPluginRemovesItsToolsAndTheirSentences(t *testing.T) {
 }
 
 func TestTheToolsOfTheCallerItselfAreNotListed(t *testing.T) {
+	t.Parallel()
 	caller := getInstructionsAt(mcpPlugin, []string{"vault:read"}, newToolsPlugin(newReadOnlyTool("mirror_look", "Look in the mirror with mirror_look.")))
 	host := hostOver(t,
 		getInstructionsAt(atlasPlugin, []string{"vault:read"}, newToolsPlugin(newReadOnlyTool("atlas_open", atlasOpenSentence))),

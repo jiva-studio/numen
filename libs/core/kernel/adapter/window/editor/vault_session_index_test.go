@@ -20,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	noteusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -40,6 +41,7 @@ func unwritten(t *testing.T, notes map[string]string) *going {
 }
 
 func TestWriteNote_IndexFailureStillSucceeds(t *testing.T) {
+	t.Parallel()
 	f := unwritten(t, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 
 	answer, err := f.client.WriteNote(t.Context(), connect.NewRequest(&v1.WriteNoteRequest{
@@ -69,6 +71,7 @@ func TestWriteNote_IndexFailureStillSucceeds(t *testing.T) {
 // on every save carries no information, and a client shown a warning after
 // every save learns to ignore it.
 func TestASaveTheIndexCameLevelWithReturnsNothingIsPrior(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 	waitForScan(t, f)
 
@@ -91,6 +94,7 @@ func TestASaveTheIndexCameLevelWithReturnsNothingIsPrior(t *testing.T) {
 // the behind-index state of the save, so a second save does not depend on the
 // response to the first.
 func TestASaveTheIndexWouldNotComeLevelWithExistsInTheList(t *testing.T) {
+	t.Parallel()
 	f := unwritten(t, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 
 	save := func() {
@@ -145,6 +149,7 @@ func findUpdateIndexTask(t *testing.T, f *going) *v1.Task {
 // TestCreateNote_IndexFailureStillSucceeds. A note is made through
 // its own use case, and it reports the same thing a save does.
 func TestCreateNote_IndexFailureStillSucceeds(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, nil)
 	waitForScan(t, f)
 	create := noteusecase.NewCreate(newVaultWriters(), f.index.Notes().Queries(), refuseToUpdate, testsupport.NewClock(), testsupport.NewEntropy(), nil)
@@ -168,6 +173,7 @@ func TestCreateNote_IndexFailureStillSucceeds(t *testing.T) {
 // trash and search still answers about it, and what its links now reach is
 // reported all the same.
 func TestRemoveFile_IndexFailureStillSucceeds(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Ontology.md": "---\ntitle: Ontology\n---\n\n# Ontology\n",
 		"Entropy.md": "---\ntitle: Entropy\nlinks:\n  - to: Ontology\n    role: parent\n---\n\n" +
@@ -200,7 +206,7 @@ func openInstallation(t *testing.T) (*editor.Installation, *index.DB) {
 
 	cfg := newTestInstallation(container.Config{
 		Paths: container.Paths{
-			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			IndexPath:    indexfile.GetPath(t),
 			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
 		},
 	})
@@ -227,6 +233,7 @@ func openInstallation(t *testing.T) (*editor.Installation, *index.DB) {
 
 // A note saved through the window is in the index when the save is answered.
 func TestANoteSavedThroughTheWindowIsFindableAtOnce(t *testing.T) {
+	t.Parallel()
 	installation, db := openInstallation(t)
 
 	const body = "tetragrammaton is a word nothing else in this vault holds"

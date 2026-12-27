@@ -12,6 +12,7 @@ import (
 )
 
 func TestOpenIndex_RejectsConfigWithoutIndexPath(t *testing.T) {
+	t.Parallel()
 	cfg := container.NewTestInstallation(container.Config{
 		Paths: container.Paths{RegistryPath: filepath.Join(t.TempDir(), "vaults.json")},
 	}, nil)
@@ -24,6 +25,7 @@ func TestOpenIndex_RejectsConfigWithoutIndexPath(t *testing.T) {
 }
 
 func TestOpenIndexOpensTheNamedDatabase(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data", "index.db")
 	db, err := container.OpenIndex(container.Config{
 		Paths: container.Paths{IndexPath: path},

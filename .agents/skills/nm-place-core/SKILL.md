@@ -30,10 +30,10 @@ graph TD
     App["apps/desktop: entry points"] --> Root
 ```
 
-Dependencies point from the outside inward: `libs/shared/note/domain` imports nothing of this repository, `libs/core/kernel/domain/<area>` imports only the standard library, `libs/shared/note/domain` and itself, `port` and `usecase` import the domain and never an adapter, an adapter imports the core and never another adapter, and only `container` names a driven adapter next to the port it satisfies.
+Dependencies point from the outside inward: `libs/shared/note/domain` imports nothing of this repository, `libs/core/kernel/domain/<area>` imports only the standard library, `libs/shared/note/domain`, its sibling areas, `libs/plugin/catalog/manifest`, `libs/plugin/catalog/when` and `libs/shared/pathscope`, `port` and `usecase` import the domain and never an adapter, an adapter imports the core and never another adapter, and only `container` names a driven adapter next to the port it satisfies.
 
 - A domain type is a fact about notes, vaults, links or cards, with the rules that follow from the values alone, and it lives in `libs/shared/note/domain`.
-- A concept of the core that is not about notes (settings, theme, connections, the index, search sources, plugin information) is a small package `libs/core/kernel/domain/<area>`. Ports and use cases import it; a plugin and the SDK never do. The sentinel errors of an area are declared in its package. A use case may call `crypto/rand`. The machine clock stays behind a clock port, and so does a timer whose firing changes what a caller or a test observes (`machineport.Timer`).
+- A concept of the core that is not about notes (settings, theme, connections, the index, search sources, plugin information) is a small package `libs/core/kernel/domain/<area>`. Ports and use cases import it; a plugin and the SDK never do. The sentinel errors of an area are declared in its package. A use case and a domain package read the time through `machineport.Clock`, wait through `machineport.Timer` and take random bytes from `machineport.Entropy`; they use neither `crypto/rand` nor a timer of package `time`.
 - A port is an interface a use case requires from the world outside the core, named after the need and declared by the code that calls it.
 - A use case is one business scenario: it takes ports and domain values, orchestrates them and returns a result, and it is the unit of work and of the transaction.
 - A driving adapter receives a request from a person or a program (CLI, window, a plugin calling the host), turns it into the arguments of a use case, calls the use case and turns the result back.
@@ -45,11 +45,11 @@ An adapter is driving or driven, never both. A package that would be both is spl
 
 ## What each layer holds
 
-- `libs/shared/note/domain` holds entities, value objects, identifiers (`NoteID`, `VaultID`, `CardFaceID`), the errors that name a refusal, and the rules that need only those values. It does no I/O, reads no clock, and knows no storage and no wire format.
+- `libs/shared/note/domain` holds entities, value objects, identifiers (`VaultID`, `ChunkID`, `TextVersionID`), the errors that name a refusal, and the rules that need only those values. It does no I/O, reads no clock, and knows no storage and no wire format.
 - `libs/shared/note/markdown`, `edit`, `textfile` and `ulid` hold the format of a note's file and the identifier scheme. They are pure and take time and entropy as arguments.
 - `libs/core/kernel/port/<name>port` holds the interfaces that several production consumers share, at most five methods each and three where practical; the types they exchange and the sentinel errors a caller tests with `errors.Is` are in `domain/<area>` or `libs/shared/note/domain`. It holds no function that calls a method of an interface value, no default behaviour and no policy.
 - `libs/core/kernel/domain/<area>` holds the core's own concepts that are not about notes, as small packages, with the errors of the area. It does no I/O and reads no clock.
-- `libs/core/kernel/usecase/<name>` holds the use cases of one bounded context, one per file, each isolated from the others, with its request and result types, the small interfaces only that use case consumes, and the policy of the scenario (order of steps, what is reported). It holds no `os`, no SQL, and no clock read.
+- `libs/core/kernel/usecase/<name>` holds the use cases of one bounded context, one per file, each isolated from the others, with its request and result types, the small interfaces only that use case consumes, and the policy of the scenario (order of steps, what is reported). It holds no `os`, no SQL, no clock read, no timer and no source of randomness.
 - `libs/core/kernel/adapter/*` and `libs/core/kernel/internal/adapter/*` hold technology: the settings file, SQL, directory watching, process management, toolkit calls. They hold no rule about what a note is.
 - `libs/core/kernel/container` holds wiring only: constructors called in order, ports bound to adapters, use cases created and passed on.
 
@@ -67,10 +67,11 @@ An adapter is driving or driven, never both. A package that would be both is spl
 | A new plugin host call (something a plugin asks of the core) | A method on a `host*` driving package of the plugin adapter that maps the call and calls a use case; the permission check of the host endpoint stays where it is | The plugin, through the SDK |
 | A new call from the core to a plugin | A port the use case declares, implemented by a `*bridge` driven package | The use case |
 | The current time | `machineport.Clock`; the use case calls `Now()` and passes the instant on | The use case; the domain receives the instant as an argument |
-| A new identifier | The use case calls `ulid` with `crypto/rand` and the instant from the clock port; the domain receives the identifier | The use case |
+| A new identifier | The use case calls `ulid.NewGenerator` with `machineport.Entropy` and the instant from the clock port; the domain receives the identifier | The use case |
 | A new content type or reader | A row a plugin contributes to the content type table (`contenttypeport`); the core names no plugin | The existing file use cases |
 | A new window or entry point | A package in `apps/<app>/cmd` and `app` that calls `container`; its only logic is options and the toolkit | The user's launcher |
-| A result type that a use case and an adapter both name | A type in the use case package, or in `domain` when it is a fact about notes | Both import it from there |
+| A result type that a use case and a driving adapter both name | A type in the use case package, or in the domain when it is a fact about notes | Both import it from there |
+| A type that a use case and a driven adapter both name | `domain/<area>`, or `libs/shared/note/domain` when it is a fact about notes; a driven adapter imports no use case package | Both import it from there |
 
 ## How a port is cut
 
@@ -93,7 +94,7 @@ An adapter is driving or driven, never both. A package that would be both is spl
 - At most two return values (a result and an error). A larger result is a small struct named with a plain noun, declared in the use case package only when no domain or port type holds it.
 - A use case is created once, in `container`, not inside `Execute`, and a zero value is never used.
 - A use case calls a rule of the domain for a decision and a port for data; it holds the order of the steps and the failure handling.
-- Use cases are isolated: no use case imports another, and every package below `usecase/`, nested ones included, is a use case of its own, so a package imports neither its parent nor its child nor its sibling. A use case receives a collaborator as a port it declares itself, never as the type of another use case, and a scenario bag only groups use cases the container built. Logic two use cases share goes into the domain when it follows from values, and behind a port both consume when it needs data; the container binds the port to the other scenario.
+- Use cases are isolated: no use case imports another, and every package below `usecase/`, nested ones included, is a use case of its own, so a package imports neither its parent nor its child nor its sibling. A use case receives a collaborator as an interface it declares itself, and a scenario bag only groups use cases the container built. A type with an `Execute` method is a scenario: it never satisfies an interface that another use case or `port/` declares, and the container does not pass its method value to one (`go/use-case-ports`). Logic two use cases share goes into the domain when it follows from values, and behind a port that an adapter implements when it needs data. A service or a state object without `Execute` in a `usecase/` package may satisfy the interface of another use case.
 - A driving adapter takes the use cases it calls as separate fields of one RPC service. No struct holds more than five use cases, and no object holds every service of the window.
 - Errors are wrapped with `%w` and the context that locates them. Nothing is logged; a background failure goes to `window.ErrorHandler`.
 
@@ -134,7 +135,7 @@ Ask of every new package, type, RPC or export of the core, the core protocol (`l
 The structural checks live in `tools/checks/structure/go` (one folder per check), `tools/checks/structure/ts`; `make checks TAGS=core` runs the ones for the kernel. Each walks the type-checked tree and fails when it reads nothing; a planted tree is read by the same walk. They forbid:
 
 - a package importing from a layer above it, and any package the core is compiled from importing an adapter;
-- `domain`, `port` and `usecase` using `os`, the filesystem, the network, the machine clock (`time.Now`, `Since`, `Until`) outside a method of a clock port, or a logging library; timers and randomness are not checked, so a timer that changes behavior is a review finding when it does not come from the clock port;
+- `domain`, `port` and `usecase` using `os`, the filesystem, the network, the machine clock (`time.Now`, `Since`, `Until`) outside a method of a clock port, or a logging library; a use case or domain package starting a timer of package `time` (`go/use-case-timer`) or reading `crypto/rand`, `math/rand`, `reflect`, `context.Background` or the local time zone (`go/ambient-state`);
 - a use case importing another use case;
 - an adapter naming the port it satisfies, and the composition root returning an adapter type;
 - a port, a port type or a port method that nothing outside `port/` uses;

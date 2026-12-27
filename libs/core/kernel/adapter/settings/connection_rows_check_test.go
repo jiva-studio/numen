@@ -68,6 +68,7 @@ func checkRows(t *testing.T, rows string) error {
 }
 
 func TestRowsOfExistingConnectionsAreAccepted(t *testing.T) {
+	t.Parallel()
 	for what, rows := range map[string]string{
 		"no row":                       `[]`,
 		"a row":                        `[{"connection":"c1f0a9e20","model":"google/gemini-2.5-flash"}]`,
@@ -85,6 +86,7 @@ func TestRowsOfExistingConnectionsAreAccepted(t *testing.T) {
 }
 
 func TestRowsThatBreakTheRulesOfTheSettingAreRejected(t *testing.T) {
+	t.Parallel()
 	for what, c := range map[string]struct {
 		rows string
 		want error
@@ -112,6 +114,7 @@ func TestRowsThatBreakTheRulesOfTheSettingAreRejected(t *testing.T) {
 }
 
 func TestAnEmptyValueClearsTheRows(t *testing.T) {
+	t.Parallel()
 	err := settingsdomain.CheckValue(declaredWithRows, knownConnections, []string{rowsPluginID, "connections"}, nil)
 
 	if err != nil {
@@ -120,6 +123,7 @@ func TestAnEmptyValueClearsTheRows(t *testing.T) {
 }
 
 func TestARowsSettingIsCheckedWithoutAListOfConnectionsWhenNoneIsGiven(t *testing.T) {
+	t.Parallel()
 	var value any
 	if err := json.Unmarshal([]byte(`[{"connection":"c00000000","model":"m"}]`), &value); err != nil {
 		t.Fatal(err)
@@ -169,6 +173,7 @@ func listRowsInForce(t *testing.T, cfg settings.File) []map[string]any {
 }
 
 func TestOnlyTheRowsThatFailOnReadAreLeftOutWithANotice(t *testing.T) {
+	t.Parallel()
 	cfg := openRows(t, `[
 		{"connection":"c1f0a9e20","model":"a"},
 		{"connection":"c00000000","model":"b"},
@@ -193,6 +198,7 @@ func TestOnlyTheRowsThatFailOnReadAreLeftOutWithANotice(t *testing.T) {
 }
 
 func TestRowsBeyondMaxAreLeftOutOnRead(t *testing.T) {
+	t.Parallel()
 	cfg := openRows(t, `[
 		{"connection":"c1f0a9e20","model":"a"},
 		{"connection":"c1f0a9e20","model":"b"},
@@ -205,6 +211,7 @@ func TestRowsBeyondMaxAreLeftOutOnRead(t *testing.T) {
 }
 
 func TestAValueThatIsNoListIsLeftOutWholeOnRead(t *testing.T) {
+	t.Parallel()
 	cfg := openRows(t, `"c1f0a9e20"`)
 
 	if got, found := settings.NewValues(&cfg).GetValue(rowsPluginID, "connections"); found {
@@ -216,6 +223,7 @@ func TestAValueThatIsNoListIsLeftOutWholeOnRead(t *testing.T) {
 }
 
 func TestRowsOfConnectionsThatExistProduceNoNotice(t *testing.T) {
+	t.Parallel()
 	cfg := openRows(t, `[{"connection":"c1f0a9e20","model":"a"},{"connection":"c77b01d40","model":"b","reasoning":"low"}]`)
 
 	if len(cfg.Header.Notices) != 0 {
@@ -233,6 +241,7 @@ func checkDiscover(t *testing.T, owner, choices string) error {
 }
 
 func TestTheChoiceToDiscoverIsAcceptedForASettingThatDiscovers(t *testing.T) {
+	t.Parallel()
 	for what, choices := range map[string]string{"off": `{"connections":false}`, "on": `{"connections":true}`, "no choice": `{}`} {
 		if err := checkDiscover(t, rowsPluginID, choices); err != nil {
 			t.Errorf("%s was rejected: %v", what, err)
@@ -241,6 +250,7 @@ func TestTheChoiceToDiscoverIsAcceptedForASettingThatDiscovers(t *testing.T) {
 }
 
 func TestAChoiceToDiscoverThatBreaksTheRulesIsRejected(t *testing.T) {
+	t.Parallel()
 	for what, c := range map[string]struct {
 		owner, choices string
 		want           error
@@ -273,6 +283,7 @@ func listConnectionsWithDetected(name string) ([]string, bool) {
 }
 
 func TestTheIDsOfTheDetectedConnectionsAreAddedToTheValuesAWindowFollows(t *testing.T) {
+	t.Parallel()
 	values := settingsdomain.Values{}
 
 	settings.AddDetectedConnectionIDs(values, fixedDetection{})
@@ -283,6 +294,7 @@ func TestTheIDsOfTheDetectedConnectionsAreAddedToTheValuesAWindowFollows(t *test
 }
 
 func TestARowOfADetectedConnectionIsAcceptedOnWrite(t *testing.T) {
+	t.Parallel()
 	for _, id := range []string{kiteAgentID, heronAgentID} {
 		var value any
 		if err := json.Unmarshal([]byte(`[{"connection":"`+id+`","model":"m"}]`), &value); err != nil {
@@ -298,6 +310,7 @@ func TestARowOfADetectedConnectionIsAcceptedOnWrite(t *testing.T) {
 }
 
 func TestARowOfADetectedConnectionStaysInForceOnRead(t *testing.T) {
+	t.Parallel()
 	path := write(t, fmt.Sprintf(rowsFile, `[
 		{"connection":"`+kiteAgentID+`","model":"m"},
 		{"connection":"`+wrenAgentID+`","model":"m"}

@@ -8,6 +8,7 @@ import (
 )
 
 func TestSourceAccessFollowsTheActivePlugin(t *testing.T) {
+	t.Parallel()
 	absent := vaultwiring.GetSourceAccess(nil)
 	if absent.SearchSource != nil || absent.Watcher != nil || absent.Queries != nil || absent.FloorHint != nil {
 		t.Fatal("the absent source supplied a plugin capability")

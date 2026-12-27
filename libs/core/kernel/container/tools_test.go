@@ -196,6 +196,7 @@ func (s shownVault) With(id domain.VaultID) (*vaultapi.Access, error) {
 // carries in the vault the host shows. A tool whose effect it holds no permission of is neither
 // listed nor run.
 func TestAPluginListsAndCallsTheToolsOfTheOthersThroughTheHost(t *testing.T) {
+	t.Parallel()
 	vault := &toolPlugin{tools: []*v1.PluginTool{
 		newPluginTool("note_read", v1.ToolEffect_TOOL_EFFECT_READ_ONLY),
 		newPluginTool("note_write", v1.ToolEffect_TOOL_EFFECT_READ_WRITE),
@@ -230,6 +231,7 @@ func TestAPluginListsAndCallsTheToolsOfTheOthersThroughTheHost(t *testing.T) {
 
 // A call that names a vault runs in it: a task hands the tools the vault it works.
 func TestACallRunsInTheVaultItNames(t *testing.T) {
+	t.Parallel()
 	cards := &toolPlugin{tools: []*v1.PluginTool{newPluginTool("card_current_get", v1.ToolEffect_TOOL_EFFECT_READ_ONLY)}}
 	host := hostOver(t, toolsAt(cardPlugin, []string{"vault:read"}, cards), newCaller("vault:read"))
 	client := openToolsOfHost(t, host)
@@ -248,6 +250,7 @@ func TestACallRunsInTheVaultItNames(t *testing.T) {
 // A tool is listed only when its plugin holds the permission for its effect and names an effect;
 // a plugin that does not declare the tools capability is not queried.
 func TestOnlyTheToolsThePermissionsAllowAreListed(t *testing.T) {
+	t.Parallel()
 	reader := &toolPlugin{tools: []*v1.PluginTool{
 		newPluginTool("note_read", v1.ToolEffect_TOOL_EFFECT_READ_ONLY),
 		newPluginTool("note_write", v1.ToolEffect_TOOL_EFFECT_READ_WRITE),

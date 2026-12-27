@@ -9,7 +9,7 @@ version: 2
 # not travel with fourteen patches.
 
 updates:
-  # The Go modules under apps, libs, plugins and tools. A new module is covered
+  # The Go modules under apps, libs, plugins, tests and tools. A new module is covered
   # by where it lives, and one group bump moves a module with the local modules
   # it replaces.
   - package-ecosystem: gomod
@@ -17,6 +17,7 @@ updates:
       - /apps/**
       - /libs/**
       - /plugins/*
+      - /tests/plugins
       - /tools/**
     schedule:
       interval: monthly

@@ -1,5 +1,5 @@
 /** The calls of the backup of the identity: the recovery words the core keeps until then and the check of three of them. */
-import { createIdentityClient } from '@numen/core-client'
+import { createBackupClient } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCallClause } from '@/shared/api/errors'
@@ -14,7 +14,7 @@ export interface BackupApi {
 }
 
 export function createBackupApi(rpc: MobileClients['identity']): BackupApi {
-  const { backup } = createIdentityClient(rpc)
+  const backup = createBackupClient(rpc)
   return {
     getWords: () =>
       runCall(async () => {

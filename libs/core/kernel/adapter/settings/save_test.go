@@ -54,6 +54,7 @@ const arranged = `{
 // Guards against rewriting the file from a map: the output is the original file
 // with the bytes of one value replaced and nothing else changed.
 func TestAHandArrangedFileReachesBackWithOneValueChanged(t *testing.T) {
+	t.Parallel()
 	path := write(t, arranged)
 	if err := settings.NewFiles().Save(path, newDocument(), theme("mine:dracula")); err != nil {
 		t.Fatal(err)
@@ -71,6 +72,7 @@ func TestAHandArrangedFileReachesBackWithOneValueChanged(t *testing.T) {
 
 // Two settings are saved at once, and the file layout is preserved.
 func TestTheThemeAndTheModeAreSavedWithoutMovingAnythingElse(t *testing.T) {
+	t.Parallel()
 	path := write(t, arranged)
 	if err := settings.NewFiles().Save(path, newDocument(), theme("preset:nord"),
 		settings.Setting{At: []string{"app", "appearance", "mode"}, Written: domaintheme.SchemeDark}); err != nil {
@@ -91,6 +93,7 @@ func TestTheThemeAndTheModeAreSavedWithoutMovingAnythingElse(t *testing.T) {
 // The two sizes are written in place, and a number that appears in two other
 // places keeps both occurrences.
 func TestTheTwoSizesAreSavedWithoutMovingAnythingElse(t *testing.T) {
+	t.Parallel()
 	const sized = `{
     "app": {
         "appearance": {
@@ -122,6 +125,7 @@ func TestTheTwoSizesAreSavedWithoutMovingAnythingElse(t *testing.T) {
 // A key missing from the file is appended at the end of its section. The order
 // of the existing keys is preserved.
 func TestAFieldTheFileHasNotGotIsAppendedToItsSection(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{
   "app": {
     "appearance": {
@@ -157,6 +161,7 @@ func TestAFieldTheFileHasNotGotIsAppendedToItsSection(t *testing.T) {
 // A section missing from the file is created at the end, indented like the
 // key it belongs to.
 func TestASectionTheFileHasNotGotIsMadeAtTheEnd(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{
   "v": 1,
   "app": {
@@ -189,6 +194,7 @@ func TestASectionTheFileHasNotGotIsMadeAtTheEnd(t *testing.T) {
 
 // A file written on one line takes another field on that line.
 func TestAFileOnOneLineStaysOnOneLine(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{"app": {"appearance": {"textScale": 1.5}}}`)
 	if err := settings.NewFiles().Save(path, newDocument(), theme("mine:dracula")); err != nil {
 		t.Fatal(err)
@@ -203,6 +209,7 @@ func TestAFileOnOneLineStaysOnOneLine(t *testing.T) {
 }
 
 func TestSave_PreservesUnknownFields(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{"v":1,"app":{"appearance":{"textScale":1.5,"tint":"warm"}},"tomorrow":{"of":["a","later","build"]}}`)
 	if err := settings.NewFiles().Save(path, newDocument(), theme("preset:nord")); err != nil {
 		t.Fatal(err)
@@ -240,6 +247,7 @@ func TestSave_PreservesUnknownFields(t *testing.T) {
 
 // A file with a syntax error is not patched, so the user's content stays as written.
 func TestAFileThatDoesNotParseIsNotPatched(t *testing.T) {
+	t.Parallel()
 	body := `{"app": {"appearance": {"textScale": 1.5,,}}}`
 	path := write(t, body)
 	if err := settings.NewFiles().Save(path, newDocument(), theme("preset:nord")); err == nil {
@@ -257,6 +265,7 @@ func TestAFileThatDoesNotParseIsNotPatched(t *testing.T) {
 // A settings file naming one section is a valid settings file, so a patch of a
 // file that is not there writes the setting and nothing else.
 func TestSavingIntoAFileThatIsNotThereWritesTheSettingAlone(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "numen", "numen.json")
 	if err := settings.NewFiles().Save(path, newDocument(), theme("preset:gruvbox")); err != nil {
 		t.Fatal(err)
@@ -287,6 +296,7 @@ func TestSavingIntoAFileThatIsNotThereWritesTheSettingAlone(t *testing.T) {
 }
 
 func TestTheSettingsAreLeftReadableByThePersonAlone(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{"app":{"appearance":{"textScale":1.5}}}`)
 	if err := os.Chmod(path, 0o644); err != nil {
 		t.Fatal(err)
@@ -319,6 +329,7 @@ func TestTheSettingsAreLeftReadableByThePersonAlone(t *testing.T) {
 // an ordinary arrangement. The link is where the settings are reached, and the
 // file it leads to is where they are written.
 func TestASaveLandsOnTheFileALinkLeadsTo(t *testing.T) {
+	t.Parallel()
 	for what, exists := range map[string]bool{
 		"a link to a file that is there":   true,
 		"a link to a file that is not yet": false,
@@ -361,6 +372,7 @@ func TestASaveLandsOnTheFileALinkLeadsTo(t *testing.T) {
 // The settings a launch writes down follow the same link a save does, so the
 // bytes land in the file the link leads to and the link stays a link.
 func TestAnUntouchedInstallationIsSavedThroughTheLink(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	destPath := filepath.Join(dir, "dotfiles", "numen.json")
 	if err := os.MkdirAll(filepath.Dir(destPath), 0o755); err != nil {
@@ -388,6 +400,7 @@ func TestAnUntouchedInstallationIsSavedThroughTheLink(t *testing.T) {
 // A size already present in the file is left for the user to correct, and every
 // other setting remains saveable.
 func TestASizeAlreadyInTheFileDoesNotBlockTheRest(t *testing.T) {
+	t.Parallel()
 	const target = `{"app":{"appearance":{"textScale":9,"theme":"preset:numen"}}}`
 	path := write(t, target)
 
@@ -415,6 +428,7 @@ func TestASizeAlreadyInTheFileDoesNotBlockTheRest(t *testing.T) {
 // A setting is handed in at whatever name it is written under, and a section
 // written whole carries the numbers inside it.
 func TestASectionHandedInIsCheckedAtTheNumbersItContains(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{"app":{"appearance":{"theme":"preset:numen"}}}`)
 	err := settings.NewFiles().Save(path, newDocument(), settings.Setting{
 		At:      []string{"app", "appearance"},
@@ -437,6 +451,7 @@ func TestASectionHandedInIsCheckedAtTheNumbersItContains(t *testing.T) {
 
 // A name written twice is read from the last of the two and patched at the
 func TestASectionContainsOneOfAName(t *testing.T) {
+	t.Parallel()
 	for what, body := range map[string]string{
 		"the field being written": `{"app":{"appearance":{"theme":"preset:numen","theme":"preset:dracula"}}}`,
 		"a field beside it":       `{"app":{"appearance":{"mode":"dark","mode":"light","theme":"preset:numen"}}}`,
@@ -460,6 +475,7 @@ func TestASectionContainsOneOfAName(t *testing.T) {
 }
 
 func TestASettingGoesInsideASection(t *testing.T) {
+	t.Parallel()
 	path := write(t, `{"app":{"appearance":"warm"}}`)
 	if err := settings.NewFiles().Save(path, newDocument(), theme("preset:nord")); err == nil {
 		t.Fatal("a section that is a string took a field")
@@ -474,13 +490,15 @@ func TestASettingGoesInsideASection(t *testing.T) {
 }
 
 func TestSaveKeepsBothOfTwoConcurrentSaves(t *testing.T) {
+	t.Parallel()
+	first, second := newDocument(), newDocument()
 	for range 50 {
 		path := write(t, arranged)
 		mode := settings.Setting{At: []string{"app", "appearance", "mode"}, Written: "dark"}
 		results := make(chan error, 2)
 		files := settings.NewFiles()
-		go func() { results <- files.Save(path, newDocument(), theme("mine:dracula")) }()
-		go func() { results <- files.Save(path, newDocument(), mode) }()
+		go func() { results <- files.Save(path, first, theme("mine:dracula")) }()
+		go func() { results <- files.Save(path, second, mode) }()
 		for range 2 {
 			if err := <-results; err != nil {
 				t.Fatal(err)

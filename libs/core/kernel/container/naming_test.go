@@ -25,6 +25,7 @@ func writeSettings(t *testing.T, body string) container.TestInstallation {
 // The setting is read at each rename, so changing it in the palette applies
 // to the next rename and not only after a restart.
 func TestTheSettingIsReadAsEachRenameIsMade(t *testing.T) {
+	t.Parallel()
 	cfg := writeSettings(t, `{"app":{"naming":{"syncTitleAndFilename":true}}}`)
 	setting := container.FollowSetting(cfg)
 	if !setting.GetSetting() {
@@ -43,6 +44,7 @@ func TestTheSettingIsReadAsEachRenameIsMade(t *testing.T) {
 // A file that is empty, and one that cannot be read at all, keep the two
 // one name.
 func TestWhatIsReadWhereTheFileReturnsNothing(t *testing.T) {
+	t.Parallel()
 	for name, body := range map[string]string{
 		"a file nobody wrote":        "",
 		"a file naming no section":   `{"app":{"appearance":{"textScale":1.5}}}`,

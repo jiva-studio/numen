@@ -19,6 +19,7 @@ import (
 func getWalkedTime() time.Time { return time.Unix(0, 1) }
 
 func TestEveryConnectionGetsThePragmas(t *testing.T) {
+	t.Parallel()
 	// The bug this guards against is invisible to an ordinary test: executing
 	// `PRAGMA foreign_keys = ON` after opening configures one connection of the
 	// pool, and a sequential test keeps being handed that same connection. Only
@@ -86,6 +87,7 @@ func TestEveryConnectionGetsThePragmas(t *testing.T) {
 }
 
 func TestDSNCarriesEveryPragma(t *testing.T) {
+	t.Parallel()
 	got := buildDSN("/tmp/index.db", settings{synchronous: shipped})
 	for _, want := range []string{"foreign_keys%281%29", "busy_timeout%285000%29", "journal_mode%28WAL%29", "synchronous%28NORMAL%29"} {
 		if !strings.Contains(got, want) {
@@ -98,6 +100,7 @@ func TestDSNCarriesEveryPragma(t *testing.T) {
 }
 
 func TestVectorSearchIsInTheBuild(t *testing.T) {
+	t.Parallel()
 	// The extension is bundled with the driver, so a build without it fails at
 	// the first query. The
 	// version floor in go.mod does not say the functions are there; this does.
@@ -120,6 +123,7 @@ func TestVectorSearchIsInTheBuild(t *testing.T) {
 // written to it. The width is the model's, so an installation that names a
 // 384-dimension model can embed with it.
 func TestTheVectorIndexIsFittedToTheModel(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 
@@ -139,6 +143,7 @@ func TestTheVectorIndexIsFittedToTheModel(t *testing.T) {
 // A vector of the old width is not comparable with a query of the new one, and
 // is kept by the text it was bought for.
 func TestFittingToAnotherWidthKeepsWhatWasMade(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 
@@ -216,6 +221,7 @@ func embedAtWidth(t *testing.T, db *DB, vault domain.Vault, dims int) {
 // An index opened to skip the flush does not wait for the disk on any
 // connection, and keeps everything else it is opened with.
 func TestAnIndexOpenedToSkipTheFlushDoesNotWaitForTheDisk(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db, err := Open(ctx, filepath.Join(t.TempDir(), "index.db"), DisableSync())
 	if err != nil {
@@ -243,6 +249,7 @@ func TestAnIndexOpenedToSkipTheFlushDoesNotWaitForTheDisk(t *testing.T) {
 
 // The write pool holds one connection: SQLite has one writer.
 func TestTheWritePoolContainsOneConnection(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	if target := db.write.Stats().MaxOpenConnections; target != 1 {
 		t.Errorf("the write pool holds up to %d connections, want 1", target)
@@ -251,6 +258,7 @@ func TestTheWritePoolContainsOneConnection(t *testing.T) {
 
 // The read pool admits a reader for every core, and at least four.
 func TestTheReadPoolAdmitsAReaderForEveryCore(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	target := db.read.Stats().MaxOpenConnections
 	if target != max(4, runtime.NumCPU()) {
@@ -261,6 +269,7 @@ func TestTheReadPoolAdmitsAReaderForEveryCore(t *testing.T) {
 // Readers that finish leave a connection open for half the cores, and for at
 // least two.
 func TestFinishedReadersLeaveHalfTheCoresConnected(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 
@@ -287,6 +296,7 @@ func TestFinishedReadersLeaveHalfTheCoresConnected(t *testing.T) {
 
 // A path carrying a query of its own keeps it, and the pragmas join it.
 func TestDSNJoinsAQueryThePathAlreadyCarries(t *testing.T) {
+	t.Parallel()
 	got := buildDSN("file:index.db?mode=rwc", settings{synchronous: shipped})
 	if !strings.HasPrefix(got, "file:index.db?mode=rwc&") || strings.Count(got, "?") != 1 {
 		t.Errorf("dsn %q does not join the query the path carries", got)
@@ -298,6 +308,7 @@ func TestDSNJoinsAQueryThePathAlreadyCarries(t *testing.T) {
 
 // Maintenance measures the index over the pool that writes.
 func TestMaintenanceMeasuresTheIndex(t *testing.T) {
+	t.Parallel()
 	if err := openDB(t).Maintenance().ReportChanges(t.Context()); err != nil {
 		t.Fatal(err)
 	}

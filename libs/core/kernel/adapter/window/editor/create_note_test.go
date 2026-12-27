@@ -24,6 +24,7 @@ func fileAt(t *testing.T, root, path string) string {
 // another carries the link itself: the link is in the created note, so one write
 // completes the join.
 func TestANoteIsMadeCarryingTheLinkThatRelatesIt(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Ontology.md": "---\ntitle: Ontology\n---\n\n# Ontology\n",
 	})
@@ -57,6 +58,7 @@ func TestANoteIsMadeCarryingTheLinkThatRelatesIt(t *testing.T) {
 // TestANoteMadeInTheChildRelationIsTheParentsChild. The relation is written as
 // the link in the new note, and the link's role places each of the two notes.
 func TestANoteMadeInTheChildRelationIsTheParentsChild(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Ontology.md": "---\ntitle: Ontology\n---\n\n# Ontology\n",
 	})
@@ -81,6 +83,7 @@ func TestANoteMadeInTheChildRelationIsTheParentsChild(t *testing.T) {
 // TestCreateNote_UsesRequestedFolder. The user's folder arrangement is followed
 // and not altered.
 func TestCreateNote_UsesRequestedFolder(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"physics/Ontology.md": "---\ntitle: Ontology\n---\n\n# Ontology\n",
 	})
@@ -106,6 +109,7 @@ func TestCreateNote_UsesRequestedFolder(t *testing.T) {
 // TestANoteMadeIsInTheIndexBeforeTheAnswerComesBack. The note is indexed before
 // the response returns.
 func TestANoteMadeIsInTheIndexBeforeTheAnswerReachesBack(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Ontology.md": "---\ntitle: Ontology\n---\n\n# Ontology\n",
 	})
@@ -130,6 +134,7 @@ func TestANoteMadeIsInTheIndexBeforeTheAnswerReachesBack(t *testing.T) {
 // filesystem's to answer at the moment the file is made, and what is there is
 // left currently.
 func TestANoteMadeWhereOneAlreadyIsIsRefused(t *testing.T) {
+	t.Parallel()
 	const target = "---\ntitle: Ontology\n---\n\n# Ontology\n"
 	f := openWindow(t, nil, map[string]string{"Ontology.md": target})
 
@@ -153,6 +158,7 @@ func TestANoteMadeWhereOneAlreadyIsIsRefused(t *testing.T) {
 // TestALinkNamingNoRoleLeavesNoNote. A link the application acts on carries one
 // of the roles the schema names, and the error comes before the file does.
 func TestALinkNamingNoRolePreservesNoNote(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Ontology.md": "---\ntitle: Ontology\n---\n\n# Ontology\n",
 	})
@@ -175,6 +181,7 @@ func TestALinkNamingNoRolePreservesNoNote(t *testing.T) {
 // Resolving by name alone attaches the note to the other one, and the graph
 // omits it.
 func TestANoteIsMadeBelowTheNoteItWasMadeFromAndNotItsNamesake(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, nil)
 	// Both are made through the window, which is what puts them in the index:
 	// the vault is scanned at startup, and a test is not started.
@@ -219,6 +226,7 @@ func TestANoteIsMadeBelowTheNoteItWasMadeFromAndNotItsNamesake(t *testing.T) {
 // a link's role by one word, so the role a request names is the role the note
 // is returned carrying.
 func TestEveryRoleTheSchemaNamesIsSavedBelowThatWord(t *testing.T) {
+	t.Parallel()
 	for _, one := range []struct {
 		role v1.Role
 		word string

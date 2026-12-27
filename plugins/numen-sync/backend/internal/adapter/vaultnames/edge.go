@@ -14,6 +14,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
@@ -70,14 +71,14 @@ func (t *table) getName(path string) string {
 	return path
 }
 
-func (t *table) observe(changes []host.FileChange) {
+func (t *table) observe(batch []host.FileChange) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.apply(changes)
+	t.apply(batch)
 }
 
-func (t *table) apply(changes []host.FileChange) {
-	for _, change := range slices.SortedStableFunc(slices.Values(changes), func(a, b host.FileChange) int { return int(a.Seq - b.Seq) }) {
+func (t *table) apply(batch []host.FileChange) {
+	for _, change := range slices.SortedStableFunc(slices.Values(batch), func(a, b host.FileChange) int { return int(a.Seq - b.Seq) }) {
 		if old, isKnown := t.bySource[change.SourceID]; isKnown {
 			delete(t.byName, getNote(old))
 			delete(t.bySource, change.SourceID)
@@ -117,29 +118,19 @@ func getAllEvents() []string {
 }
 
 func (t *table) load(ctx context.Context) error {
-	added := []string{host.EventFileAdded}
-	head, err := t.feed.ListFileChanges(ctx, host.FileChangeQuery{Since: host.FileChangeCursor{FeedID: "", Seq: 0}, Events: added, Limit: 0})
+	var added []host.FileChange
+	cursor, err := changes.ReadAll(ctx, t.feed, func(_ context.Context, batch []host.FileChange) error {
+		added = append(added, batch...)
+		return nil
+	})
 	if err != nil {
 		return err
 	}
 	clear(t.byName)
 	clear(t.bySource)
-	query := host.FileChangeQuery{Since: host.FileChangeCursor{FeedID: head.Next.FeedID, Seq: 0}, Events: added, Limit: 0}
-	for {
-		page, err := t.feed.ListFileChanges(ctx, query)
-		if err != nil {
-			return err
-		}
-		if page.IsReset {
-			return errors.New("the file change feed reset while the names were read")
-		}
-		t.apply(page.Changes)
-		t.cursor, query.Since = page.Next, page.Next
-		if !page.HasMore {
-			t.isLoaded = true
-			return nil
-		}
-	}
+	t.apply(added)
+	t.cursor, t.isLoaded = cursor, true
+	return nil
 }
 
 func run[T any](ctx context.Context, t *table, path string, call func(name string) (T, error)) (T, error) {

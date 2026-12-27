@@ -6,12 +6,12 @@ import { Features } from 'lightningcss'
 import type { PluginOption, UserConfig } from 'vite'
 
 /**
- * The Lightning CSS options of every stylesheet a window is built into. `light-dark()` stays as
- * written: the window chooses a half with `color-scheme`, which the lowered form does not read.
+ * The Lightning CSS options of every stylesheet a window is built into. `light-dark()` stays as written, so
+ * `color-scheme` switches the theme at run time; the form it is lowered to does not read it.
  */
-export const LIGHTNING_CSS = { exclude: Features.LightDark } as const
+export const THEME_SWITCHING_OPTIONS = { exclude: Features.LightDark } as const
 
-const CSS_OPTIONS = { lightningcss: LIGHTNING_CSS }
+const CSS_OPTIONS = { lightningcss: THEME_SWITCHING_OPTIONS }
 
 /** The packages every window imports, by their path from the window's folder. */
 const WINDOW_PACKAGES = {

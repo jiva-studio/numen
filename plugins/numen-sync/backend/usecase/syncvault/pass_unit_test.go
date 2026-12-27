@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/restore"
@@ -236,7 +237,7 @@ func TestPassVault_ClearsTheSubscriptionWarningOnlyWhenTheReadFindsTheSubscripti
 		}
 		passes := round.NewRound(round.Deps{
 			Pass: fixturePass{f: f}, Host: &syncvaulttest.LoopHost{}, Links: f.state, Health: reports,
-			Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: one.answer, Health: reports}),
+			Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: one.answer, Health: reports, AccountPluginID: accountprotocol.AccountPluginID}),
 			Describe: func(err error) string { return err.Error() }, Report: func(context.Context, domain.VaultID, error) {},
 		})
 

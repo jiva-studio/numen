@@ -11,6 +11,7 @@ import (
 // A plugin host receives the setting changes once, however often the settings are applied
 // to it and from whichever copy of the configuration: a write reaches the plugin once.
 func TestAPluginHostIsSubscribedOncePerHost(t *testing.T) {
+	t.Parallel()
 	cfg, path, host := openInstallation(t, `{}`)
 	cfg.SetSettings(t, container.DefaultSettings())
 	copyOfConfig := cfg

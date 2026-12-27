@@ -68,6 +68,7 @@ func openRawDB(t *testing.T, path string) *sql.DB {
 }
 
 func TestAFreshIndexHasExactlyTheRecordedSchema(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	raw, err := os.ReadFile(filepath.Join("testdata", "schema_of_the_ten_steps.json"))
 	if err != nil {
@@ -111,6 +112,7 @@ func TestAFreshIndexHasExactlyTheRecordedSchema(t *testing.T) {
 }
 
 func TestTheMigrationFolderStartsAtTheFirstVersionAndEndsAtTheIndexVersion(t *testing.T) {
+	t.Parallel()
 	entries, err := os.ReadDir("migration")
 	if err != nil {
 		t.Fatal(err)
@@ -131,6 +133,7 @@ func TestTheMigrationFolderStartsAtTheFirstVersionAndEndsAtTheIndexVersion(t *te
 }
 
 func TestAnIndexOfTheCurrentBuildIsOpenedAndUsedAsItIs(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "index.db")
 
@@ -163,6 +166,7 @@ func TestAnIndexOfTheCurrentBuildIsOpenedAndUsedAsItIs(t *testing.T) {
 }
 
 func TestAnIndexOfANewerVersionIsRefusedAndLeftUntouched(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	for _, version := range []int{expectedVersion + 1, 110} {
@@ -204,6 +208,7 @@ func TestAnIndexOfANewerVersionIsRefusedAndLeftUntouched(t *testing.T) {
 }
 
 func TestADatabaseWithNoVersionStopsTheStartAndStaysByteForByteTheSame(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	for _, version := range []int{0} {

@@ -45,6 +45,7 @@ func newPropertyWorld(t *testing.T) world {
 }
 
 func TestPropertyComparisonsSelectTheNotesTheStoredTypesPredict(t *testing.T) {
+	t.Parallel()
 	w := newPropertyWorld(t)
 	cases := map[string]string{
 		`property("status") == "done"`:                  "done.md",
@@ -70,6 +71,7 @@ func TestPropertyComparisonsSelectTheNotesTheStoredTypesPredict(t *testing.T) {
 }
 
 func TestANoteTypeAndAModifiedRangeReadTheLocalZone(t *testing.T) {
+	t.Parallel()
 	moscow := getMoscow()
 	w := newWorldAt(t, map[string]string{
 		"new.md":   "---\ntype: book\n---\nNew.",
@@ -89,6 +91,7 @@ func TestANoteTypeAndAModifiedRangeReadTheLocalZone(t *testing.T) {
 }
 
 func TestATitlePrefixAmongManyDocumentsPassesTheDocumentLimit(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, nil)
 	for i := range 47 {
 		w.addFile(t, fmt.Sprintf("books/Other %02d.pdf", i), 10)
@@ -108,6 +111,7 @@ func TestATitlePrefixAmongManyDocumentsPassesTheDocumentLimit(t *testing.T) {
 }
 
 func TestASizeComparisonSelectsDocumentsOfEveryKind(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{"big.md": strings.Repeat("word ", 300), "small.md": "Small."})
 	w.addFile(t, "books/big.pdf", 5000)
 	w.addFile(t, "books/small.pdf", 10)
@@ -117,6 +121,7 @@ func TestASizeComparisonSelectsDocumentsOfEveryKind(t *testing.T) {
 }
 
 func TestAMeaningWithHasPropertyFindsItsChunkThoughNearerChunksLackTheKey(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{
 		"target.md": "---\nsource: lab\n---\nThe harbor at dusk, where the boats come home. " + strings.Repeat("calm water ", 10),
 		"many.md":   repeatSentences("near", 500),
@@ -142,6 +147,7 @@ func TestAMeaningWithHasPropertyFindsItsChunkThoughNearerChunksLackTheKey(t *tes
 }
 
 func TestUnreadableFrontmatterWarnsAPropertyQueryOnly(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{
 		"done.md":   "---\nstatus: done\n---\nDone.",
 		"broken.md": "---\nstatus: [done\n---\nBroken.",
@@ -163,6 +169,7 @@ func TestUnreadableFrontmatterWarnsAPropertyQueryOnly(t *testing.T) {
 }
 
 func TestAPropertyKeyWithADotIsTheTopLevelKey(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t, map[string]string{
 		"dot.md":    "---\na.b: 7\nit's: 7.5\n---\nDot.",
 		"nested.md": "---\na:\n  b: 7\n---\nNested.",

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/pendingjson"
@@ -261,9 +262,7 @@ func TestFollowerErrorPathsAndResetWalk(t *testing.T) {
 			t.Fatalf("Execute on review walk error = %v, want %v", err, walkBoom)
 		}
 
-		// Mid-walk reset reports error and stops walking.
 		v3 := hosttest.New("Physics")
-		var reported []error
 		sf3 := &scriptFeed{
 			pages: []host.FileChangePage{
 				{IsReset: true},
@@ -276,13 +275,10 @@ func TestFollowerErrorPathsAndResetWalk(t *testing.T) {
 				return feed.Vault{Feed: sf3, Store: v3.Store(), Pending: pendingjson.Codec{}}
 			},
 			newRuns(),
-			func(_ string, err error) { reported = append(reported, err) },
+			func(string, error) {},
 		)
-		if err := f3.Execute(t.Context(), "Physics"); err != nil {
-			t.Fatalf("Execute on mid-walk reset = %v, want nil", err)
-		}
-		if len(reported) != 1 {
-			t.Fatalf("reported count = %d, want 1", len(reported))
+		if err := f3.Execute(t.Context(), "Physics"); !errors.Is(err, changes.ErrReset) {
+			t.Fatalf("Execute on mid-walk reset = %v, want %v", err, changes.ErrReset)
 		}
 	})
 

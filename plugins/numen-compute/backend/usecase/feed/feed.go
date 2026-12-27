@@ -124,6 +124,22 @@ func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
 	return u.startPendingRuns(ctx)
 }
 
+// ExecuteAfterRun executes when the recording at the path still waits for a transcription of its own after a run of it
+// ended: the recording changed during that run.
+func (f *Follower) ExecuteAfterRun(ctx context.Context, id domain.VaultID, path string) error {
+	if !f.getVault(id).isWaiting(path) {
+		return nil
+	}
+	return f.Execute(ctx, id)
+}
+
+func (v *vaultRecordings) isWaiting(path string) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	_, isStarted := v.started[path]
+	return !isStarted && slices.Contains(slices.Collect(maps.Values(v.pending)), path)
+}
+
 func (v *vaultRecordings) load(ctx context.Context, vault Vault, from changes.Source) error {
 	if v.isLoaded {
 		return nil
@@ -179,28 +195,13 @@ func (u update) keepRecording(change host.FileChange) {
 }
 
 func (u update) review(ctx context.Context) error {
-	head, err := u.vault.Feed.ListFileChanges(ctx, host.FileChangeQuery{Since: host.FileChangeCursor{}, Events: getEvents()})
-	if err != nil {
-		return fmt.Errorf("read the file changes: %w", err)
-	}
 	clear(u.recordings.pending)
-	since := host.FileChangeCursor{FeedID: head.Next.FeedID, Seq: 0}
-	for {
-		page, err := u.vault.Feed.ListFileChanges(ctx, host.FileChangeQuery{
-			Since: since, Events: []string{host.EventFileAdded, host.EventFileChanged},
-		})
-		if err != nil {
-			return fmt.Errorf("read the files: %w", err)
-		}
-		if page.IsReset {
-			u.report("walk the recordings", errors.New("the file change feed no longer holds every file"))
-			break
-		}
-		u.keep(page.Changes)
-		since = page.Next
-		if !page.HasMore {
-			break
-		}
+	keep := func(_ context.Context, batch []host.FileChange) error {
+		u.keep(batch)
+		return nil
+	}
+	if _, err := changes.ReadAll(ctx, u.vault.Feed, keep); err != nil {
+		return err
 	}
 	return writePendingFiles(ctx, u.vault, u.recordings.pending)
 }

@@ -19,6 +19,7 @@ func chunksOf(t *testing.T, db *DB, vault domain.Vault, path string) []int64 {
 // A folder is moved with everything under it, for any type of file,
 // and what was derived from each source stays with the source.
 func TestAMovedFolderConsumesEverythingBelowIt(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "physics/Entropy.md", "Entropy")
 	saveNamedNote(t, db, getFirstVault(), "physics/heat/Heat.md", "Heat")
@@ -55,6 +56,7 @@ func TestAMovedFolderConsumesEverythingBelowIt(t *testing.T) {
 // One database holds every vault, and a folder of one name moves in the vault
 // it was named in.
 func TestAMovedFolderMovesInOneVaultAlone(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "physics/Entropy.md", "Entropy")
 	saveNamedNote(t, db, getSecond(), "physics/Quasar.md", "Quasar")
@@ -74,6 +76,7 @@ func TestAMovedFolderMovesInOneVaultAlone(t *testing.T) {
 // A path is bytes on disk and characters in the index, and a folder whose name
 // is not Latin holds the two apart.
 func TestAMovedFolderCarriesANameThatIsNotLatin(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "физика/Энтропия.md", "Энтропия")
 
@@ -91,6 +94,7 @@ func TestAMovedFolderCarriesANameThatIsNotLatin(t *testing.T) {
 // replaced the rows at the old path with the rows at the new one. Those rows
 // are the current ones and stay.
 func TestAMoveKeepsTheRowsAScanFiledWhenNothingIsLeftToMove(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "science/physics/Entropy.md", "Entropy")
 
@@ -108,6 +112,7 @@ func TestAMoveKeepsTheRowsAScanFiledWhenNothingIsLeftToMove(t *testing.T) {
 // between the two puts the file in afresh under its new path. The move lands,
 // and the row that carries the note's chunks is the one that keeps the path.
 func TestAMoveLandsWhereAScanHasAlreadyFiledTheFile(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "Old.md", "Old", "Entropy is")
 	saveNamedNote(t, db, getFirstVault(), "Entropy.md", "Old")
@@ -134,6 +139,7 @@ func TestAMoveLandsWhereAScanHasAlreadyFiledTheFile(t *testing.T) {
 // A move that goes nowhere leaves the note where it is: the row standing at the
 // path is the row about to be filed there.
 func TestAMoveOntoItsOwnPathKeepsTheNote(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "Entropy.md", "Entropy", "Entropy is")
 	target := chunksOf(t, db, getFirstVault(), "Entropy.md")
@@ -152,6 +158,7 @@ func TestAMoveOntoItsOwnPathKeepsTheNote(t *testing.T) {
 
 // A note called by its filename is searched by the name it now carries.
 func TestARenamedNoteIsFoundByTheNameItLandsBelow(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "Torpor.md", "Torpor")
 
@@ -177,6 +184,7 @@ func TestARenamedNoteIsFoundByTheNameItLandsBelow(t *testing.T) {
 // A failure in moving text versions rolls back the source move and does not
 // publish the change feed.
 func TestMoveSourcesRollsBackWhenVersionMoveFails(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	saveNamedNote(t, db, v, "physics/Entropy.md", "Entropy")

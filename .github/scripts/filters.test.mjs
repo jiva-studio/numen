@@ -40,6 +40,7 @@ const AREAS = [
   'plugin_files',
   'plugin_stories',
   'plugin_tools',
+  'plugins_core',
   'docs',
   'references',
   'code',
@@ -79,6 +80,7 @@ describe('the filters of the changed areas', () => {
       'shared_go',
       'desktop',
       'mobile',
+      'plugins_core',
       'workflows',
     ])
     assert.deepEqual(getAreas('.github/actions/build-ui/action.yml'), [
@@ -98,6 +100,7 @@ describe('the filters of the changed areas', () => {
       'desktop',
       'mobile',
       'plugins_all',
+      'plugins_core',
       'code',
       'go',
     ])
@@ -206,10 +209,28 @@ describe('the filters of the changed areas', () => {
       'structure',
       'desktop',
       'mobile',
+      'plugins_core',
       'code',
       'narrative',
       'go',
     ])
+  })
+
+  it('runs the plugins in the core for a change to a plugin backend, the plugin SDK, the core or the command line', () => {
+    for (const file of [
+      'plugins/agents-tools-vault/backend/main.go',
+      'plugins/agents-tools-vault/manifest.json',
+      'plugins/agents-tools-vault/Makefile',
+      'libs/plugin/sdk-go/host/store.go',
+      'libs/core/kernel/usecase/search/search.go',
+      'apps/cli/cmd/numen/main.go',
+      'tests/plugins/serve_test.go',
+    ]) {
+      assert.ok(getAreas(file).includes('plugins_core'), file)
+    }
+    for (const file of ['plugins/readers-pdf/frontend/View.vue', 'plugins/agents-tools-vault/README.md', 'apps/desktop/notes/app/app.go']) {
+      assert.ok(!getAreas(file).includes('plugins_core'), file)
+    }
   })
 
   it('runs every Go module, every frontend and every plugin for a change to the protocol', () => {

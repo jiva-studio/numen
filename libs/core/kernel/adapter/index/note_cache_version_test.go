@@ -20,6 +20,7 @@ func saveNoteRecords(ctx context.Context, db *index.DB, vaultID domain.VaultID, 
 }
 
 func TestNoteCacheInvalidatesAfterExternalConnectionWrites(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	vaultID := domain.VaultID("01VAULTCACHEVERSION0000000")
 	path := filepath.Join(t.TempDir(), "index.db")

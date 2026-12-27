@@ -20,6 +20,7 @@ func writeAt(cfg TestInstallation, json string, path ...string) error {
 }
 
 func TestAProfileThatIsNoOptionIsRefusedAndNotSent(t *testing.T) {
+	t.Parallel()
 	cfg, path := writeSettings(t, `{}`)
 	host := &profileHost{}
 	cfg.TestPlugins = &TestPlugins{Preferences: &PluginPreferences{configuration: pluginConfiguration{PluginConfig: host}}}
@@ -41,6 +42,7 @@ func TestAProfileThatIsNoOptionIsRefusedAndNotSent(t *testing.T) {
 }
 
 func TestAScaleOutsideItsBoundsIsRefusedWhoeverWritesIt(t *testing.T) {
+	t.Parallel()
 	for _, value := range []string{`2.5`, `0.5`, `0`} {
 		cfg, path := writeSettings(t, `{}`)
 		err := writeAt(cfg, value, "app", "appearance", "interfaceScale")
@@ -58,6 +60,7 @@ func TestAScaleOutsideItsBoundsIsRefusedWhoeverWritesIt(t *testing.T) {
 }
 
 func TestAStringWhereTheNamingAcceptsABooleanIsRefused(t *testing.T) {
+	t.Parallel()
 	cfg, _ := writeSettings(t, `{}`)
 	err := writeAt(cfg, `"yes"`, "app", "naming", "syncTitleAndFilename")
 	if !errors.Is(err, settings.ErrNotASetting) {
@@ -66,6 +69,7 @@ func TestAStringWhereTheNamingAcceptsABooleanIsRefused(t *testing.T) {
 }
 
 func TestAThemeThatIsNotInstalledIsRefused(t *testing.T) {
+	t.Parallel()
 	cfg, _ := writeSettings(t, `{}`)
 	err := writeAt(cfg, `"mine:not-installed"`, "app", "appearance", "theme")
 	if !errors.Is(err, settings.ErrNotASetting) {
@@ -74,6 +78,7 @@ func TestAThemeThatIsNotInstalledIsRefused(t *testing.T) {
 }
 
 func TestAKeyAPluginDoesNotDeclareIsRefused(t *testing.T) {
+	t.Parallel()
 	cfg, path := writeSettings(t, `{}`)
 	err := writeAt(cfg, `"x"`, "md.numen.nobody", "mistyped")
 	if !errors.Is(err, settings.ErrNotASetting) {
@@ -89,6 +94,7 @@ func TestAKeyAPluginDoesNotDeclareIsRefused(t *testing.T) {
 }
 
 func TestAWriteOfSeveralSettingsIsRefusedWholeWhenOneIsRefused(t *testing.T) {
+	t.Parallel()
 	cfg, path := writeSettings(t, `{}`)
 	err := settingswiring.GetSettingsWriter(cfg.buildSettingsWiring())([]settings.Setting{
 		{Path: []string{"app", "appearance", "mode"}, JSON: `"dark"`},
@@ -152,6 +158,7 @@ func listenOnLoopback(t *testing.T) (net.Listener, int) {
 }
 
 func TestSettingsWriteOfUsedPluginPortFailsAndKeepsTheFile(t *testing.T) {
+	t.Parallel()
 	free, defaultPort := listenOnLoopback(t)
 	if err := free.Close(); err != nil {
 		t.Fatal(err)

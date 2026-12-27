@@ -38,13 +38,13 @@ func TestStreamPhoneDictationThroughCompute(t *testing.T) {
 	expectDictationFrame(t, stream, "tomato", false)
 	audio.Close(id)
 	expectDictationFrame(t, stream, "tomatoes", true)
-	if !stream.Receive() {
+	if !receiveFrame(stream) {
 		t.Fatalf("dictation ended before its completion frame: %v", stream.Err())
 	}
 	if done := stream.Msg(); done.GetFailure() != nil {
 		t.Fatalf("dictation failed: %v", done.GetFailure())
 	}
-	if stream.Receive() || stream.Err() != nil {
+	if receiveFrame(stream) || stream.Err() != nil {
 		t.Fatalf("dictation did not close cleanly: %v", stream.Err())
 	}
 
@@ -68,7 +68,7 @@ func TestTheMicrophoneStopsNormallyWhenDictationReachesTheLimit(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	stream := openDictation(ctx, t, client, id)
-	if !stream.Receive() || stream.Msg().GetFailure() == nil {
+	if !receiveFrame(stream) || stream.Msg().GetFailure() == nil {
 		t.Fatalf("dictation answered %v, %v, want a limit failure", stream.Msg(), stream.Err())
 	}
 	failure := stream.Msg().GetFailure()
@@ -98,9 +98,20 @@ func openDictation(ctx context.Context, t *testing.T, client numenv1connect.Conn
 	return stream
 }
 
+func receiveFrame(stream *connect.ServerStreamForClient[v1.ConnectionCallServiceCallResponse]) bool {
+	for stream.Receive() {
+		// A message without a frame is the keepalive the core sends in each second a call is silent.
+		if stream.Msg().GetFrame() != nil {
+			return true
+		}
+	}
+
+	return false
+}
+
 func expectDictationFrame(t *testing.T, stream *connect.ServerStreamForClient[v1.ConnectionCallServiceCallResponse], text string, isFinal bool) {
 	t.Helper()
-	if !stream.Receive() {
+	if !receiveFrame(stream) {
 		t.Fatalf("dictation ended before %q: %v", text, stream.Err())
 	}
 	answer := stream.Msg()

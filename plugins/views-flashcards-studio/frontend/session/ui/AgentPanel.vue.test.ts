@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { nextTick, ref } from 'vue'
 import type { ConnectionHost } from '@numen/plugin-sdk'
-import { CONVERSATION_VIEW, type ConversationContext } from '../api/conversationView'
+import { conversationview } from '@numen/plugin-sdk/contracts'
 
 import AgentPanel from './AgentPanel.vue'
 import { useAgentPanel } from '../model/panel'
@@ -42,10 +42,11 @@ const createPanel = (): AgentPanelState => {
 }
 
 const createHost = () => {
-  const mounts: { capability: string; context: ConversationContext; isDisposed: boolean }[] = []
+  const mounts: { capability: string; context: conversationview.Context; isDisposed: boolean }[] =
+    []
   let focusCount = 0
   const mountView: MountView = (capability, element, context) => {
-    const one = { capability, context: context as ConversationContext, isDisposed: false }
+    const one = { capability, context: context as conversationview.Context, isDisposed: false }
     mounts.push(one)
     const note = document.createElement('p')
     note.textContent = one.context.vault ?? ''
@@ -77,7 +78,7 @@ describe('AgentPanel', () => {
     panel.openPanel()
     await nextTick()
 
-    expect(host.mounts.map((it) => it.capability)).toEqual([CONVERSATION_VIEW])
+    expect(host.mounts.map((it) => it.capability)).toEqual([conversationview.CAPABILITY])
     expect(host.mounts[0]?.context.toolContext).toMatchObject({
       'md.numen.views.flashcards.studio/deck': 'decks/Words.md',
     })

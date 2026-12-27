@@ -69,6 +69,7 @@ func getLinkTargets(t *testing.T, shared *vaultapi.Access, from string) []string
 }
 
 func TestAPluginRenameMovesTheFileAndRepairsTheLinksByName(t *testing.T) {
+	t.Parallel()
 	v, shared := openScannedPluginVault(t, getRivers(), container.PluginVaultHooks{})
 
 	renamed, err := shared.Arranger.RenameNote(t.Context(), "Danube.md", "Donau")
@@ -103,6 +104,7 @@ func TestAPluginRenameMovesTheFileAndRepairsTheLinksByName(t *testing.T) {
 }
 
 func TestPluginMovePlacesNoteInFolderAndKeepsLinksByName(t *testing.T) {
+	t.Parallel()
 	v, shared := openScannedPluginVault(t, getRivers(), container.PluginVaultHooks{})
 
 	moved, err := shared.Arranger.MoveNote(t.Context(), "Danube.md", "Rivers/Danube.md")
@@ -128,6 +130,7 @@ func TestPluginMovePlacesNoteInFolderAndKeepsLinksByName(t *testing.T) {
 }
 
 func TestPluginRemovalMovesNoteToTrashAndReportsDangling(t *testing.T) {
+	t.Parallel()
 	v, shared := openScannedPluginVault(t, getRivers(), container.PluginVaultHooks{})
 
 	trashed, dangling, err := shared.Arranger.RemoveNote(t.Context(), "Danube.md")
@@ -150,6 +153,7 @@ func TestPluginRemovalMovesNoteToTrashAndReportsDangling(t *testing.T) {
 }
 
 func TestAPluginRemovalOfAFolderReturnsNotANote(t *testing.T) {
+	t.Parallel()
 	v, shared := openScannedPluginVault(t, map[string]string{
 		"Rivers/Danube.md": "# Danube\n",
 		"Rivers/Rhine.md":  "# Rhine\n",
@@ -168,6 +172,7 @@ func TestAPluginRemovalOfAFolderReturnsNotANote(t *testing.T) {
 }
 
 func TestAPluginRunsTheChecksOfTheVault(t *testing.T) {
+	t.Parallel()
 	_, shared := openScannedPluginVault(t, map[string]string{
 		"Rivers/Danube.md": "# Danube\n",
 		"Ships/Danube.md":  "# Danube\n",
@@ -209,6 +214,7 @@ func TestAPluginRunsTheChecksOfTheVault(t *testing.T) {
 }
 
 func TestPluginRenameToExistingFilenameKeepsNoteUnchanged(t *testing.T) {
+	t.Parallel()
 	const danube = "---\ntitle: Danube\n---\n# Danube\n\nA river of central Europe.\n"
 	v, shared := openScannedPluginVault(t, map[string]string{
 		"Rivers/Danube.md": danube,
@@ -229,6 +235,7 @@ func TestPluginRenameToExistingFilenameKeepsNoteUnchanged(t *testing.T) {
 }
 
 func TestAPluginCreatesEitherDirectionOfANoteConnection(t *testing.T) {
+	t.Parallel()
 	v, shared := openScannedPluginVault(t, map[string]string{"Rivers/Danube.md": "# Danube\n"}, container.PluginVaultHooks{})
 	for _, relation := range []struct {
 		title string

@@ -112,6 +112,7 @@ func newShelves() *shelfPlugin {
 }
 
 func TestAPositivePluginFunctionFindsTheDocumentsTheWordsAreSearchedIn(t *testing.T) {
+	t.Parallel()
 	w := newShelfWorld(t)
 	plugin := newShelves()
 	find := w.newShelfFind(plugin)
@@ -134,6 +135,7 @@ func TestAPositivePluginFunctionFindsTheDocumentsTheWordsAreSearchedIn(t *testin
 }
 
 func TestANegatedPluginFunctionMatchesTheCandidatePaths(t *testing.T) {
+	t.Parallel()
 	w := newShelfWorld(t)
 	plugin := newShelves()
 
@@ -156,6 +158,7 @@ func TestANegatedPluginFunctionMatchesTheCandidatePaths(t *testing.T) {
 }
 
 func TestAFoundAnswerAboveTheDocumentLimitFiltersByMatchWithTheSameResults(t *testing.T) {
+	t.Parallel()
 	w := newShelfWorld(t)
 	exact, err := w.newShelfFind(newShelves()).Execute(t.Context(), w.v, searchquerydomain.Request{Text: `shelved("west") && words("tide")`})
 	if err != nil {
@@ -179,6 +182,7 @@ func TestAFoundAnswerAboveTheDocumentLimitFiltersByMatchWithTheSameResults(t *te
 }
 
 func TestAQueryOfPluginFunctionsOnlyReturnsWholeFiles(t *testing.T) {
+	t.Parallel()
 	w := newShelfWorld(t)
 
 	got, err := w.newShelfFind(newShelves()).Execute(t.Context(), w.v, searchquerydomain.Request{Text: `isShelved() && !shelved("east")`})
@@ -197,6 +201,7 @@ func TestAQueryOfPluginFunctionsOnlyReturnsWholeFiles(t *testing.T) {
 }
 
 func TestAWarningOfAPluginFunctionIsAQueryWarningOnceWithTheFunctionName(t *testing.T) {
+	t.Parallel()
 	w := newShelfWorld(t)
 	plugin := newShelves()
 	plugin.warning = "the shelves may be out of date"
@@ -213,6 +218,7 @@ func TestAWarningOfAPluginFunctionIsAQueryWarningOnceWithTheFunctionName(t *test
 }
 
 func TestInvalidArgumentsOfAPluginFunctionAreAProblemAtTheCall(t *testing.T) {
+	t.Parallel()
 	w := newShelfWorld(t)
 	plugin := newShelves()
 	plugin.err = fmt.Errorf("%w: shelved needs a shelf", searchquerydomain.ErrInvalidFunctionArguments)
@@ -228,6 +234,7 @@ func TestInvalidArgumentsOfAPluginFunctionAreAProblemAtTheCall(t *testing.T) {
 }
 
 func TestAFailedPluginFunctionFailsTheQueryNamingTheFunction(t *testing.T) {
+	t.Parallel()
 	w := newShelfWorld(t)
 	plugin := newShelves()
 	plugin.err = errors.New("plugin md.test.shelf is unavailable")
@@ -240,6 +247,7 @@ func TestAFailedPluginFunctionFailsTheQueryNamingTheFunction(t *testing.T) {
 }
 
 func TestACanceledSearchEndsThePluginCallWithTheContextError(t *testing.T) {
+	t.Parallel()
 	w := newShelfWorld(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	plugin := newShelves()

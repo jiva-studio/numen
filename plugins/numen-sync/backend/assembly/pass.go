@@ -48,7 +48,7 @@ func NewSyncVaultReading(deps Deps, pass PassDeps, shares SharesReader) *syncvau
 	}
 	pulls := pulling.NewPullChanges(pass.Uploads.NewUploadFile())
 	commits := pass.Uploads.NewCommitDeps()
-	reports := report.NewReporter(pass.Passes.Health, deps.Subscription.NewReadSubscription())
+	reports := report.NewReporter(pass.Passes.Health, deps.Subscription.NewReadSubscription(), deps.Subscription.AccountPluginID)
 	catalogDeps := deps.Catalogs.NewCatalogDeps()
 	register := registerAgain{connect: catalog.NewConnectVault(catalogDeps)}
 	sharing := deps.Shares.NewShareDeps()

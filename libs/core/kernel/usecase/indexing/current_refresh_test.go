@@ -25,6 +25,7 @@ func getRefreshedBy(t *testing.T, refresh indexing.Refresher) string {
 }
 
 func TestCurrentRefreshAnswersWithThePublishedRefreshUntilItIsRetired(t *testing.T) {
+	t.Parallel()
 	current := &indexing.CurrentRefresh{CreateFallback: func() indexing.Refresher { return namedRefresh("fallback") }}
 
 	if got := getRefreshedBy(t, current.Get()); got != "fallback" {

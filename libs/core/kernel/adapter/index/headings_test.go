@@ -41,6 +41,7 @@ func divisions(
 }
 
 func TestAHeadingReachesBackWithItsLevelAndItsLine(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNoteWithHeadings(t, db, getFirstVault(), "notes/entropy.md",
 		domain.Heading{Level: 1, Text: "What it is", Line: 0},
@@ -60,6 +61,7 @@ func TestAHeadingReachesBackWithItsLevelAndItsLine(t *testing.T) {
 }
 
 func TestHeadingsAreReturnedInTheOrderTheyStand(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNoteWithHeadings(t, db, getFirstVault(), "notes/entropy.md",
 		domain.Heading{Level: 1, Text: "Last", Line: 12},
@@ -78,6 +80,7 @@ func TestHeadingsAreReturnedInTheOrderTheyStand(t *testing.T) {
 }
 
 func TestANoteWithNoHeadingsIsAbsent(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNoteWithHeadings(t, db, getFirstVault(), "notes/plain.md")
 
@@ -87,6 +90,7 @@ func TestANoteWithNoHeadingsIsAbsent(t *testing.T) {
 }
 
 func TestAPathThatNamesNothingIsAbsent(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNoteWithHeadings(t, db, getFirstVault(), "notes/entropy.md",
 		domain.Heading{Level: 1, Text: "What it is", Line: 0},
@@ -99,6 +103,7 @@ func TestAPathThatNamesNothingIsAbsent(t *testing.T) {
 }
 
 func TestGetHeadings_ReturnsHeadingsPerNote(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNoteWithHeadings(t, db, getFirstVault(), "notes/one.md", domain.Heading{Level: 1, Text: "Of one", Line: 0})
 	saveNoteWithHeadings(t, db, getFirstVault(), "notes/two.md", domain.Heading{Level: 1, Text: "Of two", Line: 0})
@@ -110,6 +115,7 @@ func TestGetHeadings_ReturnsHeadingsPerNote(t *testing.T) {
 }
 
 func TestAskingAboutNoNotesAsksTheDatabaseNothing(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 
 	if found := divisions(t, db, getFirstVault()); len(found) != 0 {

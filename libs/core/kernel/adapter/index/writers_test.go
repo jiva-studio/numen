@@ -49,6 +49,7 @@ func saveNote(t *testing.T, db *DB, v domain.Vault, path, title string) error {
 // What one opening writes is what another one reads, while both hold the index
 // open.
 func TestASecondOpeningReadsWhatTheFirstWrote(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "index.db")
 	one := openDBAt(t, path)
 
@@ -74,6 +75,7 @@ func TestASecondOpeningReadsWhatTheFirstWrote(t *testing.T) {
 // Two writers over one index file lose nothing. Both write at once and every
 // note either lands or fails loudly.
 func TestTwoWritersOverOneIndexLoseNothing(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "index.db")
 	one := openDBAt(t, path)
 
@@ -133,6 +135,7 @@ func TestTwoWritersOverOneIndexLoseNothing(t *testing.T) {
 // Every transaction the write pool opens takes the write lock at BEGIN, so one
 // that reads before it writes waits its turn.
 func TestTheWritePoolBeginsItsTransactionsImmediate(t *testing.T) {
+	t.Parallel()
 	got := writeDSN("/tmp/index.db", settings{synchronous: shipped})
 	if !strings.HasSuffix(got, "&_txlock=immediate") {
 		t.Errorf("the write dsn is %q", got)

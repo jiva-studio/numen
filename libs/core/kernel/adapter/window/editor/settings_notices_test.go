@@ -8,6 +8,7 @@ import (
 )
 
 func TestTheNoticesOfTheSettingsReachTheWindowAsNoticesAndNotAsFailedTasks(t *testing.T) {
+	t.Parallel()
 	const notice = "numen.json: no installed plugin md.numen.proofreading; its settings are ignored"
 	state := newTestWindow(run.NewTasks(), nil, nil)
 

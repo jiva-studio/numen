@@ -20,6 +20,7 @@ func saveNoteWithContent(t *testing.T, db *DB, v domain.Vault, path, hash string
 }
 
 func TestAChangeCarriesTheHashSizeAndModificationTimeOfItsSource(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	modifiedAt := time.Unix(1_700_000_000, 123)
@@ -37,6 +38,7 @@ func TestAChangeCarriesTheHashSizeAndModificationTimeOfItsSource(t *testing.T) {
 }
 
 func TestAChangeAfterASaveHasTheLatestHashSizeAndModificationTimeOfItsSource(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	saveNoteWithContent(t, db, v, "notes/river.md", domain.HashContent([]byte("River")), 5, time.Unix(1_700_000_000, 0))
@@ -51,6 +53,7 @@ func TestAChangeAfterASaveHasTheLatestHashSizeAndModificationTimeOfItsSource(t *
 }
 
 func TestAChangeOfASourceWithoutAHashHasAnEmptyHash(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	saveNoteWithContent(t, db, v, "notes/river.md", "", 5, time.Unix(1_700_000_000, 0))
@@ -63,6 +66,7 @@ func TestAChangeOfASourceWithoutAHashHasAnEmptyHash(t *testing.T) {
 }
 
 func TestARemovalHasNoHashSizeOrModificationTime(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	saveNoteWithContent(t, db, v, "notes/river.md", domain.HashContent([]byte("River")), 5, time.Unix(1_700_000_000, 0))

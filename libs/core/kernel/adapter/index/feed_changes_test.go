@@ -6,6 +6,7 @@ import (
 )
 
 func TestFeedWatcherReadsTheCommittedChanges(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	var seen [][]string
@@ -26,6 +27,7 @@ func TestFeedWatcherReadsTheCommittedChanges(t *testing.T) {
 }
 
 func TestStoppedFeedWatcherIsNotCalled(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	v := getFirstVault()
 	told := 0

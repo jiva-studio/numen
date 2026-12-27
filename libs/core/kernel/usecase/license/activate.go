@@ -71,6 +71,7 @@ func (u *Activate) activateOnce(ctx context.Context, req ActivateRequest, cleane
 	if u.validator == nil {
 		return license.Info{}, license.ErrProviderUnavailable
 	}
+	// Each activation takes another slot of the key at the provider, even on the same machine.
 	if info, ok, valErr := u.tryRevalidateSameKey(ctx, decl, cleanedKey, fingerprint, now); ok || valErr != nil {
 		return info, valErr
 	}

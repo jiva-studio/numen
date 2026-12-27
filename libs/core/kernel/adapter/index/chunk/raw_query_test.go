@@ -9,6 +9,7 @@ import (
 )
 
 func TestFindLexicalMatchesARawPhraseQueryAsAPhrase(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/ordered.epub", kind: "file", large: "one", smalls: []string{"the gray heron waits"}}.save(t, db)
 	source{path: "lib/apart.epub", kind: "file", large: "two", smalls: []string{"a heron, gray and old"}}.save(t, db)
@@ -28,6 +29,7 @@ func TestFindLexicalMatchesARawPhraseQueryAsAPhrase(t *testing.T) {
 }
 
 func TestFindLexicalMatchesARawPrefixQuery(t *testing.T) {
+	t.Parallel()
 	db := searchFixture(t)
 
 	raw, err := db.Chunks().Search().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "strip*", Limit: 10, IsRaw: true})
@@ -42,6 +44,7 @@ func TestFindLexicalMatchesARawPrefixQuery(t *testing.T) {
 }
 
 func TestFindLexicalQuotesTheWordsOfAQueryThatIsNotRaw(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{path: "lib/near.epub", kind: "file", large: "one", smalls: []string{"the zebra drinks near water"}}.save(t, db)
 	source{path: "lib/by.epub", kind: "file", large: "two", smalls: []string{"the zebra by the water"}}.save(t, db)
@@ -61,6 +64,7 @@ func TestFindLexicalQuotesTheWordsOfAQueryThatIsNotRaw(t *testing.T) {
 }
 
 func TestFindLexicalReturnsErrInvalidWordsForARawQueryFTS5CannotParse(t *testing.T) {
+	t.Parallel()
 	db := searchFixture(t)
 
 	for _, text := range []string{`"zebra`, "zebra AND", "NEAR(zebra"} {
@@ -72,6 +76,7 @@ func TestFindLexicalReturnsErrInvalidWordsForARawQueryFTS5CannotParse(t *testing
 }
 
 func TestFindLexicalReturnsAPositiveWordScoreBestFirst(t *testing.T) {
+	t.Parallel()
 	db := searchFixture(t)
 
 	found, err := db.Chunks().Search().FindLexical(t.Context(), vaultA, sourcedomain.LexicalQuery{Text: "zebra", Limit: 10})

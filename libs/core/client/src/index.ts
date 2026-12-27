@@ -137,7 +137,11 @@ export {
   type DevicesClient,
   type BackupClient,
   type IdentityClient,
+  createBackupClient,
+  createDevicesClient,
   createIdentityClient,
+  createLinkClient,
+  createWordsAccountClient,
   parseRecoveryWords,
 } from './identity'
 export {
@@ -181,7 +185,9 @@ export {
   type PluginContributionKindValue,
 } from './settings'
 export {
+  createAppearanceClient,
   createThemeClient,
+  type AppearanceClient,
   type ThemeMode,
   type ThemeOrigin,
   type ThemeEntry,
@@ -202,6 +208,7 @@ export {
 } from './tasks'
 export {
   createHealthClient,
+  createHealthWatchClient,
   type HealthSeverityName,
   type HealthAction,
   type PluginHealthItem,

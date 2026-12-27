@@ -21,6 +21,7 @@ const (
 // TestTheWriterProcessWritesKeysInALoop is the body of the second process that the tests below
 // start, standing in for the command line: it does nothing unless the environment names a file.
 func TestTheWriterProcessWritesKeysInALoop(t *testing.T) {
+	t.Parallel()
 	path := os.Getenv(writerPathEnv)
 	if path == "" {
 		t.Skip("runs only as the second process of another test")
@@ -33,9 +34,10 @@ func TestTheWriterProcessWritesKeysInALoop(t *testing.T) {
 func keyOf(name string, run int) string { return name + strconv.Itoa(run) }
 
 func writeKeysInLoop(files *settings.Files, path, name string) error {
+	document := newDocument()
 	for run := range writerRuns {
 		one := settings.Setting{At: []string{pluginOwner, keyOf(name, run)}, Written: run}
-		if err := files.Save(path, newDocument(), one); err != nil {
+		if err := files.Save(path, document, one); err != nil {
 			return err
 		}
 	}
@@ -60,6 +62,7 @@ func getMissingKeys(t *testing.T, path string, names ...string) []string {
 }
 
 func TestTwoWritersOfOneFileEachKeepEveryKeyOfTheOther(t *testing.T) {
+	t.Parallel()
 	path := write(t, "{}\n")
 	var group sync.WaitGroup
 	errs := make([]error, 2)
@@ -81,6 +84,7 @@ func TestTwoWritersOfOneFileEachKeepEveryKeyOfTheOther(t *testing.T) {
 }
 
 func TestTwoProcessesWritingDifferentKeysInALoopKeepBothWrites(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "numen.json")
 	exe, err := os.Executable()
 	if err != nil {

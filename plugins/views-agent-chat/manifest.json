@@ -48,7 +48,7 @@
       { "slot": "plexGraph.context", "command": "note.ask", "group": "1-note", "order": 20 }
     ],
     "keybindings": [{ "key": "mod+shift+a", "command": "chat.open" }],
-    "viewCapabilities": ["md.numen.views.agent.chat.conversation"]
+    "viewCapabilities": ["conversation"]
   },
   "permissions": ["vault:read", "vault:write", "index:read"],
   "settings": [

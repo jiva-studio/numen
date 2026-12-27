@@ -21,6 +21,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -31,6 +32,7 @@ import (
 // A change arrives at every subscriber drawing the vault, the same way a note
 // opened in the editor does.
 func TestAChangeReachesEveryoneDrawing(t *testing.T) {
+	t.Parallel()
 	state := newTestWindow(run.NewTasks(), nil, nil)
 	line, isDone := state.Notices.Edits.Subscribe()
 	t.Cleanup(isDone)
@@ -50,6 +52,7 @@ func TestAChangeReachesEveryoneDrawing(t *testing.T) {
 // Every report carries the whole of what a change is doing, so a listener that
 // has not read one is given the newest and not the backlog.
 func TestTheLastChangeGeneratedIsTheOneWaiting(t *testing.T) {
+	t.Parallel()
 	broadcaster := newEditBroadcaster()
 	line, isDone := broadcaster.Subscribe()
 	t.Cleanup(isDone)
@@ -65,6 +68,7 @@ func TestTheLastChangeGeneratedIsTheOneWaiting(t *testing.T) {
 // The report that ends a change is not one a listener may be spared: a drawing
 // that is never ended stays on the screen.
 func TestTheReportThatEndsAChangeIsNotReplaced(t *testing.T) {
+	t.Parallel()
 	broadcaster := newEditBroadcaster()
 	line, isDone := broadcaster.Subscribe()
 	t.Cleanup(isDone)
@@ -86,6 +90,7 @@ func TestTheReportThatEndsAChangeIsNotReplaced(t *testing.T) {
 // report about one note may not take the place of an unread report about
 // another.
 func TestAChangeDoesNotDisplaceOneToAnotherNote(t *testing.T) {
+	t.Parallel()
 	broadcaster := newEditBroadcaster()
 	line, isDone := broadcaster.Subscribe()
 	t.Cleanup(isDone)
@@ -110,6 +115,7 @@ func TestAChangeDoesNotDisplaceOneToAnotherNote(t *testing.T) {
 // An error code is about the note the request named. Only what the core named
 // as missing is answered as one.
 func TestOnlyTheCoreReturnsWhichNoteIsMissing(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		err  error
 		want v1.ErrorCode
@@ -181,6 +187,7 @@ func readNote(t *testing.T, api *Services, path string) *v1.ReadBaseline {
 
 // A note holding prose the client has not read is its own answer.
 func TestWriteNote_ReportsConflictOnUnreadDiskChange(t *testing.T) {
+	t.Parallel()
 	api := openEditor(t, map[string]string{"Entropy.md": "# Entropy\n"})
 	baseline := readNote(t, api, "Entropy.md")
 
@@ -217,6 +224,7 @@ func TestWriteNote_ReportsConflictOnUnreadDiskChange(t *testing.T) {
 // The file stat a write answers with is what the client presents at its next
 // write, and it is what lets a session hold more than one save.
 func TestAWriteAnswersWithTheFileItProduced(t *testing.T) {
+	t.Parallel()
 	api := openEditor(t, map[string]string{"Entropy.md": "# Entropy\n"})
 	baseline := readNote(t, api, "Entropy.md")
 
@@ -258,6 +266,7 @@ func TestAWriteAnswersWithTheFileItProduced(t *testing.T) {
 
 // TestEditLoad measures the load path.
 func TestEditLoad(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("NUMEN_LOAD") == "" {
 		t.Skip("set NUMEN_LOAD=1 to run the load test")
 	}
@@ -271,7 +280,7 @@ func TestEditLoad(t *testing.T) {
 	}
 
 	v := vaulttest.GenerateVault(t, notes)
-	wired := newWiring(filepath.Join(t.TempDir(), "index.db"), false, nil)
+	wired := newWiring(indexfile.GetPath(t), false, nil)
 	db := wired.openIndex(t)
 
 	writing := note.NewWrite(

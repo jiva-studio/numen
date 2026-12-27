@@ -2,7 +2,6 @@ package search
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -175,13 +174,7 @@ func (s PluginSearch) SetSearchFloor(ctx context.Context, v domain.Vault, recipe
 	if err := s.checkRecipe(recipe); err != nil {
 		return err
 	}
-	if err := s.d.Policy.Set(ctx, v, recipe, floor); err != nil {
-		if errors.Is(err, ErrInvalidFloor) {
-			return fmt.Errorf("%w: %w", plugin.ErrInvalidFloor, err)
-		}
-		return err
-	}
-	return nil
+	return s.d.Policy.Set(ctx, v, recipe, floor)
 }
 
 func getFloorSource(source FloorSourceKind) plugin.FloorSource {

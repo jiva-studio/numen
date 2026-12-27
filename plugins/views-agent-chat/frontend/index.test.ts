@@ -11,8 +11,8 @@ import {
   type MockHostServices,
   type MockPluginContext,
 } from '@numen/plugin-sdk/testing'
+import { conversationview } from '@numen/plugin-sdk/contracts'
 import { activate, AgentTab, AGENT, ConversationView } from './index'
-import { CONVERSATION_VIEW } from './types'
 import { createAgentConnections, createHost, say, type AgentListing } from './fixtures'
 import type { AgentTabState } from './model/useAgentConversation'
 
@@ -75,7 +75,7 @@ describe('view-agent-chat plugin', () => {
     activate(ctx, services)
 
     expect(ctx.getRegisteredViews()).toStrictEqual([
-      { capability: CONVERSATION_VIEW, component: ConversationView },
+      { capability: conversationview.CAPABILITY, component: ConversationView },
     ])
   })
 
@@ -84,7 +84,9 @@ describe('view-agent-chat plugin', () => {
     const services = createMockHostServices()
     activate(ctx, services)
 
-    expect(ctx.getRegisteredViews().map((one) => one.capability)).toStrictEqual([CONVERSATION_VIEW])
+    expect(ctx.getRegisteredViews().map((one) => one.capability)).toStrictEqual([
+      conversationview.CAPABILITY,
+    ])
     expect(ctx.getRegisteredTabKinds()).toHaveLength(0)
     expect(ctx.getRegisteredCommands()).toHaveLength(0)
   })
