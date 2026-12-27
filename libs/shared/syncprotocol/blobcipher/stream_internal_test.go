@@ -1,6 +1,9 @@
 package blobcipher
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestGetStoredSize(t *testing.T) {
 	t.Parallel()
@@ -48,5 +51,27 @@ func TestGetStoredSize(t *testing.T) {
 				t.Errorf("getStoredSize(%d, %d) = %d, want %d", tc.payloadLength, tc.chunkSize, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestOpenStream_ReturnsErrorOnCorruptedChunk(t *testing.T) {
+	t.Parallel()
+	var key [32]byte
+	var fileID [16]byte
+	salt := make([]byte, saltSize)
+	aead, commit, err := deriveKeys(key, salt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealer := chunkSealer{
+		aead:   aead,
+		header: newHeader(0, defaultLog2, salt, commit),
+		fileID: fileID,
+	}
+	sealed := sealStream(sealer, createStream([]byte("hello")), 1<<defaultLog2)
+	sealed[0] ^= 1
+
+	if _, err := openStream(sealer, sealed, 1<<defaultLog2); !errors.Is(err, ErrCannotOpen) {
+		t.Errorf("openStream on corrupted chunk: err = %v, want ErrCannotOpen", err)
 	}
 }
