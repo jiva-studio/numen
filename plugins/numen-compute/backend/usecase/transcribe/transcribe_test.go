@@ -1,10 +1,12 @@
 package transcribe_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -208,21 +210,19 @@ func TestAFailureTheHostDoesNotShowIsReportedWithTheFailure(t *testing.T) {
 }
 
 func TestTheHostHasTenSecondsForEachReportOfATask(t *testing.T) {
-	s := newScene(t)
-	earliest := time.Now().Add(9500 * time.Millisecond)
+	synctest.Test(t, func(t *testing.T) {
+		s := newScene(t)
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		want, _ := ctx.Deadline()
 
-	s.transcribe(t, lecture)
+		s.start(t, lecture)
+		synctest.Wait()
 
-	latest := time.Now().Add(10 * time.Second)
-	deadlines := s.tasks.ListDeadlines()
-	if len(deadlines) != 2 {
-		t.Fatalf("the host got %d reports, want the start and the finish", len(deadlines))
-	}
-	for _, deadline := range deadlines {
-		if deadline.Before(earliest) || deadline.After(latest) {
-			t.Errorf("a report must end by %v, want ten seconds after it starts, between %v and %v", deadline, earliest, latest)
+		if deadlines := s.tasks.ListDeadlines(); !slices.EqualFunc(deadlines, []time.Time{want, want}, time.Time.Equal) {
+			t.Errorf("the start and the finish must be reported by %v, want %v for both", deadlines, want)
 		}
-	}
+	})
 }
 
 func TestATaskIsStartedByAPersonOnlyWhenAPersonRequestedIt(t *testing.T) {
