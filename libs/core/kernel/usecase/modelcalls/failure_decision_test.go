@@ -9,7 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 )
 
-func TestDecideFailureGivesOneDecisionForEachError(t *testing.T) {
+func TestDecideFailure(t *testing.T) {
 	boom := errors.New("boom")
 	skip := func(reason string) *connection.Failure {
 		return &connection.Failure{ConnectionName: "Office", Reason: reason, Code: connection.FailureReasonUnavailable}

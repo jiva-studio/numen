@@ -52,7 +52,7 @@ func TestLinkOutbox_AcknowledgeDropsTheBlobsUpToTheVersion(t *testing.T) {
 	}
 }
 
-func TestLinkOutbox_GetWorkGivesCopies(t *testing.T) {
+func TestLinkOutbox_GetWorkCopiesTheChannelAndTheBlobs(t *testing.T) {
 	t.Parallel()
 	outbox := identity.LinkOutbox{ChannelID: []byte("channel"), Items: []identity.LinkBlob{{Version: 1, Blob: []byte("blob")}}}
 

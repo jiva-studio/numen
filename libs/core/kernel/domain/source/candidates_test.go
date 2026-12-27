@@ -27,7 +27,7 @@ func TestCandidatesWithoutPluginSourcesKeepTheFirstRows(t *testing.T) {
 	}
 }
 
-func TestACandidateOfANewGroupTakesTheLastSlotOfARepeatedGroup(t *testing.T) {
+func TestCandidates_NewGroupReplacesTheLastRepeatedOne(t *testing.T) {
 	const (
 		first  = "/plugin/org.example.chat/messages/monday/1"
 		second = "/plugin/org.example.chat/messages/monday/2"
