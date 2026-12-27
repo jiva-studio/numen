@@ -13,10 +13,9 @@ func TestTickerSendsAfterEachIntervalUntilItIsStopped(t *testing.T) {
 		ticker := clock.Tickers{}.CreateTicker(time.Hour)
 		ticker.Reset(time.Minute)
 
-		start := time.Now()
-		<-ticker.GetChannel()
-		if got := time.Since(start); got != time.Minute {
-			t.Errorf("the ticker sent after %v, want the interval of the reset", got)
+		first := <-ticker.GetChannel()
+		if got := (<-ticker.GetChannel()).Sub(first); got != time.Minute {
+			t.Errorf("the ticker sends every %v, want the interval of the reset", got)
 		}
 
 		ticker.Stop()
