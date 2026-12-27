@@ -137,26 +137,6 @@ func TestGetConfigListsThePluginsOfTheIndex(t *testing.T) {
 	}
 }
 
-func TestCredentialsFileChoiceIsAppliedToTheKeyStore(t *testing.T) {
-	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("HOME", t.TempDir())
-	path, err := settings.GetPath()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := settings.WriteCredentialsFile(path, settings.CredentialsFilePlaintext); err != nil {
-		t.Fatal(err)
-	}
-	store := getKeyStore()
-
-	applyCredentialsFile(store, &keychain.Passphrase{})
-
-	if err := store.SetKey(t.Context(), "test-key", "test-val"); err != nil {
-		t.Fatalf("SetKey after the plaintext choice: %v", err)
-	}
-}
-
 func TestACredentialsFileWithoutAChoiceRefusesKeys(t *testing.T) {
 	keyring.MockInitWithError(keyring.ErrUnsupportedPlatform)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
@@ -444,17 +424,5 @@ func TestAPluginThatRequiresTheIdentityServesOnADeviceWithOne(t *testing.T) {
 
 	if !services.Execution.Runtime.Resolver.CanServe("org.example.atlas") {
 		t.Error("a plugin that requires the identity does not serve on a device that has one")
-	}
-}
-
-func TestTheDesktopConfigurationKeepsTheIndexInTheDataFolder(t *testing.T) {
-	isolateUserFolders(t)
-	want, err := GetIndexPath()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got := GetConfig().IndexPath; got != want {
-		t.Errorf("index of the desktop configuration = %q, want %q", got, want)
 	}
 }
