@@ -148,3 +148,17 @@ func TestPullChanges_ReportsARollbackBelowTheServerHeadOfAFileTheRecoveryCouldNo
 	}
 	checkStillListed(t, phone, guide, before)
 }
+
+func isSameRow(a, b synctest.FileRow) bool {
+	return bytes.Equal(a.FileID, b.FileID) && a.Path == b.Path && a.BaseHash == b.BaseHash && bytes.Equal(a.HeadRev, b.HeadRev)
+}
+
+func checkStillListed(t *testing.T, phone *synctest.Computer, path string, before synctest.FileRow) {
+	t.Helper()
+	if !phone.IsAbsent(t, phoneVault, path) {
+		t.Errorf("the phone no longer lists %s", path)
+	}
+	if row, isThere := phone.GetFileRow(t, phoneVault, path); !isThere || !isSameRow(row, before) {
+		t.Errorf("record of %s = %+v (there: %v), want %+v unchanged", path, row, isThere, before)
+	}
+}
