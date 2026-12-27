@@ -4,20 +4,9 @@ import (
 	"crypto/rand"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 )
-
-func newClient(t *testing.T, fake *accounttest.Fake) *account.Client {
-	t.Helper()
-	endpoint, err := hostcall.ReadVars(fake.BuildVars("token"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return account.NewClient(endpoint)
-}
 
 func TestTwoFakesHoldTwoIdentities(t *testing.T) {
 	first := accounttest.NewFake(t, "md.numen.a")

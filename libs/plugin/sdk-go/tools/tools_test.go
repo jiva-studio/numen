@@ -293,9 +293,10 @@ func getTool(t *testing.T, registry *Registry, name string) *ToolInfo {
 	return nil
 }
 
-func TestAdd_AcceptsAToolAfterACall(t *testing.T) {
+func TestAdd_AcceptsAToolAfterACallAndAListing(t *testing.T) {
 	registry := newRegistry(t)
 	_ = call(t, registry, "greet", `{"name":"Ann"}`)
+	getTool(t, registry, "greet")
 
 	if err := Add(registry, Spec{Name: "after-call"}, func(context.Context, greetIn) (greetOut, error) {
 		return greetOut{}, nil

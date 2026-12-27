@@ -528,12 +528,12 @@ func TestALoadHasADeadlineOnlyWithATimeout(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			var hasDeadline bool
-			_, _, err := cache.New[string]("models", tc.options...).Get(t.Context(), "k", func(ctx context.Context) (string, error) {
+			got, _, err := cache.New[string]("models", tc.options...).Get(t.Context(), "k", func(ctx context.Context) (string, error) {
 				_, hasDeadline = ctx.Deadline()
 				return "ok", nil
 			})
-			if err != nil || hasDeadline != tc.want {
-				t.Errorf("the load has a deadline: %v (%v), want %v", hasDeadline, err, tc.want)
+			if err != nil || got != "ok" || hasDeadline != tc.want {
+				t.Errorf("Get() = %q, %v, the load has a deadline: %v, want %v", got, err, hasDeadline, tc.want)
 			}
 		})
 	}
