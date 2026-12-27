@@ -114,12 +114,19 @@ func TestAStoreClientAppendsReadsAndLists(t *testing.T) {
 	}
 }
 
-func TestTheStoreClientReturnsTheErrorCodeOfARead(t *testing.T) {
-	h := newStoreHost()
-	h.code = v1.ErrorCode_ERROR_CODE_LOCKED
-
-	if _, err := dialStore(t, h).Read(t.Context(), "a"); !errors.Is(err, host.ErrLockedByAnother) {
-		t.Errorf("got %v, want %v", err, host.ErrLockedByAnother)
+func TestEachCodeOfTheStoreIsItsOwnError(t *testing.T) {
+	cases := map[v1.ErrorCode]error{
+		v1.ErrorCode_ERROR_CODE_NO_VAULT:      host.ErrNoVault,
+		v1.ErrorCode_ERROR_CODE_NOT_FOUND:     host.ErrNotExist,
+		v1.ErrorCode_ERROR_CODE_OUTSIDE_VAULT: host.ErrOutside,
+		v1.ErrorCode_ERROR_CODE_LOCKED:        host.ErrLockedByAnother,
+	}
+	for code, want := range cases {
+		h := newStoreHost()
+		h.code = code
+		if _, err := dialStore(t, h).Read(t.Context(), "a"); !errors.Is(err, want) {
+			t.Errorf("code %s: got %v, want %v", code, err, want)
+		}
 	}
 }
 
