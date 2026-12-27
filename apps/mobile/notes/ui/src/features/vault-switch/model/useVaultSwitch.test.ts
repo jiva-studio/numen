@@ -179,7 +179,7 @@ describe('the list of the vaults', () => {
 })
 
 describe('a vault that is chosen or made', () => {
-  it('is opened, and the vault the core shows then is handed over', async () => {
+  it('is opened and passed to the caller as the core shows it', async () => {
     const core = scriptCore()
     const { vaults, opened } = await loadVaults(core)
     core.getVaultState.mockReturnValue(GARDEN)
@@ -309,7 +309,7 @@ describe('a vault that is removed from the phone', () => {
     })
   })
 
-  it('is opened again when it was the open one and its removal is refused, and the reason is said', async () => {
+  it('is opened again with an error when it was the open one and the core refuses to remove it', async () => {
     const core = scriptCore()
     core.removeVaultCopy.mockReturnValue({
       error: WIRE_ERROR_CODE.UNAVAILABLE,
@@ -325,7 +325,7 @@ describe('a vault that is removed from the phone', () => {
     expect(vaults.listing.vaults.value).toHaveLength(2)
   })
 
-  it('is left to the core, which refuses it, when it is the only one, and the reason is said', async () => {
+  it('is not removed when it is the only one and the core refuses', async () => {
     const core = scriptCore()
     const detail = 'Garden is the vault the window shows'
     core.listVaults.mockReturnValue({ vaults: [GARDEN] })
