@@ -29,7 +29,7 @@ export const saveHandler = Facet.define<Save, Save>({
   combine: (all) => all[0] ?? (() => undefined),
 })
 
-/** Who is told whether the title of the text is in view. */
+/** Receives whether the title of the text is in view. */
 export const titleHandler = Facet.define<ShowTitle, ShowTitle>({
   combine: (all) => all[0] ?? (() => undefined),
 })

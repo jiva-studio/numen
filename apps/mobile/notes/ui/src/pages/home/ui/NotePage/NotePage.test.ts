@@ -2,7 +2,7 @@
  * The page of a note on the home screen: the note is read and edited in the editor of the plugin Notes, over the real
  * note client and a core in memory.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { Timer } from '@numen/mobile-ui'
 import { asValue } from '@numen/result'
@@ -156,34 +156,31 @@ describe('a note that is opened', () => {
 })
 
 describe('the head of a note', () => {
-  const waitForMeasure = () => new Promise((resolve) => setTimeout(resolve, 50))
-  const readHead = (home: VueWrapper) => home.get('.note-page__head').text()
+  const waitForHead = (home: VueWrapper, text: string) =>
+    vi.waitFor(() => expect(home.get('.note-page__head').text()).toBe(text))
 
-  async function scrollTo(home: VueWrapper, top: number): Promise<void> {
+  function scrollTo(home: VueWrapper, top: number): void {
     for (const one of getScrollers(home)) {
       one.scrollTop = top
       one.dispatchEvent(new Event('scroll'))
     }
-    await waitForMeasure()
   }
 
   it('names the folder at the top of the note, and the note once its heading is scrolled away', async () => {
     const { home } = await openNote(PEAS)
-    await waitForMeasure()
-    expect(readHead(home)).toBe('Garden')
+    await waitForHead(home, 'Garden')
 
-    await scrollTo(home, 500)
-    expect(readHead(home)).toBe('Peas')
+    scrollTo(home, 500)
+    await waitForHead(home, 'Peas')
 
-    await scrollTo(home, 0)
-    expect(readHead(home)).toBe('Garden')
+    scrollTo(home, 0)
+    await waitForHead(home, 'Garden')
   })
 
   it('names a note that starts with no heading at once', async () => {
     const { home } = await openNote(BEANS)
-    await waitForMeasure()
 
-    expect(readHead(home)).toBe('Beans')
+    await waitForHead(home, 'Beans')
   })
 })
 

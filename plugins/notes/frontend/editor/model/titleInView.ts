@@ -1,5 +1,5 @@
 /**
- * Tells whether the title of the text, a heading of the first level it starts with, is in view below what the embedder
+ * Reports whether the title of the text, a heading of the first level it starts with, is in view below what the embedder
  * draws over the editor. The heading leaves the document once it is scrolled far away, so its place is computed.
  */
 import { syntaxTree } from '@codemirror/language'
@@ -9,9 +9,9 @@ import { getScrollRoom } from './scrollRoom'
 
 const TITLES = new Set(['ATXHeading1', 'SetextHeading1'])
 
-/** Null while the text is not parsed yet. */
 function readTitleInView(view: EditorView): boolean | null {
   const tree = syntaxTree(view.state)
+  // The text is not parsed yet.
   if (tree.length === 0 && view.state.doc.length > 0) return null
   const first = tree.topNode.firstChild
   if (!first || !TITLES.has(first.name)) return false

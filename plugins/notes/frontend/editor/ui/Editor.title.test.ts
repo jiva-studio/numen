@@ -6,19 +6,20 @@ import Editor from './Editor.vue'
 
 const mounted: { unmount: () => void }[] = []
 
-const waitForMeasure = () => new Promise((resolve) => setTimeout(resolve, 50))
+const waitForMeasure = (view: EditorView) =>
+  new Promise<void>((resolve) => view.requestMeasure({ read: () => resolve() }))
 
 async function openText(modelValue: string) {
   const wrapper = mount(Editor, { attachTo: document.body, props: { modelValue } })
   mounted.push(wrapper)
   const view = EditorView.findFromDOM(wrapper.element as HTMLElement)
   if (!view) throw new Error('the editor drew no view')
-  await waitForMeasure()
+  await waitForMeasure(view)
 
   const scrollTo = async (top: number) => {
     view.scrollDOM.scrollTop = top
     view.scrollDOM.dispatchEvent(new Event('scroll'))
-    await waitForMeasure()
+    await waitForMeasure(view)
   }
   return { view, scrollTo, getReports: () => wrapper.emitted('title-in-view') }
 }
@@ -29,7 +30,7 @@ afterEach(() => {
 })
 
 describe('the title of the text', () => {
-  it('leaves the view when it is scrolled away, and comes back', async () => {
+  it('is reported once when it is scrolled out of view, and once when it is in view again', async () => {
     const { scrollTo, getReports } = await openText('# Milk\n\nTwo bottles')
     expect(getReports()).toEqual([[true]])
 
@@ -50,11 +51,11 @@ describe('the title of the text', () => {
     expect((await openText(text)).getReports()).toEqual([[false]])
   })
 
-  it('comes into view once it is typed', async () => {
+  it('is reported in view after it is typed', async () => {
     const { view, getReports } = await openText('Milk')
 
     view.dispatch({ changes: { from: 0, insert: '# ' } })
-    await waitForMeasure()
+    await waitForMeasure(view)
 
     expect(getReports()).toEqual([[false], [true]])
   })
