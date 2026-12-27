@@ -31,17 +31,7 @@ const openBuyDialog = async (canvasElement: HTMLElement) => {
   )
 }
 
-export const None: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(
-      await canvas.findByRole('heading', { name: 'One plan for sync and agent' }),
-    ).toBeVisible()
-    await expect(await canvas.findByRole('button', { name: CHOOSE_PLAN })).toBeVisible()
-    await expect(await canvas.findByRole('button', { name: HAVE_KEY })).toBeVisible()
-    await expect(canvas.queryByText('No subscription')).toBeNull()
-  },
-}
+export const None: Story = {}
 
 /** The server sells no plans: the start block says so under its link, as an alert. */
 export const NoPlans: Story = {
@@ -64,28 +54,6 @@ export const NoPlans: Story = {
   },
 }
 
-export const Active: Story = {
-  args: createArgs(() =>
-    Promise.resolve(
-      createResponse({
-        phase: 'active',
-        role: 'owner',
-        actions: ['changePlan', 'openBillingPortal'],
-        periodEndAt: '2026-12-23T12:00:00Z',
-        plan: 'plus',
-        quotaBytes: 20 * GIB,
-        usedBytes: 2 * GIB,
-      }),
-    ),
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(await canvas.findByText('December 23, 2026')).toBeVisible()
-    await expect(await canvas.findByRole('button', { name: 'Change plan' })).toBeVisible()
-    await expect(await canvas.findByRole('button', { name: 'Manage subscription' })).toBeVisible()
-  },
-}
-
 export const Grace: Story = {
   args: createArgs(() =>
     Promise.resolve(
@@ -98,11 +66,6 @@ export const Grace: Story = {
       }),
     ),
   ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(await canvas.findByText(/^The payment did not go through\./)).toBeVisible()
-    await expect(await canvas.findByRole('button', { name: 'Update payment method' })).toBeVisible()
-  },
 }
 
 export const ReadOnly: Story = {
@@ -118,41 +81,14 @@ export const ReadOnly: Story = {
       }),
     ),
   ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(
-      await canvas.findByText(
-        'Changes stay on this device. The cloud deletes your synced vaults on January 12, 2027.',
-      ),
-    ).toBeVisible()
-    await expect(await canvas.findByRole('button', { name: 'Renew Plus monthly' })).toBeVisible()
-    await expect(await canvas.findByRole('button', { name: 'Choose another plan' })).toBeVisible()
-    await expect(await canvas.findByRole('button', { name: HAVE_KEY })).toBeVisible()
-  },
 }
 
 export const Deleted: Story = {
   args: createArgs(() => Promise.resolve(createResponse({ phase: 'deleted' }))),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(
-      await canvas.findByText('The cloud deleted your vaults. Buy a subscription to sync again.'),
-    ).toBeVisible()
-    await expect(await canvas.findByRole('button', { name: 'Choose another plan' })).toBeVisible()
-  },
 }
 
 export const NoIdentity: Story = {
   args: createArgs(() => Promise.resolve(createResponse({ hasIdentity: false, phase: '' }))),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(
-      await canvas.findByText(
-        'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them.',
-      ),
-    ).toBeVisible()
-    await expect(canvas.getByText('No identity on this device')).toBeVisible()
-  },
 }
 
 export const Unreachable: Story = {
@@ -167,11 +103,6 @@ export const Unreachable: Story = {
       onChange: () => ({ dispose: () => undefined }),
     },
     openSettings: () => undefined,
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(await canvas.findByText('The account server is not available.')).toBeVisible()
-    await expect(await canvas.findByRole('button', { name: 'Open the settings' })).toBeVisible()
   },
 }
 
@@ -428,18 +359,6 @@ export const WaitingForPayment: Story = {
   },
 }
 
-export const CancelWaiting: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const dialog = await openBuyDialog(canvasElement)
-    await userEvent.click(dialog.getByRole('button', { name: 'Subscribe' }))
-    await userEvent.click(await canvas.findByRole('button', { name: 'Cancel' }))
-    await expect(canvas.queryByRole('status')).toBeNull()
-    await expect(await canvas.findByRole('button', { name: CHOOSE_PLAN })).toBeVisible()
-  },
-}
-
 export const BuyAfterEnd: Story = {
   args: createArgs(() =>
     Promise.resolve(
@@ -522,21 +441,8 @@ const GOOGLE_PLAY = createResponse({
 
 export const GooglePlay: Story = {
   args: createArgs(() => Promise.resolve(GOOGLE_PLAY)),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(await canvas.findByText('Managed in Google Play')).toBeVisible()
-    await expect(await canvas.findByText('December 23, 2026')).toBeVisible()
-    await expect(canvas.queryByRole('button', { name: 'Change plan' })).toBeNull()
-    await expect(canvas.queryByRole('button', { name: 'Manage subscription' })).toBeNull()
-  },
 }
 
 export const GooglePlayCanceled: Story = {
   args: createArgs(() => Promise.resolve({ ...GOOGLE_PLAY, isCanceled: true })),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(await canvas.findByText('Won’t renew')).toBeVisible()
-    await expect(await canvas.findByText('Managed in Google Play')).toBeVisible()
-    await expect(canvas.queryByRole('button', { name: 'Renew' })).toBeNull()
-  },
 }

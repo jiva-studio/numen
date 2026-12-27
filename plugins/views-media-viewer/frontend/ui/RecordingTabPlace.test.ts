@@ -50,58 +50,28 @@ describe('the place a recording tab opens at', () => {
   })
 })
 
-describe('the place a recording tab saves when it closes', () => {
-  it('is the current time while it owns the shared player', async () => {
-    const { tab, player, savePlace } = mountTab(null)
-    await flush()
-    player.seek(TALK_URL, 42_000)
-
-    tab.unmount()
-
-    expect(savePlace).toHaveBeenLastCalledWith({ t: [42, 42] })
-  })
-
-  it('is nothing while another recording owns the shared player', async () => {
-    const { tab, player, savePlace } = mountTab({ t: [42, 42] })
-    await flush()
-    player.seek(OTHER_URL, 0)
-    savePlace.mockClear()
-
-    tab.unmount()
-
-    expect(savePlace).not.toHaveBeenCalled()
-  })
-})
-
-describe('the place a recording tab reports to the window', () => {
-  it('is the current time in seconds when it closes while it owns the shared player', async () => {
-    const { tab, player, reportPlace } = mountTab(null)
+describe('the place a recording tab saves and reports when it closes', () => {
+  it('is the current time in seconds while it owns the shared player', async () => {
+    const { tab, player, savePlace, reportPlace } = mountTab(null)
     await flush()
     player.seek(TALK_URL, 66_500)
 
     tab.unmount()
 
+    expect(savePlace).toHaveBeenLastCalledWith({ t: [66.5, 66.5] })
     expect(reportPlace).toHaveBeenLastCalledWith(JSON.stringify({ positionSeconds: 66.5 }))
   })
 
-  it('is a time past an hour, in seconds, when it closes there', async () => {
-    const { tab, player, reportPlace } = mountTab(null)
-    await flush()
-    player.seek(TALK_URL, 3_723_900)
-
-    tab.unmount()
-
-    expect(reportPlace).toHaveBeenLastCalledWith(JSON.stringify({ positionSeconds: 3723.9 }))
-  })
-
   it('is nothing while another recording owns the shared player', async () => {
-    const { tab, player, reportPlace } = mountTab({ t: [42, 42] })
+    const { tab, player, savePlace, reportPlace } = mountTab({ t: [42, 42] })
     await flush()
     player.seek(OTHER_URL, 0)
+    savePlace.mockClear()
     reportPlace.mockClear()
 
     tab.unmount()
 
+    expect(savePlace).not.toHaveBeenCalled()
     expect(reportPlace).not.toHaveBeenCalled()
   })
 })

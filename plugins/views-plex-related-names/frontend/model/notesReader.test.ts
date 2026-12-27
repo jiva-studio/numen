@@ -1,6 +1,7 @@
 /**
  * The reader that the views of the plex share: one read of the notes related to a note, however many
- * views show it, kept while a view uses it and read again when the vault changes it.
+ * views show it, kept while a view uses it and read again when the vault changes it. The notes that
+ * views ask for in the same tick are read with one call of the vault.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
@@ -9,7 +10,9 @@ import { createNotesReader, type NoteLease } from './notesReader'
 
 const PEAR = 'notes/Pear rows.md'
 const QUINCE = 'notes/Quince.md'
+const MEDLAR = 'notes/Medlar.md'
 const SETTLE_MS = 5000
+const MOST_PATHS_PER_CALL = 64
 
 const BEYOND = 'notes/Beyond.md'
 
@@ -37,6 +40,23 @@ const createGraph = (
   noteConnections: [],
 })
 
+const UNKNOWN: NoteGraph = {
+  focus: { path: '', title: '' },
+  focusType: 'note',
+  related: [],
+  noteConnections: [],
+}
+
+const getRelatedOf = (path: string) => `${path}/related.md`
+
+interface Call {
+  readonly paths: readonly string[]
+  readonly depth: number | undefined
+  resolve(graphs: readonly NoteGraph[]): void
+  reject(error: unknown): void
+}
+
+/** One note of a call. The call is answered once every note of it is. */
 interface Pending {
   readonly path: string
   readonly depth: number | undefined
@@ -45,20 +65,24 @@ interface Pending {
 }
 
 const createRig = () => {
+  const calls: Call[] = []
   const pending: Pending[] = []
   const handlers = new Set<(event: VaultChangeEvent) => void | Promise<void>>()
   const reported: unknown[] = []
   const reader = createNotesReader({
     notes: {
       listRelatedNotes: (paths: readonly string[], depth?: 1 | 2) =>
-        Promise.all(
-          paths.map(
-            (path) =>
-              new Promise<NoteGraph>((resolve, reject) => {
-                pending.push({ path, depth, resolve, reject })
-              }),
-          ),
-        ),
+        new Promise<readonly NoteGraph[]>((resolve, reject) => {
+          calls.push({ paths, depth, resolve, reject })
+          const graphs = new Map<string, NoteGraph>()
+          for (const path of paths) {
+            const resolveOne = (graph: NoteGraph) => {
+              graphs.set(path, graph)
+              if (graphs.size === paths.length) resolve(paths.map((one) => graphs.get(one)!))
+            }
+            pending.push({ path, depth, resolve: resolveOne, reject })
+          }
+        }),
     },
     events: {
       onVaultChange: (handler): Disposable => {
@@ -85,6 +109,10 @@ const createRig = () => {
       })
     await flushPromises()
   }
+  const answerCall = async (call: Call) => {
+    call.resolve(call.paths.map((path) => createGraph(path, [getRelatedOf(path)], call.depth)))
+    await flushPromises()
+  }
   const emit = async (event: VaultChangeEvent) => {
     await Promise.all(
       [...handlers].map(async (one) => {
@@ -96,7 +124,7 @@ const createRig = () => {
     await vi.advanceTimersByTimeAsync(SETTLE_MS)
     await flushPromises()
   }
-  return { reader, getReads, answer, emit, settle, reported, handlers }
+  return { reader, calls, getReads, answer, answerCall, emit, settle, reported, handlers }
 }
 
 const getRelatedPaths = (lease: NoteLease) => lease.noteGraph.value?.related.map((one) => one.path)
@@ -176,6 +204,53 @@ describe('the reader of the related notes', () => {
 
     expect(getReads()).toHaveLength(0)
     expect(lease.noteGraph.value).toBeNull()
+  })
+
+  it('does not start a second read while an in-flight read is still running', async () => {
+    const { reader, getReads } = createRig()
+
+    reader.acquire(PEAR)
+    await flushPromises()
+    expect(getReads(PEAR)).toHaveLength(1)
+
+    reader.acquire(PEAR)
+    await flushPromises()
+    expect(getReads(PEAR)).toHaveLength(1)
+  })
+
+  it('handles missing answer entries and clears isReading so a later acquire reads again', async () => {
+    const listRelatedNotes = vi.fn(async () => [] as NoteGraph[])
+    const reader = createNotesReader({
+      notes: { listRelatedNotes },
+      events: { onVaultChange: () => ({ dispose: () => undefined }) },
+      reportFailure: () => undefined,
+    })
+
+    const first = reader.acquire(PEAR)
+    await flushPromises()
+    expect(first.noteGraph.value).toBeNull()
+    expect(first.isLoaded.value).toBe(true)
+
+    reader.acquire(PEAR)
+    await flushPromises()
+    expect(listRelatedNotes).toHaveBeenCalledTimes(2)
+  })
+
+  it('marks a cached note from peekRelatedNote as loaded immediately', () => {
+    const cached = createGraph(PEAR, ['notes/Rootstock list.md'], 1)
+    const listRelatedNotes = vi.fn(async () => [cached])
+    const reader = createNotesReader({
+      notes: {
+        listRelatedNotes,
+        peekRelatedNote: (path) => (path === PEAR ? cached : undefined),
+      },
+      events: { onVaultChange: () => ({ dispose: () => undefined }) },
+      reportFailure: () => undefined,
+    })
+
+    const lease = reader.acquire(PEAR)
+    expect(lease.isLoaded.value).toBe(true)
+    expect(lease.noteGraph.value).toStrictEqual(cached)
   })
 })
 
@@ -378,6 +453,52 @@ describe('the reader while the vault changes', () => {
     expect(handlers.size).toBe(0)
     expect(getReads()).toHaveLength(2)
   })
+
+  it('schedules no timer when no entries exist, debounces bursts, and clears changed after flushing', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout')
+    const { reader, answer, emit, settle, getReads } = createRig()
+
+    await emit({ paths: [PEAR] })
+    expect(vi.getTimerCount()).toBe(0)
+    expect(clearSpy).not.toHaveBeenCalled()
+
+    const lease = reader.acquire(PEAR)
+    await answer(PEAR, [])
+
+    await emit({ paths: [PEAR] })
+    expect(clearSpy).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(300)
+    await emit({ paths: [PEAR] })
+    expect(clearSpy).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(300)
+    expect(getReads(PEAR)).toHaveLength(1)
+
+    await settle()
+    expect(getReads(PEAR)).toHaveLength(2)
+
+    lease.release()
+    await emit({ paths: [PEAR] })
+    expect(vi.getTimerCount()).toBe(0)
+    clearSpy.mockRestore()
+  })
+
+  it('clears queued reads on dispose and does not call clearTimeout when no timer is pending', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout')
+    const { reader, getReads } = createRig()
+
+    reader.acquire(PEAR)
+    reader.dispose()
+    await flushPromises()
+
+    expect(getReads(PEAR)).toHaveLength(0)
+    expect(clearSpy).not.toHaveBeenCalled()
+    clearSpy.mockRestore()
+  })
 })
 
 describe('the reader when a read fails', () => {
@@ -488,115 +609,202 @@ describe('the reader when a note is read again before the first read is answered
   })
 })
 
-describe('the reader edge cases for batching, caching, timers, and disposal', () => {
-  it('batches multiple paths acquired in one tick into a single listRelatedNotes call', async () => {
-    const listRelatedNotes = vi.fn(async (paths: readonly string[]) =>
-      paths.map((path) => createGraph(path, [], 1)),
-    )
-    const reader = createNotesReader({
-      notes: { listRelatedNotes },
-      events: { onVaultChange: () => ({ dispose: () => undefined }) },
-      reportFailure: () => undefined,
-    })
+describe('the reads of the notes that views ask for in one tick', () => {
+  it('reads the notes that views ask for in the same tick with one call holding all their paths', async () => {
+    const { reader, calls } = createRig()
+
+    reader.acquire(PEAR)
+    reader.acquire(QUINCE)
+    reader.acquire(MEDLAR)
+    await flushPromises()
+
+    expect(calls.map((one) => one.paths)).toStrictEqual([[PEAR, QUINCE, MEDLAR]])
+  })
+
+  it('makes no call before the tick that the views ask in has ended', () => {
+    const { reader, calls } = createRig()
+
+    reader.acquire(PEAR)
+    reader.acquire(QUINCE)
+
+    expect(calls).toHaveLength(0)
+  })
+
+  it('reads the notes that views ask for in two ticks with two calls', async () => {
+    const { reader, calls } = createRig()
 
     reader.acquire(PEAR)
     reader.acquire(QUINCE)
     await flushPromises()
+    reader.acquire(MEDLAR)
+    await flushPromises()
 
-    expect(listRelatedNotes).toHaveBeenCalledTimes(1)
-    expect(listRelatedNotes).toHaveBeenCalledWith([PEAR, QUINCE], 1)
+    expect(calls.map((one) => one.paths)).toStrictEqual([[PEAR, QUINCE], [MEDLAR]])
   })
 
-  it('does not start a second read while an in-flight read is still running', async () => {
-    const { reader, getReads } = createRig()
+  it('puts a note that two views ask for in one tick once in the call', async () => {
+    const { reader, calls } = createRig()
+
+    reader.acquire(PEAR)
+    reader.acquire(QUINCE)
+    reader.acquire(PEAR)
+    await flushPromises()
+
+    expect(calls.map((one) => one.paths)).toStrictEqual([[PEAR, QUINCE]])
+  })
+
+  it('leaves out of the call a note whose only view left before the call', async () => {
+    const { reader, calls } = createRig()
+
+    const gone = reader.acquire(PEAR)
+    reader.acquire(QUINCE)
+    gone.release()
+    await flushPromises()
+
+    expect(calls.map((one) => one.paths)).toStrictEqual([[QUINCE]])
+  })
+
+  it('makes no call when every view left before the call', async () => {
+    const { reader, calls } = createRig()
+
+    reader.acquire(PEAR).release()
+    await flushPromises()
+
+    expect(calls).toHaveLength(0)
+  })
+})
+
+describe('the answers of a call', () => {
+  it('gives each view the graph at the place of its note in the call', async () => {
+    const { reader, calls, answerCall } = createRig()
+    const pear = reader.acquire(PEAR)
+    const quince = reader.acquire(QUINCE)
+    const medlar = reader.acquire(MEDLAR)
+    await flushPromises()
+
+    expect(calls).toHaveLength(1)
+    await answerCall(calls[0]!)
+
+    expect(getRelatedPaths(pear)).toStrictEqual([getRelatedOf(PEAR)])
+    expect(getRelatedPaths(quince)).toStrictEqual([getRelatedOf(QUINCE)])
+    expect(getRelatedPaths(medlar)).toStrictEqual([getRelatedOf(MEDLAR)])
+  })
+
+  it('gives both views of one note the graph of the note', async () => {
+    const { reader, calls, answerCall } = createRig()
+    const above = reader.acquire(PEAR)
+    const quince = reader.acquire(QUINCE)
+    const below = reader.acquire(PEAR)
+    await flushPromises()
+
+    expect(calls).toHaveLength(1)
+    await answerCall(calls[0]!)
+
+    expect(getRelatedPaths(above)).toStrictEqual([getRelatedOf(PEAR)])
+    expect(getRelatedPaths(below)).toStrictEqual([getRelatedOf(PEAR)])
+    expect(getRelatedPaths(quince)).toStrictEqual([getRelatedOf(QUINCE)])
+  })
+
+  it('clears only the view of a note that is not in the vault', async () => {
+    const { reader, calls, reported } = createRig()
+    const pear = reader.acquire(PEAR)
+    const quince = reader.acquire(QUINCE)
+    const medlar = reader.acquire(MEDLAR)
+    await flushPromises()
+
+    expect(calls).toHaveLength(1)
+    calls[0]!.resolve([
+      createGraph(PEAR, [getRelatedOf(PEAR)], 1),
+      UNKNOWN,
+      createGraph(MEDLAR, [getRelatedOf(MEDLAR)], 1),
+    ])
+    await flushPromises()
+
+    expect(getRelatedPaths(pear)).toStrictEqual([getRelatedOf(PEAR)])
+    expect(quince.noteGraph.value).toBeNull()
+    expect(getRelatedPaths(medlar)).toStrictEqual([getRelatedOf(MEDLAR)])
+    expect(reported).toHaveLength(0)
+  })
+
+  it('reports a failed call once, however many views wait for it', async () => {
+    const { reader, calls, reported } = createRig()
+    const leases = [PEAR, QUINCE, MEDLAR].map((one) => reader.acquire(one))
+    await flushPromises()
+
+    expect(calls).toHaveLength(1)
+    const failure = new Error('the vault is busy')
+    calls[0]!.reject(failure)
+    await flushPromises()
+
+    expect(reported).toStrictEqual([failure])
+    expect(leases.map((one) => one.noteGraph.value)).toStrictEqual([null, null, null])
+  })
+
+  it('reads again the notes of a failed call for a view that asks after it', async () => {
+    const { reader, calls } = createRig()
+    reader.acquire(PEAR)
+    reader.acquire(QUINCE)
+    await flushPromises()
+    expect(calls).toHaveLength(1)
+    calls[0]!.reject(new Error('the vault is busy'))
+    await flushPromises()
 
     reader.acquire(PEAR)
     await flushPromises()
-    expect(getReads(PEAR)).toHaveLength(1)
 
-    reader.acquire(PEAR)
-    await flushPromises()
-    expect(getReads(PEAR)).toHaveLength(1)
+    expect(calls.map((one) => one.paths)).toStrictEqual([[PEAR, QUINCE], [PEAR]])
   })
 
-  it('handles missing answer entries and clears isReading so a later acquire reads again', async () => {
-    const listRelatedNotes = vi.fn(async () => [] as NoteGraph[])
-    const reader = createNotesReader({
-      notes: { listRelatedNotes },
-      events: { onVaultChange: () => ({ dispose: () => undefined }) },
-      reportFailure: () => undefined,
-    })
-
-    const first = reader.acquire(PEAR)
+  it('splits the notes of one tick into calls of at most 64 notes and gives each view its own graph', async () => {
+    const { reader, calls, answerCall } = createRig()
+    const paths = Array.from({ length: 70 }, (_, index) => `notes/Leaf ${index + 1}.md`)
+    const leases = paths.map((one) => reader.acquire(one))
     await flushPromises()
-    expect(first.noteGraph.value).toBeNull()
-    expect(first.isLoaded.value).toBe(true)
 
-    reader.acquire(PEAR)
-    await flushPromises()
-    expect(listRelatedNotes).toHaveBeenCalledTimes(2)
+    expect(calls.map((one) => one.paths.length)).toStrictEqual([MOST_PATHS_PER_CALL, 6])
+    expect(calls.flatMap((one) => one.paths)).toStrictEqual(paths)
+    for (const call of calls) await answerCall(call)
+
+    expect(leases.map(getRelatedPaths)).toStrictEqual(paths.map((one) => [getRelatedOf(one)]))
   })
+})
 
-  it('marks a cached note from peekRelatedNote as loaded immediately', () => {
-    const cached = createGraph(PEAR, ['notes/Rootstock list.md'], 1)
-    const listRelatedNotes = vi.fn(async () => [cached])
-    const reader = createNotesReader({
-      notes: {
-        listRelatedNotes,
-        peekRelatedNote: (path) => (path === PEAR ? cached : undefined),
-      },
-      events: { onVaultChange: () => ({ dispose: () => undefined }) },
-      reportFailure: () => undefined,
-    })
-
-    const lease = reader.acquire(PEAR)
-    expect(lease.isLoaded.value).toBe(true)
-    expect(lease.noteGraph.value).toStrictEqual(cached)
-  })
-
-  it('schedules no timer when no entries exist, debounces bursts, and clears changed after flushing', async () => {
+describe('the reads that the vault makes again', () => {
+  it('reads the changed notes again with one call', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const clearSpy = vi.spyOn(globalThis, 'clearTimeout')
-    const { reader, answer, emit, settle, getReads } = createRig()
+    const { reader, calls, answerCall, emit, settle } = createRig()
+    reader.acquire(PEAR)
+    reader.acquire(QUINCE)
+    reader.acquire(MEDLAR)
+    await flushPromises()
+    expect(calls).toHaveLength(1)
+    await answerCall(calls[0]!)
 
-    await emit({ paths: [PEAR] })
-    expect(vi.getTimerCount()).toBe(0)
-    expect(clearSpy).not.toHaveBeenCalled()
-
-    const lease = reader.acquire(PEAR)
-    await answer(PEAR, [])
-
-    await emit({ paths: [PEAR] })
-    expect(clearSpy).not.toHaveBeenCalled()
-    expect(vi.getTimerCount()).toBe(1)
-
-    await vi.advanceTimersByTimeAsync(300)
-    await emit({ paths: [PEAR] })
-    expect(clearSpy).toHaveBeenCalledTimes(1)
-
-    await vi.advanceTimersByTimeAsync(300)
-    expect(getReads(PEAR)).toHaveLength(1)
-
+    await emit({ paths: [PEAR, MEDLAR] })
+    await emit({ paths: [QUINCE] })
     await settle()
-    expect(getReads(PEAR)).toHaveLength(2)
 
-    lease.release()
-    await emit({ paths: [PEAR] })
-    expect(vi.getTimerCount()).toBe(0)
-    clearSpy.mockRestore()
+    expect(calls.map((one) => [...one.paths].sort())).toStrictEqual([
+      [MEDLAR, PEAR, QUINCE].sort(),
+      [MEDLAR, PEAR, QUINCE].sort(),
+    ])
   })
 
-  it('clears queued reads on dispose and does not call clearTimeout when no timer is pending', async () => {
+  it('reads every note in use again with one call for a change that names no note', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const clearSpy = vi.spyOn(globalThis, 'clearTimeout')
-    const { reader, getReads } = createRig()
-
+    const { reader, calls, answerCall, emit, settle } = createRig()
     reader.acquire(PEAR)
-    reader.dispose()
+    reader.acquire(QUINCE)
     await flushPromises()
+    expect(calls).toHaveLength(1)
+    await answerCall(calls[0]!)
 
-    expect(getReads(PEAR)).toHaveLength(0)
-    expect(clearSpy).not.toHaveBeenCalled()
-    clearSpy.mockRestore()
+    await emit({})
+    await settle()
+
+    expect(calls.map((one) => [...one.paths].sort())).toStrictEqual([
+      [PEAR, QUINCE].sort(),
+      [PEAR, QUINCE].sort(),
+    ])
   })
 })

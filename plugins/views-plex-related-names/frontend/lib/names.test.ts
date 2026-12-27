@@ -85,14 +85,16 @@ describe('listNames', () => {
     ])
   })
 
-  it('keeps the first relation of the order for a note related in several ways', () => {
-    const [name] = listNames(
+  it('names a note related in several ways once, in the first relation of the order', () => {
+    const names = listNames(
       createGraph([relate('Pollination', 'reference', 'outgoing'), relate('Pollination', 'child')]),
       'below',
       6,
     )
 
-    expect([name?.relation, name?.direction]).toStrictEqual(['child', undefined])
+    expect(names.map((one) => [one.title, one.relation, one.direction])).toStrictEqual([
+      ['Pollination', 'child', undefined],
+    ])
   })
 
   it('carries no relation from a note beyond a related note', () => {

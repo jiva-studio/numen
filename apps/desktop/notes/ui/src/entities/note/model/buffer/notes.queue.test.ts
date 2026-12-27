@@ -221,12 +221,14 @@ describe('the queue of an open note', () => {
   })
 
   describe('a write', () => {
+    const request = { path: 'Note.md', body: 'text', baseline: null, unansweredText: null }
+
     it('passes the file it wrote to the tab and lets a closing tab go on', async () => {
       const { queue, turned, resumed } = setup({
         write: async () => asValue({ body: '', at: '1:0: 2 v2' }),
       })
 
-      await queue.write('a', { path: 'Note.md', body: 'text', baseline: null })
+      await queue.write('a', request)
 
       expect(turned).toEqual([['a', { kind: 'written', answer: { kind: 'ok', at: '1:0: 2 v2' } }]])
       expect(resumed).toEqual(['a'])
@@ -235,43 +237,70 @@ describe('the queue of an open note', () => {
     it('passes an empty file mark where the write names none', async () => {
       const { queue, turned } = setup({ write: async () => asValue({ body: '' }) })
 
-      await queue.write('a', { path: 'Note.md', body: 'text', baseline: null })
+      await queue.write('a', request)
 
       expect(turned).toEqual([['a', { kind: 'written', answer: { kind: 'ok', at: '' } }]])
     })
 
-    it('reports a file that changed as changed', async () => {
+    it('reports a file that changed at every attempt as changed', async () => {
       const { queue, turned, resumed } = setup({ write: async () => asFailure('changed') })
 
-      await queue.write('a', { path: 'Note.md', body: 'text', baseline: null })
+      await queue.write('a', request)
 
-      expect(turned).toEqual([['a', { kind: 'written', answer: { kind: 'changed' } }]])
+      expect(turned).toEqual([
+        ['a', { kind: 'written', answer: { kind: 'error', error: 'changed' } }],
+      ])
       expect(resumed).toEqual(['a'])
     })
 
     it('reports any other failure by the name the tab knows it by', async () => {
       const { queue, turned } = setup({ write: async () => asFailure('invalidName') })
 
-      await queue.write('a', { path: 'Note.md', body: 'text', baseline: null })
+      await queue.write('a', request)
 
       expect(turned).toEqual([
         ['a', { kind: 'written', answer: { kind: 'error', error: 'unreadable' } }],
       ])
     })
 
-    it('reports a call that threw as unreachable, and lets a closing tab go on', async () => {
+    it('reports a missing note with the path it was written to', async () => {
+      const { queue, turned } = setup({ write: async () => asFailure('notFound') })
+
+      await queue.write('a', request)
+
+      expect(turned).toEqual([
+        ['a', { kind: 'written', answer: { kind: 'missing', path: 'Note.md' } }],
+      ])
+    })
+
+    it('reports a call that threw as unanswered, and lets a closing tab go on', async () => {
       const { queue, turned, resumed } = setup({
         write: async () => {
           throw new Error('down')
         },
       })
 
-      await queue.write('a', { path: 'Note.md', body: 'text', baseline: null })
+      await queue.write('a', request)
 
+      expect(turned).toEqual([['a', { kind: 'written', answer: { kind: 'unanswered' } }]])
+      expect(resumed).toEqual(['a'])
+    })
+
+    it('sends nothing while it cannot read what became of a text that got no answer', async () => {
+      const write = vi.fn(async () => asValue({ body: '' }))
+      const { queue, turned } = setup({
+        read: async () => {
+          throw new Error('down')
+        },
+        write,
+      })
+
+      await queue.write('a', { ...request, unansweredText: 'before' })
+
+      expect(write).not.toHaveBeenCalled()
       expect(turned).toEqual([
         ['a', { kind: 'written', answer: { kind: 'error', error: 'unreachable' } }],
       ])
-      expect(resumed).toEqual(['a'])
     })
   })
 })

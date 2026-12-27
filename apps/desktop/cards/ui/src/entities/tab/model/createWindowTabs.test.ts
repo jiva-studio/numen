@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { onScopeDispose } from 'vue'
+import { effectScope, onScopeDispose } from 'vue'
 import type { AnyTabKind } from '@numen/plugin-host'
 import { createWindowTabs } from './createWindowTabs'
 
@@ -36,6 +36,32 @@ describe('createWindowTabs', () => {
     expect(tabs.frontPlugins.value).toStrictEqual([])
   })
 
+  it('puts a main-pane kind without an order after a negative order and before a positive one', () => {
+    const tabs = createWindowTabs()
+    tabs.registerKind(createKind('second', 'md.numen.a', 2).tabKind)
+    tabs.registerKind({
+      ...createKind('no-order', 'md.numen.b').tabKind,
+      display: { placement: { pane: 'main' } as never },
+    })
+
+    expect(tabs.front.value?.kind).toBe('no-order')
+    tabs.registerKind(createKind('negative', 'md.numen.c', -1).tabKind)
+    expect(tabs.front.value?.kind).toBe('negative')
+  })
+
+  it('keeps the state of the tab when the scope it was opened in stops', () => {
+    const tabs = createWindowTabs()
+    const kind = createKind('review', 'md.numen.a', 0)
+    tabs.registerKind(kind.tabKind)
+    const parent = effectScope()
+
+    parent.run(() => tabs.openTab('physics'))
+    parent.stop()
+
+    expect(kind.released).toStrictEqual([])
+    expect(tabs.tab.value?.vault).toBe('physics')
+  })
+
   it('opens the front kind on a vault and replaces its tab when opened again', () => {
     const tabs = createWindowTabs()
     const kind = createKind('review', 'md.numen.a', 0)
@@ -48,6 +74,7 @@ describe('createWindowTabs', () => {
     expect(first?.vault).toBe('physics')
     expect(first?.state).toStrictEqual({ vault: 'physics', id: 'review#1' })
     expect(tabs.tab.value?.vault).toBe('words')
+    expect(tabs.tab.value?.id).toBe('review#2')
     expect(kind.destroyed).toEqual([first?.id])
     expect(kind.released).toEqual([first?.id])
   })

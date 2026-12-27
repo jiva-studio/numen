@@ -254,7 +254,7 @@ test('the files a Vitest config reaches through its imports are read for the tes
 
 test('the phone keeps the Storybook utilities its Vitest config imports through its Storybook config', () => {
   const phone = getTargets().find((one) => one.at === 'apps/mobile/notes/ui')
-  assert.ok(phone.testdata.includes('libs/plugin/sdk-ts/stories/.storybook'))
+  assert.ok(phone.testdata.includes('tools/plugin-stories/.storybook'))
   assert.ok(phone.testdata.includes('libs/plugin/sdk-ts/src'))
 })
 

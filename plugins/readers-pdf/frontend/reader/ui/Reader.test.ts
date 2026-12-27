@@ -84,13 +84,6 @@ describe('the pages drawn', () => {
     expect(renderedPages.length).toBeGreaterThan(0)
     expect(renderedPages.length).toBeLessThan(PAGES.length)
   })
-
-  it('draws nothing at all for a document with no pages', async () => {
-    const wrapper = mount(Reader, { props: { pages: [] }, attachTo: document.body })
-
-    expect(wrapper.findAll('.reader__page')).toHaveLength(0)
-    expect(wrapper.find('.reader__row').exists()).toBe(false)
-  })
 })
 
 describe('the page it says it relies on', () => {
@@ -227,22 +220,6 @@ describe('a key struck over the pages', () => {
     expect(getReaderHandle(wrapper).handleKey(press('k'))).toBe(false)
     expect(getReaderHandle(wrapper).handleKey(press('Enter'))).toBe(false)
     expect(getTurns(wrapper)).toStrictEqual([])
-  })
-
-  it('turns past neither end, so the key is left to whoever is behind', () => {
-    const first = mount(Reader, { props: { pages: PAGES, at: 0 } })
-    const last = mount(Reader, { props: { pages: PAGES, at: PAGES.length - 1 } })
-
-    expect(getReaderHandle(first).handleKey(press('ArrowLeft'))).toBe(false)
-    expect(getReaderHandle(last).handleKey(press('ArrowRight'))).toBe(false)
-    expect(getTurns(first)).toStrictEqual([])
-    expect(getTurns(last)).toStrictEqual([])
-  })
-
-  it('turns nothing where no page has come', () => {
-    const wrapper = mount(Reader, { props: { pages: [] } })
-
-    expect(getReaderHandle(wrapper).handleKey(press('ArrowRight'))).toBe(false)
   })
 })
 

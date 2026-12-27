@@ -75,10 +75,6 @@ function onKeep() {
   props.state?.keepMine?.()
 }
 
-function onTake() {
-  props.state?.takeFile?.()
-}
-
 function onDismiss() {
   isDismissed.value = true
 }
@@ -97,12 +93,7 @@ function onOpen(url: string) {
   <div class="markdown-note-editor note">
     <div v-if="fileConflict" class="caution" role="alert">
       <span class="caution__text">{{ WORDS[fileConflict] }}</span>
-      <Button size="small" @click="onKeep">
-        {{ fileConflict === 'gone' ? WORDS.makeAgain : WORDS.keep }}
-      </Button>
-      <Button v-if="fileConflict === 'stale'" variant="outline" size="small" @click="onTake">
-        {{ WORDS.take }}
-      </Button>
+      <Button size="small" @click="onKeep">{{ WORDS.makeAgain }}</Button>
     </div>
     <div v-else-if="displayErrorMessage && !isDismissed" class="caution" role="alert">
       <span class="caution__text">{{ displayErrorMessage }}</span>

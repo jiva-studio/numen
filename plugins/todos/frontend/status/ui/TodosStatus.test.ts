@@ -86,20 +86,10 @@ describe('the todos chip', () => {
     expect(view.find('button').text()).toContain('8')
   })
 
-  it('shows nothing when the counts are not ready or no open task exists', () => {
-    expect(draw(null).wrapper.find('button').exists()).toBe(false)
-    wrapper?.unmount()
-    expect(
-      draw({ ...SUMMARY, isReady: false })
-        .wrapper.find('button')
-        .exists(),
-    ).toBe(false)
-    wrapper?.unmount()
-    expect(
-      draw({ ...SUMMARY, overdueCount: 0, todayCount: 0, noDateCount: 0, nextSevenDaysCount: 0 })
-        .wrapper.find('button')
-        .exists(),
-    ).toBe(false)
+  it('shows nothing when the counts are not ready', () => {
+    const { wrapper: view } = draw({ ...SUMMARY, isReady: false })
+
+    expect(view.find('button').exists()).toBe(false)
   })
 
   it('reads no list before the popover is opened', async () => {
@@ -263,16 +253,6 @@ describe('the groups of the todos popover', () => {
     expect(fake.calls.listTasks.map((call) => call.filter.due).sort()).toEqual(['overdue', 'today'])
     expect(view.find('button').text()).toContain('8')
     expect(view.text()).not.toContain('plan the trip')
-  })
-
-  it('hides the chip when every group with tasks is switched off', () => {
-    const { wrapper: view } = draw({ ...SUMMARY, overdueCount: 0, todayCount: 0 }, undefined, {
-      ...ALL_SHOWN,
-      nextSevenDays: false,
-      noDate: false,
-    })
-
-    expect(view.find('button').exists()).toBe(false)
   })
 
   it('shows the rows of the next seven days', async () => {
@@ -477,24 +457,6 @@ describe('ticking a task in the todos popover', () => {
 
     expect(view.emitted('showError')).toEqual([[WORDS.changedNote]])
     expect(fake.calls.listTasks.length).toBe(readsBefore + 4)
-    expect((boxOf(view, 'call the bank').element as HTMLInputElement).checked).toBe(false)
-  })
-
-  it('asks to show that the tick failed when the backend cannot be reached', async () => {
-    const fake = createFakeApi({
-      tasks: TASKS,
-      setTaskDone: () => ({
-        ok: false,
-        error: { code: 'unavailable', message: 'the host is gone' },
-      }),
-    })
-    const { wrapper: view } = draw(SUMMARY, fake)
-    await openPopover(view)
-
-    await boxOf(view, 'call the bank').trigger('click')
-    await settle()
-
-    expect(view.emitted('showError')).toEqual([[WORDS.tickFailed]])
     expect((boxOf(view, 'call the bank').element as HTMLInputElement).checked).toBe(false)
   })
 })

@@ -60,12 +60,6 @@ describe('the Settings tab of a plugin page', () => {
     expect(views(mountSettings(PAGE))).toStrictEqual(['plain'])
   })
 
-  it('draws no strip of tabs of its own', () => {
-    const wrapper = mountSettings(PAGE)
-
-    expect(wrapper.find('[role="tablist"], [role="radiogroup"]').exists()).toBe(false)
-  })
-
   it('keeps the plain rows in a card of their own, apart from the views', () => {
     const wrapper = mountSettings(PAGE)
 

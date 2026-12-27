@@ -34,6 +34,7 @@ LANDING  := apps/landing
 
 ICON     := tools/build-icons
 STORIES  := tools/ci-stories
+PLUGIN_STORIES := tools/plugin-stories
 COMMANDS := tools/ci-commands
 PLUGIN_VERSIONS := tools/plugin-versions
 PLUGIN_INDEX := tools/build-plugin-index
@@ -188,7 +189,7 @@ plugins_clean: ## remove what every plugin built
 
 .PHONY: plugins_stories
 plugins_stories: lib_ui_components_build ## draw the stories of every plugin, one engine at a time
-	node $(STORIES)/run.mjs $(PLUGIN_SDK)/stories plugins
+	node $(STORIES)/run.mjs $(PLUGIN_STORIES) plugins $(PLUGIN_STORIES)/src
 
 # Each plugin is packaged from a copy in a temporary folder whose manifest carries the version read from
 # git, so the archive and its name carry that version and the plugin folder keeps 0.0.0.

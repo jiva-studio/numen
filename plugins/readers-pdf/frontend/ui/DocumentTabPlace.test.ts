@@ -65,18 +65,35 @@ const mountTab = (documents: Documents) => {
   return { tab, ranges, savePlace, reportPlace, goToPage }
 }
 
-describe('the place a PDF tab saves when the window moves it', () => {
+describe('the place a PDF tab saves and reports', () => {
+  it('is the page shown, from 1, and the page count when the reader navigates to another page', async () => {
+    const { documents, release } = createDocuments()
+    release()
+    const { tab, savePlace, reportPlace, goToPage } = mountTab(documents)
+    await flush()
+    savePlace.mockClear()
+    reportPlace.mockClear()
+
+    await goToPage(3)
+
+    expect(savePlace).toHaveBeenLastCalledWith({ page: 4, pageCount: 12 })
+    expect(reportPlace).toHaveBeenLastCalledWith(JSON.stringify({ page: 4, pageCount: 12 }))
+    tab.unmount()
+  })
+
   it('is the page of the first range the window sets on an open tab', async () => {
     const { documents, release } = createDocuments()
     release()
-    const { tab, ranges, savePlace } = mountTab(documents)
+    const { tab, ranges, savePlace, reportPlace } = mountTab(documents)
     await flush()
     savePlace.mockClear()
+    reportPlace.mockClear()
 
     ranges.value = [...RANGES]
     await flush()
 
     expect(savePlace).toHaveBeenLastCalledWith({ page: 7, pageCount: 12 })
+    expect(reportPlace).toHaveBeenLastCalledWith(JSON.stringify({ page: 7, pageCount: 12 }))
     tab.unmount()
   })
 
@@ -92,52 +109,8 @@ describe('the place a PDF tab saves when the window moves it', () => {
     expect(savePlace).toHaveBeenLastCalledWith({ page: 7, pageCount: 12 })
     tab.unmount()
   })
-})
 
-describe('the place a PDF tab saves when the reader navigates to another page', () => {
-  it('is the page shown, from 1, and the number of pages of the document', async () => {
-    const { documents, release } = createDocuments()
-    release()
-    const { tab, savePlace, goToPage } = mountTab(documents)
-    await flush()
-    savePlace.mockClear()
-
-    await goToPage(3)
-
-    expect(savePlace).toHaveBeenLastCalledWith({ page: 4, pageCount: 12 })
-    tab.unmount()
-  })
-})
-
-describe('the place a PDF tab reports to the window', () => {
-  it('is the page shown, from 1, and the page count when the reader navigates to another page', async () => {
-    const { documents, release } = createDocuments()
-    release()
-    const { tab, reportPlace, goToPage } = mountTab(documents)
-    await flush()
-    reportPlace.mockClear()
-
-    await goToPage(3)
-
-    expect(reportPlace).toHaveBeenLastCalledWith(JSON.stringify({ page: 4, pageCount: 12 }))
-    tab.unmount()
-  })
-
-  it('is the page of the first range the window sets on an open tab', async () => {
-    const { documents, release } = createDocuments()
-    release()
-    const { tab, ranges, reportPlace } = mountTab(documents)
-    await flush()
-    reportPlace.mockClear()
-
-    ranges.value = [...RANGES]
-    await flush()
-
-    expect(reportPlace).toHaveBeenLastCalledWith(JSON.stringify({ page: 7, pageCount: 12 }))
-    tab.unmount()
-  })
-
-  it('is nothing while the document is loading', async () => {
+  it('is not reported while the document is loading', async () => {
     const { documents } = createDocuments()
     const { tab, reportPlace } = mountTab(documents)
     await flush()

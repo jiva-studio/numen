@@ -1,13 +1,14 @@
 /**
  * The state of a plugin's note tab, and of a view of NOTE_EDITOR, bound to the window's store of open notes.
  *
- * The store writes after typing settles, against the file the tab last read. A file that changed on
- * disk under unsaved text pauses the saving until the person keeps their text or takes the file's;
- * a file that changed with nothing unsaved is shown at once, and a renamed file is followed.
+ * The store writes after typing settles, against the file the tab last read, and the other version of
+ * a file that changed on disk under unsaved text is kept in a conflict copy. A removed file pauses the
+ * saving until the person recreates it; a file that changed with nothing unsaved is shown at once,
+ * and a renamed file is followed.
  */
 import { computed, onScopeDispose, shallowReactive, watch } from 'vue'
 import type { Manifest } from '@numen/core-client'
-import type { EditorHandle, FileConflict, NoteTabState } from '@numen/plugin-sdk'
+import type { EditorHandle, NoteTabState } from '@numen/plugin-sdk'
 import { extractFilename, stripMarkdownExtension } from './pane/pluginView'
 import { createLineReveal } from './customTabReveal'
 import type { NoteBuffer, TabKindHost } from './noteHost'
@@ -17,9 +18,6 @@ export const isNoteEditorKind = (manifest: Manifest | undefined, kind: string): 
   manifest?.contributes?.tabKinds.some((one) => one.kind === kind && one.isNoteEditor) ?? false
 
 const getDefaultName = (path: string): string => stripMarkdownExtension(extractFilename(path))
-
-const getFileConflict = (state: string): FileConflict =>
-  state === 'stale' || state === 'gone' ? state : null
 
 /** What a note tab reads of the window: the notes, how a link resolves, and the workspace that opens it. */
 type LinkDeps = Pick<TabKindHost, 'vault' | 'window'>
@@ -102,10 +100,9 @@ function openStoredNote(
     errorMessage: computed(() => buffer.getErrorMessage(id)),
     wikilinks: createWikilinks(deps, getPath),
     followLink: createLinkFollower(deps, getPath),
-    fileConflict: computed(() => getFileConflict(note.value.state)),
+    fileConflict: computed(() => (note.value.state === 'gone' ? 'gone' : null)),
     isReadOnly: computed(() => note.value.isReadOnly === true),
     keepMine: () => buffer.keep(id),
-    takeFile: () => buffer.take(id),
     attachEditor: (attached: EditorHandle | null): Promise<void> => lines.attach(attached),
     revealLine: lines.reveal,
     measure: lines.measure,

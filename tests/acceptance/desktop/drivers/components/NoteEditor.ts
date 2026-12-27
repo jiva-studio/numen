@@ -62,10 +62,10 @@ export class NoteEditor {
     return this.getText().getByText(name, { exact: false }).first()
   }
 
-  /** The person clicks the text, goes to its end and types. */
-  async enterTextAtEnd(typed: string): Promise<void> {
+  /** The person selects the whole text of the note and types another. */
+  async enterText(typed: string): Promise<void> {
     await this.getText().click()
-    await this.host.page.keyboard.press('ControlOrMeta+End')
+    await this.host.page.keyboard.press('ControlOrMeta+a')
     await this.host.page.keyboard.type(typed)
   }
 

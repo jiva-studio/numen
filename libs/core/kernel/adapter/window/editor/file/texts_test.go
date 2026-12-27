@@ -18,15 +18,20 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 )
 
 func newTexts(t *testing.T, files map[string]string, index edit.IndexUpdater) (*filewindow.Texts, domain.Vault) {
 	t.Helper()
 	v := vaulttest.NewVault(t, files)
+	return newWindowTexts(window{vault: v}, index), v
+}
+
+func newWindowTexts(shown window, index edit.IndexUpdater) *filewindow.Texts {
 	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
-	write := file.NewWriteFile(writers, index)
-	return filewindow.NewTexts(window{vault: v}, file.NewReadText(vaultreader.Readers{}, writers), &write, func(bool, error) {}, nil), v
+	save := file.NewSaveText(file.NewReadFile(vaultreader.Readers{}, writers), writers, index, testsupport.NewClock(), nil)
+	return filewindow.NewTexts(shown, file.NewReadText(vaultreader.Readers{}, writers), &save, func(bool, error) {}, nil)
 }
 
 func indexNothing(context.Context, domain.Vault, []string) error { return nil }
@@ -147,7 +152,7 @@ func TestWriteTextFileOverTheStatOfTheLastWriteSucceeds(t *testing.T) {
 	}
 }
 
-func TestWriteTextFileWithAStaleBaselineAnswersConflictAndWritesNothing(t *testing.T) {
+func TestWriteTextFileOverAChangedFileKeepsTheOtherVersion(t *testing.T) {
 	texts, v := newTexts(t, map[string]string{"lists/todo.txt": "Milk\n"}, indexNothing)
 	read := readText(t, texts, "lists/todo.txt")
 	if err := os.WriteFile(filepath.Join(v.Path, "lists", "todo.txt"), []byte("Milk\nTea\n"), 0o600); err != nil {
@@ -156,15 +161,18 @@ func TestWriteTextFileWithAStaleBaselineAnswersConflictAndWritesNothing(t *testi
 
 	written := writeText(t, texts, "lists/todo.txt", "Milk\nBread\n", read.GetFileStat())
 
-	if written.GetError() != v1.ErrorCode_ERROR_CODE_CONFLICT || written.GetFileStat() != nil {
-		t.Errorf("a write over a file changed on disk was answered %v", written)
+	if written.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || written.GetFileStat().GetHash() != domain.HashContent([]byte("Milk\nBread\n")) {
+		t.Errorf("the write was answered %v", written)
 	}
-	if got := readDisk(t, v, "lists/todo.txt"); got != "Milk\nTea\n" {
-		t.Errorf("the file holds %q, want what the other program wrote", got)
+	if got := readDisk(t, v, "lists/todo.txt"); got != "Milk\nBread\n" {
+		t.Errorf("the file has %q, want the text of the person", got)
+	}
+	if got := readDisk(t, v, "lists/todo (conflict 2026-03-02).txt"); got != "Milk\nTea\n" {
+		t.Errorf("the copy has %q, want the other version", got)
 	}
 }
 
-func TestWriteTextFileOfARemovedFileAnswersConflict(t *testing.T) {
+func TestWriteTextFileOfARemovedFileAnswersNotFound(t *testing.T) {
 	texts, v := newTexts(t, map[string]string{"lists/todo.txt": "Milk\n"}, indexNothing)
 	read := readText(t, texts, "lists/todo.txt")
 	if err := os.Remove(filepath.Join(v.Path, "lists", "todo.txt")); err != nil {
@@ -173,8 +181,8 @@ func TestWriteTextFileOfARemovedFileAnswersConflict(t *testing.T) {
 
 	written := writeText(t, texts, "lists/todo.txt", "Milk\nBread\n", read.GetFileStat())
 
-	if written.GetError() != v1.ErrorCode_ERROR_CODE_CONFLICT {
-		t.Errorf("a write over a removed file was answered %v", written)
+	if written.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
+		t.Errorf("the write was answered %v", written)
 	}
 	if _, err := os.Stat(filepath.Join(v.Path, "lists", "todo.txt")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the removed file was made again: %v", err)
@@ -240,9 +248,7 @@ func TestWriteTextFileTheIndexDidNotFollowAnswersTheStatAndIndexOutdated(t *test
 }
 
 func TestTextFilesOfAWindowShowingNoVaultAreRefused(t *testing.T) {
-	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
-	write := file.NewWriteFile(writers, indexNothing)
-	texts := filewindow.NewTexts(window{}, file.NewReadText(vaultreader.Readers{}, writers), &write, func(bool, error) {}, nil)
+	texts := newWindowTexts(window{}, indexNothing)
 
 	_, readErr := texts.ReadTextFile(t.Context(), connect.NewRequest(&v1.ReadTextFileRequest{Path: "a.txt"}))
 	_, writeErr := texts.WriteTextFile(t.Context(), connect.NewRequest(&v1.WriteTextFileRequest{Path: "a.txt", Text: "a"}))

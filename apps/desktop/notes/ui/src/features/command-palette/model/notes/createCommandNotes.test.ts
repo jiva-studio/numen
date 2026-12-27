@@ -32,7 +32,6 @@ describe('the open files a command can access', () => {
         openFile,
         getTabAt: (p: string) => (p === 'Reached.md' ? 'reached:1' : null),
         getPath: (id: string) => (id === 'reached:1' ? 'Reached.md' : id),
-        isAsking: (id: string) => id === 'asking:1',
         flushPending: vi.fn(() => Promise.resolve()),
         close: onCloseCalled,
       } as never,
@@ -63,7 +62,7 @@ describe('the open files a command can access', () => {
     expect(notes.getPath('tab:missing')).toBe('tab:missing')
     expect(notes.getPath('tab:bare')).toBe('tab:bare')
     expect(notes.getPath('tab:target')).toBe('tab:target')
-    expect(notes.isAsking('asking:1')).toBe(true)
+    expect(notes.isAsking('reached:1')).toBe(false)
     expect(notes.isAsking('tab:1')).toBe(true)
     expect(notes.isAsking('tab:missing')).toBe(false)
     expect(notes.isAsking('tab:bare')).toBe(false)
@@ -103,7 +102,6 @@ describe('the tab to close when a file is removed', () => {
   const reached = {
     getTabAt: () => null,
     getPath: (id: string) => id,
-    isAsking: () => false,
     flushPending: () => Promise.resolve(),
     close: () => undefined,
     openFile: () => undefined,

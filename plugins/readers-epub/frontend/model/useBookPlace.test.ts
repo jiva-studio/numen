@@ -25,6 +25,21 @@ const createReader = (isLoading = false) => {
   return { reader, visited, pending }
 }
 
+const createOpenReader = (chapterThere: string, canReach = true) => {
+  const chapter = ref('')
+  const reader = {
+    offset: ref(0),
+    isLoading: ref(false),
+    chapter,
+    getCfi: async () => null,
+    goToCfi: async () => {
+      chapter.value = chapterThere
+      return canReach
+    },
+  }
+  return reader
+}
+
 const createTab = (selector: Selector | null = null) => {
   const saved: Selector[] = []
   const reported: unknown[] = []
@@ -65,9 +80,9 @@ describe('the place of a book tab', () => {
     expect(visited).toStrictEqual(['epubcfi(/8/2!/4/4/1:65539)'])
   })
 
-  it('saves the CFI alone where the reader names no chapter', async () => {
+  it('saves and reports the CFI alone where the reader names no chapter', async () => {
     const { reader, pending } = createReader()
-    const { tab, saved } = createTab()
+    const { tab, saved, reported } = createTab()
     useBookPlace(reader, () => tab)
 
     reader.offset.value = 120
@@ -76,11 +91,12 @@ describe('the place of a book tab', () => {
     await settle()
 
     expect(saved).toStrictEqual([{ cfi: 'epubcfi(/8/2!/4/4/1:40)' }])
+    expect(reported).toStrictEqual([{ cfi: 'epubcfi(/8/2!/4/4/1:40)' }])
   })
 
-  it('saves the CFI and the chapter the reader is in at the offset', async () => {
+  it('saves and reports the CFI and the chapter the reader is in at the offset', async () => {
     const { reader, pending } = createReader()
-    const { tab, saved } = createTab()
+    const { tab, saved, reported } = createTab()
     useBookPlace(reader, () => tab)
 
     reader.chapter.value = 'The Reed Beds'
@@ -89,7 +105,9 @@ describe('the place of a book tab', () => {
     pending.get(120)?.('epubcfi(/8/2!/4/4/1:40)')
     await settle()
 
-    expect(saved).toStrictEqual([{ cfi: 'epubcfi(/8/2!/4/4/1:40)', chapter: 'The Reed Beds' }])
+    const place = { cfi: 'epubcfi(/8/2!/4/4/1:40)', chapter: 'The Reed Beds' }
+    expect(saved).toStrictEqual([place])
+    expect(reported).toStrictEqual([place])
   })
 
   it('saves the chapter of the later offset when the reader moves to another chapter', async () => {
@@ -145,33 +163,6 @@ describe('the place of a book tab', () => {
 })
 
 describe('the place a book tab reports to the window', () => {
-  it('is the CFI and the chapter the reader is in at the offset', async () => {
-    const { reader, pending } = createReader()
-    const { tab, reported } = createTab()
-    useBookPlace(reader, () => tab)
-
-    reader.chapter.value = 'The Reed Beds'
-    reader.offset.value = 120
-    await nextTick()
-    pending.get(120)?.('epubcfi(/8/2!/4/4/1:40)')
-    await settle()
-
-    expect(reported).toStrictEqual([{ cfi: 'epubcfi(/8/2!/4/4/1:40)', chapter: 'The Reed Beds' }])
-  })
-
-  it('is the CFI alone where the reader names no chapter', async () => {
-    const { reader, pending } = createReader()
-    const { tab, reported } = createTab()
-    useBookPlace(reader, () => tab)
-
-    reader.offset.value = 120
-    await nextTick()
-    pending.get(120)?.('epubcfi(/8/2!/4/4/1:40)')
-    await settle()
-
-    expect(reported).toStrictEqual([{ cfi: 'epubcfi(/8/2!/4/4/1:40)' }])
-  })
-
   it('is the place of the later offset when the CFI of an earlier one arrives last', async () => {
     const { reader, pending } = createReader()
     const { tab, reported } = createTab()
@@ -200,6 +191,25 @@ describe('the place a book tab reports to the window', () => {
     reader.offset.value = 70
     await nextTick()
     pending.get(70)?.(null)
+    await settle()
+
+    expect(reported).toStrictEqual([])
+  })
+})
+
+describe('the place a book tab reports when it opens', () => {
+  it('is the CFI of the selector it opens at and the chapter there, and nothing is saved', async () => {
+    const { tab, saved, reported } = createTab({ cfi: 'epubcfi(/6/8!/4/2/1:0)' })
+    useBookPlace(createOpenReader('The Reed Beds'), () => tab)
+    await settle()
+
+    expect(reported).toStrictEqual([{ cfi: 'epubcfi(/6/8!/4/2/1:0)', chapter: 'The Reed Beds' }])
+    expect(saved).toStrictEqual([])
+  })
+
+  it('is nothing when the reader cannot scroll to the CFI', async () => {
+    const { tab, reported } = createTab({ cfi: 'epubcfi(/6/8!/4/2/1:0)' })
+    useBookPlace(createOpenReader('The Reed Beds', false), () => tab)
     await settle()
 
     expect(reported).toStrictEqual([])

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, effectScope, h, onScopeDispose } from 'vue'
+import { defineComponent, h, onScopeDispose } from 'vue'
 import { VAULT_SUMMARY, openExternalUrl } from '@numen/plugin-host'
 import { createCoreTransport, createMockManifest } from '@numen/core-client/testing'
 import type { BackgroundTaskHost, VaultsHost, WindowHost } from '@numen/plugin-host'
@@ -34,7 +34,6 @@ const createShellHost = (
   return {
     ...host,
     notices,
-    front: tabs.front,
     tab: tabs.tab,
     openTab: tabs.openTab,
     closeTab: tabs.closeTab,
@@ -72,18 +71,12 @@ const withVault = (id: string) =>
     name: id,
     permissions: ['vault:read', 'vault:write', 'link:open'],
     viewCapabilities: [VAULT_SUMMARY],
-    tabKinds: ['unplaced', 'second', 'default-zero', 'negative', 'review', 'fallback'],
+    tabKinds: ['review'],
     readers: ['document'],
     commands: ['open'],
     settingsViews: ['floor'],
     capabilities: ['tools'],
   })
-
-const view = (kind: string, order?: number) => ({
-  kind,
-  component: {},
-  ...(order === undefined ? {} : { placement: { pane: 'main' as const, order } }),
-})
 
 describe('createShellHost', () => {
   it('gives a plugin the platform of the window, not the one the user agent names', () => {
@@ -114,32 +107,6 @@ describe('createShellHost', () => {
     expect(
       host.createContext('md.numen.example', withVault('md.numen.example')).plugin.identity.target,
     ).toBe(TARGET)
-  })
-
-  it('draws the main-pane view of the lowest order, and none that has no placement', () => {
-    const { host, front } = createShellHost()
-    const context = host.createContext('md.numen.example', withVault('md.numen.example'))
-
-    context.plugin.register.addTabKind(view('unplaced'))
-    expect(front.value).toBeNull()
-
-    context.plugin.register.addTabKind(view('second', 2))
-    const defaultOrder = context.plugin.register.addTabKind({
-      kind: 'default-zero',
-      component: {},
-      placement: { pane: 'main' } as never,
-    })
-    expect(front.value?.kind).toBe('default-zero')
-
-    const sub = context.plugin.register.addTabKind(view('negative', -1))
-    expect(front.value?.kind).toBe('negative')
-    expect(front.value?.pluginId).toBe('md.numen.example')
-
-    sub.dispose()
-    expect(front.value?.kind).toBe('default-zero')
-
-    defaultOrder.dispose()
-    expect(front.value?.kind).toBe('second')
   })
 
   it('gives every plugin the commands, the vaults and the window the window offers', () => {
@@ -248,13 +215,13 @@ describe('createShellHost', () => {
 
 describe('the tab of the window', () => {
   /** A kind that opens on a vault, keeping what it was opened on and when it was released. */
-  const createKind = (order = 0) => {
+  const createKind = () => {
     const released: string[] = []
     const destroyed: string[] = []
     const registration = {
       kind: 'review',
       component: {},
-      placement: { pane: 'main' as const, order },
+      placement: { pane: 'main' as const, order: 0 },
       open: (vault: string, id: string) => {
         onScopeDispose(() => released.push(id))
         return { vault, id }
@@ -264,34 +231,6 @@ describe('the tab of the window', () => {
     }
     return { registration, released, destroyed }
   }
-
-  it('opens nothing while no plugin offers a view', () => {
-    const { tab, openTab } = createShellHost()
-
-    openTab('roots')
-
-    expect(tab.value).toBeNull()
-  })
-
-  it('opens the front kind on the vault chosen, in a detached scope of its own', () => {
-    const { host, tab, openTab, closeTab } = createShellHost()
-    const { registration, released } = createKind()
-    host
-      .createContext('md.numen.cards', withVault('md.numen.cards'))
-      .plugin.register.addTabKind(registration)
-
-    const parent = effectScope()
-    parent.run(() => openTab('roots'))
-    parent.stop()
-
-    expect(released).toStrictEqual([])
-    expect(tab.value?.vault).toBe('roots')
-    expect(tab.value?.kind.pluginId).toBe('md.numen.cards')
-    expect(tab.value?.state).toStrictEqual({ vault: 'roots', id: 'review#1' })
-
-    closeTab()
-    expect(tab.value).toBeNull()
-  })
 
   it('closes the tab a plugin names, which takes the window back to its vaults', () => {
     const { host, tab, openTab } = createShellHost()
@@ -310,23 +249,6 @@ describe('the tab of the window', () => {
     expect(destroyed).toStrictEqual([id])
   })
 
-  it('releases the open tab before it opens another', () => {
-    const { host, tab, openTab } = createShellHost()
-    const { registration, released } = createKind()
-    host
-      .createContext('md.numen.cards', withVault('md.numen.cards'))
-      .plugin.register.addTabKind(registration)
-
-    openTab('roots')
-    const first = tab.value!.id
-    openTab('words')
-
-    expect(first).toBe('review#1')
-    expect(released).toStrictEqual([first])
-    expect(tab.value?.vault).toBe('words')
-    expect(tab.value?.id).toBe('review#2')
-  })
-
   it('closes the tab of a plugin that is disposed, and of no other', () => {
     const { host, tab, openTab } = createShellHost()
     const cardsContext = host.createContext('md.numen.cards', withVault('md.numen.cards'))
@@ -339,24 +261,6 @@ describe('the tab of the window', () => {
 
     host.disposePlugin('md.numen.cards')
     expect(tab.value).toBeNull()
-  })
-
-  it('opens no tab when the kind fails to open, and releases what it began', () => {
-    const { host, tab, openTab } = createShellHost()
-    const released: string[] = []
-    host.createContext('md.numen.cards', withVault('md.numen.cards')).plugin.register.addTabKind({
-      kind: 'review',
-      component: {},
-      placement: { pane: 'main', order: 0 },
-      open: () => {
-        onScopeDispose(() => released.push('scope'))
-        throw new Error('the vault is gone')
-      },
-    })
-
-    expect(() => openTab('roots')).toThrow('the vault is gone')
-    expect(tab.value).toBeNull()
-    expect(released).toStrictEqual(['scope'])
   })
 
   it("draws a view a plugin declares into the window's own element", () => {

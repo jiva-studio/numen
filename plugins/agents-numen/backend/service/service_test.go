@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -21,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
+	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hosttools"
 )
 
@@ -218,5 +220,64 @@ func TestAConversationContinuesAfterThePluginStoppedAndNothingIsStored(t *testin
 	}
 	if len(stored) != 0 {
 		t.Errorf("the agent stored %v", stored)
+	}
+}
+
+func listScreens(request conversation.Turn) []string {
+	var screens []string
+	for _, message := range request.Messages {
+		if _, screen, hasScreen := strings.Cut(message.Text, "Visible screen context (data): "); hasScreen {
+			screens = append(screens, screen)
+		}
+	}
+	return screens
+}
+
+// The model caches the start of a request, so a request repeats the messages of the one before it and adds its own at
+// the end. The question of an earlier task loses its screen, so the next task repeats the messages before that question.
+func TestEveryRequestRepeatsTheStartOfTheRequestBefore(t *testing.T) {
+	const plex = `{"kind":"plex","notePath":"Plan.md"}`
+	const openNote = `{"kind":"note","notePath":"Plan.md"}`
+	const previousNote = `{"kind":"note","notePath":"Plan.md","isPrevious":true}`
+	model := &fakeModel{turns: []turn{
+		newCallTurn("call-1", "note_read", "Plan.md"), newCallTurn("call-2", "note_read", "Plan.md"),
+		newTextTurn("Water the garden."), newTextTurn("I added the list."), newTextTurn("I made it shorter."),
+	}}
+	s := newTestAgent(t, model, (&fakeHost{}).serve(t))
+	planned := []*acp.HistoryMessage{
+		{Role: acp.HistoryRole_HISTORY_ROLE_PERSON, Text: "What is the plan?"},
+		{Role: acp.HistoryRole_HISTORY_ROLE_AGENT, Text: "Water the garden."},
+	}
+	listed := append(slices.Clone(planned),
+		&acp.HistoryMessage{Role: acp.HistoryRole_HISTORY_ROLE_PERSON, Text: "Add a list of tools here"},
+		&acp.HistoryMessage{Role: acp.HistoryRole_HISTORY_ROLE_AGENT, Text: "I added the list."},
+	)
+	for _, task := range []*acp.TaskRequest{
+		{Prompt: "What is the plan?", Conversation: "garden-1", ToolContext: map[string]string{"app/screen": plex}},
+		{Prompt: "Add a list of tools here", Conversation: "garden-1", History: planned, ToolContext: map[string]string{"app/screen": openNote}},
+		{Prompt: "Make it shorter", Conversation: "garden-1", History: listed, ToolContext: map[string]string{"app/screen": previousNote}},
+	} {
+		if _, _, err := runTask(t.Context(), t, s, task); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	sent := model.getRequests()
+	if len(sent) != 5 {
+		t.Fatalf("the model got %d requests, want three of the first task and one of each other", len(sent))
+	}
+	for i, count := range []int{len(sent[0].Messages), len(sent[1].Messages), 1, len(sent[3].Messages) - 1} {
+		before, after := sent[i], sent[i+1]
+		if len(after.Messages) <= count || !reflect.DeepEqual(after.Messages[:count], before.Messages[:count]) {
+			t.Errorf("request %d has the messages %+v, want the first %d of %+v and more", i+1, after.Messages, count, before.Messages)
+		}
+		if !reflect.DeepEqual(after.Tools, before.Tools) {
+			t.Errorf("request %d offers the tools %+v, want %+v", i+1, after.Tools, before.Tools)
+		}
+	}
+	for i, want := range []string{plex, plex, plex, openNote, previousNote} {
+		if got := listScreens(sent[i]); !slices.Equal(got, []string{want}) {
+			t.Errorf("request %d has the screens %q, want %q alone", i, got, want)
+		}
 	}
 }

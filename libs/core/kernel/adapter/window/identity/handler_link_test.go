@@ -54,7 +54,7 @@ func startLink(t *testing.T, h *windowidentity.Handler, role v1.LinkRole, mode v
 func TestStartLink_AHostThatShowsAnswersALinkThatWaitsForTheCourier(t *testing.T) {
 	t.Parallel()
 	h := newLinkHandler()
-	createWithNewWords(t, h)
+	identity := createWithNewWords(t, h).GetIdentity()
 
 	started := startLink(t, h, v1.LinkRole_LINK_ROLE_HOST, v1.LinkMode_LINK_MODE_SHOW, "")
 
@@ -65,6 +65,9 @@ func TestStartLink_AHostThatShowsAnswersALinkThatWaitsForTheCourier(t *testing.T
 	}
 	if link.GetDeviceName() != "Laptop" || link.GetDeviceFingerprint() == "" {
 		t.Errorf("link = %v, want the name and the fingerprint of this device", link)
+	}
+	if got := link.GetAccountFingerprint(); got == "" || got != identity.GetAccountFingerprint() {
+		t.Errorf("account fingerprint of the link = %q, want %q", got, identity.GetAccountFingerprint())
 	}
 }
 
