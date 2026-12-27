@@ -52,7 +52,6 @@ func newPairOnPlan(t *testing.T, plan string) *pair {
 	return p
 }
 
-// newLinkedPair is newPair with the second computer added by a device link, so the vault still has the one key of epoch 0.
 func newLinkedPair(t *testing.T) *pair {
 	t.Helper()
 	p, clock, words := newFirstOfPair(t, synctest.DefaultPlan)

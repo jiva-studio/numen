@@ -192,7 +192,6 @@ func NewLinkedComputer(t *testing.T, server *Server, clock *Clock, vault string,
 	return c
 }
 
-// join completes the pending restore over the chain the server holds and signs in.
 func (c *Computer) join(t *testing.T) {
 	t.Helper()
 	if _, err := restoretest.Complete(t.Context(), c.Client, c.Fake, c.Server.AccountURL, c.Server.NewHTTP(), c.Clock.Now); err != nil {
