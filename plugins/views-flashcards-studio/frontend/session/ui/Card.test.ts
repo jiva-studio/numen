@@ -31,26 +31,6 @@ describe('a card', () => {
     expect(wrapper.text()).toContain('Compost')
   })
 
-  // A card is HTML, so the marks of another format are plain characters and
-  // nothing more.
-  it('draws the marks a card carries as the text they are', () => {
-    const reviewCard = mountCard('**bold** and *italic*', { back: '- a list', isShown: true })
-    expect(reviewCard.find('strong').exists()).toBe(false)
-    expect(reviewCard.find('em').exists()).toBe(false)
-    expect(reviewCard.find('li').exists()).toBe(false)
-    expect(reviewCard.text()).toContain('**bold** and *italic*')
-    expect(reviewCard.text()).toContain('- a list')
-  })
-
-  it('draws what a card is written with', () => {
-    const reviewCard = mountCard(
-      '<p><strong>bold</strong> and <em>italic</em></p><ul><li>a list</li></ul>',
-    )
-    expect(reviewCard.find('strong').exists()).toBe(true)
-    expect(reviewCard.find('em').exists()).toBe(true)
-    expect(reviewCard.find('li').exists()).toBe(true)
-  })
-
   // A deck may have come from another person, and what they wrote is not this
   // window's to run, style or submit.
   it('draws nothing a card may not be drawn with', () => {

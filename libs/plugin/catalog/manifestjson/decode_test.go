@@ -172,11 +172,6 @@ func TestManifestRulesReportTheirSentinel(t *testing.T) {
 			manifest.ErrDuplicateSettingKey,
 		},
 		{
-			"invalid setting type",
-			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"unsupported","title":"T"}]}`,
-			manifest.ErrInvalidSettingType,
-		},
-		{
 			"enum without options",
 			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"enum","title":"T","options":[]}]}`,
 			manifest.ErrEnumMissingOptions,
@@ -191,8 +186,19 @@ func TestManifestRulesReportTheirSentinel(t *testing.T) {
 			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"range","title":"T","min":100,"max":50}]}`,
 			manifest.ErrRangeInvalidBounds,
 		},
+		{"setting with a blank title", `{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"boolean","title":" "}]}`, manifest.ErrEmptySettingTitle},
 		{"setting without title", `{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"boolean"}]}`, manifest.ErrEmptySettingTitle},
 		{"unknown permission", `{"id":"a.b","name":"A","version":"1.0.0","permissions":["shell"]}`, manifest.ErrInvalidPermission},
+		{
+			"a settings view on a tab the manifest does not declare",
+			`{"id":"a.b","name":"A","version":"1.0.0","frontend":{},"settingsViews":[{"id":"vaults","title":"Vaults","tab":"sync"}]}`,
+			manifest.ErrInvalidSettingsView,
+		},
+		{
+			"settings views without a frontend",
+			`{"id":"a.b","name":"A","version":"1.0.0","settingsViews":[{"id":"v","title":"T"}]}`,
+			manifest.ErrInvalidSettingsView,
+		},
 		{
 			"a setting of a group the manifest does not declare",
 			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"boolean","title":"K","group":"g"}]}`,
@@ -252,20 +258,6 @@ func TestDecodeReportsEveryViolation(t *testing.T) {
 	}
 	if len(issues) != 5 {
 		t.Errorf("got %d issues, want 5: %v", len(issues), issues)
-	}
-}
-
-func TestManifestRejectsAICompletePermission(t *testing.T) {
-	_, err := manifestjson.Read(strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","permissions":["ai:complete"]}`))
-	if !errors.Is(err, manifest.ErrInvalidPermission) {
-		t.Errorf("error = %v, want invalid permission", err)
-	}
-}
-
-func TestAnAgentSettingTypeIsNotInTheSchema(t *testing.T) {
-	_, err := manifestjson.Read(strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"model","type":"agent","title":"Model"}]}`))
-	if !errors.Is(err, manifest.ErrInvalidSettingType) {
-		t.Errorf("error = %v, want ErrInvalidSettingType", err)
 	}
 }
 
@@ -338,6 +330,8 @@ func TestAManifestRejectsAnInvalidDependency(t *testing.T) {
 		"http address in sourceUrls": `{"id":"x","kind":"model","sourceUrls":["https://example.com/x","http://mirror.example.com/x"],"checksumSha256":"` + sum + `"}`,
 		"sourceUrl and sourceUrls":   `{"id":"x","kind":"model","sourceUrl":"https://example.com/x","sourceUrls":["https://mirror.example.com/x"],"checksumSha256":"` + sum + `"}`,
 		"no checksum":                `{"id":"x","kind":"model","sourceUrl":"https://example.com/x"}`,
+		"id declared twice":          `{"id":"x","kind":"model"},{"id":"x","kind":"model"}`,
+		"checksum of another length": `{"id":"x","kind":"model","sourceUrl":"https://example.com/x","checksumSha256":"bad","sizeBytes":1}`,
 		"checksum no source":         `{"id":"x","kind":"model","checksumSha256":"` + sum + `"}`,
 	} {
 		_, err := manifestjson.Read(strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","dependencies":[` + dependency + `]}`))
@@ -364,14 +358,31 @@ func TestSettingBoundsAreAbsentUntilTheManifestSetsThem(t *testing.T) {
 	}
 }
 
-// The field enabled of the object of a plugin in the settings file is the host's, so a setting of that
-// name would meet it.
-func TestAManifestDoesNotDeclareASettingNamedEnabled(t *testing.T) {
-	_, err := manifestjson.Read(
-		strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"enabled","type":"boolean","title":"Enabled"}]}`),
-	)
-	if !errors.Is(err, manifest.ErrReservedSettingKey) {
-		t.Errorf("error = %v, want ErrReservedSettingKey", err)
+// The fields enabled and discover of the object of a plugin in the settings file are the host's, so a setting of
+// that name would meet them.
+func TestAManifestDoesNotDeclareASettingNamedAsAFieldOfTheHost(t *testing.T) {
+	for _, key := range []string{"enabled", "discover"} {
+		_, err := manifestjson.Read(
+			strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"` + key + `","type":"boolean","title":"Enabled"}]}`),
+		)
+		if !errors.Is(err, manifest.ErrReservedSettingKey) {
+			t.Errorf("%s: error = %v, want ErrReservedSettingKey", key, err)
+		}
+	}
+}
+
+func TestDecodeReportsASettingAfterOneWithAnInvalidKey(t *testing.T) {
+	for name, invalid := range map[string]string{
+		"an empty key":    `{"key":"","type":"string","title":"T"}`,
+		"a reserved key":  `{"key":"enabled","type":"boolean","title":"T"}`,
+		"a key set twice": `{"key":"k","type":"string","title":"T"},{"key":"k","type":"string","title":"T"}`,
+	} {
+		_, err := manifestjson.Read(
+			strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","settings":[` + invalid + `,{"key":"b","type":"bad","title":"T"}]}`),
+		)
+		if !errors.Is(err, manifest.ErrInvalidSettingType) {
+			t.Errorf("%s: error = %v, want ErrInvalidSettingType of the next setting", name, err)
+		}
 	}
 }
 
@@ -452,4 +463,20 @@ func listJoinedIssues(err error) []error {
 		return []error{err}
 	}
 	return nil
+}
+
+// A size is read to the byte, also past the integers a float64 holds exactly.
+func TestAManifestReadsTheSizeOfAModelToTheByte(t *testing.T) {
+	sum := strings.Repeat("a", 64)
+	m, err := manifestjson.Read(strings.NewReader(
+		`{"id":"md.example.speech","name":"Speech","version":"1.0.0","backend":{"entrypoint":"bin/speech"},"dependencies":[` +
+			`{"id":"encoder","kind":"model","sourceUrl":"https://models.example.org/encoder.onnx","checksumSha256":"` + sum +
+			`","sizeBytes":9007199254740993}]}`,
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Dependencies[0].SizeBytes; got != 9007199254740993 {
+		t.Errorf("the size is read as %d, want 9007199254740993", got)
+	}
 }

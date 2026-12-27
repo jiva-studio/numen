@@ -1,214 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { usePresetTab } from './kind'
-import { StopReason } from '../../lib/stop'
-import { getGoalValue, findNearestGridValue } from '../lib/curve'
-import { asFailure, asValue } from '@numen/plugin-sdk'
-import type { Field } from '../lib/field'
-import { getGoalFields, getGoalField } from '../lib/fields'
-import {
-  DEFAULTS,
-  NO_BOUNDS,
-  type Curve,
-  type Goal,
-  type Point,
-  type Presets,
-  type Settings,
-} from '../../lib/presets'
-import type { PresetReadResult, PresetWriteResult } from '../../lib/presetResults'
+import { DEFAULTS, NO_BOUNDS, type Curve, type Settings } from '../../lib/presets'
 import { BOUNDS } from '../fixtures'
-import { createMockBufferHost } from '@numen/plugin-sdk/testing'
-import PresetTab from '../ui/PresetTab.vue'
-import type { ErrorCode, CardsFailure } from '../../types'
-import type { PresetTabState } from './types'
+import { NOW, curve, flushPromises, openPresetTab, openWaitingPresetTab } from '../fixtures/kind'
+import { buildPoint } from '../fixtures/point'
+import { findNearestGridValue, getGoalValue } from '../lib/curve'
+import type { Field } from '../lib/field'
+import { getGoalField, getGoalFields } from '../lib/fields'
 import type { SettingValue } from '../lib/settings'
-
-const point = (overrides: Partial<Point> = {}): Point => ({
-  reviews: 0,
-  minutes: 0,
-  retained: 0,
-  due: 0,
-  through: 0,
-  canLearnEveryCard: true,
-  closed: [],
-  clears: 0,
-  learned: 0,
-  short: 0,
-  backlog: [],
-  ...overrides,
-})
-
-const curve: Curve = {
-  goal: 'minutes',
-  grid: [0, 10, 20, 30],
-  days: [],
-  at: [
-    point(),
-    point({ reviews: 40, retained: 0.8 }),
-    point({ reviews: 80, retained: 0.88 }),
-    point({ reviews: 120, retained: 0.93 }),
-  ],
-  now: { index: 2, value: 20, day: '' },
-  suggested: { index: 3, value: 30, day: '' },
-  decks: 1,
-  cards: 400,
-  overdue: 0,
-  unbegun: 0,
-  isHonest: true,
-}
-
-/** The review day used by every test, so a date goal counts from one fixed day. */
-const NOW = '2026-08-30'
-
-/** A vault answering with one preset and that curve, and what was written into it. */
-/** The preset every test opens; its values match the marks on the curve. */
-const STEADY: Settings = { ...DEFAULTS, minutesADay: 20, reviewsADay: 80, retention: 0.88 }
-
-type ReadPreset = Extract<PresetReadResult, { ok: true }>['value']
-
-/** The stubbed read result: parts of the preset, or an error in place of them. */
-type ReadOver = Partial<ReadPreset> & { readonly error?: ErrorCode }
-
-/** The stubbed write result: the resulting file, or an error in place of it. */
-type WriteOver = { readonly error?: CardsFailure; readonly at?: string }
-
-const readAs = (base: ReadPreset, overrides: ReadOver): PresetReadResult =>
-  overrides.error ? asFailure(overrides.error) : asValue({ ...base, ...overrides })
-
-const writeAs = (overrides: WriteOver, version: bigint): PresetWriteResult =>
-  overrides.error ? asFailure(overrides.error) : asValue({ at: overrides.at ?? 'two', version })
-
-const openPresetTab = async (
-  settings: Partial<Settings> = {},
-  answers: Curve | ((request: Settings) => Curve | Promise<Curve>) = curve,
-  reading: (time: number) => ReadOver = () => ({}),
-  writing: (time: number) => WriteOver | Promise<WriteOver> = () => ({}),
-) => {
-  const content: Settings[] = []
-  const request: Goal[] = []
-  const closed: string[] = []
-  const messages: [string, string | undefined][] = []
-  let times = 0
-  let writes = 0
-  let stored = 1n
-  const core: Presets = {
-    read: async (path) =>
-      readAs(
-        {
-          preset: {
-            path,
-            title: 'Steady',
-            settings: { ...STEADY, ...settings },
-            problems: [],
-            stops: StopReason.NOTHING,
-            stopsOn: StopReason.NOTHING,
-          },
-          at: 'one',
-          version: stored,
-          bounds: BOUNDS,
-        },
-        reading(times++),
-      ),
-    getDeckPreset: async () => asValue({ preset: null, at: '', version: 0n, bounds: NO_BOUNDS }),
-    list: async () => [],
-    createPreset: async () => asValue({ path: '' }),
-    scheduleDeck: async () => asValue({ at: '', version: 1n }),
-    write: async (_path, payload) => {
-      content.push(payload)
-      stored += 1n
-      return writeAs(await writing(writes++), stored)
-    },
-    getCurve: async (_path, params) => {
-      request.push(params.goal)
-      return typeof answers === 'function' ? answers(params) : answers
-    },
-  }
-  const buffers = createMockBufferHost()
-  const kind = usePresetTab({
-    component: PresetTab,
-    core,
-    buffers,
-    closeTab: (tab: string) => {
-      closed.push(tab)
-    },
-    writeMessage: (text, severity) => {
-      messages.push([text, severity])
-    },
-    getToday: () => NOW,
-  })
-  const state = kind.kind.open?.('Steady.md', 'preset:Steady.md')
-  if (!state) throw new Error('review card missing')
-  // The read and the curve behind it are two answers, and both are awaited.
-  await Promise.resolve()
-  await Promise.resolve()
-  await Promise.resolve()
-  return {
-    state,
-    writtenFiles: content,
-    requests: request,
-    closed,
-    messages,
-    buffers,
-    core,
-    kind,
-    getState: kind.getState,
-    applyPathChanges: kind.applyPathChanges,
-    flush: kind.flush,
-  }
-}
-
-const flushPromises = async () => {
-  for (let i = 0; i < 10; i += 1) await Promise.resolve()
-}
-
-const opening = async (file: Partial<Settings>) => {
-  let resolveRead: () => void = () => undefined
-  const target = new Promise<void>((settle) => {
-    resolveRead = settle
-  })
-  const content: Settings[] = []
-  let stored = 1n
-  const core: Presets = {
-    read: async (path) => {
-      await target
-      return asValue({
-        preset: {
-          path,
-          title: 'Steady',
-          settings: { ...STEADY, ...file },
-          problems: [],
-          stops: StopReason.NOTHING,
-          stopsOn: StopReason.NOTHING,
-        },
-        at: 'one',
-        version: stored,
-        bounds: BOUNDS,
-      })
-    },
-    getDeckPreset: async () => asValue({ preset: null, at: '', version: 0n, bounds: NO_BOUNDS }),
-    list: async () => [],
-    createPreset: async () => asValue({ path: '' }),
-    scheduleDeck: async () => asValue({ at: '', version: 1n }),
-    write: async (_path, payload) => {
-      content.push(payload)
-      stored += 1n
-      return asValue({ at: 'two', version: stored })
-    },
-    getCurve: async () => curve,
-  }
-  const kind = usePresetTab({
-    component: PresetTab,
-    core,
-    buffers: createMockBufferHost(),
-    closeTab: () => undefined,
-    writeMessage: () => undefined,
-    getToday: () => NOW,
-  })
-  return {
-    tab: kind.kind.open?.('Steady.md', 'preset:Steady.md') as PresetTabState,
-    written: content,
-    resolveRead,
-  }
-}
 
 const createRangedCurve = (settings: Settings): Curve => {
   const top = 60 + settings.backlog
@@ -218,7 +16,7 @@ const createRangedCurve = (settings: Settings): Curve => {
     ...curve,
     goal: settings.goal,
     grid,
-    at: grid.map((minutes) => point({ minutes, reviews: minutes * 4 })),
+    at: grid.map((minutes) => buildPoint({ minutes, reviews: minutes * 4 })),
     now: { index: findNearestGridValue(grid, value), value, day: '' },
     suggested: { index: grid.length - 1, value: grid[grid.length - 1] ?? 0, day: '' },
   }
@@ -292,7 +90,7 @@ describe('a field moved before the first read lands', () => {
       tab,
       written: writtenFiles,
       resolveRead,
-    } = await opening({
+    } = openWaitingPresetTab({
       retention: 0.93,
       newADay: 3,
       interval: 40,
@@ -316,7 +114,7 @@ describe('a field moved before the first read lands', () => {
   })
 
   it('keeps the moved field where the person left it, whatever the file says', async () => {
-    const { tab, resolveRead } = await opening({ backlog: 10 })
+    const { tab, resolveRead } = openWaitingPresetTab({ backlog: 10 })
     tab.actions.updateSetting('backlog', 55)
     resolveRead()
     await flushPromises()

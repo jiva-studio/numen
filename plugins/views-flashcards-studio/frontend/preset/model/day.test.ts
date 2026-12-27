@@ -12,7 +12,7 @@ import { StopReason } from '../../lib/stop'
 import { asValue } from '@numen/plugin-sdk'
 import { addDays } from '../../lib/day'
 
-import { usePresetTab } from '../model/kind'
+import { usePresetTab } from './kind'
 import {
   DEFAULTS,
   NO_BOUNDS,
@@ -24,7 +24,7 @@ import {
 import { BOUNDS } from '../fixtures'
 import { createMockBufferHost } from '@numen/plugin-sdk/testing'
 import PresetTab from '../ui/PresetTab.vue'
-import type { PresetTabState } from '../model/types'
+import type { PresetTabState } from './types'
 
 const DAY = '2026-09-04'
 
