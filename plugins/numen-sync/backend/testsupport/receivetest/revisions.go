@@ -65,7 +65,7 @@ func (f *Revisions) GetPage(_ context.Context, _ []byte, since uint64, _ uint32)
 		return note.RevisionPage{}, f.Err
 	}
 	if len(f.Sinces) > len(f.Pages) {
-		return note.RevisionPage{Changes: nil, NextSeq: since, HasMore: false}, nil
+		return note.RevisionPage{Changes: nil, NextSeq: since, HasMore: false, HeadSeq: 0, IsReset: false, RestoreEpochID: nil}, nil
 	}
 	return f.Pages[len(f.Sinces)-1], nil
 }

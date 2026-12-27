@@ -80,7 +80,6 @@ type rewrapHarness struct {
 	deps      Deps
 }
 
-// newRewrapHarness returns a vault with the keys of two epochs and the share of its folder Docs.
 func newRewrapHarness(t *testing.T) *rewrapHarness {
 	t.Helper()
 	person := receivetest.NewPerson(t)
@@ -112,7 +111,6 @@ func (h *rewrapHarness) serve(changes ...*note.StoredRevision) {
 	h.revisions.Pages = []note.RevisionPage{{Changes: changes, NextSeq: 1, HasMore: false}}
 }
 
-// storeRevision returns the revision of a file sealed with the key of the epoch, changed by change before it is signed.
 func (h *rewrapHarness) storeRevision(t *testing.T, id byte, path string, version uint64, change func(rev *note.Revision)) *note.StoredRevision {
 	t.Helper()
 	return h.storeRevisionOf(t, bytes.Repeat([]byte{id}, 16), path, version, change)

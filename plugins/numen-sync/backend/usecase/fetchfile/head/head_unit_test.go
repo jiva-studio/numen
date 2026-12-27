@@ -47,7 +47,6 @@ type headHarness struct {
 	deps      Deps
 }
 
-// newHeadHarness returns a vault whose server serves one revision of the file, sealed with the key of the vault.
 func newHeadHarness(t *testing.T) *headHarness {
 	t.Helper()
 	person := receivetest.NewPerson(t)

@@ -96,7 +96,6 @@ func newSharesHarness(t *testing.T) *sharesHarness {
 	return h
 }
 
-// addShare lists a share of the vault with the entries as its log.
 func (h *sharesHarness) addShare(isClosed bool, entries ...*domainshare.LogEntry) {
 	id := bytes.Clone(entries[0].ShareRootID)
 	h.shares.logs[hex.EncodeToString(id)] = entries

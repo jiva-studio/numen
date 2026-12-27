@@ -42,7 +42,6 @@ func (h *verifyHarness) newVerifier() *Verifier {
 	return NewVerifier(h.format, syncformat.New(), h.share)
 }
 
-// makeChange returns a change of a file of the share, signed by the device of the owner.
 func (h *verifyHarness) makeChange() *note.SharedRevision {
 	meta := []byte("sealed meta")
 	metaHash := domainshare.GetMetaHash(meta)

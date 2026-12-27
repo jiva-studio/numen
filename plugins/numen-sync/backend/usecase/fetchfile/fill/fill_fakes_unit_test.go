@@ -194,7 +194,6 @@ type fillHarness struct {
 	blobs   *fakeBlobs
 }
 
-// newFillHarness returns a vault that lists the file at path without its content, whose record names no head.
 func newFillHarness(path string, plain []byte) *fillHarness {
 	remoteID, fileID, blobID := bytes.Repeat([]byte{0x33}, 16), bytes.Repeat([]byte{0x44}, 16), bytes.Repeat([]byte{0x55}, 16)
 	fileKey := [32]byte(bytes.Repeat([]byte{0x70}, 32))
