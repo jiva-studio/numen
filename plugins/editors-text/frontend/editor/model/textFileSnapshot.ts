@@ -57,7 +57,6 @@ export function createTextFileSnapshot() {
 
     /** Shows the file in the editor, forgetting what was held against it. */
     show(file: FileText): void {
-      snapshot.read(file)
       snapshot.unanswered = null
       snapshot.isWriteForced = false
       snapshot.shown?.replace(file.text)
