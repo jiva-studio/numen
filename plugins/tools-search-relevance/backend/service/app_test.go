@@ -44,7 +44,6 @@ type fixture struct {
 	web       *httptest.Server
 }
 
-// newFloorsHost shows the vault physics, with 25 notes and the search.
 func newFloorsHost(t *testing.T, search *testsupport.Search) relevance.Host {
 	t.Helper()
 	notes, folder := testsupport.NewNotes(25), testsupport.NewFolder()
