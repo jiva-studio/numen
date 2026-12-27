@@ -3,6 +3,8 @@ name: nm-write-stories
 description: Says what a Storybook story in libs/ui/components (@numen/ui) and libs/ui/workbench (@numen/workbench) shows, which behavior it exercises with a play function, how its fixtures are made, how a component takes its clock and viewport, and how a component uses design tokens. Load it before writing or changing a component, a story, a story fixture or a unit test under libs/ui, and when reviewing one. Trigger with "/nm-write-stories", "write a story", "add a story", or "story for this component".
 paths:
   - libs/ui/**/*.stories.ts
+  - apps/**/*.stories.ts
+  - plugins/**/*.stories.ts
   - libs/ui/**/*.vue
 ---
 
@@ -38,7 +40,7 @@ import { CYRILLIC_CHOICES } from '@/shared/fixtures/prose'
 interface Knobs { words: string; chosen: string; isDisabled: boolean }
 
 const meta: Meta<Knobs> = {
-  title: 'Controls/Select',          // <Group>/<Name>
+  title: 'Components/Common/Controls/Select',
   component: Select,
   argTypes: { isDisabled: { control: 'boolean' } },
   args: { words: 'Small\nMedium\nLarge', chosen: 'small', isDisabled: false },
@@ -51,11 +53,33 @@ type Story = StoryObj<Knobs>
 export const ASelect: Story = {}
 ```
 
-- One `title` per file, `<Group>/<Name>`: `Controls/…` for a general control, the slice name for a slice, `Workspace/…` for chrome.
+- One `title` per file, a string literal at the start of `const meta`, with a place in [the tree](#the-tree).
 - The `render` function is a harness: it holds the state a caller would hold (`ref` for the model, a list the events change) so the component behaves as it does in a window. It imports no domain type; it maps nothing from a wire message.
-- A setting a person can change is an `argType` and a control. Data the component can be given in a form that breaks an assumption (empty, one, far too many, another script, far too long, nothing to break at, no text) is a named story, because each is a state that is looked at and run. A second story that differs from another only by a toggle is deleted and the toggle becomes a control.
-- Every export has a one-line doc comment stating the state or the behavior. A state story is named for the state (`Empty`, `FarTooMany`, `OtherScripts`); a behavior story is named like a test title, subject and standard verb (`DragsIntoARow`, `TakesAName`). The names follow `AGENTS.md` section 13.
-- `tags: ['!dev']` keeps a pure behavior story out of the sidebar; it still runs.
+- A setting a person can change is an `argType` and a control. Data the component can be given in a form that breaks an assumption (empty, one, far too many, awkward texts, no text) is a named story, because each is a state that is looked at and run. A second story that differs from another only by a toggle is deleted and the toggle becomes a control.
+- Every export has a one-line doc comment stating the state or the behavior. A state story is named for the state (`Empty`, `FarTooMany`, `AwkwardText`); a behavior story is named like a test title, subject and standard verb (`DragsIntoARow`, `TakesAName`). The names follow `AGENTS.md` section 13.
+- `tags: ['behavior']` is for a story that exists to test an interaction, geometry or an event and shows no state a person would look for. The sidebar hides it until the filter shows it, and it still runs. A story of a state stays visible even if it has a `play`; when in doubt, leave it visible.
+- The awkward texts of one component (far too long, another script, right to left, nothing to break at) are one story, `AwkwardText`, that shows all of them at once: several instances, or several args of one instance for a toast, a dialog or a full screen. An empty text, a story with `parameters.reach` and a text story whose `play` asserts something stay on their own. A component with one text story keeps it as it is.
+- No story repeats another in another theme: the toolbar switches the theme.
+
+## The tree
+
+All Storybooks share one tree of titles. A slash separates levels only; a name is in sentence case with spaces (`Key cap`).
+
+| Title | Stories of |
+| --- | --- |
+| `Components/Common/<Controls, Feedback, Overlays or Content>/<Name>` | `libs/ui/components` |
+| `Components/Desktop/<Workspace, Palette, Welcome page or Settings>/<Name>` | `libs/ui/workbench`; under `Settings` also the settings rows of `apps/desktop/notes/ui` |
+| `Components/Phone/<Bar, Rows, Sheets, Messages, Feedback or Pages>/<Name>` | `libs/ui/mobile` |
+| `Screens/Desktop/<Settings, Identity, Connections or Workspace>/<Name>` | `apps/desktop/notes/ui` |
+| `Screens/Phone/<Home, Chats, Vaults, Settings or Subscription>/<Name>` | `apps/mobile/notes/ui` |
+| `Plugins/<name in manifest.json>/<Name>` | `plugins/*` |
+| `Screenshots/Desktop/<Manual, Landing, Plugins or Video>/<Name>` | desktop pictures |
+| `Screenshots/Phone/<Google Play or Video>/<Name>` | phone pictures |
+
+- A title is unique in the whole repository. The group is left out when it would hold the component alone and repeat its name (`Components/Desktop/Palette`).
+- A story drawn for a picture or a video is in `<Component>.shots.stories.ts` beside the component, with a title under `Screenshots`, and no other story is in such a file. A story tagged `screenshot` declares its files as [`tools/shoot/README.md`](../../../tools/shoot/README.md) says; one that both the manual and the landing page show is under `Manual`.
+- A state that a picture shows is not repeated as an ordinary story. A shot may import a story of another file only to spread it; shared harness code goes to a fixture module.
+- The recording tools name stories by id (`tools/store-shots/scenes.json`, `tools/promo/pro/shoot*.mjs`, the `PROOF` of `.storybook/preview.ts`): change the id there when a title or an export is renamed.
 
 ## Which states and behaviors a story exercises
 
@@ -65,7 +89,7 @@ List these before writing the first story, from the component's props, events an
 
 - the ordinary content;
 - each value of a prop that changes what is drawn or what can be done (`isDisabled`, `isOpen`, `isBusy`, a marker);
-- the data edge cases of [coding-style-frontend section 9](../../rules/coding-style-frontend.md): empty, one, far too many, text that is not Latin, text that runs right to left, text far too long, text with nothing to break at, no text;
+- the data edge cases of [coding-style-frontend section 9](../../rules/coding-style-frontend.md): empty, one, far too many, no text, and the awkward texts together in `AwkwardText`;
 - a value in force that is none of the choices offered;
 - a state that is entered and left (opening, loading, failing).
 
@@ -109,7 +133,7 @@ A component that depends on time or on the size of the window takes it as a para
 - Real time is the default in a story. A story of a behavior that waits (a long press, a hover delay, a debounce) passes the clock from `src/shared/fixtures/clock.ts` (`stubClock`) and advances it with `tick(to)`, so the story does not sleep and does not flake. The same clock is used in the jsdom test of the component.
 - The viewport is a `Size` prop with a default measured from the element (`useViewport`). To place a component at an edge, give the harness a container of the size the story needs or pass `viewport`; do not resize the browser page. The frame is 1200 by 900 (`.storybook/browser.ts`).
 - Randomness and identifiers are parameters in the same way. A story passes a seeded or fixed source.
-- The toolbar globals `theme`, `interface` and `font` set `color-scheme` and the two scale variables on the root. A story that must run in the dark theme sets `globals: DARK` from `src/shared/fixtures/theme.ts`, and its `play` asserts a behavior.
+- The toolbar globals `theme`, `interface` and `font` set `color-scheme` and the two scale variables on the root. A story sets a theme only when its `play` asserts a behavior that depends on it.
 
 ## Focus and names
 
@@ -159,13 +183,13 @@ npx vitest run --project 'stories (webkit)'
 
 Each follows the target.
 
-- A dialog whose first story asserts focus by role and name: `libs/ui/components/src/shared/ui/confirm-dialog/ConfirmDialog.stories.ts:41-48`. The state stories below it (`:50-61`) are a question that is far too long and a question in another script, with no `play`.
-- Choosing emits the identifier the caller gave, asserted through an `fn()` arg, and the menu closes: `libs/ui/components/src/shared/ui/menu/Menu.stories.ts:146-158`. The `args` that carry `fn()` are `:133-134`.
-- Keyboard focus lands on the first item and returns to the opener on Escape, asserted by role: `Menu.stories.ts:186-205` (read the body; the export name is not a model).
-- A tree driven with real pointer events and the keyboard, over invented rows: `libs/ui/components/src/features/tree/ui/Tree.stories.ts:305-356` (`dragTo`, `WalksWithTheKeyboard`, `DragsIntoARow`), rows in `libs/ui/components/src/features/tree/fixtures/rows.ts:1-18`, renaming typed in another script at `Tree.stories.ts:466-480`.
-- Data edge cases as named states with shared awkward text: `libs/ui/components/src/shared/ui/select/Select.stories.ts:102-138`, text in `libs/ui/components/src/shared/fixtures/prose.ts:1-61`.
-- A modal that keeps the keyboard, driven by Tab and Shift+Tab: `libs/ui/workbench/src/features/palette/ui/Palette.stories.ts:264-284`; a choice with Enter and Shift+Enter through `fn()` arg: `:247-258`.
-- A space bar toggles a switch (focus, then key, then state): `libs/ui/components/src/shared/ui/switch/Switch.stories.ts:211-225`.
+- A dialog whose first story asserts focus by role and name: `Danger` of `libs/ui/components/src/shared/ui/confirm-dialog/ConfirmDialog.stories.ts`. `AwkwardText` below it is one question both far too long and in another script, with no `play`.
+- Choosing emits the identifier the caller gave, asserted through an `fn()` arg, and the menu closes: `Choosing` of `libs/ui/components/src/shared/ui/menu/Menu.stories.ts`. The `args` that carry `fn()` are in the meta.
+- Keyboard focus lands on the first item and returns to the opener on Escape, asserted by role: `GivingItBack` of `Menu.stories.ts` (read the body; the export name is not a model).
+- A tree driven with real pointer events and the keyboard, over invented rows: `WalksWithTheKeyboard` and `DragsIntoARow` of `libs/ui/components/src/features/tree/ui/Tree.stories.ts`, rows in `libs/ui/components/src/features/tree/fixtures/rows.ts:1-18`, renaming typed in another script in `TakesAName`.
+- Data edge cases as named states with shared awkward text: `AwkwardText`, `NoChoicesAtAll` and `FarTooMany` of `libs/ui/components/src/shared/ui/select/Select.stories.ts`, text in `libs/ui/components/src/shared/fixtures/prose.ts`.
+- A modal that keeps the keyboard, driven by Tab and Shift+Tab: `NothingBelowIt` of `libs/ui/workbench/src/features/palette/ui/Palette.stories.ts`; a choice with Enter and Shift+Enter through `fn()` arg: `Choosing`.
+- A space bar toggles a switch (focus, then key, then state): `TheSpaceBarTurnsIt` of `libs/ui/components/src/shared/ui/switch/Switch.stories.ts`.
 - A clock as a parameter with a browser default: `libs/ui/components/src/features/tree/ui/Tree.types.ts:15` (`clock?: Clock`) and the stub that tests pass: `libs/ui/components/src/shared/fixtures/clock.ts:1-40`, used at `libs/ui/components/src/features/tree/ui/Tree.test.ts:436-437`.
 
 ## Where main differs
@@ -188,6 +212,8 @@ Today, in `main`:
 - `styles-use-tokens` (stylelint): a colour literal, a `--numen-` declaration outside the token and theme files, a `var()` with a fallback, an undeclared `--numen-` token.
 - `no-suppressions`: `eslint-disable`, `@ts-ignore` and the like.
 - `numen/no-style-declaration-read` (ESLint, typed): a read of `getComputedStyle(...)` or `element.style` in a story, a test or a fixture.
+- `story-titles-follow-the-tree` (`ts/story-tree`): a title outside the tree, in the wrong branch for its folder or used twice, and a picture outside a `*.shots.stories.ts` file.
+- `ts/story-ids`: an id in the listing scenes, the recording scripts or a keyboard `PROOF` that no story has.
 - The keyboard walk after every story: a tab stop that cannot be seen, a tab stop without a name, a component that keeps Tab.
 
 Proposed, in [`checks.md`](checks.md): every public component has a story; every component that emits has a story with a `play` function; a component declares no raw length or font value. Three of these are built by Package F25 of the refactor plan: a story for every public component, a `play` story for every emitting one, and `eslint-plugin-storybook`. The rest of the list in `checks.md` stays as candidates.

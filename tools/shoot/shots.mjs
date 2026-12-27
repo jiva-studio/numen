@@ -72,7 +72,8 @@ const getProperty = (object, key) =>
       property.name.text === key,
   )?.initializer
 
-const getTags = (object) => {
+/** The literal tags of a meta or a story object; none when it has no tags. */
+export const getTags = (object) => {
   const tags = object && getProperty(object, 'tags')
   if (!tags) return []
   try {
@@ -83,8 +84,8 @@ const getTags = (object) => {
   }
 }
 
-/** The meta object, the exported story objects and their names, of one story source. */
-const readStoryFile = (path, text) => {
+/** The title, the meta object, the exported story objects and their names, of one story source. */
+export const readStoryFile = (path, text) => {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
   const objects = new Map()
   const exported = []
