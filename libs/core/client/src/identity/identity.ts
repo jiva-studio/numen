@@ -292,27 +292,34 @@ export const createWordsAccountClient = (rpc: WordsAccountRpc): WordsAccountClie
   },
 })
 
-const createAccountClient = (rpc: AccountRpc): AccountClient => ({
-  ...createWordsAccountClient(rpc),
-  watch: async function* (signal: AbortSignal): AsyncGenerator<void> {
-    for await (const update of rpc.watchIdentity({}, { signal })) {
-      if (update.isChanged) yield
-    }
-  },
-  saveKit: async (proof) => {
-    const answer = await rpc.saveRecoveryKit({ proof: writeProof(proof) })
-    const failure = readFailure(answer)
-    return failure === undefined ? asValue(answer.isSaved) : asFailure(failure)
-  },
-  startRestoreFromKit: async (sheets, isUnmarkedConfirmed, isUnsavedReplaced = false) =>
-    readStartAnswer(
-      await rpc.startRestoreFromKit({
-        sheets: writeSheets(sheets),
-        confirmUnmarked: isUnmarkedConfirmed,
-        replaceUnsavedIdentity: isUnsavedReplaced,
-      }),
-    ),
-})
+const createAccountClient = (rpc: AccountRpc): AccountClient => {
+  const words = createWordsAccountClient(rpc)
+  return {
+    get: words.get,
+    generateWords: words.generateWords,
+    create: words.create,
+    startRestore: words.startRestore,
+    delete: words.delete,
+    watch: async function* (signal: AbortSignal): AsyncGenerator<void> {
+      for await (const update of rpc.watchIdentity({}, { signal })) {
+        if (update.isChanged) yield
+      }
+    },
+    saveKit: async (proof) => {
+      const answer = await rpc.saveRecoveryKit({ proof: writeProof(proof) })
+      const failure = readFailure(answer)
+      return failure === undefined ? asValue(answer.isSaved) : asFailure(failure)
+    },
+    startRestoreFromKit: async (sheets, isUnmarkedConfirmed, isUnsavedReplaced = false) =>
+      readStartAnswer(
+        await rpc.startRestoreFromKit({
+          sheets: writeSheets(sheets),
+          confirmUnmarked: isUnmarkedConfirmed,
+          replaceUnsavedIdentity: isUnsavedReplaced,
+        }),
+      ),
+  }
+}
 
 export const createLinkClient = (rpc: LinkRpc): LinkClient => ({
   startLink: async (role, mode, scannedText) =>

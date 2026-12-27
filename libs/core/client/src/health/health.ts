@@ -88,7 +88,7 @@ export function createHealthWatchClient(
 /** The health items over the plugin health service. */
 export function createHealthClient(rpc: HealthRpc): HealthClient {
   return {
-    ...createHealthWatchClient(rpc),
+    watchHealth: createHealthWatchClient(rpc).watchHealth,
     reportHealth: async (pluginId, item) => {
       await rpc.reportHealth({
         item: {

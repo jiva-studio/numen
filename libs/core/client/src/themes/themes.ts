@@ -129,8 +129,11 @@ export function createAppearanceClient(rpc: Omit<ThemeRpc, 'watchThemes'>): Appe
 
 /** The theme service over its client. */
 export function createThemeClient(rpc: ThemeRpc): ThemeClient {
+  const { getAppearance, readTheme, writeAppearance } = createAppearanceClient(rpc)
   return {
-    ...createAppearanceClient(rpc),
+    getAppearance,
+    readTheme,
+    writeAppearance,
     watchThemes: async function* (signal) {
       for await (const update of rpc.watchThemes({}, { signal })) yield update.names
     },
