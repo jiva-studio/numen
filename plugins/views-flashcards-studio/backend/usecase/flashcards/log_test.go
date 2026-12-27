@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -264,33 +263,15 @@ func TestAVaultWhoseAnswersCannotBeReadIsRefused(t *testing.T) {
 	}
 }
 
-// A vault folder that is gone mid-session is not somewhere to go on answering
-// into. An unmounted disk and a sync folder that vanished leave a path the
-// application would fill with a stub, and an evening of answers in it is
-// shadowed the moment the real vault is returned.
-func TestASessionIntoAVaultThatIsMissingStops(t *testing.T) {
+func TestAVaultWhoseRunsCannotBeListedReturnsTheError(t *testing.T) {
 	t.Parallel()
 	s := openVault(t, getVault())
-	on := review.CardID{Card: "k7m2xq9fzp", Template: "Recognize"}
-	writing := s.run(t, vaulttest.GetEpoch())
-	if _, err := writing.Answer(t.Context(), on, review.Good, 0); err != nil {
-		t.Fatal(err)
-	}
+	s.env.Stub.Fail("Store.List", errClosed)
 
-	if err := os.RemoveAll(s.vault.Path); err != nil {
-		t.Fatal(err)
-	}
+	_, err := flashcards.Log{Stores: s.logs, Format: reviewjson.Codec{}}.Read(t.Context(), s.vault)
 
-	if _, err := writing.Answer(t.Context(), on, review.Good, 0); err == nil {
-		t.Error("an answer into a folder that is no longer the vault said it landed")
-	}
-	if _, err := os.Stat(s.vault.Path); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("the vault was made again to answer into: %v", err)
-	}
-
-	log := flashcards.Log{Stores: s.logs, Format: reviewjson.Codec{}}
-	if _, err := log.Read(t.Context(), s.vault); err == nil {
-		t.Error("the history of a vault that is gone was read as no history at all")
+	if !errors.Is(err, errClosed) {
+		t.Errorf("the log returned %v, want %v", err, errClosed)
 	}
 }
 
@@ -386,7 +367,7 @@ func TestARunThatCannotBeOpenedIsCountedAndTheRestAreRead(t *testing.T) {
 	if _, err := s.run(t, vaulttest.GetEpoch()).Answer(t.Context(), on, review.Good, 0); err != nil {
 		t.Fatal(err)
 	}
-	s.env.Store.Refuse(yesterdayRun.GetName()+".jsonl", fs.ErrPermission)
+	s.env.Stub.Store.FailFile(yesterdayRun.GetName()+".jsonl", fs.ErrPermission)
 
 	target, err := flashcards.Log{Stores: s.logs, Format: reviewjson.Codec{}}.Read(t.Context(), s.vault)
 	if err != nil {

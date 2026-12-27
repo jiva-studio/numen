@@ -29,10 +29,6 @@
     "plugins/readers-pdf/backend/internal/testsupport",
     "plugins/readers-pdf/backend/service",
     "plugins/readers-pdf/backend/usecase/document",
-    "plugins/readers-pdf/backend/usecase/extract",
-    "plugins/views-flashcards-studio/backend/internal/vaulttest",
-    "plugins/views-flashcards-studio/backend/service",
-    "plugins/views-flashcards-studio/backend/usecase/cards",
-    "plugins/views-flashcards-studio/backend/usecase/cards/deckedit"
+    "plugins/readers-pdf/backend/usecase/extract"
   ]
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
 
@@ -17,8 +18,8 @@ import (
 // leaves the rest of the pile standing.
 func TestTheDebtIsPaidOldestFirst(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":       term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":       vaulttest.NewCardModel("Term", term),
 		"Two.md":        preset("new_a_day: 0\nreviews_a_day: 2\nminutes_a_day: 0\n"),
 		"decks/Five.md": deckOf("Two", 5, 0),
 	})
@@ -44,8 +45,8 @@ func TestTheDebtIsPaidOldestFirst(t *testing.T) {
 // vault returns the same cards in the same order, review card by review card.
 func TestASessionOverSeveralPresetsIsTheSameSessionTwice(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":    term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":    vaulttest.NewCardModel("Term", term),
 		"One.md":     preset("new_a_day: 2\nreviews_a_day: 2\nminutes_a_day: 0\n"),
 		"Two.md":     preset("new_a_day: 3\nreviews_a_day: 2\nminutes_a_day: 0\n"),
 		"Three.md":   preset("new_a_day: 1\nreviews_a_day: 2\nminutes_a_day: 0\n"),
@@ -101,8 +102,8 @@ func (s vaulted) openSessionByPreset(
 // references it, and to no card of another preset.
 func TestASessionOverAPresetAsksTheDecksThatPointAtIt(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":         term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":         vaulttest.NewCardModel("Term", term),
 		"Steady.md":       preset("new_a_day: 20\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"Other.md":        preset("new_a_day: 20\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"decks/Birds.md":  deckOf("Steady", 3, 0),
@@ -126,8 +127,8 @@ func TestASessionOverAPresetAsksTheDecksThatPointAtIt(t *testing.T) {
 // is opened by naming no note.
 func TestASessionOverThePresetOfTheDecksNamingNone(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Steady.md":      preset("new_a_day: 20\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"decks/Loose.md": deckOf("", 3, 0),
 		"decks/Birds.md": deckOf("Steady", 4, 100),
@@ -143,8 +144,8 @@ func TestASessionOverThePresetOfTheDecksNamingNone(t *testing.T) {
 // the decks under it share that one budget.
 func TestSession_PresetBudgetLimitsSessionCards(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Five.md":        preset("new_a_day: 5\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"decks/Birds.md": deckOf("Five", 10, 0),
 		"decks/Trees.md": deckOf("Five", 10, 100),
@@ -159,8 +160,8 @@ func TestSession_PresetBudgetLimitsSessionCards(t *testing.T) {
 // the day has spent is off the allowance the tile was drawn from.
 func TestASecondSessionOverAPresetConsumesUpWhereTheFirstLeftOff(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":       term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":       vaulttest.NewCardModel("Term", term),
 		"Five.md":       preset("new_a_day: 5\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"decks/Five.md": deckOf("Five", 20, 0),
 	})
@@ -182,8 +183,8 @@ func TestASecondSessionOverAPresetConsumesUpWhereTheFirstLeftOff(t *testing.T) {
 // session puts the question back.
 func TestNamingADeckAndAPresetTogetherIsRefused(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Steady.md":      preset("new_a_day: 5\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"decks/Birds.md": deckOf("Steady", 3, 0),
 	})
@@ -200,8 +201,8 @@ func TestNamingADeckAndAPresetTogetherIsRefused(t *testing.T) {
 // that.
 func TestASessionOverAPresetNothingPointsAtIsRefused(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Steady.md":      preset("new_a_day: 5\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"Lonely.md":      preset("new_a_day: 5\nreviews_a_day: 0\nminutes_a_day: 0\n"),
 		"decks/Birds.md": deckOf("Steady", 3, 0),
@@ -218,8 +219,8 @@ func TestASessionOverAPresetNothingPointsAtIsRefused(t *testing.T) {
 
 func TestASessionOverAPausedPresetIsRefused(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":         term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":         vaulttest.NewCardModel("Term", term),
 		"Paused.md":       preset("new_a_day: 0\nreviews_a_day: 0\n"),
 		"decks/Paused.md": deckOf("Paused", 6, 0),
 	})
@@ -238,8 +239,8 @@ func TestASessionOverAPausedPresetIsRefused(t *testing.T) {
 // left.
 func TestASessionOverAPresetWhoseDayIsSpentIsRefused(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md": term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", term),
 		"Two.md": preset(
 			"new_a_day: 2\nreviews_a_day: 0\nminutes_a_day: 0\ncounts: shows\n"),
 		"decks/Two.md":  deckOf("Two", 6, 0),

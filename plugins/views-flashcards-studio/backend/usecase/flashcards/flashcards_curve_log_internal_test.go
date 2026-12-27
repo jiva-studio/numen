@@ -73,21 +73,21 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 		t.Fatalf("expected countPointingDecks error, got %v", err)
 	}
 
-	env := vaulttest.New(t, map[string]string{
-		"Term.md": "---\ntype: card-model\nfields:\n  - Front\n---\n\n## Card\n\n### Front\n\n{{Front}}\n\n### Back\n\n{{Front}}\n",
-		"P.md":    "---\ntype: preset\n---\n",
-		"Q.md":    "---\ntype: preset\n---\n",
-		"decks/A.md": "---\ntype: deck\nlinks:\n  - to: P\n    role: ref\n    type: preset\n---\n" +
-			"\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Front\n\na\n\n## Two ^3f4g5h6j7k\n\n[[Term]]\n\n### Front\n\nb\n",
-		"decks/B.md": "---\ntype: deck\nlinks:\n  - to: Q\n    role: ref\n    type: preset\n---\n" +
-			"\n## Three ^9z8y7x6w5v\n\n[[Term]]\n\n### Front\n\nc\n",
+	env := vaulttest.New(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", "---\ntype: card-model\nfields:\n  - Front\n---\n\n## Card\n\n### Front\n\n{{Front}}\n\n### Back\n\n{{Front}}\n"),
+		"P.md":    vaulttest.NewPreset("P", "---\ntype: preset\n---\n"),
+		"Q.md":    vaulttest.NewPreset("Q", "---\ntype: preset\n---\n"),
+		"decks/A.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: P\n    role: ref\n    type: preset\n---\n"+
+			"\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Front\n\na\n\n## Two ^3f4g5h6j7k\n\n[[Term]]\n\n### Front\n\nb\n", vaulttest.NewPresetLink("P", "P.md")),
+		"decks/B.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: Q\n    role: ref\n    type: preset\n---\n"+
+			"\n## Three ^9z8y7x6w5v\n\n[[Term]]\n\n### Front\n\nc\n", vaulttest.NewPresetLink("Q", "Q.md")),
 	})
 	deckPresets := presets.NewOpenReads(presets.Config{
 		Readers: env.Ports.Readers,
 		Writers: env.Ports.Writers,
 		Links:   env.Queries,
 		Notes:   env.Queries,
-		Index:   scanOf(env),
+		Index:   indexNothing,
 		Now:     newFakeClock(now),
 		Day:     day,
 	})
@@ -139,7 +139,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 		Writers: env.Ports.Writers,
 		Links:   stubLinkQueries{linksErr: errBoom},
 		Notes:   env.Queries,
-		Index:   scanOf(env),
+		Index:   indexNothing,
 		Now:     newFakeClock(now),
 	})
 	schedLinkFail := NewSchedules(env.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), day, rcEnv, presetsLinkFail)
@@ -150,8 +150,8 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	}
 
 	// countPointingDecks error when an empty deck (no reviewCards) fails GetForDeck.
-	envEmptyDeck := vaulttest.New(t, map[string]string{
-		"decks/Empty.md": "---\ntype: deck\n---\n",
+	envEmptyDeck := vaulttest.New(t, vaulttest.Notes{
+		"decks/Empty.md": vaulttest.NewDeck("---\ntype: deck\n---\n"),
 	})
 	rcEmptyDeck := NewListReviewCards(envEmptyDeck.Ports.Readers, envEmptyDeck.Queries, cards.NewRead(envEmptyDeck.Ports.Readers, envEmptyDeck.Queries))
 	presetsEmptyFail := presets.NewOpenReads(presets.Config{
@@ -159,7 +159,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 		Writers: envEmptyDeck.Ports.Writers,
 		Links:   stubLinkQueries{linksErr: errBoom},
 		Notes:   envEmptyDeck.Queries,
-		Index:   scanOf(envEmptyDeck),
+		Index:   indexNothing,
 		Now:     newFakeClock(now),
 	})
 
@@ -292,9 +292,9 @@ func TestAssignCardIDsInternalsAndErrors(t *testing.T) {
 		t.Fatalf("expected a deck with a read error to be skipped, got %+v, %v", resReadErr, err)
 	}
 
-	env := vaulttest.New(t, map[string]string{
-		"NotADeck.md":   "plain note\n",
-		"decks/Good.md": "---\ntype: deck\n---\n\n## One\n\n[[Term]]\n\n### Front\n\nhi\n",
+	env := vaulttest.New(t, vaulttest.Notes{
+		"NotADeck.md":   vaulttest.NewPage("NotADeck", "plain note\n"),
+		"decks/Good.md": vaulttest.NewDeck("---\ntype: deck\n---\n\n## One\n\n[[Term]]\n\n### Front\n\nhi\n"),
 	})
 	acMulti := cards.NewAssignCardIDs(
 		stubNoteQueries{
@@ -303,7 +303,7 @@ func TestAssignCardIDsInternalsAndErrors(t *testing.T) {
 			},
 		},
 		cards.NewRead(env.Ports.Readers, env.Queries),
-		cards.NewWrite(env.Ports.Readers, env.Ports.Writers, env.Queries, scanOf(env),
+		cards.NewWrite(env.Ports.Readers, env.Ports.Writers, env.Queries, indexNothing,
 			newFakeClock(time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)), machineclock.Entropy{}),
 	)
 	if _, err := acMulti.Execute(ctx, env.Vault); err != nil {

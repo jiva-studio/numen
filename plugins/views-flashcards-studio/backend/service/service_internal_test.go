@@ -11,7 +11,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
@@ -23,82 +22,21 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/wire/cardcommands"
 )
 
-type faultyVault struct {
-	*hosttest.Vault
-	getVaultErr           error
-	scanErr               error
-	getPathsErr           error
-	getNotesErr           error
-	getLinksErr           error
-	ensureIndexedErr      error
-	watchIndexChangesErr  error
-	watchIndexChangesChan <-chan host.Move
-	emptyGetNotesCalls    int
+// titleLookups counts the calls of GetNotes for an empty path.
+type titleLookups struct {
+	host.NoteLookup
+	empty int
 }
 
-func (f *faultyVault) ListLinks(ctx context.Context, from string) ([]domain.ResolvedLink, error) {
-	if f.getLinksErr != nil {
-		return nil, f.getLinksErr
-	}
-	return f.Vault.ListLinks(ctx, from)
-}
-
-func (f *faultyVault) With(id domain.VaultID) *faultyVault {
-	cp := *f
-	cp.Vault = f.Vault.With(id)
-	return &cp
-}
-
-func (f *faultyVault) GetVault(ctx context.Context) (domain.Vault, error) {
-	if f.getVaultErr != nil {
-		return domain.Vault{}, f.getVaultErr
-	}
-	return f.Vault.GetVault(ctx)
-}
-
-func (f *faultyVault) Scan(ctx context.Context, paths []string) error {
-	if f.scanErr != nil {
-		return f.scanErr
-	}
-	return f.Vault.Scan(ctx, paths)
-}
-
-func (f *faultyVault) ListPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error) {
-	if f.getPathsErr != nil {
-		return nil, f.getPathsErr
-	}
-	return f.Vault.ListPathsOfType(ctx, noteType)
-}
-
-func (f *faultyVault) GetNotes(ctx context.Context, paths []string) (map[string]domain.NoteRef, error) {
+func (l *titleLookups) GetNotes(ctx context.Context, paths []string) (map[string]domain.NoteRef, error) {
 	if len(paths) == 1 && paths[0] == "" {
-		f.emptyGetNotesCalls++
+		l.empty++
 	}
-	if f.getNotesErr != nil {
-		return nil, f.getNotesErr
-	}
-	return f.Vault.GetNotes(ctx, paths)
-}
-
-func (f *faultyVault) EnsureIndexed(ctx context.Context) (host.IndexState, error) {
-	if f.ensureIndexedErr != nil {
-		return host.IndexState{}, f.ensureIndexedErr
-	}
-	return f.Vault.EnsureIndexed(ctx)
-}
-
-func (f *faultyVault) WatchIndexChanges(ctx context.Context) (<-chan host.Move, error) {
-	if f.watchIndexChangesErr != nil {
-		return nil, f.watchIndexChangesErr
-	}
-	if f.watchIndexChangesChan != nil {
-		return f.watchIndexChangesChan, nil
-	}
-	return f.Vault.WatchIndexChanges(ctx)
+	return l.NoteLookup.GetNotes(ctx, paths)
 }
 
 func TestBackendCoresAndVaultHelpers(t *testing.T) {
-	env := vaulttest.New(t, map[string]string{"Term.md": getDeck()["Term.md"]})
+	env := vaulttest.New(t, vaulttest.Notes{"Term.md": getDeck()["Term.md"]})
 
 	for _, tc := range []struct {
 		cores int
@@ -113,40 +51,37 @@ func TestBackendCoresAndVaultHelpers(t *testing.T) {
 		}
 	}
 
-	countingVault := &faultyVault{Vault: env.Host}
+	lookups := &titleLookups{}
 	bCountEmpty := New(Config{
-		GetVault: countingVault.vaults(),
-		Store:    vaulttest.NewFolders(env.Host),
-		Now:      vaulttest.NewClock(),
+		GetVault: func(id domain.VaultID) ports.HostVault {
+			one := vaulttest.NewVaults(env.Host)(id)
+			lookups.NoteLookup, one.Notes = one.Notes, lookups
+			return one
+		},
+		Store: vaulttest.NewFolders(env.Host),
+		Now:   vaulttest.NewClock(),
 	})
 	if got := bCountEmpty.notes.GetTitle(t.Context(), env.Vault.ID, ""); got != "" {
 		t.Fatalf("expected empty title for empty path, got %q", got)
 	}
-	if countingVault.emptyGetNotesCalls != 0 {
-		t.Fatalf("expected no GetNotes call for an empty path, got %d", countingVault.emptyGetNotesCalls)
+	if lookups.empty != 0 {
+		t.Fatalf("expected no GetNotes call for an empty path, got %d", lookups.empty)
 	}
 	if got := bCountEmpty.notes.GetTitle(t.Context(), env.Vault.ID, "Term.md"); got != "Term" {
 		t.Fatalf("expected Term title, got %q", got)
 	}
 
-	bNotesErr := New(Config{
-		GetVault: (&faultyVault{Vault: env.Host, getNotesErr: errors.New("notes boom")}).vaults(),
-		Store:    vaulttest.NewFolders(env.Host),
-		Now:      vaulttest.NewClock(),
-	})
-	if got := bNotesErr.notes.GetTitle(t.Context(), env.Vault.ID, "Term.md"); got != "" {
+	b := New(Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()})
+	env.Stub.Fail("GetNotes", errors.New("notes boom"))
+	if got := b.notes.GetTitle(t.Context(), env.Vault.ID, "Term.md"); got != "" {
 		t.Fatalf("expected empty title on GetNotes error, got %q", got)
 	}
 
-	bVaultErr := New(Config{
-		GetVault: (&faultyVault{Vault: env.Host, getVaultErr: errors.New("vault boom")}).vaults(),
-		Store:    vaulttest.NewFolders(env.Host),
-		Now:      vaulttest.NewClock(),
-	})
-	if v, err := bVaultErr.getCurrentVault(t.Context()); v != (domain.Vault{}) || codeOf(err) != server.CodeInternal {
+	env.Stub.Fail("GetVault", errors.New("vault boom"))
+	if v, err := b.getCurrentVault(t.Context()); v != (domain.Vault{}) || codeOf(err) != server.CodeInternal {
 		t.Fatalf("expected CodeInternal from getCurrentVault, got %+v, %v", v, err)
 	}
-	if v, err := bVaultErr.getVault(t.Context(), string(env.Vault.ID)); v != (domain.Vault{}) || codeOf(err) != server.CodeInternal {
+	if v, err := b.getVault(t.Context(), string(env.Vault.ID)); v != (domain.Vault{}) || codeOf(err) != server.CodeInternal {
 		t.Fatalf("expected CodeInternal from getVault, got %+v, %v", v, err)
 	}
 
@@ -158,7 +93,7 @@ func TestBackendCoresAndVaultHelpers(t *testing.T) {
 }
 
 func TestCreateCardNoteReadsTheEndOfTheUseCase(t *testing.T) {
-	env := vaulttest.New(t, map[string]string{})
+	env := vaulttest.New(t, nil)
 	b := New(Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()})
 	ctx := t.Context()
 
@@ -216,7 +151,7 @@ func TestCardsAndPresetsHandlersErrorPaths(t *testing.T) {
 	ctx := t.Context()
 
 	t.Run("no vault open", func(t *testing.T) {
-		env := vaulttest.New(t, map[string]string{})
+		env := vaulttest.New(t, nil)
 		env.Host.Hide()
 		b := New(Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()})
 		cardsAPI := b.newCardsHandler()
@@ -271,12 +206,10 @@ func TestCardsAndPresetsHandlersErrorPaths(t *testing.T) {
 	})
 
 	t.Run("list failure", func(t *testing.T) {
-		env := vaulttest.New(t, map[string]string{})
-		b := New(Config{
-			GetVault: (&faultyVault{Vault: env.Host, getPathsErr: errors.New("paths boom"), getLinksErr: errors.New("links boom")}).vaults(),
-			Store:    vaulttest.NewFolders(env.Host),
-			Now:      vaulttest.NewClock(),
-		})
+		env := vaulttest.New(t, nil)
+		env.Stub.Fail("ListPathsOfType", errors.New("paths boom"))
+		env.Stub.Fail("ListLinks", errors.New("links boom"))
+		b := New(Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()})
 		if _, err := (b.newCardsHandler()).ListCardModels(ctx, &api.ListCardModelsRequest{}); codeOf(err) != server.CodeInternal {
 			t.Fatalf("expected CodeInternal from ListCardModels, got %v", err)
 		}
@@ -290,11 +223,8 @@ func TestCardsAndPresetsHandlersErrorPaths(t *testing.T) {
 
 	t.Run("index outdated on writes", func(t *testing.T) {
 		env := vaulttest.New(t, getPointedVault())
-		b := New(Config{
-			GetVault: (&faultyVault{Vault: env.Host, scanErr: errors.New("scan boom")}).vaults(),
-			Store:    vaulttest.NewFolders(env.Host),
-			Now:      vaulttest.NewClock(),
-		})
+		env.Stub.Fail("Scan", errors.New("scan boom"))
+		b := New(Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()})
 		cardsAPI := b.newCardsHandler()
 		presetsAPI := b.newPresetsHandler()
 
@@ -343,7 +273,7 @@ func TestCardsAndPresetsHandlersErrorPaths(t *testing.T) {
 
 	t.Run("validation, bounds, and error codes", func(t *testing.T) {
 		notes := getPointedVault()
-		notes["Huge.md"] = "---\ntype: deck\n---\n\n" + strings.Repeat("x", int(format.MaxDeckBytes)+10)
+		notes["Huge.md"] = vaulttest.NewDeck("---\ntype: deck\n---\n\n" + strings.Repeat("x", int(format.MaxDeckBytes)+10))
 		env := vaulttest.New(t, notes)
 		b := New(Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()})
 		cardsAPI := b.newCardsHandler()
@@ -458,7 +388,7 @@ func TestCardsAndPresetsHandlersErrorPaths(t *testing.T) {
 }
 
 func TestACommandWithNoVaultOpenFails(t *testing.T) {
-	env := vaulttest.New(t, map[string]string{})
+	env := vaulttest.New(t, nil)
 	env.Host.Hide()
 	cmds, err := New(Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()}).BuildCommands()
 	if err != nil {
@@ -475,23 +405,17 @@ func TestReviewInternalPaths(t *testing.T) {
 	ctx := t.Context()
 
 	env := vaulttest.New(t, getDeck())
-	bEnsureErr := New(Config{
-		GetVault: (&faultyVault{Vault: env.Host, ensureIndexedErr: errors.New("ensure boom")}).vaults(),
-		Store:    vaulttest.NewFolders(env.Host),
-		Now:      vaulttest.NewClock(),
-	})
-	hEnsureErr := bEnsureErr.newReviewHandler()
-	if got := hEnsureErr.countVault(ctx, env.Vault).Counted; got == nil || got.Unread != "ensure boom" {
+	newHandler := func() *API {
+		return New(Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()}).newReviewHandler()
+	}
+	env.Stub.Fail("EnsureIndexed", errors.New("ensure boom"))
+	if got := newHandler().countVault(ctx, env.Vault).Counted; got == nil || got.Unread != "ensure boom" {
 		t.Fatalf("expected Unread='ensure boom', got %+v", got)
 	}
 
-	bDueErr := New(Config{
-		GetVault: (&faultyVault{Vault: env.Host, getPathsErr: errors.New("due boom")}).vaults(),
-		Store:    vaulttest.NewFolders(env.Host),
-		Now:      vaulttest.NewClock(),
-	})
-	hDueErr := bDueErr.newReviewHandler()
-	if got := hDueErr.countVault(ctx, env.Vault).Counted; got == nil || got.Unread != "due boom" {
+	env.Stub.Fail("EnsureIndexed", nil)
+	env.Stub.Fail("ListPathsOfType", errors.New("due boom"))
+	if got := newHandler().countVault(ctx, env.Vault).Counted; got == nil || got.Unread != "due boom" {
 		t.Fatalf("expected Unread='due boom', got %+v", got)
 	}
 
@@ -514,12 +438,8 @@ func TestReviewInternalPaths(t *testing.T) {
 		t.Fatalf("unexpected Due ReviewDay fields: %+v", dueDay)
 	}
 
-	bWatchErr := New(Config{
-		GetVault: (&faultyVault{Vault: env.Host, watchIndexChangesErr: errors.New("watch boom")}).vaults(),
-		Store:    vaulttest.NewFolders(env.Host),
-		Now:      vaulttest.NewClock(),
-	})
-	if err := (bWatchErr.newReviewHandler()).WatchReloads(ctx, &api.WatchReloadsRequest{}, func(*api.WatchReloadsResponse) error {
+	env.Stub.Fail("WatchIndexChanges", errors.New("watch boom"))
+	if err := newHandler().WatchReloads(ctx, &api.WatchReloadsRequest{}, func(*api.WatchReloadsResponse) error {
 		return nil
 	}); codeOf(err) != server.CodeUnavailable {
 		t.Fatalf("expected CodeUnavailable when WatchIndexChanges fails, got %v", err)
@@ -527,12 +447,9 @@ func TestReviewInternalPaths(t *testing.T) {
 
 	closedMoves := make(chan host.Move)
 	close(closedMoves)
-	bClosedMoves := New(Config{
-		GetVault: (&faultyVault{Vault: env.Host, watchIndexChangesChan: closedMoves}).vaults(),
-		Store:    vaulttest.NewFolders(env.Host),
-		Now:      vaulttest.NewClock(),
-	})
-	if err := (bClosedMoves.newReviewHandler()).WatchReloads(ctx, &api.WatchReloadsRequest{}, func(*api.WatchReloadsResponse) error {
+	env.Stub.Fail("WatchIndexChanges", nil)
+	env.Host.SetMoves(closedMoves)
+	if err := newHandler().WatchReloads(ctx, &api.WatchReloadsRequest{}, func(*api.WatchReloadsResponse) error {
 		return nil
 	}); err != nil {
 		t.Fatalf("expected nil when WatchIndexChanges channel closes cleanly, got %v", err)
@@ -540,12 +457,8 @@ func TestReviewInternalPaths(t *testing.T) {
 
 	errMoves := make(chan host.Move, 1)
 	errMoves <- host.Move{Err: errors.New("move boom")}
-	bErrMoves := New(Config{
-		GetVault: (&faultyVault{Vault: env.Host, watchIndexChangesChan: errMoves}).vaults(),
-		Store:    vaulttest.NewFolders(env.Host),
-		Now:      vaulttest.NewClock(),
-	})
-	if err := (bErrMoves.newReviewHandler()).WatchReloads(ctx, &api.WatchReloadsRequest{}, func(*api.WatchReloadsResponse) error {
+	env.Host.SetMoves(errMoves)
+	if err := newHandler().WatchReloads(ctx, &api.WatchReloadsRequest{}, func(*api.WatchReloadsResponse) error {
 		return nil
 	}); codeOf(err) != server.CodeUnavailable {
 		t.Fatalf("expected CodeUnavailable when move.Err != nil, got %v", err)
@@ -617,15 +530,5 @@ func TestMountAndAllEndpoints(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 	if rec.Code == http.StatusNotFound {
 		t.Fatalf("WatchReloads not mounted (404): %s", rec.Body)
-	}
-}
-
-func (f *faultyVault) vaults() func(domain.VaultID) ports.HostVault {
-	return func(id domain.VaultID) ports.HostVault {
-		on := f
-		if id != "" {
-			on = f.With(id)
-		}
-		return ports.HostVault{Files: on, Writer: on, Index: on, Notes: on, Links: on, Cache: on, Selector: on}
 	}
 }

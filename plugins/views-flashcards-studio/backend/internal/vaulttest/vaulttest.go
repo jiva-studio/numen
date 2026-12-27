@@ -1,17 +1,18 @@
-// Package vaulttest gives the tests of the use cases a vault on disk that answers as the host does,
-// and the ports over it.
+// Package vaulttest gives the tests of the plugin a stub of the host over the notes they name, and the ports of the
+// use cases over it. The files of a vault are in a folder of the test.
 package vaulttest
 
 import (
+	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/hostports"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 )
 
 // GetEpoch returns the moment that the clock of a test reports.
@@ -26,6 +27,10 @@ func NewClock() *clocktest.Fake {
 	return source
 }
 
+// Patience is how long a test gives something happening in the background before it calls the thing
+// broken. It is a claim about the slowest machine the suite must pass on.
+const Patience = 10 * time.Second
+
 // Queries answers queries about a vault's notes, links and parse problems from
 // the index.
 type Queries struct {
@@ -34,87 +39,126 @@ type Queries struct {
 	hostports.Problems
 }
 
-// NewFolders gives the plugin folder in the store of the vault with an identity, seen from the vault.
-func NewFolders(host *hosttest.Vault) func(domain.VaultID) ports.HostFolder {
-	return func(id domain.VaultID) ports.HostFolder { return host.Store().With(id) }
+func newQueries(on *Host) Queries {
+	return Queries{
+		Notes:    hostports.Notes{GetVault: NewVaults(on)},
+		Links:    hostports.Links{GetVault: NewVaults(on)},
+		Problems: hostports.Problems{GetVault: NewVaults(on)},
+	}
 }
 
-// Env is a vault written to a folder of the test's own, and the ports over it.
+// Stub is one vault of the stub host.
+type Stub struct {
+	Store *Store
+	vault domain.Vault
+	calls *calls
+	files *files
+	index *index
+}
+
+func newStub(vault domain.Vault, all error) *Stub {
+	on := newCalls(all)
+	return &Stub{
+		Store: newStore(on), vault: vault, calls: on, files: newFiles(on, vault.Path), index: newIndex(on, vault.ID),
+	}
+}
+
+func createStub(tb testing.TB, notes Notes) *Stub {
+	tb.Helper()
+	root := tb.TempDir()
+	name := "vault-" + filepath.Base(filepath.Dir(root)) + "-" + filepath.Base(root)
+	one := newStub(domain.Vault{ID: domain.VaultID(name), Name: name, Path: root, ManagedBy: ""}, nil)
+	for path, content := range notes {
+		one.SetNote(tb, path, content)
+	}
+	return one
+}
+
+// SetNote writes the text of the note to its file, as another program does, and gives the note to the index.
+func (s *Stub) SetNote(tb testing.TB, path string, one Note) {
+	tb.Helper()
+	target := filepath.Join(s.vault.Path, filepath.FromSlash(path))
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		tb.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte(one.Text), 0o600); err != nil {
+		tb.Fatal(err)
+	}
+	s.index.setNote(path, one)
+}
+
+// DeleteNote deletes the file of the note and removes the note from the index.
+func (s *Stub) DeleteNote(tb testing.TB, path string) {
+	tb.Helper()
+	if err := os.Remove(filepath.Join(s.vault.Path, filepath.FromSlash(path))); err != nil {
+		tb.Fatal(err)
+	}
+	s.index.deleteNote(path)
+}
+
+// Fail makes every call of the name return the error. The name is the one of the method of the host.
+func (s *Stub) Fail(call string, err error) { s.calls.fail(call, err) }
+
+// FailWrite makes the writes of the file return the error.
+func (s *Stub) FailWrite(path string, err error) {
+	s.files.mu.Lock()
+	defer s.files.mu.Unlock()
+	s.files.writeErrs[path] = err
+}
+
+// SetIndexState sets the state that EnsureIndexed returns.
+func (s *Stub) SetIndexState(state host.IndexState) {
+	s.index.mu.Lock()
+	defer s.index.mu.Unlock()
+	s.index.state = state
+}
+
+// GetScanned returns the paths of every scan so far.
+func (s *Stub) GetScanned() []string {
+	s.files.mu.Lock()
+	defer s.files.mu.Unlock()
+	return slices.Clone(s.files.scanned)
+}
+
+// Env is one vault with the ports over it.
 type Env struct {
-	Host    *hosttest.Vault
-	Store   *hosttest.Store
+	Host    *Host
+	Stub    *Stub
 	Vault   domain.Vault
 	Ports   hostports.Ports
 	Queries Queries
 }
 
-// New is a vault of the notes given.
-func New(tb testing.TB, notes map[string]string) Env {
+// New returns the ports over a host that shows a vault of the notes.
+func New(tb testing.TB, notes Notes) Env {
 	tb.Helper()
-	host := hosttest.CreateOnDisk(tb, createVaultName(tb), notes)
-	return BuildEnv(host)
-}
-
-func createVaultName(tb testing.TB) string {
-	tb.Helper()
-	own := tb.TempDir()
-	return "vault-" + filepath.Base(filepath.Dir(own)) + "-" + filepath.Base(own)
-}
-
-// BuildEnv is the ports over a vault the test made.
-func BuildEnv(host *hosttest.Vault) Env {
-	ports := hostports.New(NewVaults(host), NewFolders(host))
+	one := createStub(tb, notes)
+	on := newHost(one)
+	on.vaults[one.vault.ID] = one
 	return Env{
-		Host:    host,
-		Store:   host.Store(),
-		Vault:   host.Vault(),
-		Ports:   ports,
-		Queries: Queries{Notes: hostports.Notes{GetVault: NewVaults(host)}, Links: hostports.Links{GetVault: NewVaults(host)}, Problems: hostports.Problems{GetVault: NewVaults(host)}},
+		Host: on, Stub: one, Vault: one.vault,
+		Ports: hostports.New(NewVaults(on), NewFolders(on)), Queries: newQueries(on),
 	}
 }
 
-// Installation is a host with several vaults, as the application has, and the
-// ports over it.
+// Installation is a host with several vaults that shows none of them, and the ports over it.
 type Installation struct {
-	vaults  map[domain.VaultID]*hosttest.Vault
-	Host    *hosttest.Vault
+	Host    *Host
 	Ports   hostports.Ports
 	Queries Queries
 }
 
 // NewInstallation returns a host with no vault yet.
 func NewInstallation() Installation {
-	host := hosttest.New("installation")
-	host.Hide()
-	ports := hostports.New(NewVaults(host), NewFolders(host))
-	return Installation{
-		vaults:  map[domain.VaultID]*hosttest.Vault{},
-		Host:    host,
-		Ports:   ports,
-		Queries: Queries{Notes: hostports.Notes{GetVault: NewVaults(host)}, Links: hostports.Links{GetVault: NewVaults(host)}, Problems: hostports.Problems{GetVault: NewVaults(host)}},
-	}
+	on := newHost(newStub(domain.Vault{ID: "", Name: "", Path: "", ManagedBy: ""}, host.ErrNoVault))
+	return Installation{Host: on, Ports: hostports.New(NewVaults(on), NewFolders(on)), Queries: newQueries(on)}
 }
 
-// Add makes a vault of the notes given, known to the host.
-func (i Installation) Add(tb testing.TB, notes map[string]string) domain.Vault {
+func (i Installation) Add(tb testing.TB, notes Notes) domain.Vault {
 	tb.Helper()
-	added := hosttest.CreateOnDisk(tb, createVaultName(tb), notes)
-	i.Host.LinkBeside(added)
-	i.vaults[added.Vault().ID] = added
-	return added.Vault()
+	one := createStub(tb, notes)
+	i.Host.vaults[one.vault.ID] = one
+	return one.vault
 }
 
-// GetVault is the vault of that identity as the host holds it, for a test that changes how it answers.
-func (i Installation) GetVault(id domain.VaultID) *hosttest.Vault { return i.vaults[id] }
-
-// Patience is how long a test gives something happening in the background before it calls the thing
-// broken. It is a claim about the slowest machine the suite must pass on.
-const Patience = 10 * time.Second
-
-// NewVaults gives the ports' calls on the vault of v with an identity; the empty identity is v itself.
-func NewVaults(v *hosttest.Vault) func(domain.VaultID) ports.HostVault {
-	return func(id domain.VaultID) ports.HostVault {
-		on := v.With(id)
-		return ports.HostVault{Files: on, Writer: on, Index: on, Notes: on, Links: on, Cache: on, Selector: on}
-	}
-}
+func (i Installation) GetVault(id domain.VaultID) *Stub { return i.Host.getStub(id) }

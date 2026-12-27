@@ -30,7 +30,7 @@ func newRenameFieldOver(
 	t.Helper()
 	return cards.NewRenameField(cards.Config{
 		Readers: vs.ports.Readers, Writers: writers, Notes: notes, CardModels: nil, Links: vs.queries,
-		Index: vs.index(t), Now: vaulttest.NewClock(), Entropy: machineclock.Entropy{},
+		Index: indexNothing, Now: vaulttest.NewClock(), Entropy: machineclock.Entropy{},
 	}, maxDecks)
 }
 
@@ -94,14 +94,11 @@ func TestAFieldRenamedInACardModelIsRenamedInEveryCardItSplits(t *testing.T) {
 // so a card naming its card model by anything but the file's own name is reached.
 func TestARenameReachesACardWhoseLinkNamesThePath(t *testing.T) {
 	vs := newVaults(t)
-	write(t, vs.first, "cards/Bird.md",
+	vs.setNote(t, "cards/Bird.md", vaulttest.NewCardModel("Bird",
 		"---\ntype: card-model\nfields:\n  - Species\n  - Height\n---\n\n"+
-			"## Recognize\n\n### Front\n\n{{Species}}\n\n### Back\n\n{{Height}}\n")
-	write(t, vs.first, "decks/Wrens.md",
-		"---\ntype: deck\n---\n\n## Wren\n\n[[cards/Bird]]\n\n### Height\n\nabout 4\"\n")
-	if err := vs.index(t)(t.Context(), vs.first, nil); err != nil {
-		t.Fatal(err)
-	}
+			"## Recognize\n\n### Front\n\n{{Species}}\n\n### Back\n\n{{Height}}\n", "cards/Bird"))
+	vs.setNote(t, "decks/Wrens.md",
+		vaulttest.NewDeck("---\ntype: deck\n---\n\n## Wren\n\n[[cards/Bird]]\n\n### Height\n\nabout 4\"\n"))
 
 	got, err := newRenameField(t, vs).Execute(t.Context(), vs.first, cards.Rename{
 		CardModel: "cards/Bird.md", From: "Height", To: "Wingspan",
@@ -229,11 +226,8 @@ func TestADeckTheRenameCouldNotReachKeepsTheOldHeading(t *testing.T) {
 // step with its first field is written again from it.
 func TestARenameMakesTheDeckItWritesWhole(t *testing.T) {
 	vs := newVaults(t)
-	write(t, vs.first, "decks/Hand.md", "---\ntype: deck\n---\n"+
-		"\n## Something else\n\n[[Animal]]\n\n### Name\n\nLlama\n\n### Height\n\nabout 45\"\n")
-	if err := vs.index(t)(t.Context(), vs.first, nil); err != nil {
-		t.Fatal(err)
-	}
+	vs.setNote(t, "decks/Hand.md", vaulttest.NewDeck("---\ntype: deck\n---\n"+
+		"\n## Something else\n\n[[Animal]]\n\n### Name\n\nLlama\n\n### Height\n\nabout 45\"\n"))
 
 	if _, err := newRenameField(t, vs).Execute(t.Context(), vs.first, cards.Rename{
 		CardModel: "Animal.md", From: "Height", To: "Shoulder height",
@@ -538,7 +532,7 @@ func TestARenameOfACardModelThatWillNotOpenWritesNothing(t *testing.T) {
 // concurrent save of the card model by the user is preserved.
 func TestARenameDoesNotWriteOverACardModelSavedWhileItRan(t *testing.T) {
 	vs := newVaults(t)
-	saved := getAnimals()["Animal.md"] + "\nA line written while the rename ran.\n"
+	saved := getAnimals()["Animal.md"].Text + "\nA line written while the rename ran.\n"
 	readers := faulty{inner: vs.ports.Readers, saved: map[string]string{"Animal.md": saved}, root: vs.first.Path}
 	u := renameOf(
 		readers, vs.ports.Writers, vs.queries, vs.queries, indexNothing)
@@ -686,10 +680,7 @@ func TestADeckAtTheBoundIsRenamed(t *testing.T) {
 func TestADeckContainingNoCardOfTheCardModelIsLeftAsItWas(t *testing.T) {
 	vs := newVaults(t)
 	words := "---\ntype: deck\n---\n\n## Gloss\n\n[[Term]]\n\n### Word\n\nGloss\n\n### Height\n\nnot a length\n"
-	write(t, vs.first, "decks/Words.md", words)
-	if err := vs.index(t)(t.Context(), vs.first, nil); err != nil {
-		t.Fatal(err)
-	}
+	vs.setNote(t, "decks/Words.md", vaulttest.NewDeck(words))
 
 	got, err := newRenameField(t, vs).Execute(t.Context(), vs.first, cards.Rename{
 		CardModel: "Animal.md", From: "Height", To: "Shoulder height",

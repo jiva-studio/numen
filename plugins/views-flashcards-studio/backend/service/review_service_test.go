@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
@@ -70,21 +70,13 @@ func TestStartSession_ReviewedCardHasScheduleState(t *testing.T) {
 	}
 }
 
-// unreadable is a host whose list of vaults cannot be read.
-type unreadable struct{ *hosttest.Vault }
-
-func (u unreadable) With(id domain.VaultID) unreadable { return unreadable{Vault: u.Vault.With(id)} }
-
-func (unreadable) GetVaults(context.Context) ([]domain.Vault, error) {
-	return nil, errors.New("the list of vaults cannot be read")
-}
-
 // A window that cannot read the installation's vaults reports the error. An empty
 // list would read as an installation holding no vaults, which informs the user
 // their vaults are gone.
 func TestAWindowThatCannotReadTheVaultsReturnsSo(t *testing.T) {
 	_, _, installation := newAPIOn(t)
-	handler := New(Config{GetVault: unreadable{Vault: installation.Host}.vaults(), Store: vaulttest.NewFolders(installation.Host), Now: vaulttest.NewClock()}).newReviewHandler()
+	installation.Host.FailVaults(errors.New("the list of vaults cannot be read"))
+	handler := New(Config{GetVault: vaulttest.NewVaults(installation.Host), Store: vaulttest.NewFolders(installation.Host), Now: vaulttest.NewClock()}).newReviewHandler()
 
 	stream, err := newFlashcardsClient(t, handler).WatchCardsDue(t.Context(),
 		&api.WatchCardsDueRequest{})
@@ -117,7 +109,7 @@ func TestAReportedChangeForgetsTheCardsAlreadyParsed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited := strings.Replace(getDeck()["decks/Words.md"], "### Word\n\nLeaf mold", "### Word\n\nMold leaf", 1)
+	edited := strings.Replace(getDeck()["decks/Words.md"].Text, "### Word\n\nLeaf mold", "### Word\n\nMold leaf", 1)
 	if err := os.WriteFile(pos, []byte(edited), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -130,6 +122,8 @@ func TestAReportedChangeForgetsTheCardsAlreadyParsed(t *testing.T) {
 		t.Fatalf("the review cards were parsed again without a report: %+v %v", stale, err)
 	}
 
+	moves := make(chan host.Move, 1)
+	installation.Host.SetMoves(moves)
 	stream, err := newFlashcardsClient(t, handler).WatchReloads(t.Context(), &api.WatchReloadsRequest{})
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +132,7 @@ func TestAReportedChangeForgetsTheCardsAlreadyParsed(t *testing.T) {
 	if !stream.Receive() {
 		t.Fatalf("the stream said nothing: %v", stream.Err())
 	}
-	installation.Host.Move()
+	moves <- host.Move{}
 	if !stream.Receive() || !stream.Msg().Reload {
 		t.Fatalf("did not receive refresh signal: %v", stream.Err())
 	}
@@ -224,12 +218,5 @@ func TestASessionThatCannotBeWorkedOutIsRefused(t *testing.T) {
 	out, err := handler.StartSession(ctx, &api.StartSessionRequest{Vault: string(target[0].ID)})
 	if codeOf(err) != server.CodeInternal || out != nil {
 		t.Errorf("a session that could not be worked out came back with %+v and %v", out, err)
-	}
-}
-
-func (u unreadable) vaults() func(domain.VaultID) ports.HostVault {
-	return func(id domain.VaultID) ports.HostVault {
-		on := u.With(id)
-		return ports.HostVault{Files: on, Writer: on, Index: on, Notes: on, Links: on, Cache: on, Selector: on}
 	}
 }

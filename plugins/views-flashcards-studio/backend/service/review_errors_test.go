@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
 
@@ -50,7 +51,7 @@ func TestReviewMethodsReturnNotFoundForAnUnknownVault(t *testing.T) {
 
 func TestReviewMethodsReturnTheCodeOfTheirError(t *testing.T) {
 	notes := getPointedVault()
-	notes["Lonely.md"] = "---\ntype: preset\ngoal: retention\nnew_a_day: 2\n---\n\n# Lonely\n"
+	notes["Lonely.md"] = vaulttest.NewPreset("Lonely", "---\ntype: preset\ngoal: retention\nnew_a_day: 2\n---\n\n# Lonely\n")
 	handler, target := newAPI(t, notes)
 	vault := string(target[0].ID)
 	session := startSession(t, handler, target[0])

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
 
@@ -325,8 +326,8 @@ func TestOverdueCardsClearSoonerOnALongerDay(t *testing.T) {
 
 func TestAVaultWithoutAnswersHasNothingOverdue(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":     term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":     vaulttest.NewCardModel("Term", term),
 		"On.md":       preset("goal: minutes_a_day\nminutes_a_day: 4\n"),
 		"decks/On.md": deckOf("On", 40, 0),
 	})

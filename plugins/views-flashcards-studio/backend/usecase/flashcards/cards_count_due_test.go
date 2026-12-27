@@ -65,8 +65,8 @@ func TestWhatADayCameToBelowEachPresetOfAVault(t *testing.T) {
 // under them.
 func TestAVaultContainingNoPresetExistsOnTheDefaults(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":      term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":      vaulttest.NewCardModel("Term", term),
 		"decks/One.md": deckOf("", 20, 0),
 		"decks/Two.md": deckOf("", 20, 100),
 	})
@@ -93,9 +93,9 @@ func TestAVaultContainingNoPresetExistsOnTheDefaults(t *testing.T) {
 // counts.
 func TestAPresetNoDeckPointsAtExistsInTheCount(t *testing.T) {
 	t.Parallel()
-	files := make(map[string]string, len(getScheduledVault())+1)
+	files := make(vaulttest.Notes, len(getScheduledVault())+1)
 	maps.Copy(files, getScheduledVault())
-	files["Empty.md"] = "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 137\n---\n\n# Empty\n"
+	files["Empty.md"] = vaulttest.NewPreset("Empty", "---\ntype: preset\ngoal: minutes_a_day\nminutes_a_day: 137\n---\n\n# Empty\n")
 	s := openVault(t, files)
 
 	counts, err := s.newCountCardsDueAt(getToday(), newFakeClock(getSaturday())).
@@ -242,8 +242,8 @@ func answerWith(
 // cards stand under it is counted beside that.
 func TestAnEmptyDeckStillPointsAtItsPreset(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Empty.md":       preset("new_a_day: 4\nreviews_a_day: 20\n"),
 		"Unnamed.md":     preset("new_a_day: 4\nreviews_a_day: 20\n"),
 		"decks/Empty.md": deckOf("Empty", 0, 0),
@@ -271,8 +271,8 @@ func TestAnEmptyDeckStillPointsAtItsPreset(t *testing.T) {
 // A preset nothing but an empty deck names is still named by that deck.
 func TestAPresetOnlyAnEmptyDeckNamesIsPointedAt(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Empty.md":       preset("new_a_day: 4\nreviews_a_day: 20\n"),
 		"decks/Empty.md": deckOf("Empty", 0, 0),
 	})
@@ -318,9 +318,9 @@ func getLearnedHour() time.Time {
 	return time.Date(2026, 9, 2, 10, 0, 0, 0, time.Local)
 }
 
-func getLearnedVault() map[string]string {
-	return map[string]string{
-		"Term.md":        term,
+func getLearnedVault() vaulttest.Notes {
+	return vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Recall.md":      preset("learned: retention\nretention: 0.9\n"),
 		"decks/One.md":   deckOf("Recall", 3, 0),
 		"decks/Two.md":   deckOf("Recall", 2, 10),
@@ -388,8 +388,8 @@ func TestCountCardsDue_UnansweredDeckHasZeroLearned(t *testing.T) {
 // learned.
 func TestADeckOfNoCardsIsCountedForNothing(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md":        term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md":        vaulttest.NewCardModel("Term", term),
 		"Recall.md":      preset("learned: retention\nretention: 0.9\n"),
 		"decks/Empty.md": deckOf("Recall", 0, 0),
 		"decks/One.md":   deckOf("Recall", 1, 0),
@@ -444,8 +444,8 @@ func TestADecksUnbegunCardsAreCounted(t *testing.T) {
 
 func TestTheCountOfAVaultIsTheSumOfItsDecksAndOfItsPresets(t *testing.T) {
 	t.Parallel()
-	s := openVault(t, map[string]string{
-		"Term.md": term,
+	s := openVault(t, vaulttest.Notes{
+		"Term.md": vaulttest.NewCardModel("Term", term),
 		// The goal of minutes does not use the two counts, and the goal of retention uses nothing else.
 		"Timed.md":       preset("goal: minutes_a_day\nminutes_a_day: 4\nnew_a_day: 1\nreviews_a_day: 1\n"),
 		"Counted.md":     preset("goal: retention\nnew_a_day: 3\nreviews_a_day: 2\n"),

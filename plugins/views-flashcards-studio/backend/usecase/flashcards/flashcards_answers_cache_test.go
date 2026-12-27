@@ -486,15 +486,15 @@ func (r *statCountReader) StatFile(ctx context.Context, path string) (domain.Fil
 
 func TestReviewsBudgetDividesAcrossDecksAndColdCacheSkipsExtraStat(t *testing.T) {
 	t.Parallel()
-	notes := map[string]string{
+	notes := vaulttest.Notes{
 		"Term.md": getVault()["Term.md"],
-		"Cap.md":  "---\ntype: preset\ngoal: retention\nreviews_a_day: 2\nnew_a_day: 10\nminutes_a_day: 60\n---\n",
-		"decks/A.md": "---\ntype: deck\nlinks:\n  - to: Cap\n    role: ref\n    type: preset\n---\n" +
-			"\n## One ^a000000001\n\n[[Term]]\n\n### Word\n\nOne\n\n### Meaning\n\n1\n" +
-			"\n## Two ^a000000002\n\n[[Term]]\n\n### Word\n\nTwo\n\n### Meaning\n\n2\n",
-		"decks/B.md": "---\ntype: deck\nlinks:\n  - to: Cap\n    role: ref\n    type: preset\n---\n" +
-			"\n## Three ^b000000001\n\n[[Term]]\n\n### Word\n\nThree\n\n### Meaning\n\n3\n" +
-			"\n## Four ^b000000002\n\n[[Term]]\n\n### Word\n\nFour\n\n### Meaning\n\n4\n",
+		"Cap.md":  vaulttest.NewPreset("Cap", "---\ntype: preset\ngoal: retention\nreviews_a_day: 2\nnew_a_day: 10\nminutes_a_day: 60\n---\n"),
+		"decks/A.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: Cap\n    role: ref\n    type: preset\n---\n"+
+			"\n## One ^a000000001\n\n[[Term]]\n\n### Word\n\nOne\n\n### Meaning\n\n1\n"+
+			"\n## Two ^a000000002\n\n[[Term]]\n\n### Word\n\nTwo\n\n### Meaning\n\n2\n", vaulttest.NewPresetLink("Cap", "Cap.md")),
+		"decks/B.md": vaulttest.NewDeck("---\ntype: deck\nlinks:\n  - to: Cap\n    role: ref\n    type: preset\n---\n"+
+			"\n## Three ^b000000001\n\n[[Term]]\n\n### Word\n\nThree\n\n### Meaning\n\n3\n"+
+			"\n## Four ^b000000002\n\n[[Term]]\n\n### Word\n\nFour\n\n### Meaning\n\n4\n", vaulttest.NewPresetLink("Cap", "Cap.md")),
 	}
 	s := openVault(t, notes)
 	past := vaulttest.GetEpoch().Add(-30 * 24 * time.Hour)
@@ -543,8 +543,8 @@ func TestReviewsBudgetDividesAcrossDecksAndColdCacheSkipsExtraStat(t *testing.T)
 	// ProjectCurve countPointingDecks stops on the first GetForDeck error over empty decks.
 	remove(t, s, "decks/A.md")
 	remove(t, s, "decks/B.md")
-	write(t, s, "decks/Empty1.md", "---\ntype: deck\n---\n")
-	write(t, s, "decks/Empty2.md", "---\ntype: deck\n---\n")
+	write(t, s, "decks/Empty1.md", vaulttest.NewDeck("---\ntype: deck\n---\n"))
+	write(t, s, "decks/Empty2.md", vaulttest.NewDeck("---\ntype: deck\n---\n"))
 	flakyCurveLinks := &failOnceLinks{LinkQueries: s.links}
 	flakyCurvePresets := presets.NewOpenReads(presets.Config{
 		Readers: s.env.Ports.Readers,
