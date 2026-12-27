@@ -3,6 +3,7 @@ package notes_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -362,8 +363,9 @@ func TestListHeadings(t *testing.T) {
 		if path != "notes/doc.md" {
 			t.Fatalf("path = %q, want notes/doc.md", path)
 		}
-		if len(headings) != 2 || headings[0].Text != "Top" || headings[1].Text != "Sub" {
-			t.Fatalf("unexpected headings: %+v", headings)
+		want := []notes.Heading{{Level: 1, Text: "Top", Line: 1, Start: 0}, {Level: 2, Text: "Sub", Line: 3, Start: 7}}
+		if !slices.Equal(headings, want) {
+			t.Fatalf("headings = %+v, want %+v", headings, want)
 		}
 	})
 }
