@@ -244,7 +244,7 @@ func TestWriteValidationAndErrors(t *testing.T) {
 		if !errors.Is(err, host.ErrStale) {
 			t.Fatalf("got error %v, want wrapped host.ErrStale", err)
 		}
-		if !strings.Contains(err.Error(), "changed since") {
+		if !strings.Contains(err.Error(), "notes/a.md changed since note_read returned the fingerprint") {
 			t.Fatalf("expected stale guidance in error, got %q", err.Error())
 		}
 	})
