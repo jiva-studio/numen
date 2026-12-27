@@ -60,9 +60,13 @@ type Spaces struct {
 	byID map[domain.VaultID]*Space
 }
 
-// NewSpaces returns a host with the shown vault alone.
-func NewSpaces(shown *Space) Spaces {
-	return Spaces{byID: map[domain.VaultID]*Space{"": shown, shown.Vault.id: shown}}
+// NewSpaces returns a host with the shown vault, which an empty id names too, and other vaults.
+func NewSpaces(shown *Space, others ...*Space) Spaces {
+	byID := map[domain.VaultID]*Space{"": shown, shown.Vault.id: shown}
+	for _, other := range others {
+		byID[other.Vault.id] = other
+	}
+	return Spaces{byID: byID}
 }
 
 func (s Spaces) Get(id domain.VaultID) *Space { return s.byID[id] }

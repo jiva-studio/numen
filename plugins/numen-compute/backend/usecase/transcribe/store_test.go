@@ -2,6 +2,7 @@ package transcribe_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -49,6 +50,40 @@ func TestCreateStartsNothingOnlyWhenTheLiveVersionIsATranscriptOfThisPluginOrMad
 			s.waitUntilNoRun(t, lecture)
 		})
 	}
+}
+
+func TestCreateLooksForTheVersionInTheVaultOfTheRequest(t *testing.T) {
+	s := newScene(t)
+	s.concerts.Vault.SetFile(lecture, "ID3 the bytes of a talk before a concert")
+	version := newTranscriptVersion(lecture, lectureSound)
+	s.space.Texts.SetVersions(lecture, version.GetID(), version)
+
+	outcome, err := s.transcriber.Create(t.Context(), concerts, lecture)
+
+	if err != nil || outcome.State != transcribe.StateStarted {
+		t.Errorf("Create = %+v, %v, want a transcription started", outcome, err)
+	}
+	s.waitUntilNoRunIn(t, concerts, lecture)
+}
+
+func TestATranscriptionWritesOnlyInTheVaultOfTheRequest(t *testing.T) {
+	const talk = "ID3 the bytes of a talk before a concert"
+	s := newScene(t)
+	s.concerts.Vault.SetFile(lecture, talk)
+
+	if err := s.transcriber.Start(t.Context(), concerts, lecture); err != nil {
+		t.Fatal(err)
+	}
+	s.waitUntilNoRunIn(t, concerts, lecture)
+
+	s.checkSent(t, talk)
+	if puts, names := s.concerts.Texts.ListPuts(), s.concerts.Folder.ListNames(); len(puts) != 1 || !slices.Equal(names, []string{getTranscriptFile(talk)}) {
+		t.Errorf("Concerts got the versions %+v and the files %v, want one of each", puts, names)
+	}
+	if names := s.space.Folder.ListNames(); len(names) != 0 {
+		t.Errorf("the shown vault got the files %v", names)
+	}
+	s.checkPutPaths(t)
 }
 
 func TestNothingStartsWhenTheVersionsOfTheRecordingCannotBeListed(t *testing.T) {

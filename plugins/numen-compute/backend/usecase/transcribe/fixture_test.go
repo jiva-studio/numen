@@ -19,7 +19,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
 )
 
-const lectures domain.VaultID = "Lectures"
+const (
+	lectures domain.VaultID = "Lectures"
+	concerts domain.VaultID = "Concerts"
+)
 
 const (
 	lecture      = "Lectures/spring-tide.mp3"
@@ -158,9 +161,10 @@ func (v *listedPaths) listPaths() []string {
 	return slices.Clone(v.paths)
 }
 
-// scene is the transcriber over the vault Lectures, which holds the lecture and is shown.
+// scene is the transcriber over the vault Lectures, which holds the lecture and is shown, and the empty vault Concerts.
 type scene struct {
 	space       *testsupport.Space
+	concerts    *testsupport.Space
 	texts       *listedPaths
 	tasks       *testsupport.Tasks
 	sessions    *scriptedSessions
@@ -181,16 +185,19 @@ func newSceneOf(t *testing.T, format transcribe.TextFormat) *scene {
 	space := testsupport.NewSpace(lectures)
 	space.Vault.SetFile(lecture, lectureSound)
 	space.Vault.SetFile(neapTide, "ID3 the bytes of a lecture on the neap tide")
-	spaces := testsupport.NewSpaces(space)
 	s := &scene{
-		space: space, texts: &listedPaths{Texts: space.Texts}, tasks: testsupport.NewTasks(),
+		space: space, concerts: testsupport.NewSpace(concerts), texts: &listedPaths{Texts: space.Texts}, tasks: testsupport.NewTasks(),
 		sessions: &scriptedSessions{answers: []accessAnswer{newAccess("session-1")}}, server: &recordingServer{},
 	}
+	spaces := testsupport.NewSpaces(space, s.concerts)
 	s.transcriber = transcribe.New(transcribe.Deps{
 		Host: transcribe.Host{
 			Files: hostfiles.New(func(id domain.VaultID) hostfiles.Vault { return spaces.Get(id).Vault }),
 			GetVault: func(id domain.VaultID) transcribe.Vault {
-				return transcribe.Vault{Folder: spaces.Get(id).Folder, Texts: s.texts}
+				if vault := spaces.Get(id); vault != space {
+					return transcribe.Vault{Folder: vault.Folder, Texts: vault.Texts}
+				}
+				return transcribe.Vault{Folder: space.Folder, Texts: s.texts}
 			},
 			Tasks: s.tasks, Format: format, NotifyRunEnd: s.recordRunEnd,
 		},
@@ -228,8 +235,13 @@ func (s *scene) startInBackground(t *testing.T, path string, retry func()) {
 
 func (s *scene) waitUntilNoRun(t *testing.T, path string) {
 	t.Helper()
+	s.waitUntilNoRunIn(t, lectures, path)
+}
+
+func (s *scene) waitUntilNoRunIn(t *testing.T, vault domain.VaultID, path string) {
+	t.Helper()
 	deadline := time.After(workDeadline)
-	for s.transcriber.IsRunning(lectures, path) {
+	for s.transcriber.IsRunning(vault, path) {
 		select {
 		case <-deadline:
 			t.Fatalf("the transcription of %s did not end within %v; tasks %+v", path, workDeadline, s.tasks.ListTasks())
