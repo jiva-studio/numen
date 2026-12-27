@@ -88,7 +88,7 @@ func TestTheLinkedHandlerAnswersTheImporterAPI(t *testing.T) {
 
 func TestMountRegistersAllRoutesConfigAndLifecycle(t *testing.T) {
 	t.Setenv("PATH", "")
-	hosted := newMockLinks(t).hosted
+	hosted := newMockFixture(t).hosted
 	var mountedSrv *server.Server
 	handler, err := server.NewLinkedHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "test-token"}, func(srv *server.Server) error {
 		mountedSrv = srv

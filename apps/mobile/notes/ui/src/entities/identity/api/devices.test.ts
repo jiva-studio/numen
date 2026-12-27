@@ -92,6 +92,7 @@ describe('createIdentityApi devices', () => {
     ['a device was added during the revoke', WIRE_ERROR_CODE.REVOKE_RACED, 'a device was just added, check the list'],
     ['the phone cannot revoke itself', WIRE_ERROR_CODE.NOT_ALLOWED_THIS_DEVICE, 'This device cannot revoke itself.'],
     ['the device is the last one', WIRE_ERROR_CODE.LAST_DEVICE, 'this is the last device of the identity'],
+    ['another device removed the device first', WIRE_ERROR_CODE.NOT_FOUND, 'the device was already removed'],
   ])('says that %s', async (_reason, code, text) => {
     const api = createIdentityApi(createScriptedIdentityRpc({ revokeDevice: () => ({ error: code }) }))
 

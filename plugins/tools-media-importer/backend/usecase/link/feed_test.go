@@ -1,21 +1,38 @@
 package link_test
 
 import (
+	"errors"
+	"slices"
 	"testing"
-	"time"
 
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/random"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
 )
 
-const linkNote = "---\ntype: link\nurl: " + articleAddress + "\n---\n"
+const (
+	linkNote  = "---\ntype: link\nurl: " + articleAddress + "\n---\n"
+	videoNote = "---\ntype: link\nurl: " + videoAddress + "\n---\n"
+	millNote  = "links/mill.md"
+)
 
-func (w *world) addLinkNote(t *testing.T, path, content string) {
+func getCursorAt(seq int64) host.FileChangeCursor {
+	return host.FileChangeCursor{FeedID: "feed", Seq: seq}
+}
+
+func newAutomaticWorld(t *testing.T) *world {
 	t.Helper()
-	w.vault.WriteFile(path, content)
-	w.texts.WriteFile(path, []byte(content))
+	w := newWorld(t)
+	w.isTextAutomatic.Store(true)
+	w.feed.SetPage(host.FileChangeCursor{}, host.FileChangePage{IsReset: true, Next: getCursorAt(1)})
+	return w
+}
+
+func (w *world) setChange(seq int64, event string, paths ...string) {
+	changes := make([]host.FileChange, 0, len(paths))
+	for _, path := range paths {
+		changes = append(changes, host.FileChange{Path: path, Event: event, Seq: seq + 1})
+	}
+	w.feed.SetPage(getCursorAt(seq), host.FileChangePage{Changes: changes, Next: getCursorAt(seq + 1)})
 }
 
 func (w *world) fetchMissingTexts(t *testing.T) {
@@ -25,27 +42,20 @@ func (w *world) fetchMissingTexts(t *testing.T) {
 	}
 }
 
-func (w *world) countVersions(t *testing.T, path string) int {
-	t.Helper()
-	listing, err := w.texts.ListVersions(t.Context(), path)
-	if err != nil {
-		t.Fatal(err)
+func (w *world) listPutPaths() []string {
+	var paths []string
+	for _, put := range w.texts.ListPuts() {
+		paths = append(paths, put.Path)
 	}
-	return len(listing.Versions)
-}
-
-func newAutomaticWorld(t *testing.T) *world {
-	t.Helper()
-	w := newWorld(t)
-	w.isTextAutomatic.Store(true)
-	return w
+	return paths
 }
 
 func TestALinkNoteAddedToTheVaultGetsItsTextOnce(t *testing.T) {
 	w := newAutomaticWorld(t)
 	w.fetchMissingTexts(t)
-	w.addLinkNote(t, "links/mill.md", linkNote)
+	w.vault.WriteFile(millNote, linkNote)
 	w.vault.WriteFile("notes/plain.md", "---\ntype: deck\nurl: "+videoAddress+"\n---\n")
+	w.setChange(1, host.EventFileAdded, millNote, "notes/plain.md", "notes/gone.md", millNote)
 
 	w.fetchMissingTexts(t)
 	w.fetchMissingTexts(t)
@@ -53,35 +63,33 @@ func TestALinkNoteAddedToTheVaultGetsItsTextOnce(t *testing.T) {
 	if got := w.sites.texts.Load(); got != 1 {
 		t.Errorf("the text was fetched %d times, want once", got)
 	}
-	if got := w.countVersions(t, "links/mill.md"); got != 1 {
-		t.Errorf("the link note has %d versions, want 1", got)
+	if got := w.listPutPaths(); !slices.Equal(got, []string{millNote}) {
+		t.Errorf("the versions put are of %v, want %s", got, millNote)
+	}
+}
+
+func TestTheFeedIsAskedForTheNotesAddedAndTheFrontmatterChanged(t *testing.T) {
+	w := newAutomaticWorld(t)
+
+	w.fetchMissingTexts(t)
+
+	want := []string{host.EventFileAdded, host.EventNoteFrontmatterChanged}
+	for _, query := range w.feed.ListQueries() {
+		if !slices.Equal(query.Events, want) {
+			t.Errorf("the feed was asked for %v, want %v", query.Events, want)
+		}
 	}
 }
 
 func TestTheFirstRunFetchesTheTextOfEveryLinkNote(t *testing.T) {
 	w := newAutomaticWorld(t)
-	w.addLinkNote(t, "links/mill.md", linkNote)
+	w.vault.WriteFile(millNote, linkNote)
+	w.vault.WriteFile("links/video.md", videoNote)
 
 	w.fetchMissingTexts(t)
 
-	if got := w.countVersions(t, "links/mill.md"); got != 1 {
-		t.Errorf("the link note has %d versions, want 1", got)
-	}
-}
-
-func TestAMovedLinkNoteIsNotFetchedAgain(t *testing.T) {
-	w := newAutomaticWorld(t)
-	w.fetchMissingTexts(t)
-	w.addLinkNote(t, "links/mill.md", linkNote)
-	w.fetchMissingTexts(t)
-
-	if _, err := w.vault.MoveNotes(t.Context(), []string{"links/mill.md"}, "archive"); err != nil {
-		t.Fatal(err)
-	}
-	w.fetchMissingTexts(t)
-
-	if got := w.sites.texts.Load(); got != 1 {
-		t.Errorf("the text was fetched %d times, want once", got)
+	if got := w.listPutPaths(); !slices.Equal(got, []string{millNote, "links/video.md"}) {
+		t.Errorf("the versions put are of %v, want both link notes", got)
 	}
 }
 
@@ -92,7 +100,8 @@ func TestABatchReadTwiceFetchesNothingMore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.addLinkNote(t, "links/mill.md", linkNote)
+	w.vault.WriteFile(millNote, linkNote)
+	w.setChange(1, host.EventFileAdded, millNote)
 	w.fetchMissingTexts(t)
 
 	if err := w.store.Write(t.Context(), link.CursorFile, before); err != nil {
@@ -103,108 +112,87 @@ func TestABatchReadTwiceFetchesNothingMore(t *testing.T) {
 	if got := w.sites.texts.Load(); got != 1 {
 		t.Errorf("the text was fetched %d times, want once", got)
 	}
-	if got := w.countVersions(t, "links/mill.md"); got != 1 {
-		t.Errorf("the link note has %d versions, want 1", got)
-	}
 }
 
 func TestARestartReadsOnlyTheChangesSinceTheCursor(t *testing.T) {
 	w := newAutomaticWorld(t)
-	w.addLinkNote(t, "links/mill.md", linkNote)
+	w.vault.WriteFile(millNote, linkNote)
 	w.fetchMissingTexts(t)
-	made, err := w.links.Read(t.Context(), "links/mill.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := w.texts.RemoveVersion(t.Context(), "links/mill.md", made.Key); err != nil {
-		t.Fatal(err)
-	}
-	w.addLinkNote(t, "links/video.md", "---\ntype: link\nurl: "+videoAddress+"\n---\n")
+	w.texts.RemoveVersions(millNote)
+	w.vault.WriteFile("links/video.md", videoNote)
+	w.setChange(1, host.EventFileAdded, "links/video.md")
 
-	restarted := newLinks(link.Host{PluginID: pluginID, GetVault: vaultsOf(w.vault), Store: foldersOf(w.vault), GetTexts: textsOf(w.texts), Queue: w.queue,
-		Clock: newFakeClock(time.Unix(1_700_000_000, 0)), Entropy: random.Entropy{}},
-		func() ports.Fetcher { return w.sites },
-		func() fetch.Settings { return fetch.Settings{IsTextDownloadAutomatic: true} })
-	t.Cleanup(restarted.Close)
-	if err := restarted.FetchMissingTexts(t.Context()); err != nil {
+	if err := w.openLinks(t).FetchMissingTexts(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := w.countVersions(t, "links/mill.md"); got != 0 {
-		t.Errorf("the removed text of the earlier note was fetched again: %d versions", got)
-	}
-	if got := w.countVersions(t, "links/video.md"); got != 1 {
-		t.Errorf("the note added since has %d versions, want 1", got)
+	if got := w.listPutPaths(); !slices.Equal(got, []string{"links/video.md"}) {
+		t.Errorf("the versions put after the restart are of %v, want links/video.md", got)
 	}
 }
 
 func TestAResetFetchesOnlyTheMissingTexts(t *testing.T) {
 	w := newAutomaticWorld(t)
-	w.addLinkNote(t, "links/mill.md", linkNote)
+	w.vault.WriteFile(millNote, linkNote)
 	w.fetchMissingTexts(t)
-	w.addLinkNote(t, "links/video.md", "---\ntype: link\nurl: "+videoAddress+"\n---\n")
+	w.vault.WriteFile("links/video.md", videoNote)
+	w.feed.SetPage(getCursorAt(1), host.FileChangePage{IsReset: true, Next: getCursorAt(5)})
 
-	w.vault.ResetFeed()
 	w.fetchMissingTexts(t)
 
-	if got := w.sites.texts.Load(); got != 2 {
-		t.Errorf("the texts were fetched %d times, want twice", got)
+	if got := w.listPutPaths(); !slices.Equal(got, []string{millNote, "links/video.md"}) {
+		t.Errorf("the versions put are of %v, want one of each link note", got)
 	}
 }
 
 func TestAChangedAddressIsFetchedAgain(t *testing.T) {
 	w := newAutomaticWorld(t)
-	w.fetchMissingTexts(t)
-	w.addLinkNote(t, "links/mill.md", linkNote)
-	w.fetchMissingTexts(t)
-
-	w.addLinkNote(t, "links/mill.md", "---\ntype: link\nurl: "+videoAddress+"\n---\n")
+	w.vault.WriteFile(millNote, linkNote)
 	w.fetchMissingTexts(t)
 
-	if got := w.sites.texts.Load(); got != 2 {
-		t.Errorf("the texts were fetched %d times, want twice", got)
+	w.vault.WriteFile(millNote, videoNote)
+	w.setChange(1, host.EventNoteFrontmatterChanged, millNote)
+	w.fetchMissingTexts(t)
+
+	puts := w.texts.ListPuts()
+	if len(puts) != 2 || puts[1].SourceProperty.Value != videoAddress {
+		t.Errorf("the versions put are %+v, want a second one of %s", puts, videoAddress)
 	}
 }
 
 func TestNothingIsFetchedWhileTheSettingIsOff(t *testing.T) {
-	w := newWorld(t)
-	w.addLinkNote(t, "links/mill.md", linkNote)
+	w := newAutomaticWorld(t)
+	w.isTextAutomatic.Store(false)
+	w.vault.WriteFile(millNote, linkNote)
 
 	w.fetchMissingTexts(t)
 
 	if got := w.sites.texts.Load(); got != 0 {
 		t.Errorf("the text was fetched %d times with the setting off", got)
 	}
-	if _, err := w.store.Read(t.Context(), link.CursorFile); err == nil {
-		t.Error("the cursor moved with the setting off")
+	if _, err := w.store.Read(t.Context(), link.CursorFile); !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("the cursor moved with the setting off: %v", err)
 	}
 	w.isTextAutomatic.Store(true)
 	w.fetchMissingTexts(t)
-	if got := w.countVersions(t, "links/mill.md"); got != 1 {
-		t.Errorf("after the setting is on the link note has %d versions, want 1", got)
+	if got := w.listPutPaths(); !slices.Equal(got, []string{millNote}) {
+		t.Errorf("after the setting is on the versions put are of %v, want %s", got, millNote)
 	}
 }
 
 func TestAStartWithReviewFetchesEveryMissingTextInTheBackground(t *testing.T) {
 	w := newAutomaticWorld(t)
-	w.addLinkNote(t, "links/mill.md", linkNote)
+	w.vault.WriteFile(millNote, linkNote)
 	w.fetchMissingTexts(t)
-	made, err := w.links.Read(t.Context(), "links/mill.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := w.texts.RemoveVersion(t.Context(), "links/mill.md", made.Key); err != nil {
-		t.Fatal(err)
-	}
+	w.texts.RemoveVersions(millNote)
 
 	w.links.StartMissingTextFetch(t.Context(), false)
 	w.links.StartMissingTextFetch(t.Context(), true)
-	task := "text:" + string(w.vault.Vault().ID) + ":links/mill.md"
-	w.queue.WaitForEnd(t, task)
-	w.queue.WaitForEnd(t, task)
+	w.queue.WaitForEnd(t, "text:Mills:"+millNote)
+	w.queue.WaitForEnd(t, "text:Mills:"+millNote)
 	w.links.Close()
 
-	if got := w.countVersions(t, "links/mill.md"); got != 1 {
-		t.Errorf("after a review the link note has %d versions, want 1", got)
+	if got := w.listPutPaths(); !slices.Equal(got, []string{millNote}) {
+		t.Errorf("after a review the versions put are of %v, want %s", got, millNote)
 	}
 }

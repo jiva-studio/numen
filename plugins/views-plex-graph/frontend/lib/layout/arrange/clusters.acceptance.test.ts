@@ -151,6 +151,18 @@ describe('a group is never nearer the focus than its start', () => {
   })
 })
 
+describe('a tall side block under a wide parents block', () => {
+  it('starts one line gap under the parents and stays in one column', () => {
+    const frame = arrange(build('A note', { parent: 3, sibling: 3 }))
+    const siblings = getShownNodes(frame, 'sibling')
+    const bottoms = getShownNodes(frame, 'parent').map((node) => node.y + node.height / 2)
+    const tops = siblings.map((node) => node.y - node.height / 2)
+
+    expect(new Set(siblings.map((node) => node.x)).size).toBe(1)
+    expect(Math.min(...tops) - Math.max(...bottoms)).toBeCloseTo(DEFAULT_OPTIONS.lineGap, 6)
+  })
+})
+
 describe('a large group is a block, not a line', () => {
   it.each([undefined, { width: 1600, height: 1000 }])(
     'stacks nine children in rows of at most five, window %o',
