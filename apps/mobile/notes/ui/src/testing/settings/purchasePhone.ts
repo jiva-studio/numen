@@ -39,7 +39,7 @@ export const PAID = { purchaseToken: 'invented-paid', isAcknowledged: false, pur
 /** A purchase the account server confirmed, for this identity or for another one. */
 export const PAID_BEFORE = { ...PAID, isAcknowledged: true }
 
-const createRefusal = (error: string): object => ({
+const createErrorAnswer = (error: string): object => ({
   subscription: { hasIdentity: false, phase: '' },
   error,
 })
@@ -67,8 +67,8 @@ export function acceptPurchases(core: PhoneCore, store: PlayStore): void {
   }
 }
 
-/** The account server refuses each report with the error; the identity has the subscription after it. */
-export function refuseReports(
+/** The account server answers each report with the error; the identity has the subscription after it. */
+export function failReportsWith(
   core: PhoneCore,
   error: string,
   subscription: object = NO_SUBSCRIPTION,
@@ -77,7 +77,7 @@ export function refuseReports(
     ...core.state.storePurchase,
     report: () => {
       core.state.subscription = subscription
-      return createRefusal(error)
+      return createErrorAnswer(error)
     },
   }
 }
@@ -93,7 +93,7 @@ export function answerRestores(
 ): void {
   core.state.restorePurchase = (purchaseToken) => {
     const answer = answers[purchaseToken] ?? NO_NETWORK
-    if (typeof answer === 'string') return createRefusal(answer)
+    if (typeof answer === 'string') return createErrorAnswer(answer)
     if (answer === NO_NETWORK) return NO_NETWORK
     core.state.subscription = answer
     return { subscription: answer }

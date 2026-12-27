@@ -12,6 +12,7 @@ import {
   createPurchasePhone,
   createReport,
   failReports,
+  failReportsWith,
   listReports,
   listRestores,
   MAX_ON_WEBSITE,
@@ -19,7 +20,6 @@ import {
   PAID_BEFORE,
   PLUS_IN_PLAY,
   PURCHASER,
-  refuseReports,
 } from '@/testing/settings/purchasePhone'
 import { useStorePurchase, type StorePurchaseState } from './useStorePurchase'
 
@@ -211,7 +211,7 @@ describe('a purchase', () => {
     expect(listReports(phone.core)).toHaveLength(1)
   })
 
-  it.each(PLAY_FAILURES)('has the reason of Google Play when it refuses with %s', async (failure) => {
+  it.each(PLAY_FAILURES)('has the reason of Google Play when a purchase fails with %s', async (failure) => {
     const { core, store, purchase } = await loadPlans()
     store.state.dialogEnd = failure
 
@@ -254,7 +254,7 @@ describe('a purchase', () => {
 
   it('reads the subscription another payment gave at the same moment', async () => {
     const { core, purchase, subscription } = await loadPlans()
-    refuseReports(core, 'alreadySubscribed', MAX_ON_WEBSITE)
+    failReportsWith(core, 'alreadySubscribed', MAX_ON_WEBSITE)
 
     await purchasePlus(purchase)
 
@@ -334,9 +334,9 @@ describe('a Google account that pays for another identity', () => {
     expect(phone.store.requests).toStrictEqual([])
   })
 
-  it('has the move offered while Google lists a purchase the server refused as not acknowledged', async () => {
+  it('has the move offered while Google lists a purchase the server answered as not acknowledged', async () => {
     const phone = await loadPlans()
-    refuseReports(phone.core, 'otherIdentity')
+    failReportsWith(phone.core, 'otherIdentity')
     await purchasePlus(phone.purchase)
     expectMoveOffered(phone)
 

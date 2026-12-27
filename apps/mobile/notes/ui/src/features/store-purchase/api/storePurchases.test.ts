@@ -9,15 +9,15 @@ import {
   createPurchasePhone,
   createReport,
   failReports,
+  failReportsWith,
   listReports,
   listRestores,
   PAID,
   PAID_BEFORE,
   PLUS_IN_PLAY,
-  refuseReports,
 } from '@/testing/settings/purchasePhone'
 
-const refuseUnknownPurchase = (core: PhoneCore): void => refuseReports(core, 'unknownPurchase')
+const failUnknownPurchase = (core: PhoneCore): void => failReportsWith(core, 'unknownPurchase')
 
 describe('the report of a paid purchase', () => {
   it('has the store and the token, and the subscription and the usage are read after it', async () => {
@@ -48,7 +48,7 @@ describe('the report of a paid purchase', () => {
 
   it.each([
     ['did not answer', failReports],
-    ['does not know the purchase yet', refuseUnknownPurchase],
+    ['does not know the purchase yet', failUnknownPurchase],
   ])(
     'leaves the purchase unconfirmed while the account server %s',
     async (_answer, answerReports) => {
@@ -116,7 +116,7 @@ describe('the purchases Google lists', () => {
   it('are returned without the ones the account server says are over', async () => {
     const second = { ...PAID_BEFORE, purchaseToken: 'invented-second' }
     const { core, purchases } = await createPurchasePhone({}, { purchases: [PAID, second] })
-    refuseReports(core, 'ended')
+    failReportsWith(core, 'ended')
 
     expect(await purchases.reportUnfinished()).toStrictEqual(asValue([second]))
   })
