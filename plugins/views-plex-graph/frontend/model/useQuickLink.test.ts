@@ -75,6 +75,11 @@ describe('a confirmed quick link', () => {
       created: 'Root.md',
       linked: 'Other.md',
     },
+    {
+      settings: { activateCreated: true, activateLinked: true },
+      created: 'Compost.md',
+      linked: 'Other.md',
+    },
   ])(
     'goes to $created after creating and to $linked after linking with $settings',
     async ({ settings, created, linked }) => {
