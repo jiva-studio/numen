@@ -2,9 +2,9 @@
 import { shallowRef, type Ref } from 'vue'
 import type { JsonValue, PluginSettings } from '@numen/plugin-sdk'
 const SHOW_RELATION_ARROWS = true
-const NAMES_PER_NOTE = 6
+const NAMES_PER_NOTE = 7
 const NAMES_PER_NOTE_MIN = 1
-const NAMES_PER_NOTE_MAX = 12
+const NAMES_PER_NOTE_MAX = 13
 
 /** The settings, kept in sync as the person changes them. */
 export interface NamesSettings {
