@@ -20,11 +20,11 @@ const parseOutsideWindow = async (response: Response): Promise<unknown> =>
 
 describe('the setup file of the unit tests', () => {
   beforeAll(async () => {
-    for (const name of STREAMS) Reflect.deleteProperty(globalThis, name)
     Response.prototype.json = function parseBody(this: Response) {
       return parseOutsideWindow(this)
     }
     expect(await Response.json(BODY).json()).not.toStrictEqual(BODY)
+    for (const name of STREAMS) Reflect.deleteProperty(globalThis, name)
 
     await import('./vitestSetup')
   })
