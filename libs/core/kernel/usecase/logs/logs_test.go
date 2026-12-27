@@ -188,6 +188,9 @@ func TestReportCrashClearsCrashFileOnceStorePersistsEntry(t *testing.T) {
 	if want := usecaselogs.CrashMessage + "\n\npanic: boom"; entry.Level != domainlogs.LevelError || entry.Message != want {
 		t.Errorf("entry = %+v, want an error with the message %q", entry, want)
 	}
+	if !entry.Time.Equal(instant) {
+		t.Errorf("the entry has the time %s, want the time of the report %s", entry.Time, instant)
+	}
 	if got := entry.Properties["crashedAt"]; got != `"2026-11-20T11:59:00Z"` {
 		t.Errorf("crashedAt = %s, want the time of the crash file", got)
 	}
