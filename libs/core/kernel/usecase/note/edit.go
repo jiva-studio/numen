@@ -27,6 +27,7 @@ type Edit struct {
 	ShouldOverwrite bool
 	Bound           int
 	Baseline        *edit.Baseline
+	KeepOther       func(ctx context.Context, content []byte) error
 }
 
 // NewEdit is what a change to an existing note is made through: the vault it
@@ -58,6 +59,7 @@ func (e Edit) shared() edit.Edit {
 		ShouldOverwrite: e.ShouldOverwrite,
 		Bound:           e.Bound,
 		Baseline:        e.Baseline,
+		KeepOther:       e.KeepOther,
 	}
 }
 

@@ -14,7 +14,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/revokeanswer"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/revokebounds"
 )
 
 type syncChoice struct{}
@@ -25,7 +24,7 @@ func (syncChoice) Execute(context.Context) (bool, error) { return true, nil }
 // chose Sync.
 func AnswerRevoke(ctx context.Context, c *synctest.Computer) (bool, error) {
 	return revokeanswer.NewAnswer(revokeanswer.Deps{
-		Core: c.Client, Choice: syncChoice{}, Endorse: endorse.NewEndorse(c.EndorseDeps()), Boundaries: revokebounds.NewReadBoundaries(c.BoundaryDeps()),
+		Core: c.Client, Choice: syncChoice{}, Endorse: endorse.NewEndorse(c.EndorseDeps()), Boundaries: c.SyncDeps().Keys.NewReadBoundaries(),
 	}).Execute(ctx)
 }
 

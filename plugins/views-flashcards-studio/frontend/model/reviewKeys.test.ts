@@ -94,6 +94,22 @@ describe('the keys of the decks screen', () => {
     expect(deps.start).not.toHaveBeenCalled()
   })
 
+  it('starts the deck of a letter, and nothing for a deck with no cards due', () => {
+    const vault = createVault({
+      decks: [
+        { deck: 'decks/Leaves.md', reviewCards: 4, due: 2, new: 2, learned: 0, unbegun: 0 },
+        { deck: 'decks/Roots.md', reviewCards: 4, due: 0, new: 0, learned: 4, unbegun: 0 },
+      ],
+    })
+    const { onKeyDown, deps } = createKeys('decks', vault)
+
+    onKeyDown(createPress('b'))
+    expect(deps.start).not.toHaveBeenCalled()
+
+    onKeyDown(createPress('a'))
+    expect(deps.start).toHaveBeenCalledExactlyOnceWith('decks/Leaves.md')
+  })
+
   it('leaves a key it does not read to the page', () => {
     const { onKeyDown, deps } = createKeys('decks', createVault())
     const press = createPress('Tab')

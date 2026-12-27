@@ -141,7 +141,7 @@ func (w VaultWriters) OpenTrashEmptier(v domain.Vault) (vaultport.TrashEmptier, 
 // Create writes a note and returns an error if one already exists.
 //
 // The existence check and the creation are one step, so two concurrent callers
-// cannot both succeed.
+// cannot both succeed. A creation that fails, as on a full disk, leaves no file.
 func (w *VaultWriter) Create(ctx context.Context, path string, content []byte) (err error) {
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -188,19 +188,23 @@ func (w *VaultWriter) createFile(ctx context.Context, path, target string, conte
 	if err != nil {
 		return err
 	}
+	if err := fillFile(file, content); err != nil {
+		return errors.Join(err, root.Remove(name))
+	}
+	if w.record.isRecorded(ctx, path) {
+		w.record.recordWrite(ctx, path, before{}, content, domain.HashContent(content))
+	}
+	return atomicfile.SyncDirectory(root, filepath.Dir(name))
+}
+
+func fillFile(file *os.File, content []byte) error {
 	if _, err := file.Write(content); err != nil {
 		return errors.Join(err, file.Close())
 	}
 	if err := file.Sync(); err != nil {
 		return errors.Join(err, file.Close())
 	}
-	if err := file.Close(); err != nil {
-		return err
-	}
-	if w.record.isRecorded(ctx, path) {
-		w.record.recordWrite(ctx, path, before{}, content, domain.HashContent(content))
-	}
-	return atomicfile.SyncDirectory(root, filepath.Dir(name))
+	return file.Close()
 }
 
 // Import copies a file from this machine into the vault.

@@ -1,7 +1,6 @@
 package syncvault_test
 
 import (
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/chaintest"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
@@ -17,10 +16,7 @@ func TestSyncVault_RestoreOnAnotherComputerKeepsTheFirstComputerWorking(t *testi
 	first.WriteNote(source, "Eggs.md", "eggs")
 	sync(t, first, source)
 
-	restored := synctest.NewRestoredComputer(t, server, clock, string(target), words)
-	if _, err := chaintest.AdoptChain(t.Context(), first); err != nil {
-		t.Fatal(err)
-	}
+	restored := synctest.NewSecondComputer(t, server, clock, string(target), words, first)
 
 	own, err := first.Account.GetPublicIdentity(t.Context())
 	if err != nil {

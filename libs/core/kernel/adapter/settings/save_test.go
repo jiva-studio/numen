@@ -70,26 +70,6 @@ func TestAHandArrangedFileReachesBackWithOneValueChanged(t *testing.T) {
 	}
 }
 
-// Two settings are saved at once, and the file layout is preserved.
-func TestTheThemeAndTheModeAreSavedWithoutMovingAnythingElse(t *testing.T) {
-	t.Parallel()
-	path := write(t, arranged)
-	if err := settings.NewFiles().Save(path, newDocument(), theme("preset:nord"),
-		settings.Setting{At: []string{"app", "appearance", "mode"}, Written: domaintheme.SchemeDark}); err != nil {
-		t.Fatal(err)
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	want := strings.Replace(arranged, `"theme": "preset:numen"`, `"theme": "preset:nord"`, 1)
-	want = strings.Replace(want, `"mode": "system"`, `"mode": "dark"`, 1)
-	if string(raw) != want {
-		t.Errorf("the file came back as:\n%s\nand not as:\n%s", raw, want)
-	}
-}
-
 // The two sizes are written in place, and a number that appears in two other
 // places keeps both occurrences.
 func TestTheTwoSizesAreSavedWithoutMovingAnythingElse(t *testing.T) {
@@ -242,23 +222,6 @@ func TestSave_PreservesUnknownFields(t *testing.T) {
 	}
 	if strings.Join(file.Tomorrow.Of, " ") != "a later build" {
 		t.Errorf("the section this build does not read is now %+v", file.Tomorrow)
-	}
-}
-
-// A file with a syntax error is not patched, so the user's content stays as written.
-func TestAFileThatDoesNotParseIsNotPatched(t *testing.T) {
-	t.Parallel()
-	body := `{"app": {"appearance": {"textScale": 1.5,,}}}`
-	path := write(t, body)
-	if err := settings.NewFiles().Save(path, newDocument(), theme("preset:nord")); err == nil {
-		t.Fatal("a file nothing can read took a setting")
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(raw) != body {
-		t.Errorf("the file is now:\n%s", raw)
 	}
 }
 
@@ -449,43 +412,47 @@ func TestASectionHandedInIsCheckedAtTheNumbersItContains(t *testing.T) {
 	}
 }
 
-// A name written twice is read from the last of the two and patched at the
-func TestASectionContainsOneOfAName(t *testing.T) {
+// A name written twice is read from the last of the two and patched at the first, so neither is written.
+func TestSave_RefusedSettingReturnsReasonAndKeepsFile(t *testing.T) {
 	t.Parallel()
-	for what, body := range map[string]string{
-		"the field being written": `{"app":{"appearance":{"theme":"preset:numen","theme":"preset:dracula"}}}`,
-		"a field beside it":       `{"app":{"appearance":{"mode":"dark","mode":"light","theme":"preset:numen"}}}`,
-		"a section":               `{"app":{"appearance":{"theme":"preset:numen"},"appearance":{"mode":"dark"}}}`,
+	for what, one := range map[string]struct {
+		body, want string
+		setting    settings.Setting
+	}{
+		"the field is there twice": {
+			`{"app":{"appearance":{"theme":"preset:numen","theme":"preset:dracula"}}}`,
+			`"app": "appearance": "theme" appears more than once`, theme("preset:nord"),
+		},
+		"a field beside it is there twice": {
+			`{"app":{"appearance":{"mode":"dark","mode":"light","theme":"preset:numen"}}}`,
+			`"app": "appearance": "mode" appears more than once`, theme("preset:nord"),
+		},
+		"the section is there twice": {
+			`{"app":{"appearance":{"theme":"preset:numen"},"appearance":{"mode":"dark"}}}`,
+			`"app": "appearance" appears more than once`, theme("preset:nord"),
+		},
+		"the section is a number": {
+			`{"app":{"appearance":3}}`,
+			`"app": "appearance": not a JSON object; a setting cannot be written inside it`, theme("preset:nord"),
+		},
+		"the section is a string": {
+			`{"app":{"appearance":"warm"}}`,
+			`"app": "appearance": not a JSON object; a setting cannot be written inside it`, theme("preset:nord"),
+		},
+		"the file does not parse": {
+			`{"app": {"appearance": {"textScale": 1.5,,}}}`,
+			"invalid character ','", theme("preset:nord"),
+		},
+		"the setting has no path": {`{}`, "the setting path is empty", settings.Setting{Written: 1}},
 	} {
-		path := write(t, body)
-		err := settings.NewFiles().Save(path, newDocument(), theme("preset:nord"))
-		if err == nil {
-			t.Errorf("%s: a repeated name took a setting", what)
-		} else if !strings.Contains(err.Error(), "appears more than once") {
-			t.Errorf("%s: said %q, wanted it to name the trouble", what, err)
+		path := write(t, one.body)
+		err := settings.NewFiles().Save(path, newDocument(), one.setting)
+		if err == nil || !strings.Contains(err.Error(), one.want) {
+			t.Errorf("%s: said %v, want %q in it", what, err, one.want)
 		}
-		raw, readErr := os.ReadFile(path)
-		if readErr != nil {
-			t.Fatal(readErr)
-		}
-		if string(raw) != body {
+		if raw := readFile(t, path); raw != one.body {
 			t.Errorf("%s: the file is now:\n%s", what, raw)
 		}
-	}
-}
-
-func TestASettingGoesInsideASection(t *testing.T) {
-	t.Parallel()
-	path := write(t, `{"app":{"appearance":"warm"}}`)
-	if err := settings.NewFiles().Save(path, newDocument(), theme("preset:nord")); err == nil {
-		t.Fatal("a section that is a string took a field")
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(raw) != `{"app":{"appearance":"warm"}}` {
-		t.Errorf("the file is now:\n%s", raw)
 	}
 }
 

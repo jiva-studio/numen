@@ -159,19 +159,19 @@ describe('leaving a note', () => {
 })
 
 describe('a save that runs while the screen of the vault is unmounted', () => {
-  it('is not tried again after the core rejects it', async () => {
+  it('does not make a removed note again', async () => {
     const { core, home } = await openList()
     await editNote(home, EDITED)
     core.writeGate.close()
     await goBack(home)
-    core.changeNote(LIST, 'tea\n', false)
+    core.removeNote(LIST)
 
     home.unmount()
     core.writeGate.open()
     await flushPromises()
 
     expect(core.written).toEqual([])
-    expect(core.getText(LIST)).toBe('tea\n')
+    expect(core.getText(LIST)).toBeUndefined()
   })
 })
 
@@ -199,7 +199,7 @@ describe('the app put away while a note is edited', () => {
     expect(core.getText(LIST)).toBe('milk, eggs\n')
   })
 
-  it('saves the composed word and the line another device added during it, and shows both after it', async () => {
+  it('saves the composed word and keeps the text of another device in a conflict copy', async () => {
     const { core, home } = await openList()
     await tap(home, '[data-testid="edit"]')
     await sendComposition(home, 'compositionstart')
@@ -211,33 +211,53 @@ describe('the app put away while a note is edited', () => {
 
     await hideApp()
 
+    expect(core.getText(LIST)).toBe(EDITED)
+    expect(core.getCopies(LIST)).toEqual(['milk\nbread\ntea\n'])
+    await sendComposition(home, 'compositionend')
+    expect(readMarkdown(home)).toBe(EDITED)
+  })
+
+  it('saves the line another device added before the first character of a composed word', async () => {
+    const { core, home } = await openList()
+    await tap(home, '[data-testid="edit"]')
+    await sendComposition(home, 'compositionstart')
+    core.changeNote(LIST, 'milk\nbread\ntea\n')
+    await flushPromises()
+    await composeLine(home, 0, 'milk, eggs')
+
+    await hideApp()
+
     expect(core.getText(LIST)).toBe('milk, eggs\nbread\ntea\n')
+    expect(core.getCopies(LIST)).toEqual([])
     await sendComposition(home, 'compositionend')
     await vi.waitFor(() => expect(readMarkdown(home)).toBe('milk, eggs\nbread\ntea\n'))
   })
 })
 
 describe('a change from elsewhere while the note is edited', () => {
-  it('is shown in the note with the edits, and Done saves both', async () => {
-    const { core, home } = await openList()
-    await editNote(home, EDITED)
-
-    core.changeNote(LIST, 'milk\nbread\ntea\n')
-    await flushPromises()
-
-    expect(readMarkdown(home)).toBe('milk, eggs\nbread\ntea\n')
-    await tap(home, '[data-testid="edit"]')
-    expect(core.getText(LIST)).toBe('milk, eggs\nbread\ntea\n')
-    expect(isNoteEditable(home)).toBe(false)
-  })
-
-  it('shows both texts of a line both changed', async () => {
+  it('leaves the text of the person in the note and goes to a conflict copy', async () => {
     const { core, home } = await openList()
     await editNote(home, EDITED)
 
     core.changeNote(LIST, 'oat milk\nbread\n')
     await flushPromises()
 
-    expect(readMarkdown(home)).toBe('milk, eggs\noat milk\nbread\n')
+    expect(readMarkdown(home)).toBe(EDITED)
+    expect(core.getText(LIST)).toBe(EDITED)
+    expect(core.getCopies(LIST)).toEqual(['oat milk\nbread\n'])
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe('')
+    expect(isNoteEditable(home)).toBe(true)
+  })
+
+  it('makes no conflict copy when it is the text of the person', async () => {
+    const { core, home } = await openList()
+    await editNote(home, EDITED)
+
+    core.changeNote(LIST, EDITED)
+    await flushPromises()
+    await goBack(home)
+
+    expect(core.getText(LIST)).toBe(EDITED)
+    expect(core.getCopies(LIST)).toEqual([])
   })
 })

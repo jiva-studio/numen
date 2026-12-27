@@ -237,7 +237,7 @@ func TestGetShare_ASecondComputerOfTheOwnerListsEveryReaderAndRemovesOne(t *test
 	if err := first.RemoveReader(t.Context(), owned, folder, invitations[0].ReaderFingerprint); err != nil {
 		t.Fatal(err)
 	}
-	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
+	second := synctest.NewSecondComputer(t, server, clock, "Copy", words, first)
 	second.ConnectExisting(t, "Copy", first.Link(t, owned).RemoteVaultID)
 	if err := second.Sync(t.Context(), "Copy"); err != nil {
 		t.Fatal(err)

@@ -16,7 +16,7 @@ func TestExecute_RotatesTheKeyOfAVaultThatAComputerRevokedWithTheCatalogBoundary
 	words := synctest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, vault, words)
 	first.Connect(t, vault)
-	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
+	second := synctest.NewLinkedComputer(t, server, clock, "Copy", words)
 	second.ConnectExisting(t, "Copy", first.Link(t, vault).RemoteVaultID)
 	before := len(second.ReadCatalog(t))
 	boundarytest.RevokeWithBoundaries(t, words, first, []identity.LogPosition{boundarytest.GetCatalogBoundary(t, second)}, second)

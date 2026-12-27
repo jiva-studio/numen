@@ -1,4 +1,4 @@
-package embedchunks
+package embedchunks_test
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfake"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/libraryfake"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
@@ -31,7 +31,7 @@ func (t vaultBookTexts) read(ctx context.Context, path string) (domain.VersionTe
 	if err != nil {
 		return domain.VersionText{}, err
 	}
-	parts, err := indexfake.ReadBookSegments(raw)
+	parts, err := libraryfake.ReadBookSegments(raw)
 	if err != nil {
 		return domain.VersionText{}, text.ErrNoText
 	}

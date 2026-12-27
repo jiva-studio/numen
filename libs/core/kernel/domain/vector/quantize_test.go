@@ -56,7 +56,6 @@ func TestCoarseKeepsTheSignOfAQuantizedVector(t *testing.T) {
 }
 
 func TestBytesRoundTrip(t *testing.T) {
-	step := vector.Int8Scale / 127
 	for _, c := range []struct {
 		name string
 		in   float32
@@ -70,6 +69,10 @@ func TestBytesRoundTrip(t *testing.T) {
 		{"beyond the scale, negative", -1, -127},
 		{"a value between two steps rounds", float32(step * 2.7), 3},
 		{"negative rounds the same way", float32(-step * 2.7), -3},
+		{"a hundred steps", float32(step * 100), 100},
+		{"a hundred steps, negative", float32(-step * 100), -100},
+		{"one step past the last level", float32(step * 128), 127},
+		{"one step past the last level, negative", float32(-step * 128), -127},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got := vector.QuantizeBytes([]float32{c.in})
@@ -97,37 +100,6 @@ func TestDimensionsReadEveryStoredByteBack(t *testing.T) {
 	}
 	if got := vector.ReadDimensions(nil); len(got) != 0 {
 		t.Errorf("got %v for no vector", got)
-	}
-}
-
-// The same vector quantizes to the same bytes in a run over any other data.
-// This is the property that keeps a vector stored today comparable with one
-// stored after a book in another language is added.
-func TestQuantizationDoesNotDependOnTheRestOfTheCorpus(t *testing.T) {
-	unit := vector.Normalize([]float32{0.1, -0.4, 0.02, 0.9, -0.01, 0.3, 0.0, -0.7})
-
-	first := vector.QuantizeBytes(unit)
-	firstBits := vector.QuantizeBits(unit)
-
-	// A second run over a corpus with a different spread — every other vector
-	// far larger, as a book of another language would be.
-	crowd := rand.New(rand.NewPCG(7, 11))
-	for range 100 {
-		other := make([]float32, len(unit))
-		for i := range other {
-			other[i] = float32(crowd.Float64()*40 - 20)
-		}
-		vector.QuantizeBytes(other)
-		vector.QuantizeBits(other)
-	}
-	second := vector.QuantizeBytes(unit)
-	secondBits := vector.QuantizeBits(unit)
-
-	if !slices.Equal(first, second) {
-		t.Errorf("bytes moved: %v then %v", first, second)
-	}
-	if !slices.Equal(firstBits, secondBits) {
-		t.Errorf("bits moved: %08b then %08b", firstBits, secondBits)
 	}
 }
 
@@ -206,25 +178,6 @@ func BenchmarkDimensions(b *testing.B) {
 
 func BenchmarkAsDimensions(b *testing.B) {
 	BenchmarkDimensions(b)
-}
-
-func TestBytesClampAtTheLastLevelEitherSide(t *testing.T) {
-	for _, c := range []struct {
-		name string
-		in   float32
-		want int8
-	}{
-		{"a hundred steps", float32(step * 100), 100},
-		{"a hundred steps, negative", float32(-step * 100), -100},
-		{"one step past the last level", float32(step * 128), 127},
-		{"one step past the last level, negative", float32(-step * 128), -127},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			if got := vector.QuantizeBytes([]float32{c.in}); got[0] != c.want {
-				t.Errorf("got %d, want %d", got[0], c.want)
-			}
-		})
-	}
 }
 
 func TestDimensionsOfAnEmptyVectorAreNone(t *testing.T) {

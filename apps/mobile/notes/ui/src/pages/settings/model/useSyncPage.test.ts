@@ -14,6 +14,7 @@ import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { RECOVERY_WORDS, createIdentityCore } from '@/shared/testing/identityCore'
 import { createPluginFetch, waitForStream } from '@/shared/testing/pluginFetch'
 import { PHONE_VAULT_ID, SYNC_SERVICE, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
+import { createSettingsPhone } from '@/testing/settings/phone'
 import { useSyncPage } from './useSyncPage'
 
 const numenCore = vi.hoisted(() => ({
@@ -92,6 +93,54 @@ describe('useSyncPage opening', () => {
     await flushPromises()
 
     expect(plugin.getRequests('WatchStatus')).toHaveLength(0)
+  })
+})
+
+describe('useSyncPage with an identity the settings know', () => {
+  async function openSettingsWithIdentity(setup: Parameters<typeof createSettingsPhone>[0] = {}) {
+    const phone = await createSettingsPhone(setup)
+    await flushPromises()
+    const openPage = () => {
+      const scope = effectScope()
+      scopes.push(scope)
+      const page = scope.run(() => useSyncPage(phone.apis, phone.apis.state))
+      if (page === undefined) throw new Error('the scope ran nothing')
+      return page
+    }
+    return { ...phone, openPage }
+  }
+
+  it('shows the identity before the core answered', async () => {
+    const { openPage } = await openSettingsWithIdentity()
+
+    const page = openPage()
+
+    expect(page.stage.value).toBe('identity')
+    expect(page.phoneIdentity.value?.accountFingerprint).toBe(
+      '3F2A 91C0 7D4E 1B88 5A60 C2F7 0E39 84D1',
+    )
+  })
+
+  it('keeps the identity when it cannot be read again, with the reason', async () => {
+    const { core, openPage } = await openSettingsWithIdentity()
+    core.failNext('getIdentity')
+
+    const page = openPage()
+    await flushPromises()
+
+    expect(page.stage.value).toBe('identity')
+    expect(page.phoneIdentity.value).toBeDefined()
+    expect(page.problem.value).toBe('Numen is not responding; retrying')
+  })
+
+  it('leaves the restore the person began while the identity was read', async () => {
+    const { openPage } = await openSettingsWithIdentity({ isBackedUp: false })
+    const page = openPage()
+
+    page.steps.startRestore()
+    await flushPromises()
+
+    expect(page.stage.value).toBe('replace')
   })
 })
 
