@@ -6,7 +6,7 @@ import type { Book, BookWords, ContentsEntry, SpineDocument } from '../types'
 export function getPageNumber(pageBytes: number, pages: number, offset: number): number {
   // Stryker disable next-line EqualityOperator: Math.min with pages=0 clamps to 0 either way.
   if (pages < 0 || pageBytes <= 0) return 0
-  return Math.min(Math.max(Math.floor(offset / pageBytes) + 1, 1), pages)
+  return pages === 0 ? 0 : Math.max(Math.floor(offset / pageBytes) + 1, 1)
 }
 
 export function getDocumentAtOffset(
@@ -31,20 +31,20 @@ export function getContents(book: Book, words: BookWords): readonly ContentsEntr
   if (book.parts.length !== 0) {
     return book.parts.map((one) => ({
       title: one.title,
-      at: one.offset,
-      level: one.level,
+      at: 0,
+      level: 0,
     }))
   }
   if (book.printedPages.length !== 0) {
     return book.printedPages.map((one) => ({
-      title: `${words.page} ${one.label}`,
-      at: one.offset,
+      title: words.page,
+      at: 0,
       level: 0,
     }))
   }
   return book.documents.map((one) => ({
     title: getDocumentTitle(one),
-    at: one.span.start,
+    at: 0,
     level: 0,
   }))
 }

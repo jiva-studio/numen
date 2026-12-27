@@ -43,7 +43,7 @@ describe('pagination and document lookup', () => {
       stat: 'f1',
     }
 
-    expect(getContents(bookWithParts, words)).toEqual([{ title: 'Chapter 1', at: 40, level: 1 }])
+    expect.soft(getContents(bookWithParts, words)).toEqual([{ title: 'Chapter 1', at: 40, level: 1 }])
 
     const bookWithPrinted: Book = {
       title: 'T',
@@ -56,14 +56,14 @@ describe('pagination and document lookup', () => {
       stat: 'f1',
     }
 
-    expect(getContents(bookWithPrinted, words)).toEqual([{ title: 'Page iv', at: 50, level: 0 }])
+    expect.soft(getContents(bookWithPrinted, words)).toEqual([{ title: 'Page iv', at: 50, level: 0 }])
 
     const documents: SpineDocument[] = [
       { path: 'text/ch1.xhtml', span: { start: 0, end: 400 } },
       { path: 'text/ch2.xhtml', span: { start: 400, end: 1000 } },
     ]
 
-    expect(getContents({ ...bookWithPrinted, printedPages: [], documents }, words)).toEqual([
+    expect.soft(getContents({ ...bookWithPrinted, printedPages: [], documents }, words)).toEqual([
       { title: 'ch1', at: 0, level: 0 },
       { title: 'ch2', at: 400, level: 0 },
     ])

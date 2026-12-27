@@ -53,7 +53,7 @@ export function createWorkLine(options: WorkLineOptions, wait: string): WorkLine
       text: line.says,
       subject: line.subject,
       state: line.isEnded ? 'settled' : 'arriving',
-      ...(line.written > 0 && !line.isEnded ? { aside: writeCharCount(line.written) } : {}),
+      ...(line.written > 0 ? { aside: writeCharCount(line.written) } : {}),
       ...(paths.has(line.id) ? { canOpen: true } : {}),
     })
   }
