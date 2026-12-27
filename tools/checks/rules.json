@@ -498,6 +498,24 @@
       "workspace": true
     },
     {
+      "name": "go/hosttest-importers",
+      "paths": [
+        "**/*.go",
+        "**/go.mod",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "library",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/go/hosttest-importers/check_test.go",
+      "runner": "go",
+      "target": "hosttest-importers"
+    },
+    {
       "name": "go/identities",
       "paths": [
         "libs/core/kernel/domain/**",
