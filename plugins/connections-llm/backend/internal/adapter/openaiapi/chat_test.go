@@ -219,6 +219,20 @@ func TestAServerThatAnswersAWholeMessageToAStreamRequestIsRead(t *testing.T) {
 	}
 }
 
+func TestAStreamThatBreaksAfterTheFirstTextKeepsTheTextAndFailsAsUnavailable(t *testing.T) {
+	fake, address := startFakeServer(t, fakeopenai.Config{})
+	fake.QueueStream(fakeopenai.Stream{IsBroken: true, Chunks: []string{`{"choices":[{"delta":{"content":"partial"}}]}`}})
+
+	events, err := runChat(t, newGateway(t), newCall("openai-compatible", address, "", "m"), chatUser("hi"))
+
+	if len(events) != 1 || events[0].TextDelta != "partial" {
+		t.Errorf("events = %+v, want the text sent before the break", events)
+	}
+	if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 || err.Error() != connection.ReasonUnavailable.String() {
+		t.Errorf("err = %v (try-next %v after %v), want try-next at once, unavailable", err, isTryNext, wait)
+	}
+}
+
 func TestChatNamesTheReasoningLevelAsTheServiceExpectsIt(t *testing.T) {
 	fake, address := startFakeServer(t, fakeopenai.Config{})
 	call := withReasoning(newCall("openrouter", address, "", "openai/gpt-5"), "low")
