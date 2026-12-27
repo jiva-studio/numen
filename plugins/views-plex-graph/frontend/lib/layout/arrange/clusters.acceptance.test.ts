@@ -414,7 +414,6 @@ describe('a big group is cut to what fits, not dropped whole', () => {
 })
 
 describe('all five relations in a small window', () => {
-  // The side blocks reach the rows of the parents here, which the random graphs seldom do.
   it('overlap no two boxes', () => {
     const five = build('A note', { parent: 3, child: 8, jump: 4, reference: 5, sibling: 3 })
     const frame = arrange(five, inWindow({ width: 700, height: 600 }))
