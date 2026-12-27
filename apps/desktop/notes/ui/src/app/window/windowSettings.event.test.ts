@@ -287,7 +287,10 @@ describe('a setting that changes', () => {
     settings.close()
   })
 
-  it('loads again a plugin that failed because the window read the settings before the core served it', async () => {
+  it.each([
+    ['the core announces it', true],
+    ['the stream of changes was lost', false],
+  ])('loads again a plugin asked for before the core served it once %s', async (_, isAnnounced) => {
     const { settings, feed, windowTabs } = create([EVENTFUL])
     const support = createTestPluginSupport({
       windowTabs,
@@ -311,7 +314,8 @@ describe('a setting that changes', () => {
     expect(status.getFailedPlugins()).toHaveLength(1)
 
     isServed = true
-    change(feed, [PLUGIN, 'enabled'], true)
+    if (isAnnounced) change(feed, [PLUGIN, 'enabled'], true)
+    else settings.rest.changes.emit([])
     await vi.advanceTimersByTimeAsync(0)
     await settle()
 

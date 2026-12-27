@@ -7,7 +7,7 @@ import {
   type JsonValue,
   type PluginStatus,
 } from '@numen/plugin-host'
-import type { SettingEdit, SettingsStore } from '@/entities/settings'
+import { hasPluginSwitch, type SettingEdit, type SettingsStore } from '@/entities/settings'
 
 const getPluginSetting = (
   rest: SettingsStore,
@@ -27,8 +27,7 @@ export const createWindowPluginStatus = (rest: SettingsStore): PluginStatus =>
 const ROW_KEYS = new Set(['connections', 'detectedConnections'])
 
 const hasRowChange = (batch: readonly SettingEdit[]): boolean =>
-  batch.length === 0 ||
-  batch.some(({ at }) => ROW_KEYS.has(at[0] ?? '') || (at.length === 2 && at[1] === 'enabled'))
+  hasPluginSwitch(batch) || batch.some(({ at }) => ROW_KEYS.has(at[0] ?? ''))
 
 /**
  * Calls the handler after each batch of changes that can change the rows a plugin lists: a change of a

@@ -105,8 +105,8 @@ type pluginInfos interface {
 }
 
 // pluginViews are the parts of the host that the settings take as they are, and that stay unset where the host runs
-// nothing: the settings then accept every plugin value and list no plugin, and no connection type exists. Follow returns the
-// subscription to the setting changes that the host follows, or none.
+// nothing: the settings then accept every plugin value and list no plugin, and no connection type exists. A host that sets
+// Enabled follows the setting changes.
 type pluginViews struct {
 	Types        connectionport.Types
 	Operations   connection.OperationTitles
@@ -114,7 +114,6 @@ type pluginViews struct {
 	Infos        pluginInfos
 	Checks       settingsusecase.PluginSettings
 	Enabled      *settingevents.EnabledPlugins
-	Follow       func(subscribe settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber
 }
 
 // PluginExecution runs plugins and tracks their processes.
@@ -208,7 +207,6 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		views: pluginViews{
 			Types: types, Operations: types,
 			Declarations: management.Registry, Infos: management.Registry, Checks: management.Settings, Enabled: enabled,
-			Follow: func(subscribe settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber { return subscribe },
 		},
 		SetStorage: func(cacheRoot, dataRoot string) {
 			setPluginStorage(roles, cacheRoot, dataRoot)

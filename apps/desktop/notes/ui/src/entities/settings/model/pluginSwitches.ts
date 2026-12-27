@@ -13,6 +13,13 @@ export const HOST_FIELD_ENABLED = 'enabled'
 
 const SWITCH_VALUES: Readonly<Record<string, boolean>> = { true: true, false: false }
 
+/**
+ * Whether a batch of changes may switch a plugin on or off. An empty batch is the first after the stream was lost, and
+ * may hold any change.
+ */
+export const hasPluginSwitch = (batch: readonly SettingEdit[]): boolean =>
+  batch.length === 0 || batch.some(({ at }) => at.length === 2 && at[1] === HOST_FIELD_ENABLED)
+
 export function createPluginSwitches(
   plugins: Readonly<Ref<readonly { readonly id: string }[]>>,
   getCommittedSetting: (path: readonly string[]) => JsonValue | undefined,

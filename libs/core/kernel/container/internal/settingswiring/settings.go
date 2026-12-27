@@ -24,17 +24,15 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-// Parts wires the settings, setting change events and themes of an installation. EnabledPlugins is nil where there is
-// no plugin host.
+// Parts wires the settings, setting change events and themes of an installation.
 type Parts struct {
 	SettingsPath  string
 	ThemesPath    string
 	RegistryPath  string
 	Watches       *vaultwatch.Hub
 	SettingsFiles *settingsadapter.Files
-	SettingEvents *settingevents.Events
+	Feeds         settingevents.Feeds
 
-	EnabledPlugins  *settingevents.EnabledPlugins
 	PluginChanges   *settingsusecase.PluginChanges
 	Infos           themefiles.PluginHost
 	Declarations    SettingDeclarer
@@ -137,8 +135,8 @@ func GetSettingsFile(c Parts) (string, error) {
 
 func OpenWatchSettings(c Parts) *settingsusecase.WatchSettingChanges {
 	var enabled settingsusecase.ChangeSubscriber
-	if c.EnabledPlugins != nil {
-		enabled = c.EnabledPlugins.Subscribe
+	if c.Feeds.Host != nil {
+		enabled = c.Feeds.Host.Subscribe
 	}
 	return settingsusecase.NewWatchSettingChanges(GetFeed(c).Subscribe, enabled)
 }
@@ -207,7 +205,7 @@ func GetFeed(c Parts) *settingsusecase.PublishSettingChanges {
 	infos := cmp.Or[settingsusecase.PluginInfos](c.PluginInfos, none.PluginInfos{})
 	list := settingsusecase.NewListSettingValues(settingsadapter.JSONCodec{}, newCheckedReader(CreateSettingsStore(c)), getDefaultSettings, settingsadapter.AppDeclaration{}, infos)
 	return settingsusecase.NewPublishSettingChanges(list, settingsusecase.PublishDeps{
-		Broker: c.SettingEvents, Watcher: settingevents.FileWatcher{Hub: c.Watches.GetShared()}, Detected: c.Detection, Report: c.HandleError,
+		Broker: c.Feeds.File, Watcher: settingevents.FileWatcher{Hub: c.Watches.GetShared()}, Detected: c.Detection, Report: c.HandleError,
 		GetPath:     func() (string, error) { return GetSettingsFile(c) },
 		AddDetected: func(values settingsdomain.Values) { settingsadapter.AddDetectedConnectionIDs(values, c.Detection) },
 	})

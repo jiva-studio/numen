@@ -7,6 +7,13 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
+// Feeds are the sources of the changes a window follows: the settings of the file, and the plugins the host switched on
+// or off. Host is nil where there is no plugin host.
+type Feeds struct {
+	File *Events
+	Host *EnabledPlugins
+}
+
 // EnabledPlugins notifies its readers that the plugin host has switched a plugin on or off.
 type EnabledPlugins struct {
 	mu          sync.Mutex

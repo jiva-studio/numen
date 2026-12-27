@@ -10,6 +10,7 @@ export type {
 export { SETTING_TYPE } from './lib/configuration'
 export { SETTINGS_WORDS } from './words'
 export { createSettingsStore } from './model/store'
+export { hasPluginSwitch } from './model/pluginSwitches'
 export type { SettingsStore } from './model/store'
 export {
   createWindowAppearance,
