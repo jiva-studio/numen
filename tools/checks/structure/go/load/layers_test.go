@@ -16,7 +16,7 @@ func TestHandlerRule_SeparatesServingFromCalling(t *testing.T) {
 		{"a handler constructor", `numenv1connect.NewNoteServiceHandler(h)`, true},
 		{"a handler type", `var _ numenv1connect.NoteServiceHandler`, true},
 		{"a client constructor", `numenv1connect.NewNoteServiceClient(nil, "")`, false},
-		{"a service name", `_ = numenv1connect.NoteServiceName`, false},
+		{"a service name", `_ = numenv1connect.NoteServiceName`, true},
 	} {
 		source := "package p\n\nimport \"" + Schema + "\"\n\nfunc f(h any) {\n\t" + tc.body + "\n}\n"
 		file, err := parser.ParseFile(token.NewFileSet(), "p.go", source, 0)
