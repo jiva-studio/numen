@@ -155,6 +155,16 @@ describe('resolvePopoverPosition', () => {
     })
   })
 
+  it('assumes a height of 160 for a popover that is not measured', () => {
+    const pos = resolvePopoverPosition({
+      at: { x: 500, y: 400 },
+      popoverSize: { width: 240, height: 0 },
+      containerSize,
+    })
+
+    expect(pos).toEqual({ left: 380, top: 228 })
+  })
+
   describe('without a measured container', () => {
     it('falls back to the window size', () => {
       const pos = resolvePopoverPosition({

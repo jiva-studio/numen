@@ -22,3 +22,11 @@ describe('counting a relation', () => {
     expect(getRelationName('parent')).toBe('parent')
   })
 })
+
+describe('the reference relation', () => {
+  it('is counted in references', () => {
+    expect(formatCount('reference', 1)).toBe('1 reference')
+    expect(formatCount('reference', 0)).toBe('0 references')
+    expect(formatCount('reference', 2)).toBe('2 references')
+  })
+})
