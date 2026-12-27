@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/healthkeytest"
 )
 
 type stubJitter struct {
@@ -184,8 +185,8 @@ func TestLoop_ReportHandlesIgnoredErrorsTruncationAndHealthFailures(t *testing.T
 			t.Fatalf("reported = %d, want 1", len(h.reported))
 		}
 		item := h.reported[0]
-		if item.Key != failedKey || item.Severity != health.Warning || item.Text != failedText {
-			t.Errorf("item = %+v, want key=%s severity=Warning text=%s", item, failedKey, failedText)
+		if item.Key != failedKey || !healthkeytest.IsValid(item.Key) || item.Severity != health.Warning || item.Text != failedText {
+			t.Errorf("item = %+v, want a valid key=%s severity=Warning text=%s", item, failedKey, failedText)
 		}
 		if got := len([]rune(item.Detail)); got != maxDetail {
 			t.Errorf("detail rune count = %d, want %d", got, maxDetail)

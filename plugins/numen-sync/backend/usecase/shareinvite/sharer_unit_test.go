@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/healthkeytest"
 )
 
 type relaySendCall struct {
@@ -587,7 +588,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 			t.Fatalf("health reported = %d, want 1", len(env.health.reported))
 		}
 		item := env.health.reported[0]
-		if item.Key != HealthKey || item.Severity != health.Warning ||
+		if item.Key != HealthKey || !healthkeytest.IsValid(item.Key) || item.Severity != health.Warning ||
 			!strings.Contains(item.Text, "AnnaLaptop") || !strings.Contains(item.Text, "Root Vault") ||
 			!strings.Contains(item.Detail, wantCode) {
 			t.Fatalf("health item = %+v", item)
