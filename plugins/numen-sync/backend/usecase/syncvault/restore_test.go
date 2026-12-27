@@ -30,12 +30,12 @@ const (
 
 func readServerNotes(t *testing.T, p *pair) map[string]string {
 	t.Helper()
-	key := p.a.GetVaultKey(t, source)
 	notes := map[string]string{}
 	for _, head := range p.a.ReadChanges(t, p.a.GetRemoteID(t, source)) {
 		if head.GetRevision().GetDeleted() {
 			continue
 		}
+		key := p.a.GetKeyOf(t, source, head.GetRevision())
 		path := synctest.OpenMeta(t, key, head.GetRevision()).Path
 		notes[path] = string(p.a.OpenBlob(t, key, head.GetRevision()))
 	}

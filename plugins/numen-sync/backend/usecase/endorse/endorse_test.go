@@ -36,6 +36,7 @@ func newAccount(t *testing.T) *account {
 	a.laptop = synctest.NewFirstComputer(t, server, clock, string(laptop), words)
 	a.laptop.Connect(t, laptop)
 	a.phone = synctest.NewSecondComputer(t, server, clock, string(phone), words, a.laptop)
+	a.laptop.RotateVaultKeys(t)
 	a.phone.ConnectExisting(t, phone, a.laptop.Link(t, laptop).RemoteVaultID)
 	a.phone.WriteNote(phone, list, "milk")
 	if err := a.phone.Sync(t.Context(), phone); err != nil {

@@ -382,7 +382,8 @@ func (s *service) AdoptChain(_ context.Context, req *connect.Request[v1.AdoptCha
 	if err != nil || (!chain.IsExtensionOf(f.record.Chain) && !chain.IsPreferredOver(f.record.Chain)) {
 		return connect.NewResponse(&v1.AdoptChainResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID_CHAIN}), nil
 	}
-	if wrapped, ok := chain.GetKeyHistory().GetWrappedFor(f.record.Device.SignerKey()); ok && chain.GetKeyHistory().Epoch() > f.record.Chain.GetKeyHistory().Epoch() {
+	sign := f.record.Device.SignerKey()
+	if wrapped, ok := chain.GetKeyHistory().GetWrappedFor(sign); ok && chain.GetRoster().IsActive(sign) && chain.GetKeyHistory().Epoch() > f.record.Chain.GetKeyHistory().Epoch() {
 		keys, err := f.record.Device.UnwrapAccountKeys(wrapped)
 		if err != nil {
 			return connect.NewResponse(&v1.AdoptChainResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID_CHAIN}), nil

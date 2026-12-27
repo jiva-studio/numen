@@ -10,7 +10,6 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 )
 
@@ -47,10 +46,7 @@ func (a *account) revokeAndEndorse(t *testing.T, revoked *synctest.Computer) {
 	if err := a.laptop.Fake.RevokeDevice(revoked.Fake.Public().DeviceSignKey); err != nil {
 		t.Fatal(err)
 	}
-	if err := endorse.NewEndorse(a.laptop.EndorseDeps()).Execute(t.Context(), [][]byte{revoked.Fake.Public().DeviceSignKey}); err != nil {
-		t.Fatalf("endorse: %v, want every head of the revoked device endorsed", err)
-	}
-	a.publishWithoutEndorsing(t)
+	a.publish(t)
 }
 
 func (a *account) writeOnLaptop(t *testing.T, path, text string) {
@@ -83,7 +79,6 @@ func (a *account) joinLate(t *testing.T, remoteID string) *synctest.Computer {
 
 func (a *account) readHeads(t *testing.T, remote []byte) map[string]*syncv1.Revision {
 	t.Helper()
-	key := a.laptop.GetVaultKey(t, laptop)
 	heads := map[string]*syncv1.Revision{}
 	for _, head := range a.laptop.ReadChanges(t, remote) {
 		revision := head.GetRevision()
@@ -91,7 +86,7 @@ func (a *account) readHeads(t *testing.T, remote []byte) map[string]*syncv1.Revi
 			heads[string(revision.GetFileId())] = revision
 			continue
 		}
-		heads[synctest.OpenMeta(t, key, revision).Path] = revision
+		heads[synctest.OpenMeta(t, a.laptop.GetKeyOf(t, laptop, revision), revision).Path] = revision
 	}
 	return heads
 }

@@ -413,9 +413,8 @@ func readHead(t *testing.T, c *synctest.Computer, id domain.VaultID, fileID []by
 
 func hasLiveHead(t *testing.T, c *synctest.Computer, id domain.VaultID, path string) bool {
 	t.Helper()
-	key := c.GetVaultKey(t, id)
 	for _, head := range c.ReadChanges(t, c.GetRemoteID(t, id)) {
-		if !head.GetRevision().GetDeleted() && synctest.OpenMeta(t, key, head.GetRevision()).Path == path {
+		if !head.GetRevision().GetDeleted() && synctest.OpenMeta(t, c.GetKeyOf(t, id, head.GetRevision()), head.GetRevision()).Path == path {
 			return true
 		}
 	}

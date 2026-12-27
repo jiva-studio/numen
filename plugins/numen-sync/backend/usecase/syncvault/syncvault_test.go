@@ -303,8 +303,8 @@ func TestSyncVault_FollowsTheNewNameOfTheVault(t *testing.T) {
 	sync(t, p.a, source)
 
 	entries := p.a.ReadCatalog(t)
-	if len(entries) != 2 || entries[1].GetCreatesVault() || p.a.OpenCatalogBody(t, entries[1]).Name != "Work" {
-		t.Fatalf("catalog = %v, want a second entry that renames the vault to Work", entries)
+	if last := entries[len(entries)-1]; last.GetCreatesVault() || p.a.OpenCatalogBody(t, last).Name != "Work" {
+		t.Fatalf("catalog = %v, want the last entry to rename the vault to Work", entries)
 	}
 	listed, err := catalog.NewListRemoteVaults(p.b.CatalogDeps()).Execute(t.Context())
 	if err != nil {

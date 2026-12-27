@@ -228,7 +228,8 @@ func TestPreviewConnect_RefusesAnIdThatNoSyncedVaultHas(t *testing.T) {
 
 func TestPreviewConnect_IgnoresANoteThatTheServerHasAsRemoved(t *testing.T) {
 	w := newWorld(t)
-	vault := transfer.Vault{ID: w.a.GetRemoteID(t, source), Key: w.a.GetVaultKey(t, source)}
+	w.a.RotateVaultKeys(t)
+	vault := w.a.GetVault(t, source)
 	outcomes, err := commit.NewCommitRevisions(w.a.CommitDeps()).Execute(t.Context(), ports.CommitInput{
 		Vault: vault, Files: []transfer.File{{Path: "Shopping list.md", Content: []byte("milk")}},
 	})

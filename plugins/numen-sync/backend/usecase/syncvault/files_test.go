@@ -74,7 +74,7 @@ func TestSyncVault_AFileOfAnyKindArrivesWithItsKindAndTheServerKnowsNoName(t *te
 	wantNote(t, p.b, target, "Data/list.txt", "milk\nbread\n")
 	kinds := map[string]string{}
 	for _, one := range p.heads(t) {
-		meta := synctest.OpenMeta(t, p.a.GetVaultKey(t, source), one.GetRevision())
+		meta := synctest.OpenMeta(t, p.a.GetKeyOf(t, source, one.GetRevision()), one.GetRevision())
 		kinds[meta.Path] = meta.Kind
 	}
 	if kinds[pdf] != "binary" || kinds["Data/list.txt"] != "text" || kinds["Notes/Plan.md"] != "markdown" {
@@ -145,7 +145,7 @@ func TestSyncVault_ARenamedFileIsRenamedOnTheSecondComputerWithoutSendingItsByte
 	if got := p.countCalls(syncv1connect.BlobServiceReserveBlobsProcedure); got != reserved {
 		t.Errorf("reservations grew from %d to %d, want none for a rename", reserved, got)
 	}
-	if meta := synctest.OpenMeta(t, p.a.GetVaultKey(t, source), heads[0].GetRevision()); meta.Path != "Papers/Old report.pdf" {
+	if meta := synctest.OpenMeta(t, p.a.GetKeyOf(t, source, heads[0].GetRevision()), heads[0].GetRevision()); meta.Path != "Papers/Old report.pdf" {
 		t.Errorf("the server's metadata names %q, want the new path", meta.Path)
 	}
 }
@@ -385,7 +385,7 @@ func TestSyncVault_AChangeBeatsARemovalThatArrivesBetweenThePullAndThePush(t *te
 			t.Error(err)
 			return
 		}
-		vault := transfer.Vault{ID: p.a.GetRemoteID(t, source), Key: p.a.GetVaultKey(t, source)}
+		vault := p.a.GetVault(t, source)
 		outcomes, err := commit.NewCommitRemovals(p.a.CommitDeps()).Execute(t.Context(), transfer.RemoveInput{Vault: vault, Records: records})
 		if err != nil || len(outcomes) != 1 || outcomes[0].Status != transfer.Committed {
 			t.Errorf("removal = %+v (%v), want committed", outcomes, err)
@@ -597,7 +597,7 @@ func TestSyncVault_AFileThatGrewPastTheSmallLimitAfterTheScanIsNotSentAsItsFirst
 	if len(heads) != 1 {
 		t.Fatalf("%d live heads, want 1", len(heads))
 	}
-	meta := synctest.OpenMeta(t, p.a.GetVaultKey(t, source), heads[0].GetRevision())
+	meta := synctest.OpenMeta(t, p.a.GetKeyOf(t, source, heads[0].GetRevision()), heads[0].GetRevision())
 	if meta.Size != grown.GetStat().Size || meta.Hash != grown.GetStat().Hash {
 		t.Errorf("sent size %d, want the whole file of %d bytes, not the first %d", meta.Size, grown.GetStat().Size, note.SmallFileLimit)
 	}
@@ -656,7 +656,7 @@ func TestSyncVault_AChangeBeatsARemovalTheServerPrunedAsANewFile(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		vault := transfer.Vault{ID: p.a.GetRemoteID(t, source), Key: p.a.GetVaultKey(t, source)}
+		vault := p.a.GetVault(t, source)
 		if _, err := commit.NewCommitRemovals(p.a.CommitDeps()).Execute(t.Context(), transfer.RemoveInput{Vault: vault, Records: records}); err != nil {
 			t.Error(err)
 		}
