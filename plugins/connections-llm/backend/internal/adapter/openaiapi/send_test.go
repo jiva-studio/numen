@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
@@ -146,4 +147,19 @@ func TestAFailureOfACanceledCallIsNotReported(t *testing.T) {
 	if len(*failures) != 0 {
 		t.Errorf("failures = %+v, want none", *failures)
 	}
+}
+
+func TestARequestWithoutAnAnswerEndsAtTheLimitOfTheCall(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gateway, _ := newRecordingGateway(t, roundTripFunc(waitForTheEndOfTheRequest))
+		call := newCall("openai", "https://api.test/v1", "", "m")
+		ctx, cancel := context.WithTimeout(t.Context(), answerLimit+time.Nanosecond)
+		defer cancel()
+
+		_, err := gateway.Complete(ctx, call, answerLimit, oneUserMessage("hi"))
+
+		if err == nil || ctx.Err() != nil {
+			t.Errorf("err = %v, the context of the caller: %v; want an end before the context of the caller", err, ctx.Err())
+		}
+	})
 }
