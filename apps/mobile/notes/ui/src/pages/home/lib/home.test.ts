@@ -98,7 +98,7 @@ describe('the page over the views', () => {
   })
 })
 
-describe('the screen a message tells the agent', () => {
+describe('getAgentScreen', () => {
   const ORIGIN = { kind: 'note', notePath: 'Seeds.md', isPrevious: true } as const
 
   it.each([
