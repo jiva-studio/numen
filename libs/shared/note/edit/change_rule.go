@@ -18,6 +18,8 @@ type foundNote struct {
 	prose   string
 }
 
+func (n foundNote) isFound() bool { return n.statErr == nil }
+
 // changeRule says what an edit does with a note that another writer changed, created or removed.
 type changeRule interface {
 	// isStatCompared reports whether the edit compares the note with its file stat.
@@ -96,13 +98,16 @@ func (r keepingRule) getExpectedStat(note foundNote) (domain.FileStat, error) {
 func (keepingRule) checkChange(foundNote) error { return nil }
 
 func (r keepingRule) keepVersion(ctx context.Context, note foundNote, prose string) error {
-	if note.statErr != nil || !r.isOtherVersion(note) || isSameProse(note.prose, prose) {
+	if !r.isOtherVersion(note) || isSameProse(note.prose, prose) {
 		return nil
 	}
 	return r.keep(ctx, note.content)
 }
 
 func (r keepingRule) isOtherVersion(note foundNote) bool {
+	if !note.isFound() {
+		return false
+	}
 	return r.baseline == nil ||
 		r.baseline.isStale(note.stat, note.prose) && !isSameProse(note.prose, r.baseline.Prose)
 }
