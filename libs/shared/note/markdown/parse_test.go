@@ -294,3 +294,12 @@ func TestParseKeepsAHashThatEndsTheHeadingText(t *testing.T) {
 		t.Errorf("headings = %q, want %q: a # with no blank before it is text, not a closing sequence", got, want)
 	}
 }
+
+func TestTheParsedBodyIsTheEndOfTheFileWithItsLineEndings(t *testing.T) {
+	raw := []byte("---\r\nid: 01J8F3K2M9QRSTVWXYZ012\r\n---\r\n# Entropy\r\n\r\nA measure of disorder.\r\n")
+	n := markdown.Parse(domain.FileStat{Path: "Entropy.md", Size: int64(len(raw))}, raw)
+
+	if want := "# Entropy\r\n\r\nA measure of disorder.\r\n"; n.Body != want {
+		t.Errorf("body = %q, want %q", n.Body, want)
+	}
+}

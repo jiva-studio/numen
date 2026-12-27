@@ -92,3 +92,21 @@ func TestOpenSplitsTheProseFromTheFrontmatterAndSaveRestoresTheFrontmatter(t *te
 		})
 	}
 }
+
+func TestIsFrontmatterStart(t *testing.T) {
+	for text, want := range map[string]bool{
+		"---\nid: x\n---\nMine.\n":   true,
+		"---\r\nid: x\r\n---\r\n":    true,
+		"\ufeff---\nid: x\n---\n":    true,
+		"---":                        false,
+		"--- a line\n":               false,
+		"----\n":                     false,
+		"Mine.\n---\nid: x\n---\n":   false,
+		"\n---\nid: x\n---\nMine.\n": false,
+		"":                           false,
+	} {
+		if got := markdown.IsFrontmatterStart(text); got != want {
+			t.Errorf("IsFrontmatterStart(%q) = %v, want %v", text, got, want)
+		}
+	}
+}

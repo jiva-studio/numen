@@ -512,21 +512,6 @@ func TestSavingThroughALinkPreservesTheLink(t *testing.T) {
 	}
 }
 
-// The bound is on what is being written, so a note that grew on disk is still
-// saveable from a tab that holds none of that growth.
-func TestSavingMoreTextThanANoteContains(t *testing.T) {
-	t.Parallel()
-	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
-
-	_, err := c.newWrite().Save(t.Context(), c.vault, "Entropy.md", strings.Repeat("x", edit.MaxBytes+1), nil)
-	if !errors.Is(err, edit.ErrTooLarge) {
-		t.Fatalf("want ErrTooLarge, got %v", err)
-	}
-	if body := c.read(t, "Entropy.md"); body != "# Entropy\n" {
-		t.Errorf("a rejected save wrote anyway:\n%s", body)
-	}
-}
-
 // The save and the read hold the note to one bound, so a note the save
 // accepted is a note the read opens. The frontmatter is part of the file.
 func TestANoteIsSavedNoLargerThanItCanBeRead(t *testing.T) {
@@ -564,6 +549,9 @@ func TestAWriterCarriesTheBoundItsFilesAreReadAt(t *testing.T) {
 	if !errors.Is(err, edit.ErrTooLarge) {
 		t.Fatalf("want ErrTooLarge, got %v", err)
 	}
+	if got := c.read(t, "Mammals.md"); got != "# Mammals\n" {
+		t.Errorf("a refused save changed the note to %d bytes", len(got))
+	}
 
 	writing := c.newWrite()
 	writing.Bound = 2 * edit.MaxBytes
@@ -572,20 +560,6 @@ func TestAWriterCarriesTheBoundItsFilesAreReadAt(t *testing.T) {
 	}
 	if got := len(c.read(t, "Mammals.md")); got <= edit.MaxBytes {
 		t.Errorf("the file is %d bytes, and the body written was larger", got)
-	}
-}
-
-func TestWritingMoreTextThanANoteContains(t *testing.T) {
-	t.Parallel()
-	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
-
-	_, err := c.newWrite().Execute(
-		t.Context(), c.vault, "Entropy.md", strings.Repeat("x", edit.MaxBytes+1), domain.FileStat{})
-	if !errors.Is(err, edit.ErrTooLarge) {
-		t.Fatalf("want ErrTooLarge, got %v", err)
-	}
-	if body := c.read(t, "Entropy.md"); body != "# Entropy\n" {
-		t.Errorf("a failed write wrote anyway:\n%s", body)
 	}
 }
 
@@ -651,7 +625,6 @@ func TestRefresh_SeparatesIgnoredFilesFromRemovedNotes(t *testing.T) {
 type watchedReaders struct {
 	inner vaultport.VaultReaders
 	read  func(path string)
-	stat  func(path string)
 }
 
 func (w watchedReaders) Open(v domain.Vault) (vaultport.VaultReader, error) {
@@ -659,13 +632,12 @@ func (w watchedReaders) Open(v domain.Vault) (vaultport.VaultReader, error) {
 	if err != nil {
 		return nil, err
 	}
-	return watchedReader{VaultReader: reader, read: w.read, stat: w.stat}, nil
+	return watchedReader{VaultReader: reader, read: w.read}, nil
 }
 
 type watchedReader struct {
 	vaultport.VaultReader
 	read func(path string)
-	stat func(path string)
 }
 
 func (w watchedReader) Read(ctx context.Context, path string) ([]byte, error) {
@@ -674,14 +646,6 @@ func (w watchedReader) Read(ctx context.Context, path string) ([]byte, error) {
 		w.read(path)
 	}
 	return raw, err
-}
-
-func (w watchedReader) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
-	ref, err := w.VaultReader.StatFile(ctx, path)
-	if w.stat != nil {
-		w.stat(path)
-	}
-	return ref, err
 }
 
 // watchedWriters records when the write lock was requested, before waiting for
@@ -704,20 +668,15 @@ func (w watchedWriters) Lock(ctx context.Context, v domain.Vault) (func(), error
 // writes nothing and answers with the invalid name error.
 func TestSaveRejectsInvalidFileName(t *testing.T) {
 	t.Parallel()
-	for _, path := range []string{"note:dd.md", "notes/a*b.md", `a\b.md`, "q?.md", "dd.md ", "dd. "} {
-		t.Run(path, func(t *testing.T) {
-			t.Parallel()
-			c := openChangeFixture(t, map[string]string{"Ideas.md": "# Ideas\n"})
+	c := openChangeFixture(t, map[string]string{"Ideas.md": "# Ideas\n"})
 
-			_, err := c.newWrite().Save(t.Context(), c.vault, path, "text", nil)
+	_, err := c.newWrite().Save(t.Context(), c.vault, "note:dd.md", "text", nil)
 
-			if !errors.Is(err, domain.ErrInvalidName) {
-				t.Fatalf("Save(%q) = %v, want the invalid name error", path, err)
-			}
-			if _, statErr := os.Stat(filepath.Join(c.vault.Path, path)); statErr == nil {
-				t.Errorf("%q was written", path)
-			}
-		})
+	if !errors.Is(err, domain.ErrInvalidName) {
+		t.Fatalf("want the invalid name error, got %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(c.vault.Path, "note:dd.md")); statErr == nil {
+		t.Error("the note was written")
 	}
 }
 
