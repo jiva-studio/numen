@@ -66,7 +66,6 @@ export function useVaultSwitch(
     if (!opened.ok) return opened
     const removed = await api.removeVaultCopy(id)
     if (!removed.ok) {
-      await api.openVault(id)
       return removed
     }
     await listing.load()
