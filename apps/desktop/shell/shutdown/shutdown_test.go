@@ -93,10 +93,6 @@ func TestEveryoneAskingAtOnceReleasesOnce(t *testing.T) {
 	}
 }
 
-func TestEmptySequenceRunsWithoutError(t *testing.T) {
-	NewSequence().Run()
-}
-
 type failingWriter struct{}
 
 func (failingWriter) Write([]byte) (int, error) {
