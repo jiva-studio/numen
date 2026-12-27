@@ -53,7 +53,7 @@ const useSpeech = () => {
 }
 
 const meta: Meta = {
-  title: 'Phone/Home screen/Tour',
+  title: 'Screenshots/Phone/Video/Tour',
   loaders: [async () => ({ tour: await loadTour() })],
   render: (_args, { loaded }) => ({
     components: { HomeScreen, PlexTab },

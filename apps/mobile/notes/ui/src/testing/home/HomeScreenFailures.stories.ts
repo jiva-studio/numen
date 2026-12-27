@@ -4,7 +4,7 @@ import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import { getButton, openNote, openView } from '@/testing/home'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
-const meta: Meta = { title: 'Phone/Home screen/Failures', ...PHONE_STORY }
+const meta: Meta = { title: 'Screens/Phone/Home/Failures', ...PHONE_STORY }
 
 export default meta
 type Story = StoryObj
@@ -86,6 +86,7 @@ export const AnEndedSubscription: Story = {
 
 /** A swipe up puts the toast away and leaves the list of vaults under it open. */
 export const AToastSwipedAway: Story = {
+  tags: ['behavior'],
   parameters: { trouble: { health: [], subscription: 'readOnly' } },
   play: async ({ canvasElement }) => {
     await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))

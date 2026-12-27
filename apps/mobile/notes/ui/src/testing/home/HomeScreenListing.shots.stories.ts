@@ -8,7 +8,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { HEARD, getButton, openView } from '@/testing/home'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
-const meta: Meta = { title: 'Phone/Home screen/Listing', ...PHONE_STORY }
+const meta: Meta = { title: 'Screenshots/Phone/Google Play/Dictation and sync', ...PHONE_STORY }
 
 export default meta
 type Story = StoryObj

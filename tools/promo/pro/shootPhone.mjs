@@ -1,5 +1,5 @@
 /**
- * Films the tour of the phone: drives the story "Phone/Home screen/Tour" and saves a picture for each frame of the
+ * Films the tour of the phone: drives the story "Screenshots/Phone/Video/Tour" and saves a picture for each frame of the
  * video. The time of the page runs SLOWDOWN times slower, so that every frame has time to be taken.
  *
  * Usage: PHONE=http://127.0.0.1:6232 OUT=/tmp/tour [HEIGHT=732] [FPS=60] [SLOWDOWN=10] node shootPhone.mjs
@@ -18,7 +18,7 @@ const SLOWDOWN = Number(process.env.SLOWDOWN ?? 10)
 const SCREEN = { width: 412, height: Number(process.env.HEIGHT ?? 732) }
 /** Pixels of a picture for each point of the screen; without it a picture is as small as the screen. */
 const SCALE = 3
-const STORY = 'phone-home-screen-tour--tour'
+const STORY = 'screenshots-phone-video-tour--tour'
 
 await rm(OUT, { recursive: true, force: true })
 await mkdir(OUT, { recursive: true })
