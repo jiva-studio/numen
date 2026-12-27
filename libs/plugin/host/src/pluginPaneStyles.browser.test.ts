@@ -11,8 +11,8 @@ import {
   NO_VAULT,
   NO_WINDOW,
   NO_WORK,
-  type AnyTabKind,
-} from '@numen/plugin-host'
+} from './hosting'
+import type { AnyTabKind } from './tab-kinds'
 import type { Manifest } from '@numen/core-client'
 
 const READING_FONT = 'Georgia, serif'
@@ -62,13 +62,13 @@ const host = createPluginHost({
   work: NO_WORK,
 })
 
-const MANIFESTS = import.meta.glob<Manifest>('../../../../../../../../plugins/*/manifest.json', {
+const MANIFESTS = import.meta.glob<Manifest>('../../../../plugins/*/manifest.json', {
   eager: true,
   import: 'default',
 })
 
 const createPluginContext = (folder: string) => {
-  const manifest = MANIFESTS[`../../../../../../../../plugins/${folder}/manifest.json`]
+  const manifest = MANIFESTS[`../../../../plugins/${folder}/manifest.json`]
   if (!manifest) throw new Error(`no plugin folder ${folder}`)
   return host.lifecycle.createContext(manifest.id, manifest).plugin
 }
