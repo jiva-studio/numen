@@ -18,6 +18,23 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
 )
 
+func TestRowsOfDecksAreSortedByPath(t *testing.T) {
+	rows := make(deckRows)
+	want := make([]string, 0, 26)
+	for letter := 'A'; letter <= 'Z'; letter++ {
+		want = append(want, "decks/"+string(letter)+".md")
+		rows.get("decks/" + string('Z'-letter+'A') + ".md")
+	}
+
+	got := make([]string, 0, len(want))
+	for _, row := range rows.getSortedRows() {
+		got = append(got, row.Deck)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the rows are %v, want %v", got, want)
+	}
+}
+
 func TestCardsDueInternalsAndErrors(t *testing.T) {
 	ctx := t.Context()
 	v := domain.Vault{ID: "v1"}

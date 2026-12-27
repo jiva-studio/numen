@@ -226,6 +226,33 @@ func TestWhatIsStillToComeIsCountedByDay(t *testing.T) {
 	}
 }
 
+func TestACardDueTodayIsNotCountedAsStillToCome(t *testing.T) {
+	t.Parallel()
+	s := openVault(t, newStudiedNotes(40))
+	run := s.run(t, vaulttest.GetEpoch())
+	for i := range 40 {
+		rating := review.Again
+		if i%2 == 0 {
+			rating = review.Easy
+		}
+		if _, err := run.Answer(t.Context(), review.CardID{Card: cardID(i), Template: "Recognize"}, rating, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := s.counted.Execute(t.Context(), s.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	total := 0
+	for _, cards := range got.Due {
+		total += cards
+	}
+	if total != 20 {
+		t.Errorf("%d cards are still to come, want the 20 answered easily: %v", total, got.Due)
+	}
+}
+
 func TestCountAnswers_EmptyVaultHasNoDueCards(t *testing.T) {
 	t.Parallel()
 	s := openVault(t, getVault())
