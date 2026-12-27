@@ -56,7 +56,7 @@ export const SPOKEN: readonly Cue[] = SAID.reduce<Cue[]>((cues, text) => {
   return [...cues, { text, from, to: from + 2_400 + text.length * 62 }]
 }, [])
 
-export const createRecordings = (cues: readonly Cue[], canCreateText: boolean): Recordings => ({
+export const buildRecordings = (cues: readonly Cue[], canCreateText: boolean): Recordings => ({
   getSource: async () => ({ mediaUrl: MEDIA, mediaType: 'audio/mpeg', pageUrl: '' }),
   readTranscript: async () => cues,
   readArticle: async () => '',
@@ -94,7 +94,7 @@ export const renderRecording =
     components: { RecordingTab },
     setup: () => ({
       path: PATH,
-      recordings: createRecordings(cues, canCreateText),
+      recordings: buildRecordings(cues, canCreateText),
       how: { audioPlayer: createPlayer(isPlaying), plays: () => true },
     }),
     template: `<div class="numen ${height} bg-surface"><RecordingTab :path="path" :recordings="recordings" :how="how" /></div>`,

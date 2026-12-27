@@ -7,7 +7,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { COMPUTE_LIMIT } from '@/testing/home'
 import { createSubscription, type createSettingsPhone } from './phone'
-import { getCanvas, SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
+import { chooseInSheet, getCanvas, SETTINGS_STORY, type SettingsKnobs } from './settingsStory'
 
 const meta: Meta<SettingsKnobs> = { title: 'Screens/Phone/Settings/Settings screen', ...SETTINGS_STORY }
 export default meta
@@ -179,9 +179,7 @@ export const AppearanceTabTransition: Story = {
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Tab transition/ }))
-    const sheet = within(document.body)
-    await waitFor(() => expect(sheet.getByRole('button', { name: 'Simple' })).toBeVisible())
-    await userEvent.click(sheet.getByRole('button', { name: 'Standard' }))
+    await chooseInSheet('Standard')
     await waitFor(() => expect(canvas.getByRole('button', { name: /Tab transition/ })).toHaveTextContent('Standard'))
   },
 }
@@ -233,9 +231,7 @@ export const SyncInterval: Story = {
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Sync interval/ }))
-    const sheet = within(document.body)
-    await waitFor(() => expect(sheet.getByRole('button', { name: '30 seconds' })).toBeVisible())
-    await userEvent.click(sheet.getByRole('button', { name: '5 minutes' }))
+    await chooseInSheet('5 minutes')
     await waitFor(() => expect(canvas.getByRole('button', { name: /Sync interval/ })).toHaveTextContent('5 minutes'))
   },
 }

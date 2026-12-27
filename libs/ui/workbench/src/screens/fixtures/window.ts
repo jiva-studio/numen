@@ -47,7 +47,7 @@ const TAB_ICONS: Readonly<Record<string, typeof FileText>> = {
   [FILES]: FolderTree,
 }
 
-const iconOfTab = (id: string) => TAB_ICONS[id]
+const getTabIcon = (id: string) => TAB_ICONS[id]
 
 /** The folders of the vault the window is drawn over. */
 const ROWS: readonly Row[] = [
@@ -216,7 +216,7 @@ const renderPage = (page: number): string => {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
-const marks = (title: string, word: string): TextRange[] => {
+const findWord = (title: string, word: string): TextRange[] => {
   const spans: TextRange[] = []
   const lower = title.toLowerCase()
   for (let pos = lower.indexOf(word); pos >= 0; pos = lower.indexOf(word, pos + 1)) {
@@ -233,19 +233,19 @@ const READ_DOCUMENT = { id: 'readDocument', text: 'Open the document here' }
 const createItem = (id: string, title: string): PaletteItem => ({
   id,
   title,
-  at: marks(title, 'entrop'),
+  at: findWord(title, 'entrop'),
   actions: [TRAVEL, READ],
 })
 
-const heading = (id: string, title: string, note: string): PaletteItem => ({
+const createHeadingItem = (id: string, title: string, note: string): PaletteItem => ({
   id,
   title,
-  at: marks(title, 'entrop'),
+  at: findWord(title, 'entrop'),
   detail: note,
   actions: [READ_AT, TRAVEL],
 })
 
-const passage = (
+const createPassageItem = (
   id: string,
   source: string,
   text: string,
@@ -254,7 +254,7 @@ const passage = (
   id,
   title: source,
   detail: text,
-  detailAt: marks(text, 'entrop'),
+  detailAt: findWord(text, 'entrop'),
   actions,
 })
 
@@ -269,21 +269,21 @@ const GROUPS: readonly PaletteGroup[] = [
     items: [
       createItem('n1', 'Entropy'),
       createItem('n2', 'Entropy of mixing'),
-      heading('n3', 'Entropy as missing information', 'Shannon entropy'),
+      createHeadingItem('n3', 'Entropy as missing information', 'Shannon entropy'),
     ],
   },
   {
     id: 'text',
     title: 'Text',
     items: [
-      passage(
+      createPassageItem(
         't1',
         'Boltzmann 1877',
         'the entropy of a state is the logarithm of the number of arrangements it ' +
           'could have been made of',
         [READ_DOCUMENT],
       ),
-      passage(
+      createPassageItem(
         't2',
         'The second law',
         'entropy never falls in a closed system, which is the whole of it stated ' + 'in one line',
@@ -295,14 +295,14 @@ const GROUPS: readonly PaletteGroup[] = [
     id: 'meaning',
     title: 'Meaning',
     items: [
-      passage(
+      createPassageItem(
         'm1',
         "Landauer's principle",
         'clearing one bit of memory costs at least kT ln 2 of heat, which is what ' +
           'the sorting has to pay for',
         [READ, TRAVEL],
       ),
-      passage(
+      createPassageItem(
         'm2',
         "Maxwell's demon",
         'a demon that sorts fast molecules from slow ones appears to lower the ' +
@@ -318,7 +318,7 @@ const KEYBOARD = 'Macintosh'
 
 const RUN = [{ id: 'run', text: 'Run it' }]
 
-const command = (id: string, title: string, keys?: Keystroke): PaletteItem => ({
+const createCommand = (id: string, title: string, keys?: Keystroke): PaletteItem => ({
   id,
   title,
   actions: RUN,
@@ -330,10 +330,10 @@ const OVER_WINDOW: PaletteGroup = {
   id: 'window',
   title: 'General',
   items: [
-    command('note', 'New note', getKeyChord('n', KEYBOARD)),
-    command('plex', 'New plex'),
-    command('agent', 'New agent', getKeyChord('a', KEYBOARD, true)),
-    command('appearance', 'Change theme'),
+    createCommand('note', 'New note', getKeyChord('n', KEYBOARD)),
+    createCommand('plex', 'New plex'),
+    createCommand('agent', 'New agent', getKeyChord('a', KEYBOARD, true)),
+    createCommand('appearance', 'Change theme'),
   ],
 }
 
@@ -342,8 +342,8 @@ const OVER_VAULT: PaletteGroup = {
   id: 'vault',
   title: 'Vault',
   items: [
-    command('goto', 'Go to a note', getKeyChord('g', KEYBOARD)),
-    command('openVault', 'Open vault'),
+    createCommand('goto', 'Go to a note', getKeyChord('g', KEYBOARD)),
+    createCommand('openVault', 'Open vault'),
   ],
 }
 
@@ -353,12 +353,12 @@ const COMMANDS: readonly PaletteGroup[] = [
     id: 'note',
     title: 'Note',
     items: [
-      command('read', 'Open note'),
-      command('beside', 'Open beside'),
-      command('travel', 'Show in plex', getKeyChord('p', KEYBOARD, true)),
-      command('child', 'New child note', getKeyChord('c', KEYBOARD, true)),
-      command('parent', 'New parent note'),
-      command('ask', 'Ask the agent'),
+      createCommand('read', 'Open note'),
+      createCommand('beside', 'Open beside'),
+      createCommand('travel', 'Show in plex', getKeyChord('p', KEYBOARD, true)),
+      createCommand('child', 'New child note', getKeyChord('c', KEYBOARD, true)),
+      createCommand('parent', 'New parent note'),
+      createCommand('ask', 'Ask the agent'),
     ],
   },
   OVER_WINDOW,
@@ -374,8 +374,8 @@ export const FILE_COMMANDS: readonly PaletteGroup[] = [
     id: 'file',
     title: 'File',
     items: [
-      command('recognise', 'Recognise the text with Document OCR'),
-      command('proofread', 'Proofread the text with LLM Proofreading'),
+      createCommand('recognise', 'Recognise the text with Document OCR'),
+      createCommand('proofread', 'Proofread the text with LLM Proofreading'),
     ],
   },
   OVER_WINDOW,
@@ -435,7 +435,7 @@ export const drawWindow = ({
       ROWS,
       OPEN,
       getIcon,
-      iconOfTab,
+      getTabIcon,
       NOTE,
       BOOK,
       OTHER_NOTE,
@@ -457,8 +457,8 @@ export const drawWindow = ({
         <!-- Lucide draws on a 24 grid, and the stroke is given in those units. -->
         <template #icon="{ id }">
           <component
-            :is="iconOfTab(id)"
-            v-if="iconOfTab(id)"
+            :is="getTabIcon(id)"
+            v-if="getTabIcon(id)"
             style="inline-size: 100%; block-size: 100%; stroke-width: 1.75; opacity: 0.75"
           />
         </template>

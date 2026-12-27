@@ -13,11 +13,11 @@ export const activeReading =
       const size = ref(1)
       const target = ref<{ offset: number } | null>(null)
       const book = ref<{ handleKey(event: KeyboardEvent): boolean } | null>(null)
-      const turns = (event: KeyboardEvent) => {
+      const handleKeydown = (event: KeyboardEvent) => {
         if (book.value?.handleKey(event)) event.preventDefault()
       }
-      onMounted(() => window.addEventListener('keydown', turns))
-      onBeforeUnmount(() => window.removeEventListener('keydown', turns))
+      onMounted(() => window.addEventListener('keydown', handleKeydown))
+      onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
 
       return {
         offset,

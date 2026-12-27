@@ -982,7 +982,6 @@ const TREES: readonly Tree[] = [
   { id: 'fir', title: 'Fir', state: 'set', color: 'rgb(40, 80, 220)' },
 ]
 
-/** The palette asking for several items. */
 const renderMultiple = (args: Knobs) => ({
   components: { Palette },
   setup() {

@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { h } from 'vue'
 import { Decks } from '../decks'
-import { CARD, createDeckList, DECKS, frame } from '../fixtures/window'
+import { CARD, createDeckList, DECKS, renderFrame } from '../fixtures/window'
 import { getDayName } from '../lib/day'
 import { Session } from '../session'
 import type { ReviewCard } from '../session/lib/cards'
@@ -21,7 +21,7 @@ export const CardsDueOnTheLanding: Story = {
   parameters: {
     screenshot: [{ name: 'window-cards-due', app: 'landing', width: 800, height: 600 }],
   },
-  render: () => frame(h(Decks, createDeckList(getDayName(new Date()), DECKS.slice(0, 7)))),
+  render: () => renderFrame(h(Decks, createDeckList(getDayName(new Date()), DECKS.slice(0, 7)))),
 }
 
 /** The card with the forms of the root written out, so the window ends under the answer buttons. */
@@ -42,7 +42,7 @@ export const ReviewingOnTheLanding: Story = {
     screenshot: [{ name: 'window-review', app: 'landing', width: 800, height: 600 }],
   },
   render: () =>
-    frame(
+    renderFrame(
       h(Session, {
         card: LONG_CARD,
         isShown: true,

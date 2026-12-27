@@ -13,7 +13,7 @@ import {
   LINKS,
   openMenuOn,
   PLAIN,
-  rows,
+  getRows,
   TEMPLATES,
   type Room,
 } from '../fixtures/filesTab'
@@ -34,13 +34,13 @@ const room =
     template: `<div class="numen h-screen bg-surface" style="inline-size: 20rem"><FilesTab :state="state" /></div>`,
   })
 
-const getRowNames = (canvas: HTMLElement) => rows(canvas).map((row) => row.textContent?.trim())
+const getRowNames = (canvas: HTMLElement) => getRows(canvas).map((row) => row.textContent?.trim())
 
 /** Every folder of the vault closed. */
 export const TheVault: Story = {
   render: room(),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(rows(canvasElement)).toHaveLength(4))
+    await waitFor(() => expect(getRows(canvasElement)).toHaveLength(4))
     await expect(getRowNames(canvasElement)).toEqual([
       'physics',
       'Entropy.md',
@@ -49,7 +49,7 @@ export const TheVault: Story = {
     ])
 
     // Each row shows an icon for its entry type next to the name.
-    for (const row of rows(canvasElement)) {
+    for (const row of getRows(canvasElement)) {
       const icon = row.querySelector('svg')
       await expect(icon).not.toBeNull()
     }
@@ -60,11 +60,11 @@ export const TheVault: Story = {
 export const AFolderOpened: Story = {
   render: room(['physics']),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(rows(canvasElement)).toHaveLength(5))
+    await waitFor(() => expect(getRows(canvasElement)).toHaveLength(5))
     await expect(getRowNames(canvasElement)[1]).toBe('Kelvin.md')
 
     // What a folder holds is drawn inside it, one level deeper.
-    const [holder, target] = rows(canvasElement)
+    const [holder, target] = getRows(canvasElement)
     await expect(Number(target!.getAttribute('aria-level'))).toBe(
       Number(holder!.getAttribute('aria-level')) + 1,
     )
@@ -75,9 +75,9 @@ export const AFolderOpened: Story = {
 export const TheMenuOnARow: Story = {
   render: room(),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(rows(canvasElement)).toHaveLength(4))
+    await waitFor(() => expect(getRows(canvasElement)).toHaveLength(4))
 
-    const note = rows(canvasElement)[1] as HTMLElement
+    const note = getRows(canvasElement)[1] as HTMLElement
     await userEvent.click(note)
     await userEvent.pointer({ target: note, keys: '[MouseRight]' })
 
@@ -95,8 +95,8 @@ export const TheMenuOnARow: Story = {
 export const TemplatesUnderNew: Story = {
   render: room([], TEMPLATES),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(rows(canvasElement)).toHaveLength(3))
-    const garden = rows(canvasElement)[0] as HTMLElement
+    await waitFor(() => expect(getRows(canvasElement)).toHaveLength(3))
+    const garden = getRows(canvasElement)[0] as HTMLElement
     await openMenuOn(garden)
     await userEvent.click(await getMenuItem('New'))
     await userEvent.click(await getMenuItem('New note from template'))
@@ -108,8 +108,8 @@ export const TemplatesUnderNew: Story = {
 export const MediaOfALink: Story = {
   render: room([], LINKS),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(rows(canvasElement)).toHaveLength(3))
-    const link = rows(canvasElement)[1] as HTMLElement
+    await waitFor(() => expect(getRows(canvasElement)).toHaveLength(3))
+    const link = getRows(canvasElement)[1] as HTMLElement
     await userEvent.click(link)
     await openMenuOn(link)
     await userEvent.click(await getMenuItem('Download media'))

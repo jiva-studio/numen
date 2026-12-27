@@ -5,25 +5,55 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { LogEntry } from '@numen/plugin-sdk'
-import { createLogHost, entry, getRows } from '../fixtures/logs'
+import { createLogHost, buildEntry, getRows } from '../fixtures/logs'
 import { createLogsView } from '../model/logs'
 import LogsTab from './LogsTab.vue'
 import '../styles.css'
 
 const ENTRIES: readonly LogEntry[] = [
-  entry(0, 'info', 'core', 'Vault opened', { vault: 'Garden notes', notes: '412' }),
-  entry(1, 'debug', 'index', 'Index query', {
-    sql: 'SELECT path, title FROM notes WHERE folder = ? ORDER BY title LIMIT 50',
+  buildEntry(0, {
+    level: 'info',
+    source: 'core',
+    message: 'Vault opened',
+    properties: { vault: 'Garden notes', notes: '412' },
   }),
-  entry(2, 'info', 'org.example.seeds', 'Seed list refreshed', { count: '38' }),
-  entry(4, 'warning', 'org.example.seeds', 'Sowing calendar missing for one bed', {
-    bed: '"Raised bed 3"',
+  buildEntry(1, {
+    level: 'debug',
+    source: 'index',
+    message: 'Index query',
+    properties: {
+      sql: 'SELECT path, title FROM notes WHERE folder = ? ORDER BY title LIMIT 50',
+    },
   }),
-  entry(7, 'error', 'org.example.weather', 'Forecast service did not answer', {
-    attempt: '3',
-    reply: '{"status":503,"retryAfter":30}',
+  buildEntry(2, {
+    level: 'info',
+    source: 'org.example.seeds',
+    message: 'Seed list refreshed',
+    properties: { count: '38' },
   }),
-  entry(9, 'info', 'core', 'Note saved', { path: 'Plans/Spring planting.md' }),
+  buildEntry(4, {
+    level: 'warning',
+    source: 'org.example.seeds',
+    message: 'Sowing calendar missing for one bed',
+    properties: {
+      bed: '"Raised bed 3"',
+    },
+  }),
+  buildEntry(7, {
+    level: 'error',
+    source: 'org.example.weather',
+    message: 'Forecast service did not answer',
+    properties: {
+      attempt: '3',
+      reply: '{"status":503,"retryAfter":30}',
+    },
+  }),
+  buildEntry(9, {
+    level: 'info',
+    source: 'core',
+    message: 'Note saved',
+    properties: { path: 'Plans/Spring planting.md' },
+  }),
 ]
 
 const meta = {

@@ -10,7 +10,7 @@ const meta = {
 } satisfies Meta<Knobs>
 
 export default meta
-type Story = StoryObj<typeof meta>
+type Story = StoryObj<Knobs>
 
 /** The notes around Entropy, drawn as a stand-in for the plex the view is a slot of. */
 const PLEX_NODES = [

@@ -94,7 +94,7 @@ const renderPage = (page: number): string => {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
-const overLines = (from: number, to: number, ends: number) => ({
+const createHighlight = (from: number, to: number, ends: number) => ({
   minX: (MARGIN - 4) / PAPER.wide,
   maxX: (MARGIN + ends) / PAPER.wide,
   minY: (FIRST + from * LEADING - 18) / PAPER.high,
@@ -102,7 +102,7 @@ const overLines = (from: number, to: number, ends: number) => ({
 })
 
 /** The passage a search found in it: the sentence the count is defined by. */
-const HIGHLIGHTS = [overLines(8, 9, 420), overLines(10, 11, 360)]
+const HIGHLIGHTS = [createHighlight(8, 9, 420), createHighlight(10, 11, 360)]
 
 /** The reader over that book, in an area of the given height. */
 export const renderBook = (height: string) => () => ({

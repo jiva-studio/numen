@@ -115,7 +115,6 @@ export const AllOfThem: Story = {
   },
 }
 
-/** The week starting on Sunday. */
 export const StartingOnSunday: Story = { args: { startsOn: 'sun' } }
 
 /**

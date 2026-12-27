@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import type { LogEntry } from '@numen/plugin-sdk'
-import { createLogHost, entry, getRows } from '../fixtures/logs'
+import { createLogHost, buildEntry, getRows } from '../fixtures/logs'
 import { createLogsView } from '../model/logs'
 import LogsTab from './LogsTab.vue'
 import '../styles.css'
@@ -16,20 +16,50 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const VAULT_ENTRIES: readonly LogEntry[] = [
-  entry(0, 'info', 'core', 'Vault opened', { vault: 'Physics', notes: '84' }),
-  entry(1, 'debug', 'index', 'Index query', {
-    sql: 'SELECT path, title FROM notes WHERE folder = ? ORDER BY title LIMIT 50',
+  buildEntry(0, {
+    level: 'info',
+    source: 'core',
+    message: 'Vault opened',
+    properties: { vault: 'Physics', notes: '84' },
   }),
-  entry(2, 'info', 'md.numen.engines.embeddings', 'Embedded the changed notes', { chunks: '38' }),
-  entry(4, 'warning', 'md.numen.readers.pdf', 'Page without a text layer', {
-    file: '"Reading/Boltzmann 1877.pdf"',
-    page: '373',
+  buildEntry(1, {
+    level: 'debug',
+    source: 'index',
+    message: 'Index query',
+    properties: {
+      sql: 'SELECT path, title FROM notes WHERE folder = ? ORDER BY title LIMIT 50',
+    },
   }),
-  entry(7, 'error', 'md.numen.engines.transcription', 'Transcriber did not answer', {
-    attempt: '3',
-    reply: '{"status":503,"retryAfter":30}',
+  buildEntry(2, {
+    level: 'info',
+    source: 'md.numen.engines.embeddings',
+    message: 'Embedded the changed notes',
+    properties: { chunks: '38' },
   }),
-  entry(9, 'info', 'core', 'Note saved', { path: 'Physics/Entropy.md' }),
+  buildEntry(4, {
+    level: 'warning',
+    source: 'md.numen.readers.pdf',
+    message: 'Page without a text layer',
+    properties: {
+      file: '"Reading/Boltzmann 1877.pdf"',
+      page: '373',
+    },
+  }),
+  buildEntry(7, {
+    level: 'error',
+    source: 'md.numen.engines.transcription',
+    message: 'Transcriber did not answer',
+    properties: {
+      attempt: '3',
+      reply: '{"status":503,"retryAfter":30}',
+    },
+  }),
+  buildEntry(9, {
+    level: 'info',
+    source: 'core',
+    message: 'Note saved',
+    properties: { path: 'Physics/Entropy.md' },
+  }),
 ]
 
 /** The Logs tab in the window, the failed request opened to its properties. */

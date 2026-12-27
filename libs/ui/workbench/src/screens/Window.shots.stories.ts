@@ -8,11 +8,12 @@
 import { isBefore } from '@numen/ui/testing'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor, within } from 'storybook/test'
-import { branch, createPane } from '@/features/workspace'
+import { WorkspaceLayout, branch, createPane } from '@/features/workspace'
 import { AGENT, BOOK, FILES, FILE_COMMANDS, NOTE, OTHER_NOTE, drawWindow } from './fixtures/window'
 
 const meta: Meta = {
   title: 'Screenshots/Desktop/Manual/Window',
+  component: WorkspaceLayout,
   parameters: { layout: 'fullscreen' },
 }
 

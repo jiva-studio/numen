@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
-import { createLine, node } from '../fixtures/entropy'
+import { createLine, createNode } from '../fixtures/entropy'
 import type { PlexEdge, PlexGraph } from '../lib/plexGraph'
 import Plex from './Plex.vue'
 
@@ -29,13 +29,13 @@ type Story = StoryObj<typeof meta>
  */
 const EVERY_LINE: PlexGraph = {
   nodes: [
-    node('focus', 'Entropy', 'focus'),
-    node('thermodynamics', 'Thermodynamics', 'parent'),
-    node('second-law', 'The second law', 'child'),
-    node('heat-death', 'Heat death', 'child'),
-    node('demon', "Maxwell's demon", 'jump'),
-    node('temperature', 'Temperature', 'sibling'),
-    node('pressure', 'Pressure', 'sibling'),
+    createNode('focus', 'Entropy', 'focus'),
+    createNode('thermodynamics', 'Thermodynamics', 'parent'),
+    createNode('second-law', 'The second law', 'child'),
+    createNode('heat-death', 'Heat death', 'child'),
+    createNode('demon', "Maxwell's demon", 'jump'),
+    createNode('temperature', 'Temperature', 'sibling'),
+    createNode('pressure', 'Pressure', 'sibling'),
   ],
   edges: [
     createLine('thermodynamics', 'focus', 'measures', 'from'),

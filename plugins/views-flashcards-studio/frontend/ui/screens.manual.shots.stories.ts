@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { h } from 'vue'
 import { Decks } from '../decks'
-import { CARD, createDeckList, frame } from '../fixtures/window'
+import { CARD, createDeckList, renderFrame } from '../fixtures/window'
 import { getDayName } from '../lib/day'
 import { Session } from '../session'
 
@@ -20,7 +20,7 @@ export const CardsDue: Story = {
   parameters: {
     screenshot: [{ name: 'decks', app: 'docs', width: 760, height: 540 }],
   },
-  render: () => frame(h(Decks, createDeckList(getDayName(new Date())))),
+  render: () => renderFrame(h(Decks, createDeckList(getDayName(new Date())))),
 }
 
 /** One card, answered: the four ways of saying it, and where each leaves it. */
@@ -30,7 +30,7 @@ export const Reviewing: Story = {
     screenshot: [{ name: 'session', app: 'docs', width: 760, height: 540 }],
   },
   render: () =>
-    frame(
+    renderFrame(
       h(Session, {
         card: CARD,
         isShown: true,

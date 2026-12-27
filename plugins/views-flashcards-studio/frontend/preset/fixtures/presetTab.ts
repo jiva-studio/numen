@@ -13,7 +13,7 @@ import { StopReason } from '../../lib/stop'
 import type { PresetTabState } from '../model/types'
 import PresetTab from '../ui/PresetTab.vue'
 
-const point = (overrides: Partial<Point> = {}): Point => ({
+const buildPoint = (overrides: Partial<Point> = {}): Point => ({
   reviews: 0,
   minutes: 0,
   retained: 0,
@@ -28,15 +28,25 @@ const point = (overrides: Partial<Point> = {}): Point => ({
   ...overrides,
 })
 
-const curve = (overrides: Partial<Curve> = {}): Curve => ({
+const buildCurve = (overrides: Partial<Curve> = {}): Curve => ({
   goal: 'minutes',
   grid: [0, 10, 20, 30],
   days: [],
   at: [
-    point({ backlog: [400, 400, 400, 400, 400, 400, 400] }),
-    point({ reviews: 40, retained: 0.8, clears: 12, backlog: [400, 360, 330, 300, 280, 260, 250] }),
-    point({ reviews: 80, retained: 0.88, clears: 6, backlog: [400, 300, 210, 130, 70, 20, 0] }),
-    point({ reviews: 120, retained: 0.93, clears: 4, backlog: [400, 260, 140, 50, 0, 0, 0] }),
+    buildPoint({ backlog: [400, 400, 400, 400, 400, 400, 400] }),
+    buildPoint({
+      reviews: 40,
+      retained: 0.8,
+      clears: 12,
+      backlog: [400, 360, 330, 300, 280, 260, 250],
+    }),
+    buildPoint({
+      reviews: 80,
+      retained: 0.88,
+      clears: 6,
+      backlog: [400, 300, 210, 130, 70, 20, 0],
+    }),
+    buildPoint({ reviews: 120, retained: 0.93, clears: 4, backlog: [400, 260, 140, 50, 0, 0, 0] }),
   ],
   now: { index: 2, value: 20, day: '' },
   suggested: { index: 3, value: 30, day: '' },
@@ -69,7 +79,7 @@ const BOUNDS: SettingsBounds = {
 
 export const createPresetTab = (args: Knobs): PresetTabState => {
   const place = ref(args.place)
-  const picture = curve({ goal: args.goal, isHonest: args.isHonest })
+  const picture = buildCurve({ goal: args.goal, isHonest: args.isHonest })
   return {
     id: 'Sanskrit.md',
     settings: shallowRef({ ...DEFAULTS, goal: args.goal }),

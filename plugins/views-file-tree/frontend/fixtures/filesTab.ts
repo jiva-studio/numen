@@ -8,7 +8,7 @@ import { createFileTree, ROOT } from '../model/useFileTree'
 import type { Entry } from '../types'
 import { NEW_MENU, OPEN, renderDeps, ROW_MENU, TRASH } from './host'
 
-export const file = (path: string, overrides: Partial<Entry> = {}): Entry => ({
+export const buildFile = (path: string, overrides: Partial<Entry> = {}): Entry => ({
   path,
   name: path.split('/').pop() ?? path,
   isFolder: false,
@@ -17,17 +17,18 @@ export const file = (path: string, overrides: Partial<Entry> = {}): Entry => ({
   ...overrides,
 })
 
-export const folder = (path: string): Entry => file(path, { isFolder: true, isNote: false })
+export const buildFolder = (path: string): Entry =>
+  buildFile(path, { isFolder: true, isNote: false })
 
 /** A vault of one folder, a note, a book and a picture. */
 const VAULT: Record<string, readonly Entry[]> = {
   [ROOT]: [
-    folder('physics'),
-    file('Entropy.md'),
-    file('Boltzmann 1877.pdf', { isNote: false }),
-    file('Cover.png', { isNote: false }),
+    buildFolder('physics'),
+    buildFile('Entropy.md'),
+    buildFile('Boltzmann 1877.pdf', { isNote: false }),
+    buildFile('Cover.png', { isNote: false }),
   ],
-  physics: [file('physics/Kelvin.md')],
+  physics: [buildFile('physics/Kelvin.md')],
 }
 
 /** What a vault and the plugins of a window give a files tab. */
@@ -71,7 +72,7 @@ export const createFilesTab = (open: readonly string[], room: Room): FilesTabSta
   return state
 }
 
-export const rows = (canvas: HTMLElement) => [
+export const getRows = (canvas: HTMLElement) => [
   ...canvas.querySelectorAll<HTMLElement>('[role="treeitem"]'),
 ]
 
@@ -94,8 +95,8 @@ export const FROM_TEMPLATE = createCommand(
 /** A vault with a folder of templates, and the New menu the Templates plugin adds to. */
 export const TEMPLATES: Room = {
   vault: {
-    [ROOT]: [folder('Garden'), folder('Templates'), file('Inbox.md')],
-    Garden: [file('Garden/Beds.md'), file('Garden/Greenhouse.md')],
+    [ROOT]: [buildFolder('Garden'), buildFolder('Templates'), buildFile('Inbox.md')],
+    Garden: [buildFile('Garden/Beds.md'), buildFile('Garden/Greenhouse.md')],
   },
   entries: [
     { ...NEW_MENU, entries: [...NEW_MENU.entries, FROM_TEMPLATE] },
@@ -131,7 +132,11 @@ const DOWNLOAD = createCommand(
 /** A vault with a link note, and the row menu the Media Importer plugin adds to. */
 export const LINKS: Room = {
   vault: {
-    [ROOT]: [folder('Talks'), file('Soil and compost.md', { type: 'link' }), file('Inbox.md')],
+    [ROOT]: [
+      buildFolder('Talks'),
+      buildFile('Soil and compost.md', { type: 'link' }),
+      buildFile('Inbox.md'),
+    ],
   },
   entries: [
     OPEN,

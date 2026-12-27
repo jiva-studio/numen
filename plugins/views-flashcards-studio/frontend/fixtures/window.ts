@@ -6,9 +6,9 @@ import type { BudgetKeys, DeckCardsDue, VaultCardsDue } from '../decks/lib/vault
 import { addDays } from '../lib/day'
 import type { ReviewCard } from '../session/lib/cards'
 
-const dayBefore = (day: string, back: number): string => addDays(day, -back)
+const getDayBefore = (day: string, back: number): string => addDays(day, -back)
 
-const tally = (answers: number, recalls: number): HeatmapTally => ({
+const createTally = (answers: number, recalls: number): HeatmapTally => ({
   reviewed: answers,
   again: Math.round(answers * 0.12),
   hard: Math.round(answers * 0.18),
@@ -19,7 +19,7 @@ const tally = (answers: number, recalls: number): HeatmapTally => ({
   recalled: recalls,
 })
 
-const scatter = (index: number, salt: number): number => {
+const getScatter = (index: number, salt: number): number => {
   let x = Math.imul(index + salt * 7919 + 1, 2654435761)
   x ^= x >>> 15
   x = Math.imul(x, 2246822519)
@@ -27,25 +27,23 @@ const scatter = (index: number, salt: number): number => {
   return ((x >>> 0) % 100_000) / 100_000
 }
 
-/** A year of answers up to `today`: most days worked, with a fortnight gap. */
 const createDays = (today: string) =>
   new Map<string, HeatmapTally>(
     Array.from({ length: 371 }, (_, back) => back)
-      .filter((back) => scatter(back, 1) > 0.22 && !(back > 40 && back < 54))
+      .filter((back) => getScatter(back, 1) > 0.22 && !(back > 40 && back < 54))
       .map((back) => {
         // A quiet day and a long one, and the middle far commoner than either.
-        const how = scatter(back, 2)
+        const how = getScatter(back, 2)
         const reply = Math.round(14 + how * how * 150)
-        return [dayBefore(today, back), tally(reply, Math.round(reply * 0.86))]
+        return [getDayBefore(today, back), createTally(reply, Math.round(reply * 0.86))]
       }),
   )
 
-/** The cards due on each day after `today`. */
-const createDue = (today: string) =>
+const createDueByDay = (today: string) =>
   new Map<string, number>(
     Array.from({ length: 34 }, (_, ahead) => [
-      dayBefore(today, -ahead - 1),
-      Math.round(18 + scatter(ahead, 3) * 92),
+      getDayBefore(today, -ahead - 1),
+      Math.round(18 + getScatter(ahead, 3) * 92),
     ]),
   )
 
@@ -53,7 +51,7 @@ const createDue = (today: string) =>
 const BY_MINUTES: BudgetKeys = { new: '', reviews: '', minutes: 'minutes_a_day' }
 const BY_CARDS: BudgetKeys = { new: 'new_a_day', reviews: 'reviews_a_day', minutes: '' }
 
-const settings = (overrides: Partial<Settings> = {}): Settings => ({
+const buildSettings = (overrides: Partial<Settings> = {}): Settings => ({
   goal: 'minutes',
   byDate: '',
   minutesADay: 25,
@@ -65,10 +63,10 @@ const settings = (overrides: Partial<Settings> = {}): Settings => ({
   ...overrides,
 })
 
-const preset = (overrides: Partial<Preset> = {}): Preset => ({
+const buildPreset = (overrides: Partial<Preset> = {}): Preset => ({
   path: '',
   name: '',
-  settings: settings(),
+  settings: buildSettings(),
   decks: [],
   named: 0,
   reviewCards: 0,
@@ -84,7 +82,7 @@ const preset = (overrides: Partial<Preset> = {}): Preset => ({
   ...overrides,
 })
 
-const SANSKRIT = preset({
+const SANSKRIT = buildPreset({
   path: 'Sanskrit.md',
   name: 'Sanskrit',
   decks: [
@@ -106,10 +104,10 @@ const SANSKRIT = preset({
 })
 
 const createAnatomy = (today: string): Preset =>
-  preset({
+  buildPreset({
     path: 'Anatomy.md',
     name: 'Anatomy',
-    settings: settings({ goal: 'date', byDate: dayBefore(today, -76) }),
+    settings: buildSettings({ goal: 'date', byDate: getDayBefore(today, -76) }),
     decks: [
       'Anatomy/Bones.md',
       'Anatomy/Muscles.md',
@@ -129,7 +127,7 @@ const createAnatomy = (today: string): Preset =>
     took: 21,
   })
 
-const deck = (path: string, overrides: Partial<DeckCardsDue> = {}): DeckCardsDue => ({
+const buildDeck = (path: string, overrides: Partial<DeckCardsDue> = {}): DeckCardsDue => ({
   deck: path,
   reviewCards: 400,
   due: 0,
@@ -140,19 +138,19 @@ const deck = (path: string, overrides: Partial<DeckCardsDue> = {}): DeckCardsDue
 })
 
 export const DECKS: readonly DeckCardsDue[] = [
-  deck('Sanskrit/Roots.md', { reviewCards: 520, due: 34, new: 6, learned: 361 }),
-  deck('Sanskrit/Declensions.md', { reviewCards: 448, due: 21, new: 0, learned: 302 }),
-  deck('Sanskrit/Sandhi.md', { reviewCards: 272, due: 0, new: 0, learned: 249 }),
-  deck('Anatomy/Bones.md', { reviewCards: 336, due: 14, new: 8, learned: 188 }),
-  deck('Anatomy/Muscles.md', { reviewCards: 268, due: 0, new: 0, learned: 141, unbegun: 12 }),
-  deck('Anatomy/Nerves.md', { reviewCards: 214, due: 19, new: 4, learned: 96 }),
-  deck('Sanskrit/Compounds.md', { reviewCards: 186, due: 8, new: 0, learned: 121 }),
-  deck('Sanskrit/Metre.md', { reviewCards: 96, due: 0, new: 6, learned: 41 }),
-  deck('Anatomy/Vessels.md', { reviewCards: 158, due: 11, new: 0, learned: 83 }),
-  deck('Sanskrit/Verbs.md', { reviewCards: 240, due: 18, new: 0, learned: 152 }),
-  deck('Sanskrit/Vocabulary.md', { reviewCards: 412, due: 27, new: 0, learned: 268 }),
-  deck('Anatomy/Joints.md', { reviewCards: 132, due: 9, new: 0, learned: 71 }),
-  deck('Anatomy/Organs.md', { reviewCards: 196, due: 0, new: 5, learned: 88 }),
+  buildDeck('Sanskrit/Roots.md', { reviewCards: 520, due: 34, new: 6, learned: 361 }),
+  buildDeck('Sanskrit/Declensions.md', { reviewCards: 448, due: 21, new: 0, learned: 302 }),
+  buildDeck('Sanskrit/Sandhi.md', { reviewCards: 272, due: 0, new: 0, learned: 249 }),
+  buildDeck('Anatomy/Bones.md', { reviewCards: 336, due: 14, new: 8, learned: 188 }),
+  buildDeck('Anatomy/Muscles.md', { reviewCards: 268, due: 0, new: 0, learned: 141, unbegun: 12 }),
+  buildDeck('Anatomy/Nerves.md', { reviewCards: 214, due: 19, new: 4, learned: 96 }),
+  buildDeck('Sanskrit/Compounds.md', { reviewCards: 186, due: 8, new: 0, learned: 121 }),
+  buildDeck('Sanskrit/Metre.md', { reviewCards: 96, due: 0, new: 6, learned: 41 }),
+  buildDeck('Anatomy/Vessels.md', { reviewCards: 158, due: 11, new: 0, learned: 83 }),
+  buildDeck('Sanskrit/Verbs.md', { reviewCards: 240, due: 18, new: 0, learned: 152 }),
+  buildDeck('Sanskrit/Vocabulary.md', { reviewCards: 412, due: 27, new: 0, learned: 268 }),
+  buildDeck('Anatomy/Joints.md', { reviewCards: 132, due: 9, new: 0, learned: 71 }),
+  buildDeck('Anatomy/Organs.md', { reviewCards: 196, due: 0, new: 5, learned: 88 }),
 ]
 
 const VAULT: VaultCardsDue = {
@@ -188,13 +186,13 @@ export const CARD: ReviewCard = {
   ahead: { again: 60, hard: 4 * 86_400, good: 11 * 86_400, easy: 26 * 86_400 },
 }
 
-/** The props of the list of decks on `today`, with the cards due in `decks`. */
 export const createDeckList = (today: string, decks: readonly DeckCardsDue[] = DECKS) => {
   const presets = [SANSKRIT, createAnatomy(today)]
+  const vault: VaultCardsDue = { ...VAULT, decks }
   return {
-    vault: { ...VAULT, decks },
+    vault,
     days: createDays(today),
-    due: createDue(today),
+    due: createDueByDay(today),
     presets,
     byDeck: new Map(presets.flatMap((one) => one.decks.map((path) => [path, one] as const))),
     hasPresets: true,
@@ -203,7 +201,7 @@ export const createDeckList = (today: string, decks: readonly DeckCardsDue[] = D
 }
 
 /** The flashcards window around one of its screens. */
-export const frame = (screen: VNode) => ({
+export const renderFrame = (screen: VNode) => ({
   setup: () => () =>
     h(
       'main',

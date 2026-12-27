@@ -5,14 +5,14 @@ import type { Component } from 'vue'
 import { AudioLines, Book, FileText, Folder, FolderOpen } from '@lucide/vue'
 import {
   createFilesTab,
-  file,
-  folder,
+  buildFile,
+  buildFolder,
   FROM_TEMPLATE,
   getMenuItem,
   LINKS,
   openMenuOn,
   PLAIN,
-  rows,
+  getRows,
   TEMPLATES,
   type Room,
 } from '../fixtures/filesTab'
@@ -35,37 +35,37 @@ const pane = (open: readonly string[], given: Room) => () => ({
 })
 
 const PHYSICS_ROOT: readonly Entry[] = [
-  folder('Physics'),
-  folder('Computation'),
-  folder('Reading'),
-  folder('Lectures'),
-  folder('Templates'),
-  file('Inbox.md'),
-  file('Reading list.md'),
+  buildFolder('Physics'),
+  buildFolder('Computation'),
+  buildFolder('Reading'),
+  buildFolder('Lectures'),
+  buildFolder('Templates'),
+  buildFile('Inbox.md'),
+  buildFile('Reading list.md'),
 ]
 
 /** A vault of physics notes, the papers they cite and the lectures they come from. */
 const PHYSICS: Record<string, readonly Entry[]> = {
   [ROOT]: PHYSICS_ROOT,
   Physics: [
-    file('Physics/Entropy.md'),
-    file('Physics/Entropy of mixing.md'),
-    file('Physics/Free energy.md'),
-    file("Physics/Maxwell's demon.md"),
-    file('Physics/The second law.md'),
+    buildFile('Physics/Entropy.md'),
+    buildFile('Physics/Entropy of mixing.md'),
+    buildFile('Physics/Free energy.md'),
+    buildFile("Physics/Maxwell's demon.md"),
+    buildFile('Physics/The second law.md'),
   ],
   Computation: [
-    file("Computation/Landauer's principle.md"),
-    file('Computation/Shannon entropy.md'),
+    buildFile("Computation/Landauer's principle.md"),
+    buildFile('Computation/Shannon entropy.md'),
   ],
   Reading: [
-    file('Reading/Boltzmann 1877.pdf', { isNote: false }),
-    file('Reading/On Heat and Order.epub', { isNote: false }),
-    file('Reading/Shannon 1948.pdf', { isNote: false }),
+    buildFile('Reading/Boltzmann 1877.pdf', { isNote: false }),
+    buildFile('Reading/On Heat and Order.epub', { isNote: false }),
+    buildFile('Reading/Shannon 1948.pdf', { isNote: false }),
   ],
   Lectures: [
-    file('Lectures/Lecture 4.mp3', { isNote: false }),
-    file('Lectures/Lecture 5.mp3', { isNote: false }),
+    buildFile('Lectures/Lecture 4.mp3', { isNote: false }),
+    buildFile('Lectures/Lecture 5.mp3', { isNote: false }),
   ],
 }
 
@@ -89,7 +89,7 @@ export const InTheWindow: Story = {
     getEntryIcon: getPhysicsIcon,
   }),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(rows(canvasElement)).toHaveLength(17))
+    await waitFor(() => expect(getRows(canvasElement)).toHaveLength(17))
     await userEvent.click(
       within(canvasElement).getByRole('treeitem', { name: /^Entropy of mixing\.md/ }),
     )
@@ -119,8 +119,8 @@ export const TemplatesInTheWindow: Story = {
   },
   render: pane(['Physics'], PHYSICS_TEMPLATES),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(rows(canvasElement)).toHaveLength(12))
-    await openMenuOn(rows(canvasElement)[0] as HTMLElement)
+    await waitFor(() => expect(getRows(canvasElement)).toHaveLength(12))
+    await openMenuOn(getRows(canvasElement)[0] as HTMLElement)
     await userEvent.click(await getMenuItem('New'))
     await userEvent.click(await getMenuItem('New note from template'))
     await expect(await getMenuItem('Paper summary')).toBeVisible()
@@ -135,7 +135,7 @@ const PHYSICS_LINKS: Room = {
     ...PHYSICS,
     [ROOT]: [
       ...PHYSICS_ROOT.slice(0, 4),
-      file('Information is physical.md', { type: 'link' }),
+      buildFile('Information is physical.md', { type: 'link' }),
       ...PHYSICS_ROOT.slice(5),
     ],
   },

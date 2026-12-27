@@ -1,11 +1,12 @@
 /** The window with its title bar, drawn for the plugins whose pictures show it. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { branch, createPane } from '@/features/workspace'
+import { WorkspaceLayout, branch, createPane } from '@/features/workspace'
 import { BOOK, FILES, FILE_COMMANDS, NOTE, drawWindow } from './fixtures/window'
 import { Recognising, Searching } from './Window.shots.stories'
 
 const meta: Meta = {
   title: 'Screenshots/Desktop/Plugins/Window with title bar',
+  component: WorkspaceLayout,
   parameters: { layout: 'fullscreen' },
 }
 

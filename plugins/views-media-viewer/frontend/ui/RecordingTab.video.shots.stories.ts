@@ -1,6 +1,6 @@
 /** The recording tab the promo video films while a lecture is transcribed. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { createPlayer, createRecordings, PATH, SPOKEN } from '../fixtures/recording'
+import { createPlayer, buildRecordings, PATH, SPOKEN } from '../fixtures/recording'
 import type { Cue, Recordings } from '../types'
 import RecordingTab from './RecordingTab.vue'
 
@@ -16,7 +16,7 @@ const createTranscribedRecordings = (): Recordings => {
   let cues: readonly Cue[] = []
   let setWorking: (isWorking: boolean) => void = () => undefined
   return {
-    ...createRecordings([], true),
+    ...buildRecordings([], true),
     readTranscript: async () => cues,
     createText: async () => {
       setWorking(true)

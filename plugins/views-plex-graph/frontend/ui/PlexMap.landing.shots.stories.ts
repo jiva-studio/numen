@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor, within } from 'storybook/test'
 import { defineComponent, h, ref } from 'vue'
-import { node, WIDE } from '../fixtures/entropy'
+import { createNode, WIDE } from '../fixtures/entropy'
 import { RELATION_NAMES } from '../lib/layout/relation'
 import type { PlexGraph } from '../lib/plexGraph'
 import Plex from './Plex.vue'
@@ -19,8 +19,8 @@ type Story = StoryObj<typeof meta>
 const WITH_REFERENCES: PlexGraph = {
   nodes: [
     ...WIDE.nodes,
-    node('clausius', 'Clausius 1865', 'reference'),
-    node('feynman', 'Feynman Lectures', 'reference'),
+    createNode('clausius', 'Clausius 1865', 'reference'),
+    createNode('feynman', 'Feynman Lectures', 'reference'),
   ],
   edges: [
     ...WIDE.edges,
