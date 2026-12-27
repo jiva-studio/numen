@@ -2,6 +2,7 @@ package settings_test
 
 import (
 	"errors"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -71,6 +72,7 @@ func TestCheckValueHostFields(t *testing.T) {
 		return []manifest.Setting{
 			{Key: "providers", Type: manifest.SettingTypeConnections, Discover: true},
 			{Key: "fixed", Type: manifest.SettingTypeConnections, Discover: false},
+			{Key: "label", Type: manifest.SettingTypeString},
 		}, true
 	}
 
@@ -98,14 +100,18 @@ func TestCheckValueHostFields(t *testing.T) {
 	if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldDiscover}, nil); err != nil {
 		t.Fatalf("discover=nil gave %v", err)
 	}
-	if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldDiscover}, map[string]any{"providers": true}); err != nil {
-		t.Fatalf("valid discover gave %v", err)
+	for _, choices := range []map[string]any{{}, {"providers": true}, {"providers": false}} {
+		if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldDiscover}, choices); err != nil {
+			t.Fatalf("discover=%v gave %v", choices, err)
+		}
 	}
 	if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldDiscover}, "not-a-map"); !errors.Is(err, settings.ErrWrongType) {
 		t.Fatalf("non-map discover gave %v, want ErrWrongType", err)
 	}
-	if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldDiscover}, map[string]any{"fixed": true}); !errors.Is(err, settings.ErrUndeclared) {
-		t.Fatalf("non-discoverable key gave %v, want ErrUndeclared", err)
+	for _, key := range []string{"fixed", "label"} {
+		if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldDiscover}, map[string]any{key: true}); !errors.Is(err, settings.ErrUndeclared) {
+			t.Fatalf("non-discoverable key %s gave %v, want ErrUndeclared", key, err)
+		}
 	}
 	if err := settings.CheckValue(declared, nil, []string{"plugin-a", settings.HostFieldDiscover}, map[string]any{"providers": "yes"}); !errors.Is(err, settings.ErrWrongType) {
 		t.Fatalf("non-bool discover value gave %v, want ErrWrongType", err)
@@ -180,8 +186,10 @@ func TestCheckDeclaredScalarAndListTypes(t *testing.T) {
 	if err := settings.CheckDeclared(listSetting, nil, []any{1}); !errors.Is(err, settings.ErrWrongType) {
 		t.Fatalf("non-string list item gave %v, want ErrWrongType", err)
 	}
-	if err := settings.CheckDeclared(listSetting, nil, []any{"   "}); !errors.Is(err, settings.ErrInvalidListItem) {
-		t.Fatalf("blank list item gave %v, want ErrInvalidListItem", err)
+	for _, blank := range []string{"", "   "} {
+		if err := settings.CheckDeclared(listSetting, nil, []any{"a", blank}); !errors.Is(err, settings.ErrInvalidListItem) {
+			t.Fatalf("blank list item %q gave %v, want ErrInvalidListItem", blank, err)
+		}
 	}
 	if err := settings.CheckDeclared(listSetting, nil, []any{"a", "a"}); !errors.Is(err, settings.ErrInvalidListItem) {
 		t.Fatalf("duplicate list item gave %v, want ErrInvalidListItem", err)
@@ -263,8 +271,24 @@ func TestCheckDeclaredConnectionsAndFilterRows(t *testing.T) {
 		map[string]any{settings.RowConnectionKey: "plugin-a/local/detected1"},
 		map[string]any{settings.RowConnectionKey: pendingConn, "model": "b"},
 	}
-	if err := settings.CheckDeclared(declared, registries, validRows); err != nil {
-		t.Fatalf("valid rows gave %v", err)
+	for name, rows := range map[string][]any{
+		"no row":                       {},
+		"stored, detected and pending": validRows,
+		"two models of one connection": {
+			map[string]any{settings.RowConnectionKey: "c11111111", "model": "a"},
+			map[string]any{settings.RowConnectionKey: "c11111111", "model": "b"},
+		},
+		"one model at two reasoning levels": {
+			map[string]any{settings.RowConnectionKey: "c11111111", "model": "a"},
+			map[string]any{settings.RowConnectionKey: "c11111111", "model": "a", "reasoning": "low"},
+		},
+	} {
+		if err := settings.CheckDeclared(declared, registries, rows); err != nil {
+			t.Errorf("%s gave %v", name, err)
+		}
+	}
+	if err := settings.CheckDeclared(declared, registries, nil); err != nil {
+		t.Errorf("a value that clears the rows gave %v", err)
 	}
 
 	// Non-list and too many rows
@@ -294,13 +318,12 @@ func TestCheckDeclaredConnectionsAndFilterRows(t *testing.T) {
 		}
 	}
 
-	// Duplicate connection+options
-	dupRows := []any{
-		map[string]any{settings.RowConnectionKey: "c11111111", "model": "a"},
-		map[string]any{settings.RowConnectionKey: "c11111111", "model": "a"},
-	}
-	if err := settings.CheckDeclared(declared, registries, dupRows); !errors.Is(err, settings.ErrWrongType) {
-		t.Fatalf("duplicate row gave %v, want ErrWrongType", err)
+	// Duplicate connection+options, whatever the order of the options
+	options := map[string]any{settings.RowConnectionKey: "c11111111", "model": "a", "reasoning": "low", "effort": "1", "format": "json"}
+	for range 20 {
+		if err := settings.CheckDeclared(declared, registries, []any{options, maps.Clone(options)}); !errors.Is(err, settings.ErrWrongType) {
+			t.Fatalf("duplicate row gave %v, want ErrWrongType", err)
+		}
 	}
 
 	// Unchecked when registries is nil or lacks RegistryConnections
@@ -348,5 +371,52 @@ func TestPathHelpers(t *testing.T) {
 	}
 	if !settings.IsPluginSetting([]string{"plugin-a", "limit"}) {
 		t.Fatalf("plugin setting not reported as plugin setting")
+	}
+}
+
+func TestCheckValueErrorsNameTheKeyAndTheFault(t *testing.T) {
+	const pluginID = "md.numen.sample.speech"
+	declared := func(owner string) ([]manifest.Setting, bool) {
+		switch owner {
+		case settings.AppOwner:
+			return []manifest.Setting{{Key: "appearance.theme", Type: "enum", OptionsFrom: settings.RegistryThemes}}, true
+		case pluginID:
+			return []manifest.Setting{
+				{Key: "model", Type: "enum", Options: manifest.SettingOptions{{Value: "small"}, {Value: "large"}}},
+				{Key: "maxTokens", Type: "number"},
+				{Key: "temperature", Type: "range", Min: new(float64(0)), Max: new(float64(2))},
+				{Key: "label", Type: "string"},
+				{Key: "verbose", Type: "boolean"},
+				{Key: "port", Type: "number", Min: new(float64(1024))},
+			}, true
+		}
+		return nil, false
+	}
+	installed := func(name string) ([]string, bool) { return []string{"preset:numen"}, name == settings.RegistryThemes }
+
+	for _, one := range []struct {
+		path   []string
+		value  any
+		want   string
+		isKind error
+	}{
+		{[]string{"app"}, 1, `"app": no such setting`, settings.ErrUndeclared},
+		{[]string{"md.numen.nobody", "model"}, "small", `"md.numen.nobody": no plugin declares settings under this name`, settings.ErrUndeclared},
+		{[]string{pluginID, "mistyped"}, "small", `"md.numen.sample.speech.mistyped": no such setting`, settings.ErrUndeclared},
+		{[]string{pluginID, "model", "size"}, "small", `"md.numen.sample.speech.model.size": no such setting: a plugin setting key is a single name`, settings.ErrUndeclared},
+		{[]string{pluginID, "enabled"}, "yes", `"md.numen.sample.speech.enabled": wrong type: expected true or false`, settings.ErrWrongType},
+		{[]string{pluginID, "verbose"}, 1.0, `"md.numen.sample.speech.verbose": wrong type: expected true or false`, settings.ErrWrongType},
+		{[]string{pluginID, "label"}, 1.0, `"md.numen.sample.speech.label": wrong type: expected a string`, settings.ErrWrongType},
+		{[]string{pluginID, "maxTokens"}, "many", `"md.numen.sample.speech.maxTokens": wrong type: expected a number`, settings.ErrWrongType},
+		{[]string{pluginID, "model"}, 3.0, `"md.numen.sample.speech.model": wrong type: expected a string`, settings.ErrWrongType},
+		{[]string{pluginID, "temperature"}, 5.0, `"md.numen.sample.speech.temperature": 5 is out of range 0..2`, settings.ErrOutOfRange},
+		{[]string{pluginID, "port"}, 80.0, `"md.numen.sample.speech.port": 80 is out of range 1024..+inf`, settings.ErrOutOfRange},
+		{[]string{pluginID, "model"}, "huge", `"md.numen.sample.speech.model": "huge" is not one of the options`, settings.ErrNotAnOption},
+		{[]string{settings.AppOwner, "appearance", "theme"}, "mine:absent", `"app.appearance.theme": "mine:absent" is not one of the options listed in themes`, settings.ErrNotAnOption},
+	} {
+		err := settings.CheckValue(declared, installed, one.path, one.value)
+		if err == nil || err.Error() != one.want || !errors.Is(err, one.isKind) {
+			t.Errorf("%v = %v: said %v, want %q (%v)", one.path, one.value, err, one.want, one.isKind)
+		}
 	}
 }

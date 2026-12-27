@@ -43,8 +43,9 @@ type Review func(ctx context.Context) error
 var ErrReset = errors.New("the file change feed reset while it was read")
 
 // ReadAll reads the feed from its start and passes a file.added change of every file the vault holds to
-// apply, a page at a time. It returns the cursor after the last page. The files of the pages applied before an
-// error are only a part of the vault.
+// apply, a page at a time. It returns the end of the feed before the first page, so the changes made during the
+// read come after the cursor; a file added during the read can come again. The files of the pages applied before
+// an error are only a part of the vault.
 func ReadAll(ctx context.Context, feed host.FileChangeLister, apply Apply) (host.FileChangeCursor, error) {
 	added := []string{host.EventFileAdded}
 	head, err := readPage(ctx, feed, host.FileChangeCursor{}, added)
@@ -66,7 +67,7 @@ func ReadAll(ctx context.Context, feed host.FileChangeLister, apply Apply) (host
 			}
 		}
 		if !page.HasMore {
-			return page.Next, nil
+			return head.Next, nil
 		}
 		cursor = page.Next
 	}

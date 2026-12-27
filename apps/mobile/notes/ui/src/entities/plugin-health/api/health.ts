@@ -54,12 +54,14 @@ export const createPluginHealthApi = (transport: Transport) => {
         if (followers === 0) following.abort()
       }
     },
-    /** The items of every plugin as lines, as the core holds them now. */
-    readHealthLines: async (): Promise<readonly HealthLine[]> => {
+    /** The text of the item a plugin reports under a key, as the core holds it now, or undefined when there is none. */
+    readHealthText: async (pluginId: string, key: string): Promise<string | undefined> => {
       const stop = new AbortController()
       try {
-        for await (const lines of watchHealthLines(stop.signal)) return lines
-        return []
+        for await (const items of health.watchHealth(stop.signal)) {
+          return items.find((item) => item.pluginId === pluginId && item.key === key)?.text
+        }
+        return undefined
       } finally {
         stop.abort()
       }

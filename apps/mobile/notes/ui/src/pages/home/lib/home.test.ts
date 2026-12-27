@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VaultFile } from '@/entities/file'
-import { findItems, findPageChat, findRecent, getItemMeta } from './home'
+import { findItems, findPageChat, findRecent, getAgentScreen, getItemMeta } from './home'
 
 const ITEMS: readonly VaultFile[] = [
   {
@@ -95,5 +95,41 @@ describe('the page over the views', () => {
   it('shows no chat when it is a note or nothing is open', () => {
     expect(findPageChat(CHATS, { kind: 'note', path: 'march' })).toBeUndefined()
     expect(findPageChat(CHATS, null)).toBeUndefined()
+  })
+})
+
+describe('getAgentScreen', () => {
+  const ORIGIN = { kind: 'note', notePath: 'Seeds.md', isPrevious: true } as const
+
+  it.each([
+    ['the note in the center of Plex', 'plex', null, { kind: 'plex', notePath: 'Home.md' }],
+    ['nothing over the list of notes', 'notes', null, undefined],
+    ['nothing over the list of chats', 'chats', null, undefined],
+    [
+      'the note open',
+      'plex',
+      { kind: 'note', path: 'Seeds.md' },
+      { kind: 'note', notePath: 'Seeds.md' },
+    ],
+    [
+      'the recording open',
+      'notes',
+      { kind: 'recording', path: 'Weekly.m4a', title: 'Weekly' },
+      { kind: 'recording', filePath: 'Weekly.m4a' },
+    ],
+    [
+      'the screen the open chat was opened from',
+      'plex',
+      { kind: 'chat', id: 'march', origin: ORIGIN },
+      ORIGIN,
+    ],
+    ['nothing in a chat opened from the list', 'plex', { kind: 'chat', id: 'march' }, undefined],
+    ['nothing over the settings', 'plex', { kind: 'sync', page: 'root' }, undefined],
+  ] as const)('is %s', (_name, view, page, screen) => {
+    expect(getAgentScreen(view, page, 'Home.md')).toStrictEqual(screen)
+  })
+
+  it('is nothing while Plex has no note', () => {
+    expect(getAgentScreen('plex', null, '')).toBeUndefined()
   })
 })

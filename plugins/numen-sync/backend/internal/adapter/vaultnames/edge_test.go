@@ -339,6 +339,11 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 						Next:    host.FileChangeCursor{FeedID: "f1", Seq: 1},
 					}, nil
 				case 3:
+					if q.Since.FeedID != "f1" || q.Since.Seq != 1 || len(q.Events) != 4 {
+						t.Errorf("query after the load = %+v, want cursor f1:1, 4 events", q)
+					}
+					return host.FileChangePage{Next: host.FileChangeCursor{FeedID: "f1", Seq: 1}}, nil
+				case 4:
 					if q.Since.FeedID != "f1" || q.Since.Seq != 1 || q.Limit != 0 || len(q.Events) != 4 {
 						t.Errorf("refresh 1 query = %+v, want cursor f1:1, Limit 0, 4 events", q)
 					}
@@ -346,14 +351,14 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 						Next:    host.FileChangeCursor{FeedID: "f1", Seq: 5},
 						HasMore: true,
 					}, nil
-				case 4:
+				case 5:
 					if q.Since.FeedID != "f1" || q.Since.Seq != 5 {
 						t.Errorf("refresh 1 page 2 query = %+v, want cursor f1:5", q)
 					}
 					return host.FileChangePage{IsReset: true}, nil
-				case 5:
-					return host.FileChangePage{Next: host.FileChangeCursor{FeedID: "f2", Seq: 1}}, nil
 				case 6:
+					return host.FileChangePage{Next: host.FileChangeCursor{FeedID: "f2", Seq: 1}}, nil
+				case 7:
 					return host.FileChangePage{
 						Changes: nil,
 						Next:    host.FileChangeCursor{FeedID: "f2", Seq: 1},
@@ -393,10 +398,12 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 						Next:    host.FileChangeCursor{FeedID: "f1", Seq: 1},
 					}, nil
 				case 3:
-					return host.FileChangePage{IsReset: true}, nil
+					return host.FileChangePage{Next: host.FileChangeCursor{FeedID: "f1", Seq: 1}}, nil
 				case 4:
-					return host.FileChangePage{Next: host.FileChangeCursor{FeedID: "f2", Seq: 2}}, nil
+					return host.FileChangePage{IsReset: true}, nil
 				case 5:
+					return host.FileChangePage{Next: host.FileChangeCursor{FeedID: "f2", Seq: 2}}, nil
+				case 6:
 					return host.FileChangePage{
 						Changes: []host.FileChange{
 							{Seq: 1, Event: host.EventFileAdded, SourceID: 2, Path: decomposed},
@@ -421,8 +428,8 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 		if content, _, err := files.Read(t.Context(), composed); err != nil || string(content) != "v2" {
 			t.Fatalf("Read = %q, %v, want v2", content, err)
 		}
-		if call != 5 {
-			t.Errorf("feed calls = %d, want 5 (bySource cleared on reset)", call)
+		if call != 7 {
+			t.Errorf("feed calls = %d, want 7 (bySource cleared on reset)", call)
 		}
 	})
 
@@ -490,8 +497,10 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 				case 2:
 					return host.FileChangePage{Next: host.FileChangeCursor{FeedID: "f1", Seq: 0}}, nil
 				case 3:
-					return host.FileChangePage{}, boom
+					return host.FileChangePage{Next: host.FileChangeCursor{FeedID: "f1", Seq: 0}}, nil
 				case 4:
+					return host.FileChangePage{}, boom
+				case 5:
 					return host.FileChangePage{
 						Changes: []host.FileChange{{Seq: 1, Event: host.EventFileAdded, SourceID: 9, Path: decomposed}},
 						Next:    host.FileChangeCursor{FeedID: "f1", Seq: 1},

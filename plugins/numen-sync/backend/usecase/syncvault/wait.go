@@ -251,6 +251,29 @@ func addPendingVault(passes *activePasses, vault domain.Vault, pending ports.Pen
 	}
 }
 
+func addWakesOfRunningVault(passes *activePasses, vault domain.Vault, left ports.PendingWakes, isExplicitAll bool) {
+	if isExplicitAll {
+		passes.requeue[vault.ID] = pendingVault{vault: vault, isForceSend: true, isChange: true, hintSeq: max(passes.requeue[vault.ID].hintSeq, left.Hinted[vault.ID])}
+		return
+	}
+	if left.Hinted[vault.ID] > 0 || slices.Contains(left.Changed, vault.ID) {
+		addPendingVault(passes, vault, left)
+	}
+}
+
+func moveRunningChanges(passes *activePasses, pending ports.PendingWakes) ports.PendingWakes {
+	var idle []domain.VaultID
+	// A check of the files during a pass writes the same sightings as the pass, and the later write drops what the other found.
+	for _, id := range pending.Changed {
+		if _, isRunning := passes.running[id]; !isRunning {
+			idle = append(idle, id)
+			continue
+		}
+		addPendingVault(passes, domain.Vault{ID: id, Name: "", Path: "", ManagedBy: ""}, pending)
+	}
+	return ports.PendingWakes{Changed: idle, Hinted: pending.Hinted, IsAll: pending.IsAll}
+}
+
 func readSubscription(ctx context.Context, u *RunSync, plan schedule, passes *activePasses, isDue bool) (schedule, bool, error) {
 	if !isDue && u.deps.Clock.Now().Before(plan.retryAt) {
 		return plan, false, nil

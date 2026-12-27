@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"sync/atomic"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/storage"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
@@ -59,6 +60,7 @@ type Discovery struct {
 	report    func(error)
 	dirs      []string
 	target    string
+	others    atomic.Pointer[[]string]
 }
 
 // DiscoveryDeps are what a Discovery registers plugins with and retires them through, and the folders and the target it
@@ -112,6 +114,7 @@ func (d *Discovery) discoverPlugins() error {
 		return nil
 	}
 	stalePlugins := d.set.replaceDiscovered(discovered, problems)
+	d.others.Store(listOtherTargets(all, d.target))
 
 	for _, problem := range problems {
 		d.report(problem.Err)
@@ -124,6 +127,25 @@ func (d *Discovery) discoverPlugins() error {
 		}
 	}
 	return nil
+}
+
+// ListPluginsOfOtherTargets returns the ids of the plugins the last scan met that do not run in the target of the host.
+func (d *Discovery) ListPluginsOfOtherTargets() []string {
+	ids := d.others.Load()
+	if ids == nil {
+		return nil
+	}
+	return slices.Clone(*ids)
+}
+
+func listOtherTargets(all []manifest.DiscoveredPlugin, target string) *[]string {
+	var ids []string
+	for _, p := range all {
+		if !p.Manifest.Targets.CanRunIn(target) {
+			ids = append(ids, p.Manifest.ID)
+		}
+	}
+	return &ids
 }
 
 func (d *Discovery) retirePlugin(pluginID string) {

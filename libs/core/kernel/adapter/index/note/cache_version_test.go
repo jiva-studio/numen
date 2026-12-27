@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -14,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -32,7 +32,7 @@ func TestCacheWithDataVersionNilOptionsAreSafe(t *testing.T) {
 
 func TestCacheWithDataVersionReturnsErrorWhenVersionQueryFails(t *testing.T) {
 	ctx := t.Context()
-	path := filepath.Join(t.TempDir(), "index.db")
+	path := indexfile.GetPath(t)
 	idx, err := index.Open(ctx, path, index.DisableSync())
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestCacheWithDataVersionReturnsErrorWhenVersionQueryFails(t *testing.T) {
 func openVersionedCachePair(t *testing.T) (*note.Queries, *note.QueryReads, *note.Repository) {
 	t.Helper()
 	ctx := t.Context()
-	path := filepath.Join(t.TempDir(), "index.db")
+	path := indexfile.GetPath(t)
 	idx, err := index.Open(ctx, path, index.DisableSync())
 	if err != nil {
 		t.Fatal(err)

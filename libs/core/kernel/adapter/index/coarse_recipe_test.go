@@ -201,9 +201,10 @@ func TestARefilledCoarseIndexHasNoRowForALargeChunk(t *testing.T) {
 	t.Parallel()
 	db := openDB(t)
 	text := "a short note"
-	cutSource(t, db, "library/short.epub", []chunk.Chunk{{Start: 0, Length: len(text), Text: text, Small: []chunk.Chunk{
-		{Start: 0, Length: len(text), Text: text},
-	}}})
+	if err := db.Chunks().Repository().SaveExtraction(t.Context(), getFirstVault().ID, chunk.Source{Path: "library/short.epub", Kind: "book"},
+		[]chunk.Chunk{{Length: len(text), Text: text, Small: []chunk.Chunk{{Length: len(text), Text: text}}}}); err != nil {
+		t.Fatal(err)
+	}
 	fit(t, db, testRecipe)
 	if saved := saveSeededVectorsUnder(t, db, getFirstVault(), testRecipe, 0x0f); saved != 1 {
 		t.Fatalf("%d vectors were saved, want the one of the small chunk", saved)

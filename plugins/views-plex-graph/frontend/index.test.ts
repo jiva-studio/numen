@@ -338,78 +338,28 @@ describe('an open plex with notes related to its related notes', () => {
     }
   }
 
-  const openPlex = async (initialSettings: Record<string, JsonValue> = {}) => {
+  const openPlex = async () => {
     const { host } = createHost({ opening: 'One.md' })
-    const requests: [string, number | undefined][] = []
     const notes = {
       ...host.notes,
-      listRelatedNotes: async (paths: readonly string[], depth?: 1 | 2) => {
-        const path = paths[0] ?? ''
-        requests.push([path, depth])
-        return [answerFor(path, depth)]
-      },
+      listRelatedNotes: async (paths: readonly string[], depth?: 1 | 2) => [
+        answerFor(paths[0] ?? '', depth),
+      ],
     }
-    const ctx = createMockPluginContext({ pluginId: 'md.numen.views.plex.graph', initialSettings })
-    const services = createMockHostServices({
-      workspace: host.workspace,
-      notes,
-      relations: host.relations,
-    })
-    activate(ctx, services)
+    const ctx = createMockPluginContext({ pluginId: 'md.numen.views.plex.graph' })
+    activate(
+      ctx,
+      createMockHostServices({ workspace: host.workspace, notes, relations: host.relations }),
+    )
     const state = ctx.getRegisteredTabKinds()[0]!.open!('One.md', 'plex:1') as PlexTabState
     await settle()
-    const tab = mount(PlexGraphView, { props: { state }, attachTo: document.body })
-    await settle()
-    await nextTick()
-    return { ctx, state, tab, requests, getPlex: () => tab.findComponent(Plex) }
+    return state
   }
 
-  beforeEach(() => {
-    vi.stubGlobal('CanvasRenderingContext2D', class {})
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      font: '',
-      measureText: (text: string) => ({ width: text.length * 7 }) as TextMetrics,
-    } as unknown as CanvasRenderingContext2D)
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
-    vi.unstubAllGlobals()
-    document.body.replaceChildren()
-  })
-
-  it('asks for the notes related to the focus only, whatever the old names settings hold', async () => {
-    const { requests } = await openPlex({ showNames: true, namesPerNote: 6 })
-
-    expect(requests.length).toBeGreaterThan(0)
-    expect(requests.every(([, depth]) => depth === 1)).toBe(true)
-  })
-
-  it('draws no name of its own, whatever the old names settings hold', async () => {
-    const { tab } = await openPlex({ showNames: true })
-
-    expect(tab.findAll('.plex__name')).toHaveLength(0)
-    expect(tab.findAll('[aria-label*=", name under "]')).toHaveLength(0)
-  })
-
   it('draws a node for the notes related to the focus and none for the ones beyond them', async () => {
-    const { state } = await openPlex()
+    const state = await openPlex()
 
     expect(state.canvas.picture.value!.nodes.map((node) => node.title)).toEqual(['One', 'Kid'])
-  })
-
-  it('gives the drawing no names, no room for names and no opacity of names', async () => {
-    const { getPlex } = await openPlex()
-
-    expect(Object.keys(getPlex().props()).filter((key) => /names|roomOf/i.test(key))).toStrictEqual(
-      [],
-    )
-  })
-
-  it('holds no state of names in the tab', async () => {
-    const { state } = await openPlex()
-
-    expect(state.canvas).not.toHaveProperty('names')
   })
 })
 

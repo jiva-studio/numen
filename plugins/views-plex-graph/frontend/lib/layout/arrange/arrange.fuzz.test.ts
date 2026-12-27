@@ -1,7 +1,7 @@
 /** Random windows, counts, widths and rooms: what the arrangement shows is what fits, and a note is not cut while there is room. */
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
-import { getFootprint, getFootprintCenterY, type NodeRoom } from './layout/placement'
+import type { NodeRoom } from './layout/placement'
 import { resolveOptions } from './options'
 import { RELATION_NAMES } from '../relation'
 import type { PlacedNode } from '../node'
@@ -13,6 +13,7 @@ const RELATIONS_ALL: readonly PlexRelation[] = ['parent', 'child', 'jump', 'refe
 const RELATIONS_WITH_OVERFLOW: readonly PlexRelation[] = ['parent', 'child', 'jump', 'reference']
 
 const random = createRandom(1837)
+const randomTop = createRandom(1838)
 const between = (low: number, high: number) => low + random() * (high - low)
 const whole = (low: number, high: number) => Math.floor(between(low, high + 1))
 
@@ -23,7 +24,7 @@ interface Case {
   readonly rooms: ReadonlyMap<string, NodeRoom>
 }
 
-const createCase = (): Case => {
+const createCase = (maxTopRows = 0): Case => {
   const viewport = { width: whole(480, 1400), height: whole(360, 900) }
   const nodes: PlexNode[] = [{ id: 'focus', title: 'Focus', relation: 'focus' }]
   const edges: PlexEdge[] = []
@@ -36,13 +37,15 @@ const createCase = (): Case => {
       edges.push(relation === 'parent' ? { from: id, to: 'focus' } : { from: 'focus', to: id })
       widths.set(id, whole(60, 190))
       const bottom = whole(0, 3) * 14
-      rooms.set(id, { top: 0, bottom, width: bottom === 0 ? 0 : whole(80, 170) })
+      const top = Math.floor(randomTop() * (maxTopRows + 1)) * 14
+      rooms.set(id, { top, bottom, width: bottom === 0 ? 0 : whole(80, 170) })
     }
   }
   return { graph: { nodes, edges }, viewport, widths, rooms }
 }
 
-const cases = Array.from({ length: ROUNDS }, createCase)
+const cases = Array.from({ length: ROUNDS }, () => createCase())
+const casesWithRoomAbove = Array.from({ length: ROUNDS / 3 }, () => createCase(2))
 
 const arrangeCase = ({ graph, viewport, widths, rooms }: Case) =>
   arrangePlex(graph, {
@@ -51,10 +54,14 @@ const arrangeCase = ({ graph, viewport, widths, rooms }: Case) =>
     room: (node) => rooms.get(node.id) ?? { top: 0, bottom: 0, width: 0 },
   })
 
-const footprintOf = (node: PlacedNode, rooms: ReadonlyMap<string, NodeRoom>) => {
+const getFootprintBox = (node: PlacedNode, rooms: ReadonlyMap<string, NodeRoom>) => {
   const room = rooms.get(node.id) ?? { top: 0, bottom: 0, width: 0 }
-  const { width, height } = getFootprint(node, room)
-  return { x: node.x, y: getFootprintCenterY(node.y, room), width, height }
+  return {
+    x: node.x,
+    y: node.y + (room.bottom - room.top) / 2,
+    width: Math.max(node.width, room.width),
+    height: node.height + room.top + room.bottom,
+  }
 }
 
 const countByRelation = (nodes: readonly { relation: string }[], relation: string) =>
@@ -66,7 +73,7 @@ const getFocusBox = (frame: ReturnType<typeof arrangeCase>) => {
 }
 
 describe('what is visible of a graph', () => {
-  it.each(cases.map((one, round) => [round, one] as const))(
+  it.each([...cases, ...casesWithRoomAbove].map((one, round) => [round, one] as const))(
     'adds up to what arrived, fits the window and overlaps nothing, in case %i',
     (_, one) => {
       const frame = arrangeCase(one)
@@ -79,7 +86,7 @@ describe('what is visible of a graph', () => {
       }
 
       const { margin } = resolveOptions({ viewport: one.viewport })
-      const boxes = visible.map((node) => footprintOf(node, one.rooms))
+      const boxes = visible.map((node) => getFootprintBox(node, one.rooms))
       for (const box of boxes) {
         expect(Math.abs(box.x) + box.width / 2).toBeLessThanOrEqual(
           one.viewport.width / 2 - margin + 1,

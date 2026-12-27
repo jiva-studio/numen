@@ -487,6 +487,18 @@ func TestRuntime_AsksTheHostToKeepItRunningOnceNumenSyncIsChosen(t *testing.T) {
 	expectKeeps(t, d, []bool{false, true}, "after the cloud vaults were listed")
 }
 
+func TestRuntime_SendsTheHostOneAnswerForTheSignInAndTheStatus(t *testing.T) {
+	d := newComputer(t)
+	_, backend := d.start(t, newCountingServer(t))
+	expectKeeps(t, d, []bool{false}, "after the read of the sign-in")
+
+	if _, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{}); err != nil {
+		t.Fatal(err)
+	}
+
+	expectKeeps(t, d, []bool{false}, "after the read of the status")
+}
+
 func TestRuntime_AsksTheHostToKeepItRunningAfterARestartOnceNumenSyncIsChosen(t *testing.T) {
 	d, server := newComputer(t), newCountingServer(t)
 	first, backend := d.start(t, server)

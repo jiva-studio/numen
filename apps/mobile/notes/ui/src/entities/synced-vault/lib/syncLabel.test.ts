@@ -12,7 +12,7 @@ import {
   createWireVault,
 } from '@/shared/testing/syncWire'
 
-async function getLabelOf(change: ReturnType<typeof createStatusChange>): Promise<string> {
+async function getLabelsOf(vault: Parameters<typeof createWireVault>[0]) {
   const plugin = createPluginFetch()
   const abort = new AbortController()
   const watching = createSyncApi(
@@ -21,72 +21,36 @@ async function getLabelOf(change: ReturnType<typeof createStatusChange>): Promis
     () => PHONE_VAULT_ID,
   ).watchStatus(abort.signal)
   const first = watching.next()
-  ;(await waitForStream(plugin)).send(change)
+  const vaults = [createWireVault({ state: 'connected', remoteId: 'remote-Test', ...vault })]
+  ;(await waitForStream(plugin)).send(createStatusChange({ vaults }))
   const answer = await first
   abort.abort()
-  if (answer.done === true) throw new Error(`the stream ended with ${String(answer.value)}`)
-  return getSyncLabel(answer.value)
+  const shown = answer.done === true ? undefined : answer.value.vault
+  if (shown === undefined) throw new Error('the stream sent no vault of the phone')
+  return { label: getSyncLabel(shown), timed: getSyncLabel(shown, true) }
 }
-
-const UPDATING_KEY = { key: 'updating-key', text: 'Updating Sync key' }
-
-const connected = (overrides: Parameters<typeof createWireVault>[0] = {}) =>
-  createWireVault({ state: 'connected', remoteId: 'remote-Test', ...overrides })
 
 describe('getSyncLabel', () => {
   it.each([
-    ['Synced', createStatusChange({ vaults: [connected()] })],
-    ['Syncing…', createStatusChange({ vaults: [connected({ syncing: true })] })],
-    ['Connecting…', createStatusChange({ isReachable: false, vaults: [connected()] })],
-    ['Needs attention', createStatusChange({ vaults: [connected({ conflictCount: 2 })] })],
-    [
-      'Needs attention',
-      createStatusChange({ vaults: [connected({ problem: 'the folder is gone' })] }),
-    ],
-    ['Paused', createStatusChange({ vaults: [connected({ pausedDeletions: { id: 'pause-1' } })] })],
-    [
-      'Not syncing',
-      createStatusChange({
-        items: [{ key: 'not-syncing', text: 'Sync needs a subscription' }],
-        vaults: [connected()],
-      }),
-    ],
-  ])('shows "%s"', async (label, change) => {
-    expect(await getLabelOf(change)).toBe(label)
+    ['notSyncing', 'Not syncing'],
+    ['waiting', 'Connecting…'],
+    ['updatingKey', 'Updating Sync key'],
+    ['paused', 'Paused'],
+    ['conflict', 'Needs attention'],
+    ['syncing', 'Syncing…'],
+  ] as const)('says the phase %s as "%s", with no time', async (phase, label) => {
+    const vault = { phase, lastSyncedAt: '2026-12-21T09:40:00' }
+
+    expect(await getLabelsOf(vault)).toStrictEqual({ label, timed: label })
   })
 
-  it.each([
-    ['is synced', connected({ lastSyncedAt: '2026-12-21T09:40:00' })],
-    ['is syncing', connected({ syncing: true })],
-    ['has conflicts', connected({ conflictCount: 2 })],
-    ['could not be read', connected({ problem: 'the folder is gone' })],
-    ['is paused', connected({ pausedDeletions: { id: 'pause-1' } })],
-  ])('shows "Updating Sync key" while the key is replaced and the vault %s', async (_, vault) => {
-    const change = createStatusChange({ items: [UPDATING_KEY], vaults: [vault] })
+  it('shows the time of the last sync of a synced vault in a timed label', async () => {
+    const vault = { phase: 'synced', lastSyncedAt: '2026-12-21T09:40:00' } as const
 
-    expect(await getLabelOf(change)).toBe('Updating Sync key')
+    expect(await getLabelsOf(vault)).toStrictEqual({ label: 'Synced', timed: 'Synced at 09:40' })
   })
 
-  it('shows "Connecting…" while the key is replaced and the server is unreachable', async () => {
-    const change = createStatusChange({
-      isReachable: false,
-      items: [UPDATING_KEY],
-      vaults: [connected()],
-    })
-
-    expect(await getLabelOf(change)).toBe('Connecting…')
-  })
-
-  it('shows "Not syncing" while the key is replaced and the sync is stopped', async () => {
-    const change = createStatusChange({
-      items: [UPDATING_KEY, { key: 'not-syncing', text: 'Sync needs a subscription' }],
-      vaults: [connected()],
-    })
-
-    expect(await getLabelOf(change)).toBe('Not syncing')
-  })
-
-  it('shows "Synced" while the phone lists no vault', async () => {
-    expect(await getLabelOf(createStatusChange({ vaults: [] }))).toBe('Synced')
+  it('says "Synced" of a synced vault with no time of its last sync', async () => {
+    expect(await getLabelsOf({ phase: 'synced' })).toStrictEqual({ label: 'Synced', timed: 'Synced' })
   })
 })

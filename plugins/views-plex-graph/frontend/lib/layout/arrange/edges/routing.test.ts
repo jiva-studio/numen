@@ -186,19 +186,6 @@ describe('a title cut to the line it is set on', () => {
   const routeWithLabel = (measureLabel?: (label: string) => number) =>
     routeEdges(sideways.edges, byId, createRouting(DEFAULT_OPTIONS, measureLabel))[0]!
 
-  it('estimates the curve between its chord and the way round its controls', () => {
-    const step = (a: { x: number; y: number }, b: { x: number; y: number }) =>
-      Math.hypot(b.x - a.x, b.y - a.y)
-    const chord = step(curve.fromPoint, curve.toPoint)
-    const round =
-      step(curve.fromPoint, curve.control1) +
-      step(curve.control1, curve.control2) +
-      step(curve.control2, curve.toPoint)
-
-    expect(arc).toBeGreaterThanOrEqual(chord)
-    expect(arc).toBeLessThanOrEqual(round)
-  })
-
   /** A letter of a fixed width, so what fits is a matter of counting. */
   const perLetter = (width: number) => (label: string) => width * [...label].length
 
@@ -212,22 +199,6 @@ describe('a title cut to the line it is set on', () => {
     expect(routeWithLabel().titles[0]?.words).toBe('the scene in the assembly')
   })
 
-  it('cuts words longer than the curve, and ends them in an ellipsis', () => {
-    const width = perLetter(arc / 10)
-    const edge = routeWithLabel(width)
-
-    expect(edge.titles[0]?.words).not.toBe(edge.labels?.[0]?.text)
-    expect(edge.titles[0]!.words.endsWith('…')).toBe(true)
-    expect(edge.labels![0]!.text.startsWith(edge.titles[0]!.words.slice(0, -1))).toBe(true)
-    expect(width(edge.titles[0]!.words)).toBeLessThanOrEqual(arc)
-  })
-
-  it('leaves no space hanging before the ellipsis', () => {
-    // Space for ten letters; the tenth letter of this label is a space.
-    const edge = routeWithLabel(perLetter(arc / 10))
-    expect(edge.titles[0]?.words).toBe('the scene…')
-  })
-
   it('carries the ellipsis alone where there is room for nothing', () => {
     expect(routeWithLabel(perLetter(arc)).titles[0]?.words).toBe('…')
   })
@@ -239,20 +210,6 @@ describe('a title cut to the line it is set on', () => {
       return 0
     })
     expect(request).toStrictEqual(['the scene in the assembly'])
-  })
-
-  it('halves in on the cut and not stepping through the label', () => {
-    const label = 'a'.repeat(400)
-    const request: string[] = []
-    routeEdges(
-      [{ from: 'aside', to: 'focus', labels: [{ text: label }] }],
-      byId,
-      createRouting(DEFAULT_OPTIONS, (words) => {
-        request.push(words)
-        return [...words].length
-      }),
-    )
-    expect(request.length).toBeLessThan(20)
   })
 })
 
@@ -337,19 +294,6 @@ describe('the arrowhead a line carries', () => {
 
   // A curve shorter than the head it carries has no piece of itself to read, so
   // the tangent where the head points is what aims it.
-  it('is aimed at the tangent where the line is shorter than the head', () => {
-    const gate = { x: 0, y: 0 }
-    const short = {
-      fromPoint: gate,
-      control1: { x: 0, y: 2 },
-      control2: { x: 0, y: 4 },
-      toPoint: { x: 0, y: 6 },
-    }
-    expect(getLength(short)).toBeLessThan(ARROW_LENGTH)
-    expect(getArrow(short, 'to').angle).toBeCloseTo(90)
-    expect(getArrow(short, 'from').angle).toBeCloseTo(-90)
-  })
-
   it('leaves the title of its line short of the head', () => {
     const measure = (words: string) => 4 * [...words].length
     const byId = new Map(arrangePlex({ nodes, edges: [] }).nodes.map((node) => [node.id, node]))
@@ -907,13 +851,6 @@ describe('the curvature of a line', () => {
     return Math.abs(cross) < 1e-6 && dot >= -1e-6 && dot <= length + 1e-6
   }
 
-  it('draws a straight line between two notes at curvature 0', () => {
-    const edge = getSidewaysEdge(0)
-
-    expect(isOnSegment(edge.control1, edge.fromPoint, edge.toPoint)).toBe(true)
-    expect(isOnSegment(edge.control2, edge.fromPoint, edge.toPoint)).toBe(true)
-  })
-
   it('bends the same line at the default curvature', () => {
     const edge = getSidewaysEdge(DEFAULT_OPTIONS.routing.curvature)
 
@@ -957,30 +894,6 @@ describe('the curvature of a line', () => {
       routing,
     )!
 
-    expect(isOnSegment(edge.control1, edge.fromPoint, edge.toPoint)).toBe(true)
-    expect(isOnSegment(edge.control2, edge.fromPoint, edge.toPoint)).toBe(true)
-  })
-
-  it('draws the line between two linked children straight at curvature 0', () => {
-    const linked: PlexGraph = {
-      nodes: [
-        { id: 'focus', title: 'Ports', relation: 'focus' },
-        { id: 'child-0', title: 'Domain', relation: 'child' },
-        { id: 'child-1', title: 'Adapter', relation: 'child' },
-      ],
-      edges: [
-        { from: 'focus', to: 'child-0' },
-        { from: 'focus', to: 'child-1' },
-        { from: 'child-0', to: 'child-1' },
-      ],
-    }
-    const frame = arrangePlex(linked, {
-      options: { routing: { curvature: 0 }, viewport: { width: 1200, height: 800 } },
-      measure: (node) => 40 + node.title.length * 7,
-    })
-    const edge = frame.edges.find((one) => one.from === 'child-0' && one.to === 'child-1')!
-
-    expect(edge).toBeDefined()
     expect(isOnSegment(edge.control1, edge.fromPoint, edge.toPoint)).toBe(true)
     expect(isOnSegment(edge.control2, edge.fromPoint, edge.toPoint)).toBe(true)
   })

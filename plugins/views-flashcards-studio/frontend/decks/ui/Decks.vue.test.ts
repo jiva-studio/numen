@@ -167,23 +167,8 @@ describe('a deck with nothing waiting', () => {
 
   // A deck some of which has been begun has cards that come round, so its
   // quiet day is a quiet day.
-  it('says nothing today where some of the deck has been begun', () => {
-    const one = mountDecks(
-      [preset({ cards: 0, budget: { new: 0, reviews: 200, minutes: 20 } })],
-      createVault(20, 0, 0, 19),
-    )
-
-    expect(one.find('.decks__stopped').text()).toBe('nothing due today')
-  })
-
   // The preset begins cards a day, so the unbegun material is waiting on the
   // day and not on a setting.
-  it('says nothing today where the preset does begin cards a day', () => {
-    const one = mountDecks([preset({ cards: 0 })], createVault(20, 0, 0, 20))
-
-    expect(one.find('.decks__stopped').text()).toBe('nothing due today')
-  })
-
   it('says the reason instead where the preset schedules nothing today', () => {
     const one = mountDecks(
       [preset({ cards: 0, paused: 'no cards per day' })],

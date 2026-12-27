@@ -7,7 +7,38 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
+
+const pluginID = "md.numen.sample.speech"
+
+func declaredSettings(owner string) ([]manifest.Setting, bool) {
+	switch owner {
+	case settingsdomain.AppOwner:
+		return settings.GetAppDeclaration(), true
+	case pluginID:
+		return []manifest.Setting{
+			{Key: "model", Type: "enum", Title: "Model", Options: manifest.SettingOptions{{Value: "small"}, {Value: "large"}}},
+			{Key: "maxTokens", Type: "number", Title: "Tokens"},
+			{Key: "temperature", Type: "range", Title: "Temperature", Min: new(float64(0)), Max: new(float64(2))},
+			{Key: "label", Type: "string", Title: "Label"},
+			{Key: "verbose", Type: "boolean", Title: "Verbose"},
+		}, true
+	}
+	return nil, false
+}
+
+func installedThemes(name string) ([]string, bool) {
+	if name == "themes" {
+		return []string{"preset:numen", "mine:dracula", "plugin:md.numen.sample.themes/night"}, true
+	}
+	return nil, false
+}
+
+func check(path []string, value any) error {
+	return settingsdomain.CheckValue(declaredSettings, installedThemes, path, value)
+}
 
 // A file without a size uses the desktop's scale; unsetting GDK_DPI_SCALE keeps
 // the tests independent of the session environment.

@@ -61,7 +61,6 @@ export class SyncDriver {
   private readonly paused = new Map<Scenario, Set<number>>()
   private readonly removalTargets: FileTarget[] = []
   private isStopped = false
-  private beforeResume: (() => Promise<void>) | undefined
   private seeded: { readonly seed: IdentitySeed; readonly folder: string } | undefined
 
   constructor(
@@ -344,15 +343,6 @@ export class SyncDriver {
     await this.requireOwn('bind a subscription to the restored account').bindSubscription(this.identity.getAccountFingerprint(), subscriptionId)
   }
 
-  isServerStopped(): boolean {
-    return this.isStopped
-  }
-
-  /** Runs the task once before the sync server runs again. */
-  runBeforeResume(task: () => Promise<void>): void {
-    this.beforeResume = task
-  }
-
   async pause(): Promise<void> {
     await this.controlStand('stop the server').stopServer()
     this.isStopped = true
@@ -364,8 +354,6 @@ export class SyncDriver {
 
   async resume(): Promise<void> {
     const own = this.requireOwn('run the server again')
-    await this.beforeResume?.()
-    this.beforeResume = undefined
     await own.startServer()
     this.isStopped = false
     if (this.deferred !== undefined) {

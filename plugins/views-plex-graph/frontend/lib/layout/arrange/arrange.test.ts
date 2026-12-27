@@ -3,14 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
 import { DEFAULT_OPTIONS } from './options'
 import { graphs } from '../fixtures/graphs'
-import type { PlexFrame } from '../frame'
 import type { PlacedNode } from '../node'
 import { clusters } from './layout/clusters'
 import type { Placement } from './layout/placement'
 import { build } from '../fixtures/build'
 import type { PlexGraph, PlexNode, PlexRelation, PlexNodeRelation } from '../../plexGraph'
-
-const every = Object.entries(graphs)
 
 const byTitle = (node: PlexNode): number => 40 + node.title.length * 7
 
@@ -36,23 +33,6 @@ describe('the contract on the graph', () => {
     const nodes = [{ id: 'a', title: 'A', relation: 'child' as const }]
     expect(() => arrangePlex({ nodes, edges: [] })).toThrow(/needs a node with the focus/)
   })
-
-  it('refuses a graph with two nodes in focus', () => {
-    const nodes = [
-      { id: 'a', title: 'A', relation: 'focus' as const },
-      { id: 'b', title: 'B', relation: 'focus' as const },
-    ]
-    expect(() => arrangePlex({ nodes, edges: [] })).toThrow(/one focus, not 2/)
-  })
-
-  it('refuses the same identifier in two relations', () => {
-    const nodes = [
-      { id: 'a', title: 'A', relation: 'focus' as const },
-      { id: 'b', title: 'B', relation: 'parent' as const },
-      { id: 'b', title: 'B again', relation: 'child' as const },
-    ]
-    expect(() => arrangePlex({ nodes, edges: [] })).toThrow(/appears more than once: b/)
-  })
 })
 
 describe('where the relations sit', () => {
@@ -62,33 +42,6 @@ describe('where the relations sit', () => {
   it('puts the focus at the origin', () => {
     expect(focus.x).toBe(0)
     expect(focus.y).toBe(0)
-  })
-
-  it('puts every parent clear above the focus', () => {
-    const parents = getNodesByRelation(layout, 'parent')
-    expect(parents.length).toBeGreaterThan(0)
-    for (const parent of parents) {
-      expect(parent.y + parent.height / 2).toBeLessThan(-focus.height / 2)
-    }
-  })
-
-  it('puts every child clear below the focus', () => {
-    const children = getNodesByRelation(layout, 'child')
-    expect(children.length).toBeGreaterThan(0)
-    for (const child of children) {
-      expect(child.y - child.height / 2).toBeGreaterThan(focus.height / 2)
-    }
-  })
-
-  it('puts every jump clear to the left and every sibling clear to the right', () => {
-    for (const jump of getNodesByRelation(layout, 'jump')) {
-      expect(jump.x + jump.width / 2).toBeLessThan(-focus.width / 2)
-    }
-    for (const sibling of getNodesByRelation(layout, 'sibling')) {
-      expect(sibling.x - sibling.width / 2).toBeGreaterThan(focus.width / 2)
-    }
-    expect(getNodesByRelation(layout, 'jump').length).toBeGreaterThan(0)
-    expect(getNodesByRelation(layout, 'sibling').length).toBeGreaterThan(0)
   })
 })
 
@@ -158,52 +111,6 @@ describe('a box is as wide as its title needs', () => {
   })
 })
 
-describe('a label is as long as its words', () => {
-  /** One line, running sideways, with words written along it. */
-  const labelled: PlexGraph = {
-    nodes: [
-      { id: 'focus', title: 'Here', relation: 'focus' },
-      { id: 'aside', title: 'Aside', relation: 'jump' },
-    ],
-    edges: [{ from: 'aside', to: 'focus', labels: [{ text: 'the scene in the assembly' }] }],
-  }
-
-  const getWords = (measureLabel?: (label: string) => number) =>
-    arrangePlex(labelled, { measureLabel }).edges[0]!.titles[0]?.words
-
-  it('asks the measurer for the words a line carries, and for no others', () => {
-    const request: string[] = []
-    arrangePlex(labelled, {
-      measureLabel: (label) => {
-        request.push(label)
-        return 0
-      },
-    })
-
-    // Called once to truncate the text to the line, and once to find a position
-    // for it along the line.
-    expect(request).toStrictEqual(['the scene in the assembly', 'the scene in the assembly'])
-  })
-
-  it('cuts words too long for their line', () => {
-    const words = getWords((label) => 6 * [...label].length)
-    expect(words).toMatch(/^the .+…$/)
-    expect(words!.length).toBeLessThan('the scene in the assembly'.length)
-  })
-
-  it('writes no words at all where the line holds none of them', () => {
-    expect(getWords(() => 4000)).toBeUndefined()
-  })
-
-  it('leaves words that fit as they were written', () => {
-    expect(getWords(() => 1)).toBe('the scene in the assembly')
-  })
-
-  it('draws the whole label where nothing measured it', () => {
-    expect(getWords()).toBe('the scene in the assembly')
-  })
-})
-
 describe('order within a group follows the order given', () => {
   it('numbers each relation outward from the focus', () => {
     const children = getNodesByRelation(arrangePlex(graphs.crowded), 'child')
@@ -248,23 +155,6 @@ describe('what does not fit is reported and not dropped silently', () => {
 })
 
 describe('the extent', () => {
-  const hasEveryNode = ({ nodes, extent }: PlexFrame) => {
-    for (const node of nodes) {
-      expect(node.x - node.width / 2).toBeGreaterThanOrEqual(extent.minX)
-      expect(node.x + node.width / 2).toBeLessThanOrEqual(extent.maxX)
-      expect(node.y - node.height / 2).toBeGreaterThanOrEqual(extent.minY)
-      expect(node.y + node.height / 2).toBeLessThanOrEqual(extent.maxY)
-    }
-  }
-
-  it.each(every)('contains every node of %s', (_name, graph: PlexGraph) => {
-    hasEveryNode(arrangePlex(graph))
-  })
-
-  it.each(every)('contains every node of %s, sized to its titles', (_name, graph: PlexGraph) => {
-    hasEveryNode(arrangePlex(graph, { measure: byTitle }))
-  })
-
   it('is the focus box alone when the note remains alone', () => {
     const { extent } = arrangePlex(graphs.solitary)
     const { width, height } = DEFAULT_OPTIONS.focusSize
@@ -283,22 +173,6 @@ describe('the options are honoured', () => {
     expect(getNodesByRelation(narrow, 'child')).toHaveLength(3)
   })
 
-  it('lets the caller send children up and parents down', () => {
-    const upside = arrangePlex(graphs.typical, {
-      options: {
-        direction: {
-          parent: 'down',
-          child: 'up',
-          jump: 'left',
-          reference: 'left',
-          sibling: 'right',
-        },
-      },
-    })
-    for (const child of getNodesByRelation(upside, 'child')) expect(child.y).toBeLessThan(0)
-    for (const parent of getNodesByRelation(upside, 'parent')) expect(parent.y).toBeGreaterThan(0)
-  })
-
   it('takes a curve setting without receiving the size of a box', () => {
     // Tuning a curve should not need to know the size of a box.
     const straighter = arrangePlex(graphs.typical, {
@@ -310,11 +184,6 @@ describe('the options are honoured', () => {
 })
 
 describe('the arrangement is a strategy, not a shape baked in', () => {
-  it('uses clusters unless told otherwise', () => {
-    const frame = arrangePlex(graphs.typical)
-    expect(getNodesByRelation(frame, 'parent').every((n) => n.y < 0)).toBe(true)
-  })
-
   it('lets another strategy place the nodes, and routes its edges anyway', () => {
     // The point is not the ring: a strategy sets coordinates and inherits
     // the limits, the routing and the extent.

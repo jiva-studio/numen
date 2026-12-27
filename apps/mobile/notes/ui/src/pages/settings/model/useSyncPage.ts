@@ -62,7 +62,7 @@ function getFirstStage(identity: PhoneIdentity | null | undefined): SyncStage {
 }
 
 function readConnectedLabel(current: ReturnType<typeof useSyncStatus>['status']['value']): string {
-  return current?.vault === undefined || current.vault.state === 'notConnected' ? '' : getSyncLabel(current)
+  return current?.vault === undefined || current.vault.state === 'notConnected' ? '' : getSyncLabel(current.vault)
 }
 
 /**

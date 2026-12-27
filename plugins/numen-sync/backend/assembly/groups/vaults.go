@@ -90,7 +90,7 @@ type VaultList struct {
 // NewListing returns the dependencies of the list of the vaults, with no pause and no transfers.
 func (g VaultList) NewListing() listvaults.Deps {
 	return listvaults.Deps{
-		Host: g.Host, Links: g.State, Records: g.State, Statuses: g.Statuses, Crypto: g.Crypto,
+		Status: g.newStatus(), Host: g.Host, Links: g.State, Records: g.State, Statuses: g.Statuses, Crypto: g.Crypto,
 		Pending: nil, Downloads: nil, Uploads: nil, Transfers: g.Transfers,
 	}
 }
@@ -98,8 +98,12 @@ func (g VaultList) NewListing() listvaults.Deps {
 // NewVaultListUses returns what the vault list of the backend reads: each vault with its link and pause, and the state
 // of the sync on this device.
 func (g VaultList) NewVaultListUses(listing listvaults.Deps) (*listvaults.ListVaults, *vaultstatus.GetStatus) {
-	return listvaults.NewListVaults(listing), vaultstatus.NewGetStatus(vaultstatus.Deps{
-		Identity: g.Identity, Choice: g.Choice, Contact: g.Contact, Errors: g.Errors, Subscription: g.Subscription, Host: g.Host, Statuses: g.Statuses,
+	return listvaults.NewListVaults(listing), g.newStatus()
+}
+
+func (g VaultList) newStatus() *vaultstatus.GetStatus {
+	return vaultstatus.NewGetStatus(vaultstatus.Deps{
+		Identity: g.Identity, Choice: g.Choice, Contact: g.Contact, Errors: g.Errors, Subscription: g.Subscription,
 	})
 }
 
@@ -120,13 +124,14 @@ type Keys struct {
 	Metas          ports.Metas
 	Shares         ports.ShareOwner
 	ShareFormat    domainshare.LogFormat
+	Core           rotatevaultkeys.ChainAdopter
 }
 
 // NewRotateDeps returns the dependencies of the rotation of the vault keys.
 func (g Keys) NewRotateDeps() rotatevaultkeys.Deps {
 	return rotatevaultkeys.Deps{
 		Catalog: g.Catalog, Format: g.CatalogFormat, Bodies: g.Bodies, Chain: g.Chain, Crypto: g.Crypto, Identity: g.Identity, Host: g.Host,
-		State: g.Links, Random: g.Random,
+		State: g.Links, Random: g.Random, Core: g.Core,
 	}
 }
 
@@ -135,6 +140,7 @@ func (g Keys) NewRotateDeps() rotatevaultkeys.Deps {
 func (g Keys) NewEndorseDeps(shares endorse.Shares) endorse.Deps {
 	return endorse.Deps{
 		Identity: g.Identity, Catalog: g.Catalog, CatalogFormat: g.CatalogFormat, Bodies: g.Bodies, Chain: g.Chain, Crypto: g.Crypto, Shares: shares,
+		Rotation:  rotatevaultkeys.NewRotateVaultKeys(g.NewRotateDeps()),
 		Revisions: g.Revisions, Format: g.RevisionFormat, Metas: g.Metas, Random: g.Random,
 	}
 }

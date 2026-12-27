@@ -2,13 +2,13 @@ import { parse as parseVue } from '@vue/compiler-sfc'
 import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
-import { readPluginManifests } from '../../../../shared/manifests.mjs'
+import { readPluginIdsByFolder, readPluginManifests } from '../../../../shared/manifests.mjs'
 import { CONTRACT_DIRS } from '../contracts-imports/check.mjs'
 import { CHECKS_DIR, REPO_ROOT, failOnFindings, listShippedFiles, readSource, requireMatches } from '../../../lib/graph.mjs'
 
 /**
- * The code that knows no particular plugin, the core, the windows and the UI libraries, as git pathspecs: the paths of
- * this rule in tools/checks/rules.json but the manifests it reads the names from.
+ * The code that knows no particular plugin, the core, the windows and the UI libraries, and the plugins, each of which
+ * knows only itself, as git pathspecs: the paths of this rule in tools/checks/rules.json but the manifests it reads the names from.
  */
 function getReadPathspecs() {
   const { checks } = JSON.parse(fs.readFileSync(path.join(CHECKS_DIR, 'rules.json'), 'utf8'))
@@ -125,19 +125,47 @@ const isContractFile = (file) => Object.values(CONTRACT_DIRS).some((dir) => file
 
 const isPluginId = (value, names) => names.get(value) === `${value} ${PLUGIN_ID}`
 
+/** The folder under `plugins/` a file is in, or undefined for a file of no plugin. */
+const getPluginFolder = (file) => /^plugins\/([^/]+)\//.exec(file)?.[1]
+
+/** The longest plugin id the text starts with, where no letter or digit goes on after the id, or undefined. */
+function findLeadingId(value, names) {
+  const ids = [...names.keys()].filter((name) => isPluginId(name, names) && value.startsWith(name) && !/^[A-Za-z0-9]/.test(value.slice(name.length)))
+  return ids.sort((a, b) => b.length - a.length)[0]
+}
+
+/** What a literal of the core, a window, a UI library or an SDK names of a plugin, or undefined. */
+function findNameOutsidePlugins(file, value, names) {
+  if (isPluginId(value, names) && isContractFile(file)) return undefined
+  if (names.has(value)) return `"${value}" is the ${names.get(value)}`
+  const id = findLeadingId(value, names)
+  return id && `"${value}" starts with the ${names.get(id)}`
+}
+
+/** What a literal of a plugin names of another plugin, or undefined. */
+function findOtherPluginId(ownId, value, names) {
+  const id = findLeadingId(value, names)
+  if (!id || id === ownId) return undefined
+  return `"${value}" ${id === value ? 'is' : 'starts with'} the ${names.get(id)}`
+}
+
 /**
- * The string literals of the files that equal a name a plugin coined. A contract package may hold the id of a plugin,
- * under which other plugins reach the plugin of the contract, and no other coined name.
+ * The string literals that name a plugin. In a file of a plugin: one that starts with the id of another plugin. In any
+ * other file: one that equals a name a plugin coined or starts with the id of a plugin. A contract package may hold the
+ * id of a plugin, under which other plugins reach the plugin of the contract, and no other coined name.
  *
  * @param {Array<{ file: string, literals: Array<{ line: number, value: string }> }>} sources The literals of each file
  * @param {Map<string, string>} names The coined names and who gave them
+ * @param {Map<string, string>} idsByFolder The id of each plugin by the name of its folder under `plugins/`
  * @returns {Array<{ file: string, line: number, symbol: string }>}
  */
-export function findPluginNames(sources, names) {
+export function findPluginNames(sources, names, idsByFolder) {
   const findings = []
   for (const { file, literals } of sources) {
+    const folder = getPluginFolder(file)
     for (const { line, value } of literals) {
-      if (names.has(value) && !(isContractFile(file) && isPluginId(value, names))) findings.push({ file, line, symbol: `"${value}" is the ${names.get(value)}` })
+      const symbol = folder ? findOtherPluginId(idsByFolder.get(folder), value, names) : findNameOutsidePlugins(file, value, names)
+      if (symbol) findings.push({ file, line, symbol })
     }
   }
   return findings
@@ -156,9 +184,10 @@ export function verifyNoPluginNames() {
   const names = listCoinedNames(readPluginManifests())
   requireMatches('Names coined by the plugins', names.size)
   const files = listShippedFiles(getReadPathspecs()).filter((file) => /\.(go|ts|vue)$/.test(file) && !/\.d\.ts$/.test(file) && !isGoTestSupport(file))
-  requireMatches('Files of the core, the windows and the UI libraries', files.length)
+  requireMatches('Files of the core, the windows and the UI libraries', files.filter((file) => !getPluginFolder(file)).length)
+  requireMatches('Files of the plugins', files.filter(getPluginFolder).length)
   const sources = files.map(readLiterals).filter(Boolean)
-  failOnFindings('The core, a window or a UI library names a plugin outside a contract package of an SDK, or its tab kind, reader, text kind, note type or content type', findPluginNames(sources, names))
+  failOnFindings('The core, a window or a UI library names a plugin outside a contract package of an SDK, or its tab kind, reader, text kind, note type or content type, or a plugin names another plugin', findPluginNames(sources, names, readPluginIdsByFolder()))
 }
 
 export const PLUGIN_NAMES_VERIFIERS = [
@@ -166,7 +195,7 @@ export const PLUGIN_NAMES_VERIFIERS = [
     id: 'no-plugin-names',
     scope: 'libs',
     module: 'boundary',
-    name: 'The Core, the Windows and the UI Libraries Name No Plugin Id, Tab Kind, Reader, Text Kind, Note Type or Content Type a Plugin Contributes (a contract package, libs/plugin/sdk-go/contracts/<name> or libs/plugin/sdk-ts/src/contracts/<name>, may hold a plugin id and no other of these names)',
+    name: 'The Core, the Windows and the UI Libraries Name No Plugin Id, Alone or with a Suffix, Tab Kind, Reader, Text Kind, Note Type or Content Type a Plugin Contributes, and a Plugin Names No Other Plugin (a contract package, libs/plugin/sdk-go/contracts/<name> or libs/plugin/sdk-ts/src/contracts/<name>, may hold a plugin id and no other of these names)',
     run: verifyNoPluginNames,
   },
 ]

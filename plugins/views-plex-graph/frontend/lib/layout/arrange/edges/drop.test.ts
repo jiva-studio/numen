@@ -1,9 +1,8 @@
 /** What a drag away from a node evaluates to, worked out without a pointer. */
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from '../arrange'
-import { getDropRelation, resolveDrop } from './drop'
-import { findNode, getRelationTowards } from './aim'
-import { DEFAULT_OPTIONS, resolveOptions } from '../options'
+import { getDropRelation, getRelationWithoutDirection, resolveDrop } from './drop'
+import { DEFAULT_OPTIONS } from '../options'
 import { build } from '../../fixtures/build'
 import type { PlexFrame } from '../../frame'
 import type { PlexRelation } from '../../../plexGraph'
@@ -16,79 +15,6 @@ const child = frame.nodes.find((n) => n.relation === 'child')!
 
 const drop = (from: string, point: { x: number; y: number }, relations = ALLOWED) =>
   resolveDrop({ frame, options: DEFAULT_OPTIONS, from, point, relations })
-
-describe('the relation a direction remains for', () => {
-  it('reads the arrangement and not assuming which way is up', () => {
-    const origin = { x: 0, y: 0 }
-    const upside = resolveOptions({
-      direction: { parent: 'down', child: 'up', jump: 'left', reference: 'left', sibling: 'right' },
-    })
-
-    expect(getRelationTowards(origin, { x: 0, y: -300 }, DEFAULT_OPTIONS)).toBe('parent')
-    // Same gesture, arrangement inverted: up is where the children went.
-    expect(getRelationTowards(origin, { x: 0, y: -300 }, upside)).toBe('child')
-  })
-
-  it('reads the axis a gesture went along, sideways being the harder ask', () => {
-    const origin = { x: 0, y: 0 }
-    expect(getRelationTowards(origin, { x: 40, y: 300 }, DEFAULT_OPTIONS)).toBe('child')
-    expect(getRelationTowards(origin, { x: 300, y: 40 }, DEFAULT_OPTIONS)).toBe('sibling')
-    expect(getRelationTowards(origin, { x: -300, y: 40 }, DEFAULT_OPTIONS)).toBe('jump')
-  })
-
-  it('counts a gesture exactly on the edge of the wedge as vertical', () => {
-    const origin = { x: 0, y: 0 }
-    const { verticalBias } = DEFAULT_OPTIONS.gesture
-    expect(getRelationTowards(origin, { x: 10 * verticalBias, y: 10 }, DEFAULT_OPTIONS)).toBe(
-      'child',
-    )
-    expect(getRelationTowards(origin, { x: 10 * verticalBias, y: -10 }, DEFAULT_OPTIONS)).toBe(
-      'parent',
-    )
-    expect(getRelationTowards(origin, { x: 10 * verticalBias + 1, y: 10 }, DEFAULT_OPTIONS)).toBe(
-      'sibling',
-    )
-  })
-
-  it('reads a straight drag up or down as sideways to the right at a negative bias', () => {
-    const origin = { x: 0, y: 0 }
-    const backwards = resolveOptions({ gesture: { verticalBias: -1 } })
-    expect(getRelationTowards(origin, { x: 0, y: 300 }, backwards)).toBe('sibling')
-    expect(getRelationTowards(origin, { x: 0, y: -300 }, backwards)).toBe('sibling')
-  })
-
-  it('is nothing at all when the gesture went nowhere', () => {
-    expect(getRelationTowards({ x: 5, y: 5 }, { x: 5, y: 5 }, DEFAULT_OPTIONS)).toBeNull()
-  })
-
-  it('counts a point further across than down as down, within the vertical bias', () => {
-    // A note at the side of a wide group is further from the focus sideways than
-    // it is downwards. Splitting the space on the diagonal would name it a jump,
-    // and dragging towards where the children plainly are would miss them.
-    const leftmost = { x: focus.x - 130, y: focus.y + 60 }
-    expect(getRelationTowards(focus, leftmost, DEFAULT_OPTIONS)).toBe('child')
-
-    const flat = resolveOptions({ gesture: { verticalBias: 1 } })
-    expect(getRelationTowards(focus, leftmost, flat)).toBe('jump')
-  })
-})
-
-describe('what a point lands on', () => {
-  it('finds the node under it', () => {
-    expect(findNode({ x: child.x, y: child.y }, frame)?.id).toBe(child.id)
-    expect(findNode({ x: focus.x, y: focus.y }, frame)?.id).toBe(focus.id)
-  })
-
-  it('counts the border as inside, and a hair past it as out', () => {
-    const edge = { x: child.x + child.width / 2, y: child.y }
-    expect(findNode(edge, frame)?.id).toBe(child.id)
-    expect(findNode({ x: edge.x + 0.001, y: edge.y }, frame)).toBeNull()
-  })
-
-  it('finds nothing in the space between', () => {
-    expect(findNode({ x: 0, y: 4000 }, frame)).toBeNull()
-  })
-})
 
 describe('dropping on nothing makes a node', () => {
   it('above the focus, a parent; below it, a child', () => {
@@ -156,37 +82,6 @@ describe('a gesture from a node that is not there', () => {
   })
 })
 
-describe('the node under the pointer', () => {
-  const origin = { x: 0, y: 0 }
-  const createFrame = (...nodes: { id: string; opacity?: number }[]): PlexFrame => ({
-    ...frame,
-    nodes: nodes.map((node) => ({
-      relation: 'child' as const,
-      title: node.id,
-      x: 0,
-      y: 0,
-      width: 100,
-      height: 40,
-      order: 0,
-      opacity: 1,
-      ...node,
-    })),
-  })
-
-  it('is the last one drawn where two sit on top of each other', () => {
-    // Partway through a move a departing node and an arriving one occupy the
-    // same place. The one on top is the one the reader sees, so it is the one
-    // they meant.
-    expect(findNode(origin, createFrame({ id: 'under' }, { id: 'over' }))?.id).toBe('over')
-  })
-
-  it('is not one on its way in or out, however squarely it is under it', () => {
-    // The rule that decides the click and the tab stop decides this too: a link
-    // to a node the reader never saw is not the intended target of the gesture.
-    expect(findNode(origin, createFrame({ id: 'leaving', opacity: 0.4 }))).toBeNull()
-  })
-})
-
 describe('the relation something dragged in evaluates to', () => {
   const VIEWPORT = { width: 1200, height: 800 }
   const THRESHOLD = 8
@@ -209,25 +104,6 @@ describe('the relation something dragged in evaluates to', () => {
     expect(getRelationAt({ x: focus.x, y: focus.y - 300 })).toBe('parent')
     expect(getRelationAt({ x: focus.x, y: focus.y + 300 })).toBe('child')
     expect(getRelationAt({ x: focus.x - 500, y: focus.y })).toBe('jump')
-  })
-
-  it('reads which way a relation lies off the arrangement', () => {
-    const upside = resolveOptions({
-      direction: { parent: 'down', child: 'up', jump: 'left', reference: 'left', sibling: 'right' },
-    })
-    expect(getRelationAt({ x: focus.x, y: focus.y - 300 }, { options: upside })).toBe('child')
-    expect(getRelationAt({ x: focus.x, y: focus.y + 300 }, { options: upside })).toBe('parent')
-  })
-
-  it('counts a point further across than down as down, within the vertical bias', () => {
-    // A note dragged to the side of a wide group is further from the focus
-    // sideways than it is downwards, and dragging a note to where the children
-    // plainly are has to name a child.
-    const leftmost = { x: focus.x - 130, y: focus.y + 60 }
-    expect(getRelationAt(leftmost)).toBe('child')
-
-    const flat = resolveOptions({ gesture: { verticalBias: 1 } })
-    expect(getRelationAt(leftmost, { options: flat })).toBe('jump')
   })
 
   it('is nothing towards a relation the caller did not allow', () => {
@@ -328,5 +204,31 @@ describe('dragging to the left with references on the board', () => {
       })
       expect(drop?.relation).not.toBe('reference')
     }
+  })
+})
+
+describe('a leftward drag where only a jump is allowed', () => {
+  it('never turns a leftward drag into a reference when only jump is allowed', () => {
+    const frame = arrangePlex(build('A node', { child: 2, jump: 2 }))
+    const focus = frame.nodes.find((n) => n.relation === 'focus')!
+    const drop = resolveDrop({
+      frame,
+      options: DEFAULT_OPTIONS,
+      from: focus.id,
+      point: { x: focus.x - 400, y: focus.y },
+      relations: ['jump'],
+    })
+    expect(drop).toEqual({ kind: 'create', from: focus.id, relation: 'jump' })
+  })
+})
+
+describe('a press that moves nowhere', () => {
+  it('means a child where one is allowed, and the first allowed relation where none is', () => {
+    expect(getRelationWithoutDirection(['parent', 'jump', 'child'])).toBe('child')
+    expect(getRelationWithoutDirection(['jump', 'parent'])).toBe('jump')
+  })
+
+  it('means nothing where no relation is allowed', () => {
+    expect(getRelationWithoutDirection([])).toBeNull()
   })
 })

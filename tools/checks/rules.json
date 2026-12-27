@@ -1693,7 +1693,10 @@
         "libs/plugin/sdk-ts/src/**",
         "libs/ui/components/src/**",
         "libs/ui/workbench/src/**",
-        "libs/ui/mobile/src/**"
+        "libs/ui/mobile/src/**",
+        "plugins/**/*.go",
+        "plugins/**/*.ts",
+        "plugins/**/*.vue"
       ],
       "tags": [
         "structure",
