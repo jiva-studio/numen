@@ -45,6 +45,10 @@ describe('whether a deck holds nothing that can ever be requested for', () => {
     ).toBe(false)
   })
 
+  it('holds something where some of its cards have been begun', () => {
+    expect(hasNothingToBegin(deck({ unbegun: 19 }), preset())).toBe(false)
+  })
+
   it('is no such deck where it holds no review cards at all', () => {
     expect(hasNothingToBegin(deck({ reviewCards: 0, unbegun: 0 }), preset())).toBe(false)
   })
@@ -130,6 +134,18 @@ describe('how far through its day a preset remains', () => {
 
     expect(getSpentShare(one)).toBeCloseTo(1)
     expect(isSpent(one)).toBe(true)
+  })
+
+  it('remains at the reviews where they are the fuller of the two', () => {
+    const one = preset({
+      budget: { new: 10, reviews: 200, minutes: 20 },
+      closes: byCounts,
+      reviewed: 152,
+      reviewedNew: 2,
+      reviewedReviews: 150,
+    })
+
+    expect(getSpentShare(one)).toBeCloseTo(0.75)
   })
 
   // A goal of a date paces the new cards and leaves the reviews unbounded, so
