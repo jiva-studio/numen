@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"strings"
+	"unicode/utf8"
 )
 
 // MaxLength is the longest key the host takes.
@@ -37,4 +38,12 @@ func TruncateText(text string, limit int) string {
 		return string(runes[:limit])
 	}
 	return text
+}
+
+// ShortenName returns name, or its first characters and an ellipsis when it has more than limit characters, limit in all.
+func ShortenName(name string, limit int) string {
+	if utf8.RuneCountInString(name) <= limit {
+		return name
+	}
+	return TruncateText(name, max(limit-1, 0)) + "…"
 }

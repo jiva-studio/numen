@@ -3,7 +3,6 @@
   "importers": [
     "plugins/numen-sync/backend/testsupport/synctest",
     "plugins/numen-sync/backend/usecase/lifecycle",
-    "plugins/numen-sync/backend/usecase/preview",
     "plugins/numen-sync/backend/usecase/syncvault"
   ]
 }

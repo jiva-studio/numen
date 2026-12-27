@@ -210,6 +210,18 @@ func (f *Rewrap) Execute(ctx context.Context, _ domain.VaultID, root share.Root)
 	return f.Err
 }
 
+// Rotate records the shares whose keys it rotates.
+type Rotate struct {
+	Roots []share.Root
+	Err   error
+}
+
+func (f *Rotate) Execute(ctx context.Context, _ domain.VaultID, root share.Root) (bool, error) {
+	_ = ctx
+	f.Roots = append(f.Roots, root)
+	return f.Err == nil, f.Err
+}
+
 // State keeps the link and the records of one vault in memory.
 type State struct {
 	Link         vaultlink.Link
