@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
@@ -41,7 +42,7 @@ func failWith(err error) Completer {
 func TestAskWithNoConnectionIsOffAndPointsToTheConnectionsPage(t *testing.T) {
 	_, err := NewAsk(failWith(connection.ErrNoConnection))(t.Context(), "be careful", "the prompt")
 
-	if !errors.Is(err, ErrNoConnection) {
+	if !errors.Is(err, ErrNoConnection) || !strings.Contains(err.Error(), "Connections page") {
 		t.Fatalf("got %v, want %v", err, ErrNoConnection)
 	}
 }

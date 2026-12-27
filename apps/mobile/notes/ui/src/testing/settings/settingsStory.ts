@@ -18,11 +18,14 @@ export const SETTINGS_STORY: Omit<Meta<SettingsKnobs>, 'title'> = {
   component: SettingsScreen,
   parameters: { layout: 'fullscreen' },
   args: { setup: {}, start: [] },
-  loaders: [async ({ args }) => ({ phone: await createSettingsPhone({ themes: createStoryThemes(), ...args.setup }) })],
+  loaders: [
+    ({ args }) =>
+      Promise.resolve({ phone: createSettingsPhone({ themes: createStoryThemes(), ...args.setup }) }),
+  ],
   render: (args, { loaded }) => ({
     components: { SettingsScreen },
     setup: () => ({
-      phone: loaded['phone'] as Awaited<ReturnType<typeof createSettingsPhone>>,
+      phone: loaded['phone'] as ReturnType<typeof createSettingsPhone>,
       stack: createSettingsPages(args.start),
     }),
     template: `

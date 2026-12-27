@@ -1,14 +1,22 @@
 /**
  * The link of a device on the settings screen of the phone: the phone that has the identity shows its QR code and
  * approves the computer that scanned it; the phone with none reads the code of the computer and joins its identity.
- * The core is the in-memory IdentityService, the test plays the computer, and the camera is the outer edge.
+ * A test sets the link the core answers as the computer moves it on, and the camera is the outer edge.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import jsQR from 'jsqr'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
 import { LinkScanner } from '@/features/device-link'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
-import { COMPUTER_IDENTITY, LINK_TEXT, NEW_DEVICE } from '@/shared/testing/identityWire'
+import {
+  COMPUTER_IDENTITY,
+  LINK_PHASE,
+  LINK_TEXT,
+  NEW_DEVICE,
+  createWireIdentity,
+  type IdentityAnswer,
+} from '@/shared/testing/identityWire'
 import { createSettingsPages } from '@/testing/settings/pages'
 import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
 import SettingsScreen from './SettingsScreen.vue'
@@ -19,9 +27,49 @@ const SCALE = 6
 const denyCamera = (): Promise<MediaStream> =>
   Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
 
-async function openAccount(hasIdentity: boolean, setup: PhoneSetup = {}) {
-  const phone = await createSettingsPhone({
-    hasIdentity,
+const CODE_SHOWN = { link: { phase: LINK_PHASE.waitingForPeer, qrText: LINK_TEXT } }
+const DEVICE_ASKED = {
+  link: {
+    phase: LINK_PHASE.confirmPeer,
+    peerName: NEW_DEVICE.name,
+    peerFingerprint: NEW_DEVICE.fingerprint,
+  },
+}
+const IDENTITY_OFFERED = {
+  link: { phase: LINK_PHASE.confirmAccount, accountFingerprint: COMPUTER_IDENTITY.accountFingerprint },
+}
+const LINKED = { link: { phase: LINK_PHASE.linked } }
+
+function scriptHost() {
+  const startLink = vi.fn<IdentityAnswer<'startLink'>>(() => ({
+    link: { phase: LINK_PHASE.waitingForChannel },
+  }))
+  const getLink = vi.fn<IdentityAnswer<'getLink'>>(() => CODE_SHOWN)
+  const listDevices = vi.fn<IdentityAnswer<'listDevices'>>(() => ({ devices: [] }))
+  const decideLink = vi.fn<IdentityAnswer<'decideLink'>>(() => {
+    getLink.mockReturnValue(LINKED)
+    listDevices.mockReturnValue({ devices: [{ ...NEW_DEVICE, addedAt: '2026-12-21T09:00:00Z' }] })
+    return {}
+  })
+  const cancelLink = vi.fn<IdentityAnswer<'cancelLink'>>(() => ({}))
+  return { startLink, getLink, listDevices, decideLink, cancelLink }
+}
+
+function scriptJoiner() {
+  const waiting = { link: { phase: LINK_PHASE.waitingForAccept } }
+  const getIdentity = vi.fn<IdentityAnswer<'getIdentity'>>(() => ({}))
+  const startLink = vi.fn<IdentityAnswer<'startLink'>>(() => waiting)
+  const getLink = vi.fn<IdentityAnswer<'getLink'>>(() => waiting)
+  const confirmJoin = vi.fn<IdentityAnswer<'confirmJoin'>>(() => {
+    getLink.mockReturnValue(LINKED)
+    getIdentity.mockReturnValue({ identity: createWireIdentity(COMPUTER_IDENTITY) })
+    return {}
+  })
+  return { getIdentity, startLink, getLink, confirmJoin }
+}
+
+async function openAccount(setup: PhoneSetup) {
+  const phone = createSettingsPhone({
     words: createRecoveryWordsApi(),
     camera: denyCamera,
     ...setup,
@@ -86,7 +134,7 @@ afterEach(() => {
 
 describe('SettingsScreen linking a new device', () => {
   it('shows a QR code a camera reads as the link of the phone', async () => {
-    const { screen } = await openAccount(true)
+    const { screen } = await openAccount({ identity: scriptHost() })
 
     await tapRow(screen, 'link-device')
     await readLink()
@@ -97,17 +145,18 @@ describe('SettingsScreen linking a new device', () => {
   })
 
   it('links the computer the person approves and goes back to the identity, which lists it', async () => {
-    const { screen, core } = await openAccount(true)
+    const core = scriptHost()
+    const { screen } = await openAccount({ identity: core })
     await tapRow(screen, 'link-device')
     await readLink()
 
-    core.link.scanByNewDevice()
+    core.getLink.mockReturnValue(DEVICE_ASKED)
     await readLink()
     expect(document.body.textContent).toContain(NEW_DEVICE.fingerprint)
     await tap('Link device')
     await readLink()
 
-    expect(core.link.sent.decided).toStrictEqual([true])
+    expect(core.decideLink.mock.calls.map(([sent]) => sent.approve)).toStrictEqual([true])
     expect(getTitle(screen)).toBe('Account')
     await vi.waitFor(async () => {
       await flushPromises()
@@ -116,25 +165,27 @@ describe('SettingsScreen linking a new device', () => {
   })
 
   it('cancels the link in the core when the person goes back', async () => {
-    const { screen, core } = await openAccount(true)
+    const core = scriptHost()
+    const { screen } = await openAccount({ identity: core })
     await tapRow(screen, 'link-device')
     await readLink()
 
     await tap('Back')
 
-    expect(core.link.isRunning()).toBe(false)
+    expect(core.cancelLink).toHaveBeenCalledTimes(1)
     expect(getTitle(screen)).toBe('Account')
   })
 })
 
 describe('SettingsScreen using an existing identity', () => {
   it('joins the identity of the computer whose code the camera read and shows it', async () => {
-    const { screen, core } = await openAccount(false)
+    const core = scriptJoiner()
+    const { screen } = await openAccount({ identity: core })
 
     await tapRow(screen, 'use-existing')
     screen.getComponent(LinkScanner).vm.$emit('scanned', LINK_TEXT)
     await flushPromises()
-    core.link.offerAccount()
+    core.getLink.mockReturnValue(IDENTITY_OFFERED)
     await readLink()
     expect(document.body.textContent).toContain(
       `Use identity ${COMPUTER_IDENTITY.accountFingerprint} on this device?`,
@@ -142,14 +193,17 @@ describe('SettingsScreen using an existing identity', () => {
     await tap('Use identity')
     await readLink()
 
-    expect(core.link.sent.joined).toStrictEqual([true])
+    expect(core.startLink.mock.calls.map(([sent]) => sent.scannedText)).toStrictEqual([LINK_TEXT])
+    expect(core.confirmJoin.mock.calls.map(([sent]) => sent.approve)).toStrictEqual([true])
     expect(getTitle(screen)).toBe('Account')
     expect(screen.get('.code-heading__code').text().replaceAll('\n', ' ')).toBe(COMPUTER_IDENTITY.accountFingerprint)
   })
 
   it('reads the subscription of the identity it joined', async () => {
     let reads = 0
-    const { screen, core } = await openAccount(false, {
+    const core = scriptJoiner()
+    const { screen } = await openAccount({
+      identity: core,
       answers: {
         GetSubscription: () => {
           reads += 1
@@ -162,7 +216,7 @@ describe('SettingsScreen using an existing identity', () => {
     await tapRow(screen, 'use-existing')
     screen.getComponent(LinkScanner).vm.$emit('scanned', LINK_TEXT)
     await flushPromises()
-    core.link.offerAccount()
+    core.getLink.mockReturnValue(IDENTITY_OFFERED)
     await readLink()
     await tap('Use identity')
     await readLink()
@@ -171,7 +225,7 @@ describe('SettingsScreen using an existing identity', () => {
   })
 
   it('says the camera is not allowed when the person denied it', async () => {
-    const { screen } = await openAccount(false)
+    const { screen } = await openAccount({ hasIdentity: false })
 
     await tapRow(screen, 'use-existing')
     await flushPromises()
@@ -180,7 +234,10 @@ describe('SettingsScreen using an existing identity', () => {
   })
 
   it('says why a code fails and reads again on Try again', async () => {
-    const { screen } = await openAccount(false)
+    const { screen } = await openAccount({
+      hasIdentity: false,
+      identity: { startLink: () => ({ error: WIRE_ERROR_CODE.LINK_TEXT_INVALID }) },
+    })
     await tapRow(screen, 'use-existing')
 
     screen.getComponent(LinkScanner).vm.$emit('scanned', 'https://example.com/garden')
