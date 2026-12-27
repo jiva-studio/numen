@@ -458,7 +458,7 @@ func TestCreateIdentity_CanceledWhileWaitingForTheGateWritesNothing(t *testing.T
 	}
 }
 
-func TestCreateIdentity_ReplacesARecordThatDoesNotParse(t *testing.T) {
+func TestCreateIdentity_ReplacesARecordThatDoesNotParseWithAndWithoutAChainFile(t *testing.T) {
 	t.Parallel()
 	for name, hasChain := range map[string]bool{"without a chain file": false, "with a chain file": true} {
 		k := newKit("Laptop")

@@ -109,6 +109,31 @@ func TestARefreshedNoteIsWhatIsOnDisk(t *testing.T) {
 	}
 }
 
+// TestADeletedNoteLeavesTheIndex. The vault is authoritative: what is not on
+// disk is not in the index, and a note that stays behind is still searchable
+// and opens nothing.
+func TestADeletedNotePreservesTheIndex(t *testing.T) {
+	t.Parallel()
+	refresh, db, v := newRefresh(t, map[string]string{
+		"Note.md":  "---\ntitle: Note\n---\n\n# Note\n\nentropy\n",
+		"Other.md": "---\ntitle: Other\n---\n\n# Other\n\nentropy\n",
+	})
+
+	if err := os.Remove(filepath.Join(v.Path, "Note.md")); err != nil {
+		t.Fatal(err)
+	}
+	res, err := refresh.Execute(t.Context(), v, []string{"Note.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(res.Removed, []string{"Note.md"}) {
+		t.Errorf("removed %v", res.Removed)
+	}
+	if got := titles(t, db, v, "entropy"); !slices.Equal(got, []string{"Other"}) {
+		t.Errorf("the index holds %v", got)
+	}
+}
+
 // TestARefreshDoesNotTakeABookForARemovedNote checks that a refresh queries the
 // reader about each path and reads fs.ErrNotExist as removed. A book the vault
 // holds exists; extracting its text is a separate step.
@@ -559,7 +584,7 @@ func TestRefresh_IndexesSameSizeEditWithinMtimeGranularity(t *testing.T) {
 
 func TestADeletedNoteIsRemovedWithoutBeingSaved(t *testing.T) {
 	t.Parallel()
-	counting := newCountingRefresh(t, map[string]string{"Note.md": settledNote, "Other.md": "# Other\n\nentropy\n"})
+	counting := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
 	refresh, saves, db, v := counting.refresh, counting.saves, counting.db, counting.vault
 
 	if err := os.Remove(filepath.Join(v.Path, "Note.md")); err != nil {
@@ -573,8 +598,8 @@ func TestADeletedNoteIsRemovedWithoutBeingSaved(t *testing.T) {
 	if n := saves.saved.Load(); n != 0 {
 		t.Errorf("%d notes were saved", n)
 	}
-	if got := searchNotes(t, db, v, "entropy"); !slices.Equal(got, []string{"Other.md"}) {
-		t.Errorf("the index finds %v, want the other note only", got)
+	if got := searchNotes(t, db, v, "entropy"); len(got) != 0 {
+		t.Errorf("the index finds %v", got)
 	}
 }
 
