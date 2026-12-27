@@ -520,6 +520,12 @@ describe('a card dragged among the sections', () => {
     expect(dropCard(card, LLAMA, 'nowhere')).toStrictEqual(card)
   })
 
+  it('is placed under the last section of the deck where it was dropped on nothing', () => {
+    const currentDeck = createThreeHeadingDeck()
+    const moved = dropCard(currentDeck, 'ma', null)
+    expect(place(moved).at(-1)).toStrictEqual(['ma', currentDeck.sections[2]?.id])
+  })
+
   it('remains last under no section where it was dropped past those before the first', () => {
     const card = createSectionedDeck()
     const moved = dropCard(card, ALPACA, getCardRunEndPoint(CARD_HEAD))

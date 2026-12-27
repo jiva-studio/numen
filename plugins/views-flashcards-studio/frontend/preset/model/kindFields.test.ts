@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULTS, NO_BOUNDS, type Curve, type Settings } from '../../lib/presets'
 import { BOUNDS } from '../fixtures'
-import {
-  NOW,
-  curve,
-  flushPromises,
-  openPresetTab,
-  openWaitingPresetTab,
-} from '../fixtures/kind'
+import { NOW, curve, flushPromises, openPresetTab, openWaitingPresetTab } from '../fixtures/kind'
 import { buildPoint } from '../fixtures/point'
 import { findNearestGridValue, getGoalValue } from '../lib/curve'
 import type { Field } from '../lib/field'

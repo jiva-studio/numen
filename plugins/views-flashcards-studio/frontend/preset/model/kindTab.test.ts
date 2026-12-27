@@ -183,6 +183,13 @@ describe('the goal chosen again', () => {
 })
 
 describe('the knob, as a field is typed', () => {
+  it('goes to the first place where the value typed is nearest it', async () => {
+    const { state } = await openPresetTab()
+    state.actions.updateSetting('minutesADay', 1)
+    await flushPromises()
+    expect(state.curves.place.value).toBe(0)
+  })
+
   it('stays at its current position where the field is not the one the goal steers', async () => {
     const { state } = await openPresetTab()
     state.actions.updateSetting('newADay', 4)

@@ -1,6 +1,6 @@
 /** What a deck evaluates to, as plain values. No DOM, no measurement. */
 import { describe, expect, it } from 'vitest'
-import { getBlanks, getCardFieldValues, NO_DECK_PROBLEMS } from './deck'
+import { DECK_WORDS, getBlanks, getCardFieldValues, NO_DECK_PROBLEMS } from './deck'
 
 describe('getCardFieldValues', () => {
   const FIELDS = ['Height', 'Weight']
@@ -62,6 +62,13 @@ describe('getBlanks', () => {
       { field: 'A', text: '' },
       { field: 'B', text: '' },
     ])
+  })
+})
+
+describe('DECK_WORDS', () => {
+  it('names the card model a card asks for, where it asks for one', () => {
+    expect(DECK_WORDS.describeUnknown(null)).toBe('Cut by no card model')
+    expect(DECK_WORDS.describeUnknown('Animal')).toBe('No card model called Animal')
   })
 })
 

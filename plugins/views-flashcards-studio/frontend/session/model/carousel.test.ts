@@ -361,10 +361,12 @@ describe('a hand', () => {
 
   // A move that moves nothing never arrives, and would leave the strip deaf until its time was up.
   it('leaves the strip listening to a wheel after a press that moved it nowhere', async () => {
-    const { currentPlace, onPointerDown, letGo, scrollTo } = createStrip('here')
+    const { currentPlace, taking, onPointerDown, letGo, scrollTo } = createStrip('here')
 
     onPointerDown(press({ clientX: 500 }))
+    expect(taking.value).toBe(true)
     await letGo()
+    expect(taking.value).toBe(false)
     scrollTo(380)
 
     expect(currentPlace.value).toBe('after')

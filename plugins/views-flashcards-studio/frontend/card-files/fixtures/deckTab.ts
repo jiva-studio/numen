@@ -57,8 +57,7 @@ export const CARDS: readonly VaultCard[] = [
 
 export const getCardName = (card: {
   values: readonly { field: string; text: string }[]
-}): string =>
-  card.values[0]?.text || '—'
+}): string => card.values[0]?.text || '—'
 
 /** What the fake vault answers with. Left out, it answers with one deck of two cards. */
 interface VaultAnswers {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { DeckTabState } from '../../../lib/tabs'
 import type { DeckProblem } from '../../../types'
 import { WORDS as words } from '../../../words'
@@ -63,6 +63,16 @@ describe('a deck read again under the window', () => {
     field: '',
     text: 'a card under no card model',
   }
+
+  it('lists the card models again when the vault changes', async () => {
+    const { core, decks } = await openDeck()
+    const cardModels = vi.spyOn(core, 'cardModels')
+
+    decks.applyPathChanges(['Notes.md'])
+    await settle()
+
+    expect(cardModels).toHaveBeenCalledTimes(1)
+  })
 
   it('leaves what the grid is drawing standing, where the file reads the same', async () => {
     const one = await openDeck({ problems: [withoutCardModel] })
