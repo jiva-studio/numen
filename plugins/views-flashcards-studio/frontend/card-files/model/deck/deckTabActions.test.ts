@@ -34,3 +34,25 @@ describe('a card moved', () => {
     expect(updateDeck.mock.calls[0]?.[1].cards.map((one) => one.id)).toStrictEqual(['b', 'a'])
   })
 })
+
+describe('a value written', () => {
+  it('is stored in the one the index names, among the values of one field', () => {
+    const updateDeck = vi.fn<(id: string, deck: BufferDeck) => void>()
+    const values = [
+      { field: 'Name', text: 'Llama' },
+      { field: 'Name', text: 'Lama glama' },
+    ]
+    const actions = createDeckTabActions('tab', {
+      getDeck: () => ({ ...DECK, cards: [{ ...card('a'), values }] }),
+      updateDeck,
+      getCardModelChoices: () => [],
+    })
+
+    actions.writeCardField('a', 'Name', 2, 'Vicuña')
+
+    expect(updateDeck.mock.calls[0]?.[1].cards[0]?.values.map((one) => one.text)).toStrictEqual([
+      'Llama',
+      'Vicuña',
+    ])
+  })
+})

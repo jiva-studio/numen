@@ -3,11 +3,13 @@ package links_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/links"
 )
 
@@ -311,4 +313,34 @@ func TestUpdateAndRemove(t *testing.T) {
 			t.Fatalf("Remove = (%q, %v), want notes/a.md", path, err)
 		}
 	})
+}
+
+func TestEveryFieldOfALinkReachesTheHost(t *testing.T) {
+	in := links.LinkChange{From: "Tides.md", Address: "Moon", Role: "parent", Type: "source", Label: "pulls", Note: "twice a day"}
+	arranger := &testsupport.Arranger{LinkResults: []host.LinkResult{{}}}
+	uc := links.New(arranger, arranger, &stubResolver{})
+
+	results, err := uc.Add(t.Context(), []links.LinkChange{in})
+	if err != nil || results[0] != nil {
+		t.Fatalf("Add gave %v and the error %v", results, err)
+	}
+	if _, err := uc.Update(t.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := uc.Remove(t.Context(), links.LinkChange{From: "Tides.md", Address: "Moon"}); err != nil {
+		t.Fatal(err)
+	}
+
+	moon := domain.ParseAddress("Moon")
+	change := domain.Link{Role: domain.RoleParent, Type: "source", Label: "pulls", Note: "twice a day", Marker: domain.MarkerNone}
+	added := change
+	added.Target = moon
+	want := []testsupport.Call{
+		{"AddLinks", []host.LinkAddition{{From: "Tides.md", Link: added}}},
+		{"UpdateLinks", "Tides.md", moon, change, domain.FileStat{}},
+		{"RemoveLinks", "Tides.md", moon, domain.LinkRole(""), domain.FileStat{}},
+	}
+	if !reflect.DeepEqual(arranger.Calls, want) {
+		t.Errorf("the host got %+v, want %+v", arranger.Calls, want)
+	}
 }

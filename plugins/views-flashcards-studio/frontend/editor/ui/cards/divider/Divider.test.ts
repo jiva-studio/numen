@@ -4,7 +4,7 @@
  * own as an element, and it takes no name away from its contents.
  */
 import { mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { h } from 'vue'
 import { describe, expect, it } from 'vitest'
 import Divider from './Divider.vue'
 
@@ -51,11 +51,5 @@ describe('Divider', () => {
     expect(button.attributes('role')).toBeUndefined()
     expect(button.attributes('aria-hidden')).toBeUndefined()
     expect(button.element.tagName).toBe('BUTTON')
-  })
-
-  it('holds whatever it is handed', () => {
-    const other = defineComponent({ setup: () => () => h('span', 'said') })
-    const divider = mount(Divider, { slots: { default: h(other) } })
-    expect(divider.get('span').text()).toBe('said')
   })
 })

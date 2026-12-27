@@ -34,7 +34,6 @@ type Vault struct {
 	cache      map[string][]byte
 	absent     map[string]host.AbsentFile
 	locked     chan struct{}
-	scanned    [][]string
 	unknown    bool
 	isMissing  bool
 	state      host.IndexState
@@ -99,10 +98,9 @@ func newVault(v domain.Vault, files vaultFiles) *Vault {
 
 // world is the set of vaults of a host. One lock guards them.
 type world struct {
-	mu                sync.Mutex
-	members           []*Vault
-	openedVault       *Vault
-	hasUnsavedChanges bool
+	mu          sync.Mutex
+	members     []*Vault
+	openedVault *Vault
 }
 
 // Vault is the vault as the host names it: its identity, its name and where it is.

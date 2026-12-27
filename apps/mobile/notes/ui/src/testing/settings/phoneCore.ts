@@ -4,8 +4,7 @@
  * the answers back until the test gives them, each as it was when it was asked for. Everything is invented.
  */
 import { flushPromises } from '@vue/test-utils'
-import { COMPUTER_IDENTITY, RECOVERY_WORDS } from '@/shared/testing/identityCore'
-import { OTHER_DEVICE } from '@/shared/testing/devicesCore'
+import { COMPUTER_IDENTITY, OTHER_DEVICE, RECOVERY_WORDS } from '@/shared/testing/identityWire'
 import { createRemoteVault, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
 import { answerOpenStream } from '@/shared/testing/vaultsCore'
 import { createSubscription, PLANS } from './phone'

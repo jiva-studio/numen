@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
-import { COMPUTER_WORDS } from '@/shared/testing/identityCore'
+import { COMPUTER_WORDS } from '@/shared/testing/identityWire'
 import { openSettings, readPlan, tap, tapTestId } from '@/testing/settings/appScreen'
 import { createSubscription, PLANS } from '@/testing/settings/phone'
 import {

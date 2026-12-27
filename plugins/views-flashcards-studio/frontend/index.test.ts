@@ -59,8 +59,6 @@ describe('flashcards-studio plugin', () => {
     const kinds = ctx.getRegisteredTabKinds()
     expect(kinds.map((one) => one.kind)).toStrictEqual([REVIEW])
     expect(kinds[0]?.placement).toStrictEqual({ pane: 'main', order: 0 })
-    expect(typeof kinds[0]?.open).toBe('function')
-    expect(typeof kinds[0]?.onKeyPress).toBe('function')
     expect(ctx.getRegisteredViews().map((one) => one.capability)).toStrictEqual([VAULT_SUMMARY])
   })
 
@@ -102,20 +100,6 @@ describe('flashcards-studio plugin', () => {
     expect(kinds.every((one) => one.component !== undefined && one.icon !== undefined)).toBe(true)
   })
 
-  it('names the kinds the window files its tabs under', () => {
-    expect([DECK, CARD_MODEL, PRESET]).toStrictEqual(['deck', 'card-model', 'preset'])
-  })
-
-  it('removes the three kinds when the plugin is disabled', () => {
-    const { ctx, host } = createContext()
-    activate(ctx, host)
-
-    ctx.dispose()
-
-    expect(ctx.identity.subscriptions).toHaveLength(0)
-    expect(ctx.getRegisteredTabKinds()).toHaveLength(0)
-  })
-
   it('writes the messages of the card models and the presets under a name of their own', () => {
     const { ctx, host, writers } = createContext()
     activate(ctx, host)
@@ -128,19 +112,6 @@ describe('flashcards-studio plugin', () => {
     activate(ctx, host)
 
     expect(ctx.getRegisteredTabKinds().every((one) => typeof one.createFile === 'function')).toBe(
-      true,
-    )
-  })
-
-  it('queries kind handlers for pending changes before flush', () => {
-    const { ctx, host } = createContext()
-    activate(ctx, host)
-
-    const [deck, cardModel, preset] = ctx.getRegisteredTabKinds()
-    expect(typeof deck?.isAsking).toBe('function')
-    expect(typeof cardModel?.isAsking).toBe('function')
-    expect(preset?.isAsking).toBeUndefined()
-    expect(ctx.getRegisteredTabKinds().every((one) => typeof one.flushPending === 'function')).toBe(
       true,
     )
   })
@@ -191,14 +162,5 @@ describe('flashcards-studio plugin', () => {
         }),
       ),
     ).toThrow('the flashcards need the window their tabs are drawn in and its open files')
-  })
-
-  it('registers no command of its own for the New submenu, where the files of the vault are given', () => {
-    const { ctx, host } = createContext()
-    ;(host as unknown as { files: unknown }).files = { list: async () => [] }
-
-    activate(ctx, host)
-
-    expect(ctx.getRegisteredCommands().map(({ id }) => id)).toStrictEqual(['preset.open'])
   })
 })

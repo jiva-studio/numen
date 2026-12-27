@@ -7,15 +7,15 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-func TestDecodeResultWrapsSentinelAndProtoError(t *testing.T) {
-	_, err := DecodeResult([]byte{0x00})
-	if err == nil {
-		t.Fatal("no error for a malformed payload")
-	}
-	if !errors.Is(err, errResult) {
-		t.Errorf("error does not wrap errResult: %v", err)
-	}
-	if !errors.Is(err, proto.Error) {
-		t.Errorf("error does not wrap proto.Error: %v", err)
+func TestDecodeResult_RejectsAPayloadThatIsNotAMessage(t *testing.T) {
+	for name, payload := range map[string][]byte{
+		"a field cut short":       {0x0a, 0x08, 0x00},
+		"a score cut short":       {0x0a, 0x03, 0x00, 0x00, 0x00},
+		"a number that is no tag": {0x00},
+	} {
+		_, err := DecodeResult(payload)
+		if !errors.Is(err, errResult) || !errors.Is(err, proto.Error) {
+			t.Errorf("%s: error = %v, want errResult and the error of proto", name, err)
+		}
 	}
 }

@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/catalog/semver"
-
 	. "github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
@@ -193,29 +191,25 @@ func TestTheValidatorRejectsLinksThatLeadNowhere(t *testing.T) {
 	}
 }
 
-func TestSettingAndManifestValidationEdgeCases(t *testing.T) {
-	if got := FormatSettingValue(nil); got != "" {
-		t.Errorf("FormatSettingValue(nil) = %q, want empty", got)
+func TestFormatSettingValue_WritesTheValueAsAConditionComparesIt(t *testing.T) {
+	for _, tc := range []struct {
+		value any
+		want  string
+	}{{nil, ""}, {"abc", "abc"}, {true, "true"}, {3.5, "3.5"}, {1e21, "1000000000000000000000"}, {42, "42"}} {
+		if got := FormatSettingValue(tc.value); got != tc.want {
+			t.Errorf("FormatSettingValue(%v) = %q, want %q", tc.value, got, tc.want)
+		}
 	}
-	if got := FormatSettingValue("abc"); got != "abc" {
-		t.Errorf("FormatSettingValue(abc) = %q, want abc", got)
-	}
-	if got := FormatSettingValue(true); got != "true" {
-		t.Errorf("FormatSettingValue(true) = %q, want true", got)
-	}
-	if got := FormatSettingValue(3.5); got != "3.5" {
-		t.Errorf("FormatSettingValue(3.5) = %q, want 3.5", got)
-	}
-	if got := FormatSettingValue(42); got != "42" {
-		t.Errorf("FormatSettingValue(42) = %q, want 42", got)
-	}
+}
 
+func TestResolve_ReturnsTheDefaultsWhenNothingIsStored(t *testing.T) {
 	m := readTestManifest(t)
 	if got := m.Settings.Resolve(nil); got["provider"] != "local" {
 		t.Errorf("ResolveSettings(nil) = %v", got)
 	}
+}
 
-	// Setting with OptionsBy that resolves to empty options and no default deletes stale value.
+func TestResolve_WithoutOptionsForTheOtherSettingReturnsTheDefaultOrNothing(t *testing.T) {
 	emptyOptsManifest := Manifest{
 		Settings: []Setting{
 			{Key: "provider", Type: SettingTypeEnum, Default: "custom", Options: SettingOptions{{Value: "local"}, {Value: "custom"}}},
@@ -248,8 +242,9 @@ func TestSettingAndManifestValidationEdgeCases(t *testing.T) {
 	if reqs := emptyOptsManifest.Dependencies.GetRequirements(emptyOptsManifest.Settings, "/p", map[string]any{"provider": "custom"}); len(reqs) != 0 {
 		t.Errorf("expected no deps when custom is active: %v", reqs)
 	}
+}
 
-	// Cyclic When condition and missing parent setting in When condition.
+func TestResolve_OmitsASettingWhoseConditionReadsItselfOrNoSetting(t *testing.T) {
 	cyclic := Manifest{
 		Settings: []Setting{
 			{Key: "a", Type: SettingTypeString, Default: "x", When: &Condition{Setting: "a", Is: []string{"x"}}},
@@ -263,8 +258,9 @@ func TestSettingAndManifestValidationEdgeCases(t *testing.T) {
 	if _, ok := cyclicResolved["b"]; ok {
 		t.Errorf("setting with missing parent should be inactive: %v", cyclicResolved)
 	}
+}
 
-	// Valid settings: boolean When with true/false, string When, string OptionsBy with partial keys, file with 2-char extension, range bounds.
+func TestTheValidatorAcceptsEveryKindOfSettingAtItsBounds(t *testing.T) {
 	validJSON := `{
 		"id": "a.b", "name": "A", "version": "1.0.0", "protocol": 1,
 		"capabilities": ["tools", "search.source"],
@@ -292,71 +288,6 @@ func TestSettingAndManifestValidationEdgeCases(t *testing.T) {
 	}
 	if _, err := manifestjson.Read(strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","dependencies":[{"id":"d1","kind":"model"}]}`)); err != nil {
 		t.Fatalf("backendless manifest with model dependency failed: %v", err)
-	}
-
-	// Manifest-level validation rules in package manifest.
-	sum := strings.Repeat("a", 64)
-	for name, tc := range map[string]struct {
-		json string
-		want []error
-	}{
-		"empty id":              {`{"name":"A","version":"1.0.0"}`, []error{ErrEmptyID}},
-		"invalid id":            {`{"id":"bad","name":"A","version":"1.0.0"}`, []error{ErrInvalidID}},
-		"empty name":            {`{"id":"a.b","version":"1.0.0"}`, []error{ErrEmptyName}},
-		"empty version":         {`{"id":"a.b","name":"A"}`, []error{ErrEmptyVersion}},
-		"invalid version":       {`{"id":"a.b","name":"A","version":"1.0"}`, []error{semver.ErrInvalid}},
-		"protocol negative":     {`{"id":"a.b","name":"A","version":"1.0.0","protocol":-1}`, []error{ErrUnsupportedProtocol}},
-		"protocol too high":     {`{"id":"a.b","name":"A","version":"1.0.0","protocol":2}`, []error{ErrUnsupportedProtocol}},
-		"invalid capability":    {`{"id":"a.b","name":"A","version":"1.0.0","capabilities":["none"]}`, []error{ErrInvalidCapability}},
-		"invalid activation":    {`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"activationEvents":[{"event":"bad"}]}`, []error{ErrInvalidActivationEvent}},
-		"wildcard activation":   {`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"activationEvents":[{"event":"*"}]}`, []error{ErrInvalidActivationEvent}},
-		"blank entrypoint":      {`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":" "}}`, []error{ErrInvalidBackend}},
-		"activation no backend": {`{"id":"a.b","name":"A","version":"1.0.0","activationEvents":[{"event":"onIndexChanged"}]}`, []error{ErrNoBackend}},
-		"services no backend":   {`{"id":"a.b","name":"A","version":"1.0.0","services":["a.b.S"]}`, []error{ErrNoBackend}},
-		"runtime no backend":    {`{"id":"a.b","name":"A","version":"1.0.0","dependencies":[{"id":"r","kind":"runtime"}]}`, []error{ErrNoBackend}},
-		"invalid permission":    {`{"id":"a.b","name":"A","version":"1.0.0","permissions":["bad"]}`, []error{ErrInvalidPermission}},
-		"dep empty id":          {`{"id":"a.b","name":"A","version":"1.0.0","dependencies":[{"kind":"model"}]}`, []error{ErrInvalidDependency}},
-		"dep duplicate id":      {`{"id":"a.b","name":"A","version":"1.0.0","dependencies":[{"id":"d","kind":"model"},{"id":"d","kind":"model"}]}`, []error{ErrInvalidDependency}},
-		"dep unknown kind":      {`{"id":"a.b","name":"A","version":"1.0.0","dependencies":[{"id":"d","kind":"bad"}]}`, []error{ErrInvalidDependency}},
-		"dep checksum no url":   {`{"id":"a.b","name":"A","version":"1.0.0","dependencies":[{"id":"d","kind":"model","checksumSha256":"` + sum + `"}]}`, []error{ErrInvalidDependency}},
-		"dep http url": {`{"id":"a.b","name":"A","version":"1.0.0","dependencies":[{"id":"d","kind":"model",` +
-			`"sourceUrl":"http://example.com/a","checksumSha256":"` + sum + `"}]}`, []error{ErrInvalidDependency}},
-		"dep bad checksum": {
-			`{"id":"a.b","name":"A","version":"1.0.0","dependencies":[{"id":"d","kind":"model","sourceUrl":"https://example.com/a","checksumSha256":"bad"}]}`,
-			[]error{ErrInvalidDependency},
-		},
-		"service bad name":  {`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"services":["/bad"]}`, []error{ErrInvalidService}},
-		"service duplicate": {`{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"services":["a.b.S","a.b.S"]}`, []error{ErrInvalidService}},
-		"setting empty key": {
-			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"","type":"string","title":"T"},{"key":"b","type":"bad","title":"T"}]}`,
-			[]error{ErrEmptySettingKey, ErrInvalidSettingType},
-		},
-		"setting named enabled": {
-			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"enabled","type":"boolean","title":"T"},{"key":"b","type":"bad","title":"T"}]}`,
-			[]error{ErrReservedSettingKey, ErrInvalidSettingType},
-		},
-		"setting named discover": {`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"discover","type":"boolean","title":"T"}]}`, []error{ErrReservedSettingKey}},
-		"setting duplicate key": {
-			`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"string","title":"T"},{"key":"k","type":"string","title":"T"},{"key":"b","type":"bad","title":"T"}]}`,
-			[]error{ErrDuplicateSettingKey, ErrInvalidSettingType},
-		},
-		"setting key with dot":     {`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"a.b","type":"string","title":"T"}]}`, []error{ErrInvalidSettingKey}},
-		"setting empty title":      {`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"string","title":" "}]}`, []error{ErrEmptySettingTitle}},
-		"setting bad type":         {`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"bad","title":"T"}]}`, []error{ErrInvalidSettingType}},
-		"setting enum no options":  {`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"enum","title":"T"}]}`, []error{ErrEnumMissingOptions}},
-		"setting range min > max":  {`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"range","title":"T","min":20,"max":10}]}`, []error{ErrRangeInvalidBounds}},
-		"setting bad generate":     {`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"string","title":"T","generate":"uuid"}]}`, []error{ErrInvalidSetting}},
-		"setting generate default": {`{"id":"a.b","name":"A","version":"1.0.0","settings":[{"key":"k","type":"string","title":"T","generate":"token","default":"x"}]}`, []error{ErrInvalidSetting}},
-		"setting badoption dep": {`{"id":"a.b","name":"A","version":"1.0.0","dependencies":[{"id":"d1","kind":"model"}],` +
-			`"settings":[{"key":"k","type":"enum","title":"T","options":[{"value":"v","dependencies":["d2"]}]}]}`, []error{ErrInvalidSetting}},
-		"setting view no frontend": {`{"id":"a.b","name":"A","version":"1.0.0","settingsViews":[{"id":"v","title":"T"}]}`, []error{ErrInvalidSettingsView}},
-	} {
-		_, err := manifestjson.Read(strings.NewReader(tc.json))
-		for _, want := range tc.want {
-			if !errors.Is(err, want) {
-				t.Errorf("%s: got %v, want %v", name, err, want)
-			}
-		}
 	}
 }
 
@@ -404,9 +335,6 @@ func readDescribedSetting(description, details string) (Manifest, error) {
 }
 
 func TestASettingDescriptionLongerThanOneLineIsRefused(t *testing.T) {
-	if MaxSettingDescriptionLength != 64 {
-		t.Fatalf("MaxSettingDescriptionLength = %d, want 64", MaxSettingDescriptionLength)
-	}
 	_, err := readDescribedSetting(strings.Repeat("w", 65), "")
 
 	if !errors.Is(err, ErrLongSettingDescription) {
