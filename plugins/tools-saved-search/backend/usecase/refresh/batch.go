@@ -187,7 +187,6 @@ func (b *Batch) listDueSearches(ctx context.Context, vault domain.VaultID, v Vau
 	return append(watched, due...), nil
 }
 
-// getEarlierTime returns the earlier of two times. A zero time is no time: the other one is returned.
 func getEarlierTime(first, second time.Time) time.Time {
 	if second.IsZero() || (!first.IsZero() && !second.Before(first)) {
 		return first
