@@ -1,17 +1,21 @@
 /**
  * How the phone links a device to the identity by a QR code: it shows its code and answers for the new device, or it
- * reads the code of the computer and joins its identity. The core is the in-memory IdentityService behind the real
- * identity client; the test plays the other device and lets each wait between two reads of the link pass.
+ * reads the code of the computer and joins its identity. The test sets the link the core answers and lets each wait
+ * between two reads of it pass.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
 import { createIdentityApi } from '@/entities/identity'
 import {
   COMPUTER_IDENTITY,
-  RECOVERY_WORDS,
-  createIdentityCore,
-} from '@/shared/testing/identityCore'
-import { LINK_TEXT, NEW_DEVICE } from '@/shared/testing/linkCore'
+  LINK_PHASE,
+  LINK_REASON,
+  LINK_TEXT,
+  NEW_DEVICE,
+  createScriptedIdentityRpc,
+  type IdentityAnswer,
+} from '@/shared/testing/identityWire'
 import { WORDS } from '../words'
 import { useDeviceLink } from './useDeviceLink'
 
@@ -38,28 +42,54 @@ function createReads() {
   return { wait, read, getWaited: () => waited }
 }
 
-async function openHost(options: Parameters<typeof createIdentityCore>[0] = {}) {
-  const core = createIdentityCore(options)
-  const api = createIdentityApi(core.rpc)
-  await api.createIdentity(RECOVERY_WORDS)
+const WAITING_FOR_CHANNEL = { link: { phase: LINK_PHASE.waitingForChannel } }
+const CODE_SHOWN = { link: { phase: LINK_PHASE.waitingForPeer, qrText: LINK_TEXT } }
+const DEVICE_ASKED = {
+  link: {
+    phase: LINK_PHASE.confirmPeer,
+    peerName: NEW_DEVICE.name,
+    peerFingerprint: NEW_DEVICE.fingerprint,
+  },
+}
+const IDENTITY_OFFERED = {
+  link: {
+    phase: LINK_PHASE.confirmAccount,
+    accountFingerprint: COMPUTER_IDENTITY.accountFingerprint,
+  },
+}
+const LINKED = { link: { phase: LINK_PHASE.linked } }
+const DECLINED = { link: { phase: LINK_PHASE.failed, reason: LINK_REASON.declined } }
+
+function openLink(started: { link: { phase: number } }) {
+  const startLink = vi.fn<IdentityAnswer<'startLink'>>(() => started)
+  const getLink = vi.fn<IdentityAnswer<'getLink'>>(() => started)
+  const decideLink = vi.fn<IdentityAnswer<'decideLink'>>(() => ({}))
+  const confirmJoin = vi.fn<IdentityAnswer<'confirmJoin'>>(() => ({}))
+  const cancelLink = vi.fn<IdentityAnswer<'cancelLink'>>(() => ({}))
   const reads = createReads()
-  return { core, reads, link: useDeviceLink(api.link, reads.wait) }
+  const api = createIdentityApi(
+    createScriptedIdentityRpc({ startLink, getLink, decideLink, confirmJoin, cancelLink }),
+  ).link
+  return { startLink, getLink, decideLink, confirmJoin, cancelLink, reads, api }
+}
+
+function openHost() {
+  const phone = openLink(WAITING_FOR_CHANNEL)
+  return { ...phone, link: useDeviceLink(phone.api, phone.reads.wait) }
 }
 
 function openJoiner() {
-  const core = createIdentityCore({
-    link: { offeredAccount: COMPUTER_IDENTITY.accountFingerprint },
-  })
-  const reads = createReads()
-  return { core, reads, link: useDeviceLink(createIdentityApi(core.rpc).link, reads.wait) }
+  const phone = openLink({ link: { phase: LINK_PHASE.waitingForAccept } })
+  return { ...phone, link: useDeviceLink(phone.api, phone.reads.wait) }
 }
 
 describe('useDeviceLink on the phone that has the identity', () => {
   it('shows the QR code once the account server gave the link a channel', async () => {
-    const { reads, link } = await openHost()
+    const { getLink, reads, link } = openHost()
 
     await link.showCode()
     expect(link.link.value?.qrText).toBe('')
+    getLink.mockReturnValue(CODE_SHOWN)
     await reads.read()
 
     expect(link.link.value?.qrText).toBe(LINK_TEXT)
@@ -67,11 +97,10 @@ describe('useDeviceLink on the phone that has the identity', () => {
   })
 
   it('asks about the device that scanned the code and links it once the person approves', async () => {
-    const { core, reads, link } = await openHost()
+    const { getLink, decideLink, confirmJoin, reads, link } = openHost()
     await link.showCode()
-    await reads.read()
 
-    core.link.scanByNewDevice()
+    getLink.mockReturnValue(DEVICE_ASKED)
     await reads.read()
     expect(link.link.value).toMatchObject({
       phase: 'confirmPeer',
@@ -79,96 +108,101 @@ describe('useDeviceLink on the phone that has the identity', () => {
       peerFingerprint: NEW_DEVICE.fingerprint,
     })
     await link.answer(true)
+    getLink.mockReturnValue(LINKED)
     await reads.read()
 
-    expect(core.link.sent.decided).toStrictEqual([true])
+    expect(decideLink.mock.calls.map(([sent]) => sent.approve)).toStrictEqual([true])
+    expect(confirmJoin).not.toHaveBeenCalled()
     expect(link.link.value?.phase).toBe('linked')
     expect(link.problem.value).toBe('')
   })
 
   it('says the new device was declined when the person declines it', async () => {
-    const { core, reads, link } = await openHost()
+    const { getLink, decideLink, reads, link } = openHost()
     await link.showCode()
-    core.link.scanByNewDevice()
+    getLink.mockReturnValue(DEVICE_ASKED)
     await reads.read()
 
     await link.answer(false)
+    getLink.mockReturnValue(DECLINED)
     await reads.read()
 
-    expect(core.link.sent.decided).toStrictEqual([false])
+    expect(decideLink.mock.calls.map(([sent]) => sent.approve)).toStrictEqual([false])
     expect(link.link.value?.phase).toBe('failed')
     expect(link.problem.value).toBe(WORDS.reason('declined'))
   })
 
   it('cancels the link and says the account server is unavailable when the channel does not come in 15 seconds', async () => {
-    const { core, reads, link } = await openHost({ link: { readsUntilChannel: Infinity } })
+    const { cancelLink, reads, link } = openHost()
     await link.showCode()
 
-    await reads.read(30)
+    await reads.read(29)
+    expect(cancelLink).not.toHaveBeenCalled()
+    await reads.read()
 
     expect(link.problem.value).toBe(WORDS.stalled)
     expect(link.link.value).toBeUndefined()
-    expect(core.link.calls.cancelLink).toBe(1)
-    expect(core.link.isRunning()).toBe(false)
+    expect(cancelLink).toHaveBeenCalledTimes(1)
   })
 
   it('cancels the link in the core when the screen that started it goes away', async () => {
-    const core = createIdentityCore()
-    const api = createIdentityApi(core.rpc)
-    await api.createIdentity(RECOVERY_WORDS)
+    const { cancelLink, reads, api } = openLink(WAITING_FOR_CHANNEL)
     const scope = effectScope()
-    const link = scope.run(() => useDeviceLink(api.link, createReads().wait))
+    const link = scope.run(() => useDeviceLink(api, reads.wait))
     await link?.showCode()
 
     scope.stop()
     await settle()
 
-    expect(core.link.calls.cancelLink).toBe(1)
-    expect(core.link.isRunning()).toBe(false)
+    expect(cancelLink).toHaveBeenCalledTimes(1)
   })
 })
 
 describe('useDeviceLink on a phone without an identity', () => {
   it('joins the identity of the computer whose code the camera read once the person agrees', async () => {
-    const { core, reads, link } = openJoiner()
+    const { startLink, getLink, decideLink, confirmJoin, reads, link } = openJoiner()
 
     await link.readCode(LINK_TEXT)
-    core.link.offerAccount()
+    getLink.mockReturnValue(IDENTITY_OFFERED)
     await reads.read()
     expect(link.link.value).toMatchObject({
       phase: 'confirmAccount',
       accountFingerprint: COMPUTER_IDENTITY.accountFingerprint,
     })
     await link.answer(true)
+    getLink.mockReturnValue(LINKED)
     await reads.read()
 
-    expect(core.link.sent.scanned).toStrictEqual([LINK_TEXT])
-    expect(core.link.sent.joined).toStrictEqual([true])
+    expect(startLink.mock.calls.map(([sent]) => sent.scannedText)).toStrictEqual([LINK_TEXT])
+    expect(confirmJoin.mock.calls.map(([sent]) => sent.approve)).toStrictEqual([true])
+    expect(decideLink).not.toHaveBeenCalled()
     expect(link.link.value?.phase).toBe('linked')
-    expect(core.getIdentity()?.accountFingerprint).toBe(COMPUTER_IDENTITY.accountFingerprint)
   })
 
-  it('says a code that is not a link of Numen is refused and starts no link', async () => {
-    const { core, reads, link } = openJoiner()
+  it('says a code is not a link of Numen and reads no link', async () => {
+    const { startLink, getLink, reads, link } = openJoiner()
+    startLink.mockReturnValue({ error: WIRE_ERROR_CODE.LINK_TEXT_INVALID })
 
     await link.readCode('https://example.org/menu')
+    await settle()
 
     expect(link.problem.value).toBe('This code is not a link of Numen.')
     expect(link.link.value).toBeUndefined()
-    expect(core.link.isRunning()).toBe(false)
+    expect(getLink).not.toHaveBeenCalled()
     expect(reads.getWaited()).toBe(0)
   })
 
-  it('keeps no identity when the person does not join', async () => {
-    const { core, reads, link } = openJoiner()
+  it('declines the identity when the person does not join', async () => {
+    const { getLink, confirmJoin, reads, link } = openJoiner()
     await link.readCode(LINK_TEXT)
-    core.link.offerAccount()
+    getLink.mockReturnValue(IDENTITY_OFFERED)
     await reads.read()
 
     await link.answer(false)
+    getLink.mockReturnValue(DECLINED)
     await reads.read()
 
+    expect(confirmJoin.mock.calls.map(([sent]) => sent.approve)).toStrictEqual([false])
     expect(link.link.value?.phase).toBe('failed')
-    expect(core.getIdentity()).toBeUndefined()
   })
 })
