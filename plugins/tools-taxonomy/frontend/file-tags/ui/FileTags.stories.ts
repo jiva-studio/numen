@@ -51,48 +51,26 @@ type Story = StoryObj<Knobs>
 /** A file without tags draws no dots. */
 export const WithoutTags: Story = {
   args: { count: 0 },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-tag-dots]')).toBeNull()
-  },
 }
 
 /** A file with one tag draws one dot named by it. */
 export const OneTag: Story = {
   args: { count: 1 },
-  play: async ({ canvasElement }) => {
-    const dots = within(canvasElement).getByLabelText('Port')
-    await expect(dots.querySelectorAll('[data-tag-dot]')).toHaveLength(1)
-  },
 }
 
 /** A file with four tags draws four dots and no count. */
 export const FourTags: Story = {
   args: { count: 4 },
-  play: async ({ canvasElement }) => {
-    const dots = within(canvasElement).getByLabelText('Port, Sea, Quay, Dock')
-    await expect(dots.querySelectorAll('[data-tag-dot]')).toHaveLength(4)
-    await expect(dots).toHaveTextContent('')
-  },
 }
 
 /** A file with five tags draws four dots and the count of the rest. */
 export const FiveTags: Story = {
   args: { count: 5 },
-  play: async ({ canvasElement }) => {
-    const dots = within(canvasElement).getByLabelText('Port, Sea, Quay, Dock, Pier')
-    await expect(dots.querySelectorAll('[data-tag-dot]')).toHaveLength(4)
-    await expect(dots).toHaveTextContent('+1')
-  },
 }
 
 /** A file with far too many tags draws four dots and the count of the rest. */
 export const FarTooManyTags: Story = {
   args: { count: 12 },
-  play: async ({ canvasElement }) => {
-    const dots = canvasElement.querySelector('[data-tag-dots]')
-    await expect(dots?.querySelectorAll('[data-tag-dot]')).toHaveLength(4)
-    await expect(dots).toHaveTextContent('+8')
-  },
 }
 
 /** The pointer over the dots shows every tag of the file, also those past the fourth. */

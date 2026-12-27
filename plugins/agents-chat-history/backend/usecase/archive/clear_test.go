@@ -6,22 +6,22 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
 
 type failingClear struct {
-	*hosttest.Store
+	*testsupport.Folder
 }
 
 func (s failingClear) Delete(ctx context.Context, name string) error {
 	if strings.HasPrefix(name, "turn-") {
 		return errors.New("disk full")
 	}
-	return s.Store.Delete(ctx, name)
+	return s.Folder.Delete(ctx, name)
 }
 
 func TestClearFencesLateWritesAndRetriesAfterRestart(t *testing.T) {

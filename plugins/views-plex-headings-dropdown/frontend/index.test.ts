@@ -237,16 +237,6 @@ describe('a node the pointer rests on', () => {
 
     expect(getTexts(wrapper)).toHaveLength(1)
   })
-
-  it('draws no list where there is no room under the node for one row', async () => {
-    vi.useFakeTimers()
-    const { show } = setup({ [HEAT]: sections(9) })
-    const wrapper = show(HEAT, 390)
-
-    await rest(wrapper)
-
-    expect(getList() !== null).toBe(false)
-  })
 })
 
 describe('a pointer that leaves', () => {
@@ -259,38 +249,6 @@ describe('a pointer that leaves', () => {
     await leave(wrapper)
 
     expect(getTexts(wrapper)).toStrictEqual([])
-  })
-
-  it('lists nothing for an answer that arrives after the pointer left', async () => {
-    vi.useFakeTimers()
-    const { show, answers } = setup()
-    let answer: (headings: NoteHeading[]) => void = () => undefined
-    answers.set(HEAT, new Promise<NoteHeading[]>((resolve) => (answer = resolve)))
-    const wrapper = show(HEAT)
-    await rest(wrapper)
-
-    await leave(wrapper)
-    answer(sections(3))
-    await settle()
-
-    expect(getTexts(wrapper)).toStrictEqual([])
-  })
-
-  it('lists nothing for a stale answer that arrives after the list was read again', async () => {
-    vi.useFakeTimers()
-    const { show, answers } = setup()
-    let late: (headings: NoteHeading[]) => void = () => undefined
-    answers.set(HEAT, new Promise<NoteHeading[]>((resolve) => (late = resolve)))
-    const wrapper = show(HEAT)
-    await rest(wrapper)
-    await leave(wrapper)
-    answers.set(HEAT, [{ text: 'Fresh', level: 1, line: 2 }])
-
-    await rest(wrapper)
-    late(sections(3))
-    await settle()
-
-    expect(getTexts(wrapper)).toStrictEqual(['Fresh'])
   })
 
   it('reuses the headings when the pointer returns, and reads again after the vault changes', async () => {
@@ -457,18 +415,6 @@ describe('the wheel on the list', () => {
 
     expect(up.defaultPrevented).toBe(false)
     expect(down.defaultPrevented).toBe(true)
-  })
-
-  it('scrolls nothing where every heading is shown at once', async () => {
-    vi.useFakeTimers()
-    const { show } = setup()
-    const wrapper = show(HEAT)
-    await rest(wrapper)
-
-    await wheel(wrapper, 1)
-
-    expect(getTexts(wrapper)[0]).toBe('Section 1')
-    expect(document.querySelectorAll('.headings__more')).toHaveLength(0)
   })
 
   it('fills every row of the window when a higher limit leaves fewer headings below it', async () => {

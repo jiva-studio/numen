@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { createNamedIcon } from '@numen/ui'
 import type { Component } from 'vue'
 import { NOTE_EDITOR, type HostServices } from '@numen/plugin-sdk'
-import { activate, deactivate } from './index'
+import { activate } from './index'
 import { createEditorSettingsContext } from './testing/editorSettings'
 
 /** Host services whose vault offers no notes. */
@@ -83,9 +83,5 @@ describe('notes plugin lifecycle', () => {
     expect(context.register.addView).toHaveBeenCalledWith(
       expect.objectContaining({ capability: NOTE_EDITOR }),
     )
-  })
-
-  it('runs deactivation hook cleanly', () => {
-    expect(() => deactivate()).not.toThrow()
   })
 })

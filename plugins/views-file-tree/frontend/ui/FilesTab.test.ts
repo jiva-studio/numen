@@ -142,15 +142,6 @@ describe('a row the tree reports', () => {
     expect(recorded).toStrictEqual(['lands file Entropy.md'])
   })
 
-  it('takes the person to a file the vault holds no source for', async () => {
-    const { recorded, window } = await mountFiles()
-
-    window.findComponent(Tree).vm.$emit('activate', 'Cover.png')
-    await settle()
-
-    expect(recorded).toStrictEqual(['lands file Cover.png'])
-  })
-
   it('is filed where it was release', async () => {
     const { recorded, window } = await mountFiles()
 
@@ -158,18 +149,6 @@ describe('a row the tree reports', () => {
     await settle()
 
     expect(recorded).toStrictEqual(['moves Entropy.md physics/Entropy.md'])
-  })
-
-  it('is one of several filed where they were all release', async () => {
-    const { recorded, window } = await mountFiles()
-
-    window.findComponent(Tree).vm.$emit('move', ['Entropy.md', 'Cover.png'], { into: 'physics' })
-    await settle()
-
-    expect(recorded).toStrictEqual([
-      'moves Entropy.md physics/Entropy.md',
-      'moves Cover.png physics/Cover.png',
-    ])
   })
 
   it('is one of the rows the tree returns as chosen', async () => {

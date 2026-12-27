@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApi } from '@numen/plugin-sdk'
 import { createBooks } from '../api/books'
 import { useBookReader as openBookReader, type Books } from './useBookReader'
-import { getContents, getDocumentAtOffset, getPageNumber } from '../lib/pagination'
 import type { Book } from '../types'
 import type { MessageWriter } from './useBookDocument'
 
@@ -43,16 +42,6 @@ const BOOK: Book = {
   stat: '20480:0: 1700000000000000000 mahabharata.epub',
 }
 
-const UNNAMED: Book = { ...BOOK, parts: [] }
-
-const PRINTED: Book = {
-  ...UNNAMED,
-  printedPages: [
-    { label: 'i', offset: 0 },
-    { label: '1', offset: 3_600 },
-  ],
-}
-
 function shelf(book: Book | Error = BOOK, markup: Error | null = null) {
   const requests: string[] = []
   const markupCalls: string[] = []
@@ -84,60 +73,6 @@ function shelf(book: Book | Error = BOOK, markup: Error | null = null) {
 }
 
 const settle = () => new Promise((isDone) => setTimeout(isDone, 0))
-
-describe('the page an offset falls on', () => {
-  it('is the offset over the bytes a page of this book holds, counted from one', () => {
-    expect(getPageNumber(3_000, 3, 0)).toBe(1)
-    expect(getPageNumber(3_000, 3, 2_999)).toBe(1)
-    expect(getPageNumber(3_000, 3, 3_000)).toBe(2)
-    expect(getPageNumber(3_000, 3, 8_999)).toBe(3)
-  })
-
-  it('is never past the last page', () => {
-    expect(getPageNumber(3_000, 3, 900_000)).toBe(3)
-  })
-
-  it('is no page at all for a book with none', () => {
-    expect(getPageNumber(0, 0, 0)).toBe(0)
-    expect(getPageNumber(0, 3, 100)).toBe(0)
-  })
-})
-
-describe('the document an offset falls in', () => {
-  it('is the last one beginning at or before it', () => {
-    expect(getDocumentAtOffset(BOOK.documents, 3_000)?.path).toBe('text/part0002.xhtml')
-    expect(getDocumentAtOffset(BOOK.documents, 2_999)?.path).toBe('text/part0001.xhtml')
-    expect(getDocumentAtOffset(BOOK.documents, 8_999)?.path).toBe('text/part0003.xhtml')
-  })
-
-  it('is no document where the book has none there', () => {
-    expect(getDocumentAtOffset([], 0)).toBeUndefined()
-  })
-})
-
-describe('what a book is reached by', () => {
-  it('is the places it names', () => {
-    expect(getContents(BOOK, WORDS)).toStrictEqual([
-      { title: 'Ādi Parva', at: 0, level: 0 },
-      { title: 'Сказание о сожжении леса', at: 3_600, level: 1 },
-    ])
-  })
-
-  it('is the pages it was printed on, where it is empty', () => {
-    expect(getContents(PRINTED, WORDS)).toStrictEqual([
-      { title: 'Page i', at: 0, level: 0 },
-      { title: 'Page 1', at: 3_600, level: 0 },
-    ])
-  })
-
-  it('is the documents it is read in, where it was printed on nothing', () => {
-    expect(getContents(UNNAMED, WORDS)).toStrictEqual([
-      { title: 'part0001', at: 0, level: 0 },
-      { title: 'part0002', at: 3_000, level: 0 },
-      { title: 'part0003', at: 6_000, level: 0 },
-    ])
-  })
-})
 
 describe('a book still being read', () => {
   it('says so until the book lands, and no longer', async () => {

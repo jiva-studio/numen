@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
 
@@ -23,8 +23,8 @@ const (
 	runID      = "00000000-0000-4000-8000-000000000005"
 )
 
-func createArchive() (*archive.Archive, *hosttest.Store, *clocktest.Fake) {
-	store := hosttest.New("writing").Store()
+func createArchive() (*archive.Archive, *testsupport.Folder, *clocktest.Fake) {
+	store := testsupport.NewFolder()
 	clock := &clocktest.Fake{}
 	clock.Set(time.Date(2026, 12, 24, 8, 40, 0, 0, time.UTC))
 	return archive.New("writing", records.New(store), clock), store, clock
@@ -88,7 +88,7 @@ func TestTwoWindowsCanDispatchAQuestionOnce(t *testing.T) {
 }
 
 type failingCatalog struct {
-	*hosttest.Store
+	*testsupport.Folder
 	writes int
 }
 
@@ -99,12 +99,12 @@ func (s *failingCatalog) Write(ctx context.Context, name string, content []byte)
 			return errors.New("disk full")
 		}
 	}
-	return s.Store.Write(ctx, name, content)
+	return s.Folder.Write(ctx, name, content)
 }
 
 func TestRetryAfterTheCatalogWriteFailsKeepsTheQuestion(t *testing.T) {
 	_, store, clock := createArchive()
-	a := archive.New("writing", records.New(&failingCatalog{Store: store, writes: 0}), clock)
+	a := archive.New("writing", records.New(&failingCatalog{Folder: store, writes: 0}), clock)
 	if _, err := a.BeginTurn(t.Context(), createQuestion()); err == nil {
 		t.Fatal("the missing catalog acknowledgment was accepted")
 	}
@@ -175,12 +175,12 @@ func TestFailedFinalWritePreservesAnInterruptedQuestionForRetry(t *testing.T) {
 	a := archive.NewWithRetention("writing", records.New(store), clock, getDayPolicy(t))
 	begin(t, a, createQuestion())
 	clock.Advance(24 * time.Hour)
-	store.Refuse("turn-"+chatID+"-0000000000000000.json", errors.New("disk full"))
+	store.SetError("turn-"+chatID+"-0000000000000000.json", errors.New("disk full"))
 	output := archive.Output{ChatID: chatID, RunID: runID, Text: "first", Sequence: 1, Status: conversation.Completed}
 	if err := a.FinishTurn(t.Context(), output); err == nil {
 		t.Fatal("the failed write was accepted")
 	}
-	store.Refuse("turn-"+chatID+"-0000000000000000.json", nil)
+	store.SetError("turn-"+chatID+"-0000000000000000.json", nil)
 	if err := archive.CheckExpiry(t.Context(), a); err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,9 @@ func TestMissingOrDamagedCatalogCannotRestoreOrphans(t *testing.T) {
 	if _, err := a.ListChats(t.Context(), archive.Query{}); !errors.Is(err, conversation.ErrCorrupt) {
 		t.Fatalf("missing catalog: %v", err)
 	}
-	store.WriteFile("catalog.json", []byte("{"))
+	if err := store.Write(t.Context(), "catalog.json", []byte("{")); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := a.ListChats(t.Context(), archive.Query{}); !errors.Is(err, conversation.ErrCorrupt) {
 		t.Fatalf("damaged catalog: %v", err)
 	}
@@ -217,11 +219,11 @@ func TestInterruptedDeletionFinishesOnReopen(t *testing.T) {
 	a, store, clock := createArchive()
 	begin(t, a, createQuestion())
 	name := "turn-" + chatID + "-0000000000000000.json"
-	store.Refuse(name, errors.New("file busy"))
+	store.SetError(name, errors.New("file busy"))
 	if err := a.Delete(t.Context(), chatID); err == nil {
 		t.Fatal("the unfinished deletion was accepted")
 	}
-	store.Refuse(name, nil)
+	store.SetError(name, nil)
 	restarted := archive.New("writing", records.New(store), clock)
 	list, err := restarted.ListChats(t.Context(), archive.Query{})
 	if err != nil || len(list.Chats) != 0 {
@@ -236,11 +238,11 @@ func TestInterruptedDeletionFinishesOnReopen(t *testing.T) {
 func TestFailedDeleteDoesNotInterruptTheRun(t *testing.T) {
 	a, store, _ := createArchive()
 	begin(t, a, createQuestion())
-	store.Refuse("catalog.json", errors.New("disk full"))
+	store.SetError("catalog.json", errors.New("disk full"))
 	if err := a.Delete(t.Context(), chatID); err == nil {
 		t.Fatal("the failed deletion was accepted")
 	}
-	store.Refuse("catalog.json", nil)
+	store.SetError("catalog.json", nil)
 	if getPage(t, a, archive.Selection{ChatID: chatID}).Messages[1].IsInterrupted {
 		t.Fatal("the failed deletion interrupted the run")
 	}
@@ -258,7 +260,7 @@ func TestListReadsOnlyTheCatalogAndBindsTheCursor(t *testing.T) {
 	}
 	for _, file := range files {
 		if strings.HasPrefix(file.Name, "turn-") {
-			store.Refuse(file.Name, errors.New("unexpected transcript read"))
+			store.SetError(file.Name, errors.New("unexpected transcript read"))
 		}
 	}
 	list, err := a.ListChats(t.Context(), archive.Query{Limit: 1})

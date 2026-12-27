@@ -1,8 +1,6 @@
 {
   "keptBy": "#4985 the packages that still import the fake host; a line is only deleted, and the list ends with the fake",
   "importers": [
-    "plugins/agents-chat-history/backend/service",
-    "plugins/agents-chat-history/backend/usecase/archive",
     "plugins/agents-tools-vault/backend/service",
     "plugins/engines-ocr/backend/service",
     "plugins/engines-ocr/backend/usecase/feed",

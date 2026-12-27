@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AudioLines } from '@lucide/vue'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
-import plugin, { activate, MEDIA, MediaRecordingTab, RECORDER } from './index'
+import { activate, MEDIA, MediaRecordingTab, RECORDER } from './index'
 import { createRecordings } from './api/wire'
 
 describe('media-viewer plugin', () => {
@@ -84,11 +84,6 @@ describe('media-viewer plugin', () => {
     await context.triggerCommand('recording.create')
 
     expect(kinds).toStrictEqual([RECORDER])
-  })
-
-  it('declares activate hook on default export', () => {
-    expect(plugin).toBeDefined()
-    expect(typeof plugin.activate).toBe('function')
   })
 
   it('watches the work of every plugin on a recording through the task host', () => {

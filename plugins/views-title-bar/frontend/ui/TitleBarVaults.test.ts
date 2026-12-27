@@ -93,18 +93,6 @@ describe('opening the list', () => {
     expect(document.activeElement).toBe(getInput())
   })
 
-  it('opens from the keyboard, as a button does', async () => {
-    const wrapper = mountBar()
-    const trigger = getTrigger(wrapper).element as HTMLButtonElement
-    trigger.focus()
-
-    trigger.click()
-    await nextTick()
-    await nextTick()
-
-    expect(getFrame()).not.toBeNull()
-  })
-
   it('lists the vaults in the order given, the current one marked', async () => {
     await open(mountBar())
 

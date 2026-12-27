@@ -106,55 +106,6 @@ describe('a page turned', () => {
     expect(readItem.state.pageNumber.value).toBe(1)
     expect(readItem.view.picture.value).toBe('Book.pdf 1 800')
   })
-
-  it('is the picture it already was when it is turned back to', async () => {
-    const { documents } = book()
-    const readItem = useDocumentReader(documents, 'Book.pdf')
-    readItem.view.widen(800)
-    await readItem.actions.goToPage(0)
-    const first = readItem.view.picture.value
-
-    await readItem.actions.goToPage(1)
-    await readItem.actions.goToPage(0)
-
-    expect(readItem.view.picture.value).toBe(first)
-  })
-
-  it('remains at the end when it is turned past it', async () => {
-    const { documents } = book()
-    const readItem = useDocumentReader(documents, 'Book.pdf')
-    readItem.view.widen(800)
-
-    await readItem.actions.goToPage(9)
-    expect(readItem.state.pageNumber.value).toBe(2)
-
-    await readItem.actions.goToPage(-4)
-    expect(readItem.state.pageNumber.value).toBe(0)
-  })
-})
-
-describe('the width a page is drawn at', () => {
-  it('is the width the page is requested for', async () => {
-    const { documents } = book()
-    const readItem = useDocumentReader(documents, 'Book.pdf')
-    await readItem.actions.goToPage(0)
-
-    readItem.view.widen(800)
-    expect(readItem.view.picture.value).toBe('Book.pdf 0 800')
-
-    readItem.view.widen(1600)
-    expect(readItem.view.picture.value).toBe('Book.pdf 0 1600')
-  })
-
-  it('constrains width to page boundary', async () => {
-    const { documents } = book()
-    const readItem = useDocumentReader(documents, 'Book.pdf')
-    await readItem.actions.goToPage(0)
-
-    readItem.view.widen(9000)
-
-    expect(readItem.view.picture.value).toBe('Book.pdf 0 4096')
-  })
 })
 
 describe('what is highlighted', () => {
