@@ -13,14 +13,31 @@ export class FileTreeDriver {
     return new FileTree(this.scenario.page)
   }
 
-  private async getRow(entryPath: string): Promise<Locator> {
+  private async showTree(): Promise<void> {
     await this.scenario.ensureWorkspace()
     await this.scenario.closePalette()
     await this.tree.showTab()
-    for (const folder of getAncestors(entryPath)) await this.tree.expandFolder(folder)
+  }
+
+  private async getRow(entryPath: string, deadline?: number): Promise<Locator> {
+    const getTimeout = (): number | undefined => (deadline === undefined ? undefined : Math.max(1, deadline - Date.now()))
+    await this.showTree()
+    for (const folder of getAncestors(entryPath)) await this.tree.expandFolder(folder, getTimeout())
     const row = this.tree.getRow(entryPath)
-    await expect(row).toBeVisible()
+    await expect(row).toBeVisible({ timeout: getTimeout() })
     return row
+  }
+
+  /** Expects the tree to show the file or the folder before the deadline, a time in milliseconds. */
+  async expectRow(entryPath: string, deadline: number): Promise<void> {
+    await this.getRow(entryPath, deadline)
+  }
+
+  /** The paths of the rows the tree shows, with the folder unfolded; "." is the top of the vault. */
+  async listShownRows(folder: string): Promise<string[]> {
+    if (folder === '.') await this.showTree()
+    else await this.tree.expand(await this.getRow(folder))
+    return this.tree.listRows()
   }
 
   private async getEntryRow(entry: string, entryPath: string): Promise<Locator> {
