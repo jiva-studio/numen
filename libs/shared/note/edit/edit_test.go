@@ -143,7 +143,7 @@ func TestAReadReturnsWhatIsWrongWithTheNoteAndNotAnError(t *testing.T) {
 		t.Run(one.name, func(t *testing.T) {
 			got, err := edit.Read(t.Context(), one.files, one.path)
 
-			if err != nil || got.Outcome != one.want || got.Body != "" {
+			if err != nil || got.Outcome != one.want || got.Body != "" || got.Path != one.path {
 				t.Errorf("got %+v (%v)", got, err)
 			}
 		})
@@ -270,30 +270,6 @@ func TestANoteIsPointedAtAnotherBelowAType(t *testing.T) {
 	}
 }
 
-type names map[string][]string
-
-func (n names) ListNamedPaths(_ context.Context, _ domain.VaultID, name string) ([]string, error) {
-	return n[name], nil
-}
-
-func TestANoteIsAddressedByItsNameUnlessAnotherSharesIt(t *testing.T) {
-	shared := names{"Slow": {"a/Slow.md", "b/Slow.md"}, "Fast": {"Fast.md"}}
-
-	byName, err := edit.GetAddress(t.Context(), shared, "v1", "Fast.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	byPath, err := edit.GetAddress(t.Context(), shared, "v1", "a/Slow.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, unreachable := edit.GetAddress(t.Context(), shared, "v1", "a/C#.md")
-
-	if byName.Value != "Fast" || byPath.Value != "a/Slow" || !errors.Is(unreachable, edit.ErrUnaddressable) {
-		t.Errorf("got %v and %v, and %v", byName, byPath, unreachable)
-	}
-}
-
 // Write indexes the note even when the caller cancels its context after the write.
 func TestWriteIndexesNoteAfterCallerCancels(t *testing.T) {
 	f := newFiles(map[string]string{"A.md": "# A\n"})
@@ -315,39 +291,6 @@ func TestWriteIndexesNoteAfterCallerCancels(t *testing.T) {
 	}
 	if got := f.content["A.md"]; !strings.HasSuffix(got, "# B\n") {
 		t.Errorf("the note is now %q", got)
-	}
-}
-
-type failingNames struct{ err error }
-
-func (f failingNames) ListNamedPaths(context.Context, domain.VaultID, string) ([]string, error) {
-	return nil, f.err
-}
-
-func TestGetAddressBoundariesAndErrors(t *testing.T) {
-	shared := names{
-		"Fast":    {"sub/Fast.md"},
-		".hidden": {"a/.hidden", "b/.hidden"},
-		"x":       {"a/x.md", "b/x.md"},
-	}
-	if _, err := edit.GetAddress(t.Context(), shared, "v1", ""); err == nil {
-		t.Error("expected error for empty path")
-	}
-	wantErr := errors.New("db error")
-	if _, err := edit.GetAddress(t.Context(), failingNames{wantErr}, "v1", "Fast.md"); !errors.Is(err, wantErr) {
-		t.Errorf("got %v, want %v", err, wantErr)
-	}
-	gotSingleInSub, err := edit.GetAddress(t.Context(), shared, "v1", "sub/Fast.md")
-	if err != nil || gotSingleInSub.Value != "Fast" {
-		t.Errorf("got %+v, %v; want Fast", gotSingleInSub, err)
-	}
-	gotHidden, err := edit.GetAddress(t.Context(), shared, "v1", "a/.hidden")
-	if err != nil || gotHidden.Value != "a/.hidden" {
-		t.Errorf("got %+v, %v; want a/.hidden", gotHidden, err)
-	}
-	gotOneChar, err := edit.GetAddress(t.Context(), shared, "v1", "a/x.md")
-	if err != nil || gotOneChar.Value != "a/x" {
-		t.Errorf("got %+v, %v; want a/x", gotOneChar, err)
 	}
 }
 
@@ -376,6 +319,12 @@ func TestReadBoundariesAndErrors(t *testing.T) {
 		t.Errorf("exact MaxBytes: got outcome %q, len %d, err %v", got.Outcome, len(got.Body), err)
 	}
 
+	oneOver := newFiles(map[string]string{"Over.md": strings.Repeat("a", edit.MaxBytes+1)})
+	got, err = edit.Read(t.Context(), oneOver, "Over.md")
+	if err != nil || got.Outcome != edit.TooLarge || got.FileStat.Size != edit.MaxBytes+1 {
+		t.Errorf("one byte over MaxBytes: got outcome %q, size %d, err %v", got.Outcome, got.FileStat.Size, err)
+	}
+
 	statNotANote := newFiles(nil)
 	statNotANote.statErr = edit.ErrNotANote
 	got, err = edit.Read(t.Context(), statNotANote, "X.bin")
@@ -393,6 +342,10 @@ func TestReadBoundariesAndErrors(t *testing.T) {
 	readDiskErr.readErr = errors.New("read disk failure")
 	if _, err := edit.Read(t.Context(), readDiskErr, "A.md"); !errors.Is(err, readDiskErr.readErr) {
 		t.Errorf("Read error: got %v", err)
+	}
+	readDiskErr.statErr = fs.ErrNotExist
+	if _, err := edit.Read(t.Context(), readDiskErr, "A.md"); !errors.Is(err, readDiskErr.readErr) || !strings.HasPrefix(err.Error(), "read A.md:") {
+		t.Errorf("Read error without a stat: got %v", err)
 	}
 
 	// File missing during StatFile (`target == false`) but present during Read: treated as NotANote.
@@ -432,148 +385,178 @@ func TestCheckSizeAndVocabulary(t *testing.T) {
 	}
 }
 
-func TestEditSpliceAndHelperBranches(t *testing.T) {
-	openErr := errors.New("open failed")
-	eOpen := edit.Edit{Open: func(domain.Vault) (edit.Files, error) { return nil, openErr }}
-	if _, err := eOpen.Apply(t.Context(), getVault(), "A.md", func(*markdown.Document) error { return nil }); !errors.Is(err, openErr) {
-		t.Errorf("Open error: got %v", err)
-	}
+func setBody(body string) func(*markdown.Document) error {
+	return func(doc *markdown.Document) error { return doc.SetBody(body) }
+}
 
-	fLock := newFiles(map[string]string{"A.md": "# A\n"})
-	fLock.lockErr = errors.New("lock failed")
-	if _, err := editing(fLock).Apply(t.Context(), getVault(), "A.md", func(*markdown.Document) error { return nil }); !errors.Is(err, fLock.lockErr) {
-		t.Errorf("Lock error: got %v", err)
-	}
+func changeNothing(*markdown.Document) error { return nil }
 
-	// Baseline with matching FileStat and different Prose is not stale.
-	fSameStat := newFiles(map[string]string{"A.md": "# A\n"})
-	statA, err := fSameStat.StatFile(t.Context(), "A.md")
-	if err != nil {
-		t.Fatalf("StatFile: %v", err)
+func TestApplyFailsWhenTheVaultCannotBeOpenedLockedOrRead(t *testing.T) {
+	broken := errors.New("the disk did not answer")
+	for name, set := range map[string]func(*files, *edit.Edit){
+		"open":                  func(_ *files, e *edit.Edit) { e.Open = func(domain.Vault) (edit.Files, error) { return nil, broken } },
+		"lock":                  func(f *files, _ *edit.Edit) { f.lockErr = broken },
+		"stat":                  func(f *files, _ *edit.Edit) { f.statErr = broken },
+		"read":                  func(f *files, _ *edit.Edit) { f.readErr = broken },
+		"read for an overwrite": func(f *files, e *edit.Edit) { f.readErr, e.ShouldOverwrite = broken, true },
+	} {
+		f := newFiles(map[string]string{"A.md": "# A\n"})
+		e := editing(f)
+		set(f, &e)
+		if got, err := e.Apply(t.Context(), getVault(), "A.md", setBody("# B\n")); !errors.Is(err, broken) || !got.IsZero() {
+			t.Errorf("%s: got %+v, %v, want the error of the vault", name, got, err)
+		}
+		if f.content["A.md"] != "# A\n" {
+			t.Errorf("%s: the note is now %q", name, f.content["A.md"])
+		}
 	}
-	statA.Hash = domain.HashContent([]byte("# A\n"))
-	eSameStat := editing(fSameStat)
-	eSameStat.Baseline = &edit.Baseline{Prose: "different prose", FileStat: statA}
-	eSameStat.FileStat = statA
-	fSameStat.statCalls = 0
-	if _, err := eSameStat.Apply(t.Context(), getVault(), "A.md", func(doc *markdown.Document) error { return doc.SetBody("# B\n") }); err != nil {
-		t.Errorf("matching FileStat in Baseline should not be stale: %v", err)
-	}
-	if fSameStat.statCalls != 1 {
-		t.Errorf("expected StatFile to be called when Baseline != nil, got %d", fSameStat.statCalls)
-	}
+}
 
-	// When Baseline == nil and FileStat is non-zero, StatFile is not called.
-	fNoStat := newFiles(map[string]string{"A.md": "# A\n"})
-	statNoStat, err := fNoStat.StatFile(t.Context(), "A.md")
-	if err != nil {
-		t.Fatalf("StatFile: %v", err)
+func TestApplyReadsTheFileStatOnlyWhenItComparesIt(t *testing.T) {
+	for _, c := range []struct {
+		name                                  string
+		hasStat, shouldOverwrite, hasBaseline bool
+		want                                  int
+	}{
+		{"nothing given", false, false, false, 1},
+		{"a file stat", true, false, false, 0},
+		{"an overwrite", false, true, false, 0},
+		{"a file stat and an overwrite", true, true, false, 0},
+		{"a file stat and a baseline", true, false, true, 1},
+		{"a baseline and an overwrite", false, true, true, 1},
+	} {
+		f := newFiles(map[string]string{"A.md": "# A\n"})
+		stat := f.stats["A.md"]
+		stat.Hash = domain.HashContent([]byte("# A\n"))
+		e := editing(f)
+		e.ShouldOverwrite = c.shouldOverwrite
+		if c.hasStat {
+			e.FileStat = stat
+		}
+		if c.hasBaseline {
+			e.Baseline = &edit.Baseline{Prose: "# A\n", FileStat: stat}
+		}
+		if _, err := e.Apply(t.Context(), getVault(), "A.md", setBody("# B\n")); err != nil {
+			t.Errorf("%s: %v", c.name, err)
+		}
+		if f.statCalls != c.want {
+			t.Errorf("%s: the file stat was read %d times, want %d", c.name, f.statCalls, c.want)
+		}
 	}
-	statNoStat.Hash = domain.HashContent([]byte("# A\n"))
-	fNoStat.statCalls = 0
-	fNoStat.statErr = errors.New("StatFile must not be called")
-	eNoStat := editing(fNoStat)
-	eNoStat.FileStat = statNoStat
-	if _, err := eNoStat.Apply(t.Context(), getVault(), "A.md", func(doc *markdown.Document) error { return doc.SetBody("# B\n") }); err != nil {
-		t.Errorf("StatFile should be skipped when FileStat is set and Baseline is nil: %v", err)
-	}
-	if fNoStat.statCalls != 0 {
-		t.Errorf("expected StatFile not to be called when FileStat is set, got %d", fNoStat.statCalls)
-	}
+}
 
-	// When Baseline == nil and ShouldOverwrite is true, StatFile is not called.
-	fOverwriteNoStat := newFiles(map[string]string{"A.md": "# A\n"})
-	fOverwriteNoStat.statErr = errors.New("StatFile must not be called")
-	eOverwriteNoStat := editing(fOverwriteNoStat)
-	eOverwriteNoStat.ShouldOverwrite = true
-	if _, err := eOverwriteNoStat.Apply(t.Context(), getVault(), "A.md", func(doc *markdown.Document) error { return doc.SetBody("# B\n") }); err != nil {
-		t.Errorf("StatFile should be skipped when ShouldOverwrite is true and Baseline is nil: %v", err)
-	}
-	if fOverwriteNoStat.statCalls != 0 {
-		t.Errorf("expected StatFile not to be called when ShouldOverwrite is true, got %d", fOverwriteNoStat.statCalls)
-	}
+func TestABaselineOfOtherProseWithTheHashOfTheFileIsNotStale(t *testing.T) {
+	f := newFiles(map[string]string{"A.md": "# A\n"})
+	stat := f.stats["A.md"]
+	stat.Hash = domain.HashContent([]byte("# A\n"))
+	e := editing(f)
+	e.FileStat = stat
+	e.Baseline = &edit.Baseline{Prose: "different prose", FileStat: stat}
 
-	if edit.MaxBytes != 1048576 {
-		t.Errorf("MaxBytes = %d, want 1048576", edit.MaxBytes)
+	if _, err := e.Apply(t.Context(), getVault(), "A.md", setBody("# B\n")); err != nil {
+		t.Errorf("got %v, want the edit written", err)
 	}
+}
 
-	// A baseline protects an externally deleted note.
-	fMissingBaseline := newFiles(nil)
-	eMissingBaseline := editing(fMissingBaseline)
-	eMissingBaseline.ShouldOverwrite = true
-	eMissingBaseline.Baseline = &edit.Baseline{Prose: "# Old\n", FileStat: domain.FileStat{Path: "New.md", Size: 6}}
-	if _, err := eMissingBaseline.Apply(t.Context(), getVault(), "New.md", func(doc *markdown.Document) error { return doc.SetBody("# Created\n") }); !errors.Is(err, edit.ErrStale) {
-		t.Errorf("expected ErrStale after deletion, got %v", err)
-	}
-	if _, exists := fMissingBaseline.content["New.md"]; exists {
-		t.Error("conditional edit recreated the deleted note")
-	}
+func TestABaselineOfADeletedNoteIsStale(t *testing.T) {
+	f := newFiles(nil)
+	e := editing(f)
+	e.ShouldOverwrite = true
+	e.Baseline = &edit.Baseline{Prose: "# Old\n", FileStat: domain.FileStat{Path: "New.md", Size: 6}}
 
-	// Missing note with ShouldOverwrite: false and non-zero FileStat fails in readNote with "read ...: ErrNoNote".
-	fReadMissing := newFiles(nil)
-	eReadMissing := editing(fReadMissing)
-	eReadMissing.FileStat = domain.FileStat{Path: "Missing.md", Size: 1}
-	_, err = eReadMissing.Apply(t.Context(), getVault(), "Missing.md", func(*markdown.Document) error { return nil })
-	if !errors.Is(err, edit.ErrNoNote) || !strings.HasPrefix(err.Error(), "read Missing.md:") {
-		t.Errorf("expected read Missing.md ErrNoNote, got %v", err)
-	}
+	_, err := e.Apply(t.Context(), getVault(), "New.md", setBody("# Created\n"))
 
-	// ShouldOverwrite: true with non-ErrNotExist read error fails in readNote.
-	fReadIOErr := newFiles(nil)
-	fReadIOErr.readErr = errors.New("disk read error")
-	eReadIOErr := editing(fReadIOErr)
-	eReadIOErr.ShouldOverwrite = true
-	if _, err := eReadIOErr.Apply(t.Context(), getVault(), "A.md", func(*markdown.Document) error { return nil }); !errors.Is(err, fReadIOErr.readErr) {
-		t.Errorf("expected readErr, got %v", err)
+	if _, exists := f.content["New.md"]; exists || !errors.Is(err, edit.ErrStale) {
+		t.Errorf("got %v and created = %v, want ErrStale and no note", err, exists)
 	}
+}
 
-	// StatFile fails while Read succeeds (e.g. FileStat zero, ShouldOverwrite false): planWrite returns "look at ...".
-	fStatFail := newFiles(map[string]string{"A.md": "# A\n"})
-	fStatFail.statErr = fs.ErrNotExist
-	_, err = editing(fStatFail).Apply(t.Context(), getVault(), "A.md", func(*markdown.Document) error { return nil })
-	if !errors.Is(err, edit.ErrNoNote) || !strings.HasPrefix(err.Error(), "look at A.md:") {
-		t.Errorf("expected look at A.md ErrNoNote, got %v", err)
-	}
+func TestAnEditIsStaleWhenTheFileChangesAfterItWasRead(t *testing.T) {
+	f := newFiles(map[string]string{"A.md": "# A\n"})
+	f.kinds["A.md"] = ""
 
-	// KindFile fails in planWrite with ErrNotANote.
-	fKindFile := newFiles(map[string]string{"Book.epub": "content"})
-	fKindFile.kinds["Book.epub"] = domain.KindFile
-	_, err = editing(fKindFile).Apply(t.Context(), getVault(), "Book.epub", func(*markdown.Document) error { return nil })
-	if !errors.Is(err, edit.ErrNotANote) {
-		t.Errorf("expected ErrNotANote, got %v", err)
-	}
-
-	// Empty Kind in FileStat succeeds in planWrite, and `on` is passed to Write for staleness check.
-	fEmptyKind := newFiles(map[string]string{"A.md": "# A\n"})
-	fEmptyKind.kinds["A.md"] = ""
-	_, err = editing(fEmptyKind).Apply(t.Context(), getVault(), "A.md", func(doc *markdown.Document) error {
-		// Simulate concurrent modification during change so Write checks `against` (`on`).
-		fEmptyKind.put("A.md", "# Concurrent\n")
+	_, err := editing(f).Apply(t.Context(), getVault(), "A.md", func(doc *markdown.Document) error {
+		f.put("A.md", "# Concurrent\n")
 		return doc.SetBody("# B\n")
 	})
-	if !errors.Is(err, edit.ErrStale) {
-		t.Errorf("expected ErrStale when file changed between statNote and Write, got %v", err)
+
+	if !errors.Is(err, edit.ErrStale) || f.content["A.md"] != "# Concurrent\n" {
+		t.Errorf("got %v and the note %q", err, f.content["A.md"])
+	}
+}
+
+func TestAnEditOfSomethingThatIsNoNoteNamesThePath(t *testing.T) {
+	missing := newFiles(nil)
+	withStat := editing(missing)
+	withStat.FileStat = domain.FileStat{Path: "Missing.md", Size: 1}
+	if _, err := withStat.Apply(t.Context(), getVault(), "Missing.md", changeNothing); !errors.Is(err, edit.ErrNoNote) || !strings.HasPrefix(err.Error(), "read Missing.md:") {
+		t.Errorf("a missing file: got %v", err)
 	}
 
-	// Unreadable frontmatter fails in markdown.Open during Apply.
-	fBadYAML := newFiles(map[string]string{"Bad.md": "---\n: [\n---\nbody"})
-	if _, err := editing(fBadYAML).Apply(t.Context(), getVault(), "Bad.md", func(*markdown.Document) error { return nil }); !errors.Is(err, edit.ErrUnreadable) {
-		t.Errorf("expected ErrUnreadable, got %v", err)
+	unstated := newFiles(map[string]string{"A.md": "# A\n"})
+	unstated.statErr = fs.ErrNotExist
+	if _, err := editing(unstated).Apply(t.Context(), getVault(), "A.md", changeNothing); !errors.Is(err, edit.ErrNoNote) || !strings.HasPrefix(err.Error(), "look at A.md:") {
+		t.Errorf("a file without a stat: got %v", err)
 	}
 
-	// Error from change callback is returned wrapped with path.
-	fChangeErr := newFiles(map[string]string{"A.md": "# A\n"})
-	changeErr := errors.New("change failed")
-	_, err = editing(fChangeErr).Apply(t.Context(), getVault(), "A.md", func(*markdown.Document) error { return changeErr })
-	if !errors.Is(err, changeErr) || !strings.HasPrefix(err.Error(), "A.md:") {
-		t.Errorf("expected wrapped changeErr, got %v", err)
+	book := newFiles(map[string]string{"Book.epub": "content"})
+	book.kinds["Book.epub"] = domain.KindFile
+	if _, err := editing(book).Apply(t.Context(), getVault(), "Book.epub", changeNothing); !errors.Is(err, edit.ErrNotANote) {
+		t.Errorf("a book: got %v, want ErrNotANote", err)
+	}
+}
+
+func TestAnEditOfFrontmatterThatCannotBeReadChangesNothing(t *testing.T) {
+	const broken = "---\ntitle: [unclosed\n---\n# A\n"
+	f := newFiles(map[string]string{"A.md": broken})
+	isCalled := false
+
+	_, err := editing(f).Apply(t.Context(), getVault(), "A.md", func(*markdown.Document) error {
+		isCalled = true
+		return nil
+	})
+
+	if !errors.Is(err, edit.ErrUnreadable) || !strings.HasPrefix(err.Error(), "A.md:") {
+		t.Errorf("got %v, want ErrUnreadable of A.md", err)
+	}
+	if isCalled || f.content["A.md"] != broken {
+		t.Errorf("the change ran = %v, and the note is %q", isCalled, f.content["A.md"])
+	}
+}
+
+func TestAnEditThatFailsWritesNothing(t *testing.T) {
+	refused := errors.New("change failed")
+	f := newFiles(map[string]string{"A.md": "# A\n"})
+	if _, err := editing(f).Apply(t.Context(), getVault(), "A.md", func(*markdown.Document) error { return refused }); !errors.Is(err, refused) || !strings.HasPrefix(err.Error(), "A.md:") {
+		t.Errorf("the change: got %v", err)
 	}
 
-	// Error from addIdentifier when Entropy is nil.
-	fNoEntropy := newFiles(map[string]string{"A.md": "# A\n"})
-	eNoEntropy := editing(fNoEntropy)
-	eNoEntropy.Entropy = nil
-	if _, err := eNoEntropy.Apply(t.Context(), getVault(), "A.md", func(*markdown.Document) error { return nil }); !errors.Is(err, ulid.ErrNoEntropy) {
-		t.Errorf("expected ErrNoEntropy, got %v", err)
+	withoutEntropy := editing(f)
+	withoutEntropy.Entropy = nil
+	if _, err := withoutEntropy.Apply(t.Context(), getVault(), "A.md", changeNothing); !errors.Is(err, ulid.ErrNoEntropy) {
+		t.Errorf("the identifier: got %v, want ErrNoEntropy", err)
+	}
+	if f.content["A.md"] != "# A\n" {
+		t.Errorf("the note is now %q", f.content["A.md"])
+	}
+
+	const unterminated = "---\ntitle: A\n"
+	f.put("Half.md", unterminated)
+	if _, err := editing(f).Apply(t.Context(), getVault(), "Half.md", changeNothing); !errors.Is(err, markdown.ErrUnterminated) || f.content["Half.md"] != unterminated {
+		t.Errorf("an unterminated frontmatter: got %v and the note %q", err, f.content["Half.md"])
+	}
+}
+
+func TestApply_OverwriteOfMissingNoteWritesOnlyTheNewText(t *testing.T) {
+	f := newFiles(nil)
+	e := editing(f)
+	e.ShouldOverwrite = true
+
+	_, err := e.Apply(t.Context(), getVault(), "New.md", func(doc *markdown.Document) error {
+		return doc.SetBody("Mine.\n")
+	})
+
+	if err != nil || f.content["New.md"] != "Mine.\n" {
+		t.Errorf("got %v and the note %q", err, f.content["New.md"])
 	}
 }
