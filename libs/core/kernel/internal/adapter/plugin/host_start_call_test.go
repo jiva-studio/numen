@@ -70,14 +70,14 @@ func TestAStartingPluginHasThePermissionsOfItsManifest(t *testing.T) {
 	launches := holdLaunches(t, host)
 	result := startInBackground(t, host, workingPlugin)
 	launch := receive(t, "the launch", launches)
-	client := numenv1connect.NewPluginToolServiceClient(
+	client := numenv1connect.NewHostAccountServiceClient(
 		http.DefaultClient, address, connect.WithInterceptors(transport.CreateAuthInterceptor(launch.token)))
 
-	_, err := client.ListTools(t.Context(), connect.NewRequest(&v1.ListToolsRequest{}))
+	_, err := client.GetPublicIdentity(t.Context(), connect.NewRequest(&v1.GetPublicIdentityRequest{}))
 	close(launch.proceed)
 
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
-		t.Errorf("a starting plugin whose manifest does not declare the tools got %v, want permission denied", err)
+		t.Errorf("a starting plugin whose manifest does not declare the identity got %v, want permission denied", err)
 	}
 	if started := receive(t, "the end of the start", result); started.err != nil {
 		t.Fatalf("EnsureActive() = %v", started.err)
