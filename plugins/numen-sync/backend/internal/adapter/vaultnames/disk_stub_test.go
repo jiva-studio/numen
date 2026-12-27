@@ -118,9 +118,9 @@ func createPage(changes ...host.FileChange) host.FileChangePage {
 	return host.FileChangePage{Changes: changes, Next: host.FileChangeCursor{FeedID: "feed", Seq: int64(len(changes))}}
 }
 
-func createLoad(held ...host.FileChange) []host.FileChangePage {
+func createLoad(files ...host.FileChange) []host.FileChangePage {
 	// The end of the feed, the files of the vault, and the changes since that end.
-	return []host.FileChangePage{createPage(), createPage(held...), createPage()}
+	return []host.FileChangePage{createPage(), createPage(files...), createPage()}
 }
 
 func createChange(event string, source, seq int64, path string) host.FileChange {

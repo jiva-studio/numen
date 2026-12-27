@@ -44,27 +44,27 @@ func TestNotes_RemovesANoteOfADecomposedNameByItsComposedName(t *testing.T) {
 
 type absentStub struct {
 	ports.Absent
-	held, hash string
+	path, hash string
 }
 
 func (a *absentStub) EvictFile(_ context.Context, path, expectedHash string) error {
-	if path != a.held {
+	if path != a.path {
 		return host.ErrNotExist
 	}
-	a.held, a.hash = "", expectedHash
+	a.path, a.hash = "", expectedHash
 	return nil
 }
 
 func TestAbsent_EvictsAFileOfADecomposedNameByItsComposedName(t *testing.T) {
 	feed := createPagedFeed(t, newDiskStub(nil), createLoad(createChange(host.EventFileAdded, 1, 1, decomposed))...)
-	stub := &absentStub{held: decomposed}
+	stub := &absentStub{path: decomposed}
 	absent := vaultnames.New().GetAbsent(vaultID, feed, stub)
 
 	if err := absent.EvictFile(t.Context(), composed, "hash of the note"); err != nil {
 		t.Fatal(err)
 	}
 
-	if stub.held != "" || stub.hash != "hash of the note" {
-		t.Errorf("the host holds %q and was given the hash %q, want the file evicted by its hash", stub.held, stub.hash)
+	if stub.path != "" || stub.hash != "hash of the note" {
+		t.Errorf("the host holds %q and was given the hash %q, want the file evicted by its hash", stub.path, stub.hash)
 	}
 }
