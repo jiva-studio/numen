@@ -278,8 +278,11 @@ func (c *core) waitForIndexedExtension(t *testing.T, extension string) {
 				SourceCount string `json:"sourceCount"`
 			} `json:"extensions"`
 		}
-		if err := c.call(ctx, "numen.v1.SearchService/GetIndexStats", struct{}{}, &stats); err != nil || stats.Error != "" {
-			return fmt.Errorf("the core gave no index statistics: %v %s", err, stats.Error)
+		if err := c.call(ctx, "numen.v1.SearchService/GetIndexStats", struct{}{}, &stats); err != nil {
+			return err
+		}
+		if stats.Error != "" {
+			return fmt.Errorf("the core gave no index statistics: %s", stats.Error)
 		}
 		for _, one := range stats.Extensions {
 			if one.Extension == extension && one.SourceCount != "" {
