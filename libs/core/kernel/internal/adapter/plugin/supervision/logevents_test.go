@@ -66,3 +66,21 @@ func TestADeliveryEntryOmitsTheVaultOfAnEventWithoutOne(t *testing.T) {
 	RecordEventDelivery(rec.Record, "md.test.outline", "onCommand:run", "", nil)
 	checkOneEntry(t, rec, "Plugin event delivered", map[string]string{"plugin": "md.test.outline", "event": "onCommand:run"})
 }
+
+func TestDependencyLogRecordsOnlyTerminalStates(t *testing.T) {
+	t.Parallel()
+	var entries []domainlogs.Entry
+	record := func(entry domainlogs.Entry) { entries = append(entries, entry) }
+	RecordDependencyStatus(record, "model", plugin.DependencyStatus{State: plugin.DependencyStateProvisioning})
+	RecordDependencyStatus(record, "model", plugin.DependencyStatus{State: plugin.DependencyStateFailed, Error: "checksum mismatch"})
+	RecordDependencyStatus(record, "model", plugin.DependencyStatus{State: plugin.DependencyStateReady})
+	if len(entries) != 2 {
+		t.Fatalf("entries = %v", entries)
+	}
+	if entries[0].Level != domainlogs.LevelError || entries[0].Properties["dependency"] != `"model"` || entries[0].Properties["error"] != `"checksum mismatch"` {
+		t.Errorf("failure = %+v", entries[0])
+	}
+	if entries[1].Level != domainlogs.LevelInfo || entries[1].Message != "Plugin dependency ready" {
+		t.Errorf("ready = %+v", entries[1])
+	}
+}
