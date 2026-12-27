@@ -153,9 +153,7 @@ func (a *fakeAgent) handle() {
 	switch message["method"] {
 	case "initialize":
 		capabilities := map[string]any{"sessionCapabilities": map[string]any{"close": map[string]any{}}}
-		if a.behavior != "no-http" {
-			capabilities["mcpCapabilities"] = map[string]any{"http": true}
-		}
+		capabilities["mcpCapabilities"] = map[string]any{"http": true}
 		a.send(map[string]any{"id": id, "result": map[string]any{"protocolVersion": 1, "agentCapabilities": capabilities}})
 	case "session/new":
 		a.keepServer(message)
