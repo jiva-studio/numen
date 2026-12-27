@@ -155,46 +155,18 @@ func TestServeDeliversTheLastEventsToThePluginsWhileTheIndexIsOpen(t *testing.T)
 	o.requireReads(t)
 }
 
-// errorList keeps the errors the plugin host reports.
-type errorList struct {
-	mu   sync.Mutex
-	errs []error
-}
-
-func (l *errorList) add(err error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.errs = append(l.errs, err)
-}
-
-func (l *errorList) take() []error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	errs := l.errs
-	l.errs = nil
-	return errs
-}
-
-func TestServeEndsCleanlyAndReportsAPluginThatCannotStartOnItsLastEvent(t *testing.T) {
+func TestACommandSucceedsAndReportsAPluginThatCannotStartOnItsLastEvent(t *testing.T) {
 	pluginDir, _ := serveOutlinePlugin(t, &indexReader{})
 	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", pluginDir)
-	reported := &errorList{}
-	host.Supervision.Failures.SetErrorHandler(reported.add)
+	var reported []error
+	host.Supervision.Failures.SetErrorHandler(func(err error) { reported = append(reported, err) })
 	o := registerCLIOrchard(t, &indexReader{host: host})
-	ctx, stop := context.WithCancel(t.Context())
-	defer stop()
-	done := make(chan error, 1)
-	go func() { done <- o.run(ctx, io.Discard, "serve", "orchard") }()
-	wiretest.WaitUntil(t, "the first indexing to start the plugin", func() bool { return len(reported.take()) > 0 })
 
-	o.emitFilesChanged()
-	stop()
-
-	if err := <-done; err != nil {
-		t.Errorf("serve: %v, want nil: every plugin stopped", err)
+	if err := o.run(t.Context(), &lineHook{text: "index now holds", run: o.emitFilesChanged}, "scan", "orchard"); err != nil {
+		t.Errorf("scan: %v, want nil: every plugin stopped", err)
 	}
-	if errs := reported.take(); len(errs) != 1 || !strings.Contains(errs[0].Error(), "activate plugin "+outlinePluginID) {
-		t.Errorf("reported %v, want the failed start of the plugin once", errs)
+	if len(reported) != 1 || !strings.Contains(reported[0].Error(), "activate plugin "+outlinePluginID) {
+		t.Errorf("reported %v, want the failed start of the plugin once", reported)
 	}
 }
 
@@ -203,20 +175,13 @@ type stuckPipe struct{ err error }
 
 func (p stuckPipe) Close() error { return p.err }
 
-func TestServeFailsWhereAPluginDoesNotStop(t *testing.T) {
+func TestACommandFailsWhereAPluginDoesNotStop(t *testing.T) {
 	o := openCLIOrchard(t)
 	stuck := errors.New("the pipe of the plugin did not close")
 	o.host.Supervision.Processes.HoldStdin("md.test.stuck", 1, stuckPipe{err: stuck})
-	ctx, stop := context.WithCancel(t.Context())
-	defer stop()
-	done := make(chan error, 1)
-	go func() { done <- o.run(ctx, io.Discard, "serve", "orchard") }()
-	wiretest.WaitUntil(t, "the first indexing to reach the plugin", func() bool { return len(o.plugin.takeReads()) > 0 })
 
-	stop()
-
-	if err := <-done; !errors.Is(err, stuck) {
-		t.Errorf("serve: %v, want %v", err, stuck)
+	if err := o.run(t.Context(), io.Discard, "scan", "orchard"); !errors.Is(err, stuck) {
+		t.Errorf("scan: %v, want %v", err, stuck)
 	}
 }
 
