@@ -108,6 +108,13 @@ func (f *feed) getCursor() host.FileChangeCursor {
 	return host.FileChangeCursor{FeedID: f.id, Seq: f.lastSeq}
 }
 
+func (f *feed) isReset(q host.FileChangeQuery) bool {
+	if q.Since.FeedID != f.id {
+		return true
+	}
+	return q.Since.Seq > 0 && q.Since.Seq < f.trimmed && slices.Contains(q.Events, host.EventFileRemoved)
+}
+
 func (f *feed) getSourceID(filePath string) int64 { return f.files[filePath].id }
 
 func encodeFrontmatter(frontmatter map[string]any) string {
@@ -157,8 +164,7 @@ func (v *Vault) ListFileChanges(ctx context.Context, q host.FileChangeQuery) (ho
 		limit = fileChangePageSize
 	}
 	head := v.feed.getCursor()
-	isTrimmed := q.Since.Seq > 0 && q.Since.Seq < v.feed.trimmed && slices.Contains(q.Events, host.EventFileRemoved)
-	if q.Since.FeedID != head.FeedID || isTrimmed {
+	if v.feed.isReset(q) {
 		return host.FileChangePage{Next: head, IsReset: true}, nil
 	}
 	changes := v.feed.listChanges(q.Since.Seq, q.Events)
