@@ -7,7 +7,7 @@ import { NOTE_TYPE, type CommandTarget } from '@numen/plugin-sdk'
 import { createVault, settle } from '../fixtures'
 import {
   CANVAS_MENU,
-  createDeps,
+  buildTabDeps,
   NEW_NOTE_ROW,
   NODE_MENU,
   OPEN_ROW,
@@ -19,7 +19,6 @@ import { usePlexMenu } from './usePlexMenu'
 
 const REMOVE_ROW = 'org.example.sample/command/app:file.remove'
 
-/** The command the window runs for `app:note.create` makes the note at `madePath`, or none where it is empty. */
 const setUp = ({
   madePath = 'Untitled.md',
   isFailing = false,
@@ -33,7 +32,7 @@ const setUp = ({
   const sample = map.getNodeId('Sample.md')
   const menu = usePlexMenu({
     map,
-    tabDeps: createDeps(createVault().editor, {
+    tabDeps: buildTabDeps(createVault().editor, {
       window: {
         getNoteIcon: (tabKind): Component | null => (tabKind === 'sample' ? SAMPLE_ICON : null),
         showMessage: (text) => messages.push(text),
@@ -112,7 +111,7 @@ describe('the menu over a node', () => {
     expect(one.targets).toStrictEqual([])
   })
 
-  it('closes where the next one is asked for over a node the picture never drew', () => {
+  it('closes when a menu is opened over a node the picture never drew', () => {
     const one = setUp()
     one.openOver(one.map.getNodeId('Child.md'))
 

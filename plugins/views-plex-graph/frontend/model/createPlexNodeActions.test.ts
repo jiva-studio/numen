@@ -10,7 +10,7 @@ describe('a note made from a node', () => {
   it('remains the plex on the node it was made from', async () => {
     const one = openTab('Root.md', ['Child.md'])
 
-    await one.state.nodes.addNode(one.node('Child.md'), 'child')
+    await one.state.nodes.addNode(one.findNode('Child.md'), 'child')
 
     expect(one.made).toEqual([['Child.md', 'child']])
     expect(one.went).toEqual(['Child.md'])
@@ -19,23 +19,23 @@ describe('a note made from a node', () => {
   it('leaves the plex where it is when that node is the focus', async () => {
     const one = openTab('Root.md')
 
-    await one.state.nodes.addNode(one.node('Root.md'), 'child')
+    await one.state.nodes.addNode(one.findNode('Root.md'), 'child')
 
     expect(one.went).toEqual(['Root.md'])
     expect(one.state.canvas.view.here.value).toBe('Root.md')
   })
 
   it('travels nowhere when the vault made nothing', async () => {
-    const one = openTab('Root.md', ['Child.md'], false)
+    const one = openTab('Root.md', ['Child.md'], { takes: false })
 
-    await one.state.nodes.addNode(one.node('Child.md'), 'parent')
+    await one.state.nodes.addNode(one.findNode('Child.md'), 'parent')
 
     expect(one.went).toEqual([])
   })
 
-  it('is asked for in a quick link at the place the line was dropped at', async () => {
+  it('opens a quick link at the place the line was dropped', async () => {
     const one = openTab('Root.md', ['Child.md'])
-    const from = one.node('Child.md')
+    const from = one.findNode('Child.md')
 
     await one.state.nodes.addNode(from, 'child', { x: 450, y: 320 })
 
@@ -52,26 +52,26 @@ describe('two notes a line was drawn between', () => {
   it('remains the plex on the note the line was drawn from', async () => {
     const one = openTab('Root.md', ['Child.md', 'Other.md'])
 
-    await one.state.nodes.joinNodes(one.node('Child.md'), one.node('Other.md'), 'jump')
+    await one.state.nodes.joinNodes(one.findNode('Child.md'), one.findNode('Other.md'), 'jump')
 
     expect(one.joined).toEqual([['Child.md', 'Other.md', 'jump']])
     expect(one.went).toEqual(['Child.md'])
   })
 
   it('travels nowhere when nothing was written', async () => {
-    const one = openTab('Root.md', ['Child.md'], false)
+    const one = openTab('Root.md', ['Child.md'], { takes: false })
 
-    await one.state.nodes.joinNodes(one.node('Child.md'), one.node('Root.md'), 'jump')
+    await one.state.nodes.joinNodes(one.findNode('Child.md'), one.findNode('Root.md'), 'jump')
 
     expect(one.went).toEqual([])
   })
 
   it('shows the note the line was drawn to only when linking activates', async () => {
     const off = openTab('Root.md', ['Other.md'])
-    const on = openTab('Root.md', ['Other.md'], true, {}, { activateLinked: true })
+    const on = openTab('Root.md', ['Other.md'], { settings: { activateLinked: true } })
 
-    await off.state.nodes.joinNodes(off.node('Root.md'), off.node('Other.md'), 'jump')
-    await on.state.nodes.joinNodes(on.node('Root.md'), on.node('Other.md'), 'jump')
+    await off.state.nodes.joinNodes(off.findNode('Root.md'), off.findNode('Other.md'), 'jump')
+    await on.state.nodes.joinNodes(on.findNode('Root.md'), on.findNode('Other.md'), 'jump')
 
     expect(off.went).toStrictEqual(['Root.md'])
     expect(on.went).toStrictEqual(['Other.md'])
@@ -82,7 +82,7 @@ describe('a node opened', () => {
   it('opens its note here unless told where', () => {
     const one = openTab('Root.md', ['Child.md'])
 
-    one.state.nodes.openNode(one.node('Child.md'))
+    one.state.nodes.openNode(one.findNode('Child.md'))
 
     expect(one.opened).toStrictEqual([['Child.md', 'Child', 'current']])
   })
@@ -139,7 +139,7 @@ describe('notes dragged in and dropped over the picture', () => {
   })
 
   it('says every one of them where the vault would write none, and travels nowhere', async () => {
-    const one = openTab('Root.md', [], false)
+    const one = openTab('Root.md', [], { takes: false })
 
     await one.state.nodes.dropNodes(['Entropy.md', 'Heat.md'], 'child')
 

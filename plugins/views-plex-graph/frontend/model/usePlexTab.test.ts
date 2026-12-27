@@ -7,7 +7,7 @@ import { ref } from 'vue'
 import { createMockPluginContext } from '@numen/plugin-sdk/testing'
 import { createVault, settle, viewOn } from '../fixtures'
 import {
-  createDeps,
+  buildTabDeps,
   NEW_NOTE_ROW,
   OPEN_ROW,
   openTab,
@@ -31,7 +31,7 @@ describe('a plex drawing nothing', () => {
       go: async () => undefined,
       lifecycle: { followMoves: () => undefined, close: () => undefined },
     }
-    return createPlexTab(view as unknown as PlexView, createDeps(createVault().editor, overrides))
+    return createPlexTab(view as unknown as PlexView, buildTabDeps(createVault().editor, overrides))
   }
 
   it('is an empty vault where the vault is read and opens with no note', () => {
@@ -71,8 +71,8 @@ describe('the menu of a tab', () => {
   })
 
   it('is over the note of the node, under the title of the picture and with the type the core reports', () => {
-    const one = openTab('Root.md', ['Sample.md'], true, { 'Sample.md': 'sample' })
-    one.state.menu.openMenu(createMenuRequest(one.node('Sample.md')))
+    const one = openTab('Root.md', ['Sample.md'], { types: { 'Sample.md': 'sample' } })
+    one.state.menu.openMenu(createMenuRequest(one.findNode('Sample.md')))
 
     one.state.menu.chooseMenuItem(OPEN_ROW)
 
@@ -92,8 +92,8 @@ describe('the menu of a tab', () => {
 
   it('stays on its note where creating does not activate, and goes to the created one where it has none', async () => {
     const settings = { activateCreated: false }
-    const standing = openTab('Root.md', [], true, {}, settings)
-    const empty = openTab('', [], true, {}, settings)
+    const standing = openTab('Root.md', [], { settings })
+    const empty = openTab('', [], { settings })
 
     await standing.state.menu.makeNote()
     await empty.state.menu.makeNote()
@@ -105,9 +105,9 @@ describe('the menu of a tab', () => {
   it('closes the quick link and the link inspector when it is dismissed', async () => {
     const one = openTab('Root.md', ['Child.md'])
     const at = { x: 10, y: 10 }
-    one.state.quickLink.openQuickLink({ from: one.node('Root.md'), relation: 'child', at })
+    one.state.quickLink.openQuickLink({ from: one.findNode('Root.md'), relation: 'child', at })
     await one.state.inspector.openLinkInspector(
-      `${one.node('Root.md')} ${one.node('Child.md')}`,
+      `${one.findNode('Root.md')} ${one.findNode('Child.md')}`,
       at,
     )
     expect(one.state.quickLink.quickLink.value).not.toBeNull()
@@ -122,18 +122,18 @@ describe('the menu of a tab', () => {
 
 describe('the icon of a node', () => {
   it('stays while its note travels out of the picture', async () => {
-    const one = openTab('Root.md', ['Sample.md'], true, { 'Sample.md': 'sample' })
-    const sample = one.node('Sample.md')
+    const one = openTab('Root.md', ['Sample.md'], { types: { 'Sample.md': 'sample' } })
+    const sample = one.findNode('Sample.md')
 
     await one.state.canvas.view.go('Other.md')
 
-    expect(one.node('Sample.md')).toBe('')
+    expect(one.findNode('Sample.md')).toBe('')
     expect(one.state.menu.getNodeIcon(sample)).toBe(SAMPLE_ICON)
   })
 
   it('stays when the file of its note is moved', async () => {
-    const one = openTab('Root.md', ['Sample.md'], true, { 'Sample.md': 'sample' })
-    const sample = one.node('Sample.md')
+    const one = openTab('Root.md', ['Sample.md'], { types: { 'Sample.md': 'sample' } })
+    const sample = one.findNode('Sample.md')
 
     one.state.nodes.followMoves([{ from: 'Sample.md', to: 'Moved.md' }])
 
@@ -173,7 +173,7 @@ describe('the picture', () => {
     const plex = viewOn('Root.md')
     const state = createPlexTab(
       plex.view,
-      createDeps(createVault().editor, {
+      buildTabDeps(createVault().editor, {
         window: {
           isReady: ref(false),
           dragged: ref(['Entropy.md']),
@@ -242,7 +242,7 @@ describe('the References setting on an open tab', () => {
       { path: 'CitedBy.md', relation: 'reference', direction: 'incoming' },
     ])
     const state = createPlexTab(plex.view, {
-      ...createDeps(createVault(true).editor),
+      ...buildTabDeps(createVault(true).editor),
       look: readLook(context),
     })
     const titles = () => state.canvas.picture.value?.nodes.map((node) => node.title)

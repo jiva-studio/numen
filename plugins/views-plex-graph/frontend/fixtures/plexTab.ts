@@ -16,7 +16,7 @@ export const SHARE_ICON: Component = { name: 'ShareIcon', render: () => null }
 /** The icon the window draws a note of the tab kind `sample` with. */
 export const SAMPLE_ICON: Component = { name: 'SampleIcon', render: () => null }
 
-const createEntry = (command: string, extra: Partial<SlotCommand> = {}): SlotCommand => ({
+const createEntry = (command: string): SlotCommand => ({
   kind: 'command',
   key: `org.example.sample/command/${command}`,
   pluginId: 'org.example.sample',
@@ -24,7 +24,6 @@ const createEntry = (command: string, extra: Partial<SlotCommand> = {}): SlotCom
   title: command,
   shortcut: '',
   hasItems: false,
-  ...extra,
 })
 
 /** The row of the entry that opens the note. */
@@ -38,9 +37,9 @@ export const CANVAS_MENU: readonly SlotItem[] = [createEntry('app:note.create')]
 
 /** The entries of the slot over a node. */
 export const NODE_MENU: readonly SlotItem[] = [
-  createEntry('app:file.open', { icon: SHARE_ICON }),
+  { ...createEntry('app:file.open'), icon: SHARE_ICON },
   { kind: 'separator', key: 'separator/1' },
-  createEntry('org.example.sample:share.run', { icon: SHARE_ICON }),
+  { ...createEntry('org.example.sample:share.run'), icon: SHARE_ICON },
   { kind: 'separator', key: 'separator/2' },
   createEntry('app:file.remove'),
 ]
@@ -54,7 +53,7 @@ export interface DepsOverrides {
 }
 
 /** The deps of a tab whose window opens, shows and runs nothing. */
-export const createDeps = (editor: PlexEditor, overrides: DepsOverrides = {}): PlexTabDeps => ({
+export const buildTabDeps = (editor: PlexEditor, overrides: DepsOverrides = {}): PlexTabDeps => ({
   relations: { ...editor, roles: ['parent', 'child', 'jump'] },
   tabId: 'plex:1',
   look: overrides.look ?? getDefaultLook(),
@@ -78,7 +77,7 @@ export const createDeps = (editor: PlexEditor, overrides: DepsOverrides = {}): P
 })
 
 /** The look a plex reads from these settings. */
-export const createLook = (settings: Record<string, JsonValue>) =>
+export const readLookOf = (settings: Record<string, JsonValue>) =>
   readLook(
     createMockPluginContext({ pluginId: 'md.numen.views.plex.graph', initialSettings: settings }),
   )
@@ -87,13 +86,18 @@ export const createLook = (settings: Record<string, JsonValue>) =>
 export const getNode = (state: PlexTabState, title: string): string =>
   state.canvas.picture.value?.nodes.find((node) => node.title === title)?.id ?? ''
 
+/** How the vault of a tab answers, and the settings the tab reads. */
+export interface TabSetup {
+  readonly takes?: boolean
+  readonly types?: Types
+  readonly settings?: Record<string, JsonValue>
+}
+
 /** A tab on a note, and every request it made of the vault and the window, in order. */
 export const openTab = (
   targetPath: string,
   relatedNotes: readonly RelatedNoteInput[] = [],
-  takes = true,
-  types: Types = {},
-  settings: Record<string, JsonValue> = {},
+  { takes = true, types = {}, settings = {} }: TabSetup = {},
 ) => {
   const plex = viewOn(targetPath, relatedNotes, types)
   const vault = createVault(takes)
@@ -105,8 +109,8 @@ export const openTab = (
   const dragging = ref<readonly string[]>([])
   /** The path the window answers a run of the command that makes a note with, which a test empties. */
   const created = ref('Untitled note 1.md')
-  const deps = createDeps(vault.editor, {
-    look: createLook(settings),
+  const deps = buildTabDeps(vault.editor, {
+    look: readLookOf(settings),
     window: {
       openNote: (path, options) => {
         opened.push([path, options?.title ?? '', options?.showing ?? 'current'])
@@ -129,11 +133,10 @@ export const openTab = (
     },
   })
   const state = createPlexTab(plex.view, deps)
-  /** The node of a note in the picture, which a gesture on it carries. */
-  const node = (path: string) => getNode(state, path.replace(/\.md$/, ''))
+  const findNode = (path: string) => getNode(state, path.replace(/\.md$/, ''))
   return {
     state,
-    node,
+    findNode,
     dragging,
     created,
     went: plex.went,

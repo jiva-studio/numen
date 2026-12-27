@@ -11,7 +11,6 @@ interface PendingAnswer {
   reject(error: Error): void
 }
 
-/** A search whose answers a test gives one at a time, by the query they are for. */
 const createSearch = () => {
   const queries: string[] = []
   const pending = new Map<string, PendingAnswer>()
@@ -36,12 +35,15 @@ const setUp = () => {
   const vault = createSearch()
   const scope = effectScope()
   const state = scope.run(() => useSearchResults(() => vault.search))!
-  /** Types a query and waits until its search runs. */
+  const started: Promise<void>[] = []
+  const startQuery = (text: string) => {
+    started.push(state.setQuery(text))
+  }
   const type = async (text: string) => {
-    void state.setQuery(text)
+    startQuery(text)
     await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS)
   }
-  return { ...vault, ...state, scope, type }
+  return { ...vault, ...state, scope, type, startQuery }
 }
 
 beforeEach(() => {
@@ -56,9 +58,9 @@ describe('when a search runs', () => {
   it('searches once, for the last query, when keystrokes follow one another within the pause', async () => {
     const one = setUp()
 
-    void one.setQuery('q')
+    one.startQuery('q')
     await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 1)
-    void one.setQuery('qu')
+    one.startQuery('qu')
     await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 1)
     expect(one.queries).toStrictEqual([])
 
@@ -111,8 +113,8 @@ describe('the results', () => {
     await one.type('a')
     await one.resolve('a', ['Alpha'])
 
-    void one.setQuery('ab')
-    void one.setQuery('')
+    one.startQuery('ab')
+    one.startQuery('')
     expect(one.results.value).toStrictEqual([])
     expect(one.isLoading.value).toBe(false)
 
@@ -159,7 +161,7 @@ describe('the loading state', () => {
     const one = setUp()
     expect(one.isLoading.value).toBe(false)
 
-    void one.setQuery('a')
+    one.startQuery('a')
     expect(one.isLoading.value).toBe(true)
 
     await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS)

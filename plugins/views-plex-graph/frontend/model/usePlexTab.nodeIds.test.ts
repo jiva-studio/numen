@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { getRenamedPath } from '@numen/plugin-sdk'
 import { createLine, createVault, settle } from '../fixtures'
-import { createDeps, getNode, NODE_MENU, OPEN_ROW, openTab } from '../fixtures/plexTab'
+import { buildTabDeps, getNode, NODE_MENU, OPEN_ROW, openTab } from '../fixtures/plexTab'
 import type { NoteRelation, PathRename } from '../lib/noteGraph'
 import { createPlexTab } from './usePlexTab'
 import { usePlexView } from './usePlexView'
@@ -50,7 +50,7 @@ const inVault = async (focus: string, initialRelatedNotes: readonly RelatedNoteR
   })
   const state = createPlexTab(
     view,
-    createDeps(vault.editor, {
+    buildTabDeps(vault.editor, {
       window: {
         openNote: (path, options) =>
           openedCalls.push([path, options?.title ?? '', options?.showing ?? 'current']),
@@ -69,7 +69,7 @@ const inVault = async (focus: string, initialRelatedNotes: readonly RelatedNoteR
   /** The current graph, which a rendered window reads. */
   const picture = () => state.canvas.picture.value
   /** The label of the note shown by this title. */
-  const node = (title: string) => getNode(state, title)
+  const findNode = (title: string) => getNode(state, title)
   const nodes = () => (picture()?.nodes ?? []).map((one) => `${one.relation} ${one.id}`)
   /** Every edge of the graph, as the pair of nodes it connects. */
   const edges = () => (picture()?.edges ?? []).map((one) => `${one.from} -> ${one.to}`)
@@ -102,7 +102,7 @@ const inVault = async (focus: string, initialRelatedNotes: readonly RelatedNoteR
     state,
     view,
     picture,
-    node,
+    findNode,
     nodes,
     edges,
     moveFiles,
@@ -135,26 +135,26 @@ describe('a plex that travelled', () => {
 
   it('calls a note that arrives back the navigation right after leaving what it always called it', async () => {
     const one = await inVault('Root.md', [['Heat.md', 'child']])
-    const root = one.node('Root')
-    const before = one.node('Heat')
+    const root = one.findNode('Root')
+    const before = one.findNode('Heat')
 
     await one.goToNote('Root.md')
-    expect(one.node('Heat')).toBe('')
+    expect(one.findNode('Heat')).toBe('')
     await one.goToNote('Root.md', ['Heat.md', 'child'])
 
-    expect(one.node('Heat')).toBe(before)
-    expect(one.node('Root')).toBe(root)
+    expect(one.findNode('Heat')).toBe(before)
+    expect(one.findNode('Root')).toBe(root)
   })
 
   it('calls a note that stayed away two navigations what it called it, so a node still on the screen keeps its note', async () => {
     const one = await inVault('Root.md', [['Heat.md', 'child']])
-    const before = one.node('Heat')
+    const before = one.findNode('Heat')
 
     await one.goToNote('Root.md')
     await one.goToNote('Cold.md', ['Ice.md', 'child'])
     await one.goToNote('Root.md', ['Heat.md', 'child'])
 
-    expect(one.node('Heat')).toBe(before)
+    expect(one.findNode('Heat')).toBe(before)
   })
 
   it('does not cross a note that moved with an answer already on its way', async () => {
@@ -178,19 +178,19 @@ describe('a plex that travelled', () => {
 
   it('keeps the name of a note the plex left for one navigation, from the first picture on', async () => {
     const one = openTab('Root.md', ['Child.md', 'Other.md'])
-    const other = one.node('Other.md')
+    const other = one.findNode('Other.md')
 
     await one.state.canvas.view.go('Child.md')
     await settle()
     await one.state.canvas.view.go('Root.md')
     await settle()
 
-    expect(one.node('Other.md')).toBe(other)
+    expect(one.findNode('Other.md')).toBe(other)
   })
 
   it('keeps the note of a node drawn two navigations ago', async () => {
     const plex = openTab('Root.md', ['Heat.md'])
-    const heat = plex.node('Heat.md')
+    const heat = plex.findNode('Heat.md')
 
     await plex.state.canvas.view.go('Other.md')
     await settle()
@@ -214,21 +214,21 @@ describe('a note whose file moved', () => {
 
   it('keeps it where the note that moved is one around the note in focus', async () => {
     const one = await inVault('Entropy.md', [['Heat.md', 'child']])
-    const before = one.node('Heat')
+    const before = one.findNode('Heat')
 
     await one.moveFilesAndReload({ from: 'Heat.md', to: 'physics/Heat.md' })
 
-    expect(one.node('Heat')).toBe(before)
+    expect(one.findNode('Heat')).toBe(before)
     expect(one.view.here.value).toBe('Entropy.md')
   })
 
   it('keeps it where the note that moved is the one in focus', async () => {
     const one = await inVault('Entropy.md', [['Heat.md', 'child']])
-    const before = one.node('Entropy')
+    const before = one.findNode('Entropy')
 
     await one.moveFilesAndReload({ from: 'Entropy.md', to: 'physics/Entropy.md' })
 
-    expect(one.node('Entropy')).toBe(before)
+    expect(one.findNode('Entropy')).toBe(before)
     expect(one.view.here.value).toBe('physics/Entropy.md')
   })
 
@@ -309,7 +309,7 @@ describe('a gesture the plex reports', () => {
     const one = await inVault('Root.md', [['Heat.md', 'child']])
     await one.moveFilesAndReload({ from: 'Heat.md', to: 'physics/Heat.md' })
 
-    one.state.nodes.activate(one.node('Heat'))
+    one.state.nodes.activate(one.findNode('Heat'))
 
     expect(one.requested.at(-1)).toBe('physics/Heat.md')
   })
@@ -318,7 +318,7 @@ describe('a gesture the plex reports', () => {
     const one = await inVault('Root.md', [['Heat.md', 'child']])
     await one.moveFilesAndReload({ from: 'Heat.md', to: 'physics/Heat.md' })
 
-    one.state.nodes.openNode(one.node('Heat'), 'split')
+    one.state.nodes.openNode(one.findNode('Heat'), 'split')
 
     expect(one.opened).toStrictEqual([['physics/Heat.md', 'Heat', 'split']])
   })
@@ -327,7 +327,7 @@ describe('a gesture the plex reports', () => {
     const one = await inVault('Root.md', [['Heat.md', 'child']])
     await one.moveFilesAndReload({ from: 'Heat.md', to: 'physics/Heat.md' })
 
-    one.state.menu.openMenu({ node: one.node('Heat'), at: { x: 1, y: 2 }, opening: 'pointer' })
+    one.state.menu.openMenu({ node: one.findNode('Heat'), at: { x: 1, y: 2 }, opening: 'pointer' })
     one.state.menu.chooseMenuItem(OPEN_ROW)
 
     expect(one.ran).toStrictEqual([['app:file.open', 'physics/Heat.md', 'Heat']])
@@ -337,7 +337,7 @@ describe('a gesture the plex reports', () => {
     const one = await inVault('Root.md', [['Heat.md', 'child']])
     await one.moveFilesAndReload({ from: 'Heat.md', to: 'physics/Heat.md' })
 
-    await one.state.nodes.addNode(one.node('Heat'), 'child')
+    await one.state.nodes.addNode(one.findNode('Heat'), 'child')
 
     expect(one.made).toStrictEqual([['physics/Heat.md', 'child']])
   })
@@ -346,14 +346,14 @@ describe('a gesture the plex reports', () => {
     const one = await inVault('Root.md', [['Heat.md', 'child']])
     await one.moveFilesAndReload({ from: 'Heat.md', to: 'physics/Heat.md' })
 
-    await one.state.nodes.joinNodes(one.node('Heat'), one.node('Root'), 'jump')
+    await one.state.nodes.joinNodes(one.findNode('Heat'), one.findNode('Root'), 'jump')
 
     expect(one.joined).toStrictEqual([['physics/Heat.md', 'Root.md', 'jump']])
   })
 
   it('is release where the picture never drew that node', async () => {
     const one = await inVault('Root.md', [['Heat.md', 'child']])
-    expect(one.node('Heat')).not.toBe('')
+    expect(one.findNode('Heat')).not.toBe('')
     const request = one.requested.length
 
     for (const node of ['Heat.md', 'Root.md', 'nothing']) {
@@ -362,7 +362,7 @@ describe('a gesture the plex reports', () => {
       one.state.menu.openMenu({ node, at: { x: 1, y: 2 }, opening: 'pointer' })
       one.state.menu.chooseMenuItem(OPEN_ROW)
       await one.state.nodes.addNode(node, 'child')
-      await one.state.nodes.joinNodes(node, one.node('Root'), 'jump')
+      await one.state.nodes.joinNodes(node, one.findNode('Root'), 'jump')
     }
 
     expect(one.requested).toHaveLength(request)

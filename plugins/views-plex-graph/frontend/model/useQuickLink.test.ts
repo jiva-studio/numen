@@ -4,14 +4,13 @@
 import { describe, expect, it } from 'vitest'
 import type { JsonValue } from '@numen/plugin-sdk'
 import { createVault, viewOn } from '../fixtures'
-import { createDeps, createLook } from '../fixtures/plexTab'
+import { buildTabDeps, readLookOf } from '../fixtures/plexTab'
 import type { PlexRelation } from '../lib/plexGraph'
 import { createNodeIdMap } from '../lib/nodeIdMap'
 import type { PlexTabDeps } from './plexDeps'
 import { useQuickLink } from './useQuickLink'
 
 interface SetUpOptions {
-  /** Whether the vault writes what it is asked to. */
   readonly takes?: boolean
   readonly settings?: Record<string, JsonValue>
   readonly searchNames?: PlexTabDeps['searchNames']
@@ -22,8 +21,8 @@ const setUp = ({ takes = true, settings = {}, searchNames }: SetUpOptions = {}) 
   const { editor, made, joined } = createVault(takes)
   const map = createNodeIdMap()
   const messages: string[] = []
-  const deps = createDeps(editor, {
-    look: createLook(settings),
+  const deps = buildTabDeps(editor, {
+    look: readLookOf(settings),
     window: { showMessage: (text) => messages.push(text) },
     ...(searchNames ? { searchNames } : {}),
   })
