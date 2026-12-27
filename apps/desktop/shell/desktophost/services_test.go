@@ -11,7 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/platform"
 )
 
-func TestNewServices_WritesAnErrorOfTheCoreUnderTheAppName(t *testing.T) {
+func TestNewServices_ReportsCoreErrorsWithAppName(t *testing.T) {
 	for target, appName := range map[string]string{platform.TargetNotes: "numen-notes", platform.TargetCards: "numen-cards"} {
 		var out strings.Builder
 		services := NewServices(target, appName, "", &out)
