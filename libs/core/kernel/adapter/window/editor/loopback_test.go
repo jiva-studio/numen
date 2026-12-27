@@ -89,6 +89,7 @@ func (takenAway) Addr() net.Addr { return &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1
 // A failed socket is reported and issues no more addresses. An address on a
 // dead socket is a recording that cannot play, with no indication why.
 func TestLoopback_ReportsListenerFailure(t *testing.T) {
+	t.Parallel()
 	api, _ := openRecordingWindow(t, nil)
 
 	response := make(chan error, 1)
@@ -112,6 +113,7 @@ func TestLoopback_ReportsListenerFailure(t *testing.T) {
 // The address is the only thing that distinguishes this window's requests from
 // others, so a request without it is answered with nothing.
 func TestLoopback_ServesOnlyIssuedAddresses(t *testing.T) {
+	t.Parallel()
 	api, _ := openRecordingWindow(t, nil)
 	back, handler := openLoopback(t, api)
 
@@ -134,6 +136,7 @@ func TestLoopback_ServesOnlyIssuedAddresses(t *testing.T) {
 // A tab plays on while the window is moved to another vault, so the vault is
 // named in the address and not taken from the window.
 func TestAFileIsServedFromTheVaultItsAddressNames(t *testing.T) {
+	t.Parallel()
 	api, _ := openRecordingWindow(t, nil)
 	target := api.state.GetCurrentVault()
 	api.findVaults(lockedVaults{target})
@@ -150,6 +153,7 @@ func TestAFileIsServedFromTheVaultItsAddressNames(t *testing.T) {
 
 // A vault this installation does not hold is not a vault to read from.
 func TestAFileOfAVaultThatNoVaultContainsIsRefused(t *testing.T) {
+	t.Parallel()
 	api, _ := openRecordingWindow(t, nil)
 	back, handler := openLoopback(t, api)
 
@@ -163,6 +167,7 @@ func TestAFileOfAVaultThatNoVaultContainsIsRefused(t *testing.T) {
 
 // vault's own reader.
 func TestTheSocketServesTheVaultAndNotTheDisk(t *testing.T) {
+	t.Parallel()
 	vault := vaulttest.NewVault(t, map[string]string{
 		talk:      sound,
 		"note.md": "# What a note says",
@@ -185,6 +190,7 @@ func TestTheSocketServesTheVaultAndNotTheDisk(t *testing.T) {
 
 // A player requests a byte range and receives exactly that range.
 func TestTheSocketAnswersAPiece(t *testing.T) {
+	t.Parallel()
 	api, _ := openRecordingWindow(t, nil)
 	back, handler := openLoopback(t, api)
 
@@ -204,6 +210,7 @@ func TestTheSocketAnswersAPiece(t *testing.T) {
 // A player reads the size of a recording from the first response and requests
 // its end, which gives an estimate of the length of a VBR mp3 with no Xing header.
 func TestTheSocketAnswersTheSizeAndTheEnd(t *testing.T) {
+	t.Parallel()
 	api, _ := openRecordingWindow(t, nil)
 	back, handler := openLoopback(t, api)
 	address := back.BuildAddress(api.state.GetCurrentVault(), statOf(t, api, api.state.GetCurrentVault(), talk))
@@ -236,6 +243,7 @@ func TestTheSocketAnswersTheSizeAndTheEnd(t *testing.T) {
 // The player connects to the server over a socket, not in-process, so the test
 // covers the whole path.
 func TestARecordingIsReachedOverTheSocket(t *testing.T) {
+	t.Parallel()
 	api, _ := openRecordingWindow(t, nil)
 	back, err := Listen(t.Context(), api.server, nil)
 	if err != nil {
@@ -257,6 +265,7 @@ func TestARecordingIsReachedOverTheSocket(t *testing.T) {
 
 // socket a recording is played from is the one thing named beside it.
 func TestThePolicyNamesTheSocketAndNothingElse(t *testing.T) {
+	t.Parallel()
 	api, _ := openRecordingWindow(t, nil)
 	back, err := Listen(t.Context(), api.server, nil)
 	if err != nil {
@@ -276,6 +285,7 @@ func TestThePolicyNamesTheSocketAndNothingElse(t *testing.T) {
 }
 
 func TestTheAddressCarriesNanosecondsSinceTheEpoch(t *testing.T) {
+	t.Parallel()
 	pos := time.Date(2026, 9, 3, 11, 4, 5, 123456789, time.UTC)
 
 	ref := domain.FileStat{Path: "library/Compost.pdf", Size: 12, ModTime: pos}
@@ -287,6 +297,7 @@ func TestTheAddressCarriesNanosecondsSinceTheEpoch(t *testing.T) {
 }
 
 func TestAnEmptyStampIsNoStampAndNotTheEpoch(t *testing.T) {
+	t.Parallel()
 	if target := stamp(time.Time{}); target != 0 {
 		t.Errorf("no stamp goes on the wire as %d", target)
 	}

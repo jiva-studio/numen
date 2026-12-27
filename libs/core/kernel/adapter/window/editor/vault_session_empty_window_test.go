@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
@@ -45,7 +46,7 @@ func openEmptyWindow(t *testing.T) *nothing {
 
 	cfg := newTestInstallation(container.Config{
 		Paths: container.Paths{
-			IndexPath:    filepath.Join(t.TempDir(), "index.db"),
+			IndexPath:    indexfile.GetPath(t),
 			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
 		},
 	})

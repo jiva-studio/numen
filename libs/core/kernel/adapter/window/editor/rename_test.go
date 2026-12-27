@@ -42,6 +42,7 @@ func waitForScan(t *testing.T, f *going) {
 // TestRenamingWritesTheNoteAndMovesTheFile. A note is shown by its title, so
 // the title is what is written, and the file follows it.
 func TestRenamingWritesTheNoteAndMovesTheFile(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Old.md": "---\ntitle: Old\n---\n\n# Old\n",
 	})
@@ -80,6 +81,7 @@ func TestRenamingWritesTheNoteAndMovesTheFile(t *testing.T) {
 // request a rename by title, and the file tree requests a move. The window
 // applies the one setting to all three.
 func TestTheWindowRenamesTheWayTheSettingsSay(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		sync   naming.FollowTitle
 		posVal string
@@ -139,6 +141,7 @@ func oneName(t *testing.T, f *going, preserved bool) error {
 // file is written, and the rename after it reads what was written. Nothing is
 // launched again in between.
 func TestRenameNote_UsesSettingChangedSinceLaunch(t *testing.T) {
+	t.Parallel()
 	f := opening(t, nil, map[string]string{
 		"Entropy.md": "---\ntitle: Entropy\n---\nA measure.\n",
 		"Heat.md":    "---\ntitle: Heat\n---\nA measure.\n",
@@ -179,6 +182,7 @@ func TestRenameNote_UsesSettingChangedSinceLaunch(t *testing.T) {
 
 // The setting is written in place; every other byte of the file is preserved.
 func TestTurningTheSettingPreservesTheRestOfTheFileAlone(t *testing.T) {
+	t.Parallel()
 	f := opening(t, nil, nil, true)
 	path := filepath.Join(filepath.Dir(f.settings), "numen.json")
 	if err := os.WriteFile(path, []byte("{\n  \"app\": {\"appearance\": {\"textScale\": 1.5}}\n}\n"), 0o644); err != nil {
@@ -204,6 +208,7 @@ func TestTurningTheSettingPreservesTheRestOfTheFileAlone(t *testing.T) {
 // TestRenamingLeavesALinkThatMeansAnotherNoteNow. Two notes under one name is a
 // conflict for the user to resolve; a link that resolves is not rewritten.
 func TestRenamingPreservesALinkThatMeansAnotherNoteNow(t *testing.T) {
+	t.Parallel()
 	const heat = "---\nlinks:\n  - to: Entropy\n    role: parent\n---\n\n# Heat\n"
 	f := openWindow(t, nil, map[string]string{
 		"Entropy.md":         "# Entropy\n",
@@ -231,6 +236,7 @@ func TestRenamingPreservesALinkThatMeansAnotherNoteNow(t *testing.T) {
 
 // TestRenamingOntoATakenNameSaysWhatTheNoteIsCalled, and where it still is.
 func TestRenamingOntoATakenNameReturnsWhatTheNoteIsCalled(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Old.md":     "# Old\n",
 		"Entropy.md": "# Entropy\n",
@@ -260,6 +266,7 @@ func TestRenamingOntoATakenNameReturnsWhatTheNoteIsCalled(t *testing.T) {
 // title that leaves nothing to name it. The titles that exercise the rule are
 // the core's, in TestRename_RejectsInvalidTitle.
 func TestRenameNote_RejectsTitleWithoutFilename(t *testing.T) {
+	t.Parallel()
 	const target = "# Old\n"
 	f := openWindow(t, nil, map[string]string{"Old.md": target})
 
@@ -280,6 +287,7 @@ func TestRenameNote_RejectsTitleWithoutFilename(t *testing.T) {
 // TestRenamingSaysWhatItCouldNotName. Each rename failure is reported with its
 // specific error.
 func TestRenamingReturnsWhatItCouldNotName(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		path string
 		want v1.ErrorCode
@@ -323,6 +331,7 @@ func TestRenamingReturnsWhatItCouldNotName(t *testing.T) {
 // to the trash with everything under it. A link is not wrong because the note
 // it names is gone, so it is reported and not repaired.
 func TestRemoveFile_TrashesAndReturnsDanglingLinks(t *testing.T) {
+	t.Parallel()
 	const pointing = "---\nlinks:\n  - to: Entropy\n    role: parent\n---\n\n# Heat\n"
 	cases := []struct {
 		name, note, removed, trashed string
@@ -370,6 +379,7 @@ func TestRemoveFile_TrashesAndReturnsDanglingLinks(t *testing.T) {
 // TestEmptyTrash_DeletesTrashContent. The content is deleted and the
 // trash folder stays for the next removal.
 func TestEmptyTrash_DeletesTrashContent(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Entropy.md":        "# Entropy\n",
 		"physics/Heat.md":   "# Heat\n",
@@ -402,6 +412,7 @@ func TestEmptyTrash_DeletesTrashContent(t *testing.T) {
 // TestRemovingARemadeNote. A note removed, made again under the same name, and
 // removed a second time is put into the trash with a suffix.
 func TestRemovingARemadeNote(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Entropy.md": "# Entropy\n"})
 
 	answer1, err := f.client.RemoveFile(t.Context(), connect.NewRequest(&v1.RemoveFileRequest{
@@ -441,6 +452,7 @@ func TestRemovingARemadeNote(t *testing.T) {
 // TestWatchVaultChanges_ReportsRemovedAsset. The watcher reports only
 // the paths the vault holds a source for, and a picture is not one of them.
 func TestWatchVaultChanges_ReportsRemovedAsset(t *testing.T) {
+	t.Parallel()
 	client, root := openVault(t, map[string]string{
 		"Note.md":            "---\ntitle: Note\n---\n\n# Note\n",
 		"assets/diagram.png": "a picture, near enough\n",
@@ -476,6 +488,7 @@ func TestWatchVaultChanges_ReportsRemovedAsset(t *testing.T) {
 // TestNeitherARenameNorARemoveIsTakenWhileTheWindowIsGoing. The door is shut on
 // what would reach the vault after the writes already taken have landed.
 func TestNeitherARenameNorARemoveIsTakenWhileTheWindowIsGoing(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Entropy.md": "# Entropy\n"})
 	testsupport.CloseAfter(t, f.installation)
 
@@ -505,6 +518,7 @@ func TestNeitherARenameNorARemoveIsTakenWhileTheWindowIsGoing(t *testing.T) {
 // exercise the rule are the core's, in
 // TestARenamedNoteIsStillReachedByTheLinksThatNameIt.
 func TestARenamedNoteIsStillLinkedTo(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Entropy.md": "# Entropy\n",
 		"Heat.md":    "---\nlinks:\n  - to: Entropy\n    role: parent\n---\n\n# Heat\n",
@@ -539,6 +553,7 @@ func (stuck) MoveSources(context.Context, domain.VaultID, string, string) error 
 }
 
 func TestAMoveThatCameApartAfterTheFileLandedReturnsWhereItWent(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n",
 	})
@@ -566,6 +581,7 @@ func TestAMoveThatCameApartAfterTheFileLandedReturnsWhereItWent(t *testing.T) {
 }
 
 func TestRenameNote_ReturnsTitleWhenPostMoveStepFails(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n",
 	})

@@ -34,6 +34,7 @@ func askAsset(t *testing.T, handler http.Handler, name string) *httptest.Respons
 }
 
 func TestTheWindowServesAFileOfTheVaultAsAnAsset(t *testing.T) {
+	t.Parallel()
 	vault := domain.Vault{ID: "v", Name: "v", Path: filepath.Join(t.TempDir(), "vault")}
 	writeAssetFile(t, filepath.Join(vault.Path, "pictures", "kiln.png"), "glazed")
 
@@ -45,6 +46,7 @@ func TestTheWindowServesAFileOfTheVaultAsAnAsset(t *testing.T) {
 }
 
 func TestTheWindowServesNoAssetFromOutsideTheVaultOrAFolder(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	vault := domain.Vault{ID: "v", Name: "v", Path: filepath.Join(dir, "vault")}
 	writeAssetFile(t, filepath.Join(vault.Path, "notes", "a.md"), "inside")
@@ -72,6 +74,7 @@ func writeAssetFile(t *testing.T, path, content string) {
 }
 
 func TestAnAssetIsShownOnlyWhenItIsAPictureOrAReaderDeclaresItsType(t *testing.T) {
+	t.Parallel()
 	vault := domain.Vault{ID: "v", Name: "v", Path: filepath.Join(t.TempDir(), "vault")}
 	names := []string{"kiln.png", "KILN.PNG", "talk.mp3", "talk.aac", "clip.webm", "book.pdf", "page.html", "page.xhtml", "script.js", "notes.md", "plain.txt", "no-extension"}
 	for _, name := range names {
@@ -110,6 +113,7 @@ func TestAnAssetIsShownOnlyWhenItIsAPictureOrAReaderDeclaresItsType(t *testing.T
 }
 
 func TestAnAssetOfAnApplicationTypeIsDownloadedWhenNoReaderDeclaresIt(t *testing.T) {
+	t.Parallel()
 	vault := domain.Vault{ID: "v", Name: "v", Path: filepath.Join(t.TempDir(), "vault")}
 	writeAssetFile(t, filepath.Join(vault.Path, "book.pdf"), "%PDF")
 
@@ -121,6 +125,7 @@ func TestAnAssetOfAnApplicationTypeIsDownloadedWhenNoReaderDeclaresIt(t *testing
 }
 
 func TestAnSVGIsSandboxedWhenOpenedAsAPage(t *testing.T) {
+	t.Parallel()
 	vault := domain.Vault{ID: "v", Name: "v", Path: filepath.Join(t.TempDir(), "vault")}
 	writeAssetFile(t, filepath.Join(vault.Path, "diagram.svg"), "<svg/>")
 

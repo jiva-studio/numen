@@ -17,6 +17,7 @@ const (
 // TestAConnectionIsSavedWithAnArrowAndNoLabelAndReadBack. A side that carries a
 // marker and no label is a record, and both notes hold their own.
 func TestAConnectionIsSavedWithAnArrowAndNoLabelAndReadBack(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Heat.md": windowHeat, "Entropy.md": windowEntropy})
 	waitForScan(t, f)
 
@@ -69,6 +70,7 @@ func TestAConnectionIsSavedWithAnArrowAndNoLabelAndReadBack(t *testing.T) {
 // TestAConnectionThatClosesTheHierarchyIsAnsweredAsACycle. The answer is a
 // successful one with the flag set, and nothing is written.
 func TestAConnectionThatClosesTheHierarchyIsAnsweredAsACycle(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"A.md": "---\ntitle: A\n---\n\n# A\n",
 		"B.md": "---\ntitle: B\nlinks:\n  - to: A\n    role: parent\n---\n\n# B\n",
@@ -94,6 +96,7 @@ func TestAConnectionThatClosesTheHierarchyIsAnsweredAsACycle(t *testing.T) {
 }
 
 func TestAnUnrelatedRoleIsAnsweredAsInvalid(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"Heat.md": windowHeat, "Entropy.md": windowEntropy})
 	waitForScan(t, f)
 
@@ -109,6 +112,7 @@ func TestAnUnrelatedRoleIsAnsweredAsInvalid(t *testing.T) {
 }
 
 func TestANoteIsCreatedInARelationInTheFolderOfTheNoteItIsRelatedTo(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"area/Heat.md": windowHeat})
 	waitForScan(t, f)
 
@@ -128,6 +132,7 @@ func TestANoteIsCreatedInARelationInTheFolderOfTheNoteItIsRelatedTo(t *testing.T
 }
 
 func TestBacklinksAreListedWithTheirRoles(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{
 		"Area.md": "---\ntitle: Area\n---\n\n# Area\n",
 		"Idea.md": "---\ntitle: Idea\nlinks:\n  - to: Area\n    role: parent\n    marker: arrow\n---\n\n# Idea\n",

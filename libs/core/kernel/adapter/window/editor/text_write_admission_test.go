@@ -12,6 +12,7 @@ import (
 )
 
 func TestWriteTextFileWhileTheWindowClosesAnswersUnavailableAndWritesNothing(t *testing.T) {
+	t.Parallel()
 	f := openWindow(t, nil, map[string]string{"lists/todo.txt": "Milk\n"})
 	read, err := f.client.ReadTextFile(t.Context(), connect.NewRequest(&v1.ReadTextFileRequest{Path: "lists/todo.txt"}))
 	if err != nil {

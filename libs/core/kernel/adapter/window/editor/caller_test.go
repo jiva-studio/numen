@@ -8,6 +8,7 @@ import (
 )
 
 func TestTheCallerHeaderNamesThePartOfTheWindowThatAsks(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		tag  string
 		want plugindomain.Caller
