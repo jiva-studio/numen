@@ -18,6 +18,9 @@ func NewVaultList(ids ...domain.VaultID) VaultList {
 	return list
 }
 
-func (l VaultList) GetVaultList(context.Context) ([]host.VaultEntry, error) {
+func (l VaultList) GetVaultList(ctx context.Context) ([]host.VaultEntry, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return l, nil
 }

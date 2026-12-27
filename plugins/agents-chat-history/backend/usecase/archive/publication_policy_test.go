@@ -61,6 +61,24 @@ func reconcileOnce(t *testing.T, worker publicationWorker) {
 	}
 }
 
+func TestAVaultIsPublishedOnlyOnceTheIndexIsSet(t *testing.T) {
+	_, a := createPublicationQueue(t)
+	v := NewVaults(func(string) ports.Records { return a.records }, a.clock)
+	t.Cleanup(func() {
+		if err := v.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	v.GetArchive(t.Context(), a.vaultID)
+	if len(v.queues) != 0 {
+		t.Fatal("publication started without an index")
+	}
+	v.SetIndex(t.Context(), &testIndex{generation: 1, publish: func(context.Context, ports.Publication) error { return nil }})
+	if len(v.queues) != 1 {
+		t.Fatal("publication did not start with the index")
+	}
+}
+
 func TestPublicationClearPrecedesRebuildEvenAfterRapidReenable(t *testing.T) {
 	v, worker, index := createPolicyWorker(t)
 	var updates []ports.Publication

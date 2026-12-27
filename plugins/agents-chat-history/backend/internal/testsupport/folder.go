@@ -12,6 +12,7 @@ import (
 )
 
 // Folder keeps the files of one vault in memory. A second archive over the same folder reads what the first wrote.
+// Like every call to the host, a call with a canceled context returns the error of the context.
 type Folder struct {
 	mu    sync.Mutex
 	files map[string][]byte
@@ -29,10 +30,17 @@ func (f *Folder) SetError(name string, err error) {
 	f.errs[name] = err
 }
 
-func (f *Folder) Read(_ context.Context, name string) ([]byte, error) {
+func (f *Folder) getError(ctx context.Context, name string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return f.errs[name]
+}
+
+func (f *Folder) Read(ctx context.Context, name string) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.errs[name]; err != nil {
+	if err := f.getError(ctx, name); err != nil {
 		return nil, err
 	}
 	content, isThere := f.files[name]
@@ -43,7 +51,10 @@ func (f *Folder) Read(_ context.Context, name string) ([]byte, error) {
 }
 
 // List returns the files sorted by name, as host.StoreReader declares.
-func (f *Folder) List(context.Context) ([]host.StoreFile, error) {
+func (f *Folder) List(ctx context.Context) ([]host.StoreFile, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	files := make([]host.StoreFile, 0, len(f.files))
@@ -53,20 +64,20 @@ func (f *Folder) List(context.Context) ([]host.StoreFile, error) {
 	return files, nil
 }
 
-func (f *Folder) Write(_ context.Context, name string, content []byte) error {
+func (f *Folder) Write(ctx context.Context, name string, content []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.errs[name]; err != nil {
+	if err := f.getError(ctx, name); err != nil {
 		return err
 	}
 	f.files[name] = bytes.Clone(content)
 	return nil
 }
 
-func (f *Folder) Delete(_ context.Context, name string) error {
+func (f *Folder) Delete(ctx context.Context, name string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.errs[name]; err != nil {
+	if err := f.getError(ctx, name); err != nil {
 		return err
 	}
 	delete(f.files, name)
