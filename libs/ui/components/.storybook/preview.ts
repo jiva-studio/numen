@@ -15,13 +15,16 @@ configure({ asyncUtilTimeout: 5_000 })
  * so a walk that loses its way anywhere in it is short. Its stops are a row and
  * a field: WebKit on a mac takes Tab to neither a button nor a link.
  */
-const PROOF: Proof = { story: 'tree--renaming', stops: 2 }
+const PROOF: Proof = { story: 'components-common-content-tree--renaming', stops: 2 }
 
 const preview: Preview = {
   parameters: {
     layout: 'fullscreen',
     controls: { matchers: { color: /(background|colou?r)$/i } },
     backgrounds: { disable: true },
+    options: {
+      storySort: { order: ['Components', 'Screens', 'Plugins', 'Screenshots'] },
+    },
   },
   ...toolbar,
   afterEach: reachCheck(PROOF),

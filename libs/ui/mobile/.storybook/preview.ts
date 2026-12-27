@@ -16,13 +16,16 @@ configure({ asyncUtilTimeout: 5_000 })
  * The story the keyboard walk is proved against, and what it must find there:
  * the avatar, the three views, the search button and the agent button.
  */
-const PROOF: Proof = { story: 'phone-floating-bar--a-floating-bar', stops: 6 }
+const PROOF: Proof = { story: 'components-phone-bar-floating-bar--a-floating-bar', stops: 6 }
 
 const preview: Preview = {
   parameters: {
     layout: 'fullscreen',
     controls: { matchers: { color: /(background|colou?r)$/i } },
     backgrounds: { disable: true },
+    options: {
+      storySort: { order: ['Components', 'Screens', 'Plugins', 'Screenshots'] },
+    },
     viewport: { options: PHONES },
   },
   ...toolbar,
