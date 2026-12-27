@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
@@ -671,7 +672,7 @@ func TestScanLocalChangesFollowAndReview(t *testing.T) {
 		}
 	})
 
-	t.Run("readAddedFiles returns errFeedReset on reset page", func(t *testing.T) {
+	t.Run("a review fails on a reset page", func(t *testing.T) {
 		sf := newScanFixture()
 		step := 0
 		sf.files.listFn = func(_ context.Context, _ host.FileChangeQuery) (host.FileChangePage, error) {
@@ -687,12 +688,12 @@ func TestScanLocalChangesFollowAndReview(t *testing.T) {
 		}
 
 		_, _, err := sf.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1"})
-		if !errors.Is(err, errFeedReset) {
-			t.Fatalf("Execute() err = %v, want errFeedReset", err)
+		if !errors.Is(err, changes.ErrReset) {
+			t.Fatalf("Execute() err = %v, want %v", err, changes.ErrReset)
 		}
 	})
 
-	t.Run("readAddedFiles propagates head and page errors", func(t *testing.T) {
+	t.Run("a review propagates head and page errors", func(t *testing.T) {
 		wantErr := errors.New("list failed")
 		t.Run("head query error", func(t *testing.T) {
 			sf := newScanFixture()

@@ -74,35 +74,16 @@ func (u *ScanLocalChanges) follow(ctx context.Context, id domain.VaultID, files 
 	}
 	review := func(ctx context.Context) error {
 		clear(seen)
-		if err := readAddedFiles(ctx, files, seen); err != nil {
+		keep := func(_ context.Context, batch []host.FileChange) error {
+			applyChanges(seen, batch)
+			return nil
+		}
+		if _, err := changes.ReadAll(ctx, files, keep); err != nil {
 			return err
 		}
 		return u.deps.State.WriteSightings(ctx, id, seen)
 	}
 	return seen, changes.Follow(ctx, from, events, apply, review)
-}
-
-func readAddedFiles(ctx context.Context, files ports.Files, seen map[string]note.FileSnapshot) error {
-	added := []string{host.EventFileAdded}
-	head, err := files.ListFileChanges(ctx, host.FileChangeQuery{Since: host.FileChangeCursor{FeedID: "", Seq: 0}, Events: added, Limit: 0})
-	if err != nil {
-		return err
-	}
-	query := host.FileChangeQuery{Since: host.FileChangeCursor{FeedID: head.Next.FeedID, Seq: 0}, Events: added, Limit: 0}
-	for {
-		page, err := files.ListFileChanges(ctx, query)
-		if err != nil {
-			return err
-		}
-		if page.IsReset {
-			return errFeedReset
-		}
-		applyChanges(seen, page.Changes)
-		if !page.HasMore {
-			return nil
-		}
-		query.Since = page.Next
-	}
 }
 
 func (u *ScanLocalChanges) list(ctx context.Context, files ports.Files, seen map[string]note.FileSnapshot, in transfer.ScanInput) ([]transfer.Change, error) {
@@ -185,8 +166,6 @@ func updateSnapshot(before note.FileSnapshot, stat domain.FileStat, now time.Tim
 
 // errUnreadable is a file that could not be read now; the next scan reads it again.
 var errUnreadable = errors.New("the file could not be read")
-
-var errFeedReset = errors.New("the file change feed reset while the notes were read")
 
 func applyChanges(seen map[string]note.FileSnapshot, batch []host.FileChange) {
 	bySource := map[int64]string{}
