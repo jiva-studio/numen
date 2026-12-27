@@ -34,7 +34,6 @@ const getAccount = (fingerprint: string): string => {
   return account
 }
 
-/** Repeats the check until it passes. */
 const waitFor = async (what: string, check: () => Promise<unknown>): Promise<void> => {
   const deadline = Date.now() + START_LIMIT_MS
   for (;;) {
@@ -87,7 +86,6 @@ const readStartTime = async (container: string): Promise<string> =>
 export class OwnStack {
   readonly bucketTransfer: BucketTransfer
   private backup: string | undefined
-  /** The snapshot of the data from before the first change the scenario made to the data of every account. */
   private unchangedData: string | undefined
   private hasBrokenData = false
 
@@ -148,7 +146,6 @@ export class OwnStack {
     await this.compose(['up', '--detach', '--wait', '--pull', 'never'])
   }
 
-  /** Keeps the data as it is before a change of every account of the stand, which resetServer undoes. */
   private async keepData(): Promise<void> {
     this.unchangedData ??= await this.makeSnapshot()
   }

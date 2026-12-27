@@ -119,8 +119,8 @@ export class BucketTransfer {
     if (this.isGateSlowed) await this.restartGate()
   }
 
-  /** The proxy keeps the limit of its speed in memory only. */
   private async restartGate(): Promise<void> {
+    // The proxy keeps the limit of its speed in memory only.
     await this.compose(['restart', '--timeout', '1', 'bucket-gate'], undefined, { timeout: PROBE_LIMIT_MS })
     this.isGateSlowed = false
   }

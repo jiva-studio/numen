@@ -1,4 +1,4 @@
-/** Marker notes: they show that two computers have exchanged what they hold, for a check that something did not arrive. */
+/** Marker notes that travel between two computers, for a check that something did not arrive. */
 import { expect } from 'playwright/test'
 import { DEFAULT_VAULT } from './rules.js'
 import type { Scenario } from './scenario.js'
@@ -18,7 +18,7 @@ export class Markers {
     await expect.poll(() => world.getEntryKind(vault, path), { message: `"${path}" arrives`, timeout: ARRIVAL_LIMIT_MS }).toBe('file')
   }
 
-  /** Passes a marker there and back: the one that comes back shows that the pass which brought the first, and all that came with it, has ended. */
+  /** Passes a marker in each direction: the second one arrives only after the end of the pass that received the first one. */
   async exchange(from: Scenario, to: Scenario): Promise<void> {
     await this.pass(from, to)
     await this.pass(to, from)

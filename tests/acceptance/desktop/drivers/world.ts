@@ -68,11 +68,11 @@ export class World {
     this.writeFile(vault, filePath, content)
   }
 
-  /** The file gets its content and its time outside the vault, so the application never sees it with the time of now. */
   private writeFile(vault: string, filePath: string, content: string | Buffer): void {
     assertVaultPath(filePath)
     const target = path.join(this.getFolder(vault), filePath)
     fs.mkdirSync(path.dirname(target), { recursive: true })
+    // The file gets its content and its time outside the vault, so the application never sees it with the time of now.
     const draft = path.join(this.root, '.draft')
     fs.writeFileSync(draft, content)
     const changedAt = new Date(Date.now() - CHANGE_AGE_MS)

@@ -25,9 +25,9 @@ import { isPublicHost, recordRequest } from './production-guard.js'
 import { Server } from './server.js'
 import { World } from './world.js'
 
-/** Whether the request is a call with one answer: a stream of the window stays open as long as the window. */
 const isUnaryCall = (request: Request): boolean =>
   request.method() === 'POST' &&
+  // A stream of the window stays open as long as the window.
   !(request.headers()['content-type'] ?? '').startsWith('application/connect+')
 
 export type Recording = {
