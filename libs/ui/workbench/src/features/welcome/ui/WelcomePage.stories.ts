@@ -75,7 +75,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Application/Welcome page',
+  title: 'Components/Desktop/Welcome page',
   parameters: { layout: 'fullscreen' },
   argTypes: {
     wide: { control: { type: 'range', min: 320, max: 1600, step: 20 } },
@@ -132,6 +132,7 @@ export const Opening: Story = {
 
 /** A way in, a vault and the row below the list each emit what was pressed. */
 export const EmitsWhatIsPressed: Story = {
+  tags: ['behavior'],
   args: { onRun: fn(), onOpen: fn(), onTakeFooter: fn() },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)

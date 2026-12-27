@@ -17,7 +17,7 @@ const keepLinksInPlace: Decorator = (story) => ({
 })
 
 const meta = {
-  title: 'Text/Prose',
+  title: 'Components/Common/Content/Prose',
   component: Prose,
   parameters: {
     layout: 'centered',
@@ -112,6 +112,7 @@ export const NotMarkup: Story = {
  * browser; any other link is left to it.
  */
 export const ReportsAPressedLink: Story = {
+  tags: ['behavior'],
   args: {
     text: 'Tools are kept in [[Tool storage]], and there is [a guide](#guide) to the shed.',
     links: [{ raw: '[[Tool storage]]', href: 'garden://tool-storage', text: 'Tool storage' }],
@@ -139,6 +140,7 @@ export const ReportsAPressedLink: Story = {
 
 /** A press on text that is not a link reports nothing. */
 export const IgnoresAPressOnText: Story = {
+  tags: ['behavior'],
   args: { text: 'Tools are kept in the shed.\n\nSee [a guide](#guide).', onFollow },
   decorators: [keepLinksInPlace],
   beforeEach: () => {

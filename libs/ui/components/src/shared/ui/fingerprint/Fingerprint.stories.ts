@@ -6,7 +6,7 @@ import Fingerprint from './Fingerprint.vue'
 const VALUE = 'F9D2 40ED 59AF 4B0D 55BB 09D1 D750 C8AD'
 
 const meta = {
-  title: 'Application/Fingerprint',
+  title: 'Components/Common/Content/Fingerprint',
   component: Fingerprint,
   args: { value: VALUE },
   parameters: { layout: 'centered' },
@@ -56,7 +56,7 @@ export const Short: Story = {
 /** Keyboard focus on a short fingerprint opens its full value in a tooltip and blur closes it. */
 export const OpensTooltipOnFocus: Story = {
   args: { isShort: true },
-  tags: ['!dev'],
+  tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const fingerprint = within(canvasElement).getByLabelText(VALUE)
     await userEvent.tab()

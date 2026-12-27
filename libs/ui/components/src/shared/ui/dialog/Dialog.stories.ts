@@ -16,7 +16,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Controls/Dialog/Sizes',
+  title: 'Components/Common/Overlays/Dialog',
   component: Dialog,
   parameters: { layout: 'fullscreen' },
   args: { size: 'md', onCancel: fn() },

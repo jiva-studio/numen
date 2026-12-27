@@ -5,7 +5,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import CardAction from './CardAction.vue'
 
 const meta: Meta<typeof CardAction> = {
-  title: 'Controls/IslandCard/Action',
+  title: 'Components/Common/Content/Island card action',
   component: CardAction,
   args: { label: 'Create' },
   render: (args) => ({

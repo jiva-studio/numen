@@ -5,7 +5,7 @@ import type { Row } from '../lib/row'
 import { WORK_ROWS } from '../fixtures/rows'
 
 const meta: Meta = {
-  title: 'Tree/End',
+  title: 'Components/Common/Content/Tree row end',
   parameters: { layout: 'fullscreen' },
 }
 
@@ -41,6 +41,7 @@ export const DrawsAnEndInEachShownRow: Story = {
 
 /** A tree of far too many rows draws an end for the rows it shows and for no other. */
 export const DrawsAnEndInTheShownRowsOnly: Story = {
+  tags: ['behavior'],
   render: () => draw(many(2000), []),
   play: async ({ canvasElement }) => {
     const shown = canvasElement.querySelectorAll('[data-tree-row]').length

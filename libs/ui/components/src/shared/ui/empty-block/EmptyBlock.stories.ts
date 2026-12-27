@@ -9,7 +9,7 @@ import { IslandCard } from '../island-card'
 import EmptyBlock from './EmptyBlock.vue'
 
 const meta = {
-  title: 'Controls/EmptyBlock',
+  title: 'Components/Common/Feedback/Empty block',
   component: EmptyBlock,
   parameters: {
     docs: {

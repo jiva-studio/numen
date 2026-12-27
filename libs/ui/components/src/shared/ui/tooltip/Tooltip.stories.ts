@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { Tooltip, useTooltip } from '.'
 import { getPointerPosition, getVisibleFraction, isBefore } from '@/shared/fixtures/browser'
-import { DARK, expectDark } from '@/shared/fixtures/theme'
 
 interface Knobs {
   text: string
@@ -12,7 +11,7 @@ const LONG_HINT =
   'Turn on the garden plugin to plan the beds, then choose which seeds go in the shed and which go in the ground this spring.'
 
 const meta: Meta<Knobs> = {
-  title: 'Controls/Tooltip',
+  title: 'Components/Common/Overlays/Tooltip',
   parameters: { layout: 'fullscreen' },
   argTypes: { text: { control: 'text' } },
   args: { text: 'Port, Sea, Quay' },
@@ -60,14 +59,6 @@ export const Label: Story = {
   },
 }
 
-export const LabelInTheDarkTheme: Story = {
-  globals: DARK,
-  play: async ({ canvasElement }) => {
-    await expectDark(canvasElement)
-    await expect(within(canvasElement).getByRole('tooltip')).toHaveTextContent('Port, Sea, Quay')
-  },
-}
-
 /** A label of far too many words is shown whole. */
 export const FarTooManyWords: Story = {
   args: { text: Array.from({ length: 60 }, (_, index) => `Tag ${index + 1}`).join(', ') },
@@ -79,6 +70,7 @@ export const FarTooManyWords: Story = {
 
 /** Hovered, a long label wraps short of the middle of the window and starts just below the pointer. */
 export const ShowsBelowThePointer: Story = {
+  tags: ['behavior'],
   args: { text: LONG_HINT },
   render: renderButton('inset-block-start: 200px; inset-inline-start: 120px;'),
   play: async ({ canvasElement }) => {
@@ -94,6 +86,7 @@ export const ShowsBelowThePointer: Story = {
 
 /** Hovered at the bottom right corner of the window, it goes above the pointer and stays whole. */
 export const StaysInsideTheWindowAtTheCorner: Story = {
+  tags: ['behavior'],
   args: { text: LONG_HINT },
   render: renderButton('inset-block-end: 4px; inset-inline-end: 4px;'),
   play: async ({ canvasElement }) => {
@@ -106,6 +99,7 @@ export const StaysInsideTheWindowAtTheCorner: Story = {
 
 /** Focused from the keyboard, the tooltip is placed under the button. */
 export const ShowsUnderTheFocusedButton: Story = {
+  tags: ['behavior'],
   args: { text: LONG_HINT },
   render: renderButton('inset-block-start: 200px; inset-inline-start: 300px;'),
   play: async ({ canvasElement }) => {

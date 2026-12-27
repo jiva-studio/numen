@@ -9,8 +9,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor } from 'storybook/test'
 import { ref } from 'vue'
 import Switch from './Switch.vue'
-
-const UNBROKEN = 'supercalifragilisticexpialidociousandthensomemoreofitwithnothingtobreakatanywhere'
+import { LONG, RUSSIAN, UNBREAKABLE } from '@/shared/fixtures/prose'
 
 interface Knobs {
   isOn: boolean
@@ -20,7 +19,7 @@ interface Knobs {
 }
 
 const meta: Meta<Knobs> = {
-  title: 'Controls/Switch',
+  title: 'Components/Common/Controls/Switch',
   component: Switch,
   parameters: { layout: 'centered' },
   argTypes: {
@@ -65,6 +64,7 @@ export const Off: Story = { args: { isOn: false } }
 
 /** Each press hands on the state it turns the switch to. */
 export const HandsOnTheNewState: Story = {
+  tags: ['behavior'],
   args: { isOn: false, onChange: fn() },
   play: async ({ canvasElement, args }) => {
     const control = getSwitch(canvasElement)
@@ -115,16 +115,24 @@ export const BusyUntilTheAnswer: Story = {
   },
 }
 
-/** A name in another script. */
-export const OtherScripts: Story = { args: { label: 'Показывать сетку' } }
-
-/** A name far longer than anything a setting is called. */
-export const FarTooLong: Story = {
-  args: { label: 'Show the grid behind everything drawn on the canvas below it '.repeat(3) },
+/** A name in another script, a name far longer than a setting is called, and one with nothing to break at. */
+export const AwkwardText: Story = {
+  render: (args) => ({
+    components: { Switch },
+    setup: () => ({
+      args,
+      rows: ref([RUSSIAN, LONG, UNBREAKABLE].map((label) => ({ label, isOn: args.isOn }))),
+    }),
+    template: `
+      <div style="display: flex; flex-direction: column; gap: 1rem; padding: 2rem; inline-size: 20rem">
+        <div v-for="(row, at) in rows" :key="at" style="display: flex; align-items: center; gap: 0.625rem">
+          <Switch v-model="row.isOn" :is-disabled="args.isDisabled" :aria-labelledby="'switch-label-' + at" />
+          <span :id="'switch-label-' + at" style="min-inline-size: 0; overflow-wrap: anywhere">{{ row.label }}</span>
+        </div>
+      </div>
+    `,
+  }),
 }
-
-/** A name with nothing in it to break at. */
-export const Unbroken: Story = { args: { label: UNBROKEN } }
 
 /**
  * No name at all. The keyboard rule is off here because this is a switch with
@@ -132,14 +140,9 @@ export const Unbroken: Story = { args: { label: UNBROKEN } }
  */
 export const NoTextAtAll: Story = { args: { label: '' }, parameters: { reach: false } }
 
-/** It is announced as a switch with its on/off state. */
-export const AnnouncedAsASwitch: Story = {}
-
-/** A press turns the switch on, and the next press turns it off. */
-export const ThePressTurnsIt: Story = { args: { isOn: false } }
-
 /** The space bar toggles it, and the focus ring shows keyboard focus. */
 export const TheSpaceBarTurnsIt: Story = {
+  tags: ['behavior'],
   args: { isOn: false },
   play: async ({ canvasElement }) => {
     const control = getSwitch(canvasElement)
@@ -156,6 +159,7 @@ export const TheSpaceBarTurnsIt: Story = {
 }
 
 export const DisabledTakesNoKeyboard: Story = {
+  tags: ['behavior'],
   args: { isDisabled: true },
   play: async ({ canvasElement }) => {
     const control = getSwitch(canvasElement)

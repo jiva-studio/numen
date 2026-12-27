@@ -6,21 +6,16 @@
 import { WorkspaceLayout } from '@/features/workspace'
 import { WORDS as words } from '../words'
 import { ENTROPY_BODY } from '../lib/note'
-import { PDF_TAB_PATH } from '../lib/tabs'
 import { useDemoWindow } from '../model/useDemoWindow'
 import AgentView from './AgentView.vue'
 import DemoTitleBar from './DemoTitleBar.vue'
-import DeckView from './DeckView.vue'
 import FilesView from './FilesView.vue'
-import LinkView from './LinkView.vue'
 import NoteView from './NoteView.vue'
-import PdfView from './PdfView.vue'
 import PlexView from './PlexView.vue'
-import RecordingView from './RecordingView.vue'
 import { getTabIcon } from './icons'
 
 /* --------------------------------- State ---------------------------------- */
-const { agent, player, workspace, tabs, close, getKind } = useDemoWindow()
+const { agent, workspace, tabs, close, getKind } = useDemoWindow()
 </script>
 
 <template>
@@ -41,10 +36,6 @@ const { agent, player, workspace, tabs, close, getKind } = useDemoWindow()
         <FilesView v-if="getKind(id) === 'files'" />
         <PlexView v-else-if="getKind(id) === 'plex'" />
         <NoteView v-else-if="getKind(id) === 'note'" :body="ENTROPY_BODY" />
-        <PdfView v-else-if="getKind(id) === 'pdf'" :path="PDF_TAB_PATH" />
-        <RecordingView v-else-if="getKind(id) === 'recording'" :player="player" />
-        <LinkView v-else-if="getKind(id) === 'link'" />
-        <DeckView v-else-if="getKind(id) === 'deck'" />
         <AgentView v-else-if="getKind(id) === 'agent'" :agent="agent" />
       </template>
     </WorkspaceLayout>
