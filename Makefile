@@ -523,7 +523,7 @@ lib_plugin_sdk_go_test: ## run plugin/sdk-go tests
 
 .PHONY: lib_plugin_sdk_go_lint
 lib_plugin_sdk_go_lint: ## run linters for plugin/sdk-go
-	for m in $(PLUGIN_SDK_GO_MODULES); do (cd $$m && go vet ./... && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/$(PLUGIN_SDK_GO)/.golangci-structure.yml ./... && if grep -rqs --include='*.go' '^//go:build numen_debug' .; then go vet -tags numen_debug ./... && golangci-lint run --build-tags numen_debug ./...; fi) || exit 1; done
+	for m in $(PLUGIN_SDK_GO_MODULES); do (cd $$m && go vet ./... && golangci-lint run ./... && golangci-lint run -c $(CURDIR)/$(PLUGIN_SDK_GO)/.golangci-structure.yml ./... && debug_packages=$$(grep -rlE --include='*.go' '^//go:build .*numen_debug' . | sed 's|/[^/]*$$||' | sort -u) && if [ -n "$$debug_packages" ]; then go vet -tags numen_debug ./... && golangci-lint run --build-tags numen_debug $$debug_packages; fi) || exit 1; done
 
 # ------------------------------ Lib: Shared Go -------------------------------
 .PHONY: lib_shared_go_build
@@ -534,8 +534,8 @@ lib_shared_go_build: ## build the Go libraries under libs/shared that plugins im
 lib_shared_go_compile: lib_shared_go_build
 
 .PHONY: lib_shared_go_test
-lib_shared_go_test: ## run the tests of libs/shared (NUMEN_TEST_MODELS adds the tokenizer parity test)
-	for m in $(SHARED_GO_MODULES); do (cd $$m && go test ./... $(GO_TEST_FLAGS)) || exit 1; done
+lib_shared_go_test: ## run the tests of libs/shared (NUMEN_TEST_MODELS adds the tokenizer parity test, SKIP_MODULES leaves modules out)
+	for m in $(filter-out $(SKIP_MODULES),$(SHARED_GO_MODULES)); do (cd $$m && go test ./... $(GO_TEST_FLAGS)) || exit 1; done
 
 .PHONY: lib_shared_go_lint
 lib_shared_go_lint: ## run linters for libs/shared

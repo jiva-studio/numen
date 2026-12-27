@@ -1,0 +1,31 @@
+name: "Restore the Go modules"
+description: "Restores the Go modules of the whole workspace on Linux, which caches.yml saves once for every job; the go command downloads what is missing"
+inputs:
+  lookup-only:
+    description: "Whether to only look the cache up"
+    required: false
+    default: "false"
+outputs:
+  key:
+    description: "The key of the modules of the checked-out go.sum files"
+    value: ${{ steps.key.outputs.key }}
+  cache-hit:
+    description: "'true' when the cache of exactly these go.sum files exists"
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: "composite"
+  steps:
+    - id: key
+      shell: bash
+      env:
+        KEY: go-modules-${{ runner.os }}-${{ hashFiles('**/go.sum', 'go.work.sum') }}
+      run: echo "key=$KEY" >> "$GITHUB_OUTPUT"
+
+    - id: restore
+      if: runner.os == 'Linux'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/go/pkg/mod
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: go-modules-${{ runner.os }}-
+        lookup-only: ${{ inputs.lookup-only }}

@@ -35,16 +35,17 @@ jobs:
           cache: false
 
       - id: go-cache-path
-        run: |
-          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
-          echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+        run: echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
 
-      # The build and module cache the plugins' CI saves, read and never written.
+      - uses: ./.github/actions/restore-go-modules
+
+      # The build cache the plugins' CI saves, read and never written. A cache is found only by the path
+      # list it was saved with, so this is the list of save-go-cache.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ steps.go-cache-path.outputs.build }}
-            ${{ steps.go-cache-path.outputs.modules }}
+            ~/.cache/golangci-lint
           key: go-plugins-test-Linux-${{ github.sha }}
           restore-keys: go-plugins-test-Linux-
 

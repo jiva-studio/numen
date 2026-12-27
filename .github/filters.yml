@@ -38,6 +38,7 @@ go_rules: &go_rules
   - .golangci-structure.yml
   - '**/gorules/**'
   - .github/actions/setup-go/**
+  - .github/actions/restore-go-modules/**
   - .github/actions/save-go-cache/**
   - .github/actions/install-golangci-lint/**
   - .github/actions/govulncheck/**
@@ -194,6 +195,10 @@ shared_go:
   - *go_workspace
   - *go_rules
   - *shared_go_lib
+  # go.work gives a shared library the highest version of a dependency that any of these requires.
+  - libs/core/*/go.mod
+  - libs/plugin/catalog/go.mod
+  - tools/**/go.mod
   - .github/workflows/go.yml
   - '!**/*.md'
 desktop:
