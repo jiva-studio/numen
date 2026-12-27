@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +25,8 @@ func TestCloseEndsAConnectionWithoutARequestAndLetsARunningCallEnd(t *testing.T)
 			t.Parallel()
 			list := newRecordingList()
 			list.release = make(chan struct{})
+			release := sync.OnceFunc(func() { close(list.release) })
+			t.Cleanup(release)
 			endpoint, client := openListEndpoint(t, list)
 			conn := dialEndpoint(t, endpoint)
 			if _, err := io.WriteString(conn, sent); err != nil {
@@ -58,10 +61,10 @@ func TestCloseEndsAConnectionWithoutARequestAndLetsARunningCallEnd(t *testing.T)
 			}
 			select {
 			case err := <-closeResult:
-				t.Errorf("Close returned %v while a call ran", err)
+				t.Fatalf("Close returned %v while a call ran", err)
 			default:
 			}
-			close(list.release)
+			release()
 			if err := <-callResult; err != nil {
 				t.Errorf("the call that ran during Close returned %v, want its answer", err)
 			}
