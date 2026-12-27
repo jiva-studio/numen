@@ -202,14 +202,14 @@ func TestFormatSettingValue_WritesTheValueAsAConditionComparesIt(t *testing.T) {
 	}
 }
 
-func TestResolve_TakesTheDefaultsWhenNothingIsStored(t *testing.T) {
+func TestResolve_ReturnsTheDefaultsWhenNothingIsStored(t *testing.T) {
 	m := readTestManifest(t)
 	if got := m.Settings.Resolve(nil); got["provider"] != "local" {
 		t.Errorf("ResolveSettings(nil) = %v", got)
 	}
 }
 
-func TestResolve_WithoutOptionsForTheOtherSettingTakesTheDefaultOrNothing(t *testing.T) {
+func TestResolve_WithoutOptionsForTheOtherSettingReturnsTheDefaultOrNothing(t *testing.T) {
 	emptyOptsManifest := Manifest{
 		Settings: []Setting{
 			{Key: "provider", Type: SettingTypeEnum, Default: "custom", Options: SettingOptions{{Value: "local"}, {Value: "custom"}}},
@@ -244,7 +244,7 @@ func TestResolve_WithoutOptionsForTheOtherSettingTakesTheDefaultOrNothing(t *tes
 	}
 }
 
-func TestResolve_LeavesOutASettingWhoseConditionReadsItselfOrNoSetting(t *testing.T) {
+func TestResolve_OmitsASettingWhoseConditionReadsItselfOrNoSetting(t *testing.T) {
 	cyclic := Manifest{
 		Settings: []Setting{
 			{Key: "a", Type: SettingTypeString, Default: "x", When: &Condition{Setting: "a", Is: []string{"x"}}},
