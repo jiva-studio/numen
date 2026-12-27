@@ -130,8 +130,10 @@ func (p *phone) askLink(t *testing.T, path string, body map[string]any) {
 	}
 }
 
-func (p *phone) waitForLink(ctx context.Context, t *testing.T, phase string) map[string]any {
+func (p *phone) waitForLink(t *testing.T, phase string) map[string]any {
 	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
 	var link map[string]any
 	waitFor(ctx, t, "the link to be in "+phase, func() bool {
 		link = asMap(t, p.ask(t, numenv1connect.IdentityServiceGetLinkProcedure, map[string]any{})["link"])
@@ -149,25 +151,23 @@ func (p *phone) countDevices(t *testing.T) int {
 }
 
 // Each phone runs its own core and its own account plugin; only the account server between them is a stand-in.
-func TestAPhoneTakesTheIdentityOfAnotherPhoneByItsQRCode(t *testing.T) {
+func TestAPhoneJoinsTheIdentityOfAnotherPhoneByItsQRCode(t *testing.T) {
 	server := startAccountStandIn(t, newLinkRelay().mount)
 	host, joiner := startPhoneOnAccountServer(t, server), startPhoneOnAccountServer(t, server)
 	account := asString(t, host.createIdentity(t)["accountFingerprint"])
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
 
 	host.askLink(t, numenv1connect.IdentityServiceStartLinkProcedure, map[string]any{"role": "LINK_ROLE_HOST", "mode": "LINK_MODE_SHOW"})
-	shown := host.waitForLink(ctx, t, "LINK_PHASE_WAITING_FOR_PEER")
+	shown := host.waitForLink(t, "LINK_PHASE_WAITING_FOR_PEER")
 	joiner.askLink(t, numenv1connect.IdentityServiceStartLinkProcedure, map[string]any{
 		"role": "LINK_ROLE_JOINER", "mode": "LINK_MODE_SCAN", "scannedText": shown["qrText"],
 	})
-	host.waitForLink(ctx, t, "LINK_PHASE_CONFIRM_PEER")
+	host.waitForLink(t, "LINK_PHASE_CONFIRM_PEER")
 	host.askLink(t, numenv1connect.IdentityServiceDecideLinkProcedure, map[string]any{"approve": true})
-	offered := joiner.waitForLink(ctx, t, "LINK_PHASE_CONFIRM_ACCOUNT")
+	offered := joiner.waitForLink(t, "LINK_PHASE_CONFIRM_ACCOUNT")
 	before := joiner.getAccountFingerprint(t)
 	joiner.askLink(t, numenv1connect.IdentityServiceConfirmJoinProcedure, map[string]any{"approve": true})
-	joiner.waitForLink(ctx, t, "LINK_PHASE_LINKED")
-	host.waitForLink(ctx, t, "LINK_PHASE_LINKED")
+	joiner.waitForLink(t, "LINK_PHASE_LINKED")
+	host.waitForLink(t, "LINK_PHASE_LINKED")
 
 	if offered["accountFingerprint"] != account || before != "" {
 		t.Errorf("the new phone was offered %v and had the identity %q, want %s offered and none taken before the person confirms", offered, before, account)
