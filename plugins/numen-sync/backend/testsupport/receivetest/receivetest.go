@@ -1,5 +1,5 @@
-// Package receivetest holds the fakes the tests of receiving share: the people of a share, the formats of the share
-// log and of the shared revisions, and the ports of this device.
+// Package receivetest holds the fakes the tests of shares and of file heads have in common: the people of a share, the
+// formats of the share log and of the revisions, and the ports of this device.
 package receivetest
 
 import (
@@ -217,10 +217,11 @@ func (f *Box) OpenBox(ctx context.Context, _, sealed []byte) ([]byte, error) {
 	return slices.Clone(sealed), nil
 }
 
-// Identity is the identity of this device.
+// Identity is the identity of this device. It signs with Sign, or fails with SignErr.
 type Identity struct {
-	Pub session.Identity
-	Err error
+	Pub     session.Identity
+	Err     error
+	SignErr error
 }
 
 func (f *Identity) GetPublicIdentity(ctx context.Context) (session.Identity, error) {
@@ -230,8 +231,11 @@ func (f *Identity) GetPublicIdentity(ctx context.Context) (session.Identity, err
 	return f.Pub, nil
 }
 
-func (f *Identity) SignAsDevice(ctx context.Context, _ []byte) ([]byte, error) {
-	return nil, nil
+func (f *Identity) SignAsDevice(ctx context.Context, message []byte) ([]byte, error) {
+	if f.SignErr != nil {
+		return nil, f.SignErr
+	}
+	return Sign(f.Pub.DeviceSignKey, message), nil
 }
 
 // Files is the files of a vault in memory, with the errors each path fails with.
