@@ -191,9 +191,34 @@ func TestRecoverVault_MultiEpochKeysPaginationAndEpochChecks(t *testing.T) {
 				if !errors.Is(err, tc.wantErr) {
 					t.Fatalf("err = %v, want %v", err, tc.wantErr)
 				}
+				if got := f.state.link.RestoreEpochID; len(got) != 0 {
+					t.Errorf("epoch id of the link = %x, want none", got)
+				}
 			})
 		}
 	})
+}
+
+func TestRecoverVault_SendsANoteAgainWhenTheHeadOfTheServerHasABadSignature(t *testing.T) {
+	t.Parallel()
+	f := newRestoreFixture(t)
+	fileID := makeTestID(0x01)
+	stat := f.addLocalFile("Plan.md", []byte("tea"), 3)
+	forged := f.newSignedRevision(t, f.key0, 0, fileID, nil, makeTestID(0xB1), 2, "Plan.md", stat.Hash, false)
+	forged.Revision.Signature = bytes.Repeat([]byte{0x00}, 64)
+	f.state.records = []transfer.FileRecord{{FileID: fileID, Path: "Plan.md", BaseHash: stat.Hash, HeadRev: makeTestID(0x91), Version: 1}}
+	f.revisions.pages = []note.RevisionPage{{Changes: []*note.StoredRevision{forged}}}
+
+	if err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1"); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(f.commit.inputs) != 1 || len(f.commit.inputs[0].Files) != 1 || f.commit.inputs[0].Files[0].Path != "Plan.md" {
+		t.Errorf("commit inputs = %+v, want Plan.md sent again", f.commit.inputs)
+	}
+	if bytes.Equal(f.state.records[0].HeadRev, forged.ID) {
+		t.Error("the record has the head with the bad signature")
+	}
 }
 
 func TestRecoverVault_PropagatesHeadReadingErrors(t *testing.T) {

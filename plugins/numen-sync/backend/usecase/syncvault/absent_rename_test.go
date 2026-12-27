@@ -1,4 +1,4 @@
-package synctest_test
+package syncvault_test
 
 import (
 	"testing"

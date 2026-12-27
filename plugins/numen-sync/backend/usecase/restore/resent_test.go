@@ -3,6 +3,7 @@ package restore_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -20,6 +21,15 @@ func syncVault(t *testing.T, c *synctest.Computer, id domain.VaultID) {
 	if err := c.Sync(t.Context(), id); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func readHeadRev(t *testing.T, row synctest.FileRow) []byte {
+	t.Helper()
+	var rev []byte
+	if err := json.Unmarshal(row.HeadRev, &rev); err != nil {
+		t.Fatal(err)
+	}
+	return rev
 }
 
 func wantHeadOfServer(t *testing.T, phone *synctest.Computer, path string) {
