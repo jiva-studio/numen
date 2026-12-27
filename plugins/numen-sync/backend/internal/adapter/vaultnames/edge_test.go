@@ -76,7 +76,7 @@ func TestFiles_WritesOverTheFileOfADecomposedNameAndMakesNoSecondFile(t *testing
 	assertFiles(t, disk, map[string]string{decomposed: "two"})
 }
 
-func TestFiles_CreatesUnderTheDecomposedNameOfTheDiskAndReturnsItsError(t *testing.T) {
+func TestFiles_CreatesWithTheDecomposedNameOfTheDiskAndReturnsItsError(t *testing.T) {
 	_, files, disk := openDecomposed(t)
 	disk.createErr = host.ErrAlreadyExists
 
@@ -162,7 +162,7 @@ func TestTransfers_RemovesAFileOfADecomposedNameByItsComposedName(t *testing.T) 
 	assertFiles(t, disk, map[string]string{plain: "two"})
 }
 
-func TestTransfers_PlacesAFileUnderTheDecomposedNameOfTheDisk(t *testing.T) {
+func TestTransfers_PlacesAFileWithTheDecomposedNameOfTheDisk(t *testing.T) {
 	edge, files, disk := openDecomposed(t)
 	disk.createErr = host.ErrAlreadyExists
 
