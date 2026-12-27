@@ -16,6 +16,9 @@ const preview: Preview = {
   parameters: {
     layout: 'fullscreen',
     backgrounds: { disable: true },
+    options: {
+      storySort: { order: ['Components', 'Screens', 'Plugins', 'Screenshots'] },
+    },
     viewport: { options: PHONES },
   },
   ...toolbar,

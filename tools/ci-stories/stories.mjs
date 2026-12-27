@@ -23,11 +23,11 @@ export const BOOKS = {
 /**
  * Everywhere a story can be written, and the Storybook that draws it: the
  * hand-written source of every module the repository has, and the frontend of
- * every plugin.
+ * every plugin. Each folder is relative to the repository.
  */
 const ROOTS = [
-  ...modules.map((one) => ({ at: join(root, one.written), book: one.book, only: /./ })),
-  { at: join(root, 'plugins'), book: 'plugins', only: /^[^/]+\/frontend\// },
+  ...modules.map((one) => ({ at: one.written, book: one.book, only: /./ })),
+  { at: 'plugins', book: 'plugins', only: /^[^/]+\/frontend\// },
 ]
 
 /** The stories declared under `at`, counted by the same declaration `stories` reads. */
@@ -43,10 +43,11 @@ export const countStories = async (at) => {
   return count
 }
 
-/** Every story file of the tree, by absolute path, with the Storybook that draws it. */
-export const listStoryFiles = async () => {
+/** Every story file of the tree at `from`, by absolute path, with the Storybook that draws it. */
+export const listStoryFiles = async (from = root) => {
   const found = []
-  for (const { at, book, only } of ROOTS) {
+  for (const { at: folder, book, only } of ROOTS) {
+    const at = join(from, folder)
     const files = (await readdir(at, { recursive: true })).filter(
       (name) => name.endsWith('.stories.ts') && only.test(name) && !name.includes('node_modules'),
     )
@@ -68,15 +69,18 @@ export const getStoryId = (title, exportName) => {
 }
 
 /**
- * Every story id the tree declares against the Storybook it is drawn in. An id two Storybooks
- * declare is drawn in `both`, which names neither.
+ * Every story id the tree at `from` declares against the Storybook it is drawn in. An id two
+ * Storybooks declare is drawn in `both`, which names neither. Throws on a story file whose title
+ * cannot be read, since its stories would be missing from the answer.
  */
-export const stories = async () => {
+export const stories = async (from = root) => {
   const found = new Map()
-  for (const { path, book } of await listStoryFiles()) {
+  for (const { path, book } of await listStoryFiles(from)) {
     const source = await readFile(path, 'utf8')
     const meta = source.match(/const meta[^=]*=\s*\{[\s\S]{0,200}?title:\s*'([^']+)'/)
-    if (!meta) continue
+    if (!meta) {
+      throw new Error(`${path} has no \`const meta = { title: '...' }\` with a literal title near its start`)
+    }
     for (const [, name] of source.matchAll(/^export const ([A-Z][A-Za-z0-9]*)\s*:/gm)) {
       const id = getStoryId(meta[1], name)
       const before = found.get(id)

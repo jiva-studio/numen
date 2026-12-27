@@ -5,8 +5,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { getFaults, getFileName, getFolder, getStaleFiles, LISTING, readScenes } from './scenes.mjs'
 
-const PLEX = { name: 'plex', story: 'phone-home-screen--a-phone', book: 'phoneScreens' }
-const NOTES = { name: 'notes', story: 'phone-home-screen--the-notes', book: 'phoneScreens' }
+const PLEX = { name: 'plex', story: 'screenshots-phone-google-play-home-screen--a-note-in-plex', book: 'phoneScreens' }
+const NOTES = { name: 'notes', story: 'screenshots-phone-google-play-home-screen--the-notes', book: 'phoneScreens' }
 
 test('a scene file is named by its place in the listing and its name', () => {
   assert.equal(getFileName(0, PLEX), '01-plex.png')
@@ -44,7 +44,7 @@ test('the scene check refuses a missing caption, a caption without a scene and a
 test('the scene check refuses an unknown key, an unknown Storybook and a bad name', () => {
   const scene = {
     name: 'Plex View',
-    story: 'phone-home-screen--a-phone',
+    story: 'screenshots-phone-google-play-home-screen--a-note-in-plex',
     book: 'phone-app',
     over: 'x',
     theme: 'sepia',

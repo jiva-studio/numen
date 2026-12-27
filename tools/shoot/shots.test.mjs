@@ -8,15 +8,15 @@ import { readShotsOf } from './shots.mjs'
 
 const source = (story) => `
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-const meta = { title: 'Garden/Shed' } satisfies Meta
+const meta = { title: 'Screenshots/Desktop/Plugins/Shed' } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
 export const Tools: Story = ${story}
 export const Seeds: Story = {}
 `
 
-const PLUGIN = 'plugins/views-tasks/frontend/ui/Shed.stories.ts'
-const WINDOW = 'libs/ui/workbench/src/screens/Shed.stories.ts'
+const PLUGIN = 'plugins/views-tasks/frontend/ui/Shed.shots.stories.ts'
+const WINDOW = 'libs/ui/workbench/src/screens/Shed.shots.stories.ts'
 
 test('a tagged story in a plugin writes into the screenshots folder of that plugin', () => {
   const { shots, faults } = readShotsOf(
@@ -28,7 +28,7 @@ test('a tagged story in a plugin writes into the screenshots folder of that plug
   assert.deepEqual(faults, [])
   assert.deepEqual(shots, [
     {
-      story: 'garden-shed--tools',
+      story: 'screenshots-desktop-plugins-shed--tools',
       name: 'tools',
       into: 'plugins/views-tasks/screenshots',
       width: 480,
@@ -63,22 +63,22 @@ for (const [what, story, said] of [
   [
     'a tag without shots',
     `{ tags: ['screenshot'] }`,
-    'garden-shed--tools is tagged screenshot and declares no parameters.screenshot',
+    'screenshots-desktop-plugins-shed--tools is tagged screenshot and declares no parameters.screenshot',
   ],
   [
     'shots without the tag',
     `{ parameters: { screenshot: [{ name: 'tools' }] } }`,
-    'garden-shed--tools declares parameters.screenshot and is not tagged screenshot',
+    'screenshots-desktop-plugins-shed--tools declares parameters.screenshot and is not tagged screenshot',
   ],
   [
     'shots that are not literals',
     `{ tags: ['screenshot'], parameters: { screenshot: [{ name: NAME }] } }`,
-    'garden-shed--tools: parameters.screenshot is not written in literals',
+    'screenshots-desktop-plugins-shed--tools: parameters.screenshot is not written in literals',
   ],
   [
     'an empty list',
     `{ tags: ['screenshot'], parameters: { screenshot: [] } }`,
-    'garden-shed--tools: parameters.screenshot is not a list of shots',
+    'screenshots-desktop-plugins-shed--tools: parameters.screenshot is not a list of shots',
   ],
 ]) {
   test(`the reader refuses ${what}`, () => {
@@ -126,7 +126,7 @@ for (const [what, file, shot, part] of [
   })
 }
 
-const SHOT = { story: 'garden-shed--tools', name: 'tools', into: 'plugins/views-tasks/screenshots' }
+const SHOT = { story: 'screenshots-desktop-plugins-shed--tools', name: 'tools', into: 'plugins/views-tasks/screenshots' }
 const LIGHT = 'plugins/views-tasks/screenshots/tools-light.webp'
 const DARK = 'plugins/views-tasks/screenshots/tools-dark.webp'
 
@@ -136,7 +136,7 @@ test('a shot with both files and no other file is no fault', () => {
 
 test('a shot without its dark file is a fault', () => {
   assert.deepEqual(getFileFaults([SHOT], new Set([LIGHT]), [LIGHT]), [
-    `${DARK} is missing: run node tools/shoot/shoot.mjs --story garden-shed--tools`,
+    `${DARK} is missing: run node tools/shoot/shoot.mjs --story screenshots-desktop-plugins-shed--tools`,
   ])
 })
 
