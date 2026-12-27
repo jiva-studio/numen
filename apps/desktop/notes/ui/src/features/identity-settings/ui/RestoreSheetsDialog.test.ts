@@ -35,7 +35,7 @@ afterEach(() => {
 
 async function createDialog(
   restore: (proof: KitProof) => Promise<void> = () => Promise.resolve(),
-  refusals: readonly DOMException[] = [],
+  cameraErrors: readonly DOMException[] = [],
 ) {
   const problem = ref('')
   const isBusy = ref(false)
@@ -45,7 +45,7 @@ async function createDialog(
     isBusy.value = false
   })
   const eye = createFakeCamera()
-  for (const refusal of refusals) eye.camera.mockRejectedValueOnce(refusal)
+  for (const error of cameraErrors) eye.camera.mockRejectedValueOnce(error)
   const Host = defineComponent({
     components: { RestoreSheetsDialog },
     setup: () => ({ scanning: useSheetScan(problem, run), problem, isBusy, camera: eye.camera }),

@@ -80,7 +80,7 @@ describe('the restore dialogs', () => {
       expect(getSubmit().attributes('disabled')).toBeDefined()
     })
 
-    it('say as an alert why the restore was refused', () => {
+    it('say as an alert why the restore failed', () => {
       mountProofDialog(WHOLE, 'The words belong to another identity.')
 
       expect(getBody().get('[role="alert"]').text()).toBe('The words belong to another identity.')
