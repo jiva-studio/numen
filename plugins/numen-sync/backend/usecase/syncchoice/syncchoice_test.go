@@ -401,7 +401,6 @@ func TestGetChoice_TellsTheKeeperNoAnswerOfAReadThatANewerReadOvertook(t *testin
 	}
 }
 
-// gatedChoice is a choice whose next read can be held before or after it looks at the choice.
 type gatedChoice struct {
 	mu       sync.Mutex
 	isChosen bool
@@ -446,7 +445,6 @@ func (g *gatedChoice) Choose(context.Context, string) error { g.set(true); retur
 
 func (g *gatedChoice) Clear(context.Context, string) error { g.set(false); return nil }
 
-// scriptedKeeper records each call and ends the next one as answer says.
 type scriptedKeeper struct {
 	keeps  []bool
 	answer func(ctx context.Context) error
@@ -475,7 +473,7 @@ func readChoice(t *testing.T, get *syncchoice.GetChoice) {
 	}
 }
 
-func TestGetChoice_TellsTheKeeperNoAnswerReadBeforeTheOneToldLast(t *testing.T) {
+func TestGetChoice_SendsTheKeeperNoAnswerOlderThanTheLast(t *testing.T) {
 	for name, isChosen := range map[string]bool{"the choice is made": true, "the choice goes away": false} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -505,7 +503,7 @@ func TestGetChoice_TellsTheKeeperNoAnswerReadBeforeTheOneToldLast(t *testing.T) 
 	}
 }
 
-func TestGetChoice_TellsTheKeeperAChoiceThatGoesAwayWhileTheChoiceIsTold(t *testing.T) {
+func TestGetChoice_SendsTheKeeperAChoiceClearedDuringTheCallBefore(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		choice, keeper := &gatedChoice{}, &scriptedKeeper{}
 		get := newGatedGet(choice, keeper)
@@ -528,7 +526,7 @@ func TestGetChoice_TellsTheKeeperAChoiceThatGoesAwayWhileTheChoiceIsTold(t *test
 	})
 }
 
-func TestGetChoice_TellsTheKeeperTheAnswerBeforeAgainAfterACallThatFailed(t *testing.T) {
+func TestGetChoice_SendsTheKeeperThePreviousAnswerAfterACallThatFailed(t *testing.T) {
 	choice, keeper := &gatedChoice{}, &scriptedKeeper{}
 	get := newGatedGet(choice, keeper)
 	readChoice(t, get)
@@ -544,7 +542,7 @@ func TestGetChoice_TellsTheKeeperTheAnswerBeforeAgainAfterACallThatFailed(t *tes
 	}
 }
 
-func TestGetChoice_TellsTheKeeperAfterACallThatNeverEnds(t *testing.T) {
+func TestGetChoice_SendsTheKeeperTheAnswerAfterACallThatNeverEnds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		choice, keeper := &gatedChoice{isChosen: true}, &scriptedKeeper{}
 		keeper.answer = func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }
@@ -559,7 +557,7 @@ func TestGetChoice_TellsTheKeeperAfterACallThatNeverEnds(t *testing.T) {
 	})
 }
 
-func TestGetChoice_AnswersACancelledReadThatWaitsForAnotherToTellTheKeeper(t *testing.T) {
+func TestGetChoice_AnswersACancelledReadThatWaitsForTheKeeper(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		choice, keeper := &gatedChoice{isChosen: true}, &scriptedKeeper{}
 		answered := make(chan struct{})

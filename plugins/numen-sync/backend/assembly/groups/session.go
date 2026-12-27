@@ -77,7 +77,7 @@ func (g Session) newDeletedAccount() session.DeletedAccount {
 }
 
 // NewGetChoice returns the use case that reads, on this device, whether the person chose Numen Sync on it. Choices must
-// be set. The readers of one runtime share one: it remembers what it told the Keeper.
+// be set. The readers of one runtime share one, which keeps the last answer the Keeper confirmed.
 func (g Session) NewGetChoice() *syncchoice.GetChoice {
 	return syncchoice.NewGetChoice(syncchoice.GetDeps{Identity: g.Identity, Choice: g.Choices, Host: g.Host, Links: g.Links, Keeper: g.Keeper, Warn: g.Warn})
 }

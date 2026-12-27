@@ -487,7 +487,7 @@ func TestRuntime_AsksTheHostToKeepItRunningOnceNumenSyncIsChosen(t *testing.T) {
 	expectKeeps(t, d, []bool{false, true}, "after the cloud vaults were listed")
 }
 
-func TestRuntime_TellsTheHostTheChoiceOnceForTheSignInAndTheStatus(t *testing.T) {
+func TestRuntime_SendsTheHostOneAnswerForTheSignInAndTheStatus(t *testing.T) {
 	d := newComputer(t)
 	_, backend := d.start(t, newCountingServer(t))
 	expectKeeps(t, d, []bool{false}, "after the read of the sign-in")
