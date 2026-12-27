@@ -45,15 +45,10 @@ type Deps struct {
 }
 
 // RotateVaultKeys appends the catalog entries that carry a new vault key for the epoch of the account.
-type RotateVaultKeys struct {
-	deps    Deps
-	catalog vaultCatalog
-}
+type RotateVaultKeys struct{ deps Deps }
 
 // NewRotateVaultKeys returns the use case over the dependencies.
-func NewRotateVaultKeys(deps Deps) *RotateVaultKeys {
-	return &RotateVaultKeys{deps: deps, catalog: vaultCatalog{deps: deps}}
-}
+func NewRotateVaultKeys(deps Deps) *RotateVaultKeys { return &RotateVaultKeys{deps: deps} }
 
 // Execute returns the number of vaults it gave a new key. A vault whose newest key has the epoch of the account keys, or a later
 // one, is left alone, so the device that loses the race of the catalog finds the entry of the winner and makes no second key. A received
@@ -168,7 +163,7 @@ func (u *RotateVaultKeys) RotateRemote(ctx context.Context, remote []byte) ([]va
 		return nil, err
 	}
 	for range maxTries {
-		stored, err := u.catalog.readVault(ctx, remote, own)
+		stored, err := u.deps.newCatalog().readVault(ctx, remote, own)
 		if err != nil {
 			return nil, err
 		}
@@ -178,7 +173,7 @@ func (u *RotateVaultKeys) RotateRemote(ctx context.Context, remote []byte) ([]va
 		if stored.hasKeyFor(own) {
 			return stored.body.GetKeys(), nil
 		}
-		keys, err := u.catalog.appendFreshKey(ctx, stored, own)
+		keys, err := u.deps.newCatalog().appendFreshKey(ctx, stored, own)
 		if err != nil || keys != nil {
 			return keys, err
 		}
@@ -187,7 +182,7 @@ func (u *RotateVaultKeys) RotateRemote(ctx context.Context, remote []byte) ([]va
 }
 
 func (u *RotateVaultKeys) tryRotate(ctx context.Context, target *connectedVault, own session.Identity) (isRotated, isDone bool, err error) {
-	stored, err := u.catalog.readVault(ctx, target.remote, own)
+	stored, err := u.deps.newCatalog().readVault(ctx, target.remote, own)
 	if err != nil || stored == nil {
 		return false, true, err
 	}
@@ -197,7 +192,7 @@ func (u *RotateVaultKeys) tryRotate(ctx context.Context, target *connectedVault,
 	if stored.hasKeyFor(own) {
 		return false, true, nil
 	}
-	keys, err := u.catalog.appendFreshKey(ctx, stored, own)
+	keys, err := u.deps.newCatalog().appendFreshKey(ctx, stored, own)
 	if err != nil {
 		return false, true, err
 	}
