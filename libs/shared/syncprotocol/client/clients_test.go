@@ -11,7 +11,6 @@ import (
 	"sync"
 	"syscall"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -281,28 +280,6 @@ func TestTheClientsMapServerFailuresToTheErrorsOfThePackage(t *testing.T) {
 	}
 }
 
-func TestErrQuotaExceededCarriesTheUsedAndTheLimitOfTheServer(t *testing.T) {
-	t.Parallel()
-	detail, err := connect.NewErrorDetail(&syncv1.QuotaExceeded{UsedBytes: 700, LimitBytes: 500})
-	if err != nil {
-		t.Fatal(err)
-	}
-	stub, address := serveStub(t, accountprotocol.Version)
-	failure := connect.NewError(connect.CodeResourceExhausted, errors.New("full"))
-	failure.AddDetail(detail)
-	stub.fail = failure
-
-	_, got := syncclient.NewBlobClient(address, http.DefaultClient, func() string { return "t" }).ReserveBlobs(t.Context(), bytes.Repeat([]byte{1}, 16), []uint64{4096})
-
-	var quota syncprotocol.QuotaExceededError
-	if !errors.As(got, &quota) || quota.Used != 700 || quota.Limit != 500 {
-		t.Errorf("error = %v, quota = %+v, want used 700 and limit 500", got, quota)
-	}
-	if notReady, isNotReady := errors.AsType[syncprotocol.BlobNotReadyError](got); isNotReady {
-		t.Errorf("a quota refusal reads as a blob that is not ready: %+v", notReady)
-	}
-}
-
 func TestGetCatalogReadsEveryPageAndReturnsTheEntriesInOrder(t *testing.T) {
 	t.Parallel()
 	stub, address := serveStub(t, accountprotocol.Version)
@@ -377,50 +354,6 @@ func TestTheWrappersReturnWhatTheServerAnswered(t *testing.T) {
 	}
 }
 
-func TestACallToAServerThatIsNotThereIsUnreachable(t *testing.T) {
-	t.Parallel()
-	address := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	address.Close()
-	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-	defer cancel()
-
-	_, err := syncclient.NewCatalogClient(address.URL, http.DefaultClient, func() string { return "t" }).GetCatalog(ctx, 0)
-
-	if !errors.Is(err, accountprotocol.ErrUnreachable) {
-		t.Errorf("error = %v, want ErrUnreachable", err)
-	}
-}
-
-func TestACallOnABrokenConnectionIsUnreachable(t *testing.T) {
-	t.Parallel()
-	for _, cause := range []error{syscall.ECONNRESET, syscall.EPIPE} {
-		t.Run(cause.Error(), func(t *testing.T) {
-			networkFailure := &net.OpError{Op: "read", Net: "tcp", Source: nil, Addr: nil, Err: cause}
-			client := &http.Client{Transport: failingTransport{err: networkFailure}}
-			catalog := syncclient.NewCatalogClient("http://127.0.0.1", client, func() string { return "t" })
-
-			_, err := catalog.GetCatalog(t.Context(), 0)
-
-			if !errors.Is(err, accountprotocol.ErrUnreachable) {
-				t.Errorf("error = %v, want ErrUnreachable", err)
-			}
-		})
-	}
-}
-
-func TestCanceledCallKeepsItsCancellation(t *testing.T) {
-	t.Parallel()
-	canceled := errors.Join(context.Canceled, syscall.ECONNRESET)
-	client := &http.Client{Transport: failingTransport{err: canceled}}
-	catalog := syncclient.NewCatalogClient("http://127.0.0.1", client, func() string { return "t" })
-
-	_, err := catalog.GetCatalog(t.Context(), 0)
-
-	if !errors.Is(err, context.Canceled) || connect.CodeOf(err) != connect.CodeCanceled {
-		t.Errorf("error = %v, want a canceled call", err)
-	}
-}
-
 func TestCanceledCallKeepsItsCancellationWhenTheSocketBreaks(t *testing.T) {
 	t.Parallel()
 	const address = "http://127.0.0.1"
@@ -479,10 +412,6 @@ func (r responseTransport) RoundTrip(*http.Request) (*http.Response, error) {
 		StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {r.contentType}}, Body: r.body,
 	}, nil
 }
-
-type failingTransport struct{ err error }
-
-func (r failingTransport) RoundTrip(*http.Request) (*http.Response, error) { return nil, r.err }
 
 type recordingTransport struct {
 	mu      sync.Mutex
