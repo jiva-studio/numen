@@ -80,6 +80,7 @@ export function createSearchSettingsApi(
     /** How far the shown vault is indexed by meaning, and nothing with no search source or no vault shown. */
     readIndexProgress: async (): Promise<IndexProgress | undefined> => {
       const answer = await clients.search.getIndexStats({})
+      if (answer.error === WIRE_ERROR_CODE.NO_VAULT) return { vectorCount: 0, chunkCount: 1 }
       
       return { vectorCount: Number(answer.vectorCount), chunkCount: Number(answer.chunkCount) }
     },
