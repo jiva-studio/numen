@@ -1,5 +1,6 @@
 import { coverageConfigDefaults, defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+import { UNIT_TESTS } from '@numen/ui/vitest'
 import { createLibraryAliases, createLibraryStoryProject } from '../components/.storybook/library'
 
 export default defineConfig({
@@ -18,7 +19,7 @@ export default defineConfig({
         resolve: { alias: createLibraryAliases(import.meta.url) },
         test: {
           name: 'unit',
-          environment: 'jsdom',
+          ...UNIT_TESTS,
           include: ['src/**/*.test.ts'],
           testTimeout: 30_000,
         },

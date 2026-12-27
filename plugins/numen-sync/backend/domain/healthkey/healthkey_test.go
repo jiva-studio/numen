@@ -56,3 +56,15 @@ func TestTruncateText_ReturnsAtMostTheLimitOfCharacters(t *testing.T) {
 		}
 	}
 }
+
+func TestShortenName_KeepsTheStartAndEndsWithAnEllipsis(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]string{"Сад": "Сад", "Огород": "Огород", "Огороды": "Огоро…"} {
+		if got := healthkey.ShortenName(name, 6); got != want {
+			t.Errorf("ShortenName(%q) = %q, want %q", name, got, want)
+		}
+	}
+	if got := healthkey.ShortenName("Сад", 0); got != "…" {
+		t.Errorf("a name without room = %q, want the ellipsis alone", got)
+	}
+}

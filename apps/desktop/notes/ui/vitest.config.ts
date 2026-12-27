@@ -11,6 +11,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { coverageConfigDefaults, defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { createWindowAliases } from '@numen/workbench/vite'
+import { UNIT_TESTS } from '@numen/ui/vitest'
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import { getPointerBrowser, getStoryBrowser } from '../../../../libs/ui/components/.storybook/browser'
 
@@ -39,10 +40,10 @@ export default defineConfig({
         resolve: { alias },
         test: {
           name: 'unit',
-          environment: 'jsdom',
+          ...UNIT_TESTS,
           include: ['src/**/*.test.ts'],
           exclude: ['src/**/*.browser.test.ts'],
-          setupFiles: ['./src/testing/noLayout.ts'],
+          setupFiles: [...UNIT_TESTS.setupFiles, './src/testing/noLayout.ts'],
           testTimeout: 30_000,
         },
       },

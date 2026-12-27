@@ -5,38 +5,37 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"slices"
 	"sync/atomic"
 	"testing"
 
 	sdkhost "github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 )
 
 func TestLinksAndRemovals_ReturnTheErrorOfReadingTheStore(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, vaultName, nil)
-	id := vault.Vault().ID
+	state, host := newVault()
 	failed := errors.New("the store cannot be read")
-	state := hoststore.New(failingHost{Host: synctest.Host{Root: vault}, readErr: failed})
+	host.Stores[vaultID].ReadErr = failed
 	links := hoststore.NewLinks(state)
 
-	if uploads, err := links.ReadUploads(t.Context(), id); uploads != nil || !errors.Is(err, failed) {
+	if uploads, err := links.ReadUploads(t.Context(), vaultID); uploads != nil || !errors.Is(err, failed) {
 		t.Errorf("ReadUploads() = (%v, %v), want %v", uploads, err, failed)
 	}
-	if downloads, err := links.ReadDownloads(t.Context(), id); downloads != nil || !errors.Is(err, failed) {
+	if downloads, err := links.ReadDownloads(t.Context(), vaultID); downloads != nil || !errors.Is(err, failed) {
 		t.Errorf("ReadDownloads() = (%v, %v), want %v", downloads, err, failed)
 	}
-	if files, err := links.ReadUnrestoredFiles(t.Context(), id); files != nil || !errors.Is(err, failed) {
+	if files, err := links.ReadUnrestoredFiles(t.Context(), vaultID); files != nil || !errors.Is(err, failed) {
 		t.Errorf("ReadUnrestoredFiles() = (%v, %v), want %v", files, err, failed)
 	}
-	if pending, err := hoststore.NewRemovals(state).ReadPending(t.Context(), id); pending != nil || !errors.Is(err, failed) {
+	if pending, err := hoststore.NewRemovals(state).ReadPending(t.Context(), vaultID); pending != nil || !errors.Is(err, failed) {
 		t.Errorf("ReadPending() = (%v, %v), want %v", pending, err, failed)
 	}
 	if rows, err := hoststore.NewAccount(state).ReadOwnedShares(t.Context()); rows != nil || !errors.Is(err, failed) {
@@ -48,9 +47,9 @@ func TestLinksAndRemovals_ReturnTheErrorOfReadingTheStore(t *testing.T) {
 }
 
 func TestReadPending_ReturnsNothingForAVaultWithNoPausedRemovals(t *testing.T) {
-	state, _, id := newVault(t)
+	state, _ := newVault()
 
-	if pending, err := hoststore.NewRemovals(state).ReadPending(t.Context(), id); pending != nil || err != nil {
+	if pending, err := hoststore.NewRemovals(state).ReadPending(t.Context(), vaultID); pending != nil || err != nil {
 		t.Errorf("ReadPending() = (%+v, %v), want (nil, nil)", pending, err)
 	}
 }
@@ -70,9 +69,8 @@ func (h secondListingHost) GetVaults(ctx context.Context) ([]domain.Vault, error
 }
 
 func TestWriteOwnedShares_ReturnsTheErrorOfListingTheVaultsToWriteTo(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, vaultName, nil)
 	failed := errors.New("the vaults cannot be listed")
-	state := hoststore.New(secondListingHost{Host: synctest.Host{Root: vault}, listings: &atomic.Int64{}, err: failed})
+	state := hoststore.New(secondListingHost{Host: storetest.NewHost(vaultID), listings: &atomic.Int64{}, err: failed})
 
 	if err := hoststore.NewAccount(state).WriteOwnedShares(t.Context(), nil); !errors.Is(err, failed) {
 		t.Errorf("WriteOwnedShares() = %v, want %v", err, failed)
@@ -80,8 +78,8 @@ func TestWriteOwnedShares_ReturnsTheErrorOfListingTheVaultsToWriteTo(t *testing.
 }
 
 func TestWriteOwnedShares_FailsWhenNoVaultKeepsTheCopy(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, vaultName, nil)
-	state := hoststore.New(failingHost{Host: synctest.Host{Root: vault}, writeErr: sdkhost.ErrNotExist})
+	state, host := newVault()
+	host.Stores[vaultID].WriteErr = sdkhost.ErrNotExist
 
 	if err := hoststore.NewAccount(state).WriteOwnedShares(t.Context(), nil); !errors.Is(err, vaultlink.ErrNoVaults) {
 		t.Errorf("WriteOwnedShares() = %v, want %v", err, vaultlink.ErrNoVaults)
@@ -89,9 +87,9 @@ func TestWriteOwnedShares_FailsWhenNoVaultKeepsTheCopy(t *testing.T) {
 }
 
 func TestWriteOwnedShares_ReturnsTheErrorOfWritingTheCopy(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, vaultName, nil)
+	state, host := newVault()
 	failed := errors.New("the store cannot be written")
-	state := hoststore.New(failingHost{Host: synctest.Host{Root: vault}, writeErr: failed})
+	host.Stores[vaultID].WriteErr = failed
 
 	if err := hoststore.NewAccount(state).WriteOwnedShares(t.Context(), nil); !errors.Is(err, failed) {
 		t.Errorf("WriteOwnedShares() = %v, want %v", err, failed)
@@ -103,16 +101,16 @@ func TestWriteOwnedShares_WritesTheCopyIntoEveryVault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, second := hosttest.CreateOnDisk(t, "first", nil), hosttest.CreateOnDisk(t, "second", nil)
+	host := storetest.NewHost("first", "second")
 	row := sealOwnedShare(t, keys, bytes.Repeat([]byte{7}, 16), 4)
 
-	if err := hoststore.NewAccount(newState(first, second)).WriteOwnedShares(t.Context(), []share.OwnedShare{row}); err != nil {
+	if err := hoststore.NewAccount(hoststore.New(host)).WriteOwnedShares(t.Context(), []share.OwnedShare{row}); err != nil {
 		t.Fatal(err)
 	}
-	for _, vault := range []*hosttest.Vault{first, second} {
-		rows, err := hoststore.NewAccount(hoststore.New(synctest.Host{Root: vault})).ReadOwnedShares(t.Context())
+	for _, id := range []domain.VaultID{"first", "second"} {
+		rows, err := hoststore.NewAccount(hoststore.New(selectVault(host, id))).ReadOwnedShares(t.Context())
 		if err != nil || len(rows) != 1 || rows[0].Version != 4 {
-			t.Errorf("rows of %s = %+v, %v, want the row at version 4", vault.Vault().Name, rows, err)
+			t.Errorf("rows of %s = %+v, %v, want the row at version 4", id, rows, err)
 		}
 	}
 }
@@ -122,7 +120,7 @@ func TestWriteOwnedShares_ReplacesTheRowOfAShareListedAfterTheFirstWithOneOfTheS
 	if err != nil {
 		t.Fatal(err)
 	}
-	state := newState(hosttest.CreateOnDisk(t, "first", nil))
+	state, _ := newVault()
 	account := hoststore.NewAccount(state)
 	food, books := bytes.Repeat([]byte{7}, 16), bytes.Repeat([]byte{8}, 16)
 	if err := account.WriteOwnedShares(t.Context(), []share.OwnedShare{sealOwnedShare(t, keys, food, 6), sealOwnedShare(t, keys, books, 2)}); err != nil {
@@ -146,90 +144,77 @@ func TestWriteOwnedShares_ReplacesTheRowOfAShareListedAfterTheFirstWithOneOfTheS
 	}
 }
 
-// forgetHost fails the listing of the absent files, the removal of one, or the deletion of the files of the store as a
-// vault whose folder is gone does.
+// forgetHost is the host of a vault that lists absent files. It records the paths of the removals.
 type forgetHost struct {
-	ports.Host
+	*storetest.Host
+	listed    []sdkhost.AbsentFile
 	listErr   error
+	removed   []string
 	removeErr error
-	isGone    bool
 }
 
-func (h forgetHost) GetAbsent(id domain.VaultID) ports.Absent {
-	return forgetAbsent{Absent: h.Host.GetAbsent(id), err: h.listErr}
-}
+func (h *forgetHost) GetAbsent(domain.VaultID) ports.Absent { return forgetAbsent{host: h} }
 
-func (h forgetHost) GetTransfers(id domain.VaultID) ports.Transfers {
-	return forgetTransfers{Transfers: h.Host.GetTransfers(id), err: h.removeErr}
-}
-
-func (h forgetHost) Store(id domain.VaultID) ports.Store {
-	return goneStore{Store: h.Host.Store(id), isGone: h.isGone}
-}
+func (h *forgetHost) GetTransfers(domain.VaultID) ports.Transfers { return forgetTransfers{host: h} }
 
 type forgetAbsent struct {
 	ports.Absent
-	err error
+	host *forgetHost
 }
 
-func (a forgetAbsent) ListAbsentFiles(ctx context.Context) ([]sdkhost.AbsentFile, error) {
-	if a.err != nil {
-		return nil, a.err
-	}
-	return a.Absent.ListAbsentFiles(ctx)
+func (a forgetAbsent) ListAbsentFiles(context.Context) ([]sdkhost.AbsentFile, error) {
+	return a.host.listed, a.host.listErr
 }
 
 type forgetTransfers struct {
 	ports.Transfers
-	err error
+	host *forgetHost
 }
 
-func (t forgetTransfers) RemoveFile(ctx context.Context, path string, baseline *domain.FileStat) (sdkhost.RemoveFileResult, error) {
-	if t.err != nil {
-		return sdkhost.RemoveFileResult{}, t.err
-	}
-	return t.Transfers.RemoveFile(ctx, path, baseline)
+func (t forgetTransfers) RemoveFile(_ context.Context, path string, _ *domain.FileStat) (sdkhost.RemoveFileResult, error) {
+	t.host.removed = append(t.host.removed, path)
+	return sdkhost.RemoveFileResult{}, t.host.removeErr
 }
 
-type goneStore struct {
-	ports.Store
-	isGone bool
-}
-
-func (s goneStore) Delete(ctx context.Context, name string) error {
-	if s.isGone {
-		return sdkhost.ErrNotExist
-	}
-	return s.Store.Delete(ctx, name)
-}
-
-func newForgetVault(t *testing.T, edge forgetHost) (*hoststore.Links, domain.VaultID) {
+func newForgetVault(t *testing.T) (*hoststore.Links, *forgetHost) {
 	t.Helper()
-	state, host, id := newVault(t)
-	listed := []sdkhost.AbsentFile{{Path: "Lecture.mp3", Size: 4, ModTime: synctest.GetStart(), Hash: domain.HashContent([]byte("song"))}}
-	if err := host.GetAbsent(id).PutAbsentFiles(t.Context(), listed); err != nil {
+	host := &forgetHost{Host: storetest.NewHost(vaultID), listed: []sdkhost.AbsentFile{{Path: "Lecture.mp3"}, {Path: "Trips/Map.pdf"}}}
+	links := hoststore.NewLinks(hoststore.New(host))
+	if err := links.WriteLink(t.Context(), vaultID, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := hoststore.NewLinks(state).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
+	return links, host
+}
+
+func TestForgetVault_RemovesTheAbsentFilesAndNoOtherFile(t *testing.T) {
+	links, host := newForgetVault(t)
+
+	if err := links.ForgetVault(t.Context(), vaultID); err != nil {
 		t.Fatal(err)
 	}
-	edge.Host = host
-	return hoststore.NewLinks(hoststore.New(edge)), id
+
+	if want := []string{"Lecture.mp3", "Trips/Map.pdf"}; !slices.Equal(host.removed, want) {
+		t.Errorf("removed files = %q, want %q", host.removed, want)
+	}
+	if files := host.Stores[vaultID].Files; len(files) != 0 {
+		t.Errorf("store files = %q, want none", files)
+	}
 }
 
 func TestForgetVault_ReturnsTheErrorOfTheAbsentFilesAndKeepsTheLink(t *testing.T) {
 	failed := errors.New("the host refuses")
-	for name, edge := range map[string]forgetHost{
-		"list":   {listErr: failed},
-		"remove": {removeErr: failed},
+	for name, fail := range map[string]func(*forgetHost){
+		"list":   func(host *forgetHost) { host.listErr = failed },
+		"remove": func(host *forgetHost) { host.removeErr = failed },
 	} {
 		t.Run(name, func(t *testing.T) {
-			links, id := newForgetVault(t, edge)
+			links, host := newForgetVault(t)
+			fail(host)
 
-			if err := links.ForgetVault(t.Context(), id); !errors.Is(err, failed) {
+			if err := links.ForgetVault(t.Context(), vaultID); !errors.Is(err, failed) {
 				t.Fatalf("ForgetVault() = %v, want %v", err, failed)
 			}
-			if _, err := links.ReadLink(t.Context(), id); err != nil {
+			if _, err := links.ReadLink(t.Context(), vaultID); err != nil {
 				t.Errorf("ReadLink() after the failed forget = %v, want the link kept", err)
 			}
 		})
@@ -237,46 +222,48 @@ func TestForgetVault_ReturnsTheErrorOfTheAbsentFilesAndKeepsTheLink(t *testing.T
 }
 
 func TestForgetVault_SucceedsWhenTheAbsentFileAndTheStoreFilesDoNotExist(t *testing.T) {
-	links, id := newForgetVault(t, forgetHost{removeErr: sdkhost.ErrNotExist, isGone: true})
+	links, host := newForgetVault(t)
+	host.removeErr = sdkhost.ErrNotExist
+	host.Stores[vaultID].DeleteErr = sdkhost.ErrNotExist
 
-	if err := links.ForgetVault(t.Context(), id); err != nil {
+	if err := links.ForgetVault(t.Context(), vaultID); err != nil {
 		t.Errorf("ForgetVault() = %v, want nil", err)
 	}
 }
 
 func TestForgetVault_WritesAFileOfTheSameContentAgainAfterIt(t *testing.T) {
-	state, writes, id := newStateWithCounter(t)
+	state, host := newVault()
 	links := hoststore.NewLinks(state)
 	uploads := []transfer.UploadEntry{{Path: "Lecture.mp3", PlainSize: 4}}
-	if err := links.WriteUploads(t.Context(), id, uploads); err != nil {
+	if err := links.WriteUploads(t.Context(), vaultID, uploads); err != nil {
 		t.Fatal(err)
 	}
-	if err := links.ForgetVault(t.Context(), id); err != nil {
+	if err := links.ForgetVault(t.Context(), vaultID); err != nil {
 		t.Fatal(err)
 	}
-	before := writes.Load()
+	before := host.Stores[vaultID].WriteCount
 
-	if err := links.WriteUploads(t.Context(), id, uploads); err != nil {
+	if err := links.WriteUploads(t.Context(), vaultID, uploads); err != nil {
 		t.Fatal(err)
 	}
-	if writes.Load() != before+1 {
-		t.Errorf("writes = %d, want the uploads written again after the forget", writes.Load()-before)
+	if got := host.Stores[vaultID].WriteCount - before; got != 1 {
+		t.Errorf("writes = %d, want the uploads written again after the forget", got)
 	}
-	if got, err := links.ReadUploads(t.Context(), id); err != nil || len(got) != 1 {
+	if got, err := links.ReadUploads(t.Context(), vaultID); err != nil || len(got) != 1 {
 		t.Errorf("ReadUploads() = %+v, %v, want the upload", got, err)
 	}
 }
 
 func TestWithServer_KeepsAnAddressItCannotNormalize(t *testing.T) {
-	state, _, id := newVault(t)
-	if err := hoststore.NewLinks(state.WithServer("sync.example")).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
+	state, _ := newVault()
+	if err := hoststore.NewLinks(state.WithServer("sync.example")).WriteLink(t.Context(), vaultID, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := hoststore.NewLinks(state).ReadLink(t.Context(), id); !errors.Is(err, vaultlink.ErrOtherServer) {
+	if _, err := hoststore.NewLinks(state).ReadLink(t.Context(), vaultID); !errors.Is(err, vaultlink.ErrOtherServer) {
 		t.Errorf("ReadLink() with no server = %v, want %v", err, vaultlink.ErrOtherServer)
 	}
-	if link, err := hoststore.NewLinks(state.WithServer("sync.example")).ReadLink(t.Context(), id); err != nil || link.Server != "sync.example" {
+	if link, err := hoststore.NewLinks(state.WithServer("sync.example")).ReadLink(t.Context(), vaultID); err != nil || link.Server != "sync.example" {
 		t.Errorf("ReadLink() = (%+v, %v), want the link of sync.example", link, err)
 	}
 }

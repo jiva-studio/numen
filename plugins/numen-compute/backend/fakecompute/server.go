@@ -1,8 +1,6 @@
-// Package fakecompute is a local Compute server for tests without the network: the OpenAI-compatible endpoints of
-// embeddings, chat completions and models and the pre-recorded transcription endpoint of Deepgram behind a bearer
-// session, with vectors made from the texts, replies and utterances set by the test and a limit of tokens, and the
-// streaming recognition of Deepgram with the texts a test sets, the usage of the allowance a test sets, and the search
-// and page reading of Perplexity with the results and pages a test sets.
+// Package fakecompute is a local Compute server for tests without the network. It answers embeddings, chat completions, the
+// list of models, transcription, streaming recognition, the usage, search and page reading with what a test sets, and
+// records the requests. It knows no session, plan or allowance: a test says which request is answered 401, 403 or 429.
 package fakecompute
 
 import (
@@ -12,7 +10,6 @@ import (
 	"math"
 	"net/http"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 )
@@ -45,33 +42,30 @@ type vectorItem struct {
 	Embedding []float32 `json:"embedding"`
 }
 
-type embedUsage struct {
-	PromptTokens int `json:"prompt_tokens"`
-	TotalTokens  int `json:"total_tokens"`
-}
-
 type embedAnswer struct {
 	Object string       `json:"object"`
 	Data   []vectorItem `json:"data"`
 	Model  string       `json:"model"`
-	Usage  embedUsage   `json:"usage"`
+}
+
+// Bearer is the Authorization header of a request and the path it was sent to; the header is empty where there was none.
+type Bearer struct {
+	Path          string
+	Authorization string
 }
 
 // Server is a fake Compute server.
 type Server struct {
 	mux           *http.ServeMux
 	mu            sync.Mutex
-	token         string
 	model         string
 	dimensions    int
 	vectorize     func(string, int) []float32
-	used          int
-	limit         int
 	limitCode     string
+	unauthorized  []string
+	bearers       []Bearer
 	embedded      []EmbedRequest
 	chatModels    []ChatModelInfo
-	accountModels []ChatModelInfo
-	isWithoutPlan bool
 	modelLists    int
 	replies       []Reply
 	chats         []ChatRequest
@@ -89,11 +83,10 @@ type Server struct {
 	webFailure    int
 }
 
-// New returns a fake that accepts the session token as a bearer and has no limit, to serve on a listener of the
-// caller.
-func New(token string) *Server {
-	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, token: token, model: Model, dimensions: Dimensions, vectorize: getVector, used: 0, limit: math.MaxInt, limitCode: LimitReached, embedded: nil,
-		chatModels: []ChatModelInfo{{ID: ChatModel, Name: "Fake chat", Free: true}}, accountModels: nil, isWithoutPlan: false, modelLists: 0, replies: nil, chats: nil,
+// New returns a fake that answers every request, to serve on a listener of the caller.
+func New() *Server {
+	s := &Server{mux: http.NewServeMux(), mu: sync.Mutex{}, model: Model, dimensions: Dimensions, vectorize: getVector, limitCode: "", unauthorized: nil, bearers: nil, embedded: nil,
+		chatModels: []ChatModelInfo{{ID: ChatModel, Name: "Fake chat", Free: true}}, modelLists: 0, replies: nil, chats: nil,
 		utterances: GetUtterances(), listened: nil, transcripts: nil, streams: nil, usedPercent: 0, resetAt: time.Unix(LimitEnd, 0), usageReads: 0,
 		searchResults: nil, pages: map[string]Page{}, searches: nil, contexts: nil, webFailure: 0,
 	}
@@ -112,15 +105,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)
 }
 
-// SetTokenLimit sets how many tokens the server embeds before it answers 429 until LimitEnd; a chat request, a
-// transcription, a search or a page reading counts as one token.
-func (s *Server) SetTokenLimit(limit int) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.limit = limit
-}
-
-// SetLimitCode sets the code of the answers 429, LimitReached until it is called.
+// SetLimitCode makes the server answer every embedding, chat, transcription, recognition, search and page reading with 429,
+// the code and the reset_at LimitEnd. An empty code answers them again.
 func (s *Server) SetLimitCode(code string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -134,12 +120,18 @@ func (s *Server) SetVectorizer(vectorize func(string, int) []float32) {
 	s.vectorize = vectorize
 }
 
-// SetToken makes the server accept the token as the bearer in place of the one it accepted, as a server whose
-// session ended.
-func (s *Server) SetToken(token string) {
+// AnswerUnauthorized makes the server answer the next request of the path with 401, once.
+func (s *Server) AnswerUnauthorized(path string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.token = token
+	s.unauthorized = append(s.unauthorized, path)
+}
+
+// ListBearers returns the Authorization header of every request of the server, in order.
+func (s *Server) ListBearers() []Bearer {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.bearers)
 }
 
 // SetModel sets the model the server names and the width of its vectors.
@@ -149,17 +141,27 @@ func (s *Server) SetModel(model string, dimensions int) {
 	s.model, s.dimensions = model, dimensions
 }
 
-// ListEmbedRequests returns the requests that carried the accepted bearer, in order.
+// ListEmbedRequests returns the requests that were not answered 401, in order.
 func (s *Server) ListEmbedRequests() []EmbedRequest {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.embedded)
 }
 
+func (s *Server) takeUnauthorizedLocked(r *http.Request) bool {
+	s.bearers = append(s.bearers, Bearer{Path: r.URL.Path, Authorization: r.Header.Get("Authorization")})
+	index := slices.Index(s.unauthorized, r.URL.Path)
+	if index < 0 {
+		return false
+	}
+	s.unauthorized = slices.Delete(s.unauthorized, index, index+1)
+	return true
+}
+
 func (s *Server) serveEmbeddings(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if r.Header.Get("Authorization") != "Bearer "+s.token {
+	if s.takeUnauthorizedLocked(r) {
 		writeError(w, http.StatusUnauthorized, "no live session")
 		return
 	}
@@ -171,16 +173,11 @@ func (s *Server) serveEmbeddings(w http.ResponseWriter, r *http.Request) {
 	}
 	request.Body = body
 	s.embedded = append(s.embedded, request)
-	tokens := 0
-	for _, text := range request.Input {
-		tokens += len(strings.Fields(text))
-	}
-	if s.used+tokens > s.limit {
+	if s.limitCode != "" {
 		writeLimit(w, s.limitCode)
 		return
 	}
-	s.used += tokens
-	answer := embedAnswer{Object: "list", Data: make([]vectorItem, len(request.Input)), Model: s.model, Usage: embedUsage{PromptTokens: tokens, TotalTokens: tokens}}
+	answer := embedAnswer{Object: "list", Data: make([]vectorItem, len(request.Input)), Model: s.model}
 	for i, text := range request.Input {
 		answer.Data[i] = vectorItem{Object: "embedding", Index: i, Embedding: s.vectorize(text, s.dimensions)}
 	}

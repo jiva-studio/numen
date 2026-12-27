@@ -70,6 +70,8 @@ func TestCatalog_GetEntries(t *testing.T) {
 		Signature:           bytes.Repeat([]byte{0x13}, 64),
 		EncBody:             []byte("enc-body"),
 	}
+	unknownField := []byte{0xa0, 0x06, 0x2a}
+	wireEntry.ProtoReflect().SetUnknown(unknownField)
 	entries := &stubCatalogEntries{getEntries: []*syncv1.CatalogEntry{nil, wireEntry}}
 	cat := NewCatalog(entries, &stubCatalogVaults{})
 
@@ -93,8 +95,8 @@ func TestCatalog_GetEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(item.StoredBytes, wantStored) {
-		t.Errorf("StoredBytes = %x, want %x", item.StoredBytes, wantStored)
+	if !bytes.Equal(item.StoredBytes, wantStored) || !bytes.Contains(item.StoredBytes, unknownField) {
+		t.Errorf("StoredBytes = %x, want %x with the unknown field %x", item.StoredBytes, wantStored, unknownField)
 	}
 
 	readErr := errors.New("catalog unavailable")

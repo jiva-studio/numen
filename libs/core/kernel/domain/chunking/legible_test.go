@@ -25,3 +25,10 @@ func TestMixedScriptNoiseStaysDirty(t *testing.T) {
 		t.Errorf("%q passed the thresholds", noisy)
 	}
 }
+
+func TestLegibilityResolvesToTheDefaultThresholds(t *testing.T) {
+	got := (Legibility{}).resolve()
+	if got.Alphabetic != DefaultAlphabetic || got.Dirty != DefaultDirty {
+		t.Errorf("resolve() = %+v, want the defaults", got)
+	}
+}

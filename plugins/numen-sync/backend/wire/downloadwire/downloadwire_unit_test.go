@@ -20,11 +20,14 @@ import (
 
 type stubAbsent struct {
 	ports.Absent
+	listed      []host.AbsentFile
 	evictedPath string
 	evictedHash string
 }
 
-func (a *stubAbsent) ListAbsentFiles(context.Context) ([]host.AbsentFile, error) { return nil, nil }
+func (a *stubAbsent) ListAbsentFiles(context.Context) ([]host.AbsentFile, error) {
+	return a.listed, nil
+}
 
 func (a *stubAbsent) EvictFile(_ context.Context, path, expectedHash string) error {
 	a.evictedPath = path
@@ -42,6 +45,10 @@ type stubHost struct {
 	ports.Host
 	absent map[domain.VaultID]*stubAbsent
 	files  map[domain.VaultID]*stubFiles
+}
+
+func (h *stubHost) GetVaults(context.Context) ([]domain.Vault, error) {
+	return []domain.Vault{{ID: "vault-a"}}, nil
 }
 
 func (h *stubHost) GetAbsent(id domain.VaultID) ports.Absent { return h.absent[id] }
@@ -62,10 +69,10 @@ func (s *stubState) ReadRecords(_ context.Context, id domain.VaultID) ([]transfe
 	return s.records[id], nil
 }
 
-type stubDownloadEntries struct{}
+type stubDownloadEntries struct{ started []transfer.DownloadEntry }
 
-func (*stubDownloadEntries) ReadDownloads(context.Context, domain.VaultID) ([]transfer.DownloadEntry, error) {
-	return nil, nil
+func (e *stubDownloadEntries) ReadDownloads(context.Context, domain.VaultID) ([]transfer.DownloadEntry, error) {
+	return e.started, nil
 }
 
 func (*stubDownloadEntries) WriteDownloads(context.Context, domain.VaultID, []transfer.DownloadEntry) error {
@@ -116,5 +123,30 @@ func TestDownloads_CloseAndFetchAndDropDelegation(t *testing.T) {
 	d.Close()
 	if _, err := d.FetchFile(t.Context(), api.FetchFileRequest{VaultID: string(vaultID), Path: "Books/Guide.pdf"}); !errors.Is(err, fetchfile.ErrClosed) {
 		t.Errorf("FetchFile(after Close) = %v, want fetchfile.ErrClosed", err)
+	}
+}
+
+func TestGetDownloads_ListsAStartedDownloadWhoseProgressIsNotKnownWhileItDoesNotRun(t *testing.T) {
+	t.Parallel()
+	entries := &stubDownloadEntries{started: []transfer.DownloadEntry{{Path: "Books/Guide.pdf", NextChunk: 2}}}
+	h := &stubHost{absent: map[domain.VaultID]*stubAbsent{"vault-a": {listed: []host.AbsentFile{{Path: "Books/Guide.pdf", Size: 500}}}}}
+	fetch := fetchfile.NewFetchFile(fetchfile.Deps{Fill: fill.NewFill(fill.Deps{Host: h})})
+	getReceivedBytes := func(_ []byte, chunk uint64) int64 { return map[uint64]int64{2: 200}[chunk] }
+	d := New(
+		fetch,
+		dropdownload.NewDropDownload(dropdownload.Deps{Host: h}),
+		listdownloads.NewListDownloads(listdownloads.Deps{Host: h, Entries: entries, GetReceivedBytes: getReceivedBytes}),
+		fetchprogress.NewGetFetchProgress(fetchprogress.Deps{Runs: fetch, Entries: entries, GetReceivedBytes: getReceivedBytes}),
+	)
+
+	listed, err := d.GetDownloads(t.Context(), api.GetDownloadsRequest{})
+
+	want := api.Download{VaultID: "vault-a", Path: "Books/Guide.pdf", Bytes: 200, Total: 500}
+	if err != nil || len(listed.Downloads) != 1 || listed.Downloads[0] != want {
+		t.Errorf("GetDownloads = %+v, %v, want %+v", listed, err, want)
+	}
+	progress, err := d.GetDownloadProgress(t.Context(), api.GetDownloadProgressRequest{VaultID: "vault-a", Path: "Books/Guide.pdf"})
+	if err != nil || progress.IsKnown || progress.BytesDone != 0 || progress.BytesTotal != 0 {
+		t.Errorf("GetDownloadProgress = %+v, %v, want nothing known", progress, err)
 	}
 }

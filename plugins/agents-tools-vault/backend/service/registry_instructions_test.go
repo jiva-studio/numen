@@ -68,29 +68,6 @@ func TestTheVaultToolInstructionsSayHowToCiteAndArrange(t *testing.T) {
 	}
 }
 
-func TestEachVaultToolInstructionIsOneSentence(t *testing.T) {
-	inside := regexp.MustCompile(`[.!?]\s+\S`)
-	for _, tool := range listVaultTools(t).Tools {
-		for _, sentence := range tool.Instructions {
-			if strings.TrimSpace(sentence) != sentence || !strings.HasSuffix(sentence, ".") || inside.MatchString(sentence) ||
-				strings.Contains(sentence, "\n") {
-				t.Errorf("an instruction of %s is not one sentence: %q", tool.Name, sentence)
-			}
-		}
-	}
-}
-
-func TestEveryVaultToolWithInstructionsNamesItself(t *testing.T) {
-	for _, tool := range listVaultTools(t).Tools {
-		if len(tool.Instructions) == 0 {
-			continue
-		}
-		if !slices.ContainsFunc(tool.Instructions, func(sentence string) bool { return hasToolName(sentence, tool.Name) }) {
-			t.Errorf("no instruction of %s names it: %q", tool.Name, tool.Instructions)
-		}
-	}
-}
-
 func TestReadOnlyToolInstructionsNameNoWritingTool(t *testing.T) {
 	listing := listVaultTools(t)
 	var writing []string

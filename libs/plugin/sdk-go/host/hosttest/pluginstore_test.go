@@ -69,8 +69,8 @@ func TestPluginStore_RejectsWhatHostRejects(t *testing.T) {
 
 func TestEachVaultHasAStoreOfItsOwn(t *testing.T) {
 	ctx := t.Context()
-	physics, chemistry := hosttest.New("Physics"), hosttest.New("Chemistry")
-	physics.LinkBeside(chemistry)
+	physics := hosttest.New("Physics")
+	chemistry := addVault(t, physics, "Chemistry")
 	if err := physics.Store().Append(ctx, "a", []byte("p")); err != nil {
 		t.Fatal(err)
 	}

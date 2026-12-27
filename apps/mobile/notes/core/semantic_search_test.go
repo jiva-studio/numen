@@ -223,7 +223,7 @@ func TestANoteIsFoundByItsWordsAtTheMonthlyLimit(t *testing.T) {
 	stand := startComputeStandIn(t)
 	model := embedding.GetComputeModel()
 	stand.compute.SetModel(model.Name, model.Dimensions)
-	stand.compute.SetTokenLimit(0)
+	stand.compute.SetLimitCode(fakecompute.LimitReached)
 	p, _ := startPhoneOnCompute(t, stand)
 	clients := newPhoneClients(p)
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)

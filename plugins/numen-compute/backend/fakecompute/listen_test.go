@@ -48,7 +48,7 @@ func postRecording(t *testing.T, server *fakecompute.Server, body io.Reader) (in
 }
 
 func TestATranscriptLastsUntilTheLatestEndAndJoinsTheUtterances(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	server.SetUtterances([]fakecompute.Utterance{{Start: 0, End: 3.5, Transcript: "Low tide."}, {Start: 1, End: 2, Transcript: "High water."}})
 
 	status, answer := postRecording(t, server, strings.NewReader("OggS a voice memo"))
@@ -66,7 +66,7 @@ func TestATranscriptLastsUntilTheLatestEndAndJoinsTheUtterances(t *testing.T) {
 }
 
 func TestATranscriptOfNoSpeechLastsNothing(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	server.SetUtterances(nil)
 
 	status, answer := postRecording(t, server, strings.NewReader("OggS silence"))
@@ -76,15 +76,25 @@ func TestATranscriptOfNoSpeechLastsNothing(t *testing.T) {
 	}
 }
 
-func TestATranscriptionCountsOneTokenOfTheLimit(t *testing.T) {
-	server := fakecompute.New(token)
-	server.SetTokenLimit(1)
+func TestATranscriptionAtTheLimitIsRecordedAndTooManyRequests(t *testing.T) {
+	server := fakecompute.New()
+	server.SetLimitCode(fakecompute.LimitReached)
 
-	first, _ := postRecording(t, server, strings.NewReader("OggS one"))
-	second, _ := postRecording(t, server, strings.NewReader("OggS two"))
+	status, _ := postRecording(t, server, strings.NewReader("OggS one"))
 
-	if first != http.StatusOK || second != http.StatusTooManyRequests {
-		t.Errorf("statuses %d and %d, want 200 and 429", first, second)
+	if status != http.StatusTooManyRequests || len(server.ListListenRequests()) != 1 {
+		t.Errorf("status %d with %d kept recordings, want 429 and one", status, len(server.ListListenRequests()))
+	}
+}
+
+func TestAnUnauthorizedTranscriptionIsNotRecorded(t *testing.T) {
+	server := fakecompute.New()
+	server.AnswerUnauthorized(fakecompute.ListenPath)
+
+	status, _ := postRecording(t, server, strings.NewReader("OggS one"))
+
+	if status != http.StatusUnauthorized || len(server.ListListenRequests()) != 0 {
+		t.Errorf("status %d with %d kept recordings, want 401 and none", status, len(server.ListListenRequests()))
 	}
 }
 
@@ -93,7 +103,7 @@ func TestATranscriptionWithoutARecordingOrThatFailsToReadIsRefused(t *testing.T)
 		"no recording":     http.NoBody,
 		"a body cut short": io.MultiReader(strings.NewReader("OggS"), iotest.ErrReader(io.ErrUnexpectedEOF)),
 	} {
-		server := fakecompute.New(token)
+		server := fakecompute.New()
 
 		status, _ := postRecording(t, server, body)
 
@@ -170,7 +180,7 @@ func assertNormalClose(t *testing.T, ctx context.Context, conn *websocket.Conn) 
 }
 
 func TestARecognitionSendsATextAfterEachChunkAndTheRestOnceTheSoundEnds(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	server.SetTranscripts(
 		fakecompute.Transcript{Text: "Low", IsFinal: false, IsLast: false},
 		fakecompute.Transcript{Text: "Low tide.", IsFinal: true, IsLast: false},
@@ -206,7 +216,7 @@ func TestARecognitionSendsATextAfterEachChunkAndTheRestOnceTheSoundEnds(t *testi
 }
 
 func TestARecognitionWithNoTextLeftSendsOnlyTheMetadata(t *testing.T) {
-	conn, ctx := dialListen(t, fakecompute.New(token))
+	conn, ctx := dialListen(t, fakecompute.New())
 
 	if err := conn.Write(ctx, websocket.MessageBinary, []byte("OggS one")); err != nil {
 		t.Fatal(err)
@@ -222,7 +232,7 @@ func TestARecognitionWithNoTextLeftSendsOnlyTheMetadata(t *testing.T) {
 }
 
 func TestARecognitionClosesNormallyAfterTheLastText(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	server.SetTranscripts(fakecompute.Transcript{Text: "Low tide.", IsFinal: true, IsLast: true}, fakecompute.Transcript{Text: "High water.", IsFinal: true, IsLast: false})
 	conn, ctx := dialListen(t, server)
 
@@ -236,8 +246,8 @@ func TestARecognitionClosesNormallyAfterTheLastText(t *testing.T) {
 	assertNormalClose(t, ctx, conn)
 }
 
-func TestARecognitionOverTheLimitOrThatIsNoWebSocketIsRefused(t *testing.T) {
-	server := fakecompute.New(token)
+func TestARecognitionAtTheLimitOrThatIsNoWebSocketIsNotOpened(t *testing.T) {
+	server := fakecompute.New()
 	request := func() int {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, fakecompute.ListenPath, http.NoBody)
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -247,7 +257,7 @@ func TestARecognitionOverTheLimitOrThatIsNoWebSocketIsRefused(t *testing.T) {
 	}
 
 	notUpgraded := request()
-	server.SetTokenLimit(0)
+	server.SetLimitCode(fakecompute.LimitReached)
 	first, second := request(), request()
 
 	if notUpgraded == http.StatusOK || notUpgraded == http.StatusSwitchingProtocols {
@@ -258,13 +268,14 @@ func TestARecognitionOverTheLimitOrThatIsNoWebSocketIsRefused(t *testing.T) {
 	}
 }
 
-func TestARecognitionRefusesAnotherBearer(t *testing.T) {
-	server := fakecompute.New(token)
+func TestAnUnauthorizedRecognitionIsNotOpened(t *testing.T) {
+	server := fakecompute.New()
+	server.AnswerUnauthorized(fakecompute.ListenPath)
 	listener := httptest.NewServer(server)
 	t.Cleanup(listener.Close)
 
 	_, response, err := websocket.Dial(t.Context(), listener.URL+fakecompute.ListenPath, &websocket.DialOptions{
-		HTTPHeader: http.Header{"Authorization": {"Bearer ended-session"}},
+		HTTPHeader: http.Header{"Authorization": {"Bearer " + token}},
 	})
 
 	if err == nil || response == nil || response.StatusCode != http.StatusUnauthorized || len(server.ListListenStreams()) != 0 {
@@ -278,7 +289,7 @@ func TestARecognitionRefusesAnotherBearer(t *testing.T) {
 }
 
 func TestARecordingOfOneByteIsTranscribed(t *testing.T) {
-	status, _ := postRecording(t, fakecompute.New(token), strings.NewReader("O"))
+	status, _ := postRecording(t, fakecompute.New(), strings.NewReader("O"))
 
 	if status != http.StatusOK {
 		t.Errorf("status %d, want 200", status)

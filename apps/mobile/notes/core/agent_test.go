@@ -42,9 +42,16 @@ type computeStandIn struct {
 
 func startComputeStandIn(t *testing.T) computeStandIn {
 	t.Helper()
-	compute := fakecompute.New(computeToken)
+	compute := fakecompute.New()
 	web := httptest.NewServer(compute)
 	t.Cleanup(web.Close)
+	t.Cleanup(func() {
+		for _, one := range compute.ListBearers() {
+			if one.Authorization != "Bearer "+computeToken && (one.Path != fakecompute.ModelsPath || one.Authorization != "") {
+				t.Errorf("the request of %s carried %q, want the session", one.Path, one.Authorization)
+			}
+		}
+	})
 	signIn := signintest.NewServer(t, container.GetClock(container.NewResources()).Now, func(deviceSignKey, message, signature []byte) bool {
 		return len(signature) == ed25519.SignatureSize &&
 			identity.VerifyForPlugin(deviceSignKey, computePlugin, message, [ed25519.SignatureSize]byte(signature))
@@ -271,7 +278,7 @@ func TestThePhoneAgentCreatesANoteWithItsRelationshipInOneToolCall(t *testing.T)
 func TestTheWindowReadsTheDayTheMonthlyLimitEndsAfterTheTaskStops(t *testing.T) {
 	stand := startComputeStandIn(t)
 	stand.compute.SetChatModels(fakecompute.ChatModelInfo{ID: "example/heron-small", Name: "Heron Small"})
-	stand.compute.SetTokenLimit(0)
+	stand.compute.SetLimitCode(fakecompute.LimitReached)
 	p, client := startPhoneOnCompute(t, stand)
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()

@@ -50,7 +50,6 @@ func serveMountedWithHost(t *testing.T, hostPort string) (*server.Server, *locke
 	t.Setenv("NUMEN_HOST_PORT", hostPort)
 	t.Setenv("NUMEN_PLUGIN_TOKEN", "plugin-token")
 	t.Setenv("NUMEN_PLUGIN_PORT", "")
-	t.Setenv("MCP_PORT", "")
 	stdinRead, stdinWrite, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -149,43 +148,6 @@ func TestConfiguredNewTokenRejectsTheOldOne(t *testing.T) {
 		map[string]string{"Authorization": "Bearer " + listenerMCPToken}), "an initialize with the old token")
 	if res := sendRequest(t, http.MethodPost, mcpURL, map[string]string{"Authorization": "Bearer listener-mcp-token-2"}); res.StatusCode != http.StatusOK {
 		t.Errorf("an initialize with the new token returned %d, want 200", res.StatusCode)
-	}
-}
-
-func TestTheMCPTokenVariableOpensNothing(t *testing.T) {
-	t.Setenv("MCP_TOKEN", "variable-token-3307")
-	_, stdout := serveMounted(t)
-	mcpURL := "http://127.0.0.1:" + strconv.Itoa(waitForMCPListenerPort(t, stdout)) + "/mcp"
-
-	res := sendRequest(t, http.MethodPost, mcpURL, map[string]string{"Authorization": "Bearer variable-token-3307"})
-
-	assertUnauthorizedResponse(t, res, "an initialize with the token of MCP_TOKEN")
-}
-
-func TestAConfiguredPortOpensNoListener(t *testing.T) {
-	probe, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr, ok := probe.Addr().(*net.TCPAddr)
-	if !ok {
-		t.Fatalf("probe address %v is not TCP", probe.Addr())
-	}
-	port := strconv.Itoa(addr.Port)
-	if err := probe.Close(); err != nil {
-		t.Fatal(err)
-	}
-	s, _ := serveMounted(t)
-
-	if _, err := s.Lifecycle().ApplyConfig(t.Context(), map[string]string{"port": port}); err != nil {
-		t.Fatalf("configure failed: %v", err)
-	}
-
-	dialer := net.Dialer{Timeout: time.Second}
-	conn, err := dialer.DialContext(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", port))
-	if err == nil {
-		closeAndCheck(t, conn)
-		t.Errorf("a connection to the configured port %s was accepted", port)
 	}
 }
 

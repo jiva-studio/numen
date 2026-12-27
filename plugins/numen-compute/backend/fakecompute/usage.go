@@ -15,7 +15,7 @@ func (s *Server) SetUsage(percent int, resetAt time.Time) {
 	s.usedPercent, s.resetAt = percent, resetAt
 }
 
-// CountUsageReads returns how many requests for the usage the fake received, with or without the accepted bearer.
+// CountUsageReads returns how many requests for the usage the fake received.
 func (s *Server) CountUsageReads() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -26,7 +26,7 @@ func (s *Server) serveUsage(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.usageReads++
-	if r.Header.Get("Authorization") != "Bearer "+s.token {
+	if s.takeUnauthorizedLocked(r) {
 		writeError(w, http.StatusUnauthorized, "no live session")
 		return
 	}

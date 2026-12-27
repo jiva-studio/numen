@@ -25,6 +25,9 @@ const QUALITY = 82
 /** The fewest bytes a drawn window comes to. Under it, nothing was drawn. */
 const DRAWN = 15_000
 const THEMES = ['light', 'dark']
+/** The moment every story is drawn at, so that a picture with a date in it is the same on another day. */
+const MOMENT = new Date('2026-12-15T12:00:00+01:00')
+const TIME_ZONE = 'Europe/Berlin'
 
 /** Whether a picture taken shows the same as the picture already on disk. */
 const isSamePicture = async (at, taken) => {
@@ -79,8 +82,10 @@ const takeShot = async (browser, base, shot, theme, at) => {
     viewport: { width: shot.width, height: shot.height },
     deviceScaleFactor: SCALE,
     colorScheme: theme,
+    timezoneId: TIME_ZONE,
   })
   try {
+    await page.clock.setFixedTime(MOMENT)
     const requests = trackRequests(page)
     await page.goto(`${base}/iframe.html?id=${shot.story}&viewMode=story&globals=theme:${theme}`, {
       timeout: PATIENCE,

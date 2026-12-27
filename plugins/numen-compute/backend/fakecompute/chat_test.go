@@ -24,10 +24,10 @@ func (r *flushRecorder) Flush() {
 	r.ResponseRecorder.Flush()
 }
 
-func chat(t *testing.T, server *fakecompute.Server, bearer string, body io.Reader) *flushRecorder {
+func chat(t *testing.T, server *fakecompute.Server, body io.Reader) *flushRecorder {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, fakecompute.ChatPath, body)
-	req.Header.Set("Authorization", "Bearer "+bearer)
+	req.Header.Set("Authorization", "Bearer "+token)
 	recorder := &flushRecorder{ResponseRecorder: httptest.NewRecorder(), flushed: nil}
 	server.ServeHTTP(recorder, req)
 	return recorder
@@ -35,7 +35,7 @@ func chat(t *testing.T, server *fakecompute.Server, bearer string, body io.Reade
 
 func chatAsking(t *testing.T, server *fakecompute.Server, content string) *flushRecorder {
 	t.Helper()
-	return chat(t, server, token, strings.NewReader(`{"model":"fakecompute-chat","messages":[{"role":"user","content":`+content+`}],"stream":true}`))
+	return chat(t, server, strings.NewReader(`{"model":"fakecompute-chat","messages":[{"role":"user","content":`+content+`}],"stream":true}`))
 }
 
 type streamedChoice struct {
@@ -79,7 +79,7 @@ func readEvents(t *testing.T, body string) ([]streamedChoice, bool) {
 }
 
 func TestAReplyIsStreamedWordByWordWithTheFirstWordFlushedAlone(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	server.SetReplies(fakecompute.Reply{Text: "Low tide at noon", ToolCalls: nil})
 
 	recorder := chatAsking(t, server, `"When is low tide?"`)
@@ -104,7 +104,7 @@ func TestAReplyIsStreamedWordByWordWithTheFirstWordFlushedAlone(t *testing.T) {
 }
 
 func TestAReplyOfToolCallsNumbersThemAndEndsForTools(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	server.SetReplies(fakecompute.Reply{Text: "", ToolCalls: []fakecompute.ToolCall{
 		{Name: "note_read", Arguments: `{"path":"tide.md"}`}, {Name: "note_create", Arguments: `{"title":"Heron"}`},
 	}})
@@ -124,7 +124,7 @@ func TestAReplyOfToolCallsNumbersThemAndEndsForTools(t *testing.T) {
 }
 
 func TestTheRepliesAreUsedInOrderAndThenTheLastMessageIsRepeated(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	server.SetReplies(fakecompute.Reply{Text: "First", ToolCalls: nil}, fakecompute.Reply{Text: "Second", ToolCalls: nil})
 
 	var texts []string
@@ -143,25 +143,42 @@ func TestTheRepliesAreUsedInOrderAndThenTheLastMessageIsRepeated(t *testing.T) {
 	}
 }
 
-func TestAChatRequestCountsOneTokenOfTheLimit(t *testing.T) {
-	server := fakecompute.New(token)
-	server.SetTokenLimit(1)
+func TestAChatAtTheLimitIsRecordedAndAnsweredWithoutAStream(t *testing.T) {
+	server := fakecompute.New()
+	server.SetLimitCode(fakecompute.LimitReached)
 
 	first := chatAsking(t, server, `"one"`)
+	server.SetLimitCode("")
 	second := chatAsking(t, server, `"two"`)
 
-	if first.Code != http.StatusOK || second.Code != http.StatusTooManyRequests || strings.Contains(second.Body.String(), "data:") {
-		t.Errorf("statuses %d and %d, want 200 and a 429 without a stream", first.Code, second.Code)
+	if first.Code != http.StatusTooManyRequests || strings.Contains(first.Body.String(), "data:") || second.Code != http.StatusOK {
+		t.Errorf("statuses %d and %d, want a 429 without a stream and then 200", first.Code, second.Code)
 	}
 	if sent := server.ListChatRequests(); len(sent) != 2 {
 		t.Errorf("kept %d requests, want both", len(sent))
 	}
 }
 
-func TestTheChatRefusesAnotherBearerWithoutAStream(t *testing.T) {
-	server := fakecompute.New(token)
+func TestAForbiddenReplyIsA403WithItsCodeBeforeTheNextReply(t *testing.T) {
+	server := fakecompute.New()
+	server.SetReplies(fakecompute.Reply{ForbiddenCode: fakecompute.ModelNotInPlan}, fakecompute.Reply{Text: "Second"})
 
-	recorder := chat(t, server, "ended-session", strings.NewReader(`{"model":"fakecompute-chat","messages":[{"role":"user","content":"one"}]}`))
+	first := chatAsking(t, server, `"one"`)
+	second := chatAsking(t, server, `"two"`)
+
+	if first.Code != http.StatusForbidden || !strings.Contains(first.Body.String(), `"code":"MODEL_NOT_IN_PLAN"`) {
+		t.Errorf("status %d, body %q, want a 403 with the code", first.Code, first.Body.String())
+	}
+	if second.Code != http.StatusOK || !strings.Contains(second.Body.String(), "Second") {
+		t.Errorf("status %d, body %q, want the next reply", second.Code, second.Body.String())
+	}
+}
+
+func TestAnUnauthorizedChatIsAnsweredWithoutAStreamAndNotRecorded(t *testing.T) {
+	server := fakecompute.New()
+	server.AnswerUnauthorized(fakecompute.ChatPath)
+
+	recorder := chatAsking(t, server, `"one"`)
 
 	if recorder.Code != http.StatusUnauthorized || strings.Contains(recorder.Body.String(), "data:") || len(server.ListChatRequests()) != 0 {
 		t.Errorf("status %d, body %q, %d kept, want a 401 without a stream and nothing kept", recorder.Code, recorder.Body.String(), len(server.ListChatRequests()))
@@ -177,9 +194,9 @@ func TestTheChatRefusesARequestWithoutModelOrMessagesOrThatFailsToRead(t *testin
 		"a body cut short": io.MultiReader(strings.NewReader(valid), iotest.ErrReader(io.ErrUnexpectedEOF)),
 	}
 	for name, body := range cases {
-		server := fakecompute.New(token)
+		server := fakecompute.New()
 
-		recorder := chat(t, server, token, body)
+		recorder := chat(t, server, body)
 
 		if recorder.Code != http.StatusBadRequest || strings.Contains(recorder.Body.String(), "data:") || len(server.ListChatRequests()) != 0 {
 			t.Errorf("%s: status %d, body %q, want a 400 without a stream and nothing kept", name, recorder.Code, recorder.Body.String())
@@ -188,10 +205,10 @@ func TestTheChatRefusesARequestWithoutModelOrMessagesOrThatFailsToRead(t *testin
 }
 
 func TestTheChatKeepsTheBytesOfARequest(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	body := `{"model":"fakecompute-chat","messages":[{"role":"user","content":"one"}],"stream":true}`
 
-	chat(t, server, token, strings.NewReader(body))
+	chat(t, server, strings.NewReader(body))
 
 	if sent := server.ListChatRequests(); len(sent) != 1 || string(sent[0].Body) != body || sent[0].Model != "fakecompute-chat" || !sent[0].Stream {
 		t.Errorf("kept %+v, want the request and its bytes", sent)
@@ -215,23 +232,24 @@ func listModels(t *testing.T, server *fakecompute.Server, bearer string) (int, [
 	return recorder.Code, answer.Data
 }
 
-func TestTheModelsOfTheAccountAreThePublicOnesUntilSet(t *testing.T) {
-	server := fakecompute.New(token)
-	public := []fakecompute.ChatModelInfo{{ID: "example/heron-small", Name: "Heron Small", Free: true}, {ID: "example/heron-large", Name: "Heron Large", Free: false}}
-	server.SetChatModels(public...)
+func TestTheModelsAreListedWithAndWithoutABearer(t *testing.T) {
+	server := fakecompute.New()
+	models := []fakecompute.ChatModelInfo{{ID: "example/heron-small", Name: "Heron Small", Free: true}, {ID: "example/heron-large", Name: "Heron Large", Free: false}}
+	server.SetChatModels(models...)
 
-	_, before := listModels(t, server, "Bearer "+token)
-	server.SetAccountModels(public[0])
+	_, named := listModels(t, server, "Bearer "+token)
 	_, anonymous := listModels(t, server, "")
-	_, after := listModels(t, server, "Bearer "+token)
 
-	if !slices.Equal(before, public) || !slices.Equal(anonymous, public) || !slices.Equal(after, public[:1]) {
-		t.Errorf("before %v, without a bearer %v, after %v, want the public list until the account list is set", before, anonymous, after)
+	if !slices.Equal(named, models) || !slices.Equal(anonymous, models) || server.CountModelLists() != 2 {
+		t.Errorf("with a bearer %v, without one %v after %d lists, want the models twice", named, anonymous, server.CountModelLists())
 	}
 }
 
-func TestTheModelsRefuseAnotherBearer(t *testing.T) {
-	status, models := listModels(t, fakecompute.New(token), "Bearer ended-session")
+func TestTheModelsAreNotListedForAnUnauthorizedRequest(t *testing.T) {
+	server := fakecompute.New()
+	server.AnswerUnauthorized(fakecompute.ModelsPath)
+
+	status, models := listModels(t, server, "Bearer "+token)
 
 	if status != http.StatusUnauthorized || len(models) != 0 {
 		t.Errorf("status %d with %v, want 401 and no models", status, models)

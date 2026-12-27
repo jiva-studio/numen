@@ -38,10 +38,7 @@ type Vault struct {
 	tb         testing.TB
 }
 
-var (
-	_ host.VaultSelector = (*Vault)(nil)
-	_ host.FileReader    = (*Vault)(nil)
-)
+var _ host.VaultSelector = (*Vault)(nil)
 
 // New is a vault of the name, shown by the host, whose files are held in memory.
 func New(name string) *Vault {
@@ -85,9 +82,8 @@ func newVault(v domain.Vault, files vaultFiles) *Vault {
 
 // world is the set of vaults of a host. One lock guards them.
 type world struct {
-	mu          sync.Mutex
-	members     []*Vault
-	openedVault *Vault
+	mu      sync.Mutex
+	members []*Vault
 }
 
 // Vault is the vault as the host names it: its identity, its name and where it is.

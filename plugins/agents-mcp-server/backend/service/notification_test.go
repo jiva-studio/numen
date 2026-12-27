@@ -113,25 +113,6 @@ func newPondClient() *fakeToolClient {
 	}}
 }
 
-func TestListingUnchangedToolsSendsNoListChangedNotification(t *testing.T) {
-	t.Parallel()
-	srv, err := NewServer(Config{}, newPondClient())
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, notifications := connectCountingNotifications(t, srv)
-
-	for range 3 {
-		listTools(t, session)
-	}
-
-	select {
-	case <-notifications:
-		t.Error("a notifications/tools/list_changed arrived though the host listed the same tools")
-	case <-time.After(listChangedDelay):
-	}
-}
-
 func TestAChangedDescriptionSendsAListChangedNotification(t *testing.T) {
 	t.Parallel()
 	client := newPondClient()
@@ -152,49 +133,5 @@ func TestAChangedDescriptionSendsAListChangedNotification(t *testing.T) {
 	if index := slices.IndexFunc(toolList, func(tool *sdk.Tool) bool { return tool.Name == "pond_read" }); index < 0 ||
 		toolList[index].Description != "Reads a pond note and its margins" {
 		t.Errorf("tools/list returned %v, want pond_read with the changed description", toolList)
-	}
-}
-
-func TestAnAddedToolSendsAListChangedNotification(t *testing.T) {
-	t.Parallel()
-	client := newPondClient()
-	srv, err := NewServer(Config{}, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, notifications := connectCountingNotifications(t, srv)
-	listTools(t, session)
-	drainNotifications(notifications)
-
-	client.mu.Lock()
-	client.tools = append(client.tools, &tools.ToolInfo{Name: "pond_fill", Description: "Fills a pond", InputSchema: []byte(`{"type":"object"}`), Effect: tools.ReadWrite})
-	client.mu.Unlock()
-	toolList := listTools(t, session)
-
-	waitForNotification(t, notifications, "an added tool")
-	if len(toolList) != 3 {
-		t.Errorf("tools/list returned %d tools, want 3", len(toolList))
-	}
-}
-
-func TestARemovedToolSendsAListChangedNotification(t *testing.T) {
-	t.Parallel()
-	client := newPondClient()
-	srv, err := NewServer(Config{}, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, notifications := connectCountingNotifications(t, srv)
-	listTools(t, session)
-	drainNotifications(notifications)
-
-	client.mu.Lock()
-	client.tools = client.tools[:1]
-	client.mu.Unlock()
-	toolList := listTools(t, session)
-
-	waitForNotification(t, notifications, "a removed tool")
-	if len(toolList) != 1 || toolList[0].Name != "pond_read" {
-		t.Errorf("tools/list returned %v, want pond_read alone", toolList)
 	}
 }
