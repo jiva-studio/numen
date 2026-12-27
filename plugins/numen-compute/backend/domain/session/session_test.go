@@ -33,6 +33,17 @@ func TestASessionPrintsWithoutItsToken(t *testing.T) {
 	}
 }
 
+func TestAReachedLimitNamesItsEndOnlyWhereTheServerGaveOne(t *testing.T) {
+	for want, one := range map[string]session.LimitReachedError{
+		"the monthly limit is reached until 2027-01-13": {Until: time.Date(2027, time.January, 13, 21, 38, 47, 0, time.UTC)},
+		"the monthly limit is reached":                  {},
+	} {
+		if got := one.Error(); got != want {
+			t.Errorf("the limit reads %q, want %q", got, want)
+		}
+	}
+}
+
 func TestAnAccessPrintsWithoutItsToken(t *testing.T) {
 	one := session.Access{Token: "secret-token", Addresses: session.Addresses{Server: "https://compute.example.org", SignInServer: "https://account.example.org"}}
 

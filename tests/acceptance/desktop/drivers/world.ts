@@ -8,6 +8,9 @@ import { assertVaultName, assertVaultPath, pickVault } from './rules.js'
 
 export type EntryKind = 'file' | 'folder'
 
+/** Numen Sync sends a file only once its last change is 10 seconds old, so a file of a step is older than that when it appears. */
+const CHANGE_AGE_MS = 15_000
+
 export class World {
   private readonly vaults: string[] = []
   private readonly pageTexts = new Map<string, string>()
@@ -57,18 +60,24 @@ export class World {
 
   /** Writes a file of the vault at the path, with the folders above it. */
   writeText(vault: string, filePath: string, text: string): void {
-    assertVaultPath(filePath)
-    const target = path.join(this.getFolder(vault), filePath)
-    fs.mkdirSync(path.dirname(target), { recursive: true })
-    fs.writeFileSync(target, text)
+    this.writeFile(vault, filePath, text)
   }
 
   /** Writes the bytes of a file of the vault at the path, with the folders above it. */
   writeBytes(vault: string, filePath: string, content: Buffer): void {
+    this.writeFile(vault, filePath, content)
+  }
+
+  private writeFile(vault: string, filePath: string, content: string | Buffer): void {
     assertVaultPath(filePath)
     const target = path.join(this.getFolder(vault), filePath)
     fs.mkdirSync(path.dirname(target), { recursive: true })
-    fs.writeFileSync(target, content)
+    // The file gets its content and its time outside the vault, so the application never sees it with the time of now.
+    const draft = path.join(this.root, '.draft')
+    fs.writeFileSync(draft, content)
+    const changedAt = new Date(Date.now() - CHANGE_AGE_MS)
+    fs.utimesSync(draft, changedAt, changedAt)
+    fs.renameSync(draft, target)
   }
 
   readBytes(vault: string, filePath: string): Buffer | undefined {
@@ -150,10 +159,7 @@ export class World {
 
   /** Puts the sample file of a kind, found by its file name, in the vault at the path. */
   copySample(vault: string, kind: SampleKind, filePath: string, fileName: string): void {
-    assertVaultPath(filePath)
-    const target = path.join(this.getFolder(vault), filePath)
-    fs.mkdirSync(path.dirname(target), { recursive: true })
-    fs.writeFileSync(target, readSample(kind, fileName))
+    this.writeFile(vault, filePath, readSample(kind, fileName))
   }
 
   getEntryKind(vault: string, entryPath: string): EntryKind | undefined {

@@ -137,7 +137,7 @@ func TestListFileChangesResetsACursorTheFeedCannotContinue(t *testing.T) {
 	feed.add(manifest.EventFileRemoved, "")
 	feed.add(manifest.EventFileAdded, "b.md")
 	client := newFeedClient(t, "token-a", feed, storedFrontmatter{})
-	events := []string{manifest.EventFileAdded}
+	events := []string{manifest.EventFileAdded, manifest.EventFileRemoved}
 
 	for name, since := range map[string]*v1.FileChangeCursor{
 		"no cursor":           nil,
@@ -152,6 +152,12 @@ func TestListFileChangesResetsACursorTheFeedCannotContinue(t *testing.T) {
 	res := listFileChanges(t, client, &v1.ListFileChangesRequest{Since: &v1.FileChangeCursor{FeedId: "feed-2", Seq: 2}, Events: events})
 	if res.GetIsReset() || !slices.Equal(getChangePaths(res.GetChanges()), []string{"b.md"}) {
 		t.Errorf("a cursor at the trimming answered %v", res)
+	}
+	res = listFileChanges(t, client, &v1.ListFileChangesRequest{
+		Since: &v1.FileChangeCursor{FeedId: "feed-2", Seq: 1}, Events: []string{manifest.EventFileAdded},
+	})
+	if res.GetIsReset() || !slices.Equal(getChangePaths(res.GetChanges()), []string{"b.md"}) {
+		t.Errorf("a query without removals before the trimming answered %v", res)
 	}
 }
 

@@ -4,7 +4,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ENV_STAND_URL, getComposeEnvironment, OwnStack } from './own-stack.js'
 
 const SWEEP_LINE = '{"level":"INFO","msg":"retention sweep","removed":0}\n'
-const LOGS_COMMAND = /^logs --no-color --since \S+ account$/
 const SLOW_DOWNLOAD = 'exec -T bucket-gate /toxiproxy-cli toxic add --type bandwidth --downstream --toxicName slow --attribute rate=10240 bucket'
 const FAST_DOWNLOAD = 'exec -T bucket-gate /toxiproxy-cli toxic remove --toxicName slow bucket'
 
@@ -77,8 +76,9 @@ afterAll(async () => {
 
 beforeEach(() => {
   stand.calls = []
-  stand.answer = () => ({ status: 204 })
+  stand.answer = (call) => (call.path === '/snapshots' ? { status: 200, body: { id: 'snap1' } } : { status: 204 })
   vi.stubEnv(ENV_STAND_URL, stand.url)
+  vi.stubEnv('NUMEN_ACCOUNT_TEST_URL', undefined)
 })
 
 afterEach(() => {
@@ -112,7 +112,7 @@ describe('stand recovery', () => {
 
     await stack.endEntitlements(2)
 
-    expect(stand.calls).toEqual([{ method: 'POST', path: '/entitlements/end', body: { ago_seconds: 172_800 } }])
+    expect(stand.calls.at(-1)).toEqual({ method: 'POST', path: '/entitlements/end', body: { ago_seconds: 172_800 } })
   })
 
   it('fails with the answer of the stand when it ends no subscription', async () => {
@@ -281,7 +281,7 @@ describe('stand recovery', () => {
     expect(commands).toEqual([])
   })
 
-  it('cancels a pending interruption during teardown and restores the stand', async () => {
+  it('cancels a pending interruption during teardown and starts the services', async () => {
     const commands: string[] = []
     let probe: AbortSignal | undefined
     const stack = new OwnStack('test', async (args, _stdin, options) => {
@@ -290,7 +290,7 @@ describe('stand recovery', () => {
         return probe === undefined ? formatTraffic(10) : waitForAbort(probe)
       }
       commands.push(args.join(' '))
-      return args[0] === 'logs' ? SWEEP_LINE : ''
+      return ''
     })
 
     await stack.bucketTransfer.recordFile('file', 100)
@@ -298,7 +298,87 @@ describe('stand recovery', () => {
     await stack.resetServer()
 
     expect(probe?.aborted).toBe(true)
-    expect(commands).toEqual(['down --volumes --remove-orphans', 'up --detach --wait --pull never', expect.stringMatching(LOGS_COMMAND)])
+    expect(commands).toEqual(['start bucket sync'])
+  })
+
+  it('restarts the proxy of the bucket when a cancelled interruption may have left it slow', async () => {
+    const commands: string[] = []
+    const stack = new OwnStack('test', async (args, _stdin, options) => {
+      if (args.at(-1) === '/proc/net/dev') return formatTraffic(0, 10)
+      commands.push(args.join(' '))
+      return options?.signal === undefined ? '' : waitForAbort(options.signal)
+    })
+
+    await stack.bucketTransfer.recordFile('file', 100)
+    stack.bucketTransfer.breakAfter('file', 'sent', 20)
+    await stack.resetServer()
+
+    expect(commands).toEqual([SLOW_DOWNLOAD, 'restart --timeout 1 bucket-gate', 'start bucket sync'])
+  })
+
+  it('starts the account server where the stand has one and waits until it answers', async () => {
+    vi.stubEnv('NUMEN_ACCOUNT_TEST_URL', stand.url)
+    const commands: string[] = []
+    const stack = new OwnStack('test', async (args) => {
+      commands.push(args.join(' '))
+      return ''
+    })
+
+    await stack.stopAccountServer()
+    await stack.resetServer()
+
+    expect(commands).toEqual(['stop --timeout 2 account', 'start bucket sync', 'start account'])
+    expect(stand.calls.map((call) => call.path)).toEqual(['/health', '/livez'])
+  })
+
+  it('puts the data back from before the first change of every account', async () => {
+    let snapshots = 0
+    stand.answer = (call) => (call.path === '/snapshots' ? { status: 200, body: { id: 'snap' + ++snapshots } } : { status: 204 })
+    const stack = new OwnStack('test', vi.fn())
+
+    await stack.setUsage(1)
+    await stack.addUsage(-1)
+    await stack.endSessions()
+    await stack.resetServer()
+
+    expect(stand.calls.map((call) => call.method + ' ' + call.path)).toEqual([
+      'POST /snapshots',
+      'POST /usage/set',
+      'POST /usage/add',
+      'POST /sessions/revoke',
+      'GET /health',
+      'POST /snapshots/snap1/restore',
+      'DELETE /snapshots/snap1',
+    ])
+  })
+
+  it('removes the backup of the scenario and leaves the data it restored', async () => {
+    stand.answer = (call) => (call.path === '/snapshots' ? { status: 200, body: { id: 'snap1' } } : { status: 204 })
+    const stack = new OwnStack('test', vi.fn())
+
+    await stack.makeBackup()
+    await stack.restoreBackup(false)
+    await stack.resetServer()
+
+    expect(stand.calls.map((call) => call.method + ' ' + call.path)).toEqual([
+      'POST /snapshots',
+      'POST /snapshots/snap1/restore',
+      'GET /health',
+      'DELETE /snapshots/snap1',
+    ])
+  })
+
+  it('does not reuse the stand after a restore that did not end', async () => {
+    stand.answer = (call) => {
+      if (call.path === '/snapshots') return { status: 200, body: { id: 'snap1' } }
+      return call.path.endsWith('/restore') ? { status: 500, text: 'the servers did not end' } : { status: 204 }
+    }
+    const stack = new OwnStack('test', vi.fn())
+
+    await stack.makeBackup()
+    await expect(stack.restoreBackup(false)).rejects.toThrow('the servers did not end')
+
+    await expect(stack.resetServer()).rejects.toThrow('a restore of the data of the stand did not end')
   })
 
   it('reads the new root key after recreating the stand', async () => {
@@ -308,13 +388,13 @@ describe('stand recovery', () => {
     const stack = new OwnStack('test', async (args) => {
       commands.push(args.join(' '))
       if (args[0] === 'up') key = '2'.repeat(64)
-      return args[0] === 'logs' ? SWEEP_LINE : ''
+      return ''
     })
 
     expect(await stack.readRootKey()).toBe('1'.repeat(64))
-    await stack.resetServer()
+    await stack.recreateServer()
     expect(await stack.readRootKey()).toBe('2'.repeat(64))
-    expect(commands).toEqual(['down --volumes --remove-orphans', 'up --detach --wait --pull never', expect.stringMatching(LOGS_COMMAND)])
+    expect(commands).toEqual(['down --volumes --remove-orphans', 'up --detach --wait --pull never'])
   })
 
   it('restarts the account server and waits until it is healthy', async () => {
@@ -329,20 +409,20 @@ describe('stand recovery', () => {
     expect(commands).toEqual(['restart --timeout 2 account', 'up --detach --wait --no-deps --pull never account'])
   })
 
-  it('waits after recreating the stand until the new account server has run its first retention sweep', async () => {
+  it('waits until the account server has run the retention sweep of its last start', async () => {
     vi.useFakeTimers()
-    let reads = 0
+    const start = '{"level":"INFO","msg":"server started"}\n'
+    const reads: string[] = []
     const stack = new OwnStack('test', async (args) => {
-      if (args[0] !== 'logs') return ''
-      reads += 1
-      return reads < 3 ? '{"msg":"server listening"}\n' : SWEEP_LINE
+      reads.push(args.join(' '))
+      return start + SWEEP_LINE + start + (reads.length < 3 ? '' : SWEEP_LINE)
     })
 
-    const reset = stack.resetServer()
+    const swept = stack.waitForFirstSweep()
     await vi.advanceTimersByTimeAsync(1_000)
-    await reset
+    await swept
 
-    expect(reads).toBe(3)
+    expect(reads).toEqual(Array(3).fill('logs --no-color account'))
   })
 })
 
@@ -354,11 +434,14 @@ describe('stand removal expiry', () => {
 
     await stack.forgetRemovals([target])
 
-    expect(stand.calls).toEqual([{ method: 'POST', path: '/removals/forget', body: { files: [{ vault: target.vaultId, file: target.fileId }] } }])
+    expect(stand.calls.at(-1)).toEqual({ method: 'POST', path: '/removals/forget', body: { files: [{ vault: target.vaultId, file: target.fileId }] } })
   })
 
   it('fails when the stand did not prune the removals', async () => {
-    stand.answer = () => ({ status: 500, text: 'the prune left 1 records and 1 floors of 1 removals, want 0 and 1' })
+    stand.answer = (call) =>
+      call.path === '/snapshots'
+        ? { status: 200, body: { id: 'snap1' } }
+        : { status: 500, text: 'the prune left 1 records and 1 floors of 1 removals, want 0 and 1' }
     const stack = new OwnStack('test', vi.fn())
 
     await expect(stack.forgetRemovals([target])).rejects.toThrow('the prune left 1 records')

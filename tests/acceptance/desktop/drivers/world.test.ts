@@ -116,6 +116,18 @@ describe('World', () => {
     expect(world.getEntryKind('Test', 'Entropy.md')).toBe('file')
   })
 
+  it('gives a new file and a new version of it a last change of more than 10 seconds ago', () => {
+    const world = create()
+    world.addVault('Test')
+    const getAge = (): number => Date.now() - fs.statSync(path.join(world.getFolder('Test'), 'Entropy.md')).mtimeMs
+    world.writeNote('Test', 'Entropy.md', 'One.')
+    expect(getAge()).toBeGreaterThan(10_000)
+    world.writeNote('Test', 'Entropy.md', 'Two.')
+    expect(getAge()).toBeGreaterThan(10_000)
+    expect(world.readText('Test', 'Entropy.md')).toBe('Two.\n')
+    expect(fs.readdirSync(world.root)).toEqual(['Test'])
+  })
+
   it('makes a folder and copies a PDF from the samples under its own name', () => {
     const world = create()
     world.addVault('Test')

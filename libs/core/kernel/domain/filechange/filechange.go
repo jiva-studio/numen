@@ -38,12 +38,15 @@ type Head struct {
 	TrimmedSeq int64
 }
 
-// IsReset reports whether a reader at since has to read the vault again from the start: since is the
-// zero cursor, is of another feed, or is after the start of the feed and before changes the feed no
-// longer has. A reader at the start of the feed, number 0, reads the latest events of every file the
-// vault holds.
-func (h Head) IsReset(since Cursor) bool {
-	return since.FeedID == "" || since.FeedID != h.Cursor.FeedID || (since.Seq > 0 && since.Seq < h.TrimmedSeq)
+// IsReset reports whether a reader of the events at since has to read the vault again from the start:
+// since is the zero cursor, is of another feed, or, for a reader of removals, is after the start of the
+// feed and before removals the feed no longer has. A reader at the start of the feed, number 0, reads the
+// latest events of every file the vault holds.
+func (h Head) IsReset(since Cursor, events []string) bool {
+	if since.FeedID == "" || since.FeedID != h.Cursor.FeedID {
+		return true
+	}
+	return since.Seq > 0 && since.Seq < h.TrimmedSeq && slices.Contains(events, manifest.EventFileRemoved)
 }
 
 // SourceID is the number the index keeps a file under. It stays the same when the file moves, and a

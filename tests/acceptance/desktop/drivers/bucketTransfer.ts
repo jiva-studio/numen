@@ -76,6 +76,7 @@ export class BucketTransfer {
   private request: InterruptionRequest | undefined
   private watcher: InterruptionWatch | undefined
   private hasSuspendedBucket = false
+  private isGateSlowed = false
 
   constructor(private readonly compose: ComposeCommand) {}
 
@@ -115,6 +116,13 @@ export class BucketTransfer {
       await watcher.result
     }
     if (this.hasSuspendedBucket) await this.killBucket()
+    if (this.isGateSlowed) await this.restartGate()
+  }
+
+  private async restartGate(): Promise<void> {
+    // The proxy keeps the limit of its speed in memory only.
+    await this.compose(['restart', '--timeout', '1', 'bucket-gate'], undefined, { timeout: PROBE_LIMIT_MS })
+    this.isGateSlowed = false
   }
 
   private startWatch(request: InterruptionRequest, baseline: TransferBaseline): void {
@@ -134,11 +142,13 @@ export class BucketTransfer {
 
   private async watchTraffic(request: InterruptionRequest, baseline: TransferBaseline, signal: AbortSignal): Promise<undefined> {
     if (request.direction === 'received') return this.watchAndInterrupt(request, baseline, signal)
+    this.isGateSlowed = true
     await this.compose(SLOW_DOWNLOAD, undefined, { signal, timeout: PROBE_LIMIT_MS })
     try {
       return await this.watchAndInterrupt(request, baseline, signal)
     } finally {
       await this.compose(FAST_DOWNLOAD, undefined, { timeout: PROBE_LIMIT_MS })
+      this.isGateSlowed = false
     }
   }
 

@@ -166,16 +166,20 @@ export class SubscriptionDriver {
     await sendSubscriptionStatus(requireStack(), this.getPurchasedSubscriptionId(), 'active')
   }
 
-  /** Presses Renew of a canceled subscription, pays the same plan at the stand-in and waits until the card shows the subscription as active. */
+  /**
+   * Presses Renew of a canceled subscription, pays the same plan at the stand-in and waits until the open card shows the subscription as active:
+   * the card asks the server every 3 seconds while a payment is awaited.
+   */
   async subscribeAgain(): Promise<void> {
     const card = this.getCard(await this.showPage())
     await this.completePayment(await this.openCheckout(card.getByRole('button', { name: RENEW, exact: true })))
     await this.expectActive()
   }
 
-  /** Pays at the stand-in and waits until the card shows the subscription as active. */
+  /** Pays at the stand-in and opens the page anew, which reads the paid subscription. */
   async startPurchase(): Promise<void> {
     await this.completePayment(await this.openPayment())
+    await this.openPage()
     await this.expectActive()
   }
 
@@ -201,12 +205,13 @@ export class SubscriptionDriver {
     await expect(card.getByText(RENEWS, { exact: true })).toHaveCount(0, { timeout: SUBSCRIPTION_LIMIT_MS })
   }
 
-  /** Buys the monthly plan of a name at the stand-in and waits until the card shows the subscription as active. */
+  /** Buys the monthly plan of a name at the stand-in and opens the page anew, which reads the paid subscription. */
   async choosePlan(name: string): Promise<void> {
     const card = this.getCard(await this.showPage())
     const dialog = await this.openPlans(card)
     await getPlanTile(dialog, name).click()
     await this.completePayment(await this.openCheckout(dialog.getByRole('button', { name: SUBSCRIBE, exact: true })))
+    await this.openPage()
     await this.expectActive()
   }
 

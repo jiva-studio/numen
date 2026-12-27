@@ -1,5 +1,6 @@
 /** The person at the connections: the page "Connections", and the rows of connections on the page of a plugin. */
 import { expect, test, type Locator } from 'playwright/test'
+import { callRPC } from '../../../e2e/desktop/tests/support/vault.js'
 import { ConnectionRows } from './components/ConnectionRows.js'
 import { ConnectionsPage } from './components/ConnectionsPage.js'
 import { Question } from './components/Question.js'
@@ -87,8 +88,31 @@ export class ConnectionsDriver {
     await expect(this.page.getRow(panel, entry.name)).toHaveCount(1)
   }
 
-  async addAll(entries: readonly ConnectionEntry[]): Promise<void> {
-    for (const entry of entries) await this.add(entry)
+  /** Gives the person connections made earlier. A key is typed on the page, as the report shows the body of a call. */
+  async giveAll(entries: readonly ConnectionEntry[]): Promise<void> {
+    await this.scenario.ensureWorkspace()
+    for (const entry of entries) {
+      if (entry.key === undefined) await this.create(entry)
+      else await this.add(entry)
+    }
+  }
+
+  private async create({ name, type, service }: ConnectionEntry): Promise<void> {
+    const { request } = this.scenario.page
+    const answer = await callRPC(request, 'ProviderConnectionService/CreateProviderConnection', {
+      name,
+      typeId: await this.getTypeId(type),
+      fields: service === undefined ? {} : { baseUrl: await this.services.getAddress(service) },
+    })
+    if (answer['error']) throw new Error(`the connection "${name}" was not created: ${JSON.stringify(answer)}`)
+  }
+
+  private async getTypeId(title: string): Promise<string> {
+    const answer = await callRPC(this.scenario.page.request, 'ProviderConnectionService/ListProviderConnectionTypes', {})
+    const types = (answer['types'] ?? []) as { readonly typeId: string; readonly title: string }[]
+    const found = types.find((one) => one.title === title)
+    if (found === undefined) throw new Error(`no plugin has connections of the type "${title}": it has ${types.map((one) => one.title).join(', ')}`)
+    return found.typeId
   }
 
   async giveKey(name: string, key: string): Promise<void> {

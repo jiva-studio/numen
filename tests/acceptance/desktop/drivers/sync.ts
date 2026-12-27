@@ -1,8 +1,10 @@
 /** Configures the sync server for a scenario and drives the server and the sync processes in that scenario. */
 import { execFile } from 'node:child_process'
 import path from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { expect, test } from 'playwright/test'
+import { findChildBackendPids } from './backend-processes.js'
 import type { PlanSpec } from '../support/syncArguments.js'
 import { removeSeed, makeSeed, type IdentitySeed } from './identity-seed.js'
 import type { IdentityDriver } from './identity.js'
@@ -22,8 +24,8 @@ const SETTING_ON_DEMAND = 'downloadOnDemand'
 const SYNC_INTERVAL_SECONDS = 1
 /** How long the plugin watches a removed file before it sends the removal, so a scenario waits a second and not a minute. */
 const REMOVAL_DELAY_SECONDS = 1
-/** The plugin asks the server every second, so every computer ran several passes in this time; a note that has not arrived by then does not arrive. */
-const SETTLE_MS = 6_000
+/** The plugin reads every 5 seconds whether the person chose Numen Sync, and signs in when it finds so; it reports nothing when it does not sign in. */
+const SIGN_IN_WAIT_MS = 6_000
 /** A device the plugin added to the chain, or a revoked one, shows on the server within a few passes. */
 const DEVICE_LIST_TIMEOUT_MS = 15_000
 /** A pass commits a settled change after the sync server returns. */
@@ -49,42 +51,6 @@ const findPlugin = (name: string): { readonly id: string; readonly backend: stri
   return found
 }
 
-/** The ids of the processes whose program is the file of the backend of a plugin, as the system lists them. */
-export const findBackendPids = (processes: string, backend: string): number[] =>
-  processes
-    .split('\n')
-    .map((line) => /^\s*(\d+)\s+(\S+)/.exec(line))
-    .flatMap((found) => (found?.[1] !== undefined && found[2].endsWith(`/bin/${backend}`) ? [Number(found[1])] : []))
-
-/** Finds the plugin among the descendants of this computer's application process. */
-export const findChildBackendPids = (processes: string, root: number, backend: string): number[] => {
-  const children = new Map<number, number[]>()
-  const programs = new Map<number, string>()
-  for (const line of processes.split('\n')) {
-    const found = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line)
-    if (found === null) continue
-    const pid = Number(found[1])
-    const parent = Number(found[2])
-    const siblings = children.get(parent) ?? []
-    siblings.push(pid)
-    children.set(parent, siblings)
-    programs.set(pid, pid + ' ' + found[3])
-  }
-  const family = new Set<number>([root])
-  const pending = [root]
-  while (pending.length > 0) {
-    const parent = pending.pop()
-    if (parent === undefined) break
-    for (const pid of children.get(parent) ?? []) {
-      if (family.has(pid)) continue
-      family.add(pid)
-      pending.push(pid)
-    }
-  }
-  family.delete(root)
-  return findBackendPids([...family].map((pid) => programs.get(pid)).join('\n'), backend)
-}
-
 export class SyncDriver {
   private stack: SyncStack | undefined
   private startedAt = new Date()
@@ -94,6 +60,8 @@ export class SyncDriver {
   private deferred: { readonly scenario: Scenario; readonly vaultId: string; readonly before: bigint } | undefined
   private readonly paused = new Map<Scenario, Set<number>>()
   private readonly removalTargets: FileTarget[] = []
+  private isStopped = false
+  private beforeResume: (() => Promise<void>) | undefined
   private seeded: { readonly seed: IdentitySeed; readonly folder: string } | undefined
 
   constructor(
@@ -200,14 +168,9 @@ export class SyncDriver {
 
   /** Expects the server to have issued no session since the scenario began. */
   async expectNotSignedIn(): Promise<void> {
-    await this.expectSettled()
+    await wait(SIGN_IN_WAIT_MS)
     const count = await this.requireOwn('read the sessions of the stand').countSessionsSince(this.startedAt)
     expect(count).toBe(0)
-  }
-
-  /** Waits so long that every computer ran passes of its own, twice over: the first round sends what the computers hold, the second brings it to the others. */
-  async expectSettled(): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
   }
 
   async expectRunning(plugin: string, isRunning: boolean): Promise<void> {
@@ -243,9 +206,20 @@ export class SyncDriver {
     if (failures.length > 0) throw new AggregateError(failures, 'the sync scenario cleanup failed')
   }
 
-  /** Restores the scenario stand after its applications have closed. */
+  /** Puts back what the scenario changed in the stand, after its applications have closed; a stand that cannot be put back is made anew. */
   async resetStand(): Promise<void> {
-    if (this.isStandChanged) await this.own?.resetServer()
+    if (!this.isStandChanged || this.own === undefined) return
+    try {
+      await this.own.resetServer()
+    } catch (error) {
+      await test.info().attach('stand-reset.log', { body: String(error), contentType: 'text/plain' })
+      await this.own.recreateServer()
+    }
+  }
+
+  /** Expects the account server to have ended the retention sweep of its start, waiting for it. */
+  async expectFirstSweep(): Promise<void> {
+    await this.requireOwn('wait for the retention sweep').waitForFirstSweep()
   }
 
   private requireStack(): SyncStack {
@@ -317,11 +291,11 @@ export class SyncDriver {
   }
 
   async endSubscription(daysAgo: number): Promise<void> {
-    await this.controlStand('end the subscription of an account').endSubscription(this.identity.getAccountFingerprint(), daysAgo)
+    await this.requireOwn('end the subscription of an account').endSubscription(this.identity.getAccountFingerprint(), daysAgo)
   }
 
   async grantTemporaryWrites(): Promise<void> {
-    await this.controlStand('grant temporary writes').grantTemporaryWrites(this.identity.getAccountFingerprint())
+    await this.requireOwn('grant temporary writes').grantTemporaryWrites(this.identity.getAccountFingerprint())
   }
 
   async sweepExpiredSubscription(subscription: string): Promise<void> {
@@ -367,11 +341,21 @@ export class SyncDriver {
   }
 
   async bindSubscription(subscriptionId: string): Promise<void> {
-    await this.controlStand('bind a subscription to the restored account').bindSubscription(this.identity.getAccountFingerprint(), subscriptionId)
+    await this.requireOwn('bind a subscription to the restored account').bindSubscription(this.identity.getAccountFingerprint(), subscriptionId)
+  }
+
+  isServerStopped(): boolean {
+    return this.isStopped
+  }
+
+  /** Runs the task once before the sync server runs again. */
+  runBeforeResume(task: () => Promise<void>): void {
+    this.beforeResume = task
   }
 
   async pause(): Promise<void> {
     await this.controlStand('stop the server').stopServer()
+    this.isStopped = true
   }
 
   async pauseAccount(): Promise<void> {
@@ -380,7 +364,10 @@ export class SyncDriver {
 
   async resume(): Promise<void> {
     const own = this.requireOwn('run the server again')
+    await this.beforeResume?.()
+    this.beforeResume = undefined
     await own.startServer()
+    this.isStopped = false
     if (this.deferred !== undefined) {
       const { scenario, vaultId, before } = this.deferred
       await expect

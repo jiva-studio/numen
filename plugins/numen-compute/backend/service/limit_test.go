@@ -1,14 +1,20 @@
 package service
 
 import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
+
+	"github.com/coder/websocket"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 )
 
 // monthlyLimit is the text of the health item until the reset of the fake server, in the zone of the test machine.
@@ -66,6 +72,49 @@ func TestAReachedLimitIsAHealthItemUntilTheNextAnsweredCall(t *testing.T) {
 				t.Errorf("items after an answered call = %q, want none", texts)
 			}
 		})
+	}
+}
+
+func (w world) closeRecognitionsAtTheLimit(t *testing.T) {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.Handle("/", w.stand)
+	mux.HandleFunc("GET /v1/listen", func(answer http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(answer, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		text := `{"type":"Results","is_final":true,"channel":{"alternatives":[{"transcript":"tomatoes"}]}}`
+		if err := conn.Write(r.Context(), websocket.MessageText, []byte(text)); err != nil {
+			t.Error(err)
+		}
+		if err := conn.Close(websocket.StatusNormalClosure, "LIMIT_REACHED"); err != nil {
+			return
+		}
+	})
+	listener := httptest.NewServer(mux)
+	t.Cleanup(listener.Close)
+	w.settings.Apply(map[string]string{hostsettings.SettingServer: listener.URL, hostsettings.SettingSignInServer: w.signIn.URL})
+}
+
+func TestADictationThatReachesTheLimitWhileItRunsIsRateLimitedAndShowsTheHealthItem(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.closeRecognitionsAtTheLimit(t)
+	w.audio.OpenSession("kitchen", microphone)
+	w.audio.WriteAudio("kitchen", []byte("\x10\x00"))
+
+	frames, err := w.dictate(t, &speech.DictateRequest{SourceId: "kitchen"})
+
+	if len(frames) != 1 || frames[0].GetText() != "tomatoes" {
+		t.Errorf("frames = %v, want the text before the limit", frames)
+	}
+	failed, isAllFailed := errors.AsType[*connection.AllFailedError](err)
+	if !isAllFailed || failed.Failures[0].Code != connection.ReasonRateLimited {
+		t.Errorf("err = %v, want the connection rate limited", err)
+	}
+	if texts := listHealthTexts(w); !slices.Equal(texts, []string{monthlyLimit}) {
+		t.Errorf("items = %q, want the monthly limit until the reset of the server", texts)
 	}
 }
 

@@ -201,13 +201,14 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	streams := compute.New(streamClient)
 	chats := chat.New(chat.Deps{Sessions: sessions, Live: sessions, Server: streams, IsChosen: offer.IsAvailable})
 	limits := limitnotice.New(machine.health, machine.report, machine.location)
-	recognition := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: limitnotice.NewListener(streams, limits)})
+	allowance := usage.New(usage.Deps{Sessions: usageSignIn, Server: compute.New(httpClient)})
+	recognition := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams, Usage: allowance, Limits: limits})
 	return services{
 		provider: &provider{embed: embeddings, chat: chats, dictate: recognition, limits: limits, server: settings.GetServer, logFailure: machine.logFailure},
 		sessions: sessions,
 		speech:   limitnotice.NewSpeechServer(compute.New(fileClient), limits),
 		offer:    offer,
-		usage:    usagewire.New(usage.New(usage.Deps{Sessions: usageSignIn, Server: compute.New(httpClient)}), machine.logFailure),
+		usage:    usagewire.New(allowance, machine.logFailure),
 		web:      websearch.New(websearch.Deps{Sessions: sessions, Server: limitnotice.NewWebServer(compute.New(httpClient), limits)}),
 	}
 }

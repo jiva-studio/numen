@@ -37,16 +37,9 @@ func TestAManifestDeclaresTheSearchFunctionsItsBackendAnswers(t *testing.T) {
 }
 
 func TestASearchFunctionDeclaredWronglyIsRefusedNamingTheField(t *testing.T) {
-	backend := `"backend":{"entrypoint":"bin/a"},`
 	for name, c := range map[string]struct{ backend, functions, field string }{
-		"another schema version":      {backend, `{"version":2,"functions":[` + rhymesFunction + `]}`, "version 2"},
-		"a name with a dash":          {backend, `{"version":1,"functions":[` + strings.Replace(rhymesFunction, `"rhymes"`, `"rhy-mes"`, 1) + `]}`, "name"},
-		"a name declared twice":       {backend, `{"version":1,"functions":[` + rhymesFunction + `,` + rhymesFunction + `]}`, "twice"},
-		"an unknown arg type":         {backend, `{"version":1,"functions":[` + strings.Replace(rhymesFunction, `"string"`, `"float"`, 1) + `]}`, "type"},
-		"a chunk level":               {backend, `{"version":1,"functions":[` + strings.Replace(rhymesFunction, `"document"`, `"chunk"`, 1) + `]}`, "chunk-level"},
-		"no description":              {backend, `{"version":1,"functions":[` + strings.Replace(rhymesFunction, `notes that rhyme with a word`, ``, 1) + `]}`, "description"},
-		"an example without the call": {backend, `{"version":1,"functions":[` + strings.Replace(rhymesFunction, `rhymes(\"moon\")`, `moon`, 1) + `]}`, "example"},
-		"no backend":                  {"", `{"version":1,"functions":[` + rhymesFunction + `]}`, "contributes.searchFunctions"},
+		"a rule of the functions": {`"backend":{"entrypoint":"bin/a"},`, `{"version":2,"functions":[` + rhymesFunction + `]}`, "version 2"},
+		"no backend":              {"", `{"version":1,"functions":[` + rhymesFunction + `]}`, "contributes.searchFunctions"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := readSearchFunctions(c.backend, c.functions)

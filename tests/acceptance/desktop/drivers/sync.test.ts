@@ -1,4 +1,5 @@
 import type * as childProcess from 'node:child_process'
+import { test, type TestInfo } from 'playwright/test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BucketTransfer } from './bucketTransfer.js'
 import type { IdentityDriver } from './identity.js'
@@ -6,7 +7,8 @@ import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
 import type { Scenario } from './scenario.js'
 import { ENV_ACCOUNT_URL, ENV_ROOT_KEY, ENV_URL, NO_STACK_MESSAGE } from './sync-stack.js'
 import { getIntervalSeconds, parsePlans } from '../support/syncArguments.js'
-import { findBackendPids, findChildBackendPids, SYNC_PLUGIN, SyncDriver } from './sync.js'
+import { findBackendPids, findChildBackendPids } from './backend-processes.js'
+import { SYNC_PLUGIN, SyncDriver } from './sync.js'
 
 const execFileMock = vi.hoisted(() => vi.fn())
 vi.mock('node:child_process', async (importOriginal) => {
@@ -153,7 +155,42 @@ describe('stand isolation', () => {
     }
   })
 
-  it('recreates the stand after a server control step fails', async () => {
+  it('makes the stand anew when it cannot be put back', async () => {
+    vi.spyOn(OwnStack.prototype, 'stopServer').mockResolvedValue(undefined)
+    vi.spyOn(OwnStack.prototype, 'resetServer').mockRejectedValue(new Error('the server did not start'))
+    const recreate = vi.spyOn(OwnStack.prototype, 'recreateServer').mockResolvedValue(undefined)
+    const attach = vi.fn()
+    vi.spyOn(test, 'info').mockReturnValue({ attach } as unknown as TestInfo)
+    const { sync } = createDriver()
+
+    await sync.pause()
+    await sync.resetStand()
+
+    expect(recreate).toHaveBeenCalledOnce()
+    expect(attach).toHaveBeenCalledWith('stand-reset.log', expect.objectContaining({ body: 'Error: the server did not start' }))
+  })
+
+  it('runs a task given before the server runs again only once', async () => {
+    const calls: string[] = []
+    const record = (name: string) => (): Promise<void> => {
+      calls.push(name)
+      return Promise.resolve()
+    }
+    vi.spyOn(OwnStack.prototype, 'stopServer').mockResolvedValue(undefined)
+    vi.spyOn(OwnStack.prototype, 'startServer').mockImplementation(record('start'))
+    const { sync } = createDriver()
+
+    await sync.pause()
+    expect(sync.isServerStopped()).toBe(true)
+    sync.runBeforeResume(record('task'))
+    await sync.resume()
+    expect(sync.isServerStopped()).toBe(false)
+    await sync.resume()
+
+    expect(calls).toEqual(['task', 'start', 'start'])
+  })
+
+  it('puts the stand back after a server control step fails', async () => {
     const reset = vi.spyOn(OwnStack.prototype, 'resetServer').mockResolvedValue(undefined)
     vi.spyOn(OwnStack.prototype, 'stopServer').mockRejectedValue(new Error('the server did not stop'))
     const { sync } = createDriver()

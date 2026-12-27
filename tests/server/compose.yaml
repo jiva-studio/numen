@@ -61,11 +61,12 @@ services:
         exit 1
     restart: "no"
 
+  # It also puts numen-sync-dev into the volume stand-tool, from which the server images, which do not have it, run it as their supervisor.
   keys:
     image: ${NUMEN_SYNC_DEVTOOLS_IMAGE:-ghcr.io/jiva-studio/numen-sync-devtools:main}
     entrypoint: ["/bin/sh", "-c"]
-    command: ["/numen-sync-dev keys -dir /keys -not-before $$(date +%s) -days 365 && chmod 755 /keys && chmod 644 /keys/epoch-signing-key /keys/epoch-certificate.json"]
-    volumes: ["keys:/keys"]
+    command: ["/numen-sync-dev keys -dir /keys -not-before $$(date +%s) -days 365 && chmod 755 /keys && chmod 644 /keys/epoch-signing-key /keys/epoch-certificate.json && cp /numen-sync-dev /tool/numen-sync-dev.new && mv /tool/numen-sync-dev.new /tool/numen-sync-dev"]
+    volumes: ["keys:/keys", "stand-tool:/tool"]
     restart: "no"
 
   payment:
@@ -106,6 +107,7 @@ services:
 
   sync:
     image: ${NUMEN_SYNC_IMAGE:-ghcr.io/jiva-studio/numen-sync:main}
+    entrypoint: ["/tool/numen-sync-dev", "supervise", "/numen-sync"]
     environment: &sync-environment
       NUMEN_SYNC_ENV: dev
       NUMEN_SYNC_LISTEN_ADDR: 0.0.0.0:8787
@@ -135,9 +137,9 @@ services:
       NUMEN_SYNC_LIMIT_REQUESTS_ENABLED: "false"
       NUMEN_SYNC_EPOCH_SIGNING_KEY_FILE: /keys/epoch-signing-key
       NUMEN_SYNC_EPOCH_CERTIFICATE_FILE: /keys/epoch-certificate.json
-    volumes: ["keys:/keys:ro"]
+    volumes: ["keys:/keys:ro", "stand-tool:/tool:ro"]
     network_mode: "service:payment"
-    # A restore through the stand control API ends the server, and the restart policy starts it again.
+    # A restore through the stand control API ends the server, and its supervisor starts it again. Docker would delay a restart of the container.
     pid: "service:stand"
     restart: unless-stopped
     depends_on:
@@ -156,6 +158,8 @@ services:
   account:
     image: ${NUMEN_ACCOUNT_IMAGE:-ghcr.io/jiva-studio/numen-account:main}
     profiles: [account]
+    entrypoint: ["/tool/numen-sync-dev", "supervise", "/numen-account"]
+    volumes: ["stand-tool:/tool:ro"]
     environment: &account-environment
       NUMEN_ACCOUNT_ENV: dev
       NUMEN_ACCOUNT_LISTEN_ADDR: 0.0.0.0:8792
@@ -176,12 +180,13 @@ services:
       NUMEN_ACCOUNT_LIMIT_CHALLENGES_GLOBAL_PER_MINUTE: "100000"
       NUMEN_ACCOUNT_LIMIT_REQUESTS_ENABLED: "false"
     network_mode: "service:payment"
-    # A restore through the stand control API ends the server as it ends the sync server, and the restart policy starts it again.
+    # A restore through the stand control API ends the server as it ends the sync server, and its supervisor starts it again.
     pid: "service:stand"
     restart: unless-stopped
     depends_on:
       postgres: {condition: service_healthy}
       migrate: {condition: service_completed_successfully}
+      keys: {condition: service_completed_successfully}
       stand: {condition: service_started}
       payment: {condition: service_healthy}
     healthcheck:
@@ -229,5 +234,6 @@ configs:
 
 volumes:
   keys:
+  stand-tool:
   bucket-data:
   bucket-meta:

@@ -24,7 +24,8 @@ var (
 )
 
 // LimitReachedError means the Compute server refused a call until a time: over the monthly limit of the account, or
-// with IsFreeUsePaused because the free use of all accounts is spent for the day.
+// with IsFreeUsePaused because the free use of all accounts is spent for the day. Until is zero where the server gave
+// no time.
 type LimitReachedError struct {
 	Until           time.Time
 	IsFreeUsePaused bool
@@ -34,6 +35,9 @@ func (e LimitReachedError) Error() string {
 	reason := "the monthly limit is reached"
 	if e.IsFreeUsePaused {
 		reason = "the free use is paused"
+	}
+	if e.Until.IsZero() {
+		return reason
 	}
 	return fmt.Sprintf("%s until %s", reason, e.Until.UTC().Format(time.DateOnly))
 }

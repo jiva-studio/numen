@@ -1,5 +1,5 @@
 /** What one scenario shares between the levels of the driver: the page, the notes it made, its vault. */
-import type { Browser, BrowserContextOptions, Page, ViewportSize } from 'playwright/test'
+import type { Browser, BrowserContextOptions, Page, Request, ViewportSize } from 'playwright/test'
 import { readSavedStates } from '../../../e2e/desktop/tests/support/test.js'
 import { destroyNote, destroyTrashed, listFiles } from '../../../e2e/desktop/tests/support/vault.js'
 import {
@@ -25,6 +25,11 @@ import { isPublicHost, recordRequest } from './production-guard.js'
 import { Server } from './server.js'
 import { World } from './world.js'
 
+const isUnaryCall = (request: Request): boolean =>
+  request.method() === 'POST' &&
+  // A stream of the window stays open as long as the window.
+  !(request.headers()['content-type'] ?? '').startsWith('application/connect+')
+
 export type Recording = {
   readonly contextOptions: Pick<BrowserContextOptions, 'recordVideo'>
   readonly onPage: (page: Page) => Promise<void>
@@ -43,6 +48,7 @@ export class Scenario {
   private isRestarted = false
   private browser: Browser | undefined
   private currentPage: Page
+  private readonly pendingCalls = new Set<Request>()
   private environment: EnvironmentSetting[] = []
   private readonly programs: string[] = []
   private readonly pluginSettings: Record<string, Record<string, string | number | boolean>> = {}
@@ -162,9 +168,11 @@ export class Scenario {
       })
       this.application = application
     } else {
+      // The server ends only after a wait for the windows it still has, and the person closes the window first.
+      await expect.poll(() => this.pendingCalls.size, 'the window has calls without an answer').toBe(0)
+      await this.closeBrowser()
       await this.server.restart()
     }
-    await this.closeBrowser()
     const browserType = this.currentPage.context().browser()?.browserType()
     if (browserType === undefined) throw new Error('the page has no browser to launch another from')
     const args =
@@ -188,8 +196,18 @@ export class Scenario {
       },
     )
     this.currentPage = await context.newPage()
+    this.followCalls(this.currentPage)
     await this.recording?.onPage(this.currentPage)
     this.hasWorkspace = false
+  }
+
+  private followCalls(page: Page): void {
+    this.pendingCalls.clear()
+    page.on('request', (request) => {
+      if (isUnaryCall(request)) this.pendingCalls.add(request)
+    })
+    page.on('requestfinished', (request) => this.pendingCalls.delete(request))
+    page.on('requestfailed', (request) => this.pendingCalls.delete(request))
   }
 
   private async closeBrowser(): Promise<void> {

@@ -1,0 +1,37 @@
+/** The processes of the backend of a plugin in a listing of the processes of the system. */
+
+/** The ids of the processes whose program is the file of the backend of a plugin, as the system lists them. */
+export const findBackendPids = (processes: string, backend: string): number[] =>
+  processes
+    .split('\n')
+    .map((line) => /^\s*(\d+)\s+(\S+)/.exec(line))
+    .flatMap((found) => (found?.[1] !== undefined && found[2].endsWith(`/bin/${backend}`) ? [Number(found[1])] : []))
+
+/** Finds the plugin among the descendants of this computer's application process. */
+export const findChildBackendPids = (processes: string, root: number, backend: string): number[] => {
+  const children = new Map<number, number[]>()
+  const programs = new Map<number, string>()
+  for (const line of processes.split('\n')) {
+    const found = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line)
+    if (found === null) continue
+    const pid = Number(found[1])
+    const parent = Number(found[2])
+    const siblings = children.get(parent) ?? []
+    siblings.push(pid)
+    children.set(parent, siblings)
+    programs.set(pid, pid + ' ' + found[3])
+  }
+  const family = new Set<number>([root])
+  const pending = [root]
+  while (pending.length > 0) {
+    const parent = pending.pop()
+    if (parent === undefined) break
+    for (const pid of children.get(parent) ?? []) {
+      if (family.has(pid)) continue
+      family.add(pid)
+      pending.push(pid)
+    }
+  }
+  family.delete(root)
+  return findBackendPids([...family].map((pid) => programs.get(pid)).join('\n'), backend)
+}

@@ -32,7 +32,8 @@ type ListenStream interface {
 	Send(ctx context.Context, chunk []byte) error
 	// Finish tells the server the sound has ended; it sends the rest of the text and closes.
 	Finish(ctx context.Context) error
-	// Receive returns the next text, io.EOF once the server has closed after Finish, or session.ErrUnreachable.
+	// Receive returns the next text, io.EOF once the server has closed after Finish, session.LimitReachedError with no
+	// time once the server has closed at the limit of the account, or session.ErrUnreachable.
 	Receive(ctx context.Context) (dictation.Transcript, error)
 	Close() error
 }
