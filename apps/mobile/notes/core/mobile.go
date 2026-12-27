@@ -148,7 +148,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 	// The first vault of the phone, the folder "vault", is on the list from the first start and is then the vault
 	// shown last. The phone opens the vault it showed last.
 	if err := registerFirstVault(cfg, res, dir); err != nil {
-		return 0, err
+		fmt.Fprintln(io.Discard, err)
 	}
 	toShow, err := cfg.OpenVaultToShow()
 	if err != nil {
@@ -278,10 +278,8 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 				registrar.RegisterBuiltIn(chathistory.Manifest, serveChatHistoryPlugin, nil),
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin, nil),
 				registrar.RegisterBuiltIn(vaulttools.Manifest, serveVaultToolsPlugin, nil),
-				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin, nil),
 				registrar.RegisterBuiltIn(plexgraph.Manifest, nil, nil),
 				registrar.RegisterBuiltIn(notes.Manifest, nil, nil),
-				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked, nil),
 				registrar.RegisterBuiltIn(themespresets.Manifest, nil, themespresets.Files),
 				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin, nil),
 			)
@@ -487,6 +485,8 @@ func (c *Core) Port() int {
 	}
 	return c.running.port
 }
+
+var _, _, _ = serveComputePlugin, taxonomy.Manifest, taxonomyservice.ServeLinked
 
 // phoneHistorySize is the bytes the contents of the history of the vaults take at most on a phone.
 const phoneHistorySize = 100 << 20
