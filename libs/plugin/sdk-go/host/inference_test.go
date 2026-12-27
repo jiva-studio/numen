@@ -3,16 +3,52 @@ package host_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"testing/synctest"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 )
+
+// oneTurnQueue gives one turn at a time. A turn ends when it is released or its context ends.
+type oneTurnQueue struct {
+	busy    chan struct{}
+	waiting chan struct{}
+}
+
+func newOneTurnQueue() oneTurnQueue {
+	return oneTurnQueue{busy: make(chan struct{}, 1), waiting: make(chan struct{}, 1)}
+}
+
+func (q oneTurnQueue) EnqueueWork(ctx context.Context, _ host.Work) (host.Turn, error) {
+	if len(q.busy) > 0 {
+		q.waiting <- struct{}{}
+	}
+	select {
+	case q.busy <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	end := sync.OnceFunc(func() { <-q.busy })
+	context.AfterFunc(ctx, end)
+	return oneTurn{end: end, waiting: q.waiting}, nil
+}
+
+type oneTurn struct {
+	end     func()
+	waiting <-chan struct{}
+}
+
+func (o oneTurn) Release() error {
+	o.end()
+	return nil
+}
+
+func (o oneTurn) WatchWaiting() <-chan struct{} { return o.waiting }
 
 func TestInferenceRetainsItsTurnWhileCanceledNativeWorkUnwinds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		backing := hosttest.NewQueue()
+		backing := newOneTurnQueue()
 		var leaseContext context.Context
 		queue := host.InferenceQueue(func(ctx context.Context, work host.Work) (host.Turn, error) {
 			leaseContext = ctx
@@ -61,7 +97,7 @@ func TestInferenceRetainsItsTurnWhileCanceledNativeWorkUnwinds(t *testing.T) {
 
 func TestCanceledInferenceWaitingForAnotherEngineNeverRuns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		queue := host.InferenceQueue(hosttest.NewQueue().EnqueueWork)
+		queue := host.InferenceQueue(newOneTurnQueue().EnqueueWork)
 		turn, err := queue.Acquire(t.Context(), host.Work{})
 		if err != nil {
 			t.Fatal(err)

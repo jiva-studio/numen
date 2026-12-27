@@ -3,6 +3,7 @@ package settings
 import (
 	_ "embed"
 	"encoding/json"
+	"slices"
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
@@ -94,65 +95,70 @@ func AddDetectedConnectionIDs(values settingsdomain.Values, detected connectionp
 	}
 }
 
-func readAppDeclaration() []manifest.Setting {
-	settings, _, err := manifestjson.DecodeSettings(appDeclaration)
-	if err != nil {
-		return nil
-	}
-	return settings
+// AppDeclaration is the settings of the owner app as this build declares them, decoded once by NewAppDeclaration. It
+// never changes, and what it returns is a copy.
+type AppDeclaration struct {
+	manifest manifest.Manifest
 }
 
-// GetAppSettingGroups returns the groups the settings of the owner app name, in the order their islands are drawn.
-func GetAppSettingGroups() []manifest.SettingGroup {
-	_, groups, err := manifestjson.DecodeSettings(appDeclaration)
+// NewAppDeclaration decodes the declaration. A composition root decodes it once, with its Files.
+func NewAppDeclaration() *AppDeclaration {
+	settings, groups, err := manifestjson.DecodeSettings(appDeclaration)
 	if err != nil {
-		return nil
+		return &AppDeclaration{}
 	}
-	return groups
+	return &AppDeclaration{manifest: manifest.Manifest{Settings: settings, SettingGroups: groups}}
 }
 
 // GetAppDeclaration returns the settings of the owner app, declared in the format of a manifest
 // setting. A key is the path under the owner, joined by dots.
-func GetAppDeclaration() []manifest.Setting {
-	return readAppDeclaration()
+func (d *AppDeclaration) GetAppDeclaration() []manifest.Setting { return d.manifest.Settings.Clone() }
+
+// GetAppSettingGroups returns the groups the settings of the owner app name, in the order their islands are drawn.
+func (d *AppDeclaration) GetAppSettingGroups() []manifest.SettingGroup {
+	return slices.Clone(d.manifest.SettingGroups)
 }
 
-func findAppSetting(key string) manifest.Setting {
-	for _, one := range readAppDeclaration() {
-		if one.Key == key {
-			return one
-		}
-	}
-	return manifest.Setting{}
+// GetInterfaceScaleBounds returns the allowed range of the scale of the interface.
+func (d *AppDeclaration) GetInterfaceScaleBounds() settingsdomain.Bounds {
+	return d.getBounds(keyInterfaceScale)
 }
 
-func getAppDefault(key string) any {
-	return findAppSetting(key).Default
+// GetTextScaleBounds returns the allowed range of the scale of the text.
+func (d *AppDeclaration) GetTextScaleBounds() settingsdomain.Bounds { return d.getBounds(keyTextScale) }
+
+func (d *AppDeclaration) find(key string) manifest.Setting {
+	declared, _ := d.manifest.Settings.Get(key)
+	return declared
 }
 
-func getAppString(key string) string {
-	if text, isText := getAppDefault(key).(string); isText {
+func (d *AppDeclaration) getDefault(key string) any {
+	return manifest.CloneSettingValue(d.find(key).Default)
+}
+
+func (d *AppDeclaration) getString(key string) string {
+	if text, isText := d.find(key).Default.(string); isText {
 		return text
 	}
 	return ""
 }
 
-func getAppNumber(key string) float64 {
-	if number, isNumber := getAppDefault(key).(float64); isNumber {
+func (d *AppDeclaration) getNumber(key string) float64 {
+	if number, isNumber := d.find(key).Default.(float64); isNumber {
 		return number
 	}
 	return 0
 }
 
-func getAppBool(key string) bool {
-	if isOn, isBool := getAppDefault(key).(bool); isBool {
+func (d *AppDeclaration) getBool(key string) bool {
+	if isOn, isBool := d.find(key).Default.(bool); isBool {
 		return isOn
 	}
 	return false
 }
 
-func getAppBounds(key string) settingsdomain.Bounds {
-	declared := findAppSetting(key)
+func (d *AppDeclaration) getBounds(key string) settingsdomain.Bounds {
+	declared := d.find(key)
 	var bounds settingsdomain.Bounds
 	if declared.Min != nil {
 		bounds.Min = *declared.Min

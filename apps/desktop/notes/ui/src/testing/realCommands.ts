@@ -38,6 +38,7 @@ import {
 } from '@/shared/model/command'
 import type { Command } from '@/entities/command'
 import type { FileKind } from '@/entities/file'
+import { createEmitter } from '@/shared/api/emitter'
 import type { SettingsStore } from '@/entities/settings'
 import type { WindowTabs } from '@/entities/tab'
 import type { MessageWriter } from '@/shared/model/notices/messages'
@@ -161,7 +162,7 @@ interface ComposeOptions {
   readonly runs: RunSupport
   readonly registry: CommandRegistry
   readonly reached: Notes
-  readonly settings: Pick<SettingsStore, 'read' | 'state'>
+  readonly settings: Pick<SettingsStore, 'changes' | 'read' | 'state'>
   readonly writeMessage: MessageWriter
   readonly pluginHost: PluginHost
   readonly settingPalette: {
@@ -223,7 +224,7 @@ function composeCommands(options: ComposeOptions, appCommands: readonly Command[
       commandDeclarations: declaredCommands,
       writeMessage,
       plugins: settings.state.plugins,
-      getCommittedSetting: settings.read.getCommittedSetting,
+      changes: settings.changes,
     },
     commands.palette.open,
   )
@@ -290,7 +291,11 @@ export function createRealWindow(parts: RealWindowParts) {
       close: () => undefined,
       openFile: () => undefined,
     },
-    settings: { state: { plugins: ref([]) }, read: { getCommittedSetting: () => undefined } },
+    settings: {
+      changes: createEmitter(),
+      state: { plugins: ref([]) },
+      read: { getCommittedSetting: () => undefined },
+    },
     writeMessage: (text: string) => messages.push(text),
     pluginHost,
     settingPalette: { getCommands: () => [], choose: () => Promise.resolve() },

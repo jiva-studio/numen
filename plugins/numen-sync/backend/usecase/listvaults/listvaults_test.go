@@ -218,10 +218,11 @@ func getPhases(listing DeviceVaults) map[domain.VaultID]syncphase.Phase {
 func TestListVaults_ReturnsOnePhaseForEachVaultAndOneForAll(t *testing.T) {
 	t.Parallel()
 	r := newRig()
-	r.host.vaults = []domain.Vault{{ID: "groceries", Name: "Groceries"}, {ID: "recipes", Name: "Recipes"}, {ID: "garden", Name: "Garden"}, {ID: "plain", Name: "Plain"}}
+	r.host.vaults = []domain.Vault{{ID: "groceries", Name: "Groceries"}, {ID: "recipes", Name: "Recipes"}, {ID: "garden", Name: "Garden"}, {ID: "copy", Name: "Garden copy"}, {ID: "plain", Name: "Plain"}}
 	r.state.links["groceries"] = vaultlink.Link{RemoteVaultID: "0102"}
 	r.state.links["recipes"] = vaultlink.Link{RemoteVaultID: "0304"}
 	r.state.links["garden"] = vaultlink.Link{RemoteVaultID: "0506"}
+	r.state.links["copy"] = vaultlink.Link{RemoteVaultID: "0506"}
 	r.progress.statuses["groceries"] = ports.Status{IsKeyPending: true}
 	r.progress.statuses["recipes"] = ports.Status{ConflictCount: 1}
 	list := NewListVaults(r.deps)
@@ -231,7 +232,7 @@ func TestListVaults_ReturnsOnePhaseForEachVaultAndOneForAll(t *testing.T) {
 		t.Fatalf("Execute: %v", err)
 	}
 	want := map[domain.VaultID]syncphase.Phase{
-		"groceries": syncphase.UpdatingKey, "recipes": syncphase.Conflict, "garden": syncphase.Synced, "plain": syncphase.None,
+		"groceries": syncphase.UpdatingKey, "recipes": syncphase.Conflict, "garden": syncphase.Synced, "copy": syncphase.None, "plain": syncphase.None,
 	}
 	if got := getPhases(listing); !maps.Equal(got, want) || listing.Phase != syncphase.UpdatingKey {
 		t.Errorf("phases = %v and %q for all, want %v and %q", got, listing.Phase, want, syncphase.UpdatingKey)
@@ -243,7 +244,7 @@ func TestListVaults_ReturnsOnePhaseForEachVaultAndOneForAll(t *testing.T) {
 		t.Fatalf("Execute with the server away: %v", err)
 	}
 	want = map[domain.VaultID]syncphase.Phase{
-		"groceries": syncphase.Waiting, "recipes": syncphase.Waiting, "garden": syncphase.Waiting, "plain": syncphase.None,
+		"groceries": syncphase.Waiting, "recipes": syncphase.Waiting, "garden": syncphase.Waiting, "copy": syncphase.None, "plain": syncphase.None,
 	}
 	if got := getPhases(listing); !maps.Equal(got, want) || listing.Phase != syncphase.Waiting {
 		t.Errorf("phases with the server away = %v and %q for all, want %v and %q", got, listing.Phase, want, syncphase.Waiting)

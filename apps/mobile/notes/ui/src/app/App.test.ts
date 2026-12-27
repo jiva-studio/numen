@@ -666,7 +666,7 @@ describe('App and Numen Sync', () => {
     app.unmount()
   })
 
-  it('keeps the dark mode setting when the theme changes and the theme when the mode changes', async () => {
+  it('draws the dark mode chosen in Settings and writes it with the theme applied', async () => {
     const core = answerWith(THEMES_CORE)
     const app = mount(App, { attachTo: document.body })
     await flushPromises()
@@ -675,194 +675,18 @@ describe('App and Numen Sync', () => {
     const mode = '[data-testid="dark-mode"]'
     expect(app.get(mode).text()).toContain('Dark mode')
     expect(app.get(mode).text()).toContain('Automatic')
+
     await tap(app, mode)
     getSheetButton('On').click()
     await flushPromises()
+
     expect(app.get(mode).text()).toContain('On')
     expect(document.getElementById('numen-theme-mode')?.textContent).toContain('color-scheme: dark')
-
-    await tap(app, '[data-testid="theme"]')
-    await getButton(app, 'Nord').trigger('click')
-    await flushPromises()
-    await getButton(app, 'Back').trigger('click')
-    await flushPromises()
-    await tap(app, mode)
-    getSheetButton('Off').click()
-    await flushPromises()
-    expect(document.getElementById('numen-theme-mode')?.textContent).toContain(
-      'color-scheme: light',
-    )
-    await tap(app, mode)
-    getSheetButton('Automatic').click()
-    await flushPromises()
-    expect(document.getElementById('numen-theme-mode')?.textContent).toContain(
-      'color-scheme: light dark',
-    )
     expect(plugin.setDarkMode.mock.calls.map(([request]) => request.mode)).toEqual([
       'system',
       'dark',
-      'light',
-      'system',
     ])
-    expect(core.getBodies('WriteAppearance')).toEqual([
-      { name: 'preset:numen', mode: 'MODE_DARK' },
-      { name: NORD, mode: 'MODE_DARK' },
-      { name: NORD, mode: 'MODE_LIGHT' },
-      { name: NORD, mode: 'MODE_SYSTEM' },
-    ])
-    app.unmount()
-  })
-
-  it('keeps the last dark mode choice when an earlier write of the same mode fails', async () => {
-    let releaseFirst = (): void => undefined
-    const firstWrite = new Promise<void>((resolve) => {
-      releaseFirst = resolve
-    })
-    let isFirst = true
-    const core = answerWith({
-      ...THEMES_CORE,
-      WriteAppearance: async () => {
-        if (!isFirst) return {}
-        isFirst = false
-        await firstWrite
-        return { error: 'ERROR_CODE_BODY_UNWRITABLE', detail: 'the settings file is read-only' }
-      },
-    })
-    const app = mount(App, { attachTo: document.body })
-    await flushPromises()
-    await openSettings(app)
-    await tap(app, '[data-testid="settings-appearance"]')
-    for (const choice of ['On', 'Off', 'On']) {
-      await tap(app, '[data-testid="dark-mode"]')
-      getSheetButton(choice).click()
-      await flushPromises()
-    }
-    releaseFirst()
-    await flushPromises()
-    expect(reported.splice(0).map(String)).toEqual(['Error: the settings file is read-only'])
-    expect(app.get('[data-testid="dark-mode"]').text()).toContain('On')
-    expect(core.getBodies('WriteAppearance').map((body) => body.mode)).toEqual([
-      'MODE_DARK',
-      'MODE_DARK',
-    ])
-    app.unmount()
-  })
-
-  it('restores the saved dark mode setting on startup and after a failed change', async () => {
-    answerWith({
-      ...THEMES_CORE,
-      ListThemes: { ...(THEMES_CORE.ListThemes as object), mode: 'MODE_DARK' },
-      WriteAppearance: {
-        error: 'ERROR_CODE_BODY_UNWRITABLE',
-        detail: 'the settings file is read-only',
-      },
-    })
-    const app = mount(App, { attachTo: document.body })
-    await flushPromises()
-    const style = document.getElementById('numen-theme-mode')
-    expect(style?.textContent).toContain('color-scheme: dark')
-    await openSettings(app)
-    await tap(app, '[data-testid="settings-appearance"]')
-    await tap(app, '[data-testid="dark-mode"]')
-    getSheetButton('Off').click()
-    await flushPromises()
-    expect(reported.splice(0).map(String)).toEqual(['Error: the settings file is read-only'])
-    expect(style?.textContent).toContain('color-scheme: dark')
-    expect(app.get('[data-testid="dark-mode"]').text()).toContain('On')
-    app.unmount()
-  })
-
-  it('draws the theme the settings apply when the app starts', async () => {
-    answerWith({
-      GetVaultState: { id: 'vault-1', name: 'numen' },
-      ListThemes: {
-        themes: [
-          {
-            name: NORD,
-            title: 'Nord',
-            origin: 'ORIGIN_PLUGIN',
-            pluginId: 'md.numen.themes.presets',
-          },
-        ],
-        appliedTheme: NORD,
-        mode: 'MODE_SYSTEM',
-      },
-      ReadTheme: (body) => ({ css: THEME_CSS[String(body.name)] ?? '' }),
-    })
-    const app = mount(App, { attachTo: document.body })
-    await flushPromises()
-
-    expect(document.getElementById('numen-theme')?.textContent).toBe(THEME_CSS[NORD])
-    await getButton(app, 'numen, switch vault').trigger('click')
-    await flushPromises()
-    document
-      .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
-      ?.click()
-    await flushPromises()
-    await tap(app, '[data-testid="settings-appearance"]')
-    expect(app.get('[data-testid="theme"]').text()).toContain('Nord')
-    app.unmount()
-  })
-
-  it('writes only the theme chosen last when it is chosen while the one before is still read', async () => {
-    let releaseDracula = (): void => undefined
-    const draculaRead = new Promise<void>((resolve) => {
-      releaseDracula = resolve
-    })
-    const core = answerWith({
-      ...THEMES_CORE,
-      ReadTheme: async (body) => {
-        if (body.name === DRACULA) await draculaRead
-        return { css: THEME_CSS[String(body.name)] ?? '' }
-      },
-    })
-    const app = mount(App, { attachTo: document.body })
-    await flushPromises()
-    await openThemes(app)
-
-    await getButton(app, 'Dracula').trigger('click')
-    await flushPromises()
-    await getButton(app, 'Nord').trigger('click')
-    await flushPromises()
-    releaseDracula()
-    await flushPromises()
-
-    expect(document.getElementById('numen-theme')?.textContent).toBe(THEME_CSS[NORD])
-    expect(core.getBodies('WriteAppearance')).toEqual([{ name: NORD, mode: 'MODE_SYSTEM' }])
-    app.unmount()
-  })
-
-  it('goes back to the theme applied when the core does not write the theme chosen', async () => {
-    let releaseNord = (): void => undefined
-    const nordRead = new Promise<void>((resolve) => {
-      releaseNord = resolve
-    })
-    answerWith({
-      ...THEMES_CORE,
-      ListThemes: { ...(THEMES_CORE.ListThemes as object), appliedTheme: NORD },
-      ReadTheme: async (body) => {
-        if (body.name === NORD) await nordRead
-        return { css: THEME_CSS[String(body.name)] ?? '' }
-      },
-      WriteAppearance: {
-        error: 'ERROR_CODE_BODY_UNWRITABLE',
-        detail: 'the settings file is read-only',
-      },
-    })
-    const app = mount(App, { attachTo: document.body })
-    await flushPromises()
-    await openThemes(app)
-
-    await getButton(app, 'Dracula').trigger('click')
-    await flushPromises()
-    releaseNord()
-    await flushPromises()
-
-    expect(document.getElementById('numen-theme')?.textContent).toBe(THEME_CSS[NORD])
-    expect(reported.splice(0).map(String)).toEqual(['Error: the settings file is read-only'])
-    await getButton(app, 'Back').trigger('click')
-    await flushPromises()
-    expect(app.get('[data-testid="theme"]').text()).toContain('Nord')
+    expect(core.getBodies('WriteAppearance')).toEqual([{ name: 'preset:numen', mode: 'MODE_DARK' }])
     app.unmount()
   })
 

@@ -50,6 +50,7 @@ const recent = useRecentNotes(props.vault.id, props.device.storage, props.device
 const items = useVaultItems({
   files: props.files,
   notes: props.notes,
+  timer: props.device.timer,
   watch: props.watchVault,
   pages,
   onOpenNote: recent.remember,

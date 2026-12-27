@@ -170,15 +170,6 @@ func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
 }
 
-func getLoggerPackages() map[string]bool {
-	return map[string]bool{
-		"log": true, "slog": true, "logrus": true, "zap": true,
-		"zerolog": true, "logr": true, "glog": true, "klog": true,
-	}
-}
-
-func isLoggerPackage(to string) bool { return getLoggerPackages()[to[strings.LastIndex(to, "/")+1:]] }
-
 // Nothing here logs. An entry point names the process's own streams, and the
 // one line it writes to standard error is for a terminal; everything the user
 // has to act on is shown in the window. A logger would write to neither.
@@ -190,31 +181,13 @@ func TestApplicationsDoNotImportLoggers(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if isLoggerPackage(to) {
+			if load.IsLoggerPackage(to) {
 				wrong = append(wrong, target.relPath+" imports "+to)
 			}
 		}
 	}
 	for _, one := range wrong {
 		t.Error(one + ": nothing here logs — a person is told where they are")
-	}
-}
-
-// find both of the standard library's and a third party's, and let through the
-// packages whose names only begin the same way.
-func TestLoggingRule_RejectsLoggingImports(t *testing.T) {
-	var violations []string
-	for _, to := range []string{
-		"log", "log/slog", "go.uber.org/zap", "github.com/rs/zerolog",
-		"logic", "text/template", core + "domain",
-	} {
-		if isLoggerPackage(to) {
-			violations = append(violations, to)
-		}
-	}
-	want := []string{"log", "log/slog", "go.uber.org/zap", "github.com/rs/zerolog"}
-	if !slices.Equal(violations, want) {
-		t.Errorf("the rule rejects %v, want %v", violations, want)
 	}
 }
 
@@ -226,63 +199,12 @@ func TestLoggingRule_RejectsLoggingImports(t *testing.T) {
 func TestApplicationsDoNotClaimSatisfiedPorts(t *testing.T) {
 	var wrong []string
 	for _, target := range readApplications(t) {
-		for _, one := range getClaimedPorts(target.file) {
+		for _, one := range load.GetClaimedPorts(target.file) {
 			wrong = append(wrong, target.relPath+" names port."+one)
 		}
 	}
 	for _, one := range wrong {
 		t.Error(one)
-	}
-}
-
-func getClaimedPorts(file *ast.File) []string {
-	var target []string
-	ast.Inspect(file, func(node ast.Node) bool {
-		decl, is := node.(*ast.GenDecl)
-		if !is || decl.Tok != token.VAR {
-			return true
-		}
-		for _, spec := range decl.Specs {
-			named, is := spec.(*ast.ValueSpec)
-			if !is || !slices.ContainsFunc(named.Names, func(pos *ast.Ident) bool {
-				return pos.Name == "_"
-			}) {
-				continue
-			}
-			if offset, is := named.Type.(*ast.SelectorExpr); is {
-				if from, is := offset.X.(*ast.Ident); is && load.IsPortName(from.Name) {
-					target = append(target, offset.Sel.Name)
-				}
-			}
-		}
-		return true
-	})
-	return target
-}
-
-// shapes of the claim are one claim, and the walk has to reach the one written
-// inside a function; a variable holding a port is left alone.
-func TestPortClaimRule_RejectsPortClaims(t *testing.T) {
-	file, err := parser.ParseFile(token.NewFileSet(), "claim.go", `package p
-
-var _ indexport.Indexer = (*Indexer)(nil)
-
-var _, _ vaultport.Trash = (*Bin)(nil), (*Bin)(nil)
-
-var clockPort machineport.Clock
-
-func mount() {
-	var _ noteport.Recording = (*sound)(nil)
-	var indexPort indexport.Indexer
-	_, _ = clockPort, indexPort
-}
-`, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"Indexer", "Trash", "Recording"}
-	if got := getClaimedPorts(file); !slices.Equal(got, want) {
-		t.Errorf("the rule rejects %v, want %v", got, want)
 	}
 }
 

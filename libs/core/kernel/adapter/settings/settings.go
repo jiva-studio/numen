@@ -49,31 +49,25 @@ func (n Titles) Sync() bool {
 // DefaultVersion is the shape a file this build writes is written at.
 const DefaultVersion = 1
 
-// DefaultAppearance, DefaultTitles and DefaultPerformance are the values of an unconfigured
-// installation: the defaults the declaration of the shell gives.
-func DefaultAppearance() Appearance {
+func (d *AppDeclaration) createAppearance() Appearance {
 	return Appearance{
-		InterfaceScale: getAppNumber(keyInterfaceScale),
-		TextScale:      getAppNumber(keyTextScale),
-		Mode:           getAppString(keyMode),
-		Theme:          getAppString(keyTheme),
+		InterfaceScale: d.getNumber(keyInterfaceScale),
+		TextScale:      d.getNumber(keyTextScale),
+		Mode:           d.getString(keyMode),
+		Theme:          d.getString(keyTheme),
 	}
 }
 
-func DefaultTitles() Titles {
-	isOn := getAppBool(keySyncNaming)
+func (d *AppDeclaration) createTitles() Titles {
+	isOn := d.getBool(keySyncNaming)
 	return Titles{SyncTitleAndFilename: &isOn}
 }
 
-func DefaultPerformance() Performance {
+func (d *AppDeclaration) createPerformance() Performance {
 	return Performance{
-		Profile:               getAppString(keyProfile),
-		DisableDmabufRenderer: getAppBool(keyDisableDmabufRenderer),
+		Profile:               d.getString(keyProfile),
+		DisableDmabufRenderer: d.getBool(keyDisableDmabufRenderer),
 	}
-}
-
-func DefaultCompute() Compute {
-	return Compute{Device: getAppString(keyDevice)}
 }
 
 // GetPath is where the settings live.
@@ -126,7 +120,7 @@ func (f *Files) createDefaults(path string, into Document) error {
 	// the same settings.
 	appearance := into.GetAppearance()
 	was := appearance.InterfaceScale
-	appearance.InterfaceScale = getDesktopScale()
+	appearance.InterfaceScale = f.declaration.getDesktopScale()
 	err := f.writeAbsent(path, into)
 	switch {
 	case errors.Is(err, errWrittenMeanwhile):

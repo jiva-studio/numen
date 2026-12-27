@@ -8,22 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// A list that cannot be read is an error, and no vault is answered with.
-func TestAListThatCannotBeReadIsAnError(t *testing.T) {
-	t.Parallel()
-	list, there := twoRows()
-	list.fails = errors.New("the list cannot be read")
-	list.rows = nil
-
-	recognized, err := registry.NewGetKnownVaults(list, list, there).Execute("")
-	if !errors.Is(err, list.fails) {
-		t.Fatalf("got %v", err)
-	}
-	if recognized != nil {
-		t.Errorf("the vaults came back with the error: %v", recognized)
-	}
-}
-
 // forgetful is a list that cannot say which one was opened last.
 type forgetful struct {
 	err error

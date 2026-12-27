@@ -25,7 +25,7 @@ func TestStorePath_ReplacesScalarOnThePath(t *testing.T) {
 
 func TestListUndeclaredKeys_ReturnsSortedPaths(t *testing.T) {
 	t.Parallel()
-	got := listUndeclaredKeys(map[string]any{"appearance": map[string]any{"bogus": 1}, "zzz": 2, "aaa": 3})
+	got := listUndeclaredKeys(NewAppDeclaration().manifest.Settings, map[string]any{"appearance": map[string]any{"bogus": 1}, "zzz": 2, "aaa": 3})
 
 	if want := []string{"aaa", "appearance.bogus", "zzz"}; !slices.Equal(got, want) {
 		t.Errorf("undeclared = %v, want %v", got, want)
@@ -34,7 +34,7 @@ func TestListUndeclaredKeys_ReturnsSortedPaths(t *testing.T) {
 
 func TestFile_ReadsAndWritesValidPluginNextToInvalidEntries(t *testing.T) {
 	t.Parallel()
-	file := DefaultFile()
+	file := NewAppDeclaration().CreateDefaultFile()
 	if err := json.Unmarshal([]byte(`{"v":1,"app":123,"BAD ID":{},"valid.plugin":42,"ok.plugin":{"k":"v"}}`), &file); err != nil {
 		t.Fatal(err)
 	}

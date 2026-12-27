@@ -10,7 +10,11 @@ Feature: Keep the edits of a note on the phone
     And Numen is open on the phone
     And the person opens the note "Shopping list" from the list on the phone
 
-  Rule: Leaving a note saves its edits
+  Rule: A note saves its edits
+
+    Scenario: The person stops typing
+      When the person types "milk, eggs" in the note "Shopping list" on the phone
+      Then the note "Shopping list" on the phone has the text "milk, eggs"
 
     Scenario: The person goes back
       Given the person types "milk, eggs" in the note "Shopping list" on the phone

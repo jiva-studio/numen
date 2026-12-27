@@ -244,7 +244,9 @@ func TestBooksReadWholeAreFollowedByTheVectors(t *testing.T) {
 	making := indexing.NewReadWholeVault(scanner(readers, db), books, embed.EmbedWithProgress)
 
 	_, executeErr := making.Execute(ctx, v, indexing.ReadCallbacks{})
-	t.Logf("executing the whole read after its context ended gave %v", executeErr)
+	if !errors.Is(executeErr, context.Canceled) {
+		t.Errorf("error = %v, want context.Canceled", executeErr)
+	}
 
 	if counted.opened == 0 {
 		t.Error("the vectors were not tried after the books were read whole")

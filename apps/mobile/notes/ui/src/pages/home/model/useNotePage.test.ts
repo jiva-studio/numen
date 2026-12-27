@@ -1,9 +1,10 @@
 /**
  * The note open on the page, read and written through the real NoteApi over a NoteService held in memory.
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
+import { browserTimer } from '@numen/mobile-ui'
 import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createNoteApi } from '@/entities/note'
@@ -39,6 +40,8 @@ function createVault(bodies: Record<string, string>, failWrite = false) {
   }
 }
 
+afterEach(() => vi.useRealTimers())
+
 function openPage(vault: ReturnType<typeof createVault>) {
   const failures: ActionFailure[] = []
   let closed = 0
@@ -48,6 +51,7 @@ function openPage(vault: ReturnType<typeof createVault>) {
       setup() {
         page = useNotePage(
           vault.notes,
+          browserTimer,
           (failure) => failures.push(failure),
           () => {
             closed += 1
@@ -275,5 +279,47 @@ describe('useNotePage', () => {
     expect(getClosed()).toBe(0)
     expect(failures).toStrictEqual([])
     wrapper.unmount()
+  })
+})
+
+describe('the timer of the save after a pause', () => {
+  async function editWithTime() {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    const vault = createVault({ 'Cooking.md': 'salt', 'Bread.md': 'flour' })
+    const opened = openPage(vault)
+    opened.page.open('Cooking.md')
+    await flushPromises()
+    opened.page.toggle()
+    opened.page.editor.value?.setProse('pepper')
+    return { vault, ...opened }
+  }
+
+  it.each<{ way: string; end: (opened: Awaited<ReturnType<typeof editWithTime>>) => unknown }>([
+    { way: 'the screen is unmounted', end: ({ wrapper }) => wrapper.unmount() },
+    { way: 'the page is left', end: ({ page }) => page.stop() },
+    { way: 'another note opens', end: ({ page }) => page.open('Bread.md') },
+    { way: 'the edits are saved', end: ({ page }) => page.saveEdits() },
+  ])('ends when $way', async ({ end }) => {
+    const opened = await editWithTime()
+    expect(vi.getTimerCount()).toBe(1)
+
+    await end(opened)
+
+    expect(vi.getTimerCount()).toBe(0)
+    opened.wrapper.unmount()
+  })
+
+  it('does not start again when a change read before the screen was unmounted arrives after it', async () => {
+    const { vault, page, wrapper } = await editWithTime()
+    vault.isHeld.value = true
+    page.applyChange([])
+    await flushPromises()
+
+    wrapper.unmount()
+    vault.reads[0]?.({ body: 'salt' })
+    await flushPromises()
+
+    expect(vi.getTimerCount()).toBe(0)
+    expect(vault.bodies['Cooking.md']).toBe('salt')
   })
 })

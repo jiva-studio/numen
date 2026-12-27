@@ -7,7 +7,12 @@ import { nextTick } from 'vue'
 import { createLostConnection } from '@numen/core-client/testing'
 import { THEME_MODE, type ThemeModeCode } from '@numen/core-client'
 import { createTestTabs } from '@/testing/tabs'
-import { createSettingsStore, SETTINGS_WORDS, type SettingEdit } from '@/entities/settings'
+import {
+  createSettingsStore,
+  SETTINGS_WORDS,
+  type PluginInfo,
+  type SettingEdit,
+} from '@/entities/settings'
 import { createSettingsCoreApi, type SettingsCore } from '@/testing/settingsWire'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import { WORDS } from '@/shared/ui/words'
@@ -52,14 +57,14 @@ const PLUGIN = 'md.numen.eventful'
 
 /** Puts back the transport that was installed before the core of the test. */
 
-const create = () => {
+const create = (plugins: readonly PluginInfo[] = []) => {
   file.current = { app: { appearance: { mode: 'light' }, naming: { syncTitleAndFilename: true } } }
   const feed = createFeed()
   const core = {
     getSettings: vi.fn(async () => ({
       written: JSON.stringify(file.current),
       path: '/config/numen.json',
-      plugins: [],
+      plugins,
       app: [],
     })),
     updateSettings: vi.fn(async () => undefined),
@@ -93,6 +98,18 @@ const change = (feed: ReturnType<typeof createFeed>, path: readonly string[], va
   }
   target[path[path.length - 1] as string] = value
   feed.push([{ at: path, value: JSON.stringify(value) }])
+}
+
+const EVENTFUL: PluginInfo = {
+  id: PLUGIN,
+  name: 'Eventful',
+  version: '1.0.0',
+  description: '',
+  isActive: false,
+  capabilities: [],
+  hasFrontend: true,
+  hasBackend: false,
+  settings: [],
 }
 
 const MODES: Record<string, ThemeModeCode> = {
@@ -220,6 +237,90 @@ describe('a setting that changes', () => {
     await settle()
 
     expect(handler).toHaveBeenCalledExactlyOnceWith('b')
+    settings.close()
+  })
+
+  it('loads a plugin switched off and on again once the core announces that it serves the plugin', async () => {
+    const { settings, feed, windowTabs } = create([EVENTFUL])
+    const support = createTestPluginSupport({
+      windowTabs,
+      tabOpeners: {
+        registerExtensionReader: vi.fn(() => () => undefined),
+        registerEditor: vi.fn(() => () => undefined),
+      } as never,
+      rest: settings.rest,
+      getServices: () => ({}),
+    })
+    let isServed = true
+    const deactivate = vi.fn()
+    const load = vi.fn(async () => {
+      if (!isServed) throw new Error('manifest.json answered 404')
+      return { activate: () => undefined, deactivate }
+    })
+    const { status, start, registerPluginModule } = support.pluginLoader
+    const writeSwitch = async (isEnabled: boolean) => {
+      file.current = { ...file.current, [PLUGIN]: { enabled: isEnabled } }
+      await settings.rest.write.writeSetting([PLUGIN, 'enabled'], isEnabled)
+      await settle()
+    }
+    const announce = async (isEnabled: boolean) => {
+      isServed = isEnabled
+      feed.push([{ at: [PLUGIN, 'enabled'], value: String(isEnabled) }])
+      await vi.advanceTimersByTimeAsync(0)
+      await settle()
+    }
+    await settings.start()
+    registerPluginModule(PLUGIN, load)
+    await start()
+    await status.startPlugin(PLUGIN)
+    expect(load).toHaveBeenCalledTimes(1)
+
+    await writeSwitch(false)
+    await writeSwitch(true)
+    await announce(false)
+    expect(deactivate).toHaveBeenCalledTimes(1)
+    expect(load).toHaveBeenCalledTimes(1)
+
+    await announce(true)
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(status.getFailedPlugins()).toStrictEqual([])
+    settings.close()
+  })
+
+  it.each([
+    ['the core announces it', true],
+    ['the stream of changes was lost', false],
+  ])('loads again a plugin asked for before the core served it once %s', async (_, isAnnounced) => {
+    const { settings, feed, windowTabs } = create([EVENTFUL])
+    const support = createTestPluginSupport({
+      windowTabs,
+      tabOpeners: {
+        registerExtensionReader: vi.fn(() => () => undefined),
+        registerEditor: vi.fn(() => () => undefined),
+      } as never,
+      rest: settings.rest,
+      getServices: () => ({}),
+    })
+    let isServed = false
+    const load = vi.fn(async () => {
+      if (!isServed) throw new Error('manifest.json answered 404')
+      return { activate: () => undefined }
+    })
+    const { status, start, registerPluginModule } = support.pluginLoader
+    await settings.start()
+    registerPluginModule(PLUGIN, load)
+    await start()
+    await status.startPlugin(PLUGIN)
+    expect(status.getFailedPlugins()).toHaveLength(1)
+
+    isServed = true
+    if (isAnnounced) change(feed, [PLUGIN, 'enabled'], true)
+    else settings.rest.changes.emit([])
+    await vi.advanceTimersByTimeAsync(0)
+    await settle()
+
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(status.getFailedPlugins()).toStrictEqual([])
     settings.close()
   })
 

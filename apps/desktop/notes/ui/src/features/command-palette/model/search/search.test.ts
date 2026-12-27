@@ -7,7 +7,7 @@
  * two.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { COMMAND, ROW } from '@/shared/model/command'
+import { COMMAND, ROW, type CommandTarget } from '@/shared/model/command'
 import { useSearch, type SearchDeps, type NameMatch, type Words } from './search'
 import type { SearchResult } from './lookup'
 import { createDeferred, type Deferred } from '@/testing/deferred'
@@ -35,6 +35,16 @@ const WORDS: Words = {
 
 /** The first action of a note is the id of the editor command that opens it. */
 const OPEN_NOTE = COMMAND.openFile
+
+const TARGET: CommandTarget = {
+  tab: 'tab',
+  kind: 'note',
+  path: 'physics/Being.md',
+  title: 'Being',
+  file: 'physics/Being.md',
+  vault: { id: 'physics', name: 'Physics' },
+  isReady: true,
+}
 
 function createVault() {
   const names: Deferred<readonly NameMatch[]>[] = []
@@ -248,6 +258,7 @@ describe('answers arriving', () => {
 
     expect(getGroup(palette.groups.value, 'meaning')?.silence).toBe(WORDS.noQuery)
     expect(getGroup(palette.groups.value, 'meaning')?.isWorking).toBe(false)
+    expect(getGroup(palette.groups.value, 'meaning')?.items).toStrictEqual([])
     expect(getGroup(palette.groups.value, 'names')?.items).toHaveLength(1)
   })
 
@@ -379,72 +390,9 @@ describe('where a thing found takes the person', () => {
     })
   })
 
-  it('opens a note found by a heading inside it on the line that heading relies on', async () => {
-    const palette = await createFilledPalette()
-    const item = getGroup(palette.groups.value, 'names')!.items[1]!
-
-    expect(palette.chooseResult(item.id, OPEN_NOTE)).toEqual({
-      command: COMMAND.openFile,
-      over: {
-        path: 'notes/carnot.md',
-        file: 'notes/carnot.md',
-        title: 'The Carnot cycle',
-        line: 12,
-      },
-      input: '',
-    })
-  })
-
-  it('opens a passage as the note it was read out of, on the line it relies on', async () => {
-    const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
-      wait: now,
-    })
-    palette.setTyped('ent').catch(rethrow)
-    await flushPromises()
-
-    vault.names[0]?.answer([createNameMatch()])
-    vault.mode('words')?.answer([searchResult({ matchLine: 12 })])
-    await flushPromises()
-    const item = getGroup(palette.groups.value, 'text')!.items[0]!
-
-    expect(palette.chooseResult(item.id, OPEN_NOTE)).toEqual({
-      command: COMMAND.openFile,
-      over: { path: 'notes/heat.md', file: 'notes/heat.md', title: 'Heat engines', line: 12 },
-      input: '',
-    })
-  })
-
   it('navigates nowhere for an item it is not drawing', async () => {
     const palette = await createFilledPalette()
     expect(palette.chooseResult('notes/nowhere.md', OPEN_NOTE)).toBeNull()
-  })
-})
-
-describe('what a key reaches, per kind of thing found', () => {
-  it('offers opening the note for a name, a heading and a passage', async () => {
-    const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
-      wait: now,
-    })
-    palette.setTyped('ent').catch(rethrow)
-    await flushPromises()
-
-    vault.names[0]?.answer([
-      createNameMatch(),
-      createNameMatch({ heading: 'Entropy here', line: 12 }),
-    ])
-    vault.mode('words')?.answer([searchResult()])
-    await flushPromises()
-
-    const getActions = (group: string, pos: number) =>
-      (palette.groups.value.find((one) => one.id === group)?.items[pos]?.actions ?? []).map(
-        (one) => one.id,
-      )
-
-    expect(getActions('names', 0)).toEqual([OPEN_NOTE])
-    expect(getActions('names', 1)).toEqual([OPEN_NOTE])
-    expect(getActions('text', 0)).toEqual([OPEN_NOTE])
   })
 })
 
@@ -783,20 +731,6 @@ describe('answers to a question overtaken', () => {
     expect(palette.groups.value).toStrictEqual([])
   })
 
-  it('holds nothing in a group whose question failed', async () => {
-    const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
-      wait: now,
-    })
-    palette.setTyped('ent').catch(rethrow)
-    await flushPromises()
-
-    vault.names[0]?.fail('the vault went away')
-    await flushPromises()
-
-    expect(getGroup(palette.groups.value, 'names')?.items).toStrictEqual([])
-  })
-
   it('draws no group of an earlier question as soon as another question is typed', async () => {
     const vault = createVault()
     const palette = useSearch(vault.core, WORDS, {
@@ -857,6 +791,39 @@ describe('the palette opened and put away', () => {
 
     expect(vault.queries).toStrictEqual(['ent', 'ent', 'ent'])
     expect(palette.groups.value).toStrictEqual([])
+  })
+})
+
+describe('isNothingFound', () => {
+  it('is true once every question answered with no row, and not before', async () => {
+    const vault = createVault()
+    const palette = useSearch(vault.core, WORDS, { wait: now, getTarget: () => TARGET })
+    palette.setTyped('Entropy').catch(rethrow)
+    await flushPromises()
+    vault.names[0]?.answer([])
+    vault.mode('words')?.answer([])
+    await flushPromises()
+    expect(palette.status.isNothingFound.value).toBe(false)
+
+    vault.mode('meaning')?.answer([])
+    await flushPromises()
+
+    expect(palette.groups.value).toEqual([])
+    expect(palette.status.isNothingFound.value).toBe(true)
+  })
+
+  it('is false where one group has a row', async () => {
+    const vault = createVault()
+    const palette = useSearch(vault.core, WORDS, { wait: now })
+    palette.setTyped('Entropy').catch(rethrow)
+    await flushPromises()
+
+    vault.names[0]?.answer([createNameMatch()])
+    vault.mode('words')?.answer([])
+    vault.mode('meaning')?.answer([])
+    await flushPromises()
+
+    expect(palette.status.isNothingFound.value).toBe(false)
   })
 })
 

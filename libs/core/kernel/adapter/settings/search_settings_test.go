@@ -52,7 +52,7 @@ func newSearchRows(store *settings.Store, writes *[]settingsdomain.Setting) *use
 		ListPlugins: func() []plugin.Info { return nil },
 		Declared: func(owner string) ([]manifest.Setting, bool) {
 			if settingsdomain.IsAppOwner(owner) {
-				return settings.GetAppDeclaration(), true
+				return settings.NewAppDeclaration().GetAppDeclaration(), true
 			}
 			return declaredSettings(owner)
 		},

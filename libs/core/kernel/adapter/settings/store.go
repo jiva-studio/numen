@@ -10,7 +10,6 @@ import (
 	"slices"
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 // Store reads and writes the settings file at the path GetPath gives. What it reads as checked
@@ -29,6 +28,8 @@ func NewStore(
 	return &Store{files: files, getPath: getPath, check: NewCheck(declared, registries)}
 }
 
+func (s *Store) createDefaultFile() File { return s.files.GetDeclaration().CreateDefaultFile() }
+
 // ReadChecked returns the settings in force, or the defaults where the file is not there.
 func (s *Store) ReadChecked() (Values, error) {
 	file, err := s.ReadCheckedFile()
@@ -44,7 +45,7 @@ func (s *Store) ReadCheckedFile() (File, error) {
 		return File{}, err
 	}
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		file := DefaultFile()
+		file := s.createDefaultFile()
 		s.files.setLogLevel(file.LogLevel())
 		return file, nil
 	}
@@ -59,7 +60,7 @@ func (s *Store) ReadUncheckedFile() (File, error) {
 		return File{}, err
 	}
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return DefaultFile(), nil
+		return s.createDefaultFile(), nil
 	}
 	return s.ReadUncheckedAt(path)
 }
@@ -96,7 +97,7 @@ func (s *Store) ReadUnchecked() (Values, error) {
 
 // ReadUncheckedAt reads the file at path without leaving out any value.
 func (s *Store) ReadUncheckedAt(path string) (File, error) {
-	target := DefaultFile()
+	target := s.createDefaultFile()
 	if err := s.files.OpenAt(path, &target); err != nil {
 		return File{}, err
 	}
@@ -114,7 +115,7 @@ func (s *Store) ReadHostSettings() (settingsdomain.HostSettings, error) {
 		return settingsdomain.HostSettings{}, err
 	}
 	return settingsdomain.HostSettings{
-		Plugins: file.Plugins, Profile: file.Performance.Profile, Device: file.Compute.Device, Notices: file.Header.Notices,
+		Plugins: file.Plugins, Profile: file.Performance.Profile, Device: file.Texts[keyDevice], Notices: file.Header.Notices,
 	}, nil
 }
 
@@ -156,7 +157,7 @@ func (s *Store) WriteJSON(entries []settingsdomain.Setting) (content string, ver
 	if err != nil {
 		return "", 0, err
 	}
-	into := DefaultFile()
+	into := s.createDefaultFile()
 	version, err = s.files.SaveVersioned(path, &into, convertWrites(entries)...)
 	if err != nil {
 		return "", 0, err
@@ -185,7 +186,7 @@ func (s *Store) Write(entries []settingsdomain.Setting) error {
 	if err != nil {
 		return err
 	}
-	into := DefaultFile()
+	into := s.createDefaultFile()
 	err = s.files.Save(path, &into, convertWrites(entries)...)
 	if err == nil {
 		s.files.setLogLevel(into.LogLevel())
@@ -193,19 +194,11 @@ func (s *Store) Write(entries []settingsdomain.Setting) error {
 	return err
 }
 
-// Defaults are the settings of an unconfigured installation.
-type Defaults struct{}
-
 // GetDefaults returns the settings of an unconfigured installation.
-func (Defaults) GetDefaults() Values {
-	file := DefaultFile()
+func (d *AppDeclaration) GetDefaults() Values {
+	file := d.CreateDefaultFile()
 	return NewValues(&file)
 }
-
-type AppDeclaration struct{}
-
-// GetAppDeclaration returns the settings the shell declares.
-func (AppDeclaration) GetAppDeclaration() []manifest.Setting { return GetAppDeclaration() }
 
 // JSONCodec converts the values of settings to and from JSON.
 type JSONCodec struct{}

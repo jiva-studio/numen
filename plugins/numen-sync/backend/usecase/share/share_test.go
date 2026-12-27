@@ -179,7 +179,7 @@ func TestCreateShare_RejectsFolderContainingSharedFolderOnSecondComputer(t *test
 	server := synctest.NewServer(t, clock)
 	first := synctest.NewFirstComputer(t, server, clock, string(owned), words)
 	first.Connect(t, owned)
-	second := synctest.NewSecondComputer(t, server, clock, "Copy", words)
+	second := synctest.NewSecondComputer(t, server, clock, "Copy", words, first)
 	second.ConnectExisting(t, "Copy", first.Link(t, owned).RemoteVaultID)
 	if err := first.CreateShare(t.Context(), owned, "Life/Food"); err != nil {
 		t.Fatal(err)

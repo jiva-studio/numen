@@ -1,16 +1,17 @@
 package engine
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/libs/shared/tokenizer"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
@@ -26,6 +27,14 @@ type tokensFixture struct {
 		IDs  []int  `json:"ids"`
 	} `json:"cases"`
 }
+
+type grantedTurn struct{}
+
+func (grantedTurn) Release() error { return nil }
+
+func (grantedTurn) WatchWaiting() <-chan struct{} { return nil }
+
+func grantTurn(context.Context, host.Work) (host.Turn, error) { return grantedTurn{}, nil }
 
 func readTokensFixture(t *testing.T) tokensFixture {
 	t.Helper()
@@ -146,7 +155,7 @@ func TestAnOpenWhoseTokenizerIsNotTheKindOfItsProfileFails(t *testing.T) {
 	info, local := model.NewConfig(model.Profile{ID: "owner/mismatch", Dimensions: 8, MaxTokens: 8, Pooling: model.PoolMean, OnnxFile: "onnx/model.onnx", Tokenizer: model.TokenizerUnigram})
 	local.Dir = dir
 
-	emb, err := Open(t.Context(), onnx.NewLibrary(), info, local, Fetch{}, hosttest.NewQueue().EnqueueWork)
+	emb, err := Open(t.Context(), onnx.NewLibrary(), info, local, Fetch{}, grantTurn)
 	if err == nil {
 		if closeErr := emb.Close(); closeErr != nil {
 			t.Errorf("Close() = %v", closeErr)

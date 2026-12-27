@@ -3,6 +3,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { ref, type MaybeRef } from 'vue'
+import { asFailure } from '@numen/result'
 import { createNoteCore } from '@/shared/testing/noteCore'
 import { createNoteApi } from '../api/notes'
 import { createOpenNote } from './createOpenNote'
@@ -105,6 +106,21 @@ describe('an open note with edits that changed elsewhere', () => {
     expect(core.written).toEqual([LIST])
   })
 
+  it('shows the text of the person after its save, without the line break the core adds', async () => {
+    const { core, note } = await openList('milk\n')
+    note.prose.value = 'milk, eggs'
+    await note.keepExisting()
+
+    await note.refresh()
+    expect(note.prose.value).toBe('milk, eggs')
+    expect(note.hasEdits()).toBe(false)
+    note.prose.value = 'milk, eggs, tea'
+    await note.keepExisting()
+
+    expect(core.getText(LIST)).toBe('milk, eggs, tea\n')
+    expect(core.getCopies(LIST)).toEqual([])
+  })
+
   it.each(['keep', 'keepEdits'] as const)(
     'is made again with %s when it was removed, with the text of the person',
     async (save) => {
@@ -181,6 +197,33 @@ describe('an open note whose save got no answer', () => {
     expect(core.getCopies(LIST)).toEqual([])
   })
 
+  it('is not written while the note cannot be read, since the text of the person can be in it', async () => {
+    const core = createNoteCore({ [LIST]: 'milk\n' })
+    const api = createNoteApi(core.clients.notes)
+    const failure = { value: false }
+    const note = createOpenNote(
+      {
+        ...api,
+        readNote: (path) =>
+          failure.value ? Promise.resolve(asFailure('It is not readable')) : api.readNote(path),
+      },
+      LIST,
+    )
+    await note.read()
+    note.prose.value = 'milk, eggs'
+    core.loseNextAnswer()
+    await expect(note.keepExisting()).rejects.toThrow()
+
+    note.prose.value = 'milk, eggs, tea'
+    failure.value = true
+    expect((await note.keepExisting()).ok).toBe(false)
+    failure.value = false
+    expect(await note.keepExisting()).toStrictEqual(SAVED)
+
+    expect(core.getText(LIST)).toBe('milk, eggs, tea\n')
+    expect(core.getCopies(LIST)).toEqual([])
+  })
+
   it('has a conflict copy of a change that came after it', async () => {
     const { core, note } = await openList('milk\n')
     note.prose.value = 'milk, eggs'
@@ -189,6 +232,31 @@ describe('an open note whose save got no answer', () => {
     core.changeNote(LIST, 'oat milk\n', false)
 
     expect(await note.keepEdits()).toStrictEqual(SAVED)
+
+    expect(core.getText(LIST)).toBe('milk, eggs\n')
+    expect(core.getCopies(LIST)).toEqual(['oat milk\n'])
+  })
+})
+
+describe('an open note whose save must find the note', () => {
+  it('is an error when the note was removed, and the note is not made again', async () => {
+    const { core, note } = await openList('milk\n')
+    note.prose.value = 'milk, eggs\n'
+    core.removeNote(LIST, false)
+
+    expect((await note.keepExisting()).ok).toBe(false)
+
+    expect(core.listPaths()).toEqual([])
+    expect(note.prose.value).toBe('milk, eggs\n')
+  })
+
+  it('has one conflict copy when the note changed', async () => {
+    const { core, note } = await openList('milk\n')
+    note.prose.value = 'milk, eggs\n'
+    core.changeNote(LIST, 'oat milk\n', false)
+
+    expect(await note.keepExisting()).toStrictEqual(SAVED)
+    await note.keepExisting()
 
     expect(core.getText(LIST)).toBe('milk, eggs\n')
     expect(core.getCopies(LIST)).toEqual(['oat milk\n'])

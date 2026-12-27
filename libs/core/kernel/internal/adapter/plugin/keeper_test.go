@@ -15,6 +15,7 @@ import (
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
@@ -172,7 +173,7 @@ func (h keptHost) applySetting(t *testing.T, id, key string, value any) {
 	t.Helper()
 	err := settingsusecase.NewApplyPluginSetting(settingsusecase.ApplyPluginSettingDeps{
 		Values: h.Management.Settings, Stopper: h.Management.Teardown, Failures: h.Supervision.Failures, Listeners: h.Management.Listeners,
-		Push: h.Management.Config, Health: h.Supervision.Health, Keeper: h.Management.Keeper,
+		Push: h.Management.Config, Health: h.Supervision.Health, Keeper: h.Management.Keeper, Announcer: settingevents.NewEnabledPlugins(),
 	}).Execute(t.Context(), id, key, value)
 	if err != nil {
 		t.Fatal(err)

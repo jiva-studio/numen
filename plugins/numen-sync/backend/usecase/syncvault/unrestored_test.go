@@ -33,7 +33,7 @@ func newRestoredPhone(t *testing.T, paths ...string) *restoredPhone {
 	words := synctest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	a.Connect(t, source)
-	phone := synctest.NewPhone(t, server, phoneClock, string(phoneVault), words)
+	phone := synctest.NewPhone(t, server, phoneClock, string(phoneVault), words, a)
 	phone.ConnectExisting(t, phoneVault, a.Link(t, source).RemoteVaultID)
 	kept := own.CreateSnapshot(t)
 	for _, path := range paths {

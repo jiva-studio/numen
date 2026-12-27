@@ -8,10 +8,10 @@ export interface NoteStamp {
   readonly hash: string
 }
 
-/** What a caller last saw of a note: its prose and the file that prose came out of. */
+/** What a caller last saw of a note: its prose and the file it came out of, null when the core named none. */
 export interface NoteBaseline {
   readonly prose: string
-  readonly stamp: NoteStamp
+  readonly stamp: NoteStamp | null
 }
 
 /** A note as the core returned it; the stamp is absent when the core named no file. */

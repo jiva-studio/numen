@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	domaintheme "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 )
@@ -56,7 +57,7 @@ func FuzzAt(f *testing.F) {
 			return
 		}
 
-		if outside := target.Appearance.Check(); outside != nil {
+		if outside := settings.NewAppDeclaration().CheckAppearance(target.Appearance); outside != nil {
 			t.Fatalf("%s was read as settings the window is not drawn at: %v", raw, outside)
 		}
 		if target.Header.Version < 1 {

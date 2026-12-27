@@ -22,11 +22,12 @@ type File struct {
 	Titles      Titles     `json:"naming"`
 	Sections    Sections
 	Performance Performance `json:"performance"`
-	Compute     Compute     `json:"compute"`
 	Search      Search      `json:"search"`
 	Texts       Texts
 	Plugins     map[string]map[string]any
 	Connections []connection.Connection
+
+	declaration *AppDeclaration
 }
 
 // appObject is the object of the owner app as the file lays it out, without the listed sections.
@@ -89,7 +90,7 @@ func (f *File) MarshalJSON() ([]byte, error) {
 	}{
 		{keyVersion, f.Header.Version},
 		{settings.AppOwner, appValue{object: appObject{
-			f.Appearance, f.Titles, f.Performance, f.Compute, &f.Search,
+			f.Appearance, f.Titles, f.Performance, Compute{f.Texts[keyDevice]}, &f.Search,
 			&LoggingSettings{f.Texts[keyLogLevel]}, &Keys{f.Texts[keyCredentialsFile]}, &Vaults{f.Texts[keyVaultsFolder]}, newLaunch(f.Texts),
 		}, sections: f.Sections}},
 	}
@@ -153,7 +154,7 @@ func (f *File) UnmarshalJSON(raw []byte) error {
 		}
 	}
 	if !hasInterfaceScale {
-		f.Appearance.InterfaceScale = getDesktopScale()
+		f.Appearance.InterfaceScale = f.getDeclaration().getDesktopScale()
 	}
 	return nil
 }
@@ -164,8 +165,8 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 		f.AddNotice(fmt.Sprintf("numen.json: %s is not a JSON object; its settings are ignored", settings.AppOwner))
 		return false, nil
 	}
-	valid := map[string]any{}
-	for _, declared := range readAppDeclaration() {
+	declaration, valid := f.getDeclaration(), map[string]any{}
+	for _, declared := range declaration.manifest.Settings {
 		path := strings.Split(declared.Key, ".")
 		value, found := lookupPath(app, path)
 		if !found || value == nil {
@@ -178,7 +179,7 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 		storePath(valid, path, value)
 		hasInterfaceScale = hasInterfaceScale || declared.Key == keyInterfaceScale
 	}
-	for _, path := range listUndeclaredKeys(app) {
+	for _, path := range listUndeclaredKeys(declaration.manifest.Settings, app) {
 		f.AddNotice(fmt.Sprintf("numen.json: %q: no such setting; the value is ignored", settings.AppOwner+"."+path))
 	}
 	content, err := json.Marshal(valid)
@@ -186,11 +187,13 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 		return false, err
 	}
 	logging, keys, vaults := LoggingSettings{f.Texts[keyLogLevel]}, Keys{f.Texts[keyCredentialsFile]}, Vaults{f.Texts[keyVaultsFolder]}
-	launch := launchSection{Rules: json.RawMessage(f.Texts[keyLaunchRules])}
-	sections := appSections{&f.Appearance, &f.Titles, &f.Performance, &f.Compute, &f.Search, &logging, &keys, &vaults, &launch}
+	compute, launch := Compute{f.Texts[keyDevice]}, launchSection{Rules: json.RawMessage(f.Texts[keyLaunchRules])}
+	sections := appSections{&f.Appearance, &f.Titles, &f.Performance, &compute, &f.Search, &logging, &keys, &vaults, &launch}
 	err = json.Unmarshal(content, &sections)
 	f.Sections.merge(valid)
-	f.Texts = Texts{keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder}
+	f.Texts = Texts{
+		keyDevice: compute.Device, keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder,
+	}
 	if len(launch.Rules) > 0 {
 		f.Texts[keyLaunchRules] = string(launch.Rules)
 	}
@@ -221,10 +224,10 @@ func (f *File) readPlugin(id string, raw json.RawMessage) {
 	f.Plugins[id] = values
 }
 
-func listUndeclaredKeys(app map[string]any) []string {
+func listUndeclaredKeys(list manifest.Settings, app map[string]any) []string {
 	declared := map[string]bool{}
 	parents := map[string]bool{}
-	for _, one := range readAppDeclaration() {
+	for _, one := range list {
 		declared[one.Key] = true
 		steps := strings.Split(one.Key, ".")
 		for end := 1; end < len(steps); end++ {
@@ -281,18 +284,25 @@ func storePath(object map[string]any, path []string, value any) {
 	object[path[len(path)-1]] = value
 }
 
-// DefaultFile is the file of an unconfigured installation. Every default is the one the
-// declaration of the shell gives.
-func DefaultFile() File {
+// CreateDefaultFile returns the file of an unconfigured installation. Every default is the one the
+// declaration gives.
+func (d *AppDeclaration) CreateDefaultFile() File {
 	return File{
 		Header:      settings.Header{Version: DefaultVersion},
-		Appearance:  DefaultAppearance(),
-		Titles:      DefaultTitles(),
-		Sections:    DefaultSections(),
-		Performance: DefaultPerformance(),
-		Compute:     DefaultCompute(),
-		Search:      DefaultSearch(),
-		Texts:       DefaultTexts(),
+		Appearance:  d.createAppearance(),
+		Titles:      d.createTitles(),
+		Sections:    d.createSections(),
+		Performance: d.createPerformance(),
+		Search:      d.createSearch(),
+		Texts:       d.createTexts(),
 		Plugins:     map[string]map[string]any{},
+		declaration: d,
 	}
+}
+
+func (f *File) getDeclaration() *AppDeclaration {
+	if f.declaration == nil {
+		return NewAppDeclaration()
+	}
+	return f.declaration
 }

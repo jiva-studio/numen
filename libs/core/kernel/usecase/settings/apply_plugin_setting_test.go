@@ -70,7 +70,7 @@ func (r *pluginRuntime) NotifyPluginConfig(context.Context, string) error {
 
 func newApplier(r *pluginRuntime) *settings.ApplyPluginSetting {
 	return settings.NewApplyPluginSetting(settings.ApplyPluginSettingDeps{
-		Values: r, Stopper: r, Failures: r, Listeners: r, Push: r, Health: r.health, Sources: r,
+		Values: r, Stopper: r, Failures: r, Listeners: r, Push: r, Health: r.health, Sources: r, Announcer: r,
 	})
 }
 
@@ -124,7 +124,7 @@ func TestADisabledPluginIsStoppedAndForgetsItsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{"replace enabled", "stop", "remove sources", "clear failure", "refresh listeners", "notify"}
+	want := []string{"replace enabled", "announce off", "stop", "remove sources", "clear failure", "refresh listeners", "notify"}
 	if !slices.Equal(runtime.events, want) {
 		t.Errorf("events = %v, want %v", runtime.events, want)
 	}
@@ -155,7 +155,7 @@ func TestAnEnabledPluginGetsItsGeneratedSettingsAndForgetsItsFailure(t *testing.
 		t.Fatal(err)
 	}
 
-	want := []string{"replace enabled", "fill generated", "clear failure", "refresh listeners", "notify"}
+	want := []string{"replace enabled", "fill generated", "clear failure", "refresh listeners", "announce on", "notify"}
 	if !slices.Equal(runtime.events, want) {
 		t.Errorf("events = %v, want %v", runtime.events, want)
 	}
@@ -234,4 +234,12 @@ func TestSwitchingAPluginOffRemovesItsIndexedSourcesOnceItIsStopped(t *testing.T
 	if stop < 0 || remove < stop {
 		t.Errorf("events = %v, want the sources removed after the stop", runtime.events)
 	}
+}
+
+func (r *pluginRuntime) AnnounceEnabled(_ string, isEnabled bool) {
+	if isEnabled {
+		r.events = append(r.events, "announce on")
+		return
+	}
+	r.events = append(r.events, "announce off")
 }

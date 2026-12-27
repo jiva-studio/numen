@@ -20,7 +20,7 @@ func TestPush_ANoteOfTheFirstComputerReachesTheSecondWithoutTheIntervalPassing(t
 	words := synctest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	a.Connect(t, source)
-	b := synctest.NewSecondComputer(t, server, clock, string(target), words)
+	b := synctest.NewSecondComputer(t, server, clock, string(target), words, a)
 	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
 	b.StartPush(t, time.Hour)
 	synctest.WaitUntil(t, "the open stream", func() bool { return server.CountCalls(syncv1connect.WatchServiceWatchChangesProcedure) == 1 })

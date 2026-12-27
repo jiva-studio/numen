@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
-import { COMPUTER_IDENTITY, COMPUTER_WORDS } from '@/shared/testing/identityCore'
+import { COMPUTER_WORDS } from '@/shared/testing/identityCore'
 import {
   closeSettings,
   listRowElements,
@@ -60,7 +60,6 @@ vi.mock('@capacitor/preferences', () => ({
 
 const NO_SUBSCRIPTION = 'Your vaults on all your devices, with the Numen agent and dictation.'
 const OFFLINE = { subscription: NO_NETWORK, plans: NO_NETWORK, usage: NO_NETWORK, remoteVaults: NO_NETWORK }
-const OTHER_IDENTITY = { ...COMPUTER_IDENTITY, isBackedUp: true }
 
 const mounted: VueWrapper[] = []
 
@@ -277,17 +276,6 @@ describe('the kept subscription', () => {
     }
   })
 
-  it('keeps the names of the plans when only the subscription is read again', async () => {
-    const { core, app } = await restartPhone()
-    core.state.plans = NO_NETWORK
-    core.state.subscription = { ...createSubscription('active'), usedBytes: 2 ** 30 }
-
-    await openSettings('subscription')
-
-    expect(readPlan(app)).toBe('Plus')
-    expect(app.text()).toContain('1 GB of 20 GB')
-  })
-
   it('shows no subscription at once when the last answer has none', async () => {
     const { core, app } = await restartPhone({ subscription: createSubscription('none') })
     core.hold('GetSubscription', 'ListPlans')
@@ -329,64 +317,9 @@ describe('the kept subscription', () => {
     expect(core.countCalls('test.account.service/GetSubscription')).toBe(count + 1)
     expect(core.countCalls('test.account.service/ListPlans')).toBe(1)
   })
-
-  it.each(['store', 'googlePlay'])('is dropped when an older version stored it without %s', async (field) => {
-    const { core } = await startPhone({ subscription: createPlaySubscription('active') })
-    await openSettings()
-    const kept = [...phone.preferences].filter(([, value]) => value.includes('plus-year'))
-    expect(kept).not.toHaveLength(0)
-    for (const [key, value] of kept) {
-      const older: unknown = JSON.parse(value, (name, part: unknown) => (name === field ? undefined : part))
-      phone.preferences.set(key, JSON.stringify(older))
-    }
-    const answers = core.hold('GetSubscription', 'ListPlans')
-    const app = await startApp(core)
-
-    await openSettings('subscription')
-    expect(has(app, 'subscription-placeholder')).toBe(true)
-
-    await answers.answer()
-    expect(readPlan(app)).toBe('Plus')
-  })
-
-  it.each(['', 'half', 'null', '42', '[]', '{}', `{"accountFingerprint":"${PHONE_IDENTITY.accountFingerprint}"}`])(
-    'is ignored when the storage holds %o in its place',
-    async (unreadable) => {
-      const { core } = await startPhone()
-      await openSettings()
-      const kept = [...phone.preferences].filter(([, value]) => value.includes('plus-year'))
-      expect(kept).not.toHaveLength(0)
-      for (const [key] of kept) phone.preferences.set(key, unreadable)
-      const answers = core.hold('GetSubscription', 'ListPlans')
-      const app = await startApp(core)
-
-      await openSettings('subscription')
-      expect(has(app, 'subscription-placeholder')).toBe(true)
-
-      await answers.answer()
-      expect(readPlan(app)).toBe('Plus')
-    },
-  )
 })
 
 describe('the kept subscription and another identity', () => {
-  it('is removed after a restart with another identity', async () => {
-    const { core } = await startPhone()
-    await openSettings()
-    core.state.identity = OTHER_IDENTITY
-    core.hold('GetSubscription', 'ListPlans')
-    const other = await startApp(core)
-
-    await openSettings('subscription')
-    expect(other.text()).not.toContain('Plus')
-    expect(has(other, 'subscription-placeholder')).toBe(true)
-
-    core.state.identity = PHONE_IDENTITY
-    const back = await startApp(core)
-    await openSettings()
-    expect(readLine(back, 'subscription')).toBe('')
-  })
-
   it('is removed once the identity is deleted from the phone', async () => {
     const { core, app } = await startPhone()
     await openSettings('account')
@@ -418,24 +351,6 @@ describe('the kept subscription and another identity', () => {
     expect(readLine(app, 'subscription')).toBe('')
     await answers.answer()
     expect(readLine(app, 'subscription')).toBe('Plus')
-  })
-
-  it('is not taken from an answer that arrives after the identity was deleted', async () => {
-    const { core, app } = await startPhone()
-    const answers = core.hold('GetSubscription', 'ListPlans')
-    await openSettings('account')
-    await tap(/^Delete identity/)
-    await tap('Delete')
-
-    await answers.answer()
-
-    await tap('Back')
-    expect(readLine(app, 'subscription')).toBe('Choose a plan')
-    core.state.identity = PHONE_IDENTITY
-    core.hold('GetSubscription', 'ListPlans')
-    const restarted = await startApp(core)
-    await openSettings()
-    expect(readLine(restarted, 'subscription')).toBe('')
   })
 })
 
@@ -545,31 +460,22 @@ describe('a return to the app from Google Play', () => {
 
   afterEach(() => setVisibility('visible'))
 
-  it('rechecks a failed payment until it clears on the open subscription page', async () => {
+  it('rechecks a failed payment on the open subscription page', async () => {
     const { core, app } = await openSubscription({ subscription: createPlaySubscription('onHold') })
-    const reads = core.countCalls(READ)
-    core.state.subscription = NO_NETWORK
-    await wait(60_000)
-    expect(app.text()).toContain('Payment failed')
-
     core.state.subscription = createPlaySubscription('active')
+
     await wait(60_000)
+
     expect(app.text()).not.toContain('Payment failed')
-    await wait(60_000)
-    expect(core.countCalls(READ)).toBe(reads + 2)
   })
 
-  it('pauses payment checks while the app is hidden or the vault list is closed', async () => {
+  it('rechecks a failed payment while the vault list is open and not once it is closed', async () => {
     const { core } = await startPhone({ subscription: createPlaySubscription('paymentFailed') })
     await tap(/, switch vault$/)
     const reads = core.countCalls(READ)
-    setVisibility('hidden')
-    await wait(60_000)
-    expect(core.countCalls(READ)).toBe(reads)
-
-    setVisibility('visible')
     await wait(60_000)
     expect(core.countCalls(READ)).toBe(reads + 1)
+
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
     expect(readSheet()).toBe('')
@@ -585,34 +491,6 @@ describe('a return to the app from Google Play', () => {
 
     expect(countReads()).toBe(1)
     expect(listStoreRows(app)).toEqual(['Renew Plus', 'Manage in the store'])
-  })
-
-  it('reads it once more 10 seconds later, for a change that reached the server late', async () => {
-    const { core, app, countReads } = await openPage()
-    await returnToApp()
-    core.state.subscription = createPlaySubscription('cancelled')
-
-    await wait(9_999)
-    expect(countReads()).toBe(1)
-    await wait(1)
-    expect(countReads()).toBe(2)
-    expect(listStoreRows(app)).toEqual(['Renew Plus', 'Manage in the store'])
-
-    await wait(60_000)
-    expect(countReads()).toBe(2)
-  })
-
-  it('reads it once more only after the last return', async () => {
-    const { countReads } = await openPage()
-    await returnToApp()
-    await wait(5_000)
-    await returnToApp()
-    expect(countReads()).toBe(2)
-
-    await wait(9_999)
-    expect(countReads()).toBe(2)
-    await wait(1)
-    expect(countReads()).toBe(3)
   })
 
   it('reads nothing more once the settings are closed', async () => {

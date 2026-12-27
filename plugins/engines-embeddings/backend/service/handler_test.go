@@ -9,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
@@ -18,6 +17,14 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/sourcehealth"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/usecase/search"
 )
+
+type grantedTurn struct{}
+
+func (grantedTurn) Release() error { return nil }
+
+func (grantedTurn) WatchWaiting() <-chan struct{} { return nil }
+
+func grantTurn(context.Context, host.Work) (host.Turn, error) { return grantedTurn{}, nil }
 
 func noPlaces(string) (host.PlaceSearch, error) { return nil, errors.New("no host") }
 
@@ -33,7 +40,7 @@ func TestAModelThatHasNoProfileIsAFailedPrecondition(t *testing.T) {
 		}
 		return health.NewClient(endpoint), nil
 	}
-	h := newHandler(newServer(profilefiles.Directory{}, nil, nil, hosttest.NewQueue().EnqueueWork), noPlaces, sourcehealth.New(openHealth, console.Report))
+	h := newHandler(newServer(profilefiles.Directory{}, nil, nil, grantTurn), noPlaces, sourcehealth.New(openHealth, console.Report))
 
 	_, describeErr := h.Describe(t.Context())
 	if !hasCode(describeErr, "failed_precondition") {

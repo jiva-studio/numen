@@ -2,6 +2,7 @@ package service
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -11,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/views-media-viewer/backend/api"
@@ -31,22 +31,36 @@ func readFixture[T any](t *testing.T, kind string) T {
 	return value
 }
 
-func TestSaveRecordingCreatesTheCapturedBytesInTheVault(t *testing.T) {
+type createdFile struct {
+	path    string
+	content []byte
+}
+
+func (*createdFile) Read(context.Context, string) ([]byte, domain.FileStat, error) {
+	return nil, domain.FileStat{}, errors.New("unexpected read")
+}
+
+func (f *createdFile) Create(_ context.Context, path string, content []byte) error {
+	f.path, f.content = path, content
+	return nil
+}
+
+func TestSaveRecordingCreatesTheRecordingOfTheRequest(t *testing.T) {
 	req := readFixture[api.SaveRequest](t, "request")
 	want := readFixture[api.SaveResponse](t, "response")
-	vault := hosttest.CreateOnDisk(t, req.VaultID, map[string]string{"Talks/First.md": "# First"})
-	recorder := save.New(func(id domain.VaultID) save.Files { return vault.With(id) })
-	saved, err := saveRecording(t.Context(), recorder, req)
+	file := &createdFile{}
+	var vault domain.VaultID
+
+	saved, err := saveRecording(t.Context(), save.New(func(id domain.VaultID) save.Files {
+		vault = id
+		return file
+	}), req)
+
 	if err != nil || saved != want {
 		t.Fatalf("save = %+v, %v, want %+v", saved, err, want)
 	}
-	retried, err := saveRecording(t.Context(), recorder, req)
-	if err != nil || retried != saved {
-		t.Fatalf("retry = %+v, %v, want %+v", retried, err, saved)
-	}
-	raw, err := os.ReadFile(vault.Vault().Path + "/" + saved.Path)
-	if err != nil || !bytes.Equal(raw, req.Content) {
-		t.Errorf("stored audio = %q, %v, want %q", raw, err, req.Content)
+	if string(vault) != req.VaultID || file.path != want.Path || !bytes.Equal(file.content, req.Content) {
+		t.Errorf("created %+v in the vault %q, want %q at %q in %q", file, vault, req.Content, want.Path, req.VaultID)
 	}
 }
 

@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { Timer } from '@numen/mobile-ui'
+import { browserTimer, type Timer } from '@numen/mobile-ui'
 import { asValue } from '@numen/result'
 import { createVaultFile } from '@/entities/file'
 import { createNoteApi } from '@/entities/note'
@@ -37,7 +37,7 @@ const linking: typeof agent = {
   ask: () => Promise.resolve(asValue({ text: 'See [[Cooking]]' })),
 }
 
-async function openList() {
+async function openList(timer = NO_TIMER) {
   const core = createNoteCore(TEXTS)
   const phone = createStoryPhone({ health: [] })
   const home = mount(HomeScreen, {
@@ -61,7 +61,7 @@ async function openList() {
       agent: linking,
       plugins,
       device: {
-        timer: NO_TIMER,
+        timer,
         keyboard: { getInset: () => 0, watch: () => () => undefined },
         storage: createMemoryStorage(),
       },
@@ -106,6 +106,15 @@ const openCookingNote = async (home: Home) => {
   await flushPromises()
 }
 
+const PAUSE_MS = 800
+
+const getAlert = () => document.querySelector('[role="alert"]')?.textContent
+
+async function wait(milliseconds: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(milliseconds)
+  await flushPromises()
+}
+
 const LEAVING = [
   { way: 'goes back', leave: goBack },
   { way: 'opens another note', leave: openCookingNote },
@@ -115,6 +124,7 @@ const LEAVING = [
 ]
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   document.body.innerHTML = ''
 })
@@ -259,5 +269,181 @@ describe('a change from elsewhere while the note is edited', () => {
 
     expect(core.getText(LIST)).toBe(EDITED)
     expect(core.getCopies(LIST)).toEqual([])
+  })
+})
+
+describe('a pause in typing', () => {
+  async function openListWithTime() {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance'],
+    })
+    return openList(browserTimer)
+  }
+
+  it('saves the note, which stays open in editing', async () => {
+    const { core, home } = await openListWithTime()
+    await editNote(home, 'milk')
+    await wait(PAUSE_MS - 100)
+    await editNote(home, EDITED)
+    await wait(PAUSE_MS - 100)
+    expect(core.written).toEqual([])
+
+    await wait(100)
+
+    expect(core.getText(LIST)).toBe(EDITED)
+    expect(core.written).toEqual([LIST])
+    expect(getOpenPath(home)).toBe(LIST)
+    expect(isNoteEditable(home)).toBe(true)
+  })
+
+  it('is not needed for a save every five seconds of long typing', async () => {
+    const { core, home } = await openListWithTime()
+    let text = 'milk'
+    for (let typed = 0; typed <= 10_000; typed += 500) {
+      text += ' x'
+      await editNote(home, text)
+      await wait(500)
+    }
+
+    expect(core.written).toEqual([LIST, LIST])
+  })
+
+  it('saves next what is typed during a save, one save at a time', async () => {
+    const { core, home } = await openListWithTime()
+    await editNote(home, EDITED)
+    core.writeGate.close()
+    await wait(PAUSE_MS)
+    await editNote(home, `${EDITED}tea\n`)
+    await wait(PAUSE_MS)
+    expect(core.writeGate.getWaitingCount()).toBe(1)
+    expect(readMarkdown(home)).toBe(`${EDITED}tea\n`)
+
+    core.writeGate.open()
+    await wait(0)
+
+    expect(core.getText(LIST)).toBe(`${EDITED}tea\n`)
+    expect(core.written).toEqual([LIST, LIST])
+    expect(core.getCopies(LIST)).toEqual([])
+  })
+
+  it('saves a word the keyboard composes and leaves the word as it is', async () => {
+    const { core, home } = await openListWithTime()
+    await tap(home, '[data-testid="edit"]')
+    await sendComposition(home, 'compositionstart')
+    await composeLine(home, 0, 'milk, eg')
+    await wait(PAUSE_MS)
+    expect(core.getText(LIST)).toBe('milk, eg\nbread\n')
+
+    core.changeNote(LIST, 'milk, eg\nbread\ntea\n')
+    await wait(PAUSE_MS)
+    expect(readMarkdown(home)).toBe('milk, eg\nbread\n')
+    await composeLine(home, 0, 'milk, eggs')
+    await sendComposition(home, 'compositionend')
+    await wait(PAUSE_MS)
+
+    expect(readMarkdown(home)).toBe('milk, eggs\nbread\ntea\n')
+    expect(core.getText(LIST)).toBe('milk, eggs\nbread\ntea\n')
+    expect(core.getCopies(LIST)).toEqual([])
+  })
+
+  it('leaves the text in the editor as it is when the core ends it with a line break', async () => {
+    const { core, home } = await openListWithTime()
+    await editNote(home, 'milk')
+    await sendComposition(home, 'compositionstart')
+    await composeLine(home, 0, 'milk, eg')
+
+    await wait(PAUSE_MS)
+
+    expect(core.getText(LIST)).toBe('milk, eg\n')
+    expect(readMarkdown(home)).toBe('milk, eg')
+
+    await composeLine(home, 0, 'milk, eggs')
+    await sendComposition(home, 'compositionend')
+    await wait(PAUSE_MS)
+
+    expect(readMarkdown(home)).toBe('milk, eggs')
+    expect(core.getText(LIST)).toBe('milk, eggs\n')
+    expect(core.getCopies(LIST)).toEqual([])
+  })
+
+  it('does not make a note removed elsewhere again, and going back does', async () => {
+    const { core, home } = await openListWithTime()
+    await editNote(home, EDITED)
+    core.removeNote(LIST, false)
+
+    await wait(PAUSE_MS)
+
+    expect(core.getText(LIST)).toBeUndefined()
+    expect(readMarkdown(home)).toBe(EDITED)
+    expect(getAlert()).toBe('')
+
+    await goBack(home)
+    expect(core.getText(LIST)).toBe(EDITED)
+  })
+
+  it('saves a note renamed elsewhere at its new path alone, once the rename is known', async () => {
+    const { core, home } = await openListWithTime()
+    await editNote(home, EDITED)
+    const tellRename = core.renameNote(LIST, 'Food.md')
+    await wait(PAUSE_MS)
+    expect(core.listPaths()).toEqual([COOKING, 'Food.md'])
+    expect(core.getText('Food.md')).toBe(TEXTS[LIST])
+
+    tellRename()
+    await wait(PAUSE_MS)
+
+    expect(core.listPaths()).toEqual([COOKING, 'Food.md'])
+    expect(core.getText('Food.md')).toBe(EDITED)
+  })
+
+  it('shows no message when the text cannot be saved, and going back says why', async () => {
+    const { core, home } = await openListWithTime()
+    await editNote(home, REFUSED)
+
+    await wait(PAUSE_MS)
+
+    expect(getAlert()).toBe('')
+    expect(core.getText(LIST)).toBe(TEXTS[LIST])
+    await goBack(home)
+    expect(getAlert()).toContain('Note not saved')
+  })
+
+  it('makes one conflict copy of a change from elsewhere during a save', async () => {
+    const { core, home } = await openListWithTime()
+    await editNote(home, EDITED)
+    core.writeGate.close()
+    await wait(PAUSE_MS)
+    core.changeNote(LIST, 'oat milk\n')
+    core.writeGate.open()
+    await wait(PAUSE_MS)
+    await editNote(home, `${EDITED}tea\n`)
+    await wait(PAUSE_MS)
+
+    expect(core.getText(LIST)).toBe(`${EDITED}tea\n`)
+    expect(core.getCopies(LIST)).toEqual(['oat milk\n'])
+  })
+
+  it('makes no conflict copy of the text of the person when the answer of a save is lost', async () => {
+    const { core, home } = await openListWithTime()
+    await editNote(home, EDITED)
+    core.loseNextAnswer()
+    await wait(PAUSE_MS)
+    expect(getAlert()).toBe('')
+
+    await editNote(home, `${EDITED}tea\n`)
+    await wait(PAUSE_MS)
+
+    expect(core.getText(LIST)).toBe(`${EDITED}tea\n`)
+    expect(core.getCopies(LIST)).toEqual([])
+  })
+
+  it('writes nothing once the screen of the vault is gone', async () => {
+    const { core, home } = await openListWithTime()
+    await editNote(home, EDITED)
+
+    home.unmount()
+    await wait(10_000)
+
+    expect(core.written).toEqual([])
   })
 })

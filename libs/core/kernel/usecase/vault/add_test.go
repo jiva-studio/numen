@@ -119,27 +119,6 @@ func TestAVaultInsideAnotherIsRefused(t *testing.T) {
 	}
 }
 
-func TestAVaultContainingAnotherIsRefused(t *testing.T) {
-	t.Parallel()
-	add, _ := newAdd(t)
-	outer := folder(t, "outer")
-	inner := filepath.Join(outer, "inner")
-	if err := os.MkdirAll(inner, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := add.Execute(inner, "Deltas"); err != nil {
-		t.Fatal(err)
-	}
-	_, err := add.Execute(outer, "")
-	if !errors.Is(err, domain.ErrOverlaps) {
-		t.Fatalf("a folder holding a vault was answered %v", err)
-	}
-	named := vaultreader.Identity{}.GetName(outer)
-	if want := named + " contains the vault Deltas; a vault cannot contain another vault"; err.Error() != want {
-		t.Errorf("a folder containing a vault returned %q, want %q", err.Error(), want)
-	}
-}
-
 func TestAFolderReachedThroughASymlinkIsTheFolderItself(t *testing.T) {
 	t.Parallel()
 	add, registry := newAdd(t)

@@ -1,4 +1,5 @@
 import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import type { Timer } from '@numen/mobile-ui'
 import type { VaultChangeEvent } from '@numen/plugin-host'
 import type { NoteApi } from '@/entities/note'
 import { followRenames } from '@/entities/vault'
@@ -9,13 +10,15 @@ import { useNoteLeave } from './useNoteLeave'
 
 /**
  * The note open on the page: read when it opens and again when the vault reports it changed, shown read-only, and
- * written when the person is done editing it, then read again. A note with no text opens for editing. `leaving` writes
- * its edits before the page is left. A note the core does not read is reported to `onFailure` and closed with
- * `onClose`; a note it does not write stays in editing, with the error reported. After `stop` the note stays drawn while
- * the page slides away, and nothing its pending calls answer reaches the page.
+ * written after a pause in typing and when the person is done editing it, then read again. A note with no text opens
+ * for editing. `leaving` writes its edits before the page is left. A note the core does not read is reported to
+ * `onFailure` and closed with `onClose`; a note it does not write stays in editing, with the error reported unless the
+ * write came after a pause. After `stop` the note stays drawn while the page slides away, and nothing its pending calls
+ * answer reaches the page.
  */
 export function useNotePage(
   notes: NoteApi,
+  timer: Timer,
   onFailure: (failure: ActionFailure) => void,
   onClose: () => void,
 ) {
@@ -30,12 +33,13 @@ export function useNotePage(
   /** Opens the note unless it is the one open, also under the new path a rename gave it. */
   function open(opened: string): void {
     if (active !== null && activePath.value === opened) return
-    isEditing.value = false
+    stop()
     const path = ref(opened)
     let hasOpened = false
     const next: NoteEditor = createNoteEditor({
       notes: mountedNotes,
       path,
+      timer,
       onRead: (prose) => {
         if (!hasOpened && isCurrent(next)) isEditing.value = prose.trim() === ''
         hasOpened = true
@@ -82,6 +86,7 @@ export function useNotePage(
 
   function stop(): void {
     isEditing.value = false
+    active?.stop()
     active = null
   }
 
@@ -95,17 +100,8 @@ export function useNotePage(
 
   onBeforeUnmount(() => {
     editor.value = null
-    active = null
+    stop()
   })
 
-  return {
-    editor,
-    isEditing,
-    open,
-    toggle,
-    applyChange,
-    saveEdits,
-    leaving,
-    stop,
-  }
+  return { editor, isEditing, open, toggle, applyChange, saveEdits, leaving, stop }
 }

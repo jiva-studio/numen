@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/restore"
@@ -30,12 +31,12 @@ const (
 
 func readServerNotes(t *testing.T, p *pair) map[string]string {
 	t.Helper()
-	key := p.a.GetVaultKey(t, source)
 	notes := map[string]string{}
 	for _, head := range p.a.ReadChanges(t, p.a.GetRemoteID(t, source)) {
 		if head.GetRevision().GetDeleted() {
 			continue
 		}
+		key := p.a.GetKeyOf(t, source, head.GetRevision())
 		path := synctest.OpenMeta(t, key, head.GetRevision()).Path
 		notes[path] = string(p.a.OpenBlob(t, key, head.GetRevision()))
 	}
@@ -198,10 +199,11 @@ func TestSyncVault_SendsTheNoteOfAComputerThatWasAwayDuringTheRestoreOnce(t *tes
 
 	sync(t, p.b, target)
 
-	wantServerNote(t, p, "Shopping list.md", "eggs")
 	if got := countCommits(p); got != commits+1 {
 		t.Errorf("commits = %d, want %d: one commit for the note", got, commits+1)
 	}
+	sync(t, p.a, source)
+	wantServerNote(t, p, "Shopping list.md", "eggs")
 }
 
 func TestSyncVault_ListsTheVaultConnectedAfterTheBackupAgain(t *testing.T) {
@@ -239,7 +241,7 @@ func TestSyncVault_SendsTheChainOfDevicesTheRestoredServerLost(t *testing.T) {
 	a.Connect(t, source)
 	p := &pair{own: stack, server: server, a: a}
 	kept := backup(t, p)
-	p.b = synctest.NewSecondComputer(t, server, clock, string(target), words)
+	p.b = synctest.NewSecondComputer(t, server, clock, string(target), words, a)
 	p.b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
 	sync(t, p.b, target)
 	restoreServer(t, p, kept)
@@ -456,8 +458,11 @@ func TestSyncVault_RecreatesVaultOnCatalogEntryOfOtherIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || !bytes.Equal(entries[0].GetAuthorDeviceSignKey(), public.DeviceSignKey) {
-		t.Errorf("catalog = %d entries, want one authored by this device", len(entries))
+	isByOther := func(entry *syncv1.CatalogEntry) bool {
+		return !bytes.Equal(entry.GetAuthorDeviceSignKey(), public.DeviceSignKey)
+	}
+	if len(entries) == 0 || !entries[0].GetCreatesVault() || slices.ContainsFunc(entries, isByOther) {
+		t.Errorf("catalog = %d entries, want the vault created again and every entry authored by this device", len(entries))
 	}
 }
 

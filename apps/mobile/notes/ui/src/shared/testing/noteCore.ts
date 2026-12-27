@@ -2,7 +2,7 @@
  * The notes of a vault in memory behind the real note client, with the rules the core writes a note by: a text ends
  * with a line break, a write that finds another text puts it in a conflict copy when it asks to keep the other version
  * and fails when it does not, a write with a baseline does not make a missing note, and a write of a text that starts
- * like frontmatter fails. The page receives each change from elsewhere.
+ * like frontmatter fails. The page receives each change of a note, also of its own writes.
  */
 import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
@@ -105,6 +105,7 @@ export function createNoteCore(texts: Readonly<Record<string, string>>) {
           keepVersion(path, file)
         files.set(path, next)
         written.push(path)
+        tell({ paths: [path] })
         if (lostAnswers.count > 0) {
           lostAnswers.count -= 1
           throw new Error('the connection was lost')
@@ -141,9 +142,18 @@ export function createNoteCore(texts: Readonly<Record<string, string>>) {
       files.set(path, createNoteFile(body))
       if (isTold) tell({ paths: [path] })
     },
-    removeNote: (path: string): void => {
+    /** Removes the note elsewhere; with `isTold` false the page is not told. */
+    removeNote: (path: string, isTold = true): void => {
       files.delete(path)
-      tell({ paths: [path] })
+      if (isTold) tell({ paths: [path] })
+    },
+    /** Renames the note elsewhere and returns the function that tells the page. */
+    renameNote: (from: string, to: string): (() => void) => {
+      const file = files.get(from)
+      if (!file) throw new Error(`the vault has no note ${from}`)
+      files.delete(from)
+      files.set(to, file)
+      return () => tell({ paths: [to], renamed: [{ from, to }] })
     },
   }
 }
