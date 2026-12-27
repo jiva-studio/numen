@@ -36,15 +36,15 @@ type schemaTexts struct {
 // tool or of its schemas and an instruction have no narrative word, and each snake_case word in them is the name of a
 // listed tool. An instruction is one sentence, and a tool with instructions is named in one of them. A property of a
 // schema has a lowerCamelCase name. A plugin without tools fails.
-func CheckTexts(t testing.TB, lister ToolLister) {
-	t.Helper()
-	listing, err := lister.ListTools(t.Context())
+func CheckTexts(tb testing.TB, lister ToolLister) {
+	tb.Helper()
+	listing, err := lister.ListTools(tb.Context())
 	if err != nil {
-		t.Errorf("list the tools: %v", err)
+		tb.Errorf("list the tools: %v", err)
 		return
 	}
 	if len(listing.Tools) == 0 {
-		t.Errorf("the plugin lists no tools")
+		tb.Errorf("the plugin lists no tools")
 	}
 	names := make([]string, len(listing.Tools))
 	for i, tool := range listing.Tools {
@@ -55,7 +55,7 @@ func CheckTexts(t testing.TB, lister ToolLister) {
 		problems = append(problems, findSchemaProblems(tool, names)...)
 		problems = append(problems, findInstructionProblems(tool, names)...)
 		for _, problem := range problems {
-			t.Errorf("%s: %s", tool.Name, problem)
+			tb.Errorf("%s: %s", tool.Name, problem)
 		}
 	}
 }
