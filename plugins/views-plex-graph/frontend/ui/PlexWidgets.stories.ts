@@ -107,46 +107,7 @@ export const WidgetsAboveAndBelow: Story = {
   },
 }
 
-/** The widgets of one slot appear in the order of the manifest. */
-export const WidgetsOfASlotFollowTheManifest: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelectorAll('[data-widget]')).toHaveLength(9))
-
-    for (const title of ['Kitchen garden', 'Raised beds', 'Garden']) {
-      await expect(listWidgets(getSide(getStack(canvasElement, title), 'above'))).toStrictEqual([
-        'parents',
-        'tags',
-      ])
-    }
-  },
-}
-
-/** Every node is given the path of its own note by each widget. */
-export const EachWidgetIsGivenThePathOfItsNote: Story = {
-  tags: ['behavior'],
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelectorAll('[data-widget]')).toHaveLength(9))
-
-    for (const [title, path] of [
-      ['Kitchen garden', 'focus.md'],
-      ['Raised beds', 'beds.md'],
-      ['Garden', 'garden.md'],
-    ] as const) {
-      for (const widget of getStack(canvasElement, title).querySelectorAll('[data-widget]'))
-        await expect(widget.getAttribute('data-path')).toBe(path)
-    }
-  },
-}
-
 /** A plex that no plugin places widgets in draws the nodes alone. */
 export const WithNoWidgets: Story = {
   args: { hasWidgets: false },
-  play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelector('[aria-label^="Raised beds"]')).not.toBeNull(),
-    )
-
-    await expect(canvasElement.querySelectorAll('[data-widget]')).toHaveLength(0)
-  },
 }

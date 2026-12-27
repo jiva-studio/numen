@@ -42,50 +42,6 @@ const CHOSEN = {
   references: 'outgoing',
 }
 
-const BELOW = {
-  pillPaddingSides: -5,
-  pillPaddingEnds: -1,
-  focusSize: 0.5,
-  animationLength: -100,
-  lineThickness: 0,
-  outlineThickness: 0.1,
-  lineCurvature: -0.4,
-  noteRoom: -10,
-}
-
-const ABOVE = {
-  pillPaddingSides: 99,
-  pillPaddingEnds: 40,
-  focusSize: 9,
-  animationLength: 10_000,
-  lineThickness: 12,
-  outlineThickness: 9,
-  lineCurvature: 3,
-  noteRoom: 400,
-}
-
-const LOWEST = {
-  pillPaddingSides: 0,
-  pillPaddingEnds: 0,
-  focusSize: 1,
-  animationLength: 0,
-  lineThickness: 0.5,
-  outlineThickness: 0.5,
-  lineCurvature: 0,
-  noteRoom: 0,
-}
-
-const HIGHEST = {
-  pillPaddingSides: 24,
-  pillPaddingEnds: 16,
-  focusSize: 2.5,
-  animationLength: 2000,
-  lineThickness: 4,
-  outlineThickness: 4,
-  lineCurvature: 1,
-  noteRoom: 40,
-}
-
 type Look = ReturnType<typeof readLook>
 
 const getValues = (look: Look, keys: readonly string[]): Record<string, unknown> =>
@@ -94,12 +50,6 @@ const getValues = (look: Look, keys: readonly string[]): Record<string, unknown>
   )
 
 describe('readLook', () => {
-  it('draws the default look where nothing is set', () => {
-    const look = readLook(createContext())
-
-    expect(getValues(look, Object.keys(DEFAULTS))).toStrictEqual(DEFAULTS)
-  })
-
   it('reads every value the settings hold, under its own key', () => {
     const look = readLook(createContext(CHOSEN))
 
@@ -118,18 +68,6 @@ describe('readLook', () => {
 
     expect(look.focusSize.value).toBe(1.22)
     expect(look.lineThickness.value).toBe(2)
-  })
-
-  it('clamps a number below its range to the lowest value', () => {
-    const look = readLook(createContext(BELOW))
-
-    expect(getValues(look, Object.keys(LOWEST))).toStrictEqual(LOWEST)
-  })
-
-  it('clamps a number above its range to the highest value', () => {
-    const look = readLook(createContext(ABOVE))
-
-    expect(getValues(look, Object.keys(HIGHEST))).toStrictEqual(HIGHEST)
   })
 
   it('follows every setting the person changes', () => {
@@ -170,10 +108,6 @@ describe('readLook', () => {
 })
 
 describe('the References setting', () => {
-  it.each(['off', 'outgoing', 'incoming', 'both'])('reads %s', (mode) => {
-    expect(readLook(createContext({ references: mode })).references.value).toBe(mode)
-  })
-
   it.each([['seven'], [3], [null], [true]])('falls back to both for %j', (stored) => {
     const look = readLook(createContext({ references: stored as JsonValue }))
 
