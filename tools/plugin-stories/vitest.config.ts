@@ -9,13 +9,13 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
-import { getStoryBrowser } from '../../../ui/components/.storybook/browser'
+import { getStoryBrowser } from '../../libs/ui/components/.storybook/browser'
 import { createStoryUtilitiesPlugin } from './.storybook/utilities'
 
 export default defineConfig({
   plugins: [
     vue(),
-    createStoryUtilitiesPlugin(fileURLToPath(new URL('../../../../plugins', import.meta.url))),
+    createStoryUtilitiesPlugin(fileURLToPath(new URL('../../plugins', import.meta.url))),
     storybookTest({ configDir: fileURLToPath(new URL('./.storybook', import.meta.url)) }),
   ],
   test: {

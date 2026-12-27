@@ -1,7 +1,7 @@
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { createStoryUtilitiesPlugin } from '../../../../../libs/plugin/sdk-ts/stories/.storybook/utilities'
+import { createStoryUtilitiesPlugin } from '../../../../../tools/plugin-stories/.storybook/utilities'
 
 const resolvePath = (path: string): string => fileURLToPath(new URL(path, import.meta.url))
 

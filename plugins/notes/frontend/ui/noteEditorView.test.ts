@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { ref, type Component } from 'vue'
 import { EditorView } from '@codemirror/view'
-import { NOTE_EDITOR, type FileConflict, type NoteTabState } from '@numen/plugin-sdk'
+import { NOTE_EDITOR, type NoteTabState } from '@numen/plugin-sdk'
 import { createNoteEditorView } from './noteEditorView'
 import { createNoteEditorEnvironment } from '../model/createNoteEditorEnvironment'
 import { createEditorSettingsContext } from '../testing/editorSettings'
@@ -21,7 +21,7 @@ afterEach(() => {
 
 function createStoredNote(body = 'A bell over the door.\n') {
   const calls: string[] = []
-  const fileConflict = ref<FileConflict>(null)
+  const fileConflict = ref<'gone' | null>(null)
   const errorMessage = ref('')
   const state: NoteTabState = {
     path: 'Shed.md',
@@ -32,7 +32,6 @@ function createStoredNote(body = 'A bell over the door.\n') {
     updateBody: (text) => calls.push(`update ${text}`),
     save: () => calls.push('save'),
     keepMine: () => calls.push('keep'),
-    takeFile: () => calls.push('take'),
   }
   return { state, calls, fileConflict, errorMessage }
 }
@@ -72,18 +71,17 @@ describe('createNoteEditorView', () => {
     expect(calls).toContain('update Rain. A bell over the door.\n')
   })
 
-  it('offers keep-mine and take-file when the host reports the file changed on disk', async () => {
+  it('offers to recreate the note when the host reports that its file was removed', async () => {
     const { state, calls, fileConflict } = createStoredNote()
     await open(state)
 
-    fileConflict.value = 'stale'
+    fileConflict.value = 'gone'
     await flushPromises()
     const answers = wrapper!.get('[role="alert"]').findAll('button')
     await answers[0]!.trigger('click')
-    await answers[1]!.trigger('click')
 
-    expect(answers.map((one) => one.text())).toStrictEqual(['Keep my version', 'Use disk version'])
-    expect(calls.filter((one) => one === 'keep' || one === 'take')).toStrictEqual(['keep', 'take'])
+    expect(answers.map((one) => one.text())).toStrictEqual(['Recreate it'])
+    expect(calls).toContain('keep')
   })
 
   it('shows why the host could not read or write the note', async () => {

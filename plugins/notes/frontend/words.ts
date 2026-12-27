@@ -1,10 +1,7 @@
-/** Texts of a note tab: the banner for a file that changed on disk, and the one that dismisses a notice. */
+/** Texts of a note tab: the banner for a file that was removed, and the one that dismisses a notice. */
 // Stryker disable StringLiteral: interface copy that code never compares
 export const WORDS = {
-  stale: 'Saving paused: the file changed on disk.',
   gone: 'Saving paused: the note was removed from the vault. Your text is kept.',
-  keep: 'Keep my version',
-  take: 'Use disk version',
   makeAgain: 'Recreate it',
   dismiss: 'Dismiss banner',
   editorPlaceholder: 'Write',

@@ -1,7 +1,7 @@
 import { fileURLToPath, URL } from 'node:url'
 import type { StorybookConfig } from '@storybook/vue3-vite'
 import vue from '@vitejs/plugin-vue'
-import shared from '../../../../ui/components/.storybook/main'
+import shared from '../../../libs/ui/components/.storybook/main'
 import { createStoryUtilitiesPlugin } from './utilities.ts'
 
 /**
@@ -16,14 +16,14 @@ const extendViteConfig: NonNullable<StorybookConfig['viteFinal']> = (config) => 
   plugins: [
     ...(config.plugins ?? []),
     vue(),
-    createStoryUtilitiesPlugin(fileURLToPath(new URL('../../../../../plugins', import.meta.url))),
+    createStoryUtilitiesPlugin(fileURLToPath(new URL('../../../plugins', import.meta.url))),
   ],
 })
 
-/** The stories every plugin writes beside its frontend. */
+/** The stories every plugin writes beside its frontend, and the story the keyboard walk is proved against. */
 const config: StorybookConfig = {
   ...shared,
-  stories: ['../../../../../plugins/*/frontend/**/*.stories.ts'],
+  stories: ['../../../plugins/*/frontend/**/*.stories.ts', '../src/**/*.stories.ts'],
   addons: ['@storybook/addon-vitest'],
   ...(drawing ? { viteFinal: extendViteConfig } : {}),
 }

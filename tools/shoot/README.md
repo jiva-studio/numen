@@ -52,13 +52,15 @@ The values are literals: the check reads the story sources with the TypeScript p
 
 ## A plugin inside the window
 
-A plugin's picture shows the plugin in the window. A story in the plugins' Storybook that sets `parameters.frame` is drawn inside a stand-in of the window: the title bar, the file tree of an invented vault of physics notes, and the panes with their tabs. The frame is `libs/plugin/sdk-ts/stories/.storybook/frame/`; a plugin imports nothing of it, since a plugin reaches only `@numen/plugin-sdk` and `@numen/ui`.
+A plugin's picture shows the plugin in the window. A story in the plugins' Storybook that sets `parameters.frame` is drawn inside a stand-in of the window: the title bar, the file tree of an invented vault of physics notes, and the panes with their tabs. The frame is `tools/plugin-stories/.storybook/frame/`; a plugin imports nothing of it, since a plugin reaches only `@numen/plugin-sdk` and `@numen/ui`.
 
 ```ts
+import { BookOpen } from '@lucide/vue'
+
 export const InTheWindow: Story = {
   tags: ['screenshot'],
   parameters: {
-    frame: { place: 'tab', tab: { title: 'Boltzmann 1877', icon: 'book' }, note: 'after' },
+    frame: { place: 'tab', tab: { title: 'Boltzmann 1877', icon: BookOpen }, note: 'after' },
     screenshot: [{ name: 'reader' }],
   },
 }
@@ -72,11 +74,13 @@ export const InTheWindow: Story = {
 | `status-bar` | Below the panes, where the window has no bar of its own. |
 | `title-status` | In the status slot at the end of the title bar; a popover it opens is drawn over the window. |
 
+A tab is a `title` and an `icon`, a Vue component the story imports; a tab without an `icon` has the icon of a note.
+
 `notePath` names the note of `vault.ts` the note pane shows, Entropy when not given. `selected` chooses a row of the file tree by its path, the shown note when not given, `files: false` draws the window without it, and `title` names the vault in the title bar. The window shots of `@numen/workbench` draw the same title bar with `hasBars` of `screens/fixtures/window.ts`.
 
 ## Taking them
 
-Each shot is drawn in the Storybook that declares its story: the components' in `libs/ui/components`, the shell's in `libs/ui/workbench`, the editor's in `apps/desktop/notes/ui`, or the plugins' in `libs/plugin/sdk-ts/stories`. The run starts the Storybooks its shots need and stops them afterwards. `STORYBOOK_PORT`, `STORYBOOK_SHELL_PORT`, `STORYBOOK_EDITOR_PORT` and `STORYBOOK_PLUGINS_PORT` name Storybooks already running. The shell's and the plugins' Storybooks use `@numen/ui` and `@numen/workbench` through their builds: run `npm run build` in `libs/ui/components`, then in `libs/ui/workbench`, first.
+Each shot is drawn in the Storybook that declares its story: the components' in `libs/ui/components`, the shell's in `libs/ui/workbench`, the editor's in `apps/desktop/notes/ui`, or the plugins' in `tools/plugin-stories`. The run starts the Storybooks its shots need and stops them afterwards. `STORYBOOK_PORT`, `STORYBOOK_SHELL_PORT`, `STORYBOOK_EDITOR_PORT` and `STORYBOOK_PLUGINS_PORT` name Storybooks already running. The shell's and the plugins' Storybooks use `@numen/ui` and `@numen/workbench` through their builds: run `npm run build` in `libs/ui/components`, then in `libs/ui/workbench`, first.
 
 Every shot is taken in light and in dark at 2.5 device pixels per CSS pixel and written as WebP. A picture whose pixels are unchanged is not rewritten, because the encoder writes different bytes for the same image. A story that fails to draw is reported at the end with the others; the rest are still taken.
 

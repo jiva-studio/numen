@@ -1,5 +1,5 @@
 /**
- * The notes whose file changed after it was read, reported to the flush.
+ * The files of a plugin that changed after they were read, reported to the flush.
  *
  * A conflict is raised while the tab is out of date and dropped when the tab
  * stops, so the window waits only for conflicts still unresolved.
@@ -7,7 +7,7 @@
 import { watch } from 'vue'
 import type { Conflict } from './flush'
 
-/** The notes of a window, each under the identity its tab opened under. */
+/** The files a plugin has open, each under the identity its tab opened under. */
 export interface Notes {
   getOpenIds(): readonly string[]
   /** The state of the screen that shows that note. */
