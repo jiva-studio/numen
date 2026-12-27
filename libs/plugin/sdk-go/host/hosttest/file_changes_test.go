@@ -77,7 +77,7 @@ func TestAMovedNoteKeepsItsSourceAndARemovalDropsTheOtherEvents(t *testing.T) {
 	}
 }
 
-func TestAResetFeedOrTrimmedRemovalsResetACursor(t *testing.T) {
+func TestACursorOfAnotherFeedOrBeforeTrimmedRemovalsIsReset(t *testing.T) {
 	v := hosttest.New("garden")
 	v.WriteFile("a.md", "A\n")
 	before := readFeed(t, v, host.FileChangeCursor{}).Next
@@ -86,10 +86,9 @@ func TestAResetFeedOrTrimmedRemovalsResetACursor(t *testing.T) {
 	if page := readFeed(t, v, before); !page.IsReset {
 		t.Errorf("a cursor before trimmed removals answered %+v", page)
 	}
-	at := readFeed(t, v, host.FileChangeCursor{}).Next
-	v.ResetFeed()
-	if page := readFeed(t, v, at); !page.IsReset || page.Next.FeedID == at.FeedID {
-		t.Errorf("a cursor of the feed before answered %+v", page)
+	other := host.FileChangeCursor{FeedID: "another feed", Seq: before.Seq}
+	if page := readFeed(t, v, other); !page.IsReset || page.Next.FeedID == other.FeedID {
+		t.Errorf("a cursor of another feed answered %+v", page)
 	}
 	if _, err := v.ListFileChanges(t.Context(), host.FileChangeQuery{}); !errors.Is(err, host.ErrInvalidFileChangeQuery) {
 		t.Errorf("a query without events answered %v", err)

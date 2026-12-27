@@ -77,33 +77,44 @@ func newMarkedDeps(answer *countingServer, waiting *marks, deleted *deletion) ac
 
 func TestDeleteCloudData_KeepsTheDeletionWaitingWhileTheServerDoesNotAnswer(t *testing.T) {
 	t.Parallel()
-	waiting, device := &marks{}, &deletion{}
+	for name, waiting := range map[string]*marks{
+		"the first deletion":     {},
+		"a deletion that waited": {pending: []string{account}},
+	} {
+		device := &deletion{}
 
-	err := accountdata.NewDeleteCloudData(newMarkedDeps(&countingServer{err: session.ErrUnreachable}, waiting, device)).Execute(t.Context())
+		err := accountdata.NewDeleteCloudData(newMarkedDeps(&countingServer{err: session.ErrUnreachable}, waiting, device)).Execute(t.Context())
 
-	if !errors.Is(err, session.ErrUnreachable) {
-		t.Fatalf("Execute = %v, want ErrUnreachable", err)
-	}
-	if !slices.Equal(waiting.pending, []string{account}) {
-		t.Errorf("waiting deletions = %v, want the account kept for the next start", waiting.pending)
-	}
-	if device.isDeleted {
-		t.Errorf("deleted = %v, want nothing recorded while the deletion is not known", device.isDeleted)
+		if !errors.Is(err, session.ErrUnreachable) {
+			t.Errorf("%s: Execute = %v, want ErrUnreachable", name, err)
+		}
+		if !slices.Equal(waiting.pending, []string{account}) {
+			t.Errorf("%s: waiting deletions = %v, want the account kept for the next start", name, waiting.pending)
+		}
+		if device.isDeleted {
+			t.Errorf("%s: the deletion is recorded, want nothing recorded while it is not known", name)
+		}
 	}
 }
 
 func TestDeleteCloudData_DropsTheWaitingDeletionWhenTheServerRefusesIt(t *testing.T) {
 	t.Parallel()
 	refused := errors.New("the subscription cannot be canceled")
-	waiting := &marks{}
+	for name, hasMarks := range map[string]bool{"a device that keeps marks": true, "a device that keeps no marks": false} {
+		waiting, device := &marks{}, &deletion{}
+		deps := newMarkedDeps(&countingServer{err: refused}, waiting, device)
+		if !hasMarks {
+			deps.Marks = nil
+		}
 
-	err := accountdata.NewDeleteCloudData(newMarkedDeps(&countingServer{err: refused}, waiting, &deletion{})).Execute(t.Context())
+		err := accountdata.NewDeleteCloudData(deps).Execute(t.Context())
 
-	if !errors.Is(err, refused) {
-		t.Fatalf("Execute = %v, want the refusal", err)
-	}
-	if len(waiting.pending) != 0 {
-		t.Errorf("waiting deletions = %v, want none: the server answered", waiting.pending)
+		if !errors.Is(err, refused) {
+			t.Errorf("%s: Execute = %v, want the refusal", name, err)
+		}
+		if len(waiting.pending) != 0 || device.isDeleted {
+			t.Errorf("%s: waiting deletions = %v, deleted = %v; want none: the server answered", name, waiting.pending, device.isDeleted)
+		}
 	}
 }
 

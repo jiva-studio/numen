@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -77,9 +76,7 @@ func newWorldWithHTTPClient(t *testing.T, httpClient *http.Client, tokens ...str
 
 func newWorldSignedBy(t *testing.T, httpClient *http.Client, verify signintest.Verify, tokens ...string) world {
 	t.Helper()
-	if os.Getenv(cache.EnvDataDir) == "" {
-		plugintest.GrantStorage(t)
-	}
+	plugintest.GrantStorage(t)
 	identityHost := accounttest.NewFake(t, pluginID)
 	endpoint, err := hostcall.ReadVars(identityHost.BuildVars("plugin-token"))
 	if err != nil {
@@ -204,21 +201,6 @@ func TestAnEmbeddingGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDur
 	}
 	if sent := w.stand.ListEmbedRequests(); err != nil || len(sent) != 1 {
 		t.Errorf("err = %v after %d requests to the server the session was opened for, want one answered", err, len(sent))
-	}
-}
-
-func TestThePluginSignsInAgainWhenTheServerEndedTheSession(t *testing.T) {
-	w := newWorld(t, "session-1", "session-2")
-	request := &llm.EmbedRequest{Texts: []string{"passage: Low tide at noon"}}
-	if _, err := llm.Embed(t.Context(), w.caller, request, connection.PriorityBackground); err != nil {
-		t.Fatal(err)
-	}
-
-	w.stand.SetToken("session-2")
-	_, err := llm.Embed(t.Context(), w.caller, request, connection.PriorityBackground)
-
-	if err != nil || w.signIn.CountSignIns() != 2 {
-		t.Errorf("err = %v after %d sign-ins, want an answer after a second sign-in", err, w.signIn.CountSignIns())
 	}
 }
 

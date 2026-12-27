@@ -8,8 +8,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { asFailure } from '@numen/plugin-sdk'
 
-vi.stubGlobal('window', { location: { origin: 'http://numen.invalid' } })
-
 /** The request as the transport serialised it. */
 let request: Record<string, unknown>[] = []
 
