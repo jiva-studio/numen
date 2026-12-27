@@ -324,7 +324,7 @@ func TestAdd_RefusesATypeWithoutASchema(t *testing.T) {
 	}
 }
 
-func TestAdd_ListsTheFieldsBehindAPointer(t *testing.T) {
+func TestAdd_ListsTheFieldsOfAPointer(t *testing.T) {
 	registry := New()
 	if err := Add(registry, Spec{Name: "ptr-struct"}, func(context.Context, *greetIn) (*greetOut, error) {
 		return &greetOut{Greeting: "hi"}, nil

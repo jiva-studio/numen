@@ -545,7 +545,7 @@ func TestAnAbsentKeyWithoutALoaderIsAnError(t *testing.T) {
 	}
 }
 
-func TestAnUnnamedCacheIsNotWrittenToDisk(t *testing.T) {
+func TestAnUnnamedCacheMakesNoFile(t *testing.T) {
 	dir := t.TempDir()
 	var reported []error
 	c := cache.New[string]("", cache.WithDir(dir), cache.WithDisk(true), cache.WithErrorHandler(func(err error) { reported = append(reported, err) }))
@@ -557,7 +557,7 @@ func TestAnUnnamedCacheIsNotWrittenToDisk(t *testing.T) {
 	}
 }
 
-func TestAnEmptyListIsNotWrittenToDisk(t *testing.T) {
+func TestAnEmptyListMakesNoFile(t *testing.T) {
 	dir := t.TempDir()
 
 	cache.New[[]string]("models", cache.WithDir(dir), cache.WithDisk(true)).Put("empty", []string{})

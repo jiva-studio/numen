@@ -610,7 +610,7 @@ func TestRunClosesAndJoinsCloserErrorOnFailedMount(t *testing.T) {
 	}
 }
 
-func TestNew_TakesThePortTheSignalsAndTheDefaultTimeouts(t *testing.T) {
+func TestNew_ReadsThePortTheSignalsAndTheDefaultTimeouts(t *testing.T) {
 	s := New(withPort(8123), withSignals(os.Interrupt))
 
 	if s.Port() != 8123 {
@@ -624,7 +624,7 @@ func TestNew_TakesThePortTheSignalsAndTheDefaultTimeouts(t *testing.T) {
 	}
 }
 
-func TestNewLinkedHandler_GivesTheServerNoPort(t *testing.T) {
+func TestNewLinkedHandler_MakesAServerWithoutAPort(t *testing.T) {
 	_, err := NewLinkedHandler(map[string]string{tokenVar: "tok"}, func(s *Server) error {
 		if s.Port() != 0 {
 			t.Errorf("Port() = %d, want 0", s.Port())
@@ -636,7 +636,7 @@ func TestNewLinkedHandler_GivesTheServerNoPort(t *testing.T) {
 	}
 }
 
-func TestRunExitsWithTwoWhenTheErrorCannotBeWritten(t *testing.T) {
+func TestRunExitsWithTwoWhenStderrFails(t *testing.T) {
 	if code := run(errWriter{}, func(*Server) error { return errors.New("boom") }); code != 2 {
 		t.Errorf("exit code = %d, want 2", code)
 	}
