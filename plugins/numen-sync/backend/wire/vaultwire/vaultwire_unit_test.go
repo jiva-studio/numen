@@ -546,7 +546,7 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 	vaults := newVaults(
 		groups.Catalogs{
 			Log:  cataloglog.Deps{Catalog: cat, Format: fakeCatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: chPort, Crypto: cr, Identity: idPort, Journals: fakeMirror{}},
-			Host: h, Links: st, Cloud: cl, Locker: lock,
+			Host: h, Links: st, Cloud: cl, Locker: lock, Health: &fakeHealth{},
 		},
 		groups.VaultList{Choice: fakeChosen{}, Contact: contact.New(), Crypto: cr, Identity: idPort, Host: h, State: st},
 		hd,
@@ -611,6 +611,15 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 	if _, err := vaults.GetConnectPreview(t.Context(), api.PreviewConnectRequest{VaultID: "v1", RemoteID: remoteHex}); err == nil {
 		t.Error("GetConnectPreview with heads error returned nil, want error")
 	}
+
+	// ConnectVault ModeExisting links the folder to the vault of the request.
+	delete(st.links, "v1")
+	if _, err := vaults.ConnectVault(t.Context(), api.ConnectVaultRequest{VaultID: "v1", Mode: api.ModeExisting, RemoteID: remoteHex}); err != nil {
+		t.Fatalf("ConnectVault ModeExisting: %v", err)
+	}
+	if got := st.links["v1"].RemoteVaultID; got != remoteHex {
+		t.Errorf("remote vault of the link = %q, want %q", got, remoteHex)
+	}
 }
 
 func TestVaultList_ListVaultsEncodesTheStateOfTheVault(t *testing.T) {
@@ -621,7 +630,7 @@ func TestVaultList_ListVaultsEncodesTheStateOfTheVault(t *testing.T) {
 	st.links["v-a"] = vaultlink.Link{RemoteVaultID: "0102", SealedKey: []byte("own-key")}
 	prog.statuses["v-a"] = ports.Status{LastSyncedAt: time.Date(2026, 3, 15, 14, 30, 0, 0, time.FixedZone("UTC+2", 2*3600)), ConflictCount: 3}
 	vaults.SetDeletions(&fakePausedStore{pending: map[domain.VaultID]*domaintransfer.PausedRemovals{
-		"v-a": {Direction: domaintransfer.DirectionSend, Files: []domaintransfer.Removal{{Path: "a.md"}, {Path: "b.md"}}, Tracked: 10},
+		"v-a": {ID: "pause-1", Direction: domaintransfer.DirectionSend, Files: []domaintransfer.Removal{{Path: "a.md"}, {Path: "b.md"}}, Tracked: 10},
 	}}, nil)
 
 	resp, err := vaults.ListVaults(t.Context(), api.ListVaultsRequest{})
@@ -636,7 +645,7 @@ func TestVaultList_ListVaultsEncodesTheStateOfTheVault(t *testing.T) {
 		t.Errorf("plain = %+v, want notConnected with no sync time and no pause", plain)
 	}
 	if linked.State != api.StateConnected || linked.Phase != api.SyncPhasePaused || linked.RemoteID != "0102" || linked.LastSyncedAt != "2026-03-15T12:30:00Z" || linked.ConflictCount != 3 ||
-		linked.PausedDeletions == nil || linked.PausedDeletions.Count != 2 || linked.PausedDeletions.Tracked != 10 || linked.PausedDeletions.Direction != api.DirectionSend {
+		linked.PausedDeletions == nil || *linked.PausedDeletions != (api.PausedDeletions{ID: "pause-1", Count: 2, Tracked: 10, Direction: api.DirectionSend}) {
 		t.Errorf("linked = %+v, want connected with UTC time, 3 conflicts and the pause 2/10/send", linked)
 	}
 

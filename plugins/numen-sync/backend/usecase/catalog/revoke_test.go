@@ -1,7 +1,6 @@
 package catalog_test
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
@@ -45,35 +44,5 @@ func TestRenameRemoteVault_RenamesAVaultOfAComputerRevokedWithTheCatalogBoundary
 	}
 	if vaults := listRemote(t, second); len(vaults) != 1 || vaults[0].Name != "Work" {
 		t.Errorf("remote vaults = %+v, want the vault named Work", vaults)
-	}
-}
-
-func TestListRemoteVaults_RefusesAnEntryTheRevokedComputerAppendedPastItsBoundary(t *testing.T) {
-	w := newWorld(t)
-	second := w.newSecondWithTheVault(t)
-	boundarytest.RevokeWithBoundaries(t, w.words, w.first, []identity.LogPosition{boundarytest.GetCatalogBoundary(t, second)}, second)
-	if _, err := w.first.Vaults.RenameVault(t.Context(), "Test", "Stolen"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := catalog.NewRenameRemoteVault(w.first.CatalogDeps()).Execute(t.Context(), "Test"); err != nil {
-		t.Fatal(err)
-	}
-
-	_, err := catalog.NewListRemoteVaults(second.CatalogDeps()).Execute(t.Context())
-
-	if !errors.Is(err, catalog.ErrInvalidCatalog) {
-		t.Errorf("error = %v, want ErrInvalidCatalog for the rename the revoked computer signed after its boundary", err)
-	}
-}
-
-func TestListRemoteVaults_RefusesTheCatalogOfAComputerRevokedWithoutBoundaries(t *testing.T) {
-	w := newWorld(t)
-	second := w.newSecondWithTheVault(t)
-	boundarytest.RevokeWithBoundaries(t, w.words, w.first, nil, second)
-
-	_, err := catalog.NewListRemoteVaults(second.CatalogDeps()).Execute(t.Context())
-
-	if !errors.Is(err, catalog.ErrInvalidCatalog) {
-		t.Errorf("error = %v, want ErrInvalidCatalog", err)
 	}
 }

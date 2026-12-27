@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
@@ -18,17 +17,11 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/besthealth"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/unlink"
 )
 
 func TestStopSyncing_WaitsForTheHolderOfTheVaultBeforeForgettingIt(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, "first", nil)
-	state := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
-	id := vault.Vault().ID
-	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
-		t.Fatal(err)
-	}
+	state, id := newLinkedVault(t, vaultlink.KindOwn)
 	unlock, err := state.LockVault(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
@@ -52,12 +45,7 @@ func TestStopSyncing_WaitsForTheHolderOfTheVaultBeforeForgettingIt(t *testing.T)
 }
 
 func TestStopSyncing_CancelsTheRunningPassBeforeForgettingTheVault(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, "first", nil)
-	state := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
-	id := vault.Vault().ID
-	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
-		t.Fatal(err)
-	}
+	state, id := newLinkedVault(t, vaultlink.KindOwn)
 	passCtx, unlockPass, err := state.LockPass(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
@@ -83,12 +71,7 @@ func TestStopSyncing_CancelsTheRunningPassBeforeForgettingTheVault(t *testing.T)
 }
 
 func TestLeave_CancelsActivePassBeforeRemovingShare(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, "first", nil)
-	state := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
-	id := vault.Vault().ID
-	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00", Kind: vaultlink.KindReceived}); err != nil {
-		t.Fatal(err)
-	}
+	state, id := newLinkedVault(t, vaultlink.KindReceived)
 	passCtx, unlockPass, err := state.LockPass(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
@@ -121,12 +104,8 @@ func (failingVaults) RemoveVault(context.Context, domain.VaultID) (string, error
 }
 
 func TestLeave_RestoresTheLinkFromTheStartWhenTheHostKeepsTheVault(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, "first", nil)
-	state := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
-	id := vault.Vault().ID
-	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00", Kind: vaultlink.KindReceived, ServerSeq: 7}); err != nil {
-		t.Fatal(err)
-	}
+	state, food := newReceivedVault(t)
+	id := food.ID
 	leave := unlink.NewLeave(unlink.Deps{Links: state, Forget: state, Vaults: failingVaults{&recordingVaults{}}, Cloud: nil, Locker: state, Errors: nil})
 
 	if err := leave.Execute(t.Context(), id); err == nil {
@@ -495,12 +474,7 @@ func (acceptingHealth) Report(context.Context, health.Item) error { return nil }
 func (acceptingHealth) Clear(context.Context, string) error       { return nil }
 
 func TestStopSyncing_ClearsTheErrorsOfTheVault(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, "recipes", nil)
-	state := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
-	id := vault.Vault().ID
-	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
-		t.Fatal(err)
-	}
+	state, id := newLinkedVault(t, vaultlink.KindOwn)
 	reports := besthealth.New(acceptingHealth{}, func(string, error) {})
 	full := health.Item{Key: healthkey.Create("storage-full", string(id)), Severity: health.Error, Text: "Cloud storage is full", Detail: "", Action: nil}
 	if err := reports.Report(t.Context(), full); err != nil {

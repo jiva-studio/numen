@@ -2,7 +2,7 @@
 /** The setup file, loaded where streams are missing and a body is parsed in another realm. */
 import { existsSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { UNIT_TESTS } from './vitest'
 
 const STREAMS = [
@@ -26,6 +26,7 @@ describe('the setup file of the unit tests', () => {
     expect(await Response.json(BODY).json()).not.toStrictEqual(BODY)
     for (const name of STREAMS) Reflect.deleteProperty(globalThis, name)
 
+    vi.resetModules()
     await import('./vitestSetup')
   })
 

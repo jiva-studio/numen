@@ -333,6 +333,9 @@ describe('a page the plex cannot stand a box in', () => {
   })
 
   it('gives nothing where there is no document at all', () => {
+    stubCanvas()
+    stubStyles()
+    setTheme()
     vi.mocked(hasDocument).mockReturnValueOnce(false)
 
     expect(widths()).toBeUndefined()

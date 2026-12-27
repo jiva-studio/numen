@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/healthkeytest"
 )
 
@@ -11,7 +12,9 @@ import (
 // longer than 32 characters (libs/core/kernel/domain/plugin/health.go, CheckHealthKey).
 func TestEveryHealthKeyOfAVaultIsValid(t *testing.T) {
 	const ulid = "01M7WEFFR86SKR8EG3SV5HF4XS"
-	for _, prefix := range []string{keyConflicts, keyUnverified, keyCaseClash, keyStorageFull, keyUploadReservationsFull} {
+	for _, prefix := range []string{
+		keyConflicts, keyUnverified, keyCaseClash, keyStorageFull, keyUploadReservationsFull, keyRejected, keyOtherIdentity, share.RotationPendingKey,
+	} {
 		if key := healthkey.Create(prefix, ulid); !healthkeytest.IsValid(key) {
 			t.Errorf("the key %q of the prefix %q is not valid", key, prefix)
 		}

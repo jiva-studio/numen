@@ -6,12 +6,11 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 )
 
 func getSealedState() []byte { return bytes.Repeat([]byte{0x5a}, 80) }
@@ -31,13 +30,13 @@ func TestWriteOwnedShares_KeepsASealedStateThatAnotherStateOpens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, second := hosttest.CreateOnDisk(t, "first", nil), hosttest.CreateOnDisk(t, "second", nil)
+	host := storetest.NewHost("first", "second")
 	shareID := bytes.Repeat([]byte{7}, 16)
-	if err := hoststore.NewAccount(newState(first, second)).WriteOwnedShares(t.Context(), []share.OwnedShare{sealOwnedShare(t, keys, shareID, 4)}); err != nil {
+	if err := hoststore.NewAccount(hoststore.New(host)).WriteOwnedShares(t.Context(), []share.OwnedShare{sealOwnedShare(t, keys, shareID, 4)}); err != nil {
 		t.Fatal(err)
 	}
 
-	rows, err := hoststore.NewAccount(hoststore.New(synctest.Host{Root: first})).ReadOwnedShares(t.Context())
+	rows, err := hoststore.NewAccount(hoststore.New(selectVault(host, "first"))).ReadOwnedShares(t.Context())
 	if err != nil || len(rows) != 1 || rows[0].Version != 4 || rows[0].ShareRootID != hex.EncodeToString(shareID) {
 		t.Fatalf("rows = %+v, error = %v, want the row of the share at version 4", rows, err)
 	}
@@ -58,7 +57,7 @@ func TestWriteOwnedShares_KeepsTheRowOfAHigherVersionAndTheRowsOfOtherShares(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	state := newState(hosttest.CreateOnDisk(t, "first", nil))
+	state := hoststore.New(storetest.NewHost("first"))
 	food, books := bytes.Repeat([]byte{7}, 16), bytes.Repeat([]byte{8}, 16)
 	newer := sealOwnedShare(t, keys, food, 6)
 	if err := hoststore.NewAccount(state).WriteOwnedShares(t.Context(), []share.OwnedShare{newer, sealOwnedShare(t, keys, books, 2)}); err != nil {

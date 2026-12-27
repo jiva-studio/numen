@@ -519,11 +519,16 @@ describe('createSubmenuAim safe triangle and close grace', () => {
     h.aim.clear()
     h.aim.onRowHover(PARENT_B, new MouseEvent('mousemove', { clientX: 150, clientY: 95 }))
     expect(h.getActiveId()).toBe('share')
+  })
 
-    // Works safely where there is no window
-    vi.mocked(hasWindow).mockReturnValue(false)
-    expect(() => h.aim.onSubmenuOpened()).not.toThrow()
-    expect(() => h.aim.clear()).not.toThrow()
-    vi.mocked(hasWindow).mockReturnValue(true)
+  it('listens to no pointer where there is no window', () => {
+    const addListener = vi.spyOn(window, 'addEventListener')
+    const h = createAimHarness()
+    vi.mocked(hasWindow).mockReturnValueOnce(false)
+
+    h.aim.onSubmenuOpened()
+
+    expect(addListener).not.toHaveBeenCalled()
+    addListener.mockRestore()
   })
 })
