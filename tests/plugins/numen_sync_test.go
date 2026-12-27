@@ -36,7 +36,7 @@ type syncStand struct {
 	payment       string
 }
 
-func TestSyncSendsANoteWrittenWhileNumenWasClosed(t *testing.T) {
+func TestSyncSendsANoteCreatedWhileNumenWasClosed(t *testing.T) {
 	first, second := startTwoSyncedComputers(t, map[string]string{"Beds.md": "Rows of beans.\n"})
 	second.waitForNote(t, "Beds.md", "Rows of beans.\n")
 
@@ -59,8 +59,6 @@ func TestSyncSendsANoteWrittenWhileNumenWasClosed(t *testing.T) {
 	}
 }
 
-// startTwoSyncedComputers starts two installations of one person whose vaults are one synced vault. The first one has
-// the notes and buys the plan, the second one starts with an empty vault and the recovery words.
 func startTwoSyncedComputers(t *testing.T, notes map[string]string) (*core, *core) {
 	t.Helper()
 	stand := readSyncStand(t)
