@@ -114,6 +114,7 @@ func (c Config) OpenShell(exec *PluginExecution, prefs *PluginPreferences, endpo
 	api.Runs = ensureindexed.NewRuns(ctx, vaults.IndexVault)
 	reads.Report = ensureindexed.NewReportRead(api.Runs, &api.Changes)
 	api.Ensure = ensureindexed.New(api.Runs, db.Notes().Queries(), api.Window, &api.Changes)
+	api.Ensure = nil
 	vaultList := vaultregistry.NewList(ports.Vaults)
 	api.Vaults = &vaultList
 	api.ResolveLinks = query.NewResolveVaultLinks(ports.Vaults, query.NewResolveLinks(db.Notes().Queries()))

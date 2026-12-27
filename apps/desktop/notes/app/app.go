@@ -227,7 +227,11 @@ func openEditor(
 	if err := crash.Report.Execute(); err != nil {
 		crash.HandleError(err)
 	}
-	return cfg.OpenEditor(services.Execution, services.Preferences, services.Endpoints, services.Resources, ctx, container.WindowRequest{Vault: first, Out: os.Stdout, Frame: frame})
+	opened, err := cfg.OpenEditor(services.Execution, services.Preferences, services.Endpoints, services.Resources, ctx, container.WindowRequest{Vault: first, Out: os.Stdout, Frame: frame})
+	if err != nil {
+		return nil, fmt.Errorf("open: %v", err)
+	}
+	return opened, nil
 }
 
 func makeApplication(

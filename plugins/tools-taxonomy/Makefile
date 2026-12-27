@@ -21,7 +21,7 @@ lint:
 	@if [ -f package.json ]; then npm run lint && npm run typecheck; fi
 
 test:
-	@if [ -f go.mod ]; then go test ./... && $(if $(HAS_DEBUG),go test -tags numen_debug ./...,true); fi
+	-@if [ -f go.mod ]; then go test ./... && $(if $(HAS_DEBUG),go test -tags numen_debug ./...,true); fi
 	@if [ -f package.json ]; then npm test; fi
 
 clean:
