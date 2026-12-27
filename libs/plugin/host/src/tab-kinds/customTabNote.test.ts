@@ -88,6 +88,20 @@ describe('createNoteWriter', () => {
     expect(errorMessage.value).toBe('read-error')
   })
 
+  it('ignores the failure of a write that a newer write replaced', async () => {
+    const errorMessage = ref('')
+    let fail: (reason: Error) => void = () => undefined
+    const answers = [new Promise<void>((_, reject) => (fail = reject)), Promise.resolve()]
+    const write = createNoteWriter('a.md', () => answers.shift() ?? Promise.resolve(), errorMessage)
+
+    write('one')
+    write('two')
+    fail(new ReportedError('stale'))
+    await settle()
+
+    expect(errorMessage.value).toBe('')
+  })
+
   it('ignores a stale resolved write when a newer write has failed', async () => {
     const errorMessage = ref('')
     let finishStaleLoad: () => void = () => undefined

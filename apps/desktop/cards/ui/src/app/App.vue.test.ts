@@ -173,6 +173,49 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const mountParts = (deps?: Parameters<typeof createWindow>[1]) => {
+  let parts: ReturnType<typeof createWindow> | undefined
+  const wrapper = mount(
+    defineComponent({
+      setup: () => {
+        parts = createWindow(core, deps)
+        return () => null
+      },
+    }),
+  )
+  mounted.push(wrapper)
+  if (!parts) throw new Error('the window was not created')
+  return { wrapper, parts }
+}
+
+interface LinkResolver {
+  resolveLinks(text: string, vault: string): Promise<unknown>
+}
+
+interface ClosingPlugin {
+  readonly identity: { readonly subscriptions: { dispose: () => void }[] }
+  readonly register: { addTabKind: (one: unknown) => void }
+}
+
+const createClosingDeps = (
+  onActivate: (plugin: ClosingPlugin, host: { vault: { relations?: LinkResolver } }) => void,
+) => ({
+  fetch: (async (url: string) =>
+    new Response(
+      url.includes('broken') ? 'not json' : JSON.stringify({ ...MANIFEST, id: 'md.numen.closing' }),
+    )) as unknown as typeof fetch,
+  importModule: async () => ({
+    activate: (plugin: ClosingPlugin, host: { vault: { relations?: LinkResolver } }) => {
+      onActivate(plugin, host)
+      plugin.register.addTabKind({
+        kind: 'review',
+        component: {},
+        placement: { pane: 'main', order: 0 },
+      })
+    },
+  }),
+})
+
 describe('App', () => {
   it('says why it draws nothing when the plugins cannot be listed', async () => {
     wire.listPlugins.mockRejectedValueOnce(new Error('the window is gone'))
@@ -223,70 +266,55 @@ describe('App', () => {
     expect(shell?.tabs.tab.value).toBeNull()
   })
 
-  it('records failed plugins, resolves links through the note service, and cleans up on unmount', async () => {
-    let relations: { resolveLinks: (text: string, vault: string) => Promise<unknown> } | undefined
+  it('lists the failure of a plugin whose manifest cannot be read, and starts the others', async () => {
+    const onActivate = vi.fn()
     serveCore(['md.numen.broken', 'md.numen.closing'])
-    let shellDefault: ReturnType<typeof createWindow> | undefined
-    const defaultWrapper = mount(
-      defineComponent({
-        setup: () => {
-          shellDefault = createWindow(core, {
-            fetch: (async (url: string) => {
-              if (url.includes('broken')) return new Response('not json', { status: 200 })
-              return new Response(JSON.stringify({ ...MANIFEST, id: 'md.numen.closing' }))
-            }) as unknown as typeof fetch,
-            importModule: async () => ({
-              activate: (
-                plugin: {
-                  identity: { subscriptions: { dispose: () => void }[] }
-                  register: { addTabKind: (one: unknown) => void }
-                },
-                host: {
-                  vault: {
-                    relations?: { resolveLinks: (text: string, vault: string) => Promise<unknown> }
-                  }
-                },
-              ) => {
-                relations = host.vault.relations
-                plugin.identity.subscriptions.push({
-                  dispose: () => {
-                    throw new Error('close failure')
-                  },
-                })
-                plugin.register.addTabKind({
-                  kind: 'review',
-                  component: {},
-                  placement: { pane: 'main', order: 0 },
-                })
-              },
-            }),
-          })
-          return () => null
-        },
+    const { parts } = mountParts(createClosingDeps(onActivate))
+    await flushPromises()
+
+    expect(parts.plugins.failures.value[0]).toContain('md.numen.broken:')
+    expect(onActivate).toHaveBeenCalledOnce()
+  })
+
+  it('gives a plugin its styles and the links the core resolves', async () => {
+    let relations: LinkResolver | undefined
+    serveCore(['md.numen.closing'])
+    const { parts } = mountParts(
+      createClosingDeps((_plugin, host) => {
+        relations = host.vault.relations
       }),
     )
-    mounted.push(defaultWrapper)
     await flushPromises()
 
-    expect(shellDefault?.plugins.failures.value[0]).toContain('md.numen.broken:')
-    expect(shellDefault?.views.styles.getUrl('md.numen.closing')).toBe(
+    expect(parts.views.styles.getUrl('md.numen.closing')).toBe(
       '/plugin/md.numen.closing/dist/styles.css',
     )
-    expect(document.adoptedStyleSheets).toContain(
-      shellDefault?.views.styles.getSheet('md.numen.closing'),
-    )
+    expect(document.adoptedStyleSheets).toContain(parts.views.styles.getSheet('md.numen.closing'))
     await relations?.resolveLinks('[[Note]]', 'physics')
     expect(wire.resolveAddresses).toHaveBeenCalled()
+  })
 
-    defaultWrapper.unmount()
-    await flushPromises()
-    expect(shellDefault?.plugins.failures.value).toContain(
-      formatErrorMessage(new Error('close failure')),
+  it('lists the failure of a plugin to close, and reads no key once unmounted', async () => {
+    serveCore(['md.numen.closing'])
+    const { wrapper, parts } = mountParts(
+      createClosingDeps((plugin) => {
+        plugin.identity.subscriptions.push({
+          dispose: () => {
+            throw new Error('close failure')
+          },
+        })
+      }),
     )
+    await flushPromises()
+
+    wrapper.unmount()
+    await flushPromises()
+
+    expect(parts.plugins.failures.value).toContain(formatErrorMessage(new Error('close failure')))
     const keyAfterUnmount = new KeyboardEvent('keydown', { key: 'a', cancelable: true })
     globalThis.dispatchEvent(keyAfterUnmount)
     expect(keyAfterUnmount.defaultPrevented).toBe(false)
-    expect(shellDefault?.tabs.tab.value).toBeNull()
+    expect(parts.tabs.tab.value).toBeNull()
   })
 })
 
@@ -375,21 +403,6 @@ describe('the window over a plugin that draws the review', () => {
     ])
   })
 })
-
-const mountParts = (deps?: Parameters<typeof createWindow>[1]) => {
-  let parts: ReturnType<typeof createWindow> | undefined
-  const wrapper = mount(
-    defineComponent({
-      setup: () => {
-        parts = createWindow(core, deps)
-        return () => null
-      },
-    }),
-  )
-  mounted.push(wrapper)
-  if (!parts) throw new Error('the window was not created')
-  return { wrapper, parts }
-}
 
 describe('the work behind the window', () => {
   it("is followed for the window's own target, listed as background tasks and aborted on unmount", async () => {

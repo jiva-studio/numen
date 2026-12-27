@@ -300,6 +300,11 @@ describe('the lists the palette offers for a setting', () => {
   })
 })
 
+const PLUGINS: readonly PluginInfo[] = [
+  { ...SCANNER, id: 'plugin.other', name: 'Other Plugin', settings: [] },
+  { ...SCANNER, id: 'plugin.ocr', name: 'OCR Plugin', settings: [] },
+]
+
 describe('the settings tab', () => {
   it('reads and writes the rest of the file through the settings the window holds', async () => {
     vi.useFakeTimers()
@@ -320,70 +325,58 @@ describe('the settings tab', () => {
     }
   })
 
-  it('delegates settings tab installation actions, path choosing, plugin data, and error reporting', async () => {
+  it('shows the settings views of the plugins and the catalog', () => {
     const getSettingsViews = vi.fn(() => new Map())
-    const { api, settings, core, writerFns } = createSettings(
-      { getSettingsViews },
-      { windowService: { getCurrentVault: () => ({ vaultId: 'writing' }) } },
-    )
-    await api.window.shownVault.getShownVault()
+    const { settings } = createSettings({ getSettingsViews })
+    const { plugin } = settings.configured.state.installation
+
+    expect(plugin.getSettingsViews).toBe(getSettingsViews)
+    expect(plugin.catalog).toBeDefined()
+  })
+
+  it('reads a setting the core confirmed, with no write pending', () => {
+    const { settings } = createSettings()
     const { installation } = settings.configured.state
 
-    expect(installation.plugin.getSettingsViews).toBe(getSettingsViews)
-    expect(installation.plugin.catalog).toBeDefined()
-
     settings.rest.state.target.value = { a: { b: 'committed-val' } }
+
     expect(installation.settings.getConfirmedSetting?.(['a', 'b'])).toBe('committed-val')
     expect(installation.settings.isPending?.(['a', 'b'])).toBe(false)
+  })
 
-    const ocrPlugins: readonly PluginInfo[] = [
-      {
-        id: 'plugin.other',
-        name: 'Other Plugin',
-        version: '1.0.0',
-        description: '',
-        isActive: true,
-        capabilities: [],
-        hasFrontend: false,
-        hasBackend: false,
-        settings: [],
-      },
-      {
-        id: 'plugin.ocr',
-        name: 'OCR Plugin',
-        version: '1.0.0',
-        description: '',
-        isActive: true,
-        capabilities: [],
-        hasFrontend: false,
-        hasBackend: false,
-        settings: [],
-      },
-    ]
+  it.each([
+    ['plugin.ocr', 'Failed to start', 'OCR Plugin stopped: failed to start'],
+    ['unknown.id', 'Failed unknown', 'unknown.id stopped: failed unknown'],
+  ])('reports why the plugin %s did not start again', async (id, error, message) => {
+    const { settings, core, writerFns } = createSettings()
     vi.mocked(core.getSettings).mockImplementation(async () => ({
       written: '{}',
       path: '/vault/.numen/settings.json',
-      plugins: ocrPlugins,
+      plugins: PLUGINS,
     }))
-    settings.rest.state.plugins.value = ocrPlugins
-    vi.mocked(core.retryPlugin).mockResolvedValueOnce({ ok: false, error: 'Failed to start' })
-    await (installation.plugin.retryPlugin('plugin.ocr') as unknown as Promise<void>)
-    expect(core.retryPlugin).toHaveBeenCalledWith('plugin.ocr')
-    expect(writerFns.plugins).toHaveBeenCalledWith('OCR Plugin stopped: failed to start', 'warning')
+    settings.rest.state.plugins.value = PLUGINS
+    vi.mocked(core.retryPlugin).mockResolvedValueOnce({ ok: false, error })
 
-    vi.mocked(core.retryPlugin).mockResolvedValueOnce({ ok: false, error: 'Failed unknown' })
-    await (installation.plugin.retryPlugin('unknown.id') as unknown as Promise<void>)
-    expect(writerFns.plugins).toHaveBeenCalledWith('unknown.id stopped: failed unknown', 'warning')
+    await (settings.configured.state.installation.plugin.retryPlugin(
+      id,
+    ) as unknown as Promise<void>)
 
+    expect(core.retryPlugin).toHaveBeenCalledWith(id)
+    expect(writerFns.plugins).toHaveBeenCalledWith(message, 'warning')
+    settings.close()
+  })
+
+  it('reads the settings once after a path is chosen, and not after the choice is cancelled', async () => {
     vi.useFakeTimers()
     try {
-      vi.mocked(core.getSettings).mockClear()
+      const { settings, core } = createSettings()
+      const { plugin } = settings.configured.state.installation
       vi.mocked(core.choosePluginPath).mockResolvedValueOnce({
         path: '/folder',
         isChosen: true,
         problem: '',
       })
-      expect(await installation.plugin.choosePath('plugin.ocr', 'dir')).toBe('')
+      expect(await plugin.choosePath('plugin.ocr', 'dir')).toBe('')
       expect(core.getSettings).toHaveBeenCalledTimes(1)
       vi.advanceTimersByTime(1500)
       expect(core.getSettings).toHaveBeenCalledTimes(1)
@@ -393,36 +386,52 @@ describe('the settings tab', () => {
         isChosen: false,
         problem: 'cancelled',
       })
-      expect(await installation.plugin.choosePath('plugin.ocr', 'dir')).toBe('cancelled')
+      expect(await plugin.choosePath('plugin.ocr', 'dir')).toBe('cancelled')
       expect(core.getSettings).toHaveBeenCalledTimes(1)
       settings.close()
     } finally {
       vi.useRealTimers()
     }
+  })
 
+  it('answers with the reason when the path dialog fails', async () => {
+    const { settings, core } = createSettings()
     vi.mocked(core.choosePluginPath).mockRejectedValueOnce(createLostConnection('dialog crashed'))
-    expect(await installation.plugin.choosePath('plugin.ocr', 'dir')).toBe(
-      'Numen is not responding; retrying',
-    )
 
-    expect(await installation.plugin.files.getPluginData('plugin.ocr')).toBe(5)
+    expect(
+      await settings.configured.state.installation.plugin.choosePath('plugin.ocr', 'dir'),
+    ).toBe('Numen is not responding; retrying')
+  })
+
+  it('reads and deletes the data of a plugin in the vault the window shows', async () => {
+    const { api, settings, core } = createSettings(
+      {},
+      { windowService: { getCurrentVault: () => ({ vaultId: 'writing' }) } },
+    )
+    await api.window.shownVault.getShownVault()
+    const { files } = settings.configured.state.installation.plugin
+
+    expect(await files.getPluginData('plugin.ocr')).toBe(5)
     expect(core.getPluginData).toHaveBeenCalledWith('plugin.ocr')
 
-    expect(await installation.plugin.files.deletePluginData('plugin.ocr')).toBe('')
+    expect(await files.deletePluginData('plugin.ocr')).toBe('')
     expect(core.deletePluginData).toHaveBeenCalledWith('plugin.ocr')
 
     vi.mocked(core.deletePluginData).mockRejectedValueOnce(
       createLostConnection('permission denied'),
     )
-    expect(await installation.plugin.files.deletePluginData('plugin.ocr')).toBe(
-      'Numen is not responding; retrying',
-    )
+    expect(await files.deletePluginData('plugin.ocr')).toBe('Numen is not responding; retrying')
+  })
 
+  it('reports a setting that could not be saved', async () => {
+    const { settings, core, writerFns } = createSettings()
     vi.mocked(core.updateSettings).mockRejectedValueOnce(createLostConnection('write failed'))
-    const failed = installation.settings.write([
+
+    const failed = settings.configured.state.installation.settings.write([
       { at: ['app', 'performance', 'profile'], value: '"eco"' },
     ]) as unknown as Promise<void>
     await failed.catch(() => undefined)
+
     await vi.waitFor(() =>
       expect(writerFns.configured).toHaveBeenCalledWith(
         'Setting not saved: Numen is not responding; retrying',

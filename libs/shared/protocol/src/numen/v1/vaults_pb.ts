@@ -126,6 +126,7 @@ export type AddVaultRequest = Message<"numen.v1.AddVaultRequest"> & {
   /**
    * managed_by makes the vault one that only the plugin with this id writes. It is honored on the host endpoint only,
    * where it must equal the id of the plugin of the token and the plugin needs vault:manage; a window request ignores it.
+   * There an empty value for a vault the plugin manages makes it a vault anyone may write.
    *
    * @generated from field: string managed_by = 3;
    */

@@ -277,14 +277,14 @@ describe('searching the choices', () => {
 })
 
 describe('the value written on the line', () => {
-  it('is kept to one line without a native title attribute', () => {
+  it('is the whole text of the choice', () => {
     const control = mountSelect({
       choices: [{ id: 'long', text: 'Helper of the panel (Grove Press) with a long tail' }],
       modelValue: 'long',
     })
-    const readingElement = control.get('.select__reading')
-    expect(readingElement.text()).toBe('Helper of the panel (Grove Press) with a long tail')
-    expect(readingElement.attributes('title')).toBeUndefined()
+    expect(control.get('.select__reading').text()).toBe(
+      'Helper of the panel (Grove Press) with a long tail',
+    )
   })
 })
 

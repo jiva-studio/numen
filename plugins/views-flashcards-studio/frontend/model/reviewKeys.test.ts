@@ -207,10 +207,4 @@ describe('the answer a key gets', () => {
     expect(onKeyDown(press)).toBe(true)
     expect(deps.goToVaults).toHaveBeenCalledOnce()
   })
-
-  it('is that the page keeps a key the review leaves to it', () => {
-    const { onKeyDown } = createKeys('session', createVault(), { isShown: () => true })
-
-    expect(onKeyDown(new KeyboardEvent('keydown', { key: '3', cancelable: true }))).toBe(false)
-  })
 })

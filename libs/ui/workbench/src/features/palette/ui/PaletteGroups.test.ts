@@ -302,6 +302,16 @@ describe('what the palette says about itself', () => {
     }
   })
 
+  it('draws no title row for an untitled group', async () => {
+    mountPalette({ groups: [{ ...SECTIONS[0]!, title: '' }] })
+    await settle()
+
+    expect(document.body.querySelector('[data-palette="title"]')).toBeNull()
+    expect(document.body.querySelector('[role="group"]')?.hasAttribute('aria-labelledby')).toBe(
+      false,
+    )
+  })
+
   it('passes a pointer over an item that cannot be chosen', async () => {
     mountPalette()
     await settle()

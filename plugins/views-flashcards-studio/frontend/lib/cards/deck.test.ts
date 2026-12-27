@@ -1,6 +1,6 @@
 /** What a deck evaluates to, as plain values. No DOM, no measurement. */
 import { describe, expect, it } from 'vitest'
-import { getBlanks, getCardFieldValues, NO_DECK_PROBLEMS } from './deck'
+import { DECK_WORDS, getBlanks, getCardFieldValues, NO_DECK_PROBLEMS } from './deck'
 
 describe('getCardFieldValues', () => {
   const FIELDS = ['Height', 'Weight']
@@ -65,12 +65,14 @@ describe('getBlanks', () => {
   })
 })
 
-describe('NO_DECK_PROBLEMS', () => {
-  it('holds nothing against any card and nothing against any value', () => {
-    expect(NO_DECK_PROBLEMS.at.size).toBe(0)
-    expect(NO_DECK_PROBLEMS.under.size).toBe(0)
+describe('DECK_WORDS', () => {
+  it('names the card model a card asks for, where it asks for one', () => {
+    expect(DECK_WORDS.describeUnknown(null)).toBe('Cut by no card model')
+    expect(DECK_WORDS.describeUnknown('Animal')).toBe('No card model called Animal')
   })
+})
 
+describe('NO_DECK_PROBLEMS', () => {
   it('remains for every caller at once, so nothing can be put into it', () => {
     const problems = NO_DECK_PROBLEMS.at as Map<string, readonly string[]>
     expect(() => problems.set('llama', ['put here by one caller'])).toThrow()

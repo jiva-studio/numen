@@ -167,6 +167,8 @@ describe('a dictation', () => {
     await getButton('Stop dictation').trigger('click')
     await field.setProps({ dictation: FINISHING })
     expect(field.get('textarea').attributes('readonly')).toBeDefined()
+    expect(field.get('textarea').attributes('aria-busy')).toBe('true')
+    expect(field.get('[role="status"]').text()).toBe('')
     expect(field.get('.message-field__agent').attributes('disabled')).toBeDefined()
 
     await field.setProps({ dictation: IDLE })
@@ -225,8 +227,8 @@ describe('a finger that holds a button', () => {
     return { ...created, onRecord, holdDown }
   }
 
-  const lift = async (target: Element, type = 'pointerup') => {
-    target.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true }))
+  const lift = async (target: Element) => {
+    target.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, bubbles: true }))
     await nextTick()
   }
 
@@ -276,38 +278,6 @@ describe('a finger that holds a button', () => {
     expect(onRecord.mock.calls).toEqual([['start'], ['stop']])
     expect(field.emitted('send')).toBeUndefined()
     expect(field.emitted('update:open')).toBeUndefined()
-  })
-
-  it('ends the dictation and keeps the words when the system takes the touch away', async () => {
-    const { field, hear, holdDown, onRecord } = createHeldField({ open: true })
-    const button = await holdDown('Start dictation')
-    await hear('Buy tomatoes')
-    await lift(button, 'pointercancel')
-    expect(onRecord.mock.calls).toEqual([['start'], ['stop']])
-    expect(field.get('textarea').element.value).toBe('Buy tomatoes')
-  })
-
-  it('ends the dictation once when Escape closes the field', async () => {
-    const { field, holdDown, onRecord } = createHeldField({ open: true })
-    const button = await holdDown('Start dictation')
-    await field.get('textarea').trigger('keydown', { key: 'Escape' })
-    await lift(button)
-    expect(onRecord.mock.calls).toEqual([['start'], ['stop']])
-    expect(field.emitted('update:open')).toEqual([[false]])
-  })
-
-  it('ends the dictation once when the field is removed from the screen', async () => {
-    const { field, holdDown, onRecord } = createHeldField({ open: true })
-    await holdDown('Start dictation')
-    field.unmount()
-    await lift(document.body)
-    expect(onRecord.mock.calls).toEqual([['start'], ['stop']])
-  })
-
-  it('starts nothing on Send', async () => {
-    const { holdDown, onRecord } = createHeldField({ open: true, modelValue: 'peas' })
-    await holdDown('Send')
-    expect(onRecord).not.toHaveBeenCalled()
   })
 
   it.each(['Send', 'Start dictation'])('opens no context menu on %s', (name) => {

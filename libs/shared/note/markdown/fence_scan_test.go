@@ -288,3 +288,23 @@ func TestAFenceInsideABlockQuoteClosesWhenTheQuoteCloses(t *testing.T) {
 		"quote in an item, lazy marker": "- > ```\n> [[Shown]]\n",
 	})
 }
+
+func TestAFenceIsClosedByTheMarksThatOpenedIt(t *testing.T) {
+	for name, cross := range map[string]func(*Fence, string) bool{
+		"text":  (*Fence).IsCrossedBy,
+		"bytes": func(f *Fence, line string) bool { return f.IsCrossedByBytes([]byte(line)) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			var f Fence
+			if !cross(&f, "```") {
+				t.Error("backticks did not open the fence")
+			}
+			if cross(&f, "~~~") || !f.IsInside() {
+				t.Error("tildes closed a fence of backticks")
+			}
+			if !cross(&f, "```") || f.IsInside() {
+				t.Error("backticks did not close the fence")
+			}
+		})
+	}
+}

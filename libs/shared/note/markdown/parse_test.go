@@ -303,3 +303,9 @@ func TestTheParsedBodyIsTheEndOfTheFileWithItsLineEndings(t *testing.T) {
 		t.Errorf("body = %q, want %q", n.Body, want)
 	}
 }
+
+func TestTextBeforeADelimiterIsTheBody(t *testing.T) {
+	if got := markdown.Parse(domain.FileStat{}, []byte("not-delim\n---\n")).Body; got != "not-delim\n---\n" {
+		t.Errorf("body = %q", got)
+	}
+}

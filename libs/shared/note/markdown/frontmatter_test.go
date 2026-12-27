@@ -350,3 +350,31 @@ func TestOnlyTheAddressKeyIsRewritten(t *testing.T) {
 		t.Errorf("the note stopped being readable: %v", err)
 	}
 }
+
+// A key's span is the lines its own value continues onto. A note whose keys are
+// written in another script keeps every byte outside the one being written.
+func TestAKeyInAnotherScriptOwnsItsOwnLines(t *testing.T) {
+	raw := "---\nзаметка: |\n  первая мысль\n  вторая мысль\ntitle: Мхи\nμονοπάτι: Φτέρες\n---\nтекст\n"
+	want := "---\nзаметка: |\n  первая мысль\n  вторая мысль\ntitle: Папоротники\nμονοπάτι: Φτέρες\n---\nтекст\n"
+
+	d, err := Open([]byte(raw))
+	if err != nil {
+		t.Fatalf("opening: %v", err)
+	}
+	if err := d.Frontmatter().SetTitle("Папоротники"); err != nil {
+		t.Fatalf("writing the title: %v", err)
+	}
+	if got := string(d.Bytes()); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestUnreadableFrontmatterKeepsTheErrorOfTheYAMLParser(t *testing.T) {
+	_, err := Open([]byte("---\n: [\n---\n"))
+	if multi, ok := errors.AsType[interface {
+		error
+		Unwrap() []error
+	}](err); !ok || len(multi.Unwrap()) != 2 {
+		t.Errorf("Open = %v, want an error that wraps ErrUnreadable and the YAML error", err)
+	}
+}

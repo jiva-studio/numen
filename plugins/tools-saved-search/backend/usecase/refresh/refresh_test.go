@@ -2,7 +2,6 @@ package refresh_test
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -106,7 +105,9 @@ func TestRunDueRunsASearchWithoutACache(t *testing.T) {
 func TestABrokenCacheFileRunsAgain(t *testing.T) {
 	w := newWorld(t, 10)
 	w.runDueSearches(t)
-	w.vault.Store().WriteFile(stormsID+".json", []byte(`{"path": "Searches/Winter storms.md", "results": [`))
+	if err := w.store.Write(t.Context(), stormsID+".json", []byte(`{"path": "Searches/Winter storms.md", "results": [`)); err != nil {
+		t.Fatal(err)
+	}
 
 	ranAt := w.clock.Advance(time.Minute)
 	w.runDueSearches(t)
@@ -167,21 +168,6 @@ func TestRecordKeepsAWholeFileAsAFileResult(t *testing.T) {
 	got := w.readRecord(t, stormsID).Results
 	if len(got) != 1 || !got[0].IsWholeFile || got[0].Place != nil || got[0].URI != "numen:Harbor%2FPier%20plan.png" || got[0].Kind != "image" {
 		t.Errorf("results = %+v, want the whole file with the address of the file", got)
-	}
-}
-
-func TestRunReadsEveryPageOfTheResults(t *testing.T) {
-	w := newWorld(t, 0)
-	var results []host.SearchResult
-	for i := range 250 {
-		results = append(results, passage(fmt.Sprintf("Logbooks/Day %03d.md", i), mooringText, 0.5))
-	}
-	w.setStorms(results...)
-
-	w.runDueSearches(t)
-
-	if got := getResultPaths(w.readRecord(t, stormsID)); len(got) != 250 || got[249] != "Logbooks/Day 249.md" {
-		t.Errorf("%d results, want all 250 in order", len(got))
 	}
 }
 

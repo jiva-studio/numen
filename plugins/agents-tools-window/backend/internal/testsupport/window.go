@@ -14,7 +14,8 @@ type FocusRequest struct {
 }
 
 // Window returns the values it is given and records the calls that move it. Err ends every call and ActivateErr
-// the activation of a tab.
+// the activation of a tab. Like every call to the host, a call with a canceled context returns the error of the
+// context.
 type Window struct {
 	Tabs         []host.OpenTab
 	ActiveID     string
@@ -27,7 +28,10 @@ type Window struct {
 }
 
 // ReadOpenTabs returns Tabs and ActiveID.
-func (w *Window) ReadOpenTabs(context.Context) ([]host.OpenTab, string, error) {
+func (w *Window) ReadOpenTabs(ctx context.Context) ([]host.OpenTab, string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, "", err
+	}
 	if w.Err != nil {
 		return nil, "", w.Err
 	}
@@ -35,7 +39,10 @@ func (w *Window) ReadOpenTabs(context.Context) ([]host.OpenTab, string, error) {
 }
 
 // ActivateTab records the id and returns the tab with it and ActiveID, which stays as it is.
-func (w *Window) ActivateTab(_ context.Context, id string) (host.OpenTab, string, error) {
+func (w *Window) ActivateTab(ctx context.Context, id string) (host.OpenTab, string, error) {
+	if err := ctx.Err(); err != nil {
+		return host.OpenTab{}, "", err
+	}
 	w.ActivatedIDs = append(w.ActivatedIDs, id)
 	if w.ActivateErr != nil {
 		return host.OpenTab{}, "", w.ActivateErr
@@ -50,13 +57,19 @@ func (w *Window) ActivateTab(_ context.Context, id string) (host.OpenTab, string
 }
 
 // FocusNote records the path and returns Note.
-func (w *Window) FocusNote(_ context.Context, path string) (host.FocusedNote, error) {
+func (w *Window) FocusNote(ctx context.Context, path string) (host.FocusedNote, error) {
+	if err := ctx.Err(); err != nil {
+		return host.FocusedNote{}, err
+	}
 	w.FocusedNotes = append(w.FocusedNotes, path)
 	return w.Note, w.Err
 }
 
 // FocusFile records the call.
-func (w *Window) FocusFile(_ context.Context, path string, spans []host.ByteSpan) error {
+func (w *Window) FocusFile(ctx context.Context, path string, spans []host.ByteSpan) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	w.FocusedFiles = append(w.FocusedFiles, FocusRequest{Path: path, Spans: spans})
 	return w.Err
 }

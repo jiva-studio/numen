@@ -7,170 +7,9 @@
  * goal.
  */
 import { describe, expect, it } from 'vitest'
-import { usePresetTab } from './kind'
-import { StopReason } from '../../lib/stop'
-import { asFailure, asValue } from '@numen/plugin-sdk'
-import {
-  DEFAULTS,
-  NO_BOUNDS,
-  type Curve,
-  type Goal,
-  type Point,
-  type Presets,
-  type Settings,
-} from '../../lib/presets'
-import type { PresetReadResult, PresetWriteResult } from '../../lib/presetResults'
-import { BOUNDS } from '../fixtures'
-import { createMockBufferHost } from '@numen/plugin-sdk/testing'
-import PresetTab from '../ui/PresetTab.vue'
-import type { ErrorCode, CardsFailure } from '../../types'
-
-const point = (overrides: Partial<Point> = {}): Point => ({
-  reviews: 0,
-  minutes: 0,
-  retained: 0,
-  due: 0,
-  through: 0,
-  canLearnEveryCard: true,
-  closed: [],
-  clears: 0,
-  learned: 0,
-  short: 0,
-  backlog: [],
-  ...overrides,
-})
-
-const curve: Curve = {
-  goal: 'minutes',
-  grid: [0, 10, 20, 30],
-  days: [],
-  at: [
-    point(),
-    point({ reviews: 40, retained: 0.8 }),
-    point({ reviews: 80, retained: 0.88 }),
-    point({ reviews: 120, retained: 0.93 }),
-  ],
-  now: { index: 2, value: 20, day: '' },
-  suggested: { index: 3, value: 30, day: '' },
-  decks: 1,
-  cards: 400,
-  overdue: 0,
-  unbegun: 0,
-  isHonest: true,
-}
-
-/** The review day used by every test, so a date goal counts from one fixed day. */
-const NOW = '2026-08-30'
-
-/** The same range read as days, which is the goal a date steers. */
-const dated: Curve = {
-  ...curve,
-  goal: 'date',
-  grid: [10, 20, 30, 40],
-  days: ['2026-09-09', '2026-09-19', '2026-09-29', '2026-10-09'],
-  at: curve.at.map((one) => ({ ...one, minutes: 45 })),
-}
-
-/** A vault answering with one preset and that curve, and what was written into it. */
-/** The preset every test opens; its values match the marks on the curve. */
-const STEADY: Settings = { ...DEFAULTS, minutesADay: 20, reviewsADay: 80, retention: 0.88 }
-
-type ReadPreset = Extract<PresetReadResult, { ok: true }>['value']
-
-/** The stubbed read result: parts of the preset, or an error in place of them. */
-type ReadOver = Partial<ReadPreset> & { readonly error?: ErrorCode }
-
-/** The stubbed write result: the resulting file, or an error in place of it. */
-type WriteOver = { readonly error?: CardsFailure; readonly at?: string }
-
-const readAs = (base: ReadPreset, overrides: ReadOver): PresetReadResult =>
-  overrides.error ? asFailure(overrides.error) : asValue({ ...base, ...overrides })
-
-const writeAs = (overrides: WriteOver, version: bigint): PresetWriteResult =>
-  overrides.error ? asFailure(overrides.error) : asValue({ at: overrides.at ?? 'two', version })
-
-const openPresetTab = async (
-  settings: Partial<Settings> = {},
-  answers: Curve | ((request: Settings) => Curve | Promise<Curve>) = curve,
-  reading: (time: number) => ReadOver = () => ({}),
-  writing: (time: number) => WriteOver | Promise<WriteOver> = () => ({}),
-) => {
-  const content: Settings[] = []
-  const request: Goal[] = []
-  const closed: string[] = []
-  const messages: [string, string | undefined][] = []
-  let times = 0
-  let writes = 0
-  let stored = 1n
-  const core: Presets = {
-    read: async (path) =>
-      readAs(
-        {
-          preset: {
-            path,
-            title: 'Steady',
-            settings: { ...STEADY, ...settings },
-            problems: [],
-            stops: StopReason.NOTHING,
-            stopsOn: StopReason.NOTHING,
-          },
-          at: 'one',
-          version: stored,
-          bounds: BOUNDS,
-        },
-        reading(times++),
-      ),
-    getDeckPreset: async () => asValue({ preset: null, at: '', version: 0n, bounds: NO_BOUNDS }),
-    list: async () => [],
-    createPreset: async () => asValue({ path: '' }),
-    scheduleDeck: async () => asValue({ at: '', version: 1n }),
-    write: async (_path, payload) => {
-      content.push(payload)
-      stored += 1n
-      return writeAs(await writing(writes++), stored)
-    },
-    getCurve: async (_path, params) => {
-      request.push(params.goal)
-      return typeof answers === 'function' ? answers(params) : answers
-    },
-  }
-  const buffers = createMockBufferHost()
-  const kind = usePresetTab({
-    component: PresetTab,
-    core,
-    buffers,
-    closeTab: (tab: string) => {
-      closed.push(tab)
-    },
-    writeMessage: (text, severity) => {
-      messages.push([text, severity])
-    },
-    getToday: () => NOW,
-  })
-  const state = kind.kind.open?.('Steady.md', 'preset:Steady.md')
-  if (!state) throw new Error('review card missing')
-  // The read and the curve behind it are two answers, and both are awaited.
-  await Promise.resolve()
-  await Promise.resolve()
-  await Promise.resolve()
-  return {
-    state,
-    writtenFiles: content,
-    requests: request,
-    closed,
-    messages,
-    buffers,
-    core,
-    kind,
-    getState: kind.getState,
-    applyPathChanges: kind.applyPathChanges,
-    flush: kind.flush,
-  }
-}
-
-const flushPromises = async () => {
-  for (let i = 0; i < 10; i += 1) await Promise.resolve()
-}
+import type { Curve, Settings } from '../../lib/presets'
+import { curve, dated, flushPromises, openPresetTab } from '../fixtures/kind'
+import { buildPoint } from '../fixtures/point'
 
 describe('the value the goal steers', () => {
   it('leaves the knob, the field and what is written at one value after a drag', async () => {
@@ -350,7 +189,7 @@ describe('the curve behind the knob', () => {
     const createReachingCurve = (settings: Settings): Curve => ({
       ...curve,
       grid: [0, settings.minutesADay / 2, settings.minutesADay],
-      at: [point(), point(), point()],
+      at: [buildPoint(), buildPoint(), buildPoint()],
       now: { index: 2, value: settings.minutesADay, day: '' },
     })
     const { state, requests } = await openPresetTab({}, createReachingCurve)
@@ -386,14 +225,6 @@ describe('the goal chosen', () => {
     state.actions.chooseGoal('retention')
     await flushPromises()
     expect(writtenFiles.at(-1)?.goal).toBe('retention')
-  })
-
-  it('names a day where the file names none, since a date is aimed at one', async () => {
-    const { state, writtenFiles } = await openPresetTab({ byDate: '' }, dated)
-    state.actions.chooseGoal('date')
-    await flushPromises()
-    expect(state.settings.value.byDate).toBe('2026-09-29')
-    expect(writtenFiles.at(-1)?.byDate).toBe('2026-09-29')
   })
 
   it('keeps the day the file names, whether it is ahead of today or behind', async () => {

@@ -55,7 +55,7 @@ const createStrip = (
   window_.setPointerCapture = capture
 
   const card = document.createElement('div')
-  Object.defineProperty(card, 'offsetLeft', { value: 220 })
+  Object.defineProperty(card, 'offsetLeft', { value: 220, configurable: true })
 
   const windowRef = shallowRef<HTMLElement | null>(window_)
   const middleRef = shallowRef<HTMLElement | null>(more.hasCard === false ? null : card)
@@ -102,6 +102,7 @@ const createStrip = (
     ...strip,
     removeStrip,
     window_,
+    card,
     windowRef,
     currentPlace: displayedItems,
     moves,
@@ -132,6 +133,15 @@ describe('where the strip remains', () => {
     expect(errors).toEqual([])
   })
 
+  it('reads the stop from the current offset of the card', async () => {
+    const { window_, card, moveTo } = createStrip('before')
+    Object.defineProperty(card, 'offsetLeft', { value: 300 })
+
+    await moveTo('here')
+
+    expect(window_.scrollLeft).toBe(300)
+  })
+
   it('takes the earlier of two stops it remains exactly between', () => {
     const { currentPlace, scrollTo } = createStrip('here')
     scrollTo(330)
@@ -149,6 +159,17 @@ describe('a move requested for', () => {
     vi.advanceTimersByTime(200)
 
     expect(window_.scrollLeft).toBe(0)
+  })
+
+  it('cancels the pending settling when the strip is already at the new stop', async () => {
+    const { window_, scrollTo, moveTo } = createStrip('here')
+
+    scrollTo(300)
+    window_.scrollLeft = 440
+    await moveTo('after')
+    vi.advanceTimersByTime(200)
+
+    expect(window_.scrollLeft).toBe(440)
   })
 
   // A move that moves nothing never arrives, and a pixel off is standing there.
@@ -233,22 +254,6 @@ describe('a resize', () => {
     expect(window_.scrollLeft).toBe(0)
   })
 
-  it('cancels pending snap settling when sliding directly to a new place', async () => {
-    const { window_, scrollTo, moveTo } = createStrip('here')
-    const setTimeoutSpy = vi.spyOn(window, 'setTimeout')
-    const clearTimeoutSpy = vi.spyOn(window, 'clearTimeout')
-
-    scrollTo(200)
-    const snapTimer = setTimeoutSpy.mock.results[0]?.value
-    clearTimeoutSpy.mockClear()
-    await moveTo('after')
-
-    expect(clearTimeoutSpy).toHaveBeenCalledWith(snapTimer)
-    expect(window_.scrollLeft).toBe(440)
-    setTimeoutSpy.mockRestore()
-    clearTimeoutSpy.mockRestore()
-  })
-
   it('leaves no earlier move still running out its time', async () => {
     const { currentPlace, scrollTo, moveTo } = createStrip('here')
 
@@ -275,6 +280,38 @@ describe('a wheel', () => {
     expect(window_.scrollLeft).toBe(300)
 
     vi.advanceTimersByTime(100)
+    expect(window_.scrollLeft).toBe(220)
+  })
+
+  it('takes the strip the rest of the way to the stop it was turned towards', async () => {
+    const { window_, currentPlace, scrollTo } = createStrip('here')
+
+    scrollTo(380)
+    await nextTick()
+    expect(currentPlace.value).toBe('after')
+    vi.advanceTimersByTime(200)
+
+    expect(window_.scrollLeft).toBe(440)
+  })
+
+  it('settles the strip on the stop it is being taken to', async () => {
+    const { window_, scrollTo, moveTo } = createStrip('here')
+
+    await moveTo('after')
+    scrollTo(300)
+    vi.advanceTimersByTime(200)
+
+    expect(window_.scrollLeft).toBe(440)
+  })
+
+  it('is taken back off a stop the owner did not accept', async () => {
+    const owner = computed<PanelPlace>({ get: (): PanelPlace => 'here', set: () => undefined })
+    const { window_, scrollTo } = createStrip('here', { owner })
+
+    scrollTo(380)
+    await nextTick()
+    vi.advanceTimersByTime(200)
+
     expect(window_.scrollLeft).toBe(220)
   })
 })
@@ -320,6 +357,30 @@ describe('a hand', () => {
     vi.advanceTimersByTime(200)
 
     expect(window_.scrollLeft).toBe(340)
+  })
+
+  // A move that moves nothing never arrives, and would leave the strip deaf until its time was up.
+  it('leaves the strip listening to a wheel after a press that moved it nowhere', async () => {
+    const { currentPlace, taking, onPointerDown, letGo, scrollTo } = createStrip('here')
+
+    onPointerDown(press({ clientX: 500 }))
+    expect(taking.value).toBe(true)
+    await letGo()
+    expect(taking.value).toBe(false)
+    scrollTo(380)
+
+    expect(currentPlace.value).toBe('after')
+  })
+
+  it('settles the strip back where it started when released short of the next stop', async () => {
+    const { window_, currentPlace, onPointerDown, onPointerMove, letGo } = createStrip('here')
+
+    onPointerDown(press({ clientX: 500 }))
+    onPointerMove(press({ clientX: 440 }))
+    await letGo()
+
+    expect(window_.scrollLeft).toBe(220)
+    expect(currentPlace.value).toBe('here')
   })
 
   it('settles nothing when it arrives off a strip it never went down on', async () => {
@@ -419,21 +480,18 @@ describe('what the owner is notified of', () => {
     await letGo()
 
     expect(writes).toEqual(['after'])
+    expect(window_.scrollLeft).toBe(440)
   })
 })
 
 describe('a move in flight when the strip is taken off the screen', () => {
-  it('has its time cancelled', async () => {
-    const activeSet = vi.spyOn(window, 'setTimeout')
+  it('leaves no timer running', async () => {
     const { removeStrip, moveTo } = createStrip('here')
 
     await moveTo('after')
-    const timer = activeSet.mock.results.at(-1)?.value as number
-    const cleared = vi.spyOn(window, 'clearTimeout')
+    expect(vi.getTimerCount()).toBe(1)
     removeStrip()
 
-    expect(cleared).toHaveBeenCalledWith(timer)
-    activeSet.mockRestore()
-    cleared.mockRestore()
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

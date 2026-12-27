@@ -16,32 +16,24 @@ import sharp from 'sharp'
 import { readPreset } from '../ci-stories/presets.mjs'
 import { root } from '../shared/modules.mjs'
 import { openBooks } from './books.mjs'
+import { holdEndlessAnimations, PATIENCE, trackRequests, waitUntilDrawn } from './drawn.mjs'
+import { isSameDrawing } from './picture.mjs'
 import { APPS, getFiles, getPluginFolder, readShots } from './shots.mjs'
 
 const SCALE = 2.5
 const QUALITY = 82
 /** The fewest bytes a drawn window comes to. Under it, nothing was drawn. */
 const DRAWN = 15_000
-const PATIENCE = 120_000
-/** What a plex and an editor are given to settle once the story has drawn. */
-const SETTLING = 2_000
 const THEMES = ['light', 'dark']
 
-/**
- * Whether a picture taken is the picture already on disk, pixel for pixel. The encoder writes
- * different bytes for the same image.
- */
+/** Whether a picture taken shows the same as the picture already on disk. */
 const isSamePicture = async (at, taken) => {
   try {
     const [before, after] = await Promise.all([
       sharp(at).raw().toBuffer({ resolveWithObject: true }),
       sharp(taken).raw().toBuffer({ resolveWithObject: true }),
     ])
-    return (
-      before.info.width === after.info.width &&
-      before.info.height === after.info.height &&
-      before.data.equals(after.data)
-    )
+    return isSameDrawing(before, after)
   } catch {
     return false
   }
@@ -89,33 +81,22 @@ const takeShot = async (browser, base, shot, theme, at) => {
     colorScheme: theme,
   })
   try {
+    const requests = trackRequests(page)
     await page.goto(`${base}/iframe.html?id=${shot.story}&viewMode=story&globals=theme:${theme}`, {
-      waitUntil: 'networkidle',
+      timeout: PATIENCE,
     })
-    // A story reached through a module graph the server has not built yet takes longer than any
-    // pause, and a story that fails draws Storybook's error page.
-    try {
-      await page.waitForFunction(
-        "!document.body.classList.contains('sb-show-errordisplay') && (document.querySelector('#storybook-root')?.children.length ?? 0) > 0",
-        undefined,
-        { timeout: PATIENCE },
-      )
-    } catch {
-      throw new Error(`${shot.story} drew nothing`)
-    }
-    if (shot.preset) {
-      await page.addStyleTag({ content: readPreset(shot.preset) })
-      await page.waitForTimeout(200)
-    }
+    await waitUntilDrawn(page, requests, shot.story)
+    if (shot.preset) await page.addStyleTag({ content: readPreset(shot.preset) })
     if (shot.over) await page.hover(shot.over)
-    await page.waitForTimeout(SETTLING)
+    if (shot.preset || shot.over) await waitUntilDrawn(page, requests, shot.story)
+    await holdEndlessAnimations(page)
+    const path = join(root, at)
     const taken = await sharp(await page.screenshot())
       .webp({ quality: QUALITY })
       .toBuffer()
     if (taken.length < (shot.drawn ?? DRAWN)) {
       throw new Error(`${at} is ${taken.length} bytes: ${shot.story} had not drawn`)
     }
-    const path = join(root, at)
     if (await isSamePicture(path, taken)) {
       process.stdout.write(`${at} — the same picture\n`)
       return

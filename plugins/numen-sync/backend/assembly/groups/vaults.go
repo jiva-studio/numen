@@ -38,7 +38,7 @@ type Catalogs struct {
 	Health     ports.Health
 	Random     io.Reader
 	Locker     ports.VaultLocker
-	Vaults     ports.VaultList
+	Vaults     unlink.VaultList
 	Errors     unlink.VaultErrors
 }
 

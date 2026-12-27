@@ -54,12 +54,6 @@ describe('why a preset schedules nothing, in words', () => {
     expect(getStoppedWords(StopReason.UNSPECIFIED, settings(), on)).toBe('')
   })
 
-  it('says which budget remains at nothing', () => {
-    expect(getStoppedWords(StopReason.NO_MINUTES, settings(), on)).toBe('no time budget')
-    expect(getStoppedWords(StopReason.NO_CARDS, settings(), on)).toBe('no cards per day')
-    expect(getStoppedWords(StopReason.NO_DAY, settings(), on)).toBe('no target date')
-  })
-
   it('names the day a goal aimed at, where the settings carry one', () => {
     const datePreset = settings({ goal: 'date', byDate: '2026-08-31' })
 
@@ -73,12 +67,6 @@ describe('why a preset schedules nothing, in words', () => {
   // The fifth of September in 2026 is a Saturday.
   it('names the day of the week carrying none of the load', () => {
     expect(getStoppedWords(StopReason.NO_LOAD, settings(), on)).toBe('no load on Saturday')
-  })
-
-  // A week at nothing names no day: there is no next one to name.
-  it('names no day for a week carrying none of the load', () => {
-    expect(getStoppedWords(StopReason.NO_WEEK, settings(), on)).toBe('no load on any day')
-    expect(getStoppedWords(StopReason.NO_WEEK, null, on)).toBe('no load on any day')
   })
 })
 

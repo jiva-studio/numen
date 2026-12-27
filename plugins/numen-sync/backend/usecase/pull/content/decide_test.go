@@ -195,6 +195,9 @@ func TestApply_KeepsAnEditOfANoteWhoseMetadataChanged(t *testing.T) {
 	if len(w.Conflicts.Inputs) != 0 || len(w.Transfers.Moves) != 0 {
 		t.Errorf("conflicts = %d, moves = %+v, want the edit kept", len(w.Conflicts.Inputs), w.Transfers.Moves)
 	}
+	if got, _ := w.Records.Get(record.FileID); got.Version != 2 || got.BaseHash != meta.Hash {
+		t.Errorf("record = %+v, want the new head with its content as the base, so the next push sends the edit", got)
+	}
 }
 
 func TestApply_DoesNotMoveAFileWhoseContentChanged(t *testing.T) {

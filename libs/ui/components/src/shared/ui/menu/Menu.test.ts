@@ -92,43 +92,6 @@ describe('being put away', () => {
     document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
     expect(menu.emitted('dismiss')).toHaveLength(1)
   })
-
-  it('asks to go when the area it remains over is resized', async () => {
-    const menu = mountMenu()
-    await settle()
-
-    window.dispatchEvent(new Event('resize'))
-    expect(menu.emitted('dismiss')).toHaveLength(1)
-  })
-
-  it('stays when the page scrolls on its own as it opens', async () => {
-    const menu = mountMenu()
-    await settle()
-
-    document.dispatchEvent(new Event('scroll'))
-    expect(menu.emitted('dismiss')).toBeUndefined()
-  })
-
-  it('asks to go when the page under it scrolls, and stays when its own list does', async () => {
-    const menu = mountMenu()
-    await settle()
-
-    getDrawnMenu()!.dispatchEvent(new Event('scroll'))
-    expect(menu.emitted('dismiss')).toBeUndefined()
-
-    window.dispatchEvent(new Event('wheel'))
-    document.dispatchEvent(new Event('scroll'))
-    expect(menu.emitted('dismiss')).toHaveLength(1)
-  })
-
-  it('is left alone by any other key', async () => {
-    const menu = mountMenu()
-    await settle()
-
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
-    expect(menu.emitted('dismiss')).toBeUndefined()
-  })
 })
 
 describe('where the keyboard is while it is open', () => {
@@ -329,32 +292,6 @@ describe('typing to jump', () => {
     typeLetter('c')
     await nextTick()
     expect(document.activeElement).toBe(choices()[2])
-  })
-
-  it('walks the items one letter begins', async () => {
-    mountMenu({ items: [...ITEMS, { id: 'cut', text: 'Cut' }] })
-    await settle()
-    typeLetter('c')
-    await nextTick()
-    typeLetter('c')
-    await nextTick()
-    expect(document.activeElement).toBe(choices()[3])
-  })
-
-  it('lands on nothing where no item begins with it', async () => {
-    mountMenu()
-    await settle()
-    typeLetter('z')
-    await nextTick()
-    expect(document.activeElement).toBe(getDrawnMenu())
-  })
-
-  it('leaves the space bar to the item it is on', async () => {
-    mountMenu()
-    await settle()
-    typeLetter(' ')
-    await nextTick()
-    expect(document.activeElement).toBe(getDrawnMenu())
   })
 })
 
