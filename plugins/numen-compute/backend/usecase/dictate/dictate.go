@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/dictation"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/usage"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/ports"
 )
 
@@ -18,6 +19,18 @@ type Deps struct {
 	Sessions ports.AccessSessions
 	Audio    ports.AudioSource
 	Listener ports.Listener
+	Usage    Usage
+	Limits   Limits
+}
+
+// Usage reads the usage of the allowance of the account.
+type Usage interface {
+	GetUsage(ctx context.Context) (usage.Usage, error)
+}
+
+// Limits keeps the notice of the limit by the outcome of a call the server answered or refused.
+type Limits interface {
+	Update(ctx context.Context, err error)
 }
 
 // Dictate streams the sound of a session to the Compute server and its text back. Each recognition goes to the server
@@ -33,7 +46,9 @@ func New(deps Deps) *Dictate {
 }
 
 // Dictate sends the text of the speech of the session to send as the server recognizes it, and returns once the
-// session is closed and the server has sent the text of all of it. A session closed before any sound is no speech.
+// session is closed and the server has sent the text of all of it. A session closed before any sound is no speech. A
+// limit reached while the session is written is session.LimitReachedError until the allowance resets, or with no time
+// where the usage could not be read.
 func (u *Dictate) Dictate(parent context.Context, request dictation.Request, send func(dictation.Transcript) error) error {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
@@ -50,6 +65,7 @@ func (u *Dictate) Dictate(parent context.Context, request dictation.Request, sen
 		return err
 	}
 	listening, err := u.openListen(ctx, dictation.Stream{Format: first.Format, Language: request.Language})
+	u.deps.Limits.Update(ctx, err)
 	if err != nil {
 		return err
 	}
@@ -69,7 +85,21 @@ func (u *Dictate) Dictate(parent context.Context, request dictation.Request, sen
 		// A server that closes before the session is read to its end ends the sending, which would wait for sound.
 		cancel()
 	}
-	return getOutcome(parent, received, <-sent)
+	return u.reportLimit(parent, getOutcome(parent, received, <-sent))
+}
+
+func (u *Dictate) reportLimit(ctx context.Context, outcome error) error {
+	limit, isLimit := errors.AsType[session.LimitReachedError](outcome)
+	if !isLimit {
+		return outcome
+	}
+	current, err := u.deps.Usage.GetUsage(ctx)
+	if err != nil {
+		return errors.Join(limit, err)
+	}
+	limit.Until = current.ResetsAt
+	u.deps.Limits.Update(ctx, limit)
+	return limit
 }
 
 func getOutcome(parent context.Context, received, soundErr error) error {
@@ -122,9 +152,13 @@ func sendSound(ctx context.Context, listening ports.ListenStream, first dictatio
 func receiveText(ctx context.Context, listening ports.ListenStream, send func(dictation.Transcript) error) error {
 	for {
 		heard, err := listening.Receive(ctx)
+		_, isLimit := errors.AsType[session.LimitReachedError](err)
 		switch {
 		case errors.Is(err, io.EOF):
 			return nil
+		case isLimit:
+			// The server that closes at the limit fails the sending too, which cancels ctx.
+			return err
 		case err != nil && ctx.Err() != nil:
 			return ctx.Err()
 		case err != nil:

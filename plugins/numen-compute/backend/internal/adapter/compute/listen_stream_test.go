@@ -261,6 +261,52 @@ func TestARecognitionOpensOverHTTPS(t *testing.T) {
 	}
 }
 
+func answerAndCloseAtTheLimit(t *testing.T) string {
+	t.Helper()
+	answering := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		for _, message := range []string{
+			`{"type":"LimitWarning","seconds_left":60}`,
+			`{"type":"Results","is_final":true,"channel":{"alternatives":[{"transcript":"Low tide."}]}}`,
+		} {
+			if err := conn.Write(r.Context(), websocket.MessageText, []byte(message)); err != nil {
+				return
+			}
+		}
+		if err := conn.Close(websocket.StatusNormalClosure, "LIMIT_REACHED"); err != nil {
+			return
+		}
+	}))
+	t.Cleanup(answering.Close)
+	return answering.URL
+}
+
+func TestARecognitionClosedAtTheLimitReturnsItsTextAndThenTheLimit(t *testing.T) {
+	listen, err := openListen(t, answerAndCloseAtTheLimit(t), dictation.Stream{Format: oggStream, Language: ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := listen.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			t.Error(err)
+		}
+	})
+
+	heard, err := listen.Receive(t.Context())
+	if err != nil || heard != (dictation.Transcript{Text: "Low tide.", IsFinal: true}) {
+		t.Fatalf("heard %+v, %v, want the text before the close", heard, err)
+	}
+	_, err = listen.Receive(t.Context())
+
+	if limit, isLimit := errors.AsType[session.LimitReachedError](err); !isLimit || limit != (session.LimitReachedError{}) {
+		t.Errorf("err = %v, want the monthly limit without a time", err)
+	}
+}
+
 func TestARecognitionClosedByTheServerForAPolicyKeepsItsCloseStatus(t *testing.T) {
 	answering := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := websocket.Accept(w, r, nil)

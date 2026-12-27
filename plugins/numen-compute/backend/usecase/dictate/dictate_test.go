@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/dictation"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/usage"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/dictate"
 )
@@ -90,7 +91,8 @@ func (s *sound) Close() error {
 }
 
 // recognition is the recognition of the server: the texts it sends once the sound has ended, a failure it ends with,
-// or an end before the sound has. A held finish waits for the cancel, and a failure waits for that finish to start.
+// or an end before the sound has, which is endErr where a test sets it. A held finish and a held end wait for the
+// cancel, and a failure waits for that finish to start.
 type recognition struct {
 	mu            sync.Mutex
 	tokens        []string
@@ -105,6 +107,8 @@ type recognition struct {
 	isEarly       bool
 	isClosed      bool
 	finishErr     error
+	endErr        error
+	isEndHeld     bool
 	isFinishHeld  bool
 	finishStarted chan struct{}
 	firstSent     chan struct{}
@@ -166,14 +170,27 @@ func (r *recognition) Receive(ctx context.Context) (dictation.Transcript, error)
 			return dictation.Transcript{}, err
 		}
 	}
+	if heard, isHeard := r.takeText(); isHeard {
+		return heard, nil
+	}
+	if r.isEndHeld {
+		<-ctx.Done()
+	}
+	if r.endErr != nil {
+		return dictation.Transcript{}, r.endErr
+	}
+	return dictation.Transcript{}, io.EOF
+}
+
+func (r *recognition) takeText() (dictation.Transcript, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if len(r.texts) == 0 {
-		return dictation.Transcript{}, io.EOF
+		return dictation.Transcript{}, false
 	}
 	heard := r.texts[0]
 	r.texts = r.texts[1:]
-	return heard, nil
+	return heard, true
 }
 
 func (r *recognition) awaitFinish(ctx context.Context) error {
@@ -195,6 +212,21 @@ func (r *recognition) Close() error {
 	return nil
 }
 
+// allowance is the usage of an account at its limit: when the allowance resets, or a failed read.
+type allowance struct {
+	resetsAt time.Time
+	err      error
+}
+
+func (a *allowance) GetUsage(context.Context) (usage.Usage, error) {
+	return usage.Usage{Percent: 100, ResetsAt: a.resetsAt}, a.err
+}
+
+// limits keeps the outcomes the notice of the limit was given.
+type limits struct{ outcomes []error }
+
+func (l *limits) Update(_ context.Context, err error) { l.outcomes = append(l.outcomes, err) }
+
 func newSound(chunks ...string) *sound {
 	audio := &sound{end: io.EOF}
 	for _, chunk := range chunks {
@@ -205,7 +237,7 @@ func newSound(chunks ...string) *sound {
 
 func dictateWith(t *testing.T, sign *sessions, audio *sound, listen *recognition, send func(dictation.Transcript) error) error {
 	t.Helper()
-	use := dictate.New(dictate.Deps{Sessions: sign, Audio: audio, Listener: listen})
+	use := dictate.New(dictate.Deps{Sessions: sign, Audio: audio, Listener: listen, Usage: &allowance{}, Limits: &limits{}})
 	return use.Dictate(t.Context(), dictation.Request{SourceID: "memo-1", Language: "de"}, send)
 }
 
@@ -362,7 +394,7 @@ func TestACanceledDictationReturnsTheCancel(t *testing.T) {
 	audio.isOpen = true
 	ctx, cancel := context.WithCancel(t.Context())
 	listen := newRecognition()
-	use := dictate.New(dictate.Deps{Sessions: &sessions{token: "session-1"}, Audio: audio, Listener: listen})
+	use := dictate.New(dictate.Deps{Sessions: &sessions{token: "session-1"}, Audio: audio, Listener: listen, Usage: &allowance{}, Limits: &limits{}})
 	go func() {
 		<-listen.firstSent
 		cancel()
@@ -378,7 +410,7 @@ func TestACanceledDictationReturnsTheCancel(t *testing.T) {
 func TestADictationCanceledAfterTheSoundEndedReturnsTheCancelAndKeepsTheTextsReceived(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	listen := newRecognition(dictation.Transcript{Text: "Low tide.", IsFinal: true}, dictation.Transcript{Text: "High water.", IsFinal: true})
-	use := dictate.New(dictate.Deps{Sessions: &sessions{token: "session-1"}, Audio: newSound("OggS one"), Listener: listen})
+	use := dictate.New(dictate.Deps{Sessions: &sessions{token: "session-1"}, Audio: newSound("OggS one"), Listener: listen, Usage: &allowance{}, Limits: &limits{}})
 	var heard []dictation.Transcript
 
 	err := use.Dictate(ctx, dictation.Request{SourceID: "memo-1", Language: ""}, func(one dictation.Transcript) error {
@@ -397,7 +429,7 @@ func TestADictationWhoseRecognitionFailsWhileTheFinishWaitsReturnsTheFailure(t *
 	defer cancel()
 	listen := newRecognition()
 	listen.failure, listen.isFinishHeld = errServerDown, true
-	use := dictate.New(dictate.Deps{Sessions: &sessions{token: "session-1"}, Audio: newSound("OggS one"), Listener: listen})
+	use := dictate.New(dictate.Deps{Sessions: &sessions{token: "session-1"}, Audio: newSound("OggS one"), Listener: listen, Usage: &allowance{}, Limits: &limits{}})
 
 	err := use.Dictate(ctx, dictation.Request{SourceID: "memo-1", Language: ""}, collect(&[]dictation.Transcript{}))
 

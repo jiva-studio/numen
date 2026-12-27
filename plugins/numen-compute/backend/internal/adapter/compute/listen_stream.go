@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/coder/websocket"
 
@@ -32,6 +33,8 @@ const (
 	rawFormat = "audio/x-raw"
 	// closeStream is the message of Deepgram that ends the sound: the server sends the rest of the text and closes.
 	closeStream = `{"type":"CloseStream"}`
+	// limitReached is the reason of the normal closure of a stream that reached the limit of the account.
+	limitReached = "LIMIT_REACHED"
 )
 
 // errRawFormat means the samples are of a kind Deepgram is not told how to read.
@@ -133,15 +136,13 @@ func (l *listenConn) Finish(ctx context.Context) error {
 	return nil
 }
 
-// Receive returns the transcript of the next Results message of Deepgram; its other messages carry no text.
+// Receive returns the transcript of the next Results message of Deepgram; its other messages carry no text. A stream
+// the server closed at the limit of the account ends with session.LimitReachedError.
 func (l *listenConn) Receive(ctx context.Context) (dictation.Transcript, error) {
 	for {
 		kind, data, err := l.conn.Read(ctx)
 		if err != nil {
-			if websocket.CloseStatus(err) == websocket.StatusNormalClosure {
-				return dictation.Transcript{}, io.EOF
-			}
-			return dictation.Transcript{}, readStreamError(ctx, err)
+			return dictation.Transcript{}, readCloseError(ctx, err)
 		}
 		var message listenMessage
 		if kind != websocket.MessageText || json.Unmarshal(data, &message) != nil || message.Type != "Results" {
@@ -157,6 +158,17 @@ func (l *listenConn) Receive(ctx context.Context) (dictation.Transcript, error) 
 
 func (l *listenConn) Close() error {
 	return l.conn.CloseNow()
+}
+
+func readCloseError(ctx context.Context, err error) error {
+	closed, isClosed := errors.AsType[websocket.CloseError](err)
+	switch {
+	case !isClosed || closed.Code != websocket.StatusNormalClosure:
+		return readStreamError(ctx, err)
+	case closed.Reason == limitReached:
+		return session.LimitReachedError{Until: time.Time{}, IsFreeUsePaused: false}
+	}
+	return io.EOF
 }
 
 func readStreamError(ctx context.Context, err error) error {
