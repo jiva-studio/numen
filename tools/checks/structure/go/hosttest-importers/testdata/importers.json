@@ -43,8 +43,6 @@
     "plugins/tools-media-importer/backend/usecase/link",
     "plugins/tools-proofreading/backend/service",
     "plugins/tools-proofreading/backend/usecase/proofread",
-    "plugins/tools-saved-search/backend/service",
-    "plugins/tools-saved-search/backend/usecase/refresh",
     "plugins/tools-search-relevance/backend/service",
     "plugins/tools-search-relevance/backend/usecase/calibrate",
     "plugins/tools-search-relevance/backend/usecase/relevance",
