@@ -32,7 +32,7 @@ func listPaths(t *testing.T, files ports.Files) []string {
 	return paths
 }
 
-func openDecomposed(t *testing.T) (*vaultnames.Edge, ports.Files, *diskStub) {
+func createEdge(t *testing.T) (*vaultnames.Edge, ports.Files, *diskStub) {
 	t.Helper()
 	disk, edge := newDiskStub(map[string]string{decomposed: "one"}), vaultnames.New()
 	return edge, edge.GetFiles(vaultID, createPagedFeed(t, disk, createLoad(createChange(host.EventFileAdded, 1, 1, decomposed))...)), disk
@@ -56,7 +56,7 @@ func TestFiles_ListsADecomposedNameAsTheComposedName(t *testing.T) {
 }
 
 func TestFiles_ReadsAFileOfADecomposedNameByItsComposedNameAfterARestart(t *testing.T) {
-	_, files, _ := openDecomposed(t)
+	_, files, _ := createEdge(t)
 
 	content, stat, err := files.Read(t.Context(), composed)
 
@@ -66,7 +66,7 @@ func TestFiles_ReadsAFileOfADecomposedNameByItsComposedNameAfterARestart(t *test
 }
 
 func TestFiles_WritesOverTheFileOfADecomposedNameAndMakesNoSecondFile(t *testing.T) {
-	_, files, disk := openDecomposed(t)
+	_, files, disk := createEdge(t)
 
 	stat, err := files.Write(t.Context(), composed, []byte("two"), domain.FileStat{})
 
@@ -77,7 +77,7 @@ func TestFiles_WritesOverTheFileOfADecomposedNameAndMakesNoSecondFile(t *testing
 }
 
 func TestFiles_CreatesWithTheDecomposedNameOfTheDiskAndReturnsItsError(t *testing.T) {
-	_, files, disk := openDecomposed(t)
+	_, files, disk := createEdge(t)
 	disk.createErr = host.ErrAlreadyExists
 
 	err := files.Create(t.Context(), composed, []byte("two"))
@@ -138,7 +138,7 @@ func TestFiles_DoesNotReadTheFeedForAPlainName(t *testing.T) {
 }
 
 func TestTransfers_ReadsAndMovesAFileOfADecomposedNameByItsComposedName(t *testing.T) {
-	edge, files, disk := openDecomposed(t)
+	edge, files, disk := createEdge(t)
 	transfers := edge.GetTransfers(vaultID, files, disk)
 
 	part, err := transfers.ReadBytes(t.Context(), composed, 0, 10)
@@ -152,7 +152,7 @@ func TestTransfers_ReadsAndMovesAFileOfADecomposedNameByItsComposedName(t *testi
 }
 
 func TestTransfers_RemovesAFileOfADecomposedNameByItsComposedName(t *testing.T) {
-	edge, files, disk := openDecomposed(t)
+	edge, files, disk := createEdge(t)
 	disk.files[plain] = "two"
 
 	if _, err := edge.GetTransfers(vaultID, files, disk).RemoveFile(t.Context(), composed, nil); err != nil {
@@ -163,7 +163,7 @@ func TestTransfers_RemovesAFileOfADecomposedNameByItsComposedName(t *testing.T) 
 }
 
 func TestTransfers_PlacesAFileWithTheDecomposedNameOfTheDisk(t *testing.T) {
-	edge, files, disk := openDecomposed(t)
+	edge, files, disk := createEdge(t)
 	disk.createErr = host.ErrAlreadyExists
 
 	stat, err := edge.GetTransfers(vaultID, files, disk).PlaceFile(t.Context(), "note.part", composed, "hash of the note", nil)

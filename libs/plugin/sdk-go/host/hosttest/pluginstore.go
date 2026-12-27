@@ -18,10 +18,7 @@ type Store struct {
 	vault *Vault
 }
 
-var (
-	_ host.StoreReader = (*Store)(nil)
-	_ host.StoreWriter = (*Store)(nil)
-)
+var _ host.StoreReader = (*Store)(nil)
 
 // folder is what the plugin's folder of a vault holds.
 type folder struct {

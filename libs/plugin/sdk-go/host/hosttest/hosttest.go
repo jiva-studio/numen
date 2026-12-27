@@ -38,10 +38,7 @@ type Vault struct {
 	tb         testing.TB
 }
 
-var (
-	_ host.VaultSelector = (*Vault)(nil)
-	_ host.FileReader    = (*Vault)(nil)
-)
+var _ host.VaultSelector = (*Vault)(nil)
 
 // New is a vault of the name, shown by the host, whose files are held in memory.
 func New(name string) *Vault {
