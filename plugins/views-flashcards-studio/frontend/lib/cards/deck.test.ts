@@ -1,10 +1,6 @@
 /** What a deck evaluates to, as plain values. No DOM, no measurement. */
 import { describe, expect, it } from 'vitest'
-import {
-  getBlanks,
-  getCardFieldValues,
-  NO_DECK_PROBLEMS,
-} from './deck'
+import { getBlanks, getCardFieldValues, NO_DECK_PROBLEMS } from './deck'
 
 describe('getCardFieldValues', () => {
   const FIELDS = ['Height', 'Weight']
