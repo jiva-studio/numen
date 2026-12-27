@@ -70,7 +70,7 @@ func TestEachWritingToolWritesTheTagsAndReturnsItsAnswer(t *testing.T) {
 	}
 }
 
-func TestTagRenameNamesTheNotesThatCannotBeWritten(t *testing.T) {
+func TestTagRenameListsTheNotesWithTheirWriteErrors(t *testing.T) {
 	p := newPlugin(t, map[string]any{"Quay.md": "Port"})
 	p.vault.Refused["Quay.md"] = host.ErrPermissionDenied
 

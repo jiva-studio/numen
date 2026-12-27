@@ -234,7 +234,7 @@ func TestAWriteToolReportsWhyTheTaskWasNotChanged(t *testing.T) {
 	}
 }
 
-func TestTaskSetDoneReportsWhyTheNoteDoesNotAllowTheChange(t *testing.T) {
+func TestTaskTickOfAChangeTheNoteRefusesReturnsTheReason(t *testing.T) {
 	for refusal, want := range map[complete.Refusal]string{
 		complete.RefusalNotFound:          "no longer that task",
 		complete.RefusalUnreadable:        "frontmatter cannot be read",
@@ -253,7 +253,7 @@ func TestTaskSetDoneReportsWhyTheNoteDoesNotAllowTheChange(t *testing.T) {
 	}
 }
 
-func TestTaskSetDoneReturnsAFailureOfTheHost(t *testing.T) {
+func TestTaskTickReturnsTheErrorOfTheHost(t *testing.T) {
 	_, failure := invoke(t, &useCases{err: errors.New("disk full")}, "task_set_done", getWriteCalls()["task_set_done"])
 
 	if !strings.Contains(failure, "disk full") {

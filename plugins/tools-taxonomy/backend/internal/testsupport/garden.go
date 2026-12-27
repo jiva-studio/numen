@@ -107,14 +107,14 @@ func (g *Garden) WriteFrontmatter(ctx context.Context, writes []host.Frontmatter
 	results := make([]host.FrontmatterResult, len(writes))
 	for i, one := range writes {
 		if results[i].Err = g.Refused[one.Path]; results[i].Err == nil {
-			g.SetTags(one.Path, newDecoded(one.Values[tagsKey]))
+			g.SetTags(one.Path, decodeValue(one.Values[tagsKey]))
 			results[i].Stat = domain.FileStat{Path: one.Path, Hash: GetHash(one.Values[tagsKey])}
 		}
 	}
 	return results, nil
 }
 
-func newDecoded(value any) any {
+func decodeValue(value any) any {
 	list, isList := value.([]string)
 	if !isList {
 		return value
