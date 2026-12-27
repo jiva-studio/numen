@@ -1,6 +1,7 @@
 package chunking
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -470,5 +471,78 @@ func TestSplitBreaksAWordLongerThanTheLimitIntoSmallChunks(t *testing.T) {
 	}
 	if covered < len(text) {
 		t.Errorf("small chunks cover %d of %d bytes: a word longer than the limit is dropped", covered, len(text))
+	}
+}
+
+func TestCharacterBoundAllowsTwoCharactersForAToken(t *testing.T) {
+	for tokens, want := range map[int]int{-5: DefaultLimit, 100: 200} {
+		if got := GetCharacterBound(tokens); got != want {
+			t.Errorf("GetCharacterBound(%d) = %d, want %d", tokens, got, want)
+		}
+	}
+}
+
+func TestResolveFillsTheSizesThatAreNotSet(t *testing.T) {
+	got := (Sizes{}).Resolve()
+	if got.Large != DefaultLarge || got.Small != DefaultSmall ||
+		got.LargeOverlap != DefaultLargeOverlap || got.SmallOverlap != DefaultSmallOverlap ||
+		got.Limit != DefaultLimit {
+		t.Errorf("Resolve() = %+v, want the defaults", got)
+	}
+}
+
+func TestResolveKeepsTheSizesWithinTheirBounds(t *testing.T) {
+	clamped := (Sizes{Large: -99, Small: 5, LargeOverlap: -2, SmallOverlap: 10, Limit: -1}).Resolve()
+	if clamped.Large != Whole || clamped.LargeOverlap != 0 || clamped.SmallOverlap != 4 || clamped.Limit != DefaultLimit {
+		t.Errorf("Resolve() of sizes out of bounds = %+v", clamped)
+	}
+	full := (Sizes{Large: 100, LargeOverlap: 100, Small: 20, SmallOverlap: 20}).Resolve()
+	if full.LargeOverlap != 99 || full.SmallOverlap != 19 {
+		t.Errorf("Resolve() of overlaps as large as their sizes = %+v", full)
+	}
+}
+
+func TestDivideTextSortsThePartsAndDropsTheOnesOutsideTheText(t *testing.T) {
+	text := "alpha beta gamma delta"
+	divs := divideText(text, []domain.PartStart{
+		{Offset: -1, Title: "neg"},
+		{Offset: len(text), Title: "end"},
+		{Offset: 11, Title: "p2"},
+		{Offset: 6, Title: "p1"},
+	})
+	if len(divs) != 3 || divs[0].from != 0 || divs[0].to != 6 || divs[0].location != "" ||
+		divs[1].from != 6 || divs[1].to != 11 || divs[1].location != "p1" ||
+		divs[2].from != 11 || divs[2].to != len(text) || divs[2].location != "p2" {
+		t.Errorf("divideText = %+v", divs)
+	}
+}
+
+func TestAWholeTextNamesThePartOfEachSmallChunk(t *testing.T) {
+	text := "alpha beta gamma delta epsilon zeta"
+	parts := []domain.PartStart{{Offset: 0, Title: "Intro"}, {Offset: 17, Title: "Body"}}
+	chunks := CutChunks(text, parts, Sizes{Large: Whole, Small: 2, SmallOverlap: 1, Limit: 20}, Legibility{Alphabetic: -1, Dirty: -1}, func(c Chunk, _ bool) domain.Chunk {
+		return domain.Chunk{Start: c.Start, Length: c.Length, Location: c.Location}
+	})
+	if len(chunks) != 1 || len(chunks[0].Small) < 3 {
+		t.Fatalf("CutChunks = %+v, want one chunk with three small ones or more", chunks)
+	}
+	first, last := chunks[0].Small[0], chunks[0].Small[len(chunks[0].Small)-1]
+	if first.Location != "Intro" || last.Location != "Body" {
+		t.Errorf("small locations = %q .. %q, want Intro .. Body", first.Location, last.Location)
+	}
+}
+
+func TestSplitEndsASmallChunkBeforeTheWordThatPassesTheLimit(t *testing.T) {
+	text := "aaaa bbbb cccc " + strings.Repeat("x", 30)
+	large := Cut(text, nil, Sizes{Large: 10, Small: 10, LargeOverlap: 0, SmallOverlap: 0, Limit: 12}, Legibility{Alphabetic: -1, Dirty: -1})
+	if len(large) != 1 {
+		t.Fatalf("Cut = %+v, want one large chunk", large)
+	}
+	var texts []string
+	for _, c := range large[0].Small {
+		texts = append(texts, c.ExtractText(text))
+	}
+	if want := []string{"aaaa bbbb", "cccc", strings.Repeat("x", 12), strings.Repeat("x", 12), strings.Repeat("x", 6)}; !slices.Equal(texts, want) {
+		t.Errorf("small texts = %q, want %q", texts, want)
 	}
 }

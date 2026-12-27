@@ -89,6 +89,9 @@ func TestTruncateTextNeverSplitsARune(t *testing.T) {
 			t.Errorf("TruncateText(%d) = %q", most, cut)
 		}
 	}
+	if got := searchquery.TruncateText(text, 3); got != "ё" {
+		t.Errorf("TruncateText(3) = %q, want one letter", got)
+	}
 	if searchquery.TruncateText("abc", 10) != "abc" {
 		t.Error("a short text was cut")
 	}
