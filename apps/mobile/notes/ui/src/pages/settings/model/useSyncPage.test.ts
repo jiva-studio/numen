@@ -1,18 +1,25 @@
 /**
  * Where the Numen Sync screen of the phone stands: reading the identity, offering to make one, making it, or the phone
- * with it and the status of its vault. The core is the in-memory IdentityService, the Sync plugin answers through
+ * with it and the status of its vault. A test sets the answers of the identity calls, the Sync plugin answers through
  * `fetch`, and the native half is the NumenCore plugin of Capacitor.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
+import { WIRE_ERROR_CODE } from '@numen/core-client'
+import { createLostConnection } from '@numen/core-client/testing'
 import { createIdentityApi } from '@/entities/identity'
 import { createSyncApi } from '@/entities/synced-vault'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
-import { createIdentityCore } from '@/shared/testing/identityCore'
-import { RECOVERY_WORDS } from '@/shared/testing/identityWire'
+import {
+  RECOVERY_WORDS,
+  createScriptedIdentityRpc,
+  createWireIdentity,
+  type IdentityAnswer,
+  type IdentityAnswers,
+} from '@/shared/testing/identityWire'
 import { createPluginFetch, waitForStream } from '@/shared/testing/pluginFetch'
 import { PHONE_VAULT_ID, SYNC_SERVICE, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
 import { createSettingsPhone } from '@/testing/settings/phone'
@@ -29,15 +36,20 @@ vi.mock('@capacitor/core', async (importOriginal) => ({
 
 const scopes: ReturnType<typeof effectScope>[] = []
 
-async function openSync(
-  options: {
-    hasIdentity?: boolean
-    core?: Parameters<typeof createIdentityCore>[0]
-    vaultList?: Promise<void>
-  } = {},
-) {
-  const core = createIdentityCore(options.core)
-  if (options.hasIdentity === true) await createIdentityApi(core.rpc).createIdentity(RECOVERY_WORDS)
+const NOT_BACKED_UP = { identity: createWireIdentity({ isBackedUp: false }) }
+
+const rejectRead = (): never => {
+  throw createLostConnection('the core stopped')
+}
+
+function openSync(options: { answers?: IdentityAnswers; vaultList?: Promise<void> } = {}) {
+  const rpc = createScriptedIdentityRpc({
+    getIdentity: () => ({}),
+    generateRecoveryWords: () => ({ words: [...RECOVERY_WORDS] }),
+    createIdentity: () => NOT_BACKED_UP,
+    confirmRecoveryWords: () => ({}),
+    ...options.answers,
+  })
   const plugin = createPluginFetch({ ListRemoteVaults: { vaults: [] }, ConnectVault: {} })
   const fetchPlugin: typeof fetch = async (input, init) => {
     const url = input instanceof Request ? input.url : String(input)
@@ -48,7 +60,7 @@ async function openSync(
   scopes.push(scope)
   const page = scope.run(() =>
     useSyncPage({
-      identity: createIdentityApi(core.rpc),
+      identity: createIdentityApi(rpc),
       sync: createSyncApi(
         createPluginCaller('http://127.0.0.1:41234', 't0ken', fetchPlugin),
         SYNC_SERVICE,
@@ -58,7 +70,7 @@ async function openSync(
     }),
   )
   if (page === undefined) throw new Error('the scope ran nothing')
-  return { core, plugin, page }
+  return { plugin, page }
 }
 
 beforeEach(() => {
@@ -71,7 +83,7 @@ afterEach(() => {
 
 describe('useSyncPage opening', () => {
   it('reads the identity first and says no problem meanwhile', async () => {
-    const { page } = await openSync()
+    const { page } = openSync()
 
     expect(page.stage.value).toBe('loading')
     expect(page.problem.value).toBe('')
@@ -81,7 +93,7 @@ describe('useSyncPage opening', () => {
   })
 
   it('offers to make an identity and says why when the identity cannot be read', async () => {
-    const { page } = await openSync({ core: { failingCalls: { getIdentity: 1 } } })
+    const { page } = openSync({ answers: { getIdentity: rejectRead } })
     await flushPromises()
 
     expect(page.stage.value).toBe('noIdentity')
@@ -90,7 +102,7 @@ describe('useSyncPage opening', () => {
   })
 
   it('follows no status of Numen Sync while the phone has no identity', async () => {
-    const { plugin } = await openSync()
+    const { plugin } = openSync()
     await flushPromises()
 
     expect(plugin.getRequests('WatchStatus')).toHaveLength(0)
@@ -99,7 +111,7 @@ describe('useSyncPage opening', () => {
 
 describe('useSyncPage with an identity the settings know', () => {
   async function openSettingsWithIdentity(setup: Parameters<typeof createSettingsPhone>[0] = {}) {
-    const phone = await createSettingsPhone(setup)
+    const phone = createSettingsPhone(setup)
     await flushPromises()
     const openPage = () => {
       const scope = effectScope()
@@ -123,8 +135,9 @@ describe('useSyncPage with an identity the settings know', () => {
   })
 
   it('keeps the identity when it cannot be read again, with the reason', async () => {
-    const { core, openPage } = await openSettingsWithIdentity()
-    core.failNext('getIdentity')
+    const getIdentity = vi.fn<IdentityAnswer<'getIdentity'>>(() => ({ identity: createWireIdentity() }))
+    const { openPage } = await openSettingsWithIdentity({ identity: { getIdentity } })
+    getIdentity.mockImplementation(rejectRead)
 
     const page = openPage()
     await flushPromises()
@@ -147,7 +160,9 @@ describe('useSyncPage with an identity the settings know', () => {
 
 describe('useSyncPage creating an identity', () => {
   it('keeps the words shown when the identity is not created', async () => {
-    const { page } = await openSync({ core: { failingCalls: { createIdentity: 1 } } })
+    const { page } = openSync({
+      answers: { createIdentity: () => ({ error: WIRE_ERROR_CODE.KEY_STORE_FAILED }) },
+    })
     await flushPromises()
     await page.steps.startCreate()
 
@@ -158,7 +173,7 @@ describe('useSyncPage creating an identity', () => {
   })
 
   it('shows the identity without backup and asks for three of its words once it is created', async () => {
-    const { page } = await openSync()
+    const { page } = openSync()
     await flushPromises()
     await page.steps.startCreate()
 
@@ -175,7 +190,7 @@ describe('useSyncPage creating an identity', () => {
     const vaultList = new Promise<void>((resolve) => {
       listVaults = resolve
     })
-    const { page } = await openSync({ vaultList })
+    const { page } = openSync({ vaultList })
     await flushPromises()
     await page.steps.startCreate()
     const finishing = page.steps.finishCreate()
@@ -194,14 +209,15 @@ describe('useSyncPage creating an identity', () => {
   })
 
   it('shows the identity as backed up once the three words are right, though it cannot read the identity again', async () => {
-    const { core, page } = await openSync()
+    const getIdentity = vi.fn<IdentityAnswer<'getIdentity'>>(() => ({}))
+    const { page } = openSync({ answers: { getIdentity } })
     await flushPromises()
     await page.steps.startCreate()
     await page.steps.finishCreate()
     for (const position of page.recoveryWords.check.positions.value) {
       page.recoveryWords.check.setEntered(position, RECOVERY_WORDS[position - 1] ?? '')
     }
-    core.failNext('getIdentity')
+    getIdentity.mockImplementation(rejectRead)
 
     await page.steps.confirmWords()
 
@@ -211,7 +227,7 @@ describe('useSyncPage creating an identity', () => {
 
 describe('useSyncPage replacing an identity without backup', () => {
   it('asks before it restores over the identity, and keeps the identity on Cancel', async () => {
-    const { page } = await openSync({ hasIdentity: true })
+    const { page } = openSync({ answers: { getIdentity: () => NOT_BACKED_UP } })
     await flushPromises()
 
     page.steps.startRestore()
@@ -222,7 +238,7 @@ describe('useSyncPage replacing an identity without backup', () => {
   })
 
   it('offers the words of the restore once the person chose to replace the identity', async () => {
-    const { page } = await openSync({ hasIdentity: true })
+    const { page } = openSync({ answers: { getIdentity: () => NOT_BACKED_UP } })
     await flushPromises()
 
     page.steps.startRestore()
@@ -232,7 +248,7 @@ describe('useSyncPage replacing an identity without backup', () => {
   })
 
   it('asks before a restore when the identity of the phone could not be read', async () => {
-    const { page } = await openSync({ hasIdentity: true, core: { failingCalls: { getIdentity: 1 } } })
+    const { page } = openSync({ answers: { getIdentity: rejectRead } })
     await flushPromises()
 
     page.steps.startRestore()
@@ -243,14 +259,14 @@ describe('useSyncPage replacing an identity without backup', () => {
 
 describe('useSyncPage with the vault of the phone', () => {
   async function openWithStatus(vaults: readonly ReturnType<typeof createWireVault>[]) {
-    const opened = await openSync({ hasIdentity: true })
+    const opened = openSync({ answers: { getIdentity: () => NOT_BACKED_UP } })
     ;(await waitForStream(opened.plugin)).send(createStatusChange({ vaults }))
     await flushPromises()
     return opened
   }
 
   it('offers no connection, shows no status and connects nothing before the status arrives', async () => {
-    const { page, plugin } = await openSync({ hasIdentity: true })
+    const { page, plugin } = openSync({ answers: { getIdentity: () => NOT_BACKED_UP } })
     await flushPromises()
 
     expect(page.connection.isConnectable.value).toBe(false)
@@ -274,7 +290,7 @@ describe('useSyncPage with the vault of the phone', () => {
   })
 
   it('shows "Updating Sync key" while the key is replaced, and "Synced" after it', async () => {
-    const { page, plugin } = await openSync({ hasIdentity: true })
+    const { page, plugin } = openSync({ answers: { getIdentity: () => NOT_BACKED_UP } })
     const stream = await waitForStream(plugin)
     const vault = createWireVault({ state: 'connected', remoteId: 'remote-Test' })
 
@@ -298,8 +314,8 @@ describe('useSyncPage with the vault of the phone', () => {
 })
 
 describe('useSyncPage restoring', () => {
-  it('asks before a restore while the identity of the phone is still read', async () => {
-    const { page } = await openSync()
+  it('asks before a restore while the identity of the phone is still read', () => {
+    const { page } = openSync()
 
     page.steps.startRestore()
 
@@ -307,7 +323,7 @@ describe('useSyncPage restoring', () => {
   })
 
   it('offers the words of the restore at once when the phone has no identity', async () => {
-    const { page } = await openSync()
+    const { page } = openSync()
     await flushPromises()
 
     page.steps.startRestore()
@@ -316,7 +332,12 @@ describe('useSyncPage restoring', () => {
   })
 
   it('hides the recovery words of the phone when a restore starts', async () => {
-    const { page } = await openSync({ hasIdentity: true })
+    const { page } = openSync({
+      answers: {
+        getIdentity: () => NOT_BACKED_UP,
+        getRecoveryWords: () => ({ words: [...RECOVERY_WORDS] }),
+      },
+    })
     await flushPromises()
     await page.recoveryWords.actions.open('show')
     expect(page.recoveryWords.step.value).toBe('words')
@@ -328,7 +349,7 @@ describe('useSyncPage restoring', () => {
   })
 
   it('forgets the words typed for the restore on Cancel', async () => {
-    const { page } = await openSync({ hasIdentity: true })
+    const { page } = openSync({ answers: { getIdentity: () => NOT_BACKED_UP } })
     await flushPromises()
     page.steps.startRestore()
     page.steps.confirmReplace()
@@ -343,14 +364,13 @@ describe('useSyncPage restoring', () => {
 
 describe('useSyncPage with an identity call that throws', () => {
   it('says that the identity could not be read', async () => {
-    const core = createIdentityCore()
     const scope = effectScope()
     scopes.push(scope)
     const plugin = createPluginFetch({ ListRemoteVaults: { vaults: [] } })
     const page = scope.run(() =>
       useSyncPage({
         identity: {
-          ...createIdentityApi(core.rpc),
+          ...createIdentityApi(createScriptedIdentityRpc({})),
           getIdentity: () => Promise.reject(new Error('the core stopped')),
         },
         sync: createSyncApi(createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch), SYNC_SERVICE, () => PHONE_VAULT_ID),

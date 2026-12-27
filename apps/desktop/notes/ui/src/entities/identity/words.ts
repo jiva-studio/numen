@@ -11,6 +11,7 @@ const FAILURE_TEXTS: Readonly<Partial<Record<IdentityErrorCode, string>>> = {
   lastDevice: 'The last device of the identity cannot be revoked.',
   revokeRaced: 'A device was added while you revoked. Check the list.',
   notAllowedThisDevice: 'This device cannot revoke itself.',
+  unknownDevice: 'The device was already removed.',
   linkTextInvalid: 'This text is not the link of a QR code.',
   linkActive: 'Another link is in progress.',
   noKeptWords: 'This device keeps no recovery words.',

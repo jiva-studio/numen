@@ -4,19 +4,19 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/domain/numbered"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/domain/settings"
 	selectorcodec "github.com/jiva-studio/numen/plugins/tools-proofreading/backend/internal/adapter/selector"
+	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/internal/testsupport"
 )
 
 const (
-	pluginID = "md.numen.tools.proofreading"
 	ocrID    = "md.test.alpha"
 	layerID  = "md.test.beta"
 	speechID = "md.test.gamma"
@@ -25,16 +25,15 @@ const (
 
 	kindTranscript  domain.TextKind = "transcript"
 	kindRecognition domain.TextKind = "recognition"
-	kindPageText    domain.TextKind = "page-text"
 )
 
-// scene is a vault with a scan and a recording, the versions other plugins made of them, and the
-// proofreading over them.
+// scene is the proofreading over the versions other plugins made of a scan and a recording. vaults has the vault of
+// every call for a folder or for texts.
 type scene struct {
-	vault  *hosttest.Vault
-	texts  *hosttest.Texts
-	queue  *hosttest.Queue
-	store  *hosttest.Store
+	folder *testsupport.Folder
+	texts  *testsupport.Texts
+	queue  *testsupport.Queue
+	vaults []domain.VaultID
 	model  *model
 	config settings.Config
 	run    *Proofreader
@@ -42,77 +41,61 @@ type scene struct {
 
 func newScene(t *testing.T) *scene {
 	t.Helper()
-	vault := hosttest.New("Physics")
 	s := &scene{
-		vault:  vault,
-		texts:  hosttest.NewTexts("Physics", pluginID),
-		queue:  hosttest.NewQueue(),
-		store:  vault.Store(),
+		folder: testsupport.NewFolder(),
+		texts:  testsupport.NewTexts(),
+		queue:  &testsupport.Queue{},
 		model:  newReplyModel(""),
 		config: settings.DefaultConfig(),
 	}
-	s.texts.WriteFile(scanPath, []byte("the scan"))
-	s.texts.WriteFile(talkPath, []byte("the recording"))
-	s.texts.SetStore(pluginID, s.store)
 	s.run = New(Host{
-		Store:    func(id domain.VaultID) host.StoreWriter { return s.store.With(id) },
-		GetTexts: func(id domain.VaultID) Texts { return s.texts.With(id) },
-		Queue:    s.queue,
+		Store: func(id domain.VaultID) host.StoreWriter {
+			s.vaults = append(s.vaults, id)
+			return s.folder
+		},
+		GetTexts: func(id domain.VaultID) Texts {
+			s.vaults = append(s.vaults, id)
+			return s.texts
+		},
+		Queue: s.queue,
 	}, GetProofreadKinds(), selectorcodec.Codec{}, s.model.ask, func() settings.Config { return s.config })
 	return s
 }
 
-func (s *scene) hold(t *testing.T, owner, path, key string, kind domain.TextKind, raw string, parts []domain.TextSegment) domain.TextVersion {
-	t.Helper()
-	if err := host.WriteText(t.Context(), s.texts.GetStore(owner), key+".jsonl", parts); err != nil {
-		t.Fatal(err)
-	}
-	version, err := s.texts.UsePlugin(owner).PutVersion(t.Context(), host.TextPut{
-		Path: path, Key: key, Kind: kind, InputHash: domain.HashContent([]byte(raw)), File: key + ".jsonl",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return version
-}
-
-func (s *scene) holdScan(t *testing.T) domain.TextVersion {
+func (s *scene) addScan(t *testing.T) domain.TextVersion {
 	t.Helper()
 	rect := [][4]float32{{0.1, 0.1, 0.9, 0.2}}
 	first, second := encodeSelector(t, numbered.Selector{Page: 1, Boxes: rect}), encodeSelector(t, numbered.Selector{Page: 2, Boxes: rect})
-	return s.hold(t, ocrID, scanPath, "recognition", kindRecognition, "the scan", []domain.TextSegment{
+	scan := domain.TextVersion{Path: scanPath, PluginID: ocrID, Key: "recognition", Kind: kindRecognition, TextHash: "hash of the scan text"}
+	s.texts.AddLiveVersion(scan, []domain.TextSegment{
 		{Text: "A flywheel keeps energy ", Heading: "Storage", Selector: first},
 		{Text: "in a rotor spinnig in a vacum.\n\n", Selector: first},
 		{Text: "Pumped storage lifts water.\n\n", Selector: second},
 	})
+	return scan
 }
 
-func (s *scene) holdTalk(t *testing.T, lines ...string) domain.TextVersion {
+func (s *scene) addTalk(t *testing.T, lines ...string) domain.TextVersion {
 	t.Helper()
 	parts := make([]domain.TextSegment, len(lines))
 	for i, line := range lines {
 		parts[i] = domain.TextSegment{Text: line + "\n", Selector: encodeSelector(t, numbered.Selector{T: []float64{float64(i), float64(i + 1)}})}
 	}
-	return s.hold(t, speechID, talkPath, "heard", kindTranscript, "the recording", parts)
+	talk := domain.TextVersion{Path: talkPath, PluginID: speechID, Key: "heard", Kind: kindTranscript, TextHash: "hash of the talk text"}
+	s.texts.AddLiveVersion(talk, parts)
+	return talk
 }
 
-func (s *scene) readLiveSegments(t *testing.T, path string) ([]domain.TextSegment, domain.TextVersion) {
+func (s *scene) readPutText(t *testing.T) string {
 	t.Helper()
-	listing, err := s.texts.ListVersions(t.Context(), path)
-	if err != nil {
-		t.Fatal(err)
+	if len(s.texts.Puts) != 1 {
+		t.Fatalf("the versions put are %+v, want one", s.texts.Puts)
 	}
-	for _, version := range listing.Versions {
-		if version.GetID() == listing.Live {
-			parts, err := ReadParts(t.Context(), s.texts, version)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return parts, version
-		}
+	content, isThere := s.folder.Files[s.texts.Puts[0].File]
+	if !isThere {
+		t.Fatalf("the folder has no file %s", s.texts.Puts[0].File)
 	}
-	t.Fatalf("%s has no live version: %+v", path, listing)
-	return nil, domain.TextVersion{}
+	return string(content)
 }
 
 func getRows(prompt string, replace func(number, text string) string) string {
@@ -127,9 +110,10 @@ func getRows(prompt string, replace func(number, text string) string) string {
 	return strings.Join(rows, "\n")
 }
 
-func TestProofreadMakesTheLiveVersionFromTheScan(t *testing.T) {
+func TestProofreadAddsTheVersionMadeFromTheScan(t *testing.T) {
 	s := newScene(t)
-	scan := s.holdScan(t)
+	scan := s.addScan(t)
+	s.texts.PutVersionResult = domain.TextVersion{Path: scanPath, Key: "recorded"}
 	s.model.script = func(prompt string) string {
 		return getRows(prompt, func(_, text string) string {
 			return strings.NewReplacer("spinnig", "spinning", "vacum", "vacuum").Replace(text)
@@ -141,30 +125,71 @@ func TestProofreadMakesTheLiveVersionFromTheScan(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	parts, live := s.readLiveSegments(t, scanPath)
-	if live.PluginID != pluginID || live.Source != scan.GetID() || live.InputHash != scan.TextHash || live.Kind != ProofreadingKind || len(live.Key) != len(keyPrefix)+16 {
-		t.Fatalf("the live version is %+v", live)
+	if want := (Result{Lines: 3, Corrected: 1, Version: s.texts.PutVersionResult}); res != want {
+		t.Errorf("result %+v, want %+v", res, want)
 	}
-	if res.Lines != 3 || res.Corrected != 1 {
-		t.Errorf("result %+v", res)
+	wantPut := host.TextPut{
+		Path: scanPath, Key: "proofread-68a61ef65fa44fc3", Source: "md.test.alpha/recognition", Kind: ProofreadingKind,
+		InputHash: "hash of the scan text", File: "proofread-68a61ef65fa44fc3.jsonl",
 	}
-	if len(parts) != 3 || parts[1].Text != "in a rotor spinning in a vacuum.\n\n" {
-		t.Fatalf("parts %+v", parts)
+	if !slices.Equal(s.texts.Puts, []host.TextPut{wantPut}) {
+		t.Errorf("the versions put are %+v, want %+v", s.texts.Puts, wantPut)
 	}
-	if parts[0].Heading != "Storage" || parts[2].Selector != `{"page":2,"boxes":[[0.1,0.1,0.9,0.2]]}` || parts[1].Selector != `{"page":1,"boxes":[[0.1,0.1,0.9,0.2]]}` {
-		t.Errorf("the places were not kept: %+v", parts)
+	wantText := `{"text":"A flywheel keeps energy ","heading":"Storage","selector":{"page":1,"boxes":[[0.1,0.1,0.9,0.2]]}}
+{"text":"in a rotor spinning in a vacuum.\n\n","selector":{"page":1,"boxes":[[0.1,0.1,0.9,0.2]]}}
+{"text":"Pumped storage lifts water.\n\n","selector":{"page":2,"boxes":[[0.1,0.1,0.9,0.2]]}}
+`
+	if got := s.readPutText(t); got != wantText {
+		t.Errorf("the corrected text is %s, want %s", got, wantText)
 	}
 	if len(s.model.prompts) != 2 {
 		t.Errorf("asked %d times, want once a page", len(s.model.prompts))
 	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
-		t.Errorf("tasks left %+v", tasks)
+}
+
+func TestProofreadReadsTheLiveVersionUnlessTheRequestNamesAnother(t *testing.T) {
+	s := newScene(t)
+	scan := s.addScan(t)
+	layer := domain.TextVersion{Path: scanPath, PluginID: layerID, Key: "layer", Kind: kindRecognition, TextHash: "hash of the layer text"}
+	s.texts.AddLiveVersion(layer, []domain.TextSegment{{Text: "A flywheel keeps energy."}})
+
+	for _, source := range []domain.TextVersionID{"", scan.GetID(), layer.GetID()} {
+		if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: source}); err != nil {
+			t.Fatalf("Proofread of %q: %v", source, err)
+		}
+	}
+
+	var read []domain.TextVersionID
+	for _, put := range s.texts.Puts {
+		read = append(read, put.Source)
+	}
+	if want := []domain.TextVersionID{layer.GetID(), scan.GetID(), layer.GetID()}; !slices.Equal(read, want) {
+		t.Errorf("the versions read are %q, want %q", read, want)
+	}
+}
+
+func TestProofreadReleasesTheTurnItGot(t *testing.T) {
+	modelErr := errors.New("the model is away")
+	for name, failure := range map[string]error{"a finished run": nil, "a failed run": modelErr} {
+		t.Run(name, func(t *testing.T) {
+			s := newScene(t)
+			scan := s.addScan(t)
+			s.model.failure = failure
+
+			if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()}); !errors.Is(err, failure) {
+				t.Fatalf("got %v, want %v", err, failure)
+			}
+
+			if len(s.queue.Works) != 1 || !s.queue.Works[0].IsUserStarted || s.queue.Releases != 1 {
+				t.Errorf("the works are %+v with %d released turns, want one work of the user and its turn released", s.queue.Works, s.queue.Releases)
+			}
+		})
 	}
 }
 
 func TestProofreadJoinsARunOfCues(t *testing.T) {
 	s := newScene(t)
-	talk := s.holdTalk(t, "pumped storage lifts", "water to an upper reservoir", "and lets it fall")
+	talk := s.addTalk(t, "pumped storage lifts", "water to an upper reservoir", "and lets it fall")
 	s.model.script = func(prompt string) string {
 		if strings.Contains(prompt, numbered.Opens+"1"+numbered.Closes) {
 			return "1-2|Pumped storage lifts water to an upper reservoir."
@@ -176,23 +201,18 @@ func TestProofreadJoinsARunOfCues(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	parts, _ := s.readLiveSegments(t, talkPath)
-	if len(parts) != 2 {
-		t.Fatalf("parts %+v", parts)
-	}
-	if parts[0].Text != "Pumped storage lifts water to an upper reservoir.\n" ||
-		parts[0].Selector != `{"t":[0,2]}` {
-		t.Errorf("the run is %+v", parts[0])
-	}
-	if parts[1].Text != "and lets it fall\n" || parts[1].Selector != `{"t":[2,3]}` {
-		t.Errorf("the cue after the run is %+v", parts[1])
+	want := `{"text":"Pumped storage lifts water to an upper reservoir.\n","selector":{"t":[0,2]}}
+{"text":"and lets it fall\n","selector":{"t":[2,3]}}
+`
+	if got := s.readPutText(t); got != want {
+		t.Errorf("the corrected text is %s, want %s", got, want)
 	}
 }
 
 func TestProofread_PromptsLongTranscriptByWindow(t *testing.T) {
 	s := newScene(t)
 	s.config = settings.Config{BatchSize: 2, Overlap: 1, InFlight: 1, MaxEditDistance: s.config.MaxEditDistance}
-	talk := s.holdTalk(t, "one", "two", "three", "four", "five")
+	talk := s.addTalk(t, "one", "two", "three", "four", "five")
 	s.model.script = func(prompt string) string {
 		return getRows(prompt, func(_, text string) string { return text + "!" })
 	}
@@ -202,44 +222,31 @@ func TestProofread_PromptsLongTranscriptByWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	parts, _ := s.readLiveSegments(t, talkPath)
-	var got []string
-	for _, part := range parts {
-		got = append(got, strings.TrimSpace(part.Text))
-	}
-	if strings.Join(got, " ") != "one! two! three! four! five!" || res.Corrected != 5 {
-		t.Errorf("the transcript reads %q after %+v", got, res)
-	}
-}
-
-func TestProofread_OCRVersionStaysLiveWithoutOCRPlugin(t *testing.T) {
-	s := newScene(t)
-	s.run.kinds = map[domain.TextKind]bool{kindRecognition: true}
-	s.hold(t, layerID, scanPath, "layer", kindPageText, "the scan", []domain.TextSegment{{Text: "shipping manifest"}})
-	scan := s.holdScan(t)
-	if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()}); err != nil {
-		t.Fatal(err)
-	}
-	if _, live := s.readLiveSegments(t, scanPath); live.PluginID != pluginID {
-		t.Fatalf("the live version is %+v", live)
-	}
-	if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath}); !errors.Is(err, errFormat) {
-		t.Errorf("live proofreading version outside kinds got %v, want %v", err, errFormat)
+	want := `{"text":"one!\n","selector":{"t":[0,1]}}
+{"text":"two!\n","selector":{"t":[1,2]}}
+{"text":"three!\n","selector":{"t":[2,3]}}
+{"text":"four!\n","selector":{"t":[3,4]}}
+{"text":"five!\n","selector":{"t":[4,5]}}
+`
+	if got := s.readPutText(t); got != want || res.Corrected != 5 {
+		t.Errorf("the transcript is %s after %+v, want %s", got, res, want)
 	}
 }
 
 func TestProofread_ErrorsOnUnreadableInput(t *testing.T) {
 	s := newScene(t)
 	s.run.kinds = map[domain.TextKind]bool{kindRecognition: true}
-	article := s.hold(t, layerID, "notes/article.url", "article", "article", "", []domain.TextSegment{{Text: "words"}})
+	article := domain.TextVersion{Path: "notes/article.url", PluginID: layerID, Key: "article", Kind: "article"}
+	s.texts.AddLiveVersion(article, []domain.TextSegment{{Text: "words"}})
 
 	for name, req := range map[string]struct {
 		request Request
 		want    error
 	}{
-		"a file with no text": {Request{Path: talkPath}, errNoText},
-		"an article":          {Request{Path: "notes/article.url", Source: article.GetID()}, errFormat},
-		"a version not there": {Request{Path: scanPath, Source: ocrID + "/gone"}, host.ErrNotExist},
+		"a file with no text":     {Request{Path: talkPath}, errNoText},
+		"an article":              {Request{Path: article.Path, Source: article.GetID()}, errFormat},
+		"a live version, article": {Request{Path: article.Path}, errFormat},
+		"a version not there":     {Request{Path: scanPath, Source: ocrID + "/gone"}, host.ErrNotExist},
 	} {
 		if _, err := s.run.Proofread(t.Context(), req.request); !errors.Is(err, req.want) || strings.HasPrefix(err.Error(), "read ") {
 			t.Errorf("%s: got %v, want %v", name, err, req.want)
@@ -249,7 +256,7 @@ func TestProofread_ErrorsOnUnreadableInput(t *testing.T) {
 
 func TestAFailureOfTheModelIsShownAsATask(t *testing.T) {
 	s := newScene(t)
-	scan := s.holdScan(t)
+	scan := s.addScan(t)
 	s.model.failure = errors.New("the model is away")
 
 	_, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()})
@@ -257,278 +264,133 @@ func TestAFailureOfTheModelIsShownAsATask(t *testing.T) {
 	if !errors.Is(err, s.model.failure) {
 		t.Fatalf("got %v", err)
 	}
-	tasks := s.queue.ListTasks()
-	if len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, "the model is away") || tasks[0].Detail != scanPath {
-		t.Errorf("tasks %+v", tasks)
+	want := host.Task{
+		ID: "proofread::" + scanPath, Title: "Proofreading flywheel.pdf", Detail: scanPath, TotalCount: 3,
+		FailureReason: "the model is away", IsUserStarted: true,
 	}
-	if _, live := s.readLiveSegments(t, scanPath); live.PluginID != ocrID {
-		t.Errorf("a failed proofreading left the live version %+v", live)
+	if last := s.queue.Reports[len(s.queue.Reports)-1]; last != want || len(s.queue.Finished) != 0 {
+		t.Errorf("the last report is %+v with the finished tasks %v, want %+v and none", last, s.queue.Finished, want)
 	}
-}
-
-func TestProofreadMakesAVersionOfTheSourceThePluginIsGiven(t *testing.T) {
-	s := newScene(t)
-	scan := s.holdScan(t)
-
-	if _, err := s.run.Proofread(t.Context(), Request{Vault: "Physics", Path: scanPath, Source: scan.GetID()}); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, live := s.readLiveSegments(t, scanPath); live.PluginID != pluginID {
-		t.Errorf("the live version is %+v", live)
+	if len(s.texts.Puts) != 0 || len(s.folder.Files) != 0 {
+		t.Errorf("a failed proofreading put %+v and wrote %v", s.texts.Puts, s.folder.Files)
 	}
 }
 
-func TestProofreadRecordsTheVersionInTheVaultTheRequestNames(t *testing.T) {
+func TestProofreadReadsAndWritesInTheVaultTheRequestNames(t *testing.T) {
 	s := newScene(t)
-	chemistry := hosttest.New("Chemistry")
-	s.vault.LinkBeside(chemistry)
-	other := s.texts.With("Chemistry")
-	other.WriteFile(scanPath, []byte("the scan"))
-	other.SetStore(pluginID, chemistry.Store())
-	if err := host.WriteText(t.Context(), other.GetStore(ocrID), "recognition.jsonl", []domain.TextSegment{{Text: "A rotor spinnig.\n\n"}}); err != nil {
-		t.Fatal(err)
-	}
-	scan, err := other.UsePlugin(ocrID).PutVersion(t.Context(), host.TextPut{
-		Path: scanPath, Key: "recognition", Kind: kindRecognition, InputHash: domain.HashContent([]byte("the scan")), File: "recognition.jsonl",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	scan := s.addScan(t)
 
 	if _, err := s.run.Proofread(t.Context(), Request{Vault: "Chemistry", Path: scanPath, Source: scan.GetID()}); err != nil {
 		t.Fatal(err)
 	}
 
-	inChemistry, err := other.ListVersions(t.Context(), scanPath)
-	if err != nil || len(inChemistry.Versions) != 2 || !strings.HasPrefix(string(inChemistry.Live), pluginID+"/") {
-		t.Fatalf("Chemistry lists %+v (%v), want the proofreading live beside the scan", inChemistry, err)
+	if want := []domain.VaultID{"Chemistry", "Chemistry"}; !slices.Equal(s.vaults, want) {
+		t.Errorf("the folder and the texts are of the vaults %v, want %v", s.vaults, want)
 	}
-	inShown, err := s.texts.ListVersions(t.Context(), scanPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(inShown.Versions) != 0 {
-		t.Errorf("the shown vault holds %+v, want no version", inShown.Versions)
-	}
-	names, err := s.store.List(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(names) != 0 {
-		t.Errorf("the shown vault's folder holds %v, want nothing", names)
+	if want := []string{"proofread:Chemistry:" + scanPath}; !slices.Equal(s.queue.Finished, want) {
+		t.Errorf("the finished tasks are %v, want %v", s.queue.Finished, want)
 	}
 }
 
-type stubTurn struct {
-	releaseErr error
-}
-
-func (s stubTurn) Release() error { return s.releaseErr }
-
-func (s stubTurn) WatchWaiting() <-chan struct{} { return nil }
-
-type stubQueue struct {
-	enqueueErr error
-	releaseErr error
-	reportErr  error
-	reportAt   int
-	finishErr  error
-	reported   []host.Task
-}
-
-func (q *stubQueue) EnqueueWork(context.Context, host.Work) (host.Turn, error) {
-	if q.enqueueErr != nil {
-		return nil, q.enqueueErr
-	}
-	return stubTurn{releaseErr: q.releaseErr}, nil
-}
-
-func (q *stubQueue) ReportTask(_ context.Context, task host.Task) error {
-	q.reported = append(q.reported, task)
-	if q.reportErr != nil && (q.reportAt == 0 || len(q.reported) == q.reportAt) {
-		return q.reportErr
-	}
-	return nil
-}
-
-func (q *stubQueue) FinishTask(context.Context, string) error {
-	return q.finishErr
-}
-
-type stubTexts struct {
-	Texts
-	listErr error
-	readErr error
-	putErr  error
-	pages   map[string]host.TextPage
-}
-
-func (s *stubTexts) ListVersions(ctx context.Context, path string) (host.TextVersionList, error) {
-	if s.listErr != nil {
-		return host.TextVersionList{}, s.listErr
-	}
-	return s.Texts.ListVersions(ctx, path)
-}
-
-func (s *stubTexts) ReadText(ctx context.Context, path string, version domain.TextVersionID, cursor string) (host.TextPage, error) {
-	if s.readErr != nil {
-		return host.TextPage{}, s.readErr
-	}
-	if s.pages != nil {
-		return s.pages[cursor], nil
-	}
-	return s.Texts.ReadText(ctx, path, version, cursor)
-}
-
-func (s *stubTexts) PutVersion(ctx context.Context, req host.TextPut) (domain.TextVersion, error) {
-	if s.putErr != nil {
-		return domain.TextVersion{}, s.putErr
-	}
-	return s.Texts.PutVersion(ctx, req)
-}
-
-type failingStore struct {
-	host.StoreWriter
-	writeErr error
-}
-
-func (f failingStore) Write(ctx context.Context, name string, data []byte) error {
-	if f.writeErr != nil {
-		return f.writeErr
-	}
-	return f.StoreWriter.Write(ctx, name, data)
-}
-
-func TestProofreadQueueAndHostFailures(t *testing.T) {
+func TestACanceledRunFinishesItsTaskAndReportsNoFailure(t *testing.T) {
 	s := newScene(t)
-	scan := s.holdScan(t)
-
+	scan := s.addScan(t)
+	s.queue.FinishErr = errors.New("finish failed on cancel")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	finishCancelBoom := errors.New("finish failed on cancel")
-	qCancel := &stubQueue{finishErr: finishCancelBoom}
-	s.run.host.Queue = qCancel
-	if _, err := s.run.Proofread(ctx, Request{Path: scanPath, Source: scan.GetID()}); err == nil || errors.Is(err, finishCancelBoom) || len(qCancel.reported) != 0 {
-		t.Errorf("canceled run got %v, reported %+v", err, qCancel.reported)
-	}
 
-	reportBoom := errors.New("report failed")
-	qFailBoth := &stubQueue{reportErr: reportBoom}
-	s.run.host.Queue = qFailBoth
-	_, err := s.run.Proofread(t.Context(), Request{Path: talkPath})
-	if !errors.Is(err, errNoText) || !errors.Is(err, reportBoom) {
-		t.Errorf("joined failure got %v", err)
-	}
+	_, err := s.run.Proofread(ctx, Request{Path: scanPath, Source: scan.GetID()})
 
-	releaseBoom := errors.New("release failed")
-	qRelease := &stubQueue{releaseErr: releaseBoom}
-	s.run.host.Queue = qRelease
-	res, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()})
-	if !errors.Is(err, releaseBoom) || res.Lines != 3 {
-		t.Errorf("release failure got res=%+v err=%v", res, err)
+	if !errors.Is(err, context.Canceled) || errors.Is(err, s.queue.FinishErr) {
+		t.Errorf("the canceled run returned %v, want %v alone", err, context.Canceled)
 	}
+	if len(s.queue.Reports) != 0 || !slices.Equal(s.queue.Finished, []string{"proofread::" + scanPath}) {
+		t.Errorf("the canceled run reported %+v and finished %v, want its task finished", s.queue.Reports, s.queue.Finished)
+	}
+}
 
-	finishBoom := errors.New("finish failed")
-	s.run.host.Queue = &stubQueue{finishErr: finishBoom}
-	if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()}); !errors.Is(err, finishBoom) {
-		t.Errorf("finish failure got %v", err)
-	}
+func TestAFailureThatCannotBeReportedIsReturnedWithTheErrorOfTheReport(t *testing.T) {
+	s := newScene(t)
+	s.queue.ReportErr = errors.New("report failed")
 
-	enqueueBoom := errors.New("enqueue failed")
-	s.run.host.Queue = &stubQueue{enqueueErr: enqueueBoom}
-	if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()}); !errors.Is(err, enqueueBoom) {
-		t.Errorf("enqueue failure got %v", err)
+	if _, err := s.run.Proofread(t.Context(), Request{Path: talkPath}); !errors.Is(err, errNoText) || !errors.Is(err, s.queue.ReportErr) {
+		t.Errorf("got %v, want %v and %v", err, errNoText, s.queue.ReportErr)
 	}
+}
 
-	for _, call := range []int{1, 2} {
-		s.run.host.Queue = &stubQueue{reportErr: reportBoom, reportAt: call}
-		if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()}); !errors.Is(err, reportBoom) {
-			t.Errorf("reportAt %d got %v", call, err)
-		}
-	}
+func TestAnErrorOfTheHostEndsTheProofreading(t *testing.T) {
+	hostErr := errors.New("the host is away")
+	for name, one := range map[string]struct {
+		path     string
+		fail     func(s *scene)
+		wantPuts int
+	}{
+		"the list of versions":    {path: scanPath, fail: func(s *scene) { s.texts.ListErr = hostErr }},
+		"the text":                {path: scanPath, fail: func(s *scene) { s.texts.ReadErr = hostErr }},
+		"the turn":                {path: scanPath, fail: func(s *scene) { s.queue.EnqueueErr = hostErr }},
+		"the first report":        {path: scanPath, fail: func(s *scene) { s.queue.ReportErr, s.queue.ReportErrAt = hostErr, 1 }},
+		"the report of a page":    {path: scanPath, fail: func(s *scene) { s.queue.ReportErr, s.queue.ReportErrAt = hostErr, 2 }},
+		"the report of a window":  {path: talkPath, fail: func(s *scene) { s.queue.ReportErr, s.queue.ReportErrAt = hostErr, 2 }},
+		"the file":                {path: scanPath, fail: func(s *scene) { s.folder.Err = hostErr }},
+		"the version":             {path: scanPath, fail: func(s *scene) { s.texts.PutErr = hostErr }},
+		"the end of the turn":     {path: scanPath, fail: func(s *scene) { s.queue.ReleaseErr = hostErr }, wantPuts: 1},
+		"the finish of the tasks": {path: scanPath, fail: func(s *scene) { s.queue.FinishErr = hostErr }, wantPuts: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newScene(t)
+			s.addScan(t)
+			s.addTalk(t, "one", "two")
+			one.fail(s)
 
-	talk := s.holdTalk(t, "one", "two")
-	s.run.host.Queue = &stubQueue{reportErr: reportBoom, reportAt: 2}
-	if _, err := s.run.Proofread(t.Context(), Request{Path: talkPath, Source: talk.GetID()}); !errors.Is(err, reportBoom) {
-		t.Errorf("speech reportAt 2 got %v", err)
-	}
+			res, err := s.run.Proofread(t.Context(), Request{Path: one.path})
 
-	s.run.host.Queue = s.queue
-	listBoom := errors.New("list failed")
-	s.run.host.GetTexts = func(id domain.VaultID) Texts {
-		return &stubTexts{Texts: s.texts.With(id), listErr: listBoom}
-	}
-	if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()}); !errors.Is(err, listBoom) {
-		t.Errorf("list failure got %v", err)
-	}
-
-	readBoom := errors.New("read failed")
-	s.run.host.GetTexts = func(id domain.VaultID) Texts {
-		return &stubTexts{Texts: s.texts.With(id), readErr: readBoom}
-	}
-	if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()}); !errors.Is(err, readBoom) {
-		t.Errorf("read failure got %v", err)
-	}
-
-	putBoom := errors.New("put failed")
-	s.run.host.GetTexts = func(id domain.VaultID) Texts {
-		return &stubTexts{Texts: s.texts.With(id), putErr: putBoom}
-	}
-	if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()}); !errors.Is(err, putBoom) {
-		t.Errorf("put failure got %v", err)
-	}
-
-	s.run.host.GetTexts = func(id domain.VaultID) Texts { return s.texts.With(id) }
-	writeBoom := errors.New("write failed")
-	s.run.host.Store = func(id domain.VaultID) host.StoreWriter {
-		return failingStore{StoreWriter: s.store.With(id), writeErr: writeBoom}
-	}
-	if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()}); !errors.Is(err, writeBoom) {
-		t.Errorf("write failure got %v", err)
+			if !errors.Is(err, hostErr) {
+				t.Errorf("got %v, want %v", err, hostErr)
+			}
+			if len(s.texts.Puts) != one.wantPuts || res.Lines != 3*one.wantPuts {
+				t.Errorf("put %+v with the result %+v, want %d versions", s.texts.Puts, res, one.wantPuts)
+			}
+		})
 	}
 }
 
 func TestReadPartsPaginationAndCorrectWindows(t *testing.T) {
-	paged := &stubTexts{
-		pages: map[string]host.TextPage{
-			"":   {Segments: []domain.TextSegment{{Text: "a"}}, NextCursor: "p2"},
-			"p2": {Segments: []domain.TextSegment{{Text: "b"}}, NextCursor: "p2"},
-		},
+	paged := testsupport.NewTexts()
+	version := domain.TextVersion{Path: scanPath, PluginID: ocrID, Key: "recognition"}
+	paged.Pages[testsupport.VersionAddress{Path: scanPath, ID: version.GetID()}] = map[string]host.TextPage{
+		"":   {Segments: []domain.TextSegment{{Text: "a"}}, NextCursor: "p2"},
+		"p2": {Segments: []domain.TextSegment{{Text: "b"}}, NextCursor: "p2"},
 	}
-	parts, err := ReadParts(t.Context(), paged, domain.TextVersion{Path: scanPath})
+	parts, err := ReadParts(t.Context(), paged, version)
 	if err != nil || len(parts) != 2 || parts[0].Text != "a" || parts[1].Text != "b" {
 		t.Errorf("ReadParts = %+v, %v", parts, err)
 	}
 
 	s := newScene(t)
-	qProgress := &stubQueue{}
-	s.run.host.Queue = qProgress
-	scan := s.holdScan(t)
-	s.model.script = func(string) string { return "999|refused" }
+	scan := s.addScan(t)
+	s.model.script = func(string) string { return "999|invented" }
 	scanRes, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()})
 	if err != nil || scanRes.Uncorrected != 2 {
-		t.Errorf("scan refused = %+v, %v", scanRes, err)
+		t.Errorf("scan with an invented line = %+v, %v", scanRes, err)
 	}
-	if len(qProgress.reported) != 3 ||
-		qProgress.reported[0].TotalCount != 3 || qProgress.reported[0].CompletedCount != 0 ||
-		qProgress.reported[1].CompletedCount != 2 ||
-		qProgress.reported[2].CompletedCount != 3 {
-		t.Errorf("scan task reports = %+v", qProgress.reported)
+	if len(s.queue.Reports) != 3 ||
+		s.queue.Reports[0].TotalCount != 3 || s.queue.Reports[0].CompletedCount != 0 ||
+		s.queue.Reports[1].CompletedCount != 2 ||
+		s.queue.Reports[2].CompletedCount != 3 {
+		t.Errorf("scan task reports = %+v", s.queue.Reports)
 	}
 
 	s.config = settings.Config{BatchSize: 2, Overlap: 1, InFlight: 2, MaxEditDistance: s.config.MaxEditDistance}
-	talk := s.holdTalk(t, "one", "two", "three", "four", "five")
-	qSpeech := &stubQueue{}
-	s.run.host.Queue = qSpeech
+	talk := s.addTalk(t, "one", "two", "three", "four", "five")
+	s.queue.Reports = nil
 	s.model.prompts = nil
-	s.model.script = func(string) string { return "999|refused" }
+	s.model.script = func(string) string { return "999|invented" }
 	speechRes, err := s.run.Proofread(t.Context(), Request{Path: talkPath, Source: talk.GetID()})
 	if err != nil || speechRes.Uncorrected != 4 {
-		t.Errorf("speech refused = %+v, %v", speechRes, err)
+		t.Errorf("speech with an invented line = %+v, %v", speechRes, err)
 	}
-	if len(qSpeech.reported) != 3 || qSpeech.reported[1].CompletedCount != 3 || qSpeech.reported[2].CompletedCount != 5 {
-		t.Errorf("speech task reports = %+v", qSpeech.reported)
+	if len(s.queue.Reports) != 3 || s.queue.Reports[1].CompletedCount != 3 || s.queue.Reports[2].CompletedCount != 5 {
+		t.Errorf("speech task reports = %+v", s.queue.Reports)
 	}
 
 	// A joined run reaching the end of the first window advances next past its last line.
@@ -569,20 +431,17 @@ func TestReadPartsPaginationAndCorrectWindows(t *testing.T) {
 
 func TestFailuresOfOnePathInTwoVaultsAreShownAsTwoTasks(t *testing.T) {
 	s := newScene(t)
-	scan := s.holdScan(t)
-	chemistry := hosttest.New("Chemistry")
-	s.vault.LinkBeside(chemistry)
-	s.texts.With("Chemistry").WriteFile(scanPath, []byte("the scan"))
-	s.model.failure = errors.New("the model is away")
-
-	if _, err := s.run.Proofread(t.Context(), Request{Vault: "Physics", Path: scanPath, Source: scan.GetID()}); !errors.Is(err, s.model.failure) {
-		t.Fatalf("the proofreading in Physics returned %v, want the model's failure", err)
+	var shown []string
+	for _, vault := range []domain.VaultID{"Physics", "Chemistry"} {
+		if _, err := s.run.Proofread(t.Context(), Request{Vault: vault, Path: scanPath}); !errors.Is(err, errNoText) {
+			t.Fatalf("the proofreading in %s returned %v, want %v", vault, err, errNoText)
+		}
 	}
-	if _, err := s.run.Proofread(t.Context(), Request{Vault: "Chemistry", Path: scanPath}); !errors.Is(err, errNoText) {
-		t.Fatalf("the proofreading in Chemistry returned %v, want %v", err, errNoText)
+	for _, task := range s.queue.Reports {
+		shown = append(shown, task.ID)
 	}
 
-	if tasks := s.queue.ListTasks(); len(tasks) != 2 {
-		t.Errorf("the queue shows %+v, want one failed task for %s in each vault", tasks, scanPath)
+	if want := []string{"proofread:Physics:" + scanPath, "proofread:Chemistry:" + scanPath}; !slices.Equal(shown, want) {
+		t.Errorf("the tasks shown are %v, want %v", shown, want)
 	}
 }

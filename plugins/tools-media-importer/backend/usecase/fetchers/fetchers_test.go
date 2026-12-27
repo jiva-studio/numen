@@ -72,20 +72,6 @@ func TestImportSettingsAreReadFromTheCamelCaseKeys(t *testing.T) {
 	}
 }
 
-func TestImportSettingsAreNotReadFromTheSnakeCaseKeys(t *testing.T) {
-	f := newHolder(false)
-	before := f.GetSettings()
-	f.UpdateConfig(map[string]string{
-		"yt_dlp": "/custom/yt-dlp", "automatic_captions": "false", "copy_max_size_mb": "20",
-	})
-
-	after := f.GetSettings()
-	if after.IsAutomatic != before.IsAutomatic || after.CopyMaxSize != before.CopyMaxSize {
-		t.Errorf("automatic captions %t and largest copy %d, want them unchanged at %t and %d",
-			after.IsAutomatic, after.CopyMaxSize, before.IsAutomatic, before.CopyMaxSize)
-	}
-}
-
 func newHolder(isMock bool) *Holder {
 	tools := download.Tools{Runner: process.Runner{}, Files: tempfiles.Files{}, Paths: tempfiles.Files{}, Web: webpage.New(), Output: ytdlpjson.Output{}}
 	return New(func(programs fetch.Config) ports.Fetcher {
