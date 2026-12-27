@@ -1,4 +1,4 @@
-import type { PausedDeletions, RemoteVault, Vault } from '../api/vaults'
+import type { PausedDeletions, RemoteVault, SyncPhase, Vault } from '../api/vaults'
 import { formatCloudSize } from '../lib/cloudSize'
 import { formatLastSync } from '../lib/lastSync'
 import { WORDS as words } from '../../words'
@@ -70,91 +70,78 @@ export const getCloudRow = (one: RemoteVault): VaultRow => ({
   progress: null,
 })
 
-const getUnreadableRow = (vault: Vault): VaultRow => ({
+interface PhaseLook {
+  readonly status: string
+  readonly tone: RowTone
+  readonly kind: VaultRowKind
+}
+
+const SYNCED_LOOK: PhaseLook = { status: '', tone: 'ok', kind: 'ok' }
+
+const PHASE_LOOKS: Readonly<Record<SyncPhase, PhaseLook>> = {
+  none: SYNCED_LOOK,
+  notSyncing: { status: words.statusNotSyncing, tone: 'warning', kind: 'off' },
+  waiting: { status: words.statusWaiting, tone: 'warning', kind: 'off' },
+  updatingKey: { status: words.statusUpdatingKey, tone: 'warning', kind: 'syncing' },
+  paused: { status: words.statusPaused, tone: 'warning', kind: 'syncing' },
+  conflict: { status: words.statusProblem, tone: 'alarm', kind: 'conflict' },
+  syncing: { status: words.statusSyncing, tone: 'warning', kind: 'syncing' },
+  synced: SYNCED_LOOK,
+}
+
+type RowDetail = Pick<VaultRow, 'qualifier' | 'facts' | 'isTransferring' | 'progress'>
+
+const getTransferDetail = (vault: Vault): RowDetail => {
+  const synced = vault.syncedBytes
+  const total = getDownloadTotal(vault)
+  return {
+    qualifier: words.syncProgress(formatCloudSize(synced), formatCloudSize(total)),
+    facts: [],
+    isTransferring: true,
+    progress: total > 0 ? getProgress(synced, total) : null,
+  }
+}
+
+const getRowDetail = (vault: Vault, now: Date, cloud: readonly RemoteVault[]): RowDetail => {
+  const still = { isTransferring: false, progress: null }
+  if (isUnreadable(vault)) {
+    return { ...still, qualifier: words.stateUnreadable, facts: [vault.problem] }
+  }
+  const facts = getCloudFacts(cloud, vault)
+  const paused = getPausedQualifier(vault.pausedDeletions)
+  if (paused !== '') return { ...still, qualifier: paused, facts }
+  if (vault.conflictCount > 0) {
+    return { ...still, qualifier: words.conflicts(vault.conflictCount), facts }
+  }
+  if (vault.phase === 'syncing') return getTransferDetail(vault)
+  const onDemand = getOnDemandFacts(vault)
+  return {
+    ...still,
+    qualifier: getSyncedLabel(vault, now),
+    facts: onDemand.length === 0 ? facts : onDemand,
+  }
+}
+
+const getRow = (vault: Vault, now: Date, cloud: readonly RemoteVault[]): VaultRow => ({
   id: vault.id,
   name: vault.name,
-  status: words.statusProblem,
-  tone: 'alarm',
-  kind: 'conflict',
-  qualifier: words.stateUnreadable,
-  canResolve: false,
-  pauseId: '',
   remoteId: vault.remoteId,
   isSynced: true,
-  facts: [vault.problem],
-  isTransferring: false,
-  progress: null,
+  canResolve: Boolean(vault.pausedDeletions),
+  pauseId: vault.pausedDeletions?.id ?? '',
+  ...PHASE_LOOKS[vault.phase],
+  ...getRowDetail(vault, now, cloud),
 })
-
-const getRow = (
-  vault: Vault,
-  now: Date,
-  isReachable: boolean,
-  cloud: readonly RemoteVault[],
-): VaultRow => {
-  const base = {
-    id: vault.id,
-    name: vault.name,
-    remoteId: vault.remoteId,
-    isSynced: true,
-    pauseId: vault.pausedDeletions?.id ?? '',
-    facts: getCloudFacts(cloud, vault),
-    isTransferring: false,
-    progress: null,
-  }
-  const paused = getPausedQualifier(vault.pausedDeletions)
-  if (paused !== '') {
-    return {
-      ...base,
-      status: words.statusPaused,
-      tone: 'warning',
-      kind: 'syncing',
-      qualifier: paused,
-      canResolve: true,
-    }
-  }
-  const synced = getSyncedLabel(vault, now)
-  if (vault.conflictCount > 0) {
-    const qualifier = words.conflicts(vault.conflictCount)
-    const status = words.statusProblem
-    return { ...base, status, tone: 'alarm', kind: 'conflict', qualifier, canResolve: false }
-  }
-  if (isReachable && vault.syncing) {
-    const synced = vault.syncedBytes
-    const total = getDownloadTotal(vault)
-    const qualifier = words.syncProgress(formatCloudSize(synced), formatCloudSize(total))
-    const progress = total > 0 ? getProgress(synced, total) : null
-    const status = words.statusSyncing
-    return {
-      ...base,
-      status,
-      tone: 'warning',
-      kind: 'syncing',
-      qualifier,
-      canResolve: false,
-      facts: [],
-      isTransferring: true,
-      progress,
-    }
-  }
-  const onDemand = getOnDemandFacts(vault)
-  const facts = onDemand.length === 0 ? base.facts : onDemand
-  const qualifier = synced
-  return { ...base, status: '', tone: 'ok', kind: 'ok', qualifier, canResolve: false, facts }
-}
 
 /** The rows of the vaults this device syncs, with the vaults whose state could not be read among them. */
 export const getVaultRows = (
   vaults: readonly Vault[],
   now: Date,
-  isReachable: boolean,
   cloud: readonly RemoteVault[],
 ): VaultRow[] =>
   vaults
     .filter((vault) => vault.state === 'connected' || isUnreadable(vault))
-    .map((vault) =>
-      isUnreadable(vault) ? getUnreadableRow(vault) : getRow(vault, now, isReachable, cloud),
-    )
+    .map((vault) => getRow(vault, now, cloud))
 
 /** Whether the vault is one this device can start to sync. */
 export const isFreeVault = (vault: Vault): boolean =>

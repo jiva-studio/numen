@@ -124,10 +124,8 @@ describe('createSyncApi.watchStatus', () => {
         vaults: [
           createWireVault({
             state: 'connected',
-            syncing: true,
-            conflictCount: 1,
+            phase: 'paused',
             pausedDeletions: { id: 'pause-1' },
-            problem: 'the folder is gone',
             lastSyncedAt: '2026-12-21T09:40:00Z',
           }),
         ],
@@ -139,14 +137,10 @@ describe('createSyncApi.watchStatus', () => {
     const status = answer.done === true ? undefined : answer.value
     expect(status?.hasIdentity).toBe(true)
     expect(status?.isSyncChosen).toBe(true)
-    expect(status?.isReachable).toBe(true)
     expect(status?.vault).toStrictEqual({
       id: PHONE_VAULT_ID,
       state: 'connected',
-      syncing: true,
-      conflictCount: 1,
-      isPaused: true,
-      problem: 'the folder is gone',
+      phase: 'paused',
       lastSyncedAt: '2026-12-21T09:40:00Z',
     })
     abort.abort()
@@ -212,18 +206,21 @@ describe('createSyncApi reading the answers of another version of the plugin', (
     expect(await api.listRemoteVaults()).toStrictEqual({ ok: true, value: [] })
   })
 
-  it('reads a state of the vault it does not know as not connected', async () => {
+  it('reads a state and a phase of the vault it does not know as not connected and not synced', async () => {
     const { api, plugin } = createApi()
     const watching = api.watchStatus(new AbortController().signal)
 
     const first = watching.next()
     ;(await waitForStream(plugin)).send({
       ...createStatusChange(),
-      vaults: [{ ...createWireVault(), state: 'archived' }],
+      vaults: [{ ...createWireVault(), state: 'archived', phase: 'archiving' }],
     })
 
     const answer = await first
-    expect(answer.done === true ? 'ended' : answer.value.vault?.state).toBe('notConnected')
+    expect(answer.done === true ? 'ended' : answer.value.vault).toMatchObject({
+      state: 'notConnected',
+      phase: 'none',
+    })
   })
 
   it('reads a count of differing notes that is not a number as none', async () => {
@@ -232,15 +229,15 @@ describe('createSyncApi reading the answers of another version of the plugin', (
     expect(await api.getConnectPreview(PHONE_VAULT_ID, 'remote-Test')).toStrictEqual({ ok: true, value: 0 })
   })
 
-  it('reads a status with no identity, no sync chosen and the server away, and a vault with no paused deletions', async () => {
+  it('reads a status with no identity and no sync chosen, and a vault with no phase', async () => {
     const { api, plugin } = createApi()
     const watching = api.watchStatus(new AbortController().signal)
 
     const first = watching.next()
     const vault: Record<string, unknown> = { ...createWireVault({ state: 'connected' }) }
-    delete vault.pausedDeletions
+    delete vault.phase
     ;(await waitForStream(plugin)).send({
-      ...createStatusChange({ hasIdentity: false, isSyncChosen: false, isReachable: false }),
+      ...createStatusChange({ hasIdentity: false, isSyncChosen: false }),
       vaults: [vault],
     })
 
@@ -249,10 +246,8 @@ describe('createSyncApi reading the answers of another version of the plugin', (
     expect(status).toStrictEqual({
       hasIdentity: false,
       isSyncChosen: false,
-      isReachable: false,
-      items: [],
-      vaults: [{ id: PHONE_VAULT_ID, state: 'connected', syncing: false, conflictCount: 0, isPaused: false, problem: '', lastSyncedAt: '' }],
-      vault: { id: PHONE_VAULT_ID, state: 'connected', syncing: false, conflictCount: 0, isPaused: false, problem: '', lastSyncedAt: '' },
+      vaults: [{ id: PHONE_VAULT_ID, state: 'connected', phase: 'none', lastSyncedAt: '' }],
+      vault: { id: PHONE_VAULT_ID, state: 'connected', phase: 'none', lastSyncedAt: '' },
     })
   })
 })

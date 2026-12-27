@@ -58,6 +58,10 @@ const RegistryDetectedConnections = "detectedConnections"
 // what they detect yet. A row that names a connection detected for such a type is kept until they do.
 const RegistryPendingDetections = "pendingDetections"
 
+// RegistryPluginsOfOtherTargets names the registry that lists the ids of the installed plugins that do not run in this
+// application. Every application reads the same settings file, so it holds their settings too.
+const RegistryPluginsOfOtherTargets = "pluginsOfOtherTargets"
+
 // CheckValue returns why a value is not one the setting at the path takes. The first path element
 // is the owner and the rest is the key path under it. It checks the declared key, the type, enum
 // membership and range bounds, and for rows of connections the rows (see RegistryConnections).

@@ -34,6 +34,7 @@ const android = vi.hoisted(() => {
           },
         }
       },
+      setDarkMode: async () => undefined,
       moveToBackground: vi.fn(async () => undefined),
     },
   }

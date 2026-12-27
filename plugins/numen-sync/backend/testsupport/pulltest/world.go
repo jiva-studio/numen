@@ -25,6 +25,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/folder"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/local"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/removal"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/renames"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/report"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/rollback"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/verify"
@@ -51,6 +52,7 @@ type World struct {
 	Health    *Health
 	Revisions *Revisions
 	Guard     *Guard
+	Moves     *Moves
 
 	Remote    []byte
 	VaultKey  [32]byte
@@ -100,6 +102,7 @@ func NewWorld(t *testing.T) *World {
 		Health:    &Health{Reported: map[string]health.Item{}, Cleared: nil, ReportErr: nil, ClearErr: nil},
 		Revisions: &Revisions{Pages: nil, Errs: map[int]error{}, Since: nil, Calls: 0},
 		Guard:     &Guard{Verdict: transfer.Go, Err: nil, Inputs: nil},
+		Moves:     &Moves{Paths: nil, Err: nil, Calls: 0},
 		Remote:    remote, VaultKey: key,
 		Input:     ports.PullInput{VaultID: Vault, IsAuthor: func([]byte) bool { return true }, Shares: nil},
 		LazyHeavy: false, Link: &link,
@@ -121,7 +124,7 @@ func (w *World) BuildOver(link *vaultlink.Link, records *transfer.Table, progres
 	w.Link, w.Records, w.Progress = link, records, progress
 	w.Verifier = verify.New(w.Format, syncformat.New(), w.Remote, keys, w.Input)
 	w.Detector = rollback.New(w.Link, w.State.Unrestored)
-	w.Local = local.New(w.Host, Vault, w.LazyHeavy)
+	w.Local = local.New(local.Source{Vaults: w.Host, IsLazyHeavy: w.LazyHeavy}, Vault)
 	w.Report = report.New(w.Health, Vault)
 	w.Removals = removal.New(w.Guard, w.Clock, Vault, w.Link, w.Local, w.Records)
 }
@@ -154,7 +157,8 @@ func (w *World) NewContent() *content.Applier { return w.newContent(w.NewFetcher
 
 func (w *World) newContent(fetcher *fetch.Fetcher) *content.Applier {
 	return content.New(content.Parts{
-		Files: w.Local, AbsentFiles: w.Local, Adopter: w.NewAdopter(), Writer: w.newWriter(fetcher), Table: w.Records, Progress: w.Progress,
+		Files: w.Local, AbsentFiles: w.Local, Adopter: w.NewAdopter(), Writer: w.newWriter(fetcher),
+		Renames: renames.New(w.Moves, Vault, w.Records), Table: w.Records, Progress: w.Progress,
 	})
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { shallowRef } from 'vue'
-import type { StatusChange, Vault } from '../api/vaults'
+import type { StatusChange, SyncPhase, Vault } from '../api/vaults'
 import { NO_TRANSFER } from '../../testing/vaultFixture'
 import { createSyncState } from './sync'
 
@@ -23,106 +23,79 @@ const createStatus = (patch: Partial<GetStatusResponse> = {}): GetStatusResponse
   hasIdentity: true,
   isSyncChosen: true,
   isReachable: true,
-  items: [],
+  stopReason: '',
   subscriptionChanges: 0,
   catalogChanges: 0,
   ...patch,
 })
 
-const setup = (status = createStatus(), vaults: readonly Vault[] = [createVault()]) => {
-  const change = shallowRef<StatusChange | undefined>({ status, vaults })
+const setup = (
+  status = createStatus(),
+  vaults: readonly Vault[] = [createVault()],
+  phase: SyncPhase = 'synced',
+) => {
+  const change = shallowRef<StatusChange | undefined>({ status, phase, vaults })
   return { change, state: createSyncState({ change }) }
 }
 
 describe('createSyncState', () => {
-  it('is hidden before the status arrives', () => {
+  it('shows no phase and no row before the status arrives', () => {
     const change = shallowRef<StatusChange | undefined>(undefined)
     const state = createSyncState({ change })
 
-    expect(state.phase.value).toBe('hidden')
+    expect(state.phase.value).toBe('none')
+    expect(state.reason.value).toBe('')
     expect(state.rows.value).toStrictEqual([])
   })
 
-  it('is synced when the connected vaults move nothing', () => {
-    expect(setup().state.phase.value).toBe('synced')
+  it('shows the phase the backend gives all the vaults, and follows it', () => {
+    const { change, state } = setup(createStatus(), [createVault()], 'updatingKey')
+    expect(state.phase.value).toBe('updatingKey')
+
+    change.value = { status: createStatus(), phase: 'synced', vaults: [createVault()] }
+
+    expect(state.phase.value).toBe('synced')
   })
 
-  it('shows a conflict when a connected vault has conflicts', () => {
-    expect(setup(createStatus(), [createVault({ conflictCount: 2 })]).state.phase.value).toBe(
-      'conflict',
+  it('names the error that stops the sync', () => {
+    const { state } = setup(
+      createStatus({ stopReason: 'This device was revoked' }),
+      [createVault({ phase: 'notSyncing' })],
+      'notSyncing',
     )
-  })
-
-  it('shows a problem, not synced, when the status of a connected vault cannot be read', () => {
-    const { state } = setup(createStatus(), [
-      createVault({ name: 'Garden' }),
-      createVault({ id: 'v2', name: 'Recipes', problem: 'The vault folder cannot be read.' }),
-    ])
-
-    expect(state.phase.value).toBe('conflict')
-  })
-
-  it('shows a problem and the row of a vault whose link cannot be read', () => {
-    const { state } = setup(createStatus({ isSyncChosen: false }), [
-      createVault({
-        name: 'Recipes',
-        state: 'notConnected',
-        problem: 'The link of the vault cannot be read.',
-      }),
-    ])
-
-    expect(state.phase.value).toBe('conflict')
-    expect(state.rows.value.map((row) => [row.name, row.facts])).toEqual([
-      ['Recipes', ['The link of the vault cannot be read.']],
-    ])
-  })
-
-  it('shows a pause when a connected vault holds back deletions', () => {
-    const pausedDeletions = { id: 'p1', count: 5, tracked: 9, direction: 'send' } as const
-    const { state } = setup(createStatus(), [createVault({ conflictCount: 1, pausedDeletions })])
-
-    expect(state.phase.value).toBe('paused')
-  })
-
-  it('is not syncing while an error stops the sync, even with conflicts and a server away', () => {
-    const items = [{ key: 'not-syncing', text: 'This device was revoked' }]
-    const { state } = setup(createStatus({ isReachable: false, items }), [
-      createVault({ conflictCount: 1 }),
-    ])
 
     expect(state.phase.value).toBe('notSyncing')
     expect(state.reason.value).toBe('This device was revoked')
   })
 
-  it('is hidden while the device has no identity', () => {
-    expect(setup(createStatus({ hasIdentity: false })).state.phase.value).toBe('hidden')
-  })
+  it('shows the row of a vault whose link cannot be read', () => {
+    const { state } = setup(
+      createStatus({ isSyncChosen: false }),
+      [
+        createVault({
+          name: 'Recipes',
+          state: 'notConnected',
+          phase: 'conflict',
+          problem: 'The link of the vault cannot be read.',
+        }),
+      ],
+      'conflict',
+    )
 
-  it('is hidden while Numen Sync is not chosen and no vault is synced', () => {
-    const { state } = setup(createStatus({ isSyncChosen: false, isReachable: false }), [])
-
-    expect(state.phase.value).toBe('hidden')
-  })
-
-  it('shows waiting while the server does not answer, and synced again once it answers', () => {
-    const { change, state } = setup(createStatus({ isReachable: false }))
-    expect(state.phase.value).toBe('waiting')
-
-    change.value = { status: createStatus(), vaults: [createVault()] }
-
-    expect(state.phase.value).toBe('synced')
+    expect(state.rows.value.map((row) => [row.name, row.facts])).toEqual([
+      ['Recipes', ['The link of the vault cannot be read.']],
+    ])
   })
 
   it('follows the rows of the connected vaults, and clears them without an identity', () => {
     const vaults = [
-      createVault({ id: 'a', syncing: true, syncedBytes: 50, totalBytes: 100 }),
-      createVault({ id: 'b', state: 'notConnected' }),
+      createVault({ id: 'a', phase: 'syncing', syncedBytes: 50, totalBytes: 100 }),
+      createVault({ id: 'b', state: 'notConnected', phase: 'none' }),
     ]
-    const { change, state } = setup(createStatus(), vaults)
-    expect(state.phase.value).toBe('syncing')
+    const { change, state } = setup(createStatus(), vaults, 'syncing')
     expect(state.rows.value.map((row) => row.id)).toStrictEqual(['a'])
 
-    change.value = { status: createStatus({ hasIdentity: false }), vaults }
+    change.value = { status: createStatus({ hasIdentity: false }), phase: 'none', vaults }
 
     expect(state.rows.value).toStrictEqual([])
   })
@@ -146,7 +119,7 @@ describe('the vault the window shows while it does not sync', () => {
   it('is none once the vault syncs', () => {
     const { change, state } = startWith(createStatus(), [])
 
-    change.value = { status: createStatus(), vaults: [createVault()] }
+    change.value = { status: createStatus(), phase: 'synced', vaults: [createVault()] }
 
     expect(state.currentVault.unsynced.value).toBeNull()
   })
@@ -184,27 +157,5 @@ describe('answers to removals that wait', () => {
     state.resolveDeletions('v1', 'p1', 'keep')
 
     expect(answers).toStrictEqual([['v1', 'p1', 'keep']])
-  })
-})
-
-describe('createSyncState while the Sync key rotates', () => {
-  const updatingKey = { key: 'updating-key', text: 'Updating Sync key' }
-
-  it('says the Sync key is updating, not synced or syncing', () => {
-    const { state } = setup(createStatus({ items: [updatingKey] }), [
-      createVault({ syncing: true }),
-    ])
-
-    expect(state.phase.value).toBe('updatingKey')
-  })
-
-  it('still says the sync stopped when an error stops it', () => {
-    const { state } = setup(
-      createStatus({
-        items: [updatingKey, { key: 'not-syncing', text: 'This device was revoked' }],
-      }),
-    )
-
-    expect(state.phase.value).toBe('notSyncing')
   })
 })

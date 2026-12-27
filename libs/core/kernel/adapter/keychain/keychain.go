@@ -282,6 +282,10 @@ func (s *Store) deleteFromFile(ctx context.Context, name string, isKeychainUp bo
 }
 
 func (s *Store) isKeychainReachable(ctx context.Context) (bool, error) {
+	// A probe that has answered and a canceled ctx are both ready for the select below, which picks either.
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	if s.file == nil {
 		return true, nil
 	}
@@ -333,6 +337,10 @@ func (s *Store) getFromKeychain(ctx context.Context, name string) (string, error
 }
 
 func await[T any](ctx context.Context, call func() (T, error)) (T, error) {
+	if err := ctx.Err(); err != nil {
+		var none T
+		return none, err
+	}
 	type outcome struct {
 		value T
 		err   error

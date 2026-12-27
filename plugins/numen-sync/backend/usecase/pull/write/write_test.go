@@ -19,7 +19,7 @@ func TestDownload_CreatesAnAbsentNoteAndWritesAPresentOne(t *testing.T) {
 	fileID := pulltest.MakeFileID(1)
 	rev, meta := w.MakeRevision(t, 1, fileID, 1, "note.md", []byte("body"))
 
-	if err := w.NewWriter().Download(t.Context(), rev, meta, domain.FileStat{}, true); err != nil {
+	if err := w.NewWriter().Download(t.Context(), rev, meta, transfer.LocalFile{Path: meta.Path}); err != nil {
 		t.Fatalf("Download(create) err = %v", err)
 	}
 	if string(w.Files.Created["note.md"]) != "body" || len(w.Downloads.Forgot) != 1 {
@@ -27,7 +27,7 @@ func TestDownload_CreatesAnAbsentNoteAndWritesAPresentOne(t *testing.T) {
 	}
 
 	rev2, meta2 := w.MakeRevision(t, 2, fileID, 2, "note.md", []byte("body2"))
-	if err := w.NewWriter().Download(t.Context(), rev2, meta2, domain.FileStat{Path: "note.md"}, false); err != nil {
+	if err := w.NewWriter().Download(t.Context(), rev2, meta2, transfer.LocalFile{Path: "note.md", Hash: meta.Hash, Stat: domain.FileStat{Path: "note.md"}}); err != nil {
 		t.Fatalf("Download(write) err = %v", err)
 	}
 	if string(w.Files.Written["note.md"]) != "body2" {
@@ -44,7 +44,7 @@ func TestDownload_DefersADamagedFileAndReportsIt(t *testing.T) {
 	meta.Kind = note.KindBinary
 	w.Transfers.PlaceErr = transfer.ErrIntegrity
 
-	if err := w.NewWriter().Download(t.Context(), rev, meta, domain.FileStat{}, true); err != nil {
+	if err := w.NewWriter().Download(t.Context(), rev, meta, transfer.LocalFile{Path: meta.Path}); err != nil {
 		t.Fatalf("Download(ErrIntegrity) err = %v, want nil", err)
 	}
 	if len(w.Downloads.Discarded) != 1 {
@@ -63,7 +63,7 @@ func TestDownload_ReportsAFileCreatedMeanwhileAsAConflict(t *testing.T) {
 	rev, meta := w.MakeRevision(t, 9, pulltest.MakeFileID(2), 1, "race.md", []byte("x"))
 	w.Files.CreateErr = host.ErrAlreadyExists
 
-	if err := w.NewWriter().Download(t.Context(), rev, meta, domain.FileStat{}, true); err != nil {
+	if err := w.NewWriter().Download(t.Context(), rev, meta, transfer.LocalFile{Path: meta.Path}); err != nil {
 		t.Fatalf("Download(ErrAlreadyExists) err = %v, want nil", err)
 	}
 	if !slices.Equal(w.Progress.GetResult().Conflicts, []string{"race.md"}) {
@@ -77,14 +77,14 @@ func TestDownload_RefusesTheFileOnlyWhileThePullRuns(t *testing.T) {
 	rawErr := errors.New("disk locked")
 	w.Files.CreateErr = rawErr
 
-	got := w.NewWriter().Download(t.Context(), rev, meta, domain.FileStat{}, true)
+	got := w.NewWriter().Download(t.Context(), rev, meta, transfer.LocalFile{Path: meta.Path})
 	if refusal, ok := errors.AsType[*transfer.WriteError](got); !ok || refusal.GetPath() != "a.md" {
 		t.Fatalf("Download(active ctx) = %T (%v), want *transfer.WriteError", got, got)
 	}
 
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
-	got = w.NewWriter().Download(canceled, rev, meta, domain.FileStat{}, true)
+	got = w.NewWriter().Download(canceled, rev, meta, transfer.LocalFile{Path: meta.Path})
 	if refusal, ok := errors.AsType[*transfer.WriteError](got); ok || refusal != nil || !errors.Is(got, rawErr) {
 		t.Fatalf("Download(canceled ctx) = %v, want the raw error", got)
 	}
@@ -97,7 +97,7 @@ func TestResolve_RecordsTheCopyOfTheLocalEdit(t *testing.T) {
 	w.SetRecords(transfer.FileRecord{FileID: fileID, Path: "c.md", BaseHash: note.Hash([]byte("base")), Version: 1})
 	w.Conflicts.Outcome.Applied, w.Conflicts.Outcome.Copy = []string{"c.md"}, "c (conflict).md"
 
-	if err := w.NewWriter().Resolve(t.Context(), rev, meta, note.Hash([]byte("local")), domain.FileStat{Path: "c.md"}); err != nil {
+	if err := w.NewWriter().Resolve(t.Context(), rev, meta, transfer.LocalFile{Path: "c.md", Hash: note.Hash([]byte("local")), Stat: domain.FileStat{Path: "c.md"}}); err != nil {
 		t.Fatal(err)
 	}
 	result := w.Progress.GetResult()
@@ -114,7 +114,7 @@ func TestResolve_DefersAConflictTheResolverDidNotSettle(t *testing.T) {
 	rev, meta := w.MakeRevision(t, 4, pulltest.MakeFileID(1), 2, "c.md", []byte("remote"))
 	w.Conflicts.Err = errors.New("conflict unresolved")
 
-	if err := w.NewWriter().Resolve(t.Context(), rev, meta, note.Hash([]byte("local")), domain.FileStat{Path: "c.md"}); err != nil {
+	if err := w.NewWriter().Resolve(t.Context(), rev, meta, transfer.LocalFile{Path: "c.md", Hash: note.Hash([]byte("local")), Stat: domain.FileStat{Path: "c.md"}}); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(w.Progress.GetResult().Conflicts, []string{"c.md"}) || len(w.Downloads.Discarded) != 1 {

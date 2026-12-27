@@ -57,8 +57,8 @@ func TestExecute_RetriesAppendConflictUpToMaxTries(t *testing.T) {
 
 		rotated, err := NewRotateVaultKeys(f.deps()).Execute(t.Context())
 
-		if err != nil || rotated != 0 {
-			t.Fatalf("got (%d, %v), want (0, nil)", rotated, err)
+		if err != nil || rotated != 1 {
+			t.Fatalf("got (%d, %v), want (1, nil)", rotated, err)
 		}
 		if f.catalog.appendCall != 1 {
 			t.Errorf("append calls = %d, want 1", f.catalog.appendCall)

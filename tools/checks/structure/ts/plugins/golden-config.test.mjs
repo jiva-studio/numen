@@ -4,9 +4,7 @@ import path from 'node:path'
 import { describe, it } from 'node:test'
 import { ESLint } from 'eslint'
 import { REPO_ROOT } from '../../../lib/graph.mjs'
-
-/** The files a plugin copies from the golden template. */
-const TEMPLATE = path.join(REPO_ROOT, 'plugins/.example')
+import { plantPlugin } from '../../../lib/plant.mjs'
 
 /** The lines of the messages of `ruleId` in the result of `file`. */
 function findLines(results, file, ruleId) {
@@ -14,23 +12,10 @@ function findLines(results, file, ruleId) {
   return [...new Set(result.messages.filter((one) => one.ruleId === ruleId).map((one) => one.line))]
 }
 
-/**
- * Lints planted files in a copy of the golden template. The copy lies inside the repository, in a folder whose name
- * starts with a dot, so the configuration resolves its packages the way a plugin does and no check reads it as a plugin.
- */
+/** Lints planted files in a copy of the golden template. */
 async function lintPlanted(files, run = (eslint) => eslint.lintFiles(Object.keys(files))) {
-  const dir = fs.mkdtempSync(path.join(REPO_ROOT, 'plugins', '.golden-self-test-'))
+  const dir = plantPlugin(REPO_ROOT, files)
   try {
-    for (const name of ['eslint.config.js', 'tsconfig.json']) {
-      fs.copyFileSync(path.join(TEMPLATE, name), path.join(dir, name))
-    }
-    fs.cpSync(path.join(TEMPLATE, 'numen-rules'), path.join(dir, 'numen-rules'), {
-      recursive: true,
-    })
-    for (const [name, text] of Object.entries(files)) {
-      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true })
-      fs.writeFileSync(path.join(dir, name), text)
-    }
     return await run(new ESLint({ cwd: dir }))
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })

@@ -22,7 +22,7 @@ func TestPrepare_ReadsASmallNoteWhole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := body(t.Context(), nil); err != nil {
+	if err := body(t.Context(), meta.Path, nil); err != nil {
 		t.Fatal(err)
 	}
 	if string(w.Files.Created["a.md"]) != "abc" || len(w.Downloads.Inputs) != 0 {
@@ -63,7 +63,7 @@ func TestPrepare_ReadsASmallPictureWholeAndPlacesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := body(t.Context(), nil); err != nil {
+	if err := body(t.Context(), meta.Path, nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(w.Downloads.Inputs) != 0 || string(w.Downloads.Staged[hex.EncodeToString(rev.Revision.FileID)]) != "png" {
@@ -83,7 +83,7 @@ func TestPrepare_StagesAFileOverTheSmallLimitAndPlacesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := body(t.Context(), nil); err != nil {
+	if err := body(t.Context(), meta.Path, nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(w.Downloads.Inputs) != 1 || len(w.Transfers.Placed) != 1 || w.Transfers.Placed[0] != "lecture.mp3" {

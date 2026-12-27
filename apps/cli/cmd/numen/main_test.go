@@ -45,7 +45,13 @@ func TestConfigureLocations(t *testing.T) {
 		SafeMode:   true,
 	}
 
-	got := configureLocations(t.Context(), base, services.Execution, services.Preferences, services.Resources, where)
+	applied, err := base.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	base = base.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
+
+	got := configureLocations(base, services.Execution, where)
 	if got.IndexPath != where.Index {
 		t.Errorf("IndexPath = %q, want %q", got.IndexPath, where.Index)
 	}
@@ -76,7 +82,7 @@ func TestMakeDeps(t *testing.T) {
 		},
 	}
 
-	open := makeDeps(t.Context(), cfg, services)
+	open := makeDeps(cfg, services)
 	session := open(cli.Locations{
 		Index:    filepath.Join(dir, "cli.db"),
 		Registry: filepath.Join(dir, "vaults.json"),
@@ -361,7 +367,7 @@ func TestSafeModeHidesThePluginsFromTheSession(t *testing.T) {
 	base := container.Config{Paths: container.Paths{IndexPath: filepath.Join(dir, "index.db"), SettingsPath: filepath.Join(dir, "numen.json")}}
 
 	for _, safeMode := range []bool{false, true} {
-		configureLocations(t.Context(), base, services.Execution, services.Preferences, services.Resources, cli.Locations{SafeMode: safeMode})
+		configureLocations(base, services.Execution, cli.Locations{SafeMode: safeMode})
 
 		listed := services.Execution.Runtime.Listing.ListPlugins()
 		if want := map[bool]int{false: 1, true: 0}[safeMode]; len(listed) != want {
@@ -383,7 +389,7 @@ func TestACommandAddsTheVaultToTheListItsCommandLineNames(t *testing.T) {
 	}
 	named := filepath.Join(dir, "named.json")
 
-	err := cli.Run(t.Context(), io.Discard, io.Discard, []string{"--registry", named, "vault", "add", t.TempDir()}, makeDeps(t.Context(), cfg, services))
+	err := cli.Run(t.Context(), io.Discard, io.Discard, []string{"--registry", named, "vault", "add", t.TempDir()}, makeDeps(cfg, services))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -393,5 +399,42 @@ func TestACommandAddsTheVaultToTheListItsCommandLineNames(t *testing.T) {
 	}
 	if _, err := os.Stat(cfg.RegistryPath); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the vault list of the configuration: %v", err)
+	}
+}
+
+func TestACommandWarnsOnceAboutASettingItIgnores(t *testing.T) {
+	isolateConfigEnv(t)
+	t.Setenv("NUMEN_DEV", "")
+	t.Setenv("NUMEN_PLUGINS_PATH", t.TempDir())
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "numen.json"), []byte(`{"v":1,"app":{"appearance":{"textScale":9}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stdout, err := os.Create(filepath.Join(dir, "stdout"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	origStdout := os.Stdout
+	os.Stdout = stdout
+	t.Cleanup(func() { os.Stdout = origStdout })
+
+	code, stderr := runWithStderr(t, "--index", filepath.Join(dir, "index.db"), "--registry", filepath.Join(dir, "vaults.json"), "help")
+
+	if code != 0 {
+		t.Errorf("run() with an ignored setting = %d, want 0", code)
+	}
+	warning := `numen: warning: numen.json: "app.appearance.textScale": 9 is out of range 0.8..1.75; the value is ignored` + "\n"
+	if strings.Count(stderr, warning) != 1 {
+		t.Errorf("stderr = %q, want %q once", stderr, warning)
+	}
+	if err := stdout.Close(); err != nil {
+		t.Fatal(err)
+	}
+	printed, err := os.ReadFile(stdout.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(printed) == 0 || strings.Contains(string(printed), "textScale") {
+		t.Errorf("stdout = %q, want the help alone", printed)
 	}
 }

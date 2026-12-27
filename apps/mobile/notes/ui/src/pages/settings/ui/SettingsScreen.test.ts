@@ -9,10 +9,12 @@ import type * as Capacitor from '@capacitor/core'
 import { SCREEN_LOCK_CANCELED } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { COMPUTER_WORDS, RECOVERY_WORDS } from '@/shared/testing/identityCore'
-import { PluginRefusal } from '@/shared/testing/pluginFetch'
+import { PluginRefusal, waitForStream } from '@/shared/testing/pluginFetch'
+import { PHONE_VAULT_ID, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
 import { COMPUTE_LIMIT } from '@/testing/home'
 import { createSettingsPages } from '@/testing/settings/pages'
 import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
+import { RECIPES_ID } from '@/testing/settings/phoneVaults'
 import { readPlan } from '@/testing/settings/appScreen'
 import SettingsScreen from './SettingsScreen.vue'
 
@@ -568,6 +570,24 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
       'Work',
       'Reading',
     ])
+  })
+
+  it('says "Updating Sync key" only on the vault that waits for its key', async () => {
+    const { screen, plugin } = await openSync()
+
+    ;(await waitForStream(plugin)).send(
+      createStatusChange({
+        phase: 'updatingKey',
+        vaults: [
+          createWireVault({ id: PHONE_VAULT_ID, state: 'connected', phase: 'updatingKey' }),
+          createWireVault({ id: RECIPES_ID, state: 'connected', phase: 'conflict' }),
+        ],
+      }),
+    )
+    await flushPromises()
+
+    expect(screen.get('[data-vault-name="Garden"]').text()).toContain('Updating Sync key')
+    expect(screen.get('[data-vault-name="Recipes"]').text()).toContain('Needs attention')
   })
 
   it('turns sync on for a vault of the phone after the sheet confirms it', async () => {

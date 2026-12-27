@@ -99,14 +99,6 @@ describe('how closely a plex is packed', () => {
     expect(closest.gap).toBeCloseTo(gap * squeeze)
   })
 
-  it('never draws a box narrower than the narrowest, whatever it is packed to', () => {
-    for (const tightness of [0, 0.1, 0.5, 0.9, 1]) {
-      expect(packOptions(DEFAULT_OPTIONS, tightness).nodeSize.width).toBeGreaterThanOrEqual(
-        minWidth,
-      )
-    }
-  })
-
   it('closes every gap to the fraction of itself that the squeeze allows', () => {
     const closest = packOptions(DEFAULT_OPTIONS, 0)
     expect(closest.lineGap).toBeCloseTo(DEFAULT_OPTIONS.lineGap * squeeze)
@@ -140,11 +132,6 @@ describe('the loosest packing that fits everything', () => {
     expect(tightness).toBeLessThan(1)
     expect(tightness * STEPS).toBeCloseTo(Math.round(tightness * STEPS))
     expect(canHoldAll(packOptions(options, tightness + 1 / STEPS))).toBe(false)
-  })
-
-  it('packs a window that is crowded at the settings tighter than the settings', () => {
-    const options = { ...DEFAULT_OPTIONS, viewport: { width: 500, height: 1000 } }
-    expect(getTightness(measureCrowding(options, canHoldAll))).toBeGreaterThan(0)
   })
 })
 

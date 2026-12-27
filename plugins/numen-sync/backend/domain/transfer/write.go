@@ -8,13 +8,14 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 )
 
-// Body is the writing of a file into the vault over the baseline, made ready before the record is moved to the new base.
-// A nil baseline writes a file that is not there yet.
-type Body func(ctx context.Context, baseline *domain.FileStat) error
+// Body is the writing of a file into the vault at the path over the baseline, made ready before the record is moved to
+// the new base. A nil baseline writes a file that is not there yet.
+type Body func(ctx context.Context, filePath string, baseline *domain.FileStat) error
 
 // LocalFile is what the vault holds at a path: the hash of the file, empty when there is none, its stat, and whether it
 // is kept listed without its content.
 type LocalFile struct {
+	Path     string
 	Hash     string
 	Stat     domain.FileStat
 	IsListed bool

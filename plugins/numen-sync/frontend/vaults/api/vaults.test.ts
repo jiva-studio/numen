@@ -118,7 +118,7 @@ describe('the reads of the vaults service before Numen Sync is chosen', () => {
       hasIdentity: true,
       isSyncChosen: false,
       isReachable: false,
-      items: [],
+      stopReason: '',
       subscriptionChanges: 0,
       catalogChanges: 0,
     })
@@ -176,6 +176,7 @@ describe('the fixtures of the vaults service', () => {
       name: 'Test',
       path: '/home/person/Test',
       state: 'connected',
+      phase: 'paused',
       lastSyncedAt: '2026-11-23T12:00:00Z',
       conflictCount: 1,
       pausedDeletions: {
@@ -185,7 +186,6 @@ describe('the fixtures of the vaults service', () => {
         direction: 'send',
       },
       remoteId: '00112233445566778899aabbccddeeff',
-      syncing: true,
       syncedBytes: 1_932_735_283,
       totalBytes: 2_040_109_465,
       pendingFiles: 49,
@@ -240,7 +240,7 @@ describe('the fixtures of the vaults service', () => {
       hasIdentity: true,
       isSyncChosen: true,
       isReachable: true,
-      items: [{ key: 'conflicts', text: '1 file changed on two computers' }],
+      stopReason: 'This device was revoked',
       subscriptionChanges: 2,
       catalogChanges: 1,
     }

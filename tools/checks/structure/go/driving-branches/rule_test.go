@@ -495,6 +495,222 @@ func TestBranchRule_RejectsABranchOverDomainDataThatActs(t *testing.T) {
 	}
 }
 
+func getActFixtureTree() map[string]string {
+	return map[string]string{
+		"domain/note/note.go": `package note
+
+type Reader interface{ Read() string }
+
+type Note struct {
+	ID    string
+	Count int
+	Items []string
+}
+`,
+		"usecase/save/save.go": `package save
+
+import (
+	"context"
+
+	"fixture/domain/note"
+)
+
+type Service struct{}
+
+func (*Service) Execute(ctx context.Context, id string) (note.Note, error) { return note.Note{}, nil }
+
+func (*Service) Act(id string) error { return nil }
+
+func (*Service) Count(id string) int { return 0 }
+`,
+		"adapter/window/editor/editor.go": `package editor
+
+import (
+	"context"
+
+	"fixture/domain/note"
+	"fixture/usecase/save"
+)
+
+var opened int
+
+type message struct{}
+
+func (*message) ProtoReflect() {}
+
+type Handler struct {
+	save    *save.Service
+	other   *save.Service
+	send    func(context.Context, string) error
+	message *message
+	count   int
+}
+
+func (h *Handler) local() {}
+
+func (h *Handler) Declared(ctx context.Context) {
+	n, _ := h.save.Execute(ctx, "a")
+	var copied = n
+	if copied.Count > 0 {
+		h.count++
+	}
+}
+
+func Global(n note.Note) {
+	if n.ID != "" {
+		opened = 1
+	}
+}
+
+func (h *Handler) Else(n note.Note) {
+	if n.Count == 2 {
+		_ = n
+	} else {
+		h.count++
+	}
+}
+
+func (h *Handler) ElseDrop(ids []string, n note.Note) {
+	for range ids {
+		if n.Count == 3 {
+			_ = n
+		} else {
+			continue
+		}
+	}
+}
+
+func (h *Handler) Go(n note.Note) {
+	switch n.ID {
+	case "x":
+		go h.local()
+	}
+}
+
+func (h *Handler) Send(n note.Note, out chan int) {
+	switch {
+	case n.Count == 4:
+		out <- 1
+	}
+}
+
+func (h *Handler) Defer(n note.Note) {
+	if n.Count > 1 {
+		defer h.local()
+		_ = n
+	}
+}
+
+func (h *Handler) DropCase(notes []note.Note) {
+	for _, n := range notes {
+		switch n.ID {
+		case "":
+			continue
+		}
+	}
+}
+
+func (h *Handler) Typed(n note.Note) {
+	var value any = n
+	switch value.(type) {
+	case note.Note:
+		_ = h.save.Act("x")
+	}
+}
+
+func (h *Handler) TypedNamed(ctx context.Context, n note.Note) {
+	var value any = n
+	switch v := value.(type) {
+	case note.Note:
+		_ = h.send(ctx, v.ID)
+	}
+}
+
+func (h *Handler) Collections(byID map[string]*note.Note, queue chan [2]note.Note) {
+	if len(byID) > 0 {
+		h.count++
+	}
+	if len(queue) > 0 {
+		h.count++
+	}
+}
+
+func (h *Handler) Message(n note.Note) {
+	if n.ID != "" {
+		h.message.ProtoReflect()
+	}
+}
+
+func (h *Handler) Queried(n note.Note) {
+	if n.ID != "" {
+		_ = h.save.Count(n.ID)
+	}
+}
+
+func (h *Handler) Compare(reader, other note.Reader) {
+	if reader != other {
+		h.count++
+	}
+}
+
+func (h *Handler) Break(ids []string, n note.Note) {
+	for range ids {
+		if n.Count == 5 {
+			break
+		}
+	}
+}
+
+func (h *Handler) Sequenced(ctx context.Context) {
+	n, _ := h.save.Execute(ctx, "a")
+	var id = n.ID
+	_ = h.other.Act(id)
+	for _, item := range n.Items {
+		_ = h.send(ctx, item)
+	}
+}
+`,
+	}
+}
+
+// A body acts when it changes state the function does not own, starts a goroutine, defers, sends, or calls a
+// collaborator that may fail. A value keeps its origin through a declaration, a conversion to any and a collection.
+func TestBranchRule_RejectsEveryKindOfAct(t *testing.T) {
+	found, functions := load.ListBranchesOverData(load.LoadFixture(t, load.WriteTreeFixture(t, getActFixtureTree())), newFixtureScope())
+	want := []string{
+		"Collections if over len(byID) > 0",
+		"Collections if over len(queue) > 0",
+		"Declared if over copied.Count > 0",
+		"Defer if over n.Count > 1",
+		"DropCase switch over n.ID",
+		"Else if over n.Count == 2",
+		"ElseDrop if over n.Count == 3",
+		"Global if over n.ID != \"\"",
+		"Go switch over n.ID",
+		"Send switch over n.Count == 4",
+		"Sequenced range over n.Items",
+		"Typed switch over value",
+		"TypedNamed switch over value",
+	}
+	if !slices.Equal(getNames(found), want) {
+		t.Errorf("the rule refuses %q, want %q", getNames(found), want)
+	}
+	if functions != 18 {
+		t.Errorf("%d functions read, want 18", functions)
+	}
+}
+
+// An answer reaches the next collaborator through a declaration and through a range as well.
+func TestSequenceRule_FollowsAnAnswerThroughADeclarationAndARange(t *testing.T) {
+	found, functions := load.ListSequencedCollaborators(load.LoadFixture(t, load.WriteTreeFixture(t, getActFixtureTree())), newFixtureScope())
+	if want := []string{"Sequenced sequences other, save, send"}; !slices.Equal(getNames(found), want) {
+		t.Errorf("the rule refuses %v, want %v", getNames(found), want)
+	}
+	if functions != 17 {
+		t.Errorf("%d methods read, want 17", functions)
+	}
+}
+
 func TestSequenceRule_RejectsAMethodCallingTwoHeldCollaborators(t *testing.T) {
 	pkgs := load.LoadFixture(t, load.WriteTreeFixture(t, getFixtureTree()))
 	found, functions := load.ListSequencedCollaborators(pkgs, newFixtureScope())

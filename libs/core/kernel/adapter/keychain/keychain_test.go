@@ -137,6 +137,7 @@ func TestAKeyNeedsANameAndALiveContext(t *testing.T) {
 // A call the context ends on returns at once with the context's error, though
 // the keychain has not answered.
 func TestACanceledContextEndsAStalledCall(t *testing.T) {
+	started := make(chan struct{})
 	release := make(chan struct{})
 	exited := make(chan struct{})
 	ctx, cancel := context.WithCancel(t.Context())
@@ -145,11 +146,13 @@ func TestACanceledContextEndsAStalledCall(t *testing.T) {
 	go func() {
 		_, err := await(ctx, func() (string, error) {
 			defer close(exited)
+			close(started)
 			<-release
 			return "", nil
 		})
 		returned <- err
 	}()
+	<-started
 	cancel()
 	if err := <-returned; !errors.Is(err, context.Canceled) {
 		t.Errorf("error = %v, want context.Canceled", err)
