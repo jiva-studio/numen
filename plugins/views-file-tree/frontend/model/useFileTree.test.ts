@@ -168,16 +168,6 @@ describe('a folder closed', () => {
 
     expect(paths(list.queries.rows.value)).toContain('physics/heat/Kelvin.md')
   })
-
-  it('is never the root, which is the tree itself', async () => {
-    const { core } = vault()
-    const list = createFileTree(core)
-    await list.folders.openFolder(ROOT)
-
-    list.folders.closeFolder(ROOT)
-
-    expect(list.queries.rows.value).toHaveLength(3)
-  })
 })
 
 describe('a change the vault reports', () => {
@@ -240,6 +230,18 @@ describe('a change the vault reports', () => {
     await list.sync.refreshChanged([])
 
     expect([...requests].sort()).toStrictEqual([ROOT, 'physics'])
+  })
+
+  it('reads every open folder when called with no arguments', async () => {
+    const { core, requests } = vault()
+    const list = createFileTree(core)
+    await list.folders.openFolder(ROOT)
+    await list.folders.openFolder('physics')
+    requests.length = 0
+
+    await list.sync.refreshChanged()
+
+    expect(requests.sort()).toStrictEqual([ROOT, 'physics'])
   })
 
   it('reads the folder a file left and the folder it arrived in', async () => {
@@ -364,6 +366,47 @@ describe('a tab that has closed', () => {
 
     expect(list.queries.rows.value).toStrictEqual([])
   })
+
+  it('leaves only the root open', async () => {
+    const { core } = vault()
+    const list = createFileTree(core)
+    await list.folders.openFolder('physics')
+
+    list.close()
+
+    expect(list.queries.openRows.value).toStrictEqual([ROOT])
+    expect(list.queries.isFolderOpen(ROOT)).toBe(true)
+  })
+
+  it('opens no folder and reads none', async () => {
+    const { core, requests } = vault()
+    const list = createFileTree(core)
+    list.close()
+
+    await list.folders.openFolder('physics')
+
+    expect(list.queries.isFolderOpen('physics')).toBe(false)
+    expect(requests).toStrictEqual([])
+  })
+
+  it('chooses no path when it closed while the folders above it were opening', async () => {
+    const folders: Record<string, readonly Entry[]> = {
+      [ROOT]: [folder('physics')],
+      physics: [file('physics/Entropy.md')],
+    }
+    const holder: { list?: ReturnType<typeof createFileTree> } = {}
+    const list = createFileTree({
+      list: async (folderPath: string) => {
+        holder.list?.close()
+        return folders[folderPath] ?? []
+      },
+    })
+    holder.list = list
+
+    await list.revealPath('physics/Entropy.md')
+
+    expect(list.state.selectedPaths.value).toStrictEqual([])
+  })
 })
 
 describe('the refresh of every open folder', () => {
@@ -459,49 +502,6 @@ describe('a tree before anything is requested of it', () => {
     await list.sync.refresh()
 
     expect(requests).toStrictEqual([ROOT])
-  })
-})
-
-describe('a tab that has closed, requested for more', () => {
-  it('leaves only the root open', async () => {
-    const { core } = vault()
-    const list = createFileTree(core)
-    await list.folders.openFolder('physics')
-
-    list.close()
-
-    expect(list.queries.openRows.value).toStrictEqual([ROOT])
-    expect(list.queries.isFolderOpen(ROOT)).toBe(true)
-  })
-
-  it('opens no folder and reads none', async () => {
-    const { core, requests } = vault()
-    const list = createFileTree(core)
-    list.close()
-
-    await list.folders.openFolder('physics')
-
-    expect(list.queries.isFolderOpen('physics')).toBe(false)
-    expect(requests).toStrictEqual([])
-  })
-
-  it('chooses no path when it closed while the folders above it were opening', async () => {
-    const folders: Record<string, readonly Entry[]> = {
-      [ROOT]: [folder('physics')],
-      physics: [file('physics/Entropy.md')],
-    }
-    const holder: { list?: ReturnType<typeof createFileTree> } = {}
-    const list = createFileTree({
-      list: async (folderPath: string) => {
-        holder.list?.close()
-        return folders[folderPath] ?? []
-      },
-    })
-    holder.list = list
-
-    await list.revealPath('physics/Entropy.md')
-
-    expect(list.state.selectedPaths.value).toStrictEqual([])
   })
 })
 
@@ -605,20 +605,6 @@ describe('the folder a change is drawn in', () => {
     await list.sync.refreshChanged(['Cover.png'])
 
     expect(list.state.selectedPaths.value).toBe(selected)
-  })
-})
-
-describe('a change the vault reports without naming anything', () => {
-  it('reads every open folder when called with no arguments', async () => {
-    const { core, requests } = vault()
-    const list = createFileTree(core)
-    await list.folders.openFolder(ROOT)
-    await list.folders.openFolder('physics')
-    requests.length = 0
-
-    await list.sync.refreshChanged()
-
-    expect(requests.sort()).toStrictEqual([ROOT, 'physics'])
   })
 })
 

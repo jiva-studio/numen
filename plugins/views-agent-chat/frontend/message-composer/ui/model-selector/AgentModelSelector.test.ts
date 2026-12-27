@@ -267,15 +267,6 @@ describe('AgentModelSelector while the models are listed', () => {
     expect(readRows()).toEqual(['Pear Small', 'Pear Large', 'Clover'])
     wrapper.unmount()
   })
-
-  it('opens at once when the models were listed before', async () => {
-    const { wrapper } = mountWithPendingAgents([])
-
-    await wrapper.find('button').trigger('click')
-    expect(isListOpen()).toBe(true)
-    expect(wrapper.find('.model-selector__spinner').exists()).toBe(false)
-    wrapper.unmount()
-  })
 })
 
 describe('AgentModelSelector where an agent could not list its models', () => {

@@ -47,6 +47,13 @@ export class TabStrip {
     return tab.getByRole('button', { name: /^Close / })
   }
 
+  /** Closes the tab of a note and waits until the window removes it. The window writes the text of the note first. */
+  async closeNote(title: string): Promise<void> {
+    const tab = this.getNoteTab(title)
+    await this.closeButton(tab).click()
+    await expect(tab).toHaveCount(0)
+  }
+
   /** Whether the tab is the one in front of its pane. */
   async isSelected(tab: Locator): Promise<boolean> {
     return (await tab.getAttribute('aria-selected')) === 'true'

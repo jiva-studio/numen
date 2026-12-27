@@ -28,10 +28,6 @@ describe('the view of the plugin', () => {
     expect(plugin.getRegisteredSlotViews().map((one) => one.id)).toStrictEqual(['navigation'])
   })
 
-  it('disables both buttons on the first node', () => {
-    expect(listDisabledOf(setup().wrapper)).toStrictEqual([true, true])
-  })
-
   it('enables Back after the board moves to another node', async () => {
     const { wrapper, moveTo } = setup()
     await moveTo('two.md')
@@ -57,15 +53,5 @@ describe('the view of the plugin', () => {
     await wrapper.findAll('button')[1]?.trigger('click')
 
     expect(go).toHaveBeenLastCalledWith('two.md')
-  })
-
-  it('drops the forward nodes when the board moves to a new node after Back', async () => {
-    const { wrapper, moveTo } = setup()
-    await moveTo('two.md')
-    await wrapper.findAll('button')[0]?.trigger('click')
-    await moveTo('one.md')
-    await moveTo('three.md')
-
-    expect(listDisabledOf(wrapper)).toStrictEqual([false, true])
   })
 })

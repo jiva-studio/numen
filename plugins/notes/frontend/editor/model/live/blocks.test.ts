@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markdown } from '@codemirror/lang-markdown'
 import { ensureSyntaxTree } from '@codemirror/language'
-import { EditorState, type ChangeSpec } from '@codemirror/state'
-import { GFM } from '@lezer/markdown'
+import { Compartment, EditorSelection, EditorState, type ChangeSpec } from '@codemirror/state'
+import { GFM, type MarkdownConfig } from '@lezer/markdown'
 import { LANGUAGES } from '../../lib/config/languages'
 import { wholeLines } from './live'
 import { blockMarks } from './marks'
@@ -170,6 +170,170 @@ describe('the marks of whole lines', () => {
     expectRebuiltEqual(state)
     expectRebuiltEqual(apply(state, { from: nested.length - 1, insert: 'x' }))
     expectRebuiltEqual(apply(state, { from: 0, to: 2 }))
+  })
+})
+
+const createLinesState = (doc: string, caret = doc.length) => {
+  const language = new Compartment()
+  const state = EditorState.create({
+    doc,
+    selection: { anchor: caret },
+    extensions: [
+      language.of(markdown({ extensions: GFM })),
+      EditorState.allowMultipleSelections.of(true),
+      wholeLines,
+    ],
+  })
+  ensureSyntaxTree(state, doc.length, 5000)
+  return { state, language }
+}
+
+interface Standing {
+  readonly from: number
+  readonly to: number
+  readonly deco: { spec: { widget?: unknown; block?: boolean } }
+}
+
+const getStandingMarks = (state: EditorState): Standing[] => {
+  const found: Standing[] = []
+  state.field(wholeLines).marks.between(0, state.doc.length, (from, to, deco) => {
+    found.push({ from, to, deco })
+  })
+  return found
+}
+
+describe('the marks of whole lines retained in the state', () => {
+  const RULE = 'a\n\n---\n\nb\n\nelse'
+  const INTRO = 'intro\n\n| a | b |\n|---|---|\n| c | d |\n\nelse'
+
+  it('carry on unchanged when text is typed before a rule', () => {
+    const { state } = createLinesState(RULE)
+    const [was] = getStandingMarks(state)
+    const [now] = getStandingMarks(state.update({ changes: { from: 0, insert: 'xy' } }).state)
+    expect(now?.deco).toBe(was?.deco)
+    expect([now?.from, now?.to]).toEqual([was ? was.from + 2 : -1, was ? was.to + 2 : -1])
+  })
+
+  it('carry on unchanged when text is typed after a rule', () => {
+    const { state } = createLinesState(RULE)
+    const [was] = getStandingMarks(state)
+    const [now] = getStandingMarks(
+      state.update({ changes: { from: RULE.length, insert: 'xy' } }).state,
+    )
+    expect(now?.deco).toBe(was?.deco)
+  })
+
+  it('are drawn again when text is typed at the first character of a rule', () => {
+    const { state } = createLinesState(RULE)
+    const [was] = getStandingMarks(state)
+    const [now] = getStandingMarks(
+      state.update({ changes: { from: was?.from ?? 0, insert: '\n' } }).state,
+    )
+    expect(now?.deco.spec.widget).toBeInstanceOf(Rule)
+    expect(now?.deco.spec.widget).not.toBe(was?.deco.spec.widget)
+  })
+
+  it('move a table with the text before it', () => {
+    const { state } = createLinesState(INTRO)
+    const [was] = getStandingMarks(state)
+    const [now] = getStandingMarks(state.update({ changes: { from: 0, insert: 'x' } }).state)
+    const table = (now?.deco.spec.widget as { table: { from: number } }).table
+    expect(table.from).toBe((was?.from ?? 0) + 1)
+    expect(now?.from).toBe((was?.from ?? 0) + 1)
+    expect(now?.deco.spec.block).toBe(true)
+  })
+
+  it('show a rule as written when a second caret remains in it', () => {
+    const { state } = createLinesState(RULE)
+    expect(getStandingMarks(state)).toHaveLength(1)
+
+    const moved = state.update({
+      selection: EditorSelection.create([
+        EditorSelection.cursor(RULE.length),
+        EditorSelection.cursor(4),
+      ]),
+    }).state
+    expect(getStandingMarks(moved)).toHaveLength(0)
+  })
+
+  it('keep their marks and take the nodes of the new parse when the same blocks are found', () => {
+    const { state, language } = createLinesState(RULE)
+    const was = state.field(wholeLines)
+
+    const swapped = state.update({ effects: language.reconfigure(markdown()) }).state
+    const now = swapped.field(wholeLines)
+    expect(now.marks).toBe(was.marks)
+    expect(now.nodes).toEqual([{ name: 'HorizontalRule', from: 3, to: 6 }])
+    expect(now.nodes).not.toBe(was.nodes)
+  })
+
+  it('follow the parser when it is swapped without the text changing', () => {
+    const { state, language } = createLinesState(INTRO)
+    expect(getStandingMarks(state)).toHaveLength(1)
+
+    const swapped = state.update({ effects: language.reconfigure(markdown()) }).state
+    expect(getStandingMarks(swapped)).toHaveLength(0)
+  })
+})
+
+const readRulesAt = (lead: string, insetFrom = 0, insetTo = 0): MarkdownConfig => ({
+  parseBlock: [
+    {
+      name: 'LeadRule',
+      before: 'HorizontalRule',
+      parse: (cx, line) => {
+        if (!line.text.startsWith(lead)) return false
+        const from = cx.lineStart
+        while (cx.nextLine() && line.text.startsWith(lead)) continue
+        cx.addElement(cx.elt('HorizontalRule', from + insetFrom, cx.prevLineEnd() - insetTo))
+        return true
+      },
+    },
+  ],
+})
+
+describe('the marks of whole lines when the parser finds other blocks in the same text', () => {
+  const swapTo = (doc: string, config: MarkdownConfig) => {
+    const { state, language } = createLinesState(doc)
+    const swapped = state.update({
+      effects: language.reconfigure(markdown({ extensions: [GFM, config] })),
+    }).state
+    return {
+      was: getStandingMarks(state),
+      now: getStandingMarks(swapped),
+      nodes: swapped.field(wholeLines).nodes,
+    }
+  }
+
+  it('are drawn again when a table is found to be a rule', () => {
+    const { was, now } = swapTo('| a | b |\n|---|---|\n| c | d |\n\nelse', readRulesAt('|'))
+    expect(was[0]?.deco.spec.widget).not.toBeInstanceOf(Rule)
+    expect(now).toHaveLength(1)
+    expect(now[0]?.deco.spec.widget).toBeInstanceOf(Rule)
+  })
+
+  it('are drawn again when a rule is found to start later', () => {
+    const { was, now, nodes } = swapTo('a\n\n---\n\nb\n\nelse', readRulesAt('-', 1))
+    expect(now[0]?.deco).not.toBe(was[0]?.deco)
+    expect(nodes).toEqual([{ name: 'HorizontalRule', from: 4, to: 6 }])
+  })
+
+  it('are drawn again when a rule is found to end earlier', () => {
+    const { was, now, nodes } = swapTo('a\n\n---\n\nb\n\nelse', readRulesAt('-', 0, 1))
+    expect(now[0]?.deco).not.toBe(was[0]?.deco)
+    expect(nodes).toEqual([{ name: 'HorizontalRule', from: 3, to: 5 }])
+  })
+
+  it('are drawn again when a change far away makes a rule of what was code', () => {
+    const doc = '---\n\n```\np\n\n---\n\n```\n\nz\n'
+    const { state } = createLinesState(doc)
+    const [was] = getStandingMarks(state)
+
+    const [now, ...others] = getStandingMarks(state.update({ changes: { from: 0, to: 9 } }).state)
+    expect(others).toHaveLength(0)
+    expect([now?.from, now?.to]).toEqual([3, 6])
+    expect(now?.deco.spec.widget).toBeInstanceOf(Rule)
+    expect(now?.deco.spec.widget).not.toBe(was?.deco.spec.widget)
   })
 })
 

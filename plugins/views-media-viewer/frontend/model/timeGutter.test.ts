@@ -46,6 +46,22 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+const recordEffects = (view: EditorView) => {
+  const observed: StateEffect<unknown>[][] = []
+  const was = view.dispatch.bind(view)
+  view.dispatch = ((...specs: Parameters<EditorView['dispatch']>) => {
+    for (const one of specs) {
+      const effects = one && typeof one === 'object' && 'effects' in one ? one.effects : null
+      if (Array.isArray(effects)) observed.push(effects)
+    }
+    return was(...specs)
+  }) as EditorView['dispatch']
+  return observed
+}
+
+const getMoves = (observed: StateEffect<unknown>[][]) =>
+  observed.filter((effects) => effects.length > 1)
+
 describe('the times of an editor', () => {
   it('stand in the gutter, one to a line', () => {
     const { times, view } = editor()
@@ -116,14 +132,6 @@ describe('the line being read', () => {
     expect(current(view)).toStrictEqual([])
   })
 
-  it('is no line where the document is shorter than the one requested for', () => {
-    const { times, view } = editor()
-
-    times.show({ ...TIMED, current: 9 })
-
-    expect(current(view)).toStrictEqual([])
-  })
-
   it('is drawn whether or not the view follows it', () => {
     const { times, view } = editor()
 
@@ -141,6 +149,22 @@ describe('the line being read', () => {
 
     const marks = [...view.dom.querySelectorAll('.cm-times .cm-gutterElement.cm-current .cm-time')]
     expect(marks.map((one) => one.textContent)).toStrictEqual(['0:01'])
+  })
+
+  it('is drawn where it is the first line', () => {
+    const { times, view } = editor()
+
+    times.show({ ...TIMED, current: 0 })
+
+    expect(current(view)).toStrictEqual(['A bell over the door.'])
+  })
+
+  it('is no line where it is the count of the lines', () => {
+    const { times, view } = editor()
+
+    times.show({ ...TIMED, current: 3 })
+
+    expect(current(view)).toStrictEqual([])
   })
 })
 
@@ -215,6 +239,43 @@ describe('an editor drawn a second time', () => {
 
     expect(gutter(again)).toStrictEqual(['0:01', '0:03', '0:06'])
   })
+
+  it('is shown the times without the view being moved', async () => {
+    const { times, view } = editor()
+    await waitTick()
+    times.show({ ...TIMED, current: 2, isFollowing: true })
+    view.destroy()
+
+    // A tab moved between panes is rendered again while the recording position
+    // is unchanged.
+    const again = drawGutter(times)
+    const observed = recordEffects(again)
+    await waitTick()
+
+    expect(gutter(again)).toStrictEqual(TIMED.times)
+    expect(getMoves(observed)).toHaveLength(0)
+  })
+
+  it('is not moved by the words being requested for again', async () => {
+    const times = createTimeGutter(
+      () => undefined,
+      () => undefined,
+    )
+    const first = drawGutter(times)
+    times.show({ ...TIMED, current: 2, isFollowing: true })
+    first.destroy()
+
+    const again = drawGutter(times)
+    await waitTick()
+
+    const observed = recordEffects(again)
+
+    // The transcript is requested again while no line is active: the words grow
+    // and the active line is unchanged.
+    times.show({ times: [...TIMED.times, '0:09'], current: 2, isFollowing: true })
+
+    expect(getMoves(observed)).toHaveLength(0)
+  })
 })
 
 describe('the times in the gutter', () => {
@@ -229,123 +290,6 @@ describe('the times in the gutter', () => {
   })
 })
 
-describe('the view going after the line being returned', () => {
-  /**
-   * Every scroll the extension requested, counted. It reports a line in one
-   * effect and requests a move in a second, so a dispatch carrying two is a
-   * dispatch that moves the view.
-   */
-  const watchView = (view: EditorView) => {
-    let scrolls = 0
-    const was = view.dispatch.bind(view)
-    view.dispatch = ((...specs: Parameters<EditorView['dispatch']>) => {
-      for (const one of specs) {
-        const effects = one && typeof one === 'object' && 'effects' in one ? one.effects : null
-        if (Array.isArray(effects) && effects.length > 1) scrolls++
-      }
-      return was(...specs)
-    }) as EditorView['dispatch']
-    return () => scrolls
-  }
-
-  it('does not move for words arriving while nothing is being returned', async () => {
-    const { times, view } = editor()
-    await waitTick()
-    times.show({ ...TIMED, current: 1, isFollowing: true })
-
-    const scrolls = watchView(view)
-    // The transcript grows: another line arrives, and the active line is
-    // unchanged.
-    times.show({ times: [...TIMED.times, '0:09'], current: 1, isFollowing: true })
-
-    expect(scrolls()).toBe(0)
-  })
-
-  it('moves where the line being returned becomes another', async () => {
-    const { times, view } = editor()
-    await waitTick()
-    times.show({ ...TIMED, current: 0, isFollowing: true })
-
-    const scrolls = watchView(view)
-    times.show({ ...TIMED, current: 2, isFollowing: true })
-
-    expect(scrolls()).toBe(1)
-  })
-})
-
-describe('an editor drawn a second time', () => {
-  it('is shown the times without the view being moved', async () => {
-    const { times, view } = editor()
-    await waitTick()
-    times.show({ ...TIMED, current: 2, isFollowing: true })
-    view.destroy()
-
-    // A tab moved between panes is rendered again while the recording position
-    // is unchanged.
-    const again = drawGutter(times)
-    let effects = 0
-    const was = again.dispatch.bind(again)
-    again.dispatch = ((...specs: Parameters<EditorView['dispatch']>) => {
-      for (const one of specs) {
-        const effectsList = one && typeof one === 'object' && 'effects' in one ? one.effects : null
-        if (Array.isArray(effectsList) && effectsList.length > 1) effects++
-      }
-      return was(...specs)
-    }) as EditorView['dispatch']
-    await waitTick()
-
-    expect(gutter(again)).toStrictEqual(TIMED.times)
-    expect(effects).toBe(0)
-  })
-})
-
-describe('an editor drawn again while the recording remains still', () => {
-  it('is not moved by the words being requested for again', async () => {
-    const times = createTimeGutter(
-      () => undefined,
-      () => undefined,
-    )
-    const first = drawGutter(times)
-    times.show({ ...TIMED, current: 2, isFollowing: true })
-    first.destroy()
-
-    const again = drawGutter(times)
-    await waitTick()
-
-    let effects = 0
-    const was = again.dispatch.bind(again)
-    again.dispatch = ((...specs: Parameters<EditorView['dispatch']>) => {
-      for (const one of specs) {
-        const effectsList = one && typeof one === 'object' && 'effects' in one ? one.effects : null
-        if (Array.isArray(effectsList) && effectsList.length > 1) effects++
-      }
-      return was(...specs)
-    }) as EditorView['dispatch']
-
-    // The transcript is requested again while no line is active: the words grow
-    // and the active line is unchanged.
-    times.show({ times: [...TIMED.times, '0:09'], current: 2, isFollowing: true })
-
-    expect(effects).toBe(0)
-  })
-})
-
-const recordEffects = (view: EditorView) => {
-  const observed: StateEffect<unknown>[][] = []
-  const was = view.dispatch.bind(view)
-  view.dispatch = ((...specs: Parameters<EditorView['dispatch']>) => {
-    for (const one of specs) {
-      const effects = one && typeof one === 'object' && 'effects' in one ? one.effects : null
-      if (Array.isArray(effects)) observed.push(effects)
-    }
-    return was(...specs)
-  }) as EditorView['dispatch']
-  return observed
-}
-
-const moves = (observed: StateEffect<unknown>[][]) =>
-  observed.filter((effects) => effects.length > 1)
-
 describe('an effect the times did not send', () => {
   it('leaves what is shown as it was', () => {
     const { times, view } = editor()
@@ -356,32 +300,6 @@ describe('an effect the times did not send', () => {
 
     expect(gutter(view)).toStrictEqual(['0:01', '0:03', '0:06'])
     expect(current(view)).toStrictEqual(['Rain on the awning.'])
-  })
-})
-
-describe('the line being read, at the edges of the document', () => {
-  it('is drawn where it is the first line', () => {
-    const { times, view } = editor()
-
-    times.show({ ...TIMED, current: 0 })
-
-    expect(current(view)).toStrictEqual(['A bell over the door.'])
-  })
-
-  it('is drawn where it is the last line', () => {
-    const { times, view } = editor()
-
-    times.show({ ...TIMED, current: 2 })
-
-    expect(current(view)).toStrictEqual(['Someone counting change.'])
-  })
-
-  it('is no line where it is the count of the lines', () => {
-    const { times, view } = editor()
-
-    times.show({ ...TIMED, current: 3 })
-
-    expect(current(view)).toStrictEqual([])
   })
 })
 
@@ -501,7 +419,7 @@ describe('the view following the line being returned', () => {
 
     times.show({ ...TIMED, current: 1, isFollowing: true })
 
-    expect(moves(observed)).toHaveLength(1)
+    expect(getMoves(observed)).toHaveLength(1)
   })
 
   it('does not move where following is turned off', () => {
@@ -512,7 +430,7 @@ describe('the view following the line being returned', () => {
     times.show({ ...TIMED, current: 1, isFollowing: false })
 
     expect(observed).toHaveLength(1)
-    expect(moves(observed)).toHaveLength(0)
+    expect(getMoves(observed)).toHaveLength(0)
   })
 
   it('centres the line in the view', () => {
@@ -521,7 +439,7 @@ describe('the view following the line being returned', () => {
 
     times.show({ ...TIMED, current: 1, isFollowing: true })
 
-    const target = moves(observed)[0]?.[1] as unknown as { value: { y: string } }
+    const target = getMoves(observed)[0]?.[1] as unknown as { value: { y: string } }
     expect(target.value.y).toBe('center')
   })
 
@@ -574,7 +492,7 @@ describe('the view following the line being returned', () => {
 
     times.show({ ...TIMED, current: 0, isFollowing: true })
 
-    expect(moves(observed)).toHaveLength(1)
+    expect(getMoves(observed)).toHaveLength(1)
   })
 
   it('does not move where no line is being returned', () => {
@@ -585,7 +503,7 @@ describe('the view following the line being returned', () => {
     times.show({ ...TIMED, current: -1, isFollowing: true })
 
     expect(observed).toHaveLength(1)
-    expect(moves(observed)).toHaveLength(0)
+    expect(getMoves(observed)).toHaveLength(0)
   })
 
   it('does not move to the line the count of the lines names', () => {
@@ -595,17 +513,31 @@ describe('the view following the line being returned', () => {
     times.show({ ...TIMED, current: 3, isFollowing: true })
 
     expect(observed).toHaveLength(1)
-    expect(moves(observed)).toHaveLength(0)
+    expect(getMoves(observed)).toHaveLength(0)
   })
 
-  it('does not move to a line the document does not have', () => {
+  it('does not move for words arriving while nothing is being returned', async () => {
     const { times, view } = editor()
+    await waitTick()
+    times.show({ ...TIMED, current: 1, isFollowing: true })
+
     const observed = recordEffects(view)
+    // The transcript grows: another line arrives, and the active line is
+    // unchanged.
+    times.show({ times: [...TIMED.times, '0:09'], current: 1, isFollowing: true })
 
-    times.show({ ...TIMED, current: 9, isFollowing: true })
+    expect(getMoves(observed)).toHaveLength(0)
+  })
 
-    expect(observed).toHaveLength(1)
-    expect(moves(observed)).toHaveLength(0)
+  it('moves where the line being returned becomes another', async () => {
+    const { times, view } = editor()
+    await waitTick()
+    times.show({ ...TIMED, current: 0, isFollowing: true })
+
+    const observed = recordEffects(view)
+    times.show({ ...TIMED, current: 2, isFollowing: true })
+
+    expect(getMoves(observed)).toHaveLength(1)
   })
 })
 

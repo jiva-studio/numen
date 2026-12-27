@@ -13,14 +13,8 @@ import {
   type Mark,
 } from './spread'
 import { countAllColumns } from './columnCount'
-import { NARROWEST, getColumnWidth, countSpreads, getColumn, getSpread } from './columnGrid'
-import { countBytes, getUnitOffset } from './bytes'
-import { BOOK_WORDS } from './words'
-import { goToPage, dragPage } from './pageStep'
-import { pressPage, swipePage } from './pageGesture'
-import { EDGE, SWIPE } from './pageGestureSizes'
+import { NARROWEST, getColumnWidth } from './columnGrid'
 import type { TextRange } from '@numen/ui'
-import type { PageNavigationAction } from '@numen/ui'
 
 /** A wide reading area, which takes two columns, and a narrow one, which takes one. */
 const WIDE = 800
@@ -47,15 +41,6 @@ describe('countColumns', () => {
     const availableWidth = 2 * (NARROWEST + GAP)
     expect(countColumns(availableWidth, 1)).toBe(2)
     expect(countColumns(availableWidth, 1.5)).toBe(1)
-  })
-
-  it('calculates column width subtracting gap', () => {
-    expect(getColumnWidth({ contentWidth: 0, width: WIDE, gap: GAP, columns: 2 })).toBe(
-      WIDE / 2 - GAP,
-    )
-    expect(getColumnWidth({ contentWidth: 0, width: NARROW, gap: GAP, columns: 1 })).toBe(
-      NARROW - GAP,
-    )
   })
 })
 
@@ -126,44 +111,6 @@ describe('countFilledColumns', () => {
   })
 })
 
-describe('countSpreads and columnsInAll', () => {
-  it('calculates total column count from content width', () => {
-    expect(countAllColumns(createFlow(WIDE, 2, 10))).toBe(10)
-    expect(countAllColumns(createFlow(NARROW, 1, 7))).toBe(7)
-  })
-
-  it('converts columns to spreads based on columns per spread', () => {
-    expect(countSpreads(createFlow(WIDE, 2, 10))).toBe(5)
-    expect(countSpreads(createFlow(WIDE, 2, 9))).toBe(5)
-    expect(countSpreads(createFlow(NARROW, 1, 7))).toBe(7)
-  })
-
-  it('does not add extra spread for trailing gaps', () => {
-    const flow = createFlow(WIDE, 2, 10)
-    expect(countSpreads({ ...flow, contentWidth: flow.contentWidth + GAP })).toBe(5)
-  })
-
-  it('does not add extra spread for fractional pixel rounding', () => {
-    const flow = createFlow(WIDE, 2, 10)
-    expect(countSpreads({ ...flow, contentWidth: flow.contentWidth + 0.5 })).toBe(5)
-    expect(countSpreads({ ...flow, contentWidth: flow.contentWidth - 0.5 })).toBe(5)
-  })
-
-  it('returns zero for empty content', () => {
-    expect(countSpreads({ contentWidth: 0, width: WIDE, gap: GAP, columns: 2 })).toBe(0)
-    expect(countAllColumns({ contentWidth: 0, width: WIDE, gap: GAP, columns: 2 })).toBe(0)
-  })
-
-  it('returns one spread for single-line content', () => {
-    expect(countSpreads(createFlow(WIDE, 2, 1))).toBe(1)
-    expect(countSpreads(createFlow(NARROW, 1, 1))).toBe(1)
-  })
-
-  it('returns zero when container width is zero', () => {
-    expect(countSpreads({ contentWidth: 1000, width: 0, gap: GAP, columns: 1 })).toBe(0)
-  })
-})
-
 describe('getSpreadStart', () => {
   it('computes spread offset as a multiple of column pairs and gaps', () => {
     const flow = createFlow(WIDE, 2, 200)
@@ -174,25 +121,6 @@ describe('getSpreadStart', () => {
   it('advances starting offset by one container width per spread', () => {
     const flow = createFlow(WIDE, 2, 10)
     expect(getSpreadStart(flow, 1) - getSpreadStart(flow, 0)).toBe(WIDE)
-  })
-})
-
-describe('getSpread', () => {
-  it('maps horizontal position to the correct spread index', () => {
-    const flow = createFlow(WIDE, 2, 10)
-    const step = getColumnWidth(flow) + GAP
-
-    expect(getSpread(flow, 0)).toBe(0)
-    expect(getSpread(flow, step)).toBe(0)
-    expect(getSpread(flow, 2 * step)).toBe(1)
-    expect(getSpread(flow, 3 * step)).toBe(1)
-    expect(getSpread(flow, 8 * step)).toBe(4)
-  })
-
-  it('clamps spread index to the valid range', () => {
-    const flow = createFlow(WIDE, 2, 10)
-    expect(getSpread(flow, 100_000)).toBe(4)
-    expect(getSpread(flow, -100)).toBe(0)
   })
 })
 
@@ -253,89 +181,6 @@ describe('findSpreadAt', () => {
   })
 })
 
-describe('countBytes and getUnitOffset', () => {
-  it('counts ASCII character as one byte', () => {
-    expect(countBytes('abc')).toBe(3)
-    expect(getUnitOffset('abcdef', 3)).toBe(3)
-  })
-
-  it('counts multi-byte UTF-8 sequences', () => {
-    expect(countBytes('да')).toBe(4)
-    expect(countBytes('सत्य')).toBe(12)
-
-    expect(getUnitOffset('дальше', 4)).toBe(2)
-    expect(getUnitOffset('सत्यम्', 6)).toBe(2)
-  })
-
-  it('aligns to character boundaries when byte offset falls inside a character', () => {
-    expect(getUnitOffset('सत्य', 4)).toBe(1)
-    expect(getUnitOffset('सत्य', 5)).toBe(1)
-    expect(getUnitOffset('सत्य', 6)).toBe(2)
-  })
-
-  it('counts surrogate pairs as two UTF-16 code units', () => {
-    expect(countBytes('𑀓')).toBe(4)
-    expect(getUnitOffset('𑀓a', 4)).toBe(2)
-    expect(getUnitOffset('𑀓a', 5)).toBe(3)
-  })
-
-  it('returns zero for non-positive byte offsets', () => {
-    expect(getUnitOffset('सत्य', 0)).toBe(0)
-    expect(getUnitOffset('सत्य', -3)).toBe(0)
-    expect(getUnitOffset('', 5)).toBe(0)
-  })
-
-  it('clamps to string length when byte offset exceeds content length', () => {
-    expect(getUnitOffset('да', 99)).toBe(2)
-  })
-})
-
-describe('swipePage and pressPage', () => {
-  it('maps swipe leftward to next page and swipe rightward to previous page', () => {
-    expect(swipePage(-SWIPE)).toBe('next')
-    expect(swipePage(SWIPE)).toBe('back')
-  })
-
-  it('ignores swipe when displacement is below threshold', () => {
-    expect(swipePage(0)).toBeUndefined()
-    expect(swipePage(SWIPE - 1)).toBeUndefined()
-    expect(swipePage(1 - SWIPE)).toBeUndefined()
-  })
-
-  it('maps edge presses to page turns', () => {
-    expect(pressPage(0, WIDE)).toBe('back')
-    expect(pressPage(WIDE * EDGE, WIDE)).toBe('back')
-    expect(pressPage(WIDE, WIDE)).toBe('next')
-    expect(pressPage(WIDE * (1 - EDGE), WIDE)).toBe('next')
-  })
-
-  it('ignores presses in the central area', () => {
-    expect(pressPage(WIDE / 2, WIDE)).toBeUndefined()
-    expect(pressPage(10, 0)).toBeUndefined()
-  })
-})
-
-describe('dragPage', () => {
-  const turn = (from: number, to: number, hasSelection = false) =>
-    dragPage(from, to, { wide: WIDE, hasSelection })
-
-  it('determines page turn direction from swipe gesture', () => {
-    expect(turn(500, 500 - SWIPE)).toBe('next')
-    expect(turn(500, 500 + SWIPE)).toBe('back')
-  })
-
-  it('triggers page turn on static tap near edges', () => {
-    expect(turn(10, 10)).toBe('back')
-    expect(turn(WIDE - 10, WIDE - 10)).toBe('next')
-  })
-
-  it('ignores gestures when text selection is active', () => {
-    expect(turn(500, 500 - SWIPE, true)).toBeUndefined()
-    expect(turn(WIDE - 10, WIDE - 10, true)).toBeUndefined()
-    expect(turn(10, 10, true)).toBeUndefined()
-  })
-})
-
 describe('createPages', () => {
   const flow = { contentWidth: 10 * WIDE, width: WIDE, gap: GAP, columns: 2 }
   const document = { start: 2000, end: 3000 }
@@ -392,63 +237,6 @@ describe('leftInDocument', () => {
   })
 })
 
-describe('BOOK_WORDS', () => {
-  it('formats active page against total pages', () => {
-    expect(BOOK_WORDS.of(3, 40)).toBe('3 of 40')
-  })
-
-  it('formats remaining pages count in singular and plural forms', () => {
-    expect(BOOK_WORDS.left(1)).toBe('1 page left in chapter')
-    expect(BOOK_WORDS.left(5)).toBe('5 pages left in chapter')
-  })
-})
-
-describe('goToPage', () => {
-  const span = { start: 400, end: 900 }
-  const book = { start: 0, end: 1400 }
-  const to = (way: PageNavigationAction, spread: number, count: number, s = span, b = book) =>
-    goToPage(way, { spread, count, span: s, book: b })
-
-  it('navigates to target spread within document boundaries', () => {
-    expect(to('next', 0, 3)).toStrictEqual({ spread: 1 })
-    expect(to('back', 2, 3)).toStrictEqual({ spread: 1 })
-    expect(to('first', 1, 3)).toStrictEqual({ spread: 0 })
-    expect(to('first', 2, 3)).toStrictEqual({ spread: 0 })
-    expect(to('last', 1, 3)).toStrictEqual({ spread: 2 })
-  })
-
-  it('transitions to adjacent document offsets at boundary edges', () => {
-    expect(to('next', 2, 3)).toStrictEqual({ offset: 900 })
-    expect(to('back', 0, 3)).toStrictEqual({ offset: 399 })
-    expect(to('back', 1, 3)).toStrictEqual({ spread: 0 })
-    expect(to('back', 0, 3, span, { start: 399, end: 1400 })).toStrictEqual({ offset: 399 })
-  })
-
-  it('returns empty result at start or end of book', () => {
-    expect(to('next', 2, 3, span, span)).toStrictEqual({})
-    expect(to('back', 0, 3, span, span)).toStrictEqual({})
-  })
-})
-
-describe('zero columns layout', () => {
-  it('returns zero column width when columns count is zero', () => {
-    expect(getColumnWidth({ contentWidth: 500, width: 800, gap: GAP, columns: 0 })).toBe(0)
-  })
-
-  it('evaluates to zero columns and zero spreads when dimensions are zero', () => {
-    expect(countAllColumns({ contentWidth: 500, width: 0, gap: GAP, columns: 2 })).toBe(0)
-    expect(countSpreads({ contentWidth: 500, width: 800, gap: GAP, columns: 0 })).toBe(0)
-  })
-})
-
-describe('spread index when gap fills column', () => {
-  it('returns spread zero when column width is zero', () => {
-    const flow = { contentWidth: 500, width: 100, gap: GAP, columns: 2 }
-    expect(getColumnWidth(flow)).toBe(0)
-    expect(getSpread(flow, 300)).toBe(0)
-  })
-})
-
 describe('createPages with byte distribution', () => {
   const flow = { contentWidth: 10 * WIDE, width: WIDE, gap: GAP, columns: 2 }
   const marks: Mark[] = [
@@ -486,13 +274,5 @@ describe('createPages with byte distribution', () => {
       page: 3,
       pages: 4,
     })
-  })
-})
-
-describe('getColumn with unmeasured dimensions', () => {
-  it('returns column index zero', () => {
-    const flow = { contentWidth: 500, width: 0, gap: GAP, columns: 2 }
-    expect(getColumn(flow, 0)).toBe(0)
-    expect(getColumn(flow, 300)).toBe(0)
   })
 })

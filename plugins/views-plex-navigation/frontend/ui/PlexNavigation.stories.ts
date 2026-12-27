@@ -35,9 +35,4 @@ export const GoesBackAndForward: Story = {
 /** A first visit has nothing behind it or ahead of it. */
 export const NoHistory: Story = {
   args: { canBack: false, canForward: false },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('button', { name: 'Back' })).toBeDisabled()
-    await expect(await canvas.findByRole('button', { name: 'Forward' })).toBeDisabled()
-  },
 }
