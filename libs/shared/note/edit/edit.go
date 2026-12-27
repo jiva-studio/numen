@@ -20,6 +20,8 @@ type Files interface {
 	// Write replaces the file if it still matches the file stat, else it returns ErrStale.
 	// An empty file stat disables the staleness check.
 	Write(ctx context.Context, path string, content []byte, stat domain.FileStat) (domain.FileStat, error)
+	// Create makes the file, or returns ErrStale when one is there.
+	Create(ctx context.Context, path string, content []byte) (domain.FileStat, error)
 	// Lock holds the vault's writers until the release is called.
 	Lock(ctx context.Context) (release func(), err error)
 }
@@ -110,7 +112,7 @@ func (e Edit) applyChange(
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	against, err := rule.getExpectedStat(note)
+	write, err := rule.planWrite(note)
 	if err != nil {
 		return domain.FileStat{}, err
 	}
@@ -130,7 +132,7 @@ func (e Edit) applyChange(
 	if err := rule.keepVersion(ctx, note, markdown.Normalize(doc.Body())); err != nil {
 		return domain.FileStat{}, err
 	}
-	return files.Write(ctx, path, content, against)
+	return write(ctx, files, content)
 }
 
 func (e Edit) changeDocument(path string, doc *markdown.Document, change func(*markdown.Document) error) ([]byte, error) {
