@@ -24,6 +24,7 @@ var errDiskGone = errors.New("the disk did not answer")
 type brokenReaders struct {
 	open error
 	read error
+	stat error
 }
 
 func (b brokenReaders) Open(v domain.Vault) (vaultport.VaultReader, error) {
@@ -40,6 +41,13 @@ func (b brokenReaders) Open(v domain.Vault) (vaultport.VaultReader, error) {
 type brokenReader struct {
 	vaultport.VaultReader
 	on brokenReaders
+}
+
+func (r brokenReader) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
+	if r.on.stat != nil {
+		return domain.FileStat{}, r.on.stat
+	}
+	return r.VaultReader.StatFile(ctx, path)
 }
 
 func (r brokenReader) Read(ctx context.Context, path string) ([]byte, error) {
@@ -95,6 +103,8 @@ func TestAnEditThatCannotReachTheVaultChangesNothing(t *testing.T) {
 		{"the write lock fails", vaultreader.Readers{}, brokenWriters{VaultWriters: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, hold: errDiskGone}},
 		{"the vault will not open for reading", brokenReaders{open: errDiskGone}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}},
 		{"the vault will not open for writing", vaultreader.Readers{}, brokenWriters{VaultWriters: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, open: errDiskGone}},
+		{"the note will not read", brokenReaders{read: errDiskGone}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}},
+		{"the file stat will not read", brokenReaders{stat: errDiskGone}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
