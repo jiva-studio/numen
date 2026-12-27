@@ -28,8 +28,8 @@ func NewCardModel(title, text string, names ...string) Note {
 	}
 }
 
-func NewDeck(text string, links ...domain.ResolvedLink) Note {
-	return Note{Text: text, Type: format.TypeDeck, Title: "", Names: nil, Links: links, Problems: nil}
+func NewDeck(text string, resolved ...domain.ResolvedLink) Note {
+	return Note{Text: text, Type: format.TypeDeck, Title: "", Names: nil, Links: resolved, Problems: nil}
 }
 
 func NewPreset(title, text string) Note {
@@ -37,8 +37,8 @@ func NewPreset(title, text string) Note {
 }
 
 // NewPage returns a note of no type of the plugin.
-func NewPage(title, text string, links ...domain.ResolvedLink) Note {
-	return Note{Text: text, Type: domain.TypeNote, Title: title, Names: []string{title}, Links: links, Problems: nil}
+func NewPage(title, text string, resolved ...domain.ResolvedLink) Note {
+	return Note{Text: text, Type: domain.TypeNote, Title: title, Names: []string{title}, Links: resolved, Problems: nil}
 }
 
 // NewPresetLink returns the link of a deck to its preset: the target as the deck writes it, and the path it resolves to,
