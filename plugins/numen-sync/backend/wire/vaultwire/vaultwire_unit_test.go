@@ -4,10 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -29,7 +27,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/contact"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/report"
 )
 
 type fakeAbsent struct {
@@ -635,10 +632,10 @@ func TestVaultList_ListVaultsEncodesTheStateOfTheVault(t *testing.T) {
 		t.Fatalf("vaults = %+v, want 2", resp.Vaults)
 	}
 	plain, linked := resp.Vaults[0], resp.Vaults[1]
-	if plain.ID != "v-plain" || plain.State != api.StateNotConnected || plain.LastSyncedAt != "" || plain.PausedDeletions != nil {
+	if plain.ID != "v-plain" || plain.State != api.StateNotConnected || plain.Phase != api.SyncPhaseNone || plain.LastSyncedAt != "" || plain.PausedDeletions != nil {
 		t.Errorf("plain = %+v, want notConnected with no sync time and no pause", plain)
 	}
-	if linked.State != api.StateConnected || linked.RemoteID != "0102" || linked.LastSyncedAt != "2026-03-15T12:30:00Z" || linked.ConflictCount != 3 ||
+	if linked.State != api.StateConnected || linked.Phase != api.SyncPhasePaused || linked.RemoteID != "0102" || linked.LastSyncedAt != "2026-03-15T12:30:00Z" || linked.ConflictCount != 3 ||
 		linked.PausedDeletions == nil || linked.PausedDeletions.Count != 2 || linked.PausedDeletions.Tracked != 10 || linked.PausedDeletions.Direction != api.DirectionSend {
 		t.Errorf("linked = %+v, want connected with UTC time, 3 conflicts and the pause 2/10/send", linked)
 	}
@@ -650,63 +647,42 @@ func TestVaultList_ListVaultsEncodesTheStateOfTheVault(t *testing.T) {
 	}
 }
 
-func TestVaultList_GetStatusEncodesTheItems(t *testing.T) {
+func TestVaultList_GetStatusEncodesTheStatusOfTheDevice(t *testing.T) {
 	t.Parallel()
 	rig := newVaultWireRig()
-	vaults, h, prog, idPort, met := rig.vaults, rig.host, rig.progress, rig.identity, rig.contact
+	vaults, idPort, met := rig.vaults, rig.identity, rig.contact
 
 	idPort.err = sessiondomain.ErrNoIdentity
 	st, err := vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {
 		t.Fatalf("GetStatus no identity: %v", err)
 	}
-	if st.HasIdentity || st.IsReachable || len(st.Items) != 0 {
+	if st.HasIdentity || st.IsReachable {
 		t.Errorf("GetStatus no identity = %+v", st)
 	}
 
 	idPort.err = nil
-	h.vaults = []domain.Vault{{ID: "v1"}, {ID: "v2"}}
 	st, err = vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {
-		t.Fatalf("GetStatus no conflicts: %v", err)
+		t.Fatalf("GetStatus reachable: %v", err)
 	}
-	if !st.HasIdentity || !st.IsReachable || len(st.Items) != 0 {
-		t.Errorf("GetStatus no conflicts = %+v", st)
+	if !st.HasIdentity || !st.IsReachable {
+		t.Errorf("GetStatus reachable = %+v", st)
 	}
 
 	met.Record(sessiondomain.ErrUnreachable)
-	prog.statuses["v1"] = ports.Status{ConflictCount: 1}
-	prog.statuses["v2"] = ports.Status{ConflictCount: 2}
 	st, err = vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {
-		t.Fatalf("GetStatus conflicts: %v", err)
+		t.Fatalf("GetStatus unreachable: %v", err)
 	}
-	if !st.HasIdentity || st.IsReachable || len(st.Items) != 1 || st.Items[0].Key != keyConflicts || st.Items[0].Text != report.GetConflictText(3) {
-		t.Errorf("GetStatus unreachable with 3 conflicts = %+v", st)
+	if !st.HasIdentity || st.IsReachable {
+		t.Errorf("GetStatus unreachable = %+v", st)
 	}
 
 	boom := errors.New("identity error")
 	idPort.err = boom
 	if _, err := vaults.GetStatus(t.Context(), api.GetStatusRequest{}); !errors.Is(err, boom) {
 		t.Errorf("GetStatus identity error = %v, want boom", err)
-	}
-}
-
-func TestVaultList_GetStatusSendsAnEmptyListOfItems(t *testing.T) {
-	t.Parallel()
-	rig := newVaultWireRig()
-	rig.host.vaults = []domain.Vault{{ID: "v1"}}
-
-	st, err := rig.vaults.GetStatus(t.Context(), api.GetStatusRequest{})
-	if err != nil {
-		t.Fatalf("GetStatus: %v", err)
-	}
-	encoded, err := json.Marshal(st)
-	if err != nil {
-		t.Fatalf("Marshal: %v", err)
-	}
-	if !strings.Contains(string(encoded), `"items":[]`) {
-		t.Errorf("GetStatus = %s, want an empty list of items", encoded)
 	}
 }
 
@@ -718,7 +694,7 @@ func TestVaultList_ReadStatusChangeListsNoVaultsWithoutIdentity(t *testing.T) {
 
 	change, err := rig.vaults.ReadStatusChange(t.Context())
 
-	if err != nil || change.Status.HasIdentity || change.Vaults != nil {
+	if err != nil || change.Status.HasIdentity || change.Phase != api.SyncPhaseNone || len(change.Vaults) != 0 {
 		t.Errorf("ReadStatusChange without identity = (%+v, %v), want no identity, no vaults and no error", change, err)
 	}
 }
@@ -742,18 +718,20 @@ func TestVaultList_ReadStatusChangeCarriesTheCountsOfAccountAndCatalogChanges(t 
 	}
 }
 
-func TestVaultList_GetStatusReportsUpdatingSyncKeyForAPendingVaultKey(t *testing.T) {
+func TestVaultList_ReadStatusChangeNamesTheVaultThatWaitsForItsKey(t *testing.T) {
 	t.Parallel()
 	rig := newVaultWireRig()
-	rig.host.vaults = []domain.Vault{{ID: "v1"}, {ID: "v2"}}
-	rig.progress.statuses["v1"] = ports.Status{IsKeyPending: true}
+	rig.host.vaults = []domain.Vault{{ID: "groceries", Name: "Groceries"}, {ID: "recipes", Name: "Recipes"}}
+	rig.state.links["groceries"] = vaultlink.Link{RemoteVaultID: "0102", SealedKey: []byte("own-key")}
+	rig.state.links["recipes"] = vaultlink.Link{RemoteVaultID: "0304", SealedKey: []byte("own-key")}
+	rig.progress.statuses["groceries"] = ports.Status{IsKeyPending: true}
 
-	st, err := rig.vaults.GetStatus(t.Context(), api.GetStatusRequest{})
+	change, err := rig.vaults.ReadStatusChange(t.Context())
 
-	if err != nil {
-		t.Fatalf("GetStatus: %v", err)
+	if err != nil || len(change.Vaults) != 2 {
+		t.Fatalf("ReadStatusChange = (%+v, %v), want 2 vaults", change, err)
 	}
-	if len(st.Items) != 1 || st.Items[0].Key != "updating-key" || st.Items[0].Text != "Updating Sync key" {
-		t.Errorf("items = %+v, want the one item Updating Sync key", st.Items)
+	if change.Vaults[0].Phase != api.SyncPhaseUpdatingKey || change.Vaults[1].Phase != api.SyncPhaseSynced || change.Phase != api.SyncPhaseUpdatingKey {
+		t.Errorf("phases = %q, %q and %q for all, want only Groceries and all updating the key", change.Vaults[0].Phase, change.Vaults[1].Phase, change.Phase)
 	}
 }

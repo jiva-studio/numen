@@ -90,7 +90,7 @@ type VaultList struct {
 // NewListing returns the dependencies of the list of the vaults, with no pause and no transfers.
 func (g VaultList) NewListing() listvaults.Deps {
 	return listvaults.Deps{
-		Host: g.Host, Links: g.State, Records: g.State, Statuses: g.Statuses, Crypto: g.Crypto,
+		Status: g.newStatus(), Host: g.Host, Links: g.State, Records: g.State, Statuses: g.Statuses, Crypto: g.Crypto,
 		Pending: nil, Downloads: nil, Uploads: nil, Transfers: g.Transfers,
 	}
 }
@@ -98,8 +98,12 @@ func (g VaultList) NewListing() listvaults.Deps {
 // NewVaultListUses returns what the vault list of the backend reads: each vault with its link and pause, and the state
 // of the sync on this device.
 func (g VaultList) NewVaultListUses(listing listvaults.Deps) (*listvaults.ListVaults, *vaultstatus.GetStatus) {
-	return listvaults.NewListVaults(listing), vaultstatus.NewGetStatus(vaultstatus.Deps{
-		Identity: g.Identity, Choice: g.Choice, Contact: g.Contact, Errors: g.Errors, Subscription: g.Subscription, Host: g.Host, Statuses: g.Statuses,
+	return listvaults.NewListVaults(listing), g.newStatus()
+}
+
+func (g VaultList) newStatus() *vaultstatus.GetStatus {
+	return vaultstatus.NewGetStatus(vaultstatus.Deps{
+		Identity: g.Identity, Choice: g.Choice, Contact: g.Contact, Errors: g.Errors, Subscription: g.Subscription,
 	})
 }
 

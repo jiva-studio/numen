@@ -2,7 +2,7 @@
  * The JSON messages of the Numen Sync plugin read into the types of the slice. The keys are those of
  * plugins/numen-sync/backend/api/api.go; a missing or mistyped field reads as empty.
  */
-import type { PhoneVault, RemoteVault, SyncStatus } from '../lib/syncedVault'
+import type { PhoneVault, RemoteVault, SyncPhase, SyncStatus } from '../lib/syncedVault'
 
 type Fields = Readonly<Record<string, unknown>>
 
@@ -24,6 +24,20 @@ const VAULT_STATES: readonly PhoneVault['state'][] = [
 const readState = (value: unknown): PhoneVault['state'] =>
   VAULT_STATES.find((state) => state === value) ?? 'notConnected'
 
+const SYNC_PHASES: readonly SyncPhase[] = [
+  'none',
+  'notSyncing',
+  'waiting',
+  'updatingKey',
+  'paused',
+  'conflict',
+  'syncing',
+  'synced',
+]
+
+const readPhase = (value: unknown): SyncPhase =>
+  SYNC_PHASES.find((phase) => phase === value) ?? 'none'
+
 export function readRemoteVaults(answer: unknown): readonly RemoteVault[] {
   return readList(readFields(answer).vaults).map((value) => {
     const vault = readFields(value)
@@ -43,10 +57,7 @@ function readPhoneVault(value: unknown): PhoneVault {
   return {
     id: readText(vault.id),
     state: readState(vault.state),
-    syncing: vault.syncing === true,
-    conflictCount: readNumber(vault.conflictCount),
-    isPaused: typeof vault.pausedDeletions === 'object' && vault.pausedDeletions !== null,
-    problem: readText(vault.problem),
+    phase: readPhase(vault.phase),
     lastSyncedAt: readText(vault.lastSyncedAt),
   }
 }
@@ -59,8 +70,6 @@ export function readStatusChange(change: unknown, vaultId: string): SyncStatus {
   return {
     hasIdentity: status.hasIdentity === true,
     isSyncChosen: status.isSyncChosen === true,
-    isReachable: status.isReachable === true,
-    items: readList(status.items).map((item) => readText(readFields(item).key)),
     vault: vaults.find((one) => one.id === vaultId),
     vaults,
   }

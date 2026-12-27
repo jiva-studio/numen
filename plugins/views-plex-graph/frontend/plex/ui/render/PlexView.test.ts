@@ -291,25 +291,6 @@ describe('hovered edge line', () => {
     expect(view.find('.plex__raised').exists()).toBe(false)
   })
 
-  it('lowers the raised line when the frame no longer has the line', async () => {
-    const view = mountTitledPlexView()
-    await reach(view, acrossIndex).trigger('pointerenter')
-    expect(view.find('.plex__raised').exists()).toBe(true)
-
-    await view.setProps({ frame: arrangePlex({ nodes: titled.nodes, edges: [] }) })
-
-    expect(view.find('.plex__raised').exists()).toBe(false)
-  })
-
-  it('keeps the raised line through a change of the frame that still has the line', async () => {
-    const view = mountTitledPlexView()
-    await reach(view, acrossIndex).trigger('pointerenter')
-
-    await view.setProps({ frame: arrangePlex(titled) })
-
-    expect(view.find('.plex__raised').exists()).toBe(true)
-  })
-
   it('renders the raised line before all node elements', async () => {
     const view = mountTitledPlexView()
     await reach(view, acrossIndex).trigger('pointerenter')

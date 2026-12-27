@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { getSyncBadgeDetail, getSyncBadgeLabel } from '../lib/syncBadge'
-import type { SyncPhase } from '../model/sync'
+import type { SyncPhase } from '../api/vaults'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -15,7 +15,7 @@ const detail = computed(() => getSyncBadgeDetail(props.phase, props.reason))
 </script>
 
 <template>
-  <span v-if="phase !== 'hidden'" class="sync-badge" role="status" :aria-label="detail">
+  <span v-if="phase !== 'none'" class="sync-badge" role="status" :aria-label="detail">
     <span
       class="sync-badge__dot"
       :class="{

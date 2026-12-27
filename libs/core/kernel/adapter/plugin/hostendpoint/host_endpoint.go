@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/connections"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
@@ -42,7 +42,7 @@ type Endpoint struct {
 	tasks       taskLeases
 	server      *http.Server
 	serveResult chan error
-	callCount   atomic.Int64
+	connections *connections.Tracker
 }
 
 // Open starts serving the host service on the address, which is a
@@ -59,7 +59,7 @@ func Open(ctx context.Context, address string, callers Callers, accounts Account
 	if !ok {
 		return nil, errors.Join(fmt.Errorf("%w: %s", errNotTCP, listener.Addr()), listener.Close())
 	}
-	endpoint := &Endpoint{callers: callers, serveResult: make(chan error, 1)}
+	endpoint := &Endpoint{callers: callers, serveResult: make(chan error, 1), connections: connections.NewTracker()}
 
 	gate := endpoint.newPermissionOption()
 	mux := http.NewServeMux()
@@ -81,16 +81,18 @@ func Open(ctx context.Context, address string, callers Callers, accounts Account
 	mux.Handle(numenv1connect.NewPluginHealthServiceHandler(&healthEndpoint{endpoint: endpoint}, gate))
 	mux.Handle(numenv1connect.NewHostProcessServiceHandler(&processEndpoint{endpoint: endpoint}, gate))
 	mux.Handle(numenv1connect.NewLogServiceHandler(&logsEndpoint{endpoint: endpoint}, gate))
-	countingHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		endpoint.callCount.Add(1)
-		defer endpoint.callCount.Add(-1)
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		endpoint.connections.StartCall(r.Context())
 		if pluginID, err := endpoint.Authenticate(r.Header.Get("Authorization")); err == nil {
 			caller := plugin.Caller{PluginID: pluginID}
 			r = r.WithContext(plugin.WithCaller(r.Context(), caller))
 		}
 		mux.ServeHTTP(w, r)
 	})
-	endpoint.server = &http.Server{Addr: linked.String(), Handler: countingHandler, ReadHeaderTimeout: hostEndpointHeaderTimeout}
+	endpoint.server = &http.Server{
+		Addr: linked.String(), Handler: handler, ReadHeaderTimeout: hostEndpointHeaderTimeout,
+		ConnState: endpoint.connections.Track, ConnContext: endpoint.connections.AddToContext,
+	}
 	go func() {
 		defer close(endpoint.serveResult)
 		// Serve returns http.ErrServerClosed after Close.
@@ -111,17 +113,13 @@ func (e *Endpoint) GetPort() int {
 }
 
 // Close stops the endpoint and waits for the calls being served to end, up to
-// the context.
+// the context. A connection that serves no call is closed at once.
 func (e *Endpoint) Close(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, hostEndpointShutdownTolerance)
 	defer cancel()
+	e.connections.CloseWithoutCall()
 	if err := e.server.Shutdown(ctx); err != nil {
-		// Shutdown waits up to 5 seconds for a connection that has sent no request.
-		isIdle := errors.Is(err, context.DeadlineExceeded) && e.callCount.Load() == 0
-		closeErr := e.server.Close()
-		if !isIdle || closeErr != nil {
-			return fmt.Errorf("close host endpoint: %w", errors.Join(err, closeErr))
-		}
+		return fmt.Errorf("close host endpoint: %w", errors.Join(err, e.server.Close()))
 	}
 	if err := <-e.serveResult; err != nil {
 		return fmt.Errorf("serve host endpoint: %w", err)

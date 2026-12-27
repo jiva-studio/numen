@@ -40,12 +40,12 @@ func TestSyncVault_TheListOfVaultsCountsEveryFileAPassSendsFromItsStart(t *testi
 
 func readProgress(t *testing.T, list *listvaults.ListVaults) (transfer.Progress, error) {
 	t.Helper()
-	vaults, err := list.Execute(t.Context())
+	listing, err := list.Execute(t.Context())
 	if err != nil {
 		return transfer.Progress{}, err
 	}
-	for _, vault := range vaults {
-		if vault.ID == source {
+	for _, vault := range listing.Vaults {
+		if vault.Local.ID == source {
 			return vault.Progress, nil
 		}
 	}

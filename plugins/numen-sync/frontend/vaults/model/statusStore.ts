@@ -13,10 +13,11 @@ const NO_IDENTITY: StatusChange = {
     hasIdentity: false,
     isSyncChosen: false,
     isReachable: false,
-    items: [],
+    stopReason: '',
     subscriptionChanges: 0,
     catalogChanges: 0,
   },
+  phase: 'none',
   vaults: [],
 }
 

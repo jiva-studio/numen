@@ -104,7 +104,7 @@ func TestGetSubscription_ReturnsTheErrorOfAServerThatIsAway(t *testing.T) {
 	}
 }
 
-func TestGetStatus_ReportsNoSubscriptionItem(t *testing.T) {
+func TestGetStatus_DoesNotSayTheSyncStoppedForAReadOnlySubscription(t *testing.T) {
 	w := newBillingWorld(t)
 	w.c.SetPhase(t, "read_only")
 	before := w.server.CountCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure)
@@ -115,8 +115,8 @@ func TestGetStatus_ReportsNoSubscriptionItem(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(status.Items) != 0 {
-		t.Errorf("items = %+v, want none", status.Items)
+	if status.StopReason != "" {
+		t.Errorf("stop reason = %q, want none", status.StopReason)
 	}
 	if calls := w.server.CountCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure) - before; calls != 0 {
 		t.Errorf("GetStatus ran %d subscription calls, want none", calls)

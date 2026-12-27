@@ -62,7 +62,7 @@ export function createWiredStatus(isConnected: boolean) {
     stream: undefined as { send: (data: unknown) => void } | undefined,
     connect: (body: unknown): object => {
       const id = String((body as { vaultId?: unknown }).vaultId ?? '')
-      vaults.push(createWireVault({ id, state: 'connected', syncing: true }))
+      vaults.push(createWireVault({ id, state: 'connected', phase: 'syncing' }))
       status.stream?.send(createStatusChange({ vaults }))
       return {}
     },

@@ -13,10 +13,6 @@ describe('the behavior a plex has by default', () => {
     expect(DEFAULT_BEHAVIOR.reaching).toBe(byHandle)
     expect(DEFAULT_BEHAVIOR.showing).toBe(byDoubleClick)
   })
-
-  it('opens a box on a clock that notifies the time', () => {
-    expect(typeof DEFAULT_BEHAVIOR.clock.now()).toBe('number')
-  })
 })
 
 describe('the input strategies a plex takes for a pointer', () => {

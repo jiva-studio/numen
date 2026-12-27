@@ -5,7 +5,10 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
+
+	"github.com/zalando/go-keyring"
 )
 
 // blockingBackend answers nothing until it is released.
@@ -89,6 +92,41 @@ func TestACallWaitingForASharedProbeReturnsWithItsOwnContext(t *testing.T) {
 	if isUp || !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("a second caller returned (%v, %v), want (false, DeadlineExceeded)", isUp, err)
 	}
+}
+
+// cancelingBackend holds no key, ends the context of the caller while it is asked for one, and records what is stored.
+type cancelingBackend struct {
+	cancel context.CancelFunc
+	stored chan string
+}
+
+func (b *cancelingBackend) Get(string) (string, error) {
+	b.cancel()
+	return "", keyring.ErrNotFound
+}
+func (b *cancelingBackend) Set(name, _ string) error { b.stored <- name; return nil }
+func (b *cancelingBackend) Delete(string) error      { return nil }
+
+func TestAKeyIsNotMovedIntoTheKeychainOnceTheContextEnded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		backend := &cancelingBackend{cancel: cancel, stored: make(chan string, 1)}
+		store := newTestStore(t.TempDir())
+		store.backend = backend
+
+		err := store.moveToKeychain(ctx, entryName, valueOne)
+
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("moveToKeychain = %v, want context.Canceled", err)
+		}
+		synctest.Wait()
+		select {
+		case name := <-backend.stored:
+			t.Errorf("%s was stored after the context ended", name)
+		default:
+		}
+	})
 }
 
 func TestAReachableKeychainIsProbedOnce(t *testing.T) {

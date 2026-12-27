@@ -33,12 +33,17 @@ describe('the line the pointer is on', () => {
     expect(lines.isRaised(lines.lines.value[0]!)).toBe(true)
   })
 
-  it('is lowered when the frame no longer has the line', async () => {
+  it('is lowered when the frame no longer has the line, and stays so when the line returns', async () => {
     const { props, lines } = setUp()
     const gone = lines.lines.value.at(-1)!
     lines.setOver(gone.pair)
 
     props.frame = narrow
+    await nextTick()
+
+    expect(lines.lines.value.every((line) => !lines.isRaised(line))).toBe(true)
+
+    props.frame = hubFrame
     await nextTick()
 
     expect(lines.lines.value.every((line) => !lines.isRaised(line))).toBe(true)

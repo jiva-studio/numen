@@ -244,8 +244,9 @@ describe("the paths of the verifiers", { concurrency: 4 }, () => {
       const reduced = plantTree(REPO_ROOT, entry.paths);
       planted.push(reduced);
       const [full, small] = await Promise.all([run(entry.name, REPO_ROOT), run(entry.name, reduced)]);
-      assert.equal(small.status, full.status, `${entry.name}: the status differs on the reduced tree; it prints:\n${small.text.slice(0, 3000)}`);
-      assert.equal(small.text.replace(/\(\d+\.\d+s\)/g, ""), full.text.replace(/\(\d+\.\d+s\)/g, ""), `${entry.name} reads a file outside its paths`);
+      const outputs = `the whole tree prints:\n${full.text}\nthe reduced tree prints:\n${small.text}`;
+      assert.equal(small.status, full.status, `${entry.name}: the status differs on the reduced tree\n${outputs}`);
+      assert.equal(small.text.replace(/\(\d+\.\d+s\)/g, ""), full.text.replace(/\(\d+\.\d+s\)/g, ""), `${entry.name} reads a file outside its paths\n${outputs}`);
     });
   }
 });
