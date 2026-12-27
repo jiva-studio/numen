@@ -58,13 +58,13 @@ func TestAServerWithoutHTTPSOffersTheSettingOfTheServer(t *testing.T) {
 	item.expectSettings(t, "server")
 }
 
-// createIdentity keeps the key in the folder of the test: Linux without a session bus has no keychain, and the settings
-// file of the user configuration folder, not the one of startCore, chooses a plaintext file.
 func (c *core) createIdentity(t *testing.T) {
 	t.Helper()
 	if runtime.GOOS != "linux" {
 		t.Skip("the key would go to the keychain of this computer")
 	}
+	// Linux without a session bus has no keychain. The key store reads its mode from the settings file of the user
+	// configuration folder, not from the one of startCore.
 	folder := filepath.Join(c.state, "config", "numen")
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		t.Fatal(err)
@@ -122,8 +122,8 @@ func (c *core) waitForHealthItem(t *testing.T, pluginID, key string) healthItem 
 	}
 }
 
-// readHealthItems reads one message of the Connect stream: a byte of flags, the length and the JSON.
 func readHealthItems(stream io.Reader) ([]healthItem, error) {
+	// A message of a Connect stream is a byte of flags, the length and the JSON.
 	var head struct {
 		Flags  uint8
 		Length uint32
