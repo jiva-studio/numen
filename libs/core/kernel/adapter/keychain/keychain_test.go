@@ -170,3 +170,12 @@ func TestACanceledContextEndsAStalledCall(t *testing.T) {
 		}
 	}
 }
+
+func TestMapErrorContext(t *testing.T) {
+	if err := mapError("k", context.Canceled); !errors.Is(err, context.Canceled) {
+		t.Errorf("mapError(Canceled) = %v, want context.Canceled", err)
+	}
+	if err := mapError("k", context.DeadlineExceeded); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("mapError(DeadlineExceeded) = %v, want context.DeadlineExceeded", err)
+	}
+}

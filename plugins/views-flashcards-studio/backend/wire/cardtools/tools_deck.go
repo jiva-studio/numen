@@ -264,7 +264,7 @@ func (t *DeckTools) addCardDeckCreate(registry *tools.Registry) error {
 		Title: "Create a deck",
 		Description: "Create an empty deck; add cards with `card_add`. A deck is a file of " +
 			"cards and is marked as a deck from creation, before it has any card. Create decks " +
-			"here: a note created with `note_create` is an ordinary note, and `card_add` writes " +
+			"here: a tool that creates notes creates an ordinary note, and `card_add` writes " +
 			"only into a deck. The file is named after the title.",
 		Effect: tools.ReadWrite,
 	}, func(ctx context.Context, in deckCreateInput) (CreatedNote, error) {

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	vaultapi "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"net/http"
-	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -55,8 +54,6 @@ func newDiskReadClient(t *testing.T) hostendpoint.HostVaultClient {
 	t.Helper()
 	v := vaulttest.NewVault(t, map[string]string{
 		"Rivers.txt":      "the Danube flows east",
-		"Nandu.txt":       "Ñandú runs along the Paraná",
-		"gauge.log":       strings.Repeat("level 7\n", 2500),
 		"sonar.bin":       "ab\xff\xfecd",
 		"notes/Danube.md": "# Danube\n",
 	})
@@ -91,28 +88,6 @@ func TestRangedReadFileReturnsRangeTextStartAndFileStat(t *testing.T) {
 	}
 	if got.GetStat().GetPath() != "Rivers.txt" || got.GetStat().GetSize() != int64(len("the Danube flows east")) || got.GetStat().GetMtime() == 0 {
 		t.Errorf("the file stat is %v, want the file stat of Rivers.txt with its size", got.GetStat())
-	}
-}
-
-func TestARangedReadFileMovesTheStartForwardToAWholeCharacter(t *testing.T) {
-	client := newDiskReadClient(t)
-
-	got := readFileRange(t, client, "Nandu.txt", 1, 4)
-
-	if got.GetError() != 0 || string(got.GetContent()) != "and" || got.GetStart() != 2 {
-		t.Errorf("the range returned %q at %d (error %v), want \"and\" at 2", got.GetContent(), got.GetStart(), got.GetError())
-	}
-}
-
-func TestRangedReadFileOfZeroOrOver16000BytesReads16000(t *testing.T) {
-	client := newDiskReadClient(t)
-
-	for _, length := range []int64{0, 16001, 50000} {
-		got := readFileRange(t, client, "gauge.log", 0, length)
-		if got.GetError() != 0 || len(got.GetContent()) != 16000 || got.GetStat().GetSize() != 20000 {
-			t.Errorf("a read of %d bytes returned %d bytes of a file of %d (error %v), want 16000 of 20000",
-				length, len(got.GetContent()), got.GetStat().GetSize(), got.GetError())
-		}
 	}
 }
 

@@ -29,7 +29,7 @@ func readAllowance(t *testing.T, server *fakecompute.Server, bearer string) (int
 }
 
 func TestTheUsageIsNoneUntilLimitEndUntilItIsSet(t *testing.T) {
-	server := fakecompute.New(token)
+	server := fakecompute.New()
 	resetAt := time.Date(2027, time.January, 13, 21, 38, 47, 0, time.UTC)
 
 	_, before := readAllowance(t, server, "Bearer "+token)
@@ -41,10 +41,11 @@ func TestTheUsageIsNoneUntilLimitEndUntilItIsSet(t *testing.T) {
 	}
 }
 
-func TestTheUsageRefusesAnotherBearerAndCountsTheRead(t *testing.T) {
-	server := fakecompute.New(token)
+func TestAnUnauthorizedReadOfTheUsageIsCounted(t *testing.T) {
+	server := fakecompute.New()
+	server.AnswerUnauthorized(fakecompute.UsagePath)
 
-	status, _ := readAllowance(t, server, "Bearer ended-session")
+	status, _ := readAllowance(t, server, "Bearer "+token)
 
 	if status != http.StatusUnauthorized || server.CountUsageReads() != 1 {
 		t.Errorf("status %d after %d reads, want 401 after one", status, server.CountUsageReads())

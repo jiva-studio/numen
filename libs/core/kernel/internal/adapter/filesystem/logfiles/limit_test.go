@@ -66,7 +66,9 @@ func TestWriteEntryWritesOneLimitRecordAndDropsLaterRecordsOfTheDay(t *testing.T
 	writeBlankLines(t, path, logfiles.MaxDailyFileBytes-4096)
 	store := logfiles.NewFiles(dir)
 
-	writeRecords(t, store, 200)
+	if persisted := writeRecords(t, store, 200); persisted == 0 || persisted == 200 {
+		t.Errorf("persisted = %d, want between 1 and 199", persisted)
+	}
 
 	marks := getLimitRecords(t, store)
 	if len(marks) != 1 {
@@ -102,7 +104,9 @@ func TestWriteEntryOnAFileThatAlreadyHasTheLimitRecordWritesNoSecondOne(t *testi
 	}
 
 	restarted := logfiles.NewFiles(dir)
-	writeRecords(t, restarted, 5)
+	if persisted := writeRecords(t, restarted, 5); persisted != 0 {
+		t.Errorf("persisted after the restart = %d, want 0", persisted)
+	}
 
 	after, err := os.ReadFile(path)
 	if err != nil {
@@ -193,30 +197,5 @@ func TestWriteEntryOfASecondStoreAfterALongRecordReachedTheLimitAppendsNothing(t
 	}
 	if !bytes.Equal(before, after) {
 		t.Errorf("the second store appended %d bytes after the limit record", len(after)-len(before))
-	}
-}
-
-func TestWriteEntryReportsFalseWhenDailyLimitDropsEntry(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "numen-2026-11-20.jsonl")
-	writeBlankLines(t, path, logfiles.MaxDailyFileBytes-4096)
-	store := logfiles.NewFiles(dir)
-
-	persisted := writeRecords(t, store, 200)
-	if persisted == 0 || persisted == 200 {
-		t.Fatalf("persisted = %d, want between 1 and 199", persisted)
-	}
-
-	entry := logs.Entry{
-		Time:    getLimitDay().Add(time.Hour),
-		Level:   logs.LevelError,
-		Source:  logs.SourceCore,
-		Message: "crash entry on full day",
-	}
-	if written, err := store.WriteEntry(entry); err != nil || written {
-		t.Errorf("same store WriteEntry on full day = (%v, %v), want (false, nil)", written, err)
-	}
-	if written, err := logfiles.NewFiles(dir).WriteEntry(entry); err != nil || written {
-		t.Errorf("restarted store WriteEntry on full day = (%v, %v), want (false, nil)", written, err)
 	}
 }

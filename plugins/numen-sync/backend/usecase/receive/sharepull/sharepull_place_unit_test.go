@@ -294,27 +294,29 @@ func TestPullShare_RemoveAndMoveToTrash(t *testing.T) {
 		}
 	})
 
-	t.Run("locally modified file conflicts and keeps record", func(t *testing.T) {
+	t.Run("locally modified file conflicts and keeps record for IsDeleted and HasLeft", func(t *testing.T) {
 		t.Parallel()
-		h := newPullHarness(t)
-		f1 := bytes.Repeat([]byte{1}, 16)
-		h.files.Data["Edited.md"] = []byte("edited")
-		h.records.Records = []transfer.FileRecord{newPulledRecord(f1, "Edited.md", note.Hash([]byte("base")), bytes.Repeat([]byte{1}, 32))}
-		c := h.makeRemovalChange(5, f1, 2, false)
-		h.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{c}, NextSeq: 9}}
+		for _, hasLeft := range []bool{false, true} {
+			h := newPullHarness(t)
+			f1 := bytes.Repeat([]byte{1}, 16)
+			h.files.Data["Edited.md"] = []byte("edited")
+			h.records.Records = []transfer.FileRecord{newPulledRecord(f1, "Edited.md", note.Hash([]byte("base")), bytes.Repeat([]byte{1}, 32))}
+			c := h.makeRemovalChange(5, f1, 2, hasLeft)
+			h.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{c}, NextSeq: 9}}
 
-		res, err := h.uc.Execute(t.Context(), testPullVault)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if !slices.Equal(res.Conflicts, []string{"Edited.md"}) {
-			t.Fatalf("Conflicts = %v, want [Edited.md]", res.Conflicts)
-		}
-		if len(h.notes.Removed) != 0 || len(h.records.Records) != 1 {
-			t.Fatalf("removed=%v records=%d", h.notes.Removed, len(h.records.Records))
-		}
-		if h.links.link.ServerSeq != 4 {
-			t.Fatalf("ServerSeq = %d, want 4", h.links.link.ServerSeq)
+			res, err := h.uc.Execute(t.Context(), testPullVault)
+			if err != nil {
+				t.Fatalf("hasLeft=%v: unexpected error: %v", hasLeft, err)
+			}
+			if !slices.Equal(res.Conflicts, []string{"Edited.md"}) {
+				t.Fatalf("hasLeft=%v: Conflicts = %v, want [Edited.md]", hasLeft, res.Conflicts)
+			}
+			if len(h.notes.Removed) != 0 || len(h.records.Records) != 1 {
+				t.Fatalf("hasLeft=%v: removed=%v records=%d", hasLeft, h.notes.Removed, len(h.records.Records))
+			}
+			if h.links.link.ServerSeq != 4 {
+				t.Fatalf("hasLeft=%v: ServerSeq = %d, want 4", hasLeft, h.links.link.ServerSeq)
+			}
 		}
 	})
 

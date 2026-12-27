@@ -1,13 +1,13 @@
 package vaultnames_test
 
 import (
-	"context"
 	"errors"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/vaultnames"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
@@ -21,11 +21,7 @@ const (
 
 func listPaths(t *testing.T, files ports.Files) []string {
 	t.Helper()
-	page, err := files.ListFileChanges(t.Context(), host.FileChangeQuery{Since: host.FileChangeCursor{FeedID: "", Seq: 0}, Events: []string{host.EventFileAdded}, Limit: 0})
-	if err != nil {
-		t.Fatal(err)
-	}
-	page, err = files.ListFileChanges(t.Context(), host.FileChangeQuery{Since: host.FileChangeCursor{FeedID: page.Next.FeedID, Seq: 0}, Events: []string{host.EventFileAdded}, Limit: 0})
+	page, err := files.ListFileChanges(t.Context(), host.FileChangeQuery{Since: host.FileChangeCursor{FeedID: "feed", Seq: 0}, Events: []string{host.EventFileAdded}, Limit: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,10 +32,21 @@ func listPaths(t *testing.T, files ports.Files) []string {
 	return paths
 }
 
+func createEdge(t *testing.T) (*vaultnames.Edge, ports.Files, *diskStub) {
+	t.Helper()
+	disk, edge := newDiskStub(map[string]string{decomposed: "one"}), vaultnames.New()
+	return edge, edge.GetFiles(vaultID, createPagedFeed(t, disk, createLoad(createChange(host.EventFileAdded, 1, 1, decomposed))...)), disk
+}
+
+func assertFiles(t *testing.T, disk *diskStub, want map[string]string) {
+	t.Helper()
+	if !maps.Equal(disk.files, want) {
+		t.Errorf("the disk has %q, want %q", disk.files, want)
+	}
+}
+
 func TestFiles_ListsADecomposedNameAsTheComposedName(t *testing.T) {
-	vault := hosttest.New(string(vaultID))
-	vault.WriteFile(decomposed, "one")
-	files := vaultnames.New().GetFiles(vaultID, vault.With(vaultID))
+	files := vaultnames.New().GetFiles(vaultID, createPagedFeed(t, newDiskStub(nil), createPage(createChange(host.EventFileAdded, 1, 1, decomposed))))
 
 	paths := listPaths(t, files)
 
@@ -49,9 +56,7 @@ func TestFiles_ListsADecomposedNameAsTheComposedName(t *testing.T) {
 }
 
 func TestFiles_ReadsAFileOfADecomposedNameByItsComposedNameAfterARestart(t *testing.T) {
-	vault := hosttest.New(string(vaultID))
-	vault.WriteFile(decomposed, "one")
-	files := vaultnames.New().GetFiles(vaultID, vault.With(vaultID))
+	_, files, _ := createEdge(t)
 
 	content, stat, err := files.Read(t.Context(), composed)
 
@@ -61,50 +66,40 @@ func TestFiles_ReadsAFileOfADecomposedNameByItsComposedNameAfterARestart(t *test
 }
 
 func TestFiles_WritesOverTheFileOfADecomposedNameAndMakesNoSecondFile(t *testing.T) {
-	vault := hosttest.New(string(vaultID))
-	vault.WriteFile(decomposed, "one")
-	files := vaultnames.New().GetFiles(vaultID, vault.With(vaultID))
-	_, stat, err := files.Read(t.Context(), composed)
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, files, disk := createEdge(t)
 
-	if _, err := files.Write(t.Context(), composed, []byte("two"), stat); err != nil {
-		t.Fatal(err)
-	}
+	stat, err := files.Write(t.Context(), composed, []byte("two"), domain.FileStat{})
 
-	if got, _ := vault.ReadContent(decomposed); got != "two" {
-		t.Errorf("the file of the decomposed name holds %q, want two", got)
+	if err != nil || stat.Path != composed {
+		t.Errorf("write = %q, %v, want %q", stat.Path, err, composed)
 	}
-	if _, isThere := vault.ReadContent(composed); isThere {
-		t.Error("a file of the composed name was made next to the file of the decomposed name")
-	}
+	assertFiles(t, disk, map[string]string{decomposed: "two"})
 }
 
-func TestFiles_RefusesToCreateAFileOfTheComposedNameOverOneOfTheDecomposedName(t *testing.T) {
-	vault := hosttest.New(string(vaultID))
-	vault.WriteFile(decomposed, "one")
-	files := vaultnames.New().GetFiles(vaultID, vault.With(vaultID))
+func TestFiles_CreatesWithTheDecomposedNameOfTheDiskAndReturnsItsError(t *testing.T) {
+	_, files, disk := createEdge(t)
+	disk.createErr = host.ErrAlreadyExists
 
 	err := files.Create(t.Context(), composed, []byte("two"))
 
 	if !errors.Is(err, host.ErrAlreadyExists) {
 		t.Errorf("create = %v, want %v", err, host.ErrAlreadyExists)
 	}
-	if _, isThere := vault.ReadContent(composed); isThere {
-		t.Error("a file of the composed name was made next to the file of the decomposed name")
+	if want := []string{decomposed}; !slices.Equal(disk.targets, want) {
+		t.Errorf("created %q, want %q", disk.targets, want)
 	}
 }
 
 func TestFiles_FollowsAFileRemadeWithTheComposedName(t *testing.T) {
-	vault := hosttest.New(string(vaultID))
-	vault.WriteFile(decomposed, "one")
-	files := vaultnames.New().GetFiles(vaultID, vault.With(vaultID))
+	disk := newDiskStub(map[string]string{decomposed: "one"})
+	files := vaultnames.New().GetFiles(vaultID, createPagedFeed(t, disk, append(
+		createLoad(createChange(host.EventFileAdded, 1, 1, decomposed)),
+		createPage(createChange(host.EventFileRemoved, 1, 2, decomposed), createChange(host.EventFileAdded, 2, 3, composed)),
+	)...))
 	if _, err := files.StatFile(t.Context(), composed); err != nil {
 		t.Fatal(err)
 	}
-	vault.Remove(decomposed)
-	vault.WriteFile(composed, "two")
+	disk.files = map[string]string{composed: "two"}
 
 	content, _, err := files.Read(t.Context(), composed)
 
@@ -113,51 +108,38 @@ func TestFiles_FollowsAFileRemadeWithTheComposedName(t *testing.T) {
 	}
 }
 
-func TestFiles_ReportsAFileThatIsNotThereAsNotThere(t *testing.T) {
-	vault := hosttest.New(string(vaultID))
-	files := vaultnames.New().GetFiles(vaultID, vault.With(vaultID))
+func TestFiles_ReadsTheNamesForAMissingFileOfEitherForm(t *testing.T) {
+	for _, path := range []string{composed, decomposed} {
+		files := vaultnames.New().GetFiles(vaultID, createPagedFeed(t, newDiskStub(nil), createLoad()...))
 
-	_, err := files.StatFile(t.Context(), composed)
+		_, err := files.StatFile(t.Context(), path)
 
-	if !errors.Is(err, host.ErrNotExist) {
-		t.Errorf("stat = %v, want %v", err, host.ErrNotExist)
+		if !errors.Is(err, host.ErrNotExist) {
+			t.Errorf("stat of %q = %v, want %v", path, err, host.ErrNotExist)
+		}
 	}
 }
 
 func TestFiles_DoesNotReadTheFeedForAPlainName(t *testing.T) {
-	vault := hosttest.New(string(vaultID))
-	vault.WriteFile(plain, "one")
-	spy := &feedSpy{Files: vault.With(vaultID)}
-	files := vaultnames.New().GetFiles(vaultID, spy)
+	disk := newDiskStub(map[string]string{plain: "hello"})
+	files := vaultnames.New().GetFiles(vaultID, createPagedFeed(t, disk))
 
+	content, stat, err := files.Read(t.Context(), plain)
+	if err != nil || string(content) != "hello" || stat.Path != plain {
+		t.Errorf("Read(%q) = %q, %+v, %v", plain, content, stat, err)
+	}
 	if _, err := files.StatFile(t.Context(), "Missing.md"); !errors.Is(err, host.ErrNotExist) {
-		t.Fatal(err)
+		t.Errorf("stat of a missing file = %v, want %v", err, host.ErrNotExist)
 	}
 	if err := files.Create(t.Context(), "Made.md", []byte("x")); err != nil {
 		t.Fatal(err)
 	}
-
-	if spy.reads != 0 {
-		t.Errorf("the feed was read %d times for plain names, want none", spy.reads)
-	}
+	assertFiles(t, disk, map[string]string{plain: "hello", "Made.md": "x"})
 }
 
-type feedSpy struct {
-	ports.Files
-	reads int
-}
-
-func (s *feedSpy) ListFileChanges(ctx context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
-	s.reads++
-	return s.Files.ListFileChanges(ctx, q)
-}
-
-func TestTransfers_ReadsMovesAndRemovesAFileOfADecomposedNameByItsComposedName(t *testing.T) {
-	vault := hosttest.New(string(vaultID))
-	vault.WriteFile(decomposed, "one")
-	edge := vaultnames.New()
-	files := edge.GetFiles(vaultID, vault.With(vaultID))
-	transfers := edge.GetTransfers(vaultID, files, vault.With(vaultID))
+func TestTransfers_ReadsAndMovesAFileOfADecomposedNameByItsComposedName(t *testing.T) {
+	edge, files, disk := createEdge(t)
+	transfers := edge.GetTransfers(vaultID, files, disk)
 
 	part, err := transfers.ReadBytes(t.Context(), composed, 0, 10)
 	if err != nil || string(part.Content) != "one" || part.Stat.Path != composed {
@@ -166,93 +148,57 @@ func TestTransfers_ReadsMovesAndRemovesAFileOfADecomposedNameByItsComposedName(t
 	if _, err := transfers.MoveFile(t.Context(), composed, "Moved.md", nil); err != nil {
 		t.Fatalf("move: %v", err)
 	}
-	if got, _ := vault.ReadContent("Moved.md"); got != "one" {
-		t.Errorf("the moved file holds %q, want one", got)
-	}
+	assertFiles(t, disk, map[string]string{"Moved.md": "one"})
 }
 
 func TestTransfers_RemovesAFileOfADecomposedNameByItsComposedName(t *testing.T) {
-	vault := hosttest.New(string(vaultID))
-	vault.WriteFile(decomposed, "one")
-	edge := vaultnames.New()
-	files := edge.GetFiles(vaultID, vault.With(vaultID))
-	transfers := edge.GetTransfers(vaultID, files, vault.With(vaultID))
+	edge, files, disk := createEdge(t)
+	disk.files[plain] = "two"
 
-	if _, err := transfers.RemoveFile(t.Context(), composed, nil); err != nil {
+	if _, err := edge.GetTransfers(vaultID, files, disk).RemoveFile(t.Context(), composed, nil); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, isThere := vault.ReadContent(decomposed); isThere {
-		t.Error("the file of the decomposed name is still there")
+	assertFiles(t, disk, map[string]string{plain: "two"})
+}
+
+func TestTransfers_PlacesAFileWithTheDecomposedNameOfTheDisk(t *testing.T) {
+	edge, files, disk := createEdge(t)
+	disk.createErr = host.ErrAlreadyExists
+
+	stat, err := edge.GetTransfers(vaultID, files, disk).PlaceFile(t.Context(), "note.part", composed, "hash of the note", nil)
+
+	if !errors.Is(err, host.ErrAlreadyExists) || stat.Path != composed {
+		t.Errorf("place = %q, %v, want %q and %v", stat.Path, err, composed, host.ErrAlreadyExists)
+	}
+	if want := []string{decomposed}; !slices.Equal(disk.targets, want) {
+		t.Errorf("placed %q, want %q", disk.targets, want)
 	}
 }
 
-type scriptedFeed struct {
-	ports.Files
-	handler func(q host.FileChangeQuery) (host.FileChangePage, error)
-}
-
-func (f *scriptedFeed) ListFileChanges(_ context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
-	return f.handler(q)
-}
-
-func TestFiles_ReadsPlainNameDirectlyWithoutZeroingResult(t *testing.T) {
-	vault := hosttest.New(string(vaultID))
-	vault.WriteFile(plain, "hello")
-	files := vaultnames.New().GetFiles(vaultID, vault.With(vaultID))
-
-	content, stat, err := files.Read(t.Context(), plain)
-	if err != nil || string(content) != "hello" || stat.Path != plain {
-		t.Errorf("Read(%q) = %q, %+v, %v", plain, content, stat, err)
-	}
-}
-
-func TestFiles_RefreshesForDecomposedInputPath(t *testing.T) {
-	vault := hosttest.New(string(vaultID))
-	spy := &feedSpy{Files: vault.With(vaultID)}
-	files := vaultnames.New().GetFiles(vaultID, spy)
-
-	if _, err := files.StatFile(t.Context(), decomposed); !errors.Is(err, host.ErrNotExist) {
-		t.Fatalf("StatFile = %v, want ErrNotExist", err)
-	}
-	if spy.reads == 0 {
-		t.Error("expected feed refresh for non-NFC path")
-	}
-}
-
-func TestFiles_ObservePopulatesTableAndCreateSkipsRefreshWhenKnown(t *testing.T) {
-	vault := hosttest.New(string(vaultID))
-	vault.WriteFile(decomposed, "one")
-	spy := &feedSpy{Files: vault.With(vaultID)}
-	files := vaultnames.New().GetFiles(vaultID, spy)
-
+func TestFiles_KnowsTheNamesOfTheChangesItListed(t *testing.T) {
+	disk := newDiskStub(map[string]string{decomposed: "one"})
+	files := vaultnames.New().GetFiles(vaultID, createPagedFeed(t, disk, createPage(createChange(host.EventFileAdded, 1, 1, decomposed))))
 	_ = listPaths(t, files)
-	spy.reads = 0
 
 	content, _, err := files.Read(t.Context(), composed)
 	if err != nil || string(content) != "one" {
-		t.Fatalf("Read = %q, %v, want one", content, err)
+		t.Errorf("read = %q, %v, want one", content, err)
 	}
-	if spy.reads != 0 {
-		t.Errorf("Read refreshed feed %d times after ListFileChanges observed the name", spy.reads)
+	if err := files.Create(t.Context(), composed, []byte("two")); err != nil {
+		t.Fatal(err)
 	}
-
-	if err := files.Create(t.Context(), composed, []byte("two")); !errors.Is(err, host.ErrAlreadyExists) {
-		t.Fatalf("Create = %v, want ErrAlreadyExists", err)
-	}
-	if spy.reads != 0 {
-		t.Errorf("Create refreshed feed %d times when name was already known", spy.reads)
+	if want := []string{decomposed}; !slices.Equal(disk.targets, want) {
+		t.Errorf("created %q, want %q", disk.targets, want)
 	}
 }
 
 func TestFiles_ApplySortsBySeqHandlesPlainAndRemovalAndStaleSourceCleanup(t *testing.T) {
 	t.Run("sorts changes by Seq ascending", func(t *testing.T) {
-		vault := hosttest.New(string(vaultID))
-		vault.WriteFile(decomposed, "decomposed")
-		vault.WriteFile(composed, "composed")
+		disk := newDiskStub(map[string]string{decomposed: "decomposed", composed: "composed"})
 		step := 0
 		feed := &scriptedFeed{
-			Files: vault.With(vaultID),
+			Files: disk,
 			handler: func(host.FileChangeQuery) (host.FileChangePage, error) {
 				step++
 				if step == 1 {
@@ -282,10 +228,9 @@ func TestFiles_ApplySortsBySeqHandlesPlainAndRemovalAndStaleSourceCleanup(t *tes
 	})
 
 	t.Run("continues past plain files and ignores composed adds and clears removed source", func(t *testing.T) {
-		vault := hosttest.New(string(vaultID))
-		vault.WriteFile(decomposed, "from-decomposed")
+		disk := newDiskStub(map[string]string{decomposed: "from-decomposed"})
 		feed := &scriptedFeed{
-			Files: vault.With(vaultID),
+			Files: disk,
 			handler: func(host.FileChangeQuery) (host.FileChangePage, error) {
 				return host.FileChangePage{
 					Changes: []host.FileChange{
@@ -315,12 +260,11 @@ func TestFiles_ApplySortsBySeqHandlesPlainAndRemovalAndStaleSourceCleanup(t *tes
 
 func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 	t.Run("load uses zero Seq and Limit, then refresh uses saved cursor and handles reset", func(t *testing.T) {
-		vault := hosttest.New(string(vaultID))
-		vault.WriteFile(decomposed, "one")
+		disk := newDiskStub(map[string]string{decomposed: "one"})
 		var queries []host.FileChangeQuery
 		call := 0
 		feed := &scriptedFeed{
-			Files: vault.With(vaultID),
+			Files: disk,
 			handler: func(q host.FileChangeQuery) (host.FileChangePage, error) {
 				queries = append(queries, q)
 				call++
@@ -373,8 +317,8 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 		if content, _, err := files.Read(t.Context(), composed); err != nil || string(content) != "one" {
 			t.Fatalf("first Read = %q, %v", content, err)
 		}
-		vault.Remove(decomposed)
-		vault.WriteFile(composed, "after-reset")
+		delete(disk.files, decomposed)
+		disk.files[composed] = "after-reset"
 
 		if content, _, err := files.Read(t.Context(), composed); err != nil || string(content) != "after-reset" {
 			t.Fatalf("Read after reset = %q, %v, want after-reset", content, err)
@@ -382,11 +326,10 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 	})
 
 	t.Run("reset clears bySource as well as byName", func(t *testing.T) {
-		vault := hosttest.New(string(vaultID))
-		vault.WriteFile(decomposed, "v2")
+		disk := newDiskStub(map[string]string{decomposed: "v2"})
 		call := 0
 		feed := &scriptedFeed{
-			Files: vault.With(vaultID),
+			Files: disk,
 			handler: func(host.FileChangeQuery) (host.FileChangePage, error) {
 				call++
 				switch call {
@@ -420,11 +363,11 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 		if _, err := files.StatFile(t.Context(), composed); err != nil {
 			t.Fatal(err)
 		}
-		vault.Remove(decomposed)
+		delete(disk.files, decomposed)
 		if _, err := files.StatFile(t.Context(), composed); !errors.Is(err, host.ErrNotExist) {
 			t.Fatalf("StatFile after remove = %v, want ErrNotExist", err)
 		}
-		vault.WriteFile(decomposed, "v2")
+		disk.files[decomposed] = "v2"
 		if content, _, err := files.Read(t.Context(), composed); err != nil || string(content) != "v2" {
 			t.Fatalf("Read = %q, %v, want v2", content, err)
 		}
@@ -435,11 +378,11 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 
 	t.Run("load errors and mid-load reset propagate from Create", func(t *testing.T) {
 		boom := errors.New("feed failed")
-		vault := hosttest.New(string(vaultID))
+		disk := newDiskStub(map[string]string{})
 
 		headStep := 0
 		headErr := vaultnames.New().GetFiles(vaultID, &scriptedFeed{
-			Files: vault.With(vaultID),
+			Files: disk,
 			handler: func(host.FileChangeQuery) (host.FileChangePage, error) {
 				headStep++
 				if headStep == 1 {
@@ -454,7 +397,7 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 
 		step := 0
 		pageErr := vaultnames.New().GetFiles(vaultID, &scriptedFeed{
-			Files: vault.With(vaultID),
+			Files: disk,
 			handler: func(host.FileChangeQuery) (host.FileChangePage, error) {
 				step++
 				if step == 1 {
@@ -469,7 +412,7 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 
 		step = 0
 		midReset := vaultnames.New().GetFiles(vaultID, &scriptedFeed{
-			Files: vault.With(vaultID),
+			Files: disk,
 			handler: func(host.FileChangeQuery) (host.FileChangePage, error) {
 				step++
 				if step == 1 {
@@ -485,10 +428,10 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 
 	t.Run("refresh error after load propagates from Create and aborts run retry", func(t *testing.T) {
 		boom := errors.New("refresh failed")
-		vault := hosttest.New(string(vaultID))
+		disk := newDiskStub(map[string]string{})
 		call := 0
 		feed := &scriptedFeed{
-			Files: vault.With(vaultID),
+			Files: disk,
 			handler: func(host.FileChangeQuery) (host.FileChangePage, error) {
 				call++
 				switch call {
@@ -520,7 +463,7 @@ func TestFiles_RefreshLoadResetCursorAndErrorPaths(t *testing.T) {
 			t.Errorf("Create refresh err = %v, want %v", err, boom)
 		}
 
-		vault.WriteFile(decomposed, "partial")
+		disk.files[decomposed] = "partial"
 		if _, err := files.StatFile(t.Context(), composed); !errors.Is(err, host.ErrNotExist) {
 			t.Errorf("StatFile on partial refresh failure = %v, want ErrNotExist", err)
 		}

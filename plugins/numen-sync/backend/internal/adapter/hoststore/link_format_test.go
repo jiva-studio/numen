@@ -5,10 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 )
 
 func newFullLink() vaultlink.Link {
@@ -55,32 +54,25 @@ func TestLinks_WritesTheLinkAsAJSONFile(t *testing.T) {
 		"a link that holds the first key only": {link: vaultlink.Link{RemoteVaultID: "00"}, want: minimalLinkJSON},
 	} {
 		t.Run(name, func(t *testing.T) {
-			vault := hosttest.CreateOnDisk(t, vaultName, nil)
-			host := synctest.Host{Root: vault}
-			id := vault.Vault().ID
+			host := storetest.NewHost(vaultID)
 			links := hoststore.NewLinks(hoststore.New(host).WithServer(publicServer))
 
-			if err := links.WriteLink(t.Context(), id, tc.link); err != nil {
+			if err := links.WriteLink(t.Context(), vaultID, tc.link); err != nil {
 				t.Fatal(err)
 			}
 
-			got, err := host.Store(id).Read(t.Context(), "link.json")
-			if err != nil || string(got) != tc.want {
-				t.Errorf("link.json = %s, %v, want %s", got, err, tc.want)
+			if got := string(host.Stores[vaultID].Files["link.json"]); got != tc.want {
+				t.Errorf("link.json = %s, want %s", got, tc.want)
 			}
 		})
 	}
 }
 
 func TestLinks_ReadsTheLinkFromAJSONFile(t *testing.T) {
-	vault := hosttest.CreateOnDisk(t, vaultName, nil)
-	host := synctest.Host{Root: vault}
-	id := vault.Vault().ID
-	if err := host.Store(id).Write(t.Context(), "link.json", []byte(fullLinkJSON)); err != nil {
-		t.Fatal(err)
-	}
+	host := storetest.NewHost(vaultID)
+	host.Stores[vaultID].Files["link.json"] = []byte(fullLinkJSON)
 
-	got, err := hoststore.NewLinks(hoststore.New(host).WithServer(publicServer)).ReadLink(t.Context(), id)
+	got, err := hoststore.NewLinks(hoststore.New(host).WithServer(publicServer)).ReadLink(t.Context(), vaultID)
 
 	if want := newFullLink(); err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("ReadLink = %+v, %v, want %+v", got, err, want)
@@ -92,14 +84,12 @@ func TestLinks_KeepsTheTimeOfAFloorThroughAWriteAndARead(t *testing.T) {
 	link := vaultlink.Link{RemoteVaultID: "00"}
 	link.AddRetired(vaultlink.CreateRetiredFile([]byte{1}, 3, start))
 	link.AddRemoved(vaultlink.CreateRemovedFile([]byte{2}, "Draft.md", nil, 4, start))
-	vault := hosttest.CreateOnDisk(t, vaultName, nil)
-	id := vault.Vault().ID
-	links := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
-	if err := links.WriteLink(t.Context(), id, link); err != nil {
+	links := hoststore.NewLinks(hoststore.New(storetest.NewHost(vaultID)))
+	if err := links.WriteLink(t.Context(), vaultID, link); err != nil {
 		t.Fatal(err)
 	}
 
-	restored, err := links.ReadLink(t.Context(), id)
+	restored, err := links.ReadLink(t.Context(), vaultID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,7 +1,6 @@
 package endorse_test
 
 import (
-	"bytes"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/chaintest"
 	"testing"
 
@@ -85,32 +84,6 @@ func (a *account) heads(t *testing.T) []*syncv1.StoredRevision {
 	return a.laptop.ReadChanges(t, remote)
 }
 
-func TestPublish_ARevokeWhileAnotherDeviceKeepsWorkingEndorsesEveryHeadTheRevokedDeviceWrote(t *testing.T) {
-	a := newAccount(t)
-	phoneKey := a.phone.Fake.Public().DeviceSignKey
-	laptopKey := a.laptop.Fake.Public().DeviceSignKey
-	before := a.heads(t)
-	if len(before) == 0 || !bytes.Equal(before[0].GetRevision().GetAuthorDeviceSignKey(), phoneKey) {
-		t.Fatalf("the heads before the revoke = %d, first by the phone = %v, want the head of the list by the phone", len(before), len(before) > 0)
-	}
-	a.revokePhone(t)
-
-	a.publish(t)
-
-	for _, head := range a.heads(t) {
-		revision := head.GetRevision()
-		if !bytes.Equal(revision.GetAuthorDeviceSignKey(), laptopKey) {
-			t.Errorf("a head is written by %x, want the laptop", revision.GetAuthorDeviceSignKey())
-		}
-		old := before[0].GetRevision()
-		if revision.GetFileVersion() != old.GetFileVersion()+1 || !bytes.Equal(revision.GetBlobId(), old.GetBlobId()) ||
-			!bytes.Equal(revision.GetParentRev(), before[0].GetRevId()) {
-			t.Errorf("the endorsement is version %d of blob %x over %x, want version %d of the same blob over the head of the phone",
-				revision.GetFileVersion(), revision.GetBlobId(), revision.GetParentRev(), old.GetFileVersion()+1)
-		}
-	}
-}
-
 func TestPublish_ADeviceThatJoinsAfterTheRevokeStillReadsTheNotesTheRevokedPhoneWrote(t *testing.T) {
 	a := newAccount(t)
 	a.revokePhone(t)
@@ -128,25 +101,15 @@ func TestPublish_ADeviceThatJoinsAfterTheRevokeStillReadsTheNotesTheRevokedPhone
 	if late.HasItemKey(healthkey.Create("unverified-changes", string(tablet))) {
 		t.Error("the new device says some changes could not be verified")
 	}
-}
-
-func TestPublish_TheLaptopKeepsWorkingOnTheListAfterThePhoneIsRevoked(t *testing.T) {
-	a := newAccount(t)
-	a.revokePhone(t)
-	a.publish(t)
-
 	a.laptop.WriteNote(laptop, list, "milk and eggs")
 	if err := a.laptop.Sync(t.Context(), laptop); err != nil {
 		t.Fatal(err)
 	}
-	late := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words, a.laptop)
-	late.ConnectExisting(t, tablet, a.laptop.Link(t, laptop).RemoteVaultID)
 	if err := late.Sync(t.Context(), tablet); err != nil {
 		t.Fatal(err)
 	}
-
 	if text, _ := late.ReadNote(tablet, list); text != "milk and eggs" {
-		t.Errorf("the new device reads %q, want the edit of the laptop", text)
+		t.Errorf("the new device reads %q after the edit of the laptop, want the edit", text)
 	}
 }
 

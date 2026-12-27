@@ -56,10 +56,24 @@ type DeletedAccount interface {
 	ClearItem(ctx context.Context)
 }
 
+// Backoff keeps why the last sign-in failed and waits before the next one.
+type Backoff interface {
+	// SetFailure keeps why the last sign-in failed, nil after one that succeeded.
+	SetFailure(err error)
+	GetFailure() error
+	// Wait waits after a failed sign-in, less after EndEarly.
+	Wait(ctx context.Context, wait time.Duration) error
+	// EndEarly says that the server refused the session of a call, so it answers again.
+	EndEarly()
+	// GetRest returns what is left of the wait EndEarly shortened when the sign-in after it did not reach the server either.
+	GetRest() time.Duration
+}
+
 // Deps are what Keep signs in with. Chains, Contact and Deleted are optional.
 type Deps struct {
 	SignIn   SignIns
 	Failures Failures
+	Backoff  Backoff
 	Clock    ports.Clock
 	Chains   Chains
 	Contact  Contact
@@ -70,7 +84,8 @@ type Deps struct {
 // cannot after the wait Failures picks. It signs in before the renewal when a call finds the session refused and
 // cannot sign in again, and before the wait for an identity ends when Wake is called, as after a restore of the identity. A device on which the person did not choose Numen Sync reads the choice again every few seconds, or
 // when Wake is called, and raises nothing. While the sign-ins fail, a call keeps the session this device holds; one that
-// was refused it, or holds none, gets the last failure and waits for the loop, which tries again after the backoff. A sign-in
+// was refused it, or holds none, gets the last failure and waits for the loop, which tries again after the backoff, or earlier when
+// the server refuses the session of a call after a sign-in that could not reach it. A sign-in
 // refused because the account was deleted forgets the account through Deleted, after which the device signs in no more
 // until the person chooses Numen Sync again; a failure to forget it is tried again after the backoff, before any other
 // sign-in, so the device never signs in to the new account the server opens once it erased the deleted one.
@@ -79,9 +94,6 @@ type Keep struct {
 	woken chan struct{}
 
 	forget *pendingForget
-
-	mu      sync.Mutex
-	failure error
 }
 
 // NewKeep returns the use case over the dependencies.
@@ -90,7 +102,7 @@ func NewKeep(deps Deps) *Keep {
 	if deps.Deleted != nil {
 		forget = &pendingForget{deleted: deps.Deleted, mu: sync.Mutex{}, isPending: false}
 	}
-	return &Keep{deps: deps, woken: make(chan struct{}, 1), forget: forget, mu: sync.Mutex{}, failure: nil}
+	return &Keep{deps: deps, woken: make(chan struct{}, 1), forget: forget}
 }
 
 // Execute runs until ctx ends and returns its error.
@@ -100,8 +112,8 @@ func (u *Keep) Execute(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if u.deps.Failures.IsFailing() && !errors.Is(u.getFailure(), domain.ErrNoIdentity) {
-			if err := u.deps.Clock.Wait(ctx, wait); err != nil {
+		if u.deps.Failures.IsFailing() && !errors.Is(u.deps.Backoff.GetFailure(), domain.ErrNoIdentity) {
+			if err := u.deps.Backoff.Wait(ctx, wait); err != nil {
 				return err
 			}
 			continue
@@ -129,19 +141,22 @@ func (u *Keep) signIn(ctx context.Context) time.Duration {
 		}
 	}
 	if errors.Is(err, domain.ErrSyncNotChosen) {
-		u.setFailure(nil)
+		u.deps.Backoff.SetFailure(nil)
 		u.deps.Failures.Clear(ctx)
 		return choiceReadInterval
 	}
 	if err != nil {
 		if ctx.Err() == nil {
 			u.record(err)
-			u.setFailure(err)
+			u.deps.Backoff.SetFailure(err)
+		}
+		if rest := u.deps.Backoff.GetRest(); rest > 0 {
+			return rest
 		}
 		return u.raise(ctx, err)
 	}
 	u.record(nil)
-	u.setFailure(nil)
+	u.deps.Backoff.SetFailure(nil)
 	u.deps.Failures.Clear(ctx)
 	if u.deps.Deleted != nil {
 		u.deps.Deleted.ClearItem(ctx)
@@ -203,17 +218,15 @@ func (u *Keep) Wake() {
 // A sign-in that fails ends the wait for the renewal. While the sign-ins of the loop fail, it signs in to nothing and
 // returns the last failure, unless it holds a session other than the failed one: the loop tries again after its backoff.
 // A loop that found no identity asked the server nothing, so Refresh signs in, as after a restore the loop still waits for.
+// A call refused with a session shows that the server answers again, so the loop does not wait out the backoff.
 // A sign-in refused because the account was deleted leaves the forget of the account to the loop, and until it is done
 // Refresh signs in to nothing and returns domain.ErrAccountDeleted.
 func (u *Keep) Refresh(ctx context.Context, failed string) error {
 	if u.forget != nil && u.forget.isUnfinished() {
 		return domain.ErrAccountDeleted
 	}
-	if cause := u.getFailure(); cause != nil && u.deps.Failures.IsFailing() && !errors.Is(cause, domain.ErrNoIdentity) {
-		if u.isReplaced(failed) {
-			return nil
-		}
-		return cause
+	if cause := u.deps.Backoff.GetFailure(); cause != nil && u.deps.Failures.IsFailing() && !errors.Is(cause, domain.ErrNoIdentity) {
+		return u.refreshInBackoff(failed, cause)
 	}
 	err := u.deps.SignIn.Refresh(ctx, failed)
 	if errors.Is(err, domain.ErrAccountDeleted) && u.forget != nil {
@@ -229,16 +242,14 @@ func (u *Keep) Refresh(ctx context.Context, failed string) error {
 	return err
 }
 
-func (u *Keep) setFailure(err error) {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	u.failure = err
-}
-
-func (u *Keep) getFailure() error {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	return u.failure
+func (u *Keep) refreshInBackoff(failed string, cause error) error {
+	if u.isReplaced(failed) {
+		return nil
+	}
+	if failed != "" {
+		u.deps.Backoff.EndEarly()
+	}
+	return cause
 }
 
 func (u *Keep) isReplaced(failed string) bool {

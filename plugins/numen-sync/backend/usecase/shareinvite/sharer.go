@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/relay"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
@@ -17,6 +18,9 @@ import (
 
 // HealthKey is the item the plugin reports while a person waits for the sharer to answer.
 const HealthKey = "share-request-waiting"
+
+// maxHealthName is the most characters of the device name and of the folder in the text of the item, so that the text fits.
+const maxHealthName = 50
 
 // offers is the side of the sharer: the links it made, the requests that come over them and the answers it sends.
 type offers struct {
@@ -145,7 +149,7 @@ func (s offers) reportWaiting(ctx context.Context) {
 	first := requests[0]
 	item := health.Item{
 		Key: HealthKey, Severity: health.Warning,
-		Text:   fmt.Sprintf("%s wants to read %s", first.DeviceName, first.Label),
+		Text:   fmt.Sprintf("%s wants to read %s", healthkey.ShortenName(first.DeviceName, maxHealthName), healthkey.ShortenName(first.Label, maxHealthName)),
 		Detail: fmt.Sprintf("Confirmation code %s. Open Numen Sync to allow or decline.", first.Code),
 	}
 	if err := s.health.Report(ctx, item); err != nil {

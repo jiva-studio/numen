@@ -374,7 +374,7 @@ func TestRunBatchErrorsCancellationAndRunQueuedSearch(t *testing.T) {
 		rig := newFakeRig(t, 10)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		v := rig.batch.open(unitVault)
-		one := dueSearch{search: search{path: unitPathA, name: unitIDA + ".json"}, isNew: true}
+		one := search{path: unitPathA, name: unitIDA + ".json"}
 
 		// lockBackground error returns (false, err).
 		unlock, err := rig.locks.lockInteractive(t.Context(), unitVault)

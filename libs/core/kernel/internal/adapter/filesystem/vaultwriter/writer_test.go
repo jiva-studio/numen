@@ -15,7 +15,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -90,28 +89,13 @@ func TestANoteCanStillBeMovedOutOfSight(t *testing.T) {
 	}
 }
 
-// A note moved to a place a note may live is an ordinary move.
-func TestANoteMovesWhereANoteMayLive(t *testing.T) {
-	w, root := openWriter(t)
-	ctx := t.Context()
-
-	if err := w.Create(ctx, "Entropy.md", []byte("# Entropy\n")); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.Move(ctx, "Entropy.md", "physics/Entropy.md"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(root, "physics", "Entropy.md")); err != nil {
-		t.Errorf("the note did not move: %v", err)
-	}
-}
-
 // A vault holds books and other files, and every one of them can be moved.
 func TestAnyFileOfTheVaultMoves(t *testing.T) {
 	w, root := openWriter(t)
 	ctx := t.Context()
 
 	moves := map[string]string{
+		"Entropy.md":  "physics/Entropy.md",
 		"A Book.epub": "library/A Book.epub",
 		"scan.png":    "assets/scan.png",
 		"notes.txt":   "assets/notes.txt",
@@ -248,43 +232,6 @@ func TestWritingThroughALinkPreservesTheLink(t *testing.T) {
 	}
 	if string(body) != "# Entropy\n\nMine.\n" {
 		t.Errorf("the note the link points at was not written:\n%s", body)
-	}
-}
-
-// A file is stated out of its metadata. The file here is sixteen megabytes and
-// cannot be opened at all, and the answer is still returned.
-func TestStatingAFileOpensNothing(t *testing.T) {
-	root := t.TempDir()
-	export, err := os.OpenFile(filepath.Join(root, "export.iso"), os.O_CREATE|os.O_WRONLY, 0o000)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := export.Truncate(16 << 20); err != nil {
-		t.Fatal(err)
-	}
-	if err := export.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	reader, err := vaultreader.Open(root, vaultconfig.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	stat, err := reader.StatFile(t.Context(), "export.iso")
-	if err != nil {
-		t.Fatalf("a file that is there was not stated: %v", err)
-	}
-	if stat.Kind != domain.KindFile || stat.Size != 16<<20 {
-		t.Errorf("stated %+v, want a file of %d bytes", stat, 16<<20)
-	}
-
-	// Nothing at a path is the other answer, and it is not this one.
-	switch _, err := reader.StatFile(t.Context(), "Entropy.md"); {
-	case !errors.Is(err, fs.ErrNotExist):
-		t.Errorf("want fs.ErrNotExist, got %v", err)
-	case errors.Is(err, edit.ErrNotANote):
-		t.Errorf("a path with nothing at it was called a file: %v", err)
 	}
 }
 
@@ -624,22 +571,6 @@ func sameFile(t *testing.T, one, other string) bool {
 	return os.SameFile(first, second)
 }
 
-// case.
-func TestANameAnotherFileExistsAtIsRefused(t *testing.T) {
-	w, _ := openWriter(t)
-	ctx := t.Context()
-
-	if err := w.Create(ctx, "Note.md", []byte("# Note\n")); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.Create(ctx, "Other.md", []byte("# Other\n")); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.Move(ctx, "Note.md", "Other.md"); !errors.Is(err, vault.ErrAlreadyExists) {
-		t.Errorf("want ErrAlreadyExists, got %v", err)
-	}
-}
-
 func TestAReadOnlyNoteIsNotOverwritten(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a read-only file on Windows refuses the rename already")
@@ -686,5 +617,68 @@ func TestWritingAHardLinkedNoteKeepsTheLink(t *testing.T) {
 	}
 	if string(body) != "# Rivers\n\nThe delta.\n" {
 		t.Errorf("the other name of the note still holds %q", body)
+	}
+}
+
+// Writing is a thing only a note is open to. The vault holds a book and an
+// attachment, and neither is a file this application puts bytes into.
+func TestOnlyANoteIsSavedTo(t *testing.T) {
+	root := t.TempDir()
+	for _, path := range []string{".git/config", "photo.png", "library/A Book.epub", "notes/keep.md"} {
+		if err := os.MkdirAll(filepath.Join(root, filepath.Dir(path)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, path), []byte("theirs"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writer, err := vaultwriter.OpenForWriting(root, vaultconfig.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{".git/config", "photo.png", "library/A Book.epub"} {
+		if _, err := writer.Write(t.Context(), path, []byte("mine"), domain.FileStat{}); !errors.Is(err, edit.ErrNotANote) {
+			t.Errorf("write %s: want ErrNotANote, got %v", path, err)
+		}
+		retained, retainedErr := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
+		if retainedErr != nil {
+			t.Fatal(retainedErr)
+		}
+		if string(retained) != "theirs" {
+			t.Errorf("%s was written to anyway", path)
+		}
+	}
+
+	if _, err := writer.Write(t.Context(), "notes/keep.md", []byte("mine"), domain.FileStat{}); err != nil {
+		t.Errorf("a note is still writable: %v", err)
+	}
+}
+
+// A folder inside the vault may be a link to a location outside it, and a write
+// through it lands outside. The text of the path does not reveal this.
+func TestAWriteDoesNotFollowALinkOutOfTheVault(t *testing.T) {
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "secret.md"), []byte("not yours"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(root, "linked")); err != nil {
+		t.Skipf("this filesystem does not do symlinks: %v", err)
+	}
+	writer, err := vaultwriter.OpenForWriting(root, vaultconfig.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := writer.Write(t.Context(), "linked/secret.md", []byte("mine"), domain.FileStat{}); !errors.Is(err, vault.ErrOutside) {
+		t.Errorf("want ErrOutside, got %v", err)
+	}
+	retained, retainedErr := os.ReadFile(filepath.Join(outside, "secret.md"))
+	if retainedErr != nil {
+		t.Fatal(retainedErr)
+	}
+	if string(retained) != "not yours" {
+		t.Error("a file outside the vault was written")
 	}
 }

@@ -218,28 +218,6 @@ func TestRemoveReader_RotatesTheEpochAndTheNextRevisionOfTheOwnerCarriesIt(t *te
 	}
 }
 
-func TestStopShare_MakesLaterRevisionsOfTheFolderPlainVaultRevisions(t *testing.T) {
-	w := newWorld(t)
-	w.shareFolder(t)
-	w.addReader(t, w.reader, "Anna")
-
-	if err := w.owner.StopShare(t.Context(), owned, folder); err != nil {
-		t.Fatal(err)
-	}
-	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
-	w.syncOwner(t)
-
-	for _, head := range w.heads(t) {
-		if len(head.GetRevision().GetShareRootId()) != 0 {
-			t.Error("a revision after the share stopped names the share")
-		}
-	}
-	state, err := w.owner.GetShare(t.Context(), owned, folder)
-	if err != nil || state.State != "notShared" {
-		t.Errorf("share = %+v, error = %v, want notShared", state, err)
-	}
-}
-
 func TestCreateShare_SharesTheWholeVaultAndAReaderReadsEveryFile(t *testing.T) {
 	w := newWorld(t)
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")

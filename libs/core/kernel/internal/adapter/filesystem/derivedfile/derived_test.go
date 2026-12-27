@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -195,6 +196,50 @@ func TestAppendingToNothingBeginsIt(t *testing.T) {
 	}
 }
 
+func TestAStoreIsNotOpenedWithoutAnAreaOrAVault(t *testing.T) {
+	_, root := store(t)
+
+	if _, err := derivedfile.OpenDerived(root, vaultconfig.Options{}, ""); err == nil {
+		t.Error("opened a store with no area")
+	}
+	if _, err := derivedfile.OpenDerived(filepath.Join(root, "missing"), vaultconfig.Options{}, testArea); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a store of a missing vault opened with %v, want fs.ErrNotExist", err)
+	}
+}
+
+func TestAStreamIsSavedAndOpenedWithItsSize(t *testing.T) {
+	derived, _ := store(t)
+	const content = "hello world"
+
+	if n, err := derived.WriteStream(t.Context(), "area/sub/data.bin", strings.NewReader(content)); err != nil || n != int64(len(content)) {
+		t.Fatalf("WriteStream = %d, %v, want %d", n, err, len(content))
+	}
+	body, size, err := derived.Open(t.Context(), "area/sub/data.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer testsupport.Close(t, body)
+	if got, err := io.ReadAll(body); err != nil || string(got) != content || size != int64(len(content)) {
+		t.Errorf("Open returned %q of size %d, %v, want %q", got, size, err, content)
+	}
+}
+
+func TestRemoveAllDeletesAFolderWithItsFiles(t *testing.T) {
+	derived, root := store(t)
+	if err := derived.Write(t.Context(), "area/sub/nested/c.bin", []byte("c")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := derived.RemoveAll(t.Context(), "area/sub"); err != nil {
+		t.Fatal(err)
+	}
+
+	folder := filepath.Join(root, vaultconfig.DefaultServiceDir, testArea, "sub")
+	if _, err := os.Stat(folder); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the folder after RemoveAll: %v, want fs.ErrNotExist", err)
+	}
+}
+
 func TestANameWithNothingBelowItIsAnAnswer(t *testing.T) {
 	// The folder is on the user's disk and can be emptied. A missing name is an
 	// expected state, not an application failure.
@@ -205,6 +250,9 @@ func TestANameWithNothingBelowItIsAnAnswer(t *testing.T) {
 	}
 	if err := derived.Remove(t.Context(), "area/gone.txt"); err != nil {
 		t.Errorf("removing nothing gave %v, want it to be the outcome asked for", err)
+	}
+	if err := derived.RemoveAll(t.Context(), "area/gone"); err != nil {
+		t.Errorf("removing a missing folder gave %v, want nil", err)
 	}
 }
 
@@ -460,7 +508,7 @@ func TestTheStoreReturnsWhatNamesItContains(t *testing.T) {
 	derived, _ := store(t)
 	ctx := t.Context()
 
-	if got, err := derived.List(ctx, testArea); err != nil || len(got) != 0 {
+	if got, err := derived.List(ctx, testArea); err != nil || got != nil {
 		t.Fatalf("an empty store lists %v, %v", got, err)
 	}
 
@@ -522,7 +570,7 @@ func TestAStoreAnswersForEveryAreaItWasOpenedOn(t *testing.T) {
 	if _, err := vaultconfig.Initialize(root, vaultconfig.DefaultServiceDir, testsupport.GetEpoch()); err != nil {
 		t.Fatal(err)
 	}
-	derived, err := derivedfile.OpenDerived(root, vaultconfig.Options{}, testArea, "other")
+	derived, err := derivedfile.OpenDerived(root, vaultconfig.Options{}, "", testArea, "other")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -533,8 +581,14 @@ func TestAStoreAnswersForEveryAreaItWasOpenedOn(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}
-	if err := derived.Write(ctx, "elsewhere/abc.jsonl", []byte("answered")); err == nil {
-		t.Error("the store wrote into an area it was not opened on")
+	if err := derived.Write(ctx, "elsewhere/abc.jsonl", []byte("answered")); !errors.Is(err, vault.ErrOutside) {
+		t.Errorf("a write into an area the store was not opened on gave %v, want ErrOutside", err)
+	}
+	if err := derived.Rename(ctx, "area/abc.txt", "other/moved.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := derived.Read(ctx, "other/moved.txt"); err != nil || string(got) != "text" {
+		t.Errorf("the file renamed into the other area reads %q, %v", got, err)
 	}
 	if area := derived.Area(); area != testArea {
 		t.Errorf("the store is called %q, want the first area it was opened on", area)
@@ -575,8 +629,13 @@ func TestAStoreFollowsItsFolderWhereItIsInsertAfterwards(t *testing.T) {
 // the rest of it.
 func TestEveryAreaOfAStoreIsOneFolder(t *testing.T) {
 	root := t.TempDir()
-	if _, err := derivedfile.OpenDerived(root, vaultconfig.Options{}, testArea, "a/b"); err == nil {
-		t.Error("opened a store on a name that is not one folder")
+	if _, err := vaultconfig.Initialize(root, vaultconfig.DefaultServiceDir, testsupport.GetEpoch()); err != nil {
+		t.Fatal(err)
+	}
+	for _, area := range []string{"a/b", `a\b`, ".", ".."} {
+		if _, err := derivedfile.OpenDerived(root, vaultconfig.Options{}, testArea, area); err == nil {
+			t.Errorf("opened a store on %q, which is not one folder", area)
+		}
 	}
 }
 

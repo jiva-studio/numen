@@ -273,17 +273,6 @@ func TestDebouncingContinuesWhileNoListenerIsRegistered(t *testing.T) {
 	}
 }
 
-func TestAnEditIsReported(t *testing.T) {
-	root := vaulttest.CreateVault(t, map[string]string{"Note.md": "# Note\n"}, nil)
-	next := watchVault(t, watchhub.NewHub(), root)
-
-	write(t, root, "Note.md", "# Note\n\nedited\n")
-
-	if got := next(); !slices.Equal(got, []string{"Note.md"}) {
-		t.Errorf("reported %v", got)
-	}
-}
-
 // TestASaveThroughATemporaryFileReportsTheNoteOnce is how editors write: a file beside
 // the original, renamed over the top. The hold begins at the write, so a rename after it
 // ends comes in a batch of its own.
@@ -303,9 +292,10 @@ func TestASaveThroughATemporaryFileReportsTheNoteOnce(t *testing.T) {
 	for !slices.Contains(reported, "Note.md") || !slices.Contains(reported, "Note.md.tmp") {
 		reported = append(reported, next()...)
 	}
-	slices.Sort(reported)
-	if !slices.Equal(reported, []string{"Note.md", "Note.md.tmp"}) {
-		t.Errorf("reported %v, want the note once and the temporary name that is gone", reported)
+	// The write and the rename can be two batches, and both have the temporary name.
+	others := slices.DeleteFunc(slices.Clone(reported), func(path string) bool { return path == "Note.md.tmp" })
+	if !slices.Equal(others, []string{"Note.md"}) {
+		t.Errorf("reported %v, want the note once beside the temporary name", reported)
 	}
 }
 

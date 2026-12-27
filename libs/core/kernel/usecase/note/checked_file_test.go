@@ -324,3 +324,56 @@ func TestRemoveCheckedFile_RefusesAFolder(t *testing.T) {
 		t.Errorf("shopping list = %q, want milk", got)
 	}
 }
+
+func TestACheckedChangeOfAMissingOrChangedFileIsRefused(t *testing.T) {
+	t.Parallel()
+	const path = "Maps/Delta.pdf"
+	c := openChangeFixture(t, map[string]string{path: "now"})
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Chunks().Sources(), nil), vaultreader.Readers{})
+	removeNote := c.remove()
+	remove := note.NewRemoveChecked(note.NewRemoveFile(&removeNote), vaultreader.Readers{})
+	stale := &domain.FileStat{Path: path, Hash: domain.HashContent([]byte("then"))}
+
+	for _, test := range []struct {
+		path     string
+		baseline *domain.FileStat
+		want     error
+	}{
+		{path: "Gone.pdf", want: fs.ErrNotExist},
+		{path: path, baseline: stale, want: edit.ErrStale},
+	} {
+		if _, err := move.Execute(t.Context(), c.vault, test.path, "B.pdf", test.baseline); !errors.Is(err, test.want) {
+			t.Errorf("a move of %s was %v, want %v", test.path, err, test.want)
+		}
+		if _, err := remove.Execute(t.Context(), c.vault, test.path, test.baseline); !errors.Is(err, test.want) {
+			t.Errorf("a removal of %s was %v, want %v", test.path, err, test.want)
+		}
+	}
+	if got := c.read(t, path); got != "now" {
+		t.Errorf("a refused change left %q", got)
+	}
+}
+
+func TestRemoveCheckedFile_KeepsBothCopiesInTheTrash(t *testing.T) {
+	t.Parallel()
+	const path = "Maps/Delta.pdf"
+	c := openChangeFixture(t, map[string]string{path: "current", ".trash/" + path: "earlier"})
+	remove := c.remove()
+	checked := note.NewRemoveChecked(note.NewRemoveFile(&remove), vaultreader.Readers{})
+	baseline := domain.FileStat{Path: path, Hash: domain.HashContent([]byte("current"))}
+
+	count, err := checked.Execute(t.Context(), c.vault, path, &baseline)
+
+	if err != nil || count != 1 {
+		t.Fatalf("remove returned %d, %v, want one file", count, err)
+	}
+	if got := c.read(t, ".trash/"+path); got != "earlier" {
+		t.Errorf("the earlier copy is %q", got)
+	}
+	if got := c.read(t, ".trash/Maps/Delta-2.pdf"); got != "current" {
+		t.Errorf("the removed copy is %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(c.vault.Path, path)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("stat of the old path = %v, want no file", err)
+	}
+}

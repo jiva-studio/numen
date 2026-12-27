@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
@@ -526,5 +527,43 @@ func TestRead_FileGrowthTruncatesToMeasuredSize(t *testing.T) {
 
 	if got.Text != "id" || got.Start != 2 || got.Length != 2 || got.Whole != 4 {
 		t.Errorf("a file that grew came back as %+v", got)
+	}
+}
+
+func TestAFileRangeIsAtMostTheLimitOfOneRead(t *testing.T) {
+	u, v := openFileRead(t, map[string]string{"gauge.log": strings.Repeat("level 7\n", 2500)})
+
+	for _, length := range []int{-1, 0, file.MostRead, file.MostRead + 1} {
+		got, err := u.ExecuteFileRange(t.Context(), v, "gauge.log", 0, length)
+		if err != nil {
+			t.Errorf("a read of %d bytes failed: %v", length, err)
+			continue
+		}
+		if len(got.Text) != file.MostRead || got.Start != 0 || got.Stat.Size != 20000 {
+			t.Errorf("a read of %d bytes returned %d bytes at %d of a file of %d, want %d at 0 of 20000", length, len(got.Text), got.Start, got.Stat.Size, file.MostRead)
+		}
+	}
+}
+
+func TestAFileRangeOfBytesThatAreNotUTF8IsNotText(t *testing.T) {
+	u, v := openFileRead(t, map[string]string{"sonar.bin": "ab\xff\xfecd"})
+
+	_, err := u.ExecuteFileRange(t.Context(), v, "sonar.bin", 0, 6)
+
+	if !errors.Is(err, plugin.ErrNotText) {
+		t.Errorf("a range of bytes that are not UTF-8 was read with %v, want ErrNotText", err)
+	}
+	if got, err := u.ExecuteFileRange(t.Context(), v, "sonar.bin", 4, 2); err != nil || got.Text != "cd" {
+		t.Errorf("a range of UTF-8 bytes of the same file was read as %q (%v), want \"cd\"", got.Text, err)
+	}
+}
+
+func TestAFileRangeOfAFolderOrAMissingPathIsNotExist(t *testing.T) {
+	u, v := openFileRead(t, map[string]string{"notes/Danube.md": "# Danube\n"})
+
+	for _, path := range []string{"notes", "Volga.txt", "notes/Volga.md"} {
+		if _, err := u.ExecuteFileRange(t.Context(), v, path, 0, 10); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("a ranged read of %s was %v, want fs.ErrNotExist", path, err)
+		}
 	}
 }
