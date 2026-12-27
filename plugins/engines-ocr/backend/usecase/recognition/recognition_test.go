@@ -182,7 +182,7 @@ func TestAFailedFileIsReadAgainOnceItChangedOrAPersonAsks(t *testing.T) {
 	}
 }
 
-func TestTheFailureOfAFileThatCannotBeOpenedIsKept(t *testing.T) {
+func TestTheFailureOfAFileThatCannotBeOpenedIsRecorded(t *testing.T) {
 	s := newScene(t)
 	s.scans.openErr = errBoom
 	setRecord(t, s.space.Folder, &progress.Record{Path: book, InputHash: "other", PageCount: 9})
@@ -196,7 +196,7 @@ func TestTheFailureOfAFileThatCannotBeOpenedIsKept(t *testing.T) {
 	}
 }
 
-func TestAFileThatIsGoneLeavesNoTaskAndNoRecord(t *testing.T) {
+func TestARemovedFileHasNoTaskAndNoRecord(t *testing.T) {
 	const other = "books/atlas.pdf"
 	for _, tc := range []struct {
 		name string
@@ -246,7 +246,7 @@ func TestAFileThatIsGoneLeavesNoTaskAndNoRecord(t *testing.T) {
 	}
 }
 
-func TestARecordOfAGoneFileThatCannotBeDeletedIsReported(t *testing.T) {
+func TestARecordOfARemovedFileThatCannotBeDeletedIsReported(t *testing.T) {
 	s := newScene(t)
 	s.space.Vault.RemoveFile(book)
 	s.space.Folder.SetError("Delete", errBoom)
@@ -255,7 +255,7 @@ func TestARecordOfAGoneFileThatCannotBeDeletedIsReported(t *testing.T) {
 		t.Errorf("the run returned %v, want %v", err, host.ErrNotExist)
 	}
 
-	if got := s.getReported(); !slices.Equal(got, []string{"delete the progress of " + book}) {
+	if got := s.getReportedErrors(); !slices.Equal(got, []string{"delete the progress of " + book}) {
 		t.Errorf("reported %q, want the failed delete", got)
 	}
 }
@@ -468,7 +468,7 @@ func TestARunPreparesTheDocumentsAndCountsItsPagesWhileItWaitsForItsTurn(t *test
 	}
 	letGo()
 	<-runEnd
-	if got := s.getReported(); !slices.Equal(got, []string{"prepare the documents"}) {
+	if got := s.getReportedErrors(); !slices.Equal(got, []string{"prepare the documents"}) {
 		t.Errorf("reported %q, want the failed preparation", got)
 	}
 }
@@ -575,7 +575,7 @@ func TestARunStaysInTheVaultShownAtItsStart(t *testing.T) {
 	}
 }
 
-func TestStartShowsTheTaskAndHoldsTheFileUntilTheRunEnds(t *testing.T) {
+func TestStartShowsTheTaskAndReservesTheFileUntilTheRunEnds(t *testing.T) {
 	s := newScene(t)
 	started, release := s.blockModel()
 
@@ -599,7 +599,7 @@ func TestStartShowsTheTaskAndHoldsTheFileUntilTheRunEnds(t *testing.T) {
 	if isRunning, err := s.recognitions.IsRunning(t.Context(), "Physics", book); err != nil || isRunning {
 		t.Errorf("IsRunning after the run = %v, %v, want false", isRunning, err)
 	}
-	if got := s.getReported(); len(got) != 0 {
+	if got := s.getReportedErrors(); len(got) != 0 {
 		t.Errorf("reported %q, want nothing", got)
 	}
 }
@@ -614,7 +614,7 @@ func TestStartReportsTheFailureOfItsRun(t *testing.T) {
 	}
 	<-runEnd
 
-	if got := s.getReported(); !slices.Equal(got, []string{"recognize " + book}) {
+	if got := s.getReportedErrors(); !slices.Equal(got, []string{"recognize " + book}) {
 		t.Errorf("reported %q, want the failed run", got)
 	}
 }

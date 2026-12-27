@@ -74,7 +74,7 @@ func runChangingSettings(t *testing.T, values map[string]string) ([]pageRead, *p
 	t.Helper()
 	space := testsupport.NewSpace("Physics")
 	space.Vault.SetFile(atlasPath, "atlas scan")
-	hosted := newHosted(space, testsupport.NewQueue())
+	hosted := newStubHost(space, testsupport.NewQueue())
 	hosted.Documents = atlasDocs{}
 	var reads []pageRead
 	var holder *engines.Holder

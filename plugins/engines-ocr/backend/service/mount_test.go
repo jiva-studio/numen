@@ -56,7 +56,7 @@ func TestMountErrorAndLifecycle(t *testing.T) {
 
 	space := testsupport.NewSpace("Physics")
 	srv2 := server.New()
-	auto, err := mount(srv2, newHosted(space, testsupport.NewQueue()), newFeeds(space), holder)
+	auto, err := mount(srv2, newStubHost(space, testsupport.NewQueue()), newFeeds(space), holder)
 	if err != nil || auto == nil {
 		t.Fatalf("mount = %v, %v; want non-nil auto", auto, err)
 	}

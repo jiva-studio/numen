@@ -18,7 +18,6 @@ func getCursor(seq int64) host.FileChangeCursor {
 	return host.FileChangeCursor{FeedID: "feed", Seq: seq}
 }
 
-// setFeed gives the vault a feed that ends at the cursor 9 and holds the scan.
 func setFeed(space *testsupport.Space) {
 	space.Feed.SetPage(host.FileChangeCursor{}, host.FileChangePage{Next: getCursor(9), IsReset: true})
 	space.Feed.SetPage(getCursor(0), host.FileChangePage{
@@ -33,7 +32,7 @@ func TestTheMountedPluginRecognizesAScanAgainThatChangedDuringItsRun(t *testing.
 		return s.recognizer, nil
 	}, noopCloseReporter{})
 	srv := server.New()
-	auto, err := mount(srv, newHosted(s.space, s.queue), newFeeds(s.space), holder)
+	auto, err := mount(srv, newStubHost(s.space, s.queue), newFeeds(s.space), holder)
 	if err != nil {
 		t.Fatal(err)
 	}

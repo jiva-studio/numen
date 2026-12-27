@@ -46,7 +46,7 @@ func TestNewPageSplitsBlocksByBox(t *testing.T) {
 	}
 }
 
-func TestABlockIsCutWhereItsBoxesBegin(t *testing.T) {
+func TestABlockIsSplitWhereItsBoxesBegin(t *testing.T) {
 	bounds := image.Rect(0, 0, 100, 100)
 	top, bottom := image.Rect(0, 20, 50, 40), image.Rect(0, 40, 50, 80)
 	for _, tc := range []struct {
@@ -111,7 +111,7 @@ func TestARecordThatIsNotJSONIsAnError(t *testing.T) {
 	}
 }
 
-func TestARecordWithABoxThatIsNoNumberIsNotWritten(t *testing.T) {
+func TestARecordWithABoxThatIsNoNumberIsNotSaved(t *testing.T) {
 	folder := testsupport.NewSpace("Physics").Folder
 	rec := newPartialRecord()
 	rec.Pages[0][0].Rects = [][4]float32{{float32(math.NaN()), 0, 1, 1}}

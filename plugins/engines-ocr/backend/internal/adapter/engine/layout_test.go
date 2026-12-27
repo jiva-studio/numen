@@ -268,7 +268,7 @@ func TestAHyphenIsTakenOutOnlyAfterALetter(t *testing.T) {
 	}
 }
 
-func TestAssembleLeavesTheOrderOfItsInput(t *testing.T) {
+func TestAssembleDoesNotReorderItsInput(t *testing.T) {
 	lines := []Line{line(60, 10, 100, 30, "words"), line(0, 50, 50, 70, "beneath"), line(0, 12, 50, 32, "two")}
 	original := slices.Clone(lines)
 

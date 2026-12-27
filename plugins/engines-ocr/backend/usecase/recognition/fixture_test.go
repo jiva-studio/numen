@@ -182,7 +182,6 @@ func (s *scene) newHost() Host {
 	}
 }
 
-// connect makes the recognition of the scene anew over the host.
 func (s *scene) connect(t *testing.T, h Host) {
 	t.Helper()
 	recognitions, err := New(h, func(context.Context) (ports.Recognizer, error) {
@@ -197,7 +196,7 @@ func (s *scene) connect(t *testing.T, h Host) {
 	s.recognitions = recognitions
 }
 
-func (s *scene) getReported() []string {
+func (s *scene) getReportedErrors() []string {
 	s.reportedMu.Lock()
 	defer s.reportedMu.Unlock()
 	return slices.Clone(s.reported)
@@ -220,7 +219,6 @@ func (s *scene) recognize(t *testing.T) {
 	}
 }
 
-// blockModel makes the reading of a page wait until release is called. started is closed by the first page.
 func (s *scene) blockModel() (started <-chan struct{}, release func()) {
 	startedCh, released := make(chan struct{}), make(chan struct{})
 	start := sync.OnceFunc(func() { close(startedCh) })
@@ -245,7 +243,6 @@ func setRecord(t *testing.T, folder *testsupport.Folder, rec *progress.Record) {
 	folder.SetFile(progress.GetRecordName(rec.Path), string(raw))
 }
 
-// newPartialRecord is the record of the book with its first page read.
 func newPartialRecord() *progress.Record {
 	return &progress.Record{
 		Path: book, InputHash: domain.HashContent([]byte(bookContent)), Recipe: bookRecipe, PageCount: 2,

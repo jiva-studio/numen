@@ -64,8 +64,7 @@ func (r blockingRecognizer) Recognize(ctx context.Context, page image.Image) ([]
 	}
 }
 
-// newHosted returns the host over the vault, which has one queue.
-func newHosted(space *testsupport.Space, queue host.Queue) recognition.Host {
+func newStubHost(space *testsupport.Space, queue host.Queue) recognition.Host {
 	return recognition.Host{
 		GetVault:  func(domain.VaultID) recognition.Files { return space.Vault },
 		Store:     func(domain.VaultID) recognition.Folder { return space.Folder },
@@ -100,7 +99,7 @@ func newToolFixture(t *testing.T) *toolFixture {
 		recognizer: blockingRecognizer{startCh: make(chan struct{}), startOnce: &sync.Once{}, release: make(chan struct{})},
 	}
 	s.space.Vault.SetFile(scanPath, "%PDF the bytes of a scan")
-	recognitions, err := recognition.New(newHosted(s.space, s.queue), func(context.Context) (ports.Recognizer, error) { return s.recognizer, nil })
+	recognitions, err := recognition.New(newStubHost(s.space, s.queue), func(context.Context) (ports.Recognizer, error) { return s.recognizer, nil })
 	if err != nil {
 		t.Fatal(err)
 	}

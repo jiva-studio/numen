@@ -99,8 +99,7 @@ func getCursor(seq int64) host.FileChangeCursor {
 	return host.FileChangeCursor{FeedID: "feed", Seq: seq}
 }
 
-// listAdded returns a change for each file, which is kept under its number in the list, counted from 1.
-func listAdded(files []string) []host.FileChange {
+func listAddedFiles(files []string) []host.FileChange {
 	added := make([]host.FileChange, 0, len(files))
 	for i, path := range files {
 		added = append(added, host.FileChange{SourceID: int64(i + 1), Path: path, Event: host.EventFileAdded, Seq: int64(i + 1)})
@@ -125,7 +124,6 @@ func newScene(t *testing.T, files ...string) *scene {
 	return s
 }
 
-// resetFeed makes every cursor read before reset, over a vault that holds the files.
 func (s *scene) resetFeed(files ...string) {
 	for _, path := range files {
 		s.space.Vault.SetFile(path, "the bytes of "+path)
@@ -133,11 +131,10 @@ func (s *scene) resetFeed(files ...string) {
 	reset := host.FileChangePage{Next: getCursor(s.seq + 100), IsReset: true}
 	s.space.Feed.SetPage(getCursor(s.seq), reset)
 	s.space.Feed.SetPage(host.FileChangeCursor{}, reset)
-	s.space.Feed.SetPage(getCursor(0), host.FileChangePage{Changes: listAdded(files), Next: reset.Next})
+	s.space.Feed.SetPage(getCursor(0), host.FileChangePage{Changes: listAddedFiles(files), Next: reset.Next})
 	s.seq = reset.Next.Seq
 }
 
-// addChange makes the change the one the next update reads.
 func (s *scene) addChange(event string, id int64, path string) {
 	since := getCursor(s.seq)
 	s.seq++
@@ -323,7 +320,7 @@ func TestAResetBetweenTwoPagesOfTheScansFailsTheUpdateAndTheNextOneStartsThemAll
 	s.update(t)
 	cursor, pending := s.space.Folder.GetFile(feed.CursorFile), s.space.Folder.GetFile(feed.PendingFile)
 	s.resetFeed(ohm)
-	s.space.Feed.SetPage(getCursor(0), host.FileChangePage{Changes: listAdded([]string{ohm, faraday}), Next: getCursor(2), HasMore: true})
+	s.space.Feed.SetPage(getCursor(0), host.FileChangePage{Changes: listAddedFiles([]string{ohm, faraday}), Next: getCursor(2), HasMore: true})
 	s.space.Feed.SetPage(getCursor(2), host.FileChangePage{Next: getCursor(s.seq), IsReset: true})
 
 	if err := s.follower.Execute(t.Context(), "Physics"); !errors.Is(err, changes.ErrReset) {
@@ -492,7 +489,6 @@ func (s *scene) setRecord(t *testing.T, path string) string {
 	return name
 }
 
-// checkRecords checks which progress records the folder holds.
 func (s *scene) checkRecords(t *testing.T, want ...string) {
 	t.Helper()
 	got := slices.DeleteFunc(s.space.Folder.ListNames(), func(name string) bool { return !progress.IsRecordName(name) })
@@ -535,7 +531,7 @@ func TestAMovedScanLosesTheRecordOfItsOldPath(t *testing.T) {
 	s.checkStartedPaths(t, ohm, "physics/ohm.pdf")
 }
 
-func TestTheRecordsOfScansThatAreGoneAreDeletedAtAStartAndAtAReset(t *testing.T) {
+func TestTheRecordsOfRemovedScansAreDeletedAtAStartAndAtAReset(t *testing.T) {
 	s := newScene(t, ohm)
 	kept := s.setRecord(t, ohm)
 	const malformed = "deadbeef.progress.json"
@@ -558,7 +554,7 @@ func TestTheRecordsOfScansThatAreGoneAreDeletedAtAStartAndAtAReset(t *testing.T)
 	s.checkRecords(t, malformed, kept)
 }
 
-func TestARecordUnderTheNameOfAnotherScanIsKept(t *testing.T) {
+func TestARecordWithTheNameOfAnotherScanIsNotDeleted(t *testing.T) {
 	s := newScene(t, ohm)
 	gone := s.setRecord(t, "books/gone.pdf")
 	misnamed := progress.GetRecordName("books/other.pdf")
@@ -604,7 +600,7 @@ func TestARemovedScanWhoseRecordCannotBeDeletedFailsTheUpdate(t *testing.T) {
 	s.checkRecords(t)
 }
 
-func TestARecordWhoseScanCannotBeLookedUpIsKept(t *testing.T) {
+func TestARecordWhoseScanCannotBeLookedUpIsNotDeleted(t *testing.T) {
 	s := newScene(t)
 	kept := s.setRecord(t, "books/gone.pdf")
 	s.space.Vault.SetError("StatFile", errDisk)

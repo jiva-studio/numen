@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 )
 
-// newLauncher returns a launcher of the recognitions of the scene, which the end of the test closes.
 func (s *scene) newLauncher(t *testing.T) *Launcher {
 	t.Helper()
 	launcher := NewLauncher(s.recognitions, pluginID, func(context.Context, domain.VaultID, string) {})
@@ -42,7 +41,7 @@ func TestCreateStartsAFileOnceAndReturnsBeforeTheRunEnds(t *testing.T) {
 	waitUntil(t, "the version is put", func() bool { return len(s.space.Texts.ListPuts()) == 1 })
 }
 
-func TestTheWorkOfAPersonIsToldFromTheWorkOfThePlugin(t *testing.T) {
+func TestTheQueueDistinguishesTheWorkOfAPersonFromTheWorkOfThePlugin(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
 		start         func(l *Launcher) error
