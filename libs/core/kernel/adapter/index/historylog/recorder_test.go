@@ -236,6 +236,15 @@ func TestAWriteKeepsTheContentOfANoteWithinTheSizeInForce(t *testing.T) {
 
 	entries = f.fileEntries(t, "Heat.md")
 	if len(entries) != 2 || !f.isContentKept(t, entries[1].HashAfter) {
-		t.Errorf("a note of about 1 MB is not kept with a limit of 2 MB: %+v", entries)
+		t.Fatalf("a note of about 1 MB is not kept with a limit of 2 MB: %+v", entries)
+	}
+
+	f.limits.Limits.MaxContentSize = 1 << 10
+	f.clock.Advance(time.Minute)
+	f.write(t.Context(), t, "Heat.md", heatAfter)
+
+	entries = f.fileEntries(t, "Heat.md")
+	if len(entries) != 3 || entries[2].HashBefore != "" || !f.isContentKept(t, entries[2].HashAfter) {
+		t.Errorf("a small note written over one past the limit was recorded as %+v, want its content alone", entries)
 	}
 }
