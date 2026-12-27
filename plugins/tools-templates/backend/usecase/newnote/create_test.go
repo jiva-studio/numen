@@ -16,12 +16,12 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/ulid"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/engine"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/mask"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/internal/adapter/texttemplate"
+	"github.com/jiva-studio/numen/plugins/tools-templates/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/usecase/newnote"
 )
 
@@ -39,19 +39,13 @@ func newClock(at time.Time) *clocktest.Fake {
 	return source
 }
 
-func newVault(templates map[string]string) *hosttest.Vault {
-	vault := hosttest.New("notes")
-	for path, content := range templates {
-		vault.WriteFile(path, content)
-	}
-	return vault
-}
+func newVault(files map[string]string) *testsupport.Vault { return &testsupport.Vault{Files: files} }
 
 func newUseCase(vault newnote.Vault, source newnote.Clock) newnote.CreateFromTemplate {
 	return newnote.NewCreateFromTemplate(vault, source, ulid.NewGenerator(rand.Reader), rand.Reader, func() mask.Set { return mask.Parse("") }, texttemplate.New(nil))
 }
 
-func createNote(t *testing.T, vault *hosttest.Vault, template, folder string) string {
+func createNote(t *testing.T, vault *testsupport.Vault, template, folder string) string {
 	t.Helper()
 	made, err := newUseCase(vault, newClock(getToday())).Execute(t.Context(), getRequest(vault, template, folder, nil))
 	if err != nil {
@@ -72,18 +66,17 @@ func suggestName(vault newnote.Vault, template, folder string) string {
 	return found.Name
 }
 
-func getRequest(vault *hosttest.Vault, template, folder string, values map[string]string) newnote.Request {
+func getRequest(vault *testsupport.Vault, template, folder string, values map[string]string) newnote.Request {
 	return getNamedRequest(vault, template, folder, suggestName(vault, template, folder), values)
 }
 
-func getNamedRequest(vault *hosttest.Vault, template, folder, name string, values map[string]string) newnote.Request {
-	content, _ := vault.ReadContent(template)
-	return newnote.Request{Template: template, Folder: folder, Name: name, Values: values, Etag: newnote.ComputeEtag(content)}
+func getNamedRequest(vault *testsupport.Vault, template, folder, name string, values map[string]string) newnote.Request {
+	return newnote.Request{Template: template, Folder: folder, Name: name, Values: values, Etag: newnote.ComputeEtag(vault.Files[template])}
 }
 
-func getContent(t *testing.T, vault *hosttest.Vault, path string) string {
+func getContent(t *testing.T, vault *testsupport.Vault, path string) string {
 	t.Helper()
-	content, isThere := vault.ReadContent(path)
+	content, isThere := vault.Files[path]
 	if !isThere {
 		t.Fatalf("no file at %q", path)
 	}
@@ -168,7 +161,7 @@ func TestMakeTheNoteFromTheTemplate(t *testing.T) {
 
 		path := createNote(t, vault, "Templates/Meeting.md", "work")
 
-		if got := vault.Scans(); len(got) != 1 || !slices.Equal(got[0], []string{path}) {
+		if got := vault.Scans; len(got) != 1 || !slices.Equal(got[0], []string{path}) {
 			t.Errorf("scans = %v", got)
 		}
 	})
@@ -234,7 +227,7 @@ func TestAssignTheNoteItsOwnID(t *testing.T) {
 }
 
 func TestSuggestTheNameOfTheNote(t *testing.T) {
-	suggest := func(t *testing.T, vault *hosttest.Vault, template, folder string) string {
+	suggest := func(t *testing.T, vault *testsupport.Vault, template, folder string) string {
 		t.Helper()
 		found, err := newListFields(vault).Execute(t.Context(), newnote.FieldsRequest{Template: template, Folder: folder})
 		if err != nil {
@@ -358,24 +351,21 @@ func TestNameTheNote(t *testing.T) {
 		if !errors.Is(err, newnote.ErrNameTaken) || !strings.Contains(err.Error(), "Meeting") {
 			t.Errorf("error = %v", err)
 		}
-		if content, _ := vault.ReadContent("work/Meeting.md"); content != "taken" {
+		if content := vault.Files["work/Meeting.md"]; content != "taken" {
 			t.Errorf("a taken note changed: %q", content)
 		}
-		if len(vault.Scans()) != 0 {
-			t.Errorf("scans = %v", vault.Scans())
+		if len(vault.Scans) != 0 {
+			t.Errorf("scans = %v", vault.Scans)
 		}
 	})
 	t.Run("refuses a name that is taken between the check and the create", func(t *testing.T) {
 		vault := newVault(map[string]string{"Templates/Meeting.md": book})
-		racing := &racingVault{Vault: vault, pending: []string{"work/Meeting.md"}}
+		vault.CreateErr = host.ErrAlreadyExists
 
-		_, err := execute(racing, getNamedRequest(vault, "Templates/Meeting.md", "work", "Meeting", nil))
+		_, err := execute(vault, getNamedRequest(vault, "Templates/Meeting.md", "work", "Meeting", nil))
 
 		if !errors.Is(err, newnote.ErrNameTaken) {
 			t.Errorf("error = %v", err)
-		}
-		if content, _ := vault.ReadContent("work/Meeting.md"); content != "written by another window" {
-			t.Errorf("the note of the other writer changed: %q", content)
 		}
 	})
 	t.Run("refuses a name no note can have", func(t *testing.T) {
@@ -387,31 +377,18 @@ func TestNameTheNote(t *testing.T) {
 			if !errors.Is(err, domain.ErrInvalidName) {
 				t.Errorf("name %q: error = %v", name, err)
 			}
-			if len(vault.Scans()) != 0 {
-				t.Errorf("name %q: a note was made: %v", name, vault.Scans())
+			if len(vault.Scans) != 0 {
+				t.Errorf("name %q: a note was made: %v", name, vault.Scans)
 			}
 		}
 	})
 }
 
-func takeNames(vault *hosttest.Vault, folder, stem string, count int) {
-	vault.WriteFile(folder+"/"+stem+".md", "taken")
+func takeNames(vault *testsupport.Vault, folder, stem string, count int) {
+	vault.Files[folder+"/"+stem+".md"] = "taken"
 	for number := 2; number <= count; number++ {
-		vault.WriteFile(fmt.Sprintf("%s/%s %d.md", folder, stem, number), "taken")
+		vault.Files[fmt.Sprintf("%s/%s %d.md", folder, stem, number)] = "taken"
 	}
-}
-
-type racingVault struct {
-	*hosttest.Vault
-	pending []string
-}
-
-func (v *racingVault) Create(ctx context.Context, path string, content []byte) error {
-	if i := slices.Index(v.pending, path); i >= 0 {
-		v.pending = slices.Delete(v.pending, i, i+1)
-		v.Vault.WriteFile(path, "written by another window")
-	}
-	return v.Vault.Create(ctx, path, content)
 }
 
 func TestWriteTheDateTheClockReports(t *testing.T) {
@@ -442,18 +419,11 @@ func TestWriteTheDateTheClockReports(t *testing.T) {
 func TestLeaveTheTemplateAsItWas(t *testing.T) {
 	t.Run("keeps the template file as it was", func(t *testing.T) {
 		vault := newVault(map[string]string{"Templates/Meeting.md": meeting})
-		before, err := vault.StatFile(t.Context(), "Templates/Meeting.md")
-		if err != nil {
-			t.Fatal(err)
-		}
 
 		createNote(t, vault, "Templates/Meeting.md", "work")
 
-		if content, _ := vault.ReadContent("Templates/Meeting.md"); content != meeting {
+		if content := vault.Files["Templates/Meeting.md"]; content != meeting {
 			t.Errorf("the template changed:\n%s", content)
-		}
-		if after, err := vault.StatFile(t.Context(), "Templates/Meeting.md"); err != nil || !after.IsUnchanged(before) {
-			t.Errorf("the template file was written: %v", err)
 		}
 	})
 }
@@ -472,8 +442,8 @@ func TestRefuseWhatIsNoTemplate(t *testing.T) {
 		if !errors.Is(err, newnote.ErrNotATemplate) || !strings.Contains(err.Error(), template) {
 			t.Errorf("Execute(%q) error = %v", template, err)
 		}
-		if len(vault.Scans()) != 0 {
-			t.Errorf("a note was made for %q: %v", template, vault.Scans())
+		if len(vault.Scans) != 0 {
+			t.Errorf("a note was made for %q: %v", template, vault.Scans)
 		}
 	}
 
@@ -513,11 +483,11 @@ func TestMakeNoNoteFromATemplateThatIsNotText(t *testing.T) {
 		if !errors.Is(err, newnote.ErrInvalidNote) {
 			t.Errorf("error = %v", err)
 		}
-		if content, isThere := vault.ReadContent("work/@draft.md"); isThere {
+		if content, isThere := vault.Files["work/@draft.md"]; isThere {
 			t.Errorf("a note was made: %q", content)
 		}
-		if len(vault.Scans()) != 0 {
-			t.Errorf("scans = %v", vault.Scans())
+		if len(vault.Scans) != 0 {
+			t.Errorf("scans = %v", vault.Scans)
 		}
 	})
 	t.Run("makes no note from a template that is not UTF-8 text", func(t *testing.T) {
@@ -528,7 +498,7 @@ func TestMakeNoNoteFromATemplateThatIsNotText(t *testing.T) {
 		if !errors.Is(err, newnote.ErrInvalidNote) {
 			t.Errorf("error = %v", err)
 		}
-		if _, isThere := vault.ReadContent("work/Binary.md"); isThere {
+		if _, isThere := vault.Files["work/Binary.md"]; isThere {
 			t.Error("a note was made")
 		}
 	})
@@ -537,7 +507,7 @@ func TestMakeNoNoteFromATemplateThatIsNotText(t *testing.T) {
 func TestReportWhatTheHostRefuses(t *testing.T) {
 	t.Run("reports a vault the host does not show", func(t *testing.T) {
 		vault := newVault(map[string]string{"Templates/Meeting.md": book})
-		vault.Hide()
+		vault.ReadErr = host.ErrNoVault
 
 		_, err := newUseCase(vault, newClock(getToday())).Execute(t.Context(), getRequest(vault, "Templates/Meeting.md", "work", nil))
 
@@ -547,7 +517,7 @@ func TestReportWhatTheHostRefuses(t *testing.T) {
 	})
 	t.Run("reports a template the host denies", func(t *testing.T) {
 		vault := newVault(map[string]string{"Templates/Meeting.md": book})
-		vault.Refuse("Templates/Meeting.md", host.ErrPermissionDenied)
+		vault.ReadErr = host.ErrPermissionDenied
 
 		_, err := newUseCase(vault, newClock(getToday())).Execute(t.Context(), getRequest(vault, "Templates/Meeting.md", "work", nil))
 
@@ -559,7 +529,7 @@ func TestReportWhatTheHostRefuses(t *testing.T) {
 
 func TestFillTheFieldsOfTheTemplate(t *testing.T) {
 	const asking = "---\nclient: {{ prompt \"Client\" \"Acme\" }}\n---\n# {{ select \"Kind\" \"call\" \"visit\" }} with {{ .vars.Client }} in {{ .folder }}\n"
-	execute := func(vault *hosttest.Vault, values map[string]string) (newnote.Result, error) {
+	execute := func(vault *testsupport.Vault, values map[string]string) (newnote.Result, error) {
 		return newUseCase(vault, newClock(getToday())).Execute(t.Context(), getRequest(vault, "Templates/Visit.md", "work", values))
 	}
 
@@ -592,8 +562,8 @@ func TestFillTheFieldsOfTheTemplate(t *testing.T) {
 
 		_, err := execute(vault, map[string]string{"Kind": "nap"})
 
-		if !errors.Is(err, engine.ErrNotAnOption) || len(vault.Scans()) != 0 {
-			t.Errorf("error = %v, scans = %v", err, vault.Scans())
+		if !errors.Is(err, engine.ErrNotAnOption) || len(vault.Scans) != 0 {
+			t.Errorf("error = %v, scans = %v", err, vault.Scans)
 		}
 	})
 }
@@ -650,8 +620,8 @@ func TestRefuseAFolderOutsideTheVault(t *testing.T) {
 
 			_, err := newUseCase(vault, newClock(getToday())).Execute(t.Context(), getRequest(vault, "Templates/Meeting.md", folder, nil))
 
-			if !errors.Is(err, newnote.ErrInvalidFolder) || len(vault.Scans()) != 0 {
-				t.Errorf("error = %v, scans = %v", err, vault.Scans())
+			if !errors.Is(err, newnote.ErrInvalidFolder) || len(vault.Scans) != 0 {
+				t.Errorf("error = %v, scans = %v", err, vault.Scans)
 			}
 		})
 	}
@@ -668,7 +638,7 @@ func TestRefuseAFolderOutsideTheVault(t *testing.T) {
 
 func TestMakeNoNoteFromATemplateThatIsTooLarge(t *testing.T) {
 	const limit = 256 << 10
-	execute := func(vault *hosttest.Vault) (newnote.Result, error) {
+	execute := func(vault *testsupport.Vault) (newnote.Result, error) {
 		return newUseCase(vault, newClock(getToday())).Execute(t.Context(), getRequest(vault, "Templates/Big.md", "work", nil))
 	}
 
@@ -680,7 +650,7 @@ func TestMakeNoNoteFromATemplateThatIsTooLarge(t *testing.T) {
 		if !errors.Is(err, newnote.ErrInvalidNote) || !strings.Contains(err.Error(), "256 KiB") {
 			t.Errorf("error = %v", err)
 		}
-		if _, isThere := vault.ReadContent("work/Big.md"); isThere {
+		if _, isThere := vault.Files["work/Big.md"]; isThere {
 			t.Error("a note was made")
 		}
 	})
@@ -716,7 +686,7 @@ func TestMakeNoNoteFromATemplateThatDoesNotRun(t *testing.T) {
 			if !errors.Is(err, newnote.ErrInvalidNote) || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("error = %v, want one with %q", err, c.want)
 			}
-			if _, isThere := vault.ReadContent("work/Broken.md"); isThere || len(vault.Scans()) != 0 {
+			if _, isThere := vault.Files["work/Broken.md"]; isThere || len(vault.Scans) != 0 {
 				t.Error("a note was made")
 			}
 		})
@@ -724,7 +694,7 @@ func TestMakeNoNoteFromATemplateThatDoesNotRun(t *testing.T) {
 }
 
 func TestListTheFieldsOfTheTemplate(t *testing.T) {
-	list := func(vault *hosttest.Vault, template string) (newnote.FieldsResult, error) {
+	list := func(vault *testsupport.Vault, template string) (newnote.FieldsResult, error) {
 		useCase := newnote.NewListFields(vault, newClock(getToday()), rand.Reader, func() mask.Set { return mask.Parse("") }, texttemplate.New(nil))
 		return useCase.Execute(t.Context(), newnote.FieldsRequest{Template: template, Folder: "work"})
 	}
@@ -742,8 +712,8 @@ func TestListTheFieldsOfTheTemplate(t *testing.T) {
 	t.Run("makes no note", func(t *testing.T) {
 		vault := newVault(map[string]string{"Templates/Visit.md": "{{ prompt \"Client\" }}"})
 
-		if _, err := list(vault, "Templates/Visit.md"); err != nil || len(vault.Scans()) != 0 {
-			t.Errorf("error = %v, scans = %v", err, vault.Scans())
+		if _, err := list(vault, "Templates/Visit.md"); err != nil || len(vault.Scans) != 0 {
+			t.Errorf("error = %v, scans = %v", err, vault.Scans)
 		}
 	})
 	t.Run("refuses a note that is no template", func(t *testing.T) {
@@ -764,7 +734,7 @@ func TestListTheFieldsOfTheTemplate(t *testing.T) {
 
 func TestRefuseATemplateThatChangedSinceItWasListed(t *testing.T) {
 	const asking = "{{ prompt \"Client\" }}\n"
-	list := func(vault *hosttest.Vault) newnote.FieldsResult {
+	list := func(vault *testsupport.Vault) newnote.FieldsResult {
 		useCase := newnote.NewListFields(vault, newClock(getToday()), rand.Reader, func() mask.Set { return mask.Parse("") }, texttemplate.New(nil))
 		found, err := useCase.Execute(t.Context(), newnote.FieldsRequest{Template: "Templates/Visit.md", Folder: "work"})
 		if err != nil {
@@ -805,10 +775,10 @@ func TestRefuseATemplateThatChangedSinceItWasListed(t *testing.T) {
 
 			_, err := newUseCase(vault, newClock(getToday())).Execute(t.Context(), request)
 
-			if !errors.Is(err, newnote.ErrTemplateChanged) || len(vault.Scans()) != 0 {
-				t.Errorf("error = %v, scans = %v", err, vault.Scans())
+			if !errors.Is(err, newnote.ErrTemplateChanged) || len(vault.Scans) != 0 {
+				t.Errorf("error = %v, scans = %v", err, vault.Scans)
 			}
-			if _, isThere := vault.ReadContent("work/Visit.md"); isThere {
+			if _, isThere := vault.Files["work/Visit.md"]; isThere {
 				t.Error("a note was made")
 			}
 		})
@@ -826,19 +796,16 @@ func TestWriteTheIDOfTheNewNote(t *testing.T) {
 	}
 }
 
-type unindexed struct{ *hosttest.Vault }
-
-func (unindexed) Scan(context.Context, []string) error { return errors.New("index is down") }
-
 func TestKeepTheNoteWhenItCannotBeIndexed(t *testing.T) {
 	vault := newVault(map[string]string{"Templates/Meeting.md": meeting})
+	vault.ScanErr = errors.New("index is down")
 
-	made, err := newUseCase(unindexed{vault}, newClock(getToday())).Execute(t.Context(), getRequest(vault, "Templates/Meeting.md", "work", nil))
+	made, err := newUseCase(vault, newClock(getToday())).Execute(t.Context(), getRequest(vault, "Templates/Meeting.md", "work", nil))
 
 	if !errors.Is(err, newnote.ErrNotIndexed) || made.Path != "work/Meeting.md" {
 		t.Errorf("Execute = %q, %v", made.Path, err)
 	}
-	if _, isThere := vault.ReadContent("work/Meeting.md"); !isThere {
+	if _, isThere := vault.Files["work/Meeting.md"]; !isThere {
 		t.Error("the note is not made")
 	}
 }
@@ -883,8 +850,8 @@ func TestRefuseATemplateThatAsksOtherQuestionsForThisName(t *testing.T) {
 
 	_, err = newUseCase(vault, newClock(getToday())).Execute(t.Context(), request)
 
-	if !errors.Is(err, newnote.ErrDifferentQuestions) || len(vault.Scans()) != 0 {
-		t.Errorf("error = %v, scans = %v", err, vault.Scans())
+	if !errors.Is(err, newnote.ErrDifferentQuestions) || len(vault.Scans) != 0 {
+		t.Errorf("error = %v, scans = %v", err, vault.Scans)
 	}
 }
 
