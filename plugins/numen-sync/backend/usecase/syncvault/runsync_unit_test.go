@@ -421,8 +421,11 @@ func TestRunSyncWaitsForAHintOnlyAfterTheBackoffOfAFailedPass(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newRunFixture()
 		f.addVault("Notes", 4)
+		start := f.clock.Now()
+		var passedAt []time.Duration
 		f.pass.Run = func(context.Context, domain.VaultID) error {
-			if len(f.pass.Calls) == 1 {
+			passedAt = append(passedAt, f.clock.Now().Sub(start))
+			if len(passedAt) == 1 {
 				return sessiondomain.ErrUnreachable
 			}
 			return nil
@@ -432,8 +435,8 @@ func TestRunSyncWaitsForAHintOnlyAfterTheBackoffOfAFailedPass(t *testing.T) {
 			10 * time.Second: func() { f.wakes.WakeForSeq("Notes", 5) },
 		})
 
-		if passes := f.countPasses(); passes != 2 {
-			t.Errorf("passes = %d, want the failed one and one after the backoff", passes)
+		if want := []time.Duration{0, f.uc.getBackoff(1)}; !slices.Equal(passedAt, want) {
+			t.Errorf("passes at %v, want the failed one and one after the backoff, at %v", passedAt, want)
 		}
 	})
 }
