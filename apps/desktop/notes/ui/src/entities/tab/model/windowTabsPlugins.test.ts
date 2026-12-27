@@ -4,7 +4,7 @@ import { getPanes } from '@numen/workbench'
 import { ReportedError } from '@numen/result'
 import type { AnyTabKind } from '../lib/kinds'
 import { createKind } from '@/testing/tabKind'
-import { createTestTabs } from '@/testing/tabs'
+import { createTestTabs, NO_TAB_KIND_PLUGINS } from '@/testing/tabs'
 
 const pagedKind = (pluginId = 'viewer.plugin'): AnyTabKind => ({
   kind: 'paged',

@@ -18,8 +18,8 @@ describe('the registration of a kind', () => {
 
   it('is refused for a kind another registration holds, which keeps its kind', async () => {
     const window = createTestTabs()
-    const first = { ...kind().one, pluginId: 'md.numen.first' }
-    const second = { ...kind().one, pluginId: 'md.numen.second' }
+    const first = { ...createKind().one, pluginId: 'md.numen.first' }
+    const second = { ...createKind().one, pluginId: 'md.numen.second' }
     window.kinds.registerKind(first)
 
     expect(() => window.kinds.registerKind(second)).toThrowError(
@@ -53,7 +53,7 @@ describe('the registration of a kind', () => {
 
   it('names the plugin of the kind of a tab', async () => {
     const window = createTestTabs()
-    window.kinds.registerKind({ ...kind().one, kind: 'reader:x', pluginId: 'md.numen.x' })
+    window.kinds.registerKind({ ...createKind().one, kind: 'reader:x', pluginId: 'md.numen.x' })
 
     const id = await window.tabs.createTab('reader:x', 'a.x')
 
