@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sync"
 	"testing"
 
@@ -44,6 +46,9 @@ func TestWriteJournal_SkipsMissingFolders(t *testing.T) {
 	got, err := hoststore.NewAccount(state).ReadJournal(t.Context(), restore.KindCatalog)
 	if err != nil || len(got.Entries) != 1 {
 		t.Fatalf("got %+v, %v", got, err)
+	}
+	if len(vaults.Stores["first"].Files["journal-catalog.json"]) == 0 {
+		t.Errorf("the folder has the files %v, want journal-catalog.json", slices.Collect(maps.Keys(vaults.Stores["first"].Files)))
 	}
 }
 
