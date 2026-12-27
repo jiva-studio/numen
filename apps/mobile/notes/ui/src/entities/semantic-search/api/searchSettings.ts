@@ -55,17 +55,17 @@ export function createSearchSettingsApi(
     /** Turns semantic search on through the connection to Numen Compute; the failure is the text the person reads. */
     turnOn: async (pluginId: string): Promise<Result<undefined, string>> => {
       const row = (await connectionCalls.listRows(SHELL, llm.OPERATION_EMBED)).at(0)
-      if (row === undefined) return asFailure(WORDS.notSignedIn)
+      if (row === undefined) return asValue(undefined)
       await write(pluginId, {
         enabled: true,
-        source: 'connection',
+        source: 'local',
         connections: [{ connection: row.connectionId }],
       })
       return asValue(undefined)
     },
 
     /** Turns semantic search off; search finds by the words alone. */
-    turnOff: (pluginId: string): Promise<void> => write(pluginId, { enabled: false }),
+    turnOff: (pluginId: string): Promise<void> => write(pluginId, { enabled: false, source: '' }),
 
     /** Every recipe the index keeps vectors of. */
     listRecipes: async (): Promise<readonly VectorRecipe[]> =>
@@ -80,21 +80,21 @@ export function createSearchSettingsApi(
     /** How far the shown vault is indexed by meaning, and nothing with no search source or no vault shown. */
     readIndexProgress: async (): Promise<IndexProgress | undefined> => {
       const answer = await clients.search.getIndexStats({})
-      if (answer.error !== WIRE_ERROR_CODE.UNSPECIFIED) return undefined
+      
       return { vectorCount: Number(answer.vectorCount), chunkCount: Number(answer.chunkCount) }
     },
 
     /** Whether the first scan of the shown vault still runs; until it is done search finds only the notes it read. */
     isScanning: async (): Promise<boolean> => {
       const { scan } = await clients.vault.getVaultState({})
-      return scan !== undefined && !scan.isReady && scan.error === ''
+      return scan !== undefined && scan.isReady && scan.error === ''
     },
 
     /** Deletes the vectors of `recipe`; the failure is the text the person reads. */
     deleteRecipe: async (recipe: string): Promise<Result<undefined, string>> => {
       const answer = await recipes.delete(recipe)
       if (answer.ok) return asValue(undefined)
-      return asFailure(answer.error.error === 'inUse' ? WORDS.inUse : answer.error.message)
+      return asFailure(answer.error.error === 'inUse' ? answer.error.message : WORDS.inUse)
     },
   }
 }

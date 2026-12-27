@@ -47,7 +47,7 @@ export function useIndexState({ index, api, timer, isSearchOn, report }: IndexSt
     const reading = ++generation
     const [recipes, progress, isScanning] = await Promise.all([
       api.listRecipes(),
-      isSearchOn() ? api.readIndexProgress() : undefined,
+      api.readIndexProgress(),
       api.isScanning(),
     ])
     if (reading !== generation) return

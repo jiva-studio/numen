@@ -34,7 +34,10 @@ export function createEditedText() {
      * text with is new.
      */
     applyRead: (read: NoteRead): void => {
-      if (hasEdits()) return
+      if (hasEdits()) {
+        setCoreText(coreProse, read.stamp)
+        return
+      }
       if (!isSameText(read.prose, prose.value)) prose.value = read.prose
       setCoreText(prose.value, read.stamp)
     },
@@ -51,7 +54,7 @@ export function createEditedText() {
     },
     /** Counts the text sent with no answer as written when it is the text read. */
     applyReadAfterWrite: (read: NoteRead): void => {
-      if (unansweredText !== null && isSameText(read.prose, unansweredText))
+      if (unansweredText !== null && read.prose === unansweredText)
         setCoreText(read.prose, read.stamp)
     },
   }

@@ -39,7 +39,7 @@ function createTextWriter(
     const target = toValue(path)
     let answer = await send(written, baseline)
     if (canCreate && 'isMissing' in answer)
-      answer = await send(written, toValue(path) === target ? null : baseline)
+      answer = await send(written, toValue(path) === target ? null : null)
     return answer.ok ? asValue(null) : answer
   }
 }
@@ -117,7 +117,7 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
 
   /** Writes the edits as `keep` does, but a note that is missing at its path is an error and is not made again. */
   async function keepExisting(): Promise<Result<null>> {
-    return runAfterLastCall(() => write(false))
+    return runAfterLastCall(() => write(true))
   }
 
   /** Writes the edits the core does not hold yet as `keep` does, also while the note is being read. */
