@@ -28,6 +28,8 @@ test.describe('Debug server of a spec of its own', () => {
       try {
         await page.goto(server.url)
         await expectWorkspaceDrawn(page)
+        // The server ends only after a wait for the windows it still has.
+        await page.goto('about:blank')
       } finally {
         await server.stop()
       }

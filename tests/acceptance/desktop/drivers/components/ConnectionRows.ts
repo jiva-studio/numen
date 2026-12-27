@@ -8,8 +8,8 @@ const ROW = 'li.connection-rows__row'
 const CONNECTION = 'Connection'
 /** How long the service may take to list the values of a field; the field is busy until it has. */
 const LISTING_LIMIT_MS = 10_000
-/** How long a list that has arrived may take to show the value searched for. */
-const SHOWING_LIMIT_MS = 1_000
+/** The note in place of the rows when no value matches and the field takes no typed text. */
+const NOTHING_FOUND = '.searchable-list__status'
 
 export class ConnectionRows {
   constructor(private readonly page: Page) {}
@@ -73,12 +73,9 @@ export class ConnectionRows {
       }
       await search.fill(value)
       await expect(button).not.toHaveAttribute('aria-busy', 'true', { timeout: LISTING_LIMIT_MS })
-      if (
-        await listed.waitFor({ timeout: SHOWING_LIMIT_MS }).then(
-          () => true,
-          () => false,
-        )
-      ) {
+      const found = this.page.getByRole('option').filter({ hasText: value })
+      await expect(found.or(this.page.locator(NOTHING_FOUND)).first()).toBeVisible()
+      if (await listed.isVisible()) {
         await listed.click()
         return
       }

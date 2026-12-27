@@ -13,7 +13,7 @@ Given('the service {string} accepts only the key {string}', async ({ person }, n
 Given(
   'the connection {string} of the type {string} for the service {string}',
   async ({ person }, name: string, type: string, service: string) => {
-    await person.connections.addAll([{ name, type, service }])
+    await person.connections.giveAll([{ name, type, service }])
   },
 )
 
@@ -26,7 +26,7 @@ Given('the program {string} is installed on this computer', ({ person }, name: s
 })
 
 Given('the person has the following connections:', async ({ person }, connections: DataTable) => {
-  await person.connections.addAll(readConnectionEntries(connections.raw()))
+  await person.connections.giveAll(readConnectionEntries(connections.raw()))
 })
 
 When(

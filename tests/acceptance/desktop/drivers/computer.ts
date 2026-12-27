@@ -8,6 +8,7 @@ import { DevicesDriver } from './devices.js'
 import type { IdentityComputer } from './identity-seed.js'
 import { IdentityDriver } from './identity.js'
 import { SubscriptionDriver } from './subscription.js'
+import { Markers } from './markers.js'
 import { DEFAULT_VAULT } from './rules.js'
 import { Scenario } from './scenario.js'
 import { SettingsDriver } from './settings.js'
@@ -70,6 +71,7 @@ export class ComputerDriver {
   private shownQr: string | undefined
   private secondFingerprint: string | undefined
   private isSecondRevoked = false
+  private readonly markers = new Markers()
 
   constructor(
     private readonly first: Scenario,
@@ -157,7 +159,8 @@ export class ComputerDriver {
       await expect.poll(() => world.readText(CHECK_VAULT, path)?.trimEnd(), { timeout: ARRIVAL_LIMIT_MS }).toBe(text)
       return
     }
-    await this.owner.sync.expectSettled()
+    const holders = [this.first, ...(this.second === undefined || this.isSecondRevoked ? [] : [this.second.scenario])]
+    for (const holder of holders) await this.markers.exchange(holder, this.checker.scenario)
     expect(world.getEntryKind(CHECK_VAULT, path)).toBeUndefined()
   }
 
@@ -302,7 +305,9 @@ export class ComputerDriver {
     const second = this.requireSecond()
     await second.settings.set(INTERVAL_SETTING, String(seconds), SYNC_PLUGIN_NAME)
     await expect.poll(() => second.scenario.getServer().readPluginSetting(SYNC_PLUGIN, 'syncIntervalSeconds')).toBe(seconds)
-    await this.owner.sync.expectSettled()
+    // The pass of the way back starts the wait of the new interval, so the last marker arrives only because the server tells the computer.
+    await this.markers.exchange(this.first, second.scenario)
+    await this.markers.pass(this.first, second.scenario)
   }
 
   /** Takes the second computer offline for a moment: the server ends its open connections and waits until none is open. */
@@ -335,11 +340,11 @@ export class ComputerDriver {
       .toContain(text)
   }
 
-  /** The copies a conflict makes arrive within a few passes, so the check waits until every computer ran its passes before it looks. */
+  /** A conflict makes its copy in the pass that brings the other version, so the check looks after such a pass has ended. */
   async expectNoConflictCopy(holder: Holder, title: string, vault: string | undefined): Promise<void> {
     const world = this.getScenario(holder.computer).getWorld()
     const name = this.resolveVault(holder.computer, holder.vault ?? vault)
-    await this.owner.sync.expectSettled()
+    await this.markers.exchange(this.getScenario(holder.computer === 'first' ? 'second' : 'first'), this.getScenario(holder.computer))
     expect(findConflictCopies(world.listNoteFiles(name), title)).toEqual([])
   }
 

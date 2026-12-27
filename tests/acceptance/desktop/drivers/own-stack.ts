@@ -17,8 +17,9 @@ const GIB = 1024 ** 3
 const SECONDS_PER_DAY = 24 * 60 * 60
 const START_LIMIT_MS = 90_000
 const STAND_CALL_LIMIT_MS = 180_000
+const PROBE_LIMIT_MS = 10_000
 /** The line the account server logs when a retention sweep ends. */
-const FIRST_SWEEP = 'retention sweep'
+const SWEEP_END = 'retention sweep'
 
 interface RetentionState {
   readonly hasErasure: boolean
@@ -31,6 +32,20 @@ const getAccount = (fingerprint: string): string => {
   const account = fingerprint.replace(/ /g, '').toLowerCase()
   if (!/^[0-9a-f]{32}$/.test(account)) throw new Error('the stand needs a valid account fingerprint')
   return account
+}
+
+/** Repeats the check until it passes. */
+const waitFor = async (what: string, check: () => Promise<unknown>): Promise<void> => {
+  const deadline = Date.now() + START_LIMIT_MS
+  for (;;) {
+    try {
+      await check()
+      return
+    } catch (error) {
+      if (Date.now() > deadline) throw new Error(what + ' did not come within ' + START_LIMIT_MS / 1000 + ' seconds', { cause: error })
+      await wait(250)
+    }
+  }
 }
 
 const getPortBase = (env: NodeJS.ProcessEnv): number => Number(env.NUMEN_SYNC_PORT_BASE ?? 8787)
@@ -66,14 +81,21 @@ const createCompose = (project: string): ComposeCommand => {
   }
 }
 
+const readStartTime = async (container: string): Promise<string> =>
+  (await run('docker', ['inspect', '--format', '{{.State.StartedAt}}', container])).stdout.trim()
+
 export class OwnStack {
   readonly bucketTransfer: BucketTransfer
   private backup: string | undefined
+  /** The snapshot of the data from before the first change the scenario made to the data of every account. */
+  private unchangedData: string | undefined
+  private hasBrokenData = false
 
   constructor(
     project: string,
     private readonly compose = createCompose(project),
     private readonly standUrl = readStandUrl(),
+    private readonly readContainerStart = readStartTime,
   ) {
     this.bucketTransfer = new BucketTransfer(compose)
   }
@@ -91,16 +113,7 @@ export class OwnStack {
   }
 
   private async waitHealthy(): Promise<void> {
-    const deadline = Date.now() + START_LIMIT_MS
-    for (;;) {
-      try {
-        await this.callStand('GET', '/health', undefined, 10_000)
-        return
-      } catch (error) {
-        if (Date.now() > deadline) throw new Error('the sync server is not healthy after the start', { cause: error })
-        await wait(250)
-      }
-    }
+    await waitFor('the sync server', () => this.callStand('GET', '/health', undefined, PROBE_LIMIT_MS))
   }
 
   /** Stops the server: every open stream ends with it. */
@@ -114,28 +127,57 @@ export class OwnStack {
     await this.startServices()
   }
 
-  /**
-   * Recreates the stand after a scenario has changed its services or data, and waits for the first retention sweep of the new account server: it runs
-   * 5 s after the start, and in the next scenario it would delete the vaults of an account that bought a subscription ended long ago.
-   */
+  /** Runs every service a scenario stopped, waits until the servers answer, and puts the data back from before a change of every account. */
   async resetServer(): Promise<void> {
-    try {
-      await this.bucketTransfer.reset()
-    } finally {
-      this.backup = undefined
-      await this.compose(['down', '--volumes', '--remove-orphans'])
-      const since = new Date()
-      await this.compose(['up', '--detach', '--wait', '--pull', 'never'])
-      await this.waitForFirstSweep(since)
-    }
+    if (this.hasBrokenData) throw new Error('a restore of the data of the stand did not end')
+    await this.bucketTransfer.reset()
+    await this.startServices()
+    await this.startAccountServer()
+    if (this.unchangedData !== undefined) await this.callStand('POST', '/snapshots/' + this.unchangedData + '/restore')
+    for (const id of [this.unchangedData, this.backup]) if (id !== undefined) await this.callStand('DELETE', '/snapshots/' + id)
+    this.unchangedData = undefined
+    this.backup = undefined
   }
 
-  private async waitForFirstSweep(since: Date): Promise<void> {
-    const deadline = Date.now() + START_LIMIT_MS
-    while (!(await this.readAccountLog(since)).includes(FIRST_SWEEP)) {
-      if (Date.now() > deadline) throw new Error('the new account server ran no retention sweep')
-      await wait(250)
-    }
+  /** Makes the stand anew, with empty data and new keys. */
+  async recreateServer(): Promise<void> {
+    this.unchangedData = undefined
+    this.backup = undefined
+    this.hasBrokenData = false
+    await this.compose(['down', '--volumes', '--remove-orphans'])
+    await this.compose(['up', '--detach', '--wait', '--pull', 'never'])
+  }
+
+  /** Keeps the data as it is before a change of every account of the stand, which resetServer undoes. */
+  private async keepData(): Promise<void> {
+    this.unchangedData ??= await this.makeSnapshot()
+  }
+
+  private async makeSnapshot(): Promise<string> {
+    const { id } = await this.callStand<{ id: string }>('POST', '/snapshots')
+    return id
+  }
+
+  private async startAccountServer(): Promise<void> {
+    const address = process.env[ENV_ACCOUNT_URL]
+    if (address === undefined || address === '') return
+    await this.compose(['start', 'account'])
+    await waitFor('the account server', async () => {
+      const response = await fetch(address.replace(/\/$/u, '') + '/livez', { signal: AbortSignal.timeout(PROBE_LIMIT_MS) })
+      if (!response.ok) throw new Error('the account server answered ' + response.status)
+    })
+  }
+
+  /**
+   * Waits until the account server has run the retention sweep that follows its start by 5 seconds: the next one runs a day later, and the first
+   * would delete the vaults of an account that buys a subscription ended long ago.
+   */
+  async waitForFirstSweep(): Promise<void> {
+    const container = (await this.compose(['ps', '--quiet', 'account'])).trim()
+    const startedAt = new Date(await this.readContainerStart(container))
+    await waitFor('the first retention sweep', async () => {
+      if (!(await this.readAccountLog(startedAt)).includes(SWEEP_END)) throw new Error('the account server logged no retention sweep')
+    })
   }
 
   private async readAccountLog(since: Date): Promise<string> {
@@ -184,6 +226,7 @@ export class OwnStack {
 
   /** Ends the sessions of every account of the stack. */
   async endSessions(): Promise<void> {
+    await this.keepData()
     await this.callStand('POST', '/sessions/revoke')
   }
 
@@ -200,6 +243,7 @@ export class OwnStack {
 
   /** Ends the entitlements of every account of the stack, purchases and operator grants, the given days ago. */
   async endEntitlements(daysAgo: number): Promise<void> {
+    await this.keepData()
     await this.callStand('POST', '/entitlements/end', { ago_seconds: daysAgo * SECONDS_PER_DAY })
   }
 
@@ -225,10 +269,12 @@ export class OwnStack {
 
   /** Sets the bytes the cloud holds for every account. */
   async setUsage(gigabytes: number): Promise<void> {
+    await this.keepData()
     await this.callStand('POST', '/usage/set', { bytes: Math.round(gigabytes * GIB) })
   }
 
   async addUsage(gigabytes: number): Promise<void> {
+    await this.keepData()
     await this.callStand('POST', '/usage/add', { bytes: Math.round(gigabytes * GIB) })
   }
 
@@ -238,13 +284,13 @@ export class OwnStack {
     for (const { vaultId, fileId } of targets) {
       if (!isRemoteId(vaultId) || !isRemoteId(fileId)) throw new Error('a file target has an invalid vault or file id')
     }
+    await this.keepData()
     await this.callStand('POST', '/removals/forget', { files: targets.map(({ vaultId, fileId }) => ({ vault: vaultId, file: fileId })) })
   }
 
   async makeBackup(): Promise<void> {
     const previous = this.backup
-    const { id } = await this.callStand<{ id: string }>('POST', '/snapshots')
-    this.backup = id
+    this.backup = await this.makeSnapshot()
     if (previous !== undefined) await this.callStand('DELETE', '/snapshots/' + previous)
   }
 
@@ -257,7 +303,9 @@ export class OwnStack {
   async restoreBackup(isTold: boolean): Promise<void> {
     await this.bucketTransfer.finish()
     if (this.backup === undefined) throw new Error('the stand has no backup to restore: make one first')
+    this.hasBrokenData = true
     await this.callStand('POST', '/snapshots/' + this.backup + '/restore')
+    this.hasBrokenData = false
     if (isTold) await this.callStand('POST', '/restore-epochs')
   }
 }

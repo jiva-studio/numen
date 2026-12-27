@@ -114,6 +114,8 @@ step() {
 computer first
 computer second
 printf '# Meadow\n\nThe bees forage on clover.\n' >"$work/first/vault/Meadow.md"
+# Numen Sync sends a file once its last change is 10 seconds old. Hives.md below waits for that; this note is older.
+touch -t 202601010000 "$work/first/vault/Meadow.md"
 on first vault add "$work/first/vault" --name meadow >/dev/null
 on second vault add "$work/second/vault" --name meadow >/dev/null
 

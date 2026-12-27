@@ -1,6 +1,7 @@
 import { Given, When } from '../support/bdd.js'
 
 Given('the person paid for a subscription that ended {int} days ago', async ({ person }, daysAgo: number) => {
+  await person.sync.expectFirstSweep()
   await person.subscription.startPastPurchase(daysAgo)
 })
 
