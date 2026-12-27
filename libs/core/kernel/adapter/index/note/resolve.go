@@ -97,7 +97,7 @@ func (r *resolution) resolve(ctx context.Context, from string, l *domain.Resolve
 			// An identifier names one note globally, so this lookup is not scoped to a
 			// vault. It is the one deliberate exception to the rule that a query without a
 			// vault must not read another vault's notes.
-			if err := r.readIdentified(ctx, []string{l.Target.Value}); err != nil {
+			if err := r.readIdentifiedNotes(ctx, []string{l.Target.Value}); err != nil {
 				return err
 			}
 		}
@@ -299,10 +299,10 @@ func (r *resolution) preloadIdentifiers(ctx context.Context, links []domain.Reso
 			missing = append(missing, id)
 		}
 	}
-	return r.readIdentified(ctx, missing)
+	return r.readIdentifiedNotes(ctx, missing)
 }
 
-func (r *resolution) readIdentified(ctx context.Context, ids []string) error {
+func (r *resolution) readIdentifiedNotes(ctx context.Context, ids []string) error {
 	found, err := loadIdentifiedNotes(ctx, r.statements, ids)
 	if err != nil {
 		return err
