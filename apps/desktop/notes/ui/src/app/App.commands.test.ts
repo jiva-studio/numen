@@ -30,9 +30,31 @@ import { Palette, type PaletteGroup } from '@numen/workbench'
 import { WORDS } from '@/shared/ui/words'
 
 describe('the palette', () => {
+  /** A keystroke taken on the window, and whether the window took it. */
+  const pressKey = (key: string) => {
+    const event = new KeyboardEvent('keydown', { key, ctrlKey: true, cancelable: true })
+    globalThis.dispatchEvent(event)
+    return event
+  }
+
+  const getGroups = (window: Awaited<ReturnType<typeof mountWindow>>) =>
+    (window.findComponent(Palette).props('groups') as readonly { id: string }[]).map(
+      (one) => one.id,
+    )
+
+  it('opens on the search under its own keystroke', async () => {
+    const window = await mountWindow()
+
+    pressKey('k')
+    await settle()
+
+    expect(window.findComponent(Palette).props('isOpen')).toBe(true)
+    expect(getGroups(window)).toStrictEqual([])
+  })
+
   /** The words typed into the search, with the answers back. */
   const runSearch = async (window: Awaited<ReturnType<typeof mountWindowWithPalette>>) => {
-    globalThis.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
+    pressKey('k')
     await settle()
     vi.useFakeTimers()
     try {
@@ -143,6 +165,41 @@ describe('a command reached by its own keystroke', () => {
 
     expect(event.defaultPrevented).toBe(true)
     expect(window.findComponent(Palette).props('words')?.crumb).toBe('Go to note')
+  })
+})
+
+describe('a command reached by a keystroke holding Shift', () => {
+  /** A keystroke taken on the window, and whether the window took it. */
+  const pressKey = (key: string, overrides: Partial<KeyboardEventInit> = {}) => {
+    const event = new KeyboardEvent('keydown', {
+      key,
+      ctrlKey: true,
+      cancelable: true,
+      ...overrides,
+    })
+    globalThis.dispatchEvent(event)
+    return event
+  }
+
+  it('no longer puts the palette up on the letter that puts it up alone', async () => {
+    const window = await mountWindow()
+
+    const event = pressKey('K', { shiftKey: true })
+    await settle()
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(window.findComponent(Palette).props('isOpen')).toBe(false)
+  })
+
+  it('no longer puts the commands up on the letter that puts them up alone', async () => {
+    const window = await mountWindow()
+
+    pressKey('P', { shiftKey: true })
+    await settle()
+
+    // The plex the window opened with is the one it is standing on, which is
+    // what showing the note in the plex leaves in front.
+    expect(window.findComponent(Palette).props('groups')).toStrictEqual([])
   })
 })
 
