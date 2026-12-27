@@ -316,7 +316,6 @@ func TestTheErrorOfSendingAFrameEndsTheTask(t *testing.T) {
 	if done != nil || !errors.Is(err, errClosed) {
 		t.Errorf("RunTask = %v, %v, want %v", done, err, errClosed)
 	}
-
 }
 
 func TestAnswerAndRunProgramBranches(t *testing.T) {

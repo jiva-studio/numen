@@ -500,3 +500,39 @@ func TestAnAnswerThatFailsOrIsBlankIsAnError(t *testing.T) {
 		}
 	}
 }
+
+// stopRecorder starts one program and records whether its context had ended when the program was waited for.
+type stopRecorder struct {
+	ctx       context.Context
+	isStopped bool
+}
+
+func (s *stopRecorder) Start(ctx context.Context, _ Command) (Process, error) {
+	s.ctx = ctx
+	return s, nil
+}
+
+func (*stopRecorder) Output() io.ReadCloser { return io.NopCloser(strings.NewReader("one\ntwo\n")) }
+func (*stopRecorder) Stderr() string        { return "" }
+func (s *stopRecorder) Wait() error {
+	s.isStopped = s.ctx.Err() != nil
+	return nil
+}
+
+func TestTheProgramIsStoppedOnlyWhenAFrameCannotBeSent(t *testing.T) {
+	for _, sendErr := range []error{nil, errors.New("the chat is closed")} {
+		program := new(stopRecorder)
+		deps := newValidDeps()
+		deps.Launcher = program
+		subject, err := New(deps)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = subject.RunTask(t.Context(), connection.Call{}, &contract.TaskRequest{Prompt: "hi"}, func(*contract.TaskFrame) error { return sendErr })
+
+		if !errors.Is(err, sendErr) || program.isStopped != (sendErr != nil) {
+			t.Errorf("a send that returns %v: RunTask = %v, the program is stopped: %v", sendErr, err, program.isStopped)
+		}
+	}
+}
