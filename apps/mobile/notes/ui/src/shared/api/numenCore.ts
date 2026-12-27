@@ -38,6 +38,8 @@ export interface NumenCorePlugin {
   closeAudio(request: { sourceId: string; shouldDiscard: boolean }): Promise<void>
   /** Puts the app behind the one the person used before, still running. */
   moveToBackground(): Promise<void>
+  /** Draws the bars of Android dark or light, or as the phone is set for `system`. */
+  setDarkMode(request: { mode: 'system' | 'light' | 'dark' }): Promise<void>
   /** Sent for each back of Android. While the page listens, the app does nothing else with it. */
   addListener(event: 'back', listener: () => void): Promise<PluginListenerHandle>
   addListener(

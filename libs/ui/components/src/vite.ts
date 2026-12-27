@@ -20,7 +20,7 @@ export const UI_STYLES = fileURLToPath(new URL('../dist/numen-ui.css', import.me
  * The Lightning CSS options of every stylesheet. `light-dark()` stays as written: the window
  * chooses a half with `color-scheme`, which the lowered form does not read.
  */
-export const LIGHTNING_CSS = { exclude: Features.LightDark } as const
+export const KEEP_LIGHT_DARK = { exclude: Features.LightDark } as const
 
 const getBrowserVersion = (major: number, minor = 0): number => (major << 16) | (minor << 8)
 
@@ -38,7 +38,7 @@ export function getNormalCss(css: string): string {
     code: Buffer.from(css),
     minify: true,
     targets: TARGETS,
-    exclude: LIGHTNING_CSS.exclude,
+    exclude: KEEP_LIGHT_DARK.exclude,
     // Stryker disable next-line BooleanLiteral: valid CSS in tests does not trigger recovery
     errorRecovery: true,
   }).code.toString()

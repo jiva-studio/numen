@@ -51,6 +51,7 @@ const plugin = vi.hoisted(() => {
       chatHistoryService: 'test.chat-history.service',
     })),
     openFile: vi.fn(async (_request: { path: string }) => undefined),
+    setDarkMode: vi.fn(async (_request: { mode: string }) => undefined),
   }
 })
 
@@ -179,6 +180,7 @@ async function openThemes(app: Mounted): Promise<void> {
 beforeEach(() => {
   plugin.openAudio.mockClear()
   plugin.closeAudio.mockClear()
+  plugin.setDarkMode.mockClear()
   plugin.openFile.mockReset()
   plugin.openFile.mockResolvedValue(undefined)
   plugin.start.mockReset()
@@ -696,6 +698,12 @@ describe('App and Numen Sync', () => {
     expect(document.getElementById('numen-theme-mode')?.textContent).toContain(
       'color-scheme: light dark',
     )
+    expect(plugin.setDarkMode.mock.calls.map(([request]) => request.mode)).toEqual([
+      'system',
+      'dark',
+      'light',
+      'system',
+    ])
     expect(core.getBodies('WriteAppearance')).toEqual([
       { name: 'preset:numen', mode: 'MODE_DARK' },
       { name: NORD, mode: 'MODE_DARK' },

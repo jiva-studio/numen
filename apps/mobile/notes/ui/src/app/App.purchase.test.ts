@@ -30,6 +30,7 @@ const phone = vi.hoisted(() => ({
   preferences: new Map<string, string>(),
   native: {
     addListener: async () => ({ remove: async () => undefined }),
+    setDarkMode: async () => undefined,
     start: async () => ({}),
   },
   play: {},

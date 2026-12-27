@@ -9,9 +9,9 @@ import type { PluginOption, UserConfig } from 'vite'
  * The Lightning CSS options of every stylesheet a window is built into. `light-dark()` stays as
  * written: the window chooses a half with `color-scheme`, which the lowered form does not read.
  */
-export const LIGHTNING_CSS = { exclude: Features.LightDark } as const
+export const KEEP_LIGHT_DARK = { exclude: Features.LightDark } as const
 
-const CSS_OPTIONS = { lightningcss: LIGHTNING_CSS }
+const CSS_OPTIONS = { lightningcss: KEEP_LIGHT_DARK }
 
 /** The packages every window imports, by their path from the window's folder. */
 const WINDOW_PACKAGES = {

@@ -22,7 +22,7 @@ import type { SettingsScreenState } from '../../model/useSettingsScreen'
 import type { Section } from '../../lib/settings'
 import { WORDS } from '../../words'
 import AccountPage from '../account/AccountPage.vue'
-import DarkModeRow from '../appearance/DarkModeRow.vue'
+import ThemeBlock from '../appearance/ThemeBlock.vue'
 import SubscriptionPage from '../subscription/SubscriptionPage.vue'
 import ChatHistoryBlock from './ChatHistoryBlock.vue'
 import SettingGroups from './SettingGroups.vue'
@@ -123,19 +123,14 @@ function onWrite(name: string, value: SettingValue): void {
       @open="emit('open', $event)"
       @open-link="apis.openLink"
     />
-    <SettingsGroup v-else-if="block === 'theme'">
-      <ValueRow
-        :title="WORDS.theme"
-        :value="themeName"
-        data-testid="theme"
-        @open="emit('open', 'theme')"
-      />
-      <DarkModeRow
-        :mode="apis.themes?.mode.value ?? 'system'"
-        :is-disabled="!apis.themes"
-        @choose="apis.themes?.chooseMode"
-      />
-    </SettingsGroup>
+    <ThemeBlock
+      v-else-if="block === 'theme'"
+      :theme-name="themeName"
+      :mode="apis.themes?.mode.value ?? 'system'"
+      :is-disabled="!apis.themes"
+      @open="emit('open', 'theme')"
+      @choose="apis.themes?.chooseMode"
+    />
     <template v-else-if="block === 'tabTransition'">
       <SettingsGroup>
         <ValueRow
