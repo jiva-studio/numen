@@ -55,8 +55,8 @@ func overwrite(value reflect.Value) {
 			value.SetMapIndex(key, reflect.Zero(value.Type().Elem()))
 		}
 	case reflect.Struct:
-		for i := range value.NumField() {
-			overwrite(value.Field(i))
+		for _, field := range value.Fields() {
+			overwrite(field)
 		}
 	default:
 	}
