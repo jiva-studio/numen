@@ -8,6 +8,7 @@ import (
 )
 
 func TestLocateFilePrefersTheSettingsPathThenTheRegistryFolder(t *testing.T) {
+	t.Parallel()
 	registry := filepath.Join("state", "vaults.json")
 
 	if got, err := settingsadapter.LocateFile("custom.json", registry); err != nil || got != "custom.json" {
@@ -19,6 +20,7 @@ func TestLocateFilePrefersTheSettingsPathThenTheRegistryFolder(t *testing.T) {
 }
 
 func TestLocateThemesPrefersTheThemesPathThenTheRegistryFolder(t *testing.T) {
+	t.Parallel()
 	registry := filepath.Join("state", "vaults.json")
 
 	if got, isSet := settingsadapter.LocateThemes("mine", registry); !isSet || got != "mine" {

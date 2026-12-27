@@ -25,6 +25,7 @@ func findDeclaredSetting(t *testing.T, key string) manifest.Setting {
 }
 
 func TestTheShellDeclaresItsSettingsInTheFormatOfAManifest(t *testing.T) {
+	t.Parallel()
 	for _, key := range []string{
 		"appearance.theme",
 		"appearance.mode",
@@ -42,6 +43,7 @@ func TestTheShellDeclaresItsSettingsInTheFormatOfAManifest(t *testing.T) {
 }
 
 func TestTheDeclarationOfTheShellBreaksNoRuleOfAManifest(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile("app.json")
 	if err != nil {
 		t.Fatal(err)
@@ -74,6 +76,7 @@ func TestTheDeclarationOfTheShellBreaksNoRuleOfAManifest(t *testing.T) {
 }
 
 func TestTheScalesAreRangesWithTheirBoundsAndDefaults(t *testing.T) {
+	t.Parallel()
 	for key, bounds := range map[string][2]float64{
 		"appearance.interfaceScale": {0.8, 2},
 		"appearance.textScale":      {0.8, 1.75},
@@ -92,6 +95,7 @@ func TestTheScalesAreRangesWithTheirBoundsAndDefaults(t *testing.T) {
 }
 
 func TestTheModeAndTheProfileAreEnumsOfTheWordsTheFileUses(t *testing.T) {
+	t.Parallel()
 	for key, want := range map[string][]string{
 		"appearance.mode":     {"system", "light", "dark"},
 		"compute.device":      {"auto", "cpu", "coreml", "cuda", "directml", "rocm"},
@@ -117,6 +121,7 @@ func TestTheModeAndTheProfileAreEnumsOfTheWordsTheFileUses(t *testing.T) {
 }
 
 func TestTheNamingIsABooleanOnByDefault(t *testing.T) {
+	t.Parallel()
 	declared := findDeclaredSetting(t, "naming.syncTitleAndFilename")
 	if declared.Type != "boolean" || declared.Default != true {
 		t.Errorf("the naming is %s defaulting to %v", declared.Type, declared.Default)
@@ -124,6 +129,7 @@ func TestTheNamingIsABooleanOnByDefault(t *testing.T) {
 }
 
 func TestTheThemeListsItsOptionsFromTheRegistryOfInstalledThemes(t *testing.T) {
+	t.Parallel()
 	declared := findDeclaredSetting(t, "appearance.theme")
 	if declared.OptionsFrom != "themes" {
 		t.Errorf("the theme lists its options from %q", declared.OptionsFrom)
@@ -137,6 +143,7 @@ func TestTheThemeListsItsOptionsFromTheRegistryOfInstalledThemes(t *testing.T) {
 }
 
 func TestTheSettingsThatApplyWhileFocusedCarryThePreviewFlag(t *testing.T) {
+	t.Parallel()
 	if !findDeclaredSetting(t, "appearance.theme").Preview {
 		t.Error("the theme is not previewed while focused")
 	}
@@ -146,6 +153,7 @@ func TestTheSettingsThatApplyWhileFocusedCarryThePreviewFlag(t *testing.T) {
 }
 
 func TestEveryDefaultOfTheShellIsReadFromTheDeclaration(t *testing.T) {
+	t.Parallel()
 	file := settings.DefaultFile()
 	for _, declared := range settings.GetAppDeclaration() {
 		if declared.Default == nil {
@@ -160,6 +168,7 @@ func TestEveryDefaultOfTheShellIsReadFromTheDeclaration(t *testing.T) {
 }
 
 func TestTheSettingsOfTheShellAreDeclaredForThePaletteWithTheirIcon(t *testing.T) {
+	t.Parallel()
 	for _, key := range []string{
 		"appearance.theme",
 		"appearance.mode",
@@ -180,6 +189,7 @@ func TestTheSettingsOfTheShellAreDeclaredForThePaletteWithTheirIcon(t *testing.T
 }
 
 func TestEverySettingFlaggedForThePaletteIsABooleanAnEnumOrARange(t *testing.T) {
+	t.Parallel()
 	for _, declared := range settings.GetAppDeclaration() {
 		if !declared.Palette {
 			continue
@@ -197,6 +207,7 @@ func TestEverySettingFlaggedForThePaletteIsABooleanAnEnumOrARange(t *testing.T) 
 }
 
 func TestTheEditorSettingsAreDeclaredWithTheirTypeBoundsAndDefaults(t *testing.T) {
+	t.Parallel()
 	type bounds struct {
 		min, max, step float64
 	}
@@ -232,6 +243,7 @@ func TestTheEditorSettingsAreDeclaredWithTheirTypeBoundsAndDefaults(t *testing.T
 }
 
 func TestTheFontFamilyOffersTheFaceOfTheThemeFirstThenSansSerifAndMono(t *testing.T) {
+	t.Parallel()
 	declared := findDeclaredSetting(t, "editor.fontFamily")
 	var values, titles []string
 	for _, option := range declared.Options {
@@ -247,6 +259,7 @@ func TestTheFontFamilyOffersTheFaceOfTheThemeFirstThenSansSerifAndMono(t *testin
 }
 
 func TestTheEditorSettingsAreDeclaredInTheOrderOfTheEditorGroup(t *testing.T) {
+	t.Parallel()
 	var got []string
 	for _, declared := range settings.GetAppDeclaration() {
 		if strings.HasPrefix(declared.Key, "editor.") {
@@ -260,6 +273,7 @@ func TestTheEditorSettingsAreDeclaredInTheOrderOfTheEditorGroup(t *testing.T) {
 }
 
 func TestTheEditorSettingsAreDeclaredForThePaletteWithTheirIconAndNoPreview(t *testing.T) {
+	t.Parallel()
 	for _, key := range []string{"editor.fontSize", "editor.fontFamily", "editor.lineHeight", "editor.lineNumbers", "editor.highlightActiveLine", "editor.softWrap"} {
 		declared := findDeclaredSetting(t, key)
 		if !declared.Palette {
@@ -275,6 +289,7 @@ func TestTheEditorSettingsAreDeclaredForThePaletteWithTheirIconAndNoPreview(t *t
 }
 
 func TestTheReadingSizeKeepsItsKeyAndBoundsAndNamesBooksAndDocuments(t *testing.T) {
+	t.Parallel()
 	declared := findDeclaredSetting(t, "appearance.textScale")
 	if declared.Title != "Reading size" {
 		t.Errorf("the scale of the text is titled %q", declared.Title)
@@ -285,6 +300,7 @@ func TestTheReadingSizeKeepsItsKeyAndBoundsAndNamesBooksAndDocuments(t *testing.
 }
 
 func TestTheShellDeclaresTheGroupsOfItsEditorAndSearchSettings(t *testing.T) {
+	t.Parallel()
 	groups := settings.GetAppSettingGroups()
 	titles := map[string]string{}
 	for _, one := range groups {
@@ -312,6 +328,7 @@ func TestTheShellDeclaresTheGroupsOfItsEditorAndSearchSettings(t *testing.T) {
 }
 
 func TestEverySettingOfTheShellNamesADeclaredGroupOrNone(t *testing.T) {
+	t.Parallel()
 	declared := map[string]bool{}
 	for _, one := range settings.GetAppSettingGroups() {
 		declared[one.ID] = true
@@ -362,6 +379,7 @@ func TestEverySettingOfTheShellNamesADeclaredGroupOrNone(t *testing.T) {
 }
 
 func TestDmabufRendererStaysOnByDefaultAndNamesRestart(t *testing.T) {
+	t.Parallel()
 	declared := findDeclaredSetting(t, "performance.disableDmabufRenderer")
 	if declared.Default != false {
 		t.Errorf("the default is %v, want false", declared.Default)

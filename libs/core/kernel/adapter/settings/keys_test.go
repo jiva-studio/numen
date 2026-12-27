@@ -9,6 +9,7 @@ import (
 )
 
 func TestCredentialsFileIsUnsetWhereNothingWasChosen(t *testing.T) {
+	t.Parallel()
 	missing := filepath.Join(t.TempDir(), "numen.json")
 	other := filepath.Join(t.TempDir(), "numen.json")
 	if err := os.WriteFile(other, []byte(`{"v":1,"app":{"keys":{"credentialsFile":"secret"}}}`), 0o600); err != nil {
@@ -23,6 +24,7 @@ func TestCredentialsFileIsUnsetWhereNothingWasChosen(t *testing.T) {
 }
 
 func TestCredentialsFileChoiceIsReadBackAfterWrite(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "numen.json")
 
 	for _, value := range []string{settings.CredentialsFilePassphrase, settings.CredentialsFilePlaintext} {

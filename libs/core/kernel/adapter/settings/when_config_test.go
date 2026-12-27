@@ -9,6 +9,7 @@ import (
 )
 
 func TestTheConfigOfAConditionIsTheResolvedValueOrTheDefaultOfEachSetting(t *testing.T) {
+	t.Parallel()
 	app := []plugin.Setting{
 		{Key: "editor.lineNumbers", DefaultJSON: "false", ValueJSON: "true"},
 		{Key: "theme", DefaultJSON: `"dusk"`},

@@ -7,6 +7,7 @@ import (
 )
 
 func TestTheFolderForNewVaultsIsEmptyWhereNothingWasSet(t *testing.T) {
+	t.Parallel()
 	file := settings.DefaultFile()
 
 	if got := settings.GetNewVaultsFolder(file); got != "" {
@@ -15,6 +16,7 @@ func TestTheFolderForNewVaultsIsEmptyWhereNothingWasSet(t *testing.T) {
 }
 
 func TestTheFolderForNewVaultsIsReadFromTheFile(t *testing.T) {
+	t.Parallel()
 	file := readFileWith(t, `{"app":{"vaults":{"folder":"/srv/vaults"}}}`)
 
 	if got := settings.GetNewVaultsFolder(file); got != "/srv/vaults" {
@@ -23,6 +25,7 @@ func TestTheFolderForNewVaultsIsReadFromTheFile(t *testing.T) {
 }
 
 func TestNewVaultsFolder_AfterRewrite_IsUnchanged(t *testing.T) {
+	t.Parallel()
 	file := readFileWith(t, `{"app":{"vaults":{"folder":"/srv/vaults"}}}`)
 
 	written, err := file.WriteJSON()
@@ -37,6 +40,7 @@ func TestNewVaultsFolder_AfterRewrite_IsUnchanged(t *testing.T) {
 }
 
 func TestAFolderForNewVaultsThatIsNotTextIsIgnored(t *testing.T) {
+	t.Parallel()
 	file := readFileWith(t, `{"app":{"vaults":{"folder":7}}}`)
 
 	if got := settings.GetNewVaultsFolder(file); got != "" {

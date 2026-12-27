@@ -22,6 +22,7 @@ func hasNotice(notices []string, words ...string) bool {
 }
 
 func TestAScaleOutsideItsBoundsIsReadAndIgnoredWithANotice(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"app":{"appearance":{"textScale":9,"mode":"dark"}}}`))
 	if err != nil {
 		t.Fatalf("the file was refused: %v", err)
@@ -38,6 +39,7 @@ func TestAScaleOutsideItsBoundsIsReadAndIgnoredWithANotice(t *testing.T) {
 }
 
 func TestAValueOfTheWrongTypeInTheShellIsReadAndIgnoredWithANotice(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"app":{"appearance":{"textScale":"big"},"naming":{"syncTitleAndFilename":"yes"}}}`))
 	if err != nil {
 		t.Fatalf("the file was refused: %v", err)
@@ -54,6 +56,7 @@ func TestAValueOfTheWrongTypeInTheShellIsReadAndIgnoredWithANotice(t *testing.T)
 }
 
 func TestAnUndeclaredKeyOfTheAppearanceIsReadAndIgnoredWithANotice(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"app":{"appearance":{"tint":"warm","mode":"dark"}}}`))
 	if err != nil {
 		t.Fatalf("the file was refused: %v", err)
@@ -67,6 +70,7 @@ func TestAnUndeclaredKeyOfTheAppearanceIsReadAndIgnoredWithANotice(t *testing.T)
 }
 
 func TestAFileWithInvalidValuesIsNotRewrittenBecauseOfThem(t *testing.T) {
+	t.Parallel()
 	const body = `{"app":{"appearance":{"textScale":9,"tint":"warm"}},"md.numen.ghost":{"x":1}}`
 	path := write(t, body)
 	cfg, err := openAt(path)
@@ -84,6 +88,7 @@ func TestAFileWithInvalidValuesIsNotRewrittenBecauseOfThem(t *testing.T) {
 }
 
 func TestAValidFileProducesNoNotice(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"v":1,"app":{"appearance":{"textScale":1.5,"mode":"dark"}},"md.numen.sample.speech":{"model":"small"}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -95,6 +100,7 @@ func TestAValidFileProducesNoNotice(t *testing.T) {
 }
 
 func TestAThemeThatIsNotInstalledIsIgnoredWithANotice(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"app":{"appearance":{"theme":"mine:absent"}}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -109,6 +115,7 @@ func TestAThemeThatIsNotInstalledIsIgnoredWithANotice(t *testing.T) {
 }
 
 func TestAnUndeclaredKeyOfAPluginIsIgnoredWithANotice(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"md.numen.sample.speech":{"model":"small","mistyped":1}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -124,6 +131,7 @@ func TestAnUndeclaredKeyOfAPluginIsIgnoredWithANotice(t *testing.T) {
 }
 
 func TestAPluginValueOfTheWrongTypeIsIgnoredWithANotice(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"md.numen.sample.speech":{"maxTokens":"many","model":"small"}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -139,6 +147,7 @@ func TestAPluginValueOfTheWrongTypeIsIgnoredWithANotice(t *testing.T) {
 }
 
 func TestAPluginValueThatIsNoOptionIsIgnoredWithANotice(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"md.numen.sample.speech":{"model":"huge"}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -153,6 +162,7 @@ func TestAPluginValueThatIsNoOptionIsIgnoredWithANotice(t *testing.T) {
 }
 
 func TestAPluginNumberOutsideItsRangeIsIgnoredWithANotice(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"md.numen.sample.speech":{"temperature":5}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -167,6 +177,7 @@ func TestAPluginNumberOutsideItsRangeIsIgnoredWithANotice(t *testing.T) {
 }
 
 func TestAnObjectOfAnUnknownOwnerIsIgnoredWithANotice(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"md.numen.ghost":{"model":"small"}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -181,6 +192,7 @@ func TestAnObjectOfAnUnknownOwnerIsIgnoredWithANotice(t *testing.T) {
 }
 
 func TestAnEditorValueOutsideItsBoundsIsReadAndIgnoredWithANoticeThatNamesTheBound(t *testing.T) {
+	t.Parallel()
 	for _, body := range []string{
 		`{"app":{"editor":{"fontSize":33}}}`,
 		`{"app":{"editor":{"fontSize":9}}}`,
@@ -198,6 +210,7 @@ func TestAnEditorValueOutsideItsBoundsIsReadAndIgnoredWithANoticeThatNamesTheBou
 }
 
 func TestTheDefaultOfAnEditorSettingStaysInForceWhenItsValueIsIgnored(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"app":{"editor":{"fontSize":99,"lineHeight":"tall","softWrap":"yes","lineNumbers":1,"fontFamily":false}}}`))
 	if err != nil {
 		t.Fatalf("the file was refused: %v", err)
@@ -222,6 +235,7 @@ func TestTheDefaultOfAnEditorSettingStaysInForceWhenItsValueIsIgnored(t *testing
 }
 
 func TestAValidFileOfTheEditorGroupProducesNoNotice(t *testing.T) {
+	t.Parallel()
 	cfg, err := openAt(write(t, `{"v":1,"app":{"editor":{"fontSize":20,"fontFamily":"serif","lineHeight":1.8,"lineNumbers":true,"softWrap":false}}}`))
 	if err != nil {
 		t.Fatal(err)
