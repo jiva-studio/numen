@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -54,7 +56,17 @@ func TestAPhoneThatNeverChoseTheAccountServerReportsAPaidPurchase(t *testing.T) 
 	p := startPhone(t, dir, newMemoryKeyVault())
 	createIdentity(t, p)
 
-	answer := p.ask(t, "/"+p.core.GetServiceName("account")+"/ReportStorePurchase", map[string]any{"store": "googlePlay", "purchaseToken": "invented-token"})
+	// The host meets the requirement identity of the account plugin after CreateIdentity answers, so a call before that
+	// is refused.
+	path := "/" + p.core.GetServiceName("account") + "/ReportStorePurchase"
+	purchase := map[string]any{"store": "googlePlay", "purchaseToken": "invented-token"}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	waitFor(ctx, t, "the account plugin to see the identity", func() bool {
+		status, body := p.send(t, path, purchase, true)
+		return status != http.StatusServiceUnavailable || !strings.Contains(string(body), "requirement_unmet")
+	})
+	answer := p.ask(t, path, purchase)
 
 	if subscription := asMap(t, answer["subscription"]); subscription["phase"] != "active" || subscription["plan"] != "plus" {
 		t.Errorf("ReportStorePurchase answered %v, want the active subscription on the plan plus", answer)
