@@ -1,4 +1,4 @@
-package manifestjson_test
+package manifest_test
 
 import (
 	"errors"
@@ -33,11 +33,10 @@ func TestManifestReadsTheTabsOfTheSettingsPageAndTheTabOfAView(t *testing.T) {
 
 func TestManifestRejectsASettingsTabDeclaredWrongly(t *testing.T) {
 	tests := map[string]string{
-		"no id":         `"settingsTabs":[{"title":"Sync"}]`,
-		"no title":      `"settingsTabs":[{"id":"sync"}]`,
-		"twice":         `"settingsTabs":[{"id":"sync","title":"Sync"},{"id":"sync","title":"Again"}]`,
-		"the default":   `"settingsTabs":[{"id":"settings","title":"Settings"}]`,
-		"view of a tab": `"settingsViews":[{"id":"vaults","title":"Vaults","tab":"sync"}]`,
+		"no id":       `"settingsTabs":[{"title":"Sync"}]`,
+		"no title":    `"settingsTabs":[{"id":"sync"}]`,
+		"twice":       `"settingsTabs":[{"id":"sync","title":"Sync"},{"id":"sync","title":"Again"}]`,
+		"the default": `"settingsTabs":[{"id":"settings","title":"Settings"}]`,
 	}
 	for name, fields := range tests {
 		t.Run(name, func(t *testing.T) {

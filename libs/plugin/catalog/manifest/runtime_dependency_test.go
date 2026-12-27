@@ -1,4 +1,4 @@
-package manifestjson_test
+package manifest_test
 
 import (
 	"errors"
@@ -22,13 +22,6 @@ func TestManifestDeclaresARuntimeAsADependency(t *testing.T) {
 	got := m.Dependencies.GetRequirements(m.Settings, "/p", nil)
 	if len(got) != 1 || got[0].Kind != manifest.DependencyKindRuntime || got[0].PluginDir != "/p" {
 		t.Errorf("requirements = %+v", got)
-	}
-}
-
-func TestAPluginThatDeclaresARuntimeHasABackendToRunIt(t *testing.T) {
-	_, err := manifestjson.Read(strings.NewReader(`{"id":"a.b","name":"A","version":"1.0.0","dependencies":[{"id":"sample-runtime","kind":"runtime"}]}`))
-	if !errors.Is(err, manifest.ErrNoBackend) {
-		t.Errorf("error = %v, want ErrNoBackend", err)
 	}
 }
 

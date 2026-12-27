@@ -1,4 +1,4 @@
-package manifestjson_test
+package manifest_test
 
 import (
 	"errors"

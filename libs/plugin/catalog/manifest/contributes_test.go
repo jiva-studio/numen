@@ -112,6 +112,7 @@ func TestCheckThemeFileAndThemeIssues(t *testing.T) {
 		"unclean":        {"a//n.css", "not a clean relative path"},
 		"dotdot":         {"..", "leaves the plugin folder"},
 		"dotdot prefix":  {"../n.css", "leaves the plugin folder"},
+		"nested dotdot":  {"a/../../n.css", "not a clean relative path"},
 		"wrong ext":      {"n.txt", "not a .css stylesheet"},
 		"bare extension": {".css", "not a .css stylesheet"},
 		"dir bare ext":   {"a/.css", "not a .css stylesheet"},
@@ -123,6 +124,8 @@ func TestCheckThemeFileAndThemeIssues(t *testing.T) {
 	}
 
 	for name, themes := range map[string]string{
+		"empty id":           `[{"id":"","name":"N","file":"n.css"}]`,
+		"no file":            `[{"id":"n","name":"N"}]`,
 		"capital id":         `[{"id":"Night","name":"N","file":"n.css"}]`,
 		"duplicate id":       `[{"id":"n","name":"N","file":"n.css"},{"id":"n","name":"M","file":"m.css"}]`,
 		"blank name":         `[{"id":"n","name":" ","file":"n.css"}]`,

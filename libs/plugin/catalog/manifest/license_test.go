@@ -16,7 +16,7 @@ func readLicenses(licenses string) (manifest.Manifest, error) {
 func TestAManifestDeclaresLicenses(t *testing.T) {
 	m, err := readLicenses(
 		`{"id":"supporter","title":"Supporter","description":"Shows the Supporter badge","offlineGraceDays":14,` +
-			`"providers":[{"provider":"creem","productId":"prod_supporter"},{"provider":"dodo","url":"https://checkout.dodopayments.com/buy/pdt_supporter"}]},` +
+			`"providers":[{"provider":"creem","productId":"prod_supporter","url":"https://creem.io/buy/supporter"},{"provider":"dodo","url":"https://checkout.dodopayments.com/buy/pdt_supporter"}]},` +
 			`{"id":"custom-pro","description":"Unlocks pro export"}`,
 	)
 	if err != nil {
@@ -34,7 +34,7 @@ func TestAManifestDeclaresLicenses(t *testing.T) {
 		t.Errorf("first license offlineGraceDays = %v, want 14", got[0].OfflineGraceDays)
 	}
 	wantProviders := []manifest.LicenseProvider{
-		{Provider: manifest.LicenseProviderCreem, ProductID: "prod_supporter"},
+		{Provider: manifest.LicenseProviderCreem, ProductID: "prod_supporter", URL: "https://creem.io/buy/supporter"},
 		{Provider: manifest.LicenseProviderDodo, URL: "https://checkout.dodopayments.com/buy/pdt_supporter"},
 	}
 	if len(got[0].Providers) != 2 || got[0].Providers[0] != wantProviders[0] || got[0].Providers[1] != wantProviders[1] {

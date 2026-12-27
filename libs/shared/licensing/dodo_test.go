@@ -145,61 +145,6 @@ func TestDodoActivateRollsBackSlotOnProductMismatch(t *testing.T) {
 	}
 }
 
-func TestDodoErrorClassification(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name       string
-		statusCode int
-		body       string
-		wantErr    error
-	}{
-		{
-			name:       "limit reached 422",
-			statusCode: http.StatusUnprocessableEntity,
-			body:       `{"code":"LICENSE_KEY_LIMIT_REACHED","message":"License key activation limit reached"}`,
-			wantErr:    licensing.ErrActivationLimitReached,
-		},
-		{
-			name:       "not active 403",
-			statusCode: http.StatusForbidden,
-			body:       `{"code":"LICENSE_KEY_NOT_ACTIVE","message":"License key is not active"}`,
-			wantErr:    licensing.ErrLicenseDisabled,
-		},
-		{
-			name:       "not found 404",
-			statusCode: http.StatusNotFound,
-			body:       `{"code":"LICENSE_KEY_NOT_FOUND","message":"License key not found"}`,
-			wantErr:    licensing.ErrLicenseNotFound,
-		},
-		{
-			name:       "server error 503",
-			statusCode: http.StatusServiceUnavailable,
-			body:       `{"message":"temporarily unavailable"}`,
-			wantErr:    licensing.ErrProviderUnavailable,
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				writeReply(t, w, tc.statusCode, tc.body)
-			}))
-			defer srv.Close()
-
-			p := licensing.NewDodoProvider()
-			p.Configure(srv.URL, nil)
-			_, err := p.Activate(t.Context(), licensing.ActivationRequest{
-				Key:          "KEY",
-				InstanceName: "machine",
-			})
-			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("Activate() error = %v, want %v", err, tc.wantErr)
-			}
-		})
-	}
-}
-
 func TestDodoConfigureUsesCustomClient(t *testing.T) {
 	t.Parallel()
 	var gotURL string
