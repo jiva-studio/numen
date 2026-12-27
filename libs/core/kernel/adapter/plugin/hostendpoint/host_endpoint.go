@@ -16,6 +16,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/connections"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
@@ -41,7 +42,7 @@ type Endpoint struct {
 	tasks       taskLeases
 	server      *http.Server
 	serveResult chan error
-	connections *openConnections
+	connections *connections.Tracker
 }
 
 // Open starts serving the host service on the address, which is a
@@ -58,7 +59,7 @@ func Open(ctx context.Context, address string, callers Callers, accounts Account
 	if !ok {
 		return nil, errors.Join(fmt.Errorf("%w: %s", errNotTCP, listener.Addr()), listener.Close())
 	}
-	endpoint := &Endpoint{callers: callers, serveResult: make(chan error, 1), connections: newOpenConnections()}
+	endpoint := &Endpoint{callers: callers, serveResult: make(chan error, 1), connections: connections.NewTracker()}
 
 	gate := endpoint.newPermissionOption()
 	mux := http.NewServeMux()
@@ -81,7 +82,7 @@ func Open(ctx context.Context, address string, callers Callers, accounts Account
 	mux.Handle(numenv1connect.NewHostProcessServiceHandler(&processEndpoint{endpoint: endpoint}, gate))
 	mux.Handle(numenv1connect.NewLogServiceHandler(&logsEndpoint{endpoint: endpoint}, gate))
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		endpoint.connections.startCall(r.Context())
+		endpoint.connections.StartCall(r.Context())
 		if pluginID, err := endpoint.Authenticate(r.Header.Get("Authorization")); err == nil {
 			caller := plugin.Caller{PluginID: pluginID}
 			r = r.WithContext(plugin.WithCaller(r.Context(), caller))
@@ -90,7 +91,7 @@ func Open(ctx context.Context, address string, callers Callers, accounts Account
 	})
 	endpoint.server = &http.Server{
 		Addr: linked.String(), Handler: handler, ReadHeaderTimeout: hostEndpointHeaderTimeout,
-		ConnState: endpoint.connections.track, ConnContext: endpoint.connections.addToContext,
+		ConnState: endpoint.connections.Track, ConnContext: endpoint.connections.AddToContext,
 	}
 	go func() {
 		defer close(endpoint.serveResult)
@@ -116,7 +117,7 @@ func (e *Endpoint) GetPort() int {
 func (e *Endpoint) Close(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, hostEndpointShutdownTolerance)
 	defer cancel()
-	e.connections.closeWithoutCall()
+	e.connections.CloseWithoutCall()
 	if err := e.server.Shutdown(ctx); err != nil {
 		return fmt.Errorf("close host endpoint: %w", errors.Join(err, e.server.Close()))
 	}

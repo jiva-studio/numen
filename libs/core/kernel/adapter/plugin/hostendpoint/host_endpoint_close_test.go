@@ -2,12 +2,9 @@ package hostendpoint
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net"
-	"net/http"
-	"os"
 	"testing"
 	"time"
 
@@ -43,11 +40,21 @@ func TestCloseEndsAConnectionWithoutARequestAndLetsARunningCallEnd(t *testing.T)
 				t.Fatalf("the call returned %v before the window opened the vault", err)
 			}
 			closeResult := make(chan error, 1)
+			connectionEnd := make(chan struct{})
+			go func() {
+				defer close(connectionEnd)
+				// A connection the server never accepted ends with a reset and not with the end of the stream.
+				if _, err := io.Copy(io.Discard, conn); err != nil {
+					t.Log(err)
+				}
+			}()
 
 			go func() { closeResult <- endpoint.Close(context.WithoutCancel(t.Context())) }()
 
-			if err := readUntilClosed(conn); err != nil {
-				t.Error(err)
+			select {
+			case <-connectionEnd:
+			case <-time.After(10 * time.Second):
+				t.Error("the connection without a request stayed open")
 			}
 			select {
 			case err := <-closeResult:
@@ -65,24 +72,6 @@ func TestCloseEndsAConnectionWithoutARequestAndLetsARunningCallEnd(t *testing.T)
 	}
 }
 
-func TestAConnectionOpenedDuringTheCloseIsClosed(t *testing.T) {
-	t.Parallel()
-	connections := newOpenConnections()
-	client, server := net.Pipe()
-	t.Cleanup(func() {
-		if err := client.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-
-	connections.closeWithoutCall()
-	connections.track(server, http.StateNew)
-
-	if err := readUntilClosed(client); err != nil {
-		t.Error(err)
-	}
-}
-
 func dialEndpoint(t *testing.T, endpoint *Endpoint) net.Conn {
 	t.Helper()
 	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", fmt.Sprintf("127.0.0.1:%d", endpoint.GetPort()))
@@ -95,15 +84,4 @@ func dialEndpoint(t *testing.T, endpoint *Endpoint) net.Conn {
 		}
 	})
 	return conn
-}
-
-func readUntilClosed(conn net.Conn) error {
-	if err := conn.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
-		return err
-	}
-	// A connection the server never accepted ends with a reset and not with the end of the stream.
-	if _, err := io.Copy(io.Discard, conn); errors.Is(err, os.ErrDeadlineExceeded) {
-		return fmt.Errorf("the connection stayed open: %w", err)
-	}
-	return nil
 }
