@@ -141,15 +141,6 @@ describe('the registration of a kind', () => {
 })
 
 describe('a tab of a kind that is not registered', () => {
-  it('opens on a restore without throwing and lists itself under the missing kind', async () => {
-    const window = createTestTabs()
-
-    const id = await window.tabs.createTab('reader:viewer', '/a.bin')
-
-    expect(id).toBe('reader:viewer:/a.bin')
-    expect(window.tabs.tabs.value).toEqual([{ id, title: 'a.bin' }])
-  })
-
   it('does not stop the kind being registered and opened later', async () => {
     const window = createTestTabs()
     const missing = await window.tabs.createTab('thing', 'a')

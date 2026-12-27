@@ -20,7 +20,6 @@
     "plugins/numen-sync/backend/testsupport/synctest",
     "plugins/numen-sync/backend/usecase/finalpass",
     "plugins/numen-sync/backend/usecase/lifecycle",
-    "plugins/numen-sync/backend/usecase/localchanges",
     "plugins/numen-sync/backend/usecase/preview",
     "plugins/numen-sync/backend/usecase/resolveconflict",
     "plugins/numen-sync/backend/usecase/syncvault",

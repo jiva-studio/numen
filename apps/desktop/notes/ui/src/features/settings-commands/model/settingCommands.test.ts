@@ -631,7 +631,7 @@ describe('windowConfig and windowPalette', () => {
     })
   })
 
-  it('previews appearance settings and reloads appearance only when an appearance setting is written', async () => {
+  it('previews appearance settings, restores the appearance for an empty item and reloads it only when an appearance setting is written', async () => {
     const showThemePreview = vi.fn()
     const showModePreview = vi.fn()
     const showSizePreview = vi.fn()
@@ -678,6 +678,9 @@ describe('windowConfig and windowPalette', () => {
 
     palette.lists.applyItemPreview('setting:app:appearance.theme', 'preset:dracula')
     expect(showThemePreview).toHaveBeenCalledExactlyOnceWith('preset:dracula')
+
+    palette.lists.applyItemPreview('setting:app:appearance.theme', '')
+    expect(restore).toHaveBeenCalledExactlyOnceWith()
 
     palette.lists.applyItemPreview('setting:app:appearance.mode', 'light')
     palette.lists.applyItemPreview('setting:app:appearance.mode', 'invalid')
