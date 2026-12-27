@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -91,6 +92,11 @@ func openCLIOrchard(t *testing.T) cliOrchard {
 	plugin := &indexReader{}
 	pluginDir, port := serveOutlinePlugin(t, plugin)
 	plugin.host = openOutlineHost(t, pluginDir, port, &applicationLog{}, plugin.setToken)
+	return registerCLIOrchard(t, plugin)
+}
+
+func registerCLIOrchard(t *testing.T, plugin *indexReader) cliOrchard {
+	t.Helper()
 	// The path of a socket is limited to about 100 bytes, which a test folder can pass, so it is relative.
 	t.Chdir(t.TempDir())
 	cfg := container.NewTestInstallation(container.Config{
@@ -147,6 +153,71 @@ func TestServeDeliversTheLastEventsToThePluginsWhileTheIndexIsOpen(t *testing.T)
 		t.Fatalf("serve: %v", err)
 	}
 	o.requireReads(t)
+}
+
+// errorList keeps the errors the plugin host reports.
+type errorList struct {
+	mu   sync.Mutex
+	errs []error
+}
+
+func (l *errorList) add(err error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.errs = append(l.errs, err)
+}
+
+func (l *errorList) take() []error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	errs := l.errs
+	l.errs = nil
+	return errs
+}
+
+func TestServeEndsCleanlyAndReportsAPluginThatCannotStartOnItsLastEvent(t *testing.T) {
+	pluginDir, _ := serveOutlinePlugin(t, &indexReader{})
+	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", pluginDir)
+	reported := &errorList{}
+	host.Supervision.Failures.SetErrorHandler(reported.add)
+	o := registerCLIOrchard(t, &indexReader{host: host})
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	done := make(chan error, 1)
+	go func() { done <- o.run(ctx, io.Discard, "serve", "orchard") }()
+	wiretest.WaitUntil(t, "the first indexing to start the plugin", func() bool { return len(reported.take()) > 0 })
+
+	o.emitFilesChanged()
+	stop()
+
+	if err := <-done; err != nil {
+		t.Errorf("serve: %v, want nil: every plugin stopped", err)
+	}
+	if errs := reported.take(); len(errs) != 1 || !strings.Contains(errs[0].Error(), "activate plugin "+outlinePluginID) {
+		t.Errorf("reported %v, want the failed start of the plugin once", errs)
+	}
+}
+
+// stuckPipe is the input of a plugin process that cannot be closed.
+type stuckPipe struct{ err error }
+
+func (p stuckPipe) Close() error { return p.err }
+
+func TestServeFailsWhereAPluginDoesNotStop(t *testing.T) {
+	o := openCLIOrchard(t)
+	stuck := errors.New("the pipe of the plugin did not close")
+	o.host.Supervision.Processes.HoldStdin("md.test.stuck", 1, stuckPipe{err: stuck})
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	done := make(chan error, 1)
+	go func() { done <- o.run(ctx, io.Discard, "serve", "orchard") }()
+	wiretest.WaitUntil(t, "the first indexing to reach the plugin", func() bool { return len(o.plugin.takeReads()) > 0 })
+
+	stop()
+
+	if err := <-done; !errors.Is(err, stuck) {
+		t.Errorf("serve: %v, want %v", err, stuck)
+	}
 }
 
 // lineHook runs a function once, when the command prints a line that holds the text.
