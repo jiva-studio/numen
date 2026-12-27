@@ -35,6 +35,7 @@ func readWidth(t *testing.T, db *DB) (int, string) {
 // Fitting the vector index is all or nothing: a step that fails is reported, and
 // the index keeps the width and the recipe it held.
 func TestAFitThatFailsPreservesTheVectorIndexAsItWas(t *testing.T) {
+	t.Parallel()
 	for _, step := range []struct {
 		name   string
 		breaks func(string) bool
@@ -75,6 +76,7 @@ func TestAFitThatFailsPreservesTheVectorIndexAsItWas(t *testing.T) {
 
 // held.
 func TestAWidthOfNoDimensionsIsRefused(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	fit(t, db, testRecipe)
 
@@ -91,6 +93,7 @@ func TestAWidthOfNoDimensionsIsRefused(t *testing.T) {
 
 // An index without a vector index receives one of the requested width.
 func TestAnIndexWithoutAVectorIndexIsGivenOne(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	if _, err := db.write.ExecContext(t.Context(), `DROP TABLE chunks_vec`); err != nil {
 		t.Fatal(err)
@@ -106,6 +109,7 @@ func TestAnIndexWithoutAVectorIndexIsGivenOne(t *testing.T) {
 
 // A vector index whose width cannot be read is reported and left standing.
 func TestAVectorIndexOfUnreadableWidthIsReported(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 	for _, statement := range []string{
@@ -132,6 +136,7 @@ func TestAVectorIndexOfUnreadableWidthIsReported(t *testing.T) {
 
 // Every positive width is a vector, down to a single dimension.
 func TestTheNarrowestWidthIsFitted(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), 1, testRecipe, "test model"); err != nil {
 		t.Fatal(err)
@@ -143,6 +148,7 @@ func TestTheNarrowestWidthIsFitted(t *testing.T) {
 
 // The width of an index holding no vector index is nothing.
 func TestAnIndexWithoutAVectorIndexContainsNoWidth(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	if _, err := db.write.ExecContext(t.Context(), `DROP TABLE chunks_vec`); err != nil {
 		t.Fatal(err)
@@ -155,6 +161,7 @@ func TestAnIndexWithoutAVectorIndexContainsNoWidth(t *testing.T) {
 
 // A width that cannot be read is absent, and the report states why.
 func TestAWidthThatCannotBeReadIsNothing(t *testing.T) {
+	t.Parallel()
 	t.Run("the catalog cannot be read", func(t *testing.T) {
 		db, faults := openBreakingDB(t)
 		faults.breakOn(t, "name = 'chunks_vec'")
@@ -184,6 +191,7 @@ func TestAWidthThatCannotBeReadIsNothing(t *testing.T) {
 // A recipe that cannot be read is reported, with the recipe nothing and none
 // recorded.
 func TestARecipeThatCannotBeReadIsReported(t *testing.T) {
+	t.Parallel()
 	db, faults := openBreakingDB(t)
 	faults.breakOn(t, "SELECT recipe FROM coarse_recipe")
 	recipe, recorded, err := readCoarseRecipe(t.Context(), db.write)
@@ -195,6 +203,7 @@ func TestARecipeThatCannotBeReadIsReported(t *testing.T) {
 
 // Fitting reports the vectors it could not read, and leaves the index as it was.
 func TestFitVectors_PreservesIndexOnReadFailure(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name       string
 		unreadable bool

@@ -10,6 +10,7 @@ import (
 )
 
 func TestTheCoarsePassAnswersTheNearestBitsFirstAndNoMoreThanTheLimit(t *testing.T) {
+	t.Parallel()
 	queries := queriesOf(meaningFixture(t))
 
 	ids, err := queries.FindCoarseCandidates(t.Context(), vaultA, sourcedomain.CoarseQuery{Recipe: recipe, Vector: seedVector(0xF0), Limit: 2})
@@ -26,6 +27,7 @@ func TestTheCoarsePassAnswersTheNearestBitsFirstAndNoMoreThanTheLimit(t *testing
 }
 
 func TestTheCoarsePassStaysInItsPathPrefixAndVault(t *testing.T) {
+	t.Parallel()
 	queries := queriesOf(meaningFixture(t))
 
 	ids, err := queries.FindCoarseCandidates(t.Context(), vaultA, sourcedomain.CoarseQuery{Recipe: recipe, Vector: seedVector(0xF0), Limit: 10, PathPrefix: "notes/"})
@@ -47,6 +49,7 @@ func TestTheCoarsePassStaysInItsPathPrefixAndVault(t *testing.T) {
 }
 
 func TestFindNearestStaysInsideItsVaultWhenAnotherVaultIsCloser(t *testing.T) {
+	t.Parallel()
 	db := openIndex(t)
 	source{vault: vaultA, path: "lib/first.epub", kind: "file", large: "first", smalls: []string{"first a", "first b"}}.save(t, db)
 	embed(t, db, vaultA, "lib/first.epub", 0xFE)
@@ -80,6 +83,7 @@ func TestFindNearestStaysInsideItsVaultWhenAnotherVaultIsCloser(t *testing.T) {
 }
 
 func TestTheCoarsePassHasNothingToSayWithoutAQueryOrAVault(t *testing.T) {
+	t.Parallel()
 	queries := queriesOf(meaningFixture(t))
 
 	for name, c := range map[string]struct {
@@ -97,6 +101,7 @@ func TestTheCoarsePassHasNothingToSayWithoutAQueryOrAVault(t *testing.T) {
 }
 
 func TestStoredVectorsAreThoseOfTheRecipeAndKindsAsked(t *testing.T) {
+	t.Parallel()
 	queries := queriesOf(meaningFixture(t))
 	ids, err := queries.FindCoarseCandidates(t.Context(), vaultA, sourcedomain.CoarseQuery{Recipe: recipe, Vector: seedVector(0xF0), Limit: 20})
 	if err != nil {
@@ -129,6 +134,7 @@ func TestStoredVectorsAreThoseOfTheRecipeAndKindsAsked(t *testing.T) {
 }
 
 func TestAnEnclosingResultIsFoundOnlyInItsOwnVault(t *testing.T) {
+	t.Parallel()
 	queries := queriesOf(meaningFixture(t))
 	ids, err := queries.FindCoarseCandidates(t.Context(), vaultB, sourcedomain.CoarseQuery{Recipe: recipe, Vector: seedVector(0xF0), Limit: 5})
 	if err != nil {

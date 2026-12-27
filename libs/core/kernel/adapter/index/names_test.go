@@ -51,6 +51,7 @@ func describeMatch(m domain.NameMatch) string {
 }
 
 func TestANoteIsFoundByItsOwnTitle(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "notes/entropy.md", "Entropy")
 
@@ -70,6 +71,7 @@ func TestANoteIsFoundByItsOwnTitle(t *testing.T) {
 }
 
 func TestANoteIsFoundByAHeadingInsideIt(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "notes/carnot.md", "The Carnot cycle", "Entropy over one cycle")
 
@@ -90,6 +92,7 @@ func TestANoteIsFoundByAHeadingInsideIt(t *testing.T) {
 }
 
 func TestATitleReachesBeforeAHeading(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "notes/carnot.md", "The Carnot cycle", "Entropy over one cycle")
 	saveNamedNote(t, db, getFirstVault(), "notes/entropy.md", "Entropy")
@@ -108,6 +111,7 @@ func TestATitleReachesBeforeAHeading(t *testing.T) {
 }
 
 func TestOneNoteContributesOnlySoManyHeadings(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "notes/thermo.md", "Thermodynamics",
 		"Entropy and heat", "Entropy and work", "Entropy and time", "Entropy and information")
@@ -128,6 +132,7 @@ const mostHeadingsOfANote = 2
 // with more matching headings than the whole result holds is thinned first, so
 // notes ranked below it still appear in the result.
 func TestOneNoteDoesNotCrowdOutTheOthers(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 
 	crowded := make([]string, 0, 40)
@@ -155,6 +160,7 @@ func TestOneNoteDoesNotCrowdOutTheOthers(t *testing.T) {
 }
 
 func TestANameGoesWhenTheNoteDoes(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "notes/entropy.md", "Entropy", "Entropy and heat")
 
@@ -168,6 +174,7 @@ func TestANameGoesWhenTheNoteDoes(t *testing.T) {
 }
 
 func TestAHeadingThatWasTakenOutOfANoteStopsAnswering(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "notes/carnot.md", "The Carnot cycle", "Entropy over one cycle")
 	saveNamedNote(t, db, getFirstVault(), "notes/carnot.md", "The Carnot cycle", "Work over one cycle")
@@ -181,6 +188,7 @@ func TestAHeadingThatWasTakenOutOfANoteStopsAnswering(t *testing.T) {
 }
 
 func TestATitleThatChangedStopsAnsweringBelowTheOldOne(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "notes/entropy.md", "Entropy")
 	saveNamedNote(t, db, getFirstVault(), "notes/entropy.md", "Enthalpy")
@@ -194,6 +202,7 @@ func TestATitleThatChangedStopsAnsweringBelowTheOldOne(t *testing.T) {
 }
 
 func TestANameStaysInsideItsVault(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "notes/entropy.md", "Entropy", "Entropy and heat")
 	saveNamedNote(t, db, getSecond(), "notes/engine.md", "Engine", "Engine and work")
@@ -215,6 +224,7 @@ func TestANameStaysInsideItsVault(t *testing.T) {
 }
 
 func TestOnlyTheLastWordIsMatchedOnItsPrefix(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNamedNote(t, db, getFirstVault(), "notes/one.md", "Entropy of mixing")
 
@@ -227,6 +237,7 @@ func TestOnlyTheLastWordIsMatchedOnItsPrefix(t *testing.T) {
 }
 
 func TestARunIsCountedTheWayAClientCountsText(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	// The emoji is one character to a reader and two code units to a client,
 	// so a run counted in characters would land a place early.

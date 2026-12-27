@@ -104,6 +104,7 @@ func firstChunkOfLength(t *testing.T, db *DB, length int) int64 {
 // A chunk shorter than the minimum loses its vector and stops being counted, a chunk at the minimum
 // or longer keeps both, and the large chunk is never touched. Zero keeps everything.
 func TestApplyMinChunkLength(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name        string
 		minimum     int
@@ -159,6 +160,7 @@ func TestApplyMinChunkLength(t *testing.T) {
 // The chunks that are chosen to embed are the ones at or above the minimum, and lowering the minimum
 // chooses the ones that were left out again, without the vectors of the others being asked for twice.
 func TestMinChunkLengthDecidesWhichChunksAreChosenToEmbed(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		minimum int
 		want    []int
@@ -184,6 +186,7 @@ func TestMinChunkLengthDecidesWhichChunksAreChosenToEmbed(t *testing.T) {
 // Setting the same minimum again removes nothing, and lowering it leaves the vectors that are
 // there; the chunks that lost theirs are chosen to embed again.
 func TestLoweringTheMinimumChoosesTheChunksThatLostTheirVectors(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	recipe := getQuantizingModel().Recipe()
 	embedPieces(t, db, recipe)
@@ -213,6 +216,7 @@ func TestLoweringTheMinimumChoosesTheChunksThatLostTheirVectors(t *testing.T) {
 // recipe computed stay, so switching back to its source does not compute them again. The same
 // minimum applied to the other recipe then removes its short vectors in turn.
 func TestApplyMinChunkLengthKeepsTheVectorsOfOtherRecipes(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	now := getQuantizingModel().Recipe()
 	other := atScale(t, getQuantizingModel(), 0.3)

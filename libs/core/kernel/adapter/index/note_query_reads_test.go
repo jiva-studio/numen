@@ -9,6 +9,7 @@ import (
 )
 
 func TestListPropertyValuesReadsATopLevelKeyByItsExactName(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "a.md", map[string]any{"a.b": 7, "it's": 7.5, "list": []any{"x", 2}}, "Text.")
 	saveNoteWithFrontmatter(t, db, getFirstVault(), "b.md", map[string]any{"a": map[string]any{"b": 7}}, "Text.")
@@ -38,6 +39,7 @@ func TestListPropertyValuesReadsATopLevelKeyByItsExactName(t *testing.T) {
 }
 
 func TestFindHeadingsReturnsASupersetOfTheWholeHeading(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveNoteWithHeadings(t, db, getFirstVault(), "a.md", domain.Heading{Level: 2, Text: "summary", Line: 0})
 	saveNoteWithHeadings(t, db, getFirstVault(), "b.md", domain.Heading{Level: 2, Text: "Summary of the week", Line: 0})
@@ -67,6 +69,7 @@ func getHeadingPaths(entries []searchquery.HeadingEntry) []string {
 }
 
 func TestFindHeadingsReturnsEveryHeadingForATextTheTokenizerSplitsIntoNothing(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	adlam := "\U0001E900\U0001E901"
 	saveNoteWithHeadings(t, db, getFirstVault(), "a.md", domain.Heading{Level: 2, Text: adlam, Line: 0})

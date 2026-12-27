@@ -159,6 +159,7 @@ func countRows(t *testing.T, db *DB, statement string, args ...any) int {
 }
 
 func TestAHitReachesBackAsTheChunkThatIsRead(t *testing.T) {
+	t.Parallel()
 	// A small chunk is searched and the large chunk enclosing it is read, so a
 	// result arrives with enough text around it to be understood.
 	ctx := t.Context()
@@ -201,6 +202,7 @@ func TestAHitReachesBackAsTheChunkThatIsRead(t *testing.T) {
 // TestAResultReturnsWhatItWasReadOutOf checks that every ranking reports the
 // source kind (book or recording) of each passage.
 func TestAResultReturnsWhatItWasReadOutOf(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 	source(t, db, getFirstVault(), "library/talk.epub", domain.KindFile, "opening words")
@@ -260,6 +262,7 @@ func source(t *testing.T, db *DB, vault domain.Vault, path string, kind domain.S
 }
 
 func TestSplittingASourceTwiceDoesNotDoubleIt(t *testing.T) {
+	t.Parallel()
 	// Writing a source again does not cascade: the row survives, so its
 	// chunks and the rows in both virtual tables are cleared explicitly.
 
@@ -292,6 +295,7 @@ func TestSplittingASourceTwiceDoesNotDoubleIt(t *testing.T) {
 }
 
 func TestResavingANoteConsumesItsChunksWithIt(t *testing.T) {
+	t.Parallel()
 	// A note is saved with ON CONFLICT DO UPDATE, so its source row survives and
 	// nothing cascades. Its chunks describe changed text, and an outdated chunk
 	// points to an offset the file does not have.
@@ -364,6 +368,7 @@ func TestResavingANoteConsumesItsChunksWithIt(t *testing.T) {
 // vectors. One large chunk and nothing inside it is a note the dense half can
 // never return.
 func TestANoteIsSplitIntoChunksThatCanCarryAVector(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 
@@ -393,6 +398,7 @@ func TestANoteIsSplitIntoChunksThatCanCarryAVector(t *testing.T) {
 }
 
 func TestRemovingASourcePreservesNothingSearchable(t *testing.T) {
+	t.Parallel()
 	// The text is not stored, so a passage that outlives its source sends the
 	// reader to a file that is gone.
 	ctx := t.Context()
@@ -431,6 +437,7 @@ func TestRemovingASourcePreservesNothingSearchable(t *testing.T) {
 }
 
 func TestRemovingANoteConsumesItsIndexedRows(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	db := openDB(t)
 
@@ -465,6 +472,7 @@ func TestRemovingANoteConsumesItsIndexedRows(t *testing.T) {
 }
 
 func TestANoteScanDoesNotSeeABook(t *testing.T) {
+	t.Parallel()
 	// Notes and books are rows of one table, and a scan decides what vanished by
 	// comparing what the index holds against what is on disk. Every question about
 	// sources names a kind.
@@ -518,6 +526,7 @@ func TestANoteScanDoesNotSeeABook(t *testing.T) {
 }
 
 func TestAChunkCannotClaimAnotherVault(t *testing.T) {
+	t.Parallel()
 	// The vault a chunk carries is what a search constrains on. If it could
 	// The vault a chunk carries is what a search constrains on, and the foreign
 	// key ties it to its source's vault.

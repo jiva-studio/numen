@@ -37,6 +37,7 @@ func embedTwoRecipes(t *testing.T, db *DB) {
 // was filled from is the current one; a recipe the index has no record of is listed by the width of
 // its vectors and without a name.
 func TestListingTheRecipesTheIndexKeepsVectorsOf(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	embedTwoRecipes(t, db)
 	// The index of an earlier build kept vectors and recorded no names.
@@ -55,6 +56,7 @@ func TestListingTheRecipesTheIndexKeepsVectorsOf(t *testing.T) {
 
 // A recipe the index was fitted to and holds no vector of yet is listed, as taking no space.
 func TestARecipeWithoutVectorsIsListedAsTakingNoSpace(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), 1024, narrowRecipe(1024), "Wide model"); err != nil {
 		t.Fatal(err)
@@ -69,6 +71,7 @@ func TestARecipeWithoutVectorsIsListedAsTakingNoSpace(t *testing.T) {
 // An index fitted before it recorded names gets the name at the next fit to the same recipe, which
 // changes nothing else.
 func TestFittingTheSameRecipeAgainRecordsItsName(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	ctx := t.Context()
 	for _, name := range []string{"Small model", "Small model, renamed"} {
@@ -85,6 +88,7 @@ func TestFittingTheSameRecipeAgainRecordsItsName(t *testing.T) {
 // Deleting a recipe deletes its vectors, its similarity floors and its record; the other recipe keeps
 // all of its own.
 func TestDeleteRecipeKeepsTheVectorsOfOtherRecipes(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	ctx := t.Context()
 	floors := db.Vaults().SearchFloors()
@@ -113,6 +117,7 @@ func TestDeleteRecipeKeepsTheVectorsOfOtherRecipes(t *testing.T) {
 
 // A deletion that fails deletes nothing, and a listing that fails is reported.
 func TestDeletingAndListingRecipesReportTheirFailure(t *testing.T) {
+	t.Parallel()
 	for _, step := range []struct {
 		name   string
 		breaks string
@@ -152,6 +157,7 @@ func TestDeletingAndListingRecipesReportTheirFailure(t *testing.T) {
 // The indexer can make a recipe current after the window listed it as not current. The deletion that
 // follows is refused and deletes nothing.
 func TestDeleteRecipeRefusesTheRecipeMadeCurrentAfterTheListing(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	ctx := t.Context()
 	embedTwoRecipes(t, db)

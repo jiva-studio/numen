@@ -17,6 +17,7 @@ type traceClock struct{}
 func (traceClock) Now() time.Time { return time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC) }
 
 func TestWithQueryLogRecordsExecutedQueriesAndArguments(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var recorded []logs.Entry
 

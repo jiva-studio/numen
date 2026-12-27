@@ -151,6 +151,7 @@ func hasVector(t *testing.T, db *DB, chunk int64) bool {
 }
 
 func TestEditingTheEndOfANoteAsksForOneVector(t *testing.T) {
+	t.Parallel()
 	// A word is typed at the end of a note. The chunks before the edit keep their
 	// text, rows and vectors, and the model is called for the one chunk the edit
 	// landed in.
@@ -199,6 +200,7 @@ func TestEditingTheEndOfANoteAsksForOneVector(t *testing.T) {
 }
 
 func TestAChunkThatMovedInTheFileKeepsItsVector(t *testing.T) {
+	t.Parallel()
 	// A chunk is a place in a file, and the body of a note begins after its
 	// frontmatter. A line added to the frontmatter moves every chunk in the file
 	// and changes the text of none of them, so every row is kept and every one is
@@ -250,6 +252,7 @@ func TestAChunkThatMovedInTheFileKeepsItsVector(t *testing.T) {
 }
 
 func TestEditingTheMiddleOfANoteRecutsWhatFollowsIt(t *testing.T) {
+	t.Parallel()
 	// A note that names no part is tiled from its first word, so a word typed
 	// half way down it moves the chunk it landed in and every chunk after that.
 	// The chunks in front of it hold the text they held.
@@ -327,6 +330,7 @@ func costOf(t *testing.T, before, after domain.Note) cost {
 }
 
 func TestAHeadingBoundsWhatAnEditRecuts(t *testing.T) {
+	t.Parallel()
 	// A note of 200 words under four headings, edited at four points. The same
 	// words are cut twice: once with the headings naming the sections they open,
 	// and once with nothing naming a part, where the note is one division.
@@ -380,6 +384,7 @@ func TestAHeadingBoundsWhatAnEditRecuts(t *testing.T) {
 }
 
 func TestEditingTheStartOfANoteRecutsAllOfIt(t *testing.T) {
+	t.Parallel()
 	// Chunks are tiled from the first word of the note, so a word inserted in front
 	// shifts every following chunk, and each needs a new vector.
 	db := openDB(t)
@@ -411,6 +416,7 @@ func TestEditingTheStartOfANoteRecutsAllOfIt(t *testing.T) {
 }
 
 func TestARecutKeepsAChunkInsideALargeOneThatChanged(t *testing.T) {
+	t.Parallel()
 	// The large chunk covers the whole note, so its text moves on every edit and
 	// it is a new row every time. `chunks.parent_id … ON DELETE CASCADE` takes
 	// every chunk inside a large one with it, so the chunks that were kept are
@@ -447,6 +453,7 @@ func TestARecutKeepsAChunkInsideALargeOneThatChanged(t *testing.T) {
 }
 
 func TestTheFullTextRowSurvivesWithTheChunk(t *testing.T) {
+	t.Parallel()
 	// A hit found by words and one found by meaning name one row, so a
 	// chunk that keeps its number keeps what was indexed under it.
 	ctx := t.Context()
@@ -497,6 +504,7 @@ func TestTheFullTextRowSurvivesWithTheChunk(t *testing.T) {
 }
 
 func TestARecutStaysInsideItsVault(t *testing.T) {
+	t.Parallel()
 	// One database holds every vault. The two notes here are at one path and
 	// share no word, so a row that came from the wrong vault is recognizable and
 	// a cut that reached across would take the other vault's chunks with it.
@@ -566,6 +574,7 @@ func locationsOf(t *testing.T, db *DB, vault domain.Vault, path string) []string
 }
 
 func TestAChunkIsNamedAfterTheSectionItWasSplitInside(t *testing.T) {
+	t.Parallel()
 	// A heading names the text under it, and that name is on every chunk cut
 	// there, which is what a result has to show to say where the passage is.
 	db := openDB(t)
@@ -580,6 +589,7 @@ func TestAChunkIsNamedAfterTheSectionItWasSplitInside(t *testing.T) {
 }
 
 func TestANoteWithSectionsIsFoundByWordsInItsSections(t *testing.T) {
+	t.Parallel()
 	// One large chunk encloses the whole note however many sections it holds, and
 	// a hit in any section returns the enclosing chunk for the note.
 	ctx := t.Context()
@@ -611,6 +621,7 @@ func TestANoteWithSectionsIsFoundByWordsInItsSections(t *testing.T) {
 }
 
 func TestSplittingOneSectionStaysInsideItsVault(t *testing.T) {
+	t.Parallel()
 	// One database holds every vault. The two notes here are at one path, are cut
 	// into sections of the same shape, and share no word of prose, so a chunk that
 	// arrived from the wrong vault is recognizable and a cut that reached across
@@ -659,6 +670,7 @@ func TestSplittingOneSectionStaysInsideItsVault(t *testing.T) {
 }
 
 func TestTheWorstCaseIsBoundedByTheSectionAndNotByTheNote(t *testing.T) {
+	t.Parallel()
 	// A note of a thousand words under five headings, edited at the same four
 	// points. What an edit re-cuts is every chunk of the division it lands in: a
 	// note that names no part is one division, so a longer note has more of
@@ -714,6 +726,7 @@ func TestTheWorstCaseIsBoundedByTheSectionAndNotByTheNote(t *testing.T) {
 }
 
 func TestASectionShorterThanAChunkIsAChunkOfItsOwn(t *testing.T) {
+	t.Parallel()
 	// Cost of each part. A chunk is cut inside one section and never across a
 	// heading, so a note of many short sections yields many short chunks, and
 	// each needs its own vector.

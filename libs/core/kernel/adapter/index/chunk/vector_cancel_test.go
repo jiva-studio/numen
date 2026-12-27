@@ -17,6 +17,7 @@ import (
 // crashes the process. A save canceled at any moment must return an error and
 // leave the process alive.
 func TestSavingVectorsCanceledAtAnyMomentDoesNotCrash(t *testing.T) {
+	t.Parallel()
 	for i := range 40 {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
 			s := newStore(t)

@@ -56,6 +56,7 @@ func headingTexts(t *testing.T, db *DB, vault domain.Vault, path string) []strin
 
 // A type that its plugin declares as not cut keeps its body out of the chunks.
 func TestATypeWithoutChunksContributesNoChunkAndNoVector(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveTypedNoteWithHeadings(t, db, getFirstVault(), "samples/mammals.md", sampleType,
 		domain.Heading{Level: 1, Text: "Roots"},
@@ -78,6 +79,7 @@ func TestATypeWithoutChunksContributesNoChunkAndNoVector(t *testing.T) {
 
 // A type that keeps no heading is not cut either.
 func TestATypeKeepingNoHeadingsContributesNoChunkAndNoVector(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveTypedNoteWithHeadings(t, db, getFirstVault(), "forms/term.md", formType,
 		domain.Heading{Level: 1, Text: "Layout"},
@@ -98,6 +100,7 @@ func TestATypeKeepingNoHeadingsContributesNoChunkAndNoVector(t *testing.T) {
 
 // A note of the default type is cut.
 func TestAnOrdinaryNoteIsStillSplit(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveTypedNoteWithHeadings(t, db, getFirstVault(), "notes/entropy.md", domain.TypeNote,
 		domain.Heading{Level: 1, Text: "What it is"},
@@ -111,6 +114,7 @@ func TestAnOrdinaryNoteIsStillSplit(t *testing.T) {
 
 // A note saved again as a type that is not cut loses the chunks it held as a note.
 func TestARetypedNoteLosesItsChunks(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveTypedNoteWithHeadings(t, db, getFirstVault(), "samples/mammals.md", domain.TypeNote,
 		domain.Heading{Level: 1, Text: "Roots"},
@@ -130,6 +134,7 @@ func TestARetypedNoteLosesItsChunks(t *testing.T) {
 // A type keeps the heading levels its profile names and drops the rest. The
 // third level here repeats the same names under every second-level heading.
 func TestATypeKeepsOnlyItsDeclaredHeadingLevels(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveTypedNoteWithHeadings(t, db, getFirstVault(), "samples/mammals.md", sampleType,
 		domain.Heading{Level: 1, Text: "Roots"},
@@ -160,6 +165,7 @@ func TestATypeKeepsOnlyItsDeclaredHeadingLevels(t *testing.T) {
 
 // A type whose profile keeps no heading level contributes no heading.
 func TestATypeKeepingNoHeadingsContributesNone(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveTypedNoteWithHeadings(t, db, getFirstVault(), "forms/term.md", formType,
 		domain.Heading{Level: 1, Text: "Layout"},
@@ -179,6 +185,7 @@ func TestATypeKeepingNoHeadingsContributesNone(t *testing.T) {
 // The block id at the end of a heading is written for the file, not for a
 // person reading a list.
 func TestAHeadingIsStoredWithoutItsBlockID(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveTypedNoteWithHeadings(t, db, getFirstVault(), "samples/mammals.md", sampleType,
 		// A mark, and four endings that are not one: too short, too long, an
@@ -215,6 +222,7 @@ func TestAHeadingIsStoredWithoutItsBlockID(t *testing.T) {
 // A heading of only a block id has no text, and the index keeps a heading for
 // its text.
 func TestAHeadingOfOnlyABlockIDContributesNoHeading(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveTypedNoteWithHeadings(t, db, getFirstVault(), "samples/mammals.md", sampleType,
 		domain.Heading{Level: 1, Text: "Roots"},
@@ -243,6 +251,7 @@ func TestAHeadingOfOnlyABlockIDContributesNoHeading(t *testing.T) {
 // Every level of an ordinary note is kept, and an ending that reads as a mark
 // in a sample is heading text in a note.
 func TestAnOrdinaryNoteKeepsEveryHeadingItHas(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	saveTypedNoteWithHeadings(t, db, getFirstVault(), "notes/entropy.md", domain.TypeNote,
 		domain.Heading{Level: 1, Text: "What it is"},
@@ -266,6 +275,7 @@ func TestAnOrdinaryNoteKeepsEveryHeadingItHas(t *testing.T) {
 // Everything else about a typed note is what it is for any note: a row, a
 // title, a type, an identifier, its links and its node in the plex.
 func TestATypedNoteIsANoteInEveryOtherWay(t *testing.T) {
+	t.Parallel()
 	db := openDB(t)
 	n := domain.Note{
 		FileStat: domain.FileStat{Path: "samples/mammals.md", Kind: domain.KindNote, Size: 100, ModTime: getWalkedTime()},
