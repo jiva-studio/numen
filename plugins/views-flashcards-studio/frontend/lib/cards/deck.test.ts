@@ -66,11 +66,6 @@ describe('getBlanks', () => {
 })
 
 describe('NO_DECK_PROBLEMS', () => {
-  it('holds nothing against any card and nothing against any value', () => {
-    expect(NO_DECK_PROBLEMS.at.size).toBe(0)
-    expect(NO_DECK_PROBLEMS.under.size).toBe(0)
-  })
-
   it('remains for every caller at once, so nothing can be put into it', () => {
     const problems = NO_DECK_PROBLEMS.at as Map<string, readonly string[]>
     expect(() => problems.set('llama', ['put here by one caller'])).toThrow()

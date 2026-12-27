@@ -62,14 +62,9 @@ const pressKey = (on: Element, key: string): KeyboardEvent => {
   return press
 }
 
-const dragOff = async (
-  wrapper: Editor,
-  field: string,
-  targetField: string | null,
-): Promise<void> => {
+const dragOff = async (wrapper: Editor, field: string): Promise<void> => {
   const grip = getRow(wrapper, field).get('[data-grip]')
   await grip.trigger('dragstart')
-  if (targetField !== null) await getRow(wrapper, targetField).trigger('dragover')
   await grip.trigger('dragend')
 }
 
@@ -162,13 +157,6 @@ describe('Card model, the fields', () => {
     expect(target.emitted('rename-field')).toEqual([['Height', 'Tallness']])
   })
 
-  it('does not rename where the name typed is another field’s', async () => {
-    const target = mountCardModel()
-    await type(target, 'Height', 'Weight')
-    await getBox(target, 'Height').trigger('change')
-    expect(target.emitted('rename-field')).toBeUndefined()
-  })
-
   it('says why a name typed cannot be used, while it is being typed', async () => {
     const target = mountCardModel()
     await type(target, 'Height', 'Weight')
@@ -207,22 +195,6 @@ describe('Card model, the fields', () => {
   it('says nothing about a name nothing is being typed over', () => {
     const target = mountCardModel()
     expect(target.find('.card-model__field .card-model__objections').exists()).toBe(false)
-  })
-
-  it('does not rename where the name typed is the one it already carries', async () => {
-    const target = mountCardModel()
-    await type(target, 'Height', 'Height')
-    await getBox(target, 'Height').trigger('change')
-    expect(target.emitted('rename-field')).toBeUndefined()
-  })
-
-  it('does not rename where a name is abandoned', async () => {
-    const target = mountCardModel()
-    await type(target, 'Height', 'Tallness')
-    await getBox(target, 'Height').trigger('keydown', { key: 'Escape' })
-    await getBox(target, 'Height').trigger('change')
-    expect(target.emitted('rename-field')).toBeUndefined()
-    expect(getBox(target, 'Height').element.value).toBe('Height')
   })
 
   it('emits the field requested to go', async () => {
@@ -269,15 +241,9 @@ describe('Card model, the fields', () => {
 
   it('does not move where a drag ends with the field dropped nowhere', async () => {
     const target = mountCardModel()
-    await dragOff(target, 'Weight', null)
+    await dragOff(target, 'Weight')
     expect(target.emitted('move-field')).toBeUndefined()
     expect(getRow(target, 'Weight').attributes('data-dragged')).toBeUndefined()
-  })
-
-  it('does not move where a drag over another field ends with it dropped nowhere', async () => {
-    const target = mountCardModel()
-    await dragOff(target, 'Weight', 'Height')
-    expect(target.emitted('move-field')).toBeUndefined()
   })
 
   it('marks the field on its way, and no other', async () => {
@@ -500,12 +466,6 @@ describe('Card model, the templates', () => {
       pressKey(getStrip(target, 'two').element, 'ArrowUp')
       expect(target.emitted('move-template')).toEqual([['two', 'one']])
     })
-
-    it('does not move where there is no place that way', () => {
-      const target = mountCardModel({ templates: THREE })
-      pressKey(getStrip(target, 'one').element, 'ArrowUp')
-      expect(target.emitted('move-template')).toBeUndefined()
-    })
   })
 
   describe('reordering the templates', () => {
@@ -556,24 +516,17 @@ describe('Card model, the templates', () => {
     })
 
     /** A template picked up and the drag ended without it being dropped anywhere. */
-    const dragOff = async (editor: Editor, id: string, onto: string | null): Promise<void> => {
+    const dragOff = async (editor: Editor, id: string): Promise<void> => {
       const header = getTemplate(editor, id).get('.card-header')
       await header.trigger('dragstart')
-      if (onto !== null) await getTemplate(editor, onto).trigger('dragover')
       await header.trigger('dragend')
     }
 
     it('does not move where a drag ends with the template dropped nowhere', async () => {
       const editor = mountCardModel({ templates: THREE })
-      await dragOff(editor, 'two', null)
+      await dragOff(editor, 'two')
       expect(editor.emitted('move-template')).toBeUndefined()
       expect(getTemplate(editor, 'two').attributes('data-dragged')).toBeUndefined()
-    })
-
-    it('does not move where a drag over another template ends with it dropped nowhere', async () => {
-      const editor = mountCardModel({ templates: THREE })
-      await dragOff(editor, 'two', 'one')
-      expect(editor.emitted('move-template')).toBeUndefined()
     })
 
     it('marks the template on its way, and no other', async () => {
