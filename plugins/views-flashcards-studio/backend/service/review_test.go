@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -217,16 +218,25 @@ func TestAnAnswerIsSavedAndCanBeTakenBack(t *testing.T) {
 		t.Fatal("the answer came back with nothing to take it back by")
 	}
 
-	if _, err := handler.UndoReview(t.Context(), &api.UndoReviewRequest{
+	if undone, err := handler.UndoReview(t.Context(), &api.UndoReviewRequest{
 		Vault:  string(v.ID),
 		Run:    session.Run,
 		Answer: provided.Answer,
-	}); err != nil {
-		t.Fatal(err)
+	}); err != nil || undone == nil {
+		t.Fatalf("the undo returned %v and %v", undone, err)
 	}
 
-	if names := getRunFiles(t, installation.Host.Store().With(v.ID)); len(names) != 1 {
-		t.Errorf("a session writes one file, the vault holds %v", names)
+	store := installation.Host.Store().With(v.ID)
+	names := getRunFiles(t, store)
+	if len(names) != 1 {
+		t.Fatalf("a session writes one file, the vault holds %v", names)
+	}
+	log, err := store.Read(t.Context(), names[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(log), `"ms":1200`) {
+		t.Errorf("the log is %q, want the 1200 ms of the answer", log)
 	}
 }
 
