@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -298,8 +299,8 @@ func TestAFailedMeasurementIsListedAsATaskAndAFinishedOneRemovesIt(t *testing.T)
 
 	canceledCtx, cancel := context.WithCancel(ctx)
 	cancel()
-	if err := f.app.HandleEvent(canceledCtx, indexChangedEvent); !errors.Is(err, context.Canceled) {
-		t.Errorf("canceled event gave %v, want context.Canceled", err)
+	if err := f.app.HandleEvent(canceledCtx, indexChangedEvent); !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "report the task") {
+		t.Errorf("canceled event gave %v, want context.Canceled and no report of a task", err)
 	}
 	if tasks := f.queue.Shown; len(tasks) != 0 {
 		t.Errorf("canceled event listed tasks %v, want none", tasks)
