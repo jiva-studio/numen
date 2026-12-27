@@ -61,6 +61,18 @@ func TestFill_AsksTheServerForTheHeadMissingFromTheRecord(t *testing.T) {
 	}
 }
 
+func TestFill_ReturnsTheErrorOfReadingTheHead(t *testing.T) {
+	h := newFillHarness("Slides.pdf", []byte("lecture slides"))
+	h.head.err = errFakeRead
+
+	if _, err := h.fill(t, "Slides.pdf"); !errors.Is(err, errFakeRead) {
+		t.Errorf("fill = %v, want %v", err, errFakeRead)
+	}
+	if len(h.blobs.opens) != 0 || len(h.absent.filled) != 0 {
+		t.Errorf("blob opened %d times, filled %v, want nothing downloaded", len(h.blobs.opens), h.absent.filled)
+	}
+}
+
 func TestFill_ReadsTheBlobInRangesOfAMebibyte(t *testing.T) {
 	plain := bytes.Repeat([]byte("talk "), 524288+52428)
 	h := newFillHarness("Talk.mp3", plain)

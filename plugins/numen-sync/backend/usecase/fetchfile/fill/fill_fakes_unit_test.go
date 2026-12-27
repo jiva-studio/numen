@@ -35,12 +35,13 @@ func (c *fillCount) MarkStaged()      { c.staged = true }
 type fakeHead struct {
 	rev   *note.Revision
 	meta  note.Meta
+	err   error
 	calls int
 }
 
 func (f *fakeHead) Execute(context.Context, ports.AbsentHead, []vaultlink.VaultKey) (*note.Revision, note.Meta, error) {
 	f.calls++
-	return f.rev, f.meta, nil
+	return f.rev, f.meta, f.err
 }
 
 type fakeState struct {
