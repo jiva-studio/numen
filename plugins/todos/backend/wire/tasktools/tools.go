@@ -17,7 +17,7 @@ const (
 	fieldsSentence   = "A task is a line `- [ ] text` of a note; its fields are written in the text as todo.txt does: `due:YYYY-MM-DD`, `rec:1w`, `pri:A` or a leading `(A)`, `+project` and `@context`."
 	lineSentence     = "A task is addressed by its note path and its line from task_list; a write is rejected when the line is no longer that task."
 	expectedSentence = "expectedText is required: pass the text of the task from task_list, so a line number gone stale never changes another task."
-	conflictSentence = "A write goes through the note with the conflict check of a tick in the editor, so a write to a note changed meanwhile is rejected or retried once."
+	conflictSentence = "task_add, task_set_done, task_edit and task_remove write through the note with the conflict check of a tick in the editor, so a write to a note changed meanwhile is rejected or retried once."
 )
 
 // TaskListInput selects the tasks task_list returns.

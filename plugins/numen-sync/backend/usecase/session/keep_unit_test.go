@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	domain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/backoff"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/failure"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/signin"
@@ -185,7 +186,7 @@ func newKeepHarness() *keepHarness {
 		Health: hlth, Jitter: h.jitter, Report: func(_ context.Context, err error) { h.reported = append(h.reported, err) },
 	})
 	h.contact = contact.New()
-	h.keep = NewKeep(Deps{SignIn: h.signIn, Failures: failures, Clock: clk, Chains: ch, Contact: h.contact})
+	h.keep = NewKeep(Deps{SignIn: h.signIn, Failures: failures, Backoff: backoff.New(clk), Clock: clk, Chains: ch, Contact: h.contact})
 	return h
 }
 

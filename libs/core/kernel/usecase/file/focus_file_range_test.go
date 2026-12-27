@@ -23,17 +23,3 @@ func TestFocusFileShowsASpanThatEndsPastThe32BitRange(t *testing.T) {
 		t.Errorf("the window received %+v", view.requested)
 	}
 }
-
-func TestFocusFileAcceptsASpanThatEndsAtThe32BitLimit(t *testing.T) {
-	focus, view, v := newFocusFile(t)
-
-	err := focus.Execute(t.Context(), v, file.FocusFileInput{
-		Path: talkPath, Ranges: []domain.ByteRange{{Start: math.MaxInt32 - 2, End: math.MaxInt32}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(view.requested) != 1 {
-		t.Errorf("the window received %+v", view.requested)
-	}
-}

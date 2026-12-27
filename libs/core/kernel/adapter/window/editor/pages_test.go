@@ -45,6 +45,17 @@ func newPageHandler(t *testing.T, cfg themeConfig) (http.Handler, numenv1connect
 	return newThemedServices(themes).NewHandler(files), themes
 }
 
+func newThemedServices(themes numenv1connect.ThemeServiceHandler) *Services {
+	services := newBareServices()
+	services.Themes = themes
+	return services
+}
+
+func newConfig(t *testing.T) themeConfig {
+	t.Helper()
+	return themeConfig{RegistryPath: filepath.Join(t.TempDir(), "vaults.json")}
+}
+
 func writeTheme(t *testing.T, cfg themeConfig, name, body string) {
 	t.Helper()
 	folder := filepath.Join(filepath.Dir(cfg.RegistryPath), "themes")
@@ -307,6 +318,19 @@ func TestPages_ServesUnthemedPageUnchanged(t *testing.T) {
 	}
 	if strings.Contains(out.Body.String(), "<style") {
 		t.Error("the page carries a style element")
+	}
+}
+
+// A build put together without a catalog answers that it has none, and the
+// rest of the window is as it was.
+func TestAWindowWithNoCatalogAnswersThatItHasNone(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(newBareServices().NewHandler(http.NotFoundHandler()))
+	t.Cleanup(server.Close)
+
+	client := numenv1connect.NewThemeServiceClient(server.Client(), server.URL)
+	if _, err := client.ListThemes(t.Context(), connect.NewRequest(&v1.ListThemesRequest{})); err == nil {
+		t.Error("a build with no catalog listed themes")
 	}
 }
 

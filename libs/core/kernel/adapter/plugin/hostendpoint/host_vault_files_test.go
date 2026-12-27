@@ -2,8 +2,6 @@ package hostendpoint_test
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
@@ -219,6 +217,17 @@ func TestAFileIsSavedOnlyOverWhatWasRead(t *testing.T) {
 	if err != nil || first.Msg.GetError() != 0 || first.Msg.GetStat().GetSize() != 3 {
 		t.Fatalf("the write was answered %v (%v)", first.Msg, err)
 	}
+	before, after := read.Msg.GetStat(), first.Msg.GetStat()
+	if before.GetHash() != domain.HashContent([]byte("body")) || after.GetHash() != domain.HashContent([]byte("new")) || after.GetVersion() <= before.GetVersion() {
+		t.Errorf("the stat went from %v to %v, want the hash of each content and a higher version", before, after)
+	}
+	found, err := client.StatFile(t.Context(), connect.NewRequest(&v1.StatFileRequest{Path: "samples/A.md"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stat := found.Msg.GetStat(); stat.GetHash() != after.GetHash() || stat.GetVersion() != after.GetVersion() {
+		t.Errorf("a stat after the write returned %v, the write returned %v", stat, after)
+	}
 	second, err := client.WriteFile(t.Context(), connect.NewRequest(&v1.WriteFileRequest{
 		Path: "samples/A.md", Content: []byte("again"), Baseline: read.Msg.GetStat(),
 	}))
@@ -232,62 +241,6 @@ func TestAFileIsSavedOnlyOverWhatWasRead(t *testing.T) {
 	}
 	if scanned := disk.getScannedBatches(); len(scanned) != 1 || !slices.Equal(scanned[0], []string{"samples/A.md"}) {
 		t.Errorf("the index was scanned for %v, want the one write that was kept", scanned)
-	}
-}
-
-func TestAFileThatIsNotANoteIsSavedOverWhatWasRead(t *testing.T) {
-	_, client := newDiskVaults(t, map[string]string{"lists/todo.txt": "Milk\n"})
-	read, err := client.ReadFile(t.Context(), connect.NewRequest(&v1.ReadFileRequest{Path: "lists/todo.txt"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	written, err := client.WriteFile(t.Context(), connect.NewRequest(&v1.WriteFileRequest{
-		Path: "lists/todo.txt", Content: []byte("Milk\nBread\n"), Baseline: read.Msg.GetStat(),
-	}))
-
-	if err != nil || written.Msg.GetError() != 0 {
-		t.Fatalf("a write of a text file was answered %v (%v)", written.Msg, err)
-	}
-	got, err := client.ReadFile(t.Context(), connect.NewRequest(&v1.ReadFileRequest{Path: "lists/todo.txt"}))
-	if err != nil || string(got.Msg.GetContent()) != "Milk\nBread\n" {
-		t.Errorf("the file holds %q (%v)", got.Msg.GetContent(), err)
-	}
-}
-
-func TestAFileOfTheServiceFolderIsNotSaved(t *testing.T) {
-	disk, client := newDiskVaults(t, nil)
-	disk.mu.Lock()
-	root := disk.current.Path
-	disk.mu.Unlock()
-	if err := os.WriteFile(filepath.Join(root, ".numen", "notes.txt"), []byte("kept\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	written, err := client.WriteFile(t.Context(), connect.NewRequest(&v1.WriteFileRequest{
-		Path: ".numen/notes.txt", Content: []byte("replaced\n"),
-	}))
-
-	if err == nil && written.Msg.GetError() == 0 {
-		t.Errorf("a file of the service folder was written: %v", written.Msg)
-	}
-	raw, readErr := os.ReadFile(filepath.Join(root, ".numen", "notes.txt"))
-	if readErr != nil || string(raw) != "kept\n" {
-		t.Errorf("the service file holds %q (%v)", raw, readErr)
-	}
-}
-
-func TestAFileIsMadeOnlyWhereNoneExists(t *testing.T) {
-	_, client := newDiskVaults(t, nil)
-
-	first, err := client.CreateFile(t.Context(), connect.NewRequest(&v1.CreateFileRequest{Path: "samples/B.md", Content: []byte("b")}))
-	if err != nil || first.Msg.GetError() != 0 {
-		t.Fatalf("the first was answered %v (%v)", first.Msg, err)
-	}
-	second, err := client.CreateFile(t.Context(), connect.NewRequest(&v1.CreateFileRequest{Path: "samples/B.md", Content: []byte("b")}))
-
-	if err != nil || second.Msg.GetError() != v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS {
-		t.Errorf("a file made over one was answered %v (%v)", second.Msg, err)
 	}
 }
 

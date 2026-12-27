@@ -165,3 +165,68 @@ func TestAHashBaselineOverAMissingNoteIsStale(t *testing.T) {
 		t.Errorf("a write over the hash of a note that is not there returned %v", err)
 	}
 }
+
+func TestMoveFileWithHashIsRefused(t *testing.T) {
+	hash := domain.HashContent([]byte("text"))
+	for _, test := range []struct {
+		name            string
+		from, hash      string
+		isAliasRequired bool
+		want            error
+	}{
+		{name: "without a hash", from: "n.md", want: edit.ErrStale},
+		{name: "for a folder", from: "lists", hash: hash, want: edit.ErrStale},
+		{name: "for a missing alias", from: "n.md", hash: hash, isAliasRequired: true, want: fs.ErrNotExist},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			writer, root := openWriter(t)
+			if err := writer.Create(t.Context(), "n.md", []byte("text")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(filepath.Join(root, "lists"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			err := writer.MoveFileWithHash(t.Context(), test.from, "next.md", test.hash, test.isAliasRequired)
+
+			if !errors.Is(err, test.want) {
+				t.Errorf("move returned %v, want %v", err, test.want)
+			}
+			if _, err := os.Stat(filepath.Join(root, "next.md")); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("target stat returned %v, want no file", err)
+			}
+		})
+	}
+}
+
+func TestAWriteOverAFolderIsRefused(t *testing.T) {
+	writer, root := openWriter(t)
+	if err := os.Mkdir(filepath.Join(root, "n.md"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := writer.Write(t.Context(), "n.md", []byte("text"), domain.FileStat{}); err == nil || !strings.Contains(err.Error(), "directory") {
+		t.Errorf("a write over a folder returned %v, want a directory error", err)
+	}
+}
+
+func TestWritersWithoutLocksCountNoVersion(t *testing.T) {
+	if got := (vaultwriter.VaultWriters{}).GetVersion(domain.Vault{Path: t.TempDir()}); got != 0 {
+		t.Errorf("GetVersion = %d, want 0", got)
+	}
+}
+
+func TestANoteInAnIgnoredFolderIsRefused(t *testing.T) {
+	writer, root := openWriter(t)
+	const path = ".hidden/n.md"
+
+	if err := writer.Create(t.Context(), path, []byte("text")); !errors.Is(err, edit.ErrNotANote) {
+		t.Errorf("create returned %v, want ErrNotANote", err)
+	}
+	if _, err := writer.Write(t.Context(), path, []byte("text"), domain.FileStat{}); !errors.Is(err, edit.ErrNotANote) {
+		t.Errorf("write returned %v, want ErrNotANote", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".hidden")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("folder stat returned %v, want no folder", err)
+	}
+}

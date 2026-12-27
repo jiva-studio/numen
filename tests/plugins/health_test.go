@@ -1,13 +1,7 @@
 package plugins
 
 import (
-	"bytes"
-	"context"
-	"encoding/binary"
-	"encoding/json"
-	"io"
 	"maps"
-	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -58,7 +52,24 @@ func TestAServerWithoutHTTPSOffersTheSettingOfTheServer(t *testing.T) {
 	item.expectSettings(t, "server")
 }
 
-func (c *core) createIdentity(t *testing.T) {
+func (c *core) createIdentity(t *testing.T) string {
+	t.Helper()
+	out := c.runIdentityCommand(t, "create", "")
+	for line := range strings.Lines(out) {
+		if words, isWords := strings.CutPrefix(line, "words "); isWords {
+			return strings.TrimSpace(words)
+		}
+	}
+	t.Fatalf("numen identity create printed no recovery words:\n%s", out)
+	return ""
+}
+
+func (c *core) restoreIdentity(t *testing.T, words string) {
+	t.Helper()
+	c.runIdentityCommand(t, "restore", words)
+}
+
+func (c *core) runIdentityCommand(t *testing.T, name, input string) string {
 	t.Helper()
 	if runtime.GOOS != "linux" {
 		t.Skip("the key would go to the keychain of this computer")
@@ -72,12 +83,16 @@ func (c *core) createIdentity(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "numen.json"), []byte(`{"v":1,"app":{"keys":{"credentialsFile":"plaintext"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := c.createCommand(t.Context(), "identity", "create").CombinedOutput(); err != nil {
-		t.Fatalf("numen identity create: %v\n%s", err, out)
+	command := c.createCommand(t.Context(), "identity", name)
+	command.Stdin = strings.NewReader(input)
+	out, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("numen identity %s: %v\n%s", name, err, out)
 	}
 	if _, err := os.Stat(filepath.Join(folder, "credentials", "credentials.json")); err != nil {
 		t.Fatalf("the key is not in the folder of the test: %v", err)
 	}
+	return string(out)
 }
 
 func (item healthItem) expectSettings(t *testing.T, setting string) {
@@ -90,56 +105,20 @@ func (item healthItem) expectSettings(t *testing.T, setting string) {
 
 func (c *core) waitForHealthItem(t *testing.T, pluginID, key string) healthItem {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), startLimit)
-	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://numen/numen.v1.PluginHealthService/WatchHealth",
-		bytes.NewReader([]byte("\x00\x00\x00\x00\x02{}")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.Header.Set("Content-Type", "application/connect+json")
-	response, err := c.client.Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := response.Body.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	stream := c.openStream(t, "numen.v1.PluginHealthService/WatchHealth")
 	var last []healthItem
 	for {
-		items, err := readHealthItems(response.Body)
-		if err != nil {
+		var message struct {
+			Items []healthItem `json:"items"`
+		}
+		if err := readStreamMessage(stream, &message); err != nil {
 			t.Fatalf("the core has no health item %s of %s: %v, the last items are %+v", key, pluginID, err, last)
 		}
-		for _, item := range items {
+		for _, item := range message.Items {
 			if item.PluginID == pluginID && item.Key == key {
 				return item
 			}
 		}
-		last = items
+		last = message.Items
 	}
-}
-
-func readHealthItems(stream io.Reader) ([]healthItem, error) {
-	// A message of a Connect stream is a byte of flags, the length and the JSON.
-	var head struct {
-		Flags  uint8
-		Length uint32
-	}
-	if err := binary.Read(stream, binary.BigEndian, &head); err != nil {
-		return nil, err
-	}
-	raw := make([]byte, head.Length)
-	if _, err := io.ReadFull(stream, raw); err != nil {
-		return nil, err
-	}
-	var message struct {
-		Items []healthItem `json:"items"`
-	}
-	if err := json.Unmarshal(raw, &message); err != nil {
-		return nil, err
-	}
-	return message.Items, nil
 }

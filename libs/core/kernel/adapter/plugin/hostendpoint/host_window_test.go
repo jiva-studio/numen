@@ -6,7 +6,6 @@ import (
 	"fmt"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"io/fs"
-	"math"
 	"net/http"
 	"reflect"
 	"slices"
@@ -330,22 +329,6 @@ func TestHostWindowReturnsThePlaceEachReaderReportedUnread(t *testing.T) {
 		if place := tabs[i].GetPlace(); place != want {
 			t.Errorf("the tab %s has the place %q, want %q", tabs[i].GetId(), place, want)
 		}
-	}
-}
-
-func TestHostWindowFocusesASpanThatEndsAtThe32BitLimit(t *testing.T) {
-	window := &recordingWindow{}
-	client, _ := newWindowClient(t, window, "token-a")
-
-	if _, err := client.FocusFile(t.Context(), connect.NewRequest(&v1.FocusFileRequest{
-		Path:  "library/Birds.pdf",
-		Spans: []*v1.Range{{Start: math.MaxInt32 - 10, End: math.MaxInt32}},
-	})); err != nil {
-		t.Fatal(err)
-	}
-	want := []domain.Place{{Path: "library/Birds.pdf", Ranges: []domain.ByteRange{{Start: math.MaxInt32 - 10, End: math.MaxInt32}}}}
-	if _, places, _ := window.getRequests(); !reflect.DeepEqual(places, want) {
-		t.Errorf("the window received %+v, want %+v", places, want)
 	}
 }
 

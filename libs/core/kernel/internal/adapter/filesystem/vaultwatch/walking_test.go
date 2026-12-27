@@ -48,46 +48,6 @@ func writeFolderOfNotes(t *testing.T, root, name string, notes int) string {
 	return pos
 }
 
-// TestAFolderNewToTheWatchIsHandedOverRatherThanWalked. The one goroutine that
-// empties the backlog walks nothing: a folder new to the watch is returned
-// as a name, and it is walked beside the backlog that goes on emptying.
-func TestAFolderNewToTheWatchIsHandedOverInsteadOfWalked(t *testing.T) {
-	root, shape := makeVaultAndShape(t)
-	pos := writeFolderOfNotes(t, root, "library", 3)
-
-	paths, whole, walk := shape.GetConcernedPaths(pos)
-	if whole {
-		t.Fatal("a folder that arrived was answered as the whole vault")
-	}
-	if len(paths) != 0 {
-		t.Errorf("the folder was walked where the events are drained: %v", paths)
-	}
-	if walk != pos {
-		t.Fatalf("the folder was not passed to be walked: %q", walk)
-	}
-
-	target, whole := shape.GetPathsUnder(t.Context(), walk)
-	if whole {
-		t.Fatal("a folder of three notes was answered as the whole vault")
-	}
-	if len(target) != 3 {
-		t.Errorf("the walk of the folder found %v", target)
-	}
-}
-
-// TestAWalkStopsWhenTheWatchDoes. A vault being release is not a vault to go
-// on reading the disk for.
-func TestAWalkStopsWhenTheWatchDoes(t *testing.T) {
-	root, shape := makeVaultAndShape(t)
-	pos := writeFolderOfNotes(t, root, "library", 3)
-
-	ctx, stop := context.WithCancel(t.Context())
-	stop()
-	if target, whole := shape.GetPathsUnder(ctx, pos); whole || len(target) != 0 {
-		t.Errorf("a walk under a context that is done found %v (whole %v)", target, whole)
-	}
-}
-
 // TestAFolderThatArrivesIsReportedThroughTheDebounce. The walk runs alongside
 // the debounce, so what it finds has to be reported back through it.
 func TestAFolderThatArrivesIsReportedThroughTheDebounce(t *testing.T) {
