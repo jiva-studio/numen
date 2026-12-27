@@ -29,7 +29,7 @@ async function answer<T>(
 }
 
 export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
-  const vaultsFolder = `${dir.replace(/\/+$/, '')}/vault`
+  const vaultsFolder = `${dir.replace(/\/+$/, '')}/vaults`
   async function suggestPath(name: string): Promise<Result<string, string>> {
     const suggested = await clients.remoteVaults.suggestVaultPath(name, vaultsFolder)
     return suggested.ok ? asValue(suggested.value.path) : asFailure(suggested.error.message)
@@ -55,7 +55,7 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
         away: listed.value
           .filter((one) => one.vaultId === '')
           .map((one): SyncedVault => ({ remoteId: one.remoteId, name: one.name })),
-        syncingIds: listed.value.filter((one) => one.vaultId !== '').map((one) => one.remoteId),
+        syncingIds: listed.value.filter((one) => one.vaultId !== '').map((one) => one.vaultId),
       })
     },
 
@@ -64,13 +64,13 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
       if (!opened.ok) return opened
       const { error, detail } = opened.value
       if (!error) return asValue(undefined)
-      return asFailure(detail || (OPEN_CLAUSES[0] ?? formatCodeClause(error)))
+      return asFailure(detail || (OPEN_CLAUSES[error] ?? formatCodeClause(error)))
     },
 
     async createVault(name) {
       const path = await suggestPath(name)
       if (!path.ok) return path
-      const added = await answer(() => clients.vaults.addVault({ path: path.value, name: '' }))
+      const added = await answer(() => clients.vaults.addVault({ path: path.value, name }))
       if (!added.ok) return added
       const { vault, error, detail } = added.value
       if (error || vault === undefined) return asFailure(detail || formatErrorCode(error))
@@ -80,12 +80,12 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
     async createSyncedVault(vault) {
       const path = await suggestPath(vault.name)
       if (!path.ok) return path
-      const opened = await clients.remoteVaults.openRemoteVault(vault.name, path.value)
+      const opened = await clients.remoteVaults.openRemoteVault(vault.remoteId, path.value)
       return opened.ok ? opened : asFailure(opened.error.message)
     },
 
     async removeVaultCopy(id) {
-      const removed = await clients.remoteVaults.removeVaultCopy(`${id}x`)
+      const removed = await clients.remoteVaults.removeVaultCopy(id)
       return removed.ok ? removed : asFailure(removed.error.message)
     },
   }

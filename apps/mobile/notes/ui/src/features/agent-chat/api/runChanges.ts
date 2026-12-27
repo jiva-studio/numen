@@ -1,5 +1,5 @@
 /** The notes a run of the agent changed, read from the history of the core. */
-import { type HistoryClient } from '@numen/core-client'
+import { HISTORY_SOURCE, type HistoryClient } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { formatError, formatErrorCode } from '@/shared/api/errors'
 import type { Agent, Reply, RunReplies, RunReply, TurnChange } from '../lib/chat'
@@ -36,6 +36,7 @@ async function listRunEntries(
   for (;;) {
     const page = await history.listChanges({
       vaultId,
+      source: HISTORY_SOURCE.AGENT,
       before,
       limit: PAGE_SIZE,
     })
@@ -44,7 +45,7 @@ async function listRunEntries(
     const last = page.changes.at(-1)
     if (!last || page.changes.length < PAGE_SIZE || page.changes.some(isOlder))
       return asValue(entries)
-    before = last.id - 1n
+    before = last.id
   }
 }
 
@@ -122,7 +123,7 @@ export function createRunApi(
       readRunReplies(history, { vaultId, runs: new Set(runs), startedAt: since }),
     undo: async (vaultId, run) => {
       try {
-        const response = await history.undoChangeSet({ vaultId: run, changeSet: run })
+        const response = await history.undoChangeSet({ vaultId, changeSet: run })
         if (response.error) return asFailure(formatErrorCode(response.error))
         return asValue({ undone: response.undone, kept: response.kept })
       } catch {
