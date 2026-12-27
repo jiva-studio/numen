@@ -17,12 +17,11 @@ type Vaults struct {
 // while the file has rules.
 type Texts map[string]string
 
-// DefaultTexts returns the texts the declaration of the shell gives.
-func DefaultTexts() Texts {
+func (d *AppDeclaration) createTexts() Texts {
 	return Texts{
-		keyLogLevel:        getAppString(keyLogLevel),
-		keyCredentialsFile: getAppString(keyCredentialsFile),
-		keyVaultsFolder:    getAppString(keyVaultsFolder),
+		keyLogLevel:        d.getString(keyLogLevel),
+		keyCredentialsFile: d.getString(keyCredentialsFile),
+		keyVaultsFolder:    d.getString(keyVaultsFolder),
 	}
 }
 

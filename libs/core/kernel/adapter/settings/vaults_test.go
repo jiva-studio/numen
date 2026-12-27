@@ -7,7 +7,7 @@ import (
 )
 
 func TestTheFolderForNewVaultsIsEmptyWhereNothingWasSet(t *testing.T) {
-	file := settings.DefaultFile()
+	file := settings.NewAppDeclaration().CreateDefaultFile()
 
 	if got := settings.GetNewVaultsFolder(file); got != "" {
 		t.Errorf("the folder for new vaults is %q, want none", got)

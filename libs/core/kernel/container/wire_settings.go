@@ -57,12 +57,12 @@ func notifyPlugins(c settingswiring.Parts, prefs *PluginPreferences) *settingsus
 
 // NewCheckInterfaceScale returns the use case that refuses a scale outside the interface scale bounds.
 func NewCheckInterfaceScale() *settingsusecase.CheckScale {
-	return settingsusecase.NewCheckScale(settingsadapter.GetInterfaceScaleBounds())
+	return settingsusecase.NewCheckScale(settingsadapter.NewAppDeclaration().GetInterfaceScaleBounds())
 }
 
 // NewCheckTextScale returns the use case that refuses a scale outside the text scale bounds.
 func NewCheckTextScale() *settingsusecase.CheckScale {
-	return settingsusecase.NewCheckScale(settingsadapter.GetTextScaleBounds())
+	return settingsusecase.NewCheckScale(settingsadapter.NewAppDeclaration().GetTextScaleBounds())
 }
 
 func (c Config) openThemes(settingsDeps settingswiring.Parts, tasks *run.Tasks) *theme.Service {

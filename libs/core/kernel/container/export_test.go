@@ -54,7 +54,9 @@ func (f hostSettingsFile) ReadHostSettings() (settingsdomain.HostSettings, error
 }
 
 // DefaultSettings returns the settings of an unconfigured installation.
-func DefaultSettings() settingsadapter.File { return settingsadapter.DefaultFile() }
+func DefaultSettings() settingsadapter.File {
+	return settingsadapter.NewAppDeclaration().CreateDefaultFile()
+}
 
 // Themes returns the themes service the window offers.
 func (c TestInstallation) Themes(say func(string)) (*theme.Service, error) {

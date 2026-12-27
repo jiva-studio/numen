@@ -13,7 +13,7 @@ import (
 
 func readFileWith(t *testing.T, body string) settings.File {
 	t.Helper()
-	file := settings.DefaultFile()
+	file := settings.NewAppDeclaration().CreateDefaultFile()
 	if err := json.Unmarshal([]byte(body), &file); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 		"history.maxNoteSize":               4.0,
 		"launch.rules":                      []any{map[string]any{"id": "ubuntu-unprivileged-userns", "enabled": false}},
 	}
-	for _, declared := range settings.GetAppDeclaration() {
+	for _, declared := range settings.NewAppDeclaration().GetAppDeclaration() {
 		path := append([]string{domainsettings.AppOwner}, strings.Split(declared.Key, ".")...)
 		if got, _ := settings.NewValues(&file).GetValue(path...); !reflect.DeepEqual(got, want[declared.Key]) {
 			t.Errorf("%s in force is %v, the file has %v", declared.Key, got, want[declared.Key])
@@ -79,7 +79,7 @@ func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 }
 
 func TestLogLevelReadsApplicationLoggingSetting(t *testing.T) {
-	defaultFile := settings.DefaultFile()
+	defaultFile := settings.NewAppDeclaration().CreateDefaultFile()
 	if got := defaultFile.LogLevel(); got != logs.DefaultLevel {
 		t.Fatalf("default LogLevel = %v, want %v", got, logs.DefaultLevel)
 	}

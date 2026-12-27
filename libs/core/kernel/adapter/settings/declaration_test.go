@@ -15,7 +15,7 @@ import (
 
 func findDeclaredSetting(t *testing.T, key string) manifest.Setting {
 	t.Helper()
-	for _, one := range settings.GetAppDeclaration() {
+	for _, one := range settings.NewAppDeclaration().GetAppDeclaration() {
 		if one.Key == key {
 			return one
 		}
@@ -146,8 +146,8 @@ func TestTheSettingsThatApplyWhileFocusedCarryThePreviewFlag(t *testing.T) {
 }
 
 func TestEveryDefaultOfTheShellIsReadFromTheDeclaration(t *testing.T) {
-	file := settings.DefaultFile()
-	for _, declared := range settings.GetAppDeclaration() {
+	file := settings.NewAppDeclaration().CreateDefaultFile()
+	for _, declared := range settings.NewAppDeclaration().GetAppDeclaration() {
 		if declared.Default == nil {
 			continue
 		}
@@ -180,7 +180,7 @@ func TestTheSettingsOfTheShellAreDeclaredForThePaletteWithTheirIcon(t *testing.T
 }
 
 func TestEverySettingFlaggedForThePaletteIsABooleanAnEnumOrARange(t *testing.T) {
-	for _, declared := range settings.GetAppDeclaration() {
+	for _, declared := range settings.NewAppDeclaration().GetAppDeclaration() {
 		if !declared.Palette {
 			continue
 		}
@@ -248,7 +248,7 @@ func TestTheFontFamilyOffersTheFaceOfTheThemeFirstThenSansSerifAndMono(t *testin
 
 func TestTheEditorSettingsAreDeclaredInTheOrderOfTheEditorGroup(t *testing.T) {
 	var got []string
-	for _, declared := range settings.GetAppDeclaration() {
+	for _, declared := range settings.NewAppDeclaration().GetAppDeclaration() {
 		if strings.HasPrefix(declared.Key, "editor.") {
 			got = append(got, declared.Key)
 		}
@@ -285,7 +285,7 @@ func TestTheReadingSizeKeepsItsKeyAndBoundsAndNamesBooksAndDocuments(t *testing.
 }
 
 func TestTheShellDeclaresTheGroupsOfItsEditorAndSearchSettings(t *testing.T) {
-	groups := settings.GetAppSettingGroups()
+	groups := settings.NewAppDeclaration().GetAppSettingGroups()
 	titles := map[string]string{}
 	for _, one := range groups {
 		titles[one.ID] = one.Title
@@ -313,7 +313,7 @@ func TestTheShellDeclaresTheGroupsOfItsEditorAndSearchSettings(t *testing.T) {
 
 func TestEverySettingOfTheShellNamesADeclaredGroupOrNone(t *testing.T) {
 	declared := map[string]bool{}
-	for _, one := range settings.GetAppSettingGroups() {
+	for _, one := range settings.NewAppDeclaration().GetAppSettingGroups() {
 		declared[one.ID] = true
 	}
 	grouped := map[string]string{
@@ -351,7 +351,7 @@ func TestEverySettingOfTheShellNamesADeclaredGroupOrNone(t *testing.T) {
 		"history.mergeSeconds":              "history",
 		"history.maxNoteSize":               "history",
 	}
-	for _, one := range settings.GetAppDeclaration() {
+	for _, one := range settings.NewAppDeclaration().GetAppDeclaration() {
 		if one.Group != "" && !declared[one.Group] {
 			t.Errorf("%s names the group %q, which the shell does not declare", one.Key, one.Group)
 		}
@@ -372,13 +372,13 @@ func TestDmabufRendererStaysOnByDefaultAndNamesRestart(t *testing.T) {
 	if declared.When == nil || declared.When.Setting != manifest.FactPlatform || !slices.Equal(declared.When.Is, []string{"linux"}) {
 		t.Errorf("when = %+v, want the setting shown while the platform is linux", declared.When)
 	}
-	shell := manifest.Settings(settings.GetAppDeclaration())
+	shell := manifest.Settings(settings.NewAppDeclaration().GetAppDeclaration())
 	for platform, want := range map[string]bool{"linux": true, "darwin": false, "windows": false, "android": false} {
 		if got := shell.IsShownOn(declared, nil, platform); got != want {
 			t.Errorf("shown on %s = %v, want %v", platform, got, want)
 		}
 	}
-	if settings.DefaultPerformance().DisableDmabufRenderer {
+	if settings.NewAppDeclaration().CreateDefaultFile().Performance.DisableDmabufRenderer {
 		t.Error("the default performance turns the renderer off")
 	}
 }

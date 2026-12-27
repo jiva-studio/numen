@@ -39,11 +39,10 @@ func getSearchNumberNames() []string {
 	}
 }
 
-// DefaultSearch returns the search settings the declaration of the shell gives.
-func DefaultSearch() Search {
+func (d *AppDeclaration) createSearch() Search {
 	s := Search{Numbers: map[string]float64{}}
 	for _, name := range getSearchNumberNames() {
-		s.Numbers[name] = getAppNumber(searchKeyPrefix + name)
+		s.Numbers[name] = d.getNumber(searchKeyPrefix + name)
 	}
 	return s
 }
@@ -105,14 +104,14 @@ func (s *Search) setNumber(name string, value float64) {
 	s.Numbers[name] = value
 }
 
-func (s *Search) reset(key string) {
+func (s *Search) reset(key string, number float64) {
 	if key == keyReranking {
 		s.Reranking = nil
 		return
 	}
 	name := strings.TrimPrefix(key, searchKeyPrefix)
 	if slices.Contains(getSearchNumberNames(), name) {
-		s.setNumber(name, getAppNumber(key))
+		s.setNumber(name, number)
 	}
 }
 
@@ -137,7 +136,7 @@ func dropInvalidAppRows(f *File, registries settingsdomain.Registries) {
 	if len(f.Search.Reranking) == 0 {
 		return
 	}
-	declared := findAppSetting(keyReranking)
+	declared := f.getDeclaration().find(keyReranking)
 	if declared.Type != manifest.SettingTypeConnections {
 		return
 	}

@@ -14,7 +14,7 @@ const pluginID = "md.numen.sample.speech"
 func declaredSettings(owner string) ([]manifest.Setting, bool) {
 	switch owner {
 	case domainsettings.AppOwner:
-		return settings.GetAppDeclaration(), true
+		return settings.NewAppDeclaration().GetAppDeclaration(), true
 	case pluginID:
 		return []manifest.Setting{
 			{Key: "model", Type: "enum", Title: "Model", Options: manifest.SettingOptions{{Value: "small"}, {Value: "large"}}},

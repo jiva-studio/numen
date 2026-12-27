@@ -28,13 +28,13 @@ func write(t *testing.T, body string) string {
 }
 
 func openAt(path string) (settings.File, error) {
-	target := settings.DefaultFile()
+	target := settings.NewAppDeclaration().CreateDefaultFile()
 	err := settings.NewFiles().OpenAt(path, &target)
 	return target, err
 }
 
 func newDocument() *settings.File {
-	target := settings.DefaultFile()
+	target := settings.NewAppDeclaration().CreateDefaultFile()
 	return &target
 }
 

@@ -141,7 +141,7 @@ func TestDocumentLookupStoreAndUnmarshalNotices(t *testing.T) {
 	}
 
 	// listUndeclaredKeys reports unknown top-level and nested keys in sorted order.
-	undeclared := listUndeclaredKeys(map[string]any{
+	undeclared := NewAppDeclaration().listUndeclaredKeys(map[string]any{
 		"appearance": map[string]any{
 			"bogus": 1,
 		},
@@ -153,7 +153,7 @@ func TestDocumentLookupStoreAndUnmarshalNotices(t *testing.T) {
 	}
 
 	// File.UnmarshalJSON records notices for non-object app, invalid plugin id, and non-object plugin.
-	f := DefaultFile()
+	f := NewAppDeclaration().CreateDefaultFile()
 	raw := `{"v":1,"app":123,"BAD ID":{},"valid.plugin":42,"ok.plugin":{"k":"v"}}`
 	if err := json.Unmarshal([]byte(raw), &f); err != nil {
 		t.Fatalf("UnmarshalJSON: %v", err)
@@ -173,7 +173,7 @@ func TestDocumentLookupStoreAndUnmarshalNotices(t *testing.T) {
 }
 
 func TestSearchMarshalUnmarshalResetAndLimits(t *testing.T) {
-	s := DefaultSearch()
+	s := NewAppDeclaration().createSearch()
 	s.Reranking = []any{map[string]any{"connection": "c1"}}
 	s.Numbers["defaultLimit"] = 25
 	s.Numbers["maxLimit"] = 100
@@ -201,13 +201,13 @@ func TestSearchMarshalUnmarshalResetAndLimits(t *testing.T) {
 	}
 
 	// reset clears reranking and restores numeric default.
-	decoded.reset(keyReranking)
+	decoded.reset(keyReranking, 0)
 	if decoded.Reranking != nil {
 		t.Fatalf("reset reranking should nil slice, got %v", decoded.Reranking)
 	}
-	decoded.reset("search.defaultLimit")
-	if decoded.Numbers["defaultLimit"] != DefaultSearch().Numbers["defaultLimit"] {
-		t.Fatalf("reset defaultLimit = %v, want %v", decoded.Numbers["defaultLimit"], DefaultSearch().Numbers["defaultLimit"])
+	decoded.reset("search.defaultLimit", 7)
+	if decoded.Numbers["defaultLimit"] != 7 {
+		t.Fatalf("reset defaultLimit = %v, want 7", decoded.Numbers["defaultLimit"])
 	}
 
 	// Invalid JSON fails UnmarshalJSON.
@@ -226,7 +226,7 @@ func TestOpenAtKeepsTheFileAnotherProcessWroteFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := DefaultFile()
+	target := NewAppDeclaration().CreateDefaultFile()
 	opened := make(chan error, 1)
 	locking := make(chan struct{})
 	files := NewFiles()

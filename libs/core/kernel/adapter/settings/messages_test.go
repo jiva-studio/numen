@@ -74,7 +74,7 @@ func TestFormatRangeWithoutUpperLimitPrintsInf(t *testing.T) {
 }
 
 func TestAScaleOutsideItsBoundsNamesTheSettingAndTheRange(t *testing.T) {
-	err := settings.GetTextScaleBounds().Check("app.appearance.textScale", 9)
+	err := settings.NewAppDeclaration().GetTextScaleBounds().Check("app.appearance.textScale", 9)
 	if want := `"app.appearance.textScale": 9 is out of range 0.8..1.75`; err == nil || err.Error() != want {
 		t.Errorf("said %v, want %q", err, want)
 	}
