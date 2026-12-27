@@ -34,11 +34,11 @@ const (
 	ProviderCustom = "custom"
 
 	// ClockRollbackTolerance is the largest backward jump in UTC clock time tolerated before offline
-	// grace is suspended until online verification succeeds.
+	// grace is suspended until online verification succeeds. Travel and a dual boot move the clock by hours.
 	ClockRollbackTolerance = 48 * time.Hour
 
 	// BillingDunningGrace is the offline dunning window after ExpiresAt before a license without a
-	// fresh online check turns expired.
+	// fresh online check turns expired. A provider retries a failed renewal payment after ExpiresAt.
 	BillingDunningGrace = 72 * time.Hour
 
 	// FreshnessTTL is how long a verified license is considered fresh before background verification
@@ -117,7 +117,8 @@ type Info struct {
 	VerifiedAt     time.Time
 }
 
-// Envelope is the record stored in the key store under license/<id>.
+// Envelope is the record stored in the key store under license/<id>. MachineFingerprint ties it to one machine, so a
+// copied key store does not use the activation slot of the first machine.
 type Envelope struct {
 	Key                string
 	KeyHint            string
