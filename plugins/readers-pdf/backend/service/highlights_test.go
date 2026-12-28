@@ -11,7 +11,7 @@ import (
 )
 
 func TestGetHighlightsFailsForARangeThatIsNotOne(t *testing.T) {
-	documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(newTinySpace(t, "vault"))))
+	documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(newTinySpace(t, "vault"))), func(string, error) {})
 
 	_, err := documents.GetHighlights(t.Context(), api.GetHighlightsRequest{
 		Path: "tiny.pdf", Ranges: []api.Range{{Start: 4, End: 4}},

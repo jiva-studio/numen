@@ -15,11 +15,13 @@ import (
 // header names.
 type DocumentServer struct {
 	reader *document.Reader
+	report func(what string, err error)
 }
 
-// NewDocumentServer returns a DocumentServer that answers from reader.
-func NewDocumentServer(reader *document.Reader) *DocumentServer {
-	return &DocumentServer{reader: reader}
+// NewDocumentServer returns a DocumentServer that answers from reader. The cause of a failure to
+// open a file goes to report.
+func NewDocumentServer(reader *document.Reader, report func(what string, err error)) *DocumentServer {
+	return &DocumentServer{reader: reader, report: report}
 }
 
 // Mount registers the document methods on api and returns the first failure to mount one.
@@ -37,7 +39,7 @@ func (s *DocumentServer) GetDocument(ctx context.Context, req api.GetDocumentReq
 	}
 	pages, stat, err := s.reader.GetPages(ctx, host.GetRequestVault(server.GetHeader(ctx)), req.Path)
 	if err != nil {
-		return api.GetDocumentResponse{}, getAPIError(err)
+		return api.GetDocumentResponse{}, s.buildAPIError(req.Path, err)
 	}
 	out := api.GetDocumentResponse{Pages: make([]api.Page, 0, len(pages)), Stat: &api.FileStat{Path: stat.Path, Size: stat.Size, Mtime: stat.ModTime.UnixNano()}}
 	for _, page := range pages {
@@ -57,7 +59,7 @@ func (s *DocumentServer) GetHighlights(ctx context.Context, req api.GetHighlight
 	}
 	runs, err := s.reader.GetHighlights(ctx, host.GetRequestVault(server.GetHeader(ctx)), req.Path, ranges)
 	if err != nil {
-		return api.GetHighlightsResponse{}, getAPIError(err)
+		return api.GetHighlightsResponse{}, s.buildAPIError(req.Path, err)
 	}
 	out := api.GetHighlightsResponse{Runs: make([]api.DocumentRun, 0, len(runs))}
 	for _, run := range runs {
@@ -66,13 +68,13 @@ func (s *DocumentServer) GetHighlights(ctx context.Context, req api.GetHighlight
 	return out, nil
 }
 
-func getAPIError(err error) error {
+func (s *DocumentServer) buildAPIError(path string, err error) error {
 	var badRange *document.RangeError
 	switch {
 	case errors.As(err, &badRange):
 		return server.NewAPIError(server.CodeInvalidArgument, err.Error())
 	case errors.Is(err, document.ErrOpen):
-		return server.NewAPIError(server.CodeFailedPrecondition, getOpenMessage(err))
+		return server.NewAPIError(server.CodeFailedPrecondition, s.describeOpenError(path, err))
 	case errors.Is(err, document.ErrPageSize), errors.Is(err, document.ErrClose):
 		return server.NewAPIError(server.CodeInternal, err.Error())
 	case errors.Is(err, document.ErrText):
@@ -82,14 +84,15 @@ func getAPIError(err error) error {
 	}
 }
 
-func getOpenMessage(err error) string {
+func (s *DocumentServer) describeOpenError(path string, err error) string {
 	switch {
 	case errors.Is(err, document.ErrEncrypted):
 		return "error.encrypted"
 	case errors.Is(err, document.ErrNotPDF):
 		return "error.notPDF"
 	}
-	return err.Error()
+	s.report("open "+path, err)
+	return "error.openFailed"
 }
 
 func writePlaces(places []document.Place) []api.DocumentPlace {

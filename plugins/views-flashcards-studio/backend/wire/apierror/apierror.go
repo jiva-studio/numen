@@ -144,12 +144,10 @@ func NewFailure(err error) error { return NewError(GetCode(err), err) }
 
 func NewInternal(err error) error { return NewError(server.CodeInternal, err) }
 
-var errNoVault = errors.New("no vault is open")
-
 // NewCurrentVaultError is why the vault in use could not be had: none is open, or the host failed.
 func NewCurrentVaultError(err error) error {
 	if errors.Is(err, host.ErrNoVault) {
-		return NewError(server.CodeFailedPrecondition, errNoVault)
+		return server.NewAPIError(server.CodeFailedPrecondition, "error.noVault")
 	}
 	return NewInternal(err)
 }
