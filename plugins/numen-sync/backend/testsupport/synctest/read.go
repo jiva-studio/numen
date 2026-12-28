@@ -93,16 +93,6 @@ func (c *Computer) GetVault(t *testing.T, id domain.VaultID) transfer.Vault {
 	return vault
 }
 
-// GetKeyOf returns the key of the synced vault for the epoch of the revision.
-func (c *Computer) GetKeyOf(t *testing.T, id domain.VaultID, revision *syncv1.Revision) [32]byte {
-	t.Helper()
-	key, isKnown := c.GetVault(t, id).GetKey(revision.GetEpoch())
-	if !isKnown {
-		t.Fatalf("this computer has no key of epoch %d for the vault %s", revision.GetEpoch(), id)
-	}
-	return key
-}
-
 // RotateVaultKeys gives the connected vaults of this computer a key of the epoch of the account, as its next pass does.
 func (c *Computer) RotateVaultKeys(t *testing.T) {
 	t.Helper()

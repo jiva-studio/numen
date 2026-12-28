@@ -309,6 +309,28 @@ func TestPullOnly_KeepsTheTimeOfTheLastSentPassWhileAChangeIsLeftToSend(t *testi
 	}
 }
 
+func TestPassRun_KeepsTheTimeAndTheClashWarningOfTheLastSentPassWhenTheServerRefusesTheWrites(t *testing.T) {
+	f := newPassFixture(t)
+	sentAt := f.clock.Time.Add(-time.Hour)
+	f.progress.Statuses = []ports.Status{{LastSyncedAt: sentAt}}
+	clash := healthkey.Create(keyCaseClash, "vault-1")
+	f.health.Reported[clash] = health.Item{Key: clash}
+	f.scan.Changes = []transfer.Change{{Path: "Recipes.md", Size: 4}}
+	f.addSmallFile("Recipes.md", []byte("soup"))
+	f.commit.Err = transfer.AccountRestrictedError{ReasonCode: "abuse_review", Cause: nil}
+
+	if err := f.use.run(t.Context(), f.p); !errors.Is(err, subscriptiondomain.ErrWritesRefused) {
+		t.Fatalf("run() err = %v, want ErrWritesRefused", err)
+	}
+
+	if got := f.progress.Statuses; len(got) != 2 || !got[1].LastSyncedAt.Equal(sentAt) {
+		t.Errorf("statuses = %+v, want the time %v kept", got, sentAt)
+	}
+	if _, isRaised := f.health.Reported[clash]; !isRaised {
+		t.Error("the warning of the clash is cleared by a pass whose writes were refused")
+	}
+}
+
 func TestPullOnly_EndsWellWhenNothingIsLeftToSend(t *testing.T) {
 	f := newPassFixture(t)
 
