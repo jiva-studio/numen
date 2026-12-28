@@ -11,6 +11,9 @@ import (
 // ErrNoModel ends a job whose model could not be downloaded.
 var ErrNoModel = errors.New("the speech model could not be downloaded")
 
+// ErrModelMissing is a model that is not on this device yet. Its download runs.
+var ErrModelMissing = errors.New("the speech model is downloading")
+
 // Origin is why a job began.
 type Origin int
 

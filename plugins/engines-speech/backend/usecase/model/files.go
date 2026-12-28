@@ -11,9 +11,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
 )
 
-// ErrMissing is a model that is not on this device yet. Its download runs.
-var ErrMissing = errors.New("the speech model is downloading")
-
 // lookupTime is how long the host may take to answer with a file it holds. A longer answer is a download.
 const lookupTime = 500 * time.Millisecond
 
@@ -47,7 +44,7 @@ func NewFiles(fetchFile FetchFile, clock ports.Clock) *Files {
 }
 
 // Find returns the paths of the files in the order of the ids. Where one is not on this device its download goes on in
-// the background and Find returns ErrMissing.
+// the background and Find returns ports.ErrModelMissing.
 func (f *Files) Find(ctx context.Context, ids ...string) ([]string, error) {
 	running := f.startFetches(ctx, ids)
 	timeout := f.clock.StartTimer(lookupTime)
@@ -55,7 +52,7 @@ func (f *Files) Find(ctx context.Context, ids ...string) ([]string, error) {
 		select {
 		case <-one.done:
 		case <-timeout:
-			return nil, ErrMissing
+			return nil, ports.ErrModelMissing
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
@@ -86,7 +83,7 @@ func getPaths(ended []*fetch) ([]string, error) {
 	paths := make([]string, 0, len(ended))
 	for _, one := range ended {
 		if one.err != nil {
-			return nil, errors.Join(ErrMissing, one.err)
+			return nil, errors.Join(ports.ErrModelMissing, one.err)
 		}
 		paths = append(paths, one.path)
 	}

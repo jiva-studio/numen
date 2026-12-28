@@ -99,8 +99,8 @@ func TestAMissingModelIsDownloadedInTheBackgroundAndUsedOnceThere(t *testing.T) 
 
 	checked := make(chan error, 1)
 	go func() { checked <- holder.Check(t.Context(), russian) }()
-	if err := waitWhileAdvancing(checked, time); !errors.Is(err, model.ErrMissing) {
-		t.Fatalf("the check of a model that is not there returned %v, want ErrMissing", err)
+	if err := waitWhileAdvancing(checked, time); !errors.Is(err, ports.ErrModelMissing) {
+		t.Fatalf("the check of a model that is not there returned %v, want ErrModelMissing", err)
 	}
 	arrive()
 	if err := holder.Wait(t.Context(), russian); err != nil {
@@ -152,7 +152,7 @@ func TestAFailedDownloadIsMissingAndIsTriedAgain(t *testing.T) {
 	d.err = errOffline
 	holder, _ := newHolder(t, d)
 	russian := getLanguage(t, "ru")
-	if err := holder.Wait(t.Context(), russian); !errors.Is(err, model.ErrMissing) || !errors.Is(err, errOffline) {
+	if err := holder.Wait(t.Context(), russian); !errors.Is(err, ports.ErrModelMissing) || !errors.Is(err, errOffline) {
 		t.Fatalf("the failed download returned %v", err)
 	}
 	d.mu.Lock()

@@ -11,8 +11,8 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/language"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/speech"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/dictate"
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/model"
 )
 
 // detectedName is the name of the one connection a device with the speech library has.
@@ -62,7 +62,7 @@ func (p *provider) Dictate(ctx context.Context, _ connection.Call, request *cont
 	switch {
 	case errors.Is(err, language.ErrUnsupported), errors.Is(err, dictate.ErrUnsupportedFormat):
 		return connection.NewTryNextError(connection.ReasonInvalidRequest, retryAfter)
-	case errors.Is(err, model.ErrMissing):
+	case errors.Is(err, ports.ErrModelMissing):
 		return connection.NewTryNextError(connection.ReasonUnavailable, retryAfter)
 	case errors.Is(err, dictate.ErrNoAudio):
 		return connection.NewStopError(connection.ReasonInvalidRequest)

@@ -26,7 +26,7 @@ type Engine interface {
 
 // ModelFiles finds the files of the models by their ids.
 type ModelFiles interface {
-	// Find returns ErrMissing where a file is not on this device, and its download goes on.
+	// Find returns ports.ErrModelMissing where a file is not on this device, and its download goes on.
 	Find(ctx context.Context, ids ...string) ([]string, error)
 	// Wait returns once all the files are on this device.
 	Wait(ctx context.Context, ids ...string) ([]string, error)
@@ -59,7 +59,7 @@ func NewHolder(engine Engine, files ModelFiles, clock ports.Clock, report func(w
 	return &Holder{engine: engine, files: files, clock: clock, report: report, mu: sync.Mutex{}, current: nil, isClosed: false}
 }
 
-// Check returns nil where the model of the language can be opened now, ErrNoLibrary, or ErrMissing.
+// Check returns nil where the model of the language can be opened now, ErrNoLibrary, or ports.ErrModelMissing.
 func (h *Holder) Check(ctx context.Context, spoken language.Language) error {
 	if !h.engine.IsAvailable() {
 		return ErrNoLibrary
@@ -78,7 +78,7 @@ func (h *Holder) Wait(ctx context.Context, spoken language.Language) error {
 }
 
 // Use returns the model of the language and the function that ends its use. A model that is not on this device is
-// ErrMissing, and its download goes on.
+// ports.ErrModelMissing, and its download goes on.
 func (h *Holder) Use(ctx context.Context, spoken language.Language) (ports.Recognizer, func(), error) {
 	if !h.engine.IsAvailable() {
 		return nil, nil, ErrNoLibrary

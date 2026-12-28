@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -42,6 +43,7 @@ type shelf struct {
 	recognizer *testsupport.Recognizer
 	missing    bool
 	waitErr    error
+	useErr     error
 }
 
 func (s *shelf) Check(context.Context, language.Language) error {
@@ -54,10 +56,11 @@ func (s *shelf) Check(context.Context, language.Language) error {
 func (s *shelf) Wait(context.Context, language.Language) error { return s.waitErr }
 
 func (s *shelf) Use(context.Context, language.Language) (ports.Recognizer, func(), error) {
-	return s.recognizer, func() {}, nil
+	return s.recognizer, func() {}, s.useErr
 }
 
-// scene is the plugin over one vault. onOpen, which may be nil, is called with each recording that is opened.
+// scene is the plugin over one vault. onOpen, which may be nil, is called with each recording that is opened, and onReport with each
+// error that is reported.
 type scene struct {
 	*transcribe.Transcriber
 	runs       *runs.Registry
@@ -69,6 +72,7 @@ type scene struct {
 	tag        string
 	ended      chan string
 	onOpen     func()
+	onReport   func()
 
 	mu       sync.Mutex
 	reported []error
@@ -92,6 +96,9 @@ func (s *scene) restart(t *testing.T) {
 	ended := make(chan string, 16)
 	s.ended = ended
 	report := func(_ string, err error) {
+		if s.onReport != nil {
+			s.onReport()
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		s.reported = append(s.reported, err)
@@ -296,35 +303,30 @@ func TestARunThatStoppedGoesOnFromItsLastStoredPieceInTheNextProcess(t *testing.
 }
 
 func TestARecordingWaitsBetweenPiecesWhileADictationRuns(t *testing.T) {
-	s := newScene(t)
-	var endDictation func()
-	started := make(chan struct{})
-	pieces := make(chan int, 16)
-	s.shelf.recognizer.OnPiece = func(number int) error {
-		pieces <- number
-		if number == 2 {
-			endDictation = s.dictations.StartDictation()
-			close(started)
+	synctest.Test(t, func(t *testing.T) {
+		s := newScene(t)
+		var endDictation func()
+		pieces := make(chan int, 16)
+		s.shelf.recognizer.OnPiece = func(number int) error {
+			pieces <- number
+			if number == 2 {
+				endDictation = s.dictations.StartDictation()
+			}
+			return nil
 		}
-		return nil
-	}
-	if err := s.Start(t.Context(), "", heron); err != nil {
-		t.Fatal(err)
-	}
-	<-started
-	if len(pieces) != 2 {
-		t.Errorf("%d pieces were recognized before the dictation", len(pieces))
-	}
-	select {
-	case <-s.ended:
-		t.Fatal("the recording ended during the dictation")
-	default:
-	}
-	endDictation()
-	<-s.ended
-	if got := s.getText(s.getKey("ru") + ".jsonl"); got != wholeText {
-		t.Errorf("the transcript is %q", got)
-	}
+		if err := s.Start(t.Context(), "", heron); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if len(pieces) != 2 || len(s.ended) != 0 {
+			t.Fatalf("%d pieces were recognized, want the 2 before the dictation", len(pieces))
+		}
+		endDictation()
+		<-s.ended
+		if got := s.getText(s.getKey("ru") + ".jsonl"); got != wholeText {
+			t.Errorf("the transcript is %q", got)
+		}
+	})
 }
 
 func TestARunReleasesItsTurnToWaitingWorkAfterEachBatch(t *testing.T) {
@@ -432,6 +434,33 @@ func TestAnAutomaticRunWhoseModelIsNotDownloadedIsTriedAgain(t *testing.T) {
 	}
 	if works, _ := s.queue.ListWorks(); len(works) != 0 {
 		t.Error("the wait for the model took a turn")
+	}
+}
+
+func TestARunWhoseModelIsNoLongerFoundKeepsItsRequest(t *testing.T) {
+	s := newScene(t)
+	s.shelf.useErr = ports.ErrModelMissing
+	s.transcribe(t)
+	if file := s.space.Folder.GetFile("requests.json"); !strings.Contains(file, heron) {
+		t.Errorf("the requests are %q, want that of the heron", file)
+	}
+}
+
+func TestAFailedRunIsNotResumedWhileItIsSettled(t *testing.T) {
+	s := newScene(t)
+	s.shelf.recognizer.OnPiece = func(int) error { return errDecoder }
+	s.onReport = func() {
+		if err := s.Resume(t.Context(), lectures); err != nil {
+			t.Error(err)
+		}
+	}
+	s.transcribe(t)
+	s.runs.Close()
+	if opened := s.shelf.recognizer.ListOpened(); len(opened) != 1 {
+		t.Errorf("the recording was opened %d times, want 1", len(opened))
+	}
+	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason == "" {
+		t.Errorf("the tasks are %+v, want one that failed", tasks)
 	}
 }
 

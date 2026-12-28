@@ -48,8 +48,6 @@ type Clock interface {
 type Priority interface {
 	// StartDictation makes the recordings wait until the returned function is called.
 	StartDictation() func()
-	// WaitForDictations returns once no dictation runs.
-	WaitForDictations(ctx context.Context) error
 }
 
 // Folder is the plugin's folder in the store of a vault.

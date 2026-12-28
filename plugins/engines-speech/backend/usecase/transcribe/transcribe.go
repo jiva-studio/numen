@@ -234,10 +234,14 @@ func (t *Transcriber) start(ctx context.Context, job ports.Job, retry func()) (S
 	if !isClaimed {
 		return StateRunning, nil
 	}
-	if err := t.deps.Tasks.Start(ctx, job); err != nil {
+	isWanted, err := t.isStillWanted(ctx, job)
+	if err == nil && isWanted {
+		err = t.deps.Tasks.Start(ctx, job)
+	}
+	if err != nil || !isWanted {
 		runs.Release(job.Vault, job.Path)
 		runs.End()
-		return 0, err
+		return StateDone, err
 	}
 	if job.Origin == ports.ByPerson {
 		t.deps.Requests.Add(ctx, job.Vault, job.Path, transcript.Request{Language: job.Spoken.Tag})
@@ -248,11 +252,22 @@ func (t *Transcriber) start(ctx context.Context, job ports.Job, retry func()) (S
 		runCtx, cancel := runs.CancelOnClose(lifetime)
 		defer cancel()
 		err := catchPanic(func() error { return t.deps.Transcribe(runCtx, job) })
-		runs.Release(job.Vault, job.Path)
+		// A later run of the recording has the same request and the same task, so this one settles them first.
 		t.settle(lifetime, job, retry, err)
+		runs.Release(job.Vault, job.Path)
 		t.deps.NotifyRunEnd(lifetime, job.Vault, job.Path)
 	}()
 	return StateStarted, nil
+}
+
+// isStillWanted is false for a request that a run ended between the reading of the requests and the claim.
+func (t *Transcriber) isStillWanted(ctx context.Context, job ports.Job) (bool, error) {
+	if job.Origin != ports.Resumed {
+		return true, nil
+	}
+	kept, err := t.deps.Requests.List(ctx, job.Vault)
+	_, isKept := kept[job.Path]
+	return isKept, err
 }
 
 func catchPanic(run func() error) (err error) {
@@ -272,7 +287,7 @@ func (t *Transcriber) settle(ctx context.Context, job ports.Job, retry func(), e
 		t.deps.Report("transcribe "+job.Path, err)
 	}
 	// A run that is not decided starts again later.
-	isDecided := !isCanceled && !errors.Is(err, ports.ErrNoModel)
+	isDecided := !isCanceled && !errors.Is(err, ports.ErrNoModel) && !errors.Is(err, ports.ErrModelMissing)
 	isAutomatic := job.Origin == ports.Automatic
 	if !isAutomatic && isDecided {
 		t.deps.Requests.Remove(ctx, job.Vault, job.Path)
