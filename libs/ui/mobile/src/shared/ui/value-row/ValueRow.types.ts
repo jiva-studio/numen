@@ -7,4 +7,6 @@ export interface ValueRowProps {
   isStatic?: boolean
   isMono?: boolean
   isDetailWrapped?: boolean
+  isBusy?: boolean
+  busyLabel?: string
 }

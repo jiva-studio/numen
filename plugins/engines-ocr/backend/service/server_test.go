@@ -26,7 +26,7 @@ func TestTheHandlerOfCreateTextAnswersWhileTheTaskRecognizes(t *testing.T) {
 
 	res, err := s.createText(t, scanPath)
 
-	if err != nil || res.Message != "recognizing "+scanPath {
+	if err != nil || res.Message != "command.recognize" || res.Params["path"] != scanPath {
 		t.Fatalf("answered %+v (%v)", res, err)
 	}
 	s.waitUntilStarted(t)
@@ -37,6 +37,22 @@ func TestTheHandlerOfCreateTextAnswersWhileTheTaskRecognizes(t *testing.T) {
 	if puts := s.space.Texts.ListPuts(); len(puts) != 1 {
 		t.Errorf("the versions put are %+v, want that of the scan", puts)
 	}
+}
+
+func TestTheHandlerOfCreateTextNamesAFileThatIsBeingRecognized(t *testing.T) {
+	s := newToolFixture(t)
+	if _, err := s.createText(t, scanPath); err != nil {
+		t.Fatal(err)
+	}
+	s.waitUntilStarted(t)
+
+	_, err := s.createText(t, scanPath)
+
+	failed, isFailed := errors.AsType[*command.FailedError](err)
+	if !isFailed || failed.Message != "error.alreadyRecognizing" || failed.Params["path"] != scanPath {
+		t.Errorf("a second run answered %v, want error.alreadyRecognizing of %s", err, scanPath)
+	}
+	s.finishRun(t)
 }
 
 func TestTheHandlerOfCreateTextFailsBeforeAnyTask(t *testing.T) {

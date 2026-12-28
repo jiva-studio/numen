@@ -71,6 +71,7 @@ export function createIdentityStore(
   api: IdentityApi,
   notify: MessageWriter,
   retryAfterAsking: RetryAfterAsking = retryNever,
+  notifyRemoval: MessageWriter = () => undefined,
 ) {
   const identity = shallowRef<IdentityInfo | undefined>(undefined)
   const remote = createRemoteCalls<IdentityFailure>(
@@ -144,7 +145,7 @@ export function createIdentityStore(
     })
 
   const backup = createBackupCalls(api, settle, load)
-  const devices = createDeviceStore(api, notify)
+  const devices = createDeviceStore(api, notify, notifyRemoval)
 
   return {
     identity,

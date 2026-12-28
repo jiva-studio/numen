@@ -4,7 +4,6 @@ package cardcommands
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -67,7 +66,8 @@ func newRun(one kind, create cards.Create, files cards.FileStatter, createNote C
 			return command.Result{}, err
 		}
 		if outcome.Code != api.ErrorCodeUnspecified {
-			return command.Result{}, errors.New(apierror.DescribeCreate(outcome.Code))
+			message, params := apierror.DescribeCreate(outcome.Code)
+			return command.Result{}, &command.FailedError{Message: message, Params: params, Err: nil}
 		}
 		return command.Result{Message: "", OpenedPath: outcome.Made.Path}, nil
 	}

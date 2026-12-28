@@ -127,7 +127,7 @@ func (c *Session) reportFailure(ctx context.Context, queue host.Queue, failure e
 		return failure
 	}
 	task := host.Task{
-		ID: calibratingTask, Title: "Calibrating the search", Detail: "", CompletedCount: 0, TotalCount: 0,
+		ID: calibratingTask, Title: "task.calibrate", Detail: "", CompletedCount: 0, TotalCount: 0,
 		Unit: host.UnitThings, FailureReason: failure.Error(), IsUserStarted: false,
 	}
 	if err := queue.ReportTask(ctx, task); err != nil {

@@ -58,7 +58,7 @@ func TestRunDueReportsATaskAndFinishesIt(t *testing.T) {
 		t.Fatal("no task reported")
 	}
 	first, last := reports[0], reports[len(reports)-1]
-	if first.ID != taskID || first.Title != "Refreshing saved searches" || first.TotalCount != 2 || first.CompletedCount != 0 {
+	if first.ID != taskID || first.Title != "task.refresh" || first.TotalCount != 2 || first.CompletedCount != 0 {
 		t.Errorf("first report = %+v, want the refresh of two searches", first)
 	}
 	if last.CompletedCount != 2 || last.FailureReason != "" {

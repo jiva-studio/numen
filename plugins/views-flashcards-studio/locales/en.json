@@ -217,5 +217,8 @@
   "preset.notSaved": "{problem} Your settings are kept.",
   "preset.unreachable": "Preset unreadable: no response from the vault.",
   "preset.unwritten": "Settings not saved: no response from the vault. Your settings are kept.",
-  "preset.noCurve": "Chart unavailable: no response from the vault."
+  "preset.noCurve": "Chart unavailable: no response from the vault.",
+  "create.nameTaken": "something of that name is filed there already, so nothing was written",
+  "create.invalidName": "a note cannot be called that",
+  "create.failed": "the file could not be made: {code}"
 }

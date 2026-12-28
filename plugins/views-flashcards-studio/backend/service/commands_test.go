@@ -119,7 +119,7 @@ func TestCreateDeck_ErrorsWhenFileExists(t *testing.T) {
 
 	result, err := commands.RunCommand(t.Context(), request)
 
-	if err == nil || !strings.Contains(err.Error(), "filed there already") || result.OpenedPath != "" {
+	if err == nil || !strings.Contains(err.Error(), "create.nameTaken") || result.OpenedPath != "" {
 		t.Errorf("the second deck answered %+v, %v", result, err)
 	}
 }

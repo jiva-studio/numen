@@ -8,5 +8,7 @@
   "contents.hide": "Hide contents",
   "contents.find": "Find in contents",
   "contents.empty": "No table of contents.",
-  "contents.printedPage": "Page {label}"
+  "contents.printedPage": "Page {label}",
+  "task.readText": "Reading the text of {file}",
+  "command.extractText": "Extracting the text of {file}"
 }

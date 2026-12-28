@@ -3,7 +3,6 @@ package link
 import (
 	"context"
 	"errors"
-	"fmt"
 	pathpkg "path"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -136,7 +135,7 @@ func (n *Notes) findOrCreate(ctx context.Context, vault domain.VaultID, folder, 
 		return Link{}, false, err
 	}
 	if err != nil || found.Address != parsed {
-		return Link{}, false, fmt.Errorf("%s already exists and is not the link note of %s", path, parsed)
+		return Link{}, false, &PathTakenError{Path: path, Address: parsed}
 	}
 	return found, true, nil
 }

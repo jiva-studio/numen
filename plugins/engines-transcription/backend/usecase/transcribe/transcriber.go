@@ -17,9 +17,9 @@ import (
 const PluginID = "md.numen.engines.transcription"
 
 const (
-	taskTranscribing = "Transcribing a recording"
-	taskWaiting      = "Waiting for the models"
-	taskLoading      = "Loading the models"
+	taskTranscribing = "task.transcribe"
+	taskWaiting      = "task.waitForModels"
+	taskLoading      = "task.loadModels"
 )
 
 // batchSize is how many speech segments are transcribed before the transcript is

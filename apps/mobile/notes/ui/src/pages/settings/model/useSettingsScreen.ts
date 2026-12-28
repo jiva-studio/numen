@@ -50,15 +50,20 @@ export function useSettingsScreen(
     }),
   )
   const account = useAccountPage(apis, sync, nav, { choice: subscription.state.choice, onFailure })
-  const problems = useProblemStack(
-    useProblems(
-      apis,
-      () => ({
-        identity: sync.phoneIdentity.value,
-        problem: sync.problem.value || sync.connection.connect.problem.value,
-      }),
-    ).problems,
+  const shownByPlugins = useProblems(apis, () => ({
+    identity: sync.phoneIdentity.value,
+    problem: sync.problem.value || sync.connection.connect.problem.value,
+  })).problems
+  const listed = useProblemStack(
+    computed(() => [...shownByPlugins.value, ...account.devices.joined.value]),
   )
+  const problems = {
+    ...listed,
+    dismiss: (id: string): void => {
+      listed.dismiss(id)
+      runInBackground(account.devices.dismissJoined(id), reportFailure)
+    },
+  }
   const isSearchOn = computed(() => {
     const search = state.search.search.current.value
     return search ? search.isOn : search

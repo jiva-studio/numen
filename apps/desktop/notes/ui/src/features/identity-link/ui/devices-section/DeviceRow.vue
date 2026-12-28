@@ -2,16 +2,17 @@
 /**
  * One device of the identity: its name, when it was linked, its fingerprint and whether it is this
  * one. A right-click (or the Menu key) on another device opens a menu with Remove; this one has none, and
- * neither has a device whose removal waits for the account server. Under the row stands where a removal is,
- * or why it failed.
+ * neither has a device whose removal waits for the account server. A removal under way turns a spinner in the
+ * place of the fingerprint. Under the row stands where else a removal is.
  */
 import { computed, useTemplateRef } from 'vue'
 import { Trash2 } from '@lucide/vue'
 import { NavigationRow } from '@numen/plugin-manager'
-import { Fingerprint, Menu, formatDay, getNow, useContextMenu, type MenuItem } from '@numen/ui'
+import { Menu, formatDay, getNow, useContextMenu, type MenuItem } from '@numen/ui'
 import { AccountNeeded, type AccountPlugin, type DeviceInfo } from '@/entities/identity'
 import { t } from '@/shared/lib/t'
 import { getRemovalText, isRemoving } from '../../lib/removal'
+import DeviceTrail from './DeviceTrail.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{ device: DeviceInfo; account?: AccountPlugin }>()
@@ -27,6 +28,7 @@ const linked = computed(() => {
 const hasMenu = computed(
   () => !props.device.isThis && !props.device.isRevoked && !isRemoving(props.device),
 )
+const isPending = computed(() => props.device.removal === 'pending')
 const status = computed(() => getRemovalText(props.device))
 /* A removal that waits on the account server waits on Numen Account, which may be off. */
 const isAccountNeeded = computed(
@@ -56,12 +58,12 @@ function onChoose(): void {
     :aria-haspopup="hasMenu ? 'menu' : undefined"
     @contextmenu="onContextMenu"
   >
-    <NavigationRow is-static :name="device.name" :detail="linked">
+    <NavigationRow is-static :name="device.name" :detail="linked" :aria-busy="isPending">
       <template #name-suffix>
         <span v-if="device.isThis" class="settings-badge">{{ t('devices.thisDevice') }}</span>
       </template>
       <template #trail>
-        <Fingerprint class="device-row__fingerprint" :value="device.fingerprint" is-short />
+        <DeviceTrail :fingerprint="device.fingerprint" :is-pending="isPending" />
       </template>
     </NavigationRow>
     <AccountNeeded
@@ -69,11 +71,7 @@ function onChoose(): void {
       :text="t('devices.removalNeedsAccount')"
       :account="account"
     />
-    <p
-      v-else-if="status !== ''"
-      class="device-row__status"
-      :role="device.removal === 'failed' ? 'alert' : 'status'"
-    >
+    <p v-else-if="status !== ''" class="device-row__status" role="status">
       {{ status }}
     </p>
     <Menu
@@ -98,11 +96,6 @@ function onChoose(): void {
   margin: 0;
   padding: 0 0.75rem 0.5rem;
   font-size: var(--numen-text-2);
-  color: var(--numen-hushed);
-}
-
-.device-row__fingerprint {
-  flex: none;
   color: var(--numen-hushed);
 }
 </style>

@@ -1,0 +1,7 @@
+{
+  "task.transcribe": "Transcribing a recording",
+  "task.waitForModels": "Waiting for the models",
+  "task.loadModels": "Loading the models",
+  "command.transcribe": "transcribing {path}",
+  "error.alreadyTranscribing": "{path}: the recording is already being transcribed"
+}

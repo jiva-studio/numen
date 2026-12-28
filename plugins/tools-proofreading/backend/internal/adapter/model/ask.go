@@ -7,10 +7,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/usecase/proofread"
 )
-
-// ErrNoConnection means the settings of the plugin hold no connection that can complete.
-var ErrNoConnection = errors.New("proofreading is off: add a connection on the Connections page, then choose it in the settings of LLM Proofreading")
 
 // Completer asks the connections of the plugin to complete a request.
 type Completer func(ctx context.Context, request *llm.CompleteRequest, priority connection.Priority) (*llm.CompleteResult, error)
@@ -33,7 +31,7 @@ func NewAsk(complete Completer) func(ctx context.Context, instruction, prompt st
 			},
 		}, connection.PriorityInteractive)
 		if errors.Is(err, connection.ErrNoConnection) {
-			return "", ErrNoConnection
+			return "", proofread.ErrNoConnection
 		}
 		if err != nil {
 			return "", err

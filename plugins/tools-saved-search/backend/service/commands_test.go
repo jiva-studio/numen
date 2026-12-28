@@ -1,7 +1,7 @@
 package service_test
 
 import (
-	"strings"
+	"errors"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
@@ -52,7 +52,19 @@ func TestCreateCommandRefusesAnEmptyTitle(t *testing.T) {
 
 	_, err := runCreate(t, f, "Searches", "  ")
 
-	if err == nil || !strings.Contains(err.Error(), "title") {
+	if failed, isFailed := errors.AsType[*command.FailedError](err); !isFailed || failed.Message != "error.emptyTitle" {
 		t.Fatalf("err = %v, want the empty title", err)
+	}
+}
+
+func TestCreateCommandNamesTheFileAtThePathOfTheNote(t *testing.T) {
+	f := newFixture(t, 10)
+	f.vault.WriteFile(stormsPath, "The winter of 1911.\n")
+
+	_, err := runCreate(t, f, "Searches", "Winter storms")
+
+	failed, isFailed := errors.AsType[*command.FailedError](err)
+	if !isFailed || failed.Message != "error.pathTaken" || failed.Params["path"] != stormsPath {
+		t.Fatalf("err = %v, want error.pathTaken of %s", err, stormsPath)
 	}
 }

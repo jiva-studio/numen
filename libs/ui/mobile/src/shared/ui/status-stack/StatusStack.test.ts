@@ -55,4 +55,12 @@ describe('a status stack', () => {
     await stack.setProps({ items: ITEMS.slice(0, 1) })
     expect(stack.emitted('update:spread')).toEqual([[false]])
   })
+
+  it('shows an icon on an info card and on no other', () => {
+    const stack = mountStack([
+      { id: 'gate', title: 'The gate was opened', detail: '', tone: 'info' },
+    ])
+    expect(stack.find('.status-card svg.status-card__icon').exists()).toBe(true)
+    expect(mountStack(ITEMS).find('.status-card__icon').exists()).toBe(false)
+  })
 })

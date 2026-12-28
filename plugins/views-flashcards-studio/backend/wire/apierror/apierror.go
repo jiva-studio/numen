@@ -97,21 +97,21 @@ func GetCardModelError(o note.ReadOutcome, is domain.NoteType) (api.ErrorCode, b
 	return ConvertOutcome(o)
 }
 
-// DescribeCreate is why a command could not make the file, in words for the person who ran it.
-func DescribeCreate(code api.ErrorCode) string {
+// DescribeCreate is why a command could not make the file: the key of the sentence shown to the person who ran it, and its params.
+func DescribeCreate(code api.ErrorCode) (string, map[string]string) {
 	switch code {
 	case api.ErrorCodeAlreadyExists:
-		return "something of that name is filed there already, so nothing was written"
+		return "create.nameTaken", nil
 	case api.ErrorCodeInvalidName:
-		return "a note cannot be called that"
+		return "create.invalidName", nil
 	case api.ErrorCodeUnspecified, api.ErrorCodeNotFound, api.ErrorCodeNotANote, api.ErrorCodeNotText,
 		api.ErrorCodeTooLarge, api.ErrorCodeBodyUnwritable, api.ErrorCodeUnreadable,
 		api.ErrorCodeNotACardModel, api.ErrorCodeNotADeck, api.ErrorCodeDeckTooLarge,
 		api.ErrorCodeNotAPreset, api.ErrorCodeConflict:
 		// gomutants:disable-next-line BRANCH_CASE reason="Other error codes share the fallback message."
-		return "the file could not be made: " + string(code)
+		return "create.failed", map[string]string{"code": string(code)}
 	}
-	return "the file could not be made: " + string(code)
+	return "create.failed", map[string]string{"code": string(code)}
 }
 
 // CreateOutcome is how a scenario that makes a note ended: the note made, the ErrorCode of a failure on the note,
