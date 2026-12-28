@@ -206,7 +206,7 @@ func TestAnEventTranscribesTheVaultOnlyWithTheAutomaticTranscriptionOn(t *testin
 	for _, isOn := range []bool{false, true} {
 		w := newWorld(t)
 		w.setFeed(heron)
-		w.auto.Update(t.Context(), isOn)
+		w.background.auto.Update(t.Context(), isOn)
 		if err := w.handleEvent(t.Context(), "onFilesChanged:Lectures"); err != nil {
 			t.Fatal(err)
 		}
@@ -232,8 +232,8 @@ func TestAnEventResumesWhatAPersonAskedForWithTheAutomaticTranscriptionOff(t *te
 func TestWhatAPersonAskedForGoesOnWithTheNextStartOfThePlugin(t *testing.T) {
 	w := newWorld(t)
 	w.space.Folder.SetFile("requests.json", `{"requests":[{"path":"birds/heron.wav","language":"ru"}]}`)
-	w.resume.Start(t.Context())
-	w.resume.Wait()
+	w.background.resume.Start(t.Context())
+	w.background.resume.Wait()
 	w.waitForRuns()
 	if !w.hasTranscript() {
 		t.Errorf("the folder keeps %v", w.space.Folder.ListNames())

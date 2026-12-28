@@ -106,17 +106,34 @@ type services struct {
 	models      *model.Holder
 	provider    *provider
 	transcriber *transcribe.Transcriber
-	auto        *feed.Automatic
-	resume      *transcribe.ShownVaultResume
-	closeRuns   func()
+	background  *background
+}
+
+// background is the transcription that no person asked for just now, and the runs it shares with the requested ones.
+type background struct {
+	auto   *feed.Automatic
+	resume *transcribe.ShownVaultResume
+	runs   *runs.Registry
+}
+
+func (b *background) start(ctx context.Context, isAutomatic bool) {
+	b.auto.Update(ctx, isAutomatic)
+	b.resume.Start(ctx)
+}
+
+func (b *background) close() {
+	b.auto.Close()
+	b.resume.Wait()
+	b.runs.Close()
 }
 
 func build(engine model.Engine, clients hostClients) *services {
 	settings, dictations := &hostsettings.Store{}, &priority.Dictations{}
-	time, registry := clock.System{}, runs.New()
+	time := clock.System{}
+	later := &background{auto: nil, resume: nil, runs: runs.New()}
 	models := model.NewHolder(engine, model.NewFiles(clients.fetchFile, time), time, clients.report)
 	built := &services{
-		settings: settings, models: models, transcriber: nil, auto: nil, resume: nil, closeRuns: registry.Close,
+		settings: settings, models: models, transcriber: nil, background: later,
 		provider: &provider{
 			dictate: dictate.New(models, clients.audio, dictations), isAvailable: engine.IsAvailable,
 			getLanguage: settings.GetLanguage, report: clients.report,
@@ -129,10 +146,10 @@ func build(engine model.Engine, clients hostClients) *services {
 			return recognize.Vault{Folder: clients.getStore(id), Texts: clients.getTexts(id)}
 		},
 		Queue: clients.queue, Format: transcriptjson.Codec{}, Models: models, OpenRecording: openRecording, Tasks: tasks,
-		WaitForDictations: dictations.WaitForDictations, LockContent: registry.LockContent,
+		WaitForDictations: dictations.WaitForDictations, LockContent: later.runs.LockContent,
 	})
 	built.transcriber = transcribe.New(transcribe.Deps{
-		Files: clients.files, GetTexts: clients.getTexts, Tasks: tasks, Runs: registry,
+		Files: clients.files, GetTexts: clients.getTexts, Tasks: tasks, Runs: later.runs,
 		Requests:   requests.New(clients.getStore, transcriptjson.Codec{}, clients.report),
 		CheckModel: models.Check,
 		CheckSound: func(raw []byte) error {
@@ -141,16 +158,16 @@ func build(engine model.Engine, clients hostClients) *services {
 		},
 		GetLanguage: settings.GetLanguage, Transcribe: recognition.Transcribe,
 		NotifyRunEnd: func(ctx context.Context, vault domain.VaultID, path string) {
-			built.auto.HandleRunEnd(ctx, vault, path)
+			later.auto.HandleRunEnd(ctx, vault, path)
 		},
 		Report: clients.report,
 	})
-	built.resume = transcribe.NewShownVaultResume(built.transcriber)
+	later.resume = transcribe.NewShownVaultResume(built.transcriber)
 	feeds := func(id domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: clients.getFeed(id), Store: clients.getStore(id), Pending: pendingjson.Codec{}}
 	}
 	follower := feed.New(feeds, automaticRuns{transcriber: built.transcriber}, clients.report)
-	built.auto = feed.NewAutomatic(follower, clients.files.GetShownVaultID, clients.report)
+	later.auto = feed.NewAutomatic(follower, clients.files.GetShownVaultID, clients.report)
 	return built
 }
 
@@ -174,8 +191,7 @@ func (b *services) mount(s *server.Server) error {
 	lifetime, stop := context.WithCancel(context.Background())
 	s.SetUpdateConfig(func(values map[string]string) {
 		b.settings.Apply(values)
-		b.auto.Update(lifetime, b.settings.IsAutomatic())
-		b.resume.Start(lifetime)
+		b.background.start(lifetime, b.settings.IsAutomatic())
 	})
 	connection.Mount(s, b.provider.newOperations())
 	command.Mount(s, commands)
@@ -189,9 +205,7 @@ func (b *services) mount(s *server.Server) error {
 }
 
 func (b *services) close() {
-	b.auto.Close()
-	b.resume.Wait()
-	b.closeRuns()
+	b.background.close()
 	b.models.Close()
 }
 
@@ -200,5 +214,5 @@ func (b *services) handleEvent(ctx context.Context, event string) error {
 	if !isChange {
 		return nil
 	}
-	return errors.Join(b.transcriber.Resume(ctx, vault), b.auto.HandleEvent(ctx, event))
+	return errors.Join(b.transcriber.Resume(ctx, vault), b.background.auto.HandleEvent(ctx, event))
 }
