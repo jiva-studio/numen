@@ -81,7 +81,6 @@ export {
   type NoteConnectionSide,
   type Disposable,
   type EditorSettings,
-  type FileBuffers,
   type FileFailure,
   type FileText,
   type JsonObject,
