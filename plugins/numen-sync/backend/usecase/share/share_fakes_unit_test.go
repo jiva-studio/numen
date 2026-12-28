@@ -26,22 +26,12 @@ import (
 
 const unitShareVault domain.VaultID = "share-unit-vault"
 
-const (
-	changeTries = 3
-	rewrapTries = 3
-	rewrapBatch = 100
-)
-
 type stubChain struct {
 	ports.Chain
 	chain []byte
-	err   error
 }
 
 func (s *stubChain) GetAccountChain(_ context.Context) ([]byte, error) {
-	if s.err != nil {
-		return nil, s.err
-	}
 	return slices.Clone(s.chain), nil
 }
 
@@ -50,15 +40,9 @@ const hostSealLimit = 32 << 10
 
 var errOverHostSealLimit = errors.New("the data to seal has at most 32 KiB")
 
-type stubCrypto struct {
-	sealErr error
-	openErr error
-}
+type stubCrypto struct{}
 
 func (s *stubCrypto) SealData(_ context.Context, dataContext, plain []byte) ([]byte, error) {
-	if s.sealErr != nil {
-		return nil, s.sealErr
-	}
 	if len(plain) > hostSealLimit {
 		return nil, errOverHostSealLimit
 	}
@@ -66,9 +50,6 @@ func (s *stubCrypto) SealData(_ context.Context, dataContext, plain []byte) ([]b
 }
 
 func (s *stubCrypto) OpenData(_ context.Context, dataContext, sealed []byte) ([]byte, error) {
-	if s.openErr != nil {
-		return nil, s.openErr
-	}
 	prefix := slices.Concat([]byte("S:"), dataContext, []byte("|"))
 	if !bytes.HasPrefix(sealed, prefix) {
 		return nil, errors.New("crypto context mismatch")
@@ -85,14 +66,11 @@ func computeTestSig(key, message []byte) []byte {
 type stubIdentity struct {
 	id      session.Identity
 	idErr   error
-	idErrAt int
-	idCalls int
 	signErr error
 }
 
 func (s *stubIdentity) GetPublicIdentity(_ context.Context) (session.Identity, error) {
-	s.idCalls++
-	if s.idErr != nil && (s.idErrAt == 0 || s.idCalls == s.idErrAt) {
+	if s.idErr != nil {
 		return session.Identity{}, s.idErr
 	}
 	return s.id, nil
@@ -107,13 +85,11 @@ func (s *stubIdentity) SignAsDevice(_ context.Context, message []byte) ([]byte, 
 
 type stubLinks struct {
 	ports.Links
-	link      vaultlink.Link
-	readErr   error
-	readCalls int
+	link    vaultlink.Link
+	readErr error
 }
 
 func (s *stubLinks) ReadLink(_ context.Context, _ domain.VaultID) (vaultlink.Link, error) {
-	s.readCalls++
 	if s.readErr != nil {
 		return vaultlink.Link{}, s.readErr
 	}
@@ -144,12 +120,9 @@ func (s *stubShareStates) WriteShareStates(_ context.Context, _ domain.VaultID, 
 	return nil
 }
 
-type stubShareFormat struct {
-	checkErr    error
-	forceBadSig bool
-}
+type stubShareFormat struct{}
 
-func (f *stubShareFormat) CheckEntry(_ *domainshare.LogEntry) error { return f.checkErr }
+func (f *stubShareFormat) CheckEntry(_ *domainshare.LogEntry) error { return nil }
 
 func (f *stubShareFormat) GetEntryID(entry *domainshare.LogEntry) [32]byte {
 	return sha256.Sum256(fmt.Appendf(nil, "%x:%d:%d:%x:%x:%x", entry.ShareRootID, entry.Version, entry.Kind, entry.PrevHash, entry.OwnerBody, entry.Signature))
@@ -160,15 +133,10 @@ func (f *stubShareFormat) GetEntryMessage(entry *domainshare.LogEntry) []byte {
 }
 
 func (f *stubShareFormat) VerifySignature(key, signature, message []byte) bool {
-	if f.forceBadSig {
-		return false
-	}
 	return bytes.Equal(signature, computeTestSig(key, message))
 }
 
-type stubRevisionFormat struct {
-	checkPageFn func(pages int, since, next uint64, hasMore bool) error
-}
+type stubRevisionFormat struct{}
 
 func (f *stubRevisionFormat) CheckRevision(_ *note.Revision) error { return nil }
 
@@ -180,12 +148,7 @@ func (f *stubRevisionFormat) GetRevisionMessage(rev *note.Revision) []byte {
 	return fmt.Appendf(nil, "rev:%x:%x:%d:%x:%x", rev.VaultID, rev.FileID, rev.FileVersion, rev.ShareRootID, rev.EncryptedMeta)
 }
 
-func (f *stubRevisionFormat) CheckPage(pages int, since, next uint64, hasMore bool) error {
-	if f.checkPageFn != nil {
-		return f.checkPageFn(pages, since, next, hasMore)
-	}
-	return nil
-}
+func (f *stubRevisionFormat) CheckPage(_ int, _, _ uint64, _ bool) error { return nil }
 
 func (f *stubRevisionFormat) VerifySignature(key, signature, message []byte) bool {
 	return bytes.Equal(signature, computeTestSig(key, message))
@@ -198,7 +161,6 @@ type stubShareOwner struct {
 	listCalls     int
 	logs          map[string][]*domainshare.LogEntry
 	logChain      []byte
-	getLogErr     error
 	lastSince     uint64
 	getLogCalls   int
 	appendFn      func(call int, entry *domainshare.LogEntry) (bool, error)
@@ -241,9 +203,6 @@ func (s *stubShareOwner) ListOwnedShares(_ context.Context) ([]domainshare.Summa
 func (s *stubShareOwner) GetLog(_ context.Context, shareID []byte, sinceVersion uint64) (domainshare.LogPage, error) {
 	s.lastSince = sinceVersion
 	s.getLogCalls++
-	if s.getLogErr != nil {
-		return domainshare.LogPage{}, s.getLogErr
-	}
 	var entries []*domainshare.LogEntry
 	for _, entry := range s.logs[hex.EncodeToString(shareID)] {
 		if entry.Version > sinceVersion {
@@ -302,20 +261,14 @@ func (s *stubOwnedShares) WriteOwnedShares(_ context.Context, rows []domainshare
 
 type stubRevisions struct {
 	pages       []note.RevisionPage
-	getPageErr  error
 	pageCalls   int
-	pageSinces  []uint64
 	commitFn    func(call int, batch []*note.Revision) (note.CommitResult, error)
 	commitCalls int
 	batches     [][]*note.Revision
 }
 
-func (s *stubRevisions) GetPage(_ context.Context, _ []byte, since uint64, _ uint32) (note.RevisionPage, error) {
+func (s *stubRevisions) GetPage(_ context.Context, _ []byte, _ uint64, _ uint32) (note.RevisionPage, error) {
 	s.pageCalls++
-	s.pageSinces = append(s.pageSinces, since)
-	if s.getPageErr != nil {
-		return note.RevisionPage{}, s.getPageErr
-	}
 	if s.pageCalls-1 < len(s.pages) {
 		return s.pages[s.pageCalls-1], nil
 	}
@@ -329,6 +282,18 @@ func (s *stubRevisions) Commit(_ context.Context, _ []byte, revisions []*note.Re
 		return s.commitFn(s.commitCalls, revisions)
 	}
 	return note.CommitResult{IsCommitted: true}, nil
+}
+
+type stubHealth struct{ items map[string]health.Item }
+
+func (s *stubHealth) Report(_ context.Context, item health.Item) error {
+	s.items[item.Key] = item
+	return nil
+}
+
+func (s *stubHealth) Clear(_ context.Context, key string) error {
+	delete(s.items, key)
+	return nil
 }
 
 type fixedClock struct{ now time.Time }
@@ -397,7 +362,6 @@ type shareEnv struct {
 	acc       testAccount
 	remote    []byte
 	vaultKey0 [32]byte
-	vaultKey1 [32]byte
 	shares    *stubShareOwner
 	shareFmt  *stubShareFormat
 	revFmt    *stubRevisionFormat
@@ -471,7 +435,7 @@ func newShareEnv(t *testing.T) *shareEnv {
 		Locker:         locker,
 	}
 	return &shareEnv{
-		acc: acc, remote: remote, vaultKey0: vk0, vaultKey1: vk1,
+		acc: acc, remote: remote, vaultKey0: vk0,
 		shares: shares, shareFmt: shareFmt, revFmt: revFmt, revs: revs,
 		chain: chain, crypto: crypto, id: id, links: links, states: states, owned: owned, health: reported, locker: locker, deps: deps,
 	}

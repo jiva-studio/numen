@@ -92,3 +92,20 @@ func TestSettle_KeepsTheNotesThePersonAnsweredToKeep(t *testing.T) {
 	}
 	n.wantKept(t, "")
 }
+
+func TestApply_KeepsTheFolderAtThePathOfANoteRemovedThere(t *testing.T) {
+	n := makeRemovedNote(t, "plan")
+	n.world.Files.StatErr["Plan.md"] = host.ErrIsFolder
+
+	n.settle(t)
+
+	if removals := n.world.Transfers.Removals; len(removals) != 0 {
+		t.Errorf("removals = %+v, want the folder not removed", removals)
+	}
+	if record, isKnown := n.world.Records.Get(n.record.FileID); isKnown {
+		t.Errorf("record = %+v, want none for the removed note", record)
+	}
+	if floor := n.world.Link.GetFloor(n.record.FileID); floor != 2 {
+		t.Errorf("retired version = %d, want 2 of the removal", floor)
+	}
+}

@@ -27,3 +27,16 @@ func TestPrepareRefusesAnEmptyPath(t *testing.T) {
 		t.Fatalf("Prepare of no path returned %v, want ErrNoPath", err)
 	}
 }
+
+func TestPrepareReturnsNoPathBelowAFile(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := indexfolder.Prepare(filepath.Join(file, "index.db"))
+
+	if err == nil || got != "" {
+		t.Errorf("Prepare below a file returned %q, %v", got, err)
+	}
+}

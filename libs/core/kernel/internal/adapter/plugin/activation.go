@@ -127,8 +127,8 @@ func (a *Activation) CheckPluginPermission(pluginID, permission string) error {
 	return sup.Permissions.Check(permission)
 }
 
-// GetPluginIDByToken returns the id of the running plugin the token was given
-// to. An empty token names none.
+// GetPluginIDByToken returns the id of the plugin whose process was given the token, whether it runs or still
+// starts. An empty token names none.
 func (a *Activation) GetPluginIDByToken(token string) (string, bool) {
 	if token == "" {
 		return "", false
@@ -235,6 +235,11 @@ func (a *Activation) settlePluginInState(
 		err := sup.WaitWhileDeactivating(ctx)
 		return supervision.CreateNoEndpoint(), err != nil, err
 	case lifecycle.StateActivating:
+		if plugindomain.IsCallingProcess(ctx, pluginID) {
+			return supervision.CreateNoEndpoint(), true, &plugindomain.UnavailableError{
+				PluginID: pluginID, Reason: plugindomain.NotStarted, Err: errCallsItselfWhileStarting,
+			}
+		}
 		endpoint, ready, err := a.starts.await(ctx, sup, func() (transport.Endpoint, bool) {
 			return a.sups.AcquireRunning(pluginID, sup, lease, a.clock.Now())
 		})

@@ -151,9 +151,7 @@ func newRunningTestHost(t *testing.T, plugins map[string]runningPlugin) *pluginh
 		}
 	})
 	for id, one := range plugins {
-		sup := lifecycle.New(nil)
-		sup.Permissions.Set(one.perms)
-		putSupervisor(host.Management, id, sup)
+		registerSupervisor(host.Management, id, one.perms...)
 		putEndpoint(host.Management, id, transport.Endpoint{Host: "127.0.0.1", Port: 1, Token: one.token})
 	}
 	return host

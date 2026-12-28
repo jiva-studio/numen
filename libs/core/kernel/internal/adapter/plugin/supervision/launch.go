@@ -95,12 +95,8 @@ func (p *Processes) getEnvironmentVars(
 	}), nil
 }
 
-func (p *Processes) startBuiltIn(ctx context.Context, launch Launch, sup *lifecycle.Supervisor) (transport.Endpoint, error) {
+func (p *Processes) startBuiltIn(ctx context.Context, launch Launch, sup *lifecycle.Supervisor, token string) (transport.Endpoint, error) {
 	plug := launch.Plugin
-	token, err := transport.GenerateAuthToken()
-	if err != nil {
-		return CreateNoEndpoint(), fmt.Errorf("generate token: %w", err)
-	}
 	runtimeVars, err := exportRuntimeVars(ctx, p, launch.Requirements)
 	if err != nil {
 		return CreateNoEndpoint(), fmt.Errorf("launch plugin %s: %w", plug.Manifest.ID, err)

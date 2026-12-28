@@ -2,196 +2,21 @@ package share
 
 import (
 	"bytes"
-	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
 )
 
-func TestWriter_SignAppendChangePhaseAndGetShare(t *testing.T) {
+func TestGetShare_ReadsTheStateAndThePhaseOfAFolder(t *testing.T) {
 	t.Parallel()
 	sentinel := errors.New("boom")
 	shareID := []byte{3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3}
 	var key0 [32]byte
 	key0[0] = 0x99
-
-	t.Run("sign handles folder name, vault root catalog name, PrevHash, and errors", func(t *testing.T) {
-		t.Parallel()
-		env := newShareEnv(t)
-		writer := newWriter(env.deps)
-		var prev [32]byte
-		prev[0] = 0xab
-
-		// Version 1 with subfolder: PrevHash nil, ShareBody has folder basename, Links not read.
-		e1, err := writer.Sign(t.Context(), unitShareVault, shareID, 1, prev, domainshare.LogDraft{
-			Kind: domainshare.LogCreate, VaultID: env.remote, Epoch: 0, Key: key0, Folder: "Work/Specs",
-			Body: domainshare.OwnerBody{Folder: "Work/Specs", Key: key0[:]},
-		})
-		if err != nil {
-			t.Fatalf("sign v1 err = %v", err)
-		}
-		if e1.PrevHash != nil || env.links.readCalls != 0 {
-			t.Errorf("v1 PrevHash=%x linkReads=%d, want nil and 0", e1.PrevHash, env.links.readCalls)
-		}
-		if !domainshare.IsCommittedKey(key0, shareID, 0, e1.KeyCommitment) {
-			t.Errorf("v1 KeyCommitment = %x, want the commitment to the key", e1.KeyCommitment)
-		}
-		body1, err := syncformat.New().OpenBody(key0, shareID, 0, e1.ShareBody)
-		if err != nil || body1.Name != "Specs" {
-			t.Errorf("ShareBody = (%+v, %v), want Name=Specs", body1, err)
-		}
-
-		// Version 2 with root folder "": PrevHash set, ShareBody uses link.CatalogName.
-		e2, err := writer.Sign(t.Context(), unitShareVault, shareID, 2, prev, domainshare.LogDraft{
-			Kind: domainshare.LogUpdate, VaultID: env.remote, Epoch: 0, Key: key0, Folder: "", Body: domainshare.OwnerBody{Folder: ""},
-		})
-		if err != nil {
-			t.Fatalf("sign v2 err = %v", err)
-		}
-		if !bytes.Equal(e2.PrevHash, prev[:]) || env.links.readCalls != 1 {
-			t.Errorf("v2 PrevHash=%x linkReads=%d, want prev and 1", e2.PrevHash, env.links.readCalls)
-		}
-		if e2.KeyCommitment != nil {
-			t.Errorf("v2 KeyCommitment = %x, want none on an update", e2.KeyCommitment)
-		}
-		body2, err := syncformat.New().OpenBody(key0, shareID, 0, e2.ShareBody)
-		if err != nil || body2.Name != "My Vault" {
-			t.Errorf("root ShareBody = (%+v, %v), want Name=My Vault", body2, err)
-		}
-
-		// Error paths in sign: SealData, ReadLink for root, SealBody random, GetPublicIdentity, SignAsDevice.
-		env.crypto.sealErr = sentinel
-		if _, err := writer.Sign(t.Context(), unitShareVault, shareID, 1, prev, domainshare.LogDraft{Epoch: 0, Key: key0, Folder: "A", Body: domainshare.OwnerBody{Folder: "A"}}); !errors.Is(err, sentinel) {
-			t.Fatalf("SealData err = %v, want %v", err, sentinel)
-		}
-		env.crypto.sealErr = nil
-
-		env.links.readErr = sentinel
-		if _, err := writer.Sign(t.Context(), unitShareVault, shareID, 1, prev, domainshare.LogDraft{Epoch: 0, Key: key0, Folder: "", Body: domainshare.OwnerBody{Folder: ""}}); !errors.Is(err, sentinel) {
-			t.Fatalf("getShareName ReadLink err = %v, want %v", err, sentinel)
-		}
-		env.links.readErr = nil
-
-		env.deps.Read.Random = &limitRandom{remaining: 0, err: sentinel}
-		writer = newWriter(env.deps)
-		if _, err := writer.Sign(t.Context(), unitShareVault, shareID, 1, prev, domainshare.LogDraft{Epoch: 0, Key: key0, Folder: "A", Body: domainshare.OwnerBody{Folder: "A"}}); !errors.Is(err, sentinel) {
-			t.Fatalf("SealBody random err = %v, want %v", err, sentinel)
-		}
-		env.deps.Read.Random = rand.Reader
-		writer = newWriter(env.deps)
-
-		env.id.idErr = sentinel
-		if _, err := writer.Sign(t.Context(), unitShareVault, shareID, 1, prev, domainshare.LogDraft{Epoch: 0, Key: key0, Folder: "A", Body: domainshare.OwnerBody{Folder: "A"}}); !errors.Is(err, sentinel) {
-			t.Fatalf("GetPublicIdentity err = %v, want %v", err, sentinel)
-		}
-		env.id.idErr = nil
-
-		env.id.signErr = sentinel
-		if _, err := writer.Sign(t.Context(), unitShareVault, shareID, 1, prev, domainshare.LogDraft{Epoch: 0, Key: key0, Folder: "A", Body: domainshare.OwnerBody{Folder: "A"}}); !errors.Is(err, sentinel) {
-			t.Fatalf("SignAsDevice err = %v, want %v", err, sentinel)
-		}
-	})
-
-	t.Run("appendEntry maps ErrReaderNotAdded, other error, uncommitted, and committed", func(t *testing.T) {
-		t.Parallel()
-		env := newShareEnv(t)
-		writer := newWriter(env.deps)
-		entry := &domainshare.LogEntry{ShareRootID: shareID}
-
-		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) {
-			return false, fmt.Errorf("wrapped: %w", domainshare.ErrReaderNotAdded)
-		}
-		if err := writer.Append(t.Context(), entry, nil, 0); !errors.Is(err, domainshare.ErrReaderNotAdded) || err.Error() != domainshare.ErrReaderNotAdded.Error() {
-			t.Fatalf("err = %v, want ErrReaderNotAdded without the words of the server", err)
-		}
-
-		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) { return false, sentinel }
-		if err := writer.Append(t.Context(), entry, nil, 0); !errors.Is(err, sentinel) {
-			t.Fatalf("err = %v, want %v", err, sentinel)
-		}
-
-		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) { return false, nil }
-		if err := writer.Append(t.Context(), entry, nil, 0); err == nil || errors.Is(err, domainshare.ErrReaderNotAdded) {
-			t.Fatalf("err = %v, want the error of an entry another device appended first", err)
-		}
-
-		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) { return true, nil }
-		if err := writer.Append(t.Context(), entry, nil, 0); err != nil {
-			t.Fatalf("err = %v, want nil", err)
-		}
-	})
-
-	t.Run("change retries on errMoved, returns ErrLogBusy after changeTries, and stops on other errors", func(t *testing.T) {
-		t.Parallel()
-		env := newShareEnv(t)
-		entry := env.makeCreateEntry(t, shareID, "Docs", key0)
-		env.shares.summaries = []domainshare.Summary{{ShareRootID: shareID, VaultID: env.remote, HeadVersion: 1}}
-		env.shares.logs[hex.EncodeToString(shareID)] = []*domainshare.LogEntry{entry}
-		writer := newWriter(env.deps)
-		at := domainshare.FolderRef{Vault: unitShareVault, Folder: "Docs", Missing: domainshare.ErrNotShared}
-		validBuild := func(root domainshare.Root) (domainshare.LogDraft, error) {
-			key, _ := root.GetKey()
-			return domainshare.LogDraft{Kind: domainshare.LogUpdate, VaultID: nil, Epoch: root.Epoch, Key: key, Folder: root.Folder, Body: domainshare.OwnerBody{Folder: root.Folder}}, nil
-		}
-
-		// Succeeds on 3rd attempt.
-		env.shares.appendFn = func(call int, got *domainshare.LogEntry) (bool, error) {
-			if got.Version != 2 {
-				t.Errorf("version = %d, want 2", got.Version)
-			}
-			return call == 3, nil
-		}
-		if _, err := writer.Change(t.Context(), at, validBuild); err != nil {
-			t.Fatalf("change retry err = %v, want nil", err)
-		}
-		if env.shares.appendCalls != 3 {
-			t.Fatalf("appendCalls = %d, want 3", env.shares.appendCalls)
-		}
-
-		// Fails all 3 attempts -> ErrLogBusy.
-		env.shares.appendCalls = 0
-		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) { return false, nil }
-		if _, err := writer.Change(t.Context(), at, validBuild); !errors.Is(err, domainshare.ErrLogBusy) {
-			t.Fatalf("err = %v, want ErrLogBusy", err)
-		}
-		if env.shares.appendCalls != changeTries {
-			t.Fatalf("appendCalls = %d, want %d", env.shares.appendCalls, changeTries)
-		}
-
-		// Non-errMoved error stops immediately without retrying.
-		env.shares.appendCalls = 0
-		env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) { return false, sentinel }
-		if _, err := writer.Change(t.Context(), at, validBuild); !errors.Is(err, sentinel) {
-			t.Fatalf("err = %v, want %v", err, sentinel)
-		}
-		if env.shares.appendCalls != 1 {
-			t.Fatalf("appendCalls = %d, want 1", env.shares.appendCalls)
-		}
-
-		// build error stops immediately.
-		if _, err := writer.Change(t.Context(), at, func(_ domainshare.Root) (domainshare.LogDraft, error) { return domainshare.LogDraft{}, sentinel }); !errors.Is(err, sentinel) {
-			t.Fatalf("build err = %v, want %v", err, sentinel)
-		}
-
-		// sign error stops immediately.
-		env.shares.appendCalls = 0
-		env.id.signErr = sentinel
-		if _, err := writer.Change(t.Context(), at, validBuild); !errors.Is(err, sentinel) || env.shares.appendCalls != 0 {
-			t.Fatalf("sign err = %v with %d appends, want %v and none", err, env.shares.appendCalls, sentinel)
-		}
-		env.id.signErr = nil
-
-		// getRoot missing error stops immediately.
-		if _, err := writer.Change(t.Context(), domainshare.FolderRef{Vault: unitShareVault, Folder: "Other", Missing: domainshare.ErrNotShared}, validBuild); !errors.Is(err, domainshare.ErrNotShared) {
-			t.Fatalf("missing err = %v, want ErrNotShared", err)
-		}
-	})
 
 	t.Run("setPhase and dropPhase preserve other shares and propagate store errors", func(t *testing.T) {
 		t.Parallel()

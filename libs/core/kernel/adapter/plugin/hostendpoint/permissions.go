@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-// noPermission marks a procedure any running plugin may call. The handler of such a procedure grants nothing
+// noPermission marks a procedure any plugin that runs or starts may call. The handler of such a procedure grants nothing
 // beyond the plugin itself: its own store, its own cache, its own health, or a grant it checks itself.
 const noPermission = ""
 

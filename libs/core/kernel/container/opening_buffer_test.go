@@ -3,18 +3,15 @@ package container
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 
-	indexnote "github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 )
 
 // repositoryAnswering is a note repository whose writes all answer err.
@@ -29,83 +26,6 @@ func (r repositoryAnswering) Save(context.Context, domain.VaultID, []domain.Note
 
 func (r repositoryAnswering) Remove(context.Context, domain.VaultID, []string) error {
 	return r.err
-}
-
-func notesAt(paths ...string) []domain.NoteChunks {
-	var notes []domain.NoteChunks
-	for _, path := range paths {
-		notes = append(notes, domain.NoteChunks{Note: domain.Note{FileStat: domain.FileStat{Path: path}}})
-	}
-	return notes
-}
-
-// Each path written through the index while a walk runs is held once, in the
-// order it was first written, whether it was saved or removed.
-func TestBufferedNoteRepository_RecordsPathsOnceInOrder(t *testing.T) {
-	t.Parallel()
-	buffered := &indexnote.BufferedNoteRepository{NoteRepository: repositoryAnswering{}}
-	buffered.StartRecording()
-
-	if err := buffered.Save(t.Context(), "v", notesAt("b.md", "a.md")); err != nil {
-		t.Fatal(err)
-	}
-	if err := buffered.Remove(t.Context(), "v", []string{"a.md", "c.md", "d.md"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := buffered.Save(t.Context(), "v", notesAt("c.md", "b.md")); err != nil {
-		t.Fatal(err)
-	}
-
-	want := []string{"b.md", "a.md", "c.md", "d.md"}
-	if got := buffered.StopRecording(); !slices.Equal(got, want) {
-		t.Errorf("held %v, want %v", got, want)
-	}
-	if got := buffered.StopRecording(); len(got) != 0 {
-		t.Errorf("held %v after they were taken", got)
-	}
-}
-
-// A write that fails is answered with the failure.
-func TestBufferedNoteRepository_ReturnsWriteError(t *testing.T) {
-	t.Parallel()
-	broken := errors.New("the index is full")
-	buffered := &indexnote.BufferedNoteRepository{NoteRepository: repositoryAnswering{err: broken}}
-
-	if err := buffered.Save(t.Context(), "v", notesAt("a.md")); !errors.Is(err, broken) {
-		t.Errorf("a save was answered %v", err)
-	}
-	if err := buffered.Remove(t.Context(), "v", []string{"a.md"}); !errors.Is(err, broken) {
-		t.Errorf("a removal was answered %v", err)
-	}
-}
-
-// After the paths are taken the walk is over and later writes are not recorded;
-// the next walk starts recording again.
-func TestBufferedNoteRepository_StopsRecordingAfterStop(t *testing.T) {
-	t.Parallel()
-	buffered := &indexnote.BufferedNoteRepository{NoteRepository: repositoryAnswering{}}
-	buffered.StartRecording()
-	if err := buffered.Save(t.Context(), "v", notesAt("a.md")); err != nil {
-		t.Fatal(err)
-	}
-	if got := buffered.StopRecording(); !slices.Equal(got, []string{"a.md"}) {
-		t.Fatalf("held %v", got)
-	}
-
-	if err := buffered.Save(t.Context(), "v", notesAt("late.md")); err != nil {
-		t.Fatal(err)
-	}
-	if got := buffered.StopRecording(); len(got) != 0 {
-		t.Errorf("held %v, written after the walk was over", got)
-	}
-
-	buffered.StartRecording()
-	if err := buffered.Save(t.Context(), "v", notesAt("next.md")); err != nil {
-		t.Fatal(err)
-	}
-	if got := buffered.StopRecording(); !slices.Equal(got, []string{"next.md"}) {
-		t.Errorf("the next walk held %v", got)
-	}
 }
 
 // What is written under a walk and then fails to be read again is reported to

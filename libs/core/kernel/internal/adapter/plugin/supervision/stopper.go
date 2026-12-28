@@ -95,7 +95,10 @@ func (s *Stopper) stopTarget(ctx context.Context, target Target, gracePeriod tim
 	}
 	s.sups.Clients().Remove(target.Endpoint.Token)
 	s.processes.CloseStdin(target.ID, target.PID)
-	s.services.ClearPlugin(target.ID)
+	// The next start of a built-in plugin may be under way: its supervisor is dormant during the shutdown call.
+	if !hasProcess(s.sups, target.ID) {
+		s.services.ClearPlugin(target.ID)
+	}
 	s.sups.NotifyChange()
 	return err
 }
@@ -115,7 +118,7 @@ func (s *Stopper) evictIdlePlugin(ctx context.Context, pluginID string) {
 // TakeReleased marks the running plugin released and returns its process as a target to stop where it holds
 // no lease: from then on the process takes no new call. A plugin that holds a lease is stopped once it holds
 // none. A plugin that more than one call holds is not marked: the release was asked from one of them.
-// StopReleased stops the targets.
+// A plugin that still starts is not marked either: a caller waits for it. StopReleased stops the targets.
 func (s *Stopper) TakeReleased(pluginID string) []Target {
 	return takeReleasedTarget(s.sups, pluginID, s.clock.Now())
 }

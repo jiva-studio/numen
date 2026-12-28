@@ -2,6 +2,7 @@ package plugins
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -23,12 +24,14 @@ const (
 	arrivalInterval = 200 * time.Millisecond
 )
 
-// syncStand is the test stack of tests/server: the real sync server and account server, and the payment stand-in.
+// syncStand is the test stack of tests/server: the real sync server and account server, the payment stand-in and the
+// control API of the stand.
 type syncStand struct {
 	server        string
 	accountServer string
 	rootKey       string
 	payment       string
+	control       string
 }
 
 func TestSyncSendsANoteCreatedWhileNumenWasClosed(t *testing.T) {
@@ -54,7 +57,55 @@ func TestSyncSendsANoteCreatedWhileNumenWasClosed(t *testing.T) {
 	}
 }
 
-func startTwoSyncedComputers(t *testing.T, notes map[string]string) (*core, *core) {
+func TestSyncSendsANoteCreatedRightBeforeSuspend(t *testing.T) {
+	first, second := startTwoSyncedComputers(t, map[string]string{"Beds.md": "Rows of beans.\n"})
+	second.waitForNote(t, "Beds.md", "Rows of beans.\n")
+
+	const text = "Water the beans.\n"
+	var saved struct {
+		Error string `json:"error"`
+	}
+	note := map[string]string{"path": "Today.md", "text": text}
+	if err := second.call(t.Context(), "numen.v1.FileService/WriteTextFile", note, &saved); err != nil || saved.Error != "" {
+		t.Fatalf("the note was not saved: %v %s", err, saved.Error)
+	}
+	// The application of a phone calls Suspend. Only its last pass sends a note younger than ten seconds.
+	second.suspend(t)
+	second.stop()
+
+	first.waitForNote(t, "Today.md", text)
+}
+
+func TestSyncDoesNotSendADownloadedFileAgain(t *testing.T) {
+	const text = "beans,40\npeas,25\n"
+	_, second := startTwoSyncedComputers(t, map[string]string{"Beds.md": "Rows of beans.\n", "Harvest.csv": text}, embeddingsPlugin, llmConnectionsPlugin)
+	// The core reports what its index holds only when it has a model.
+	second.connectEmbeddings(t, startEmbeddingServer(t))
+	second.waitForNote(t, "Beds.md", "Rows of beans.\n")
+	second.waitForFileInCloud(t, "Harvest.csv")
+	stand, remoteID := readSyncStand(t), second.waitForSyncedVault(t, "garden")
+	before := stand.readSequence(t, remoteID)
+
+	var fetched struct {
+		Error  string `json:"error"`
+		Detail string `json:"detail"`
+	}
+	if err := second.call(t.Context(), "numen.v1.FileService/FetchFile", map[string]string{"path": "Harvest.csv"}, &fetched); err != nil || fetched.Error != "" {
+		t.Fatalf("the file was not downloaded: %v %+v", err, fetched)
+	}
+	if got := readNote(t, second, "Harvest.csv"); got != text {
+		t.Fatalf("the downloaded file holds %q, want %q", got, text)
+	}
+	// Once the core has indexed the file, it tells Numen Sync of a new file.
+	second.waitForIndexedExtension(t, "csv")
+	second.suspend(t)
+
+	if after := stand.readSequence(t, remoteID); after != before {
+		t.Errorf("the last change of the synced vault was %s before the download and is %s after it", before, after)
+	}
+}
+
+func startTwoSyncedComputers(t *testing.T, notes map[string]string, otherPlugins ...string) (*core, *core) {
 	t.Helper()
 	stand := readSyncStand(t)
 	plugins := map[string]map[string]any{
@@ -63,6 +114,9 @@ func startTwoSyncedComputers(t *testing.T, notes map[string]string) (*core, *cor
 			"server": stand.server, "signInServer": stand.accountServer, "epochRootKey": stand.rootKey,
 			"syncIntervalSeconds": 1, "removalDelaySeconds": 1,
 		},
+	}
+	for _, name := range otherPlugins {
+		plugins[name] = nil
 	}
 
 	first := startCore(t, notes, plugins)
@@ -96,6 +150,7 @@ func readSyncStand(t *testing.T) syncStand {
 	return syncStand{
 		server: read("NUMEN_SYNC_TEST_URL"), accountServer: read("NUMEN_ACCOUNT_TEST_URL"),
 		rootKey: read("NUMEN_SYNC_TEST_ROOT_KEY"), payment: read("NUMEN_SYNC_TEST_PAYMENT_URL"),
+		control: read("NUMEN_SYNC_TEST_STAND_URL"),
 	}
 }
 
@@ -151,6 +206,26 @@ func (s syncStand) pay(t *testing.T, checkoutURL string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sendToStand(t, request)
+}
+
+func (s syncStand) readSequence(t *testing.T, remoteID string) string {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, s.control+"/vaults/"+remoteID+"/sequence", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var answer struct {
+		Sequence string `json:"sequence"`
+	}
+	if err := json.Unmarshal(sendToStand(t, request), &answer); err != nil || answer.Sequence == "" {
+		t.Fatalf("the stand has no sequence of the vault %s: %v", remoteID, err)
+	}
+	return answer.Sequence
+}
+
+func sendToStand(t *testing.T, request *http.Request) []byte {
+	t.Helper()
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -160,8 +235,62 @@ func (s syncStand) pay(t *testing.T, checkoutURL string) {
 		t.Fatal(err)
 	}
 	if response.StatusCode != http.StatusOK {
-		t.Fatalf("the payment of %s: %s: %s", checkoutURL, response.Status, answer)
+		t.Fatalf("%s: %s: %s", request.URL, response.Status, answer)
 	}
+	return answer
+}
+
+func (c *core) suspend(t *testing.T) {
+	t.Helper()
+	if err := c.call(t.Context(), "md.numen.sync/Suspend", struct{}{}, &struct{}{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (c *core) waitForFileInCloud(t *testing.T, path string) {
+	t.Helper()
+	waitFor(t, path+" in the cloud", func(ctx context.Context) error {
+		var folder struct {
+			Entries []struct {
+				Path     string `json:"path"`
+				IsAbsent bool   `json:"isAbsent"`
+			} `json:"entries"`
+		}
+		if err := c.call(ctx, "numen.v1.FileService/ListFiles", struct{}{}, &folder); err != nil {
+			return err
+		}
+		for _, entry := range folder.Entries {
+			if entry.Path == path && entry.IsAbsent {
+				return nil
+			}
+		}
+		return fmt.Errorf("the folder holds %+v", folder.Entries)
+	})
+}
+
+func (c *core) waitForIndexedExtension(t *testing.T, extension string) {
+	t.Helper()
+	waitFor(t, "the index of the "+extension+" file", func(ctx context.Context) error {
+		var stats struct {
+			Error      string `json:"error"`
+			Extensions []struct {
+				Extension   string `json:"extension"`
+				SourceCount string `json:"sourceCount"`
+			} `json:"extensions"`
+		}
+		if err := c.call(ctx, "numen.v1.SearchService/GetIndexStats", struct{}{}, &stats); err != nil {
+			return err
+		}
+		if stats.Error != "" {
+			return fmt.Errorf("the core gave no index statistics: %s", stats.Error)
+		}
+		for _, one := range stats.Extensions {
+			if one.Extension == extension && one.SourceCount != "" {
+				return nil
+			}
+		}
+		return fmt.Errorf("the index holds %+v", stats.Extensions)
+	})
 }
 
 func (c *core) connectVault(t *testing.T, choice map[string]any) {

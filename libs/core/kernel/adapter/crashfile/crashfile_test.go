@@ -124,3 +124,20 @@ func TestCrashFileReadsBoundedPrefix(t *testing.T) {
 		t.Error("crash.WrittenAt is zero")
 	}
 }
+
+func TestReadCrashFindsNothingWithoutACrashFile(t *testing.T) {
+	if _, found, err := crashfile.NewBesideIndex(filepath.Join(t.TempDir(), "index.db")).ReadCrash(); err != nil || found {
+		t.Errorf("ReadCrash = %v, %v", found, err)
+	}
+}
+
+func TestReadCrashReturnsTheErrorOfAnUnreadableFile(t *testing.T) {
+	index := filepath.Join(t.TempDir(), "index.db")
+	if err := os.MkdirAll(filepath.Join(filepath.Dir(index), "logs", "crash.txt"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, found, err := crashfile.NewBesideIndex(index).ReadCrash(); err == nil || found {
+		t.Errorf("ReadCrash of a folder = %v, %v; want an error", found, err)
+	}
+}
