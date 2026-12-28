@@ -82,9 +82,6 @@ function createCardModelTabItem(
       keepMine: () => {
         store.keep(id).catch(reportFailure)
       },
-      takeFile: () => {
-        store.take(id).catch(reportFailure)
-      },
       close,
     },
   }
@@ -125,7 +122,7 @@ function createCardModelKindDefinition(deps: {
     },
     // The tab state holds no resource beyond the buffer store.
     onDestroy: () => undefined,
-    isAsking: (one) => store.findConflict(one.id) !== null,
+    isAsking: (one) => store.isHoldingText(one.id),
     flushPending: (one) => store.flushPending(one.id),
     createFile: (folder, name) => cards.createCardModel(name, folder, [words.newField]),
   }
@@ -138,7 +135,7 @@ export function createCardModelTabs(cards: Cards, options: CardModelTabsOptions)
   const reportFailure = (error: unknown): void => writeMessage(formatErrorMessage(error), 'error')
   const state = createCardModelState()
   const wire = createCardModelWire(cards, state, writeMessage)
-  const store = openNotes({ read: wire.read, write: wire.write })
+  const store = openNotes(wire)
   buffers.track(store)
   const fields = createCardModelFields(
     (id) => store.getOpenNote(id).body,

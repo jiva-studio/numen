@@ -3,7 +3,7 @@ package cardwire
 import (
 	"errors"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/edit"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
@@ -50,7 +50,7 @@ func NewReadCardModelResponse(
 	out.CardModel = NewWireCardModel(found.Path, title(found.Path), found.Body)
 	// What the file was when this came out of it, for the client to present
 	// when it writes the card model back.
-	out.At = filewire.NewStat(found.FileStat)
+	out.At = filewire.NewBaseline(found.FileStat, found.TextHash)
 	return out, nil
 }
 
@@ -71,13 +71,13 @@ func NewReadDeckResponse(found format.DeckContents, err error, title func(path s
 		return out, nil
 	}
 	out.Deck = NewWireDeck(found.Path, title(found.Path), found.Body, found.CardModels)
-	out.At = filewire.NewStat(found.FileStat)
+	out.At = filewire.NewBaseline(found.FileStat, found.TextHash)
 	return out, nil
 }
 
 // NewWriteDeckResponse answers the end of the write of a deck.
-func NewWriteDeckResponse(pos domain.FileStat, err error) (*api.WriteDeckResponse, error) {
-	out, err := filewire.ConvertWrite(pos, err, filewire.Reason{Err: note.ErrTooLarge, Code: api.ErrorCodeDeckTooLarge})
+func NewWriteDeckResponse(saved edit.Baseline, err error) (*api.WriteDeckResponse, error) {
+	out, err := convertSave(saved, err, filewire.Reason{Err: note.ErrTooLarge, Code: api.ErrorCodeDeckTooLarge})
 	if err != nil {
 		return nil, err
 	}
@@ -88,8 +88,16 @@ func NewWriteDeckResponse(pos domain.FileStat, err error) (*api.WriteDeckRespons
 	return res, nil
 }
 
-func NewWriteCardModelResponse(pos domain.FileStat, err error) (*api.WriteCardModelResponse, error) {
-	out, err := filewire.ConvertWrite(pos, err)
+func convertSave(saved edit.Baseline, err error, reasons ...filewire.Reason) (filewire.Outcome, error) {
+	out, err := filewire.ConvertWrite(saved.FileStat, err, reasons...)
+	if out.At != nil {
+		out.At.TextHash = saved.Prose
+	}
+	return out, err
+}
+
+func NewWriteCardModelResponse(saved edit.Baseline, err error) (*api.WriteCardModelResponse, error) {
+	out, err := convertSave(saved, err)
 	if err != nil {
 		return nil, err
 	}

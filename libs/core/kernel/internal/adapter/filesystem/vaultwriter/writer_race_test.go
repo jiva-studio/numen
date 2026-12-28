@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -62,6 +63,46 @@ func TestWritersWithOneBaselineHaveOneWinner(t *testing.T) {
 	}
 	if won != 1 {
 		t.Fatalf("%d of %d writers with one baseline replaced the file, want 1", won, racers)
+	}
+}
+
+// Two processes with one vault share no lock, so the filesystem decides which of them gets the name.
+func TestCreatesOfOneNameWithoutASharedLockHaveOneWinner(t *testing.T) {
+	const racers = 8
+	vault := vaulttest.NewVault(t, nil)
+	errs := make([]error, racers)
+	var ready, done sync.WaitGroup
+	ready.Add(racers)
+	begin := make(chan struct{})
+	for i := range racers {
+		done.Go(func() {
+			ready.Done()
+			<-begin
+			errs[i] = vaultwriter.VaultWriters{}.CreateFile(t.Context(), vault, "Ganges.md", []byte(strings.Repeat("x", i+1)))
+		})
+	}
+	ready.Wait()
+	close(begin)
+	done.Wait()
+
+	var winners []int
+	for i, err := range errs {
+		switch {
+		case err == nil:
+			winners = append(winners, i)
+		case !errors.Is(err, vaultdomain.ErrAlreadyExists):
+			t.Errorf("writer %d: %v, want ErrAlreadyExists", i, err)
+		}
+	}
+	if len(winners) != 1 {
+		t.Fatalf("writers %v created the file, want one", winners)
+	}
+	got, err := os.ReadFile(filepath.Join(vault.Path, "Ganges.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != winners[0]+1 {
+		t.Errorf("the file has %d bytes, want the %d of the winner", len(got), winners[0]+1)
 	}
 }
 

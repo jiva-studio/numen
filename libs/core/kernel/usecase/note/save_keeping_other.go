@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/conflictcopy"
+	"github.com/jiva-studio/numen/libs/shared/note/conflictcopy"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
@@ -49,7 +49,7 @@ func (u Write) getCopyFiles(v domain.Vault) conflictcopy.Files {
 			if err != nil {
 				return err
 			}
-			return writer.Create(ctx, path, content)
+			return createNew(ctx, writer, path, content)
 		},
 		Read: func(ctx context.Context, path string) ([]byte, error) {
 			reader, err := u.readers.Open(v)

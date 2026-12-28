@@ -55,7 +55,6 @@ interface DeckActions {
 /** What the tab does with the file it shows. */
 interface DeckFileActions {
   keepMine(): void
-  takeFile(): void
   close(id: string): void
 }
 

@@ -70,6 +70,95 @@ func getAnimals() vaulttest.Notes {
 	}
 }
 
+const (
+	deckCopy      = "Animals (conflict 2026-03-02).md"
+	cardModelCopy = "cards/Animal (conflict 2026-03-02).md"
+)
+
+func writeElsewhere(t *testing.T, f *cardsFixture, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(f.root, filepath.FromSlash(path)), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func checkNoCopy(t *testing.T, f *cardsFixture, path string) {
+	t.Helper()
+	if _, err := os.Stat(filepath.Join(f.root, filepath.FromSlash(path))); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the vault has %s, want no conflict copy: %v", path, err)
+	}
+}
+
+func TestWriteDeck_CopiesTheOtherVersion(t *testing.T) {
+	f := newCardsFixture(t, getAnimals())
+	read := readDeck(t, f, "Animals.md")
+	other := "---\ntype: deck\n---\n\n## Yak ^k7m2xq9fzp\n\n[[cards/Animal]]\n\n### Name\n\nYak\n"
+	writeElsewhere(t, f, "Animals.md", other)
+
+	answer, err := f.decks.WriteDeck(t.Context(), &api.WriteDeckRequest{
+		Path: "Animals.md", Preamble: "my own words", Sections: read.Deck.Sections, Cards: read.Deck.Cards, Tail: read.Deck.Tail,
+		Baseline: read.At,
+	})
+
+	if err != nil || answer.Error != api.ErrorCodeUnspecified {
+		t.Fatalf("writing the deck answered %+v, %v", answer, err)
+	}
+	if content := onDisk(t, f.root, "Animals.md"); !strings.Contains(content, "my own words") || !strings.Contains(content, "Guanaco") {
+		t.Errorf("the deck contains %q, want the text that was written", content)
+	}
+	if content := onDisk(t, f.root, deckCopy); content != other {
+		t.Errorf("the copy contains %q, want %q", content, other)
+	}
+	if after := readDeck(t, f, "Animals.md").At; *answer.At != *after {
+		t.Errorf("the answer names the version %+v, and the file has %+v", answer.At, after)
+	}
+}
+
+func TestWriteCardModel_CopiesTheOtherVersion(t *testing.T) {
+	f := newCardsFixture(t, getAnimals())
+	read := readCardModel(t, f, "cards/Animal.md")
+	other := strings.Replace(animal, "  - Height\n", "  - Height\n  - Life span\n", 1)
+	writeElsewhere(t, f, "cards/Animal.md", other)
+
+	answer, err := f.models.WriteCardModel(t.Context(), &api.WriteCardModelRequest{
+		Path: "cards/Animal.md", Fields: []string{"Name", "Height", "Weight"}, Templates: read.CardModel.Templates,
+		Preamble: read.CardModel.Preamble, Tail: read.CardModel.Tail, Baseline: read.At,
+	})
+
+	if err != nil || answer.Error != api.ErrorCodeUnspecified {
+		t.Fatalf("writing the card model answered %+v, %v", answer, err)
+	}
+	after := readCardModel(t, f, "cards/Animal.md")
+	if got := after.CardModel.Fields; len(got) != 3 || got[2] != "Weight" {
+		t.Errorf("the card model has the fields %q, want the ones that were written", got)
+	}
+	if content := onDisk(t, f.root, cardModelCopy); content != other {
+		t.Errorf("the copy contains %q, want %q", content, other)
+	}
+	if *answer.At != *after.At {
+		t.Errorf("the answer names the version %+v, and the file has %+v", answer.At, after.At)
+	}
+}
+
+func TestWriteDeck_MakesNoCopyOfADeckOnlyThePresetOfChanged(t *testing.T) {
+	f := newCardsFixture(t, getAnimals())
+	read := readDeck(t, f, "Animals.md")
+	writeElsewhere(t, f, "Animals.md", "---\ntype: deck\nlinks:\n  - type: preset\n    to: Sanskrit\n---\n\n"+dividedRun)
+
+	answer, err := f.decks.WriteDeck(t.Context(), &api.WriteDeckRequest{
+		Path: "Animals.md", Preamble: "my own words", Sections: read.Deck.Sections, Cards: read.Deck.Cards, Tail: read.Deck.Tail,
+		Baseline: read.At,
+	})
+
+	if err != nil || answer.Error != api.ErrorCodeUnspecified {
+		t.Fatalf("writing the deck answered %+v, %v", answer, err)
+	}
+	if content := onDisk(t, f.root, "Animals.md"); !strings.Contains(content, "to: Sanskrit") || !strings.Contains(content, "my own words") {
+		t.Errorf("the deck contains %q, want the preset and the text that was written", content)
+	}
+	checkNoCopy(t, f, deckCopy)
+}
+
 func readDeck(t *testing.T, f *cardsFixture, path string) *api.ReadDeckResponse {
 	t.Helper()
 	answer, err := f.decks.ReadDeck(t.Context(), &api.ReadDeckRequest{Path: path})
@@ -240,7 +329,7 @@ func TestRenameCardModelField_RenamesItInTheCardModelAndItsDecks(t *testing.T) {
 
 // A failure of the note is an error code of the answer, and a failure of the request is an API error.
 func TestCardMethodsReturnTheErrorOfTheCall(t *testing.T) {
-	stale := &api.FileStat{Size: 1, Mtime: 1, Hash: strings.Repeat("0", 64)}
+	read := &api.FileStat{Size: 1, Mtime: 1, Hash: strings.Repeat("0", 64)}
 	outside, nowhere := "../../etc/passwd", int32(99)
 	for _, c := range []struct {
 		name string
@@ -252,16 +341,12 @@ func TestCardMethodsReturnTheErrorOfTheCall(t *testing.T) {
 			answer, err := f.decks.ReadDeck(ctx, &api.ReadDeckRequest{Path: "cards/Animal.md"})
 			return answer.Error, err
 		}},
-		{name: "writing a deck that changed since the read", want: api.ErrorCodeConflict, call: func(ctx context.Context, f *cardsFixture) (api.ErrorCode, error) {
-			answer, err := f.decks.WriteDeck(ctx, &api.WriteDeckRequest{Path: "Animals.md", Baseline: stale})
+		{name: "writing a deck that was removed since the read", want: api.ErrorCodeNotFound, call: func(ctx context.Context, f *cardsFixture) (api.ErrorCode, error) {
+			answer, err := f.decks.WriteDeck(ctx, &api.WriteDeckRequest{Path: "Nowhere.md", Baseline: read})
 			return answer.Error, err
 		}},
-		{name: "writing a card model that changed since the read", want: api.ErrorCodeConflict, call: func(ctx context.Context, f *cardsFixture) (api.ErrorCode, error) {
-			answer, err := f.models.WriteCardModel(ctx, &api.WriteCardModelRequest{Path: "cards/Animal.md", Fields: []string{"Name"}, Baseline: stale})
-			return answer.Error, err
-		}},
-		{name: "writing a card model at a path without a note", want: api.ErrorCodeNotFound, call: func(ctx context.Context, f *cardsFixture) (api.ErrorCode, error) {
-			answer, err := f.models.WriteCardModel(ctx, &api.WriteCardModelRequest{Path: "cards/Nowhere.md", Fields: []string{"Name"}})
+		{name: "writing a card model that was removed since the read", want: api.ErrorCodeNotFound, call: func(ctx context.Context, f *cardsFixture) (api.ErrorCode, error) {
+			answer, err := f.models.WriteCardModel(ctx, &api.WriteCardModelRequest{Path: "cards/Nowhere.md", Fields: []string{"Name"}, Baseline: read})
 			return answer.Error, err
 		}},
 		{name: "creating a card model at a taken path", want: api.ErrorCodeAlreadyExists, call: func(ctx context.Context, f *cardsFixture) (api.ErrorCode, error) {

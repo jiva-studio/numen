@@ -126,7 +126,10 @@ export function findProseRule(text) {
 
 const UI_WORDS_RULES = [
   { name: 'relative clause', re: /\b(?:that|which|who|whose)\b/i },
-  { name: 'narrative opener', re: /^(?:That|These|Those|Nothing|Nobody|Something|Whatever)\b/ },
+  {
+    name: 'narrative opener',
+    re: /^(?:(?:Nothing|Nobody|Something|Whatever)\b|(?:That|These|Those)(?:['’](?:s|re|ll|d|ve)|\s+(?:is|are|was|were|did|does|do|has|have|had|will|won|would|can|could|cannot|should|may|might|must)(?:n['’]t)?)\b)/,
+  },
   { name: 'consequence clause', re: /,\s*so\b/i },
   {
     name: 'self narration',

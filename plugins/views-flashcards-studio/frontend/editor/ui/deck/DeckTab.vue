@@ -9,8 +9,7 @@ import {
   type InsertionPoint,
 } from '../../../lib/cards'
 import { DeckEditor } from '../cards/deck-editor'
-import { parseFileConflict } from '../../../lib/buffer/state'
-import FileConflictPrompt from '../FileConflictPrompt.vue'
+import FileStatePrompt from '../FileStatePrompt.vue'
 import DeckScheduleBar from './DeckScheduleBar.vue'
 import { WORDS as words } from '../../../words'
 import type { DeckTabState } from '../../../lib/tabs'
@@ -64,10 +63,6 @@ function onKeep() {
   props.state.file.keepMine()
 }
 
-function onTake() {
-  props.state.file.takeFile()
-}
-
 /* -------------------------------- Helpers --------------------------------- */
 function buildBlankCard(cardModel: string) {
   return cardBlanks(
@@ -78,12 +73,11 @@ function buildBlankCard(cardModel: string) {
 
 <template>
   <div class="deck-tab">
-    <FileConflictPrompt
+    <FileStatePrompt
       :error-message="data.errorMessage.value"
-      :conflict="parseFileConflict(data.note.value.state)"
+      :is-gone="data.note.value.state === 'gone'"
       :words="words"
       @keep="onKeep"
-      @take="onTake"
     />
 
     <ul v-if="data.marks.value.whole.length" class="caution wrong" :aria-label="words.problems">

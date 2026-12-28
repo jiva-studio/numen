@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -130,7 +131,7 @@ func TestServe_AnswersThePluginServicesOnTheSocketUntilStopped(t *testing.T) {
 		t.Errorf("serve opened %+v, want the vault at %s", shown, path)
 	}
 	info, err := os.Stat(socket)
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Errorf("the socket is %v, %v; want it for this user alone", info, err)
 	}
 	stop()

@@ -53,6 +53,7 @@ const open = () => {
   }
   const store = openNotes({
     read: async () => asValue({ body: '', at: '' }),
+    isSameText: (read: string, sent: string) => read === sent,
     write: async () => asValue({ body: '', at: '' }),
   })
   return { state, cardModels, store, sync: useDeckScheduleSync(cards, presets, store) }

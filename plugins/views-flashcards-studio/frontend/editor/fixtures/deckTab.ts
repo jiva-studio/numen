@@ -87,7 +87,6 @@ export const DECK_STATE: DeckTabState = {
   },
   file: {
     keepMine: fn(),
-    takeFile: fn(),
     close: fn(),
   },
 }

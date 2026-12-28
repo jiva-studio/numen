@@ -35,14 +35,14 @@ func (u Read) ReadDeck(ctx context.Context, v domain.Vault, path string) (format
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="Initial FileStat is overwritten before Deck returns."
 		Path: path, Outcome: "", Type: "", Body: format.Deck{Ref: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, Preamble: "", Tail: "", Sections: nil, Cards: nil, Problems: nil},
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="Initial FileStat is overwritten before Deck returns."
-		Raw: "", CardModels: nil, FileStat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}},
+		Raw: "", CardModels: nil, FileStat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, TextHash: "",
 	}
 	found, err := u.readNote(ctx, v, path, format.MaxDeckBytes)
 	n, ref, outcome := found.note, found.stat, found.outcome
 	if err != nil {
 		return format.DeckContents{}, err
 	}
-	out.FileStat, out.Outcome, out.Type = ref, outcome, n.Type
+	out.FileStat, out.Outcome, out.Type, out.TextHash = ref, outcome, n.Type, found.textHash
 	// An outcome other than Ok and TooLarge is reported in the outcome above and
 	// leaves the body empty.
 	//exhaustive:ignore
@@ -162,14 +162,14 @@ func (u Read) ReadCardModel(ctx context.Context, v domain.Vault, path string) (f
 		Body: format.CardModel{Ref: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}},
 			Fields: nil, Preamble: "", Tail: "", Templates: nil, Problems: nil},
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="Initial FileStat is overwritten before CardModel returns."
-		FileStat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}},
+		FileStat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, TextHash: "",
 	}
 	found, err := u.readNote(ctx, v, path, edit.MaxBytes)
 	n, ref, outcome := found.note, found.stat, found.outcome
 	if err != nil {
 		return format.CardModelContents{}, err
 	}
-	out.FileStat, out.Outcome, out.Type = ref, outcome, n.Type
+	out.FileStat, out.Outcome, out.Type, out.TextHash = ref, outcome, n.Type, found.textHash
 	out.Title = n.Title
 	if outcome == edit.Ok {
 		out.Body = format.ReadCardModel(n)
@@ -177,11 +177,13 @@ func (u Read) ReadCardModel(ctx context.Context, v domain.Vault, path string) (f
 	return out, nil
 }
 
-// noteRead is what a read of a note found: the note, the stat of its file and how the read ended.
+// noteRead is what a read of a note found: the note, the stat of its file, how the read ended, and the hash of the text,
+// which is empty for a note that was not read.
 type noteRead struct {
-	note    domain.Note
-	stat    domain.FileStat
-	outcome edit.ReadOutcome
+	note     domain.Note
+	stat     domain.FileStat
+	outcome  edit.ReadOutcome
+	textHash string
 }
 
 func (u Read) readNote(
@@ -189,7 +191,7 @@ func (u Read) readNote(
 ) (noteRead, error) {
 	reader, err := u.readers.Open(v)
 	if err != nil {
-		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: ""}, err
+		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: "", textHash: ""}, err
 	}
 
 	// The vault reports what is at a path without opening it: a note, a file of
@@ -200,27 +202,27 @@ func (u Read) readNote(
 	switch {
 	case target:
 		if ref.Kind != domain.KindNote {
-			return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.NotANote}, nil
+			return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.NotANote, textHash: ""}, nil
 		}
 		if ref.Size > maxSize {
-			return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.TooLarge}, nil
+			return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.TooLarge, textHash: ""}, nil
 		}
 	case errors.Is(err, ports.ErrNotANote):
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="NotANote callers ignore FileStat Size."
-		return noteRead{note: newEmptyNote(), stat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, outcome: edit.NotANote}, nil
+		return noteRead{note: newEmptyNote(), stat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, outcome: edit.NotANote, textHash: ""}, nil
 	case !errors.Is(err, ports.ErrNotExist):
-		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: ""}, fmt.Errorf("look at %s: %w", path, err)
+		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: "", textHash: ""}, fmt.Errorf("look at %s: %w", path, err)
 	}
 
 	raw, err := reader.Read(ctx, path)
 	switch {
 	case errors.Is(err, ports.ErrNotExist):
-		return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.Missing}, nil
+		return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.Missing, textHash: ""}, nil
 	case !target && err == nil:
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="NotANote callers ignore FileStat Size."
-		return noteRead{note: newEmptyNote(), stat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, outcome: edit.NotANote}, nil
+		return noteRead{note: newEmptyNote(), stat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, outcome: edit.NotANote, textHash: ""}, nil
 	case err != nil:
-		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: ""}, fmt.Errorf("read %s: %w", path, err)
+		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: "", textHash: ""}, fmt.Errorf("read %s: %w", path, err)
 	}
 
 	return parseNoteBytes(ref, raw, path)
@@ -231,15 +233,17 @@ func parseNoteBytes(ref domain.FileStat, raw []byte, path string) (noteRead, err
 	// ill-formed UTF-8 sequence with U+FFFD, and the next save would write those
 	// characters over the original bytes.
 	if !utf8.Valid(raw) {
-		return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.NotText}, nil
+		return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.NotText, textHash: ""}, nil
 	}
-	if _, err := markdown.Open(raw); errors.Is(err, markdown.ErrUnreadable) {
-		return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.Unreadable}, nil
-		// gomutants:disable-next-line BRANCH_IF reason="markdown.Open returns only nil or markdown.ErrUnreadable."
-	} else if err != nil {
-		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: ""}, fmt.Errorf("read %s: %w", path, err)
+	doc, err := markdown.Open(raw)
+	if errors.Is(err, markdown.ErrUnreadable) {
+		return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.Unreadable, textHash: ""}, nil
 	}
-	return noteRead{note: markdown.Parse(ref, raw), stat: ref, outcome: edit.Ok}, nil
+	// gomutants:disable-next-line BRANCH_IF reason="markdown.Open returns only nil or markdown.ErrUnreadable."
+	if err != nil {
+		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: "", textHash: ""}, fmt.Errorf("read %s: %w", path, err)
+	}
+	return noteRead{note: markdown.Parse(ref, raw), stat: ref, outcome: edit.Ok, textHash: getTextHash(doc)}, nil
 }
 
 func newEmptyNote() domain.Note {

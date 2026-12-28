@@ -1,6 +1,7 @@
 package vaultwriter
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -141,7 +142,8 @@ func (w VaultWriters) OpenTrashEmptier(v domain.Vault) (vaultport.TrashEmptier, 
 // Create writes a note and returns an error if one already exists.
 //
 // The existence check and the creation are one step, so two concurrent callers
-// cannot both succeed. A creation that fails, as on a full disk, leaves no file.
+// cannot both succeed. The note appears with its whole content; a creation that fails, as on a full disk,
+// leaves no file.
 func (w *VaultWriter) Create(ctx context.Context, path string, content []byte) (err error) {
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -175,36 +177,25 @@ func (w *VaultWriter) createFile(ctx context.Context, path, target string, conte
 		return err
 	}
 	defer closeAndJoin(&err, root)
+	w.lock.copies.RLock()
+	defer w.lock.copies.RUnlock()
 	w.lock.write.Lock()
 	defer w.lock.write.Unlock()
 	if err := createParents(root, filepath.Dir(name), path); err != nil {
 		return err
 	}
 
-	file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, newFileMode)
+	err = atomicfile.Create(ctx, root, name, bytes.NewReader(content), newFileMode)
 	if errors.Is(err, fs.ErrExist) {
 		return fmt.Errorf("create %s: %w", path, vault.ErrAlreadyExists)
 	}
 	if err != nil {
 		return err
 	}
-	if err := fillFile(file, content); err != nil {
-		return errors.Join(err, root.Remove(name))
-	}
 	if w.record.isRecorded(ctx, path) {
 		w.record.recordWrite(ctx, path, before{}, content, domain.HashContent(content))
 	}
-	return atomicfile.SyncDirectory(root, filepath.Dir(name))
-}
-
-func fillFile(file *os.File, content []byte) error {
-	if _, err := file.Write(content); err != nil {
-		return errors.Join(err, file.Close())
-	}
-	if err := file.Sync(); err != nil {
-		return errors.Join(err, file.Close())
-	}
-	return file.Close()
+	return nil
 }
 
 // Import copies a file from this machine into the vault.
