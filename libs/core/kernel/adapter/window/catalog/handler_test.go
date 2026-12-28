@@ -42,7 +42,7 @@ func newHandlerOver(t *testing.T, installed windowcatalog.InstalledPlugins, sour
 	if err != nil {
 		t.Fatal(err)
 	}
-	return windowcatalog.NewHandler(service, installed)
+	return windowcatalog.NewHandler(service, installed, func(error) {})
 }
 
 func TestTheReadmeOfAnInstalledPluginIsReadFromItsFolder(t *testing.T) {

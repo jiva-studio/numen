@@ -37,7 +37,7 @@ func TestTheListCarriesTheAuditProvenanceAndRevokedVersionsOfTheRegistry(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := windowcatalog.NewHandler(service, func() []manifest.DiscoveredPlugin { return nil })
+	handler := windowcatalog.NewHandler(service, func() []manifest.DiscoveredPlugin { return nil }, func(error) {})
 
 	got, err := handler.ListCatalog(t.Context(), connect.NewRequest(&v1.ListCatalogRequest{}))
 

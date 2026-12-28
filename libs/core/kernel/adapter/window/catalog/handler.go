@@ -32,14 +32,15 @@ type InstalledPlugins func() []manifest.DiscoveredPlugin
 
 // Handler answers CatalogService over a catalog and the installed plugins.
 type Handler struct {
-	plugins   Catalog
-	installed InstalledPlugins
+	plugins     Catalog
+	installed   InstalledPlugins
+	handleError func(error)
 }
 
 // NewHandler returns the handler over the catalog and the installed plugins. An installation with no plugin
-// folders passes a list that is empty.
-func NewHandler(plugins Catalog, installed InstalledPlugins) *Handler {
-	return &Handler{plugins: plugins, installed: installed}
+// folders passes a list that is empty. handleError receives why a source could not be read in full.
+func NewHandler(plugins Catalog, installed InstalledPlugins, handleError func(error)) *Handler {
+	return &Handler{plugins: plugins, installed: installed, handleError: handleError}
 }
 
 // readmeName is the file of a plugin's folder that describes the plugin.
@@ -136,6 +137,9 @@ func (h *Handler) ListCatalog(
 	}
 	if err != nil && len(listing.Errors) == 0 {
 		return nil, rpcerror.NewInternalError(err)
+	}
+	for _, failure := range listing.Errors {
+		h.handleError(failure)
 	}
 	entries := make([]*v1.CatalogEntry, 0, len(listing.Entries))
 	for _, one := range listing.Entries {

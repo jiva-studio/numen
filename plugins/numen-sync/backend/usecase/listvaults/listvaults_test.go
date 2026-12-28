@@ -203,10 +203,10 @@ func TestListVaults_ListsAVaultWhoseStateCannotBeReadWithTheProblemAndTheOtherVa
 				t.Fatalf("Execute: %v, want the vaults listed", err)
 			}
 			vaults := listing.Vaults
-			if len(vaults) != 2 || vaults[0].Local.ID != "v1" || vaults[0].Problem != "boom" {
-				t.Fatalf("vaults = %+v, want v1 listed with the problem %q", vaults, "boom")
+			if len(vaults) != 2 || vaults[0].Local.ID != "v1" || !errors.Is(vaults[0].Problem, boom) {
+				t.Fatalf("vaults = %+v, want v1 listed with the problem %v", vaults, boom)
 			}
-			if vaults[1].Problem != "" || vaults[1].State != StateConnected || vaults[1].Status.ConflictCount != 2 {
+			if vaults[1].Problem != nil || vaults[1].State != StateConnected || vaults[1].Status.ConflictCount != 2 {
 				t.Errorf("v2 = %+v, want it connected with its 2 conflicts and no problem", vaults[1])
 			}
 		})

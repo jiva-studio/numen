@@ -14,10 +14,7 @@ var (
 	ErrBuiltInRegistered = errBuiltInRegistered
 	ErrHostClosed        = errHostClosed
 	ErrListenerPortValue = errListenerPortValue
-	ErrNotAFile          = errNotAFile
-	ErrNotAccepted       = errNotAccepted
 	ErrNotForTarget      = errNotForTarget
-	ErrPathNotFound      = errPathNotFound
 	ErrPluginNotFound    = errPluginNotFound
 	ErrProviderIDTaken   = errProviderIDTaken
 )

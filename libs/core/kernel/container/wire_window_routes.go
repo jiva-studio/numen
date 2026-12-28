@@ -36,7 +36,7 @@ import (
 
 func mountCatalog(w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts) {
 	if plugins := getPluginCatalog(install.PluginCatalog, settingsDeps.HandleError); plugins != nil {
-		handler := windowcatalog.NewHandler(plugins, exec.Runtime.Listing.ListPlugins)
+		handler := windowcatalog.NewHandler(plugins, exec.Runtime.Listing.ListPlugins, settingsDeps.HandleError)
 		w.Installation.Mount(editor.NewRoute(windowcatalog.NewRoute(handler, w.Page.Gate.CountQuestions())))
 	}
 }

@@ -41,7 +41,9 @@ describe('useCatalogEntries', () => {
     )
     expect(listCatalog).toHaveBeenCalledTimes(1)
     expect(errors).toHaveLength(1)
-    expect((errors[0] as Error).message).toBe('The plugin source community failed: timed out')
+    expect((errors[0] as Error).message).toBe(
+      'The plugin source community could not be read in full',
+    )
 
     // Same ids and active states do not trigger a refresh
     plugins.value = [createPlugin('a', true), createPlugin('b', false)]

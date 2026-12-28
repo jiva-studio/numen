@@ -196,13 +196,6 @@ func (s *Settings) KeepProcess(pluginID string, keep bool) error {
 
 var errSettingsNotWritable = errors.New("the settings are not written by this host")
 
-// The reasons a setting of type file does not accept a path.
-var (
-	errPathNotFound = errors.New("not found")
-	errNotAFile     = errors.New("not a file")
-	errNotAccepted  = errors.New("wrong type of file")
-)
-
 // CheckPluginSetting reports why a setting the plugin declares does not accept the value. A setting
 // of type file accepts an empty value or an existing file with an extension it accepts. The port
 // setting of a listener accepts a port the host can bind. Any other setting accepts any value.
@@ -220,7 +213,7 @@ func (s *Settings) CheckPluginSetting(pluginID, key string, value any) error {
 	}
 	path, isText := value.(string)
 	if !isText {
-		return fmt.Errorf("%s: %w", key, errPathNotFound)
+		return fmt.Errorf("%s: %w", key, settingsdomain.ErrPathNotFound)
 	}
 	if path == "" {
 		return nil
@@ -240,14 +233,14 @@ func (s *Settings) CheckPluginSetting(pluginID, key string, value any) error {
 func checkPath(declared manifest.Setting, path string) error {
 	info, err := os.Stat(path)
 	if err != nil {
-		return fmt.Errorf("%s: %w", path, errPathNotFound)
+		return fmt.Errorf("%s: %w", path, settingsdomain.ErrPathNotFound)
 	}
 	if info.IsDir() {
-		return fmt.Errorf("%s: %w", path, errNotAFile)
+		return fmt.Errorf("%s: %w", path, settingsdomain.ErrPathNotAFile)
 	}
 	extension := strings.ToLower(filepath.Ext(path))
 	if len(declared.Accept) > 0 && !slices.ContainsFunc(declared.Accept, func(one string) bool { return strings.ToLower(one) == extension }) {
-		return fmt.Errorf("%s: %w, expected %s", path, errNotAccepted, strings.Join(declared.Accept, ", "))
+		return fmt.Errorf("%s: %w, expected %s", path, settingsdomain.ErrPathNotAccepted, strings.Join(declared.Accept, ", "))
 	}
 	return nil
 }

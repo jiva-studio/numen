@@ -97,13 +97,13 @@ describe('the row of a synced vault', () => {
     const vault = createVault({
       state: 'notConnected',
       phase: 'conflict',
-      problem: 'read the link: disk I/O error',
+      problem: 'error.unknown',
     })
 
     expect(getRow(vault, NOW, [])).toMatchObject({
       tone: 'alarm',
       qualifier: t('vaults.stateUnreadable'),
-      facts: ['read the link: disk I/O error'],
+      facts: [t('error.unknown')],
     })
   })
 

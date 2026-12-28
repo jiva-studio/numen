@@ -119,7 +119,9 @@ describe('the pane of a tab whose plugin cannot run here', () => {
     )
 
     expect(view.text()).toContain('Plugin incompatible')
-    expect(view.text()).toContain('Notes cannot run in this application: needs 2.0')
+    expect(view.text()).toContain(
+      'Notes cannot run in this application: it is made for another version of Numen',
+    )
     expect(view.find('button').text()).toBe('Open Settings')
     expect(enablePlugin).not.toHaveBeenCalled()
   })

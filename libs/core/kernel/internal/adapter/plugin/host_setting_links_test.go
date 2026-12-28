@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
@@ -85,10 +86,10 @@ func TestCheckPluginSettingAcceptsPathsOfItsType(t *testing.T) {
 	}{
 		{"dictionary", "", nil},
 		{"dictionary", text, nil},
-		{"dictionary", model, plugin.ErrNotAccepted},
-		{"dictionary", tmp, plugin.ErrNotAFile},
-		{"dictionary", filepath.Join(tmp, "absent.txt"), plugin.ErrPathNotFound},
-		{"dictionary", 3.0, plugin.ErrPathNotFound},
+		{"dictionary", model, settingsdomain.ErrPathNotAccepted},
+		{"dictionary", tmp, settingsdomain.ErrPathNotAFile},
+		{"dictionary", filepath.Join(tmp, "absent.txt"), settingsdomain.ErrPathNotFound},
+		{"dictionary", 3.0, settingsdomain.ErrPathNotFound},
 		{"model", "anything", nil},
 	} {
 		err := host.Management.Settings.CheckPluginSetting("md.numen.sample", tc.key, tc.value)

@@ -205,12 +205,10 @@ func TestMapTheErrorsOfTheUseCaseToTheirCodes(t *testing.T) {
 		{"a template that is not text", nil, useTemplate("Templates/Binary.md"), 412, server.CodeFailedPrecondition, "error.templateNotText", nil},
 		{"a template that is too large", nil, useTemplate("Templates/Big.md"), 412, server.CodeFailedPrecondition, "error.templateTooLarge", map[string]string{"size": "256"}},
 		{"a template that writes too much", nil, useTemplate("Templates/Endless.md"), 412, server.CodeFailedPrecondition, "error.outputTooLarge", nil},
-		{"a template that does not parse", nil, useTemplate("Templates/Broken.md"), 412, server.CodeFailedPrecondition, "error.invalidNote", map[string]string{
-			"reason": "invalid template: template: Broken.md:2",
-		}},
+		{"a template that does not parse", nil, useTemplate("Templates/Broken.md"), 412, server.CodeFailedPrecondition, "error.invalidTemplate", map[string]string{"line": "2"}},
 		{"frontmatter that is invalid after substitution", nil, func(request *api.CreateNoteRequest) {
 			request.Template, request.Name = "Templates/@draft.md", "@draft"
-		}, 412, server.CodeFailedPrecondition, "error.invalidNote", map[string]string{"reason": ""}},
+		}, 412, server.CodeFailedPrecondition, "error.invalidNote", nil},
 		{"a template that changed", nil, func(request *api.CreateNoteRequest) { request.Etag = "listed" }, 412, server.CodeFailedPrecondition, "error.templateChanged", nil},
 		{"a folder outside the vault", nil, func(request *api.CreateNoteRequest) { request.Folder = "../x" }, 412, server.CodeFailedPrecondition, "error.invalidFolder", map[string]string{"folder": "../x"}},
 		{"a name no note can have", nil, func(request *api.CreateNoteRequest) { request.Name = "a/b" }, 400, server.CodeInvalidArgument, "error.nameNotAllowed", map[string]string{
@@ -219,7 +217,7 @@ func TestMapTheErrorsOfTheUseCaseToTheirCodes(t *testing.T) {
 		{"a name with nothing a file name can have", nil, func(request *api.CreateNoteRequest) { request.Name = "..." }, 400, server.CodeInvalidArgument, "error.invalidName", nil},
 		{"a name that is taken", nil, func(request *api.CreateNoteRequest) { request.Folder = "taken" }, 409, server.CodeAlreadyExists, "error.nameTaken", map[string]string{"path": "taken/Meeting.md"}},
 		{"no vault", host.ErrNoVault, useTemplate(valid.Template), 412, server.CodeFailedPrecondition, "error.noVault", nil},
-		{"a denied host call", host.ErrPermissionDenied, useTemplate(valid.Template), 403, server.CodePermissionDenied, "read the template Templates/Meeting.md: ", nil},
+		{"a denied host call", host.ErrPermissionDenied, useTemplate(valid.Template), 403, server.CodePermissionDenied, "error.permissionDenied", nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			vault := newVault(maps.Clone(files))
@@ -286,7 +284,7 @@ func TestAnswerWithTheNoteWhenItCannotBeIndexed(t *testing.T) {
 	if err := json.Unmarshal(body, &got); err != nil {
 		t.Fatal(err)
 	}
-	if status != http.StatusOK || got.Path != "work/Meeting.md" || !strings.Contains(got.Warning, "not indexed") || !strings.Contains(got.Warning, "index is down") {
+	if status != http.StatusOK || got.Path != "work/Meeting.md" || got.Warning != "warning.notIndexed" {
 		t.Errorf("CreateNote = %d %s", status, body)
 	}
 }

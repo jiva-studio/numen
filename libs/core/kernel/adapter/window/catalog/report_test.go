@@ -30,7 +30,7 @@ func newReportedHandler(t *testing.T, report catalog.Report) *windowcatalog.Hand
 	if err != nil {
 		t.Fatal(err)
 	}
-	return windowcatalog.NewHandler(service, func() []manifest.DiscoveredPlugin { return nil })
+	return windowcatalog.NewHandler(service, func() []manifest.DiscoveredPlugin { return nil }, func(error) {})
 }
 
 func getReport(t *testing.T, handler *windowcatalog.Handler, id string) *v1.CatalogReport {
