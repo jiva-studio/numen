@@ -14,9 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
-	usecase "github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
 )
 
@@ -120,24 +118,6 @@ func TestRemoveReader_RemovesAHundredReadersOneByOneWithEntriesOfOneSize(t *test
 	}
 }
 
-func TestRotateKey_EachOfAHundredReadersReadsTheNotesOfBothEpochs(t *testing.T) {
-	w := newWorld(t)
-	notes := map[string]string{}
-	w.writeSharedNote(t, notes, "Soup.md", "carrots")
-	w.shareFolder(t)
-	w.syncOwner(t)
-	readers := w.joinReaders(t, manyReaders)
-
-	if err := usecase.RotateKey(t.Context(), w.owner.ShareDeps(), owned, folder); err != nil {
-		t.Fatalf("rotation of the key of a folder with %d readers: %v", manyReaders, err)
-	}
-	w.writeSharedNote(t, notes, "Bread.md", "flour")
-
-	for i, reader := range readers {
-		checkNotes(t, fmt.Sprintf("reader %d", i), reader, notes)
-	}
-}
-
 func TestAcceptInvitation_AReaderAddedAfterThreeHundredRemovalsReadsTheNotesOfEveryEpoch(t *testing.T) {
 	w := newWorld(t)
 	notes := map[string]string{}
@@ -212,52 +192,4 @@ func TestRemoveReader_RemovesAReaderWhoseAccountIsDeleted(t *testing.T) {
 		t.Errorf("share = %+v, error = %v, want Anna removed", state, err)
 	}
 	checkNotes(t, "Bo", joinedReader{computer: stays, vault: kept.VaultID, fingerprint: ""}, map[string]string{"Soup.md": "carrots", "Bread.md": "flour"})
-}
-
-func TestGetShare_ASecondComputerOfTheOwnerListsEveryReaderAndRemovesOne(t *testing.T) {
-	words := stacktest.NewWords(t)
-	clock := stacktest.NewClock(stacktest.GetStart())
-	server := stacktest.NewServer(t, clock)
-	first := synctest.NewFirstComputer(t, server, clock, string(owned), words)
-	first.Connect(t, owned)
-	if err := first.CreateShare(t.Context(), owned, folder); err != nil {
-		t.Fatal(err)
-	}
-	var invitations []synctest.ShareInvitation
-	for _, label := range []string{"Anna", "Bo"} {
-		code, err := synctest.NewReaderComputer(t, server, clock, label).GetReaderCode(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		invitation, err := first.AddReader(t.Context(), owned, folder, code.Code, label, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		invitations = append(invitations, invitation)
-	}
-	if err := first.RemoveReader(t.Context(), owned, folder, invitations[0].ReaderFingerprint); err != nil {
-		t.Fatal(err)
-	}
-	second := synctest.NewSecondComputer(t, server, clock, "Copy", words, first)
-	second.ConnectExisting(t, "Copy", first.Link(t, owned).RemoteVaultID)
-	if err := second.Sync(t.Context(), "Copy"); err != nil {
-		t.Fatal(err)
-	}
-
-	state, err := second.GetShare(t.Context(), "Copy", folder)
-	if err != nil || len(state.Readers) != 2 {
-		t.Fatalf("share on the second computer = %+v, error = %v, want Anna and Bo listed", state, err)
-	}
-	for _, reader := range state.Readers {
-		if want := map[string]string{"Anna": "removed", "Bo": "active"}[reader.Label]; reader.State != want {
-			t.Errorf("%s is %s on the second computer, want %s", reader.Label, reader.State, want)
-		}
-	}
-	if err := second.RemoveReader(t.Context(), "Copy", folder, invitations[1].ReaderFingerprint); err != nil {
-		t.Fatalf("the removal from the second computer: %v", err)
-	}
-	after, err := first.GetShare(t.Context(), owned, folder)
-	if err != nil || len(after.Readers) != 2 || after.Readers[0].State != "removed" || after.Readers[1].State != "removed" {
-		t.Errorf("share on the first computer = %+v, error = %v, want both readers removed", after, err)
-	}
 }

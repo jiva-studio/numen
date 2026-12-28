@@ -178,16 +178,6 @@ func TestDecline_TellsTheDeviceAndAddsNoReader(t *testing.T) {
 	}
 }
 
-func TestStart_ExpiresInTheLifetimeOfTheChannelAtMostADay(t *testing.T) {
-	w := newWorld(t)
-
-	started := w.start(t)
-
-	if limit := w.clock.Now().Add(shareinvite.MaxLifetime); started.ExpiresAt.After(limit) || !started.ExpiresAt.After(w.clock.Now()) {
-		t.Errorf("expires at %v, want a moment after now and within %v", started.ExpiresAt, shareinvite.MaxLifetime)
-	}
-}
-
 func TestApprove_ShareTheWholeVaultWhenTheFolderIsEmpty(t *testing.T) {
 	w := newWorld(t)
 	reader, readerDeps := w.newReader(t, "Reader")

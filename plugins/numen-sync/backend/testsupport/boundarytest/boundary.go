@@ -1,4 +1,4 @@
-// Package boundarytest reads the heads a revoke records and revokes a device with them.
+// Package boundarytest reads the head a revoke records and revokes a device with it.
 package boundarytest
 
 import (
@@ -57,33 +57,4 @@ func GetCatalogBoundary(t *testing.T, c *synctest.Computer) identity.LogPosition
 	}
 	head := entries[len(entries)-1]
 	return identity.LogPosition{Log: syncprotocol.GetCatalogLogID(), Version: head.GetVersion(), Hash: syncprotocol.GetCatalogEntryID(head)}
-}
-
-// GetShareBoundary returns the position of the head of the log of the share with the root id, as the server stores it.
-func GetShareBoundary(t *testing.T, c *synctest.Computer, shareRootID []byte) identity.LogPosition {
-	t.Helper()
-	read, err := c.Cloud.GetShareLog(t.Context(), shareRootID, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	entries := read.GetEntries()
-	if len(entries) == 0 {
-		t.Fatal("the share log has no entry")
-	}
-	head := entries[len(entries)-1]
-	return identity.LogPosition{Log: syncprotocol.GetShareLogID(shareRootID), Version: head.GetVersion(), Hash: syncprotocol.GetShareLogEntryID(head)}
-}
-
-// ListShareRootIDs returns the root ids of the shares of the account, closed ones too.
-func ListShareRootIDs(t *testing.T, c *synctest.Computer) [][]byte {
-	t.Helper()
-	shares, err := c.Cloud.ListShares(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	ids := make([][]byte, len(shares))
-	for i, summary := range shares {
-		ids[i] = summary.GetShareRootId()
-	}
-	return ids
 }

@@ -278,6 +278,20 @@ func TestFill_ReturnsTheErrorOfFillingTheHeadOfTheRecord(t *testing.T) {
 	}
 }
 
+func TestFill_AsksTheServerForTheHeadWhenTheBlobOfTheRecordIsMissing(t *testing.T) {
+	plain := []byte("lecture slides")
+	h := newFillHarness("Slides.pdf", plain)
+	h.state.records = []transfer.FileRecord{h.recordWithHead("Slides.pdf", plain)}
+	h.blobs.openErr = transfer.ErrBlobMissing
+
+	if _, err := h.fill(t, "Slides.pdf"); err != nil {
+		t.Fatal(err)
+	}
+	if h.head.calls != 1 || string(h.absent.filled["Slides.pdf"]) != string(plain) {
+		t.Errorf("server asked %d times, filled %q, want the slides of the head of the server", h.head.calls, h.absent.filled["Slides.pdf"])
+	}
+}
+
 func TestFill_ReturnsTheErrorOfClosingABrokenStream(t *testing.T) {
 	h := newFillHarness("Slides.pdf", []byte("abc"))
 	reset := errors.New("the connection was reset")
