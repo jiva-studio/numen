@@ -115,6 +115,15 @@ func (o *Stack) CreateRestoreEpoch(t *testing.T) []byte {
 	return id
 }
 
+// ForgetRemovals ages every deletion record past its life of 90 days and has the server prune them, so that a device that was away has to read the vault
+// again from the start.
+func (o *Stack) ForgetRemovals(t *testing.T) {
+	t.Helper()
+	if err := o.call(http.MethodPost, "/removals/forget", map[string]any{}, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // ReadShareEntrySizes returns the size of every entry of the share log, in the order of the log.
 func (o *Stack) ReadShareEntrySizes(t *testing.T, shareID []byte) []ShareEntrySize {
 	t.Helper()
