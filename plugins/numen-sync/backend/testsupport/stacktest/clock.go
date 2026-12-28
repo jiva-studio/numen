@@ -78,15 +78,10 @@ func (c *Clock) Set(now time.Time) {
 
 func (c *Clock) AwaitWait(tb testing.TB) time.Duration {
 	tb.Helper()
-	return c.AwaitWaitWithin(tb, 5*time.Second)
-}
-
-func (c *Clock) AwaitWaitWithin(tb testing.TB, limit time.Duration) time.Duration {
-	tb.Helper()
 	select {
 	case d := <-c.arrived:
 		return d
-	case <-time.After(limit):
+	case <-time.After(5 * time.Second):
 		tb.Fatal("the use case started no wait")
 		return 0
 	}

@@ -28,7 +28,6 @@ type blobEdge struct {
 	downLimit    int64
 	hasDownLimit bool
 	log          []PartLogEntry
-	putStatuses  []int
 }
 
 func (s *Server) SetBlobCorruption(isOn bool) {
@@ -56,9 +55,6 @@ func (s *Server) roundTripBlob(r *http.Request) (*http.Response, error) {
 		return bucketedge.AnswerError(r, http.StatusServiceUnavailable), nil
 	}
 	if r.Method == http.MethodPut {
-		if status := s.blob.takePutStatus(); status != 0 {
-			return bucketedge.AnswerError(r, status), nil
-		}
 		return s.putBlob(r)
 	}
 	response, err := http.DefaultTransport.RoundTrip(r)
@@ -154,22 +150,3 @@ func getBlobName(r *http.Request) string {
 type errReader struct{ err error }
 
 func (r errReader) Read([]byte) (int, error) { return 0, r.err }
-
-// AnswerBlobPuts makes the bucket answer the next uploads with the statuses in turn, each with an S3 error document;
-// a status of 0 lets that upload through.
-func (s *Server) AnswerBlobPuts(statuses ...int) {
-	s.blob.mu.Lock()
-	defer s.blob.mu.Unlock()
-	s.blob.putStatuses = append(s.blob.putStatuses, statuses...)
-}
-
-func (e *blobEdge) takePutStatus() int {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if len(e.putStatuses) == 0 {
-		return 0
-	}
-	status := e.putStatuses[0]
-	e.putStatuses = e.putStatuses[1:]
-	return status
-}
