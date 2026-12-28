@@ -1,0 +1,404 @@
+package transcribe_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/language"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/recordingsound"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/transcriptjson"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/testsupport"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/priority"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/transcribe"
+)
+
+const (
+	lectures = domain.VaultID("Lectures")
+	heron    = "birds/heron.wav"
+)
+
+var (
+	errNoModel = errors.New("the model is not there")
+	errDecoder = errors.New("no layer 7")
+)
+
+// shelf is the models of the device. While missing is set the model is not there, and a wait for it fails with waitErr.
+type shelf struct {
+	recognizer *testsupport.Recognizer
+	missing    bool
+	waitErr    error
+}
+
+func (s *shelf) Check(context.Context, language.Language) error {
+	if s.missing {
+		return errNoModel
+	}
+	return nil
+}
+
+func (s *shelf) Wait(context.Context, language.Language) error { return s.waitErr }
+
+func (s *shelf) Use(context.Context, language.Language) (ports.Recognizer, func(), error) {
+	return s.recognizer, func() {}, nil
+}
+
+type scene struct {
+	*transcribe.Transcriber
+	space      *testsupport.Space
+	queue      *testsupport.Queue
+	shelf      *shelf
+	dictations *priority.Dictations
+	tag        string
+	ended      chan string
+
+	mu       sync.Mutex
+	reported []error
+}
+
+func newScene(t *testing.T) *scene {
+	t.Helper()
+	s := &scene{
+		space: testsupport.NewSpace(lectures), queue: testsupport.NewQueue(), dictations: &priority.Dictations{},
+		shelf: &shelf{recognizer: &testsupport.Recognizer{}}, tag: "ru",
+	}
+	s.space.Vault.SetFile(heron, testsupport.EncodeWAV(16000, 10_000))
+	s.restart(t)
+	return s
+}
+
+// restart is another process of the plugin over the same vault.
+func (s *scene) restart(t *testing.T) {
+	t.Helper()
+	spaces := testsupport.NewSpaces(s.space)
+	ended := make(chan string, 16)
+	s.ended = ended
+	s.Transcriber = transcribe.New(transcribe.Deps{
+		Files: shownFiles{spaces},
+		GetVault: func(id domain.VaultID) transcribe.Vault {
+			return transcribe.Vault{Folder: spaces.Get(id).Folder, Texts: spaces.Get(id).Texts}
+		},
+		Queue: s.queue, Format: transcriptjson.Codec{}, Models: s.shelf, Priority: s.dictations,
+		OpenRecording: func(raw []byte) (transcribe.Recording, error) {
+			recording, err := recordingsound.Open(raw)
+			if err != nil {
+				return nil, err
+			}
+			return recording, nil
+		},
+		GetLanguage:  func() string { return s.tag },
+		NotifyRunEnd: func(_ context.Context, _ domain.VaultID, path string) { ended <- path },
+		Report: func(_ string, err error) {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.reported = append(s.reported, err)
+		},
+	})
+	t.Cleanup(s.Transcriber.Close)
+}
+
+type shownFiles struct{ testsupport.Spaces }
+
+func (f shownFiles) GetShownVaultID(ctx context.Context) (domain.VaultID, error) {
+	return f.GetActiveVaultID(ctx)
+}
+
+func (s *scene) transcribe(t *testing.T) {
+	t.Helper()
+	if err := s.Start(t.Context(), "", heron); err != nil {
+		t.Fatal(err)
+	}
+	<-s.ended
+}
+
+func (s *scene) getKey(tag string) string {
+	raw, _, _ := s.space.Vault.Read(context.Background(), heron) //nolint:errcheck // the file is there
+	return domain.HashContent(raw) + "-" + tag
+}
+
+func (s *scene) getText(name string) string {
+	var words []string
+	for line := range strings.Lines(s.space.Folder.GetFile(name)) {
+		_, rest, _ := strings.Cut(line, `"text":"`)
+		text, _, _ := strings.Cut(rest, `\n`)
+		words = append(words, text)
+	}
+	return strings.Join(words, ", ")
+}
+
+const wholeText = "second 1, second 2, second 3, second 4, second 5, second 6, second 7, second 8, second 9, second 10"
+
+func TestARecordingBecomesATranscriptThatGrowsWhileItIsWritten(t *testing.T) {
+	s := newScene(t)
+
+	s.transcribe(t)
+
+	key := s.getKey("ru")
+	if got := s.getText(key + ".jsonl"); got != wholeText {
+		t.Errorf("the transcript is %q", got)
+	}
+	if first := s.space.Folder.GetFile(key + ".jsonl"); !strings.Contains(first, `"t":[0.1,0.9]`) {
+		t.Errorf("the first segment has no time of its own: %s", first)
+	}
+	var files []string
+	for _, put := range s.space.Texts.ListPuts() {
+		files = append(files, put.File)
+		if put.Kind != "transcript" || put.Path != heron || put.Key != key || put.InputHash+"-ru" != key {
+			t.Errorf("the version is %+v", put)
+		}
+	}
+	partial := key + ".partial.jsonl"
+	if want := []string{partial, partial, partial, key + ".jsonl"}; !slices.Equal(files, want) {
+		t.Errorf("the versions name %v, want %v", files, want)
+	}
+	if names := s.space.Folder.ListNames(); !slices.Equal(names, []string{key + ".jsonl"}) {
+		t.Errorf("the folder keeps %v", names)
+	}
+	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
+		t.Errorf("the tasks %+v stay", tasks)
+	}
+	if works, releases := s.queue.ListWorks(); len(works) != 1 || !works[0].IsUserStarted || releases != 1 {
+		t.Errorf("the queue had %+v and %d releases", works, releases)
+	}
+	if s.shelf.recognizer.CountOpen() != 0 || !slices.Equal(s.shelf.recognizer.ListOpened(), []string{"file ru"}) {
+		t.Errorf("the recognitions are %v, %d open", s.shelf.recognizer.ListOpened(), s.shelf.recognizer.CountOpen())
+	}
+}
+
+func TestARecordingAtAnotherRateIsHeardWhole(t *testing.T) {
+	s := newScene(t)
+	s.space.Vault.SetFile(heron, testsupport.EncodeWAV(44100, 10_000))
+
+	s.transcribe(t)
+
+	if got := s.getText(s.getKey("ru") + ".jsonl"); got != wholeText {
+		t.Errorf("the transcript is %q", got)
+	}
+}
+
+func TestAFileIsRefusedAtTheStartWhereItCannotBeTranscribed(t *testing.T) {
+	for name, set := range map[string]func(*scene) string{
+		"a format that is not read": func(s *scene) string {
+			s.space.Vault.SetFile("birds/heron.ogg", "OggS")
+			return "birds/heron.ogg"
+		},
+		"a damaged file": func(s *scene) string {
+			s.space.Vault.SetFile(heron, "no sound at all")
+			return heron
+		},
+		"a language with no model": func(s *scene) string { s.tag = "la"; return heron },
+		"a model that is missing":  func(s *scene) string { s.shelf.missing = true; return heron },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newScene(t)
+			err := s.Start(t.Context(), "", set(s))
+			if !errors.Is(err, transcribe.ErrCannotStart) {
+				t.Errorf("the start returned %v, want ErrCannotStart", err)
+			}
+			if len(s.queue.ListReports()) != 0 || len(s.space.Folder.ListNames()) != 0 {
+				t.Error("the refused file left a task or a request")
+			}
+		})
+	}
+}
+
+func TestARunThatStoppedGoesOnFromItsLastStoredPieceInTheNextProcess(t *testing.T) {
+	s := newScene(t)
+	reached := make(chan struct{})
+	s.shelf.recognizer.OnPiece = func(number int) error {
+		if number == 6 {
+			close(reached)
+			end := s.dictations.StartDictation()
+			_ = end
+		}
+		return nil
+	}
+	if err := s.Start(t.Context(), "", heron); err != nil {
+		t.Fatal(err)
+	}
+	<-reached
+	s.Close()
+	key := s.getKey("ru")
+	if got := s.getText(key + ".partial.jsonl"); got != "second 1, second 2, second 3, second 4" {
+		t.Fatalf("the stopped run kept %q", got)
+	}
+
+	s.dictations, s.shelf.recognizer, s.tag = &priority.Dictations{}, &testsupport.Recognizer{}, "en"
+	s.restart(t)
+	if err := s.Resume(t.Context(), lectures); err != nil {
+		t.Fatal(err)
+	}
+	<-s.ended
+
+	// The recognizer counts from where the run went on.
+	want := "second 1, second 2, second 3, second 4, second 1, second 2, second 3, second 4, second 5, second 6"
+	if got := s.getText(key + ".jsonl"); got != want {
+		t.Errorf("the transcript is %q, want %q", got, want)
+	}
+	if file := s.space.Folder.GetFile(key + ".jsonl"); !strings.Contains(file, `"t":[4.1,4.9]`) || !strings.Contains(file, `"t":[9.1,9.9]`) {
+		t.Errorf("the times do not go on from the stored piece: %s", file)
+	}
+	if names := s.space.Folder.ListNames(); !slices.Equal(names, []string{key + ".jsonl"}) {
+		t.Errorf("the folder keeps %v", names)
+	}
+}
+
+func TestARecordingWaitsBetweenPiecesWhileADictationRuns(t *testing.T) {
+	s := newScene(t)
+	var endDictation func()
+	started := make(chan struct{})
+	pieces := make(chan int, 16)
+	s.shelf.recognizer.OnPiece = func(number int) error {
+		pieces <- number
+		if number == 2 {
+			endDictation = s.dictations.StartDictation()
+			close(started)
+		}
+		return nil
+	}
+	if err := s.Start(t.Context(), "", heron); err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	if len(pieces) != 2 {
+		t.Errorf("%d pieces were recognized before the dictation", len(pieces))
+	}
+	select {
+	case <-s.ended:
+		t.Fatal("the recording ended during the dictation")
+	default:
+	}
+	endDictation()
+	<-s.ended
+	if got := s.getText(s.getKey("ru") + ".jsonl"); got != wholeText {
+		t.Errorf("the transcript is %q", got)
+	}
+}
+
+func TestARunGivesItsTurnToWaitingWorkAfterEachBatch(t *testing.T) {
+	s := newScene(t)
+	s.queue.SetContended()
+
+	s.transcribe(t)
+
+	if works, releases := s.queue.ListWorks(); len(works) != 3 || releases != 3 {
+		t.Errorf("the run had %d turns and %d releases, want 3", len(works), releases)
+	}
+}
+
+func TestAnAutomaticRunSkipsARecordingWithATranscriptOfAnyPlugin(t *testing.T) {
+	for file, want := range map[string]transcribe.State{
+		"abc.jsonl": transcribe.StateDone, "abc.partial.jsonl": transcribe.StateStarted,
+	} {
+		s := newScene(t)
+		s.space.Texts.SetVersions(heron, "", domain.TextVersion{PluginID: "org.example.other", Key: "abc", Kind: "transcript", File: file})
+		state, err := s.StartInBackground(t.Context(), lectures, heron, nil)
+		if state != want || err != nil {
+			t.Errorf("with %s the start is %v, %v, want %v", file, state, err, want)
+		}
+	}
+}
+
+func TestAnAutomaticRunWhoseModelIsNotDownloadedIsTriedAgain(t *testing.T) {
+	s := newScene(t)
+	s.shelf.waitErr = errNoModel
+	isRetried := false
+	if _, err := s.StartInBackground(t.Context(), lectures, heron, func() { isRetried = true }); err != nil {
+		t.Fatal(err)
+	}
+	<-s.ended
+	if !isRetried || len(s.queue.ListTasks()) != 0 || len(s.space.Folder.ListNames()) != 0 {
+		t.Errorf("retried %v, tasks %+v, files %v", isRetried, s.queue.ListTasks(), s.space.Folder.ListNames())
+	}
+	if works, _ := s.queue.ListWorks(); len(works) != 0 {
+		t.Error("the wait for the model took a turn")
+	}
+}
+
+func TestAFailedRecordingIsTranscribedAgainOnlyWhenAPersonAsks(t *testing.T) {
+	s := newScene(t)
+	s.shelf.recognizer.OnPiece = func(number int) error {
+		if number == 6 {
+			return errDecoder
+		}
+		return nil
+	}
+	s.transcribe(t)
+	tasks := s.queue.ListTasks()
+	if len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, "at 00:00:05.000: no layer 7") {
+		t.Fatalf("the tasks are %+v, want one that failed", tasks)
+	}
+
+	s.shelf.recognizer.OnPiece = nil
+	if _, err := s.StartInBackground(t.Context(), lectures, heron, nil); err != nil {
+		t.Fatal(err)
+	}
+	<-s.ended
+	if opened := s.shelf.recognizer.ListOpened(); len(opened) != 1 {
+		t.Errorf("the automatic run opened the failed recording again: %v", opened)
+	}
+
+	s.transcribe(t)
+	if s.space.Folder.GetFile(s.getKey("ru")+".jsonl") == "" {
+		t.Error("the run a person asked for wrote no transcript")
+	}
+}
+
+func TestCreateReportsWhatIsThereAndWaitsForTheModel(t *testing.T) {
+	s := newScene(t)
+	s.shelf.missing = true
+	out, err := s.Create(t.Context(), lectures, heron)
+	if err != nil || out.State != transcribe.StateStarted || out.TaskID == "" {
+		t.Fatalf("Create = %+v, %v, want a run that waits for the model", out, err)
+	}
+	<-s.ended
+	s.space.Texts.SetVersions(heron, "proofread", domain.TextVersion{PluginID: "org.example.other", Key: "abc", Kind: "transcript", File: "abc.jsonl"})
+	if out, err := s.Create(t.Context(), lectures, heron); err != nil || out.State != transcribe.StateDone || out.Version != "proofread" {
+		t.Errorf("Create = %+v, %v, want the version that is read", out, err)
+	}
+	if _, err := s.Create(t.Context(), "", heron); err == nil {
+		t.Error("a call that names no vault was taken")
+	}
+}
+
+func TestASecondRequestForARunningRecordingIsRefused(t *testing.T) {
+	s := newScene(t)
+	release := s.queue.Hold()
+	if err := s.Start(t.Context(), "", heron); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Start(t.Context(), lectures, heron); !errors.Is(err, transcribe.ErrAlreadyTranscribing) || errors.Is(err, transcribe.ErrCannotStart) {
+		t.Errorf("the second start returned %v", err)
+	}
+	if out, err := s.Create(t.Context(), lectures, heron); err != nil || out.State != transcribe.StateRunning {
+		t.Errorf("Create = %+v, %v, want the state running", out, err)
+	}
+	release()
+	<-s.ended
+}
+
+func TestARequestForAFileThatIsGoneEndsWhenItIsResumed(t *testing.T) {
+	s := newScene(t)
+	s.space.Folder.SetFile("requests.json", `{"requests":[{"path":"birds/gone.wav","language":"ru"}]}`)
+	if err := s.Resume(t.Context(), lectures); err != nil {
+		t.Fatal(err)
+	}
+	<-s.ended
+	if names := s.space.Folder.ListNames(); len(names) != 0 {
+		t.Errorf("the folder keeps %v", names)
+	}
+}
+
+func TestNoRunStartsAfterClose(t *testing.T) {
+	s := newScene(t)
+	s.Close()
+	if err := s.Start(t.Context(), "", heron); err == nil {
+		t.Error("a run started after Close")
+	}
+}
