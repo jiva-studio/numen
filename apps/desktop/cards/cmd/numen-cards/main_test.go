@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -114,6 +115,71 @@ func waitForIndex(t *testing.T, api *shell.API, vault domain.Vault) {
 		case <-deadline:
 			t.Fatalf("vault %q did not finish indexing, last state %+v", vault, state)
 		}
+	}
+}
+
+func getAppSetting(t *testing.T, client numenv1connect.SettingsServiceClient, key string) string {
+	t.Helper()
+	answer, err := client.GetSettings(t.Context(), connect.NewRequest(&v1.GetSettingsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, one := range answer.Msg.GetApp() {
+		if one.GetKey() == key {
+			return one.GetValueJson()
+		}
+	}
+	t.Fatalf("the settings of the window do not hold %s", key)
+	return ""
+}
+
+func waitForSettingChange(t *testing.T, changes *connect.ServerStreamForClient[v1.WatchSettingsResponse], path string) {
+	t.Helper()
+	for changes.Receive() {
+		for _, one := range changes.Msg().GetSettings() {
+			if strings.Join(one.GetKeyPath(), ".") == path {
+				return
+			}
+		}
+	}
+	t.Fatalf("the window did not report a change of %s: %v", path, changes.Err())
+}
+
+func TestTheWindowReadsWritesAndFollowsTheLanguageOfTheSettingsFile(t *testing.T) {
+	const language = "appearance.language"
+	install, _ := makeConfigWithVaults(t)
+	install.cfg.SettingsPath = filepath.Join(t.TempDir(), "numen.json")
+	page := httptest.NewServer(openShell(t, install).NewHandler(http.NotFoundHandler()))
+	t.Cleanup(page.Close)
+	client := numenv1connect.NewSettingsServiceClient(page.Client(), page.URL)
+	if got := getAppSetting(t, client, language); got != `"system"` {
+		t.Errorf("the language is %s before a choice, want system", got)
+	}
+	ctx, stop := context.WithTimeout(t.Context(), 10*time.Second)
+	defer stop()
+	changes, err := client.WatchSettings(ctx, connect.NewRequest(&v1.WatchSettingsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !changes.Receive() {
+		t.Fatal(changes.Err())
+	}
+
+	// The other application writes the file from its own process.
+	if err := os.WriteFile(install.cfg.SettingsPath, []byte(`{"app":{"appearance":{"language":"ru"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitForSettingChange(t, changes, "app."+language)
+	if got := getAppSetting(t, client, language); got != `"ru"` {
+		t.Errorf("the language is %s after a write of the file, want ru", got)
+	}
+
+	written := &v1.Setting{KeyPath: []string{"app", "appearance", "language"}, Value: `"en"`}
+	if _, err := client.WriteSettings(t.Context(), connect.NewRequest(&v1.WriteSettingsRequest{Settings: []*v1.Setting{written}})); err != nil {
+		t.Fatal(err)
+	}
+	if got := getAppSetting(t, client, language); got != `"en"` {
+		t.Errorf("the language is %s after the window wrote it, want en", got)
 	}
 }
 

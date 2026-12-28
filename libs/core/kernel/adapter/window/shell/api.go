@@ -1,7 +1,7 @@
 // Package shell serves a window that is a frame for the plugins of its target and has no domain of
 // its own.
 //
-// It serves the window's pages, the tasks it displays, the themes it applies, the plugins of its
+// It serves the window's pages, the tasks it displays, the themes it applies, the settings, the plugins of its
 // target with the files of their frontends, and the calls for the services they serve. It provides the
 // plugins with what the installation has: every vault registered, the reading of one into the index, and
 // the notification that something moved.
@@ -24,6 +24,7 @@ type API struct {
 	Ensure          *ensureindexed.Ensure
 	Runs            *ensureindexed.Runs
 	Themes          numenv1connect.ThemeServiceHandler
+	Settings        numenv1connect.SettingsServiceHandler
 	Window          *windowlifecycle.Window
 	Frontends       FrontendPlugins
 	PluginServices  PluginServices

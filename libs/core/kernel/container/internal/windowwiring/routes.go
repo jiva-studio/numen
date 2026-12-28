@@ -167,13 +167,18 @@ func mountNote(w *Routes, notes *vaultwiring.NoteUseCases, db *vaultwiring.Index
 	w.Installation.Mount(editor.NewRoute(notewindow.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
-func MountSettings(w *Routes, settingsDeps settingswiring.Parts, dialog editor.PathDialog) {
+// NewSettingsHandler returns the handler of the settings of a window. A nil dialog leaves the choice of a path unavailable.
+func NewSettingsHandler(settingsDeps settingswiring.Parts, dialog editor.PathDialog) *windowsettings.Handler {
 	choice := windowsettings.NewUnavailablePathChoice()
 	if dialog != nil {
 		choice = windowsettings.NewPathChooser(settings.NewChoosePluginPath(dialog, settingsDeps.Infos.GetPluginInfos, settingswiring.GetSettingsWriter(settingsDeps)))
 	}
 	values := windowsettings.NewValues(settingswiring.OpenGetSettings(settingsDeps), settingswiring.OpenWriteSettings(settingsDeps), settingswiring.OpenWatchSettings(settingsDeps))
-	handler := windowsettings.NewHandler(values, choice)
+	return windowsettings.NewHandler(values, choice)
+}
+
+func MountSettings(w *Routes, settingsDeps settingswiring.Parts, dialog editor.PathDialog) {
+	handler := NewSettingsHandler(settingsDeps, dialog)
 	w.Installation.Mount(editor.NewRoute(windowsettings.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
