@@ -4,6 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PLUGIN_CONTRIBUTION_KIND, WIRE_ERROR_CODE } from '@numen/core-client'
+import { getPluginText } from '@numen/plugin-host'
 import { createAnsweredApi, createAnsweredClients } from '@/testing/coreAnswers'
 import { createSettingsApi } from './settings'
 
@@ -48,6 +49,18 @@ beforeEach(() => {
   request.getSettings.mockReset()
   request.writeSettings.mockReset().mockResolvedValue({ settingsJson: '{}', version: 1n })
   request.choosePluginPath.mockReset()
+})
+
+describe('the texts of the core', () => {
+  it('are sentences while the settings cannot be read', async () => {
+    const core = getCore()
+    request.getSettings.mockRejectedValue(new Error('numen.json is locked'))
+
+    await expect(core.getSettings()).rejects.toThrow()
+
+    expect(getPluginText('', 'task.readSettings', {})).toBe('Read settings')
+    expect(getPluginText('', 'task.indexVault', {})).toBe('Indexing the vault')
+  })
 })
 
 describe('every setting', () => {
@@ -233,8 +246,6 @@ describe('a plugin whose last start failed', () => {
       detail: 'health.startTimedOut',
     })
 
-    request.getSettings.mockResolvedValue(answer({}))
-    await core.getSettings()
     const failure = await core.retryPlugin('sample.plugin')
 
     expect(processes.retryPlugin.mock.lastCall?.[0]).toMatchObject({ pluginId: 'sample.plugin' })

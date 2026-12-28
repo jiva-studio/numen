@@ -28,6 +28,9 @@ import type {
 /** The texts of the core, under no plugin. */
 const CORE_TEXTS = { id: '', locales: { en: coreEnglish, ru: coreRussian } }
 
+const setTexts = (plugins: Parameters<typeof setPluginLocales>[0]): void =>
+  setPluginLocales([...plugins, CORE_TEXTS], { createTranslator, getLanguage })
+
 const readOption = (one: { value: string; title: string; detail: string; when: string }) => ({
   value: one.value,
   title: one.title,
@@ -165,6 +168,9 @@ export const createSettingsApi = (
   pluginData: WindowClients['pluginData'],
   getOpeningVaultId: () => string,
 ) => {
+  // The core reports its tasks and failures before the settings are read, and also when they cannot be.
+  setTexts([])
+
   /**
    * The settings that changed, until the signal aborts: a write by this window, another window, a
    * plugin or the palette, and an edit of the file by hand. Each batch holds the settings that
@@ -183,7 +189,7 @@ export const createSettingsApi = (
     /** Every setting currently. */
     getSettings: async (): Promise<Configuration> => {
       const answer = await settingsService.getSettings({})
-      setPluginLocales([...answer.plugins, CORE_TEXTS], { createTranslator, getLanguage })
+      setTexts(answer.plugins)
       return {
         written: answer.settingsJson,
         path: answer.path,
