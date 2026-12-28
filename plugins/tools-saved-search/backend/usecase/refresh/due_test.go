@@ -132,7 +132,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(state.Problems) != 1 || state.Problems[0].Message != "the note has no numen-query block" {
+		if len(state.Problems) != 1 || state.Problems[0].Message != "problem.noBlock" {
 			t.Fatalf("problems = %+v, want note problem", state.Problems)
 		}
 		if state.Problems[0].EndLine != 0 || state.Problems[0].EndColumn != 0 {

@@ -194,7 +194,16 @@ const PROBLEM = 'Unknown function meanin'
 export const UnderlinesAQueryNotSaved: Story = {
   parameters: { reach: EDITOR_KEEPS_TAB },
   args: {
-    updateAnswer: { errors: [{ line: 1, column: 18, message: PROBLEM }] },
+    updateAnswer: {
+      errors: [
+        {
+          line: 1,
+          column: 18,
+          message: 'searchQuery.unknownFunction',
+          params: { name: 'meanin' },
+        },
+      ],
+    },
   },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)

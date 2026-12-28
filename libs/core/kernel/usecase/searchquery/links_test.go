@@ -132,8 +132,9 @@ func TestAHierarchyDeeperThanTheLimitIsRefused(t *testing.T) {
 	}
 	find.Limits.MaxLinkDepth = 1
 	_, err := find.Execute(t.Context(), w.v, searchquerydomain.Request{Text: `isDescendantOf("Physics")`})
-	if !errors.Is(err, searchquerydomain.ErrLimitExceeded) || !strings.Contains(err.Error(), "MaxLinkDepth") {
-		t.Errorf("a hierarchy deeper than the limit returned %v, want ErrLimitExceeded naming MaxLinkDepth", err)
+	limit, ok := errors.AsType[*searchquerydomain.LimitError](err)
+	if !ok || limit.Message != "searchQuery.hierarchyTooDeep" {
+		t.Errorf("a hierarchy deeper than the limit returned %v, want a LimitError naming the depth", err)
 	}
 }
 
@@ -191,7 +192,7 @@ func TestAnAmbiguousOrUnknownTargetIsAProblem(t *testing.T) {
 	})
 	_, err := w.newLinkFind().Execute(t.Context(), w.v, searchquerydomain.Request{Text: `hasLinkTo("Entropy")`})
 	parseError, ok := errors.AsType[*searchquerydomain.ParseError](err)
-	if !ok || len(parseError.Problems) != 1 || !strings.Contains(err.Error(), "a/Entropy.md, b/Entropy.md") {
+	if !ok || len(parseError.Problems) != 1 || parseError.Problems[0].Params["paths"] != "a/Entropy.md, b/Entropy.md" {
 		t.Fatalf("an ambiguous target returned %v, want a problem listing both notes", err)
 	}
 	if parseError.Problems[0].Position.Column != 1 {
@@ -201,7 +202,7 @@ func TestAnAmbiguousOrUnknownTargetIsAProblem(t *testing.T) {
 		t.Errorf("a path target found %v, want c.md", paths)
 	}
 	_, err = w.newLinkFind().Execute(t.Context(), w.v, searchquerydomain.Request{Text: `hasLinkTo("Missing")`})
-	if parseError, ok := errors.AsType[*searchquerydomain.ParseError](err); !ok || len(parseError.Problems) != 1 || !strings.Contains(err.Error(), "Missing") {
+	if parseError, ok := errors.AsType[*searchquerydomain.ParseError](err); !ok || len(parseError.Problems) != 1 || parseError.Problems[0].Params["target"] != "Missing" {
 		t.Errorf("an unknown target returned %v, want a problem naming it", err)
 	}
 }

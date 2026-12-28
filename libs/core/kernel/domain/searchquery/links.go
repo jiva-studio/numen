@@ -1,7 +1,6 @@
 package searchquery
 
 import (
-	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -132,9 +131,6 @@ func getLinkCatalog() []Function {
 func IsLinkMatch(l domain.ResolvedLink, role domain.LinkRole, linkType string) bool {
 	return (role == "" || l.Role == role) && (linkType == "" || l.Type == linkType)
 }
-
-// ErrNoTarget is a target of a link function that no note or indexed file answers to.
-var ErrNoTarget = errors.New("no note or indexed file answers to the target")
 
 // AmbiguousTargetError is a target name several notes answer to.
 type AmbiguousTargetError struct {

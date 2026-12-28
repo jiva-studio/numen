@@ -1,20 +1,20 @@
 package searchquery
 
 import (
-	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
 
 // The messages of the problems Normalize and CheckQueryText find.
 const (
-	messageQueryBytes   = "A query has at most %d bytes"
-	messageTextSize     = "%s needs a text of 1 to %d bytes"
-	messageConditions   = "A query has at most %d distinct meaning and words conditions"
-	messagePathPrefixes = "A query has at most %d distinct path prefixes"
-	messageNoPositive   = "A query needs a condition that is not negated"
-	messageKind         = "The kind is one of %s"
+	messageQueryBytes   = "searchQuery.queryTooLong"
+	messageTextSize     = "searchQuery.textSize"
+	messageConditions   = "searchQuery.tooManyConditions"
+	messagePathPrefixes = "searchQuery.tooManyPathPrefixes"
+	messageNoPositive   = "searchQuery.noPositiveCondition"
+	messageKind         = "searchQuery.unknownKind"
 )
 
 // CheckQueryText returns a *ParseError when the text of a query is longer than the limit.
@@ -22,7 +22,7 @@ func CheckQueryText(text string, limits Limits) error {
 	if len(text) <= limits.MaxQueryBytes {
 		return nil
 	}
-	return &ParseError{Problems: []Problem{{Position: StartPosition(), Message: fmt.Sprintf(messageQueryBytes, limits.MaxQueryBytes)}}}
+	return &ParseError{Problems: []Problem{{Position: StartPosition(), Message: messageQueryBytes, Params: getCountParams(limits.MaxQueryBytes)}}}
 }
 
 // Normalize turns the tree a parser emitted into a Query: negations pushed to the leaves by De Morgan,
@@ -52,8 +52,8 @@ type normalizer struct {
 	problems   []Problem
 }
 
-func (n *normalizer) addProblem(position Position, message string) {
-	n.problems = append(n.problems, Problem{Position: position, Message: message})
+func (n *normalizer) addProblem(position Position, message string, params map[string]string) {
+	n.problems = append(n.problems, Problem{Position: position, Message: message, Params: params})
 }
 
 func (n *normalizer) convert(raw RawNode, isNegated bool) Node {
@@ -124,7 +124,9 @@ func (n *normalizer) addCondition(raw RawLeaf, isPositive bool) int {
 		if isMeaning {
 			name = FunctionMeaning
 		}
-		n.addProblem(raw.Position, fmt.Sprintf(messageTextSize, name, n.limits.MaxConditionBytes))
+		n.addProblem(raw.Position, messageTextSize, map[string]string{
+			"function": name, "count": strconv.Itoa(n.limits.MaxConditionBytes),
+		})
 		return 0
 	}
 	for i, c := range n.conditions {
@@ -134,7 +136,7 @@ func (n *normalizer) addCondition(raw RawLeaf, isPositive bool) int {
 		}
 	}
 	if len(n.conditions) == n.limits.MaxConditions {
-		n.addProblem(raw.Position, fmt.Sprintf(messageConditions, n.limits.MaxConditions))
+		n.addProblem(raw.Position, messageConditions, getCountParams(n.limits.MaxConditions))
 		return 0
 	}
 	n.conditions = append(n.conditions, Condition{IsMeaning: isMeaning, Text: raw.Text, IsPositive: isPositive})
@@ -144,7 +146,7 @@ func (n *normalizer) addCondition(raw RawLeaf, isPositive bool) int {
 func (n *normalizer) checkKinds(raw RawLeaf) {
 	for _, kind := range raw.Kinds {
 		if !slices.Contains(n.kinds, kind) {
-			n.addProblem(raw.Position, fmt.Sprintf(messageKind, strings.Join(quoteAll(n.kinds), ", ")))
+			n.addProblem(raw.Position, messageKind, map[string]string{"kinds": strings.Join(quoteAll(n.kinds), ", ")})
 			return
 		}
 	}
@@ -153,7 +155,7 @@ func (n *normalizer) checkKinds(raw RawLeaf) {
 func quoteAll(texts []string) []string {
 	out := make([]string, len(texts))
 	for i, text := range texts {
-		out[i] = fmt.Sprintf("%q", text)
+		out[i] = strconv.Quote(text)
 	}
 	return out
 }
@@ -163,7 +165,7 @@ func (n *normalizer) addPrefix(raw RawLeaf) {
 		return
 	}
 	if len(n.prefixes) == n.limits.MaxPathPrefixes {
-		n.addProblem(raw.Position, fmt.Sprintf(messagePathPrefixes, n.limits.MaxPathPrefixes))
+		n.addProblem(raw.Position, messagePathPrefixes, getCountParams(n.limits.MaxPathPrefixes))
 		return
 	}
 	n.prefixes = append(n.prefixes, raw.Prefix)
@@ -171,7 +173,7 @@ func (n *normalizer) addPrefix(raw RawLeaf) {
 
 func (n *normalizer) checkHasPositiveLeaf(root Node) {
 	if len(n.problems) == 0 && !hasPositiveLeaf(root) {
-		n.addProblem(StartPosition(), messageNoPositive)
+		n.addProblem(StartPosition(), messageNoPositive, nil)
 	}
 }
 

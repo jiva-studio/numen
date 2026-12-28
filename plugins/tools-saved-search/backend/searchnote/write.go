@@ -9,7 +9,7 @@ import (
 
 const typeKey = "type"
 
-var errSecondBlock = errors.New(problemSecondBlock)
+var errSecondBlock = errors.New("the note has more than one " + Language + " block")
 
 // Create returns the bytes of a new saved search note: the id and the type in the frontmatter, the title
 // when the file name cannot carry it (exact false), and the query in a numen-query block.

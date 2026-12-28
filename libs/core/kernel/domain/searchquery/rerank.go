@@ -23,11 +23,16 @@ type RerankError struct {
 }
 
 func (e *RerankError) Error() string {
+	return "no reranking service answered: " + e.FormatFailures()
+}
+
+// FormatFailures returns "connection: reason" of each row, joined with a semicolon.
+func (e *RerankError) FormatFailures() string {
 	parts := make([]string, len(e.Failures))
 	for i, f := range e.Failures {
 		parts[i] = f.ConnectionName + ": " + f.Reason
 	}
-	return "no reranking service answered: " + strings.Join(parts, "; ")
+	return strings.Join(parts, "; ")
 }
 
 // RerankReport says which row answered one rerank stage, how many chunks were sent to it and how many

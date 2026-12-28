@@ -113,7 +113,7 @@ func (c *comparer) convertPresence(expr ast.Expr) searchquery.RawNode {
 	call := expr.AsCall()
 	text, isLiteral := getStringLiteral(call.Args()[0])
 	if !isLiteral {
-		return c.reject(call.Args()[0], "hasProperty and hasHeading take a string literal")
+		return c.reject(call.Args()[0], messagePresence)
 	}
 	leaf := searchquery.RawLeaf{Kind: searchquery.LeafSet, Function: call.FunctionName(), Comparison: searchquery.ComparisonPresent}
 	if call.FunctionName() == searchquery.FunctionHasHeading {

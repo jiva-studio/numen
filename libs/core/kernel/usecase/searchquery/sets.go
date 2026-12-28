@@ -14,8 +14,9 @@ func (r *documentReader) findSets(ctx context.Context) error {
 	var problems []searchquery.Problem
 	for i, s := range r.req.Query.Sets {
 		members, err := r.findSet(ctx, s)
-		if message, isProblem := getTargetMessage(err); isProblem {
-			problems = append(problems, searchquery.Problem{Position: s.Position, Message: message})
+		if problem, isProblem := findTargetProblem(err); isProblem {
+			problem.Position = s.Position
+			problems = append(problems, problem)
 			continue
 		}
 		if err != nil {

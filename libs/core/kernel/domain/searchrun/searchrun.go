@@ -50,11 +50,13 @@ func GetStepName(s Step) string {
 }
 
 // Problem is an error of a search. Line and Column are zero when it has no position; EndLine and EndColumn
-// are the last character of a problem that covers more than one, else zero.
+// are the last character of a problem that covers more than one, else zero. Message is a key of the sentences of
+// libs/shared/protocol/texts with the values of Params, or a text of a plugin or a library.
 type Problem struct {
 	Line, Column       int
 	EndLine, EndColumn int
 	Message            string
+	Params             map[string]string
 	Suggestion         string
 }
 

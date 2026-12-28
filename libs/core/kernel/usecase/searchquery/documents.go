@@ -2,12 +2,14 @@ package searchquery
 
 import (
 	"context"
-	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
+
+const messageTooManyDocuments = "searchQuery.tooManyDocuments"
 
 type documentReader struct {
 	lister    DocumentQueries
@@ -92,9 +94,9 @@ func (r *documentReader) listCandidateDocuments(ctx context.Context) ([]searchqu
 		}
 	}
 	if len(documents) > r.req.Limits.MaxDocuments {
-		return nil, fmt.Errorf(
-			"%w: the document conditions match more than %d documents (MaxDocuments); add a meaning or words condition or narrow the path",
-			searchquery.ErrLimitExceeded, r.req.Limits.MaxDocuments)
+		return nil, &searchquery.LimitError{
+			Message: messageTooManyDocuments, Params: map[string]string{"count": strconv.Itoa(r.req.Limits.MaxDocuments)},
+		}
 	}
 	return documents, nil
 }

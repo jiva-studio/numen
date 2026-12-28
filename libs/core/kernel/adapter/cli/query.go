@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
+	"github.com/jiva-studio/numen/libs/shared/protocol/texts"
 )
 
 const queryUsage = "usage: numen query [--limit N] <vault> <query>"
@@ -42,9 +43,13 @@ func (c queryCommand) Run(ctx context.Context, term terminal, args []string) err
 	results, err := indexed.Query.ExecuteByName(ctx, vaultName, request)
 	if parseError, ok := errors.AsType[*searchquery.ParseError](err); ok {
 		for _, p := range parseError.Problems {
+			p.Message = texts.GetSearchProblemText(p.Message, p.Params)
 			diagnostics.WriteFormat("query:%s\n", searchquery.FormatProblem(p))
 		}
 		return errors.Join(errInvalidQuery, diagnostics.Err())
+	}
+	if limit, ok := errors.AsType[*searchquery.LimitError](err); ok {
+		return errors.New(texts.GetSearchProblemText(limit.Message, limit.Params))
 	}
 	if err != nil {
 		return formatVaultError(err)

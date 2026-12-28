@@ -263,8 +263,9 @@ func TestDocumentConditionsOverTheDocumentLimitAreRefused(t *testing.T) {
 	find := w.newFind(nil)
 	find.Limits.MaxDocuments = 1
 	_, err := find.Execute(t.Context(), w.v, searchquerydomain.Request{Text: `kind == "note"`})
-	if !errors.Is(err, searchquerydomain.ErrLimitExceeded) || !strings.Contains(err.Error(), "MaxDocuments") {
-		t.Errorf("returned %v, want ErrLimitExceeded naming MaxDocuments", err)
+	limit, ok := errors.AsType[*searchquerydomain.LimitError](err)
+	if !ok || limit.Message != "searchQuery.tooManyDocuments" || limit.Params["count"] != "1" {
+		t.Errorf("returned %v, want a LimitError naming the most documents", err)
 	}
 }
 

@@ -96,6 +96,7 @@ export type {
   TextErrorCode,
   VaultTexts,
 } from './texts'
+export { SEARCH_PROBLEM_TEXTS } from './search'
 export type {
   ExtensionStats,
   IndexStats,

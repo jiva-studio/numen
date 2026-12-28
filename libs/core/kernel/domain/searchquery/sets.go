@@ -1,16 +1,16 @@
 package searchquery
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 )
 
 // The messages of the problems of document functions that Normalize finds.
 const (
-	messageEmptyKey     = "the key of %s is empty"
-	messageEmptyHeading = "the heading of hasHeading is empty"
-	messageSets         = "a query has at most %d distinct property, hasProperty, hasHeading and link conditions"
+	messageEmptyKey     = "searchQuery.keyEmpty"
+	messageEmptyHeading = "searchQuery.headingEmpty"
+	messageSets         = "searchQuery.tooManySets"
+	messageInvalidDate  = "searchQuery.invalidDate"
 )
 
 func (n *normalizer) parseOperands(operands []Value) []Value {
@@ -23,7 +23,7 @@ func (n *normalizer) parseOperands(operands []Value) []Value {
 		}
 		instant, err := ParseDate(operand.Text, n.zone)
 		if err != nil {
-			n.addProblem(operand.Position, ErrInvalidDate.Error())
+			n.addProblem(operand.Position, messageInvalidDate, nil)
 			continue
 		}
 		parsed[i] = Value{Kind: ValueTime, Time: instant}
@@ -37,10 +37,10 @@ func (n *normalizer) addSet(raw RawLeaf, isPositive bool) int {
 	}
 	switch {
 	case raw.Function == FunctionHasHeading && strings.TrimSpace(raw.Text) == "":
-		n.addProblem(raw.Position, messageEmptyHeading)
+		n.addProblem(raw.Position, messageEmptyHeading, nil)
 		return 0
 	case raw.Function != FunctionHasHeading && strings.TrimSpace(raw.Key) == "":
-		n.addProblem(raw.Position, fmt.Sprintf(messageEmptyKey, raw.Function))
+		n.addProblem(raw.Position, messageEmptyKey, map[string]string{"function": raw.Function})
 		return 0
 	}
 	set := SetCondition{Function: raw.Function, Key: raw.Key, Text: raw.Text, Comparison: raw.Comparison, Operands: n.parseOperands(raw.Operands)}
@@ -53,7 +53,7 @@ func (n *normalizer) appendSet(raw RawLeaf, set SetCondition, isPositive bool) i
 		return index
 	}
 	if len(n.sets) == n.limits.MaxConditions {
-		n.addProblem(raw.Position, fmt.Sprintf(messageSets, n.limits.MaxConditions))
+		n.addProblem(raw.Position, messageSets, getCountParams(n.limits.MaxConditions))
 		return 0
 	}
 	set.IsPositive, set.Position = isPositive, raw.Position

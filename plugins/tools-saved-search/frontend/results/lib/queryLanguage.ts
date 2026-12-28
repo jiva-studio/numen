@@ -7,7 +7,7 @@ import { HighlightStyle, StreamLanguage, type StringStream } from '@codemirror/l
 import type { Diagnostic } from '@codemirror/lint'
 import type { Text } from '@codemirror/state'
 import { tags as t } from '@lezer/highlight'
-import { t as translate } from '../../lib/t'
+import { getProblemText, t as translate, type ProblemText } from '../../lib/t'
 
 /**
  * A function, a variable or a stage of the catalog, or a method of a text; kind is "function",
@@ -25,12 +25,11 @@ export interface QueryFunction {
  * A problem of the query, at its line and column counted from 1, and at the line and column of its last
  * character when it covers more than one.
  */
-export interface QueryProblem {
+export interface QueryProblem extends ProblemText {
   readonly line: number
   readonly column: number
   readonly endLine?: number
   readonly endColumn?: number
-  readonly message: string
 }
 
 interface QueryScan {
@@ -219,7 +218,7 @@ const getEndOffset = (doc: Text, problem: QueryProblem): number => {
 }
 
 /**
- * The problems as diagnostics with the message of the core: a problem with an end from its line and column
+ * The problems as diagnostics with their sentence: a problem with an end from its line and column
  * through its last character; any other from its line and column to the end of the name or string there,
  * to the end of the line from any other place, and over the last character from the end of a line, so every
  * problem underlines at least one character of a query that has one.
@@ -229,6 +228,6 @@ export function getQueryDiagnostics(doc: Text, problems: readonly QueryProblem[]
     const start = getOffset(doc, problem.line, problem.column)
     const end = getEndOffset(doc, problem)
     const { from, to } = end > start ? { from: start, to: end } : getProblemRange(doc, start)
-    return { from, to, severity: 'error', message: problem.message }
+    return { from, to, severity: 'error', message: getProblemText(problem) }
   })
 }

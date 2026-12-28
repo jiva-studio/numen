@@ -6,7 +6,8 @@ import type { SearchResult } from './searchResult'
 /**
  * A problem of the query, at its line and column counted from 1 over the query: a problem of the note
  * outside its query at line 1, column 1, a problem of a provider at 0, 0. endLine and endColumn are the
- * last character of a problem over more than one.
+ * last character of a problem over more than one. message is a key with the values of params, or a text;
+ * suggestion is the name the query may mean.
  */
 export interface Problem {
   readonly line: number
@@ -14,6 +15,8 @@ export interface Problem {
   readonly endLine?: number
   readonly endColumn?: number
   readonly message: string
+  readonly params?: Readonly<Record<string, string>>
+  readonly suggestion?: string
 }
 
 export interface GetResultsRequest {

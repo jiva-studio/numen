@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -16,12 +15,11 @@ import (
 )
 
 const (
-	searchWait       = 30 * time.Second
-	staleDebounce    = 2 * time.Second
-	searchPageSize   = 100
-	scoreKindRerank  = "rerank"
-	failureProblems  = "the query has problems"
-	suggestionPrefix = "did you mean"
+	searchWait      = 30 * time.Second
+	staleDebounce   = 2 * time.Second
+	searchPageSize  = 100
+	scoreKindRerank = "rerank"
+	failureProblems = "error.queryProblems"
 )
 
 // job is one run of a saved search: the vault, the note, and the priority of its search and whether the
@@ -153,7 +151,7 @@ func (r *runner) recordProblems(ctx context.Context, one job, name string, want 
 	}
 	now := getNow(r.clock)
 	record.QueryHash, record.Errors = want.queryHash, problems
-	record.FailedAt, record.Failure = &now, getFailure(problems)
+	record.FailedAt, record.Failure = &now, failureProblems
 	if record.StaleSince == nil {
 		record.StaleSince = &now
 	}
@@ -161,17 +159,6 @@ func (r *runner) recordProblems(ctx context.Context, one job, name string, want 
 		return resultcache.Record{}, err
 	}
 	return record, nil
-}
-
-func getFailure(problems []resultcache.Problem) string {
-	messages := make([]string, 0, len(problems))
-	for _, problem := range problems {
-		if problem.Line > 0 {
-			return failureProblems
-		}
-		messages = append(messages, problem.Message)
-	}
-	return strings.Join(messages, "; ")
 }
 
 func (r *runner) recordFailure(ctx context.Context, one job, name string, failure error) resultcache.Record {
@@ -267,17 +254,7 @@ func newPlace(one host.SearchResult) *resultcache.Place {
 func convertSearchProblems(problems []host.SearchProblem) []resultcache.Problem {
 	converted := make([]resultcache.Problem, len(problems))
 	for i, problem := range problems {
-		converted[i] = resultcache.Problem{
-			Line: problem.Line, Column: problem.Column, EndLine: problem.EndLine, EndColumn: problem.EndColumn,
-			Message: getProblemMessage(problem),
-		}
+		converted[i] = resultcache.Problem(problem)
 	}
 	return converted
-}
-
-func getProblemMessage(problem host.SearchProblem) string {
-	if problem.Suggestion == "" || strings.Contains(problem.Message, suggestionPrefix) {
-		return problem.Message
-	}
-	return problem.Message + ": " + suggestionPrefix + " " + problem.Suggestion + "?"
 }

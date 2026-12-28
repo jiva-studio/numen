@@ -243,7 +243,7 @@ func TestListKindsAddsTheKindOfEachApplicationTypeAReaderDeclaresAfterTheKindsOf
 func TestNormalizeRejectsAKindNoReaderDeclares(t *testing.T) {
 	_, err := searchquery.Normalize(newKind("x-scroll"), searchquery.ListKinds(nil), searchquery.DefaultLimits(), time.UTC)
 	parseError, ok := errors.AsType[*searchquery.ParseError](err)
-	if !ok || len(parseError.Problems) != 1 || !strings.Contains(parseError.Problems[0].Message, `"note", "audio", "video", "image", "file"`) {
+	if !ok || len(parseError.Problems) != 1 || !strings.Contains(parseError.Problems[0].Params["kinds"], `"note", "audio", "video", "image", "file"`) {
 		t.Fatalf("kind == x-scroll with no reader returned %v, want one problem that lists the kinds", err)
 	}
 	if _, err := searchquery.Normalize(newKind("x-scroll"), searchquery.ListKinds([]domain.ContentType{"application/x-scroll"}), searchquery.DefaultLimits(), time.UTC); err != nil {

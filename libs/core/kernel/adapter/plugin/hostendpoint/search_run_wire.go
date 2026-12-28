@@ -56,7 +56,7 @@ func writeSearchProblems(problems []searchrun.Problem) []*v1.SearchProblem {
 		out[i] = &v1.SearchProblem{
 			Line: checkedint.ClampInt32(p.Line), Column: checkedint.ClampInt32(p.Column),
 			EndLine: checkedint.ClampInt32(p.EndLine), EndColumn: checkedint.ClampInt32(p.EndColumn),
-			Message: p.Message, Suggestion: p.Suggestion,
+			Message: p.Message, Params: p.Params, Suggestion: p.Suggestion,
 		}
 	}
 	return out

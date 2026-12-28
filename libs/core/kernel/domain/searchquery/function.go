@@ -8,6 +8,19 @@ import (
 // ErrInvalidFunctionArguments is a call of a plugin function whose arguments the plugin rejects.
 var ErrInvalidFunctionArguments = errors.New("the function rejects these arguments")
 
+// FunctionError is a call of a plugin function that failed.
+type FunctionError struct {
+	Function string
+	Err      error
+}
+
+func (e *FunctionError) Error() string {
+	return "the function " + e.Function + " failed: " + e.Err.Error()
+}
+
+// Unwrap returns the failure of the call.
+func (e *FunctionError) Unwrap() error { return e.Err }
+
 // Argument is the value of one argument of a call of a plugin function, by the name the manifest gives it.
 type Argument struct {
 	Name   string

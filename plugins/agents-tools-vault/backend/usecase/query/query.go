@@ -143,7 +143,9 @@ func writeOutput(state host.SearchState) Output {
 		out.Results[i] = writeResult(r)
 	}
 	for i, p := range state.Errors {
-		out.Errors[i] = Problem{Line: p.Line, Column: p.Column, Message: p.Message, Suggestion: p.Suggestion}
+		out.Errors[i] = Problem{
+			Line: p.Line, Column: p.Column, Message: host.GetSearchProblemText(p.Message, p.Params), Suggestion: p.Suggestion,
+		}
 	}
 	if state.IsRunning {
 		out.Message = runningMsg

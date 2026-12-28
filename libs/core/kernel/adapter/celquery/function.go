@@ -1,8 +1,6 @@
 package celquery
 
 import (
-	"fmt"
-
 	"cel.dev/cel-go/common/ast"
 	"cel.dev/cel-go/common/types"
 
@@ -14,11 +12,11 @@ func (c *converter) convertFunction(expr ast.Expr, f searchquery.Function) searc
 	call := searchquery.Call{PluginID: f.PluginID, Function: f.Name, Position: c.getPosition(expr)}
 	for i, arg := range args {
 		if i >= len(f.Args) || i >= len(f.ArgNames) {
-			return c.reject(expr, fmt.Sprintf(messageArgument, f.Name))
+			return c.rejectFunction(expr, messageArgument, f.Name)
 		}
 		value, isLiteral := getArgument(arg, f.ArgNames[i], f.Args[i])
 		if !isLiteral {
-			return c.reject(expr, fmt.Sprintf(messageArgument, f.Name))
+			return c.rejectFunction(expr, messageArgument, f.Name)
 		}
 		call.Arguments = append(call.Arguments, value)
 	}

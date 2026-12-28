@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -77,24 +78,22 @@ func TestGetResultsOfASearchNeverComputedHasNoTime(t *testing.T) {
 	}
 }
 
-func TestGetResultsKeepsTheRangeOfAProblemAndNamesItsSuggestionOnce(t *testing.T) {
+func TestGetResultsKeepsTheRangeTheParamsAndTheSuggestionOfAProblem(t *testing.T) {
 	f := newFixture(t, 0)
 	f.searches.SetAnswer(stormsQuery, host.SearchState{Errors: []host.SearchProblem{
-		{Line: 1, Column: 17, EndLine: 1, EndColumn: 22, Message: "Put this text in quotes: Кришна"},
-		{Line: 2, Column: 4, Message: "Unknown function meanin", Suggestion: "meaning"},
-		{Line: 2, Column: 20, Message: "Unknown stage rerenk: did you mean rerank?", Suggestion: "rerank"},
+		{Line: 1, Column: 17, EndLine: 1, EndColumn: 22, Message: "searchQuery.outsideQuotes", Params: map[string]string{"text": "Кришна"}},
+		{Line: 2, Column: 4, Message: "searchQuery.unknownFunction", Params: map[string]string{"name": "meanin"}, Suggestion: "meaning"},
 	}})
 	f.addStormsNote()
 	f.handleIndexChange(t)
 
 	res := f.getResults(t, stormsPath)
 
-	want := []api.Problem{
-		{Line: 1, Column: 17, EndLine: 1, EndColumn: 22, Message: "Put this text in quotes: Кришна"},
-		{Line: 2, Column: 4, Message: "Unknown function meanin: did you mean meaning?"},
-		{Line: 2, Column: 20, Message: "Unknown stage rerenk: did you mean rerank?"},
+	want := []api.QueryProblem{
+		{Line: 1, Column: 17, EndLine: 1, EndColumn: 22, Message: "searchQuery.outsideQuotes", Params: map[string]string{"text": "Кришна"}},
+		{Line: 2, Column: 4, Message: "searchQuery.unknownFunction", Params: map[string]string{"name": "meanin"}, Suggestion: "meaning"},
 	}
-	if !slices.Equal(res.Errors, want) {
+	if !reflect.DeepEqual(res.Errors, want) {
 		t.Errorf("errors = %+v, want %+v", res.Errors, want)
 	}
 }

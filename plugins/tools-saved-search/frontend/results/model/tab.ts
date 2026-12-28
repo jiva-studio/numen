@@ -10,6 +10,7 @@ import type { GetResultsResponse, Problem, SearchFunction } from '../api/types'
 import {
   filterItems,
   isInQuery,
+  getFailureText,
   getResultsView,
   type ResultItemView,
   type ResultsView,
@@ -70,7 +71,8 @@ export interface SavedSearchTab {
 const getFailureKey = (answer: GetResultsResponse): string =>
   answer.failedAt === '' ? '' : `${answer.failedAt}\n${answer.failure}`
 
-const getNotice = (answer: GetResultsResponse): string => `${answer.title}: ${answer.failure}`
+const getNotice = (answer: GetResultsResponse): string =>
+  `${answer.title}: ${getFailureText(answer)}`
 
 function createResultsFilter(view: Readonly<Ref<ResultsView | null>>) {
   const filter = ref('')

@@ -245,11 +245,20 @@ describe('getQueryDiagnostics', () => {
     const doc = Text.of(['words("seed")', '  && meanin("a shed")'])
 
     const [diagnostic] = getQueryDiagnostics(doc, [
-      { line: 2, column: 6, message: 'unknown function meanin' },
+      {
+        line: 2,
+        column: 6,
+        message: 'searchQuery.unknownFunction',
+        params: { name: 'meanin' },
+        suggestion: 'meaning',
+      },
     ])
 
     expect(doc.sliceString(diagnostic!.from, diagnostic!.to)).toBe('meanin')
-    expect(diagnostic).toMatchObject({ severity: 'error', message: 'unknown function meanin' })
+    expect(diagnostic).toMatchObject({
+      severity: 'error',
+      message: 'Unknown function meanin: did you mean meaning?',
+    })
   })
 
   it('underlines a whole string', () => {

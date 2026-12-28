@@ -144,9 +144,9 @@ func TestAComparisonOutsideTheLanguageIsReported(t *testing.T) {
 		{`title in [path]`, messageTitle},
 		{`title == path`, messageTitle},
 		{`property(title) == "x"`, messageProperty},
-		{`hasProperty(title)`, "hasProperty and hasHeading take a string literal"},
+		{`hasProperty(title)`, messagePresence},
 		{`modified == date(title)`, messageDate},
-		{`meaning(title)`, "takes a text in quotes"},
+		{`meaning(title)`, "meaning takes a text in quotes"},
 		{`kind`, messageKind},
 	}
 	for _, test := range tests {

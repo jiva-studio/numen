@@ -19,7 +19,7 @@ func TestReadAllowsThreeSpaceIndentAndRejectsFourSpaceIndent(t *testing.T) {
 
 	fourSpaces := "---\ntype: search\n---\n    ```numen-query\nwords(\"gale\")\n    ```\n"
 	_, problems = readNote(fourSpaces)
-	if len(problems) != 1 || problems[0].Message != "the note has no numen-query block" {
+	if len(problems) != 1 || problems[0].Message != "problem.noBlock" {
 		t.Errorf("four-space indent: problems = %+v, want missing block", problems)
 	}
 }
@@ -49,7 +49,7 @@ func TestReadRejectsNonFenceMarksAndShortFences(t *testing.T) {
 				}
 				return
 			}
-			if len(problems) != 1 || problems[0].Message != "the note has no numen-query block" {
+			if len(problems) != 1 || problems[0].Message != "problem.noBlock" {
 				t.Errorf("problems = %+v, want missing block", problems)
 			}
 		})
@@ -65,7 +65,7 @@ func TestReadHandlesBackticksInInfoStrings(t *testing.T) {
 
 	tildeInfo := "---\ntype: search\n---\n~~~bad`info\n```numen-query\nwords(\"gale\")\n```\n~~~\n"
 	_, problems = readNote(tildeInfo)
-	if len(problems) != 1 || problems[0].Message != "the note has no numen-query block" {
+	if len(problems) != 1 || problems[0].Message != "problem.noBlock" {
 		t.Errorf("tilde info: problems = %+v, want query inside tilde fence ignored", problems)
 	}
 }

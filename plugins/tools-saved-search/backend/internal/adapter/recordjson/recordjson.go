@@ -32,11 +32,13 @@ type result struct {
 }
 
 type problem struct {
-	Line      int    `json:"line"`
-	Column    int    `json:"column"`
-	EndLine   int    `json:"endLine,omitempty"`
-	EndColumn int    `json:"endColumn,omitempty"`
-	Message   string `json:"message"`
+	Line       int               `json:"line"`
+	Column     int               `json:"column"`
+	EndLine    int               `json:"endLine,omitempty"`
+	EndColumn  int               `json:"endColumn,omitempty"`
+	Message    string            `json:"message"`
+	Params     map[string]string `json:"params,omitempty"`
+	Suggestion string            `json:"suggestion,omitempty"`
 }
 
 type record struct {

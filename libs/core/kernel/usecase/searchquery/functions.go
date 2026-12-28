@@ -3,7 +3,6 @@ package searchquery
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"sync"
 
@@ -169,5 +168,5 @@ func (c *functionCalls) getError(ctx context.Context, index int, err error) erro
 	if errors.Is(err, searchquery.ErrInvalidFunctionArguments) {
 		return &searchquery.ParseError{Problems: []searchquery.Problem{{Position: call.Position, Message: err.Error()}}}
 	}
-	return fmt.Errorf("the function %s failed: %w", call.Function, err)
+	return &searchquery.FunctionError{Function: call.Function, Err: err}
 }

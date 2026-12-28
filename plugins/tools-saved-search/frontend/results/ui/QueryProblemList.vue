@@ -2,7 +2,7 @@
 /**
  * The list of query problems shown below the query editor.
  */
-import { t } from '../../lib/t'
+import { getProblemText, t } from '../../lib/t'
 import type { QueryProblem } from '../lib/queryLanguage'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -27,7 +27,7 @@ function onPick(problem: QueryProblem) {
     <li v-for="(problem, index) in problems" :key="index">
       <button type="button" class="saved-search__query-problem" @click="onPick(problem)">
         <span class="saved-search__query-place">{{ problem.line }}:{{ problem.column }}</span>
-        <span class="saved-search__query-message">{{ problem.message }}</span>
+        <span class="saved-search__query-message">{{ getProblemText(problem) }}</span>
       </button>
     </li>
     <li v-if="hiddenCount > 0" class="saved-search__query-more">

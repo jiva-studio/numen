@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -41,7 +42,7 @@ func (h *runHost) GetSearch(_ context.Context, req *connect.Request[v1.GetSearch
 			{Path: "books/Tides.pdf", Text: "the tide", ByteRange: &v1.Range{Start: 5, End: 15}, Kind: "pdf", Title: "Tides", Score: &score},
 			{Path: "notes/Sea.md", Text: "# Sea", Kind: "note", Title: "Sea", IsWholeFile: true},
 		},
-		Errors:   []*v1.SearchProblem{{Line: 1, Column: 3, Message: "unknown function", Suggestion: "meaning"}},
+		Errors:   []*v1.SearchProblem{{Line: 1, Column: 3, Message: "searchQuery.unknownFunction", Params: map[string]string{"name": "mening"}, Suggestion: "meaning"}},
 		Warnings: []string{"w"}, NextPageToken: "next", TotalResults: 45,
 		Reranks:   []*v1.SearchRerank{{ConnectionName: "Local", SentCount: 3, ReusedCount: 1}},
 		ScoreKind: "rerank", Floor: 0.3, IndexGeneration: "e.2",
@@ -85,7 +86,9 @@ func TestASearchClientStartsReadsAndRemovesASearch(t *testing.T) {
 	if !state.IsRunning || !state.IsPartial || !state.IsStale || state.Step != "reranking" || state.NextPageToken != "next" ||
 		state.TotalResults != 45 || state.ScoreKind != "rerank" || state.Floor != 0.3 || state.IndexGeneration != "e.2" ||
 		!slices.Equal(state.Warnings, []string{"w"}) ||
-		!slices.Equal(state.Errors, []host.SearchProblem{{Line: 1, Column: 3, Message: "unknown function", Suggestion: "meaning"}}) ||
+		!reflect.DeepEqual(state.Errors, []host.SearchProblem{{
+			Line: 1, Column: 3, Message: "searchQuery.unknownFunction", Params: map[string]string{"name": "mening"}, Suggestion: "meaning",
+		}}) ||
 		!slices.Equal(state.Reranks, []host.SearchRerank{{ConnectionName: "Local", SentCount: 3, ReusedCount: 1}}) {
 		t.Fatalf("state %+v", state)
 	}

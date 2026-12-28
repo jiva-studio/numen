@@ -4,7 +4,7 @@
  * the words for no result; and the results a filter text and the hidden sources leave, and why none is
  * left.
  */
-import { t } from '../../lib/t'
+import { getErrorText, getProblemText, t, type ProblemText } from '../../lib/t'
 import { formatPlace, type PlaceFields } from './place'
 import { formatTime } from './time'
 
@@ -29,13 +29,12 @@ export interface ResultsFields {
   readonly isRunning: boolean
   readonly results: readonly ResultFields[]
   readonly warnings: readonly string[]
-  readonly errors: readonly {
+  readonly errors: readonly (ProblemText & {
     readonly line: number
     readonly column: number
     readonly endLine?: number
     readonly endColumn?: number
-    readonly message: string
-  }[]
+  })[]
 }
 
 /**
@@ -105,6 +104,13 @@ export function isInQuery(problem: Problem): boolean {
   return problem.line > 0
 }
 
+/** Why the last run failed: its errors with no place in the query, else the failure the service names. */
+export function getFailureText(response: Pick<ResultsFields, 'errors' | 'failure'>): string {
+  const errors = response.errors.filter((one) => !isInQuery(one))
+  if (errors.length > 0) return errors.map(getProblemText).join('; ')
+  return getErrorText({ message: response.failure })
+}
+
 function getFileName(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1)
 }
@@ -164,7 +170,7 @@ function getStatus(response: ResultsFields, locale: string): StatusView {
     state,
     label: getLabel(state, response),
     facts: getFacts(response, locale),
-    errors: isLastRunFailed(response) && response.failure !== '' ? [response.failure] : [],
+    errors: isLastRunFailed(response) && response.failure !== '' ? [getFailureText(response)] : [],
     warnings: response.warnings,
     locale,
   }

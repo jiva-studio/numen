@@ -9,6 +9,7 @@ import (
 	"cel.dev/cel-go/common/operators"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
+	"github.com/jiva-studio/numen/libs/shared/protocol/texts"
 )
 
 func mustParseProblems(t *testing.T, text string) []searchquery.Problem {
@@ -24,8 +25,11 @@ func mustParseProblems(t *testing.T, text string) []searchquery.Problem {
 func checkProblem(t *testing.T, query, want string) {
 	t.Helper()
 	problems := mustParseProblems(t, query)
-	if !slices.ContainsFunc(problems, func(p searchquery.Problem) bool { return strings.Contains(p.Message, want) }) {
-		t.Errorf("%q returned %+v, want a message with %q", query, problems, want)
+	sentence := texts.GetSearchProblemText(want, nil)
+	if !slices.ContainsFunc(problems, func(p searchquery.Problem) bool {
+		return strings.Contains(texts.GetSearchProblemText(p.Message, p.Params), sentence)
+	}) {
+		t.Errorf("%q returned %+v, want a message with %q", query, problems, sentence)
 	}
 }
 

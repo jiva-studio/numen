@@ -8,7 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-const messageInvalidWords = "words takes an FTS5 expression, and this one is not valid"
+const messageInvalidWords = "searchQuery.invalidWords"
 
 type wordSearch struct {
 	words    WordQueries

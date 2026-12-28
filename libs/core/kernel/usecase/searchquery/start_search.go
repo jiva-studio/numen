@@ -14,8 +14,10 @@ import (
 )
 
 const (
-	taskTitle     = "task.search"
-	taskAboutSize = 80
+	taskTitle         = "task.search"
+	taskAboutSize     = 80
+	messageEmptyQuery = "searchQuery.empty"
+	messageCanceled   = "searchQuery.canceled"
 )
 
 // StartSearch starts a search, or returns the id of an equal search of the same plugin that is still
@@ -56,7 +58,7 @@ func (u *StartSearch) Execute(ctx context.Context, start searchrun.Start) (searc
 	}
 	if strings.TrimSpace(start.Query) == "" {
 		record.IsRunning, record.Step = false, searchrun.StepDone
-		record.Errors = []searchrun.Problem{{Message: "the query is empty"}}
+		record.Errors = []searchrun.Problem{{Message: messageEmptyQuery}}
 		u.kept.Parts().Store.AddSearch(record)
 		return record.ID, nil
 	}
@@ -113,7 +115,7 @@ func (u *StartSearch) finish(id searchrun.ID, results searchquery.SearchResults,
 		r.IsRunning, r.IsPartial, r.Step = false, false, searchrun.StepDone
 		switch {
 		case errors.Is(err, context.Canceled):
-			r.Results, r.Errors = searchquery.SearchResults{}, []searchrun.Problem{{Message: "the search was canceled"}}
+			r.Results, r.Errors = searchquery.SearchResults{}, []searchrun.Problem{{Message: messageCanceled}}
 		case err != nil:
 			r.Results, r.Errors = searchquery.SearchResults{}, searchrun.ReadProblems(err)
 		default:

@@ -9,21 +9,30 @@ import (
 func newSavedOutput(saved savedsearch.SavedSearch) api.SavedOutput {
 	return api.SavedOutput{
 		Path: saved.Path, URI: saved.URI, ResultCount: saved.ResultCount, Order: api.Order(saved.Order),
-		ComputedAt: formatTime(saved.ComputedAt), Warnings: saved.Warnings, Errors: convertProblems(saved.Errors),
+		ComputedAt: formatTime(saved.ComputedAt), Warnings: saved.Warnings, Errors: writeProblems(saved.Errors),
 	}
 }
 
-func convertProblems(problems []resultcache.Problem) []api.Problem {
+func convertProblems(problems []resultcache.Problem) []api.QueryProblem {
+	converted := make([]api.QueryProblem, len(problems))
+	for i, problem := range problems {
+		converted[i] = api.QueryProblem(problem)
+	}
+	return converted
+}
+
+func writeProblems(problems []resultcache.Problem) []api.Problem {
 	if problems == nil {
 		return nil
 	}
-	converted := make([]api.Problem, len(problems))
+	written := make([]api.Problem, len(problems))
 	for i, problem := range problems {
-		converted[i] = api.Problem{
-			Line: problem.Line, Column: problem.Column, EndLine: problem.EndLine, EndColumn: problem.EndColumn, Message: problem.Message,
+		written[i] = api.Problem{
+			Line: problem.Line, Column: problem.Column, EndLine: problem.EndLine, EndColumn: problem.EndColumn,
+			Message: savedsearch.FormatProblem(problem),
 		}
 	}
-	return converted
+	return written
 }
 
 func convertResults(results []resultcache.Result) []api.Result {
