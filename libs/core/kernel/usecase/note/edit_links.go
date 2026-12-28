@@ -66,8 +66,8 @@ func (u EditLinks) Add(
 
 // Update changes the properties of an existing link, its role, type, label and
 // reason, without changing its target.
-// Every omitted field is cleared, so the file stat protects against overwriting
-// a label the user wrote since the caller read the note.
+// An omitted field keeps its value, and the file stat protects against
+// overwriting a label the user wrote since the caller read the note.
 func (u EditLinks) Update(
 	ctx context.Context, v domain.Vault, from string, to domain.Address,
 	change domain.Link, stat domain.FileStat,
