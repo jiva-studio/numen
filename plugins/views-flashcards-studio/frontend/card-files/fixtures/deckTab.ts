@@ -57,14 +57,15 @@ export const CARDS: readonly VaultCard[] = [
 
 export const getCardName = (card: Pick<VaultCard, 'values'>) => card.values[0]?.text || '—'
 
-/** What the fake vault answers with. Left out, it answers with one deck of two cards. */
+/**
+ * What the fake vault answers with. Left out, it answers with one deck of two cards. A removed file is
+ * gone after its first read, and a changing file changes at every attempt to write it.
+ */
 interface VaultAnswers {
   error?: ErrorCode | 'changed'
   problems?: readonly DeckProblem[]
   bound?: number
-  /** The file is removed after the first read. */
   isRemoved?: boolean
-  /** The file changes at every attempt to write it. */
   isChanging?: boolean
   cards?: readonly VaultCard[]
   sections?: readonly { name: string; preamble: string }[]

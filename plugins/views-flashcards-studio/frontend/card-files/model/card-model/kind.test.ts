@@ -23,7 +23,6 @@ const vault = (
   answers: {
     error?: ErrorCode
     problems?: readonly DeckProblem[]
-    /** The file is removed after the first read. */
     isRemoved?: boolean
     renaming?: FieldRenameResult
     isUnreachable?: boolean

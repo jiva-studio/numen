@@ -318,15 +318,12 @@ describe('openNotes for flashcards studio', () => {
   })
 })
 
-/** A file of a vault: a write puts its text there, and a test changes or removes it from outside. */
 const createFile = (text: string) => {
   let version = 1
   const file = {
     text: text as string | null,
     isReachable: true,
-    /** How a write ends in place of being done. */
     failure: null as string | null,
-    /** What the write waits for after the text is in the file. */
     answer: Promise.resolve(),
     writes: [] as { body: string; seen: string | null }[],
     change: (next: string | null) => {

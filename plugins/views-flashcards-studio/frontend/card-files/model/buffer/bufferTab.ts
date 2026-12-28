@@ -1,6 +1,11 @@
 import type { NoteBaseline, NoteErrorCode, Notes, State } from '../../../lib/buffer/types'
 import { convertErrorCode } from '../../../lib/buffer/state'
 
+/**
+ * An open file. The unanswered text is the text of a write that got no answer, so the file may have
+ * it. The generation counts the reloads and the writes, so only the answer to the last one replaces
+ * the text.
+ */
 export interface BufferTab {
   readonly id: string
   path: string
@@ -9,11 +14,8 @@ export interface BufferTab {
   state: State
   error: NoteErrorCode | null
   baseline: NoteBaseline | null
-  /** The person asked to create the removed file again, so the next write creates it. */
   shouldCreateFile: boolean
-  /** The text of a write that got no answer, so the file may have it. */
   unansweredText: string | null
-  /** Counts the reads and the writes, so only the answer to the last one replaces the text. */
   generation: number
 }
 

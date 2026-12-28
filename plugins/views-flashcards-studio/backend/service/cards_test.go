@@ -89,7 +89,7 @@ func checkNoCopy(t *testing.T, f *cardsFixture, path string) {
 	}
 }
 
-func TestWriteDeck_KeepsTheVersionWrittenElsewhereInACopy(t *testing.T) {
+func TestWriteDeck_CopiesTheOtherVersion(t *testing.T) {
 	f := newCardsFixture(t, getAnimals())
 	read := readDeck(t, f, "Animals.md")
 	other := "---\ntype: deck\n---\n\n## Yak ^k7m2xq9fzp\n\n[[cards/Animal]]\n\n### Name\n\nYak\n"
@@ -114,7 +114,7 @@ func TestWriteDeck_KeepsTheVersionWrittenElsewhereInACopy(t *testing.T) {
 	}
 }
 
-func TestWriteCardModel_KeepsTheVersionWrittenElsewhereInACopy(t *testing.T) {
+func TestWriteCardModel_CopiesTheOtherVersion(t *testing.T) {
 	f := newCardsFixture(t, getAnimals())
 	read := readCardModel(t, f, "cards/Animal.md")
 	other := strings.Replace(animal, "  - Height\n", "  - Height\n  - Life span\n", 1)

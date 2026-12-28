@@ -44,5 +44,3 @@ export interface BufferHost {
   // Work the window finishes before it quits.
   addFlushHandler(handler: () => Promise<void>): Disposable
 }
-
-export type FileConflict = 'gone' | 'stale' | null

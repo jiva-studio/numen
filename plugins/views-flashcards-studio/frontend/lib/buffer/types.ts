@@ -31,10 +31,10 @@ export interface OpenNote {
   readonly isRead: boolean
 }
 
+/** The files of a vault. A body read from a file can differ from the text sent to it and still be the same text. */
 export interface Notes {
   read(path: string): Promise<NoteResult>
   write(path: string, body: string, observed: NoteBaseline | null): Promise<WriteResult>
-  /** Whether a body read from the file is the text that was sent to it. */
   isSameText(read: string, sent: string): boolean
 }
 

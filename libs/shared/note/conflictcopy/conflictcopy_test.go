@@ -35,7 +35,7 @@ func getFiles(content map[string]string) conflictcopy.Files {
 	}
 }
 
-func TestKeep_TakesTheFirstNameWithoutAnotherContent(t *testing.T) {
+func TestKeep_UsesTheFirstFreeName(t *testing.T) {
 	const first, second = "decks/Birds (conflict 2026-03-02).md", "decks/Birds (conflict 2026-03-02 2).md"
 	for name, c := range map[string]struct {
 		files map[string]string

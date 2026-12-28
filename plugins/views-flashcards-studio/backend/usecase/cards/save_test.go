@@ -170,14 +170,14 @@ func TestSave_MakesNoCopyWhenOnlyTheOtherFrontmatterChanged(t *testing.T) {
 	}
 }
 
-// changing replaces the file with another version before the first writes of it, as a program outside does.
-type changing struct {
+// changingWriters replaces the file with another version before the first writes of it, as a program outside does.
+type changingWriters struct {
 	ports.VaultWriters
 	target   string
 	versions []string
 }
 
-func (w *changing) Open(v domain.Vault) (ports.VaultWriter, error) {
+func (w *changingWriters) Open(v domain.Vault) (ports.VaultWriter, error) {
 	writer, err := w.VaultWriters.Open(v)
 	if err != nil {
 		return nil, err
@@ -187,7 +187,7 @@ func (w *changing) Open(v domain.Vault) (ports.VaultWriter, error) {
 
 type changingWriter struct {
 	ports.VaultWriter
-	on *changing
+	on *changingWriters
 }
 
 func (w changingWriter) Write(
@@ -203,13 +203,13 @@ func (w changingWriter) Write(
 	return w.VaultWriter.Write(ctx, path, content, stat)
 }
 
-func newChanging(vs vaulted, path string, versions ...string) *changing {
-	return &changing{
+func createChangingWriters(vs vaulted, path string, versions ...string) *changingWriters {
+	return &changingWriters{
 		VaultWriters: vs.ports.Writers, target: filepath.Join(vs.first.Path, filepath.FromSlash(path)), versions: versions,
 	}
 }
 
-func TestSave_KeepsAVersionWrittenDuringTheSave(t *testing.T) {
+func TestSave_CopiesAVersionThatAppearsDuringTheSave(t *testing.T) {
 	otherModel := "---\ntype: card-model\nfields:\n  - Name\n  - Wingspan\n---\n" + animalBody
 	for _, c := range []struct {
 		name, path, copyPath, other string
@@ -230,7 +230,7 @@ func TestSave_KeepsAVersionWrittenDuringTheSave(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			vs := newVaults(t)
 
-			if err := c.save(t, vs, newSave(vs, newChanging(vs, c.path, c.other), indexNothing)); err != nil {
+			if err := c.save(t, vs, newSave(vs, createChangingWriters(vs, c.path, c.other), indexNothing)); err != nil {
 				t.Fatalf("save: %v", err)
 			}
 
@@ -254,7 +254,7 @@ func TestSaveDeck_ReportsAFileThatChangesAtEveryAttempt(t *testing.T) {
 	for number := range 10 {
 		versions = append(versions, robinDeck+strconv.Itoa(number)+"\n")
 	}
-	writers := newChanging(vs, birds, versions...)
+	writers := createChangingWriters(vs, birds, versions...)
 
 	_, err := newSave(vs, writers, indexNothing).SaveDeck(t.Context(), vs.first, birds, wrenBody, baseline)
 

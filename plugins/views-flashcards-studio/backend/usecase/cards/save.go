@@ -135,7 +135,6 @@ func getCopyFiles(files edit.Files) conflictcopy.Files {
 	}
 }
 
-// getTextHash identifies what a window edits of a deck or a card model: the declared fields and the body.
 func getTextHash(doc *markdown.Document) string {
 	fields, _ := doc.Frontmatter().List(fieldsKey)
 	body := strings.TrimSuffix(markdown.Normalize(doc.Body()), "\n")

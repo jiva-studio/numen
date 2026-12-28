@@ -11,7 +11,6 @@ import {
 
 interface BufferReaderOptions {
   readonly onReplaced: OpenNotesOptions['onReplaced']
-  /** Writes the tab once its edits pause. */
   scheduleWrite(id: string): void
 }
 

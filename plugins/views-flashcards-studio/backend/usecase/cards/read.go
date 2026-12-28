@@ -177,12 +177,12 @@ func (u Read) ReadCardModel(ctx context.Context, v domain.Vault, path string) (f
 	return out, nil
 }
 
-// noteRead is what a read of a note found: the note, the stat of its file and how the read ended.
+// noteRead is what a read of a note found: the note, the stat of its file, how the read ended, and the hash of the text,
+// which is empty for a note that was not read.
 type noteRead struct {
-	note    domain.Note
-	stat    domain.FileStat
-	outcome edit.ReadOutcome
-	// textHash is empty for a note that was not read.
+	note     domain.Note
+	stat     domain.FileStat
+	outcome  edit.ReadOutcome
 	textHash string
 }
 

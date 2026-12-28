@@ -67,6 +67,9 @@ type Clock interface {
 // such a note, and the note is written after it returns nil; it is not called when the new prose equals the prose of the
 // note. With KeepOther and no baseline every note counts as changed, a note that is missing is ErrNoNote when there is a
 // baseline, and ErrStale means that the note changed during the edit, which the caller can repeat.
+//
+// GetProse gets the text of a note that is compared with the baseline and with the new version. The default is the
+// normalized body. Baseline.Prose has the same form.
 type Edit struct {
 	Open    func(v domain.Vault) (Files, error)
 	Index   IndexUpdater
@@ -78,9 +81,7 @@ type Edit struct {
 	Bound           int
 	Baseline        *Baseline
 	KeepOther       func(ctx context.Context, content []byte) error
-	// GetProse gets the text of a note that is compared with the baseline and with the new version. The default is the
-	// normalized body. Baseline.Prose has the same form.
-	GetProse func(doc *markdown.Document) string
+	GetProse        func(doc *markdown.Document) string
 }
 
 // Apply makes one change to the note at path and puts it back.
