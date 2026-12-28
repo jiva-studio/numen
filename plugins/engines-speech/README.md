@@ -30,7 +30,7 @@ The recognizer is a Rust library with a C interface in `native/`, over the TinyA
 | ---------------------------------------------------- | --------------------------------------------------------------- |
 | `native/build.sh linux_amd64`                        | Builds the library for a target, named as Go names it           |
 | `native/fetch-models.sh`                             | Downloads the models the tests read                             |
-| `cargo test --release --locked -- --include-ignored` | Tests the library, in `native/`                                 |
+| `native/test.sh`                                     | Tests the library and its Go binding with the real models       |
 | `make test`                                          | Tests the plugin; without the library its own tests are skipped |
 | `node scripts/update-models.mjs <folder>`            | Writes the models of the pinned commit into `manifest.json`     |
 

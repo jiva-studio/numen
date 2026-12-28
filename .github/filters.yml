@@ -119,7 +119,7 @@ plugins_all: &plugins_all
   - *ui_lib
   - .github/actions/build-ui/**
   - .github/workflows/plugins.yml
-  - .github/workflows/engines-speech-library.yml
+  - .github/workflows/plugin-native.yml
   - plugins/*
   - plugins/.example/**
   - '!**/*.md'
