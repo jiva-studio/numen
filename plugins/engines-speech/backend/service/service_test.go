@@ -226,3 +226,13 @@ func TestAnEventResumesWhatAPersonAskedForWithTheAutomaticTranscriptionOff(t *te
 		t.Errorf("the folder keeps %v, opened %v", w.space.Folder.ListNames(), w.recognizer.ListOpened())
 	}
 }
+
+func TestWhatAPersonAskedForGoesOnWithTheNextStartOfThePlugin(t *testing.T) {
+	w := newWorld(t)
+	w.space.Folder.SetFile("requests.json", `{"requests":[{"path":"birds/heron.wav","language":"ru"}]}`)
+	w.resumeShownVault(t.Context())
+	w.waitForRuns()
+	if !w.hasTranscript() {
+		t.Errorf("the folder keeps %v", w.space.Folder.ListNames())
+	}
+}

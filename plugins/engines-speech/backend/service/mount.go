@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/audio"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
@@ -109,6 +110,9 @@ type services struct {
 	transcriber *transcribe.Transcriber
 	runs        *runs.Registry
 	auto        *feed.Automatic
+	files       transcribe.Files
+	report      func(what string, err error)
+	wg          sync.WaitGroup
 }
 
 func build(engine model.Engine, clients hostClients) *services {
@@ -116,7 +120,7 @@ func build(engine model.Engine, clients hostClients) *services {
 	time := clock.System{}
 	models := model.NewHolder(engine, model.NewFiles(clients.fetchFile, time), time, clients.report)
 	built := &services{
-		settings: settings, models: models, transcriber: nil, runs: runs.New(), auto: nil,
+		settings: settings, models: models, transcriber: nil, runs: runs.New(), auto: nil, files: clients.files, report: clients.report, wg: sync.WaitGroup{},
 		provider: &provider{
 			dictate: dictate.New(models, clients.audio, dictations), isAvailable: engine.IsAvailable,
 			getLanguage: settings.GetLanguage, report: clients.report,
@@ -170,15 +174,18 @@ func (b *services) mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	lifetime := context.Background()
+	lifetime, stop := context.WithCancel(context.Background())
+	resume := sync.OnceFunc(func() { b.wg.Go(func() { b.resumeShownVault(lifetime) }) })
 	s.SetUpdateConfig(func(values map[string]string) {
 		b.settings.Apply(values)
 		b.auto.Update(lifetime, b.settings.IsAutomatic())
+		resume()
 	})
 	connection.Mount(s, b.provider.newOperations())
 	command.Mount(s, commands)
 	agentTools.Mount(s)
 	s.AddCloser(func() error {
+		stop()
 		b.close()
 		return nil
 	})
@@ -187,8 +194,20 @@ func (b *services) mount(s *server.Server) error {
 
 func (b *services) close() {
 	b.auto.Close()
+	b.wg.Wait()
 	b.runs.Close()
 	b.models.Close()
+}
+
+// resumeShownVault starts the transcriptions people asked for again with the plugin: no event tells that a vault opened.
+func (b *services) resumeShownVault(ctx context.Context) {
+	vault, err := b.files.GetShownVaultID(ctx)
+	if err == nil {
+		err = b.transcriber.Resume(ctx, vault)
+	}
+	if err != nil && ctx.Err() == nil {
+		b.report("resume the transcriptions", err)
+	}
 }
 
 func (b *services) handleEvent(ctx context.Context, event string) error {
