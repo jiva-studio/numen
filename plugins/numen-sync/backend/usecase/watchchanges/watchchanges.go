@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/retry"
 )
 
 const (
@@ -86,7 +87,7 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 			u.heads = laterHeadsUnread
 		}
 		if session.IsTerminal(openErr) {
-			if err := waitForSignIn(ctx, u.deps.SignIns.WatchSignIn(u.countOwnSignIn(openErr, seen))); err != nil {
+			if err := retry.WaitForSignIn(ctx, u.deps.SignIns, openErr, seen); err != nil {
 				return err
 			}
 			wait = retryWait
@@ -95,33 +96,11 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 		if openErr == nil && u.deps.Clock.Now().Sub(openedAt) >= longestRetryWait {
 			wait = retryWait
 		}
-		limited, _ := errors.AsType[session.RateLimitedError](openErr)
-		if err := u.deps.Clock.Wait(ctx, max(u.pickWait(wait), limited.RetryAfter)); err != nil {
+		if err := u.deps.Clock.Wait(ctx, retry.PickWait(u.deps.Jitter, wait, openErr)); err != nil {
 			return err
 		}
 		wait = min(2*wait, longestRetryWait)
 	}
-}
-
-func (u *WatchChanges) countOwnSignIn(openErr error, seen uint64) uint64 {
-	// The open made the first sign-in after seen itself before the refusal; only a later one brings a session it did not try.
-	if errors.Is(openErr, session.ErrUnauthenticated) && u.deps.SignIns.CountSignIns() > seen {
-		return seen + 1
-	}
-	return seen
-}
-
-func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {
-	select {
-	case <-signedIn:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-func (u *WatchChanges) pickWait(d time.Duration) time.Duration {
-	return d/2 + u.deps.Jitter.Pick(d-d/2)
 }
 
 func (u *WatchChanges) runOnce(ctx context.Context) (openErr, closeErr error) {

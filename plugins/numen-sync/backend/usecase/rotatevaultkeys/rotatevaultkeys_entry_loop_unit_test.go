@@ -246,28 +246,6 @@ func TestExecute_SkipsAReceivedShareWithoutServerCalls(t *testing.T) {
 	}
 }
 
-func TestPickWait_BoundsAndOddDuration(t *testing.T) {
-	t.Parallel()
-	uZero := &Loop{jitter: stubJitter{pick: func(time.Duration) time.Duration { return 0 }}}
-	if got := uZero.pickWait(10 * time.Second); got != 5*time.Second {
-		t.Errorf("pickWait(10s, jitter=0) = %v, want 5s", got)
-	}
-
-	uFull := &Loop{jitter: stubJitter{pick: func(limit time.Duration) time.Duration { return limit }}}
-	if got := uFull.pickWait(5); got != 5 {
-		t.Errorf("pickWait(5ns, jitter=limit) = %v, want 5ns", got)
-	}
-
-	var receivedLimit time.Duration
-	uMid := &Loop{jitter: stubJitter{pick: func(limit time.Duration) time.Duration {
-		receivedLimit = limit
-		return limit / 2
-	}}}
-	if got := uMid.pickWait(10 * time.Second); got != 7500*time.Millisecond || receivedLimit != 5*time.Second {
-		t.Errorf("pickWait(10s, half) = %v (limit=%v), want 7.5s (limit=5s)", got, receivedLimit)
-	}
-}
-
 func TestLoop_PicksFailedWaitFromUpperHalfWithJitter(t *testing.T) {
 	t.Parallel()
 	stopErr := errors.New("stop loop")
