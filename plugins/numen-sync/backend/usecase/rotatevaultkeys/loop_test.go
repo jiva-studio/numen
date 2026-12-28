@@ -230,11 +230,12 @@ func TestLoop_PicksFailedWaitFromUpperHalfWithJitter(t *testing.T) {
 		return nil
 	}}
 	loop := &Loop{
-		rotate:  rot,
-		clock:   clock,
-		jitter:  stubJitter{pick: func(limit time.Duration) time.Duration { return limit / 2 }},
-		signIns: stubSignIns{},
-		health:  &fakeHealth{},
+		describe: describe,
+		rotate:   rot,
+		clock:    clock,
+		jitter:   stubJitter{pick: func(limit time.Duration) time.Duration { return limit / 2 }},
+		signIns:  stubSignIns{},
+		health:   &fakeHealth{},
 	}
 
 	err := loop.Execute(t.Context())
@@ -266,11 +267,12 @@ func TestLoop_WaitsAtLeastRetryAfterOnRateLimitedFailure(t *testing.T) {
 		return session.RateLimitedError{RetryAfter: 10 * time.Second, Cause: errors.New("too many requests")}
 	}}
 	loop := &Loop{
-		rotate:  rot,
-		clock:   clock,
-		jitter:  stubJitter{},
-		signIns: stubSignIns{},
-		health:  &fakeHealth{},
+		describe: describe,
+		rotate:   rot,
+		clock:    clock,
+		jitter:   stubJitter{},
+		signIns:  stubSignIns{},
+		health:   &fakeHealth{},
 	}
 
 	err := loop.Execute(t.Context())
@@ -313,11 +315,12 @@ func TestLoop_StopsOnTerminalErrorUntilSignInAndResetsBackoff(t *testing.T) {
 		},
 	}
 	loop := &Loop{
-		rotate:  rot,
-		clock:   clock,
-		jitter:  stubJitter{},
-		signIns: signIns,
-		health:  &fakeHealth{},
+		describe: describe,
+		rotate:   rot,
+		clock:    clock,
+		jitter:   stubJitter{},
+		signIns:  signIns,
+		health:   &fakeHealth{},
 	}
 	done := make(chan error, 1)
 	go func() { done <- loop.Execute(ctx) }()
@@ -356,11 +359,12 @@ func TestLoop_UnauthenticatedAfterOwnSignInWaitsForNextSignIn(t *testing.T) {
 		return session.ErrUnauthenticated
 	}}
 	loop := &Loop{
-		rotate:  rot,
-		clock:   &fakeClock{},
-		jitter:  stubJitter{},
-		signIns: signIns,
-		health:  &fakeHealth{},
+		describe: describe,
+		rotate:   rot,
+		clock:    &fakeClock{},
+		jitter:   stubJitter{},
+		signIns:  signIns,
+		health:   &fakeHealth{},
 	}
 	done := make(chan error, 1)
 	go func() { done <- loop.Execute(ctx) }()
@@ -428,7 +432,7 @@ func TestLoop_RunsNoOtherRoundWhenItsContextEndsDuringARound(t *testing.T) {
 		}
 		return nil
 	}}
-	loop := &Loop{rotate: rot, clock: clock, jitter: stubJitter{}, signIns: stubSignIns{}, health: &fakeHealth{}}
+	loop := &Loop{rotate: rot, clock: clock, jitter: stubJitter{}, signIns: stubSignIns{}, health: &fakeHealth{}, describe: describe}
 
 	err := loop.Execute(ctx)
 
@@ -446,7 +450,7 @@ func TestLoop_EndsWhileWaitingForASignInWhenItsContextEnds(t *testing.T) {
 	defer cancel()
 	rot := &stubRotation{failOn: func(int) error { return session.DeviceRevokedError{Chain: []byte("chain")} }}
 	signIns := newWatchedSignIns(0)
-	loop := &Loop{rotate: rot, clock: &fakeClock{}, jitter: stubJitter{}, signIns: signIns, health: &fakeHealth{}}
+	loop := &Loop{rotate: rot, clock: &fakeClock{}, jitter: stubJitter{}, signIns: signIns, health: &fakeHealth{}, describe: describe}
 	ended := make(chan error, 1)
 	go func() { ended <- loop.Execute(ctx) }()
 
@@ -493,7 +497,7 @@ func TestLoop_WaitsPastTheSignInsOnlyTheFailedRoundMade(t *testing.T) {
 				}
 				return tc.failure
 			}}
-			loop := &Loop{rotate: rot, clock: &fakeClock{}, jitter: stubJitter{}, signIns: signIns, health: &fakeHealth{}}
+			loop := &Loop{rotate: rot, clock: &fakeClock{}, jitter: stubJitter{}, signIns: signIns, health: &fakeHealth{}, describe: describe}
 			ended := make(chan error, 1)
 			go func() { ended <- loop.Execute(ctx) }()
 
