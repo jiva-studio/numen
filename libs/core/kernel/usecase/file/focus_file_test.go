@@ -73,8 +73,9 @@ func TestFocusFileOfANoteOpensTheNote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(view.requested) != 1 || view.requested[0].Path != "notes/Heron.md" {
-		t.Errorf("the window received %+v", view.requested)
+	want := []domain.Place{{Path: "notes/Heron.md", Ranges: []domain.ByteRange{{Start: 2, End: 12}}}}
+	if !reflect.DeepEqual(view.requested, want) {
+		t.Errorf("the window received %+v, want %+v", view.requested, want)
 	}
 }
 

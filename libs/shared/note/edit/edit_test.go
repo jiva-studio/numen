@@ -234,14 +234,16 @@ func TestApply_OverwriteCreatesMissingNoteElseErrors(t *testing.T) {
 	}
 }
 
-func TestEdit_EnforcesSizeLimit(t *testing.T) {
-	f := newFiles(map[string]string{"A.md": "# A\n"})
+func TestEdit_EnforcesTheSizeLimitOnTheWholeFile(t *testing.T) {
+	const text = "---\ntitle: A\n---\n# A\n"
+	f := newFiles(map[string]string{"A.md": text})
 	e := editing(f)
-	e.Bound = 10
+	e.Bound = 30
+	body := strings.Repeat("x", 20)
 
-	_, err := e.Apply(t.Context(), getVault(), "A.md", func(doc *markdown.Document) error { return doc.SetBody(strings.Repeat("x", 50)) })
+	_, err := e.Apply(t.Context(), getVault(), "A.md", func(doc *markdown.Document) error { return doc.SetBody(body) })
 
-	if !errors.Is(err, edit.ErrTooLarge) || f.content["A.md"] != "# A\n" {
+	if !errors.Is(err, edit.ErrTooLarge) || f.content["A.md"] != text {
 		t.Errorf("got %v and the note %q", err, f.content["A.md"])
 	}
 }

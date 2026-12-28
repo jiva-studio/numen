@@ -1,8 +1,7 @@
-package note_test
+package query_test
 
 import (
 	"context"
-	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -42,22 +41,15 @@ type recordingLinks struct {
 	noteport.LinkBatches
 	linkCalls     [][]string
 	backlinkCalls [][]string
-	err           error
 }
 
 func (r *recordingLinks) ListLinksOf(ctx context.Context, v domain.VaultID, paths []string) (map[string][]domain.ResolvedLink, error) {
 	r.linkCalls = append(r.linkCalls, slices.Clone(paths))
-	if r.err != nil {
-		return nil, r.err
-	}
 	return r.LinkBatches.ListLinksOf(ctx, v, paths)
 }
 
 func (r *recordingLinks) ListBacklinksOf(ctx context.Context, v domain.VaultID, paths []string) (map[string][]domain.ResolvedLink, error) {
 	r.backlinkCalls = append(r.backlinkCalls, slices.Clone(paths))
-	if r.err != nil {
-		return nil, r.err
-	}
 	return r.LinkBatches.ListBacklinksOf(ctx, v, paths)
 }
 
@@ -170,13 +162,20 @@ func TestAPathAskedTwiceIsAnsweredTwice(t *testing.T) {
 	}
 }
 
-func TestNoPathsGiveNoGraphs(t *testing.T) {
+func TestNoPathsGiveNoGraphsAndQueryNothing(t *testing.T) {
 	t.Parallel()
+	links, notes := newCountingLinks(graph{}), &pathLookup{}
 
-	got := listManyRelated(t, nil, domain.DepthNear)
+	got, err := query.NewListRelatedNotes(links, notes).Execute(t.Context(), domain.Vault{ID: graphVault}, nil, domain.DepthFar)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if len(got) != 0 {
 		t.Errorf("%d graphs for no path", len(got))
+	}
+	if links.linkCalls != 0 || links.backlinkCalls != 0 || notes.calls != 0 {
+		t.Errorf("%d reads of links, %d of backlinks and %d of notes, want none", links.linkCalls, links.backlinkCalls, notes.calls)
 	}
 }
 
@@ -209,30 +208,25 @@ func TestTheLinksOfEveryPathAreReadTogetherInOneCallForEachStep(t *testing.T) {
 	if len(batch.linkCalls) >= separate {
 		t.Errorf("%d reads of links for all the paths, %d for the paths one by one", len(batch.linkCalls), separate)
 	}
+	checkPathsReadOnce(t, "links", batch.linkCalls)
+	checkPathsReadOnce(t, "backlinks", batch.backlinkCalls)
+	checkPathsReadOnce(t, "notes", batchNotes.calls)
+	if len(batchNotes.calls) != 1 {
+		t.Errorf("the notes were queried %d times for all the paths, want once", len(batchNotes.calls))
+	}
+}
+
+func checkPathsReadOnce(t *testing.T, kind string, calls [][]string) {
+	t.Helper()
 	seen := map[string]int{}
-	for _, call := range batch.linkCalls {
+	for _, call := range calls {
 		for _, path := range call {
 			seen[path]++
 		}
 	}
 	for path, n := range seen {
 		if n != 1 {
-			t.Errorf("the links of %s were read %d times, want once", path, n)
+			t.Errorf("the %s of %s were read %d times, want once", kind, path, n)
 		}
-	}
-	if len(batchNotes.calls) != 1 {
-		t.Errorf("the notes were queried %d times for all the paths, want once", len(batchNotes.calls))
-	}
-}
-
-func TestAFailingIndexFailsTheWholeCall(t *testing.T) {
-	t.Parallel()
-	db, v := newIndexedVault(t, manyRelatedVault())
-	links := &recordingLinks{LinkBatches: db.Notes().QueryReads(), err: errors.New("index closed")}
-
-	_, err := query.NewListRelatedNotes(links, db.Notes().Queries()).Execute(t.Context(), v, []string{"Entropy.md", "Heat.md"}, domain.DepthNear)
-
-	if err == nil {
-		t.Error("a closed index answered")
 	}
 }

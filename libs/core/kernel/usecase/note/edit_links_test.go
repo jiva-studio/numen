@@ -164,3 +164,107 @@ func TestPointingALinkNeedsATypeAndARoleThatIsKnown(t *testing.T) {
 		}
 	})
 }
+
+func TestLinkingWritesTheIdentifierTheNoteDidNotHave(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"Entropy.md": "# Entropy\n",
+		"Heat.md":    "# Heat\n",
+	})
+
+	if _, err := c.newEditLinks().Add(t.Context(), c.vault, "Heat.md", domain.FileStat{}, domain.Link{
+		Target: domain.Address{Scheme: domain.SchemeName, Value: "Entropy"},
+		Role:   domain.RoleParent,
+		Label:  "follows from",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	body := c.read(t, "Heat.md")
+	if !strings.Contains(body, "to: Entropy") || !strings.Contains(body, "role: parent") {
+		t.Errorf("the link is not written:\n%s", body)
+	}
+	if !strings.Contains(body, "id: ") {
+		t.Errorf("editing a note is when it gets an identifier:\n%s", body)
+	}
+	if !strings.Contains(body, "# Heat") {
+		t.Errorf("the prose was lost:\n%s", body)
+	}
+
+	found := c.listLinks(t, "Heat.md")
+	if len(found) != 1 || found[0].To != "Entropy.md" {
+		t.Errorf("the link does not reach the note: %+v", found)
+	}
+}
+
+func TestPointingANoteAtAPlaceBelowATypeReplacesTheEntryItHad(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"Sanskrit.md": "# Sanskrit\n",
+		"Slow.md":     "# Slow going\n",
+		"Roots.md": "---\ntype: sample\nlinks:\n  - to: Sanskrit\n    role: ref\n    type: preset\n" +
+			"  - to: Grammar\n    role: parent\n---\n# Roots\n",
+	})
+
+	pos, err := c.newEditLinks().SetLink(t.Context(), c.vault, "Roots.md", note.LinkPoint{Of: "preset",
+		To: domain.Address{Scheme: domain.SchemeName, Value: "Slow"}, Role: domain.RoleRef})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pos.IsZero() {
+		t.Error("the write says nothing about the file it made")
+	}
+
+	body := c.read(t, "Roots.md")
+	if strings.Contains(body, "to: Sanskrit") || !strings.Contains(body, "to: Slow") {
+		t.Errorf("the entry did not move:\n%s", body)
+	}
+	if !strings.Contains(body, "  - to: Grammar\n    role: parent\n") {
+		t.Errorf("the other entry was rewritten:\n%s", body)
+	}
+	if !strings.Contains(body, "id: ") {
+		t.Errorf("editing a note is when it gets an identifier:\n%s", body)
+	}
+
+	named := 0
+	for _, link := range c.listLinks(t, "Roots.md") {
+		if link.Type != "preset" {
+			continue
+		}
+		named++
+		if link.To != "Slow.md" {
+			t.Errorf("the entry reaches %q", link.To)
+		}
+	}
+	if named != 1 {
+		t.Errorf("the note names %d places under the type", named)
+	}
+}
+
+func TestRemovingALinkPreservesTheOtherNoteAlone(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"Entropy.md": "# Entropy\n",
+		"Heat.md": "---\nlinks:\n  - to: Entropy\n    role: parent\n" +
+			"  - to: Work\n    role: jump\n---\n# Heat\n",
+		"Work.md": "# Work\n",
+	})
+	before := c.read(t, "Entropy.md")
+
+	if _, err := c.newEditLinks().Remove(t.Context(), c.vault, "Heat.md",
+		domain.LinkKey{Target: domain.Address{Scheme: domain.SchemeName, Value: "Entropy"}},
+		domain.FileStat{}); err != nil {
+		t.Fatal(err)
+	}
+
+	body := c.read(t, "Heat.md")
+	if strings.Contains(body, "to: Entropy") {
+		t.Errorf("the link is still there:\n%s", body)
+	}
+	if !strings.Contains(body, "to: Work") {
+		t.Errorf("the other link was taken with it:\n%s", body)
+	}
+	if got := c.read(t, "Entropy.md"); got != before {
+		t.Errorf("the note at the other end was written to")
+	}
+}

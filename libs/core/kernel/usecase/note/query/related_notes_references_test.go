@@ -1,4 +1,4 @@
-package note_test
+package query_test
 
 import (
 	"slices"

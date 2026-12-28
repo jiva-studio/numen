@@ -2,6 +2,7 @@ package file_test
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
@@ -13,13 +14,13 @@ import (
 func TestFocusFileShowsASpanThatEndsPastThe32BitRange(t *testing.T) {
 	focus, view, v := newFocusFile(t)
 
-	err := focus.Execute(t.Context(), v, file.FocusFileInput{
-		Path: talkPath, Ranges: []domain.ByteRange{{Start: math.MaxInt32 - 2, End: math.MaxInt32 + 3}},
-	})
+	passage := []domain.ByteRange{{Start: math.MaxInt32 - 2, End: math.MaxInt32 + 3}}
+
+	err := focus.Execute(t.Context(), v, file.FocusFileInput{Path: talkPath, Ranges: passage})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(view.requested) != 1 {
+	if len(view.requested) != 1 || !slices.Equal(view.requested[0].Ranges, passage) {
 		t.Errorf("the window received %+v", view.requested)
 	}
 }

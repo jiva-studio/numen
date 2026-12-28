@@ -1,4 +1,4 @@
-package note_test
+package query_test
 
 import (
 	"context"
@@ -177,9 +177,8 @@ func TestANoteTheVaultDoesNotKnowHasNoRelatedNotes(t *testing.T) {
 	}
 }
 
-// A text link is a reference from either end, and a
-// note named from both ends does not hide the notes after it.
-func TestShowGraph_ATextLinkInAnotherNoteIsAReference(t *testing.T) {
+// The role of a link in another note is read from the other end, and an attachment has no relation.
+func TestShowGraph_ALinkInAnotherNoteHasTheOppositeRole(t *testing.T) {
 	t.Parallel()
 	g := graph{
 		out: map[string][]domain.ResolvedLink{
@@ -191,6 +190,8 @@ func TestShowGraph_ATextLinkInAnotherNoteIsAReference(t *testing.T) {
 				writtenIn("W.md", domain.RoleRef),
 				writtenIn("P1.md", domain.RoleChild),
 				writtenIn("X.md", domain.RoleParent),
+				writtenIn("J.md", domain.RoleJump),
+				writtenIn("A.md", domain.RoleAttachment),
 			},
 			"P1.md": {writtenIn("F.md", domain.RoleParent)},
 		},
@@ -200,7 +201,7 @@ func TestShowGraph_ATextLinkInAnotherNoteIsAReference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"parent P1.md", "reference W.md", "child X.md"}
+	want := []string{"parent P1.md", "reference W.md", "child X.md", "jump J.md"}
 	if relations := relationsOf(got); !slices.Equal(relations, want) {
 		t.Errorf("got %v, want %v", relations, want)
 	}
@@ -213,17 +214,46 @@ func TestShowGraph_ATextLinkInAnotherNoteIsAReference(t *testing.T) {
 // wrote it.
 func TestTheFirstOfTwoEqualLinksIsTheOneGenerated(t *testing.T) {
 	t.Parallel()
-	g := graph{out: map[string][]domain.ResolvedLink{"F.md": {
-		createOutgoingLink("C.md", domain.RoleChild, "first"),
-		createOutgoingLink("C.md", domain.RoleChild, "second"),
-	}}}
+	for _, one := range []struct {
+		role domain.LinkRole
+		want string
+	}{
+		{domain.RoleChild, `F.md>C.md ab="first" ba=none`},
+		{domain.RoleParent, `C.md>F.md ab=none ba="first"`},
+	} {
+		t.Run(string(one.role), func(t *testing.T) {
+			g := graph{out: map[string][]domain.ResolvedLink{"F.md": {
+				createOutgoingLink("C.md", one.role, "first"),
+				createOutgoingLink("C.md", one.role, "second"),
+			}}}
+
+			got, err := showGraph(g, &pathLookup{}, "F.md")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if lines := linesOf(got); !slices.Equal(lines, []string{one.want}) {
+				t.Errorf("got %q, want %q", lines, one.want)
+			}
+		})
+	}
+}
+
+func TestALineJoinsTwoNotesOfTheGraphInOneVault(t *testing.T) {
+	t.Parallel()
+	g := graph{out: map[string][]domain.ResolvedLink{
+		"F.md": {createOutgoingLink("C.md", domain.RoleChild, ""), createOutgoingLink("F.md", domain.RoleJump, "")},
+		"C.md": {
+			createOutgoingLink("G.md", domain.RoleChild, ""),
+			{Link: domain.Link{Role: domain.RoleParent}, To: "F.md", ToVault: "another vault"},
+		},
+	}}
 
 	got, err := showGraph(g, &pathLookup{}, "F.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Connections) != 1 || got.Connections[0].AB == nil || got.Connections[0].AB.Label != "first" {
-		t.Errorf("got %+v", got.Connections)
+	if lines, want := linesOf(got), []string{`F.md>C.md ab="" ba=none`}; !slices.Equal(lines, want) {
+		t.Errorf("got %q, want %q", lines, want)
 	}
 }
 
