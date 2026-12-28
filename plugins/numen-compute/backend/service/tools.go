@@ -44,7 +44,7 @@ func newTools(
 		Effect:       tools.ReadWrite,
 		Instructions: []string{useSentence, transcriptSlowSentence, transcriptBackgroundSentence, transcriptOnceSentence},
 		IsOffered: func(ctx context.Context) bool {
-			return settings.IsTranscriptionOffered() && isComputeOffered(ctx, offer)
+			return settings.IsChosenForSpeech() && isComputeOffered(ctx, offer)
 		},
 	}, func(ctx context.Context, in api.TranscriptCreateInput) (api.TranscriptCreateOutput, error) {
 		return createTranscript(ctx, transcriber, in)

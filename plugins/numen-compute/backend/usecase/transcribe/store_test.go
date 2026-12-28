@@ -15,6 +15,7 @@ const subtitles = "md.numen.example.subtitles"
 func TestCreateStartsNothingOnlyWhenTheLiveVersionIsATranscriptOfThisPluginOrMadeFromOne(t *testing.T) {
 	transcript := newTranscriptVersion(lecture, lectureSound)
 	edited := domain.TextVersion{Path: lecture, PluginID: subtitles, Key: "edited", File: "edited.jsonl", Source: transcript.GetID()}
+	heard := domain.TextVersion{Path: lecture, PluginID: "org.example.heron", Key: "heard", Kind: "transcript", File: "heard.jsonl"}
 	for _, tc := range []struct {
 		name     string
 		live     domain.TextVersionID
@@ -25,6 +26,7 @@ func TestCreateStartsNothingOnlyWhenTheLiveVersionIsATranscriptOfThisPluginOrMad
 		{"the transcript is not live", "", []domain.TextVersion{transcript}, transcribe.StateStarted},
 		{"the transcript is live", transcript.GetID(), []domain.TextVersion{transcript}, transcribe.StateDone},
 		{"a version made from the transcript is live", edited.GetID(), []domain.TextVersion{edited, transcript}, transcribe.StateDone},
+		{"the transcript of another plugin is live", heard.GetID(), []domain.TextVersion{heard}, transcribe.StateDone},
 		{
 			"the subtitles of another plugin are live", edited.GetID(),
 			[]domain.TextVersion{{Path: lecture, PluginID: subtitles, Key: "edited", File: "edited.jsonl"}, transcript}, transcribe.StateStarted,

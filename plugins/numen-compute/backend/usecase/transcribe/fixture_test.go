@@ -201,7 +201,7 @@ func newSceneOf(t *testing.T, format transcribe.TextFormat) *scene {
 			},
 			Tasks: s.tasks, Format: format, NotifyRunEnd: s.recordRunEnd,
 		},
-		Sessions: s.sessions, Server: s.server, Report: s.report,
+		Sessions: s.sessions, Server: s.server, GetLanguage: func() string { return "en" }, Report: s.report,
 	})
 	t.Cleanup(s.transcriber.Close)
 	return s

@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/recording"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/speechlanguage"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/transcript"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/ports"
 )
@@ -51,7 +52,7 @@ const (
 	StateStarted State = iota + 1
 	// StateRunning is a transcription that was running already.
 	StateRunning
-	// StateDone is a recording whose transcript of this plugin is the live text version, or the source of it.
+	// StateDone is a recording whose transcript, of any plugin, is the live text version, or the source of it.
 	StateDone
 )
 
@@ -100,13 +101,14 @@ type Host struct {
 	NotifyRunEnd func(ctx context.Context, vault domain.VaultID, path string)
 }
 
-// Deps are what the transcriptions need: the host, the sessions of this device, the Compute server, and where the
-// failures of the background work go.
+// Deps are what the transcriptions need: the host, the sessions of this device, the Compute server, the language of
+// the speech as a BCP-47 tag, and where the failures of the background work go.
 type Deps struct {
-	Host     Host
-	Sessions ports.AccessSessions
-	Server   ports.SpeechServer
-	Report   func(what string, err error)
+	Host        Host
+	Sessions    ports.AccessSessions
+	Server      ports.SpeechServer
+	GetLanguage func() string
+	Report      func(what string, err error)
 }
 
 // Transcriber transcribes one recording at a time and reports each request as a task of the host.
@@ -132,7 +134,7 @@ func (t *Transcriber) GetShownVaultID(ctx context.Context) (domain.VaultID, erro
 
 // Start transcribes the recording of the vault in the background, the shown vault for an empty id, as a person
 // asked for it, and returns ErrAlreadyTranscribing where a run has it. A recording whose bytes were transcribed
-// before is not sent again.
+// before is not sent again. A language the server does not recognize is speechlanguage.ErrUnsupported and starts nothing.
 func (t *Transcriber) Start(ctx context.Context, vault domain.VaultID, path string) error {
 	if vault == "" {
 		shown, err := t.GetShownVaultID(ctx)
@@ -231,6 +233,10 @@ func getTaskID(vault domain.VaultID, path string) string {
 }
 
 func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool, options runOptions) (bool, error) {
+	language, err := speechlanguage.GetCode(t.deps.GetLanguage())
+	if err != nil {
+		return false, err
+	}
 	taskID := getTaskID(vault, path)
 	isClaimed, err := t.runs.claim(taskID)
 	if err != nil || !isClaimed {
@@ -248,7 +254,7 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 		return false, err
 	}
 	t.runs.start(context.WithoutCancel(ctx), taskID, isUserStarted, func(runCtx context.Context) {
-		err := t.run(runCtx, vault, path, options.check)
+		err := t.run(runCtx, recordingRef{vault: vault, path: path, language: language}, options.check)
 		if err != nil && runCtx.Err() != nil && options.retry != nil {
 			options.retry()
 		}
@@ -273,7 +279,13 @@ func (t *Transcriber) endTask(ctx context.Context, task host.Task, err error) {
 	t.deps.Report("transcribe "+task.Detail, err)
 }
 
-func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string, check versionCheck) error {
+type recordingRef struct {
+	vault    domain.VaultID
+	path     string
+	language string
+}
+
+func (t *Transcriber) run(ctx context.Context, ref recordingRef, check versionCheck) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -283,20 +295,20 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 			return err
 		}
 	}
-	raw, err := t.deps.Host.Files.ReadFile(ctx, vault, path)
+	raw, err := t.deps.Host.Files.ReadFile(ctx, ref.vault, ref.path)
 	if err != nil {
-		return fmt.Errorf("read %s: %w", path, err)
+		return fmt.Errorf("read %s: %w", ref.path, err)
 	}
-	j := job{path: path, key: domain.HashContent(raw), vault: t.deps.Host.GetVault(vault)}
+	j := job{path: ref.path, key: domain.HashContent(raw), vault: t.deps.Host.GetVault(ref.vault)}
 	isKept, err := j.putKeptVersion(ctx)
 	if err != nil || isKept {
 		return err
 	}
-	contentType, isListed := recording.GetContentType(path)
+	contentType, isListed := recording.GetContentType(ref.path)
 	if !isListed {
 		contentType = unknownContentType
 	}
-	cues, err := t.transcribeRecording(ctx, transcript.Recording{Content: raw, ContentType: contentType})
+	cues, err := t.transcribeRecording(ctx, transcript.Recording{Content: raw, ContentType: contentType, Language: ref.language})
 	if err != nil {
 		return err
 	}

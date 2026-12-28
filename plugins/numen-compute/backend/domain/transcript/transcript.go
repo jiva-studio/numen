@@ -8,8 +8,10 @@ type Cue struct {
 	To   int
 }
 
-// Recording is a recording as it is sent to the server: its bytes as they are in the vault and its MIME type.
+// Recording is a recording as it is sent to the server: its bytes as they are in the vault, its MIME
+// type and the code Deepgram gives the language of its speech.
 type Recording struct {
 	Content     []byte
 	ContentType string
+	Language    string
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech/speechtest"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 )
 
 const microphone = "audio/x-raw;format=S16LE;rate=16000;channels=1"
@@ -48,7 +49,7 @@ func TestTheServerGetsTheSoundOfTheSessionAndTheCallSendsInterimThenFinalText(t 
 	}
 	query := streams[0].Query
 	if query.Get("encoding") != "linear16" || query.Get("sample_rate") != "16000" || query.Get("channels") != "1" ||
-		query.Get("interim_results") != "true" || query.Get("language") != "multi" || query.Get("model") != "nova-3" {
+		query.Get("interim_results") != "true" || query.Get("language") != "en" || query.Get("model") != "nova-3" {
 		t.Errorf("query = %v", query)
 	}
 	if texts := streams[0].Texts; len(texts) != 1 || texts[0] != `{"type":"CloseStream"}` {
@@ -71,20 +72,7 @@ func TestADictationGoesToTheServerTheSessionWasOpenedForWhenTheServerChangesDuri
 	}
 }
 
-func TestTheLanguageOfTheRequestGoesToTheServer(t *testing.T) {
-	w := newWorld(t, "session-1")
-	w.say("kitchen", "\x10\x00")
-
-	if _, err := w.dictate(t, &speech.DictateRequest{SourceId: "kitchen", Language: "ru"}); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := w.stand.ListListenStreams()[0].Query.Get("language"); got != "ru" {
-		t.Errorf("language = %q, want ru", got)
-	}
-}
-
-func TestTheServerEndsAnUtteranceAfter100MillisecondsOfSilenceOnlyForSwitchingLanguages(t *testing.T) {
+func TestTheServerGetsTheLanguageOfTheDictationOrThatOfTheSettings(t *testing.T) {
 	sound := url.Values{
 		"model": {"nova-3"}, "interim_results": {"true"}, "smart_format": {"true"},
 		"encoding": {"linear16"}, "sample_rate": {"16000"}, "channels": {"1"},
@@ -94,13 +82,15 @@ func TestTheServerEndsAnUtteranceAfter100MillisecondsOfSilenceOnlyForSwitchingLa
 		language string
 		want     url.Values
 	}{
-		{"no language", "", url.Values{"language": {"multi"}, "endpointing": {"100"}}},
-		{"multi", "multi", url.Values{"language": {"multi"}, "endpointing": {"100"}}},
+		{"no language", "", url.Values{"language": {"de"}}},
 		{"ru", "ru", url.Values{"language": {"ru"}}},
 		{"en-US", "en-US", url.Values{"language": {"en-US"}}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			w := newWorld(t, "session-1")
+			w.settings.Apply(map[string]string{
+				hostsettings.SettingServer: w.standURL + "/", hostsettings.SettingSignInServer: w.signIn.URL, hostsettings.SettingSpeechLanguage: "de",
+			})
 			w.say("kitchen", "\x10\x00")
 
 			if _, err := w.dictate(t, &speech.DictateRequest{SourceId: "kitchen", Language: test.language}); err != nil {
@@ -168,5 +158,20 @@ func TestTheServerEndingTheRecognitionBeforeTheSoundEndsFailsTheCall(t *testing.
 
 	if failed, isAllFailed := errors.AsType[*connection.AllFailedError](err); !isAllFailed || failed.Failures[0].Code != connection.ReasonUnavailable {
 		t.Fatalf("err = %v, want the connection unavailable", err)
+	}
+}
+
+func TestADictationInALanguageTheServerDoesNotHaveGoesToTheNextConnection(t *testing.T) {
+	w := newWorld(t, "session-1")
+	w.say("kitchen", "\x10\x00")
+
+	_, err := w.dictate(t, &speech.DictateRequest{SourceId: "kitchen", Language: "tt"})
+
+	failed, isAllFailed := errors.AsType[*connection.AllFailedError](err)
+	if !isAllFailed || failed.Failures[0].Code != connection.ReasonInvalidRequest || failed.Failures[0].RetryAfter != time.Second {
+		t.Fatalf("err = %v, want the next connection asked and this one again after a second", err)
+	}
+	if got := w.signIn.CountSignIns(); got != 0 {
+		t.Errorf("%d sign-ins, want none", got)
 	}
 }

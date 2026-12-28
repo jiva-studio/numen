@@ -29,6 +29,7 @@ type provider struct {
 	dictate    *dictate.Dictate
 	limits     *limitnotice.Notice
 	server     func() string
+	language   func() string
 	logFailure func(what string, err error)
 }
 

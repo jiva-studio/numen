@@ -9,7 +9,7 @@
   "activationEvents": [
     {
       "event": "onFilesChanged:audio/*",
-      "when": "config.md.numen.compute.transcribeAutomatically == true"
+      "when": "config.md.numen.compute.transcribeAutomatically == true && config.app.speech.provider == 'md.numen.compute'"
     }
   ],
   "contributes": {
@@ -33,7 +33,7 @@
       {
         "command": "app:file.createText",
         "title": "Transcribe with Numen Compute",
-        "when": "target.contentType.startsWith('audio/')"
+        "when": "target.contentType.startsWith('audio/') && (config.app.speech.provider == 'md.numen.compute' || (target.contentType != 'audio/vnd.wave' && target.contentType != 'audio/mpeg' && target.contentType != 'audio/flac' && target.contentType != 'audio/mp4'))"
       }
     ],
     "operations": [
@@ -101,16 +101,8 @@
       "type": "boolean",
       "title": "Transcribe automatically",
       "description": "Transcribe every recording that has no transcript",
-      "details": "Transcribe every recording in the vault that has no transcript of Numen Compute. With Audio Transcription also set to transcribe automatically, each recording is transcribed twice.",
+      "details": "Transcribe every recording in the vault that has no transcript, while Speech recognition is set to Numen Compute.",
       "default": false
-    },
-    {
-      "key": "offerTranscriptionToAgent",
-      "type": "boolean",
-      "title": "Transcribe with Numen Compute",
-      "description": "The agent transcribes recordings in Numen Compute",
-      "details": "The agent transcribes recordings in Numen Compute instead of on this device.",
-      "default": true
     }
   ],
   "legal": [

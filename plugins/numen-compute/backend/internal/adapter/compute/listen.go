@@ -21,12 +21,11 @@ const listenQueryTrue = "true"
 // errInvalidTranscript means the server answered something that is not a transcript of Deepgram.
 var errInvalidTranscript = errors.New("the Compute server answered no transcript")
 
-func getListenQuery() url.Values {
-	// Nova-3 in its many-language mode follows a speaker who changes language within a sentence; utterances cut the
-	// speech at its pauses.
+func getListenQuery(language string) url.Values {
+	// Utterances cut the speech at its pauses.
 	return url.Values{
-		"model":        {"nova-3"},
-		"language":     {"multi"},
+		"model":        {listenModel},
+		"language":     {language},
 		"smart_format": {listenQueryTrue},
 		"utterances":   {listenQueryTrue},
 	}
@@ -49,7 +48,7 @@ func (s *Server) TranscribeRecording(ctx context.Context, address, token string,
 	if err != nil {
 		return nil, err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, destination+"?"+getListenQuery().Encode(), bytes.NewReader(recording.Content))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, destination+"?"+getListenQuery(recording.Language).Encode(), bytes.NewReader(recording.Content))
 	if err != nil {
 		return nil, err
 	}

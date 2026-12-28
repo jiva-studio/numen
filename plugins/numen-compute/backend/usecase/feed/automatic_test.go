@@ -22,7 +22,7 @@ func getNoVault(context.Context) (domain.VaultID, error) { return "", errNoVault
 
 func turnOn(t *testing.T, auto *feed.Automatic) {
 	t.Helper()
-	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	auto.Update(t.Context(), true)
 }
 
 func newAutomatic(t *testing.T, s *scene, shown func(context.Context) (domain.VaultID, error)) *feed.Automatic {
@@ -34,7 +34,7 @@ func TestAnEventIsFollowedOnlyWhileTheSettingIsOn(t *testing.T) {
 	s := newScene(t, ohm)
 	auto := newAutomatic(t, s, getNoVault)
 	defer auto.Close()
-	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "false"})
+	auto.Update(t.Context(), false)
 
 	if err := auto.HandleEvent(t.Context(), filesChanged); err != nil {
 		t.Fatal(err)
@@ -58,7 +58,7 @@ func TestTheShownVaultIsNotAskedForWhileTheSettingStaysOff(t *testing.T) {
 		return "", errNoVault
 	})
 
-	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "false"})
+	auto.Update(t.Context(), false)
 	auto.Close()
 }
 
@@ -222,7 +222,7 @@ func TestTheShownVaultIsNotFollowedWhenTheSettingIsTurnedOffMeanwhile(t *testing
 	turnOn(t, auto)
 	<-asked
 
-	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "false"})
+	auto.Update(t.Context(), false)
 	close(answer)
 	auto.Close()
 

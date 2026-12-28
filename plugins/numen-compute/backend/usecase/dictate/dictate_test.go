@@ -400,7 +400,7 @@ func TestACanceledDictationReturnsTheCancel(t *testing.T) {
 		cancel()
 	}()
 
-	err := use.Dictate(ctx, dictation.Request{SourceID: "memo-1", Language: ""}, collect(&[]dictation.Transcript{}))
+	err := use.Dictate(ctx, dictation.Request{SourceID: "memo-1", Language: "en"}, collect(&[]dictation.Transcript{}))
 
 	if !errors.Is(err, context.Canceled) || errors.Is(err, session.ErrUnreachable) {
 		t.Errorf("err = %v, want the cancel alone", err)
@@ -413,7 +413,7 @@ func TestADictationCanceledAfterTheSoundEndedReturnsTheCancelAndKeepsTheTextsRec
 	use := dictate.New(dictate.Deps{Sessions: &sessions{token: "session-1"}, Audio: newSound("OggS one"), Listener: listen, Usage: &allowance{}, Limits: &limits{}})
 	var heard []dictation.Transcript
 
-	err := use.Dictate(ctx, dictation.Request{SourceID: "memo-1", Language: ""}, func(one dictation.Transcript) error {
+	err := use.Dictate(ctx, dictation.Request{SourceID: "memo-1", Language: "en"}, func(one dictation.Transcript) error {
 		heard = append(heard, one)
 		cancel()
 		return nil
@@ -431,7 +431,7 @@ func TestADictationWhoseRecognitionFailsWhileTheFinishWaitsReturnsTheFailure(t *
 	listen.failure, listen.isFinishHeld = errServerDown, true
 	use := dictate.New(dictate.Deps{Sessions: &sessions{token: "session-1"}, Audio: newSound("OggS one"), Listener: listen, Usage: &allowance{}, Limits: &limits{}})
 
-	err := use.Dictate(ctx, dictation.Request{SourceID: "memo-1", Language: ""}, collect(&[]dictation.Transcript{}))
+	err := use.Dictate(ctx, dictation.Request{SourceID: "memo-1", Language: "en"}, collect(&[]dictation.Transcript{}))
 
 	if !errors.Is(err, errServerDown) || errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("err = %v, want the failure of the recognition before the deadline", err)

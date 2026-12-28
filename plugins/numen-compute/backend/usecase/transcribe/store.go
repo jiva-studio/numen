@@ -34,13 +34,20 @@ func (v Vault) findDoneVersion(ctx context.Context, path string) (domain.TextVer
 		if !isFound {
 			return "", false, nil
 		}
-		if version.PluginID == PluginID && version.File == version.Key+fileExtension {
+		if isTranscript(version) {
 			return listing.Live, true, nil
 		}
 		// gomutants:disable-next-line STATEMENT_REMOVE reason="the live version heads a chain the host checked for cycles, so the walk never meets an id twice"
 		delete(byID, id)
 		id = version.Source
 	}
+}
+
+func isTranscript(version domain.TextVersion) bool {
+	if version.PluginID == PluginID {
+		return version.File == version.Key+fileExtension
+	}
+	return version.Kind == textKind
 }
 
 // job is one recording being transcribed: its path, the hash of its bytes the transcript is kept under and its vault.

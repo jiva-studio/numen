@@ -54,7 +54,8 @@ const (
 )
 
 // App is the backend of the plugin: Mount registers its services, and HandleEvent transcribes the recordings the
-// file change feed names on each onFilesChanged event while Transcribe automatically is on.
+// file change feed names on each onFilesChanged event while Transcribe automatically is on and the
+// person chose Numen Compute to recognize speech.
 type App struct {
 	auto *feed.Automatic
 }
@@ -91,7 +92,7 @@ func (a *App) Mount(s *server.Server) error {
 		logFailure: stderr.ReportError,
 		location:   time.Local,
 	}, settings, newHTTPClient(), newStreamHTTPClient(), newFileHTTPClient())
-	transcriber, auto := buildTranscription(built.sessions, built.speech, openHost(endpoint))
+	transcriber, auto := buildTranscription(built, settings.GetLanguage, openHost(endpoint))
 	a.auto = auto
 	lifetime := context.Background()
 	watch, stopWatch := context.WithCancel(lifetime)
@@ -104,7 +105,7 @@ func (a *App) Mount(s *server.Server) error {
 	})
 	s.SetUpdateConfig(func(values map[string]string) {
 		settings.Apply(values)
-		auto.UpdateSettings(lifetime, values)
+		auto.Update(lifetime, settings.IsTranscriptionAutomatic())
 		built.offer.StartWatch(watch, identityTicks.C)
 	})
 	commands, err := newCommands(transcriber)
@@ -205,7 +206,7 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	allowance := usage.New(usage.Deps{Sessions: usageSignIn, Server: compute.New(httpClient)})
 	recognition := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams, Usage: allowance, Limits: limits})
 	return services{
-		provider: &provider{embed: embeddings, chat: chats, dictate: recognition, limits: limits, server: settings.GetServer, logFailure: machine.logFailure},
+		provider: &provider{embed: embeddings, chat: chats, dictate: recognition, limits: limits, server: settings.GetServer, language: settings.GetLanguage, logFailure: machine.logFailure},
 		sessions: sessions,
 		speech:   limitnotice.NewSpeechServer(compute.New(fileClient), limits),
 		offer:    offer,
@@ -238,7 +239,7 @@ func openHost(endpoint hostcall.Endpoint) hostClients {
 	}
 }
 
-func buildTranscription(sessions ports.AccessSessions, speech ports.SpeechServer, clients hostClients) (*transcribe.Transcriber, *feed.Automatic) {
+func buildTranscription(built services, getLanguage func() string, clients hostClients) (*transcribe.Transcriber, *feed.Automatic) {
 	var auto *feed.Automatic
 	transcriber := transcribe.New(transcribe.Deps{
 		Host: transcribe.Host{
@@ -250,9 +251,10 @@ func buildTranscription(sessions ports.AccessSessions, speech ports.SpeechServer
 			Format:       transcriptjson.Codec{},
 			NotifyRunEnd: func(ctx context.Context, vault domain.VaultID, path string) { auto.HandleRunEnd(ctx, vault, path) },
 		},
-		Sessions: sessions,
-		Server:   speech,
-		Report:   clients.report,
+		Sessions:    built.sessions,
+		Server:      built.speech,
+		GetLanguage: getLanguage,
+		Report:      clients.report,
 	})
 	feeds := func(id domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: clients.getFeed(id), Store: clients.getStore(id), Pending: pendingjson.Codec{}}

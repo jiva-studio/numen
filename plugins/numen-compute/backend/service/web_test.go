@@ -206,16 +206,16 @@ func TestAFailureOfTheProviderIsAnErrorWithoutTheLimit(t *testing.T) {
 	}
 }
 
-func TestTheWebToolsStayWithTranscriptionOn(t *testing.T) {
+func TestTheWebToolsStayWhileComputeRecognizesSpeech(t *testing.T) {
 	w := newWebTools(t, "session-1")
 	w.settings.Apply(map[string]string{
 		hostsettings.SettingServer: w.standURL + "/", hostsettings.SettingSignInServer: w.signIn.URL,
-		hostsettings.SettingOfferTranscriptionToAgent: "true",
+		hostsettings.SettingSpeechProvider: pluginID,
 	})
 	w.useCompute(t)
 
 	effects := w.listEffects(t)
 	if len(effects) != 3 || effects["web_search"] != tools.ReadOnly || effects["transcript_create"] != tools.ReadWrite {
-		t.Errorf("with transcription on the tools are %v, want transcript_create, web_search and web_fetch", effects)
+		t.Errorf("with Compute chosen for speech the tools are %v, want transcript_create, web_search and web_fetch", effects)
 	}
 }

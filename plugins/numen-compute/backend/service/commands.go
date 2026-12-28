@@ -2,10 +2,12 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/speechlanguage"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
 )
@@ -26,7 +28,9 @@ func newTranscribeCommand(transcriber *transcribe.Transcriber) command.Run {
 		if req.ItemID != "" && req.ItemID != computeItemID {
 			return command.Result{}, fmt.Errorf("%w: unknown transcription item %q", command.ErrBadArguments, req.ItemID)
 		}
-		if err := transcriber.Start(ctx, "", req.Path); err != nil {
+		if err := transcriber.Start(ctx, "", req.Path); errors.Is(err, speechlanguage.ErrUnsupported) {
+			return command.Result{}, fmt.Errorf("%w: %w", command.ErrUnavailable, err)
+		} else if err != nil {
 			return command.Result{}, err
 		}
 		return command.Result{Message: "transcribing " + req.Path, OpenedPath: ""}, nil
