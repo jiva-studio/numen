@@ -7,9 +7,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/google/uuid"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -73,8 +76,18 @@ func isPackedModel(req manifest.DependencyRequirement, name string) bool {
 	return req.Kind == manifest.DependencyKindModel && strings.HasSuffix(name, packedSuffix) && !strings.HasSuffix(name, ".tar"+packedSuffix)
 }
 
-func (p *FileProvisioner) unpackModel(ctx context.Context, packed string) (_ string, err error) {
-	defer func() { err = errors.Join(err, os.Remove(packed)) }()
+var errBadPacking = errors.New("the packed model cannot be read")
+
+func (p *FileProvisioner) unpackModel(ctx context.Context, packed string) (string, error) {
+	model, err := p.writeUnpacked(ctx, packed)
+	if err == nil || errors.Is(err, errBadPacking) {
+		return model, errors.Join(err, os.Remove(packed))
+	}
+	// The download is whole: as a partial one it is checked and used by the next try, and nothing is loaded again.
+	return "", errors.Join(err, os.Rename(packed, filepath.Join(filepath.Dir(packed), tempPrefix+uuid.NewString())))
+}
+
+func (p *FileProvisioner) writeUnpacked(ctx context.Context, packed string) (_ string, err error) {
 	file, err := os.Open(packed)
 	if err != nil {
 		return "", err
@@ -82,7 +95,7 @@ func (p *FileProvisioner) unpackModel(ctx context.Context, packed string) (_ str
 	defer closeAndJoin(&err, file)
 	unpacked, err := gzip.NewReader(file)
 	if err != nil {
-		return "", fmt.Errorf("%s: %w", packed, err)
+		return "", fmt.Errorf("%s: %w: %w", packed, errBadPacking, err)
 	}
 	dir, name := filepath.Split(strings.TrimSuffix(packed, packedSuffix))
 	root, err := os.OpenRoot(dir)
@@ -90,8 +103,19 @@ func (p *FileProvisioner) unpackModel(ctx context.Context, packed string) (_ str
 		return "", err
 	}
 	defer closeAndJoin(&err, root)
-	if _, err := atomicfile.Replace(ctx, root, name, newLimitReader(unpacked, p.cfg.MaxBytes), 0o644); err != nil {
+	if _, err := atomicfile.Replace(ctx, root, name, packedReader{newLimitReader(unpacked, p.cfg.MaxBytes)}, 0o644); err != nil {
 		return "", fmt.Errorf("unpacking %s: %w", packed, err)
 	}
 	return filepath.Join(dir, name), nil
+}
+
+// packedReader marks the failures to read the packed model, so that they differ from those to write the unpacked one.
+type packedReader struct{ from io.Reader }
+
+func (r packedReader) Read(into []byte) (int, error) {
+	count, err := r.from.Read(into)
+	if err != nil && !errors.Is(err, io.EOF) {
+		err = fmt.Errorf("%w: %w", errBadPacking, err)
+	}
+	return count, err
 }

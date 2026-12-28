@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"compress/gzip"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,6 +110,51 @@ func TestAFailedUnpackingStoresNoModel(t *testing.T) {
 			if _, state, err := provisioner.Resolve(req); err != nil || state != plugin.DependencyStateMissing {
 				t.Errorf("after the failure: %q, %v, want missing", state, err)
 			}
+			if stored := listStoredFiles(t, provisioner.cfg.Dir); slices.ContainsFunc(stored, func(path string) bool {
+				return filepath.Ext(path) == ".gz" || strings.HasPrefix(filepath.Base(path), tempPrefix)
+			}) {
+				t.Errorf("the folder keeps the bad download: %v", stored)
+			}
 		})
+	}
+}
+
+func TestADownloadedModelThatCannotBeWrittenUnpackedIsNotDownloadedAgain(t *testing.T) {
+	packed := packModel(t, getEncoderBytes())
+	var ranges []string
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ranges = append(ranges, r.Header.Get("Range"))
+		http.ServeContent(w, r, "en-ru.tzf.gz", time.Time{}, bytes.NewReader(packed))
+	}))
+	defer server.Close()
+	provisioner := newTestProvisioner(t, false)
+	provisioner.cfg.Client = server.Client()
+	req := newModelRequirement(server.URL+"/en-ru.tzf.gz", packed)
+	dir, err := provisioner.getDir(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A folder with a file in it cannot be replaced by the unpacked model.
+	blocked := filepath.Join(dir, "en-ru.tzf")
+	if err := errors.Join(os.MkdirAll(blocked, 0o755), os.WriteFile(filepath.Join(blocked, "file"), nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provisioner.Provision(t.Context(), req, nil); err == nil {
+		t.Fatal("the model was written over a folder")
+	}
+	if err := os.RemoveAll(blocked); err != nil {
+		t.Fatal(err)
+	}
+
+	resolved, err := provisioner.Provision(t.Context(), req, nil)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readModelFile(t, resolved.PrimaryPath); !bytes.Equal(got, getEncoderBytes()) {
+		t.Errorf("the model holds %q, want it whole", got)
+	}
+	if want := []string{"", fmt.Sprintf("bytes=%d-", len(packed))}; !slices.Equal(ranges, want) {
+		t.Errorf("Range headers = %q, want %q", ranges, want)
 	}
 }
