@@ -57,8 +57,8 @@ func TestWriteJSON_ReturnsNoContentForAScaleThatIsNoNumber(t *testing.T) {
 func TestAddNotice_KeepsTheEarlierNotices(t *testing.T) {
 	t.Parallel()
 	var target settings.File
-	target.AddNotice("first", nil)
-	target.AddNotice("second", map[string]string{"path": "app"})
+	target.AddNotice("first", nil, nil)
+	target.AddNotice("second", map[string]string{"path": "app"}, nil)
 	want := []settingsdomain.Notice{{Text: "first"}, {Text: "second", Params: map[string]string{"path": "app"}}}
 	if !reflect.DeepEqual(target.Header.Notices, want) {
 		t.Errorf("the notices are %v", target.Header.Notices)

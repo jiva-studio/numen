@@ -16,13 +16,8 @@ const (
 )
 
 // AddNotice records one line about the file's contents, shown to the user: text is the key of a sentence of the core
-// and params are its values.
-func (f *File) AddNotice(text string, params map[string]string) {
-	f.AddFailure(text, params, nil)
-}
-
-// AddFailure records a line as AddNotice does, with the technical error behind it.
-func (f *File) AddFailure(text string, params map[string]string, cause error) {
+// and params are its values. cause is the technical error behind it, nil for none.
+func (f *File) AddNotice(text string, params map[string]string, cause error) {
 	f.Header.Notices = append(f.Header.Notices, settingsdomain.Notice{Text: text, Params: params, Cause: cause})
 }
 
@@ -41,18 +36,18 @@ func ListNoticeTexts(notices []settingsdomain.Notice) []string {
 
 func (f *File) addValueNotice(path string, err error) {
 	if outside, isOutside := errors.AsType[*settingsdomain.RangeError](err); isOutside {
-		f.AddNotice("settings.valueIgnored.outOfRange", map[string]string{paramPath: path, paramValue: outside.Number, "min": outside.Min, "max": outside.Max})
+		f.AddNotice("settings.valueIgnored.outOfRange", map[string]string{paramPath: path, paramValue: outside.Number, "min": outside.Min, "max": outside.Max}, nil)
 		return
 	}
 	if option, isOption := errors.AsType[*settingsdomain.OptionError](err); isOption {
-		f.AddNotice(getOptionText(option), map[string]string{paramPath: path, paramValue: option.Value, "registry": option.Registry})
+		f.AddNotice(getOptionText(option), map[string]string{paramPath: path, paramValue: option.Value, "registry": option.Registry}, nil)
 		return
 	}
 	if text := getValueText(err); text != valueIgnored {
-		f.AddNotice(text, map[string]string{paramPath: path})
+		f.AddNotice(text, map[string]string{paramPath: path}, nil)
 		return
 	}
-	f.AddFailure(valueIgnored, map[string]string{paramPath: path}, err)
+	f.AddNotice(valueIgnored, map[string]string{paramPath: path}, err)
 }
 
 func getOptionText(option *settingsdomain.OptionError) string {
@@ -87,13 +82,13 @@ func (f *File) addRowNotice(path string, issue settingsdomain.RowIssue) {
 	switch {
 	case isBeyondMax:
 		params["max"] = limit.Max
-		f.AddNotice("settings.rowIgnored.tooMany", params)
+		f.AddNotice("settings.rowIgnored.tooMany", params, nil)
 	case isUnknown:
 		params["connection"] = option.Value
-		f.AddNotice("settings.rowIgnored.unknownConnection", params)
+		f.AddNotice("settings.rowIgnored.unknownConnection", params, nil)
 	case errors.Is(issue.Reason, settingsdomain.ErrRepeatedRow):
-		f.AddNotice("settings.rowIgnored.repeated", params)
+		f.AddNotice("settings.rowIgnored.repeated", params, nil)
 	default:
-		f.AddFailure("settings.rowIgnored", params, issue.Reason)
+		f.AddNotice("settings.rowIgnored", params, issue.Reason)
 	}
 }

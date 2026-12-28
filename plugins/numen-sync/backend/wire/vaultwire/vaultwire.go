@@ -123,7 +123,7 @@ func (v *VaultList) getAPIVaults(ctx context.Context, vaults []listvaults.Vault)
 	for i, one := range vaults {
 		listed[i] = getAPIVault(one)
 		if one.Problem != nil {
-			listed[i].Problem = v.failures.Describe(ctx, "read vault "+string(one.Local.ID), one.Problem).Message
+			listed[i].Problem = v.failures.Describe(ctx, "ListVaults "+string(one.Local.ID), one.Problem).Message
 		}
 	}
 	return listed
