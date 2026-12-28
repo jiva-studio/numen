@@ -93,7 +93,7 @@ func getMillis(samples, rate int) int {
 	return int(int64(samples) * 1000 / int64(rate))
 }
 
-func readSigned(raw []byte) int64 {
+func readSignedSample(raw []byte) int64 {
 	var value int64
 	for i, one := range raw {
 		value |= int64(one) << (8 * i)
@@ -105,7 +105,7 @@ func readSigned(raw []byte) int64 {
 }
 
 func readInt16(raw []byte) float32 {
-	return float32(readSigned(raw[:2])) / (1 << 15)
+	return float32(readSignedSample(raw[:2])) / (1 << 15)
 }
 
 // MixInt16 returns the mean of the channels of the first moments of raw, interleaved samples of 16 bits.

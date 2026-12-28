@@ -129,7 +129,7 @@ func (f wavFormat) readSample(raw []byte) float32 {
 	case f.bits == 16:
 		return readInt16(raw)
 	case f.bits == 24:
-		return float32(readSigned(raw[:3])) / (1 << 23)
+		return float32(readSignedSample(raw[:3])) / (1 << 23)
 	}
-	return float32(readSigned(raw[:4])) / (1 << 31)
+	return float32(readSignedSample(raw[:4])) / (1 << 31)
 }
