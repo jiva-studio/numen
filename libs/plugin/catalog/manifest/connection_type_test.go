@@ -97,6 +97,8 @@ func TestAConnectionTypeThatTheApplicationCannotUseIsRefused(t *testing.T) {
 		"an operation in capitals":      {`{"id":"x","title":"T","operations":["Complete"]}`, "is not lowercase words joined by dots"},
 		"an operation twice":            {`{"id":"x","title":"T","operations":["llm.complete","llm.complete"]}`, "is listed twice"},
 		"a field key with a dash":       {head + `,"fields":[{"key":"base-url","type":"string","title":"A"}]}`, "field key"},
+		"a language that is no tag":     {head + `,"languages":["english"]}`, "is no BCP-47 tag"},
+		"a language declared twice":     {head + `,"languages":["en","ru","en"]}`, "language \"en\" is declared twice"},
 		"a row field key with a dash":   {head + `,"rowFields":[{"key":"base-url","type":"string","title":"A"}]}`, "row field key"},
 		"a row field of numbers":        {head + `,"rowFields":[{"key":"a","type":"number","title":"A"}]}`, "is a row field and is not a string or an enum"},
 		"a row field enum without list": {head + `,"rowFields":[{"key":"a","type":"enum","title":"A"}]}`, "is an enum with neither options nor optionsFrom"},

@@ -55,7 +55,7 @@ const (
 )
 
 // App is the backend of the plugin: Mount registers its services, and HandleEvent transcribes the recordings the
-// file change feed names on each onFilesChanged event while Transcribe automatically is on.
+// file change feed names on each onFilesChanged event while hostsettings.Store.IsTranscriptionAutomatic.
 type App struct {
 	auto *feed.Automatic
 }
@@ -72,9 +72,8 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 }
 
 // Mount serves the provider of the connection type, the handler of app:file.createText, the agent tools and the service
-// of the plugin on s. The
-// plugin signs in with the identity the host keeps, at the sign-in server of the settings, and calls the Compute
-// server of the settings. The transcriptions end with s.
+// of the plugin on s. The plugin signs in with the identity the host keeps, at the sign-in server of the settings, and
+// calls the Compute server of the settings. The transcriptions end with s.
 func (a *App) Mount(s *server.Server) error {
 	endpoint, err := s.GetHostEndpoint()
 	if err != nil {
@@ -90,8 +89,8 @@ func (a *App) Mount(s *server.Server) error {
 		tools:      tools.NewHostClient(endpoint),
 		report:     stderr.ReportError,
 		logFailure: stderr.ReportError,
-	}, settings, newHTTPClient(), newStreamHTTPClient(), newFileHTTPClient())
-	transcriber, auto := buildTranscription(built.sessions, built.speech, openHost(endpoint))
+	}, settings, newHTTPClient(), newStreamHTTPClient(), newStreamHTTPClient())
+	transcriber, auto := buildTranscription(built, settings.GetLanguage, openHost(endpoint))
 	a.auto = auto
 	lifetime := context.Background()
 	watch, stopWatch := context.WithCancel(lifetime)
@@ -104,7 +103,7 @@ func (a *App) Mount(s *server.Server) error {
 	})
 	s.SetUpdateConfig(func(values map[string]string) {
 		settings.Apply(values)
-		auto.UpdateSettings(lifetime, values)
+		auto.Update(lifetime, settings.IsTranscriptionAutomatic())
 		built.offer.StartWatch(watch, identityTicks.C)
 	})
 	commands, err := newCommands(transcriber)
@@ -145,14 +144,7 @@ func newHTTPClient() *http.Client {
 
 func newStreamHTTPClient() *http.Client {
 	// No timeout: a chat streams for as long as the model writes, and the chat bounds how long the server stays silent;
-	// a dictation streams for as long as the session is written.
-	return &http.Client{
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-}
-
-func newFileHTTPClient() *http.Client {
-	// No timeout: a recording of hours is sent and heard for as long as that takes; Close of the plugin ends it.
+	// a dictation streams for as long as the session is written, and a recording of hours takes hours to send.
 	return &http.Client{
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
@@ -202,7 +194,7 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	chats := chat.New(chat.Deps{Sessions: sessions, Live: sessions, Server: streams, IsChosen: offer.IsAvailable})
 	limits := limitnotice.New(machine.health, machine.report)
 	allowance := usage.New(usage.Deps{Sessions: usageSignIn, Server: compute.New(httpClient)})
-	recognition := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams, Usage: allowance, Limits: limits})
+	recognition := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams, Usage: allowance, Limits: limits, GetLanguage: settings.GetLanguage})
 	return services{
 		provider: &provider{embed: embeddings, chat: chats, dictate: recognition, limits: limits, server: settings.GetServer, logFailure: machine.logFailure},
 		sessions: sessions,
@@ -237,21 +229,21 @@ func openHost(endpoint hostcall.Endpoint) hostClients {
 	}
 }
 
-func buildTranscription(sessions ports.AccessSessions, speech ports.SpeechServer, clients hostClients) (*transcribe.Transcriber, *feed.Automatic) {
+func buildTranscription(built services, getLanguage func() string, clients hostClients) (*transcribe.Transcriber, *feed.Automatic) {
 	var auto *feed.Automatic
 	transcriber := transcribe.New(transcribe.Deps{
 		Host: transcribe.Host{
 			Files: clients.files,
 			GetVault: func(id domain.VaultID) transcribe.Vault {
-				return transcribe.Vault{Folder: clients.getStore(id), Texts: clients.getTexts(id)}
+				return transcribe.Vault{Folder: clients.getStore(id), Texts: clients.getTexts(id), Format: transcriptjson.Codec{}}
 			},
 			Tasks:        clients.tasks,
-			Format:       transcriptjson.Codec{},
 			NotifyRunEnd: func(ctx context.Context, vault domain.VaultID, path string) { auto.HandleRunEnd(ctx, vault, path) },
 		},
-		Sessions: sessions,
-		Server:   speech,
-		Report:   clients.report,
+		Sessions:    built.sessions,
+		Server:      built.speech,
+		GetLanguage: getLanguage,
+		Report:      clients.report,
 	})
 	feeds := func(id domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: clients.getFeed(id), Store: clients.getStore(id), Pending: pendingjson.Codec{}}

@@ -2,8 +2,8 @@
 import type { SettingValue } from '@/entities/plugin-settings'
 import type { TextKey } from '@/shared/lib/t'
 
-/** How a setting is changed: a switch in its row, or a sheet of options. */
-export type SettingEditor = 'switch' | 'options'
+/** How a setting is changed: a switch in its row, a sheet of options, or a page of options with a field that finds one. */
+export type SettingEditor = 'switch' | 'options' | 'page'
 
 /** The unit of a number: seconds, characters or tokens. */
 export type SettingUnit = 's' | 'characters' | 'tokens'
@@ -17,7 +17,8 @@ export type ListedOption =
 /**
  * A setting a section shows, named `<plugin id>/<key>`. What it does not give comes from the manifest: the title,
  * the default, the options, and the editor its type implies. A `preview` names the preview the sheet draws above the
- * options, among those the screen is given.
+ * options, among those the screen is given. The words of an option have the key `<optionTexts>.<value>`; an option
+ * without them keeps the title it declares.
  */
 export interface ListedSetting {
   readonly setting: string
@@ -26,6 +27,7 @@ export interface ListedSetting {
   readonly default?: SettingValue
   readonly editor?: SettingEditor
   readonly options?: readonly ListedOption[]
+  readonly optionTexts?: 'dictation.providers' | 'dictation.languages'
   readonly unit?: SettingUnit
   readonly preview?: string
 }
@@ -38,14 +40,7 @@ export interface SectionGroup {
 
 /** The blocks the app draws itself, by name. */
 type SectionBlock =
-  | 'account'
-  | 'subscription'
-  | 'theme'
-  | 'language'
-  | 'tabTransition'
-  | 'sync'
-  | 'search'
-  | 'dictationLanguage'
+  'account' | 'subscription' | 'theme' | 'language' | 'tabTransition' | 'sync' | 'search'
 
 /** One section of the settings: its own blocks, then the listed settings; a setting not listed is not shown. */
 export interface Section {

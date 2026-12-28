@@ -6,25 +6,33 @@ import type { MobileClients } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import type { NumenCorePlugin } from '@/shared/api/numenCore'
 import { t } from '@/shared/lib/t'
-import type { DictationLanguage } from '../lib/language'
 
 const SHELL = 'app'
 const MICROPHONE_DENIED = 'microphone-denied'
 
-/** The current recognition of one stretch of speech. */
+/**
+ * The current recognition of one stretch of speech. `openText` is heard after a final text, and the next frame
+ * replaces it.
+ */
 export interface DictationFrame {
   readonly text: string
   readonly isFinal: boolean
+  readonly openText: string
 }
 
 /** The line Numen Compute reports about its reached limit, or nothing when it reports none. */
 type ReadLimitLine = () => Promise<string | undefined>
+
+const isModelMissing = ({ failures }: ConnectionCallFailure): boolean =>
+  failures.every((one) => one.code === 'unavailable') &&
+  failures.some((one) => one.retryAfterMs !== undefined)
 
 async function getFailureLine(
   failure: ConnectionCallFailure,
   readLimitLine: ReadLimitLine,
 ): Promise<string> {
   if (failure.error === 'noConnection') return t('dictation.noConnection')
+  if (isModelMissing(failure)) return t('dictation.modelDownloading')
   switch (failure.failures.at(-1)?.code) {
     case 'rateLimited':
       return (await readLimitLine()) ?? t('dictation.limitReached')
@@ -37,7 +45,10 @@ async function getFailureLine(
   }
 }
 
-/** Opens the native microphone and reads the recognition through a core connection. */
+/**
+ * Opens the native microphone and reads the recognition through a core connection. An unavailable connection that
+ * gives the time to ask again is one whose speech model is downloading.
+ */
 export function createDictationApi(
   rpc: MobileClients['connectionCalls'],
   capture: Pick<NumenCorePlugin, 'openAudio' | 'closeAudio' | 'addListener'>,
@@ -73,11 +84,11 @@ export function createDictationApi(
       sourceId: string,
       signal: AbortSignal,
       onFrame: (frame: DictationFrame) => void,
-      language: DictationLanguage = 'auto',
+      language = '',
     ) {
       const request = create(speech.DictateRequestSchema, {
         sourceId,
-        language: language === 'auto' ? '' : language,
+        language,
       })
       try {
         const frames = client.call(
@@ -95,8 +106,8 @@ export function createDictationApi(
             return next.value.ok
               ? asValue(null)
               : asFailure(await getFailureLine(next.value.error, readLimitLine))
-          const { text, isFinal } = fromBinary(speech.DictateFrameSchema, next.value)
-          onFrame({ text, isFinal })
+          const { text, isFinal, openText } = fromBinary(speech.DictateFrameSchema, next.value)
+          onFrame({ text, isFinal, openText })
         }
       } catch (error) {
         return asFailure(formatError(error) || t('dictation.notStarted'))

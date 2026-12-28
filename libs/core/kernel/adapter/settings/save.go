@@ -358,6 +358,12 @@ func (f *Files) GetDeclaration() *AppDeclaration {
 	return f.declaration
 }
 
+// SetDefaults gives settings of the application the defaults of this application, by key. A composition root calls it before
+// the first read.
+func (f *Files) SetDefaults(defaults map[string]string) {
+	f.declaration = replaceDefaults(f.declaration, defaults)
+}
+
 func (f *Files) run(path string, work func(path string) error) (uint64, error) {
 	if f == nil {
 		return 0, ErrNoFiles

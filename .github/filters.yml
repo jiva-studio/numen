@@ -119,6 +119,7 @@ plugins_all: &plugins_all
   - *ui_lib
   - .github/actions/build-ui/**
   - .github/workflows/plugins.yml
+  - .github/workflows/plugin-native.yml
   - plugins/*
   - plugins/.example/**
   - '!**/*.md'
@@ -266,6 +267,11 @@ mobile:
   - plugins/engines-embeddings/manifest.json
   - plugins/engines-embeddings/go.mod
   - plugins/engines-embeddings/backend/**
+  - plugins/engines-speech/*.go
+  - plugins/engines-speech/manifest.json
+  - plugins/engines-speech/go.mod
+  - plugins/engines-speech/backend/**
+  - plugins/engines-speech/native/**
   - plugins/views-plex-graph/*.go
   - plugins/views-plex-graph/manifest.json
   - plugins/views-plex-graph/go.mod

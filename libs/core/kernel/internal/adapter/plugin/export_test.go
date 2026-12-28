@@ -49,7 +49,9 @@ func GetLaunch(r *Registry, p manifest.DiscoveredPlugin) supervision.Launch {
 func GetSupervisors(r *Registry) *supervision.Supervisors { return r.sups }
 
 // SetPerformance sets the performance limits the push holds, without pushing them.
-func SetPerformance(c *ConfigPush, performance plugindomain.Performance) { c.performance = performance }
+func SetPerformance(c *ConfigPush, performance plugindomain.Performance) {
+	c.profile.SetPerformance(performance)
+}
 
 func GetDelivery(c *ConfigPush) *delivery.Delivery { return c.delivery }
 

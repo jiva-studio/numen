@@ -33,8 +33,5 @@
   "setting.signInServer.description": "Address of the server this device signs in to for Compute",
   "setting.transcribeAutomatically": "Transcribe automatically",
   "setting.transcribeAutomatically.description": "Transcribe every recording that has no transcript",
-  "setting.transcribeAutomatically.details": "Transcribe every recording in the vault that has no transcript of Numen Compute. With Audio Transcription also set to transcribe automatically, each recording is transcribed twice.",
-  "setting.offerTranscriptionToAgent": "Transcribe with Numen Compute",
-  "setting.offerTranscriptionToAgent.description": "The agent transcribes recordings in Numen Compute",
-  "setting.offerTranscriptionToAgent.details": "The agent transcribes recordings in Numen Compute instead of on this device."
+  "setting.transcribeAutomatically.details": "Transcribe every recording in the vault that has no transcript, while Speech recognition is set to Numen Compute."
 }

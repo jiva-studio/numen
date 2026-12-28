@@ -557,6 +557,7 @@ describe('the handlers of shared commands', () => {
     request.runPluginCommand.mockResolvedValue({
       error: WIRE_ERROR_CODE.INTERNAL,
       message: 'no such version',
+      pluginId: 'org.example.ibis',
     })
 
     expect(
@@ -564,7 +565,12 @@ describe('the handlers of shared commands', () => {
         { pluginId: 'org.example.ink', command: 'app:version.delete' },
         { path: 'a.mp3', values: {} },
       ),
-    ).toStrictEqual({ ok: false, error: 'no such version', params: {} })
+    ).toStrictEqual({
+      ok: false,
+      error: 'no such version',
+      params: {},
+      pluginId: 'org.example.ibis',
+    })
   })
 })
 

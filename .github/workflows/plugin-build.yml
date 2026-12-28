@@ -62,8 +62,19 @@ on:
 permissions: {}
 
 jobs:
+  native:
+    name: Native libraries
+    if: inputs.monorepo
+    uses: ./.github/workflows/plugin-native.yml
+    with:
+      ref: ${{ inputs.ref }}
+    permissions:
+      contents: read
+
   build:
     name: Build plugins
+    needs: [native]
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -209,6 +220,13 @@ jobs:
             rm -f "$vite_config"
           fi
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.monorepo
+        with:
+          pattern: native-library-*
+          merge-multiple: true
+          path: plugins
+
       - id: package
         name: Cross-compile backends and package archives
         env:
@@ -270,6 +288,12 @@ jobs:
                     go build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" \
                     -o "$stage/bin/${plugin_name}${exe}" ./backend
                 )
+                # A native library of the plugin goes in with its license, executable so that the macOS bundle signs it.
+                if [ -d "$plugin_dir/library" ]; then
+                  mkdir -p "$stage/library"
+                  cp -r "$plugin_dir/library/${goos}_${goarch}" "$stage/library/"
+                  find "$stage/library" -name '*.dylib' -exec chmod +x {} +
+                fi
                 pack_archive "$plugin_dir" "$out_dir/${plugin_name}-${os_name}-${arch_name}.tar.gz" "$stage"
                 rm -rf "$stage"
               done
@@ -309,6 +333,8 @@ jobs:
   attest:
     name: Attest and publish
     needs: [build]
+    # A plugin of another repository skips the native libraries, and a skipped job skips those after it without this.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

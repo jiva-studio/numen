@@ -175,6 +175,10 @@ describe('the filters of the changed areas', () => {
     assert.ok(!areas.includes('plugin_files'))
   })
 
+  it('runs the plugins for a change to the workflow that builds the native libraries', () => {
+    assert.ok(getAreas('.github/workflows/plugin-native.yml').includes('plugins_all'))
+  })
+
   it('runs what reads the Go SDK and not the window frontend', () => {
     const areas = getAreas('libs/plugin/sdk-go/host/store.go')
     assert.ok(areas.includes('sdk_go'))

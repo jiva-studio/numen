@@ -115,21 +115,45 @@ func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries s
 	for _, one := range f.getDeclaration().manifest.Settings {
 		path := settingsdomain.GetAppPath(one.Key)
 		value, found := NewValues(f).GetValue(path...)
-		if !found || value == one.Default {
+		if !found {
+			continue
+		}
+		fallback := getFallback(one, registries)
+		if value == one.Default {
+			resetToFallback(f, one, fallback)
 			continue
 		}
 		if err := settingsdomain.CheckValue(declared, registries, path, value); err != nil {
 			f.resetApp(one)
+			resetToFallback(f, one, fallback)
 			option, isOption := errors.AsType[*settingsdomain.OptionError](err)
-			if !isOption {
+			if !isOption || one.Default == nil {
 				f.addValueNotice(strings.Join(path, "."), err)
 				continue
 			}
 			f.AddNotice("settings.defaultApplied", map[string]string{
-				paramPath: strings.Join(path, "."), paramValue: option.Value, "registry": option.Registry, "default": fmt.Sprint(one.Default),
+				paramPath: strings.Join(path, "."), paramValue: option.Value, "registry": option.Registry, "default": fmt.Sprint(fallback),
 			})
 		}
 	}
+}
+
+func resetToFallback(f *File, declared manifest.Setting, fallback any) {
+	if fallback != declared.Default {
+		f.Sections.reset(declared.Key, fallback)
+	}
+}
+
+func getFallback(declared manifest.Setting, registries settingsdomain.Registries) any {
+	fallback, isText := declared.Default.(string)
+	if !isText || declared.OptionsFrom == "" || registries == nil {
+		return declared.Default
+	}
+	options, _ := registries(declared.OptionsFrom)
+	if len(options) == 0 || slices.Contains(options, fallback) {
+		return declared.Default
+	}
+	return options[0]
 }
 
 func (f *File) resetApp(declared manifest.Setting) {
@@ -163,4 +187,23 @@ type RegistryOptions func(name string) (manifest.SettingOptions, bool)
 
 func (r RegistryOptions) ListRegistryOptions(name string) (manifest.SettingOptions, bool) {
 	return r(name)
+}
+
+// GetProviderSettings returns the sections of the app that choose a provider, with their values in force.
+func (v Values) GetProviderSettings() settingsdomain.ProviderSettings {
+	declared := v.file.getDeclaration().manifest.Settings
+	providers := settingsdomain.ProviderSettings{}
+	for _, one := range declared {
+		if section, name, _ := strings.Cut(one.Key, "."); name == settingsdomain.ProviderName {
+			providers[section] = map[string]any{}
+		}
+	}
+	for _, one := range declared {
+		section, name, _ := strings.Cut(one.Key, ".")
+		values, isProvider := providers[section]
+		if value, found := v.GetValue(settingsdomain.GetAppPath(one.Key)...); isProvider && found {
+			values[name] = value
+		}
+	}
+	return providers
 }

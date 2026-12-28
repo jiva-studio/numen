@@ -40,7 +40,7 @@ func (u *ApplySettingsFile) Execute(ctx context.Context) (AppliedSettings, error
 		return AppliedSettings{}, err
 	}
 	compute := u.resolve.Execute(read.Profile)
-	u.apply.Execute(ctx, read.Plugins, getPluginPerformance(compute, read.Device))
+	u.apply.Execute(ctx, read.Plugins, getPluginPerformance(compute, read.Device), read.Providers)
 	return AppliedSettings{Compute: compute, Notices: read.Notices}, nil
 }
 

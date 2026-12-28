@@ -26,6 +26,10 @@ var (
 	// ErrBadArguments is a call whose arguments the command cannot run with. A handler wraps it with
 	// what is wrong.
 	ErrBadArguments = errors.New("the arguments do not fit the command")
+	// ErrUnavailable is a command the plugin cannot start now, such as one whose model is not there. A handler wraps
+	// it with what is missing. For a shared command the person picked no handler of, the host then runs the handler of
+	// another plugin.
+	ErrUnavailable = errors.New("the command cannot start now")
 	// ErrDuplicate is a second command added under an id.
 	ErrDuplicate = errors.New("a command of that id is already added")
 )
@@ -99,7 +103,7 @@ func (e *FailedError) Unwrap() error { return e.Err }
 
 // Handler runs the commands a plugin declares. On failure it returns an error
 // whose text is shown to the user: ErrUnknownCommand for a command it does not
-// run and ErrBadArguments for arguments it cannot run with.
+// run, ErrBadArguments for arguments it cannot run with and ErrUnavailable for a command it cannot start now.
 type Handler interface {
 	RunCommand(ctx context.Context, request Request) (Result, error)
 }
@@ -200,6 +204,8 @@ func getErrorCode(err error) v1.ErrorCode {
 		return v1.ErrorCode_ERROR_CODE_NOT_FOUND
 	case errors.Is(err, ErrBadArguments):
 		return v1.ErrorCode_ERROR_CODE_INVALID
+	case errors.Is(err, ErrUnavailable):
+		return v1.ErrorCode_ERROR_CODE_UNAVAILABLE
 	default:
 		return v1.ErrorCode_ERROR_CODE_INTERNAL
 	}

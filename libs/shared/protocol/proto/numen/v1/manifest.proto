@@ -231,6 +231,9 @@ message ManifestConnectionType {
   // row_fields are the values a row that names a connection of the type holds besides the connection,
   // such as a model. The core hands them to the provider as the options of the call.
   repeated ManifestConnectionField row_fields = 6;
+  // languages are the BCP-47 tags of the languages the type works in, such as those it recognizes in speech; empty for a
+  // type that depends on no language. A tag has a region only where the type tells the regions of the language apart.
+  repeated string languages = 7;
 }
 
 // ManifestOperation titles an operation a connection type serves.

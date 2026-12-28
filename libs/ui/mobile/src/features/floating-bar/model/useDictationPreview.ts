@@ -1,10 +1,12 @@
 import { ref, shallowRef, watch, type Ref } from 'vue'
+import { getMonotonicNow } from '@numen/ui'
+import { getPreviewParts, type PreviewPart } from '../lib/preview'
+import { createTypedWords, getLastAnimation, updateWords, type TypedWord } from '../lib/typing'
 
+/** What is drawn over the field, and the id of the letter or the word whose animation ends last. */
 interface DraftPreview {
-  readonly id: number
-  readonly before: string
-  readonly parts: readonly string[]
-  readonly lastWord: number
+  readonly parts: readonly PreviewPart[]
+  readonly lastId: number
 }
 
 interface Recognition {
@@ -12,22 +14,18 @@ interface Recognition {
   readonly start: number
 }
 
-function getChangedWordStart(previous: string, draft: string, start: number): number {
-  let offset = start
-  while (offset < previous.length && previous[offset] === draft[offset]) offset++
-  while (offset > start && !/\s/u.test(draft.slice(offset - 1, offset + 1))) offset--
-  return offset
-}
-
-/** Shows new recognition words while their opacity rises. */
+/** Shows the words of a dictation letter by letter, while the field already holds the whole text. */
 export function useDictationPreview(
   text: Ref<string>,
   getRecognition: () => Recognition | undefined,
   field: Readonly<Ref<HTMLTextAreaElement | null>>,
+  getNow: () => number = getMonotonicNow,
 ) {
   const preview = shallowRef<DraftPreview | null>(null)
   const scrollTop = ref(0)
-  let id = 0
+  let words: readonly TypedWord[] = []
+  let lastId = 0
+  const createId = () => ++lastId
 
   function clear(): void {
     preview.value = null
@@ -43,18 +41,14 @@ export function useDictationPreview(
       clear()
       return
     }
-    const start = getChangedWordStart(previous, draft, recognition.start)
-    const parts = draft.slice(start).match(/\s+|\S+/gu) ?? []
-    // Stryker disable next-line ArithmeticOperator: an index past the end reads nothing, which the loop below skips as a blank
-    let lastWord = parts.length - 1
-    // Stryker disable next-line OptionalChaining: lastWord stays inside parts while it is 0 or more, so the read never meets nothing
-    while (lastWord >= 0 && !parts[lastWord]?.trim()) lastWord--
-    if (lastWord < 0) {
-      clear()
-      return
-    }
-    // Stryker disable next-line UpdateOperator: the id only has to differ from the one before, so counting down works as counting up
-    preview.value = { id: ++id, before: draft.slice(0, start), parts, lastWord }
+    const { start } = recognition
+    const now = getNow()
+    const drawn = preview.value ? words : createTypedWords(previous.slice(start), createId)
+    words = updateWords(drawn, draft.slice(start), { now, createId })
+    const last = getLastAnimation(words, now)
+    preview.value = last
+      ? { parts: getPreviewParts(draft.slice(0, start), words), lastId: last.id }
+      : null
   })
   watch(preview, onScroll, { flush: 'post' })
 

@@ -106,8 +106,8 @@ func TestApplyToPluginsSubscribesTheHostOnce(t *testing.T) {
 		Codec: jsonCodec{}, Config: host, Write: write, Notify: newNotifier(host, nil, nil), Subscribe: subscribe, Hosts: hosts, Key: key,
 	})
 
-	apply.Execute(t.Context(), map[string]map[string]any{"org.example.scans": {"depth": 2.0}}, plugin.Performance{Profile: "fast"})
-	apply.Execute(t.Context(), nil, plugin.Performance{Profile: "fast"})
+	apply.Execute(t.Context(), map[string]map[string]any{"org.example.scans": {"depth": 2.0}}, plugin.Performance{Profile: "fast"}, nil)
+	apply.Execute(t.Context(), nil, plugin.Performance{Profile: "fast"}, nil)
 	feed <- []settingsdomain.Setting{setting(`4`, "org.example.scans", "depth")}
 	hosts.Unsubscribe(key)
 
@@ -131,7 +131,7 @@ func TestApplyToPluginsSavesWhatAPluginChanges(t *testing.T) {
 	apply := settings.NewApplyToPlugins(settings.ApplyToPluginsDeps{
 		Codec: jsonCodec{}, Config: host, Write: write, Notify: newNotifier(host, nil, nil), Hosts: &settings.HostSubscriptions{},
 	})
-	apply.Execute(t.Context(), nil, plugin.Performance{Profile: "fast"})
+	apply.Execute(t.Context(), nil, plugin.Performance{Profile: "fast"}, nil)
 
 	err := host.persist("org.example.scans", "depth", 5)
 
@@ -147,7 +147,7 @@ func TestAValueAPluginChangesThatHasNoJSONIsNotSaved(t *testing.T) {
 	apply := settings.NewApplyToPlugins(settings.ApplyToPluginsDeps{
 		Codec: failingCodec{}, Config: host, Write: write, Notify: newNotifier(host, nil, nil), Hosts: &settings.HostSubscriptions{},
 	})
-	apply.Execute(t.Context(), nil, plugin.Performance{Profile: "fast"})
+	apply.Execute(t.Context(), nil, plugin.Performance{Profile: "fast"}, nil)
 
 	err := host.persist("org.example.scans", "depth", unencodable)
 
@@ -211,5 +211,20 @@ func TestAPluginSettingThePluginRejectsIsReported(t *testing.T) {
 
 	if len(reported) != 2 || !errors.Is(reported[0], errRead) {
 		t.Errorf("the reports are %v, want both rejections", reported)
+	}
+}
+
+func TestAChangeOfTheChosenProviderReachesTheHost(t *testing.T) {
+	host := &pluginHost{}
+	chosen := settingsdomain.ProviderSettings{"speech": {"provider": "org.example.heron"}}
+	notify := settings.NewNotifyPlugins(settings.NotifyPluginsDeps{
+		Codec: jsonCodec{}, Apply: host.UpdatePluginSetting, Config: host,
+		Settings: hostFile{read: settingsdomain.HostSettings{Providers: chosen}}, Resolve: settings.NewResolveCompute(getEightCores()),
+	})
+
+	notify.Execute(t.Context(), []settingsdomain.Setting{setting(`"org.example.heron"`, "app", "speech", "provider")})
+
+	if len(host.providers) != 1 || host.providers[0].GetProvider("speech.dictate") != "org.example.heron" {
+		t.Errorf("the host was given %v, want the chosen provider", host.providers)
 	}
 }

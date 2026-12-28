@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Usage: unpack-plugin-archives.sh <archives-dir> <plugins-src-dir> <destination> <platform> <arch>
 # Unpacks verified plugin archives for one target platform into <destination>/<plugin>, combining
-# arm64 and amd64 binaries with lipo when <platform> is macos and <arch> is universal, and copies
+# arm64 and amd64 binaries with lipo and keeping the native libraries of both when <platform> is macos and <arch> is
+# universal, and copies
 # plugins-index.json from <plugins-src-dir>.
 set -euo pipefail
 
@@ -32,6 +33,7 @@ for p in "$plugins_src"/*; do
         tar -xzf "$amd_archive" -C "$tmp_amd"
         mv "$target_dir/bin/$name" "$target_dir/bin/${name}-arm64"
         lipo -create "$target_dir/bin/${name}-arm64" "$tmp_amd/bin/$name" -output "$target_dir/bin/$name"
+        if [[ -d $tmp_amd/library ]]; then cp -R "$tmp_amd/library" "$target_dir/"; fi
         rm -rf "$target_dir/bin/${name}-arm64" "$tmp_amd"
       fi
     elif [[ -f $uni_archive ]]; then

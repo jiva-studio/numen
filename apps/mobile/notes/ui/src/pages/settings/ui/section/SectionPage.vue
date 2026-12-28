@@ -7,14 +7,12 @@ import { computed, ref } from 'vue'
 import {
   ActionSheet,
   PageNote,
-  SearchableChoices,
   SettingsGroup,
   StatusCard,
   ValueRow,
 } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { SettingValue } from '@/entities/plugin-settings'
-import { DICTATION_LANGUAGES } from '@/features/dictation'
 import { SearchSettings } from '@/features/search-settings'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
@@ -53,17 +51,13 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const { settings, sync, subscription, problems } = props.screen
 const { writes } = settings
-const { tabTransition, language, appLanguage } = props.apis
+const { tabTransition, appLanguage } = props.apis
 const isTransitionOpen = ref(false)
 const isAppLanguageOpen = ref(false)
 const shownProblems = computed(() =>
   problems.shown.value.filter((one) => one.section === props.section.id),
 )
 const hasNoIdentity = computed(() => props.apis.state.identity.current.value === null)
-const languages = computed(() => [
-  { id: 'auto', text: t('settings.automatic') },
-  ...DICTATION_LANGUAGES.map((id) => ({ id, text: t(`dictation.languages.${id}`) })),
-])
 const appLanguages = computed(() => [
   { id: 'system', text: t('settings.automatic') },
   { id: 'en', text: 'English' },
@@ -77,10 +71,6 @@ const transitions = computed(() => [
 /* -------------------------------- Handlers -------------------------------- */
 function onLeaveAccount(): void {
   runInBackground(props.screen.account.devices.markSeen(), reportFailure)
-}
-
-function onChooseLanguage(id: string): void {
-  runInBackground(writes.writeLanguage(id), reportFailure)
 }
 
 function onChooseTransition(id: string): void {
@@ -184,18 +174,6 @@ function onWrite(name: string, value: SettingValue): void {
       :state="apis.state.search"
       @failure="emit('failure', $event)"
     />
-    <template v-else-if="block === 'dictationLanguage'">
-      <SearchableChoices
-        :model-value="language.language.value"
-        :label="t('settings.dictation.findLanguage')"
-        :items="languages"
-        data-testid="dictation-settings"
-        @update:model-value="onChooseLanguage"
-      />
-      <PageNote v-if="language.error.value" tone="alarm" role="alert">
-        {{ language.error.value }}
-      </PageNote>
-    </template>
   </template>
 
   <SettingGroups
@@ -203,6 +181,7 @@ function onWrite(name: string, value: SettingValue): void {
     :previews="apis.previews ?? {}"
     :plugins="settings.plugins.value"
     :changed="settings.changed"
+    @open="emit('open', $event)"
     @write="onWrite"
   />
   <PageNote v-if="settings.problem.value && section.groups" tone="alarm" role="alert">

@@ -64,6 +64,25 @@ describe('createBackendHandlers', () => {
     expect(deps.openFile).toHaveBeenCalledWith('talks/a.md')
   })
 
+  it('words the message as the plugin that answered, which may not be the one named', async () => {
+    const { deps, handlers } = createWith({
+      ok: true,
+      value: { message: 'command.transcribe', openedPath: '' },
+      params: {},
+      pluginId: 'md.other',
+    })
+
+    await handlers.runBackendHandler({
+      pluginId: 'md.ears',
+      command: 'app:file.createText',
+      target: TARGET,
+    })
+
+    expect(deps.writeMessage).toHaveBeenCalledWith('command.transcribe', 'info', {
+      source: { pluginId: 'md.other', params: {} },
+    })
+  })
+
   it('omits itemId when none is picked and skips empty message and openedPath', async () => {
     const { deps, handlers } = createWith({
       ok: true,

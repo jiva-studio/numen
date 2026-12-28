@@ -13,10 +13,12 @@ import (
 // fileExtension ends the name of a transcript in the plugin's folder: `<hash of the recording>.jsonl`.
 const fileExtension = ".jsonl"
 
-// Vault is where the transcripts of one vault are kept: the plugin's folder in its store and its text versions.
+// Vault is where the transcripts of one vault are kept: the plugin's folder in its store, its text
+// versions and the format of the selectors of the transcripts.
 type Vault struct {
 	Folder Folder
 	Texts  host.TextVersions
+	Format TextFormat
 }
 
 func (v Vault) findDoneVersion(ctx context.Context, path string) (domain.TextVersionID, bool, error) {
@@ -34,7 +36,7 @@ func (v Vault) findDoneVersion(ctx context.Context, path string) (domain.TextVer
 		if !isFound {
 			return "", false, nil
 		}
-		if version.PluginID == PluginID && version.File == version.Key+fileExtension {
+		if isTranscript(version) {
 			return listing.Live, true, nil
 		}
 		// gomutants:disable-next-line STATEMENT_REMOVE reason="the live version heads a chain the host checked for cycles, so the walk never meets an id twice"
@@ -43,9 +45,17 @@ func (v Vault) findDoneVersion(ctx context.Context, path string) (domain.TextVer
 	}
 }
 
-// job is one recording being transcribed: its path, the hash of its bytes the transcript is kept under and its vault.
+func isTranscript(version domain.TextVersion) bool {
+	if version.PluginID == PluginID {
+		return version.File == version.Key+fileExtension
+	}
+	return version.Kind == textKind
+}
+
+// job is one recording being transcribed. The transcript is kept under key: the hash of the bytes and the language.
 type job struct {
 	path  string
+	hash  string
 	key   string
 	vault Vault
 }
@@ -83,7 +93,7 @@ func (j job) putVersionOnce(ctx context.Context) error {
 
 func (j job) putVersion(ctx context.Context) error {
 	_, err := j.vault.Texts.PutVersion(ctx, host.TextPut{
-		Path: j.path, Key: j.key, Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: textKind, InputHash: j.key, File: j.getFileName(),
+		Path: j.path, Key: j.key, Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: textKind, InputHash: j.hash, File: j.getFileName(),
 	})
 	return err
 }

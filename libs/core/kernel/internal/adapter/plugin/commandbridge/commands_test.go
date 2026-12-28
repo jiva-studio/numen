@@ -133,7 +133,7 @@ func TestRunCommandSendsFileAndArgumentsAndReturnsPluginResult(t *testing.T) {
 	result, err := Open(host).RunCommand(t.Context(), plugindomain.CommandCall{
 		PluginID: "md.numen.a", Command: "make", Path: "a.pdf", Arguments: map[string]string{"title": "T"}, ItemID: "audio",
 	})
-	if err != nil || result.Message != "made it" || result.Params["title"] != "T" || result.OpenedPath != "Made.md" {
+	if err != nil || result.Message != "made it" || result.Params["title"] != "T" || result.OpenedPath != "Made.md" || result.PluginID != "md.numen.a" {
 		t.Fatalf("the run answered %+v, %v", result, err)
 	}
 	request := plugin.received[0]
@@ -158,7 +158,7 @@ func TestRunCommand_FailureCarriesPluginMessage(t *testing.T) {
 	_, err := Open(host).RunCommand(t.Context(), plugindomain.CommandCall{PluginID: "md.numen.a", Command: "make"})
 
 	var failed *plugindomain.CommandFailedError
-	if !errors.As(err, &failed) || failed.Message != "the disk is full" || failed.Params["disk"] != "Archive" {
+	if !errors.As(err, &failed) || failed.Message != "the disk is full" || failed.Params["disk"] != "Archive" || failed.PluginID != "md.numen.a" {
 		t.Errorf("a failed command is %v, want the plugin's words as the failure", err)
 	}
 }
@@ -209,5 +209,19 @@ func TestRunCommandSendsThePathsOfATrigger(t *testing.T) {
 	}
 	if got := plugin.received[0].GetPaths(); !slices.Equal(got, []string{"a.md", "b.md"}) {
 		t.Errorf("the plugin received the paths %v", got)
+	}
+}
+
+func TestRunCommand_ACommandThePluginCannotStartIsUnavailableWithItsMessage(t *testing.T) {
+	plugin := &commandPlugin{reply: &v1.RunCommandResponse{Error: v1.ErrorCode_ERROR_CODE_UNAVAILABLE, Message: "the model is not there"}}
+	host := &commandHost{
+		plugins:   []catalogmanifest.DiscoveredPlugin{declaring("md.numen.a", "make")},
+		endpoints: map[string]transport.Endpoint{"md.numen.a": serveCommandPlugin(t, plugin)},
+	}
+
+	_, err := Open(host).RunCommand(t.Context(), plugindomain.CommandCall{PluginID: "md.numen.a", Command: "make"})
+
+	if !errors.Is(err, domain.ErrUnavailable) || err.Error() != "the model is not there" {
+		t.Errorf("the command answered %v, want it unavailable with the message of the plugin", err)
 	}
 }

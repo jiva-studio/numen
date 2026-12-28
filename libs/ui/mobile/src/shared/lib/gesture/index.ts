@@ -1,6 +1,7 @@
 export {
   getDragAxis,
   getSwipeStep,
+  isDismissDrag,
   isDismissSwipe,
   isToastSwipe,
   type DragAxis,

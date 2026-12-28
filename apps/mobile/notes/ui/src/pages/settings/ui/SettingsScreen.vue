@@ -8,6 +8,7 @@
 import { computed, watch } from 'vue'
 import { PageFoot, PageStack, SettingsPage } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
+import type { SettingValue } from '@/entities/plugin-settings'
 import { formatSubscriptionDate } from '@/entities/subscription'
 import { SubscriptionThanks } from '@/features/subscription-thanks'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
@@ -19,11 +20,13 @@ import { getSettingRows } from '../lib/settingRows'
 import type { Section } from '../lib/settings'
 import type { SettingsApis } from '../model/settingsApis'
 import { useAccountSteps } from '../model/useAccountSteps'
+import { useSettingRows } from '../model/useSettingRows'
 import { useSettingsScreen } from '../model/useSettingsScreen'
 import AccountSubpage from './account/AccountSubpage.vue'
 import DeviceLinkPage from './account/DeviceLinkPage.vue'
 import { ACCOUNT_TITLES, FOOT_ACTIONS, PAGE_TITLES, SCAN_AGAIN } from './footActions'
 import RootPage from './root/RootPage.vue'
+import OptionsPage from './section/OptionsPage.vue'
 import SectionPage from './section/SectionPage.vue'
 import SubscriptionPlans from './subscription/SubscriptionPlans.vue'
 import ThemePage from './appearance/ThemePage.vue'
@@ -47,21 +50,21 @@ const sections = computed(() =>
 )
 const page = nav.page
 const section = computed(() => sections.value.find((one) => one.id === page.value))
-const title = computed(() => t(PAGE_TITLES[page.value] ?? section.value?.title ?? 'settings.title'))
+const { shown: options, getValueText } = useSettingRows(sections, settings, page)
+const title = computed(() => options.value?.row.title ?? t(PAGE_TITLES[page.value] ?? section.value?.title ?? 'settings.title'))
 const boughtPlan = computed(() => (page.value === 'thanks' ? subscription.plan.value : null))
 const footActions = computed(() =>
   page.value === 'scan' && link.device.problem.value !== '' ? SCAN_AGAIN : getFootActions(page.value),
 )
 const details = computed(() => {
   const identity = props.apis.state.identity.current.value
-  const language = props.apis.language.language.value
   return getRootDetails({
     identity,
     plan: subscription.isBuying.value ? null : (subscription.plan.value ?? undefined),
     themeName: getThemeName(themes),
     syncLabel: getSyncState(identity, sync.connection.status.value !== undefined, sync.connection.label.value),
     isSearchOn: search.isOn.value,
-    languageName: language === 'auto' ? t('settings.automatic') : t(`dictation.languages.${language}`),
+    languageName: getValueText('app/speech.language'),
   })
 })
 
@@ -88,6 +91,10 @@ function onFootAct(id: string): void {
   else if (id === 'confirm') runInBackground(account.confirm(), reportFailure)
   else if (id === 'scan-again') runInBackground(link.scanAgain(), reportFailure)
   else if (id === 'new-vault') phoneVaults.isNaming.value = true
+}
+
+function onWrite(name: string, value: SettingValue): void {
+  runInBackground(settings.writes.writeSetting(name, value), reportFailure)
 }
 
 function onKeepIdentity(): void {
@@ -151,6 +158,11 @@ function hasContent(one: Section): boolean {
       />
       <SubscriptionPlans v-else-if="page === 'plans'" :sub="subscription" />
       <ThemePage v-else-if="page === 'theme'" :themes="themes" />
+      <OptionsPage
+        v-else-if="options"
+        v-bind="options"
+        @write="onWrite"
+      />
       <SectionPage
         v-else-if="section"
         :key="section.id"

@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
 // Commands is what the manifests of the enabled plugins declare.
@@ -31,7 +32,8 @@ type Commands interface {
 // Runs runs a command in the backend of its plugin.
 type Runs interface {
 	// RunCommand runs the command in the backend of its plugin. A plugin that cannot be started or
-	// reached is an *UnavailableError, and a command that ran and failed a *CommandFailedError.
+	// reached is an *UnavailableError, a command the plugin cannot start now a
+	// *CommandUnavailableError, and a command that ran and failed a *CommandFailedError.
 	RunCommand(ctx context.Context, call plugin.CommandCall) (plugin.CommandResult, error)
 }
 
@@ -61,6 +63,22 @@ func New(commands Commands, runs Runs, types ContentTypes, open OpenReader, conf
 		run.config = givenConfig{config}
 	}
 	return run
+}
+
+// GetProvider returns the id of the plugin the person chose for the contract, empty where the settings hold no choice.
+func (u Runner) GetProvider(contract string) string {
+	var value any = u.config.getConfig()
+	for _, name := range []string{settingsdomain.AppOwner, contract, settingsdomain.ProviderName} {
+		section, isSection := value.(map[string]any)
+		if !isSection {
+			return ""
+		}
+		value = section[name]
+	}
+	if provider, isText := value.(string); isText {
+		return provider
+	}
+	return ""
 }
 
 // HasItems reports whether the command offers items, or its condition cannot be parsed.
@@ -211,6 +229,7 @@ func (noNotes) addNote(_ context.Context, _ domain.Vault, target plugin.TargetVa
 // targetConfig adds the config variable to the values a condition reads.
 type targetConfig interface {
 	addConfig(values plugin.TargetValues) plugin.TargetValues
+	getConfig() map[string]any
 }
 
 type givenConfig struct{ config Config }
@@ -219,7 +238,11 @@ func (c givenConfig) addConfig(values plugin.TargetValues) plugin.TargetValues {
 	return values.WithConfig(c.config.GetWhenConfig())
 }
 
+func (c givenConfig) getConfig() map[string]any { return c.config.GetWhenConfig() }
+
 // noConfig leaves a condition over config undecided.
 type noConfig struct{}
 
 func (noConfig) addConfig(values plugin.TargetValues) plugin.TargetValues { return values }
+
+func (noConfig) getConfig() map[string]any { return nil }

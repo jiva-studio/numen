@@ -4,22 +4,20 @@ import { WIRE_ERROR_CODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { speech } from '@numen/plugin-sdk/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, ref } from 'vue'
+import { effectScope, ref, watch } from 'vue'
 import { createMobileClients } from '@/shared/api/clients'
 import { createDictationApi } from '../api/dictation'
-import type { DictationLanguage } from '../lib/language'
 import { useDictation } from './useDictation'
-import { useDictationLanguage } from './useDictationLanguage'
 
 type CoreAnswers = Parameters<typeof createCoreTransport>[0]
 
 const SOURCE = 'audio-session'
-const frame = (text: string, isFinal = false) => ({
+const frame = (text: string, isFinal = false, openText = '') => ({
   frame: {
     case: 'data' as const,
     value: toBinary(
       speech.DictateFrameSchema,
-      create(speech.DictateFrameSchema, { text, isFinal }),
+      create(speech.DictateFrameSchema, { text, isFinal, openText }),
     ),
   },
 })
@@ -28,6 +26,8 @@ const DONE = { frame: { case: 'done' as const, value: new Uint8Array() } }
 const REJECTED_KEY = 1
 /** The reason a connection gives at a limit: FAILURE_REASON_RATE_LIMITED. */
 const RATE_LIMITED = 3
+/** The reason a connection gives when it cannot answer now: FAILURE_REASON_UNAVAILABLE. */
+const UNAVAILABLE = 4
 
 const scopes: ReturnType<typeof effectScope>[] = []
 afterEach(() => {
@@ -66,7 +66,7 @@ function createCapture() {
 function createField(
   answers: CoreAnswers,
   capture = createCapture(),
-  getLanguage?: () => DictationLanguage | Promise<DictationLanguage>,
+  getLanguage?: () => string,
   readLimitLine: () => Promise<string | undefined> = () => Promise.resolve(undefined),
 ) {
   const client = createMobileClients(createCoreTransport(answers)).connectionCalls
@@ -81,106 +81,11 @@ function createField(
 }
 
 describe('dictating into the phone message', () => {
-  it('opens the microphone during startup and sends the saved language with the first dictation', async () => {
-    const preference = createDeferred<string>()
-    const language = useDictationLanguage({
-      getItem: () => preference.promise,
-      setItem: vi.fn(),
-    })
-    const sent: string[] = []
-    const field = createField(
-      {
-        connectionCalls: {
-          async *call(request) {
-            sent.push(fromBinary(speech.DictateRequestSchema, request.payload).language)
-            yield DONE
-          },
-        },
-      },
-      createCapture(),
-      language.getLanguage,
-    )
-
-    field.record('start')
-    await flushPromises()
-    expect(field.capture.openAudio).toHaveBeenCalledOnce()
-    expect(sent).toEqual([])
-
-    preference.resolve('sr')
-    await flushPromises()
-    expect(sent).toEqual(['sr'])
-  })
-
-  it('submits the captured audio in the saved language after the stop', async () => {
-    const preference = createDeferred<DictationLanguage>()
-    const sent: Array<{ language: string; sourceId: string }> = []
-    const field = createField(
-      {
-        connectionCalls: {
-          async *call(request) {
-            const { language, sourceId } = fromBinary(speech.DictateRequestSchema, request.payload)
-            sent.push({ language, sourceId })
-            yield frame('tomatoes', true)
-            yield DONE
-          },
-        },
-      },
-      createCapture(),
-      () => preference.promise,
-    )
-
-    field.record('start')
-    await flushPromises()
-    field.record('stop')
-    await flushPromises()
-    expect(field.capture.closeAudio).toHaveBeenCalledExactlyOnceWith({
-      sourceId: SOURCE,
-      shouldDiscard: false,
-    })
-    expect(sent).toEqual([])
-    expect(field.isFinishing.value).toBe(true)
-
-    preference.resolve('sr')
-    await flushPromises()
-    expect(sent).toEqual([{ language: 'sr', sourceId: SOURCE }])
-    expect(field.message.value).toBe('Buy tomatoes')
-    expect(field.isFinishing.value).toBe(false)
-  })
-
-  it.each(['cancel', 'dispose'] as const)(
-    'discards audio on %s before the saved language arrives',
-    async (step) => {
-      const preference = createDeferred<DictationLanguage>()
-      const call = vi.fn(async function* () {
-        yield DONE
-      })
-      const field = createField(
-        { connectionCalls: { call } },
-        createCapture(),
-        () => preference.promise,
-      )
-
-      field.record('start')
-      await flushPromises()
-      if (step === 'cancel') field.record('cancel')
-      else field.dispose()
-
-      preference.resolve('sr')
-      await flushPromises()
-      expect(field.capture.closeAudio).toHaveBeenCalledExactlyOnceWith({
-        sourceId: SOURCE,
-        shouldDiscard: true,
-      })
-      expect(call).not.toHaveBeenCalled()
-      expect(field.message.value).toBe('Buy ')
-    },
-  )
-
   it('sends the language selected when the dictation starts', async () => {
     const opening = createDeferred<{ sourceId: string }>()
     const capture = createCapture()
     capture.openAudio.mockReturnValue(opening.promise)
-    const language = ref<DictationLanguage>('ja')
+    const language = ref('ja')
     const sent: string[] = []
     const field = createField(
       {
@@ -196,13 +101,13 @@ describe('dictating into the phone message', () => {
     )
 
     field.record('start')
-    language.value = 'auto'
+    language.value = 'ru'
     opening.resolve({ sourceId: SOURCE })
     await flushPromises()
     field.record('start')
     await flushPromises()
 
-    expect(sent).toEqual(['ja', ''])
+    expect(sent).toEqual(['ja', 'ru'])
   })
 
   it('measures opening the microphone, the first frame, the first words and the longest gap', async () => {
@@ -289,6 +194,24 @@ describe('dictating into the phone message', () => {
     expect(field.message.value).toBe('Buy tomatoes and seeds')
     expect(field.isFinishing.value).toBe(false)
     expect(field.error.value).toBeNull()
+  })
+
+  it('keeps the words after a sentence in the message when the sentence becomes final', async () => {
+    const field = createField({
+      connectionCalls: {
+        async *call() {
+          yield frame('tomatoes. Also')
+          yield frame('tomatoes.', true, 'Also')
+          await NEVER
+        },
+      },
+    })
+    const drafts: string[] = []
+    watch(field.message, (draft) => drafts.push(draft), { flush: 'sync' })
+
+    field.record('start')
+    await flushPromises()
+    expect(drafts).toEqual(['Buy tomatoes. Also'])
   })
 
   it('restores the typed text and cancels the stream when the dictation is cancelled', async () => {
@@ -382,6 +305,42 @@ describe('dictating into the phone message', () => {
     await flushPromises()
 
     expect(field.error.value).toBe('Could not start dictation.')
+  })
+
+  it.each([
+    ['alone', []],
+    [
+      'with no other connection reached',
+      [{ connectionName: 'Harbor', reason: 'no network', code: UNAVAILABLE }],
+    ],
+  ])('says that the model is downloading when it is missing, %s', async (_name, others) => {
+    const field = createField({
+      connectionCalls: {
+        async *call() {
+          yield {
+            frame: {
+              case: 'failure',
+              value: {
+                error: WIRE_ERROR_CODE.ALL_FAILED,
+                failures: [
+                  {
+                    connectionName: 'On this device',
+                    reason: 'no model',
+                    code: UNAVAILABLE,
+                    retryAfterMs: 5000n,
+                  },
+                  ...others,
+                ],
+              },
+            },
+          }
+        },
+      },
+    })
+    field.record('start')
+    await flushPromises()
+
+    expect(field.error.value).toBe('The model is downloading')
   })
 
   it.each([

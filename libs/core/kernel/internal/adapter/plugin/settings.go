@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -33,9 +34,10 @@ type portChecker interface {
 	syncAll(ctx context.Context)
 }
 
-// profilePusher gives the running plugins the performance profile.
+// profilePusher gives the running plugins the performance profile and the chosen providers.
 type profilePusher interface {
 	SetPerformance(ctx context.Context, performance plugindomain.Performance)
+	SetProviderSettings(ctx context.Context, providers settingsdomain.ProviderSettings)
 }
 
 // settingPlugins is what the settings read of the set of plugins.
@@ -92,6 +94,12 @@ func (s *Settings) SetSettings(all map[string]map[string]any) {
 // running plugin when it changed.
 func (s *Settings) SetPerformance(ctx context.Context, performance plugindomain.Performance) {
 	s.profile.SetPerformance(ctx, performance)
+}
+
+// SetProviderSettings records the providers the person chose and pushes them to every running plugin that serves
+// operations of their contracts when they changed.
+func (s *Settings) SetProviderSettings(ctx context.Context, providers settingsdomain.ProviderSettings) {
+	s.profile.SetProviderSettings(ctx, providers)
 }
 
 // GetPluginSettings returns resolved settings for a plugin with defaults overlaid by stored values.

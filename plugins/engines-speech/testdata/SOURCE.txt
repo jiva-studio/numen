@@ -1,0 +1,3 @@
+scientists.flac, .mp3, .m4a: a clip of google/fleurs (ru_ru, dev, 11494428234783129290.wav), CC BY 4.0,
+https://huggingface.co/datasets/google/fleurs. The text of the clip:
+Учёные говорят, что взрыв, вызванный столкновением, был очень мощным.

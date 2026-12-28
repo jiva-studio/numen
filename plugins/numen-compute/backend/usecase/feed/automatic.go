@@ -9,12 +9,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 )
 
-// SettingAutomatic is the setting that turns on Transcribe automatically.
-const SettingAutomatic = "transcribeAutomatically"
-
-// Automatic transcribes the recordings the file change feed of a vault names while Transcribe automatically is on: on each
-// onFilesChanged event of the vault, and over the shown vault when the setting is first read on and
-// when it is turned on.
+// Automatic transcribes the recordings the file change feed of a vault names while it is on: on each onFilesChanged
+// event of the vault, and over the shown vault when it is turned on.
 type Automatic struct {
 	follower      *Follower
 	getShownVault func(ctx context.Context) (domain.VaultID, error)
@@ -24,18 +20,16 @@ type Automatic struct {
 	wg            sync.WaitGroup
 }
 
-// NewAutomatic returns the automatic runs of the follower, over the vault shown reads when the setting
-// turns on. report receives the failures of the background work.
+// NewAutomatic returns the automatic runs of the follower, over the vault shown reads when they are turned on. report receives the failures of the background work.
 func NewAutomatic(
 	follower *Follower, shown func(ctx context.Context) (domain.VaultID, error), report func(what string, err error),
 ) *Automatic {
 	return &Automatic{follower: follower, getShownVault: shown, report: report, isOn: atomic.Bool{}, closing: make(chan struct{}), wg: sync.WaitGroup{}}
 }
 
-// UpdateSettings reads SettingAutomatic from values, and follows the feed of the shown vault in the
-// background when it turned on.
-func (a *Automatic) UpdateSettings(parent context.Context, values map[string]string) {
-	isOn := values[SettingAutomatic] == "true"
+// Update turns the automatic runs on or off, and follows the feed of the shown vault in the background when it turned
+// them on.
+func (a *Automatic) Update(parent context.Context, isOn bool) {
 	if wasOn := a.isOn.Swap(isOn); wasOn || !isOn {
 		return
 	}
@@ -55,7 +49,7 @@ func (a *Automatic) UpdateSettings(parent context.Context, values map[string]str
 	})
 }
 
-// HandleEvent follows the feed of the vault an onFilesChanged event names while the setting is on, and
+// HandleEvent follows the feed of the vault an onFilesChanged event names while the automatic runs are on, and
 // ignores any other event.
 func (a *Automatic) HandleEvent(ctx context.Context, event string) error {
 	vault, ok := host.ReadFilesChangedEvent(event)

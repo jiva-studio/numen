@@ -9,6 +9,8 @@ GOMOBILE ?= $(shell go env GOPATH)/bin/gomobile
 # The architectures a phone and an emulator run.
 TARGETS ?= android/arm64,android/amd64
 
+comma := ,
+
 # The core is bound against this API level, and variables.gradle says the same.
 API ?= 24
 
@@ -18,16 +20,20 @@ ROOT := $(abspath ../../..)
 LIBC_VERSION = $(shell go list -m -f '{{.Version}}' modernc.org/libc)
 LIBC_PATCHES = $(ROOT)/patches/modernc.org/libc@$(LIBC_VERSION)
 
-.PHONY: core libc check_libc interface apk install run clean
+.PHONY: core speech libc check_libc interface apk install run clean
 
 ## core binds the Go core as an Android library.
 # gomobile runs in build/android so that it finds the workspace there; GOWORK would also reach the build of the module
 # gomobile generates, which is outside the workspace and fails.
-core: libc
+core: libc speech
 	mkdir -p android/app/libs
 	cd build/android && ANDROID_NDK_HOME=$(ANDROID_NDK_HOME) $(GOMOBILE) bind \
-		-target=$(TARGETS) -androidapi $(API) -ldflags="-s -w" \
+		-target=$(TARGETS) -androidapi $(API) -tags numen_speech_static -ldflags="-s -w" \
 		-o $(CURDIR)/android/app/libs/numen.aar $(CURDIR)/core
+
+## speech builds the native library of plugins/engines-speech for each architecture, which the core links in.
+speech:
+	ANDROID_NDK_HOME=$(ANDROID_NDK_HOME) $(ROOT)/plugins/engines-speech/native/build.sh $(foreach target,$(subst $(comma), ,$(TARGETS)),$(subst /,_,$(target)))
 
 ## libc copies the modernc.org/libc the module graph selects into build/android, applies its patches, and writes
 ## build/android/go.work: the workspace of the repository with libc replaced by that copy.

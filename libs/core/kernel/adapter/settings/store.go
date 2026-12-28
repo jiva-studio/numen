@@ -82,6 +82,15 @@ func (s *Store) ReadUncheckedValues() (map[string]map[string]any, error) {
 	return values, nil
 }
 
+// ReadProviderSettings returns the sections of the app that choose a provider, with the values in force.
+func (s *Store) ReadProviderSettings() (settingsdomain.ProviderSettings, error) {
+	file, err := s.ReadCheckedFile()
+	if err != nil {
+		return nil, err
+	}
+	return NewValues(&file).GetProviderSettings(), nil
+}
+
 // ReadUnchecked returns the settings as the file holds them.
 func (s *Store) ReadUnchecked() (Values, error) {
 	path, err := s.getPath()
@@ -115,7 +124,8 @@ func (s *Store) ReadHostSettings() (settingsdomain.HostSettings, error) {
 		return settingsdomain.HostSettings{}, err
 	}
 	return settingsdomain.HostSettings{
-		Plugins: file.Plugins, Profile: file.Performance.Profile, Device: file.Texts[keyDevice], Notices: file.Header.Notices,
+		Plugins: file.Plugins, Profile: file.Performance.Profile, Device: file.Texts[keyDevice],
+		Providers: NewValues(&file).GetProviderSettings(), Notices: file.Header.Notices,
 	}, nil
 }
 

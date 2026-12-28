@@ -137,6 +137,21 @@ Typing a new `# Heading` into a note does not rename its file. A save writes the
 
 `Sync title and filename` is a command in the palette, made from this declaration. Choosing `On` or `Off` writes this field, and the next rename uses the value written.
 
+## Speech recognition
+
+`app.speech.provider` is the id of the plugin that turns dictation and recordings into text, and `app.speech.language` the language spoken in them, a BCP-47 tag. The options of both come from the enabled plugins that recognize speech. When the chosen plugin cannot do it, another one does. The window writes the language once, while there is none: that of the computer or the phone, or English where no plugin has it.
+
+```json
+{
+  "app": {
+    "speech": {
+      "provider": "md.numen.compute",
+      "language": "en"
+    }
+  }
+}
+```
+
 ## Where new vaults go
 
 `app.vaults.folder` is the folder in which the folder of a vault opened from the cloud is made, named after the vault.

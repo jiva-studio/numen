@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * The settings a section lists, each drawn from the declaration in its plugin's manifest (see `settingRows.ts`): a
- * switch in its row, or a row whose sheet lists the options, where a tap writes the option. A setting that names a
- * preview draws it above its options; there a tap writes the option and the sheet stays open, so the preview shows it,
+ * switch in its row, a row that opens the page of its options, or a row whose sheet lists the options, where a tap
+ * writes the option. A setting that names a preview draws it above its options; there a tap writes the option and the sheet stays open, so the preview shows it,
  * Done keeps it and Cancel writes back the value the sheet opened with.
  */
 import { computed, ref, shallowRef, type Component } from 'vue'
@@ -21,7 +21,7 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ write: [name: string, value: SettingValue] }>()
+const emit = defineEmits<{ open: [setting: string]; write: [name: string, value: SettingValue] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const drawn = computed(() =>
@@ -38,6 +38,10 @@ const preview = computed(() => getPreview(sheetRow.value))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpen(row: SettingRow): void {
+  if (row.editor === 'page') {
+    emit('open', row.id)
+    return
+  }
   openedWith.value = values.value[row.id] ?? null
   open.value = row.id
 }

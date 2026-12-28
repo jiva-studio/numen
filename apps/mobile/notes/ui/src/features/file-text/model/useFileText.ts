@@ -20,7 +20,7 @@ interface FileTextSession {
 }
 
 /**
- * Reads an opened recording's live text and follows a requested transcription until its text is available. A request
+ * Reads an opened recording's live text and follows a transcription until its text is whole. A request
  * that failed is reported to `onFailure`; a text that could not be read is the state `error`.
  */
 export function useFileText(
@@ -40,14 +40,16 @@ export function useFileText(
       state.value = { kind: 'error', message: result.error }
       return
     }
-    if (result.value !== null) {
-      state.value = { kind: 'text', text: result.value }
-      return
-    }
-    if (!isPending) {
+    const transcript = result.value
+    if (transcript === null && !isPending) {
       state.value = { kind: 'ready' }
       return
     }
+    if (transcript !== null) {
+      const hasText = transcript.isWhole || transcript.text !== ''
+      state.value = hasText ? { kind: 'text', text: transcript.text } : { kind: 'pending' }
+    }
+    if (transcript?.isWhole) return
     session.timer = timer.start(
       () => runInBackground(read(session, true), reportFailure),
       REFRESH_DELAY_MS,

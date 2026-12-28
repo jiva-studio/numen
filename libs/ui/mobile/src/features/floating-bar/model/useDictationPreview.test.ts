@@ -11,79 +11,147 @@ const createPreview = (text: string, field: HTMLTextAreaElement | null = null) =
   const draft = ref(text)
   const recognition = ref<Recognition | undefined>()
   const input = ref(field)
+  let time = 1000
   const dictation = effectScope().run(() =>
-    useDictationPreview(draft, () => recognition.value, input),
+    useDictationPreview(
+      draft,
+      () => recognition.value,
+      input,
+      () => time,
+    ),
   )!
+  const advance = (duration: number) => {
+    time += duration
+  }
   const hear = async (words: string, start: number) => {
     recognition.value = { draft: words, start }
     draft.value = words
     await nextTick()
   }
-  return { draft, recognition, dictation, hear }
+  return { draft, recognition, dictation, hear, advance }
 }
 
-describe('the words a dictation fades in', () => {
-  it('fades the word revised in the middle and every word after it', async () => {
-    const { dictation, hear } = createPreview('')
-    await hear('buy ripe peas', 0)
-    await hear('buy red peas', 0)
-    expect(dictation.preview.value).toMatchObject({
-      before: 'buy ',
-      parts: ['red', ' ', 'peas'],
-      lastWord: 2,
-    })
-  })
+const getAnimatedWords = (
+  preview: ReturnType<typeof createPreview>['dictation']['preview']['value'],
+) =>
+  (preview?.parts ?? [])
+    .filter(({ key }) => key.startsWith('word-'))
+    .map(({ isRevised, letters }) => ({
+      isRevised,
+      typed: letters
+        .filter(({ delay }) => delay !== undefined)
+        .map(({ text }) => text)
+        .join(''),
+    }))
 
-  it('fades from where the dictation started when the first word heard runs on from the text', async () => {
+const getText = (preview: ReturnType<typeof createPreview>['dictation']['preview']['value']) =>
+  (preview?.parts ?? []).flatMap(({ letters }) => letters.map(({ text }) => text)).join('')
+
+describe('the words a dictation adds', () => {
+  it('are typed letter by letter after the text before them', async () => {
     const { dictation, hear } = createPreview('Plan:')
-    await hear('Plan:buy', 5)
-    await hear('Plan:bud', 5)
-    expect(dictation.preview.value).toMatchObject({ before: 'Plan:', parts: ['bud'], lastWord: 0 })
+    await hear('Plan: buy peas', 5)
+    expect(getText(dictation.preview.value)).toBe('Plan: buy peas')
+    expect(getAnimatedWords(dictation.preview.value)).toEqual([
+      { isRevised: false, typed: ' buy' },
+      { isRevised: false, typed: ' peas' },
+    ])
   })
 
-  it('fades the first word of the text when it is revised', async () => {
-    const { dictation, hear } = createPreview('')
-    await hear('Buy peas', 0)
-    await hear('Bye peas', 0)
-    expect(dictation.preview.value).toMatchObject({ before: '', parts: ['Bye', ' ', 'peas'] })
+  it('go on as they are, with the next words behind them, when a new frame arrives', async () => {
+    const { dictation, hear, advance } = createPreview('')
+    await hear('buy ripe', 0)
+    const listLetters = () => dictation.preview.value!.parts.flatMap(({ letters }) => letters)
+    const letters = listLetters()
+    advance(200)
+    await hear('buy ripe peas', 0)
+    expect(listLetters().slice(0, letters.length)).toEqual(letters)
+    const starts = listLetters().map(
+      ({ delay }, index) => delay! + (index < letters.length ? 0 : 200),
+    )
+    expect(starts).toEqual(starts.map((_, index) => index * 60))
   })
 
-  it('keeps a run of blanks as one part', async () => {
-    const { dictation, hear } = createPreview('')
-    await hear('buy  peas', 0)
-    expect(dictation.preview.value?.parts).toEqual(['buy', '  ', 'peas'])
+  it('are there as a whole once their letters have appeared', async () => {
+    const { dictation, hear, advance } = createPreview('')
+    await hear('buy ripe', 0)
+    advance(2000)
+    await hear('buy ripe peas', 0)
+    expect(getAnimatedWords(dictation.preview.value)).toEqual([
+      { isRevised: false, typed: ' peas' },
+    ])
   })
 
-  it('ends the fade on the last word, not on the blank after it', async () => {
-    const { dictation, hear } = createPreview('')
-    await hear('buy peas ', 0)
-    expect(dictation.preview.value).toMatchObject({ parts: ['buy', ' ', 'peas', ' '], lastWord: 2 })
-  })
-
-  it('fades nothing when only a blank was heard', async () => {
-    const { dictation, hear } = createPreview('Buy')
-    await hear('Buy ', 3)
-    expect(dictation.preview.value).toBeNull()
-  })
-
-  it('stops the fade when the next thing heard is a blank', async () => {
-    const { dictation, hear } = createPreview('')
-    await hear('Buy peas', 0)
-    await hear('Buy peas ', 0)
-    expect(dictation.preview.value).toBeNull()
-  })
-
-  it('fades nothing when the dictation starts at the end of a text that has just arrived', async () => {
-    const { dictation, hear } = createPreview('')
-    await hear('Buy peas', 8)
-    expect(dictation.preview.value).toBeNull()
-  })
-
-  it('fades nothing when the words heard are taken back to where the dictation started', async () => {
+  it('are not drawn once they are taken back', async () => {
     const { dictation, hear } = createPreview('Buy')
     await hear('Buy peas', 3)
     await hear('Buy', 3)
     expect(dictation.preview.value).toBeNull()
+  })
+})
+
+describe('the words a dictation corrects', () => {
+  it('are revised in their place, and every other word stays as it is', async () => {
+    const { dictation, hear, advance } = createPreview('')
+    await hear('buy ripe peas and beans', 0)
+    advance(5000)
+    await hear('buy red peas and beans', 0)
+    expect(getText(dictation.preview.value)).toBe('buy red peas and beans')
+    expect(getAnimatedWords(dictation.preview.value)).toEqual([{ isRevised: true, typed: '' }])
+  })
+
+  it('show another case or mark at once', async () => {
+    const { dictation, hear, advance } = createPreview('')
+    await hear('buy peas and beans', 0)
+    advance(5000)
+    await hear('Buy peas, and beans.', 0)
+    expect(dictation.preview.value).toBeNull()
+  })
+
+  it('are typed on from the letters they share while they are typed', async () => {
+    const { dictation, hear, advance } = createPreview('')
+    await hear('Поми', 0)
+    const [first] = dictation.preview.value!.parts
+    advance(100)
+    await hear('Помимо', 0)
+    const [word] = dictation.preview.value!.parts
+    expect(word!.key).toBe(first!.key)
+    expect(word!.letters.slice(0, 4)).toEqual(first!.letters)
+    expect(word!.letters.slice(4).map(({ text, delay }) => [text, delay])).toEqual([
+      ['м', 140],
+      ['о', 200],
+    ])
+  })
+
+  it('keep their letters and type the added ones when the last word has grown', async () => {
+    const { dictation, hear, advance } = createPreview('')
+    await hear('и Поми.', 0)
+    advance(5000)
+    await hear('и Помимо', 0)
+    expect(getAnimatedWords(dictation.preview.value)).toEqual([{ isRevised: false, typed: 'мо' }])
+  })
+
+  it('are revised when the last word is another one', async () => {
+    const { dictation, hear, advance } = createPreview('')
+    await hear('в среднем.', 0)
+    advance(5000)
+    await hear('в среду.', 0)
+    expect(getAnimatedWords(dictation.preview.value)).toEqual([{ isRevised: true, typed: '' }])
+  })
+
+  it('go on with a revision that runs when the word changes once more', async () => {
+    const { dictation, hear, advance } = createPreview('')
+    await hear('buy ripe peas', 0)
+    advance(5000)
+    await hear('buy red peas', 0)
+    const getKeys = () => dictation.preview.value!.parts.map(({ key }) => key)
+    const keys = getKeys()
+    advance(100)
+    await hear('buy raw peas', 0)
+    expect(getKeys()).toEqual(keys)
+    advance(500)
+    await hear('buy big peas', 0)
+    expect(getKeys()).not.toEqual(keys)
   })
 })
 

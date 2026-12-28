@@ -10,17 +10,19 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/dictation"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/speechlanguage"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/usage"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/ports"
 )
 
-// Deps are what the dictation needs.
+// Deps are what the dictation needs. GetLanguage returns the language of a request that names none.
 type Deps struct {
-	Sessions ports.AccessSessions
-	Audio    ports.AudioSource
-	Listener ports.Listener
-	Usage    Usage
-	Limits   Limits
+	Sessions    ports.AccessSessions
+	Audio       ports.AudioSource
+	Listener    ports.Listener
+	Usage       Usage
+	Limits      Limits
+	GetLanguage func() string
 }
 
 // Usage reads the usage of the allowance of the account.
@@ -48,8 +50,15 @@ func New(deps Deps) *Dictate {
 // Dictate sends the text of the speech of the session to send as the server recognizes it, and returns once the
 // session is closed and the server has sent the text of all of it. A session closed before any sound is no speech. A
 // limit reached while the session is written is session.LimitReachedError until the allowance resets, or with no time
-// where the usage could not be read.
+// where the usage could not be read. A language the server does not recognize is speechlanguage.ErrUnsupported.
 func (u *Dictate) Dictate(parent context.Context, request dictation.Request, send func(dictation.Transcript) error) error {
+	if request.Language == "" {
+		request.Language = u.deps.GetLanguage()
+	}
+	language, err := speechlanguage.GetCode(request.Language)
+	if err != nil {
+		return err
+	}
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	sound, err := u.deps.Audio.ReadAudio(ctx, request.SourceID)
@@ -64,7 +73,7 @@ func (u *Dictate) Dictate(parent context.Context, request dictation.Request, sen
 	if err != nil {
 		return err
 	}
-	listening, err := u.openListen(ctx, dictation.Stream{Format: first.Format, Language: request.Language})
+	listening, err := u.openListen(ctx, dictation.Stream{Format: first.Format, Language: language})
 	u.deps.Limits.Update(ctx, err)
 	if err != nil {
 		return err

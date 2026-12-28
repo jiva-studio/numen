@@ -151,12 +151,40 @@ const DECLARING = [
   },
 ] as const
 
+/** The settings of the application the phone reads, with the options the plugins of the phone give. */
+const APP_SETTINGS = [
+  {
+    key: 'speech.provider',
+    type: 'enum',
+    title: 'Speech recognition',
+    optionsFrom: 'providers:speech.dictate',
+    activeOptions: [
+      { value: 'md.numen.engines.speech', title: 'On this device' },
+      { value: 'md.numen.compute', title: 'Numen Compute' },
+    ],
+    value: 'md.numen.engines.speech',
+  },
+  {
+    key: 'speech.language',
+    type: 'enum',
+    title: 'Dictation language',
+    optionsFrom: 'languages:speech.dictate',
+    activeOptions: ['en', 'pt-BR', 'ru', 'sr'].map((value) => ({ value, title: value })),
+    value: 'en',
+  },
+] as const
+
 /** Each write fails as a lost connection while `isWriteFailing`. */
 export function createPluginSettings(isWriteFailing: boolean) {
   const values: Partial<Record<string, Record<string, unknown>>> = {}
   const transport = createCoreTransport({
     settingsService: {
       getSettings: () => ({
+        app: APP_SETTINGS.map(({ value, activeOptions, ...setting }) => ({
+          ...setting,
+          activeOptions: [...activeOptions],
+          valueJson: JSON.stringify(values['app']?.[setting.key] ?? value),
+        })),
         plugins: [
           ...PLUGIN_LOCALES.filter(({ id }) => DECLARING.every((plugin) => plugin.id !== id)),
           ...DECLARING.map((plugin) => ({
@@ -173,7 +201,8 @@ export function createPluginSettings(isWriteFailing: boolean) {
       writeSettings: (request) => {
         if (isWriteFailing) throw new ConnectError('the core stopped', Code.Unknown)
         for (const { keyPath, value } of request.settings) {
-          const [owner = '', key = ''] = keyPath
+          const [owner = '', ...rest] = keyPath
+          const key = rest.join('.')
           values[owner] = { ...values[owner], [key]: JSON.parse(value) as unknown }
         }
         return {}

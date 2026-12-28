@@ -12,15 +12,22 @@ const DECLARED = [
 ] as const
 
 export const DEFAULT_SETTINGS: Readonly<Record<string, Record<string, unknown>>> = {
+  app: {},
   [SYNC]: { downloadOnDemand: true, syncIntervalSeconds: 60 },
   [PLEX]: { lineThickness: 2 },
   [AGENT]: { maxSteps: 25 },
   [SEARCH]: { enabled: true },
 }
 
+const APP_SETTINGS = [
+  { key: 'speech.provider', type: 'enum', title: 'Speech recognition', optionsFrom: 'providers:speech.dictate', activeOptions: [{ value: 'md.numen.engines.speech', title: 'On this device' }, { value: 'md.numen.compute', title: 'Numen Compute' }], defaultJson: '"md.numen.engines.speech"' },
+  { key: 'speech.language', type: 'enum', title: 'Dictation language', optionsFrom: 'languages:speech.dictate', activeOptions: ['en', 'pt-BR', 'ru'].map((value) => ({ value, title: value })) },
+] as const
+
 export const createSettingsAnswer = (settings: Readonly<Record<string, Record<string, unknown>>>, version: number): object => ({
   settingsJson: JSON.stringify(settings),
   version: String(version),
+  app: APP_SETTINGS.map((declared) => ({ ...declared, valueJson: JSON.stringify(settings['app'][declared.key]) })),
   plugins: [
     ...[SYNC, PLEX, AGENT].map((id) => ({
       id,

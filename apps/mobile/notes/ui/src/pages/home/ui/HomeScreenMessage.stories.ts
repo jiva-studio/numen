@@ -71,18 +71,19 @@ export const TheEndOfAChatAboveALongMessage: Story = {
     const page = within(await canvas.findByRole('region', { name: 'Page' }))
     const last = page.getAllByRole('button', { name: 'Undo' }).at(-1)!
     const field = canvas.getByRole('textbox', { name: 'Message to Numen' })
+    const card = field.closest<HTMLElement>('.message-field')!
     last.scrollIntoView({ block: 'end' })
     const scroller = last.closest('.chat-page__turns')!
     scroller.scrollTop = scroller.scrollHeight
     const chatHeight = scroller.scrollHeight
-    const fieldHeight = field.clientHeight
+    const cardHeight = card.offsetHeight
 
     await userEvent.type(field, `${LONG}. ${LONG}`, { delay: null })
 
-    await expect(field.clientHeight).toBeGreaterThan(fieldHeight)
+    await expect(card.offsetHeight).toBeGreaterThan(cardHeight)
     await waitFor(() =>
       expect(scroller.scrollHeight - chatHeight).toBeGreaterThanOrEqual(
-        field.clientHeight - fieldHeight,
+        card.offsetHeight - cardHeight,
       ),
     )
     await waitFor(() =>

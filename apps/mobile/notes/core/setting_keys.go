@@ -3,6 +3,7 @@ package core
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
@@ -17,15 +18,20 @@ type phonePlugins struct {
 	history string
 }
 
-// settingKeys names the settings the window of the phone reads and writes: the keys of each plugin, by plugin id. They
+// settingKeys names the settings the window of the phone reads and writes: the keys of each plugin, by plugin id, and those
+// of the application, a key of which is its path joined with dots. They
 // are the settings ui/src/pages/settings/sections.json lists for the built-in plugins, and the switch of semantic
 // search (whether it is on and the connection it embeds through); a test holds them and the file the same. A settings
 // JSON keeps of each plugin its allowed keys alone, and a plugin list keeps the plugins with allowed settings, each
 // with the declarations of those settings alone, and of every other plugin its locales.
 type settingKeys map[string][]string
 
+// appOwner is the owner of the settings of the application.
+const appOwner = "app"
+
 func newPhoneSettingKeys(ids phonePlugins) settingKeys {
 	keys := settingKeys{
+		appOwner:  {speechProviderKey, "speech.language"},
 		ids.sync:  {"downloadOnDemand", "syncIntervalSeconds", "removalDelaySeconds"},
 		ids.agent: {"temperature", "maxSteps"},
 		ids.plex: {
@@ -40,7 +46,7 @@ func newPhoneSettingKeys(ids phonePlugins) settingKeys {
 }
 
 func (k settingKeys) has(path []string) bool {
-	return len(path) == 2 && slices.Contains(k[path[0]], path[1])
+	return len(path) > 1 && slices.Contains(k[path[0]], strings.Join(path[1:], "."))
 }
 
 func (k settingKeys) filterSettings(settingsJSON string) (string, error) {
@@ -50,6 +56,10 @@ func (k settingKeys) filterSettings(settingsJSON string) (string, error) {
 	}
 	kept := map[string]map[string]json.RawMessage{}
 	for plugin, keys := range k {
+		// The window reads the settings of the application from their declarations.
+		if plugin == appOwner {
+			continue
+		}
 		raw, isSet := owners[plugin]
 		if !isSet {
 			continue
@@ -80,11 +90,13 @@ func (k settingKeys) filterPlugins(plugins []*v1.PluginInfo) []*v1.PluginInfo {
 			}
 			continue
 		}
-		one.Settings = slices.DeleteFunc(one.GetSettings(), func(setting *v1.PluginSetting) bool {
-			return !slices.Contains(k[one.GetId()], setting.GetKey())
-		})
+		one.Settings = k.filterDeclarations(one.GetId(), one.GetSettings())
 		one.SettingGroups = nil
 		kept = append(kept, one)
 	}
 	return kept
+}
+
+func (k settingKeys) filterDeclarations(owner string, settings []*v1.PluginSetting) []*v1.PluginSetting {
+	return slices.DeleteFunc(settings, func(one *v1.PluginSetting) bool { return !slices.Contains(k[owner], one.GetKey()) })
 }

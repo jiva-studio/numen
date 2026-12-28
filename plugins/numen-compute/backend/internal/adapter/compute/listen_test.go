@@ -51,7 +51,7 @@ func TestTranscribeRecordingReturnsErrUnauthenticatedAndLimitReachedError(t *tes
 	}
 }
 
-func TestTheTranscriptAsksNova3InManyLanguagesAndStartsNoCueBeforeZero(t *testing.T) {
+func TestTheTranscriptAsksNova3InTheLanguageOfTheRecordingAndStartsNoCueBeforeZero(t *testing.T) {
 	var query string
 	answering := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query = r.URL.RawQuery
@@ -61,13 +61,13 @@ func TestTheTranscriptAsksNova3InManyLanguagesAndStartsNoCueBeforeZero(t *testin
 	}))
 	t.Cleanup(answering.Close)
 
-	cues, err := compute.New(http.DefaultClient).TranscribeRecording(t.Context(), answering.URL, token, transcript.Recording{Content: []byte("OggS"), ContentType: "audio/ogg"})
+	cues, err := compute.New(http.DefaultClient).TranscribeRecording(t.Context(), answering.URL, token, transcript.Recording{Content: []byte("OggS"), ContentType: "audio/ogg", Language: "ru"})
 
 	want := []transcript.Cue{{Text: "Low tide.", From: 0, To: 0}, {Text: "High water.", From: 1001, To: 3000}}
 	if err != nil || !slices.Equal(cues, want) {
 		t.Errorf("cues = %+v, %v, want %+v", cues, err, want)
 	}
-	if want := "language=multi&model=nova-3&smart_format=true&utterances=true"; query != want {
+	if want := "language=ru&model=nova-3&smart_format=true&utterances=true"; query != want {
 		t.Errorf("query = %q, want %q", query, want)
 	}
 	noResults := answerWith(t, http.StatusOK, `{}`)

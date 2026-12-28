@@ -668,38 +668,6 @@ describe('App and Numen Sync', () => {
     expect(app.get('[data-testid="theme"]').text()).toContain('Dracula')
     app.unmount()
   })
-
-  it('chooses the language of dictation in Settings and keeps it when the page opens again', async () => {
-    answerWith({ GetVaultState: { id: 'vault-1', name: 'numen' } })
-    const app = mount(App, { attachTo: document.body })
-    await flushPromises()
-    expect(app.find('[data-testid="settings-screen"]').exists()).toBe(false)
-
-    await getButton(app, 'numen, switch vault').trigger('click')
-    await flushPromises()
-    document
-      .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-settings"]')
-      ?.click()
-    await flushPromises()
-    const settings = app.get('[data-testid="settings-screen"]')
-    expect(settings.get('h1').text()).toBe('Settings')
-    expect(app.get('[data-testid="settings-dictation"]').text()).toContain('Automatic')
-    await tap(app, '[data-testid="settings-dictation"]')
-    expect(app.get('[data-testid="settings-screen"] h1').text()).toBe('Dictation')
-    await app.get('[data-testid="settings-screen"] input').setValue('brazilian')
-    await flushPromises()
-    await getButton(app, 'Brazilian Portuguese').trigger('click')
-    await flushPromises()
-
-    await getButton(app, 'Back').trigger('click')
-    await flushPromises()
-    expect(app.get('[data-testid="settings-dictation"]').text()).toContain('Brazilian Portuguese')
-    await getButton(app, 'Back').trigger('click')
-    await flushPromises()
-    expect(app.find('[data-testid="settings-screen"]').exists()).toBe(false)
-
-    app.unmount()
-  })
 })
 
 describe('App and a dictation', () => {

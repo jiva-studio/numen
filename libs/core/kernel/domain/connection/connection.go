@@ -145,9 +145,11 @@ type Row struct {
 // RowSetting is the setting of rows a plugin uses for an operation. Rows are the rows the person chose, in
 // their order. IsDiscovering is whether, while Rows is empty, the plugin uses every connection whose type
 // serves the operation. IsDetectedOnly is whether, while Rows is empty, the plugin uses the connections
-// detected on this computer that serve the operation, and no connection the person made.
+// detected on this computer that serve the operation, and no connection the person made. The connections of the
+// plugin Provider come before the others while Rows is empty; empty, they keep their order.
 type RowSetting struct {
 	Rows           []Row
 	IsDiscovering  bool
 	IsDetectedOnly bool
+	Provider       string
 }

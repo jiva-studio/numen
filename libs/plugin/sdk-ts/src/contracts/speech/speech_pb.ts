@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file speech/speech.proto.
  */
 export const file_speech_speech: GenFile = /*@__PURE__*/
-  fileDesc("ChNzcGVlY2gvc3BlZWNoLnByb3RvEgxudW1lbi5zcGVlY2giNQoORGljdGF0ZVJlcXVlc3QSEQoJc291cmNlX2lkGAEgASgJEhAKCGxhbmd1YWdlGAIgASgJIi4KDERpY3RhdGVGcmFtZRIMCgR0ZXh0GAEgASgJEhAKCGlzX2ZpbmFsGAIgASgIQklaR2dpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9wbHVnaW4vc2RrLWdvL2NvbnRyYWN0cy9zcGVlY2g7c3BlZWNoYgZwcm90bzM");
+  fileDesc("ChNzcGVlY2gvc3BlZWNoLnByb3RvEgxudW1lbi5zcGVlY2giNQoORGljdGF0ZVJlcXVlc3QSEQoJc291cmNlX2lkGAEgASgJEhAKCGxhbmd1YWdlGAIgASgJIkEKDERpY3RhdGVGcmFtZRIMCgR0ZXh0GAEgASgJEhAKCGlzX2ZpbmFsGAIgASgIEhEKCW9wZW5fdGV4dBgDIAEoCUJJWkdnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvcGx1Z2luL3Nkay1nby9jb250cmFjdHMvc3BlZWNoO3NwZWVjaGIGcHJvdG8z");
 
 /**
  * DictateRequest is the payload of speech.dictate. The caller names the same session in the audio_source_id of
@@ -61,6 +61,14 @@ export type DictateFrame = Message<"numen.speech.DictateFrame"> & {
    * @generated from field: bool is_final = 2;
    */
   isFinal: boolean;
+
+  /**
+   * open_text is the text heard after a final frame that may still change, so it stays on the screen until the next
+   * frame replaces it. Empty in a frame that is not final.
+   *
+   * @generated from field: string open_text = 3;
+   */
+  openText: string;
 };
 
 /**

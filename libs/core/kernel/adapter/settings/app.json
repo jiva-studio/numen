@@ -8,7 +8,8 @@
     { "id": "results", "title": "group.results" },
     { "id": "limits", "title": "group.limits" },
     { "id": "performance", "title": "group.performance" },
-    { "id": "history", "title": "group.history" }
+    { "id": "history", "title": "group.history" },
+    { "id": "speech", "title": "group.speech" }
   ],
   "settings": [
     {
@@ -459,6 +460,23 @@
       "min": 1,
       "max": 100,
       "step": 1
+    },
+    {
+      "key": "speech.provider",
+      "group": "speech",
+      "type": "enum",
+      "title": "setting.speech.provider",
+      "description": "setting.speech.provider.description",
+      "details": "setting.speech.provider.details",
+      "optionsFrom": "providers:speech.dictate"
+    },
+    {
+      "key": "speech.language",
+      "group": "speech",
+      "type": "enum",
+      "title": "setting.speech.language",
+      "description": "setting.speech.language.description",
+      "optionsFrom": "languages:speech.dictate"
     }
   ]
 }

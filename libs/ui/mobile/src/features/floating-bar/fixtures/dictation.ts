@@ -48,3 +48,23 @@ export function createManualDictation() {
 }
 
 export type ManualDictation = ReturnType<typeof createManualDictation>
+
+/**
+ * The frames of a spoken sentence, each with the whole text heard so far. Most bring one word, some two, and some
+ * correct the last word or an earlier one.
+ */
+export const SPOKEN_FRAMES: readonly string[] = [
+  'We',
+  'We meet',
+  'We meet to rows',
+  'We meet two rows of',
+  'We need two rows of peas',
+  'We need two rows of peas a',
+  'We need two rows of peas along',
+  'We need two rows of peas along the fence',
+  'We need two rows of peas along the fence, carrots',
+  'We need two rows of peas along the fence, carrots by',
+  'We need ten rows of peas along the fence, carrots by the gate',
+  'We need ten rows of peas along the fence, carrots by the gate and',
+  'We need ten rows of peas along the fence, carrots by the gate, and tomatoes.',
+]

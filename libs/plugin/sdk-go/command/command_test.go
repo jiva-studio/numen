@@ -38,6 +38,11 @@ func newRegistry(t *testing.T) *Registry {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if err := registry.Add("wait", func(context.Context, Request) (Result, error) {
+		return Result{}, fmt.Errorf("%w: the model is not there", ErrUnavailable)
+	}); err != nil {
+		t.Fatal(err)
+	}
 	return registry
 }
 
@@ -74,6 +79,10 @@ func TestCommand_FailureReturnsCodeAndMessage(t *testing.T) {
 			&v1.RunCommandRequest{Command: "greet", Arguments: map[string]string{"times": "-1"}},
 			v1.ErrorCode_ERROR_CODE_INVALID,
 			"the arguments do not fit the command: times cannot be negative",
+		},
+		"a command that cannot start": {
+			&v1.RunCommandRequest{Command: "wait"}, v1.ErrorCode_ERROR_CODE_UNAVAILABLE,
+			"the command cannot start now: the model is not there",
 		},
 		"a failure": {
 			&v1.RunCommandRequest{Command: "fail"}, v1.ErrorCode_ERROR_CODE_INTERNAL, "the disk is full",

@@ -62,24 +62,14 @@ func startComputeStandIn(t *testing.T) computeStandIn {
 
 func startPhoneWithoutIdentityOnCompute(t *testing.T, stand computeStandIn) *phone {
 	t.Helper()
-	return startPhoneWithComputeSettings(t, stand, "")
-}
-
-func startPhoneWithComputeSettings(t *testing.T, stand computeStandIn, extra string) *phone {
-	t.Helper()
 	dir := t.TempDir()
-	writeSettingsFile(t, dir, fmt.Sprintf(`{"v":1,%q:{"server":%q,"signInServer":%q%s}}`, computePlugin, stand.url, stand.signIn.URL, extra))
+	writeSettingsFile(t, dir, fmt.Sprintf(`{"v":1,%q:{"server":%q,"signInServer":%q}}`, computePlugin, stand.url, stand.signIn.URL))
 	return startPhone(t, dir, newMemoryKeyVault())
 }
 
 func startPhoneOnCompute(t *testing.T, stand computeStandIn) (*phone, numenv1connect.ConnectionCallServiceClient) {
 	t.Helper()
-	return startPhoneOnComputeWith(t, stand, "")
-}
-
-func startPhoneOnComputeWith(t *testing.T, stand computeStandIn, extra string) (*phone, numenv1connect.ConnectionCallServiceClient) {
-	t.Helper()
-	p := startPhoneWithComputeSettings(t, stand, extra)
+	p := startPhoneWithoutIdentityOnCompute(t, stand)
 	createIdentity(t, p)
 	client := numenv1connect.NewConnectionCallServiceClient(
 		&http.Client{Transport: bearerTransport{token: p.core.Token()}}, fmt.Sprintf("http://127.0.0.1:%d", p.port),
@@ -488,7 +478,7 @@ func startWebAgent(t *testing.T, stand computeStandIn) webAgent {
 		fakecompute.SearchResult{Title: "Coffee beans", URL: "https://example.org/coffee", Snippet: "Seeds of the coffee plant.", Date: "", LastUpdated: ""},
 	)
 	stand.compute.SetPages(fakecompute.Page{URL: "https://example.org/tea", Title: "Green tea", Markdown: "# Green tea\n\nSteep the leaves for two minutes.\n"})
-	p, client := startPhoneOnComputeWith(t, stand, `,"offerTranscriptionToAgent":false`)
+	p, client := startPhoneOnCompute(t, stand)
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	rows, err := client.ListRows(ctx, connect.NewRequest(&v1.ConnectionCallServiceListRowsRequest{PluginId: "app", Operation: acp.OperationTask}))
@@ -502,7 +492,7 @@ func startWebAgent(t *testing.T, stand computeStandIn) webAgent {
 	return webAgent{phone: p, client: client, row: row, model: model, vaultID: vaultID}
 }
 
-// With Transcribe with Numen Compute off, the agent of the phone is offered the search of the web: it searches once
+// The agent of the phone is offered the search of the web: it searches once
 // for two topics, reads a page, and writes a note that lists the page under Sources. Each result reaches the model.
 func TestThePhoneAgentWritesANoteFromTheWebWithItsSource(t *testing.T) {
 	stand := startComputeStandIn(t)
@@ -510,9 +500,6 @@ func TestThePhoneAgentWritesANoteFromTheWebWithItsSource(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	p, client, row, model, vaultID := agent.phone, agent.client, agent.row, agent.model, agent.vaultID
-	if isToolOffered(stand, "transcript_create") {
-		t.Fatal("the agent is offered transcript_create with Transcribe with Numen Compute off")
-	}
 	signedIn := len(stand.compute.ListChatRequests())
 	stand.compute.SetReplies(
 		fakecompute.Reply{ToolCalls: []fakecompute.ToolCall{{Name: "web_search", Arguments: `{"queries":["green tea","coffee beans"]}`}}},

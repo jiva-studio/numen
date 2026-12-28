@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-updated: 23 December 2026
+updated: 28 December 2026
 ---
 
 ## Summary
@@ -19,19 +19,21 @@ updated: 23 December 2026
 
 **2.2** A feature that connects to a service sends data to that service when you use it, as described in the documents of that service. For Numen Sync, see the [Privacy Policy of Numen Sync](/sync/privacy). For Numen Compute, see the [Privacy Policy of Numen Compute](/compute/privacy).
 
-**2.3** The application sends nothing to a service until you use a feature of that service. Choosing Numen Compute as the connection of a feature, such as search by meaning, Transcribe or dictation, and then using that feature is using Numen Compute. There is one exception besides clause 2.3.1: on a phone, while the application has an Identity and is on the screen, it signs in to Numen Compute and asks how much of your monthly allowance is used. It asks when it starts, when you return to it, every five minutes, when it gets an Identity, and when you open the list of vaults or the subscription page.
+**2.3** The application sends nothing to a service until you use a feature of that service. Choosing Numen Compute as the connection of a feature, such as search by meaning, Transcribe or dictation, and then using that feature is using Numen Compute. Clause 2.3.2 states when speech goes to Numen Compute without that choice. There is one exception besides clause 2.3.1: on a phone, while the application has an Identity and is on the screen, it signs in to Numen Compute and asks how much of your monthly allowance is used. It asks when it starts, when you return to it, every five minutes, when it gets an Identity, and when you open the list of vaults or the subscription page.
 
 **2.3.1** On Android, the application also asks Google Play on the phone whether a purchase is unfinished, when it starts and when you return to it. It sends the purchase to our account server only when there is one. The Play Billing library of Google, which is part of the application, sends its own diagnostics to Google.
+
+**2.3.2** The application recognizes speech on your device by default, for dictation and for the recordings you transcribe. When the device cannot recognize it, the application sends the sound of the dictation or the recording to Numen Compute without asking each time. This happens, for example, while the speech model is still being downloaded, when there is no speech model for your language, or when the format of the recording is not supported on the device. When you choose Numen Compute for speech recognition in the settings, the sound goes to it first.
 
 **2.4** When you have not chosen a model for the Numen agent, the agent uses the first model in its list. When no other model is set up, that is a model of Numen Compute, so a message to the agent goes to Numen Compute unless you choose another model in the Model row of the agent.
 
 **2.5** Numen Notes for Android comes with the features of these services built in. Each sends data only when you use it, with the exceptions of clauses 2.3 and 2.3.1:
 
-- **Numen Compute**: the audio of dictation, the messages to the Numen agent with the text of the notes it reads, and, once you turn on search by meaning, the text of your notes to index and your search queries. Numen Compute returns the result and keeps none of them. See the [Privacy Policy of Numen Compute](/compute/privacy).
+- **Numen Compute**: the sound of dictation and the recordings you transcribe, in the cases of clause 2.3.2, the messages to the Numen agent with the text of the notes it reads, and, once you turn on search by meaning, the text of your notes to index and your search queries. Numen Compute returns the result and keeps none of them. See the [Privacy Policy of Numen Compute](/compute/privacy).
 - **Numen Sync**: the files of the vaults you choose to sync, encrypted on your device so that we cannot read them. See the [Privacy Policy of Numen Sync](/sync/privacy).
 - **The account server**: the public key of your Identity and the keys of your devices, as clause 3 describes.
 
-Search by meaning is off on the phone until you turn it on. Dictation and the Numen agent use Numen Compute unless you choose another connection.
+Search by meaning is off on the phone until you turn it on. The Numen agent uses Numen Compute unless you choose another connection. Dictation and Transcribe use it in the cases of clause 2.3.2.
 
 ## 3. The Identity and the account server
 

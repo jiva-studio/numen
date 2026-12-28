@@ -26,9 +26,9 @@ func TestARecordingIsSentAsItIsAndItsTranscriptIsRecorded(t *testing.T) {
 	if sent := s.server.listRequests(); !slices.Equal(sent, []request{want}) {
 		t.Errorf("the server got %+v, want %+v", sent, want)
 	}
-	key := domain.HashContent([]byte(lectureSound))
+	hash := domain.HashContent([]byte(lectureSound))
 	put := host.TextPut{
-		Path: lecture, Key: key, Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: "transcript", InputHash: key, File: key + ".jsonl",
+		Path: lecture, Key: hash + "-en", Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: "transcript", InputHash: hash, File: hash + "-en.jsonl",
 	}
 	if puts := s.space.Texts.ListPuts(); len(puts) != 1 || puts[0] != put {
 		t.Errorf("the versions put are %+v, want %+v", puts, put)
@@ -42,6 +42,22 @@ func TestARecordingIsSentAsItIsAndItsTranscriptIsRecorded(t *testing.T) {
 	s.transcriber.Close()
 	if !slices.Equal(s.ended, []string{"Lectures " + lecture}) {
 		t.Errorf("the ends of the runs %q were notified, want that of the lecture", s.ended)
+	}
+}
+
+func TestARecordingIsTranscribedAgainInAnotherLanguage(t *testing.T) {
+	s := newScene(t)
+	s.transcribe(t, lecture)
+	s.language = "ru"
+
+	s.transcribe(t, lecture)
+
+	if sent := s.server.listRequests(); len(sent) != 2 {
+		t.Errorf("the server got %d requests, want one for each language", len(sent))
+	}
+	hash := domain.HashContent([]byte(lectureSound))
+	if puts := s.space.Texts.ListPuts(); len(puts) != 2 || puts[1].File != hash+"-ru.jsonl" || puts[1].InputHash != hash {
+		t.Errorf("the versions put are %+v, want the second of the Russian transcript", puts)
 	}
 }
 

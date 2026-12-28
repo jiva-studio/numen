@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, onScopeDispose, ref, useTemplateRef, watch } from 'vue'
+import { onMounted, useTemplateRef, watch } from 'vue'
+import { useScrollEdges } from './useScrollEdges'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ offset?: number | undefined }>()
@@ -10,20 +11,13 @@ const emit = defineEmits<{ scroll: [offset: number] }>()
 /* --------------------------------- State ---------------------------------- */
 const viewport = useTemplateRef<HTMLElement>('viewport')
 const content = useTemplateRef<HTMLElement>('content')
-const hasEarlier = ref(false)
-const hasLater = ref(false)
-let observer: ResizeObserver | undefined
+const { edges, updateEdges } = useScrollEdges(viewport, content)
 
 /* --------------------------------- Hooks ---------------------------------- */
 onMounted(() => {
-  const area = viewport.value
-  if (!area || !content.value) return
-  area.scrollTop = props.offset ?? 0
+  if (!viewport.value) return
+  viewport.value.scrollTop = props.offset ?? 0
   updateEdges()
-  if (typeof ResizeObserver === 'undefined') return
-  observer = new ResizeObserver(updateEdges)
-  observer.observe(area)
-  observer.observe(content.value)
 })
 watch(
   () => props.offset,
@@ -32,20 +26,11 @@ watch(
   },
   { flush: 'post' },
 )
-onScopeDispose(() => observer?.disconnect())
 
 /* -------------------------------- Handlers -------------------------------- */
 function onScroll(): void {
   updateEdges()
   if (viewport.value) emit('scroll', viewport.value.scrollTop)
-}
-
-/* -------------------------------- Helpers --------------------------------- */
-function updateEdges(): void {
-  const area = viewport.value
-  if (!area) return
-  hasEarlier.value = area.scrollTop > 0
-  hasLater.value = area.scrollTop + area.clientHeight < area.scrollHeight - 1
 }
 </script>
 
@@ -54,11 +39,9 @@ function updateEdges(): void {
     <slot name="head" />
     <div
       ref="viewport"
-      class="scroll-pane__viewport"
-      :class="{
-        'scroll-pane__viewport--earlier': hasEarlier,
-        'scroll-pane__viewport--later': hasLater,
-      }"
+      class="scroll-pane__viewport scroll-fade-numen"
+      :data-earlier="edges.hasEarlier || undefined"
+      :data-later="edges.hasLater || undefined"
       @scroll="onScroll"
     >
       <div ref="content" class="scroll-pane__content"><slot /></div>
@@ -75,8 +58,6 @@ function updateEdges(): void {
 }
 
 .scroll-pane__viewport {
-  --top: 0px;
-  --bottom: 0px;
   display: flex;
   flex: auto;
   flex-direction: column;
@@ -84,24 +65,11 @@ function updateEdges(): void {
   overflow-y: auto;
   touch-action: pan-y;
   overscroll-behavior: contain;
-  mask-image: linear-gradient(
-    transparent,
-    currentcolor var(--top) calc(100% - var(--bottom)),
-    transparent
-  );
 }
 
 .scroll-pane__content {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-}
-
-.scroll-pane__viewport--earlier {
-  --top: 1.25rem;
-}
-
-.scroll-pane__viewport--later {
-  --bottom: 1.25rem;
 }
 </style>
