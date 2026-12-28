@@ -124,6 +124,58 @@ func TestApplyPage_DefersAVersionJumpOfALiveAndARemovedFile(t *testing.T) {
 	}
 }
 
+func TestApplyPage_AppliesTheNextVersionOfARemovedFile(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	id := pulltest.MakeFileID(1)
+	w.Link.AddRetired(vaultlink.CreateRetiredFile(id, 2, w.Clock.Time))
+	rev, _ := w.MakeRevision(t, 5, id, 3, "Plan.md", []byte("coffee"))
+
+	if err := applyPage(t, w, rev); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := string(w.Files.Created["Plan.md"]); got != "coffee" {
+		t.Errorf("created = %q, want coffee", got)
+	}
+	if jumps := w.ReadJumps(t); len(jumps) != 0 {
+		t.Errorf("jumped = %v, want none", jumps)
+	}
+}
+
+func TestApplyPage_RetiresAnUnknownFileAtTheVersionOfItsRemoval(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	id := pulltest.MakeFileID(1)
+
+	if err := applyPage(t, w, w.MakeRemoval(4, id, 2)); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := w.Link.GetFloor(id); got != 2 || len(w.Transfers.Removals) != 0 {
+		t.Errorf("floor = %d, removals = %+v, want 2 and none", got, w.Transfers.Removals)
+	}
+	if at, isHeld := pulltest.GetHold(w.Progress); isHeld {
+		t.Errorf("hold = %d, want the position to move on", at)
+	}
+}
+
+func TestApplyPage_DefersARevisionWhoseMetadataDoesNotOpenWithTheKey(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	rev, _ := w.MakeRevision(t, 7, pulltest.MakeFileID(1), 1, "Plan.md", []byte("tea"))
+	w.VaultKey = pulltest.MakeKey(0x44)
+	w.Build()
+
+	if err := applyPage(t, w, rev); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := w.Progress.GetResult().Unverified; got != 1 || len(w.Files.Created) != 0 {
+		t.Errorf("unverified = %d, created = %v, want 1 and none", got, w.Files.Created)
+	}
+	if at, isHeld := pulltest.GetHold(w.Progress); !isHeld || at != 6 {
+		t.Errorf("hold = (%d, %v), want (6, true)", at, isHeld)
+	}
+}
+
 func TestApplyPage_ReportsAnOlderVersionOfALiveFile(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	id := pulltest.MakeFileID(1)
