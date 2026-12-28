@@ -76,11 +76,20 @@ const getBaseline = (tab: Tab): FileText | null =>
     ? null
     : { text: tab.savedText, at: tab.revision }
 
+const beginRead = (tab: Tab): Transition => {
+  const reading = tab.reading + 1
+  return {
+    tab: { ...tab, reading, hasPendingRead: false },
+    effects: [{ kind: 'read', path: tab.path, generation: reading }],
+  }
+}
+
 const beginWrite = (tab: Tab, baseline: FileText | null): Transition => ({
   tab: {
     ...tab,
     pendingWrite: tab.editorText,
     hasPendingWrite: false,
+    hasPendingRead: false,
     reading: tab.reading + 1,
   },
   effects: [
@@ -186,7 +195,8 @@ const applyWrite = (tab: Tab, answer: WriteResult): Transition => {
     since: null,
     isDeleted: false,
   }
-  return tab.hasPendingWrite ? beginWrite(content, getBaseline(content)) : keepTab(content)
+  if (tab.hasPendingWrite) return beginWrite(content, getBaseline(content))
+  return tab.hasPendingRead && getState(content) === 'clean' ? beginRead(content) : keepTab(content)
 }
 
 const applyChange = (
@@ -200,12 +210,9 @@ const applyChange = (
   const mine = paths.length === 0 || paths.includes(next.path) || renamedPath !== ''
   const state = getState(next)
   if (tab.isDeleted && state === 'unsaved') return resumeWrites(next)
-  if (!mine || (state !== 'clean' && state !== 'gone')) return keepTab(next)
-  const nextReading = next.reading + 1
-  return {
-    tab: { ...next, reading: nextReading },
-    effects: [{ kind: 'read', path: next.path, generation: nextReading }],
-  }
+  if (!mine) return keepTab(next)
+  if (state === 'saving') return keepTab({ ...next, hasPendingRead: true })
+  return state === 'clean' || state === 'gone' ? beginRead(next) : keepTab(next)
 }
 
 const applySave = (tab: Tab): Transition => {

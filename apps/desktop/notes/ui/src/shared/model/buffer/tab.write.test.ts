@@ -337,10 +337,9 @@ describe('the vault changes', () => {
     })
   })
 
-  it('does nothing while loading, saving or stuck', () => {
+  it('does nothing while loading or stuck', () => {
     const tabs: Tab[] = [
       tab({ savedText: null, editorText: '' }),
-      tab({ editorText: 'two', pendingWrite: 'two', since: 10 }),
       tab({ error: 'unreadable' }),
     ]
 
@@ -350,6 +349,41 @@ describe('the vault changes', () => {
         effects: [],
       })
     }
+  })
+
+  describe('while a write is on its way', () => {
+    const writing = tab({ editorText: 'two', pendingWrite: 'two', since: 10 })
+    const written = { kind: 'written', answer: { kind: 'ok', at: 'a2' } } as const
+    const changeFile = (one: Tab) =>
+      applyTabEvent(one, { kind: 'changed', paths: ['Note.md'], renamed: [] })
+
+    it('reads the file once when the write is done, however many changes arrived', () => {
+      const first = changeFile(writing)
+      const second = changeFile(first.tab)
+      expect([...first.effects, ...second.effects]).toEqual([])
+
+      const next = applyTabEvent(second.tab, written)
+
+      expect(next.effects).toEqual([
+        { kind: 'read', path: 'Note.md', generation: next.tab.reading },
+      ])
+      expect(next.tab.reading).toBe(writing.reading + 1)
+      expect(next.tab.hasPendingRead).toBe(false)
+    })
+
+    it('reads nothing when newer text waits, which the next write compares with the file', () => {
+      const changed = changeFile(writing).tab
+
+      const next = applyTabEvent({ ...changed, editorText: 'three' }, written)
+      const pending = applyTabEvent(
+        { ...changed, editorText: 'three', hasPendingWrite: true },
+        written,
+      )
+
+      expect(next.effects).toEqual([])
+      expect(kinds(pending.effects)).toEqual(['write'])
+      expect(pending.tab.hasPendingRead).toBe(false)
+    })
   })
 
   it('does nothing when the change names other paths only', () => {
