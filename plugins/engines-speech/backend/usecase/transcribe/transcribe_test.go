@@ -391,9 +391,15 @@ func TestTheRecordingsOfAVaultAreReadOneAtATime(t *testing.T) {
 	}
 }
 
+// readPastTheEnd panics as a decoder does on a damaged file.
+func readPastTheEnd(piece int) error {
+	errs := make([]error, piece)
+	return errs[piece]
+}
+
 func TestAPanicEndsTheRunAsAFailedTaskAndIsNotResumed(t *testing.T) {
 	s := newScene(t)
-	s.shelf.recognizer.OnPiece = func(int) error { panic("index out of range") }
+	s.shelf.recognizer.OnPiece = readPastTheEnd
 
 	s.transcribe(t)
 
@@ -407,7 +413,7 @@ func TestAPanicEndsTheRunAsAFailedTaskAndIsNotResumed(t *testing.T) {
 
 func TestARecordingWhoseDecoderPanicsIsRefusedAtTheStart(t *testing.T) {
 	s := newScene(t)
-	s.onOpen = func() { panic("index out of range") }
+	s.onOpen = func() { s.shelf.waitErr = readPastTheEnd(0) }
 	if err := s.Start(t.Context(), "", heron); !errors.Is(err, transcribe.ErrCannotStart) {
 		t.Errorf("the start returned %v, want ErrCannotStart", err)
 	}
