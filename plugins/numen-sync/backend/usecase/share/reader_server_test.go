@@ -65,7 +65,6 @@ func (r *reader) getRoot(t *testing.T) []byte {
 	return chain.Root().Sign
 }
 
-// follow reads the whole log of the share of the invitation, as a reader does that accepts it.
 func (r *reader) follow(t *testing.T, invitation usecase.ReaderInvitation) (domainshare.Position, error) {
 	t.Helper()
 	parsed, err := domainshare.ParseInvitation(invitation.Text)
