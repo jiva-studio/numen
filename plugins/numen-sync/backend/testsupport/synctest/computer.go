@@ -348,7 +348,7 @@ func (c *Computer) RoundDeps() round.Deps {
 func (c *Computer) RunDeps(interval time.Duration, wakes syncvault.Wakes) syncvault.RunDeps {
 	return syncvault.RunDeps{
 		Round: round.NewRound(c.RoundDeps()), Clock: c.Clock, Jitter: stacktest.NewJitter(1), Interval: func() time.Duration { return interval }, Wakes: wakes,
-		Work: c.WireDeps().Changes.NewReadChanges(), Links: c.State, Stream: cloud.NewSnapshot(c.Clock.Now), SignIns: c.GetSignIns(),
+		Work: c.WireDeps().Changes.NewReadChanges(), Links: c.State, Stream: cloud.NewSnapshot(c.Clock.Now), SignIns: c.SignIns,
 	}
 }
 

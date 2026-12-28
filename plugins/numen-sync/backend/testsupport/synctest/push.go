@@ -15,7 +15,7 @@ import (
 )
 
 func (c *Computer) WatchDeps(waker ports.Waker) watchchanges.Deps {
-	return watchchanges.Deps{Hints: c.Cloud, SignIns: c.GetSignIns(), Host: c.Host, Links: c.State, Waker: waker, Snapshot: cloud.NewSnapshot(c.Clock.Now),
+	return watchchanges.Deps{Hints: c.Cloud, SignIns: c.SignIns, Host: c.Host, Links: c.State, Waker: waker, Snapshot: cloud.NewSnapshot(c.Clock.Now),
 		Chain: c.Client, Clock: c.Clock, Jitter: stacktest.NewJitter(1)}
 }
 

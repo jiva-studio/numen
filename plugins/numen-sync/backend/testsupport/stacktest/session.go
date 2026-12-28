@@ -42,10 +42,10 @@ type Session struct {
 	Cloud    *Cloud
 	Roots    []ed25519.PublicKey
 	Sessions *serveradapter.Server
+	Network  *Link
+	SignIns  *signin.Count
 
-	network *Link
-	token   atomic.Value
-	signIns *signin.Count
+	token atomic.Value
 }
 
 // NewSession returns the session of the device before its first sign-in.
@@ -54,7 +54,7 @@ func NewSession(server *Server, clock *Clock, identity Signer) *Session {
 	s := &Session{
 		Clock: clock, Server: server, Identity: identity, Cloud: nil, Roots: server.GetRoots(),
 		Sessions: serveradapter.New(serveradapter.Config{Address: server.AccountURL, HTTP: &http.Client{Transport: network}, Now: clock.Now}),
-		network:  network, token: atomic.Value{}, signIns: signin.NewCount(),
+		Network:  network, SignIns: signin.NewCount(), token: atomic.Value{},
 	}
 	s.token.Store("")
 	s.Cloud = s.NewCloud(server.URL, s.SignIn)
@@ -103,12 +103,9 @@ func (s *Session) SignIn(ctx context.Context) error {
 		return err
 	}
 	s.token.Store(opened.Token)
-	s.signIns.AddSignIn()
+	s.SignIns.AddSignIn()
 	return nil
 }
-
-// GetSignIns returns the counter that increments each time this device signs in to the server.
-func (s *Session) GetSignIns() ports.SignIns { return s.signIns }
 
 func (s *Session) HasSession(t *testing.T) bool {
 	t.Helper()
@@ -116,7 +113,7 @@ func (s *Session) HasSession(t *testing.T) bool {
 	return isLive
 }
 
-func (s *Session) NewHTTP() *http.Client { return &http.Client{Transport: s.network} }
+func (s *Session) NewHTTP() *http.Client { return &http.Client{Transport: s.Network} }
 
 // NewCloud returns the cloud adapter of this device over the address, with the stream client that has no
 // timeout, both over the network link of this device, and refresh as the way to sign in again.
