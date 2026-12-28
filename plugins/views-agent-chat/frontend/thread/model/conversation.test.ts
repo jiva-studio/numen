@@ -168,68 +168,72 @@ describe('an answer', () => {
 })
 
 describe('a task that fails', () => {
-  it('shows the connection error in a failed turn', async () => {
+  it('names each connection that failed and why in a failed turn', async () => {
     const { conversation } = open({
       frames: [],
-      end: failWith('allFailed', 'Orchard agent: the program exited'),
+      end: failWith(
+        'allFailed',
+        { connectionName: 'Orchard agent', code: 'rejectedKey' },
+        { connectionName: 'Meadow agent', code: 'unavailable' },
+      ),
     })
 
     await conversation.ask('what is here?')
 
     expect(conversation.turns.value.at(-1)).toMatchObject({
       voice: 'response',
-      text: 'Orchard agent: the program exited',
+      text: 'Orchard agent: key rejected; Meadow agent: unavailable',
       state: 'failed',
     })
   })
 
   it('marks the answer failed without saying it again when the answer already ends with it', async () => {
     const { conversation } = open({
-      frames: [say('The credit balance is too low.')],
-      end: failWith('allFailed', 'The credit balance is too low.'),
+      frames: [say('Orchard agent: payment required')],
+      end: failWith('allFailed', { connectionName: 'Orchard agent', code: 'paymentRequired' }),
     })
 
     await conversation.ask('what is here?')
 
     expect(getDrawnTurns(conversation)).toEqual([
       ['prompt', 'what is here?', undefined],
-      ['response', 'The credit balance is too low.', 'failed'],
+      ['response', 'Orchard agent: payment required', 'failed'],
     ])
   })
 
   it.each([
     [
       'marks the answer failed when it ends with the error, whatever the whitespace',
-      'prefix: rate limited  ',
-      '  rate limited  ',
-      [['response', 'prefix: rate limited  ', 'failed']],
+      'Prefix. Orchard agent: rate limited  ',
+      [{ connectionName: 'Orchard agent', code: 'rateLimited' }],
+      [['response', 'Prefix. Orchard agent: rate limited  ', 'failed']],
     ],
     [
       'shows an error the answer does not end with below the answer',
       'Hello',
-      'other error',
+      [{ connectionName: 'Orchard agent', code: 'invalidRequest' }],
       [
         ['response', 'Hello', undefined],
-        ['response', 'other error', 'failed'],
+        ['response', 'Orchard agent: invalid request', 'failed'],
       ],
     ],
     [
-      'shows an error without a message below the answer',
+      'says the agent is unreachable below the answer when the error names no connection',
       'Hello',
-      '',
+      [],
       [
         ['response', 'Hello', undefined],
-        ['response', '', 'failed'],
+        ['response', 'Agent unreachable.', 'failed'],
       ],
     ],
     [
-      'shows an error without a message when there is no answer',
+      'says the agent is unreachable when the error names no connection and there is no answer',
       '',
-      '',
-      [['response', '', 'failed']],
+      [],
+      [['response', 'Agent unreachable.', 'failed']],
     ],
-  ])('%s', async (_, answer, message, turns) => {
-    const { conversation } = open({ frames: [say(answer)], end: failWith('allFailed', message) })
+  ] as const)('%s', async (_, answer, rows, turns) => {
+    const { conversation } = open({ frames: [say(answer)], end: failWith('allFailed', ...rows) })
 
     await conversation.ask('q')
 
@@ -240,7 +244,7 @@ describe('a task that fails', () => {
     ['canceled', []],
     ['noConnection', [['response', 'No agent is set up.', 'failed']]],
   ] as const)('keeps the answer so far when it ends as %s', async (error, turns) => {
-    const { conversation } = open({ frames: [say('Partial')], end: failWith(error, '') })
+    const { conversation } = open({ frames: [say('Partial')], end: failWith(error) })
 
     await conversation.ask('q')
 
@@ -251,7 +255,7 @@ describe('a task that fails', () => {
   })
 
   it('says no agent is set up, and offers the settings, when the plugin has no row', async () => {
-    const { conversation } = open({ frames: [], end: failWith('noConnection', 'no connection') })
+    const { conversation } = open({ frames: [], end: failWith('noConnection') })
 
     await conversation.ask('what is here?')
 

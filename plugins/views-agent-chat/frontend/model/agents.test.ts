@@ -390,7 +390,9 @@ describe('the turns of a conversation', () => {
       {
         answer: (_, options) =>
           options?.preferred?.isExclusive
-            ? { end: failWith('allFailed', 'Meadow agent: the program exited') }
+            ? {
+                end: failWith('allFailed', { connectionName: 'Meadow agent', code: 'unavailable' }),
+              }
             : { frames: [say('Orchard counts twelve.')] },
       },
     )
@@ -401,7 +403,7 @@ describe('the turns of a conversation', () => {
     expect(calls).toHaveLength(1)
     const responses = conversation.turns.value.filter((turn) => turn.voice === 'response')
     expect(responses.map((turn) => [turn.text, turn.state])).toStrictEqual([
-      ['Meadow agent: the program exited', 'failed'],
+      ['Meadow agent: unavailable', 'failed'],
     ])
   })
 

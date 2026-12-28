@@ -138,11 +138,11 @@ export const stopFor = (reason: acp.StopReason): Result<acp.StopReason, Connecti
   value: reason,
 })
 
-/** A task that fails with the error of the core. */
+/** A task that fails with the error of the core and the rows that failed. */
 export const failWith = (
   error: ConnectionError['error'],
-  message: string,
+  ...rows: readonly Omit<ConnectionError['failures'][number], 'reason'>[]
 ): Result<acp.StopReason, ConnectionError> => ({
   ok: false,
-  error: { error, message, failures: [] },
+  error: { error, message: error, failures: rows.map((one) => ({ ...one, reason: one.code })) },
 })

@@ -148,8 +148,8 @@ describe('the earlier messages of a question', () => {
   })
 
   const unfinished: readonly [string, TaskScript][] = [
-    ['stopped', { frames: [say('Half')], end: failWith('canceled', 'canceled') }],
-    ['failed', { frames: [say('Half')], end: failWith('allFailed', 'Disconnected') }],
+    ['stopped', { frames: [say('Half')], end: failWith('canceled') }],
+    ['failed', { frames: [say('Half')], end: failWith('allFailed') }],
     ['was refused', { frames: [say('Half')], end: stopFor(acp.StopReason.REFUSAL) }],
   ]
 

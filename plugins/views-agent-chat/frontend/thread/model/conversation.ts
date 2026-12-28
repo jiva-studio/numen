@@ -243,20 +243,31 @@ const getStopKey = (reason: acp.StopReason) => {
   }
 }
 
+const describeFailures = ({ failures }: ConnectionError): string =>
+  failures.length === 0
+    ? t('chat.unreachable')
+    : failures.map((one) => t(`chat.failed.${one.code}`, { name: one.connectionName })).join('; ')
+
 function putFailure(
   answer: Answer,
-  message: string,
+  error: ConnectionError,
   put: (turn: Turn) => void,
   nextId: () => string,
 ) {
-  const cleanMessage = message.trim()
   const text = answer.getText().trim()
-  if (answer.hasContent() && cleanMessage && text.endsWith(cleanMessage)) {
+  if (answer.hasContent() && text.endsWith(describeFailures(error))) {
     answer.fail()
     return
   }
   answer.settle()
-  put({ id: nextId(), voice: 'response', text: message, state: 'failed' })
+  put({
+    id: nextId(),
+    voice: 'response',
+    get text() {
+      return describeFailures(error)
+    },
+    state: 'failed',
+  })
 }
 
 function settleTurn(options: SettleTurnOptions, put: (turn: Turn) => void, nextId: () => string) {
@@ -279,8 +290,8 @@ function settleTurn(options: SettleTurnOptions, put: (turn: Turn) => void, nextI
       })
       return t('composer.noAgentMessage')
     }
-    putFailure(answer, end.error.message, put, nextId)
-    return end.error.message
+    putFailure(answer, end.error, put, nextId)
+    return describeFailures(end.error)
   }
 
   const reason = end.value.stopReason
