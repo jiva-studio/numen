@@ -1,0 +1,9 @@
+{
+  "note.untitled": "Без названия",
+  "label.parent": "{title}, родительская заметка для «{owner}»",
+  "label.child": "{title}, дочерняя заметка для «{owner}»",
+  "label.jump": "{title}, связанная заметка для «{owner}»",
+  "label.reference.outgoing": "{title}, на неё ссылается «{owner}»",
+  "label.reference.incoming": "{title}, ссылается на «{owner}»",
+  "label.reference.both": "{title}, взаимные ссылки с «{owner}»"
+}

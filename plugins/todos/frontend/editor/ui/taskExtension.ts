@@ -5,7 +5,7 @@
 import { EditorView, Decoration, WidgetType, type DecorationSet } from '@codemirror/view'
 import { EditorState, RangeSetBuilder, StateField, Prec, type Extension } from '@codemirror/state'
 import { editorNotePath } from '@numen/plugin-sdk'
-import { WORDS } from '../../words'
+import { t } from '../../lib/t'
 import { createFenceTracker, readTaskLine, type FieldKind, type TaskLine } from '../lib/taskLine'
 
 interface TickRequest {
@@ -66,7 +66,7 @@ class TaskBox extends WidgetType {
           raw: line.text,
           isDone: !this.isDone,
         })
-        .catch(() => this.deps.showError(WORDS.tickFailed))
+        .catch(() => this.deps.showError(t('error.tickFailed')))
         .finally(() => box.removeAttribute('aria-busy'))
     })
     return box
@@ -110,7 +110,7 @@ function addFields(
 
 function getLabel(text: string, task: TaskLine): string {
   const end = task.fields[0]?.from ?? text.length
-  return text.slice(task.textFrom, end).trim() || WORDS.taskBox
+  return text.slice(task.textFrom, end).trim() || t('task.name')
 }
 
 const isBoxDisabled = (state: EditorState): boolean =>

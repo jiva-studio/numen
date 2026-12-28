@@ -8,7 +8,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import type { NoteConnection } from '@numen/plugin-sdk'
 import PlexLinkInspectorPopover from './PlexLinkInspectorPopover.vue'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 const createNoteConnection = (more: Partial<NoteConnection>): NoteConnection => ({
   first: 'Harbour.md',
@@ -97,7 +97,7 @@ export const AddReverseDirection: Story = {
     const canvas = within(canvasElement)
 
     await userEvent.click(
-      canvas.getByRole('button', { name: new RegExp(words.addReverseDirection) }),
+      canvas.getByRole('button', { name: new RegExp(t('link.addReverse')) }),
     )
 
     await expect(getDirections(canvasElement)).toStrictEqual(['forward', 'backward'])

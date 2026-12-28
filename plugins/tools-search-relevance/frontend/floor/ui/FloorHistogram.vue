@@ -6,7 +6,7 @@ import { computed } from 'vue'
 import { Tooltip, useTooltip } from '@numen/ui'
 import { describeHistogram, getHistogramBars, getMarkerPercent } from '../model/present'
 import type { FloorCalibration } from '../model/types'
-import { WORDS } from '../lib/words'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -47,7 +47,7 @@ const description = computed(() => describeHistogram(props.calibration, props.fl
     />
     <Teleport to="body">
       <Tooltip v-if="tip.at.value" :id="tip.id" :at="tip.at.value">
-        {{ WORDS.histogramMarker }}
+        {{ t('histogram.marker') }}
       </Tooltip>
     </Teleport>
   </div>

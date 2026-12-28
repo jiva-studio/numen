@@ -184,8 +184,8 @@ export const Scrolling: Story = {
 }
 
 /**
- * Each press of Closer draws the pages 1.25 times wider, each press of Further 1.25 times
- * narrower, and Further has no press at the width the document opened at.
+ * Each press of Zoom in draws the pages 1.25 times wider, each press of Zoom out 1.25 times
+ * narrower, and Zoom out has no press at the width the document opened at.
  */
 export const ZoomedByEachPress: Story = {
   tags: ['behavior'],
@@ -195,18 +195,18 @@ export const ZoomedByEachPress: Story = {
     await waitFor(async () => await expect(getImage(canvasElement, 0)).toBeInTheDocument())
     const getWidth = () => getImage(canvasElement, 0)!.width
     const base = getWidth()
-    await expect(canvas.getByLabelText('Further')).toBeDisabled()
+    await expect(canvas.getByLabelText('Zoom out')).toBeDisabled()
 
-    await userEvent.click(canvas.getByLabelText('Closer'))
+    await userEvent.click(canvas.getByLabelText('Zoom in'))
     await waitFor(async () => await expect(getWidth()).toBeCloseTo(base * NEARER, -1))
-    await userEvent.click(canvas.getByLabelText('Closer'))
+    await userEvent.click(canvas.getByLabelText('Zoom in'))
     await waitFor(async () => await expect(getWidth()).toBeCloseTo(base * NEARER * NEARER, -1))
 
-    await userEvent.click(canvas.getByLabelText('Further'))
+    await userEvent.click(canvas.getByLabelText('Zoom out'))
     await waitFor(async () => await expect(getWidth()).toBeCloseTo(base * NEARER, -1))
-    await userEvent.click(canvas.getByLabelText('Further'))
+    await userEvent.click(canvas.getByLabelText('Zoom out'))
     await waitFor(async () => await expect(getWidth()).toBeCloseTo(base, -1))
-    await expect(canvas.getByLabelText('Further')).toBeDisabled()
+    await expect(canvas.getByLabelText('Zoom out')).toBeDisabled()
   },
 }
 
@@ -222,7 +222,7 @@ export const HighlightedOver: Story = {
     const requested = () =>
       Number(canvasElement.querySelector('[data-wide]')?.getAttribute('data-wide'))
     const before = requested()
-    await userEvent.click(canvas.getByLabelText('Closer'))
+    await userEvent.click(canvas.getByLabelText('Zoom in'))
     await waitFor(async () => await expect(requested()).toBeGreaterThan(before))
 
     await expect(countHighlights()).toBe(HIGHLIGHTS.length)

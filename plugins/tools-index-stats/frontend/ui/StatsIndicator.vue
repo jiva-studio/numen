@@ -6,9 +6,9 @@ import { computed } from 'vue'
 import { Popover } from '@numen/ui'
 import type { Stats } from '../types'
 import type { Phase } from '../model/stats'
-import { formatSummary, formatVectors, MARK } from '../lib/format'
+import { formatSummary, formatVectors, MARK, NO_VALUE } from '../lib/format'
 import StatsPopover from './StatsPopover.vue'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -25,11 +25,11 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const figure = computed(() => {
-  return props.stats ? formatVectors(props.stats, props.locale) : words.unavailable
+  return props.stats ? formatVectors(props.stats, props.locale) : NO_VALUE
 })
 const summary = computed(() => {
   if (props.stats) return formatSummary(props.stats, props.locale)
-  return props.phase === 'loading' ? words.loadingHint : words.unavailableHint
+  return props.phase === 'loading' ? t('stats.loading') : t('stats.unavailable')
 })
 </script>
 
@@ -37,7 +37,7 @@ const summary = computed(() => {
   <Popover
     class="index-stats"
     trigger-class="index-stats__trigger"
-    :title="words.title"
+    :title="t('stats.title')"
     :label="summary"
     :has-panel="stats !== null"
     @open="emit('open')"

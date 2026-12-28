@@ -31,7 +31,6 @@ describe('pagination and document lookup', () => {
   })
 
   it('builds table of contents entries from parts, printed pages, or spine docs', () => {
-    const words = { page: 'Page' }
     const bookWithParts: Book = {
       title: 'T',
       span: { start: 0, end: 1000 },
@@ -43,7 +42,7 @@ describe('pagination and document lookup', () => {
       stat: 'f1',
     }
 
-    expect(getContents(bookWithParts, words)).toEqual([{ title: 'Chapter 1', at: 40, level: 1 }])
+    expect(getContents(bookWithParts)).toEqual([{ title: 'Chapter 1', at: 40, level: 1 }])
 
     const bookWithPrinted: Book = {
       title: 'T',
@@ -56,14 +55,14 @@ describe('pagination and document lookup', () => {
       stat: 'f1',
     }
 
-    expect(getContents(bookWithPrinted, words)).toEqual([{ title: 'Page iv', at: 50, level: 0 }])
+    expect(getContents(bookWithPrinted)).toEqual([{ title: 'Page iv', at: 50, level: 0 }])
 
     const documents: SpineDocument[] = [
       { path: 'text/ch1.xhtml', span: { start: 0, end: 400 } },
       { path: 'text/ch2.xhtml', span: { start: 400, end: 1000 } },
     ]
 
-    expect(getContents({ ...bookWithPrinted, printedPages: [], documents }, words)).toEqual([
+    expect(getContents({ ...bookWithPrinted, printedPages: [], documents })).toEqual([
       { title: 'ch1', at: 0, level: 0 },
       { title: 'ch2', at: 400, level: 0 },
     ])
@@ -81,7 +80,7 @@ describe('the name of a document of the spine', () => {
     pageBytes: 10,
     stat: 'f',
   })
-  const getTitle = (path: string) => getContents(book(path), { page: 'Page' })[0]?.title
+  const getTitle = (path: string) => getContents(book(path))[0]?.title
 
   it('is the file name without its extension', () => {
     expect(getTitle('text/part0001.xhtml')).toBe('part0001')

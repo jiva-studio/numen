@@ -8,6 +8,7 @@ import { ref } from 'vue'
 import { formatErrorMessage, getRenamedPath } from '@numen/plugin-sdk'
 import { createRequestGuard } from '@numen/ui'
 import { areNoteGraphsEqual } from '../lib/picture'
+import { t } from '../lib/t'
 import type { NoteGraph, PathRename } from '../lib/noteGraph'
 
 /** The one query a plex makes of the vault: the related notes of a note. */
@@ -44,7 +45,7 @@ export function usePlexView(core: RelatedNoteQueries) {
       const [answer] = await core.listRelatedNotes([path], 1)
       if (!mine.isCurrent) return
       if (!answer?.focus.path) {
-        error.value = `${path} is not in the vault`
+        error.value = t('plex.notInVault', { path })
         return
       }
       error.value = ''

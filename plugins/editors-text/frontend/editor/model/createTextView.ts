@@ -9,6 +9,7 @@ import {
 } from '@codemirror/view'
 import type { EditorSettings } from '@numen/plugin-sdk'
 import { getMonotonicNow } from '@numen/ui'
+import { t } from '../../lib/t'
 import type { TextDocument } from './useTextFile'
 
 /** A plain text editor over one element, and the document a text file reads and writes through it. */
@@ -57,7 +58,7 @@ export function createTextView(
         numbers.of(getLineNumbers(initial)),
         wrap.of(getWrap(initial)),
         theme,
-        EditorView.contentAttributes.of({ 'aria-label': 'Text' }),
+        EditorView.contentAttributes.of(() => ({ 'aria-label': t('editor.name') })),
         EditorView.domEventHandlers({
           compositionend: () => {
             composedAt = getMonotonicNow()

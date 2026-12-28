@@ -5,7 +5,7 @@
  */
 import type { LogsView } from '../model/logs'
 import type { LogLevel } from '@numen/plugin-sdk'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import LogEntryRow from './LogEntryRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -14,12 +14,7 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const levels: readonly { readonly id: LogLevel; readonly label: string }[] = [
-  { id: 'debug', label: words.levelDebug },
-  { id: 'info', label: words.levelInfo },
-  { id: 'warning', label: words.levelWarning },
-  { id: 'error', label: words.levelError },
-]
+const levels: readonly LogLevel[] = ['debug', 'info', 'warning', 'error']
 
 /* -------------------------------- Handlers -------------------------------- */
 function onToggleLevel(level: LogLevel) {
@@ -39,17 +34,17 @@ function onToggleRow(id: number) {
 <template>
   <div class="logs-tab">
     <header class="logs-tab__toolbar">
-      <div class="logs-tab__levels" role="group" :aria-label="words.levelsLabel">
+      <div class="logs-tab__levels" role="group" :aria-label="t('filter.levels')">
         <button
-          v-for="item in levels"
-          :key="item.id"
+          v-for="level in levels"
+          :key="level"
           type="button"
           class="logs-tab__level-btn"
-          :class="{ 'logs-tab__level-btn--active': state.levels.value.has(item.id) }"
-          :aria-pressed="state.levels.value.has(item.id)"
-          @click="onToggleLevel(item.id)"
+          :class="{ 'logs-tab__level-btn--active': state.levels.value.has(level) }"
+          :aria-pressed="state.levels.value.has(level)"
+          @click="onToggleLevel(level)"
         >
-          {{ item.label }}
+          {{ t(`level.${level}`) }}
         </button>
       </div>
 
@@ -57,20 +52,20 @@ function onToggleRow(id: number) {
         type="search"
         class="logs-tab__search"
         :value="state.searchQuery.value"
-        :placeholder="words.searchPlaceholder"
-        :aria-label="words.searchLabel"
+        :placeholder="t('filter.placeholder')"
+        :aria-label="t('filter.search')"
         @input="onSearchInput"
       />
     </header>
 
     <p v-if="state.phase.value === 'unavailable'" class="logs-tab__notice">
-      {{ words.unavailable }}
+      {{ t('logs.unavailable') }}
     </p>
     <p v-else-if="state.phase.value === 'loading'" class="logs-tab__notice">
-      {{ words.loading }}
+      {{ t('logs.loading') }}
     </p>
     <p v-else-if="state.visibleRows.value.length === 0" class="logs-tab__notice">
-      {{ words.empty }}
+      {{ t('logs.empty') }}
     </p>
     <ul v-else class="logs-tab__list">
       <LogEntryRow

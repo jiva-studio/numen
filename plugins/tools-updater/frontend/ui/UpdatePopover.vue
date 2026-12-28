@@ -7,7 +7,7 @@ import { Button } from '@numen/ui'
 import type { Update } from '../api/updater'
 import type { Platform } from '../types'
 import { formatReleaseDate, getPlatformMessage } from '../lib/release'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import UpdatePopoverHeader from './UpdatePopoverHeader.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -56,18 +56,22 @@ function onDismiss() {
     <div class="update-popover__body">
       <p class="update-popover__desc">{{ platformMessage }}</p>
       <p class="update-popover__release">
-        <span class="update-popover__version">{{ words.version(update.version) }}</span>
-        <template v-if="releaseDate">{{ ` · ${words.releasedOn} ${releaseDate}` }}</template>
+        <span class="update-popover__version">
+          {{ t('update.version', { version: update.version }) }}
+        </span>
+        <template v-if="releaseDate">
+          {{ ` · ${t('update.releasedOn', { date: releaseDate })}` }}
+        </template>
       </p>
     </div>
 
     <footer class="update-popover__actions">
-      <Button size="small" @click="onDownload">{{ words.download }}</Button>
+      <Button size="small" @click="onDownload">{{ t('update.download') }}</Button>
       <Button v-if="hasNotes" variant="outline" size="small" @click="onReleaseNotes">
-        {{ words.releaseNotes }}
+        {{ t('update.releaseNotes') }}
       </Button>
       <Button variant="ghost" size="small" class="update-popover__dismiss-btn" @click="onDismiss">
-        {{ words.dismiss }}
+        {{ t('update.dismiss') }}
       </Button>
     </footer>
   </div>

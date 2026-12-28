@@ -4,9 +4,9 @@
  */
 import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
 import { createLinks, links as servedLinks } from './api/wire'
+import { t } from './lib/t'
 import { getUrls, URI_LIST } from './lib/uriList'
 import type { DroppedLinks, Links, Outcome } from './types'
-import { WORDS as words } from './words'
 
 /** Makes link notes of the addresses in a folder, as the plugin's backend does. */
 export type CreateLinks = (
@@ -35,7 +35,9 @@ export const activate = (
         return []
       }
       if (made.value.failed.length > 0) {
-        host.ui.workspace?.messages.showError(`${words.notCreated} ${made.value.failed.join(', ')}`)
+        host.ui.workspace?.messages.showError(
+          t('error.notCreated', { links: made.value.failed.join(', ') }),
+        )
       }
       return made.value.paths
     },
@@ -45,7 +47,9 @@ export const activate = (
     listItems: async (target) => {
       if (target.noteType !== undefined && target.noteType !== 'link') return []
       const facts = await links.getLink(target.path)
-      return facts.ok && facts.value.isCopyable ? MEDIA.map((id) => ({ id, title: words[id] })) : []
+      return facts.ok && facts.value.isCopyable
+        ? MEDIA.map((id) => ({ id, title: t(`media.${id}`) }))
+        : []
     },
     handler: async (note, itemId) => {
       if (!isMedia(itemId)) return

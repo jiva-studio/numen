@@ -1,7 +1,8 @@
 /**
  * Pure projections of a floor state into the words and numbers the panel draws.
  */
-import { SLIDER_MAX, SLIDER_MIN, WORDS } from '../lib/words'
+import { t } from '../../lib/t'
+import { SLIDER_MAX, SLIDER_MIN } from '../lib/slider'
 import { FLOOR_SOURCE } from './codes'
 import type { FloorSource } from '../api/relevance'
 import type { FloorCalibration, FloorState } from './types'
@@ -13,24 +14,27 @@ export function formatFloor(value: number): string {
 export function getSourceLabel(source: FloorSource): string {
   switch (source) {
     case FLOOR_SOURCE.CALIBRATED:
-      return WORDS.sourceCalibrated
+      return t('source.calibrated')
     case FLOOR_SOURCE.MODEL:
-      return WORDS.sourceModel
+      return t('source.model')
     case FLOOR_SOURCE.MANUAL:
-      return WORDS.sourceManual
+      return t('source.manual')
     default:
-      return WORDS.sourceDefault
+      return t('source.default')
   }
 }
 
 export function formatNoise(calibration: FloorCalibration): string {
-  return `median ${formatFloor(calibration.median)} · spread ${formatFloor(calibration.spread)}`
+  return t('noise.value', {
+    median: formatFloor(calibration.median),
+    spread: formatFloor(calibration.spread),
+  })
 }
 
 /** The line under the noise histogram: what was measured, or why nothing was. */
 export function getCalibrationNote(state: FloorState, isTooFew: boolean): string {
   if (state.calibration !== undefined) return formatCalibrationSummary(state.calibration)
-  return isTooFew ? WORDS.tooFew : WORDS.pending
+  return isTooFew ? t('noise.tooFew') : t('noise.pending')
 }
 
 export interface HistogramBar {
@@ -54,7 +58,11 @@ export function getMarkerPercent(value: number): number {
 
 /** The text alternative of the histogram. */
 export function describeHistogram(calibration: FloorCalibration, floor: number): string {
-  return `${WORDS.histogramAlt}: ${formatNoise(calibration)}; ${WORDS.histogramMarker.toLowerCase()} ${formatFloor(floor)}`
+  return t('histogram.description', {
+    median: formatFloor(calibration.median),
+    spread: formatFloor(calibration.spread),
+    floor: formatFloor(floor),
+  })
 }
 
 /** The value the slider starts at when the user switches to the manual mode. */
@@ -65,7 +73,6 @@ export function getInitialManual(state: FloorState): number {
 
 /** The sentence under the query check. */
 export function describeProbe(bestSimilarity: number, doesPass: boolean): string {
-  if (bestSimilarity === 0) return WORDS.probeEmpty
-  const verdict = doesPass ? 'above the threshold (passes)' : 'below the threshold'
-  return `Best match ${formatFloor(bestSimilarity)} — ${verdict}`
+  if (bestSimilarity === 0) return t('probe.empty')
+  return t(doesPass ? 'probe.above' : 'probe.below', { similarity: formatFloor(bestSimilarity) })
 }

@@ -10,9 +10,9 @@ import {
   formatErrorMessage,
 } from '@numen/plugin-sdk'
 import { updater, type UpdateApi } from './api/wire'
+import { t } from './lib/t'
 import { createUpdates, type Timer, type Updates } from './model/updates'
 import UpdateIndicator from './ui/UpdateIndicator.vue'
-import { WORDS as words } from './words'
 import './styles.css'
 
 export { UpdateIndicator }
@@ -71,7 +71,7 @@ function showMissingAddress(
 ): void {
   const address = plugin.settings.get<string>('endpoint')
   if (plugin.settings.get<string>('channel') !== 'custom' || (address ?? '').trim() !== '') return
-  host.ui.notices.show(words.missingAddress, 'error')
+  host.ui.notices.show(t('channel.missingAddress'), 'error')
 }
 
 export const activate = (

@@ -1,0 +1,9 @@
+{
+  "note.untitled": "Untitled",
+  "label.parent": "{title}, parent of {owner}",
+  "label.child": "{title}, child of {owner}",
+  "label.jump": "{title}, jump from {owner}",
+  "label.reference.outgoing": "{title}, referenced by {owner}",
+  "label.reference.incoming": "{title}, reference to {owner}",
+  "label.reference.both": "{title}, linked both ways with {owner}"
+}

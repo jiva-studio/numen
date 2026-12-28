@@ -2,7 +2,7 @@
 /** The Back and Forward buttons of a board; a button without a node to go to is disabled. */
 import { Tooltip, useTooltip } from '@numen/ui'
 import { BackIcon, ForwardIcon } from '../model/icons'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 defineProps<{ canBack: boolean; canForward: boolean }>()
 
@@ -16,11 +16,11 @@ const forwardTip = useTooltip()
 </script>
 
 <template>
-  <div class="plex-navigation" role="group" :aria-label="WORDS.navigation">
+  <div class="plex-navigation" role="group" :aria-label="t('navigation.name')">
     <button
       type="button"
       class="plex-navigation__button"
-      :aria-label="WORDS.back"
+      :aria-label="t('navigation.back')"
       :aria-describedby="backTip.describedBy.value"
       :disabled="!canBack"
       @mouseenter="backTip.open"
@@ -32,7 +32,7 @@ const forwardTip = useTooltip()
     <button
       type="button"
       class="plex-navigation__button"
-      :aria-label="WORDS.forward"
+      :aria-label="t('navigation.forward')"
       :aria-describedby="forwardTip.describedBy.value"
       :disabled="!canForward"
       @mouseenter="forwardTip.open"
@@ -43,10 +43,10 @@ const forwardTip = useTooltip()
     </button>
     <Teleport to="body">
       <Tooltip v-if="backTip.at.value" :id="backTip.id" :at="backTip.at.value">
-        {{ WORDS.back }}
+        {{ t('navigation.back') }}
       </Tooltip>
       <Tooltip v-if="forwardTip.at.value" :id="forwardTip.id" :at="forwardTip.at.value">
-        {{ WORDS.forward }}
+        {{ t('navigation.forward') }}
       </Tooltip>
     </Teleport>
   </div>

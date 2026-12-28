@@ -4,7 +4,7 @@ import { Book } from '../book'
 import { ListTree } from '@lucide/vue'
 import type { BookHandle } from '../types'
 import type { BookContentProps } from './BookContent.types'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<BookContentProps>()
@@ -64,7 +64,6 @@ function focusWay() {
     :highlights="props.highlights"
     :other-highlights="props.otherHighlights"
     :chapter="props.chapter"
-    :words="words"
     @move="onMove"
     @follow="onFollow"
   >
@@ -73,7 +72,7 @@ function focusWay() {
         ref="way"
         type="button"
         class="book-tab__list"
-        :aria-label="props.isListingOpen ? words.hideContents : words.showContents"
+        :aria-label="props.isListingOpen ? t('contents.hide') : t('contents.show')"
         :aria-pressed="props.isListingOpen"
         :aria-expanded="props.isListingOpen"
         @click="onToggleListing"

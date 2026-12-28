@@ -3,7 +3,7 @@
  * Header of the update popover with title and close button.
  */
 import { Button, Tooltip, useTooltip } from '@numen/ui'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
@@ -21,12 +21,12 @@ function onClose() {
 
 <template>
   <header class="update-popover__header">
-    <span class="update-popover__title">{{ words.title }}</span>
+    <span class="update-popover__title">{{ t('update.title') }}</span>
     <Button
       variant="ghost"
       size="icon-small"
       class="update-popover__close-btn"
-      :aria-label="words.close"
+      :aria-label="t('update.close')"
       :aria-describedby="closeTip.describedBy.value"
       @mouseenter="closeTip.open"
       @mouseleave="closeTip.close"
@@ -40,7 +40,7 @@ function onClose() {
     </Button>
     <Teleport to="body">
       <Tooltip v-if="closeTip.at.value" :id="closeTip.id" :at="closeTip.at.value">
-        {{ words.close }}
+        {{ t('update.close') }}
       </Tooltip>
     </Teleport>
   </header>

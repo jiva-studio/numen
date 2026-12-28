@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ApiError, Result } from '@numen/plugin-sdk'
 import { createTask } from '../../testing/fakeApi'
 import type { SetTaskDoneResponse, TaskWriter } from '../../types'
-import { WORDS } from '../../words'
+import { t } from '../../lib/t'
 import { useTaskTicks } from './useTaskTicks'
 
 function createDeferred<T>() {
@@ -68,10 +68,10 @@ describe('useTaskTicks', () => {
     const ticks = useTaskTicks({ setTaskDone }, () => '2026-05-01', reload, showError)
 
     await ticks.tick(SAMPLE_TASK)
-    expect(showError).toHaveBeenLastCalledWith(WORDS.tickFailed)
+    expect(showError).toHaveBeenLastCalledWith(t('error.tickFailed'))
 
     await ticks.tick(SAMPLE_TASK)
-    expect(showError).toHaveBeenLastCalledWith(WORDS.changedNote)
+    expect(showError).toHaveBeenLastCalledWith(t('error.noteChanged'))
 
     showError.mockClear()
     await ticks.tick(SAMPLE_TASK)

@@ -4,7 +4,7 @@
  */
 import { ChevronIcon, WarningIcon } from '../model/icons'
 import type { Row } from '../lib/row'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -60,14 +60,14 @@ function onLeave() {
     <span class="plugin-popover__name-cell">
       <span class="plugin-popover__name">{{ row.name }}</span>
       <span v-if="row.isInCore" class="plugin-popover__tag">
-        {{ words.inCore }}
+        {{ t('plugin.inCore') }}
       </span>
       <span
         v-if="row.healthText"
         class="plugin-popover__health"
         :class="`plugin-popover__health--${row.health}`"
         role="img"
-        :aria-label="words.health[row.health]"
+        :aria-label="t(`health.${row.health}`)"
       >
         <WarningIcon class="plugin-popover__health-icon" />
       </span>
@@ -78,7 +78,7 @@ function onLeave() {
     <ChevronIcon class="plugin-popover__chevron" aria-hidden="true" />
     <dl v-if="isExpanded" class="plugin-popover__holders">
       <template v-if="row.healthText">
-        <dt class="plugin-popover__holders-term">{{ words.health[row.health] }}</dt>
+        <dt class="plugin-popover__holders-term">{{ t(`health.${row.health}`) }}</dt>
         <dd
           class="plugin-popover__holders-value"
           :class="`plugin-popover__health-text--${row.health}`"
@@ -86,11 +86,11 @@ function onLeave() {
           {{ row.healthText }}
         </dd>
       </template>
-      <dt class="plugin-popover__holders-term">{{ words.startedBy }}</dt>
+      <dt class="plugin-popover__holders-term">{{ t('plugin.startedBy') }}</dt>
       <dd class="plugin-popover__holders-value">{{ row.startedBy }}</dd>
-      <dt class="plugin-popover__holders-term">{{ words.heldBy }}</dt>
+      <dt class="plugin-popover__holders-term">{{ t('plugin.heldBy') }}</dt>
       <dd v-if="row.holders.length === 0" class="plugin-popover__holders-value">
-        {{ words.notHeld }}
+        {{ t('plugin.notHeld') }}
       </dd>
       <dd v-for="(holder, index) in row.holders" :key="index" class="plugin-popover__holders-value">
         {{ holder }}

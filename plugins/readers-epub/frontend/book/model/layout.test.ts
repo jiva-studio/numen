@@ -139,7 +139,6 @@ const room = (options: Options = {}) => {
     otherHighlights: [],
     textSize: 1,
     chapter: '',
-    words: {},
   }) as unknown as SettledBookProps & {
     markup: string
     at: number

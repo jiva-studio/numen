@@ -5,7 +5,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { createFakeApi, createTask, SUMMARY } from '../../testing/fakeApi'
-import { taskDoneLabel } from '../../words'
 import TodosStatus from './TodosStatus.vue'
 
 const TODAY = '2026-04-14'
@@ -87,7 +86,7 @@ export const Opened: Story = {
     const lists = await within(document.body).findByRole('dialog', { name: 'Tasks due' })
     await waitFor(() =>
       expect(
-        within(lists).getByRole('checkbox', { name: taskDoneLabel('Pot on the tomatoes') }),
+        within(lists).getByRole('checkbox', { name: 'Done: Pot on the tomatoes' }),
       ).toBeVisible(),
     )
     await expect(

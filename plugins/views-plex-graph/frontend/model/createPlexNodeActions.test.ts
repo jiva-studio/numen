@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from 'vitest'
 import { openTab } from '../fixtures/plexTab'
-import { WORDS as words } from '../words'
 
 describe('a note made from a node', () => {
   it('remains the plex on the node it was made from', async () => {
@@ -134,7 +133,7 @@ describe('notes dragged in and dropped over the picture', () => {
       ['Root.md', 'Kelvin.md', 'child'],
       ['Root.md', 'Heat.md', 'child'],
     ])
-    expect(one.messages).toEqual([`${words.notJoined} Kelvin`])
+    expect(one.messages).toEqual(['Links not created: Kelvin'])
     expect(one.went).toEqual(['Root.md'])
   })
 
@@ -143,7 +142,7 @@ describe('notes dragged in and dropped over the picture', () => {
 
     await one.state.nodes.dropNodes(['Entropy.md', 'Heat.md'], 'child')
 
-    expect(one.messages).toEqual([`${words.notJoined} Entropy, Heat`])
+    expect(one.messages).toEqual(['Links not created: Entropy, Heat'])
     expect(one.went).toEqual([])
   })
 

@@ -1,0 +1,8 @@
+{
+  "media.video": "Video",
+  "media.audio": "Audio",
+  "error.unreadable": "Link unreadable",
+  "error.notALink": "This note has no web address",
+  "error.notCreated": "Could not create a note for: {links}",
+  "error.noVault": "No vault open"
+}

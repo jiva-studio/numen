@@ -6,7 +6,6 @@
 import { BookContents } from '../../book'
 import { useWindowEscape } from '../../model/useWindowEscape'
 import type { ContentsEntry } from '../../types'
-import { WORDS as words } from '../../words'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -35,7 +34,6 @@ function onSelectEntry(offset: number) {
       <BookContents
         :entries="props.entries"
         :at="props.offset"
-        :words="words"
         @go="onSelectEntry"
         @close="emit('dismiss')"
       />

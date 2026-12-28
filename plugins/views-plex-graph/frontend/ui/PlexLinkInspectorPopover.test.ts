@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowLeftRight, ArrowRight, Minus } from '@lucide/vue'
 import type { NoteConnection } from '@numen/plugin-sdk'
 import PlexLinkInspectorPopover from './PlexLinkInspectorPopover.vue'
 import type { LinkInspectorRequest } from '../lib/plexRequests'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 describe('PlexLinkInspectorPopover component', () => {
   const connection: NoteConnection = {
@@ -79,7 +79,7 @@ describe('PlexLinkInspectorPopover component', () => {
       'guides ships',
     )
     expect(wrapper.findAll('.plex-link-row__delete-btn')).toHaveLength(1)
-    expect(wrapper.get('.plex-link-popover__btn--add').text()).toContain(words.addReverseDirection)
+    expect(wrapper.get('.plex-link-popover__btn--add').text()).toContain(t('link.addReverse'))
     wrapper.unmount()
   })
 
@@ -138,7 +138,7 @@ describe('PlexLinkInspectorPopover component', () => {
     for (const input of inputs) {
       const id = input.attributes('id')
       expect(id).toBeTruthy()
-      expect(wrapper.find(`label[for="${id}"]`).text()).toBe(words.linkDescription)
+      expect(wrapper.find(`label[for="${id}"]`).text()).toBe(t('link.description'))
     }
     wrapper.unmount()
   })
@@ -232,8 +232,8 @@ describe('PlexLinkInspectorPopover component', () => {
     await wrapper.get('.plex-link-row__delete-btn').trigger('click')
 
     expect(wrapper.find('.plex-link-row').exists()).toBe(false)
-    expect(wrapper.get('.plex-link-popover__empty-state').text()).toBe(words.linkWillBeRemoved)
-    expect(wrapper.get('.plex-link-popover__btn--add').text()).toContain(words.addLink)
+    expect(wrapper.get('.plex-link-popover__empty-state').text()).toBe(t('link.willBeRemoved'))
+    expect(wrapper.get('.plex-link-popover__btn--add').text()).toContain(t('link.add'))
 
     await clickDone(wrapper)
     expect(wrapper.emitted('remove')).toHaveLength(1)

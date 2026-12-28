@@ -5,7 +5,6 @@
  */
 import { computed, readonly, ref, shallowRef, type Ref } from 'vue'
 import { formatErrorMessage, type TextRange } from '@numen/plugin-sdk'
-import { WORDS as words } from '../../words'
 import type { SavedSearchService } from '../api/service'
 import type { GetResultsResponse, Problem, SearchFunction } from '../api/types'
 import {
@@ -237,7 +236,7 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
   const { service } = deps
   const path = ref(notePath)
   const response = shallowRef<GetResultsResponse | null>(null)
-  const view = shallowRef<ResultsView | null>(null)
+  const view = computed(() => (response.value ? getResultsView(response.value, deps.locale) : null))
   const failure = ref('')
   const isAnswerObsolete = ref(false)
   const life = new AbortController()
@@ -255,7 +254,6 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
     tellFailure(answer)
     response.value = answer
     isAnswerObsolete.value = false
-    view.value = getResultsView(answer, words, deps.locale)
     failure.value = ''
   }
 

@@ -1,0 +1,14 @@
+{
+  "update.title": "Update available",
+  "update.tooltip": "Update available: v{version}. You run v{current}. Click to download.",
+  "update.version": "v{version}",
+  "update.releasedOn": "Released on {date}",
+  "update.close": "Close update popover",
+  "update.download": "Download",
+  "update.releaseNotes": "Release notes",
+  "update.dismiss": "Dismiss",
+  "platform.windows": "Download the new version to update Numen.",
+  "platform.darwin": "Download the new version to update Numen.",
+  "platform.linux": "Download the new version, or update through your package manager.",
+  "channel.missingAddress": "The Custom channel needs a release feed address. Set it in the settings of Update Notifier."
+}

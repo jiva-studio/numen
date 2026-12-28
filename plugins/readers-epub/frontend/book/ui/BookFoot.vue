@@ -4,11 +4,10 @@
  * and what is left of the chapter.
  */
 import type { Pages } from '../lib/spread'
-import type { BookWords } from '../lib/words'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
-  words: BookWords
   front: Pages
   leftInChapter: number
   spreadCount: number
@@ -22,8 +21,10 @@ defineProps<{
   <footer class="book__foot text-small text-hushed">
     <span class="book__way"><slot name="way" /></span>
     <template v-if="spreadCount > 0">
-      <span class="book__count">{{ words.of(front.page, front.pages) }}</span>
-      <span class="book__left">{{ words.left(leftInChapter) }}</span>
+      <span class="book__count">
+        {{ t('book.position', { page: front.page, pages: front.pages }) }}
+      </span>
+      <span class="book__left">{{ t('book.left', { count: leftInChapter }) }}</span>
     </template>
   </footer>
 </template>

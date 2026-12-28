@@ -1,0 +1,6 @@
+{
+  "name.question": "{title} · Name",
+  "name.refused": "{title} · Name · {refusal}",
+  "name.unavailable": "the window cannot ask the name of the note",
+  "list.failed": "cannot list the folder \"{folder}\": {reason}"
+}

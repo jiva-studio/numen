@@ -65,11 +65,3 @@ export function getControlsRoom(
  * within the radius less 8 pixels of the edge.
  */
 export const CORNER_INSET = 'calc(var(--numen-window-radius, 0px) - 8px)'
-
-/** The names of the window buttons, shown as their tooltips. */
-export interface WindowControlsWords {
-  readonly minimize: string
-  readonly maximize: string
-  readonly restore: string
-  readonly close: string
-}

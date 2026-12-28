@@ -8,7 +8,7 @@ import { computed, ref } from 'vue'
 import { Tooltip, useTooltip } from '@numen/ui'
 import type { PluginProcess } from '../types'
 import { getRows } from '../lib/rows'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import PluginProcessRow from './PluginProcessRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -69,14 +69,14 @@ function getCountdownHint(id: string): string {
 <template>
   <div class="plugin-popover">
     <div class="plugin-popover__header">
-      <span class="plugin-popover__title">{{ words.title }}</span>
+      <span class="plugin-popover__title">{{ t('plugins.title') }}</span>
       <button
         type="button"
         class="plugin-popover__close-btn"
-        :aria-label="words.close"
-        @mouseenter="tip.open($event, words.close)"
+        :aria-label="t('plugins.close')"
+        @mouseenter="tip.open($event, t('plugins.close'))"
         @mouseleave="tip.close"
-        @focus="tip.open($event, words.close)"
+        @focus="tip.open($event, t('plugins.close'))"
         @blur="tip.close"
         @click="onClose"
       >
@@ -84,7 +84,7 @@ function getCountdownHint(id: string): string {
       </button>
     </div>
 
-    <p v-if="rows.length === 0" class="plugin-popover__empty">{{ words.none }}</p>
+    <p v-if="rows.length === 0" class="plugin-popover__empty">{{ t('plugins.none') }}</p>
     <ul v-else class="plugin-popover__body">
       <PluginProcessRow
         v-for="row in rows"

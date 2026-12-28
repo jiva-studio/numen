@@ -1,5 +1,5 @@
 import type { Paint } from '@numen/ui'
-import type { Page, ReaderWords, Rect } from '../lib/strip'
+import type { Page, Rect } from '../lib/strip'
 import type { Fit } from '../../types'
 
 export interface ReaderProps {
@@ -8,8 +8,6 @@ export interface ReaderProps {
   getPicture?: (page: number) => string
   getHighlights?: (page: number) => readonly Rect[]
   getOtherHighlights?: (page: number) => readonly Rect[]
-  words?: ReaderWords
-  undrawn?: string
   paint?: Paint
   fit?: Fit
 }

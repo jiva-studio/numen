@@ -2,7 +2,7 @@
  * The place of a result in its file as a person reads it: a page of a document, a time or a span of a
  * recording, a chapter of a book.
  */
-import type { Words } from '../../words'
+import { t } from '../../lib/t'
 
 /** The fields of a place that are written. */
 export interface PlaceFields {
@@ -28,9 +28,9 @@ function formatSeconds(total: number): string {
 }
 
 /** Writes the place: the page, the time or the span of a recording, or the chapter. */
-export function formatPlace(place: PlaceFields | undefined, words: Words): string {
+export function formatPlace(place: PlaceFields | undefined): string {
   if (!place) return ''
-  if (place.page !== undefined && place.page > 0) return `${words.page} ${place.page}`
+  if (place.page !== undefined && place.page > 0) return t('results.page', { page: place.page })
   if (place.positionSeconds !== undefined) {
     const start = formatSeconds(place.positionSeconds)
     return place.endSeconds === undefined ? start : `${start}–${formatSeconds(place.endSeconds)}`

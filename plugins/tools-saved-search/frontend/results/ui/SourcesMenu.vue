@@ -12,7 +12,7 @@ import {
   useTooltip,
   type ListItem,
 } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import type { SourceView } from '../lib/view'
 import { SourcesIcon } from '../model/icons'
 
@@ -63,7 +63,7 @@ function onSelect(path: string) {
     size="icon-small"
     class="saved-search__sources"
     :class="{ 'saved-search__sources--filtered': isFiltered }"
-    :aria-label="words.sources"
+    :aria-label="t('sources.name')"
     :aria-describedby="tip.describedBy.value"
     aria-haspopup="listbox"
     :aria-expanded="anchor !== null"
@@ -77,14 +77,18 @@ function onSelect(path: string) {
   </Button>
   <Teleport to="body">
     <Tooltip v-if="tip.at.value && anchor === null" :id="tip.id" :at="tip.at.value">
-      {{ words.sources }}
+      {{ t('sources.name') }}
     </Tooltip>
   </Teleport>
   <SearchableListPopup
     v-if="anchor"
     :items="items"
     :chosen="shown"
-    :words="{ label: words.sources, placeholder: words.searchSources, empty: words.noSourceMatch }"
+    :words="{
+      label: t('sources.name'),
+      placeholder: t('sources.search'),
+      empty: t('sources.noMatch'),
+    }"
     :placement="{ at: { x: anchor.x, y: anchor.y }, asking: anchor.width }"
     :from="triggerElement"
     @select="onSelect"

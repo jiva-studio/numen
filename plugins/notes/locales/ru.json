@@ -1,0 +1,11 @@
+{
+  "note.title": "Заметка",
+  "conflict.gone": "Сохранение приостановлено: заметка удалена из хранилища. Ваш текст не потерян.",
+  "conflict.makeAgain": "Создать заново",
+  "conflict.take": "Взять версию с диска",
+  "banner.dismiss": "Закрыть сообщение",
+  "editor.placeholder": "Пишите",
+  "editor.name": "Редактор",
+  "editor.keys": "Tab добавляет отступ. Чтобы выйти из редактора, нажмите Escape, затем Tab.",
+  "links.heading": "заголовок"
+}

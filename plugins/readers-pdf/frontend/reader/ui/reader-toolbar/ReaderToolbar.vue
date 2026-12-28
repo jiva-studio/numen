@@ -7,16 +7,14 @@
  */
 import { PageControls } from './page-controls'
 import { ZoomControls } from './zoom-controls'
-import { clampZoom, READER_WORDS, type ReaderWords } from '../../lib/strip'
+import { clampZoom } from '../../lib/strip'
 
 withDefaults(
   defineProps<{
     pageCount?: number
-    words?: ReaderWords
   }>(),
   {
     pageCount: 0,
-    words: () => READER_WORDS,
   },
 )
 
@@ -31,7 +29,7 @@ const zoom = defineModel<number>('zoom', { default: 1, set: clampZoom })
   <div
     class="border-rule px-gutter min-h-action flex w-full flex-none items-center justify-center gap-2 border-b"
   >
-    <PageControls v-model:at="page" :page-count="pageCount" :words="words" />
-    <ZoomControls v-model:zoom="zoom" :words="words" />
+    <PageControls v-model:at="page" :page-count="pageCount" />
+    <ZoomControls v-model:zoom="zoom" />
   </div>
 </template>

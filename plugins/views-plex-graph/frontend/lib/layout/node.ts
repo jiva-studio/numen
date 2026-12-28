@@ -1,5 +1,6 @@
 import type { Position, Size } from '@numen/ui'
 import type { PlexNode } from '../plexGraph'
+import { t } from '../t'
 import { HANDLE_STROKE } from './handle'
 
 export type { Position }
@@ -65,7 +66,7 @@ export const getScale = (height: number, restHeight: number): number =>
 
 /** A title may be empty; an accessible name may not. */
 export const createAriaLabel = (node: PlexNode): string =>
-  `${node.title || 'Untitled'}, ${node.relation}`
+  t(`node.label.${node.relation}`, { title: node.title || t('node.untitled') })
 
 /** The radius of the handle's disc, in the plex's own pixels. */
 export const HANDLE_RADIUS = 9

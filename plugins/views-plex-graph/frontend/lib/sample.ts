@@ -1,11 +1,27 @@
 /**
  * The sample plex: a few invented notes with a link of every kind, drawn in the settings in place of the notes of a
- * vault. A note is addressed by its title.
+ * vault. A note is addressed by its English title.
  */
 import { NOTE_TYPE, type LinkDirection } from '@numen/plugin-sdk'
 import type { NoteGraph, RelatedNote } from './noteGraph'
+import { t } from './t'
 
-type SampleLink = readonly [from: string, to: string]
+const TITLE_KEYS = {
+  Home: 'sample.home',
+  Garden: 'sample.garden',
+  Kitchen: 'sample.kitchen',
+  Herbs: 'sample.herbs',
+  Roses: 'sample.roses',
+  Mint: 'sample.mint',
+  Basil: 'sample.basil',
+  Seasons: 'sample.seasons',
+  Recipes: 'sample.recipes',
+  Weather: 'sample.weather',
+} as const
+
+type SampleNote = keyof typeof TITLE_KEYS
+
+type SampleLink = readonly [from: SampleNote, to: SampleNote]
 
 /** The note the sample is drawn around first. */
 export const SAMPLE_FOCUS = 'Garden'
@@ -34,11 +50,13 @@ const listTargets = (links: readonly SampleLink[], path: string): string[] =>
 const listSources = (links: readonly SampleLink[], path: string): string[] =>
   links.filter(([, to]) => to === path).map(([from]) => from)
 
+const getTitle = (path: string): string => t(TITLE_KEYS[path as SampleNote])
+
 const createRelated =
   (relation: RelatedNote['relation'], direction?: LinkDirection) =>
   (path: string): RelatedNote => ({
     path,
-    title: path,
+    title: getTitle(path),
     relation,
     type: NOTE_TYPE,
     ...(direction ? { direction } : {}),
@@ -62,7 +80,7 @@ export function getSampleNoteGraph(path: string): NoteGraph {
     .flatMap((parent) => listTargets(CHILD_LINKS, parent))
     .filter((one) => one !== path)
   return {
-    focus: { path, title: path },
+    focus: { path, title: getTitle(path) },
     focusType: NOTE_TYPE,
     related: [
       ...parents.map(createRelated('parent')),

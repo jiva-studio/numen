@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import { TITLE_BAR_WORDS } from '../lib/words'
 import { buildCommand } from '../testing/entries'
 import { BAR, useBarSlotMenu } from './useBarSlotMenu'
 
@@ -13,7 +12,7 @@ describe('useBarSlotMenu', () => {
     const menu = useBarSlotMenu({
       getListItems: () => failing,
       getReportError: () => undefined,
-      words: TITLE_BAR_WORDS,
+      words: { loadingText: 'Loading…' },
     })
 
     menu.open(() => ({ target: BAR, entries: [buildCommand('a', { hasItems: true })] }))
@@ -30,7 +29,7 @@ describe('useBarSlotMenu', () => {
         throw failure
       },
       getReportError: () => reportError,
-      words: TITLE_BAR_WORDS,
+      words: { loadingText: 'Loading…' },
     })
 
     menu.open(() => ({ target: BAR, entries: [buildCommand('a', { hasItems: true })] }))
