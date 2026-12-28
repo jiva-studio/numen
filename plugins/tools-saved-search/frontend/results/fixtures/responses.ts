@@ -90,14 +90,14 @@ export const WARNING = 'the query matched more than 10000 documents; the first 1
 /** A run in fused order, with a warning. */
 export const FUSED: GetResultsResponse = { ...HARBOR, order: 'fused', warnings: [WARNING] }
 
-/** The reason of a failed last run. */
-export const FAILURE_REASON = 'the core did not answer'
+/** The reason the window shows for a failed last run. */
+export const FAILURE_REASON = 'internal error'
 
 /** A last run that failed at 09:41 UTC; the results are those of the good run at 09:30. */
 export const FAILED_LAST_RUN: GetResultsResponse = {
   ...HARBOR,
   failedAt: '2026-11-14T09:41:00Z',
-  failure: FAILURE_REASON,
+  failure: 'the core did not answer',
 }
 
 /** The error of a run whose reranking service did not answer. */
@@ -108,7 +108,14 @@ export const FAILED_ON_RERANKER: GetResultsResponse = {
   ...HARBOR,
   failedAt: '2026-11-14T09:41:00Z',
   failure: RERANKER_BUSY,
-  errors: [{ line: 0, column: 0, message: RERANKER_BUSY }],
+  errors: [
+    {
+      line: 0,
+      column: 0,
+      message: 'searchQuery.rerankFailed',
+      params: { failures: 'Local reranker: busy' },
+    },
+  ],
 }
 
 /** A run in progress over the results of 09:30. */

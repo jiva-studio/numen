@@ -116,13 +116,13 @@ describe('the dialog that accepts a shared folder', () => {
     expect([view.phase, view.code, view.reason]).toStrictEqual([phase, '', ''])
   })
 
-  it('ends as failed with the reason the backend gives', async () => {
+  it('ends as failed with a text for a reason that is no key', async () => {
     const view = create(createClient([status({ phase: 'failed', error: 'The owner is offline' })]))
     await view.setLink('numen-share:abc')
 
     await view.accept()
 
-    expect([view.phase, view.reason]).toStrictEqual(['failed', 'The owner is offline'])
+    expect([view.phase, view.reason]).toStrictEqual(['failed', 'internal error'])
   })
 
   it('ends as failed with the sentence of the key the backend gives', async () => {

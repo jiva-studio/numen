@@ -14,7 +14,7 @@ const getSearchProblemText = createErrorText(
   SEARCH_PROBLEM_TEXTS.en,
 )
 
-/** A problem as the plugin names it: a key of its own texts or of SEARCH_PROBLEM_TEXTS, or a sentence. */
+/** A problem as the plugin names it: a key of its own texts or of SEARCH_PROBLEM_TEXTS. */
 export interface ProblemText {
   readonly message: string
   readonly params?: Readonly<Record<string, string>>
@@ -22,6 +22,7 @@ export interface ProblemText {
 }
 
 export function getProblemText({ message, params = {}, suggestion = '' }: ProblemText): string {
-  const problem = getErrorText({ message: getSearchProblemText({ message, params }), params })
+  const getText = Object.hasOwn(en, message) ? getErrorText : getSearchProblemText
+  const problem = getText({ message, params })
   return suggestion === '' ? problem : t('problem.suggestion', { problem, suggestion })
 }

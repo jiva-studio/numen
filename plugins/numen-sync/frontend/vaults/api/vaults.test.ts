@@ -91,8 +91,8 @@ describe('the client of the vaults service', () => {
       Response.json({ code: 'requirement_unmet', message: 'needs identity' }, { status: 503 }),
     )
 
-    await expect(unavailable.client.getStatus()).rejects.toThrow('down')
-    await expect(unmet.client.listVaults()).rejects.toThrow('needs identity')
+    await expect(unavailable.client.getStatus()).rejects.toThrow('Numen is busy; try again')
+    await expect(unmet.client.listVaults()).rejects.toThrow('service unavailable')
   })
 })
 
@@ -148,7 +148,7 @@ describe('the reads of the vaults service before Numen Sync is chosen', () => {
   it('starts the backend for the vault list of an action', async () => {
     const { client, starts } = createIdleClient()
 
-    await expect(client.listVaults()).rejects.toThrow('not running')
+    await expect(client.listVaults()).rejects.toThrow('service unavailable')
     expect(starts).toStrictEqual([null])
   })
 
@@ -319,7 +319,7 @@ describe('the vaults client', () => {
     await expect(answer).rejects.toThrow('The folder of the vault «Recipes» is missing')
   })
 
-  it('throws the message of a failed call', async () => {
+  it('throws the text of the code of a failed call', async () => {
     const { client } = createClient(() =>
       Response.json(
         { code: 'failed_precondition', message: 'a copy of a connected vault' },
@@ -329,6 +329,6 @@ describe('the vaults client', () => {
 
     const answer = client.connectVault({ vaultId: 'Copy', mode: 'new' })
 
-    await expect(answer).rejects.toThrow('a copy of a connected vault')
+    await expect(answer).rejects.toThrow('not possible right now')
   })
 })

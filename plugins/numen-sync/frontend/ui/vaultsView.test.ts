@@ -36,7 +36,7 @@ const stubBackend = (server: { canListCloud: boolean }) => {
                 ],
               })
             : Response.json(
-                { code: 'failed_precondition', message: NO_VAULT_TEXT },
+                { code: 'failed_precondition', message: 'error.noVaults' },
                 { status: 412 },
               ),
         )

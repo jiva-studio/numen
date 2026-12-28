@@ -38,10 +38,10 @@ describe('the client of the relevance service', () => {
     await expect(createFloorClient(api).getFloor({})).resolves.toBe(state)
   })
 
-  it('fails with the code and the text the backend gave', async () => {
+  it('fails with the code and its text', async () => {
     const { api } = createFakeApi({ error: { code: 'unavailable', message: 'no embedder' } })
     const failure = createFloorClient(api).probeFloor({ query: 'x' })
     await expect(failure).rejects.toBeInstanceOf(Error)
-    await expect(failure).rejects.toThrow('[unavailable] no embedder')
+    await expect(failure).rejects.toThrow('[unavailable] Numen is busy; try again')
   })
 })

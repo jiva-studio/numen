@@ -4,9 +4,9 @@ import { ApiFailure, CANCELED, formatFailureMessage } from './failure'
 const fail = (code: string, message: string) => new ApiFailure({ code, message })
 
 describe('the words of a failure', () => {
-  it('say the message of a code written for the person', () => {
-    expect(formatFailureMessage(fail('failed_precondition', ' the vault is closing '))).toBe(
-      'the vault is closing',
+  it('say the text of the code for a message that is no key', () => {
+    expect(formatFailureMessage(fail('failed_precondition', 'the vault is closing'))).toBe(
+      'not possible right now',
     )
   })
 

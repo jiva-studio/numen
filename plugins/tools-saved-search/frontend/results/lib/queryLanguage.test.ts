@@ -331,11 +331,11 @@ describe('getQueryDiagnostics', () => {
     expect(doc.sliceString(diagnostic!.from, diagnostic!.to)).toBe('Мадхавендра\nПури')
   })
 
-  it('shows the message of the core as it is', () => {
+  it('shows the text of the key the core sent', () => {
     const doc = Text.of(['words("gale")', 'e'])
 
     const [diagnostic] = getQueryDiagnostics(doc, [
-      { line: 2, column: 1, message: 'Put this text in quotes: e' },
+      { line: 2, column: 1, message: 'searchQuery.outsideQuotes', params: { text: 'e' } },
     ])
 
     expect(doc.sliceString(diagnostic!.from, diagnostic!.to)).toBe('e')

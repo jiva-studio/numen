@@ -83,7 +83,7 @@ describe('the client of the owner of a folder', () => {
     ])
   })
 
-  it('throws the message of a refusal', async () => {
+  it('throws the text of the code of a refusal', async () => {
     const { owner } = createClients(() =>
       Response.json(
         { code: 'failed_precondition', message: 'The vault is not synced' },
@@ -91,7 +91,7 @@ describe('the client of the owner of a folder', () => {
       ),
     )
 
-    await expect(owner.listShareInvitations()).rejects.toThrow('The vault is not synced')
+    await expect(owner.listShareInvitations()).rejects.toThrow('not possible right now')
   })
 })
 

@@ -141,7 +141,7 @@ describe('RetentionPanel', () => {
     mounted.push(panel)
     await flushPromises()
     expect(getSelect(panel).element.disabled).toBe(true)
-    expect(panel.get('[role="alert"]').text()).toBe('Setting not loaded: the plugin is stopped')
+    expect(panel.get('[role="alert"]').text()).toBe('Setting not loaded: Numen is busy; try again')
 
     await press('Retry')
     expect(panel.find('[role="alert"]').exists()).toBe(false)

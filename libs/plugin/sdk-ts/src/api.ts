@@ -6,13 +6,13 @@
  * Server-Sent Events.
  */
 import { getOrigin, getWireFetch, getWireHeaders } from './transport'
-import { asFailure, asValue, type Result } from '@numen/result'
+import { asFailure, asValue, getMessage, type Result } from '@numen/result'
 import { parseEvents } from './stream'
 import { BUSY_RETRY_DELAY_MS, MAX_BUSY_RETRIES } from './busy'
 
 /**
  * Why a method failed: a code such as `not_found` and the message of the backend, which is a key of
- * the plugin's locale files with the values of its placeholders, or a text shown as it is.
+ * the plugin's locale files with the values of its placeholders, or a technical text that is not shown.
  */
 export interface ApiError {
   readonly code: string
@@ -20,14 +20,30 @@ export interface ApiError {
   readonly params?: Readonly<Record<string, string>>
 }
 
-/** Creates what gives the sentence of a failed method: a message that is a key of the locale file is translated, another is returned as it is. */
+/** The text for each code; any other code is an internal error. */
+const CODE_TEXTS: Readonly<Record<string, Parameters<typeof getMessage>[0]>> = {
+  invalid_argument: 'invalidRequest',
+  not_found: 'notFound',
+  failed_precondition: 'notPossibleNow',
+  unavailable: 'busy',
+  not_started: 'serviceUnavailable',
+  not_served: 'serviceUnavailable',
+  requirement_unmet: 'serviceUnavailable',
+}
+
+/**
+ * Creates what gives the sentence of a failed method: a message that is a key of the locale file is translated, and
+ * any other gives the text of the code. An empty message gives an empty sentence.
+ */
 export const createErrorText =
   <Key extends string>(
     t: (key: Key, params?: Record<string, string>) => string,
     english: Readonly<Record<Key, string>>,
   ) =>
-  (error: Pick<ApiError, 'message' | 'params'>): string =>
-    Object.hasOwn(english, error.message) ? t(error.message as Key, error.params) : error.message
+  (error: Pick<ApiError, 'message' | 'params'> & Partial<Pick<ApiError, 'code'>>): string => {
+    if (Object.hasOwn(english, error.message)) return t(error.message as Key, error.params)
+    return error.message && getMessage(CODE_TEXTS[error.code ?? ''] ?? 'internalError')
+  }
 
 /** The code of a failure that never reached the method: the network or the host answered. */
 export const UNAVAILABLE = 'unavailable'

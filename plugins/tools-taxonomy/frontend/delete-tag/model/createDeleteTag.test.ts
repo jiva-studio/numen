@@ -128,7 +128,7 @@ describe('the command Delete tag', () => {
     expect(calls).toStrictEqual([])
   })
 
-  it('throws the backend message when GetTagMap or SetTags fails and closes beginWrite on write failure', async () => {
+  it('throws the text of the code when GetTagMap or SetTags fails and closes beginWrite on write failure', async () => {
     const failRead = createApi('md.numen.tools.taxonomy', {
       origin: 'http://window',
       fetch: async () =>
@@ -137,7 +137,9 @@ describe('the command Delete tag', () => {
           headers: { 'Content-Type': 'application/json' },
         }),
     })
-    await expect(createDeleteTag({ api: failRead }).listItems(NOTE)).rejects.toThrow('read failed')
+    await expect(createDeleteTag({ api: failRead }).listItems(NOTE)).rejects.toThrow(
+      'internal error',
+    )
 
     const finished: (Record<string, readonly string[]> | undefined)[] = []
     const failWrite = createApi('md.numen.tools.taxonomy', {
@@ -158,7 +160,7 @@ describe('the command Delete tag', () => {
         api: failWrite,
         beginWrite: () => (changed) => finished.push(changed),
       }).handler(NOTE, 'Port'),
-    ).rejects.toThrow('write failed')
+    ).rejects.toThrow('internal error')
     expect(finished).toStrictEqual([undefined])
   })
 

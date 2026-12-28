@@ -60,13 +60,13 @@ describe('getDocumentLayout', () => {
     })
   })
 
-  it('throws the message of a failed call', async () => {
+  it('throws the text of the code of a failed call', async () => {
     const api = {
       call: vi.fn(async () => ({ ok: false as const, error: failure })),
       stream: vi.fn(),
     } as unknown as Api
 
-    await expect(createDocuments(api).getDocumentLayout('Book.pdf')).rejects.toThrow('no such file')
+    await expect(createDocuments(api).getDocumentLayout('Book.pdf')).rejects.toThrow('not found')
     expect(api.call).toHaveBeenCalledTimes(1)
   })
 

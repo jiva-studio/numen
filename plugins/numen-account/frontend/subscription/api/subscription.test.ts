@@ -301,7 +301,7 @@ describe('the subscription client', () => {
     })
   })
 
-  it('throws the message and the code of a failed call', async () => {
+  it('throws the code of a failed call and a text for a message that is no key', async () => {
     const { client } = createClient(() =>
       Response.json(
         { code: 'already_exists', message: 'the account has an active subscription' },
@@ -312,7 +312,7 @@ describe('the subscription client', () => {
     const answer = client.createCheckout('plus', 'buy-plus')
 
     await expect(answer).rejects.toMatchObject({
-      message: 'the account has an active subscription',
+      message: 'internal error',
       code: 'already_exists',
     })
   })

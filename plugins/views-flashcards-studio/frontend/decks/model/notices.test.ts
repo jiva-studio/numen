@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ReportedError } from '@numen/plugin-sdk'
 import { createMockNoticeHost } from '@numen/plugin-sdk/testing'
 
 import { ApiFailure, CANCELED } from '../../api/failure'
@@ -23,7 +24,7 @@ describe('what the window has to say', () => {
 
   it('says trouble in the person’s own words, as an error', () => {
     const one = createWindowNotices()
-    one.reportError(new ApiFailure({ code: 'unavailable', message: 'Vault unreadable' }))
+    one.reportError(new ReportedError('vault unreadable'))
 
     expect(one.host.getShown()).toEqual([{ text: 'Vault unreadable.', severity: 'error' }])
   })
@@ -44,21 +45,14 @@ describe('what the window has to say', () => {
 
   it('leaves a sentence that already ends where it ends', () => {
     const one = createWindowNotices()
-    one.reportError(
-      new ApiFailure({ code: 'unavailable', message: 'The deck could not be written.' }),
-    )
+    one.reportError(new ReportedError('The deck could not be written.'))
 
     expect(one.host.getShown()[0]!.text).toBe('The deck could not be written.')
   })
 
   it('ends a sentence whose only stop remains inside it', () => {
     const one = createWindowNotices()
-    one.reportError(
-      new ApiFailure({
-        code: 'failed_precondition',
-        message: 'is the preset paused? failed to open',
-      }),
-    )
+    one.reportError(new ReportedError('is the preset paused? failed to open'))
 
     expect(one.host.getShown()[0]!.text).toBe('Is the preset paused? failed to open.')
   })

@@ -435,7 +435,7 @@ describe('a tag made from the typed text', () => {
 })
 
 describe('Set tags error handling and write ordering', () => {
-  it('throws the backend error when GetTags fails', async () => {
+  it('throws the text of the code when GetTags fails', async () => {
     const api = createApi(SERVICE, {
       origin: 'http://window',
       fetch: async () =>
@@ -450,7 +450,7 @@ describe('Set tags error handling and write ordering', () => {
       getTags: () => [],
     })
 
-    await expect(command.handler(createNote(PIER))).rejects.toThrow('cannot list tags')
+    await expect(command.handler(createNote(PIER))).rejects.toThrow('internal error')
   })
 
   it('commits successful notes through beginWrite, skips errored notes, and tolerates missing setTags', async () => {

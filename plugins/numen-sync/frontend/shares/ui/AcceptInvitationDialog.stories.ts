@@ -153,9 +153,12 @@ export const Used: Story = {
 
 export const Failed: Story = {
   args: {
-    view: createView({ status: { phase: 'failed', error: 'The owner is offline' } }, 'accepted'),
+    view: createView(
+      { status: { phase: 'failed', error: 'error.ownerIdentityChanged' } },
+      'accepted',
+    ),
   },
   play: async ({ canvasElement }) => {
-    await expect(await body(canvasElement).findByText('The owner is offline')).toBeVisible()
+    await expect(await body(canvasElement).findByText('The owner identity changed')).toBeVisible()
   },
 }

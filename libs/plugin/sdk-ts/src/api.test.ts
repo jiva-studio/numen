@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createApi, NOT_SERVED, NOT_STARTED, UNAVAILABLE } from './api'
+import { createApi, createErrorText, NOT_SERVED, NOT_STARTED, UNAVAILABLE } from './api'
 
 const createFetch =
   (respond: (url: string, init: RequestInit) => Response): typeof fetch =>
@@ -13,6 +13,38 @@ const stream = (text: string): Response =>
       headers: { 'Content-Type': 'text/event-stream' },
     },
   )
+
+describe('createErrorText', () => {
+  const english = { 'error.nameTaken': 'the name is taken' }
+  const getErrorText = createErrorText(
+    (key: keyof typeof english, params) => `${english[key]}: ${params?.['name']}`,
+    english,
+  )
+
+  it('returns the text of a message that is a key', () => {
+    const error = { code: 'already_exists', message: 'error.nameTaken', params: { name: 'Sea' } }
+
+    expect(getErrorText(error)).toBe('the name is taken: Sea')
+  })
+
+  it.each([
+    ['not_found', 'not found'],
+    ['failed_precondition', 'not possible right now'],
+    [UNAVAILABLE, 'Numen is busy; try again'],
+    [NOT_SERVED, 'service unavailable'],
+    ['internal', 'internal error'],
+  ])('returns the text of the code %s for a message that is not a key', (code, text) => {
+    expect(getErrorText({ code, message: 'open /vault/Sea.md: permission denied' })).toBe(text)
+  })
+
+  it('returns an internal error for a message that is not a key and has no code', () => {
+    expect(getErrorText({ message: 'database is locked' })).toBe('internal error')
+  })
+
+  it('returns an empty text for an empty message', () => {
+    expect(getErrorText({ code: 'internal', message: '' })).toBe('')
+  })
+})
 
 describe('createApi', () => {
   it('posts JSON to the service and the method and returns the response', async () => {

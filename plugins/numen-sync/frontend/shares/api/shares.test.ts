@@ -70,12 +70,14 @@ describe('the client of the sharing methods', () => {
     ])
   })
 
-  it('throws the message of a failed call', async () => {
+  it('throws the text of the code of a failed call', async () => {
     const { folder } = createClients(() =>
       Response.json({ code: 'failed_precondition', message: 'No identity' }, { status: 400 }),
     )
 
-    await expect(folder.stopShare({ vaultId: 'v1', folder: 'Food' })).rejects.toThrow('No identity')
+    await expect(folder.stopShare({ vaultId: 'v1', folder: 'Food' })).rejects.toThrow(
+      'not possible right now',
+    )
   })
 
   it('carries the code of a failed call', async () => {
