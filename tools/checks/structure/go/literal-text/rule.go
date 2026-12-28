@@ -75,7 +75,10 @@ func (v textValue) isString() bool {
 }
 
 func getField(info *types.Info, name *ast.Ident) *types.Var {
-	field, _ := info.Uses[name].(*types.Var)
+	field, ok := info.Uses[name].(*types.Var)
+	if !ok {
+		return nil
+	}
 	return field
 }
 
