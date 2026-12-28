@@ -8,10 +8,10 @@ import { MANIFEST_NAME_KEY, getManifestText } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
 import { createAppearanceOutput, type NoticeQueue } from '@numen/workbench'
 import type { PluginLister } from '@/entities/plugin'
-import type { WindowClients } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import { t } from '@/shared/lib/t'
 import { WINDOW_SOURCE } from '@/shared/lib/window'
+import type { LanguageWriter } from '../api/language'
 import { createWindowAppearance, type ThemeClient } from '../api/theme'
 import { useAppearancePalette } from './useAppearancePalette'
 
@@ -19,12 +19,12 @@ import { useAppearancePalette } from './useAppearancePalette'
 export interface AppearanceApi {
   readonly themes: ThemeClient
   readonly listPlugins: PluginLister
-  readonly settings: Pick<WindowClients['settingsService'], 'writeSettings'>
+  readonly writeLanguage: LanguageWriter
   readonly language: Readonly<Ref<string>>
 }
 
 export function useAppearance(api: AppearanceApi, notices: NoticeQueue) {
-  const { themes, listPlugins, settings, language } = api
+  const { themes, listPlugins, writeLanguage, language } = api
   const showError = (text: string) => notices.show(WINDOW_SOURCE, text, 'error')
   const pluginNames = ref<ReadonlyMap<string, string>>(new Map())
   const appearance = createWindowAppearance({
@@ -63,13 +63,7 @@ export function useAppearance(api: AppearanceApi, notices: NoticeQueue) {
         .writeAppearance(theme, mode)
         .then((answer) => (answer.ok ? '' : answer.error.message))
         .catch((error: unknown) => formatError(error)),
-    writeLanguage: (choice) =>
-      settings
-        .writeSettings({
-          settings: [{ keyPath: ['app', 'appearance', 'language'], value: JSON.stringify(choice) }],
-        })
-        .then(() => '')
-        .catch((error: unknown) => formatError(error)),
+    writeLanguage,
     onOpen: async () => {
       await Promise.all([refreshPluginNames(), appearance.reload()])
     },
