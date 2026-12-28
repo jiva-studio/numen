@@ -54,6 +54,7 @@ export const PLUGIN_TESTS = {
   'agents-tools-window': ['agents.chat', ACCEPTANCE],
   'engines-embeddings': [ACCEPTANCE],
   'engines-ocr': [ACCEPTANCE],
+  'engines-speech': [ACCEPTANCE],
   'engines-transcription': [ACCEPTANCE],
   notes: [ACCEPTANCE],
   'numen-sync': [ACCEPTANCE],
