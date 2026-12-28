@@ -63,12 +63,11 @@ export interface ConnectionCallRequest {
 export type ConnectionCallFailureCode =
   'unavailable' | 'rejectedKey' | 'paymentRequired' | 'rateLimited' | 'invalidRequest'
 
-/** One row of a plugin that did not answer: `reason` is the words the person reads, `code` the reason. */
+/** One row of a plugin that did not answer: `reason` is the words the person reads, `code` the reason, `retryAfterMs` when to ask again. */
 export interface ConnectionCallRowFailure {
   readonly connectionName: string
   readonly reason: string
   readonly code: ConnectionCallFailureCode
-  /** The time after which the connection says it can answer, absent when it gives none. */
   readonly retryAfterMs?: number
 }
 

@@ -9,7 +9,7 @@ interface SettingOption {
   readonly title?: string
 }
 
-/** One setting as the manifest of its plugin declares it, with the value it holds now. */
+/** One setting as the manifest of its plugin declares it, with the value it holds now. The options of `optionsFrom` may be empty. */
 export interface DeclaredSetting {
   readonly key: string
   readonly type: string
@@ -17,7 +17,6 @@ export interface DeclaredSetting {
   readonly description?: string
   readonly default?: SettingValue
   readonly options?: readonly SettingOption[] | null
-  /** The list of the installation the options come from, which may be empty. */
   readonly optionsFrom?: string
   readonly min?: number | null
   readonly max?: number | null

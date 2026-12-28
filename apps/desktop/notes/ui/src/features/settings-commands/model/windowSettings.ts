@@ -27,7 +27,6 @@ export interface WindowSettingsDeps {
 
 const SPEECH_LANGUAGE = 'speech.language'
 
-/** Writes the language of the device as the language of dictation while the file has none. */
 async function writeSpokenLanguage({ state, write }: SettingsStore): Promise<void> {
   const setting = state.app.value.find((one) => one.key === SPEECH_LANGUAGE)
   if (setting === undefined || setting.value !== undefined) return

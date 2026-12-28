@@ -110,9 +110,7 @@ func NewAppDeclaration() *AppDeclaration {
 	return &AppDeclaration{manifest: manifest.Manifest{Settings: settings, SettingGroups: groups}}
 }
 
-// WithDefaults returns the declaration with other defaults, by the key of the setting. A key the declaration does not hold
-// is ignored.
-func (d *AppDeclaration) WithDefaults(defaults map[string]string) *AppDeclaration {
+func replaceDefaults(d *AppDeclaration, defaults map[string]string) *AppDeclaration {
 	declared := d.manifest.Settings.Clone()
 	for i := range declared {
 		if value := defaults[declared[i].Key]; value != "" {

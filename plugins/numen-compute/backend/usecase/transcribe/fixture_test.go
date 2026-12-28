@@ -195,11 +195,11 @@ func newSceneOf(t *testing.T, format transcribe.TextFormat) *scene {
 			Files: hostfiles.New(func(id domain.VaultID) hostfiles.Vault { return spaces.Get(id).Vault }),
 			GetVault: func(id domain.VaultID) transcribe.Vault {
 				if vault := spaces.Get(id); vault != space {
-					return transcribe.Vault{Folder: vault.Folder, Texts: vault.Texts}
+					return transcribe.Vault{Folder: vault.Folder, Texts: vault.Texts, Format: format}
 				}
-				return transcribe.Vault{Folder: space.Folder, Texts: s.texts}
+				return transcribe.Vault{Folder: space.Folder, Texts: s.texts, Format: format}
 			},
-			Tasks: s.tasks, Format: format, NotifyRunEnd: s.recordRunEnd,
+			Tasks: s.tasks, NotifyRunEnd: s.recordRunEnd,
 		},
 		Sessions: s.sessions, Server: s.server, GetLanguage: func() string { return "en" }, Report: s.report,
 	})

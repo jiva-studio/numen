@@ -92,7 +92,7 @@ func TestTheDownloadOfAPackedModelResumes(t *testing.T) {
 	}
 }
 
-func TestAPackedModelThatCannotBeUnpackedLeavesNoModel(t *testing.T) {
+func TestAFailedUnpackingStoresNoModel(t *testing.T) {
 	large := packModel(t, bytes.Repeat([]byte("a"), 5000))
 	for name, served := range map[string][]byte{"not packed": []byte("plain bytes"), "above the size limit": large} {
 		t.Run(name, func(t *testing.T) {
