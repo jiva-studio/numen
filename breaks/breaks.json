@@ -1,0 +1,32 @@
+[
+ {
+  "id": "e1",
+  "rule": "an unconfirmed restore",
+  "file": "backend/usecase/syncvault/prepare/prepare.go",
+  "find": "if err != nil || (id != nil && bytes.Equal(id, a.pulled.EpochID)) {",
+  "put": "if err != nil || bytes.Equal(id, id) {",
+  "pkgs": [
+   "./backend/usecase/syncvault/prepare"
+  ]
+ },
+ {
+  "id": "k2",
+  "rule": "a connected vault gets every key",
+  "file": "backend/usecase/catalog/connect.go",
+  "find": "name, one.Body.GetKeys())",
+  "put": "name, one.Body.GetKeys()[:1])",
+  "pkgs": [
+   "./backend/usecase/catalog"
+  ]
+ },
+ {
+  "id": "k5",
+  "rule": "a refused old epoch is sent again",
+  "file": "backend/usecase/syncvault/syncvault.go",
+  "find": "if !errors.Is(err, transfer.ErrInvalidRevision) {",
+  "put": "if !errors.Is(err, transfer.ErrInvalidRevision) || !errors.Is(err, context.Canceled) {",
+  "pkgs": [
+   "./backend/usecase/syncvault"
+  ]
+ }
+]
