@@ -7,5 +7,9 @@
   "editor.placeholder": "Пишите",
   "editor.name": "Редактор",
   "editor.keys": "Tab добавляет отступ. Чтобы выйти из редактора, нажмите Escape, затем Tab.",
-  "links.heading": "заголовок"
+  "links.heading": "заголовок",
+  "manifest.description": "Редактор заметок в Markdown с форматированием при вводе и вики-ссылками",
+  "manifest.feature": "Заметки Markdown",
+  "manifest.slots.titleBar.commands.app:note.create.title": "Создать заметку",
+  "manifest.tabKinds.note.title": "Заметка"
 }
