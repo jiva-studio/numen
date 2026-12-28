@@ -67,7 +67,10 @@ fn a_panic_of_a_worker_thread_is_a_failure() {
         });
     });
     let model = Model(Arc::new(models));
-    let mut live = Run::start(&model, |models| Session::new(models, "ru", Options::default())).unwrap();
+    // On a machine slower than speech TinyASR leaves the streaming pass out, and with it the workers. A clock that
+    // stands still keeps the pass.
+    let open = |models| Session::new(models, "ru", Options { clock: Some(Box::new(|| 0.0)), ..Options::default() });
+    let mut live = Run::start(&model, open).unwrap();
     let second = [0.0; 16_000];
 
     assert_eq!(call(|| live.call(|session| json::write_events(&session.push(&second)))).0, Status::Ok);
@@ -77,6 +80,6 @@ fn a_panic_of_a_worker_thread_is_a_failure() {
     assert_eq!(call(|| live.call(|session| json::write_events(&session.push(&second)))).0, Status::Failed);
     MUST_PANIC.store(false, Ordering::Relaxed);
 
-    let mut next = Run::start(&model, |models| Session::new(models, "ru", Options::default())).unwrap();
+    let mut next = Run::start(&model, open).unwrap();
     assert_eq!(call(|| next.call(|session| json::write_events(&session.push(&second)))).0, Status::Ok);
 }
