@@ -1,0 +1,14 @@
+{
+  "manifest.description": "Расшифровка записей WAV, MP3, FLAC и M4A без интернета",
+  "manifest.handlers.app:file.createText.title": "Расшифровать",
+  "manifest.textKinds.transcript.title": "Расшифровка",
+  "manifest.settings.model.title": "Модель",
+  "manifest.settings.model.description": "Модель распознавания речи с Hugging Face",
+  "manifest.settings.model.details": "Загружается с Hugging Face. Parakeet v3 распознаёт 25 европейских языков, Parakeet v2 — только английский.",
+  "manifest.settings.model.options.parakeet-tdt-0.6b-v3-int8.title": "Parakeet TDT 0.6B v3",
+  "manifest.settings.model.options.parakeet-tdt-0.6b-v3-int8.detail": "25 европейских языков, 670 МБ",
+  "manifest.settings.model.options.parakeet-tdt-0.6b-v2-int8.title": "Parakeet TDT 0.6B v2",
+  "manifest.settings.model.options.parakeet-tdt-0.6b-v2-int8.detail": "Английский, 660 МБ",
+  "manifest.settings.transcribeAutomatically.title": "Расшифровывать автоматически",
+  "manifest.settings.transcribeAutomatically.description": "Расшифровывать все записи в хранилище, у которых нет расшифровки"
+}

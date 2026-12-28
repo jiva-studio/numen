@@ -5,5 +5,13 @@
   "label.jump": "{title}, связанная заметка для «{owner}»",
   "label.reference.outgoing": "{title}, на неё ссылается «{owner}»",
   "label.reference.incoming": "{title}, ссылается на «{owner}»",
-  "label.reference.both": "{title}, взаимные ссылки с «{owner}»"
+  "label.reference.both": "{title}, взаимные ссылки с «{owner}»",
+  "manifest.description": "Названия заметок, связанных с заметками в Plex",
+  "manifest.feature": "названия связанных заметок в Plex",
+  "manifest.slots.plexGraph.nodeAbove.parents.title": "Родительские заметки",
+  "manifest.slots.plexGraph.nodeBelow.related.title": "Связанные заметки",
+  "manifest.settings.namesPerNote.title": "Названий на заметку",
+  "manifest.settings.namesPerNote.description": "Наибольшее число названий под связанной заметкой и над ней",
+  "manifest.settings.showRelationArrows.title": "Показывать стрелки связей",
+  "manifest.settings.showRelationArrows.description": "Стрелка перед названием показывает, как связана заметка"
 }

@@ -1,0 +1,13 @@
+{
+  "manifest.description": "Ассистент OpenAI Codex для чата и редактирования заметок",
+  "manifest.connectionTypes.codex.title": "OpenAI Codex",
+  "manifest.connectionTypes.codex.fields.parallelRequests.title": "Параллельные запросы",
+  "manifest.connectionTypes.codex.rowFields.model.title": "Модель",
+  "manifest.connectionTypes.codex.rowFields.reasoning.title": "Рассуждение",
+  "manifest.operations.acp.task.title": "выполнение задач агента",
+  "manifest.settings.executablePath.title": "Путь к программе",
+  "manifest.settings.executablePath.description": "Путь к OpenAI Codex CLI; если не указан, программа находится автоматически",
+  "manifest.settings.requestTimeout.title": "Время ожидания ответа",
+  "manifest.settings.requestTimeout.description": "Сколько секунд ждать ответа программы; если не указано — 120",
+  "manifest.settings.requestTimeout.details": "Сколько секунд ждать ответа программы на запрос через подключение. Если значение не указано, запрос ждёт 120 секунд."
+}

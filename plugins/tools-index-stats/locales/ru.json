@@ -29,5 +29,7 @@
   "kind.pdf": "PDF",
   "kind.epub": "EPUB",
   "kind.media": "Расшифровки медиа",
-  "kind.other": "Другие файлы"
+  "kind.other": "Другие файлы",
+  "manifest.description": "Показывает в строке заголовка, сколько векторов в поисковом индексе",
+  "manifest.slots.titleBar.status.stats.title": "Статистика индекса"
 }

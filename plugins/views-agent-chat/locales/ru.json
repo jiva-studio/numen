@@ -46,5 +46,15 @@
   "history.deleteChat": "Удалить чат",
   "history.deleteQuestion": "Удалить этот чат и его сообщения?",
   "history.cancel": "Отмена",
-  "history.save": "Сохранить"
+  "history.save": "Сохранить",
+  "manifest.description": "Вкладка чата для работы с ИИ-агентами",
+  "manifest.feature": "чат с агентом",
+  "manifest.commands.chat.open.title": "Открыть чат с агентом",
+  "manifest.commands.chat.open.arguments.plugin.title": "Плагин-источник",
+  "manifest.commands.chat.open.arguments.collection.title": "Коллекция",
+  "manifest.commands.chat.open.arguments.group-id.title": "Чат",
+  "manifest.commands.chat.open.arguments.source-id.title": "Сообщение",
+  "manifest.commands.note.ask.title": "Спросить агента о заметке",
+  "manifest.tabKinds.agent.title": "Агент",
+  "manifest.settings.connections.title": "Агенты"
 }
