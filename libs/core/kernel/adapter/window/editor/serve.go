@@ -194,9 +194,9 @@ func (o *Installation) WaitForFlush(ctx context.Context) bool {
 const (
 	// readingTheSettings is the task ID for a settings name that this build reads under another name.
 	// Each notice is appended to this ID with its position.
-	readingTheSettings = "read settings"
+	readingTheSettings = "read-settings"
 	// readingTheFloor is the task ID for a similarity floor that is stored and cannot be read.
-	readingTheFloor = "read search floor"
+	readingTheFloor = "read-search-floor"
 )
 
 // Report records the notice of the settings file at the position index as a task that is a notice, not a failure.

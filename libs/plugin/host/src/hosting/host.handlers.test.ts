@@ -61,7 +61,10 @@ const ITEM_HANDLERS: readonly HandlerDeclaration[] = [
   },
 ]
 
-function createHost(handlers: readonly HandlerDeclaration[] = HANDLERS) {
+function createHost(
+  handlers: readonly HandlerDeclaration[] = HANDLERS,
+  getProvider: () => string = () => '',
+) {
   const runBackendHandler = vi.fn(async () => undefined)
   const listBackendHandlerItems = vi.fn(
     async (pluginId: string): Promise<readonly CommandItem[]> =>
@@ -70,6 +73,7 @@ function createHost(handlers: readonly HandlerDeclaration[] = HANDLERS) {
   const deps: TestHostDeps = {
     getContentTypes: () => ({ png: 'image/png', md: 'text/markdown' }),
     getHandlerDeclarations: () => handlers,
+    getWindowValues: () => ({ config: { app: { speech: { provider: getProvider() } } } }),
     hasPluginFrontend: () => false,
     listBackendHandlerItems,
     runBackendHandler,
@@ -92,6 +96,27 @@ describe('a shared command', () => {
       { id: TIDES, title: 'Read the tide table' },
     ])
     expect(await host.commands.listCommandItems(CREATE, NOTE)).toStrictEqual([])
+  })
+
+  it('offers only the chosen provider of a contract, and the others where it does not handle the target', async () => {
+    let chosen = SCANS
+    const [tides, scans] = HANDLERS.map((one) => ({ ...one, contracts: ['speech'] }))
+    if (!tides || !scans) throw new Error('two handlers are declared')
+    const { host } = createHost(
+      [
+        { ...tides, when: '!target.isFolder' },
+        scans,
+        { ...scans, pluginId: 'org.example.other', contracts: [] },
+      ],
+      () => chosen,
+    )
+    const listPlugins = async (target: CommandTarget) =>
+      (await host.commands.listCommandItems(CREATE, target)).map((one) => one.id)
+
+    expect(await listPlugins(SCAN)).toStrictEqual(['org.example.other', SCANS])
+    expect(await listPlugins(NOTE)).toStrictEqual([TIDES])
+    chosen = TIDES
+    expect(await listPlugins(SCAN)).toStrictEqual(['org.example.other', TIDES])
   })
 
   it('titles each of several handlers with the name of its plugin, and one handler with its own title', async () => {

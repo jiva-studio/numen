@@ -22,7 +22,7 @@ type Hosts struct {
 }
 
 // calibratingTask is the task the list shows when the measurement of a vault failed.
-const calibratingTask = "calibrating the search"
+const calibratingTask = "calibrating-the-search"
 
 // Session measures vaults and tells the host when a measurement failed.
 type Session struct {

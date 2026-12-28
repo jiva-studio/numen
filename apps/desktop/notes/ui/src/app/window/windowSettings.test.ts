@@ -11,6 +11,7 @@ import { createSettingsStore, type PluginInfo, type PluginSettingInfo } from '@/
 import { createSettingsCoreApi, type SettingsCore } from '@/testing/settingsWire'
 import type { MessageLog, MessageWriter } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
+import { win } from '@numen/ui'
 import { createLostConnection, type CoreAnswers } from '@numen/core-client/testing'
 
 const createSettings = (
@@ -227,6 +228,41 @@ describe('the settings as they are put together', () => {
     settings.appearance.state.settings.value = { interfaceScale: 110, textScale: 105 }
     await Promise.resolve()
     expect(onSizeChanged).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the language of dictation', () => {
+  const listLanguagesWritten = async (value: string | undefined, options: readonly string[]) => {
+    const device = vi.spyOn(win.navigator, 'language', 'get').mockReturnValue('ru-RU')
+    const { settings, core } = createSettings()
+    const language: PluginSettingInfo = {
+      key: 'speech.language',
+      type: 'enum',
+      title: 'Dictation language',
+      description: '',
+      default: undefined,
+      activeOptions: options.map((tag) => ({ value: tag, title: tag, detail: '' })),
+      value,
+    }
+    vi.mocked(core.getSettings).mockResolvedValue({ written: '{}', path: '', app: [language] })
+    await settings.start()
+    await settings.rest.write.writeSetting(['app', 'naming', 'syncTitleAndFilename'], true)
+    settings.close()
+    device.mockRestore()
+    const edits = vi.mocked(core.updateSettings).mock.calls.flatMap(([batch]) => batch)
+    return edits.filter((one) => one.at.includes('language')).map((one) => one.value)
+  }
+
+  it('is written from the device while the settings have none', async () => {
+    expect(await listLanguagesWritten(undefined, ['en', 'ru'])).toStrictEqual(['"ru"'])
+  })
+
+  it('stays as the settings have it', async () => {
+    expect(await listLanguagesWritten('de', ['de', 'en', 'ru'])).toStrictEqual([])
+  })
+
+  it('is not written while no plugin gives a language', async () => {
+    expect(await listLanguagesWritten(undefined, [])).toStrictEqual([])
   })
 })
 

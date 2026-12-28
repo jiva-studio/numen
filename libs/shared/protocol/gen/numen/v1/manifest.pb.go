@@ -1201,7 +1201,10 @@ type ManifestConnectionType struct {
 	Fields []*ManifestConnectionField `protobuf:"bytes,5,rep,name=fields,proto3" json:"fields,omitempty"`
 	// row_fields are the values a row that names a connection of the type holds besides the connection,
 	// such as a model. The core hands them to the provider as the options of the call.
-	RowFields     []*ManifestConnectionField `protobuf:"bytes,6,rep,name=row_fields,json=rowFields,proto3" json:"row_fields,omitempty"`
+	RowFields []*ManifestConnectionField `protobuf:"bytes,6,rep,name=row_fields,json=rowFields,proto3" json:"row_fields,omitempty"`
+	// languages are the BCP-47 tags of the languages the type works in, such as those it recognizes in speech; empty for a
+	// type that depends on no language. A tag has a region only where the type tells the regions of the language apart.
+	Languages     []string `protobuf:"bytes,7,rep,name=languages,proto3" json:"languages,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1274,6 +1277,13 @@ func (x *ManifestConnectionType) GetFields() []*ManifestConnectionField {
 func (x *ManifestConnectionType) GetRowFields() []*ManifestConnectionField {
 	if x != nil {
 		return x.RowFields
+	}
+	return nil
+}
+
+func (x *ManifestConnectionType) GetLanguages() []string {
+	if x != nil {
+		return x.Languages
 	}
 	return nil
 }
@@ -3691,7 +3701,7 @@ const file_numen_v1_manifest_proto_rawDesc = "" +
 	"\x04when\x18\x04 \x01(\tR\x04when\x1a9\n" +
 	"\vValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xfd\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9b\x02\n" +
 	"\x16ManifestConnectionType\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -3701,7 +3711,8 @@ const file_numen_v1_manifest_proto_rawDesc = "" +
 	"operations\x129\n" +
 	"\x06fields\x18\x05 \x03(\v2!.numen.v1.ManifestConnectionFieldR\x06fields\x12@\n" +
 	"\n" +
-	"row_fields\x18\x06 \x03(\v2!.numen.v1.ManifestConnectionFieldR\trowFields\"=\n" +
+	"row_fields\x18\x06 \x03(\v2!.numen.v1.ManifestConnectionFieldR\trowFields\x12\x1c\n" +
+	"\tlanguages\x18\a \x03(\tR\tlanguages\"=\n" +
 	"\x11ManifestOperation\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\"\xd6\x03\n" +

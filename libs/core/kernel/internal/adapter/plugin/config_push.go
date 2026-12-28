@@ -2,22 +2,17 @@ package plugin
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"net/http"
-	"strconv"
-	"strings"
-	"sync"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/delivery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
@@ -33,8 +28,8 @@ type configPlugins interface {
 	getPluginSettings(pluginID string) map[string]any
 }
 
-// ConfigPush gives the running plugins their configuration: the settings and the performance profile,
-// each time one of them changes.
+// ConfigPush gives the running plugins their configuration: the settings, the performance profile and the
+// chosen providers, each time one of them changes.
 type ConfigPush struct {
 	set      configPlugins
 	sups     *supervision.Supervisors
@@ -42,9 +37,7 @@ type ConfigPush struct {
 	health   pluginport.HealthSink
 	delivery *delivery.Delivery
 	build    string
-
-	mu          sync.RWMutex
-	performance plugindomain.Performance
+	profile  delivery.Profile
 }
 
 // ConfigPushDeps are what a ConfigPush reads, where it reports an error and the list it keeps the
@@ -92,23 +85,13 @@ func (c *ConfigPush) WatchPluginConfig(pluginID string, fn func()) (stop func())
 }
 
 // GetPluginConfigRevision returns a digest of what the plugin is configured with: the version of its code, its settings
-// without the enabled flag, and the performance limits. Equal revisions are one configuration, in this
-// process or another.
+// without the enabled flag, the performance limits and the chosen providers it is given. Equal revisions are one
+// configuration, in this process or another.
 func (c *ConfigPush) GetPluginConfigRevision(pluginID string) string {
 	settings := maps.Clone(c.set.getPluginSettings(pluginID))
 	delete(settings, settingEnabled)
-	encoded, err := json.Marshal(settings)
-	if err != nil {
-		return ""
-	}
 	discovered, _ := c.set.getKnownPlugin(pluginID)
-	performance := c.getPerformance(discovered.Manifest.Compute)
-	parts := []string{
-		c.GetCodeVersion(pluginID), string(encoded),
-		performance.Profile, performance.Provider, strconv.Itoa(performance.Threads), strconv.Itoa(performance.Nice),
-	}
-	digest := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
-	return hex.EncodeToString(digest[:])
+	return c.profile.GetRevision(c.GetCodeVersion(pluginID), settings, discovered.Manifest)
 }
 
 // GetCodeVersion returns the version of the code the plugin runs: its manifest version, with the build of the
@@ -144,14 +127,9 @@ func (c *ConfigPush) configurePlugin(ctx context.Context, pluginID string) error
 // running plugin when they changed. A plugin that is not running receives them with its first
 // Configure call.
 func (c *ConfigPush) SetPerformance(ctx context.Context, performance plugindomain.Performance) {
-	c.mu.Lock()
-	if c.performance == performance {
-		c.mu.Unlock()
+	if !c.profile.SetPerformance(performance) {
 		return
 	}
-	c.performance = performance
-	c.mu.Unlock()
-
 	for _, id := range c.sups.ListEndpointOwners() {
 		if err := c.NotifyPluginConfig(ctx, id); err != nil {
 			c.report(fmt.Errorf("push the performance limits to plugin %s: %w", id, err))
@@ -159,26 +137,28 @@ func (c *ConfigPush) SetPerformance(ctx context.Context, performance plugindomai
 	}
 }
 
+// SetProviderSettings records the providers the person chose and pushes them to every running plugin whose values
+// changed.
+func (c *ConfigPush) SetProviderSettings(ctx context.Context, providers settingsdomain.ProviderSettings) {
+	isAffected := c.profile.SetProviders(providers)
+	for _, id := range c.sups.ListEndpointOwners() {
+		discovered, _ := c.set.getKnownPlugin(id)
+		if !isAffected(discovered.Manifest) {
+			continue
+		}
+		if err := c.NotifyPluginConfig(ctx, id); err != nil {
+			c.report(fmt.Errorf("push the chosen providers to plugin %s: %w", id, err))
+		}
+	}
+}
+
 // GetProcessNice returns the configured niceness for a newly launched plugin.
 func (c *ConfigPush) GetProcessNice() int {
-	profile := c.getPerformance(nil)
+	profile := c.profile.GetPerformance(nil)
 	if profile.Profile == "" {
 		return machine.ResolveCompute(machine.ProfileBalanced, machine.Specs{}).Nice
 	}
 	return profile.Nice
-}
-
-func (c *ConfigPush) getPerformance(compute *manifest.Compute) plugindomain.Performance {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	performance := c.performance
-	if compute != nil && !compute.Threads {
-		performance.Threads = 0
-	}
-	if compute == nil || !compute.Accelerator {
-		performance.Provider = ""
-	}
-	return performance
 }
 
 func (c *ConfigPush) awaitFirstConfigure(pluginID string) {
@@ -231,7 +211,7 @@ func (c *ConfigPush) RecordConfigureAnswer(pluginID string, refused *delivery.Re
 
 func (c *ConfigPush) GetSnapshot(pluginID string) (delivery.Snapshot, bool, error) {
 	discovered, _ := c.set.getKnownPlugin(pluginID)
-	performance := c.getPerformance(discovered.Manifest.Compute)
+	performance := c.profile.GetPerformance(discovered.Manifest.Compute)
 	endpoint, hasEndpoint := c.sups.GetEndpoint(pluginID)
 	sup, hasSup := c.sups.Get(pluginID)
 	if !hasEndpoint || !hasSup {
@@ -243,6 +223,7 @@ func (c *ConfigPush) GetSnapshot(pluginID string) (delivery.Snapshot, bool, erro
 	rawSettings := c.set.getPluginSettings(pluginID)
 	values := formatSettingValues(rawSettings)
 	maps.Copy(values, performance.GetConfigValues())
+	maps.Copy(values, formatSettingValues(c.profile.GetProviderValues(discovered.Manifest)))
 	return delivery.Snapshot{
 		PluginID: pluginID,
 		Endpoint: endpoint,

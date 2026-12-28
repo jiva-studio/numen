@@ -66,11 +66,12 @@ func (h *Handler) ListCommands(
 }
 
 // RunPluginCommand runs one of them. A call that is not a command, matches none, fails, or is routed to no
-// plugin is answered with an error code and a user-readable message. A call that names no plugin matches none.
+// plugin is answered with an error code and a user-readable message. A shared command that names no plugin runs in
+// the plugin that handles the file; any other call that names none matches none.
 func (h *Handler) RunPluginCommand(
 	ctx context.Context, r *connect.Request[v1.RunPluginCommandRequest],
 ) (*connect.Response[v1.RunPluginCommandResponse], error) {
-	if r.Msg.GetPluginId() == "" {
+	if r.Msg.GetPluginId() == "" && !manifest.IsSharedCommand(r.Msg.GetCommand()) {
 		return connect.NewResponse(&v1.RunPluginCommandResponse{
 			Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND, Message: errNoPlugin.Error(),
 		}), nil
@@ -86,15 +87,22 @@ func (h *Handler) RunPluginCommand(
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, connect.NewError(connect.CodeCanceled, ctxErr)
 		}
-		response := &v1.RunPluginCommandResponse{Error: getErrorCode(err), Message: getMessage(err)}
-		if failed, isFailed := errors.AsType[*plugin.CommandFailedError](err); isFailed {
-			response.Params = failed.Params
-		}
-		return connect.NewResponse(response), nil
+		return connect.NewResponse(newFailedResponse(err)), nil
 	}
 	return connect.NewResponse(&v1.RunPluginCommandResponse{
-		Message: result.Message, Params: result.Params, OpenedPath: result.OpenedPath,
+		Message: result.Message, Params: result.Params, OpenedPath: result.OpenedPath, PluginId: result.PluginID,
 	}), nil
+}
+
+func newFailedResponse(err error) *v1.RunPluginCommandResponse {
+	response := &v1.RunPluginCommandResponse{Error: getErrorCode(err), Message: getMessage(err)}
+	if failed, isFailed := errors.AsType[*plugin.CommandFailedError](err); isFailed {
+		response.Params, response.PluginId = failed.Params, failed.PluginID
+	}
+	if refused, isRefused := errors.AsType[*plugin.CommandUnavailableError](err); isRefused {
+		response.PluginId = refused.PluginID
+	}
+	return response
 }
 
 func getMessage(err error) string {
@@ -243,6 +251,7 @@ func (h *Handler) ListContributions(
 			Handler:          &v1.ManifestHandler{Command: one.Command.ID, Title: one.Command.Title, When: one.Command.When},
 			HasItems:         one.HasItems,
 			CanListFileItems: one.CanListFileItems,
+			Contracts:        one.Contracts,
 		})
 	}
 	return connect.NewResponse(&v1.ListContributionsResponse{

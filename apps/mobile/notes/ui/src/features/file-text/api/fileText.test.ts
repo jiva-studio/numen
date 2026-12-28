@@ -38,10 +38,11 @@ describe('a transcription that failed', () => {
           error: WIRE_ERROR_CODE.INTERNAL,
           message: 'error.busy',
           params: { path: request.path },
+          pluginId: COMPUTE,
         }),
       },
     })
-    const api = createFileTextApi(createFileTextClients(transport), COMPUTE)
+    const api = createFileTextApi(createFileTextClients(transport))
 
     const answer = await api.transcribe(RECORDING, new AbortController().signal)
 

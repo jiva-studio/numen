@@ -63,4 +63,6 @@ message PluginHandler {
 
   // The handler can be asked for backend items when its condition holds over a file.
   bool can_list_file_items = 4;
+
+  repeated string contracts = 5;
 }

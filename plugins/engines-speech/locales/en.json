@@ -1,0 +1,16 @@
+{
+  "task.transcribe": "Transcribing a recording",
+  "task.waitForModel": "Waiting for the speech model",
+  "command.transcribe": "transcribing {path}",
+  "command.onThisDevice": "On this device · {model}",
+  "error.alreadyTranscribing": "{path}: the recording is already being transcribed",
+  "plugin.description": "Dictation and transcription of WAV, MP3, FLAC and M4A recordings on this device",
+  "command.file.createText": "Transcribe",
+  "text.transcript": "Transcript",
+  "connection.tinyasr": "On this device",
+  "connection.tinyasr.description": "Speech recognition on this device.",
+  "operation.speech.dictate": "dictate speech",
+  "setting.transcribeAutomatically": "Transcribe automatically",
+  "setting.transcribeAutomatically.description": "Transcribe every recording that has no transcript",
+  "setting.transcribeAutomatically.details": "Transcribe every recording in the vault that has no transcript, while Speech recognition is set to On this device."
+}

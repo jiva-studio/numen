@@ -14,7 +14,7 @@ var ErrUnsupportedFormat = errors.New("the server is not told how to read sound 
 var ErrEndedEarly = errors.New("the server ended the recognition before the end of the sound")
 
 // Request is one dictation: the audio session of the core to read, and the language of the speech as a BCP-47
-// tag, empty to leave it to the server.
+// tag.
 type Request struct {
 	SourceID string
 	Language string
@@ -26,7 +26,8 @@ type Chunk struct {
 	Format string
 }
 
-// Stream is how the sound is sent to the server: its media type and the language of the speech.
+// Stream is how the sound is sent to the server: its media type and the code Deepgram gives the language
+// of the speech.
 type Stream struct {
 	Format   string
 	Language string

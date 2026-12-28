@@ -24,13 +24,15 @@ type ValueCodec interface {
 // ConnectionRowsSource is what the rows of the plugins and the shell are read from and written to.
 // Detected gives the connections the providers detected, which a row names as it names a stored one.
 // ListPlugins lists the plugins with the value in force of each setting. ReadStored reads the stored
-// setting values by owner and key. Write is the path every write of a setting takes.
+// setting values by owner and key. GetProvider returns the plugin the person chose for an operation of the shell, empty
+// where there is no choice; it is optional. Write is the path every write of a setting takes.
 type ConnectionRowsSource struct {
 	Connections Repository
 	Detected    connectionport.DetectedConnections
 	ListPlugins func() []plugin.Info
 	Declared    settingsdomain.Declarations
 	ReadStored  func() (map[string]map[string]any, error)
+	GetProvider func(operation string) (string, error)
 	Write       func(entries []settingsdomain.Setting) error
 	Codec       ValueCodec
 }
@@ -49,7 +51,7 @@ func NewConnectionRows(source ConnectionRowsSource) *ConnectionRows {
 // shown, has no row and does not discover. A row that names a connection that does not exist is left out; a
 // row that names a connection detected for a type whose provider has not answered yet is kept. The setting of
 // the shell uses the detected connections while it is not set; set to an empty list, it uses none. For an operation
-// the shell declares no setting for, it uses the detected connections.
+// the shell declares no setting for, it uses the detected connections, those of the chosen provider first.
 func (r *ConnectionRows) ReadRowSetting(pluginID, operation string) (connection.RowSetting, error) {
 	if settingsdomain.IsAppOwner(pluginID) {
 		return readAppRowSetting(r.source, operation)
@@ -117,7 +119,8 @@ func (r *ConnectionRows) RemoveRows(connectionID string) error {
 func readAppRowSetting(source ConnectionRowsSource, operation string) (connection.RowSetting, error) {
 	setting, isFound := findAppRowSetting(source.Declared, operation)
 	if !isFound {
-		return connection.RowSetting{IsDetectedOnly: true}, nil
+		provider, err := readProvider(source, operation)
+		return connection.RowSetting{IsDetectedOnly: true, Provider: provider}, err
 	}
 	stored, err := readStoredRows(source)
 	if err != nil {
@@ -126,6 +129,13 @@ func readAppRowSetting(source ConnectionRowsSource, operation string) (connectio
 	value := stored[settingsdomain.AppOwner][setting.Key]
 	rows, err := filterExistingRows(source, parseRowsSlice(value))
 	return connection.RowSetting{Rows: rows, IsDetectedOnly: !isEmptyList(value)}, err
+}
+
+func readProvider(source ConnectionRowsSource, operation string) (string, error) {
+	if source.GetProvider == nil {
+		return "", nil
+	}
+	return source.GetProvider(operation)
 }
 
 func isEmptyList(value any) bool {

@@ -203,6 +203,11 @@
   "setting.history.mergeSeconds.description": "Seconds within which saves of one note make one version",
   "setting.history.maxNoteSize": "Largest note kept",
   "setting.history.maxNoteSize.description": "Most megabytes of a note whose versions are kept",
+  "setting.speech.provider": "Speech recognition",
+  "setting.speech.provider.description": "Turns dictation and recordings into text.",
+  "setting.speech.provider.details": "Turns dictation and recordings into text. When the chosen one cannot, another one does.",
+  "setting.speech.language": "Dictation language",
+  "setting.speech.language.description": "The language spoken in dictation and in recordings.",
   "group.interface": "Interface",
   "group.general": "General",
   "group.font": "Font",
@@ -211,5 +216,6 @@
   "group.results": "Results",
   "group.limits": "Query limits",
   "group.performance": "Performance",
-  "group.history": "History"
+  "group.history": "History",
+  "group.speech": "Speech"
 }

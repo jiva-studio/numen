@@ -93,6 +93,14 @@ const RegistryPendingDetections = "pendingDetections"
 // connections too.
 const RegistryPluginsOfOtherTargets = "pluginsOfOtherTargets"
 
+// RegistryProviders starts the name of the registry that lists the enabled plugins with a connection type that serves the
+// operation the rest of the name gives.
+const RegistryProviders = "providers:"
+
+// RegistryLanguages starts the name of the registry that lists the languages the connection types that serve the operation
+// declare, as BCP-47 tags.
+const RegistryLanguages = "languages:"
+
 // CheckValue returns why a value is not one the setting at the path takes. The first path element
 // is the owner and the rest is the key path under it. It checks the declared key, the type, enum
 // membership and range bounds, and for rows of connections the rows (see RegistryConnections).

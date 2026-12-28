@@ -375,7 +375,8 @@ type PluginHandler struct {
 	// file over which it holds.
 	HasItems bool `protobuf:"varint,3,opt,name=has_items,json=hasItems,proto3" json:"has_items,omitempty"`
 	// The handler can be asked for backend items when its condition holds over a file.
-	CanListFileItems bool `protobuf:"varint,4,opt,name=can_list_file_items,json=canListFileItems,proto3" json:"can_list_file_items,omitempty"`
+	CanListFileItems bool     `protobuf:"varint,4,opt,name=can_list_file_items,json=canListFileItems,proto3" json:"can_list_file_items,omitempty"`
+	Contracts        []string `protobuf:"bytes,5,rep,name=contracts,proto3" json:"contracts,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -438,6 +439,13 @@ func (x *PluginHandler) GetCanListFileItems() bool {
 	return false
 }
 
+func (x *PluginHandler) GetContracts() []string {
+	if x != nil {
+		return x.Contracts
+	}
+	return nil
+}
+
 var File_numen_v1_contribution_proto protoreflect.FileDescriptor
 
 const file_numen_v1_contribution_proto_rawDesc = "" +
@@ -466,12 +474,13 @@ const file_numen_v1_contribution_proto_rawDesc = "" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12<\n" +
 	"\n" +
 	"keybinding\x18\x02 \x01(\v2\x1c.numen.v1.ManifestKeybindingR\n" +
-	"keybinding\"\xad\x01\n" +
+	"keybinding\"\xcb\x01\n" +
 	"\rPluginHandler\x12\x1b\n" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x123\n" +
 	"\ahandler\x18\x02 \x01(\v2\x19.numen.v1.ManifestHandlerR\ahandler\x12\x1b\n" +
 	"\thas_items\x18\x03 \x01(\bR\bhasItems\x12-\n" +
-	"\x13can_list_file_items\x18\x04 \x01(\bR\x10canListFileItems2\xce\x01\n" +
+	"\x13can_list_file_items\x18\x04 \x01(\bR\x10canListFileItems\x12\x1c\n" +
+	"\tcontracts\x18\x05 \x03(\tR\tcontracts2\xce\x01\n" +
 	"\x13ContributionService\x12\\\n" +
 	"\x11ListContributions\x12\".numen.v1.ListContributionsRequest\x1a#.numen.v1.ListContributionsResponse\x12Y\n" +
 	"\x10ListContentTypes\x12!.numen.v1.ListContentTypesRequest\x1a\".numen.v1.ListContentTypesResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"

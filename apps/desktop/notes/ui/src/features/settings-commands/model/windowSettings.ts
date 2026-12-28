@@ -9,7 +9,7 @@ import {
 } from '@/entities/settings'
 import { formatError } from '@/shared/api/errors'
 import type { MessageLog } from '@/shared/model/notices/messages'
-import { applyLanguageChoice, runInBackground } from '@numen/ui'
+import { applyLanguageChoice, findSpokenLanguage, runInBackground, win } from '@numen/ui'
 import { createAppearanceOutput } from '@numen/workbench'
 import { t } from '@/shared/lib/t'
 import { createWindowSettingPalette } from './windowPalette'
@@ -22,6 +22,20 @@ export interface WindowSettingsDeps {
   readonly connections: Pick<ConnectionStore, 'reload'>
   readonly log: MessageLog
   readonly onSizeChanged: () => void
+}
+
+const SPEECH_LANGUAGE = 'speech.language'
+
+async function writeSpokenLanguage({ state, write }: SettingsStore): Promise<void> {
+  const setting = state.app.value.find((one) => one.key === SPEECH_LANGUAGE)
+  if (setting === undefined || setting.value !== undefined) return
+  const language = findSpokenLanguage(
+    win.navigator.language,
+    (setting.activeOptions ?? []).map((one) => one.value),
+  )
+  if (language !== undefined) {
+    await write.writeSetting(['app', ...SPEECH_LANGUAGE.split('.')], language)
+  }
 }
 
 /**
@@ -79,6 +93,7 @@ export function createWindowSettings({
       }
       // The plugins the window starts are named by what this read answers.
       await rest.start()
+      runInBackground(writeSpokenLanguage(rest), reportError)
     },
     close: () => {
       changeWatcher.close()

@@ -3,6 +3,8 @@ package app
 
 import (
 	"context"
+	_ "embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -66,6 +68,9 @@ func Run(opt *Options) error {
 	desktophost.ApplyLaunchRules(cfg, appName, os.Stderr)
 	desktophost.ApplyWebviewEnvironment(cfg, appName)
 	services := desktophost.NewServices(platform.TargetNotes, appName, cfg.IndexPath, os.Stderr)
+	if err := setDefaults(services.Resources); err != nil {
+		return err
+	}
 	services.ReadPluginRegistry()
 	services.Execution, services.Preferences, services.Endpoints = container.PreparePluginHost(
 		services.Execution, services.Preferences, services.Endpoints, cfg.SafeMode,
@@ -88,6 +93,18 @@ func Run(opt *Options) error {
 		return errors.Join(err, dialogErr)
 	}
 	return err
+}
+
+//go:embed defaults.json
+var settingDefaults []byte
+
+func setDefaults(res *container.Resources) error {
+	var defaults map[string]string
+	if err := json.Unmarshal(settingDefaults, &defaults); err != nil {
+		return fmt.Errorf("read the defaults of the settings: %w", err)
+	}
+	container.SetSettingDefaults(res, defaults)
+	return nil
 }
 
 func reportShutdown(out io.Writer, cfg container.Config, res *container.Resources, label, message string) func(error) {

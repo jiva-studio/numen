@@ -34,6 +34,35 @@
   box-shadow: var(--numen-panel-shadow);
 }
 
+/* A scrolled text fades out at an edge that hides more of it: `data-earlier` at the top, `data-later` at the bottom. */
+@utility scroll-fade-numen {
+  --top: 0px;
+  --bottom: 0px;
+  mask-image: linear-gradient(
+    transparent,
+    currentcolor var(--top) calc(100% - var(--bottom)),
+    transparent
+  );
+
+  &[data-earlier] {
+    --top: 1.25rem;
+  }
+
+  &[data-later] {
+    --bottom: 1.25rem;
+  }
+}
+
+/* With `scroll-fade-numen`: a text that runs on under a row of buttons is faint behind them and gone at the edge. */
+@utility scroll-fade-row-numen {
+  mask-image: linear-gradient(
+    transparent,
+    currentcolor var(--top) calc(100% - var(--numen-field-row)),
+    color-mix(in srgb, currentcolor 7%, transparent) calc(100% - 0.7 * var(--numen-field-row)),
+    transparent
+  );
+}
+
 /* A card that has just risen comes up from below. */
 @keyframes numen-rise {
   from {

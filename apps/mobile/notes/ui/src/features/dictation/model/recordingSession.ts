@@ -1,13 +1,12 @@
 import { asValue } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { DictationApi, DictationFrame } from '../api/dictation'
-import type { DictationLanguage } from '../lib/language'
 import { createDictationMeasurements } from './dictationMeasurements'
 
 /** One microphone capture and its recognized text. */
 export interface RecordingSession {
   readonly before: string
-  readonly language: DictationLanguage | Promise<DictationLanguage>
+  readonly language: string
   readonly api: DictationApi
   readonly controller: AbortController
   readonly final: string[]
@@ -19,7 +18,7 @@ export interface RecordingSession {
 export function createRecordingSession(
   api: DictationApi,
   before: string,
-  language: DictationLanguage | Promise<DictationLanguage>,
+  language: string,
 ): RecordingSession {
   return { api, before, language, controller: new AbortController(), final: [], interim: '' }
 }
@@ -48,8 +47,6 @@ export async function followRecording(
     listener.onEnd()
     return
   }
-  const language = await session.language
-  if (session.controller.signal.aborted) return
   const answer = await session.api.follow(
     opened.value,
     session.controller.signal,
@@ -59,7 +56,7 @@ export async function followRecording(
       listener.onFrame(frame)
       if (getDictationText(session) !== before) measurements.changeText()
     },
-    language,
+    session.language,
   )
   measurements.publish()
   if (!answer.ok) {
@@ -86,7 +83,7 @@ export function discardRecording(session: RecordingSession): void {
 export function applyRecordingFrame(session: RecordingSession, frame: DictationFrame) {
   const text = frame.text.trim()
   if (frame.isFinal) session.final.push(text)
-  session.interim = frame.isFinal ? '' : text
+  session.interim = frame.isFinal ? frame.openText.trim() : text
   return { draft: getDictationText(session), start: session.before.length }
 }
 

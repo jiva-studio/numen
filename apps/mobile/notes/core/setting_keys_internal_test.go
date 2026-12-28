@@ -51,7 +51,7 @@ func TestThePhoneAllowsTheSettingsTheSettingsScreenListsOfItsPlugins(t *testing.
 
 	for _, setting := range listed {
 		cut := strings.LastIndex(setting, "/")
-		if keys[setting[:cut]] != nil && !keys.has([]string{setting[:cut], setting[cut+1:]}) {
+		if keys[setting[:cut]] != nil && !slices.Contains(keys[setting[:cut]], setting[cut+1:]) {
 			t.Errorf("sections.json lists %s, which the phone does not allow", setting)
 		}
 	}

@@ -551,7 +551,7 @@ func TestAListingDuringWhichTheSettingsChangedIsAskedAgain(t *testing.T) {
 	}
 }
 
-func TestTheTranscriptionToolOfComputeReplacesTheLocalOneWhileItsSettingIsOn(t *testing.T) {
+func TestTheTranscriptionToolOfComputeReplacesTheLocalOneWhileItIsChosen(t *testing.T) {
 	const (
 		computePlugin       = "md.numen.compute"
 		transcriptionPlugin = "md.numen.engines.transcription"
@@ -571,14 +571,14 @@ func TestTheTranscriptionToolOfComputeReplacesTheLocalOneWhileItsSettingIsOn(t *
 		t.Fatal(err)
 	}
 	if len(listed) != 1 || listed[0].GetTitle() != "Transcribe on this device" {
-		t.Errorf("with the setting off the listing gave %v, want the tool of the device", listed)
+		t.Errorf("with another provider chosen the listing gave %v, want the tool of the device", listed)
 	}
 	if starts := host.takeStarts(); !slices.Equal(starts, []string{transcriptionPlugin}) {
-		t.Errorf("with the setting off the call started %v, want Audio Transcription", starts)
+		t.Errorf("with another provider chosen the call started %v, want Audio Transcription", starts)
 	}
 
 	compute.setTools(&v1.PluginTool{Name: "transcript_create", Title: "Transcribe with Numen Compute", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY})
-	host.setSettings(computePlugin, `{"offerTranscriptionToAgent":"true"}`)
+	host.setSettings(computePlugin, `{"app.speech.provider":"md.numen.compute"}`)
 
 	listed = catalog.ListTools(t.Context(), callerPlugin)
 	host.takeStarts()
@@ -586,9 +586,9 @@ func TestTheTranscriptionToolOfComputeReplacesTheLocalOneWhileItsSettingIsOn(t *
 		t.Fatal(err)
 	}
 	if len(listed) != 1 || listed[0].GetTitle() != "Transcribe with Numen Compute" {
-		t.Errorf("with the setting on the listing gave %v, want the tool of Numen Compute", listed)
+		t.Errorf("with Numen Compute chosen the listing gave %v, want the tool of Numen Compute", listed)
 	}
 	if starts := host.takeStarts(); !slices.Equal(starts, []string{computePlugin}) {
-		t.Errorf("with the setting on the call started %v, want Numen Compute", starts)
+		t.Errorf("with Numen Compute chosen the call started %v, want Numen Compute", starts)
 	}
 }

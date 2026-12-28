@@ -21,4 +21,7 @@ message DictateRequest {
 message DictateFrame {
   string text = 1;
   bool is_final = 2;
+  // open_text is the text heard after a final frame that may still change, so it stays on the screen until the next
+  // frame replaces it. Empty in a frame that is not final.
+  string open_text = 3;
 }

@@ -58,17 +58,17 @@ func (c Commands) RunCommand(
 	message, params := res.Msg.GetMessage(), res.Msg.GetParams()
 	switch res.Msg.GetError() {
 	case v1.ErrorCode_ERROR_CODE_UNSPECIFIED:
-		return plugin.CommandResult{Message: message, Params: params, OpenedPath: res.Msg.GetOpenedPath()}, nil
+		return plugin.CommandResult{PluginID: call.PluginID, Message: message, Params: params, OpenedPath: res.Msg.GetOpenedPath()}, nil
 	case v1.ErrorCode_ERROR_CODE_NOT_FOUND:
 		return plugin.CommandResult{}, fmt.Errorf("%w: %s", ErrUnknownCommand, call.Command)
 	case v1.ErrorCode_ERROR_CODE_INVALID:
 		return plugin.CommandResult{}, fmt.Errorf("%w: %s", ErrBadArguments, message)
 	case v1.ErrorCode_ERROR_CODE_UNAVAILABLE:
-		return plugin.CommandResult{}, &plugin.UnavailableError{PluginID: call.PluginID, Reason: plugin.Failed, Err: errors.New(message)}
+		return plugin.CommandResult{}, &plugin.CommandUnavailableError{PluginID: call.PluginID, Message: message}
 	case v1.ErrorCode_ERROR_CODE_INTERNAL:
 	default:
 	}
-	return plugin.CommandResult{}, &plugin.CommandFailedError{Message: message, Params: params}
+	return plugin.CommandResult{}, &plugin.CommandFailedError{PluginID: call.PluginID, Message: message, Params: params}
 }
 
 func readCommandError(ctx context.Context, pluginID string, err error) error {

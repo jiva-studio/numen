@@ -70,7 +70,7 @@ func newTranscriptionInWorld(t *testing.T, w world) *transcription {
 	space, tasks := testsupport.NewSpace(lectures), testsupport.NewTasks()
 	space.Vault.SetFile(lecture, lectureSound)
 	spaces := testsupport.NewSpaces(space)
-	transcriber, auto := buildTranscription(w.built.sessions, w.built.speech, hostClients{
+	transcriber, auto := buildTranscription(w.built, w.settings.GetLanguage, hostClients{
 		files:    hostfiles.New(func(id domain.VaultID) hostfiles.Vault { return spaces.Get(id).Vault }),
 		getFeed:  func(id domain.VaultID) host.FileChangeLister { return spaces.Get(id).Feed },
 		getStore: func(id domain.VaultID) transcribe.Folder { return spaces.Get(id).Folder },
@@ -156,8 +156,8 @@ func TestTheCommandSendsTheRecordingAsItIsAndWritesTheTranscriptOfTheServer(t *t
 	if len(sent) != 1 || string(sent[0].Body) != lectureSound || sent[0].ContentType != "audio/mpeg" {
 		t.Fatalf("the server got %+v, want the bytes of the recording as they are", sent)
 	}
-	if query := sent[0].Query; query.Get("model") != "nova-3" || query.Get("language") != "multi" || query.Get("utterances") != "true" {
-		t.Errorf("the query is %v, want Nova-3 in many languages cut into utterances", query)
+	if query := sent[0].Query; query.Get("model") != "nova-3" || query.Get("language") != "en" || query.Get("utterances") != "true" {
+		t.Errorf("the query is %v, want Nova-3 in English cut into utterances", query)
 	}
 	if tasks := w.tasks.ListTasks(); len(tasks) != 0 {
 		t.Errorf("the tasks %+v are listed after the transcript was written", tasks)
@@ -232,7 +232,7 @@ func TestTheFeedTranscribesARecordingAgainThatChangedDuringItsRun(t *testing.T) 
 		Changes: []host.FileChange{{SourceID: 1, Path: lecture, Event: host.EventFileAdded, Seq: 1}}, Next: getCursor(9),
 	})
 	release := w.holdRecordings(t)
-	w.auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	w.auto.Update(t.Context(), true)
 	waitUntil(t, "the recording is read", func() bool { return len(w.space.Vault.ListReads()) == 1 })
 
 	w.space.Vault.SetFile(lecture, secondEdition)
@@ -299,5 +299,34 @@ func TestTheRunsOfTheFeedStartNothingForALiveTranscript(t *testing.T) {
 
 	if err != nil || state != feed.StateDone {
 		t.Errorf("Start = %v, %v, want done", state, err)
+	}
+}
+
+func (w *transcription) setLanguage(language string) {
+	w.settings.Apply(map[string]string{
+		hostsettings.SettingServer: w.standURL + "/", hostsettings.SettingSignInServer: w.signIn.URL, hostsettings.SettingSpeechLanguage: language,
+	})
+}
+
+func TestARecordingIsSentWithTheLanguageOfTheSettings(t *testing.T) {
+	w := newTranscription(t, "session-1")
+	w.setLanguage("ru")
+
+	w.transcribe(t, lecture)
+	w.waitUntilNoRun(t, lecture)
+
+	if sent := w.stand.ListListenRequests(); len(sent) != 1 || sent[0].Query.Get("language") != "ru" {
+		t.Errorf("the server got %+v, want the recording in Russian", sent)
+	}
+}
+
+func TestTheCommandCannotStartInALanguageTheServerDoesNotRecognize(t *testing.T) {
+	w := newTranscription(t, "session-1")
+	w.setLanguage("tt")
+
+	_, err := w.commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: lecture})
+
+	if !errors.Is(err, command.ErrUnavailable) || w.transcriber.IsRunning(lectures, lecture) || len(w.tasks.ListTasks()) != 0 {
+		t.Errorf("the command answered %v with the tasks %+v, want it unavailable and nothing started", err, w.tasks.ListTasks())
 	}
 }

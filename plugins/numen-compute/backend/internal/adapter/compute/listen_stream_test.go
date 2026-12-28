@@ -31,20 +31,20 @@ func TestARecognitionAsksNova3WithInterimResultsAndTheLanguageOfTheStream(t *tes
 		stream dictation.Stream
 		want   map[string]string
 	}{
-		"any language": {
-			stream: dictation.Stream{Format: oggStream, Language: ""},
-			want:   map[string]string{"model": "nova-3", "interim_results": "true", "smart_format": "true", "language": "multi", "endpointing": "100", "encoding": ""},
+		"English": {
+			stream: dictation.Stream{Format: oggStream, Language: "en"},
+			want:   map[string]string{"model": "nova-3", "interim_results": "true", "smart_format": "true", "language": "en", "encoding": ""},
 		},
 		"one language": {
 			stream: dictation.Stream{Format: oggStream, Language: "de"},
-			want:   map[string]string{"language": "de", "endpointing": "", "encoding": ""},
+			want:   map[string]string{"language": "de", "encoding": ""},
 		},
 		"raw samples": {
-			stream: dictation.Stream{Format: "audio/x-raw; format=S16LE; rate=16000", Language: ""},
+			stream: dictation.Stream{Format: "audio/x-raw; format=S16LE; rate=16000", Language: "en"},
 			want:   map[string]string{"encoding": "linear16", "sample_rate": "16000", "channels": "1"},
 		},
 		"raw stereo samples": {
-			stream: dictation.Stream{Format: "audio/x-raw; format=S16LE; rate=48000; channels=2", Language: ""},
+			stream: dictation.Stream{Format: "audio/x-raw; format=S16LE; rate=48000; channels=2", Language: "en"},
 			want:   map[string]string{"encoding": "linear16", "sample_rate": "48000", "channels": "2"},
 		},
 	}
@@ -86,7 +86,7 @@ func TestARecognitionOfSoundItCannotDescribeIsRefusedBeforeItOpens(t *testing.T)
 	for _, format := range []string{"", "audio/x-raw; format=F32LE; rate=16000", "audio/x-raw; format=S16LE"} {
 		_, fake, address := newServerAndAddress(t)
 
-		_, err := openListen(t, address, dictation.Stream{Format: format, Language: ""})
+		_, err := openListen(t, address, dictation.Stream{Format: format, Language: "en"})
 
 		if !errors.Is(err, dictation.ErrUnsupportedFormat) || len(fake.ListListenStreams()) != 0 {
 			t.Errorf("%q: err = %v, %d recognitions, want ErrUnsupportedFormat and none", format, err, len(fake.ListListenStreams()))
@@ -99,9 +99,9 @@ func TestARecognitionReadsTheErrorStatusOfTheServer(t *testing.T) {
 	server := compute.New(http.DefaultClient)
 
 	fake.AnswerUnauthorized(fakecompute.ListenPath)
-	_, refused := server.OpenListen(t.Context(), address, token, dictation.Stream{Format: oggStream, Language: ""})
+	_, refused := server.OpenListen(t.Context(), address, token, dictation.Stream{Format: oggStream, Language: "en"})
 	fake.SetLimitCode(fakecompute.LimitReached)
-	_, overLimit := server.OpenListen(t.Context(), address, token, dictation.Stream{Format: oggStream, Language: ""})
+	_, overLimit := server.OpenListen(t.Context(), address, token, dictation.Stream{Format: oggStream, Language: "en"})
 
 	if !errors.Is(refused, session.ErrUnauthenticated) {
 		t.Errorf("an answer 401 gave %v, want ErrUnauthenticated", refused)
@@ -142,7 +142,7 @@ func TestARecognitionThatCannotOpenIsUnreachableOrTheCancel(t *testing.T) {
 	gone := httptest.NewServer(http.NotFoundHandler())
 	gone.Close()
 	for name, address := range map[string]string{"a server that is gone": gone.URL, "a failed handshake": answerWithWrongAcceptKey(t)} {
-		if _, err := openListen(t, address, dictation.Stream{Format: oggStream, Language: ""}); !errors.Is(err, session.ErrUnreachable) {
+		if _, err := openListen(t, address, dictation.Stream{Format: oggStream, Language: "en"}); !errors.Is(err, session.ErrUnreachable) {
 			t.Errorf("%s: err = %v, want ErrUnreachable", name, err)
 		}
 	}
@@ -150,7 +150,7 @@ func TestARecognitionThatCannotOpenIsUnreachableOrTheCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	_, err := compute.New(http.DefaultClient).OpenListen(ctx, address, token, dictation.Stream{Format: oggStream, Language: ""})
+	_, err := compute.New(http.DefaultClient).OpenListen(ctx, address, token, dictation.Stream{Format: oggStream, Language: "en"})
 
 	if !errors.Is(err, context.Canceled) || errors.Is(err, session.ErrUnreachable) {
 		t.Errorf("a canceled recognition gave %v, want the cancel alone", err)
@@ -159,7 +159,7 @@ func TestARecognitionThatCannotOpenIsUnreachableOrTheCancel(t *testing.T) {
 
 func TestAClosedRecognitionSendsAndReceivesNothing(t *testing.T) {
 	_, _, address := newServerAndAddress(t)
-	listen, err := openListen(t, address, dictation.Stream{Format: oggStream, Language: ""})
+	listen, err := openListen(t, address, dictation.Stream{Format: oggStream, Language: "en"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func answerAndCloseNormally(t *testing.T, messages ...websocket.MessageType) str
 
 func TestARecognitionReturnsTheTextsOfItsResultsAndSkipsTheOtherMessages(t *testing.T) {
 	text, binary := websocket.MessageText, websocket.MessageBinary
-	listen, err := openListen(t, answerAndCloseNormally(t, binary, text, text, text, text), dictation.Stream{Format: oggStream, Language: ""})
+	listen, err := openListen(t, answerAndCloseNormally(t, binary, text, text, text, text), dictation.Stream{Format: oggStream, Language: "en"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestARecognitionOpensOverHTTPS(t *testing.T) {
 	answering := httptest.NewTLSServer(fake)
 	t.Cleanup(answering.Close)
 
-	listen, err := compute.New(answering.Client()).OpenListen(t.Context(), answering.URL, token, dictation.Stream{Format: oggStream, Language: ""})
+	listen, err := compute.New(answering.Client()).OpenListen(t.Context(), answering.URL, token, dictation.Stream{Format: oggStream, Language: "en"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +290,7 @@ func answerAndCloseAtTheLimit(t *testing.T) string {
 }
 
 func TestARecognitionClosedAtTheLimitReturnsItsTextAndThenTheLimit(t *testing.T) {
-	listen, err := openListen(t, answerAndCloseAtTheLimit(t), dictation.Stream{Format: oggStream, Language: ""})
+	listen, err := openListen(t, answerAndCloseAtTheLimit(t), dictation.Stream{Format: oggStream, Language: "en"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +323,7 @@ func TestARecognitionClosedByTheServerForAPolicyKeepsItsCloseStatus(t *testing.T
 		}
 	}))
 	t.Cleanup(answering.Close)
-	listen, err := openListen(t, answering.URL, dictation.Stream{Format: oggStream, Language: ""})
+	listen, err := openListen(t, answering.URL, dictation.Stream{Format: oggStream, Language: "en"})
 	if err != nil {
 		t.Fatal(err)
 	}

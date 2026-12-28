@@ -242,6 +242,9 @@ export const Search: Story = { args: { start: ['search'] } }
 /** How Numen Agent answers. */
 export const NumenAgent: Story = { args: { start: ['agent'] } }
 
-/** The language of the dictation, with a field that finds one. */
+/** What recognizes speech, and the language of the dictation. */
 export const Dictation: Story = { args: { start: ['dictation'] } }
+
+/** The languages of the dictation, the current one marked. */
+export const DictationLanguage: Story = { args: { start: ['dictation', 'app/speech.language'] } }
 

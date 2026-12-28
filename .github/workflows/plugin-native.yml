@@ -1,0 +1,113 @@
+name: Plugin native libraries
+
+# The native libraries of the plugins. A plugin has one when it has native/build.sh, which takes targets named as Go
+# names them, such as linux_amd64, and writes library/<target>/ of the plugin. native/test.sh, where there is one, tests
+# what the runner can run. The artifacts native-library-* hold <plugin>/library/, which plugin-build.yml packs.
+on:
+  workflow_call:
+    inputs:
+      plugin_dirs:
+        description: The plugin folders to build for, separated by spaces; empty is every plugin
+        type: string
+        required: false
+        default: ''
+      ref:
+        description: Git ref or commit SHA to check out
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  find:
+    name: Find the plugins with a native library
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      plugins: ${{ steps.find.outputs.plugins }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - id: find
+        env:
+          SELECTED: ${{ inputs.plugin_dirs }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          found=()
+          for script in plugins/*/native/build.sh; do
+            dir=${script%/native/build.sh}
+            if [[ -z $SELECTED || " $SELECTED " == *" $dir "* ]]; then found+=("${dir#plugins/}"); fi
+          done
+          echo "plugins=$(jq -cn '$ARGS.positional' --args "${found[@]}")" | tee -a "$GITHUB_OUTPUT"
+
+  library:
+    name: ${{ matrix.plugin }} (${{ matrix.platform.name }})
+    needs: [find]
+    if: needs.find.outputs.plugins != '[]'
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: ${{ fromJSON(needs.find.outputs.plugins) }}
+        platform:
+          - { name: Linux amd64, runner: ubuntu-24.04, targets: linux_amd64 }
+          - { name: Linux arm64, runner: ubuntu-24.04-arm, targets: linux_arm64 }
+          - { name: macOS, runner: macos-15, targets: darwin_arm64 darwin_amd64 }
+          - { name: Windows, runner: windows-2025, targets: windows_amd64 windows_arm64 }
+          - { name: Android, runner: ubuntu-24.04, targets: android_arm64 android_amd64 }
+    env:
+      NDK_VERSION: 28.2.13676358
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
+      PLUGIN: ${{ matrix.plugin }}
+      TARGETS: ${{ matrix.platform.targets }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: plugins/${{ matrix.plugin }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - name: Install the Android NDK
+        if: matrix.platform.name == 'Android'
+        run: |
+          set -euo pipefail
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Build the library
+        run: |
+          set -euo pipefail
+          read -r -a targets <<< "$TARGETS"
+          native/build.sh "${targets[@]}"
+
+      - if: matrix.platform.name != 'Android'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: plugins/${{ matrix.plugin }}/go.mod
+          cache: false
+
+      - name: Test the library
+        if: matrix.platform.name != 'Android'
+        run: if [ -f native/test.sh ]; then native/test.sh; fi
+
+      - name: Put the library under the name of its plugin
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/native/$PLUGIN"
+          cp -R library "$RUNNER_TEMP/native/$PLUGIN/"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-library-${{ matrix.plugin }}-${{ matrix.platform.name }}
+          path: ${{ runner.temp }}/native
+          if-no-files-found: error

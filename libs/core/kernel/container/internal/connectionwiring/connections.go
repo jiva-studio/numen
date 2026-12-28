@@ -48,6 +48,7 @@ func OpenConnectionRows(plugins Plugins, settingsDeps settingswiring.Parts, vaul
 		ListPlugins: s.Infos.GetPluginInfos,
 		Declared:    settingswiring.GetDeclarations(s),
 		ReadStored:  settingswiring.CreateSettingsStore(s).ReadUncheckedValues,
+		GetProvider: settingswiring.GetProviderReader(s),
 		Write:       settingswiring.GetSettingsWriter(s),
 		Codec:       settingsadapter.JSONCodec{},
 	})

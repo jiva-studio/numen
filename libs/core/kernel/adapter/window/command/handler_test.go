@@ -173,6 +173,22 @@ func TestRunPluginCommand_SendsTheParamsOfTheMessage(t *testing.T) {
 	}
 }
 
+func TestRunPluginCommand_NamesThePluginThatAnswered(t *testing.T) {
+	const answered = "org.example.other"
+	request := &v1.RunPluginCommandRequest{
+		PluginId: "org.example.sample", Command: "sample.create", Path: "a.md", Arguments: map[string]string{"pages": "2"},
+	}
+	for name, commands := range map[string]pluginCommands{
+		"a command that ran":          {result: plugin.CommandResult{PluginID: answered, Message: "ran"}},
+		"a command that failed":       {err: &plugin.CommandFailedError{PluginID: answered, Message: "full"}},
+		"a command that cannot start": {err: &plugin.CommandUnavailableError{PluginID: answered, Message: "no model"}},
+	} {
+		if res := run(t, commands, request); res.GetPluginId() != answered {
+			t.Errorf("%s answered %v, want the plugin %s", name, res, answered)
+		}
+	}
+}
+
 // fileTypes gives a file the type of its lowercase extension.
 type fileTypes map[string]domain.ContentType
 

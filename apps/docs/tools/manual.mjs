@@ -331,13 +331,20 @@ const kindOfDeclared = (one) => {
   return 'text'
 }
 
+/** What a setting whose options come from the installation holds, by the list they come from. */
+const OPTION_LISTS = {
+  themes: 'The name of an installed theme',
+  providers: 'The id of an installed plugin',
+  languages: 'A language tag, such as `pt-BR`',
+}
+
 /**
  * The sentence a declared setting is described by, with the values it takes: its details, else its
  * description, else its title.
  */
 const meaningOfDeclared = (one) => {
   const parts = [(one.details ?? one.description ?? one.title).replace(/\.$/, '')]
-  if (one.optionsFrom === 'themes') parts.push('The name of an installed theme')
+  if (one.optionsFrom) parts.push(OPTION_LISTS[one.optionsFrom.split(':')[0]])
   else if (one.type === 'enum') {
     const values = one.options.map((option) => (typeof option === 'string' ? option : option.value))
     parts.push(`One of ${values.map((value) => `\`${value}\``).join(', ')}`)

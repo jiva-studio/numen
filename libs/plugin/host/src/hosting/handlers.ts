@@ -3,8 +3,15 @@
  * plugins declare under `contributes.handlers`, each run by its plugin's frontend where it registered
  * the handler and by its backend otherwise.
  */
-import { isSharedCommand, type CommandItem, type CommandNote } from '@numen/plugin-sdk'
+import {
+  isSharedCommand,
+  type CommandItem,
+  type CommandNote,
+  type JsonObject,
+  type JsonValue,
+} from '@numen/plugin-sdk'
 import { formatCommandId } from '../commandId'
+import type { WhenSettings } from '../when'
 import { isCommandAvailable } from './commandWhen'
 import { reportError, runCommand } from './events'
 import type { HostRegistry } from './registry'
@@ -29,13 +36,39 @@ function listMatchingHandlers(
   command: string,
   note: CommandNote,
 ) {
-  return (deps.commands.getHandlerDeclarations() ?? [])
+  const matching = (deps.commands.getHandlerDeclarations() ?? [])
     .filter((one) => one.command === command && !registry.plugins.disposed.has(one.pluginId))
     .filter((one) =>
       one.hasItems ? note.path !== '' : isCommandAvailable(one, note, deps.commands),
     )
     .sort((a, b) => a.pluginId.localeCompare(b.pluginId))
+  return filterByProvider(matching, deps.commands.getWindowValues()?.config)
 }
+
+function filterByProvider(
+  matching: readonly HandlerDeclaration[],
+  config: WhenSettings | undefined,
+): readonly HandlerDeclaration[] {
+  const isReplaced = (one: HandlerDeclaration, contract: string): boolean => {
+    const provider = getChosenProvider(config, contract)
+    return (
+      provider !== one.pluginId &&
+      matching.some(
+        (other) =>
+          other.pluginId === provider && !other.hasItems && other.contracts?.includes(contract),
+      )
+    )
+  }
+  return matching.filter((one) => !one.contracts?.some((contract) => isReplaced(one, contract)))
+}
+
+const getMember = (value: JsonValue | undefined, name: string): JsonValue | undefined =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as JsonObject)[name]
+    : undefined
+
+const getChosenProvider = (config: WhenSettings | undefined, contract: string) =>
+  getMember(getMember(getMember(config, 'app'), contract), 'provider')
 
 const findEntry = ({ registry }: HandlerParts, handler: HandlerDeclaration) =>
   registry.handlers.value.get(formatCommandId(handler.pluginId, handler.command))

@@ -33,8 +33,5 @@
   "setting.signInServer.description": "Адрес сервера, на который это устройство входит для Compute",
   "setting.transcribeAutomatically": "Расшифровывать автоматически",
   "setting.transcribeAutomatically.description": "Расшифровывать все записи, у которых нет расшифровки",
-  "setting.transcribeAutomatically.details": "Расшифровывать все записи в хранилище, у которых нет расшифровки Numen Compute. Если автоматическая расшифровка включена и в Audio Transcription, каждая запись расшифровывается дважды.",
-  "setting.offerTranscriptionToAgent": "Расшифровывать в Numen Compute",
-  "setting.offerTranscriptionToAgent.description": "Агент расшифровывает записи в Numen Compute",
-  "setting.offerTranscriptionToAgent.details": "Агент расшифровывает записи в Numen Compute, а не на этом устройстве."
+  "setting.transcribeAutomatically.details": "Расшифровывать все записи в хранилище, у которых нет расшифровки, пока для распознавания речи выбрано Numen Compute."
 }

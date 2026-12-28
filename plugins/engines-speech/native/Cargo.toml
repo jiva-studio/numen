@@ -1,0 +1,23 @@
+[package]
+name = "numen_speech"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[features]
+# Exports numen_speech_panic, which the test of the Go binding calls.
+test-panic = []
+
+[dependencies]
+tinyasr = { path = "upstream" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+strip = "symbols"

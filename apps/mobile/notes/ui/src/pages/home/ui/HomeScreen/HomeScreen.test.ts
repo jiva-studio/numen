@@ -249,7 +249,6 @@ describe('the home screen', () => {
           },
         }),
       ),
-      'test.compute.service',
     )
     const phone = createStoryPhone()
     const home = await mountHome(

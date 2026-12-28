@@ -14,17 +14,14 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// fileTextPlugin is the plugin that makes the text of a file on the phone, in the tests of the file text filter.
-const fileTextPlugin = "md.example.file-text"
-
 func serveFileTextCall(t *testing.T, core *coreBehindFilter, request *http.Request) *httptest.ResponseRecorder {
 	t.Helper()
 	answer := httptest.NewRecorder()
-	limitFileTextCalls(filterToken, fileTextPlugin, core).ServeHTTP(answer, request)
+	limitFileTextCalls(filterToken, core).ServeHTTP(answer, request)
 	return answer
 }
 
-func TestTheTextOfAFileIsMadeByThePluginOfThePhone(t *testing.T) {
+func TestTheCommandThatMakesTheTextOfAFileReachesTheCoreAsItIs(t *testing.T) {
 	for _, contentType := range []string{"application/json", "application/proto"} {
 		asked := &v1.RunPluginCommandRequest{Command: command.CreateText, Path: "Scans/receipt.pdf"}
 		var body []byte
@@ -44,14 +41,8 @@ func TestTheTextOfAFileIsMadeByThePluginOfThePhone(t *testing.T) {
 		if answer.Code != http.StatusOK || core.calls != 1 {
 			t.Fatalf("making the text as %s answered %d after %d calls of the core", contentType, answer.Code, core.calls)
 		}
-		passed := &v1.RunPluginCommandRequest{}
-		if contentType == "application/proto" {
-			err = proto.Unmarshal(core.body, passed)
-		} else {
-			err = protojson.Unmarshal(core.body, passed)
-		}
-		if err != nil || passed.GetPluginId() != fileTextPlugin || passed.GetPath() != "Scans/receipt.pdf" {
-			t.Errorf("the core got %q as %s, want the command for %s: %v", core.body, contentType, fileTextPlugin, err)
+		if !bytes.Equal(core.body, body) {
+			t.Errorf("the core got %q as %s, want %q", core.body, contentType, body)
 		}
 		if core.request.ContentLength != int64(len(core.body)) {
 			t.Errorf("the core got %d bytes of a request that says it has %d", len(core.body), core.request.ContentLength)

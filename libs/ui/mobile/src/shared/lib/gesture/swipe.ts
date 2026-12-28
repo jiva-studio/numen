@@ -9,12 +9,21 @@ const DISMISS_DISTANCE = 24
 /** How far a finger moves before the direction of its drag is settled. */
 const DRAG_DISTANCE = 6
 
+/** The speed from which a short move is a flick, in pixels a millisecond. */
+const FLICK_SPEED = 0.5
+
 /** How far sideways a finger travels on a screen to go to the next one. */
 const SWIPE_DISTANCE = 70
 
 /** Whether a finger that moved `dy` down put a card away. */
 export function isDismissSwipe(dy: number): boolean {
   return dy > DISMISS_DISTANCE
+}
+
+/** Whether a card that followed a finger `dy` down goes away when the finger leaves it at `speed` down. */
+export function isDismissDrag(dy: number, speed: number): boolean {
+  if (speed > FLICK_SPEED) return dy > DRAG_DISTANCE
+  return speed > -FLICK_SPEED && isDismissSwipe(dy)
 }
 
 /**

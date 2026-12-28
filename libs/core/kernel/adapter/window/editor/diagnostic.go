@@ -9,10 +9,10 @@ import (
 
 // writingDiagnostics is the entry in the list of what is being done for a
 // diagnostic line that could not be written.
-const writingDiagnostics = "writing diagnostics"
+const writingDiagnostics = "writing-diagnostics"
 
 // closingResources is the entry for a file or response body that could not be closed.
-const closingResources = "closing a file"
+const closingResources = "closing-a-file"
 
 func writeDiagnostic(report func(work.Task), out io.Writer, format string, a ...any) {
 	if _, err := fmt.Fprintf(out, format, a...); err != nil {
