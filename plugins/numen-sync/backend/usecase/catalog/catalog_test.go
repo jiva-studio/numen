@@ -223,8 +223,8 @@ func TestListRemoteVaults_KeepsACachedCatalogLongerThanTheLogOfTheServer(t *test
 	if _, err := NewListRemoteVaults(f.deps).Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.journals.journals[restore.KindCatalog].Entries; len(got) != 2 || len(got[0]) == 0 || len(got[1]) == 0 {
-		t.Fatalf("cached entries = %x, want both of the server", got)
+	if got := f.journals.journals[restore.KindCatalog].Entries; len(got) != 2 || !bytes.HasPrefix(got[0], []byte{1, 0x11}) || !bytes.HasPrefix(got[1], []byte{2, 0x22}) {
+		t.Fatalf("cached entries = %x, want both of the server in its order", got)
 	}
 	f.catalog.entries = f.catalog.entries[:1]
 

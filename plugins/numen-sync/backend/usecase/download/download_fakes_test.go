@@ -115,6 +115,7 @@ type fakeAbsent struct {
 	files     []host.AbsentFile
 	listErr   error
 	listCalls int
+	onList    func()
 }
 
 func (a *fakeAbsent) PutAbsentFiles(_ context.Context, files []host.AbsentFile) error {
@@ -124,6 +125,9 @@ func (a *fakeAbsent) PutAbsentFiles(_ context.Context, files []host.AbsentFile) 
 
 func (a *fakeAbsent) ListAbsentFiles(_ context.Context) ([]host.AbsentFile, error) {
 	a.listCalls++
+	if a.onList != nil {
+		a.onList()
+	}
 	if a.listErr != nil {
 		return nil, a.listErr
 	}
