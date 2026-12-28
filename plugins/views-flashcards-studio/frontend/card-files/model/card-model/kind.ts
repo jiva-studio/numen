@@ -1,29 +1,17 @@
 /**
- * The card model tab kind and the state of its tabs: a card model edited as its fields and templates.
+ * The tabs of the card models: a card model edited as its fields and templates.
  */
-import { computed, type Component } from 'vue'
+import type { Component } from 'vue'
 import { LayoutTemplate } from '@lucide/vue'
-import {
-  formatErrorMessage,
-  getFileName,
-  type BufferHost,
-  type MessageWriter,
-  type PathRename,
-  type TabKindRegistration,
-} from '@numen/plugin-sdk'
-import { getMarkOf } from '../../../lib/buffer/state'
-import { openNotes } from '../buffer/notes'
+import { formatErrorMessage, type BufferHost, type MessageWriter } from '@numen/plugin-sdk'
 import { t } from '../../../lib/t'
-import {
-  createCardModelState,
-  createCardModelWire,
-  type CardModelState,
-} from '../../api/card-model/wire'
-import { createCardModelFields } from './fields'
 import type { Cards } from '../../../types'
-import type { CardModelTabState } from '../../../lib/tabs'
-
-export type { CardModelTabState }
+import type { BufferCardModel, CardModelTabState } from '../../../lib/tabs'
+import { openCardFile, type CardFile } from '../file/cardFile'
+import { createCardFileKind } from '../file/cardFileKind'
+import { createCardModelFormat } from './cardModelFormat'
+import { createCardModelTabActions } from './cardModelTabActions'
+import { renameField } from './renameField'
 
 /** The word card model tabs are filed under. */
 export const CARD_MODEL = 'card-model'
@@ -35,140 +23,48 @@ export interface CardModelTabsOptions {
   readonly component: Component
 }
 
-type CardModelFields = ReturnType<typeof createCardModelFields>
-
-function createCardModelTabItem(
+function createCardModelTabState(
   id: string,
-  deps: {
-    store: ReturnType<typeof openNotes>
-    fields: CardModelFields
-    state: CardModelState
-    reportFailure: (error: unknown) => void
-  },
+  file: CardFile<BufferCardModel>,
+  onRenameField: (field: string, name: string) => void,
 ): CardModelTabState {
-  const { store, fields, state, reportFailure } = deps
-  const forget = (path: string): void => {
-    fields.forget(id)
-    state.forget(
-      path,
-      store.getOpenIds().some((one) => store.getPath(one) === path),
-    )
-  }
-
-  const actions = fields.createActions(id)
+  const { buffer, isRead, title, content, marks, errorMessage } = file.data
+  const { fields, templates } = createCardModelTabActions({
+    getCardModel: () => content.value,
+    updateCardModel: file.edit,
+    renameField: onRenameField,
+  })
   return {
     id,
-    data: {
-      note: computed(() => store.getOpenNote(id)),
-      cardModel: computed(() => fields.getCardModel(id)),
-      marks: computed(() => fields.getMarks(id)),
-      errorMessage: computed(() =>
-        state.getErrorMessage(store.getPath(id), store.getOpenNote(id).error),
-      ),
-    },
-    fields: actions.fields,
-    templates: actions.templates,
-    file: {
-      keepMine: () => {
-        store.keep(id).catch(reportFailure)
-      },
-      takeFile: () => store.take(id),
-      close: async () => {
-        const path = store.getPath(id)
-        const isClosed = await store.close(id)
-        if (isClosed) forget(path)
-        return isClosed
-      },
-      discard: () => {
-        const path = store.getPath(id)
-        store.discard(id)
-        forget(path)
-      },
-    },
+    data: { buffer, isRead, title, cardModel: content, marks, errorMessage },
+    fields,
+    templates,
+    file: file.actions,
   }
-}
-
-function createCardModelKindDefinition(deps: {
-  store: ReturnType<typeof openNotes>
-  state: CardModelState
-  cards: Cards
-  createCardModelTabState: (id: string) => CardModelTabState
-  component: Component
-}): { kind: TabKindRegistration<CardModelTabState> } {
-  const { store, state, cards } = deps
-  const getTitle = (path: string): string => state.getTitle(path) || getFileName(path)
-  const kind: TabKindRegistration<CardModelTabState> = {
-    kind: CARD_MODEL,
-    component: deps.component,
-    icon: LayoutTemplate,
-    open: (path, id) => {
-      store.open(id, path)
-      return deps.createCardModelTabState(id)
-    },
-    // A card model already open under the path is the tab of that path, wherever the file has since moved.
-    getIdentity: (path) => {
-      const open = store.getOpenIds().find((id) => store.getPath(id) === path)
-      return open === undefined ? path : open.slice(CARD_MODEL.length + 1)
-    },
-    getTitle: (one) => getTitle(store.getPath(one.id)),
-    getMark: (one) => getMarkOf(one.data.note.value.state),
-    getTarget: (one) => ({
-      path: store.getPath(one.id),
-      title: getTitle(store.getPath(one.id)),
-    }),
-    getOpenTab: (one) => ({ path: store.getPath(one.id) }),
-    onClose: (one) => one.file.close(),
-    onDiscard: (one) => one.file.discard(),
-    // The tab state holds no resource beyond the buffer store.
-    onDestroy: () => undefined,
-    isAsking: (one) => store.isHoldingText(one.id),
-    flushPending: (one) => store.flushPending(one.id),
-    createFile: (folder, name) => cards.createCardModel(name, folder, [t('cardModel.newField')]),
-  }
-  return { kind }
 }
 
 export function createCardModelTabs(cards: Cards, options: CardModelTabsOptions) {
   // Messages are dropped when the caller supplies no writer.
   const { buffers, writeMessage = () => undefined, component } = options
-  const reportFailure = (error: unknown): void => writeMessage(formatErrorMessage(error), 'error')
-  const state = createCardModelState()
-  const wire = createCardModelWire(cards, state, writeMessage)
-  const store = openNotes(wire)
-  buffers.track(store)
-  const fields = createCardModelFields(
-    (id) => store.getOpenNote(id).body,
-    (id, body) => store.setBody(id, body),
-    (id) => state.getProblems(store.getPath(id)),
-    // The vault renames the field in the file on disk, so the edits the tab holds are written first.
-    (id, field, name) => {
-      store
-        .flushPending(id)
-        .then(() =>
-          wire.renameField(store.getPath(id), { from: field, to: name }, store.applyPathChanges),
-        )
-        .catch(reportFailure)
-    },
-  )
+  const format = createCardModelFormat(cards)
 
-  const createCardModelTabState = (id: string): CardModelTabState =>
-    createCardModelTabItem(id, { store, fields, state, reportFailure })
-  const { kind } = createCardModelKindDefinition({
-    store,
-    state,
-    cards,
-    createCardModelTabState,
-    component,
-  })
-
-  return {
-    kind,
-    createCardModelTabState,
-    applyPathChanges: (paths: readonly string[], renames: readonly PathRename[] = []) => {
-      state.movePaths(renames)
-      store.applyPathChanges(paths, renames)
-    },
-    getTitle: (path: string): string => state.getTitle(path) || getFileName(path),
-    store,
+  const openTab = (path: string, id: string): CardModelTabState => {
+    const file = openCardFile(path, { buffers, format })
+    const { version, data, actions } = file
+    const renamed = { version, getPath: () => data.buffer.value.path, flush: actions.flush }
+    return createCardModelTabState(id, file, (from, to) => {
+      renameField({ from, to }, { cards, file: renamed, writeMessage }).catch((error: unknown) =>
+        writeMessage(formatErrorMessage(error), 'error'),
+      )
+    })
   }
+
+  const { kind } = createCardFileKind<CardModelTabState>({
+    kind: CARD_MODEL,
+    icon: LayoutTemplate,
+    component,
+    openTab,
+    createFile: (folder, name) => cards.createCardModel(name, folder, [t('cardModel.newField')]),
+  })
+  return { kind }
 }

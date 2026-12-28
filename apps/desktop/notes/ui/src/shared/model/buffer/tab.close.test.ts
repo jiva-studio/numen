@@ -310,4 +310,17 @@ describe('a rename of the file under a tab', () => {
     expect(next.tab.path).toBe('Moved.md')
     expect(next.effects).toEqual([{ kind: 'read', path: 'Moved.md', generation: 2 }])
   })
+
+  it('reads the file at its new path when a folder above it was renamed', () => {
+    const next = applyTabEvent(tab({ path: 'lists/old/todo.txt', reading: 1 }), {
+      kind: 'changed',
+      paths: ['lists'],
+      renamed: [{ from: 'lists', to: 'archive' }],
+    })
+
+    expect(next.tab.path).toBe('archive/old/todo.txt')
+    expect(next.effects).toEqual([
+      { kind: 'read', path: 'archive/old/todo.txt', generation: 2 },
+    ])
+  })
 })

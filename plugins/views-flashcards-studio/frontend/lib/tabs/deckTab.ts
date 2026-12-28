@@ -2,11 +2,9 @@
  * The state of an open deck tab, which the tab hands the editor it draws.
  */
 import type { Recomputed } from './recomputed'
-import type { OpenNote } from '../buffer/types'
-import type { Marks } from '../marks'
 import type { DeckCard, DeckSection, CardModel } from '../cards'
 import type { BufferDeck } from './deck'
-import type { TabFileActions } from './tabFile'
+import type { TabFileActions, TabFileData } from './tabFile'
 
 /** The preset a deck is scheduled by, as the line at the top of it draws it. */
 export interface DeckPreset {
@@ -22,20 +20,19 @@ export interface Choice {
 }
 
 /** Reactive data state of an open deck tab. */
-interface DeckDataState {
-  readonly note: Recomputed<OpenNote>
+interface DeckDataState extends TabFileData {
   readonly deck: Recomputed<BufferDeck>
   readonly deckCards: Recomputed<readonly DeckCard[]>
   readonly sections: Recomputed<readonly DeckSection[]>
   readonly cardModels: Recomputed<readonly CardModel[]>
-  readonly marks: Recomputed<Marks>
-  readonly errorMessage: Recomputed<string>
 }
 
 interface DeckScheduleState {
   readonly scheduled: Recomputed<DeckPreset>
   readonly choices: Recomputed<readonly Choice[]>
   setSchedule(preset: string): void
+  /** Reads which preset the deck is scheduled by. */
+  refresh(): Promise<void>
 }
 
 /** Edits to the cards and sections of a deck tab. */

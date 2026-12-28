@@ -41,7 +41,6 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     component: createReaderTab({
       files: host.vault.files ?? NO_FILES,
       buffers: host.vault.buffers,
-      events: host.events,
       settings,
     }),
     get title() {
