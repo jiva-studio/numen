@@ -7,7 +7,8 @@ import { openFromFiles } from '../../support/workspace.js'
 import { callRPC, createUniqueTitle, getVaultPath, readVaultFile } from '../../support/vault.js'
 
 const WRITE_TEXT = '**/numen.v1.FileService/WriteTextFile'
-const WATCH_QUIT = '**/numen.v1.WindowService/WatchWindowClose'
+const WATCH_QUIT = '/numen.v1.WindowService/WatchWindowClose'
+const QUIT_EVENT = 'e2e:quit'
 const NOT_SAVED = 'Numen is not responding; the text was not saved.'
 const REMOVED = 'Saving paused: the file was removed from the vault. Your text is kept.'
 
@@ -54,23 +55,34 @@ const encodeFrame = (flags: number, message: object): Buffer => {
   return Buffer.concat([header, json])
 }
 
-const holdQuitRequest = async (page: Page): Promise<() => void> => {
-  let sendRequest = (): void => undefined
-  const requested = new Promise<void>((resolve) => (sendRequest = resolve))
-  const body = Buffer.concat([
-    encodeFrame(0, { token: 'quit-test' }),
-    encodeFrame(0, { token: 'quit-test', isFlushRequired: true }),
-    encodeFrame(2, {}),
-  ])
-  await page.route(
-    WATCH_QUIT,
-    async (route) => {
-      await requested
-      await route.fulfill({ contentType: 'application/connect+json', body })
+// The stream stays open after the request, as the one of the application does: the window drops the
+// answer of a flush whose stream has ended, and a routed response ends at once.
+const openQuitStream = async (page: Page): Promise<() => Promise<void>> => {
+  const bytes = [
+    ...encodeFrame(0, { token: 'quit-test' }),
+    ...encodeFrame(0, { token: 'quit-test', isFlushRequired: true }),
+  ]
+  await page.addInitScript(
+    ({ method, event, message }) => {
+      const sendRequest = window.fetch.bind(window)
+      window.fetch = (input, init) => {
+        const url = input instanceof Request ? input.url : String(input)
+        if (!url.endsWith(method)) return sendRequest(input, init)
+        const body = new ReadableStream<Uint8Array>({
+          start: (stream) =>
+            window.addEventListener(event, () => stream.enqueue(new Uint8Array(message)), {
+              once: true,
+            }),
+        })
+        const headers = { 'Content-Type': 'application/connect+json' }
+        return Promise.resolve(new Response(body, { headers }))
+      }
     },
-    { times: 1 },
+    { method: WATCH_QUIT, event: QUIT_EVENT, message: bytes },
   )
-  return () => sendRequest()
+  return async () => {
+    await page.evaluate((event) => window.dispatchEvent(new Event(event)), QUIT_EVENT)
+  }
 }
 
 test.beforeEach(() => {
@@ -167,18 +179,18 @@ test.describe('A text file whose save fails', () => {
   }) => {
     const file = `${folder}/todo.txt`
     writeFile(file, 'Milk\n')
-    const requestQuit = await holdQuitRequest(page)
+    const requestQuit = await openQuitStream(page)
     const text = await openTextFile(page, file)
     await page.route(WRITE_TEXT, (route) => route.abort())
     await typeAtEnd(page, text, 'Eggs')
     await expect(getPanel(page, 'todo.txt').getByRole('alert')).toContainText(NOT_SAVED)
 
-    requestQuit()
+    await requestQuit()
     const prompt = page.getByRole('alertdialog')
     await expect(prompt).toContainText(file)
 
     await page.unroute(WRITE_TEXT)
-    await prompt.getByRole('button').first().click()
+    await prompt.getByRole('button', { name: 'Keep my version' }).click()
     await expect.poll(() => readVaultFile(request, file)).toBe('Milk\nEggs')
     await expect(prompt).toHaveCount(0)
   })
