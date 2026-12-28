@@ -2,6 +2,8 @@ package transcribe
 
 import (
 	"errors"
+	"math"
+	"strconv"
 
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
 )
@@ -19,7 +21,8 @@ func GetFailureText(path string, err error) (key string, params map[string]strin
 		return "error.limitReached", nil, true
 	}
 	if limited, isLimited := errors.AsType[session.SignInLimitedError](err); isLimited {
-		return "error.signInLimited", map[string]string{"duration": limited.RetryAfter.String()}, true
+		minutes := max(1, int(math.Ceil(limited.RetryAfter.Minutes())))
+		return "error.signInLimited", map[string]string{"minutes": strconv.Itoa(minutes)}, true
 	}
 	for _, one := range []struct {
 		target error

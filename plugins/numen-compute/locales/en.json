@@ -7,7 +7,7 @@
   "error.closed": "the transcriptions are closed",
   "error.limitReached": "the monthly limit is reached",
   "error.freeUsePaused": "the free use is paused",
-  "error.signInLimited": "the sign-in server limits the sign-ins for {duration}",
+  "error.signInLimited": "the sign-in server limits the sign-ins for {minutes} min",
   "error.noIdentity": "no identity on this device",
   "error.sessionRefused": "the server refused the session of this device",
   "error.serverUnreachable": "the server could not be reached",

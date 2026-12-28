@@ -268,7 +268,8 @@ func TestAKnownFailureIsAKeyInTheTaskAndWholeInTheLog(t *testing.T) {
 	}{
 		{errors.Join(session.ErrUnreachable, refused), "error.serverUnreachable", nil},
 		{session.LimitReachedError{Until: time.Unix(1_798_761_600, 0), IsFreeUsePaused: true}, "error.freeUsePaused", nil},
-		{session.SignInLimitedError{RetryAfter: 90 * time.Second}, "error.signInLimited", map[string]string{"duration": "1m30s"}},
+		{session.SignInLimitedError{RetryAfter: 90 * time.Second}, "error.signInLimited", map[string]string{"minutes": "2"}},
+		{session.SignInLimitedError{RetryAfter: 0}, "error.signInLimited", map[string]string{"minutes": "1"}},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			s := newScene(t)

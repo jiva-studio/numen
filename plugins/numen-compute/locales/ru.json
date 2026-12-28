@@ -7,7 +7,7 @@
   "error.closed": "Расшифровка остановлена",
   "error.limitReached": "Месячный лимит исчерпан",
   "error.freeUsePaused": "Бесплатное использование приостановлено",
-  "error.signInLimited": "Сервер входа ограничил число входов на {duration}",
+  "error.signInLimited": "Сервер входа ограничил число входов на {minutes} мин",
   "error.noIdentity": "На этом устройстве нет идентичности",
   "error.sessionRefused": "Сервер отклонил сессию этого устройства",
   "error.serverUnreachable": "Сервер недоступен",
