@@ -15,7 +15,7 @@
     "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ ."
   },
   "devDependencies": {
-    "@connectrpc/connect": "^2.4.1",
+    "@connectrpc/connect": "^2.4.2",
     "eslint": "^10.17.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",

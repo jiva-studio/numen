@@ -22,32 +22,32 @@
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",
-    "@connectrpc/connect": "^2.4.1",
-    "@connectrpc/connect-web": "^2.4.1",
+    "@connectrpc/connect": "^2.4.2",
+    "@connectrpc/connect-web": "^2.4.2",
     "@numen/protocol": "*",
     "@numen/rerank": "*",
     "@numen/result": "*",
     "@tailwindcss/node": "^4.3.5",
     "@tailwindcss/oxide": "^4.3.5",
-    "@vue/compiler-sfc": "^3.5.47",
+    "@vue/compiler-sfc": "^3.5.48",
     "postcss": "^8.5.35"
   },
   "peerDependencies": {
     "@codemirror/state": "^6.7.1",
     "@numen/ui": "*",
-    "vite": "^8.4.3",
-    "vue": "^3.5.47"
+    "vite": "^8.4.5",
+    "vue": "^3.5.48"
   },
   "devDependencies": {
-    "@babel/types": "^8.1.6",
+    "@babel/types": "^8.1.8",
     "@codemirror/state": "^6.7.1",
     "@numen/ui": "*",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
-    "vite": "^8.4.3",
+    "vite": "^8.4.5",
     "vitest": "^5.0.3",
-    "vue": "^3.5.47"
+    "vue": "^3.5.48"
   }
 }
