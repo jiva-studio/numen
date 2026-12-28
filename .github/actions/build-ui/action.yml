@@ -19,7 +19,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: libs/ui/components/dist
-        key: ui-components-dist-${{ runner.os }}-${{ hashFiles('.node-version', 'package-lock.json', 'tsconfig.base.json', 'libs/ui/components/package.json', 'libs/ui/components/tsconfig*.json', 'libs/ui/components/vite.config.ts', 'libs/ui/components/src/**', 'libs/ui/components/.storybook/**') }}
+        key: ui-components-dist-${{ runner.os }}-${{ hashFiles('.node-version', 'package-lock.json', 'tsconfig.base.json', 'libs/ui/components/package.json', 'libs/ui/components/tsconfig*.json', 'libs/ui/components/vite.config.ts', 'libs/ui/components/src/**', 'libs/ui/components/locales/**', 'libs/ui/components/.storybook/**') }}
 
     - name: Build libs/ui/components
       if: steps.core.outputs.cache-hit != 'true'
@@ -39,7 +39,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: libs/ui/workbench/dist
-        key: ui-workbench-dist-${{ runner.os }}-${{ hashFiles('.node-version', 'package-lock.json', 'tsconfig.base.json', 'libs/ui/components/package.json', 'libs/ui/components/vite.config.ts', 'libs/ui/components/src/**', 'libs/ui/components/.storybook/**', 'libs/ui/workbench/package.json', 'libs/ui/workbench/tsconfig*.json', 'libs/ui/workbench/vite.config.ts', 'libs/ui/workbench/src/**', 'libs/ui/workbench/.storybook/**') }}
+        key: ui-workbench-dist-${{ runner.os }}-${{ hashFiles('.node-version', 'package-lock.json', 'tsconfig.base.json', 'libs/ui/components/package.json', 'libs/ui/components/vite.config.ts', 'libs/ui/components/src/**', 'libs/ui/components/locales/**', 'libs/ui/components/.storybook/**', 'libs/ui/workbench/package.json', 'libs/ui/workbench/tsconfig*.json', 'libs/ui/workbench/vite.config.ts', 'libs/ui/workbench/src/**', 'libs/ui/workbench/.storybook/**') }}
 
     - name: Build libs/ui/workbench
       if: inputs.shell == 'true' && steps.shell.outputs.cache-hit != 'true'
@@ -58,7 +58,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: libs/ui/mobile/dist
-        key: ui-mobile-dist-${{ runner.os }}-${{ hashFiles('.node-version', 'package-lock.json', 'tsconfig.base.json', 'libs/ui/components/package.json', 'libs/ui/components/vite.config.ts', 'libs/ui/components/src/**', 'libs/ui/components/.storybook/**', 'libs/ui/mobile/package.json', 'libs/ui/mobile/tsconfig*.json', 'libs/ui/mobile/vite.config.ts', 'libs/ui/mobile/src/**', 'libs/ui/mobile/.storybook/**') }}
+        key: ui-mobile-dist-${{ runner.os }}-${{ hashFiles('.node-version', 'package-lock.json', 'tsconfig.base.json', 'libs/ui/components/package.json', 'libs/ui/components/vite.config.ts', 'libs/ui/components/src/**', 'libs/ui/components/locales/**', 'libs/ui/components/.storybook/**', 'libs/ui/mobile/package.json', 'libs/ui/mobile/tsconfig*.json', 'libs/ui/mobile/vite.config.ts', 'libs/ui/mobile/src/**', 'libs/ui/mobile/.storybook/**') }}
 
     - name: Build libs/ui/mobile
       if: inputs.phone == 'true' && steps.phone.outputs.cache-hit != 'true'

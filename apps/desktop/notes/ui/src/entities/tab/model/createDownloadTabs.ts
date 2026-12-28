@@ -1,6 +1,6 @@
 import { computed, reactive, type Component, type ComputedRef } from 'vue'
 import { Download } from '@lucide/vue'
-import { formatBytesOf, getLanguage } from '@numen/ui'
+import { formatBytesOf } from '@numen/ui'
 import { getFileName } from '@/shared/lib/paths'
 import { DOWNLOAD_KIND, formatDownloadFailure } from '../lib/downloadFailure'
 import type { AnyTabKind, TabKind } from '../lib/kinds'
@@ -65,7 +65,7 @@ export function createDownloadTabs(
           title: entry?.title || getFileName(path),
           failure: entry ? entry.failure : t('tabs.downloadFailed'),
           progress: bytes ? bytes.bytesDone / bytes.bytesTotal : undefined,
-          size: bytes ? formatBytesOf(bytes.bytesDone, bytes.bytesTotal, getLanguage()) : '',
+          size: bytes ? formatBytesOf(bytes.bytesDone, bytes.bytesTotal) : '',
         }
       })
       return { path, view, retry: () => retry(path, entries.get(path)?.title ?? '') }

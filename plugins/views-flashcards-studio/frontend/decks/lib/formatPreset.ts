@@ -1,7 +1,7 @@
 /** The texts of a preset on this screen: its goal, its day, and why it schedules nothing. */
 import { StopReason } from '../../lib/stop'
 import { formatStopReasonMessage } from '../../lib/wire/stop'
-import { formatPercent, getLanguage } from '@numen/ui'
+import { formatPercent, getDateLocale } from '@numen/ui'
 import { t } from '../../lib/t'
 import { parseDay, countDays } from '../../lib/day'
 
@@ -57,7 +57,7 @@ export const getGoalWords = (settings: Settings, today: string): string => {
 }
 
 const getDayWords = (day: string): string =>
-  new Intl.DateTimeFormat(getLanguage(), { day: 'numeric', month: 'long' }).format(parseDay(day))
+  new Intl.DateTimeFormat(getDateLocale(), { day: 'numeric', month: 'long' }).format(parseDay(day))
 
 const getWeekdayWords = (day: string): string =>
-  new Intl.DateTimeFormat(getLanguage(), { weekday: 'long' }).format(parseDay(day))
+  new Intl.DateTimeFormat(getDateLocale(), { weekday: 'long' }).format(parseDay(day))

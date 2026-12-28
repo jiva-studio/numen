@@ -422,6 +422,7 @@ references:
   - *docs_sources
   - .github/workflows/checks.yml
   - libs/ui/components/src/**
+  - libs/ui/components/locales/**
   - libs/ui/workbench/src/**
   - apps/desktop/cards/ui/src/**
   - apps/landing/src/assets/**

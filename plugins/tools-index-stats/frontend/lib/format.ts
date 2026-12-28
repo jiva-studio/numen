@@ -2,6 +2,7 @@
  * How the numbers of the index are written for a person: counts with the thousands separator of the
  * locale, sizes in the largest unit that keeps the figure above one, and the time of a change.
  */
+import { getDateLocale } from '@numen/ui'
 import type { Stats } from '../types'
 import { isPending } from './pending'
 import { t } from './t'
@@ -36,10 +37,10 @@ export function formatRate(perSecond: number, locale: string): string {
 }
 
 /** The time of day of an instant given in RFC 3339, and an empty text for one that is not. */
-export function formatTime(instant: string, locale: string): string {
+export function formatTime(instant: string): string {
   const moment = new Date(instant)
   if (Number.isNaN(moment.getTime())) return ''
-  return new Intl.DateTimeFormat(locale, {
+  return new Intl.DateTimeFormat(getDateLocale(), {
     hour: 'numeric',
     minute: '2-digit',
     second: '2-digit',

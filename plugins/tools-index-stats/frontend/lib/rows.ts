@@ -41,7 +41,7 @@ function getActivityRows(stats: Stats, locale: string): Row[] {
         : t('row.speedValue', { rate: formatRate(stats.speed, locale) })
     rows.push(row('speed', t('row.speed'), value, { hint: t('row.speedHint') }))
   }
-  const changed = stats.changedAt === undefined ? '' : formatTime(stats.changedAt, locale)
+  const changed = stats.changedAt === undefined ? '' : formatTime(stats.changedAt)
   rows.push(
     row('changed-at', t('row.changedAt'), changed || NO_VALUE, { hint: t('row.changedAtHint') }),
   )
@@ -74,8 +74,8 @@ export function getRows(stats: Stats, locale: string): Row[] {
       }),
     ),
     ...getActivityRows(stats, locale),
-    row('database', t('row.databaseSize'), formatBytes(stats.databaseBytes, locale)),
-    row('vector-size', t('row.vectorSize'), formatBytes(stats.vectorBytes, locale), {
+    row('database', t('row.databaseSize'), formatBytes(stats.databaseBytes)),
+    row('vector-size', t('row.vectorSize'), formatBytes(stats.vectorBytes), {
       hint: t('row.vectorSizeHint'),
     }),
   ]

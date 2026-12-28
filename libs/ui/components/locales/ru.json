@@ -1,0 +1,8 @@
+{
+  "size.bytes": "{size} Б",
+  "size.gigabytes": "{size} ГБ",
+  "size.kilobytes": "{size} КБ",
+  "size.megabytes": "{size} МБ",
+  "size.part": "{done} из {total}",
+  "size.terabytes": "{size} ТБ"
+}
