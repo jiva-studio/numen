@@ -9,7 +9,7 @@ import {
 } from '@/entities/settings'
 import { formatError } from '@/shared/api/errors'
 import type { MessageLog } from '@/shared/model/notices/messages'
-import { runInBackground } from '@numen/ui'
+import { applyLanguageChoice, runInBackground } from '@numen/ui'
 import { createAppearanceOutput } from '@numen/workbench'
 import { t } from '@/shared/lib/t'
 import { createWindowSettingPalette } from './windowPalette'
@@ -52,6 +52,7 @@ export function createWindowSettings({
   })
   const reportError = (error: unknown) => writeSettingsMessage(formatError(error), 'error')
   watch(appearance.preview.display.sized, () => onSizeChanged())
+  watch(() => rest.read.getSetting(['app', 'appearance', 'language']), applyLanguageChoice)
   const windowSettingPalette = createWindowSettingPalette({ rest, appearance })
   const changeWatcher = createChangeFollower({
     watchSettings,

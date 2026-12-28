@@ -1,6 +1,7 @@
 /**
  * The appearance as choices of a palette: the themes the application lists, grouped by where they
- * come from, and the three modes of a color pair. The groups are shaped as the palette draws them.
+ * come from, the three modes of a color pair, and the languages. The groups are shaped as the palette
+ * draws them.
  */
 import { MODES, type Mode, type Theme } from '@numen/workbench'
 import { t } from '@/shared/lib/t'
@@ -26,16 +27,21 @@ export interface AppearanceChoiceState {
   readonly themes: readonly Theme[]
   readonly applied: string
   readonly mode: Mode
+  readonly language: string
   readonly getPluginName: (pluginId: string) => string
 }
 
-/** What a choice picked: a theme by name, or a mode. */
+/** What a choice picked: a theme by name, a mode, or a language. */
 export type AppearancePick =
   | { readonly kind: 'theme'; readonly theme: string }
   | { readonly kind: 'mode'; readonly mode: Mode }
+  | { readonly kind: 'language'; readonly language: string }
 
 const THEME_PREFIX = 'theme:'
 const MODE_PREFIX = 'mode:'
+const LANGUAGE_PREFIX = 'language:'
+
+const LANGUAGES = ['system', 'en', 'ru'] as const
 
 function getThemeGroups(state: AppearanceChoiceState) {
   const { themes, applied, getPluginName } = state
@@ -82,9 +88,24 @@ function getModeGroup(state: AppearanceChoiceState): AppearanceChoiceGroup {
   }
 }
 
+function getLanguageGroup(state: AppearanceChoiceState): AppearanceChoiceGroup {
+  const titles = { system: t('appearance.modes.system'), en: 'English', ru: 'Русский' }
+  return {
+    id: 'language',
+    title: t('appearance.language'),
+    items: LANGUAGES.map((one) => ({
+      id: LANGUAGE_PREFIX + one,
+      title: titles[one],
+      ...(one === state.language ? { detail: t('appearance.currentMode') } : {}),
+      actions: [{ id: 'apply', text: t('appearance.apply') }],
+    })),
+  }
+}
+
 /**
  * The theme groups, the ones the application ships, then each plugin's under its name, then the
- * person's own, and the mode group, each with the choices whose title contains the text, ignoring case.
+ * person's own, the mode group and the language group, each with the choices whose title contains the
+ * text, ignoring case.
  * No mode can be chosen while the applied theme pins light or dark.
  */
 export function getAppearanceGroups(
@@ -92,15 +113,17 @@ export function getAppearanceGroups(
   typed: string,
 ): readonly AppearanceChoiceGroup[] {
   const needle = typed.trim().toLowerCase()
-  return [...getThemeGroups(state), getModeGroup(state)].map((group) => ({
+  return [...getThemeGroups(state), getModeGroup(state), getLanguageGroup(state)].map((group) => ({
     ...group,
     items: group.items.filter((one) => one.title.toLowerCase().includes(needle)),
   }))
 }
 
-/** What the choice of that identity picks; undefined for an identity of neither kind. */
+/** What the choice of that identity picks; undefined for an identity of no kind. */
 export function readAppearancePick(id: string): AppearancePick | undefined {
   if (id.startsWith(THEME_PREFIX)) return { kind: 'theme', theme: id.slice(THEME_PREFIX.length) }
   const mode = MODES.find((word) => MODE_PREFIX + word === id)
-  return mode ? { kind: 'mode', mode } : undefined
+  if (mode) return { kind: 'mode', mode }
+  const language = LANGUAGES.find((one) => LANGUAGE_PREFIX + one === id)
+  return language ? { kind: 'language', language } : undefined
 }

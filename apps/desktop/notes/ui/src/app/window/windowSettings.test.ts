@@ -3,7 +3,9 @@
  * each setting, and the settings tab reaching each setting through the same
  * piece of code the palette does.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { getLanguage, setLanguage } from '@numen/ui'
 import { createWindowSettingsPart } from '@/testing/windowSettings'
 import { createSettingsStore, type PluginInfo, type PluginSettingInfo } from '@/entities/settings'
 import { createSettingsCoreApi, type SettingsCore } from '@/testing/settingsWire'
@@ -485,6 +487,67 @@ describe('the plugin catalog', () => {
         'error',
       ),
     )
+    settings.close()
+  })
+})
+
+describe('the language of the window', () => {
+  afterEach(() => setLanguage('en'))
+
+  const LANGUAGE: PluginSettingInfo = {
+    key: 'appearance.language',
+    type: 'enum',
+    title: 'Language',
+    description: '',
+    default: 'system',
+    palette: true,
+    preview: true,
+    options: [
+      { value: 'system', title: 'System', detail: '' },
+      { value: 'en', title: 'English', detail: '' },
+      { value: 'ru', title: 'Русский', detail: '' },
+    ],
+  }
+
+  const loadWindow = async (language: string) => {
+    const parts = createSettings()
+    vi.mocked(parts.core.getSettings).mockResolvedValue({
+      written: JSON.stringify({ app: { appearance: { language } } }),
+      path: '/vault/.numen/settings.json',
+      app: [{ ...LANGUAGE, value: language }],
+    })
+    await parts.settings.start()
+    await nextTick()
+    return parts.settings
+  }
+
+  it('is the one the settings hold', async () => {
+    const settings = await loadWindow('ru')
+
+    expect(getLanguage()).toBe('ru')
+    settings.close()
+  })
+
+  it('changes at once when another one is written', async () => {
+    const settings = await loadWindow('ru')
+
+    await settings.rest.write.writeSettings([
+      { at: ['app', 'appearance', 'language'], value: '"en"' },
+    ])
+    await nextTick()
+
+    expect(getLanguage()).toBe('en')
+    settings.close()
+  })
+
+  it('is previewed in the palette and restored when the list is left', async () => {
+    const settings = await loadWindow('en')
+
+    settings.paletteLists.applyItemPreview('setting:app:appearance.language', 'ru')
+    expect(getLanguage()).toBe('ru')
+
+    settings.paletteLists.applyItemPreview('setting:app:appearance.language', '')
+    expect(getLanguage()).toBe('en')
     settings.close()
   })
 })

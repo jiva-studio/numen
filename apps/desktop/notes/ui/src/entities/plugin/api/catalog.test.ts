@@ -295,6 +295,41 @@ describe('createHealthApi and createProcessHost', () => {
     )
   })
 
+  it('sends the running plugins again in the new language when it changes', async () => {
+    const pluginId = 'org.example.atlas'
+    setPluginLocales(
+      [
+        {
+          id: pluginId,
+          locales: {
+            en: '{"health.tiles": "The tiles are old"}',
+            ru: '{"health.tiles": "Плитки устарели"}',
+          },
+        },
+      ],
+      { createTranslator, getLanguage },
+    )
+    const host = createProcessHost(
+      createAnsweredClients({
+        pluginProcessService: {
+          watchPluginProcesses: async function* () {
+            yield { processes: [{ pluginId, healthText: 'health.tiles' }] }
+          },
+        },
+      }).pluginProcessService,
+    )
+    const seen: string[] = []
+    const subscription = host.watch((processes) => {
+      seen.push(...processes.map((one) => one.healthText))
+    })
+    await vi.waitFor(() => expect(seen).toContain('The tiles are old'))
+
+    setLanguage('ru')
+
+    await vi.waitFor(() => expect(seen.at(-1)).toBe('Плитки устарели'))
+    subscription.dispose()
+  })
+
   it('returns a lease reason as a sentence with the name of the file', async () => {
     const pluginId = 'org.example.scans'
     setPluginLocales(

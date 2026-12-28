@@ -41,6 +41,22 @@
       "icon": "contrast"
     },
     {
+      "key": "appearance.language",
+      "type": "enum",
+      "title": "Language",
+      "group": "interface",
+      "description": "The language the application is shown in.",
+      "default": "system",
+      "options": [
+        { "value": "system", "title": "System" },
+        { "value": "en", "title": "English" },
+        { "value": "ru", "title": "Русский" }
+      ],
+      "preview": true,
+      "palette": true,
+      "icon": "languages"
+    },
+    {
       "key": "appearance.interfaceScale",
       "type": "range",
       "title": "Interface size",

@@ -26,6 +26,7 @@ How the window is rendered: its size, which variant of a colour pair, and which 
       "interfaceScale": 1,
       "textScale": 1,
       "mode": "system",
+      "language": "system",
       "theme": "preset:numen"
     }
   }
@@ -37,6 +38,7 @@ How the window is rendered: its size, which variant of a colour pair, and which 
 | `interfaceScale` | how large the interface is — its chrome, its controls, the spacing between them and the type in them. 1 is the designed size, and the range is 0.8 to 2.                                                                                   |
 | `textScale`      | how large the text a person reads is: a book, a document, an answer. 1 is the designed size, and the range is 0.8 to 1.75.                                                                                                                 |
 | `mode`           | which variant of a colour pair is used: `system`, `light` or `dark`. Any other value is ignored, with a notice, and `system` stands.                                                                                                       |
+| `language`       | which language the application is shown in: `system`, `en` or `ru`. With `system` it is Russian on a Russian system and English on any other.                                                                                              |
 | `theme`          | the stylesheet the window applies, named by its origin and its identifier: `preset:numen` ships inside the application, `mine:dracula` is the person's file, and `plugin:md.numen.themes.presets/dracula` is a theme of an enabled plugin. |
 
 Each size is a multiplier. `interfaceScale` is the root's font size, and every length in the window is a multiple of it: the height of a field and a button, the padding inside a node, the radii, the spacing, and the type throughout. `textScale` is a second multiplier applied on top of it to the text a person reads — books, documents and rendered markup, including headings, code, lists and quotations. The text of an editor follows the Editor settings below, not this. A hairline, a border, a focus ring and the stroke of a handle have the same physical width under either.

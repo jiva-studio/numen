@@ -3,6 +3,7 @@
  * application and of the plugins the store holds, a preview applies to the appearance of the window,
  * and a write of the appearance reads it again.
  */
+import { applyLanguageChoice } from '@numen/ui'
 import type { JsonValue } from '@/shared/api/json'
 import { MODES, type Mode } from '@numen/workbench'
 import {
@@ -28,16 +29,23 @@ function applyAppearancePreview(
 ): void {
   if (key === 'theme' && typeof value === 'string') keyboard.showThemePreview(value)
   else if (key === 'mode' && isMode(value)) keyboard.showModePreview(value)
+  else if (key === 'language') applyLanguageChoice(value)
   else if (isScale(key) && typeof value === 'number') keyboard.showSizePreview(key, value)
 }
 
-function createWindowPreview(appearance: WindowAppearance): SettingPreview {
+function createWindowPreview(
+  appearance: WindowAppearance,
+  applyLanguage: () => void,
+): SettingPreview {
   return {
     apply: (path, value) => {
       if (path.length !== 3 || !SHELL_APPEARANCE.every((one, index) => path[index] === one)) return
       applyAppearancePreview(appearance.preview.keyboard, path[2], value)
     },
-    restore: () => appearance.preview.restore(),
+    restore: () => {
+      appearance.preview.restore()
+      applyLanguage()
+    },
   }
 }
 
@@ -46,6 +54,8 @@ export function createWindowSettingPalette(deps: {
   appearance: WindowAppearance
 }) {
   const { rest, appearance } = deps
+  const applyLanguage = () =>
+    applyLanguageChoice(rest.read.getSetting([...SHELL_APPEARANCE, 'language']))
   const isPluginEnabled = (pluginId: string): boolean =>
     rest.read.getCommittedSetting([pluginId, 'enabled']) !== false
   return createSettingPalette({
@@ -59,11 +69,12 @@ export function createWindowSettingPalette(deps: {
           settings: one.settings,
         })),
     ],
-    preview: createWindowPreview(appearance),
+    preview: createWindowPreview(appearance, applyLanguage),
     write: async (edits) => {
       await rest.write.writeSettings(edits)
       // The window shows what the settings now hold, also where the write was not accepted.
       if (edits.some((one) => one.at[0] === APP_OWNER && one.at[1] === 'appearance')) {
+        applyLanguage()
         await appearance.reload()
       }
     },

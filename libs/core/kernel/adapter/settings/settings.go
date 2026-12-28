@@ -54,6 +54,7 @@ func (d *AppDeclaration) createAppearance() Appearance {
 		InterfaceScale: d.getNumber(keyInterfaceScale),
 		TextScale:      d.getNumber(keyTextScale),
 		Mode:           d.getString(keyMode),
+		Language:       d.getString(keyLanguage),
 		Theme:          d.getString(keyTheme),
 	}
 }

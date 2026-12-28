@@ -5,6 +5,7 @@
  */
 import { useDictationLanguage } from '@/features/dictation'
 import { createChatSettingsApi } from '@/features/agent-chat'
+import { useAppLanguage } from '@/features/app-language'
 import { useTabTransition } from '@/features/tab-transition'
 import { createIdentityApi } from '@/entities/identity'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
@@ -161,6 +162,7 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
     timer: browserTimer,
     language: useDictationLanguage(storage),
     tabTransition: useTabTransition(storage),
+    appLanguage: useAppLanguage(storage),
     themes: setup.themes,
     previews: { plex: markRaw(StoryPlexPreview) },
     openLink: (url) => opened.push(url),

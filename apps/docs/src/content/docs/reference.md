@@ -24,6 +24,7 @@ Two things are not settings and are not in here: which files count as notes, and
 | --- | --- | --- |
 | `theme` | text | the stylesheet the window is drawn with. The name of an installed theme. |
 | `mode` | text | which half of a color pair the theme is read as. A theme that declares light and dark itself leaves this nothing to choose. One of `system`, `light`, `dark`. |
+| `language` | text | the language the application is shown in. One of `system`, `en`, `ru`. |
 | `interfaceScale` | a number | scale of controls and interface text. 1 is the default. From 0.8 to 2. |
 | `textScale` | a number | scale of book and document text. 1 is the default. From 0.8 to 1.75. |
 

@@ -12,6 +12,7 @@ import { ErrorScreen } from '@numen/mobile-ui'
 import { useUsageRefresh } from '@/entities/usage'
 import type { Vault } from '@/entities/vault'
 import { useRetentionRefresh } from '@/features/agent-chat'
+import { useAppLanguage } from '@/features/app-language'
 import { useAppStart } from '@/features/app-start'
 import { useDictation, useDictationLanguage } from '@/features/dictation'
 import { useUnfinishedPurchases } from '@/features/store-purchase'
@@ -37,6 +38,7 @@ const {
 const message = ref('')
 const language = useDictationLanguage()
 const tabTransition = useTabTransition()
+const appLanguage = useAppLanguage()
 useUsageRefresh(() => services.value?.menu.usage)
 useRetentionRefresh(() => services.value?.chatSettings)
 useUnfinishedPurchases(() => services.value?.account.purchases)
@@ -73,6 +75,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         timer: services.value.device.timer,
         language,
         tabTransition,
+        appLanguage,
         themes: services.value.themes,
         openLink,
         onVaultOpen: onVaultOpened,

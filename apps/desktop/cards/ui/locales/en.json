@@ -7,6 +7,7 @@
   "appearance.builtIn": "Built-in",
   "appearance.custom": "Custom",
   "appearance.mode": "Mode",
+  "appearance.language": "Language",
   "appearance.current": "Current",
   "appearance.currentMode": "Current",
   "appearance.pinned": "The theme sets light or dark itself",

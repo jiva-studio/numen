@@ -1,14 +1,16 @@
 /**
  * The plugins that run, as the frontends of the plugins watch them.
  */
+import { watch } from 'vue'
 import {
   MANIFEST_NAME_KEY,
   createStreamReader,
   createProcessClient,
   type LeaseHolder,
+  type PluginProcessList,
 } from '@numen/core-client'
 import { getManifestText, getPluginText, type ProcessHost } from '@numen/plugin-host'
-import { runInBackground } from '@numen/ui'
+import { getLanguage, runInBackground } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
 
 const translateHolder = (pluginId: string, { requester, reason, params }: LeaseHolder) => ({
@@ -18,7 +20,7 @@ const translateHolder = (pluginId: string, { requester, reason, params }: LeaseH
 
 /**
  * The plugins that run, over `pluginProcessService`: each watch follows the stream of the core, taken up
- * again after it drops, until the watch is disposed.
+ * again after it drops, until the watch is disposed. The last list is sent again when the language changes.
  */
 export const createProcessHost = (
   pluginProcessService: WindowClients['pluginProcessService'],
@@ -27,6 +29,21 @@ export const createProcessHost = (
   return {
     watch: (handler) => {
       const listening = new AbortController()
+      let latest: PluginProcessList | undefined
+      const sendLatest = () => {
+        if (!latest) return
+        handler(
+          latest.processes.map((one) => ({
+            ...one,
+            pluginName: getManifestText(one.pluginId, MANIFEST_NAME_KEY, one.pluginName),
+            healthText: getPluginText(one.pluginId, one.healthText, one.params),
+            startedBy: translateHolder(one.pluginId, one.startedBy),
+            holders: one.holders.map((holder) => translateHolder(one.pluginId, holder)),
+          })),
+          latest.time,
+        )
+      }
+      const stopLanguageWatch = watch(getLanguage, sendLatest)
       const follower = createStreamReader({
         isOpen: () => !listening.signal.aborted,
         setLost: () => undefined,
@@ -36,21 +53,19 @@ export const createProcessHost = (
       runInBackground(
         follower(
           () => processClient.watchProcesses(listening.signal),
-          (list) =>
-            handler(
-              list.processes.map((one) => ({
-                ...one,
-                pluginName: getManifestText(one.pluginId, MANIFEST_NAME_KEY, one.pluginName),
-                healthText: getPluginText(one.pluginId, one.healthText, one.params),
-                startedBy: translateHolder(one.pluginId, one.startedBy),
-                holders: one.holders.map((holder) => translateHolder(one.pluginId, holder)),
-              })),
-              list.time,
-            ),
+          (list) => {
+            latest = list
+            sendLatest()
+          },
         ),
         () => undefined,
       )
-      return { dispose: () => listening.abort() }
+      return {
+        dispose: () => {
+          stopLanguageWatch()
+          listening.abort()
+        },
+      }
     },
   }
 }

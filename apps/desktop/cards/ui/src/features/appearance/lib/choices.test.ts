@@ -38,6 +38,7 @@ const STATE: AppearanceChoiceState = {
   themes: [NUMEN, NIGHT, DAY, SEA],
   applied: NUMEN.name,
   mode: 'system',
+  language: 'ru',
   getPluginName: (id) => (id === 'org.example.themes' ? 'Sample Themes' : id),
 }
 
@@ -55,12 +56,14 @@ describe('the themes the palette offers', () => {
       ['plugin:org.example.themes', 'Sample Themes'],
       ['owned', WORDS.owned],
       ['half', WORDS.half],
+      ['language', 'Language'],
     ])
     expect(groups.map((one) => one.items.map((item) => item.title))).toStrictEqual([
       ['numen'],
       ['Night', 'Day'],
       ['sea'],
       ['System', 'Light', 'Dark'],
+      ['System', 'English', 'Русский'],
     ])
   })
 

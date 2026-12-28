@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
+import { getLanguage, setLanguage } from '@numen/ui'
 import {
   closeSettings,
   listRowElements,
@@ -87,6 +88,27 @@ afterEach(() => {
   document.body.innerHTML = ''
   vi.unstubAllGlobals()
   vi.useRealTimers()
+})
+
+describe('the language chosen on the phone', () => {
+  afterEach(() => setLanguage('en'))
+
+  it('changes the open page at once and stays when the application starts again', async () => {
+    const { app } = await startPhone()
+    await openSettings('appearance')
+
+    await tap(/^Language/)
+    await tap('Русский')
+
+    expect(app.get('[data-testid="settings-screen"] h1').text()).toBe('Внешний вид')
+    app.unmount()
+    mounted.length = 0
+    setLanguage('en')
+
+    await startPhone()
+
+    expect(getLanguage()).toBe('ru')
+  })
 })
 
 describe('an action of the settings that fails', () => {
