@@ -8,8 +8,7 @@ import {
   type CatalogStateValue,
 } from '@numen/core-client'
 import type { WindowClients } from '@/shared/api/clients'
-import { t } from '@/shared/lib/t'
-import type { PluginStanding, TabKindPlugin } from '../lib/unavailableView'
+import type { PluginIncompatibility, PluginStanding, TabKindPlugin } from '../lib/unavailableView'
 
 const standings: Record<CatalogStateValue, PluginStanding> = {
   [CATALOG_STATE.UNSPECIFIED]: 'installed',
@@ -18,11 +17,11 @@ const standings: Record<CatalogStateValue, PluginStanding> = {
   [CATALOG_STATE.AVAILABLE]: 'offered',
 }
 
-const getIncompatibility = (reason: CatalogEntry['incompatibility']): string | null => {
+const getIncompatibility = (
+  reason: CatalogEntry['incompatibility'],
+): PluginIncompatibility | null => {
   if (reason === CATALOG_INCOMPATIBILITY.UNSPECIFIED) return null
-  return reason === CATALOG_INCOMPATIBILITY.TARGET
-    ? t('unavailable.wrongTarget')
-    : t('unavailable.wrongProtocol')
+  return reason === CATALOG_INCOMPATIBILITY.TARGET ? 'target' : 'protocol'
 }
 
 const mapPlugin = (entry: CatalogEntry, kind: string): TabKindPlugin => ({

@@ -4,6 +4,9 @@ import { t } from '@/shared/lib/t'
 /** How a plugin stands: switched off, offered by a source and not installed, or installed and enabled. */
 export type PluginStanding = 'disabled' | 'offered' | 'installed'
 
+/** Why the application cannot run a plugin: made for another application, or for another protocol version. */
+export type PluginIncompatibility = 'target' | 'protocol'
+
 /**
  * The plugin that provides a kind of tab, as the placeholder of the kind needs it. The feature is
  * the one the plugin declares, else its name. The incompatibility says why the application cannot
@@ -15,7 +18,7 @@ export interface TabKindPlugin {
   readonly name: string
   readonly feature: string
   readonly standing: PluginStanding
-  readonly incompatibility: string | null
+  readonly incompatibility: PluginIncompatibility | null
   readonly kindTitle: string
 }
 
@@ -45,9 +48,18 @@ const createMissingView = (): UnavailableView => ({
   pluginId: undefined,
 })
 
-const createIncompatibleView = (plugin: TabKindPlugin, detail: string): UnavailableView => ({
+const getIncompatibilityText = (reason: PluginIncompatibility): string =>
+  reason === 'target' ? t('unavailable.wrongTarget') : t('unavailable.wrongProtocol')
+
+const createIncompatibleView = (
+  plugin: TabKindPlugin,
+  reason: PluginIncompatibility,
+): UnavailableView => ({
   heading: t('unavailable.incompatibleTitle'),
-  message: t('unavailable.incompatible', { name: plugin.name, detail }),
+  message: t('unavailable.incompatible', {
+    name: plugin.name,
+    detail: getIncompatibilityText(reason),
+  }),
   action: 'inspect',
   actionText: t('unavailable.openSettings'),
   pluginId: plugin.id,

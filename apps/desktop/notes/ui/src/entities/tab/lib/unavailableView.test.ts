@@ -37,11 +37,11 @@ describe('getUnavailableView', () => {
   })
 
   it('states why a plugin cannot run, whatever else it is', () => {
-    const incompatible = { ...notes, incompatibility: 'needs 2.0' }
+    const incompatible = { ...notes, incompatibility: 'protocol' } as const
 
     expect(getUnavailableView({ status: 'found', plugin: incompatible }, false)).toStrictEqual({
       heading: 'Plugin incompatible',
-      message: 'Notes cannot run in this application: needs 2.0',
+      message: 'Notes cannot run in this application: it is made for another version of Numen',
       action: 'inspect',
       actionText: 'Open Settings',
       pluginId: 'sample.notes',
