@@ -26,7 +26,7 @@ import {
   createWindowRelations,
   useVaults,
 } from '@/entities/vault'
-import { useAppearance } from '@/features/appearance'
+import { createLanguageWriter, useAppearance } from '@/features/appearance'
 import { useAppStart } from '@/features/app-start'
 import { createSlotLayoutSource, useSlotLayouts } from '@/features/slot-layouts'
 import { useWindowKeys } from '@/features/window-keys'
@@ -86,7 +86,7 @@ export function createWindow(transport: Transport, deps: WindowDeps = {}) {
     {
       themes: clients.themes,
       listPlugins,
-      settings: clients.settingsService,
+      writeLanguage: createLanguageWriter(clients.settingsService),
       language: slotLayoutSource.language,
     },
     noticeQueue,
