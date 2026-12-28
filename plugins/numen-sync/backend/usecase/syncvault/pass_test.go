@@ -456,3 +456,17 @@ func TestPassRun_WarnsOfAFileTheRestoreCouldNotBringBack(t *testing.T) {
 		t.Errorf("item = %+v, want the warning that names Guide.pdf", item)
 	}
 }
+
+func TestPassRun_PullsAgainAfterTheServerRefusedATakenPath(t *testing.T) {
+	f := newPassFixture(t)
+	f.scan.Changes = []transfer.Change{{Path: "Daily.md", Size: 4}}
+	f.addSmallFile("Daily.md", []byte("rice"))
+	f.commit.Outcomes = []ports.CommitOutcome{{Path: "Daily.md", Status: transfer.PathTaken}}
+
+	if err := f.use.run(t.Context(), f.p); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.pull.Calls) != 2 {
+		t.Errorf("pull calls = %d, want a second one that gets the note at the taken path", len(f.pull.Calls))
+	}
+}
