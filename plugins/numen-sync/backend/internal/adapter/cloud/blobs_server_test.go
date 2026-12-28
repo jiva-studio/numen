@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
@@ -34,9 +35,10 @@ func TestBlobs_LocateBlobsGetsAHundredAddressesInOneCall(t *testing.T) {
 
 	blobs.LocateBlobs(t.Context(), vault.ID, ids)
 
-	for _, id := range [][]byte{ids[0], ids[len(ids)-1]} {
-		if body, err := blobs.GetBlob(t.Context(), vault.ID, id); err != nil || len(body) == 0 {
-			t.Errorf("GetBlob(%x) = %d bytes, %v, want the body", id, len(body), err)
+	for _, one := range []ports.CommitOutcome{outcomes[0], outcomes[len(outcomes)-1]} {
+		id, size := one.Record.BlobID, checkedint.ClampUint64ToInt64(one.Record.BlobSize)
+		if body, err := blobs.GetBlobPart(t.Context(), vault.ID, id, 0, size); err != nil || int64(len(body)) != size {
+			t.Errorf("GetBlobPart(%x) = %d bytes, %v, want the %d bytes of the body", id, len(body), err, size)
 		}
 	}
 	if got := c.Server.CountCalls(syncv1connect.BlobServiceGetBlobUrlsProcedure); got != 1 {

@@ -91,7 +91,7 @@ func TestGetPage_NamesTheRestoreEpochOnThePageAfterARestore(t *testing.T) {
 	}
 }
 
-func TestGetPage_ReturnsALowerHeadAndNoEpochAfterARollBackNobodyAnnounced(t *testing.T) {
+func TestGetPage_ReturnsALowerHeadAndNoEpochAfterAnUnannouncedRollBack(t *testing.T) {
 	own := ownstacktest.Get(t)
 	p := newVaultPages(t)
 	p.session.CommitNote(t, p.vault, "Shopping list.md", "milk")
