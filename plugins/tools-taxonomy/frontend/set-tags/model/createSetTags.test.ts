@@ -2,9 +2,10 @@
  * The command Set tags as the person meets it: the list the picker opens with, and what each toggle and
  * each new tag writes. The backend is the JSON the Go messages encode to, read from testdata/api.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApi, type CommandNote } from '@numen/plugin-sdk'
 import { createMockPickerHost, type MockPickerHost } from '@numen/plugin-sdk/testing'
+import { setLanguage } from '@numen/ui'
 import { getTagColor } from '../../lib/color'
 import { createSetTags } from './createSetTags'
 
@@ -109,6 +110,10 @@ const getColor = (tag: string): string => `var(--numen-tag-${getTagColor(tag)})`
 
 const getWrites = (opened: Opened): Sent[] => opened.sent.filter((one) => one.method === 'SetTags')
 
+afterEach(() => {
+  setLanguage('en')
+})
+
 describe('the command Set tags', () => {
   it('is the command the manifest declares', () => {
     const command = createSetTags({
@@ -125,6 +130,15 @@ describe('the command Set tags', () => {
 
     expect(opened.picker.getOpened()?.title).toBe('Tags')
     expect(opened.picker.getOpened()?.placeholder).toBe('Tag')
+    await close(opened)
+  })
+
+  it('shows the title of the open list in Russian when the language changes to Russian', async () => {
+    const opened = await start({ note: createNote(PIER) })
+
+    setLanguage('ru')
+
+    expect(opened.picker.getOpened()?.title).toBe('Теги')
     await close(opened)
   })
 
