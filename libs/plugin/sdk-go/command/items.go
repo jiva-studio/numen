@@ -8,10 +8,12 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-// Item is a choice identified by the ID that RunCommand receives.
+// Item is a choice identified by the ID that RunCommand receives. Title is a key of the locale files of the plugin
+// with the values of Params, or a name shown as it is.
 type Item struct {
-	ID    string
-	Title string
+	ID     string
+	Title  string
+	Params map[string]string
 }
 
 // ListItems lists the choices a command offers over the file.
@@ -55,7 +57,7 @@ func (s service) ListCommandItems(
 		return connect.NewResponse(answer), nil
 	}
 	for _, item := range items {
-		answer.Items = append(answer.Items, &v1.CommandItem{Id: item.ID, Title: item.Title})
+		answer.Items = append(answer.Items, &v1.CommandItem{Id: item.ID, Title: item.Title, Params: item.Params})
 	}
 	return connect.NewResponse(answer), nil
 }

@@ -58,7 +58,7 @@ func newWireItemList(list plugincommand.ItemList) *v1.CommandItemList {
 	}
 	items := make([]*v1.CommandItem, 0, len(list.Items))
 	for _, one := range list.Items {
-		items = append(items, &v1.CommandItem{Id: one.ID, Title: one.Title, Detail: one.Detail})
+		items = append(items, &v1.CommandItem{Id: one.ID, Title: one.Title, Params: one.Params, Detail: one.Detail})
 	}
 	return &v1.CommandItemList{Items: items, HasDefaultItem: list.HasDefaultItem}
 }

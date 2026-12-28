@@ -3,5 +3,6 @@
   "task.waitForModels": "Waiting for the models",
   "task.loadModels": "Loading the models",
   "command.transcribe": "transcribing {path}",
+  "command.onThisDevice": "On this device · {model}",
   "error.alreadyTranscribing": "{path}: the recording is already being transcribed"
 }

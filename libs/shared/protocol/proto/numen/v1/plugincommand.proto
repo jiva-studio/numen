@@ -203,6 +203,10 @@ message CommandItem {
 
   // detail is a second, smaller line under the title. Empty for none.
   string detail = 3;
+
+  // The values of the parameters of title, where it is a key of the locale files
+  // of the plugin.
+  map<string, string> params = 4;
 }
 
 message RunPluginCommandResponse {

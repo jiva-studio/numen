@@ -22,10 +22,12 @@ type CommandCall struct {
 	ItemID    string
 }
 
-// CommandItem is an item a plugin backend offers over a file.
+// CommandItem is an item a plugin backend offers over a file. Title is a key of the locale files of the plugin with
+// the values of Params, or a text.
 type CommandItem struct {
-	ID    string
-	Title string
+	ID     string
+	Title  string
+	Params map[string]string
 }
 
 type CommandResult struct {

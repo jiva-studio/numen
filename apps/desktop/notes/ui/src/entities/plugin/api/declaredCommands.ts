@@ -14,6 +14,7 @@ import {
 } from '@numen/core-client'
 import {
   createWhenReader,
+  getPluginText,
   type CommandAnswers,
   type CommandItem,
   type CommandWarns,
@@ -231,6 +232,7 @@ const readItemList = (
       readonly id: string
       readonly title: string
       readonly detail: string
+      readonly params: Readonly<Record<string, string>>
     }[]
   },
 ): ItemListAnswer => ({
@@ -242,7 +244,7 @@ const readItemList = (
           ok: true,
           value: answer.items.map((item) => ({
             id: item.id,
-            title: item.title,
+            title: getPluginText(request.pluginId, item.title, item.params),
             ...(item.detail ? { detail: item.detail } : {}),
           })),
         }

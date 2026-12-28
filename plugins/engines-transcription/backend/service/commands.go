@@ -38,7 +38,7 @@ func listModels(context.Context, string) ([]command.Item, error) {
 	models := getCommandModels()
 	items := make([]command.Item, 0, len(models))
 	for _, one := range models {
-		items = append(items, command.Item{ID: one.Name, Title: "On this device · " + one.Title})
+		items = append(items, command.Item{ID: one.Name, Title: "command.onThisDevice", Params: map[string]string{"model": one.Title}})
 	}
 	return items, nil
 }

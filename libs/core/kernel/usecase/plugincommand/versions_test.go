@@ -3,6 +3,7 @@ package plugincommand_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -40,7 +41,7 @@ func TestDeleteTextListsAVersionOfNoKindAsTextAndOneOfNoPluginByItsDate(t *testi
 		{ID: "org.example.ears/ears", Title: "text", Detail: "org.example.ears"},
 		{ID: "imported", Title: "text", Detail: "2026-05-06"},
 	}
-	if len(lists) != 1 || lists[0].Err != nil || len(lists[0].Items) != 2 || lists[0].Items[0] != want[0] || lists[0].Items[1] != want[1] {
+	if len(lists) != 1 || lists[0].Err != nil || !reflect.DeepEqual(lists[0].Items, want) {
 		t.Fatalf("lists = %+v, want the items %+v", lists, want)
 	}
 }
