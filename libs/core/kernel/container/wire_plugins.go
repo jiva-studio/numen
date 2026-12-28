@@ -242,6 +242,13 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 	manifests := pluginmanifest.Open(management.Registry, plugin.NewServingLookups(management.Registry, management.Requirements), processes.Failures)
 	revision := func() string { return searchquerydomain.GetCatalogRevision(searchwiring.GetSearchCatalog(manifests)()) }
 	listings := toolbridge.Listings{Configs: management.Config, Files: processes.Storage, Revision: revision}
+	var accounts hostendpoint.AccountCalls
+	if processes.account != nil {
+		listings.Identity = processes.account
+		accounts = hostendpoint.AccountCalls{
+			Account: processes.account, Setup: identity.NewAccountSetup(processes.account), Link: processes.accountLink, Chain: processes.accountLink,
+		}
+	}
 	tools := toolbridge.NewCatalog(toolHost, toolHost, listings, processes.clock, toolbridge.GetErrorOutput())
 	callers := hostendpoint.Callers{
 		Dependencies: hostendpoint.DependencyUseCases{
@@ -252,12 +259,6 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 		Lent:       services, CallCancels: searchcancel.NewSearches(processes.clock),
 		GetTools: func() hostendpoint.PluginTools { return tools },
 		Health:   hostendpoint.HealthUseCases{Report: pluginhealth.NewReport(processes.Health, management.Registry), Clear: pluginhealth.NewClear(processes.Health)},
-	}
-	var accounts hostendpoint.AccountCalls
-	if processes.account != nil {
-		accounts = hostendpoint.AccountCalls{
-			Account: processes.account, Setup: identity.NewAccountSetup(processes.account), Link: processes.accountLink, Chain: processes.accountLink,
-		}
 	}
 	processes.Endpoint.Replace(hostendpoint.NewServer(hostendpoint.Address, callers, accounts))
 }
