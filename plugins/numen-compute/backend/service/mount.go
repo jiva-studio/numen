@@ -23,6 +23,7 @@ import (
 	accountadapter "github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/compute"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/feedruns"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostaudio"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostfiles"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/offerfile"
@@ -255,7 +256,7 @@ func buildTranscription(sessions ports.AccessSessions, speech ports.SpeechServer
 	feeds := func(id domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: clients.getFeed(id), Store: clients.getStore(id), Pending: pendingjson.Codec{}}
 	}
-	follower := feed.New(feeds, transcriptionRuns{transcriber: transcriber}, clients.report)
+	follower := feed.New(feeds, feedruns.New(transcriber), clients.report)
 	auto = feed.NewAutomatic(follower, transcriber.GetShownVaultID, clients.report)
 	return transcriber, auto
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/feedruns"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostfiles"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/feed"
@@ -260,7 +261,7 @@ func TestTheFeedTranscribesARecordingAgainThatChangedDuringItsRun(t *testing.T) 
 func TestTheRunsOfTheFeedReportTheStateOfTheTranscriber(t *testing.T) {
 	w := newTranscription(t, "session-1")
 	w.space.Vault.SetFile(neapTide, "ID3 the bytes of a lecture on the neap tide")
-	runs := transcriptionRuns{transcriber: w.transcriber}
+	runs := feedruns.New(w.transcriber)
 	w.holdRecordings(t)
 
 	if state, err := runs.Start(t.Context(), lectures, lecture, func() {}); err != nil || state != feed.StateStarted {
@@ -294,7 +295,7 @@ func TestTheRunsOfTheFeedStartNothingForALiveTranscript(t *testing.T) {
 	version := newTranscriptVersion(lecture, lectureSound)
 	w.space.Texts.SetVersions(lecture, version.GetID(), version)
 
-	state, err := transcriptionRuns{transcriber: w.transcriber}.Start(t.Context(), lectures, lecture, nil)
+	state, err := feedruns.New(w.transcriber).Start(t.Context(), lectures, lecture, nil)
 
 	if err != nil || state != feed.StateDone {
 		t.Errorf("Start = %v, %v, want done", state, err)
