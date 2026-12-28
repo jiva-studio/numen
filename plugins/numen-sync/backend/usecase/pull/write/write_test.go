@@ -79,6 +79,40 @@ func TestDownload_ReportsAFileCreatedMeanwhileAsAConflict(t *testing.T) {
 	}
 }
 
+func TestDownload_KeepsTheOldRecordWhenTheHostDoesNotWriteTheNote(t *testing.T) {
+	cases := []struct {
+		name      string
+		err       error
+		conflicts []string
+	}{
+		{name: "the note changed meanwhile", err: host.ErrStale, conflicts: []string{"List.md"}},
+		{name: "the disk failed", err: errors.New("power loss"), conflicts: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w := pulltest.NewWorld(t)
+			id, base := pulltest.MakeFileID(1), note.Hash([]byte("milk"))
+			w.SetRecords(transfer.FileRecord{FileID: id, Path: "List.md", BaseHash: base, HeadRev: []byte{1}, Version: 1})
+			stat := domain.FileStat{Path: "List.md", Size: 4, Hash: base}
+			w.Files.Stats["List.md"] = stat
+			w.Files.WriteErr, w.Conflicts.Err = tc.err, tc.err
+			rev, meta := w.MakeRevision(t, 6, id, 2, "List.md", []byte("bread"))
+
+			err := w.NewWriter().Download(t.Context(), rev, meta, transfer.LocalFile{Path: "List.md", Hash: base, Stat: stat})
+			if isRefused := err != nil; isRefused != (tc.conflicts == nil) {
+				t.Fatalf("Download() = %v", err)
+			}
+
+			if got, _ := w.Records.Get(id); got.BaseHash != base || got.Version != 1 {
+				t.Errorf("record = %+v, want the old text as the base", got)
+			}
+			if got := w.Progress.GetResult().Conflicts; !slices.Equal(got, tc.conflicts) {
+				t.Errorf("conflicts = %v, want %v", got, tc.conflicts)
+			}
+		})
+	}
+}
+
 func TestDownload_RefusesTheFileOnlyWhileThePullRuns(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	rev, meta := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "a.md", []byte("x"))
@@ -114,6 +148,12 @@ func TestResolve_RecordsTheCopyOfTheLocalEdit(t *testing.T) {
 	}
 	if w.State.WriteRecordsCalls != 1 || len(w.Downloads.Forgot) != 1 {
 		t.Errorf("records written %d times, forgot %d", w.State.WriteRecordsCalls, len(w.Downloads.Forgot))
+	}
+	if records := w.Records.List(); len(records) != 1 || !slices.Equal(records[0].HeadRev, rev.ID) || records[0].BaseHash != meta.Hash {
+		t.Errorf("records = %+v, want only c.md at the head, so the copy is sent as a new file", records)
+	}
+	if at, isHeld := pulltest.GetHold(w.Progress); isHeld {
+		t.Errorf("hold = %d, want the position to move past the settled note", at)
 	}
 }
 

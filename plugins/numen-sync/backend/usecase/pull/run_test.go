@@ -227,6 +227,80 @@ func TestExecute_ReadsTheWholeLogAfterAResetAndForgetsTheFilesItLacks(t *testing
 	}
 }
 
+func TestExecute_KeepsTheFilesAResetLacksInTheVault(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.State.Records = []transfer.FileRecord{{FileID: pulltest.MakeFileID(1), Path: "Plan.md", BaseHash: "h1", Version: 3}}
+	w.Files.Stats["Plan.md"] = domain.FileStat{Path: "Plan.md", Hash: "h1"}
+	w.Revisions.Pages = []note.RevisionPage{{IsReset: true, HeadSeq: 5}, {HeadSeq: 5, NextSeq: 5}}
+
+	if _, err := execute(t, w); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(w.Transfers.Removals) != 0 || len(w.State.Records) != 0 {
+		t.Errorf("removals = %+v, records = %+v, want the file left without a record", w.Transfers.Removals, w.State.Records)
+	}
+}
+
+func TestExecute_KeepsTheRecordOfAListedFileWhoseHeadDoesNotVerify(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.Input.IsAuthor = func([]byte) bool { return false }
+	w.State.Records = []transfer.FileRecord{{FileID: pulltest.MakeFileID(1), Path: "Plan.md", BaseHash: "h1", Version: 1}}
+	head, _ := w.MakeRevision(t, 4, pulltest.MakeFileID(1), 2, "Plan.md", []byte("tea"))
+	w.Revisions.Pages = []note.RevisionPage{{IsReset: true, HeadSeq: 5}, {Changes: []*note.StoredRevision{head}, HeadSeq: 5, NextSeq: 5}}
+
+	res, err := execute(t, w)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if res.Unverified != 1 || len(w.State.Records) != 1 || w.State.Records[0].Version != 1 {
+		t.Errorf("unverified = %d, records = %+v, want 1 and the record unchanged", res.Unverified, w.State.Records)
+	}
+}
+
+func TestExecute_KeepsANoteRestoredAfterItsRemovalInOnePull(t *testing.T) {
+	for _, text := range []string{"milk", "bread"} {
+		t.Run(text, func(t *testing.T) {
+			w := pulltest.NewWorld(t)
+			id, hash := pulltest.MakeFileID(1), note.Hash([]byte("milk"))
+			w.State.Records = []transfer.FileRecord{{FileID: id, Path: "List.md", BaseHash: hash, HeadRev: []byte{1}, Version: 1}}
+			w.Files.Stats["List.md"] = domain.FileStat{Path: "List.md", Size: 4, Hash: hash}
+			restored, meta := w.MakeRevision(t, 9, id, 3, "List.md", []byte(text))
+			w.Revisions.Pages = []note.RevisionPage{
+				{Changes: []*note.StoredRevision{w.MakeRemoval(4, id, 2)}, NextSeq: 4, HeadSeq: 9, HasMore: true},
+				{Changes: []*note.StoredRevision{restored}, NextSeq: 9, HeadSeq: 9},
+			}
+
+			if _, err := execute(t, w); err != nil {
+				t.Fatal(err)
+			}
+
+			if len(w.Transfers.Removals) != 0 || w.Files.Stats["List.md"].Hash != meta.Hash {
+				t.Errorf("removals = %+v, note = %+v, want the restored note", w.Transfers.Removals, w.Files.Stats["List.md"])
+			}
+			got := w.State.Records
+			if len(got) != 1 || !bytes.Equal(got[0].HeadRev, restored.ID) || got[0].BaseHash != meta.Hash {
+				t.Errorf("records = %+v, want the restored revision as the head", got)
+			}
+		})
+	}
+}
+
+func TestExecute_WritesNoRecordsWhenTheServerHasNothingNew(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.State.Link.ServerSeq, w.State.Link.HighSeq = 5, 5
+	w.Revisions.Pages = []note.RevisionPage{{NextSeq: 5, HeadSeq: 5}}
+
+	if _, err := execute(t, w); err != nil {
+		t.Fatal(err)
+	}
+
+	if w.State.WriteRecordsCalls != 0 || w.State.UpdateLinkCalls != 0 {
+		t.Errorf("records written %d times, link %d times, want none", w.State.WriteRecordsCalls, w.State.UpdateLinkCalls)
+	}
+}
+
 func TestExecute_KeepsTheRecordsWhenTheServerIsRestoredBetweenTwoPagesOfTheListing(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	w.State.Link.ServerSeq, w.State.Link.HighSeq, w.State.Link.RestoreEpochID = 2, 2, []byte("epoch-1")
