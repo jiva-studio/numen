@@ -970,7 +970,7 @@ func (x *HostFileServiceMoveFileResponse) GetMovedCount() int32 {
 type HostFileServiceRemoveFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// baseline is as for MoveFile; not allowed for a folder.
+	// baseline is as for MoveFile.
 	Baseline      *FileStat `protobuf:"bytes,2,opt,name=baseline,proto3,oneof" json:"baseline,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1022,7 +1022,7 @@ func (x *HostFileServiceRemoveFileRequest) GetBaseline() *FileStat {
 
 type HostFileServiceRemoveFileResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// NOT_FOUND, OUTSIDE_VAULT, CONFLICT, LOCKED.
+	// NOT_FOUND, NOT_A_NOTE (a folder), OUTSIDE_VAULT, CONFLICT, LOCKED.
 	Error         ErrorCode `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	RemovedCount  int32     `protobuf:"varint,2,opt,name=removed_count,json=removedCount,proto3" json:"removed_count,omitempty"`
 	unknownFields protoimpl.UnknownFields

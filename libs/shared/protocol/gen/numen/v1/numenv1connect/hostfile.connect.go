@@ -88,8 +88,8 @@ type HostFileServiceClient interface {
 	// MoveFile files a file of any kind, or a folder with everything under it,
 	// somewhere else in the vault. It needs vault:write.
 	MoveFile(context.Context, *connect.Request[v1.HostFileServiceMoveFileRequest]) (*connect.Response[v1.HostFileServiceMoveFileResponse], error)
-	// RemoveFile moves a file, or a folder with everything under it, to the
-	// trash of the vault. Nothing is destroyed. It needs vault:write.
+	// RemoveFile moves a file to the trash of the vault. A folder is refused with
+	// NOT_A_NOTE. Nothing is destroyed. It needs vault:write.
 	RemoveFile(context.Context, *connect.Request[v1.HostFileServiceRemoveFileRequest]) (*connect.Response[v1.HostFileServiceRemoveFileResponse], error)
 	// ReadFileRange reads bytes of any file as they are. It needs vault:read.
 	ReadFileRange(context.Context, *connect.Request[v1.ReadFileRangeRequest]) (*connect.Response[v1.ReadFileRangeResponse], error)
@@ -259,8 +259,8 @@ type HostFileServiceHandler interface {
 	// MoveFile files a file of any kind, or a folder with everything under it,
 	// somewhere else in the vault. It needs vault:write.
 	MoveFile(context.Context, *connect.Request[v1.HostFileServiceMoveFileRequest]) (*connect.Response[v1.HostFileServiceMoveFileResponse], error)
-	// RemoveFile moves a file, or a folder with everything under it, to the
-	// trash of the vault. Nothing is destroyed. It needs vault:write.
+	// RemoveFile moves a file to the trash of the vault. A folder is refused with
+	// NOT_A_NOTE. Nothing is destroyed. It needs vault:write.
 	RemoveFile(context.Context, *connect.Request[v1.HostFileServiceRemoveFileRequest]) (*connect.Response[v1.HostFileServiceRemoveFileResponse], error)
 	// ReadFileRange reads bytes of any file as they are. It needs vault:read.
 	ReadFileRange(context.Context, *connect.Request[v1.ReadFileRangeRequest]) (*connect.Response[v1.ReadFileRangeResponse], error)

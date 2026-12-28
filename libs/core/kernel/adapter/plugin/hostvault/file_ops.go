@@ -21,7 +21,7 @@ func (w Writer) MoveFile(ctx context.Context, from, to string, baseline *domain.
 	return count, err
 }
 
-// RemoveFile moves a file, or a folder with everything under it, to the trash.
+// RemoveFile moves a file to the trash. It returns edit.ErrNotANote for a folder.
 func (w Writer) RemoveFile(ctx context.Context, path string, baseline *domain.FileStat) (int, error) {
 	v, err := w.session.open()
 	if err != nil {

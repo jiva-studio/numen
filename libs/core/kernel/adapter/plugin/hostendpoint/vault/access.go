@@ -62,7 +62,7 @@ type FileRanges interface {
 type FileOperations interface {
 	// MoveFile moves a file, or a folder with everything under it, and returns the count of files under to.
 	MoveFile(ctx context.Context, from, to string, baseline *domain.FileStat) (int, error)
-	// RemoveFile moves a file, or a folder with everything under it, to the trash and returns the count of files.
+	// RemoveFile moves a file to the trash and returns the count of files. A folder returns ErrNotANote of the notes library.
 	RemoveFile(ctx context.Context, path string, baseline *domain.FileStat) (int, error)
 	// PlaceFile puts the staged file of the plugin in the vault at path, whole or not at all. A content that does
 	// not have expectedHash returns plugin.ErrHashMismatch. Without a baseline the path must be free.

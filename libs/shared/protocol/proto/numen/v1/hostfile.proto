@@ -45,8 +45,8 @@ service HostFileService {
   // somewhere else in the vault. It needs vault:write.
   rpc MoveFile(HostFileServiceMoveFileRequest) returns (HostFileServiceMoveFileResponse);
 
-  // RemoveFile moves a file, or a folder with everything under it, to the
-  // trash of the vault. Nothing is destroyed. It needs vault:write.
+  // RemoveFile moves a file to the trash of the vault. A folder is refused with
+  // NOT_A_NOTE. Nothing is destroyed. It needs vault:write.
   rpc RemoveFile(HostFileServiceRemoveFileRequest) returns (HostFileServiceRemoveFileResponse);
 
   // ReadFileRange reads bytes of any file as they are. It needs vault:read.
@@ -183,12 +183,12 @@ message HostFileServiceMoveFileResponse {
 
 message HostFileServiceRemoveFileRequest {
   string path = 1;
-  // baseline is as for MoveFile; not allowed for a folder.
+  // baseline is as for MoveFile.
   optional FileStat baseline = 2;
 }
 
 message HostFileServiceRemoveFileResponse {
-  // NOT_FOUND, OUTSIDE_VAULT, CONFLICT, LOCKED.
+  // NOT_FOUND, NOT_A_NOTE (a folder), OUTSIDE_VAULT, CONFLICT, LOCKED.
   ErrorCode error = 1;
   int32 removed_count = 2;
 }

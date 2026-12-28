@@ -155,7 +155,7 @@ func isDestinationBaseline(from, to string, baseline *domain.FileStat) bool {
 	return norm.NFC.String(baseline.Path) == norm.NFC.String(to)
 }
 
-// RemoveCheckedFile moves a file matching the baseline to the trash. A nil baseline allows folders and returns
+// RemoveCheckedFile moves a file to the trash. A baseline must match the file; a nil baseline accepts any file. It returns
 // the count of files removed.
 type RemoveCheckedFile struct {
 	remove  RemoveFile
@@ -167,7 +167,7 @@ func NewRemoveChecked(remove RemoveFile, readers vaultport.VaultReaders) RemoveC
 }
 
 // Execute returns edit.ErrStale for a file that changed since the baseline, and edit.ErrNotExist for a path with
-// no file.
+// no file. It returns edit.ErrNotANote for a folder.
 func (u RemoveCheckedFile) Execute(ctx context.Context, v domain.Vault, path string, baseline *domain.FileStat) (int, error) {
 	count := 1
 	if baseline == nil {

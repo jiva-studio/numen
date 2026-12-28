@@ -481,7 +481,7 @@ export type HostFileServiceRemoveFileRequest = Message<"numen.v1.HostFileService
   path: string;
 
   /**
-   * baseline is as for MoveFile; not allowed for a folder.
+   * baseline is as for MoveFile.
    *
    * @generated from field: optional numen.v1.FileStat baseline = 2;
    */
@@ -500,7 +500,7 @@ export const HostFileServiceRemoveFileRequestSchema: GenMessage<HostFileServiceR
  */
 export type HostFileServiceRemoveFileResponse = Message<"numen.v1.HostFileServiceRemoveFileResponse"> & {
   /**
-   * NOT_FOUND, OUTSIDE_VAULT, CONFLICT, LOCKED.
+   * NOT_FOUND, NOT_A_NOTE (a folder), OUTSIDE_VAULT, CONFLICT, LOCKED.
    *
    * @generated from field: numen.v1.ErrorCode error = 1;
    */
@@ -742,8 +742,8 @@ export const HostFileService: GenService<{
     output: typeof HostFileServiceMoveFileResponseSchema;
   },
   /**
-   * RemoveFile moves a file, or a folder with everything under it, to the
-   * trash of the vault. Nothing is destroyed. It needs vault:write.
+   * RemoveFile moves a file to the trash of the vault. A folder is refused with
+   * NOT_A_NOTE. Nothing is destroyed. It needs vault:write.
    *
    * @generated from rpc numen.v1.HostFileService.RemoveFile
    */
