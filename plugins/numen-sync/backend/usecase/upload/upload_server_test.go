@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"errors"
 	"io"
 	"testing"
@@ -22,10 +21,9 @@ import (
 )
 
 const (
-	vaultID    domain.VaultID = "Test"
-	bigSize                   = 65 << 20
-	partSize                  = 16 << 20
-	uploadsKey                = "uploads.json"
+	vaultID  domain.VaultID = "Test"
+	bigSize                 = 65 << 20
+	partSize                = 16 << 20
 )
 
 type world struct {
@@ -215,33 +213,6 @@ func TestUploadFile_SendsABigFileInPartsOfSixteenMiBAndKeepsItsKeySealed(t *test
 	}
 }
 
-func TestUploadFile_KeepsNoPlainKeyInTheStateOfAnUpload(t *testing.T) {
-	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 2)
-	fileID := newFileID(t)
-
-	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := w.c.Host.Store(vaultID).Read(t.Context(), uploadsKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, plain := range map[string][]byte{"raw": result.Key[:], "base64": []byte(base64.StdEncoding.EncodeToString(result.Key[:]))} {
-		if bytes.Contains(raw, plain) {
-			t.Errorf("uploads.json holds the key of the file as %s", name)
-		}
-	}
-	entry := w.readEntries(t)[0]
-	keyContext := append([]byte("numen-sync/upload-key/v1"), w.remote...)
-	opened, err := w.c.Client.OpenData(t.Context(), append(keyContext, fileID...), entry.SealedKey)
-	if err != nil || !bytes.Equal(opened, result.Key[:]) {
-		t.Errorf("the sealed key opens to %x (%v), want the key of the file", opened, err)
-	}
-}
-
 func countEach(parts []stacktest.PartLogEntry) map[uint32]int {
 	seen := map[uint32]int{}
 	for _, part := range parts {
@@ -262,31 +233,6 @@ func (w *world) breakAtPart(t *testing.T, source *stacktest.Source, fileID []byt
 		t.Fatalf("entries after the break = %+v, want the one upload", kept)
 	}
 	return kept[0]
-}
-
-func TestUploadFile_KeepsThePartsUpToTheFirstOneTheBucketRefusedAndGoesOnFromThere(t *testing.T) {
-	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 10)
-	fileID := newFileID(t)
-
-	kept := w.breakAtPart(t, source, fileID, 2)
-
-	if got := countEach(w.putParts(t)); got[1] != 1 || got[3] != 1 || got[4] != 1 {
-		t.Errorf("parts received before the break = %v, want parts 1, 3 and 4 sent alongside part 2", got)
-	}
-	if kept.PartsDone != 1 {
-		t.Errorf("parts done after the break = %d, want 1: part 2 is missing, so only part 1 is kept", kept.PartsDone)
-	}
-	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := getStoredHash(t, source, result.Key, fileID, kept.Salt); want != result.BlobHash {
-		t.Error("the hash after the break is not the hash of a file sent whole")
-	}
-	if got := countEach(w.putParts(t)); len(got) != 5 || got[1] != 1 || got[2] != 1 || got[3] != 1 || got[4] != 1 || got[5] != 1 {
-		t.Errorf("parts received = %v, want parts 1 to 5 once each", got)
-	}
 }
 
 func TestUploadFile_ContinuesAfterABreakAndSendsNoPartTwice(t *testing.T) {

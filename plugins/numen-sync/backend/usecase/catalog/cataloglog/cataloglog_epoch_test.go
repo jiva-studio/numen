@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
 
 type epochChain struct{ stored []byte }
@@ -124,5 +125,44 @@ func TestLog_OpenBodyAdoptsNoChainThatIsNotAhead(t *testing.T) {
 	}
 	if len(core.adopted) != 0 {
 		t.Errorf("the core took %d chains, want none: the server is not ahead", len(core.adopted))
+	}
+}
+
+type listedCatalog struct {
+	ports.CatalogAccess
+	entries []*vaultlink.CatalogEntry
+}
+
+func (c listedCatalog) GetEntries(context.Context) ([]*vaultlink.CatalogEntry, error) {
+	return c.entries, nil
+}
+
+// signedFormat takes every signature, so a check depends on the author alone.
+type signedFormat struct{ vaultlink.CatalogFormat }
+
+func (signedFormat) CheckEntry(*vaultlink.CatalogEntry) error { return nil }
+
+func (signedFormat) GetEntryID(*vaultlink.CatalogEntry) [32]byte { return [32]byte{} }
+
+func (signedFormat) GetEntryMessage(*vaultlink.CatalogEntry) []byte { return nil }
+
+func (signedFormat) VerifySignature(_, _, _ []byte) bool { return true }
+
+func TestLog_ReadVerifiedTrustsADeviceThatOnlyTheChainOfTheServerHas(t *testing.T) {
+	t.Parallel()
+	own, server := newEpochChains(t)
+	chain, err := identity.ParseChain(server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log, _ := newEpochLog(t, own, server)
+	log.deps.Format = signedFormat{}
+	log.deps.Catalog = listedCatalog{entries: []*vaultlink.CatalogEntry{{
+		VaultID: []byte("vault"), Version: 1, AuthorKey: chain.GetRoster().ListActive()[0].Public.Sign, Signature: make([]byte, 64),
+	}}}
+
+	entries, err := log.ReadVerified(t.Context())
+	if err != nil || len(entries) != 1 {
+		t.Errorf("ReadVerified = %d entries, %v, want the entry of the second computer", len(entries), err)
 	}
 }

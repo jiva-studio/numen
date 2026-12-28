@@ -167,7 +167,7 @@ func newServer() *Server {
 		URL: "", AccountURL: "", Stack: nil, routes: nil, roots: nil, calls: map[string]int{}, mu: sync.Mutex{}, isDown: false,
 		lostPath: "", hookPath: "", hookCallback: nil, requests: 0, seen: map[string]bool{}, ended: map[string]bool{}, streams: map[int]context.CancelFunc{},
 		nextStream: 0, channels: nil, bucketHost: "",
-		blob: blobEdge{mu: sync.Mutex{}, gets: 0, isCorrupted: false, downLimit: 0, hasDownLimit: false, log: nil, putStatuses: nil},
+		blob: blobEdge{mu: sync.Mutex{}, isCorrupted: false, downLimit: 0, hasDownLimit: false, log: nil, putStatuses: nil},
 	}
 }
 
@@ -178,18 +178,6 @@ func (s *Server) EndSessions() {
 	defer s.mu.Unlock()
 	for token := range s.seen {
 		s.ended[token] = true
-	}
-}
-
-func (s *Server) EndStreams() {
-	s.mu.Lock()
-	cancels := make([]context.CancelFunc, 0, len(s.streams))
-	for _, cancel := range s.streams {
-		cancels = append(cancels, cancel)
-	}
-	s.mu.Unlock()
-	for _, cancel := range cancels {
-		cancel()
 	}
 }
 

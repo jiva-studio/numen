@@ -147,7 +147,7 @@ func (f *fakeStager) Forget(context.Context, domain.VaultID, []byte) error {
 func (f *fakeStager) Hold(domain.VaultID, string) func() { return func() {} }
 
 // fakeBlobs serves the blob from data and records where each stream starts. The first stream ends at breakAt with
-// breakErr and closes with closeErr; with isCut every stream ends at breakAt.
+// breakErr and closes with closeErr; with isCut every stream ends at breakAt. The first open fails with openErr.
 type fakeBlobs struct {
 	ports.BlobReader
 	data     []byte
@@ -156,10 +156,14 @@ type fakeBlobs struct {
 	isCut    bool
 	closeErr error
 	opens    []int64
+	openErr  error
 }
 
 func (f *fakeBlobs) OpenBlob(_ context.Context, _, _ []byte, from int64) (io.ReadCloser, error) {
 	f.opens = append(f.opens, from)
+	if len(f.opens) == 1 && f.openErr != nil {
+		return nil, f.openErr
+	}
 	isBroken := len(f.opens) == 1 && f.breakErr != nil
 	if !f.isCut && !isBroken {
 		return io.NopCloser(bytes.NewReader(f.data[from:])), nil
