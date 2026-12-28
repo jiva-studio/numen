@@ -113,8 +113,8 @@ func TestReaderPartsPagesAndErrors(t *testing.T) {
 	if _, err := books.GetBook(ctx, ""); codeOf(err) != KindInvalidArgument {
 		t.Errorf("GetBook(\"\") = %v, want invalid_argument", err)
 	}
-	if _, err := books.GetBook(ctx, "bad.epub"); codeOf(err) != KindInvalidArgument {
-		t.Errorf("GetBook(bad.epub) = %v, want invalid_argument", err)
+	if _, err := books.GetBook(ctx, "bad.epub"); codeOf(err) != KindFailedPrecondition {
+		t.Errorf("GetBook(bad.epub) = %v, want failed_precondition", err)
 	}
 	if _, err := books.ReadBookMarkup(ctx, "", ""); codeOf(err) != KindInvalidArgument {
 		t.Errorf("ReadBookMarkup(\"\") = %v, want invalid_argument", err)

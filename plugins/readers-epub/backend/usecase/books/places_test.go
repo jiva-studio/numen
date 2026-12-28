@@ -136,8 +136,8 @@ func TestGetCfiFindsNothingInABookWithNoText(t *testing.T) {
 	if codeOf(err) != KindNotFound {
 		t.Errorf("GetCfi in a book with no text: %v, want not found", err)
 	}
-	if _, err := books.GetCfi(t.Context(), "corrupt.epub", 0); codeOf(err) != KindInvalidArgument {
-		t.Errorf("GetCfi on corrupt file: %v, want invalid argument", err)
+	if _, err := books.GetCfi(t.Context(), "corrupt.epub", 0); codeOf(err) != KindFailedPrecondition {
+		t.Errorf("GetCfi on corrupt file: %v, want failed precondition", err)
 	}
 }
 

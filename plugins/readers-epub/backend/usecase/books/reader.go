@@ -54,7 +54,7 @@ func (s *Reader) GetBook(ctx context.Context, path string) (*epub.Book, error) {
 	}
 	book, err := epub.Read(raw)
 	if err != nil {
-		return nil, newError(KindInvalidArgument, fmt.Sprintf("parse epub %s: %v", path, err))
+		return nil, newReadError(err)
 	}
 	return book, nil
 }
@@ -71,7 +71,7 @@ func (s *Reader) ReadBookMarkup(ctx context.Context, path, document string) (str
 
 	book, err := epub.Read(raw)
 	if err != nil {
-		return "", newError(KindInvalidArgument, fmt.Sprintf("parse epub %s: %v", path, err))
+		return "", newReadError(err)
 	}
 
 	rendered, err := book.ParseMarkup(document)
@@ -136,9 +136,9 @@ func isStatOf(named Baseline, size, mtime int64) bool {
 
 func newReadError(err error) error {
 	if errors.Is(err, epub.ErrEncrypted) {
-		return newError(KindFailedPrecondition, fmt.Sprintf("read epub: %v", err))
+		return newError(KindFailedPrecondition, "error.encrypted")
 	}
-	return newError(KindInvalidArgument, fmt.Sprintf("parse epub: %v", err))
+	return newError(KindFailedPrecondition, "error.notEPUB")
 }
 
 // Close closes the cached books.

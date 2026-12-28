@@ -58,13 +58,13 @@ func TestMethodsAnswerTheCodeAndMessageOfEachFailure(t *testing.T) {
 	checkAPIError(t, err, server.CodeFailedPrecondition, "error.fileNotOnDevice")
 
 	_, err = methods.GetBook(ctx, api.GetBookRequest{Path: "bad.epub"})
-	checkAPIError(t, err, server.CodeInvalidArgument, "parse epub bad.epub: ")
+	checkAPIError(t, err, server.CodeFailedPrecondition, "error.notEPUB")
 
 	_, err = methods.ReadBookEntry(ctx, api.ReadBookEntryRequest{Path: "pictured.epub", Entry: ""})
 	checkAPIError(t, err, server.CodeInvalidArgument, "entry required")
 
 	_, err = methods.ReadBookEntry(ctx, api.ReadBookEntryRequest{Path: "enc.epub", Entry: "EPUB/c1.xhtml"})
-	checkAPIError(t, err, server.CodeFailedPrecondition, "read epub: ")
+	checkAPIError(t, err, server.CodeFailedPrecondition, "error.encrypted")
 
 	_, err = methods.ReadBookEntry(ctx, api.ReadBookEntryRequest{Path: "pictured.epub", Entry: "EPUB/cover.png", Baseline: &api.FileStat{Path: "", Size: 1, Mtime: 0}})
 	checkAPIError(t, err, server.CodeFailedPrecondition, "read book pictured.epub: the file changed")

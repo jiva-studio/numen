@@ -85,8 +85,8 @@ func TestReadBookEntry_ErrorsOnInvalidBook(t *testing.T) {
 	files := writeBook(t).files
 	files.SetFile("junk.epub", []byte("junk"))
 	_, err := readEntry(t, files, "junk.epub", "EPUB/cover.png", nil)
-	if codeOf(err) != KindInvalidArgument {
-		t.Fatalf("code = %v (%v), want invalid argument", codeOf(err), err)
+	if codeOf(err) != KindFailedPrecondition {
+		t.Fatalf("code = %v (%v), want failed precondition", codeOf(err), err)
 	}
 }
 

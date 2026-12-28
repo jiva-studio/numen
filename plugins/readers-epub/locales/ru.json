@@ -12,6 +12,8 @@
   "task.readText": "Чтение текста из {file}",
   "command.extractText": "Извлечение текста из {file}",
   "error.fileNotOnDevice": "Этого файла нет на этом устройстве.",
+  "error.encrypted": "Этот EPUB зашифрован.",
+  "error.notEPUB": "Этот файл не открывается как EPUB.",
   "plugin.description": "Просмотр книг EPUB с выделениями и ссылками на фрагменты",
   "plugin.feature": "Книги EPUB",
   "command.file.createText": "Извлечь текст",
