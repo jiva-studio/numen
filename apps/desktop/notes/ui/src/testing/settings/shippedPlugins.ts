@@ -315,9 +315,9 @@ const store = createSettingsStore(
   },
   () => undefined,
 )
-void store.start()
+await store.start()
 
-/** The plugins as the settings store gives them to the pages, empty until the module that imports them has run. */
+/** The plugins as the settings store gives them to the pages. */
 export const SHIPPED_PLUGINS = store.state.plugins
 
 /** Sets the texts of the shipped plugins, as the window does with the answer of the core. */
