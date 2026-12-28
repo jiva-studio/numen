@@ -147,14 +147,18 @@ export class DevicesDriver {
   async readRows(): Promise<DeviceRow[]> {
     const rows = this.getRows(await this.showPage())
     await expect(rows.first()).toBeVisible({ timeout: STEP_LIMIT_MS })
-    const all = await rows.all()
-    return Promise.all(
-      all.map(async (row) => {
-        const text = await row.innerText()
-        const label = await row.getByRole('group').getAttribute('aria-label')
-        return { fingerprint: readFingerprint(label ?? ''), isThis: text.includes(THIS_DEVICE), isRevoked: text.includes(REVOKED) }
-      }),
+    // The rows are read at once: a removed device loses its fingerprint and then its row between two reads.
+    const all = await rows.evaluateAll((elements) =>
+      elements.map((row) => ({
+        text: row.textContent,
+        label: row.querySelector('[role="group"]')?.getAttribute('aria-label') ?? '',
+      })),
     )
+    return all.map(({ text, label }) => ({
+      fingerprint: label === '' ? '' : readFingerprint(label),
+      isThis: text.includes(THIS_DEVICE),
+      isRevoked: text.includes(REVOKED),
+    }))
   }
 
   /** Expects the list to hold this many devices that are not revoked. */

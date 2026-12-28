@@ -41,7 +41,7 @@ func (s *RunningSource) RunRefresh(work func(ctx context.Context)) {
 // OpenRunningProvider returns the provider of the plugin with the function that releases the plugin, and
 // false where the process of the plugin does not run. The plugin is never started.
 func (s *RunningSource) OpenRunningProvider(ctx context.Context, pluginID string) (connectionport.Provider, func(), bool) {
-	holder := plugin.GetHolder(ctx, "call provider")
+	holder := plugin.GetHolder(ctx, plugin.Purpose{Text: "lease.callProvider"})
 	endpoint, isRunning := s.host.AcquireRunningForQuestion(pluginID, holder)
 	if !isRunning {
 		return nil, nil, false

@@ -36,18 +36,18 @@ func TestOpenPluginSortsTheFailureToActivate(t *testing.T) {
 	sorted := &plugin.UnavailableError{PluginID: "md.numen.a", Reason: plugin.Disabled}
 	crash := errors.New("exit status 1")
 
-	_, _, err := Open(t.Context(), refusingHost{err: crash}, "md.numen.a", "search", numenv1connect.NewSearchSourceServiceClient)
+	_, _, err := Open(t.Context(), refusingHost{err: crash}, "md.numen.a", plugin.Purpose{Text: "search"}, numenv1connect.NewSearchSourceServiceClient)
 	var failed *plugin.UnavailableError
 	if !errors.As(err, &failed) || failed.Reason != plugin.Failed || failed.PluginID != "md.numen.a" || !errors.Is(err, crash) {
 		t.Errorf("a crash is %v, want the plugin failed with the crash as its cause", err)
 	}
 
-	_, _, err = Open(t.Context(), refusingHost{err: sorted}, "md.numen.a", "search", numenv1connect.NewSearchSourceServiceClient)
+	_, _, err = Open(t.Context(), refusingHost{err: sorted}, "md.numen.a", plugin.Purpose{Text: "search"}, numenv1connect.NewSearchSourceServiceClient)
 	if !errors.Is(err, sorted) {
 		t.Errorf("a disabled plugin is %v, want it as the host said", err)
 	}
 
-	_, _, err = Open(t.Context(), refusingHost{err: context.Canceled}, "md.numen.a", "search", numenv1connect.NewSearchSourceServiceClient)
+	_, _, err = Open(t.Context(), refusingHost{err: context.Canceled}, "md.numen.a", plugin.Purpose{Text: "search"}, numenv1connect.NewSearchSourceServiceClient)
 	if !errors.Is(err, context.Canceled) || errors.Is(err, domain.ErrUnavailable) {
 		t.Errorf("a canceled activation is %v, want the cancellation alone", err)
 	}
@@ -78,7 +78,7 @@ func TestALeaseOpenedForAQuestionIsReturnedAsAQuestion(t *testing.T) {
 		Host: host, PluginID: "org.example.atlas", NewClient: numenv1connect.NewSearchSourceServiceClient,
 	}
 
-	_, lease, err := service.OpenForQuestion(t.Context(), "describe search source")
+	_, lease, err := service.OpenForQuestion(t.Context(), plugin.Purpose{Text: "describe search source"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestALeaseOpenedForAQuestionIsReturnedAsAQuestion(t *testing.T) {
 func TestALeaseOpenedForAUseIsReturnedAsAUse(t *testing.T) {
 	host := &leaseHost{}
 
-	_, lease, err := Open(t.Context(), host, "org.example.atlas", "search", numenv1connect.NewSearchSourceServiceClient)
+	_, lease, err := Open(t.Context(), host, "org.example.atlas", plugin.Purpose{Text: "search"}, numenv1connect.NewSearchSourceServiceClient)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestALeaseIsHeldAndReturnedInTheNameOfTheCaller(t *testing.T) {
 	host := &holdingHost{}
 	ctx := plugin.WithCaller(t.Context(), plugin.Caller{PluginID: "org.example.orchard", ConnectionID: "conn-keeper"})
 
-	_, lease, err := Open(ctx, host, "org.example.atlas", "search", numenv1connect.NewSearchSourceServiceClient)
+	_, lease, err := Open(ctx, host, "org.example.atlas", plugin.Purpose{Text: "search"}, numenv1connect.NewSearchSourceServiceClient)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,15 +146,15 @@ func TestALeaseIsHeldAndReturnedInTheNameOfTheCaller(t *testing.T) {
 
 func TestALeaseWithoutACallerIsHeldByNumenForThePurposeOfTheContext(t *testing.T) {
 	host := &holdingHost{}
-	ctx := plugin.WithPurpose(t.Context(), "refresh the lists of Orchard")
+	ctx := plugin.WithPurpose(t.Context(), plugin.Purpose{Text: "lease.refreshLists", Params: map[string]string{"name": "Orchard"}})
 
-	_, lease, err := Open(ctx, host, "org.example.atlas", "call provider", numenv1connect.NewSearchSourceServiceClient)
+	_, lease, err := Open(ctx, host, "org.example.atlas", plugin.Purpose{Text: "lease.callProvider"}, numenv1connect.NewSearchSourceServiceClient)
 	if err != nil {
 		t.Fatal(err)
 	}
 	lease.Release()
 
-	want := plugin.Holder{Who: plugin.WhoNumen, Why: "refresh the lists of Orchard"}
+	want := plugin.Holder{Who: plugin.WhoNumen, Why: "lease.refreshLists", Params: map[string]string{"name": "Orchard"}}
 	if len(host.taken) != 1 || !reflect.DeepEqual(host.taken[0], want) {
 		t.Errorf("taken by %+v, want %+v", host.taken, want)
 	}

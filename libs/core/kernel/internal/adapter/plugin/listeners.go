@@ -297,7 +297,7 @@ func (l *Listeners) closeAll() {
 
 func (l *Listeners) createTarget(pluginID, name string) portproxy.Target {
 	return func(ctx context.Context) (string, func(), error) {
-		holder := plugindomain.Holder{Who: plugindomain.WhoListeners, Why: "forward a connection to " + name}
+		holder := plugindomain.Holder{Who: plugindomain.WhoListeners, Why: "lease.forwardConnection", Params: map[string]string{"listener": name}}
 		endpoint, err := l.activator.EnsureActive(withoutProvisioning(ctx), pluginID, holder)
 		isReported := l.failures.MarkTargetResult(pluginID, err)
 		if err != nil {

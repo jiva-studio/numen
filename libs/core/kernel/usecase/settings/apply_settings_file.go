@@ -25,7 +25,7 @@ type ApplySettingsFile struct {
 // notices reading the file raised.
 type AppliedSettings struct {
 	Compute machine.ResolvedCompute
-	Notices []string
+	Notices []settingsdomain.Notice
 }
 
 // NewApplySettingsFile makes the use case.

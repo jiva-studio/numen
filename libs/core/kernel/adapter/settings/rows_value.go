@@ -1,8 +1,6 @@
 package settings
 
 import (
-	"fmt"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -19,7 +17,7 @@ func (f *File) dropInvalidRows(owner string, settings []manifest.Setting, regist
 		}
 		remainder, issues := settingsdomain.FilterRows(declared, registries, list)
 		for _, issue := range issues {
-			f.AddNotice(fmt.Sprintf("numen.json: %s.%s row %d: %s; the row is ignored", owner, declared.Key, issue.Index, issue.Reason))
+			f.addRowNotice(owner+"."+declared.Key, issue)
 		}
 		f.Plugins[owner][declared.Key] = remainder
 	}

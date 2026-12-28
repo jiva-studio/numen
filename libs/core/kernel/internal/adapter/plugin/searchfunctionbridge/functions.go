@@ -10,6 +10,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
@@ -63,7 +64,8 @@ func (f Functions) FindDocuments(ctx context.Context, call searchquery.FunctionC
 const maxLimit = 1 << 30
 
 func (f Functions) open(ctx context.Context, call searchquery.FunctionCall) (numenv1connect.SearchFunctionServiceClient, *bridge.Lease, error) {
-	client, lease, err := bridge.Open(ctx, f.activator, call.PluginID, "search function "+call.Function, numenv1connect.NewSearchFunctionServiceClient)
+	purpose := plugin.Purpose{Text: "lease.searchFunction", Params: map[string]string{"function": call.Function}}
+	client, lease, err := bridge.Open(ctx, f.activator, call.PluginID, purpose, numenv1connect.NewSearchFunctionServiceClient)
 	if err != nil {
 		return nil, nil, fmt.Errorf("start plugin %s: %w", call.PluginID, err)
 	}

@@ -2,7 +2,7 @@ package settings_test
 
 import (
 	"errors"
-	"slices"
+	"reflect"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
@@ -24,14 +24,14 @@ func TestApplySettingsFileAppliesTheResolvedProfileToTheHost(t *testing.T) {
 	host := &pluginHost{}
 	file := hostFile{read: settingsdomain.HostSettings{
 		Plugins: map[string]map[string]any{"org.example.scans": {"depth": 2.0}},
-		Profile: machine.ProfileEco, Device: "cpu", Notices: []string{"The settings file was upgraded."},
+		Profile: machine.ProfileEco, Device: "cpu", Notices: []settingsdomain.Notice{{Text: "settings.connectionsNotList"}},
 	}}
 
 	applied, err := newApplySettingsFile(host, file, getEightCores()).Execute(t.Context())
 
 	resolved := machine.ResolveCompute(machine.ProfileEco, machine.Specs(getEightCores()))
 	want := plugin.Performance{Provider: "cpu", Profile: resolved.Profile, Threads: resolved.CoreBudget, Nice: resolved.Nice}
-	if err != nil || applied.Compute != resolved || !slices.Equal(applied.Notices, file.read.Notices) {
+	if err != nil || applied.Compute != resolved || !reflect.DeepEqual(applied.Notices, file.read.Notices) {
 		t.Fatalf("applied = %+v, err = %v", applied, err)
 	}
 	if host.latest != want || host.settings["org.example.scans"]["depth"] != 2.0 || host.persist == nil {

@@ -558,6 +558,58 @@ describe('SettingsScreen with an identity without backup', () => {
   })
 })
 
+describe('SettingsScreen with an identity without backup that nothing depends on', () => {
+  const UNUSED = {
+    isBackedUp: false,
+    subscription: createSubscription('none'),
+    hasNoSyncedVault: true,
+  }
+  const hasWordsRow = (screen: VueWrapper): boolean => screen.find('[data-testid="show-recovery-words"]').exists()
+
+  it('does not ask for the backup', async () => {
+    const { screen } = await openSettings(UNUSED)
+
+    expect(screen.text()).not.toContain('Back up your identity')
+  })
+
+  it('opens the kept words from a row of the Account page', async () => {
+    const { screen } = await openSettings(UNUSED, ['account'])
+
+    await tap('Recovery words')
+
+    expect(getTitle(screen)).toBe('Recovery words')
+    expect(screen.get('[data-testid="recovery-words"]').text()).toContain(RECOVERY_WORDS[11])
+  })
+
+  it('asks for the backup in place of the row once a vault is synced', async () => {
+    const { screen, plugin } = await openSettings(UNUSED, ['account'])
+    expect(hasWordsRow(screen)).toBe(true)
+
+    ;(await waitForStream(plugin)).send(
+      createStatusChange({ vaults: [createWireVault({ id: PHONE_VAULT_ID, state: 'connected' })] }),
+    )
+    await flushPromises()
+
+    expect(screen.text()).toContain('Back up your identity')
+    expect(hasWordsRow(screen)).toBe(false)
+  })
+
+  it('has the row on the Account page once the person dismissed the problem', async () => {
+    const { screen } = await openSettings({ isBackedUp: false }, ['account'])
+    expect(hasWordsRow(screen)).toBe(false)
+
+    await tap('Dismiss: Back up your identity')
+
+    expect(hasWordsRow(screen)).toBe(true)
+  })
+
+  it('has no row for the words of an identity with a backup', async () => {
+    const { screen } = await openSettings({ ...UNUSED, isBackedUp: true }, ['account'])
+
+    expect(hasWordsRow(screen)).toBe(false)
+  })
+})
+
 describe('SettingsScreen syncing the vaults of the phone', () => {
   async function openSync(setup: PhoneSetup = {}) {
     const opened = await openSettings(setup, ['sync'])

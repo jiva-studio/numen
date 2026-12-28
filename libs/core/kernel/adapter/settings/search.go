@@ -142,7 +142,7 @@ func dropInvalidAppRows(f *File, registries settingsdomain.Registries) {
 	}
 	remainder, issues := settingsdomain.FilterRows(declared, registries, f.Search.Reranking)
 	for _, issue := range issues {
-		f.AddNotice(fmt.Sprintf("numen.json: %s.%s row %d: %s; the row is ignored", settingsdomain.AppOwner, keyReranking, issue.Index, issue.Reason))
+		f.addRowNotice(settingsdomain.AppOwner+"."+keyReranking, issue)
 	}
 	f.Search.Reranking = remainder
 }

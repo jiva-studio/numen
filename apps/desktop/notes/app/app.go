@@ -149,7 +149,9 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 		return err
 	}
 	pages, installation := displayed.pages, displayed.opened
-	installation.Report(applied.Notices)
+	for index, notice := range applied.Notices {
+		installation.Report(index, notice)
+	}
 
 	shutdownSeq := newShutdownSequence(
 		stop, pluginsStop, installation, reportShutdown(os.Stderr, cfg, services.Resources, "", "Numen could not close the vault"),

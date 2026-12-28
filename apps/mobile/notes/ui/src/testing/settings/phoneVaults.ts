@@ -46,10 +46,10 @@ export function createPhoneVaults() {
 
 /**
  * The vaults the status stream of Numen Sync reports: Garden, synced at 09:40 unless it is not connected, and Recipes,
- * synced at 09:38. A vault connected is reported again as syncing.
+ * synced at 09:38, or none with `hasNoSyncedVault`. A vault connected is reported again as syncing.
  */
-export function createWiredStatus(isConnected: boolean) {
-  const vaults: WireVault[] = [
+export function createWiredStatus(isConnected: boolean, hasNoSyncedVault = false) {
+  const vaults: WireVault[] = hasNoSyncedVault ? [] : [
     createWireVault({
       name: 'Garden',
       state: isConnected ? 'connected' : 'notConnected',

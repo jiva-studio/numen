@@ -60,7 +60,7 @@ func (r Reader) Read(ctx context.Context, v domain.Vault, key source.PluginKey, 
 	if !r.canRead(key.Owner) {
 		return source.PluginText{}, source.ErrPluginSourceUnavailable
 	}
-	holder := plugin.GetHolder(ctx, "read indexed text")
+	holder := plugin.GetHolder(ctx, plugin.Purpose{Text: "lease.readIndexedText"})
 	endpoint, err := r.activation.EnsureActive(ctx, key.Owner, holder)
 	if err != nil {
 		return source.PluginText{}, bridge.ConvertActivationError(key.Owner, err)

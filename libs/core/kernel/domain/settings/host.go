@@ -6,5 +6,5 @@ type HostSettings struct {
 	Plugins map[string]map[string]any
 	Profile string
 	Device  string
-	Notices []string
+	Notices []Notice
 }

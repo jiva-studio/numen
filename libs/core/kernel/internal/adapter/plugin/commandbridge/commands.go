@@ -42,7 +42,8 @@ func Open(host Host) Commands {
 func (c Commands) RunCommand(
 	ctx context.Context, call plugin.CommandCall,
 ) (result plugin.CommandResult, err error) {
-	client, lease, err := bridge.Open(ctx, c.host, call.PluginID, "run command "+call.Command, numenv1connect.NewPluginCommandServiceClient)
+	purpose := plugin.Purpose{Text: "lease.runCommand", Params: map[string]string{"command": call.Command}}
+	client, lease, err := bridge.Open(ctx, c.host, call.PluginID, purpose, numenv1connect.NewPluginCommandServiceClient)
 	if err != nil {
 		return plugin.CommandResult{}, err
 	}

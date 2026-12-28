@@ -36,9 +36,9 @@ export const TheVaultsWithEndedSubscription: Story = {
   },
 }
 
-/** An identity without a backup: a row above the vaults opens the Account page. */
+/** A synced vault and an identity without a backup: a row above the vaults opens the Account page. */
 export const TheVaultsWithoutBackup: Story = {
-  parameters: { trouble: { health: [], hasNoBackup: true } },
+  parameters: { trouble: { health: [], hasNoBackup: true, isVaultSynced: true } },
   play: async ({ canvasElement }) => {
     await openProblems(canvasElement, [/^Back up your identity/])
   },

@@ -54,7 +54,7 @@ func (r *Retry) RetryPlugin(ctx context.Context, pluginID string) (*plugindomain
 	r.failures.ForgetTargetReport(pluginID)
 	defer r.listeners.RefreshListeners(ctx, pluginID)
 
-	holder := plugindomain.GetHolder(ctx, "start again after a failure")
+	holder := plugindomain.GetHolder(ctx, plugindomain.Purpose{Text: "lease.restart"})
 	endpoint, err := r.activator.EnsureActive(withoutProvisioning(ctx), pluginID, holder)
 	if err == nil {
 		r.activator.Release(pluginID, endpoint.Token, holder)

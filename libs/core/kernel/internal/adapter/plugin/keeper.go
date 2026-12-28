@@ -14,7 +14,7 @@ import (
 )
 
 func newPersistentHolder() plugindomain.Holder {
-	return plugindomain.Holder{Who: plugindomain.WhoPersistent, Why: "stay running"}
+	return plugindomain.Holder{Who: plugindomain.WhoPersistent, Why: "lease.keepRunning"}
 }
 
 type heldStarter interface {

@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -17,10 +18,14 @@ const RowConnectionKey = "connection"
 // rowIdentity is the connection and the options of a row, written in the order of their keys.
 type rowIdentity struct{ connection, options string }
 
-// RowIssue is a row of a setting of rows that is left out: its place in the list, from 1, and why.
+// ErrRepeatedRow is a row whose connection and options are those of a row before it.
+var ErrRepeatedRow = errors.New("the connection and its options are in a row before")
+
+// RowIssue is a row of a setting of rows that is left out: its place in the list, from 1, and why. The reason of a
+// row beyond max is a *RangeError.
 type RowIssue struct {
 	Index  int
-	Reason string
+	Reason error
 }
 
 func checkRows(declared manifest.Setting, registries Registries, value any) error {
@@ -39,7 +44,7 @@ func checkRows(declared manifest.Setting, registries Registries, value any) erro
 			return fmt.Errorf("row %d: %w", index+1, err)
 		}
 		if pairs[identity] {
-			return fmt.Errorf("row %d: %w: the connection and its options are in a row before", index+1, ErrWrongType)
+			return fmt.Errorf("row %d: %w: %w", index+1, ErrWrongType, ErrRepeatedRow)
 		}
 		pairs[identity] = true
 	}
@@ -55,18 +60,16 @@ func FilterRows(declared manifest.Setting, registries Registries, list []any) ([
 	var issues []RowIssue
 	pairs := map[rowIdentity]bool{}
 	for index, row := range list {
-		identity, err := readRow(row, known, isListed)
-		reason := ""
+		identity, reason := readRow(row, known, isListed)
 		switch {
-		case err != nil:
-			reason = err.Error()
+		case reason != nil:
 		case pairs[identity]:
-			reason = "the connection and its options are in a row before"
+			reason = ErrRepeatedRow
 		case declared.Max != nil && float64(len(remainder)) >= *declared.Max:
-			reason = fmt.Sprintf("more than %v rows", *declared.Max)
+			reason = &RangeError{Number: fmt.Sprint(len(remainder) + 1), Min: "0", Max: fmt.Sprint(*declared.Max)}
 		}
-		if reason != "" {
-			issues = append(issues, RowIssue{Index: index + 1, Reason: strings.TrimSpace(reason)})
+		if reason != nil {
+			issues = append(issues, RowIssue{Index: index + 1, Reason: reason})
 			continue
 		}
 		pairs[identity] = true
@@ -126,7 +129,7 @@ func readRow(row any, known knownConnections, isListed bool) (rowIdentity, error
 		fmt.Fprintf(&options, "%q=%q;", key, text)
 	}
 	if isListed && !known.has(connectionID) {
-		return rowIdentity{}, fmt.Errorf("%q is %w the connections", connectionID, ErrNotAnOption)
+		return rowIdentity{}, &OptionError{Value: connectionID, Registry: RegistryConnections}
 	}
 	return rowIdentity{connection: connectionID, options: options.String()}, nil
 }
@@ -149,6 +152,9 @@ func readRowText(object map[string]any, key string, isRequired bool) (string, er
 	return text, nil
 }
 
+// ErrNotDiscoverable is ErrUndeclared for a key of discover that names no setting of rows with connections to discover.
+var ErrNotDiscoverable = fmt.Errorf("%w that discovers connections", ErrUndeclared)
+
 func checkDiscover(settings []manifest.Setting, value any) error {
 	if value == nil {
 		return nil
@@ -162,7 +168,7 @@ func checkDiscover(settings []manifest.Setting, value any) error {
 			return one.Key == key && one.Type == manifest.SettingTypeConnections && one.Discover
 		})
 		if !isDiscoverable {
-			return fmt.Errorf("%s: %w that discovers connections", key, ErrUndeclared)
+			return fmt.Errorf("%s: %w", key, ErrNotDiscoverable)
 		}
 		if _, isBool := choices[key].(bool); !isBool {
 			return fmt.Errorf("%s: %w: expected true or false", key, ErrWrongType)
