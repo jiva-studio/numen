@@ -31,6 +31,7 @@
   "identity.failures.noKeptWords": "This device keeps no recovery words.",
   "identity.failures.linkTextInvalid": "This code is not a link of Numen.",
   "identity.failures.linkActive": "Another link is in progress.",
+  "identity.failures.noLink": "No link is in progress.",
   "identity.failures.lastDevice": "The last device of the identity cannot be revoked.",
   "identity.failures.revokeRaced": "A device was added while you revoked. Check the list.",
   "identity.failures.notAllowedThisDevice": "This device cannot revoke itself.",

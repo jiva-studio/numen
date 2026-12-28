@@ -49,7 +49,7 @@ type Result struct {
 
 // QueryProblem is one problem of a query as the tab shows it. Line and Column count from 1 over the query; a
 // problem of the note outside its query is at line 1, column 1, and a problem of a provider has 0 for both.
-// Message is a key of the texts of the plugin or of the core with the values of Params, or a text.
+// Message is a key of the texts of the plugin or of libs/shared/protocol/texts with the values of Params, or a text.
 type QueryProblem struct {
 	Line       int               `json:"line"`
 	Column     int               `json:"column"`

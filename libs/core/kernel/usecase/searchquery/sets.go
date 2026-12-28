@@ -45,7 +45,7 @@ func (r *documentReader) findSets(ctx context.Context) error {
 func (r *documentReader) findSet(ctx context.Context, s searchquery.SetCondition) (map[string]bool, error) {
 	if _, isLink := searchquery.FindLinkFunction(s.Function); isLink {
 		if r.links == nil {
-			return nil, ErrNoLinks
+			return nil, searchquery.ErrNoLinks
 		}
 		return r.links.findLinkSet(ctx, s)
 	}

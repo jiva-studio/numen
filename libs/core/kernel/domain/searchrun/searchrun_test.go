@@ -121,6 +121,7 @@ func TestReadProblemsNamesWhyAValidQueryFailed(t *testing.T) {
 			searchrun.Problem{Message: "searchQuery.functionFailed", Params: map[string]string{"function": "shelved", "reason": "unavailable"}},
 		},
 		"no source of meaning": {searchquery.ErrNoMeaningSource, searchrun.Problem{Message: "searchQuery.noMeaningSource"}},
+		"no links":             {searchquery.ErrNoLinks, searchrun.Problem{Message: "searchQuery.noLinks"}},
 		"no reranker":          {searchquery.ErrNoReranker, searchrun.Problem{Message: "searchQuery.noReranker"}},
 	} {
 		if got := searchrun.ReadProblems(fmt.Errorf("run: %w", c.err)); !reflect.DeepEqual(got, []searchrun.Problem{c.want}) {

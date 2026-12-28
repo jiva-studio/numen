@@ -7,6 +7,8 @@ var (
 	ErrLimitExceeded = errors.New("the query exceeds a limit")
 	// ErrNoMeaningSource is returned for a query with a meaning term while no plugin supplies a source of meaning.
 	ErrNoMeaningSource = errors.New("the query uses meaning, and the installation has no source of meaning")
+	// ErrNoLinks is a query with a link function in an installation that reads no links.
+	ErrNoLinks = errors.New("the query uses a link function, and the installation reads no links")
 )
 
 // LimitError is a query that exceeds a limit. Message is a key of the sentences of libs/shared/protocol/texts with

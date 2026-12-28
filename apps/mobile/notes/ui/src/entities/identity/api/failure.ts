@@ -11,6 +11,7 @@ const FAILURE_TEXTS: Readonly<Partial<Record<IdentityFailure['error'], TextKey>>
   noKeptWords: 'identity.failures.noKeptWords',
   linkTextInvalid: 'identity.failures.linkTextInvalid',
   linkActive: 'identity.failures.linkActive',
+  noLink: 'identity.failures.noLink',
   lastDevice: 'identity.failures.lastDevice',
   revokeRaced: 'identity.failures.revokeRaced',
   notAllowedThisDevice: 'identity.failures.notAllowedThisDevice',

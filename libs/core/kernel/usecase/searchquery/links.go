@@ -10,9 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// ErrNoLinks is a query with a link function in an installation that reads no links.
-var ErrNoLinks = errors.New("the query uses a link function, and the installation reads no links")
-
 const (
 	messageAmbiguousTarget   = "searchQuery.ambiguousTarget"
 	messageNotNote           = "searchQuery.targetNotNote"

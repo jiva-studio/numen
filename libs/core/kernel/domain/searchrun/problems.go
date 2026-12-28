@@ -9,6 +9,7 @@ import (
 // The messages of the queries that failed as a whole.
 const (
 	messageNoMeaningSource = "searchQuery.noMeaningSource"
+	messageNoLinks         = "searchQuery.noLinks"
 	messageNoReranker      = "searchQuery.noReranker"
 	messageRerankFailed    = "searchQuery.rerankFailed"
 	messageFunctionFailed  = "searchQuery.functionFailed"
@@ -46,6 +47,8 @@ func newFailureProblem(err error) Problem {
 	switch {
 	case errors.Is(err, searchquery.ErrNoMeaningSource):
 		return Problem{Message: messageNoMeaningSource}
+	case errors.Is(err, searchquery.ErrNoLinks):
+		return Problem{Message: messageNoLinks}
 	case errors.Is(err, searchquery.ErrNoReranker):
 		return Problem{Message: messageNoReranker}
 	}

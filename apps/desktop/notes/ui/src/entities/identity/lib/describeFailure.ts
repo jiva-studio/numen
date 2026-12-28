@@ -14,6 +14,7 @@ const FAILURE_KEYS = {
   unknownDevice: 'devices.unknown',
   linkTextInvalid: 'link.invalidText',
   linkActive: 'link.active',
+  noLink: 'link.none',
   noKeptWords: 'identity.noKeptWords',
 } as const satisfies Partial<Record<IdentityErrorCode, string>>
 

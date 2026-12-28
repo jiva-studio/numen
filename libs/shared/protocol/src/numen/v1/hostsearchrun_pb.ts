@@ -288,7 +288,7 @@ export type SearchProblem = Message<"numen.v1.SearchProblem"> & {
 
   /**
    * The values of the parameters of message, where it is a key of the locale
-   * files of the core.
+   * files in libs/shared/protocol/texts.
    *
    * @generated from field: map<string, string> params = 7;
    */

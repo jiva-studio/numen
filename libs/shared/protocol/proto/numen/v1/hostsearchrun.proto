@@ -118,7 +118,7 @@ message SearchProblem {
   int32 end_column = 6;
 
   // The values of the parameters of message, where it is a key of the locale
-  // files of the core.
+  // files in libs/shared/protocol/texts.
   map<string, string> params = 7;
 }
 

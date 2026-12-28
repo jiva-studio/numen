@@ -31,6 +31,7 @@
   "identity.failures.noKeptWords": "На этом устройстве нет слов восстановления.",
   "identity.failures.linkTextInvalid": "Это не код привязки Numen.",
   "identity.failures.linkActive": "Уже идёт другая привязка.",
+  "identity.failures.noLink": "Привязка сейчас не идёт.",
   "identity.failures.lastDevice": "Нельзя удалить последнее устройство идентичности.",
   "identity.failures.revokeRaced": "Во время удаления добавилось новое устройство. Проверьте список.",
   "identity.failures.notAllowedThisDevice": "Устройство не может удалить само себя.",

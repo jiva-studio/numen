@@ -3,11 +3,9 @@ import ru from '@numen/protocol/texts/locales/ru.json'
 import type { Failure, Result } from '@numen/result'
 import type { TextRange } from './types'
 
-type SearchProblemTexts = Readonly<Record<string, string>>
-
 // SEARCH_PROBLEM_TEXTS is the locale files of the problems of a query of the search language: the core
 // names a sentence of them by its key.
-export const SEARCH_PROBLEM_TEXTS: Readonly<Record<'en' | 'ru', SearchProblemTexts>> = { en, ru }
+export const SEARCH_PROBLEM_TEXTS = { en, ru }
 
 // ExtensionStats is the sources of one file extension and how many chunks that can carry a vector
 // belong to them. The extension is in lower case, without the dot, and empty for a source with none.
