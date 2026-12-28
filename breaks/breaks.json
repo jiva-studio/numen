@@ -1,0 +1,52 @@
+[
+ {
+  "id": "b2",
+  "rule": "outcomes of the batches before a failure",
+  "file": "backend/usecase/commit/commit.go",
+  "find": "committed, err := run.execute(ctx, batch)\n\t\tif err != nil {\n\t\t\treturn outcomes, err",
+  "put": "committed, err := run.execute(ctx, batch)\n\t\tif err != nil {\n\t\t\treturn nil, err",
+  "pkgs": [
+   "./backend/usecase/commit"
+  ]
+ },
+ {
+  "id": "c2",
+  "rule": "a sent file has its text as base",
+  "file": "backend/usecase/commit/batch.go",
+  "find": "BaseHash: meta.Hash, HeadRev: nil",
+  "put": "BaseHash: \"\", HeadRev: nil",
+  "pkgs": [
+   "./backend/usecase/commit"
+  ]
+ },
+ {
+  "id": "f12a",
+  "rule": "a file back in time is no removal",
+  "file": "backend/usecase/localchanges/detect.go",
+  "find": "if err == nil {\n\t\treturn sighted[strings.ToLower(record.Path)], nil",
+  "put": "if err == nil {\n\t\treturn true, nil",
+  "pkgs": [
+   "./backend/usecase/localchanges"
+  ]
+ },
+ {
+  "id": "f12c",
+  "rule": "a file back in the list is no removal",
+  "file": "backend/usecase/localchanges/detect.go",
+  "find": "kept[record.Path] = first\n",
+  "put": "kept[record.Path] = first\n\t\tmaps.Copy(kept, since)\n",
+  "pkgs": [
+   "./backend/usecase/localchanges"
+  ]
+ },
+ {
+  "id": "f19",
+  "rule": "few removals do not pause",
+  "file": "backend/usecase/deletions/deletions.go",
+  "find": "count >= note.MassDeleteMinFiles && count",
+  "put": "count >= note.MassDeleteMinFiles || count",
+  "pkgs": [
+   "./backend/usecase/deletions"
+  ]
+ }
+]
