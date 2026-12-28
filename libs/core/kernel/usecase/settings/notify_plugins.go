@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
@@ -45,23 +44,23 @@ func NewNotifyPlugins(deps NotifyPluginsDeps) *NotifyPlugins {
 	}
 }
 
-// Execute gives the plugins a batch of changed settings: their own settings and the
-// performance profile. A failure is reported and the rest of the batch is still given.
+// Execute gives the plugins a batch of changed settings: their own settings, the performance profile and
+// the chosen providers. A failure is reported and the rest of the batch is still given.
 func (u *NotifyPlugins) Execute(ctx context.Context, batch []settingsdomain.Setting) {
 	u.updatePluginSettings(ctx, batch)
 	defer u.signal()
-	for _, one := range batch {
-		if len(one.Path) != 3 || !settingsdomain.IsAppPath(one.Path) || one.Path[1] != "performance" {
-			continue
-		}
-		performance, err := u.readPerformance()
-		if err != nil {
-			u.report(fmt.Errorf("read performance settings: %w", err))
-			return
-		}
-		u.config.SetPerformance(ctx, performance)
+	if !slices.ContainsFunc(batch, isAppEntry) {
 		return
 	}
+	read, err := u.settings.ReadHostSettings()
+	if err != nil {
+		u.report(fmt.Errorf("read the settings of the application: %w", err))
+		return
+	}
+	if slices.ContainsFunc(batch, isPerformanceEntry) {
+		u.config.SetPerformance(ctx, getPluginPerformance(u.resolve.Execute(read.Profile), read.Device))
+	}
+	u.config.SetProviderSettings(ctx, read.Providers)
 }
 
 func (u *NotifyPlugins) updatePluginSettings(ctx context.Context, entries []settingsdomain.Setting) {
@@ -89,10 +88,10 @@ func isEnabledEntry(one settingsdomain.Setting) bool {
 	return len(one.Path) == 2 && one.Path[1] == settingsdomain.HostFieldEnabled
 }
 
-func (u *NotifyPlugins) readPerformance() (plugindomain.Performance, error) {
-	read, err := u.settings.ReadHostSettings()
-	if err != nil {
-		return plugindomain.Performance{}, err
-	}
-	return getPluginPerformance(u.resolve.Execute(read.Profile), read.Device), nil
+func isAppEntry(one settingsdomain.Setting) bool {
+	return len(one.Path) == 3 && settingsdomain.IsAppPath(one.Path)
+}
+
+func isPerformanceEntry(one settingsdomain.Setting) bool {
+	return isAppEntry(one) && one.Path[1] == "performance"
 }

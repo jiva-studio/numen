@@ -10,7 +10,7 @@ import (
 )
 
 // importingFiles is what a drop is called in the list of what is being done.
-const importingFiles = "import files"
+const importingFiles = "import-files"
 
 // WriteGate admits the writes a window waits for before it closes.
 type WriteGate interface {

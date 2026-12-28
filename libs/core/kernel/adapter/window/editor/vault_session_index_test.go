@@ -139,7 +139,7 @@ func findUpdateIndexTask(t *testing.T, f *going) *v1.Task {
 		t.Fatalf("the tasks stream never opened: %v", tasks.Err())
 	}
 	for _, item := range tasks.Msg().GetTasks() {
-		if item.GetId() == "update index" {
+		if item.GetId() == "update-index" {
 			return item
 		}
 	}

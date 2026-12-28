@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { effectScope, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
-import { browserTimer } from '@numen/mobile-ui'
+import { browserTimer, type Timer } from '@numen/mobile-ui'
 import { asFailure, asValue } from '@numen/result'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import type { FileTextApi } from '../api/fileText'
@@ -12,7 +12,7 @@ const scopes: ReturnType<typeof effectScope>[] = []
 
 const NO_CONNECTION = 'no connection can transcribe speech'
 
-async function openRecording(api: Partial<FileTextApi>) {
+async function openRecording(api: Partial<FileTextApi>, timer: Timer = browserTimer) {
   const failures: ActionFailure[] = []
   const scope = effectScope()
   scopes.push(scope)
@@ -23,7 +23,7 @@ async function openRecording(api: Partial<FileTextApi>) {
   }
   const path = ref('Talks/Kirtan.m4a')
   const page = scope.run(() =>
-    useFileText(calls, browserTimer, path, (failure) => failures.push(failure)),
+    useFileText(calls, timer, path, (failure) => failures.push(failure)),
   )
   if (page === undefined) throw new Error('the scope ran nothing')
   await flushPromises()
@@ -62,6 +62,33 @@ describe('useFileText', () => {
     await flushPromises()
 
     expect(failures).toStrictEqual([])
+  })
+
+  it('follows a transcript that is still written until it is whole', async () => {
+    const written = [
+      { text: '', isWhole: false },
+      { text: 'The first part.', isWhole: false },
+      { text: 'The first part. The second part.', isWhole: true },
+    ]
+    const waiting: (() => void)[] = []
+    const timer: Timer = { start: (run) => waiting.push(run), stop: () => undefined }
+    const { page } = await openRecording(
+      { readTranscript: async () => asValue(written.shift() ?? null) },
+      timer,
+    )
+    const shown = [page.state.value]
+
+    for (let run = waiting.shift(); run; run = waiting.shift()) {
+      run()
+      await flushPromises()
+      shown.push(page.state.value)
+    }
+
+    expect(shown).toStrictEqual([
+      { kind: 'pending' },
+      { kind: 'text', text: 'The first part.' },
+      { kind: 'text', text: 'The first part. The second part.' },
+    ])
   })
 
   it('keeps the reason on the page when the text could not be read', async () => {

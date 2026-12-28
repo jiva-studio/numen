@@ -3,10 +3,12 @@ package service
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/dictation"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/speechlanguage"
 )
 
 // Dictate recognizes the speech of the audio session the request names on the Compute server and sends its text
@@ -22,6 +24,8 @@ func (p *provider) Dictate(ctx context.Context, _ connection.Call, request *spee
 		return nil
 	case sendErr != nil:
 		return sendErr
+	case errors.Is(err, speechlanguage.ErrUnsupported):
+		return connection.NewTryNextError(connection.ReasonInvalidRequest, time.Second)
 	case errors.Is(err, dictation.ErrNoAudio), errors.Is(err, dictation.ErrUnsupportedFormat):
 		return connection.NewStopError(connection.ReasonInvalidRequest)
 	}

@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createManualTimer } from '@/shared/fixtures/timer'
@@ -86,6 +86,18 @@ describe('an open field', () => {
     await swipeDown(field.get('textarea'))
     expect(field.emitted('update:open')).toEqual([[false]])
     expect(field.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('follows the finger, and goes back when the touch is taken away', async () => {
+    const { field } = createMessageField({ open: true, modelValue: 'peas' })
+    const text = field.get('textarea')
+    const getProgress = () => field.element.style.getPropertyValue('--closing')
+    await text.trigger('pointerdown', { clientY: 100, pointerType: 'touch' })
+    await text.trigger('pointermove', { clientY: 118 })
+    expect(Number(getProgress())).toBeCloseTo(0.25)
+    await text.trigger('pointercancel')
+    expect(getProgress()).toBe('')
+    expect(field.emitted('update:open')).toBeUndefined()
   })
 
   it('stays open when a mouse is dragged over its text', async () => {
@@ -354,24 +366,28 @@ describe('a field closed while a dictation runs', () => {
 })
 
 describe('the words of a dictation', () => {
-  const WORD = '.dictation-preview__word'
+  const getDrawnText = (field: ReturnType<typeof createMessageField>['field']) =>
+    field.get('.dictation-preview').element.textContent
 
-  it('keeps the draft available and fades each new or revised recognition word', async () => {
+  it('are in the field at once, and drawn over it as a whole', async () => {
     const { field, hear } = createMessageField({ open: true, modelValue: 'Plan:' })
     const input = field.get('textarea')
-    await hear('Plan: buy ripe', 5)
-    expect(input.element.value).toBe('Plan: buy ripe')
-    expect(field.findAll(WORD).map((word) => word.text())).toEqual(['buy', 'ripe'])
-    expect(field.get('.dictation-preview').element.textContent).toBe(input.element.value)
+    for (const draft of ['Plan: buy ripe', 'Plan: buy ripe peas', 'Plan: buy red pears']) {
+      await hear(draft, 5)
+      expect(input.element.value).toBe(draft)
+      expect(getDrawnText(field)).toBe(draft)
+    }
+  })
 
-    await hear('Plan: buy ripe peas', 5)
-    expect(input.element.value).toBe('Plan: buy ripe peas')
-    expect(field.get(WORD).text()).toBe('peas')
-    expect(field.get('.dictation-preview').element.textContent).toBe(input.element.value)
-
-    await hear('Plan: buy ripe pears', 5)
-    expect(input.element.value).toBe('Plan: buy ripe pears')
-    expect(field.get(WORD).text()).toBe('pears')
+  it('keep the elements of the letters that still appear when the next words arrive', async () => {
+    const { field, hear } = createMessageField({ open: true })
+    const listLetters = () =>
+      field.findAll('.dictation-preview__letter').map(({ element }) => element)
+    await hear('buy ripe')
+    const letters = listLetters()
+    await hear('buy ripe peas')
+    expect(listLetters().slice(0, letters.length)).toEqual(letters)
+    expect(letters.every(({ isConnected }) => isConnected)).toBe(true)
   })
 
   it('lines the faded words up with the field scrolled to its last line', async () => {
@@ -400,13 +416,44 @@ describe('the words of a dictation', () => {
     expect(field.get('textarea').element.value).toBe('Buy peas')
   })
 
-  it('shows the letters of a word one after another', async () => {
+  it('appear one letter after another', async () => {
     const { field, hear } = createMessageField({ open: true })
     await hear('peas')
     const letters = field.findAll('.dictation-preview__letter')
     expect(letters.map((letter) => letter.text())).toEqual(['p', 'e', 'a', 's'])
     expect(letters.map((letter) => letter.attributes('style'))).toEqual(
-      ['0ms', '30ms', '60ms', '90ms'].map((delay) => `animation-delay: ${delay};`),
+      ['0ms', '60ms', '120ms', '180ms'].map((delay) => `animation-delay: ${delay};`),
     )
+  })
+})
+
+describe('Clear', () => {
+  const createWideField = async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100)
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      lineHeight: '24px',
+    } as CSSStyleDeclaration)
+    const created = createMessageField({ open: true, modelValue: 'peas and beans' })
+    await flushPromises()
+    vi.restoreAllMocks()
+    await created.field.get('.clear-button').trigger('click', { detail: 1 })
+    return created
+  }
+
+  it('empties the field at once, while its text is still drawn', async () => {
+    const { field } = await createWideField()
+    expect(field.emitted('update:modelValue')).toEqual([['']])
+    expect(field.get('textarea').element.value).toBe('')
+    const text = field.get('.cleared-text')
+    expect(text.text()).toBe('peas and beans')
+    expect(text.attributes('aria-hidden')).toBe('true')
+  })
+
+  it('drops the text once the field has shrunk', async () => {
+    const { field } = await createWideField()
+    await field.get('.cleared-text__still').trigger('animationend')
+    expect(field.find('.cleared-text').exists()).toBe(true)
+    await field.get('.cleared-text__box').trigger('animationend')
+    expect(field.find('.cleared-text').exists()).toBe(false)
   })
 })

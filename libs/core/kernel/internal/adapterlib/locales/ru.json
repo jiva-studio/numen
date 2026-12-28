@@ -203,6 +203,11 @@
   "setting.history.mergeSeconds.description": "За сколько секунд сохранения одной заметки объединяются в одну версию",
   "setting.history.maxNoteSize": "Предельный размер заметки",
   "setting.history.maxNoteSize.description": "Наибольший размер в мегабайтах заметки, версии которой сохраняются",
+  "setting.speech.provider": "Распознавание речи",
+  "setting.speech.provider.description": "Превращает диктовку и записи в текст.",
+  "setting.speech.provider.details": "Превращает диктовку и записи в текст. Когда выбранный вариант не может, это делает другой.",
+  "setting.speech.language": "Язык диктовки",
+  "setting.speech.language.description": "Язык, на котором говорят в диктовке и в записях.",
   "group.interface": "Интерфейс",
   "group.general": "Основные",
   "group.font": "Шрифт",
@@ -211,5 +216,6 @@
   "group.results": "Результаты",
   "group.limits": "Пределы запроса",
   "group.performance": "Производительность",
-  "group.history": "История"
+  "group.history": "История",
+  "group.speech": "Речь"
 }

@@ -96,9 +96,13 @@ export interface DeclaredCommandRun {
 
 /**
  * The outcome of a run: the plugin's message and the file to open after the run,
- * either of them empty, or the reason the run failed. The params are those of the message or the reason.
+ * either of them empty, or the reason the run failed. The params are those of the message or the reason, and pluginId is
+ * the plugin that gave it, where one answered.
  */
-type DeclaredCommandOutcome = { readonly params: Readonly<Record<string, string>> } & (
+type DeclaredCommandOutcome = {
+  readonly params: Readonly<Record<string, string>>
+  readonly pluginId?: string
+} & (
   | { ok: true; value: { readonly message: string; readonly openedPath: string } }
   | { ok: false; error: string }
 )
@@ -171,6 +175,7 @@ const readHandler = ({
   handler,
   hasItems,
   canListFileItems,
+  contracts,
 }: PluginHandler): HandlerDeclaration => ({
   pluginId,
   command: handler?.command ?? '',
@@ -178,6 +183,7 @@ const readHandler = ({
   ...(handler?.when ? { when: handler.when } : {}),
   hasItems,
   ...(canListFileItems ? { canListFileItems: true } : {}),
+  ...(contracts.length > 0 ? { contracts } : {}),
 })
 
 const readKeybinding = ({ pluginId, keybinding }: PluginKeybinding): DeclaredKeybinding => ({
@@ -215,11 +221,19 @@ const readOutcome = (answer: {
   readonly message: string
   readonly openedPath?: string
   readonly params?: Readonly<Record<string, string>>
+  readonly pluginId?: string
 }): DeclaredCommandOutcome => {
-  const params = { ...answer.params }
+  const source = {
+    params: { ...answer.params },
+    ...(answer.pluginId ? { pluginId: answer.pluginId } : {}),
+  }
   return answer.error === WIRE_ERROR_CODE.UNSPECIFIED
-    ? { ok: true, value: { message: answer.message, openedPath: answer.openedPath ?? '' }, params }
-    : { ok: false, error: answer.message, params }
+    ? {
+        ok: true,
+        value: { message: answer.message, openedPath: answer.openedPath ?? '' },
+        ...source,
+      }
+    : { ok: false, error: answer.message, ...source }
 }
 
 const readItemList = (

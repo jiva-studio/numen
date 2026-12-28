@@ -1,8 +1,8 @@
 /**
  * The agent button and its message field: at rest, open, holding words,
  * pinned, dictating with one tap to start and one to stop or while a finger is
- * held down, and the scroll of a text longer than the field. A tap on the microphone in the first story
- * dictates with a simulated voice.
+ * held down, the scroll of a text longer than the field, and the ways the field is closed and cleared. A tap on the
+ * microphone in the first story dictates with a simulated voice.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { getPointerPosition, getVisibleFraction, isBefore } from '@numen/ui/testing'
@@ -11,7 +11,11 @@ import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/tes
 import type { Timer } from '@/shared/api/timer'
 import { LONG } from '@/shared/fixtures/prose'
 import { createManualTimer } from '@/shared/fixtures/timer'
-import { createManualDictation, type ManualDictation } from '../../fixtures/dictation'
+import {
+  createManualDictation,
+  SPOKEN_FRAMES,
+  type ManualDictation,
+} from '../../fixtures/dictation'
 import { useSimulatedVoice } from '../../fixtures/voice'
 import { BAR_WORDS } from '../../fixtures/words'
 import MessageField from './MessageField.vue'
@@ -156,10 +160,12 @@ function getFrames(text: string): string[] {
 
 async function expectFullFieldAtItsEnd(field: HTMLTextAreaElement, reason: string): Promise<void> {
   await expect(getScrollEnd(field), `${reason}: the field is full`).toBeGreaterThan(0)
-  await expect(
-    Math.abs(getScrollEnd(field) - field.scrollTop),
-    `${reason}: pixels between the visible part and the end of the text`,
-  ).toBeLessThanOrEqual(1)
+  await waitFor(() =>
+    expect(
+      Math.abs(getScrollEnd(field) - field.scrollTop),
+      `${reason}: pixels between the visible part and the end of the text`,
+    ).toBeLessThanOrEqual(1),
+  )
 }
 
 /** One tap starts a dictation and one ends it; the microphone beside Send adds more words to those heard. */
@@ -231,7 +237,10 @@ export const KeepsTheWordsAboveTheWaves: Story = {
     for (const words of ['Turn', LONG, LONG_TEXT]) {
       await hearFrame(words)
       const waves = canvasElement.querySelector('.dictation-waves')!
-      await expect(isBefore(field, waves, 'vertical'), `after "${words.slice(-20)}"`).toBe(true)
+      const lastWord = canvasElement.querySelector('.dictation-preview__line')!.lastElementChild!
+      await waitFor(() =>
+        expect(isBefore(lastWord, waves, 'vertical'), `after "${words.slice(-20)}"`).toBe(true),
+      )
     }
     await expectFullFieldAtItsEnd(field, 'with the waves under it')
     await stopDictation(canvasElement)
@@ -356,7 +365,7 @@ export const FadesTheNewWordsInView: Story = {
       const line = canvasElement.querySelector('.dictation-preview__line')!
       for (const fade of line.getAnimations({ subtree: true })) fade.pause()
       await waitForLayout()
-      const lastWord = [...line.querySelectorAll('.dictation-preview__word')].at(-1)!
+      const lastWord = line.lastElementChild!
       await expect(lastWord).toHaveTextContent(words.split(' ').at(-1)!)
       const offset =
         getPointerPosition(field, 0, 0).clientY - getPointerPosition(line, 0, 0).clientY
@@ -364,14 +373,244 @@ export const FadesTheNewWordsInView: Story = {
         Math.abs(offset - field.scrollTop),
         `after "${words.slice(-20)}": pixels between the scroll of the words and of the field`,
       ).toBeLessThanOrEqual(1)
-      await expect(
-        await getVisibleFraction(lastWord),
-        `after "${words.slice(-20)}": the visible part of the last word`,
-      ).toBeGreaterThan(0.9)
+      await waitFor(async () =>
+        expect(
+          await getVisibleFraction(lastWord),
+          `after "${words.slice(-20)}": the visible part of the last word`,
+        ).toBeGreaterThan(0.9),
+      )
     }
     await expect(getScrollEnd(field)).toBeGreaterThan(0)
     await stopDictation(canvasElement)
     manualDictation.end()
+  },
+}
+
+function getVisibleLength(canvas: HTMLElement): number {
+  const letters = [...canvas.querySelectorAll('.dictation-preview__line > span > span')]
+  const waiting = letters.findIndex((letter) =>
+    letter.getAnimations().some(({ effect }) => (effect?.getComputedTiming().progress ?? 1) === 0),
+  )
+  return letters
+    .slice(0, waiting < 0 ? letters.length : waiting)
+    .reduce((length, { textContent }) => length + textContent.length, 0)
+}
+
+/** The words go on appearing between the frames, and a correction hides no word that is there. */
+export const CorrectsWordsAsTheyAreSpoken: Story = {
+  tags: ['behavior'],
+  args: DICTATED,
+  play: async ({ canvasElement }) => {
+    await startDictation(canvasElement)
+    const preview = () => canvasElement.querySelector('.dictation-preview')
+    let lost = 0
+    const getLength = () =>
+      preview() ? getVisibleLength(canvasElement) : getField(canvasElement).value.length
+    for (const words of SPOKEN_FRAMES) {
+      const { length } = getField(canvasElement).value
+      await waitFor(() => expect(getLength()).toBeGreaterThanOrEqual(length - 2))
+      const before = getLength()
+      await hearFrame(words)
+      if (preview()) lost = Math.max(lost, before - getVisibleLength(canvasElement))
+    }
+    await expect(lost, 'letters that went away when a frame arrived').toBeLessThanOrEqual(1)
+    await waitFor(() => expect(preview()).toBeNull())
+    await expect(getField(canvasElement)).toHaveValue(SPOKEN_FRAMES.at(-1)!)
+    await stopDictation(canvasElement)
+    manualDictation.end()
+  },
+}
+
+const getProgress = (letter: Element) => {
+  const [animation] = letter.getAnimations()
+  return animation ? (animation.effect?.getComputedTiming().progress ?? 0) : 1
+}
+
+const getLetters = (canvas: HTMLElement) =>
+  [...canvas.querySelectorAll('.dictation-preview__line > span > span')].filter((letter) =>
+    letter.textContent.trim(),
+  )
+
+function blockPage(duration: number): void {
+  const end = performance.now() + duration
+  while (performance.now() < end);
+}
+
+/** The letters appear in reading order, also when the page was busy and painted the earlier ones late. */
+export const TypesInReadingOrder: Story = {
+  tags: ['behavior'],
+  args: DICTATED,
+  play: async ({ canvasElement }) => {
+    await startDictation(canvasElement)
+    manualDictation.writeFrame(LONG)
+    await nextTick()
+    blockPage(300)
+    await waitForLayout()
+    await hearFrame(`${LONG} ${LONG}`)
+    const preview = () => canvasElement.querySelector('.dictation-preview')
+    let overtaking = 0
+    while (preview()) {
+      const steps = getLetters(canvasElement).map(getProgress)
+      overtaking = Math.max(
+        overtaking,
+        ...steps.map((progress, index) => progress - (steps[index - 1] ?? 1)),
+      )
+      await waitForLayout()
+    }
+    await expect(overtaking, 'the lead of a letter over the one before it').toBeLessThan(0.01)
+    await stopDictation(canvasElement)
+    manualDictation.end()
+  },
+}
+
+/** A long text that arrives at once makes the field grow line by line, with the letters that appear in its last line. */
+export const GrowsWithTheLettersThatAppear: Story = {
+  tags: ['behavior'],
+  args: DICTATED,
+  play: async ({ canvasElement }) => {
+    await startDictation(canvasElement)
+    await hearFrame('Turn')
+    const field = getField(canvasElement)
+    const waves = canvasElement.querySelector('.dictation-waves')!
+    const getRoomUnder = (letter: Element) =>
+      getPointerPosition(waves, 0, 0).clientY - getPointerPosition(letter, 0, 1).clientY
+    const room = getRoomUnder(getLetters(canvasElement).at(-1)!)
+    const height = field.clientHeight
+    await hearFrame(LONG_TEXT)
+    await expect(field.clientHeight).toBeLessThan(height * 2)
+    const rooms: number[] = []
+    // Asking every letter for its animation takes longer than a frame, so it is done once.
+    const letters = getLetters(canvasElement).flatMap((letter) =>
+      letter.getAnimations().map((animation) => ({ letter, animation })),
+    )
+    let sampledAt = performance.now()
+    while (canvasElement.querySelector('.dictation-preview')) {
+      const last = letters
+        .filter(({ animation }) => (animation.effect?.getComputedTiming().progress ?? 0) > 0.2)
+        .at(-1)?.letter
+      // The letters go on while the page is busy and the field cannot, so a look after a pause tells nothing.
+      const isOnTime = performance.now() - sampledAt < 100
+      sampledAt = performance.now()
+      if (last && isOnTime) rooms.push(getRoomUnder(last))
+      await waitForLayout()
+    }
+    await expect(rooms).not.toHaveLength(0)
+    await expect(Math.min(...rooms)).toBeGreaterThanOrEqual(room - 2)
+    await expect(Math.max(...rooms)).toBeLessThan(room + 54)
+    await expectFullFieldAtItsEnd(field, 'once every letter is there')
+    await stopDictation(canvasElement)
+    manualDictation.end()
+  },
+}
+
+const getBox = (canvas: HTMLElement) => canvas.querySelector('.message-field__box')!
+
+const getSurface = (canvas: HTMLElement) => canvas.querySelector('.message-field__surface')!
+
+/** A long text runs on under its buttons to the lower edge of the field, and the buttons take their taps over it. */
+export const RunsOnUnderTheButtons: Story = {
+  tags: ['behavior'],
+  args: { isOpen: true, text: LONG_TEXT },
+  play: async ({ canvasElement }) => {
+    const field = getField(canvasElement)
+    const clear = await within(canvasElement).findByRole('button', { name: 'Clear' })
+    await waitFor(() => expect(clear).toBeVisible())
+    const microphone = getAgent(canvasElement, 'Start dictation')
+    const getHit = (target: Element, inline: number) => {
+      const { clientX, clientY } = getPointerPosition(target, inline, 0.5)
+      return document.elementFromPoint(clientX, clientY)
+    }
+    const fieldEnd = getPointerPosition(field, 0, 1).clientY
+    const boxEnd = getPointerPosition(getBox(canvasElement), 0, 1).clientY
+    await expect(Math.abs(boxEnd - fieldEnd)).toBeLessThanOrEqual(2)
+    await expect(getHit(clear, 0.5)?.closest('button')).toBe(clear)
+    await expect(getHit(microphone, 0.5)?.closest('button')).toBe(microphone)
+    await expect(getHit(clear, 1.5)).toBe(field)
+  },
+}
+
+async function dragGrip(canvas: HTMLElement, distances: readonly number[]): Promise<void> {
+  const grip = canvas.querySelector('.message-field__grip')!
+  const { clientX, clientY } = getPointerPosition(grip, 0.5, 0.5)
+  const touch = { pointerId: 1, pointerType: 'touch', clientX }
+  await fireEvent.pointerDown(grip, { ...touch, clientY })
+  for (const distance of distances) {
+    await fireEvent.pointerMove(grip, { ...touch, clientY: clientY + distance })
+    await waitForLayout()
+  }
+}
+
+function restAt(distance: number): readonly number[] {
+  // The speed of the finger is measured over the last 100 ms, so one that rests this long makes no flick.
+  return Array<number>(9).fill(distance)
+}
+
+async function liftGrip(canvas: HTMLElement, distance: number): Promise<void> {
+  const clientY = getPointerPosition(getBox(canvas), 0.5, 0).clientY + distance
+  await fireEvent.pointerUp(document.body, { pointerId: 1, pointerType: 'touch', clientY })
+}
+
+/** The field follows a finger on its grip, springs back from a short drag and closes from a long one. */
+export const FollowsAFingerIntoTheButton: Story = {
+  tags: ['behavior'],
+  args: { isOpen: true, text: LONG_TEXT },
+  play: async ({ canvasElement, step }) => {
+    const getTop = () => getPointerPosition(getBox(canvasElement), 0, 0).clientY
+    await waitFor(() => expect(getAgent(canvasElement, 'Clear')).toBeVisible())
+    await waitForLayout()
+    const top = getTop()
+    await step('drag a little and let go', async () => {
+      await dragGrip(canvasElement, [10, ...restAt(20)])
+      await expect(getTop()).toBeGreaterThan(top + 5)
+      await liftGrip(canvasElement, 0)
+      await waitFor(() => expect(getTop()).toBeCloseTo(top, 0))
+      await expect(getAgent(canvasElement, 'Send')).toBeVisible()
+    })
+    await step('drag far and let go', async () => {
+      await dragGrip(canvasElement, [30, 60, ...restAt(90)])
+      await expect(Math.abs(getTop() - top - 90)).toBeLessThanOrEqual(10)
+      await liftGrip(canvasElement, 0)
+      await waitFor(() => expect(getAgent(canvasElement, 'Ask')).toBeVisible())
+      await expect(getField(canvasElement)).toHaveValue(LONG_TEXT)
+    })
+    await step('the card ends as the ground of the button', async () => {
+      const getCorners = (element: Element) =>
+        [0, 1].flatMap((part) => {
+          const { clientX, clientY } = getPointerPosition(element, part, part)
+          return [Math.round(clientX), Math.round(clientY)]
+        })
+      await waitFor(() =>
+        expect(getCorners(getSurface(canvasElement))).toEqual(
+          getCorners(getAgent(canvasElement, 'Ask')),
+        ),
+      )
+    })
+  },
+}
+
+/** Clear empties the field at once, and the field shrinks to one line through every height between. */
+export const ShrinksWhenItIsCleared: Story = {
+  tags: ['behavior'],
+  args: { isOpen: true, text: LONG_TEXT },
+  play: async ({ canvasElement }) => {
+    const height = getBox(canvasElement).clientHeight
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Clear' }))
+    await expect(getField(canvasElement)).toHaveValue('')
+    const cleared = canvasElement.querySelector('.cleared-text__box')!
+    const fades = cleared.getAnimations({ subtree: true })
+    for (const fade of fades) fade.pause()
+    const heights = [0, 0.25, 0.5, 0.75, 1].map((part) => {
+      for (const fade of fades) {
+        fade.currentTime = part * Number(fade.effect!.getComputedTiming().duration)
+      }
+      const { clientY: top } = getPointerPosition(cleared, 0, 0)
+      return getPointerPosition(getBox(canvasElement), 0, 1).clientY - top
+    })
+    await expect(heights[0]).toBeCloseTo(height + 2, 0)
+    await expect(heights.at(-1)).toBeCloseTo(getBox(canvasElement).clientHeight + 2, 0)
+    await expect(heights).toEqual([...new Set(heights)].sort((one, other) => other - one))
+    for (const fade of fades) fade.finish()
+    await waitFor(() => expect(cleared).not.toBeInTheDocument())
   },
 }
 
@@ -410,7 +649,7 @@ export const KeepsItsScrollWhileTypingInTheMiddle: Story = {
     await hearFrame(LONG_TEXT)
     await stopDictation(canvasElement)
     manualDictation.end()
-    await waitForLayout()
+    await waitFor(() => expect(canvasElement.querySelector('.dictation-preview')).toBeNull())
 
     const middle = Math.round(getScrollEnd(field) / 2)
     await expect(middle).toBeGreaterThan(1)
@@ -439,7 +678,7 @@ export const KeepsItsScrollWhenAnEditIsTakenBack: Story = {
     await hearFrame(LONG_TEXT)
     await stopDictation(canvasElement)
     manualDictation.end()
-    await waitForLayout()
+    await waitFor(() => expect(canvasElement.querySelector('.dictation-preview')).toBeNull())
 
     const middle = Math.round(getScrollEnd(field) / 2)
     await expect(middle).toBeGreaterThan(1)

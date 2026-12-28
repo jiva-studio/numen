@@ -14,7 +14,7 @@ func (w world) useCompute(t *testing.T) {
 
 func TestTheToolIsOfferedOnceTheDeviceIsSignedInToCompute(t *testing.T) {
 	a := newAgentTools(t)
-	a.setOffered(true)
+	a.chooseProvider(pluginID)
 
 	if !a.isListed(t) {
 		t.Error("transcript_create is not listed for a device with an identity that is signed in")

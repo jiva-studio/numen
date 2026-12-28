@@ -1,43 +1,81 @@
-/** The language of dictation, kept in preferences held in memory. */
-import { describe, expect, it } from 'vitest'
+/** The language of dictation against the settings calls of the core. */
 import { flushPromises } from '@vue/test-utils'
-import { createMemoryStorage } from '@/shared/testing/memoryStorage'
+import { createSettingsRpc } from '@numen/core-client'
+import { createCoreTransport } from '@numen/core-client/testing'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
+import { createPluginSettingsApi, usePluginSettings } from '@/entities/plugin-settings'
+import { win } from '@numen/ui'
 import { useDictationLanguage } from './useDictationLanguage'
 
-const failStorage = (): never => {
-  throw new Error('the storage is full')
+afterEach(() => vi.restoreAllMocks())
+
+async function startWith(device: string, stored: string, tags: readonly string[]) {
+  vi.spyOn(win.navigator, 'language', 'get').mockReturnValue(device)
+  const written: unknown[] = []
+  const transport = createCoreTransport({
+    settingsService: {
+      getSettings: () => ({
+        app: [
+          {
+            key: 'speech.language',
+            type: 'enum',
+            valueJson: stored,
+            optionsFrom: 'languages:speech.dictate',
+            activeOptions: tags.map((value) => ({ value, title: value })),
+          },
+        ],
+      }),
+      writeSettings: (request) => {
+        written.push(...request.settings.map(({ keyPath, value }) => ({ keyPath, value })))
+        return {}
+      },
+    },
+  })
+  const settings = usePluginSettings(
+    createPluginSettingsApi({ settings: createSettingsRpc(transport) }),
+  )
+  const getLanguage = effectScope().run(() => useDictationLanguage(() => settings))!
+  const before = getLanguage()
+  await settings.load()
+  await flushPromises()
+  return { settings, getLanguage, before, written }
 }
 
 describe('useDictationLanguage', () => {
-  it('is automatic at first and keeps the language chosen for the next start', async () => {
-    const storage = createMemoryStorage()
-    const first = useDictationLanguage(storage)
-    await flushPromises()
-    expect(first.language.value).toBe('auto')
+  it.each([
+    ['pt-BR', ['en', 'pt', 'pt-BR'], 'pt-BR'],
+    ['ru-RU', ['en', 'ru'], 'ru'],
+    ['fi-FI', ['de', 'en'], 'en'],
+  ])(
+    'writes the language of the phone %s once while the settings have none',
+    async (device, tags, expected) => {
+      const { settings, getLanguage, before, written } = await startWith(device, '', tags)
 
-    expect(await first.save('pt-BR')).toEqual({ ok: true, value: undefined })
-    expect(first.language.value).toBe('pt-BR')
+      expect(before).toBe('')
+      expect(getLanguage()).toBe(expected)
+      expect(written).toEqual([
+        { keyPath: ['app', 'speech', 'language'], value: JSON.stringify(expected) },
+      ])
 
-    const next = useDictationLanguage(storage)
-    expect(await next.getLanguage()).toBe('pt-BR')
-    expect(next.language.value).toBe('pt-BR')
+      await settings.write('app/speech.language', 'en')
+      await flushPromises()
+      expect(getLanguage()).toBe('en')
+      expect(written).toHaveLength(2)
+    },
+  )
+
+  it('keeps the language the person chose', async () => {
+    const { getLanguage, written } = await startWith('ru-RU', '"sr"', ['en', 'ru', 'sr'])
+
+    expect(getLanguage()).toBe('sr')
+    expect(written).toEqual([])
   })
 
-  it('keeps the last language and says why when the one chosen is not stored', async () => {
-    const dictation = useDictationLanguage({ ...createMemoryStorage(), setItem: failStorage })
-    await flushPromises()
+  it('writes nothing while no plugin recognizes speech', async () => {
+    const { getLanguage, written } = await startWith('ru-RU', '', [])
 
-    expect(await dictation.save('pt-BR')).toEqual({ ok: false, error: 'the phone could not store the setting' })
-
-    expect(dictation.language.value).toBe('auto')
-    expect(dictation.isBusy.value).toBe(false)
-  })
-
-  it('is automatic and says why when the stored language cannot be read', async () => {
-    const dictation = useDictationLanguage({ ...createMemoryStorage(), getItem: failStorage })
-
-    expect(await dictation.getLanguage()).toBe('auto')
-
-    expect(dictation.error.value).toBe('Could not load the dictation language.')
+    expect(getLanguage()).toBe('')
+    expect(written).toEqual([])
   })
 })

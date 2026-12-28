@@ -216,6 +216,23 @@ describe('createConnectionCallClient', () => {
     }
   })
 
+  it('reads the time after which a failed row can answer', async () => {
+    const failure = create(CallFailureSchema, {
+      error: ErrorCode.ALL_FAILED,
+      failures: [
+        { connectionName: 'Harbor', code: FailureReason.UNAVAILABLE, retryAfterMs: 5000n },
+      ],
+    })
+    const rpc: ConnectionCallRpc = {
+      ...NO_LISTS,
+      call: () => streamOf({ case: 'failure', value: failure }),
+    }
+
+    const { end } = await read(createConnectionCallClient(rpc).call(CHAT_REQUEST))
+
+    expect(end).toMatchObject({ ok: false, error: { failures: [{ retryAfterMs: 5000 }] } })
+  })
+
   it('throws where the stream ends before the call did', async () => {
     const rpc: ConnectionCallRpc = {
       ...NO_LISTS,

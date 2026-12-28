@@ -7,7 +7,6 @@
 package core
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -29,7 +28,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/identityfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	chathistory "github.com/jiva-studio/numen/plugins/agents-chat-history"
 	chatapi "github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
@@ -39,6 +37,8 @@ import (
 	vaulttools "github.com/jiva-studio/numen/plugins/agents-tools-vault"
 	vaulttoolsservice "github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/service"
 	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
+	enginesspeech "github.com/jiva-studio/numen/plugins/engines-speech"
+	speechservice "github.com/jiva-studio/numen/plugins/engines-speech/backend/service"
 	"github.com/jiva-studio/numen/plugins/notes"
 	account "github.com/jiva-studio/numen/plugins/numen-account"
 	accountapi "github.com/jiva-studio/numen/plugins/numen-account/backend/api"
@@ -90,7 +90,6 @@ type mobilePlugins struct {
 	preferences       *container.PluginPreferences
 	endpoints         *container.PluginEndpoints
 	lifecycleServices []string
-	fileTextPluginID  string
 	followAccount     func(context.Context)
 	settingPlugins    phonePlugins
 	stopSettings      func()
@@ -207,7 +206,7 @@ func (c *Core) startLocalServer(
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.
 	limited := limitSettingsCalls(newPhoneSettingKeys(plugins.settingPlugins), token, limitVaultCalls(access.vaultsDir, token, handler))
-	limited = limitFileTextCalls(token, plugins.fileTextPluginID, limited)
+	limited = limitFileTextCalls(token, limited)
 	limited = limitPluginDataCalls(token, limited)
 	limited = refuseUnlistedCalls(access.calls, listPluginServices(), limited)
 	httpServer := &http.Server{
@@ -259,10 +258,11 @@ func (c *Core) Stop() error {
 }
 
 func openPluginHost(dir, build string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
-	fileText, err := manifestjson.Read(bytes.NewReader(numencompute.Manifest))
+	speechID, err := readPluginID(enginesspeech.Manifest)
 	if err != nil {
-		return mobilePlugins{}, fmt.Errorf("read the built-in file text handler: %w", err)
+		return mobilePlugins{}, fmt.Errorf("read the default speech recognition: %w", err)
 	}
+	container.SetSettingDefaults(res, map[string]string{speechProviderKey: speechID})
 	var followAccount func(context.Context)
 	settingPlugins, err := readPhonePlugins()
 	if err != nil {
@@ -279,6 +279,7 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin, agentsnumen.Files),
 				registrar.RegisterBuiltIn(vaulttools.Manifest, serveVaultToolsPlugin, vaulttools.Files),
 				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin, numencompute.Files),
+				registrar.RegisterBuiltIn(enginesspeech.Manifest, serveSpeechPlugin, enginesspeech.Files),
 				registrar.RegisterBuiltIn(plexgraph.Manifest, nil, plexgraph.Files),
 				registrar.RegisterBuiltIn(notes.Manifest, nil, notes.Files),
 				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked, taxonomy.Files),
@@ -298,7 +299,6 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 		preferences:       preferences,
 		endpoints:         endpoints,
 		lifecycleServices: []string{syncapi.Service},
-		fileTextPluginID:  fileText.ID,
 		followAccount:     followAccount,
 		settingPlugins:    settingPlugins,
 		stopSettings:      container.OpenStopFollowingSettings(preferences, res).Execute,
@@ -329,6 +329,11 @@ func serveVaultToolsPlugin(vars map[string]string) (http.Handler, error) {
 
 func serveComputePlugin(vars map[string]string) (http.Handler, error) {
 	app := computeservice.NewApp()
+	return server.NewLinkedHandlerWithOptions(vars, app.Mount, server.WithEventHandler(app.HandleEvent))
+}
+
+func serveSpeechPlugin(vars map[string]string) (http.Handler, error) {
+	app := speechservice.NewApp()
 	return server.NewLinkedHandlerWithOptions(vars, app.Mount, server.WithEventHandler(app.HandleEvent))
 }
 
@@ -487,6 +492,9 @@ func (c *Core) Port() int {
 	}
 	return c.running.port
 }
+
+// speechProviderKey is the setting of the application that names the plugin that recognizes speech.
+const speechProviderKey = "speech.provider"
 
 // phoneHistorySize is the bytes the contents of the history of the vaults take at most on a phone.
 const phoneHistorySize = 100 << 20

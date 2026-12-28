@@ -1,0 +1,33 @@
+Source: https://github.com/dkaraush/tinyasr/pull/34, not merged at the pinned commit, without its test.
+The last words of the live text are kept when the sound ends, and silence gives no word.
+
+diff --git a/src/session.rs b/src/session.rs
+index 21ba657..97f7166 100644
+--- a/src/session.rs
++++ b/src/session.rs
+@@ -203,7 +203,7 @@ impl<'m> Session<'m> {
+         }
+         self.finished = true;
+         if !self.skip_stream {
+-            self.stream.finish();
++            self.stoks.extend(self.stream.finish());
+         }
+         self.redecode(true);
+         self.close_last();
+@@ -351,6 +351,16 @@ impl<'m> Session<'m> {
+         if b * FR - self.open0 < SR / 5 {
+             return;
+         }
++        // A late full stop can trigger a refresh even after the last sentence was frozen.
++        // Don't decode an empty pause as another sentence, including at finish. A word
++        // from the stream is enough to keep short speech the VAD might have missed.
++        if !self.spoke && self.open.is_empty() && !self.stream_words().iter().any(|w| {
++            w.t >= self.open0 as f64 / SR as f64 && w.w.chars().any(char::is_alphanumeric)
++        }) {
++            self.full_dirty = false;
++            self.ntok = self.stoks.len();
++            return;
++        }
+         let (x, map) = {
+             let (fr, v) = self.frames(a, b);
+             compress(fr, v, a)

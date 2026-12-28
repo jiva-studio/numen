@@ -37,6 +37,7 @@ use (
 	./plugins/engines-embeddings
 	./plugins/engines-reranking
 	./plugins/engines-ocr
+	./plugins/engines-speech
 	./plugins/engines-transcription
 	./plugins/notes
 	./plugins/numen-account

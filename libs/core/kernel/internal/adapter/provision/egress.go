@@ -119,12 +119,17 @@ func (r *limitReader) Read(p []byte) (int, error) {
 }
 
 func (t transfer) limitBody(body io.Reader, offset, total int64) (io.Reader, error) {
-	limit := t.maxBytes
+	limited := newLimitReader(body, t.maxBytes)
+	if total > limited.limit {
+		return nil, fmt.Errorf("fetching %s: %w of %d bytes", t.address, ErrTooLarge, limited.limit)
+	}
+	limited.left -= offset
+	return limited, nil
+}
+
+func newLimitReader(body io.Reader, limit int64) *limitReader {
 	if limit <= 0 {
 		limit = defaultMaxBytes
 	}
-	if total > limit {
-		return nil, fmt.Errorf("fetching %s: %w of %d bytes", t.address, ErrTooLarge, limit)
-	}
-	return &limitReader{body: body, left: limit - offset, limit: limit}, nil
+	return &limitReader{body: body, left: limit, limit: limit}
 }

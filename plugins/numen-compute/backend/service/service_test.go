@@ -110,7 +110,7 @@ func newWorldSignedBy(t *testing.T, httpClient *http.Client, verify signintest.V
 	}
 	audioHost := audiotest.NewHost(t)
 	host.audio = hostaudio.New(audioHost.NewClient(t))
-	built := build(host, settings, httpClient, newStreamHTTPClient(), newFileHTTPClient())
+	built := build(host, settings, httpClient, newStreamHTTPClient(), newStreamHTTPClient())
 	return world{
 		provider: built.provider, built: built, caller: llmtest.NewCaller(built.provider.roles(), newComputeCall()),
 		stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, health: healthHost, now: now, audio: audioHost,

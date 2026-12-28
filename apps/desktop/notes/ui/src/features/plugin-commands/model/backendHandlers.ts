@@ -44,10 +44,12 @@ export function createBackendHandlers(
           ...(itemId === undefined ? {} : { itemId }),
         },
       )
-      const { params } = outcome
-      if (!outcome.ok) throw new ReportedError(getPluginText(pluginId, outcome.error, params))
+      const source = { pluginId: outcome.pluginId ?? pluginId, params: outcome.params }
+      if (!outcome.ok) {
+        throw new ReportedError(getPluginText(source.pluginId, outcome.error, source.params))
+      }
       const { message, openedPath } = outcome.value
-      if (message) deps.writeMessage(message, 'info', { source: { pluginId, params } })
+      if (message) deps.writeMessage(message, 'info', { source })
       if (openedPath) await deps.openFile(openedPath)
     },
   }

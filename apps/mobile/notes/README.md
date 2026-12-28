@@ -14,7 +14,7 @@ A phone showing one of its vaults. The core is the one the window uses: `gomobil
 
 ## Building
 
-The toolchain: a JDK 21, an Android SDK holding platform 36, build-tools 35 and an NDK, and `gomobile` on `PATH`.
+The toolchain: a JDK 21, an Android SDK holding platform 36, build-tools 35 and an NDK, Rust with `rustup`, and `gomobile` on `PATH`. `make core` builds the speech library of `plugins/engines-speech` first.
 
 ```
 export ANDROID_SDK_ROOT=…      # holds ndk/, platforms/android-36 and build-tools/35.0.0
@@ -69,7 +69,7 @@ Prerequisites:
 - the AVD `numen-arm64`, and no emulator running: the check starts its own and stops only that one; when the AVD has a screen lock, the check waits after the boot until the lock is passed (`adb shell input keyevent 82`, then `adb shell input text <PIN>` and `adb shell input keyevent 66`), and the lock returns whenever SystemUI restarts;
 - `ANDROID_HOME` and `ANDROID_SDK_ROOT` set to `~/Library/Android/sdk`, with its `platform-tools` and `emulator` on `PATH`;
 - `ANDROID_NDK_HOME=~/Library/Android/sdk/ndk/27.2.12479018` and JDK 21 as `JAVA_HOME`;
-- `gomobile` in `~/go/bin`, on `PATH`;
+- `gomobile` in `~/go/bin` and `cargo`, on `PATH`;
 - colima running, with the images `ghcr.io/jiva-studio/numen-sync:main`, `ghcr.io/jiva-studio/numen-sync-devtools:main` and `ghcr.io/jiva-studio/numen-migrate:main` present locally;
 - `npm ci --ignore-scripts` run at the root of the repository.
 

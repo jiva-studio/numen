@@ -12,19 +12,20 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-// Sections are the sections of the shell whose settings the declaration lists one by one, editor and history: the
+// Sections are the sections of the shell whose settings the declaration lists one by one, editor, history and speech: the
 // value of each key of a section by the name below it. The declaration gives each its type, its bounds and its
-// default. The history section gives sizes in megabytes, the age in days and the merge window in seconds.
+// default; a setting without a default is absent until it is set. The history section gives sizes in megabytes, the age in days and the merge window in seconds.
 type Sections map[string]map[string]any
 
 const (
 	editorSection  = "editor"
 	historySection = "history"
+	speechSection  = "speech"
 	megabyte       = 1 << 20
 	day            = 24 * time.Hour
 )
 
-func getListedSections() []string { return []string{editorSection, historySection} }
+func getListedSections() []string { return []string{editorSection, historySection, speechSection} }
 
 func (d *AppDeclaration) createSections() Sections {
 	s := Sections{}
@@ -33,7 +34,7 @@ func (d *AppDeclaration) createSections() Sections {
 	}
 	for _, declared := range d.manifest.Settings {
 		section, name, _ := strings.Cut(declared.Key, ".")
-		if values, isListed := s[section]; isListed {
+		if values, isListed := s[section]; isListed && declared.Default != nil {
 			values[name] = manifest.CloneSettingValue(declared.Default)
 		}
 	}
@@ -42,9 +43,14 @@ func (d *AppDeclaration) createSections() Sections {
 
 func (s *Sections) reset(key string, value any) {
 	section, name, _ := strings.Cut(key, ".")
-	if slices.Contains(getListedSections(), section) {
-		s.getSection(section)[name] = value
+	if !slices.Contains(getListedSections(), section) {
+		return
 	}
+	if value == nil {
+		delete(s.getSection(section), name)
+		return
+	}
+	s.getSection(section)[name] = value
 }
 
 func (s *Sections) merge(app map[string]any) {

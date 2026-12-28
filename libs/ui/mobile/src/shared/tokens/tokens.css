@@ -31,6 +31,8 @@
   --numen-phone-text: 1rem;
   --numen-phone-line: 1.5rem;
   --numen-phone-title: 1.875rem;
+  /* The row of buttons at the lower edge of a message field, which a long text runs on under. */
+  --numen-field-row: 3.625rem;
   /* A note is read and written at the size of the other text of the phone, with the margin of a page of text. */
   --numen-editor-font-size: var(--numen-phone-text);
   --numen-gutter: 1.5rem;

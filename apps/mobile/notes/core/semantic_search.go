@@ -71,7 +71,7 @@ func limitSettingsCalls(allowed settingKeys, token string, next http.Handler) ht
 			serveNarrowed(w, r, next, &v1.GetSettingsResponse{}, func(answer *v1.GetSettingsResponse) error {
 				filtered, err := allowed.filterSettings(answer.GetSettingsJson())
 				answer.SettingsJson, answer.Path, answer.AppGroups = filtered, "", nil
-				answer.App = keepLanguageSetting(answer.GetApp())
+				answer.App = allowed.filterApp(answer.GetApp())
 				answer.Plugins = allowed.filterPlugins(answer.GetPlugins())
 				return err
 			})

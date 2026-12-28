@@ -127,8 +127,9 @@ function createHandlers(state: PhoneCoreState): Readonly<Partial<Record<string, 
     }),
     GetSettings: () => createSettingsAnswer(state.settings, version),
     WriteSettings: (body) => {
-      for (const { keyPath, value } of body['settings'] as { keyPath: [string, string]; value: string }[]) {
-        const [owner, key] = keyPath
+      for (const { keyPath, value } of body['settings'] as { keyPath: [string, ...string[]]; value: string }[]) {
+        const [owner, ...rest] = keyPath
+        const key = rest.join('.')
         state.settings[owner] = { ...state.settings[owner], [key]: JSON.parse(value) as unknown }
       }
       version += 1

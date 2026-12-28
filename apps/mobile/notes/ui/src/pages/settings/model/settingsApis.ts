@@ -6,7 +6,6 @@ import type { SearchSettingsApi } from '@/entities/semantic-search'
 import type { SyncApi } from '@/entities/synced-vault'
 import type { Vault, VaultApi } from '@/entities/vault'
 import type { useAppLanguage } from '@/features/app-language'
-import type { useDictationLanguage } from '@/features/dictation'
 import type { ChatSettingsApi } from '@/features/agent-chat'
 import type { StorePurchases } from '@/features/store-purchase'
 import type { SettingsState } from '@/features/settings-state'
@@ -39,7 +38,6 @@ export interface SettingsApis {
   readonly search: SearchSettingsApi
   readonly chatSettings: ChatSettingsApi
   readonly timer: Timer
-  readonly language: ReturnType<typeof useDictationLanguage>
   readonly tabTransition: ReturnType<typeof useTabTransition>
   readonly appLanguage: ReturnType<typeof useAppLanguage>
   readonly themes?: ThemeSource

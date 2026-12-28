@@ -83,14 +83,15 @@ func (r refreshRecorder) Refresh() { *r.events = append(*r.events, "refresh even
 
 // pluginHost records the calls the plugin host receives.
 type pluginHost struct {
-	mu       sync.Mutex
-	updates  []string
-	checks   []string
-	profiles []string
-	latest   plugin.Performance
-	settings map[string]map[string]any
-	persist  plugin.PersistHandler
-	reason   error
+	mu        sync.Mutex
+	updates   []string
+	checks    []string
+	profiles  []string
+	providers []settingsdomain.ProviderSettings
+	latest    plugin.Performance
+	settings  map[string]map[string]any
+	persist   plugin.PersistHandler
+	reason    error
 }
 
 func (h *pluginHost) UpdatePluginSetting(_ context.Context, pluginID, key string, _ any) error {
@@ -112,6 +113,12 @@ func (h *pluginHost) SetPerformance(_ context.Context, performance plugin.Perfor
 	defer h.mu.Unlock()
 	h.profiles = append(h.profiles, performance.Profile)
 	h.latest = performance
+}
+
+func (h *pluginHost) SetProviderSettings(_ context.Context, providers settingsdomain.ProviderSettings) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.providers = append(h.providers, providers)
 }
 
 func (h *pluginHost) SetPersistHandler(handler plugin.PersistHandler) { h.persist = handler }

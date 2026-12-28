@@ -61,7 +61,7 @@ func GetDeclarations(c Parts) settingsdomain.Declarations {
 }
 
 func getRegistries(c Parts) settingsdomain.Registries {
-	themes := getThemeRegistry(c).GetNames()
+	options := getOptionRegistry(c).GetNames()
 	detected := settingsadapter.AddDetectedRegistries(func(name string) ([]string, bool) {
 		if name == settingsdomain.RegistryConnections {
 			ids, err := CreateSettingsStore(c).ListConnectionIDs()
@@ -71,9 +71,13 @@ func getRegistries(c Parts) settingsdomain.Registries {
 			}
 			return ids, true
 		}
-		return themes(name)
+		return options(name)
 	}, c.ConnectionTypes, c.Detection)
 	return settingsadapter.AddOtherTargetsRegistry(detected, func() []string { return c.Declarations.ListPluginsOfOtherTargets() })
+}
+
+func getOptionRegistry(c Parts) settingsadapter.RegistryOptions {
+	return getThemeRegistry(c).AddFallback(settingsadapter.BuildProviderRegistry(c.ConnectionTypes))
 }
 
 func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {
@@ -85,7 +89,7 @@ func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {
 }
 
 func newListAppSettings(c Parts) *settingsusecase.ListAppSettings {
-	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, newCheckedReader(CreateSettingsStore(c)), newDefaults(c), c.SettingsFiles.GetDeclaration(), getThemeRegistry(c))
+	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, newCheckedReader(CreateSettingsStore(c)), newDefaults(c), c.SettingsFiles.GetDeclaration(), getOptionRegistry(c))
 }
 
 func newCheckedReader(store *settingsadapter.Store) settingsusecase.CheckedReader {
@@ -235,4 +239,13 @@ func OpenGetSettings(s Parts) *settingsusecase.Get {
 		listPlugins = s.PluginStates.GetPluginInfosAt
 	}
 	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, CreateSettingsStore(s).GetPath, listPlugins, newListAppSettings(s).Execute, s.SettingsFiles.GetDeclaration().GetAppSettingGroups)
+}
+
+// GetProviderReader returns the reading of the plugin the person chose for an operation of the application.
+func GetProviderReader(c Parts) func(operation string) (string, error) {
+	store := CreateSettingsStore(c)
+	return func(operation string) (string, error) {
+		providers, err := store.ReadProviderSettings()
+		return providers.GetProvider(operation), err
+	}
 }

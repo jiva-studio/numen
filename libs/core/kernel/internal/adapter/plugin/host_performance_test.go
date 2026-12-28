@@ -5,7 +5,9 @@ import (
 	"testing"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 func getEco() plugindomain.Performance {
@@ -59,5 +61,38 @@ func TestAPluginConfiguredLaterReceivesTheProfile(t *testing.T) {
 	}
 	if got := probe.last(t).GetValues()["host.performanceThreads"]; got != "1" {
 		t.Errorf("threads = %q, want 1", got)
+	}
+}
+
+func TestTheChosenProviderReachesThePluginsThatServeItsOperations(t *testing.T) {
+	host, probe := newConfiguredHost(t)
+	setPlugin(host.Management, configuredPluginID, manifest.DiscoveredPlugin{Manifest: manifest.Manifest{
+		ID: configuredPluginID,
+		Contributes: manifest.Contributes{ConnectionTypes: manifest.ConnectionTypes{
+			{ID: "voice", Title: "Voice", Operations: []string{"speech.dictate"}},
+		}},
+	}})
+	revision := host.Management.Config.GetPluginConfigRevision(configuredPluginID)
+
+	host.Management.Config.SetProviderSettings(t.Context(), settingsdomain.ProviderSettings{
+		"speech": {"provider": "org.example.heron", "language": "ru"},
+	})
+
+	values := probe.last(t).GetValues()
+	if values["app.speech.provider"] != "org.example.heron" || values["app.speech.language"] != "ru" {
+		t.Errorf("values = %v, want the provider and the language", values)
+	}
+	if host.Management.Config.GetPluginConfigRevision(configuredPluginID) == revision {
+		t.Error("the revision of the configuration stays the same")
+	}
+}
+
+func TestTheChosenProviderConfiguresNoPluginThatServesOtherOperations(t *testing.T) {
+	host, probe := newConfiguredHost(t)
+
+	host.Management.Config.SetProviderSettings(t.Context(), settingsdomain.ProviderSettings{"speech": {"provider": "org.example.heron"}})
+
+	if got := probe.count(); got != 0 {
+		t.Errorf("a plugin that serves no speech was configured %d times", got)
 	}
 }

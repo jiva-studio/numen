@@ -38,6 +38,7 @@ vi.mock('@numen/ui', async (importOriginal) => {
   const win = {
     addEventListener: ui.win.addEventListener.bind(ui.win),
     removeEventListener: ui.win.removeEventListener.bind(ui.win),
+    navigator: ui.win.navigator,
     location: { assign: (url: string) => openedLinks.push(url) },
   }
   return { ...ui, win }

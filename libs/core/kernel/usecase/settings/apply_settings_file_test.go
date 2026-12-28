@@ -24,7 +24,7 @@ func TestApplySettingsFileAppliesTheResolvedProfileToTheHost(t *testing.T) {
 	host := &pluginHost{}
 	file := hostFile{read: settingsdomain.HostSettings{
 		Plugins: map[string]map[string]any{"org.example.scans": {"depth": 2.0}},
-		Profile: machine.ProfileEco, Device: "cpu", Notices: []settingsdomain.Notice{{Text: "settings.connectionsNotList"}},
+		Profile: machine.ProfileEco, Device: "cpu", Providers: settingsdomain.ProviderSettings{"speech": {"language": "ru"}}, Notices: []settingsdomain.Notice{{Text: "settings.connectionsNotList"}},
 	}}
 
 	applied, err := newApplySettingsFile(host, file, getEightCores()).Execute(t.Context())
@@ -36,6 +36,9 @@ func TestApplySettingsFileAppliesTheResolvedProfileToTheHost(t *testing.T) {
 	}
 	if host.latest != want || host.settings["org.example.scans"]["depth"] != 2.0 || host.persist == nil {
 		t.Errorf("performance = %+v, want %+v; settings = %v", host.latest, want, host.settings)
+	}
+	if len(host.providers) != 1 || host.providers[0]["speech"]["language"] != "ru" {
+		t.Errorf("providers = %v, want the ones of the file", host.providers)
 	}
 }
 

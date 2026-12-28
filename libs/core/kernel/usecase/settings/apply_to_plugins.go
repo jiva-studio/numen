@@ -44,10 +44,11 @@ func NewApplyToPlugins(deps ApplyToPluginsDeps) *ApplyToPlugins {
 	}
 }
 
-// Execute applies the settings of the plugins and the performance limits to the host, and
+// Execute applies the settings of the plugins, the performance limits and the chosen providers to the host, and
 // subscribes the host to the setting changes once. ctx lasts as long as the host follows the changes.
-func (u *ApplyToPlugins) Execute(ctx context.Context, plugins map[string]map[string]any, performance plugindomain.Performance) {
+func (u *ApplyToPlugins) Execute(ctx context.Context, plugins map[string]map[string]any, performance plugindomain.Performance, providers settingsdomain.ProviderSettings) {
 	u.config.SetPerformance(ctx, performance)
+	u.config.SetProviderSettings(ctx, providers)
 	if plugins != nil {
 		u.config.SetSettings(plugins)
 	}

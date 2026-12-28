@@ -169,6 +169,7 @@ type scene struct {
 	tasks       *testsupport.Tasks
 	sessions    *scriptedSessions
 	server      *recordingServer
+	language    string
 	transcriber *transcribe.Transcriber
 	mu          sync.Mutex
 	reported    []string
@@ -187,7 +188,7 @@ func newSceneOf(t *testing.T, format transcribe.TextFormat) *scene {
 	space.Vault.SetFile(neapTide, "ID3 the bytes of a lecture on the neap tide")
 	s := &scene{
 		space: space, concerts: testsupport.NewSpace(concerts), texts: &listedPaths{Texts: space.Texts}, tasks: testsupport.NewTasks(),
-		sessions: &scriptedSessions{answers: []accessAnswer{newAccess("session-1")}}, server: &recordingServer{},
+		sessions: &scriptedSessions{answers: []accessAnswer{newAccess("session-1")}}, server: &recordingServer{}, language: "en",
 	}
 	spaces := testsupport.NewSpaces(space, s.concerts)
 	s.transcriber = transcribe.New(transcribe.Deps{
@@ -195,13 +196,13 @@ func newSceneOf(t *testing.T, format transcribe.TextFormat) *scene {
 			Files: hostfiles.New(func(id domain.VaultID) hostfiles.Vault { return spaces.Get(id).Vault }),
 			GetVault: func(id domain.VaultID) transcribe.Vault {
 				if vault := spaces.Get(id); vault != space {
-					return transcribe.Vault{Folder: vault.Folder, Texts: vault.Texts}
+					return transcribe.Vault{Folder: vault.Folder, Texts: vault.Texts, Format: format}
 				}
-				return transcribe.Vault{Folder: space.Folder, Texts: s.texts}
+				return transcribe.Vault{Folder: space.Folder, Texts: s.texts, Format: format}
 			},
-			Tasks: s.tasks, Format: format, NotifyRunEnd: s.recordRunEnd,
+			Tasks: s.tasks, NotifyRunEnd: s.recordRunEnd,
 		},
-		Sessions: s.sessions, Server: s.server, Report: s.report,
+		Sessions: s.sessions, Server: s.server, GetLanguage: func() string { return s.language }, Report: s.report,
 	})
 	t.Cleanup(s.transcriber.Close)
 	return s
@@ -299,11 +300,11 @@ func (s *scene) checkPutPaths(t *testing.T, want ...string) {
 }
 
 func getTranscriptFile(content string) string {
-	return domain.HashContent([]byte(content)) + ".jsonl"
+	return domain.HashContent([]byte(content)) + "-en.jsonl"
 }
 
 func newTranscriptVersion(path, content string) domain.TextVersion {
-	key := domain.HashContent([]byte(content))
+	key := domain.HashContent([]byte(content)) + "-en"
 	return domain.TextVersion{Path: path, PluginID: transcribe.PluginID, Key: key, File: key + ".jsonl"}
 }
 

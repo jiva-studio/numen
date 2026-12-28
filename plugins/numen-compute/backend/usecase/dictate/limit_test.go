@@ -34,7 +34,7 @@ func TestADictationThatReachesTheLimitReturnsAndReportsItUntilTheAllowanceResets
 			})
 			var heard []dictation.Transcript
 
-			err := use.Dictate(t.Context(), dictation.Request{SourceID: "memo-1", Language: ""}, collect(&heard))
+			err := use.Dictate(t.Context(), dictation.Request{SourceID: "memo-1", Language: "en"}, collect(&heard))
 
 			if limit, isLimit := errors.AsType[session.LimitReachedError](err); !isLimit || limit != want {
 				t.Errorf("err = %v, want %v", err, want)
@@ -56,7 +56,7 @@ func TestADictationAtALimitWhoseEndCannotBeReadReturnsTheLimitWithoutATime(t *te
 		Sessions: &sessions{token: "session-1"}, Audio: audio, Listener: newLimitedRecognition(), Usage: &allowance{err: errServerDown}, Limits: notice,
 	})
 
-	err := use.Dictate(t.Context(), dictation.Request{SourceID: "memo-1", Language: ""}, collect(&[]dictation.Transcript{}))
+	err := use.Dictate(t.Context(), dictation.Request{SourceID: "memo-1", Language: "en"}, collect(&[]dictation.Transcript{}))
 
 	if limit, isLimit := errors.AsType[session.LimitReachedError](err); !isLimit || !limit.Until.IsZero() || !errors.Is(err, errServerDown) {
 		t.Errorf("err = %v, want the limit without a time and the failure of the read", err)

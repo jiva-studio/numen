@@ -21,10 +21,11 @@ const translateContribution = (one: PluginContribution, getText: GetText): Plugi
 })
 
 const translateSetting = (one: PluginSettingInfo, getText: GetText): PluginSettingInfo => {
+  const isProvider = one.optionsFrom?.startsWith('providers:') ?? false
   const translateOptions = (options: readonly PluginSettingOption[]) =>
     options.map((option) => ({
       ...option,
-      title: getText(option.title),
+      title: isProvider ? getPluginText(option.value, option.title, {}) : getText(option.title),
       detail: getText(option.detail),
     }))
   return {

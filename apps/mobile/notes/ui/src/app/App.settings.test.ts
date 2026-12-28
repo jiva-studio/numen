@@ -400,4 +400,33 @@ describe('the start of the app', () => {
     expect(listSections(app)).toEqual(SECTION_IDS)
     expect(readLine(app, 'subscription')).toBe('')
   })
+
+  it('writes the language of the phone for dictation, and the one chosen in Settings', async () => {
+    const { core, app } = await startPhone()
+    const readWritten = () => core.getRequests('WriteSettings').map((one) => one['settings'])
+
+    expect(readWritten()).toEqual([[{ keyPath: ['app', 'speech', 'language'], value: '"en"' }]])
+    await openSettings()
+    expect(readLine(app, 'dictation')).toBe('English')
+    await tapTestId('settings-dictation')
+    expect(app.get('[data-setting="app/speech.provider"]').text()).toContain('On this device')
+    await tap(/^Speech recognition/)
+    await tap('Numen Compute')
+    expect(readWritten().at(-1)).toEqual([
+      { keyPath: ['app', 'speech', 'provider'], value: '"md.numen.compute"' },
+    ])
+    expect(app.get('[data-setting="app/speech.provider"]').text()).toContain('Numen Compute')
+    app.get<HTMLButtonElement>('[data-setting="app/speech.language"]').element.click()
+    await flushPromises()
+    expect(app.get('[data-testid="settings-screen"] h1').text()).toBe('Dictation language')
+    await app.get('[data-testid="settings-screen"] input').setValue('brazilian')
+    await tap('Brazilian Portuguese')
+
+    expect(readWritten().at(-1)).toEqual([
+      { keyPath: ['app', 'speech', 'language'], value: '"pt-BR"' },
+    ])
+    await tap('Back')
+    await tap('Back')
+    expect(readLine(app, 'dictation')).toBe('Brazilian Portuguese')
+  })
 })

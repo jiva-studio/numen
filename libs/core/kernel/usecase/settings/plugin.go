@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
 type PluginSettings interface {
@@ -14,6 +15,7 @@ type PluginSettings interface {
 type PluginConfig interface {
 	SetSettings(all map[string]map[string]any)
 	SetPerformance(ctx context.Context, performance plugin.Performance)
+	SetProviderSettings(ctx context.Context, providers settingsdomain.ProviderSettings)
 	SetPersistHandler(handler plugin.PersistHandler)
 }
 

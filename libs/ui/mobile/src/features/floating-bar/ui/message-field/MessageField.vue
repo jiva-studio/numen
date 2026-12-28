@@ -9,27 +9,29 @@
  * with the words. While a dictation runs, waves take the row beside the button
  * and the words appear above them. The field grows with its text up to six
  * lines and scrolls after that; a text of more than one line takes the whole
- * width, over a row with the buttons. A swipe down or Escape closes the field,
- * stops a running dictation and keeps the text as a draft; while the final
- * words of a dictation arrive neither closes it.
+ * width, over a row with the buttons. A finger that drags the field down moves
+ * it into the button. A swipe down or Escape closes the field, stops a running
+ * dictation and keeps the text as a draft; while the final words of a dictation
+ * arrive neither closes it.
  * Clear, under a long text, empties it. A pinned field stays open. The `lead`
  * slot is a button at the start of the field, beside Clear under a long text.
  */
 import { ArrowUp, MessageCircle, Mic, Square } from '@lucide/vue'
 import { computed, useTemplateRef } from 'vue'
 import { browserTimer, type Timer } from '@/shared/api/timer'
-import { isDismissSwipe } from '@/shared/lib/gesture'
 import { FloatingButton } from '@/shared/ui/floating-button'
 import { getAgentLabel } from '../../lib/agent'
-import { useDictationPreview } from '../../model/useDictationPreview'
-import { useFieldScroll } from '../../model/useFieldScroll'
+import { useClearedText } from '../../model/useClearedText'
+import { useCloseDrag } from '../../model/useCloseDrag'
 import { useMessageField } from '../../model/useMessageField'
 import { useWideField } from '../../model/useWideField'
 import ClearButton from './ClearButton.vue'
+import ClearedText from './ClearedText.vue'
 import DictateMoreButton from './DictateMoreButton.vue'
-import DictationPreview from './DictationPreview.vue'
 import DictationWaves from './DictationWaves.vue'
+import FieldCard from './FieldCard.vue'
 import type { DictationStatus, MessageFieldWords } from './MessageField.types'
+import MessageText from './MessageText.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
@@ -55,8 +57,8 @@ const isOpen = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ send: [text: string]; record: [step: 'start' | 'stop' | 'cancel'] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const field = useTemplateRef<HTMLTextAreaElement>('field')
-const grow = useTemplateRef<HTMLElement>('grow')
+const card = useTemplateRef<InstanceType<typeof FieldCard>>('card')
+const messageText = useTemplateRef<InstanceType<typeof MessageText>>('messageText')
 const agent = useTemplateRef<InstanceType<typeof FloatingButton>>('agent')
 
 const message = useMessageField({
@@ -75,36 +77,38 @@ const { agentPress, microphonePress, state, icon, tone, isFinishing } = message
 const agentLabel = computed(() => props.words[getAgentLabel(state.value)])
 
 const hasWaves = computed(() => state.value.isRecording || isFinishing.value)
-const dictationPreview = useDictationPreview(text, () => props.dictation?.recognition, field)
-const { preview, scrollTop } = dictationPreview
-
-const isWide = useWideField(text, isOpen, hasLines, () => hasWaves.value)
-const isLong = useFieldScroll(field, {
+const isWide = useWideField(
   text,
-  isWide,
-  isOpen: () => state.value.isOpen,
-  getRecognition: () => props.dictation?.recognition,
-})
+  isOpen,
+  () => messageText.value?.hasLines() ?? false,
+  () => hasWaves.value,
+)
+const { cleared, keepText, dropText } = useClearedText(
+  () => card.value?.getBox() ?? null,
+  () => messageText.value?.getLook(),
+)
+const isOverRow = computed(() => isWide.value && !props.dictation?.error)
 const canClear = computed(() => state.value.isOpen && isWide.value && !hasWaves.value)
 const canClose = computed(() => state.value.isOpen && !props.isPinned && !isFinishing.value)
 const hasMicrophone = computed(() => state.value.isOpen && state.value.hasText && !hasWaves.value)
 
-let swipeFrom: number | null = null
+const drag = useCloseDrag({
+  canClose: () => canClose.value,
+  getTravel: () => (card.value?.getBox()?.offsetHeight ?? 0) - (agent.value?.$el.offsetHeight ?? 0),
+  close: message.close,
+})
+const closing = drag.progress
 
 /* -------------------------------- Handlers -------------------------------- */
-function onSwipeStart(event: PointerEvent): void {
-  // A mouse selects the text it is dragged over, so only its drag of the grip closes the field.
-  const isOnGrip = event.target instanceof Element && event.target.matches('.message-field__grip')
-  swipeFrom = event.pointerType === 'mouse' && !isOnGrip ? null : event.clientY
-}
-
-function onSwipeEnd(event: PointerEvent): void {
-  const from = swipeFrom
-  swipeFrom = null
-  if (from !== null && isDismissSwipe(event.clientY - from) && canClose.value) message.close()
+function onDragStart(event: PointerEvent): void {
+  // A mouse selects the text it is dragged over, and a finger scrolls a long one, so there only the grip is dragged.
+  if (event.pointerType === 'mouse' && !isOnGrip(event)) return
+  if (messageText.value?.canScroll(event.target)) return
+  drag.onPointerDown(event)
 }
 
 function onClear(event: MouseEvent): void {
+  keepText()
   message.clear()
   // A click made by a key leaves the focus on Clear, which goes away.
   if (event.detail === 0) agent.value?.focus()
@@ -118,60 +122,50 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 /* -------------------------------- Helpers --------------------------------- */
-function hasLines(): boolean {
-  const { clientHeight = 0 } = grow.value ?? {}
-  const line = field.value ? parseFloat(getComputedStyle(field.value).lineHeight) : 0
-  return line > 0 && clientHeight > line * 1.5
+function isOnGrip({ target }: PointerEvent): boolean {
+  return target instanceof Element && target.matches('.message-field__grip')
 }
 </script>
 
 <template>
   <div
     class="numen message-field"
-    :class="{ 'message-field--open': state.isOpen, 'message-field--pinned': isPinned }"
+    :class="{
+      'message-field--open': state.isOpen,
+      'message-field--pinned': isPinned,
+      'message-field--dragged': closing !== null,
+    }"
+    :style="closing === null ? undefined : { '--closing': closing }"
     @keydown="onKeyDown"
   >
-    <div
-      class="message-field__box"
-      :class="{
-        'message-field__box--wide': isWide,
-        'message-field__box--two-buttons': hasMicrophone,
-        'message-field__box--led': $slots.lead,
+    <FieldCard
+      ref="card"
+      :start-inset="startInset"
+      :is-open="state.isOpen"
+      :layout="{
+        isWide,
+        isOverRow,
+        hasTwoButtons: hasMicrophone,
+        isLed: Boolean($slots.lead),
+        isCleared: Boolean(cleared),
       }"
-      :style="{ marginInlineStart: startInset }"
-      :inert="!state.isOpen || undefined"
-      @pointerdown="onSwipeStart"
-      @pointerup="onSwipeEnd"
+      @pointerdown="onDragStart"
     >
       <div v-if="$slots.lead" class="message-field__lead"><slot name="lead" /></div>
       <span v-if="isWide && !isPinned" class="message-field__grip" />
-      <label ref="grow" class="message-field__grow" :data-text="`${text} `">
-        <span class="message-field__label">{{ words.fieldLabel }}</span>
-        <textarea
-          ref="field"
-          v-model="text"
-          class="message-field__input"
-          :class="{
-            'message-field__input--previewed': preview,
-            'message-field__input--long': isLong,
-          }"
-          rows="1"
-          :readonly="hasWaves"
-          :aria-busy="isFinishing || undefined"
-          :placeholder="hasWaves ? '' : words.placeholder"
-          @scroll="dictationPreview.onScroll"
-        />
-        <DictationPreview
-          v-if="preview"
-          :key="preview.id"
-          class="message-field__preview"
-          :before="preview.before"
-          :parts="preview.parts"
-          :last-word="preview.lastWord"
-          :scroll-top="scrollTop"
-          @settled="dictationPreview.clear"
-        />
-      </label>
+      <ClearedText v-if="cleared" :cleared="cleared" @shrunk="dropText" />
+      <MessageText
+        ref="messageText"
+        v-model="text"
+        :label="words.fieldLabel"
+        :placeholder="hasWaves ? '' : words.placeholder"
+        :is-open="state.isOpen"
+        :is-wide="isWide"
+        :is-over-row="isOverRow"
+        :is-readonly="hasWaves"
+        :is-finishing="isFinishing"
+        :recognition="dictation?.recognition"
+      />
       <p v-if="dictation?.error" class="message-field__feedback" role="alert">
         {{ dictation.error }}
       </p>
@@ -190,12 +184,17 @@ function hasLines(): boolean {
           @click="onClear"
         />
       </Transition>
-    </div>
+    </FieldCard>
     <span class="message-field__label" role="status">
       {{ state.isRecording ? words.listening : '' }}
     </span>
     <Transition name="message-field-action">
-      <DictateMoreButton v-if="hasMicrophone" :label="words.talkLabel" :press="microphonePress" />
+      <DictateMoreButton
+        v-if="hasMicrophone"
+        class="message-field__more"
+        :label="words.talkLabel"
+        :press="microphonePress"
+      />
     </Transition>
     <FloatingButton
       ref="agent"
@@ -216,57 +215,26 @@ function hasLines(): boolean {
 </template>
 
 <style scoped>
+/* How far the field has gone into its button: 0 while it is open, 1 once it is closed. */
+@property --closing {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+.message-field--open {
+  --closing: 0;
+}
+
 .message-field {
   position: relative;
   min-block-size: var(--numen-float-size);
   pointer-events: none;
 }
 
-.message-field__box {
-  touch-action: none;
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: end;
-  box-sizing: border-box;
-  min-block-size: var(--numen-float-size);
-  padding: 0.9375rem 3.625rem 0.9375rem 1.25rem;
-  border: 1px solid var(--numen-rule);
-  border-radius: 1.75rem;
-  background: var(--numen-raised);
-  box-shadow: var(--numen-panel-shadow);
-  opacity: 0;
-  clip-path: inset(0 0 0 calc(100% - var(--numen-float-size)) round 1.75rem);
-  transition:
-    clip-path var(--numen-motion-float) var(--numen-easing),
-    opacity var(--numen-motion-marker) ease,
-    margin-inline-start var(--numen-motion-float) var(--numen-easing);
-}
-
-/* An open field takes the height of its text. */
-.message-field--open .message-field__box {
-  position: relative;
-  opacity: 1;
-  clip-path: inset(-3rem round 4.75rem);
-  pointer-events: auto;
-}
-
-/* The buttons stand in a row of their own under a text of several lines. */
-.message-field .message-field__box--wide {
-  padding: 1.375rem 1.25rem 3.625rem;
-}
-
-.message-field--pinned .message-field__box--wide {
-  padding-block-start: 0.9375rem;
-}
-
-.message-field .message-field__box--led:not(.message-field__box--wide) {
-  padding-inline-start: 3.25rem;
-}
-
+/* The text runs on under the buttons of the row. */
 .message-field__lead {
+  z-index: 1;
   position: absolute;
   inset-inline-start: 0.375rem;
   inset-block-end: 0.375rem;
@@ -297,6 +265,12 @@ function hasLines(): boolean {
   background: color-mix(in srgb, var(--numen-hushed) 45%, transparent);
 }
 
+.message-field__more {
+  --shown: max(0, 1 - 2 * var(--closing));
+  filter: opacity(calc(var(--shown) * var(--shown)));
+  transition: --closing var(--numen-motion-float) var(--numen-easing);
+}
+
 .message-field-waves-leave-active {
   transition: opacity 400ms ease;
 }
@@ -304,6 +278,12 @@ function hasLines(): boolean {
 /* Clear and the microphone stand where the waves were, so they come in after them. */
 .message-field-action-enter-active {
   transition: opacity var(--numen-motion) ease 300ms;
+}
+
+/* What takes the place of Clear and the microphone is there at once, so they go at once. */
+.message-field-action-leave-active {
+  display: none;
+  transition: none;
 }
 
 .message-field-waves-leave-to,
@@ -315,54 +295,6 @@ function hasLines(): boolean {
   margin: 0.25rem 0 0;
   color: var(--numen-hushed);
   font-size: var(--numen-phone-text);
-}
-
-.message-field__grow {
-  position: relative;
-  display: grid;
-  min-inline-size: 0;
-}
-
-.message-field__grow::after,
-.message-field__input,
-.message-field__preview {
-  grid-area: 1 / 1;
-  max-block-size: calc(6 * var(--numen-phone-line));
-  margin: 0;
-  padding: 0;
-  border: 0;
-  font: inherit;
-  font-size: var(--numen-phone-text);
-  line-height: var(--numen-phone-line);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.message-field__grow::after {
-  content: attr(data-text);
-  overflow: hidden;
-  visibility: hidden;
-}
-
-.message-field__input {
-  overflow-y: auto;
-  touch-action: none;
-  background: transparent;
-  color: var(--numen-ink);
-  outline: none;
-  resize: none;
-}
-
-/* A text longer than the field scrolls under the finger, so a swipe down that closes the field starts at the grip. */
-.message-field__input--long {
-  touch-action: pan-y;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .message-field__input--previewed {
-    color: transparent;
-    caret-color: var(--numen-ink);
-  }
 }
 
 .message-field__label {
@@ -383,22 +315,29 @@ function hasLines(): boolean {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  transform: scale(calc(0.714 + 0.286 * var(--closing)));
   transition:
-    transform var(--numen-motion-float) var(--numen-easing),
+    --closing var(--numen-motion-float) var(--numen-easing),
     background-color var(--numen-motion) ease,
     color var(--numen-motion) ease;
 }
 
-.message-field--open .message-field__agent {
-  transform: scale(0.714);
+/* The surface of the card is the ground of the button at rest. */
+.message-field .message-field__agent.glass-numen {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
-.message-field .message-field__box--two-buttons:not(.message-field__box--wide) {
-  padding-inline-end: 6.375rem;
+.message-field--dragged .message-field__more,
+.message-field--dragged .message-field__agent {
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .message-field__box,
+  .message-field__more,
   .message-field__agent {
     transition: none;
   }

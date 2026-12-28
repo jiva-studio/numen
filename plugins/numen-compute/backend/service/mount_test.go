@@ -24,7 +24,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/signintest"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/clock"
-	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 )
 
@@ -121,7 +120,7 @@ func TestTheMountedBackendServesTheConnectionAndTheCommandAndSignsInNowhereAtSta
 
 	m.configure(t, map[string]string{
 		hostsettings.SettingServer: "https://compute.example.org/", hostsettings.SettingSignInServer: signIn.URL,
-		hostsettings.SettingOfferTranscriptionToAgent: "true", feed.SettingAutomatic: "true",
+		hostsettings.SettingSpeechProvider: pluginID, hostsettings.SettingAutomatic: "true",
 	})
 
 	profile := m.post(t, "/numen.v1.ProviderService/Call", map[string]any{

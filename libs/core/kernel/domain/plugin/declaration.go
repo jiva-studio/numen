@@ -8,6 +8,7 @@ type CommandEntry struct {
 	PluginID   string
 	PluginName string
 	Command    manifest.Command
+	Contracts  []string
 }
 
 // SlotEntry is one slot entry an enabled plugin declares, and the plugin that declares it.
