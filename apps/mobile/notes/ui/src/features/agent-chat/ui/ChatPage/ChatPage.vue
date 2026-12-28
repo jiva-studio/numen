@@ -8,6 +8,7 @@
  */
 import { shallowRef, useTemplateRef, watch } from 'vue'
 import { Spinner, useWholeViewport } from '@numen/ui'
+import { t } from '@/shared/lib/t'
 import type { ChatPageProps } from './ChatPage.types'
 import { useEdgeLoading } from '../../model/useEdgeLoading'
 import { useEndScroll } from '../../model/useEndScroll'
@@ -72,7 +73,7 @@ function onUndo(run: string | undefined): void {
 <template>
   <div class="chat-page">
     <div ref="header" class="chat-page__head">
-      <h1 class="chat-page__title">{{ chat.title }}</h1>
+      <h1 class="chat-page__title">{{ chat.title || t('chat.newChat') }}</h1>
     </div>
     <div
       ref="turns"

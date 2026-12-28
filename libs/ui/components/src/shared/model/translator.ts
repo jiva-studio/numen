@@ -1,6 +1,6 @@
 import { IntlMessageFormat } from 'intl-messageformat'
 import { ref } from 'vue'
-import { nav } from '../api/dom'
+import { doc, hasDocument, nav } from '../api/dom'
 
 type Texts<Key extends string> = Readonly<Record<Key, string>>
 
@@ -12,6 +12,7 @@ const hasTexts = (name: unknown): name is string => `../../../locales/${String(n
 
 export function setLanguage(next: string): void {
   language.value = next
+  if (hasDocument()) doc.documentElement.lang = next
 }
 
 /** Shows the chosen language, else the language of the system, else English: the first that has texts. */

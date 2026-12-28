@@ -1,5 +1,6 @@
 import type { RowKind } from '@numen/mobile-ui'
 import type { Result } from '@numen/result'
+import { getLanguage } from '@numen/ui'
 
 /** A file of the vault as the phone lists it. An absent file is listed and its bytes are not on the phone. */
 export interface VaultFile {
@@ -109,4 +110,5 @@ export const getFileTitle = (path: string): string =>
 
 /** Orders files by title, and files of one title by path. */
 export const compareVaultFiles = (first: VaultFile, second: VaultFile): number =>
-  first.title.localeCompare(second.title) || first.path.localeCompare(second.path)
+  first.title.localeCompare(second.title, getLanguage()) ||
+  first.path.localeCompare(second.path, getLanguage())
