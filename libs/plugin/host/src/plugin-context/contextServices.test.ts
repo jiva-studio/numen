@@ -58,7 +58,6 @@ const createServices = () => {
   }
   const buffers: any = {
     open: vi.fn(createOpenBuffer),
-    track: vi.fn(() => ({ dispose: vi.fn() })),
     addFlushHandler: vi.fn(() => ({ dispose: vi.fn() })),
   }
   const commands = createMockCommandsHost()
@@ -291,8 +290,6 @@ describe('a text file a plugin reads and writes whole', () => {
   })
 })
 
-const EMPTY_BUFFER: any = {}
-
 const EDITOR: BufferEditor = {
   read: async () => asFailure('notFound'),
   write: async () => asFailure('notFound'),
@@ -304,7 +301,6 @@ const EDITOR: BufferEditor = {
 
 const BUFFER_WRITES: Record<string, Call> = {
   open: (c) => c.vault.buffers!.open('lists/todo.txt', EDITOR),
-  track: (c) => c.vault.buffers!.track(EMPTY_BUFFER),
   addFlushHandler: (c) => c.vault.buffers!.addFlushHandler(vi.fn(() => Promise.resolve())),
 }
 
@@ -331,9 +327,9 @@ describe('the open files a plugin passes the window', () => {
 
   it('are passed to the window the plugin runs in, and to none where the window made none', () => {
     const { context, buffers } = createContext(['vault:write'])
-    context.host.vault.buffers!.track(EMPTY_BUFFER)
+    context.host.vault.buffers!.addFlushHandler(() => Promise.resolve())
 
-    expect(buffers.track).toHaveBeenCalledOnce()
+    expect(buffers.addFlushHandler).toHaveBeenCalledOnce()
     expect(
       createPluginParts('md.numen.sample', createEmptyHost(), {
         permissions: ['vault:write'],
@@ -345,31 +341,26 @@ describe('the open files a plugin passes the window', () => {
 describe('the text a plugin could not write at quit', () => {
   const unsaved = [{ name: 'Decks.md', keep: vi.fn(), take: vi.fn() }]
 
-  it('is reported to the window under the id of the plugin, whichever way it flushes', async () => {
+  it('is reported to the window under the id of the plugin', async () => {
     const { context, buffers } = createContext(['vault:write'])
     const flush = () => Promise.reject(new UnsavedBuffersError(unsaved))
-    context.host.vault.buffers!.track({ flush })
     context.host.vault.buffers!.addFlushHandler(flush)
 
-    const handed = [
-      vi.mocked(buffers.track).mock.calls[0]![0].flush,
-      vi.mocked(buffers.addFlushHandler).mock.calls[0]![0],
-    ]
-    for (const hand of handed) {
-      const error: unknown = await hand().catch((caught: unknown) => caught)
-      expect(isUnsavedBuffersError(error) && error.pluginId).toBe('md.numen.sample')
-      expect(isUnsavedBuffersError(error) && error.unsaved).toEqual(unsaved)
-    }
+    const handed = vi.mocked(buffers.addFlushHandler).mock.calls[0]![0]
+    const error: unknown = await handed().catch((caught: unknown) => caught)
+
+    expect(isUnsavedBuffersError(error) && error.pluginId).toBe('md.numen.sample')
+    expect(isUnsavedBuffersError(error) && error.unsaved).toEqual(unsaved)
   })
 
   it('leaves any other failure of a flush as it was', async () => {
     const { context, buffers } = createContext(['vault:write'])
     const failure = new Error('disk gone')
-    context.host.vault.buffers!.track({ flush: () => Promise.reject(failure) })
+    context.host.vault.buffers!.addFlushHandler(() => Promise.reject(failure))
 
-    const handed = vi.mocked(buffers.track).mock.calls[0]![0]
+    const handed = vi.mocked(buffers.addFlushHandler).mock.calls[0]![0]
 
-    await expect(handed.flush()).rejects.toBe(failure)
+    await expect(handed()).rejects.toBe(failure)
   })
 })
 
@@ -377,15 +368,13 @@ describe('the registrations of a plugin in the open files', () => {
   it('are released when the plugin is disposed', () => {
     const { context, buffers } = createContext(['vault:write'])
     const released = vi.fn()
-    vi.mocked(buffers.track).mockReturnValue({ dispose: released })
     vi.mocked(buffers.addFlushHandler).mockReturnValue({ dispose: released })
 
-    context.host.vault.buffers!.track(EMPTY_BUFFER)
     context.host.vault.buffers!.addFlushHandler(vi.fn(() => Promise.resolve()))
-    expect(context.plugin.identity.subscriptions).toHaveLength(2)
+    expect(context.plugin.identity.subscriptions).toHaveLength(1)
     context.subscriptions.disposeAll()
 
-    expect(released).toHaveBeenCalledTimes(2)
+    expect(released).toHaveBeenCalledOnce()
   })
 })
 
