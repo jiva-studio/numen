@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -13,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/listtags"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/settags"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/tagcache"
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/wire/errorwire"
 )
 
 func mountAPI(s *server.Server, cache *tagcache.Caches, setter *settags.UseCase, lister *listtags.UseCase) {
@@ -36,16 +36,6 @@ func getRequestVault(ctx context.Context) (domain.VaultID, error) {
 	return id, nil
 }
 
-func convertError(err error) error {
-	switch {
-	case errors.Is(err, host.ErrNoVault):
-		return server.NewAPIError(server.CodeFailedPrecondition, err.Error())
-	case errors.Is(err, host.ErrPermissionDenied):
-		return server.NewAPIError(server.CodePermissionDenied, err.Error())
-	}
-	return err
-}
-
 func getTagMap(ctx context.Context, cache *tagcache.Caches) (api.TagMap, error) {
 	id, err := getRequestVault(ctx)
 	if err != nil {
@@ -53,7 +43,7 @@ func getTagMap(ctx context.Context, cache *tagcache.Caches) (api.TagMap, error) 
 	}
 	found, err := cache.GetMap(ctx, id)
 	if err != nil {
-		return api.TagMap{}, convertError(fmt.Errorf("get the tag map: %w", err))
+		return api.TagMap{}, errorwire.ConvertError(ctx, fmt.Errorf("get the tag map: %w", err))
 	}
 	return api.TagMap{Tags: found}, nil
 }
@@ -65,7 +55,7 @@ func getTags(ctx context.Context, lister *listtags.UseCase) (api.TagList, error)
 	}
 	listing, err := lister.Execute(ctx, id)
 	if err != nil {
-		return api.TagList{}, convertError(err)
+		return api.TagList{}, errorwire.ConvertError(ctx, err)
 	}
 	list := api.TagList{Tags: make([]api.TagCount, len(listing.Tags)), Recent: listing.Recent}
 	for i, one := range listing.Tags {
@@ -81,13 +71,13 @@ func setTags(ctx context.Context, setter *settags.UseCase, request api.SetTagsRe
 	}
 	results, err := setter.Execute(ctx, id, request.Paths, request.Toggles)
 	if err != nil {
-		return api.SetTagsResult{}, convertError(fmt.Errorf("set the tags: %w", err))
+		return api.SetTagsResult{}, errorwire.ConvertError(ctx, fmt.Errorf("set the tags: %w", err))
 	}
 	notes := make([]api.NoteTags, len(results))
 	for i, one := range results {
 		notes[i] = api.NoteTags{Path: one.Path, Tags: append([]string{}, one.Tags...), Error: ""}
 		if one.Err != nil {
-			notes[i].Error = one.Err.Error()
+			notes[i].Error = errorwire.ConvertNoteError(ctx, one.Path, one.Err)
 		}
 	}
 	return api.SetTagsResult{Notes: notes}, nil

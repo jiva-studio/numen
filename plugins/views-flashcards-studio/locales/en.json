@@ -108,6 +108,8 @@
   "decks.connectionLost": "Lost touch with numen — the window keeps trying.",
   "review.title": "Flashcards",
   "review.indexing": "Indexing the vault",
+  "review.notIndexed": "The vault could not be indexed",
+  "review.notCounted": "The cards could not be counted",
   "review.counting": "Counting the cards",
   "review.unwritten": "Not asked from {decks}: the deck could not be written.",
   "review.skipped": "{count, plural, one {{count} answer in this vault could not be read.} other {{count} answers in this vault could not be read.}}",

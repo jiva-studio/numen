@@ -12,8 +12,8 @@ const (
 	RatingEasy        Rating = "easy"
 )
 
-// VaultCardsDue is what one vault has due for review. Unread holds the reason the
-// vault could not be counted.
+// VaultCardsDue is what one vault has due for review. Unread is the key of the
+// sentence that says why the vault could not be counted.
 type VaultCardsDue struct {
 	ID          string            `json:"id"`
 	Name        string            `json:"name"`
