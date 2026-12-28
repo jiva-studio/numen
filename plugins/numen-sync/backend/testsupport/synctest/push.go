@@ -15,7 +15,7 @@ import (
 )
 
 func (c *Computer) WatchDeps(waker ports.Waker) watchchanges.Deps {
-	return watchchanges.Deps{Hints: c.Cloud, SignIns: c.signIns, Host: c.Host, Links: c.State, Waker: waker, Snapshot: cloud.NewSnapshot(c.Clock.Now),
+	return watchchanges.Deps{Hints: c.Cloud, SignIns: c.SignIns, Host: c.Host, Links: c.State, Waker: waker, Snapshot: cloud.NewSnapshot(c.Clock.Now),
 		Chain: c.Client, Clock: c.Clock, Jitter: stacktest.NewJitter(1)}
 }
 
@@ -39,6 +39,3 @@ func (c *Computer) StartPush(t *testing.T, interval time.Duration) {
 
 // NewWakes returns the wakes of a sync loop of the computer, as the plugin keeps them.
 func (c *Computer) NewWakes() *loops.Wakes { return loops.NewWakes(c.Clock) }
-
-// GetSignIns returns the counter that increments each time this computer signs in to the server.
-func (c *Computer) GetSignIns() ports.SignIns { return c.signIns }
