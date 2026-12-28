@@ -318,6 +318,7 @@
   "plugins.retryFailed": "Could not retry {name}: {message}",
   "plugins.sourceFailed": "The plugin source {source} failed: {message}",
   "plugins.startFailed": "{name} stopped: failed to start: {reason}",
+  "plugins.startTimedOut": "The plugin did not start within {seconds} s",
   "plugins.stopped": "{name} stopped: {reason}",
   "proof.field": "Recovery words or sheets",
   "proof.noWords": "No words entered yet",

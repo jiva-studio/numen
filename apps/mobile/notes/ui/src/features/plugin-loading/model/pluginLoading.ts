@@ -1,5 +1,6 @@
 import { computed, shallowRef } from 'vue'
 import { createPluginStatus } from '@numen/plugin-host'
+import { formatStartFailure } from './pluginFailure'
 
 type PluginStatusState = ReturnType<typeof createPluginStatus>['state']
 
@@ -9,7 +10,7 @@ function findKindFailure({ failures, manifests }: PluginStatusState, kind: strin
     // A plugin whose manifest was not read may be the one of the kind.
     return !manifest || manifest.contributes?.tabKinds.some((one) => one.kind === kind)
   })
-  return failed?.[1] ?? ''
+  return failed ? formatStartFailure(failed[1]) : ''
 }
 
 /**

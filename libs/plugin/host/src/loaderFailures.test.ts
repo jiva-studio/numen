@@ -78,9 +78,7 @@ describe('createPluginLoader failures, order and toggles', () => {
 
     expect(loader.status.isPluginActive('bad')).toBe(false)
     expect(loader.status.getPluginFailure('bad')).toBe('activate exploded')
-    expect(loader.status.getFailedPlugins()).toStrictEqual([
-      { id: 'bad', error: 'activate exploded' },
-    ])
+    expect(loader.status.getFailedPlugins()).toStrictEqual([{ id: 'bad', error: fault }])
     expect(onError).toHaveBeenCalledWith('bad', fault)
     expect(host.disposePlugin).toHaveBeenCalledWith('bad')
   })

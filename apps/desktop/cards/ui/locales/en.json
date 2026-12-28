@@ -1,6 +1,7 @@
 {
   "app.name": "numen",
   "app.empty": "No plugin views.",
+  "plugins.startTimedOut": "The plugin did not start within {seconds} s",
   "appearance.name": "Appearance",
   "appearance.placeholder": "Choose a theme or mode",
   "appearance.apply": "Apply",

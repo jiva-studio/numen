@@ -318,6 +318,7 @@
   "plugins.retryFailed": "Не удалось снова запустить {name}: {message}",
   "plugins.sourceFailed": "Ошибка источника плагинов {source}: {message}",
   "plugins.startFailed": "{name} не запустился: {reason}",
+  "plugins.startTimedOut": "Плагин не запустился за {seconds} с",
   "plugins.stopped": "{name} остановлен: {reason}",
   "proof.field": "Слова восстановления или листы",
   "proof.noWords": "Слова ещё не введены",

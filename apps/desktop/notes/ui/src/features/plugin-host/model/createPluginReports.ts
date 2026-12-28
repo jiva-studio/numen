@@ -1,3 +1,4 @@
+import { PluginStartTimeoutError } from '@numen/plugin-host'
 import { t } from '@/shared/lib/t'
 import { formatError } from '@/shared/api/errors'
 import type { MessageLog } from '@/shared/model/notices/messages'
@@ -5,10 +6,13 @@ import type { MessageLog } from '@/shared/model/notices/messages'
 /** The name a call to the core gives its errors, whose text formatError replaces by the code's. */
 const CONNECT_ERROR = 'ConnectError'
 
-const formatLoadError = (error: unknown): string =>
-  error instanceof Error && error.name !== CONNECT_ERROR && error.message.trim() !== ''
+function formatLoadError(error: unknown): string {
+  if (error instanceof PluginStartTimeoutError)
+    return t('plugins.startTimedOut', { seconds: error.seconds })
+  return error instanceof Error && error.name !== CONNECT_ERROR && error.message.trim() !== ''
     ? error.message.trim()
     : formatError(error)
+}
 
 /** What a plugin's problems are written as: the name of the plugin, then the problem, in the log of the plugin. */
 export function createPluginReports(

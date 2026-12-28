@@ -1,8 +1,15 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { waitWithinInterfaceLimit } from '@numen/plugin-host'
+import { PluginStartTimeoutError, waitWithinInterfaceLimit } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
 import type { PluginLister } from '@/entities/plugin'
 import { formatError } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
+
+const formatStartFailure = (error: Error): string =>
+  error instanceof PluginStartTimeoutError
+    ? t('plugins.startTimedOut', { seconds: error.seconds })
+    : error.message
+
 /** What the start needs of the plugin loader. */
 export interface PluginStarter {
   readonly trackPlugins: (ids: readonly string[]) => Promise<void>
@@ -11,7 +18,7 @@ export interface PluginStarter {
   readonly status: {
     readonly waitForInterface: () => Promise<void>
     readonly startPlugin: (id: string) => Promise<void>
-    readonly getFailedPlugins: () => readonly { readonly id: string; readonly error: string }[]
+    readonly getFailedPlugins: () => readonly { readonly id: string; readonly error: Error }[]
   }
 }
 
@@ -59,7 +66,7 @@ export function useAppStart(listPlugins: PluginLister, loader: PluginStarter) {
   /** Why the window draws no view: the plugins could not be listed, or each one failed to start. */
   const failures = computed<readonly string[]>(() => [
     ...(listError.value ? [listError.value] : []),
-    ...loader.status.getFailedPlugins().map((one) => `${one.id}: ${one.error}`),
+    ...loader.status.getFailedPlugins().map((one) => `${one.id}: ${formatStartFailure(one.error)}`),
   ])
 
   return { isLoading, isStarted, failures }

@@ -3,6 +3,7 @@ import type { PluginContext } from '@numen/plugin-sdk'
 import { activateEntry, type ActivateContext } from './activation'
 import { startInterfacePlugins } from './interfaceStart'
 import { INTERFACE_WAIT_MS, PLUGIN_START_LIMIT_MS } from './limits'
+import { PluginStartTimeoutError } from './startTimeoutError'
 import { waitWithinInterfaceLimit } from './interfaceWait'
 import { createStartLimit } from './startLimit'
 import { startLoader } from './startLoader'
@@ -163,7 +164,7 @@ describe('the wait for the plugins of the window slots', () => {
         markPluginStarted: vi.fn(),
       },
       activePlugins: { value: new Map() },
-      failures: { value: new Map([['p', 'previous error']]) },
+      failures: { value: new Map([['p', new Error('previous error')]]) },
       reportError: vi.fn(),
       starts: new Map(),
     })
@@ -225,7 +226,7 @@ describe('the wait for the plugins of the window slots', () => {
 
     await vi.advanceTimersByTimeAsync(PLUGIN_START_LIMIT_MS)
     expect(await secondRun).toBe(false)
-    expect(overlapCtx.failures.value.get('p')).toBe('The plugin did not start within 30 s')
+    expect(overlapCtx.failures.value.get('p')).toStrictEqual(new PluginStartTimeoutError(30))
 
     const expiredResolveCtx = createCtx()
     let rejectLoader: ((err: Error) => void) | undefined
@@ -252,7 +253,7 @@ describe('the wait for the plugins of the window slots', () => {
         limit: { expired: new Promise(() => undefined), isPassed: () => true, stop: vi.fn() },
       }),
     ).toBe(false)
-    expect(passedAfterResolve.failures.value.get('p')).toBe('The plugin did not start within 30 s')
+    expect(passedAfterResolve.failures.value.get('p')).toStrictEqual(new PluginStartTimeoutError(30))
 
     let passedInActivate = false
     const passedAfterActivate = createCtx()
@@ -271,7 +272,7 @@ describe('the wait for the plugins of the window slots', () => {
       }),
     ).toBe(false)
     expect(passedAfterActivate.host.disposePlugin).toHaveBeenCalledWith('p')
-    expect(passedAfterActivate.failures.value.get('p')).toBe('The plugin did not start within 30 s')
+    expect(passedAfterActivate.failures.value.get('p')).toStrictEqual(new PluginStartTimeoutError(30))
   })
 })
 
