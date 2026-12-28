@@ -105,6 +105,9 @@ func TestApplyPage_SkipsTheHeadOfThisDevice(t *testing.T) {
 	if len(w.Files.Created) != 0 {
 		t.Errorf("created = %d, want 0", len(w.Files.Created))
 	}
+	if got := w.ReadRollback(t); got != "" {
+		t.Errorf("rollback = %q, want none", got)
+	}
 }
 
 func TestApplyPage_DefersAVersionJumpOfALiveAndARemovedFile(t *testing.T) {
