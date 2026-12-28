@@ -33,7 +33,7 @@ func (r *Revisions) GetPage(ctx context.Context, vaultID []byte, since uint64, l
 	}
 	return note.RevisionPage{
 		Changes: convertStored(page.GetChanges()), NextSeq: page.GetNextSeq(), HasMore: page.GetHasMore(),
-		HeadSeq: page.GetHeadSeq() + since, IsReset: page.GetReset_(), RestoreEpochID: page.GetRestoreEpochId(),
+		HeadSeq: since, IsReset: page.GetReset_(), RestoreEpochID: page.GetRestoreEpochId(),
 	}, nil
 }
 
