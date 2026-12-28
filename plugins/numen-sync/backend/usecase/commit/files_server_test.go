@@ -3,6 +3,7 @@ package commit_test
 import (
 	"bytes"
 	"crypto/rand"
+	"fmt"
 	"testing"
 	"time"
 
@@ -172,6 +173,29 @@ func TestCommitRevisions_NamesNoHeadForAFileWhoseRemovalTheServerForgot(t *testi
 	}
 	if stored := s.read(t); len(stored) != 1 || !bytes.Equal(stored[0].GetRevId(), accepted.RevID) {
 		t.Errorf("heads = %v, want only the new file", stored)
+	}
+}
+
+func TestCommitRevisions_SendsAFullBatchInOneReservationAndOneCommit(t *testing.T) {
+	s := newSetup(t)
+	files := make([]transfer.File, note.BatchFiles)
+	for i := range files {
+		files[i] = transfer.File{Path: fmt.Sprintf("Recipes/Recipe %03d.md", i), Content: []byte("salt")}
+	}
+
+	outcomes := s.run(t, files...)
+
+	for _, one := range outcomes {
+		if one.Status != transfer.Committed {
+			t.Fatalf("outcome of %s = %+v, want committed", one.Path, one)
+		}
+	}
+	reserved, committed := s.countCalls(syncv1connect.BlobServiceReserveBlobsProcedure), s.countCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
+	if reserved != 1 || committed != 1 {
+		t.Errorf("reservations = %d, commits = %d, want one of each for %d notes", reserved, committed, len(files))
+	}
+	if stored := s.read(t); len(stored) != len(files) {
+		t.Errorf("the server holds %d notes, want %d", len(stored), len(files))
 	}
 }
 
