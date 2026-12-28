@@ -74,10 +74,6 @@ func (c *Computer) RemoveReader(ctx context.Context, id domain.VaultID, folder, 
 	return share.NewRemoveReader(c.ShareDeps()).Execute(ctx, id, folder, fingerprint)
 }
 
-func (c *Computer) StopShare(ctx context.Context, id domain.VaultID, folder string) error {
-	return share.NewStopShare(c.ShareDeps()).Execute(ctx, id, folder)
-}
-
 func (c *Computer) GetShare(ctx context.Context, id domain.VaultID, folder string) (ShareState, error) {
 	overview, err := share.NewGetShare(c.ShareDeps()).Execute(ctx, id, folder)
 	state := ShareState{State: overview.State, Readers: nil}
