@@ -26,12 +26,13 @@ import (
 )
 
 // diskHooks are what a test sets of the vault: the notice of a written file, the indexing of paths, the
-// lookup of a vault by identity and the use case that adds links.
+// lookup of a vault by identity, the use case that adds links and the one that edits them.
 type diskHooks struct {
 	onWrite  func(domain.VaultID)
 	index    func(ctx context.Context, v domain.Vault, paths []string) error
 	find     func(id domain.VaultID) (domain.Vault, error)
 	addLinks note.AddLinks
+	links    note.EditLinks
 }
 
 func diskVault(t *testing.T, files map[string]string, hooks diskHooks) (*vault.Access, domain.Vault) {
@@ -55,7 +56,7 @@ func diskVault(t *testing.T, files map[string]string, hooks diskHooks) (*vault.A
 			Index:  file.NewScanFiles(index),
 		},
 		Lookups{},
-		Arranger{Notes: NoteChanges{AddLinks: hooks.addLinks}},
+		Arranger{Notes: NoteChanges{AddLinks: hooks.addLinks, Links: hooks.links}},
 		Stores{
 			StoreReaders: func(v domain.Vault, pluginID string) (vault.StoreReader, error) {
 				return derivedfile.PluginStores{}.Open(v, pluginID)
@@ -284,6 +285,24 @@ func TestAddLinksCanceledBeforeAnyWriteDoesNotNotify(t *testing.T) {
 	}
 	if writeCount != 0 {
 		t.Errorf("the file-written notification fired %d times, want 0", writeCount)
+	}
+}
+
+func TestAnEditOfAnUnlinkedTargetReturnsTheErrorOfTheUseCase(t *testing.T) {
+	access, _ := diskVault(t, map[string]string{"Deltas.md": "# Deltas\n"}, diskHooks{
+		links: note.NewEditLinks(
+			vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, nil, testsupport.NewClock(), testsupport.NewEntropy()),
+	})
+	volga := domain.Address{Scheme: domain.SchemeName, Value: "Volga"}
+
+	_, removeErr := access.LinkEditor.RemoveLinks(t.Context(), "Deltas.md", volga, "", domain.FileStat{})
+	_, updateErr := access.LinkEditor.UpdateLinks(t.Context(), "Deltas.md", volga, domain.Link{Label: "flows into"}, domain.FileStat{})
+
+	const want = "Deltas.md: no link to Volga is written here"
+	for call, err := range map[string]error{"RemoveLinks": removeErr, "UpdateLinks": updateErr} {
+		if err == nil || err.Error() != want {
+			t.Errorf("%s returned %v, want %q", call, err, want)
+		}
 	}
 }
 
