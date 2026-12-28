@@ -90,14 +90,13 @@ type TextFormat interface {
 	EncodeSelector(from, to int) (domain.Selector, error)
 }
 
-// Host is what the transcriptions work through: the files of the vaults, the transcripts of each vault, the list of
-// tasks, and the format of the selectors of the transcripts.
+// Host is what the transcriptions work through: the files of the vaults, the transcripts of each vault and the list
+// of tasks.
 // NotifyRunEnd is called in the goroutine of each run after another run can claim the recording, and Close waits for it.
 type Host struct {
 	Files        Files
 	GetVault     func(domain.VaultID) Vault
 	Tasks        Tasks
-	Format       TextFormat
 	NotifyRunEnd func(ctx context.Context, vault domain.VaultID, path string)
 }
 
@@ -312,7 +311,7 @@ func (t *Transcriber) run(ctx context.Context, ref recordingRef, check versionCh
 	if err != nil {
 		return err
 	}
-	segments, err := getSegments(t.deps.Host.Format, cues)
+	segments, err := getSegments(j.vault.Format, cues)
 	if err != nil {
 		return err
 	}

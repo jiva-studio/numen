@@ -77,7 +77,7 @@ func getRegistries(c Parts) settingsdomain.Registries {
 }
 
 func getOptionRegistry(c Parts) settingsadapter.RegistryOptions {
-	return getThemeRegistry(c).Or(settingsadapter.BuildProviderRegistry(c.ConnectionTypes))
+	return getThemeRegistry(c).AddFallback(settingsadapter.BuildProviderRegistry(c.ConnectionTypes))
 }
 
 func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {

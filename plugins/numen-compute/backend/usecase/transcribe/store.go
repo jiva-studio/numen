@@ -13,10 +13,12 @@ import (
 // fileExtension ends the name of a transcript in the plugin's folder: `<hash of the recording>.jsonl`.
 const fileExtension = ".jsonl"
 
-// Vault is where the transcripts of one vault are kept: the plugin's folder in its store and its text versions.
+// Vault is where the transcripts of one vault are kept: the plugin's folder in its store, its text
+// versions and the format of the selectors of the transcripts.
 type Vault struct {
 	Folder Folder
 	Texts  host.TextVersions
+	Format TextFormat
 }
 
 func (v Vault) findDoneVersion(ctx context.Context, path string) (domain.TextVersionID, bool, error) {

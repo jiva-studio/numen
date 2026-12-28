@@ -22,7 +22,7 @@ export interface PluginSettingsApi {
    * written before the read answers.
    */
   read(): Promise<Result<readonly DeclaringPlugin[], string>>
-  /** Writes the setting named `<plugin id>/<key>`; the failure is a clause that says why. */
+  /** Writes the setting named `<plugin id>/<key>`, or `app/<path joined with dots>`; the failure is a clause that says why. */
   write(name: string, value: SettingValue): Promise<Result<undefined, string>>
 }
 
@@ -58,7 +58,6 @@ const readPlugin = (served: ServedPlugin): DeclaringPlugin => ({
   settings: served.settings.map(readSetting),
 })
 
-/** The path of the setting named `<owner>/<key>`; a key of the application is a path joined with dots. */
 function getPath(name: string): string[] {
   const cut = name.lastIndexOf('/')
   const [owner, key] = [name.slice(0, cut), name.slice(cut + 1)]

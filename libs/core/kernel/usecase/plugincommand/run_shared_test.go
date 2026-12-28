@@ -29,7 +29,10 @@ type speechPlugins struct {
 
 func (p *speechPlugins) ListHandlers() []plugin.CommandEntry {
 	return []plugin.CommandEntry{
-		{PluginID: farEars, Command: manifest.Command{ID: createText, Title: "Transcribe", When: "target.contentType.startsWith('audio/') && (config.app.speech.provider == '" + farEars + "' || target.contentType != 'audio/mpeg')"}},
+		{PluginID: farEars, Command: manifest.Command{
+			ID: createText, Title: "Transcribe",
+			When: "target.contentType.startsWith('audio/') && (config.app.speech.provider == '" + farEars + "' || target.contentType != 'audio/mpeg')",
+		}},
 		{PluginID: nearEars, Command: manifest.Command{ID: createText, Title: "Transcribe", When: "target.contentType == 'audio/mpeg' && config.app.speech.provider == '" + nearEars + "'"}},
 	}
 }

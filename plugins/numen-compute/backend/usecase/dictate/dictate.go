@@ -15,13 +15,14 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/ports"
 )
 
-// Deps are what the dictation needs.
+// Deps are what the dictation needs. GetLanguage returns the language of a request that names none.
 type Deps struct {
-	Sessions ports.AccessSessions
-	Audio    ports.AudioSource
-	Listener ports.Listener
-	Usage    Usage
-	Limits   Limits
+	Sessions    ports.AccessSessions
+	Audio       ports.AudioSource
+	Listener    ports.Listener
+	Usage       Usage
+	Limits      Limits
+	GetLanguage func() string
 }
 
 // Usage reads the usage of the allowance of the account.
@@ -51,6 +52,9 @@ func New(deps Deps) *Dictate {
 // limit reached while the session is written is session.LimitReachedError until the allowance resets, or with no time
 // where the usage could not be read. A language the server does not recognize is speechlanguage.ErrUnsupported.
 func (u *Dictate) Dictate(parent context.Context, request dictation.Request, send func(dictation.Transcript) error) error {
+	if request.Language == "" {
+		request.Language = u.deps.GetLanguage()
+	}
 	language, err := speechlanguage.GetCode(request.Language)
 	if err != nil {
 		return err

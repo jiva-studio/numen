@@ -33,8 +33,8 @@ func BuildProviderRegistry(types connectionport.Types) RegistryOptions {
 	}
 }
 
-// Or returns the registry that answers what r does not know from next.
-func (r RegistryOptions) Or(next RegistryOptions) RegistryOptions {
+// AddFallback returns the registry that answers what r does not know from next.
+func (r RegistryOptions) AddFallback(next RegistryOptions) RegistryOptions {
 	return func(name string) (manifest.SettingOptions, bool) {
 		if options, found := r(name); found {
 			return options, true

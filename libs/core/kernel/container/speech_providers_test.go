@@ -108,7 +108,7 @@ func TestTheProviderInForceIsTheChosenOneOrTheDefaultOfTheApplication(t *testing
 	}
 }
 
-func TestALanguageNoPluginDeclaresIsNotWritten(t *testing.T) {
+func TestAnUndeclaredLanguageIsRefused(t *testing.T) {
 	t.Parallel()
 	installation := openSpeechInstallation(t, kitePlugin, `{}`)
 

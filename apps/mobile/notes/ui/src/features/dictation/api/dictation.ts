@@ -19,10 +19,6 @@ export interface DictationFrame {
 /** The line Numen Compute reports about its reached limit, or nothing when it reports none. */
 type ReadLimitLine = () => Promise<string | undefined>
 
-/**
- * Whether the speech model of the phone is not there yet, which its plugin says with the time to ask again, while no
- * other connection is reached.
- */
 const isModelMissing = ({ failures }: ConnectionCallFailure): boolean =>
   failures.every((one) => one.code === 'unavailable') &&
   failures.some((one) => one.retryAfterMs !== undefined)
@@ -45,7 +41,10 @@ async function getFailureLine(
   }
 }
 
-/** Opens the native microphone and reads the recognition through a core connection. */
+/**
+ * Opens the native microphone and reads the recognition through a core connection. An unavailable connection that
+ * gives the time to ask again is one whose speech model is downloading.
+ */
 export function createDictationApi(
   rpc: MobileClients['connectionCalls'],
   capture: Pick<NumenCorePlugin, 'openAudio' | 'closeAudio' | 'addListener'>,

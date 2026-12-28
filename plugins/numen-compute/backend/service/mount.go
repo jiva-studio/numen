@@ -54,8 +54,7 @@ const (
 )
 
 // App is the backend of the plugin: Mount registers its services, and HandleEvent transcribes the recordings the
-// file change feed names on each onFilesChanged event while Transcribe automatically is on and the
-// person chose Numen Compute to recognize speech.
+// file change feed names on each onFilesChanged event while hostsettings.Store.IsTranscriptionAutomatic.
 type App struct {
 	auto *feed.Automatic
 }
@@ -72,9 +71,8 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 }
 
 // Mount serves the provider of the connection type, the handler of app:file.createText, the agent tools and the service
-// of the plugin on s. The
-// plugin signs in with the identity the host keeps, at the sign-in server of the settings, and calls the Compute
-// server of the settings. The transcriptions end with s.
+// of the plugin on s. The plugin signs in with the identity the host keeps, at the sign-in server of the settings, and
+// calls the Compute server of the settings. The transcriptions end with s.
 func (a *App) Mount(s *server.Server) error {
 	endpoint, err := s.GetHostEndpoint()
 	if err != nil {
@@ -91,7 +89,7 @@ func (a *App) Mount(s *server.Server) error {
 		report:     stderr.ReportError,
 		logFailure: stderr.ReportError,
 		location:   time.Local,
-	}, settings, newHTTPClient(), newStreamHTTPClient(), newFileHTTPClient())
+	}, settings, newHTTPClient(), newStreamHTTPClient(), newStreamHTTPClient())
 	transcriber, auto := buildTranscription(built, settings.GetLanguage, openHost(endpoint))
 	a.auto = auto
 	lifetime := context.Background()
@@ -146,14 +144,7 @@ func newHTTPClient() *http.Client {
 
 func newStreamHTTPClient() *http.Client {
 	// No timeout: a chat streams for as long as the model writes, and the chat bounds how long the server stays silent;
-	// a dictation streams for as long as the session is written.
-	return &http.Client{
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-}
-
-func newFileHTTPClient() *http.Client {
-	// No timeout: a recording of hours is sent and heard for as long as that takes; Close of the plugin ends it.
+	// a dictation streams for as long as the session is written, and a recording of hours takes hours to send.
 	return &http.Client{
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
@@ -204,9 +195,9 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	chats := chat.New(chat.Deps{Sessions: sessions, Live: sessions, Server: streams, IsChosen: offer.IsAvailable})
 	limits := limitnotice.New(machine.health, machine.report, machine.location)
 	allowance := usage.New(usage.Deps{Sessions: usageSignIn, Server: compute.New(httpClient)})
-	recognition := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams, Usage: allowance, Limits: limits})
+	recognition := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams, Usage: allowance, Limits: limits, GetLanguage: settings.GetLanguage})
 	return services{
-		provider: &provider{embed: embeddings, chat: chats, dictate: recognition, limits: limits, server: settings.GetServer, language: settings.GetLanguage, logFailure: machine.logFailure},
+		provider: &provider{embed: embeddings, chat: chats, dictate: recognition, limits: limits, server: settings.GetServer, logFailure: machine.logFailure},
 		sessions: sessions,
 		speech:   limitnotice.NewSpeechServer(compute.New(fileClient), limits),
 		offer:    offer,
@@ -245,10 +236,9 @@ func buildTranscription(built services, getLanguage func() string, clients hostC
 		Host: transcribe.Host{
 			Files: clients.files,
 			GetVault: func(id domain.VaultID) transcribe.Vault {
-				return transcribe.Vault{Folder: clients.getStore(id), Texts: clients.getTexts(id)}
+				return transcribe.Vault{Folder: clients.getStore(id), Texts: clients.getTexts(id), Format: transcriptjson.Codec{}}
 			},
 			Tasks:        clients.tasks,
-			Format:       transcriptjson.Codec{},
 			NotifyRunEnd: func(ctx context.Context, vault domain.VaultID, path string) { auto.HandleRunEnd(ctx, vault, path) },
 		},
 		Sessions:    built.sessions,
