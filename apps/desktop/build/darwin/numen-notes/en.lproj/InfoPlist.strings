@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Numen uses the microphone when you start an audio recording in your vault.";
+"NSCameraUsageDescription" = "Numen uses the camera to read the QR code that links another device to your identity.";
