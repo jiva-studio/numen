@@ -1,22 +1,22 @@
-import type { PermissionName } from './vocabulary'
+import { PERMISSION, type PermissionName } from './vocabulary.ts'
 
 const PERMISSION_KEYS = {
-  'vault:read': 'permission.vaultRead',
-  'vault:write': 'permission.vaultWrite',
-  'vault:manage': 'permission.vaultManage',
-  'link:open': 'permission.linkOpen',
-  'index:read': 'permission.indexRead',
-  'search:policy': 'permission.searchPolicy',
-  'window:focus': 'permission.windowFocus',
-  'plugins:read': 'permission.pluginsRead',
-  'logs:read': 'permission.logsRead',
-  'history:read': 'permission.historyRead',
-  'history:write': 'permission.historyWrite',
-  'dependency:fetch': 'permission.dependencyFetch',
-  identity: 'permission.identity',
-  'identity:link': 'permission.identityLink',
-  'identity:revoke': 'permission.identityRevoke',
-  'audio:read': 'permission.audioRead',
+  [PERMISSION.vaultRead]: 'permission.vaultRead',
+  [PERMISSION.vaultWrite]: 'permission.vaultWrite',
+  [PERMISSION.vaultManage]: 'permission.vaultManage',
+  [PERMISSION.linkOpen]: 'permission.linkOpen',
+  [PERMISSION.indexRead]: 'permission.indexRead',
+  [PERMISSION.searchPolicy]: 'permission.searchPolicy',
+  [PERMISSION.windowFocus]: 'permission.windowFocus',
+  [PERMISSION.pluginsRead]: 'permission.pluginsRead',
+  [PERMISSION.logsRead]: 'permission.logsRead',
+  [PERMISSION.historyRead]: 'permission.historyRead',
+  [PERMISSION.historyWrite]: 'permission.historyWrite',
+  [PERMISSION.dependencyFetch]: 'permission.dependencyFetch',
+  [PERMISSION.identity]: 'permission.identity',
+  [PERMISSION.identityLink]: 'permission.identityLink',
+  [PERMISSION.identityRevoke]: 'permission.identityRevoke',
+  [PERMISSION.audioRead]: 'permission.audioRead',
 } as const satisfies Readonly<Record<PermissionName, string>>
 
 const KEY_BY_PERMISSION = new Map<string, (typeof PERMISSION_KEYS)[PermissionName]>(

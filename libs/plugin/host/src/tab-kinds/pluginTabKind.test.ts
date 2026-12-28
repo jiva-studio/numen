@@ -14,7 +14,9 @@ import {
 import { STUB_COMPONENT } from '../testing/stubComponent'
 import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
 
-const host = { styles: createPluginStyles(), getKindTitle: () => 'Held' }
+const styles = createPluginStyles()
+
+const host = { styles, getKindTitle: () => 'Held' }
 
 interface Held {
   readonly at: string
