@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
@@ -141,62 +140,108 @@ func TestRestoreClient_RefusesAForgedServerKeyAtFirstUse(t *testing.T) {
 	}
 }
 
-type blobStub struct {
-	syncv1connect.UnimplementedBlobServiceHandler
-
-	fail error
+type memorySerials struct {
+	highest  uint64
+	issuedAt int64
 }
 
-func (s *blobStub) GetBlobUrls(context.Context, *connect.Request[syncv1.GetBlobUrlsRequest]) (*connect.Response[syncv1.GetBlobUrlsResponse], error) {
-	return nil, s.fail
+func (m *memorySerials) ReadIssuedAt(context.Context) (int64, error) { return m.issuedAt, nil }
+
+func (m *memorySerials) WriteIssuedAt(_ context.Context, issuedAt int64) error {
+	m.issuedAt = issuedAt
+	return nil
 }
 
-func newBlobMissingFailure(tb testing.TB, ids ...[]byte) error {
+func (m *memorySerials) ReadSerial(context.Context) (uint64, error) { return m.highest, nil }
+
+func (m *memorySerials) WriteSerial(_ context.Context, serial uint64) error {
+	m.highest = serial
+	return nil
+}
+
+func newResponseOfSerial(tb testing.TB, serial uint64) *syncv1.GetRestoreEpochResponse {
 	tb.Helper()
-	failure := connect.NewError(connect.CodeNotFound, errors.New("the body is gone"))
-	detail, err := connect.NewErrorDetail(&syncv1.BlobMissing{BlobIds: ids})
+	return newResponseIssuedAt(tb, serial, 1_800_000_000)
+}
+
+func newResponseIssuedAt(tb testing.TB, serial uint64, issuedAt int64) *syncv1.GetRestoreEpochResponse {
+	tb.Helper()
+	root, _ := newRoot(tb, 1)
+	private, public := newRoot(tb, 2)
+	cert, err := epochtrust.SignCert(root, public, serial, getTestNow().Add(-time.Hour), getTestNow().Add(time.Hour))
 	if err != nil {
 		tb.Fatal(err)
 	}
-	failure.AddDetail(detail)
-	return failure
+	id := []byte("0123456789abcdef")
+	return &syncv1.GetRestoreEpochResponse{
+		EpochSignKey: public, EpochSerial: cert.Serial, EpochNotBefore: cert.NotBefore, EpochNotAfter: cert.NotAfter, RootSignature: cert.RootSignature,
+		Epoch: &syncv1.RestoreEpoch{Id: id, IssuedAt: issuedAt, Signature: ed25519.Sign(private, syncprotocol.GetRestoreEpochMessage(id, issuedAt))},
+	}
 }
 
-func newBlobClientFailing(tb testing.TB, failure error) *syncclient.BlobClient {
-	tb.Helper()
-	mux := http.NewServeMux()
-	mux.Handle(syncv1connect.NewBlobServiceHandler(&blobStub{fail: failure}, connect.WithInterceptors(accountprotocol.NewVersionHandlerInterceptor(accountprotocol.Version))))
-	server := httptest.NewServer(mux)
-	tb.Cleanup(server.Close)
-	return syncclient.NewBlobClient(server.URL, http.DefaultClient, func() string { return "token-of-the-session" })
-}
-
-func TestBlobClient_MapsNotFoundWithTheMissingBlobDetailToBlobMissingError(t *testing.T) {
+func TestRestoreClient_RefusesACertificateWithALowerSerialThanAnEarlierOne(t *testing.T) {
 	t.Parallel()
-	blobID := bytes.Repeat([]byte{4}, 16)
-	client := newBlobClientFailing(t, newBlobMissingFailure(t, blobID))
-
-	_, err := client.GetBlobUrls(t.Context(), bytes.Repeat([]byte{1}, 16), [][]byte{blobID})
-
-	missing, ok := errors.AsType[syncprotocol.BlobMissingError](err)
-	if !ok || len(missing.IDs) != 1 || !bytes.Equal(missing.IDs[0], blobID) {
-		t.Fatalf("GetBlobUrls = %v, want BlobMissingError naming the blob", err)
+	_, rootPublic := newRoot(t, 1)
+	serials := &memorySerials{}
+	stub, first := serveRestoreStub(t, newResponseOfSerial(t, 5), rootPublic)
+	first.WithSerials(serials)
+	if _, _, err := first.GetRestoreEpoch(t.Context()); err != nil {
+		t.Fatal(err)
 	}
-	if !errors.Is(err, syncprotocol.ErrBlobMissing) {
-		t.Error("the error does not read as ErrBlobMissing")
+	if serials.highest != 5 {
+		t.Fatalf("kept serial = %d, want 5", serials.highest)
 	}
-	if errors.Is(err, syncprotocol.ErrNoVault) {
-		t.Error("a missing blob reads as a missing vault")
+
+	stub.mu.Lock()
+	stub.response = newResponseOfSerial(t, 4)
+	stub.mu.Unlock()
+	_, _, err := first.GetRestoreEpoch(t.Context())
+
+	if !errors.Is(err, epochtrust.ErrUntrusted) {
+		t.Errorf("GetRestoreEpoch = %v, want ErrUntrusted", err)
+	}
+	if serials.highest != 5 {
+		t.Errorf("kept serial = %d, want 5", serials.highest)
 	}
 }
 
-func TestBlobClient_KeepsNotFoundWithoutADetailAsNoVault(t *testing.T) {
+func TestRestoreClient_RefusesAnAnnouncementOlderThanTheLastAcceptedOne(t *testing.T) {
 	t.Parallel()
-	client := newBlobClientFailing(t, connect.NewError(connect.CodeNotFound, errors.New("no such vault")))
+	_, rootPublic := newRoot(t, 1)
+	serials := &memorySerials{}
+	stub, client := serveRestoreStub(t, newResponseIssuedAt(t, 5, 1_800_000_500), rootPublic)
+	client.WithSerials(serials)
+	if _, _, err := client.GetRestoreEpoch(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 
-	_, err := client.GetBlobUrls(t.Context(), bytes.Repeat([]byte{1}, 16), [][]byte{bytes.Repeat([]byte{4}, 16)})
+	stub.mu.Lock()
+	stub.response = newResponseIssuedAt(t, 5, 1_800_000_100)
+	stub.mu.Unlock()
+	epoch, _, err := client.GetRestoreEpoch(t.Context())
 
-	if !errors.Is(err, syncprotocol.ErrNoVault) || errors.Is(err, syncprotocol.ErrBlobMissing) {
-		t.Errorf("GetBlobUrls = %v, want ErrNoVault only", err)
+	if !errors.Is(err, epochtrust.ErrUntrusted) || epoch != nil {
+		t.Errorf("GetRestoreEpoch = %v, %v, want ErrUntrusted and no epoch for a replayed announcement", epoch, err)
+	}
+	if serials.issuedAt != 1_800_000_500 {
+		t.Errorf("kept issued_at = %d, want 1800000500", serials.issuedAt)
+	}
+}
+
+func TestRestoreClient_KeepsNoIssuedAtForAServerThatAnnouncedNothing(t *testing.T) {
+	t.Parallel()
+	_, rootPublic := newRoot(t, 1)
+	serials := &memorySerials{}
+	response := newResponseIssuedAt(t, 5, 1_800_000_500)
+	response.Epoch = nil
+	_, client := serveRestoreStub(t, response, rootPublic)
+	client.WithSerials(serials)
+
+	if _, _, err := client.GetRestoreEpoch(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if serials.issuedAt != 0 {
+		t.Errorf("kept issued_at = %d, want none", serials.issuedAt)
 	}
 }

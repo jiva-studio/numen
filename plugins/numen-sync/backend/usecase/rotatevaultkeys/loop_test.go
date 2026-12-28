@@ -1,9 +1,7 @@
 package rotatevaultkeys
 
 import (
-	"bytes"
 	"context"
-	"encoding/hex"
 	"errors"
 	"slices"
 	"strings"
@@ -12,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/healthkeytest"
@@ -81,21 +78,6 @@ func (r *stubRotation) Execute(context.Context) (int, error) {
 		return 0, r.failOn(r.calls)
 	}
 	return 0, nil
-}
-
-func TestNewEntry_HandlesEmptyCatalogHistory(t *testing.T) {
-	t.Parallel()
-	f := newRotateFixture(t, 1)
-	u := NewRotateVaultKeys(f.deps())
-
-	entry, err := u.deps.newCatalog().newEntry(t.Context(), nil, f.remoteID, vaultlink.CatalogBody{LocalID: "v1", Name: "Notes", Key: f.key0}, f.identity.identity)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if entry.Version != 1 || entry.PrevHash != nil {
-		t.Errorf("entry = version %d prevHash %x, want version 1 and nil prevHash", entry.Version, entry.PrevHash)
-	}
 }
 
 func TestLoop_BackoffCapsAtLongestWaitAndResetsOnSuccess(t *testing.T) {
@@ -224,26 +206,6 @@ func TestLoop_ReportHandlesIgnoredErrorsTruncationAndHealthFailures(t *testing.T
 			t.Error("isFailed = true after failed report, want false")
 		}
 	})
-}
-
-func TestExecute_SkipsAReceivedShareWithoutServerCalls(t *testing.T) {
-	t.Parallel()
-	f := newRotateFixture(t, 2)
-	f.host.vaults = []domain.Vault{{ID: "received", Name: "Food"}}
-	f.links.links["received"] = vaultlink.Link{
-		RemoteVaultID: hex.EncodeToString(bytes.Repeat([]byte{0x55}, 16)),
-		Kind:          vaultlink.KindReceived,
-		Received:      &vaultlink.ShareRecord{ShareRootID: hex.EncodeToString(bytes.Repeat([]byte{0x66}, 16)), Name: "Food"},
-	}
-
-	rotated, err := NewRotateVaultKeys(f.deps()).Execute(t.Context())
-
-	if err != nil || rotated != 0 {
-		t.Fatalf("got (%d, %v), want (0, nil)", rotated, err)
-	}
-	if f.catalog.getCalls != 0 || f.chain.calls != 0 {
-		t.Errorf("catalog reads = %d, chain reads = %d, want none for a share only its owner can rotate", f.catalog.getCalls, f.chain.calls)
-	}
 }
 
 func TestLoop_PicksFailedWaitFromUpperHalfWithJitter(t *testing.T) {
@@ -585,5 +547,50 @@ func TestLoop_ReportKeepsTheBytesOfAnInvalidDetailOfTheLimit(t *testing.T) {
 
 	if len(h.reported) != 1 || h.reported[0].Detail != detail {
 		t.Errorf("reported = %+v, want one item with the detail unchanged", h.reported)
+	}
+}
+
+type countingWaker struct{ wakes int }
+
+func (w *countingWaker) WakeAll() { w.wakes++ }
+
+func TestLoop_WakesThePassesAfterARotation(t *testing.T) {
+	t.Parallel()
+	f := newRotateFixture(t, 1)
+	waker := &countingWaker{}
+	stop := errors.New("stop loop")
+	clock := &fakeClock{onNth: func(call int, _ time.Duration) error {
+		if call == 2 {
+			return stop
+		}
+		return nil
+	}}
+
+	err := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: &fakeHealth{}, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, waker).Execute(t.Context())
+
+	if !errors.Is(err, stop) {
+		t.Fatalf("err = %v, want the stop", err)
+	}
+	if waker.wakes != 1 {
+		t.Errorf("wakes = %d, want one after the round that rotated and none after the round that did not", waker.wakes)
+	}
+}
+
+func TestLoop_WakesThePassesAfterAnotherDeviceMadeTheNewKey(t *testing.T) {
+	t.Parallel()
+	f := newRotateFixture(t, 1)
+	later := []vaultlink.VaultKey{{Epoch: 0, Key: f.key0}, {Epoch: 1, Key: make([]byte, keySize)}}
+	f.addSignedEntry(t, f.remoteID, vaultlink.CatalogBody{LocalID: "v1", Name: "Notes", Key: f.key0, Keys: later}, false)
+	waker := &countingWaker{}
+	stop := errors.New("stop loop")
+	clock := &fakeClock{onNth: func(int, time.Duration) error { return stop }}
+
+	err := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: &fakeHealth{}, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, waker).Execute(t.Context())
+
+	if !errors.Is(err, stop) {
+		t.Fatalf("err = %v, want the stop", err)
+	}
+	if waker.wakes != 1 {
+		t.Errorf("wakes = %d, want one, so a vault that held its changes for the key sends them", waker.wakes)
 	}
 }

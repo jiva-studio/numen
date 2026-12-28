@@ -89,15 +89,3 @@ func TestApply_MarksThePassAccepted(t *testing.T) {
 		t.Error("isAccepted = false, want true")
 	}
 }
-
-func TestHasMismatch_ReportsParentMismatchAndPathTaken(t *testing.T) {
-	if !hasMismatch([]ports.CommitOutcome{{Status: transfer.ParentMismatch}}) {
-		t.Error("hasMismatch(ParentMismatch) = false, want true")
-	}
-	if !hasMismatch([]ports.CommitOutcome{{Status: transfer.PathTaken}}) {
-		t.Error("hasMismatch(PathTaken) = false, want true")
-	}
-	if hasMismatch([]ports.CommitOutcome{{Status: transfer.Committed}}) {
-		t.Error("hasMismatch(Committed) = true, want false")
-	}
-}

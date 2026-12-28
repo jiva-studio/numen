@@ -173,32 +173,6 @@ func TestRotateVault_ReturnsTheErrorOfTheChainRead(t *testing.T) {
 	}
 }
 
-type countingWaker struct{ wakes int }
-
-func (w *countingWaker) WakeAll() { w.wakes++ }
-
-func TestLoop_WakesThePassesAfterARotation(t *testing.T) {
-	t.Parallel()
-	f := newRotateFixture(t, 1)
-	waker := &countingWaker{}
-	stop := errors.New("stop loop")
-	clock := &fakeClock{onNth: func(call int, _ time.Duration) error {
-		if call == 2 {
-			return stop
-		}
-		return nil
-	}}
-
-	err := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: &fakeHealth{}, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, waker).Execute(t.Context())
-
-	if !errors.Is(err, stop) {
-		t.Fatalf("err = %v, want the stop", err)
-	}
-	if waker.wakes != 1 {
-		t.Errorf("wakes = %d, want one after the round that rotated and none after the round that did not", waker.wakes)
-	}
-}
-
 func TestRotateRemote_AddsAKeyOfTheAccountEpochToAVaultThatIsNotConnected(t *testing.T) {
 	t.Parallel()
 	f := newRotatedFixture(t, 1)
@@ -254,24 +228,5 @@ func TestRotateRemote_TriesAgainWhenAnotherDeviceAppendedFirst(t *testing.T) {
 	f.catalog.commitSeq = []bool{false, false, false}
 	if _, err := NewRotateVaultKeys(f.deps()).RotateRemote(t.Context(), f.remoteID); !errors.Is(err, ErrCatalogBusy) {
 		t.Errorf("RotateRemote() = %v, want ErrCatalogBusy", err)
-	}
-}
-
-func TestLoop_WakesThePassesAfterAnotherDeviceMadeTheNewKey(t *testing.T) {
-	t.Parallel()
-	f := newRotateFixture(t, 1)
-	later := []vaultlink.VaultKey{{Epoch: 0, Key: f.key0}, {Epoch: 1, Key: make([]byte, keySize)}}
-	f.addSignedEntry(t, f.remoteID, vaultlink.CatalogBody{LocalID: "v1", Name: "Notes", Key: f.key0, Keys: later}, false)
-	waker := &countingWaker{}
-	stop := errors.New("stop loop")
-	clock := &fakeClock{onNth: func(int, time.Duration) error { return stop }}
-
-	err := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: &fakeHealth{}, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, waker).Execute(t.Context())
-
-	if !errors.Is(err, stop) {
-		t.Fatalf("err = %v, want the stop", err)
-	}
-	if waker.wakes != 1 {
-		t.Errorf("wakes = %d, want one, so a vault that held its changes for the key sends them", waker.wakes)
 	}
 }

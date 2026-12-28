@@ -13,7 +13,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
@@ -494,4 +493,64 @@ func isRefusal(got, want error) bool {
 		return ok && blob.Index == wantBlob.Index
 	}
 	return errors.Is(got, want)
+}
+
+type blobStub struct {
+	syncv1connect.UnimplementedBlobServiceHandler
+
+	fail error
+}
+
+func (s *blobStub) GetBlobUrls(context.Context, *connect.Request[syncv1.GetBlobUrlsRequest]) (*connect.Response[syncv1.GetBlobUrlsResponse], error) {
+	return nil, s.fail
+}
+
+func newBlobMissingFailure(tb testing.TB, ids ...[]byte) error {
+	tb.Helper()
+	failure := connect.NewError(connect.CodeNotFound, errors.New("the body is gone"))
+	detail, err := connect.NewErrorDetail(&syncv1.BlobMissing{BlobIds: ids})
+	if err != nil {
+		tb.Fatal(err)
+	}
+	failure.AddDetail(detail)
+	return failure
+}
+
+func newBlobClientFailing(tb testing.TB, failure error) *syncclient.BlobClient {
+	tb.Helper()
+	mux := http.NewServeMux()
+	mux.Handle(syncv1connect.NewBlobServiceHandler(&blobStub{fail: failure}, connect.WithInterceptors(accountprotocol.NewVersionHandlerInterceptor(accountprotocol.Version))))
+	server := httptest.NewServer(mux)
+	tb.Cleanup(server.Close)
+	return syncclient.NewBlobClient(server.URL, http.DefaultClient, func() string { return "token-of-the-session" })
+}
+
+func TestBlobClient_MapsNotFoundWithTheMissingBlobDetailToBlobMissingError(t *testing.T) {
+	t.Parallel()
+	blobID := bytes.Repeat([]byte{4}, 16)
+	client := newBlobClientFailing(t, newBlobMissingFailure(t, blobID))
+
+	_, err := client.GetBlobUrls(t.Context(), bytes.Repeat([]byte{1}, 16), [][]byte{blobID})
+
+	missing, ok := errors.AsType[syncprotocol.BlobMissingError](err)
+	if !ok || len(missing.IDs) != 1 || !bytes.Equal(missing.IDs[0], blobID) {
+		t.Fatalf("GetBlobUrls = %v, want BlobMissingError naming the blob", err)
+	}
+	if !errors.Is(err, syncprotocol.ErrBlobMissing) {
+		t.Error("the error does not read as ErrBlobMissing")
+	}
+	if errors.Is(err, syncprotocol.ErrNoVault) {
+		t.Error("a missing blob reads as a missing vault")
+	}
+}
+
+func TestBlobClient_KeepsNotFoundWithoutADetailAsNoVault(t *testing.T) {
+	t.Parallel()
+	client := newBlobClientFailing(t, connect.NewError(connect.CodeNotFound, errors.New("no such vault")))
+
+	_, err := client.GetBlobUrls(t.Context(), bytes.Repeat([]byte{1}, 16), [][]byte{bytes.Repeat([]byte{4}, 16)})
+
+	if !errors.Is(err, syncprotocol.ErrNoVault) || errors.Is(err, syncprotocol.ErrBlobMissing) {
+		t.Errorf("GetBlobUrls = %v, want ErrNoVault only", err)
+	}
 }

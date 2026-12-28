@@ -491,3 +491,125 @@ func TestMarkSent_MarksEachFileWithItsOwnChange(t *testing.T) {
 		t.Errorf("changes = %v, want them unchanged", got)
 	}
 }
+
+func TestSend_CommitsEachBatchAndWritesItsRecords(t *testing.T) {
+	f := newFixture(t)
+	changes := make([]transfer.Change, maxBatchFiles+1)
+	for i := range changes {
+		p := fmt.Sprintf("n%d.md", i)
+		changes[i] = transfer.Change{Path: p, Size: 1}
+		f.addSmallFile(p, []byte("x"))
+	}
+	f.commit.Answer = func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error) {
+		out := make([]ports.CommitOutcome, len(in.Files))
+		for i, fl := range in.Files {
+			status := transfer.Committed
+			if call == 1 && i == 0 {
+				status = transfer.PathTaken
+			}
+			out[i] = ports.CommitOutcome{Path: fl.Path, Status: status, Record: transfer.FileRecord{FileID: []byte(fl.Path), Path: fl.Path}}
+		}
+		return out, nil
+	}
+
+	recs, isRetry, err := f.use.files.send(t.Context(), f.p, transfer.Vault{}, nil, changes)
+	if err != nil || !isRetry {
+		t.Fatalf("sendFiles() = (isRetry=%v, err=%v), want (true, nil)", isRetry, err)
+	}
+	if len(f.commit.Inputs) != 2 || len(f.state.Written) != 2 {
+		t.Errorf("commit calls = %d, state writes = %d, want 2 each", len(f.commit.Inputs), len(f.state.Written))
+	}
+	if len(recs) != maxBatchFiles {
+		t.Errorf("committed records = %d, want %d", len(recs), maxBatchFiles)
+	}
+}
+
+func TestSendBatch_SendsAPrunedFileAsNewAndAnEditOverTheRemoval(t *testing.T) {
+	f := newFixture(t)
+	prunedID := []byte{1, 1}
+	deletedID := []byte{2, 2}
+	newID := []byte{9, 9}
+	records := []transfer.FileRecord{
+		{FileID: prunedID, Path: "pruned.md", HeadRev: []byte{10}, Version: 3},
+		{FileID: deletedID, Path: "deleted.md", HeadRev: []byte{20}, Version: 4},
+	}
+	f.addSmallFile("pruned.md", []byte("p"))
+	f.addSmallFile("deleted.md", []byte("d"))
+	f.addSmallFile("clash.md", []byte("c"))
+	f.addSmallFile("stale.md", []byte("s"))
+
+	f.commit.Answer = func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error) {
+		if call == 1 {
+			return []ports.CommitOutcome{
+				{Path: "pruned.md", Status: transfer.ParentMismatch, Head: nil},
+				{Path: "deleted.md", Status: transfer.ParentMismatch, Head: &note.StoredRevision{
+					ID:       []byte{21},
+					Revision: &note.Revision{IsDeleted: true, FileVersion: 5},
+				}},
+				{Path: "clash.md", Status: transfer.CaseClash},
+				{Path: "stale.md", Status: transfer.StaleEpoch},
+			}, nil
+		}
+		if len(in.Files) != 2 {
+			t.Errorf("retry files = %d, want 2", len(in.Files))
+		}
+		if in.Files[0].FileID != nil || in.Files[0].ParentRev != nil || in.Files[0].ParentVersion != 0 {
+			t.Errorf("pruned retry file not reset: %+v", in.Files[0])
+		}
+		if !bytes.Equal(in.Files[1].FileID, deletedID) || !bytes.Equal(in.Files[1].ParentRev, []byte{21}) || in.Files[1].ParentVersion != 5 {
+			t.Errorf("deleted retry file parent wrong: %+v", in.Files[1])
+		}
+		return []ports.CommitOutcome{
+			{Path: "pruned.md", Status: transfer.Committed, Record: transfer.FileRecord{FileID: newID, Path: "pruned.md", Version: 1}},
+			{Path: "deleted.md", Status: transfer.Committed, Record: transfer.FileRecord{FileID: deletedID, Path: "deleted.md", Version: 6}},
+		}, nil
+	}
+
+	changes := []transfer.Change{
+		{Path: "pruned.md", Size: 1},
+		{Path: "deleted.md", Size: 1},
+		{Path: "clash.md", Size: 1},
+		{Path: "stale.md", Size: 1},
+	}
+	got, isRetry, err := f.use.files.sendBatch(t.Context(), f.p, transfer.Vault{}, records, changes)
+	if err != nil || isRetry {
+		t.Fatalf("sendBatch() = (isRetry=%v, err=%v), want (false, nil)", isRetry, err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("records = %+v, want 2 (old prunedID removed, newID and deletedID present)", got)
+	}
+	if slices.ContainsFunc(got, func(r transfer.FileRecord) bool { return bytes.Equal(r.FileID, prunedID) }) {
+		t.Errorf("old pruned FileID was not deleted")
+	}
+	if !f.p.isStaleEpoch {
+		t.Errorf("isStaleEpoch = false, want true")
+	}
+	if !slices.Equal(f.p.clashes, []string{"clash.md"}) {
+		t.Errorf("clashes = %v, want [clash.md]", f.p.clashes)
+	}
+	f.p.recordClashes([]ports.CommitOutcome{{Path: "clash.md", Status: transfer.CaseClash}})
+	if len(f.p.clashes) != 1 {
+		t.Errorf("clashes duplicated: %v", f.p.clashes)
+	}
+}
+
+func TestSend_CommitsTheOtherFilesWhenOneCannotBeRead(t *testing.T) {
+	f := newFixture(t)
+	locked := errors.New("the file is locked by another program")
+	f.transfers.ReadErr["Plan.md"] = locked
+	f.addSmallFile("Shopping list.md", []byte("milk"))
+	f.commit.Outcomes = []ports.CommitOutcome{{Path: "Shopping list.md", Status: transfer.Committed, Record: transfer.FileRecord{FileID: []byte("list"), Path: "Shopping list.md"}}}
+	changes := []transfer.Change{{Path: "Plan.md", Size: 3}, {Path: "Shopping list.md", Size: 4}}
+
+	records, _, err := f.use.files.send(t.Context(), f.p, transfer.Vault{}, nil, changes)
+
+	if !errors.Is(err, locked) {
+		t.Errorf("error = %v, want the read error of Plan.md", err)
+	}
+	if len(f.commit.Inputs) != 1 || len(f.commit.Inputs[0].Files) != 1 || f.commit.Inputs[0].Files[0].Path != "Shopping list.md" {
+		t.Fatalf("commits = %+v, want one of Shopping list.md", f.commit.Inputs)
+	}
+	if len(records) != 1 || len(f.state.Written) != 1 {
+		t.Errorf("records = %+v, writes = %d, want the record of Shopping list.md written", records, len(f.state.Written))
+	}
+}
