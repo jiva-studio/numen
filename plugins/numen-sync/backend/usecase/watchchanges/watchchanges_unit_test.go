@@ -372,7 +372,7 @@ func TestExecute_PicksTheWaitAfterAFailedOpenWithItsJitter(t *testing.T) {
 	stopped := errors.New("stop loop")
 	clock := createAutoClock(stopped)
 	u := NewWatchChanges(Deps{
-		Hints: stubHints{watch: func(context.Context) (ports.Watch, error) { return nil, errors.New("dial failed") }},
+		Hints:   stubHints{watch: func(context.Context) (ports.Watch, error) { return nil, errors.New("dial failed") }},
 		SignIns: stubSignIns{}, Clock: clock, Jitter: shortestJitter{}, Snapshot: &stubSnapshot{},
 	})
 
