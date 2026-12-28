@@ -9,11 +9,11 @@ import (
 )
 
 var (
-	// ErrAddressNotURL is an address that is not a URL.
+	// ErrAddressNotURL is an address url.Parse refuses.
 	ErrAddressNotURL = newInvalidError("the address is not a URL")
 	// ErrAddressScheme is an address of a scheme other than http and https.
 	ErrAddressScheme = newInvalidError("the address must start with http:// or https://")
-	// ErrAddressNoHost is an address with no host.
+	// ErrAddressNoHost is an address such as http:// that names no server.
 	ErrAddressNoHost = newInvalidError("the address has no host")
 	// ErrAddressCredentials is an address that holds a user name or a password.
 	ErrAddressCredentials = newInvalidError("the address must not hold a user name or a password")

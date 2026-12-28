@@ -51,8 +51,8 @@ describe('a vault with no number to show', () => {
   })
 
   it('says why it could not be counted, by the key of the backend', () => {
-    expect(
-      getVaultSummary(vault({ isCounted: false, unread: 'review.notCounted' })),
-    ).toStrictEqual({ kind: 'detail', text: 'The cards could not be counted' })
+    const summary = getVaultSummary(vault({ isCounted: false, unread: 'review.notCounted' }))
+
+    expect(summary).toStrictEqual({ kind: 'detail', text: 'The cards could not be counted' })
   })
 })

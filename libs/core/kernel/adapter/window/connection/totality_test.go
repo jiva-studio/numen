@@ -10,7 +10,7 @@ import (
 	connections "github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 )
 
-func TestARefusalWithoutValuesIsAnsweredAsAKeyOfTheCore(t *testing.T) {
+func TestGetDetailReturnsAKeyForASentenceWithoutValues(t *testing.T) {
 	for want, failure := range map[string]error{
 		"connection.addressNotUrl":      connections.CheckAddress("http://[::1"),
 		"connection.addressScheme":      connections.CheckAddress("ftp://models.example"),

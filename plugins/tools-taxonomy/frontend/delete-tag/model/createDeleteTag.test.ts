@@ -181,9 +181,7 @@ describe('the command Delete tag', () => {
         setTags: (changed) => setTagsCalls.push(changed),
         beginWrite: () => (changed) => finishCalls.push(changed),
       }).handler(NOTE, 'Port'),
-    ).rejects.toThrow(
-      'b.md: another program holds the file; c.md: this vault is read only',
-    )
+    ).rejects.toThrow('b.md: another program holds the file; c.md: this vault is read only')
 
     expect(finishCalls).toStrictEqual([{ 'a.md': ['Sea'] }])
     expect(setTagsCalls).toStrictEqual([])
