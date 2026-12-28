@@ -133,3 +133,51 @@ func TestARowSetAsideAfterARetryStartsItsCooldown(t *testing.T) {
 		t.Errorf("the first row was called %d times, want 2 (one call and its retry)", got)
 	}
 }
+
+func TestAnUnavailableConnectionIsAskedAgainWhenThePluginHasNoOther(t *testing.T) {
+	s := newSetup(t, modelcalltest.CompleteOperation)
+	s.world.Rows.Set(consumerID, modelcalltest.CompleteOperation, modelcalltest.CreateRow(s.one, "m"))
+	s.world.Provider.Fail(addressOne, tryNext(connectiondomain.FailureReasonUnavailable, 0), tryNext(connectiondomain.FailureReasonUnavailable, 0))
+	if _, err := s.complete(t); err == nil || err.Error() != "First: unavailable" {
+		t.Fatalf("err = %v, want the connection unavailable", err)
+	}
+
+	result, err := s.complete(t)
+
+	if err != nil || result.Text != "answer from "+addressOne {
+		t.Errorf("Complete = %v, %v, want the connection asked again at once", result, err)
+	}
+}
+
+func TestAnUnavailableConnectionIsAskedAfterEveryOtherRowFailed(t *testing.T) {
+	s := newSetup(t, modelcalltest.CompleteOperation)
+	s.world.Provider.Fail(addressOne, tryNext(connectiondomain.FailureReasonUnavailable, 0), tryNext(connectiondomain.FailureReasonUnavailable, 0))
+	s.attempt(t)
+	s.world.Provider.FailAlways(addressTwo, tryNext(connectiondomain.FailureReasonRateLimited, 0))
+
+	result, err := s.complete(t)
+
+	if err != nil || result.Text != "answer from "+addressOne {
+		t.Errorf("Complete = %v, %v, want the first connection asked after the second failed", result, err)
+	}
+	if got := len(s.world.Provider.ListCallsTo(addressTwo)); got != 2 {
+		t.Errorf("the second row was called %d times, want 2", got)
+	}
+}
+
+func TestAConnectionOfTwoRowsThatIsStillUnavailableIsAskedForOneOfThem(t *testing.T) {
+	s := newSetup(t, modelcalltest.CompleteOperation)
+	s.world.Rows.Set(consumerID, modelcalltest.CompleteOperation, modelcalltest.CreateRow(s.one, "m"), modelcalltest.CreateRow(s.one, "n"))
+	s.world.Provider.FailAlways(addressOne, tryNext(connectiondomain.FailureReasonUnavailable, 0))
+
+	for call := 1; call <= 2; call++ {
+		_, err := s.complete(t)
+
+		if err == nil || err.Error() != "First: unavailable; First: unavailable" {
+			t.Errorf("err = %v, want both rows unavailable", err)
+		}
+		if got := callsToFirst(s); got != 2*call {
+			t.Errorf("the connection was called %d times after %d calls, want one try and its retry for each", got, call)
+		}
+	}
+}

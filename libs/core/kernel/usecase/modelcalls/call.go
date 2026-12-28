@@ -14,7 +14,8 @@ import (
 // Call asks the rows of the plugin for the operation, in order, and sends the data frames to send as they
 // arrive. The slot of the connection and the provider are held until the call ends. A row that fails before
 // its first data frame is set aside and the next row is asked. A row that fails after it ends the call with
-// *connection.AllFailedError naming that connection and the reason, and no call is repeated. It returns the
+// *connection.AllFailedError naming that connection and the reason, and no call is repeated. A
+// connection an earlier call set aside as unavailable is asked once every other row failed. It returns the
 // done payload, connection.ErrNoConnection where the plugin has no row for the operation,
 // *connection.AllFailedError where every row failed, *connection.StoppedError where a connection found the
 // request wrong, the error of send where send fails, and the error of the context where the call was
@@ -24,7 +25,10 @@ func (c *Calls) Call(ctx context.Context, callerPluginID string, request modelca
 		defer c.services.dropAudio(request.AudioSourceID)
 	}
 	isStarted := false
-	return callRows(ctx, c, callRequest{callerPluginID, request.Operation, request.Priority, request.Preferred, request.AudioSourceID}, func(
+	return callRows(ctx, c, callRequest{
+		callerPluginID: callerPluginID, operation: request.Operation, priority: request.Priority, preferred: request.Preferred,
+		audioSourceID: request.AudioSourceID,
+	}, func(
 		ctx context.Context, provider connectionport.Provider, call modelcall.ProviderCall,
 	) ([]byte, error) {
 		call.Priority = request.Priority
