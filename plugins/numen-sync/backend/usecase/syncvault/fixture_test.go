@@ -47,6 +47,7 @@ type passFixture struct {
 	epochs     *syncvaulttest.Epochs
 	transfers  *syncvaulttest.HostTransfers
 	vaultKey   *syncvaulttest.VaultKey
+	unrestored *syncvaulttest.UnrestoredStore
 }
 
 func newPassFixture(t *testing.T) *passFixture {
@@ -61,7 +62,7 @@ func newPassFixture(t *testing.T) *passFixture {
 		progress: &syncvaulttest.Progress{}, health: syncvaulttest.NewHealth(),
 		clock: &syncvaulttest.Clock{Time: time.Date(2026, time.January, 15, 10, 30, 0, 0, time.UTC)}, epochs: &syncvaulttest.Epochs{},
 		transfers: &syncvaulttest.HostTransfers{Ranges: map[string]host.ByteRange{}, ReadErr: map[string]error{}},
-		vaultKey:  &syncvaulttest.VaultKey{},
+		vaultKey:  &syncvaulttest.VaultKey{}, unrestored: &syncvaulttest.UnrestoredStore{},
 	}
 	f.use = f.newSyncVault()
 	f.p = f.newPass()
@@ -76,7 +77,7 @@ func (f *passFixture) newSyncVault() *SyncVault {
 		Prepare: prepare.NewPrepare(prepare.Deps{
 			Sweep: f.sweep, Pauses: f.pauses, Pull: f.pull, Epochs: f.epochs, RecoverAccount: f.recoverAcc, Keys: sameKeys{}, RecoverVault: f.recoverVlt,
 			Settle: reports, Health: f.health,
-			Unrestored: unrestored.NewReportUnrestoredFiles(unrestored.Deps{Unrestored: &syncvaulttest.UnrestoredStore{}, Records: f.state, Health: f.health, Clock: f.clock}),
+			Unrestored: unrestored.NewReportUnrestoredFiles(unrestored.Deps{Unrestored: f.unrestored, Records: f.state, Health: f.health, Clock: f.clock}),
 		}),
 		Keys:     keys,
 		VaultKey: f.vaultKey,

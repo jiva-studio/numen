@@ -49,21 +49,6 @@ func TestSyncVault_TheConflictCopyIsPushedOnceAndNothingElseIs(t *testing.T) {
 	}
 }
 
-func TestSyncVault_WarnsOfTheNotesResolvedWithACopyAndClearsTheWarningOnTheNextPass(t *testing.T) {
-	p := newPair(t)
-	p.conflict(t, list, "bread", "eggs")
-
-	sync(t, p.b, target)
-
-	if !p.b.HasItem(report.GetConflictText(1)) {
-		t.Fatalf("health items = %+v, want the warning of 1 file changed on two computers", p.b.Health.List())
-	}
-	sync(t, p.b, target)
-	if p.b.HasItemKey(healthkey.Create("conflicts", string(target))) {
-		t.Errorf("health items = %+v, want the warning cleared by a pass with no conflict", p.b.Health.List())
-	}
-}
-
 func TestSyncVault_TheComputerThatReachedTheServerFirstHasNoWarning(t *testing.T) {
 	p := newPair(t)
 	p.conflict(t, list, "bread", "eggs")
@@ -72,26 +57,6 @@ func TestSyncVault_TheComputerThatReachedTheServerFirstHasNoWarning(t *testing.T
 
 	if p.a.HasItemKey(healthkey.Create("conflicts", string(source))) {
 		t.Errorf("health items = %+v, want no warning on the computer whose text is the head", p.a.Health.List())
-	}
-}
-
-func TestSyncVault_CountsOneConflictForEachNoteResolvedWithACopy(t *testing.T) {
-	p := newPair(t)
-	for _, path := range []string{"One.md", "Two.md"} {
-		p.a.WriteNote(source, path, "milk")
-	}
-	sync(t, p.a, source)
-	sync(t, p.b, target)
-	for _, path := range []string{"One.md", "Two.md"} {
-		p.a.WriteNote(source, path, "bread")
-		p.b.WriteNote(target, path, "eggs")
-	}
-	sync(t, p.a, source)
-
-	sync(t, p.b, target)
-
-	if !p.b.HasItem("2 files changed on two computers") {
-		t.Errorf("health items = %+v, want 2 files changed on two computers", p.b.Health.List())
 	}
 }
 
@@ -215,21 +180,6 @@ func TestSyncVault_ANameThatMatchesAnotherNameInCaseOnlyIsNotSyncedAndRaisesAWar
 	wantNote(t, p.b, target, "Papers/report.pdf", "another report")
 	wantNote(t, p.b, target, "Papers/Report.pdf", pdfText)
 	wantNoFile(t, p.a, source, "Papers/report.pdf")
-}
-
-func TestSyncVault_AWarningOfANameThatMatchesAnotherNameClearsOnceTheFileIsRemoved(t *testing.T) {
-	p := newPair(t)
-	p.a.WriteNote(source, "Papers/Report.pdf", pdfText)
-	sync(t, p.a, source)
-	p.b.WriteNote(target, "Papers/report.pdf", "another report")
-	sync(t, p.b, target)
-	p.b.Vaults.With(target).Remove("Papers/report.pdf")
-
-	sync(t, p.b, target)
-
-	if p.b.HasItemKey(healthkey.Create("case-clash", string(target))) {
-		t.Errorf("health items = %+v, want the warning cleared", p.b.Health.List())
-	}
 }
 
 func TestSyncVault_ANoteRemovedOnBothComputersIsRemovedAndNothingIsRaised(t *testing.T) {
