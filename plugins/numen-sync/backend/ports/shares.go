@@ -33,7 +33,8 @@ type OwnedShares interface {
 type ShareReader interface {
 	ShareLog
 	GetSharePage(ctx context.Context, shareID []byte, sinceSeq uint64, limit uint32) (note.SharePage, error)
-	GetShareBlob(ctx context.Context, shareID, blobID []byte) ([]byte, error)
+	// GetShareBlob returns a whole blob of the size, at most note.BigFileLimit bytes.
+	GetShareBlob(ctx context.Context, shareID, blobID []byte, size int64) ([]byte, error)
 }
 
 // Shares reads and updates shares of both the owner and the reader.

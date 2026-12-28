@@ -89,7 +89,7 @@ type fakeBlobs struct {
 	onOpen     func(ctx context.Context, from int64) error
 }
 
-func (f *fakeBlobs) GetBlob(ctx context.Context, _, blob []byte) ([]byte, error) {
+func (f *fakeBlobs) GetBlobPart(ctx context.Context, _, blob []byte, _, _ int64) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	b, ok := f.data[hex.EncodeToString(blob)]

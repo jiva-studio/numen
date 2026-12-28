@@ -39,6 +39,19 @@ func TestStatOfAFileWithNoneIsAbsent(t *testing.T) {
 	}
 }
 
+func TestBaselineCarriesTheTextHash(t *testing.T) {
+	stat := domain.FileStat{Path: "D.md", Size: 3, ModTime: time.Unix(0, 5), Hash: "ab", Version: 7}
+
+	got := GetBaseline(NewBaseline(stat, "cd"))
+
+	if got == nil || got.Prose != "cd" || got.FileStat != stat {
+		t.Fatalf("expected the stat and the text hash back, got %+v", got)
+	}
+	if NewBaseline(domain.FileStat{}, "cd") != nil || GetBaseline(nil) != nil {
+		t.Fatal("expected no baseline for a file without a stat")
+	}
+}
+
 func TestConvertWriteReportsALandedWriteWithItsStat(t *testing.T) {
 	pos := domain.FileStat{Path: "D.md", Size: 3, ModTime: time.Unix(0, 5)}
 	out, err := ConvertWrite(pos, nil)

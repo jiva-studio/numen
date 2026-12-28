@@ -67,7 +67,6 @@ const CARD_MODEL_STATE: CardModelTabState = {
   },
   file: {
     keepMine: fn(),
-    takeFile: fn(),
     close: fn(),
   },
 }

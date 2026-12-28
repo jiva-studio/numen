@@ -5,8 +5,7 @@
 import { computed } from 'vue'
 import { type InsertionPoint, type Half } from '../../../lib/cards'
 import { CardModelEditor } from '../cards/card-model-editor'
-import { parseFileConflict } from '../../../lib/buffer/state'
-import FileConflictPrompt from '../FileConflictPrompt.vue'
+import FileStatePrompt from '../FileStatePrompt.vue'
 import { WORDS as words } from '../../../words'
 import type { CardModelTabState } from '../../../lib/tabs'
 
@@ -20,10 +19,6 @@ const isRead = computed(() => props.state.data.note.value.isRead)
 
 function onKeep() {
   props.state.file.keepMine()
-}
-
-function onTake() {
-  props.state.file.takeFile()
 }
 
 function onAddField(name: string) {
@@ -67,12 +62,11 @@ function onWriteTemplate(id: string, half: Half, text: string) {
 
 <template>
   <div class="card-model-tab">
-    <FileConflictPrompt
+    <FileStatePrompt
       :error-message="props.state.data.errorMessage.value"
-      :conflict="parseFileConflict(props.state.data.note.value.state)"
+      :is-gone="props.state.data.note.value.state === 'gone'"
       :words="words"
       @keep="onKeep"
-      @take="onTake"
     />
 
     <ul v-if="marks.whole.length" class="caution wrong" :aria-label="words.problems">

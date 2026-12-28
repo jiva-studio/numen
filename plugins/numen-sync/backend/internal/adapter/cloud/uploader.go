@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -85,8 +86,8 @@ func (u *Uploader) PutPart(ctx context.Context, up transfer.Upload, number int, 
 	if err != nil {
 		return err
 	}
-	return u.blobs.retryStorage(ctx, readExpiry(part.GetExpiresAt()), func() error {
-		return classifyError(syncclient.PutPart(ctx, u.blobs.storage, part.GetUrl(), body))
+	return u.blobs.send(ctx, readExpiry(part.GetExpiresAt()), func(client *http.Client) error {
+		return syncclient.PutPart(ctx, client, part.GetUrl(), body)
 	})
 }
 
@@ -169,45 +170,45 @@ func (u *Uploader) Abort(ctx context.Context, up transfer.Upload) error {
 	return err
 }
 
-// Blobs reads blobs from the sync server whole or from a byte on.
+// Blobs reads blobs from the sync server by part or as a stream from a byte on.
 type Blobs struct{ blobs *BlobAPI }
 
 func NewBlobs(blobs *BlobAPI) *Blobs { return &Blobs{blobs: blobs} }
 
-func (b *Blobs) getURL(ctx context.Context, vault, blob []byte) (string, error) {
-	if url, isKept := b.blobs.urls.getURL(vault, blob, b.blobs.getNow()); isKept {
-		return url, nil
+func (b *Blobs) locateBlob(ctx context.Context, vault, blob []byte) (transfer.BlobLocation, error) {
+	if location, isKept := b.blobs.urls.getLocation(vault, blob, b.blobs.getNow()); isKept {
+		return location, nil
 	}
 	downloads, err := b.blobs.GetBlobUrls(ctx, vault, [][]byte{blob})
 	if err != nil {
-		return "", err
+		return transfer.BlobLocation{}, err
 	}
 	if len(downloads) != 1 || !downloads[0].GetFound() {
-		return "", transfer.ErrBlobMissing
+		return transfer.BlobLocation{}, transfer.ErrBlobMissing
 	}
 	b.blobs.urls.keepURLs(vault, downloads, b.blobs.getNow())
-	return downloads[0].GetUrl(), nil
+	return convertDownload(downloads[0]), nil
 }
 
-// GetBlob downloads a blob of up to syncprotocol.MaxBlobSize bytes.
-func (b *Blobs) GetBlob(ctx context.Context, vault, blob []byte) ([]byte, error) {
-	url, err := b.getURL(ctx, vault, blob)
-	if err != nil {
-		return nil, err
-	}
-	return b.blobs.GetBlob(ctx, url)
-}
-
+// OpenBlob streams the blob from the byte from. The stream goes on from the byte it reached after a transient failure.
 func (b *Blobs) OpenBlob(ctx context.Context, vault, blob []byte, from int64) (io.ReadCloser, error) {
-	url, err := b.getURL(ctx, vault, blob)
+	location, err := b.locateBlob(ctx, vault, blob)
 	if err != nil {
 		return nil, err
 	}
-	body, err := syncclient.GetBlobRange(ctx, b.blobs.storage, url, from)
-	if err != nil {
-		return nil, classifyError(err)
+	stream := &storageStream{
+		send: func(request func(client *http.Client) error) error {
+			return b.blobs.send(ctx, location.ExpiresAt, request)
+		},
+		open: func(client *http.Client, from int64) (io.ReadCloser, error) {
+			return syncclient.GetBlobRange(ctx, client, location.URL, from)
+		},
+		body: nil, from: from, isEnd: false,
 	}
-	return blobBody{ReadCloser: body}, nil
+	if err := stream.send(stream.openBody); err != nil {
+		return nil, err
+	}
+	return stream, nil
 }
 
 func (b *Blobs) GetBlobLocations(ctx context.Context, vaultID []byte, ids [][]byte) ([]transfer.BlobLocation, error) {
@@ -225,12 +226,4 @@ func (b *Blobs) GetBlobLocations(ctx context.Context, vaultID []byte, ids [][]by
 		}
 	}
 	return locations, nil
-}
-
-// blobBody classifies failures reported while reading the response body.
-type blobBody struct{ io.ReadCloser }
-
-func (b blobBody) Read(p []byte) (int, error) {
-	n, err := b.ReadCloser.Read(p)
-	return n, classifyError(err)
 }

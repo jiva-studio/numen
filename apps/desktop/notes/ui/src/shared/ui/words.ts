@@ -30,7 +30,7 @@ export const WORDS = {
   /** Status corner text shown while something about the vault is wrong. */
   unwatched: 'Vault changes not watched',
   unread: 'Vault unreadable',
-  going: 'Saving paused: the files of these notes changed on disk.',
+  going: 'These notes are not saved.',
   later: 'Later',
   /** The palette. */
   find: 'Search the vault',

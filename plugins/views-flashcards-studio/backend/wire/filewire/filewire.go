@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/edit"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/wire/apierror"
 )
@@ -30,7 +31,25 @@ func NewStat(ref domain.FileStat) *api.FileStat {
 	if ref.IsZero() {
 		return nil
 	}
-	return &api.FileStat{Path: ref.Path, Size: ref.Size, Mtime: stamp(ref.ModTime), Hash: ref.Hash, Version: ref.Version}
+	return &api.FileStat{Path: ref.Path, Size: ref.Size, Mtime: stamp(ref.ModTime), Hash: ref.Hash, Version: ref.Version, TextHash: ""}
+}
+
+// NewBaseline is the file stat of a deck or a card model with the hash of its text.
+func NewBaseline(ref domain.FileStat, textHash string) *api.FileStat {
+	out := NewStat(ref)
+	if out != nil {
+		out.TextHash = textHash
+	}
+	return out
+}
+
+// GetBaseline is the version a client last saw of the deck or the card model it saves, and nil for a client that
+// presented none. Its prose is the hash of the text.
+func GetBaseline(pos *api.FileStat) *edit.Baseline {
+	if pos == nil {
+		return nil
+	}
+	return &edit.Baseline{Prose: pos.TextHash, FileStat: GetStat(pos)}
 }
 
 // GetStat is the file stat a client presented.

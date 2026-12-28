@@ -81,7 +81,7 @@ func (f *invShareReader) GetSharePage(_ context.Context, _ []byte, sinceSeq uint
 	return note.SharePage{Changes: nil, NextSeq: sinceSeq, HasMore: false}, nil
 }
 
-func (f *invShareReader) GetShareBlob(_ context.Context, _, _ []byte) ([]byte, error) {
+func (f *invShareReader) GetShareBlob(_ context.Context, _, _ []byte, _ int64) ([]byte, error) {
 	return nil, errInvShare
 }
 

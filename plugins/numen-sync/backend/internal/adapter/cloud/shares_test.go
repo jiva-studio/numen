@@ -77,15 +77,16 @@ func (s *stubShareClient) GetShareBlobUrls(_ context.Context, id []byte, blobIDs
 }
 
 type stubShareBlobReader struct {
-	body      []byte
-	err       error
-	calledURL string
-	calls     int
+	body        []byte
+	err         error
+	calledURL   string
+	calledRange [2]int64
+	calls       int
 }
 
-func (r *stubShareBlobReader) GetBlob(_ context.Context, url string) ([]byte, error) {
+func (r *stubShareBlobReader) GetBlobPart(_ context.Context, location transfer.BlobLocation, from, size int64) ([]byte, error) {
 	r.calls++
-	r.calledURL = url
+	r.calledURL, r.calledRange = location.URL, [2]int64{from, size}
 	return r.body, r.err
 }
 
@@ -306,26 +307,26 @@ func TestShares_GetShareBlob(t *testing.T) {
 			blobDownloads: []*syncv1.BlobDownload{{BlobId: blobID, Found: true, Url: "https://storage.example/blob-1"}},
 		}
 		blobs := &stubShareBlobReader{body: []byte("blob-content")}
-		got, err := NewShares(client, blobs).GetShareBlob(t.Context(), shareID, blobID)
+		got, err := NewShares(client, blobs).GetShareBlob(t.Context(), shareID, blobID, 12)
 		if err != nil || !bytes.Equal(got, []byte("blob-content")) {
 			t.Fatalf("GetShareBlob() = %q, %v, want blob-content, nil", got, err)
 		}
 		if !bytes.Equal(client.blobUrlsID, shareID) || len(client.blobUrlsIDs) != 1 || !bytes.Equal(client.blobUrlsIDs[0], blobID) {
 			t.Errorf("GetShareBlobUrls args = (%x, %x)", client.blobUrlsID, client.blobUrlsIDs)
 		}
-		if blobs.calls != 1 || blobs.calledURL != "https://storage.example/blob-1" {
-			t.Errorf("GetBlob calls=%d url=%q", blobs.calls, blobs.calledURL)
+		if blobs.calls != 1 || blobs.calledURL != "https://storage.example/blob-1" || blobs.calledRange != [2]int64{0, 12} {
+			t.Errorf("GetBlobPart calls=%d url=%q range=%v, want one read of 12 bytes from 0", blobs.calls, blobs.calledURL, blobs.calledRange)
 		}
 	})
 
 	t.Run("blob urls error classified", func(t *testing.T) {
 		client := &stubShareClient{blobUrlsErr: syncprotocol.ErrNoShare}
 		blobs := &stubShareBlobReader{}
-		if _, err := NewShares(client, blobs).GetShareBlob(t.Context(), shareID, blobID); !errors.Is(err, share.ErrNoShare) {
+		if _, err := NewShares(client, blobs).GetShareBlob(t.Context(), shareID, blobID, 12); !errors.Is(err, share.ErrNoShare) {
 			t.Errorf("error = %v, want ErrNoShare", err)
 		}
 		if blobs.calls != 0 {
-			t.Errorf("GetBlob calls = %d, want 0", blobs.calls)
+			t.Errorf("GetBlobPart calls = %d, want 0", blobs.calls)
 		}
 	})
 
@@ -340,11 +341,11 @@ func TestShares_GetShareBlob(t *testing.T) {
 		} {
 			client := &stubShareClient{blobDownloads: downloads}
 			blobs := &stubShareBlobReader{}
-			if _, err := NewShares(client, blobs).GetShareBlob(t.Context(), shareID, blobID); !errors.Is(err, transfer.ErrBlobMissing) {
+			if _, err := NewShares(client, blobs).GetShareBlob(t.Context(), shareID, blobID, 12); !errors.Is(err, transfer.ErrBlobMissing) {
 				t.Errorf("%s: error = %v, want ErrBlobMissing", name, err)
 			}
 			if blobs.calls != 0 {
-				t.Errorf("%s: GetBlob calls = %d, want 0", name, blobs.calls)
+				t.Errorf("%s: GetBlobPart calls = %d, want 0", name, blobs.calls)
 			}
 		}
 	})
@@ -355,7 +356,7 @@ func TestShares_GetShareBlob(t *testing.T) {
 			blobDownloads: []*syncv1.BlobDownload{{BlobId: blobID, Found: true, Url: "https://storage.example/blob-2"}},
 		}
 		blobs := &stubShareBlobReader{err: readErr}
-		if _, err := NewShares(client, blobs).GetShareBlob(t.Context(), shareID, blobID); !errors.Is(err, readErr) {
+		if _, err := NewShares(client, blobs).GetShareBlob(t.Context(), shareID, blobID, 12); !errors.Is(err, readErr) {
 			t.Errorf("error = %v, want %v", err, readErr)
 		}
 	})

@@ -1,6 +1,5 @@
-import type { ConflictWords, OpenNote } from '../../../lib/buffer/types'
-import { STALE_CONFLICT } from '../../../lib/buffer/words'
-import type { BufferTab } from './bufferTab'
+import type { OpenNote } from '../../../lib/buffer/types'
+import { isHoldingText, type BufferTab } from './bufferTab'
 
 /** What the open tabs show to the rest of the window. */
 export function createBufferViews(tabs: ReadonlyMap<string, BufferTab>) {
@@ -21,7 +20,9 @@ export function createBufferViews(tabs: ReadonlyMap<string, BufferTab>) {
         isRead: tab.baseline !== null,
       }
     },
-    findConflict: (id: string): ConflictWords | null =>
-      tabs.get(id)?.state === 'stale' ? STALE_CONFLICT : null,
+    isHoldingText: (id: string): boolean => {
+      const tab = tabs.get(id)
+      return tab !== undefined && isHoldingText(tab)
+    },
   }
 }

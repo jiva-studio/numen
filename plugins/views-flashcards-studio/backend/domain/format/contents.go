@@ -12,7 +12,8 @@ import (
 // file metadata before the file is opened.
 const MaxDeckBytes = 8 << 20
 
-// DeckContents is the result of reading one deck.
+// DeckContents is the result of reading one deck. TextHash identifies its text without the frontmatter that a save of
+// the deck leaves alone.
 type DeckContents struct {
 	Path       string
 	Outcome    edit.ReadOutcome
@@ -21,9 +22,10 @@ type DeckContents struct {
 	Raw        string
 	CardModels map[string]string
 	FileStat   domain.FileStat
+	TextHash   string
 }
 
-// CardModelContents is the result of reading one card model.
+// CardModelContents is the result of reading one card model. TextHash identifies its fields and its body.
 type CardModelContents struct {
 	Path     string
 	Title    string
@@ -31,6 +33,7 @@ type CardModelContents struct {
 	Type     domain.NoteType
 	Body     CardModel
 	FileStat domain.FileStat
+	TextHash string
 }
 
 // DeckWriteResult is the file stat of a written deck, which is what the caller presents at its next

@@ -101,11 +101,7 @@ func (f vaultFiles) Write(
 }
 
 func (f vaultFiles) Create(ctx context.Context, path string, content []byte) (domain.FileStat, error) {
-	err := f.writer.Create(ctx, path, content)
-	if errors.Is(err, vaultdomain.ErrAlreadyExists) {
-		return domain.FileStat{}, fmt.Errorf("create %s: %w", path, edit.ErrStale)
-	}
-	if err != nil {
+	if err := createNew(ctx, f.writer, path, content); err != nil {
 		return domain.FileStat{}, err
 	}
 	created, err := f.reader.StatFile(ctx, path)
@@ -114,6 +110,14 @@ func (f vaultFiles) Create(ctx context.Context, path string, content []byte) (do
 	}
 	created.Hash = domain.HashContent(content)
 	return created, nil
+}
+
+func createNew(ctx context.Context, writer vaultport.NoteWriter, path string, content []byte) error {
+	err := writer.Create(ctx, path, content)
+	if errors.Is(err, vaultdomain.ErrAlreadyExists) {
+		return fmt.Errorf("create %s: %w", path, edit.ErrStale)
+	}
+	return err
 }
 
 func (f vaultFiles) Lock(ctx context.Context) (func(), error) {

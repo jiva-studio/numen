@@ -309,7 +309,7 @@ func TestGetSharePage_AReaderWithoutASubscriptionOpensTheTextOfANoteOfTheOwner(t
 	if !isOpened || meta.Path != "Bread.md" {
 		t.Fatalf("metadata = %+v, opened = %v, want the path Bread.md in the folder", meta, isOpened)
 	}
-	blob, err := anna.shares.GetShareBlob(t.Context(), root.ID, rev.BlobID)
+	blob, err := anna.shares.GetShareBlob(t.Context(), root.ID, rev.BlobID, checkedint.ClampUint64ToInt64(rev.BlobSize))
 	if err != nil {
 		t.Fatal(err)
 	}

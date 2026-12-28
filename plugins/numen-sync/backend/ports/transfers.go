@@ -48,15 +48,14 @@ type Digests interface {
 
 // BlobReader reads the blobs on the server.
 type BlobReader interface {
-	// GetBlob returns a whole blob of up to note.BigFileLimit bytes.
-	GetBlob(ctx context.Context, vault, blob []byte) ([]byte, error)
+	BlobParts
 	// OpenBlob streams the blob from the byte from; the caller closes it.
 	OpenBlob(ctx context.Context, vault, blob []byte, from int64) (io.ReadCloser, error)
 }
 
 // BlobParts reads a blob on the server part by part, so that several parts of one blob come at once.
 type BlobParts interface {
-	// GetBlobPart returns the size bytes of the blob from the byte from.
+	// GetBlobPart returns the size bytes of the blob from the byte from, at most note.BigFileLimit of them.
 	GetBlobPart(ctx context.Context, vault, blob []byte, from, size int64) ([]byte, error)
 }
 

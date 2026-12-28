@@ -15,9 +15,8 @@ import (
 type BlobAPI struct {
 	session credentials
 	blobs   *syncclient.BlobClient
-	storage *http.Client
+	send    storageSender
 	clock   ports.Clock
-	jitter  ports.Jitter
 	urls    *blobURLs
 }
 
@@ -28,8 +27,8 @@ func NewBlobAPI(cfg Config) *BlobAPI {
 		storage = syncclient.NewBlobHTTPClient(cfg.Address, cfg.StorageTimeout)
 	}
 	return &BlobAPI{
-		session: newCredentials(cfg), blobs: syncclient.NewBlobClient(cfg.Address, cfg.getRPC(), cfg.Token), storage: cmp.Or(storage, cfg.HTTP),
-		clock: cfg.Clock, jitter: cfg.Jitter, urls: newBlobURLs(),
+		session: newCredentials(cfg), blobs: syncclient.NewBlobClient(cfg.Address, cfg.getRPC(), cfg.Token),
+		send: newStorageSender(cmp.Or(storage, cfg.HTTP), cfg.Clock, cfg.Jitter), clock: cfg.Clock, urls: newBlobURLs(),
 	}
 }
 
@@ -53,12 +52,20 @@ func (c *BlobAPI) GetBlobUrls(ctx context.Context, vaultID []byte, blobIDs [][]b
 // PutBlob uploads a blob to the URL of its reservation and sends it again after a transient failure while the URL
 // is usable. An answer of the storage outside 2xx is a transfer.StorageError.
 func (c *BlobAPI) PutBlob(ctx context.Context, reservation transfer.BlobReservation, body []byte) error {
-	return c.retryStorage(ctx, reservation.ExpiresAt, func() error {
-		return classifyError(syncclient.PutBlob(ctx, c.storage, reservation.URL, body))
+	return c.send(ctx, reservation.ExpiresAt, func(client *http.Client) error {
+		return syncclient.PutBlob(ctx, client, reservation.URL, body)
 	})
 }
 
-func (c *BlobAPI) GetBlob(ctx context.Context, url string) ([]byte, error) {
-	blob, err := syncclient.GetBlob(ctx, c.storage, url)
-	return blob, classifyError(err)
+// GetBlobPart downloads the size bytes of the blob at the location from the byte from, and sends the request again after
+// a transient failure while the URL of the location is usable. An answer of the storage outside 2xx is a
+// transfer.StorageError.
+func (c *BlobAPI) GetBlobPart(ctx context.Context, location transfer.BlobLocation, from, size int64) ([]byte, error) {
+	var part []byte
+	err := c.send(ctx, location.ExpiresAt, func(client *http.Client) error {
+		var err error
+		part, err = syncclient.GetBlobPart(ctx, client, location.URL, from, size)
+		return err
+	})
+	return part, err
 }

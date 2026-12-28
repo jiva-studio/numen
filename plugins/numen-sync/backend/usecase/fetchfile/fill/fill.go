@@ -19,7 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
 
-// RangeSize is how many bytes one request of a download asks for.
+// RangeSize is how many bytes of a blob a download reads before it keeps them in the store folder.
 const RangeSize = 1 << 20
 
 var errHeld = errors.New("the file is already placed")
@@ -210,10 +210,16 @@ func (u *Fill) readBlob(ctx context.Context, t target, rev *note.Revision) (blob
 		return nil, err
 	}
 	t.progress.SetBytes(int64(len(part)))
-	stream := &blobStream{blobs: u.deps.Blobs, remote: t.remote, blob: rev.BlobID, body: nil}
-	defer func() { failure = errors.Join(failure, stream.close()) }()
+	if int64(len(part)) == size {
+		return part, nil
+	}
+	body, err := u.deps.Blobs.OpenBlob(ctx, t.remote, rev.BlobID, int64(len(part)))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { failure = errors.Join(failure, body.Close()) }()
 	for int64(len(part)) < size {
-		next, err := stream.read(ctx, int64(len(part)), min(RangeSize, size-int64(len(part))))
+		next, err := io.ReadAll(io.LimitReader(body, min(RangeSize, size-int64(len(part)))))
 		if len(next) > 0 {
 			part = append(part, next...)
 			if err := store.Append(ctx, name, next); err != nil {
@@ -222,9 +228,9 @@ func (u *Fill) readBlob(ctx context.Context, t target, rev *note.Revision) (blob
 			t.progress.SetBytes(int64(len(part)))
 		}
 		switch {
-		case err != nil && len(next) == 0:
+		case err != nil:
 			return nil, err
-		case err == nil && len(next) == 0:
+		case len(next) == 0:
 			return nil, fmt.Errorf("download %s: the server ended the blob at %d of %d bytes: %w", t.path, len(part), size, note.ErrCorruptBlob)
 		}
 	}
@@ -244,39 +250,6 @@ func readKeptPart(ctx context.Context, store ports.Store, name string, size int6
 
 func (u *Fill) dropPart(ctx context.Context, t target, rev *note.Revision, cause error) error {
 	return errors.Join(cause, u.deps.Host.Store(t.id).Delete(ctx, note.GetFetchPartName(rev.BlobID)))
-}
-
-// blobStream reads a blob as one stream from the byte the download reached, and opens it again from the bytes it has
-// only after a read that broke.
-type blobStream struct {
-	blobs  ports.BlobReader
-	remote []byte
-	blob   []byte
-	body   io.ReadCloser
-}
-
-func (s *blobStream) read(ctx context.Context, from, length int64) ([]byte, error) {
-	if s.body == nil {
-		body, err := s.blobs.OpenBlob(ctx, s.remote, s.blob, from)
-		if err != nil {
-			return nil, err
-		}
-		s.body = body
-	}
-	next, err := io.ReadAll(io.LimitReader(s.body, length))
-	if err != nil {
-		err = errors.Join(err, s.close())
-	}
-	return next, err
-}
-
-func (s *blobStream) close() error {
-	if s.body == nil {
-		return nil
-	}
-	err := s.body.Close()
-	s.body = nil
-	return err
 }
 
 func (u *Fill) checkHeld(ctx context.Context, id domain.VaultID, path string) error {

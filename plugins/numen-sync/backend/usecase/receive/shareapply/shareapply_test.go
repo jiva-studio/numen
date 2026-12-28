@@ -35,7 +35,7 @@ type stubBlobs struct {
 	err  error
 }
 
-func (b *stubBlobs) GetShareBlob(_ context.Context, _, blobID []byte) ([]byte, error) {
+func (b *stubBlobs) GetShareBlob(_ context.Context, _, blobID []byte, _ int64) ([]byte, error) {
 	if b.err != nil {
 		return nil, b.err
 	}

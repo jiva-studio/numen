@@ -10,19 +10,26 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 )
 
 const maxErrorBodySize = 64 << 10
 
-// StorageError is an answer of the blob storage outside 2xx: its HTTP status and, when the body is an S3 error
-// document, its Code and Message.
+// ErrPartRange means the asked bytes are no part of a blob: a negative start, no bytes or more than
+// syncprotocol.MaxBlobSize of them. Nothing was sent.
+var ErrPartRange = errors.New("the bytes are not a part of a blob")
+
+// StorageError is an answer of the blob storage outside 2xx: its HTTP status, the wait its Retry-After names or zero
+// and, when the body is an S3 error document, its Code and Message.
 type StorageError struct {
-	Operation string
-	Status    int
-	Code      string
-	Message   string
+	Operation  string
+	Status     int
+	Code       string
+	Message    string
+	RetryAfter time.Duration
 }
 
 func (e StorageError) Error() string {
@@ -47,31 +54,6 @@ func PutBlob(ctx context.Context, httpClient *http.Client, url string, body []by
 	return checkTransferStatus("upload a blob", response)
 }
 
-// GetBlob downloads the body from a presigned URL with one GET, with no bearer and no protocol version. It
-// refuses a body larger than syncprotocol.MaxBlobSize.
-func GetBlob(ctx context.Context, httpClient *http.Client, url string) (blob []byte, err error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("prepare the download of a blob: %w", err)
-	}
-	response, err := withoutRedirects(httpClient).Do(request)
-	if err != nil {
-		return nil, fmt.Errorf("download a blob: %w", redactURL(err))
-	}
-	defer closeBody(response, &err)
-	if err := checkTransferStatus("download a blob", response); err != nil {
-		return nil, err
-	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, syncprotocol.MaxBlobSize+1))
-	if err != nil {
-		return nil, fmt.Errorf("download a blob: %w", redactURL(err))
-	}
-	if len(body) > syncprotocol.MaxBlobSize {
-		return nil, fmt.Errorf("download a blob: the body is larger than %d bytes", syncprotocol.MaxBlobSize)
-	}
-	return body, nil
-}
-
 func checkTransferStatus(operation string, response *http.Response) error {
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
 		return describeTransferError(operation, response)
@@ -80,7 +62,8 @@ func checkTransferStatus(operation string, response *http.Response) error {
 }
 
 func describeTransferError(operation string, response *http.Response) StorageError {
-	failure := StorageError{Operation: operation, Status: response.StatusCode, Code: "", Message: ""}
+	retryAfter, _ := accountprotocol.ReadRetryAfter(response.Header)
+	failure := StorageError{Operation: operation, Status: response.StatusCode, Code: "", Message: "", RetryAfter: retryAfter}
 	if response.Body == nil {
 		return failure
 	}
@@ -116,10 +99,11 @@ func PutPart(ctx context.Context, httpClient *http.Client, url string, body []by
 }
 
 // GetBlobPart downloads the size bytes of a blob from the byte from with one presigned GET, with no bearer and no
-// protocol version. It accepts 206 with exactly size bytes, and refuses a size above syncprotocol.MaxBlobSize.
+// protocol version. It accepts 206, or 200 when from is 0, with exactly size bytes. A whole blob is the part of its size
+// from 0. A range that is no part of a blob is ErrPartRange.
 func GetBlobPart(ctx context.Context, httpClient *http.Client, url string, from, size int64) (part []byte, err error) {
 	if from < 0 || size <= 0 || size > syncprotocol.MaxBlobSize {
-		return nil, fmt.Errorf("download a part: %d bytes from %d is not a part of a blob", size, from)
+		return nil, fmt.Errorf("download a part: %d bytes from %d: %w", size, from, ErrPartRange)
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -131,7 +115,7 @@ func GetBlobPart(ctx context.Context, httpClient *http.Client, url string, from,
 		return nil, fmt.Errorf("download a part: %w", redactURL(err))
 	}
 	defer closeBody(response, &err)
-	if response.StatusCode != http.StatusPartialContent {
+	if !isRangeAnswer(response, from) {
 		return nil, describeTransferError("download a part", response)
 	}
 	part, err = io.ReadAll(io.LimitReader(response.Body, size+1))
@@ -159,8 +143,12 @@ func GetBlobRange(ctx context.Context, httpClient *http.Client, url string, from
 	return takeRangeBody(response, from)
 }
 
+func isRangeAnswer(response *http.Response, from int64) bool {
+	return response.StatusCode == http.StatusPartialContent || (response.StatusCode == http.StatusOK && from == 0)
+}
+
 func takeRangeBody(response *http.Response, from int64) (io.ReadCloser, error) {
-	if response.StatusCode == http.StatusPartialContent || (response.StatusCode == http.StatusOK && from == 0) {
+	if isRangeAnswer(response, from) {
 		return response.Body, nil
 	}
 	storageError := describeTransferError("download a range", response)

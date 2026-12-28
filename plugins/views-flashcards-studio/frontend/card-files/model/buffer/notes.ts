@@ -4,7 +4,7 @@
 import { shallowReactive } from 'vue'
 import type { PathRename } from '@numen/plugin-sdk'
 import type { Notes, OpenNotesOptions } from '../../../lib/buffer/types'
-import type { BufferTab } from './bufferTab'
+import { isHoldingText, type BufferTab } from './bufferTab'
 import { createBufferFlush } from './bufferFlush'
 import { createBufferViews } from './bufferViews'
 import { createBufferReader } from './bufferReader'
@@ -13,7 +13,10 @@ import { createBufferWriter, RETRYABLE_ERRORS } from './bufferWriter'
 export function openNotes(notes: Notes, options?: OpenNotesOptions) {
   const tabs = new Map<string, BufferTab>()
   const writer = createBufferWriter(notes, tabs, options?.limits)
-  const reader = createBufferReader(notes, tabs, options?.onReplaced)
+  const reader = createBufferReader(notes, tabs, {
+    onReplaced: options?.onReplaced,
+    scheduleWrite: writer.schedule,
+  })
 
   function open(id: string, path: string): void {
     const tab: BufferTab = shallowReactive({
@@ -24,7 +27,9 @@ export function openNotes(notes: Notes, options?: OpenNotesOptions) {
       state: 'loading',
       error: null,
       baseline: null,
-      keepOverride: false,
+      shouldCreateFile: false,
+      unansweredText: null,
+      generation: 0,
     })
     tabs.set(id, tab)
     reader.load(tab)
@@ -36,6 +41,8 @@ export function openNotes(notes: Notes, options?: OpenNotesOptions) {
     // An edit is refused until a read returned the body: a pending read would replace it, and after a failed read there is no file version to write it against.
     if (!tab || tab.baseline === null) return
     tab.body = body
+    // Only the person decides to create a removed file again.
+    if (tab.state === 'gone') return
     if (tab.state === 'error' && tab.error !== null && RETRYABLE_ERRORS.includes(tab.error)) {
       tab.state = 'unsaved'
       tab.error = null
@@ -49,7 +56,7 @@ export function openNotes(notes: Notes, options?: OpenNotesOptions) {
   async function close(id: string): Promise<boolean> {
     const tab = tabs.get(id)
     if (!tab) return true
-    if (tab.state === 'stale') return false
+    if (isHoldingText(tab) || tab.error === 'changed') return false
     writer.clear(id)
     tabs.delete(id)
     return true
@@ -72,10 +79,6 @@ export function openNotes(notes: Notes, options?: OpenNotesOptions) {
     flushPending: writer.write,
     flush: bufferFlush.flush,
     keep: bufferFlush.keep,
-    take: (id: string): Promise<void> => {
-      const tab = tabs.get(id)
-      return tab ? reader.take(tab) : Promise.resolve()
-    },
     applyPathChanges: (paths: readonly string[], renames: readonly PathRename[] = []): void =>
       reader.applyPathChanges(paths, renames),
   }

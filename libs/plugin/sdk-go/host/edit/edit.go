@@ -12,6 +12,7 @@ type Files = notesedit.Files
 type Contents = notesedit.Contents
 type ReadOutcome = notesedit.ReadOutcome
 type Edit = notesedit.Edit
+type Baseline = notesedit.Baseline
 type IndexUpdater = notesedit.IndexUpdater
 
 const (

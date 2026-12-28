@@ -18,7 +18,7 @@ const createInside = (open: readonly string[] = []) => {
       open: vi.fn(),
       getPath: (id: string) => `decks/${id}.md`,
       getOpenIds: () => open,
-      findConflict: vi.fn(() => null as unknown),
+      isHoldingText: vi.fn(() => false),
       flushPending: vi.fn(async () => undefined),
     },
     vaultAnswers: { getTitle: (path: string) => `title of ${path}` },
@@ -98,11 +98,11 @@ describe('what a deck tab notifies whoever answers for the person', () => {
 })
 
 describe('what a deck tab has unwritten for the file', () => {
-  it('is an answer while the store holds a question for the person', () => {
+  it('is an answer while the store holds text of a removed file', () => {
     const { inside, state, kind } = createInside()
     expect(kind.isAsking?.(state)).toBe(false)
 
-    inside.store.findConflict.mockReturnValue({ says: 'moved' })
+    inside.store.isHoldingText.mockReturnValue(true)
 
     expect(kind.isAsking?.(state)).toBe(true)
   })

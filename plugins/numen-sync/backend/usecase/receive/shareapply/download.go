@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 )
@@ -50,7 +51,7 @@ func (a *Applier) write(ctx context.Context, path string, plain []byte, stat dom
 }
 
 func (a *Applier) fetch(ctx context.Context, rev *note.Revision, meta note.Meta) ([]byte, error) {
-	blob, err := a.deps.Blobs.GetShareBlob(ctx, a.target.ShareRootID, rev.BlobID)
+	blob, err := a.deps.Blobs.GetShareBlob(ctx, a.target.ShareRootID, rev.BlobID, checkedint.ClampUint64ToInt64(rev.BlobSize))
 	if err != nil {
 		return nil, err
 	}

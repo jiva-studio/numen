@@ -56,11 +56,11 @@ export function useScenario(deps: ScenarioDeps): ScenarioState {
 
 ## A scenario against ports, with no client
 
-`apps/desktop/notes/ui/src/features/file-conflict/model/conflicts.ts`:
+`apps/desktop/notes/ui/src/features/file-conflict/model/noteFlush.ts`:
 
-- `Notes` and `ConflictRaiser` are the ports the function needs, declared next to it.
-- `raiseConflicts(notes, raiser)` watches the notes the window holds and raises one conflict for each note whose file changed on disk. It returns the function that stops watching.
-- The test passes real implementations of both ports and checks what the raiser received.
+- `FlushedNotes` is the port the function needs, declared next to it.
+- `createNoteFlushHandler(notes)` returns the handler that writes the open notes when the window quits and answers one conflict for each note whose text could not be written.
+- The test, `quitFlush.test.ts`, passes the real open notes and checks the conflicts the flush shows.
 
 A scenario like this is a feature because it is something a person resolves, and it reads the note entity through a port instead of importing a sibling slice.
 

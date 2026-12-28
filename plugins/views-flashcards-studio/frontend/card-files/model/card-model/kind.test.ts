@@ -23,7 +23,7 @@ const vault = (
   answers: {
     error?: ErrorCode
     problems?: readonly DeckProblem[]
-    isChanged?: boolean
+    isRemoved?: boolean
     renaming?: FieldRenameResult
     isUnreachable?: boolean
     wrote?: ErrorCode
@@ -32,6 +32,7 @@ const vault = (
   const content: string[] = []
   /** Each field rename the tab requested from the vault. */
   const renameCalls: string[] = []
+  let reads = 0
   let fields: readonly string[] = ['Height', 'Life span']
   let templates: readonly VaultTemplate[] = TEMPLATES
 
@@ -58,6 +59,8 @@ const vault = (
     writeDeck: async () => asValue({ at: '' }),
     readCardModel: async (path) => {
       if (answers.isUnreachable) throw new Error('out of reach')
+      reads += 1
+      if (answers.isRemoved && reads > 1) return asFailure('notFound' as const)
       if (answers.error) return asFailure(answers.error)
       return asValue({
         cardModel: {
@@ -72,12 +75,12 @@ const vault = (
         at: 'read',
       })
     },
-    writeCardModel: async (path, cardModel, _seen) => {
+    writeCardModel: async (path, cardModel, seen) => {
       content.push(
         `${path} ${cardModel.fields.join(', ') || '—'} | ${cardModel.templates.map((one) => one.back).join(' ')}`,
       )
       if (answers.wrote) return asFailure(answers.wrote)
-      if (answers.isChanged) return asFailure('changed' as const)
+      if (answers.isRemoved && seen !== null) return asFailure('notFound' as const)
       fields = cardModel.fields
       templates = cardModel.templates
       return asValue({ at: 'written' })
@@ -209,25 +212,17 @@ describe('a field renamed in a card model', () => {
   })
 })
 
-describe('a card model whose file moved past what was read', () => {
-  it('is stale once the write arrives back saying the file changed', async () => {
-    const { cardModels, tab } = await open({ isChanged: true })
+describe('a card model whose file was removed', () => {
+  it('keeps the edits in the tab, and creates the file again only when the person asks', async () => {
+    const { tab, writtenFiles } = await openRemovedCard()
+    expect(tab.data.note.value.state).toBe('gone')
+    expect(tab.data.errorMessage.value).toBe('')
 
-    tab.fields.addField('Weight')
-    await cardModels.store.flush()
-
-    expect(tab.data.note.value.state).toBe('stale')
-  })
-
-  it('keeps what the person wrote when they say so', async () => {
-    const { cardModels, tab, writtenFiles } = await open({ isChanged: true })
-
-    tab.fields.addField('Weight')
-    await cardModels.store.flush()
     tab.file.keepMine()
     await settle()
 
     expect(writtenFiles).toHaveLength(2)
+    expect(tab.data.note.value.state).toBe('clean')
   })
 })
 
@@ -454,10 +449,10 @@ describe('a card model whose tab has gone', () => {
   })
 })
 
-const openStaleCard = async () => {
-  const one = await open({ isChanged: true })
+const openRemovedCard = async () => {
+  const one = await open({ isRemoved: true })
   one.tab.fields.addField('Weight')
-  await one.cardModels.store.flush()
+  await one.cardModels.store.flushPending(one.tab.id)
   return one
 }
 
@@ -480,12 +475,12 @@ describe('a card model tab as the window lists it', () => {
     expect(cardModels.kind.getOpenTab?.(tab)).toStrictEqual({ path: 'Animal.md' })
   })
 
-  it('carries no mark while its file is read, and the mark of its state once stale', async () => {
+  it('carries no mark while its file is read, and the mark of its state once it is removed', async () => {
     const clean = await open()
     expect(clean.cardModels.kind.getMark?.(clean.tab)).toBeUndefined()
 
-    const staleSession = await openStaleCard()
-    expect(staleSession.cardModels.kind.getMark?.(staleSession.tab)).toBe('stale')
+    const removedSession = await openRemovedCard()
+    expect(removedSession.cardModels.kind.getMark?.(removedSession.tab)).toBe('gone')
   })
 
   it('closes card model and suppresses window prompt', async () => {
@@ -496,12 +491,12 @@ describe('a card model tab as the window lists it', () => {
 })
 
 describe('what the window asks of a card model tab', () => {
-  it('is whether the file reads as it did, or moved past it', async () => {
+  it('is whether it has the edits of a removed file', async () => {
     const clean = await open()
     expect(clean.cardModels.kind.isAsking?.(clean.tab)).toBe(false)
 
-    const staleSession = await openStaleCard()
-    expect(staleSession.cardModels.kind.isAsking?.(staleSession.tab)).toBe(true)
+    const removedSession = await openRemovedCard()
+    expect(removedSession.cardModels.kind.isAsking?.(removedSession.tab)).toBe(true)
   })
 
   it('is to write what is unwritten out, and answer once it is', async () => {
@@ -537,8 +532,8 @@ describe('what the window asks of a card model tab', () => {
 })
 
 describe('a card model tab closed', () => {
-  it('stays open, still called what it was, where the file moved past its contents', async () => {
-    const one = await openStaleCard()
+  it('stays open, still called what it was, with the edits of a removed file', async () => {
+    const one = await openRemovedCard()
 
     one.tab.file.close(one.id)
     await settle()
@@ -583,18 +578,6 @@ describe('a card model tab closed', () => {
     await settle()
 
     expect(one.cardModels.getTitle('Animal.md')).toBe('Animal')
-  })
-})
-
-describe('a card model taken from its file', () => {
-  it('shows the file as it now reads, and is no longer stale', async () => {
-    const one = await openStaleCard()
-
-    one.tab.file.takeFile()
-    await settle()
-
-    expect(one.tab.data.note.value.state).not.toBe('stale')
-    expect(one.tab.data.cardModel.value.fields).toStrictEqual(['Height', 'Life span'])
   })
 })
 
