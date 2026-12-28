@@ -29,5 +29,15 @@
   "query.format": "Форматировать",
   "query.formatHint": "Форматировать (Shift+Alt+F)",
   "query.startsWith": "начинается с этого текста",
-  "query.startsWithHint": "Оставляет файлы, путь к которым начинается с указанного текста, например с имени папки."
+  "query.startsWithHint": "Оставляет файлы, путь к которым начинается с указанного текста, например с имени папки.",
+  "manifest.description": "Сохранённые поиски: заметки, которые хранят запрос на языке поиска и его результаты",
+  "manifest.commands.search.create.title": "Создать сохранённый поиск",
+  "manifest.commands.search.create.arguments.title.title": "Название",
+  "manifest.tabKinds.saved-search.title": "Сохранённый поиск",
+  "manifest.settings.refreshMinutes.title": "Задержка обновления",
+  "manifest.settings.refreshMinutes.description": "Минут между запусками сохранённого поиска после изменения индекса",
+  "manifest.settings.refreshMinutes.details": "Сколько минут после последнего запуска ждёт сохранённый поиск с закрытой вкладкой, прежде чем изменение индекса запустит его снова; 0 — без ожидания. Поиск с открытой вкладкой и поиск с изменённым запросом запускаются сразу.",
+  "manifest.settings.defaultFolder.title": "Папка новых сохранённых поисков",
+  "manifest.settings.defaultFolder.description": "Папка, в которой агент создаёт сохранённый поиск, если не указал другую",
+  "manifest.settings.defaultFolder.details": "Папка внутри хранилища, в которую saved_search_create помещает заметку, если агент не указал папку. Путь задаётся относительно папки хранилища; пустое значение — сама папка хранилища."
 }
