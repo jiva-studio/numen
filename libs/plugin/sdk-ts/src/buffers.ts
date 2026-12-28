@@ -95,8 +95,9 @@ export interface OpenBuffer {
 // BufferHost saves the files the tabs of a window edit, and finishes the work of a plugin before the window
 // quits. The flashcards window and the phone offer none.
 export interface BufferHost {
-  // Opens the file at `path` for an editor. The window reads it, writes it after the edits pause, follows its
-  // renames and the changes of the vault, and at the quit asks the person about text it could not write.
+  // Opens the file at `path` for an editor whose text is still empty. The window reads it, writes it after the
+  // edits pause, follows its renames and the changes of the vault, and at the quit asks the person about text it
+  // could not write.
   open(path: string, editor: BufferEditor): OpenBuffer
   // The unwritten buffer contents are written when the window quits, and text that stays unwritten is
   // shown to the person before the window closes.
