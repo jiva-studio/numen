@@ -74,15 +74,15 @@ describe('a writer under a name', () => {
   it('replaces a text a plugin sent when its params change', () => {
     const log = createMessageLog()
     const writeMessage = log.getWriter('command')
-    const writeLocked = (bed: string) =>
+    const writeLockedBed = (bed: string) =>
       writeMessage('beds.locked', 'error', { source: { pluginId: 'garden', params: { bed } } })
 
-    writeLocked('Roses')
+    writeLockedBed('Roses')
     const first = log.messages.value[0]?.id
-    writeLocked('Roses')
+    writeLockedBed('Roses')
     expect(log.messages.value[0]?.id).toBe(first)
 
-    writeLocked('Tulips')
+    writeLockedBed('Tulips')
     expect(log.messages.value.map((one) => one.source?.params)).toStrictEqual([{ bed: 'Tulips' }])
   })
 

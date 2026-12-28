@@ -292,7 +292,7 @@ describe('createHealthApi and createProcessHost', () => {
     )
   })
 
-  it('gives the reason of a lease held for a task as its sentence with the name of the file', async () => {
+  it('returns a lease reason as a sentence with the name of the file', async () => {
     const pluginId = 'org.example.scans'
     setPluginLocales([
       {

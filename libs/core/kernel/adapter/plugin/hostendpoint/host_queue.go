@@ -116,9 +116,8 @@ func (e *queueEndpoint) ReportTask(
 		if isTaskFinished(task) {
 			e.endpoint.tasks.release(e.endpoint.callers.Activation, pluginID, task.GetId())
 		} else {
-			e.endpoint.tasks.hold(e.endpoint.callers.Activation, pluginID, caller.token, task.GetId(), plugin.Holder{
-				PluginID: pluginID, Why: task.GetTitle(), Params: task.GetParams(),
-			})
+			holder := plugin.Holder{PluginID: pluginID, Why: task.GetTitle(), Params: task.GetParams()}
+			e.endpoint.tasks.hold(e.endpoint.callers.Activation, pluginID, caller.token, task.GetId(), holder)
 		}
 	}
 	return connect.NewResponse(&v1.ReportTaskResponse{}), nil

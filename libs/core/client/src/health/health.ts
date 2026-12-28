@@ -15,14 +15,16 @@ export interface HealthAction {
   readonly title: string
 }
 
-/** One concern of one plugin that does not work. */
+/**
+ * One concern of one plugin that does not work. `params` are the values of the parameters of the text, the detail
+ * and the title of the action.
+ */
 export interface PluginHealthItem {
   readonly pluginId: string
   readonly key: string
   readonly severity: HealthSeverityName
   readonly text: string
   readonly detail: string
-  /** The params of text, detail and the title of the action. */
   readonly params: Readonly<Record<string, string>>
   readonly action?: HealthAction | undefined
 }

@@ -61,8 +61,8 @@ func formatTaskFailures(tasks []work.Task, getPlugins func() PluginCommands) []s
 		if task.Error != "" {
 			owner := cmp.Or(task.PluginName, task.PluginID)
 			list := getPlugins().List
-			title := list.GetEnglishText(task.PluginID, task.Title, task.Params)
-			reason := list.GetEnglishText(task.PluginID, task.Error, task.Params)
+			title := getEnglishText(list, task.PluginID, task.Title, task.Params)
+			reason := getEnglishText(list, task.PluginID, task.Error, task.Params)
 			failed = append(failed, fmt.Sprintf("%s: %s: %s", owner, title, reason))
 		}
 	}

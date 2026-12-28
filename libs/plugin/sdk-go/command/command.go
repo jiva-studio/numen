@@ -10,7 +10,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"sync"
 
 	"connectrpc.com/connect"
@@ -73,29 +72,6 @@ type Result struct {
 	// for a command that leaves nothing to open.
 	OpenedPath string
 }
-
-// FailedError is a command that failed for a reason a person can act on.
-//
-//numen:api
-type FailedError struct {
-	// Message is the key of the sentence shown to the user in the locale files of the plugin.
-	Message string
-	// Params are the values of the parameters of Message.
-	Params map[string]string
-	// Err is the technical error, which is written to the log; nil for none.
-	Err error
-}
-
-// Error returns the message with the technical error after it.
-func (e *FailedError) Error() string {
-	if e.Err == nil {
-		return e.Message
-	}
-	return e.Message + ": " + e.Err.Error()
-}
-
-// Unwrap returns the technical error.
-func (e *FailedError) Unwrap() error { return e.Err }
 
 // Handler runs the commands a plugin declares. On failure it returns an error
 // whose text is shown to the user: ErrUnknownCommand for a command it does not
@@ -167,7 +143,7 @@ func (s service) RunCommand(
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, connect.NewError(connect.CodeCanceled, ctxErr)
 	}
-	return connect.NewResponse(writeFailure(req.Msg.GetCommand(), err)), nil
+	return connect.NewResponse(writeFailure(err)), nil
 }
 
 func readRequest(msg *v1.RunCommandRequest) Request {
@@ -184,14 +160,8 @@ func writeResult(result Result) *v1.RunCommandResponse {
 	return &v1.RunCommandResponse{Message: result.Message, Params: result.Params, OpenedPath: result.OpenedPath}
 }
 
-func writeFailure(command string, err error) *v1.RunCommandResponse {
-	code := getErrorCode(err)
-	failed, isFailed := errors.AsType[*FailedError](err)
-	if !isFailed || code != v1.ErrorCode_ERROR_CODE_INTERNAL {
-		return &v1.RunCommandResponse{Error: code, Message: err.Error()}
-	}
-	slog.Error("run the command", "command", command, "error", err)
-	return &v1.RunCommandResponse{Error: code, Message: failed.Message, Params: failed.Params}
+func writeFailure(err error) *v1.RunCommandResponse {
+	return &v1.RunCommandResponse{Error: getErrorCode(err), Message: err.Error()}
 }
 
 func getErrorCode(err error) v1.ErrorCode {

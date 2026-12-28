@@ -94,7 +94,7 @@ func TestAnOpenTaskBlocksIdleEviction(t *testing.T) {
 	}
 }
 
-func TestAnOpenTaskHoldsThePluginForItsTitleAndParams(t *testing.T) {
+func TestTaskLease_HasTheTitleAndParamsOfTheTask(t *testing.T) {
 	w := newTaskHost(t)
 	task := &v1.Task{Id: "scan.sample", Title: "task.scan", Params: map[string]string{"file": "mill.pdf"}, TotalCount: 5}
 	if _, err := w.client.ReportTask(t.Context(), connect.NewRequest(&v1.ReportTaskRequest{Task: task})); err != nil {

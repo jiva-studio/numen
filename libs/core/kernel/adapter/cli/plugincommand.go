@@ -104,14 +104,14 @@ func formatCommandError(list plugincommand.List, pluginID string, err error) err
 	if !isFailed {
 		return err
 	}
-	sentence := list.GetEnglishText(pluginID, failed.Message, failed.Params)
+	sentence := getEnglishText(list, pluginID, failed.Message, failed.Params)
 	return errors.New(strings.Replace(err.Error(), failed.Message, sentence, 1))
 }
 
 func writeResult(out io.Writer, list plugincommand.List, pluginID string, result plugin.CommandResult) error {
 	r := newReporter(out)
 	if result.Message != "" {
-		r.WriteLine(list.GetEnglishText(pluginID, result.Message, result.Params))
+		r.WriteLine(getEnglishText(list, pluginID, result.Message, result.Params))
 	}
 	if result.OpenedPath != "" {
 		r.WriteLine(result.OpenedPath)

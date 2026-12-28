@@ -11,7 +11,7 @@ import {
 
 /**
  * A plugin that runs. Times are milliseconds since the Unix epoch; `idleStopTime` is absent while
- * the plugin holds a lease.
+ * the plugin holds a lease. `params` are the values of the parameters of `healthText`.
  */
 export interface PluginProcess {
   readonly details: readonly { readonly label: string; readonly value: string }[]
@@ -24,17 +24,15 @@ export interface PluginProcess {
   readonly idleStopTime?: number
   readonly health: 'ok' | 'warning' | 'error'
   readonly healthText: string
-  /** The params of healthText. */
   readonly params: Readonly<Record<string, string>>
   readonly startedBy: LeaseHolder
   readonly holders: readonly LeaseHolder[]
 }
 
-/** Who holds a lease on a plugin that runs and why. */
+/** Who holds a lease on a plugin that runs and why, with the values of the parameters of the reason. */
 export interface LeaseHolder {
   readonly requester: string
   readonly reason: string
-  /** The params of the reason. */
   readonly params: Readonly<Record<string, string>>
 }
 

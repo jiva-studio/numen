@@ -23,7 +23,10 @@ export interface CoreTaskSource {
   readonly pluginName: string
 }
 
-/** One piece of work the application is doing behind a window. */
+/**
+ * One piece of work the application is doing behind a window. `params` are the values of the parameters of the label
+ * and the error.
+ */
 export interface CoreTask {
   readonly id: string
   readonly label: string
@@ -31,7 +34,6 @@ export interface CoreTask {
   readonly progress: CoreTaskProgress
   readonly error: string
   readonly source: CoreTaskSource
-  /** The params of label and error. */
   readonly params: Readonly<Record<string, string>>
   readonly isCancellable: boolean
   readonly kind: 'work' | 'notice'
