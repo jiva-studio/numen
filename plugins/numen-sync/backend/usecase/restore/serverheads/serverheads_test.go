@@ -180,3 +180,56 @@ func TestListVaultHeads_ReadsNoPageWithAChainThatIsNotValid(t *testing.T) {
 		t.Errorf("ListVaultHeads = (%+v, %v) after %d pages, want an error before the first page", heads, err, len(f.pages.Sinces))
 	}
 }
+
+func TestRead_DropsTheHeadAndTheBlobOfAFileWhoseLaterRevisionDoesNotVerify(t *testing.T) {
+	t.Parallel()
+	f := newHeadsFixture(t)
+	stranger := receivetest.NewPerson(t).Device.Public().Sign
+	setBlob := func(rev *note.Revision) { rev.BlobID = []byte("blob") }
+	f.pages.Pages = []note.RevisionPage{{
+		Changes: []*note.StoredRevision{
+			f.storeNote(t, 1, "Soup.md", createFileKey(), setBlob),
+			f.storeNote(t, 2, "Trip.md", createFileKey(), setBlob),
+			f.storeNote(t, 2, "Trip.md", createFileKey(), func(rev *note.Revision) { rev.AuthorKey, rev.FileVersion = stranger, 2 }),
+		},
+		NextSeq: 3,
+	}}
+
+	heads, err := f.newListVaultHeads().reader.Read(t.Context(), f.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	soup := string(bytes.Repeat([]byte{1}, 16))
+	if len(heads.ByFile) != 1 || heads.ByFile[soup].Path != "Soup.md" {
+		t.Errorf("heads = %+v, want the one of Soup.md only", heads.ByFile)
+	}
+	if len(heads.Blobs) != 1 || string(heads.Blobs[soup]) != "blob" {
+		t.Errorf("blobs = %q, want the one of Soup.md only", heads.Blobs)
+	}
+}
+
+func TestRead_MarksALiveFileItCannotOpenAsUnreadable(t *testing.T) {
+	t.Parallel()
+	f := newHeadsFixture(t)
+	f.pages.Pages = []note.RevisionPage{{
+		Changes: []*note.StoredRevision{
+			f.storeNote(t, 1, "Soup.md", createFileKey(), func(*note.Revision) {}),
+			f.storeNote(t, 2, "Unknown epoch.md", createFileKey(), func(rev *note.Revision) { rev.Epoch = 9 }),
+			f.storeNote(t, 3, "Removed.md", createFileKey(), func(rev *note.Revision) { rev.Epoch, rev.IsDeleted = 9, true }),
+		},
+		NextSeq: 3,
+	}}
+
+	heads, err := f.newListVaultHeads().reader.Read(t.Context(), f.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for file, want := range map[byte]bool{1: false, 2: true, 3: false} {
+		head, isKnown := heads.ByFile[string(bytes.Repeat([]byte{file}, 16))]
+		if !isKnown || head.IsUnreadable != want {
+			t.Errorf("head of file %d = %+v (known %v), want unreadable %v", file, head, isKnown, want)
+		}
+	}
+}

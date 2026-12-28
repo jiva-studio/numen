@@ -87,7 +87,7 @@ func (a *account) heads(t *testing.T) []*syncv1.StoredRevision {
 	return a.laptop.ReadChanges(t, remote)
 }
 
-func TestPublish_ADeviceThatJoinsAfterTheRevokeStillReadsTheNotesTheRevokedPhoneWrote(t *testing.T) {
+func TestEndorse_ADeviceThatJoinsAfterTheRevokeStillReadsTheNotesTheRevokedPhoneWrote(t *testing.T) {
 	a := newAccount(t)
 	a.revokePhone(t)
 	a.publish(t)
@@ -116,7 +116,7 @@ func TestPublish_ADeviceThatJoinsAfterTheRevokeStillReadsTheNotesTheRevokedPhone
 	}
 }
 
-func TestPublish_ARevokedDevicesUnendorsedNoteIsNotTaken(t *testing.T) {
+func TestEndorse_ARevokedDevicesUnendorsedNoteIsNotTaken(t *testing.T) {
 	a := newAccount(t)
 	a.revokePhone(t)
 	a.publishWithoutEndorsing(t)

@@ -14,139 +14,137 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
 
-func TestPassPushGuardAndRestoreAndErrors(t *testing.T) {
-	t.Run("read records error", func(t *testing.T) {
-		f := newFixture(t)
-		wantErr := errors.New("read records failed")
-		f.state.ReadRecsErr = wantErr
-		if _, err := f.use.push(t.Context(), f.p); !errors.Is(err, wantErr) {
-			t.Fatalf("push() err = %v, want %v", err, wantErr)
-		}
-	})
+func TestPush_ReturnsTheErrorOfTheRecords(t *testing.T) {
+	f := newFixture(t)
+	wantErr := errors.New("read records failed")
+	f.state.ReadRecsErr = wantErr
+	if _, err := f.use.push(t.Context(), f.p); !errors.Is(err, wantErr) {
+		t.Fatalf("push() err = %v, want %v", err, wantErr)
+	}
+}
 
-	t.Run("detect error", func(t *testing.T) {
-		f := newFixture(t)
-		wantErr := errors.New("detect failed")
-		f.detect.Err = wantErr
-		if _, err := f.use.push(t.Context(), f.p); !errors.Is(err, wantErr) {
-			t.Fatalf("push() err = %v, want %v", err, wantErr)
-		}
-	})
+func TestPush_ReturnsTheErrorOfTheDetection(t *testing.T) {
+	f := newFixture(t)
+	wantErr := errors.New("detect failed")
+	f.detect.Err = wantErr
+	if _, err := f.use.push(t.Context(), f.p); !errors.Is(err, wantErr) {
+		t.Fatalf("push() err = %v, want %v", err, wantErr)
+	}
+}
 
-	t.Run("openVault error", func(t *testing.T) {
-		f := newFixture(t)
-		wantErr := errors.New("read link failed")
-		f.state.ReadLinkErr = wantErr
-		if _, err := f.use.push(t.Context(), f.p); !errors.Is(err, wantErr) {
-			t.Fatalf("push() err = %v, want %v", err, wantErr)
-		}
-	})
+func TestPush_ReturnsTheErrorOfTheLink(t *testing.T) {
+	f := newFixture(t)
+	wantErr := errors.New("read link failed")
+	f.state.ReadLinkErr = wantErr
+	if _, err := f.use.push(t.Context(), f.p); !errors.Is(err, wantErr) {
+		t.Fatalf("push() err = %v, want %v", err, wantErr)
+	}
+}
 
-	t.Run("guard error", func(t *testing.T) {
-		f := newFixture(t)
-		wantErr := errors.New("guard failed")
-		f.guard.Err = wantErr
-		if _, err := f.use.push(t.Context(), f.p); !errors.Is(err, wantErr) {
-			t.Fatalf("push() err = %v, want %v", err, wantErr)
-		}
-	})
+func TestPush_ReturnsTheErrorOfTheGuard(t *testing.T) {
+	f := newFixture(t)
+	wantErr := errors.New("guard failed")
+	f.guard.Err = wantErr
+	if _, err := f.use.push(t.Context(), f.p); !errors.Is(err, wantErr) {
+		t.Fatalf("push() err = %v, want %v", err, wantErr)
+	}
+}
 
-	t.Run("guard pause returns false nil without sending", func(t *testing.T) {
-		f := newFixture(t)
-		f.detect.Scan.Removals = []transfer.FileRecord{{FileID: []byte{1}, Path: "gone.md", BaseHash: "h1"}}
-		f.guard.Verdict = transfer.Pause
+func TestPush_SendsNothingWhenTheGuardPauses(t *testing.T) {
+	f := newFixture(t)
+	f.detect.Scan.Removals = []transfer.FileRecord{{FileID: []byte{1}, Path: "gone.md", BaseHash: "h1"}}
+	f.guard.Verdict = transfer.Pause
 
-		isRetry, err := f.use.push(t.Context(), f.p)
-		if err != nil || isRetry {
-			t.Fatalf("push() = (%v, %v), want (false, nil)", isRetry, err)
-		}
-		if len(f.remove.Inputs) != 0 || len(f.state.Written) != 0 {
-			t.Errorf("remove calls = %d, state writes = %d, want 0", len(f.remove.Inputs), len(f.state.Written))
-		}
-		if len(f.guard.Inputs) != 1 || f.guard.Inputs[0].Direction != transfer.DirectionSend {
-			t.Errorf("guard inputs = %+v", f.guard.Inputs)
-		}
-	})
+	isRetry, err := f.use.push(t.Context(), f.p)
+	if err != nil || isRetry {
+		t.Fatalf("push() = (%v, %v), want (false, nil)", isRetry, err)
+	}
+	if len(f.remove.Inputs) != 0 || len(f.state.Written) != 0 {
+		t.Errorf("remove calls = %d, state writes = %d, want 0", len(f.remove.Inputs), len(f.state.Written))
+	}
+	if len(f.guard.Inputs) != 1 || f.guard.Inputs[0].Direction != transfer.DirectionSend {
+		t.Errorf("guard inputs = %+v", f.guard.Inputs)
+	}
+}
 
-	t.Run("guard keep drops removed records and rewinds server seq", func(t *testing.T) {
-		f := newFixture(t)
-		rec1 := transfer.FileRecord{FileID: []byte{1}, Path: "gone.md", BaseHash: "h1"}
-		rec2 := transfer.FileRecord{FileID: []byte{2}, Path: "stay.md", BaseHash: "h2"}
-		f.state.Records = []transfer.FileRecord{rec1, rec2}
-		f.detect.Scan.Removals = []transfer.FileRecord{rec1}
-		f.guard.Verdict = transfer.Keep
+func TestPush_DropsTheRemovedRecordsAndResetsTheCursorWhenTheGuardKeepsTheFiles(t *testing.T) {
+	f := newFixture(t)
+	rec1 := transfer.FileRecord{FileID: []byte{1}, Path: "gone.md", BaseHash: "h1"}
+	rec2 := transfer.FileRecord{FileID: []byte{2}, Path: "stay.md", BaseHash: "h2"}
+	f.state.Records = []transfer.FileRecord{rec1, rec2}
+	f.detect.Scan.Removals = []transfer.FileRecord{rec1}
+	f.guard.Verdict = transfer.Keep
 
-		isRetry, err := f.use.push(t.Context(), f.p)
-		if err != nil || !isRetry {
-			t.Fatalf("push() = (%v, %v), want (true, nil)", isRetry, err)
-		}
-		if len(f.state.Records) != 1 || !bytes.Equal(f.state.Records[0].FileID, []byte{2}) {
-			t.Errorf("kept records = %+v, want only rec2", f.state.Records)
-		}
-		if f.state.Link.ServerSeq != 0 {
-			t.Errorf("ServerSeq = %d, want 0", f.state.Link.ServerSeq)
-		}
-		if f.guard.Inputs[0].Tracked != 2 {
-			t.Errorf("guard Tracked = %d, want 2", f.guard.Inputs[0].Tracked)
-		}
-	})
+	isRetry, err := f.use.push(t.Context(), f.p)
+	if err != nil || !isRetry {
+		t.Fatalf("push() = (%v, %v), want (true, nil)", isRetry, err)
+	}
+	if len(f.state.Records) != 1 || !bytes.Equal(f.state.Records[0].FileID, []byte{2}) {
+		t.Errorf("kept records = %+v, want only rec2", f.state.Records)
+	}
+	if f.state.Link.ServerSeq != 0 {
+		t.Errorf("ServerSeq = %d, want 0", f.state.Link.ServerSeq)
+	}
+	if f.guard.Inputs[0].Tracked != 2 {
+		t.Errorf("guard Tracked = %d, want 2", f.guard.Inputs[0].Tracked)
+	}
+}
 
-	t.Run("a failed cursor reset keeps the removed records for the next pass", func(t *testing.T) {
-		f := newFixture(t)
-		rec1 := transfer.FileRecord{FileID: []byte{1}, Path: "gone.md", BaseHash: "h1"}
-		rec2 := transfer.FileRecord{FileID: []byte{2}, Path: "stay.md", BaseHash: "h2"}
-		f.state.Records = []transfer.FileRecord{rec1, rec2}
-		f.state.Link.ServerSeq = 40
-		f.detect.Scan.Removals = []transfer.FileRecord{rec1}
-		f.guard.Verdict = transfer.Keep
-		updErr := errors.New("update link failed")
-		f.state.UpdateErr = updErr
+func TestPush_KeepsTheRemovedRecordsWhenTheCursorResetFails(t *testing.T) {
+	f := newFixture(t)
+	rec1 := transfer.FileRecord{FileID: []byte{1}, Path: "gone.md", BaseHash: "h1"}
+	rec2 := transfer.FileRecord{FileID: []byte{2}, Path: "stay.md", BaseHash: "h2"}
+	f.state.Records = []transfer.FileRecord{rec1, rec2}
+	f.state.Link.ServerSeq = 40
+	f.detect.Scan.Removals = []transfer.FileRecord{rec1}
+	f.guard.Verdict = transfer.Keep
+	updErr := errors.New("update link failed")
+	f.state.UpdateErr = updErr
 
-		_, err := f.use.push(t.Context(), f.p)
+	_, err := f.use.push(t.Context(), f.p)
 
-		if !errors.Is(err, updErr) {
-			t.Fatalf("push() err = %v, want %v", err, updErr)
-		}
-		if len(f.state.Records) != 2 {
-			t.Errorf("records = %+v, want both kept: the cursor stays at 40, so a dropped record would never come back", f.state.Records)
-		}
-	})
+	if !errors.Is(err, updErr) {
+		t.Fatalf("push() err = %v, want %v", err, updErr)
+	}
+	if len(f.state.Records) != 2 {
+		t.Errorf("records = %+v, want both kept: the cursor stays at 40, so a dropped record would never come back", f.state.Records)
+	}
+}
 
-	t.Run("restore propagates WriteRecords and UpdateLink errors", func(t *testing.T) {
-		f := newFixture(t)
-		writeErr := errors.New("write records failed")
-		f.state.WriteRecsErr = writeErr
-		if err := f.use.restore(t.Context(), vaultID, nil, nil); !errors.Is(err, writeErr) {
-			t.Fatalf("restore() err = %v, want %v", err, writeErr)
-		}
+func TestRestore_ReturnsTheErrorsOfTheRecordsAndOfTheLink(t *testing.T) {
+	f := newFixture(t)
+	writeErr := errors.New("write records failed")
+	f.state.WriteRecsErr = writeErr
+	if err := f.use.restore(t.Context(), vaultID, nil, nil); !errors.Is(err, writeErr) {
+		t.Fatalf("restore() err = %v, want %v", err, writeErr)
+	}
 
-		f2 := newFixture(t)
-		updErr := errors.New("update link failed")
-		f2.state.UpdateErr = updErr
-		if err := f2.use.restore(t.Context(), vaultID, nil, nil); !errors.Is(err, updErr) {
-			t.Fatalf("restore() err = %v, want %v", err, updErr)
-		}
-		if len(f2.state.Written) != 0 {
-			t.Errorf("records written = %d times after the cursor reset failed, want none", len(f2.state.Written))
-		}
-	})
+	f2 := newFixture(t)
+	updErr := errors.New("update link failed")
+	f2.state.UpdateErr = updErr
+	if err := f2.use.restore(t.Context(), vaultID, nil, nil); !errors.Is(err, updErr) {
+		t.Fatalf("restore() err = %v, want %v", err, updErr)
+	}
+	if len(f2.state.Written) != 0 {
+		t.Errorf("records written = %d times after the cursor reset failed, want none", len(f2.state.Written))
+	}
+}
 
-	t.Run("step error joins with WriteRecords error", func(t *testing.T) {
-		f := newFixture(t)
-		f.detect.Scan.Moves = []transfer.Move{{Record: transfer.FileRecord{FileID: []byte{1}, Path: "old.md"}, To: "new.md"}}
-		moveErr := errors.New("move failed")
-		writeErr := errors.New("write failed")
-		f.move.Err = moveErr
-		f.state.WriteRecsErr = writeErr
+func TestPush_JoinsTheErrorOfAMoveWithTheErrorOfTheRecords(t *testing.T) {
+	f := newFixture(t)
+	f.detect.Scan.Moves = []transfer.Move{{Record: transfer.FileRecord{FileID: []byte{1}, Path: "old.md"}, To: "new.md"}}
+	moveErr := errors.New("move failed")
+	writeErr := errors.New("write failed")
+	f.move.Err = moveErr
+	f.state.WriteRecsErr = writeErr
 
-		isRetry, err := f.use.push(t.Context(), f.p)
-		if isRetry {
-			t.Errorf("isRetry = true, want false")
-		}
-		if !errors.Is(err, moveErr) || !errors.Is(err, writeErr) {
-			t.Fatalf("push() err = %v, want both %v and %v", err, moveErr, writeErr)
-		}
-	})
+	isRetry, err := f.use.push(t.Context(), f.p)
+	if isRetry {
+		t.Errorf("isRetry = true, want false")
+	}
+	if !errors.Is(err, moveErr) || !errors.Is(err, writeErr) {
+		t.Fatalf("push() err = %v, want both %v and %v", err, moveErr, writeErr)
+	}
 }
 
 func TestPassHelpersHasWorkWithoutMovedSetRecord(t *testing.T) {
@@ -261,99 +259,97 @@ func TestSendRemovals_WritesNoLinkWhenTheServerRemovedTheFileBefore(t *testing.T
 	}
 }
 
-func TestPassOpenVaultAndReadBody(t *testing.T) {
-	t.Run("openVault decodes epoch 0 and later keys", func(t *testing.T) {
-		f := newFixture(t)
-		key1 := bytes.Repeat([]byte{0x22}, 32)
-		f.state.Link.LaterKeys = []vaultlink.SealedKey{{Epoch: 1, Sealed: key1}}
+func TestOpenVault_OpensTheKeysOfTheLaterEpochs(t *testing.T) {
+	f := newFixture(t)
+	key1 := bytes.Repeat([]byte{0x22}, 32)
+	f.state.Link.LaterKeys = []vaultlink.SealedKey{{Epoch: 1, Sealed: key1}}
 
-		vault, err := f.openVault(t)
-		if err != nil {
-			t.Fatalf("openVault() err = %v", err)
-		}
-		if len(vault.Later) != 1 || vault.Later[0].Epoch != 1 || vault.Later[0].Key != [32]byte(key1) {
-			t.Errorf("vault.Later = %+v", vault.Later)
-		}
-	})
+	vault, err := f.openVault(t)
+	if err != nil {
+		t.Fatalf("openVault() err = %v", err)
+	}
+	if len(vault.Later) != 1 || vault.Later[0].Epoch != 1 || vault.Later[0].Key != [32]byte(key1) {
+		t.Errorf("vault.Later = %+v", vault.Later)
+	}
+}
 
-	t.Run("openVault returns errors on bad hex and crypto failure", func(t *testing.T) {
-		f := newFixture(t)
-		f.state.Link.RemoteVaultID = "not-hex!"
-		if _, err := f.openVault(t); err == nil {
-			t.Fatalf("openVault(bad hex) err = nil, want error")
-		}
+func TestOpenVault_ReturnsTheErrorsOfTheVaultIDAndOfTheKey(t *testing.T) {
+	f := newFixture(t)
+	f.state.Link.RemoteVaultID = "not-hex!"
+	if _, err := f.openVault(t); err == nil {
+		t.Fatalf("openVault(bad hex) err = nil, want error")
+	}
 
-		f2 := newFixture(t)
-		wantErr := errors.New("decrypt failed")
-		f2.crypto.OpenErr = wantErr
-		if _, err := f2.openVault(t); !errors.Is(err, wantErr) {
-			t.Fatalf("openVault(crypto err) = %v, want %v", err, wantErr)
-		}
-	})
+	f2 := newFixture(t)
+	wantErr := errors.New("decrypt failed")
+	f2.crypto.OpenErr = wantErr
+	if _, err := f2.openVault(t); !errors.Is(err, wantErr) {
+		t.Fatalf("openVault(crypto err) = %v, want %v", err, wantErr)
+	}
+}
 
-	t.Run("readBody handles large file, small file, grown file, partial read, missing, and error", func(t *testing.T) {
-		f := newFixture(t)
-		f.files.Stats["big.bin"] = domain.FileStat{Path: "big.bin", Size: note.SmallFileLimit + 100}
-		f.files.StatErr["big-err.bin"] = errors.New("io error")
+func TestReadBody_ReadsTheContentOfASmallFileAndTheStatOfABigOne(t *testing.T) {
+	f := newFixture(t)
+	f.files.Stats["big.bin"] = domain.FileStat{Path: "big.bin", Size: note.SmallFileLimit + 100}
+	f.files.StatErr["big-err.bin"] = errors.New("io error")
 
-		f.transfers.Ranges["small.md"] = host.ByteRange{
-			Content: []byte("abc"),
-			Stat:    domain.FileStat{Path: "small.md", Size: 3},
-		}
-		f.transfers.Ranges["grew.md"] = host.ByteRange{
-			Content: []byte("abc"),
-			Stat:    domain.FileStat{Path: "grew.md", Size: note.SmallFileLimit + 5},
-		}
-		f.transfers.Ranges["partial.md"] = host.ByteRange{
-			Content: []byte("ab"),
-			Stat:    domain.FileStat{Path: "partial.md", Size: 5},
-		}
-		f.transfers.ReadErr["small-err.md"] = errors.New("read failed")
+	f.transfers.Ranges["small.md"] = host.ByteRange{
+		Content: []byte("abc"),
+		Stat:    domain.FileStat{Path: "small.md", Size: 3},
+	}
+	f.transfers.Ranges["grew.md"] = host.ByteRange{
+		Content: []byte("abc"),
+		Stat:    domain.FileStat{Path: "grew.md", Size: note.SmallFileLimit + 5},
+	}
+	f.transfers.Ranges["partial.md"] = host.ByteRange{
+		Content: []byte("ab"),
+		Stat:    domain.FileStat{Path: "partial.md", Size: 5},
+	}
+	f.transfers.ReadErr["small-err.md"] = errors.New("read failed")
 
-		bigFile := transfer.File{Path: "big.bin"}
-		ok, err := readBody(t.Context(), f.use.files.host, vaultID, &bigFile, note.SmallFileLimit+1)
-		if err != nil || !ok || bigFile.Stat == nil || bigFile.Stat.Size != note.SmallFileLimit+100 {
-			t.Fatalf("readBody(big) = (%v, %v, %+v)", ok, err, bigFile.Stat)
-		}
+	bigFile := transfer.File{Path: "big.bin"}
+	ok, err := readBody(t.Context(), f.use.files.host, vaultID, &bigFile, note.SmallFileLimit+1)
+	if err != nil || !ok || bigFile.Stat == nil || bigFile.Stat.Size != note.SmallFileLimit+100 {
+		t.Fatalf("readBody(big) = (%v, %v, %+v)", ok, err, bigFile.Stat)
+	}
 
-		missingBig := transfer.File{Path: "missing-big.bin"}
-		if ok, err := readBody(t.Context(), f.use.files.host, vaultID, &missingBig, note.SmallFileLimit+1); err != nil || ok {
-			t.Fatalf("readBody(missing big) = (%v, %v), want (false, nil)", ok, err)
-		}
+	missingBig := transfer.File{Path: "missing-big.bin"}
+	if ok, err := readBody(t.Context(), f.use.files.host, vaultID, &missingBig, note.SmallFileLimit+1); err != nil || ok {
+		t.Fatalf("readBody(missing big) = (%v, %v), want (false, nil)", ok, err)
+	}
 
-		errBig := transfer.File{Path: "big-err.bin"}
-		if _, err := readBody(t.Context(), f.use.files.host, vaultID, &errBig, note.SmallFileLimit+1); err == nil {
-			t.Fatalf("readBody(big err) = nil, want error")
-		}
+	errBig := transfer.File{Path: "big-err.bin"}
+	if _, err := readBody(t.Context(), f.use.files.host, vaultID, &errBig, note.SmallFileLimit+1); err == nil {
+		t.Fatalf("readBody(big err) = nil, want error")
+	}
 
-		smallFile := transfer.File{Path: "small.md"}
-		ok, err = readBody(t.Context(), f.use.files.host, vaultID, &smallFile, note.SmallFileLimit)
-		if err != nil || !ok || string(smallFile.Content) != "abc" {
-			t.Fatalf("readBody(small) = (%v, %v, %q)", ok, err, smallFile.Content)
-		}
+	smallFile := transfer.File{Path: "small.md"}
+	ok, err = readBody(t.Context(), f.use.files.host, vaultID, &smallFile, note.SmallFileLimit)
+	if err != nil || !ok || string(smallFile.Content) != "abc" {
+		t.Fatalf("readBody(small) = (%v, %v, %q)", ok, err, smallFile.Content)
+	}
 
-		grewFile := transfer.File{Path: "grew.md"}
-		ok, err = readBody(t.Context(), f.use.files.host, vaultID, &grewFile, 10)
-		if err != nil || !ok || grewFile.Stat == nil || grewFile.Content != nil {
-			t.Fatalf("readBody(grew) = (%v, %v, stat=%v)", ok, err, grewFile.Stat)
-		}
+	grewFile := transfer.File{Path: "grew.md"}
+	ok, err = readBody(t.Context(), f.use.files.host, vaultID, &grewFile, 10)
+	if err != nil || !ok || grewFile.Stat == nil || grewFile.Content != nil {
+		t.Fatalf("readBody(grew) = (%v, %v, stat=%v)", ok, err, grewFile.Stat)
+	}
 
-		partialFile := transfer.File{Path: "partial.md"}
-		ok, err = readBody(t.Context(), f.use.files.host, vaultID, &partialFile, 10)
-		if err != nil || ok {
-			t.Fatalf("readBody(partial) = (%v, %v), want (false, nil)", ok, err)
-		}
+	partialFile := transfer.File{Path: "partial.md"}
+	ok, err = readBody(t.Context(), f.use.files.host, vaultID, &partialFile, 10)
+	if err != nil || ok {
+		t.Fatalf("readBody(partial) = (%v, %v), want (false, nil)", ok, err)
+	}
 
-		missingSmall := transfer.File{Path: "missing-small.md"}
-		if ok, err := readBody(t.Context(), f.use.files.host, vaultID, &missingSmall, 10); err != nil || ok {
-			t.Fatalf("readBody(missing small) = (%v, %v), want (false, nil)", ok, err)
-		}
+	missingSmall := transfer.File{Path: "missing-small.md"}
+	if ok, err := readBody(t.Context(), f.use.files.host, vaultID, &missingSmall, 10); err != nil || ok {
+		t.Fatalf("readBody(missing small) = (%v, %v), want (false, nil)", ok, err)
+	}
 
-		errSmall := transfer.File{Path: "small-err.md"}
-		if _, err := readBody(t.Context(), f.use.files.host, vaultID, &errSmall, 10); err == nil {
-			t.Fatalf("readBody(small err) = nil, want error")
-		}
-	})
+	errSmall := transfer.File{Path: "small-err.md"}
+	if _, err := readBody(t.Context(), f.use.files.host, vaultID, &errSmall, 10); err == nil {
+		t.Fatalf("readBody(small err) = nil, want error")
+	}
 }
 
 func TestPushExecute_SendsAgainWithTheNewKeys(t *testing.T) {
