@@ -11,7 +11,7 @@ import type { PaletteGroup, PaletteItem } from '@numen/workbench'
 import { formatVaultSize, getCloudRowId, type CloudVault, type Vault } from '@/entities/vault'
 import { getPrompt, type PendingStep } from '../../lib/step/step'
 import type { StepRow } from '../../types'
-import type { Words } from '../../words'
+import { t } from '@/shared/lib/t'
 import type { ConfirmWords, RetypeWords } from '@/entities/command'
 import type { NameMatch } from '../search/search'
 import type { ViewState } from './viewState'
@@ -19,25 +19,25 @@ import type { ViewState } from './viewState'
 /** The ending of the id of the choice that leaves a confirmation without running the command. */
 export const KEEP_SUFFIX = ':keep'
 
-function getNamingGroup(step: PendingStep, text: string, words: Words): PaletteGroup {
+function getNamingGroup(step: PendingStep, text: string): PaletteGroup {
   const name = text.trim()
   return {
     id: 'naming',
-    title: words.naming,
+    title: t('palette.name'),
     items: name
       ? [
           {
             id: step.command.id,
-            title: `${words.callIt} “${name}”`,
-            actions: [{ id: step.command.id, text: words.callIt }],
+            title: t('palette.nameItAs', { name }),
+            actions: [{ id: step.command.id, text: t('palette.nameIt') }],
           },
         ]
       : [],
-    silence: words.typeName,
+    silence: t('palette.name'),
   }
 }
 
-function getArgumentGroup(step: PendingStep, text: string, words: Words): PaletteGroup {
+function getArgumentGroup(step: PendingStep, text: string): PaletteGroup {
   const prompt = getPrompt(step)
   const value = text.trim()
   const title = prompt?.title ?? ''
@@ -47,17 +47,15 @@ function getArgumentGroup(step: PendingStep, text: string, words: Words): Palett
     actions: [{ id: step.command.id, text: action }],
   })
   let items: PaletteItem[] = []
-  if (value) items = [createItem(`${title}: “${value}”`, words.givesIt)]
-  else if (prompt && !prompt.isRequired)
-    items = [createItem(`${words.leavesOut} ${title}`, words.leavesOut)]
+  if (value) {
+    items = [createItem(`${title}: ${t('palette.quoted', { name: value })}`, t('palette.set'))]
+  } else if (prompt && !prompt.isRequired) {
+    items = [createItem(t('palette.clearValue', { title }), t('palette.clear'))]
+  }
   return { id: 'arguments', title, items, silence: title }
 }
 
-function getRowItem(
-  one: StepRow,
-  word: string,
-  ctx: { command: string; words: Words },
-): PaletteItem | null {
+function getRowItem(one: StepRow, word: string, command: string): PaletteItem | null {
   const found = word === '' ? -1 : one.title.toLowerCase().indexOf(word)
   if (word !== '' && found < 0) return null
   return {
@@ -66,26 +64,22 @@ function getRowItem(
     ...(found < 0 ? {} : { at: [{ start: found, end: found + word.length }] }),
     ...(one.detail ? { detail: one.detail } : {}),
     ...(one.isDisabled ? { isDisabled: true } : {}),
-    actions: [{ id: ctx.command, text: ctx.words.chooses }],
+    actions: [{ id: command, text: t('palette.select') }],
   }
 }
 
-function getVaultAside(one: Vault, showingId: string, words: Words): string {
+function getVaultAside(one: Vault, showingId: string): string {
   const marks: string[] = []
   if (one.isMissing) {
-    marks.push(words.gone)
+    marks.push(t('palette.missing'))
   } else if (one.id === showingId) {
-    marks.push(words.current)
+    marks.push(t('palette.current'))
   }
-  if (one.isReadOnly) marks.push(words.readOnly)
+  if (one.isReadOnly) marks.push(t('palette.readOnly'))
   return marks.join(', ')
 }
 
-function getConfirmGroup(
-  step: PendingStep,
-  text: string,
-  ...[words, label]: [words: Words, label: string]
-): PaletteGroup {
+function getConfirmGroup(step: PendingStep, text: string, label: string): PaletteGroup {
   const word = text.trim().toLowerCase()
   const {
     keeps = '',
@@ -94,7 +88,7 @@ function getConfirmGroup(
     detail = '',
   }: Partial<ConfirmWords> = step.command.answers ?? {}
   const { item } = step
-  const asked = item ? `${action} “${item.title}”` : `${action} ${label}`
+  const asked = `${action} ${item ? t('palette.quoted', { name: item.title }) : label}`
   const askedDetail = item?.detail ? `${detail} ${item.detail}`.trim() : detail
   const answers: readonly (readonly [string, PaletteItem])[] = [
     [
@@ -118,27 +112,23 @@ function getConfirmGroup(
   ]
   return {
     id: 'asking',
-    title: words.asking,
+    title: t('palette.confirm'),
     items: answers
       .filter(([itemText]) => itemText.toLowerCase().includes(word))
       .map(([, item]) => item),
-    silence: words.answer,
+    silence: t('palette.choose'),
   }
 }
 
-function getExactlyGroup(
-  step: PendingStep,
-  text: string,
-  ...[words, title]: [words: Words, title: string]
-): PaletteGroup {
+function getExactlyGroup(step: PendingStep, text: string, title: string): PaletteGroup {
   const { action = '', detail = '' }: Partial<RetypeWords> = step.command.warns ?? {}
   return {
     id: 'exactly',
-    title: words.exactly,
+    title: t('vault.cannotUndo'),
     items: [
       {
         id: step.command.id,
-        title: `${action} “${title}”`,
+        title: `${action} ${t('palette.quoted', { name: title })}`,
         detail,
         isDisabled: text.trim() !== title,
         actions: [{ id: step.command.id, text: action }],
@@ -151,7 +141,7 @@ function createPickingGroup(
   step: PendingStep,
   found: readonly NameMatch[],
   text: string,
-  meta: { words: Words; isWorking: boolean; failureMessage: string },
+  meta: { isWorking: boolean; failureMessage: string },
 ): PaletteGroup {
   const observed = new Set<string>()
   const items: PaletteItem[] = []
@@ -162,28 +152,29 @@ function createPickingGroup(
       id: one.path,
       title: one.title || one.path,
       ...(one.heading ? {} : { at: one.at }),
-      actions: [{ id: step.command.id, text: meta.words.travel }],
+      actions: [{ id: step.command.id, text: t('palette.showNote') }],
     })
   }
   return {
     id: 'picking',
-    title: meta.words.names,
+    title: t('palette.names'),
     items,
     isWorking: meta.isWorking,
-    silence: meta.failureMessage || (text.trim() ? meta.words.noneFound : meta.words.typeNote),
+    silence:
+      meta.failureMessage || (text.trim() ? t('palette.noneFound') : t('palette.searchNotes')),
   }
 }
 
 function createVaultsGroup(
   recognized: readonly Vault[],
   step: PendingStep,
-  meta: { text: string; words: Words; showing: string; isWorking: boolean; failureMessage: string },
+  meta: { text: string; showing: string; isWorking: boolean; failureMessage: string },
 ): PaletteGroup {
   const word = meta.text.trim().toLowerCase()
   const items: PaletteItem[] = recognized
     .filter((one) => one.name.toLowerCase().includes(word))
     .map((one) => {
-      const why = getVaultAside(one, meta.showing, meta.words)
+      const why = getVaultAside(one, meta.showing)
       return {
         id: one.id,
         title: splitLeadingEmoji(one.name).label,
@@ -194,20 +185,19 @@ function createVaultsGroup(
     })
   return {
     id: 'vaults',
-    title: meta.words.vaults,
+    title: t('palette.vaults'),
     items,
     isWorking: meta.isWorking,
-    silence: meta.failureMessage || meta.words.noneFound,
+    silence: meta.failureMessage || t('palette.noneFound'),
   }
 }
 
 /** What the groups of the steps that prompt or confirm read. */
-export type StepGroupsState = Pick<ViewState, 'words' | 'lists' | 'getStepTitle' | 'getStepLabel'>
+export type StepGroupsState = Pick<ViewState, 'lists' | 'getStepTitle' | 'getStepLabel'>
 
 /** What the groups of the steps that choose a note or a vault read. */
 export type ChoiceGroupsState = Pick<
   ViewState,
-  | 'words'
   | 'found'
   | 'known'
   | 'showing'
@@ -219,7 +209,7 @@ export type ChoiceGroupsState = Pick<
 
 /** The groups of the steps that ask for a name, an argument, an item or a confirmation. */
 export function createStepGroups(state: StepGroupsState) {
-  const { words, lists } = state
+  const { lists } = state
 
   const getItemGroups = (step: PendingStep, text: string): readonly PaletteGroup[] => {
     const word = text.trim().toLowerCase()
@@ -227,27 +217,26 @@ export function createStepGroups(state: StepGroupsState) {
       id: group.id,
       title: group.title,
       items: group.items
-        .map((one) => getRowItem(one, word, { command: step.command.id, words }))
+        .map((one) => getRowItem(one, word, step.command.id))
         .filter((item) => item !== null),
-      silence: group.silence ?? words.noneFound,
+      silence: group.silence ?? t('palette.noneFound'),
     }))
   }
 
   return {
-    getNamingGroup: (step: PendingStep, text: string) => getNamingGroup(step, text, words),
-    getArgumentGroup: (step: PendingStep, text: string) => getArgumentGroup(step, text, words),
+    getNamingGroup,
+    getArgumentGroup,
     getItemGroups,
     getConfirmGroup: (step: PendingStep, text: string) =>
-      getConfirmGroup(step, text, words, state.getStepLabel(step)),
+      getConfirmGroup(step, text, state.getStepLabel(step)),
     getExactlyGroup: (step: PendingStep, text: string) =>
-      getExactlyGroup(step, text, words, state.getStepTitle(step)),
+      getExactlyGroup(step, text, state.getStepTitle(step)),
   }
 }
 
 /** The groups of the steps that choose a note or a vault, over what the search found. */
 export function createChoiceGroups(state: ChoiceGroupsState) {
   const {
-    words,
     found,
     known,
     showing,
@@ -264,7 +253,6 @@ export function createChoiceGroups(state: ChoiceGroupsState) {
 
   const getPickingGroup = (step: PendingStep, text: string): PaletteGroup =>
     createPickingGroup(step, found.value, text, {
-      words,
       isWorking: isWorking.value,
       failureMessage: failureMessage.value,
     })
@@ -272,7 +260,6 @@ export function createChoiceGroups(state: ChoiceGroupsState) {
   const getVaultsGroup = (text: string, step: PendingStep): PaletteGroup =>
     createVaultsGroup(known.value, step, {
       text,
-      words,
       showing: showing.value,
       isWorking: isWorking.value,
       failureMessage: failureMessage.value,
@@ -281,7 +268,6 @@ export function createChoiceGroups(state: ChoiceGroupsState) {
   const getCloudGroup = (text: string, step: PendingStep): PaletteGroup | null =>
     createCloudGroup(getCloudVaults?.() ?? [], step, {
       text,
-      words,
       problem: getCloudProblem?.() ?? '',
     })
 
@@ -290,17 +276,17 @@ export function createChoiceGroups(state: ChoiceGroupsState) {
     getVaultsGroup,
     getCloudGroup,
     findTabKind,
-    getVaultAside: (one: Vault) => getVaultAside(one, showing.value, words),
+    getVaultAside: (one: Vault) => getVaultAside(one, showing.value),
   }
 }
 
 function createCloudGroup(
   cloud: readonly CloudVault[],
   step: PendingStep,
-  meta: { text: string; words: Words; problem: string },
+  meta: { text: string; problem: string },
 ): PaletteGroup | null {
   if (cloud.length === 0 && meta.problem !== '') {
-    return { id: 'cloud', title: meta.words.cloud, items: [], silence: meta.problem }
+    return { id: 'cloud', title: t('palette.cloudGroup'), items: [], silence: meta.problem }
   }
   const word = meta.text.trim().toLowerCase()
   const items: PaletteItem[] = cloud
@@ -311,5 +297,5 @@ function createCloudGroup(
       detail: formatVaultSize(one.sizeBytes),
       actions: [{ id: step.command.id, text: step.command.text }],
     }))
-  return items.length === 0 ? null : { id: 'cloud', title: meta.words.cloud, items }
+  return items.length === 0 ? null : { id: 'cloud', title: t('palette.cloudGroup'), items }
 }

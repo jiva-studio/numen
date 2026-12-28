@@ -8,16 +8,9 @@
 import { getVisibleFraction } from '@numen/ui/testing'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { t } from '@/shared/lib/t'
 import UnsavedChangesPrompt from './UnsavedChangesPrompt.vue'
 import type { ConflictPrompt } from '../model/flush'
-
-/** The strings the window passes to the prompt. The component defines none of its own. */
-const WORDS: InstanceType<typeof UnsavedChangesPrompt>['$props']['words'] = {
-  going: 'These notes are not saved.',
-  keep: 'Keep my version',
-  take: 'Use disk version',
-  later: 'Not yet',
-}
 
 const UNBROKEN = `${'A note whose name nobody shortened and which runs on past '.repeat(8)}.md`
 
@@ -32,7 +25,7 @@ const meta = {
   title: 'Screens/Desktop/Workspace/Unsaved changes',
   component: UnsavedChangesPrompt,
   parameters: { layout: 'fullscreen' },
-  args: { getNoteTitle: (path: string) => path.split('/').pop() ?? path, words: WORDS },
+  args: { getNoteTitle: (path: string) => path.split('/').pop() ?? path },
 } satisfies Meta<typeof UnsavedChangesPrompt>
 
 export default meta
@@ -66,7 +59,9 @@ export const ResolvedForOneNote: Story = {
 
     // The response applies to the note it is shown beside, and the other note is
     // left unchanged.
-    const keep = getAnswers(canvasElement).find((one) => one.textContent?.trim() === WORDS.keep)
+    const keep = getAnswers(canvasElement).find(
+      (one) => one.textContent?.trim() === t('unsaved.keep'),
+    )
     await userEvent.click(keep as HTMLElement)
     await waitFor(() => expect(first?.keep).toHaveBeenCalledTimes(1))
     await expect(first?.take).not.toHaveBeenCalled()

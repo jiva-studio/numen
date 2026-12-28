@@ -9,7 +9,7 @@ import {
 } from '@/entities/connection'
 import { formatError } from '@/shared/api/errors'
 import type { Result } from '@numen/result'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import type { ListRowOptions } from './types'
 
 /**
@@ -68,7 +68,7 @@ const readChoices = (
     ? (asked?.options ?? [])
     : field.options.map((one) => ({ ...one, group: '' }))
   return [
-    ...(field.isRequired ? [] : [{ id: '', text: words.connectionRowsDefault }]),
+    ...(field.isRequired ? [] : [{ id: '', text: t('connectionRows.default') }]),
     ...options.map((one) => readChoice(one, field.type === CONNECTION_FIELD_TYPE.enum)),
   ]
 }
@@ -78,7 +78,7 @@ const readListing = (field: ConnectionFieldInfo, answer: Result<RowOptionList, s
     ? { ...answer.value, problem: '', isAsking: false }
     : {
         options: [],
-        problem: words.connectionRowsOptionsFailed(field.title, answer.error),
+        problem: t('connectionRows.optionsFailed', { title: field.title, detail: answer.error }),
         isPartial: false,
         isAsking: false,
       }
@@ -105,7 +105,9 @@ const readProblem = (
 ): string => {
   if (listing && listing.problem !== '') return listing.problem
   if (!field.isRequired || readValue(source.getRow(), field) !== '') return ''
-  return isFieldWaiting(source, index) ? '' : words.connectionRowsChooseValue(field.title)
+  return isFieldWaiting(source, index)
+    ? ''
+    : t('connectionRows.chooseValue', { title: field.title.toLowerCase() })
 }
 
 const readFieldQueries = (source: RowChoicesSource): string[] => {

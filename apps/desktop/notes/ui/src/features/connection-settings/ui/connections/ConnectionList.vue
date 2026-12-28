@@ -6,7 +6,7 @@ import { computed, useTemplateRef } from 'vue'
 import { Plus } from '@lucide/vue'
 import { CardActions, IslandCard, type CardActionItem } from '@numen/ui'
 import type { ConnectionInfo, ConnectionTypeInfo } from '@/entities/connection'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import ConnectionRow from './ConnectionRow.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -29,7 +29,7 @@ const list = useTemplateRef<HTMLElement>('list')
 const actions = computed<readonly CardActionItem[]>(() => [
   {
     id: 'add',
-    label: words.connectionAdd,
+    label: t('connections.add'),
     icon: Plus,
     isDisabled: !props.hasType,
     isPrimary: true,
@@ -50,7 +50,7 @@ function getType(connection: ConnectionInfo): ConnectionTypeInfo | undefined {
 function getAddButton(): HTMLElement | null {
   const element: unknown = group.value?.$el
   if (!(element instanceof HTMLElement)) return null
-  return element.querySelector<HTMLElement>(`header button[aria-label="${words.connectionAdd}"]`)
+  return element.querySelector<HTMLElement>(`header button[aria-label="${t('connections.add')}"]`)
 }
 
 function focusAdd(): void {
@@ -65,9 +65,9 @@ function focusRow(at: number): void {
 </script>
 
 <template>
-  <IslandCard ref="group" :title="words.connections">
+  <IslandCard ref="group" :title="t('connections.title')">
     <template #aside>
-      <CardActions :items="actions" :more-label="words.moreActions" @choose="onAdd" />
+      <CardActions :items="actions" :more-label="t('common.moreActions')" @choose="onAdd" />
     </template>
     <div ref="list" role="list" class="connection-list__rows">
       <ConnectionRow

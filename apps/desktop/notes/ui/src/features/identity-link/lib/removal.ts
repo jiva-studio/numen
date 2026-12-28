@@ -1,12 +1,13 @@
 import type { DeviceInfo, DeviceRemoval } from '@/entities/identity'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 const TEXTS: Record<DeviceRemoval, (detail: string) => string> = {
   none: () => '',
-  pending: () => words.deviceRemoving,
-  signedOut: () => words.deviceSignedOut,
-  held: () => words.deviceRemovalHeld,
-  failed: (detail) => words.deviceRemovalFailed(detail),
+  pending: () => t('devices.removing'),
+  signedOut: () => t('devices.signedOut'),
+  held: () => t('devices.removalHeld'),
+  failed: (reason) =>
+    reason === '' ? t('devices.removalFailed') : t('devices.removalFailedReason', { reason }),
 }
 
 /** The line under a device row on its removal: empty while no removal was asked for. */

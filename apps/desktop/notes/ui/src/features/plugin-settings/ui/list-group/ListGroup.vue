@@ -13,7 +13,7 @@ import { Info, Plus, RotateCcw, TriangleAlert } from '@lucide/vue'
 import { CardAction, IslandCard } from '@numen/ui'
 import InfoPopover from '@/shared/ui/setting-row/InfoPopover.vue'
 import RowAction from '@/shared/ui/setting-row/RowAction.vue'
-import { WORDS as sharedWords } from '@/shared/ui/words'
+import { t } from '@/shared/lib/t'
 import { useListEntry } from '../../model/useListEntry'
 import ListGroupItem from './ListGroupItem.vue'
 import type { ListGroupProps } from './ListGroup.types'
@@ -104,7 +104,7 @@ function scrollIntoView(): void {
         v-if="trimmedDetails"
         ref="infoButton"
         class="settings__action"
-        :label="sharedWords.aboutSetting(name)"
+        :label="t('settings.about', { name })"
         aria-haspopup="dialog"
         :aria-expanded="isInfoOpen"
         @click="isInfoOpen = !isInfoOpen"
@@ -121,12 +121,12 @@ function scrollIntoView(): void {
       <RowAction
         v-if="isChanged"
         class="settings__action"
-        :label="sharedWords.resetSettingOf(name)"
+        :label="t('settings.reset', { name })"
         @click="emit('reset')"
       >
         <RotateCcw :size="14" aria-hidden="true" />
       </RowAction>
-      <CardAction is-primary is-label-kept :label="words.listAdd" @click="onAdd">
+      <CardAction is-primary is-label-kept :label="t('settings.addItem')" @click="onAdd">
         <Plus :size="14" aria-hidden="true" />
       </CardAction>
     </template>
@@ -139,7 +139,7 @@ function scrollIntoView(): void {
         :key="one"
         class="settings__list-row"
         :item="one"
-        :remove-label="words.listRemove(one)"
+        :remove-label="t('settings.removeItem', { item: one })"
         @remove="emit('remove', one)"
       />
       <li v-if="isAdding" class="settings__list-row">
@@ -147,7 +147,7 @@ function scrollIntoView(): void {
           ref="field"
           type="text"
           :value="text"
-          :aria-label="words.listNew"
+          :aria-label="t('settings.newItem')"
           class="settings__list-input"
           @input="onInput"
           @keydown.enter.prevent="onEnter"
@@ -156,7 +156,7 @@ function scrollIntoView(): void {
         />
       </li>
     </ul>
-    <p v-if="items.length === 0 && !isAdding" class="settings__none">{{ words.listNone }}</p>
+    <p v-if="items.length === 0 && !isAdding" class="settings__none">{{ t('settings.noItems') }}</p>
 
     <InfoPopover
       v-if="isInfoOpen"

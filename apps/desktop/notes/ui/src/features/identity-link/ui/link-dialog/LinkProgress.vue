@@ -4,8 +4,9 @@ import { computed } from 'vue'
 import { ErrorState } from '@numen/ui'
 import type { LinkInfo } from '@/entities/identity'
 import type { Fact } from '../../lib/types'
+import { getLinkReason } from '../../lib/linkReason'
 import { isOwnFactsView, type LinkView } from '../../lib/phases'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import LinkFacts from './LinkFacts.vue'
 import LinkStatus from './LinkStatus.vue'
 
@@ -20,8 +21,8 @@ const props = defineProps<{
 const ownFacts = computed<Fact[]>(() =>
   props.link !== undefined
     ? [
-        { label: words.linkDeviceName, value: props.link.deviceName, isMono: false },
-        { label: words.linkDeviceFingerprint, value: props.link.deviceFingerprint, isMono: true },
+        { label: t('link.deviceName'), value: props.link.deviceName, isMono: false },
+        { label: t('link.deviceFingerprint'), value: props.link.deviceFingerprint, isMono: true },
       ]
     : [],
 )
@@ -33,39 +34,39 @@ const isOwnShown = computed(() => isOwnFactsView(props.view))
     <LinkFacts v-if="isOwnShown && ownFacts.length > 0" :facts="ownFacts" />
     <LinkStatus
       v-if="view === 'preparing'"
-      :title="words.linkPreparingTitle"
-      :detail="words.linkPreparingDetail"
+      :title="t('link.preparingTitle')"
+      :detail="t('link.preparingDetail')"
     />
     <ErrorState
       v-else-if="view === 'stalled'"
-      :heading="words.linkStalledTitle"
-      :message="words.linkStalled"
+      :heading="t('link.notStartedTitle')"
+      :message="t('link.serverUnavailable')"
     />
     <ErrorState
       v-else-if="view === 'refused'"
-      :heading="words.linkRefusedTitle"
+      :heading="t('link.notStartedTitle')"
       :message="problem"
     />
     <LinkStatus
       v-else-if="view === 'waiting'"
-      :title="words.linkWaitingTitle"
-      :detail="words.linkWaitingDetail"
+      :title="t('link.waitingTitle')"
+      :detail="t('link.waitingDetail')"
     />
     <p v-else-if="view === 'account' && link">
-      {{ words.linkJoinQuestion(link.accountFingerprint) }}
+      {{ t('link.joinQuestion', { account: link.accountFingerprint }) }}
     </p>
     <LinkStatus
       v-else-if="view === 'linked'"
       is-done
-      :title="words.linkDoneTitle"
-      :detail="words.linkDoneDetail"
+      :title="t('link.doneTitle')"
+      :detail="t('link.doneDetail')"
     />
     <ErrorState
       v-else-if="view === 'failed'"
-      :heading="words.linkFailedTitle"
-      :message="words.linkReason(link?.reason)"
+      :heading="t('link.failedTitle')"
+      :message="getLinkReason(link?.reason)"
     />
-    <LinkStatus v-else :title="words.linkLinkingTitle" :detail="words.linkLinkingDetail" />
+    <LinkStatus v-else :title="t('link.linkingTitle')" :detail="t('link.linkingDetail')" />
     <p v-if="problem !== '' && view !== 'refused'" role="alert" class="link-progress__problem">
       {{ problem }}
     </p>

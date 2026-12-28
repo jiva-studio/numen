@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -9,7 +9,7 @@ defineProps<{
 </script>
 
 <template>
-  <SettingRow v-if="details.length" at="process-details" :name="words.processDetails" detail="">
+  <SettingRow v-if="details.length" at="process-details" :name="t('settings.details')" detail="">
     <ul>
       <li v-for="entry in details" :key="entry.key">{{ entry.label }} · {{ entry.value }}</li>
     </ul>

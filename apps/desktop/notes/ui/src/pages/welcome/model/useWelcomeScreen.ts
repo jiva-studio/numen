@@ -21,9 +21,8 @@ import {
 } from '@/shared/model/command'
 import { getCloudRowId, type CloudVault, type VaultList } from '@/entities/vault'
 import { formatError } from '@/shared/api/errors'
-import { WORDS as words } from '@/shared/ui/words'
+import { t } from '@/shared/lib/t'
 import { COMMANDS, createCloudRows, createVaultRows, createWelcomeActions } from '../lib/screen'
-import { WELCOME_WORDS } from '../words'
 
 export interface WelcomeScreenProps {
   vaultList: VaultList
@@ -43,8 +42,8 @@ export function useWelcomeScreen(props: WelcomeScreenProps) {
   const adding = computed(() => {
     const icon = findIcon(COMMAND.createVault)
     return {
-      text: words.newVault,
-      detail: WELCOME_WORDS.newVaultDetail,
+      text: t('commands.createVault'),
+      detail: t('welcome.chooseFolder'),
       ...(icon ? { icon } : {}),
       ...createRowKeys(COMMAND.createVault, props.agent),
     }
@@ -54,7 +53,6 @@ export function useWelcomeScreen(props: WelcomeScreenProps) {
     const target = props.getTarget()
     return createWelcomeActions(
       { vault: target.vault.id, isReady: target.isReady },
-      { ...words, ...WELCOME_WORDS },
       props.agent,
       props.pluginWays,
     ).map((one) => {
@@ -63,7 +61,7 @@ export function useWelcomeScreen(props: WelcomeScreenProps) {
     })
   })
 
-  const vaults = computed(() => createVaultRows(props.vaultList, { ...words, ...WELCOME_WORDS }))
+  const vaults = computed(() => createVaultRows(props.vaultList))
 
   const cloud = computed(() => createCloudRows(props.cloudVaults ?? []))
 

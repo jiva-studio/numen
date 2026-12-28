@@ -16,11 +16,11 @@ import {
 } from '@/shared/model/command'
 import type { FileApi } from '@/entities/file'
 import type { NoteApi, NoteCreator } from '@/entities/note'
-import { formatError } from '@/shared/api/errors'
+import { ERRORS, formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { NoteConnectionRole } from '@numen/plugin-host'
 import { formatNames, joinAll } from '../lib/voice'
-import { NOTE_WORDS, type NoteWords } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** Where a command takes the window. */
 export interface NoteNavigator {
@@ -90,7 +90,7 @@ const createNoteCommand = async (
   } else if (made.path) {
     await deps.navigator.travel(made.path)
   } else {
-    deps.writeMessage(NOTE_WORDS.nowhere, 'warning')
+    deps.writeMessage(t('notes.noStartNote'), 'warning')
   }
   return made.path
 }
@@ -101,11 +101,11 @@ const renameNoteCommand = async (
 ): Promise<void> => {
   if (!invocation.name || invocation.name === invocation.target.title) return
   const tab = await flushTab(invocation.target.path, deps.notes)
-  if (tab.isWaiting) return deps.writeMessage(NOTE_WORDS.unanswered, 'warning')
+  if (tab.isWaiting) return deps.writeMessage(t('notes.unresolvedConflict'), 'warning')
   const answer = await deps.renameNote(invocation.target.path, invocation.name)
   if (answer.ok) return
-  if (answer.error === 'changed') return deps.writeMessage(NOTE_WORDS.stale, 'warning')
-  deps.writeMessage(NOTE_WORDS.errors[answer.error], 'error')
+  if (answer.error === 'changed') return deps.writeMessage(t('notes.changedOnDisk'), 'warning')
+  deps.writeMessage(ERRORS[answer.error], 'error')
 }
 
 const removeFiles = async (
@@ -125,7 +125,7 @@ const removeFiles = async (
     }
     const answer = await deps.files.removeFile(path)
     if (!answer.ok) {
-      errors.push(NOTE_WORDS.errors[answer.error])
+      errors.push(ERRORS[answer.error])
       continue
     }
     if (tab.tabId) deps.notes.close(tab.tabId)
@@ -134,8 +134,8 @@ const removeFiles = async (
   }
 
   if (errors.length > 0) return deps.writeMessage(joinAll(...errors), 'error')
-  if (isWaiting) return deps.writeMessage(NOTE_WORDS.unanswered, 'warning')
-  deps.writeMessage(formatNames(NOTE_WORDS.dangling, dangling), 'warning')
+  if (isWaiting) return deps.writeMessage(t('notes.unresolvedConflict'), 'warning')
+  deps.writeMessage(formatNames(t('notes.brokenLinks'), dangling), 'warning')
 }
 
 const copyPath = (invocation: CommandInvocation, deps: NoteCommandsDeps): void => {
@@ -146,10 +146,12 @@ const copyPath = (invocation: CommandInvocation, deps: NoteCommandsDeps): void =
   )
 }
 
-const createOpenCommands = (words: NoteWords): readonly Command[] => [
+const createOpenCommands = (): readonly Command[] => [
   {
     id: COMMAND.openFile,
-    text: words.read,
+    get text() {
+      return t('commands.openNote')
+    },
     group: 'note',
     ...withWhen('target.isNote'),
     also: ROW.openNoteBeside,
@@ -158,14 +160,18 @@ const createOpenCommands = (words: NoteWords): readonly Command[] => [
     id: ROW.openNoteBeside,
     command: COMMAND.openFile,
     values: { [ARGUMENT.placement]: 'split' },
-    text: words.beside,
+    get text() {
+      return t('commands.openNoteBeside')
+    },
     group: 'note',
     ...withWhen('target.isNote'),
   },
   // The slots draw this command with the kind of place each entry names; the palette offers its rows.
   {
     id: COMMAND.revealFile,
-    text: words.reveal,
+    get text() {
+      return t('commands.showNote')
+    },
     group: 'note',
     when: 'target.isNote',
     isAvailable: () => false,
@@ -173,10 +179,12 @@ const createOpenCommands = (words: NoteWords): readonly Command[] => [
 ]
 
 const createRows = (agent: string): readonly Command[] => [
-  ...createOpenCommands(NOTE_WORDS),
+  ...createOpenCommands(),
   {
     id: COMMAND.createChildNote,
-    text: NOTE_WORDS.child,
+    get text() {
+      return t('commands.createChildNote')
+    },
     ...createRowKeys(COMMAND.createChildNote, agent),
     group: 'note',
     input: 'name',
@@ -184,21 +192,27 @@ const createRows = (agent: string): readonly Command[] => [
   },
   {
     id: COMMAND.createParentNote,
-    text: NOTE_WORDS.parent,
+    get text() {
+      return t('commands.createParentNote')
+    },
     group: 'note',
     input: 'name',
     ...withWhen('target.isNote'),
   },
   {
     id: COMMAND.createJumpNote,
-    text: NOTE_WORDS.jump,
+    get text() {
+      return t('commands.createJumpNote')
+    },
     group: 'note',
     input: 'name',
     ...withWhen('target.isNote'),
   },
   {
     id: COMMAND.renameNote,
-    text: NOTE_WORDS.title,
+    get text() {
+      return t('commands.renameNote')
+    },
     group: 'note',
     input: 'name',
     ...withWhen('target.isNote'),
@@ -208,19 +222,25 @@ const createRows = (agent: string): readonly Command[] => [
   // cannot.
   {
     id: COMMAND.removeFile,
-    text: NOTE_WORDS.remove,
+    get text() {
+      return t('commands.moveToTrash')
+    },
     group: 'note',
     ...withWhen('target.isNote || target.isFile'),
   },
   {
     id: COMMAND.copyFilePath,
-    text: NOTE_WORDS.copy,
+    get text() {
+      return t('commands.copyNotePath')
+    },
     group: 'note',
     ...withWhen('target.isNote'),
   },
   {
     id: COMMAND.createNote,
-    text: NOTE_WORDS.newNote,
+    get text() {
+      return t('commands.createNote')
+    },
     ...createRowKeys(COMMAND.createNote, agent),
     group: 'window',
     iconName: 'file-plus',

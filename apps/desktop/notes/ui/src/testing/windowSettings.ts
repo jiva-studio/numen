@@ -17,7 +17,6 @@ export interface WindowSettingsDeps {
   readonly api: WindowApi
   readonly rest: SettingsStore
   readonly connections?: ConnectionStore
-  readonly words: Parameters<typeof createWindowSettings>[0]['words']
   readonly log: MessageLog
   readonly windowTabs: WindowTabs
   readonly onSizeChanged: () => void
@@ -27,7 +26,7 @@ export interface WindowSettingsDeps {
 }
 
 export function createWindowSettingsPart(deps: WindowSettingsDeps) {
-  const { api, rest, words, log, onSizeChanged } = deps
+  const { api, rest, log, onSizeChanged } = deps
   const { configuration } = api
   const connections =
     deps.connections ??
@@ -37,7 +36,6 @@ export function createWindowSettingsPart(deps: WindowSettingsDeps) {
     watchSettings: configuration.settings.watchSettings,
     rest,
     connections,
-    words,
     log,
     onSizeChanged,
   })

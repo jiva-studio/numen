@@ -11,7 +11,8 @@ import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import type { IdentityApi } from '../api/identity'
 import type { IdentityFailure, IdentityInfo, KitProof, WordAnswer } from '../lib/types'
-import { IDENTITY_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
+import { describeFailure } from '../lib/describeFailure'
 import { createDeviceStore } from './devices'
 
 const attempt = async <T>(call: () => Promise<T>): Promise<Result<T, string>> => {
@@ -38,7 +39,7 @@ const followChanges = (
   createStreamReader({
     isOpen: () => !signal.aborted,
     setLost: (message) => {
-      if (message !== '') notify(`${IDENTITY_WORDS.loadFailed} ${message}`, 'error')
+      if (message !== '') notify(`${t('identity.loadFailed')} ${message}`, 'error')
     },
   })(
     () => api.changes.watchIdentity(signal),
@@ -72,13 +73,21 @@ export function createIdentityStore(
   retryAfterAsking: RetryAfterAsking = retryNever,
 ) {
   const identity = shallowRef<IdentityInfo | undefined>(undefined)
-  const remote = createRemoteCalls<IdentityFailure>(IDENTITY_WORDS, notify)
+  const remote = createRemoteCalls<IdentityFailure>(
+    {
+      get loadFailed() {
+        return t('identity.loadFailed')
+      },
+      describeFailure,
+    },
+    notify,
+  )
 
   const settle = <T>(
     call: () => Promise<Result<T, IdentityFailure>>,
     proves: 'words' | 'sheets',
   ): Promise<Result<T, string>> =>
-    remote.run(call, { describe: (failure) => IDENTITY_WORDS.describeFailure(failure, proves) })
+    remote.run(call, { describe: (failure) => describeFailure(failure, proves) })
 
   /** Reads the identity again. A failed read keeps what the store held. */
   const load = async (): Promise<void> => {
@@ -120,7 +129,7 @@ export function createIdentityStore(
     identity.value = undefined
     return attempt(async () => {
       const found = await api.account.getIdentity()
-      if (found === undefined) throw new Error(IDENTITY_WORDS.loadFailed)
+      if (found === undefined) throw new Error(t('identity.loadFailed'))
       remote.dropReads()
       identity.value = found
       return found

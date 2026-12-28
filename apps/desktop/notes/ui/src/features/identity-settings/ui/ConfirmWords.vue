@@ -5,7 +5,7 @@
  * marks its input.
  */
 import { useId } from 'vue'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -33,7 +33,7 @@ function onInput(position: number, event: Event): void {
 <template>
   <div v-for="position in props.positions" :key="position" class="confirm-words__field">
     <label class="word-check" :for="`${prefix}-${position}`">
-      <span class="word-check__n">{{ words.identityConfirmWord(position) }}</span>
+      <span class="word-check__n">{{ t('setup.word', { position }) }}</span>
       <input
         :id="`${prefix}-${position}`"
         class="confirm-words__input"
@@ -44,7 +44,7 @@ function onInput(position: number, event: Event): void {
         :aria-invalid="props.wrong.includes(position) || undefined"
         :value="props.entered[position] ?? ''"
         :disabled="props.isDisabled"
-        :placeholder="words.identityConfirmPlaceholder"
+        :placeholder="t('setup.wordPlaceholder')"
         @input="onInput(position, $event)"
         @keydown.enter.prevent="emit('submit')"
       />

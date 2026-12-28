@@ -15,8 +15,8 @@ import {
   type SlotItem,
   type SlotMenu,
 } from '@numen/plugin-host'
-import { WORDS } from '@/shared/ui/words'
-import { WORDS as TAB_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
+
 export interface TabMenuDeps {
   readonly slots?: SlotHost | undefined
   readonly moveCommand: string
@@ -42,7 +42,11 @@ export interface TabMenuDeps {
 }
 
 /** The words of the rows the menu writes itself. */
-const MENU_WORDS = { loadingText: WORDS.loadingItems }
+const MENU_WORDS = {
+  get loadingText() {
+    return t('common.loading')
+  },
+}
 
 /** What the menu of a tab is over: the tab, where it was requested, and the target of its commands. */
 interface TabMenuTarget {
@@ -107,7 +111,7 @@ export function useTabMenu(deps: TabMenuDeps) {
     const visible = slotMenu.target.value
     const tree = slotMenu.menu.value
     if (visible === null || tree === null) return null
-    return { tab: visible.tab, at: visible.at, items: tree.items, name: TAB_WORDS.tabMenu }
+    return { tab: visible.tab, at: visible.at, items: tree.items, name: t('tabs.actions') }
   })
 
   const highlight = (id: string | null): void => {

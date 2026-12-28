@@ -19,7 +19,7 @@ import {
 } from '../../model/usePluginFields'
 import { getSectionSettings, getSettingSections } from '../../lib/settingSections'
 import { isRowSetting } from '../../lib/pluginSettings'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -138,7 +138,7 @@ function getValueLayout(setting: PluginSettingInfo): SettingRowValueLayout {
           :name="setting.title"
           :search-name="setting.title"
           :aria-labelledby="labelledBy"
-          :empty-text="words.selectEmpty"
+          :empty-text="t('settings.noChoices')"
           :aria-describedby="describedBy"
           class="settings__choice"
           @update:model-value="(val) => onSettingChange(setting.key, val)"
@@ -152,7 +152,6 @@ function getValueLayout(setting: PluginSettingInfo): SettingRowValueLayout {
         :labelled-by="labelledBy"
         :described-by="describedBy"
         :is-multi="hasManyPaths(setting)"
-        :words="words"
         @choose="onPathChoose(setting)"
         @clear="(targetPath) => onPathClear(setting, targetPath)"
       />
@@ -163,8 +162,8 @@ function getValueLayout(setting: PluginSettingInfo): SettingRowValueLayout {
         :choices="getEnumChoices(setting)"
         :name="setting.title"
         :aria-labelledby="labelledBy"
-        :empty-text="words.selectEmpty"
-        :custom-note="words.selectCustom"
+        :empty-text="t('settings.noChoices')"
+        :custom-note="t('settings.customValue')"
         :aria-describedby="describedBy"
         is-searchable
         can-enter-custom

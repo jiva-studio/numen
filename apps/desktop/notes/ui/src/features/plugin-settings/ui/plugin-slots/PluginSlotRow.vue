@@ -4,11 +4,12 @@
  * the plugin it comes from and the switch that shows it; a separator has its grip, the line and a button
  * that removes it, centred in the cell the switch fills.
  */
+import { computed } from 'vue'
 import { GripVertical, X } from '@lucide/vue'
 import { Switch } from '@numen/ui'
 import type { SlotRow } from '../../lib/slotLayout'
 import RowAction from '@/shared/ui/setting-row/RowAction.vue'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 const props = defineProps<{
   row: SlotRow
@@ -22,6 +23,17 @@ const emit = defineEmits<{
   (e: 'toggle'): void
   (e: 'remove'): void
 }>()
+
+const gripLabel = computed(() => {
+  if (props.row.kind === 'entry') return t('slots.reorder', { name: props.row.label })
+  return props.place.total > 1
+    ? t('slots.reorderSeparatorAt', props.place)
+    : t('slots.reorderSeparator')
+})
+
+const removeLabel = computed(() =>
+  props.place.total > 1 ? t('slots.removeSeparatorAt', props.place) : t('slots.removeSeparator'),
+)
 </script>
 
 <template>
@@ -29,11 +41,7 @@ const emit = defineEmits<{
     type="button"
     class="plugin-slots__grip"
     :disabled="!props.isMovable"
-    :aria-label="
-      props.row.kind === 'entry'
-        ? words.slotsGrip(props.row.label)
-        : words.slotsSeparatorGrip(props.place.position, props.place.total)
-    "
+    :aria-label="gripLabel"
     aria-keyshortcuts="ArrowUp ArrowDown"
     @pointerdown="emit('grip-press', $event)"
     @keydown="emit('grip-key', $event)"
@@ -49,7 +57,7 @@ const emit = defineEmits<{
     <span class="plugin-slots__trail" data-testid="slot-trail">
       <Switch
         :model-value="!props.row.isHidden"
-        :aria-label="words.slotsShow(props.row.label)"
+        :aria-label="t('slots.show', { name: props.row.label })"
         @update:model-value="emit('toggle')"
       />
     </span>
@@ -57,10 +65,7 @@ const emit = defineEmits<{
   <template v-else>
     <hr class="plugin-slots__separator" />
     <span class="plugin-slots__trail" data-testid="slot-trail">
-      <RowAction
-        :label="words.slotsRemoveSeparator(props.place.position, props.place.total)"
-        @click="emit('remove')"
-      >
+      <RowAction :label="removeLabel" @click="emit('remove')">
         <X :size="14" aria-hidden="true" />
       </RowAction>
     </span>

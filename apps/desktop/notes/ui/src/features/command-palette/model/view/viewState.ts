@@ -10,12 +10,10 @@ import type { PendingStep } from '../../lib/step/step'
 import type { PaletteLists } from '../../types'
 import type { Command } from '@/entities/command'
 import type { RunSupport } from '@/shared/model/command'
-import type { Words } from '../../words'
 import type { NameMatch } from '../search/search'
 
 /** Everything the view reads, which is the palette's own state. */
 export interface ViewState {
-  readonly words: Words
   readonly commands: readonly Command[]
   readonly byId: ReadonlyMap<string, Command>
   readonly runs: RunSupport

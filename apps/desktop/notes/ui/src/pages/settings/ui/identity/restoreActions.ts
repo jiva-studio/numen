@@ -1,7 +1,7 @@
 /** The actions that bring an identity to this device: a restore from the words or a kit, and the link of another device, which is off with its reason while Numen Account is off. */
 import { Keyboard, KeyRound, Plus, QrCode, RotateCcw, ScanQrCode } from '@lucide/vue'
 import type { CardActionItem } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 export const getRestoreActions = (
   isDisabled: boolean,
@@ -9,36 +9,36 @@ export const getRestoreActions = (
 ): readonly CardActionItem[] => [
   {
     id: 'restore',
-    label: words.identityRestore,
+    label: t('restore.restore'),
     icon: RotateCcw,
     isDisabled,
     choices: [
       {
         id: 'restore-words',
-        label: words.identityRestoreFromWords,
-        detail: words.identityRestoreFromWordsDetail,
+        label: t('identity.recoveryWords'),
+        detail: t('identity.typeWords'),
         icon: KeyRound,
       },
       {
         id: 'restore-sheets',
-        label: words.identityRestoreKit,
-        detail: words.identityRestoreScanDetail,
+        label: t('identity.recoveryKit'),
+        detail: t('identity.scanSheets'),
         icon: ScanQrCode,
       },
       {
         id: 'restore-typed',
-        label: words.identityRestoreKit,
-        detail: words.identityRestoreTypeDetail,
+        label: t('identity.recoveryKit'),
+        detail: t('identity.typeSheets'),
         icon: Keyboard,
       },
     ],
   },
   {
     id: 'join',
-    label: words.identityJoin,
+    label: t('devices.useExisting'),
     icon: QrCode,
     isDisabled: isDisabled || !canLink,
-    ...(canLink ? {} : { disabledReason: words.identityLinkNeedsAccount }),
+    ...(canLink ? {} : { disabledReason: t('identity.linkNeedsAccount') }),
   },
 ]
 
@@ -50,7 +50,7 @@ export const getNoneActions = (
   ...getRestoreActions(isDisabled, canLink),
   {
     id: 'create',
-    label: words.identityCreate,
+    label: t('identity.create'),
     icon: Plus,
     isDisabled,
     isPrimary: true,

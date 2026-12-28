@@ -400,6 +400,7 @@ plugins_core:
 docs_sources: &docs_sources
   - apps/docs/**
   - apps/desktop/notes/ui/src/**
+  - apps/desktop/notes/ui/locales/**
   - apps/desktop/notes/cmd/numen-notes/**
   - libs/core/kernel/adapter/cli/**
   - libs/core/kernel/adapter/settings/**

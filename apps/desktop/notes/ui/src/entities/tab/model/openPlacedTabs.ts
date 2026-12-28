@@ -1,5 +1,6 @@
 import { runInBackground } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { WindowTabs } from './windowTabs'
 
@@ -9,7 +10,7 @@ export const openPlacedTabs = (
   writeMessage: MessageWriter,
 ): Promise<void> =>
   windowTabs.restored.openPlacedTabs((kind, error) =>
-    writeMessage(`The ${kind} tab did not open: ${formatError(error)}`, 'error'),
+    writeMessage(t('tabs.kindNotOpened', { kind, reason: formatError(error) }), 'error'),
   )
 
 /** Opens the placed tabs without waiting; a failure of the whole open is reported. */
@@ -18,5 +19,5 @@ export const startPlacedTabs = (
   writeMessage: MessageWriter,
 ): void =>
   runInBackground(openPlacedTabs(windowTabs, writeMessage), (error) =>
-    writeMessage(`The tabs did not open: ${formatError(error)}`, 'error'),
+    writeMessage(t('tabs.notOpened', { reason: formatError(error) }), 'error'),
   )

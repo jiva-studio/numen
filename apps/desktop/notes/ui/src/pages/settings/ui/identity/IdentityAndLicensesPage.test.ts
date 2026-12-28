@@ -19,7 +19,7 @@ import {
   createSettingsState,
 } from '@/testing/settings/installation'
 import SettingsTab from '../SettingsTab.vue'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 const NO_IDENTITY = 'Your identity lives on this computer'
 
@@ -264,7 +264,7 @@ const fillConfirmations = async (tab: Page, mistake?: { word: string }) => {
 describe('the page "Identity and licenses"', () => {
   it('opens from the settings list and keeps the license cards on the same page', async () => {
     const { tab } = await createPage()
-    expect(tab.get('[aria-current="page"]').text()).toBe(words.identityAndLicenses)
+    expect(tab.get('[aria-current="page"]').text()).toBe(t('settings.identityAndLicenses'))
     expect(tab.text()).toContain('Numen Sync')
   })
 

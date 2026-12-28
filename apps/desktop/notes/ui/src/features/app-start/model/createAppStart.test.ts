@@ -4,7 +4,8 @@ import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 import { ReportedError } from '@numen/result'
 import { useVaults } from '@/entities/vault'
-import { createSettingsStore, SETTINGS_WORDS } from '@/entities/settings'
+import { createSettingsStore } from '@/entities/settings'
+import { t } from '@/shared/lib/t'
 import { createMessageLog } from '@/shared/model/notices/messages'
 import { createAppStart, type StartDeps } from './createAppStart'
 import { createAppStop, type StopDeps } from './createAppStop'
@@ -340,7 +341,6 @@ describe('a window opening with its vault and settings stores', () => {
       })
       const settings = createSettingsStore(
         { getSettings, updateSettings: vi.fn() },
-        SETTINGS_WORDS,
         log.getWriter('configured'),
       )
       const { bootstrap, calls, view } = setup({
@@ -350,7 +350,7 @@ describe('a window opening with its vault and settings stores', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
 
       const message =
-        failure === 'malformed settings' ? SETTINGS_WORDS.unreadSettings : `${failure} offline`
+        failure === 'malformed settings' ? t('settings.unreadable') : `${failure} offline`
       expect(bootstrap().failure.value).toBe(message)
       expect(getSettings).toHaveBeenCalledTimes(failure === 'vault' ? 0 : 1)
       expect(calls).toEqual([])

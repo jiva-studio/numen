@@ -11,8 +11,7 @@ import { formatError } from '@/shared/api/errors'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import { runInBackground } from '@numen/ui'
 import { createAppearanceOutput } from '@numen/workbench'
-import { APPEARANCE_WORDS } from '../words'
-import type { SettingWords } from './settingCommands'
+import { t } from '@/shared/lib/t'
 import { createWindowSettingPalette } from './windowPalette'
 
 /** What the settings of a window are made from. */
@@ -21,7 +20,6 @@ export interface WindowSettingsDeps {
   readonly watchSettings: SettingsApi['watchSettings']
   readonly rest: SettingsStore
   readonly connections: Pick<ConnectionStore, 'reload'>
-  readonly words: SettingWords
   readonly log: MessageLog
   readonly onSizeChanged: () => void
 }
@@ -35,7 +33,6 @@ export function createWindowSettings({
   watchSettings,
   rest,
   connections,
-  words,
   log,
   onSizeChanged,
 }: WindowSettingsDeps) {
@@ -43,12 +40,19 @@ export function createWindowSettings({
   const appearance = createWindowAppearance({
     core: themes,
     output: createAppearanceOutput(),
-    words: APPEARANCE_WORDS,
+    words: {
+      get unlisted() {
+        return t('appearance.themesUnavailable')
+      },
+      get themeUnreadable() {
+        return t('appearance.themeUnreadable')
+      },
+    },
     write: log.getWriter('appearance'),
   })
   const reportError = (error: unknown) => writeSettingsMessage(formatError(error), 'error')
   watch(appearance.preview.display.sized, () => onSizeChanged())
-  const windowSettingPalette = createWindowSettingPalette({ rest, appearance, words })
+  const windowSettingPalette = createWindowSettingPalette({ rest, appearance })
   const changeWatcher = createChangeFollower({
     watchSettings,
     refresh: async (batch) => {

@@ -24,7 +24,7 @@ import {
   RecoveryKitDialog,
   RecoveryKitRow,
 } from '@/features/identity-settings'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import { JoinDialog } from '@/features/identity-link'
 import IdentityDetails from './IdentityDetails.vue'
 import { getNoneActions } from './restoreActions'
@@ -62,8 +62,8 @@ const isBusy = computed(
   () => call.isBusy.value || kit.call.isBusy.value || backup.call.isBusy.value,
 )
 const toast = computed(() => {
-  if (backup.isChecked.value) return words.wordsChecked
-  return kit.isSaved.value ? words.kitSaved : ''
+  if (backup.isChecked.value) return t('identity.wordsChecked')
+  return kit.isSaved.value ? t('kit.saved') : ''
 })
 
 const noneActions = computed(() =>
@@ -157,14 +157,14 @@ function onLoadLinkedIdentity(): void {
     <Toast :text="toast" />
   </template>
 
-  <IslandCard v-else :title="words.identitySection">
+  <IslandCard v-else :title="t('identity.title')">
     <template #aside>
-      <CardActions :items="noneActions" :more-label="words.moreActions" @choose="onChoose" />
+      <CardActions :items="noneActions" :more-label="t('common.moreActions')" @choose="onChoose" />
     </template>
     <EmptyBlock
       :icon="KeyRound"
-      :title="words.identityNoneTitle"
-      :text="words.identityNoneDetail"
+      :title="t('identity.noneTitle')"
+      :text="t('identity.noneDetail')"
     />
 
     <p

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { useSettingsTabKind } from './useSettingsTabKind'
 import type { Installation } from '../types'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import { SETTINGS } from '@/entities/tab'
 import type { WindowHandle } from '@/entities/tab'
 import { createInstallation } from '@/testing/settings/installation'
@@ -46,7 +46,7 @@ describe('the settings tab', () => {
 
   it('is called what the settings are called', () => {
     const settings = useSettingsTabKind(Pane, window_().handle, installation(), vi.fn())
-    expect(settings.kind.getTitle?.(settings.state)).toBe(words.settings)
+    expect(settings.kind.getTitle?.(settings.state)).toBe(t('common.settings'))
   })
 
   // The settings are the installation's and not a file's, so every way to them

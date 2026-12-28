@@ -7,6 +7,8 @@ import { runInBackground } from '@numen/ui'
 import { waitWithinInterfaceLimit } from '@numen/plugin-host'
 import { ReportedError } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
+
 export interface StartDeps {
   loadVaults(): Promise<void>
   startSettings(): Promise<void>
@@ -32,11 +34,15 @@ async function startPluginsWithinLimit(deps: StartDeps): Promise<void> {
   await waitWithinInterfaceLimit(interfaceStarted)
 }
 
-async function runWithinLimit<T>(what: string, work: Promise<T>, limitMs: number): Promise<T> {
+async function runWithinLimit<T>(
+  lateKey: 'start.vaultListTimeout' | 'start.settingsTimeout' | 'start.tabsTimeout',
+  work: Promise<T>,
+  limitMs: number,
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(
-      () => reject(new ReportedError(`${what} did not answer in ${limitMs / 1000} s`)),
+      () => reject(new ReportedError(t(lateKey, { seconds: limitMs / 1000 }))),
       limitMs,
     )
   })
@@ -65,11 +71,11 @@ export function createAppStart(deps: StartDeps, stepLimitMs: number = STEP_LIMIT
     const mine = ++attempt
     failure.value = ''
     try {
-      await runWithinLimit('The vault list', deps.loadVaults(), stepLimitMs)
-      await runWithinLimit('The settings request', deps.startSettings(), stepLimitMs)
+      await runWithinLimit('start.vaultListTimeout', deps.loadVaults(), stepLimitMs)
+      await runWithinLimit('start.settingsTimeout', deps.startSettings(), stepLimitMs)
       await startPluginsWithinLimit(deps)
       isStarted.value = true
-      await runWithinLimit('The tab restore', deps.startLayout(), stepLimitMs)
+      await runWithinLimit('start.tabsTimeout', deps.startLayout(), stepLimitMs)
     } catch (error) {
       isStarted.value = true
       if (mine === attempt) failure.value = formatError(error)

@@ -13,7 +13,7 @@ import { usePluginsList } from '../../model/usePluginsList'
 import type { InstallationSettings } from '@/features/plugin-settings'
 import type { CatalogEntry } from '@/entities/plugin'
 import type { PluginInfo } from '@/entities/settings'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -51,7 +51,7 @@ function onSelectPlugin(pluginId: string): void {
 </script>
 
 <template>
-  <SettingsPage :path="[words.settings]">
+  <SettingsPage :path="[t('common.settings')]">
     <template v-if="managed.length > 0" #actions>
       <PluginSearch v-model="searchQuery" />
     </template>

@@ -7,7 +7,7 @@
 import { computed, useId } from 'vue'
 import { NumberField, Select, Switch, type SelectChoice } from '@numen/ui'
 import { CONNECTION_FIELD_TYPE, type ConnectionFieldInfo, type ConnectionValue } from '@/entities/connection'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -21,6 +21,8 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
+const SECRET_MASK = '••••••••'
+
 const id = useId()
 const choices = computed<readonly SelectChoice[]>(() =>
   props.field.options.map((one) => ({ id: one.value, text: one.title })),
@@ -58,8 +60,8 @@ function onInput(event: Event): void {
       :choices="choices"
       :name="field.title"
       :search-name="field.title"
-      :placeholder="words.connectionFieldSelect"
-      :empty-text="words.selectEmpty"
+      :placeholder="t('connections.choose')"
+      :empty-text="t('settings.noChoices')"
       @update:model-value="(next) => emit('update', next)"
     />
     <div v-else-if="field.type === CONNECTION_FIELD_TYPE.secret" class="connection-field__secret">
@@ -68,7 +70,7 @@ function onInput(event: Event): void {
         class="connection-field__input"
         type="password"
         autocomplete="off"
-        :placeholder="isStored ? words.secretMasked : ''"
+        :placeholder="isStored ? SECRET_MASK : ''"
         :value="text"
         @input="onInput"
       />

@@ -6,7 +6,8 @@
  */
 import { ExternalLink } from '@lucide/vue'
 import { Button } from '@numen/ui'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
+import { BACKUP_DOCS_URL } from '../lib/backupDocsUrl'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 defineProps<{ problem: string; isBusy: boolean }>()
@@ -18,19 +19,19 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <section class="backup-reminder" :aria-label="words.backupTitle">
-    <h3 class="backup-reminder__title">{{ words.backupTitle }}</h3>
-    <p class="backup-reminder__text">{{ words.backupText }}</p>
+  <section class="backup-reminder" :aria-label="t('backup.title')">
+    <h3 class="backup-reminder__title">{{ t('backup.title') }}</h3>
+    <p class="backup-reminder__text">{{ t('backup.text') }}</p>
     <div class="backup-reminder__actions">
-      <a class="backup-reminder__about" :href="words.backupDocsUrl">
-        {{ words.backupAbout }}
+      <a class="backup-reminder__about" :href="BACKUP_DOCS_URL">
+        {{ t('backup.about') }}
         <ExternalLink :size="12" aria-hidden="true" />
       </a>
       <Button type="button" variant="ghost" :disabled="isBusy" @click="emit('download')">
-        {{ words.backupDownload }}
+        {{ t('kit.download') }}
       </Button>
       <Button type="button" variant="solid" :disabled="isBusy" @click="emit('check')">
-        {{ words.backupCheck }}
+        {{ t('identity.checkWords') }}
       </Button>
     </div>
     <p v-if="problem !== ''" role="alert" class="backup-reminder__problem">{{ problem }}</p>

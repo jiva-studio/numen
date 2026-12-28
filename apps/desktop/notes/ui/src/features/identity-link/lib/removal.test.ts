@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DeviceInfo } from '@/entities/identity'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import { getRemovalText, isRemoving } from './removal'
 
 const DEVICE: DeviceInfo = {
@@ -22,13 +22,13 @@ describe('removal', () => {
 
   it('returns the reason of a failed removal and allows a new one', () => {
     const failed: DeviceInfo = { ...DEVICE, removal: 'failed', removalDetail: 'offline' }
-    expect(getRemovalText(failed)).toBe(words.deviceRemovalFailed('offline'))
+    expect(getRemovalText(failed)).toBe('The device was not removed: offline')
     expect(isRemoving(failed)).toBe(false)
   })
 
   it('marks a signed-out device as removing', () => {
     const signedOut: DeviceInfo = { ...DEVICE, removal: 'signedOut' }
-    expect(getRemovalText(signedOut)).toBe(words.deviceSignedOut)
+    expect(getRemovalText(signedOut)).toBe(t('devices.signedOut'))
     expect(isRemoving(signedOut)).toBe(true)
   })
 })

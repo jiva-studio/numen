@@ -9,10 +9,7 @@ import { createCommandPalette, type Commands } from './palette'
 import { createPaletteSession } from './session'
 import type { Command } from '@/entities/command'
 import type { CommandTarget } from '@/shared/model/command'
-import { WORDS as windowWords } from '@/shared/ui/words'
-import { PALETTE_WORDS } from '../../words'
-
-const words = { ...windowWords, ...PALETTE_WORDS }
+import { t } from '@/shared/lib/t'
 
 function rethrow(error: unknown): never {
   throw error
@@ -49,7 +46,6 @@ const createSample: Command = {
 const createPalette = () => {
   const commands = createCommandPalette({
     core: { searchNames: async () => [], listVaults: async () => ({ vaults: [], showing: '' }) },
-    words,
     getTarget: () => front,
     knows: { getTitle: () => '', getTabAt: () => null },
     lists: { getStepGroups: () => [], applyItemPreview: vi.fn() },
@@ -90,7 +86,7 @@ describe('a command that asks for its arguments', () => {
 
     expect(commands.navigation.placeholder.value).toBe('Folder')
     expect(commands.palette.typed.value).toBe('')
-    expect(commands.view.groups.value[0]?.items[0]?.title).toBe(`${words.leavesOut} Folder`)
+    expect(commands.view.groups.value[0]?.items[0]?.title).toBe(`${t('palette.clear')} Folder`)
   })
 
   it('carries every value typed, by name, and leaves out the optional ones left blank', () => {
@@ -125,7 +121,6 @@ describe('a command that arrives after the palette is made', () => {
     const extra = shallowRef<readonly Command[]>([])
     const commands = createCommandPalette({
       core: { searchNames: async () => [], listVaults: async () => ({ vaults: [], showing: '' }) },
-      words,
       getTarget: () => front,
       knows: { getTitle: () => '', getTabAt: () => null },
       lists: { getStepGroups: () => [], applyItemPreview: vi.fn() },
@@ -149,7 +144,6 @@ describe('a command that arrives after the palette is made', () => {
   it('falls back to an empty command list and creates invocations for unlisted commands', () => {
     const session = createPaletteSession({
       core: { searchNames: async () => [], listVaults: async () => ({ vaults: [], showing: '' }) },
-      words,
       getTarget: () => front,
       knows: { getTitle: () => '', getTabAt: () => null },
       lists: { getStepGroups: () => [], applyItemPreview: vi.fn() },

@@ -10,7 +10,7 @@ import { Trash2 } from '@lucide/vue'
 import { NavigationRow } from '@numen/plugin-manager'
 import { Fingerprint, Menu, formatDay, getNow, useContextMenu, type MenuItem } from '@numen/ui'
 import { AccountNeeded, type AccountPlugin, type DeviceInfo } from '@/entities/identity'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import { getRemovalText, isRemoving } from '../../lib/removal'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -19,7 +19,10 @@ const props = defineProps<{ device: DeviceInfo; account?: AccountPlugin }>()
 const emit = defineEmits<{ (e: 'revoke', device: DeviceInfo): void }>()
 
 /* --------------------------------- State ---------------------------------- */
-const date = computed(() => formatDay(props.device.addedAt, getNow()))
+const linked = computed(() => {
+  const date = formatDay(props.device.addedAt, getNow())
+  return date === '' ? t('devices.linked') : t('devices.linkedOn', { date })
+})
 
 const hasMenu = computed(
   () => !props.device.isThis && !props.device.isRevoked && !isRemoving(props.device),
@@ -32,7 +35,7 @@ const isAccountNeeded = computed(
 const row = useTemplateRef<HTMLElement>('row')
 const { anchor, open, close: onClose } = useContextMenu()
 
-const items: readonly MenuItem[] = [{ id: 'revoke', text: words.deviceRevoke }]
+const items = computed<readonly MenuItem[]>(() => [{ id: 'revoke', text: t('devices.remove') }])
 
 /* -------------------------------- Handlers -------------------------------- */
 function onContextMenu(event: MouseEvent): void {
@@ -53,9 +56,9 @@ function onChoose(): void {
     :aria-haspopup="hasMenu ? 'menu' : undefined"
     @contextmenu="onContextMenu"
   >
-    <NavigationRow is-static :name="device.name" :detail="words.deviceLinked(date)">
+    <NavigationRow is-static :name="device.name" :detail="linked">
       <template #name-suffix>
-        <span v-if="device.isThis" class="settings-badge">{{ words.deviceThis }}</span>
+        <span v-if="device.isThis" class="settings-badge">{{ t('devices.thisDevice') }}</span>
       </template>
       <template #trail>
         <Fingerprint class="device-row__fingerprint" :value="device.fingerprint" is-short />
@@ -63,7 +66,7 @@ function onChoose(): void {
     </NavigationRow>
     <AccountNeeded
       v-if="isAccountNeeded && account"
-      :text="words.deviceRemovalNeedsAccount"
+      :text="t('devices.removalNeedsAccount')"
       :account="account"
     />
     <p
@@ -78,7 +81,7 @@ function onChoose(): void {
       :items="items"
       :at="anchor"
       :from="row"
-      :name="words.deviceMenu(device.name)"
+      :name="t('devices.actions', { name: device.name })"
       is-open
       @choose="onChoose"
       @dismiss="onClose"

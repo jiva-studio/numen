@@ -12,18 +12,12 @@ describe('the paths of a setting', () => {
 })
 
 describe('the button that chooses a path', () => {
-  const words = { pathChoose: 'Choose', pathAdd: 'Add' }
-
   it('says choose for a setting of one path', () => {
-    expect(getChooseButtonLabel(false, words)).toBe('Choose')
+    expect(getChooseButtonLabel(false)).toBe('Choose…')
   })
 
   it('says add for a setting of many paths', () => {
-    expect(getChooseButtonLabel(true, words)).toBe('Add')
-  })
-
-  it('says choose for a setting of many paths that has no word for add', () => {
-    expect(getChooseButtonLabel(true, { pathChoose: 'Choose' })).toBe('Choose')
+    expect(getChooseButtonLabel(true)).toBe('Add…')
   })
 })
 

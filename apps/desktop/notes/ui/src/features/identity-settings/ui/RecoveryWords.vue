@@ -3,14 +3,14 @@
  * The twelve recovery words of a new identity in numbered boxes, three to a row, in the order they
  * must be kept.
  */
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{ recoveryWords: readonly string[] }>()
 </script>
 
 <template>
-  <ol class="words" :aria-label="words.identityRecoveryWords">
+  <ol class="words" :aria-label="t('identity.recoveryWords')">
     <li v-for="(word, index) in recoveryWords" :key="index" class="words__box">{{ word }}</li>
   </ol>
 </template>

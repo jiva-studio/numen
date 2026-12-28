@@ -5,7 +5,7 @@
 import { computed } from 'vue'
 import { Link2 } from '@lucide/vue'
 import { Tooltip, useTooltip } from '@numen/ui'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
@@ -36,7 +36,7 @@ const iconStyle = computed(() => ({
   <span
     v-if="props.isLinked"
     class="tab-link-indicator"
-    :aria-label="WORDS.linkedTab"
+    :aria-label="t('tabs.linked')"
     :aria-describedby="tip.describedBy.value"
     @mouseenter="tip.open"
     @mouseleave="tip.close"
@@ -45,7 +45,7 @@ const iconStyle = computed(() => ({
   </span>
   <Teleport to="body">
     <Tooltip v-if="tip.at.value && props.isLinked" :id="tip.id" :at="tip.at.value">
-      {{ WORDS.linkedTab }}
+      {{ t('tabs.linked') }}
     </Tooltip>
   </Teleport>
 </template>

@@ -5,6 +5,7 @@ import { runInBackground } from '@numen/ui'
 import type { PluginHealthItem } from '@/entities/plugin'
 import type { Task, TaskApi } from '@/entities/window'
 import { formatError } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import type { MessageLog, MessageWriter } from '@/shared/model/notices/messages'
 import { getHealthTasks, runHealthAction, type HealthTaskDeps } from './healthTasks'
 import { useNoticeTasks, type NoticeTasksDeps } from './useNoticeTasks'
@@ -40,7 +41,7 @@ export function createWindowBackgroundTasks(deps: WindowBackgroundTasksDeps) {
     tasks: computed(() => [...deps.window.tasks.value, ...healthTasks.value, ...noticeTasks.value]),
     cancelTask: deps.cancelTask,
     reportCancelError: (error) =>
-      deps.writeMessage(`The task was not cancelled: ${formatError(error)}`, 'error'),
+      deps.writeMessage(t('tasks.notCancelled', { reason: formatError(error) }), 'error'),
     runAction: (id) =>
       runInBackground(runHealthAction(id, deps.health.items.value, deps.health), (error) =>
         deps.writeMessage(formatError(error), 'error'),

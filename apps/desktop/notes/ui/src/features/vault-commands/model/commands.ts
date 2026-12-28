@@ -22,7 +22,7 @@ import {
 } from '@/entities/vault'
 import type { PickerHost } from '@numen/plugin-host'
 import type { MessageWriter } from '@/shared/model/notices/messages'
-import { VAULT_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 import { openCloudVault } from './openCloudVault'
 import { openAfterSavingTabs, type TabsHold } from './leaveVault'
 
@@ -57,7 +57,7 @@ const showVault = async (id: string, deps: VaultCommandsDeps): Promise<void> => 
     ? openAfterSavingTabs(deps.vaults.open, deps.tabsHold)
     : deps.vaults.open
   const answer = await open(id)
-  if (!answer.ok) return deps.writeMessage(VAULT_WORDS.vaultErrors[answer.error], 'error')
+  if (!answer.ok) return deps.writeMessage(t(`vaultErrors.${answer.error}`), 'error')
   deps.reload()
 }
 
@@ -77,10 +77,10 @@ const openVault = async (id: string, deps: VaultCommandsDeps): Promise<void> => 
 }
 
 const addVault = async (deps: VaultCommandsDeps): Promise<void> => {
-  const path = await deps.vaults.choose(VAULT_WORDS.folder)
+  const path = await deps.vaults.choose(t('vault.chooseFolder'))
   if (!path) return
   const answer = await deps.vaults.add(path, '')
-  if (!answer.ok) return deps.writeMessage(VAULT_WORDS.vaultErrors[answer.error], 'error')
+  if (!answer.ok) return deps.writeMessage(t(`vaultErrors.${answer.error}`), 'error')
   if (!answer.value) return
   await showVault(answer.value.id, deps)
 }
@@ -91,7 +91,7 @@ const renameVault = async (
 ): Promise<void> => {
   if (!invocation.name || invocation.name === invocation.target.vault.name) return
   const answer = await deps.vaults.rename(invocation.target.vault.id, invocation.name)
-  if (!answer.ok) return deps.writeMessage(VAULT_WORDS.vaultErrors[answer.error], 'error')
+  if (!answer.ok) return deps.writeMessage(t(`vaultErrors.${answer.error}`), 'error')
   if (answer.value) deps.setVaultName({ id: answer.value.id, name: answer.value.name })
 }
 
@@ -101,19 +101,21 @@ const removeVault = async (
   shouldErase: boolean,
 ): Promise<void> => {
   const answer = await deps.vaults.remove(invocation.target.vault.id, shouldErase)
-  if (!answer.ok) deps.writeMessage(VAULT_WORDS.vaultErrors[answer.error], 'error')
+  if (!answer.ok) deps.writeMessage(t(`vaultErrors.${answer.error}`), 'error')
 }
 
 const clearVaultTrash = async (deps: VaultCommandsDeps): Promise<void> => {
   const undeleted = await deps.clearTrash()
-  if (undeleted > 0) deps.writeMessage(VAULT_WORDS.undeleted(undeleted), 'error')
+  if (undeleted > 0) deps.writeMessage(t('vault.undeleted', { count: undeleted }), 'error')
 }
 
-const createRows = (agent: string): readonly Command[] => [
+const createOpenRows = (agent: string): readonly Command[] => [
   {
     id: ROW.goToNote,
     command: COMMAND.openFile,
-    text: VAULT_WORDS.goto,
+    get text() {
+      return t('commands.goToNote')
+    },
     ...createRowKeys(ROW.goToNote, agent),
     group: 'vault',
     input: 'note',
@@ -121,71 +123,108 @@ const createRows = (agent: string): readonly Command[] => [
   },
   {
     id: COMMAND.openVault,
-    text: VAULT_WORDS.openVault,
+    get text() {
+      return t('commands.openVault')
+    },
     group: 'vault',
     input: 'vault',
     ...withWhen(''),
   },
   {
     id: COMMAND.createVault,
-    text: VAULT_WORDS.newVault,
+    get text() {
+      return t('commands.createVault')
+    },
     ...createRowKeys(COMMAND.createVault, agent),
     group: 'vault',
     ...withWhen(''),
   },
   {
     id: COMMAND.renameVault,
-    text: VAULT_WORDS.renameVault,
+    get text() {
+      return t('commands.renameVault')
+    },
     group: 'vault',
     input: 'name',
     ...withWhen('window.isVaultOpen'),
     getFieldText: (target) => target.vault.name,
   },
+]
+
+const createRemovalRows = (): readonly Command[] => [
   {
     id: COMMAND.removeVault,
-    text: VAULT_WORDS.removeVault,
+    get text() {
+      return t('commands.removeVault')
+    },
     group: 'vault',
     input: 'vault',
     next: 'confirmation',
     ...withWhen(''),
     answers: {
-      keeps: VAULT_WORDS.keepsVault,
-      retainedNotice: VAULT_WORDS.retainedNotice,
-      action: VAULT_WORDS.removeVaultAction,
-      detail: VAULT_WORDS.stays,
+      get keeps() {
+        return t('vault.keepVault')
+      },
+      get retainedNotice() {
+        return t('vault.noChanges')
+      },
+      get action() {
+        return t('vault.remove')
+      },
+      get detail() {
+        return t('vault.folderStays')
+      },
     },
   },
   {
     id: COMMAND.eraseVault,
-    text: VAULT_WORDS.eraseVault,
+    get text() {
+      return t('commands.eraseVault')
+    },
     group: 'vault',
     input: 'vault',
     next: 'retypedName',
     ...withWhen(''),
     warns: {
-      action: VAULT_WORDS.erases,
-      detail: VAULT_WORDS.binned,
-      back: VAULT_WORDS.typeVaultBack,
+      get action() {
+        return t('vault.erase')
+      },
+      get detail() {
+        return t('vault.folderToTrash')
+      },
+      get back() {
+        return t('vault.typeName')
+      },
     },
   },
   {
     id: COMMAND.emptyTrash,
-    text: VAULT_WORDS.emptyTrash,
+    get text() {
+      return t('commands.emptyTrash')
+    },
     group: 'vault',
     input: 'confirmation',
     ...withWhen('window.isVaultReady'),
     answers: {
-      keeps: VAULT_WORDS.keepsTrash,
-      retainedNotice: VAULT_WORDS.retainedNotice,
-      action: VAULT_WORDS.emptiesTrash,
-      detail: VAULT_WORDS.exactly,
+      get keeps() {
+        return t('vault.keepTrash')
+      },
+      get retainedNotice() {
+        return t('vault.noChanges')
+      },
+      get action() {
+        return t('vault.emptyTrashOf')
+      },
+      get detail() {
+        return t('vault.cannotUndo')
+      },
     },
   },
 ]
 
 /** The commands over the vaults. Going to a note runs the command that opens a file. */
 export const createVaultCommands = (deps: VaultCommandsDeps, agent: string): FeatureCommands => ({
-  commands: createRows(agent),
+  commands: [...createOpenRows(agent), ...createRemovalRows()],
   handlers: {
     [COMMAND.openVault]: (invocation) => openVault(invocation.target.vault.id, deps),
     [COMMAND.createVault]: () => addVault(deps),

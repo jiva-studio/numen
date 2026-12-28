@@ -4,31 +4,21 @@
  * The screen renders these rows and decides nothing, so a test can query what a
  * window on a vault, or on none, presents to the user.
  */
-import type { Keystroke } from '@numen/ui'
-import type { CloudVaultRow, VaultRow, WelcomeAction } from '@numen/workbench'
+import { getKeyChord } from '@numen/ui'
+import {
+  getCommandKeyChord,
+  type CloudVaultRow,
+  type VaultRow,
+  type WelcomeAction,
+} from '@numen/workbench'
 import { formatVaultSize, getCloudRowId, type CloudVault, type VaultList } from '@/entities/vault'
 import { createRowKeys, COMMAND, COMMANDS_ROW } from '@/shared/model/command'
+import { t } from '@/shared/lib/t'
 
 /** What the welcome screen is drawn over. */
 export interface CurrentVault {
   readonly vault: string
   readonly isReady: boolean
-}
-
-/** Every label the welcome screen shows. */
-export interface Words {
-  readonly find: string
-  readonly findKeys: Keystroke
-  readonly commands: string
-  readonly commandsKeys: Keystroke
-  readonly newNote: string
-  readonly settings: string
-  readonly vaults: string
-  readonly current: string
-  readonly gone: string
-  readonly readOnly: string
-  readonly newVault: string
-  readonly newVaultDetail: string
 }
 
 /** The row that puts the commands up, which is no command of its own. */
@@ -42,22 +32,27 @@ export const COMMANDS = COMMANDS_ROW
  */
 export const createWelcomeActions = (
   currentVault: CurrentVault,
-  words: Words,
   agent: string,
   contributed: readonly WelcomeAction[] = [],
 ): readonly WelcomeAction[] => {
   const settings: WelcomeAction = {
     id: COMMAND.openSettings,
-    text: words.settings,
+    text: t('common.settings'),
     ...createRowKeys(COMMAND.openSettings, agent),
   }
   if (currentVault.vault === '') return [settings]
   const note: readonly WelcomeAction[] = currentVault.isReady
-    ? [{ id: COMMAND.createNote, text: words.newNote, ...createRowKeys(COMMAND.createNote, agent) }]
+    ? [
+        {
+          id: COMMAND.createNote,
+          text: t('commands.createNote'),
+          ...createRowKeys(COMMAND.createNote, agent),
+        },
+      ]
     : []
   return [
-    { id: COMMAND.searchVault, text: words.find, keys: words.findKeys },
-    { id: COMMANDS, text: words.commands, keys: words.commandsKeys },
+    { id: COMMAND.searchVault, text: t('palette.search'), keys: getCommandKeyChord(agent) },
+    { id: COMMANDS, text: t('commands.showCommands'), keys: getKeyChord('p', agent) },
     ...note,
     ...contributed,
     settings,
@@ -68,15 +63,15 @@ export const createWelcomeActions = (
  * The vaults the installation holds. The current vault is marked, as is one
  * whose folder is missing and one that is read only; the rest carry no mark.
  */
-export const createVaultRows = (list: VaultList, words: Words): readonly VaultRow[] =>
+export const createVaultRows = (list: VaultList): readonly VaultRow[] =>
   list.vaults.map((one) => {
     const marks: string[] = []
     if (one.isMissing) {
-      marks.push(words.gone)
+      marks.push(t('palette.missing'))
     } else if (one.id === list.showing) {
-      marks.push(words.current)
+      marks.push(t('palette.current'))
     }
-    if (one.isReadOnly) marks.push(words.readOnly)
+    if (one.isReadOnly) marks.push(t('palette.readOnly'))
     return {
       id: one.id,
       name: one.name,

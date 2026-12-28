@@ -8,8 +8,7 @@ import { defineComponent, ref } from 'vue'
 import { AppWindow, File, FileText } from '@lucide/vue'
 import { type Command } from '@/entities/command'
 import { findIcon, COMMAND, type CommandTarget } from '@/shared/model/command'
-import { WORDS as windowWords } from '@/shared/ui/words'
-import { PALETTE_WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 import { createAppCommands } from '@/testing/appCommands'
 import type { PendingStep } from '../../lib/step/step'
 import type { PaletteLists } from '../../types'
@@ -20,8 +19,6 @@ import type { SearchState } from '../search/search'
 import { createStepGroups } from './stepGroups'
 import type { ViewState } from './viewState'
 import { getPaletteView } from './view'
-
-const words = { ...windowWords, ...PALETTE_WORDS }
 
 const front = (overrides: Partial<CommandTarget> = {}): CommandTarget => ({
   tab: 'tab',
@@ -41,7 +38,6 @@ const lists: PaletteLists = {
 
 const createView = (commands: readonly Command[]) =>
   getPaletteView({
-    words,
     commands,
     byId: new Map(commands.map((one) => [one.id, one])),
     runs: runSupport(),
@@ -77,7 +73,7 @@ describe('the commands as the words typed leave them', () => {
   })
 
   it('lights the words typed where the text of a command begins with them', () => {
-    const word = words.read.toLowerCase().slice(0, 3)
+    const word = t('commands.openNote').toLowerCase().slice(0, 3)
 
     const readItem = getNoteGroup(view, front(), word)?.items.find(
       (item) => item.id === 'app:file.open',
@@ -87,7 +83,8 @@ describe('the commands as the words typed leave them', () => {
   })
 
   it('lights the words typed where they match inside the text of a command', () => {
-    const readItem = getNoteGroup(view, front(), words.read.toLowerCase().slice(1, 3))?.items.find(
+    const word = t('commands.openNote').toLowerCase().slice(1, 3)
+    const readItem = getNoteGroup(view, front(), word)?.items.find(
       (item) => item.id === 'app:file.open',
     )
 
@@ -99,7 +96,7 @@ describe('the commands as the words typed leave them', () => {
   })
 
   it('reads the words typed around spaces and in any case', () => {
-    const word = words.read.toLowerCase().slice(0, 3).toUpperCase()
+    const word = t('commands.openNote').toLowerCase().slice(0, 3).toUpperCase()
 
     const ids = getNoteGroup(view, front(), `   ${word}  `)?.items.map((item) => item.id)
 
@@ -194,7 +191,7 @@ describe('a command that gives no words for its confirmation', () => {
       {
         id: expect.any(String),
         title: ': “val”',
-        actions: [{ id: expect.any(String), text: words.givesIt }],
+        actions: [{ id: expect.any(String), text: t('palette.set') }],
       },
     ])
 
@@ -212,66 +209,29 @@ describe('a command that gives no words for its confirmation', () => {
     expect(optGroup?.items).toStrictEqual([
       {
         id: expect.any(String),
-        title: `${words.leavesOut} Topic`,
-        actions: [{ id: expect.any(String), text: words.leavesOut }],
+        title: `${t('palette.clear')} Topic`,
+        actions: [{ id: expect.any(String), text: t('palette.clear') }],
       },
     ])
   })
 
   it('matches commands by detail without highlight ranges and renders file and settings groups', () => {
-    const customWords = { ...words, overSettings: 'Over Settings', settings: 'Fallback Settings' }
     const cmds: readonly Command[] = [
       createCommand({ id: 'det', text: 'Alpha', detail: 'Special detail' }),
       createCommand({ id: 'f1', text: 'File cmd', group: 'file' }),
       createCommand({ id: 's1', text: 'Set cmd', group: 'settings' }),
     ]
-    const customView = getPaletteView({
-      words: customWords,
-      commands: cmds,
-      byId: new Map(cmds.map((one) => [one.id, one])),
-      runs: runSupport(),
-      lists,
-      found: ref([]),
-      known: ref([]),
-      showing: ref(''),
-      isWorking: ref(false),
-      failureMessage: ref(''),
-      getStepTitle: () => 'Ontology',
-      getStepLabel: () => 'Ontology.md',
-    })
+    const view = createView(cmds)
 
-    const matchedByDetail = customView.createGroups(null, front(), 'special')
+    const matchedByDetail = view.createGroups(null, front(), 'special')
     const detailItem = matchedByDetail.find((g) => g.id === 'note')?.items[0]
     expect(detailItem?.id).toBe('det')
     expect(detailItem?.detail).toBe('Special detail')
     expect(detailItem).not.toHaveProperty('at')
 
-    const allGroups = customView.createGroups(null, front(), '')
-    expect(allGroups.find((g) => g.id === 'file')?.title).toBe(customWords.overFile)
-    expect(allGroups.find((g) => g.id === 'settings')?.title).toBe('Over Settings')
-
-    const fallbackWords = {
-      ...words,
-      overSettings: undefined as unknown as string,
-      settings: 'Fallback Settings',
-    }
-    const fallbackView = getPaletteView({
-      words: fallbackWords,
-      commands: cmds,
-      byId: new Map(cmds.map((one) => [one.id, one])),
-      runs: runSupport(),
-      lists,
-      found: ref([]),
-      known: ref([]),
-      showing: ref(''),
-      isWorking: ref(false),
-      failureMessage: ref(''),
-      getStepTitle: () => 'Ontology',
-      getStepLabel: () => 'Ontology.md',
-    })
-    expect(
-      fallbackView.createGroups(null, front(), '').find((g) => g.id === 'settings')?.title,
-    ).toBe('Fallback Settings')
+    const allGroups = view.createGroups(null, front(), '')
+    expect(allGroups.find((g) => g.id === 'file')?.title).toBe(t('palette.fileGroup'))
+    expect(allGroups.find((g) => g.id === 'settings')?.title).toBe(t('common.settings'))
   })
 })
 
@@ -369,7 +329,6 @@ describe('the two choices of the confirmation that empties the trash', () => {
 
   it('are both drawn with an icon', () => {
     const groups = createStepGroups({
-      words,
       getStepLabel: () => 'trash',
     } as unknown as ViewState)
     const step: PendingStep = {
@@ -401,7 +360,7 @@ describe('the confirmation of the item picked for a command', () => {
     action: 'Delete the tag',
     detail: 'Removed from',
   }
-  const groups = createStepGroups({ words, getStepLabel: () => 'unused' } as unknown as ViewState)
+  const groups = createStepGroups({ getStepLabel: () => 'unused' } as unknown as ViewState)
 
   it('names the item and the detail of it, after the answer that keeps', () => {
     const command = createCommand({ id: 'tags.delete', text: 'Delete tag', answers })
@@ -427,7 +386,6 @@ describe('the vault step with cloud vaults', () => {
   const hare = { remoteId: 'r1', name: 'Hare Krishna', sizeBytes: 2040109466, vaultId: '' }
   const createCloudView = (cloud: readonly (typeof hare)[], problem = '') =>
     getPaletteView({
-      words,
       commands: [open, remove],
       byId: new Map([open, remove].map((one) => [one.id, one])),
       runs: runSupport(),

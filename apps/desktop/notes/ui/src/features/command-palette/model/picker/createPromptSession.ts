@@ -5,7 +5,7 @@
 import { computed, shallowRef, type ComputedRef } from 'vue'
 import type { PaletteGroup } from '@numen/workbench'
 import type { PromptTextOptions, SelectOptionOptions, PickerHost } from '@numen/plugin-host'
-import { PALETTE_WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 
 interface PromptView {
   readonly step: string
@@ -74,9 +74,9 @@ export function createPromptSession(): PromptSession {
         .map((one) => ({
           id: one.value,
           title: one.title,
-          actions: [{ id: one.value, text: PALETTE_WORDS.chooses }],
+          actions: [{ id: one.value, text: t('palette.select') }],
         })),
-      silence: PALETTE_WORDS.noneFound,
+      silence: t('palette.noneFound'),
     }
   }
 
@@ -105,7 +105,7 @@ export function createPromptSession(): PromptSession {
       step: step.value,
       typed: typed.value,
       placeholder:
-        current.kind === 'selectOption' ? PALETTE_WORDS.typeItems : current.options.title,
+        current.kind === 'selectOption' ? t('palette.searchItems') : current.options.title,
       crumb: current.options.title,
       groups: current.kind === 'promptText' ? [] : [getOptionGroup(current.options)],
       enterText,

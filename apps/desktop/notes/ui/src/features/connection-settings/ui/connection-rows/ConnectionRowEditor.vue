@@ -17,7 +17,7 @@ import {
   type ConnectionInfo,
   type StoredRow,
 } from '@/entities/connection'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import type { ConnectionRowEditorProps } from './ConnectionRowEditor.types'
 import { getFieldPatch } from '../../model/getFieldPatch'
 import { openSelect } from '../../model/openSelect'
@@ -50,7 +50,7 @@ const removeTip = useTooltip()
 const fieldSelects = useTemplateRef<InstanceType<typeof Select>[]>('fieldSelects')
 const connectionChoices = computed<readonly SelectChoice[]>(() => [
   ...props.choices,
-  { id: NEW_CONNECTION, text: words.connectionNew },
+  { id: NEW_CONNECTION, text: t('connections.new') },
 ])
 const columns = computed(() =>
   [
@@ -85,7 +85,7 @@ function onFieldChoose(index: number, value: string): void {
 function getFieldSearch(field: ConnectionFieldInfo) {
   if (field.type === CONNECTION_FIELD_TYPE.string)
     return {
-      placeholder: words.connectionRowsValuePlaceholder(field.title),
+      placeholder: t('connectionRows.valuePlaceholder', { title: field.title.toLowerCase() }),
       isSearchable: true,
       canEnterCustom: true,
     }
@@ -108,7 +108,7 @@ function getFieldSearch(field: ConnectionFieldInfo) {
       type="button"
       class="connection-rows__grip"
       :data-grip="row.key"
-      :aria-label="words.connectionRowsGrip(position, count)"
+      :aria-label="t('connectionRows.move', { position, count })"
       :aria-pressed="isHeld"
       @pointerdown="emit('grip-press', $event)"
       @keydown="emit('grip-key', $event)"
@@ -120,11 +120,11 @@ function getFieldSearch(field: ConnectionFieldInfo) {
       <Select
         :model-value="row.connection"
         :choices="connectionChoices"
-        :name="words.connectionRowsConnection"
-        :empty-text="words.selectEmpty"
-        :placeholder="words.connectionRowsChoose"
-        :aria-label="words.connectionRowsConnection"
-        :search-name="words.searchConnections"
+        :name="t('connectionRows.connection')"
+        :empty-text="t('settings.noChoices')"
+        :placeholder="t('connectionRows.chooseConnection')"
+        :aria-label="t('connectionRows.connection')"
+        :search-name="t('connections.search')"
         :problem="reason"
         is-searchable
         class="connection-rows__select"
@@ -137,9 +137,9 @@ function getFieldSearch(field: ConnectionFieldInfo) {
         :model-value="one.value"
         :choices="one.choices"
         :name="one.field.title"
-        :search-name="words.searchValues(one.field.title)"
-        :empty-text="words.selectEmpty"
-        :custom-note="words.selectCustom"
+        :search-name="t('connections.searchValues', { title: one.field.title.toLowerCase() })"
+        :empty-text="t('settings.noChoices')"
+        :custom-note="t('settings.customValue')"
         :aria-label="one.field.title"
         :problem="one.problem"
         :is-disabled="one.isDisabled"
@@ -156,7 +156,7 @@ function getFieldSearch(field: ConnectionFieldInfo) {
       variant="ghost"
       size="icon"
       class="connection-rows__remove"
-      :aria-label="words.connectionRowsRemove(position)"
+      :aria-label="t('connectionRows.remove', { position })"
       :aria-describedby="removeTip.describedBy.value"
       @mouseenter="removeTip.open"
       @mouseleave="removeTip.close"
@@ -168,7 +168,7 @@ function getFieldSearch(field: ConnectionFieldInfo) {
     </Button>
     <Teleport to="body">
       <Tooltip v-if="removeTip.at.value && !isSingle" :id="removeTip.id" :at="removeTip.at.value">
-        {{ words.connectionRowsRemove(position) }}
+        {{ t('connectionRows.remove', { position }) }}
       </Tooltip>
     </Teleport>
 

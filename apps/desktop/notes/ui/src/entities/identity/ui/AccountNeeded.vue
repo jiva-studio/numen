@@ -7,7 +7,7 @@ import { ref } from 'vue'
 import { Button, runInBackground } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
 import type { AccountPlugin } from '../model/account'
-import { IDENTITY_WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ text: string; account: AccountPlugin }>()
@@ -35,7 +35,7 @@ function onEnable(): void {
   <div class="account-needed" role="status">
     <p class="account-needed__text">{{ text }}</p>
     <Button type="button" variant="solid" :disabled="isBusy" @click="onEnable">
-      {{ words.enableAccount }}
+      {{ t('identity.enableAccount') }}
     </Button>
     <p v-if="problem !== ''" role="alert" class="account-needed__problem">{{ problem }}</p>
   </div>

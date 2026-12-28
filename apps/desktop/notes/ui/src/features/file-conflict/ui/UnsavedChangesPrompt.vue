@@ -6,22 +6,14 @@
  * resolved or deferred.
  */
 import { Button } from '@numen/ui'
+import { t } from '@/shared/lib/t'
 import type { ConflictPrompt } from '../model/flush'
 import { keepConflict, postponeConflict, takeConflict } from '../model/resolveConflict'
-
-/** The labels shown for the unsaved notes. */
-interface UnsavedChangesWords {
-  readonly going: string
-  readonly keep: string
-  readonly take: string
-  readonly later: string
-}
 
 // --- Props & Emits ---
 const props = defineProps<{
   conflicts: readonly ConflictPrompt[]
   getNoteTitle: (note: string) => string
-  words: UnsavedChangesWords
 }>()
 
 // --- State ---
@@ -34,18 +26,18 @@ const onLater = postponeConflict
 
 <template>
   <section v-if="props.conflicts.length" role="alertdialog" class="unsaved">
-    <p class="unsaved__says">{{ props.words.going }}</p>
+    <p class="unsaved__says">{{ t('unsaved.message') }}</p>
     <ul class="unsaved__notes">
       <li v-for="one in props.conflicts" :key="one.note" class="unsaved__note">
         <span class="unsaved__title">{{ props.getNoteTitle(one.note) }}</span>
         <Button size="small" @click="onKeep(one)">
-          {{ props.words.keep }}
+          {{ t('unsaved.keep') }}
         </Button>
         <Button variant="outline" size="small" @click="onTake(one)">
-          {{ props.words.take }}
+          {{ t('unsaved.take') }}
         </Button>
         <Button variant="ghost" size="small" @click="onLater(one)">
-          {{ props.words.later }}
+          {{ t('unsaved.later') }}
         </Button>
       </li>
     </ul>

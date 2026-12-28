@@ -9,7 +9,7 @@ import { runInBackground } from '@numen/ui'
 import { isSharedCommand, type CommandItem, type PluginHost } from '@numen/plugin-host'
 import type { Command } from '@/entities/command'
 import type { CommandTarget, RunSupport, StepGroup } from '@/shared/model/command'
-import { WORDS } from '@/shared/ui/words'
+import { t } from '@/shared/lib/t'
 import { toRunTarget } from '@/entities/plugin'
 
 /** The lists of the steps of the commands the window offers besides the plugin commands. */
@@ -86,7 +86,7 @@ function createPluginItems(deps: PluginItemsDeps) {
             title,
             ...(detail === undefined ? {} : { detail }),
           }))
-      : [{ id: '', title: WORDS.loadingItems, isDisabled: true }]
+      : [{ id: '', title: t('common.loading'), isDisabled: true }]
     return [{ id: command, title: '', items }]
   }
 

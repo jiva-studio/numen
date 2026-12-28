@@ -10,7 +10,8 @@ import { createHandledApi } from '@/testing/coreAnswers'
 import { createNoteWriter } from '@/entities/note'
 import type { CommandInvocation, CommandTarget } from '@/shared/model/command'
 import { invoke } from '@/testing/invocation'
-import { NOTE_WORDS as words } from '../words'
+import { ERRORS } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import { createNoteCommands } from './commands'
 import { createNoteNavigator } from './createNoteNavigator'
 
@@ -310,7 +311,7 @@ describe('a note made', () => {
 
     const emptyMade = createWindow({ isEmptyPathMade: true })
     expect(await emptyMade.carry(invoke('app:note.create', front(), 'Entropy'))).toBe('')
-    expect(emptyMade.notices).toStrictEqual([words.nowhere])
+    expect(emptyMade.notices).toStrictEqual([t('notes.noStartNote')])
     expect(emptyMade.severities).toStrictEqual(['warning'])
     expect(emptyMade.actions).toStrictEqual(['createNote Entropy —'])
   })
@@ -399,7 +400,7 @@ describe('a note renamed', () => {
     await one.carry(invoke('app:note.rename', front(), 'Entropy'))
 
     expect(one.actions).toStrictEqual([])
-    expect(one.notices).toStrictEqual([words.unanswered])
+    expect(one.notices).toStrictEqual([t('notes.unresolvedConflict')])
     expect(one.severities).toStrictEqual(['warning'])
   })
 
@@ -408,7 +409,7 @@ describe('a note renamed', () => {
 
     await one.carry(invoke('app:note.rename', front(), 'Entropy'))
 
-    expect(one.notices).toStrictEqual([words.stale])
+    expect(one.notices).toStrictEqual([t('notes.changedOnDisk')])
     expect(one.severities).toStrictEqual(['warning'])
   })
 
@@ -462,7 +463,7 @@ describe('a note renamed', () => {
 
     await one.carry(invoke('app:note.rename', front(), 'Entropy'))
 
-    expect(one.notices).toStrictEqual([words.errors.alreadyExists])
+    expect(one.notices).toStrictEqual([ERRORS.alreadyExists])
     expect(one.severities).toStrictEqual(['error'])
   })
 
@@ -471,7 +472,7 @@ describe('a note renamed', () => {
 
     await one.carry(invoke('app:note.rename', front(), 'Entropy'))
 
-    expect(one.notices).toStrictEqual([words.errors.unreadable])
+    expect(one.notices).toStrictEqual([ERRORS.unreadable])
   })
 
   it('says a name no file can be named', async () => {
@@ -479,7 +480,7 @@ describe('a note renamed', () => {
 
     await one.carry(invoke('app:note.rename', front(), '...'))
 
-    expect(one.notices).toStrictEqual([words.errors.invalidName])
+    expect(one.notices).toStrictEqual([ERRORS.invalidName])
   })
 })
 
@@ -510,7 +511,7 @@ describe('a note removed', () => {
 
     await one.carry(invoke('app:file.remove', front()))
 
-    expect(one.notices).toStrictEqual([`${words.dangling} Order.md, Notes.md`])
+    expect(one.notices).toStrictEqual([`${t('notes.brokenLinks')} Order.md, Notes.md`])
     expect(one.severities).toStrictEqual(['warning'])
   })
 
@@ -551,7 +552,7 @@ describe('a note removed', () => {
 
     await one.carry(invoke('app:file.remove', front()))
 
-    expect(one.notices).toStrictEqual([words.errors.notFound])
+    expect(one.notices).toStrictEqual([ERRORS.notFound])
     expect(one.severities).toStrictEqual(['error'])
     expect(one.actions.at(-1)).toBe('remove physics/Ontology.md')
   })
@@ -562,7 +563,7 @@ describe('a note removed', () => {
     await one.carry(invoke('app:file.remove', front()))
 
     expect(one.actions).toStrictEqual([])
-    expect(one.notices).toStrictEqual([words.unanswered])
+    expect(one.notices).toStrictEqual([t('notes.unresolvedConflict')])
     expect(one.severities).toStrictEqual(['warning'])
   })
 
@@ -605,7 +606,7 @@ describe('several files removed at once', () => {
 
     await one.carry(invoke('app:file.remove', both))
 
-    expect(one.notices).toStrictEqual([`${words.dangling} Order.md`])
+    expect(one.notices).toStrictEqual([`${t('notes.brokenLinks')} Order.md`])
   })
 })
 

@@ -9,11 +9,20 @@ import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import type { LicenseApi } from '../api/licenses'
 import type { LicenseFailure, LicenseInfo } from '../lib/types'
-import { LICENSE_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
+import { describeFailure } from '../lib/describeFailure'
 
 export function createLicenseStore(api: LicenseApi, notify: MessageWriter) {
   const licenses = shallowRef<readonly LicenseInfo[]>([])
-  const remote = createRemoteCalls<LicenseFailure>(LICENSE_WORDS, notify)
+  const remote = createRemoteCalls<LicenseFailure>(
+    {
+      get loadFailed() {
+        return t('licenses.loadFailed')
+      },
+      describeFailure,
+    },
+    notify,
+  )
 
   /** Reads the declared licenses again. A failed read keeps what the store held. */
   const load = async (): Promise<void> => {
@@ -44,7 +53,7 @@ export function createLicenseStore(api: LicenseApi, notify: MessageWriter) {
     createStreamReader({
       isOpen: () => !signal.aborted,
       setLost: (message) => {
-        if (message !== '') notify(`${LICENSE_WORDS.loadFailed} ${message}`, 'error')
+        if (message !== '') notify(`${t('licenses.loadFailed')} ${message}`, 'error')
       },
     })(
       () => api.watchLicenses(signal),

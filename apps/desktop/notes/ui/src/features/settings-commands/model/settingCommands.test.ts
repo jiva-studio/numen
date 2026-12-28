@@ -129,7 +129,6 @@ const createPalette = (owners: readonly SettingOwner[] = [APP, PLUGIN]) => {
   const write = vi.fn(async () => undefined)
   const palette = createSettingPalette({
     getOwners: () => owners,
-    words: { current: 'Current', on: 'On', off: 'Off' },
     preview: {
       apply: (path, value) => applied.push(`apply ${path.join('/')} ${JSON.stringify(value)}`),
       restore: (path) => applied.push(`restore ${path.join('/')}`),
@@ -237,7 +236,6 @@ describe('the commands made from the declarations', () => {
     ]
     const palette = createSettingPalette({
       getOwners: () => owners,
-      words: { current: 'Current', on: 'On', off: 'Off' },
       preview: { apply: vi.fn(), restore: vi.fn() },
       write: vi.fn(async () => undefined),
     })
@@ -250,7 +248,6 @@ describe('the commands made from the declarations', () => {
     let owners: readonly SettingOwner[] = [APP]
     const palette = createSettingPalette({
       getOwners: () => owners,
-      words: { current: 'Current', on: 'On', off: 'Off' },
       preview: { apply: vi.fn(), restore: vi.fn() },
       write: vi.fn(async () => undefined),
     })
@@ -671,7 +668,6 @@ describe('windowConfig and windowPalette', () => {
         },
         reload,
       } as never,
-      words: { current: 'Current', on: 'On', off: 'Off' },
     })
 
     expect(palette.getCommands().length).toBeGreaterThan(0)
@@ -743,7 +739,6 @@ describe('windowConfig and windowPalette', () => {
         },
         reload: vi.fn(async () => undefined),
       } as never,
-      words: { current: 'Current', on: 'On', off: 'Off' },
     })
 
     expect(palette.getCommands().map((one) => one.id)).toStrictEqual([

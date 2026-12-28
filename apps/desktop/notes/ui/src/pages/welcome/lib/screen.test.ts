@@ -18,37 +18,19 @@ import {
   type CommandDeps,
   type CommandTarget,
 } from '@/shared/model/command'
-import { WORDS as uiWords } from '@/shared/ui/words'
+import { t } from '@/shared/lib/t'
 import { useWelcomeScreen, type WelcomeScreenProps } from '../model/useWelcomeScreen'
-import { WELCOME_WORDS } from '../words'
 import {
   COMMANDS,
   createCloudRows,
   createVaultRows,
   createWelcomeActions,
   type CurrentVault,
-  type Words,
 } from './screen'
 
 const SETTINGS = COMMAND.openSettings
 const APPLE = 'MacIntel'
 const LINUX = 'Linux x86_64'
-
-/** The screen's strings. Each word is its own value. */
-const words: Words = {
-  find: 'find',
-  findKeys: getKeyChord('k', APPLE),
-  commands: 'commands',
-  commandsKeys: getKeyChord('p', APPLE),
-  newNote: 'new note',
-  vaults: 'vaults',
-  current: 'current',
-  gone: 'gone',
-  readOnly: 'read only',
-  settings: 'settings',
-  newVault: 'new vault',
-  newVaultDetail: 'choose a folder',
-}
 
 const createCurrentVault = (overrides: Partial<CurrentVault> = {}): CurrentVault => ({
   vault: 'physics',
@@ -80,7 +62,7 @@ const two = createVaultList([vault('a', 'Physics'), vault('b', 'Heat')], 'a')
 describe('the ways into the vault', () => {
   it('shows only settings when no vault is active', () => {
     expect(
-      createWelcomeActions(createCurrentVault({ vault: '', isReady: false }), words, APPLE).map(
+      createWelcomeActions(createCurrentVault({ vault: '', isReady: false }), APPLE).map(
         (one) => one.id,
       ),
     ).toStrictEqual([SETTINGS])
@@ -88,12 +70,12 @@ describe('the ways into the vault', () => {
 
   it('are the settings alone where a window showing no vault says it is ready', () => {
     expect(
-      createWelcomeActions(createCurrentVault({ vault: '' }), words, APPLE).map((one) => one.id),
+      createWelcomeActions(createCurrentVault({ vault: '' }), APPLE).map((one) => one.id),
     ).toStrictEqual([SETTINGS])
   })
 
   it('are those of a vault that has been read, the commands of the plugins after the note', () => {
-    const ways = createWelcomeActions(createCurrentVault(), words, APPLE, CONTRIBUTED)
+    const ways = createWelcomeActions(createCurrentVault(), APPLE, CONTRIBUTED)
     expect(ways.map((one) => one.id)).toStrictEqual([
       COMMAND.searchVault,
       COMMANDS,
@@ -105,19 +87,19 @@ describe('the ways into the vault', () => {
   })
 
   it('are each called what the window calls them, and a plugin command what it is declared as', () => {
-    const ways = createWelcomeActions(createCurrentVault(), words, APPLE, CONTRIBUTED)
+    const ways = createWelcomeActions(createCurrentVault(), APPLE, CONTRIBUTED)
     expect(ways.map((one) => one.text)).toStrictEqual([
-      words.find,
-      words.commands,
-      words.newNote,
+      t('palette.search'),
+      t('commands.showCommands'),
+      t('commands.createNote'),
       'new graph',
       'new chat',
-      words.settings,
+      t('common.settings'),
     ])
   })
 
   it('are those of the window alone where no plugin declares a command over the window', () => {
-    const ways = createWelcomeActions(createCurrentVault(), words, APPLE)
+    const ways = createWelcomeActions(createCurrentVault(), APPLE)
     expect(ways.map((one) => one.id)).toStrictEqual([
       COMMAND.searchVault,
       COMMANDS,
@@ -128,12 +110,7 @@ describe('the ways into the vault', () => {
 
   /** A note cannot be made in a vault that never opened. The rest stand. */
   it('leave out the new note where the vault could not be opened', () => {
-    const ways = createWelcomeActions(
-      createCurrentVault({ isReady: false }),
-      words,
-      APPLE,
-      CONTRIBUTED,
-    )
+    const ways = createWelcomeActions(createCurrentVault({ isReady: false }), APPLE, CONTRIBUTED)
     expect(ways.map((one) => one.id)).toStrictEqual([
       COMMAND.searchVault,
       COMMANDS,
@@ -145,16 +122,14 @@ describe('the ways into the vault', () => {
 
   /** The settings are the installation's, so they are offered last of all. */
   it('offer the settings last, on a vault and off one', () => {
-    expect(createWelcomeActions(createCurrentVault(), words, APPLE).at(-1)?.id).toBe(SETTINGS)
-    expect(createWelcomeActions(createCurrentVault({ vault: '' }), words, APPLE).at(-1)?.id).toBe(
-      SETTINGS,
-    )
+    expect(createWelcomeActions(createCurrentVault(), APPLE).at(-1)?.id).toBe(SETTINGS)
+    expect(createWelcomeActions(createCurrentVault({ vault: '' }), APPLE).at(-1)?.id).toBe(SETTINGS)
   })
 })
 
 describe('the keystroke drawn on a way', () => {
   const getKeys = (id: string, agent = APPLE) =>
-    createWelcomeActions(createCurrentVault(), words, agent, CONTRIBUTED).find(
+    createWelcomeActions(createCurrentVault(), agent, CONTRIBUTED).find(
       (one) => one.id === id,
     )?.keys
 
@@ -168,56 +143,56 @@ describe('the keystroke drawn on a way', () => {
   })
 
   it('is the two the window keeps for itself, as the window passes them over', () => {
-    expect(getKeys(COMMAND.searchVault)).toBe(words.findKeys)
-    expect(getKeys(COMMANDS)).toBe(words.commandsKeys)
+    expect(getKeys(COMMAND.searchVault)).toStrictEqual(getKeyChord('k', APPLE))
+    expect(getKeys(COMMANDS)).toStrictEqual(getKeyChord('p', APPLE))
   })
 })
 
 describe('the vaults the screen lists', () => {
   it('holds every vault on the list, under its name', () => {
-    expect(createVaultRows(two, words).map((one) => one.name)).toStrictEqual(['Physics', 'Heat'])
+    expect(createVaultRows(two).map((one) => one.name)).toStrictEqual(['Physics', 'Heat'])
   })
 
   it('marks active item and renders normally', () => {
-    expect(createVaultRows(two, words)[0]).toStrictEqual({
+    expect(createVaultRows(two)[0]).toStrictEqual({
       id: 'a',
       name: 'Physics',
       path: '/vaults/Physics',
-      detail: words.current,
+      detail: t('palette.current'),
     })
   })
 
   it('marks one whose folder is not there', () => {
-    const target = createVaultRows(createVaultList([vault('b', 'Heat', true)], 'a'), words)
+    const target = createVaultRows(createVaultList([vault('b', 'Heat', true)], 'a'))
     expect(target[0]).toStrictEqual({
       id: 'b',
       name: 'Heat',
       path: '/vaults/Heat',
-      detail: words.gone,
+      detail: t('palette.missing'),
     })
   })
 
   it('says the folder is gone of the vault it is showing, which is the worse news', () => {
-    const target = createVaultRows(createVaultList([vault('a', 'Physics', true)], 'a'), words)
+    const target = createVaultRows(createVaultList([vault('a', 'Physics', true)], 'a'))
     expect(target[0]).toStrictEqual({
       id: 'a',
       name: 'Physics',
       path: '/vaults/Physics',
-      detail: words.gone,
+      detail: t('palette.missing'),
     })
   })
 
   it('marks a vault another plugin manages as read only, besides the mark of the vault it is showing', () => {
     const managed = { ...vault('a', 'Food'), isReadOnly: true }
-    const target = createVaultRows(createVaultList([managed, { ...managed, id: 'b' }], 'a'), words)
+    const target = createVaultRows(createVaultList([managed, { ...managed, id: 'b' }], 'a'))
     expect(target.map((one) => one.detail)).toStrictEqual([
-      `${words.current}, ${words.readOnly}`,
-      words.readOnly,
+      `${t('palette.current')}, ${t('palette.readOnly')}`,
+      t('palette.readOnly'),
     ])
   })
 
   it('says nothing alongside a vault that is neither', () => {
-    expect(createVaultRows(two, words)[1]).toStrictEqual({
+    expect(createVaultRows(two)[1]).toStrictEqual({
       id: 'b',
       name: 'Heat',
       path: '/vaults/Heat',
@@ -225,7 +200,7 @@ describe('the vaults the screen lists', () => {
   })
 
   it('is empty where the installation holds no vault', () => {
-    expect(createVaultRows(createVaultList([], ''), words)).toStrictEqual([])
+    expect(createVaultRows(createVaultList([], ''))).toStrictEqual([])
   })
 })
 
@@ -318,15 +293,15 @@ describe('useWelcomeScreen', () => {
   it('builds adding footer and ways with icons and words', () => {
     const { screen, wrapper } = mountWelcome()
 
-    expect(screen.adding.value.text).toBe(uiWords.newVault)
-    expect(screen.adding.value.detail).toBe(WELCOME_WORDS.newVaultDetail)
+    expect(screen.adding.value.text).toBe(t('commands.createVault'))
+    expect(screen.adding.value.detail).toBe(t('welcome.chooseFolder'))
     expect(screen.adding.value.icon).toBe(findIcon(COMMAND.createVault))
     expect(screen.adding.value.icon).toBeDefined()
 
     const ways = screen.ways.value
-    expect(ways.find((w) => w.id === COMMAND.searchVault)?.text).toBe(uiWords.find)
+    expect(ways.find((w) => w.id === COMMAND.searchVault)?.text).toBe(t('palette.search'))
     expect(ways.find((w) => w.id === COMMAND.searchVault)?.icon).toBe(findIcon(COMMAND.searchVault))
-    expect(ways.find((w) => w.id === COMMAND.createNote)?.text).toBe(uiWords.newNote)
+    expect(ways.find((w) => w.id === COMMAND.createNote)?.text).toBe(t('commands.createNote'))
     expect(ways.find((w) => w.id === 'plugin.custom')?.icon).toBe(CustomIcon)
     const plain = ways.find((w) => w.id === 'plugin.plain')
     expect(plain).toBeDefined()

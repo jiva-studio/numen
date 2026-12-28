@@ -22,7 +22,6 @@ import { createKeyFileStore, type KeyFileApi, type KeyFileStore } from '@/entiti
 import { createLicenseStore, type LicenseApi, type LicenseStore } from '@/entities/license'
 import { countNotes, type FileApi } from '@/entities/file'
 import {
-  PLUGIN_FAILURE_WORDS,
   useCatalogEntries,
   type CatalogReader,
   type AuditReader,
@@ -323,10 +322,6 @@ export function createSettingsPage(
   )
   const retry = createPluginRetry({
     askPluginRetry: api.settings.retryPlugin,
-    words: {
-      formatStopped: PLUGIN_FAILURE_WORDS.stopped,
-      retryFailed: PLUGIN_FAILURE_WORDS.retryFailed,
-    },
     notify: log.getWriter('plugins'),
     refresh: () => rest.refresh(),
     getName: getPluginName,

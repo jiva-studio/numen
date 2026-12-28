@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 import { MonitorSmartphone } from '@lucide/vue'
 import { splitInRows } from '../../lib/fingerprintRows'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -22,7 +22,7 @@ const rows = computed(() => splitInRows(props.fingerprint))
     <p
       class="link-peer__fingerprint"
       role="group"
-      :aria-label="`${words.linkDeviceFingerprint} ${fingerprint}`"
+      :aria-label="`${t('link.deviceFingerprint')} ${fingerprint}`"
     >
       <span v-for="row in rows" :key="row" class="link-peer__row" aria-hidden="true">
         {{ row }}

@@ -10,7 +10,7 @@ import type { Installation } from '../../types'
 import { getSettingAt as at } from '@/testing/settings/settingAt'
 import type { PluginInfo, SettingEdit } from '@/entities/settings'
 import type { PluginHealthItem } from '@/entities/plugin'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -129,10 +129,10 @@ describe('PluginDetail', () => {
     expect(stoppedCard.text()).not.toContain('handshake timeout after 10s')
 
     const buttons = stoppedCard.findAll('button')
-    await buttons.find((btn) => btn.text() === words.pluginShowDetails)!.trigger('click')
+    await buttons.find((btn) => btn.text() === 'Show details')!.trigger('click')
     expect(stoppedCard.get('.plugin-notice__detail').text()).toBe('handshake timeout after 10s')
 
-    await buttons.find((btn) => btn.text() === words.pluginRetry)!.trigger('click')
+    await buttons.find((btn) => btn.text() === 'Retry')!.trigger('click')
     expect(retryPlugin).toHaveBeenCalledExactlyOnceWith('test.plugin')
   })
 
@@ -275,16 +275,14 @@ describe('PluginDetail', () => {
 
     expect(wrapper.get('h2').text()).toBe('Empty Plugin')
     expect(wrapper.findComponent(Switch).exists()).toBe(true)
-    expect(wrapper.findAll('[role="tab"]').map((one) => one.text())).not.toContain(
-      words.pluginTabs.settings,
-    )
-    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe(words.pluginTabs.about)
+    expect(wrapper.findAll('[role="tab"]').map((one) => one.text())).not.toContain('Settings')
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('About')
   })
 
   it('puts the path first, above the title, with the Settings crumb the first button', () => {
     const { wrapper } = createDetail(createPluginInfo('test.plugin', 'Super Engine'))
     const buttons = wrapper.findAll('button')
-    expect(buttons[0]?.text()).toBe(words.settings)
+    expect(buttons[0]?.text()).toBe(t('common.settings'))
     expect(wrapper.find('button[aria-label="Back"]').exists()).toBe(false)
   })
 
@@ -346,7 +344,7 @@ describe('PluginDetail', () => {
     }
     const { wrapper } = createDetail(createPluginInfo('a', 'A'), {}, undefined, undefined, [start])
     const card = wrapper.get('[role="alert"]')
-    expect(card.findAll('button').map((one) => one.text())).toStrictEqual([words.pluginRetry])
+    expect(card.findAll('button').map((one) => one.text())).toStrictEqual(['Retry'])
   })
 })
 
@@ -387,7 +385,7 @@ describe('PluginDetail with a health item', () => {
     expect(bar.text()).toContain('Choose a connection')
     expect(bar.text()).not.toContain('The atlas has no connection to ask.')
     const buttons = bar.findAll('button')
-    await buttons.find((one) => one.text() === words.pluginShowDetails)!.trigger('click')
+    await buttons.find((one) => one.text() === 'Show details')!.trigger('click')
     expect(bar.text()).toContain('The atlas has no connection to ask.')
     await buttons[0]!.trigger('click')
 

@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import type { LicenseInfo } from '@/entities/license'
 import type { Result } from '@numen/result'
 import type { InstallationLicenses } from './types'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import { useLicenseCard, useLicensesPage } from './useLicensesPage'
 
 const createLicense = (overrides: Partial<LicenseInfo> = {}): LicenseInfo => ({
@@ -117,19 +117,19 @@ describe('useLicenseCard view', () => {
 
   it('formats status text for every license status and instance name', () => {
     const { license, card } = createCard(createLicense({ status: 'inactive' }))
-    expect(card.view.statusText.value).toBe(words.licenseStatusInactive)
+    expect(card.view.statusText.value).toBe(t('licenses.inactive'))
 
     license.value = createLicense({ status: 'active', instanceName: 'MacBook' })
-    expect(card.view.statusText.value).toBe(`${words.licenseStatusActive} · MacBook`)
+    expect(card.view.statusText.value).toBe(`${t('licenses.active')} · MacBook`)
 
     license.value = createLicense({ status: 'active', instanceName: '' })
-    expect(card.view.statusText.value).toBe(words.licenseStatusActive)
+    expect(card.view.statusText.value).toBe(t('licenses.active'))
 
     license.value = createLicense({ status: 'expired' })
-    expect(card.view.statusText.value).toBe(words.licenseStatusExpired)
+    expect(card.view.statusText.value).toBe(t('licenses.expiredStatus'))
 
     license.value = createLicense({ status: 'unverified' })
-    expect(card.view.statusText.value).toBe(words.licenseStatusUnverified)
+    expect(card.view.statusText.value).toBe(t('licenses.unverified'))
   })
 
   it('filters buy options to providers with a non-empty checkoutUrl', () => {

@@ -5,7 +5,7 @@ import { computed, ref } from 'vue'
 import { win } from '@numen/ui'
 import type { VaultList } from '../lib/vault'
 import type { MessageLog } from '@/shared/model/notices/messages'
-import { VAULT_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** A vault as the commands and the target of the window name it. */
 export interface VaultRef {
@@ -46,7 +46,7 @@ export function useVaults({ listVaults, log }: VaultsDeps) {
     try {
       items.value = await listVaults()
     } catch (error) {
-      unlisted(VAULT_WORDS.unlisted, 'error')
+      unlisted(t('vault.listUnavailable'), 'error')
       throw error
     }
   }

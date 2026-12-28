@@ -6,7 +6,7 @@
 import { computed, useId } from 'vue'
 import { Button } from '@numen/ui'
 import type { ProofReading } from '../model/readProof'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import IdentityDialog from './IdentityDialog.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -37,8 +37,8 @@ function onInput(position: 0 | 1, event: Event): void {
 
 <template>
   <IdentityDialog
-    :title="words.restoreTypedTitle"
-    :hint="words.restoreTypedHint"
+    :title="t('restore.typedTitle')"
+    :hint="t('restore.typedHint')"
     @submit="emit('restore')"
     @cancel="emit('cancel')"
   >
@@ -52,8 +52,8 @@ function onInput(position: 0 | 1, event: Event): void {
       spellcheck="false"
       :value="sheets[position]"
       :disabled="isBusy"
-      :aria-label="words.restoreSheetField(position + 1)"
-      :placeholder="words.restoreSheetField(position + 1)"
+      :aria-label="t('restore.sheet', { sheet: position + 1 })"
+      :placeholder="t('restore.sheet', { sheet: position + 1 })"
       :aria-describedby="note !== '' ? noteId : undefined"
       :aria-invalid="isProblem || undefined"
       @input="onInput(position, $event)"
@@ -69,10 +69,10 @@ function onInput(position: 0 | 1, event: Event): void {
     </p>
     <template #actions>
       <Button type="button" variant="ghost" :disabled="isBusy" @click="emit('cancel')">
-        {{ words.identityCancel }}
+        {{ t('common.cancel') }}
       </Button>
       <Button type="submit" variant="solid" :disabled="isBusy || !isComplete">
-        {{ isBusy ? words.restoringNow : words.restoreAction }}
+        {{ isBusy ? t('restore.restoring') : t('restore.restore') }}
       </Button>
     </template>
   </IdentityDialog>
