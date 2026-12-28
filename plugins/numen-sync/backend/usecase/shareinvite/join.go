@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/retry"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/relay"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
@@ -231,7 +232,7 @@ func (u *GetStatus) Execute(id string) (Status, error) {
 
 func (u *Join) watch(ctx context.Context, mine *join) {
 	var after uint32
-	var backoff relay.Backoff
+	backoff := relay.NewBackoff()
 	for ctx.Err() == nil && !isJoinFinished(u.hub, mine) {
 		if u.clock.Now().After(mine.invitation.ExpiresAt) {
 			finishJoin(u.hub, mine, PhaseExpired, nil)
@@ -256,7 +257,7 @@ func (u *Join) watch(ctx context.Context, mine *join) {
 	}
 }
 
-func (u *Join) retry(ctx context.Context, mine *join, failure error, backoff *relay.Backoff) bool {
+func (u *Join) retry(ctx context.Context, mine *join, failure error, backoff *retry.Backoff) bool {
 	switch {
 	case errors.Is(failure, relay.ErrChannelGone):
 		finishJoin(u.hub, mine, PhaseExpired, nil)

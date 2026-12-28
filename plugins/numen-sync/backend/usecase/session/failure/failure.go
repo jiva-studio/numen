@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/retry"
 	domain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
@@ -128,7 +129,7 @@ func (f *Failures) backOff(wait time.Duration) time.Duration {
 		wait = min(2*wait, longestRetry)
 	}
 	f.count++
-	return wait/2 + f.deps.Jitter.Pick(wait-wait/2)
+	return retry.PickPause(wait, 0, f.deps.Jitter.Pick)
 }
 
 func getConcern(cause error, isAdopted bool) concern {

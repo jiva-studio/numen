@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/retry"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
 
@@ -182,7 +183,7 @@ func (u *RunSync) getBackoff(failures int) time.Duration {
 		limit *= 2
 	}
 	limit = min(limit, ceiling)
-	return limit - limit/2 + u.deps.Jitter.Pick(limit/2)
+	return retry.PickPause(limit, 0, u.deps.Jitter.Pick)
 }
 
 func stepLoop(ctx context.Context, u *RunSync, plan schedule, passes *activePasses) (schedule, error) {

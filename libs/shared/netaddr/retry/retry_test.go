@@ -75,6 +75,43 @@ func TestBackoff_IsNeverShorterThanTheWaitTheServerNamed(t *testing.T) {
 	}
 }
 
+func TestBackoff_StartsAgainFromTheFirstPauseAfterAReset(t *testing.T) {
+	t.Parallel()
+	backoff := retry.Backoff{First: time.Second, Longest: 10 * time.Second}
+	for range 3 {
+		backoff.Next(0, highestJitter{}.Pick)
+	}
+
+	backoff.Reset()
+
+	if got := backoff.Next(0, highestJitter{}.Pick); got != time.Second {
+		t.Errorf("pause = %v, want 1s after a reset", got)
+	}
+}
+
+func TestPickPause_PicksTheUpperHalfOfTheLimit(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		limit     time.Duration
+		pick      func(time.Duration) time.Duration
+		wantLimit time.Duration
+		want      time.Duration
+	}{
+		{limit: 10 * time.Second, pick: pickLowest, wantLimit: 5 * time.Second, want: 5 * time.Second},
+		{limit: 10 * time.Second, pick: func(limit time.Duration) time.Duration { return limit / 2 }, wantLimit: 5 * time.Second, want: 7500 * time.Millisecond},
+		{limit: 5, pick: highestJitter{}.Pick, wantLimit: 3, want: 5},
+	} {
+		var limit time.Duration
+		got := retry.PickPause(tc.limit, 0, func(d time.Duration) time.Duration {
+			limit = d
+			return tc.pick(d)
+		})
+		if got != tc.want || limit != tc.wantLimit {
+			t.Errorf("PickPause(%v) = %v from a pick up to %v, want %v up to %v", tc.limit, got, limit, tc.want, tc.wantLimit)
+		}
+	}
+}
+
 func TestLoop_RepeatsATransientFailureWithGrowingPauses(t *testing.T) {
 	t.Parallel()
 	clock, tries := &stepClock{now: time.Unix(0, 0)}, 0
