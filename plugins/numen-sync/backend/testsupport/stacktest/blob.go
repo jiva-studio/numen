@@ -23,17 +23,27 @@ type PartLogEntry struct {
 // blobEdge is the network edge of the computers towards the bucket that holds the blobs: the signed addresses of the real server lead there,
 // not to the server, so the faults of the blob transfers are made on the side of the plugin, in the link of each computer.
 type blobEdge struct {
-	mu           sync.Mutex
-	downLimit    int64
-	hasDownLimit bool
-	log          []PartLogEntry
+	mu          sync.Mutex
+	breakOffset int64
+	hasBreak    bool
+	log         []PartLogEntry
 }
 
-func (s *Server) StopAfterDownloadBytes(t *testing.T, n int64) {
+// BreakDownloadsAt makes every download of a blob break at the stored byte offset, until RestoreDownloads. The bytes
+// below the offset arrive whatever the order of the requests.
+func (s *Server) BreakDownloadsAt(t *testing.T, offset int64) {
 	t.Helper()
 	s.blob.mu.Lock()
 	defer s.blob.mu.Unlock()
-	s.blob.hasDownLimit, s.blob.downLimit = true, n
+	s.blob.hasBreak, s.blob.breakOffset = true, offset
+}
+
+// RestoreDownloads ends the break of BreakDownloadsAt.
+func (s *Server) RestoreDownloads(t *testing.T) {
+	t.Helper()
+	s.blob.mu.Lock()
+	defer s.blob.mu.Unlock()
+	s.blob.hasBreak = false
 }
 
 func (s *Server) GetPartLog(t *testing.T) []PartLogEntry {
@@ -109,20 +119,11 @@ func (s *Server) readBlob(r *http.Request, response *http.Response) (*http.Respo
 		direction = "get-range"
 	}
 	s.blob.log = append(s.blob.log, PartLogEntry{Blob: getBlobName(r), Part: 0, Direction: direction, From: from, Bytes: int64(len(body))})
-	isStopped := false
 	delivered := body
-	if s.blob.hasDownLimit {
-		if s.blob.downLimit < int64(len(body)) {
-			delivered = body[:max(s.blob.downLimit, 0)]
-		}
-		s.blob.downLimit -= int64(len(body))
-		isStopped = s.blob.downLimit <= 0
-		s.blob.hasDownLimit = !isStopped
+	if s.blob.hasBreak && from+int64(len(body)) > s.blob.breakOffset {
+		delivered = body[:max(s.blob.breakOffset-from, 0)]
 	}
 	s.blob.mu.Unlock()
-	if isStopped {
-		s.SetDown(true)
-	}
 	if len(delivered) < len(body) {
 		response.Body = io.NopCloser(io.MultiReader(bytes.NewReader(delivered), errReader{io.ErrUnexpectedEOF}))
 		return response, nil

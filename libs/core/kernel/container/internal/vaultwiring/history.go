@@ -45,7 +45,7 @@ func NewUndoVaultChangeSet(c Parts, db *Index, vaults vaultport.VaultList, move 
 func NewRestoreChange(c Parts, db *Index, vaults vaultport.VaultList, move note.MoveFile, remove note.RemoveFile) *note.RestoreChange {
 	return note.NewRestoreChange(note.RestoreChangeDeps{
 		Vaults: vaults, Entries: db.Vaults().History(), Contents: openHistoryContents(c.IndexPath),
-		Writers: c.Writers, Move: move, Remove: remove,
+		Readers: c.Readers, Writers: c.Writers, Creator: c.Writers, Move: move, Remove: remove,
 	})
 }
 

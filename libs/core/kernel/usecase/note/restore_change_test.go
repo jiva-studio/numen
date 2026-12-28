@@ -1,6 +1,7 @@
 package note_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -17,15 +19,21 @@ type vaultList []domain.Vault
 func (l vaultList) List() ([]domain.Vault, error) { return l, nil }
 
 func (f undoFixture) restoreChange() *note.RestoreChange {
+	return note.NewRestoreChange(f.restoreDeps())
+}
+
+func (f undoFixture) restoreDeps() note.RestoreChangeDeps {
 	remove := f.remove()
-	return note.NewRestoreChange(note.RestoreChangeDeps{
+	return note.RestoreChangeDeps{
 		Vaults:   vaultList{f.vault},
 		Entries:  f.db.Vaults().History(),
 		Contents: f.objects,
+		Readers:  vaultreader.Readers{},
 		Writers:  f.writers,
+		Creator:  f.writers,
 		Move:     f.moveFile(),
 		Remove:   note.NewRemoveFile(&remove),
-	})
+	}
 }
 
 func (f undoFixture) lastEntry(t *testing.T, path string) historydomain.Entry {
@@ -253,5 +261,92 @@ func TestTheWriteOfARestoreIsRecordedAsThePersons(t *testing.T) {
 	last := f.lastEntry(t, "Heat.md")
 	if last.Caller != "" || last.ChangeSet != "" || last.HashAfter != domain.HashContent([]byte(heatBefore)) {
 		t.Errorf("the write of the restore was recorded as %+v", last)
+	}
+}
+
+// savingAfterCheck is the history in which a save lands right after the check for later changes of a file.
+type savingAfterCheck struct {
+	note.ChangeEntries
+	save func()
+}
+
+func (s savingAfterCheck) HasChangeAfter(
+	ctx context.Context, vaultID domain.VaultID, path string, id historydomain.EntryID,
+) (bool, error) {
+	isChanged, err := s.ChangeEntries.HasChangeAfter(ctx, vaultID, path, id)
+	s.save()
+	return isChanged, err
+}
+
+func (f undoFixture) restoreWithSave(t *testing.T, id historydomain.EntryID, save func()) error {
+	t.Helper()
+	deps := f.restoreDeps()
+	deps.Entries = savingAfterCheck{ChangeEntries: deps.Entries, save: save}
+	return note.NewRestoreChange(deps).Execute(t.Context(), f.vault.ID, id)
+}
+
+func TestRestoreKeepsASaveMadeDuringIt(t *testing.T) {
+	t.Parallel()
+	for _, example := range []struct {
+		name   string
+		path   string
+		change func(t *testing.T, f undoFixture)
+	}{
+		{name: "of a write", path: "Cold.md", change: func(t *testing.T, f undoFixture) {
+			t.Helper()
+			f.write(t.Context(), t, "Cold.md", coldAfter)
+		}},
+		{name: "of a creation", path: "Warm.md", change: func(t *testing.T, f undoFixture) {
+			t.Helper()
+			f.create(t.Context(), t, "Warm.md", warm)
+		}},
+		{name: "of a move", path: "Physics/Cold.md", change: func(t *testing.T, f undoFixture) {
+			t.Helper()
+			if _, _, err := f.moveFile().Execute(t.Context(), f.vault, "Cold.md", "Physics/Cold.md"); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(example.name, func(t *testing.T) {
+			t.Parallel()
+			f := openUndoFixture(t, map[string]string{"Cold.md": coldBefore})
+			example.change(t, f)
+			id := f.lastEntry(t, example.path).ID
+			f.clock.Advance(time.Minute)
+
+			err := f.restoreWithSave(t, id, func() { f.write(t.Context(), t, example.path, coldMine) })
+
+			if !errors.Is(err, historydomain.ErrChangedSince) {
+				t.Errorf("the restore answered %v, want ErrChangedSince", err)
+			}
+			if got := f.read(t, example.path); got != coldMine {
+				t.Errorf("%s reads %q, want the save kept", example.path, got)
+			}
+		})
+	}
+}
+
+func TestRestoreOfADeletionKeepsAFileCreatedDuringIt(t *testing.T) {
+	t.Parallel()
+	f := openUndoFixture(t, map[string]string{"Steam.md": steam})
+	f.write(t.Context(), t, "Steam.md", steam+"It condenses on glass.\n")
+	f.clock.Advance(time.Minute)
+	deleter, err := f.writers.Open(f.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := deleter.Remove(t.Context(), "Steam.md"); err != nil {
+		t.Fatal(err)
+	}
+	id := f.lastEntry(t, "Steam.md").ID
+	f.clock.Advance(time.Minute)
+
+	err = f.restoreWithSave(t, id, func() { f.writeOutside(t, "Steam.md", coldMine) })
+
+	if !errors.Is(err, historydomain.ErrChangedSince) {
+		t.Errorf("the restore answered %v, want ErrChangedSince", err)
+	}
+	if got := f.read(t, "Steam.md"); got != coldMine {
+		t.Errorf("Steam.md reads %q, want the new file kept", got)
 	}
 }

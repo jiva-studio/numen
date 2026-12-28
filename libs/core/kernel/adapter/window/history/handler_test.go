@@ -50,7 +50,10 @@ func openGarden(t *testing.T) (numenv1connect.HistoryServiceClient, domain.Vault
 		Entries: db.Vaults().History(), Contents: objects, Readers: vaultreader.Readers{}, Writers: writers,
 		Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 	})
-	restore := note.NewRestoreChange(note.RestoreChangeDeps{Vaults: vaultList{v}, Entries: db.Vaults().History(), Contents: objects, Writers: writers})
+	restore := note.NewRestoreChange(note.RestoreChangeDeps{
+		Vaults: vaultList{v}, Entries: db.Vaults().History(), Contents: objects,
+		Readers: vaultreader.Readers{}, Writers: writers, Creator: writers,
+	})
 	handler := windowhistory.NewHandler(historyusecase.NewListChanges(db.Vaults().History(), func(id string) string { return id }), restore, note.NewUndoVaultChangeSet(vaultList{v}, undo))
 	mux := http.NewServeMux()
 	mux.Handle(windowhistory.NewRoute(handler, connect.WithInterceptors()))
