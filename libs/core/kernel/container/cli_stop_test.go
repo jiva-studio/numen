@@ -27,11 +27,10 @@ var errNoteNotIndexed = errors.New("the index does not hold the note")
 // indexReader is a plugin that reads a note from the index of the vault on each event it is delivered.
 type indexReader struct {
 	numenv1connect.UnimplementedPluginEventServiceHandler
-	host  *pluginhost.Host
-	mu    sync.Mutex
-	token string
-	reads []error
-	// readSignal is filled after a read is recorded.
+	host       *pluginhost.Host
+	mu         sync.Mutex
+	token      string
+	reads      []error
 	readSignal chan struct{}
 }
 
