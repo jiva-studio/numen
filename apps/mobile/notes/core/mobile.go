@@ -281,7 +281,7 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin, nil),
 				registrar.RegisterBuiltIn(plexgraph.Manifest, nil, nil),
 				registrar.RegisterBuiltIn(notes.Manifest, nil, nil),
-				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked, nil),
+				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked, taxonomy.Files),
 				registrar.RegisterBuiltIn(themespresets.Manifest, nil, themespresets.Files),
 				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin, nil),
 			)

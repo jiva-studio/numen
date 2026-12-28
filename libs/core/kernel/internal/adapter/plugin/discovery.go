@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"slices"
 	"sync/atomic"
@@ -164,9 +165,10 @@ type BuiltInServer func(vars map[string]string) (http.Handler, error)
 // RegisterBuiltIn registers a plugin linked into this binary from its manifest.json and what
 // makes the handler of its backend. serve is called at each activation with the variables a
 // launched process of the plugin is given: the host variables a process is launched with and the
-// launch variables; a nil serve registers a plugin without a backend. A plugin of the same id found on disk is registered
+// launch variables; a nil serve registers a plugin without a backend. files are the files the plugin carries,
+// nil for none. A plugin of the same id found on disk is registered
 // over it, and the built-in takes its place again when that one leaves the disk.
-func (d *Discovery) RegisterBuiltIn(manifestJSON []byte, serve BuiltInServer) error {
+func (d *Discovery) RegisterBuiltIn(manifestJSON []byte, serve BuiltInServer, files fs.FS) error {
 	parsed, err := manifestjson.Read(bytes.NewReader(manifestJSON))
 	if err != nil {
 		return fmt.Errorf("register built-in plugin: %w", err)
@@ -174,7 +176,13 @@ func (d *Discovery) RegisterBuiltIn(manifestJSON []byte, serve BuiltInServer) er
 	if !slices.Contains(parsed.Targets, d.target) {
 		return fmt.Errorf("register built-in plugin %s: %w: %s", parsed.ID, errNotForTarget, d.target)
 	}
-	if err := d.registrar.addBuiltIn(manifest.DiscoveredPlugin{Dir: "", Manifest: parsed}, serve); err != nil {
+	var locales map[string]string
+	if files != nil {
+		if locales, err = manifestjson.ReadLocales(files); err != nil {
+			return fmt.Errorf("register built-in plugin %s: %w", parsed.ID, err)
+		}
+	}
+	if err := d.registrar.addBuiltIn(manifest.DiscoveredPlugin{Dir: "", Manifest: parsed, Locales: locales}, serve); err != nil {
 		return fmt.Errorf("register built-in plugin %s: %w", parsed.ID, err)
 	}
 	return nil

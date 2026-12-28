@@ -21,7 +21,7 @@ type phonePlugins struct {
 // are the settings ui/src/pages/settings/sections.json lists for the built-in plugins, and the switch of semantic
 // search (whether it is on and the connection it embeds through); a test holds them and the file the same. A settings
 // JSON keeps of each plugin its allowed keys alone, and a plugin list keeps the plugins with allowed settings, each
-// with the declarations of those settings alone.
+// with the declarations of those settings alone, and of every other plugin its locales.
 type settingKeys map[string][]string
 
 func newPhoneSettingKeys(ids phonePlugins) settingKeys {
@@ -72,12 +72,19 @@ func (k settingKeys) filterSettings(settingsJSON string) (string, error) {
 }
 
 func (k settingKeys) filterPlugins(plugins []*v1.PluginInfo) []*v1.PluginInfo {
-	kept := slices.DeleteFunc(plugins, func(one *v1.PluginInfo) bool { return k[one.GetId()] == nil })
-	for _, one := range kept {
+	kept := make([]*v1.PluginInfo, 0, len(plugins))
+	for _, one := range plugins {
+		if k[one.GetId()] == nil {
+			if len(one.GetLocales()) > 0 {
+				kept = append(kept, &v1.PluginInfo{Id: one.GetId(), Locales: one.GetLocales()})
+			}
+			continue
+		}
 		one.Settings = slices.DeleteFunc(one.GetSettings(), func(setting *v1.PluginSetting) bool {
 			return !slices.Contains(k[one.GetId()], setting.GetKey())
 		})
 		one.SettingGroups = nil
+		kept = append(kept, one)
 	}
 	return kept
 }

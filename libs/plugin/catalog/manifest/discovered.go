@@ -13,6 +13,7 @@ const FileName = "manifest.json"
 type DiscoveredPlugin struct {
 	Dir      string
 	Manifest Manifest
+	Locales  map[string]string
 }
 
 // FilterByTarget returns only plugins that can run in the target workspace.

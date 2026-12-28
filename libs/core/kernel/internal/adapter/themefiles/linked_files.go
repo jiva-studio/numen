@@ -48,13 +48,13 @@ func (l *LinkedFiles) add(manifestJSON []byte, files PluginFiles) error {
 // LinkedRegistrar registers a plugin linked into the binary through Register and keeps the files it carries in
 // Files. S is what makes the handler of the backend of the plugin.
 type LinkedRegistrar[S any] struct {
-	Register func(manifestJSON []byte, serve S) error
+	Register func(manifestJSON []byte, serve S, files PluginFiles) error
 	Files    *LinkedFiles
 }
 
 // RegisterBuiltIn registers the plugin, then keeps its files, nil for none.
 func (r LinkedRegistrar[S]) RegisterBuiltIn(manifestJSON []byte, serve S, files PluginFiles) error {
-	if err := r.Register(manifestJSON, serve); err != nil {
+	if err := r.Register(manifestJSON, serve, files); err != nil {
 		return err
 	}
 	return r.Files.add(manifestJSON, files)

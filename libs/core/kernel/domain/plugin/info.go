@@ -33,4 +33,5 @@ type Info struct {
 	Contributions  []Contribution
 	IsOffByDefault bool
 	Compute        *manifest.Compute
+	Locales        map[string]string
 }

@@ -1,9 +1,14 @@
-// Package taxonomy holds the manifest of the tags plugin, for a host that links the plugin in.
+// Package taxonomy holds the manifest and the locales of the tags plugin, for a host that links the plugin in.
 package taxonomy
 
-import _ "embed"
+import "embed"
 
 // Manifest is the plugin's manifest.json.
 //
 //go:embed manifest.json
 var Manifest []byte
+
+// Files holds the locales folder, rooted at the folder of the plugin.
+//
+//go:embed locales
+var Files embed.FS

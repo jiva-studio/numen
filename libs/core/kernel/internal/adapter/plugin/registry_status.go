@@ -104,6 +104,7 @@ func (r *Registry) listInfos(getStored func(pluginID string) map[string]any) []p
 			Contributions:  r.listContributions(p.Manifest),
 			IsOffByDefault: p.Manifest.IsOffByDefault,
 			Compute:        p.Manifest.Compute,
+			Locales:        p.Locales,
 		})
 	}
 	return result
