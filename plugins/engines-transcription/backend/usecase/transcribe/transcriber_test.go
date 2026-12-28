@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -227,7 +228,7 @@ func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
 				t.Errorf("the versions put are %+v, want %d", puts, tc.puts)
 			}
 			want := host.Task{ID: lectureTask, Title: "Transcribing a recording", Detail: lecture, FailureReason: err.Error(), IsUserStarted: true}
-			if tasks := s.queue.ListTasks(); !slices.Equal(tasks, []host.Task{want}) {
+			if tasks := s.queue.ListTasks(); !reflect.DeepEqual(tasks, []host.Task{want}) {
 				t.Errorf("the tasks are %+v, want %+v", tasks, want)
 			}
 		})
@@ -268,7 +269,7 @@ func TestTheTaskCountsTheSecondsHeard(t *testing.T) {
 	first.Unit, last.Unit = host.UnitSeconds, host.UnitSeconds
 	first.TotalCount, last.TotalCount = length, length
 	last.CompletedCount = length
-	if reports, want := s.queue.ListReports(), []host.Task{start, loading, first, last}; !slices.Equal(reports, want) {
+	if reports, want := s.queue.ListReports(), []host.Task{start, loading, first, last}; !reflect.DeepEqual(reports, want) {
 		t.Errorf("the tasks reported are\n%+v\nwant\n%+v", reports, want)
 	}
 	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
@@ -298,7 +299,7 @@ func TestARunWaitsForItsTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := host.Task{ID: lectureTask, Title: "Waiting for the models", Detail: lecture, IsUserStarted: true}
-	waitUntil(t, "the task waits for the models", func() bool { return slices.Equal(s.queue.ListTasks(), []host.Task{want}) })
+	waitUntil(t, "the task waits for the models", func() bool { return reflect.DeepEqual(s.queue.ListTasks(), []host.Task{want}) })
 	if opened := s.model.getOpenedCount(); opened != 0 {
 		t.Errorf("the recording was opened %d times before the turn", opened)
 	}

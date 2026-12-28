@@ -32,6 +32,7 @@ describe('the plugins that run', () => {
                 idleStopTimeUnixMs: 1_700_000_240_000n,
                 health: HealthSeverity.WARNING,
                 healthText: 'The tiles are old',
+                healthParams: { region: 'Alps' },
                 startedBy: { requester: 'Indexing', reason: 'embed notes' },
                 holders: [{ requester: 'Search', reason: 'find places' }],
               },
@@ -72,6 +73,7 @@ describe('the plugins that run', () => {
         idleStopTime: 1_700_000_240_000,
         health: 'warning',
         healthText: 'The tiles are old',
+        healthParams: { region: 'Alps' },
         startedBy: { requester: 'Indexing', reason: 'embed notes' },
         holders: [{ requester: 'Search', reason: 'find places' }],
       },
@@ -85,6 +87,7 @@ describe('the plugins that run', () => {
         isInProcess: true,
         health: 'ok',
         healthText: '',
+        healthParams: {},
         startedBy: { requester: '', reason: '' },
         holders: [
           { requester: 'Search', reason: 'find places' },

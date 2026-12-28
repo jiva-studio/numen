@@ -2,6 +2,7 @@ package windowlifecycle
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -115,6 +116,19 @@ func TestWatchTasksSendsThePluginOfEachTask(t *testing.T) {
 	list := receiveTasks(t, stream)
 	if len(list) != 1 || list[0].GetPluginId() != "md.example.engine" || list[0].GetPluginName() != "Example Engine" {
 		t.Fatalf("got %v, want the task of md.example.engine named Example Engine", list)
+	}
+}
+
+func TestWatchTasksSendsTheParamsOfEachTask(t *testing.T) {
+	tasks := run.NewTasks()
+	stream := openTaskStream(t, tasks)
+	receiveTasks(t, stream)
+
+	tasks.Set(work.Task{ID: "one", Title: "task.read", Params: map[string]string{"file": "tide.pdf"}, PluginID: "md.example.engine"})
+
+	list := receiveTasks(t, stream)
+	if len(list) != 1 || list[0].GetTitle() != "task.read" || !maps.Equal(list[0].GetParams(), map[string]string{"file": "tide.pdf"}) {
+		t.Fatalf("got %v, want the task task.read with its file", list)
 	}
 }
 

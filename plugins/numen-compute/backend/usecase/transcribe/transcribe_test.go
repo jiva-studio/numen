@@ -3,6 +3,7 @@ package transcribe_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -248,7 +249,7 @@ func TestATaskIsStartedByAPersonOnlyWhenAPersonRequestedIt(t *testing.T) {
 		isUserStarted bool
 	}{{lecture, true}, {neapTide, false}} {
 		tasks := s.tasks.ListTasks()
-		if len(tasks) != 2 || tasks[i] != (host.Task{
+		if len(tasks) != 2 || !reflect.DeepEqual(tasks[i], host.Task{
 			ID: "compute-transcription:Lectures:" + want.path, Title: "Transcribing a recording", Detail: want.path,
 			IsUserStarted: want.isUserStarted, CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 		}) {

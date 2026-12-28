@@ -1,6 +1,7 @@
 package convert
 
 import (
+	"maps"
 	"testing"
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -32,5 +33,20 @@ func TestAnItemCarriesItsActionBothWays(t *testing.T) {
 	}
 	if action := described.GetAction(); action.GetCommand() != "app:settings.open" || action.GetValues()["setting"] != "source" || action.GetTitle() != "Choose a source" {
 		t.Errorf("action %v", action)
+	}
+}
+
+func TestAnItemCarriesItsParamsBothWays(t *testing.T) {
+	params := map[string]string{"vault": "Herbarium"}
+
+	read := ReadHealthItem(&v1.HealthItem{
+		Key: "upload", Severity: v1.HealthSeverity_HEALTH_SEVERITY_ERROR, Text: "health.upload", Params: params,
+	})
+
+	if !maps.Equal(read.Params, params) {
+		t.Errorf("the item read has the params %v, want %v", read.Params, params)
+	}
+	if described := DescribeHealthItems([]plugin.HealthItem{read})[0]; !maps.Equal(described.GetParams(), params) {
+		t.Errorf("the item sent has the params %v, want %v", described.GetParams(), params)
 	}
 }

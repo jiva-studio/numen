@@ -11,6 +11,7 @@ const failed: Task = {
   progress: { completedCount: 0, total: 0, counting: 'bytes' },
   error: 'the site hung up',
   source: { isUserStarted: true, pluginId: 'org.example.links', pluginName: 'Links' },
+  params: {},
   isCancellable: false,
   kind: 'work',
 }

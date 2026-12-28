@@ -14,7 +14,7 @@ func TestAPluginProcessIsSentWithItsTimesInMillisecondsAndNoStopWhileItIsHeld(t 
 	got := DescribePluginProcesses([]plugin.ProcessStatus{
 		{
 			Process:    plugin.Process{PluginID: "org.example.maps", StartTime: start, LastUseTime: start.Add(time.Second), LeaseCount: 2},
-			PluginName: "Maps", Health: plugin.HealthWarning, HealthText: "The tiles are old",
+			PluginName: "Maps", Health: plugin.HealthWarning, HealthText: "The tiles are old", HealthParams: map[string]string{"region": "Alps"},
 		},
 		{Process: plugin.Process{PluginID: "org.example.atlas", StartTime: start, LastUseTime: start, IdleStopTime: start.Add(3 * time.Minute)}, Health: plugin.HealthOK},
 	})
@@ -28,6 +28,9 @@ func TestAPluginProcessIsSentWithItsTimesInMillisecondsAndNoStopWhileItIsHeld(t 
 	}
 	if maps.GetIdleStopTimeUnixMs() != 0 || maps.GetHealth() != v1.HealthSeverity_HEALTH_SEVERITY_WARNING || maps.GetHealthText() != "The tiles are old" {
 		t.Errorf("maps = %v", maps)
+	}
+	if maps.GetHealthParams()["region"] != "Alps" || len(atlas.GetHealthParams()) != 0 {
+		t.Errorf("the params are %v and %v, want the region of maps alone", maps.GetHealthParams(), atlas.GetHealthParams())
 	}
 	if atlas.GetIdleStopTimeUnixMs() != start.Add(3*time.Minute).UnixMilli() || atlas.GetHealth() != v1.HealthSeverity_HEALTH_SEVERITY_OK {
 		t.Errorf("atlas = %v", atlas)

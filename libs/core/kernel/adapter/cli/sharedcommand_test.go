@@ -54,6 +54,30 @@ func TestASharedCommandRunsItsOneHandlerOverTheFile(t *testing.T) {
 	}
 }
 
+func TestASharedCommandPrintsTheEnglishSentenceOfThePluginThatRanIt(t *testing.T) {
+	deps, declared := createSharedCommandDeps()
+	declared.locales = map[string]map[string]string{
+		"org.example.layers": {"en": `{"text.started": "Extracting the layer of {file}"}`},
+		"org.example.scans":  {"en": `{"text.started": "Recognizing {file}", "text.failed": "No page of {file} is readable"}`},
+	}
+	params := map[string]string{"file": "mill.pdf"}
+	run := []string{"app:file.createText", "notebook", "scans/mill.pdf", "--plugin", "org.example.scans"}
+
+	declared.answer = func(plugin.CommandCall) (plugin.CommandResult, error) {
+		return plugin.CommandResult{Message: "text.started", Params: params}, nil
+	}
+	if out, err := runWithDeps(deps, run...); err != nil || out != "Recognizing mill.pdf\n" {
+		t.Errorf("the command answered %q, %v", out, err)
+	}
+
+	declared.answer = func(plugin.CommandCall) (plugin.CommandResult, error) {
+		return plugin.CommandResult{}, &plugin.CommandFailedError{Message: "text.failed", Params: params}
+	}
+	if _, err := runWithDeps(deps, run...); err == nil || err.Error() != "No page of mill.pdf is readable" {
+		t.Errorf("the failed command answered %v", err)
+	}
+}
+
 func TestASharedCommandWithSeveralHandlersRunsThePluginPicked(t *testing.T) {
 	deps, declared := createSharedCommandDeps()
 

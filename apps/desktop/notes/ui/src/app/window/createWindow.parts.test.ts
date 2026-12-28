@@ -441,6 +441,7 @@ describe('the services a plugin is given', () => {
         progress: { completedCount: 0, total: 0, counting: 'items' },
         error: '',
         source: { isUserStarted: false, pluginId: '', pluginName: '' },
+        params: {},
         isCancellable: true,
         kind: 'work',
       },

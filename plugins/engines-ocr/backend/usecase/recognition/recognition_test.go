@@ -3,6 +3,7 @@ package recognition
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -299,7 +300,7 @@ func TestARunKeepsItsPagesAfterEachBatchAndCountsThemOnItsTask(t *testing.T) {
 			ID: bookTask, Title: "Recognizing scan.pdf", Detail: book, CompletedCount: count, TotalCount: 9, IsUserStarted: true,
 		})
 	}
-	if reports := s.queue.ListReports(); !slices.Equal(reports, want) {
+	if reports := s.queue.ListReports(); !reflect.DeepEqual(reports, want) {
 		t.Errorf("the tasks reported are\n%+v\nwant\n%+v", reports, want)
 	}
 }
@@ -600,7 +601,7 @@ func TestStartShowsTheTaskAndReservesTheFileUntilTheRunEnds(t *testing.T) {
 		t.Fatalf("Start = %v, %v", isStarted, err)
 	}
 	want := host.Task{ID: bookTask, Title: "Recognizing scan.pdf", Detail: book, IsUserStarted: true}
-	if reports := s.queue.ListReports(); len(reports) == 0 || reports[0] != want {
+	if reports := s.queue.ListReports(); len(reports) == 0 || !reflect.DeepEqual(reports[0], want) {
 		t.Errorf("the tasks reported right after Start are %+v, want first %+v", reports, want)
 	}
 	<-started

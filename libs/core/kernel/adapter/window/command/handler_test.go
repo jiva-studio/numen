@@ -158,6 +158,21 @@ func TestRunPluginCommand_ReturnsMessageAndErrorCode(t *testing.T) {
 	}
 }
 
+func TestRunPluginCommand_SendsTheParamsOfTheMessage(t *testing.T) {
+	request := &v1.RunPluginCommandRequest{
+		PluginId: "org.example.sample", Command: "sample.create", Path: "a.md", Arguments: map[string]string{"pages": "2"},
+	}
+	params := map[string]string{"file": "a.md"}
+	for name, commands := range map[string]pluginCommands{
+		"a command that ran":    {result: plugin.CommandResult{Message: "sample.created", Params: params}},
+		"a command that failed": {err: &plugin.CommandFailedError{Message: "sample.locked", Params: params}},
+	} {
+		if res := run(t, commands, request); !maps.Equal(res.GetParams(), params) {
+			t.Errorf("%s answered %v, want the params %v", name, res, params)
+		}
+	}
+}
+
 // fileTypes gives a file the type of its lowercase extension.
 type fileTypes map[string]domain.ContentType
 

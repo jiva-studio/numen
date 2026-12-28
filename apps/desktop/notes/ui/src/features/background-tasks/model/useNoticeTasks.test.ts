@@ -59,6 +59,7 @@ describe('useNoticeTasks', () => {
       progress: { completedCount: 0, total: 0, counting: 'items' },
       error: expect.any(String),
       source: { isUserStarted: true, pluginId: '', pluginName: '' },
+      params: {},
       isCancellable: false,
       kind: 'work',
     })

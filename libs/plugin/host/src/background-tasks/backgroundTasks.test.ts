@@ -19,6 +19,7 @@ const base: Task = {
   progress: { completedCount: 1, total: 4, counting: 'items' },
   error: '',
   source: { isUserStarted: false, pluginId: '', pluginName: '' },
+  params: {},
   isCancellable: true,
   kind: 'work',
 }

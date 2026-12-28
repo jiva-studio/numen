@@ -268,7 +268,7 @@ func TestAFailureOfTheModelIsShownAsATask(t *testing.T) {
 		ID: "proofread::" + scanPath, Title: "Proofreading flywheel.pdf", Detail: scanPath, TotalCount: 3,
 		FailureReason: "the model is away", IsUserStarted: true,
 	}
-	if last := s.queue.Reports[len(s.queue.Reports)-1]; last != want || len(s.queue.Finished) != 0 {
+	if last := s.queue.Reports[len(s.queue.Reports)-1]; !reflect.DeepEqual(last, want) || len(s.queue.Finished) != 0 {
 		t.Errorf("the last report is %+v with the finished tasks %v, want %+v and none", last, s.queue.Finished, want)
 	}
 	if len(s.texts.Puts) != 0 || len(s.folder.Files) != 0 {

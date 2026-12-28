@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CATALOG_STATE } from '@numen/core-client'
 import { createLostConnection, createMockCatalogEntry } from '@numen/core-client/testing'
+import { setPluginLocales } from '@numen/plugin-host'
+import { setLanguage } from '@numen/ui'
 import { createAnsweredApi, createAnsweredClients } from '@/testing/coreAnswers'
 import { createCatalogReader } from './catalog'
 import { createHealthApi } from './health'
@@ -198,6 +200,11 @@ describe('the entries of the catalog', () => {
 })
 
 describe('createHealthApi and createProcessHost', () => {
+  afterEach(() => {
+    setLanguage('en')
+    setPluginLocales([])
+  })
+
   it('reports and clears plugin health items', async () => {
     const reported: object[] = []
     const cleared: object[] = []
@@ -246,6 +253,43 @@ describe('createHealthApi and createProcessHost', () => {
     })
 
     await vi.waitFor(() => expect(seen).toStrictEqual([42]))
+  })
+
+  it('gives the health text of a process in the current language', async () => {
+    const pluginId = 'org.example.atlas'
+    setPluginLocales([
+      {
+        id: pluginId,
+        locales: {
+          en: '{"health.tiles": "The tiles of {region} are old"}',
+          ru: '{"health.tiles": "Плитки устарели: {region}"}',
+        },
+      },
+    ])
+    setLanguage('ru')
+    const host = createProcessHost(
+      createAnsweredClients({
+        pluginProcessService: {
+          watchPluginProcesses: async function* () {
+            yield {
+              processes: [
+                { pluginId, healthText: 'health.tiles', healthParams: { region: 'Alps' } },
+                { pluginId, healthText: 'open tiles: no such file' },
+              ],
+            }
+          },
+        },
+      }).pluginProcessService,
+    )
+    const seen: string[][] = []
+    const subscription = host.watch((processes) => {
+      seen.push(processes.map((one) => one.healthText))
+      subscription.dispose()
+    })
+
+    await vi.waitFor(() =>
+      expect(seen).toStrictEqual([['Плитки устарели: Alps', 'open tiles: no such file']]),
+    )
   })
 
   it('watches and writes structured logs for a plugin', async () => {
