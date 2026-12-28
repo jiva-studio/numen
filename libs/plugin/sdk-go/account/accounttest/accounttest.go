@@ -34,19 +34,14 @@ type Fake struct {
 
 	mu                sync.Mutex
 	record            *fakeIdentity
-	link              *fakeLink
+	revoke            *fakeRevoke
 	failure           error
 	isKeyStoreFailing bool
 	signed            int
 	created           int
 	pending           *pendingRestore
 	clock             interface{ Now() time.Time }
-	linkStarted       chan struct{}
 	revokeAnswerers   []string
-	revokeFailures    map[string]string
-	staleLength       uint32
-
-	completeHook func()
 }
 
 // SetClock makes the host read the time of the clock when it signs a revoke, instead of the machine clock.
@@ -98,7 +93,7 @@ func (f *Fake) CreateIdentity() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.record = &record
-	f.link = nil
+	f.revoke = nil
 }
 
 // StartRestore makes the host restore the identity of the recovery words, as the window of a host does: the identity of the words
@@ -260,15 +255,6 @@ func (s *service) GetOrCreateIdentity(
 	}), nil
 }
 
-// MakeBackup makes the backup of the identity GetOrCreateIdentity created, as the check of three of its words does;
-// an identity the test set up some other way is backed up from the start.
-func (f *Fake) MakeBackup() {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.record != nil {
-		f.record.isUnsaved = false
-	}
-}
 func (f *Fake) readOrCreate() (fakeIdentity, v1.ErrorCode, error) {
 	f.t.Helper()
 	record, code, err := f.read()
@@ -276,7 +262,6 @@ func (f *Fake) readOrCreate() (fakeIdentity, v1.ErrorCode, error) {
 		return record, code, err
 	}
 	created := newRecord(f.t)
-	created.isUnsaved = true
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.record == nil {
@@ -311,7 +296,7 @@ func toPublicIdentity(record fakeIdentity) account.PublicIdentity {
 		KeyEpoch:           record.Chain.GetKeyHistory().Epoch(),
 		ChainLength:        checkedint.ClampUint32(record.Chain.Len()),
 		IsRevoked:          isRevoked(record),
-		IsBackedUp:         !record.isUnsaved,
+		IsBackedUp:         true,
 	}
 }
 
@@ -357,10 +342,9 @@ func joinChain(t *testing.T, chain identity.Chain, root identity.RecoveryKey, ke
 // fakeIdentity is the identity of the fake: the record, the chain and the keys that make a revoke possible.
 type fakeIdentity struct {
 	identity.Record
-	Chain     identity.Chain
-	root      identity.RecoveryKey
-	keys      identity.AccountKeys
-	isUnsaved bool
+	Chain identity.Chain
+	root  identity.RecoveryKey
+	keys  identity.AccountKeys
 }
 
 func isRevoked(record fakeIdentity) bool {
