@@ -442,7 +442,7 @@ describe('App and a core the phone unloaded while the app was away', () => {
 
     const error = app.get('[data-testid="error"]')
     expect(error.attributes('aria-label')).toBe('Numen could not start')
-    expect(error.text()).toContain('the vault folder is gone')
+    expect(error.text()).toContain('Numen is busy; try again')
     expect(app.find('[data-testid="note-list"]').exists()).toBe(false)
 
     plugin.start.mockResolvedValue(NEW_CORE)

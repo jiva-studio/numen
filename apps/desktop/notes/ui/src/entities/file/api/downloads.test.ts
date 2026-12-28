@@ -29,9 +29,9 @@ describe('a download that fails', () => {
     expect(formatError(failure)).toBe('Numen Sync needs an identity to download this file.')
   })
 
-  it('states the reason the core gives where no requirement is unmet', async () => {
+  it('states the text of the code where no requirement is unmet', async () => {
     const failure = await failDownload('This file is not on the sync server for this vault.')
 
-    expect(formatError(failure)).toBe('This file is not on the sync server for this vault.')
+    expect(formatError(failure)).toBe('service unavailable')
   })
 })

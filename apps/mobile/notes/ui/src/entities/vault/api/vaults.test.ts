@@ -44,7 +44,7 @@ describe('createVaultApi', () => {
 
     expect(shown.ok).toBe(false)
     await expect(readOpenVault(vaults)).rejects.toThrow(shown.ok ? '' : shown.error)
-    expect(shown.ok ? '' : shown.error).toContain('the vault index is closed')
+    expect(shown.ok ? '' : shown.error).toBe('not possible right now')
   })
 
   it('lists the vaults of the phone by id and name', async () => {
@@ -73,7 +73,7 @@ describe('createVaultApi', () => {
 
     const listed = await vaults.listSyncedVaults()
 
-    expect(listed.ok ? '' : listed.error).toContain('the vault index is closed')
+    expect(listed.ok ? '' : listed.error).toBe('not possible right now')
   })
 
   it('removes the vault of the id from the phone', async () => {
@@ -137,7 +137,7 @@ describe('createVaultApi opening a vault', () => {
   it('gives the text of the failure when the open call fails', async () => {
     const opened = await createVaults({ openVault: failWithClosedIndex }).openVault('vault-1')
 
-    expect(opened.ok ? '' : opened.error).toContain('the vault index is closed')
+    expect(opened.ok ? '' : opened.error).toBe('not possible right now')
   })
 })
 
@@ -165,7 +165,7 @@ describe('createVaultApi making a vault', () => {
       addVault,
     }).createVault('Recipes')
 
-    expect(made.ok ? '' : made.error).toContain('the vault index is closed')
+    expect(made.ok ? '' : made.error).toBe('not possible right now')
     expect(addVault).not.toHaveBeenCalled()
   })
 
@@ -175,7 +175,7 @@ describe('createVaultApi making a vault', () => {
       addVault: failWithClosedIndex,
     }).createVault('Recipes')
 
-    expect(made.ok ? '' : made.error).toContain('the vault index is closed')
+    expect(made.ok ? '' : made.error).toBe('not possible right now')
   })
 
   it.each([
@@ -234,7 +234,7 @@ describe('createVaultApi making a vault of a synced vault', () => {
       openRemoteVault,
     }).createSyncedVault(BOOKS)
 
-    expect(made.ok ? '' : made.error).toContain('the vault index is closed')
+    expect(made.ok ? '' : made.error).toBe('not possible right now')
     expect(openRemoteVault).not.toHaveBeenCalled()
   })
 

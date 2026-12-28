@@ -18,9 +18,9 @@ describe('formatCallClause', () => {
       'the vault is closed',
     ],
     [
-      'a call the core rejects with a reason',
+      'a call the core rejects with a reason of its own',
       new ConnectError('the index is closed', Code.FailedPrecondition),
-      'the index is closed',
+      'not possible right now',
     ],
   ])('names the reason of %s', (_case, error, clause) => {
     expect(formatCallClause(error)).toBe(clause)

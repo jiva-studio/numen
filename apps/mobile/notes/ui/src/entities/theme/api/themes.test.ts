@@ -139,7 +139,7 @@ describe('a mode chosen', () => {
     await vi.waitFor(() => expect(writes).toHaveLength(2))
     await flushPromises()
 
-    expect(drainReports()).toEqual(['Error: the settings file is read-only'])
+    expect(drainReports()).toEqual(['Error: internal error'])
     expect(source.mode.value).toBe('dark')
     expect(readStyle('numen-theme-mode')).toContain('color-scheme: dark')
     expect(writes.map((one) => one.mode)).toEqual([THEME_MODE.DARK, THEME_MODE.DARK])
@@ -151,7 +151,7 @@ describe('a mode chosen', () => {
     source.chooseMode('light')
     await vi.waitFor(() => expect(source.mode.value).toBe('dark'))
 
-    expect(drainReports()).toEqual(['Error: the settings file is read-only'])
+    expect(drainReports()).toEqual(['Error: internal error'])
     expect(readStyle('numen-theme-mode')).toContain('color-scheme: dark')
   })
 })
@@ -209,6 +209,6 @@ describe('a theme chosen', () => {
     expect(await result).toEqual({ ok: false, applied: NORD })
     expect(source.applied).toBe(NORD)
     expect(readStyle('numen-theme')).toBe(THEME_CSS[NORD])
-    expect(drainReports()).toEqual(['Error: the settings file is read-only'])
+    expect(drainReports()).toEqual(['Error: internal error'])
   })
 })

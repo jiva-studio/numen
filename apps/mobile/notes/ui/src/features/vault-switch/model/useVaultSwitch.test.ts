@@ -155,7 +155,7 @@ describe('the list of the vaults', () => {
     const { vaults } = await loadVaults(core)
 
     expect(vaults.listing.vaults.value).toStrictEqual([])
-    expect(vaults.listing.localProblem.value).toContain('the vault index is closed')
+    expect(vaults.listing.localProblem.value).toBe('not possible right now')
 
     await vaults.listing.load()
 
@@ -172,7 +172,9 @@ describe('the list of the vaults', () => {
     await vaults.listing.load()
 
     expect(vaults.listing.synced.value.away).toHaveLength(1)
-    expect(vaults.listing.syncProblem.value).toContain('the vault index is closed')
+    expect(vaults.listing.syncProblem.value).toBe(
+      'The cloud vaults could not be listed: not possible right now',
+    )
     expect(vaults.listing.vaults.value).toHaveLength(2)
   })
 })
@@ -238,7 +240,7 @@ describe('a vault that is chosen or made', () => {
     await vaults.choose(GARDEN.id)
 
     expect(failures).toStrictEqual([
-      { title: 'Vault “Garden” not opened', reason: 'The vault index is closed' },
+      { title: 'Vault “Garden” not opened', reason: 'Not possible right now' },
     ])
     expect(opened).toStrictEqual([])
     expect(vaults.isBusy.value).toBe(false)
@@ -254,7 +256,7 @@ describe('a vault that is chosen or made', () => {
 
     await vaults.create()
 
-    expect(failures).toStrictEqual([{ title, reason: 'The vault index is closed' }])
+    expect(failures).toStrictEqual([{ title, reason: 'Not possible right now' }])
     expect(opened).toStrictEqual([])
   })
 
@@ -267,7 +269,7 @@ describe('a vault that is chosen or made', () => {
     await vaults.choose(`synced:${BOOKS.remoteId}`)
 
     expect(failures).toStrictEqual([
-      { title: 'Vault “Books” not opened', reason: 'The vault index is closed' },
+      { title: 'Vault “Books” not opened', reason: 'Not possible right now' },
     ])
   })
 
