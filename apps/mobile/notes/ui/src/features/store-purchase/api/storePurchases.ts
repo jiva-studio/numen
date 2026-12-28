@@ -6,6 +6,7 @@ import { computed, shallowRef, type Ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { SubscriptionApi } from '@/entities/subscription'
 import type { UsageApi } from '@/entities/usage'
+import { getFailureText } from '@/shared/api/getFailureText'
 import type { PluginCaller } from '@/shared/api/pluginService'
 import type { PlayBillingApi, PlayBillingFailure, StorePurchase } from './playBilling'
 
@@ -72,7 +73,9 @@ async function sendPrepare(
     'PrepareStorePurchase',
     { plan: planId, store: STORE },
   )
-  return answer.ok ? asValue(answer.value.purchaserId) : asFailure(answer.error.message)
+  return answer.ok
+    ? asValue(answer.value.purchaserId)
+    : asFailure(getFailureText(service, answer.error))
 }
 
 async function sendRestore(
@@ -85,7 +88,7 @@ async function sendRestore(
     'RestoreStorePurchase',
     { store: STORE, purchaseToken },
   )
-  return answer.ok ? asValue(answer.value.error) : asFailure(answer.error.message)
+  return answer.ok ? asValue(answer.value.error) : asFailure(getFailureText(service, answer.error))
 }
 
 async function getSettledPurchases(
@@ -152,7 +155,7 @@ export function createStorePurchases({
       { store: STORE, purchaseToken },
     )
     setUnconfirmed(purchaseToken, !answer.ok || answer.value.error === 'unknownPurchase')
-    if (!answer.ok) return asFailure(answer.error.message)
+    if (!answer.ok) return asFailure(getFailureText(service, answer.error))
     if (answer.value.error === undefined) await finishConfirmed()
     return asValue(answer.value.error)
   }

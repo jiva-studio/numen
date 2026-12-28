@@ -6,6 +6,7 @@ import { computed, shallowRef, type Ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createAccountRecordStore, type AccountRecordDevice } from '@/shared/model/accountRecord'
+import { getFailureText } from '@/shared/api/getFailureText'
 import type { PluginCaller } from '@/shared/api/pluginService'
 import {
   readChoice,
@@ -78,7 +79,7 @@ export function createSubscriptionApi(
 
   async function call<Res>(method: string): Promise<Result<Res, string>> {
     const answer = await plugins.call<object, Res>(service, method, {})
-    return answer.ok ? asValue(answer.value) : asFailure(answer.error.message)
+    return answer.ok ? asValue(answer.value) : asFailure(getFailureText(service, answer.error))
   }
 
   async function readServer(): Promise<ServerRead> {

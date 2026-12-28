@@ -4,6 +4,7 @@
  */
 import { ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
 import { read } from '../../api/call'
+import { getErrorText } from '../../lib/t'
 
 interface GetOrCreateIdentityResponse {
   readonly isBackedUp: boolean
@@ -22,7 +23,7 @@ export interface IdentityClient {
 const NOT_BACKED_UP: GetOrCreateIdentityResponse = { isBackedUp: false }
 
 const createFailure = (error: ApiError): Error =>
-  Object.assign(new ReportedError(error.message), { code: error.code })
+  Object.assign(new ReportedError(getErrorText(error)), { code: error.code })
 
 export function createIdentityClient(api: Api): IdentityClient {
   return {

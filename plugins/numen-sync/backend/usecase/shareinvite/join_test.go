@@ -197,7 +197,7 @@ func TestGetStatus_ExecutePhasesExpiryAndError(t *testing.T) {
 		t.Fatalf("Execute waiting = %v", err)
 	}
 	if status.Phase != PhaseWaiting || status.Code != "111-222" || status.Folder != "Notes" ||
-		status.OwnerFingerprint != "OWNER-FP" || !status.ExpiresAt.Equal(expiresAt) || status.Error != "" {
+		status.OwnerFingerprint != "OWNER-FP" || !status.ExpiresAt.Equal(expiresAt) || status.Failure != nil {
 		t.Fatalf("status = %+v", status)
 	}
 
@@ -223,7 +223,7 @@ func TestGetStatus_ExecutePhasesExpiryAndError(t *testing.T) {
 		hasFinished: true,
 	}
 	status, err = NewGetStatus(env.deps, env.hub).Execute("failed")
-	if err != nil || status.Phase != PhaseFailed || status.Error != domainshare.ErrLinkMismatch.Error() {
+	if err != nil || status.Phase != PhaseFailed || !errors.Is(status.Failure, domainshare.ErrLinkMismatch) {
 		t.Fatalf("finished status = (%+v, %v)", status, err)
 	}
 }

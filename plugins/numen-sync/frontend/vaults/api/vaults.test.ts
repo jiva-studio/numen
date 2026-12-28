@@ -302,6 +302,23 @@ describe('the vaults client', () => {
     expect(response).toStrictEqual(answer)
   })
 
+  it('throws the sentence of the key a failed call answers', async () => {
+    const { client } = createClient(() =>
+      Response.json(
+        {
+          code: 'failed_precondition',
+          message: 'error.folderMissing',
+          params: { name: 'Recipes', path: '/notes/Recipes' },
+        },
+        { status: 412 },
+      ),
+    )
+
+    const answer = client.connectVault({ vaultId: 'Recipes', mode: 'new' })
+
+    await expect(answer).rejects.toThrow('The folder of the vault «Recipes» is missing')
+  })
+
   it('throws the message of a failed call', async () => {
     const { client } = createClient(() =>
       Response.json(

@@ -1,4 +1,5 @@
 import { NOT_STARTED, ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
+import { getErrorText } from '../lib/t'
 
 /** The backend service id of Numen Sync. */
 export const SERVICE = 'md.numen.sync'
@@ -39,11 +40,11 @@ export async function read<Req, Res>(
   throw answers.toError(result.error)
 }
 
-/** Calls a method of the plugin's backend and throws the message and the code of a failure as a ReportedError. */
+/** Calls a method of the plugin's backend and throws the sentence and the code of a failure as a ReportedError. */
 export async function call<Req, Res>(api: Api, method: string, request: Req): Promise<Res> {
   const result = await api.call<Req, Res>(method, request)
   if (!result.ok) {
-    throw Object.assign(new ReportedError(result.error.message), { code: result.error.code })
+    throw Object.assign(new ReportedError(getErrorText(result.error)), { code: result.error.code })
   }
   return result.value
 }

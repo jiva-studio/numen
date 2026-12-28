@@ -288,6 +288,19 @@ describe('the subscription client', () => {
     expect(response.retryAfterSeconds).toBe(600)
   })
 
+  it('throws the sentence of the key a failed call answers', async () => {
+    const { client } = createClient(() =>
+      Response.json({ code: 'already_exists', message: 'error.samePlan' }, { status: 409 }),
+    )
+
+    const answer = client.changePlan('plus', 'change-plus')
+
+    await expect(answer).rejects.toMatchObject({
+      message: 'The account has this plan already.',
+      code: 'already_exists',
+    })
+  })
+
   it('throws the message and the code of a failed call', async () => {
     const { client } = createClient(() =>
       Response.json(

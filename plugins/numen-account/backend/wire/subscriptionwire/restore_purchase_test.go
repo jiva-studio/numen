@@ -68,7 +68,7 @@ func TestRestoreStorePurchase_FailsTheCallForAnyOtherFailure(t *testing.T) {
 			t.Errorf("%s: RestoreStorePurchase = %+v, %v; want a failure of the call", name, got, err)
 			continue
 		}
-		if code, _ := errorwire.NewFailures().Describe(t.Context(), api.MethodRestoreStorePurchase, err); code != one.want {
+		if code := errorwire.NewFailures().Describe(t.Context(), api.MethodRestoreStorePurchase, err).Code; code != one.want {
 			t.Errorf("%s: the call fails with %q for %v, want %q", name, code, err, one.want)
 		}
 	}

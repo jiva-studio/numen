@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/shareinvite"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
 )
 
 // Invites answers the methods about sharing a folder by a link, as the three parts below.
@@ -33,9 +34,10 @@ type Requests struct {
 
 // Joins answers the methods about the links this computer pasted.
 type Joins struct {
-	read   *shareinvite.ReadLink
-	join   *shareinvite.Join
-	status *shareinvite.GetStatus
+	read     *shareinvite.ReadLink
+	join     *shareinvite.Join
+	status   *shareinvite.GetStatus
+	failures *errorwire.Failures
 }
 
 // New returns the methods over the three parts.
@@ -55,7 +57,7 @@ func NewRequests(list *shareinvite.ListRequests, approve *shareinvite.Approve, d
 
 // NewJoins returns the methods about the links this computer pasted.
 func NewJoins(read *shareinvite.ReadLink, join *shareinvite.Join, status *shareinvite.GetStatus) *Joins {
-	return &Joins{read: read, join: join, status: status}
+	return &Joins{read: read, join: join, status: status, failures: errorwire.NewFailures()}
 }
 
 func formatTime(at time.Time) string { return at.UTC().Format(time.RFC3339) }
@@ -127,13 +129,18 @@ func (s *Joins) AcceptShareInvitation(ctx context.Context, request api.AcceptSha
 }
 
 // GetShareInvitationStatus says how a request of this computer stands.
-func (s *Joins) GetShareInvitationStatus(_ context.Context, request api.GetShareInvitationStatusRequest) (api.GetShareInvitationStatusResponse, error) {
+func (s *Joins) GetShareInvitationStatus(ctx context.Context, request api.GetShareInvitationStatusRequest) (api.GetShareInvitationStatusResponse, error) {
 	status, err := s.status.Execute(request.RequestID)
 	if err != nil {
 		return api.GetShareInvitationStatusResponse{}, err
 	}
-	return api.GetShareInvitationStatusResponse{
+	answer := api.GetShareInvitationStatusResponse{
 		Phase: api.ShareRequestPhase(status.Phase), Code: status.Code, Folder: status.Folder, OwnerFingerprint: status.OwnerFingerprint,
-		ExpiresAt: formatTime(status.ExpiresAt), Error: status.Error,
-	}, nil
+		ExpiresAt: formatTime(status.ExpiresAt), Error: "", Params: nil,
+	}
+	if status.Failure != nil {
+		failure := s.failures.Describe(ctx, api.MethodAcceptShareInvitation, status.Failure)
+		answer.Error, answer.Params = failure.Message, failure.Params
+	}
+	return answer, nil
 }

@@ -195,7 +195,7 @@ type Status struct {
 	Folder           string
 	OwnerFingerprint string
 	ExpiresAt        time.Time
-	Error            string
+	Failure          error
 }
 
 // GetStatus reads a request of this computer.
@@ -220,13 +220,9 @@ func (u *GetStatus) Execute(id string) (Status, error) {
 	if !mine.hasFinished && u.clock.Now().After(mine.invitation.ExpiresAt) {
 		phase = PhaseExpired
 	}
-	text := ""
-	if mine.failure != nil {
-		text = mine.failure.Error()
-	}
 	return Status{
 		Phase: phase, Code: mine.code, Folder: mine.invitation.Folder, OwnerFingerprint: mine.invitation.Fingerprint,
-		ExpiresAt: mine.invitation.ExpiresAt, Error: text,
+		ExpiresAt: mine.invitation.ExpiresAt, Failure: mine.failure,
 	}, nil
 }
 

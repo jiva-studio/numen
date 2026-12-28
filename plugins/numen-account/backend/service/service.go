@@ -117,8 +117,7 @@ func handle[T any](ctx context.Context, r *runtime, operation string, call func(
 		}
 	}
 	var none T
-	code, text := r.failures.Describe(ctx, operation, err)
-	return none, server.NewAPIError(code, text)
+	return none, r.failures.Describe(ctx, operation, err)
 }
 
 func mountCall[G, Q, R any](service *server.API, r *runtime, method string, group func(*Backend) G, call func(G, context.Context, Q) (R, error)) {

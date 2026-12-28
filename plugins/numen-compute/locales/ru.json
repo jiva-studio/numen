@@ -34,5 +34,7 @@
   "error.sessionRefused": "Сервер отклонил сессию этого устройства",
   "error.serverUnreachable": "Сервер недоступен",
   "error.updateRequired": "Серверу нужна другая версия Numen",
-  "error.insecureAddress": "Адрес сервера должен быть https или http на этом компьютере"
+  "error.insecureAddress": "Адрес сервера должен быть https или http на этом компьютере",
+  "usage.noIdentity": "На этом устройстве нет идентичности.",
+  "usage.notRead": "Не удалось узнать, сколько лимита использовано."
 }

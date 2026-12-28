@@ -54,6 +54,7 @@ interface SentRequest {
 export type RequestPhase =
   'connecting' | 'waiting' | 'received' | 'declined' | 'used' | 'expired' | 'failed'
 
+/** `error` is the message of the failure that ended the request, and `params` the values of its placeholders. */
 export interface RequestStatus {
   readonly phase: RequestPhase
   readonly code?: string
@@ -61,6 +62,7 @@ export interface RequestStatus {
   readonly ownerFingerprint: string
   readonly expiresAt: string
   readonly error?: string
+  readonly params?: Readonly<Record<string, string>>
 }
 
 /** The calls of the sharer: the link of a folder and the requests that come through it. */

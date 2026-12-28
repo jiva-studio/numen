@@ -5,6 +5,7 @@
  */
 import { ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
 import { read } from '../../api/call'
+import { getErrorText } from '../../lib/t'
 import type { SubscriptionPhase } from '../lib/phase'
 
 /**
@@ -26,7 +27,7 @@ const NO_IDENTITY: SubscriptionResponse = { hasIdentity: false, isSyncChosen: fa
 const NOT_CHOSEN: SubscriptionResponse = { ...NO_IDENTITY, hasIdentity: true }
 
 const createFailure = (error: ApiError): Error =>
-  Object.assign(new ReportedError(error.message), { code: error.code })
+  Object.assign(new ReportedError(getErrorText(error)), { code: error.code })
 
 export function createSubscriptionClient(api: Api): SubscriptionClient {
   return {
