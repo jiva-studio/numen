@@ -11,12 +11,6 @@ import {
   type RowDraft,
 } from './rows'
 
-const reasons = {
-  unavailable: 'Type unavailable',
-  incomplete: 'Incomplete',
-  formatCannot: (operation: string) => `This type cannot ${operation}`,
-}
-
 const TITLES = { 'llm.embed': 'embed text', 'llm.profile': 'describe a model' }
 
 const type = (overrides: Partial<ConnectionTypeInfo> = {}): ConnectionTypeInfo => ({
@@ -162,61 +156,43 @@ describe('moveRow', () => {
 describe('getConnectionUsability', () => {
   it('finds a complete connection of a type that serves the operations usable', () => {
     expect(
-      getConnectionUsability(
-        connection(),
-        type(),
-        { ids: ['llm.complete'], titles: TITLES },
-        reasons,
-      ),
+      getConnectionUsability(connection(), type(), { ids: ['llm.complete'], titles: TITLES }),
     ).toStrictEqual({ isUsable: true, reason: '' })
   })
 
   it('gives the reason a connection cannot be used', () => {
     expect(
-      getConnectionUsability(
-        connection(),
-        type({ operations: ['llm.embed'] }),
-        { ids: ['llm.embed', 'llm.profile'], titles: TITLES },
-        reasons,
-      ),
+      getConnectionUsability(connection(), type({ operations: ['llm.embed'] }), {
+        ids: ['llm.embed', 'llm.profile'],
+        titles: TITLES,
+      }),
     ).toStrictEqual({
       isUsable: false,
       reason: 'This type cannot describe a model',
     })
     expect(
-      getConnectionUsability(
-        connection(),
-        type(),
-        { ids: ['llm.complete', 'llm.chat'], titles: TITLES },
-        reasons,
-      ),
+      getConnectionUsability(connection(), type(), {
+        ids: ['llm.complete', 'llm.chat'],
+        titles: TITLES,
+      }),
     ).toStrictEqual({ isUsable: false, reason: 'This type cannot llm.chat' })
     expect(
-      getConnectionUsability(
-        connection({ isTypeAvailable: false }),
-        type(),
-        { ids: ['llm.complete'], titles: TITLES },
-        reasons,
-      ),
+      getConnectionUsability(connection({ isTypeAvailable: false }), type(), {
+        ids: ['llm.complete'],
+        titles: TITLES,
+      }),
     ).toStrictEqual({ isUsable: false, reason: 'Type unavailable' })
     expect(
-      getConnectionUsability(
-        connection(),
-        undefined,
-        { ids: ['llm.complete'], titles: TITLES },
-        reasons,
-      ),
+      getConnectionUsability(connection(), undefined, { ids: ['llm.complete'], titles: TITLES }),
     ).toStrictEqual({
       isUsable: false,
       reason: 'Type unavailable',
     })
     expect(
-      getConnectionUsability(
-        connection({ isComplete: false }),
-        type(),
-        { ids: ['llm.complete'], titles: TITLES },
-        reasons,
-      ),
+      getConnectionUsability(connection({ isComplete: false }), type(), {
+        ids: ['llm.complete'],
+        titles: TITLES,
+      }),
     ).toStrictEqual({ isUsable: false, reason: 'Incomplete' })
   })
 })
