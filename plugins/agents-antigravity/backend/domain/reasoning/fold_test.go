@@ -46,7 +46,7 @@ func TestModelsListedOncePerLevelFoldIntoOneFamily(t *testing.T) {
 	for _, one := range flash.Levels {
 		names = append(names, one.Name+":"+one.Title)
 	}
-	if want := []string{"low:reasoning.low", "medium:reasoning.medium", "high:reasoning.high"}; !slices.Equal(names, want) {
+	if want := []string{"low:Low", "medium:Medium", "high:High"}; !slices.Equal(names, want) {
 		t.Errorf("the levels are %v, want %v", names, want)
 	}
 	if got[1].Name != "oss-medium" || got[1].Title != "OSS 120B (Medium)" || len(got[1].Levels) != 0 {
@@ -108,10 +108,10 @@ func TestLevelHelpers(t *testing.T) {
 	if levels[0].Name != "minimal" || levels[1].Name != "low" || levels[2].Name != "xhigh" || levels[4].Name != "weird" {
 		t.Errorf("sorted %v", levels)
 	}
-	if levels[2].Title != "reasoning.xhigh" || levels[4].Title != "weird" {
-		t.Errorf("titles %q and %q", levels[2].Title, levels[4].Title)
+	if levels[2].Title != "Extra high" {
+		t.Errorf("title %q", levels[2].Title)
 	}
-	if NewLevel("  XHigh ").Name != "xhigh" || NewLevel("  High ").Title != "reasoning.high" {
+	if NewLevel("  XHigh ").Name != "xhigh" || NewLevel("  High ").Title != "High" {
 		t.Error("NewLevel did not normalize case and whitespace")
 	}
 	if GetDefault(levels) != "minimal" || GetDefault(nil) != "" || GetDefault(NewLevels("high", "medium")) != "medium" {

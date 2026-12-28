@@ -30,8 +30,5 @@
   "manifest.operations.llm.models.title": "список моделей",
   "manifest.operations.llm.reasoning.title": "список уровней рассуждения",
   "manifest.settings.requestTimeout.title": "Время ожидания ответа",
-  "manifest.settings.requestTimeout.description": "Сколько секунд ждать ответа; если не указано — 120, для эмбеддингов — 60",
-  "reasoning.low": "Низкий",
-  "reasoning.medium": "Средний",
-  "reasoning.high": "Высокий"
+  "manifest.settings.requestTimeout.description": "Сколько секунд ждать ответа; если не указано — 120, для эмбеддингов — 60"
 }

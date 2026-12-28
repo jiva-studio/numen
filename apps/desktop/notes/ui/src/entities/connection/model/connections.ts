@@ -3,7 +3,7 @@
  * them. A value of a secret goes to the core once and is not kept here.
  */
 import { computed, shallowRef } from 'vue'
-import { asFailure, asValue, type Result } from '@numen/result'
+import type { Result } from '@numen/result'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import type { ConnectionApi } from '../api/connections'
@@ -14,7 +14,6 @@ import type {
   ConnectionInfo,
   ConnectionTypeInfo,
   OperationTitles,
-  RowOptionList,
 } from '../lib/types'
 import { t } from '@/shared/lib/t'
 import { describeFailure } from '../lib/describeFailure'
@@ -22,7 +21,6 @@ import {
   translateConnection,
   translateConnectionType,
   translateOperationTitles,
-  translateRowOptions,
 } from './translatedConnections'
 
 export function createConnectionStore(api: ConnectionApi, notify: MessageWriter) {
@@ -68,11 +66,6 @@ export function createConnectionStore(api: ConnectionApi, notify: MessageWriter)
       },
     })
 
-  const getPluginId = (connectionId: string): string => {
-    const typeId = connections.value.find((one) => one.id === connectionId)?.typeId
-    return types.value.find((one) => one.id === typeId)?.pluginId ?? ''
-  }
-
   return {
     connections: computed(() => connections.value.map(translateConnection)),
     types: computed(() => types.value.map(translateConnectionType)),
@@ -82,14 +75,6 @@ export function createConnectionStore(api: ConnectionApi, notify: MessageWriter)
     create: (draft: ConnectionDraft) => run(() => api.createConnection(draft)),
     update: (change: ConnectionChange) => run(() => api.updateConnection(change)),
     delete: (id: string) => run(() => api.deleteConnection(id)),
-    listRowOptions: async (
-      ...request: Parameters<ConnectionApi['listRowOptions']>
-    ): Promise<Result<RowOptionList, string>> => {
-      const answer = await api.listRowOptions(...request)
-      return answer.ok
-        ? asValue(translateRowOptions(answer.value, getPluginId(request[0])))
-        : asFailure(answer.error.message)
-    },
   }
 }
 export type ConnectionStore = ReturnType<typeof createConnectionStore>

@@ -5,7 +5,7 @@ import "testing"
 func TestOpenRouterOffersEveryLevelForEveryModel(t *testing.T) {
 	levels := GetLevels("openrouter", "any/model")
 
-	if len(levels) != 3 || levels[0].Value != "low" || levels[2].Title != "reasoning.high" {
+	if len(levels) != 3 || levels[0].Value != "low" || levels[2].Title != "High" {
 		t.Errorf("levels = %+v", levels)
 	}
 }
