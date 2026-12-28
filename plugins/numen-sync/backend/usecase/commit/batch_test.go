@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -472,6 +473,28 @@ func TestBatchExecuteEmptyFilesSkipsUploadAndCommit(t *testing.T) {
 	}
 	if h.blobs.reserveCalls != 0 || len(h.revisions.calls) != 0 {
 		t.Errorf("expected zero blob and revision calls")
+	}
+}
+
+func TestCommitRevisionsCommitsManyNotesInBatchesInTheOrderOfTheInput(t *testing.T) {
+	h := newBatchHarness()
+	files := make([]transfer.File, 2*note.BatchFiles+5)
+	for i := range files {
+		files[i] = transfer.File{Path: fmt.Sprintf("n%03d.md", i), Content: []byte("note")}
+	}
+
+	outcomes, err := NewCommitRevisions(h.run.deps).Execute(t.Context(), ports.CommitInput{Vault: h.run.in.Vault, Files: files})
+
+	if err != nil || len(outcomes) != len(files) {
+		t.Fatalf("%d outcomes, error %v, want %d", len(outcomes), err, len(files))
+	}
+	for i, outcome := range outcomes {
+		if outcome.Status != transfer.Committed || outcome.Path != files[i].Path {
+			t.Fatalf("outcome %d = %+v, want %s committed", i, outcome, files[i].Path)
+		}
+	}
+	if h.blobs.reserveCalls != 3 || len(h.revisions.calls) != 3 {
+		t.Errorf("reservations = %d and commits = %d, want 3 of each", h.blobs.reserveCalls, len(h.revisions.calls))
 	}
 }
 

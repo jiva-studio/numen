@@ -2,13 +2,10 @@ package stacktest
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
-	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -65,13 +62,4 @@ func (s *Source) ReadBytes(_ context.Context, start, length int64) (host.ByteRan
 		return host.ByteRange{}, fmt.Errorf("read %d bytes at %d: %w", length, start, host.ErrInvalidRange)
 	}
 	return host.ByteRange{Content: s.GetBytes(start, length), Stat: s.stat}, nil
-}
-
-func NewRandomText(t *testing.T, size int) string {
-	t.Helper()
-	raw := make([]byte, size*3/4)
-	if _, err := rand.Read(raw); err != nil {
-		t.Fatal(err)
-	}
-	return base64.StdEncoding.EncodeToString(raw)
 }

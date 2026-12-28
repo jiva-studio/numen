@@ -136,32 +136,6 @@ func (c *Computer) GetFileRow(t *testing.T, id domain.VaultID, path string) (Fil
 	return rows[at], true
 }
 
-func (c *Computer) ReadCatalog(t *testing.T) []*syncv1.CatalogEntry {
-	t.Helper()
-	entries, err := c.Cloud.GetCatalog(t.Context(), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return entries
-}
-
-func (c *Computer) ReadChanges(t *testing.T, remoteID []byte) []*syncv1.StoredRevision {
-	t.Helper()
-	var all []*syncv1.StoredRevision
-	var since uint64
-	for {
-		page, err := c.Cloud.GetChanges(t.Context(), remoteID, since, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		all = append(all, page.GetChanges()...)
-		if !page.GetHasMore() {
-			return all
-		}
-		since = page.GetNextSeq()
-	}
-}
-
 func (c *Computer) OpenCatalogBody(t *testing.T, entry *syncv1.CatalogEntry) vaultlink.CatalogBody {
 	t.Helper()
 	opened, err := c.Client.OpenData(t.Context(), GetCatalogContext(entry), entry.GetEncBody())
@@ -194,10 +168,4 @@ func (c *Computer) HasItemKey(key string) bool {
 func GetCatalogContext(entry *syncv1.CatalogEntry) []byte {
 	sealedFor := append([]byte(catalogContext), entry.GetVaultId()...)
 	return binary.BigEndian.AppendUint64(sealedFor, entry.GetVersion())
-}
-
-func (c *Computer) HasSession(t *testing.T) bool {
-	t.Helper()
-	_, isLive := c.Server.ReadSession(t, c.GetToken())
-	return isLive
 }

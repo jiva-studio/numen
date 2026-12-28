@@ -4,11 +4,8 @@ package synctest
 
 import (
 	"context"
-	"crypto/ed25519"
 	"crypto/rand"
-	"net/http"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -22,7 +19,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly/groups"
-	domainsession "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	accountadapter "github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/besthealth"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/blobseal"
@@ -30,7 +26,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/digest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/folders"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
-	serveradapter "github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/server"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/vaultnames"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
@@ -51,7 +46,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/restore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/signin"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share/readshares"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/subscription"
@@ -103,40 +97,37 @@ func (h Host) GetTransfers(id domain.VaultID) ports.Transfers {
 // Computer is one computer of the person: an identity held by a host, a health host, vaults, a clock and the
 // adapters of the plugin over them, signed in to the server.
 type Computer struct {
-	Clock     *stacktest.Clock
-	Server    *stacktest.Server
+	*stacktest.Session
+
 	Fake      *accounttest.Fake
 	Client    *account.Client
 	Health    *healthtest.Host
 	Vaults    *hosttest.Vault
 	Host      ports.Host
 	Notes     ports.NoteHost
-	Cloud     *stacktest.Cloud
-	Roots     []ed25519.PublicKey
 	Account   *accountadapter.Account
-	Sessions  *serveradapter.Server
 	State     *stacktest.State
 	Folders   *folders.ReceivedFolders
 	LazyHeavy bool
 
 	subscriptions  ports.Subscriptions
-	network        *stacktest.Link
 	healthEndpoint hostcall.Endpoint
-	token          atomic.Value
-	signIns        *signin.Count
 	downloadsOnce  sync.Once
 	downloads      *download.DownloadFile
 	retries        *apply.Retries
 }
 
-// DefaultPlan is the plan a first computer buys, the cheapest of the payment stand-in.
-const DefaultPlan = "prod_basic"
+// signer is the identity of a computer: the host signs for Numen Sync, and the fake signs for another plugin.
+type signer struct {
+	*accountadapter.Account
+	*accounttest.Fake
+}
 
 // NewFirstComputer makes a computer whose identity is the one the words recover, with a vault of the name, signs it in and
 // buys the default plan: the account does not exist on the server before this call.
 func NewFirstComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, vault string, words []string) *Computer {
 	t.Helper()
-	return NewFirstComputerOnPlan(t, server, clock, vault, words, DefaultPlan)
+	return NewFirstComputerOnPlan(t, server, clock, vault, words, stacktest.DefaultPlan)
 }
 
 func NewFirstComputerOnPlan(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, vault string, words []string, plan string) *Computer {
@@ -217,55 +208,17 @@ func NewComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock,
 	}
 	client := account.NewClient(accountEndpoint)
 	host := Host{Root: root, Names: vaultnames.New()}
-	network := server.NewLink()
-	web := &http.Client{Transport: network}
+	identity := accountadapter.New(client)
 	receivedRoot := t.TempDir()
 	c := &Computer{
-		Clock: clock, Server: server, Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
-		Cloud: nil, Roots: server.GetRoots(), State: nil,
-		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signIns: signin.NewCount(),
-		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(nil), subscriptions: nil,
-		Account:        accountadapter.New(client),
-		Sessions:       serveradapter.New(serveradapter.Config{Address: server.AccountURL, HTTP: web, Now: clock.Now}),
+		Session: stacktest.NewSession(server, clock, signer{Account: identity, Fake: fake}), Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
+		State: nil, LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }),
+		downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(nil), subscriptions: nil,
+		Account:        identity,
 		healthEndpoint: healthEndpoint,
 	}
 	c.State = stacktest.NewState(hoststore.New(c.Host).WithServer(server.URL))
-	c.token.Store("")
-	c.Cloud = c.NewCloud(server.URL, c.SignIn)
 	return c
-}
-
-// GetToken returns the session token of the last sign-in, or an empty string before one.
-func (c *Computer) GetToken() string {
-	token, ok := c.token.Load().(string)
-	if !ok {
-		return ""
-	}
-	return token
-}
-
-func (c *Computer) SignIn(ctx context.Context) error {
-	public, err := c.Account.GetPublicIdentity(ctx)
-	if err != nil {
-		return err
-	}
-	challenge, err := c.Sessions.GetChallenge(ctx, public.DeviceSignKey)
-	if err != nil {
-		return err
-	}
-	signature, err := c.Account.SignAsDevice(ctx, challenge.Message)
-	if err != nil {
-		return err
-	}
-	opened, err := c.Sessions.SignIn(ctx, domainsession.Proof{
-		ChallengeID: challenge.ID, DeviceSignKey: public.DeviceSignKey, Signature: signature, Chain: public.Chain,
-	})
-	if err != nil {
-		return err
-	}
-	c.token.Store(opened.Token)
-	c.signIns.AddSignIn()
-	return nil
 }
 
 func (c *Computer) AddVault(t *testing.T, name string) {
@@ -274,8 +227,6 @@ func (c *Computer) AddVault(t *testing.T, name string) {
 		t.Fatal(err)
 	}
 }
-
-func (c *Computer) NewHTTP() *http.Client { return &http.Client{Transport: c.network} }
 
 func (c *Computer) NewHealth() *health.Client { return health.NewClient(c.healthEndpoint) }
 
@@ -286,13 +237,12 @@ func (c *Computer) LocalChangesDeps() localchanges.Deps {
 }
 
 func (c *Computer) WireDeps() assembly.PassDeps {
-	revisions := cloud.NewRevisions(c.Cloud)
 	return assembly.PassDeps{
 		Passes: groups.Passes{
 			Locker: c.State, State: c.State, Progress: c.State, Clock: c.Clock, Crypto: c.Account, Forget: c.State, Identity: c.Account, Chain: c.Cloud, Notes: c.Notes,
 			Pauses: c.State, Epochs: c.Cloud, Health: c.NewHealth(), Unrestored: c.State, Host: c.Host, Sent: c.State,
 		},
-		Deletions: c.getDeletions(), Changes: c.getChanges(), Uploads: c.getUploads(revisions), Downloads: c.getDownloads(), Pull: c.PullDeps(),
+		Deletions: c.getDeletions(), Changes: c.getChanges(), Uploads: c.NewUploads(c.Host, c.State), Downloads: c.getDownloads(), Pull: c.PullDeps(),
 	}
 }
 
@@ -302,13 +252,6 @@ func (c *Computer) getChanges() groups.Changes {
 
 func (c *Computer) getDeletions() groups.Deletions {
 	return groups.Deletions{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock, Vaults: c.Host}
-}
-
-func (c *Computer) getUploads(revisions ports.RevisionHistory) groups.Uploads {
-	return groups.Uploads{
-		Uploader: c.Cloud, Encoder: blobseal.New(), Uploads: cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), Entries: c.State, Digests: digest.Sha256{},
-		Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: c.Account, Crypto: c.Account, Metas: syncformat.New(), Host: c.Host, Random: rand.Reader, Clock: c.Clock, Sent: c.State,
-	}
 }
 
 func (c *Computer) getDownloads() groups.Downloads {
@@ -322,12 +265,12 @@ func (c *Computer) getDownloadFile() *download.DownloadFile {
 }
 
 func (c *Computer) CommitDeps() commit.Deps {
-	return c.getUploads(cloud.NewRevisions(c.Cloud)).NewCommitDeps()
+	return c.NewUploads(c.Host, c.State).NewCommitDeps()
 }
 
 // NewUploadFile returns the upload of the body of one file of the computer, the one its pulls drop kept uploads with.
 func (c *Computer) NewUploadFile() *upload.UploadFile {
-	return c.getUploads(cloud.NewRevisions(c.Cloud)).NewUploadFile()
+	return c.NewUploads(c.Host, c.State).NewUploadFile()
 }
 
 // PullDeps returns what the pull of a vault of the computer reads, writes and reports with.
@@ -405,7 +348,7 @@ func (c *Computer) RoundDeps() round.Deps {
 func (c *Computer) RunDeps(interval time.Duration, wakes syncvault.Wakes) syncvault.RunDeps {
 	return syncvault.RunDeps{
 		Round: round.NewRound(c.RoundDeps()), Clock: c.Clock, Jitter: stacktest.NewJitter(1), Interval: func() time.Duration { return interval }, Wakes: wakes,
-		Work: c.WireDeps().Changes.NewReadChanges(), Links: c.State, Stream: cloud.NewSnapshot(c.Clock.Now), SignIns: c.signIns,
+		Work: c.WireDeps().Changes.NewReadChanges(), Links: c.State, Stream: cloud.NewSnapshot(c.Clock.Now), SignIns: c.SignIns,
 	}
 }
 
@@ -439,16 +382,6 @@ func (c *Computer) PreviewDeps() preview.Deps {
 func (c *Computer) RestoreDeps() restore.VaultDeps {
 	shares := readshares.NewReadShares(c.ShareSources().Read)
 	return c.SyncDeps().Recovery.NewVaultDeps(commit.NewCommitRevisions(c.CommitDeps()), commit.NewCommitRemovals(c.CommitDeps()), shares)
-}
-
-// NewCloud returns the cloud adapter of this computer over the address, with the stream client that has no
-// timeout, both over the network link of this computer, and refresh as the way to sign in again.
-func (c *Computer) NewCloud(address string, refresh func(context.Context) error) *stacktest.Cloud {
-	return stacktest.NewCloudFor(cloud.Config{
-		Address: address, SignInAddress: c.Server.AccountURL, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network}, Token: c.GetToken, Roots: c.Roots, Now: c.Clock.Now,
-		Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Storage: nil, StorageTimeout: 0, Serials: nil,
-		Clock: stacktest.InstantClock{Clock: c.Clock}, Jitter: stacktest.NewJitter(0),
-	})
 }
 
 func (c *Computer) RotateDeps() rotatevaultkeys.Deps { return c.SyncDeps().Keys.NewRotateDeps() }

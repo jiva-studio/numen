@@ -97,12 +97,12 @@ func (h *SpyHost) GetNotes(id domain.VaultID) ports.Notes { return h.notes.GetNo
 func (h *SpyHost) Store(id domain.VaultID) ports.Store { return h.inner.Store(id) }
 
 func (h *SpyHost) GetTransfers(id domain.VaultID) ports.Transfers {
-	return &spyTransfers{spy: h, inner: h.inner.GetTransfers(id)}
+	return &spyTransfers{spy: h, id: id}
 }
 
 type spyTransfers struct {
-	spy   *SpyHost
-	inner ports.Transfers
+	spy *SpyHost
+	id  domain.VaultID
 }
 
 func (t *spyTransfers) ReadBytes(ctx context.Context, path string, start, length int64) (host.ByteRange, error) {
@@ -114,21 +114,21 @@ func (t *spyTransfers) ReadBytes(ctx context.Context, path string, start, length
 	if source != nil {
 		return source.ReadBytes(ctx, start, length)
 	}
-	return t.inner.ReadBytes(ctx, path, start, length)
+	return t.spy.inner.GetTransfers(t.id).ReadBytes(ctx, path, start, length)
 }
 
 func (t *spyTransfers) MoveFile(ctx context.Context, from, to string, baseline *domain.FileStat) (host.MoveFileResult, error) {
 	t.spy.mu.Lock()
 	t.spy.moves = append(t.spy.moves, MoveCall{From: from, To: to, Baseline: baseline})
 	t.spy.mu.Unlock()
-	return t.inner.MoveFile(ctx, from, to, baseline)
+	return t.spy.inner.GetTransfers(t.id).MoveFile(ctx, from, to, baseline)
 }
 
 func (t *spyTransfers) RemoveFile(ctx context.Context, path string, baseline *domain.FileStat) (host.RemoveFileResult, error) {
 	t.spy.mu.Lock()
 	t.spy.removes = append(t.spy.removes, RemoveCall{Path: path, Baseline: baseline})
 	t.spy.mu.Unlock()
-	return t.inner.RemoveFile(ctx, path, baseline)
+	return t.spy.inner.GetTransfers(t.id).RemoveFile(ctx, path, baseline)
 }
 
 func (t *spyTransfers) PlaceFile(ctx context.Context, name, path, expectedHash string, baseline *domain.FileStat) (domain.FileStat, error) {
@@ -140,7 +140,7 @@ func (t *spyTransfers) PlaceFile(ctx context.Context, name, path, expectedHash s
 	if before != nil {
 		before(call)
 	}
-	return t.inner.PlaceFile(ctx, name, path, expectedHash, baseline)
+	return t.spy.inner.GetTransfers(t.id).PlaceFile(ctx, name, path, expectedHash, baseline)
 }
 
 // RunBeforePlace runs the hook in every call of PlaceFile before the host gets it, as a change of the vault does that
