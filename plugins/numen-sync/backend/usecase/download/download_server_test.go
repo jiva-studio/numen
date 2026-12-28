@@ -155,7 +155,7 @@ func TestDownloadFile_ContinuesFromTheChunkItReachedAfterABreak(t *testing.T) {
 	w := newWorld(t)
 	stored, meta, source := w.publishBig(t, "Videos/Trip.bin", 3)
 	input := w.input(stored, meta)
-	w.c.Server.StopAfterDownloadBytes(t, 64<<20)
+	w.c.Server.BreakDownloadsAt(t, 40<<20)
 	name, err := w.use.Execute(t.Context(), input)
 	if err == nil || errors.Is(err, download.ErrIntegrity) {
 		t.Fatalf("error = %v, want a break that is not damage", err)
@@ -167,7 +167,7 @@ func TestDownloadFile_ContinuesFromTheChunkItReachedAfterABreak(t *testing.T) {
 	if size := int64(len(w.store.Files[name])); size != checkedint.ClampUint64ToInt64(kept[0].NextChunk)<<chunkLog2-8 {
 		t.Fatalf("staged size = %d, want the bytes of the %d chunks kept", size, kept[0].NextChunk)
 	}
-	w.c.Server.SetDown(false)
+	w.c.Server.RestoreDownloads(t)
 
 	if _, err := w.use.Execute(t.Context(), input); err != nil {
 		t.Fatal(err)
