@@ -1,0 +1,13 @@
+{
+  "reader.title": "EPUB Reader",
+  "book.loading": "Loading…",
+  "book.pages": "Pages",
+  "book.position": "{page} of {pages}",
+  "book.left": "{count, plural, one {{count} page left in chapter} other {{count} pages left in chapter}}",
+  "contents.name": "Contents",
+  "contents.show": "Show contents",
+  "contents.hide": "Hide contents",
+  "contents.find": "Find in contents",
+  "contents.empty": "No table of contents.",
+  "contents.printedPage": "Page {label}"
+}

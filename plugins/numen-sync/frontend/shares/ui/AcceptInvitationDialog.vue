@@ -9,14 +9,12 @@ import { getAcceptanceEndText } from '../lib/acceptanceEnd'
 import { getCodeText } from '../lib/code'
 import { getShortFingerprint } from '../lib/fingerprint'
 import type { AcceptanceView } from '../model/acceptance'
-import { SHARING_WORDS } from '../lib/sharingWords'
-import { WORDS } from '../../words'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ view: AcceptanceView }>()
 
 /* --------------------------------- State ---------------------------------- */
-const words = { ...WORDS, ...SHARING_WORDS }
 const isLink = computed(() => props.view.phase === 'link')
 const isWaiting = computed(
   () => props.view.phase === 'connecting' || props.view.phase === 'waiting',
@@ -38,15 +36,15 @@ function onAccept(): void {
 <template>
   <Dialog
     is-form
-    :label="words.acceptTitle"
-    :close-label="words.closeDialog"
-    :hint="words.acceptText"
+    :label="t('accept.title')"
+    :close-label="t('dialog.close')"
+    :hint="t('accept.text')"
     :step="view.phase"
     @submit="onAccept"
     @cancel="view.close"
   >
     <label v-if="isLink" class="sync-field">
-      <span class="sync-field__label">{{ words.linkField }}</span>
+      <span class="sync-field__label">{{ t('share.link') }}</span>
       <textarea
         class="sync-field__input sync-field__input--code"
         rows="4"
@@ -57,19 +55,22 @@ function onAccept(): void {
     </label>
     <p v-if="view.preview" class="sync-dialog__text" role="status">
       {{
-        words.invitedYou(getShortFingerprint(view.preview.ownerFingerprint), view.preview.folder)
+        t('accept.invitation', {
+          owner: getShortFingerprint(view.preview.ownerFingerprint),
+          folder: view.preview.folder,
+        })
       }}
     </p>
     <p v-if="view.phase === 'connecting'" class="sync-dialog__text" role="status">
       <Spinner class="sync-dialog__spinner" />
-      {{ words.connecting }}
+      {{ t('accept.connecting') }}
     </p>
     <div v-if="view.phase === 'waiting'" class="share-result" role="status">
-      <p class="sync-dialog__text">{{ words.codeText }}</p>
+      <p class="sync-dialog__text">{{ t('accept.codeText') }}</p>
       <p class="share-code">{{ getCodeText(view.code) }}</p>
       <p class="sync-dialog__text">
         <Spinner class="sync-dialog__spinner" />
-        {{ words.waitingForOwner }}
+        {{ t('accept.waiting') }}
       </p>
     </div>
     <p v-if="endText !== ''" class="sync-dialog__text" role="status">{{ endText }}</p>
@@ -79,16 +80,16 @@ function onAccept(): void {
     <template #actions>
       <template v-if="isLink">
         <Button type="button" variant="ghost" @click="view.close">
-          {{ canAccept ? words.decline : words.cancel }}
+          {{ canAccept ? t('share.decline') : t('dialog.cancel') }}
         </Button>
         <Button type="submit" :disabled="!canAccept">
-          {{ canAccept ? words.accept : words.join }}
+          {{ canAccept ? t('accept.accept') : t('accept.join') }}
         </Button>
       </template>
       <Button v-else-if="isWaiting" type="button" variant="ghost" @click="view.close">
-        {{ words.cancel }}
+        {{ t('dialog.cancel') }}
       </Button>
-      <Button v-else type="button" @click="view.close">{{ words.done }}</Button>
+      <Button v-else type="button" @click="view.close">{{ t('share.done') }}</Button>
     </template>
   </Dialog>
 </template>

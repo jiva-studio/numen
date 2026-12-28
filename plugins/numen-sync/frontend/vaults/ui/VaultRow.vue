@@ -6,7 +6,7 @@
  */
 import { computed } from 'vue'
 import type { VaultRowProps } from './VaultRow.types'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import { ProgressRing, splitLeadingEmoji } from '@numen/ui'
 import VaultSquare from './VaultSquare.vue'
 
@@ -22,7 +22,7 @@ const shownName = computed(() => splitLeadingEmoji(props.name))
 <template>
   <li class="vault-row" :class="`vault-row--${kind}`">
     <span v-if="isTransferring" class="vault-row__icon vault-row__icon--ring">
-      <ProgressRing :value="ring" :label="words.syncProgressName" />
+      <ProgressRing :value="ring" :label="t('vaults.progressLabel')" />
     </span>
     <VaultSquare v-else :kind="kind" :status="status" />
     <div class="vault-row__label">

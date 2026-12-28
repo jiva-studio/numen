@@ -5,7 +5,8 @@
 import { computed, useTemplateRef } from 'vue'
 import { Button } from '@numen/ui'
 import type { ReaderTabState } from '@numen/plugin-sdk'
-import { FAILURE_WORDS, WORDS, type TextFileFailure } from '../../words'
+import { t } from '../../lib/t'
+import type { TextFileFailure } from '../model/createTextFileEditor'
 import { useTextTab, type TextEditorDeps } from '../model/useTextTab'
 
 const props = defineProps<{
@@ -16,23 +17,23 @@ const props = defineProps<{
 const host = useTemplateRef<HTMLElement>('host')
 const file = useTextTab(props.state, props.deps, host)
 const failureText = computed(() =>
-  file.error.value ? FAILURE_WORDS[file.error.value as TextFileFailure] : '',
+  file.error.value ? t(`failure.${file.error.value as TextFileFailure}`) : '',
 )
 </script>
 
 <template>
   <div class="text-editor">
     <div v-if="file.isGone.value" class="caution" role="alert">
-      <span class="caution__text">{{ WORDS.gone }}</span>
-      <Button size="small" @click="file.keepMine">{{ WORDS.makeAgain }}</Button>
+      <span class="caution__text">{{ t('conflict.gone') }}</span>
+      <Button size="small" @click="file.keepMine">{{ t('conflict.makeAgain') }}</Button>
       <Button v-if="file.hasUnsavedText.value" size="small" @click="file.takeFile">
-        {{ WORDS.take }}
+        {{ t('conflict.take') }}
       </Button>
     </div>
     <div v-else-if="failureText" class="caution" role="alert">
       <span class="caution__text">{{ failureText }}</span>
       <Button v-if="file.hasUnsavedText.value" size="small" @click="file.takeFile">
-        {{ WORDS.take }}
+        {{ t('conflict.take') }}
       </Button>
     </div>
     <div ref="host" class="text-editor__pane" />

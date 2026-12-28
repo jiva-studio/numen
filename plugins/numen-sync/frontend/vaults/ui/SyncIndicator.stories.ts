@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import { createSyncState } from '../model/sync'
-import { WORDS } from '../../words'
+import { t } from '../../lib/t'
 import SyncIndicator from './SyncIndicator.vue'
 import { createStatusSource, NO_TRANSFER } from '../../testing/vaultFixture'
 import '../../styles.css'
@@ -59,13 +59,13 @@ export const Open: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Sync/ }))
-    const popover = await canvas.findByRole('dialog', { name: WORDS.vaultsTitle })
-    await expect(within(popover).getByText(WORDS.vaultsTitle)).toBeVisible()
+    const popover = await canvas.findByRole('dialog', { name: t('vaults.title') })
+    await expect(within(popover).getByText(t('vaults.title'))).toBeVisible()
     await expect(within(popover).getByText('Work')).toBeVisible()
     await expect(
-      within(popover).getByRole('progressbar', { name: WORDS.syncProgressName }),
+      within(popover).getByRole('progressbar', { name: t('vaults.progressLabel') }),
     ).toBeVisible()
-    await userEvent.click(within(popover).getByRole('button', { name: WORDS.close }))
+    await userEvent.click(within(popover).getByRole('button', { name: t('vaults.close') }))
     await expect(canvas.queryByRole('dialog')).toBeNull()
   },
 }
@@ -79,8 +79,8 @@ export const NotSyncing: Story = {
   }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const item = await canvas.findByRole('button', { name: WORDS.notSyncing })
-    await expect(canvas.queryByText(WORDS.syncedLabel)).toBeNull()
+    const item = await canvas.findByRole('button', { name: t('status.notSyncing') })
+    await expect(canvas.queryByText(t('badge.synced'))).toBeNull()
     await userEvent.click(item)
     const page = within(canvasElement.ownerDocument.body)
     await userEvent.click(await page.findByRole('button', { name: /Click to start syncing/ }))

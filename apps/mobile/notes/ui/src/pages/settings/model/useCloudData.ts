@@ -8,8 +8,8 @@ import { computed, ref, type Ref } from 'vue'
 import type { CloudDataApi } from '@/entities/cloud-data'
 import type { AccountChoice } from '@/entities/subscription'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import { createKnownValue, type KnownValue } from '@/shared/model/knownValue'
-import { WORDS } from '../words'
 
 export function useCloudData(
   api: CloudDataApi,
@@ -34,7 +34,7 @@ export function useCloudData(
     try {
       const done = await api.delete()
       if (done.ok) deleted.set(true)
-      else reportFailed(WORDS.cloudDataNotDeleted, done.error)
+      else reportFailed(t('settings.identity.cloudDataNotDeleted'), done.error)
     } finally {
       isBusy.value = false
     }

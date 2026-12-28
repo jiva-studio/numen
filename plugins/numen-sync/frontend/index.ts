@@ -31,7 +31,7 @@ import {
   type RemoteVault,
   type StatusStore,
 } from './vaults'
-import { WORDS as words } from './words'
+import { t } from './lib/t'
 import './styles.css'
 
 declare const __NUMEN_SHARING__: boolean
@@ -152,11 +152,11 @@ const registerCloudVault = (
 
 const getFailureText = (failure: unknown): string => {
   const text = formatErrorMessage(failure)
-  return text.trim() === '' ? words.syncFailed : text
+  return text.trim() === '' ? t('sync.failed') : text
 }
 
 const getOutcomeText = (kind: 'synced' | 'already'): string =>
-  kind === 'synced' ? words.syncStarted : words.syncedAlready
+  kind === 'synced' ? t('sync.started') : t('sync.already')
 
 const connectCloudCopy = async (
   dialogs: DialogHost,
@@ -174,11 +174,21 @@ const connectCloudCopy = async (
   const question = dialogs.open({
     component: ConfirmDialog,
     props: {
-      label: words.syncVaultTitle(choice.name),
-      text: words.notesDiffer(differCount),
-      closeLabel: words.closeDialog,
-      confirmText: words.useCloudCopy,
-      cancelText: words.cancel,
+      get label() {
+        return t('sync.title', { name: choice.name })
+      },
+      get text() {
+        return t('sync.notesDiffer', { count: differCount })
+      },
+      get closeLabel() {
+        return t('dialog.close')
+      },
+      get confirmText() {
+        return t('sync.useCloudCopy')
+      },
+      get cancelText() {
+        return t('dialog.cancel')
+      },
       onConfirm: () => {
         question.close()
         connect()
@@ -229,7 +239,7 @@ const registerSync = (
     const connect = (id: string): void => {
       finishSync(vaultsClient, vaultId, id)
         .then(() => {
-          host.ui.notices.show(words.syncStarted)
+          host.ui.notices.show(t('sync.started'))
           refreshStatus()
         })
         .catch(show)

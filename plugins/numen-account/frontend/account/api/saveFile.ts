@@ -1,5 +1,5 @@
 import { formatErrorMessage, ReportedError, type DialogHost } from '@numen/plugin-sdk'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 /** Writes the text of a file to a place the person chooses; answers that file, or undefined when the person chose none. */
 export type SaveFile = (name: string, content: string) => Promise<string | undefined>
@@ -10,19 +10,18 @@ export type SaveFile = (name: string, content: string) => Promise<string | undef
  */
 export function createSaveFile(dialogs: DialogHost | undefined): SaveFile {
   return async (name, content) => {
-    if (dialogs === undefined) throw new ReportedError(words.exportUnavailable)
+    if (dialogs === undefined) throw new ReportedError(t('export.unavailable'))
     try {
       const saved = await dialogs.saveText({
-        title: words.exportDialogTitle,
+        title: t('export.dialogTitle'),
         fileName: name,
         extension: '.json',
         content,
       })
       return saved?.path
     } catch (failure) {
-      throw Object.assign(new ReportedError(words.exportFailed(formatErrorMessage(failure))), {
-        cause: failure,
-      })
+      const reason = formatErrorMessage(failure)
+      throw Object.assign(new ReportedError(t('export.failed', { reason })), { cause: failure })
     }
   }
 }

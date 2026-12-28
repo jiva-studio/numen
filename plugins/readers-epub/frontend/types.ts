@@ -50,11 +50,6 @@ export interface Books {
   findOffset(path: string, cfi: string): Promise<number | null>
 }
 
-/** Localization words for book navigation. */
-export interface BookWords {
-  readonly page: string
-}
-
 /** Port for interacting with the rendered book element. */
 export interface BookHandle {
   measure(): void

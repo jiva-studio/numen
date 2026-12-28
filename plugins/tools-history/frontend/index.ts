@@ -5,9 +5,9 @@
 import { onScopeDispose } from 'vue'
 import { RotateCcwClock } from '@lucide/vue'
 import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
+import { t } from './lib/t'
 import { createHistoryView, PAGE_SIZE, type HistoryView } from './model/history'
 import HistoryTab from './ui/HistoryTab.vue'
-import { WORDS as words } from './words'
 import './styles.css'
 
 /** The tab kind id declared in `manifest.json`. */
@@ -19,7 +19,9 @@ export const OPEN_HISTORY_COMMAND = 'history.open'
 export function activate(plugin: PluginContext, host: HostServices): void {
   plugin.register.addTabKind<HistoryView>({
     kind: HISTORY_KIND,
-    title: words.title,
+    get title() {
+      return t('history.title')
+    },
     icon: RotateCcwClock,
     component: HistoryTab,
     isTool: true,

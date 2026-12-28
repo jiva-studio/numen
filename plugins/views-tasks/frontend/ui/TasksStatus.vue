@@ -10,7 +10,7 @@ import type { BackgroundTask } from '@numen/plugin-sdk'
 import { getStatusLabel, summarizeBatch, summarizeTasks } from '../lib/summary'
 import { type ChipState } from '../model/chipDisplay'
 import { useChipDisplay } from './useChipDisplay'
-import { WORDS as words } from '../lib/words'
+import { t } from '../lib/t'
 import TaskPopover from './TaskPopover.vue'
 import './tasksStatus.css'
 
@@ -39,8 +39,8 @@ const liveChip = computed<ChipState>(() => ({
 }))
 const chip = useChipDisplay(() => liveChip.value)
 const summaryText = computed(() => {
-  if (!chip.value.isActive) return words.idle
-  return `${chip.value.done} ${words.of} ${chip.value.total}`
+  if (!chip.value.isActive) return t('status.idle')
+  return t('status.progress', { done: chip.value.done, total: chip.value.total })
 })
 const label = computed(() => getStatusLabel(chip.value, summary.value.failedCount))
 
@@ -72,7 +72,7 @@ watch(
     data-tasks-status
     trigger-class="tasks-status__trigger"
     :tone="hasFailed ? 'alarm' : 'neutral'"
-    :title="words.title"
+    :title="t('tasks.title')"
     :label="label"
   >
     <template #trigger>

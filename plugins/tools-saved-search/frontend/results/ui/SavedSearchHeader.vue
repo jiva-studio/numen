@@ -3,7 +3,7 @@
  * Header of a saved search tab: title, run status dot, and query editor toggle.
  */
 import { Button } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import { EditIcon } from '../model/icons'
 import type { StatusView } from '../lib/view'
 import StatusDot from './StatusDot.vue'
@@ -36,7 +36,7 @@ function onToggleEditor() {
       variant="ghost"
       size="icon-small"
       class="saved-search__edit"
-      :aria-label="words.editQuery"
+      :aria-label="t('query.edit')"
       :aria-expanded="isEditing"
       :aria-controls="isEditing ? editorId : undefined"
       @click="onToggleEditor"

@@ -26,6 +26,7 @@ plugins/<name>/
 ├── Makefile, .golangci.yml, .golangci-structure.yml,
 │   eslint.config.js, numen-rules/, tsconfig.json      # copies of the files in plugins/.example/
 ├── README.md
+├── locales/                 # the texts shown to a person, one file per language: en.json, ru.json
 ├── testdata/api/            # JSON fixtures of the messages between frontend and backend; the tests of both sides read them
 ├── backend/                 # Go; package main in backend/main.go
 └── frontend/                # Vue and TypeScript; entry frontend/index.ts
@@ -77,7 +78,7 @@ A plugin has a backend, a frontend or both. A frontend-only plugin (`plugins/not
 | A message between frontend and backend                                               | A struct in `backend/api`, a type in the `api` segment of the frontend, and a JSON fixture in `testdata/api/` that the tests of both sides read                                                                                           |
 | A clock, the process environment, a network or file access | An adapter in `backend/internal/adapter/<technology>`, a method of a type that implements an interface the consuming package declares                                                                                                     |
 | A stylesheet                                                                         | `frontend/styles.css` using the tokens of `@numen/ui`; no literal colour or duration; sizes as `rem`/`em` literals or tokens, no `px` except a 1px hairline                                                                                                                                              |
-| A text shown to a person                                                             | `frontend/words.ts` (or the words module of the slice); a component receives text, it does not compose it                                                                                                                                 |
+| A text shown to a person                                                             | `locales/en.json` and the file of every other language beside it; `t` of `frontend/lib/t.ts` is called where the text is shown, and its result is never kept                                                                              |
 
 ## The backend
 
@@ -119,7 +120,6 @@ An engine (a PDF, OCR or ONNX runtime) is an adapter in `internal/adapter/<techn
 ```text
 frontend/
 ├── index.ts          # activate: builds the real parts, registers what the manifest declares
-├── words.ts          # the texts shown
 ├── types.ts          # types shared by the slices of this plugin
 ├── styles.css
 └── <slice>/          # a thing the plugin shows or does: deck, preset, reader
@@ -140,7 +140,7 @@ Inside a slice the imports run `ui` to `model` to `api` to `lib`: a segment impo
 - `lib/` holds pure functions over plain values. It imports no Vue, Pinia, `@vue/*`, component, or file of `ui`, `model` or `api` at any depth, and uses no `window`, `document`, `navigator`, `localStorage`, `Date.now()`, `new Date()`, `Math.random()`, `setTimeout` or `setInterval`. A type that `lib` and `api` both use is declared in `lib` or in `types.ts`, and `api` imports it.
 - `frontend/index.ts` builds the real parts (the wire adapter) and passes them to the model, so a test passes fakes. `activate` registers and returns.
 
-Two slices do not import each other, and a slice is imported only through its `index.ts`. A value two slices need is a pure function in `frontend/lib/`, a call to the backend in `frontend/api/`, a type in `frontend/types.ts`, a word in `frontend/words.ts`, or is written again in each slice. A component that two slices draw is written again in each, or lies in `@numen/ui`. What composes slices (a tab that draws a thread and a composer) lies in the root `ui/` and `model/` of the frontend, which reach a slice through its `index.ts`; a slice reaches neither. A slice holds its `index.ts` and the segments `ui`, `model`, `api`, `lib` and nothing else; `frontend/` holds `index.ts`, `words.ts`, `types.ts`, `styles.css`, the slices and the root `api`, `lib`, `model`, `ui`. The `boundaries/dependencies` rule of `plugins/.example/eslint.config.js` and the check `plugin-frontend-slices` of `tools/lint-layers` enforce this.
+Two slices do not import each other, and a slice is imported only through its `index.ts`. A value two slices need is a pure function in `frontend/lib/`, a call to the backend in `frontend/api/`, a type in `frontend/types.ts`, a text in `locales/`, or is written again in each slice. A component that two slices draw is written again in each, or lies in `@numen/ui`. What composes slices (a tab that draws a thread and a composer) lies in the root `ui/` and `model/` of the frontend, which reach a slice through its `index.ts`; a slice reaches neither. A slice holds its `index.ts` and the segments `ui`, `model`, `api`, `lib` and nothing else; `frontend/` holds `index.ts`, `types.ts`, `styles.css`, the slices and the root `api`, `lib`, `model`, `ui`. The `boundaries/dependencies` rule of `plugins/.example/eslint.config.js` and the check `plugin-frontend-slices` of `tools/lint-layers` enforce this.
 
 A component of general use belongs in `@numen/ui` (what plugins need goes into `@numen/ui`; what only applications need goes into `@numen/workbench`, which a plugin never imports), and is added there with the plugin that uses it first.
 

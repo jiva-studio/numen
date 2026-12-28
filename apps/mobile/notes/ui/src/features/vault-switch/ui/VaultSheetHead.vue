@@ -5,8 +5,8 @@
  */
 import { computed } from 'vue'
 import { Cloud } from '@lucide/vue'
+import { t } from '@/shared/lib/t'
 import type { useVaultListing } from '../model/useVaultListing'
-import { WORDS } from '../words'
 import VaultListStatus from './VaultListStatus.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -39,7 +39,7 @@ const isLoading = computed(
       @click="emit('open-settings')"
     >
       <Cloud class="vault-sheet-head__lead" :size="20" aria-hidden="true" />
-      {{ WORDS.turnOnSync }}
+      {{ t('vaults.turnOnSync') }}
     </button>
     <VaultListStatus
       v-if="isEmpty || problem"

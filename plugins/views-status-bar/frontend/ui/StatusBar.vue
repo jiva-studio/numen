@@ -4,7 +4,7 @@
  * `statusBar.right` at its end.
  */
 import type { CommandItem, SlotItem } from '@numen/plugin-sdk'
-import { WORDS as words } from '../lib/entries'
+import { t } from '../lib/t'
 import SlotRow from './SlotRow.vue'
 import './statusBar.css'
 
@@ -30,7 +30,7 @@ function onRun(command: string, itemId?: string, values?: Readonly<Record<string
 </script>
 
 <template>
-  <footer class="status-bar" role="region" :aria-label="words.bar">
+  <footer class="status-bar" role="region" :aria-label="t('bar.name')">
     <SlotRow
       place="statusBar.left"
       :entries="startEntries"

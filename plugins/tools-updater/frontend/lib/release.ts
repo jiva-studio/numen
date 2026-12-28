@@ -2,7 +2,7 @@
  * Words and dates the update popover shows for a release.
  */
 import type { Platform } from '../types'
-import { WORDS as words } from '../words'
+import { t } from './t'
 
 /** Formats an ISO 8601 timestamp for display; empty where the timestamp is missing or invalid. */
 export function formatReleaseDate(isoDate: string | undefined, locale: string = 'en-GB'): string {
@@ -14,12 +14,5 @@ export function formatReleaseDate(isoDate: string | undefined, locale: string = 
 
 /** The instruction to install an update on the platform. */
 export function getPlatformMessage(platform: Platform): string {
-  switch (platform) {
-    case 'windows':
-      return words.windowsMessage
-    case 'darwin':
-      return words.darwinMessage
-    case 'linux':
-      return words.linuxMessage
-  }
+  return t(`platform.${platform}`)
 }

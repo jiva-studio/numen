@@ -16,7 +16,7 @@ import {
 import { getNextGestureRoles, type GestureRole, type PlacedNode } from '../../../lib/layout/node'
 import type { PlexWidget } from '../../model/plexWidget'
 import { DEFAULT_BEHAVIOR } from '../../model/behavior'
-import { WORDS as words } from '../../../words'
+import { t } from '../../../lib/t'
 import { useAttention } from '../../model/useAttention'
 import { useNodeHandlers } from '../../model/useNodeHandlers'
 import { collectNodeViews } from '../../model/collectNodeViews'
@@ -115,7 +115,7 @@ const getRole = (node: PlacedNode): GestureRole => {
     :viewBox="viewBox"
     preserveAspectRatio="xMidYMid meet"
     role="group"
-    :aria-label="words.relatedNotes"
+    :aria-label="t('plex.relatedNotes')"
   >
     <defs v-if="look.showEdgeLabels">
       <template v-for="line in lines" :key="`along:${line.key}`">

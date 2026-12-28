@@ -9,7 +9,7 @@ import type { JsonValue } from '@numen/plugin-sdk'
 import { useFloor } from '../model/useFloor'
 import type { FloorClient } from '../model/types'
 import FloorDetails from './FloorDetails.vue'
-import { WORDS } from '../lib/words'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -36,20 +36,20 @@ function onRetry(): void {
 </script>
 
 <template>
-  <section class="flex flex-col gap-3" :aria-label="WORDS.title" data-testid="floor-panel">
+  <section class="flex flex-col gap-3" :aria-label="t('panel.title')" data-testid="floor-panel">
     <p
       v-if="status === 'loading'"
       class="text-small text-hushed"
       role="status"
       data-testid="floor-loading"
     >
-      {{ WORDS.loading }}
+      {{ t('panel.loading') }}
     </p>
 
     <div v-else-if="status === 'error'" class="flex flex-col gap-2" data-testid="floor-load-error">
-      <p class="text-small text-alarm" role="alert">{{ WORDS.loadFailed }} {{ loadError }}</p>
+      <p class="text-small text-alarm" role="alert">{{ t('panel.loadFailed') }} {{ loadError }}</p>
       <div>
-        <Button variant="outline" @click="onRetry">{{ WORDS.retry }}</Button>
+        <Button variant="outline" @click="onRetry">{{ t('panel.retry') }}</Button>
       </div>
     </div>
 

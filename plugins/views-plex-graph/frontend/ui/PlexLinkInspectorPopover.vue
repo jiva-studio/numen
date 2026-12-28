@@ -19,7 +19,7 @@ import {
   type SideKey,
 } from '../model/connectionDraft'
 import { usePopoverPosition } from '../model/usePopoverPosition'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import PlexLinkInspectorRow from './PlexLinkInspectorRow.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -103,7 +103,7 @@ function onDone() {
       <button
         type="button"
         class="plex-link-popover__close-btn"
-        :aria-label="words.cancel"
+        :aria-label="t('link.cancel')"
         :aria-describedby="closeTip.describedBy.value"
         @mouseenter="closeTip.open"
         @mouseleave="closeTip.close"
@@ -115,14 +115,14 @@ function onDone() {
       </button>
       <Teleport to="body">
         <Tooltip v-if="closeTip.at.value" :id="closeTip.id" :at="closeTip.at.value">
-          {{ words.cancel }}
+          {{ t('link.cancel') }}
         </Tooltip>
       </Teleport>
     </div>
 
     <div class="plex-link-popover__body">
       <div v-if="rows.length === 0" class="plex-link-popover__empty-state">
-        {{ words.linkWillBeRemoved }}
+        {{ t('link.willBeRemoved') }}
       </div>
       <!-- Keyed by place: the one row keeps its button and its focus while its
            record moves from one note to the other. -->
@@ -150,8 +150,8 @@ function onDone() {
         class="plex-link-popover__btn plex-link-popover__btn--add"
         @click="onAddReverse"
       >
-        <span>+ {{ rows.length === 0 ? words.addLink : words.addReverseDirection }}</span>
-        <span class="plex-link-popover__shortcut">{{ words.applyShortcut }}</span>
+        <span>+ {{ rows.length === 0 ? t('link.add') : t('link.addReverse') }}</span>
+        <span class="plex-link-popover__shortcut">{{ t('link.applyShortcut') }}</span>
       </button>
       <div v-else class="plex-link-popover__add-spacer" />
 
@@ -160,7 +160,7 @@ function onDone() {
         class="plex-link-popover__btn plex-link-popover__btn--done"
         @click="onDone"
       >
-        <span>{{ words.apply }}</span>
+        <span>{{ t('link.apply') }}</span>
         <span class="plex-link-popover__shortcut">↵</span>
       </button>
     </div>

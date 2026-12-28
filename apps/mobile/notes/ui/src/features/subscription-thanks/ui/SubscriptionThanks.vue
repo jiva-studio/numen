@@ -5,9 +5,9 @@
  * once.
  */
 import { FloatingButton } from '@numen/mobile-ui'
+import { t } from '@/shared/lib/t'
 import type { ConfettiFlight } from '../lib/confetti'
 import type { BoughtPlan } from '../lib/planNotes'
-import { WORDS } from '../words'
 import ConfettiLayer from './ConfettiLayer.vue'
 import PlanPlex from './PlanPlex.vue'
 
@@ -26,16 +26,16 @@ const SEED = 7
   <section class="numen subscription-thanks" data-testid="subscription-thanks">
     <div class="subscription-thanks__content">
       <PlanPlex :plan="plan" />
-      <h1 class="subscription-thanks__title">{{ WORDS.thankYou }}</h1>
-      <p class="subscription-thanks__line">{{ WORDS.planLine(plan.name) }}</p>
+      <h1 class="subscription-thanks__title">{{ t('thanks.title') }}</h1>
+      <p class="subscription-thanks__line">{{ t('thanks.planLine', { name: plan.name }) }}</p>
       <p v-if="date" class="subscription-thanks__line subscription-thanks__line--quiet">
-        {{ WORDS.renewsOn(date) }}
+        {{ t('thanks.renewsOn', { date }) }}
       </p>
     </div>
     <FloatingButton
       class="subscription-thanks__button"
       tone="accent"
-      :text="WORDS.done"
+      :text="t('thanks.done')"
       @click="emit('close')"
     />
     <ConfettiLayer :flight="FLIGHT" :seed="SEED" />

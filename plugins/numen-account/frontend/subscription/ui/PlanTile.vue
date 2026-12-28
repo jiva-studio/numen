@@ -3,7 +3,7 @@
  * One selectable plan tile inside the plan picker dialog.
  */
 import { getBilledText, type PlanOffer } from '../lib/subscriptionView'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
@@ -34,21 +34,21 @@ function onSelect(): void {
     :disabled="isCurrent"
     @click="onSelect"
   >
-    <span v-if="isCurrent" class="plan-tile__mark">{{ words.currentPlan }}</span>
+    <span v-if="isCurrent" class="plan-tile__mark">{{ t('plan.current') }}</span>
     <span v-else-if="isRecommendedAllowed && offer.isRecommended" class="plan-tile__mark">
-      {{ words.recommended }}
+      {{ t('plans.recommended') }}
     </span>
     <span class="plan-tile__name">{{ offer.name }}</span>
     <ul class="plan-tile__fits">
-      <li v-if="offer.usageMultiple">{{ words.planUsage(offer.usageMultiple) }}</li>
-      <li>{{ words.planStorage(offer.size) }}</li>
+      <li v-if="offer.usageMultiple">{{ t('plan.usage', { count: offer.usageMultiple }) }}</li>
+      <li>{{ t('plan.storage', { size: offer.size }) }}</li>
     </ul>
     <span class="plan-tile__cost">
       <span class="plan-tile__price">
         {{ offer.price }}&nbsp;
-        <small>{{ words.perMonth }}</small>
+        <small>{{ t('plan.perMonth') }}</small>
       </span>
-      <span class="plan-tile__billed">{{ getBilledText(offer) || words.billedMonthly }}</span>
+      <span class="plan-tile__billed">{{ getBilledText(offer) || t('plan.billedMonthly') }}</span>
     </span>
   </button>
 </template>

@@ -1,5 +1,4 @@
 import type { TextRange } from '@numen/ui'
-import type { BookWords } from './words'
 
 /** The props of the reader for one document of a book. */
 export interface BookProps {
@@ -13,7 +12,6 @@ export interface BookProps {
   otherHighlights?: readonly TextRange[]
   textSize?: number
   chapter?: string
-  words?: BookWords
 }
 
 export interface SettledBookProps {
@@ -27,5 +25,4 @@ export interface SettledBookProps {
   readonly otherHighlights: readonly TextRange[]
   readonly textSize: number
   readonly chapter: string
-  readonly words: BookWords
 }

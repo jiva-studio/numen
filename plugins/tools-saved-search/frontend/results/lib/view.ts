@@ -4,7 +4,7 @@
  * the words for no result; and the results a filter text and the hidden sources leave, and why none is
  * left.
  */
-import type { Words } from '../../words'
+import { t } from '../../lib/t'
 import { formatPlace, type PlaceFields } from './place'
 import { formatTime } from './time'
 
@@ -130,53 +130,54 @@ function getRunState(response: ResultsFields): RunState {
   return 'fresh'
 }
 
-function getLabel(state: RunState, response: ResultsFields, words: Words): string {
-  if (state === 'running') return response.computedAt === '' ? words.computing : words.updating
-  if (state === 'failed') return words.failed
-  if (state === 'stale') return words.stale
-  if (state === 'warned') return words.withWarnings
-  return words.upToDate
+function getLabel(state: RunState, response: ResultsFields): string {
+  if (state === 'running')
+    return t(response.computedAt === '' ? 'state.computing' : 'state.updating')
+  if (state === 'failed') return t('state.failed')
+  if (state === 'stale') return t('state.stale')
+  if (state === 'warned') return t('state.withWarnings')
+  return t('state.upToDate')
 }
 
-function getFacts(response: ResultsFields, words: Words, locale: string): StatusFact[] {
+function getFacts(response: ResultsFields, locale: string): StatusFact[] {
   const facts: StatusFact[] = []
   if (response.computedAt !== '') {
     facts.push({
-      label: words.computed,
+      label: t('status.computed'),
       value: formatTime(response.computedAt, locale),
       at: response.computedAt,
     })
-    facts.push({ label: words.results, value: String(response.results.length), at: '' })
+    facts.push({ label: t('status.results'), value: String(response.results.length), at: '' })
   }
   if (isLastRunFailed(response))
     facts.push({
-      label: words.failedAt,
+      label: t('status.failedAt'),
       value: formatTime(response.failedAt, locale),
       at: response.failedAt,
     })
   return facts
 }
 
-function getStatus(response: ResultsFields, words: Words, locale: string): StatusView {
+function getStatus(response: ResultsFields, locale: string): StatusView {
   const state = getRunState(response)
   return {
     state,
-    label: getLabel(state, response, words),
-    facts: getFacts(response, words, locale),
+    label: getLabel(state, response),
+    facts: getFacts(response, locale),
     errors: isLastRunFailed(response) && response.failure !== '' ? [response.failure] : [],
     warnings: response.warnings,
     locale,
   }
 }
 
-function getItem(result: ResultFields, index: number, words: Words): ResultItemView {
+function getItem(result: ResultFields, index: number): ResultItemView {
   const isWholeFile = result.isWholeFile === true
   return {
     index,
     source: result.path,
     title: result.title,
     path: !isWholeFile && result.title === getFileStem(result.path) ? '' : result.path,
-    place: isWholeFile ? '' : formatPlace(result.place, words),
+    place: isWholeFile ? '' : formatPlace(result.place),
     text: isWholeFile ? '' : (result.text ?? ''),
     kind: result.kind,
     isWholeFile,
@@ -192,16 +193,16 @@ function getSources(results: readonly ResultFields[]): SourceView[] {
   return [...sources.values()]
 }
 
-/** Computes what the tab draws for the answer, with the words and the locale of the person. */
-export function getResultsView(response: ResultsFields, words: Words, locale: string): ResultsView {
+/** Computes what the tab draws for the answer, with the locale of the person. */
+export function getResultsView(response: ResultsFields, locale: string): ResultsView {
   const isEmpty = response.computedAt !== '' && response.results.length === 0
   return {
     title: response.title,
     query: response.query,
-    status: getStatus(response, words, locale),
-    items: response.results.map((result, index) => getItem(result, index, words)),
+    status: getStatus(response, locale),
+    items: response.results.map((result, index) => getItem(result, index)),
     sources: getSources(response.results),
-    emptyText: isEmpty ? words.noMatch : '',
+    emptyText: isEmpty ? t('results.noMatch') : '',
   }
 }
 
@@ -241,13 +242,16 @@ export function getFilterEmpty(
   sources: readonly SourceView[],
   hidden: ReadonlySet<string>,
   filter: string,
-  words: Words,
 ): FilterEmptyView {
   if (sources.every((source) => hidden.has(source.path)))
-    return { reason: 'sources', text: words.allSourcesHidden, actionText: words.showAllSources }
+    return {
+      reason: 'sources',
+      text: t('results.allSourcesHidden'),
+      actionText: t('sources.showAll'),
+    }
   return {
     reason: 'filter',
-    text: words.noFilterMatch(filter.trim()),
-    actionText: words.clearFilter,
+    text: t('results.noFilterMatch', { filter: filter.trim() }),
+    actionText: t('filter.clear'),
   }
 }

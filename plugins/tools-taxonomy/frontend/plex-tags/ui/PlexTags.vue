@@ -3,7 +3,6 @@
 import { computed, watch } from 'vue'
 import { Tooltip, useTooltip } from '@numen/ui'
 import { getTagColor } from '../../lib/color'
-import { getRestText } from '../../lib/words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ tags: readonly string[] }>()
@@ -62,7 +61,7 @@ function onLeaveMore() {
       @focus="onEnterMore"
       @blur="onLeaveMore"
     >
-      {{ getRestText(rest) }}
+      +{{ rest }}
     </span>
     <Teleport to="body">
       <Tooltip v-if="tip.at.value && rest > 0" :id="tip.id" :at="tip.at.value">

@@ -1,0 +1,13 @@
+{
+  "reader.title": "Просмотр PDF",
+  "document.loading": "Загрузка…",
+  "document.unavailable": "Просмотр PDF недоступен, или в документе нет страниц",
+  "document.pages": "Страницы",
+  "page.name": "Страница {number}",
+  "page.failed": "Не удалось загрузить страницу",
+  "toolbar.back": "Предыдущая страница",
+  "toolbar.next": "Следующая страница",
+  "toolbar.page": "Страница",
+  "toolbar.zoomIn": "Увеличить",
+  "toolbar.zoomOut": "Уменьшить"
+}

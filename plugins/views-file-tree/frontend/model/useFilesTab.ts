@@ -14,7 +14,7 @@ import {
 import { resolveDropFolder, ROOT } from './useFileTree'
 import { CREATE_FOLDER, CREATE_NOTE, TRASH_FILE } from '../lib/menu'
 import { resolveRenamePath } from './rename'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import type {
   DropPosition,
   Entry,
@@ -56,7 +56,7 @@ function createFileMoves(list: FileTree, deps: FilesTabDeps) {
     }
 
     if (conflictedNames.length > 0)
-      deps.window.showError(`${words.taken} ${conflictedNames.join(', ')}`)
+      deps.window.showError(t('files.notMoved', { names: conflictedNames.join(', ') }))
     await list.sync.refresh()
   }
 
@@ -99,7 +99,11 @@ const getMenuTarget = (
 const CREATED_COMMANDS: ReadonlySet<string> = new Set([CREATE_NOTE, CREATE_FOLDER])
 
 /** The words of the rows the menu writes itself. */
-const MENU_WORDS = { loadingText: words.loadingItems }
+const MENU_WORDS = {
+  get loadingText() {
+    return t('menu.loading')
+  },
+}
 
 /** What the menu of the tree is over: where it was requested, and the target of its commands. */
 interface FileMenuTarget {

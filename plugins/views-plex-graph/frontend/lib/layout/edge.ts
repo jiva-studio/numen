@@ -1,4 +1,5 @@
 import type { EdgeArrow, PlexEdge } from '../plexGraph'
+import { t } from '../t'
 import type { Position } from './node'
 
 /**
@@ -73,8 +74,10 @@ export const buildEdgeKey = (edge: PlexEdge): string =>
 /** What a line is, by the titles of the two notes it joins and the notes its arrowheads point at: "Line from Harbour to Quay, arrow to Quay". */
 export const createEdgeLabel = (edge: PlexEdge, titleOf: (id: string) => string): string => {
   const [from, to] = [titleOf(edge.from), titleOf(edge.to)]
-  const arrows = (edge.arrows ?? []).map((end) => `, arrow to ${end === 'to' ? to : from}`)
-  return `Line from ${from} to ${to}${arrows.join('')}`
+  const [first, second] = (edge.arrows ?? []).map((end) => (end === 'to' ? to : from))
+  if (first === undefined) return t('line.label', { from, to })
+  if (second === undefined) return t('line.arrow', { from, to, first })
+  return t('line.arrows', { from, to, first, second })
 }
 
 const getPoint = (edge: EdgeCurve, t: number): Position => {

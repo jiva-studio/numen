@@ -11,7 +11,7 @@ import { getIndentUnit, indentString, syntaxHighlighting } from '@codemirror/lan
 import type { Extension, StateCommand } from '@codemirror/state'
 import { setDiagnostics } from '@codemirror/lint'
 import { drawSelection, EditorView, highlightActiveLine, keymap, tooltips } from '@codemirror/view'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import {
   createQueryCompletion,
   getQueryDiagnostics,
@@ -94,7 +94,7 @@ function createQueryExtensions(
       { key: 'Shift-Alt-f', run: formatDocument },
     ]),
     EditorView.lineWrapping,
-    EditorView.contentAttributes.of({ 'aria-label': words.queryField }),
+    EditorView.contentAttributes.of(() => ({ 'aria-label': t('query.name') })),
     typingListener,
   ]
 }

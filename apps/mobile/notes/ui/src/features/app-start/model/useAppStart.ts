@@ -2,7 +2,7 @@ import { onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
 import { watchScreenShown } from '@/shared/api/screen'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** The text of a failure that carries no message of its own. */
 const NO_MESSAGE = formatError(new Error())
@@ -38,7 +38,7 @@ export function useAppStart<T>(start: () => Promise<T>, watch: CoreWatch<T>) {
   function fail(why: unknown): void {
     value.value = null
     const text = formatError(why)
-    errorMessage.value = text === NO_MESSAGE ? WORDS.noAnswer : text
+    errorMessage.value = text === NO_MESSAGE ? t('appStart.noAnswer') : text
   }
 
   async function startApp(): Promise<void> {

@@ -1,0 +1,6 @@
+{
+  "tags.title": "Tags",
+  "tags.placeholder": "Tag",
+  "tags.create": "Create {name}",
+  "tags.noteCount": "{count, plural, one {# note} other {# notes}}"
+}

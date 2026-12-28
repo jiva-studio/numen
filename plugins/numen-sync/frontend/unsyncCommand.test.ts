@@ -11,7 +11,7 @@ import type { Vault, VaultsClient } from './vaults/api/vaults'
 import EndSyncDialog from './vaults/ui/EndSyncDialog.vue'
 import { NO_TRANSFER } from './testing/vaultFixture'
 import { registerUnsync } from './ui/unsyncCommand'
-import { WORDS } from './words'
+import { t } from './lib/t'
 
 const WORK = { id: 'v1', name: 'Work' }
 
@@ -130,7 +130,7 @@ describe('the command "Stop syncing this vault"', () => {
     await runCommand(host, createClients(vaults))
 
     expect(dialogs.getOpened()).toHaveLength(0)
-    expect(showNotice).toHaveBeenCalledExactlyOnceWith(WORDS.notSyncedHere)
+    expect(showNotice).toHaveBeenCalledExactlyOnceWith(t('sync.notSynced'))
   })
 
   it('shows a notice when the window has no vaults', async () => {
@@ -139,7 +139,7 @@ describe('the command "Stop syncing this vault"', () => {
 
     await runCommand(host, createClients([createVault()]))
 
-    expect(showNotice).toHaveBeenCalledExactlyOnceWith(WORDS.notSyncedHere)
+    expect(showNotice).toHaveBeenCalledExactlyOnceWith(t('sync.notSynced'))
   })
 
   it('does nothing when the host has no dialogs', async () => {

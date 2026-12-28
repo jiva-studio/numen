@@ -2,7 +2,7 @@
 /**
  * Body of the saved search run status tooltip: facts, errors, and warnings.
  */
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import { formatRelativeTime } from '../lib/time'
 import type { StatusFact, StatusView } from '../lib/view'
 
@@ -35,7 +35,7 @@ function getValue(fact: StatusFact): string {
     v-if="status.errors.length > 0"
     class="saved-search__tooltip-section saved-search__tooltip-section--error"
   >
-    <h3 class="saved-search__tooltip-heading">{{ words.error }}</h3>
+    <h3 class="saved-search__tooltip-heading">{{ t('status.error') }}</h3>
     <ul v-if="status.errors.length > 1" class="saved-search__tooltip-list">
       <li v-for="error in status.errors" :key="error">{{ error }}</li>
     </ul>
@@ -46,7 +46,7 @@ function getValue(fact: StatusFact): string {
     class="saved-search__tooltip-section saved-search__tooltip-section--warning"
   >
     <h3 class="saved-search__tooltip-heading">
-      {{ status.warnings.length > 1 ? words.warnings : words.warning }}
+      {{ status.warnings.length > 1 ? t('status.warnings') : t('status.warning') }}
     </h3>
     <ul v-if="status.warnings.length > 1" class="saved-search__tooltip-list">
       <li v-for="warning in status.warnings" :key="warning">{{ warning }}</li>

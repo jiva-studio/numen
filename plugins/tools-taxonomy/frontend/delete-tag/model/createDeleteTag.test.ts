@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createApi, type Api, type CommandNote } from '@numen/plugin-sdk'
+import { setLanguage } from '@numen/ui'
 import { createDeleteTag } from './createDeleteTag'
 
 const NOTE: CommandNote = {
@@ -37,6 +38,10 @@ const MAP = {
   'c.md': ['Quay'],
 }
 
+afterEach(() => {
+  setLanguage('en')
+})
+
 describe('the command Delete tag', () => {
   it('lists each tag once with the number of notes that have it', async () => {
     const { api } = createFakeApi(MAP)
@@ -49,6 +54,21 @@ describe('the command Delete tag', () => {
       { id: 'Sea', title: 'Sea', detail: '1 note' },
       { id: 'Sea/Deep', title: 'Sea/Deep', detail: '1 note' },
     ])
+  })
+
+  it('shows the number of notes in the open list in Russian when the language changes to Russian', async () => {
+    const { api } = createFakeApi({
+      'a.md': ['Port', 'Quay', 'Sea'],
+      'b.md': ['Quay', 'Sea'],
+      'c.md': ['Sea'],
+      'd.md': ['Sea'],
+      'e.md': ['Sea'],
+    })
+    const items = await createDeleteTag({ api }).listItems(NOTE)
+
+    setLanguage('ru')
+
+    expect(items.map((one) => one.detail)).toStrictEqual(['1 заметка', '2 заметки', '5 заметок'])
   })
 
   it('removes the tag from every note that has it in one write', async () => {

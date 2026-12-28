@@ -9,6 +9,7 @@ import {
 } from '@codemirror/view'
 import type { EditorSettings } from '@numen/plugin-sdk'
 import { getMonotonicNow } from '@numen/ui'
+import { t } from '../../lib/t'
 
 /** The text an editor shows, with `\n` between its lines. */
 interface TextDocument {
@@ -67,7 +68,7 @@ export function createTextView(
         numbers.of(getLineNumbers(initial)),
         wrap.of(getWrap(initial)),
         theme,
-        EditorView.contentAttributes.of({ 'aria-label': 'Text' }),
+        EditorView.contentAttributes.of(() => ({ 'aria-label': t('editor.name') })),
         EditorView.domEventHandlers({
           compositionend: () => {
             composedAt = getMonotonicNow()

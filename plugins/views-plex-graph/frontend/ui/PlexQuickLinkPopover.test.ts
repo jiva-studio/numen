@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SEARCH_DEBOUNCE_MS } from '../model/searchDebounce'
 import PlexQuickLinkPopover from './PlexQuickLinkPopover.vue'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 describe('PlexQuickLinkPopover component', () => {
   beforeEach(() => {
@@ -37,9 +37,9 @@ describe('PlexQuickLinkPopover component', () => {
   it('names the field it is typed into and the list it opens', () => {
     const wrapper = mountPopover()
 
-    expect(wrapper.get('input').attributes('aria-label')).toBe(words.quickLinkPlaceholder)
+    expect(wrapper.get('input').attributes('aria-label')).toBe(t('quickLink.placeholder'))
     expect(wrapper.get('[data-numen-searchable-list]').attributes('aria-label')).toBe(
-      words.quickLinkLabel,
+      t('quickLink.label'),
     )
     wrapper.unmount()
   })

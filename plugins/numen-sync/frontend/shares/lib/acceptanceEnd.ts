@@ -1,21 +1,21 @@
 /**
  * Pure formatting of the terminal status message for an invitation acceptance flow.
  */
-import { SHARING_WORDS } from './sharingWords'
+import { t } from '../../lib/t'
 
 /** Returns the status copy for a completed or failed acceptance phase, or empty while in progress. */
 export function getAcceptanceEndText(phase: string, reason: string): string {
   switch (phase) {
     case 'received':
-      return SHARING_WORDS.receivedDone
+      return t('accept.received')
     case 'declined':
-      return SHARING_WORDS.declinedText
+      return t('accept.declined')
     case 'used':
-      return SHARING_WORDS.usedText
+      return t('accept.used')
     case 'expired':
-      return SHARING_WORDS.expiredText
+      return t('accept.expired')
     case 'failed':
-      return reason === '' ? SHARING_WORDS.failedText : reason
+      return reason === '' ? t('accept.failed') : reason
     default:
       return ''
   }

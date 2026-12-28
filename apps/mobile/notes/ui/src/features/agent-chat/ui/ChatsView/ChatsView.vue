@@ -2,12 +2,12 @@
 import { computed, useTemplateRef } from 'vue'
 import { Plus, SlidersHorizontal } from '@lucide/vue'
 import { EmptyState, ListRow, TextField } from '@numen/mobile-ui'
+import { t } from '@/shared/lib/t'
 import type { ChatListRow } from '../../lib/chatList'
 import type { ChatTarget } from '../../lib/replyLinks'
 import type { useChatArchive } from '../../model/useChatArchive'
 import { useChatListLoading } from '../../model/useChatListLoading'
 import { useChatSearch } from '../../model/useChatSearch'
-import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -51,14 +51,14 @@ function onMenu(row: ChatListRow): void {
 <template>
   <div ref="scroller" class="chats-view" @scroll.passive="onScroll">
     <header class="chats-view__header">
-      <h1 class="chats-view__title">{{ WORDS.chats }}</h1>
-      <button type="button" :aria-label="WORDS.chatOptions" @click="emit('options')">
+      <h1 class="chats-view__title">{{ t('chat.chats') }}</h1>
+      <button type="button" :aria-label="t('chat.chatOptions')" @click="emit('options')">
         <SlidersHorizontal :size="19" aria-hidden="true" />
       </button>
       <button
         type="button"
         class="chats-view__new"
-        :aria-label="WORDS.newChat"
+        :aria-label="t('chat.newChat')"
         @click="emit('new-chat')"
       >
         <Plus :size="20" aria-hidden="true" />
@@ -67,8 +67,8 @@ function onMenu(row: ChatListRow): void {
     <TextField
       v-model="query"
       is-search
-      :label="WORDS.searchChats"
-      :placeholder="WORDS.searchChats"
+      :label="t('chat.searchChats')"
+      :placeholder="t('chat.searchChats')"
     />
     <div
       class="chats-view__list"
@@ -78,7 +78,7 @@ function onMenu(row: ChatListRow): void {
     >
       <EmptyState class="chats-view__note" v-if="failure" :title="failure" />
       <button v-if="failure && !term" type="button" @click="archive.catalogue.load()">
-        {{ WORDS.retry }}
+        {{ t('chat.retry') }}
       </button>
       <ListRow
         v-for="row in rows"
@@ -93,7 +93,7 @@ function onMenu(row: ChatListRow): void {
       <EmptyState
         class="chats-view__note"
         v-if="term && !pending && !failure && !rows.length"
-        :title="WORDS.noMatches"
+        :title="t('chat.noMatches')"
       />
       <button
         v-for="chat in term ? [] : chats"
@@ -110,7 +110,7 @@ function onMenu(row: ChatListRow): void {
       <EmptyState
         class="chats-view__note"
         v-if="!term && archive.catalogue.page.value && !chats.length && !failure"
-        :title="WORDS.noChats"
+        :title="t('chat.noChats')"
       />
     </div>
   </div>

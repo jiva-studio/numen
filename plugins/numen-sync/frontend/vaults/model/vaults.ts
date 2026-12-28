@@ -7,7 +7,7 @@ import {
   type VaultsClient,
 } from '../api/vaults'
 import { vaultsClient } from '../api/wire'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import { getErrorMessage, isServerAway } from '../../api/failure'
 import { createPoller, GLOBAL_TIMER, type Timer } from '../../api/polling'
 import type { StatusStore } from './statusStore'
@@ -49,10 +49,12 @@ async function readCloud(client: VaultsClient): Promise<CloudList> {
   try {
     return { vaults: (await client.listRemoteVaults()).vaults, problem: '' }
   } catch (failure) {
-    const reason = getErrorMessage(failure)
-    return { vaults: [], problem: reason === '' ? '' : words.cloudNotListed(reason) }
+    return { vaults: [], problem: getErrorMessage(failure) }
   }
 }
+
+const getCloudProblem = (reason: string): string =>
+  reason === '' ? '' : t('vaults.cloudNotListed', { reason })
 
 interface VaultsRead {
   readonly hasIdentity: boolean
@@ -79,7 +81,7 @@ interface VaultsShown {
   readonly isReachable: Ref<boolean>
   readonly vaults: Ref<readonly Vault[]>
   readonly remote: Ref<readonly RemoteVault[]>
-  readonly cloudProblem: Ref<string>
+  readonly cloudFailure: Ref<string>
   readonly status: Ref<VaultsStatus>
   readonly error: Ref<string>
   readonly hasVault: Ref<boolean>
@@ -87,7 +89,7 @@ interface VaultsShown {
 
 function showCloud(shown: VaultsShown, cloud: CloudList): void {
   shown.remote.value = cloud.vaults
-  shown.cloudProblem.value = cloud.problem
+  shown.cloudFailure.value = cloud.problem
 }
 
 function showVaults(shown: VaultsShown, read: VaultsRead): void {
@@ -194,7 +196,7 @@ export function useVaults(options: UseVaultsOptions) {
   } = options
   const vaults = shallowRef<readonly Vault[]>([])
   const remote = shallowRef<readonly RemoteVault[]>([])
-  const cloudProblem = ref('')
+  const cloudFailure = ref('')
   const status = ref<VaultsStatus>('loading')
   const error = ref('')
   const hasIdentity = ref(true)
@@ -214,7 +216,7 @@ export function useVaults(options: UseVaultsOptions) {
     isReachable,
     vaults,
     remote,
-    cloudProblem,
+    cloudFailure,
     status,
     error,
     hasVault,
@@ -258,7 +260,7 @@ export function useVaults(options: UseVaultsOptions) {
       skeletonRows: computed(() => knownRowCount.value),
       freeVaults,
       cloudVaults,
-      cloudProblem,
+      cloudProblem: computed(() => getCloudProblem(cloudFailure.value)),
       canGetFromCloud,
       pendingConfirm: connection.pendingConfirm,
       ...removal.state,

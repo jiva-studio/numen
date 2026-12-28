@@ -3,13 +3,13 @@
 import { computed } from 'vue'
 import { WaveFill } from '@numen/mobile-ui'
 import { getResetDay, type Usage } from '@/entities/usage'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ usage: Usage }>()
 
 /* --------------------------------- State ---------------------------------- */
-const label = computed(() => WORDS.usage(props.usage.percent, getResetDay(props.usage)))
+const label = computed(() => t('vaults.usage', { percent: props.usage.percent, day: getResetDay(props.usage) }))
 </script>
 
 <template>

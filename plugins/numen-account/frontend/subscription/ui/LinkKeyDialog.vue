@@ -5,7 +5,7 @@
  */
 import { ExternalLink } from '@lucide/vue'
 import { Button, Dialog } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 defineProps<{ problem: string; isLinking: boolean }>()
 
@@ -17,6 +17,10 @@ const emit = defineEmits<{
   (event: 'cancel'): void
 }>()
 
+const KEY_DOCS_URL = 'https://docs.numen.md/subscribe-sync/'
+const LOST_KEY_URL = 'https://numen.md/pro/key'
+const KEY_PLACEHOLDER = 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX'
+
 function onSubmit(): void {
   if (typed.value.trim() !== '') emit('link')
 }
@@ -24,16 +28,16 @@ function onSubmit(): void {
 
 <template>
   <Dialog
-    :label="words.haveKey"
-    :close-label="words.closeDialog"
+    :label="t('key.have')"
+    :close-label="t('dialog.close')"
     size="lg"
     is-form
     @submit="onSubmit"
     @cancel="emit('cancel')"
   >
-    <p class="key-intro">{{ words.keyIntro }}</p>
+    <p class="key-intro">{{ t('key.intro') }}</p>
     <div class="sync-field">
-      <label class="sync-field__label" for="link-key-field">{{ words.licenseKey }}</label>
+      <label class="sync-field__label" for="link-key-field">{{ t('key.title') }}</label>
       <div class="sync-field__line">
         <input
           id="link-key-field"
@@ -43,27 +47,27 @@ function onSubmit(): void {
           autocomplete="off"
           autocapitalize="characters"
           spellcheck="false"
-          :placeholder="words.keyPlaceholder"
+          :placeholder="KEY_PLACEHOLDER"
           :aria-invalid="problem !== ''"
         />
       </div>
       <p v-if="problem !== ''" role="alert" class="subscription__problem">{{ problem }}</p>
     </div>
     <template #actions>
-      <button type="button" class="key-docs" @click="emit('open-page', words.keyDocsUrl)">
-        {{ words.aboutKeys }}
+      <button type="button" class="key-docs" @click="emit('open-page', KEY_DOCS_URL)">
+        {{ t('key.about') }}
         <ExternalLink :size="12" aria-hidden="true" />
       </button>
       <button
         type="button"
         class="key-docs key-docs--last"
-        @click="emit('open-page', words.lostKeyUrl)"
+        @click="emit('open-page', LOST_KEY_URL)"
       >
-        {{ words.lostKey }}
+        {{ t('key.lost') }}
         <ExternalLink :size="12" aria-hidden="true" />
       </button>
       <Button type="submit" :disabled="isLinking || typed.trim() === ''">
-        {{ isLinking ? words.linkingKey : words.linkKey }}
+        {{ isLinking ? t('key.linking') : t('key.link') }}
       </Button>
     </template>
   </Dialog>

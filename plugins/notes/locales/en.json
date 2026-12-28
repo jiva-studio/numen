@@ -1,0 +1,11 @@
+{
+  "note.title": "Note",
+  "conflict.gone": "Saving paused: the note was removed from the vault. Your text is kept.",
+  "conflict.makeAgain": "Recreate it",
+  "conflict.take": "Use disk version",
+  "banner.dismiss": "Dismiss banner",
+  "editor.placeholder": "Write",
+  "editor.name": "Editor",
+  "editor.keys": "Tab indents. Press Escape, then Tab, to leave the editor.",
+  "links.heading": "heading"
+}

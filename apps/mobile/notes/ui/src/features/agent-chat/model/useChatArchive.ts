@@ -2,9 +2,9 @@ import type { chathistory } from '@numen/plugin-sdk/contracts'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { shallowRef, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
+import { t } from '@/shared/lib/t'
 import type { Chat, ChatTurn, RunReplies } from '../lib/chat'
 import { isSameTranscript, restoreRuns } from './restoreRuns'
-import { WORDS } from '../words'
 import { formatChatDate, type ChatSearch } from '../lib/chatList'
 import { useChatCatalogue } from './useChatCatalogue'
 
@@ -18,7 +18,7 @@ function readTurn(message: chathistory.SavedMessage, previous: readonly ChatTurn
   const local = previous.find((turn) => turn.messageId === message.messageId)
   const text =
     [message.text, message.error].filter(Boolean).join('\n') ||
-    (message.isInterrupted || message.status === 'interrupted' ? WORDS.chatInterrupted : '')
+    (message.isInterrupted || message.status === 'interrupted' ? t('chat.chatInterrupted') : '')
   const interruption = message.isInterrupted ? { runId: message.runId } : undefined
   return {
     ...(local?.run === message.runId ? local : {}),
@@ -46,10 +46,10 @@ function readSelectedPage(
 ): Result<OpenPage, string> {
   if (!result.ok)
     return asFailure(
-      result.error.code === 'not_found' ? WORDS.chatUnavailable : result.error.message,
+      result.error.code === 'not_found' ? t('chat.chatUnavailable') : result.error.message,
     )
   if (messageId && !result.value.messages.some((message) => message.messageId === messageId))
-    return asFailure(WORDS.chatUnavailable)
+    return asFailure(t('chat.chatUnavailable'))
   return result
 }
 
@@ -143,12 +143,12 @@ export function useChatArchive(
     const request = ++openRequest
     const previous = chats.value.find((chat) => chat.id === selection.chatId)
     const result = await history.getMessages({ ...selection, limit: PAGE_SIZE })
-    if (request !== openRequest || !isCurrent()) return asFailure(WORDS.chatSelectionChanged)
+    if (request !== openRequest || !isCurrent()) return asFailure(t('chat.chatSelectionChanged'))
     const page = readSelectedPage(result, selection.messageId)
     if (!page.ok) return page
     const current = chats.value.find((chat) => chat.id === selection.chatId)
     if (!isSameTranscript(previous?.turns, current?.turns))
-      return asFailure(WORDS.chatSelectionChanged)
+      return asFailure(t('chat.chatSelectionChanged'))
     const chat = readChat(page.value, chats.value)
     show(chat, page.value.hasEarlier, page.value.hasLater)
     restore(page.value)
@@ -172,7 +172,7 @@ export function useChatArchive(
     search: (query: string, signal: AbortSignal) =>
       search
         ? search(query, signal)
-        : Promise.resolve(asFailure({ error: 'unavailable', message: WORDS.chatUnavailable })),
+        : Promise.resolve(asFailure({ error: 'unavailable', message: t('chat.chatUnavailable') })),
     open,
     readTarget: (
       target: { readonly chatId: string; readonly messageId?: string },

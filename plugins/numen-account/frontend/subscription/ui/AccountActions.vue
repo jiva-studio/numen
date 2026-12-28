@@ -8,7 +8,7 @@
 import { computed, ref } from 'vue'
 import { ArrowLeftRight, WalletCards } from '@lucide/vue'
 import { CardAction } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import { getStartPeriod, type PlanOffer, type PlanPick } from '../lib/subscriptionView'
 import type { AccountActionsProps } from './AccountActions.types'
 import AccountMenu from './AccountMenu.vue'
@@ -75,10 +75,10 @@ function onCancelDelete(): void {
 </script>
 
 <template>
-  <CardAction v-if="canChange" is-primary :label="words.changePlan" @click="onOpenChange">
+  <CardAction v-if="canChange" is-primary :label="t('plan.change')" @click="onOpenChange">
     <ArrowLeftRight :size="14" aria-hidden="true" />
   </CardAction>
-  <CardAction v-if="canManage" is-primary :label="words.manageSubscription" @click="emit('manage')">
+  <CardAction v-if="canManage" is-primary :label="t('subscription.manage')" @click="emit('manage')">
     <WalletCards :size="14" aria-hidden="true" />
   </CardAction>
   <AccountMenu

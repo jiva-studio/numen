@@ -18,7 +18,6 @@ export * from './lib/plexRequests'
 export * from './model/plexTabState'
 export * from './model/plexWidgets'
 export type { PlexWidget } from './plex'
-export * from './words'
 
 /** The target of the phone, whose settings draw the sample. */
 const MOBILE_TARGET = 'mobile.notes'

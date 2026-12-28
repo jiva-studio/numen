@@ -10,9 +10,9 @@ import type { ChatTarget } from '@/features/agent-chat'
 import SearchGroups from './SearchGroups.vue'
 import type { SearchResultsProps } from './SearchResults.types'
 import { NewNoteRow } from '@/features/note-create'
+import { t } from '@/shared/lib/t'
 import { getItemMeta } from '../../lib/home'
 import { useSearchRows } from '../../model/useSearchRows'
-import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<SearchResultsProps>()
@@ -27,7 +27,7 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
+const marks = computed(() => ({ absent: t('home.absentMeta'), downloading: t('home.downloading') }))
 const TITLE_COUNT = 6
 
 const { found, scope, scopes } = useSearchRows(props, TITLE_COUNT)
@@ -54,7 +54,7 @@ function onCreate(): void {
     v-if="isShown"
     class="search-results card-numen"
     role="region"
-    :aria-label="WORDS.results"
+    :aria-label="t('home.results')"
     :scope="scope"
     :scopes="scopes"
     :groups="groups"
@@ -68,11 +68,11 @@ function onCreate(): void {
         :key="`file:${item.path}`"
         class="search-match"
         :title="item.title"
-        :meta="getItemMeta(item, MARKS, item.path === downloading)"
+        :meta="getItemMeta(item, marks, item.path === downloading)"
         :excerpt="excerpt"
         :kind="item.kind"
         :is-absent="item.isAbsent"
-        :absent-label="WORDS.absent"
+        :absent-label="t('home.absent')"
         is-search-result
         @open="onOpen(item.path)"
       />
@@ -85,7 +85,7 @@ function onCreate(): void {
       <NewNoteRow class="search-create" :title="newTitle" @create="onCreate" />
     </div>
     <p v-if="!isSearchPending && !hasRows && !showCreate" class="search-results__none">
-      {{ WORDS.noMatch }}
+      {{ t('home.noMatch') }}
     </p>
   </SearchGroups>
 </template>

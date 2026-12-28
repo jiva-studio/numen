@@ -5,7 +5,7 @@ import { ref } from 'vue'
 import type { NoteTabState } from '@numen/plugin-sdk'
 import MarkdownNoteEditor from './MarkdownNoteEditor.vue'
 import { createNoteEditorEnvironment } from '../model/createNoteEditorEnvironment'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 const ENVIRONMENT = createNoteEditorEnvironment(
   {
@@ -64,7 +64,7 @@ export const SaveFailed: Story = {
   play: async ({ args, canvasElement }) => {
     const strip = await within(canvasElement).findByRole('alert')
     await expect(strip).toHaveTextContent(NOT_SAVED)
-    await userEvent.click(within(strip).getByRole('button', { name: WORDS.take }))
+    await userEvent.click(within(strip).getByRole('button', { name: t('conflict.take') }))
     await expect(args.takeFile).toHaveBeenCalledOnce()
   },
 }
@@ -74,9 +74,9 @@ export const NoteRemoved: Story = {
   args: { isGone: true },
   play: async ({ args, canvasElement }) => {
     const strip = await within(canvasElement).findByRole('alert')
-    await expect(strip).toHaveTextContent(WORDS.gone)
-    await expect(within(strip).getByRole('button', { name: WORDS.makeAgain })).toBeVisible()
-    await userEvent.click(within(strip).getByRole('button', { name: WORDS.take }))
+    await expect(strip).toHaveTextContent(t('conflict.gone'))
+    await expect(within(strip).getByRole('button', { name: t('conflict.makeAgain') })).toBeVisible()
+    await userEvent.click(within(strip).getByRole('button', { name: t('conflict.take') }))
     await expect(args.takeFile).toHaveBeenCalledOnce()
   },
 }

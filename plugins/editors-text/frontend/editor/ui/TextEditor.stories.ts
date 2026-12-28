@@ -4,9 +4,10 @@ import { expect, within } from 'storybook/test'
 import { onMounted, shallowRef } from 'vue'
 import { asFailure, type EditorSettings, type ReaderTabState } from '@numen/plugin-sdk'
 import TextEditor from './TextEditor.vue'
+import type { TextFileFailure } from '../model/createTextFileEditor'
 import type { TextEditorDeps } from '../model/useTextTab'
 import { createRecordedBuffers } from '../../testing/recordedBuffers'
-import { FAILURE_WORDS, WORDS, type TextFileFailure } from '../../words'
+import { t } from '../../lib/t'
 
 const EDITED = 'Milk\nBread\nEggs\n'
 
@@ -69,8 +70,8 @@ export const SaveFailed: Story = {
   args: { failure: 'readOnly' },
   play: async ({ canvasElement }) => {
     const strip = await findStrip(canvasElement)
-    await expect(strip).toHaveTextContent(FAILURE_WORDS.readOnly)
-    await expect(within(strip).getByRole('button', { name: WORDS.take })).toBeVisible()
+    await expect(strip).toHaveTextContent(t('failure.readOnly'))
+    await expect(within(strip).getByRole('button', { name: t('conflict.take') })).toBeVisible()
     await expect(within(canvasElement).getByRole('textbox', { name: 'Text' })).toBeVisible()
   },
 }
@@ -80,11 +81,11 @@ export const FileRemoved: Story = {
   args: { failure: null },
   play: async ({ canvasElement }) => {
     const strip = await findStrip(canvasElement)
-    await expect(strip).toHaveTextContent(WORDS.gone)
+    await expect(strip).toHaveTextContent(t('conflict.gone'))
     const buttons = within(strip).getAllByRole('button')
     await expect(buttons.map((one) => one.textContent?.trim())).toEqual([
-      WORDS.makeAgain,
-      WORDS.take,
+      t('conflict.makeAgain'),
+      t('conflict.take'),
     ])
   },
 }

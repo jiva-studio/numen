@@ -1,0 +1,14 @@
+{
+  "bar.name": "Строка заголовка",
+  "bar.more": "Другие команды",
+  "bar.loading": "Загрузка…",
+  "window.minimize": "Свернуть",
+  "window.maximize": "Развернуть",
+  "window.restore": "Восстановить",
+  "window.close": "Закрыть",
+  "vaults.switch": "Сменить хранилище",
+  "vaults.search": "Поиск хранилищ",
+  "vaults.none": "Хранилище не найдено",
+  "vaults.create": "Создать хранилище",
+  "vaults.cloud": "Облако"
+}

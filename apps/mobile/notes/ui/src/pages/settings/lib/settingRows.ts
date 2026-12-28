@@ -7,7 +7,8 @@
  * description in the manifest; a listed setting with neither is an error in `sections.json` too.
  */
 import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '@/entities/plugin-settings'
-import type { ListedOption, ListedSetting, SettingEditor } from './settings'
+import { t, type TextKey } from '@/shared/lib/t'
+import type { ListedOption, ListedSetting, SettingEditor, SettingUnit } from './settings'
 
 /** One option of a setting, as its sheet lists it. */
 interface RowOption {
@@ -47,7 +48,7 @@ export function getSettingRows(
 }
 
 function getRow(one: ListedSetting, declared: DeclaredSetting, editor: SettingEditor): SettingRow {
-  const detail = one.detail ?? declared.description ?? ''
+  const detail = one.detail ? t(one.detail) : (declared.description ?? '')
   if (!detail) throw new Error(`sections.json lists ${one.setting} with no second line`)
   const options = getOptions(one, declared)
   if (editor === 'options' && options.length === 0) {
@@ -55,7 +56,7 @@ function getRow(one: ListedSetting, declared: DeclaredSetting, editor: SettingEd
   }
   return {
     id: one.setting,
-    title: one.title ?? declared.title,
+    title: one.title ? t(one.title) : declared.title,
     detail,
     editor,
     listed: one,
@@ -96,30 +97,31 @@ function getOptions(listed: ListedSetting, declared: DeclaredSetting): readonly 
   return (declared.options ?? []).map((one) => ({ id: one.value, text: one.title ?? one.value }))
 }
 
-function getOption(option: ListedOption, unit?: string): RowOption {
-  if (typeof option === 'object') return { id: String(option.value), text: option.title, detail: option.detail }
+function getOption(option: ListedOption, unit?: SettingUnit): RowOption {
+  if (typeof option === 'object') {
+    const detail = option.detail && t(option.detail)
+    return { id: String(option.value), text: t(option.title), detail }
+  }
   return { id: String(option), text: typeof option === 'number' ? formatNumber(option, unit) : option }
 }
 
-function formatNumber(value: number, unit = ''): string {
+function formatNumber(value: number, unit?: SettingUnit): string {
   if (unit === 's') return formatSeconds(value)
-  const number = value.toLocaleString('en', { maximumFractionDigits: 2 })
-  if (unit === '') return number
-  return unit === 'ms' ? `${number} ms` : `${number} ${value === 1 ? unit.replace(/s$/, '') : unit}`
+  if (unit) return t(`settings.units.${unit}`, { count: value })
+  return value.toLocaleString('en', { maximumFractionDigits: 2 })
 }
 
 function formatSeconds(seconds: number): string {
-  const units: readonly (readonly [number, string])[] = [
-    [604_800, 'week'],
-    [86_400, 'day'],
-    [3_600, 'hour'],
-    [60, 'minute'],
+  const units: readonly (readonly [number, TextKey])[] = [
+    [604_800, 'settings.units.weeks'],
+    [86_400, 'settings.units.days'],
+    [3_600, 'settings.units.hours'],
+    [60, 'settings.units.minutes'],
   ]
-  for (const [size, name] of units) {
+  for (const [size, key] of units) {
     if (seconds >= size && seconds % size === 0) {
-      const count = seconds / size
-      return `${count} ${name}${count === 1 ? '' : 's'}`
+      return t(key, { count: seconds / size })
     }
   }
-  return `${seconds} second${seconds === 1 ? '' : 's'}`
+  return t('settings.units.seconds', { count: seconds })
 }

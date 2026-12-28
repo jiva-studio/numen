@@ -8,9 +8,9 @@
 import { computed, watch } from 'vue'
 import { PageFoot, PageStack, SettingsPage } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
-import { DICTATION_LANGUAGES } from '@/features/dictation'
 import { SubscriptionThanks } from '@/features/subscription-thanks'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import type { NavigationStack } from '@/shared/model/navigationStack'
 import SECTIONS from '../sections.json'
 import { getRootDetails, getSyncState } from '../lib/rootDetails'
@@ -19,7 +19,6 @@ import type { Section } from '../lib/settings'
 import type { SettingsApis } from '../model/settingsApis'
 import { useAccountSteps } from '../model/useAccountSteps'
 import { useSettingsScreen } from '../model/useSettingsScreen'
-import { WORDS } from '../words'
 import AccountSubpage from './account/AccountSubpage.vue'
 import DeviceLinkPage from './account/DeviceLinkPage.vue'
 import { ACCOUNT_TITLES, FOOT_ACTIONS, PAGE_TITLES, SCAN_AGAIN } from './footActions'
@@ -47,20 +46,21 @@ const sections = computed(() =>
 )
 const page = nav.page
 const section = computed(() => sections.value.find((one) => one.id === page.value))
-const title = computed(() => PAGE_TITLES[page.value] ?? section.value?.title ?? WORDS.settings)
+const title = computed(() => t(PAGE_TITLES[page.value] ?? section.value?.title ?? 'settings.title'))
 const boughtPlan = computed(() => (page.value === 'thanks' ? subscription.plan.value : null))
 const footActions = computed(() =>
   page.value === 'scan' && link.device.problem.value !== '' ? SCAN_AGAIN : getFootActions(page.value),
 )
 const details = computed(() => {
   const identity = props.apis.state.identity.current.value
+  const language = props.apis.language.language.value
   return getRootDetails({
     identity,
     plan: subscription.isBuying.value ? null : (subscription.plan.value ?? undefined),
     themeName: getThemeName(themes),
     syncLabel: getSyncState(identity, sync.connection.status.value !== undefined, sync.connection.label.value),
     isSearchOn: search.isOn.value,
-    languageName: getLanguageName(props.apis.language.language.value),
+    languageName: language === 'auto' ? t('settings.automatic') : t(`dictation.languages.${language}`),
   })
 })
 
@@ -115,10 +115,6 @@ function getFootActions(shown: string) {
 function hasContent(one: Section): boolean {
   if ((one.blocks ?? []).length > 0 || !settings.isKnown.value) return true
   return (one.groups ?? []).some((group) => getSettingRows(group.settings, settings.plugins.value).length > 0)
-}
-
-function getLanguageName(code: string): string {
-  return DICTATION_LANGUAGES.find(([id]) => id === code)?.[1] ?? WORDS.automatic
 }
 </script>
 
@@ -176,7 +172,7 @@ function getLanguageName(code: string): string {
     <template #chrome>
       <PageFoot
         v-if="!boughtPlan"
-        :back-label="WORDS.back"
+        :back-label="t('settings.back')"
         :actions="footActions"
         @back="stack.back"
         @act="onFootAct"

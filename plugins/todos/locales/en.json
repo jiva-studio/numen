@@ -1,0 +1,15 @@
+{
+  "groups.overdue": "Overdue",
+  "groups.today": "Today",
+  "groups.nextSevenDays": "Next 7 days",
+  "groups.none": "No date",
+  "status.title": "Tasks due",
+  "status.count": "Tasks due: {count}",
+  "task.done": "Done: {text}",
+  "task.name": "Task",
+  "task.recurring": "Recurring tasks cannot be ticked here yet",
+  "error.noteChanged": "The note changed. Open it to tick the task.",
+  "error.taskNotRead": "The note could not be read again; it opens without the task line.",
+  "error.noteNotOpened": "The note could not be opened.",
+  "error.tickFailed": "The task could not be ticked"
+}

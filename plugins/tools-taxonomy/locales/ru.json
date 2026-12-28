@@ -1,0 +1,6 @@
+{
+  "tags.title": "Теги",
+  "tags.placeholder": "Тег",
+  "tags.create": "Создать {name}",
+  "tags.noteCount": "{count, plural, one {# заметка} few {# заметки} many {# заметок} other {# заметки}}"
+}

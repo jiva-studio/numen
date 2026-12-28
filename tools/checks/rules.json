@@ -1755,6 +1755,24 @@
       "export": "PLUGIN_MANIFEST_VERIFIERS"
     },
     {
+      "name": "ts/locales",
+      "paths": [
+        "**/locales/*.json"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "window",
+        "library",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/ts/locales/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/locales/check.mjs",
+      "export": "LOCALE_VERIFIERS"
+    },
+    {
       "name": "ts/plugin-declarations",
       "paths": [
         "libs/**/*.go",

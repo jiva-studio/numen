@@ -16,7 +16,8 @@ import { usePanScroll } from '../model/scroll'
 import { useRowLayout } from '../model/useRowLayout'
 import { resolvePageImageUrl } from '../model/resolvePageImageUrl'
 import { useRowRestore } from '../model/useRowRestore'
-import { PAGE_UNDRAWN, READER_WORDS, getFitZoom, getTurnTarget } from '../lib/strip'
+import { getFitZoom, getTurnTarget } from '../lib/strip'
+import { t } from '../../lib/t'
 import type { ReaderProps } from './Reader.types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -26,8 +27,6 @@ const props = withDefaults(defineProps<ReaderProps>(), {
   getPicture: () => '',
   getHighlights: () => [],
   getOtherHighlights: () => [],
-  words: () => READER_WORDS,
-  undrawn: PAGE_UNDRAWN,
   paint: onNextFrame,
   fit: 'page',
 })
@@ -124,7 +123,6 @@ const onKey = (event: KeyboardEvent): boolean => {
       v-model:zoom="zoom"
       :page-count="pages.length"
       :at="at"
-      :words="words"
       @update:at="emit('go', $event)"
     />
 
@@ -134,7 +132,7 @@ const onKey = (event: KeyboardEvent): boolean => {
       :class="isDragging ? 'reader__viewport--held' : 'reader__viewport--takeable'"
       tabindex="0"
       role="region"
-      :aria-label="words.pages"
+      :aria-label="t('document.pages')"
       @scroll.passive="onScroll"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
@@ -150,8 +148,6 @@ const onKey = (event: KeyboardEvent): boolean => {
           :picture="getImageUrl(page)"
           :highlights="getHighlights(page)"
           :other-highlights="getOtherHighlights(page)"
-          :page="words.page"
-          :undrawn="undrawn"
           :style="getBoxStyle(page)"
         />
       </div>

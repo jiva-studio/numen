@@ -15,7 +15,7 @@ import {
 } from '@numen/plugin-sdk'
 import { createPlexTab } from './usePlexTab'
 import { createPlexTabDeps, type PlexHost } from './tabDeps'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import type { PlexTabState, PlexView } from './plexTabState'
 
 /** The word plex tabs are filed under. */
@@ -31,7 +31,7 @@ const readSavedFocus = (saved: JsonValue | undefined): string => {
   return typeof focus === 'string' ? focus : ''
 }
 
-const getPlexTitle = (note: string): string => note || words.plex
+const getPlexTitle = (note: string): string => note || t('plex.title')
 
 function createPlexTabs() {
   const tabs = new Map<string, PlexTabState>()
@@ -94,7 +94,9 @@ export function createPlexKind(host: PlexHost, createView: () => PlexView, compo
   const kind: TabKindRegistration<PlexTabState> = {
     kind: PLEX,
     component,
-    title: words.plex,
+    get title() {
+      return t('plex.title')
+    },
     icon: Waypoints,
     isTool: true,
     placement: { pane: 'main', order: 0 },

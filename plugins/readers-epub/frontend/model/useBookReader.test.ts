@@ -8,17 +8,11 @@ import { useBookReader as openBookReader, type Books } from './useBookReader'
 import type { Book } from '../types'
 import type { MessageWriter } from './useBookDocument'
 
-const WORDS = { page: 'Page' }
-
 let recordedEvents: string[] = []
 const writeMessage = (text: string) => recordedEvents.push(text)
 
-const useBookReader = (
-  books: Books,
-  path: string,
-  words = WORDS,
-  writer: MessageWriter = writeMessage,
-) => openBookReader(books, path, { words, writeMessage: writer })
+const useBookReader = (books: Books, path: string, writer: MessageWriter = writeMessage) =>
+  openBookReader(books, path, { writeMessage: writer })
 
 beforeEach(() => {
   recordedEvents = []
@@ -77,7 +71,7 @@ const settle = () => new Promise((isDone) => setTimeout(isDone, 0))
 describe('a book still being read', () => {
   it('says so until the book lands, and no longer', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     expect(readItem.state.isLoading.value).toBe(true)
 
@@ -88,7 +82,7 @@ describe('a book still being read', () => {
 
   it('stops saying so even where the book could not be read', async () => {
     const { books } = shelf(new Error('no such book'))
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await readItem.navigation.goToOffset(0)
 
@@ -99,7 +93,7 @@ describe('a book still being read', () => {
 describe('a book opened', () => {
   it('asks what it is once, however much is read of it', async () => {
     const { books, requests } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await readItem.navigation.goToOffset(3_000)
     await readItem.navigation.goToOffset(0)
@@ -109,7 +103,7 @@ describe('a book opened', () => {
 
   it('remains at the first byte of its text, in the document that holds it', async () => {
     const { books, markupCalls } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await settle()
 
@@ -124,7 +118,7 @@ describe('a book opened', () => {
 
   it('goes to the offset a CFI names', async () => {
     const { books, placeCalls } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     expect(await readItem.locator.goToCfi('epubcfi(/8/4!/4/4/1:600)')).toBe(true)
 
@@ -135,7 +129,7 @@ describe('a book opened', () => {
 
   it('keeps its position for a CFI that names no place in the book', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     expect(await readItem.locator.goToCfi('epubcfi(/8/10!/4/2)')).toBe(false)
 
@@ -144,14 +138,14 @@ describe('a book opened', () => {
 
   it('asks the backend for the CFI of an offset of its book', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     expect(await readItem.locator.getCfi(42)).toBe('epubcfi(/8/2!/4/2/1:42)')
   })
 
   it('is called what the book calls itself', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await settle()
 
@@ -162,7 +156,7 @@ describe('a book opened', () => {
 describe('where the person is standing', () => {
   it('opens the document the offset falls in, and draws it once', async () => {
     const { books, markupCalls } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await readItem.navigation.goToOffset(6_500)
     await readItem.navigation.goToOffset(6_600)
@@ -174,7 +168,7 @@ describe('where the person is standing', () => {
 
   it('is the page that offset falls on', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await readItem.navigation.goToOffset(6_144)
 
@@ -183,7 +177,7 @@ describe('where the person is standing', () => {
 
   it('is never past either end of the book', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await readItem.navigation.goToOffset(-40)
     expect(readItem.navigation.offset.value).toBe(0)
@@ -194,7 +188,7 @@ describe('where the person is standing', () => {
 
   it('names each jump with a new target, so that a jump to the same offset is seen', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await readItem.navigation.goToOffset(100)
     const first = readItem.navigation.target.value
@@ -207,7 +201,7 @@ describe('where the person is standing', () => {
 
   it('records an offset reported inside the drawn document without a jump', async () => {
     const { books, markupCalls } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
     await readItem.navigation.goToOffset(100)
     const jump = readItem.navigation.target.value
 
@@ -220,7 +214,7 @@ describe('where the person is standing', () => {
 
   it('drops a document that arrives after a turn back inside the drawn one', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
     await readItem.navigation.goToOffset(100)
     let arrive!: (markup: string) => void
     books.readMarkup = () =>
@@ -241,7 +235,7 @@ describe('where the person is standing', () => {
 
   it('jumps to an offset reported past the end of the drawn document', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
     await readItem.navigation.goToOffset(100)
 
     await readItem.navigation.moveTo(3_000)
@@ -253,7 +247,7 @@ describe('where the person is standing', () => {
 
   it('jumps once to a document that a second press past the end names while it is drawn', async () => {
     const { books, markupCalls } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
     await readItem.navigation.goToOffset(100)
     let arrive!: (markup: string) => void
     books.readMarkup = () =>
@@ -276,7 +270,7 @@ describe('where the person is standing', () => {
 
   it('jumps again to the same document once it is drawn and the person is back before it', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
     await readItem.navigation.goToOffset(100)
     await readItem.navigation.moveTo(3_000)
     const jump = readItem.navigation.target.value
@@ -295,7 +289,7 @@ describe('where the person is standing', () => {
       new Promise<number>((resolve) => {
         answerOffset = resolve
       })
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
     await settle()
     const jump = readItem.navigation.target.value
 
@@ -311,7 +305,7 @@ describe('where the person is standing', () => {
 
   it('draws nothing again where the offset stays in the document on screen', async () => {
     const { books, markupCalls } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await readItem.navigation.goToOffset(100)
     await readItem.navigation.goToOffset(2_900)
@@ -323,7 +317,7 @@ describe('where the person is standing', () => {
 describe('a passage reached', () => {
   it('marks the run it was sent to and remains there', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await readItem.locator.focusSpans({ start: 3_600, end: 3_642 })
 
@@ -334,7 +328,7 @@ describe('a passage reached', () => {
 
   it('leaves the other spans somewhere else to look', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await readItem.locator.focusSpans({ start: 100, end: 110 }, { start: 6_500, end: 6_520 })
 
@@ -344,7 +338,7 @@ describe('a passage reached', () => {
 
   it('is nowhere at all when nothing was requested about', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await readItem.locator.focusSpans()
 
@@ -355,7 +349,7 @@ describe('a passage reached', () => {
 describe('a book that will not open', () => {
   it('says what went wrong and remains with nothing in it', async () => {
     const { books } = shelf(new Error('this file is not a book'))
-    const readItem = useBookReader(books, 'library/Broken.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Broken.epub', writeMessage)
 
     await readItem.navigation.goToOffset(400)
 
@@ -367,7 +361,7 @@ describe('a book that will not open', () => {
 
   it('says what went wrong where a document of it will not be drawn', async () => {
     const { books } = shelf(BOOK, new Error('this document is not in the book'))
-    useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await settle()
 
@@ -378,7 +372,7 @@ describe('a book that will not open', () => {
 describe('a book tab closed', () => {
   it('asks for nothing more and draws nothing', async () => {
     const { books, markupCalls } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
     await settle()
 
     readItem.close()
@@ -392,7 +386,7 @@ describe('a book tab closed', () => {
 describe('a link inside a book followed', () => {
   it('draws the document it names, from the beginning of that document', async () => {
     const { books } = shelf()
-    const book = useBookReader(books, 'library/mbh.epub', WORDS, writeMessage)
+    const book = useBookReader(books, 'library/mbh.epub', writeMessage)
     await settle()
 
     await book.navigation.followLink('text/part0003.xhtml')
@@ -403,7 +397,7 @@ describe('a link inside a book followed', () => {
 
   it('leads nowhere, where the book holds no such document', async () => {
     const { books } = shelf()
-    const book = useBookReader(books, 'library/mbh.epub', WORDS, writeMessage)
+    const book = useBookReader(books, 'library/mbh.epub', writeMessage)
     await settle()
 
     await book.navigation.followLink('text/nowhere.xhtml')
@@ -416,7 +410,7 @@ describe('a link inside a book followed', () => {
 describe('a book before it lands', () => {
   it('is untitled, spans nothing, and holds no contents', () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     expect(readItem.state.title.value).toBe('')
     expect(readItem.state.span.value).toStrictEqual({ start: 0, end: 0 })
@@ -427,7 +421,7 @@ describe('a book before it lands', () => {
 describe('the chapter the person is in', () => {
   it('is the last place of the contents beginning at or before the offset', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await readItem.navigation.goToOffset(3_599)
     expect(readItem.progress.chapter.value).toBe('Ādi Parva')
@@ -441,7 +435,7 @@ describe('the chapter the person is in', () => {
 
   it('is none where the offset remains before the first place of the contents', async () => {
     const { books } = shelf({ ...BOOK, parts: [{ title: 'Late', offset: 100, level: 0 }] })
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     await readItem.navigation.goToOffset(0)
 
@@ -452,7 +446,7 @@ describe('the chapter the person is in', () => {
 describe('a book that holds no document', () => {
   it('stays where it began wherever it is sent', async () => {
     const { books, markupCalls } = shelf({ ...BOOK, documents: [] })
-    const readItem = useBookReader(books, 'library/Empty.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Empty.epub', writeMessage)
 
     await readItem.navigation.goToOffset(500)
 
@@ -464,7 +458,7 @@ describe('a book that holds no document', () => {
 describe('a book tab closed before the book lands', () => {
   it('takes nothing of the book and stops saying it is loading', async () => {
     const { books, markupCalls } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
 
     readItem.close()
     await settle()
@@ -478,7 +472,7 @@ describe('a book tab closed before the book lands', () => {
 
   it('says nothing of a book that could not be read', async () => {
     const { books } = shelf(new Error('no such book'))
-    const readItem = useBookReader(books, 'library/Broken.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Broken.epub', writeMessage)
 
     readItem.close()
     await settle()
@@ -490,7 +484,7 @@ describe('a book tab closed before the book lands', () => {
 describe('a book tab closed after the book landed', () => {
   it('releases its contents and keeps its position', async () => {
     const { books } = shelf()
-    const readItem = useBookReader(books, 'library/Mahabharata.epub', WORDS, writeMessage)
+    const readItem = useBookReader(books, 'library/Mahabharata.epub', writeMessage)
     await settle()
     expect(readItem.state.contents.value).toHaveLength(2)
 
@@ -506,7 +500,7 @@ describe('what is returned of a book that will not open', () => {
   it('is returned as an error', async () => {
     const { books } = shelf(new Error('no such book'))
     const response: Array<string | undefined> = []
-    const readItem = useBookReader(books, 'library/Broken.epub', WORDS, (_text, level) =>
+    const readItem = useBookReader(books, 'library/Broken.epub', (_text, level) =>
       response.push(level),
     )
 

@@ -20,9 +20,9 @@ import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui
 import { reportFailure, runInBackground } from '@numen/ui'
 import { useUsage, type UsageApi } from '@/entities/usage'
 import { isStoreUnavailable, RestoreNoticeSheet } from '@/features/store-purchase'
+import { t } from '@/shared/lib/t'
 import { getManageAddress } from '../../lib/googlePlay'
 import type { SubscriptionState } from '../../model/useSubscription'
-import { WORDS } from '../../words'
 import SubscriptionPlaceholder from './SubscriptionPlaceholder.vue'
 import SubscriptionPlans from './SubscriptionPlans.vue'
 import UsageCard from './UsageCard.vue'
@@ -55,9 +55,12 @@ const { isBusy, isPaidForOtherIdentity, notice, restore } = props.sub.purchase
 const { notice: restoreNotice } = restore
 const isRestoreShown = computed(() => isBuying.value && !(notice.value && isStoreUnavailable(notice.value)))
 const restoreDetail = computed(() =>
-  isPaidForOtherIdentity.value ? WORDS.moveSubscriptionDetail : WORDS.restorePurchasesDetail,
+  isPaidForOtherIdentity.value ? t('settings.subscription.moveDetail') : t('settings.subscription.restorePurchasesDetail'),
 )
-const cancelText = computed(() => WORDS.cancelText(current.value?.state === 'onHold' ? '' : (current.value?.date ?? '')))
+const cancelText = computed(() => {
+  const date = current.value?.state === 'onHold' ? '' : current.value?.date
+  return date ? t('settings.subscription.cancelText', { date }) : t('settings.subscription.cancelTextOnHold')
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onRestore(): void {
@@ -73,22 +76,22 @@ function onManage(): void {
 <template>
   <SubscriptionPlaceholder v-if="!isKnown" card="plan" data-testid="subscription-placeholder" />
   <PageNote v-else-if="isBuying" is-intro :class="{ 'subscription-page__arrived': isAwaited }">
-    {{ WORDS.noSubscriptionText }}
+    {{ t('settings.subscription.about') }}
   </PageNote>
   <SettingsGroup
     v-else-if="current"
-    :title="WORDS.currentPlan"
+    :title="t('settings.subscription.currentPlan')"
     :class="{ 'subscription-page__arrived': isAwaited }"
   >
-    <ValueRow :title="WORDS.plan" :value="planName" is-static />
+    <ValueRow :title="t('settings.subscription.plan')" :value="planName" is-static />
     <ValueRow
       v-if="!isPaymentFailed"
-      :title="current.state === 'cancelled' ? WORDS.ends : WORDS.renews"
-      :detail="current.state === 'cancelled' ? WORDS.wontRenew : ''"
+      :title="current.state === 'cancelled' ? t('settings.subscription.ends') : t('settings.subscription.renews')"
+      :detail="current.state === 'cancelled' ? t('settings.subscription.wontRenew') : ''"
       :value="current.date"
       is-static
     />
-    <ValueRow :title="WORDS.storage" :value="current.storage" is-static />
+    <ValueRow :title="t('settings.subscription.storage')" :value="current.storage" is-static />
   </SettingsGroup>
 
   <UsageCard v-if="used || !sub.hasNoIdentity.value" :usage="used" />
@@ -97,26 +100,26 @@ function onManage(): void {
   <template v-else-if="isBuying">
     <SettingsGroup v-if="sub.hasNoIdentity.value">
       <ValueRow
-        :title="WORDS.createIdentity"
-        :detail="WORDS.createIdentityDetail"
+        :title="t('settings.identity.create')"
+        :detail="t('settings.identity.createDetail')"
         @open="emit('open', 'account')"
       />
     </SettingsGroup>
     <SubscriptionPlans v-else :sub="sub" />
   </template>
   <SettingsGroup v-else-if="isManagedInGooglePlay" :class="{ 'subscription-page__arrived': isAwaited }">
-    <ValueRow v-if="isPaymentFailed" :title="WORDS.updatePaymentMethod" @open="onManage" />
-    <ValueRow v-if="current?.state === 'cancelled'" :title="WORDS.renewPlan(planName)" @open="onManage" />
-    <ValueRow v-else-if="isPlanChoiceShown" :title="WORDS.changePlan" @open="emit('open', 'plans')" />
-    <ValueRow :title="WORDS.manageInStore" @open="onManage" />
-    <ValueRow v-if="current?.state !== 'cancelled'" :title="WORDS.cancelSubscription" @open="isCancelAsked = true" />
+    <ValueRow v-if="isPaymentFailed" :title="t('settings.subscription.updatePaymentMethod')" @open="onManage" />
+    <ValueRow v-if="current?.state === 'cancelled'" :title="t('settings.subscription.renewPlan', { name: planName })" @open="onManage" />
+    <ValueRow v-else-if="isPlanChoiceShown" :title="t('settings.subscription.changePlan')" @open="emit('open', 'plans')" />
+    <ValueRow :title="t('settings.subscription.manageInStore')" @open="onManage" />
+    <ValueRow v-if="current?.state !== 'cancelled'" :title="t('settings.subscription.cancel')" @open="isCancelAsked = true" />
   </SettingsGroup>
 
   <PageNote v-if="sub.state.problem.value" tone="alarm" role="alert">{{ sub.state.problem.value }}</PageNote>
 
   <SettingsGroup v-if="isRestoreShown" :class="{ 'subscription-page__arrived': isAwaited }">
     <ValueRow
-      :title="WORDS.restorePurchases"
+      :title="t('settings.subscription.restorePurchases')"
       :detail="restoreDetail"
       is-detail-wrapped
       :aria-disabled="isBusy || undefined"
@@ -126,17 +129,17 @@ function onManage(): void {
   </SettingsGroup>
   <RestoreNoticeSheet v-if="restoreNotice" :notice="restoreNotice" @close="restore.closeNotice()" />
   <SettingsGroup>
-    <ValueRow :title="WORDS.termsOfUse" @open="emit('open-link', legal.terms)" />
-    <ValueRow :title="WORDS.privacyPolicy" @open="emit('open-link', legal.privacy)" />
+    <ValueRow :title="t('settings.subscription.termsOfUse')" @open="emit('open-link', legal.terms)" />
+    <ValueRow :title="t('settings.subscription.privacyPolicy')" @open="emit('open-link', legal.privacy)" />
   </SettingsGroup>
 
   <ActionSheet
     v-model:open="isCancelAsked"
-    :title="WORDS.cancelQuestion"
+    :title="t('settings.subscription.cancelQuestion')"
     :detail="cancelText"
     :items="[]"
-    :cancel-label="WORDS.keepSubscription"
-    :done-label="WORDS.cancelSubscription"
+    :cancel-label="t('settings.subscription.keep')"
+    :done-label="t('settings.subscription.cancel')"
     done-tone="alarm"
     @done="onManage"
   />

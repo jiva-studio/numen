@@ -3,7 +3,7 @@
  * The field above the results: it filters the results by their text, titles, places and file names,
  * and holds at its end the button that opens the list of their sources.
  */
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import type { SourceView } from '../lib/view'
 import SourcesMenu from './SourcesMenu.vue'
 
@@ -36,8 +36,8 @@ function onToggle(path: string, isShown: boolean) {
       type="search"
       class="saved-search__filter-input"
       :value="filter"
-      :aria-label="words.filterResults"
-      :placeholder="words.filterResults"
+      :aria-label="t('filter.name')"
+      :placeholder="t('filter.name')"
       @input="onInput"
     />
     <SourcesMenu :sources="sources" :hidden="hidden" @toggle="onToggle" />

@@ -9,7 +9,7 @@ import { ActionSheet, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { getRecipeRows } from '../../lib/getRecipeRows'
 import type { VectorRecipeRow } from '../../lib/searchSettings'
 import type { VectorRecipe } from '@/entities/semantic-search'
-import { WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ recipes: readonly VectorRecipe[]; deleting: string }>()
@@ -23,13 +23,13 @@ const asked = ref<VectorRecipeRow | null>(null)
 </script>
 
 <template>
-  <SettingsGroup v-if="rows.length > 0" :title="WORDS.vectors">
+  <SettingsGroup v-if="rows.length > 0" :title="t('semanticSearch.vectors')">
     <ValueRow
       v-for="row in rows"
       :key="row.recipe"
       :title="row.name"
       :detail="row.detail"
-      :value="row.isCurrent ? WORDS.current : props.deleting === row.recipe ? WORDS.deleting : ''"
+      :value="row.isCurrent ? t('semanticSearch.current') : props.deleting === row.recipe ? t('semanticSearch.deleting') : ''"
       :is-static="row.isCurrent || props.deleting !== ''"
       data-testid="vector-recipe"
       @open="asked = row"
@@ -41,8 +41,8 @@ const asked = ref<VectorRecipeRow | null>(null)
     :title="asked.name"
     :detail="asked.detail"
     :items="[]"
-    :cancel-label="WORDS.cancel"
-    :done-label="WORDS.delete"
+    :cancel-label="t('semanticSearch.cancel')"
+    :done-label="t('semanticSearch.delete')"
     done-tone="alarm"
     @update:open="asked = null"
     @done="emit('delete', asked.recipe)"

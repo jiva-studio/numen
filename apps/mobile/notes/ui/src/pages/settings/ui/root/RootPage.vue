@@ -6,8 +6,8 @@
 import { computed, ref } from 'vue'
 import { SettingsGroup, StatusStack, ValueRow } from '@numen/mobile-ui'
 import type { Problem } from '@/features/problems'
+import { t } from '@/shared/lib/t'
 import type { Section } from '../../lib/settings'
-import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -33,9 +33,9 @@ const cards = computed(() => props.problems.map((one) => ({ ...one, isStatic: on
   <StatusStack
     v-model:spread="isSpread"
     :items="cards"
-    :close-label="WORDS.dismiss"
-    :less-label="WORDS.showLess"
-    :get-more-label="WORDS.more"
+    :close-label="t('settings.dismiss')"
+    :less-label="t('settings.showLess')"
+    :get-more-label="(count: number) => t('settings.more', { count })"
     @open="emit('open-problem', $event)"
     @dismiss="emit('dismiss', $event)"
   />
@@ -43,8 +43,8 @@ const cards = computed(() => props.problems.map((one) => ({ ...one, isStatic: on
     <ValueRow
       v-for="one in part"
       :key="one.id"
-      :title="one.title"
-      :detail="(details[one.id] ?? one.detail) || WORDS.emptyLine"
+      :title="t(one.title)"
+      :detail="(details[one.id] ?? t(one.detail)) || '\u00a0'"
       :data-testid="`settings-${one.id}`"
       @open="emit('open', one.id)"
     />

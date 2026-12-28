@@ -17,7 +17,7 @@ import {
   createTask,
   type FakeInit,
 } from './testing/fakeApi'
-import { WORDS } from './words'
+import { t } from './lib/t'
 import { activate, TODOS_VIEW } from './index'
 
 const TODAY = '2026-11-14'
@@ -211,7 +211,7 @@ describe('the todos frontend', () => {
     await clickTask(fake, context)
 
     expect(showError).toHaveBeenCalledTimes(1)
-    expect(showError).toHaveBeenCalledWith(WORDS.taskNotRead)
+    expect(showError).toHaveBeenCalledWith(t('error.taskNotRead'))
     expect(open).toHaveBeenCalledWith('Projects/Home.md', undefined)
   })
 
@@ -222,7 +222,7 @@ describe('the todos frontend', () => {
     })
     await clickTask(fake, context)
 
-    expect(showError).toHaveBeenCalledWith(WORDS.noteNotOpened)
+    expect(showError).toHaveBeenCalledWith(t('error.noteNotOpened'))
   })
 
   it('opens the note without a line where the task has no prose line', async () => {
@@ -288,7 +288,7 @@ describe('the todos frontend', () => {
     await view.find('li input[type="checkbox"]').trigger('click')
     await settle()
 
-    expect(showError).toHaveBeenCalledWith(WORDS.changedNote)
+    expect(showError).toHaveBeenCalledWith(t('error.noteChanged'))
   })
 
   it('sends the changed paths of the vault once, after 400 milliseconds', () => {

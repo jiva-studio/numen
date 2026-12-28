@@ -7,7 +7,7 @@
 import { WaveFill } from '@numen/mobile-ui'
 import { Skeleton } from '@numen/ui'
 import { getResetDay, type Usage } from '@/entities/usage'
-import { WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ usage: Usage | undefined }>()
@@ -26,18 +26,18 @@ const isAwaited = props.usage === undefined
       <WaveFill :percent="usage.percent" :is-rising="isAwaited" />
       <p class="usage-card__text" :class="{ 'usage-card__text--arrived': isAwaited }">
         <span class="usage-card__percent">{{ `${usage.percent}%` }}</span>
-        <span>{{ WORDS.used }}</span>
-        <span>{{ WORDS.resetsOn(getResetDay(usage)) }}</span>
+        <span>{{ t('settings.subscription.used') }}</span>
+        <span>{{ t('settings.subscription.resetsOn', { day: getResetDay(usage) }) }}</span>
       </p>
     </template>
     <p v-else class="usage-card__text">
       <span class="usage-card__percent">
         <Skeleton wide="2em" high="0.75em" />
-        {{ WORDS.emptyLine }}
+        &nbsp;
       </span>
       <span>
         <Skeleton wide="2.5rem" high="0.75em" is-pill />
-        {{ WORDS.emptyLine }}
+        &nbsp;
       </span>
       <Skeleton wide="9rem" high="0.75em" is-pill />
     </p>

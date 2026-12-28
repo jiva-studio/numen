@@ -1,0 +1,18 @@
+{
+  "logs.title": "Logs",
+  "logs.empty": "No log entries match the current filter.",
+  "logs.loading": "Loading log entries…",
+  "logs.unavailable": "Application logs are not available in this window.",
+  "filter.levels": "Show levels",
+  "filter.placeholder": "Filter by message…",
+  "filter.search": "Search log messages",
+  "level.debug": "Debug",
+  "level.info": "Info",
+  "level.warning": "Warning",
+  "level.error": "Error",
+  "entry.level.debug": "debug",
+  "entry.level.info": "info",
+  "entry.level.warning": "warning",
+  "entry.level.error": "error",
+  "entry.noProperties": "No properties"
+}

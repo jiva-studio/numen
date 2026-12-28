@@ -6,7 +6,7 @@
  */
 import { computed, useId } from 'vue'
 import { ErrorState } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import { getFilterEmpty, type EmptyReason } from '../lib/view'
 import type { SavedSearchTabState, SearchChange } from '../model/tab'
 import EmptyResults from './EmptyResults.vue'
@@ -26,12 +26,7 @@ const items = computed(() => props.state.items.value)
 const failure = computed(() => props.state.failure.value)
 const filterEmpty = computed(() =>
   view.value && view.value.items.length > 0 && items.value.length === 0
-    ? getFilterEmpty(
-        view.value.sources,
-        props.state.hiddenSources.value,
-        props.state.filter.value,
-        words,
-      )
+    ? getFilterEmpty(view.value.sources, props.state.hiddenSources.value, props.state.filter.value)
     : null,
 )
 const editorId = useId()
@@ -90,7 +85,12 @@ function onToggleSource(path: string, isShown: boolean) {
         @filter="onFilter"
         @toggle="onToggleSource"
       />
-      <ResultList v-if="items.length > 0" :items="items" :label="words.results" @open="onOpen" />
+      <ResultList
+        v-if="items.length > 0"
+        :items="items"
+        :label="t('results.name')"
+        @open="onOpen"
+      />
       <EmptyResults
         v-else-if="filterEmpty"
         :text="filterEmpty.text"

@@ -6,7 +6,7 @@ import { computed, ref } from 'vue'
 import { Button } from '@numen/ui'
 import type { FloorProbeResult } from '../model/types'
 import { describeProbe } from '../model/present'
-import { WORDS } from '../lib/words'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -39,8 +39,8 @@ function onSubmit(): void {
         v-model="query"
         type="text"
         class="border-field-rule bg-field text-ink rounded-node h-8 min-w-0 flex-1 border px-2 text-base"
-        :aria-label="WORDS.probeLabel"
-        :placeholder="WORDS.probePlaceholder"
+        :aria-label="t('probe.label')"
+        :placeholder="t('probe.placeholder')"
         data-testid="floor-probe-input"
       />
       <Button
@@ -49,7 +49,7 @@ function onSubmit(): void {
         :disabled="isBusy || query.trim() === ''"
         data-testid="floor-probe-button"
       >
-        {{ isBusy ? WORDS.probing : WORDS.probeButton }}
+        {{ isBusy ? t('probe.checking') : t('probe.check') }}
       </Button>
     </div>
     <p

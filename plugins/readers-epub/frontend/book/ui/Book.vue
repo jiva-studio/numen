@@ -15,8 +15,8 @@ import { useBookColumns } from '../model/columns'
 import { useBookLayout } from '../model/layout'
 import { useBookTurns } from '../model/turns'
 import { bindBookLinks } from '../model/links'
-import { BOOK_WORDS } from '../lib/words'
 import type { BookProps } from '../lib/props'
+import { t } from '../../lib/t'
 import BookFoot from './BookFoot.vue'
 import BookHead from './BookHead.vue'
 
@@ -32,7 +32,6 @@ const props = withDefaults(defineProps<BookProps>(), {
   otherHighlights: () => [],
   textSize: 1,
   chapter: '',
-  words: () => BOOK_WORDS,
 })
 
 /* --------------------------------- Events --------------------------------- */
@@ -130,7 +129,7 @@ const onKey = (event: KeyboardEvent): boolean => {
         ref="area"
         class="book__area relative h-full overflow-hidden"
         role="region"
-        :aria-label="words.pages"
+        :aria-label="t('book.pages')"
         @pointerdown="hand.handlePointerDown"
         @pointerup="hand.letGo"
       >
@@ -155,12 +154,7 @@ const onKey = (event: KeyboardEvent): boolean => {
 
     <!-- A book is turned by the hand and the keyboard, so the line under the
          text carries no control. -->
-    <BookFoot
-      :words="words"
-      :front="front"
-      :left-in-chapter="leftInChapter"
-      :spread-count="spreadCount"
-    >
+    <BookFoot :front="front" :left-in-chapter="leftInChapter" :spread-count="spreadCount">
       <template #way><slot name="way" /></template>
     </BookFoot>
   </div>
