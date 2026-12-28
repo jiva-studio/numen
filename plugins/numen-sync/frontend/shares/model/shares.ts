@@ -138,7 +138,7 @@ export function createSharesView(options: SharesViewOptions) {
   const { given, received } = options
   const gives = ref<readonly GivenRow[]>([])
   const receives = ref<readonly ReceivedRow[]>([])
-  const getError = shallowRef(() => '')
+  const getError = shallowRef<() => string>(() => '')
   const error = computed(() => getError.value())
   const loadFailure = ref<LoadFailure | null>(null)
   const refreshMs = options.refreshMs ?? REFRESH_MS

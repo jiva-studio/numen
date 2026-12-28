@@ -7,10 +7,6 @@ import { ExternalLink } from '@lucide/vue'
 import { Button, Dialog } from '@numen/ui'
 import { t } from '../../lib/t'
 
-const KEY_DOCS_URL = 'https://docs.numen.md/subscribe-sync/'
-const LOST_KEY_URL = 'https://numen.md/pro/key'
-const KEY_PLACEHOLDER = 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX'
-
 defineProps<{ problem: string; isLinking: boolean }>()
 
 const typed = defineModel<string>({ required: true })
@@ -20,6 +16,10 @@ const emit = defineEmits<{
   (event: 'open-page', url: string): void
   (event: 'cancel'): void
 }>()
+
+const KEY_DOCS_URL = 'https://docs.numen.md/subscribe-sync/'
+const LOST_KEY_URL = 'https://numen.md/pro/key'
+const KEY_PLACEHOLDER = 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX'
 
 function onSubmit(): void {
   if (typed.value.trim() !== '') emit('link')
