@@ -159,7 +159,7 @@ func writeIdentity(found identitydomain.Identity) *v1.IdentityInfo {
 // SaveRecoveryKit makes a kit of three sheets for the account of this device once the caller has
 // proved the account, with the words or the sheets given or, without a proof, with the words this device keeps,
 // and saves it in the file the person chooses. It keeps nothing and answers no
-// sheet. A machine that shows no save dialog answers Unavailable.
+// sheet. A machine that shows no save dialog answers Unimplemented, and one that already shows a dialog Unavailable.
 func (h *Handler) SaveRecoveryKit(
 	ctx context.Context,
 	r *connect.Request[v1.SaveRecoveryKitRequest],
@@ -170,7 +170,10 @@ func (h *Handler) SaveRecoveryKit(
 		return nil, connect.NewError(connect.CodeInvalidArgument, errNoProof)
 	}
 	isSaved, err := h.identity.Kit.Save.Execute(ctx, words, sheets)
-	if errors.Is(err, machine.ErrNoFolderDialog) || errors.Is(err, machine.ErrChoosing) {
+	if errors.Is(err, machine.ErrNoFolderDialog) {
+		return nil, connect.NewError(connect.CodeUnimplemented, err)
+	}
+	if errors.Is(err, machine.ErrChoosing) {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
 	if err != nil {

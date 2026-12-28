@@ -164,16 +164,19 @@ func TestSaveRecoveryKit_AnswersNotSavedWhenNoFileIsChosen(t *testing.T) {
 	}
 }
 
-func TestSaveRecoveryKit_AnswersUnavailableWithoutASaveDialog(t *testing.T) {
+func TestSaveRecoveryKit_AnswersWhyNoSaveDialogIsShown(t *testing.T) {
 	t.Parallel()
-	for _, failure := range []error{machine.ErrNoFolderDialog, machine.ErrChoosing} {
+	for failure, code := range map[error]connect.Code{
+		machine.ErrNoFolderDialog: connect.CodeUnimplemented,
+		machine.ErrChoosing:       connect.CodeUnavailable,
+	} {
 		keys := newKeys()
 		h := newHandlerWith(keys, &kitSaver{fails: failure})
 		words := makeWords(t, h)
 		create(t, h, words)
 		_, err := h.SaveRecoveryKit(t.Context(), connect.NewRequest(wordsProof(words)))
-		if connect.CodeOf(err) != connect.CodeUnavailable {
-			t.Errorf("%v: error = %v, want Unavailable", failure, err)
+		if connect.CodeOf(err) != code {
+			t.Errorf("%v: error = %v, want %v", failure, err, code)
 		}
 	}
 }

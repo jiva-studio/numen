@@ -618,6 +618,16 @@ func TestASecondFolderDialogIsRefusedWhileOneIsUp(t *testing.T) {
 	}
 }
 
+func TestAFolderDialogOfAMachineThatHasNoneIsUnimplemented(t *testing.T) {
+	f := onAList(t)
+	f.dialog.fails = machine.ErrNoFolderDialog
+
+	_, err := f.dialogs.ChooseFolder(t.Context(), connect.NewRequest(&v1.ChooseFolderRequest{}))
+	if got := connect.CodeOf(err); got != connect.CodeUnimplemented {
+		t.Errorf("the dialog answered %v, want %v", got, connect.CodeUnimplemented)
+	}
+}
+
 func TestAWindowRequestIgnoresTheManagerAndTheVaultStaysOrdinary(t *testing.T) {
 	f := onAList(t)
 

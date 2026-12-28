@@ -100,11 +100,8 @@ func (s *Dialog) ChooseFolder(
 	r *connect.Request[v1.ChooseFolderRequest],
 ) (*connect.Response[v1.ChooseFolderResponse], error) {
 	selected, err := s.chooseFolder.Execute(ctx, r.Msg.GetTitle(), r.Msg.GetStartFolder())
-	if picker.IsFolderDialogUnavailable(err) {
-		return nil, connect.NewError(connect.CodeUnavailable, err)
-	}
 	if err != nil {
-		return nil, rpcerror.NewInternalError(err)
+		return nil, newDialogError(err)
 	}
 	// A closed dialog is a valid response with IsChosen false.
 	return connect.NewResponse(&v1.ChooseFolderResponse{Path: selected.Path, IsChosen: selected.IsChosen}), nil
@@ -118,13 +115,21 @@ func (s *Dialog) SaveTextFile(
 	saved, err := s.saveText.Execute(ctx, picker.TextFile{
 		Title: r.Msg.GetTitle(), Name: r.Msg.GetFileName(), Extension: r.Msg.GetExtension(), Content: r.Msg.GetContent(),
 	})
-	if picker.IsFolderDialogUnavailable(err) {
-		return nil, connect.NewError(connect.CodeUnavailable, err)
-	}
 	if err != nil {
-		return nil, rpcerror.NewInternalError(err)
+		return nil, newDialogError(err)
 	}
 	return connect.NewResponse(&v1.SaveTextFileResponse{Path: saved.Path, IsSaved: saved.IsSaved}), nil
+}
+
+func newDialogError(err error) error {
+	switch {
+	case errors.Is(err, machine.ErrNoFolderDialog):
+		return connect.NewError(connect.CodeUnimplemented, err)
+	case errors.Is(err, machine.ErrChoosing):
+		return connect.NewError(connect.CodeUnavailable, err)
+	default:
+		return rpcerror.NewInternalError(err)
+	}
 }
 
 // AddVault turns a folder into a vault on the list. A name another vault has

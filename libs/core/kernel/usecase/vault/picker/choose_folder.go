@@ -2,9 +2,7 @@ package picker
 
 import (
 	"context"
-	"errors"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 )
 
@@ -33,10 +31,4 @@ func (u ChooseFolder) Execute(ctx context.Context, title, startingAt string) (Pi
 		return PickedFolder{}, err
 	}
 	return PickedFolder{Path: selected, IsChosen: isChosen}, nil
-}
-
-// IsFolderDialogUnavailable reports whether an error means the dialog cannot be
-// shown: one is already open, or this machine has none.
-func IsFolderDialogUnavailable(err error) bool {
-	return errors.Is(err, machine.ErrChoosing) || errors.Is(err, machine.ErrNoFolderDialog)
 }
