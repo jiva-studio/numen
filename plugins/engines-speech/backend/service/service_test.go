@@ -16,11 +16,10 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/speech"
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/hostaudio"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/hostaudio"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/hostsettings"
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/transcribe"
 )
 
 const (
@@ -64,7 +63,7 @@ func newWorld(t *testing.T) *world {
 		audio: hostaudio.New(w.audio.NewClient(t)), files: shownFiles{spaces},
 		fetchFile: func(_ context.Context, id string) (string, error) { return "/models/" + id, w.fetchErr },
 		getFeed:   func(domain.VaultID) host.FileChangeLister { return w.space.Feed },
-		getStore:  func(domain.VaultID) transcribe.Folder { return w.space.Folder },
+		getStore:  func(domain.VaultID) ports.Folder { return w.space.Folder },
 		getTexts:  func(domain.VaultID) host.TextVersions { return w.space.Texts },
 		queue:     w.queue, report: func(what string, err error) { t.Logf("%s: %v", what, err) },
 	})

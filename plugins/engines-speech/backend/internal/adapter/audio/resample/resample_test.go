@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/resample"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/resample"
 )
 
 func createTone(frequency float64, rate, count int) []float32 {

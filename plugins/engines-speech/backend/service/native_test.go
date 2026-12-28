@@ -1,15 +1,13 @@
-package tinyasr_test
+package service
 
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/speech"
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/recordingsound"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/tinyasr"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
 )
@@ -19,7 +17,7 @@ const envRequired = "NUMEN_SPEECH_NATIVE_REQUIRED"
 
 const spokenText = "учёные говорят что взрыв вызванный столкновением был очень мощным"
 
-func getRoot() string { return filepath.Join("..", "..", "..", "..") }
+func getRoot() string { return filepath.Join("..", "..") }
 
 func openModel(t *testing.T) ports.Recognizer {
 	t.Helper()
@@ -50,7 +48,7 @@ func readClip(t *testing.T, name string) []float32 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recording, err := recordingsound.Open(raw)
+	recording, err := openRecording(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,12 +144,5 @@ func TestALanguageTheModelDoesNotHaveIsAnError(t *testing.T) {
 	}
 	if _, err := model.OpenFile("de"); err == nil {
 		t.Error("a recording was opened in a language of another model")
-	}
-}
-
-func TestTheLibraryIsLookedUpBesideTheFolderOfTheProgram(t *testing.T) {
-	got := tinyasr.GetLibraryPath(filepath.Join("plugins", "speech", "bin", "engines-speech"))
-	if want := filepath.Join("plugins", "speech", "library", runtime.GOOS+"_"+runtime.GOARCH); filepath.Dir(got) != want {
-		t.Errorf("the library is looked up at %s, want it in %s", got, want)
 	}
 }

@@ -24,10 +24,20 @@ type Engine interface {
 	Open(recognizer, detector string) (ports.Recognizer, error)
 }
 
+// ModelFiles finds the files of the models by their ids.
+type ModelFiles interface {
+	// Find returns ErrMissing where a file is not on this device, and its download goes on.
+	Find(ctx context.Context, ids ...string) ([]string, error)
+	// Wait returns once all the files are on this device.
+	Wait(ctx context.Context, ids ...string) ([]string, error)
+	// Close ends the downloads.
+	Close()
+}
+
 // Holder keeps one model open: that of the language last used.
 type Holder struct {
 	engine Engine
-	files  *Files
+	files  ModelFiles
 	clock  ports.Clock
 	report func(what string, err error)
 
@@ -45,7 +55,7 @@ type openModel struct {
 }
 
 // NewHolder returns the holder of the models engine opens from files. report receives the failures to close one.
-func NewHolder(engine Engine, files *Files, clock ports.Clock, report func(what string, err error)) *Holder {
+func NewHolder(engine Engine, files ModelFiles, clock ports.Clock, report func(what string, err error)) *Holder {
 	return &Holder{engine: engine, files: files, clock: clock, report: report, mu: sync.Mutex{}, current: nil, isClosed: false}
 }
 

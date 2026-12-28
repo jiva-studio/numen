@@ -6,8 +6,8 @@ import (
 	"io"
 
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/speech"
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/resample"
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/sound"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/resample"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/sound"
 )
 
 // Recording is an open recording. It keeps one second of its sound in memory.

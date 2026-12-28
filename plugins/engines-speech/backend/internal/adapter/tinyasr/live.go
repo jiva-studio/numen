@@ -27,18 +27,20 @@ type piece struct {
 // Live is the recognition of sound that is still coming.
 type Live struct {
 	*recognition
+	push   func(handle unsafe.Pointer, sound *float32, count uintptr, text *unsafe.Pointer) int32
+	finish func(handle unsafe.Pointer, text *unsafe.Pointer) int32
 }
 
 // Push adds sound and returns the phrases that changed: the final ones in order, then the text that may still change.
 func (l Live) Push(sound []float32) ([]speech.Phrase, error) {
 	return l.readPhrases(func(text *unsafe.Pointer) int32 {
-		return l.library.functions.pushLive(l.handle, unsafe.SliceData(sound), uintptr(len(sound)), text)
+		return l.push(l.handle, unsafe.SliceData(sound), uintptr(len(sound)), text)
 	})
 }
 
 // Finish ends the sound and returns the last phrases.
 func (l Live) Finish() ([]speech.Phrase, error) {
-	return l.readPhrases(func(text *unsafe.Pointer) int32 { return l.library.functions.finishLive(l.handle, text) })
+	return l.readPhrases(func(text *unsafe.Pointer) int32 { return l.finish(l.handle, text) })
 }
 
 func (l Live) readPhrases(call func(text *unsafe.Pointer) int32) ([]speech.Phrase, error) {

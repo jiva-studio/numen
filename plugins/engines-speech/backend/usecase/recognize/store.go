@@ -1,4 +1,4 @@
-package transcribe
+package recognize
 
 import (
 	"context"
@@ -9,47 +9,24 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/transcript"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
 )
-
-// pluginID is the identity the manifest gives the plugin.
-const pluginID = "md.numen.engines.speech"
-
-// textKind labels the text versions that are transcripts, whichever plugin made them.
-const textKind domain.TextKind = "transcript"
-
-// partialExtension ends the file of a transcript whose run has not ended, in the common format of text versions.
-const partialExtension = ".partial.jsonl"
-
-// findTranscript returns the version that is read where a whole transcript of any plugin is among the versions of the
-// recording.
-func findTranscript(ctx context.Context, texts host.TextVersions, path string) (domain.TextVersionID, bool, error) {
-	listing, err := texts.ListVersions(ctx, path)
-	if err != nil {
-		return "", false, err
-	}
-	for _, version := range listing.Versions {
-		if version.Kind == textKind && !strings.HasSuffix(version.File, partialExtension) {
-			return listing.Live, true, nil
-		}
-	}
-	return "", false, nil
-}
 
 // transcripts is one transcript in the plugin's folder of a vault's store: `<key>.jsonl` whole, and
 // `<key>.partial.jsonl` while its run has not ended. `<key>.state.json` keeps how far the partial transcript got and
 // how many of its bytes that is, and why the last run failed. A whole transcript has no state file.
 type transcripts struct {
-	folder Folder
+	folder ports.Folder
 	format Format
 	key    string
 }
 
-func (t transcripts) getFileName() string    { return t.key + ".jsonl" }
-func (t transcripts) getPartialName() string { return t.key + partialExtension }
-func (t transcripts) getStateName() string   { return t.key + ".state.json" }
+func getFileName(key string) string    { return key + ".jsonl" }
+func getPartialName(key string) string { return key + transcript.PartialExtension }
+func getStateName(key string) string   { return key + ".state.json" }
 
 func (t transcripts) hasWhole(ctx context.Context) (bool, error) {
-	_, err := t.folder.Read(ctx, t.getFileName())
+	_, err := t.folder.Read(ctx, getFileName(t.key))
 	if errors.Is(err, host.ErrNotExist) {
 		return false, nil
 	}
@@ -57,7 +34,7 @@ func (t transcripts) hasWhole(ctx context.Context) (bool, error) {
 }
 
 func (t transcripts) readState(ctx context.Context) (transcript.State, error) {
-	raw, err := t.folder.Read(ctx, t.getStateName())
+	raw, err := t.folder.Read(ctx, getStateName(t.key))
 	if errors.Is(err, host.ErrNotExist) {
 		return transcript.State{}, nil
 	}
@@ -73,13 +50,13 @@ func (t transcripts) readState(ctx context.Context) (transcript.State, error) {
 
 func (t transcripts) writeState(ctx context.Context, state transcript.State) error {
 	if state.IsEmpty() {
-		return t.folder.Delete(ctx, t.getStateName())
+		return t.folder.Delete(ctx, getStateName(t.key))
 	}
 	raw, err := t.format.EncodeState(state)
 	if err != nil {
 		return err
 	}
-	return t.folder.Write(ctx, t.getStateName(), raw)
+	return t.folder.Write(ctx, getStateName(t.key), raw)
 }
 
 func (t transcripts) updateState(ctx context.Context, change func(*transcript.State)) error {
@@ -101,14 +78,14 @@ func (t transcripts) readProgress(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	partial, err := t.folder.Read(ctx, t.getPartialName())
+	partial, err := t.folder.Read(ctx, getPartialName(t.key))
 	if err != nil && !errors.Is(err, host.ErrNotExist) {
 		return 0, err
 	}
 	if err != nil || int64(len(partial)) < state.Size {
 		state.MS, state.Size = 0, 0
 	}
-	return state.MS, t.folder.Write(ctx, t.getPartialName(), partial[:state.Size])
+	return state.MS, t.folder.Write(ctx, getPartialName(t.key), partial[:state.Size])
 }
 
 func (t transcripts) appendBatch(ctx context.Context, cues []transcript.Cue, ms int) error {
@@ -116,10 +93,10 @@ func (t transcripts) appendBatch(ctx context.Context, cues []transcript.Cue, ms 
 	if err != nil {
 		return err
 	}
-	if err := host.AppendText(ctx, t.folder, t.getPartialName(), segments); err != nil {
+	if err := host.AppendText(ctx, t.folder, getPartialName(t.key), segments); err != nil {
 		return err
 	}
-	partial, err := t.folder.Read(ctx, t.getPartialName())
+	partial, err := t.folder.Read(ctx, getPartialName(t.key))
 	if err != nil {
 		return err
 	}
@@ -128,15 +105,15 @@ func (t transcripts) appendBatch(ctx context.Context, cues []transcript.Cue, ms 
 
 func (t transcripts) writeWhole(ctx context.Context) error {
 	// The recorded version names the partial file, so that file stays until the whole one is recorded.
-	partial, err := t.folder.Read(ctx, t.getPartialName())
+	partial, err := t.folder.Read(ctx, getPartialName(t.key))
 	if err != nil {
 		return err
 	}
-	return t.folder.Write(ctx, t.getFileName(), partial)
+	return t.folder.Write(ctx, getFileName(t.key), partial)
 }
 
 func (t transcripts) deletePartial(ctx context.Context) error {
-	return errors.Join(t.folder.Delete(ctx, t.getPartialName()), t.folder.Delete(ctx, t.getStateName()))
+	return errors.Join(t.folder.Delete(ctx, getPartialName(t.key)), t.folder.Delete(ctx, getStateName(t.key)))
 }
 
 func (t transcripts) hasFailed(ctx context.Context) (bool, error) {

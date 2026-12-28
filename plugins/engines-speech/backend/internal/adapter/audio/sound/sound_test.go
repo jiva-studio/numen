@@ -9,12 +9,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/sound"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/sound"
 )
 
 func readClip(t *testing.T, name string) []byte {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "testdata", name))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "testdata", name))
 	if err != nil {
 		t.Fatal(err)
 	}

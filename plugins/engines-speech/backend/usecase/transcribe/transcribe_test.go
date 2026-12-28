@@ -8,14 +8,19 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/language"
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/recordingsound"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/recordingsound"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/hosttasks"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/priority"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/recognize"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/requests"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/runs"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/transcribe"
 )
 
@@ -51,6 +56,7 @@ func (s *shelf) Use(context.Context, language.Language) (ports.Recognizer, func(
 
 type scene struct {
 	*transcribe.Transcriber
+	runs       *runs.Registry
 	space      *testsupport.Space
 	queue      *testsupport.Queue
 	shelf      *shelf
@@ -79,28 +85,43 @@ func (s *scene) restart(t *testing.T) {
 	spaces := testsupport.NewSpaces(s.space)
 	ended := make(chan string, 16)
 	s.ended = ended
-	s.Transcriber = transcribe.New(transcribe.Deps{
-		Files: shownFiles{spaces},
-		GetVault: func(id domain.VaultID) transcribe.Vault {
-			return transcribe.Vault{Folder: spaces.Get(id).Folder, Texts: spaces.Get(id).Texts}
+	report := func(_ string, err error) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.reported = append(s.reported, err)
+	}
+	s.runs = runs.New()
+	tasks := hosttasks.New(s.queue, report)
+	openRecording := func(raw []byte) (recognize.Recording, error) {
+		recording, err := recordingsound.Open(raw)
+		if err != nil {
+			return nil, err
+		}
+		return recording, nil
+	}
+	getFolder := func(id domain.VaultID) ports.Folder { return spaces.Get(id).Folder }
+	getTexts := func(id domain.VaultID) host.TextVersions { return spaces.Get(id).Texts }
+	recognition := recognize.New(recognize.Deps{
+		Files: spaces,
+		GetVault: func(id domain.VaultID) recognize.Vault {
+			return recognize.Vault{Folder: getFolder(id), Texts: getTexts(id)}
 		},
-		Queue: s.queue, Format: transcriptjson.Codec{}, Models: s.shelf, Priority: s.dictations,
-		OpenRecording: func(raw []byte) (transcribe.Recording, error) {
-			recording, err := recordingsound.Open(raw)
-			if err != nil {
-				return nil, err
-			}
-			return recording, nil
-		},
-		GetLanguage:  func() string { return s.tag },
-		NotifyRunEnd: func(_ context.Context, _ domain.VaultID, path string) { ended <- path },
-		Report: func(_ string, err error) {
-			s.mu.Lock()
-			defer s.mu.Unlock()
-			s.reported = append(s.reported, err)
-		},
+		Queue: s.queue, Format: transcriptjson.Codec{}, Models: s.shelf, OpenRecording: openRecording, Tasks: tasks,
+		WaitForDictations: s.dictations.WaitForDictations, LockContent: s.runs.LockContent,
 	})
-	t.Cleanup(s.Transcriber.Close)
+	s.Transcriber = transcribe.New(transcribe.Deps{
+		Files: shownFiles{spaces}, GetTexts: getTexts, Tasks: tasks, Runs: s.runs,
+		Requests:   requests.New(getFolder, transcriptjson.Codec{}, report),
+		CheckModel: s.shelf.Check,
+		CheckSound: func(raw []byte) error {
+			_, err := openRecording(raw)
+			return err
+		},
+		GetLanguage: func() string { return s.tag }, Transcribe: recognition.Transcribe,
+		NotifyRunEnd: func(_ context.Context, _ domain.VaultID, path string) { ended <- path },
+		Report:       report,
+	})
+	t.Cleanup(s.runs.Close)
 }
 
 type shownFiles struct{ testsupport.Spaces }
@@ -223,7 +244,7 @@ func TestARunThatStoppedGoesOnFromItsLastStoredPieceInTheNextProcess(t *testing.
 		t.Fatal(err)
 	}
 	<-reached
-	s.Close()
+	s.runs.Close()
 	key := s.getKey("ru")
 	if got := s.getText(key + ".partial.jsonl"); got != "second 1, second 2, second 3, second 4" {
 		t.Fatalf("the stopped run kept %q", got)
@@ -397,7 +418,7 @@ func TestARequestForAFileThatIsGoneEndsWhenItIsResumed(t *testing.T) {
 
 func TestNoRunStartsAfterClose(t *testing.T) {
 	s := newScene(t)
-	s.Close()
+	s.runs.Close()
 	if err := s.Start(t.Context(), "", heron); err == nil {
 		t.Error("a run started after Close")
 	}

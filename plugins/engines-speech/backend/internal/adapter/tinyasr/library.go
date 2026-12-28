@@ -24,19 +24,18 @@ const (
 )
 
 type functions struct {
-	openModel     func(recognizer, detector string, threads uint32, model, text *unsafe.Pointer) int32
-	listLanguages func(model unsafe.Pointer, text *unsafe.Pointer) int32
-	closeModel    func(model unsafe.Pointer) int32
-	openLive      func(model unsafe.Pointer, language string, live, text *unsafe.Pointer) int32
-	pushLive      func(live unsafe.Pointer, sound *float32, count uintptr, text *unsafe.Pointer) int32
-	finishLive    func(live unsafe.Pointer, text *unsafe.Pointer) int32
-	closeLive     func(live unsafe.Pointer) int32
-	openFile      func(model unsafe.Pointer, language string, file, text *unsafe.Pointer) int32
-	pushFile      func(file unsafe.Pointer, sound *float32, count uintptr, text *unsafe.Pointer) int32
-	finishFile    func(file unsafe.Pointer, text *unsafe.Pointer) int32
-	readPiece     func(file unsafe.Pointer, text *unsafe.Pointer) int32
-	closeFile     func(file unsafe.Pointer) int32
-	freeText      func(text unsafe.Pointer)
+	openModel  func(recognizer, detector string, threads uint32, model, text *unsafe.Pointer) int32
+	closeModel func(model unsafe.Pointer) int32
+	openLive   func(model unsafe.Pointer, language string, live, text *unsafe.Pointer) int32
+	pushLive   func(live unsafe.Pointer, sound *float32, count uintptr, text *unsafe.Pointer) int32
+	finishLive func(live unsafe.Pointer, text *unsafe.Pointer) int32
+	closeLive  func(live unsafe.Pointer) int32
+	openFile   func(model unsafe.Pointer, language string, file, text *unsafe.Pointer) int32
+	pushFile   func(file unsafe.Pointer, sound *float32, count uintptr, text *unsafe.Pointer) int32
+	finishFile func(file unsafe.Pointer, text *unsafe.Pointer) int32
+	readPiece  func(file unsafe.Pointer, text *unsafe.Pointer) int32
+	closeFile  func(file unsafe.Pointer) int32
+	freeText   func(text unsafe.Pointer)
 }
 
 // Library is the native library.
@@ -56,7 +55,7 @@ func Load(path string) (*Library, error) {
 	var library Library
 	f := &library.functions
 	for name, function := range map[string]any{
-		"numen_speech_open_model": &f.openModel, "numen_speech_list_languages": &f.listLanguages, "numen_speech_close_model": &f.closeModel,
+		"numen_speech_open_model": &f.openModel, "numen_speech_close_model": &f.closeModel,
 		"numen_speech_open_live": &f.openLive, "numen_speech_push_live": &f.pushLive, "numen_speech_finish_live": &f.finishLive, "numen_speech_close_live": &f.closeLive,
 		"numen_speech_open_file": &f.openFile, "numen_speech_push_file": &f.pushFile, "numen_speech_finish_file": &f.finishFile,
 		"numen_speech_read_piece": &f.readPiece, "numen_speech_close_file": &f.closeFile, "numen_speech_free_text": &f.freeText,

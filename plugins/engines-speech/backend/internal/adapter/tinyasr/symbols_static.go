@@ -9,7 +9,7 @@ package tinyasr
 #include <string.h>
 
 #define EACH(X) \
-	X(numen_speech_open_model) X(numen_speech_list_languages) X(numen_speech_close_model) \
+	X(numen_speech_open_model) X(numen_speech_close_model) \
 	X(numen_speech_open_live) X(numen_speech_push_live) X(numen_speech_finish_live) X(numen_speech_close_live) \
 	X(numen_speech_open_file) X(numen_speech_push_file) X(numen_speech_finish_file) \
 	X(numen_speech_read_piece) X(numen_speech_close_file) X(numen_speech_free_text)

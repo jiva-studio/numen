@@ -40,12 +40,6 @@ fn write_words(out: &mut String, words: &[Word]) {
     });
 }
 
-pub fn write_strings(items: &[&str]) -> String {
-    let mut out = String::new();
-    write_list(&mut out, items, |out, item| write_string(out, item));
-    out
-}
-
 /// Writes the final words of each event as `final`, and the words that may still change as `open`.
 pub fn write_events(events: &[Event]) -> String {
     let shown: Vec<&Event> = events.iter().filter(|event| matches!(event, Event::Commit(_) | Event::Partial { .. })).collect();

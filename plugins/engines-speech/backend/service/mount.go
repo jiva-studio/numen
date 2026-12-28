@@ -17,18 +17,23 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/hostaudio"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/hostaudio"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/recordingsound"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/hostfiles"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/hosttasks"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/pendingjson"
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/recordingsound"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/stderr"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/tinyasr"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/transcriptjson"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/dictate"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/model"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/priority"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/recognize"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/requests"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/runs"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/transcribe"
 )
 
@@ -75,7 +80,7 @@ type hostClients struct {
 	files     transcribe.Files
 	fetchFile model.FetchFile
 	getFeed   func(domain.VaultID) host.FileChangeLister
-	getStore  func(domain.VaultID) transcribe.Folder
+	getStore  func(domain.VaultID) ports.Folder
 	getTexts  func(domain.VaultID) host.TextVersions
 	queue     host.Queue
 	report    func(what string, err error)
@@ -90,7 +95,7 @@ func openHost(endpoint hostcall.Endpoint) hostClients {
 		files:     hostfiles.NewFromHost(client),
 		fetchFile: host.NewDependencyClient(endpoint).FetchDependency,
 		getFeed:   func(id domain.VaultID) host.FileChangeLister { return client.Files.With(id) },
-		getStore:  func(id domain.VaultID) transcribe.Folder { return store.With(id) },
+		getStore:  func(id domain.VaultID) ports.Folder { return store.With(id) },
 		getTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
 		queue:     host.NewQueueClient(endpoint),
 		report:    stderr.ReportError,
@@ -102,6 +107,7 @@ type services struct {
 	models      *model.Holder
 	provider    *provider
 	transcriber *transcribe.Transcriber
+	runs        *runs.Registry
 	auto        *feed.Automatic
 }
 
@@ -110,19 +116,30 @@ func build(engine model.Engine, clients hostClients) *services {
 	time := clock.System{}
 	models := model.NewHolder(engine, model.NewFiles(clients.fetchFile, time), time, clients.report)
 	built := &services{
-		settings: settings, models: models, transcriber: nil, auto: nil,
+		settings: settings, models: models, transcriber: nil, runs: runs.New(), auto: nil,
 		provider: &provider{
 			dictate: dictate.New(models, clients.audio, dictations), isAvailable: engine.IsAvailable,
 			getLanguage: settings.GetLanguage, report: clients.report,
 		},
 	}
-	built.transcriber = transcribe.New(transcribe.Deps{
+	tasks := hosttasks.New(clients.queue, clients.report)
+	recognition := recognize.New(recognize.Deps{
 		Files: clients.files,
-		GetVault: func(id domain.VaultID) transcribe.Vault {
-			return transcribe.Vault{Folder: clients.getStore(id), Texts: clients.getTexts(id)}
+		GetVault: func(id domain.VaultID) recognize.Vault {
+			return recognize.Vault{Folder: clients.getStore(id), Texts: clients.getTexts(id)}
 		},
-		Queue: clients.queue, Format: transcriptjson.Codec{}, Models: models, OpenRecording: openRecording, Priority: dictations,
-		GetLanguage: settings.GetLanguage,
+		Queue: clients.queue, Format: transcriptjson.Codec{}, Models: models, OpenRecording: openRecording, Tasks: tasks,
+		WaitForDictations: dictations.WaitForDictations, LockContent: built.runs.LockContent,
+	})
+	built.transcriber = transcribe.New(transcribe.Deps{
+		Files: clients.files, GetTexts: clients.getTexts, Tasks: tasks, Runs: built.runs,
+		Requests:   requests.New(clients.getStore, transcriptjson.Codec{}, clients.report),
+		CheckModel: models.Check,
+		CheckSound: func(raw []byte) error {
+			_, err := openRecording(raw)
+			return err
+		},
+		GetLanguage: settings.GetLanguage, Transcribe: recognition.Transcribe,
 		NotifyRunEnd: func(ctx context.Context, vault domain.VaultID, path string) {
 			built.auto.HandleRunEnd(ctx, vault, path)
 		},
@@ -132,11 +149,11 @@ func build(engine model.Engine, clients hostClients) *services {
 		return feed.Vault{Feed: clients.getFeed(id), Store: clients.getStore(id), Pending: pendingjson.Codec{}}
 	}
 	follower := feed.New(feeds, automaticRuns{transcriber: built.transcriber}, clients.report)
-	built.auto = feed.NewAutomatic(follower, built.transcriber.GetShownVaultID, clients.report)
+	built.auto = feed.NewAutomatic(follower, clients.files.GetShownVaultID, clients.report)
 	return built
 }
 
-func openRecording(raw []byte) (transcribe.Recording, error) {
+func openRecording(raw []byte) (recognize.Recording, error) {
 	recording, err := recordingsound.Open(raw)
 	if err != nil {
 		return nil, err
@@ -170,7 +187,7 @@ func (b *services) mount(s *server.Server) error {
 
 func (b *services) close() {
 	b.auto.Close()
-	b.transcriber.Close()
+	b.runs.Close()
 	b.models.Close()
 }
 

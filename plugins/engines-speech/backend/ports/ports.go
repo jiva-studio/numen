@@ -1,9 +1,11 @@
-// Package ports declares the interfaces the use cases of the plugin share.
+// Package ports declares the interfaces the use cases of the plugin share, and the job they pass on.
 package ports
 
 import (
 	"context"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/speech"
 )
@@ -48,4 +50,10 @@ type Priority interface {
 	StartDictation() func()
 	// WaitForDictations returns once no dictation runs.
 	WaitForDictations(ctx context.Context) error
+}
+
+// Folder is the plugin's folder in the store of a vault.
+type Folder interface {
+	host.StoreWriter
+	Read(ctx context.Context, name string) ([]byte, error)
 }

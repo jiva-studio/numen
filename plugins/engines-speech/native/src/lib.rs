@@ -130,16 +130,6 @@ pub unsafe extern "C" fn numen_speech_open_model(
     }
 }
 
-/// Leaves the language codes of the model in `text` as a JSON array.
-///
-/// # Safety
-/// `model` is open; `text` is valid for one write.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn numen_speech_list_languages(model: *const Model, text: *mut *mut c_char) -> Status {
-    // SAFETY: `model` is open.
-    unsafe { guard(text, || Ok(json::write_strings(&(*model).0.langs()))) }
-}
-
 /// Closes the model. Its memory is freed once the recognitions over it are closed.
 ///
 /// # Safety

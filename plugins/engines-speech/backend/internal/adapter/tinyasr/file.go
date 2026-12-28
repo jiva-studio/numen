@@ -10,26 +10,29 @@ import (
 // File is the recognition of a recording. It keeps the sound of the piece it is in, and no more of the recording.
 type File struct {
 	*recognition
+	push      func(handle unsafe.Pointer, sound *float32, count uintptr, text *unsafe.Pointer) int32
+	finish    func(handle unsafe.Pointer, text *unsafe.Pointer) int32
+	readPiece func(handle unsafe.Pointer, text *unsafe.Pointer) int32
 }
 
 // Push adds sound of the recording. The pieces that are ready are read before the next sound is added.
 func (f File) Push(sound []float32) error {
 	_, err := f.call(func(text *unsafe.Pointer) int32 {
-		return f.library.functions.pushFile(f.handle, unsafe.SliceData(sound), uintptr(len(sound)), text)
+		return f.push(f.handle, unsafe.SliceData(sound), uintptr(len(sound)), text)
 	})
 	return err
 }
 
 // Finish ends the recording, so its last pieces can be read.
 func (f File) Finish() error {
-	_, err := f.call(func(text *unsafe.Pointer) int32 { return f.library.functions.finishFile(f.handle, text) })
+	_, err := f.call(func(text *unsafe.Pointer) int32 { return f.finish(f.handle, text) })
 	return err
 }
 
 // ReadPiece recognizes the next piece. It returns false where the recognizer needs more sound, and at the end of a
 // finished recording.
 func (f File) ReadPiece() (speech.Piece, bool, error) {
-	text, err := f.call(func(text *unsafe.Pointer) int32 { return f.library.functions.readPiece(f.handle, text) })
+	text, err := f.call(func(text *unsafe.Pointer) int32 { return f.readPiece(f.handle, text) })
 	if err != nil || text == "" {
 		return speech.Piece{}, false, err
 	}

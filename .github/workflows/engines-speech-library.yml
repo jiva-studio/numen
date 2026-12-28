@@ -83,7 +83,7 @@ jobs:
           esac
           export NUMEN_SPEECH_PANIC_LIBRARY="$PWD/target/panic/release/$library"
           if [ "$RUNNER_OS" = Windows ]; then NUMEN_SPEECH_PANIC_LIBRARY=$(cygpath -w "$NUMEN_SPEECH_PANIC_LIBRARY"); fi
-          cd .. && go test ./backend/internal/adapter/tinyasr/...
+          cd .. && go test ./backend/internal/adapter/tinyasr/... ./backend/service/...
 
       - name: Upload the libraries
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -12,8 +12,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/audio"
 
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/speech"
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/resample"
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/sound"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/resample"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/sound"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/dictate"
 )
 

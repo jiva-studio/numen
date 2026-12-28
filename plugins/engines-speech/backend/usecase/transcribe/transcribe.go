@@ -1,6 +1,5 @@
-// Package transcribe recognizes the speech of the recordings of a vault on this device, writes each transcript into the
-// plugin's own folder of the vault's store in the common format of text versions, and records it with the host as a
-// version of kind "transcript".
+// Package transcribe starts the transcriptions of the recordings: those a person or the agent asks for, those the
+// plugin begins on its own, and those an earlier process of the plugin did not end.
 package transcribe
 
 import (
@@ -14,11 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/language"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/recording"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/transcript"
-)
-
-const (
-	taskTranscribing = "Transcribing a recording"
-	taskWaiting      = "Waiting for the speech model"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
 )
 
 var (
@@ -29,7 +24,6 @@ var (
 
 	errNoVault     = errors.New("the call names no vault")
 	errNoRecording = errors.New("the file is not a " + recording.JoinFormatNames() + " recording")
-	errClosed      = errors.New("the plugin is closing")
 )
 
 // State is what a start did for a recording.
@@ -52,76 +46,96 @@ type Outcome struct {
 	Version domain.TextVersionID
 }
 
-// origin is why a run began.
-type origin int
-
-const (
-	// byPerson is a run a person or the agent asked for.
-	byPerson origin = iota + 1
-	// resumed is a run asked for in an earlier process of the plugin.
-	resumed
-	// automatic is a run the plugin started on its own.
-	automatic
-)
-
-// run is one transcription of one recording.
-type run struct {
-	vault  domain.VaultID
-	path   string
-	spoken language.Language
-	origin origin
-	// retry is called where an automatic run ends with nothing decided about the recording.
-	retry func()
+// Files reads the files of the vaults known to the host.
+type Files interface {
+	ReadFile(ctx context.Context, vault domain.VaultID, path string) ([]byte, error)
+	// GetShownVaultID returns the vault the window of the host shows.
+	GetShownVaultID(ctx context.Context) (domain.VaultID, error)
 }
 
-func (r run) getTaskID() string { return getTaskID(r.vault, r.path) }
-
-func getTaskID(vault domain.VaultID, path string) string {
-	return "speech-transcription:" + string(vault) + ":" + path
+// Runs counts the runs under way, one for each recording.
+type Runs interface {
+	// Claim returns false where a run holds the recording, and an error once the runs are closed. A claimed run ends with
+	// End.
+	Claim(vault domain.VaultID, path string) (bool, error)
+	Release(vault domain.VaultID, path string)
+	End()
+	IsRunning(vault domain.VaultID, path string) bool
+	// CancelOnClose derives from ctx a context that the end of the plugin also cancels.
+	CancelOnClose(ctx context.Context) (context.Context, context.CancelFunc)
 }
 
-// Transcriber transcribes the recordings, one at a time through the queue of the host, and reports each as a task and
-// as a text version that grows as the transcript is written.
+// Requests keeps the transcriptions people asked for until they end.
+type Requests interface {
+	// List returns the languages the transcriptions of the vault were asked in, by the path of the recording.
+	List(ctx context.Context, vault domain.VaultID) (map[string]transcript.Request, error)
+	Add(ctx context.Context, vault domain.VaultID, path string, request transcript.Request)
+	Remove(ctx context.Context, vault domain.VaultID, path string)
+}
+
+// Tasks shows the transcriptions to the person.
+type Tasks interface {
+	Start(ctx context.Context, job ports.Job) error
+	Fail(ctx context.Context, job ports.Job, reason error)
+	Finish(ctx context.Context, job ports.Job)
+}
+
+// Deps are what the starts need.
+type Deps struct {
+	Files    Files
+	GetTexts func(domain.VaultID) host.TextVersions
+	Tasks    Tasks
+	Runs     Runs
+	Requests Requests
+	// CheckModel returns nil where the model of the language can be opened now.
+	CheckModel func(ctx context.Context, spoken language.Language) error
+	// CheckSound returns an error for a file whose sound cannot be read.
+	CheckSound func(raw []byte) error
+	// GetLanguage returns the tag of the language of the speech.
+	GetLanguage func() string
+	// Transcribe runs a job to its end.
+	Transcribe func(ctx context.Context, job ports.Job) error
+	// NotifyRunEnd is called in the goroutine of each run after another run can claim the recording.
+	NotifyRunEnd func(ctx context.Context, vault domain.VaultID, path string)
+	// Report receives the failures of the background work.
+	Report func(what string, err error)
+}
+
+// Transcriber starts the transcriptions and settles them when they end.
 type Transcriber struct {
-	deps     Deps
-	runs     *registry
-	requests *requests
+	deps Deps
 }
 
-// New returns the transcriptions over the dependencies.
-func New(deps Deps) *Transcriber {
-	return &Transcriber{deps: deps, runs: newRegistry(), requests: newRequests(deps)}
-}
-
-// Close cancels every transcription and waits for them. A transcription requested after Close is not started.
-func (t *Transcriber) Close() { t.runs.close() }
-
-// GetShownVaultID returns the vault the window of the host shows.
-func (t *Transcriber) GetShownVaultID(ctx context.Context) (domain.VaultID, error) {
-	return t.deps.Files.GetShownVaultID(ctx)
-}
+// New returns the starts over the dependencies.
+func New(deps Deps) *Transcriber { return &Transcriber{deps: deps} }
 
 // IsRunning reports whether a run transcribes the recording of the vault.
 func (t *Transcriber) IsRunning(vault domain.VaultID, path string) bool {
-	return t.runs.isRunning(vault, path)
+	return t.deps.Runs.IsRunning(vault, path)
 }
 
 // Start transcribes the recording of the vault in the background, the shown vault for an empty id, as a person asked
 // for it. Where the run could not end with a transcript it is not started, and the error is ErrCannotStart.
 func (t *Transcriber) Start(ctx context.Context, vault domain.VaultID, path string) error {
-	vault, err := t.getVaultID(ctx, vault)
+	if vault == "" {
+		shown, err := t.deps.Files.GetShownVaultID(ctx)
+		if err != nil {
+			return fmt.Errorf("get the shown vault: %w", err)
+		}
+		vault = shown
+	}
+	spoken, err := t.checkRecording(ctx, vault, path)
 	if err != nil {
 		return err
 	}
-	spoken, err := t.check(ctx, vault, path)
+	if err := t.deps.CheckModel(ctx, spoken); err != nil {
+		return errors.Join(ErrCannotStart, err)
+	}
+	state, err := t.start(ctx, ports.Job{Vault: vault, Path: path, Spoken: spoken, Origin: ports.ByPerson}, nil)
 	if err != nil {
 		return err
 	}
-	isStarted, err := t.start(ctx, run{vault: vault, path: path, spoken: spoken, origin: byPerson, retry: nil})
-	if err != nil {
-		return err
-	}
-	if !isStarted {
+	if state == StateRunning {
 		return fmt.Errorf("%s: %w", path, ErrAlreadyTranscribing)
 	}
 	return nil
@@ -133,7 +147,8 @@ func (t *Transcriber) Create(ctx context.Context, vault domain.VaultID, path str
 	if vault == "" {
 		return Outcome{}, errNoVault
 	}
-	out := Outcome{TaskID: getTaskID(vault, path), Path: path, State: StateRunning, Version: ""}
+	job := ports.Job{Vault: vault, Path: path, Spoken: language.Language{Tag: "", Model: "", Code: ""}, Origin: ports.ByPerson}
+	out := Outcome{TaskID: job.GetTaskID(), Path: path, State: StateRunning, Version: ""}
 	if t.IsRunning(vault, path) {
 		return out, nil
 	}
@@ -141,22 +156,17 @@ func (t *Transcriber) Create(ctx context.Context, vault domain.VaultID, path str
 	if err != nil {
 		return Outcome{}, err
 	}
-	version, isDone, err := findTranscript(ctx, t.deps.GetVault(vault).Texts, path)
+	listing, err := t.deps.GetTexts(vault).ListVersions(ctx, path)
 	if err != nil {
 		return Outcome{}, err
 	}
-	if isDone {
-		out.State, out.Version = StateDone, version
+	if transcript.HasWhole(listing.Versions) {
+		out.State, out.Version = StateDone, listing.Live
 		return out, nil
 	}
-	isStarted, err := t.start(ctx, run{vault: vault, path: path, spoken: spoken, origin: byPerson, retry: nil})
-	if err != nil {
-		return Outcome{}, err
-	}
-	if isStarted {
-		out.State = StateStarted
-	}
-	return out, nil
+	job.Spoken = spoken
+	out.State, err = t.start(ctx, job, nil)
+	return out, err
 }
 
 // StartInBackground transcribes the recording as work the plugin started on its own, which waits for the model and
@@ -169,62 +179,33 @@ func (t *Transcriber) StartInBackground(ctx context.Context, vault domain.VaultI
 	if err != nil {
 		return 0, err
 	}
-	_, isDone, err := findTranscript(ctx, t.deps.GetVault(vault).Texts, path)
+	listing, err := t.deps.GetTexts(vault).ListVersions(ctx, path)
 	if err != nil {
 		return 0, err
 	}
-	if isDone {
+	if transcript.HasWhole(listing.Versions) {
 		return StateDone, nil
 	}
-	isStarted, err := t.start(ctx, run{vault: vault, path: path, spoken: spoken, origin: automatic, retry: retry})
-	if err != nil {
-		return 0, err
-	}
-	if !isStarted {
-		return StateRunning, nil
-	}
-	return StateStarted, nil
+	return t.start(ctx, ports.Job{Vault: vault, Path: path, Spoken: spoken, Origin: ports.Automatic}, retry)
 }
 
 // Resume starts the transcriptions of the vault a person asked for that an earlier process of the plugin did not end.
 func (t *Transcriber) Resume(ctx context.Context, vault domain.VaultID) error {
-	kept, err := t.requests.list(ctx, vault)
+	kept, err := t.deps.Requests.List(ctx, vault)
 	if err != nil {
 		return err
 	}
 	for path, request := range kept {
 		spoken, err := language.Find(request.Language)
 		if err != nil {
-			t.requests.remove(ctx, vault, path)
+			t.deps.Requests.Remove(ctx, vault, path)
 			continue
 		}
-		if _, err := t.start(ctx, run{vault: vault, path: path, spoken: spoken, origin: resumed, retry: nil}); err != nil {
+		if _, err := t.start(ctx, ports.Job{Vault: vault, Path: path, Spoken: spoken, Origin: ports.Resumed}, nil); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func (t *Transcriber) getVaultID(ctx context.Context, vault domain.VaultID) (domain.VaultID, error) {
-	if vault != "" {
-		return vault, nil
-	}
-	shown, err := t.GetShownVaultID(ctx)
-	if err != nil {
-		return "", fmt.Errorf("get the shown vault: %w", err)
-	}
-	return shown, nil
-}
-
-func (t *Transcriber) check(ctx context.Context, vault domain.VaultID, path string) (language.Language, error) {
-	spoken, err := t.checkRecording(ctx, vault, path)
-	if err != nil {
-		return language.Language{}, err
-	}
-	if err := t.deps.Models.Check(ctx, spoken); err != nil {
-		return language.Language{}, errors.Join(ErrCannotStart, err)
-	}
-	return spoken, nil
 }
 
 func (t *Transcriber) checkRecording(ctx context.Context, vault domain.VaultID, path string) (language.Language, error) {
@@ -239,79 +220,61 @@ func (t *Transcriber) checkRecording(ctx context.Context, vault domain.VaultID, 
 	if err != nil {
 		return language.Language{}, fmt.Errorf("read %s: %w", path, err)
 	}
-	if _, err := t.deps.OpenRecording(raw); err != nil {
+	if err := t.deps.CheckSound(raw); err != nil {
 		return language.Language{}, fmt.Errorf("%s: %w", path, errors.Join(ErrCannotStart, err))
 	}
 	return spoken, nil
 }
 
-func (t *Transcriber) start(ctx context.Context, r run) (bool, error) {
-	key, isClaimed := t.runs.claim(r.vault, r.path)
+// start begins the run of the job. retry, which may be nil, is called where the run ends with nothing decided.
+func (t *Transcriber) start(ctx context.Context, job ports.Job, retry func()) (State, error) {
+	runs := t.deps.Runs
+	isClaimed, err := runs.Claim(job.Vault, job.Path)
+	if err != nil {
+		return 0, err
+	}
 	if !isClaimed {
-		if t.runs.hasClosed() {
-			return false, errClosed
-		}
-		return false, nil
+		return StateRunning, nil
 	}
-	if err := t.deps.Queue.ReportTask(ctx, r.newTask(taskTranscribing)); err != nil {
-		t.runs.release(key)
-		t.runs.endRun()
-		return false, err
+	if err := t.deps.Tasks.Start(ctx, job); err != nil {
+		runs.Release(job.Vault, job.Path)
+		runs.End()
+		return 0, err
 	}
-	if r.origin == byPerson {
-		t.requests.add(ctx, r.vault, r.path, transcript.Request{Language: r.spoken.Tag})
+	if job.Origin == ports.ByPerson {
+		t.deps.Requests.Add(ctx, job.Vault, job.Path, transcript.Request{Language: job.Spoken.Tag})
 	}
 	go func() {
-		defer t.runs.endRun()
+		defer runs.End()
 		lifetime := context.WithoutCancel(ctx)
-		runCtx, cancel := t.runs.cancelOnClose(lifetime)
+		runCtx, cancel := runs.CancelOnClose(lifetime)
 		defer cancel()
-		err := t.transcribe(runCtx, r)
-		t.runs.release(key)
-		t.end(lifetime, r, err)
-		t.deps.NotifyRunEnd(lifetime, r.vault, r.path)
+		err := t.deps.Transcribe(runCtx, job)
+		runs.Release(job.Vault, job.Path)
+		t.settle(lifetime, job, retry, err)
+		t.deps.NotifyRunEnd(lifetime, job.Vault, job.Path)
 	}()
-	return true, nil
+	return StateStarted, nil
 }
 
-// end settles the task and the request of a run. A run that was canceled, or whose model could not be downloaded, is
+// settle ends the task and the request of a run. A run that was canceled, or whose model could not be downloaded, is
 // started again later.
-func (t *Transcriber) end(ctx context.Context, r run, err error) {
+func (t *Transcriber) settle(ctx context.Context, job ports.Job, retry func(), err error) {
 	isCanceled := errors.Is(err, context.Canceled)
 	if err != nil && !isCanceled {
-		t.deps.Report("transcribe "+r.path, err)
+		t.deps.Report("transcribe "+job.Path, err)
 	}
-	isDecided := !isCanceled && !errors.Is(err, errNoModel)
-	if r.origin != automatic && isDecided {
-		t.requests.remove(ctx, r.vault, r.path)
+	isDecided := !isCanceled && !errors.Is(err, ports.ErrNoModel)
+	isAutomatic := job.Origin == ports.Automatic
+	if !isAutomatic && isDecided {
+		t.deps.Requests.Remove(ctx, job.Vault, job.Path)
 	}
-	if r.retry != nil && !isDecided {
-		r.retry()
+	if retry != nil && !isDecided {
+		retry()
 	}
-	if err == nil || isCanceled || r.origin == automatic && !isDecided {
-		t.finishTask(ctx, r)
+	if err == nil || isCanceled || isAutomatic && !isDecided {
+		t.deps.Tasks.Finish(ctx, job)
 		return
 	}
-	failed := r.newTask(taskTranscribing)
-	failed.FailureReason = err.Error()
-	t.reportTask(ctx, failed)
-}
-
-func (t *Transcriber) finishTask(ctx context.Context, r run) {
-	if err := t.deps.Queue.FinishTask(ctx, r.getTaskID()); err != nil {
-		t.deps.Report("finish the task of "+r.path, err)
-	}
-}
-
-func (r run) newTask(title string) host.Task {
-	return host.Task{
-		ID: r.getTaskID(), Title: title, Detail: r.path, IsUserStarted: r.origin != automatic,
-		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
-	}
-}
-
-func (t *Transcriber) reportTask(ctx context.Context, task host.Task) {
-	if err := t.deps.Queue.ReportTask(ctx, task); err != nil && ctx.Err() == nil {
-		t.deps.Report("show the task "+task.ID, err)
-	}
+	t.deps.Tasks.Fail(ctx, job, err)
 }
