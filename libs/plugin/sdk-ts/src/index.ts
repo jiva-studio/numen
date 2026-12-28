@@ -82,7 +82,6 @@ export type {
 export { isUnsavedBuffersError, UnsavedBuffersError } from './buffers'
 export type {
   UnsavedBuffer,
-  FileBuffers,
   BufferEditor,
   BufferState,
   OpenBuffer,

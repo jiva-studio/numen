@@ -36,7 +36,6 @@ export type {
   NoteConnectionSide,
   Disposable,
   EditorSettings,
-  FileBuffers,
   FileFailure,
   FileText,
   JsonObject,

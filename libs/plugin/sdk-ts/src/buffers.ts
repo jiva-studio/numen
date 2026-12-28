@@ -12,7 +12,7 @@ export interface UnsavedBuffer {
   take(this: void): Promise<void>
 }
 
-// UnsavedBuffersError is what FileBuffers.flush rejects with when text stays unwritten. The window
+// UnsavedBuffersError is what a flush handler rejects with when text stays unwritten. The window
 // stops the quit and shows the person each buffer in `unsaved` by its name, such as a file path, with
 // the plugin it belongs to. The window fills in `pluginId`, so a plugin may leave it empty.
 export class UnsavedBuffersError extends Error {
@@ -30,13 +30,6 @@ export class UnsavedBuffersError extends Error {
 // isUnsavedBuffersError tells the error of any copy of the SDK, since a plugin may bundle its own.
 export function isUnsavedBuffersError(error: unknown): error is UnsavedBuffersError {
   return error instanceof Error && 'unsaved' in error && Array.isArray(error.unsaved)
-}
-
-// FileBuffers are the open files of one kind a plugin's tabs edit.
-export interface FileBuffers {
-  // Writes the unwritten text. It rejects with an UnsavedBuffersError when text stays unwritten, so the
-  // window does not quit on it and shows the person what is unsaved.
-  flush(this: void): Promise<void>
 }
 
 // BufferEditor is what an editor gives the window so that the window saves the file it edits.
@@ -99,9 +92,7 @@ export interface BufferHost {
   // edits pause, follows its renames and the changes of the vault, and at the quit asks the person about text it
   // could not write.
   open(path: string, editor: BufferEditor): OpenBuffer
-  // The unwritten buffer contents are written when the window quits, and text that stays unwritten is
-  // shown to the person before the window closes.
-  track(buffers: FileBuffers): Disposable
-  // Work the window finishes before it quits.
+  // Work the window finishes before it quits. A handler that rejects with an UnsavedBuffersError stops the quit,
+  // and the window shows the person what is unsaved.
   addFlushHandler(handler: () => Promise<void>): Disposable
 }

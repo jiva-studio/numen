@@ -259,7 +259,6 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
     },
     buffers: {
       open: requirePermissions(WRITE),
-      track: requirePermissions(WRITE),
       addFlushHandler: requirePermissions(WRITE),
     },
     vaults: {
