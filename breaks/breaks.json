@@ -1,0 +1,428 @@
+[
+ {
+  "id": "r1",
+  "rule": "a lost note is recreated",
+  "file": "backend/usecase/restore/vault.go",
+  "find": "action.Kind == domainrestore.Send || action.Kind == domainrestore.Recreate ||",
+  "put": "action.Kind == domainrestore.Send ||",
+  "pkgs": [
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "r1b",
+  "rule": "a lost note keeps its file id",
+  "file": "backend/domain/restore/restore.go",
+  "find": "action.Kind = Recreate",
+  "put": "action.Kind, action.FileID = Recreate, nil",
+  "pkgs": [
+   "./backend/domain/restore",
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "r2",
+  "rule": "a finished recovery keeps the epoch",
+  "file": "backend/usecase/restore/vault.go",
+  "find": "fresh.RestoreEpochID, fresh.Recovery, fresh.ServerSeq, fresh.HighSeq = found.EpochID, nil, 0, 0",
+  "put": "fresh.Recovery, fresh.ServerSeq, fresh.HighSeq = nil, 0, 0",
+  "pkgs": [
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "r3",
+  "rule": "an older head gets the local text",
+  "file": "backend/domain/restore/restore.go",
+  "find": "action.Kind, action.ParentRev = Send, head.Rev",
+  "put": "action.Kind, action.ParentRev = Keep, head.Rev",
+  "pkgs": [
+   "./backend/domain/restore",
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "r5",
+  "rule": "a removed note is removed again",
+  "file": "backend/usecase/restore/vault.go",
+  "find": "action.Kind == domainrestore.Tombstone || action",
+  "put": "false || action",
+  "pkgs": [
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "r5b",
+  "rule": "a removal known from the link",
+  "file": "backend/usecase/restore/vault.go",
+  "find": "if !isLocal && !isKnown {",
+  "put": "if isLocal && !isKnown {",
+  "pkgs": [
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "r7",
+  "rule": "lost catalog entries are sent",
+  "file": "backend/usecase/restore/restore.go",
+  "find": "return u.replayCatalog(ctx)",
+  "put": "return ctx.Err()",
+  "pkgs": [
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "r8",
+  "rule": "the chain is sent",
+  "file": "backend/usecase/restore/restore.go",
+  "find": "if err := u.deps.Chain.SendAccountChain(ctx); err != nil {",
+  "put": "if err := ctx.Err(); err != nil {",
+  "pkgs": [
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "r9a",
+  "rule": "a server that went back",
+  "file": "backend/domain/restore/restore.go",
+  "find": "case look.HeadSeq < max(memory.Cursor, memory.HighSeq):",
+  "put": "case look.HeadSeq < memory.Cursor:",
+  "pkgs": [
+   "./backend/domain/restore",
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "r9b",
+  "rule": "nothing is applied from it",
+  "file": "backend/usecase/pull/page/page.go",
+  "find": "if !r.progress.IsSame() {",
+  "put": "if page.IsReset {",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "r9c",
+  "rule": "the pass ends with a warning",
+  "file": "backend/usecase/syncvault/prepare/prepare.go",
+  "find": "return false, u.raise(ctx, keyWentBack, a.in.VaultID, textWentBack)",
+  "put": "return true, u.raise(ctx, keyWentBack, a.in.VaultID, textWentBack)",
+  "pkgs": [
+   "./backend/usecase/syncvault",
+   "./backend/usecase/syncvault/prepare"
+  ]
+ },
+ {
+  "id": "r10a",
+  "rule": "the warning goes with the recovery",
+  "file": "backend/usecase/syncvault/prepare/prepare.go",
+  "find": "if err := u.clearRestore(ctx, id); err != nil {",
+  "put": "if err := ctx.Err(); err != nil {",
+  "pkgs": [
+   "./backend/usecase/syncvault/prepare"
+  ]
+ },
+ {
+  "id": "r10b",
+  "rule": "the warning goes with an honest answer",
+  "file": "backend/usecase/syncvault/prepare/prepare.go",
+  "find": "if err := u.clearRestore(ctx, a.in.VaultID); err != nil {",
+  "put": "if err := ctx.Err(); err != nil {",
+  "pkgs": [
+   "./backend/usecase/syncvault/prepare"
+  ]
+ },
+ {
+  "id": "r11a",
+  "rule": "a recovery goes on where it stopped",
+  "file": "backend/usecase/restore/vault.go",
+  "find": "if isWork && r.link.IsRecoveryPending(action.FileID) {",
+  "put": "if isWork {",
+  "pkgs": [
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "r11b",
+  "rule": "pending files are written first",
+  "file": "backend/usecase/restore/vault.go",
+  "find": "fresh.Recovery = &vaultlink.RecoveryProgress{Pending: slices.Clone(pending)}",
+  "put": "fresh.Recovery = nil",
+  "pkgs": [
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "r12",
+  "rule": "a deleted vault is recovered",
+  "file": "backend/usecase/syncvault/prepare/prepare.go",
+  "find": "case errors.Is(err, vaultlink.ErrNoVault):\n\t\treturn u.recover(ctx, a)",
+  "put": "case errors.Is(err, vaultlink.ErrNoVault):\n\t\treturn false, err",
+  "pkgs": [
+   "./backend/usecase/syncvault/prepare"
+  ]
+ },
+ {
+  "id": "r14",
+  "rule": "no announcement for an empty catalog",
+  "file": "backend/usecase/restore/restore.go",
+  "find": "if len(entries) > 0 {\n\t\treturn fmt",
+  "put": "if len(entries) >= 0 {\n\t\treturn fmt",
+  "pkgs": [
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "r15",
+  "rule": "a newer head is pulled",
+  "file": "backend/domain/restore/restore.go",
+  "find": "case isUsable && isNewer(head, record):",
+  "put": "case isUsable && isNewer(head, record) && !isLocal:",
+  "pkgs": [
+   "./backend/domain/restore",
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "r18",
+  "rule": "the highest position starts again",
+  "file": "backend/usecase/restore/vault.go",
+  "find": "fresh.HighSeq = found.EpochID, nil, 0, 0",
+  "put": "fresh.HighSeq = found.EpochID, nil, 0, fresh.HighSeq",
+  "pkgs": [
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "r19",
+  "rule": "a restore between two pages",
+  "file": "backend/usecase/pull/run.go",
+  "find": "if err != nil || !r.progress.IsSame() {\n\t\t\treturn nil, false, err",
+  "put": "if err != nil {\n\t\t\treturn nil, false, err",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "r20",
+  "rule": "a pruned note is a new file",
+  "file": "backend/usecase/restore/resend/resend.go",
+  "find": "file.FileID = nil\n",
+  "put": "file.FileID = old\n",
+  "pkgs": [
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "s2",
+  "rule": "a changed file has a parent",
+  "file": "backend/usecase/commit/batch.go",
+  "find": "ParentID: file.ParentRev",
+  "put": "ParentID: nil",
+  "pkgs": [
+   "./backend/usecase/commit"
+  ]
+ },
+ {
+  "id": "s4",
+  "rule": "a device of the chain of the server is an author",
+  "file": "backend/usecase/syncvault/open/open.go",
+  "find": "return trust.NewAuthors(own.Chain, stored)",
+  "put": "return trust.NewAuthors(own.Chain, own.Chain[:len(own.Chain)+0*len(stored)])",
+  "pkgs": [
+   "./backend/usecase/syncvault/open"
+  ]
+ },
+ {
+  "id": "s4b",
+  "rule": "an extended chain is taken",
+  "file": "backend/domain/trust/trust.go",
+  "find": "case chain.IsExtensionOf(ownChain), chain.IsPreferredOver(ownChain):\n\tcase",
+  "put": "case chain.IsExtensionOf(ownChain), chain.IsPreferredOver(ownChain):\n\t\tchain = ownChain\n\tcase",
+  "pkgs": [
+   "./backend/domain/trust"
+  ]
+ },
+ {
+  "id": "s6",
+  "rule": "files that are not the persons",
+  "file": "backend/domain/note/syncable.go",
+  "find": "strings.HasPrefix(name, \"~$\") {",
+  "put": "strings.HasPrefix(name, \"~~\") {",
+  "pkgs": [
+   "./backend/domain/note"
+  ]
+ },
+ {
+  "id": "s6b",
+  "rule": "partial files",
+  "file": "backend/domain/note/syncable.go",
+  "find": "[]string{\".part\", \".tmp\", \"~\"}",
+  "put": "[]string{\".tmp\", \"~\"}",
+  "pkgs": [
+   "./backend/domain/note"
+  ]
+ },
+ {
+  "id": "s8",
+  "rule": "a failed commit is an error",
+  "file": "backend/usecase/syncvault/push/files.go",
+  "find": "if err != nil {\n\t\treturn p.apply(records, outcomes), false, err",
+  "put": "if err != nil {\n\t\treturn p.apply(records, outcomes), false, ctx.Err()",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "s10a",
+  "rule": "a new name is appended",
+  "file": "backend/usecase/catalog/rename.go",
+  "find": "if vault.ID == id && vault.Name != link.CatalogName {",
+  "put": "if vault.ID == id && vault.Name == \"\" {",
+  "pkgs": [
+   "./backend/usecase/catalog"
+  ]
+ },
+ {
+  "id": "s10b",
+  "rule": "each pass looks at the name",
+  "file": "backend/usecase/syncvault/open/open.go",
+  "find": "if _, err := u.deps.Rename.Execute(ctx, id); err != nil {",
+  "put": "if err := ctx.Err(); err != nil {",
+  "pkgs": [
+   "./backend/usecase/syncvault/open"
+  ]
+ },
+ {
+  "id": "s12",
+  "rule": "a key of another identity",
+  "file": "backend/usecase/syncvault/open/open.go",
+  "find": "if err := u.deps.Register.Execute(ctx, id); err != nil {",
+  "put": "if err := ctx.Err(); err != nil {",
+  "pkgs": [
+   "./backend/usecase/syncvault/open"
+  ]
+ },
+ {
+  "id": "s13",
+  "rule": "connect again",
+  "file": "backend/usecase/catalog/connect.go",
+  "find": "if !isForeign {\n\t\treturn errAlreadyConnected\n\t}\n\treturn u.forget.ForgetVault(ctx, in.VaultID)",
+  "put": "if !isForeign {\n\t\treturn errAlreadyConnected\n\t}\n\treturn errAlreadyConnected",
+  "pkgs": [
+   "./backend/usecase/catalog"
+  ]
+ },
+ {
+  "id": "e1",
+  "rule": "an unconfirmed restore",
+  "file": "backend/usecase/syncvault/prepare/prepare.go",
+  "find": "if err != nil || (id != nil && bytes.Equal(id, a.pulled.EpochID)) {",
+  "put": "if err != nil || id != nil || len(a.pulled.EpochID) > 0 {",
+  "pkgs": [
+   "./backend/usecase/syncvault/prepare"
+  ]
+ },
+ {
+  "id": "e2",
+  "rule": "the epoch of the changes is the announced one",
+  "file": "backend/usecase/restore/vault.go",
+  "find": "if id == nil || !bytes.Equal(id, claimed) {",
+  "put": "if id == nil {",
+  "pkgs": [
+   "./backend/usecase/restore/..."
+  ]
+ },
+ {
+  "id": "k1",
+  "rule": "a new note has the newest key",
+  "file": "backend/domain/transfer/transfer.go",
+  "find": "return v.Later[len(v.Later)-1]",
+  "put": "return EpochKey{Epoch: 0, Key: v.Key}",
+  "pkgs": [
+   "./backend/domain/transfer",
+   "./backend/usecase/commit"
+  ]
+ },
+ {
+  "id": "k2",
+  "rule": "a connected vault gets every key",
+  "file": "backend/usecase/catalog/connect.go",
+  "find": "name, one.Body.GetKeys())",
+  "put": "name, one.Body.GetKeys()[:1])",
+  "pkgs": [
+   "./backend/usecase/catalog"
+  ]
+ },
+ {
+  "id": "k3",
+  "rule": "a revision opens with the key of its epoch",
+  "file": "backend/usecase/pull/verify/verify.go",
+  "find": "return one.Epoch == epoch })",
+  "put": "return one.Epoch >= 0*epoch })",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "k4",
+  "rule": "the vault key is current before the push",
+  "file": "backend/usecase/syncvault/syncvault.go",
+  "find": "if key.IsPending {\n\t\tp.isKeyPending = true\n\t\treturn u.writeEarlierStatus(ctx, p)",
+  "put": "if key.IsPending {\n\t\tp.isKeyPending = false\n\t\treturn u.writeEarlierStatus(ctx, p)",
+  "pkgs": [
+   "./backend/usecase/syncvault"
+  ]
+ },
+ {
+  "id": "k5",
+  "rule": "a refused old epoch is sent again",
+  "file": "backend/usecase/syncvault/syncvault.go",
+  "find": "if !errors.Is(err, transfer.ErrInvalidRevision) {",
+  "put": "if err != nil || sent.IsSent || true {",
+  "pkgs": [
+   "./backend/usecase/syncvault"
+  ]
+ },
+ {
+  "id": "k6",
+  "rule": "the chain of the server is taken",
+  "file": "backend/usecase/rotatevaultkeys/rotatevaultkeys.go",
+  "find": "if own.KeyEpoch < epoch && !own.IsRevoked && u.deps.Core.AdoptChain(ctx, stored) == nil {",
+  "put": "if own.KeyEpoch < epoch && !own.IsRevoked && len(stored) == 0 {",
+  "pkgs": [
+   "./backend/usecase/rotatevaultkeys"
+  ]
+ },
+ {
+  "id": "k7",
+  "rule": "a key of the epoch of the chain",
+  "file": "backend/usecase/rotatevaultkeys/rotatevaultkeys.go",
+  "find": "if own.KeyEpoch > before && !own.IsRevoked {",
+  "put": "if own.KeyEpoch > before+99 && !own.IsRevoked {",
+  "pkgs": [
+   "./backend/usecase/rotatevaultkeys"
+  ]
+ },
+ {
+  "id": "o1",
+  "rule": "a link of another server is not connected",
+  "file": "backend/internal/adapter/hoststore/hoststore.go",
+  "find": "return vaultlink.ErrOtherServer",
+  "put": "return nil",
+  "pkgs": [
+   "./backend/internal/adapter/hoststore"
+  ]
+ },
+ {
+  "id": "o2",
+  "rule": "connect drops the link of another server",
+  "file": "backend/usecase/catalog/connect.go",
+  "find": "case errors.Is(err, vaultlink.ErrOtherServer):\n\t\treturn u.forget.ForgetVault(ctx, id)",
+  "put": "case errors.Is(err, vaultlink.ErrOtherServer):\n\t\treturn nil",
+  "pkgs": [
+   "./backend/usecase/catalog"
+  ]
+ }
+]
