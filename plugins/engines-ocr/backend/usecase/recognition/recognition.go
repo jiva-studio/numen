@@ -26,6 +26,8 @@ const VersionKey = "recognition"
 // batch is the number of pages read between two writes of the progress record.
 const batch = 8
 
+const paramPath = "path"
+
 // Document is one file open for its pages to be drawn.
 type Document interface {
 	GetPageCount() int
@@ -256,7 +258,7 @@ func (r *Recognition) runRecognition(ctx context.Context, req Request, release f
 		return res, err
 	}
 	if err == nil && res.IsEmpty {
-		setFailureKey(&task, "error.nothingRead", map[string]string{"path": req.Path})
+		setFailureKey(&task, "error.nothingRead", map[string]string{paramPath: req.Path})
 		return res, r.host.Queue.ReportTask(bg, task)
 	}
 	return r.finishTask(bg, task.ID, res, err)
@@ -268,9 +270,9 @@ func setFailure(task *host.Task, err error) {
 	case isUnavailable:
 		setFailureKey(task, "error.modelUnavailable", map[string]string{"model": unavailable.Model})
 	case errors.Is(err, errNotOpened):
-		setFailureKey(task, "error.unreadableFile", map[string]string{"path": task.Detail})
+		setFailureKey(task, "error.unreadableFile", map[string]string{paramPath: task.Detail})
 	default:
-		setFailureKey(task, "error.notRecognized", map[string]string{"path": task.Detail})
+		setFailureKey(task, "error.notRecognized", map[string]string{paramPath: task.Detail})
 	}
 }
 

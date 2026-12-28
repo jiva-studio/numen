@@ -30,6 +30,8 @@ var ErrNoCancellableTask = errors.New("no cancellable task has that id")
 //
 // Both windows share this implementation, so tasks have one wire shape and the
 // quit drain is implemented once.
+//
+// HandleError receives the cause of each failed task.
 type Window struct {
 	Name string
 
@@ -37,7 +39,6 @@ type Window struct {
 
 	GetVault func() string
 
-	// HandleError receives the cause of each failed task.
 	HandleError func(error)
 
 	clients flushCoordinator

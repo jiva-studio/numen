@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"regexp"
 	"strconv"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/engine"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/mask"
+	"github.com/jiva-studio/numen/plugins/tools-templates/backend/internal/adapter/logging"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/internal/adapter/random"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/internal/adapter/texttemplate"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/usecase/newnote"
@@ -89,7 +89,7 @@ func convertInvalidNote(failure *newnote.InvalidNoteError) error {
 	case position != nil:
 		message, params = "error.invalidTemplate", map[string]string{"line": position[1]}
 	}
-	slog.Warn("make a note from a template", "error", failure)
+	logging.Warn("make a note from a template", failure)
 	return &server.APIError{Code: server.CodeFailedPrecondition, Message: message, Params: params}
 }
 
@@ -97,7 +97,7 @@ func makeCreateNoteHandler(useCase newnote.CreateFromTemplate) func(context.Cont
 	return func(ctx context.Context, req api.CreateNoteRequest) (api.CreateNoteResponse, error) {
 		made, err := useCase.Execute(ctx, newnote.Request{Template: req.Template, Folder: req.Folder, Name: req.Name, Values: req.Values, Etag: req.Etag})
 		if errors.Is(err, newnote.ErrNotIndexed) {
-			slog.Warn("make a note from a template", "error", err)
+			logging.Warn("make a note from a template", err)
 			return api.CreateNoteResponse{Path: made.Path, Warning: "warning.notIndexed"}, nil
 		}
 		if err != nil {

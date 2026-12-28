@@ -13,7 +13,8 @@ const (
 	WordsAlone = "search-by-words-only"
 )
 
-// A Task is one unit of work as presented to the user.
+// A Task is one unit of work as presented to the user. Error is the key of the sentence that says why it failed, and
+// Cause is the technical error behind it, which goes to the log.
 type Task struct {
 	ID string
 
@@ -22,9 +23,7 @@ type Task struct {
 
 	Count, Total int64
 
-	// Error is the key of the sentence that says why the task failed, empty while it has not.
 	Error string
-	// Cause is the technical error behind Error, which goes to the log.
 	Cause error
 
 	Params map[string]string

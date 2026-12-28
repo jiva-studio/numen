@@ -144,7 +144,7 @@ func TestAnIndexingThatFailedStaysAsWorkWithWhy(t *testing.T) {
 	}
 	testsupport.WaitFor(t, func() bool {
 		for _, item := range api.Window.Tasks.List() {
-			if item.Title == "task.indexVault" && item.Error == "the folder is not there" {
+			if item.Title == "task.indexVault" && item.Error == "task.indexVault.failed" {
 				return true
 			}
 		}

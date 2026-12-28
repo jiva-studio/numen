@@ -19,7 +19,7 @@ const (
 // every ten seconds.
 func (v *VaultList) ReadStatusChange(ctx context.Context) (api.StatusChange, error) {
 	listed, err := v.list.Execute(ctx)
-	return api.StatusChange{Status: getAPIStatus(listed.Device), Phase: api.SyncPhase(listed.Phase), Vaults: getAPIVaults(listed.Vaults)}, err
+	return api.StatusChange{Status: getAPIStatus(listed.Device), Phase: api.SyncPhase(listed.Phase), Vaults: v.getAPIVaults(ctx, listed.Vaults)}, err
 }
 
 // WatchStatus sends what read returns when the stream starts, then each time it changes, reading it every second, and
