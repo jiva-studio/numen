@@ -66,6 +66,8 @@ jobs:
     name: Speech library
     if: inputs.monorepo
     uses: ./.github/workflows/engines-speech-library.yml
+    with:
+      ref: ${{ inputs.ref }}
     permissions:
       contents: read
 
