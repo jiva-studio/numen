@@ -37,6 +37,8 @@ import (
 	vaulttools "github.com/jiva-studio/numen/plugins/agents-tools-vault"
 	vaulttoolsservice "github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/service"
 	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
+	enginesspeech "github.com/jiva-studio/numen/plugins/engines-speech"
+	speechservice "github.com/jiva-studio/numen/plugins/engines-speech/backend/service"
 	"github.com/jiva-studio/numen/plugins/notes"
 	account "github.com/jiva-studio/numen/plugins/numen-account"
 	accountapi "github.com/jiva-studio/numen/plugins/numen-account/backend/api"
@@ -256,7 +258,7 @@ func (c *Core) Stop() error {
 }
 
 func openPluginHost(dir, build string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
-	speechID, err := readPluginID(numencompute.Manifest)
+	speechID, err := readPluginID(enginesspeech.Manifest)
 	if err != nil {
 		return mobilePlugins{}, fmt.Errorf("read the default speech recognition: %w", err)
 	}
@@ -277,6 +279,7 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin, agentsnumen.Files),
 				registrar.RegisterBuiltIn(vaulttools.Manifest, serveVaultToolsPlugin, vaulttools.Files),
 				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin, numencompute.Files),
+				registrar.RegisterBuiltIn(enginesspeech.Manifest, serveSpeechPlugin, enginesspeech.Files),
 				registrar.RegisterBuiltIn(plexgraph.Manifest, nil, plexgraph.Files),
 				registrar.RegisterBuiltIn(notes.Manifest, nil, notes.Files),
 				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked, taxonomy.Files),
@@ -326,6 +329,11 @@ func serveVaultToolsPlugin(vars map[string]string) (http.Handler, error) {
 
 func serveComputePlugin(vars map[string]string) (http.Handler, error) {
 	app := computeservice.NewApp()
+	return server.NewLinkedHandlerWithOptions(vars, app.Mount, server.WithEventHandler(app.HandleEvent))
+}
+
+func serveSpeechPlugin(vars map[string]string) (http.Handler, error) {
+	app := speechservice.NewApp()
 	return server.NewLinkedHandlerWithOptions(vars, app.Mount, server.WithEventHandler(app.HandleEvent))
 }
 
