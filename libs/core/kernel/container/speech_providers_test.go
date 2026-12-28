@@ -27,8 +27,6 @@ func buildSpeechManifest(id, title, languages string) string {
 	}`
 }
 
-// openSpeechInstallation opens an application with two plugins that recognize speech, one that does not, the default
-// given and the settings file given.
 func openSpeechInstallation(t *testing.T, defaultProvider, settings string) TestInstallation {
 	t.Helper()
 	plugins := t.TempDir()

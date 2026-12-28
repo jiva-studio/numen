@@ -44,7 +44,8 @@ func (p *Profile) SetProviders(providers settingsdomain.ProviderSettings) func(m
 	}
 }
 
-// GetPerformance returns the limits. Threads are zero and Provider is empty for a compute that declares neither.
+// GetPerformance returns the limits. Threads are zero for a compute without threads, and Provider is empty without a
+// declared accelerator.
 func (p *Profile) GetPerformance(compute *manifest.Compute) plugindomain.Performance {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
