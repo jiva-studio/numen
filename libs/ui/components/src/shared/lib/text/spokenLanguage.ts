@@ -3,8 +3,8 @@ const FALLBACK = 'en'
 const getBase = (tag: string): string => tag.split('-')[0]?.toLowerCase() ?? ''
 
 /**
- * The tag closest to the language of the phone: the same tag, then the same language, then English. It is undefined
- * where none matches.
+ * The tag closest to the language of the device: the same tag, then the same language, then
+ * English. It is undefined where none matches.
  */
 export function findSpokenLanguage(device: string, tags: readonly string[]): string | undefined {
   const base = getBase(device)

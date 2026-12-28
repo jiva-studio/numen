@@ -9,10 +9,9 @@ import {
 } from '@/entities/settings'
 import { formatError } from '@/shared/api/errors'
 import type { MessageLog } from '@/shared/model/notices/messages'
-import { runInBackground, win } from '@numen/ui'
+import { findSpokenLanguage, runInBackground, win } from '@numen/ui'
 import { createAppearanceOutput } from '@numen/workbench'
 import { t } from '@/shared/lib/t'
-import { findSpokenLanguage } from '../lib/spokenLanguage'
 import { createWindowSettingPalette } from './windowPalette'
 
 /** What the settings of a window are made from. */
@@ -30,7 +29,10 @@ const SPEECH_LANGUAGE = 'speech.language'
 async function writeSpokenLanguage({ state, write }: SettingsStore): Promise<void> {
   const setting = state.app.value.find((one) => one.key === SPEECH_LANGUAGE)
   if (setting === undefined || setting.value !== undefined) return
-  const language = findSpokenLanguage(win.navigator.language, setting.activeOptions ?? [])
+  const language = findSpokenLanguage(
+    win.navigator.language,
+    (setting.activeOptions ?? []).map((one) => one.value),
+  )
   if (language !== undefined) {
     await write.writeSetting(['app', ...SPEECH_LANGUAGE.split('.')], language)
   }

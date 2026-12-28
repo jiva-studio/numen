@@ -3,9 +3,8 @@
  * written into them.
  */
 import { watch } from 'vue'
-import { reportFailure, runInBackground, win } from '@numen/ui'
+import { findSpokenLanguage, reportFailure, runInBackground, win } from '@numen/ui'
 import type { DeclaredSetting, PluginSettingsState } from '@/entities/plugin-settings'
-import { findSpokenLanguage } from '../lib/language'
 
 const OWNER = 'app'
 const KEY = 'speech.language'
