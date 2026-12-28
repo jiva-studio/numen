@@ -4,13 +4,8 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "Dictation and transcription of WAV, MP3, FLAC and M4A recordings on this device",
-  "capabilities": [
-    "tools"
-  ],
-  "targets": [
-    "desktop.notes",
-    "mobile.notes"
-  ],
+  "capabilities": ["tools"],
+  "targets": ["desktop.notes", "mobile.notes"],
   "activationEvents": [
     {
       "event": "onFilesChanged:audio/vnd.wave",
@@ -64,10 +59,7 @@
         "id": "tinyasr",
         "title": "On this device",
         "description": "Speech recognition on this device. The sound never leaves it.",
-        "operations": [
-          "speech.dictate",
-          "connections.detected"
-        ],
+        "operations": ["speech.dictate", "connections.detected"],
         "languages": [
           "af",
           "am",
@@ -171,14 +163,8 @@
       }
     ]
   },
-  "services": [
-    "numen.v1.ProviderService"
-  ],
-  "permissions": [
-    "vault:read",
-    "vault:write",
-    "audio:read"
-  ],
+  "services": ["numen.v1.ProviderService"],
+  "permissions": ["vault:read", "vault:write", "audio:read"],
   "dependencies": [
     {
       "id": "am.tzf",

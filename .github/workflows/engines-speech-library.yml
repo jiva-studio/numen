@@ -23,8 +23,18 @@ jobs:
           - { name: Linux amd64, runner: ubuntu-24.04, targets: linux_amd64, is_tested: true }
           - { name: Linux arm64, runner: ubuntu-24.04-arm, targets: linux_arm64, is_tested: true }
           - { name: macOS, runner: macos-15, targets: darwin_arm64 darwin_amd64, is_tested: true }
-          - { name: Windows, runner: windows-2025, targets: windows_amd64 windows_arm64, is_tested: true }
-          - { name: Android, runner: ubuntu-24.04, targets: android_arm64 android_amd64, is_tested: false }
+          - {
+              name: Windows,
+              runner: windows-2025,
+              targets: windows_amd64 windows_arm64,
+              is_tested: true,
+            }
+          - {
+              name: Android,
+              runner: ubuntu-24.04,
+              targets: android_arm64 android_amd64,
+              is_tested: false,
+            }
     env:
       NDK_VERSION: 28.2.13676358
       MACOSX_DEPLOYMENT_TARGET: '12.0'

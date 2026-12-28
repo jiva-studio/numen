@@ -23,7 +23,13 @@ async function readJson(url) {
 }
 
 async function download(url, path) {
-  if (await stat(path).then(() => true, () => false)) return
+  if (
+    await stat(path).then(
+      () => true,
+      () => false,
+    )
+  )
+    return
   const answer = await fetch(url)
   if (!answer.ok) throw new Error(`${url}: ${answer.status}`)
   await pipeline(Readable.fromWeb(answer.body), createWriteStream(`${path}.part`))
@@ -40,9 +46,13 @@ async function measure(stream) {
   return { sha256: hash.digest('hex'), size }
 }
 
-const [repository, commit] = (await readFile(join(root, 'native/tinyasr.pin'), 'utf8')).trim().split('\n')
+const [repository, commit] = (await readFile(join(root, 'native/tinyasr.pin'), 'utf8'))
+  .trim()
+  .split('\n')
 const project = repository.replace('https://github.com/', '')
-const listed = await readJson(`https://api.github.com/repos/${project}/contents/models?ref=${commit}`)
+const listed = await readJson(
+  `https://api.github.com/repos/${project}/contents/models?ref=${commit}`,
+)
 const names = listed
   .map(({ name }) => name)
   .filter((name) => name.endsWith('.tzf.gz') || name === `${DETECTOR}.gz`)
@@ -56,8 +66,19 @@ for (const name of names) {
   await download(url, path)
   const { sha256, size } = await measure(createReadStream(path))
   const id = name.replace(/\.gz$/, '')
-  const title = id === DETECTOR ? 'Silero VAD speech detector' : `TinyASR speech model ${id.replace(/\.tzf$/, '')}`
-  models.push({ id, kind: 'model', version: commit, sourceUrls: [url], checksumSha256: sha256, sizeBytes: size, metadata: { title } })
+  const title =
+    id === DETECTOR
+      ? 'Silero VAD speech detector'
+      : `TinyASR speech model ${id.replace(/\.tzf$/, '')}`
+  models.push({
+    id,
+    kind: 'model',
+    version: commit,
+    sourceUrls: [url],
+    checksumSha256: sha256,
+    sizeBytes: size,
+    metadata: { title },
+  })
   console.log(`${name}: ${size} bytes`)
 }
 const manifestPath = join(root, 'manifest.json')

@@ -26,12 +26,12 @@ A transcription goes on from where it stopped when the application is closed in 
 
 The recognizer is a Rust library with a C interface in `native/`, over the TinyASR commit in `native/tinyasr.pin` with the patches in `native/patches/`. The backend is Go without cgo and loads the library from `library/<os>_<arch>/`. An Android application links the static library in, with the build tag `numen_speech_static`.
 
-| Command                                                | What it does                                                              |
-| ------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `native/build.sh linux_amd64`                          | Builds the library for a target, named as Go names it                     |
-| `native/fetch-models.sh`                               | Downloads the models the tests read                                       |
-| `cargo test --release --locked -- --include-ignored`   | Tests the library, in `native/`                                           |
-| `make test`                                            | Tests the plugin; without the library its own tests are skipped           |
-| `node scripts/update-models.mjs <folder>`              | Writes the models of the pinned commit into `manifest.json`               |
+| Command                                              | What it does                                                    |
+| ---------------------------------------------------- | --------------------------------------------------------------- |
+| `native/build.sh linux_amd64`                        | Builds the library for a target, named as Go names it           |
+| `native/fetch-models.sh`                             | Downloads the models the tests read                             |
+| `cargo test --release --locked -- --include-ignored` | Tests the library, in `native/`                                 |
+| `make test`                                          | Tests the plugin; without the library its own tests are skipped |
+| `node scripts/update-models.mjs <folder>`            | Writes the models of the pinned commit into `manifest.json`     |
 
 The library is under the GNU General Public License, version 3. Each build puts the license and a link to the source beside it.
