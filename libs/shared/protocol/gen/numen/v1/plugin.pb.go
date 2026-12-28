@@ -810,6 +810,8 @@ type PluginInfo struct {
 	// The islands the settings page draws the settings in, in the order they are shown.
 	SettingGroups []*PluginSettingGroup `protobuf:"bytes,17,rep,name=setting_groups,json=settingGroups,proto3" json:"setting_groups,omitempty"`
 	Compute       *ManifestCompute      `protobuf:"bytes,19,opt,name=compute,proto3" json:"compute,omitempty"`
+	// The files of the locales folder of the plugin: language to content, as they are on disk.
+	Locales       map[string]string `protobuf:"bytes,20,rep,name=locales,proto3" json:"locales,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -959,6 +961,13 @@ func (x *PluginInfo) GetSettingGroups() []*PluginSettingGroup {
 func (x *PluginInfo) GetCompute() *ManifestCompute {
 	if x != nil {
 		return x.Compute
+	}
+	return nil
+}
+
+func (x *PluginInfo) GetLocales() map[string]string {
+	if x != nil {
+		return x.Locales
 	}
 	return nil
 }
@@ -2003,7 +2012,7 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x1e.numen.v1.PluginSettingOptionsR\x05value:\x028\x01\"B\n" +
 	"\x16PluginSettingCondition\x12\x18\n" +
 	"\asetting\x18\x01 \x01(\tR\asetting\x12\x0e\n" +
-	"\x02is\x18\x02 \x03(\tR\x02is\"\xea\x05\n" +
+	"\x02is\x18\x02 \x03(\tR\x02is\"\xe3\x06\n" +
 	"\n" +
 	"PluginInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -2023,7 +2032,11 @@ const file_numen_v1_plugin_proto_rawDesc = "" +
 	"\rcontributions\x18\x0f \x03(\v2\x1c.numen.v1.PluginContributionR\rcontributions\x12)\n" +
 	"\x11is_off_by_default\x18\x10 \x01(\bR\x0eisOffByDefault\x12C\n" +
 	"\x0esetting_groups\x18\x11 \x03(\v2\x1c.numen.v1.PluginSettingGroupR\rsettingGroups\x123\n" +
-	"\acompute\x18\x13 \x01(\v2\x19.numen.v1.ManifestComputeR\acompute\"\x82\x01\n" +
+	"\acompute\x18\x13 \x01(\v2\x19.numen.v1.ManifestComputeR\acompute\x12;\n" +
+	"\alocales\x18\x14 \x03(\v2!.numen.v1.PluginInfo.LocalesEntryR\alocales\x1a:\n" +
+	"\fLocalesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x82\x01\n" +
 	"\x12PluginContribution\x124\n" +
 	"\x04kind\x18\x01 \x01(\x0e2 .numen.v1.PluginContributionKindR\x04kind\x126\n" +
 	"\x05items\x18\x02 \x03(\v2 .numen.v1.PluginContributionItemR\x05items\"X\n" +
@@ -2142,7 +2155,7 @@ func file_numen_v1_plugin_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_plugin_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_numen_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_numen_v1_plugin_proto_goTypes = []any{
 	(PluginContributionKind)(0),          // 0: numen.v1.PluginContributionKind
 	(*PingRequest)(nil),                  // 1: numen.v1.PingRequest
@@ -2175,18 +2188,19 @@ var file_numen_v1_plugin_proto_goTypes = []any{
 	(*DeliverEventResponse)(nil),         // 28: numen.v1.DeliverEventResponse
 	nil,                                  // 29: numen.v1.ConfigureRequest.ValuesEntry
 	nil,                                  // 30: numen.v1.PluginSettingOptionsBy.OptionsEntry
-	(*Option)(nil),                       // 31: numen.v1.Option
-	(*ManifestCompute)(nil),              // 32: numen.v1.ManifestCompute
-	(ErrorCode)(0),                       // 33: numen.v1.ErrorCode
-	(HealthSeverity)(0),                  // 34: numen.v1.HealthSeverity
+	nil,                                  // 31: numen.v1.PluginInfo.LocalesEntry
+	(*Option)(nil),                       // 32: numen.v1.Option
+	(*ManifestCompute)(nil),              // 33: numen.v1.ManifestCompute
+	(ErrorCode)(0),                       // 34: numen.v1.ErrorCode
+	(HealthSeverity)(0),                  // 35: numen.v1.HealthSeverity
 }
 var file_numen_v1_plugin_proto_depIdxs = []int32{
 	29, // 0: numen.v1.ConfigureRequest.values:type_name -> numen.v1.ConfigureRequest.ValuesEntry
-	31, // 1: numen.v1.PluginSetting.options:type_name -> numen.v1.Option
+	32, // 1: numen.v1.PluginSetting.options:type_name -> numen.v1.Option
 	9,  // 2: numen.v1.PluginSetting.options_by:type_name -> numen.v1.PluginSettingOptionsBy
 	10, // 3: numen.v1.PluginSetting.when:type_name -> numen.v1.PluginSettingCondition
-	31, // 4: numen.v1.PluginSetting.active_options:type_name -> numen.v1.Option
-	31, // 5: numen.v1.PluginSettingOptions.options:type_name -> numen.v1.Option
+	32, // 4: numen.v1.PluginSetting.active_options:type_name -> numen.v1.Option
+	32, // 5: numen.v1.PluginSettingOptions.options:type_name -> numen.v1.Option
 	30, // 6: numen.v1.PluginSettingOptionsBy.options:type_name -> numen.v1.PluginSettingOptionsBy.OptionsEntry
 	7,  // 7: numen.v1.PluginInfo.settings:type_name -> numen.v1.PluginSetting
 	17, // 8: numen.v1.PluginInfo.readers:type_name -> numen.v1.PluginReader
@@ -2194,37 +2208,38 @@ var file_numen_v1_plugin_proto_depIdxs = []int32{
 	16, // 10: numen.v1.PluginInfo.settings_tabs:type_name -> numen.v1.PluginSettingsTab
 	12, // 11: numen.v1.PluginInfo.contributions:type_name -> numen.v1.PluginContribution
 	14, // 12: numen.v1.PluginInfo.setting_groups:type_name -> numen.v1.PluginSettingGroup
-	32, // 13: numen.v1.PluginInfo.compute:type_name -> numen.v1.ManifestCompute
-	0,  // 14: numen.v1.PluginContribution.kind:type_name -> numen.v1.PluginContributionKind
-	13, // 15: numen.v1.PluginContribution.items:type_name -> numen.v1.PluginContributionItem
-	11, // 16: numen.v1.ListPluginsResponse.plugins:type_name -> numen.v1.PluginInfo
-	33, // 17: numen.v1.RetryPluginResponse.error:type_name -> numen.v1.ErrorCode
-	24, // 18: numen.v1.WatchPluginProcessesResponse.processes:type_name -> numen.v1.PluginProcess
-	34, // 19: numen.v1.PluginProcess.health:type_name -> numen.v1.HealthSeverity
-	26, // 20: numen.v1.PluginProcess.started_by:type_name -> numen.v1.PluginLeaseHolder
-	26, // 21: numen.v1.PluginProcess.holders:type_name -> numen.v1.PluginLeaseHolder
-	25, // 22: numen.v1.PluginProcess.details:type_name -> numen.v1.ProcessDetail
-	33, // 23: numen.v1.DeliverEventResponse.error:type_name -> numen.v1.ErrorCode
-	8,  // 24: numen.v1.PluginSettingOptionsBy.OptionsEntry.value:type_name -> numen.v1.PluginSettingOptions
-	1,  // 25: numen.v1.PluginLifecycleService.Ping:input_type -> numen.v1.PingRequest
-	3,  // 26: numen.v1.PluginLifecycleService.Shutdown:input_type -> numen.v1.ShutdownRequest
-	5,  // 27: numen.v1.PluginLifecycleService.Configure:input_type -> numen.v1.ConfigureRequest
-	18, // 28: numen.v1.PluginService.ListPlugins:input_type -> numen.v1.ListPluginsRequest
-	20, // 29: numen.v1.PluginProcessService.WatchPluginProcesses:input_type -> numen.v1.WatchPluginProcessesRequest
-	21, // 30: numen.v1.PluginProcessService.RetryPlugin:input_type -> numen.v1.RetryPluginRequest
-	27, // 31: numen.v1.PluginEventService.DeliverEvent:input_type -> numen.v1.DeliverEventRequest
-	2,  // 32: numen.v1.PluginLifecycleService.Ping:output_type -> numen.v1.PingResponse
-	4,  // 33: numen.v1.PluginLifecycleService.Shutdown:output_type -> numen.v1.ShutdownResponse
-	6,  // 34: numen.v1.PluginLifecycleService.Configure:output_type -> numen.v1.ConfigureResponse
-	19, // 35: numen.v1.PluginService.ListPlugins:output_type -> numen.v1.ListPluginsResponse
-	23, // 36: numen.v1.PluginProcessService.WatchPluginProcesses:output_type -> numen.v1.WatchPluginProcessesResponse
-	22, // 37: numen.v1.PluginProcessService.RetryPlugin:output_type -> numen.v1.RetryPluginResponse
-	28, // 38: numen.v1.PluginEventService.DeliverEvent:output_type -> numen.v1.DeliverEventResponse
-	32, // [32:39] is the sub-list for method output_type
-	25, // [25:32] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	33, // 13: numen.v1.PluginInfo.compute:type_name -> numen.v1.ManifestCompute
+	31, // 14: numen.v1.PluginInfo.locales:type_name -> numen.v1.PluginInfo.LocalesEntry
+	0,  // 15: numen.v1.PluginContribution.kind:type_name -> numen.v1.PluginContributionKind
+	13, // 16: numen.v1.PluginContribution.items:type_name -> numen.v1.PluginContributionItem
+	11, // 17: numen.v1.ListPluginsResponse.plugins:type_name -> numen.v1.PluginInfo
+	34, // 18: numen.v1.RetryPluginResponse.error:type_name -> numen.v1.ErrorCode
+	24, // 19: numen.v1.WatchPluginProcessesResponse.processes:type_name -> numen.v1.PluginProcess
+	35, // 20: numen.v1.PluginProcess.health:type_name -> numen.v1.HealthSeverity
+	26, // 21: numen.v1.PluginProcess.started_by:type_name -> numen.v1.PluginLeaseHolder
+	26, // 22: numen.v1.PluginProcess.holders:type_name -> numen.v1.PluginLeaseHolder
+	25, // 23: numen.v1.PluginProcess.details:type_name -> numen.v1.ProcessDetail
+	34, // 24: numen.v1.DeliverEventResponse.error:type_name -> numen.v1.ErrorCode
+	8,  // 25: numen.v1.PluginSettingOptionsBy.OptionsEntry.value:type_name -> numen.v1.PluginSettingOptions
+	1,  // 26: numen.v1.PluginLifecycleService.Ping:input_type -> numen.v1.PingRequest
+	3,  // 27: numen.v1.PluginLifecycleService.Shutdown:input_type -> numen.v1.ShutdownRequest
+	5,  // 28: numen.v1.PluginLifecycleService.Configure:input_type -> numen.v1.ConfigureRequest
+	18, // 29: numen.v1.PluginService.ListPlugins:input_type -> numen.v1.ListPluginsRequest
+	20, // 30: numen.v1.PluginProcessService.WatchPluginProcesses:input_type -> numen.v1.WatchPluginProcessesRequest
+	21, // 31: numen.v1.PluginProcessService.RetryPlugin:input_type -> numen.v1.RetryPluginRequest
+	27, // 32: numen.v1.PluginEventService.DeliverEvent:input_type -> numen.v1.DeliverEventRequest
+	2,  // 33: numen.v1.PluginLifecycleService.Ping:output_type -> numen.v1.PingResponse
+	4,  // 34: numen.v1.PluginLifecycleService.Shutdown:output_type -> numen.v1.ShutdownResponse
+	6,  // 35: numen.v1.PluginLifecycleService.Configure:output_type -> numen.v1.ConfigureResponse
+	19, // 36: numen.v1.PluginService.ListPlugins:output_type -> numen.v1.ListPluginsResponse
+	23, // 37: numen.v1.PluginProcessService.WatchPluginProcesses:output_type -> numen.v1.WatchPluginProcessesResponse
+	22, // 38: numen.v1.PluginProcessService.RetryPlugin:output_type -> numen.v1.RetryPluginResponse
+	28, // 39: numen.v1.PluginEventService.DeliverEvent:output_type -> numen.v1.DeliverEventResponse
+	33, // [33:40] is the sub-list for method output_type
+	26, // [26:33] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_plugin_proto_init() }
@@ -2242,7 +2257,7 @@ func file_numen_v1_plugin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_plugin_proto_rawDesc), len(file_numen_v1_plugin_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   30,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   4,
 		},

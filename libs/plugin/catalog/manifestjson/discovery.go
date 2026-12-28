@@ -102,10 +102,15 @@ func scanPluginDir(pluginDir string, seenCount map[string]string) (manifest.Disc
 		}
 	}
 
+	locales, err := readLocales(os.DirFS(pluginDir))
+	if err != nil {
+		return manifest.DiscoveredPlugin{}, fmt.Errorf("read locales of %s: %w", manifestPath, err)
+	}
+
 	cleanPluginDir := getAbsolutePath(pluginDir)
 	if existingDir, ok := seenCount[m.ID]; ok {
 		return manifest.DiscoveredPlugin{}, fmt.Errorf("duplicate plugin id %q in %s and %s", m.ID, existingDir, cleanPluginDir)
 	}
 	seenCount[m.ID] = cleanPluginDir
-	return manifest.DiscoveredPlugin{Dir: cleanPluginDir, Manifest: m}, nil
+	return manifest.DiscoveredPlugin{Dir: cleanPluginDir, Manifest: m, Locales: locales}, nil
 }

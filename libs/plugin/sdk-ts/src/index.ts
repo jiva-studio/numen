@@ -1,5 +1,5 @@
 export type { Disposable, TextRange, AppInfo } from './types'
-export type { ReaderRegistration, ReaderHandle, ReaderBuffer, ReaderTabState } from './readers'
+export type { ReaderRegistration, ReaderHandle, ReaderTabState } from './readers'
 export type { SettingsViewRegistration, SlotViewRegistration } from './views'
 export type {
   TabTarget,
@@ -82,7 +82,6 @@ export type {
 export { isUnsavedBuffersError, UnsavedBuffersError } from './buffers'
 export type {
   UnsavedBuffer,
-  FileBuffers,
   BufferEditor,
   BufferState,
   OpenBuffer,

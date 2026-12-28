@@ -7,6 +7,7 @@
  * row has a second line: the one `sections.json` gives, else the description in the manifest; a listed setting with
  * neither is an error in `sections.json` too.
  */
+import { getManifestText, getSettingKey, getSettingOptionKey } from '@numen/plugin-host'
 import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '@/entities/plugin-settings'
 import { isTextKey, t, type TextKey } from '@/shared/lib/t'
 import type { ListedOption, ListedSetting, SettingEditor, SettingUnit } from './settings'
@@ -73,7 +74,21 @@ function findSetting(
 ): DeclaredSetting | undefined {
   const cut = name.lastIndexOf('/')
   const plugin = plugins.find((one) => one.id === name.slice(0, cut))
-  return plugin?.settings.find((one) => one.key === name.slice(cut + 1))
+  const setting = plugin?.settings.find((one) => one.key === name.slice(cut + 1))
+  return plugin && setting && translateSetting(plugin.id, setting)
+}
+
+function translateSetting(pluginId: string, setting: DeclaredSetting): DeclaredSetting {
+  const { key, title, description = '', options } = setting
+  return {
+    ...setting,
+    title: getManifestText(pluginId, getSettingKey(key, 'title'), title),
+    description: getManifestText(pluginId, getSettingKey(key, 'description'), description),
+    options: options?.map((one) => ({
+      ...one,
+      title: getManifestText(pluginId, getSettingOptionKey(key, one.value, 'title'), one.title ?? one.value),
+    })) ?? null,
+  }
 }
 
 /** The value the setting holds: the one changed, else the one stored, else the default. */

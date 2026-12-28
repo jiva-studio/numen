@@ -1,8 +1,8 @@
 /**
  * The plugins that run, as the frontends of the plugins watch them.
  */
-import { createStreamReader, createProcessClient } from '@numen/core-client'
-import type { ProcessHost } from '@numen/plugin-host'
+import { MANIFEST_NAME_KEY, createStreamReader, createProcessClient } from '@numen/core-client'
+import { getManifestText, type ProcessHost } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
 
@@ -26,7 +26,14 @@ export const createProcessHost = (
       runInBackground(
         follower(
           () => processClient.watchProcesses(listening.signal),
-          (list) => handler(list.processes, list.time),
+          (list) =>
+            handler(
+              list.processes.map((one) => ({
+                ...one,
+                pluginName: getManifestText(one.pluginId, MANIFEST_NAME_KEY, one.pluginName),
+              })),
+              list.time,
+            ),
         ),
         () => undefined,
       )

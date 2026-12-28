@@ -9,9 +9,13 @@ export function setLanguage(next: string): void {
   language.value = next
 }
 
+export function getLanguage(): string {
+  return language.value
+}
+
 export function createTranslator<Key extends string>(files: {
   readonly en: Texts<Key>
-  readonly [language: string]: Texts<Key>
+  readonly [language: string]: NoInfer<Texts<Key>>
 }) {
   const messages = new Map<string, IntlMessageFormat>()
   return (key: Key, params?: Record<string, string | number>): string => {

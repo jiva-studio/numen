@@ -131,6 +131,7 @@ func NewWirePluginInfos(target []plugin.Info) []*v1.PluginInfo {
 			Contributions:  newWireContributions(one.Contributions),
 			IsOffByDefault: one.IsOffByDefault,
 			Compute:        newWireCompute(one),
+			Locales:        one.Locales,
 		})
 	}
 	return infos

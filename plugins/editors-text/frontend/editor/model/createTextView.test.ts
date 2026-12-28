@@ -91,7 +91,7 @@ describe('the text in a text editor', () => {
     expect(content?.getAttribute('aria-label')).toBe('Text')
   })
 
-  it('reports each edit of the text, and nothing else', () => {
+  it('reports each edit of the person, and nothing else', () => {
     const { textView, onEdit } = create('Milk\nBread\n')
 
     textView.view.dispatch({ selection: { anchor: 3 } })
@@ -101,7 +101,8 @@ describe('the text in a text editor', () => {
     expect(onEdit).toHaveBeenCalledTimes(1)
 
     textView.document.replace('Tea\n')
-    expect(onEdit).toHaveBeenCalledTimes(2)
+    expect(textView.document.getText()).toBe('Tea\n')
+    expect(onEdit).toHaveBeenCalledTimes(1)
   })
 
   it('takes back the last edit with the undo key', () => {
@@ -122,11 +123,14 @@ describe('the text in a text editor', () => {
     expect([from, to]).toStrictEqual([0, 11])
   })
 
-  it('is read as its lines and as its whole text', () => {
-    const { textView } = create('Milk\nBread\n')
+  it('reports the undo of a text that replaced it', () => {
+    const { textView, onEdit } = create('Milk\n')
+    textView.document.replace('Tea\n')
 
-    expect(textView.document.getLines()).toStrictEqual(['Milk', 'Bread', ''])
-    expect(textView.document.getText()).toBe('Milk\nBread\n')
+    press(textView, 'z')
+
+    expect(textView.document.getText()).toBe('Milk\n')
+    expect(onEdit).toHaveBeenCalledTimes(1)
   })
 })
 

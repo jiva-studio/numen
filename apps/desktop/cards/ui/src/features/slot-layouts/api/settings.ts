@@ -1,5 +1,6 @@
 import { createStreamReader } from '@numen/core-client'
-import type { SlotLayout } from '@numen/plugin-host'
+import { setPluginLocales, type SlotLayout } from '@numen/plugin-host'
+import { getLanguage } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
 
 type SettingsService = WindowClients['settingsService']
@@ -30,6 +31,7 @@ async function readSlotLayouts(
   settings: SettingsService,
 ): Promise<ReadonlyMap<string, SlotLayout>> {
   const { plugins } = await settings.getSettings({})
+  setPluginLocales(plugins, { getLanguage })
   return new Map(
     plugins.flatMap((one) => {
       const layout = readLayout(one.settings.find((setting) => setting.type === 'slots')?.valueJson)

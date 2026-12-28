@@ -58,9 +58,6 @@ export const createBufferRecorder = () => {
         discard: record('discard'),
       }
     },
-    track: () => {
-      throw new Error('the tabs of the decks and the card models open their files one by one')
-    },
     addFlushHandler: () => {
       throw new Error('the tabs of the decks and the card models leave the quit to the window')
     },

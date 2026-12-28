@@ -3,6 +3,7 @@
  * page and kept in step with the themes the application reports, and chosen from the palette.
  */
 import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { MANIFEST_NAME_KEY, getManifestText } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
 import { createAppearanceOutput, type NoticeQueue } from '@numen/workbench'
 import type { PluginLister } from '@/entities/plugin'
@@ -50,7 +51,8 @@ export function useAppearance(api: AppearanceApi, notices: NoticeQueue) {
 
   const palette = useAppearancePalette({
     appearance,
-    getPluginName: (pluginId) => pluginNames.value.get(pluginId) ?? pluginId,
+    getPluginName: (pluginId) =>
+      getManifestText(pluginId, MANIFEST_NAME_KEY, pluginNames.value.get(pluginId) ?? pluginId),
     writeChoice: (theme, mode) =>
       themes
         .writeAppearance(theme, mode)

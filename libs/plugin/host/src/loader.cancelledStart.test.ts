@@ -22,7 +22,7 @@ function createRecordingParts(handed: Map<string, Disposable>): PluginParts {
     host: {
       vault: {
         vaults: { watch: hand('vaults.watch') },
-        buffers: { track: hand('buffers.track'), addFlushHandler: hand('buffers.addFlushHandler') },
+        buffers: { addFlushHandler: hand('buffers.addFlushHandler') },
       },
       ui: {
         commands: { getIds: () => [], watch: hand('commands.watch'), run: vi.fn() },
@@ -49,10 +49,8 @@ describe('a start cancelled at the limit', () => {
     const loader = createTestPluginLoader({ host })
     loader.registerPluginModule(HARBOR, async () => ({
       activate: async (plugin: PluginContext, services: HostServices) => {
-        const bufferStub: any = {}
         const hostElement: any = {}
         services.ui.commands?.watch(() => undefined)
-        services.vault.buffers?.track(bufferStub)
         await finish.promise
         services.vault.vaults?.watch(() => undefined)
         services.ui.window?.watch(() => undefined)
@@ -77,7 +75,6 @@ describe('a start cancelled at the limit', () => {
     ).toStrictEqual([])
     expect([...handed.keys()].sort()).toStrictEqual([
       'buffers.addFlushHandler',
-      'buffers.track',
       'commands.watch',
       'mountView',
       'vaults.watch',

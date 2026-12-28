@@ -68,3 +68,22 @@ func TestAListingDuringWhichThePluginDroppedItIsAskedAgain(t *testing.T) {
 		t.Errorf("the listing after a drop during the first started %v, want the orchard", starts)
 	}
 }
+
+func TestDroppingAllListingsAsksEveryPluginAgainInTheNextProcessToo(t *testing.T) {
+	dir := t.TempDir()
+	host := newPluginHost(t, map[string]*toolPlugin{
+		gardenPlugin:  {tools: []*v1.PluginTool{{Name: "bed_list", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY}}},
+		orchardPlugin: {tools: []*v1.PluginTool{{Name: "tree_count", Effect: v1.ToolEffect_TOOL_EFFECT_READ_ONLY}}},
+	})
+	newCatalog(host, filesIn(t, dir)).ListTools(t.Context(), callerPlugin)
+	host.takeStarts()
+
+	newCatalog(host, filesIn(t, dir)).DropListings()
+	newCatalog(host, filesIn(t, dir)).ListTools(t.Context(), callerPlugin)
+
+	starts := host.takeStarts()
+	slices.Sort(starts)
+	if !slices.Equal(starts, []string{gardenPlugin, orchardPlugin}) {
+		t.Errorf("the listing after the drop started %v, want the garden and the orchard", starts)
+	}
+}

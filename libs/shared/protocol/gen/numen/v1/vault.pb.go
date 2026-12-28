@@ -241,7 +241,7 @@ type WatchVaultChangesResponse struct {
 	// Set when the vault has to be read again and not followed — more
 	// changed at once than could be reported.
 	IsReloadRequired bool `protobuf:"varint,2,opt,name=is_reload_required,json=isReloadRequired,proto3" json:"is_reload_required,omitempty"`
-	// The notes that were renamed by this application, each by where it was and
+	// The notes, files and folders this application moved, each by where it was and
 	// where it now is. A client showing one of them follows it there.
 	Moves []*MoveResult `protobuf:"bytes,3,rep,name=moves,proto3" json:"moves,omitempty"`
 	// Paths of the files whose text versions changed: a version was made or

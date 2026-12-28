@@ -98,7 +98,7 @@ jobs:
         run: |
           tar -cf "$RUNNER_TEMP/e2e-build.tar" \
             apps/desktop/numen-notes-debug apps/desktop/numen-cards-debug \
-            plugins/plugins-index.json plugins/*/manifest.json plugins/*/bin plugins/*/dist
+            plugins/plugins-index.json plugins/*/manifest.json plugins/*/bin plugins/*/dist plugins/*/locales
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -169,7 +169,7 @@ jobs:
         run: |
           tar -cf "$RUNNER_TEMP/e2e-build.tar" \
             apps/desktop/numen-notes-debug.exe apps/desktop/numen-cards-debug.exe \
-            plugins/plugins-index.json plugins/*/manifest.json plugins/*/bin plugins/*/dist
+            plugins/plugins-index.json plugins/*/manifest.json plugins/*/bin plugins/*/dist plugins/*/locales
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

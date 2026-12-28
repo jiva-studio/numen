@@ -1757,7 +1757,9 @@
     {
       "name": "ts/locales",
       "paths": [
-        "**/locales/*.json"
+        "**/locales/*.json",
+        "libs/core/client/src/manifestTextKeys.ts",
+        "plugins/*/manifest.json"
       ],
       "tags": [
         "structure",
