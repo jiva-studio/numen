@@ -28,7 +28,7 @@ const setup = (asking = false, highlightWindow?: (requests: string[]) => Highlig
     windowId: 'window-a',
     windowTabs: createTestTabs(),
     notes: { isAsking: () => asking, flushPending: () => Promise.resolve() },
-    closeTab: () => true,
+    closeTab: () => Promise.resolve(true),
     writeMessage: vi.fn(),
   })
   return { mover, requests, gates }
@@ -98,7 +98,7 @@ describe('the tabs of a window', () => {
       windowId: 'window-a',
       windowTabs,
       notes: { isAsking: () => false, flushPending: () => Promise.resolve() },
-      closeTab: () => true,
+      closeTab: () => Promise.resolve(true),
       writeMessage: vi.fn(),
     })
 
@@ -124,7 +124,7 @@ describe('the tabs of a window', () => {
           },
         },
       } as never,
-      closeTab: () => true,
+      closeTab: () => Promise.resolve(true),
       acceptMove: async () => ({ ok: true, value: undefined }),
       focusWindow: async () => undefined,
       writeMessage,

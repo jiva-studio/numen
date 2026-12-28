@@ -124,6 +124,50 @@ describe('MarkdownNoteEditor error banner', () => {
   })
 })
 
+describe('MarkdownNoteEditor over a note with unsaved text', () => {
+  it('offers the disk version beside the reason of a failed save', async () => {
+    const hasUnsavedText = ref(true)
+    const takeFile = vi.fn()
+    const errorMessage = ref('vault unreachable, note not saved')
+    const wrapper = mountEditor({
+      props: {
+        path: 'notes/Tide.md',
+        state: createState({ errorMessage, hasUnsavedText, takeFile }),
+      },
+    })
+    await nextTick()
+
+    const take = wrapper.get('[role="alert"]').findAll('button')[0]!
+    expect(take.text()).toBe('Use disk version')
+    await take.trigger('click')
+    expect(takeFile).toHaveBeenCalledOnce()
+
+    hasUnsavedText.value = false
+    await nextTick()
+    expect(wrapper.get('[role="alert"]').text()).not.toContain('Use disk version')
+  })
+
+  it('offers to recreate a removed file or to use the disk version', async () => {
+    const takeFile = vi.fn()
+    const wrapper = mountEditor({
+      props: {
+        path: 'notes/Tide.md',
+        state: createState({
+          fileConflict: ref<'gone' | null>('gone'),
+          hasUnsavedText: ref(true),
+          takeFile,
+        }),
+      },
+    })
+    await nextTick()
+
+    const answers = wrapper.get('[role="alert"]').findAll('button')
+    expect(answers.map((one) => one.text())).toStrictEqual(['Recreate it', 'Use disk version'])
+    await answers[1]!.trigger('click')
+    expect(takeFile).toHaveBeenCalledOnce()
+  })
+})
+
 describe('MarkdownNoteEditor over a note whose file was removed', () => {
   it('offers to write the text again, and passes the choice to the tab', async () => {
     const fileConflict = ref<'gone' | null>('gone')

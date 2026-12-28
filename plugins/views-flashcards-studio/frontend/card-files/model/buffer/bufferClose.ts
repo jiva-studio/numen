@@ -1,13 +1,7 @@
-import { isDirty, isHoldingText, type BufferTab } from './bufferTab'
-import { RETRYABLE_ERRORS, type createBufferWriter } from './bufferWriter'
+import { isUnsavedTab, type BufferTab } from './bufferTab'
+import { resumeFailedWrite, type createBufferWriter } from './bufferWriter'
 
 const isUnwritten = (tab: BufferTab): boolean => tab.state === 'unsaved' || tab.state === 'saving'
-
-const isFailedWithText = (tab: BufferTab): boolean =>
-  tab.state === 'error' &&
-  isDirty(tab) &&
-  tab.error !== null &&
-  RETRYABLE_ERRORS.includes(tab.error)
 
 /** Closes the tabs: the text of a tab is written first, and a tab whose text could not be written stays open. */
 export function createBufferClose(
@@ -21,13 +15,9 @@ export function createBufferClose(
     tabs.delete(id)
   }
 
-  /** Releases a tab with no write under way. After a failed write, a tab refuses one close and the next one releases it. */
+  /** Releases a tab with no write under way, unless it has text that is not saved. */
   function release(tab: BufferTab): boolean {
-    if (isHoldingText(tab)) return false
-    if (isFailedWithText(tab) && !tab.hasRefusedClose) {
-      tab.hasRefusedClose = true
-      return false
-    }
+    if (isUnsavedTab(tab)) return false
     discard(tab.id)
     return true
   }
@@ -39,12 +29,16 @@ export function createBufferClose(
     return isUnwritten(tab) ? writeAndRelease(tab) : release(tab)
   }
 
-  /** Closes a tab and returns whether it closed. A second call during a close returns the result of the first one. */
+  /**
+   * Closes a tab and returns whether it closed. After a failed write each close writes the text again.
+   * A second call during a close returns the result of the first one.
+   */
   async function close(id: string): Promise<boolean> {
     const running = closing.get(id)
     if (running) return running
     const tab = tabs.get(id)
     if (!tab) return true
+    resumeFailedWrite(tab)
     if (!isUnwritten(tab)) return release(tab)
     const closed = writeAndRelease(tab).finally(() => closing.delete(id))
     closing.set(id, closed)

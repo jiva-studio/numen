@@ -51,7 +51,7 @@ export function createSavedSearchKind(
     onShow: (state) => tabs.get(state)?.follow(),
     onClose: (state) => {
       dispose(state)
-      return true
+      return Promise.resolve(true)
     },
     onDestroy: (state) => dispose(state),
   }

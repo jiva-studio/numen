@@ -18,6 +18,7 @@ const PART_OF_HOOK: Readonly<Record<keyof Hooks, 'display' | 'events' | 'address
   placement: 'display',
   isTool: 'display',
   onClose: 'events',
+  onDiscard: 'events',
   onDestroy: 'events',
   flushPending: 'events',
   receiveText: 'events',
@@ -66,7 +67,7 @@ export const createKind = ({
     ...groupHooks({
       onClose: (state: { targetPath: string }) => {
         closedPaths.push(state.targetPath)
-        return !isKept
+        return Promise.resolve(!isKept)
       },
       onShow: (state: { targetPath: string }) => {
         observed.push(state.targetPath)

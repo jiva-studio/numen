@@ -30,7 +30,7 @@ describe('the parts of the tabs of a window', () => {
     expect(Object.keys(window.panes).sort()).toStrictEqual([
       'closeAll',
       'closeTab',
-      'finishClose',
+      'discardTab',
       'layout',
       'onKeyPress',
       'onTabShown',
@@ -331,13 +331,13 @@ describe('the tab the person is looking at', () => {
     expect(window.handle.listTabs('thing').map((t) => t.id)).toStrictEqual([one, zero, two])
   })
 
-  it('answers under no kind for a tab the window has release', async () => {
+  it('is nothing once the only tab is closed', async () => {
     const thing = createKind()
     const window = createTabsOfKinds([thing.declared])
     const id = await window.tabs.openTabOfKind('thing', 'Note.md')
-    window.panes.closeTab(id, () => undefined)
+    await window.panes.closeTab(id, () => undefined)
 
-    expect(window.handle.getFrontTab()).toEqual({ id, kind: null, state: null })
+    expect(window.handle.getFrontTab()).toBeNull()
   })
 
   it('is nothing while the pane in front holds no tab', () => {

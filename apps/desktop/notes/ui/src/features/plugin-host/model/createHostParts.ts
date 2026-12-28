@@ -59,14 +59,14 @@ export function createTabKindParts(deps: {
 }
 
 export function createTabActionParts(deps: {
-  readonly windowTabs: Pick<WindowTabs, 'tabs' | 'panes'>
+  readonly windowTabs: Pick<WindowTabs, 'tabs' | 'handle'>
 }): TabActionParts {
-  const { tabs, panes } = deps.windowTabs
+  const { tabs, handle } = deps.windowTabs
   return {
     openTab: tabs.openTabOfKind,
     openTabAdjacent: tabs.openTabAdjacentOfKind,
     navigateTab: tabs.navigateTab,
-    closeTab: panes.finishClose,
+    closeTab: handle.closeTab,
     getTabState: (id) => tabs.getTab(id)?.state,
   }
 }

@@ -9,36 +9,36 @@ describe('a tab that closes', () => {
     const window = createTabsOfKinds([thing.declared])
     const id = await window.tabs.openTabOfKind('thing', 'Note.md')
 
-    expect(window.panes.closeTab(id)).toBe(true)
+    expect(await window.panes.closeTab(id)).toBe(true)
     expect(thing.closedPaths).toEqual(['Note.md'])
     expect(window.tabs.getTab(id)).toBeNull()
     expect(getTabsOnScreen(window.panes.layout.value)).not.toContain(id)
   })
 
-  it('says it went, for an identity the window does not hold', () => {
+  it('says it went, for an identity the window does not hold', async () => {
     const window = createTabsOfKinds([createKind().declared])
 
-    expect(window.panes.closeTab('gone')).toBe(true)
+    expect(await window.panes.closeTab('gone')).toBe(true)
   })
 
-  it('keeps its position while its kind has something to finish', async () => {
+  it('keeps its position while its kind has text it cannot save', async () => {
     const pendingKind = createKind({ isKept: true })
     const window = createTabsOfKinds([pendingKind.declared])
     const id = await window.tabs.openTabOfKind('thing', 'Note.md')
     const hold = vi.fn()
 
-    expect(window.panes.closeTab(id)).toBe(false)
-    expect(window.panes.closeTab(id, hold)).toBe(false)
+    expect(await window.panes.closeTab(id)).toBe(false)
+    expect(await window.panes.closeTab(id, hold)).toBe(false)
     expect(hold).toHaveBeenCalledOnce()
     expect(window.tabs.getTab(id)?.state).toBeTruthy()
     expect(getTabsOnScreen(window.panes.layout.value)).toContain(id)
   })
 
-  it('closes when the kind that took it says it is done', async () => {
+  it('closes when its kind closes it through the window', async () => {
     const pendingKind = createKind({ isKept: true })
     const window = createTabsOfKinds([pendingKind.declared])
     const id = await window.tabs.openTabOfKind('thing', 'Note.md')
-    window.panes.closeTab(id)
+    await window.panes.closeTab(id)
 
     window.handle.closeTab(id)
 
@@ -54,7 +54,7 @@ describe('a tab release', () => {
     const window = createTabsOfKinds([simpleKind.declared])
     const id = await window.tabs.openTabOfKind('thing', 'Note.md')
 
-    expect(window.panes.closeTab(id)).toBe(true)
+    expect(await window.panes.closeTab(id)).toBe(true)
 
     expect(window.tabs.getTab(id)).toBeNull()
   })
@@ -88,7 +88,7 @@ describe('what a tab watches', () => {
     const window = createTabsOfKinds([watch.one.declared])
     const id = await window.tabs.openTabOfKind('thing', 'Note.md')
 
-    window.panes.closeTab(id)
+    await window.panes.closeTab(id)
 
     expect(watch.stopped).toEqual(['Note.md'])
   })

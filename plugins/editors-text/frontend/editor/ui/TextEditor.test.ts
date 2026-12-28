@@ -12,6 +12,7 @@ import {
   isUnsavedBuffersError,
   type EditorSettings,
   type FileFailure,
+  type ReaderBuffer,
   type ReaderTabState,
   type VaultFiles,
 } from '@numen/plugin-sdk'
@@ -286,7 +287,7 @@ describe('a text file removed while its tab has typed text', () => {
     await vi.waitFor(() => expect(getAlert().exists()).toBe(true))
 
     expect(getAlert().text()).toContain('removed')
-    expect(getButtons().map((one) => one.text())).toStrictEqual(['Recreate it'])
+    expect(getButtons().map((one) => one.text())).toStrictEqual(['Recreate it', 'Use disk version'])
     expect(editor.state.doc.toString()).toBe('Milk\nBread\n')
     expect(disk.getText(PATH)).toBeUndefined()
 
@@ -294,6 +295,23 @@ describe('a text file removed while its tab has typed text', () => {
 
     await vi.waitFor(() => expect(disk.getText(PATH)).toBe('Milk\nBread\n'))
     expect(disk.files.writeText).toHaveBeenLastCalledWith(PATH, 'Milk\nBread\n', null)
+  })
+})
+
+describe('a text file whose save failed', () => {
+  it('shows the version on disk when the person takes it', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { editor } = await openEditor(disk)
+    disk.files.writeText.mockResolvedValueOnce(asFailure<FileFailure>('readOnly'))
+    typeAtEnd(editor, 'Bread\n')
+    await vi.waitFor(() => expect(getAlert().exists()).toBe(true))
+    expect(getButtons().map((one) => one.text())).toStrictEqual(['Use disk version'])
+    disk.change(PATH, 'Tea\n')
+
+    await getButtons()[0]!.trigger('click')
+
+    await vi.waitFor(() => expect(editor.state.doc.toString()).toBe('Tea\n'))
+    expect(getAlert().exists()).toBe(false)
   })
 })
 
@@ -388,6 +406,31 @@ describe('a text file when the window quits', () => {
     await failure.unsaved[0]!.keep()
 
     expect(disk.getText(PATH)).toBe('Milk\nBread\n')
+  })
+})
+
+describe('a text file in a tab the window asks to close', () => {
+  it('gives the window its text to save, and takes it back when the editor goes away', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const context = createMockPluginContext()
+    activate(context, createMockHostServices({ files: disk.files as unknown as VaultFiles }))
+    const attached: (ReaderBuffer | null)[] = []
+    const state: ReaderTabState = {
+      ...createTabState(PATH),
+      attachBuffer: (buffer) => attached.push(buffer),
+    }
+    const reader = context.getRegisteredReaders().find((one) => one.id === 'text')!
+    wrapper = mount(reader.component as Component, { props: { state }, attachTo: document.body })
+    await flushPromises()
+    typeAtEnd(EditorView.findFromDOM(wrapper.element.querySelector('.cm-editor')!)!, 'Bread\n')
+
+    expect(await attached[0]!.save()).toBe(true)
+
+    expect(disk.getText(PATH)).toBe('Milk\nBread\n')
+    wrapper.unmount()
+    wrapper = null
+    expect(attached).toHaveLength(2)
+    expect(attached[1]).toBeNull()
   })
 })
 

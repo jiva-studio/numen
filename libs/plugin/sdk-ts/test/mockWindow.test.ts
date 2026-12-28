@@ -7,7 +7,7 @@ const register = (window: ReturnType<typeof createMockTabWindow>, canClose = tru
     component: {},
     open: (target) => ({ target }),
     getIdentity: (target) => target,
-    onClose: () => canClose,
+    onClose: () => Promise.resolve(canClose),
   })
 }
 
@@ -48,23 +48,20 @@ describe('the mock tab window', () => {
     register(window)
     const id = await window.openTab('sample', 'a.md')
 
-    expect(window.requestClose(id)).toBe(true)
+    expect(await window.requestClose(id)).toBe(true)
     expect(window.each('sample')).toHaveLength(0)
   })
 
-  it('keeps a tab the kind will close itself until it does', async () => {
+  it('keeps a tab open whose kind answers false', async () => {
     const window = createMockTabWindow()
     register(window, false)
     const id = await window.openTab('sample', 'a.md')
 
-    expect(window.requestClose(id)).toBe(false)
+    expect(await window.requestClose(id)).toBe(false)
     expect(window.each('sample')).toHaveLength(1)
-
-    window.finishClose(id)
-    expect(window.each('sample')).toHaveLength(0)
   })
 
-  it('has nothing to refuse for a tab it does not hold', () => {
-    expect(createMockTabWindow().requestClose('sample:none')).toBe(true)
+  it('answers that a tab it does not hold is closed', async () => {
+    expect(await createMockTabWindow().requestClose('sample:none')).toBe(true)
   })
 })

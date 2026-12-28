@@ -3,6 +3,7 @@
 export const WORDS = {
   gone: 'Saving paused: the note was removed from the vault. Your text is kept.',
   makeAgain: 'Recreate it',
+  take: 'Use disk version',
   dismiss: 'Dismiss banner',
   editorPlaceholder: 'Write',
   editorName: 'Editor',

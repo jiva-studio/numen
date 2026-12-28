@@ -74,10 +74,8 @@ export function createDeckKind({
       title: vaultAnswers.getTitle(store.getPath(one.id)),
     }),
     getOpenTab: (one) => ({ path: store.getPath(one.id) }),
-    onClose: (one, id) => {
-      one.file.close(id)
-      return false
-    },
+    onClose: (one) => one.file.close(),
+    onDiscard: (one) => one.file.discard(),
     // The tab state holds no resource beyond the buffer store.
     onDestroy: () => undefined,
     isAsking: (one) => store.isHoldingText(one.id),

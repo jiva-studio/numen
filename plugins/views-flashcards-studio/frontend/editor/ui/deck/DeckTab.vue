@@ -63,6 +63,10 @@ function onKeep() {
   props.state.file.keepMine()
 }
 
+function onTake() {
+  props.state.file.takeFile()
+}
+
 /* -------------------------------- Helpers --------------------------------- */
 function buildBlankCard(cardModel: string) {
   return cardBlanks(
@@ -76,8 +80,10 @@ function buildBlankCard(cardModel: string) {
     <FileStatePrompt
       :error-message="data.errorMessage.value"
       :is-gone="data.note.value.state === 'gone'"
+      :has-unsaved-text="data.note.value.hasUnsavedText"
       :words="words"
       @keep="onKeep"
+      @take="onTake"
     />
 
     <ul v-if="data.marks.value.whole.length" class="caution wrong" :aria-label="words.problems">

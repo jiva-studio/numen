@@ -128,12 +128,10 @@ describe('a deck made', () => {
 })
 
 describe('a deck tab closed', () => {
-  it('closes the tab and leaves the pane to the caller', () => {
+  it.each([true, false])('answers %s as its file does', async (canClose) => {
     const { kind } = createInside()
-    const close = vi.fn()
-    const state = { file: { close } } as unknown as DeckTabState
+    const state = { file: { close: async () => canClose } } as unknown as DeckTabState
 
-    expect(kind.onClose?.(state, 'tab-1')).toBe(false)
-    expect(close).toHaveBeenCalledWith('tab-1')
+    expect(await kind.onClose?.(state, 'tab-1')).toBe(canClose)
   })
 })

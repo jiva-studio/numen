@@ -27,7 +27,7 @@ import {
 const destroyTab = (one: WindowTab, id: string): void => {
   const events = one.kind.events
   if (events?.onDestroy) events.onDestroy(one.state, id)
-  else events?.onClose?.(one.state, id)
+  else events?.onClose?.(one.state, id).catch(() => undefined)
 }
 
 export function createPlaceholders(store: TabStore) {
@@ -134,6 +134,29 @@ const createPluginPlaceholder = (
   return createUnavailableKind(store.panes.unavailable, kind, options, store.unavailable)
 }
 
+/**
+ * Opens an open tab again on another path, under its id and in its place in the panes, so the
+ * links of the tab stay, and answers whether it did. The tab is left as it was where its kind
+ * fails to open on the path, or keeps the tab open because its text could not be saved.
+ */
+const reopenTab = async (store: TabStore, id: string, targetPath: string): Promise<boolean> => {
+  const one = store.open.value.get(id)
+  if (!one) return false
+  const scope = effectScope(true)
+  const state = openInScope(scope, () => one.kind.open(targetPath, id))
+  if (one.kind.events?.onClose) {
+    const canClose = await one.kind.events.onClose(one.state, id)
+    if (!canClose || store.open.value.get(id) !== one) {
+      scope.stop()
+      return false
+    }
+  } else destroyTab(one, id)
+  store.drop(id)
+  store.scopes.set(id, scope)
+  store.open.value = new Map(store.open.value).set(id, { kind: one.kind, state })
+  return true
+}
+
 export function createTabOpeners(store: TabStore) {
   /** A tab the core kept, opened under its id with the state its kind saved. */
   const openSavedTab = (saved: SavedTab) => {
@@ -183,21 +206,6 @@ export function createTabOpeners(store: TabStore) {
     return id
   }
 
-  /**
-   * Opens an open tab again on another path, under its id and in its place in the panes, so the
-   * links of the tab stay. The tab is left as it was where its kind fails to open on the path.
-   */
-  const reopenTab = (id: string, targetPath: string): void => {
-    const one = store.open.value.get(id)
-    if (!one) return
-    const scope = effectScope(true)
-    const state = openInScope(scope, () => one.kind.open(targetPath, id))
-    destroyTab(one, id)
-    store.drop(id)
-    store.scopes.set(id, scope)
-    store.open.value = new Map(store.open.value).set(id, { kind: one.kind, state })
-  }
-
   const createTab = (kind: string, targetPath = ''): Promise<string> =>
     new Promise((resolve) => {
       resolve(createTabNow(kind, targetPath))
@@ -223,7 +231,7 @@ export function createTabOpeners(store: TabStore) {
 
   return {
     createTab,
-    reopenTab,
+    reopenTab: (id: string, targetPath: string) => reopenTab(store, id, targetPath),
     openSavedTab,
     openTabOfKind,
     openTabAdjacentOfKind,
@@ -248,26 +256,42 @@ export function createTabClosers(store: TabStore) {
     one.kind.display?.onShow?.(one.state, id)
   }
 
-  const releaseTab = (id: string): boolean => {
+  /**
+   * Closes a tab once its kind answers that it may close, and answers whether it is closed. A tab
+   * whose text could not be saved stays open.
+   */
+  const requestClose = async (id: string): Promise<boolean> => {
     const one = store.open.value.get(id)
-    if (!one) return true
-    if (one.kind.events?.onClose?.(one.state, id) === false) return false
-    store.open.value = omitEntry(store.open.value, id)
-    store.drop(id)
+    if (one?.kind.events?.onClose) {
+      if (!(await one.kind.events.onClose(one.state, id))) return false
+      if (store.open.value.get(id) !== one) return !store.open.value.has(id)
+    }
+    finishClose(id)
     return true
   }
 
-  const requestClose = (id: string) => {
-    if (releaseTab(id)) store.layout.value = closeTab(store.layout.value, id)
+  /** Closes the tab of a file that was moved to the trash, whatever the tab holds. */
+  const discardTab = (id: string): void => {
+    const one = store.open.value.get(id)
+    if (!one) return
+    if (one.kind.events?.onDiscard) one.kind.events.onDiscard(one.state, id)
+    else destroyTab(one, id)
+    finishClose(id)
   }
 
-  const reconcileTab = (path: string, newKind: string) => {
+  /** Closes the tabs that show the path in another kind than `newKind`, each after its text is saved. */
+  const reconcileTab = async (path: string, newKind: string): Promise<void> => {
     if (!path) return
-    for (const [id, one] of store.open.value) {
-      if (one.kind.kind === newKind || one.kind.kind === DOWNLOAD_KIND || one.kind.display?.isTool)
-        continue
-      if (getTabPath(one) === path) requestClose(id)
-    }
+    const outdatedIds = [...store.open.value]
+      .filter(
+        ([, one]) =>
+          one.kind.kind !== newKind &&
+          one.kind.kind !== DOWNLOAD_KIND &&
+          !one.kind.display?.isTool &&
+          getTabPath(one) === path,
+      )
+      .map(([id]) => id)
+    await Promise.all(outdatedIds.map(requestClose))
   }
 
   const closeAll = () => {
@@ -277,7 +301,7 @@ export function createTabClosers(store: TabStore) {
     }
   }
 
-  return { show, finishClose, onTabShown, releaseTab, reconcileTab, closeAll }
+  return { show, finishClose, onTabShown, requestClose, discardTab, reconcileTab, closeAll }
 }
 
 export function createTabNavigation(

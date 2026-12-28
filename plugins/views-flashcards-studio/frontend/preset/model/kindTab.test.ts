@@ -355,11 +355,24 @@ describe('what the window asks of a preset tab', () => {
 })
 
 describe('the tab closed by the window', () => {
-  it('is left to the preset, which writes its unsaved changes and then closes it', async () => {
-    const { state, kind, closed } = await openPresetTab()
-    expect(kind.kind.onClose?.(state, 'Steady.md')).toBe(false)
-    await flushPromises()
-    expect(closed).toStrictEqual(['Steady.md'])
+  it('closes after its unsaved changes are written', async () => {
+    const { state, kind, writtenFiles, getState } = await openPresetTab()
+    state.actions.updateSetting('newADay', 4)
+
+    expect(await kind.kind.onClose?.(state, 'Steady.md')).toBe(true)
+
+    expect(writtenFiles.at(-1)?.newADay).toBe(4)
+    expect(getState('Steady.md')).toBeUndefined()
+  })
+
+  it('closes without a write when its file was moved to the trash', async () => {
+    const { state, kind, writtenFiles, getState } = await openPresetTab()
+    state.actions.updateSetting('newADay', 4)
+
+    kind.kind.onDiscard?.(state, 'Steady.md')
+
+    expect(writtenFiles).toStrictEqual([])
+    expect(getState('Steady.md')).toBeUndefined()
   })
 })
 

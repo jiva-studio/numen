@@ -369,7 +369,7 @@ describe('a text file whose write fails', () => {
     expect(file.failure.value).toBeNull()
   })
 
-  it('shows that the file is not there where the person takes the file of a text that was removed', async () => {
+  it('goes back to the text last saved where the person takes the file of a text that was removed', async () => {
     const disk = createDisk({ [PATH]: 'Milk\n' })
     const { file, shown } = await open(disk)
     disk.remove(PATH)
@@ -378,9 +378,98 @@ describe('a text file whose write fails', () => {
     const failure = getFailure(await catchFlush(file))
 
     await failure.unsaved[0]!.take()
+    await flushPromises()
 
-    expect(file.failure.value).toBe('notFound')
+    expect(file.isGone.value).toBe(true)
+    expect(file.hasUnsavedText.value).toBe(false)
+    expect(shown.document.getText()).toBe('Milk\n')
+    await expect(file.buffer.save()).resolves.toBe(true)
+    expect(disk.getText(PATH)).toBeUndefined()
+  })
+})
+
+describe('a text file whose tab closes while the vault does not answer', () => {
+  const openUnreachable = async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const opened = await open(disk)
+    disk.files.readText.mockRejectedValue(new Error('no transport'))
+    disk.files.writeText.mockRejectedValue(new Error('no transport'))
+    typeAtEnd(opened.shown, 'Bread\n')
+    return { disk, ...opened }
+  }
+
+  it('keeps its text and the reason at every close', async () => {
+    const { file, shown } = await openUnreachable()
+
+    await expect(file.buffer.save()).resolves.toBe(false)
+    await expect(file.buffer.save()).resolves.toBe(false)
+
+    expect(file.failure.value).toBe('unreachable')
+    expect(file.hasUnsavedText.value).toBe(true)
     expect(shown.document.getText()).toBe('Milk\nBread\n')
+  })
+
+  it('goes back to the text last saved when the person takes the file, and then closes', async () => {
+    const { disk, file, shown } = await openUnreachable()
+    await file.buffer.save()
+
+    file.buffer.take()
+    await flushPromises()
+
+    expect(shown.document.getText()).toBe('Milk\n')
+    expect(file.failure.value).toBeNull()
+    expect(file.hasUnsavedText.value).toBe(false)
+    await expect(file.buffer.save()).resolves.toBe(true)
+    expect(disk.getText(PATH)).toBe('Milk\n')
+  })
+})
+
+describe('a text file taken from disk while its write gets no answer', () => {
+  it('closes at once, and shows the text of the write when it reaches the disk', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { file, shown } = await open(disk)
+    const finishWrite = holdNextWrite(disk)
+    typeAtEnd(shown, 'Bread\n')
+    await vi.waitFor(() => expect(disk.files.writeText).toHaveBeenCalledTimes(1))
+
+    file.buffer.take()
+    await expect(file.buffer.save()).resolves.toBe(true)
+    expect(shown.document.getText()).toBe('Milk\n')
+    finishWrite()
+    await flushPromises()
+    await file.checkDisk()
+
+    expect(shown.document.getText()).toBe('Milk\nBread\n')
+    expect(disk.files.writeText).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves what is typed after it', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { file, shown } = await open(disk)
+    holdNextWrite(disk)
+    typeAtEnd(shown, 'Bread\n')
+    await vi.waitFor(() => expect(disk.files.writeText).toHaveBeenCalledTimes(1))
+    file.buffer.take()
+
+    typeAtEnd(shown, 'Eggs\n')
+
+    await expect(file.buffer.save()).resolves.toBe(true)
+    expect(disk.getText(PATH)).toBe('Milk\nEggs\n')
+  })
+})
+
+describe('a text file moved to the trash', () => {
+  it('is not written by the closing of its tab', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { file, shown } = await open(disk)
+    typeAtEnd(shown, 'Bread\n')
+    disk.remove(PATH)
+
+    file.buffer.discard()
+
+    await expect(file.buffer.release()).resolves.toBe(true)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(disk.files.writeText).not.toHaveBeenCalled()
   })
 })
 
@@ -435,7 +524,7 @@ describe('a text file changed on disk while its tab has text that is not written
 })
 
 describe('a text file removed from the vault while its tab is open', () => {
-  it('keeps the tab as gone, and the quit stops on it, when the tab has no typed text', async () => {
+  it('keeps the tab as gone, and stops no quit and no close, when the tab has no typed text', async () => {
     const disk = createDisk({ [PATH]: 'Milk\n' })
     const { file } = await open(disk)
     disk.remove(PATH)
@@ -443,9 +532,9 @@ describe('a text file removed from the vault while its tab is open', () => {
     await file.checkDisk()
 
     expect(file.isGone.value).toBe(true)
-    await expect(file.buffer.release()).resolves.toBe(false)
-    const failure = getFailure(await catchFlush(file))
-    expect(failure.unsaved.map((one) => one.name)).toStrictEqual([PATH])
+    expect(file.hasUnsavedText.value).toBe(false)
+    await expect(file.buffer.release()).resolves.toBe(true)
+    await expect(file.buffer.flush()).resolves.toBeUndefined()
   })
 
   it('is not made again by a write after a pause', async () => {
@@ -506,6 +595,7 @@ describe('a text file removed from the vault while its tab is open', () => {
 
     const failure = getFailure(await catchFlush(file))
     await failure.unsaved[0]!.take()
+    await flushPromises()
 
     expect(shown.document.getText()).toBe('Milk\nBack\n')
     expect(file.isGone.value).toBe(false)

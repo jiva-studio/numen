@@ -42,21 +42,17 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   if (!buffers) {
     throw new Error('the flashcards need the window their tabs are drawn in and its open files')
   }
-  const { close: closeTab } = host.tabs
   const decks = useDeckTabs(cards, presets, {
     buffers,
-    closeTab,
     writeMessage: workspace.messages.getWriter('deck'),
   })
   const cardModels = createCardModelTabs(cards, {
     buffers,
-    closeTab,
     writeMessage: workspace.messages.getWriter('card-model'),
   })
   const schedules = usePresetTab({
     core: presets,
     buffers,
-    closeTab,
     writeMessage: workspace.messages.getWriter('preset'),
     getToday: () => workspace.window.getToday(),
   })

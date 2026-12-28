@@ -59,7 +59,7 @@ export function createFilesKind(
       state.list.close()
       tabs.delete(id)
       if (menuTab === state) menuTab = null
-      return true
+      return Promise.resolve(true)
     },
     canShow: () => true,
     navigate: async (state, path) => {

@@ -25,7 +25,12 @@ const HANDLERS: ReadonlyMap<string, CommandHandler> = new Map<string, CommandHan
         setting: invocation.values?.['setting'],
       }),
   ],
-  [COMMAND.closeTab, (invocation, on) => on.navigator.closeTab(invocation.target.tab)],
+  [
+    COMMAND.closeTab,
+    async (invocation, on) => {
+      await on.navigator.closeTab(invocation.target.tab)
+    },
+  ],
   [COMMAND.searchVault, (_, on) => on.navigator.search()],
 ])
 

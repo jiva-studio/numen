@@ -20,6 +20,15 @@ export interface ReaderHandle {
   measure(): void
 }
 
+// ReaderBuffer is the unsaved text of a reader that edits its file, which the window settles before the tab
+// closes.
+export interface ReaderBuffer {
+  // Writes the unsaved text, and answers false when it could not be written.
+  save(): Promise<boolean>
+  // Releases the text without writing it, when the file was moved to the trash.
+  discard(): void
+}
+
 // ReaderTabState is the `state` prop the window passes the component of a reader tab.
 export interface ReaderTabState {
   readonly path: string
@@ -34,4 +43,7 @@ export interface ReaderTabState {
   reportPlace(place: string): void
   // Hands the window the reader, which it focuses and lays out when the tab is shown.
   attachReader?(reader: ReaderHandle | null): void
+  // Hands the window the unsaved text of the reader. A reader that edits nothing attaches none, and its tab
+  // closes at once.
+  attachBuffer?(buffer: ReaderBuffer | null): void
 }

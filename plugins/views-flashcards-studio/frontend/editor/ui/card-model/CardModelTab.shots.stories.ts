@@ -27,6 +27,7 @@ const CARD_MODEL_STATE: CardModelTabState = {
       state: 'clean',
       error: null,
       isRead: true,
+      hasUnsavedText: false,
     })),
     cardModel: computed(() => ({
       fields: WORD.fields,
@@ -67,7 +68,9 @@ const CARD_MODEL_STATE: CardModelTabState = {
   },
   file: {
     keepMine: fn(),
-    close: fn(),
+    takeFile: fn(),
+    close: fn(async () => true),
+    discard: fn(),
   },
 }
 

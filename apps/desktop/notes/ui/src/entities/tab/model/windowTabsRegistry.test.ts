@@ -181,7 +181,7 @@ describe('a window opened with nothing to restore', () => {
     // Opening a placed singleton before openPlacedTabs does not duplicate it
     await window.tabs.openTabOfKind('plex')
     const ghost = await window.tabs.openTabOfKind('settings')
-    window.panes.closeTab(ghost, () => undefined)
+    await window.panes.closeTab(ghost, () => undefined)
     const early = await window.tabs.openTabOfKind('settings')
 
     await window.restored.openPlacedTabs(() => {

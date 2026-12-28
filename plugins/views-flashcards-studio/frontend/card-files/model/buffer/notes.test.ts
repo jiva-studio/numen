@@ -532,19 +532,58 @@ describe('a tab closed with edits', () => {
     expect(store.getOpenIds()).toStrictEqual([])
   })
 
-  it('refuses one close after each failed write', async () => {
+  it('stays at every close while the write fails, and closes once a close writes it', async () => {
     const { file, store, getTab } = await openFile()
     file.failure = 'tooLarge'
     store.setBody('tab-1', 'my text')
-    expect(await store.close('tab-1')).toBe(false)
 
-    store.setBody('tab-1', 'my other text')
     expect(await store.close('tab-1')).toBe(false)
-    expect(getTab()).toMatchObject({ state: 'error', body: 'my other text' })
+    expect(await store.close('tab-1')).toBe(false)
+    expect(getTab()).toMatchObject({ state: 'error', body: 'my text', hasUnsavedText: true })
+    expect(file.writes).toHaveLength(2)
 
+    file.failure = null
     expect(await store.close('tab-1')).toBe(true)
+    expect(file.text).toBe('my text')
+  })
+
+  it('closes with the text last saved after the person takes the file of a vault that does not answer', async () => {
+    const { file, notes, store, getTab } = await openFile()
+    notes.write = () => Promise.reject(new Error('out of reach'))
+    file.isReachable = false
+    store.setBody('tab-1', 'my text')
+    expect(await store.close('tab-1')).toBe(false)
+
+    store.take('tab-1')
+
+    expect(getTab()).toMatchObject({ body: 'initial', hasUnsavedText: false })
+    await settle()
+    expect(getTab()).toMatchObject({ state: 'error', error: 'unreachable', body: 'initial' })
+    expect(await store.close('tab-1')).toBe(true)
+  })
+
+  it('keeps an edit made while the file taken is read', async () => {
+    const { file, store, getTab } = await openFile()
+    file.failure = 'tooLarge'
+    store.setBody('tab-1', 'my text')
+    await store.flushPending('tab-1')
+
+    store.take('tab-1')
+    store.setBody('tab-1', 'my new text')
+    await settle()
+
+    expect(getTab()).toMatchObject({ state: 'unsaved', body: 'my new text' })
+  })
+
+  it('is dropped with its text where its file was moved to the trash', async () => {
+    const { file, store } = await openFile()
+    store.setBody('tab-1', 'my text')
+
+    store.discard('tab-1')
+    await store.flush()
+
+    expect(file.writes).toStrictEqual([])
     expect(store.getOpenIds()).toStrictEqual([])
-    expect(file.text).toBe('initial')
   })
 
   it('writes the pending edits before the tab closes', async () => {
@@ -592,11 +631,16 @@ describe('a tab closed with edits', () => {
     expect(getTab()).toMatchObject({ state: 'error', error: 'unreachable', body: 'my text' })
   })
 
-  it('closes after an error that no edit can fix', async () => {
-    const { file, store } = await openFile()
+  it('stays after an error that no edit can fix, until the person takes the file', async () => {
+    const { file, store, getTab } = await openFile()
     file.failure = 'notADeck'
     store.setBody('tab-1', 'my text')
 
+    expect(await store.close('tab-1')).toBe(false)
+    expect(await store.close('tab-1')).toBe(false)
+    expect(getTab()).toMatchObject({ state: 'error', body: 'my text' })
+
+    store.take('tab-1')
     expect(await store.close('tab-1')).toBe(true)
   })
 })

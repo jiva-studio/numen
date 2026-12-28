@@ -31,7 +31,7 @@ describe('reconciling tabs for a path', () => {
     const noteTabId = await window.tabs.openTabOfKind('note', 'Shapes.md')
     expect(window.tabs.tabs.value.map((t) => t.id)).toContain(noteTabId)
 
-    window.panes.reconcileTab('Shapes.md', 'sample')
+    await window.panes.reconcileTab('Shapes.md', 'sample')
 
     expect(noteKind.closedPaths).toEqual(['Shapes.md'])
     expect(window.tabs.getTab(noteTabId)).toBeNull()
@@ -45,7 +45,7 @@ describe('reconciling tabs for a path', () => {
     const window = createTabsOfKinds([noteKind.declared])
 
     const noteTabId = await window.tabs.openTabOfKind('note', 'Note.md')
-    window.panes.reconcileTab('Note.md', 'note')
+    await window.panes.reconcileTab('Note.md', 'note')
 
     expect(noteKind.closedPaths).toEqual([])
     expect(window.tabs.getTab(noteTabId)).not.toBeNull()
@@ -66,7 +66,7 @@ describe('reconciling tabs for a path', () => {
     const plexTabId = await window.tabs.openTabOfKind('plex', 'Graph.md')
     const noteTabId = await window.tabs.openTabOfKind('note', 'Graph.md')
 
-    window.panes.reconcileTab('Graph.md', 'sample')
+    await window.panes.reconcileTab('Graph.md', 'sample')
 
     expect(noteKind.closedPaths).toEqual(['Graph.md'])
     expect(plexKind.closedPaths).toEqual([])
@@ -116,7 +116,7 @@ describe('reconciling tabs for a path, by what a tab relies on', () => {
     const window = createTabsOfKinds([pathlessKind.declared])
     const id = await window.tabs.openTabOfKind('bare', 'x')
 
-    window.panes.reconcileTab('', 'sample')
+    await window.panes.reconcileTab('', 'sample')
 
     expect(window.tabs.getTab(id)).not.toBeNull()
     expect(pathlessKind.closedPaths).toEqual([])
@@ -130,7 +130,7 @@ describe('reconciling tabs for a path, by what a tab relies on', () => {
     const window = createTabsOfKinds([note.declared])
     const id = await window.tabs.openTabOfKind('note', 'Other.md')
 
-    window.panes.reconcileTab('Shapes.md', 'sample')
+    await window.panes.reconcileTab('Shapes.md', 'sample')
 
     expect(window.tabs.getTab(id)).not.toBeNull()
   })
@@ -143,7 +143,7 @@ describe('reconciling tabs for a path, by what a tab relies on', () => {
     const window = createTabsOfKinds([note.declared])
     const id = await window.tabs.openTabOfKind('note', 'Shapes.md')
 
-    window.panes.reconcileTab('Shapes.md', 'sample')
+    await window.panes.reconcileTab('Shapes.md', 'sample')
 
     expect(window.tabs.getTab(id)).toBeNull()
   })
@@ -157,7 +157,7 @@ describe('reconciling tabs for a path, by what a tab relies on', () => {
     const window = createTabsOfKinds([note.declared])
     const id = await window.tabs.openTabOfKind('note', 'Shapes.md')
 
-    window.panes.reconcileTab('Shapes.md', 'sample')
+    await window.panes.reconcileTab('Shapes.md', 'sample')
 
     expect(window.tabs.getTab(id)).toBeNull()
   })
@@ -169,7 +169,7 @@ describe('reconciling tabs for a path, by what a tab names', () => {
     const window = createTabsOfKinds([pathlessKind.declared])
     const id = await window.tabs.openTabOfKind('bare', 'x')
 
-    expect(() => window.panes.reconcileTab('x', 'sample')).not.toThrow()
+    await window.panes.reconcileTab('x', 'sample')
 
     expect(window.tabs.getTab(id)).not.toBeNull()
   })
@@ -182,7 +182,7 @@ describe('reconciling tabs for a path, by what a tab names', () => {
     const window = createTabsOfKinds([note.declared])
     const id = await window.tabs.openTabOfKind('note', 'Shapes.md')
 
-    window.panes.reconcileTab('Shapes.md', 'sample')
+    await window.panes.reconcileTab('Shapes.md', 'sample')
 
     expect(window.tabs.getTab(id)).toBeNull()
   })
@@ -192,7 +192,7 @@ describe('reconciling tabs for a path, by what a tab names', () => {
     const window = createTabsOfKinds([note.declared])
     const id = await window.tabs.openTabOfKind('note', 'Shapes.md')
 
-    window.panes.reconcileTab('Shapes.md', 'sample')
+    await window.panes.reconcileTab('Shapes.md', 'sample')
 
     expect(window.tabs.getTab(id)).not.toBeNull()
   })

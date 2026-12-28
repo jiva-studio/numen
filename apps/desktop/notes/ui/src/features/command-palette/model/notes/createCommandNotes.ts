@@ -53,8 +53,7 @@ export function createCommandNotes(reached: StoredNotes, windowTabs: TabsOfWindo
     },
     close: (id: string) => {
       reached.close(id)
-      // A tab refuses the first close after a failed write, to keep its text.
-      if (!windowTabs.panes.closeTab(id)) windowTabs.panes.closeTab(id)
+      windowTabs.panes.discardTab(id)
     },
   }
 }

@@ -36,14 +36,13 @@ import type { DeckTabState } from '../../../lib/tabs'
 /** What the deck tabs of a window are made from. */
 export interface DeckTabsOptions {
   readonly buffers: BufferHost
-  readonly closeTab: (id: string) => void
   readonly writeMessage?: MessageWriter | undefined
   readonly component: Component
 }
 
 export function useDeckTabs(cards: Cards, presets: Presets, options: DeckTabsOptions) {
   // Messages are dropped when the caller supplies no writer.
-  const { buffers, closeTab, writeMessage = () => undefined, component } = options
+  const { buffers, writeMessage = () => undefined, component } = options
   const reportFailure = (error: unknown): void => writeMessage(formatErrorMessage(error), 'error')
   const vaultAnswers = createDeckAnswers()
   const store = openNotes(createDeckNotePort(cards, vaultAnswers))
@@ -55,7 +54,6 @@ export function useDeckTabs(cards: Cards, presets: Presets, options: DeckTabsOpt
     read: readItem,
     vaultAnswers,
     wiring,
-    closeTab,
     reportFailure,
   })
 
@@ -153,12 +151,11 @@ interface DeckTabStateFactoryDeps {
   read: ReturnType<typeof createDeckReader>
   vaultAnswers: ReturnType<typeof createDeckAnswers>
   wiring: ReturnType<typeof useDeckScheduleSync>
-  closeTab: (id: string) => void
   reportFailure: (error: unknown) => void
 }
 
 function createDeckTabFactory(deps: DeckTabStateFactoryDeps) {
-  const { store, read, vaultAnswers, wiring, closeTab, reportFailure } = deps
+  const { store, read, vaultAnswers, wiring, reportFailure } = deps
   const { getDeck, getMarks } = read
   const { summaries, cardModels, scheduled } = wiring
   const { listing, scheduleDeck, getDeckPreset } = scheduled
@@ -174,6 +171,31 @@ function createDeckTabFactory(deps: DeckTabStateFactoryDeps) {
     if (store.getOpenIds().some((one) => store.getPath(one) === path)) return
     vaultAnswers.forgetFile(path)
     scheduled.forgetFile(path)
+  }
+
+  const createFileActions = (id: string): DeckTabState['file'] => {
+    const forget = (path: string): void => {
+      read.forgetTab(id)
+      scheduled.forgetTab(id)
+      forgetPath(path)
+    }
+    return {
+      keepMine: () => {
+        store.keep(id).catch(reportFailure)
+      },
+      takeFile: () => store.take(id),
+      close: async () => {
+        const path = store.getPath(id)
+        const isClosed = await store.close(id)
+        if (isClosed) forget(path)
+        return isClosed
+      },
+      discard: () => {
+        const path = store.getPath(id)
+        store.discard(id)
+        forget(path)
+      },
+    }
   }
 
   const createDeckTabState = (id: string): DeckTabState => {
@@ -205,24 +227,7 @@ function createDeckTabFactory(deps: DeckTabStateFactoryDeps) {
         },
       },
       actions,
-      file: {
-        keepMine: () => {
-          store.keep(id).catch(reportFailure)
-        },
-        close: (tab) => {
-          const path = store.getPath(id)
-          store
-            .close(id)
-            .then((removed) => {
-              if (!removed) return
-              read.forgetTab(id)
-              scheduled.forgetTab(id)
-              forgetPath(path)
-              closeTab(tab)
-            })
-            .catch(reportFailure)
-        },
-      },
+      file: createFileActions(id),
     }
   }
 

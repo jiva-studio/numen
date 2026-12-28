@@ -143,7 +143,11 @@ describe('a write that got no answer', () => {
 
     expect(getState(written.tab)).toBe('clean')
     expect(getState(dropped.tab)).toBe('clean')
-    expect(dropped.effects).toEqual([{ kind: 'cancelTimer' }, { kind: 'replace', body: 'one' }])
+    expect(dropped.effects).toEqual([
+      { kind: 'cancelTimer' },
+      { kind: 'replace', body: 'one' },
+      { kind: 'read', path: 'Note.md', generation: 2 },
+    ])
   })
 })
 

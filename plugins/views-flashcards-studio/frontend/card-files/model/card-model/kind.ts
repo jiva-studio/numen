@@ -31,7 +31,6 @@ export const CARD_MODEL = 'card-model'
 /** What the card model tabs of a window are made from. */
 export interface CardModelTabsOptions {
   readonly buffers: BufferHost
-  readonly closeTab: (id: string) => void
   readonly writeMessage?: MessageWriter | undefined
   readonly component: Component
 }
@@ -44,25 +43,16 @@ function createCardModelTabItem(
     store: ReturnType<typeof openNotes>
     fields: CardModelFields
     state: CardModelState
-    closeTab: (id: string) => void
     reportFailure: (error: unknown) => void
   },
 ): CardModelTabState {
-  const { store, fields, state, closeTab, reportFailure } = deps
-  const close = (tab: string) => {
-    const path = store.getPath(id)
-    store
-      .close(id)
-      .then((removed) => {
-        if (!removed) return
-        fields.forget(id)
-        state.forget(
-          path,
-          store.getOpenIds().some((one) => store.getPath(one) === path),
-        )
-        closeTab(tab)
-      })
-      .catch(reportFailure)
+  const { store, fields, state, reportFailure } = deps
+  const forget = (path: string): void => {
+    fields.forget(id)
+    state.forget(
+      path,
+      store.getOpenIds().some((one) => store.getPath(one) === path),
+    )
   }
 
   const actions = fields.createActions(id)
@@ -82,7 +72,18 @@ function createCardModelTabItem(
       keepMine: () => {
         store.keep(id).catch(reportFailure)
       },
-      close,
+      takeFile: () => store.take(id),
+      close: async () => {
+        const path = store.getPath(id)
+        const isClosed = await store.close(id)
+        if (isClosed) forget(path)
+        return isClosed
+      },
+      discard: () => {
+        const path = store.getPath(id)
+        store.discard(id)
+        forget(path)
+      },
     },
   }
 }
@@ -116,10 +117,8 @@ function createCardModelKindDefinition(deps: {
       title: getTitle(store.getPath(one.id)),
     }),
     getOpenTab: (one) => ({ path: store.getPath(one.id) }),
-    onClose: (one, id) => {
-      one.file.close(id)
-      return false
-    },
+    onClose: (one) => one.file.close(),
+    onDiscard: (one) => one.file.discard(),
     // The tab state holds no resource beyond the buffer store.
     onDestroy: () => undefined,
     isAsking: (one) => store.isHoldingText(one.id),
@@ -131,7 +130,7 @@ function createCardModelKindDefinition(deps: {
 
 export function createCardModelTabs(cards: Cards, options: CardModelTabsOptions) {
   // Messages are dropped when the caller supplies no writer.
-  const { buffers, closeTab, writeMessage = () => undefined, component } = options
+  const { buffers, writeMessage = () => undefined, component } = options
   const reportFailure = (error: unknown): void => writeMessage(formatErrorMessage(error), 'error')
   const state = createCardModelState()
   const wire = createCardModelWire(cards, state, writeMessage)
@@ -153,7 +152,7 @@ export function createCardModelTabs(cards: Cards, options: CardModelTabsOptions)
   )
 
   const createCardModelTabState = (id: string): CardModelTabState =>
-    createCardModelTabItem(id, { store, fields, state, closeTab, reportFailure })
+    createCardModelTabItem(id, { store, fields, state, reportFailure })
   const { kind } = createCardModelKindDefinition({
     store,
     state,

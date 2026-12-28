@@ -108,7 +108,7 @@ describe('a registration that says what its tabs hold', () => {
 
 describe('the hooks a registration passes over', () => {
   it('are the ones it declares', () => {
-    const onClose = () => true
+    const onClose = () => Promise.resolve(true)
     const icon = { name: 'Icon' }
 
     expect(

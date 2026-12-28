@@ -8,11 +8,18 @@ import type { VaultNotes, WorkspaceHost } from '@numen/plugin-sdk'
 export interface NoteBuffer {
   open(id: string, path: string): void
   reload(id: string, path: string): void
+  /** Writes what is unsaved and closes the note; answers false and keeps it open where that failed. */
   close(id: string): Promise<boolean>
+  /** Closes the note without writing it, when its file was moved to the trash. */
+  discard(id: string): void
   setBody(id: string, body: string): void
   save(id: string): void
   /** Writes the text on screen as the file again, when the file was removed. */
   keep(id: string): void
+  /** Gives up the unsaved text for the version on disk, or the text last saved where it cannot be read. */
+  take(id: string): void
+  /** Whether the note has text that a failed write or a removed file left out of the vault. */
+  hasUnsavedText(id: string): boolean
   flushPending(id: string): Promise<void>
   getOpenNote(id: string): {
     readonly path: string

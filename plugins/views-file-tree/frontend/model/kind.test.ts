@@ -66,12 +66,12 @@ describe('a files tab', () => {
     expect(revealPath).toHaveBeenCalledExactlyOnceWith('notes/a.md')
   })
 
-  it('releases its tree when it closes, and goes', () => {
+  it('releases its tree when it closes, and goes', async () => {
     const { tree, close } = createTreeOf()
     const { kind } = createKindOver(tree)
     const { state } = openTab(kind)
 
-    expect(kind.onClose?.(state, FILES)).toBe(true)
+    expect(await kind.onClose?.(state, FILES)).toBe(true)
     expect(close).toHaveBeenCalledTimes(1)
   })
 
@@ -168,7 +168,7 @@ describe('a change to the vault', () => {
     const { state } = openTab(kind)
 
     await refresh({})
-    kind.onClose?.(state, FILES)
+    await kind.onClose?.(state, FILES)
     await refresh({ paths: ['a.md'] })
 
     expect(refreshChanged).toHaveBeenCalledExactlyOnceWith([], [])

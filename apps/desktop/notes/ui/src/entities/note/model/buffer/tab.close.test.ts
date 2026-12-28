@@ -54,12 +54,41 @@ describe('a close is requested for', () => {
     expect(next.effects).toEqual([{ kind: 'close' }])
   })
 
-  it('says why a stuck tab cannot be written before it is closed', () => {
-    const next = applyTabEvent(tab({ editorText: 'two', error: 'unreadable', since: 10 }), {
-      kind: 'close',
-    })
+  it.each(['unreachable', 'readOnly'] as const)(
+    'writes the unsaved text again where the last write ended with %s, and holds the tab',
+    (error) => {
+      const next = applyTabEvent(tab({ editorText: 'two', error, since: 10 }), { kind: 'close' })
 
-    expect(next.effects).toEqual([{ kind: 'reportError', error: 'unreadable' }, { kind: 'close' }])
+      expect(kinds(next.effects)).toEqual(['write', 'keepOpen'])
+      expect(getState(next.tab)).toBe('saving')
+    },
+  )
+
+  it('closes a tab with an error and nothing unsaved', () => {
+    const next = applyTabEvent(tab({ error: 'unreadable' }), { kind: 'close' })
+
+    expect(next.effects).toEqual([{ kind: 'close' }])
+  })
+})
+
+describe('a close goes on after a write', () => {
+  it('holds a tab whose write failed, and writes nothing again', () => {
+    const stuck = tab({ editorText: 'two', error: 'unreachable', since: 10 })
+
+    expect(applyTabEvent(stuck, { kind: 'resumeClose' })).toEqual({
+      tab: stuck,
+      effects: [{ kind: 'keepOpen' }],
+    })
+  })
+
+  it('writes what was typed during the write', () => {
+    const next = applyTabEvent(tab({ editorText: 'two', since: 10 }), { kind: 'resumeClose' })
+
+    expect(kinds(next.effects)).toEqual(['write', 'keepOpen'])
+  })
+
+  it('closes a tab whose text is written', () => {
+    expect(applyTabEvent(tab(), { kind: 'resumeClose' }).effects).toEqual([{ kind: 'close' }])
   })
 })
 
@@ -83,11 +112,33 @@ describe('a flush is requested for a stuck tab', () => {
     expect(getState(next.tab)).toBe('stuck')
   })
 
-  it("gives up the unwritten text when the person takes the file's", () => {
-    const next = applyTabEvent(stuck('tooLarge'), { kind: 'takeFile' })
+  it.each(['tooLarge', 'readOnly'] as const)(
+    "gives up the unwritten text when the person takes the file's, where the error is %s",
+    (error) => {
+      const next = applyTabEvent(stuck(error), { kind: 'takeFile' })
 
-    expect(next.effects).toEqual([{ kind: 'cancelTimer' }, { kind: 'replace', body: 'one' }])
-    expect(getState(next.tab)).toBe('clean')
+      expect(next.effects).toEqual([
+        { kind: 'cancelTimer' },
+        { kind: 'replace', body: 'one' },
+        { kind: 'read', path: 'Note.md', generation: 2 },
+      ])
+      expect(getState(next.tab)).toBe('clean')
+    },
+  )
+
+  it('writes the text again when the person keeps it', () => {
+    const next = applyTabEvent(stuck('readOnly'), { kind: 'keepLocal' })
+
+    expect(next.effects).toEqual([
+      {
+        kind: 'write',
+        path: 'Note.md',
+        body: 'two',
+        baseline: { prose: 'one', stat: 'a1' },
+        unansweredText: null,
+      },
+    ])
+    expect(getState(next.tab)).toBe('saving')
   })
 })
 

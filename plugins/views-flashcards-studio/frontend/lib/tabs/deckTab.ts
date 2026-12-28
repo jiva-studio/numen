@@ -6,6 +6,7 @@ import type { OpenNote } from '../buffer/types'
 import type { Marks } from '../marks'
 import type { DeckCard, DeckSection, CardModel } from '../cards'
 import type { BufferDeck } from './deck'
+import type { TabFileActions } from './tabFile'
 
 /** The preset a deck is scheduled by, as the line at the top of it draws it. */
 export interface DeckPreset {
@@ -52,17 +53,11 @@ interface DeckActions {
   removeSection(section: string): void
 }
 
-/** What the tab does with the file it shows. */
-interface DeckFileActions {
-  keepMine(): void
-  close(id: string): void
-}
-
 /** The state of a deck tab, in named parts. */
 export interface DeckTabState {
   readonly id: string
   readonly data: DeckDataState
   readonly schedule: DeckScheduleState
   readonly actions: DeckActions
-  readonly file: DeckFileActions
+  readonly file: TabFileActions
 }

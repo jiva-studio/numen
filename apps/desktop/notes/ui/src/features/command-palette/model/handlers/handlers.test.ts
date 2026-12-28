@@ -53,6 +53,7 @@ const window = (override: Partial<CommandDeps> = {}) => {
       },
       closeTab: (tab) => {
         actions.push(`closeTab ${tab}`)
+        return Promise.resolve(true)
       },
       search: () => {
         actions.push('search')

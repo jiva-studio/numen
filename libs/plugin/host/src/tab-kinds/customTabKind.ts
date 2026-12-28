@@ -17,6 +17,7 @@ import {
   type EditorHandle,
   type JsonValue,
   type PluginContext,
+  type ReaderBuffer,
   type ReaderHandle,
   type ReaderRegistration,
   type Selector,
@@ -31,6 +32,7 @@ import {
   type TabKind,
   type TabKindAddress,
   type TabKindDisplay,
+  type TabKindEvents,
 } from './tabKinds'
 import {
   attachPluginRoot,
@@ -115,6 +117,7 @@ const isSelector = (value: unknown): value is Selector =>
 const createReaderState = (pluginId: string, targetPath: string, saved: JsonValue | undefined) => {
   const place = isSelector(saved) ? saved : null
   let reader: ReaderHandle | null = null
+  let buffer: ReaderBuffer | null = null
   const state = reactive({
     path: targetPath,
     file: targetPath,
@@ -130,6 +133,11 @@ const createReaderState = (pluginId: string, targetPath: string, saved: JsonValu
     attachReader: (attached: ReaderHandle | null): void => {
       reader = attached
     },
+    attachBuffer: (attached: ReaderBuffer | null): void => {
+      buffer = attached
+    },
+    close: (): Promise<boolean> => buffer?.save() ?? Promise.resolve(true),
+    discard: (): void => buffer?.discard(),
     focusTab: (): void => reader?.focus(),
     measure: (): void => reader?.measure(),
     reportPlace: (next: string) => {
@@ -185,6 +193,10 @@ export function createReaderTabKind(
     getTitle: (state) =>
       parseTitle(state.title) || extractFilename(state.path) || registration.title || '',
     display,
+    events: {
+      onClose: (state) => state.close(),
+      onDiscard: (state) => state.discard(),
+    },
     address: {
       getState: (state) => state.place ?? undefined,
       getIdentity: (targetPath) => targetPath,
@@ -293,6 +305,14 @@ function notifyCustomTabShown(
   if (state.path) deps.window.getWorkspace()?.files.syncPath(id, state.path, state.title)
 }
 
+/** The closing of the tabs of a note editor, whose text is in the window's store of open notes. */
+const NOTE_EDITOR_EVENTS: TabKindEvents<CustomTabState> = {
+  onClose: (state) => ('close' in state ? state.close() : Promise.resolve(true)),
+  onDiscard: (state) => {
+    if ('discard' in state) state.discard()
+  },
+}
+
 /** What a custom tab kind reads of the window, the context of its plugin, and whether it edits notes. */
 type CustomTabKindDeps = Pick<TabKindHost, 'window' | 'kinds' | 'vault'> & {
   readonly styles: PluginStyles
@@ -361,7 +381,7 @@ export function createCustomTabKind(
       registration.title ||
       registration.kind,
     display,
-    events: declared.events,
+    events: deps.isNoteEditor ? { ...declared.events, ...NOTE_EDITOR_EVENTS } : declared.events,
     address,
   }
   return kind

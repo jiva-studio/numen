@@ -3,6 +3,7 @@ import type { Notes, OpenNotesOptions } from '../../../lib/buffer/types'
 import {
   applyRead,
   isDirty,
+  isUnsavedTab,
   markGone,
   markUnreachable,
   type BufferTab,
@@ -33,23 +34,31 @@ export function createBufferReader(
       })
   }
 
-  /** Gives the text up for the file's version, and answers once it is read. */
-  function take(tab: BufferTab): Promise<void> {
-    return notes
+  /**
+   * Gives up the text that is not saved. The tab goes back to the text last saved at once, so it can be
+   * closed where the file cannot be read, and shows the file's version once it is read.
+   */
+  function take(tab: BufferTab): void {
+    if (!isUnsavedTab(tab) || tab.baseline === null) return
+    tab.body = tab.baseline.prose
+    tab.unansweredText = null
+    tab.shouldCreateFile = false
+    tab.error = null
+    if (tab.state === 'error') tab.state = 'clean'
+    tab.generation += 1
+    const { generation } = tab
+    const isCurrent = (): boolean =>
+      tabs.has(tab.id) && tab.generation === generation && !isDirty(tab)
+    notes
       .read(tab.path)
       .then((res) => {
-        if (!tabs.has(tab.id)) return
-        if (isMissing(res) && tab.baseline !== null) {
-          tab.body = tab.baseline.prose
-          tab.unansweredText = null
-          markGone(tab)
-          return
-        }
+        if (!isCurrent()) return
+        if (isMissing(res)) return markGone(tab)
         applyRead(tab, res, tab.path)
         if (res.ok) onReplaced?.(tab.path)
       })
       .catch(() => {
-        if (tabs.has(tab.id)) markUnreachable(tab)
+        if (isCurrent()) markUnreachable(tab)
       })
   }
 

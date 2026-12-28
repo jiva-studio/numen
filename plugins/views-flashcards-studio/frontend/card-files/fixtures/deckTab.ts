@@ -14,7 +14,6 @@ const createDeckWindow = (cards: Cards, presets: Presets) => {
   const buffers = createMockBufferHost()
   const decks = useDeckTabs(cards, presets, {
     buffers,
-    closeTab: windowTabs.finishClose,
     component: DeckTab,
   })
   windowTabs.register(decks.kind)

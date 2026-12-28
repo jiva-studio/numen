@@ -6,6 +6,7 @@ import {
   isDirty,
   getState,
   RETRYABLE_ERRORS,
+  type Effect,
   type Event,
   type Move,
   type NoteBaseline,
@@ -52,6 +53,8 @@ const applyRequestedKind = (tab: Tab, kind: RequestedKind): Transition => {
       return applyTake(tab)
     case 'close':
       return applyClose(tab)
+    case 'resumeClose':
+      return applyResumedClose(tab)
   }
 }
 
@@ -208,16 +211,18 @@ const applySave = (tab: Tab): Transition => {
 }
 
 /**
- * A tab whose dirty text is not in the vault: an error stopped it for a reason another attempt may
- * clear, or its file was deleted and writing it would make the file again, which only the person decides.
+ * A tab whose dirty text is not in the vault: an error stopped its write, or its file was deleted and
+ * writing it would make the file again, which only the person decides.
  */
 export const isUnsavedTab = (tab: Tab): boolean =>
-  isDirty(tab) && ((getState(tab) === 'stuck' && isRetryable(tab)) || getState(tab) === 'gone')
+  tab.savedText !== null &&
+  isDirty(tab) &&
+  (getState(tab) === 'stuck' || getState(tab) === 'gone')
 
 const applyFlush = (tab: Tab): Transition => {
   const state = getState(tab)
   // A deleted file is not written back by a flush: only the person decides to make it again.
-  if (state === 'stuck' && isUnsavedTab(tab)) {
+  if (isUnsavedTab(tab) && isRetryable(tab)) {
     const going = beginWrite({ ...tab, error: null }, getBaseline(tab))
     return { tab: going.tab, effects: [{ kind: 'cancelTimer' }, ...going.effects] }
   }
@@ -234,39 +239,61 @@ const applyFlush = (tab: Tab): Transition => {
   return { tab, effects: [{ kind: 'cancelTimer' }] }
 }
 
-const applyKeep = (tab: Tab): Transition =>
-  getState(tab) === 'gone' ? beginWrite(tab, null) : keepTab(tab)
+const applyKeep = (tab: Tab): Transition => {
+  if (getState(tab) === 'gone') return beginWrite(tab, null)
+  if (!isUnsavedTab(tab)) return keepTab(tab)
+  return beginWrite({ ...tab, error: null }, tab.isDeleted ? null : getBaseline(tab))
+}
 
+/**
+ * Gives up the unsaved text. The tab goes back to the text last saved at once, so it can be closed
+ * where the file cannot be read, and shows the file once it is read.
+ */
 const applyTake = (tab: Tab): Transition => {
   if (!isUnsavedTab(tab) || tab.savedText === null) return keepTab(tab)
+  const reading = tab.reading + 1
   return {
-    tab: { ...tab, editorText: tab.savedText, unansweredText: null, error: null, since: null },
-    effects: [{ kind: 'cancelTimer' }, { kind: 'replace', body: tab.savedText }],
+    tab: {
+      ...tab,
+      editorText: tab.savedText,
+      pendingWrite: null,
+      hasPendingWrite: false,
+      unansweredText: null,
+      error: null,
+      since: null,
+      reading,
+    },
+    effects: [
+      { kind: 'cancelTimer' },
+      { kind: 'replace', body: tab.savedText },
+      { kind: 'read', path: tab.path, generation: reading },
+    ],
   }
 }
 
-export const isHoldingText = (tab: Tab): boolean => getState(tab) === 'gone' && isDirty(tab)
+const KEEP_OPEN: Effect = { kind: 'keepOpen' }
+
+const beginClosingWrite = (tab: Tab): Transition => {
+  const { tab: writing, effects } = beginWrite(tab, getBaseline(tab))
+  return { tab: writing, effects: [...effects, KEEP_OPEN] }
+}
+
+/** A close that goes on after a write. It writes only what was typed since, not a text that just failed. */
+const applyResumedClose = (tab: Tab): Transition =>
+  isUnsavedTab(tab) ? { tab, effects: [KEEP_OPEN] } : applyClose(tab)
 
 const applyClose = (tab: Tab): Transition => {
   const state = getState(tab)
-  // Stryker disable next-line LogicalOperator,ConditionalExpression: Stuck state implies truthy tab.error and vice versa.
-  if (tab.error && state === 'stuck') {
-    if (tab.savedText !== null && isDirty(tab) && RETRYABLE_ERRORS.includes(tab.error)) {
-      return { tab, effects: [{ kind: 'reportError', error: tab.error }, { kind: 'keepOpen' }] }
-    }
-    return { tab, effects: [{ kind: 'reportError', error: tab.error }, { kind: 'close' }] }
+  if (isUnsavedTab(tab)) {
+    // A deleted file is not written back by a close: only the person decides to make it again.
+    if (state === 'gone') return { tab, effects: [KEEP_OPEN] }
+    return beginClosingWrite({ ...tab, error: null })
   }
-  // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: Loading state returns close effect either way.
-  if (state === 'loading') return { tab, effects: [{ kind: 'close' }] }
-  if (isHoldingText(tab)) return { tab, effects: [{ kind: 'keepOpen' }] }
-  if (state === 'unsaved') {
-    const going = beginWrite(tab, getBaseline(tab))
-    return { tab: going.tab, effects: [...going.effects, { kind: 'keepOpen' }] }
-  }
+  if (state === 'unsaved') return beginClosingWrite(tab)
   if (state === 'saving') {
     return {
       tab: { ...tab, hasPendingWrite: tab.editorText !== tab.pendingWrite },
-      effects: [{ kind: 'keepOpen' }],
+      effects: [KEEP_OPEN],
     }
   }
   return { tab, effects: [{ kind: 'close' }] }

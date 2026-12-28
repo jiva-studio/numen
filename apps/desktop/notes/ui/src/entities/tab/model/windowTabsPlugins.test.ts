@@ -68,7 +68,7 @@ describe('the tabs the core kept', () => {
       ['aside', ['aside-kind:s.bin']],
     ])
 
-    window.panes.closeTab('paged:a.bin')
+    await window.panes.closeTab('paged:a.bin')
     expect(disposedIds).toStrictEqual(['paged:a.bin'])
   })
 
@@ -98,7 +98,7 @@ describe('the tabs the core kept', () => {
 })
 
 describe('the tabs of a plugin that stops', () => {
-  it('turn into placeholders that keep the state, and back once the kind is registered again', () => {
+  it('turn into placeholders that keep the state, and back once the kind is registered again', async () => {
     const window = createTestTabs()
     const disposed: string[] = []
     const destroyed: string[] = []
@@ -114,7 +114,7 @@ describe('the tabs of a plugin that stops', () => {
       },
       events: withDestroy
         ? { onDestroy: (_s: unknown, id: string) => destroyed.push(id) }
-        : { onClose: (_s: unknown, id: string) => (closed.push(id), true) },
+        : { onClose: (_s: unknown, id: string) => (closed.push(id), Promise.resolve(true)) },
     })
 
     const unregister = window.kinds.registerKind(makeKind(true))
@@ -158,7 +158,7 @@ describe('the tabs of a plugin that stops', () => {
     expect(closed).toStrictEqual(['paged:a.bin'])
 
     // Releasing the placeholder stops its scope
-    window.panes.closeTab('paged:a.bin')
+    await window.panes.closeTab('paged:a.bin')
   })
 
   it('leaves the tabs of other plugins as they are', async () => {

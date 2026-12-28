@@ -27,16 +27,12 @@ export function useTabPanes(store: TabStore) {
   }
 
   /**
-   * Closes a tab its kind releases, or runs `hold` where the kind keeps it open, and returns
-   * whether the tab was released. With `hold`, a released tab stays in the layout.
+   * Closes a tab after its text is saved, and answers whether it is closed. `hold` keeps the
+   * layout from removing the tab itself, since the answer of the kind comes later.
    */
-  const closeTab = (id: string, hold?: () => void): boolean => {
-    if (!closers.releaseTab(id)) {
-      hold?.()
-      return false
-    }
-    if (!hold) closers.finishClose(id)
-    return true
+  const closeTab = (id: string, hold?: () => void): Promise<boolean> => {
+    hold?.()
+    return closers.requestClose(id)
   }
 
   return {
@@ -45,7 +41,7 @@ export function useTabPanes(store: TabStore) {
     onTabShown: closers.onTabShown,
     onKeyPress,
     closeTab,
-    finishClose: closers.finishClose,
+    discardTab: closers.discardTab,
     reconcileTab: closers.reconcileTab,
     closeAll: closers.closeAll,
   }

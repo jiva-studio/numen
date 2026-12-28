@@ -114,7 +114,7 @@ export function createPlexKind(host: PlexHost, createView: () => PlexView, compo
     onClose: (state, id) => {
       state.canvas.view.lifecycle.close()
       tabs.remove(id)
-      return true
+      return Promise.resolve(true)
     },
     getTarget: (state) => {
       const path = state.canvas.view.here.value

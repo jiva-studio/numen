@@ -67,8 +67,7 @@ describe('a deck tab closed', () => {
   it('goes from the window, with the transcript about its file', async () => {
     const one = await openDeck()
 
-    one.tab.file.close(one.id)
-    await settle()
+    await one.windowTabs.requestClose(one.id)
 
     expect(one.windowTabs.each(DECK)).toHaveLength(0)
     expect(one.decks.getTitle('Animals.md')).toBe('Animals.md')
@@ -79,8 +78,7 @@ describe('a deck tab closed', () => {
     await one.windowTabs.openTab(DECK, 'Beasts.md')
     await settle()
 
-    one.tab.file.close(one.id)
-    await settle()
+    await one.windowTabs.requestClose(one.id)
 
     expect(one.decks.getTitle('Animals.md')).toBe('Animals.md')
     expect(one.decks.getTitle('Beasts.md')).toBe('Animals')
@@ -91,8 +89,7 @@ describe('a deck tab closed', () => {
     one.tab.actions.addCard('Animal', [], null)
     await one.decks.store.flushPending(one.tab.id)
 
-    one.tab.file.close(one.id)
-    await settle()
+    await one.windowTabs.requestClose(one.id)
 
     expect(one.windowTabs.each(DECK)).toHaveLength(1)
     expect(one.decks.getTitle('Animals.md')).toBe('Animals')
@@ -102,9 +99,10 @@ describe('a deck tab closed', () => {
     const one = await openDeck({ wrote: 'deckTooLarge' })
     one.tab.actions.writeCardField('k7m2xq9fzp', 'Name', 1, 'Vicuña')
 
-    one.tab.file.close(one.id)
-    await settle()
+    await one.windowTabs.requestClose(one.id)
 
+    expect(one.windowTabs.each(DECK)).toHaveLength(1)
+    expect(await one.windowTabs.requestClose(one.id)).toBe(false)
     expect(one.windowTabs.each(DECK)).toHaveLength(1)
     expect(one.tab.data.note.value).toMatchObject({ state: 'error', error: 'tooLarge' })
     expect(one.tab.data.errorMessage.value).not.toBe('')
@@ -115,24 +113,33 @@ describe('a deck tab closed', () => {
     const one = await openDeck()
     one.tab.actions.writeCardField('k7m2xq9fzp', 'Name', 1, 'Vicuña')
 
-    one.tab.file.close(one.id)
-    await settle()
+    await one.windowTabs.requestClose(one.id)
 
     expect(one.written).toStrictEqual(['Animals.md Vicuña, Alpaca'])
     expect(one.windowTabs.each(DECK)).toHaveLength(0)
   })
 
-  it('closes with its unwritten edits when the window closes the tab of a removed file', async () => {
+  it('closes after its unsaved edits are given up for the version on disk', async () => {
     const one = await openDeck({ wrote: 'deckTooLarge' })
     one.tab.actions.writeCardField('k7m2xq9fzp', 'Name', 1, 'Vicuña')
-    await one.decks.kind.flushPending?.(one.tab)
+    await one.windowTabs.requestClose(one.id)
 
-    one.windowTabs.requestClose(one.id)
-    one.windowTabs.requestClose(one.id)
+    one.tab.file.takeFile()
+
+    expect(one.tab.data.note.value.body).not.toContain('Vicuña')
+    expect(await one.windowTabs.requestClose(one.id)).toBe(true)
+  })
+
+  it('writes nothing where its file was moved to the trash', async () => {
+    const one = await openDeck()
+    one.tab.actions.writeCardField('k7m2xq9fzp', 'Name', 1, 'Vicuña')
+
+    one.decks.kind.onDiscard?.(one.tab, one.id)
     await settle()
 
-    expect(one.windowTabs.each(DECK)).toHaveLength(0)
+    expect(one.written).toStrictEqual([])
     expect(one.decks.store.getOpenIds()).toStrictEqual([])
+    expect(one.decks.getTitle('Animals.md')).toBe('Animals.md')
   })
 
   it('keeps the transcript about a file another tab still remains at', async () => {
@@ -143,8 +150,7 @@ describe('a deck tab closed', () => {
     await settle()
     expect(one.decks.store.getPath('deck:Beasts.md')).toBe('Animals.md')
 
-    one.tab.file.close(one.id)
-    await settle()
+    await one.windowTabs.requestClose(one.id)
 
     expect(one.decks.getTitle('Animals.md')).toBe('Animals')
   })
@@ -152,8 +158,7 @@ describe('a deck tab closed', () => {
   it('forgets the preset its file was scheduled by', async () => {
     const one = await openDeck({ by: 'Sanskrit.md' })
     expect(one.tab.schedule.scheduled.value.path).toBe('Sanskrit.md')
-    one.tab.file.close(one.id)
-    await settle()
+    await one.windowTabs.requestClose(one.id)
     one.presets.getDeckPreset = () => new Promise(() => undefined)
 
     const again = await one.windowTabs.openTab(DECK, 'Animals.md')
@@ -167,8 +172,7 @@ describe('a deck tab closed', () => {
     one.tab.schedule.setSchedule('Sanskrit.md')
     await settle()
     expect(one.tab.schedule.scheduled.value.errorMessage).toBe(words.notScheduled)
-    one.tab.file.close(one.id)
-    await settle()
+    await one.windowTabs.requestClose(one.id)
 
     const again = await one.windowTabs.openTab(DECK, 'Animals.md')
     await settle()
@@ -181,8 +185,7 @@ describe('a deck tab closed', () => {
     const unmarked = CARDS.map((one) => ({ ...one, cardId: '' }))
     const one = await openDeck({ cards: unmarked })
     const before = one.tab.data.deck.value.cards.map((card) => card.id)
-    one.tab.file.close(one.id)
-    await settle()
+    await one.windowTabs.requestClose(one.id)
 
     const again = await one.windowTabs.openTab(DECK, 'Animals.md')
     await settle()
@@ -198,8 +201,7 @@ describe('a deck tab closed', () => {
       problems: [{ kind: 'unknown', card: 0, template: null, field: '', text: 'Odd' }],
     })
     const before = one.tab.data.marks.value
-    one.tab.file.close(one.id)
-    await settle()
+    await one.windowTabs.requestClose(one.id)
 
     const again = await one.windowTabs.openTab(DECK, 'Animals.md')
     await settle()

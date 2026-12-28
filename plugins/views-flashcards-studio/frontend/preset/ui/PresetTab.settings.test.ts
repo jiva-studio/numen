@@ -183,6 +183,26 @@ describe('a file that changed under the tab', () => {
     expect(one.recorded).toStrictEqual(['reload'])
   })
 
+  it('offers the version on disk once, where settings are unsaved', async () => {
+    const one = createTab()
+    const state: PresetTabState = {
+      ...one.state,
+      status: {
+        ...one.state.status,
+        errorMessage: ref(words.unwritten),
+        hasExternalChange: ref(true),
+        hasUnsavedSettings: ref(true),
+      },
+    }
+    const tab = mount(PresetTab, { props: { state } })
+
+    const offers = tab.findAll('button').filter((button) => button.text() === words.take)
+
+    expect(offers).toHaveLength(1)
+    await offers[0]?.trigger('click')
+    expect(one.recorded).toStrictEqual(['takeFile'])
+  })
+
   it('says nothing where the file is the one the tab read', () => {
     const { tab } = mountPresetTab()
     expect(tab.findAll('[role="status"].preset__answering')).toHaveLength(0)

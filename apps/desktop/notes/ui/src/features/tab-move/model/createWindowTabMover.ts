@@ -16,7 +16,7 @@ export interface WindowTabMoverDeps {
   readonly windowId: string
   readonly windowTabs: Pick<WindowTabs, 'tabs' | 'panes'>
   readonly notes: Pick<Notes, 'isAsking' | 'flushPending'>
-  readonly closeTab: (id: string) => boolean
+  readonly closeTab: (id: string) => Promise<boolean>
   readonly writeMessage: MessageWriter
 }
 

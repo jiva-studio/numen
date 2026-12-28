@@ -1,5 +1,11 @@
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
-import type { BufferHost, Disposable, EditorSettings, PluginEvents } from '@numen/plugin-sdk'
+import type {
+  BufferHost,
+  Disposable,
+  EditorSettings,
+  PluginEvents,
+  ReaderTabState,
+} from '@numen/plugin-sdk'
 import type { TextFiles } from '../api/textFiles'
 import { createTextView, type TextView } from './createTextView'
 import { useTextFile, type TextDocument } from './useTextFile'
@@ -14,14 +20,15 @@ export interface TextEditorDeps {
 
 /**
  * The text file of a tab shown in an editor over `host`: opened on mount, checked again when a change
- * of the vault names it, flushed when the window quits. On unmount the editor is destroyed and its
- * text written; text that stays unwritten is kept for the flush of the window.
+ * of the vault names it, flushed when the window quits, saved before the tab closes. On unmount the
+ * editor is destroyed and its text written; text that stays unwritten is kept for the flush of the window.
  */
 export function useTextTab(
-  path: string,
+  state: Pick<ReaderTabState, 'path' | 'attachBuffer'>,
   deps: TextEditorDeps,
   host: Readonly<Ref<HTMLElement | null>>,
 ) {
+  const { path } = state
   const file = useTextFile(path, deps.files)
   let textView: TextView | null = null
   const subscriptions: Disposable[] = []
@@ -43,6 +50,7 @@ export function useTextTab(
       ),
     )
     if (deps.buffers) subscriptions.push(deps.buffers.track(file.buffer))
+    state.attachBuffer?.(file.buffer)
     file.open(showText).catch(() => undefined)
   })
 
@@ -51,6 +59,7 @@ export function useTextTab(
   }
 
   onBeforeUnmount(() => {
+    state.attachBuffer?.(null)
     const released = file.buffer.release()
     textView?.destroy()
     textView = null
@@ -60,6 +69,8 @@ export function useTextTab(
   return {
     isGone: file.isGone,
     failure: file.failure,
+    hasUnsavedText: file.hasUnsavedText,
     keepMine: file.keepMine,
+    takeFile: file.buffer.take,
   }
 }

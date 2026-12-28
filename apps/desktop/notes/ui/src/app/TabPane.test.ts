@@ -32,7 +32,7 @@ describe('the pane of a reader tab opened again on another file', () => {
       }),
     )
 
-    windowTabs.tabs.reopenTab(id, 'Library/Field Guide.pdf')
+    await windowTabs.tabs.reopenTab(id, 'Library/Field Guide.pdf')
     await nextTick()
 
     expect(wrapper.text()).toBe('Library/Field Guide.pdf')

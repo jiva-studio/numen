@@ -100,7 +100,6 @@ const openPresetTab = async (settings: Partial<Settings>, answer?: Curve) => {
     component: PresetTab,
     core,
     buffers: createMockBufferHost(),
-    closeTab: () => undefined,
     writeMessage: () => undefined,
     getToday: () => DAY,
   })

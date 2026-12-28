@@ -41,9 +41,9 @@ const window = (options: HostOptions = {}) => {
   /** The user switches to this tab. */
   const showTab = (id: string) => kind.onShow!(open.get(id)!.state, id)
   /** The tab closes, and the window drops what it held. */
-  const closeTab = (id: string) => {
+  const closeTab = async (id: string) => {
     const one = open.get(id)!
-    kind.onClose!(one.state, id)
+    await kind.onClose!(one.state, id)
     one.scope.stop()
     open.delete(id)
   }
@@ -79,7 +79,7 @@ describe('a plex tab as it opens', () => {
     const one = window()
     await one.openTab('One.md')
     const second = await one.openTab('Two.md')
-    one.closeTab(second.id)
+    await one.closeTab(second.id)
 
     const third = await one.openTab()
 
@@ -204,7 +204,7 @@ describe('a change to the vault', () => {
     const one = window()
     const first = await one.openTab('One.md')
     const second = await one.openTab('Two.md')
-    one.closeTab(second.id)
+    await one.closeTab(second.id)
 
     await one.refresh({})
 
@@ -228,7 +228,7 @@ describe('a plex tab the person has closed', () => {
     await one.openTab('One.md')
     const second = await one.openTab('Two.md')
 
-    one.closeTab(second.id)
+    await one.closeTab(second.id)
 
     expect(one.closed).toStrictEqual([2])
   })

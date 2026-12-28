@@ -341,7 +341,7 @@ describe('a note that could not be written, closed, and opened again', () => {
     await waitForSave()
     expect(notes.getOpenNote('Heat.md').state).toBe('stuck')
     expect(await notes.close('Heat.md')).toBe(false)
-    expect(await notes.close('Heat.md')).toBe(true)
+    notes.discard('Heat.md')
 
     down.on = false
     notes.open('Heat.md')
@@ -358,7 +358,7 @@ describe('a note that could not be written, closed, and opened again', () => {
     expect(await notes.close('Heat.md')).toBe(false)
   })
 
-  it('is retained again once it is reloaded and fails again', async () => {
+  it('keeps its text when it is reloaded', async () => {
     const { core } = createFlakyCore()
     const notes = openNotes(core)
     notes.open('Heat.md')
@@ -366,14 +366,11 @@ describe('a note that could not be written, closed, and opened again', () => {
     notes.setBody('Heat.md', 'one two')
     await waitForSave()
     expect(notes.getOpenNote('Heat.md').state).toBe('stuck')
-    expect(await notes.close('Heat.md')).toBe(false)
 
-    notes.reload('Heat.md')
+    notes.reload('Heat.md', 'Cold.md')
     await settle()
-    notes.setBody('Heat.md', 'three')
-    await waitForSave()
-    expect(notes.getOpenNote('Heat.md').state).toBe('stuck')
 
+    expect(notes.getOpenNote('Heat.md')).toMatchObject({ path: 'Heat.md', body: 'one two' })
     expect(await notes.close('Heat.md')).toBe(false)
   })
 })

@@ -56,7 +56,7 @@ describe('the commands reach the window', () => {
     const { deps, calls } = createOptions({ writeMessage })
 
     deps.navigator.openTab('settings')
-    deps.navigator.closeTab('tab-1')
+    await deps.navigator.closeTab('tab-1')
     expect(calls).toStrictEqual([
       ['openTabOfKind', 'settings'],
       ['closeTab', 'tab-1'],

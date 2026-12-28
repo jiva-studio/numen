@@ -1,5 +1,5 @@
 import type { OpenNote } from '../../../lib/buffer/types'
-import { isHoldingText, type BufferTab } from './bufferTab'
+import { isHoldingText, isUnsavedTab, type BufferTab } from './bufferTab'
 
 /** What the open tabs show to the rest of the window. */
 export function createBufferViews(tabs: ReadonlyMap<string, BufferTab>) {
@@ -10,7 +10,14 @@ export function createBufferViews(tabs: ReadonlyMap<string, BufferTab>) {
     getOpenNote: (id: string): OpenNote => {
       const tab = tabs.get(id)
       if (!tab) {
-        return { path: '', body: '', state: 'loading', error: null, isRead: false }
+        return {
+          path: '',
+          body: '',
+          state: 'loading',
+          error: null,
+          isRead: false,
+          hasUnsavedText: false,
+        }
       }
       return {
         path: tab.path,
@@ -18,6 +25,7 @@ export function createBufferViews(tabs: ReadonlyMap<string, BufferTab>) {
         state: tab.state,
         error: tab.error,
         isRead: tab.baseline !== null,
+        hasUnsavedText: isUnsavedTab(tab),
       }
     },
     isHoldingText: (id: string): boolean => {

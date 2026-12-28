@@ -76,7 +76,7 @@ export function createDownloadTabs(
     events: {
       onClose: (state) => {
         if (entries.get(state.path)?.failure) entries.delete(state.path)
-        return true
+        return Promise.resolve(true)
       },
     },
     address: {

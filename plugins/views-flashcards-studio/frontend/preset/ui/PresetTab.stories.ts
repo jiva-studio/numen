@@ -6,7 +6,7 @@
  */
 import { getPointerPosition } from '@numen/ui/testing'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import PresetTab from './PresetTab.vue'
 import { createPresetTab, renderPreset, type Knobs } from '../fixtures/presetTab'
 import { WORDS as words } from '../lib/words'
@@ -116,6 +116,33 @@ export const WaitingForAnAnswer: Story = {
     await expect(canvas.queryByRole('slider', { name: words.knob })).toBeNull()
     await expect(getRooms(canvasElement).length).toBeGreaterThan(0)
     await expect(canvas.getByRole('region', { name: words.settings })).toBeVisible()
+  },
+}
+
+/** Settings that could not be written: the reason, the file read again, and the settings given up. */
+export const SettingsNotSaved: Story = {
+  args: {
+    errorMessage: words.unwritten,
+    hasUnsavedSettings: true,
+    takeFile: fn(),
+  },
+  play: async ({ args, canvasElement }) => {
+    const strip = within(canvasElement).getByRole('alert')
+    await expect(strip).toHaveTextContent(words.unwritten)
+    await expect(within(strip).getByRole('button', { name: words.reads })).toBeVisible()
+    await userEvent.click(within(strip).getByRole('button', { name: words.take }))
+    await expect(args.takeFile).toHaveBeenCalledOnce()
+  },
+}
+
+/** Settings that were not written over a file changed on disk. */
+export const ChangedOnDisk: Story = {
+  args: { hasExternalChange: true, hasUnsavedSettings: true, takeFile: fn() },
+  play: async ({ args, canvasElement }) => {
+    const strip = within(canvasElement).getByRole('status')
+    await expect(strip).toHaveTextContent(words.changed)
+    await userEvent.click(within(strip).getByRole('button', { name: words.take }))
+    await expect(args.takeFile).toHaveBeenCalledOnce()
   },
 }
 

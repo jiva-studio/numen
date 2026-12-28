@@ -6,6 +6,7 @@ export const WORDS = {
   title: 'Text Editor',
   gone: 'Saving paused: the file was removed from the vault. Your text is kept.',
   makeAgain: 'Recreate it',
+  take: 'Use disk version',
 }
 
 /** Why a text file was not opened or not saved, by the failure the vault answered. */

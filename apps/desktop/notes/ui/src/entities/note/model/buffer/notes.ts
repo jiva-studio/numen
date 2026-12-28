@@ -8,7 +8,6 @@ import { getMonotonicNow } from '@numen/ui'
 import {
   openTab,
   getState,
-  isHoldingText,
   isUnsavedTab,
   applyTabEvent,
   type Effect,
@@ -24,7 +23,6 @@ export * from './types'
 interface NoteStoreContext {
   tabs: Map<string, Tab>
   bodies: Map<string, string>
-  reportedIds: Set<string>
   readings: Map<string, number>
   closeCallbacks: Map<string, ((removed: boolean) => void)[]>
   queue: ReturnType<typeof createNoteQueue>
@@ -45,7 +43,6 @@ function discardTab(context: NoteStoreContext, id: string): void {
   context.tabs.delete(id)
   context.bodies.delete(id)
   answerClosing(context, id, true)
-  context.reportedIds.delete(id)
 }
 
 // Stryker disable all: effects handled by queue do not overlap with outer effect switch.
@@ -89,9 +86,6 @@ function executeEffect(context: NoteStoreContext, id: string, effect: Effect): v
     // Stryker disable next-line StringLiteral: keepOpen is checked at transition level, no-op in effect execution.
     case 'keepOpen':
       return
-    case 'reportError':
-      context.reportedIds.add(id)
-      return
     case 'close':
       discardTab(context, id)
       return
@@ -122,13 +116,11 @@ function createNoteStoreContext(
   bodies: Map<string, string>,
   onReplaced: (path: string) => void,
 ) {
-  const reportedIds = new Set<string>()
   const closeCallbacks = new Map<string, ((removed: boolean) => void)[]>()
 
   const context: NoteStoreContext = {
     tabs,
     bodies,
-    reportedIds,
     readings: new Map(),
     closeCallbacks,
     queue: createNoteQueue({
@@ -136,7 +128,7 @@ function createNoteStoreContext(
       dispatch: (id, event) => dispatch(id, event),
       hasTab: (id) => tabs.has(id),
       resumeClosing: (id) => {
-        if (closeCallbacks.has(id)) dispatch(id, { kind: 'close' })
+        if (closeCallbacks.has(id)) dispatch(id, { kind: 'resumeClose' })
       },
     }),
     onReplaced,
@@ -154,16 +146,12 @@ function createNoteStoreContext(
 }
 
 function createNoteOpening(context: NoteStoreContext) {
-  const { tabs, reportedIds, readings, closeCallbacks } = context
+  const { tabs, readings, closeCallbacks } = context
   const getNextReading = (id: string): number => (readings.get(id) ?? 0) + 1
 
   const close = (id: string): Promise<boolean> =>
     new Promise((isDone) => {
       if (!tabs.has(id)) return isDone(true)
-      if (reportedIds.has(id)) {
-        discardTab(context, id)
-        return isDone(true)
-      }
       const waiting = closeCallbacks.get(id)
       if (waiting) {
         // A close already under way answers this one too.
@@ -180,16 +168,22 @@ function createNoteOpening(context: NoteStoreContext) {
     },
     reload: (id: string, path: string = id) => {
       const tab = tabs.get(id)
-      if (tab && isHoldingText(tab)) return
+      if (tab && isUnsavedTab(tab)) return
       discardTab(context, id)
       applyTabTransition(context, id, openTab(path, getNextReading(id)))
     },
     close,
+    /** Closes a note without writing it, when its file was moved to the trash. */
+    discard: (id: string): void => discardTab(context, id),
   }
 }
 
 function createNoteQueries(context: NoteStoreContext, isReadOnly: () => boolean) {
   const { tabs, bodies } = context
+  const hasUnsavedText = (id: string): boolean => {
+    const tab = tabs.get(id)
+    return tab !== undefined && isUnsavedTab(tab)
+  }
 
   return {
     getPath: (id: string): string => tabs.get(id)?.path ?? id,
@@ -206,6 +200,9 @@ function createNoteQueries(context: NoteStoreContext, isReadOnly: () => boolean)
       }
     },
     getOpenIds: (): readonly string[] => [...tabs.keys()],
+    /** Whether the note has text that a failed write or a deleted file left out of the vault. */
+    hasUnsavedText,
+    getUnsavedTabs: (): readonly string[] => [...tabs.keys()].filter(hasUnsavedText),
   }
 }
 
@@ -214,7 +211,7 @@ function createNoteEditing(
   getOpenIds: () => readonly string[],
   now: () => number,
 ) {
-  const { tabs, bodies, queue, dispatch } = context
+  const { bodies, queue, dispatch } = context
 
   return {
     setBody: (id: string, body: string) => {
@@ -227,12 +224,6 @@ function createNoteEditing(
     flush: async (): Promise<void> => {
       await Promise.all(getOpenIds().map(queue.flushPending))
     },
-    /** The notes whose text an error stopped from being written, which another try may still write. */
-    getUnsavedTabs: (): readonly string[] =>
-      getOpenIds().filter((id) => {
-        const tab = tabs.get(id)
-        return tab !== undefined && isUnsavedTab(tab)
-      }),
   }
 }
 

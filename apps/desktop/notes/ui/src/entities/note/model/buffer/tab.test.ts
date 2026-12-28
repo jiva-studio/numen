@@ -210,10 +210,7 @@ describe('a read answers an error', () => {
     expect(editedTab.tab.error).toBe('tooLarge')
     expect(getState(editedTab.tab)).toBe('stuck')
     expect(applyTabEvent(editedTab.tab, { kind: 'timerFired' }).effects).toEqual([])
-    expect(applyTabEvent(editedTab.tab, { kind: 'close' }).effects).toEqual([
-      { kind: 'reportError', error: 'tooLarge' },
-      { kind: 'close' },
-    ])
+    expect(applyTabEvent(editedTab.tab, { kind: 'close' }).effects).toEqual([{ kind: 'close' }])
   })
 
   it('is discarded out of a re-read', () => {

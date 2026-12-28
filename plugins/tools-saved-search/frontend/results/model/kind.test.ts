@@ -84,9 +84,7 @@ describe('the saved search tab kind', () => {
     const state = openTab(kind)
     await settle()
 
-    const isClosing = kind.onClose?.(state, TAB_ID)
-
-    expect(isClosing).toBe(true)
+    expect(await kind.onClose?.(state, TAB_ID)).toBe(true)
     expect(service.signals.watches[0]?.aborted).toBe(true)
   })
 

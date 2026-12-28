@@ -59,6 +59,7 @@ export const DECK_STATE: DeckTabState = {
       state: 'clean',
       error: null,
       isRead: true,
+      hasUnsavedText: false,
     })),
     deck: computed(() => ({ preamble: '', cards: [], sections: [], tail: '' })),
     deckCards: computed(() => CARDS),
@@ -87,6 +88,8 @@ export const DECK_STATE: DeckTabState = {
   },
   file: {
     keepMine: fn(),
-    close: fn(),
+    takeFile: fn(),
+    close: fn(async () => true),
+    discard: fn(),
   },
 }

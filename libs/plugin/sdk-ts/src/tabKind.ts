@@ -44,7 +44,11 @@ export interface TabKindLifecycle<State extends object = object> {
   // The JSON value the window keeps for the tab and passes to open after a restart.
   getState?(this: void, state: State): JsonValue
   onShow?(this: void, state: State, id: string): void
-  onClose?(this: void, state: State, id: string): boolean
+  // The person closes the tab. The kind writes what is unsaved and answers whether the tab may close; the
+  // tab stays open with its text when it answers false.
+  onClose?(this: void, state: State, id: string): Promise<boolean>
+  // The file of the tab was moved to the trash; what the tab holds is released and nothing is written.
+  onDiscard?(this: void, state: State, id: string): void
   // The window is going; what the tab holds is released without asking.
   onDestroy?(this: void, state: State, id: string): void
 }

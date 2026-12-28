@@ -79,10 +79,10 @@ const setup = (asking: () => boolean = () => false) => {
         tab.state.focus = 'Newton'
       }),
     },
-    closeTab: vi.fn((id: string): boolean => {
+    closeTab: vi.fn((id: string): Promise<boolean> => {
       steps.push('close')
       open.delete(id)
-      return true
+      return Promise.resolve(true)
     }),
     writeMessage: vi.fn(),
     getPaneRect: vi.fn((_id: string): PaneRect | null => null),
@@ -145,7 +145,7 @@ describe('moveTab', () => {
 
   it('writes a message when the source tab stays open after the target accepts it', async () => {
     const { deps, mover } = setup()
-    deps.closeTab.mockReturnValueOnce(false)
+    deps.closeTab.mockResolvedValueOnce(false)
 
     await mover.moveTab(ORBITS_ID, 'window-b')
 

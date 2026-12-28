@@ -7,7 +7,7 @@ describe('the open files a command can access', () => {
   it('include the files of the note editors and the files of the tab kinds', async () => {
     const flushTab = vi.fn(() => Promise.resolve())
     const onCloseCalled = vi.fn()
-    const closeTab = vi.fn()
+    const discardTab = vi.fn()
     const openFile = vi.fn()
     const tabMap: Record<string, object | null> = {
       'tab:missing': null,
@@ -47,7 +47,7 @@ describe('the open files a command can access', () => {
           },
           getTab: (id: string) => tabMap[id] ?? null,
         },
-        panes: { closeTab },
+        panes: { discardTab },
       } as never,
     )
 
@@ -74,7 +74,7 @@ describe('the open files a command can access', () => {
     expect(flushTab).toHaveBeenCalledOnce()
     notes.close('tab:1')
     expect(onCloseCalled).toHaveBeenCalledWith('tab:1')
-    expect(closeTab).toHaveBeenCalledWith('tab:1')
+    expect(discardTab).toHaveBeenCalledWith('tab:1')
   })
 })
 
@@ -96,7 +96,7 @@ describe('the tab to close when a file is removed', () => {
     pane: {},
     getTitle: () => 'Shore birds',
     address: { getOpenTab: () => ({ path: FILE }) },
-    events: { flushPending: () => Promise.resolve(), onClose: () => true },
+    events: { flushPending: () => Promise.resolve(), onClose: () => Promise.resolve(true) },
   }
 
   const reached = {
@@ -120,14 +120,9 @@ describe('the tab to close when a file is removed', () => {
     expect(windowTabs.tabs.getTab(toolId)).not.toBeNull()
   })
 
-  it('is closed where it refuses the first close after a failed write', async () => {
+  it('is closed when its text cannot be saved', async () => {
     const windowTabs = createTestTabs()
-    let hasRefused = false
-    const onClose = () => {
-      const canClose = hasRefused
-      hasRefused = true
-      return canClose
-    }
+    const onClose = () => Promise.resolve(false)
     windowTabs.kinds.registerKinds([{ ...deck, events: { onClose } }])
     const deckId = await windowTabs.tabs.openTabOfKind('deck', FILE)
 

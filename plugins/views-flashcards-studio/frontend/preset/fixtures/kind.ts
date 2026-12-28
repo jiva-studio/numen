@@ -74,7 +74,6 @@ export const openPresetTab = async (
 ) => {
   const content: Settings[] = []
   const request: Goal[] = []
-  const closed: string[] = []
   const messages: [string, string | undefined][] = []
   let times = 0
   let writes = 0
@@ -116,9 +115,6 @@ export const openPresetTab = async (
     component: PresetTab,
     core,
     buffers,
-    closeTab: (tab: string) => {
-      closed.push(tab)
-    },
     writeMessage: (text, severity) => {
       messages.push([text, severity])
     },
@@ -134,7 +130,6 @@ export const openPresetTab = async (
     state,
     writtenFiles: content,
     requests: request,
-    closed,
     messages,
     buffers,
     core,
@@ -185,7 +180,6 @@ export const openWaitingPresetTab = (file: Partial<Settings>) => {
     component: PresetTab,
     core,
     buffers: createMockBufferHost(),
-    closeTab: () => undefined,
     writeMessage: () => undefined,
     getToday: () => NOW,
   })

@@ -30,7 +30,6 @@ export function openNotes(notes: Notes, options?: OpenNotesOptions) {
       baseline: null,
       shouldCreateFile: false,
       unansweredText: null,
-      hasRefusedClose: false,
       generation: 0,
     })
     tabs.set(id, tab)
@@ -55,6 +54,12 @@ export function openNotes(notes: Notes, options?: OpenNotesOptions) {
     writer.schedule(id)
   }
 
+  /** Gives up the unsaved text of a tab for the version on disk. */
+  function take(id: string): void {
+    const tab = tabs.get(id)
+    if (tab) reader.take(tab)
+  }
+
   const bufferClose = createBufferClose(tabs, writer)
   const views = createBufferViews(tabs)
   const bufferFlush = createBufferFlush(tabs, writer, reader)
@@ -63,6 +68,7 @@ export function openNotes(notes: Notes, options?: OpenNotesOptions) {
     open,
     close: bufferClose.close,
     discard: bufferClose.discard,
+    take,
     ...views,
     setBody,
     flushPending: writer.write,

@@ -23,8 +23,8 @@ interface WindowNavigator {
   openTab(kind: string): void
   /** The settings tab, opened at the plugin and the setting asked for. */
   openSettings(request: SettingsRequest): void
-  /** A tab release. */
-  closeTab(tab: string): void
+  /** Closes a tab after its text is saved, and answers whether it is closed. */
+  closeTab(tab: string): Promise<boolean>
   /** The search, in place of the commands. */
   search(): void
 }

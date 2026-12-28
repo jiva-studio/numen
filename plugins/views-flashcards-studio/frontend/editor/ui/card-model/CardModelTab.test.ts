@@ -63,7 +63,6 @@ const mountCardModel = async (problems: readonly DeckProblem[] = []) => {
   const cardModels = createCardModelTabs(core, {
     component: CardModelTab,
     buffers: createMockBufferHost(),
-    closeTab: windowTabs.finishClose,
   })
   windowTabs.register(cardModels.kind)
   const id = await windowTabs.openTab(CARD_MODEL, 'Animal.md')
@@ -110,7 +109,6 @@ const mountWithRead = async (readCardModel: Cards['readCardModel']) => {
   const cardModels = createCardModelTabs(core, {
     component: CardModelTab,
     buffers: createMockBufferHost(),
-    closeTab: windowTabs.finishClose,
   })
   windowTabs.register(cardModels.kind)
   const id = await windowTabs.openTab(CARD_MODEL, 'Animal.md')

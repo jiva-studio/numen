@@ -58,17 +58,21 @@ function createTabMover({ windowTabs, onError }: Pick<TabSyncDeps, 'windowTabs' 
     if (echoPaths.get(tabId) === path) echoPaths.delete(tabId)
   }
 
-  /** Forgets a move to the path, after the tab failed to navigate to it. */
-  const forgetMove = (tabId: TabId, path: string, error: unknown) => {
+  /** Forgets a move to the path that the tab did not make. */
+  const forgetMove = (tabId: TabId, path: string) => {
     forgetEcho(tabId, path)
     if (shownPaths.get(tabId) === path) shownPaths.delete(tabId)
+  }
+
+  const failMove = (tabId: TabId, path: string, error: unknown) => {
+    forgetMove(tabId, path)
     onError(error)
   }
 
   /**
    * Moves one tab of this window to a path its kind can show: navigates it, or opens it again on
-   * the path where its kind does not navigate. Forgets the move when it fails. The echo is
-   * expected until the navigate settles.
+   * the path where its kind does not navigate. Forgets the move when it fails, or when the tab keeps
+   * text that could not be saved. The echo is expected until the navigate settles.
    */
   const moveTab = (tabId: TabId, path: string, title: string) => {
     const target = windowTabs.tabs.getTab(tabId)
@@ -78,8 +82,13 @@ function createTabMover({ windowTabs, onError }: Pick<TabSyncDeps, 'windowTabs' 
     shownPaths.set(tabId, path)
     try {
       if (!address.navigate) {
-        windowTabs.tabs.reopenTab(tabId, path)
-        forgetEcho(tabId, path)
+        windowTabs.tabs.reopenTab(tabId, path).then(
+          (isReopened) => {
+            if (isReopened) forgetEcho(tabId, path)
+            else forgetMove(tabId, path)
+          },
+          (error: unknown) => failMove(tabId, path, error),
+        )
         return
       }
       const navigation = address.navigate(target.state, path, title)
@@ -89,10 +98,10 @@ function createTabMover({ windowTabs, onError }: Pick<TabSyncDeps, 'windowTabs' 
       }
       navigation.then(
         () => forgetEcho(tabId, path),
-        (error: unknown) => forgetMove(tabId, path, error),
+        (error: unknown) => failMove(tabId, path, error),
       )
     } catch (error) {
-      forgetMove(tabId, path, error)
+      failMove(tabId, path, error)
     }
   }
 

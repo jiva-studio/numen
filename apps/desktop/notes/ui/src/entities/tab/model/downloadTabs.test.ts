@@ -84,7 +84,7 @@ describe('a file that is not on this device', () => {
     const opening = tabOpeners.openFile('Lecture.mp4')
     await flushPromises()
     const [tab] = windowTabs.handle.listTabs('download')
-    windowTabs.panes.closeTab(tab!.id)
+    await windowTabs.panes.closeTab(tab!.id)
     download.answer()
     await opening
 

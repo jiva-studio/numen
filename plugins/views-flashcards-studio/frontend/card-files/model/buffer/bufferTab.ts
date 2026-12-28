@@ -3,8 +3,8 @@ import { convertErrorCode } from '../../../lib/buffer/state'
 
 /**
  * An open file. The unanswered text is the text of a write that got no answer, so the file may have
- * it. The generation counts the reloads and the writes, so only the answer to the last one replaces
- * the text. A tab that has refused a close after a failed write is released by the next one.
+ * it. The generation counts the reads and the writes, so only the answer to the last one replaces
+ * the text.
  */
 export interface BufferTab {
   readonly id: string
@@ -16,7 +16,6 @@ export interface BufferTab {
   baseline: NoteBaseline | null
   shouldCreateFile: boolean
   unansweredText: string | null
-  hasRefusedClose: boolean
   generation: number
 }
 
@@ -27,6 +26,10 @@ export const isDirty = (tab: BufferTab): boolean =>
 
 /** Whether the tab has text of a removed file, which only the person decides to write. */
 export const isHoldingText = (tab: BufferTab): boolean => tab.state === 'gone' && isDirty(tab)
+
+/** Whether the tab has text that its last write did not save, or text of a removed file. */
+export const isUnsavedTab = (tab: BufferTab): boolean =>
+  (tab.state === 'error' && isDirty(tab)) || isHoldingText(tab)
 
 /** Puts what a read returned into the tab, or the error the read ended with. */
 export function applyRead(tab: BufferTab, res: ReadResult, fallbackPath: string): void {

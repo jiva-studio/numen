@@ -21,6 +21,10 @@ function onKeep() {
   props.state.file.keepMine()
 }
 
+function onTake() {
+  props.state.file.takeFile()
+}
+
 function onAddField(name: string) {
   props.state.fields.addField(name)
 }
@@ -65,8 +69,10 @@ function onWriteTemplate(id: string, half: Half, text: string) {
     <FileStatePrompt
       :error-message="props.state.data.errorMessage.value"
       :is-gone="props.state.data.note.value.state === 'gone'"
+      :has-unsaved-text="props.state.data.note.value.hasUnsavedText"
       :words="words"
       @keep="onKeep"
+      @take="onTake"
     />
 
     <ul v-if="marks.whole.length" class="caution wrong" :aria-label="words.problems">

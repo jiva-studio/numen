@@ -11,10 +11,9 @@ export interface MockTabWindow {
   getTabState<State>(id: string): State | null
   // The tabs of a kind, in the order they were opened.
   each<State>(kind: string): readonly { id: string; state: State }[]
-  // The user closes a tab; returns true when the tab kind closed it
-  // immediately.
-  requestClose(id: string): boolean
-  // A tab that took its own close goes now. This is `closeTab` of the plugin's context.
+  // The user closes a tab. Answers whether the kind let it close.
+  requestClose(id: string): Promise<boolean>
+  // Closes the tab without asking its kind.
   finishClose(id: string): void
 }
 
@@ -55,10 +54,10 @@ export function createMockTabWindow(): MockTabWindow {
       [...open]
         .filter(([, one]) => one.kind.kind === kind)
         .map(([id, one]) => ({ id, state: one.state as State })),
-    requestClose: (id) => {
+    requestClose: async (id) => {
       const one = open.get(id)
       if (!one) return true
-      if (one.kind.onClose && one.state && !one.kind.onClose(one.state, id)) return false
+      if (one.kind.onClose && one.state && !(await one.kind.onClose(one.state, id))) return false
       finishClose(id)
       return true
     },

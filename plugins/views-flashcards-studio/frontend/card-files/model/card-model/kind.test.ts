@@ -108,7 +108,6 @@ const open = async (answers: Parameters<typeof vault>[0] = {}, path = 'Animal.md
   const cardModels = createCardModelTabs(one.core, {
     component: CardModelTab,
     buffers,
-    closeTab: windowTabs.finishClose,
     writeMessage: (text) => {
       messages.push(text)
     },
@@ -374,7 +373,6 @@ describe('a card model edited before its file is read', () => {
     const cardModels = createCardModelTabs(one.core, {
       component: CardModelTab,
       buffers: createMockBufferHost(),
-      closeTab: windowTabs.finishClose,
     })
     windowTabs.register(cardModels.kind)
     const id = await windowTabs.openTab(CARD_MODEL, 'Animal.md')
@@ -483,10 +481,10 @@ describe('a card model tab as the window lists it', () => {
     expect(removedSession.cardModels.kind.getMark?.(removedSession.tab)).toBe('gone')
   })
 
-  it('closes card model and suppresses window prompt', async () => {
-    const { cardModels, tab } = await open()
+  it('answers that it may close where nothing is unsaved', async () => {
+    const { cardModels, tab, id } = await open()
 
-    expect(cardModels.kind.onClose?.(tab, 'no such tab')).toBe(false)
+    expect(await cardModels.kind.onClose?.(tab, id)).toBe(true)
   })
 })
 
@@ -535,8 +533,8 @@ describe('a card model tab closed', () => {
   it('stays open, still called what it was, with the edits of a removed file', async () => {
     const one = await openRemovedCard()
 
-    one.tab.file.close(one.id)
-    await settle()
+    expect(await one.windowTabs.requestClose(one.id)).toBe(false)
+    expect(await one.windowTabs.requestClose(one.id)).toBe(false)
 
     expect(one.windowTabs.each(CARD_MODEL)).toHaveLength(1)
     expect(one.cardModels.store.getOpenIds()).toStrictEqual([one.tab.id])
@@ -547,8 +545,8 @@ describe('a card model tab closed', () => {
     const one = await open({ wrote: 'bodyUnwritable' })
     one.tab.fields.addField('Weight')
 
-    one.tab.file.close(one.id)
-    await settle()
+    expect(await one.windowTabs.requestClose(one.id)).toBe(false)
+    expect(await one.windowTabs.requestClose(one.id)).toBe(false)
 
     expect(one.windowTabs.each(CARD_MODEL)).toHaveLength(1)
     expect(one.tab.data.note.value).toMatchObject({ state: 'error', error: 'bodyUnwritable' })
@@ -556,12 +554,32 @@ describe('a card model tab closed', () => {
     expect(one.tab.data.cardModel.value.fields).toContain('Weight')
   })
 
+  it('closes after its unsaved edits are given up for the version on disk', async () => {
+    const one = await open({ wrote: 'bodyUnwritable' })
+    one.tab.fields.addField('Weight')
+    await one.windowTabs.requestClose(one.id)
+
+    one.tab.file.takeFile()
+
+    expect(one.tab.data.cardModel.value.fields).toStrictEqual(['Height', 'Life span'])
+    expect(await one.windowTabs.requestClose(one.id)).toBe(true)
+  })
+
+  it('writes nothing where its file was moved to the trash', async () => {
+    const one = await open()
+    one.tab.fields.addField('Weight')
+
+    one.cardModels.kind.onDiscard?.(one.tab, one.id)
+
+    expect(one.written).toStrictEqual([])
+    expect(one.cardModels.store.getOpenIds()).toStrictEqual([])
+  })
+
   it('writes its edits before the tab closes', async () => {
     const one = await open()
     one.tab.fields.addField('Weight')
 
-    one.tab.file.close(one.id)
-    await settle()
+    await one.windowTabs.requestClose(one.id)
 
     expect(one.written).toStrictEqual([
       'Animal.md Height, Life span, Weight | **Height:** {{Height}}',
@@ -573,8 +591,7 @@ describe('a card model tab closed', () => {
     const one = await open()
     const was = one.tab.data.cardModel.value.templates[0]?.id
 
-    one.tab.file.close(one.id)
-    await settle()
+    await one.windowTabs.requestClose(one.id)
     const id = await one.windowTabs.openTab(CARD_MODEL, 'Animal.md')
     await settle()
     const tab = one.windowTabs.getTabState<CardModelTabState>(id) as CardModelTabState
@@ -587,8 +604,7 @@ describe('a card model tab closed', () => {
     await one.windowTabs.openTab(CARD_MODEL, 'Plant.md')
     await settle()
 
-    one.windowTabs.requestClose('card-model:Animal.md')
-    await settle()
+    await one.windowTabs.requestClose('card-model:Animal.md')
 
     expect(one.cardModels.getTitle('Animal.md')).toBe('Animal.md')
   })
@@ -600,8 +616,7 @@ describe('a card model tab closed', () => {
     one.cardModels.applyPathChanges(['Animal.md'], [{ from: 'Beast.md', to: 'Animal.md' }])
     await settle()
 
-    one.tab.file.close(one.id)
-    await settle()
+    await one.windowTabs.requestClose(one.id)
 
     expect(one.cardModels.getTitle('Animal.md')).toBe('Animal')
   })
@@ -623,8 +638,7 @@ describe('a card model opened from a file', () => {
     const one = await open()
     const first = await one.windowTabs.openTab(CARD_MODEL, 'Plant.md')
     await settle()
-    one.windowTabs.requestClose(first)
-    await settle()
+    await one.windowTabs.requestClose(first)
 
     const again = await one.windowTabs.openTab(CARD_MODEL, 'Plant.md')
     await settle()

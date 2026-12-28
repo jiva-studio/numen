@@ -31,8 +31,9 @@ describe('a preset nothing has been written to yet', () => {
     expect(queue.inflight.isWriting).toBe(false)
     expect(queue.inflight.isWriteQueued).toBe(false)
     expect(queue.inflight.activeWrite).toBeNull()
-    expect(queue.unsaved.hasWarned).toBe(false)
+    expect(queue.unsaved.saved).toBeNull()
     expect(queue.unsaved.dirtyFields.size).toBe(0)
+    expect(queue.status.hasUnsavedSettings.value).toBe(false)
     expect(queue.status.hasExternalChange.value).toBe(false)
     expect(queue.status.errorMessage.value).toBe('')
   })
@@ -51,18 +52,35 @@ describe('one write', () => {
     expect(messages[0]).toStrictEqual(['', undefined])
   })
 
-  it('takes back an earlier failure and warning once it lands', async () => {
+  it('clears an earlier failure once it is done', async () => {
     const queue = createWriteQueue()
     queue.status.errorMessage.value = words.unwritten
-    queue.unsaved.hasWarned = true
+    queue.status.hasFailedWrite.value = true
     queue.unsaved.dirtyFields.add('retention')
     const { core } = createCore({ ok: true, value: { at: 'v1', version: 1n } })
 
     await sendWrite(queue, createWriteOpts(core, createMessages().writeMessage))
 
     expect(queue.status.errorMessage.value).toBe('')
-    expect(queue.unsaved.hasWarned).toBe(false)
+    expect(queue.status.hasUnsavedSettings.value).toBe(false)
+    expect(queue.unsaved.saved).toBe(DEFAULTS)
     expect(queue.unsaved.dirtyFields.size).toBe(0)
+  })
+
+  it('leaves a field edited during it unwritten', async () => {
+    const queue = createWriteQueue()
+    const gate = createGate()
+    const { core } = createCore(gate.promise)
+    let settings = { ...DEFAULTS, newADay: 4 }
+    queue.unsaved.dirtyFields.add('newADay').add('retention')
+    const options = { ...createWriteOpts(core), getSettings: () => settings }
+
+    const sent = sendWrite(queue, options)
+    settings = { ...settings, newADay: 5 }
+    gate.open({ ok: true, value: { at: 'v1', version: 1n } })
+    await sent
+
+    expect([...queue.unsaved.dirtyFields]).toStrictEqual(['newADay'])
   })
 
   it('says an error as an error', async () => {
@@ -167,7 +185,7 @@ describe('a read that began before a write', () => {
     const reading = readPreset(one, context)
     await requestWrite(one.writeQueue, {
       path: one.path.value,
-      settings,
+      getSettings: () => settings,
       core,
       writeMessage: () => undefined,
     })
@@ -215,7 +233,7 @@ describe('a write answered after a newer read was taken', () => {
 
     const writing = requestWrite(one.writeQueue, {
       path: one.path.value,
-      settings,
+      getSettings: () => settings,
       core,
       writeMessage: () => undefined,
     })

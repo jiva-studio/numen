@@ -17,8 +17,7 @@ export function createNoteFlushHandler(notes: FlushedNotes): FlushHandler {
     await notes.flush()
     return notes.getUnsavedTabs().map((note): Conflict => ({
       note,
-      // A note stopped by an error is written again by the run of the handlers that follows. A note
-      // whose file was deleted is written as the file again here.
+      // The run of the handlers that follows waits for this write.
       keep: () => Promise.resolve(notes.keep(note)),
       take: () => Promise.resolve(notes.take(note)),
     }))

@@ -63,6 +63,14 @@ export function createTextFileSnapshot() {
       snapshot.shown?.replace(file.text)
     },
 
+    /** Gives up the unsaved text: the editor shows the text last saved. A write under way is outdated. */
+    revert(): void {
+      snapshot.generation += 1
+      snapshot.unanswered = null
+      snapshot.isWriteForced = false
+      if (snapshot.isDirty()) snapshot.shown?.replace(snapshot.saved)
+    },
+
     /** The person makes the file again: its text is written even if it did not change, over no fingerprint. */
     recreate(): void {
       snapshot.isWriteForced = true

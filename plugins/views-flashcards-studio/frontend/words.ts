@@ -14,6 +14,8 @@ export const WORDS = {
   /** The message for a file that was removed, and the way out. */
   gone: 'Saving paused: the file was removed from the vault. Your text is kept.',
   makeAgain: 'recreate it',
+  /** Gives up the unsaved text for the version on disk. */
+  take: 'Use disk version',
   /** What prevented the whole file from being read, shown above the partial contents. */
   notRead: 'File unreadable.',
   notSaved: 'File not saved.',

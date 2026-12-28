@@ -10,7 +10,7 @@ import {
 } from './customTabKind'
 import { getReaderKindId } from './tabKinds'
 import { renderPaneContent } from './pane/pluginView'
-import type { PluginContext, TabKindRegistration } from '@numen/plugin-sdk'
+import type { PluginContext, ReaderTabState, TabKindRegistration } from '@numen/plugin-sdk'
 import { STUB_COMPONENT } from '../testing/stubComponent'
 import { createTestHostDeps, type TestHostDeps } from '../testing/hostDeps'
 
@@ -185,6 +185,43 @@ describe('createReaderTabKind', () => {
     expect(canShow?.('Notes/Field Guide.md')).toBe(false)
     expect(canShow?.('Library/pdf')).toBe(false)
     expect(canShow?.('Library/.pdf')).toBe(false)
+  })
+})
+
+describe('createReaderTabKind (closing)', () => {
+  const openReader = () => {
+    const kind = createReaderTabKind('numen.test', {
+      id: 'text',
+      component: STUB_COMPONENT,
+      title: 'Text',
+    })
+    const state = kind.open('lists/todo.txt', 'tab') as ReaderTabState
+    return { kind, state }
+  }
+
+  it('closes a tab whose reader attached no buffer', async () => {
+    const { kind, state } = openReader()
+
+    expect(await kind.events?.onClose?.(state, 'tab')).toBe(true)
+    expect(() => kind.events?.onDiscard?.(state, 'tab')).not.toThrow()
+  })
+
+  it.each([true, false])('answers %s as the save of the attached buffer does', async (isSaved) => {
+    const { kind, state } = openReader()
+    state.attachBuffer?.({ save: async () => isSaved, discard: () => undefined })
+
+    expect(await kind.events?.onClose?.(state, 'tab')).toBe(isSaved)
+  })
+
+  it('discards the attached buffer without a save when the file is moved to the trash', () => {
+    const { kind, state } = openReader()
+    const buffer = { save: vi.fn(async () => true), discard: vi.fn() }
+    state.attachBuffer?.(buffer)
+
+    kind.events?.onDiscard?.(state, 'tab')
+
+    expect(buffer.discard).toHaveBeenCalledOnce()
+    expect(buffer.save).not.toHaveBeenCalled()
   })
 })
 

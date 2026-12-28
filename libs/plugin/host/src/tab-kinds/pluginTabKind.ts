@@ -55,6 +55,7 @@ export function pickDeclaredParts<State extends object>(
     }),
     events: pickDefinedParts({
       onClose: registration.onClose,
+      onDiscard: registration.onDiscard,
       onDestroy: registration.onDestroy,
       flushPending: registration.flushPending,
       receiveText: registration.receiveText,

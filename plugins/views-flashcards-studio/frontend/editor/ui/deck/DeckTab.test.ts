@@ -168,7 +168,6 @@ const mountDeck = async (
   const windowTabs = createMockTabWindow()
   const decks = useDeckTabs(core, presets, {
     buffers: createMockBufferHost(),
-    closeTab: windowTabs.finishClose,
     component: DeckTab,
   })
   windowTabs.register(decks.kind)
@@ -356,6 +355,25 @@ describe('the message about a removed file', () => {
 
     expect(seen).toStrictEqual(['read', null])
     expect(window.text()).not.toContain(words.gone)
+  })
+})
+
+describe('a deck that could not be saved', () => {
+  it('goes back to the version on disk when the person takes it', async () => {
+    const { window, tab } = await mountDeck([], {}, undefined, async () =>
+      asFailure({ code: 'deckTooLarge' as const, bound: 10 }),
+    )
+    tab.actions.addSection('Leaves')
+    expect(await tab.file.close()).toBe(false)
+    await settle()
+    expect(window.get('[role="alert"]').text()).toContain(words.tooLarge(10))
+
+    await window.get('[role="alert"] button').trigger('click')
+    await settle()
+
+    expect(window.find('[role="alert"]').exists()).toBe(false)
+    expect(tab.data.sections.value.map((one) => one.name)).not.toContain('Leaves')
+    expect(await tab.file.close()).toBe(true)
   })
 })
 

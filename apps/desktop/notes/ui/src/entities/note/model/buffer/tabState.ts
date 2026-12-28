@@ -112,6 +112,7 @@ export type Event =
   | { readonly kind: 'keepLocal' }
   | { readonly kind: 'takeFile' }
   | { readonly kind: 'close' }
+  | { readonly kind: 'resumeClose' }
 
 /** What should be done. */
 export type Effect =
@@ -127,7 +128,6 @@ export type Effect =
   | { readonly kind: 'cancelTimer' }
   | { readonly kind: 'replace'; readonly body: string }
   | { readonly kind: 'keepOpen' }
-  | { readonly kind: 'reportError'; readonly error: NoteErrorCode }
   | { readonly kind: 'close' }
 
 export interface Transition {

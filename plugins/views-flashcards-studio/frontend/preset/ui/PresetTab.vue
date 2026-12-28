@@ -13,10 +13,14 @@ const props = defineProps<{ state: PresetTabState }>()
 // --- State ---
 // The tab's state outlives this component, so its value is bound once here
 // and the template unwraps it.
-const { hasExternalChange, problems, errorMessage } = props.state.status
+const { hasExternalChange, hasUnsavedSettings, problems, errorMessage } = props.state.status
 
 function onRefresh() {
   props.state.actions.reload()
+}
+
+function onTake() {
+  props.state.actions.takeFile()
 }
 
 // --- Helpers ---
@@ -31,12 +35,23 @@ function onRefresh() {
       <button type="button" class="answer" @click="onRefresh">
         {{ words.reads }}
       </button>
+      <button
+        v-if="hasUnsavedSettings && !hasExternalChange"
+        type="button"
+        class="answer"
+        @click="onTake"
+      >
+        {{ words.take }}
+      </button>
     </p>
 
     <p v-if="hasExternalChange" role="status" class="preset__warning preset__answering">
       {{ words.changed }}
       <button type="button" class="answer" @click="onRefresh">
         {{ words.reads }}
+      </button>
+      <button v-if="hasUnsavedSettings" type="button" class="answer" @click="onTake">
+        {{ words.take }}
       </button>
     </p>
 

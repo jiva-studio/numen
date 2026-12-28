@@ -1,7 +1,7 @@
 import { getNow } from '@numen/ui'
 import type { NoteErrorCode, Notes, OpenNotesOptions } from '../../../lib/buffer/types'
 import { convertErrorCode } from '../../../lib/buffer/state'
-import { markGone, markUnreachable, type BufferTab } from './bufferTab'
+import { isDirty, markGone, markUnreachable, type BufferTab } from './bufferTab'
 
 /** The write errors that the next edit retries, as in the notes editor. */
 export const RETRYABLE_ERRORS: readonly NoteErrorCode[] = [
@@ -10,6 +10,14 @@ export const RETRYABLE_ERRORS: readonly NoteErrorCode[] = [
   'unreachable',
   'changed',
 ]
+
+/** Makes a tab stopped by a retryable error ready for the next write. */
+export function resumeFailedWrite(tab: BufferTab): void {
+  if (tab.state !== 'error' || !isDirty(tab)) return
+  if (tab.error === null || !RETRYABLE_ERRORS.includes(tab.error)) return
+  tab.state = 'unsaved'
+  tab.error = null
+}
 
 function finishWrite(tab: BufferTab, body: string, path: string | undefined): void {
   // An edit made while the write was in flight stays unsaved, with its own flush scheduled.
@@ -61,7 +69,6 @@ export function createBufferWriter(
   async function send(tab: BufferTab): Promise<void> {
     clear(tab.id)
     tab.state = 'saving'
-    tab.hasRefusedClose = false
     tab.generation += 1
     const { path } = tab
     try {

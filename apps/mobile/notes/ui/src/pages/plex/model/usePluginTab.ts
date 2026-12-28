@@ -37,7 +37,10 @@ export function usePluginTab(
     if (open === null) return
     tab.value = null
     state.value = null
-    open.kind.events?.onClose?.(open.state, open.id)
+    runInBackground(
+      Promise.resolve(open.kind.events?.onClose?.(open.state, open.id)),
+      reportFailure,
+    )
     open.kind.events?.onDestroy?.(open.state, open.id)
     open.scope.stop()
   }

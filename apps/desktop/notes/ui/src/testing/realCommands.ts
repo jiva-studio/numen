@@ -270,7 +270,11 @@ export function createRealWindow(parts: RealWindowParts) {
   const options = {
     emitEvent: parts.emitEvent,
     windowTabs: {
-      panes: { onKeyPress: () => false, closeTab: () => true },
+      panes: {
+        onKeyPress: () => false,
+        closeTab: () => Promise.resolve(true),
+        discardTab: () => undefined,
+      },
       tabs: {
         navigateTab: parts.navigateTab,
         openTabOfKind: () => Promise.resolve(),

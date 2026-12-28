@@ -22,6 +22,8 @@ export interface NoteTabState {
   readonly isLoading: Readonly<Ref<boolean>>
   readonly errorMessage: Readonly<Ref<string>>
   readonly fileConflict?: Readonly<Ref<'gone' | null>>
+  // Whether the tab shows text the file does not have, after a failed save or after the file was removed.
+  readonly hasUnsavedText?: Readonly<Ref<boolean>>
   readonly isReadOnly?: Readonly<Ref<boolean>>
   readonly wikilinks?: {
     search(query: string): Promise<readonly WikilinkChoice[]>
@@ -31,6 +33,9 @@ export interface NoteTabState {
   save(): void
   // Writes the text on screen as the file again, when the file was removed.
   keepMine?(): void
+  // Gives up the unsaved text and shows the version on disk, or the text last saved where the file
+  // cannot be read.
+  takeFile?(): void
   followLink?(address: string): void
   // Tells the window whether the heading the note starts with is in view; false for a note without one.
   updateTitleInView?(isInView: boolean): void

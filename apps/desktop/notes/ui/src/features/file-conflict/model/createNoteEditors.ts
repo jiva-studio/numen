@@ -1,8 +1,6 @@
 /**
  * Editing and flushing for open notes.
  */
-import { formatError } from '@/shared/api/errors'
-import { runInBackground } from '@numen/ui'
 import {
   useOpenNotes,
   flattenOpenNotes,
@@ -33,21 +31,17 @@ export interface NoteEditorsDeps {
 /** What the store of the notes of the window reads and releases of the notes it opens. */
 type OpenNotes = Pick<
   ReturnType<typeof flattenOpenNotes>,
-  'has' | 'getPath' | 'flushPending' | 'close' | 'getOpenIds'
+  'has' | 'getPath' | 'flushPending' | 'discard' | 'getOpenIds'
 >
 
-function createNoteStore(
-  notes: OpenNotes,
-  windowTabs: Pick<WindowTabs, 'tabs'>,
-  reportError: (error: unknown) => void,
-) {
+function createNoteStore(notes: OpenNotes, windowTabs: Pick<WindowTabs, 'tabs'>) {
   return {
     has: (id: string) => notes.has(id),
     getPath: (id: string) => notes.getPath(id),
     getTitle: (id: string) =>
       windowTabs.tabs.tabs.value.find((one) => one.id === id)?.title || notes.getPath(id),
     flushPending: (id: string) => notes.flushPending(id),
-    close: (id: string) => runInBackground(notes.close(id), reportError),
+    close: (id: string) => notes.discard(id),
     getTabAt: (path: string) => notes.getOpenIds().find((id) => notes.getPath(id) === path) ?? null,
   }
 }
@@ -58,9 +52,7 @@ export function createNoteEditors({ api, log, windowTabs, isReadOnly }: NoteEdit
   const fileFlush = createFileFlush(api.quit)
   fileFlush.addHandler(createNoteFlushHandler(notes))
 
-  const store = createNoteStore(notes, windowTabs, (error) =>
-    log.getWriter('editing')(`A note did not close: ${formatError(error)}`, 'error'),
-  )
+  const store = createNoteStore(notes, windowTabs)
 
   return {
     notes,

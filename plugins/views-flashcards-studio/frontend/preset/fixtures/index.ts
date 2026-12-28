@@ -116,6 +116,7 @@ const createTab = (
       stopped: ref(StopReason.NOTHING),
       errorMessage: ref(''),
       hasExternalChange: ref(false),
+      hasUnsavedSettings: ref(false),
     },
     actions: {
       reload: () => {
@@ -134,7 +135,11 @@ const createTab = (
       updateSetting: (field, value) => {
         isDone.push(`type ${field} ${value}`)
       },
-      close: () => undefined,
+      takeFile: () => {
+        isDone.push('takeFile')
+      },
+      close: () => Promise.resolve(true),
+      discard: () => undefined,
     },
   }
   return { state, recorded: isDone }

@@ -101,8 +101,10 @@ function openStoredNote(
     wikilinks: createWikilinks(deps, getPath),
     followLink: createLinkFollower(deps, getPath),
     fileConflict: computed(() => (note.value.state === 'gone' ? 'gone' : null)),
+    hasUnsavedText: computed(() => buffer.hasUnsavedText(id)),
     isReadOnly: computed(() => note.value.isReadOnly === true),
     keepMine: () => buffer.keep(id),
+    takeFile: () => buffer.take(id),
     attachEditor: (attached: EditorHandle | null): Promise<void> => lines.attach(attached),
     revealLine: lines.reveal,
     measure: lines.measure,
@@ -114,8 +116,8 @@ function openStoredNote(
 
 /**
  * The state of a plugin's note tab: the note at `targetPath`, held in the store under the tab id
- * while the tab's scope lasts, followed to a new path when its file is renamed. When the scope ends
- * the store writes what is unsaved before it lets the note go.
+ * while the tab's scope lasts, followed to a new path when its file is renamed. A tab that closes asks
+ * the store through `close` first, and stays open where the text could not be written.
  */
 export function createBufferedNoteState(target: BufferedNoteTarget, options: BufferedNoteOptions) {
   const { targetPath, id, buffer } = target
@@ -131,6 +133,8 @@ export function createBufferedNoteState(target: BufferedNoteTarget, options: Buf
       body: note.value.body,
     })),
     ...parts,
+    close: (): Promise<boolean> => buffer.close(id),
+    discard: (): void => buffer.discard(id),
     navigate: (nextPath: string, nextTitle?: string): void => {
       if (!nextPath || nextPath === state.path) return
       const back = { path: state.path, title: state.title }

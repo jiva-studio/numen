@@ -4,7 +4,9 @@
 import { sendWrite, type WriteOptions, type WriteQueue } from './presetWrite'
 
 const runWrite = async (queue: WriteQueue, options: WriteOptions): Promise<void> => {
+  const { generation } = queue.unsaved
   await sendWrite(queue, options)
+  if (generation !== queue.unsaved.generation) return
   queue.inflight.isWriting = false
   const again = queue.inflight.isWriteQueued && !queue.status.hasExternalChange.value
   const next = queue.inflight.queuedOptions ?? options
@@ -25,7 +27,10 @@ export const requestWrite = (queue: WriteQueue, options: WriteOptions): Promise<
     return queue.inflight.activeWrite ?? Promise.resolve()
   }
   queue.inflight.isWriting = true
-  const started = runWrite(queue, options)
+  const givenUp = new Promise<void>((resolve) => {
+    queue.inflight.endWrite = resolve
+  })
+  const started = Promise.race([runWrite(queue, options), givenUp])
   queue.inflight.activeWrite = started
   return started
 }
@@ -40,11 +45,25 @@ export const flushWrites = async (queue: WriteQueue, options: WriteOptions): Pro
   }
 }
 
-/** Checks whether a tab can close, warning once if changes cannot be written. */
-export const canCloseTab = async (queue: WriteQueue, options: WriteOptions): Promise<boolean> => {
-  await flushWrites(queue, options)
-  if (queue.unsaved.dirtyFields.size === 0 && !queue.status.hasExternalChange.value) return true
-  if (queue.unsaved.hasWarned) return true
-  queue.unsaved.hasWarned = true
-  return false
+/** Writes until no edited field is left, and answers whether every field was written. */
+export const writeUnsaved = async (queue: WriteQueue, options: WriteOptions): Promise<boolean> => {
+  while (queue.unsaved.dirtyFields.size > 0) {
+    await flushWrites(queue, options)
+    if (queue.status.hasUnsavedSettings.value) return false
+  }
+  return true
+}
+
+/** Gives up the edited fields and the writes under way, which may get no answer. */
+export const discardWrites = (queue: WriteQueue): void => {
+  queue.unsaved.generation += 1
+  queue.unsaved.dirtyFields.clear()
+  queue.inflight.endWrite()
+  queue.inflight.isWriting = false
+  queue.inflight.isWriteQueued = false
+  queue.inflight.queuedOptions = null
+  queue.inflight.activeWrite = null
+  queue.status.hasExternalChange.value = false
+  queue.status.hasFailedWrite.value = false
+  queue.status.errorMessage.value = ''
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { isUnsavedBuffersError } from '@numen/plugin-sdk'
 import { DEFAULTS, type Curve } from '../../lib/presets'
 import { StopReason } from '../../lib/stop'
 import {
@@ -21,16 +22,14 @@ describe('a preset no tab has open', () => {
 
   it('is what a preset becomes once its tab is shut', async () => {
     const { state, getState } = await openPresetTab()
-    state.actions.close('Steady.md')
-    await flushPromises()
+    await state.actions.close()
     expect(getState('Steady.md')).toBeUndefined()
   })
 
   it('is what a renamed preset becomes once its tab is shut', async () => {
     const { state, getState, applyPathChanges } = await openPresetTab()
     applyPathChanges([], [{ from: 'Steady.md', to: 'Slow.md' }])
-    state.actions.close('Slow.md')
-    await flushPromises()
+    await state.actions.close()
     expect(getState('Slow.md')).toBeUndefined()
     expect(getState('Steady.md')).toBeUndefined()
   })
@@ -86,55 +85,124 @@ describe('a curve no request answers', () => {
 // holds the pending value and the position of the control.
 describe('what a tab still has unwritten for the file', () => {
   it('is written before the tab is closed', async () => {
-    const { state, writtenFiles, closed } = await openPresetTab()
+    const { state, writtenFiles } = await openPresetTab()
     state.actions.updateSetting('newADay', 4)
-    state.actions.close('Steady.md')
-    await flushPromises()
+    expect(await state.actions.close()).toBe(true)
     expect(writtenFiles.at(-1)?.newADay).toBe(4)
-    expect(closed).toStrictEqual(['Steady.md'])
   })
 
-  it('keeps the tab open where the write failed, and says why', async () => {
-    const { state, closed } = await openPresetTab(
+  it('keeps the tab open with its settings and the reason at every close, until it is written', async () => {
+    let isFailing = true
+    const { state } = await openPresetTab(
       {},
       curve,
       () => ({}),
-      () => ({ error: 'notAPreset' }),
+      () => (isFailing ? { error: 'notAPreset' } : {}),
     )
     state.actions.updateSetting('newADay', 4)
-    state.actions.close('Steady.md')
-    await flushPromises()
-    expect(closed).toStrictEqual([])
-    expect(state.status.errorMessage.value).not.toBe('')
+
+    expect(await state.actions.close()).toBe(false)
+    expect(await state.actions.close()).toBe(false)
+
+    expect(state.status.errorMessage.value).toBe(words.notSaved('notAPreset'))
+    expect(state.status.hasUnsavedSettings.value).toBe(true)
+    expect(state.settings.value.newADay).toBe(4)
+
+    isFailing = false
+    expect(await state.actions.close()).toBe(true)
   })
 
-  it('lets the tab go the second time it is requested, the person having been notified', async () => {
-    const { state, closed } = await openPresetTab(
-      {},
-      curve,
-      () => ({}),
-      () => ({ error: 'notAPreset' }),
-    )
-    state.actions.updateSetting('newADay', 4)
-    state.actions.close('Steady.md')
-    await flushPromises()
-    state.actions.close('Steady.md')
-    await flushPromises()
-    expect(closed).toStrictEqual(['Steady.md'])
-  })
-
-  it('keeps the tab open where the file moved under it and nothing was written', async () => {
-    const { state, closed } = await openPresetTab(
+  it('keeps the tab open at every close where the file changed on disk', async () => {
+    const { state } = await openPresetTab(
       {},
       curve,
       () => ({}),
       () => ({ error: 'changed' }),
     )
     state.actions.updateSetting('newADay', 4)
-    state.actions.close('Steady.md')
-    await flushPromises()
-    expect(closed).toStrictEqual([])
+
+    expect(await state.actions.close()).toBe(false)
+    expect(await state.actions.close()).toBe(false)
+
     expect(state.status.hasExternalChange.value).toBe(true)
+    expect(state.status.hasUnsavedSettings.value).toBe(true)
+  })
+
+  it('is given up for the settings last saved, also where the vault does not answer', async () => {
+    let isDown = false
+    const down = () => {
+      throw new Error('the vault is gone')
+    }
+    const { state } = await openPresetTab(
+      { newADay: 9 },
+      curve,
+      () => (isDown ? down() : {}),
+      () => down(),
+    )
+    isDown = true
+    state.actions.updateSetting('newADay', 4)
+    expect(await state.actions.close()).toBe(false)
+    expect(state.status.errorMessage.value).toBe(words.unwritten)
+
+    state.actions.takeFile()
+
+    expect(state.settings.value.newADay).toBe(9)
+    expect(state.status.hasUnsavedSettings.value).toBe(false)
+    await flushPromises()
+    expect(state.status.errorMessage.value).toBe(words.unreachable)
+    expect(await state.actions.close()).toBe(true)
+  })
+
+  it('is given up while a write gets no answer, which lets the tab close', async () => {
+    const { state } = await openPresetTab(
+      { newADay: 9 },
+      curve,
+      () => ({}),
+      (time) => (time === 0 ? { error: 'notAPreset' } : new Promise(() => undefined)),
+    )
+    state.actions.updateSetting('newADay', 4)
+    expect(await state.actions.close()).toBe(false)
+    const closed = state.actions.close()
+    await flushPromises()
+
+    state.actions.takeFile()
+
+    expect(await closed).toBe(true)
+    expect(state.settings.value.newADay).toBe(9)
+  })
+
+  it('stops the quit, and is written or given up there', async () => {
+    let isFailing = true
+    const { state, buffers, writtenFiles } = await openPresetTab(
+      { newADay: 9 },
+      curve,
+      () => ({}),
+      () => (isFailing ? { error: 'notAPreset' } : {}),
+    )
+    state.actions.updateSetting('newADay', 4)
+
+    const error: unknown = await buffers.flush().catch((caught: unknown) => caught)
+    const unsaved = isUnsavedBuffersError(error) ? error.unsaved : []
+    expect(unsaved.map((one) => one.name)).toStrictEqual(['Steady.md'])
+    isFailing = false
+    await unsaved[0]?.keep()
+    expect(writtenFiles.at(-1)?.newADay).toBe(4)
+    await expect(buffers.flush()).resolves.toBeUndefined()
+
+    isFailing = true
+    state.actions.updateSetting('newADay', 5)
+    const again: unknown = await buffers.flush().catch((caught: unknown) => caught)
+    await (isUnsavedBuffersError(again) ? again.unsaved[0]?.take() : undefined)
+    expect(state.status.hasUnsavedSettings.value).toBe(false)
+    await expect(buffers.flush()).resolves.toBeUndefined()
+  })
+
+  it('does not hold the tab of a file that was never read', async () => {
+    const { state, writtenFiles } = await openPresetTab({}, curve, () => ({ error: 'notFound' }))
+    state.actions.updateSetting('newADay', 4)
+
+    expect(await state.actions.close()).toBe(true)
+    expect(writtenFiles).toStrictEqual([])
   })
 
   it('is written when the window is closed', async () => {

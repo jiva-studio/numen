@@ -6,6 +6,7 @@ import { Gauge } from '@lucide/vue'
 import { ERRORS } from '../../lib/wire/errors'
 import {
   getFileName,
+  UnsavedBuffersError,
   type BufferHost,
   type CommandNote,
   type MessageWriter,
@@ -18,6 +19,8 @@ import {
   createOpenPreset,
   createFailureReporter,
   createPresetState,
+  createWriteOptions,
+  flushPreset,
   readPreset,
   type OpenPreset,
   type PresetStateContext,
@@ -42,7 +45,6 @@ export type PresetPlace =
 export interface PresetTabDeps {
   core: Presets
   buffers: BufferHost
-  closeTab: (id: string) => void
   writeMessage: MessageWriter
   getToday: () => string
   component: Component
@@ -98,10 +100,8 @@ function createPresetKind(deps: KindDeps): { kind: TabKindRegistration<PresetTab
     getIdentity: (path) => path,
     getTarget: (one) => ({ path: one.id, title: getTitle(one.id) }),
     getOpenTab: (one) => ({ path: one.id }),
-    onClose: (one, id) => {
-      one.actions.close(id)
-      return false
-    },
+    onClose: (one) => one.actions.close(),
+    onDiscard: (one) => one.actions.discard(),
     // The tab state holds no resource beyond the buffer store.
     onDestroy: () => undefined,
     flushPending: (one) => flush(one),
@@ -114,7 +114,7 @@ function createPresetKind(deps: KindDeps): { kind: TabKindRegistration<PresetTab
  * The presets one window has open.
  */
 export function usePresetTab(deps: PresetTabDeps) {
-  const { core, buffers, closeTab, writeMessage, getToday: today, component } = deps
+  const { core, buffers, writeMessage, getToday: today, component } = deps
   const titles = new Map<string, string>()
   const bounds = shallowRef<SettingsBounds>(NO_BOUNDS)
   const open = new Map<string, OpenPreset>()
@@ -124,7 +124,6 @@ export function usePresetTab(deps: PresetTabDeps) {
   }
 
   const context: PresetStateContext = {
-    closeTab,
     onClosed: closePreset,
     core,
     bounds,
@@ -143,20 +142,11 @@ export function usePresetTab(deps: PresetTabDeps) {
 
   const readOne = (one: OpenPreset) => readPreset(one, { core, bounds, titles, today: today() })
 
-  const flushOne = async (one: OpenPreset): Promise<void> => {
-    await flushWrites(one.writeQueue, {
-      path: one.path.value,
-      settings: one.settings.value,
-      core,
-      writeMessage,
-    })
-  }
-
   const states = new WeakMap<PresetTabState, OpenPreset>()
 
   const flushState = async (state: PresetTabState): Promise<void> => {
     const one = states.get(state)
-    if (one) await flushOne(one)
+    if (one) await flushWrites(one.writeQueue, createWriteOptions(one, context))
   }
 
   const { kind } = createPresetKind({
@@ -179,8 +169,11 @@ export function usePresetTab(deps: PresetTabDeps) {
     }
   }
 
+  /** Writes every open preset, and rejects with those whose settings stay unwritten. */
   const flush = async (): Promise<void> => {
-    await Promise.all([...open.values()].map(flushOne))
+    const answers = await Promise.all([...open.values()].map((one) => flushPreset(one, context)))
+    const unsaved = answers.filter((one) => one !== null)
+    if (unsaved.length > 0) throw new UnsavedBuffersError(unsaved)
   }
 
   buffers.addFlushHandler(flush)

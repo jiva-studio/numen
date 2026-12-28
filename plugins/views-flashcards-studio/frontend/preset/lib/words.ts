@@ -160,6 +160,8 @@ export const WORDS = {
   /** The file moved under the window, and the two answers to that. */
   changed: 'Not saved: the file changed on disk.',
   reads: 'Reload',
+  /** Gives up the unsaved settings for the version on disk. */
+  take: 'Use disk version',
   /** What a read failed for. */
   notRead: (error: ErrorCode) => sayAsSentence(getErrorWords(error)),
   notSaved: (error: ErrorCode) => `${sayAsSentence(getErrorWords(error))} Your settings are kept.`,

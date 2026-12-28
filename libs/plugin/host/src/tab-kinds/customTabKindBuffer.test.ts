@@ -50,6 +50,7 @@ describe('createBufferedNoteState', () => {
     const buffer: NoteBuffer = {
       open: vi.fn(),
       close: vi.fn(async () => true),
+      discard: vi.fn(),
       reload: vi.fn(),
       flushPending: vi.fn(async () => undefined),
       getOpenNote: vi.fn(() => noteRef.value),
@@ -57,6 +58,8 @@ describe('createBufferedNoteState', () => {
       setBody: vi.fn(),
       save: vi.fn(),
       keep: vi.fn(),
+      take: vi.fn(),
+      hasUnsavedText: vi.fn(() => noteRef.value.state === 'gone'),
     }
     return { buffer, noteRef, errRef }
   }
@@ -169,9 +172,12 @@ describe('createBufferedNoteState', () => {
     noteRef.value = { path: 'notes/buf.md', body: 'gone body', state: 'gone' }
     await new Promise((r) => setTimeout(r, 0))
     expect(state.fileConflict.value).toBe('gone')
+    expect(state.hasUnsavedText.value).toBe(true)
 
     state.keepMine()
     expect(buffer.keep).toHaveBeenCalledWith('tab-buf')
+    state.takeFile()
+    expect(buffer.take).toHaveBeenCalledWith('tab-buf')
     state.updateBody('new text')
     expect(buffer.setBody).toHaveBeenCalledWith('tab-buf', 'new text')
     state.save()

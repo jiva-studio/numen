@@ -1,10 +1,7 @@
 import { UnsavedBuffersError } from '@numen/plugin-sdk'
-import { isDirty, isHoldingText, markUnreachable, type BufferTab } from './bufferTab'
+import { isUnsavedTab, markUnreachable, type BufferTab } from './bufferTab'
 import type { createBufferReader } from './bufferReader'
-import { RETRYABLE_ERRORS, type createBufferWriter } from './bufferWriter'
-
-const isUnsavedTab = (tab: BufferTab): boolean =>
-  (tab.state === 'error' && isDirty(tab)) || isHoldingText(tab)
+import { resumeFailedWrite, type createBufferWriter } from './bufferWriter'
 
 /** Writes every tab at once, and gives the person the choice between the text and the file for each tab that stays unwritten. */
 export function createBufferFlush(
@@ -24,12 +21,7 @@ export function createBufferFlush(
 
   /** Writes every tab, trying again those a retryable error stopped, and rejects if text stays unwritten. */
   async function flush(): Promise<void> {
-    for (const tab of tabs.values()) {
-      if (isUnsavedTab(tab) && tab.error !== null && RETRYABLE_ERRORS.includes(tab.error)) {
-        tab.state = 'unsaved'
-        tab.error = null
-      }
-    }
+    for (const tab of tabs.values()) resumeFailedWrite(tab)
     await Promise.all(
       Array.from(tabs.keys()).map((id) =>
         writer.write(id).catch(() => markUnreachable(tabs.get(id))),
@@ -41,7 +33,7 @@ export function createBufferFlush(
         unsavedTabs.map((tab) => ({
           name: tab.path,
           keep: () => keep(tab.id),
-          take: () => reader.take(tab),
+          take: () => Promise.resolve(reader.take(tab)),
         })),
       )
     }

@@ -15,7 +15,7 @@ const props = defineProps<{
 }>()
 
 const host = useTemplateRef<HTMLElement>('host')
-const file = useTextTab(props.state.path, props.deps, host)
+const file = useTextTab(props.state, props.deps, host)
 const failureText = computed(() => (file.failure.value ? FAILURE_WORDS[file.failure.value] : ''))
 
 function onKeep() {
@@ -28,9 +28,15 @@ function onKeep() {
     <div v-if="file.isGone.value" class="caution" role="alert">
       <span class="caution__text">{{ WORDS.gone }}</span>
       <Button size="small" @click="onKeep">{{ WORDS.makeAgain }}</Button>
+      <Button v-if="file.hasUnsavedText.value" size="small" @click="file.takeFile">
+        {{ WORDS.take }}
+      </Button>
     </div>
     <div v-else-if="failureText" class="caution" role="alert">
       <span class="caution__text">{{ failureText }}</span>
+      <Button v-if="file.hasUnsavedText.value" size="small" @click="file.takeFile">
+        {{ WORDS.take }}
+      </Button>
     </div>
     <div ref="host" class="text-editor__pane" />
   </div>

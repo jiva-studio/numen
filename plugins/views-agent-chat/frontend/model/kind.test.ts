@@ -127,19 +127,19 @@ describe('an agent tab with a saved history', () => {
 })
 
 describe('an agent tab that closes', () => {
-  it('stops the answer on its way', () => {
+  it('stops the answer on its way', async () => {
     const one = window()
     const state = one.open()
 
-    expect(one.kind.onClose!(state, `${AGENT}:1`)).toBe(true)
+    expect(await one.kind.onClose!(state, `${AGENT}:1`)).toBe(true)
 
     expect(one.conversations[0]?.stopped).toStrictEqual(['stop'])
   })
 
-  it('takes no more draft by its id', () => {
+  it('takes no more draft by its id', async () => {
     const one = window()
     const state = one.open()
-    one.kind.onClose!(state, `${AGENT}:1`)
+    await one.kind.onClose!(state, `${AGENT}:1`)
 
     one.setDraft(`${AGENT}:1`, 'notes/Orchard.md — ')
 

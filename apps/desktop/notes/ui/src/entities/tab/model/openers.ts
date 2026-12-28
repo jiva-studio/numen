@@ -36,7 +36,7 @@ export type { SourceReader }
  */
 export interface FileOpenerDeps {
   readFileKinds(paths: readonly string[]): Promise<ReadonlyMap<string, FileKind>>
-  reconcileTab?(path: string, newKind: string): void
+  reconcileTab?(path: string, newKind: string): Promise<void>
   startTabKind?(kind: string): Promise<void>
   startExtensionReader?(extension: string): Promise<void>
   /** Whether the bytes of the file are not on this device. */
@@ -143,7 +143,7 @@ const openNote = async (
     vault.reportReaderFallback?.(note.path, { reason: 'no-editor', tabKind })
     return false
   }
-  vault.reconcileTab?.(note.path, tabKind)
+  await vault.reconcileTab?.(note.path, tabKind)
   const { selector: _selector, ...rest } = note.placement ?? {}
   editor(note.path, note.title, rest)
   return true

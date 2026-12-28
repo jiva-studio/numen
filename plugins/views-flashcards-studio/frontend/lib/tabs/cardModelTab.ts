@@ -6,6 +6,7 @@ import type { Half } from '../cards'
 import type { OpenNote } from '../buffer/types'
 import type { Marks } from '../marks'
 import type { BufferCardModel } from './cardModel'
+import type { TabFileActions } from './tabFile'
 
 interface CardModelDataState {
   readonly note: Recomputed<OpenNote>
@@ -29,16 +30,11 @@ interface CardModelTemplateActions {
   writeTemplateHalf(id: string, half: Half, text: string): void
 }
 
-interface CardModelTabLifecycle {
-  keepMine(): void
-  close(id: string): void
-}
-
 /** What one card model tab holds, in named parts. */
 export interface CardModelTabState {
   readonly id: string
   readonly data: CardModelDataState
   readonly fields: CardModelFieldActions
   readonly templates: CardModelTemplateActions
-  readonly file: CardModelTabLifecycle
+  readonly file: TabFileActions
 }

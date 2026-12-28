@@ -29,10 +29,9 @@ const createContext = () => {
   } as unknown as WorkspaceHost
   const buffers = createMockBufferHost()
   const window = createMockTabWindow()
-  const closeTab = vi.fn(window.finishClose)
   const ctx = createMockPluginContext({ pluginId: 'md.numen.views.flashcards.studio' })
-  const host = createMockHostServices({ workspace, buffers, closeTab })
-  return { ctx, host, writers, buffers, window, closeTab }
+  const host = createMockHostServices({ workspace, buffers })
+  return { ctx, host, writers, buffers, window }
 }
 
 /** Connections that no review in these tests calls. */
@@ -140,15 +139,14 @@ describe('flashcards-studio plugin', () => {
     expect(openTab).toHaveBeenCalledExactlyOnceWith(PRESET, 'Plan.md')
   })
 
-  it('passes the closing of a tab that took its own close to the window', async () => {
-    const { ctx, host, window, closeTab } = createContext()
+  it('lets the window close a preset tab with nothing unsaved', async () => {
+    const { ctx, host, window } = createContext()
     activate(ctx, host)
     const kinds = ctx.getRegisteredTabKinds()
     for (const one of kinds) window.register(one as never)
     const id = await window.openTab(PRESET, 'Slow.md')
 
-    window.requestClose(id)
-    await vi.waitFor(() => expect(closeTab).toHaveBeenCalledWith(id))
+    expect(await window.requestClose(id)).toBe(true)
     expect(window.each(PRESET)).toHaveLength(0)
   })
 

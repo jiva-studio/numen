@@ -61,6 +61,7 @@ const editorExtensions = computed(() =>
 const editorPreferences = computed(() => props.environment?.preferences.value)
 
 const fileConflict = computed(() => props.state?.fileConflict?.value ?? null)
+const hasUnsavedText = computed(() => props.state?.hasUnsavedText?.value ?? false)
 
 const DEFAULT_TAB_SIZE = 2
 const tabSize = computed(() => props.tabSize ?? DEFAULT_TAB_SIZE)
@@ -73,6 +74,10 @@ watch(displayErrorMessage, () => {
 /* -------------------------------- Handlers -------------------------------- */
 function onKeep() {
   props.state?.keepMine?.()
+}
+
+function onTake() {
+  props.state?.takeFile?.()
 }
 
 function onDismiss() {
@@ -94,9 +99,11 @@ function onOpen(url: string) {
     <div v-if="fileConflict" class="caution" role="alert">
       <span class="caution__text">{{ WORDS[fileConflict] }}</span>
       <Button size="small" @click="onKeep">{{ WORDS.makeAgain }}</Button>
+      <Button v-if="hasUnsavedText" size="small" @click="onTake">{{ WORDS.take }}</Button>
     </div>
     <div v-else-if="displayErrorMessage && !isDismissed" class="caution" role="alert">
       <span class="caution__text">{{ displayErrorMessage }}</span>
+      <Button v-if="hasUnsavedText" size="small" @click="onTake">{{ WORDS.take }}</Button>
       <button type="button" class="caution__dismiss" :aria-label="WORDS.dismiss" @click="onDismiss">
         &times;
       </button>

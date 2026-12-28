@@ -50,6 +50,10 @@ export interface Knobs {
   goal: Settings['goal']
   isWaiting: boolean
   isHonest: boolean
+  errorMessage?: string
+  hasExternalChange?: boolean
+  hasUnsavedSettings?: boolean
+  takeFile?: () => void
 }
 
 /** How far each setting goes, as the application answers a read. */
@@ -78,8 +82,9 @@ export const createPresetTab = (args: Knobs): PresetTabState => {
     status: {
       problems: shallowRef([]),
       stopped: ref(StopReason.NOTHING),
-      errorMessage: ref(''),
-      hasExternalChange: ref(false),
+      errorMessage: ref(args.errorMessage ?? ''),
+      hasExternalChange: ref(args.hasExternalChange ?? false),
+      hasUnsavedSettings: ref(args.hasUnsavedSettings ?? false),
     },
     actions: {
       reload: fn(),
@@ -89,7 +94,9 @@ export const createPresetTab = (args: Knobs): PresetTabState => {
       },
       flushPending: fn(),
       updateSetting: fn(),
-      close: fn(),
+      takeFile: args.takeFile ?? fn(),
+      close: fn(async () => true),
+      discard: fn(),
     },
   }
 }

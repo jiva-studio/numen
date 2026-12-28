@@ -286,7 +286,10 @@ describe('reconciling open tabs when a file is opened', () => {
     const one = vault({ 'Animals.md': note('sample') })
     const core: FileOpenerDeps = {
       ...one.core,
-      reconcileTab: (path, newKind) => reconciled.push({ path, newKind }),
+      reconcileTab: (path, newKind) => {
+        reconciled.push({ path, newKind })
+        return Promise.resolve()
+      },
     }
     const tabOpeners = createFileOpeners(core)
     editors(tabOpeners)

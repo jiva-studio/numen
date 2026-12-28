@@ -31,7 +31,7 @@ function createPlexKind() {
     events: {
       onClose: (state) => {
         closed.push(state as PlexState)
-        return true
+        return Promise.resolve(true)
       },
     },
   }

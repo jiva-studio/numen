@@ -187,7 +187,7 @@ describe('a window starting', () => {
 
     await vi.waitFor(() => expect(layout.isReady.value).toBe(true))
     const [first] = windowTabs.tabs.tabs.value
-    if (first) windowTabs.panes.closeTab(first.id)
+    if (first) await windowTabs.panes.closeTab(first.id)
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(writeMessage).toHaveBeenCalledWith(expect.stringContaining('saved tabs'), 'error')
@@ -278,7 +278,7 @@ describe('a window starting', () => {
     expect(windowTabs.tabs.tabs.value).toHaveLength(1)
     expect(closeWindow).not.toHaveBeenCalled()
 
-    windowTabs.panes.closeTab(windowTabs.tabs.tabs.value[0]?.id ?? '')
+    await windowTabs.panes.closeTab(windowTabs.tabs.tabs.value[0]?.id ?? '')
     await vi.waitFor(() =>
       expect(writeMessage).toHaveBeenCalledWith('The window did not close: cannot close', 'error'),
     )

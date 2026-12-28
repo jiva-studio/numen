@@ -25,11 +25,14 @@ interface BufferedState {
   readonly title: string
   readonly body: { readonly value: string }
   readonly fileConflict: { readonly value: string | null }
+  readonly errorMessage: { readonly value: string }
+  readonly hasUnsavedText: { readonly value: boolean }
   updateBody(body: string): void
+  takeFile(): void
 }
 
-function openNoteTab(path: string) {
-  const { core, files } = createNoteFiles()
+function openNoteTab(path: string, overrides: Partial<Notes> = {}) {
+  const { core, files } = createNoteFiles(overrides)
   files.set(path, 'The tide turns at noon.')
   const notes = openNotes(core)
   const kind = createCustomTabKind(
@@ -44,8 +47,69 @@ function openNoteTab(path: string) {
     },
   )
   const state = effectScope(true).run(() => kind.open(path, 'note:tab')) as unknown as BufferedState
-  return { state, notes, files }
+  const requestClose = async () => {
+    const answer = kind.events?.onClose?.(state, 'note:tab')
+    await wait()
+    return answer
+  }
+  const discard = () => kind.events?.onDiscard?.(state, 'note:tab')
+  return { state, notes, files, requestClose, discard }
 }
+
+describe('a note tab the person closes', () => {
+  it('writes what was typed just before', async () => {
+    const { state, files, requestClose } = openNoteTab('notes/Tide.md')
+    await wait()
+    state.updateBody('The tide turns at dusk.')
+
+    expect(await requestClose()).toBe(true)
+
+    expect(files.get('notes/Tide.md')).toBe('The tide turns at dusk.')
+  })
+
+  it('stays with its text and the reason at every close while the vault does not answer', async () => {
+    const { state, requestClose } = openNoteTab('notes/Tide.md', {
+      write: () => Promise.reject(new Error('no transport')),
+    })
+    await wait()
+    state.updateBody('The tide turns at dusk.')
+
+    expect(await requestClose()).toBe(false)
+    expect(await requestClose()).toBe(false)
+
+    expect(state.body.value).toBe('The tide turns at dusk.')
+    expect(state.errorMessage.value).not.toBe('')
+    expect(state.hasUnsavedText.value).toBe(true)
+  })
+
+  it('closes with the text last saved after the person takes the file', async () => {
+    const { state, files, requestClose } = openNoteTab('notes/Tide.md', {
+      write: () => Promise.reject(new Error('no transport')),
+    })
+    await wait()
+    state.updateBody('The tide turns at dusk.')
+    await requestClose()
+
+    state.takeFile()
+
+    expect(state.body.value).toBe('The tide turns at noon.')
+    expect(state.hasUnsavedText.value).toBe(false)
+    expect(await requestClose()).toBe(true)
+    expect(files.get('notes/Tide.md')).toBe('The tide turns at noon.')
+  })
+
+  it('writes nothing where its note was moved to the trash', async () => {
+    const { state, notes, files, discard } = openNoteTab('notes/Tide.md')
+    await wait()
+    state.updateBody('The tide turns at dusk.')
+
+    discard()
+    await notes.flush()
+    await wait()
+
+    expect(files.get('notes/Tide.md')).toBe('The tide turns at noon.')
+  })
+})
 
 describe('a note tab of the note kind', () => {
   it('shows the note read from the store and writes what is typed once typing settles', async () => {

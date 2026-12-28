@@ -34,7 +34,7 @@ export interface TabMoverDeps {
   readonly windowId: string
   readonly windowTabs: Pick<WindowTabs, 'tabs'>
   readonly notes: Pick<Notes, 'isAsking' | 'flushPending'>
-  readonly closeTab: (id: string) => boolean
+  readonly closeTab: (id: string) => Promise<boolean>
   readonly writeMessage: MessageWriter
   readonly getPaneRect: (id: string) => PaneRect | null
 }
@@ -75,7 +75,7 @@ export function createTabMover(deps: TabMoverDeps) {
       }
       const result = await send(tab)
       if (!result.ok) deps.writeMessage(`${failure}: ${MOVE_ERRORS[result.error]}`, 'error')
-      else if (!deps.closeTab(id)) deps.writeMessage(STILL_OPEN_MESSAGE, 'error')
+      else if (!(await deps.closeTab(id))) deps.writeMessage(STILL_OPEN_MESSAGE, 'error')
     } catch (error) {
       deps.writeMessage(`${failure}: ${formatError(error)}`, 'error')
     }
@@ -105,7 +105,7 @@ export function createTabMover(deps: TabMoverDeps) {
 
 export interface MovedTabOpenerDeps {
   readonly windowTabs: Pick<WindowTabs, 'tabs' | 'restored'>
-  readonly closeTab: (id: string) => void
+  readonly closeTab: (id: string) => Promise<boolean>
   readonly acceptMove: (tabId: string, moveId: string) => Promise<Result<void, TabMoveError>>
   readonly focusWindow: () => Promise<void>
   readonly wait?: (ms: number) => Promise<void>
@@ -146,7 +146,7 @@ export function createMovedTabOpener(deps: MovedTabOpenerDeps) {
       deps.windowTabs.restored.openSavedTab(parseSavedTab(moved.tab))
       const result = await accept(moved)
       if (!result.ok) {
-        if (!wasOpen) deps.closeTab(moved.tab.id)
+        if (!wasOpen) await deps.closeTab(moved.tab.id)
         return
       }
       await focus()

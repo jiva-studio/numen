@@ -54,7 +54,7 @@ export const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 
 /** What a write of the defaults to PATH is sent with. */
 export const createWriteOpts = (core: Presets, writeMessage: MessageWriter = () => undefined) => ({
   path: PATH,
-  settings: DEFAULTS,
+  getSettings: () => DEFAULTS,
   core,
   writeMessage,
 })

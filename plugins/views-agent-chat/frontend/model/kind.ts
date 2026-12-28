@@ -143,7 +143,7 @@ export function createAgentKind(
       state.agents?.stopReasoning()
       state.conversation.stop()
       states.delete(id)
-      return true
+      return Promise.resolve(true)
     },
     onDestroy: (state, id) => {
       state.agents?.stopReasoning()

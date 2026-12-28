@@ -5,6 +5,7 @@
  * path, a note that accepts notes, and a PDF reader that accepts PDFs and does not navigate.
  */
 import { describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { nextTick, reactive, shallowRef } from 'vue'
 import { getPanes } from '@numen/workbench'
 import { createTestTabs } from '@/testing/tabs'
@@ -44,7 +45,7 @@ const note: AnyTabKind = {
   },
 }
 
-const createReader = () => {
+const createReader = (isSaved: boolean) => {
   const closed: string[] = []
   const reader: AnyTabKind = {
     kind: 'reader:pdf',
@@ -54,7 +55,7 @@ const createReader = () => {
     events: {
       onClose: (state: { path: string }) => {
         closed.push(state.path)
-        return true
+        return Promise.resolve(isSaved)
       },
     },
     address: {
@@ -66,8 +67,8 @@ const createReader = () => {
   return { reader, closed }
 }
 
-const createWindow = () => {
-  const { reader, closed } = createReader()
+const createWindow = (isSaved = true) => {
+  const { reader, closed } = createReader(isSaved)
   const windowTabs = createTestTabs()
   windowTabs.kinds.registerKinds([files, note, reader])
   const groups = shallowRef<ReadonlyMap<string, TabLinkGroup>>(new Map())
@@ -80,11 +81,12 @@ const createWindow = () => {
     tabs: [],
   }
   const sendSync = vi.fn((_sync: unknown) => Promise.resolve())
+  const onError = vi.fn()
   const tabSync = createTabSync({
     windowTabs,
     tabLinks,
     sendSync,
-    onError: vi.fn(),
+    onError,
     getReaderExtensions: () => [],
   })
   const link = (...tabs: string[]) => {
@@ -96,7 +98,7 @@ const createWindow = () => {
     const tab = windowTabs.tabs.getTab(id)
     return tab?.kind.address?.getOpenTab?.(tab.state).path ?? ''
   }
-  return { windowTabs, tabLinks, tabSync, sendSync, link, getShownPath, closed }
+  return { windowTabs, tabLinks, tabSync, sendSync, onError, link, getShownPath, closed }
 }
 
 describe('a reader linked to the files tab', () => {
@@ -109,6 +111,7 @@ describe('a reader linked to the files tab', () => {
     expect(window.tabSync.syncPathFromTab(tree, 'Library/Field Guide.pdf', 'Field Guide')).toBe(
       true,
     )
+    await flushPromises()
     expect(window.getShownPath(book)).toBe('Library/Field Guide.pdf')
 
     expect(window.tabSync.syncPathFromTab(tree, 'Notes/Harbor.md', 'Harbor')).toBe(false)
@@ -125,6 +128,7 @@ describe('a reader linked to the files tab', () => {
     const layout = getPanes(window.windowTabs.panes.layout.value.root).map((pane) => pane.tabs)
 
     window.tabSync.syncPathFromTab(tree, 'Library/Field Guide.pdf', 'Field Guide')
+    await flushPromises()
 
     expect(window.windowTabs.tabs.getTab(book)?.kind.kind).toBe('reader:pdf')
     expect(window.getShownPath(book)).toBe('Library/Field Guide.pdf')
@@ -133,6 +137,21 @@ describe('a reader linked to the files tab', () => {
     ).toStrictEqual(layout)
     expect(window.tabLinks.getGroupOf(book)?.tabs).toStrictEqual([tree, book])
     expect(window.closed).toStrictEqual(['Library/Tide Tables.pdf'])
+  })
+
+  it('stays on its file, with no message, when its text cannot be saved', async () => {
+    const window = createWindow(false)
+    const tree = await window.windowTabs.tabs.openTabOfKind('files')
+    const book = await window.windowTabs.tabs.openTabOfKind('reader:pdf', 'Library/Tide Tables.pdf')
+    window.link(tree, book)
+    const state = window.windowTabs.tabs.getTab(book)?.state
+
+    window.tabSync.syncPathFromTab(tree, 'Library/Field Guide.pdf', 'Field Guide')
+    await flushPromises()
+
+    expect(window.windowTabs.tabs.getTab(book)?.state).toBe(state)
+    expect(window.getShownPath(book)).toBe('Library/Tide Tables.pdf')
+    expect(window.onError).not.toHaveBeenCalled()
   })
 })
 

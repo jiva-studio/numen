@@ -46,10 +46,12 @@ export interface TabKindDisplay<TabState> {
 /** What a kind receives from the window and the user: closing, text and key presses. */
 export interface TabKindEvents<TabState> {
   /**
-   * The tab releases what it held. False keeps it on screen: its contents
-   * has something to finish, and closes the tab itself once it has.
+   * The person closes the tab. The kind writes what is unsaved and answers whether the tab may
+   * close; the window keeps the tab open with its text where it answers false.
    */
-  onClose?(state: TabState, id: string): boolean
+  onClose?(state: TabState, id: string): Promise<boolean>
+  /** The file of the tab was moved to the trash: what it holds is released and nothing is written. */
+  onDiscard?(state: TabState, id: string): void
   /**
    * The window is closing, and nothing this tab holds outlives it. A kind that
    * omits this hook releases its state the same way as a tab close.

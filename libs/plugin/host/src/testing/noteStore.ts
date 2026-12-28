@@ -20,9 +20,14 @@ export function createNoteStore(): NoteStore {
       closed.push(id)
       return Promise.resolve(paths.delete(id))
     },
+    discard: (id) => {
+      paths.delete(id)
+    },
     setBody: ignore,
     save: ignore,
     keep: ignore,
+    take: ignore,
+    hasUnsavedText: () => false,
     flushPending: () => Promise.resolve(),
     getOpenNote: (id) => {
       const path = paths.get(id) ?? ''

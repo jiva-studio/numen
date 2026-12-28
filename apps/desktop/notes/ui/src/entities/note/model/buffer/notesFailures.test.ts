@@ -290,27 +290,97 @@ describe('a note of a vault that is read only', () => {
   })
 })
 describe('closing a note that could not be written', () => {
-  it('holds it once and says why, and releases it when it is requested again', async () => {
-    const { core, files } = createNoteFiles({
-      write: async () => {
-        throw new Error('no transport')
-      },
+  /** A note with unsaved text in a vault that answers nothing after the first read. */
+  const openUnreachable = async () => {
+    const { core, files } = createNoteFiles()
+    const vault = { isDown: false }
+    const answer = <T>(call: () => Promise<T>): Promise<T> =>
+      vault.isDown ? Promise.reject(new Error('no transport')) : call()
+    files.set('Heat.md', 'one')
+    const notes = openNotes({
+      read: (path) => answer(() => core.read(path)),
+      write: (path, body, seen, isOtherVersionKept) =>
+        answer(() => core.write(path, body, seen, isOtherVersionKept)),
     })
+    notes.open('Heat.md')
+    await settle()
+    vault.isDown = true
+    notes.setBody('Heat.md', 'one two')
+    return { notes, files, vault }
+  }
+
+  it('keeps it open with its text and the reason at every close', async () => {
+    const { notes } = await openUnreachable()
+
+    expect(await notes.close('Heat.md')).toBe(false)
+    expect(await notes.close('Heat.md')).toBe(false)
+
+    expect(notes.getOpenNote('Heat.md').body).toBe('one two')
+    expect(notes.hasUnsavedText('Heat.md')).toBe(true)
+    expect(notes.getErrorMessage('Heat.md')).toBe('vault unreachable, note not saved')
+  })
+
+  it('saves its text and closes it once the vault answers again', async () => {
+    const { notes, files, vault } = await openUnreachable()
+    await notes.close('Heat.md')
+
+    vault.isDown = false
+
+    expect(await notes.close('Heat.md')).toBe(true)
+    expect(files.get('Heat.md')).toBe('one two')
+  })
+
+  it('goes back to the text last saved when the person takes the file, and then closes', async () => {
+    const { notes, files } = await openUnreachable()
+    await notes.close('Heat.md')
+
+    notes.take('Heat.md')
+
+    expect(notes.getOpenNote('Heat.md')).toMatchObject({ body: 'one', state: 'clean' })
+    expect(notes.hasUnsavedText('Heat.md')).toBe(false)
+    await settle()
+    expect(await notes.close('Heat.md')).toBe(true)
+    expect(files.get('Heat.md')).toBe('one')
+  })
+
+  it('shows the version on disk when the person takes the file and it can be read', async () => {
+    const { notes, files, vault } = await openUnreachable()
+    await notes.close('Heat.md')
+    files.set('Heat.md', 'theirs')
+    vault.isDown = false
+
+    notes.take('Heat.md')
+    await settle()
+
+    expect(notes.getOpenNote('Heat.md')).toMatchObject({ body: 'theirs', state: 'clean' })
+  })
+
+  it('goes back to the text last saved when the person takes a deleted file, and then closes', async () => {
+    const { core, files } = createNoteFiles()
     files.set('Heat.md', 'one')
     const notes = openNotes(core)
     notes.open('Heat.md')
     await settle()
-
+    files.delete('Heat.md')
     notes.setBody('Heat.md', 'one two')
-    await waitForSave()
-    expect(notes.getOpenNote('Heat.md').state).toBe('stuck')
+    expect(await notes.close('Heat.md')).toBe(false)
 
-    await notes.close('Heat.md')
-    expect(notes.getOpenIds()).toEqual(['Heat.md'])
-    expect(notes.getErrorMessage('Heat.md')).toBe('vault unreachable, note not saved')
+    notes.take('Heat.md')
+    await settle()
 
+    expect(notes.getOpenNote('Heat.md')).toMatchObject({ body: 'one', state: 'gone' })
+    expect(await notes.close('Heat.md')).toBe(true)
+    expect(files.has('Heat.md')).toBe(false)
+  })
+
+  it('closes it without a write when its file was moved to the trash', async () => {
+    const { notes, files } = await openUnreachable()
     await notes.close('Heat.md')
+
+    notes.discard('Heat.md')
+
     expect(notes.getOpenIds()).toEqual([])
+    expect(files.get('Heat.md')).toBe('one')
   })
 
   it('lets a note it could never read go the first time', async () => {
