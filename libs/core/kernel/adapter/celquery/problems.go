@@ -9,6 +9,12 @@ import (
 )
 
 const (
+	paramName     = "name"
+	paramOperator = "operator"
+	paramText     = "text"
+)
+
+const (
 	messageUnknownName     = "searchQuery.unknownName"
 	messageUnknownFunction = "searchQuery.unknownFunction"
 	messageUnknownStage    = "searchQuery.unknownStage"
@@ -25,14 +31,14 @@ type nameWalk struct {
 func (w *nameWalk) addProblem(expr ast.Expr, message, name string) {
 	suggestion, _ := searchquery.SuggestName(name, w.catalog)
 	w.problems = append(w.problems, searchquery.Problem{
-		Position: getExprPosition(w.text, w.source, expr), Message: message, Params: map[string]string{"name": name}, Suggestion: suggestion,
+		Position: getExprPosition(w.text, w.source, expr), Message: message, Params: map[string]string{paramName: name}, Suggestion: suggestion,
 	})
 }
 
 func (w *nameWalk) addMemberProblem(expr ast.Expr, name string) {
 	suggestion, _ := searchquery.SuggestName(name, getMemberFunctions())
 	w.problems = append(w.problems, searchquery.Problem{
-		Position: getExprPosition(w.text, w.source, expr), Message: messageUnknownFunction, Params: map[string]string{"name": name}, Suggestion: suggestion,
+		Position: getExprPosition(w.text, w.source, expr), Message: messageUnknownFunction, Params: map[string]string{paramName: name}, Suggestion: suggestion,
 	})
 }
 
@@ -101,7 +107,7 @@ func (w *nameWalk) walkMember(expr ast.Expr) bool {
 		w.walk(call.Target())
 		suggestion, _ := searchquery.SuggestStage(name, w.catalog)
 		w.problems = append(w.problems, searchquery.Problem{
-			Position: getExprPosition(w.text, w.source, expr), Message: messageUnknownStage, Params: map[string]string{"name": name}, Suggestion: suggestion,
+			Position: getExprPosition(w.text, w.source, expr), Message: messageUnknownStage, Params: map[string]string{paramName: name}, Suggestion: suggestion,
 		})
 		return false
 	}

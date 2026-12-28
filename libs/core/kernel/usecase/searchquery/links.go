@@ -40,7 +40,7 @@ func (e *targetError) Error() string { return e.message }
 func findTargetProblem(err error) (searchquery.Problem, bool) {
 	if ambiguous, ok := errors.AsType[*searchquery.AmbiguousTargetError](err); ok {
 		return searchquery.Problem{Message: messageAmbiguousTarget, Params: map[string]string{
-			"target": strconv.Quote(ambiguous.Target), "count": strconv.Itoa(len(ambiguous.Paths)),
+			"target": strconv.Quote(ambiguous.Target), paramCount: strconv.Itoa(len(ambiguous.Paths)),
 			"paths": strings.Join(ambiguous.Paths, ", "),
 		}}, true
 	}
@@ -242,7 +242,7 @@ func (l *linkFinder) checkHierarchy(start string, step, freshCount, visitedCount
 }
 
 func newHierarchyError(message, path string, count int) error {
-	return &searchquery.LimitError{Message: message, Params: map[string]string{"path": path, "count": strconv.Itoa(count)}}
+	return &searchquery.LimitError{Message: message, Params: map[string]string{"path": path, paramCount: strconv.Itoa(count)}}
 }
 
 func (l *linkFinder) getRelatives(ctx context.Context, notes []string, direction searchquery.LinkDirection, linkType string) ([]string, error) {

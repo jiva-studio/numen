@@ -42,16 +42,16 @@ func newCheckProblems(source queryText, errs []*common.Error, catalog searchquer
 func getCheckMessage(message string, catalog searchquery.Catalog) (string, map[string]string) {
 	if match := undeclaredReference.FindStringSubmatch(message); match != nil {
 		if isOperator(match[1]) {
-			return messageOperator, map[string]string{"operator": getOperatorText(match[1])}
+			return messageOperator, map[string]string{paramOperator: getOperatorText(match[1])}
 		}
-		return messageUnknownName, map[string]string{"name": match[1]}
+		return messageUnknownName, map[string]string{paramName: match[1]}
 	}
 	match := noMatchingOverload.FindStringSubmatch(message)
 	if match == nil {
 		return messageWrongType, nil
 	}
 	if isOperator(match[1]) {
-		return messageOperands, map[string]string{"operator": getOperatorText(match[1])}
+		return messageOperands, map[string]string{paramOperator: getOperatorText(match[1])}
 	}
 	f, ok := catalog.FindFunction(match[1])
 	if !ok {

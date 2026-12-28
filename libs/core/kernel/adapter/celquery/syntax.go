@@ -116,7 +116,7 @@ func (d *syntaxDiagnosis) addQuoteProblem(quote int) {
 		d.add(quote, quote, messageQuoteUnclosed, nil)
 		return
 	}
-	d.add(start, quote, messageQuoteMissing, map[string]string{"text": string(d.text.runes[start:quote])})
+	d.add(start, quote, messageQuoteMissing, map[string]string{paramText: string(d.text.runes[start:quote])})
 }
 
 func isWordRune(r rune) bool {
@@ -159,13 +159,13 @@ func (d *syntaxDiagnosis) addRunProblem(run []int) {
 	runText := string(d.text.runes[start : end+1])
 	switch {
 	case isWordRune(first):
-		d.add(start, end, messageOutsideQuotes, map[string]string{"text": runText})
+		d.add(start, end, messageOutsideQuotes, map[string]string{paramText: runText})
 	case first == '&':
 		d.add(start, end, messageAnd, nil)
 	case first == '|':
 		d.add(start, end, messageOr, nil)
 	default:
-		d.add(start, end, messageCharacter, map[string]string{"text": strconv.Quote(runText)})
+		d.add(start, end, messageCharacter, map[string]string{paramText: strconv.Quote(runText)})
 	}
 }
 
@@ -200,7 +200,7 @@ func (d *syntaxDiagnosis) addEndProblem() {
 		for start > 0 && isOperatorRune(d.text.runes[start-1]) {
 			start--
 		}
-		d.add(start, last, messageTrailingOp, map[string]string{"operator": string(d.text.runes[start : last+1])})
+		d.add(start, last, messageTrailingOp, map[string]string{paramOperator: string(d.text.runes[start : last+1])})
 	case d.hasQuotes:
 	case len(d.scan.openParens) > 0:
 		d.addParenProblems()
@@ -223,9 +223,9 @@ func (d *syntaxDiagnosis) addGenericProblem(e syntaxError) {
 	message := messageUnreadable
 	var params map[string]string
 	if match := offendingInput.FindStringSubmatch(e.message); match != nil {
-		message, params = messageUnexpected, map[string]string{"text": strconv.Quote(match[1])}
+		message, params = messageUnexpected, map[string]string{paramText: strconv.Quote(match[1])}
 		if strings.Contains(e.message, messageExpectingEnd) {
-			message, params = messageMissingJoin, map[string]string{"text": match[1]}
+			message, params = messageMissingJoin, map[string]string{paramText: match[1]}
 		}
 	}
 	d.generic = append(d.generic, searchquery.Problem{Position: d.text.getPosition(e.offset), Message: message, Params: params})

@@ -25,8 +25,6 @@ func isTextName(name string) bool {
 	return slices.Contains([]string{"message", "title", "text", "detail", "label", "about", "reason"}, strings.ToLower(name))
 }
 
-// getKeyedStruct returns the struct of a type whose texts are keys: a struct, or a pointer to one, with a field
-// Params of the type map[string]string.
 func getKeyedStruct(t types.Type) *types.Struct {
 	if t == nil {
 		return nil
@@ -146,8 +144,19 @@ func listTexts(info *types.Info, node ast.Node) []textValue {
 	return slices.DeleteFunc(values, func(one textValue) bool { return !isTextName(one.name) })
 }
 
-// getLiteralTexts returns the sentences written into the texts of the types with params, and how many such texts
-// the packages hold.
+func getFileLiteralTexts(pkg *packages.Package, file *ast.File) (found []load.Finding, checked int) {
+	ast.Inspect(file, func(node ast.Node) bool {
+		for _, one := range listTexts(pkg.TypesInfo, node) {
+			checked++
+			if isSentence(pkg.TypesInfo, one.value) {
+				found = append(found, load.NewFinding(pkg.Fset, one.value.Pos(), one.name))
+			}
+		}
+		return true
+	})
+	return found, checked
+}
+
 func getLiteralTexts(pkgs []*packages.Package) (found []load.Finding, checked int) {
 	for _, pkg := range pkgs {
 		if pkg.TypesInfo == nil {
@@ -157,15 +166,9 @@ func getLiteralTexts(pkgs []*packages.Package) (found []load.Finding, checked in
 			if strings.HasSuffix(pkg.Fset.Position(file.Pos()).Filename, "_test.go") {
 				continue
 			}
-			ast.Inspect(file, func(node ast.Node) bool {
-				for _, one := range listTexts(pkg.TypesInfo, node) {
-					checked++
-					if isSentence(pkg.TypesInfo, one.value) {
-						found = append(found, load.NewFinding(pkg.Fset, one.value.Pos(), one.name))
-					}
-				}
-				return true
-			})
+			literals, count := getFileLiteralTexts(pkg, file)
+			found = append(found, literals...)
+			checked += count
 		}
 	}
 	return slices.Compact(load.SortFindings(found)), checked

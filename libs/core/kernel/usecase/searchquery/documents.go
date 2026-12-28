@@ -9,7 +9,10 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-const messageTooManyDocuments = "searchQuery.tooManyDocuments"
+const (
+	messageTooManyDocuments = "searchQuery.tooManyDocuments"
+	paramCount              = "count"
+)
 
 type documentReader struct {
 	lister    DocumentQueries
@@ -95,7 +98,7 @@ func (r *documentReader) listCandidateDocuments(ctx context.Context) ([]searchqu
 	}
 	if len(documents) > r.req.Limits.MaxDocuments {
 		return nil, &searchquery.LimitError{
-			Message: messageTooManyDocuments, Params: map[string]string{"count": strconv.Itoa(r.req.Limits.MaxDocuments)},
+			Message: messageTooManyDocuments, Params: map[string]string{paramCount: strconv.Itoa(r.req.Limits.MaxDocuments)},
 		}
 	}
 	return documents, nil
