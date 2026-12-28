@@ -30,19 +30,6 @@ func waitForProcessExit(t *testing.T, exited <-chan struct{}) {
 	}
 }
 
-func TestADisabledPluginIsStopped(t *testing.T) {
-	host, exited := newRunningHost(t)
-
-	if err := setEnabled(t.Context(), host, "org.example.sample", false); err != nil {
-		t.Fatalf("switching the plugin failed: %v", err)
-	}
-
-	waitForProcessExit(t, exited)
-	if state := supervisorOf(host.Management, "org.example.sample").GetState(); state != lifecycle.StateDormant {
-		t.Fatalf("expected StateDormant, got %v", state)
-	}
-}
-
 func TestApplyingTheEnabledSettingAsFalseStopsThePlugin(t *testing.T) {
 	host, exited := newRunningHost(t)
 
@@ -54,6 +41,9 @@ func TestApplyingTheEnabledSettingAsFalseStopsThePlugin(t *testing.T) {
 		t.Fatal("the plugin is still enabled after its enabled setting was cleared")
 	}
 	waitForProcessExit(t, exited)
+	if state := supervisorOf(host.Management, "org.example.sample").GetState(); state != lifecycle.StateDormant {
+		t.Errorf("expected StateDormant, got %v", state)
+	}
 	if _, err := host.Management.Activation.EnsureActive(t.Context(), "org.example.sample", getTestHolder()); err == nil {
 		t.Fatal("a disabled plugin was activated")
 	}

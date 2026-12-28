@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/localchanges"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/push/changes"
@@ -27,9 +28,9 @@ func (c *countingSightings) ReadSightings(ctx context.Context, id domain.VaultID
 
 func TestReadChanges_ReadsSightingsOncePerExecution(t *testing.T) {
 	const vaultID = domain.VaultID("Test")
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	c := synctest.NewFirstComputer(t, server, clock, string(vaultID), synctest.NewWords(t))
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	c := synctest.NewFirstComputer(t, server, clock, string(vaultID), stacktest.NewWords(t))
 	c.Connect(t, vaultID)
 
 	movedContent := "pdf bytes"

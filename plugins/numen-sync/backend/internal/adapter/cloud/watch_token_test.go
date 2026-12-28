@@ -9,7 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
 type rotatingTokens struct {
@@ -58,13 +58,13 @@ func TestWatch_SignInOfTheSessionLoopDuringTheSecondOpen_OpensWithItsToken(t *te
 	})
 	served := httptest.NewServer(mux)
 	t.Cleanup(served.Close)
-	c := synctest.NewCloudFor(cloud.Config{
+	c := stacktest.NewCloudFor(cloud.Config{
 		Address: served.URL, SignInAddress: served.URL, HTTP: &http.Client{}, Stream: &http.Client{}, Token: tokens.get,
 		Refresh: func(context.Context, string) error {
 			tokens.set("of the open")
 			return nil
 		},
-		Now: synctest.NewClock(synctest.GetStart()).Now,
+		Now: stacktest.NewClock(stacktest.GetStart()).Now,
 	})
 
 	watch, err := c.Watch(t.Context())

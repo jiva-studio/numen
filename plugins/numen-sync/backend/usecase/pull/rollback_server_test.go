@@ -10,13 +10,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
 // serving is a server that answers the first change request with the revisions it was given as a page ahead of the
 // head, and every other request as the head server does.
 type serving struct {
-	synctest.Revisions
+	stacktest.Revisions
 	page *syncv1.GetChangesResponse
 	used bool
 }

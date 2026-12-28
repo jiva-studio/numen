@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
 // Env is the address of the stand control API of a test stack that only the tests of one package use, one test at a time. The tests that roll the database back,
-// issue a restore epoch or age the deletion records act on every account of the stack, so they need a stack that no other test shares. synctest.EnvURL and the
+// issue a restore epoch or age the deletion records act on every account of the stack, so they need a stack that no other test shares. stacktest.EnvURL and the
 // other variables of the stack must point at that same stack.
 const Env = "NUMEN_SYNC_OWN_STACK_URL"
 
@@ -33,7 +33,7 @@ const callWait = 3 * time.Minute
 // Stack drives a test stack through its stand control API: it takes the database apart and puts it back, which the proxy in front of the server cannot do.
 type Stack struct {
 	URL  string
-	Sync *synctest.Stack
+	Sync *stacktest.Stack
 }
 
 // Snapshot is a copy of the database of an own stack, kept by the stand.
@@ -59,9 +59,9 @@ func Get(t *testing.T) *Stack {
 		if os.Getenv(EnvRequired) != "1" {
 			t.Skip("no own sync stack: set " + Env + " to the stand control API of a stack that no other test uses")
 		}
-		t.Fatalf("no own sync stack: set %s to the stand control API of a stack that no other test uses, and %s to its server", Env, synctest.EnvURL)
+		t.Fatalf("no own sync stack: set %s to the stand control API of a stack that no other test uses, and %s to its server", Env, stacktest.EnvURL)
 	}
-	o := &Stack{URL: address, Sync: synctest.GetStack(t)}
+	o := &Stack{URL: address, Sync: stacktest.GetStack(t)}
 	o.checkServes(t)
 	baseline := o.CreateSnapshot(t)
 	t.Cleanup(func() { o.RollBack(t, baseline) })
@@ -188,7 +188,7 @@ func (o *Stack) checkServes(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.TrimSuffix(health.ServerURL, "/") != strings.TrimSuffix(o.Sync.URL, "/") {
-		t.Fatalf("the stand at %s of %s runs the server %s, not %s of %s: the tests would roll back another stack", o.URL, Env, health.ServerURL, o.Sync.URL, synctest.EnvURL)
+		t.Fatalf("the stand at %s of %s runs the server %s, not %s of %s: the tests would roll back another stack", o.URL, Env, health.ServerURL, o.Sync.URL, stacktest.EnvURL)
 	}
 }
 

@@ -48,6 +48,20 @@ func TestApply_ListsAHeavyFileWithoutDownloadingIt(t *testing.T) {
 	}
 }
 
+func TestApply_SendsANewHeadAtThePathOfAnotherTextToTheResolver(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	rev, meta := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "Daily.md", []byte("tea"))
+	w.Files.Stats["Daily.md"] = domain.FileStat{Path: "Daily.md", Size: 4, Hash: note.Hash([]byte("rice"))}
+	w.Conflicts.Outcome.Applied, w.Conflicts.Outcome.Copy = []string{"Daily.md"}, "Daily (conflict).md"
+
+	if err := w.NewContent().Apply(t.Context(), rev, meta, transfer.FileRecord{}, false); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.Conflicts.Inputs) != 1 || len(w.Files.Written) != 0 {
+		t.Errorf("conflicts = %d, written = %v, want the resolver to settle it and the local text not overwritten", len(w.Conflicts.Inputs), w.Files.Written)
+	}
+}
+
 func TestApply_SendsAConflictToTheResolver(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	fileID := pulltest.MakeFileID(1)

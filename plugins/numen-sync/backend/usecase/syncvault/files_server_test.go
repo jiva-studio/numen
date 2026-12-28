@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/deletions"
@@ -74,7 +75,7 @@ func TestSyncVault_AFileOfAnyKindArrivesWithItsKindAndTheServerKnowsNoName(t *te
 	wantNote(t, p.b, target, "Data/list.txt", "milk\nbread\n")
 	kinds := map[string]string{}
 	for _, one := range p.heads(t) {
-		meta := synctest.OpenMeta(t, p.a.GetKeyOf(t, source, one.GetRevision()), one.GetRevision())
+		meta := stacktest.OpenMeta(t, p.a.GetKeyOf(t, source, one.GetRevision()), one.GetRevision())
 		kinds[meta.Path] = meta.Kind
 	}
 	if kinds[pdf] != "binary" || kinds["Data/list.txt"] != "text" || kinds["Notes/Plan.md"] != "markdown" {
@@ -147,7 +148,7 @@ func TestSyncVault_ARenamedFileIsRenamedOnTheSecondComputerWithoutSendingItsByte
 	if got := p.countCalls(syncv1connect.BlobServiceReserveBlobsProcedure); got != reserved {
 		t.Errorf("reservations grew from %d to %d, want none for a rename", reserved, got)
 	}
-	if meta := synctest.OpenMeta(t, p.a.GetKeyOf(t, source, heads[0].GetRevision()), heads[0].GetRevision()); meta.Path != "Papers/Old report.pdf" {
+	if meta := stacktest.OpenMeta(t, p.a.GetKeyOf(t, source, heads[0].GetRevision()), heads[0].GetRevision()); meta.Path != "Papers/Old report.pdf" {
 		t.Errorf("the server's metadata names %q, want the new path", meta.Path)
 	}
 }
@@ -590,7 +591,7 @@ func TestSyncVault_DeletesAStagedFileNoDownloadNamesAtTheStartOfAPassEvenWhenThe
 func TestSyncVault_AFileThatGrewPastTheSmallLimitAfterTheScanIsNotSentAsItsFirstPart(t *testing.T) {
 	p := newPair(t)
 	p.a.WriteNote(source, pdf, pdfText)
-	grown := synctest.NewSource(pdf, note.SmallFileLimit+1000, 7, synctest.GetStart().Add(-time.Hour))
+	grown := stacktest.NewSource(pdf, note.SmallFileLimit+1000, 7, stacktest.GetStart().Add(-time.Hour))
 	p.a.Spy().Serve(grown)
 
 	sync(t, p.a, source)
@@ -599,7 +600,7 @@ func TestSyncVault_AFileThatGrewPastTheSmallLimitAfterTheScanIsNotSentAsItsFirst
 	if len(heads) != 1 {
 		t.Fatalf("%d live heads, want 1", len(heads))
 	}
-	meta := synctest.OpenMeta(t, p.a.GetKeyOf(t, source, heads[0].GetRevision()), heads[0].GetRevision())
+	meta := stacktest.OpenMeta(t, p.a.GetKeyOf(t, source, heads[0].GetRevision()), heads[0].GetRevision())
 	if meta.Size != grown.GetStat().Size || meta.Hash != grown.GetStat().Hash {
 		t.Errorf("sent size %d, want the whole file of %d bytes, not the first %d", meta.Size, grown.GetStat().Size, note.SmallFileLimit)
 	}

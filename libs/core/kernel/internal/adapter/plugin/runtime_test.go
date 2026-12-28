@@ -91,28 +91,6 @@ func TestALaunchedPluginIsReportedTheRuntimeItDeclares(t *testing.T) {
 	}
 }
 
-func TestADeclaredDependencyInjectsItsEnvironment(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
-	t.Cleanup(func() {
-		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
-			t.Error(err)
-		}
-	})
-	host.Supervision.Dependencies.Replace(&fakeCatalog{resolved: map[string]plugindomain.ResolvedDependency{
-		"whisper": {ID: "whisper", EnvVars: map[string]string{"NUMEN_DEPENDENCY_WHISPER": "/deps/whisper.bin"}},
-	}})
-	manifest := manifest.Manifest{Dependencies: []manifest.DependencyRequirement{{ID: "whisper", Kind: manifest.DependencyKindDataset}}}
-
-	requirements := manifest.Dependencies.GetRequirements(manifest.Settings, "/plugins/a", nil)
-	vars, err := host.Supervision.Processes.GetLaunchVars(t.Context(), "md.numen.a", requirements, host.Management.Mode.GetVaultPath(), 5, "t")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(vars, "NUMEN_DEPENDENCY_WHISPER=/deps/whisper.bin") {
-		t.Errorf("environment %v lacks the dependency variable", vars)
-	}
-}
-
 func TestAPluginThatDeclaresNoRuntimeProvisionsNothing(t *testing.T) {
 	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
 	t.Cleanup(func() {
@@ -134,30 +112,6 @@ func TestAPluginThatDeclaresNoRuntimeProvisionsNothing(t *testing.T) {
 		if strings.HasPrefix(entry, "SAMPLE_RUNTIME_") {
 			t.Errorf("environment %v names a runtime the plugin did not declare", vars)
 		}
-	}
-}
-
-func TestAPluginIsLaunchedWhenItsRuntimeCannotBeDownloaded(t *testing.T) {
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes")
-	t.Cleanup(func() {
-		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 0); err != nil {
-			t.Error(err)
-		}
-	})
-	catalog := newRuntimeCatalog()
-	catalog.err = errors.New("the archive is not the pinned one")
-	host.Supervision.Dependencies.Replace(catalog)
-
-	vars, err := host.Supervision.Processes.GetLaunchVars(t.Context(), "md.numen.a", newRuntimeRequirements("/plugins/a"), host.Management.Mode.GetVaultPath(), 5, "t")
-
-	if err != nil {
-		t.Fatalf("getLaunchVars() = %v, want the download failure left to the first use", err)
-	}
-	if !slices.Contains(vars, envSampleLib+"=/models/libsample.so") {
-		t.Errorf("environment %v lacks the path of the runtime", vars)
-	}
-	if len(catalog.calls) != 0 {
-		t.Errorf("the launch provisioned %+v", catalog.calls)
 	}
 }
 

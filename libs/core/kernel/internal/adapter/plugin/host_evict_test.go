@@ -347,7 +347,7 @@ func TestEnsureActive_PreservesPluginInUseDuringConcurrentEviction(t *testing.T)
 	}
 	t.Cleanup(stopEvictor)
 
-	for i := 0; i < 60 || (evictions.Load() == 0 && i < 5000); i++ {
+	for i := range 60 {
 		endpoint, err := host.Management.Activation.EnsureActive(t.Context(), "org.example.sample", getTestHolder())
 		if err != nil {
 			t.Fatalf("round %d: EnsureActive failed: %v", i, err)
@@ -361,11 +361,11 @@ func TestEnsureActive_PreservesPluginInUseDuringConcurrentEviction(t *testing.T)
 		}
 		host.Management.Activation.Release("org.example.sample", endpointOf(host.Management, "org.example.sample").Token, getTestHolder())
 		clock.Advance(1050 * time.Millisecond)
+		if i == 0 {
+			wiretest.WaitUntil(t, "the evictor to stop the idle plugin", func() bool { return evictions.Load() > 0 })
+		}
 	}
 	stopEvictor()
-	if evictions.Load() == 0 {
-		t.Fatal("the evictor never stopped an idle plugin, so the race was not exercised")
-	}
 	if err := host.Management.Teardown.TeardownAll(t.Context(), 50*time.Millisecond); err != nil {
 		t.Fatalf("TeardownAll failed: %v", err)
 	}

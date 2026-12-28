@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -864,5 +865,31 @@ func TestForget_DoesNotWaitForAChangeOfAnotherVault(t *testing.T) {
 
 	if len(h.entries.byVault[unitVault]) != 0 || len(h.entries.byVault[unitOtherVault]) != 0 {
 		t.Errorf("entries = %+v, want none in either vault", h.entries.byVault)
+	}
+}
+
+func TestSweep_ReadsTheAbsentFilesWithoutLockingTheDownloads(t *testing.T) {
+	h := newUnitHarness()
+	h.host.storeFor(unitVault).files["fetch-0bad.part"] = []byte("coming in")
+	h.entries.byVault[unitVault] = []transfer.DownloadEntry{{FileID: makeFileID(1)}}
+	h.host.absentFor(unitVault).onList = func() {
+		forgot := make(chan error, 1)
+		go func() { forgot <- h.use.Forget(t.Context(), unitVault, makeFileID(1)) }()
+		select {
+		case err := <-forgot:
+			if err != nil {
+				t.Error(err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Error("Forget waits for the sweep while the list of absent files is read")
+		}
+	}
+
+	if err := h.use.Sweep(t.Context(), unitVault); err != nil {
+		t.Fatal(err)
+	}
+
+	if calls := h.host.absentFor(unitVault).listCalls; calls != 1 {
+		t.Errorf("the absent files are listed %d times, want once", calls)
 	}
 }

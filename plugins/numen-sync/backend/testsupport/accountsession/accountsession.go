@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
@@ -18,9 +17,14 @@ type Identity interface {
 	GetPublicIdentity(ctx context.Context) (session.Identity, error)
 }
 
-// SignIn signs the device in at the account server at address, with the key fake holds for Numen Account, and returns
+// Signer signs a message as the core signs it for the plugin of the id.
+type Signer interface {
+	SignForPlugin(pluginID string, message []byte) ([]byte, error)
+}
+
+// SignIn signs the device in at the account server at address, with the key signer holds for Numen Account, and returns
 // the token of the session.
-func SignIn(ctx context.Context, identity Identity, fake *accounttest.Fake, address string, client *http.Client, now func() time.Time) (string, error) {
+func SignIn(ctx context.Context, identity Identity, signer Signer, address string, client *http.Client, now func() time.Time) (string, error) {
 	public, err := identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return "", err
@@ -30,7 +34,7 @@ func SignIn(ctx context.Context, identity Identity, fake *accounttest.Fake, addr
 	if err != nil {
 		return "", err
 	}
-	signature, err := fake.SignForPlugin(accountprotocol.AccountPluginID, challenge.Message)
+	signature, err := signer.SignForPlugin(accountprotocol.AccountPluginID, challenge.Message)
 	if err != nil {
 		return "", err
 	}

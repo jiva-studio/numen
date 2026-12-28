@@ -2,21 +2,19 @@ package download_test
 
 import (
 	"bytes"
-	"context"
 	"crypto/rand"
 	"errors"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/download"
@@ -39,7 +37,7 @@ func newWorld(t *testing.T) *world {
 	return &world{p: p, vault: p.GetVault(t), use: p.B.WireDeps().Downloads.NewDownloads()}
 }
 
-func (w *world) publish(t *testing.T, file transfer.File) (*syncv1.StoredRevision, synctest.Meta) {
+func (w *world) publish(t *testing.T, file transfer.File) (*syncv1.StoredRevision, stacktest.Meta) {
 	t.Helper()
 	outcomes, err := commit.NewCommitRevisions(w.p.A.CommitDeps()).Execute(t.Context(), ports.CommitInput{VaultID: synctest.FirstVault, Vault: w.vault, Files: []transfer.File{file}})
 	if err != nil {
@@ -52,19 +50,19 @@ func (w *world) publish(t *testing.T, file transfer.File) (*syncv1.StoredRevisio
 	if len(stored) != 1 {
 		t.Fatalf("the server holds %d heads, want 1", len(stored))
 	}
-	return stored[0], synctest.OpenMeta(t, w.vault.GetNewest().Key, stored[0].GetRevision())
+	return stored[0], stacktest.OpenMeta(t, w.vault.GetNewest().Key, stored[0].GetRevision())
 }
 
-func (w *world) publishBig(t *testing.T, path string, seed uint64) (*syncv1.StoredRevision, synctest.Meta, *synctest.Source) {
+func (w *world) publishBig(t *testing.T, path string, seed uint64) (*syncv1.StoredRevision, stacktest.Meta, *stacktest.Source) {
 	t.Helper()
-	source := synctest.NewSource(path, bigSize, seed, synctest.GetStart().Add(-time.Hour))
+	source := stacktest.NewSource(path, bigSize, seed, stacktest.GetStart().Add(-time.Hour))
 	w.p.A.Spy().Serve(source)
 	stat := source.GetStat()
 	stored, meta := w.publish(t, transfer.File{Path: path, ModifiedAt: stat.ModTime.UnixNano(), Stat: &stat})
 	return stored, meta, source
 }
 
-func (w *world) input(stored *syncv1.StoredRevision, meta synctest.Meta) transfer.DownloadInput {
+func (w *world) input(stored *syncv1.StoredRevision, meta stacktest.Meta) transfer.DownloadInput {
 	rev := stored.GetRevision()
 	return transfer.DownloadInput{
 		Vault: synctest.SecondVault, RemoteID: rev.GetVaultId(), FileID: rev.GetFileId(), Path: meta.Path, BlobID: rev.GetBlobId(),
@@ -96,9 +94,9 @@ func (w *world) getStagedSize(t *testing.T, name string) (int64, bool) {
 	return 0, false
 }
 
-func (w *world) getRanges(t *testing.T) []synctest.PartLogEntry {
+func (w *world) getRanges(t *testing.T) []stacktest.PartLogEntry {
 	t.Helper()
-	var ranges []synctest.PartLogEntry
+	var ranges []stacktest.PartLogEntry
 	for _, one := range w.p.Server.GetPartLog(t) {
 		if one.Direction == "get-range" {
 			ranges = append(ranges, one)
@@ -180,111 +178,19 @@ func TestDownloadFile_ContinuesFromTheChunkItReachedAfterABreak(t *testing.T) {
 		t.Error("the file after the break is not the file")
 	}
 	ranges := w.getRanges(t)
-	resumed := slices.IndexFunc(ranges, func(one synctest.PartLogEntry) bool {
+	resumed := slices.IndexFunc(ranges, func(one stacktest.PartLogEntry) bool {
 		return one.From == blobcipher.GetChunkOffset(chunkLog2, kept[0].NextChunk)
 	})
-	if resumed < 0 || slices.ContainsFunc(ranges[resumed:], func(one synctest.PartLogEntry) bool { return one.From < ranges[resumed].From }) {
+	if resumed < 0 || slices.ContainsFunc(ranges[resumed:], func(one stacktest.PartLogEntry) bool { return one.From < ranges[resumed].From }) {
 		t.Errorf("ranges read = %+v, want the reads after the break from the offset of chunk %d and no byte of the chunks kept again", ranges, kept[0].NextChunk)
 	}
 }
 
-func TestDownloadFile_SweepKeepsAStagedFileWhileItIsHeldAndDeletesItAfter(t *testing.T) {
-	w := newWorld(t)
-	store := w.p.B.Host.Store(synctest.SecondVault)
-	if err := store.Write(t.Context(), "fetch-0bad.part", []byte("coming in")); err != nil {
-		t.Fatal(err)
-	}
-
-	release := w.use.Hold(synctest.SecondVault, "fetch-0bad.part")
-	if err := w.use.Sweep(t.Context(), synctest.SecondVault); err != nil {
-		t.Fatal(err)
-	}
-	if _, isThere := w.getStagedSize(t, "fetch-0bad.part"); !isThere {
-		t.Fatal("a staged file that is held was swept")
-	}
-	release()
-	if err := w.use.Sweep(t.Context(), synctest.SecondVault); err != nil {
-		t.Fatal(err)
-	}
-	if _, isThere := w.getStagedSize(t, "fetch-0bad.part"); isThere {
-		t.Error("a staged file that is not held any more is still there")
-	}
-}
-
-func TestDownloadFile_APassKeepsTheStagedFileOfAFetchOnDemandThatIsInFlight(t *testing.T) {
-	w := newWorld(t)
-	store := w.p.B.Host.Store(synctest.SecondVault)
-	if err := store.Write(t.Context(), "fetch-0bad.part", []byte("coming in")); err != nil {
-		t.Fatal(err)
-	}
-	release := w.p.B.FetchDeps().Stage.Hold(synctest.SecondVault, "fetch-0bad.part")
-	defer release()
-
-	if err := w.p.B.Sync(t.Context(), synctest.SecondVault); err != nil {
-		t.Fatalf("pass over %s: %v", synctest.SecondVault, err)
-	}
-
-	if _, isThere := w.getStagedSize(t, "fetch-0bad.part"); !isThere {
-		t.Error("the pass swept the staged file that a fetch on demand holds")
-	}
-}
-
-func getFroms(ranges []synctest.PartLogEntry) []int64 {
+func getFroms(ranges []stacktest.PartLogEntry) []int64 {
 	froms := make([]int64, 0, len(ranges))
 	for _, one := range ranges {
 		froms = append(froms, one.From)
 	}
 	slices.Sort(froms)
 	return froms
-}
-
-type heldAbsent struct {
-	ports.Absent
-	reached chan struct{}
-	release chan struct{}
-}
-
-func (a heldAbsent) ListAbsentFiles(ctx context.Context) ([]host.AbsentFile, error) {
-	close(a.reached)
-	<-a.release
-	return a.Absent.ListAbsentFiles(ctx)
-}
-
-type heldAbsentHost struct {
-	ports.Host
-	absent heldAbsent
-}
-
-func (h heldAbsentHost) GetAbsent(id domain.VaultID) ports.Absent {
-	h.absent.Absent = h.Host.GetAbsent(id)
-	return h.absent
-}
-
-func TestDownloadFile_Sweep_ListsTheAbsentFilesWithoutLockingTheDownloadsOfTheVault(t *testing.T) {
-	w := newWorld(t)
-	wired := w.p.B.WireDeps()
-	absent := heldAbsent{Absent: nil, reached: make(chan struct{}), release: make(chan struct{})}
-	wired.Downloads.Host = heldAbsentHost{Host: wired.Downloads.Host, absent: absent}
-	w.use = wired.Downloads.NewDownloads()
-	if err := w.p.B.Host.Store(synctest.SecondVault).Write(t.Context(), "fetch-0bad.part", []byte("coming in")); err != nil {
-		t.Fatal(err)
-	}
-	swept := make(chan error, 1)
-	go func() { swept <- w.use.Sweep(t.Context(), synctest.SecondVault) }()
-	<-absent.reached
-	forgot := make(chan error, 1)
-	go func() { forgot <- w.use.Forget(t.Context(), synctest.SecondVault, []byte("0123456789abcdef")) }()
-
-	select {
-	case err := <-forgot:
-		if err != nil {
-			t.Errorf("forget: %v", err)
-		}
-	case <-time.After(time.Second):
-		t.Error("a placed file waited for the sweep to read the absent files of the vault")
-	}
-	close(absent.release)
-	if err := <-swept; err != nil {
-		t.Fatal(err)
-	}
 }

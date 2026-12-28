@@ -1,98 +1,54 @@
 package cloud_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
-func startMultipart(t *testing.T, _ *synctest.Computer, uploader *cloud.Uploader, vault []byte) transfer.Upload {
-	t.Helper()
-	up, err := uploader.Start(t.Context(), vault, syncprotocol.MaxBlobSize+1)
+func TestUploader_AbortInAVaultTheServerLacksReportsAMissingUpload(t *testing.T) {
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
+	uploads := cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now)
+	up := transfer.Upload{Vault: newVaultID(t), URL: "", ExpiresAt: time.Time{}, Blob: newVaultID(t), PartSize: 0, PartCount: 0, Done: nil}
+
+	err := uploads.Abort(t.Context(), up)
+
+	if !errors.Is(err, transfer.ErrUploadGone) {
+		t.Errorf("error = %v, want ErrUploadGone", err)
+	}
+}
+
+func TestUploader_ACompletedUploadIsMissingAndCompletesAgain(t *testing.T) {
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
+	vault := c.CreateVault(t).ID
+	uploads := cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now)
+	size := int64(syncprotocol.MaxBlobSize + 1)
+	up, err := uploads.Start(t.Context(), vault, size)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return up
-}
-
-// multipartWorld is a computer with a vault that holds an entry: the computer, the server it talks to, the uploader
-// over its blob API and the id of the vault.
-type multipartWorld struct {
-	computer *synctest.Computer
-	server   *synctest.Server
-	uploader *cloud.Uploader
-	vault    []byte
-}
-
-func newMultipartWorld(t *testing.T) multipartWorld {
-	t.Helper()
-	c, server := newWorld(t)
-	vault := newVaultID(t)
-	if _, err := c.Cloud.AppendCatalogEntry(t.Context(), c.NewCatalogEntry(t, nil, vault, true, []byte("sealed body"))); err != nil {
-		t.Fatal(err)
-	}
-	return multipartWorld{computer: c, server: server, uploader: cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), vault: vault}
-}
-
-func TestUploader_AnotherUploadGetsItsPartURLWhileTheRequestOfOneIsOpen(t *testing.T) {
-	world := newMultipartWorld(t)
-	c, server, uploader, vault := world.computer, world.server, world.uploader, world.vault
-	first, second := startMultipart(t, c, uploader, vault), startMultipart(t, c, uploader, vault)
-	entered, release := make(chan struct{}), make(chan struct{})
-	server.RunAfterNext("GetPartUrls", func() {
-		close(entered)
-		<-release
-	})
-	firstDone := make(chan struct{})
-	go func() {
-		defer close(firstDone)
-		if err := uploader.PutPart(t.Context(), first, 1, make([]byte, first.PartSize)); err != nil {
-			t.Error(err)
+	for number := 1; number <= up.PartCount; number++ {
+		body := make([]byte, min(up.PartSize, size-int64(number-1)*up.PartSize))
+		if err := uploads.PutPart(t.Context(), up, number, body); err != nil {
+			t.Fatal(err)
 		}
-	}()
-	<-entered
-	defer func() {
-		close(release)
-		<-firstDone
-	}()
-
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		if err := uploader.PutPart(t.Context(), second, 1, make([]byte, second.PartSize)); err != nil {
-			t.Error(err)
-		}
-	}()
-
-	select {
-	case <-done:
-	case <-time.After(3 * time.Second):
-		t.Fatal("a part URL of another upload waited for the request of the first")
 	}
-}
-
-func TestUploader_AsksForPartURLsAgainAfterTheUploadIsAborted(t *testing.T) {
-	world := newMultipartWorld(t)
-	c, server, uploader, vault := world.computer, world.server, world.uploader, world.vault
-	up := startMultipart(t, c, uploader, vault)
-	if err := uploader.PutPart(t.Context(), up, 1, make([]byte, up.PartSize)); err != nil {
+	if err := uploads.Finish(t.Context(), up); err != nil {
 		t.Fatal(err)
 	}
-	asked := server.CountCalls(syncv1connect.BlobServiceGetPartUrlsProcedure)
 
-	if err := uploader.Abort(t.Context(), up); err != nil {
-		t.Fatal(err)
-	}
-	if err := uploader.PutPart(t.Context(), up, 1, make([]byte, up.PartSize)); err == nil {
-		t.Fatal("a part of an aborted upload was stored")
-	}
+	_, resumeErr := uploads.Resume(t.Context(), vault, up.Blob)
+	finishErr := uploads.Finish(t.Context(), up)
 
-	if got := server.CountCalls(syncv1connect.BlobServiceGetPartUrlsProcedure) - asked; got != 1 {
-		t.Errorf("part URL requests after the abort = %d, want 1: the cached URLs of the blob must be dropped", got)
+	if !errors.Is(resumeErr, transfer.ErrUploadGone) {
+		t.Errorf("Resume = %v, want ErrUploadGone for an upload the server completed", resumeErr)
+	}
+	if finishErr != nil {
+		t.Errorf("the second Finish = %v, want nil", finishErr)
 	}
 }

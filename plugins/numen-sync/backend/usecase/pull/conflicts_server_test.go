@@ -5,12 +5,12 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
 const list = "Shopping list.md"
 
-func getListCopy() string { return synctest.GetConflictCopy("Shopping list", 1) }
+func getListCopy() string { return stacktest.GetConflictCopy("Shopping list", 1) }
 
 func (p *pair) conflictOn(t *testing.T, path, there, here string) {
 	t.Helper()
@@ -57,7 +57,7 @@ func TestPullChanges_SettlesANoteOnceAndMakesNoSecondCopyOnTheNextPull(t *testin
 	if len(again.Resolved) != 0 || len(again.Conflicts) != 0 {
 		t.Errorf("second pull = %+v, want nothing to settle", again)
 	}
-	if _, ok := p.b.ReadNote(target, synctest.GetConflictCopy("Shopping list", 2)); ok {
+	if _, ok := p.b.ReadNote(target, stacktest.GetConflictCopy("Shopping list", 2)); ok {
 		t.Error("a second copy of the same text was made")
 	}
 }
@@ -80,7 +80,7 @@ func TestPullChanges_MovesANoteChangedHereToTheNewPathWithItsChangeAndMakesNoCop
 	if len(result.Resolved) != 0 || len(result.Conflicts) != 0 {
 		t.Errorf("result = %+v, want no copy and no hold", result)
 	}
-	if _, ok := p.b.ReadNote(target, synctest.GetConflictCopy("Groceries", 1)); ok {
+	if _, ok := p.b.ReadNote(target, stacktest.GetConflictCopy("Groceries", 1)); ok {
 		t.Error("a conflict copy of a note renamed on one computer was made")
 	}
 }

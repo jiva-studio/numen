@@ -30,6 +30,7 @@ const (
 	keyUnverified             = "unverified-changes"
 	keyUploadReservationsFull = "unfinished-uploads"
 	keyStorageFull            = "storage-full"
+	keyCaseClash              = "case-clash"
 )
 
 func TestPassRunStopsOnSweepAndPauseAndPullErrors(t *testing.T) {
@@ -424,4 +425,48 @@ func TestPassRunSecondPullAndFinish(t *testing.T) {
 			t.Fatalf("finish() err = %v, want %v", err, statusErr)
 		}
 	})
+}
+
+func TestPassRun_WarnsOfTheNamesTheServerRefusedAsAClash(t *testing.T) {
+	f := newPassFixture(t)
+	f.scan.Changes = []transfer.Change{{Path: "report.md", Size: 2}}
+	f.addSmallFile("report.md", []byte("hi"))
+	f.commit.Outcomes = []ports.CommitOutcome{{Path: "report.md", Status: transfer.CaseClash}}
+
+	if err := f.use.run(t.Context(), f.p); err != nil {
+		t.Fatal(err)
+	}
+	if _, isRaised := f.health.Reported[healthkey.Create(keyCaseClash, "vault-1")]; !isRaised {
+		t.Errorf("reported health items = %+v, want the warning of the clash", f.health.Reported)
+	}
+}
+
+func TestPassRun_WarnsOfAFileTheRestoreCouldNotBringBack(t *testing.T) {
+	f := newPassFixture(t)
+	fileID, headRev := []byte("guide"), []byte("rev-1")
+	f.state.Records = []transfer.FileRecord{{FileID: fileID, Path: "Guide.pdf", HeadRev: headRev}}
+	f.unrestored.Files = []restore.UnrestoredFile{{
+		FileID: fileID, Path: "Guide.pdf", HeadRev: headRev, RecordedAt: f.clock.Time.Add(-restore.UnrestoredWait).Unix(),
+	}}
+
+	if err := f.use.run(t.Context(), f.p); err != nil {
+		t.Fatal(err)
+	}
+	if item := f.health.Reported[healthkey.Create(restore.UnrestoredKey, "vault-1")]; item.Detail != "Guide.pdf" {
+		t.Errorf("item = %+v, want the warning that names Guide.pdf", item)
+	}
+}
+
+func TestPassRun_PullsAgainAfterTheServerRefusedATakenPath(t *testing.T) {
+	f := newPassFixture(t)
+	f.scan.Changes = []transfer.Change{{Path: "Daily.md", Size: 4}}
+	f.addSmallFile("Daily.md", []byte("rice"))
+	f.commit.Outcomes = []ports.CommitOutcome{{Path: "Daily.md", Status: transfer.PathTaken}}
+
+	if err := f.use.run(t.Context(), f.p); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.pull.Calls) != 2 {
+		t.Errorf("pull calls = %d, want a second one that gets the note at the taken path", len(f.pull.Calls))
+	}
 }

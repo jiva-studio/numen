@@ -15,7 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
 func newFailingWatch(t *testing.T, errJSON string) (string, *atomic.Int32) {
@@ -37,9 +37,9 @@ func newFailingWatch(t *testing.T, errJSON string) (string, *atomic.Int32) {
 
 func TestWatch_OpensTwiceWhenTheTokenStaysTheSameAfterTheSignIn(t *testing.T) {
 	address, opens := newFailingWatch(t, `{"error":{"code":"unauthenticated","message":"the session ended"}}`)
-	hints := synctest.NewCloudFor(cloud.Config{
+	hints := stacktest.NewCloudFor(cloud.Config{
 		Address: address, SignInAddress: address, HTTP: &http.Client{}, Stream: &http.Client{}, Token: func() string { return "the same token" },
-		Refresh: func(context.Context, string) error { return nil }, Now: synctest.NewClock(synctest.GetStart()).Now,
+		Refresh: func(context.Context, string) error { return nil }, Now: stacktest.NewClock(stacktest.GetStart()).Now,
 	})
 
 	_, err := hints.Watch(t.Context())
@@ -55,10 +55,10 @@ func TestWatch_OpensTwiceWhenTheTokenStaysTheSameAfterTheSignIn(t *testing.T) {
 func TestWatch_ReturnsTheErrorOfTheOpenWithTheTokenOfASignInElsewhere(t *testing.T) {
 	address, opens := newFailingWatch(t, `{"error":{"code":"unauthenticated","message":"the session ended"}}`)
 	var reads atomic.Int32
-	hints := synctest.NewCloudFor(cloud.Config{
+	hints := stacktest.NewCloudFor(cloud.Config{
 		Address: address, SignInAddress: address, HTTP: &http.Client{}, Stream: &http.Client{},
 		Token:   func() string { return "token " + strconv.Itoa(int(reads.Add(1))) },
-		Refresh: func(context.Context, string) error { return nil }, Now: synctest.NewClock(synctest.GetStart()).Now,
+		Refresh: func(context.Context, string) error { return nil }, Now: stacktest.NewClock(stacktest.GetStart()).Now,
 	})
 
 	_, err := hints.Watch(t.Context())
@@ -74,10 +74,10 @@ func TestWatch_ReturnsTheErrorOfTheOpenWithTheTokenOfASignInElsewhere(t *testing
 func TestWatch_DoesNotOpenAgainAfterAFailureThatIsNotARejectedSession(t *testing.T) {
 	address, opens := newFailingWatch(t, `{"error":{"code":"internal","message":"the server failed"}}`)
 	var reads atomic.Int32
-	hints := synctest.NewCloudFor(cloud.Config{
+	hints := stacktest.NewCloudFor(cloud.Config{
 		Address: address, SignInAddress: address, HTTP: &http.Client{}, Stream: &http.Client{},
 		Token:   func() string { return "token " + strconv.Itoa(int(reads.Add(1))) },
-		Refresh: func(context.Context, string) error { return nil }, Now: synctest.NewClock(synctest.GetStart()).Now,
+		Refresh: func(context.Context, string) error { return nil }, Now: stacktest.NewClock(stacktest.GetStart()).Now,
 	})
 
 	if _, err := hints.Watch(t.Context()); err == nil {

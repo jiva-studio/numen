@@ -6,6 +6,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	usecase "github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
 )
@@ -27,9 +28,9 @@ func (r *racingShares) AppendLogEntry(ctx context.Context, entry *share.LogEntry
 }
 
 func TestRemoveReader_LosingDeviceAdoptsWinnerKeyAndSealsNewKey(t *testing.T) {
-	words := synctest.NewWords(t)
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
 	first := synctest.NewFirstComputer(t, server, clock, string(owned), words)
 	first.Connect(t, owned)
 	second := synctest.NewSecondComputer(t, server, clock, "Copy", words, first)

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault"
 )
@@ -36,7 +37,7 @@ func startRefusedRun(t *testing.T, p *pair, wakes syncvault.Wakes) {
 	p.a.GetWrites().Restrict(reasonCode)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
 	startRun(t, p.a, wakes)
-	synctest.WaitUntil(t, "the item of the refused writes", isRefused(p.a))
+	stacktest.WaitUntil(t, "the item of the refused writes", isRefused(p.a))
 	if waited := p.a.Clock.AwaitWait(t); waited != interval {
 		t.Fatalf("wait after the refused round = %v, want the interval of %v", waited, interval)
 	}
@@ -100,7 +101,7 @@ func TestRunSync_ClearsTheWritesRefusedItemWhenAWriteIsAccepted(t *testing.T) {
 	p.a.GetWrites().Allow()
 
 	advanceUntil(t, p.a, interval, 4, hasHeadOf(t, p.a, "milk"))
-	synctest.WaitUntil(t, "the item cleared", func() bool { return !p.a.HasItemKey(keyRefused) })
+	stacktest.WaitUntil(t, "the item cleared", func() bool { return !p.a.HasItemKey(keyRefused) })
 }
 
 func TestRunSync_ReceivesNotesOnTheNormalScheduleWhileWritesAreRefused(t *testing.T) {
@@ -111,7 +112,7 @@ func TestRunSync_ReceivesNotesOnTheNormalScheduleWhileWritesAreRefused(t *testin
 
 	p.a.Clock.Advance(interval)
 
-	synctest.WaitUntil(t, "the note of the other computer", func() bool {
+	stacktest.WaitUntil(t, "the note of the other computer", func() bool {
 		text, isFound := p.a.ReadNote(source, "Recipes.md")
 		return isFound && text == "soup"
 	})

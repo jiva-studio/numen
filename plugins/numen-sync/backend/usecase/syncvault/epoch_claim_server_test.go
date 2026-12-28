@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
 const textEpochMismatch = "The sync server reported a restore that its signed announcement does not confirm, so nothing was changed"
@@ -15,7 +15,7 @@ func TestSyncVault_ClearsTheWarningOfAnUnconfirmedRestoreWhenTheServerAnswersHon
 	p := newPair(t)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
 	sync(t, p.a, source)
-	if err := p.b.NewSyncVaultOver(synctest.EpochClaim{Revisions: p.b.Cloud, ID: fakeEpochID()}).Execute(t.Context(), target); err != nil {
+	if err := p.b.NewSyncVaultOver(stacktest.EpochClaim{Revisions: p.b.Cloud, ID: fakeEpochID()}).Execute(t.Context(), target); err != nil {
 		t.Fatal(err)
 	}
 
@@ -38,7 +38,7 @@ func TestSyncVault_IgnoresARestoreEpochIdThatTheSignedAnnouncementDoesNotName(t 
 	commits := countCommits(p)
 	p.b.WriteNote(target, "Plan.md", "tea")
 
-	err := p.b.NewSyncVaultOver(synctest.EpochClaim{Revisions: p.b.Cloud, ID: fakeEpochID()}).Execute(t.Context(), target)
+	err := p.b.NewSyncVaultOver(stacktest.EpochClaim{Revisions: p.b.Cloud, ID: fakeEpochID()}).Execute(t.Context(), target)
 
 	if err != nil {
 		t.Fatalf("pass = %v, want the pass to end with a warning", err)

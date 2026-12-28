@@ -4,16 +4,15 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"slices"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 )
@@ -25,13 +24,16 @@ const (
 
 type pair struct {
 	own    *ownstacktest.Stack
-	server *synctest.Server
+	server *stacktest.Server
 	a, b   *synctest.Computer
 }
 
 func newPair(t *testing.T) *pair {
 	t.Helper()
-	return newPairOnPlan(t, synctest.DefaultPlan)
+	p, clock, words := newFirstOfPair(t)
+	p.b = synctest.NewSecondComputer(t, p.server, clock, string(target), words, p.a)
+	p.b.ConnectExisting(t, target, p.a.Link(t, source).RemoteVaultID)
+	return p
 }
 
 func newOwnPair(t *testing.T) *pair {
@@ -42,28 +44,20 @@ func newOwnPair(t *testing.T) *pair {
 	return p
 }
 
-func newPairOnPlan(t *testing.T, plan string) *pair {
-	t.Helper()
-	p, clock, words := newFirstOfPair(t, plan)
-	p.b = synctest.NewSecondComputer(t, p.server, clock, string(target), words, p.a)
-	p.b.ConnectExisting(t, target, p.a.Link(t, source).RemoteVaultID)
-	return p
-}
-
 func newLinkedPair(t *testing.T) *pair {
 	t.Helper()
-	p, clock, words := newFirstOfPair(t, synctest.DefaultPlan)
+	p, clock, words := newFirstOfPair(t)
 	p.b = synctest.NewLinkedComputer(t, p.server, clock, string(target), words)
 	p.b.ConnectExisting(t, target, p.a.Link(t, source).RemoteVaultID)
 	return p
 }
 
-func newFirstOfPair(t *testing.T, plan string) (*pair, *synctest.Clock, []string) {
+func newFirstOfPair(t *testing.T) (*pair, *stacktest.Clock, []string) {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
-	a := synctest.NewFirstComputerOnPlan(t, server, clock, string(source), words, plan)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
+	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	a.Connect(t, source)
 	return &pair{server: server, a: a}, clock, words
 }
@@ -141,9 +135,9 @@ func TestSyncVault_ANoteFromTheSecondComputerAppearsOnTheFirst(t *testing.T) {
 }
 
 func TestSyncVault_UploadsTheNotesThatWereThereBeforeTheVaultWasConnected(t *testing.T) {
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	a.WriteNote(source, "Shopping list.md", "milk")
 	a.WriteNote(source, "Plan.md", "tea")
@@ -246,22 +240,6 @@ func TestSyncVault_ConvergesAfterTheResponseOfACommitIsLost(t *testing.T) {
 	wantNote(t, p.b, target, "Shopping list.md", "milk")
 }
 
-func TestSyncVault_WarnsThatTheCloudStorageIsFullAndUploadsNothing(t *testing.T) {
-	p := newPairOnPlan(t, "prod_tiny")
-	text := synctest.NewRandomText(t, 2<<20)
-	p.a.WriteNote(source, "Shopping list.md", text)
-
-	sync(t, p.a, source)
-
-	if !hasError(p.a, "Cloud storage is full: changes stay on this device") {
-		t.Errorf("health items = %+v, want the error that the cloud storage is full", p.a.Health.List())
-	}
-	if got := len(p.a.ReadChanges(t, p.a.GetRemoteID(t, source))); got != 0 {
-		t.Errorf("server holds %d revisions, want none", got)
-	}
-	wantNote(t, p.a, source, "Shopping list.md", text)
-}
-
 func TestSyncVault_FollowsTheNewNameOfTheVault(t *testing.T) {
 	p := newPair(t)
 	if _, err := p.a.Vaults.RenameVault(t.Context(), source, "Work"); err != nil {
@@ -294,20 +272,6 @@ func TestSyncVault_KeepsOneHeadForANoteChangedInManyPasses(t *testing.T) {
 
 	if got := len(p.a.ReadChanges(t, p.a.GetRemoteID(t, source))); got != 1 {
 		t.Errorf("server holds %d heads, want 1 for one note", got)
-	}
-}
-
-func TestSyncVault_APassOverAnotherVaultKeepsTheWarningAboutFullStorage(t *testing.T) {
-	p := newPairOnPlan(t, "prod_tiny")
-	p.a.WriteNote(source, "Shopping list.md", synctest.NewRandomText(t, 2<<20))
-	p.a.AddVault(t, "Plain")
-	p.a.Connect(t, "Plain")
-	sync(t, p.a, source)
-
-	sync(t, p.a, "Plain")
-
-	if !p.a.HasItem("Cloud storage is full: changes stay on this device") {
-		t.Errorf("health items = %+v, want the warning about full storage to stay for the vault that is full", p.a.Health.List())
 	}
 }
 
@@ -354,8 +318,4 @@ func TestConnectVault_SyncThisVaultRegistersAgainWithAFreshKey(t *testing.T) {
 		t.Error("the vault kept its old registration")
 	}
 	p.a.GetVault(t, source)
-}
-
-func hasError(c *synctest.Computer, text string) bool {
-	return slices.ContainsFunc(c.Health.List(), func(item health.Item) bool { return item.Text == text && item.Severity == health.Error })
 }

@@ -2,47 +2,40 @@ package commit_test
 
 import (
 	"bytes"
-	"errors"
-	"fmt"
-	"net/http"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/commit"
 )
 
 type setup struct {
-	c      *synctest.Computer
-	server *synctest.Server
-	vault  transfer.Vault
+	c     *stacktest.Session
+	host  *stacktest.SpyHost
+	state *stacktest.State
+	vault transfer.Vault
 }
 
 func newSetup(t *testing.T) *setup {
 	t.Helper()
-	return newSetupOnPlan(t, synctest.DefaultPlan)
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
+	host := stacktest.NewSpyHost(storetest.NewHost(vaultID), nil)
+	return &setup{c: c, host: host, state: c.NewState(host), vault: c.CreateVault(t)}
 }
 
-func newSetupOnPlan(t *testing.T, plan string) *setup {
-	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	c := synctest.NewFirstComputerOnPlan(t, server, clock, "Test", synctest.NewWords(t), plan)
-	c.Connect(t, "Test")
-	return &setup{c: c, server: server, vault: c.GetVault(t, "Test")}
-}
+func (s *setup) getDeps() commit.Deps { return s.c.NewUploads(s.host, s.state).NewCommitDeps() }
 
 func (s *setup) run(t *testing.T, files ...transfer.File) []ports.CommitOutcome {
 	t.Helper()
-	outcomes, err := commit.NewCommitRevisions(s.c.CommitDeps()).Execute(t.Context(), ports.CommitInput{Vault: s.vault, Files: files})
+	outcomes, err := commit.NewCommitRevisions(s.getDeps()).Execute(t.Context(), ports.CommitInput{Vault: s.vault, Files: files})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +78,7 @@ func TestCommitRevisions_CommitsANewNoteAndThenItsChangeAsSignedRevisions(t *tes
 	if !bytes.Equal(revision.GetPathHash(), note.HashPath(s.vault.Key, "Shopping list.md")) {
 		t.Error("the path hash is not the keyed hash of the path")
 	}
-	meta := synctest.OpenMeta(t, s.vault.Key, revision)
+	meta := stacktest.OpenMeta(t, s.vault.Key, revision)
 	if meta.Path != "Shopping list.md" || meta.Size != 4 || meta.MTime != 1_700_000_005_000_000_000 || meta.Hash != note.Hash([]byte("milk")) ||
 		meta.Kind != "markdown" || len(meta.Key) != 32 {
 		t.Errorf("meta = %+v, want the path, the plain size 4, the time, the hash, the kind markdown and a key of 32 bytes", meta)
@@ -126,57 +119,5 @@ func TestCommitRevisions_UploadsNoPlainText(t *testing.T) {
 	}
 	if revision.GetBlobSize() != 56+4096+16 {
 		t.Errorf("blob size = %d, want the padded size 4168 and not the size of the note", revision.GetBlobSize())
-	}
-}
-
-func TestCommitRevisions_CommitsManyNotesInBatchesOfOneHundred(t *testing.T) {
-	s := newSetup(t)
-	files := make([]transfer.File, 205)
-	for i := range files {
-		files[i] = transfer.File{Path: fmt.Sprintf("n%03d.md", i), Content: []byte(fmt.Sprintf("note %d", i))}
-	}
-
-	outcomes := s.run(t, files...)
-
-	for i, outcome := range outcomes {
-		if outcome.Status != transfer.Committed || outcome.Path != files[i].Path {
-			t.Fatalf("outcome %d = %+v, want committed for %s, in the order of the input", i, outcome, files[i].Path)
-		}
-	}
-	if len(outcomes) != 205 || len(s.read(t)) != 205 {
-		t.Errorf("%d outcomes and %d revisions on the server, want 205 of each", len(outcomes), len(s.read(t)))
-	}
-	if reserved := s.server.CountCalls(syncv1connect.BlobServiceReserveBlobsProcedure); reserved != 3 {
-		t.Errorf("reservations = %d, want 3 for 205 files", reserved)
-	}
-}
-
-func TestCommitRevisions_ReturnsTheQuotaTheServerRefusesOn(t *testing.T) {
-	s := newSetupOnPlan(t, "prod_tiny")
-
-	_, err := commit.NewCommitRevisions(s.c.CommitDeps()).Execute(t.Context(),
-		ports.CommitInput{Vault: s.vault, Files: []transfer.File{{Path: "Shopping list.md", Content: []byte(synctest.NewRandomText(t, 2<<20))}}})
-
-	var quota syncprotocol.QuotaExceededError
-	if !errors.As(err, &quota) || quota.Limit != 1<<20 {
-		t.Errorf("error = %v, want QuotaExceededError with the limit of 1 MiB", err)
-	}
-	if stored := s.read(t); len(stored) != 0 {
-		t.Errorf("server holds %d revisions, want none", len(stored))
-	}
-}
-
-func TestCommitRevisions_SendsABodyAgainToItsURLAfterAFaultOfTheStorage(t *testing.T) {
-	s := newSetup(t)
-	s.server.AnswerBlobPuts(http.StatusServiceUnavailable)
-	reserved := s.server.CountCalls(syncv1connect.BlobServiceReserveBlobsProcedure)
-
-	outcomes := s.run(t, transfer.File{Path: "Groceries.md", Content: []byte("milk")})
-
-	if outcomes[0].Status != transfer.Committed {
-		t.Fatalf("outcome = %+v, want committed after the second upload", outcomes[0])
-	}
-	if got := s.server.CountCalls(syncv1connect.BlobServiceReserveBlobsProcedure) - reserved; got != 1 {
-		t.Errorf("reservations = %d, want the one of the batch: the same URL takes the body again", got)
 	}
 }

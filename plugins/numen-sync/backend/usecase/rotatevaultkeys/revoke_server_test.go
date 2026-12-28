@@ -5,15 +5,18 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/boundarytest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 )
 
+const vault = "Test"
+
 func TestExecute_RotatesTheKeyOfAVaultThatAComputerRevokedWithTheCatalogBoundaryMade(t *testing.T) {
 	t.Parallel()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, vault, words)
 	first.Connect(t, vault)
 	second := synctest.NewLinkedComputer(t, server, clock, "Copy", words)

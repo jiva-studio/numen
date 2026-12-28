@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault"
 )
@@ -49,7 +50,7 @@ func TestRunSync_RunsAPassOverEveryConnectedVaultAtStart(t *testing.T) {
 
 	startRun(t, p.a, p.a.NewWakes())
 
-	synctest.WaitUntil(t, "the note on the server", hasHeadOf(t, p.a, "milk"))
+	stacktest.WaitUntil(t, "the note on the server", hasHeadOf(t, p.a, "milk"))
 }
 
 func findItem(c *synctest.Computer, key string) (health.Item, bool) {

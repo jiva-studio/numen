@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/round"
@@ -25,8 +26,8 @@ func TestRunSync_WarnsThatChangesAreSentUntilTheEndOfTheGraceAndStillSendsTheNot
 	startRun(t, p.a, p.a.NewWakes())
 
 	writesEnd := p.a.Clock.Now().Add(6 * 24 * time.Hour).Format("2 Jan 2006")
-	synctest.WaitUntil(t, "the grace warning", func() bool { return p.a.HasItem(graceTextHead + writesEnd) })
-	synctest.WaitUntil(t, "the note on the server", hasHeadOf(t, p.a, "milk"))
+	stacktest.WaitUntil(t, "the grace warning", func() bool { return p.a.HasItem(graceTextHead + writesEnd) })
+	stacktest.WaitUntil(t, "the note on the server", hasHeadOf(t, p.a, "milk"))
 	if !p.a.HasItemKey(keyNeeded) {
 		t.Errorf("health items = %+v, want the warning under %s", p.a.Health.List(), keyNeeded)
 	}
@@ -38,7 +39,7 @@ func TestRunSync_RaisesNoWarningForAnActiveSubscription(t *testing.T) {
 
 	startRun(t, p.a, p.a.NewWakes())
 
-	synctest.WaitUntil(t, "the note on the server", hasHeadOf(t, p.a, "milk"))
+	stacktest.WaitUntil(t, "the note on the server", hasHeadOf(t, p.a, "milk"))
 	p.a.Clock.AwaitWait(t)
 	if p.a.HasItemKey(keyNeeded) {
 		t.Errorf("health items = %+v, want no subscription warning", p.a.Health.List())
@@ -47,9 +48,9 @@ func TestRunSync_RaisesNoWarningForAnActiveSubscription(t *testing.T) {
 
 func newGracePair(t *testing.T) *pair {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	a := synctest.NewUnsubscribedComputer(t, server, clock, string(source), words)
 	a.SetPhase(t, "grace")
 	a.Connect(t, source)

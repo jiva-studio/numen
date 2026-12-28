@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
 func newFolderJoinPair(t *testing.T) *pair {
@@ -52,7 +52,7 @@ func TestSyncVault_KeepsBothTextsOfANoteThatDiffersWhenAFolderJoins(t *testing.T
 	sync(t, p.b, target)
 
 	wantNote(t, p.b, target, "Shopping list.md", "milk")
-	wantNote(t, p.b, target, synctest.GetConflictCopy("Shopping list", 1), "bread")
+	wantNote(t, p.b, target, stacktest.GetConflictCopy("Shopping list", 1), "bread")
 }
 
 func TestSyncVault_SendsTheConflictNoteOfAJoinedFolderToTheOtherComputer(t *testing.T) {
@@ -63,5 +63,5 @@ func TestSyncVault_SendsTheConflictNoteOfAJoinedFolderToTheOtherComputer(t *test
 	sync(t, p.a, source)
 
 	wantNote(t, p.a, source, "Shopping list.md", "milk")
-	wantNote(t, p.a, source, synctest.GetConflictCopy("Shopping list", 1), "bread")
+	wantNote(t, p.a, source, stacktest.GetConflictCopy("Shopping list", 1), "bread")
 }

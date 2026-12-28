@@ -17,12 +17,3 @@ func (c *Computer) CommitRemoval(t *testing.T, vault transfer.Vault, notePath st
 		t.Fatalf("the removal of %s = %+v, %v, want committed", notePath, outcomes, err)
 	}
 }
-
-func (c *Computer) GetDeviceSignKey(t *testing.T) []byte {
-	t.Helper()
-	public, err := c.Account.GetPublicIdentity(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	return public.DeviceSignKey
-}

@@ -453,6 +453,9 @@ func TestConnectVaultModeExistingSuccessAndErrors(t *testing.T) {
 		if !f.links.writeCalled || f.links.savedLink.RemoteVaultID != remoteHex || f.links.savedLink.CatalogName != "Notes" {
 			t.Fatalf("saved link = %+v", f.links.savedLink)
 		}
+		if want := append([]byte("sealed:"), bytes.Repeat([]byte{0x33}, keySize)...); !bytes.Equal(f.links.savedLink.SealedKey, want) {
+			t.Errorf("sealed key = %q, want the sealed key of the vault in the catalog", f.links.savedLink.SealedKey)
+		}
 	})
 
 	t.Run("rejects invalid hex remote ID", func(t *testing.T) {

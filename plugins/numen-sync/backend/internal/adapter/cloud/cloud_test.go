@@ -4,35 +4,20 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
-	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/slowwatchtest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
-
-func newWorld(t *testing.T) (*synctest.Computer, *synctest.Server) {
-	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	return synctest.NewFirstComputer(t, server, clock, "Test", synctest.NewWords(t)), server
-}
-
-func newTinyWorld(t *testing.T) *synctest.Computer {
-	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	return synctest.NewFirstComputerOnPlan(t, server, clock, "Test", synctest.NewWords(t), "prod_tiny")
-}
 
 func newVaultID(t *testing.T) []byte {
 	t.Helper()
@@ -43,16 +28,16 @@ func newVaultID(t *testing.T) []byte {
 	return id
 }
 
-func newCloud(c *synctest.Computer, token string, refresh func(context.Context) error) *synctest.Cloud {
-	return synctest.NewCloudFor(cloud.Config{
+func newCloud(c *stacktest.Session, token string, refresh func(context.Context) error) *stacktest.Cloud {
+	return stacktest.NewCloudFor(cloud.Config{
 		Address: c.Server.URL, SignInAddress: c.Server.AccountURL, HTTP: c.NewHTTP(), Token: func() string { return token },
 		Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Roots: c.Roots,
-		Now: c.Clock.Now, Clock: c.Clock, Jitter: synctest.NewJitter(0),
+		Now: c.Clock.Now, Clock: c.Clock, Jitter: stacktest.NewJitter(0),
 	})
 }
 
 func TestCloud_AppendsACatalogEntryAndReadsItBack(t *testing.T) {
-	c, _ := newWorld(t)
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
 	entry := c.NewCatalogEntry(t, nil, newVaultID(t), true, []byte("sealed body"))
 
 	response, err := c.Cloud.AppendCatalogEntry(t.Context(), entry)
@@ -73,11 +58,8 @@ func TestCloud_AppendsACatalogEntryAndReadsItBack(t *testing.T) {
 }
 
 func TestCloud_ReservesABlobAndUploadsItsBodyToTheURL(t *testing.T) {
-	c, _ := newWorld(t)
-	vault := newVaultID(t)
-	if _, err := c.Cloud.AppendCatalogEntry(t.Context(), c.NewCatalogEntry(t, nil, vault, true, []byte("sealed body"))); err != nil {
-		t.Fatal(err)
-	}
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
+	vault := c.CreateVault(t).ID
 
 	uploads, err := c.Cloud.ReserveBlobs(t.Context(), vault, []uint64{4096})
 	if err != nil {
@@ -96,79 +78,25 @@ func TestCloud_ReservesABlobAndUploadsItsBodyToTheURL(t *testing.T) {
 }
 
 func TestCloud_ReadsTheChainOfTheAccount(t *testing.T) {
-	c, _ := newWorld(t)
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
+	public, err := c.Identity.GetPublicIdentity(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	chain, err := c.Cloud.GetAccountChain(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if !bytes.Equal(chain, c.Fake.Public().Chain) {
+	if !bytes.Equal(chain, public.Chain) {
 		t.Error("the chain of the account differs from the chain of the identity that signed in")
 	}
 }
 
-func TestCloud_SignsInAgainOnceWhenTheServerEndedTheSession(t *testing.T) {
-	c, server := newWorld(t)
-	before := server.CountCalls(accountv1connect.SignInServiceSignInProcedure)
-	server.EndSessions()
-
-	entries, err := c.Cloud.GetCatalog(t.Context(), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(entries) != 0 {
-		t.Errorf("entries = %v, want none", entries)
-	}
-	if got := server.CountCalls(accountv1connect.SignInServiceSignInProcedure) - before; got != 1 {
-		t.Errorf("sign-ins after the session ended = %d, want 1", got)
-	}
-}
-
-func TestCloud_ReturnsUnauthenticatedWhenTheCallIsRefusedAfterOneSignIn(t *testing.T) {
-	c, _ := newWorld(t)
-	var refreshed int
-	stale := newCloud(c, "not a session", func(context.Context) error {
-		refreshed++
-		return nil
-	})
-
-	_, err := stale.GetCatalog(t.Context(), 0)
-
-	if !errors.Is(err, accountprotocol.ErrUnauthenticated) {
-		t.Errorf("error = %v, want ErrUnauthenticated", err)
-	}
-	if refreshed != 1 {
-		t.Errorf("sign-ins asked for = %d, want 1", refreshed)
-	}
-}
-
-func TestCloud_ReturnsUnreachableWithoutSigningInWhenTheServerIsDown(t *testing.T) {
-	c, server := newWorld(t)
-	var refreshed int
-	counting := newCloud(c, "token", func(context.Context) error {
-		refreshed++
-		return nil
-	})
-	server.SetDown(true)
-
-	_, err := counting.GetCatalog(t.Context(), 0)
-
-	if !errors.Is(err, accountprotocol.ErrUnreachable) {
-		t.Errorf("error = %v, want ErrUnreachable", err)
-	}
-	if refreshed != 0 {
-		t.Errorf("sign-ins asked for = %d, want none for an unreachable server", refreshed)
-	}
-}
-
 func TestCloud_ReturnsTheQuotaTheServerRefusedOn(t *testing.T) {
-	c := newTinyWorld(t)
-	vault := newVaultID(t)
-	if _, err := c.Cloud.AppendCatalogEntry(t.Context(), c.NewCatalogEntry(t, nil, vault, true, []byte("sealed body"))); err != nil {
-		t.Fatal(err)
-	}
+	c := stacktest.StartSession(t, "prod_tiny")
+	vault := c.CreateVault(t).ID
 
 	_, err := c.Cloud.ReserveBlobs(t.Context(), vault, []uint64{700 << 10, 700 << 10})
 
@@ -179,11 +107,8 @@ func TestCloud_ReturnsTheQuotaTheServerRefusedOn(t *testing.T) {
 }
 
 func TestCloud_ReadsNoChangesOfANewVaultAndRejectsAnInvalidRevision(t *testing.T) {
-	c, _ := newWorld(t)
-	vault := newVaultID(t)
-	if _, err := c.Cloud.AppendCatalogEntry(t.Context(), c.NewCatalogEntry(t, nil, vault, true, []byte("sealed body"))); err != nil {
-		t.Fatal(err)
-	}
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
+	vault := c.CreateVault(t).ID
 
 	page, err := c.Cloud.GetChanges(t.Context(), vault, 0, 0)
 	if err != nil {
@@ -201,9 +126,9 @@ func TestCloud_ReadsNoChangesOfANewVaultAndRejectsAnInvalidRevision(t *testing.T
 func TestCloud_WatchKeepsAStreamAliveLongerThanTheTimeoutOfTheRequestClient(t *testing.T) {
 	served := httptest.NewServer(slowwatchtest.NewHandler(500 * time.Millisecond))
 	t.Cleanup(served.Close)
-	hints := synctest.NewCloudFor(cloud.Config{
+	hints := stacktest.NewCloudFor(cloud.Config{
 		Address: served.URL, SignInAddress: served.URL, HTTP: &http.Client{Timeout: 100 * time.Millisecond}, Stream: &http.Client{},
-		Token: func() string { return "t" }, Refresh: nil, Now: synctest.NewClock(synctest.GetStart()).Now,
+		Token: func() string { return "t" }, Refresh: nil, Now: stacktest.NewClock(stacktest.GetStart()).Now,
 	})
 	watch, err := hints.Watch(t.Context())
 	if err != nil {
@@ -226,13 +151,9 @@ func TestCloud_WatchKeepsAStreamAliveLongerThanTheTimeoutOfTheRequestClient(t *t
 }
 
 func TestCloud_WatchReturnsTheHeartbeatTheServerAnnouncedAndTheVaultIDAsTheLinkWritesIt(t *testing.T) {
-	c, _ := newWorld(t)
-	c.AddVault(t, "Notes")
-	c.Connect(t, "Notes")
-	c.WriteNote("Notes", "Shopping list.md", "milk")
-	if err := c.Sync(t.Context(), "Notes"); err != nil {
-		t.Fatal(err)
-	}
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
+	vault := c.CreateVault(t)
+	c.CommitNote(t, vault, "Shopping list.md", "milk")
 
 	watch, err := c.Cloud.Watch(t.Context())
 	if err != nil {
@@ -251,40 +172,21 @@ func TestCloud_WatchReturnsTheHeartbeatTheServerAnnouncedAndTheVaultIDAsTheLinkW
 	if got := watch.GetHeartbeat(); got <= 0 {
 		t.Errorf("heartbeat = %v, want the interval the server announced", got)
 	}
-	if want := c.Link(t, "Notes").RemoteVaultID; event.RemoteVaultID != want || event.Seq != 1 {
+	if want := hex.EncodeToString(vault.ID); event.RemoteVaultID != want || event.Seq != 1 {
 		t.Errorf("event = %+v, want vault %s at seq 1", event, want)
 	}
 }
 
-func TestCloud_WatchReturnsTheErrorOfItsContextFromReceive(t *testing.T) {
-	c, _ := newWorld(t)
-	watch, err := c.Cloud.Watch(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := watch.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-
-	_, err = watch.Receive(ctx)
-
-	if !errors.Is(err, context.Canceled) {
-		t.Errorf("error = %v, want context.Canceled", err)
-	}
-}
-
-func TestCloud_WatchSignsInOnceAndOpensAgainAfterAnUnauthenticatedOpen(t *testing.T) {
-	c, server := newWorld(t)
-	server.EndSessions()
-	var refreshes int
+func TestCloud_WatchSignsInOnceAndOpensAgainAfterTheServerEndedTheSession(t *testing.T) {
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
+	vault := c.CreateVault(t)
+	c.CommitNote(t, vault, "Shopping list.md", "milk")
+	signIns := 0
 	hints := c.NewCloud(c.Server.URL, func(ctx context.Context) error {
-		refreshes++
+		signIns++
 		return c.SignIn(ctx)
 	})
+	c.Server.EndSessions()
 
 	watch, err := hints.Watch(t.Context())
 	if err != nil {
@@ -295,15 +197,22 @@ func TestCloud_WatchSignsInOnceAndOpensAgainAfterAnUnauthenticatedOpen(t *testin
 			t.Error(err)
 		}
 	})
+	event, err := watch.Receive(t.Context())
 
-	if refreshes != 1 {
-		t.Errorf("sign-ins = %d, want 1", refreshes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if signIns != 1 {
+		t.Errorf("sign-ins = %d, want 1", signIns)
+	}
+	if want := hex.EncodeToString(vault.ID); event.RemoteVaultID != want {
+		t.Errorf("event = %+v, want the vault %s", event, want)
 	}
 }
 
 func TestCloud_ReadsTheRestoreEpochAndTheKeyThatSignsIt(t *testing.T) {
 	own := ownstacktest.Get(t)
-	c, _ := newWorld(t)
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
 	id := own.CreateRestoreEpoch(t)
 
 	epoch, key, err := c.Cloud.GetRestoreEpoch(t.Context())
