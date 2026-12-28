@@ -260,7 +260,6 @@ func (t *Transcriber) start(ctx context.Context, job ports.Job, retry func()) (S
 	return StateStarted, nil
 }
 
-// isStillWanted is false for a request that a run ended between the reading of the requests and the claim.
 func (t *Transcriber) isStillWanted(ctx context.Context, job ports.Job) (bool, error) {
 	if job.Origin != ports.Resumed {
 		return true, nil
@@ -281,13 +280,17 @@ func catchPanic(run func() error) (err error) {
 	return run()
 }
 
+func isWithoutModel(err error) bool {
+	return errors.Is(err, ports.ErrNoModel) || errors.Is(err, ports.ErrModelMissing)
+}
+
 func (t *Transcriber) settle(ctx context.Context, job ports.Job, retry func(), err error) {
 	isCanceled := errors.Is(err, context.Canceled)
 	if err != nil && !isCanceled {
 		t.deps.Report("transcribe "+job.Path, err)
 	}
 	// A run that is not decided starts again later.
-	isDecided := !isCanceled && !errors.Is(err, ports.ErrNoModel) && !errors.Is(err, ports.ErrModelMissing)
+	isDecided := !isCanceled && !isWithoutModel(err)
 	isAutomatic := job.Origin == ports.Automatic
 	if !isAutomatic && isDecided {
 		t.deps.Requests.Remove(ctx, job.Vault, job.Path)

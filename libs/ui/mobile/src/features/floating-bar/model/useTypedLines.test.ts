@@ -6,7 +6,6 @@ import { useTypedLines } from './useTypedLines'
 
 const LINE_HEIGHT = 20
 
-/** A letter on each of the lines, which starts to appear after the given time. */
 function createLines(starts: readonly number[]) {
   const element = document.body.appendChild(document.createElement('div'))
   const startedAt = performance.now()
