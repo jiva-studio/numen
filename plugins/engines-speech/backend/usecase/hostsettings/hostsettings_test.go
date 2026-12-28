@@ -28,6 +28,14 @@ func TestTheAutomaticTranscriptionNeedsTheSettingAndTheChoiceOfThisPlugin(t *tes
 	}
 }
 
+func TestTheLanguageIsEnglishUntilOneIsSet(t *testing.T) {
+	store := &hostsettings.Store{}
+	store.Apply(map[string]string{hostsettings.SettingProvider: hostsettings.PluginID})
+	if got := store.GetLanguage(); got != "en" {
+		t.Errorf("the language is %q, want en", got)
+	}
+}
+
 func TestThePluginIDIsThatOfTheManifest(t *testing.T) {
 	var declared struct {
 		ID string `json:"id"`

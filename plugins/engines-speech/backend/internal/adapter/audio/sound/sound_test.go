@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/sound"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/testsupport"
 )
 
 func readClip(t *testing.T, name string) []byte {
@@ -139,5 +140,15 @@ func TestAWAVLongerThanItSaysItsFileIsReadToTheEndOfTheFile(t *testing.T) {
 	}
 	if got := readAll(t, stream); len(got) != 1 || got[0] != 0.5 {
 		t.Errorf("the sound is %v", got)
+	}
+}
+
+func TestARecordingAtARateNoRecordingIsMadeAtIsRefused(t *testing.T) {
+	for rate, isRefused := range map[uint32]bool{0: true, 48_000: false, 192_000: false, 192_001: true, 1 << 31: true} {
+		raw := []byte(testsupport.EncodeWAV(48_000, 100))
+		binary.LittleEndian.PutUint32(raw[24:], rate)
+		if _, err := sound.Open(raw); errors.Is(err, sound.ErrDamaged) != isRefused {
+			t.Errorf("at the rate %d the recording is opened with %v", rate, err)
+		}
 	}
 }

@@ -130,34 +130,35 @@ func TestADictationThatCannotRunHereGoesToTheNextConnectionAndLeavesItsSoundUnre
 	for name, one := range map[string]struct {
 		set    func(*world) *contract.DictateRequest
 		reason connection.Reason
+		wait   time.Duration
 	}{
 		"a language with no model": {func(*world) *contract.DictateRequest {
 			return &contract.DictateRequest{SourceId: "kitchen", Language: "la"}
-		}, connection.ReasonInvalidRequest},
+		}, connection.ReasonInvalidRequest, time.Second},
 		"a model that is missing": {func(w *world) *contract.DictateRequest {
 			w.fetchErr = errOffline
 			return &contract.DictateRequest{SourceId: "kitchen"}
-		}, connection.ReasonUnavailable},
+		}, connection.ReasonUnavailable, time.Second},
 		"no library": {func(w *world) *contract.DictateRequest {
 			w.hasLibrary = false
 			return &contract.DictateRequest{SourceId: "kitchen"}
-		}, connection.ReasonUnavailable},
+		}, connection.ReasonUnavailable, 0},
 		"a recognizer that fails": {func(w *world) *contract.DictateRequest {
 			w.recognizer.Err = errOffline
 			w.say("kitchen", microphone, 1)
 			return &contract.DictateRequest{SourceId: "kitchen"}
-		}, connection.ReasonUnavailable},
+		}, connection.ReasonUnavailable, 0},
 		"a packed sound": {func(w *world) *contract.DictateRequest {
 			w.say("kitchen", "audio/ogg", 1)
 			return &contract.DictateRequest{SourceId: "kitchen"}
-		}, connection.ReasonInvalidRequest},
+		}, connection.ReasonInvalidRequest, time.Second},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
 			frames, err := w.dictate(t, one.set(w))
 			wait, isTryNext := connection.IsTryNext(err)
-			if !isTryNext || wait <= 0 || wait > 5*time.Second || len(frames) != 0 {
-				t.Errorf("the dictation returned %v and %v, want try next with a short wait", frames, err)
+			if !isTryNext || wait != one.wait || len(frames) != 0 {
+				t.Errorf("the dictation returned %v, %v and the wait %s, want try next with the wait %s", frames, err, wait, one.wait)
 			}
 			if want := connection.NewTryNextError(one.reason, wait); err.Error() != want.Error() {
 				t.Errorf("the error is %v, want %v", err, want)

@@ -18,7 +18,8 @@ import (
 // detectedName is the name of the one connection a device with the speech library has.
 const detectedName = "On this device"
 
-// retryAfter is short: the language of the next dictation may be another one, and a download ends within minutes.
+// retryAfter is short: the language of the next dictation may be another one, and a download ends within minutes. An
+// unavailable answer with it is a model that is downloading.
 const retryAfter = time.Second
 
 // provider answers speech.dictate and connections.detected.
@@ -61,10 +62,10 @@ func (p *provider) Dictate(ctx context.Context, _ connection.Call, request *cont
 	switch {
 	case errors.Is(err, language.ErrUnsupported), errors.Is(err, dictate.ErrUnsupportedFormat):
 		return connection.NewTryNextError(connection.ReasonInvalidRequest, retryAfter)
-	case errors.Is(err, model.ErrMissing), errors.Is(err, model.ErrNoLibrary):
+	case errors.Is(err, model.ErrMissing):
 		return connection.NewTryNextError(connection.ReasonUnavailable, retryAfter)
 	case errors.Is(err, dictate.ErrNoAudio):
 		return connection.NewStopError(connection.ReasonInvalidRequest)
 	}
-	return connection.NewTryNextError(connection.ReasonUnavailable, retryAfter)
+	return connection.NewTryNextError(connection.ReasonUnavailable, 0)
 }

@@ -39,6 +39,16 @@ func (w *work) settleFailure(ctx context.Context) (bool, error) {
 	return w.store.hasFailed(ctx)
 }
 
+// hasTranscript reports whether the recording has a whole transcript of any plugin. A run a person just asked for is
+// made anyway.
+func (w *work) hasTranscript(ctx context.Context) (bool, error) {
+	if w.job.Origin == ports.ByPerson {
+		return false, nil
+	}
+	listing, err := w.texts.ListVersions(ctx, w.job.Path)
+	return err == nil && transcript.HasWhole(listing.Versions), err
+}
+
 func (w *work) keepFailure(ctx context.Context, err error) error {
 	if errors.Is(err, context.Canceled) {
 		return err

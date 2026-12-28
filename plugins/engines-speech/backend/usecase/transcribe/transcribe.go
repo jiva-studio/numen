@@ -22,6 +22,7 @@ var (
 	// ErrAlreadyTranscribing is a recording another run is transcribing.
 	ErrAlreadyTranscribing = errors.New("the recording is already being transcribed")
 
+	errPanicked    = errors.New("the transcription stopped on an internal error")
 	errNoVault     = errors.New("the call names no vault")
 	errNoRecording = errors.New("the file is not a " + recording.JoinFormatNames() + " recording")
 )
@@ -124,6 +125,9 @@ func (t *Transcriber) Start(ctx context.Context, vault domain.VaultID, path stri
 		}
 		vault = shown
 	}
+	if t.IsRunning(vault, path) {
+		return fmt.Errorf("%s: %w", path, ErrAlreadyTranscribing)
+	}
 	spoken, err := t.checkRecording(ctx, vault, path)
 	if err != nil {
 		return err
@@ -220,7 +224,7 @@ func (t *Transcriber) checkRecording(ctx context.Context, vault domain.VaultID, 
 	if err != nil {
 		return language.Language{}, fmt.Errorf("read %s: %w", path, err)
 	}
-	if err := t.deps.CheckSound(raw); err != nil {
+	if err := catchPanic(func() error { return t.deps.CheckSound(raw) }); err != nil {
 		return language.Language{}, fmt.Errorf("%s: %w", path, errors.Join(ErrCannotStart, err))
 	}
 	return spoken, nil
@@ -249,12 +253,23 @@ func (t *Transcriber) start(ctx context.Context, job ports.Job, retry func()) (S
 		lifetime := context.WithoutCancel(ctx)
 		runCtx, cancel := runs.CancelOnClose(lifetime)
 		defer cancel()
-		err := t.deps.Transcribe(runCtx, job)
+		err := catchPanic(func() error { return t.deps.Transcribe(runCtx, job) })
 		runs.Release(job.Vault, job.Path)
 		t.settle(lifetime, job, retry, err)
 		t.deps.NotifyRunEnd(lifetime, job.Vault, job.Path)
 	}()
 	return StateStarted, nil
+}
+
+// catchPanic returns a panic of run as an error. A damaged recording can make a decoder panic, and on the phone the
+// plugin runs in the application, which would end at each start that resumes the recording.
+func catchPanic(run func() error) (err error) {
+	defer func() {
+		if cause := recover(); cause != nil {
+			err = fmt.Errorf("%w: %v", errPanicked, cause)
+		}
+	}()
+	return run()
 }
 
 // settle ends the task and the request of a run. A run that was canceled, or whose model could not be downloaded, is

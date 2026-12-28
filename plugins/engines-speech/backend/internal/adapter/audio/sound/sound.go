@@ -13,6 +13,9 @@ var ErrUnknownFormat = errors.New("the recording is in no format this plugin rea
 // ErrDamaged is a file whose container cannot be read.
 var ErrDamaged = errors.New("the recording cannot be read")
 
+// maxRate is above the rates recordings are made at. The memory a second of sound takes grows with the rate.
+const maxRate = 192_000
+
 // decoder returns the next samples of a recording, and io.EOF after the last. The samples are valid until the next
 // call.
 type decoder interface {
@@ -43,7 +46,7 @@ func Open(raw []byte) (*Stream, error) {
 }
 
 func newStream(decoder decoder, rate, duration int) (*Stream, error) {
-	if rate <= 0 {
+	if rate <= 0 || rate > maxRate {
 		return nil, ErrDamaged
 	}
 	return &Stream{decoder: decoder, rate: rate, duration: duration, block: nil}, nil

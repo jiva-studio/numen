@@ -3,10 +3,13 @@ package transcribe_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -61,8 +64,11 @@ type scene struct {
 	queue      *testsupport.Queue
 	shelf      *shelf
 	dictations *priority.Dictations
+	files      *countedFiles
 	tag        string
 	ended      chan string
+	// onOpen, which may be nil, is called with each recording that is opened.
+	onOpen func()
 
 	mu       sync.Mutex
 	reported []error
@@ -83,6 +89,7 @@ func newScene(t *testing.T) *scene {
 func (s *scene) restart(t *testing.T) {
 	t.Helper()
 	spaces := testsupport.NewSpaces(s.space)
+	s.files = &countedFiles{Spaces: spaces}
 	ended := make(chan string, 16)
 	s.ended = ended
 	report := func(_ string, err error) {
@@ -93,6 +100,9 @@ func (s *scene) restart(t *testing.T) {
 	s.runs = runs.New()
 	tasks := hosttasks.New(s.queue, report)
 	openRecording := func(raw []byte) (recognize.Recording, error) {
+		if s.onOpen != nil {
+			s.onOpen()
+		}
 		recording, err := recordingsound.Open(raw)
 		if err != nil {
 			return nil, err
@@ -102,7 +112,7 @@ func (s *scene) restart(t *testing.T) {
 	getFolder := func(id domain.VaultID) ports.Folder { return spaces.Get(id).Folder }
 	getTexts := func(id domain.VaultID) host.TextVersions { return spaces.Get(id).Texts }
 	recognition := recognize.New(recognize.Deps{
-		Files: spaces,
+		Files: s.files,
 		GetVault: func(id domain.VaultID) recognize.Vault {
 			return recognize.Vault{Folder: getFolder(id), Texts: getTexts(id)}
 		},
@@ -122,6 +132,20 @@ func (s *scene) restart(t *testing.T) {
 		Report:       report,
 	})
 	t.Cleanup(s.runs.Close)
+}
+
+// countedFiles records how many files were read, and how many at once at most.
+type countedFiles struct {
+	testsupport.Spaces
+	open, most, count atomic.Int32
+}
+
+func (f *countedFiles) ReadFile(ctx context.Context, vault domain.VaultID, path string) ([]byte, error) {
+	f.most.Store(max(f.most.Load(), f.open.Add(1)))
+	defer f.count.Add(1)
+	defer f.open.Add(-1)
+	time.Sleep(time.Millisecond)
+	return f.Spaces.ReadFile(ctx, vault, path)
 }
 
 type shownFiles struct{ testsupport.Spaces }
@@ -326,6 +350,69 @@ func TestAnAutomaticRunSkipsARecordingWithATranscriptOfAnyPlugin(t *testing.T) {
 	}
 }
 
+func TestAResumedRunSkipsARecordingWithATranscriptOfAnotherPlugin(t *testing.T) {
+	s := newScene(t)
+	s.space.Folder.SetFile("requests.json", `{"requests":[{"path":"`+heron+`","language":"ru"}]}`)
+	s.space.Texts.SetVersions(heron, "", domain.TextVersion{PluginID: "org.example.other", Key: "abc", Kind: "transcript", File: "abc.jsonl"})
+
+	if err := s.Resume(t.Context(), lectures); err != nil {
+		t.Fatal(err)
+	}
+	<-s.ended
+
+	if opened := s.shelf.recognizer.ListOpened(); len(opened) != 0 {
+		t.Errorf("the recording was transcribed again: %v", opened)
+	}
+	if names := s.space.Folder.ListNames(); len(names) != 0 {
+		t.Errorf("the request stays in %v", names)
+	}
+}
+
+func TestTheRecordingsOfAVaultAreReadOneAtATime(t *testing.T) {
+	const recordings = 8
+	s := newScene(t)
+	release := s.queue.Hold()
+	for i := range recordings {
+		path := fmt.Sprintf("birds/%d.wav", i)
+		s.space.Vault.SetFile(path, testsupport.EncodeWAV(16000, 100+i))
+		if _, err := s.StartInBackground(t.Context(), lectures, path, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for s.files.count.Load() < recordings {
+		time.Sleep(time.Millisecond)
+	}
+	if most := s.files.most.Load(); most != 1 {
+		t.Errorf("%d recordings were read at once", most)
+	}
+	release()
+	for range recordings {
+		<-s.ended
+	}
+}
+
+func TestAPanicEndsTheRunAsAFailedTaskAndIsNotResumed(t *testing.T) {
+	s := newScene(t)
+	s.shelf.recognizer.OnPiece = func(int) error { panic("index out of range") }
+
+	s.transcribe(t)
+
+	if tasks := s.queue.ListTasks(); len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, "index out of range") {
+		t.Errorf("the tasks are %+v, want one that failed", tasks)
+	}
+	if names := s.space.Folder.ListNames(); slices.Contains(names, "requests.json") {
+		t.Errorf("the request stays in %v", names)
+	}
+}
+
+func TestARecordingWhoseDecoderPanicsIsRefusedAtTheStart(t *testing.T) {
+	s := newScene(t)
+	s.onOpen = func() { panic("index out of range") }
+	if err := s.Start(t.Context(), "", heron); !errors.Is(err, transcribe.ErrCannotStart) {
+		t.Errorf("the start returned %v, want ErrCannotStart", err)
+	}
+}
+
 func TestAnAutomaticRunWhoseModelIsNotDownloadedIsTriedAgain(t *testing.T) {
 	s := newScene(t)
 	s.shelf.waitErr = errNoModel
@@ -394,6 +481,7 @@ func TestASecondRequestForARunningRecordingIsRefused(t *testing.T) {
 	if err := s.Start(t.Context(), "", heron); err != nil {
 		t.Fatal(err)
 	}
+	s.shelf.missing = true
 	if err := s.Start(t.Context(), lectures, heron); !errors.Is(err, transcribe.ErrAlreadyTranscribing) || errors.Is(err, transcribe.ErrCannotStart) {
 		t.Errorf("the second start returned %v", err)
 	}

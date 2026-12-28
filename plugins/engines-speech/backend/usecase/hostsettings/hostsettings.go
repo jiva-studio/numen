@@ -1,7 +1,10 @@
 // Package hostsettings keeps the settings the host configured the plugin with.
 package hostsettings
 
-import "sync"
+import (
+	"cmp"
+	"sync"
+)
 
 // PluginID is the identity the manifest gives the plugin.
 const PluginID = "md.numen.engines.speech"
@@ -14,6 +17,8 @@ const (
 	// SettingLanguage is the setting of the application of the language of the speech, a BCP-47 tag.
 	SettingLanguage = "app.speech.language"
 )
+
+const defaultLanguage = "en"
 
 // Store holds the settings in force. The zero value holds none.
 type Store struct {
@@ -32,11 +37,11 @@ func (s *Store) Apply(sent map[string]string) {
 	s.isAutomatic = sent[SettingAutomatic] == "true"
 }
 
-// GetLanguage returns the tag of the language of the speech, empty where the host sent none.
+// GetLanguage returns the tag of the language of the speech, English where the host sent none.
 func (s *Store) GetLanguage() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.language
+	return cmp.Or(s.language, defaultLanguage)
 }
 
 // IsChosen reports whether the person chose this plugin to recognize speech.

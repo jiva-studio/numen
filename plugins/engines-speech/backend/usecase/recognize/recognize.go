@@ -11,7 +11,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/transcript"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
 )
 
@@ -35,10 +34,12 @@ type Deps struct {
 // Recognition runs the transcriptions, one at a time through the queue of the host.
 type Recognition struct {
 	deps Deps
+	// reading holds the one turn to read a recording for its hash: a vault can start thousands of runs at once.
+	reading chan struct{}
 }
 
 // New returns the transcriptions over the dependencies.
-func New(deps Deps) *Recognition { return &Recognition{deps: deps} }
+func New(deps Deps) *Recognition { return &Recognition{deps: deps, reading: make(chan struct{}, 1)} }
 
 // Transcribe runs the job to its end. It goes on from what an earlier run of the job stored.
 func (r *Recognition) Transcribe(ctx context.Context, job ports.Job) error {
@@ -71,6 +72,12 @@ func (r *Recognition) Transcribe(ctx context.Context, job ports.Job) error {
 
 // readHash returns the hash of the recording and keeps none of its bytes: the run may wait for hours.
 func (r *Recognition) readHash(ctx context.Context, job ports.Job) (string, error) {
+	select {
+	case r.reading <- struct{}{}:
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	defer func() { <-r.reading }()
 	raw, err := r.deps.Files.ReadFile(ctx, job.Vault, job.Path)
 	if err != nil {
 		return "", fmt.Errorf("read %s: %w", job.Path, err)
@@ -79,6 +86,9 @@ func (r *Recognition) readHash(ctx context.Context, job ports.Job) (string, erro
 }
 
 func (r *Recognition) transcribeInTurn(ctx context.Context, w *work) (err error) {
+	if isDone, err := w.hasTranscript(ctx); err != nil || isDone {
+		return err
+	}
 	// The download holds no turn, so other work runs meanwhile.
 	r.deps.Tasks.ShowDownload(ctx, w.job)
 	if err := r.deps.Models.Wait(ctx, w.job.Spoken); err != nil {
@@ -88,12 +98,9 @@ func (r *Recognition) transcribeInTurn(ctx context.Context, w *work) (err error)
 		return err
 	}
 	defer func() { err = errors.Join(err, w.turn.Release()) }()
-	if w.job.Origin == ports.Automatic {
-		// Another plugin may have transcribed the recording while this run waited.
-		listing, err := w.texts.ListVersions(ctx, w.job.Path)
-		if err != nil || transcript.HasWhole(listing.Versions) {
-			return err
-		}
+	// Another plugin may have transcribed the recording while this run waited.
+	if isDone, err := w.hasTranscript(ctx); err != nil || isDone {
+		return err
 	}
 	raw, err := r.deps.Files.ReadFile(ctx, w.job.Vault, w.job.Path)
 	if err != nil {
