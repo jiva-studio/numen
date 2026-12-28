@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
@@ -126,11 +125,13 @@ func TestADropThatCannotStartDoesNothing(t *testing.T) {
 func TestAFailedDropShowsTheErrorOnItsTask(t *testing.T) {
 	isolateHome(t)
 	v := vaulttest.NewVault(t, nil)
-	scene := newDropScene(unwritable{err: errors.New("the vault cannot be written")}, aFolderOfTwo())
+	unwritten := errors.New("the vault cannot be written")
+	scene := newDropScene(unwritable{err: unwritten}, aFolderOfTwo())
 
 	scene.importFiles.Execute(t.Context(), v, "scans", []string{"content://held/3"})
 
-	if len(scene.tasks.added) != 2 || scene.tasks.added[1].Error != "the vault cannot be written" || scene.tasks.added[1].ID != "import-files scans" {
+	if len(scene.tasks.added) != 2 || scene.tasks.added[1].Error != "task.importFiles.failed" ||
+		!errors.Is(scene.tasks.added[1].Cause, unwritten) || scene.tasks.added[1].ID != "import-files scans" {
 		t.Errorf("the tasks added are %+v, want the task again with the reason", scene.tasks.added)
 	}
 	if len(scene.tasks.removed) != 0 || len(scene.changes.published) != 0 {
@@ -164,7 +165,8 @@ func TestADropWithAFileThatFailsShowsTheFailureOnItsTask(t *testing.T) {
 
 	scene.importFiles.Execute(t.Context(), v, "", []string{"content://held/3"})
 
-	if len(scene.tasks.added) != 2 || !strings.Contains(scene.tasks.added[1].Error, "Kelvin.md") {
+	if len(scene.tasks.added) != 2 || scene.tasks.added[1].Error == "" || scene.tasks.added[1].Params["names"] != "Kelvin.md" ||
+		!errors.Is(scene.tasks.added[1].Cause, errBadClose) {
 		t.Errorf("the tasks added are %+v, want the task again naming Kelvin.md", scene.tasks.added)
 	}
 	if len(scene.tasks.removed) != 0 {

@@ -2,6 +2,7 @@ package vault_test
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"testing"
@@ -21,26 +22,33 @@ func TestImportResult_DirectChildren(t *testing.T) {
 }
 
 func TestImportResult_DescribeFailures(t *testing.T) {
-	why := errors.New("exists")
+	full, exists := errors.New("the disk is full"), fmt.Errorf("bring a: %w", vault.ErrAlreadyExists)
 	cases := []struct {
-		names  []string
-		want   string
-		params map[string]string
+		reasons []error
+		want    string
+		params  map[string]string
 	}{
 		{nil, "", nil},
-		{[]string{"a"}, "a: exists", nil},
+		{[]error{full}, "task.importFiles.someFailed", map[string]string{"names": "a"}},
+		{[]error{exists, exists}, "task.importFiles.alreadyExists", map[string]string{"names": "a, b"}},
+		{[]error{vault.ErrIntoItself}, "task.importFiles.intoItself", map[string]string{"names": "a"}},
+		{[]error{vault.ErrNotAFile}, "task.importFiles.notAFile", map[string]string{"names": "a"}},
+		{[]error{exists, full}, "task.importFiles.someFailed", map[string]string{"names": "a, b"}},
 		{
-			[]string{"a", "b", "c", "d", "e"}, "task.importFiles.moreFailed",
-			map[string]string{"failures": "a: exists; b: exists; c: exists", "count": "2"},
+			[]error{exists, exists, exists, exists, exists}, "task.importFiles.moreFailed",
+			map[string]string{"names": "a, b, c", "count": "2"},
 		},
 	}
 	for _, c := range cases {
 		var result vault.ImportResult
-		for _, name := range c.names {
-			result.Errors = append(result.Errors, vault.ImportFailure{Name: name, Why: why})
+		for i, why := range c.reasons {
+			result.Errors = append(result.Errors, vault.ImportFailure{Name: string(rune('a' + i)), Why: why})
 		}
 		if got, params := result.DescribeFailures(); got != c.want || !maps.Equal(params, c.params) {
-			t.Errorf("DescribeFailures(%v) = %q with %v, want %q with %v", c.names, got, params, c.want, c.params)
+			t.Errorf("DescribeFailures(%v) = %q with %v, want %q with %v", c.reasons, got, params, c.want, c.params)
+		}
+		if joined := result.JoinFailures(); len(c.reasons) > 0 && !errors.Is(joined, c.reasons[0]) || len(c.reasons) == 0 && joined != nil {
+			t.Errorf("JoinFailures() of %v = %v", c.reasons, joined)
 		}
 	}
 }

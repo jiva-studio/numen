@@ -59,12 +59,12 @@ func (u ImportFiles) Execute(ctx context.Context, v domain.Vault, into string, p
 		u.changes.Publish(window.Change{Paths: direct})
 	}
 	if err != nil {
-		task.Error = err.Error()
+		task.Error, task.Cause = "task.importFiles.failed", err
 		u.tasks.AddTask(task)
 		return
 	}
 	if text, params := imported.DescribeFailures(); text != "" {
-		task.Error, task.Params = text, params
+		task.Error, task.Params, task.Cause = text, params, imported.JoinFailures()
 		u.tasks.AddTask(task)
 		return
 	}

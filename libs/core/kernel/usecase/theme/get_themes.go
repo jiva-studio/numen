@@ -74,7 +74,7 @@ func (u *GetThemes) getAppearance() themedomain.Appearance {
 	}
 	stored, err := u.reader.ReadAppearance()
 	if err != nil {
-		u.warnings.WarnTheme("task.settingsUnreadable", map[string]string{"applied": themedomain.Default, "reason": err.Error()})
+		u.warnings.WarnTheme("task.settingsUnreadable", map[string]string{"applied": themedomain.Default})
 		return current
 	}
 	u.scales.apply(&stored)

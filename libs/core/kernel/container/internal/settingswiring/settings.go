@@ -178,7 +178,14 @@ func (w themeWarnings) WarnTheme(text string, params map[string]string) {
 func CreateThemeService(c Parts, interfaceScale, textScale float64, warn func(text string, params map[string]string)) (*theme.Service, error) {
 	files, err := openThemeFiles(c)
 	sources := getThemeSources(c, files)
-	read := appearanceReader(settingsusecase.NewReadAppearance(newUncheckedReader(CreateSettingsStore(c))).Execute)
+	readAppearance := settingsusecase.NewReadAppearance(newUncheckedReader(CreateSettingsStore(c)))
+	read := appearanceReader(func() (themedomain.Appearance, error) {
+		stored, err := readAppearance.Execute()
+		if err != nil {
+			c.HandleError(err)
+		}
+		return stored, err
+	})
 	write := appearanceWriter(settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, OpenWriteSettings(c)).Execute)
 	warnings := themeWarnings(warn)
 	sizes := themeusecase.NewScales(interfaceScale, textScale)

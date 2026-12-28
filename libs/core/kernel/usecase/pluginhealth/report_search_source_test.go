@@ -13,12 +13,17 @@ import (
 
 func TestAFailedReadOfTheSearchSourceIsTheSearchItemUntilAReadSucceeds(t *testing.T) {
 	items := pluginadapter.NewHealthList()
-	report := pluginhealth.NewReportSearchSource(items)
+	var handled error
+	report := pluginhealth.NewReportSearchSource(items, func(err error) { handled = err })
 
-	report.Execute(atlasID, errors.New("choose a connection in the settings of Atlas"))
+	unset := errors.New("choose a connection in the settings of Atlas")
+	report.Execute(atlasID, unset)
 	list := items.ListItems()
-	if len(list) != 1 || list[0].Key != plugin.HealthKeySearch || list[0].PluginID != atlasID || list[0].Text != "choose a connection in the settings of Atlas" {
-		t.Fatalf("items = %+v, want the search item of the plugin with the reason", list)
+	if len(list) != 1 || list[0].Key != plugin.HealthKeySearch || list[0].PluginID != atlasID || list[0].Text != "health.searchSourceFailed" {
+		t.Fatalf("items = %+v, want the search item of the plugin", list)
+	}
+	if !errors.Is(handled, unset) {
+		t.Errorf("handled %v, want %v", handled, unset)
 	}
 	if action := list[0].Action; action == nil || action.Command != plugin.AppCommandOpenSettings || action.Values[plugin.OpenSettingsPlugin] != atlasID {
 		t.Fatalf("action = %+v, want the settings of the plugin", list[0].Action)

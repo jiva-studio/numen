@@ -20,7 +20,7 @@ func TestAProvisioningIsATaskUntilItIsReady(t *testing.T) {
 		t.Fatalf("tasks = %+v", list)
 	}
 	show.Execute(whisper, plugindomain.DependencyStatus{State: plugindomain.DependencyStateFailed, Error: "boom"}, nil)
-	if list = tasks.List(); len(list) != 1 || list[0].Error != "boom" {
+	if list = tasks.List(); len(list) != 1 || list[0].Error != "task.download.failed" {
 		t.Fatalf("a failure left tasks %+v", list)
 	}
 	show.Execute(whisper, plugindomain.DependencyStatus{State: plugindomain.DependencyStateReady}, nil)

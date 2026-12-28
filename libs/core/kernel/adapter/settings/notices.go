@@ -12,21 +12,29 @@ const (
 	valueIgnored = "settings.valueIgnored"
 	paramOwner   = "owner"
 	paramPath    = "path"
-	paramReason  = "reason"
 	paramValue   = "value"
 )
 
 // AddNotice records one line about the file's contents, shown to the user: text is the key of a sentence of the core
 // and params are its values.
 func (f *File) AddNotice(text string, params map[string]string) {
-	f.Header.Notices = append(f.Header.Notices, settingsdomain.Notice{Text: text, Params: params})
+	f.AddFailure(text, params, nil)
 }
 
-// ListNoticeTexts returns the English sentences of the notices, for the terminal and the log.
+// AddFailure records a line as AddNotice does, with the technical error behind it.
+func (f *File) AddFailure(text string, params map[string]string, cause error) {
+	f.Header.Notices = append(f.Header.Notices, settingsdomain.Notice{Text: text, Params: params, Cause: cause})
+}
+
+// ListNoticeTexts returns the English sentences of the notices with their causes, for the terminal and the log.
 func ListNoticeTexts(notices []settingsdomain.Notice) []string {
 	texts := make([]string, 0, len(notices))
 	for _, notice := range notices {
-		texts = append(texts, locales.GetEnglishText(notice.Text, notice.Params))
+		text := locales.GetEnglishText(notice.Text, notice.Params)
+		if notice.Cause != nil {
+			text += ": " + notice.Cause.Error()
+		}
+		texts = append(texts, text)
 	}
 	return texts
 }
@@ -44,7 +52,7 @@ func (f *File) addValueNotice(path string, err error) {
 		f.AddNotice(text, map[string]string{paramPath: path})
 		return
 	}
-	f.AddNotice(valueIgnored, map[string]string{paramReason: err.Error()})
+	f.AddFailure(valueIgnored, map[string]string{paramPath: path}, err)
 }
 
 func getOptionText(option *settingsdomain.OptionError) string {
@@ -86,7 +94,6 @@ func (f *File) addRowNotice(path string, issue settingsdomain.RowIssue) {
 	case errors.Is(issue.Reason, settingsdomain.ErrRepeatedRow):
 		f.AddNotice("settings.rowIgnored.repeated", params)
 	default:
-		params[paramReason] = issue.Reason.Error()
-		f.AddNotice("settings.rowIgnored", params)
+		f.AddFailure("settings.rowIgnored", params, issue.Reason)
 	}
 }

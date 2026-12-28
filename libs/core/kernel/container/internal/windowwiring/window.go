@@ -106,6 +106,7 @@ func Build(
 	embedding := indexing.NewEmbedding(source.SearchSource, source.Watcher, db.Chunks().Vectors())
 	state := editor.NewSession(s.Frame)
 	page := editor.NewPageAccess(tasks, state)
+	page.Window.HandleError = vaultDeps.HandleError
 	events := &editor.Events{Emit: plugins.Events.EmitEvent}
 	generations := indexgeneration.New(strconv.FormatInt(vaultDeps.Clock.Now().UnixNano(), 36))
 	counts := indexing.NewVectorCounts(embedding, &state.Runtime).Execute

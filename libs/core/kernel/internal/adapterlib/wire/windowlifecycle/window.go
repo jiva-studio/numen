@@ -3,12 +3,14 @@ package windowlifecycle
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 )
 
@@ -34,6 +36,9 @@ type Window struct {
 	Tasks TaskList
 
 	GetVault func() string
+
+	// HandleError receives the cause of each failed task.
+	HandleError func(error)
 
 	clients flushCoordinator
 }
@@ -168,9 +173,13 @@ func (w *Window) checkWindowName(named string) error {
 
 // AddTask puts one piece of work in the list.
 func (w *Window) AddTask(pos work.Task) {
-	if w != nil && w.Tasks != nil {
-		w.Tasks.Set(pos)
+	if w == nil || w.Tasks == nil {
+		return
 	}
+	if pos.Cause != nil && w.HandleError != nil {
+		w.HandleError(fmt.Errorf("%s: %w", locales.GetEnglishText(pos.Title, pos.Params), pos.Cause))
+	}
+	w.Tasks.Set(pos)
 }
 
 // RemoveTask takes one piece of work out of the list.

@@ -29,6 +29,7 @@ import (
 const (
 	gardenSourceID = "md.numen.embeddings"
 	chooseRow      = "choose a connection in the settings of Vector Embeddings"
+	searchFailed   = "health.searchSourceFailed"
 )
 
 // connectionSource is the plugin edge of a search source served through a connection: it cannot describe
@@ -164,7 +165,7 @@ func (f *showing) hasSearchItem(text string) bool {
 	})
 }
 
-// A window opened while the search source cannot describe itself shows why as the search item of its plugin;
+// A window opened while the search source cannot describe itself has the search item of its plugin;
 // once a setting of the plugin names a connection, the source indexes the vault and answers search in that
 // window, with no reopen, and the item goes.
 func TestASourceThatDescribesItselfAfterASettingJoinsTheOpenWindow(t *testing.T) {
@@ -195,8 +196,8 @@ func TestASourceThatDescribesItselfAfterASettingJoinsTheOpenWindow(t *testing.T)
 	f := &showing{client: newQuestionsClient(server.Client(), server.URL), installation: installation, cfg: cfg}
 	f.read(t)
 
-	if !f.hasSearchItem(chooseRow) {
-		t.Errorf("the plugin has no search item %q: %+v", chooseRow, cfg.Execution.Health.ListItems())
+	if !f.hasSearchItem(searchFailed) {
+		t.Errorf("the plugin has no search item %q: %+v", searchFailed, cfg.Execution.Health.ListItems())
 	}
 	if found := f.findMeaning(t, "shrubbery"); len(found) != 0 {
 		t.Errorf("a source that has not described itself found %v", found)
@@ -209,8 +210,8 @@ func TestASourceThatDescribesItselfAfterASettingJoinsTheOpenWindow(t *testing.T)
 	testsupport.WaitFor(t, func() bool {
 		return slices.Equal(slices.Compact(f.findMeaning(t, "shrubbery")), []string{"Hedge.md"})
 	})
-	if f.hasSearchItem(chooseRow) {
-		t.Errorf("the plugin keeps the search item %q once the source described itself", chooseRow)
+	if f.hasSearchItem(searchFailed) {
+		t.Errorf("the plugin keeps the search item %q once the source described itself", searchFailed)
 	}
 }
 

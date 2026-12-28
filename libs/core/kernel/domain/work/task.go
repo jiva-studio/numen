@@ -22,7 +22,10 @@ type Task struct {
 
 	Count, Total int64
 
+	// Error is the key of the sentence that says why the task failed, empty while it has not.
 	Error string
+	// Cause is the technical error behind Error, which goes to the log.
+	Cause error
 
 	Params map[string]string
 

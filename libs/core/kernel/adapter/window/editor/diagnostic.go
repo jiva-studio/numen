@@ -16,12 +16,12 @@ const closingResources = "closing-a-file"
 
 func writeDiagnostic(report func(work.Task), out io.Writer, format string, a ...any) {
 	if _, err := fmt.Fprintf(out, format, a...); err != nil {
-		report(work.Task{ID: writingDiagnostics, Title: "task.writeDiagnostics", Error: err.Error()})
+		report(work.Task{ID: writingDiagnostics, Title: "task.writeDiagnostics", Error: "task.writeDiagnostics.failed", Cause: err})
 	}
 }
 
 func closeAndReport(report func(work.Task), c io.Closer) {
 	if err := c.Close(); err != nil {
-		report(work.Task{ID: closingResources, Title: "task.closeFile", Error: err.Error()})
+		report(work.Task{ID: closingResources, Title: "task.closeFile", Error: "task.closeFile.failed", Cause: err})
 	}
 }
