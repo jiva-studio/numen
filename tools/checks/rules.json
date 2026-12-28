@@ -841,6 +841,25 @@
       "target": "plugin-gomod"
     },
     {
+      "name": "go/plugin-guide",
+      "paths": [
+        "docs/plugins/README.md",
+        "libs/plugin/catalog/manifest/*.go",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "docs",
+        "plugin",
+        "library",
+        "fast"
+      ],
+      "selftest": "structure/go/plugin-guide/check_test.go",
+      "runner": "go",
+      "target": "plugin-guide"
+    },
+    {
       "name": "go/plugin-independence",
       "paths": [
         "**/*.go",
@@ -1773,25 +1792,6 @@
       "runner": "verifiers",
       "module": "structure/ts/plugin-declarations/check.mjs",
       "export": "PLUGIN_DECLARATION_VERIFIERS"
-    },
-    {
-      "name": "ts/plugin-guide",
-      "paths": [
-        "docs/plugins/README.md",
-        "libs/plugin/catalog/manifest/manifest.go",
-        "libs/shared/protocol/vocabulary.json"
-      ],
-      "tags": [
-        "structure",
-        "ts",
-        "docs",
-        "plugin",
-        "fast"
-      ],
-      "selftest": "structure/ts/plugin-guide/check.test.mjs",
-      "runner": "verifiers",
-      "module": "structure/ts/plugin-guide/check.mjs",
-      "export": "PLUGIN_GUIDE_VERIFIERS"
     },
     {
       "name": "ts/plugin-commands",

@@ -34,37 +34,31 @@ export function findUnderscoredSettingKeys(plugins) {
   )
 }
 
-/** The kinds of plugin, the first word of a plugin folder. */
-const PLUGIN_KINDS = ['agents', 'readers', 'editors', 'views', 'engines', 'connections', 'tools', 'themes', 'numen']
-
-/** The kind of the plugins of the Numen services: the folder is `numen-<name>` and the id `md.numen.<name>`, whose prefix already names the kind. */
+/** The first word of the folder of a Numen service: the folder is `numen-<name>` and the id `md.numen.<name>`. */
 const SERVICE_KIND = 'numen'
 
-/** The plugins that hold a domain of the product. Their folder is the domain alone, without a kind. */
-const DOMAIN_PLUGINS = ['notes', 'todos']
-
-const ID_PREFIX = 'md.numen.'
+const ID_PREFIX = `md.${SERVICE_KIND}.`
 
 const getKebabName = (id) => id.replace(/\./g, '-').replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
 
-/** What is wrong with the folder and the id of one plugin. */
-function listNamingIssues(folder, id) {
+/** What is wrong with the folder and the id of one plugin. The kind of a plugin is the category its manifest declares. */
+function listNamingIssues(folder, { id, contributes }) {
   const issues = []
   const hasPrefix = id.startsWith(ID_PREFIX)
   if (!hasPrefix) issues.push(`the id ${id} does not start with ${ID_PREFIX}`)
   const [kind, ...rest] = folder.split(/[-.]/)
   const wanted = (kind === SERVICE_KIND ? `${SERVICE_KIND}-` : '') + getKebabName(id.slice(ID_PREFIX.length))
   if (!hasPrefix || wanted !== folder.replaceAll('.', '-')) issues.push(`the folder ${folder} differs from the id ${id} without ${ID_PREFIX}`)
-  if (!DOMAIN_PLUGINS.includes(folder) && (rest.length === 0 || !PLUGIN_KINDS.includes(kind))) {
-    issues.push(`the folder ${folder} does not start with a plugin kind and a name`)
-  }
+  const category = contributes?.category
+  if (rest.length === 0 && kind === category) issues.push(`the folder ${folder} is the category of the plugin without a name`)
+  if (rest.length > 0 && kind !== SERVICE_KIND && kind !== category) issues.push(`the folder ${folder} does not start with the category ${category} of the plugin`)
   return issues
 }
 
-/** The plugins whose folder is not their id in kebab case, or starts with no known kind. */
+/** The plugins whose folder is not their id in kebab case, or starts with another word than their category. */
 export function findMisnamedPlugins(plugins) {
   return plugins.flatMap(({ name, document }) =>
-    listNamingIssues(name, document.id).map((symbol) => ({ file: `plugins/${name}/manifest.json`, line: 1, symbol })),
+    listNamingIssues(name, document).map((symbol) => ({ file: `plugins/${name}/manifest.json`, line: 1, symbol })),
   )
 }
 
@@ -111,7 +105,7 @@ export function verifySettingKeysHoldNoUnderscore() {
 export function verifyPluginNamesFollowTheirKind() {
   const plugins = readPluginManifests(PLUGINS_DIR)
   requireMatches('Manifests of plugins', plugins.length)
-  failOnFindings('A plugin is not named after its kind and its id', findMisnamedPlugins(plugins))
+  failOnFindings('A plugin is not named after its category and its id', findMisnamedPlugins(plugins))
 }
 
 export function verifyEntrypointsAreTheBuiltBinaries() {
@@ -149,7 +143,7 @@ export const PLUGIN_MANIFEST_VERIFIERS = [
     id: 'plugin-names-follow-kind',
     scope: 'plugins',
     module: 'plugins',
-    name: 'The Folder of a Plugin Starts with a Plugin Kind and Is the Id of the Plugin in Kebab Case',
+    name: 'The Folder of a Plugin Starts with the Category of the Plugin and Is Its Id in Kebab Case',
     run: verifyPluginNamesFollowTheirKind,
   },
   {
