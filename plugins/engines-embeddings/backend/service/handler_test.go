@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/console"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/profilefiles"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/sourcehealth"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/usecase/search"
 )
 
@@ -31,17 +32,32 @@ func noPlaces(string) (host.PlaceSearch, error) { return nil, errors.New("no hos
 
 func noHealth() (*health.Client, error) { return nil, hostcall.ErrNoHost }
 
-func TestAModelThatHasNoProfileIsAFailedPrecondition(t *testing.T) {
-	t.Setenv("NUMEN_EMBEDDING_MODEL", "owner/model")
-	hostHealth := healthtest.NewHost(t)
-	openHealth := func() (*health.Client, error) {
-		endpoint, err := hostcall.ReadVars(hostHealth.BuildVars(linkedToken))
+func newReporter(host *healthtest.Host) *sourcehealth.Reporter {
+	return sourcehealth.New(func() (*health.Client, error) {
+		endpoint, err := hostcall.ReadVars(host.BuildVars(linkedToken))
 		if err != nil {
 			return nil, err
 		}
 		return health.NewClient(endpoint), nil
+	}, console.Report)
+}
+
+func TestADescriptionRefusedAsRateLimitedNamesTheConnection(t *testing.T) {
+	hostHealth := healthtest.NewHost(t)
+	busy := connection.Failure{ConnectionName: "Atlas", Code: connection.ReasonRateLimited}
+
+	observeLimit(t.Context(), newReporter(hostHealth), ports.LimitReachedError{Err: &connection.AllFailedError{Failures: []connection.Failure{busy}}})
+
+	items := hostHealth.List()
+	if len(items) != 1 || items[0].Text != "health.connectionsFailed.rateLimited" || items[0].Params["connections"] != "Atlas" {
+		t.Errorf("health items = %+v, want one that says Atlas is rate limited", items)
 	}
-	h := newHandler(newServer(profilefiles.Directory{}, nil, nil, grantTurn), noPlaces, sourcehealth.New(openHealth, console.Report))
+}
+
+func TestAModelThatHasNoProfileIsAFailedPrecondition(t *testing.T) {
+	t.Setenv("NUMEN_EMBEDDING_MODEL", "owner/model")
+	hostHealth := healthtest.NewHost(t)
+	h := newHandler(newServer(profilefiles.Directory{}, nil, nil, grantTurn), noPlaces, newReporter(hostHealth))
 
 	_, describeErr := h.Describe(t.Context())
 	if !hasCode(describeErr, "failed_precondition") {

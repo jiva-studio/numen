@@ -17,8 +17,9 @@ import (
 // handler answers the calls of the search source service with the model server: it turns texts into the
 // vectors the core keeps, and a query into the chunks of the place nearest it. After each call of the
 // model it sets the health item source: a precondition the settings do not meet (no connection, a
-// connection that fails, a local model that is missing) reports the item with the key of its text; a
-// call that succeeded clears it; any other failure leaves it.
+// connection that fails, a local model that is missing) reports the item with the key of its text, and so
+// does a description that every connection refused as rate limited; a call that succeeded clears it; any
+// other failure leaves it.
 type handler struct {
 	model  *serving.Server
 	search search.Chunks
@@ -35,6 +36,7 @@ func newHandler(model *serving.Server, places ports.OpenPlace, health *sourcehea
 func (h handler) Describe(ctx context.Context) (searchsource.Description, error) {
 	info, err := h.model.GetModelInfo(ctx)
 	observeSource(ctx, h.health, err)
+	observeLimit(ctx, h.health, err)
 	if err != nil {
 		return searchsource.Description{}, getRPCError(err)
 	}

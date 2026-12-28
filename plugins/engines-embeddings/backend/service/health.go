@@ -23,6 +23,13 @@ func observeSource(ctx context.Context, reporter *sourcehealth.Reporter, err err
 	}
 }
 
+func observeLimit(ctx context.Context, reporter *sourcehealth.Reporter, err error) {
+	if limit, isLimit := errors.AsType[ports.LimitReachedError](err); isLimit {
+		text, params := getHealthText(limit)
+		reporter.Set(ctx, text, params, limit)
+	}
+}
+
 func getHealthText(err error) (text string, params map[string]string) {
 	if errors.Is(err, ports.ErrNoConnection) {
 		return "health.noConnection", nil
