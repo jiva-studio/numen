@@ -84,9 +84,12 @@ func (x *DictateRequest) GetLanguage() string {
 // DictateFrame is a data frame of speech.dictate: the text of a stretch of speech. A frame that is not final is
 // replaced by the next frame; a final frame stays, and the next frame follows it.
 type DictateFrame struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
-	IsFinal       bool                   `protobuf:"varint,2,opt,name=is_final,json=isFinal,proto3" json:"is_final,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Text    string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	IsFinal bool                   `protobuf:"varint,2,opt,name=is_final,json=isFinal,proto3" json:"is_final,omitempty"`
+	// open_text is the text heard after a final frame that may still change, so it stays on the screen until the next
+	// frame replaces it. Empty in a frame that is not final.
+	OpenText      string `protobuf:"bytes,3,opt,name=open_text,json=openText,proto3" json:"open_text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -135,6 +138,13 @@ func (x *DictateFrame) GetIsFinal() bool {
 	return false
 }
 
+func (x *DictateFrame) GetOpenText() string {
+	if x != nil {
+		return x.OpenText
+	}
+	return ""
+}
+
 var File_speech_speech_proto protoreflect.FileDescriptor
 
 const file_speech_speech_proto_rawDesc = "" +
@@ -142,10 +152,11 @@ const file_speech_speech_proto_rawDesc = "" +
 	"\x13speech/speech.proto\x12\fnumen.speech\"I\n" +
 	"\x0eDictateRequest\x12\x1b\n" +
 	"\tsource_id\x18\x01 \x01(\tR\bsourceId\x12\x1a\n" +
-	"\blanguage\x18\x02 \x01(\tR\blanguage\"=\n" +
+	"\blanguage\x18\x02 \x01(\tR\blanguage\"Z\n" +
 	"\fDictateFrame\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x19\n" +
-	"\bis_final\x18\x02 \x01(\bR\aisFinalBIZGgithub.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech;speechb\x06proto3"
+	"\bis_final\x18\x02 \x01(\bR\aisFinal\x12\x1b\n" +
+	"\topen_text\x18\x03 \x01(\tR\bopenTextBIZGgithub.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech;speechb\x06proto3"
 
 var (
 	file_speech_speech_proto_rawDescOnce sync.Once

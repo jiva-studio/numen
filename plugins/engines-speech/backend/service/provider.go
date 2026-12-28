@@ -47,7 +47,7 @@ func (p *provider) detectConnections(context.Context, connection.Call) ([]connec
 func (p *provider) Dictate(ctx context.Context, _ connection.Call, request *contract.DictateRequest, send func(*contract.DictateFrame) error) error {
 	var sendErr error
 	err := p.dictate.Dictate(ctx, request.GetSourceId(), cmp.Or(request.GetLanguage(), p.getLanguage()), func(phrase speech.Phrase) error {
-		sendErr = send(&contract.DictateFrame{Text: phrase.Text, IsFinal: phrase.IsFinal})
+		sendErr = send(&contract.DictateFrame{Text: phrase.Text, IsFinal: phrase.IsFinal, OpenText: phrase.OpenText})
 		return sendErr
 	})
 	switch {

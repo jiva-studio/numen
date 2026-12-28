@@ -108,7 +108,7 @@ func (s *shownText) update(phrases []speech.Phrase) error {
 		if err := s.send(phrase); err != nil {
 			return err
 		}
-		s.isOpen = !phrase.IsFinal && phrase.Text != ""
+		s.isOpen = phrase.OpenText != "" || !phrase.IsFinal && phrase.Text != ""
 	}
 	return nil
 }

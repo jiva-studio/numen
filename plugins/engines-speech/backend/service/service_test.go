@@ -88,7 +88,7 @@ func (w *world) dictate(t *testing.T, request *contract.DictateRequest) ([]strin
 		if frame.GetIsFinal() {
 			mark = "."
 		}
-		frames = append(frames, frame.GetText()+mark)
+		frames = append(frames, frame.GetText()+mark+frame.GetOpenText())
 		return nil
 	})
 	return frames, err
@@ -100,14 +100,15 @@ func TestADictationSendsOpenTextAndThenFinalText(t *testing.T) {
 		{{Text: "", IsFinal: false}},
 		{{Text: "the heron", IsFinal: false}},
 		{{Text: "", IsFinal: false}},
-		{{Text: "The heron nests.", IsFinal: true}, {Text: "in", IsFinal: false}},
+		{{Text: "The heron nests.", IsFinal: true, OpenText: "in"}},
+		{{Text: "", IsFinal: false}},
 		{{Text: "In April.", IsFinal: true}},
 	}
-	w.say("kitchen", microphone, 1, 2, 3, 4)
+	w.say("kitchen", microphone, 1, 2, 3, 4, 5)
 
 	frames, err := w.dictate(t, &contract.DictateRequest{SourceId: "kitchen"})
 
-	if want := []string{"the heron~", "~", "The heron nests..", "in~", "In April.."}; err != nil || !slices.Equal(frames, want) {
+	if want := []string{"the heron~", "~", "The heron nests..in", "~", "In April.."}; err != nil || !slices.Equal(frames, want) {
 		t.Errorf("frames = %q, %v, want %q", frames, err, want)
 	}
 	if opened := w.recognizer.ListOpened(); !slices.Equal(opened, []string{"live ru"}) || w.recognizer.CountOpen() != 0 {
