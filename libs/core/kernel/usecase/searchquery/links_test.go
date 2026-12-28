@@ -171,7 +171,8 @@ func TestABareFileNameResolvesAsTheWikilinkDoes(t *testing.T) {
 	checkPaths(t, w, `isAttachedTo("Letters")`, "archive/scans/1897-letter.pdf")
 	checkPaths(t, w, `hasLinkFrom("journal/today")`, "archive/scans/1897-letter.pdf")
 	_, err := w.newLinkFind().Execute(t.Context(), w.v, searchquerydomain.Request{Text: `hasLinkTo("photo.png")`})
-	if err == nil || !strings.Contains(err.Error(), "a/photo.png, b/photo.png") {
+	parsed, ok := errors.AsType[*searchquerydomain.ParseError](err)
+	if !ok || parsed.Problems[0].Params["paths"] != "a/photo.png, b/photo.png" {
 		t.Errorf("a file name two files answer to returned %v, want a problem listing both", err)
 	}
 }
