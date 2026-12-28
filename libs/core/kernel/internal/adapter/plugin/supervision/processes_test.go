@@ -3,6 +3,7 @@ package supervision
 import (
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 )
 
@@ -23,6 +24,31 @@ func TestCloseStdinClosesOnlyThePipeOfTheGivenProcess(t *testing.T) {
 
 	if older.closes != 1 || newer.closes != 0 {
 		t.Errorf("the pipes were closed %d and %d times, want the one of process 1 once", older.closes, newer.closes)
+	}
+}
+
+func TestCloseAllStdinsReturnsNoErrorForPipesThatClose(t *testing.T) {
+	processes := &Processes{}
+	first, second := &countingCloser{}, &countingCloser{}
+	processes.HoldStdin("p", 1, first)
+	processes.HoldStdin("q", 2, second)
+
+	if err := processes.CloseAllStdins(); err != nil {
+		t.Errorf("CloseAllStdins() = %v, want no error", err)
+	}
+	if first.closes != 1 || second.closes != 1 {
+		t.Errorf("the pipes were closed %d and %d times, want each once", first.closes, second.closes)
+	}
+}
+
+func TestGetProcessLimitsReturnsTheLimitsThatAreSet(t *testing.T) {
+	processes := &Processes{}
+	want := process.Limits{CPULimitSeconds: 60}
+
+	processes.SetProcessLimits(want)
+
+	if got := processes.GetProcessLimits(); got != want {
+		t.Errorf("the limits of a launch are %+v, want %+v", got, want)
 	}
 }
 
