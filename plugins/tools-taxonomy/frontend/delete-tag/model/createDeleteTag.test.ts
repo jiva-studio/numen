@@ -102,10 +102,12 @@ describe('the command Delete tag', () => {
   it('fails with the reason of a note that could not be written', async () => {
     const { api } = createFakeApi(MAP, [
       { path: 'a.md', tags: ['Sea'] },
-      { path: 'b.md', tags: ['port'], error: 'locked' },
+      { path: 'b.md', tags: ['port'], error: 'error.fileLocked' },
     ])
 
-    await expect(createDeleteTag({ api }).handler(NOTE, 'Port')).rejects.toThrow('b.md: locked')
+    await expect(createDeleteTag({ api }).handler(NOTE, 'Port')).rejects.toThrow(
+      'b.md: another program holds the file',
+    )
   })
 
   it('prefers the spelling from the earliest sorted path, drops blank tags, and deduplicates per note', async () => {
@@ -167,8 +169,8 @@ describe('the command Delete tag', () => {
   it('commits only successful notes through beginWrite instead of setTags and joins multiple note errors', async () => {
     const { api } = createFakeApi(MAP, [
       { path: 'a.md', tags: ['Sea'] },
-      { path: 'b.md', tags: ['port'], error: 'locked' },
-      { path: 'c.md', tags: ['port'], error: 'readonly' },
+      { path: 'b.md', tags: ['port'], error: 'error.fileLocked' },
+      { path: 'c.md', tags: ['port'], error: 'error.readOnly' },
     ])
     const setTagsCalls: Record<string, readonly string[]>[] = []
     const finishCalls: (Record<string, readonly string[]> | undefined)[] = []
@@ -179,7 +181,9 @@ describe('the command Delete tag', () => {
         setTags: (changed) => setTagsCalls.push(changed),
         beginWrite: () => (changed) => finishCalls.push(changed),
       }).handler(NOTE, 'Port'),
-    ).rejects.toThrow('b.md: locked; c.md: readonly')
+    ).rejects.toThrow(
+      'b.md: another program holds the file; c.md: this vault is read only',
+    )
 
     expect(finishCalls).toStrictEqual([{ 'a.md': ['Sea'] }])
     expect(setTagsCalls).toStrictEqual([])

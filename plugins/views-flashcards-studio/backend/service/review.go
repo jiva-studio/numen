@@ -39,7 +39,7 @@ func (b *Backend) newReviewHandler() *reviewHandler {
 }
 
 // WatchCardsDue sends the vaults the installation contains, then the count of each as it is
-// computed. A vault that cannot be counted is sent with no count and the error.
+// computed. A vault that cannot be counted is sent with no count and the key of the reason.
 func (h *reviewHandler) WatchCardsDue(
 	ctx context.Context, _ *api.WatchCardsDueRequest, send func(*api.WatchCardsDueResponse) error,
 ) error {
@@ -55,7 +55,7 @@ func (h *reviewHandler) WatchCardsDue(
 
 func (h *reviewHandler) countVault(ctx context.Context, v domain.Vault) *api.WatchCardsDueResponse {
 	counted := vaultcount.Count(ctx, h.getHostVault(v.ID).Index, h.getFlashReview().Counts.CardsDue, v)
-	return reviewwire.NewCountedResponse(counted, h.newTitler(ctx, v))
+	return reviewwire.NewCountedResponse(ctx, counted, h.newTitler(ctx, v))
 }
 
 // StartSession opens a session over one deck, over one preset, or over the whole vault, and

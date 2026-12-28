@@ -78,7 +78,7 @@ func TestSetTagsReportsAnErrorForANoteItCannotWrite(t *testing.T) {
 
 	status, body := postWithVault(t, p.serve(t), api.MethodSetTags, "garden", `{"paths":["notes/Pier.md"],"toggles":["Port"]}`)
 
-	if want := `{"notes":[{"path":"notes/Pier.md","tags":[],"error":"disk full"}]}`; status != http.StatusOK || !isSameJSON(t, body, []byte(want)) {
+	if want := `{"notes":[{"path":"notes/Pier.md","tags":[],"error":"error.internal"}]}`; status != http.StatusOK || !isSameJSON(t, body, []byte(want)) {
 		t.Errorf("SetTags = %d %s, want %s", status, body, want)
 	}
 }

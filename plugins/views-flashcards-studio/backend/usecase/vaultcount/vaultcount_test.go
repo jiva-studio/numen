@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -35,21 +36,23 @@ func (c counter) Execute(context.Context, domain.Vault) (review.CardsDue, error)
 
 func TestCountReportsAVaultStillBeingIndexedWithoutCountingIt(t *testing.T) {
 	got := vaultcount.Count(t.Context(), indexer{state: host.IndexState{Status: host.Indexing}}, counter{err: errors.New("unreached")}, domain.Vault{ID: "a"})
-	if !got.IsIndexing || got.Unread != "" || got.Counts.ReviewCards != 0 || got.Counts.Due != 0 || got.Counts.New != 0 {
+	if !got.IsIndexing || got.Failure != nil || got.Counts.ReviewCards != 0 || got.Counts.Due != 0 || got.Counts.New != 0 {
 		t.Errorf("a vault being indexed came back as %+v", got)
 	}
 }
 
-func TestCountReturnsTheUnreadReason(t *testing.T) {
+func TestCountReturnsTheFailure(t *testing.T) {
 	failed := indexer{state: host.IndexState{Status: host.IndexFailed, Reason: "walk failed"}}
-	if got := vaultcount.Count(t.Context(), failed, counter{}, domain.Vault{}); got.Unread != "walk failed" {
+	if got := vaultcount.Count(t.Context(), failed, counter{}, domain.Vault{}); !errors.Is(got.Failure, vaultcount.ErrIndexFailed) || !strings.Contains(got.Failure.Error(), "walk failed") {
 		t.Errorf("a vault that failed to index came back as %+v", got)
 	}
-	if got := vaultcount.Count(t.Context(), indexer{err: errors.New("ensure boom")}, counter{}, domain.Vault{}); got.Unread != "ensure boom" {
+	ensureErr := errors.New("ensure boom")
+	if got := vaultcount.Count(t.Context(), indexer{err: ensureErr}, counter{}, domain.Vault{}); !errors.Is(got.Failure, ensureErr) {
 		t.Errorf("a vault that could not be ensured came back as %+v", got)
 	}
 	ready := indexer{state: host.IndexState{Status: host.Indexed}}
-	if got := vaultcount.Count(t.Context(), ready, counter{err: errors.New("due boom")}, domain.Vault{}); got.Unread != "due boom" {
+	dueErr := errors.New("due boom")
+	if got := vaultcount.Count(t.Context(), ready, counter{err: dueErr}, domain.Vault{}); !errors.Is(got.Failure, dueErr) {
 		t.Errorf("a vault that could not be counted came back as %+v", got)
 	}
 }
@@ -57,7 +60,7 @@ func TestCountReturnsTheUnreadReason(t *testing.T) {
 func TestCountCarriesTheCountOfAnIndexedVault(t *testing.T) {
 	ready := indexer{state: host.IndexState{Status: host.Indexed}}
 	got := vaultcount.Count(t.Context(), ready, counter{counts: review.CardsDue{Due: 3}}, domain.Vault{ID: "a"})
-	if got.Counts.Due != 3 || got.Unread != "" || got.IsIndexing || got.Vault.ID != "a" {
+	if got.Counts.Due != 3 || got.Failure != nil || got.IsIndexing || got.Vault.ID != "a" {
 		t.Errorf("an indexed vault came back as %+v", got)
 	}
 }

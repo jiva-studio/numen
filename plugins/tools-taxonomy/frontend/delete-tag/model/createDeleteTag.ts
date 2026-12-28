@@ -1,4 +1,9 @@
-import type { Api, CommandItem, CommandRegistration } from '@numen/plugin-sdk'
+import {
+  ReportedError,
+  type Api,
+  type CommandItem,
+  type CommandRegistration,
+} from '@numen/plugin-sdk'
 import type { SetTagsRequest, SetTagsResult, TagMapResponse, TagsByPath } from '../../types'
 import { getTagKey } from '../../lib/tagKey'
 import { getErrorText, t } from '../../lib/t'
@@ -17,7 +22,7 @@ interface Spelled {
 
 const readTagMap = async (api: Api): Promise<TagsByPath> => {
   const read = await api.call<Record<string, never>, TagMapResponse>('GetTagMap', {})
-  if (!read.ok) throw new Error(getErrorText(read.error))
+  if (!read.ok) throw new ReportedError(getErrorText(read.error))
   return read.value.tags
 }
 
@@ -49,7 +54,7 @@ const removeTag = async (
   })
   if (!written.ok) {
     finishWrite?.()
-    throw new Error(getErrorText(written.error))
+    throw new ReportedError(getErrorText(written.error))
   }
   const changed: Record<string, readonly string[]> = {}
   for (const one of written.value.notes) {
@@ -57,10 +62,10 @@ const removeTag = async (
   }
   if (finishWrite) finishWrite(changed)
   else deps.setTags?.(changed)
-  const failed = written.value.notes.filter((one) => one.error)
-  if (failed.length > 0) {
-    throw new Error(failed.map((one) => `${one.path}: ${one.error}`).join('; '))
-  }
+  const failures = written.value.notes.flatMap(({ path, error }) =>
+    error ? [`${path}: ${getErrorText({ message: error })}`] : [],
+  )
+  if (failures.length > 0) throw new ReportedError(failures.join('; '))
 }
 
 /**

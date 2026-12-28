@@ -414,14 +414,14 @@ func TestReviewInternalPaths(t *testing.T) {
 		return New(Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()}).newReviewHandler()
 	}
 	env.Stub.Fail("EnsureIndexed", errors.New("ensure boom"))
-	if got := newHandler().countVault(ctx, env.Vault).Counted; got == nil || got.Unread != "ensure boom" {
-		t.Fatalf("expected Unread='ensure boom', got %+v", got)
+	if got := newHandler().countVault(ctx, env.Vault).Counted; got == nil || got.Unread != "review.notCounted" {
+		t.Fatalf("expected Unread='review.notCounted', got %+v", got)
 	}
 
 	env.Stub.Fail("EnsureIndexed", nil)
 	env.Stub.Fail("ListPathsOfType", errors.New("due boom"))
-	if got := newHandler().countVault(ctx, env.Vault).Counted; got == nil || got.Unread != "due boom" {
-		t.Fatalf("expected Unread='due boom', got %+v", got)
+	if got := newHandler().countVault(ctx, env.Vault).Counted; got == nil || got.Unread != "review.notCounted" {
+		t.Fatalf("expected Unread='review.notCounted', got %+v", got)
 	}
 
 	handler, target := newAPI(t, getDeck())

@@ -1,15 +1,11 @@
+import { ReportedError } from '@numen/plugin-sdk'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { CALIBRATION_OUTCOME, FLOOR_SOURCE } from '../model/codes'
 import { createFakeClient, createState } from '../model/fixtures'
 import FloorPanel from './FloorPanel.vue'
 
-const unavailable = (): Error =>
-  Object.assign(new Error('unavailable'), {
-    name: 'ConnectError',
-    code: 14,
-    rawMessage: 'The embedder is off',
-  })
+const unavailable = (): Error => new ReportedError('The embedder is off')
 
 globalThis.ResizeObserver ??= class {
   observe = vi.fn()

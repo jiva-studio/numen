@@ -51,7 +51,7 @@ const { counted, started, waits } = vi.hoisted(() => ({
         new: 0,
         decks: [],
         presets: [],
-        unread: 'the folder has gone',
+        unread: 'review.notCounted',
         isIndexing: false,
       },
     ],
@@ -160,7 +160,7 @@ describe('the review of a vault whose count is not in', () => {
     const { tab } = await mountReview('gone')
 
     expect(tab.findComponent(Decks).exists()).toBe(false)
-    expect(tab.find('.review__waiting').text()).toBe('the folder has gone')
+    expect(tab.find('.review__waiting').text()).toBe('The cards could not be counted')
   })
 })
 

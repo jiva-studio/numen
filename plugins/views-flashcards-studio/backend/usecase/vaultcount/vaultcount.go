@@ -4,6 +4,8 @@ package vaultcount
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"sync"
 	"time"
 
@@ -23,6 +25,9 @@ const Interval = time.Second
 // vault's worth of cards while it runs.
 const atOnce = 4
 
+// ErrIndexFailed is a vault that could not be read into the index.
+var ErrIndexFailed = errors.New("the vault could not be indexed")
+
 // Indexer brings the index of one vault up to date.
 type Indexer interface {
 	EnsureIndexed(ctx context.Context) (host.IndexState, error)
@@ -34,21 +39,21 @@ type DueCounter interface {
 }
 
 // Result is how the count of one vault ended. A vault that was not counted says why: it is being
-// indexed, or Unread holds the reason.
+// indexed, or Failure holds the reason.
 type Result struct {
 	Vault      domain.Vault
 	IsIndexing bool
-	Unread     string
+	Failure    error
 	Counts     review.CardsDue
 }
 
 // Count counts one vault. The vault is brought up to date before it is counted. Nothing is counted
 // from a walk half done, and the numbers arrive with the count that the finished walk wakes.
 func Count(ctx context.Context, index Indexer, due DueCounter, v domain.Vault) Result {
-	one := Result{Vault: v, IsIndexing: false, Unread: "", Counts: review.CardsDue{ReviewCards: 0, Due: 0, New: 0, Decks: nil, Presets: nil}}
+	one := Result{Vault: v, IsIndexing: false, Failure: nil, Counts: review.CardsDue{ReviewCards: 0, Due: 0, New: 0, Decks: nil, Presets: nil}}
 	state, err := index.EnsureIndexed(ctx)
 	if err != nil {
-		one.Unread = err.Error()
+		one.Failure = err
 		return one
 	}
 	switch state.Status {
@@ -56,13 +61,13 @@ func Count(ctx context.Context, index Indexer, due DueCounter, v domain.Vault) R
 		one.IsIndexing = true
 		return one
 	case host.IndexFailed:
-		one.Unread = state.Reason
+		one.Failure = fmt.Errorf("%w: %s", ErrIndexFailed, state.Reason)
 		return one
 	case host.Indexed:
 	}
 	counts, err := due.Execute(ctx, v)
 	if err != nil {
-		one.Unread = err.Error()
+		one.Failure = err
 		return one
 	}
 	one.Counts = counts

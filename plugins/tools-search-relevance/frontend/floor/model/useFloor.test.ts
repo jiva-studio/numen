@@ -4,12 +4,7 @@ import { createFakeClient, createState } from './fixtures'
 import { useFloor } from './useFloor'
 
 const reported = (text: string): Error => Object.assign(new Error(text), { name: 'ReportedError' })
-const unavailable = (): Error =>
-  Object.assign(new Error('unavailable'), {
-    name: 'ConnectError',
-    code: 14,
-    rawMessage: 'no embedder',
-  })
+const unavailable = (): Error => reported('no embedder')
 
 function createGate() {
   const pendingResolvers: Array<() => void> = []

@@ -49,9 +49,9 @@ describe('the summary of a vault', () => {
 
   //   // A vault that could not be counted shows why, and shows nothing about cards.
   it('says why a vault could not be counted, and prints no shape for it', () => {
-    const one = mountSummary(vault({ unread: 'this folder cannot be read as a vault' }))
+    const one = mountSummary(vault({ unread: 'review.notIndexed' }))
 
-    expect(one.text()).toBe('this folder cannot be read as a vault')
+    expect(one.text()).toBe('The vault could not be indexed')
     expect(one.findComponent(Skeleton).exists()).toBe(false)
   })
 

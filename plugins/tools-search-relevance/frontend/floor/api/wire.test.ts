@@ -1,4 +1,4 @@
-import type { Api } from '@numen/plugin-sdk'
+import { formatErrorMessage, type Api } from '@numen/plugin-sdk'
 import { describe, expect, it, vi } from 'vitest'
 import { createState } from '../model/fixtures'
 import { createFloorClient } from './wire'
@@ -38,10 +38,13 @@ describe('the client of the relevance service', () => {
     await expect(createFloorClient(api).getFloor({})).resolves.toBe(state)
   })
 
-  it('fails with the code and its text', async () => {
-    const { api } = createFakeApi({ error: { code: 'unavailable', message: 'no embedder' } })
-    const failure = createFloorClient(api).probeFloor({ query: 'x' })
-    await expect(failure).rejects.toBeInstanceOf(Error)
-    await expect(failure).rejects.toThrow('[unavailable] Numen is busy; try again')
+  it('fails with the sentence of the key the backend gave, which is shown', async () => {
+    const { api } = createFakeApi({
+      error: { code: 'unavailable', message: 'error.noSearchModel' },
+    })
+    const failure: unknown = await createFloorClient(api)
+      .probeFloor({ query: 'x' })
+      .catch((error: unknown) => error)
+    expect(formatErrorMessage(failure)).toBe('no search model is configured')
   })
 })
