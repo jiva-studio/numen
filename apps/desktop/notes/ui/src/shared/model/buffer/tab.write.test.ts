@@ -1,21 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getWriteDelay } from '@numen/ui'
+import { createBufferTab as tab, editTab } from '@/testing/bufferTab'
 import { isDirty, getState, applyTabEvent, type Effect, type Tab } from './tab'
-
-const tab = (overrides: Partial<Tab> = {}): Tab => ({
-  path: 'Note.md',
-  savedText: 'one',
-  revision: 'a1',
-  editorText: 'one',
-  pendingWrite: null,
-  unansweredText: null,
-  hasPendingWrite: false,
-  isDeleted: false,
-  since: null,
-  reading: 1,
-  error: null,
-  ...overrides,
-})
 
 const kinds = (effects: readonly Effect[]) => effects.map((effect) => effect.kind)
 
@@ -54,7 +40,7 @@ describe('a write answers that the note is gone', () => {
         kind: 'write',
         path: 'Moved.md',
         body: 'mine',
-        baseline: { prose: 'one', stat: 'a1' },
+        baseline: { text: 'one', at: 'a1' },
         unansweredText: null,
       },
     ])
@@ -98,7 +84,7 @@ describe('a write that got no answer', () => {
     expect(getState(stuck)).toBe('stuck')
     expect(stuck.error).toBe('unreachable')
 
-    const edited = applyTabEvent(stuck, { kind: 'edited', body: 'two three', at: 20 })
+    const edited = editTab(stuck, 'two three', 20)
     expect(kinds(edited.effects)).toEqual(['startTimer'])
 
     expect(applyTabEvent(edited.tab, { kind: 'timerFired' }).effects).toEqual([
@@ -106,14 +92,14 @@ describe('a write that got no answer', () => {
         kind: 'write',
         path: 'Note.md',
         body: 'two three',
-        baseline: { prose: 'one', stat: 'a1' },
+        baseline: { text: 'one', at: 'a1' },
         unansweredText: 'two',
       },
     ])
   })
 
   it('is still unsaved when the person types back the text written before it', () => {
-    const back = applyTabEvent(createUnansweredTab(), { kind: 'edited', body: 'one', at: 20 }).tab
+    const back = editTab(createUnansweredTab(), 'one', 20).tab
 
     expect(isDirty(back)).toBe(true)
     expect(getState(back)).toBe('unsaved')
@@ -122,7 +108,7 @@ describe('a write that got no answer', () => {
   it('counts its text as saved when the core wrote it', () => {
     const next = applyTabEvent(createUnansweredTab(), {
       kind: 'checked',
-      written: { prose: 'two\n', stat: 'a2' },
+      written: { text: 'two\n', at: 'a2' },
     }).tab
 
     expect(next).toMatchObject({ savedText: 'two\n', revision: 'a2', unansweredText: null })
@@ -168,7 +154,7 @@ describe('a save is requested for', () => {
         kind: 'write',
         path: 'Note.md',
         body: 'two',
-        baseline: { prose: 'one', stat: 'a1' },
+        baseline: { text: 'one', at: 'a1' },
         unansweredText: null,
       },
     ])
@@ -222,7 +208,7 @@ describe('a file about to be renamed or removed', () => {
         kind: 'write',
         path: 'Note.md',
         body: 'two',
-        baseline: { prose: 'one', stat: 'a1' },
+        baseline: { text: 'one', at: 'a1' },
         unansweredText: null,
       },
     ])
@@ -283,7 +269,7 @@ describe('a write answers an error', () => {
     expect(next.tab.hasPendingWrite).toBe(false)
     expect(next.tab.editorText).toBe('two')
 
-    const editedTab = applyTabEvent(next.tab, { kind: 'edited', body: 'small', at: 20 })
+    const editedTab = editTab(next.tab, 'small', 20)
     expect(editedTab.tab.editorText).toBe('small')
   })
 })

@@ -7,22 +7,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import { getWriteDelay } from '@numen/ui'
-import { isDirty, openTab, getState, applyTabEvent, type Tab } from './tab'
-
-const tab = (overrides: Partial<Tab> = {}): Tab => ({
-  path: 'Note.md',
-  savedText: 'one',
-  revision: 'a1',
-  editorText: 'one',
-  pendingWrite: null,
-  unansweredText: null,
-  hasPendingWrite: false,
-  isDeleted: false,
-  since: null,
-  reading: 1,
-  error: null,
-  ...overrides,
-})
+import { createBufferTab as tab, editTab } from '@/testing/bufferTab'
+import { isDirty, openTab, getState, applyTabEvent } from './tab'
 
 describe('a tab as it opens', () => {
   it('has nothing read yet and asks for the note', () => {
@@ -130,7 +116,7 @@ describe('a read answers missing', () => {
     expect(next.tab.editorText).toBe('')
     expect(getState(next.tab)).toBe('clean')
 
-    const editedTab = applyTabEvent(next.tab, { kind: 'edited', body: 'again', at: 0 })
+    const editedTab = editTab(next.tab, 'again', 0)
     expect(applyTabEvent(editedTab.tab, { kind: 'timerFired' }).effects).toEqual([
       {
         kind: 'write',
@@ -205,7 +191,7 @@ describe('a read answers an error', () => {
       answer: { kind: 'error', error: 'tooLarge' },
     }).tab
 
-    const editedTab = applyTabEvent(stuck, { kind: 'edited', body: 'anything', at: 10 })
+    const editedTab = editTab(stuck, 'anything', 10)
 
     expect(editedTab.tab.error).toBe('tooLarge')
     expect(getState(editedTab.tab)).toBe('stuck')
@@ -228,7 +214,7 @@ describe('a read answers an error', () => {
 
 describe('the person types', () => {
   it('changes what is shown, marks when it began, and arms the interval', () => {
-    const next = applyTabEvent(tab(), { kind: 'edited', body: 'onemore', at: 1000 })
+    const next = editTab(tab(), 'onemore', 1000)
 
     expect(next.tab.editorText).toBe('onemore')
     expect(next.tab.since).toBe(1000)
@@ -237,21 +223,17 @@ describe('the person types', () => {
   })
 
   it('keeps when the first unwritten change was made', () => {
-    const next = applyTabEvent(tab({ editorText: 'on', since: 1000 }), {
-      kind: 'edited',
-      body: 'one',
-      at: 1200,
-    })
+    const next = editTab(tab({ editorText: 'on', since: 1000 }), 'one', 1200)
 
     expect(next.tab.since).toBe(1000)
   })
 
   it('puts the write off while a write is in the air', () => {
-    const next = applyTabEvent(tab({ editorText: 'one!', pendingWrite: 'one', since: 1000 }), {
-      kind: 'edited',
-      body: 'one!!',
-      at: 1100,
-    })
+    const next = editTab(
+      tab({ editorText: 'one!', pendingWrite: 'one', since: 1000 }),
+      'one!!',
+      1100,
+    )
 
     expect(next.tab.editorText).toBe('one!!')
     expect(getState(next.tab)).toBe('saving')
@@ -259,22 +241,14 @@ describe('the person types', () => {
   })
 
   it('mends an error that is about the body', () => {
-    const next = applyTabEvent(tab({ editorText: 'huge', error: 'tooLarge', since: 10 }), {
-      kind: 'edited',
-      body: 'small',
-      at: 20,
-    })
+    const next = editTab(tab({ editorText: 'huge', error: 'tooLarge', since: 10 }), 'small', 20)
 
     expect(next.tab.error).toBeNull()
     expect(getState(next.tab)).toBe('unsaved')
   })
 
   it('leaves an error that is a condition of the file', () => {
-    const next = applyTabEvent(tab({ editorText: 'edit', error: 'unreadable', since: 10 }), {
-      kind: 'edited',
-      body: 'edited',
-      at: 20,
-    })
+    const next = editTab(tab({ editorText: 'edit', error: 'unreadable', since: 10 }), 'edited', 20)
 
     expect(next.tab.error).toBe('unreadable')
     expect(getState(next.tab)).toBe('stuck')
@@ -282,7 +256,7 @@ describe('the person types', () => {
 
   it('leaves the editor showing the text a tab that has not read its note holds', () => {
     const loading = tab({ savedText: null, editorText: '' })
-    const next = applyTabEvent(loading, { kind: 'edited', body: 'early', at: 10 })
+    const next = editTab(loading, 'early', 10)
     const replaced = next.effects.find((effect) => effect.kind === 'replace')
     const shown = replaced?.kind === 'replace' ? replaced.body : 'early'
 
@@ -301,7 +275,7 @@ describe('the interval fires', () => {
         kind: 'write',
         path: 'Note.md',
         body: 'two',
-        baseline: { prose: 'one', stat: 'a1' },
+        baseline: { text: 'one', at: 'a1' },
         unansweredText: null,
       },
     ])
@@ -345,7 +319,7 @@ describe('the interval fires', () => {
     let currentTab = tab()
     let after = getWriteDelay(0, 0)
     for (let offset = 0; offset <= 5000; offset += 100) {
-      const next = applyTabEvent(currentTab, { kind: 'edited', body: `${offset}`, at: offset })
+      const next = editTab(currentTab, `${offset}`, offset)
       currentTab = next.tab
       after = next.effects[0]?.kind === 'startTimer' ? next.effects[0].after : after
       expect(offset + after).toBeLessThanOrEqual(5000)
@@ -397,7 +371,7 @@ describe('a write answers ok', () => {
         kind: 'write',
         path: 'Note.md',
         body: 'three',
-        baseline: { prose: 'two', stat: 'a2' },
+        baseline: { text: 'two', at: 'a2' },
         unansweredText: null,
       },
     ])
@@ -408,7 +382,7 @@ describe('the fingerprint the file was read at', () => {
   it('is what the next write presents, taken from the write that answered', () => {
     // Two saves with no read between. The file is what this tab's own write left
     // behind, and the file stat that write answered with is its value.
-    const first = applyTabEvent(applyTabEvent(tab(), { kind: 'edited', body: 'two', at: 0 }).tab, {
+    const first = applyTabEvent(editTab(tab(), 'two', 0).tab, {
       kind: 'timerFired',
     })
     expect(first.effects).toEqual([
@@ -416,7 +390,7 @@ describe('the fingerprint the file was read at', () => {
         kind: 'write',
         path: 'Note.md',
         body: 'two',
-        baseline: { prose: 'one', stat: 'a1' },
+        baseline: { text: 'one', at: 'a1' },
         unansweredText: null,
       },
     ])
@@ -425,7 +399,7 @@ describe('the fingerprint the file was read at', () => {
       kind: 'written',
       answer: { kind: 'ok', at: 'a2' },
     })
-    const again = applyTabEvent(writtenTab.tab, { kind: 'edited', body: 'three', at: 100 })
+    const again = editTab(writtenTab.tab, 'three', 100)
     const second = applyTabEvent(again.tab, { kind: 'timerFired' })
 
     expect(second.effects).toEqual([
@@ -433,7 +407,7 @@ describe('the fingerprint the file was read at', () => {
         kind: 'write',
         path: 'Note.md',
         body: 'three',
-        baseline: { prose: 'two', stat: 'a2' },
+        baseline: { text: 'two', at: 'a2' },
         unansweredText: null,
       },
     ])

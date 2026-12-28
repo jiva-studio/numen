@@ -1,20 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { createBufferTab as tab, editTab } from '@/testing/bufferTab'
 import { isUnsavedTab, openTab, getState, applyTabEvent, type Effect, type Tab } from './tab'
-
-const tab = (overrides: Partial<Tab> = {}): Tab => ({
-  path: 'Note.md',
-  savedText: 'one',
-  revision: 'a1',
-  editorText: 'one',
-  pendingWrite: null,
-  unansweredText: null,
-  hasPendingWrite: false,
-  isDeleted: false,
-  since: null,
-  reading: 1,
-  error: null,
-  ...overrides,
-})
 
 const kinds = (effects: readonly Effect[]) => effects.map((effect) => effect.kind)
 
@@ -27,7 +13,7 @@ describe('a close is requested for', () => {
       kind: 'write',
       path: 'Note.md',
       body: 'two',
-      baseline: { prose: 'one', stat: 'a1' },
+      baseline: { text: 'one', at: 'a1' },
       unansweredText: null,
     })
     expect(getState(next.tab)).toBe('saving')
@@ -134,7 +120,7 @@ describe('a flush is requested for a stuck tab', () => {
         kind: 'write',
         path: 'Note.md',
         body: 'two',
-        baseline: { prose: 'one', stat: 'a1' },
+        baseline: { text: 'one', at: 'a1' },
         unansweredText: null,
       },
     ])
@@ -200,7 +186,7 @@ describe('a note that is no longer there', () => {
   })
 
   it('is not written by typing either', () => {
-    const editedTab = applyTabEvent(applyMissingRead(), { kind: 'edited', body: 'more', at: 20 })
+    const editedTab = editTab(applyMissingRead(), 'more', 20)
     expect(getState(editedTab.tab)).toBe('gone')
     expect(kinds(applyTabEvent(editedTab.tab, { kind: 'timerFired' }).effects)).toEqual([])
   })

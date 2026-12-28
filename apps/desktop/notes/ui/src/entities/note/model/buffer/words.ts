@@ -1,6 +1,6 @@
 /** Note tab text shown when its file blocks it. */
 // Stryker disable StringLiteral: interface copy that code never compares
-import type { NoteErrorCode } from './tabState'
+import type { NoteErrorCode } from './errorCode'
 
 export const ERROR_MESSAGES: Record<NoteErrorCode, string> = {
   notANote: 'not a note',

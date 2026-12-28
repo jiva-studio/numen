@@ -6,16 +6,22 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   isUnsavedBuffersError,
   UnsavedBuffersError,
+  type BufferEditor,
   type HostServices,
   type VaultNotes,
 } from '@numen/plugin-sdk'
-import { asValue } from '@numen/result'
+import { asFailure, asValue } from '@numen/result'
 import { createMockCommandsHost } from '@numen/plugin-sdk/testing'
 import { createPluginParts } from './context'
 import type { PluginContextHost } from './contextHostTypes'
 import { createTestContextHost } from '../testing/contextHost'
 
 const createEmptyHost = (): PluginContextHost => createTestContextHost()
+
+const createOpenBuffer = () => ({
+  close: vi.fn(() => Promise.resolve(true)),
+  discard: vi.fn(),
+})
 
 const createServices = () => {
   const workspace: any = {
@@ -51,6 +57,7 @@ const createServices = () => {
     writeText: vi.fn(() => Promise.resolve(asValue('next'))),
   }
   const buffers: any = {
+    open: vi.fn(createOpenBuffer),
     track: vi.fn(() => ({ dispose: vi.fn() })),
     addFlushHandler: vi.fn(() => ({ dispose: vi.fn() })),
   }
@@ -286,7 +293,17 @@ describe('a text file a plugin reads and writes whole', () => {
 
 const EMPTY_BUFFER: any = {}
 
+const EDITOR: BufferEditor = {
+  read: async () => asFailure('notFound'),
+  write: async () => asFailure('notFound'),
+  isSameText: () => false,
+  getText: () => '',
+  canReplaceText: () => true,
+  replaceText: () => undefined,
+}
+
 const BUFFER_WRITES: Record<string, Call> = {
+  open: (c) => c.vault.buffers!.open('lists/todo.txt', EDITOR),
   track: (c) => c.vault.buffers!.track(EMPTY_BUFFER),
   addFlushHandler: (c) => c.vault.buffers!.addFlushHandler(vi.fn(() => Promise.resolve())),
 }
@@ -369,6 +386,55 @@ describe('the registrations of a plugin in the open files', () => {
     context.subscriptions.disposeAll()
 
     expect(released).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('a file a plugin opens through the window', () => {
+  const openFile = () => {
+    const { context, buffers } = createContext(['vault:write'])
+    const opened = createOpenBuffer()
+    vi.mocked(buffers.open).mockReturnValue(opened)
+    const buffer = context.host.vault.buffers!.open('lists/todo.txt', EDITOR)
+    return { context, buffers, opened, buffer }
+  }
+
+  it('is opened in the name of the plugin', () => {
+    const { buffers } = openFile()
+
+    expect(buffers.open).toHaveBeenCalledExactlyOnceWith(
+      'md.numen.sample',
+      'lists/todo.txt',
+      EDITOR,
+    )
+  })
+
+  it('is written and closed when the plugin is disposed', () => {
+    const { context, opened } = openFile()
+
+    context.subscriptions.disposeAll()
+
+    expect(opened.close).toHaveBeenCalledOnce()
+    expect(opened.discard).not.toHaveBeenCalled()
+  })
+
+  it('stays with the plugin while its text cannot be written, and leaves it once closed', async () => {
+    const { context, opened, buffer } = openFile()
+    opened.close.mockResolvedValueOnce(false)
+
+    expect(await buffer.close()).toBe(false)
+    expect(context.plugin.identity.subscriptions).toHaveLength(1)
+
+    expect(await buffer.close()).toBe(true)
+    expect(context.plugin.identity.subscriptions).toHaveLength(0)
+  })
+
+  it('leaves the plugin once discarded', () => {
+    const { context, opened, buffer } = openFile()
+
+    buffer.discard()
+
+    expect(opened.discard).toHaveBeenCalledOnce()
+    expect(context.plugin.identity.subscriptions).toHaveLength(0)
   })
 })
 

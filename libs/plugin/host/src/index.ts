@@ -42,7 +42,8 @@ export {
   type BackgroundTask,
   type BackgroundTaskHost,
   type Backlink,
-  type BufferHost,
+  type BufferEditor,
+  type BufferState,
   type CommandAnswers,
   type CommandItem,
   type CommandWarns,
@@ -71,6 +72,7 @@ export {
   type NoteRelation,
   type NoteRef,
   type NoteTabState,
+  type OpenBuffer,
   type PromptTextOptions,
   type SelectOptionOptions,
   type PickerHost,
@@ -134,7 +136,7 @@ export {
   type PluginPaletteCommand,
   type WindowControls,
 } from './hosting'
-export { requireMountAccess } from './plugin-context'
+export { requireMountAccess, type WindowBuffers } from './plugin-context'
 export {
   createCustomTabKind,
   getReaderKindId,

@@ -14,6 +14,7 @@ import {
   type PluginHostDeps,
   type ProcessHost,
 } from '@numen/plugin-host'
+import { reportFailure, runInBackground } from '@numen/ui'
 import type { NoticeQueue } from '@numen/workbench'
 import type { HealthApi, PluginHostApi } from '@/entities/plugin'
 import type { SettingsStore } from '@/entities/settings'
@@ -59,14 +60,14 @@ export function createTabKindParts(deps: {
 }
 
 export function createTabActionParts(deps: {
-  readonly windowTabs: Pick<WindowTabs, 'tabs' | 'handle'>
+  readonly windowTabs: Pick<WindowTabs, 'tabs' | 'panes'>
 }): TabActionParts {
-  const { tabs, handle } = deps.windowTabs
+  const { tabs, panes } = deps.windowTabs
   return {
     openTab: tabs.openTabOfKind,
     openTabAdjacent: tabs.openTabAdjacentOfKind,
     navigateTab: tabs.navigateTab,
-    closeTab: (id) => handle.closeTab(id),
+    closeTab: (id) => runInBackground(panes.closeTab(id), reportFailure),
     getTabState: (id) => tabs.getTab(id)?.state,
   }
 }

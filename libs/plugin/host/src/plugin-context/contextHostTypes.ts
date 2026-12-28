@@ -4,6 +4,7 @@
 import type {
   AppInfo,
   BackgroundTaskHost,
+  BufferEditor,
   BufferHost,
   CommandRegistration,
   CommandsHost,
@@ -20,6 +21,7 @@ import type {
   LogHost,
   MountedView,
   NoticeHost,
+  OpenBuffer,
   PickerHost,
   DialogHost,
   ProcessHost,
@@ -127,12 +129,17 @@ interface ContextTabHost {
   readonly closeTab: (id: string) => void
 }
 
+/** The open files of a window. A file is opened for the plugin whose name the person sees at the quit. */
+export interface WindowBuffers extends Omit<BufferHost, 'open'> {
+  open(pluginId: string, path: string, editor: BufferEditor): OpenBuffer
+}
+
 /** The services that read and write the vault, and its search index; a service the window lacks answers undefined. */
 interface ContextVaultHost {
   readonly getNotes: () => VaultNotes | undefined
   readonly getRelations: () => VaultRelations | undefined
   readonly getFiles: () => VaultFiles | undefined
-  readonly getBuffers: () => BufferHost | undefined
+  readonly getBuffers: () => WindowBuffers | undefined
   readonly getVaults: () => VaultsHost | undefined
   readonly getTexts: (pluginId: string) => VaultTexts | undefined
   readonly getSearch: () => SearchHost | undefined

@@ -56,13 +56,13 @@ export function useScenario(deps: ScenarioDeps): ScenarioState {
 
 ## A scenario against ports, with no client
 
-`apps/desktop/notes/ui/src/features/file-conflict/model/noteFlush.ts`:
+`apps/desktop/notes/ui/src/features/file-conflict/model/bufferFlush.ts`:
 
-- `FlushedNotes` is the port the function needs, declared next to it.
-- `createNoteFlushHandler(notes)` returns the handler that writes the open notes when the window quits and answers one conflict for each note whose text could not be written.
+- The parameter is the port the function needs: `flush` and `getUnsaved` of the open files of the window.
+- `createBufferFlushHandler(buffers)` returns the handler that writes the open files when the window quits and answers one conflict for each file whose text could not be written.
 - The test, `quitFlush.test.ts`, passes the real open notes and checks the conflicts the flush shows.
 
-A scenario like this is a feature because it is something a person resolves, and it reads the note entity through a port instead of importing a sibling slice.
+A scenario like this is a feature because it is something a person resolves, and it reads the open files through a port and knows no slice that opens them.
 
 ## Wiring is `app`: hand a slice's state to a host contract
 

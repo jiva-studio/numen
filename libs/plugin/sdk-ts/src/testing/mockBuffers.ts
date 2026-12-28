@@ -9,12 +9,16 @@ export interface MockBufferHost extends BufferHost {
   flush(): Promise<void>
 }
 
-// createMockBufferHost builds a buffer host that tracks buffers and flush handlers in memory.
+// createMockBufferHost builds a buffer host that tracks buffers and flush handlers in memory. Its `open`
+// throws: the code that saves a file is the window's, and no part of the SDK.
 export function createMockBufferHost(): MockBufferHost {
   const tracked = new Set<FileBuffers>()
   const handlers = new Set<() => Promise<void>>()
   const release = (release: () => void): Disposable => ({ dispose: release })
   return {
+    open: (path) => {
+      throw new Error(`the mock buffer host cannot open ${path}`)
+    },
     track: (buffers) => {
       tracked.add(buffers)
       return release(() => tracked.delete(buffers))

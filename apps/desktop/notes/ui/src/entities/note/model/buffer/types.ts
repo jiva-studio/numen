@@ -1,38 +1,20 @@
 /**
- * Domain types for open notes and their storage.
+ * The open notes as the window draws them.
  */
-import type { Result } from '@numen/result'
-import type { NoteErrorCode, State } from './tabState'
-
-import type { NoteContents } from '../../lib/note'
-
-/**
- * What a read returned: the contents, or the code of why there are none.
- * A file that is not there is `notFound`.
- */
-export type NoteResult = Result<NoteContents, string>
-
-/**
- * What a write returned. A file that is gone is `notFound`. A file that
- * changed at every attempt is `changed`, and nothing was written to it.
- */
-export type WriteResult = Result<NoteContents, string>
+import type { BufferState } from '@numen/plugin-host'
+import type { NoteErrorCode } from './errorCode'
 
 /** One open note as the window draws it. */
 export interface OpenNote {
   readonly path: string
   readonly body: string
-  readonly state: State
+  readonly state: BufferState['status']
   readonly error: NoteErrorCode | null
   readonly isReadOnly: boolean
 }
 
 /** What the window hands the store of open notes, beside the vault itself. */
 export interface OpenNotesOptions {
-  /** Called when a note on screen is replaced by the content of its file. */
-  onReplaced?(this: void, path: string): void
   /** Whether the vault the notes are in cannot be written. */
   isReadOnly?(this: void): boolean
-  /** When it is now. */
-  now?(this: void): number
 }

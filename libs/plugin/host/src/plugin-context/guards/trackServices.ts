@@ -8,6 +8,7 @@ import type {
   DialogHost,
   EditorExtensionHost,
   LogHost,
+  OpenBuffer,
   ProcessHost,
   SlotHost,
   TaskHost,
@@ -21,6 +22,27 @@ export function trackFiles(files: VaultFiles | undefined, add: Track): VaultFile
   const watchDownloads = files?.watchDownloads?.bind(files)
   if (!files || !watchDownloads) return files
   return { ...files, watchDownloads: (handler) => add(watchDownloads(handler)) }
+}
+
+/** A file the plugin opened, written and closed when the plugin stops unless it closed before. */
+export function trackOpenBuffer(buffer: OpenBuffer, add: Track): OpenBuffer {
+  const tracked = add({
+    dispose: () => {
+      buffer.close().catch(() => undefined)
+    },
+  })
+  return {
+    ...buffer,
+    close: async () => {
+      const isClosed = await buffer.close()
+      if (isClosed) tracked.dispose()
+      return isClosed
+    },
+    discard: () => {
+      buffer.discard()
+      tracked.dispose()
+    },
+  }
 }
 
 export function trackVaults(vaults: VaultsHost | undefined, add: Track): VaultsHost | undefined {

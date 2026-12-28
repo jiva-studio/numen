@@ -1,12 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { FileBuffers } from '../src/buffers'
+import { asFailure } from '@numen/result'
+import type { BufferEditor, FileBuffers } from '../src/buffers'
 import { createMockBufferHost } from '../src/testing/mockBuffers'
 
 const createBuffers = (): FileBuffers => ({
   flush: vi.fn(async () => undefined),
 })
 
+const EDITOR: BufferEditor = {
+  read: async () => asFailure('notFound'),
+  write: async () => asFailure('notFound'),
+  isSameText: () => false,
+  getText: () => '',
+  canReplaceText: () => true,
+  replaceText: () => undefined,
+}
+
 describe('the mock buffer host', () => {
+  it('opens no file, since it cannot save one', () => {
+    expect(() => createMockBufferHost().open('a.txt', EDITOR)).toThrowError('a.txt')
+  })
+
   it('holds the buffers passed until they are release', () => {
     const host = createMockBufferHost()
     const buffers = createBuffers()

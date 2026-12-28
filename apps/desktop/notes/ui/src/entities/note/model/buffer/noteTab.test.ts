@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { getWriteDelay } from '@numen/ui'
-import { useOpenNotes, flattenOpenNotes } from './notes'
 import {
   createCustomTabKind,
   createPluginStyles,
@@ -12,8 +11,9 @@ import {
 } from '@numen/plugin-host'
 import { blank } from '@/testing/stubs'
 import { answerNotes, createNoteFiles, type NoteCore as Notes } from '@/testing/noteCore'
+import { openTestNotes } from '@/testing/openNotes'
 
-const openNotes = (core: Notes) => flattenOpenNotes(useOpenNotes(answerNotes(core)))
+const openNotes = (core: Notes) => openTestNotes(answerNotes(core))
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())

@@ -7,16 +7,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { asFailure, asValue } from '@numen/result'
 
-import { useOpenNotes, flattenOpenNotes } from '@/entities/note'
 import { answerNotes, type NoteAnswer } from '@/testing/noteCore'
+import { openTestNotes } from '@/testing/openNotes'
+import { createBufferFlushHandler } from './bufferFlush'
 import { createFileFlush, type Conflict, type FlushDeps } from './flush'
-import { createNoteFlushHandler } from './noteFlush'
 
 /** The note calls of the core the test answered last. */
 let notesApi = answerNotes({})
 
-const openNotes = (how?: Parameters<typeof useOpenNotes>[1]) =>
-  flattenOpenNotes(useOpenNotes(notesApi, how))
+const openNotes = () => openTestNotes(notesApi)
 
 type FlushResult = NonNullable<Parameters<FlushDeps['reportPendingWork']>[1]>
 
@@ -128,7 +127,7 @@ describe('a page requested to write its unsaved changes', () => {
     const fakeCore = createFakeCore(mockStream.read)
     const notes = openNotes()
     const going = createFileFlush(fakeCore.core)
-    going.addHandler(createNoteFlushHandler(notes))
+    going.addHandler(createBufferFlushHandler(notes.buffers))
     going.start().catch(rethrow)
 
     notes.open('Note.md')
@@ -152,7 +151,7 @@ describe('a page requested to write its unsaved changes', () => {
     const fakeCore = createFakeCore(mockStream.read)
     const notes = openNotes()
     const going = createFileFlush(fakeCore.core)
-    going.addHandler(createNoteFlushHandler(notes))
+    going.addHandler(createBufferFlushHandler(notes.buffers))
     going.start().catch(rethrow)
 
     notes.open('Note.md')
@@ -177,7 +176,7 @@ describe('a page requested to write its unsaved changes', () => {
     const fakeCore = createFakeCore(mockStream.read)
     const notes = openNotes()
     const going = createFileFlush(fakeCore.core)
-    going.addHandler(createNoteFlushHandler(notes))
+    going.addHandler(createBufferFlushHandler(notes.buffers))
     going.start().catch(rethrow)
 
     notes.open('Note.md')
@@ -196,7 +195,7 @@ describe('a page requested to write its unsaved changes', () => {
     const mockStream = createMockStream()
     const fakeCore = createFakeCore(mockStream.read)
     const going = createFileFlush(fakeCore.core)
-    going.addHandler(createNoteFlushHandler(openNotes()))
+    going.addHandler(createBufferFlushHandler(openNotes().buffers))
     going.start().catch(rethrow)
 
     mockStream.send({ token: '0', flush: true })
@@ -212,7 +211,7 @@ describe('a page holding text of a note whose file was deleted', () => {
     const fakeCore = createFakeCore(mockStream.read)
     const notes = openNotes()
     const going = createFileFlush(fakeCore.core)
-    going.addHandler(createNoteFlushHandler(notes))
+    going.addHandler(createBufferFlushHandler(notes.buffers))
     going.start().catch(rethrow)
 
     fakeCore.files.set('Gone.md', 'what was saved')
@@ -288,7 +287,7 @@ describe('a page holding text the file changed under', () => {
     const fakeCore = createFakeCore(mockStream.read)
     const notes = openNotes()
     const going = createFileFlush(fakeCore.core)
-    going.addHandler(createNoteFlushHandler(notes))
+    going.addHandler(createBufferFlushHandler(notes.buffers))
     const note = createConflict('Held.md')
     note.raise(going.raise)
 
@@ -642,7 +641,7 @@ describe('a page holding text the vault would not take', () => {
     const files = createRefusingVault(refusing)
     const notes = openNotes()
     const going = createFileFlush(fakeCore.core)
-    going.addHandler(createNoteFlushHandler(notes))
+    going.addHandler(createBufferFlushHandler(notes.buffers))
     going.start().catch(rethrow)
     notes.open('Tides.md')
     await settle()

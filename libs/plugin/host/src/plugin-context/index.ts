@@ -9,4 +9,5 @@ export type {
   ContextViewHost,
   ContextWorkHost,
   PluginContextHost,
+  WindowBuffers,
 } from './contextHostTypes'

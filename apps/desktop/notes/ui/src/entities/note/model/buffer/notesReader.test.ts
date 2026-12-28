@@ -3,11 +3,9 @@ import { asValue } from '@numen/result'
 import { getWriteDelay } from '@numen/ui'
 import { computed, watch } from 'vue'
 import { answerNotes, createNoteFiles, statFile, type NoteCore as Notes } from '@/testing/noteCore'
-import { useOpenNotes, flattenOpenNotes, type OpenNotesOptions } from './notes'
+import { openTestNotes } from '@/testing/openNotes'
 
-const openNotes = (core: Partial<Notes>, how?: OpenNotesOptions) => {
-  return flattenOpenNotes(useOpenNotes(answerNotes(core), how))
-}
+const openNotes = (core: Partial<Notes>) => openTestNotes(answerNotes(core))
 
 function rethrow(error: unknown): never {
   throw error
@@ -157,7 +155,6 @@ describe('an id the store does not hold', () => {
       error: null,
       isReadOnly: false,
     })
-    expect(notes.getRevision('ghost.md')).toBe('')
     expect(notes.getErrorMessage('ghost.md')).toBe('')
   })
 })
@@ -171,21 +168,6 @@ describe('a note with nothing wrong', () => {
     await settle()
 
     expect(notes.getErrorMessage('Heat.md')).toBe('')
-  })
-})
-
-describe('a note replaced by what its file holds', () => {
-  it('is announced by the path it remains at', async () => {
-    const { core, files } = createNoteFiles()
-    files.set('Heat.md', 'entropy grows')
-    const onReplaced = vi.fn<(path: string) => void>()
-    const notes = openNotes(core, { onReplaced })
-
-    notes.open('tab-1', 'Heat.md')
-    await settle()
-
-    expect(onReplaced).toHaveBeenCalledTimes(1)
-    expect(onReplaced).toHaveBeenCalledWith('Heat.md')
   })
 })
 

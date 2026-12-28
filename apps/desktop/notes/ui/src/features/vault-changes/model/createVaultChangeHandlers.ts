@@ -8,7 +8,7 @@ import type { PathRename } from '@/shared/lib/paths'
 /** What a change of the vault reaches in the window. */
 export interface VaultChangeDeps {
   editing: {
-    notes: {
+    buffers: {
       applyPathChanges: (paths: readonly string[], renamed: readonly PathRename[]) => void
     }
   }
@@ -41,7 +41,7 @@ export function createVaultChangeHandlers(deps: VaultChangeDeps) {
       }
       // A change that names no file is a reload, and what is known of the shown vault may have changed too.
       if (changed.length === 0 && renamed.length === 0) runInBackground(loadVaults(), reportFailure)
-      editing.notes.applyPathChanges(paths, renamed)
+      editing.buffers.applyPathChanges(paths, renamed)
       // Every open tab on a moved or renamed file is navigated to the new path.
       for (const one of renamed) {
         runInBackground(navigation.leavePath(one.from, one.to), (error) =>

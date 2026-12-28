@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asFailure } from '@numen/result'
 import { getWriteDelay } from '@numen/ui'
 import { answerNotes, createNoteFiles, type NoteCore as Notes } from '@/testing/noteCore'
-import { useOpenNotes, flattenOpenNotes } from './notes'
+import { openTestNotes } from '@/testing/openNotes'
 
-const openNotes = (core: Partial<Notes>) => flattenOpenNotes(useOpenNotes(answerNotes(core)))
+const openNotes = (core: Partial<Notes>) => openTestNotes(answerNotes(core))
 
 /** The timer of the machine, kept from the fake timers of the tests. */
 const turn = globalThis.setTimeout

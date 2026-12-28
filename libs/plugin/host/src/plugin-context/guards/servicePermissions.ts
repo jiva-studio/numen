@@ -258,6 +258,7 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
       createEdit: requirePermissionsResult(WRITE),
     },
     buffers: {
+      open: requirePermissions(WRITE),
       track: requirePermissions(WRITE),
       addFlushHandler: requirePermissions(WRITE),
     },

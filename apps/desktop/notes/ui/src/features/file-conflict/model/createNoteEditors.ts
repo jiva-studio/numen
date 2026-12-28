@@ -10,9 +10,10 @@ import {
 } from '@/entities/note'
 import type { QuitApi } from '@/entities/window'
 import type { WindowTabs } from '@/entities/tab'
+import { createOpenBuffers } from '@/shared/model/buffer'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import { createFileFlush } from './flush'
-import { createNoteFlushHandler } from './noteFlush'
+import { createBufferFlushHandler } from './bufferFlush'
 
 /** The calls the notes are read, written and made through, and the quit of the window. */
 interface NoteEditorsApi {
@@ -47,14 +48,16 @@ function createNoteStore(notes: OpenNotes, windowTabs: Pick<WindowTabs, 'tabs'>)
 }
 
 export function createNoteEditors({ api, log, windowTabs, isReadOnly }: NoteEditorsDeps) {
-  const notes = flattenOpenNotes(useOpenNotes(api.notes, isReadOnly ? { isReadOnly } : {}))
+  const buffers = createOpenBuffers()
+  const notes = flattenOpenNotes(useOpenNotes(api.notes, buffers, isReadOnly ? { isReadOnly } : {}))
   const noteMaking = createNoteWriter(api.noteMaking, log.getWriter('made'))
   const fileFlush = createFileFlush(api.quit)
-  fileFlush.addHandler(createNoteFlushHandler(notes))
+  fileFlush.addHandler(createBufferFlushHandler(buffers))
 
   const store = createNoteStore(notes, windowTabs)
 
   return {
+    buffers,
     notes,
     making: noteMaking,
     fileFlush,

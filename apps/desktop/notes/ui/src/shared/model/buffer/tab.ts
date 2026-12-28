@@ -1,15 +1,15 @@
 /**
- * Pure state machine transitions and effects for note tab editing and auto-save.
+ * Pure state machine transitions and effects of one open file: its editing and its auto-save.
  */
+import type { FileText } from '@numen/plugin-host'
 import { getWriteDelay } from '@numen/ui'
+import type { PathRename } from '@/shared/lib/paths'
 import {
   isDirty,
   getState,
   RETRYABLE_ERRORS,
   type Effect,
   type Event,
-  type Move,
-  type NoteBaseline,
   type ReadResult,
   type Tab,
   type Transition,
@@ -26,7 +26,7 @@ export const applyTabEvent = (tab: Tab, event: Event): Transition => {
     case 'read':
       return applyRead(tab, event)
     case 'edited':
-      return applyEdit(tab, event)
+      return applyEdit(tab, event.at)
     case 'checked':
       return applyCheck(tab, event.written)
     case 'written':
@@ -70,13 +70,13 @@ const applyBody = (tab: Tab, body: string, revision: string | null): Transition 
   effects: body === tab.editorText ? [] : [{ kind: 'replace', body }],
 })
 
-const getBaseline = (tab: Tab): NoteBaseline | null =>
+const getBaseline = (tab: Tab): FileText | null =>
   // Stryker disable next-line ConditionalExpression: Unsaved transitions require non-null written.
   tab.savedText === null || tab.revision === null
     ? null
-    : { prose: tab.savedText, stat: tab.revision }
+    : { text: tab.savedText, at: tab.revision }
 
-const beginWrite = (tab: Tab, baseline: NoteBaseline | null): Transition => ({
+const beginWrite = (tab: Tab, baseline: FileText | null): Transition => ({
   tab: { ...tab, pendingWrite: tab.editorText, hasPendingWrite: false },
   effects: [
     {
@@ -119,12 +119,11 @@ const isRetryable = (tab: Tab): boolean =>
   // Stryker disable next-line ConditionalExpression: RETRYABLE_ERRORS.includes(null) evaluates to false.
   tab.savedText !== null && tab.error !== null && RETRYABLE_ERRORS.includes(tab.error)
 
-const applyEdit = (tab: Tab, edit: { body: string; at: number }): Transition => {
-  const { body, at: editTime } = edit
-  if (getState(tab) === 'loading') return keepTab({ ...tab, editorText: body })
+const applyEdit = (tab: Tab, editTime: number): Transition => {
+  if (getState(tab) === 'loading') return keepTab({ ...tab, isEdited: true })
   const error = isRetryable(tab) ? null : tab.error
   const since = tab.since ?? editTime
-  const next: Tab = { ...tab, editorText: body, since, error }
+  const next: Tab = { ...tab, isEdited: true, since, error }
   return {
     tab: next,
     effects: [{ kind: 'startTimer', after: getWriteDelay(since, editTime) }],
@@ -140,16 +139,16 @@ const applyTimer = (tab: Tab): Transition => {
   return keepTab(tab)
 }
 
-const applyCheck = (tab: Tab, written: NoteBaseline | null): Transition =>
+const applyCheck = (tab: Tab, written: FileText | null): Transition =>
   keepTab({
     ...tab,
     unansweredText: null,
-    ...(written ? { savedText: written.prose, revision: written.stat } : {}),
+    ...(written ? { savedText: written.text, revision: written.at } : {}),
   })
 
 const applyMissingFile = (tab: Tab, path: string): Transition => {
   const unwritten: Tab = { ...tab, pendingWrite: null, hasPendingWrite: false }
-  // A note renamed while its write was in flight is missing only at its old path.
+  // A file renamed while its write was in flight is missing only at its old path.
   if (path !== tab.path) return beginWrite(unwritten, getBaseline(unwritten))
   return keepTab({ ...unwritten, isDeleted: true, since: null })
 }
@@ -186,7 +185,7 @@ const applyWrite = (tab: Tab, answer: WriteResult): Transition => {
 
 const applyChange = (
   tab: Tab,
-  change: { readonly paths: readonly string[]; readonly renamed: readonly Move[] },
+  change: { readonly paths: readonly string[]; readonly renamed: readonly PathRename[] },
 ): Transition => {
   const { paths, renamed } = change
   const went = renamed.find((one) => one.from === tab.path)

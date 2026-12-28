@@ -1,13 +1,18 @@
 /**
  * The files open in a plugin's tabs, as a plugin is given the means to see them written out.
  */
-import { isUnsavedBuffersError, type BufferHost } from '@numen/plugin-host'
+import { isUnsavedBuffersError, type WindowBuffers } from '@numen/plugin-host'
+import type { OpenBuffers } from '@/shared/model/buffer'
 import type { Conflict, createFileFlush, FlushHandler } from './flush'
 
-/** The file flush through which the open files are written and queried. */
+/** The open files of the window, and the file flush through which the others are written and queried. */
 export interface BufferHostDeps {
+  readonly buffers: Pick<OpenBuffers, 'open'>
   readonly fileFlush: Pick<ReturnType<typeof createFileFlush>, 'addHandler'>
 }
+
+const getConflictName = (pluginId: string, name: string): string =>
+  pluginId === '' ? name : `${pluginId}: ${name}`
 
 function settleUnsaved(flush: () => Promise<void>): FlushHandler {
   return async () => {
@@ -16,7 +21,7 @@ function settleUnsaved(flush: () => Promise<void>): FlushHandler {
     } catch (error) {
       if (!isUnsavedBuffersError(error)) throw error
       return error.unsaved.map((one): Conflict => ({
-        note: error.pluginId === '' ? one.name : `${error.pluginId}: ${one.name}`,
+        note: getConflictName(error.pluginId, one.name),
         keep: one.keep,
         take: one.take,
       }))
@@ -24,10 +29,12 @@ function settleUnsaved(flush: () => Promise<void>): FlushHandler {
   }
 }
 
-export function createBufferHost({ fileFlush }: BufferHostDeps): BufferHost {
+export function createBufferHost({ buffers, fileFlush }: BufferHostDeps): WindowBuffers {
   return {
-    track: (buffers) => {
-      const removeHandler = fileFlush.addHandler(settleUnsaved(buffers.flush))
+    open: (pluginId, path, editor) =>
+      buffers.open({ path, editor, getName: (at) => getConflictName(pluginId, at) }),
+    track: (tracked) => {
+      const removeHandler = fileFlush.addHandler(settleUnsaved(tracked.flush))
       return {
         dispose: () => {
           removeHandler()

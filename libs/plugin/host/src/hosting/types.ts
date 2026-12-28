@@ -5,7 +5,6 @@ import type {
   AppInfo,
   Disposable,
   BackgroundTaskHost,
-  BufferHost,
   CommandAnswers,
   CommandItem,
   CommandWarns,
@@ -35,6 +34,7 @@ import type {
 import type { Manifest } from '@numen/core-client'
 import type { ContributionMatch } from '../loading'
 import type { AnyTabKind, NoteBuffer, NoteReader, NoteWriter, SourceReader } from '../tab-kinds'
+import type { WindowBuffers } from '../plugin-context'
 import type { DeclaredSlotEntry, DeclaredSlotPoint, SlotCommandLook, SlotLayout } from '../slots'
 import type { WhenValues, WhenReader } from '../when'
 import type { HealthReports } from '../pluginHealth'
@@ -235,7 +235,7 @@ export interface HostVault {
   readonly getRelations: () => VaultRelations | undefined
   readonly getFiles: () => VaultFiles | undefined
   readonly getVaults: () => VaultsHost | undefined
-  readonly getBuffers: () => BufferHost | undefined
+  readonly getBuffers: () => WindowBuffers | undefined
   readonly getTexts: (pluginId: string) => VaultTexts | undefined
   readonly getSearch: () => SearchHost | undefined
   readonly getHistory: () => HistoryHost | undefined

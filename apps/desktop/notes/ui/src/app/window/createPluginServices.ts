@@ -108,7 +108,7 @@ export function createPluginBackgroundTasks(deps: PluginBackgroundTasksDeps): Ba
 
 /** What the services a plugin is given that the window owns are made from. */
 export interface WindowOwnedServicesDeps {
-  readonly editing: Pick<VaultServices['editing'], 'fileFlush' | 'notes'>
+  readonly editing: Pick<VaultServices['editing'], 'buffers' | 'fileFlush' | 'notes'>
   readonly window: Pick<VaultServices['window'], 'tasks'>
   readonly vaults: Pick<VaultServices['vaults'], 'vaultList'>
   readonly cloud?: Readonly<Ref<readonly CloudVault[]>> | undefined
@@ -121,7 +121,7 @@ export interface WindowOwnedServicesDeps {
 export function createWindowOwnedServices(deps: WindowOwnedServicesDeps) {
   const { editing, window, vaults, hostPort, cloud, refreshCloud } = deps
   return {
-    buffers: createBufferHost({ fileFlush: editing.fileFlush }),
+    buffers: createBufferHost({ buffers: editing.buffers, fileFlush: editing.fileFlush }),
     noteBuffer: editing.notes,
     taskList: window.tasks,
     backgroundTasks: deps.backgroundTasks,

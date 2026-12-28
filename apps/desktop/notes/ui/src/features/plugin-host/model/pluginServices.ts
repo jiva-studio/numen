@@ -4,13 +4,13 @@
 import { computed, type Ref, type ShallowRef } from 'vue'
 import type {
   BackgroundTaskHost,
-  BufferHost,
   CommandsHost,
   NoteRef,
   VaultFiles,
   VaultNotes,
   VaultRelations,
   VaultsHost,
+  WindowBuffers,
   WindowHost,
   WorkspaceFiles,
   WorkspaceHost,
@@ -31,7 +31,7 @@ export interface PluginServices {
   readonly notes: VaultNotes
   readonly relations: VaultRelations
   readonly files: VaultFiles
-  readonly buffers: BufferHost
+  readonly buffers: WindowBuffers
   readonly noteBuffer: NoteBuffer
   readonly commands: CommandsHost
   readonly vaults: VaultsHost

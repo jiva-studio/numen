@@ -14,7 +14,7 @@ vi.mock('@numen/ui', async (importOriginal) => ({
 const createDeps = (leavePath: (from: string, to: string) => Promise<void>) => {
   const writeMessage = vi.fn()
   const deps = {
-    editing: { notes: { applyPathChanges: vi.fn() } },
+    editing: { buffers: { applyPathChanges: vi.fn() } },
     navigation: { leavePath },
     renames: createEmitter<readonly PathRename[]>(),
     notifyPlugins: vi.fn(),
@@ -50,7 +50,10 @@ describe('a change of the vault', () => {
     createVaultChangeHandlers(deps).onVaultChanged(['notes/a.md'], [])
 
     expect(leavePath).not.toHaveBeenCalled()
-    expect(deps.editing.notes.applyPathChanges).toHaveBeenCalledExactlyOnceWith(['notes/a.md'], [])
+    expect(deps.editing.buffers.applyPathChanges).toHaveBeenCalledExactlyOnceWith(
+      ['notes/a.md'],
+      [],
+    )
     expect(deps.notifyPlugins).toHaveBeenCalledExactlyOnceWith({
       paths: ['notes/a.md'],
       renamed: [],
@@ -63,10 +66,10 @@ describe('a change of the vault', () => {
     const handlers = createVaultChangeHandlers(deps)
 
     handlers.onVaultChanged([], [], [])
-    expect(deps.editing.notes.applyPathChanges).toHaveBeenCalledExactlyOnceWith([], [])
+    expect(deps.editing.buffers.applyPathChanges).toHaveBeenCalledExactlyOnceWith([], [])
 
     handlers.onVaultChanged([], [{ from: 'a.md', to: 'b.md' }], ['talks/b.mp3'])
-    expect(deps.editing.notes.applyPathChanges).toHaveBeenCalledWith(
+    expect(deps.editing.buffers.applyPathChanges).toHaveBeenCalledWith(
       [],
       [{ from: 'a.md', to: 'b.md' }],
     )
@@ -127,7 +130,7 @@ describe('a change of the text versions of a file', () => {
       paths: ['talks/b.mp3'],
       renamed: [],
     })
-    expect(deps.editing.notes.applyPathChanges).not.toHaveBeenCalled()
+    expect(deps.editing.buffers.applyPathChanges).not.toHaveBeenCalled()
   })
 
   it('is passed to the plugins together with the files that changed', () => {

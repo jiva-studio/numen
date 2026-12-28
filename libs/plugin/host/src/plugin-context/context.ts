@@ -39,6 +39,7 @@ import {
   trackEditorExtensions,
   trackFiles,
   trackLogs,
+  trackOpenBuffer,
   trackProcesses,
   trackSlots,
   trackTasks,
@@ -46,7 +47,7 @@ import {
   trackWindow,
 } from './guards/trackServices'
 import type { PluginParts } from '../host'
-import type { PluginContextHost } from './contextHostTypes'
+import type { PluginContextHost, WindowBuffers } from './contextHostTypes'
 
 function trackSubscription(subscriptions: SubscriptionList, disposable: Disposable): Disposable {
   subscriptions.add(disposable)
@@ -69,8 +70,9 @@ function wrapUnsavedFlush(pluginId: string, flush: () => Promise<void>): () => P
   }
 }
 
-function createBuffers(pluginId: string, buffers: BufferHost, add: Track): BufferHost {
+function createBuffers(pluginId: string, buffers: WindowBuffers, add: Track): BufferHost {
   return {
+    open: (path, editor) => trackOpenBuffer(buffers.open(pluginId, path, editor), add),
     track: (open) =>
       add(
         buffers.track(

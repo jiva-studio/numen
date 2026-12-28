@@ -120,10 +120,11 @@ export interface PluginTabs {
   open?(kind: string, at?: string): Promise<string> | void
   // Brings the most recently active tab of the kind to the front and navigates it to `path`; opens a tab of that kind at `path` when none is open.
   navigate?(kind: string, path: string): Promise<string> | void
+  // Closes the tab as the person does: a tab whose text could not be saved stays open.
   close(id: string): void
 }
 
-// PluginVault is what a plugin reads and writes of the vault.
+// PluginVault is what a plugin reads and writes of the vault. A service the window does not offer is absent.
 export interface PluginVault {
   readonly notes?: VaultNotes
   readonly relations?: VaultRelations

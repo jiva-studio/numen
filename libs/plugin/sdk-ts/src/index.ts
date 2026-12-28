@@ -80,7 +80,14 @@ export type {
   NoteEditorViewProps,
 } from './views'
 export { isUnsavedBuffersError, UnsavedBuffersError } from './buffers'
-export type { UnsavedBuffer, FileBuffers, BufferHost } from './buffers'
+export type {
+  UnsavedBuffer,
+  FileBuffers,
+  BufferEditor,
+  BufferState,
+  OpenBuffer,
+  BufferHost,
+} from './buffers'
 export type {
   Selector,
   TextSegment,

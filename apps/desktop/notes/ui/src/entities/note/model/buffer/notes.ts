@@ -1,252 +1,112 @@
 /**
- * The notes the window has open, and what turns the state model.
- *
- * Coordinates open note tabs, executing reads, writes, timers, and holding note state.
+ * The notes the window has open, by the id of the tab each is open in.
  */
-import { shallowReactive } from 'vue'
-import { getMonotonicNow } from '@numen/ui'
-import {
-  openTab,
-  getState,
-  isUnsavedTab,
-  applyTabEvent,
-  type Effect,
-  type Event,
-  type Tab,
-} from './tab'
+import { shallowReactive, shallowRef, type ShallowRef } from 'vue'
+import type { OpenBuffer } from '@numen/plugin-host'
+import type { OpenBuffers } from '@/shared/model/buffer'
+import { convertErrorCode } from './errorCode'
+import { createNoteEditor, type NoteBufferApi } from './noteEditor'
 import type { OpenNote, OpenNotesOptions } from './types'
-import { createNoteQueue, type NoteBufferApi } from './queue'
-import { createConflictCoordinator } from './conflict'
+import { ERROR_MESSAGES } from './words'
 
-export * from './types'
-
-interface NoteStoreContext {
-  tabs: Map<string, Tab>
-  bodies: Map<string, string>
-  readings: Map<string, number>
-  closeCallbacks: Map<string, ((removed: boolean) => void)[]>
-  queue: ReturnType<typeof createNoteQueue>
-  onReplaced: (path: string) => void
-  dispatch: (id: string, event: Event) => void
+/** A note in the store: its open file, and the text on screen. */
+interface StoredNote {
+  readonly buffer: OpenBuffer
+  readonly body: ShallowRef<string>
 }
 
-function answerClosing(context: NoteStoreContext, id: string, removed: boolean): void {
-  const waiting = context.closeCallbacks.get(id) ?? []
-  context.closeCallbacks.delete(id)
-  for (const answer of waiting) answer(removed)
-}
+type StoredNotes = Map<string, StoredNote>
 
-function discardTab(context: NoteStoreContext, id: string): void {
-  const tab = context.tabs.get(id)
-  if (tab) context.readings.set(id, tab.reading)
-  context.queue.discard(id)
-  context.tabs.delete(id)
-  context.bodies.delete(id)
-  answerClosing(context, id, true)
-}
-
-// Stryker disable all: effects handled by queue do not overlap with outer effect switch.
-function executeQueueEffect(context: NoteStoreContext, id: string, effect: Effect): boolean {
-  const { queue, dispatch } = context
-  switch (effect.kind) {
-    case 'read':
-      queue.read(id, effect.path, effect.generation).catch(() =>
-        dispatch(id, {
-          kind: 'read',
-          generation: effect.generation,
-          answer: { kind: 'error', error: 'unreachable' },
-        }),
-      )
-      return true
-    case 'write':
-      queue
-        .write(id, effect)
-        .catch(() => dispatch(id, { kind: 'written', answer: { kind: 'unanswered' } }))
-      return true
-    case 'startTimer':
-      queue.startTimer(id, effect.after)
-      return true
-    case 'cancelTimer':
-      queue.cancelTimer(id)
-      return true
-    default:
-      return false
-  }
-}
-// Stryker restore all
-
-function executeEffect(context: NoteStoreContext, id: string, effect: Effect): void {
-  if (executeQueueEffect(context, id, effect)) return
-  switch (effect.kind) {
-    case 'replace':
-      context.bodies.set(id, effect.body)
-      // Stryker disable next-line OptionalChaining: applyTabTransition stores next.tab before executing effects.
-      context.onReplaced(context.tabs.get(id)?.path ?? id)
-      return
-    // Stryker disable next-line StringLiteral: keepOpen is checked at transition level, no-op in effect execution.
-    case 'keepOpen':
-      return
-    case 'close':
-      discardTab(context, id)
-      return
-    default:
-      // The queue effects are carried out above.
-      return
-  }
-}
-
-function applyTabTransition(
-  context: NoteStoreContext,
-  id: string,
-  next: ReturnType<typeof applyTabEvent>,
-): void {
-  context.tabs.set(id, next.tab)
-  for (const effect of next.effects) executeEffect(context, id, effect)
-
-  const isKeptOpen = next.effects.some((effect) => effect.kind === 'keepOpen')
-  const isWriting = next.tab.pendingWrite !== null
-  if (isKeptOpen && !isWriting) answerClosing(context, id, false)
-
-  if (next.tab.pendingWrite === null) context.queue.resolveFlush(id)
-}
-
-function createNoteStoreContext(
+function createNoteOpening(
+  notes: StoredNotes,
   api: NoteBufferApi,
-  tabs: Map<string, Tab>,
-  bodies: Map<string, string>,
-  onReplaced: (path: string) => void,
+  buffers: Pick<OpenBuffers, 'open'>,
 ) {
-  const closeCallbacks = new Map<string, ((removed: boolean) => void)[]>()
-
-  const context: NoteStoreContext = {
-    tabs,
-    bodies,
-    readings: new Map(),
-    closeCallbacks,
-    queue: createNoteQueue({
-      api,
-      dispatch: (id, event) => dispatch(id, event),
-      hasTab: (id) => tabs.has(id),
-      resumeClosing: (id) => {
-        if (closeCallbacks.has(id)) dispatch(id, { kind: 'resumeClose' })
-      },
-    }),
-    onReplaced,
-    // Stryker disable next-line ArrowFunction: context.dispatch is only used by queue fallback.
-    dispatch: (id, event) => dispatch(id, event),
-  }
-
-  function dispatch(id: string, event: Event): void {
-    const tab = tabs.get(id)
-    if (!tab) return
-    applyTabTransition(context, id, applyTabEvent(tab, event))
-  }
-
-  return { context, dispatch }
-}
-
-function createNoteOpening(context: NoteStoreContext) {
-  const { tabs, readings, closeCallbacks } = context
-  const getNextReading = (id: string): number => (readings.get(id) ?? 0) + 1
-
-  const close = (id: string): Promise<boolean> =>
-    new Promise((isDone) => {
-      if (!tabs.has(id)) return isDone(true)
-      const waiting = closeCallbacks.get(id)
-      if (waiting) {
-        // A close already under way answers this one too.
-        waiting.push(isDone)
-        return
-      }
-      closeCallbacks.set(id, [isDone])
-      context.dispatch(id, { kind: 'close' })
+  const open = (id: string, path: string = id): void => {
+    if (notes.has(id)) return
+    const body = shallowRef('')
+    const buffer = buffers.open({
+      path,
+      editor: createNoteEditor(api, body),
+      getName: () => id,
+      onClosed: () => notes.delete(id),
     })
+    notes.set(id, { buffer, body })
+  }
+
+  /** Closes a note without writing it, when its file was moved to the trash. */
+  const discard = (id: string): void => notes.get(id)?.buffer.discard()
 
   return {
-    open: (id: string, path: string = id) => {
-      if (!tabs.has(id)) applyTabTransition(context, id, openTab(path, getNextReading(id)))
+    open,
+    reload: (id: string, path: string = id): void => {
+      if (notes.get(id)?.buffer.state.value.hasUnsavedText) return
+      discard(id)
+      open(id, path)
     },
-    reload: (id: string, path: string = id) => {
-      const tab = tabs.get(id)
-      if (tab && isUnsavedTab(tab)) return
-      discardTab(context, id)
-      applyTabTransition(context, id, openTab(path, getNextReading(id)))
-    },
-    close,
-    /** Closes a note without writing it, when its file was moved to the trash. */
-    discard: (id: string): void => discardTab(context, id),
+    close: (id: string): Promise<boolean> => notes.get(id)?.buffer.close() ?? Promise.resolve(true),
+    discard,
   }
 }
 
-function createNoteQueries(context: NoteStoreContext, isReadOnly: () => boolean) {
-  const { tabs, bodies } = context
-  const hasUnsavedText = (id: string): boolean => {
-    const tab = tabs.get(id)
-    return tab !== undefined && isUnsavedTab(tab)
+function createNoteEditing(notes: StoredNotes) {
+  return {
+    setBody: (id: string, body: string): void => {
+      const note = notes.get(id)
+      if (!note) return
+      note.body.value = body
+      note.buffer.recordEdit()
+    },
+    save: (id: string): void => notes.get(id)?.buffer.save(),
+    flushPending: (id: string): Promise<void> => notes.get(id)?.buffer.flush() ?? Promise.resolve(),
+    keep: (id: string): void => notes.get(id)?.buffer.keep(),
+    take: (id: string): void => notes.get(id)?.buffer.take(),
   }
+}
+
+function createNoteQueries(notes: StoredNotes, isReadOnly: () => boolean) {
+  const getState = (id: string) => notes.get(id)?.buffer.state.value
 
   return {
-    getPath: (id: string): string => tabs.get(id)?.path ?? id,
-    has: (id: string): boolean => tabs.has(id),
-    getRevision: (id: string): string => tabs.get(id)?.revision ?? '',
+    getPath: (id: string): string => getState(id)?.path ?? id,
+    has: (id: string): boolean => notes.has(id),
     getOpenNote: (id: string): OpenNote => {
-      const tab = tabs.get(id)
+      const state = getState(id)
       return {
-        path: tab?.path ?? '',
-        body: bodies.get(id) ?? '',
-        state: tab ? getState(tab) : 'loading',
-        error: tab?.error ?? null,
+        path: state?.path ?? '',
+        body: notes.get(id)?.body.value ?? '',
+        state: state?.status ?? 'loading',
+        error: state?.error ? convertErrorCode(state.error) : null,
         isReadOnly: isReadOnly(),
       }
     },
-    getOpenIds: (): readonly string[] => [...tabs.keys()],
+    getOpenIds: (): readonly string[] => [...notes.keys()],
     /** Whether the note has text that a failed write or a deleted file left out of the vault. */
-    hasUnsavedText,
-    getUnsavedTabs: (): readonly string[] => [...tabs.keys()].filter(hasUnsavedText),
+    hasUnsavedText: (id: string): boolean => getState(id)?.hasUnsavedText ?? false,
+    getErrorMessage: (id: string): string => {
+      const error = getState(id)?.error
+      return error ? ERROR_MESSAGES[convertErrorCode(error)] : ''
+    },
   }
 }
 
-function createNoteEditing(
-  context: NoteStoreContext,
-  getOpenIds: () => readonly string[],
-  now: () => number,
+export function useOpenNotes(
+  api: NoteBufferApi,
+  buffers: Pick<OpenBuffers, 'open'>,
+  how: OpenNotesOptions = {},
 ) {
-  const { bodies, queue, dispatch } = context
+  const notes: StoredNotes = shallowReactive(new Map<string, StoredNote>())
 
   return {
-    setBody: (id: string, body: string) => {
-      bodies.set(id, body)
-      dispatch(id, { kind: 'edited', body, at: now() })
-    },
-    save: (id: string) => dispatch(id, { kind: 'save' }),
-    flushPending: queue.flushPending,
-    /** Writes what every open note holds, trying again the notes an error stopped. */
-    flush: async (): Promise<void> => {
-      await Promise.all(getOpenIds().map(queue.flushPending))
-    },
+    opening: createNoteOpening(notes, api, buffers),
+    editing: createNoteEditing(notes),
+    queries: createNoteQueries(notes, how.isReadOnly ?? (() => false)),
   }
-}
-
-export function useOpenNotes(api: NoteBufferApi, how: OpenNotesOptions = {}) {
-  // Without a listener, a replaced body needs no notification.
-  const onReplaced = how.onReplaced ?? (() => undefined)
-  const now = how.now ?? getMonotonicNow
-
-  const tabs = shallowReactive(new Map<string, Tab>())
-  const bodies = shallowReactive(new Map<string, string>())
-  const { context, dispatch } = createNoteStoreContext(api, tabs, bodies, onReplaced)
-
-  const noteOpening = createNoteOpening(context)
-  const noteQueries = createNoteQueries(context, how.isReadOnly ?? (() => false))
-  const noteEditing = createNoteEditing(context, noteQueries.getOpenIds, now)
-  const conflicts = createConflictCoordinator(dispatch, (id) => tabs.get(id), noteQueries.getOpenIds)
-
-  return { opening: noteOpening, editing: noteEditing, conflicts, queries: noteQueries }
 }
 
 type OpenNotes = ReturnType<typeof useOpenNotes>
 
 /** The open notes as one object of the functions of all parts, as a plugin is handed them. */
-export function flattenOpenNotes({ opening, editing, conflicts, queries }: OpenNotes) {
-  return { ...opening, ...editing, ...conflicts, ...queries }
+export function flattenOpenNotes({ opening, editing, queries }: OpenNotes) {
+  return { ...opening, ...editing, ...queries }
 }

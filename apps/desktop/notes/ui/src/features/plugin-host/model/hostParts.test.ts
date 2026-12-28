@@ -1,5 +1,6 @@
 /** The small parts the window makes the host of its plugins from. */
 import { describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { ReportedError } from '@numen/result'
 import { ref } from 'vue'
 import { SLOT, type ProcessHost } from '@numen/plugin-host'
@@ -194,6 +195,30 @@ describe('the search menu, host parts, host port and row change subscriber', () 
 
     expect(menu.getEntries(target)).toStrictEqual([])
     expect(getEntries).toHaveBeenCalledWith(SLOT.paletteSearchResult, target)
+  })
+
+  it('closes a tab for a plugin only once its text is saved', async () => {
+    const windowTabs = createTestTabs()
+    const answers = [false, true]
+    windowTabs.kinds.registerKinds([
+      {
+        kind: 'form',
+        open: () => ({ title: 'Tides' }),
+        pane: {},
+        getTitle: () => 'Tides',
+        events: { onClose: () => Promise.resolve(answers.shift() ?? true) },
+      },
+    ])
+    const id = await windowTabs.tabs.openTabOfKind('form', 'Tides')
+    const { closeTab } = createTabActionParts({ windowTabs })
+
+    closeTab(id)
+    await flushPromises()
+    expect(windowTabs.tabs.getTab(id)).not.toBeNull()
+
+    closeTab(id)
+    await flushPromises()
+    expect(windowTabs.tabs.getTab(id)).toBeNull()
   })
 
   it('registers tab kinds without display, reads tab state, and exposes vault and task service parts', async () => {
