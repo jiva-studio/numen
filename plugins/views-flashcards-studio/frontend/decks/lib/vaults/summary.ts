@@ -3,7 +3,7 @@
  * there is no number.
  */
 import type { VaultCardsDue } from '../vault/types'
-import { t } from '../../../lib/t'
+import { getErrorText, t } from '../../../lib/t'
 
 /**
  * A count, which is nothing while it is on its way, or a sentence where no
@@ -16,7 +16,7 @@ export type VaultSummary =
 /** The summary of a vault, and a count on its way while the vault has not been named by one. */
 export function getVaultSummary(vault: VaultCardsDue | null): VaultSummary {
   if (vault?.isIndexing) return { kind: 'detail', text: t('review.indexing') }
-  if (vault?.unread) return { kind: 'detail', text: vault.unread }
+  if (vault?.unread) return { kind: 'detail', text: getErrorText({ message: vault.unread }) }
   if (!vault?.isCounted) return { kind: 'due', due: null }
   return { kind: 'due', due: vault.totals.due + vault.totals.new }
 }

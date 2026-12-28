@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -39,7 +40,7 @@ func (b *Backend) newReviewHandler() *reviewHandler {
 }
 
 // WatchCardsDue sends the vaults the installation contains, then the count of each as it is
-// computed. A vault that cannot be counted is sent with no count and the error.
+// computed. A vault that cannot be counted is sent with no count and the key of the reason.
 func (h *reviewHandler) WatchCardsDue(
 	ctx context.Context, _ *api.WatchCardsDueRequest, send func(*api.WatchCardsDueResponse) error,
 ) error {
@@ -55,6 +56,9 @@ func (h *reviewHandler) WatchCardsDue(
 
 func (h *reviewHandler) countVault(ctx context.Context, v domain.Vault) *api.WatchCardsDueResponse {
 	counted := vaultcount.Count(ctx, h.getHostVault(v.ID).Index, h.getFlashReview().Counts.CardsDue, v)
+	if counted.Failure != nil && ctx.Err() == nil {
+		slog.WarnContext(ctx, "count the cards of the vault", "vault", v.ID, "error", counted.Failure)
+	}
 	return reviewwire.NewCountedResponse(counted, h.newTitler(ctx, v))
 }
 

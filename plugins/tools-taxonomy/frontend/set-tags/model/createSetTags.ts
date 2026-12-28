@@ -1,4 +1,10 @@
-import type { Api, CommandRegistration, PickerHost, PickerItem } from '@numen/plugin-sdk'
+import {
+  ReportedError,
+  type Api,
+  type CommandRegistration,
+  type PickerHost,
+  type PickerItem,
+} from '@numen/plugin-sdk'
 import type { SetTagsRequest, SetTagsResult, TagList, TagsByPath } from '../../types'
 import { getPickerState } from '../lib/pickerState'
 import { getErrorText, t } from '../../lib/t'
@@ -26,7 +32,7 @@ export function createSetTags(deps: SetTagsDeps): CommandRegistration {
       const paths = [note.path, ...note.others]
       const getColor = (tag: string): string => `var(--numen-tag-${getTagColor(tag)})`
       const listed = await deps.api.call<Record<string, never>, TagList>('GetTags', {})
-      if (!listed.ok) throw new Error(getErrorText(listed.error))
+      if (!listed.ok) throw new ReportedError(getErrorText(listed.error))
 
       let nextWrite = 0
       let appliedWrite = 0

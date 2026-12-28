@@ -186,18 +186,10 @@ func TestAPIErrorPaths(t *testing.T) {
 	failing.vault.Err = errors.New("the host is not answering")
 	web := failing.serve(t)
 
-	cases := []struct {
-		method string
-		want   string
-	}{
-		{api.MethodGetTagMap, "get the tag map"},
-		{api.MethodGetTags, "get the tags"},
-		{api.MethodSetTags, "set the tags"},
-	}
-	for _, c := range cases {
-		status, body := postWithVault(t, web, c.method, "garden", "{}")
-		if status == http.StatusOK || !strings.Contains(string(body), c.want) {
-			t.Errorf("%s error = %d %s, want error containing %q", c.method, status, body, c.want)
+	for _, method := range []string{api.MethodGetTagMap, api.MethodGetTags, api.MethodSetTags} {
+		status, body := postWithVault(t, web, method, "garden", "{}")
+		if status == http.StatusOK || !strings.Contains(string(body), "error.internal") {
+			t.Errorf("%s error = %d %s, want error.internal", method, status, body)
 		}
 	}
 
@@ -205,7 +197,7 @@ func TestAPIErrorPaths(t *testing.T) {
 	store := failingRecentStore{Store: folder, err: errors.New("recent read failed")}
 	recentWeb := newPluginOver(t, testsupport.NewGarden(nil), folder, store).serve(t)
 	status, body := postWithVault(t, recentWeb, api.MethodGetTags, "garden", "{}")
-	if status == http.StatusOK || !strings.Contains(string(body), "get the recent tags") {
-		t.Errorf("GetTags recent error = %d %s, want error containing %q", status, body, "get the recent tags")
+	if status == http.StatusOK || !strings.Contains(string(body), "error.internal") {
+		t.Errorf("GetTags recent error = %d %s, want error containing %q", status, body, "error.internal")
 	}
 }

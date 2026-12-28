@@ -28,7 +28,8 @@ type SetTagsRequest struct {
 	Toggles []string `json:"toggles"`
 }
 
-// NoteTags is the tags a note has after SetTags, or why it was not written.
+// NoteTags is the tags a note has after SetTags. Error is the key of the sentence that says why
+// the note was not written.
 type NoteTags struct {
 	Path  string   `json:"path"`
 	Tags  []string `json:"tags"`

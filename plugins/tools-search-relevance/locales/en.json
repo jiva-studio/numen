@@ -33,6 +33,12 @@
   "probe.above": "Best match {similarity} — above the threshold (passes)",
   "probe.below": "Best match {similarity} — below the threshold",
   "error.notReady": "the plugin is not ready",
+  "error.invalidThreshold": "the threshold must be above 0 and at most 1",
+  "error.modelChanged": "the embedding model changed; try again",
+  "error.noVault": "no vault is open",
+  "error.noSearchModel": "no search model is configured",
+  "error.modelFailed": "the embedding model could not answer",
+  "error.internal": "internal error",
   "task.calibrate": "Calibrating the search",
   "plugin.description": "Sets how similar a note must be to your search to appear in the results"
 }
