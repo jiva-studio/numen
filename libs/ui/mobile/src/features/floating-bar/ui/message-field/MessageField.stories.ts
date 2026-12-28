@@ -479,13 +479,22 @@ export const GrowsWithTheLettersThatAppear: Story = {
     await hearFrame(LONG_TEXT)
     await expect(field.clientHeight).toBeLessThan(height * 2)
     const rooms: number[] = []
+    // Asking every letter for its animation takes longer than a frame, so it is done once.
+    const letters = getLetters(canvasElement).flatMap((letter) =>
+      letter.getAnimations().map((animation) => ({ letter, animation })),
+    )
+    let sampledAt = performance.now()
     while (canvasElement.querySelector('.dictation-preview')) {
-      const last = getLetters(canvasElement)
-        .filter((letter) => getProgress(letter) > 0.2)
-        .at(-1)
-      if (last) rooms.push(getRoomUnder(last))
+      const last = letters.findLast(
+        ({ animation }) => (animation.effect?.getComputedTiming().progress ?? 0) > 0.2,
+      )?.letter
+      // The letters go on while the page is busy and the field cannot, so a look after a pause tells nothing.
+      const isOnTime = performance.now() - sampledAt < 100
+      sampledAt = performance.now()
+      if (last && isOnTime) rooms.push(getRoomUnder(last))
       await waitForLayout()
     }
+    await expect(rooms).not.toHaveLength(0)
     await expect(Math.min(...rooms)).toBeGreaterThanOrEqual(room - 2)
     await expect(Math.max(...rooms)).toBeLessThan(room + 54)
     await expectFullFieldAtItsEnd(field, 'once every letter is there')

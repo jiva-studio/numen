@@ -33,13 +33,14 @@ export function useTypedLines(
 ): void {
   let handle = 0
 
-  function showLines([shown, next, ...later]: readonly TextGrowth[]): void {
-    grow(next && shown?.height)
-    if (!next) return
-    handle = timer.start(
-      () => showLines([next, ...later]),
-      next.startAt - LINE_LEAD - getMonotonicNow(),
-    )
+  // A page that was busy past the time of several lines shows all of them at once.
+  function showLines(growth: readonly TextGrowth[]): void {
+    const shownUntil = getMonotonicNow() + LINE_LEAD
+    const next = growth.findIndex(({ startAt }, index) => index > 0 && startAt > shownUntil)
+    grow(growth[next - 1]?.height)
+    const line = growth[next]
+    if (!line) return
+    handle = timer.start(() => showLines(growth.slice(next - 1)), line.startAt - shownUntil)
   }
 
   watch(
