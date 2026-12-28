@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Builds the library for the targets named as Go names them, such as linux_amd64, into library/ of the plugin: a shared
+# library for a computer, a static one for Android. Android needs ANDROID_NDK_HOME.
+set -euo pipefail
+cd "$(dirname "$0")"
+[ -d upstream ] || ./fetch-upstream.sh
+
+for target in "$@"; do
+	kind=cdylib
+	case "$target" in
+		android_arm64) triple=aarch64-linux-android kind=staticlib file=libnumen_speech.a ;;
+		android_amd64) triple=x86_64-linux-android kind=staticlib file=libnumen_speech.a ;;
+		linux_amd64) triple=x86_64-unknown-linux-gnu file=libnumen_speech.so ;;
+		linux_arm64) triple=aarch64-unknown-linux-gnu file=libnumen_speech.so ;;
+		darwin_amd64) triple=x86_64-apple-darwin file=libnumen_speech.dylib ;;
+		darwin_arm64) triple=aarch64-apple-darwin file=libnumen_speech.dylib ;;
+		windows_amd64) triple=x86_64-pc-windows-msvc file=numen_speech.dll ;;
+		windows_arm64) triple=aarch64-pc-windows-msvc file=numen_speech.dll ;;
+		*) echo "no such target: $target" >&2 && exit 1 ;;
+	esac
+	if [ "${target%_*}" = android ]; then
+		bin=$(echo "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin)
+		linker=CARGO_TARGET_$(echo "$triple" | tr a-z- A-Z_)_LINKER
+		export "$linker=$bin/${triple}24-clang"
+	fi
+	cargo rustc --locked --release --lib --target "$triple" --crate-type "$kind"
+	mkdir -p "../library/$target"
+	cp "target/$triple/release/$file" "../library/$target/$file"
+done
