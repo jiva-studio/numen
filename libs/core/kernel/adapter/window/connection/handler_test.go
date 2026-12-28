@@ -470,8 +470,6 @@ type fixedTitles []manifest.Operation
 
 func (t fixedTitles) ListOperationTitles() []manifest.Operation { return t }
 
-func (fixedTitles) GetEnglishOperationTitle(operation string) string { return operation }
-
 func TestListProviderConnectionTypesReturnsTheTitlesOfTheOperations(t *testing.T) {
 	handler := newHandler(newKeys())
 	deps := connections.NewDeps(&memoryRepository{}, getTypes(), newKeys(), fixedUses{}, testsupport.NoDetection{})

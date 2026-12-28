@@ -20,10 +20,11 @@ type CommandID struct {
 	Command  string
 }
 
-// Item is one thing a command with items runs over.
+// Item is one thing a command with items runs over. Params are the values of Title where it is a key.
 type Item struct {
 	ID     string
 	Title  string
+	Params map[string]string
 	Detail string
 }
 
@@ -119,7 +120,7 @@ func (u ListItems) listFileItems(ctx context.Context, entry plugin.CommandEntry,
 	items := make([]Item, 0, len(listed))
 	parts := u.list.commands.GetParts(entry.PluginID)
 	for _, one := range listed {
-		items = append(items, Item{ID: one.ID, Title: one.Title, Detail: parts.Name})
+		items = append(items, Item{ID: one.ID, Title: one.Title, Params: one.Params, Detail: parts.Name})
 	}
 	return ItemList{Items: items}
 }

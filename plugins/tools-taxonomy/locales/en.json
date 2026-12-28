@@ -2,6 +2,7 @@
   "tags.title": "Tags",
   "tags.placeholder": "Tag",
   "tags.create": "Create {name}",
+  "error.noVault": "the request names no vault",
   "tags.noteCount": "{count, plural, one {# note} other {# notes}}",
   "plugin.description": "Reads and sets the tags of notes in their frontmatter, finds notes by tag in queries and lists the tags for agents",
   "command.tags.set": "Set tags",

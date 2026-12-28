@@ -56,7 +56,7 @@ func TestAFunctionOfAPluginNotInTheCatalogIsUnknown(t *testing.T) {
 	_, err := parseOver(`shelved("east")`, searchquery.GetBuiltinCatalog())
 
 	parseError, ok := errors.AsType[*searchquery.ParseError](err)
-	if !ok || !hasProblem(parseError.Problems, "Unknown function shelved") {
+	if !ok || !hasProblem(writeSentences(parseError.Problems), "Unknown function shelved") {
 		t.Errorf("err = %v, want an unknown function", err)
 	}
 }

@@ -68,23 +68,6 @@ func (r *ConnectionTypes) ListOperationTitles() []manifest.Operation {
 	return titles
 }
 
-// GetEnglishOperationTitle returns the English title ListOperationTitles has for the operation, and its name where no
-// enabled plugin titles it.
-func (r *ConnectionTypes) GetEnglishOperationTitle(operation string) string {
-	for _, discovered := range r.host.ListPlugins() {
-		plugin, isEnabled := r.host.GetPlugin(discovered.Manifest.ID)
-		if !isEnabled {
-			continue
-		}
-		for _, declared := range plugin.Manifest.Contributes.Operations {
-			if declared.Name == operation {
-				return plugin.EnglishTexts.GetText(declared.Title)
-			}
-		}
-	}
-	return operation
-}
-
 // GetType returns the type with the id, and false where no enabled plugin declares it.
 func (r *ConnectionTypes) GetType(typeID string) (connection.Type, bool) {
 	pluginID, localID, isValid := manifest.SplitConnectionTypeID(typeID)

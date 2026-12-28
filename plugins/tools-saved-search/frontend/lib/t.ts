@@ -1,4 +1,4 @@
-import { createErrorText } from '@numen/plugin-sdk'
+import { createErrorText, SEARCH_PROBLEM_TEXTS } from '@numen/plugin-sdk'
 import { createTranslator } from '@numen/ui'
 import en from '../../locales/en.json'
 
@@ -8,3 +8,20 @@ export const t = createTranslator({
 })
 
 export const getErrorText = createErrorText(t, en)
+
+const getSearchProblemText = createErrorText(
+  createTranslator(SEARCH_PROBLEM_TEXTS),
+  SEARCH_PROBLEM_TEXTS.en,
+)
+
+/** A problem as the plugin names it: a key of its own texts or of SEARCH_PROBLEM_TEXTS, or a sentence. */
+export interface ProblemText {
+  readonly message: string
+  readonly params?: Readonly<Record<string, string>>
+  readonly suggestion?: string
+}
+
+export function getProblemText({ message, params = {}, suggestion = '' }: ProblemText): string {
+  const problem = getErrorText({ message: getSearchProblemText({ message, params }), params })
+  return suggestion === '' ? problem : t('problem.suggestion', { problem, suggestion })
+}

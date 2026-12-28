@@ -2,10 +2,11 @@
  * Wire adapter for the plugin's relevance service: each call of the panel's client is one JSON method.
  */
 import { createApi, type Api, type ApiError } from '@numen/plugin-sdk'
+import { getErrorText } from '../../lib/t'
 import { SERVICE, type FloorClient, type Methods } from './relevance'
 
 function createFailure(error: ApiError): Error {
-  return new Error(`[${error.code}] ${error.message}`)
+  return new Error(`[${error.code}] ${getErrorText(error)}`)
 }
 
 /** The client of the panel over the methods of the relevance service. */

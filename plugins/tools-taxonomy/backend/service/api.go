@@ -31,7 +31,7 @@ func mountAPI(s *server.Server, cache *tagcache.Caches, setter *settags.UseCase,
 func getRequestVault(ctx context.Context) (domain.VaultID, error) {
 	id := host.GetRequestVault(server.GetHeader(ctx))
 	if id == "" {
-		return "", server.NewAPIError(server.CodeFailedPrecondition, "the request names no vault")
+		return "", server.NewAPIError(server.CodeFailedPrecondition, "error.noVault")
 	}
 	return id, nil
 }

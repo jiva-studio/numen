@@ -10,8 +10,6 @@ type OperationTitles struct{}
 
 func (OperationTitles) ListOperationTitles() []manifest.Operation { return nil }
 
-func (OperationTitles) GetEnglishOperationTitle(operation string) string { return operation }
-
 // RerankRows is the Reranking setting of an installation that runs no plugin: it has no row.
 type RerankRows struct{}
 

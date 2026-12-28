@@ -3,6 +3,7 @@
   "task.waitForModels": "Waiting for the models",
   "task.loadModels": "Loading the models",
   "command.transcribe": "transcribing {path}",
+  "command.onThisDevice": "On this device · {model}",
   "error.alreadyTranscribing": "{path}: the recording is already being transcribed",
   "plugin.description": "Offline speech-to-text transcription for WAV, MP3, FLAC and M4A recordings",
   "command.file.createText": "Transcribe",

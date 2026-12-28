@@ -6,7 +6,7 @@ import (
 	_ "embed"
 	"encoding/json"
 
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/protocol/texts"
 )
 
 //go:embed en.json
@@ -14,11 +14,11 @@ var englishFile string
 
 // GetEnglishText returns the English sentence of a key of the core. A text that is not a key is returned as it is.
 func GetEnglishText(text string, params map[string]string) string {
-	var texts manifest.EnglishTexts
-	if err := json.Unmarshal([]byte(englishFile), &texts); err != nil {
+	var english map[string]string
+	if err := json.Unmarshal([]byte(englishFile), &english); err != nil {
 		return text
 	}
-	if sentence, isKey := texts.FindSentence(text, params); isKey {
+	if sentence, isKey := texts.FindSentence(english, text, params); isKey {
 		return sentence
 	}
 	return text

@@ -12,6 +12,7 @@
   "task.readText": "Чтение текста из {file}",
   "command.extractText": "Извлечение текстового слоя из {file}",
   "error.fileNotOnDevice": "Этого файла нет на этом устройстве.",
+  "error.pathRequired": "Не указан путь к файлу",
   "error.encrypted": "Этот PDF зашифрован.",
   "error.notPDF": "Этот файл не открывается как PDF.",
   "plugin.description": "Просмотр документов PDF с выделениями и ссылками на фрагменты",

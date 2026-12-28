@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -60,7 +61,7 @@ func TestAQueryThatFailsEndsWithItsProblemsAndNoResults(t *testing.T) {
 	reranked := w.readFinalPage(t, owner, w.start(t, owner, `words("x").rerank()`))
 
 	want := []searchrundomain.Problem{{Line: 1, Column: 1, Message: "unknown function mening", Suggestion: "meaning"}}
-	if !slices.Equal(parsed.Record.Errors, want) || parsed.TotalResults != 0 {
+	if !reflect.DeepEqual(parsed.Record.Errors, want) || parsed.TotalResults != 0 {
 		t.Errorf("parse problems %+v with %d results, want %+v", parsed.Record.Errors, parsed.TotalResults, want)
 	}
 	if len(reranked.Record.Errors) != 1 || reranked.Record.Errors[0].Message != "1:12: no reranker" || reranked.TotalResults != 0 {
@@ -206,7 +207,7 @@ func TestASearchForAPersonShowsATaskThatCancelsIt(t *testing.T) {
 	shown[0].Cancel()
 
 	page := w.readFinalPage(t, owner, id)
-	if len(page.Record.Errors) != 1 || page.Record.Errors[0].Message != "the search was canceled" {
+	if len(page.Record.Errors) != 1 || page.Record.Errors[0].Message != "searchQuery.canceled" {
 		t.Fatalf("problems %+v, want the cancellation", page.Record.Errors)
 	}
 	if left := w.tasks.list(); len(left) != 0 {

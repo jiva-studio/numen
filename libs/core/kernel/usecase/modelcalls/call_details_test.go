@@ -61,11 +61,7 @@ func (p purposeProvider) Call(
 	return p.Provider.Call(ctx, operation, call, payload, send)
 }
 
-type operationTitles map[string]string
-
-func (t operationTitles) GetEnglishOperationTitle(operation string) string { return t[operation] }
-
-func TestTheProviderIsCalledForTheOperationWithTheConnection(t *testing.T) {
+func TestTheProviderIsCalledForTheConnection(t *testing.T) {
 	s := newSetup(t, modelcalltest.CompleteOperation)
 	recorded := &purposes{source: s.world.Source}
 	s.calls = newCalls(s.world, s.getConnections(), recorded)
@@ -74,24 +70,7 @@ func TestTheProviderIsCalledForTheOperationWithTheConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []plugindomain.Purpose{{Text: "lease.useConnection", Params: map[string]string{"operation": "llm.complete", "name": "First"}}}
-	if got := recorded.getList(); !reflect.DeepEqual(got, want) {
-		t.Errorf("purposes = %q, want %q", got, want)
-	}
-}
-
-func TestTheProviderIsCalledForTheTitleOfTheOperation(t *testing.T) {
-	s := newSetup(t, modelcalltest.CompleteOperation)
-	recorded := &purposes{source: s.world.Source}
-	connections := s.getConnections()
-	connections.Titles = operationTitles{modelcalltest.CompleteOperation: "Complete text"}
-	s.calls = newCalls(s.world, connections, recorded)
-
-	if _, err := s.complete(t); err != nil {
-		t.Fatal(err)
-	}
-
-	want := []plugindomain.Purpose{{Text: "lease.useConnection", Params: map[string]string{"operation": "Complete text", "name": "First"}}}
+	want := []plugindomain.Purpose{{Text: "lease.useConnection", Params: map[string]string{"name": "First"}}}
 	if got := recorded.getList(); !reflect.DeepEqual(got, want) {
 		t.Errorf("purposes = %q, want %q", got, want)
 	}

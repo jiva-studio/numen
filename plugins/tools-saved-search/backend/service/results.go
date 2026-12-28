@@ -102,7 +102,7 @@ func newResultsResponse(notePath string, state refresh.State) api.GetResultsResp
 	response := api.GetResultsResponse{
 		Path: notePath, Title: state.Definition.Title, Query: state.Definition.Query,
 		ComputedAt: formatTime(record.ComputedAt), FailedAt: "", Failure: record.Failure, IsStale: state.IsStale,
-		IsRunning: state.IsRunning, Order: api.Order(record.Order), Results: []api.Result{}, Warnings: []string{}, Errors: []api.Problem{},
+		IsRunning: state.IsRunning, Order: api.Order(record.Order), Results: []api.Result{}, Warnings: []string{}, Errors: []api.QueryProblem{},
 	}
 	if record.FailedAt != nil {
 		response.FailedAt = formatTime(*record.FailedAt)

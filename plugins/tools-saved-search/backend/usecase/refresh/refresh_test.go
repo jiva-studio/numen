@@ -231,7 +231,7 @@ func TestRunOfANoteWithoutAQueryBlockRecordsTheProblem(t *testing.T) {
 	w.runDueSearches(t)
 
 	record := w.readRecord(t, stormsID)
-	if len(record.Errors) != 1 || record.Errors[0].Message != "the note has no numen-query block" {
+	if len(record.Errors) != 1 || record.Errors[0].Message != "problem.noBlock" {
 		t.Fatalf("errors = %+v, want the missing block", record.Errors)
 	}
 	if record.Errors[0].Line != 1 || record.Errors[0].Column != 1 || len(record.Results) != 0 || !isAt(record.FailedAt, getStartTime()) {

@@ -94,7 +94,7 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 func (h *histories) getArchive(ctx context.Context, requested string) (*archive.Archive, error) {
 	id := host.GetRequestVault(server.GetHeader(ctx))
 	if id == "" || id != domain.VaultID(requested) {
-		return nil, server.NewAPIError(server.CodeFailedPrecondition, "the request must name the vault of the window")
+		return nil, server.NewAPIError(server.CodeFailedPrecondition, "error.invalidRequest")
 	}
 	return h.vaults.GetArchive(ctx, requested), nil
 }

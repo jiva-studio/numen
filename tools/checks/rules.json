@@ -624,6 +624,25 @@
       "workspace": true
     },
     {
+      "name": "go/literal-text",
+      "paths": [
+        "**/*.go",
+        "**/go.mod",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "plugin",
+        "slow"
+      ],
+      "selftest": "structure/go/literal-text/check_test.go",
+      "runner": "go",
+      "target": "literal-text",
+      "workspace": true
+    },
+    {
       "name": "go/loggers",
       "paths": [
         "libs/core/kernel/**",

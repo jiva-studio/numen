@@ -4,7 +4,6 @@ package searchnote
 
 import (
 	"errors"
-	"fmt"
 	"path"
 	"strings"
 
@@ -16,11 +15,11 @@ import (
 const NoteType domain.NoteType = "search"
 
 const (
-	problemNoBlock     = "the note has no " + Language + " block"
-	problemSecondBlock = "the note has more than one " + Language + " block"
-	problemEmptyBlock  = "the " + Language + " block is empty"
-	problemNotASearch  = "the note is not a saved search (type: %s)"
-	problemFrontmatter = "the frontmatter is not valid YAML"
+	problemNoBlock     = "problem.noBlock"
+	problemSecondBlock = "problem.secondBlock"
+	problemEmptyBlock  = "problem.emptyBlock"
+	problemNotASearch  = "problem.notASearch"
+	problemFrontmatter = "problem.invalidFrontmatter"
 	firstColumn        = 1
 	firstLine          = 1
 )
@@ -38,10 +37,12 @@ type Definition struct {
 }
 
 // Problem is a reason the note cannot run. Line and Column count from 1 over the query; a problem of the
-// note outside its query is at line 1, column 1.
+// note outside its query is at line 1, column 1. Message is a key of the locale files of the plugin with the values
+// of Params.
 type Problem struct {
 	Line, Column int
 	Message      string
+	Params       map[string]string
 }
 
 // Read reads a saved search from the bytes of its note.
@@ -49,22 +50,22 @@ func Read(stat domain.FileStat, raw []byte) (Definition, []Problem) {
 	note := markdown.Parse(stat, raw)
 	definition := Definition{ID: note.ID, Title: getTitle(note, stat.Path), Query: ""}
 	if note.Type != NoteType {
-		return definition, []Problem{newProblem(fmt.Sprintf(problemNotASearch, note.Type))}
+		return definition, []Problem{newProblem(problemNotASearch, map[string]string{"type": string(note.Type)})}
 	}
 	doc, err := markdown.Open(raw)
 	if err != nil {
-		return definition, []Problem{newProblem(problemFrontmatter)}
+		return definition, []Problem{newProblem(problemFrontmatter, nil)}
 	}
 	blocks := findQueryBlocks(doc.Body())
 	switch {
 	case len(blocks) == 0:
-		return definition, []Problem{newProblem(problemNoBlock)}
+		return definition, []Problem{newProblem(problemNoBlock, nil)}
 	case len(blocks) > 1:
-		return definition, []Problem{newProblem(problemSecondBlock)}
+		return definition, []Problem{newProblem(problemSecondBlock, nil)}
 	}
 	definition.Query = blocks[0].getText()
 	if strings.TrimSpace(definition.Query) == "" {
-		return definition, []Problem{newProblem(problemEmptyBlock)}
+		return definition, []Problem{newProblem(problemEmptyBlock, nil)}
 	}
 	return definition, nil
 }
@@ -74,8 +75,8 @@ func IsSearch(stat domain.FileStat, raw []byte) bool {
 	return markdown.Parse(stat, raw).Type == NoteType
 }
 
-func newProblem(message string) Problem {
-	return Problem{Line: firstLine, Column: firstColumn, Message: message}
+func newProblem(message string, params map[string]string) Problem {
+	return Problem{Line: firstLine, Column: firstColumn, Message: message, Params: params}
 }
 
 func getTitle(note domain.Note, notePath string) string {

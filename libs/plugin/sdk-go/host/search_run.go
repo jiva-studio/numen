@@ -5,6 +5,7 @@ import (
 	"time"
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/texts"
 )
 
 // SearchPriority orders the searches waiting to run.
@@ -59,14 +60,24 @@ type SearchState struct {
 }
 
 // SearchProblem is an error of a query. Line and Column count from 1 and are zero without a position; EndLine
-// and EndColumn are the last character of a problem that covers more than one, else zero.
+// and EndColumn are the last character of a problem that covers more than one, else zero. GetSearchProblemText
+// returns the English sentence of Message and Params.
 //
 //numen:api
 type SearchProblem struct {
 	Line, Column       int
 	EndLine, EndColumn int
 	Message            string
+	Params             map[string]string
 	Suggestion         string
+}
+
+// GetSearchProblemText returns the English sentence of a problem of a query, for a tool of agents. A message that
+// is not a key is returned as it is.
+//
+//numen:api
+func GetSearchProblemText(message string, params map[string]string) string {
+	return texts.GetSearchProblemText(message, params)
 }
 
 // SearchRerank is the connection that answered one rerank stage.
@@ -147,7 +158,7 @@ func readSearchState(s *v1.SearchState) SearchState {
 	for i, p := range s.GetErrors() {
 		problems[i] = SearchProblem{
 			Line: int(p.GetLine()), Column: int(p.GetColumn()), EndLine: int(p.GetEndLine()), EndColumn: int(p.GetEndColumn()),
-			Message: p.GetMessage(), Suggestion: p.GetSuggestion(),
+			Message: p.GetMessage(), Params: p.GetParams(), Suggestion: p.GetSuggestion(),
 		}
 	}
 	reranks := make([]SearchRerank, len(s.GetReranks()))

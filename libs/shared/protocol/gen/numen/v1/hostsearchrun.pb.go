@@ -467,8 +467,11 @@ type SearchProblem struct {
 	// A name of the language close to the one written, empty for none.
 	Suggestion string `protobuf:"bytes,4,opt,name=suggestion,proto3" json:"suggestion,omitempty"`
 	// The last character of a problem that covers more than one, zero otherwise.
-	EndLine       int32 `protobuf:"varint,5,opt,name=end_line,json=endLine,proto3" json:"end_line,omitempty"`
-	EndColumn     int32 `protobuf:"varint,6,opt,name=end_column,json=endColumn,proto3" json:"end_column,omitempty"`
+	EndLine   int32 `protobuf:"varint,5,opt,name=end_line,json=endLine,proto3" json:"end_line,omitempty"`
+	EndColumn int32 `protobuf:"varint,6,opt,name=end_column,json=endColumn,proto3" json:"end_column,omitempty"`
+	// The values of the parameters of message, where it is a key of the locale
+	// files in libs/shared/protocol/texts.
+	Params        map[string]string `protobuf:"bytes,7,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -543,6 +546,13 @@ func (x *SearchProblem) GetEndColumn() int32 {
 		return x.EndColumn
 	}
 	return 0
+}
+
+func (x *SearchProblem) GetParams() map[string]string {
+	if x != nil {
+		return x.Params
+	}
+	return nil
 }
 
 type SearchRerank struct {
@@ -927,7 +937,7 @@ const file_numen_v1_hostsearchrun_proto_rawDesc = "" +
 	"\x05floor\x18\r \x01(\x01R\x05floor\x12)\n" +
 	"\x10index_generation\x18\x0e \x01(\tR\x0findexGeneration\"$\n" +
 	"\x0eSearchProgress\x12\x12\n" +
-	"\x04step\x18\x01 \x01(\tR\x04step\"\xaf\x01\n" +
+	"\x04step\x18\x01 \x01(\tR\x04step\"\xa7\x02\n" +
 	"\rSearchProblem\x12\x12\n" +
 	"\x04line\x18\x01 \x01(\x05R\x04line\x12\x16\n" +
 	"\x06column\x18\x02 \x01(\x05R\x06column\x12\x18\n" +
@@ -937,7 +947,11 @@ const file_numen_v1_hostsearchrun_proto_rawDesc = "" +
 	"suggestion\x12\x19\n" +
 	"\bend_line\x18\x05 \x01(\x05R\aendLine\x12\x1d\n" +
 	"\n" +
-	"end_column\x18\x06 \x01(\x05R\tendColumn\"y\n" +
+	"end_column\x18\x06 \x01(\x05R\tendColumn\x12;\n" +
+	"\x06params\x18\a \x03(\v2#.numen.v1.SearchProblem.ParamsEntryR\x06params\x1a9\n" +
+	"\vParamsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"y\n" +
 	"\fSearchRerank\x12'\n" +
 	"\x0fconnection_name\x18\x01 \x01(\tR\x0econnectionName\x12\x1d\n" +
 	"\n" +
@@ -980,7 +994,7 @@ func file_numen_v1_hostsearchrun_proto_rawDescGZIP() []byte {
 	return file_numen_v1_hostsearchrun_proto_rawDescData
 }
 
-var file_numen_v1_hostsearchrun_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_numen_v1_hostsearchrun_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_numen_v1_hostsearchrun_proto_goTypes = []any{
 	(*StartSearchRequest)(nil),          // 0: numen.v1.StartSearchRequest
 	(*StartSearchResponse)(nil),         // 1: numen.v1.StartSearchResponse
@@ -995,35 +1009,37 @@ var file_numen_v1_hostsearchrun_proto_goTypes = []any{
 	(*ListSearchFunctionsRequest)(nil),  // 10: numen.v1.ListSearchFunctionsRequest
 	(*ListSearchFunctionsResponse)(nil), // 11: numen.v1.ListSearchFunctionsResponse
 	(*SearchFunction)(nil),              // 12: numen.v1.SearchFunction
-	(Priority)(0),                       // 13: numen.v1.Priority
-	(ErrorCode)(0),                      // 14: numen.v1.ErrorCode
-	(*SearchResult)(nil),                // 15: numen.v1.SearchResult
+	nil,                                 // 13: numen.v1.SearchProblem.ParamsEntry
+	(Priority)(0),                       // 14: numen.v1.Priority
+	(ErrorCode)(0),                      // 15: numen.v1.ErrorCode
+	(*SearchResult)(nil),                // 16: numen.v1.SearchResult
 }
 var file_numen_v1_hostsearchrun_proto_depIdxs = []int32{
-	13, // 0: numen.v1.StartSearchRequest.priority:type_name -> numen.v1.Priority
-	14, // 1: numen.v1.StartSearchResponse.error:type_name -> numen.v1.ErrorCode
-	14, // 2: numen.v1.GetSearchResponse.error:type_name -> numen.v1.ErrorCode
+	14, // 0: numen.v1.StartSearchRequest.priority:type_name -> numen.v1.Priority
+	15, // 1: numen.v1.StartSearchResponse.error:type_name -> numen.v1.ErrorCode
+	15, // 2: numen.v1.GetSearchResponse.error:type_name -> numen.v1.ErrorCode
 	4,  // 3: numen.v1.GetSearchResponse.search:type_name -> numen.v1.SearchState
 	5,  // 4: numen.v1.SearchState.progress:type_name -> numen.v1.SearchProgress
-	15, // 5: numen.v1.SearchState.results:type_name -> numen.v1.SearchResult
+	16, // 5: numen.v1.SearchState.results:type_name -> numen.v1.SearchResult
 	6,  // 6: numen.v1.SearchState.errors:type_name -> numen.v1.SearchProblem
 	7,  // 7: numen.v1.SearchState.reranks:type_name -> numen.v1.SearchRerank
-	14, // 8: numen.v1.DeleteSearchResponse.error:type_name -> numen.v1.ErrorCode
-	14, // 9: numen.v1.ListSearchFunctionsResponse.error:type_name -> numen.v1.ErrorCode
-	12, // 10: numen.v1.ListSearchFunctionsResponse.functions:type_name -> numen.v1.SearchFunction
-	0,  // 11: numen.v1.HostSearchRunService.StartSearch:input_type -> numen.v1.StartSearchRequest
-	2,  // 12: numen.v1.HostSearchRunService.GetSearch:input_type -> numen.v1.GetSearchRequest
-	8,  // 13: numen.v1.HostSearchRunService.DeleteSearch:input_type -> numen.v1.DeleteSearchRequest
-	10, // 14: numen.v1.HostSearchRunService.ListSearchFunctions:input_type -> numen.v1.ListSearchFunctionsRequest
-	1,  // 15: numen.v1.HostSearchRunService.StartSearch:output_type -> numen.v1.StartSearchResponse
-	3,  // 16: numen.v1.HostSearchRunService.GetSearch:output_type -> numen.v1.GetSearchResponse
-	9,  // 17: numen.v1.HostSearchRunService.DeleteSearch:output_type -> numen.v1.DeleteSearchResponse
-	11, // 18: numen.v1.HostSearchRunService.ListSearchFunctions:output_type -> numen.v1.ListSearchFunctionsResponse
-	15, // [15:19] is the sub-list for method output_type
-	11, // [11:15] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	13, // 8: numen.v1.SearchProblem.params:type_name -> numen.v1.SearchProblem.ParamsEntry
+	15, // 9: numen.v1.DeleteSearchResponse.error:type_name -> numen.v1.ErrorCode
+	15, // 10: numen.v1.ListSearchFunctionsResponse.error:type_name -> numen.v1.ErrorCode
+	12, // 11: numen.v1.ListSearchFunctionsResponse.functions:type_name -> numen.v1.SearchFunction
+	0,  // 12: numen.v1.HostSearchRunService.StartSearch:input_type -> numen.v1.StartSearchRequest
+	2,  // 13: numen.v1.HostSearchRunService.GetSearch:input_type -> numen.v1.GetSearchRequest
+	8,  // 14: numen.v1.HostSearchRunService.DeleteSearch:input_type -> numen.v1.DeleteSearchRequest
+	10, // 15: numen.v1.HostSearchRunService.ListSearchFunctions:input_type -> numen.v1.ListSearchFunctionsRequest
+	1,  // 16: numen.v1.HostSearchRunService.StartSearch:output_type -> numen.v1.StartSearchResponse
+	3,  // 17: numen.v1.HostSearchRunService.GetSearch:output_type -> numen.v1.GetSearchResponse
+	9,  // 18: numen.v1.HostSearchRunService.DeleteSearch:output_type -> numen.v1.DeleteSearchResponse
+	11, // 19: numen.v1.HostSearchRunService.ListSearchFunctions:output_type -> numen.v1.ListSearchFunctionsResponse
+	16, // [16:20] is the sub-list for method output_type
+	12, // [12:16] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_hostsearchrun_proto_init() }
@@ -1040,7 +1056,7 @@ func file_numen_v1_hostsearchrun_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_hostsearchrun_proto_rawDesc), len(file_numen_v1_hostsearchrun_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

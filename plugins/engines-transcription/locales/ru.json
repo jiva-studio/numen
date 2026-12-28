@@ -3,6 +3,7 @@
   "task.waitForModels": "Ожидание моделей",
   "task.loadModels": "Загрузка моделей",
   "command.transcribe": "Расшифровка {path}",
+  "command.onThisDevice": "На этом устройстве · {model}",
   "error.alreadyTranscribing": "{path}: запись уже расшифровывается",
   "plugin.description": "Расшифровка записей WAV, MP3, FLAC и M4A без интернета",
   "command.file.createText": "Расшифровать",

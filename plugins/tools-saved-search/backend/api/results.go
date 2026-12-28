@@ -47,8 +47,20 @@ type Result struct {
 	IsWholeFile bool     `json:"isWholeFile,omitempty"`
 }
 
-// Problem is one problem of a query. Line and Column count from 1 over the query; a problem of the note
-// outside its query is at line 1, column 1, and a problem of a provider has 0 for both.
+// QueryProblem is one problem of a query as the tab shows it. Line and Column count from 1 over the query; a
+// problem of the note outside its query is at line 1, column 1, and a problem of a provider has 0 for both.
+// Message is a key of the texts of the plugin or of libs/shared/protocol/texts with the values of Params, or a text.
+type QueryProblem struct {
+	Line       int               `json:"line"`
+	Column     int               `json:"column"`
+	EndLine    int               `json:"endLine,omitempty"`
+	EndColumn  int               `json:"endColumn,omitempty"`
+	Message    string            `json:"message"`
+	Params     map[string]string `json:"params,omitempty"`
+	Suggestion string            `json:"suggestion,omitempty"`
+}
+
+// Problem is one problem of a query as a tool answers it, with an English sentence.
 type Problem struct {
 	Line      int    `json:"line" jsonschema:"the line of the problem in the query, counted from 1"`
 	Column    int    `json:"column" jsonschema:"the column of the problem, in characters, counted from 1"`
@@ -66,18 +78,18 @@ type GetResultsRequest struct {
 // last run are those of the cache. ComputedAt is the time of the last good run and FailedAt of a run that
 // failed after it, each "" when there is none. IsStale is true when a run will replace the results.
 type GetResultsResponse struct {
-	Path       string    `json:"path"`
-	Title      string    `json:"title"`
-	Query      string    `json:"query"`
-	ComputedAt string    `json:"computedAt"`
-	FailedAt   string    `json:"failedAt"`
-	Failure    string    `json:"failure"`
-	IsStale    bool      `json:"isStale"`
-	IsRunning  bool      `json:"isRunning"`
-	Order      Order     `json:"order"`
-	Results    []Result  `json:"results"`
-	Warnings   []string  `json:"warnings"`
-	Errors     []Problem `json:"errors"`
+	Path       string         `json:"path"`
+	Title      string         `json:"title"`
+	Query      string         `json:"query"`
+	ComputedAt string         `json:"computedAt"`
+	FailedAt   string         `json:"failedAt"`
+	Failure    string         `json:"failure"`
+	IsStale    bool           `json:"isStale"`
+	IsRunning  bool           `json:"isRunning"`
+	Order      Order          `json:"order"`
+	Results    []Result       `json:"results"`
+	Warnings   []string       `json:"warnings"`
+	Errors     []QueryProblem `json:"errors"`
 }
 
 type WatchResultsRequest struct {
@@ -100,7 +112,7 @@ type UpdateSearchRequest struct {
 // UpdateSearchResponse is the problems of a query that was not written, counted from the first line of
 // the query; empty when the note was written.
 type UpdateSearchResponse struct {
-	Errors []Problem `json:"errors"`
+	Errors []QueryProblem `json:"errors"`
 }
 
 type ListSearchFunctionsRequest struct{}

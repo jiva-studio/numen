@@ -9,6 +9,7 @@ import (
 	"cel.dev/cel-go/parser"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
+	"github.com/jiva-studio/numen/libs/shared/protocol/texts"
 )
 
 func readParserMessages(t *testing.T, text string) []string {
@@ -54,13 +55,13 @@ func TestACheckMessageNamesTheOperatorOrTheArguments(t *testing.T) {
 		{Name: "oneArg", Args: []searchquery.ValueType{searchquery.TypeString}},
 	}}
 	for message, want := range map[string]string{
-		"something completely unrelated":                                  messageWrongType,
+		"something completely unrelated":                                  "This part of the query does not fit here",
 		"found no matching overload for '_+_' applied to '(string, int)'": "The values on both sides of + do not fit together",
-		"found no matching overload for 'unknownFn' applied to '(int)'":   messageWrongType,
+		"found no matching overload for 'unknownFn' applied to '(int)'":   "This part of the query does not fit here",
 		"found no matching overload for 'noArgs' applied to '(int)'":      "noArgs takes nothing in its parentheses",
 		"found no matching overload for 'oneArg' applied to '(int)'":      "oneArg takes one text in quotes",
 	} {
-		if got := getCheckMessage(message, catalog); got != want {
+		if got := texts.GetSearchProblemText(getCheckMessage(message, catalog)); got != want {
 			t.Errorf("getCheckMessage(%q) = %q, want %q", message, got, want)
 		}
 	}

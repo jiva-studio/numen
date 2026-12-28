@@ -128,7 +128,7 @@ func TestASearchRoundTripsItsStateAndAnotherPluginCannotReadIt(t *testing.T) {
 func TestAProblemOverARangeArrivesWithItsEnd(t *testing.T) {
 	problem := searchquery.Problem{
 		Position: searchquery.Position{Line: 1, Column: 17}, End: searchquery.Position{Line: 1, Column: 22},
-		Message: "Put this text in quotes: Кришна",
+		Message: "searchQuery.outsideQuotes", Params: map[string]string{"text": "Кришна"},
 	}
 	fakeCallers := newCallersRunning(func(context.Context, domain.Vault, searchquery.Request) (searchquery.SearchResults, error) {
 		return searchquery.SearchResults{}, &searchquery.ParseError{Problems: []searchquery.Problem{problem}}
@@ -143,7 +143,7 @@ func TestAProblemOverARangeArrivesWithItsEnd(t *testing.T) {
 
 	errs := got.Msg.GetSearch().GetErrors()
 	if err != nil || len(errs) != 1 || errs[0].GetLine() != 1 || errs[0].GetColumn() != 17 || errs[0].GetEndLine() != 1 ||
-		errs[0].GetEndColumn() != 22 || errs[0].GetMessage() != problem.Message {
+		errs[0].GetEndColumn() != 22 || errs[0].GetMessage() != problem.Message || errs[0].GetParams()["text"] != "Кришна" {
 		t.Errorf("errors %v (%v), want the problem from 1:17 to 1:22", errs, err)
 	}
 }

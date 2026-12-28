@@ -2,15 +2,18 @@ package searchquery
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
 // Problem is one problem of a query. End is the last character it covers when it covers more than one,
-// else zero. Suggestion is a catalog name close to a name the query misspelled.
+// else zero. Message is a key of the sentences of libs/shared/protocol/texts with the values of Params, or a
+// text of a plugin. Suggestion is a catalog name close to a name the query misspelled.
 type Problem struct {
 	Position   Position
 	End        Position
 	Message    string
+	Params     map[string]string
 	Suggestion string
 }
 
@@ -39,4 +42,8 @@ func FormatProblem(p Problem) string {
 // StartPosition is the first character of a query.
 func StartPosition() Position {
 	return Position{Line: 1, Column: 1}
+}
+
+func getCountParams(count int) map[string]string {
+	return map[string]string{"count": strconv.Itoa(count)}
 }

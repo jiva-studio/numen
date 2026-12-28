@@ -37,7 +37,7 @@ func (b *fileItemsBackend) ListFileItems(_ context.Context, pluginID, command, p
 }
 
 func TestFileCommandListsItemsOverMatchingFileAndRunsPickedItem(t *testing.T) {
-	backend := &fileItemsBackend{items: []plugin.CommandItem{{ID: "device", Title: "On this device"}}}
+	backend := &fileItemsBackend{items: []plugin.CommandItem{{ID: "device", Title: "command.onThisDevice", Params: map[string]string{"model": "Parakeet"}}}}
 	use := newUseCases(backend, backend, getTypes())
 	list := plugincommand.NewListItems(use.List, nil, use.Run, backend)
 	command := plugincommand.CommandID{PluginID: earsID, Command: makeText}
@@ -52,7 +52,7 @@ func TestFileCommandListsItemsOverMatchingFileAndRunsPickedItem(t *testing.T) {
 
 	got := list.Execute(t.Context(), getVault(), audio, commands)
 	want := []plugincommand.ItemList{{CommandID: command, Items: []plugincommand.Item{
-		{ID: "device", Title: "On this device", Detail: "Ears"},
+		{ID: "device", Title: "command.onThisDevice", Params: map[string]string{"model": "Parakeet"}, Detail: "Ears"},
 	}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("items for %q = %+v, want %+v", audio, got, want)

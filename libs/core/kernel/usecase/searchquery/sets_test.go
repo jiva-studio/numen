@@ -44,7 +44,7 @@ func TestAHeadingSetDoesNotCountUnreadableFrontmatter(t *testing.T) {
 func TestFindSetsOfALinkFunctionNeedsLinks(t *testing.T) {
 	t.Parallel()
 	r := newSetReader(&stubNoteContents{}, searchquery.SetCondition{Function: "isParentOf", Target: "a"})
-	if err := r.findSets(t.Context()); !errors.Is(err, ErrNoLinks) {
+	if err := r.findSets(t.Context()); !errors.Is(err, searchquery.ErrNoLinks) {
 		t.Fatalf("findSets = %v, want ErrNoLinks", err)
 	}
 }

@@ -8,6 +8,18 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 )
 
+const (
+	paramName     = "name"
+	paramOperator = "operator"
+	paramText     = "text"
+)
+
+const (
+	messageUnknownName     = "searchQuery.unknownName"
+	messageUnknownFunction = "searchQuery.unknownFunction"
+	messageUnknownStage    = "searchQuery.unknownStage"
+)
+
 // nameWalk finds every function, stage and variable of a parsed query that the catalog does not declare.
 type nameWalk struct {
 	catalog  searchquery.Catalog
@@ -19,14 +31,14 @@ type nameWalk struct {
 func (w *nameWalk) addProblem(expr ast.Expr, message, name string) {
 	suggestion, _ := searchquery.SuggestName(name, w.catalog)
 	w.problems = append(w.problems, searchquery.Problem{
-		Position: getExprPosition(w.text, w.source, expr), Message: message + " " + name, Suggestion: suggestion,
+		Position: getExprPosition(w.text, w.source, expr), Message: message, Params: map[string]string{paramName: name}, Suggestion: suggestion,
 	})
 }
 
 func (w *nameWalk) addMemberProblem(expr ast.Expr, name string) {
 	suggestion, _ := searchquery.SuggestName(name, getMemberFunctions())
 	w.problems = append(w.problems, searchquery.Problem{
-		Position: getExprPosition(w.text, w.source, expr), Message: "Unknown function " + name, Suggestion: suggestion,
+		Position: getExprPosition(w.text, w.source, expr), Message: messageUnknownFunction, Params: map[string]string{paramName: name}, Suggestion: suggestion,
 	})
 }
 
@@ -42,7 +54,7 @@ func (w *nameWalk) walk(expr ast.Expr) {
 		w.walkCall(expr)
 	case ast.IdentKind:
 		if f, ok := w.catalog.FindFunction(expr.AsIdent()); !ok || !f.IsVariable {
-			w.addProblem(expr, "Unknown name", expr.AsIdent())
+			w.addProblem(expr, messageUnknownName, expr.AsIdent())
 		}
 	case ast.SelectKind:
 		w.walk(expr.AsSelect().Operand())
@@ -65,7 +77,7 @@ func (w *nameWalk) walkCall(expr ast.Expr) {
 		}
 	default:
 		if f, ok := w.catalog.FindFunction(name); !ok || f.IsVariable || f.IsStage {
-			w.addProblem(expr, "Unknown function", name)
+			w.addProblem(expr, messageUnknownFunction, name)
 			return
 		}
 	}
@@ -95,7 +107,7 @@ func (w *nameWalk) walkMember(expr ast.Expr) bool {
 		w.walk(call.Target())
 		suggestion, _ := searchquery.SuggestStage(name, w.catalog)
 		w.problems = append(w.problems, searchquery.Problem{
-			Position: getExprPosition(w.text, w.source, expr), Message: "Unknown stage " + name, Suggestion: suggestion,
+			Position: getExprPosition(w.text, w.source, expr), Message: messageUnknownStage, Params: map[string]string{paramName: name}, Suggestion: suggestion,
 		})
 		return false
 	}

@@ -165,15 +165,37 @@ func (u *UseCase) runFirst(ctx context.Context, vault domain.VaultID, notePath s
 		ComputedAt: record.ComputedAt, Warnings: append([]string(nil), record.Warnings...), Errors: nil,
 	}
 	for _, problem := range record.Errors {
-		out.Warnings = append(out.Warnings, fmt.Sprintf("%d:%d %s", problem.Line, problem.Column, problem.Message))
+		out.Warnings = append(out.Warnings, fmt.Sprintf("%d:%d %s", problem.Line, problem.Column, FormatProblem(problem)))
 	}
 	switch {
+	case len(record.Errors) > 0:
+		out.Warnings = append(out.Warnings, "the run failed: "+getProblemFailure(record.Errors))
 	case record.Failure != "":
 		out.Warnings = append(out.Warnings, "the run failed: "+record.Failure)
 	case err != nil:
 		out.Warnings = append(out.Warnings, "the run failed: "+err.Error())
 	}
 	return out, nil
+}
+
+// FormatProblem returns the English sentence of a problem of a query, with the name the query may mean.
+func FormatProblem(problem resultcache.Problem) string {
+	sentence := host.GetSearchProblemText(problem.Message, problem.Params)
+	if problem.Suggestion == "" {
+		return sentence
+	}
+	return sentence + ": did you mean " + problem.Suggestion + "?"
+}
+
+func getProblemFailure(problems []resultcache.Problem) string {
+	sentences := make([]string, len(problems))
+	for i, problem := range problems {
+		if problem.Line > 0 {
+			return "the query has problems"
+		}
+		sentences[i] = FormatProblem(problem)
+	}
+	return strings.Join(sentences, "; ")
 }
 
 type entropyReader struct{ fill func(b []byte) }

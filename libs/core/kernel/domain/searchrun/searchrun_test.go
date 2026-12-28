@@ -2,6 +2,8 @@ package searchrun_test
 
 import (
 	"errors"
+	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -86,15 +88,44 @@ func TestParsePageTokenReadsTheOffsetOfItsSearchOnly(t *testing.T) {
 
 func TestReadProblemsKeepsThePositionsOfAParseError(t *testing.T) {
 	err := &searchquery.ParseError{Problems: []searchquery.Problem{
-		{Position: searchquery.Position{Line: 2, Column: 5}, Message: "unknown function mening", Suggestion: "meaning"},
+		{Position: searchquery.Position{Line: 2, Column: 5}, Message: "searchQuery.unknownFunction", Params: map[string]string{"name": "mening"}, Suggestion: "meaning"},
 	}}
 	got := searchrun.ReadProblems(err)
-	want := []searchrun.Problem{{Line: 2, Column: 5, Message: "unknown function mening", Suggestion: "meaning"}}
-	if !slices.Equal(got, want) {
+	want := []searchrun.Problem{{
+		Line: 2, Column: 5, Message: "searchQuery.unknownFunction", Params: map[string]string{"name": "mening"}, Suggestion: "meaning",
+	}}
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("problems %v, want %v", got, want)
 	}
-	other := searchrun.ReadProblems(errors.New("no reranker"))
-	if !slices.Equal(other, []searchrun.Problem{{Message: "no reranker"}}) {
+	other := searchrun.ReadProblems(errors.New("the index is closed"))
+	if !reflect.DeepEqual(other, []searchrun.Problem{{Message: "the index is closed"}}) {
 		t.Fatalf("problems %v", other)
+	}
+}
+
+func TestReadProblemsNamesWhyAValidQueryFailed(t *testing.T) {
+	for name, c := range map[string]struct {
+		err  error
+		want searchrun.Problem
+	}{
+		"a limit": {
+			&searchquery.LimitError{Message: "searchQuery.tooManyDocuments", Params: map[string]string{"count": "5"}},
+			searchrun.Problem{Message: "searchQuery.tooManyDocuments", Params: map[string]string{"count": "5"}},
+		},
+		"no answer to a rerank stage": {
+			&searchquery.RerankError{Failures: []searchquery.RerankFailure{{ConnectionName: "Local", Reason: "timeout"}}},
+			searchrun.Problem{Message: "searchQuery.rerankFailed", Params: map[string]string{"failures": "Local: timeout"}},
+		},
+		"a plugin function": {
+			&searchquery.FunctionError{Function: "shelved", Err: errors.New("unavailable")},
+			searchrun.Problem{Message: "searchQuery.functionFailed", Params: map[string]string{"function": "shelved", "reason": "unavailable"}},
+		},
+		"no source of meaning": {searchquery.ErrNoMeaningSource, searchrun.Problem{Message: "searchQuery.noMeaningSource"}},
+		"no links":             {searchquery.ErrNoLinks, searchrun.Problem{Message: "searchQuery.noLinks"}},
+		"no reranker":          {searchquery.ErrNoReranker, searchrun.Problem{Message: "searchQuery.noReranker"}},
+	} {
+		if got := searchrun.ReadProblems(fmt.Errorf("run: %w", c.err)); !reflect.DeepEqual(got, []searchrun.Problem{c.want}) {
+			t.Errorf("%s: problems %+v, want %+v", name, got, c.want)
+		}
 	}
 }

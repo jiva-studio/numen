@@ -16,7 +16,7 @@ func TestListCommandItemsListsForTheFileAndRunReceivesThePickedID(t *testing.T) 
 	}
 	list := func(_ context.Context, path string) ([]Item, error) {
 		if path == "audio.wav" {
-			return []Item{{ID: "local", Title: "On this device"}}, nil
+			return []Item{{ID: "local", Title: "command.onThisDevice", Params: map[string]string{"model": "Parakeet"}}}, nil
 		}
 		return nil, nil
 	}
@@ -30,7 +30,8 @@ func TestListCommandItemsListsForTheFileAndRunReceivesThePickedID(t *testing.T) 
 		t.Fatal(err)
 	}
 	items := response.Msg.GetItems()
-	if !response.Msg.GetHasItems() || len(items) != 1 || items[0].GetId() != "local" || items[0].GetTitle() != "On this device" {
+	if !response.Msg.GetHasItems() || len(items) != 1 || items[0].GetId() != "local" || items[0].GetTitle() != "command.onThisDevice" ||
+		items[0].GetParams()["model"] != "Parakeet" {
 		t.Fatalf("list response = %v, want the local item", response.Msg)
 	}
 	ran, err := service.RunCommand(t.Context(), connect.NewRequest(&v1.RunCommandRequest{

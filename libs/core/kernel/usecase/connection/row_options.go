@@ -47,16 +47,14 @@ type ConfigRevisions interface {
 type GrantRevision func(pluginID string) (string, bool, error)
 
 // OptionsDeps is what Options lists from: the connections and their secrets, the providers Source opens, the
-// providers Running opens while their plugins run, the Lists the answers are kept in, the Titles of the
-// operations for the list of running plugins (nil names them by their ids), and the connections a provider
-// reaches through its grants.
+// providers Running opens while their plugins run, the Lists the answers are kept in, and the connections a provider reaches through
+// its grants.
 type OptionsDeps struct {
 	Resolve         connectionport.ResolveConnection
 	ReadSecrets     connectionport.ReadConnectionSecrets
 	Source          connectionport.ProviderSource
 	Running         RunningProviders
 	Lists           *Lists
-	Titles          OperationTitles
 	Grants          GrantRevision
 	RunInBackground func(work func(ctx context.Context))
 }
@@ -260,9 +258,7 @@ func (o *Options) readOptions(
 	ctx context.Context, resolved connection.Resolution, declared manifest.ConnectionField, asked request,
 ) (modelcall.ListedOptions, error) {
 	var none modelcall.ListedOptions
-	purpose := plugin.Purpose{
-		Text: "lease.readOptions", Params: map[string]string{"operation": o.describeOperation(declared.OptionsFrom), "name": resolved.Name},
-	}
+	purpose := plugin.Purpose{Text: "lease.readOptions", Params: map[string]string{"name": resolved.Name}}
 	provider, release, err := o.deps.Source.OpenProvider(plugin.WithPurpose(ctx, purpose), resolved.PluginID)
 	if err != nil {
 		return none, getFailure(ctx, connection.FailureReasonUnavailable)
@@ -318,11 +314,4 @@ func readReason(err error) connection.FailureReason {
 		return stopError.Reason
 	}
 	return connection.FailureReasonUnavailable
-}
-
-func (o *Options) describeOperation(operation string) string {
-	if o.deps.Titles == nil {
-		return operation
-	}
-	return o.deps.Titles.GetEnglishOperationTitle(operation)
 }

@@ -1,23 +1,22 @@
 package searchquery
 
-import "fmt"
-
 // The messages of the problems of stages.
 const (
-	messageStages        = "a query has at most %d stages"
-	messageTop           = "top takes a number from 1 to %d"
-	messageSortKey       = "sortBy takes \"score\", \"path\", \"title\", \"modified\" or \"size\""
-	messageSortDirection = "the direction of sortBy is \"asc\" or \"desc\""
-	messageRerankForm    = "rerank takes a query, an instruction and a window: rerank(), rerank(\"query\"), rerank(\"query\", 60), rerank(\"query\", \"instruction\") or rerank(\"query\", \"instruction\", 60)"
-	messageRerankWindow  = "the window of rerank is a number from 1 to %d"
-	messageRerankQuery   = "rerank needs a query: name one or add a meaning or words condition"
+	messageStages        = "searchQuery.tooManyStages"
+	messageTop           = "searchQuery.topCount"
+	messageSortKey       = "searchQuery.sortKey"
+	messageSortDirection = "searchQuery.sortDirection"
+	messageRerankForm    = "searchQuery.rerankUse"
+	messageRerankWindow  = "searchQuery.rerankWindow"
+	messageRerankQuery   = "searchQuery.rerankQuery"
+	messageUnknownStage  = "searchQuery.unknownStage"
 )
 
 func (n *normalizer) convertStages(raw []RawStage, defaultQuery string) []Stage {
 	stages := make([]Stage, 0, len(raw))
 	for i, one := range raw {
 		if i == MaxStages {
-			n.addProblem(one.Position, fmt.Sprintf(messageStages, MaxStages))
+			n.addProblem(one.Position, messageStages, getCountParams(MaxStages))
 			break
 		}
 		stage, isValid := n.convertStage(one, defaultQuery)
@@ -40,19 +39,19 @@ func (n *normalizer) convertStage(raw RawStage, defaultQuery string) (Stage, boo
 		sort, isValid := n.convertSortBy(raw)
 		return Stage{Kind: StageSortBy, Sort: sort, Position: raw.Position}, isValid
 	}
-	n.addProblem(raw.Position, "unknown stage "+raw.Name)
+	n.addProblem(raw.Position, messageUnknownStage, map[string]string{"name": raw.Name})
 	return Stage{}, false
 }
 
 func (n *normalizer) convertTop(raw RawStage) (int, bool) {
-	message := fmt.Sprintf(messageTop, n.limits.MaxLimit)
+	params := getCountParams(n.limits.MaxLimit)
 	if len(raw.Args) != 1 {
-		n.addProblem(raw.Position, message)
+		n.addProblem(raw.Position, messageTop, params)
 		return 0, false
 	}
 	arg := raw.Args[0]
 	if !arg.IsInt || arg.Number < 1 || arg.Number > int64(n.limits.MaxLimit) {
-		n.addProblem(arg.Position, message)
+		n.addProblem(arg.Position, messageTop, params)
 		return 0, false
 	}
 	return int(arg.Number), true
@@ -60,7 +59,7 @@ func (n *normalizer) convertTop(raw RawStage) (int, bool) {
 
 func (n *normalizer) convertSortBy(raw RawStage) (SortStage, bool) {
 	if len(raw.Args) < 1 || len(raw.Args) > 2 {
-		n.addProblem(raw.Position, messageSortKey)
+		n.addProblem(raw.Position, messageSortKey, nil)
 		return SortStage{}, false
 	}
 	keyArg := raw.Args[0]
@@ -77,7 +76,7 @@ func (n *normalizer) convertSortBy(raw RawStage) (SortStage, bool) {
 	directionArg := raw.Args[1]
 	isDescending, isDirection := ParseSortDirection(directionArg.Text)
 	if directionArg.IsInt || !isDirection {
-		n.addProblem(directionArg.Position, messageSortDirection)
+		n.addProblem(directionArg.Position, messageSortDirection, nil)
 		return SortStage{}, false
 	}
 	stage.IsDescending = isDescending
@@ -97,7 +96,7 @@ func (n *normalizer) convertRerank(raw RawStage, defaultQuery string) (RerankSta
 		stage.Instruction = texts[1]
 	}
 	if stage.Query == "" {
-		n.addProblem(raw.Position, messageRerankQuery)
+		n.addProblem(raw.Position, messageRerankQuery, nil)
 		return RerankStage{}, false
 	}
 	return stage, true
@@ -107,19 +106,19 @@ func (n *normalizer) splitRerankArgs(raw RawStage) ([]string, int, bool) {
 	args, window := raw.Args, 0
 	if last := len(args) - 1; last >= 0 && args[last].IsInt {
 		if args[last].Number < 1 || args[last].Number > MaxRerankWindow {
-			n.addProblem(args[last].Position, fmt.Sprintf(messageRerankWindow, MaxRerankWindow))
+			n.addProblem(args[last].Position, messageRerankWindow, getCountParams(MaxRerankWindow))
 			return nil, 0, false
 		}
 		window, args = int(args[last].Number), args[:last]
 	}
 	if len(args) > 2 {
-		n.addProblem(raw.Position, messageRerankForm)
+		n.addProblem(raw.Position, messageRerankForm, nil)
 		return nil, 0, false
 	}
 	texts := make([]string, len(args))
 	for i, arg := range args {
 		if arg.IsInt {
-			n.addProblem(arg.Position, messageRerankForm)
+			n.addProblem(arg.Position, messageRerankForm, nil)
 			return nil, 0, false
 		}
 		texts[i] = arg.Text

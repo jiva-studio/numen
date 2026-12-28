@@ -122,7 +122,7 @@ func TestReadReportsANoteWithoutABlock(t *testing.T) {
 
 	_, problems := read(raw)
 
-	problem := findProblem(t, problems, "the note has no numen-query block")
+	problem := findProblem(t, problems, "problem.noBlock")
 	if problem.Line != 1 || problem.Column != 1 {
 		t.Errorf("problem = %+v, want line 1, column 1 of the query", problem)
 	}
@@ -133,7 +133,7 @@ func TestReadReportsASecondBlock(t *testing.T) {
 
 	_, problems := read(raw)
 
-	problem := findProblem(t, problems, "the note has more than one numen-query block")
+	problem := findProblem(t, problems, "problem.secondBlock")
 	if problem.Line != 1 || problem.Column != 1 {
 		t.Errorf("problem = %+v, want line 1, column 1 of the query", problem)
 	}
@@ -145,7 +145,7 @@ func TestReadReportsAnEmptyBlock(t *testing.T) {
 		"blank": "---\ntype: search\n---\n```numen-query\n   \n\n```\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, problems := read(raw); !hasProblem(problems, "the numen-query block is empty") {
+			if _, problems := read(raw); !hasProblem(problems, "problem.emptyBlock") {
 				t.Errorf("problems = %+v, want the empty block reported", problems)
 			}
 		})
@@ -154,7 +154,7 @@ func TestReadReportsAnEmptyBlock(t *testing.T) {
 func TestReadRejectsANoteOfAnotherType(t *testing.T) {
 	raw := "---\ntype: deck\n---\n```numen-query\nwords(\"gale\")\n```\n"
 
-	if _, problems := read(raw); !hasProblem(problems, "the note is not a saved search (type: deck)") {
+	if _, problems := read(raw); findProblem(t, problems, "problem.notASearch").Params["type"] != "deck" {
 		t.Errorf("problems = %+v, want the type reported", problems)
 	}
 }

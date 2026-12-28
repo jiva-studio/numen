@@ -212,6 +212,7 @@
   "licenses.serverUnavailable": "The license server could not be reached. Check your network connection and try again.",
   "licenses.unverified": "Unverified",
   "link.active": "Another link is in progress.",
+  "link.none": "No link is in progress.",
   "link.approve": "Link device",
   "link.cancelled": "The link was cancelled.",
   "link.copy": "Copy link",

@@ -48,7 +48,7 @@ func (c Commands) ListFileItems(
 			return nil, fmt.Errorf("%w: invalid item %q from %s", plugin.ErrBadArguments, id, pluginID)
 		}
 		seen[id] = struct{}{}
-		items = append(items, plugin.CommandItem{ID: id, Title: one.GetTitle()})
+		items = append(items, plugin.CommandItem{ID: id, Title: one.GetTitle(), Params: one.GetParams()})
 	}
 	return items, nil
 }

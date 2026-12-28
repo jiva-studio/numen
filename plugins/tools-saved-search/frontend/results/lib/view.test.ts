@@ -178,14 +178,17 @@ describe('the problems and the warnings', () => {
   })
 
   it('names a run error once, as the failure of the run', () => {
-    const busy = 'no reranking service answered: Local reranker: busy'
+    const message = 'searchQuery.rerankFailed'
+    const params = { failures: 'Local reranker: busy' }
     const view = getResultsView(
-      { ...MISSPELLED, failure: busy, errors: [{ line: 0, column: 0, message: busy }] },
+      { ...MISSPELLED, errors: [{ line: 0, column: 0, message, params }] },
       LOCALE,
     )
 
     expect(view.status.state).toBe('failed')
-    expect(view.status.errors).toStrictEqual([busy])
+    expect(view.status.errors).toStrictEqual([
+      'no reranking service answered: Local reranker: busy',
+    ])
   })
 
   it('gives fresh results with a warning the warned state and the warning', () => {

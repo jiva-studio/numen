@@ -21,10 +21,10 @@ const PLUGIN_ROUTE = '/plugin/md.numen.readers.pdf'
 /** The code of a method that refused the request in the state of the file or the vault; its message is a sentence for the person. */
 const FAILED_PRECONDITION = 'failed_precondition'
 
-const createFailure = (error: ApiError): Error =>
-  error.code === FAILED_PRECONDITION
-    ? new ReportedError(getErrorText(error))
-    : new Error(error.message)
+const createFailure = (error: ApiError): Error => {
+  const message = getErrorText(error)
+  return error.code === FAILED_PRECONDITION ? new ReportedError(message) : new Error(message)
+}
 
 const callOrThrow = async <Req, Res>(api: Api, method: string, request: Req): Promise<Res> => {
   const result = await api.call<Req, Res>(method, request)

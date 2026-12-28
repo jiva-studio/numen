@@ -53,6 +53,7 @@
   "error.catalogDamaged": "список чатов отсутствует или повреждён",
   "error.chatChanged": "чат изменился",
   "error.archiveUnavailable": "не удалось прочитать или сохранить архив чатов",
+  "error.alreadySaved": "Этот вопрос уже сохранён.",
   "plugin.description": "Вкладка чата для работы с ИИ-агентами",
   "plugin.feature": "чат с агентом",
   "command.chat.open": "Открыть чат с агентом",

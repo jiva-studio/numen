@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/celquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/protocol/texts"
 )
 
 func getReaderCatalog() searchquery.Catalog {
@@ -38,7 +39,15 @@ func getProblems(t *testing.T, text string) []searchquery.Problem {
 	if !ok {
 		t.Fatalf("%s returned %v, want a ParseError", text, err)
 	}
-	return parseError.Problems
+	return writeSentences(parseError.Problems)
+}
+
+func writeSentences(problems []searchquery.Problem) []searchquery.Problem {
+	written := slices.Clone(problems)
+	for i, p := range written {
+		written[i].Message, written[i].Params = texts.GetSearchProblemText(p.Message, p.Params), nil
+	}
+	return written
 }
 
 func hasProblem(problems []searchquery.Problem, message string) bool {
@@ -283,7 +292,7 @@ func TestConsecutiveLettersOutsideQuotesAreOneProblemOverTheirRange(t *testing.T
 		Position: searchquery.Position{Line: 1, Column: 17}, End: searchquery.Position{Line: 1, Column: 22},
 		Message: "Put this text in quotes: Кришна",
 	}
-	if len(problems) != 1 || problems[0] != want {
+	if len(problems) != 1 || !reflect.DeepEqual(problems[0], want) {
 		t.Errorf("problems %+v, want %+v", problems, want)
 	}
 }

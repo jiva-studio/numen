@@ -402,7 +402,7 @@ func TestWriteRecordReturnsEncodeErrorOnNaN(t *testing.T) {
 	}
 }
 
-func TestNewRecordWarningsNewPlaceAndProblemMessages(t *testing.T) {
+func TestNewRecordWarningsAndNewPlace(t *testing.T) {
 	rec := newRecord(unitPathA, target{queryHash: "h"}, found{
 		state: host.SearchState{Warnings: []string{"index warming"}},
 	}, getUnitTime())
@@ -434,13 +434,4 @@ func TestNewRecordWarningsNewPlaceAndProblemMessages(t *testing.T) {
 		t.Errorf("twoT place = %+v, want PositionSeconds=12.5 and EndSeconds=45.0", twoT)
 	}
 
-	withSuggestion := getProblemMessage(host.SearchProblem{Message: "unknown field", Suggestion: "kind"})
-	if withSuggestion != "unknown field: did you mean kind?" {
-		t.Errorf("withSuggestion = %q, want suggestion appended", withSuggestion)
-	}
-
-	alreadySuggested := getProblemMessage(host.SearchProblem{Message: "unknown field (did you mean kind?)", Suggestion: "kind"})
-	if alreadySuggested != "unknown field (did you mean kind?)" {
-		t.Errorf("alreadySuggested = %q, want message unchanged", alreadySuggested)
-	}
 }

@@ -2,6 +2,7 @@
   "tags.title": "Теги",
   "tags.placeholder": "Тег",
   "tags.create": "Создать {name}",
+  "error.noVault": "В запросе не указано хранилище",
   "tags.noteCount": "{count, plural, one {# заметка} few {# заметки} many {# заметок} other {# заметки}}",
   "plugin.description": "Читает и задаёт теги заметок во frontmatter, находит заметки по тегу в запросах и показывает список тегов агентам",
   "command.tags.set": "Задать теги",

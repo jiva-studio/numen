@@ -27,8 +27,8 @@ func declareStage(f searchquery.Function) cel.EnvOption {
 }
 
 const (
-	messageStageLast    = "a stage comes after the whole query: rerank, top and sortBy are called on it last"
-	messageStageLiteral = "the arguments of a stage are string or number literals"
+	messageStageLast    = "searchQuery.stageLast"
+	messageStageLiteral = "searchQuery.stageLiterals"
 )
 
 func convertQuery(c *converter, expr ast.Expr) searchquery.RawNode {

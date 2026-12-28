@@ -36,11 +36,14 @@ type Result struct {
 }
 
 // Problem is one problem of a query. Line and Column count from 1. EndLine and EndColumn are the last character
-// of a problem that covers more than one, else zero.
+// of a problem that covers more than one, else zero. Message is a key with the values of Params, or a text.
+// Suggestion is the name the query may mean, else empty.
 type Problem struct {
-	Line      int
-	Column    int
-	EndLine   int
-	EndColumn int
-	Message   string
+	Line       int
+	Column     int
+	EndLine    int
+	EndColumn  int
+	Message    string
+	Params     map[string]string
+	Suggestion string
 }

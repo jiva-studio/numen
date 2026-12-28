@@ -1,7 +1,6 @@
 package celquery
 
 import (
-	"fmt"
 	"strings"
 
 	"cel.dev/cel-go/common/ast"
@@ -14,18 +13,19 @@ import (
 
 // The messages of the shapes the language does not accept.
 const (
-	messageCondition = "A query is a condition over meaning, words, the document functions and the link functions"
-	messageKind      = `Compare kind with a text in quotes: kind == "audio", kind != "audio" or kind in ["audio", "video"]`
-	messagePath      = `Use path as path.startsWith("folder/")`
-	messageLiteral   = "%s takes a text in quotes"
-	messageTitle     = `Compare title with a text in quotes: title == "x", title in ["x", "y"], title.startsWith("x"), title.endsWith("x") or title.contains("x")`
-	messageNoteType  = `Compare noteType with a text in quotes: noteType == "book", noteType != "book" or noteType in ["book", "article"]`
-	messageModified  = `Compare modified with date(…): modified >= date("2026-01-01")`
-	messageSize      = `Compare size with a whole number: size > 1000`
-	messageProperty  = `property takes a key in quotes and is compared with a value: property("status") == "done", property("rating") >= 4 or "x" in property("tags")`
-	messageDate      = `date takes a date in quotes: date("2026-01-01")`
-	messageTarget    = "The target of %s is empty"
-	messageArgument  = "Write the arguments of %s as texts in quotes or numbers"
+	messageCondition = "searchQuery.condition"
+	messageKind      = "searchQuery.kindUse"
+	messagePath      = "searchQuery.pathUse"
+	messageLiteral   = "searchQuery.textLiteral"
+	messageTitle     = "searchQuery.titleUse"
+	messageNoteType  = "searchQuery.noteTypeUse"
+	messageModified  = "searchQuery.modifiedUse"
+	messageSize      = "searchQuery.sizeUse"
+	messageProperty  = "searchQuery.propertyUse"
+	messageDate      = "searchQuery.dateUse"
+	messageTarget    = "searchQuery.targetEmpty"
+	messageArgument  = "searchQuery.functionLiterals"
+	messagePresence  = "searchQuery.presenceLiteral"
 )
 
 // sink collects the problems of a conversion and builds its nodes.
@@ -54,7 +54,15 @@ func (c *sink) getPosition(expr ast.Expr) searchquery.Position {
 }
 
 func (c *sink) reject(expr ast.Expr, message string) searchquery.RawNode {
-	c.problems = append(c.problems, searchquery.Problem{Position: c.getPosition(expr), Message: message})
+	return c.addProblem(expr, message, nil)
+}
+
+func (c *sink) rejectFunction(expr ast.Expr, message, function string) searchquery.RawNode {
+	return c.addProblem(expr, message, map[string]string{"function": function})
+}
+
+func (c *sink) addProblem(expr ast.Expr, message string, params map[string]string) searchquery.RawNode {
+	c.problems = append(c.problems, searchquery.Problem{Position: c.getPosition(expr), Message: message, Params: params})
 	return searchquery.RawNode{Operator: searchquery.OperatorAnd}
 }
 
@@ -162,7 +170,7 @@ func (c *converter) convertText(expr ast.Expr, kind searchquery.LeafKind) search
 	call := expr.AsCall()
 	text, isLiteral := getStringLiteral(call.Args()[0])
 	if !isLiteral {
-		return c.reject(expr, fmt.Sprintf(messageLiteral, call.FunctionName()))
+		return c.rejectFunction(expr, messageLiteral, call.FunctionName())
 	}
 	return c.newLeaf(expr, searchquery.RawLeaf{Kind: kind, Text: text})
 }
@@ -174,12 +182,12 @@ func (c *linkConverter) convertLink(expr ast.Expr) searchquery.RawNode {
 	for _, arg := range call.Args() {
 		text, isLiteral := getStringLiteral(arg)
 		if !isLiteral {
-			return c.reject(arg, fmt.Sprintf(messageLiteral, name))
+			return c.rejectFunction(arg, messageLiteral, name)
 		}
 		texts = append(texts, text)
 	}
 	if strings.TrimSpace(texts[0]) == "" {
-		return c.reject(call.Args()[0], fmt.Sprintf(messageTarget, name))
+		return c.rejectFunction(call.Args()[0], messageTarget, name)
 	}
 	leaf := searchquery.RawLeaf{Kind: searchquery.LeafSet, Function: name, Target: texts[0]}
 	if len(texts) > 1 {

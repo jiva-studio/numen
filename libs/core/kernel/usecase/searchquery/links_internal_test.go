@@ -8,21 +8,18 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 )
 
-func TestGetTargetMessageReadsOnlyTheErrorsOfATarget(t *testing.T) {
+func TestFindTargetProblemReadsOnlyTheErrorsOfATarget(t *testing.T) {
 	t.Parallel()
-	for name, err := range map[string]error{
-		"an ambiguous target": &searchquery.AmbiguousTargetError{Target: "x"},
-		"a missing target":    searchquery.ErrNoTarget,
-	} {
-		if message, ok := getTargetMessage(err); !ok || message == "" {
-			t.Errorf("getTargetMessage of %s = (%q, %v), want a message", name, message, ok)
-		}
+	ambiguous, ok := findTargetProblem(&searchquery.AmbiguousTargetError{Target: "x", Paths: []string{"a/x.md", "b/x.md"}})
+	if !ok || ambiguous.Params["target"] != `"x"` || ambiguous.Params["count"] != "2" || ambiguous.Params["paths"] != "a/x.md, b/x.md" {
+		t.Errorf("findTargetProblem of an ambiguous target = (%+v, %v)", ambiguous, ok)
 	}
-	if message, ok := getTargetMessage(&targetError{message: "not a note"}); !ok || message != "not a note" {
-		t.Errorf("getTargetMessage = (%q, %v), want \"not a note\"", message, ok)
+	missing, ok := findTargetProblem(&targetError{message: messageNoTarget, params: map[string]string{"target": "x"}})
+	if !ok || missing.Message != messageNoTarget || missing.Params["target"] != "x" {
+		t.Errorf("findTargetProblem of a missing target = (%+v, %v)", missing, ok)
 	}
-	if _, ok := getTargetMessage(errors.New("other")); ok {
-		t.Error("getTargetMessage read an error of no target")
+	if _, ok := findTargetProblem(errors.New("other")); ok {
+		t.Error("findTargetProblem read an error of no target")
 	}
 }
 

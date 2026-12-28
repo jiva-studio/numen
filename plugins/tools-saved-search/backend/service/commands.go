@@ -60,7 +60,7 @@ func newCommandError(err error) error {
 func formatProblems(saved savedsearch.SavedSearch) string {
 	lines := make([]string, len(saved.Errors))
 	for i, problem := range saved.Errors {
-		lines[i] = fmt.Sprintf("%d:%d %s", problem.Line, problem.Column, problem.Message)
+		lines[i] = fmt.Sprintf("%d:%d %s", problem.Line, problem.Column, savedsearch.FormatProblem(problem))
 	}
 	return strings.Join(lines, "; ")
 }
