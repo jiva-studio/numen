@@ -30,7 +30,7 @@ export function createTypedWords(text: string, createId: () => number): readonly
  * letter are typed letter by letter, behind those that still wait. A word that changes while it is typed keeps the
  * letters it shares with its new form. A word that changes once it is there is marked as revised.
  */
-export function typeText(
+export function updateWords(
   previous: readonly TypedWord[],
   text: string,
   arrival: Arrival,
@@ -92,18 +92,19 @@ function changeWord(
   hasTypedAfter: boolean,
   arrival: Arrival,
 ): TypedWord {
-  if (!word) return hasTypedAfter ? reviseWord(word, text, arrival) : typeOn(word, text, arrival)
+  if (!word)
+    return hasTypedAfter ? reviseWord(word, text, arrival) : appendLetters(word, text, arrival)
   if (word.text === text) return word
   const isTyping = word.letters.length > 0
   const isSame = isSameWord(word.text, text)
   if (!hasTypedAfter && (isTyping || (!isSame && isLongerWord(word.text, text)))) {
-    return typeOn(word, text, arrival)
+    return appendLetters(word, text, arrival)
   }
   if (isTyping) return { ...word, text, letters: changeLetters(word, text, NEVER, arrival) }
   return isSame ? { ...word, text } : reviseWord(word, text, arrival)
 }
 
-function typeOn(word: TypedWord | undefined, text: string, arrival: Arrival): TypedWord {
+function appendLetters(word: TypedWord | undefined, text: string, arrival: Arrival): TypedWord {
   const typed = word ?? createWord('', arrival.createId)
   return { ...typed, text, letters: changeLetters(typed, text, Infinity, arrival) }
 }
@@ -116,7 +117,6 @@ function reviseWord(word: TypedWord | undefined, text: string, arrival: Arrival)
   return { ...createWord(text, createId), revisedAt: now }
 }
 
-/** The letters of the new form of a word: those it shares with the old form go on, the others start at `startAt`. */
 function changeLetters(
   word: TypedWord,
   text: string,
@@ -124,6 +124,7 @@ function changeLetters(
   { now, createId }: Arrival,
 ): readonly Letter[] {
   const before = splitLetters(word.text)
+  // The letters the word shares with its old form go on as they are.
   let isShared = true
   return splitLetters(text).map((letter, index) => {
     isShared &&= before[index]?.toLowerCase() === letter.toLowerCase()

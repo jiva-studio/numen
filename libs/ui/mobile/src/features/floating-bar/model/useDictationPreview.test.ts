@@ -31,8 +31,9 @@ const createPreview = (text: string, field: HTMLTextAreaElement | null = null) =
   return { draft, recognition, dictation, hear, advance }
 }
 
-/** The words still typed or revised, each with the text of the letters that wait or appear in it. */
-const listAnimated = (preview: ReturnType<typeof createPreview>['dictation']['preview']['value']) =>
+const getAnimatedWords = (
+  preview: ReturnType<typeof createPreview>['dictation']['preview']['value'],
+) =>
   (preview?.parts ?? [])
     .filter(({ key }) => key.startsWith('word-'))
     .map(({ isRevised, letters }) => ({
@@ -51,7 +52,7 @@ describe('the words a dictation adds', () => {
     const { dictation, hear } = createPreview('Plan:')
     await hear('Plan: buy peas', 5)
     expect(getText(dictation.preview.value)).toBe('Plan: buy peas')
-    expect(listAnimated(dictation.preview.value)).toEqual([
+    expect(getAnimatedWords(dictation.preview.value)).toEqual([
       { isRevised: false, typed: ' buy' },
       { isRevised: false, typed: ' peas' },
     ])
@@ -76,7 +77,9 @@ describe('the words a dictation adds', () => {
     await hear('buy ripe', 0)
     advance(2000)
     await hear('buy ripe peas', 0)
-    expect(listAnimated(dictation.preview.value)).toEqual([{ isRevised: false, typed: ' peas' }])
+    expect(getAnimatedWords(dictation.preview.value)).toEqual([
+      { isRevised: false, typed: ' peas' },
+    ])
   })
 
   it('are not drawn once they are taken back', async () => {
@@ -94,7 +97,7 @@ describe('the words a dictation corrects', () => {
     advance(5000)
     await hear('buy red peas and beans', 0)
     expect(getText(dictation.preview.value)).toBe('buy red peas and beans')
-    expect(listAnimated(dictation.preview.value)).toEqual([{ isRevised: true, typed: '' }])
+    expect(getAnimatedWords(dictation.preview.value)).toEqual([{ isRevised: true, typed: '' }])
   })
 
   it('show another case or mark at once', async () => {
@@ -125,7 +128,7 @@ describe('the words a dictation corrects', () => {
     await hear('и Поми.', 0)
     advance(5000)
     await hear('и Помимо', 0)
-    expect(listAnimated(dictation.preview.value)).toEqual([{ isRevised: false, typed: 'мо' }])
+    expect(getAnimatedWords(dictation.preview.value)).toEqual([{ isRevised: false, typed: 'мо' }])
   })
 
   it('are revised when the last word is another one', async () => {
@@ -133,7 +136,7 @@ describe('the words a dictation corrects', () => {
     await hear('в среднем.', 0)
     advance(5000)
     await hear('в среду.', 0)
-    expect(listAnimated(dictation.preview.value)).toEqual([{ isRevised: true, typed: '' }])
+    expect(getAnimatedWords(dictation.preview.value)).toEqual([{ isRevised: true, typed: '' }])
   })
 
   it('go on with a revision that runs when the word changes once more', async () => {

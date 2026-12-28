@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The card a message field stands in: an empty surface with the border, the corners and the shadow, and over it a box
+ * The card of a message field: an empty surface with the border, the corners and the shadow, and over it a box
  * with the content. The field sets `--closing` on its root, and by it the surface becomes the ground of the agent
  * button while the content goes down with it and fades out.
  */

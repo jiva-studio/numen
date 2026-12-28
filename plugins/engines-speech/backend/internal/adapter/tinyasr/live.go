@@ -55,8 +55,6 @@ func (l Live) readPhrases(call func(text *unsafe.Pointer) int32) ([]speech.Phras
 	return getPhrases(events), nil
 }
 
-// getPhrases joins the events of one push into one phrase: the words that became final and the text still open after
-// them, or the open text alone.
 func getPhrases(events []event) []speech.Phrase {
 	if len(events) == 0 {
 		return nil
