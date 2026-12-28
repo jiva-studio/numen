@@ -6,7 +6,7 @@ import { applyAnswer, isChosen, type SubscriptionAccount } from './subscriptionA
 import { isServerAway } from '../../api/failure'
 
 function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAccount) {
-  const getProblem = shallowRef(() => '')
+  const getProblem = shallowRef<() => string>(() => '')
   const problem: Readonly<Ref<string>> = computed(() => getProblem.value())
   let version = 0
   let isAsked = false
