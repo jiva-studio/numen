@@ -3,6 +3,7 @@ package transcribe_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -255,6 +256,32 @@ func TestATaskIsStartedByAPersonOnlyWhenAPersonRequestedIt(t *testing.T) {
 		}) {
 			t.Errorf("the tasks are %+v, want that of %s started by a person: %v", tasks, want.path, want.isUserStarted)
 		}
+	}
+}
+
+func TestAKnownFailureIsAKeyInTheTaskAndWholeInTheLog(t *testing.T) {
+	refused := errors.New("the Compute server answered 503 Service Unavailable")
+	for _, tc := range []struct {
+		err    error
+		want   string
+		params map[string]string
+	}{
+		{errors.Join(session.ErrUnreachable, refused), "error.serverUnreachable", nil},
+		{session.LimitReachedError{Until: time.Unix(1_798_761_600, 0), IsFreeUsePaused: true}, "error.freeUsePaused", nil},
+		{session.SignInLimitedError{RetryAfter: 90 * time.Second}, "error.signInLimited", map[string]string{"duration": "1m30s"}},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			s := newScene(t)
+			s.sessions.answers = []accessAnswer{{err: tc.err}}
+
+			s.transcribe(t, lecture)
+
+			s.checkFailure(t, lecture, tc.want)
+			if params := s.tasks.ListTasks()[0].Params; !maps.Equal(params, tc.params) {
+				t.Errorf("params = %v, want %v", params, tc.params)
+			}
+			s.checkReports(t, "transcribe "+lecture+": "+tc.err.Error())
+		})
 	}
 }
 

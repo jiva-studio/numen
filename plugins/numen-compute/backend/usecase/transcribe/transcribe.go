@@ -267,6 +267,9 @@ func (t *Transcriber) endTask(ctx context.Context, task host.Task, err error) {
 		return
 	}
 	task.FailureReason = err.Error()
+	if key, params, isKnown := GetFailureText(task.Detail, err); isKnown {
+		task.FailureReason, task.Params = key, params
+	}
 	if reportErr := t.deps.Host.Tasks.ReportTask(ctx, task); reportErr != nil {
 		t.deps.Report("show the failure of "+task.Detail, reportErr)
 	}

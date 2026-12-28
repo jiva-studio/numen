@@ -105,6 +105,27 @@ func TestCommand_SendsTheParamsOfItsMessage(t *testing.T) {
 	}
 }
 
+func TestCommand_SendsTheKeyAndTheParamsOfAFailure(t *testing.T) {
+	cause := errors.New("open valve: permission denied")
+	failure := &FailedError{Message: "beds.locked", Params: map[string]string{"bed": "Roses"}, Err: cause}
+	registry := New()
+	if err := registry.Add("beds.water", func(context.Context, Request) (Result, error) {
+		return Result{}, fmt.Errorf("water the bed: %w", failure)
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	res := run(t, registry, &v1.RunCommandRequest{Command: "beds.water"})
+
+	if res.GetError() != v1.ErrorCode_ERROR_CODE_INTERNAL || res.GetMessage() != "beds.locked" ||
+		!maps.Equal(res.GetParams(), map[string]string{"bed": "Roses"}) {
+		t.Errorf("the command answered %v, want the key beds.locked with the bed", res)
+	}
+	if !errors.Is(failure, cause) {
+		t.Errorf("%v does not hold its cause %v", failure, cause)
+	}
+}
+
 func TestAddRejectsDuplicateID(t *testing.T) {
 	registry := newRegistry(t)
 

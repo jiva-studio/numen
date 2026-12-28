@@ -207,7 +207,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     notes,
     files: {
       ...createFileApi(clients, core.chatHistoryService),
-      text: createFileTextApi(createFileTextClients(transport)),
+      text: createFileTextApi(createFileTextClients(transport), core.computeService),
     },
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     reportVaultChange: createChangeReporter(phone, focus),

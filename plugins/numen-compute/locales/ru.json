@@ -2,5 +2,15 @@
   "health.monthlyLimit": "Месячный лимит исчерпан до {until, date, ::dMMMMyyyy}",
   "health.freeUsePaused": "Бесплатное использование приостановлено до {until, date, ::dMMMMyyyy}",
   "task.transcribe": "Расшифровка записи",
-  "command.transcribe": "расшифровка {path}"
+  "command.transcribe": "Расшифровка {path}",
+  "error.alreadyTranscribing": "{path}: запись уже расшифровывается",
+  "error.closed": "Расшифровка остановлена",
+  "error.limitReached": "Месячный лимит исчерпан",
+  "error.freeUsePaused": "Бесплатное использование приостановлено",
+  "error.signInLimited": "Сервер входа ограничил число входов на {duration}",
+  "error.noIdentity": "На этом устройстве нет идентичности",
+  "error.sessionRefused": "Сервер отклонил сессию этого устройства",
+  "error.serverUnreachable": "Сервер недоступен",
+  "error.updateRequired": "Серверу нужна другая версия Numen",
+  "error.insecureAddress": "Адрес сервера должен быть https или http на этом компьютере"
 }

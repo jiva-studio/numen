@@ -1,10 +1,10 @@
 package service
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -167,8 +167,24 @@ func TestTheCommandReturnsTheErrorOfAStart(t *testing.T) {
 	w := newTranscription(t, "session-1")
 	w.transcriber.Close()
 
-	if answer, err := w.commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: lecture}); err == nil {
-		t.Errorf("the command after the close answered %+v, want an error", answer)
+	answer, err := w.commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: lecture})
+
+	if failed, isFailed := errors.AsType[*command.FailedError](err); !isFailed || failed.Message != "error.closed" {
+		t.Errorf("the command after the close answered %+v (%v), want error.closed", answer, err)
+	}
+}
+
+func TestTheCommandNamesARecordingThatIsBeingTranscribed(t *testing.T) {
+	w := newTranscription(t, "session-1")
+	release := w.holdRecordings(t)
+	defer release()
+	w.transcribe(t, lecture)
+
+	_, err := w.commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: lecture})
+
+	failed, isFailed := errors.AsType[*command.FailedError](err)
+	if !isFailed || failed.Message != "error.alreadyTranscribing" || failed.Params["path"] != lecture {
+		t.Errorf("a second run answered %v, want error.alreadyTranscribing of %s", err, lecture)
 	}
 }
 
@@ -195,7 +211,7 @@ func TestAReachedLimitIsShownAsTheFailureOfTheTaskAndWritesNoTranscript(t *testi
 	w.waitUntilNoRun(t, lecture)
 
 	tasks := w.tasks.ListTasks()
-	if len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, "the monthly limit is reached until 2027-01-01") {
+	if len(tasks) != 1 || tasks[0].FailureReason != "error.limitReached" {
 		t.Fatalf("the tasks are %+v, want one failed on the limit", tasks)
 	}
 	if puts := w.space.Texts.ListPuts(); len(puts) != 0 {

@@ -136,7 +136,7 @@ export function createStoryPhone(
             ? Promise.reject(Object.assign(new Error('no app'), { code: NO_APP }))
             : Promise.resolve(),
       }),
-      text: createFileTextApi(createFileTextClients(core.transport)),
+      text: createFileTextApi(createFileTextClients(core.transport), 'test.compute.service'),
     },
     vaults: createVaultApi(core.clients, '/phone'),
     identity,

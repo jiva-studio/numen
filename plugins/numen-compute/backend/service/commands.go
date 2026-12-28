@@ -27,10 +27,18 @@ func newTranscribeCommand(transcriber *transcribe.Transcriber) command.Run {
 			return command.Result{}, fmt.Errorf("%w: unknown transcription item %q", command.ErrBadArguments, req.ItemID)
 		}
 		if err := transcriber.Start(ctx, "", req.Path); err != nil {
-			return command.Result{}, err
+			return command.Result{}, newCommandError(req.Path, err)
 		}
 		return command.Result{Message: "command.transcribe", Params: map[string]string{"path": req.Path}, OpenedPath: ""}, nil
 	}
+}
+
+func newCommandError(path string, err error) error {
+	key, params, isKnown := transcribe.GetFailureText(path, err)
+	if !isKnown {
+		return err
+	}
+	return &command.FailedError{Message: key, Params: params, Err: err}
 }
 
 // transcriptionRuns starts the transcriptions the follower asks for as work the plugin started on its own.
