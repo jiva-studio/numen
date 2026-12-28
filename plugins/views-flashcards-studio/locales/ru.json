@@ -217,5 +217,21 @@
   "preset.notSaved": "{problem} Ваши настройки остались в этой вкладке.",
   "preset.unreachable": "Не удалось прочитать набор настроек: хранилище не отвечает.",
   "preset.unwritten": "Настройки не записаны: хранилище не отвечает. Они остались в этой вкладке.",
-  "preset.noCurve": "График недоступен: хранилище не отвечает."
+  "preset.noCurve": "График недоступен: хранилище не отвечает.",
+  "manifest.description": "Редактор колод, редактор моделей карточек и интервальное повторение",
+  "manifest.feature": "карточки",
+  "manifest.commands.deck.create.title": "Создать колоду",
+  "manifest.commands.deck.create.arguments.title.title": "Название",
+  "manifest.commands.cardModel.create.title": "Создать модель карточки",
+  "manifest.commands.cardModel.create.arguments.title.title": "Название",
+  "manifest.commands.preset.create.title": "Создать набор настроек",
+  "manifest.commands.preset.create.arguments.title.title": "Название",
+  "manifest.commands.preset.open.title": "Открыть набор настроек",
+  "manifest.tabKinds.deck.title": "Колода",
+  "manifest.tabKinds.card-model.title": "Модель карточки",
+  "manifest.tabKinds.preset.title": "Набор настроек",
+  "manifest.tabKinds.flashcards.review.title": "Карточки",
+  "manifest.settings.dayStartTime.title": "Начало дня",
+  "manifest.settings.dayStartTime.description": "Время начала дня повторения, ЧЧ:ММ, не позже 12:00",
+  "manifest.settings.dayStartTime.details": "Время, в которое начинается день повторения, в виде ЧЧ:ММ, не позже 12:00. При любом другом значении действует 04:00."
 }

@@ -68,7 +68,7 @@ describe('createDevNumenCore screen lock', () => {
   it('passes the screen lock, which a desktop browser does not have', async () => {
     const { core } = createCore(DEV_CORE_LINE)
 
-    await expect(core.checkScreenLock()).resolves.toBeUndefined()
+    await expect(core.checkScreenLock({ title: 'Recovery words', description: 'Unlock' })).resolves.toBeUndefined()
   })
 })
 
@@ -84,7 +84,7 @@ describe('createDevNumenCore share and copy', () => {
   it('writes sensitive text to the clipboard', async () => {
     const { core, clipboard } = createCore(DEV_CORE_LINE)
 
-    await core.copySensitiveText({ text: 'anemone birch clover' })
+    await core.copySensitiveText({ text: 'anemone birch clover', label: 'Recovery words' })
 
     expect(clipboard.writeText).toHaveBeenCalledWith('anemone birch clover')
   })

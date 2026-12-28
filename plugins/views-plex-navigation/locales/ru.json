@@ -1,5 +1,8 @@
 {
   "navigation.name": "Навигация",
   "navigation.back": "Назад",
-  "navigation.forward": "Вперёд"
+  "navigation.forward": "Вперёд",
+  "manifest.description": "Кнопки «Назад» и «Вперёд» для узлов, посещённых в Plex",
+  "manifest.feature": "навигация в Plex",
+  "manifest.slots.plexGraph.boardTop.navigation.title": "Назад и вперёд"
 }

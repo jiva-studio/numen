@@ -12,5 +12,11 @@
   "retention.countIncomplete": "Не все чаты подсчитаны. Проверьте, что все хранилища доступны, и попробуйте ещё раз.",
   "retention.notLoaded": "Настройка не загружена: {reason}",
   "retention.notSaved": "Настройка не сохранена: {reason}",
-  "retention.affectedChats": "{count, plural, one {# чат будет удалён во всех хранилищах на этом устройстве.} few {# чата будут удалены во всех хранилищах на этом устройстве.} many {# чатов будут удалены во всех хранилищах на этом устройстве.} other {# чата будут удалены во всех хранилищах на этом устройстве.}}"
+  "retention.affectedChats": "{count, plural, one {# чат будет удалён во всех хранилищах на этом устройстве.} few {# чата будут удалены во всех хранилищах на этом устройстве.} many {# чатов будут удалены во всех хранилищах на этом устройстве.} other {# чата будут удалены во всех хранилищах на этом устройстве.}}",
+  "manifest.description": "Хранит чаты с агентами в текущем хранилище",
+  "manifest.settings.searchEnabled.title": "Индексировать чаты",
+  "manifest.settings.searchEnabled.description": "Добавляет историю чатов в поиск",
+  "manifest.settings.toolsEnabled.title": "Показывать чаты агентам",
+  "manifest.settings.toolsEnabled.description": "Агенты могут получать список сохранённых чатов",
+  "manifest.settingsViews.retention.title": "Хранить чаты"
 }

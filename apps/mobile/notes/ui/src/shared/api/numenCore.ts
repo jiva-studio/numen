@@ -27,11 +27,12 @@ export interface NumenCorePlugin {
   }>
   /**
    * Resolves once the screen lock passed, at once on a phone with none, and rejects when it did not pass, with
-   * `SCREEN_LOCK_CANCELED` when the person canceled it.
+   * `SCREEN_LOCK_CANCELED` when the person canceled it. The system shows `title` and `description`.
    */
-  checkScreenLock(): Promise<void>
+  checkScreenLock(request: { title: string; description: string }): Promise<void>
   shareText(request: { text: string }): Promise<void>
-  copySensitiveText(request: { text: string }): Promise<void>
+  /** Copies the text marked sensitive; `label` is the name the system knows the clip by. */
+  copySensitiveText(request: { text: string; label: string }): Promise<void>
   /** Shows the file at the absolute `path` in the app of the phone for its kind; rejects with `NO_APP` when none takes it. */
   openFile(request: { path: string }): Promise<void>
   openAudio(): Promise<{ sourceId: string }>
@@ -44,7 +45,7 @@ export interface NumenCorePlugin {
   addListener(event: 'back', listener: () => void): Promise<PluginListenerHandle>
   addListener(
     event: 'microphoneError',
-    listener: (error: { sourceId: string; message: string }) => void,
+    listener: (event: { sourceId: string }) => void,
   ): Promise<PluginListenerHandle>
   /** Sends the loudness of an open microphone, from 0 to 1. */
   addListener(
