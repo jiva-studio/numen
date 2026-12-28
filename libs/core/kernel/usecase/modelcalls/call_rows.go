@@ -28,13 +28,12 @@ type setAsideRow struct {
 }
 
 type rowOutcome struct {
-	value                  []byte
-	name                   string
-	failure                *connection.Failure
-	setAside               *setAsideRow
-	err                    error
-	isDone                 bool
-	isSkippedAsUnavailable bool
+	value    []byte
+	name     string
+	failure  *connection.Failure
+	setAside *setAsideRow
+	err      error
+	isDone   bool
 }
 
 // openError is a provider that could not be started.
@@ -49,7 +48,6 @@ type callRequest struct {
 	priority       modelcall.Priority
 	preferred      *modelcall.PreferredRow
 	audioSourceID  string
-	isLastResort   bool
 }
 
 func callRows(ctx context.Context, c *Calls, ask callRequest, do providerCall) ([]byte, error) {
@@ -58,61 +56,30 @@ func callRows(ctx context.Context, c *Calls, ask callRequest, do providerCall) (
 	if err != nil {
 		return none, fmt.Errorf("read the rows of %s: %w", ask.callerPluginID, err)
 	}
-	rows = putPreferredFirst(rows, ask.preferred)
+	rows = c.putUnavailableLast(putPreferredFirst(rows, ask.preferred))
 	if len(rows) == 0 {
 		return none, connection.ErrNoConnection
 	}
-	attempts := &rowAttempts{calls: c, do: do, failures: make([]connection.Failure, len(rows))}
-	var waiting []int
-	for i, row := range rows {
-		outcome, isOver := attempts.try(ctx, i, row, ask)
-		if isOver {
-			return outcome.value, outcome.err
+	var failures []connection.Failure
+	var setAside []setAsideRow
+	for _, row := range rows {
+		if err := ctx.Err(); err != nil {
+			return none, err
 		}
-		if outcome.isSkippedAsUnavailable {
-			waiting = append(waiting, i)
+		outcome := tryRow(ctx, c, row, ask, do)
+		if outcome.err != nil {
+			return none, outcome.err
+		}
+		if outcome.isDone {
+			c.reportSetAside(setAside, outcome.name)
+			return outcome.value, nil
+		}
+		failures = append(failures, *outcome.failure)
+		if outcome.setAside != nil {
+			setAside = append(setAside, *outcome.setAside)
 		}
 	}
-	ask.isLastResort = true
-	for _, i := range waiting {
-		if attempts.hasFailed(rows[i].ConnectionID) {
-			continue
-		}
-		if outcome, isOver := attempts.try(ctx, i, rows[i], ask); isOver {
-			return outcome.value, outcome.err
-		}
-	}
-	return none, &connection.AllFailedError{Failures: attempts.failures}
-}
-
-type rowAttempts struct {
-	calls    *Calls
-	do       providerCall
-	failures []connection.Failure
-	setAside []setAsideRow
-}
-
-func (a *rowAttempts) try(ctx context.Context, index int, row connection.Row, ask callRequest) (rowOutcome, bool) {
-	if err := ctx.Err(); err != nil {
-		return rowOutcome{err: err}, true
-	}
-	outcome := tryRow(ctx, a.calls, row, ask, a.do)
-	if outcome.err != nil {
-		return outcome, true
-	}
-	if outcome.isDone {
-		a.calls.reportSetAside(a.setAside, outcome.name)
-		return outcome, true
-	}
-	a.failures[index] = *outcome.failure
-	if outcome.setAside != nil {
-		a.setAside = append(a.setAside, *outcome.setAside)
-	}
-	return outcome, false
-}
-
-func (a *rowAttempts) hasFailed(connectionID string) bool {
-	return slices.ContainsFunc(a.setAside, func(one setAsideRow) bool { return one.id == connectionID })
+	return none, &connection.AllFailedError{Failures: failures}
 }
 
 func putPreferredFirst(rows []connection.Row, preferred *modelcall.PreferredRow) []connection.Row {
@@ -135,6 +102,27 @@ func putPreferredFirst(rows []connection.Row, preferred *modelcall.PreferredRow)
 		return []connection.Row{first}
 	}
 	return append([]connection.Row{first}, slices.Delete(slices.Clone(rows), index, index+1)...)
+}
+
+func (c *Calls) putUnavailableLast(rows []connection.Row) []connection.Row {
+	var available, unavailable []connection.Row
+	for _, row := range rows {
+		if c.isUnavailable(row) {
+			unavailable = append(unavailable, row)
+		} else {
+			available = append(available, row)
+		}
+	}
+	return append(available, unavailable...)
+}
+
+func (c *Calls) isUnavailable(row connection.Row) bool {
+	resolved, err := c.resolve(row.ConnectionID)
+	if err != nil {
+		return false
+	}
+	reason, isCooling := c.cooldown.Get(resolved.ID, resolved.Revision, c.clock.Now())
+	return isCooling && reason == connection.FailureReasonUnavailable
 }
 
 // callServices is what a row call takes from Calls: a slot of its connection, the provider, the secrets and the
@@ -196,9 +184,12 @@ func tryRow(ctx context.Context, c *Calls, row connection.Row, ask callRequest, 
 }
 
 func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callRequest, do providerCall) (rowOutcome, bool) {
-	resolved, skipped := c.checkRow(row, ask)
-	if skipped != nil {
-		return *skipped, false
+	resolved, skip, err := c.checkRow(row, ask.operation)
+	if err != nil {
+		return rowOutcome{err: err}, false
+	}
+	if skip != nil {
+		return rowOutcome{failure: skip}, false
 	}
 	ctx = plugin.WithPurpose(ctx, c.describeOperation(ask.operation)+" with "+resolved.Name)
 	call := &rowCall{calls: c.services, resolved: resolved, row: row, do: do, priority: ask.priority, audioSourceID: ask.audioSourceID}
@@ -229,28 +220,26 @@ func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callR
 	}
 }
 
-func (c *Calls) checkRow(row connection.Row, ask callRequest) (connection.Resolution, *rowOutcome) {
+func (c *Calls) checkRow(row connection.Row, operation string) (connection.Resolution, *connection.Failure, error) {
 	resolved, err := c.resolve(row.ConnectionID)
 	switch {
 	case errors.Is(err, connection.ErrNotFound):
-		return resolved, &rowOutcome{failure: newSkip(row.ConnectionID, "connection missing")}
+		return resolved, newSkip(row.ConnectionID, "connection missing"), nil
 	case errors.Is(err, connection.ErrTypeUnavailable):
-		return resolved, &rowOutcome{failure: newSkip(row.ConnectionID, "type unavailable")}
+		return resolved, newSkip(row.ConnectionID, "type unavailable"), nil
 	case err != nil:
-		return resolved, &rowOutcome{err: err}
+		return resolved, nil, err
 	}
-	if !resolved.Declaration.HasOperation(ask.operation) {
-		return resolved, &rowOutcome{failure: newSkip(resolved.Name, "the type does not serve "+ask.operation)}
+	if !resolved.Declaration.HasOperation(operation) {
+		return resolved, newSkip(resolved.Name, "the type does not serve "+operation), nil
 	}
 	now := c.clock.Now()
-	reason, isCooling := c.cooldown.Get(resolved.ID, resolved.Revision, now)
-	isSkippedAsUnavailable := isCooling && reason == connection.FailureReasonUnavailable
-	if !isCooling || (isSkippedAsUnavailable && ask.isLastResort) {
-		return resolved, nil
+	if reason, isCooling := c.cooldown.Get(resolved.ID, resolved.Revision, now); isCooling && reason != connection.FailureReasonUnavailable {
+		return resolved, &connection.Failure{
+			ConnectionName: resolved.Name, Reason: reason.String(), Code: reason, RetryAfter: c.cooldown.GetWait(resolved.ID, resolved.Revision, now),
+		}, nil
 	}
-	return resolved, &rowOutcome{isSkippedAsUnavailable: isSkippedAsUnavailable, failure: &connection.Failure{
-		ConnectionName: resolved.Name, Reason: reason.String(), Code: reason, RetryAfter: c.cooldown.GetWait(resolved.ID, resolved.Revision, now),
-	}}
+	return resolved, nil, nil
 }
 
 func newSkip(name, reason string) *connection.Failure {
