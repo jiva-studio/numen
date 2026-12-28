@@ -98,9 +98,16 @@ func NewSessionError(err error) error {
 	switch {
 	case errors.Is(err, flashcards.ErrBothNamed):
 		return apierror.NewError(server.CodeInvalidArgument, err)
-	case errors.Is(err, flashcards.ErrNotCarried),
-		errors.Is(err, flashcards.ErrSchedulesNothing):
-		return apierror.NewError(server.CodeFailedPrecondition, err)
+	case errors.Is(err, flashcards.ErrNotCarried):
+		return server.NewAPIError(server.CodeFailedPrecondition, "error.vaultNotIndexed")
+	case errors.Is(err, flashcards.ErrNoScheduledDeck):
+		return server.NewAPIError(server.CodeFailedPrecondition, "error.noScheduledDeck")
+	case errors.Is(err, flashcards.ErrPresetPaused):
+		return server.NewAPIError(server.CodeFailedPrecondition, "error.presetPaused")
+	case errors.Is(err, flashcards.ErrBudgetSpent):
+		return server.NewAPIError(server.CodeFailedPrecondition, "error.budgetSpent")
+	case errors.Is(err, flashcards.ErrNoCardsDue):
+		return server.NewAPIError(server.CodeFailedPrecondition, "error.noCardsDue")
 	}
 	return apierror.NewError(server.CodeInternal, err)
 }

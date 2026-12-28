@@ -72,7 +72,7 @@ func getAPIError(err error) error {
 	case errors.As(err, &badRange):
 		return server.NewAPIError(server.CodeInvalidArgument, err.Error())
 	case errors.Is(err, document.ErrOpen):
-		return server.NewAPIError(server.CodeFailedPrecondition, err.Error())
+		return server.NewAPIError(server.CodeFailedPrecondition, getOpenMessage(err))
 	case errors.Is(err, document.ErrPageSize), errors.Is(err, document.ErrClose):
 		return server.NewAPIError(server.CodeInternal, err.Error())
 	case errors.Is(err, document.ErrText):
@@ -80,6 +80,16 @@ func getAPIError(err error) error {
 	default:
 		return readVaultError(err)
 	}
+}
+
+func getOpenMessage(err error) string {
+	switch {
+	case errors.Is(err, document.ErrEncrypted):
+		return "error.encrypted"
+	case errors.Is(err, document.ErrNotPDF):
+		return "error.notPDF"
+	}
+	return err.Error()
 }
 
 func writePlaces(places []document.Place) []api.DocumentPlace {

@@ -13,6 +13,7 @@ import type {
   Page,
   Range,
 } from './types'
+import { getErrorText } from '../lib/t'
 
 /** Where the plugin's backend answers the window: the core forwards /plugin/<id>/ to it. */
 const PLUGIN_ROUTE = '/plugin/md.numen.readers.pdf'
@@ -21,7 +22,9 @@ const PLUGIN_ROUTE = '/plugin/md.numen.readers.pdf'
 const FAILED_PRECONDITION = 'failed_precondition'
 
 const createFailure = (error: ApiError): Error =>
-  error.code === FAILED_PRECONDITION ? new ReportedError(error.message) : new Error(error.message)
+  error.code === FAILED_PRECONDITION
+    ? new ReportedError(getErrorText(error))
+    : new Error(error.message)
 
 const callOrThrow = async <Req, Res>(api: Api, method: string, request: Req): Promise<Res> => {
   const result = await api.call<Req, Res>(method, request)

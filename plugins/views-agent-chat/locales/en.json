@@ -46,5 +46,11 @@
   "history.deleteChat": "Delete chat",
   "history.deleteQuestion": "Delete this conversation and its messages?",
   "history.cancel": "Cancel",
-  "history.save": "Save"
+  "history.save": "Save",
+  "error.invalidRequest": "invalid chat request",
+  "error.noChat": "chat or message not found",
+  "error.unknownVault": "the vault is not on the list",
+  "error.catalogDamaged": "the chat catalog is missing or damaged",
+  "error.chatChanged": "chat changed",
+  "error.archiveUnavailable": "the chat archive could not be read or saved"
 }

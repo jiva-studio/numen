@@ -14,7 +14,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
 
 func getDeck() vaulttest.Notes {
@@ -250,7 +249,7 @@ func TestSessionDownToAVaultTheIndexDoesNotCarryIsRefused(t *testing.T) {
 	if codeOf(err) != server.CodeFailedPrecondition {
 		t.Fatalf("failed with %v: %v", codeOf(err), err)
 	}
-	if !hasCause(err, flashcards.ErrNotCarried) {
+	if !strings.Contains(err.Error(), "error.vaultNotIndexed") {
 		t.Errorf("says %q, and not that the index does not carry the vault", err)
 	}
 }

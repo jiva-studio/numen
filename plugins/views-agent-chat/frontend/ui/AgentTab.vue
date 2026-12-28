@@ -9,7 +9,7 @@ import { useHistoryActions } from '../model/useHistoryActions'
 import Agent from './Agent.vue'
 import type { AgentModelOption, ComposerChoices, ComposerWords } from '../message-composer'
 import type { Turn } from '../types'
-import { t } from '../lib/t'
+import { getErrorText, t } from '../lib/t'
 import type { AgentTabState } from '../model/useAgentConversation'
 
 const props = defineProps<{ state: AgentTabState }>()
@@ -118,7 +118,7 @@ function onOpenChoices() {
       >
         {{ t('chat.later') }}
       </Button>
-      <span v-if="history.error.value" role="alert">{{ history.error.value.message }}</span>
+      <span v-if="history.error.value" role="alert">{{ getErrorText(history.error.value) }}</span>
     </div>
     <Agent
       class="agent-tab__conversation"

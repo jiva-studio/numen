@@ -24,6 +24,7 @@ func newMethods(t *testing.T) (*Methods, *books.Reader) {
 	files.SetFile("enc.epub", testsupport.CreateEncryptedEpub(t))
 	files.SetFile("bad.epub", []byte("not an epub"))
 	files.SetError("Read ../outside.epub", host.ErrOutside)
+	files.SetError("Read absent.epub", host.ErrFileAbsent)
 	reader := books.NewReader(func(domain.VaultID) host.FileReader { return files })
 	t.Cleanup(reader.Close)
 	return NewMethods(reader), reader
@@ -52,6 +53,9 @@ func TestMethodsAnswerTheCodeAndMessageOfEachFailure(t *testing.T) {
 
 	_, err = methods.GetBook(ctx, api.GetBookRequest{Path: "../outside.epub"})
 	checkAPIError(t, err, server.CodePermissionDenied, "path traversal outside allowed scope: path outside allowed vault root")
+
+	_, err = methods.GetBook(ctx, api.GetBookRequest{Path: "absent.epub"})
+	checkAPIError(t, err, server.CodeFailedPrecondition, "error.fileNotOnDevice")
 
 	_, err = methods.GetBook(ctx, api.GetBookRequest{Path: "bad.epub"})
 	checkAPIError(t, err, server.CodeInvalidArgument, "parse epub bad.epub: ")

@@ -120,8 +120,11 @@ func BuildBaseline(stat *api.FileStat) *books.Baseline {
 }
 
 // BuildAPIError returns the API error of a failure of the books use case, with the failure's text as its
-// message. A failure of another kind is returned as it is.
+// message, or the key of the sentence a person reads. A failure of another kind is returned as it is.
 func BuildAPIError(err error) error {
+	if errors.Is(err, books.ErrFileAbsent) {
+		return server.NewAPIError(server.CodeFailedPrecondition, "error.fileNotOnDevice")
+	}
 	failure, ok := errors.AsType[*books.Error](err)
 	if !ok {
 		return err

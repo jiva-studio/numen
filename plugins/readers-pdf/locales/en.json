@@ -10,5 +10,8 @@
   "toolbar.zoomIn": "Zoom in",
   "toolbar.zoomOut": "Zoom out",
   "task.readText": "Reading the text of {file}",
-  "command.extractText": "Extracting the text layer of {file}"
+  "command.extractText": "Extracting the text layer of {file}",
+  "error.fileNotOnDevice": "This file is not on this device.",
+  "error.encrypted": "This PDF is encrypted.",
+  "error.notPDF": "This file does not open as a PDF."
 }
