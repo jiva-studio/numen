@@ -1,0 +1,52 @@
+[
+ {
+  "id": "q2",
+  "rule": "eight bodies at once",
+  "file": "backend/usecase/commit/batch.go",
+  "find": "const blobsInFlight = 8",
+  "put": "const blobsInFlight = 1",
+  "pkgs": [
+   "./backend/usecase/commit"
+  ]
+ },
+ {
+  "id": "q2b",
+  "rule": "no more than eight bodies at once",
+  "file": "backend/usecase/commit/batch.go",
+  "find": "const blobsInFlight = 8",
+  "put": "const blobsInFlight = 16",
+  "pkgs": [
+   "./backend/usecase/commit"
+  ]
+ },
+ {
+  "id": "p5",
+  "rule": "metadata of another key holds the position",
+  "file": "backend/usecase/pull/apply/apply.go",
+  "find": " || errors.Is(err, note.ErrCannotOpenMeta) {",
+  "put": " {",
+  "pkgs": [
+   "./backend/usecase/pull/apply"
+  ]
+ },
+ {
+  "id": "r1",
+  "rule": "the files a listing lacks stay",
+  "file": "backend/usecase/pull/run.go",
+  "find": "r.records.Remove(record.FileID)\n",
+  "put": "stored := &note.StoredRevision{Seq: 1, ID: []byte{1}, Revision: &note.Revision{FileID: record.FileID, IsDeleted: true, FileVersion: record.Version + 1}}\n\t\t\tif queue, isQueue := r.parts.Removals.(interface {\n\t\t\t\tApply(context.Context, *note.StoredRevision, transfer.FileRecord, bool) error\n\t\t\t}); isQueue {\n\t\t\t\t_ = queue.Apply(context.Background(), stored, record, true)\n\t\t\t}\n",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "r3",
+  "rule": "a file the listing lacks loses its record",
+  "file": "backend/usecase/pull/run.go",
+  "find": "r.records.Remove(record.FileID)\n",
+  "put": "",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ }
+]
