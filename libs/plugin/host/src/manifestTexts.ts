@@ -8,7 +8,7 @@ type Texts = Readonly<Record<string, string>>
 /** The files as text: a read that answers the same files changes no text, so no command is registered again. */
 const files = shallowRef('[]')
 
-const readLanguage = shallowRef(() => 'en')
+const readLanguage = shallowRef<() => string>(() => 'en')
 
 const texts = computed(() => {
   const language = readLanguage.value()
