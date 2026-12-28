@@ -21,14 +21,14 @@ func PickWait(jitter ports.Jitter, backoff time.Duration, failure error) time.Du
 // seen is the count of the sign-ins before the call.
 func WaitForSignIn(ctx context.Context, signIns ports.SignIns, failure error, seen uint64) error {
 	select {
-	case <-signIns.WatchSignIn(countTried(signIns, failure, seen)):
+	case <-signIns.WatchSignIn(countTriedSignIns(signIns, failure, seen)):
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
 	}
 }
 
-func countTried(signIns ports.SignIns, failure error, seen uint64) uint64 {
+func countTriedSignIns(signIns ports.SignIns, failure error, seen uint64) uint64 {
 	// The call made the first sign-in after seen itself before the refusal; only a later one brings a session it did not try.
 	if errors.Is(failure, session.ErrUnauthenticated) && signIns.CountSignIns() > seen {
 		return seen + 1
