@@ -133,7 +133,7 @@ func TestRunCommandSendsFileAndArgumentsAndReturnsPluginResult(t *testing.T) {
 	result, err := Open(host).RunCommand(t.Context(), plugindomain.CommandCall{
 		PluginID: "md.numen.a", Command: "make", Path: "a.pdf", Arguments: map[string]string{"title": "T"}, ItemID: "audio",
 	})
-	if err != nil || result.Message != "made it" || result.Params["title"] != "T" || result.OpenedPath != "Made.md" {
+	if err != nil || result.Message != "made it" || result.Params["title"] != "T" || result.OpenedPath != "Made.md" || result.PluginID != "md.numen.a" {
 		t.Fatalf("the run answered %+v, %v", result, err)
 	}
 	request := plugin.received[0]
@@ -158,7 +158,7 @@ func TestRunCommand_FailureCarriesPluginMessage(t *testing.T) {
 	_, err := Open(host).RunCommand(t.Context(), plugindomain.CommandCall{PluginID: "md.numen.a", Command: "make"})
 
 	var failed *plugindomain.CommandFailedError
-	if !errors.As(err, &failed) || failed.Message != "the disk is full" || failed.Params["disk"] != "Archive" {
+	if !errors.As(err, &failed) || failed.Message != "the disk is full" || failed.Params["disk"] != "Archive" || failed.PluginID != "md.numen.a" {
 		t.Errorf("a failed command is %v, want the plugin's words as the failure", err)
 	}
 }

@@ -14,21 +14,15 @@ export interface Transcript {
   readonly isWhole: boolean
 }
 
-/**
- * Runs the file text command and reads the current transcript through the core. `transcriptionPlugin` is the plugin the
- * core of the phone runs that command with.
- */
-export function createFileTextApi(
-  { commands, texts }: FileTextClients,
-  transcriptionPlugin: string,
-) {
+/** Runs the file text command and reads the current transcript through the core. */
+export function createFileTextApi({ commands, texts }: FileTextClients) {
   return {
     async transcribe(path: string, signal: AbortSignal) {
       try {
         const answer = await commands.runPluginCommand({ command: CREATE_TEXT, path }, { signal })
         return answer.error
           ? asFailure(
-              getPluginText(transcriptionPlugin, answer.message, answer.params) ||
+              getPluginText(answer.pluginId, answer.message, answer.params) ||
                 formatCodeClause(answer.error),
             )
           : asValue(null)

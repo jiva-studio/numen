@@ -217,4 +217,8 @@ message RunPluginCommandResponse {
   // The values of the parameters of message, where it is a key of the locale
   // files of the plugin.
   map<string, string> params = 4;
+
+  // The plugin that gave the message: a shared command that the named plugin
+  // cannot start runs in another one. Empty where no plugin answered.
+  string plugin_id = 5;
 }

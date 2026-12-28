@@ -957,7 +957,10 @@ type RunPluginCommandResponse struct {
 	OpenedPath string `protobuf:"bytes,3,opt,name=opened_path,json=openedPath,proto3" json:"opened_path,omitempty"`
 	// The values of the parameters of message, where it is a key of the locale
 	// files of the plugin.
-	Params        map[string]string `protobuf:"bytes,4,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Params map[string]string `protobuf:"bytes,4,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The plugin that gave the message: a shared command that the named plugin
+	// cannot start runs in another one. Empty where no plugin answered.
+	PluginId      string `protobuf:"bytes,5,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1018,6 +1021,13 @@ func (x *RunPluginCommandResponse) GetParams() map[string]string {
 		return x.Params
 	}
 	return nil
+}
+
+func (x *RunPluginCommandResponse) GetPluginId() string {
+	if x != nil {
+		return x.PluginId
+	}
+	return ""
 }
 
 var File_numen_v1_plugincommand_proto protoreflect.FileDescriptor
@@ -1097,13 +1107,14 @@ const file_numen_v1_plugincommand_proto_rawDesc = "" +
 	"\vCommandItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail\"\x83\x02\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"\xa0\x02\n" +
 	"\x18RunPluginCommandResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x1f\n" +
 	"\vopened_path\x18\x03 \x01(\tR\n" +
 	"openedPath\x12F\n" +
-	"\x06params\x18\x04 \x03(\v2..numen.v1.RunPluginCommandResponse.ParamsEntryR\x06params\x1a9\n" +
+	"\x06params\x18\x04 \x03(\v2..numen.v1.RunPluginCommandResponse.ParamsEntryR\x06params\x12\x1b\n" +
+	"\tplugin_id\x18\x05 \x01(\tR\bpluginId\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xe3\x01\n" +

@@ -89,12 +89,15 @@ func (h *Handler) RunPluginCommand(
 		}
 		response := &v1.RunPluginCommandResponse{Error: getErrorCode(err), Message: getMessage(err)}
 		if failed, isFailed := errors.AsType[*plugin.CommandFailedError](err); isFailed {
-			response.Params = failed.Params
+			response.Params, response.PluginId = failed.Params, failed.PluginID
+		}
+		if refused, isRefused := errors.AsType[*plugin.CommandUnavailableError](err); isRefused {
+			response.PluginId = refused.PluginID
 		}
 		return connect.NewResponse(response), nil
 	}
 	return connect.NewResponse(&v1.RunPluginCommandResponse{
-		Message: result.Message, Params: result.Params, OpenedPath: result.OpenedPath,
+		Message: result.Message, Params: result.Params, OpenedPath: result.OpenedPath, PluginId: result.PluginID,
 	}), nil
 }
 

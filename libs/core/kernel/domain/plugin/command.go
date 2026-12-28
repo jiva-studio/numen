@@ -31,6 +31,7 @@ type CommandItem struct {
 }
 
 type CommandResult struct {
+	PluginID   string
 	Message    string
 	Params     map[string]string
 	OpenedPath string
@@ -38,8 +39,9 @@ type CommandResult struct {
 
 // CommandFailedError is a command the plugin ran and that failed, with the plugin's message.
 type CommandFailedError struct {
-	Message string
-	Params  map[string]string
+	PluginID string
+	Message  string
+	Params   map[string]string
 }
 
 // Error returns the plugin's message.
@@ -50,7 +52,8 @@ func (e *CommandFailedError) Error() string {
 // CommandUnavailableError is a command its plugin answered as one it cannot start now, with the message of the
 // plugin. It is domain.ErrUnavailable.
 type CommandUnavailableError struct {
-	Message string
+	PluginID string
+	Message  string
 }
 
 // Error returns the plugin's message.
