@@ -107,6 +107,12 @@ func SetKeys(res *Resources, store pluginport.KeyStore) {
 	res.Stores.Keys = identity.CacheKeys(store)
 }
 
+// SetSettingDefaults gives settings of the application, by key, the defaults of the application that is built, such as the
+// plugin it ships for an operation. It is called before the settings are read.
+func SetSettingDefaults(res *Resources, defaults map[string]string) {
+	res.settingFiles.SetDefaults(defaults)
+}
+
 // GetIdentityProgress returns what the identity use cases of the installation have in progress.
 func GetIdentityProgress(res *Resources) *identity.Progress { return res.Stores.Progress }
 

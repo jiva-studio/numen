@@ -119,6 +119,10 @@ func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries s
 		}
 		if err := settingsdomain.CheckValue(declared, registries, path, value); err != nil {
 			f.resetApp(one)
+			if one.Default == nil {
+				f.AddNotice(fmt.Sprintf("numen.json: %v; the value is ignored", err))
+				continue
+			}
 			f.AddNotice(fmt.Sprintf("numen.json: %v; the default %v applies", err, one.Default))
 		}
 	}

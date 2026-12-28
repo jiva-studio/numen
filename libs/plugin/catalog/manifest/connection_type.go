@@ -20,11 +20,13 @@ var (
 	connectionTypeIDPattern    = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 	connectionOperationPattern = regexp.MustCompile(`^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*$`)
 	connectionFieldKeyPattern  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*$`)
+	connectionLanguagePattern  = regexp.MustCompile(`^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$`)
 )
 
 // ConnectionType is a kind of connection a plugin provides. ID is the local part of the type id, and
 // Operations are the names of the operations the type serves. RowFields are the values a row that names
-// a connection of the type holds besides the connection.
+// a connection of the type holds besides the connection. Languages are
+// the BCP-47 tags of the languages the type works in, empty for a type that depends on no language.
 type ConnectionType struct {
 	ID          string
 	Title       string
@@ -32,6 +34,7 @@ type ConnectionType struct {
 	Operations  []string
 	Fields      []ConnectionField
 	RowFields   []ConnectionField
+	Languages   []string
 }
 
 // ConnectionField is one value a connection of a type holds. FixedValue is held by every connection
@@ -125,6 +128,7 @@ func (c ConnectionTypes) ListIssues() []error {
 		issues = append(issues, listConnectionOperationIssues(one)...)
 		issues = append(issues, listConnectionFieldIssues(one)...)
 		issues = append(issues, listRowFieldIssues(one)...)
+		issues = append(issues, listLanguageIssues(one)...)
 	}
 	return issues
 }
@@ -262,6 +266,21 @@ func listRowFieldIssues(t ConnectionType) []error {
 		if field.OptionsFrom != "" && !t.HasOperation(field.OptionsFrom) {
 			issues = append(issues, newFieldIssue(t.ID, field, "lists its options from %q, which the type does not serve", field.OptionsFrom))
 		}
+	}
+	return issues
+}
+
+func listLanguageIssues(t ConnectionType) []error {
+	var issues []error
+	observed := map[string]bool{}
+	for _, tag := range t.Languages {
+		switch {
+		case !connectionLanguagePattern.MatchString(tag):
+			issues = append(issues, newConnectionIssue("type %q: language %q is no BCP-47 tag such as en or pt-BR", t.ID, tag))
+		case observed[tag]:
+			issues = append(issues, newConnectionIssue("type %q: language %q is declared twice", t.ID, tag))
+		}
+		observed[tag] = true
 	}
 	return issues
 }

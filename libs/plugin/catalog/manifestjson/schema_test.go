@@ -70,7 +70,7 @@ const everyFieldManifest = `{
 		"viewCapabilities": ["note-editor"],
 		"dropHandlers": [{"types": ["text/uri-list"]}],
 		"editor": {"extensions": [{"id": "highlight", "title": "Highlight", "description": "Marks words in the note"}]},
-		"connectionTypes": [{"id": "svc", "title": "Service", "description": "d", "operations": ["llm.complete", "llm.models"], "rowFields": [
+		"connectionTypes": [{"id": "svc", "title": "Service", "description": "d", "operations": ["llm.complete", "llm.models"], "languages": ["en", "pt-BR"], "rowFields": [
 			{"key": "model", "type": "enum", "title": "Model", "optionsFrom": "llm.models"}], "fields": [
 			{"key": "baseUrl", "type": "string", "title": "Address", "description": "d", "isAddress": true, "fixedValue": "https://svc.example/v1"},
 			{"key": "mode", "type": "enum", "title": "Mode", "options": ["a", "b"], "default": "a"},

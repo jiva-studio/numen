@@ -110,6 +110,18 @@ func NewAppDeclaration() *AppDeclaration {
 	return &AppDeclaration{manifest: manifest.Manifest{Settings: settings, SettingGroups: groups}}
 }
 
+// WithDefaults returns the declaration with other defaults, by the key of the setting. A key the declaration does not hold
+// is ignored.
+func (d *AppDeclaration) WithDefaults(defaults map[string]string) *AppDeclaration {
+	declared := d.manifest.Settings.Clone()
+	for i := range declared {
+		if value := defaults[declared[i].Key]; value != "" {
+			declared[i].Default = value
+		}
+	}
+	return &AppDeclaration{manifest: manifest.Manifest{Settings: declared, SettingGroups: d.manifest.SettingGroups}}
+}
+
 // GetAppDeclaration returns the settings of the owner app, declared in the format of a manifest
 // setting. A key is the path under the owner, joined by dots.
 func (d *AppDeclaration) GetAppDeclaration() []manifest.Setting { return d.manifest.Settings.Clone() }

@@ -1,9 +1,12 @@
 package speechlanguage_test
 
 import (
+	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
+	numencompute "github.com/jiva-studio/numen/plugins/numen-compute"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/speechlanguage"
 )
 
@@ -20,5 +23,21 @@ func TestGetCodeOfALanguageDeepgramDoesNotHaveIsErrUnsupported(t *testing.T) {
 		if got, err := speechlanguage.GetCode(tag); got != "" || !errors.Is(err, speechlanguage.ErrUnsupported) {
 			t.Errorf("GetCode(%q) = %q, %v, want ErrUnsupported", tag, got, err)
 		}
+	}
+}
+
+func TestTheManifestDeclaresTheLanguagesTheServerRecognizes(t *testing.T) {
+	var declared struct {
+		Contributes struct {
+			ConnectionTypes []struct {
+				Languages []string `json:"languages"`
+			} `json:"connectionTypes"`
+		} `json:"contributes"`
+	}
+	if err := json.Unmarshal(numencompute.Manifest, &declared); err != nil {
+		t.Fatal(err)
+	}
+	if got := declared.Contributes.ConnectionTypes[0].Languages; !slices.Equal(got, speechlanguage.ListCodes()) {
+		t.Errorf("the manifest declares %v, want %v", got, speechlanguage.ListCodes())
 	}
 }

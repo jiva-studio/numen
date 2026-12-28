@@ -82,9 +82,9 @@ func (s *Store) ReadUncheckedValues() (map[string]map[string]any, error) {
 	return values, nil
 }
 
-// ReadProviderSettings returns the sections of the app that choose a provider, as the file holds them.
+// ReadProviderSettings returns the sections of the app that choose a provider, with the values in force.
 func (s *Store) ReadProviderSettings() (settingsdomain.ProviderSettings, error) {
-	file, err := s.ReadUncheckedFile()
+	file, err := s.ReadCheckedFile()
 	if err != nil {
 		return nil, err
 	}

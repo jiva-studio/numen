@@ -72,7 +72,9 @@ const applyBody = (tab: Tab, body: string, revision: string | null): Transition 
 
 const getBaseline = (tab: Tab): FileText | null =>
   // Stryker disable next-line ConditionalExpression: Unsaved transitions require non-null written.
-  tab.savedText === null || tab.revision === null ? null : { text: tab.savedText, at: tab.revision }
+  tab.savedText === null || tab.revision === null
+    ? null
+    : { text: tab.savedText, at: tab.revision }
 
 const beginWrite = (tab: Tab, baseline: FileText | null): Transition => ({
   tab: { ...tab, pendingWrite: tab.editorText, hasPendingWrite: false },
@@ -212,7 +214,9 @@ const applySave = (tab: Tab): Transition => {
  * writing it would make the file again, which only the person decides.
  */
 export const isUnsavedTab = (tab: Tab): boolean =>
-  tab.savedText !== null && isDirty(tab) && (getState(tab) === 'stuck' || getState(tab) === 'gone')
+  tab.savedText !== null &&
+  isDirty(tab) &&
+  (getState(tab) === 'stuck' || getState(tab) === 'gone')
 
 const applyFlush = (tab: Tab): Transition => {
   const state = getState(tab)

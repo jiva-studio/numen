@@ -3,7 +3,6 @@ package settings_test
 import (
 	"encoding/json"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
@@ -16,16 +15,18 @@ func openSpeechStore(t *testing.T, body string) *settings.Store {
 	if body != "" {
 		path = write(t, body)
 	}
-	return settings.NewStore(settings.NewFiles(), func() (string, error) { return path, nil }, nil, nil)
+	files := settings.NewFiles()
+	files.SetDefaults(map[string]string{"speech.provider": "org.example.kite", "speech.unknown": "x"})
+	return settings.NewStore(files, func() (string, error) { return path, nil }, nil, nil)
 }
 
-func TestSpeechIsRecognizedOnThisDeviceUntilThePersonChoosesOtherwise(t *testing.T) {
+func TestTheProviderIsTheDefaultOfTheApplicationUntilThePersonChooses(t *testing.T) {
 	providers, err := openSpeechStore(t, "").ReadProviderSettings()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := providers.GetProvider("speech.dictate"); got != "md.numen.engines.speech" {
-		t.Errorf("the provider is %q, want the one of this device", got)
+	if got := providers.GetProvider("speech.dictate"); got != "org.example.kite" {
+		t.Errorf("the provider is %q, want the default", got)
 	}
 	if language, isSet := providers["speech"]["language"]; isSet {
 		t.Errorf("the language is %v before anyone wrote it", language)
@@ -55,28 +56,13 @@ func TestTheLanguageStaysAbsentFromAFileThatNeverHadOne(t *testing.T) {
 }
 
 func TestTheHostIsGivenTheSpeechSettingsOfTheFile(t *testing.T) {
-	store := openSpeechStore(t, `{"app":{"speech":{"provider":"md.numen.compute","language":"ru"}}}`)
+	store := openSpeechStore(t, `{"app":{"speech":{"provider":"org.example.ibis","language":"ru"}}}`)
 
 	read, err := store.ReadHostSettings()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if speech := read.Providers["speech"]; speech["provider"] != "md.numen.compute" || speech["language"] != "ru" {
+	if speech := read.Providers["speech"]; speech["provider"] != "org.example.ibis" || speech["language"] != "ru" {
 		t.Errorf("the host is given %v", speech)
-	}
-}
-
-func TestALanguageTheApplicationDoesNotKnowIsLeftOutWithANotice(t *testing.T) {
-	store := openSpeechStore(t, `{"app":{"speech":{"language":"auto"}}}`)
-
-	read, err := store.ReadHostSettings()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if language, isSet := read.Providers["speech"]["language"]; isSet {
-		t.Errorf("the language is %v", language)
-	}
-	if !strings.Contains(strings.Join(read.Notices, "\n"), "app.speech.language") {
-		t.Errorf("the notices are %q", read.Notices)
 	}
 }

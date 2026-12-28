@@ -263,6 +263,7 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 	if err != nil {
 		return mobilePlugins{}, fmt.Errorf("read the built-in file text handler: %w", err)
 	}
+	container.SetSettingDefaults(res, map[string]string{speechProviderKey: fileText.ID})
 	var followAccount func(context.Context)
 	settingPlugins, err := readPhonePlugins()
 	if err != nil {
@@ -487,6 +488,9 @@ func (c *Core) Port() int {
 	}
 	return c.running.port
 }
+
+// speechProviderKey is the setting of the application that names the plugin that recognizes speech.
+const speechProviderKey = "speech.provider"
 
 // phoneHistorySize is the bytes the contents of the history of the vaults take at most on a phone.
 const phoneHistorySize = 100 << 20

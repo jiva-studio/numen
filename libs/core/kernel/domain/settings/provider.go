@@ -13,8 +13,10 @@ type ProviderSettings map[string]map[string]any
 // GetProvider returns the id of the plugin chosen for the operation, empty where the application has no choice for its
 // contract.
 func (s ProviderSettings) GetProvider(operation string) string {
-	provider, _ := s[getContract(operation)][ProviderName].(string)
-	return provider
+	if provider, isText := s[getContract(operation)][ProviderName].(string); isText {
+		return provider
+	}
+	return ""
 }
 
 // GetPluginValues returns what a plugin that serves the operations is configured with: each setting of the sections of

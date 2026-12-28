@@ -25,6 +25,7 @@ func newConnectionTypes(wire []*v1.ManifestConnectionType) ([]manifest.Connectio
 			Operations:  one.GetOperations(),
 			Fields:      fields,
 			RowFields:   rowFields,
+			Languages:   one.GetLanguages(),
 		})
 	}
 	return out, nil
