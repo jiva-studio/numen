@@ -52,9 +52,10 @@ func isTranscript(version domain.TextVersion) bool {
 	return version.Kind == textKind
 }
 
-// job is one recording being transcribed: its path, the hash of its bytes the transcript is kept under and its vault.
+// job is one recording being transcribed. The transcript is kept under key: the hash of the bytes and the language.
 type job struct {
 	path  string
+	hash  string
 	key   string
 	vault Vault
 }
@@ -92,7 +93,7 @@ func (j job) putVersionOnce(ctx context.Context) error {
 
 func (j job) putVersion(ctx context.Context) error {
 	_, err := j.vault.Texts.PutVersion(ctx, host.TextPut{
-		Path: j.path, Key: j.key, Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: textKind, InputHash: j.key, File: j.getFileName(),
+		Path: j.path, Key: j.key, Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: textKind, InputHash: j.hash, File: j.getFileName(),
 	})
 	return err
 }

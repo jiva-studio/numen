@@ -301,7 +301,8 @@ func (t *Transcriber) run(ctx context.Context, ref recordingRef, check versionCh
 	if err != nil {
 		return fmt.Errorf("read %s: %w", ref.path, err)
 	}
-	j := job{path: ref.path, key: domain.HashContent(raw), vault: t.deps.Host.GetVault(ref.vault)}
+	hash := domain.HashContent(raw)
+	j := job{path: ref.path, hash: hash, key: hash + "-" + ref.language, vault: t.deps.Host.GetVault(ref.vault)}
 	isKept, err := j.putKeptVersion(ctx)
 	if err != nil || isKept {
 		return err
