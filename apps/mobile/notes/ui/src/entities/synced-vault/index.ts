@@ -1,6 +1,5 @@
 export { createSyncApi, type SyncApi } from './api/syncService'
 export { getConnectProblem } from './lib/connectProblem'
-export { getListingProblem } from './lib/listingProblem'
 export { getSyncLabel } from './lib/syncLabel'
 export type { ConnectRequest, RemoteVault } from './lib/syncedVault'
 export { useSyncStatus } from './model/useSyncStatus'

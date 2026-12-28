@@ -8,16 +8,18 @@
  */
 import { createApp } from 'vue'
 import { setMessageLanguage } from '@numen/result'
-import { applyLanguageChoice, getLanguage } from '@numen/ui'
+import { applyLanguageChoice, getLanguage, reportFailure } from '@numen/ui'
 import '@numen/ui/styles.css'
 import '@numen/mobile-ui/styles.css'
 import './app/app.css'
 import App from './app/App.vue'
+import { setFailureLog } from './shared/api/errors'
 
 // WebKit on iOS gives a pressed element :active only on a page that listens for touches.
 document.addEventListener('touchstart', () => undefined, { passive: true })
 
 applyLanguageChoice('system')
 setMessageLanguage({ getLanguage })
+setFailureLog((text) => reportFailure(new Error(text)))
 
 createApp(App).mount('#app')

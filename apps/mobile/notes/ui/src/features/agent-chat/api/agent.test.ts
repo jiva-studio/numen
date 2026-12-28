@@ -465,7 +465,7 @@ describe('the agent of the core', () => {
     expect(reply).toStrictEqual({ ok: false, error: 'No connection answers the agent' })
   })
 
-  it('says why the row of the agent did not answer', async () => {
+  it('says that the model did not answer when the row gives a reason of its own', async () => {
     const core = createAgentCore([
       {
         frame: {
@@ -488,7 +488,7 @@ describe('the agent of the core', () => {
       { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
       () => undefined,
     )
-    expect(reply).toStrictEqual({ ok: false, error: 'the model Heron is not served' })
+    expect(reply).toStrictEqual({ ok: false, error: 'The model did not answer. Try again.' })
   })
 
   it('says in a sentence that the model did not answer when the row names no other reason', async () => {

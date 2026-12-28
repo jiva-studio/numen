@@ -110,13 +110,13 @@ describe('useAppStart', () => {
     )
   })
 
-  it('says the message a failure of the core carries', async () => {
+  it('says the text of the code of a failure of the core', async () => {
     const app = mountStart(async () => {
       throw new ConnectError('numen is still starting', Code.Unavailable)
     }, KEPT)
     await flushPromises()
 
-    expect(app.errorMessage.value).toBe('numen is still starting')
+    expect(app.errorMessage.value).toBe('Numen is busy; try again')
   })
 
   it('keeps the started value when the app is shown again and the core has not moved', async () => {

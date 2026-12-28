@@ -1,6 +1,7 @@
+import { Code, ConnectError } from '@connectrpc/connect'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
-import { formatCallClause, formatCodeClause } from '@/shared/api/errors'
+import { formatCallClause, formatCodeClause, logFailure } from '@/shared/api/errors'
 import { NumenCore, NO_APP, type NumenCorePlugin } from '@/shared/api/numenCore'
 import { t } from '@/shared/lib/t'
 import { createFindSources, createFindText } from './search'
@@ -11,9 +12,13 @@ async function changeDownload(
 ): Promise<Result<null>> {
   try {
     const { error, detail } = await call()
-    return error ? asFailure(detail || formatCodeClause(error)) : asValue(null)
+    if (!error) return asValue(null)
+    logFailure(detail)
+    return asFailure(formatCodeClause(error))
   } catch (why) {
-    return asFailure(formatCallClause(why))
+    const reason = formatCallClause(why)
+    const isInterrupted = ConnectError.from(why).code === Code.Unavailable
+    return asFailure(isInterrupted ? t('file.downloadInterrupted') : reason)
   }
 }
 

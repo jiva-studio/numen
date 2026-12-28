@@ -35,8 +35,10 @@ export interface VaultPathSuggestion {
 /** Why a call of the remote vaults failed. */
 export type RemoteVaultErrorCode = 'invalidPath' | 'unavailable' | 'failed'
 
-/** A failure with the reason the core gives. */
-export type RemoteVaultFailure = Failure<RemoteVaultErrorCode>
+/** A failure with the reason the core gives, and `code` where the core answered one. */
+export interface RemoteVaultFailure extends Failure<RemoteVaultErrorCode> {
+  readonly code?: ProtoErrorCode
+}
 
 /** The calls of RemoteVaultService the remote vaults are managed through. */
 export type RemoteVaultCalls = Pick<
@@ -84,18 +86,18 @@ const readFailure = (thrown: unknown): RemoteVaultFailure => {
   }
 }
 
-const readOpenError = (error: ProtoErrorCode, detail: string): RemoteVaultFailure => {
-  const message = detail || formatErrorCodeMessage(error)
-  switch (error) {
+const readOpenError = (code: ProtoErrorCode, detail: string): RemoteVaultFailure => {
+  const message = detail || formatErrorCodeMessage(code)
+  switch (code) {
     case ProtoErrorCode.INVALID:
     case ProtoErrorCode.VAULT_OVERLAPS:
     case ProtoErrorCode.UNREADABLE:
     case ProtoErrorCode.VAULT_COPY:
-      return { error: 'invalidPath', message }
+      return { error: 'invalidPath', message, code }
     case ProtoErrorCode.UNAVAILABLE:
-      return { error: 'unavailable', message }
+      return { error: 'unavailable', message, code }
     default:
-      return { error: 'failed', message }
+      return { error: 'failed', message, code }
   }
 }
 

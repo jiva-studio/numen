@@ -1,7 +1,8 @@
 import { ref, shallowRef } from 'vue'
 import type { IdentityApi, PhoneIdentity } from '@/entities/identity'
-import { getListingProblem } from '@/entities/synced-vault'
 import type { SyncedVaults, Vault, VaultApi } from '@/entities/vault'
+import { logFailure } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 
 const NONE_SYNCED: SyncedVaults = { away: [], syncingIds: [] }
 
@@ -42,8 +43,9 @@ export function useVaultListing(api: VaultApi, identity: IdentityApi) {
         return
       }
       const offered = await api.listSyncedVaults()
-      syncProblem.value = offered.ok ? '' : getListingProblem(offered.error)
       if (offered.ok) synced.value = offered.value
+      else logFailure(offered.error)
+      syncProblem.value = offered.ok ? '' : t('problems.syncProblemReason')
     } finally {
       isLoadingSync.value = false
     }

@@ -63,7 +63,7 @@ describe('createFileApi.fetchFile and dropDownload', () => {
     expect(calls[0]?.body).toStrictEqual({ path: 'Books/Guide.pdf' })
   })
 
-  it('returns the detail for a DropDownload error code response', async () => {
+  it('returns the text of the error code of a DropDownload response', async () => {
     const { api } = answerFileService(200, {
       error: 'ERROR_CODE_UNAVAILABLE',
       detail: 'The file has changes that are not sent',
@@ -71,10 +71,10 @@ describe('createFileApi.fetchFile and dropDownload', () => {
 
     const answer = await api.dropDownload('Books/Guide.pdf')
 
-    expect(answer).toStrictEqual({ ok: false, error: 'The file has changes that are not sent' })
+    expect(answer).toStrictEqual({ ok: false, error: 'service unavailable' })
   })
 
-  it('returns the detail when no provider plugin is installed', async () => {
+  it('returns the text of the error code when no provider plugin is installed', async () => {
     const { api } = answerFileService(200, {
       error: 'ERROR_CODE_UNAVAILABLE',
       detail: 'the plugin for files.provider is not installed',
@@ -84,7 +84,19 @@ describe('createFileApi.fetchFile and dropDownload', () => {
 
     expect(answer).toStrictEqual({
       ok: false,
-      error: 'the plugin for files.provider is not installed',
+      error: 'service unavailable',
+    })
+  })
+
+  it('says that a download was interrupted', async () => {
+    const { api } = answerFileService(503, {
+      code: 'unavailable',
+      message: 'The download was interrupted. Try again.',
+    })
+
+    expect(await api.fetchFile('Books/Guide.pdf')).toStrictEqual({
+      ok: false,
+      error: 'the download was interrupted, try again',
     })
   })
 

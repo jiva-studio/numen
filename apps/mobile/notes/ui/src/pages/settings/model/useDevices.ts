@@ -15,6 +15,7 @@ import {
   type PhoneDevice,
 } from '@/entities/identity'
 import type { DevicePreferences } from '@/shared/api/devicePreferences'
+import { logFailure } from '@/shared/api/errors'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
 import { takeFailedRemovals } from '../lib/removals'
@@ -72,7 +73,8 @@ export function useDevices(
       devices.value,
       state.reportedRemovals,
     )) {
-      reportFailed(t('settings.devices.notRemoved', { name }), removalDetail)
+      logFailure(removalDetail)
+      onFailure({ title: t('settings.devices.notRemoved', { name }), reason: '' })
     }
   }
 
