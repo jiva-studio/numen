@@ -3,7 +3,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"

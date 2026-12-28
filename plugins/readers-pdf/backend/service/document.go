@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/api"
-	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/document"
 )
 
@@ -85,9 +84,9 @@ func getAPIError(err error) error {
 
 func getOpenMessage(err error) string {
 	switch {
-	case errors.Is(err, pdf.ErrEncrypted):
+	case errors.Is(err, document.ErrEncrypted):
 		return "error.encrypted"
-	case errors.Is(err, pdf.ErrNotPDF):
+	case errors.Is(err, document.ErrNotPDF):
 		return "error.notPDF"
 	}
 	return err.Error()

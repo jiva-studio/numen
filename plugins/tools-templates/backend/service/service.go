@@ -22,7 +22,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/usecase/newnote"
 )
 
-const settingTemplates = "templates"
+const (
+	settingTemplates = "templates"
+	paramPath        = "path"
+)
 
 func convertError(err error, template, folder string) error {
 	if failure := findNamedFailure(err); failure != nil {
@@ -33,8 +36,8 @@ func convertError(err error, template, folder string) error {
 		answer server.APIError
 	}{
 		{domain.ErrInvalidName, server.APIError{Code: server.CodeInvalidArgument, Message: "error.invalidName", Params: nil}},
-		{host.ErrNotExist, server.APIError{Code: server.CodeNotFound, Message: "error.noTemplate", Params: map[string]string{"path": template}}},
-		{newnote.ErrNotATemplate, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.notATemplate", Params: map[string]string{"path": template}}},
+		{host.ErrNotExist, server.APIError{Code: server.CodeNotFound, Message: "error.noTemplate", Params: map[string]string{paramPath: template}}},
+		{newnote.ErrNotATemplate, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.notATemplate", Params: map[string]string{paramPath: template}}},
 		{newnote.ErrInvalidFolder, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.invalidFolder", Params: map[string]string{"folder": folder}}},
 		{newnote.ErrTemplateChanged, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.templateChanged", Params: nil}},
 		{newnote.ErrDifferentQuestions, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.differentQuestions", Params: nil}},
@@ -53,7 +56,7 @@ func findNamedFailure(err error) error {
 		return &server.APIError{Code: server.CodeInvalidArgument, Message: "error.nameNotAllowed", Params: map[string]string{"name": failure.Name, "allowed": failure.Allowed}}
 	}
 	if failure, ok := errors.AsType[*newnote.NameTakenError](err); ok {
-		return &server.APIError{Code: server.CodeAlreadyExists, Message: "error.nameTaken", Params: map[string]string{"path": failure.Path}}
+		return &server.APIError{Code: server.CodeAlreadyExists, Message: "error.nameTaken", Params: map[string]string{paramPath: failure.Path}}
 	}
 	if failure, ok := errors.AsType[*engine.OptionError](err); ok {
 		return &server.APIError{Code: server.CodeFailedPrecondition, Message: "error.notAnOption", Params: map[string]string{

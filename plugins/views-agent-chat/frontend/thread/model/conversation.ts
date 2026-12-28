@@ -105,7 +105,7 @@ async function reserveRun(
 ): Promise<ChatRun | undefined> {
   if (!options.reserve) return undefined
   const reserved = await options.reserve(question)
-  if (!reserved.ok) throw new Error(reserved.error.message)
+  if (!reserved.ok) throw new Error(getErrorText(reserved.error))
   return reserved.value
 }
 

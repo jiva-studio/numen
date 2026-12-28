@@ -86,9 +86,9 @@ func getShownVault(ctx context.Context, built *parts) (domain.VaultID, error) {
 func convertNoteError(notePath string, err error) error {
 	switch {
 	case errors.Is(err, host.ErrNotExist):
-		return &server.APIError{Code: server.CodeNotFound, Message: "error.noNote", Params: map[string]string{"path": notePath}}
+		return &server.APIError{Code: server.CodeNotFound, Message: "error.noNote", Params: map[string]string{paramPath: notePath}}
 	case errors.Is(err, refresh.ErrNotASearch):
-		return &server.APIError{Code: server.CodeInvalidArgument, Message: "error.notASavedSearch", Params: map[string]string{"path": notePath}}
+		return &server.APIError{Code: server.CodeInvalidArgument, Message: "error.notASavedSearch", Params: map[string]string{paramPath: notePath}}
 	case errors.Is(err, savedsearch.ErrChanged):
 		return server.NewAPIError(server.CodeFailedPrecondition, "error.noteChanged")
 	case errors.Is(err, host.ErrNoVault):

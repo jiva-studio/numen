@@ -96,11 +96,8 @@ const createUnavailableError = (error: unknown): ApiError => ({
 const getStreamFailure = (error: unknown, signal?: AbortSignal): ApiError | null =>
   signal?.aborted ? null : createUnavailableError(error)
 
-const createApiError = (code: string, message: string, params: ApiError['params']): ApiError => ({
-  code,
-  message,
-  ...(params ? { params } : {}),
-})
+const createApiError = (code: string, message: string, params: ApiError['params']): ApiError =>
+  params ? { code, message, params } : { code, message }
 
 const parseErrorEvent = (data: string): ApiError => {
   const failure = JSON.parse(data) as Partial<ApiError> | null
