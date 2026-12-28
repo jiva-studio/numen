@@ -586,6 +586,7 @@ define bundle
 	mv $(2) "$(1).app/Contents/MacOS/$(2)"
 	cp $(DESKTOP)/build/darwin/$(3) "$(1).app/Contents/Info.plist"
 	cp $(DESKTOP)/build/darwin/$(4) "$(1).app/Contents/Resources/$(4)"
+	if [ -d "$(DESKTOP)/build/darwin/$(2)" ]; then cp -R "$(DESKTOP)/build/darwin/$(2)/"*.lproj "$(1).app/Contents/Resources/"; fi
 	for name in $$(node $(PLUGIN_BUNDLE)/select.mjs --target $(5)); do \
 		mkdir -p "$(1).app/Contents/Resources/plugins/$$name"; \
 		tar -C "$(PLUGINS)/$$name" -cf - $(PLUGIN_BUNDLE_EXCLUDES) . | tar -C "$(1).app/Contents/Resources/plugins/$$name" -xf -; \
