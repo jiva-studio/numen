@@ -21,5 +21,8 @@
   "tab.readerPdf": "PDF Reader",
   "text.pageText": "Text layer",
   "setting.defaultZoom": "Default Zoom",
-  "setting.defaultZoom.description": "Zoom a PDF opens at"
+  "setting.defaultZoom.description": "Zoom a PDF opens at",
+  "setting.defaultZoom.page": "Whole page",
+  "setting.defaultZoom.width": "Page width",
+  "setting.defaultZoom.full": "100%"
 }

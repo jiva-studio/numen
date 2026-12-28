@@ -23,6 +23,7 @@
       {
         "slot": "titleBar.status",
         "view": "status",
+        "title": "status.title",
         "order": 30,
         "when": "window.isVaultOpen"
       }

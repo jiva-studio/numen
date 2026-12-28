@@ -59,6 +59,7 @@ describe('the slot entries of the window', () => {
         pluginId: 'app',
         slot: 'titleBar.commands',
         command: 'app:settings.open',
+        title: 'Open settings',
         group: 'settings',
         when: 'window.isVaultOpen',
       },

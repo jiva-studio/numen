@@ -21,5 +21,8 @@
   "tab.readerPdf": "Просмотр PDF",
   "text.pageText": "Текстовый слой",
   "setting.defaultZoom": "Масштаб по умолчанию",
-  "setting.defaultZoom.description": "Масштаб, с которым открывается PDF"
+  "setting.defaultZoom.description": "Масштаб, с которым открывается PDF",
+  "setting.defaultZoom.page": "Страница целиком",
+  "setting.defaultZoom.width": "По ширине",
+  "setting.defaultZoom.full": "100%"
 }

@@ -53,7 +53,11 @@
       "type": "enum",
       "title": "setting.defaultZoom",
       "description": "setting.defaultZoom.description",
-      "options": ["page", "width", "100%"],
+      "options": [
+        { "value": "page", "title": "setting.defaultZoom.page" },
+        { "value": "width", "title": "setting.defaultZoom.width" },
+        { "value": "100%", "title": "setting.defaultZoom.full" }
+      ],
       "default": "page"
     }
   ]
