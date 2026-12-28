@@ -10,6 +10,12 @@ A recording is transcribed when a person asks: **Transcribe** on the recording's
 
 The run waits in the core's shared queue as a person's request, after any other work using the models and before work nobody requested, and is shown in the list of background tasks of the title bar as a task with the seconds transcribed out of the recording's total seconds. A run that cannot open the recording stays in that list with the reason.
 
+## Speech recognition on this device
+
+The plugin `engines-speech` recognizes speech with TinyASR on the computer and on the phone. It serves both dictation and the shared command `app:file.createText`, and is the one used first while **Speech recognition** is set to **On this device**, the default. It recognizes the language set as **Dictation language**, with a model of about 40 MB that is downloaded when it is first needed; until the model is there, and for a language it has no model for, the next plugin that recognizes speech is used.
+
+Its transcripts are in the common format below, in its own folder `.numen/md.numen.engines.speech/`, named by the hash of the recording and the language: `<hash>-<language>.jsonl`. A transcription goes on from its last stored part when the plugin starts again, and pauses while a person dictates.
+
 ## The files of one transcription
 
 Every file is named by the hash of the recording's bytes, so a file renamed or moved keeps its transcript, and two copies of one recording share it.

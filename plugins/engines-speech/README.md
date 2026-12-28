@@ -1,6 +1,6 @@
 # Speech Recognition
 
-Recognizes speech on your device: what you dictate, and your WAV, MP3, FLAC and M4A recordings. The sound never leaves the device.
+Recognizes speech on your device: what you dictate, and your WAV, MP3, FLAC and M4A recordings.
 
 <!-- more -->
 
@@ -14,7 +14,7 @@ The plugin runs while **Speech recognition** in the settings is set to **On this
 
 ## Models
 
-The models are those of [TinyASR](https://github.com/dkaraush/tinyasr). The model of your language, about 40 MB, is downloaded when it is first needed. Until it is there, and for a language that has no model, the next speech recognition service you have set up is used.
+The models are those of [TinyASR](https://github.com/dkaraush/tinyasr). The model of your language, about 40 MB, is downloaded when it is first needed. Numen Compute recognizes the speech instead while the model is downloading, for a language that has no model, and for a recording this plugin cannot read.
 
 A transcription goes on from where it stopped when the application is closed in the middle of it. It waits while you dictate.
 

@@ -340,7 +340,7 @@
   "settings.appearance.transitionNotSaved": "Переход между вкладками не сохранён",
   "settings.dictation.findLanguage": "Найти язык",
   "settings.dictation.provider.title": "Распознавание речи",
-  "settings.dictation.provider.detail": "Превращает диктовку и записи в текст",
+  "settings.dictation.provider.detail": "Превращает диктовку и записи в текст. Когда выбранный вариант не может, это делает другой.",
   "settings.dictation.language.title": "Язык диктовки",
   "settings.dictation.language.detail": "Язык, на котором вы говорите",
   "settings.sync.onThisPhone": "На этом телефоне",

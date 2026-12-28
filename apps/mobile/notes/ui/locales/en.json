@@ -340,7 +340,7 @@
   "settings.appearance.transitionNotSaved": "Tab transition not saved",
   "settings.dictation.findLanguage": "Find a language",
   "settings.dictation.provider.title": "Speech recognition",
-  "settings.dictation.provider.detail": "Turns dictation and recordings into text",
+  "settings.dictation.provider.detail": "Turns dictation and recordings into text. When the chosen one cannot, another one does.",
   "settings.dictation.language.title": "Dictation language",
   "settings.dictation.language.detail": "The language you speak",
   "settings.sync.onThisPhone": "On this phone",

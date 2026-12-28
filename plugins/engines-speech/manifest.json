@@ -58,7 +58,7 @@
       {
         "id": "tinyasr",
         "title": "On this device",
-        "description": "Speech recognition on this device. The sound never leaves it.",
+        "description": "Speech recognition on this device.",
         "operations": ["speech.dictate", "connections.detected"],
         "languages": [
           "af",
