@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -228,7 +227,7 @@ func (s *Server) NewHTTP() *http.Client {
 }
 
 func (s *Server) NewLink() *Link {
-	return &Link{isOffline: atomic.Bool{}, routes: s.routes, server: s, writes: writegate.New()}
+	return &Link{routes: s.routes, server: s, writes: writegate.New()}
 }
 
 func (s *Server) ReadSession(t *testing.T, token string) (string, bool) {
