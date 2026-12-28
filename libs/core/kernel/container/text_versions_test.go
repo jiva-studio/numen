@@ -214,38 +214,6 @@ func refreshPaths(t *testing.T, vaultDeps vaultwiring.Parts, db *Index, v domain
 	}
 }
 
-func TestRenamingAFileOnDiskMovesItsTextVersions(t *testing.T) {
-	t.Parallel()
-	talk := newTalkIndex(t)
-	s, vaultDeps, db, v, version := talk.plan, talk.parts, talk.db, talk.vault, talk.version
-	const renamed = "talks/Heron talk.mp3"
-	if err := os.Rename(filepath.Join(v.Path, talkPath), filepath.Join(v.Path, renamed)); err != nil {
-		t.Fatal(err)
-	}
-
-	refreshPaths(t, vaultDeps, db, v, talkPath, renamed)
-	readIntoIndex(t, s, db, v)
-
-	raw, err := os.ReadFile(filepath.Join(v.Path, renamed))
-	if err != nil {
-		t.Fatal(err)
-	}
-	listing, err := vaultDeps.TextVersions.Texts.ListVersions(t.Context(), v, renamed, domain.HashContent(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(listing.Versions) != 1 || listing.Live != version.GetID() || listing.Versions[0].Path != renamed {
-		t.Fatalf("after the rename on disk the talk has %+v, want its transcript live at the new path", listing)
-	}
-	found, err := searchwiring.NewSearch(vaultwiring.NewTextSearch(s, 0), db, nil, search.SourceStatus{}).Execute(t.Context(), v, "heron", search.Parameters{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(found) != 1 || found[0].Path != renamed {
-		t.Fatalf("found %+v, want the talk at its new path", found)
-	}
-}
-
 func TestDeletingAFileOnDiskRemovesItsTextVersions(t *testing.T) {
 	t.Parallel()
 	talk := newTalkIndex(t)
@@ -353,55 +321,5 @@ func TestDeletingPluginDataRemovesItsFolderAndVersions(t *testing.T) {
 	}
 	if len(found) != 1 || found[0].VersionID != string(subtitles.GetID()) {
 		t.Fatalf("found %+v, want the talk through the other plugin's version", found)
-	}
-}
-
-func TestRenamingAFileWhileTheCoreIsStoppedMovesItsTextVersions(t *testing.T) {
-	t.Parallel()
-	v := newTalkVault(t)
-	path := filepath.Join(t.TempDir(), "index.db")
-	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: path}}, nil)
-	db, err := vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	texts := cfg.openTextVersions(db)
-	_, s, _ := buildVaultSearch(cfg.Config, cfg.Execution, cfg.Preferences, cfg.Resources, texts)
-	version := putTranscript(t, db, v, "The heron waits by the reeds.\n")
-	readIntoIndex(t, s, db, v)
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	const renamed = "talks/Heron talk.mp3"
-	if err := os.Rename(filepath.Join(v.Path, talkPath), filepath.Join(v.Path, renamed)); err != nil {
-		t.Fatal(err)
-	}
-
-	db, err = vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	testsupport.CloseAfter(t, db)
-	texts = cfg.openTextVersions(db)
-	_, s, vaultDeps := buildVaultSearch(cfg.Config, cfg.Execution, cfg.Preferences, cfg.Resources, texts)
-	readIntoIndex(t, s, db, v)
-
-	raw, err := os.ReadFile(filepath.Join(v.Path, renamed))
-	if err != nil {
-		t.Fatal(err)
-	}
-	listing, err := vaultDeps.TextVersions.Texts.ListVersions(t.Context(), v, renamed, domain.HashContent(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(listing.Versions) != 1 || listing.Live != version.GetID() {
-		t.Fatalf("after the rescan the talk has %+v, want its transcript live at the new path", listing)
-	}
-	found, err := searchwiring.NewSearch(vaultwiring.NewTextSearch(s, 0), db, nil, search.SourceStatus{}).Execute(t.Context(), v, "heron", search.Parameters{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(found) != 1 || found[0].Path != renamed {
-		t.Fatalf("found %+v, want the talk at its new path", found)
 	}
 }

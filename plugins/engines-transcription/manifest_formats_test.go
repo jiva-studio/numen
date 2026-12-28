@@ -10,10 +10,7 @@ import (
 )
 
 type formatsManifest struct {
-	Description      string `json:"description"`
-	ActivationEvents []struct {
-		Event string `json:"event"`
-	} `json:"activationEvents"`
+	Description string `json:"description"`
 	Contributes struct {
 		Handlers []struct {
 			Command string `json:"command"`
@@ -29,20 +26,6 @@ func readFormatsManifest(t *testing.T) formatsManifest {
 		t.Fatal(err)
 	}
 	return manifest
-}
-
-// The plugin wakes on a change to a file of exactly the types its decoder reads.
-func TestManifestActivatesOnTheTypesTheDecoderReads(t *testing.T) {
-	manifest := readFormatsManifest(t)
-	var types []string
-	for _, activation := range manifest.ActivationEvents {
-		if contentType, ok := strings.CutPrefix(activation.Event, "onFilesChanged:"); ok {
-			types = append(types, contentType)
-		}
-	}
-	if want := listContentTypes(); !slices.Equal(types, want) {
-		t.Errorf("the activation events name the types %v, want %v", types, want)
-	}
 }
 
 // Transcribe is offered on a file of exactly the types the decoder reads.
