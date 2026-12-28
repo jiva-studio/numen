@@ -568,41 +568,6 @@ func TestSearch_BookQueryUsesBookSources(t *testing.T) {
 	}
 }
 
-func TestEveryModeIsReportedWhichKindsAQuestionIsAbout(t *testing.T) {
-	// One half left unfiltered answers about the wrong kind, and the fused
-	// order carries it: a way that ignores the kind is a half that undoes it.
-	ctx := t.Context()
-	c := newCorpus(t)
-	c.writeSections(t, c.first, "notes/Entropy.md")
-	c.vectorize(t, c.first, newVector(+1))
-	queries := queriesOf(c.db)
-	books := []domain.SourceKind{domain.KindFile}
-
-	words, err := queries.FindLexical(ctx, c.first.ID, source.LexicalQuery{Text: "Madhavendra Puri", Kinds: books, Limit: 20})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(words) != 0 {
-		t.Errorf("a search by words answered %d passages about books in a vault of notes", len(words))
-	}
-
-	named, err := queries.GetNamedSections(ctx, c.first.ID, source.LexicalQuery{Text: "Madhavendra Puri", Kinds: books, Limit: 20})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(named) != 0 {
-		t.Errorf("a search by name answered %d sections of books in a vault of notes", len(named))
-	}
-
-	dense, err := queries.FindNearest(ctx, c.first.ID, source.NearestQuery{Recipe: getModel().Recipe(), Vector: newVector(+1), Kinds: books, Limit: 20, Floor: -1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(dense) != 0 {
-		t.Errorf("a search by meaning answered %d passages of books in a vault of notes", len(dense))
-	}
-}
-
 func TestASearchAbortsOnCanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

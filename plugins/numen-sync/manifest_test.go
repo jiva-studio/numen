@@ -34,6 +34,23 @@ func TestManifestDeclaresTheFilesItProvides(t *testing.T) {
 	}
 }
 
+// The plugin wakes on every change of every file, whatever its settings.
+func TestManifestActivatesOnEveryFileChange(t *testing.T) {
+	type activationEvent struct {
+		Event string `json:"event"`
+		When  string `json:"when"`
+	}
+	var manifest struct {
+		ActivationEvents []activationEvent `json:"activationEvents"`
+	}
+	if err := json.Unmarshal(numensync.Manifest, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if want := []activationEvent{{Event: "onFilesChanged"}}; !slices.Equal(manifest.ActivationEvents, want) {
+		t.Errorf("the activation events are %+v, want %+v", manifest.ActivationEvents, want)
+	}
+}
+
 func TestManifestDownloadsBigFilesOnDemandByDefault(t *testing.T) {
 	var manifest struct {
 		Settings []struct {

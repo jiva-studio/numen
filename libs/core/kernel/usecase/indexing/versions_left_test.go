@@ -217,6 +217,33 @@ func TestAScanKeepsTheTextVersionsOfANoteItFollowedToItsNewPath(t *testing.T) {
 	s.requirePresent(t, transcript)
 }
 
+func TestAFileRenamedOnDiskKeepsItsTextVersions(t *testing.T) {
+	t.Parallel()
+	const from, to = "Scans/Morning.pdf", "Scans/Heron.pdf"
+	for name, read := range map[string]func(t *testing.T, s *versionScene){
+		"during a session":      func(t *testing.T, s *versionScene) { t.Helper(); s.refresh(t, from, to) },
+		"while the app was off": func(t *testing.T, s *versionScene) { t.Helper(); s.indexTexts(t) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := newVersionScene(t, map[string]string{"Index.md": "# Index\n"})
+			writeFile(t, s.v, from, "%PDF-1.7 a scanned page about herons")
+			s.scan(t)
+			s.indexTexts(t)
+			recognition := s.putVersion(t, from, readerPlugin, "recognition")
+
+			moveFile(t, s.v, from, to)
+			read(t, s)
+
+			recognition.Path = to
+			s.requirePresent(t, recognition)
+			if left := s.getVersions(t, from); len(left) != 0 {
+				t.Errorf("the old path keeps the text versions %+v", left)
+			}
+		})
+	}
+}
+
 func TestTextDiscoveryRemovesTheTextVersionsOfAFileDeletedWhileTheAppWasOff(t *testing.T) {
 	t.Parallel()
 	s := newVersionScene(t, map[string]string{"Index.md": "# Index\n"})
