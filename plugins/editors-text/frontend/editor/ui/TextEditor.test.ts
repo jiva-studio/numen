@@ -410,7 +410,7 @@ describe('a text file when the window quits', () => {
 })
 
 describe('a text file in a tab the window asks to close', () => {
-  it('gives the window its text to save, and takes it back when the editor goes away', async () => {
+  it('attaches its text to the tab, and detaches it when the editor is unmounted', async () => {
     const disk = createDisk({ [PATH]: 'Milk\n' })
     const context = createMockPluginContext()
     activate(context, createMockHostServices({ files: disk.files as unknown as VaultFiles }))

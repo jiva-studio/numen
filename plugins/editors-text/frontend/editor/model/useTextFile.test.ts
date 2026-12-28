@@ -389,7 +389,7 @@ describe('a text file whose write fails', () => {
 })
 
 describe('a text file whose tab closes while the vault does not answer', () => {
-  const openUnreachable = async () => {
+  const openUnreachableFile = async () => {
     const disk = createDisk({ [PATH]: 'Milk\n' })
     const opened = await open(disk)
     disk.files.readText.mockRejectedValue(new Error('no transport'))
@@ -399,7 +399,7 @@ describe('a text file whose tab closes while the vault does not answer', () => {
   }
 
   it('keeps its text and the reason at every close', async () => {
-    const { file, shown } = await openUnreachable()
+    const { file, shown } = await openUnreachableFile()
 
     await expect(file.buffer.save()).resolves.toBe(false)
     await expect(file.buffer.save()).resolves.toBe(false)
@@ -410,7 +410,7 @@ describe('a text file whose tab closes while the vault does not answer', () => {
   })
 
   it('goes back to the text last saved when the person takes the file, and then closes', async () => {
-    const { disk, file, shown } = await openUnreachable()
+    const { disk, file, shown } = await openUnreachableFile()
     await file.buffer.save()
 
     file.buffer.take()

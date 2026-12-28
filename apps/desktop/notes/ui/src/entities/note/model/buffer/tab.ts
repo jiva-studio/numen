@@ -245,10 +245,6 @@ const applyKeep = (tab: Tab): Transition => {
   return beginWrite({ ...tab, error: null }, tab.isDeleted ? null : getBaseline(tab))
 }
 
-/**
- * Gives up the unsaved text. The tab goes back to the text last saved at once, so it can be closed
- * where the file cannot be read, and shows the file once it is read.
- */
 const applyTake = (tab: Tab): Transition => {
   if (!isUnsavedTab(tab) || tab.savedText === null) return keepTab(tab)
   const reading = tab.reading + 1
@@ -278,7 +274,6 @@ const beginClosingWrite = (tab: Tab): Transition => {
   return { tab: writing, effects: [...effects, KEEP_OPEN] }
 }
 
-/** A close that goes on after a write. It writes only what was typed since, not a text that just failed. */
 const applyResumedClose = (tab: Tab): Transition =>
   isUnsavedTab(tab) ? { tab, effects: [KEEP_OPEN] } : applyClose(tab)
 

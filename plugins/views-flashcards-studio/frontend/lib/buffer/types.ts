@@ -29,7 +29,6 @@ export interface OpenNote {
   readonly state: State
   readonly error: NoteErrorCode | null
   readonly isRead: boolean
-  /** Whether the text was not saved by its last write, or belongs to a removed file. */
   readonly hasUnsavedText: boolean
 }
 

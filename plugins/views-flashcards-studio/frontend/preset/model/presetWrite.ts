@@ -86,13 +86,11 @@ export const takeRead = (
 
 export interface WriteOptions {
   path: string
-  /** The settings of the tab when they are asked for, which a queued write sends. */
   getSettings: () => Settings
   core: Presets
   writeMessage: MessageWriter
 }
 
-/** Takes the settings as saved. A field edited during the write stays unwritten. */
 const takeWritten = (queue: WriteQueue, sent: Settings, current: Settings): void => {
   queue.unsaved.saved = sent
   for (const field of [...queue.unsaved.dirtyFields]) {

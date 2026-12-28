@@ -27,7 +27,7 @@ export function useTabPanes(store: TabStore) {
   }
 
   /**
-   * Closes a tab after its text is saved, and answers whether it is closed. `hold` keeps the
+   * Closes a tab after its text is saved, and returns whether it is closed. `hold` keeps the
    * layout from removing the tab itself, since the answer of the kind comes later.
    */
   const closeTab = (id: string, hold?: () => void): Promise<boolean> => {

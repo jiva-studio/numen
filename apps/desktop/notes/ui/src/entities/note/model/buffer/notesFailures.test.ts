@@ -291,7 +291,7 @@ describe('a note of a vault that is read only', () => {
 })
 describe('closing a note that could not be written', () => {
   /** A note with unsaved text in a vault that answers nothing after the first read. */
-  const openUnreachable = async () => {
+  const openUnreachableNote = async () => {
     const { core, files } = createNoteFiles()
     const vault = { isDown: false }
     const answer = <T>(call: () => Promise<T>): Promise<T> =>
@@ -310,7 +310,7 @@ describe('closing a note that could not be written', () => {
   }
 
   it('keeps it open with its text and the reason at every close', async () => {
-    const { notes } = await openUnreachable()
+    const { notes } = await openUnreachableNote()
 
     expect(await notes.close('Heat.md')).toBe(false)
     expect(await notes.close('Heat.md')).toBe(false)
@@ -321,7 +321,7 @@ describe('closing a note that could not be written', () => {
   })
 
   it('saves its text and closes it once the vault answers again', async () => {
-    const { notes, files, vault } = await openUnreachable()
+    const { notes, files, vault } = await openUnreachableNote()
     await notes.close('Heat.md')
 
     vault.isDown = false
@@ -331,7 +331,7 @@ describe('closing a note that could not be written', () => {
   })
 
   it('goes back to the text last saved when the person takes the file, and then closes', async () => {
-    const { notes, files } = await openUnreachable()
+    const { notes, files } = await openUnreachableNote()
     await notes.close('Heat.md')
 
     notes.take('Heat.md')
@@ -344,7 +344,7 @@ describe('closing a note that could not be written', () => {
   })
 
   it('shows the version on disk when the person takes the file and it can be read', async () => {
-    const { notes, files, vault } = await openUnreachable()
+    const { notes, files, vault } = await openUnreachableNote()
     await notes.close('Heat.md')
     files.set('Heat.md', 'theirs')
     vault.isDown = false
@@ -374,7 +374,7 @@ describe('closing a note that could not be written', () => {
   })
 
   it('closes it without a write when its file was moved to the trash', async () => {
-    const { notes, files } = await openUnreachable()
+    const { notes, files } = await openUnreachableNote()
     await notes.close('Heat.md')
 
     notes.discard('Heat.md')

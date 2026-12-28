@@ -45,8 +45,11 @@ export const flushWrites = async (queue: WriteQueue, options: WriteOptions): Pro
   }
 }
 
-/** Writes until no edited field is left, and answers whether every field was written. */
-export const writeUnsaved = async (queue: WriteQueue, options: WriteOptions): Promise<boolean> => {
+/** Writes until no edited field is left, and returns whether every field was written. */
+export const writeUnsavedSettings = async (
+  queue: WriteQueue,
+  options: WriteOptions,
+): Promise<boolean> => {
   while (queue.unsaved.dirtyFields.size > 0) {
     await flushWrites(queue, options)
     if (queue.status.hasUnsavedSettings.value) return false

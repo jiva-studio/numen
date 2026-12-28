@@ -22,7 +22,6 @@ export interface NoteTabState {
   readonly isLoading: Readonly<Ref<boolean>>
   readonly errorMessage: Readonly<Ref<string>>
   readonly fileConflict?: Readonly<Ref<'gone' | null>>
-  // Whether the tab shows text the file does not have, after a failed save or after the file was removed.
   readonly hasUnsavedText?: Readonly<Ref<boolean>>
   readonly isReadOnly?: Readonly<Ref<boolean>>
   readonly wikilinks?: {

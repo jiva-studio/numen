@@ -11,7 +11,7 @@ export interface MockTabWindow {
   getTabState<State>(id: string): State | null
   // The tabs of a kind, in the order they were opened.
   each<State>(kind: string): readonly { id: string; state: State }[]
-  // The user closes a tab. Answers whether the kind let it close.
+  // The user closes a tab. Returns whether the kind let it close.
   requestClose(id: string): Promise<boolean>
   // Closes the tab without asking its kind.
   finishClose(id: string): void

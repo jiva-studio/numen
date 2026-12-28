@@ -134,11 +134,6 @@ const createPluginPlaceholder = (
   return createUnavailableKind(store.panes.unavailable, kind, options, store.unavailable)
 }
 
-/**
- * Opens an open tab again on another path, under its id and in its place in the panes, so the
- * links of the tab stay, and answers whether it did. The tab is left as it was where its kind
- * fails to open on the path, or keeps the tab open because its text could not be saved.
- */
 const reopenTab = async (store: TabStore, id: string, targetPath: string): Promise<boolean> => {
   const one = store.open.value.get(id)
   if (!one) return false
@@ -257,7 +252,7 @@ export function createTabClosers(store: TabStore) {
   }
 
   /**
-   * Closes a tab once its kind answers that it may close, and answers whether it is closed. A tab
+   * Closes a tab once its kind answers that it may close, and returns whether it is closed. A tab
    * whose text could not be saved stays open.
    */
   const requestClose = async (id: string): Promise<boolean> => {

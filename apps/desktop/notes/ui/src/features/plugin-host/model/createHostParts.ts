@@ -66,7 +66,7 @@ export function createTabActionParts(deps: {
     openTab: tabs.openTabOfKind,
     openTabAdjacent: tabs.openTabAdjacentOfKind,
     navigateTab: tabs.navigateTab,
-    closeTab: handle.closeTab,
+    closeTab: (id) => handle.closeTab(id),
     getTabState: (id) => tabs.getTab(id)?.state,
   }
 }

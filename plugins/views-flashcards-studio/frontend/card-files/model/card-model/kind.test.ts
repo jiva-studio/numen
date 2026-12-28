@@ -440,7 +440,7 @@ describe('a card model whose tab has gone', () => {
     const one = await open()
     expect(one.cardModels.getTitle('Animal.md')).toBe('Animal')
 
-    one.windowTabs.requestClose(one.id)
+    await one.windowTabs.requestClose(one.id)
     await settle()
 
     expect(one.cardModels.getTitle('Animal.md')).toBe('Animal.md')

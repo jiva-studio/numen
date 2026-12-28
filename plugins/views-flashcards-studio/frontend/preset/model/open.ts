@@ -18,7 +18,7 @@ import { applyGoal, applyTypedSetting, findGridIndex, reconcileSettings } from '
 import { updateCurves } from './curves'
 import { createCurveState, type CurveState } from './curveState'
 import { createWriteQueue, takeRead, type WriteOptions, type WriteQueue } from './presetWrite'
-import { discardWrites, requestWrite, writeUnsaved } from './writeQueue'
+import { discardWrites, requestWrite, writeUnsavedSettings } from './writeQueue'
 import type { PresetTabState } from './types'
 import type { Field } from '../lib/field'
 import type { SettingValue } from '../lib/settings'
@@ -126,7 +126,7 @@ export const createWriteOptions = (
   writeMessage: context.writeMessage,
 })
 
-const redrawCurves = (one: OpenPreset, context: PresetStateContext): void => {
+const updateOpenCurves = (one: OpenPreset, context: PresetStateContext): void => {
   updateCurves(one.curves, {
     path: one.path.value,
     getSettings: () => one.settings.value,
@@ -147,10 +147,6 @@ const readAgain = (one: OpenPreset, context: PresetStateContext): Promise<void> 
     today: context.getToday(),
   })
 
-/**
- * Gives up the settings that are not saved. The tab goes back to the settings last saved at once, so it
- * can be closed where the file cannot be read, and shows the file once it is read.
- */
 const takeFile = (one: OpenPreset, context: PresetStateContext): void => {
   discardWrites(one.writeQueue)
   const was = one.settings.value
@@ -160,14 +156,13 @@ const takeFile = (one: OpenPreset, context: PresetStateContext): void => {
   if (settings.goal === was.goal) {
     const value = getGoalValue(settings, context.getToday())
     place.value = Math.max(findNearestGridValue(curve.value.grid, value), 0)
-  } else redrawCurves(one, context)
+  } else updateOpenCurves(one, context)
   readAgain(one, context).catch(createFailureReporter(context))
 }
 
-/** Writes the settings over the file, after a read where the file changed since the tab read it. */
 const keepMine = async (one: OpenPreset, context: PresetStateContext): Promise<void> => {
   if (one.writeQueue.status.hasExternalChange.value) await readAgain(one, context)
-  await writeUnsaved(one.writeQueue, createWriteOptions(one, context))
+  await writeUnsavedSettings(one.writeQueue, createWriteOptions(one, context))
 }
 
 /** Writes the settings of a preset, and answers what the person is asked about where they stay unwritten. */
@@ -175,7 +170,7 @@ export const flushPreset = async (
   one: OpenPreset,
   context: PresetStateContext,
 ): Promise<UnsavedBuffer | null> => {
-  const isWritten = await writeUnsaved(one.writeQueue, createWriteOptions(one, context))
+  const isWritten = await writeUnsavedSettings(one.writeQueue, createWriteOptions(one, context))
   if (isWritten || one.writeQueue.unsaved.saved === null) return null
   return {
     name: one.path.value,
@@ -193,7 +188,7 @@ const createGoalChooser = (one: OpenPreset, context: PresetStateContext) => (goa
   requestWrite(one.writeQueue, createWriteOptions(one, context)).catch(
     createFailureReporter(context),
   )
-  redrawCurves(one, context)
+  updateOpenCurves(one, context)
 }
 
 const createSettingUpdater =
@@ -207,7 +202,7 @@ const createSettingUpdater =
       if (place >= 0) one.curves.current.place.value = place
     }
     if (getShapeKey(one.settings.value) !== one.curves.drawing.shape) {
-      redrawCurves(one, context)
+      updateOpenCurves(one, context)
     }
   }
 
@@ -227,7 +222,7 @@ const createTabCloser =
     // A preset that was never read has no settings of its own to lose.
     const canClose =
       one.writeQueue.unsaved.saved === null ||
-      (await writeUnsaved(one.writeQueue, createWriteOptions(one, context)))
+      (await writeUnsavedSettings(one.writeQueue, createWriteOptions(one, context)))
     if (canClose) context.onClosed(one.path.value)
     return canClose
   }

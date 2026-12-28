@@ -17,7 +17,6 @@ import { FAILURE_WORDS, WORDS } from '../../words'
 const SAVED = 'Milk\nBread\n'
 const EDITED = `${SAVED}Eggs\n`
 
-/** A file whose every write fails for `failure`. */
 const createDeps = (failure: FileFailure): TextEditorDeps => ({
   files: {
     readText: async () => asValue({ text: SAVED, at: 'at-1' }),

@@ -14,10 +14,6 @@ export interface TextFileWriterOptions {
   readonly onIdleCheck: () => Promise<void>
 }
 
-/**
- * Sends a text over the fingerprint of the snapshot, and answers null where the person gave the text up
- * before the vault answered. After a write with no answer it first reads whether the file has that text.
- */
 function createTextSender({
   path,
   files,
@@ -88,7 +84,7 @@ export function createTextFileWriter(options: TextFileWriterOptions) {
     save().catch(() => undefined)
   })
 
-  /** Writes the text once, and answers whether an edit that waits is written next. */
+  /** Writes the text once, and returns whether an edit that waits is written next. */
   async function writeOnce(shown: TextDocument): Promise<boolean> {
     const lines = shown.getLines()
     const edited = lines.join('\n')

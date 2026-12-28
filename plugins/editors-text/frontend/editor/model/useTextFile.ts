@@ -21,11 +21,10 @@ interface SavedText {
   readonly takeFile: () => void
 }
 
-/** The text the file does not have yet, as the window and the closing of the tab see it. */
 function createTextBuffer(text: SavedText) {
   const { path, snapshot, cancelWrites, save, keepMine, takeFile } = text
   return {
-    /** Writes what is not written yet, and answers whether nothing is left unwritten. */
+    /** Writes what is not written yet, and returns whether nothing is left unwritten. */
     save,
 
     /** Gives up the unwritten text for the version on disk. */
@@ -39,7 +38,7 @@ function createTextBuffer(text: SavedText) {
     },
 
     /**
-     * Keeps the text of an editor that goes away, writes it, and answers whether nothing is left
+     * Keeps the text of an editor that goes away, writes it, and returns whether nothing is left
      * unwritten. Text that stays unwritten is kept for the flush of the window to ask about.
      */
     release: (): Promise<boolean> => {
@@ -88,7 +87,6 @@ interface FollowedText extends OpenedText {
   readonly isEdited: Ref<boolean>
 }
 
-/** Reads the file again, and shows its new text in a tab that has nothing unsaved. */
 function createDiskCheck(text: FollowedText): () => Promise<void> {
   const { path, files, snapshot, writer, isGone, failure, isEdited } = text
 
