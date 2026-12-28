@@ -1,6 +1,8 @@
 package settingevents
 
 import (
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync/atomic"
@@ -8,6 +10,9 @@ import (
 	"time"
 
 	"github.com/rjeczalik/notify"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
 
 type fileEvent string
@@ -97,6 +102,29 @@ func TestAnEventOfAnotherFileInTheFolderStartsNoWait(t *testing.T) {
 	elapsed <- time.Time{}
 
 	s.awaitChange(t)
+}
+
+// A machine under load reads the file later than the delay, and never earlier.
+func TestTheFileIsReadNoSoonerThanTheDelayAfterASave(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "numen.json")
+	machine := testsupport.GetMachine()
+	reads := make(chan time.Time, 8)
+	stop := watchFile(watchhub.NewHub(), path, func(err error) { t.Error(err) }, func() { reads <- machine.Now() })
+	t.Cleanup(stop)
+
+	saved := machine.Now()
+	if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case read := <-reads:
+		if waited := read.Sub(saved); waited < 100*time.Millisecond {
+			t.Errorf("the file was read %s after the save, want 100ms or more", waited)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the file was not read after the save")
+	}
 }
 
 // The end of the watch returns after the change being handled has ended, so nothing reads the file after the
