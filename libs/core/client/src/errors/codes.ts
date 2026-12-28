@@ -1,6 +1,6 @@
 /** The message text for each error code a command can return. */
 import { ErrorCode as ProtoErrorCode } from '@numen/protocol'
-import { type ErrorCode, formatErrorCodeMessage, getUnreachableMessage } from '@numen/result'
+import { type ErrorCode, formatErrorCodeMessage, getMessage } from '@numen/result'
 
 /** The error code of the schema each of the window's codes is worded by. */
 const PROTO_BY_CODE: Record<Exclude<ErrorCode, 'unreachable'>, ProtoErrorCode> = {
@@ -17,7 +17,9 @@ const PROTO_BY_CODE: Record<Exclude<ErrorCode, 'unreachable'>, ProtoErrorCode> =
 
 /** The message for one error code. */
 export const getErrorWords = (code: ErrorCode): string =>
-  code === 'unreachable' ? getUnreachableMessage() : formatErrorCodeMessage(PROTO_BY_CODE[code])
+  code === 'unreachable'
+    ? getMessage('vaultUnreachable')
+    : formatErrorCodeMessage(PROTO_BY_CODE[code])
 
 /** The code the window words for a code given as text, and `unreadable` for one it has no words for. */
 export const getKnownErrorCode = (code: string): ErrorCode =>

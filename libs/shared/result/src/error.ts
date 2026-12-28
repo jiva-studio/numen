@@ -210,6 +210,3 @@ const ERROR_CODE_MESSAGES: Readonly<Partial<Record<number, MessageKey>>> = {
 /** The message for one error code; empty when there was no error. */
 export const formatErrorCodeMessage = (errorCode: number | undefined): string =>
   errorCode === undefined ? '' : getMessage(ERROR_CODE_MESSAGES[errorCode] ?? UNEXPECTED)
-
-/** The message shown when the vault did not respond at all. */
-export const getUnreachableMessage = (): string => getMessage('vaultUnreachable')

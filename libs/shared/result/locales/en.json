@@ -73,5 +73,8 @@
   "noPendingRestore": "no restore is pending on this device",
   "invalidAccountChain": "the account chain is not valid",
   "noPendingRevoke": "no revoke of this device is pending",
-  "searchVectorsInUse": "search answers by these vectors"
+  "searchVectorsInUse": "search answers by these vectors",
+  "notesNotJoinable": "these notes cannot be joined that way",
+  "noteAboveItself": "a note cannot sit above itself in the hierarchy",
+  "untitledNamesTaken": "every untitled note name is taken"
 }

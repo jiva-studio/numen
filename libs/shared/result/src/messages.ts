@@ -15,4 +15,5 @@ export function setMessageLanguage({ getLanguage }: { readonly getLanguage: () =
   readLanguage = getLanguage
 }
 
+/** The text of the message in the language of the application. */
 export const getMessage = (key: MessageKey): string => (TEXTS[readLanguage()] ?? en)[key]
