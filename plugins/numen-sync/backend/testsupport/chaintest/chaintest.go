@@ -1,4 +1,4 @@
-// Package chaintest does for a test computer what Numen Account does for the core: it publishes and adopts the
+// Package chaintest does for a test computer what Numen Account does for the core: it publishes the
 // chain and answers a pending revoke as Sync answers it, so the tests of Sync run without the
 // Account plugin. It writes at the account server under a session of Numen Account, as a session of Sync may only read.
 package chaintest
@@ -8,7 +8,6 @@ import (
 	"errors"
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
-	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/revokeanswer"
@@ -44,29 +43,4 @@ func PublishChain(ctx context.Context, c *synctest.Computer) (bool, error) {
 		return false, err
 	}
 	return true, c.Client.PutChainPublished(ctx, true, nil)
-}
-
-// AdoptChain gives the core the chain the server holds when it is longer than the chain of the core or outranks it at
-// a fork. It returns whether the core took it.
-func AdoptChain(ctx context.Context, c *synctest.Computer) (bool, error) {
-	public, err := c.Account.GetPublicIdentity(ctx)
-	if err != nil {
-		return false, err
-	}
-	stored, err := c.Cloud.GetAccountChain(ctx)
-	if err != nil {
-		return false, err
-	}
-	server, err := identity.ParseChain(stored)
-	if err != nil {
-		return false, err
-	}
-	own, err := identity.ParseChain(public.Chain)
-	if err != nil {
-		return false, err
-	}
-	if server.Len() <= own.Len() && !server.IsPreferredOver(own) {
-		return false, nil
-	}
-	return true, c.Client.AdoptChain(ctx, stored)
 }
