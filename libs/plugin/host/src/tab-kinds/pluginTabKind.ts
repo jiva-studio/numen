@@ -78,7 +78,7 @@ export function pickDeclaredParts<State extends object>(
 function createDeclaredPane(
   pluginId: string,
   rawComponent: PluginComponentSource | null,
-  { styles, pluginName = pluginId }: Omit<DeclaredKindHost, 'getKindTitle'>,
+  { styles, pluginName = pluginId }: DeclaredKindHost,
 ): Component {
   const component = parsePluginComponent(rawComponent)
   return defineComponent({
@@ -117,7 +117,7 @@ interface DeclaredKindHost {
 export function createDeclaredTabKind(
   pluginId: string,
   registration: DeclaredTabKindRegistration,
-  { styles, getKindTitle }: DeclaredKindHost,
+  host: DeclaredKindHost,
 ): AnyTabKind {
   const { kind, getTitle } = registration
   const declared = pickDeclaredParts(registration)
@@ -125,8 +125,8 @@ export function createDeclaredTabKind(
     kind,
     pluginId,
     open: (targetPath, id, saved) => registration.open(targetPath, id, saved),
-    pane: createDeclaredPane(pluginId, registration.component, styles),
-    getTitle: (state) => getTitle?.(state) ?? (getKindTitle() || kind),
+    pane: createDeclaredPane(pluginId, registration.component, host),
+    getTitle: (state) => getTitle?.(state) ?? (host.getKindTitle() || kind),
     display: declared.display,
     events: declared.events,
     address: declared.address,

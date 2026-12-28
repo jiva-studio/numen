@@ -263,9 +263,10 @@ const NOTE_EDITOR_EVENTS: TabKindEvents<CustomTabState> = {
   },
 }
 
-/** What a custom tab kind reads of the window, the title of the kind, the context of its plugin, and whether it edits notes. */
+/** What a custom tab kind reads of the window, the title of the kind, the name and the context of its plugin, and whether it edits notes. */
 type CustomTabKindDeps = Pick<TabKindHost, 'window' | 'kinds' | 'vault'> & {
   readonly styles: PluginStyles
+  readonly pluginName?: string | undefined
   readonly getKindTitle: () => string
   readonly getContext?: (() => PluginContext | undefined) | undefined
   readonly isNoteEditor?: boolean
