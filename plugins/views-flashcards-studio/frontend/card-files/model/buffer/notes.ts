@@ -4,7 +4,8 @@
 import { shallowReactive } from 'vue'
 import type { PathRename } from '@numen/plugin-sdk'
 import type { Notes, OpenNotesOptions } from '../../../lib/buffer/types'
-import { isHoldingText, type BufferTab } from './bufferTab'
+import type { BufferTab } from './bufferTab'
+import { createBufferClose } from './bufferClose'
 import { createBufferFlush } from './bufferFlush'
 import { createBufferViews } from './bufferViews'
 import { createBufferReader } from './bufferReader'
@@ -29,6 +30,7 @@ export function openNotes(notes: Notes, options?: OpenNotesOptions) {
       baseline: null,
       shouldCreateFile: false,
       unansweredText: null,
+      hasRefusedClose: false,
       generation: 0,
     })
     tabs.set(id, tab)
@@ -53,27 +55,14 @@ export function openNotes(notes: Notes, options?: OpenNotesOptions) {
     writer.schedule(id)
   }
 
-  async function close(id: string): Promise<boolean> {
-    const tab = tabs.get(id)
-    if (!tab) return true
-    if (isHoldingText(tab) || tab.error === 'changed') return false
-    writer.clear(id)
-    tabs.delete(id)
-    return true
-  }
-
-  function discard(id: string): void {
-    writer.clear(id)
-    tabs.delete(id)
-  }
-
+  const bufferClose = createBufferClose(tabs, writer)
   const views = createBufferViews(tabs)
   const bufferFlush = createBufferFlush(tabs, writer, reader)
 
   return {
     open,
-    close,
-    discard,
+    close: bufferClose.close,
+    discard: bufferClose.discard,
     ...views,
     setBody,
     flushPending: writer.write,

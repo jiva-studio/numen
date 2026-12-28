@@ -4,7 +4,7 @@ import { convertErrorCode } from '../../../lib/buffer/state'
 /**
  * An open file. The unanswered text is the text of a write that got no answer, so the file may have
  * it. The generation counts the reloads and the writes, so only the answer to the last one replaces
- * the text.
+ * the text. A tab that has refused a close after a failed write is released by the next one.
  */
 export interface BufferTab {
   readonly id: string
@@ -16,6 +16,7 @@ export interface BufferTab {
   baseline: NoteBaseline | null
   shouldCreateFile: boolean
   unansweredText: string | null
+  hasRefusedClose: boolean
   generation: number
 }
 
