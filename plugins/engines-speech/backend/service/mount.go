@@ -108,6 +108,7 @@ type services struct {
 	transcriber *transcribe.Transcriber
 	auto        *feed.Automatic
 	resume      *transcribe.ShownVaultResume
+	closeRuns   func()
 }
 
 func build(engine model.Engine, clients hostClients) *services {
@@ -115,7 +116,7 @@ func build(engine model.Engine, clients hostClients) *services {
 	time, registry := clock.System{}, runs.New()
 	models := model.NewHolder(engine, model.NewFiles(clients.fetchFile, time), time, clients.report)
 	built := &services{
-		settings: settings, models: models, transcriber: nil, auto: nil, resume: nil,
+		settings: settings, models: models, transcriber: nil, auto: nil, resume: nil, closeRuns: registry.Close,
 		provider: &provider{
 			dictate: dictate.New(models, clients.audio, dictations), isAvailable: engine.IsAvailable,
 			getLanguage: settings.GetLanguage, report: clients.report,
@@ -190,7 +191,7 @@ func (b *services) mount(s *server.Server) error {
 func (b *services) close() {
 	b.auto.Close()
 	b.resume.Wait()
-	b.transcriber.Close()
+	b.closeRuns()
 	b.models.Close()
 }
 
