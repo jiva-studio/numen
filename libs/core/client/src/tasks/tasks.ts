@@ -31,6 +31,8 @@ export interface CoreTask {
   readonly progress: CoreTaskProgress
   readonly error: string
   readonly source: CoreTaskSource
+  /** The params of label and error. */
+  readonly params: Readonly<Record<string, string>>
   readonly isCancellable: boolean
   readonly kind: 'work' | 'notice'
 }
@@ -83,6 +85,7 @@ export function createTaskClient(rpc: TaskRpc, windowId: string): TaskClient {
             pluginId: task.pluginId,
             pluginName: task.pluginName,
           },
+          params: { ...task.params },
           isCancellable: task.isCancellable,
           kind: task.kind === TASK_KIND.NOTICE ? 'notice' : 'work',
         }))

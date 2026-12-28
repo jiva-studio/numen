@@ -114,6 +114,7 @@ func (w *PluginWork) ReportTask(pluginID string, task plugin.Task) {
 		Total:         task.Total,
 		Unit:          readUnit(task.Unit),
 		Error:         task.Error,
+		Params:        task.Params,
 		IsUserStarted: task.IsUserStarted,
 		PluginID:      pluginID,
 		PluginName:    w.readName(pluginID),

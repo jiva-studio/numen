@@ -84,7 +84,7 @@ func findPluginStartLocked(s *Supervisors, pluginID, token string) *processStart
 }
 
 func (p *processStart) removeOwn(holder plugin.Holder) {
-	if i := slices.Index(p.own, holder); i >= 0 {
+	if i := slices.IndexFunc(p.own, func(one plugin.Holder) bool { return plugin.IsSameHolder(one, holder) }); i >= 0 {
 		p.own = slices.Delete(p.own, i, i+1)
 	}
 }

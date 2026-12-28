@@ -66,7 +66,7 @@ func (l *Leases) AddOwn(holder Holder, now time.Time) {
 // Remove records a lease of the holder returned at now, and reports whether it was the last lease. Where the
 // holder holds none, no lease is removed.
 func (l *Leases) Remove(holder Holder, isUse bool, now time.Time) bool {
-	i := slices.IndexFunc(l.held, func(one heldLease) bool { return one.holder == holder })
+	i := slices.IndexFunc(l.held, func(one heldLease) bool { return IsSameHolder(one.holder, holder) })
 	if i < 0 {
 		return false
 	}

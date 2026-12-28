@@ -25,7 +25,7 @@ export { createPluginConnections } from './pluginConnections'
 export { createPluginSearch } from './pluginSearch'
 export { createPluginHistory } from './pluginHistory'
 export { createPluginTexts } from './pluginTexts'
-export { getManifestText, setPluginLocales } from './manifestTexts'
+export { getManifestText, getPluginText, setPluginLocales } from './manifestTexts'
 export {
   MANIFEST_DESCRIPTION_KEY,
   MANIFEST_FEATURE_KEY,

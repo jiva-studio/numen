@@ -86,10 +86,14 @@ func (h *Handler) RunPluginCommand(
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, connect.NewError(connect.CodeCanceled, ctxErr)
 		}
-		return connect.NewResponse(&v1.RunPluginCommandResponse{Error: getErrorCode(err), Message: getMessage(err)}), nil
+		response := &v1.RunPluginCommandResponse{Error: getErrorCode(err), Message: getMessage(err)}
+		if failed, isFailed := errors.AsType[*plugin.CommandFailedError](err); isFailed {
+			response.Params = failed.Params
+		}
+		return connect.NewResponse(response), nil
 	}
 	return connect.NewResponse(&v1.RunPluginCommandResponse{
-		Message: result.Message, OpenedPath: result.OpenedPath,
+		Message: result.Message, Params: result.Params, OpenedPath: result.OpenedPath,
 	}), nil
 }
 

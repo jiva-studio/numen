@@ -1,0 +1,4 @@
+{
+  "task.readText": "Чтение текста из {file}",
+  "command.extractText": "Извлечение текстового слоя из {file}"
+}

@@ -4,6 +4,7 @@
 import type { Client } from '@connectrpc/connect'
 import {
   HealthSeverity,
+  type PluginLeaseHolder,
   type PluginProcess as PluginProcessMessage,
   type PluginProcessService,
 } from '@numen/protocol'
@@ -23,6 +24,8 @@ export interface PluginProcess {
   readonly idleStopTime?: number
   readonly health: 'ok' | 'warning' | 'error'
   readonly healthText: string
+  /** The params of healthText. */
+  readonly params: Readonly<Record<string, string>>
   readonly startedBy: LeaseHolder
   readonly holders: readonly LeaseHolder[]
 }
@@ -31,6 +34,8 @@ export interface PluginProcess {
 export interface LeaseHolder {
   readonly requester: string
   readonly reason: string
+  /** The params of the reason. */
+  readonly params: Readonly<Record<string, string>>
 }
 
 /** The calls of PluginProcessService a window makes about the plugins that run. */
@@ -53,6 +58,12 @@ const HEALTH: Readonly<Partial<Record<HealthSeverity, PluginProcess['health']>>>
   [HealthSeverity.ERROR]: 'error',
 }
 
+const readHolder = (holder: PluginLeaseHolder | undefined): LeaseHolder => ({
+  requester: holder?.requester ?? '',
+  reason: holder?.reason ?? '',
+  params: { ...holder?.params },
+})
+
 const readProcess = (one: PluginProcessMessage): PluginProcess => ({
   details: one.details.map(({ label, value }) => ({ label, value })),
   pluginId: one.pluginId,
@@ -64,8 +75,9 @@ const readProcess = (one: PluginProcessMessage): PluginProcess => ({
   ...(one.idleStopTimeUnixMs > 0n && { idleStopTime: Number(one.idleStopTimeUnixMs) }),
   health: HEALTH[one.health] ?? 'ok',
   healthText: one.healthText,
-  startedBy: { requester: one.startedBy?.requester ?? '', reason: one.startedBy?.reason ?? '' },
-  holders: one.holders.map((holder) => ({ requester: holder.requester, reason: holder.reason })),
+  params: { ...one.params },
+  startedBy: readHolder(one.startedBy),
+  holders: one.holders.map(readHolder),
 })
 
 /** The plugins that run over the plugin service. */

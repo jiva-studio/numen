@@ -26,9 +26,9 @@ func TestAPluginWithNoItemHasNoWorstHealth(t *testing.T) {
 }
 
 func TestIsSameStatus_ComparesTheParamsOfTheHealthText(t *testing.T) {
-	three := ProcessStatus{Health: HealthError, HealthText: "health.upload", HealthParams: map[string]string{"count": "3"}}
+	three := ProcessStatus{Health: HealthError, HealthText: "health.upload", Params: map[string]string{"count": "3"}}
 	four := three
-	four.HealthParams = map[string]string{"count": "4"}
+	four.Params = map[string]string{"count": "4"}
 
 	if !IsSameStatus(three, three) || IsSameStatus(three, four) {
 		t.Errorf("IsSameStatus = %v for equal params and %v for other ones", IsSameStatus(three, three), IsSameStatus(three, four))

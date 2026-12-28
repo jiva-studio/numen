@@ -1,3 +1,4 @@
+import { getPluginText } from '@numen/plugin-host'
 import type { CommandDeps, CommandInvocation } from '@/shared/model/command'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { runInvocation } from '../handlers/handlers'
@@ -11,9 +12,10 @@ export async function runInvocationToEnd(
   deps: CommandDeps,
 ): Promise<string> {
   const errors: string[] = []
-  const writeMessage: MessageWriter = (text, severity) => {
-    if (severity === 'error') errors.push(text)
-    else deps.writeMessage(text, severity)
+  const writeMessage: MessageWriter = (text, severity, context) => {
+    const source = context?.source
+    if (severity !== 'error') deps.writeMessage(text, severity, context)
+    else errors.push(source ? getPluginText(source.pluginId, text, source.params) : text)
   }
   const made = await runInvocation(invocation, { ...deps, writeMessage })
   if (errors[0] !== undefined) throw new Error(errors[0])

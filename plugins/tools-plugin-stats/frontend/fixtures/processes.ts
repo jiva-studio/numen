@@ -62,7 +62,7 @@ export const PLUGINS: readonly PluginProcess[] = [
     leaseCount: 1,
     isInProcess: false,
     startedBy: { requester: 'Commands', reason: 'run command maps.open' },
-    holders: [{ requester: 'Maps', reason: 'task: Draw the tiles' }],
+    holders: [{ requester: 'Maps', reason: 'Draw the tiles' }],
     health: 'error',
     healthText: 'The map server does not answer since the last restart of the tile service',
   },

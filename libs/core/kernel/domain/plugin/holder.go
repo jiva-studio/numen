@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -24,12 +25,20 @@ const (
 
 // Holder is who holds a lease on a plugin process and why. Who names a part of Numen. PluginID and
 // ConnectionID name a plugin or a connection that asked, by id; the list of processes shows their names
-// in place of Who.
+// in place of Who. Params are the values of the parameters of Why, where it is a key of the locale files of
+// the plugin that runs.
 type Holder struct {
 	Who          string
 	PluginID     string
 	ConnectionID string
 	Why          string
+	Params       map[string]string
+}
+
+// IsSameHolder reports whether two holders are the same.
+func IsSameHolder(a, b Holder) bool {
+	return a.Who == b.Who && a.PluginID == b.PluginID && a.ConnectionID == b.ConnectionID && a.Why == b.Why &&
+		maps.Equal(a.Params, b.Params)
 }
 
 // Caller is where a call into the core came from: a part of Numen, or a plugin, or the connection a

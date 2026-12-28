@@ -1,6 +1,7 @@
 /** The health items of the plugins, read through the plugin health service of the core. */
-import { shallowRef } from 'vue'
-import { createHealthWatchClient, type Transport } from '@numen/core-client'
+import { computed, shallowRef } from 'vue'
+import { createHealthWatchClient, type PluginHealthItem, type Transport } from '@numen/core-client'
+import { getPluginText } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createHealthClients } from '@/shared/api/clients'
 import { waitToFollowAgain } from '@/shared/api/followAgain'
@@ -9,26 +10,25 @@ import type { HealthLine } from '../lib/line'
 /** The health items of every plugin over the transport of the core. */
 export const createPluginHealthApi = (transport: Transport) => {
   const health = createHealthWatchClient(createHealthClients(transport))
-  const known = shallowRef<readonly HealthLine[]>([])
-  let followers = 0
-  let following = new AbortController()
-
-  async function* watchHealthLines(signal: AbortSignal): AsyncGenerator<readonly HealthLine[]> {
-    for await (const items of health.watchHealth(signal)) {
-      yield items.map((item) => ({
+  const items = shallowRef<readonly PluginHealthItem[]>([])
+  const known = computed(() =>
+    items.value.map(
+      (item): HealthLine => ({
         id: `${item.pluginId}/${item.key}`,
         key: item.key,
-        text: item.text,
+        text: getPluginText(item.pluginId, item.text, item.params),
         severity: item.severity,
-      }))
-    }
-  }
+      }),
+    ),
+  )
+  let followers = 0
+  let following = new AbortController()
 
   async function follow(signal: AbortSignal): Promise<void> {
     const isStopped = (): boolean => signal.aborted
     while (!isStopped()) {
       try {
-        for await (const next of watchHealthLines(signal)) known.value = next
+        for await (const next of health.watchHealth(signal)) items.value = next
       } catch {
         if (isStopped()) return
       }
@@ -58,8 +58,9 @@ export const createPluginHealthApi = (transport: Transport) => {
     readHealthText: async (pluginId: string, key: string): Promise<string | undefined> => {
       const stop = new AbortController()
       try {
-        for await (const items of health.watchHealth(stop.signal)) {
-          return items.find((item) => item.pluginId === pluginId && item.key === key)?.text
+        for await (const next of health.watchHealth(stop.signal)) {
+          const item = next.find((one) => one.pluginId === pluginId && one.key === key)
+          return item && getPluginText(pluginId, item.text, item.params)
         }
         return undefined
       } finally {

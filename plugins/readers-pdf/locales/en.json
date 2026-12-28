@@ -1,0 +1,4 @@
+{
+  "task.readText": "Reading the text of {file}",
+  "command.extractText": "Extracting the text layer of {file}"
+}

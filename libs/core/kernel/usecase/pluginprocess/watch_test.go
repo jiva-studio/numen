@@ -124,7 +124,7 @@ func TestAHealthItemReportedLaterIsSent(t *testing.T) {
 
 	h.items <- []plugin.HealthItem{{PluginID: mapsID, Key: "tiles", Severity: plugin.HealthWarning, Text: "The tiles are old", Params: map[string]string{"region": "Alps"}}}
 
-	if got := receive(t, watch); len(got) != 1 || got[0].Health != plugin.HealthWarning || got[0].HealthText != "The tiles are old" || got[0].HealthParams["region"] != "Alps" {
+	if got := receive(t, watch); len(got) != 1 || got[0].Health != plugin.HealthWarning || got[0].HealthText != "The tiles are old" || got[0].Params["region"] != "Alps" {
 		t.Errorf("got %+v, want the warning of maps", got)
 	}
 }

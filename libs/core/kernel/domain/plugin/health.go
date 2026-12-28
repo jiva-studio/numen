@@ -69,6 +69,7 @@ type HealthItem struct {
 	Severity HealthSeverity
 	Text     string
 	Detail   string
+	Params   map[string]string
 	Action   *HealthAction
 }
 
@@ -124,8 +125,9 @@ func FitHealthText(text string) (fitted, detail string) {
 	return string(runes[:MaxHealthText-1]) + "…", whole
 }
 
-// CloneHealthItem returns the item with its own copy of the action and its values.
+// CloneHealthItem returns the item with its own copy of the params, the action and its values.
 func CloneHealthItem(item HealthItem) HealthItem {
+	item.Params = maps.Clone(item.Params)
 	if item.Action != nil {
 		action := *item.Action
 		action.Values = maps.Clone(action.Values)
@@ -134,9 +136,10 @@ func CloneHealthItem(item HealthItem) HealthItem {
 	return item
 }
 
-// IsSameHealthItem reports whether the two items show the same severity, text, detail and action.
+// IsSameHealthItem reports whether the two items show the same severity, text, detail, params and action.
 func IsSameHealthItem(a, b HealthItem) bool {
-	if a.Severity != b.Severity || a.Text != b.Text || a.Detail != b.Detail || (a.Action == nil) != (b.Action == nil) {
+	if a.Severity != b.Severity || a.Text != b.Text || a.Detail != b.Detail ||
+		!maps.Equal(a.Params, b.Params) || (a.Action == nil) != (b.Action == nil) {
 		return false
 	}
 	if a.Action == nil {

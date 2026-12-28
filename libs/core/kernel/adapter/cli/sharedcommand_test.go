@@ -78,6 +78,30 @@ func TestASharedCommandPrintsTheEnglishSentenceOfThePluginThatRanIt(t *testing.T
 	}
 }
 
+func TestASharedCommandWithNoPluginPickedPrintsTheSentenceOfThePluginThatRan(t *testing.T) {
+	deps, declared := createSharedCommandDeps()
+	declared.locales = map[string]map[string]string{
+		"org.example.layers": {"en": `{"text.started": "Extracting the layer of {file}"}`},
+		"org.example.ears":   {"en": `{"text.started": "Transcribing {file}", "text.failed": "No speech in {file}"}`},
+	}
+	params := map[string]string{"file": "lecture.wav"}
+	run := []string{"app:file.createText", "notebook", "talks/lecture.wav"}
+
+	declared.answer = func(plugin.CommandCall) (plugin.CommandResult, error) {
+		return plugin.CommandResult{Message: "text.started", Params: params}, nil
+	}
+	if out, err := runWithDeps(deps, run...); err != nil || out != "Transcribing lecture.wav\n" {
+		t.Errorf("the command answered %q, %v", out, err)
+	}
+
+	declared.answer = func(plugin.CommandCall) (plugin.CommandResult, error) {
+		return plugin.CommandResult{}, &plugin.CommandFailedError{Message: "text.failed", Params: params}
+	}
+	if _, err := runWithDeps(deps, run...); err == nil || err.Error() != "No speech in lecture.wav" {
+		t.Errorf("the failed command answered %v", err)
+	}
+}
+
 func TestASharedCommandWithSeveralHandlersRunsThePluginPicked(t *testing.T) {
 	deps, declared := createSharedCommandDeps()
 

@@ -4,7 +4,7 @@
  * A warning shows only on the page of its plugin. An item whose command the window has no handler
  * for is listed without a fix, and so is one that turns on a plugin that is on already.
  */
-import type { CommandsHost } from '@numen/plugin-host'
+import { getPluginText, type CommandsHost } from '@numen/plugin-host'
 import { isHealthActionOffered, type PluginHealthItem } from '@/entities/plugin'
 import type { Task } from '@/entities/window'
 
@@ -39,7 +39,9 @@ const getOfferedAction = (
 const getActionLabel = (item: PluginHealthItem, deps: HealthTaskDeps): string => {
   const action = getOfferedAction(item, deps)
   if (!action) return ''
-  return action.title || deps.getCommandTitle(action.command)
+  return (
+    getPluginText(item.pluginId, action.title, item.params) || deps.getCommandTitle(action.command)
+  )
 }
 
 /** The failed tasks of the items at error severity, in the order the core lists them. */
@@ -55,10 +57,11 @@ export function getHealthTasks(
       return {
         id: getTaskId(item),
         label: name,
-        about: item.detail,
+        about: getPluginText(item.pluginId, item.detail, item.params),
         progress: { completedCount: 0, total: 0, counting: 'items' },
-        error: item.text,
+        error: getPluginText(item.pluginId, item.text, item.params),
         source: { isUserStarted: false, pluginId: item.pluginId, pluginName: name },
+        params: {},
         isCancellable: false,
         kind: 'work',
         action: label ? { label } : undefined,

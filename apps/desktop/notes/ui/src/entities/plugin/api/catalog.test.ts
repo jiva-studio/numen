@@ -273,7 +273,7 @@ describe('createHealthApi and createProcessHost', () => {
           watchPluginProcesses: async function* () {
             yield {
               processes: [
-                { pluginId, healthText: 'health.tiles', healthParams: { region: 'Alps' } },
+                { pluginId, healthText: 'health.tiles', params: { region: 'Alps' } },
                 { pluginId, healthText: 'open tiles: no such file' },
               ],
             }
@@ -290,6 +290,46 @@ describe('createHealthApi and createProcessHost', () => {
     await vi.waitFor(() =>
       expect(seen).toStrictEqual([['Плитки устарели: Alps', 'open tiles: no such file']]),
     )
+  })
+
+  it('gives the reason of a lease held for a task as its sentence with the name of the file', async () => {
+    const pluginId = 'org.example.scans'
+    setPluginLocales([
+      {
+        id: pluginId,
+        locales: {
+          en: '{"task.read": "Reading {file}"}',
+          ru: '{"task.read": "Чтение {file}"}',
+        },
+      },
+    ])
+    setLanguage('ru')
+    const host = createProcessHost(
+      createAnsweredClients({
+        pluginProcessService: {
+          watchPluginProcesses: async function* () {
+            yield {
+              processes: [
+                {
+                  pluginId,
+                  holders: [
+                    { requester: 'Search', reason: 'find places' },
+                    { requester: 'Scans', reason: 'task.read', params: { file: 'mill.pdf' } },
+                  ],
+                },
+              ],
+            }
+          },
+        },
+      }).pluginProcessService,
+    )
+    const seen: string[][] = []
+    const subscription = host.watch((processes) => {
+      seen.push(processes.flatMap(({ holders }) => holders.map((one) => one.reason)))
+      subscription.dispose()
+    })
+
+    await vi.waitFor(() => expect(seen).toStrictEqual([['find places', 'Чтение mill.pdf']]))
   })
 
   it('watches and writes structured logs for a plugin', async () => {

@@ -136,7 +136,7 @@ func (s *Writer) finish(key string) {
 
 func newTask(req Request) host.Task {
 	return host.Task{
-		ID: "text:" + req.Path, Title: "Reading the text of " + path.Base(req.Path), Detail: req.Path,
+		ID: "text:" + req.Path, Title: "task.readText", Params: map[string]string{"file": path.Base(req.Path)}, Detail: req.Path,
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="task counters start at zero"
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "", IsUserStarted: false,
 	}

@@ -22,6 +22,8 @@ export interface PluginHealthItem {
   readonly severity: HealthSeverityName
   readonly text: string
   readonly detail: string
+  /** The params of text, detail and the title of the action. */
+  readonly params: Readonly<Record<string, string>>
   readonly action?: HealthAction | undefined
 }
 
@@ -67,6 +69,7 @@ const readItem = (item: HealthItem): PluginHealthItem => ({
   severity: item.severity === HealthSeverity.WARNING ? 'warning' : 'error',
   text: item.text,
   detail: item.detail,
+  params: { ...item.params },
   action: item.action
     ? { command: item.action.command, values: { ...item.action.values }, title: item.action.title }
     : undefined,
