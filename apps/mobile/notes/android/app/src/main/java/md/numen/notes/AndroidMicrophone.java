@@ -18,6 +18,8 @@ final class AndroidMicrophone {
     private static final int SAMPLE_RATE = 16000;
     private static final int FALLBACK_RATE = 44100;
     private static final int CHUNK_MS = 40;
+    // The recognizer can keep every core busy, so the thread that reads the recorder can run late.
+    private static final int BUFFER_MS = 2000;
     // One report of the loudness covers this many reads, which makes 12 reports a second.
     private static final int READS_PER_LEVEL = 2;
     // The range of speech into a phone, in decibels below the loudest sound the samples hold. Android asks devices to
@@ -93,7 +95,7 @@ final class AndroidMicrophone {
             recorder = new AudioRecord.Builder()
                     .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
                     .setAudioFormat(format)
-                    .setBufferSizeInBytes(Math.max(bytes, rate * CHUNK_MS / 1000 * Short.BYTES))
+                    .setBufferSizeInBytes(Math.max(bytes, rate * BUFFER_MS / 1000 * Short.BYTES))
                     .build();
         } catch (UnsupportedOperationException unavailable) {
             return null;
@@ -187,6 +189,17 @@ final class AndroidMicrophone {
                     onLevel.accept(sourceId, loudest);
                     reads = 0;
                     loudest = 0;
+                }
+            }
+            readRest(samples);
+        }
+
+        /** Reads what the stopped recorder still holds. */
+        private void readRest(short[] samples) throws Exception {
+            while (!shouldDiscard) {
+                int count = recorder.read(samples, 0, samples.length, AudioRecord.READ_NON_BLOCKING);
+                if (count <= 0 || !audio.write(sourceId, encodeSamples(samples, count))) {
+                    return;
                 }
             }
         }
