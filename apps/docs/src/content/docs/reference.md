@@ -106,6 +106,13 @@ Two things are not settings and are not in here: which files count as notes, and
 | `mergeSeconds` | a number | seconds within which saves of one note make one version. From 0 to 3600. |
 | `maxNoteSize` | a number | most megabytes of a note whose versions are kept. From 1 to 100. |
 
+### `app.speech`
+
+| | | |
+| --- | --- | --- |
+| `provider` | text | turns dictation and recordings into text. When the chosen one cannot, another one does. The id of an installed plugin. |
+| `language` | text | the language spoken in dictation and in recordings. A language tag, such as `pt-BR`. |
+
 ### `md.numen.account`
 
 The settings of the plugin Numen Account.
@@ -185,8 +192,7 @@ The settings of the plugin Numen Compute.
 | --- | --- | --- |
 | `server` | text | address of the Numen Compute server. |
 | `signInServer` | text | address of the server this device signs in to for Compute. |
-| `transcribeAutomatically` | yes or no | transcribe every recording in the vault that has no transcript of Numen Compute. With Audio Transcription also set to transcribe automatically, each recording is transcribed twice. |
-| `offerTranscriptionToAgent` | yes or no | the agent transcribes recordings in Numen Compute instead of on this device. |
+| `transcribeAutomatically` | yes or no | transcribe every recording in the vault that has no transcript, while Speech recognition is set to Numen Compute. |
 
 ### `md.numen.connections.llm`
 
