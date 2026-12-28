@@ -28,14 +28,13 @@ type setAsideRow struct {
 }
 
 type rowOutcome struct {
-	value    []byte
-	name     string
-	failure  *connection.Failure
-	setAside *setAsideRow
-	err      error
-	isDone   bool
-	// isWaiting is a connection not called because an earlier call set it aside as unavailable.
-	isWaiting bool
+	value                  []byte
+	name                   string
+	failure                *connection.Failure
+	setAside               *setAsideRow
+	err                    error
+	isDone                 bool
+	isSkippedAsUnavailable bool
 }
 
 // openError is a provider that could not be started.
@@ -50,8 +49,7 @@ type callRequest struct {
 	priority       modelcall.Priority
 	preferred      *modelcall.PreferredRow
 	audioSourceID  string
-	// isLastResort calls a connection an earlier call set aside as unavailable.
-	isLastResort bool
+	isLastResort   bool
 }
 
 func callRows(ctx context.Context, c *Calls, ask callRequest, do providerCall) ([]byte, error) {
@@ -71,7 +69,7 @@ func callRows(ctx context.Context, c *Calls, ask callRequest, do providerCall) (
 		if isOver {
 			return outcome.value, outcome.err
 		}
-		if outcome.isWaiting {
+		if outcome.isSkippedAsUnavailable {
 			waiting = append(waiting, i)
 		}
 	}
@@ -87,8 +85,6 @@ func callRows(ctx context.Context, c *Calls, ask callRequest, do providerCall) (
 	return none, &connection.AllFailedError{Failures: attempts.failures}
 }
 
-// rowAttempts are the rows one call tried: the failure of each, at the index of its row, and the connections the
-// call set aside.
 type rowAttempts struct {
 	calls    *Calls
 	do       providerCall
@@ -96,7 +92,6 @@ type rowAttempts struct {
 	setAside []setAsideRow
 }
 
-// try asks the row and reports whether the call is over, with an answer or with an error.
 func (a *rowAttempts) try(ctx context.Context, index int, row connection.Row, ask callRequest) (rowOutcome, bool) {
 	if err := ctx.Err(); err != nil {
 		return rowOutcome{err: err}, true
@@ -234,7 +229,6 @@ func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callR
 	}
 }
 
-// checkRow returns the connection of the row, and the outcome of the row where its connection is not called.
 func (c *Calls) checkRow(row connection.Row, ask callRequest) (connection.Resolution, *rowOutcome) {
 	resolved, err := c.resolve(row.ConnectionID)
 	switch {
@@ -250,11 +244,11 @@ func (c *Calls) checkRow(row connection.Row, ask callRequest) (connection.Resolu
 	}
 	now := c.clock.Now()
 	reason, isCooling := c.cooldown.Get(resolved.ID, resolved.Revision, now)
-	isWaiting := isCooling && reason == connection.FailureReasonUnavailable
-	if !isCooling || (isWaiting && ask.isLastResort) {
+	isSkippedAsUnavailable := isCooling && reason == connection.FailureReasonUnavailable
+	if !isCooling || (isSkippedAsUnavailable && ask.isLastResort) {
 		return resolved, nil
 	}
-	return resolved, &rowOutcome{isWaiting: isWaiting, failure: &connection.Failure{
+	return resolved, &rowOutcome{isSkippedAsUnavailable: isSkippedAsUnavailable, failure: &connection.Failure{
 		ConnectionName: resolved.Name, Reason: reason.String(), Code: reason, RetryAfter: c.cooldown.GetWait(resolved.ID, resolved.Revision, now),
 	}}
 }
