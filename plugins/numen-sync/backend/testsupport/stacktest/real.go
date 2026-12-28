@@ -3,7 +3,6 @@ package stacktest
 import (
 	"crypto/ed25519"
 	"encoding/hex"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -120,11 +119,3 @@ type machineClock struct{}
 func (machineClock) Now() time.Time { return time.Now() }
 
 func GetNow() time.Time { return machineClock{}.Now() }
-
-func GetConflictCopy(stem string, number int) string {
-	suffix := ""
-	if number > 1 {
-		suffix = fmt.Sprintf(" %d", number)
-	}
-	return fmt.Sprintf("%s (conflict %s%s).md", stem, GetNow().Format(time.DateOnly), suffix)
-}

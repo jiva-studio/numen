@@ -17,27 +17,20 @@ type PlaceCall struct {
 	Baseline *domain.FileStat
 }
 
-type RemoveCall struct {
-	Path     string
-	Baseline *domain.FileStat
-}
-
 // SpyHost is the host of a computer that writes down the calls that move the bytes of files, and serves a file that
 // is never held whole when one is given.
 type SpyHost struct {
 	inner ports.Host
 	notes ports.NoteHost
 
-	mu            sync.Mutex
-	sources       map[string]*Source
-	places        []PlaceCall
-	removes       []RemoveCall
-	maxRead       int64
-	placeCallback func(PlaceCall)
+	mu      sync.Mutex
+	sources map[string]*Source
+	places  []PlaceCall
+	maxRead int64
 }
 
 func NewSpyHost(inner ports.Host, notes ports.NoteHost) *SpyHost {
-	return &SpyHost{inner: inner, notes: notes, mu: sync.Mutex{}, sources: map[string]*Source{}, places: nil, removes: nil, maxRead: 0, placeCallback: nil}
+	return &SpyHost{inner: inner, notes: notes, mu: sync.Mutex{}, sources: map[string]*Source{}, places: nil, maxRead: 0}
 }
 
 func (h *SpyHost) Serve(source *Source) {
@@ -50,12 +43,6 @@ func (h *SpyHost) GetPlaces() []PlaceCall {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return slices.Clone(h.places)
-}
-
-func (h *SpyHost) GetRemoves() []RemoveCall {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return slices.Clone(h.removes)
 }
 
 func (h *SpyHost) GetMaxRead() int64 {
@@ -101,28 +88,12 @@ func (t *spyTransfers) MoveFile(ctx context.Context, from, to string, baseline *
 }
 
 func (t *spyTransfers) RemoveFile(ctx context.Context, path string, baseline *domain.FileStat) (host.RemoveFileResult, error) {
-	t.spy.mu.Lock()
-	t.spy.removes = append(t.spy.removes, RemoveCall{Path: path, Baseline: baseline})
-	t.spy.mu.Unlock()
 	return t.spy.inner.GetTransfers(t.id).RemoveFile(ctx, path, baseline)
 }
 
 func (t *spyTransfers) PlaceFile(ctx context.Context, name, path, expectedHash string, baseline *domain.FileStat) (domain.FileStat, error) {
 	t.spy.mu.Lock()
-	call := PlaceCall{Name: name, Path: path, Hash: expectedHash, Baseline: baseline}
-	t.spy.places = append(t.spy.places, call)
-	before := t.spy.placeCallback
+	t.spy.places = append(t.spy.places, PlaceCall{Name: name, Path: path, Hash: expectedHash, Baseline: baseline})
 	t.spy.mu.Unlock()
-	if before != nil {
-		before(call)
-	}
 	return t.spy.inner.GetTransfers(t.id).PlaceFile(ctx, name, path, expectedHash, baseline)
-}
-
-// RunBeforePlace runs the hook in every call of PlaceFile before the host gets it, as a change of the vault does that
-// lands between the staging of a file and its placement.
-func (h *SpyHost) RunBeforePlace(hook func(PlaceCall)) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.placeCallback = hook
 }
