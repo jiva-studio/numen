@@ -6,9 +6,8 @@
  * the screen, which opens the words, and the identity may be replaced by a restore from the 12 words, once a sheet
  * asked); the devices of the identity, each with the first and the last group of its fingerprint and this one
  * marked, each opening a sheet with its whole fingerprint, in lines of four groups, and, for another device, its
- * removal; with the link of a new one, and above them a note of each device that joined the identity since the page
- * was last left; the deletion of the cloud data of the identity on the account server, offered while the account
- * server is chosen on this phone and the cloud data is not deleted, and the note that it is deleted once it is; and the
+ * removal; with the link of a new one; the deletion of the cloud data of the identity on the account server, offered
+ * while the account server is chosen on this phone and the cloud data is not deleted, and the note that it is deleted once it is; and the
  * deletion of the identity from this phone. Removing a device and deleting the cloud data or the identity ask first.
  * Leaving the page says so.
  */
@@ -18,9 +17,10 @@ import { ActionSheet, CodeHeading, PageNote, SettingsGroup, ValueRow } from '@nu
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { PhoneIdentity } from '@/entities/identity'
 import { t } from '@/shared/lib/t'
-import { breakFingerprint, shortenFingerprint } from '../../lib/fingerprint'
+import { breakFingerprint } from '../../lib/fingerprint'
 import type { CloudDataState } from '../../model/useCloudData'
 import type { DeviceRow, Devices } from '../../model/useDevices'
+import DevicesGroup from './DevicesGroup.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -99,26 +99,11 @@ function onDeleteCloudData(): void {
         />
       </SettingsGroup>
     </template>
-    <PageNote v-for="text in devices.joined.value" :key="text" role="status">{{ text }}</PageNote>
-    <SettingsGroup :title="t('settings.devices.title')">
-      <ValueRow
-        v-for="device in devices.rows.value"
-        :key="device.fingerprint"
-        :title="device.name"
-        :detail="device.detail"
-        :value="shortenFingerprint(device.fingerprint)"
-        is-mono
-        :is-static="!device.isThis && !device.isRemovable"
-        data-testid="device"
-        @open="opened = device"
-      />
-      <ValueRow
-        :title="t('deviceLink.linkNewDevice')"
-        :detail="t('deviceLink.hostStep')"
-        data-testid="link-device"
-        @open="emit('link')"
-      />
-    </SettingsGroup>
+    <DevicesGroup
+      :devices="devices.rows.value"
+      @open="opened = $event"
+      @link="emit('link')"
+    />
     <PageNote v-if="devices.problem.value" tone="alarm" role="alert">{{ devices.problem.value }}</PageNote>
     <PageNote v-if="cloudData.isDeleted.value" role="status">{{ t('settings.identity.cloudDataDeleted') }}</PageNote>
     <SettingsGroup>

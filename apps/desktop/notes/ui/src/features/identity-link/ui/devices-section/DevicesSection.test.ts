@@ -19,8 +19,10 @@ const OTHER = createDeviceInfo({
   isThis: false,
 })
 
+const notifyRemoval = vi.fn()
 let wrapper: VueWrapper | undefined
 afterEach(() => {
+  notifyRemoval.mockClear()
   if (wrapper !== undefined) dispose(wrapper)
   wrapper = undefined
 })
@@ -35,7 +37,7 @@ const mountSection = async (
     listDevices: () => Promise.resolve({ ok: true, value: devices }),
     ...overrides,
   })
-  const store = createIdentityStore(wrapIdentityClient(client), vi.fn())
+  const store = createIdentityStore(wrapIdentityClient(client), vi.fn(), undefined, notifyRemoval)
   wrapper = mount(DevicesSection, {
     props: { calls: store.devices, isLinking, ...(account === undefined ? {} : { account }) },
     attachTo: document.body,
@@ -113,7 +115,9 @@ describe('the devices section', () => {
     await flushPromises()
     const rows = section.findAll('li')
     expect(rows).toHaveLength(2)
-    expect(rows[1]?.get('[role="status"]').text()).toBe('Removing…')
+    expect(rows[1]?.get('[role="status"]').attributes('aria-label')).toBe('Removing…')
+    expect(rows[1]?.text()).not.toContain('Removing')
+    expect(rows[1]?.html()).not.toContain(OTHER.fingerprint)
     await openMenu(1)
     expect(document.querySelector('[role="menuitem"]')).toBeNull()
   })
@@ -146,20 +150,38 @@ describe('the devices section', () => {
     expect(section.text()).not.toContain('Removing a device needs Numen Account')
   })
 
-  it('shows why a removal failed and offers Remove again', async () => {
+  it('keeps the row of a failed removal as it was and offers Remove again', async () => {
     const section = await mountSection([
       THIS,
-      {
-        ...OTHER,
-        removal: 'failed',
-        removalDetail: 'a device was added while the revoke was made',
-      },
+      { ...OTHER, removal: 'failed', removalDetail: 'offline' },
     ])
-    expect(section.findAll('li')[1]?.get('[role="alert"]').text()).toBe(
-      'The device was not removed: a device was added while the revoke was made',
-    )
+    const row = section.findAll('li')[1]
+    expect(row?.text()).not.toContain('not removed')
+    expect(row?.find('[role="alert"]').exists()).toBe(false)
+    expect(row?.html()).toContain(OTHER.fingerprint)
     await openMenu(1)
     expect(findMenuItem(/^Remove$/)).not.toBeNull()
+  })
+
+  it('reports a failed removal once and takes the report away when the removal runs again', async () => {
+    let listed: readonly DeviceInfo[] = [
+      THIS,
+      { ...OTHER, removal: 'failed', removalDetail: 'offline' },
+    ]
+    const revokeDevice = () => {
+      listed = [THIS, { ...OTHER, removal: 'pending' }]
+      return Promise.resolve({ ok: true as const, value: undefined })
+    }
+    await mountSection(listed, {
+      revokeDevice,
+      listDevices: () => Promise.resolve({ ok: true, value: listed }),
+    })
+    expect(notifyRemoval.mock.calls).toEqual([['The device was not removed: offline', 'error']])
+    await openMenu(1)
+    await click(findMenuItem(/^Remove$/))
+    await click(findButton(/^Remove$/))
+    await flushPromises()
+    expect(notifyRemoval.mock.calls.slice(1)).toEqual([['']])
   })
 
   it('keeps the device when the person cancels the question', async () => {

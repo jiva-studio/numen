@@ -319,6 +319,7 @@ export function createSettingsPage(
     api.identity,
     (text, level) => log.getWriter('identity')(text, level),
     keyFile.retryAfterAsking,
+    (text, level) => log.getWriter('removal')(text, level),
   )
   const retry = createPluginRetry({
     askPluginRetry: api.settings.retryPlugin,

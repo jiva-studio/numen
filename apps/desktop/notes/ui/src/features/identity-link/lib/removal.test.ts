@@ -20,10 +20,11 @@ describe('removal', () => {
     expect(isRemoving(DEVICE)).toBe(false)
   })
 
-  it('returns the reason of a failed removal and allows a new one', () => {
-    const failed: DeviceInfo = { ...DEVICE, removal: 'failed', removalDetail: 'offline' }
-    expect(getRemovalText(failed)).toBe('The device was not removed: offline')
-    expect(isRemoving(failed)).toBe(false)
+  it('puts no line under a row whose removal failed or is under way', () => {
+    for (const removal of ['failed', 'pending'] as const) {
+      expect(getRemovalText({ ...DEVICE, removal, removalDetail: 'offline' })).toBe('')
+    }
+    expect(isRemoving({ ...DEVICE, removal: 'failed' })).toBe(false)
   })
 
   it('marks a signed-out device as removing', () => {

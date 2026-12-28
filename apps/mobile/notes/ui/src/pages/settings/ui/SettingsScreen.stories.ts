@@ -41,12 +41,12 @@ export const AccountNone: Story = { args: { setup: { hasIdentity: false }, start
 /** An identity whose recovery words were checked, and its devices, each with the first and the last group of its fingerprint. */
 export const Account: Story = { args: { start: ['account'] } }
 
-/** A device that joined the identity yesterday, noted above the devices until the page is left once. */
+/** A device that joined the identity yesterday, told in the stack of the screen until the page is left once. */
 export const AccountJoined: Story = {
   args: { setup: { hasJoinedDevice: true }, start: ['account'] },
   play: async ({ canvasElement }) => {
     await expect(
-      await getCanvas(canvasElement).findByText(/^Studio iMac joined the identity \d{1,2} \w+( \d{4})?\. If it was not you, restore with the recovery words\.$/),
+      await getCanvas(canvasElement).findByText(/^Studio iMac joined the identity \d{1,2} \w+( \d{4})?/),
     ).toBeVisible()
   },
 }

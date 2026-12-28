@@ -5,15 +5,20 @@ import type { PhoneDevice } from '../lib/devices'
 
 const SEEN_KEY = 'devices.seenAt'
 
-/** The devices listed last, and when the person last left the page that lists them, undefined while it was not read. */
+/**
+ * The devices listed last, when the person last left the page that lists them, undefined while it was not read, and
+ * the fingerprints of the devices whose failed removal was reported.
+ */
 export interface DevicesState {
   readonly list: KnownValue<readonly PhoneDevice[]>
   readonly seenAt: ShallowRef<string | undefined>
+  readonly reportedRemovals: Set<string>
 }
 
 export const createDevicesState = (): DevicesState => ({
   list: createKnownValue<readonly PhoneDevice[]>([]),
   seenAt: shallowRef(),
+  reportedRemovals: new Set(),
 })
 
 /** Reads when the page of the devices was last left, once in the life of the state. */
