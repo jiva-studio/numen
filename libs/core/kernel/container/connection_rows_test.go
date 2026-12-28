@@ -4,11 +4,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/connectionwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
@@ -68,6 +70,60 @@ func openRowsInstallation(t *testing.T) (TestInstallation, string) {
 	cfg = cfg.SetSettings(t, stored)
 	t.Cleanup(func() { UnsubscribeHost(cfg) })
 	return cfg, path
+}
+
+const (
+	kiteModel = "org.example.kite/cloud/Kite model"
+	goneModel = "org.example.gone/cloud/Gone model"
+)
+
+func readSettingsWithNotesPlugin(t *testing.T, target string) settingsadapter.File {
+	t.Helper()
+	plugins := t.TempDir()
+	path := filepath.Join(t.TempDir(), "numen.json")
+	for file, content := range map[string]string{
+		filepath.Join(plugins, "rows", "manifest.json"): strings.Replace(rowsManifest, `["desktop.notes"]`, `["desktop.notes", "desktop.cards"]`, 1),
+		filepath.Join(plugins, "kite", "manifest.json"): `{
+			"id": "org.example.kite", "name": "Kite", "version": "1.0.0", "protocol": 1,
+			"capabilities": ["tools"], "targets": ["desktop.notes"], "backend": {"entrypoint": "bin/x"},
+			"contributes": {
+				"operations": [{"name": "llm.complete", "title": "complete text"}],
+				"connectionTypes": [{"id": "cloud", "title": "Kite", "operations": ["llm.complete", "connections.detected"], "fields": []}]
+			}
+		}`,
+		path: `{"` + rowsPlugin + `": {"connections": [{"connection": "` + kiteModel + `"}, {"connection": "` + goneModel + `"}]}}`,
+	} {
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stored, err := NewTestInstallation(Config{Paths: Paths{SettingsPath: path}}, newPluginHost(t, target, plugins)).Settings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stored
+}
+
+func TestReadAcceptsARowOfADetectedConnectionOfAPluginOfAnotherTarget(t *testing.T) {
+	t.Parallel()
+	for _, target := range []string{"desktop.notes", "desktop.cards"} {
+		t.Run(target, func(t *testing.T) {
+			t.Parallel()
+
+			stored := readSettingsWithNotesPlugin(t, target)
+
+			if notices := stored.Header.Notices; len(notices) != 1 || !strings.Contains(notices[0], goneModel) {
+				t.Errorf("notices = %q, want one, for %s", notices, goneModel)
+			}
+			want := []any{map[string]any{"connection": kiteModel}}
+			if rows := stored.Plugins[rowsPlugin]["connections"]; !reflect.DeepEqual(rows, want) {
+				t.Errorf("rows in force = %v, want %v", rows, want)
+			}
+		})
+	}
 }
 
 func TestTheConnectionsListWhereTheirRowsAre(t *testing.T) {

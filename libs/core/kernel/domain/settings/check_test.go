@@ -254,6 +254,8 @@ func TestCheckDeclaredConnectionsAndFilterRows(t *testing.T) {
 			return []string{"plugin-a/local/detected1"}, true
 		case settings.RegistryPendingDetections:
 			return []string{typeID}, true
+		case settings.RegistryPluginsOfOtherTargets:
+			return []string{"plugin-b"}, true
 		default:
 			return nil, false
 		}
@@ -274,6 +276,9 @@ func TestCheckDeclaredConnectionsAndFilterRows(t *testing.T) {
 	for name, rows := range map[string][]any{
 		"no row":                       {},
 		"stored, detected and pending": validRows,
+		"a plugin of another application": {
+			map[string]any{settings.RowConnectionKey: "plugin-b/cloud/model"},
+		},
 		"two models of one connection": {
 			map[string]any{settings.RowConnectionKey: "c11111111", "model": "a"},
 			map[string]any{settings.RowConnectionKey: "c11111111", "model": "b"},
@@ -304,12 +309,13 @@ func TestCheckDeclaredConnectionsAndFilterRows(t *testing.T) {
 		row  any
 		want error
 	}{
-		"not object":         {row: "x", want: settings.ErrWrongType},
-		"missing connection": {row: map[string]any{"model": "a"}, want: settings.ErrWrongType},
-		"non-string conn":    {row: map[string]any{settings.RowConnectionKey: 123}, want: settings.ErrWrongType},
-		"empty connection":   {row: map[string]any{settings.RowConnectionKey: ""}, want: settings.ErrWrongType},
-		"non-string option":  {row: map[string]any{settings.RowConnectionKey: "c11111111", "model": 1}, want: settings.ErrWrongType},
-		"unknown connection": {row: map[string]any{settings.RowConnectionKey: "c99999999"}, want: settings.ErrNotAnOption},
+		"not object":           {row: "x", want: settings.ErrWrongType},
+		"missing connection":   {row: map[string]any{"model": "a"}, want: settings.ErrWrongType},
+		"non-string conn":      {row: map[string]any{settings.RowConnectionKey: 123}, want: settings.ErrWrongType},
+		"empty connection":     {row: map[string]any{settings.RowConnectionKey: ""}, want: settings.ErrWrongType},
+		"non-string option":    {row: map[string]any{settings.RowConnectionKey: "c11111111", "model": 1}, want: settings.ErrWrongType},
+		"unknown connection":   {row: map[string]any{settings.RowConnectionKey: "c99999999"}, want: settings.ErrNotAnOption},
+		"plugin not installed": {row: map[string]any{settings.RowConnectionKey: "plugin-c/cloud/model"}, want: settings.ErrNotAnOption},
 	}
 	for name, tc := range badCases {
 		err := settings.CheckDeclared(declared, registries, []any{tc.row})

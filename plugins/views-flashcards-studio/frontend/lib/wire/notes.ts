@@ -23,6 +23,7 @@ export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]
  * nanoseconds since the epoch, the SHA-256 of its content in lowercase hex and the number of writes the
  * vault had taken when the answer was made. Mtime and version are decimal strings because a nanosecond
  * count and a 64-bit counter are larger than the integers a JSON number carries without loss.
+ * TextHash identifies the text of a deck or a card model that a window edits.
  */
 export interface FileStat {
   path: string
@@ -30,6 +31,7 @@ export interface FileStat {
   mtime: string
   hash: string
   version: string
+  textHash?: string
 }
 
 /** Bounds is the closed range a number may take. */

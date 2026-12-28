@@ -32,7 +32,7 @@ func TestRemoveLeftoverDeletesTheCopyOfAWriteThatDidNotFinish(t *testing.T) {
 }
 
 func TestGetTempTargetReadsTheTargetOfACopy(t *testing.T) {
-	file, name, err := createTempFile(openTestRoot(t, t.TempDir()), ".", getTempPattern("Nile.md"), getRandomSuffix)
+	file, name, err := createTempFile(openTestRoot(t, t.TempDir()), ".", getTempPattern("Nile.md"), 0o600, getRandomSuffix)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -49,7 +49,7 @@ func TestCreateTempFileSkipsExistingNamesAndHonorsAttemptLimit(t *testing.T) {
 	root := openTestRoot(t, dir)
 
 	step := 0
-	file, name, err := createTempFile(root, ".", ".notes.txt.*", func() string {
+	file, name, err := createTempFile(root, ".", ".notes.txt.*", 0o600, func() string {
 		step++
 		if step == 1 {
 			return "1"
@@ -77,7 +77,7 @@ func TestCreateTempFileSkipsExistingNamesAndHonorsAttemptLimit(t *testing.T) {
 	}
 
 	attempts := 0
-	_, _, err = createTempFile(root, ".", ".notes.txt.*", func() string {
+	_, _, err = createTempFile(root, ".", ".notes.txt.*", 0o600, func() string {
 		attempts++
 		return "1"
 	})

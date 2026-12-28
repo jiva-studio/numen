@@ -37,6 +37,8 @@ func newEdit(
 		ShouldOverwrite: false,
 		Bound:           0,
 		Baseline:        nil,
+		KeepOther:       nil,
+		GetProse:        nil,
 	}, failures.getError
 }
 
@@ -87,7 +89,12 @@ func (f files) Create(ctx context.Context, path string, content []byte) (domain.
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	return f.reader.StatFile(ctx, path)
+	created, err := f.reader.StatFile(ctx, path)
+	if err != nil {
+		return domain.FileStat{}, err
+	}
+	created.Hash = domain.HashContent(content)
+	return created, nil
 }
 
 func (f files) Lock(ctx context.Context) (func(), error) {

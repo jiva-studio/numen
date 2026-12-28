@@ -16,6 +16,7 @@ export {
   createDeckCards,
   findCardModelPath,
   areDecksEqual,
+  isDeckWritten,
   areCardModelChoicesEqual,
   createDeckSections,
   createCardModelChoices,

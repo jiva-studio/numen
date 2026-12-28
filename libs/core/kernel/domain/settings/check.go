@@ -46,9 +46,9 @@ const RegistryThemes = "themes"
 
 // RegistryConnections names the registry that lists the ids of the stored connections. A setting of
 // rows takes a list of at most max objects, each with a connection from this registry, from
-// RegistryDetectedConnections or detected for a type RegistryPendingDetections lists, and the row options of
-// its type as text, and no connection with the same options twice. A registry that lists no connections leaves
-// the connection unchecked.
+// RegistryDetectedConnections, detected for a type RegistryPendingDetections lists or detected by a plugin
+// RegistryPluginsOfOtherTargets lists, and the row options of its type as text, and no connection with the same
+// options twice. A registry that lists no connections leaves the connection unchecked.
 const RegistryConnections = "connections"
 
 // RegistryDetectedConnections names the registry that lists the ids of the connections the providers detected.
@@ -59,7 +59,8 @@ const RegistryDetectedConnections = "detectedConnections"
 const RegistryPendingDetections = "pendingDetections"
 
 // RegistryPluginsOfOtherTargets names the registry that lists the ids of the installed plugins that do not run in this
-// application. Every application reads the same settings file, so it holds their settings too.
+// application. Every application reads the same settings file, so it holds their settings and rows that name their
+// connections too.
 const RegistryPluginsOfOtherTargets = "pluginsOfOtherTargets"
 
 // CheckValue returns why a value is not one the setting at the path takes. The first path element

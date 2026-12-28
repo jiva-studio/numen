@@ -3,11 +3,18 @@ package synctest
 import (
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
-// ThirdVault is the vault of the third computer of a seeded account.
-const ThirdVault = "Third"
+const (
+	// FirstVault is the vault of the first computer of a seeded account.
+	FirstVault domain.VaultID = "Test"
+	// SecondVault is the vault of the second computer of a seeded account.
+	SecondVault domain.VaultID = "Copy"
+	// ThirdVault is the vault of the third computer of a seeded account.
+	ThirdVault = "Third"
+)
 
 type SeededAccount struct {
 	Words  []string

@@ -129,12 +129,13 @@ jobs:
         if: matrix.kind == 'ts' || matrix.target == 'tools-checks-structure-go'
         uses: ./.github/actions/install-node-modules
 
-      # The windows reach the shared components through their build.
+      # The windows reach the components and the shell through their build, and the phone screens the phone components.
       - name: Build the components
         if: matrix.kind == 'ts'
-        run: |
-          npm run build --prefix libs/ui/components
-          npm run build --prefix libs/ui/workbench
+        uses: ./.github/actions/build-ui
+        with:
+          shell: 'true'
+          phone: 'true'
 
       # The target's cache is the artifact the last run on main left. The Actions cache evicts what was read
       # longest ago once the repository passes 10 GB, which a cache read once a night always is.

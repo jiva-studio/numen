@@ -7,9 +7,9 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/conflictcopy"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/shared/note/conflictcopy"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
@@ -101,21 +101,23 @@ func (s *textSave) write(ctx context.Context) (domain.FileStat, error) {
 }
 
 func (s *textSave) create(ctx context.Context) (FileContent, error) {
-	err := s.writers.CreateFile(ctx, s.vault, s.path, []byte(s.text))
-	if errors.Is(err, vault.ErrAlreadyExists) {
-		return FileContent{}, fmt.Errorf("create %s: %w", s.path, edit.ErrStale)
-	}
-	if err != nil {
+	if err := s.createNew(ctx, s.path, []byte(s.text)); err != nil {
 		return FileContent{}, err
 	}
 	return s.read.Execute(ctx, s.vault, s.path)
 }
 
+func (s *textSave) createNew(ctx context.Context, path string, content []byte) error {
+	err := s.writers.CreateFile(ctx, s.vault, path, content)
+	if errors.Is(err, vault.ErrAlreadyExists) {
+		return fmt.Errorf("create %s: %w", path, edit.ErrStale)
+	}
+	return err
+}
+
 func (s *textSave) keep(ctx context.Context, content []byte) error {
 	files := conflictcopy.Files{
-		Create: func(ctx context.Context, path string, content []byte) error {
-			return s.writers.CreateFile(ctx, s.vault, path, content)
-		},
+		Create: s.createNew,
 		Read: func(ctx context.Context, path string) ([]byte, error) {
 			held, err := s.read.Execute(ctx, s.vault, path)
 			return held.Content, err

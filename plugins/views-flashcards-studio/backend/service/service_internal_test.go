@@ -328,7 +328,9 @@ func TestCardsAndPresetsHandlersErrorPaths(t *testing.T) {
 		if err != nil || writeHuge.Error != api.ErrorCodeDeckTooLarge || writeHuge.Bound != format.MaxDeckBytes || writeHuge.IsIndexOutdated {
 			t.Fatalf("unexpected WriteDeck huge: %+v, %v", writeHuge, err)
 		}
-		writeMissing, err := cardsAPI.WriteDeck(ctx, &api.WriteDeckRequest{Path: "Missing.md"})
+		writeMissing, err := cardsAPI.WriteDeck(ctx, &api.WriteDeckRequest{
+			Path: "Missing.md", Baseline: &api.FileStat{Path: "Missing.md", Size: 1, Mtime: 1, Hash: strings.Repeat("0", 64)},
+		})
 		if err != nil || writeMissing.Error != api.ErrorCodeNotFound || writeMissing.Bound != 0 || writeMissing.IsIndexOutdated {
 			t.Fatalf("unexpected WriteDeck missing: %+v, %v", writeMissing, err)
 		}

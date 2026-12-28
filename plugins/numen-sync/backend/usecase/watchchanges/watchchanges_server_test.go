@@ -2,45 +2,24 @@ package watchchanges_test
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"slices"
 	"sync"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/watchchanges"
 )
 
-const (
-	source domain.VaultID = "Source"
-	target domain.VaultID = "Target"
-)
+const target domain.VaultID = "Target"
 
-type world struct {
-	server *stacktest.Server
-	a, b   *synctest.Computer
-	wakes  *wakeLog
-}
-
-func newWorld(t *testing.T) *world {
+func start(t *testing.T, deps watchchanges.Deps) {
 	t.Helper()
-	clock := stacktest.NewClock(stacktest.GetStart())
-	server := stacktest.NewServer(t, clock)
-	words := stacktest.NewWords(t)
-	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
-	a.Connect(t, source)
-	b := synctest.NewSecondComputer(t, server, clock, string(target), words, a)
-	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
-	return &world{server: server, a: a, b: b, wakes: &wakeLog{mu: sync.Mutex{}, vaults: nil}}
-}
-
-func start(t *testing.T, c *synctest.Computer, hints ports.Hints, waker ports.Waker) {
-	t.Helper()
-	deps := c.WatchDeps(waker)
-	deps.Hints = hints
 	ctx, cancel := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() { ended <- watchchanges.NewWatchChanges(deps).Execute(ctx) }()
@@ -52,30 +31,39 @@ func start(t *testing.T, c *synctest.Computer, hints ports.Hints, waker ports.Wa
 	})
 }
 
-func (w *world) streams() int { return w.server.CountStreams() }
-
-func (w *world) awaitStream(t *testing.T) {
-	t.Helper()
-	stacktest.WaitUntil(t, "an open stream", func() bool { return w.streams() == 1 })
-}
-
-func (w *world) commitOnA(t *testing.T, text string) {
-	t.Helper()
-	w.a.WriteNote(source, "Shopping list.md", text)
-	if err := w.a.Sync(t.Context(), source); err != nil {
+func TestWatchChanges_ACommitOfAnotherDeviceWakesTheVaultOfThisDevice(t *testing.T) {
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	laptop := stacktest.NewDevice(t)
+	phone := laptop.AddDevice(t)
+	first, second := stacktest.NewSession(server, clock, laptop), stacktest.NewSession(server, clock, phone)
+	for _, c := range []*stacktest.Session{first, second} {
+		if err := c.SignIn(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first.Subscribe(t, server.Stack, stacktest.DefaultPlan)
+	vault := first.CreateVault(t)
+	host := storetest.NewHost(target)
+	state := second.NewState(host)
+	if err := state.WriteLink(t.Context(), target, vaultlink.Link{RemoteVaultID: hex.EncodeToString(vault.ID)}); err != nil {
 		t.Fatal(err)
 	}
+	wakes := &wakeLog{}
+	start(t, watchchanges.Deps{
+		Hints: second.Cloud, SignIns: second.SignIns, Host: host, Links: state, Waker: wakes, Snapshot: cloud.NewSnapshot(clock.Now), Chain: currentChain{}, Clock: clock,
+		Jitter: stacktest.NewJitter(1),
+	})
+	stacktest.WaitUntil(t, "an open stream", func() bool { return server.CountStreams() == 1 })
+
+	first.CommitNote(t, vault, "Shopping list.md", "milk")
+
+	stacktest.WaitUntil(t, "the wake of the vault", func() bool { return wakes.Count(target) >= 1 })
 }
 
-func TestWatchChanges_ACommitOfTheFirstComputerWakesTheVaultOfTheSecond(t *testing.T) {
-	w := newWorld(t)
-	start(t, w.b, w.b.Cloud, w.wakes)
-	w.awaitStream(t)
+type currentChain struct{}
 
-	w.commitOnA(t, "milk")
-
-	stacktest.WaitUntil(t, "the wake of the vault", func() bool { return w.wakes.Count(target) >= 1 })
-}
+func (currentChain) PutChainStale(context.Context, uint32) error { return nil }
 
 type wakeLog struct {
 	mu     sync.Mutex

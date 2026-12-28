@@ -4,9 +4,12 @@ import { openNotes } from './notes'
 import type { NoteResult } from '../../../lib/buffer/noteResult'
 import type { Notes } from '../../../lib/buffer/types'
 
+const isSameText: Notes['isSameText'] = (read, sent) => read === sent
+
 describe('openNotes for flashcards studio', () => {
   it('opens note and loads body asynchronously', async () => {
     const notes: Notes = {
+      isSameText,
       read: vi.fn(async (_path) => asValue({ body: 'deck content', at: 'v1' })),
       write: vi.fn(async () => asValue({ body: '', at: 'v2' })),
     }
@@ -28,6 +31,7 @@ describe('openNotes for flashcards studio', () => {
   it('takes no edit while the file is read, so the read replaces nothing', async () => {
     let answerRead = (): void => undefined
     const notes: Notes = {
+      isSameText,
       read: vi.fn(
         () =>
           new Promise<NoteResult>((resolve) => {
@@ -51,6 +55,7 @@ describe('openNotes for flashcards studio', () => {
 
   it('takes no edit where the first read failed', async () => {
     const notes: Notes = {
+      isSameText,
       read: vi.fn(async () => asFailure('notADeck')),
       write: vi.fn(async () => asValue({ body: '', at: 'v2' })),
     }
@@ -67,6 +72,7 @@ describe('openNotes for flashcards studio', () => {
 
   it('is read once a read answered with the body', async () => {
     const notes: Notes = {
+      isSameText,
       read: vi.fn(async () => asValue({ body: 'deck content', at: 'v1' })),
       write: vi.fn(async () => asValue({ body: '', at: 'v2' })),
     }
@@ -82,7 +88,11 @@ describe('openNotes for flashcards studio', () => {
       .fn<Notes['write']>()
       .mockResolvedValueOnce(asFailure('unreachable'))
       .mockResolvedValue(asValue({ body: '', at: 'v2' }))
-    const notes: Notes = { read: vi.fn(async () => asValue({ body: 'initial', at: 'v1' })), write }
+    const notes: Notes = {
+      read: vi.fn(async () => asValue({ body: 'initial', at: 'v1' })),
+      write,
+      isSameText,
+    }
     const store = openNotes(notes)
     store.open('tab-1', 'Decks.md')
     await vi.waitFor(() => expect(store.getOpenNote('tab-1').state).toBe('clean'))
@@ -104,7 +114,11 @@ describe('openNotes for flashcards studio', () => {
 
   it('keeps a write error that an edit cannot fix, and writes nothing', async () => {
     const write = vi.fn<Notes['write']>().mockResolvedValue(asFailure('notADeck'))
-    const notes: Notes = { read: vi.fn(async () => asValue({ body: 'initial', at: 'v1' })), write }
+    const notes: Notes = {
+      read: vi.fn(async () => asValue({ body: 'initial', at: 'v1' })),
+      write,
+      isSameText,
+    }
     const store = openNotes(notes)
     store.open('tab-1', 'Decks.md')
     await vi.waitFor(() => expect(store.getOpenNote('tab-1').state).toBe('clean'))
@@ -120,6 +134,7 @@ describe('openNotes for flashcards studio', () => {
 
   it('marks error when read fails or throws', async () => {
     const notes: Notes = {
+      isSameText,
       read: vi.fn(async () => asFailure('notADeck')),
       write: vi.fn(async () => asValue({ body: '', at: '' })),
     }
@@ -133,6 +148,7 @@ describe('openNotes for flashcards studio', () => {
 
     // Thrown error
     const failingNotes: Notes = {
+      isSameText,
       read: vi.fn(async () => {
         throw new Error('network down')
       }),
@@ -149,6 +165,7 @@ describe('openNotes for flashcards studio', () => {
   it('transitions to unsaved and writes on flush', async () => {
     const writes: Array<{ path: string; body: string }> = []
     const notes: Notes = {
+      isSameText,
       read: vi.fn(async () => asValue({ body: 'initial', at: 'v1' })),
       write: vi.fn(async (path, body) => {
         writes.push({ path, body })
@@ -171,6 +188,7 @@ describe('openNotes for flashcards studio', () => {
   it('rejects the flush while the vault would not take the text, and writes it on the next', async () => {
     let isDown = true
     const notes: Notes = {
+      isSameText,
       read: vi.fn(async () => asValue({ body: 'initial', at: 'v1' })),
       write: vi.fn(async () => (isDown ? asFailure('tooLarge') : asValue({ body: '', at: 'v2' }))),
     }
@@ -192,6 +210,7 @@ describe('openNotes for flashcards studio', () => {
     let isDown = true
     const written: string[] = []
     const notes: Notes = {
+      isSameText,
       read: vi.fn(async () => asValue({ body: 'initial', at: 'v1' })),
       write: vi.fn(async (_path: string, body: string) => {
         if (isDown) return asFailure('unreachable')
@@ -217,64 +236,9 @@ describe('openNotes for flashcards studio', () => {
     expect(store.getOpenNote('tab-1').state).toBe('clean')
   })
 
-  it('marks stale on write conflict and handles keepMine and takeFile', async () => {
-    let writeCount = 0
-    let readCount = 0
-    const onReplaced = vi.fn()
-    const notes: Notes = {
-      read: vi.fn(async () => {
-        readCount++
-        return asValue({
-          body: readCount === 1 ? 'initial' : 'file from disk',
-          at: `v${readCount}`,
-        })
-      }),
-      write: vi.fn(async (_path, _body, _observed) => {
-        writeCount++
-        if (writeCount === 1) {
-          return asFailure('changed')
-        }
-        return asValue({ body: '', at: 'v3' })
-      }),
-    }
-
-    const store = openNotes(notes, { onReplaced })
-    store.open('tab-1', 'Decks.md')
-    await vi.waitFor(() => expect(store.getOpenNote('tab-1').state).toBe('clean'))
-
-    store.setBody('tab-1', 'my local edit')
-    await store.flush()
-
-    expect(store.getOpenNote('tab-1').state).toBe('stale')
-    expect(store.findConflict('tab-1')).not.toBeNull()
-
-    // With an out-of-date buffer, close leaves the tab open
-    const closedWhileStale = await store.close('tab-1')
-    expect(closedWhileStale).toBe(false)
-    expect(store.getOpenIds()).toHaveLength(1)
-
-    // keepMine forces write
-    await store.keep('tab-1')
-    await vi.waitFor(() => {
-      expect(store.getOpenNote('tab-1').state).toBe('clean')
-    })
-    expect(writeCount).toBe(2)
-
-    // takeFile re-reads
-    await store.take('tab-1')
-    await vi.waitFor(() => {
-      expect(store.getOpenNote('tab-1').body).toBe('file from disk')
-    })
-    expect(onReplaced).toHaveBeenCalledWith('Decks.md')
-
-    // Now clean, close succeeds
-    const closed = await store.close('tab-1')
-    expect(closed).toBe(true)
-    expect(store.getOpenIds()).toHaveLength(0)
-  })
-
   it('handles renames and external modifications in applyPathChanges', async () => {
     const notes: Notes = {
+      isSameText,
       read: vi.fn(async () => asValue({ body: 'disk text', at: 'v1' })),
       write: vi.fn(async () => asValue({ body: '', at: 'v2' })),
     }
@@ -286,10 +250,9 @@ describe('openNotes for flashcards studio', () => {
     store.applyPathChanges([], [{ from: 'Old.md', to: 'New.md' }])
     expect(store.getPath('tab-1')).toBe('New.md')
 
-    // Modified on disk when unsaved -> stale
     store.setBody('tab-1', 'unsaved changes')
     store.applyPathChanges(['New.md'])
-    expect(store.getOpenNote('tab-1').state).toBe('stale')
+    expect(store.getOpenNote('tab-1')).toMatchObject({ state: 'unsaved', body: 'unsaved changes' })
   })
 
   it('writes the body set once the edits pause, with no flush requested', async () => {
@@ -297,6 +260,7 @@ describe('openNotes for flashcards studio', () => {
     try {
       const writes: string[] = []
       const notes: Notes = {
+        isSameText,
         read: vi.fn(async () => asValue({ body: 'initial', at: 'v1' })),
         write: vi.fn(async (_path, body) => {
           writes.push(body)
@@ -325,6 +289,7 @@ describe('openNotes for flashcards studio', () => {
       const writes: string[] = []
       let finishWrite = (): void => undefined
       const notes: Notes = {
+        isSameText,
         read: vi.fn(async () => asValue({ body: 'initial', at: 'v1' })),
         write: vi.fn(async (_path, body) => {
           writes.push(body)
@@ -350,5 +315,284 @@ describe('openNotes for flashcards studio', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+const createFile = (text: string) => {
+  let version = 1
+  const file = {
+    text: text as string | null,
+    isReachable: true,
+    failure: null as string | null,
+    answer: Promise.resolve(),
+    writes: [] as { body: string; seen: string | null }[],
+    change: (next: string | null) => {
+      version += 1
+      file.text = next
+    },
+  }
+  const notes: Notes = {
+    isSameText,
+    read: async () => {
+      if (!file.isReachable) throw new Error('out of reach')
+      return file.text === null
+        ? asFailure('notFound')
+        : asValue({ body: file.text, at: `v${version}` })
+    },
+    write: async (_path, body, observed) => {
+      file.writes.push({ body, seen: observed?.stat ?? null })
+      if (file.failure !== null) return asFailure(file.failure)
+      if (file.text === null && observed !== null) return asFailure('notFound')
+      file.change(body)
+      const at = `v${version}`
+      await file.answer
+      return asValue({ body: '', at })
+    },
+  }
+  return { file, notes }
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+const openFile = async (text = 'initial', options?: Parameters<typeof openNotes>[1]) => {
+  const { file, notes } = createFile(text)
+  const store = openNotes(notes, options)
+  store.open('tab-1', 'Decks.md')
+  await settle()
+  const change = async (next: string | null) => {
+    file.change(next)
+    store.applyPathChanges(['Decks.md'])
+    await settle()
+  }
+  return { file, notes, store, change, getTab: () => store.getOpenNote('tab-1') }
+}
+
+describe('a file that changes elsewhere', () => {
+  it('is saved over by the unsaved text, with the version the tab read and no question', async () => {
+    const { file, store, change, getTab } = await openFile()
+    store.setBody('tab-1', 'my text')
+
+    await change('their text')
+    expect(getTab()).toMatchObject({ state: 'unsaved', body: 'my text', error: null })
+    await store.flush()
+
+    expect(file.writes).toStrictEqual([{ body: 'my text', seen: 'v1' }])
+    expect(getTab()).toMatchObject({ state: 'clean', body: 'my text' })
+  })
+
+  it('is shown at once in a tab with nothing unsaved', async () => {
+    const onReplaced = vi.fn()
+    const { change, getTab } = await openFile('initial', { onReplaced })
+
+    await change('their text')
+
+    expect(getTab()).toMatchObject({ state: 'clean', body: 'their text' })
+    expect(onReplaced).toHaveBeenCalledWith('Decks.md')
+  })
+
+  it('does not replace a text typed while it is read', async () => {
+    const { file, store, getTab } = await openFile()
+
+    file.change('their text')
+    store.applyPathChanges(['Decks.md'])
+    store.setBody('tab-1', 'my text')
+    await settle()
+
+    expect(getTab()).toMatchObject({ state: 'unsaved', body: 'my text' })
+    await store.flush()
+    expect(file.writes).toStrictEqual([{ body: 'my text', seen: 'v1' }])
+  })
+
+  it('is shown as the last of two changes left it', async () => {
+    const { file, store, getTab } = await openFile()
+
+    file.change('first')
+    store.applyPathChanges(['Decks.md'])
+    file.change('second')
+    store.applyPathChanges(['Decks.md'])
+    await settle()
+
+    expect(getTab()).toMatchObject({ state: 'clean', body: 'second' })
+  })
+
+  it('leaves the text unsaved where it changed at every attempt, and is written on the next edit', async () => {
+    const { file, store, getTab } = await openFile()
+    file.failure = 'changed'
+    store.setBody('tab-1', 'my text')
+    await store.flushPending('tab-1')
+
+    expect(getTab()).toMatchObject({ state: 'error', error: 'changed', body: 'my text' })
+    expect(await store.close('tab-1')).toBe(false)
+
+    file.failure = null
+    store.setBody('tab-1', 'my text again')
+    await store.flush()
+    expect(file.text).toBe('my text again')
+  })
+})
+
+describe('a file that is removed', () => {
+  it('keeps the unsaved text in the tab, and is not created by a save or an edit', async () => {
+    const { file, store, change, getTab } = await openFile()
+    store.setBody('tab-1', 'my text')
+    await change(null)
+    await store.flushPending('tab-1')
+
+    expect(getTab()).toMatchObject({ state: 'gone', error: null, body: 'my text' })
+    expect(store.isHoldingText('tab-1')).toBe(true)
+    expect(await store.close('tab-1')).toBe(false)
+
+    store.setBody('tab-1', 'my text again')
+    await store.flushPending('tab-1')
+    expect(getTab()).toMatchObject({ state: 'gone', body: 'my text again' })
+    expect(file.text).toBeNull()
+  })
+
+  it('is created again with the text when the person asks', async () => {
+    const { file, store, change, getTab } = await openFile()
+    await change(null)
+    expect(getTab().state).toBe('gone')
+    expect(store.isHoldingText('tab-1')).toBe(false)
+
+    await store.keep('tab-1')
+
+    expect(file.writes).toStrictEqual([{ body: 'initial', seen: null }])
+    expect(file.text).toBe('initial')
+    expect(getTab().state).toBe('clean')
+
+    store.setBody('tab-1', 'my text')
+    await store.flush()
+    expect(file.writes.at(-1)).toStrictEqual({ body: 'my text', seen: 'v3' })
+  })
+
+  it('stops the quit with the unsaved text, which the person gives up', async () => {
+    const { file, store, change, getTab } = await openFile()
+    store.setBody('tab-1', 'my text')
+    await change(null)
+
+    const error: unknown = await store.flush().catch((caught: unknown) => caught)
+    const unsaved = isUnsavedBuffersError(error) ? error.unsaved : []
+    expect(unsaved.map((one) => one.name)).toStrictEqual(['Decks.md'])
+    await unsaved[0]?.take()
+
+    expect(getTab()).toMatchObject({ state: 'gone', body: 'initial' })
+    await store.flush()
+    expect(file.text).toBeNull()
+    expect(await store.close('tab-1')).toBe(true)
+  })
+
+  it('is read again when it is back, and unsaved text is written over it', async () => {
+    const clean = await openFile()
+    await clean.change(null)
+    await clean.change('their text')
+    expect(clean.getTab()).toMatchObject({ state: 'clean', body: 'their text' })
+
+    const dirty = await openFile()
+    dirty.store.setBody('tab-1', 'my text')
+    await dirty.change(null)
+    await dirty.store.flushPending('tab-1')
+    await dirty.change('their text')
+    expect(dirty.getTab()).toMatchObject({ state: 'unsaved', body: 'my text' })
+    await dirty.store.flush()
+    expect(dirty.file.writes.at(-1)).toStrictEqual({ body: 'my text', seen: 'v1' })
+    expect(dirty.file.text).toBe('my text')
+  })
+
+  it('takes the file version of a text that could not be written', async () => {
+    const { file, store, getTab } = await openFile()
+    file.failure = 'tooLarge'
+    store.setBody('tab-1', 'my text')
+
+    const error: unknown = await store.flush().catch((caught: unknown) => caught)
+    await (isUnsavedBuffersError(error) ? error.unsaved[0]?.take() : undefined)
+
+    expect(getTab()).toMatchObject({ state: 'clean', body: 'initial', error: null })
+  })
+})
+
+describe('the writes of one tab', () => {
+  it('run one after another, each over the version of the one before', async () => {
+    const { file, store, getTab } = await openFile()
+    let finish = (): void => undefined
+    file.answer = new Promise((resolve) => (finish = resolve))
+    store.setBody('tab-1', 'first')
+    const first = store.flushPending('tab-1')
+    store.setBody('tab-1', 'second')
+    const second = store.flushPending('tab-1')
+    await settle()
+    expect(file.writes).toHaveLength(1)
+
+    finish()
+    await Promise.all([first, second])
+
+    expect(file.writes).toStrictEqual([
+      { body: 'first', seen: 'v1' },
+      { body: 'second', seen: 'v2' },
+    ])
+    expect(getTab().state).toBe('clean')
+  })
+
+  it('take the text of a write without an answer for their own', async () => {
+    const { file, store, getTab } = await openFile()
+    file.answer = Promise.reject(new Error('no answer'))
+    store.setBody('tab-1', 'first')
+    await store.flushPending('tab-1')
+    expect(getTab()).toMatchObject({ state: 'error', error: 'unreachable' })
+
+    file.answer = Promise.resolve()
+    store.setBody('tab-1', 'second')
+    await store.flush()
+
+    expect(file.writes.at(-1)).toStrictEqual({ body: 'second', seen: 'v2' })
+  })
+
+  it('present the version the tab read where a write without an answer did not reach the file', async () => {
+    const { file, store } = await openFile()
+    file.answer = Promise.reject(new Error('no answer'))
+    store.setBody('tab-1', 'first')
+    await store.flushPending('tab-1')
+
+    file.answer = Promise.resolve()
+    file.change('their text')
+    store.setBody('tab-1', 'second')
+    await store.flush()
+
+    expect(file.writes.at(-1)).toStrictEqual({ body: 'second', seen: 'v1' })
+  })
+
+  it('wait until the vault can be read after a write without an answer', async () => {
+    const { file, store, getTab } = await openFile()
+    file.answer = Promise.reject(new Error('no answer'))
+    store.setBody('tab-1', 'first')
+    await store.flushPending('tab-1')
+
+    file.isReachable = false
+    store.setBody('tab-1', 'second')
+    await store.flushPending('tab-1')
+
+    expect(file.writes).toHaveLength(1)
+    expect(getTab()).toMatchObject({ state: 'error', error: 'unreachable', body: 'second' })
+  })
+
+  it('go to the new path of a file renamed during a write', async () => {
+    const paths: string[] = []
+    const store = openNotes({
+      isSameText,
+      read: async () => asValue({ body: 'initial', at: 'v1' }),
+      write: async (path) => {
+        paths.push(path)
+        if (path === 'New.md') return asValue({ body: '', at: 'v2' })
+        store.applyPathChanges([], [{ from: 'Old.md', to: 'New.md' }])
+        return asFailure('notFound')
+      },
+    })
+    store.open('tab-1', 'Old.md')
+    await settle()
+    store.setBody('tab-1', 'my text')
+
+    await store.flushPending('tab-1')
+
+    expect(paths).toStrictEqual(['Old.md', 'New.md'])
+    expect(store.getOpenNote('tab-1').state).toBe('clean')
   })
 })

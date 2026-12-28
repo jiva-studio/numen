@@ -86,10 +86,10 @@ describe('a deck tab closed', () => {
     expect(one.decks.getTitle('Beasts.md')).toBe('Animals')
   })
 
-  it('stays where the file moved past its contents', async () => {
-    const one = await openDeck({ isChanged: true })
+  it('stays with the edits of a removed file', async () => {
+    const one = await openDeck({ isRemoved: true })
     one.tab.actions.addCard('Animal', [], null)
-    await one.decks.store.flush()
+    await one.decks.store.flushPending(one.tab.id)
 
     one.tab.file.close(one.id)
     await settle()
@@ -174,12 +174,12 @@ describe('a deck tab closed', () => {
 })
 
 describe('what the window asks of a deck tab', () => {
-  it('is asking while the file moved past what the deck holds, and not otherwise', async () => {
-    const one = await openDeck({ isChanged: true })
+  it('is asking while it has the edits of a removed file, and not otherwise', async () => {
+    const one = await openDeck({ isRemoved: true })
     expect(one.decks.kind.isAsking?.(one.tab)).toBe(false)
 
     one.tab.actions.addCard('Animal', [], null)
-    await one.decks.store.flush()
+    await one.decks.store.flushPending(one.tab.id)
 
     expect(one.decks.kind.isAsking?.(one.tab)).toBe(true)
   })

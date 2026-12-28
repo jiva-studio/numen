@@ -4,17 +4,14 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly/groups"
-	accountadapter "github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/account"
 	serveradapter "github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/server"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session"
@@ -27,9 +24,20 @@ type setup struct {
 	serverSkew  time.Duration
 }
 
+// signCount is the identity of a device that counts its signatures.
+type signCount struct {
+	*stacktest.Device
+	count atomic.Int64
+}
+
+func (s *signCount) SignAsDevice(ctx context.Context, message []byte) ([]byte, error) {
+	s.count.Add(1)
+	return s.Device.SignAsDevice(ctx, message)
+}
+
 type kit struct {
 	clock    *manualClock
-	identity *accounttest.Fake
+	identity *signCount
 	server   *stacktest.Server
 	keep     *session.Keep
 	signIn   *signin.SignIn
@@ -44,18 +52,14 @@ func newKit(t *testing.T, s setup) *kit {
 	if s.isOtherName {
 		address = strings.Replace(address, "127.0.0.1", "localhost", 1)
 	}
-	k.identity = accounttest.NewFake(t, accountprotocol.SignInPluginID)
+	k.identity = &signCount{Device: stacktest.NewDevice(t), count: atomic.Int64{}}
 	k.health = healthtest.NewHost(t)
-	identityEndpoint, err := hostcall.ReadVars(k.identity.BuildVars("token"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	healthEndpoint, err := hostcall.ReadVars(k.health.BuildVars("token"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	signIns := groups.Session{
-		Identity: accountadapter.New(account.NewClient(identityEndpoint)),
+		Identity: k.identity,
 		Server:   serveradapter.New(serveradapter.Config{Address: address, HTTP: k.server.NewHTTP(), Now: k.clock.Now}),
 		Health:   health.NewClient(healthEndpoint),
 		Clock:    k.clock,
@@ -120,11 +124,15 @@ func TestKeep_SignsInWithTheIdentityOfTheDevice(t *testing.T) {
 	eventually(t, "a session", func() bool { return k.signIn.GetToken() != "" })
 
 	fingerprint, isLive := k.server.ReadSession(t, k.signIn.GetToken())
-	if public := k.identity.Public(); !isLive || fingerprint != public.AccountFingerprint {
+	public, err := k.identity.GetPublicIdentity(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !isLive || fingerprint != public.AccountFingerprint {
 		t.Errorf("session of the account %q (live: %v), want a live session of the account of the identity", fingerprint, isLive)
 	}
-	if k.identity.SignCount() != 1 {
-		t.Errorf("signatures made = %d, want 1", k.identity.SignCount())
+	if k.identity.count.Load() != 1 {
+		t.Errorf("signatures made = %d, want 1", k.identity.count.Load())
 	}
 	if items := k.health.List(); len(items) != 0 {
 		t.Errorf("health items = %+v, want none after a sign-in", items)
@@ -140,8 +148,8 @@ func TestKeep_RefusesToSignForAServerThatNamesAnotherAudience(t *testing.T) {
 	if item.Text != "Could not sign in" || waited != 30*time.Second {
 		t.Errorf("text = %q, waited %v, want the item and 30s", item.Text, waited)
 	}
-	if k.identity.SignCount() != 0 {
-		t.Errorf("signatures made = %d, want none for another audience", k.identity.SignCount())
+	if k.identity.count.Load() != 0 {
+		t.Errorf("signatures made = %d, want none for another audience", k.identity.count.Load())
 	}
 }
 

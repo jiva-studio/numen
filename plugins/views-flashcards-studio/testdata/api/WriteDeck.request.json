@@ -38,7 +38,8 @@
     "size": 412,
     "mtime": "1767225600123456789",
     "hash": "9f2b4c6d8e0a1b3c5d7e9f102132435465768798a9bacbdcedfe0f1020304050",
-    "version": "7"
+    "version": "7",
+    "textHash": "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9"
   },
   "tail": ""
 }

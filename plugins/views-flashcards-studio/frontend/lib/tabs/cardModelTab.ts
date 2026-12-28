@@ -31,7 +31,6 @@ interface CardModelTemplateActions {
 
 interface CardModelTabLifecycle {
   keepMine(): void
-  takeFile(): void
   close(id: string): void
 }
 

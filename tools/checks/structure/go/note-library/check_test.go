@@ -25,12 +25,13 @@ const rootPackage = "."
 func getInternalEdges() map[string][]string {
 	// A package of libs/shared/note that is not listed fails the check.
 	return map[string][]string{
-		rootPackage: nil,
-		"domain":    nil,
-		"ulid":      nil,
-		"markdown":  {"domain", "ulid"},
-		"edit":      {"domain", "ulid", "markdown"},
-		"textfile":  {"domain"},
+		rootPackage:    nil,
+		"domain":       nil,
+		"ulid":         nil,
+		"markdown":     {"domain", "ulid"},
+		"edit":         {"domain", "ulid", "markdown"},
+		"conflictcopy": {"domain", "edit"},
+		"textfile":     {"domain"},
 	}
 }
 
@@ -58,7 +59,7 @@ func listThirdParty() []string {
 
 // The library reaches only itself, the standard library and the few third-party packages listed,
 // performs no I/O and no wire serialization outside the packages that are allowed one, and its
-// packages import each other along edit -> markdown -> {domain, ulid}.
+// packages import each other along conflictcopy -> edit -> markdown -> {domain, ulid}.
 func TestNoteLibraryKeepsItsLayersAndItsPurity(t *testing.T) {
 	found, err := findNoteLibraryViolations(filepath.Join(load.RepoRootDir, "libs", "shared", "note"))
 	if err != nil {
