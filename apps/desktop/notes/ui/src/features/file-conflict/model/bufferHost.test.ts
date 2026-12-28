@@ -43,7 +43,6 @@ describe('the files a plugin has open', () => {
   })
 })
 
-/** A quit is requested once, and the stream then stays open. */
 const requestQuit = () => ({
   watchWindowClose: async function* () {
     yield { token: '1', flush: true }
@@ -189,7 +188,7 @@ describe('a file a plugin opens through the window', () => {
     expect(fileFlush.conflicts.value).toStrictEqual([])
   })
 
-  it('is asked about no more once the person gives its text up', async () => {
+  it('raises no conflict after the person gives its text up', async () => {
     const { quits, fileFlush, file, buffer, quit } = await openFile()
     file.answerWrites(() => asFailure('tooLarge'))
     file.type('Milk and bread')

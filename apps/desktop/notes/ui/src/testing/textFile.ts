@@ -16,16 +16,18 @@ export function createTextFile(contents: Readonly<Record<string, string>>) {
   let answerWrite: WriteAnswer | undefined
 
   const editor: BufferEditor = {
-    read: async (path) => {
+    read: (path) => {
       reads.push(path)
       const text = files.get(path)
-      return text === undefined ? asFailure('notFound') : asValue({ text, at: `at:${text}` })
+      return Promise.resolve(
+        text === undefined ? asFailure('notFound') : asValue({ text, at: `at:${text}` }),
+      )
     },
-    write: async (path, text, baseline) => {
-      if (answerWrite) return answerWrite(path, text)
-      if (baseline && !files.has(path)) return asFailure('notFound')
+    write: (path, text, baseline) => {
+      if (answerWrite) return Promise.resolve(answerWrite(path, text))
+      if (baseline && !files.has(path)) return Promise.resolve(asFailure('notFound'))
       files.set(path, text)
-      return asValue(`at:${text}`)
+      return Promise.resolve(asValue(`at:${text}`))
     },
     isSameText: (found, sent) => found === sent,
     getText: () => screenText,

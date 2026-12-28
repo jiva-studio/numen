@@ -6,12 +6,11 @@ import type { BufferEditor, OpenBuffer } from '@numen/plugin-host'
 import type { PathRename } from '@/shared/lib/paths'
 import { createOpenBuffer } from './openBuffer'
 
+/** The file to open. `getName` answers the name the person sees at the quit for the present path. */
 export interface OpenFileRequest {
   readonly path: string
   readonly editor: BufferEditor
-  /** The name the person sees at the quit, of the file at this path. */
   readonly getName: (path: string) => string
-  /** Called once, when the file is closed or discarded. */
   readonly onClosed?: () => void
 }
 
@@ -37,7 +36,7 @@ export function createOpenBuffers() {
 
   return {
     open: ({ path, editor, getName, onClosed }: OpenFileRequest): OpenBuffer => {
-      const opened = createOpenBuffer({
+      const openBuffer = createOpenBuffer({
         path,
         editor,
         onClosed: () => {
@@ -45,9 +44,9 @@ export function createOpenBuffers() {
           onClosed?.()
         },
       })
-      const file: OpenFile = { ...opened, getName }
+      const file: OpenFile = { ...openBuffer, getName }
       files.add(file)
-      return opened.buffer
+      return openBuffer.buffer
     },
 
     applyPathChanges: (

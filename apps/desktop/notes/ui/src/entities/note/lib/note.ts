@@ -4,7 +4,7 @@ import type { TextRange } from '@/shared/lib/textRange'
 import type { MoveResult } from '@/shared/model/fileTypes'
 
 /** The prose returned by a read, with the file identity returned alongside it. */
-export interface NoteContents {
+interface NoteContents {
   readonly body: string
   readonly at?: string
 }

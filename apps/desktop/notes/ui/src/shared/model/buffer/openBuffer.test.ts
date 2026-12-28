@@ -42,7 +42,7 @@ describe('the text of an open file', () => {
     })
   })
 
-  it('is asked for when it is written, and not at every edit', async () => {
+  it('is read from the editor at the write, and not at every edit', async () => {
     const file = createTextFile({ 'Tides.txt': 'one' })
     const getText = vi.fn(file.editor.getText)
     const buffer = createOpenBuffers().open({
@@ -178,7 +178,7 @@ describe('a file whose text could not be written', () => {
     expect(getScreenText()).toBe('theirs')
   })
 
-  it('stays open at a close and goes at a discard, which tells of it once', async () => {
+  it('stays open at a close, and a discard closes it once', async () => {
     const { buffer, buffers, files, onClosed } = await openFailedFile()
     expect(await buffer.close()).toBe(false)
     expect(onClosed).not.toHaveBeenCalled()

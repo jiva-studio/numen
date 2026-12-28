@@ -22,10 +22,10 @@ import { createBufferQueue } from './queue'
 /** How long after an editor refused a new text the file is read again. */
 const REPLACE_RETRY_MS = 100
 
+/** The file to open. `onClosed` is called once, when the file is closed or discarded. */
 export interface OpenBufferOptions {
   readonly path: string
   readonly editor: BufferEditor
-  /** Called once, when the file is closed or discarded. */
   readonly onClosed: () => void
 }
 
@@ -109,7 +109,7 @@ function createReread(dispatch: (event: Event) => void, getPath: () => string) {
 function createTabRunner({ path, editor, onClosed }: OpenBufferOptions) {
   const opened = openTab(path)
   const tab = shallowRef<Tab>(opened.tab)
-  const closing = createCloseWaiters()
+  const closeWaiters = createCloseWaiters()
   let isOpen = true
 
   const reread = createReread(
@@ -121,7 +121,7 @@ function createTabRunner({ path, editor, onClosed }: OpenBufferOptions) {
     isOpen: () => isOpen,
     dispatch: (event) => dispatch(event),
     resumeClosing: () => {
-      if (closing.isWaiting()) dispatch({ kind: 'resumeClose' })
+      if (closeWaiters.isWaiting()) dispatch({ kind: 'resumeClose' })
     },
   })
 
@@ -131,14 +131,14 @@ function createTabRunner({ path, editor, onClosed }: OpenBufferOptions) {
     reread.cancel()
     queue.discard()
     onClosed()
-    closing.answer(true)
+    closeWaiters.answer(true)
   }
 
   const applyTransition = (next: Transition): void => {
     tab.value = next.tab
     for (const effect of next.effects) executeEffect({ editor, queue, discard }, dispatch, effect)
     if (next.tab.pendingWrite !== null) return
-    if (hasEffect(next, 'keepOpen')) closing.answer(false)
+    if (hasEffect(next, 'keepOpen')) closeWaiters.answer(false)
     queue.resolveFlush()
   }
 
@@ -155,18 +155,18 @@ function createTabRunner({ path, editor, onClosed }: OpenBufferOptions) {
 
   applyTransition(opened)
 
-  return { tab, dispatch, discard, closing, isOpen: () => isOpen, flush: queue.flushPending }
+  return { tab, dispatch, discard, closeWaiters, isOpen: () => isOpen, flush: queue.flushPending }
 }
 
 export function createOpenBuffer(options: OpenBufferOptions) {
-  const { tab, dispatch, discard, closing, isOpen, flush } = createTabRunner(options)
+  const { tab, dispatch, discard, closeWaiters, isOpen, flush } = createTabRunner(options)
 
   const close = (): Promise<boolean> =>
     new Promise((isDone) => {
       if (!isOpen()) return isDone(true)
       // A close already under way answers this one too.
-      const isUnderWay = closing.isWaiting()
-      closing.add(isDone)
+      const isUnderWay = closeWaiters.isWaiting()
+      closeWaiters.add(isDone)
       if (!isUnderWay) dispatch({ kind: 'close' })
     })
 

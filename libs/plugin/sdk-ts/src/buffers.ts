@@ -63,15 +63,13 @@ export interface BufferEditor {
   replaceText(this: void, text: string): void
 }
 
-// BufferState is what an open file shows of its saving.
+// BufferState is what an open file shows of its saving. 'stuck' is a file that an error keeps from being read or
+// written, and 'gone' is one that was removed. The error is the one the editor answered, or 'unreachable' where a
+// read or a write got no answer. Unsaved text is text that a failed write or a removed file left out of the vault.
 export interface BufferState {
-  // The path of the file, which follows a rename.
   readonly path: string
-  // 'stuck' is a file that an error keeps from being read or written, 'gone' one that was removed.
   readonly status: 'loading' | 'clean' | 'unsaved' | 'saving' | 'stuck' | 'gone'
-  // The error of the read or the write, 'unreachable' where it got no answer, and null where there is none.
   readonly error: string | null
-  // Whether the editor has text that a failed write or a removed file left out of the vault.
   readonly hasUnsavedText: boolean
 }
 
