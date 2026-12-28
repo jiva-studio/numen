@@ -10,7 +10,7 @@ import (
 )
 
 // GetTempTarget returns the name of the file a temporary copy named name is written for, when name has
-// the shape Replace and WriteFile give a copy: a dot, the name of the file, a dot and a random number. The
+// the shape Replace, WriteFile and Create give a copy: a dot, the name of the file, a dot and a random number. The
 // shape alone does not tell a copy from a file of the same shape; the caller decides by the target.
 func GetTempTarget(name string) (string, bool) {
 	dot := strings.LastIndex(name, ".")

@@ -30,7 +30,7 @@ numen/
 │   │   ├── manager/              # Vue: the plugin list and the plugin page, data in by props and results out by events
 │   │   └── catalog/              # Go: the plugin catalog, its manifests and their sources; plugincli validates and packages a plugin
 │   ├── shared/                   # libraries that do not depend on numen; each is a leaf (§11 (n)); plugins import the Go libraries other than note and protocol (§11 (b))
-│   │   ├── atomicfile/           # Go: replacing a file atomically
+│   │   ├── atomicfile/           # Go: replacing or creating a file atomically
 │   │   ├── identity/             # Go: keys and the device chain, shared with the sync server
 │   │   ├── licensing/            # Go: checking, activating and deactivating a license with Creem and Dodo Payments
 │   │   ├── netaddr/              # Go: classifying a host as loopback, private or a cloud metadata endpoint

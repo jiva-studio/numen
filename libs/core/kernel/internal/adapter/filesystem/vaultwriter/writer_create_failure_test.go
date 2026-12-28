@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
@@ -48,7 +47,11 @@ func TestCreate_RemovesTheFileWhenTheContentCannotBeSaved(t *testing.T) {
 	if !errors.Is(err, syscall.EFBIG) {
 		t.Errorf("error = %v, want the error of the write", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "Shopping list.md")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("the failed creation left a file: %v", err)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("the failed creation left %v", entries)
 	}
 }
