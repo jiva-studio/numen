@@ -59,22 +59,28 @@ func (s *Stream) GetDuration() int { return s.duration }
 func (s *Stream) Read(out []float32) (int, error) {
 	count := 0
 	for count < len(out) {
-		if len(s.block) == 0 {
-			block, err := s.decoder.decode()
-			if err != nil {
-				if count > 0 && errors.Is(err, io.EOF) {
-					return count, nil
-				}
-				return count, err
+		if err := s.fillBlock(); err != nil {
+			if count > 0 && errors.Is(err, io.EOF) {
+				return count, nil
 			}
-			s.block = block
-			continue
+			return count, err
 		}
 		copied := copy(out[count:], s.block)
 		s.block = s.block[copied:]
 		count += copied
 	}
 	return count, nil
+}
+
+func (s *Stream) fillBlock() error {
+	for len(s.block) == 0 {
+		block, err := s.decoder.decode()
+		if err != nil {
+			return err
+		}
+		s.block = block
+	}
+	return nil
 }
 
 func getMillis(samples, rate int) int {

@@ -72,7 +72,7 @@ func (t transcripts) readState(ctx context.Context) (transcript.State, error) {
 }
 
 func (t transcripts) writeState(ctx context.Context, state transcript.State) error {
-	if state == (transcript.State{}) {
+	if state.IsEmpty() {
 		return t.folder.Delete(ctx, t.getStateName())
 	}
 	raw, err := t.format.EncodeState(state)

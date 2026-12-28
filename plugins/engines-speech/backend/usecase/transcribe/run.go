@@ -121,29 +121,8 @@ func (t *Transcriber) recognize(ctx context.Context, j *job, model ports.Recogni
 	defer func() { err = errors.Join(err, file.Close()) }()
 	hearing := &hearing{t: t, job: j, file: file, start: from, length: recording.GetDuration(), cues: nil, reached: from, count: 0}
 	hearing.reportProgress(ctx)
-	unread := from * (speech.SampleRate / 1000)
-	for {
-		sound, err := recording.Read()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return fmt.Errorf("decode %s: %w", j.path, err)
-		}
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		skipped := min(unread, len(sound))
-		unread -= skipped
-		if sound = sound[skipped:]; len(sound) == 0 {
-			continue
-		}
-		if err := file.Push(sound); err != nil {
-			return hearing.locate(err)
-		}
-		if err := hearing.readPieces(ctx); err != nil {
-			return err
-		}
+	if err := hearing.hear(ctx, recording); err != nil {
+		return err
 	}
 	if err := file.Finish(); err != nil {
 		return hearing.locate(err)
@@ -165,6 +144,31 @@ type hearing struct {
 	cues    []transcript.Cue
 	reached int
 	count   int
+}
+
+// hear recognizes the recording from the millisecond start to its end.
+func (h *hearing) hear(ctx context.Context, recording Recording) error {
+	unread := h.start * (speech.SampleRate / 1000)
+	for {
+		sound, err := recording.Read()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("decode %s: %w", h.job.path, err)
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		skipped := min(unread, len(sound))
+		unread -= skipped
+		if err := h.file.Push(sound[skipped:]); err != nil {
+			return h.locate(err)
+		}
+		if err := h.readPieces(ctx); err != nil {
+			return err
+		}
+	}
 }
 
 func (h *hearing) readPieces(ctx context.Context) error {

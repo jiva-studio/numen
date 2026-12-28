@@ -53,7 +53,7 @@ func Load(path string) (*Library, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load the speech library: %w", err)
 	}
-	library := &Library{functions: functions{}} //nolint:exhaustruct // every function is registered below
+	var library Library
 	f := &library.functions
 	for name, function := range map[string]any{
 		"numen_speech_open_model": &f.openModel, "numen_speech_list_languages": &f.listLanguages, "numen_speech_close_model": &f.closeModel,
@@ -67,7 +67,7 @@ func Load(path string) (*Library, error) {
 		}
 		purego.RegisterFunc(function, address)
 	}
-	return library, nil
+	return &library, nil
 }
 
 // run makes one call and returns the text it left.

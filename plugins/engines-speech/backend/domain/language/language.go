@@ -36,113 +36,71 @@ func Find(tag string) (Language, error) {
 // List returns the languages of the plugin, as its manifest declares them. A language several models recognize has one
 // model here. A tag names a region or a script only where the model has a code of its own for it.
 func List() []Language {
-	return slices.Concat(
-		[]Language{
-			{"af", "nl-sv-no-da-is-af.tzf", "af"},
-			{"am", "am.tzf", "am"},
-			{"as", "gu-bn-pa-si-or-as.tzf", "as"},
-			{"az", "tr-az.tzf", "az"},
-			{"ba", "tt-ba.tzf", "ba"},
-			{"be", "be.tzf", "be"},
-			{"bg", "bg-sr-hr-bs-sl-mk.tzf", "bg"},
-			{"bn", "bn.tzf", "bn"},
-			{"bs", "bg-sr-hr-bs-sl-mk.tzf", "bs"},
-			{"ckb", "ku.tzf", "ku-Sorani"},
-			{"cs", "pl-cs-sk.tzf", "cs"},
-			{"da", "nl-sv-no-da-is-af.tzf", "da"},
-			{"de", "fr-de.tzf", "de"},
-			{"el", "el.tzf", "el"},
-			{"en", "en-ru-uk.tzf", "en"},
-			{"es", "en-es-it-pt.tzf", "es"},
-			{"et", "hu-fi-et.tzf", "et"},
-			{"fa", "fa.tzf", "fa"},
-			{"fi", "hu-fi-et.tzf", "fi"},
-			{"fr", "fr-de.tzf", "fr"},
-			{"gu", "gu-bn-pa-si-or-as.tzf", "gu"},
-			{"he", "he.tzf", "he"},
-			{"hi", "hi-mr-ur.tzf", "hi"},
-			{"hr", "bg-sr-hr-bs-sl-mk.tzf", "hr"},
-			{"hu", "hu-fi-et.tzf", "hu"},
-			{"hy", "ka-hy.tzf", "hy"},
-			{"id", "id-ms.tzf", "id"},
-			{"is", "nl-sv-no-da-is-af.tzf", "is"},
-			{"it", "en-es-it-pt.tzf", "it"},
-			{"ja", "ja.tzf", "ja"},
-			{"ka", "ka-hy.tzf", "ka"},
-			{"kk", "kk-ky.tzf", "kk"},
-			{"km", "en-km.tzf", "km"},
-			{"kmr", "ku.tzf", "ku-Kurmanji"},
-			{"kn", "ta-te-kn-ml.tzf", "kn"},
-			{"ko", "ko.tzf", "ko"},
-			{"ky", "kk-ky.tzf", "ky"},
-			{"lo", "th-lo.tzf", "lo"},
-			{"lt", "lt-lv.tzf", "lt"},
-			{"lv", "lt-lv.tzf", "lv"},
-			{"mk", "bg-sr-hr-bs-sl-mk.tzf", "mk"},
-			{"ml", "ta-te-kn-ml.tzf", "ml"},
-			{"mn", "mn.tzf", "mn"},
-			{"mr", "hi-mr-ur.tzf", "mr"},
-			{"ms", "id-ms.tzf", "ms"},
-			{"my", "my.tzf", "my"},
-			{"nb", "nl-sv-no-da-is-af.tzf", "no-Bokmål"},
-			{"nl", "nl-sv-no-da-is-af.tzf", "nl"},
-			{"nn", "nl-sv-no-da-is-af.tzf", "no-Nynorsk"},
-			{"or", "gu-bn-pa-si-or-as.tzf", "or"},
-			{"pa", "gu-bn-pa-si-or-as.tzf", "pa"},
-			{"pl", "pl-cs-sk.tzf", "pl"},
-			{"pt", "en-es-it-pt.tzf", "pt"},
-			{"ro", "ro-sq.tzf", "ro"},
-			{"ru", "en-ru-uk.tzf", "ru"},
-			{"si", "gu-bn-pa-si-or-as.tzf", "si"},
-			{"sk", "pl-cs-sk.tzf", "sk"},
-			{"sl", "bg-sr-hr-bs-sl-mk.tzf", "sl"},
-			{"sq", "ro-sq.tzf", "sq"},
-			{"sr", "bg-sr-hr-bs-sl-mk.tzf", "sr"},
-			{"sr-Latn", "bg-sr-hr-bs-sl-mk.tzf", "sr_latn"},
-			{"sv", "nl-sv-no-da-is-af.tzf", "sv"},
-			{"ta", "ta-te-kn-ml.tzf", "ta"},
-			{"te", "ta-te-kn-ml.tzf", "te"},
-			{"tg", "tg.tzf", "tg"},
-			{"th", "th-lo.tzf", "th"},
-			{"tk", "tk.tzf", "tk"},
-			{"tr", "tr-az.tzf", "tr"},
-			{"tt", "tt-ba.tzf", "tt"},
-			{"uk", "en-ru-uk.tzf", "uk"},
-			{"ur", "hi-mr-ur.tzf", "ur"},
-			{"uz", "uz.tzf", "uz-Latn"},
-			{"uz-Cyrl", "uz.tzf", "uz-Cyrl"},
-			{"vi", "vi.tzf", "vi"},
-			{"yue", "yue.tzf", "yue"},
-			{"zh", "zh.tzf", "zh-Hans"},
-			{"zh-Hant", "zh.tzf", "zh-Hant"},
-		},
-		listArabic(),
-	)
-}
-
-// listArabic returns Arabic and the regions the model has a code for, one of its own or one of a group of regions.
-func listArabic() []Language {
-	codes := [][2]string{
-		{"ar", "ar"},
-		{"ar-AE", "ar-Gulf"}, {"ar-BH", "ar-Gulf"}, {"ar-KW", "ar-Gulf"}, {"ar-OM", "ar-Gulf"}, {"ar-QA", "ar-Gulf"}, {"ar-SA", "ar-Gulf"},
-		{"ar-JO", "ar-Levantine"}, {"ar-LB", "ar-Levantine"}, {"ar-PS", "ar-Levantine"}, {"ar-SY", "ar-Levantine"},
-		{"ar-DZ", "ar-DZ"}, {"ar-EG", "ar-EG"}, {"ar-IQ", "ar-IQ"}, {"ar-LY", "ar-LY"}, {"ar-MA", "ar-MA"}, {"ar-MR", "ar-MR"},
-		{"ar-SD", "ar-SD"}, {"ar-TN", "ar-TN"}, {"ar-YE", "ar-YE"},
-	}
-	languages := make([]Language, 0, len(codes))
-	for _, one := range codes {
-		languages = append(languages, Language{Tag: one[0], Model: "ar.tzf", Code: one[1]})
-	}
-	return languages
+	return readTable([][2]string{
+		{"am.tzf", "am"},
+		{"ar.tzf", "ar ar-AE=ar-Gulf ar-BH=ar-Gulf ar-DZ ar-EG ar-IQ ar-JO=ar-Levantine ar-KW=ar-Gulf " +
+			"ar-LB=ar-Levantine ar-LY ar-MA ar-MR ar-OM=ar-Gulf ar-PS=ar-Levantine ar-QA=ar-Gulf " +
+			"ar-SA=ar-Gulf ar-SD ar-SY=ar-Levantine ar-TN ar-YE"},
+		{"be.tzf", "be"},
+		{"bg-sr-hr-bs-sl-mk.tzf", "bg bs hr mk sl sr sr-Latn=sr_latn"},
+		{"bn.tzf", "bn"},
+		{"el.tzf", "el"},
+		{"en-es-it-pt.tzf", "es it pt"},
+		{"en-km.tzf", "km"},
+		{"en-ru-uk.tzf", "en ru uk"},
+		{"fa.tzf", "fa"},
+		{"fr-de.tzf", "de fr"},
+		{"gu-bn-pa-si-or-as.tzf", "as gu or pa si"},
+		{"he.tzf", "he"},
+		{"hi-mr-ur.tzf", "hi mr ur"},
+		{"hu-fi-et.tzf", "et fi hu"},
+		{"id-ms.tzf", "id ms"},
+		{"ja.tzf", "ja"},
+		{"ka-hy.tzf", "hy ka"},
+		{"kk-ky.tzf", "kk ky"},
+		{"ko.tzf", "ko"},
+		{"ku.tzf", "ckb=ku-Sorani kmr=ku-Kurmanji"},
+		{"lt-lv.tzf", "lt lv"},
+		{"mn.tzf", "mn"},
+		{"my.tzf", "my"},
+		{"nl-sv-no-da-is-af.tzf", "af da is nb=no-Bokmål nl nn=no-Nynorsk sv"},
+		{"pl-cs-sk.tzf", "cs pl sk"},
+		{"ro-sq.tzf", "ro sq"},
+		{"ta-te-kn-ml.tzf", "kn ml ta te"},
+		{"tg.tzf", "tg"},
+		{"th-lo.tzf", "lo th"},
+		{"tk.tzf", "tk"},
+		{"tr-az.tzf", "az tr"},
+		{"tt-ba.tzf", "ba tt"},
+		{"uz.tzf", "uz-Cyrl uz=uz-Latn"},
+		{"vi.tzf", "vi"},
+		{"yue.tzf", "yue"},
+		{"zh.tzf", "zh-Hant zh=zh-Hans"},
+	})
 }
 
 // listOtherTags returns the tags other programs give languages of List.
 func listOtherTags() []Language {
-	return []Language{
-		{"ku", "ku.tzf", "ku-Kurmanji"},
-		{"no", "nl-sv-no-da-is-af.tzf", "no-Bokmål"},
-		{"zh-Hant-HK", "yue.tzf", "yue"},
-		{"zh-HK", "yue.tzf", "yue"},
-		{"zh-TW", "zh.tzf", "zh-Hant"},
+	return readTable([][2]string{
+		{"ku.tzf", "ku=ku-Kurmanji"},
+		{"nl-sv-no-da-is-af.tzf", "no=no-Bokmål"},
+		{"yue.tzf", "zh-HK=yue zh-Hant-HK=yue"},
+		{"zh.tzf", "zh-TW=zh-Hant"},
+	})
+}
+
+// readTable reads rows of a model and its languages: each a tag, and after an equals sign the code of the model where
+// that is not the tag.
+func readTable(rows [][2]string) []Language {
+	var languages []Language
+	for _, row := range rows {
+		for one := range strings.FieldsSeq(row[1]) {
+			tag, code, hasCode := strings.Cut(one, "=")
+			if !hasCode {
+				code = tag
+			}
+			languages = append(languages, Language{Tag: tag, Model: row[0], Code: code})
+		}
 	}
+	return languages
 }

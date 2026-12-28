@@ -8,3 +8,6 @@ type State struct {
 	Size    int64
 	Failure string
 }
+
+// IsEmpty reports whether the state keeps nothing.
+func (s State) IsEmpty() bool { return s.MS == 0 && s.Size == 0 && s.Failure == "" }

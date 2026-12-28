@@ -277,23 +277,27 @@ func (t *Transcriber) start(ctx context.Context, r run) (bool, error) {
 // end settles the task and the request of a run. A run that was canceled, or whose model could not be downloaded, is
 // started again later.
 func (t *Transcriber) end(ctx context.Context, r run, err error) {
-	isUndecided := errors.Is(err, context.Canceled) || errors.Is(err, errNoModel)
-	if isUndecided && r.retry != nil {
-		r.retry()
-	}
-	if !isUndecided && r.origin != automatic {
-		t.requests.remove(ctx, r.vault, r.path)
-	}
-	if err != nil && !errors.Is(err, context.Canceled) {
+	isCanceled := errors.Is(err, context.Canceled)
+	if err != nil && !isCanceled {
 		t.deps.Report("transcribe "+r.path, err)
 	}
-	isShown := !isUndecided || errors.Is(err, errNoModel) && r.origin != automatic
-	if err != nil && isShown {
-		failed := r.newTask(taskTranscribing)
-		failed.FailureReason = err.Error()
-		t.reportTask(ctx, failed)
+	isDecided := !isCanceled && !errors.Is(err, errNoModel)
+	if r.origin != automatic && isDecided {
+		t.requests.remove(ctx, r.vault, r.path)
+	}
+	if r.retry != nil && !isDecided {
+		r.retry()
+	}
+	if err == nil || isCanceled || r.origin == automatic && !isDecided {
+		t.finishTask(ctx, r)
 		return
 	}
+	failed := r.newTask(taskTranscribing)
+	failed.FailureReason = err.Error()
+	t.reportTask(ctx, failed)
+}
+
+func (t *Transcriber) finishTask(ctx context.Context, r run) {
 	if err := t.deps.Queue.FinishTask(ctx, r.getTaskID()); err != nil {
 		t.deps.Report("finish the task of "+r.path, err)
 	}

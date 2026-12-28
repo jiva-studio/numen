@@ -76,19 +76,7 @@ func (d *Dictate) Dictate(ctx context.Context, sourceID, tag string, send func(s
 }
 
 func recognize(ctx context.Context, live ports.Live, sound Sound, send func(speech.Phrase) error) error {
-	isOpen := false
-	sendPhrases := func(phrases []speech.Phrase) error {
-		for _, phrase := range phrases {
-			if phrase.Text == "" && !isOpen {
-				continue
-			}
-			if err := send(phrase); err != nil {
-				return err
-			}
-			isOpen = !phrase.IsFinal && phrase.Text != ""
-		}
-		return nil
-	}
+	text := &shownText{send: send, isOpen: false}
 	for {
 		samples, err := sound.Read(ctx)
 		if errors.Is(err, io.EOF) {
@@ -98,16 +86,29 @@ func recognize(ctx context.Context, live ports.Live, sound Sound, send func(spee
 			return err
 		}
 		phrases, err := live.Push(samples)
-		if err != nil {
-			return err
-		}
-		if err := sendPhrases(phrases); err != nil {
+		if err := errors.Join(err, text.update(phrases)); err != nil {
 			return err
 		}
 	}
 	phrases, err := live.Finish()
-	if err != nil {
-		return err
+	return errors.Join(err, text.update(phrases))
+}
+
+// shownText sends the phrases of a dictation. isOpen is whether the person sees text that is not final.
+type shownText struct {
+	send   func(speech.Phrase) error
+	isOpen bool
+}
+
+func (s *shownText) update(phrases []speech.Phrase) error {
+	for _, phrase := range phrases {
+		if phrase.Text == "" && !s.isOpen {
+			continue
+		}
+		if err := s.send(phrase); err != nil {
+			return err
+		}
+		s.isOpen = !phrase.IsFinal && phrase.Text != ""
 	}
-	return sendPhrases(phrases)
+	return nil
 }

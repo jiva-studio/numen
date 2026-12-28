@@ -16,8 +16,8 @@ func TestARecordingWaitsUntilTheLastDictationEnds(t *testing.T) {
 	waited := make(chan error, 1)
 	go func() { waited <- dictations.WaitForDictations(t.Context()) }()
 	select {
-	case <-waited:
-		t.Fatal("the recording went on while a dictation ran")
+	case err := <-waited:
+		t.Fatalf("the recording went on while a dictation ran: %v", err)
 	default:
 	}
 	endSecond()

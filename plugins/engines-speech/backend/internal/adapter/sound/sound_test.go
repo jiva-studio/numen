@@ -82,7 +82,7 @@ func encodeWAV(encoding, channels, bits int, extra, data []byte) []byte {
 	binary.LittleEndian.PutUint32(format[4:], 16000)
 	binary.LittleEndian.PutUint16(format[14:], uint16(bits)) //nolint:gosec // a test value
 	format = append(format, extra...)
-	out := append([]byte("RIFF\x00\x00\x00\x00WAVEfmt "), byte(len(format)), 0, 0, 0)
+	out := append([]byte("RIFF\x00\x00\x00\x00WAVEfmt "), byte(len(format)), 0, 0, 0) //nolint:gosec // at most 26
 	out = append(append(out, format...), "data"...)
 	out = binary.LittleEndian.AppendUint32(out, uint32(len(data))) //nolint:gosec // a test value
 	return append(out, data...)
