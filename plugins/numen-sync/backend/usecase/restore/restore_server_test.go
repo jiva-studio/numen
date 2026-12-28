@@ -2,49 +2,96 @@ package restore_test
 
 import (
 	"bytes"
+	"context"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/restore"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 	usecase "github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/restore"
 )
 
-const (
-	source = "Test"
-	target = "Copy"
-)
+const source domain.VaultID = "Test"
 
-type pair struct {
-	own    *ownstacktest.Stack
-	server *stacktest.Server
-	a      *synctest.Computer
-	words  []string
-	clock  *stacktest.Clock
+// member is a device of an account at a server of its own, with one vault that has no files.
+type member struct {
+	c        *stacktest.Session
+	state    *stacktest.State
+	catalogs catalog.Deps
+	recovery groups.Recovery
 }
 
-func newFirst(t *testing.T) *pair {
+// emptyVault is a host whose vault has no file to read.
+type emptyVault struct{ *storetest.Host }
+
+func (emptyVault) GetFiles(domain.VaultID) ports.Files { return nil }
+
+func newMember(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, device *stacktest.Device) *member {
+	t.Helper()
+	c := stacktest.NewSession(server, clock, device)
+	if err := c.SignIn(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	endpoint, err := hostcall.ReadVars(healthtest.NewHost(t).BuildVars("token"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := emptyVault{Host: storetest.NewHost(source)}
+	state := c.NewState(host)
+	return &member{c: c, state: state, catalogs: c.NewCatalogs(host, state, health.NewClient(endpoint)).NewCatalogDeps(), recovery: groups.Recovery{
+		Epochs: c.Cloud, Mirror: state, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI),
+		Unrestored: state, Chain: c.Cloud, Identity: device, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Crypto: device,
+		Host: host, State: state, Clock: clock,
+	}}
+}
+
+func newSubscribedMember(t *testing.T) *member {
 	t.Helper()
 	clock := stacktest.NewClock(stacktest.GetStart())
 	server := stacktest.NewServer(t, clock)
-	words := stacktest.NewWords(t)
-	return &pair{server: server, a: synctest.NewFirstComputer(t, server, clock, source, words), words: words, clock: clock}
+	m := newMember(t, server, clock, stacktest.NewDevice(t))
+	m.c.Subscribe(t, server.Stack, stacktest.DefaultPlan)
+	return m
 }
 
-func newOwnFirst(t *testing.T) *pair {
+func (m *member) connect(t *testing.T, mode catalog.Mode, remoteID string) {
 	t.Helper()
-	own := ownstacktest.Get(t)
-	p := newFirst(t)
-	p.own = own
-	return p
+	if err := catalog.NewConnectVault(m.catalogs).Execute(t.Context(), catalog.ConnectInput{VaultID: source, Mode: mode, RemoteID: remoteID}); err != nil {
+		t.Fatal(err)
+	}
 }
 
-func readCache(t *testing.T, c *synctest.Computer) []*syncv1.CatalogEntry {
+func (m *member) readLink(t *testing.T) vaultlink.Link {
 	t.Helper()
-	journal, err := c.State.ReadJournal(t.Context(), restore.KindCatalog)
+	link, err := m.state.ReadLink(t.Context(), source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return link
+}
+
+type noShares struct{}
+
+func (noShares) Execute(context.Context, domain.VaultID) ([]share.Root, error) { return nil, nil }
+
+func (m *member) readCache(t *testing.T) []*syncv1.CatalogEntry {
+	t.Helper()
+	journal, err := m.state.ReadJournal(t.Context(), restore.KindCatalog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,39 +119,80 @@ func isSameEntry(t *testing.T, a, b *syncv1.CatalogEntry) bool {
 	return bytes.Equal(left, right)
 }
 
-func (p *pair) restoreAndAnnounce(t *testing.T, kept ownstacktest.Snapshot) {
+func restoreAndAnnounce(t *testing.T, own *ownstacktest.Stack, kept ownstacktest.Snapshot) {
 	t.Helper()
-	p.own.RollBack(t, kept)
-	p.own.CreateRestoreEpoch(t)
+	own.RollBack(t, kept)
+	own.CreateRestoreEpoch(t)
 }
 
 func TestRecoverAccount_SendsTheCachedCatalogEntriesTheServerLost(t *testing.T) {
-	p := newOwnFirst(t)
-	kept := p.own.CreateSnapshot(t)
-	p.a.Connect(t, source)
-	p.restoreAndAnnounce(t, kept)
+	own := ownstacktest.Get(t)
+	m := newSubscribedMember(t)
+	kept := own.CreateSnapshot(t)
+	m.connect(t, catalog.ModeNew, "")
+	restoreAndAnnounce(t, own, kept)
 
-	err := p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
+	err := m.recovery.NewRecoverAccount().Execute(t.Context())
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	cached, server := readCache(t, p.a), p.a.ReadCatalog(t)
+	cached, server := m.readCache(t), m.c.ReadCatalog(t)
 	if len(server) != 1 || len(cached) != 1 || !isSameEntry(t, cached[0], server[0]) {
 		t.Errorf("server holds %d entries, want the one entry of the cache again", len(server))
 	}
 }
 
 func TestRecoverVault_StoresTheEpochIdOfTheSignedAnnouncement(t *testing.T) {
-	p := newOwnFirst(t)
-	p.a.Connect(t, source)
-	announced := p.own.CreateRestoreEpoch(t)
+	own := ownstacktest.Get(t)
+	m := newSubscribedMember(t)
+	m.connect(t, catalog.ModeNew, "")
+	announced := own.CreateRestoreEpoch(t)
 
-	if err := usecase.NewRecoverVault(p.a.RestoreDeps()).Execute(t.Context(), source); err != nil {
+	if err := usecase.NewRecoverVault(m.recovery.NewVaultDeps(nil, nil, noShares{})).Execute(t.Context(), source); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := p.a.Link(t, source).RestoreEpochID; !bytes.Equal(got, announced) {
+	if got := m.readLink(t).RestoreEpochID; !bytes.Equal(got, announced) {
 		t.Errorf("epoch id of the link = %x, want %x of the announcement", got, announced)
+	}
+}
+
+func TestRecoverAccount_SendsTheCachedEntryOfADeviceRevokedWithTheCatalogBoundary(t *testing.T) {
+	own := ownstacktest.Get(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	laptop := stacktest.NewDevice(t)
+	desktop := laptop.AddDevice(t)
+	first, second := newMember(t, server, clock, laptop), newMember(t, server, clock, desktop)
+	first.c.Subscribe(t, server.Stack, stacktest.DefaultPlan)
+	kept := own.CreateSnapshot(t)
+	first.connect(t, catalog.ModeNew, "")
+	second.connect(t, catalog.ModeExisting, first.readLink(t).RemoteVaultID)
+	cached := second.readCache(t)
+	if len(cached) != 1 {
+		t.Fatalf("the cache of the desktop holds %d entries, want the entry of the laptop", len(cached))
+	}
+	revoked := desktop.RevokeDevice(t, laptop, identity.LogPosition{
+		Log: syncprotocol.GetCatalogLogID(), Version: cached[0].GetVersion(), Hash: syncprotocol.GetCatalogEntryID(cached[0]),
+	})
+	if _, err := second.c.AppendChain(t.Context(), revoked.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	desktop.AdoptChain(t, revoked)
+	restoreAndAnnounce(t, own, kept)
+
+	err := second.recovery.NewRecoverAccount().Execute(t.Context())
+
+	if err != nil {
+		t.Fatalf("Execute = %v, want the cache that reaches the boundary of the revoke kept and sent", err)
+	}
+	after := second.c.ReadCatalog(t)
+	if got := second.readCache(t); len(got) != 1 || len(after) != 1 || !isSameEntry(t, got[0], after[0]) {
+		t.Errorf("cache holds %d entries, server %d, want the entry of the laptop in both", len(got), len(after))
+	}
+	vaults, err := catalog.NewListRemoteVaults(second.catalogs).Execute(t.Context())
+	if err != nil || len(vaults) != 1 || vaults[0].Name != string(source) {
+		t.Errorf("remote vaults = %+v, error = %v, want the vault the laptop made", vaults, err)
 	}
 }

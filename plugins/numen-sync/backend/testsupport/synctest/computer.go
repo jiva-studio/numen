@@ -44,7 +44,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/local"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/resolveconflict"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/restore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share/readshares"
@@ -373,11 +372,6 @@ func (c *Computer) PreviewDeps() preview.Deps {
 		Heads: listheads.NewListHeads(listheads.Deps{Keys: catalog.NewListVaultKeys(c.CatalogDeps()), Heads: c.SyncDeps().Keys.NewListVaultHeads()}),
 		Host:  c.Host,
 	}
-}
-
-func (c *Computer) RestoreDeps() restore.VaultDeps {
-	shares := readshares.NewReadShares(c.ShareSources().Read)
-	return c.SyncDeps().Recovery.NewVaultDeps(commit.NewCommitRevisions(c.CommitDeps()), commit.NewCommitRemovals(c.CommitDeps()), shares)
 }
 
 func (c *Computer) RotateDeps() rotatevaultkeys.Deps { return c.SyncDeps().Keys.NewRotateDeps() }
