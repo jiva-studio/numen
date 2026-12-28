@@ -11,8 +11,8 @@ import {
   type SearchState,
 } from '@/entities/semantic-search'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import { useSearchSettings } from '../../model/useSearchSettings'
-import { WORDS } from '../../words'
 import VectorRecipeList from '../VectorRecipeList/VectorRecipeList.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -30,12 +30,12 @@ const { search, isBusy, recipes, deleting, problem, statusLines, setOn, remove }
 </script>
 
 <template>
-  <section class="search-settings" :aria-label="WORDS.semanticSearch" data-testid="search-settings">
+  <section class="search-settings" :aria-label="t('semanticSearch.title')" data-testid="search-settings">
     <SettingsGroup>
       <SwitchRow
         :model-value="search?.isOn ?? false"
-        :title="WORDS.semanticSearch"
-        :detail="statusLines[0] ?? WORDS.computeDescription"
+        :title="t('semanticSearch.title')"
+        :detail="statusLines[0] ?? t('semanticSearch.description')"
         :is-disabled="!search"
         :is-busy="isBusy"
         data-testid="semantic-search"

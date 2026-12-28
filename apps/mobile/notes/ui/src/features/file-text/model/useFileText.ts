@@ -2,8 +2,8 @@ import { shallowRef, watch, type Ref } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import type { FileTextApi } from '../api/fileText'
-import { WORDS } from '../words'
 
 const REFRESH_DELAY_MS = 2000
 
@@ -80,7 +80,7 @@ export function useFileText(
     if (session.signal.aborted) return
     if (!result.ok) {
       state.value = { kind: 'ready' }
-      reportFailed(WORDS.notTranscribed, result.error)
+      reportFailed(t('fileText.notTranscribed'), result.error)
       return
     }
     await read(session, true)

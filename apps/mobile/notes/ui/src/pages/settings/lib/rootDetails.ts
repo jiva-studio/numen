@@ -1,8 +1,8 @@
 /** The line under each section on the first page of the settings: what the section holds now. */
 import type { PhoneIdentity } from '@/entities/identity'
 import type { SubscriptionPlan } from '@/entities/subscription'
+import { t } from '@/shared/lib/t'
 import { shortenFingerprint } from './fingerprint'
-import { WORDS } from '../words'
 
 /**
  * What the first page shows of each section. A value not known yet is undefined; a value that is known to be missing is
@@ -34,11 +34,11 @@ export function getSyncState(
  */
 export function getRootDetails(state: RootState): Readonly<Record<string, string>> {
   const details: Record<string, string> = {
-    account: getLine(state.identity, WORDS.createIdentity, (one) =>
-      WORDS.identityShort(shortenFingerprint(one.accountFingerprint)),
+    account: getLine(state.identity, t('settings.identity.create'), (one) =>
+      t('settings.identity.short', { code: shortenFingerprint(one.accountFingerprint) }),
     ),
-    subscription: getLine(state.plan, WORDS.choosePlan, (one) => one.name),
-    appearance: WORDS.themeDetail(state.themeName),
+    subscription: getLine(state.plan, t('settings.subscription.choosePlan'), (one) => one.name),
+    appearance: t('settings.appearance.themeDetail', { name: state.themeName }),
     dictation: state.languageName,
   }
   if (state.syncLabel !== null) details['sync'] = state.syncLabel ?? ''
@@ -53,5 +53,5 @@ function getLine<T>(value: T | null | undefined, missing: string, getText: (valu
 
 function getSearchLine(isOn: boolean | undefined): string {
   if (isOn === undefined) return ''
-  return isOn ? WORDS.semanticSearchOn : WORDS.semanticSearchOff
+  return isOn ? t('settings.search.on') : t('settings.search.off')
 }

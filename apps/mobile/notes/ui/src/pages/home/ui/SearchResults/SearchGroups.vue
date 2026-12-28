@@ -4,8 +4,8 @@ import { ListRow, ScrollPane, SegmentedControl } from '@numen/mobile-ui'
 import { MessagesSquare } from '@lucide/vue'
 import type { SearchScope } from '@/entities/file'
 import type { ChatTarget } from '@/features/agent-chat'
+import { t } from '@/shared/lib/t'
 import type { SearchGroups } from './SearchGroups.types'
-import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -22,8 +22,8 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const labels = { all: WORDS.allSources, notes: WORDS.notes, files: WORDS.files, chats: WORDS.chats }
-const segments = computed(() => props.scopes.map((id) => ({ id, text: labels[id] })))
+const LABELS = { all: 'home.allSources', notes: 'home.notes', files: 'home.files', chats: 'home.chats' } as const
+const segments = computed(() => props.scopes.map((id) => ({ id, text: t(LABELS[id]) })))
 const chats = computed(() =>
   props.scope === 'all' || props.scope === 'chats' ? props.groups?.chats : [],
 )
@@ -42,7 +42,7 @@ function onScope(id: string): void {
         v-if="segments.length > 2"
         class="search-groups__control"
         :segments="segments"
-        :label="WORDS.searchSources"
+        :label="t('home.searchSources')"
         :model-value="scope"
         @update:model-value="onScope"
       />

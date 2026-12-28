@@ -6,7 +6,7 @@ import type { NoteApi } from '@/entities/note'
 import { followRenames, type WatchVaultChanges } from '@/entities/vault'
 import { formatCallClause } from '@/shared/api/errors'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
-import { FAILURE_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 import { createItemOpener } from './createItemOpener'
 import { useDownload } from './useDownload'
 import type { useNavigationStack } from './useNavigationStack'
@@ -46,8 +46,8 @@ export function useVaultItems(deps: VaultItemsDeps) {
     const answer = await deps.files.openInPhoneApp(file.path)
     if (answer.ok && answer.value) return
     reportFailed(
-      FAILURE_WORDS.notOpened(file.title),
-      answer.ok ? FAILURE_WORDS.noApp : answer.error,
+      t('home.notOpened', { title: file.title }),
+      answer.ok ? t('home.noApp') : answer.error,
     )
   }
 
@@ -73,7 +73,7 @@ export function useVaultItems(deps: VaultItemsDeps) {
       openingPath.value = path ?? ''
       deps.onFocus(path ?? '')
     } catch (why) {
-      reportFailed(FAILURE_WORDS.firstNoteNotOpened, formatCallClause(why))
+      reportFailed(t('home.firstNoteNotOpened'), formatCallClause(why))
     }
   }
 

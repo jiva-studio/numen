@@ -12,7 +12,6 @@ import {
   type ReplyAction,
   type ReplyUndo,
 } from '../lib/chat'
-import { WORDS } from '../words'
 import { createTurnSender, type ChatsOptions, type SendSnapshot } from './sendTurn'
 import { useChatArchive } from './useChatArchive'
 
@@ -109,7 +108,7 @@ async function undoReply(
   chats.value = setRunUndo(chats.value, run, { ...reply.undo, isOffered: false })
   const undone = await options.undo(options.vaultId, run)
   const undo = undone.ok
-    ? { isOffered: false, note: getUndoneText(undone.value, WORDS) }
+    ? { isOffered: false, note: getUndoneText(undone.value) }
     : { isOffered: true, note: undone.error }
   if (!undo.isOffered) options.undone.set(run, undo)
   chats.value = setRunUndo(chats.value, run, undo)

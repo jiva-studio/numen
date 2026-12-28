@@ -8,7 +8,6 @@ import { effectScope, ref } from 'vue'
 import { createMobileClients } from '@/shared/api/clients'
 import { createDictationApi } from '../api/dictation'
 import type { DictationLanguage } from '../lib/language'
-import { WORDS } from '../words'
 import { useDictation } from './useDictation'
 import { useDictationLanguage } from './useDictationLanguage'
 
@@ -343,7 +342,7 @@ describe('dictating into the phone message', () => {
     field.record('start')
     await flushPromises()
 
-    expect(field.error.value).toBe(WORDS.microphoneDenied)
+    expect(field.error.value).toBe('Microphone access was denied.')
     expect(field.message.value).toBe('Buy ')
   })
 
@@ -423,7 +422,7 @@ describe('dictating into the phone message', () => {
     field.record('start')
     await flushPromises()
 
-    expect(field.error.value).toBe(WORDS.noConnection)
+    expect(field.error.value).toBe('No connection can transcribe speech.')
     expect(field.capture.closeAudio).toHaveBeenCalledWith({ sourceId: SOURCE, shouldDiscard: true })
     expect(field.message.value).toBe('Buy ')
   })
@@ -484,7 +483,7 @@ describe('a running dictation', () => {
     field.record('start')
     await flushPromises()
     expect(field.isRecording.value).toBe(false)
-    expect(field.error.value).toBe(WORDS.microphoneDenied)
+    expect(field.error.value).toBe('Microphone access was denied.')
   })
 
   it('ends when the microphone fails, and keeps the words heard', async () => {

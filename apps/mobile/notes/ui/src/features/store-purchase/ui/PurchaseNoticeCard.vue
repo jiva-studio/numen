@@ -1,17 +1,16 @@
 <script setup lang="ts">
 /** Why a purchase gave no subscription, on a card; the text of Numen Account replaces that of the phone. */
-import { computed } from 'vue'
 import { NoticeCard } from '@numen/mobile-ui'
+import { t } from '@/shared/lib/t'
 import type { PurchaseNotice } from '../model/purchaseNotice'
-import { WORDS } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ notice: PurchaseNotice }>()
-
-/* --------------------------------- State ---------------------------------- */
-const words = computed(() => WORDS.notices[props.notice.reason])
+defineProps<{ notice: PurchaseNotice }>()
 </script>
 
 <template>
-  <NoticeCard :title="words.title" :text="notice.message || words.text" />
+  <NoticeCard
+    :title="t(`purchase.${notice.reason}.title`)"
+    :text="notice.message || t(`purchase.${notice.reason}.text`)"
+  />
 </template>

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 /** Back of a chat, drawn inside the message field: a mark with no frame of its own. */
 import { ChevronLeft } from '@lucide/vue'
-import { WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 </script>
 
 <template>
   <button
     type="button"
     class="chat-back field-back-numen"
-    :aria-label="WORDS.back"
+    :aria-label="t('home.back')"
     data-testid="back"
   >
     <ChevronLeft :size="22" aria-hidden="true" />

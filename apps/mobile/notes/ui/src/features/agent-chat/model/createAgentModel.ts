@@ -1,6 +1,6 @@
 import { asFailure, asValue, type Result } from '@numen/result'
+import { t } from '@/shared/lib/t'
 import type { AgentModel, ListModels } from '../lib/chat'
-import { WORDS } from '../words'
 
 /**
  * The model the agent answers with: the first one it lists. `getModel` reads the list until it gives a model, and
@@ -14,7 +14,7 @@ export function createAgentModel(list: ListModels) {
     const listed = await list()
     if (!listed.ok) return listed
     model = listed.value.at(0)
-    return model ? asValue(model) : asFailure(WORDS.noModels)
+    return model ? asValue(model) : asFailure(t('chat.noModels'))
   }
 
   return {

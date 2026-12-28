@@ -3,8 +3,8 @@ import { asValue, type Result } from '@numen/result'
 import type { IdentityApi } from '@/entities/identity'
 import { getVaultTitle, type Vault, type VaultApi } from '@/entities/vault'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import { findVaultChoice } from '../lib/sections'
-import { WORDS } from '../words'
 import { createVaultOpener } from './createVaultOpener'
 import { useVaultListing } from './useVaultListing'
 
@@ -33,7 +33,7 @@ export function useVaultSwitch(
     if (choice === null) return
     const vault =
       choice.kind === 'phone' ? listing.vaults.value.find((one) => one.id === choice.id) : choice.vault
-    const notOpened = WORDS.notOpened(getVaultTitle(vault?.name ?? ''))
+    const notOpened = t('vaults.notOpened', { name: getVaultTitle(vault?.name ?? '') })
     await openMade(
       () =>
         choice.kind === 'phone'
@@ -81,9 +81,9 @@ export function useVaultSwitch(
     choose,
     removeFromPhone,
     create: () =>
-      openMade(() => api.createVault(WORDS.newVaultName), {
-        notMade: WORDS.notCreated,
-        notOpened: WORDS.notOpened(WORDS.newVaultName),
+      openMade(() => api.createVault(t('vaults.newVaultName')), {
+        notMade: t('vaults.notCreated'),
+        notOpened: t('vaults.notOpened', { name: t('vaults.newVaultName') }),
       }),
   }
 }

@@ -2,9 +2,9 @@ import { ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createDevicePreferences, type DevicePreferences } from '@/shared/api/devicePreferences'
+import { t } from '@/shared/lib/t'
 import type { DictationLanguage } from '../lib/language'
 import { readDictationLanguage } from '../lib/language'
-import { WORDS } from '../words'
 
 const KEY = 'numen.dictation.language'
 
@@ -18,7 +18,7 @@ export function useDictationLanguage(preferences: DevicePreferences = createDevi
     try {
       language.value = readDictationLanguage(await preferences.getItem(KEY))
     } catch {
-      error.value = WORDS.languageLoadError
+      error.value = t('dictation.languageLoadError')
     } finally {
       hasLoaded = true
       isBusy.value = false
@@ -35,7 +35,7 @@ export function useDictationLanguage(preferences: DevicePreferences = createDevi
       error.value = ''
       return asValue(undefined)
     } catch {
-      return asFailure(WORDS.languageNotStored)
+      return asFailure(t('dictation.languageNotStored'))
     } finally {
       isBusy.value = false
     }

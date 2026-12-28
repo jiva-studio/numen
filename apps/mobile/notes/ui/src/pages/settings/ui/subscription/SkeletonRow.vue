@@ -4,7 +4,6 @@
  * has the height of a row with a quieter line under its name.
  */
 import { Skeleton } from '@numen/ui'
-import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 withDefaults(defineProps<{ nameWidth: string; detailWidth?: string; valueWidth?: string }>(), {
@@ -17,10 +16,10 @@ withDefaults(defineProps<{ nameWidth: string; detailWidth?: string; valueWidth?:
   <div class="settings-row-numen">
     <span class="skeleton-row__name">
       <Skeleton :wide="nameWidth" high="0.75em" is-pill />
-      {{ WORDS.emptyLine }}
+      &nbsp;
       <span v-if="detailWidth" class="skeleton-row__detail">
         <Skeleton :wide="detailWidth" high="0.75em" is-pill />
-        {{ WORDS.emptyLine }}
+        &nbsp;
       </span>
     </span>
     <Skeleton v-if="valueWidth" :wide="valueWidth" high="0.75em" is-pill />

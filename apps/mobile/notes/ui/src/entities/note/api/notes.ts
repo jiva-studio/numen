@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCodeClause } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import { NOTE_ERROR_CODE, NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { NoteApi, NoteRole, NoteStamp } from '../lib/note'
@@ -16,13 +17,10 @@ type Stat = { path: string; size: bigint; mtime: bigint; hash: string }
 /** What the core answers to a note it was asked to make. */
 type MadeAnswer = { path: string; error: number; isNameExhausted: boolean }
 
-const NOTHING_MADE = 'Numen gave no reason'
-const NAME_EXHAUSTED = 'every untitled name is taken'
-
 const readMadePath = (answer: MadeAnswer): Result<string> => {
   if (answer.error) return asFailure(formatCodeClause(answer.error))
-  if (answer.isNameExhausted) return asFailure(NAME_EXHAUSTED)
-  return answer.path ? asValue(answer.path) : asFailure(NOTHING_MADE)
+  if (answer.isNameExhausted) return asFailure(t('note.untitledNamesTaken'))
+  return answer.path ? asValue(answer.path) : asFailure(t('note.nothingCreated'))
 }
 
 const mapNoteError = (error: number) =>

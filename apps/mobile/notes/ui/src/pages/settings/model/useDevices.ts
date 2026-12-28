@@ -17,8 +17,8 @@ import {
 } from '@/entities/identity'
 import type { DevicePreferences } from '@/shared/api/devicePreferences'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import { getLatestLink, listJoinedDevices } from '../lib/joined'
-import { WORDS } from '../words'
 
 /** A device of the identity as the Account page shows it. */
 export interface DeviceRow {
@@ -30,11 +30,11 @@ export interface DeviceRow {
 }
 
 function getDetail(device: PhoneDevice, now: number): string {
-  if (device.isThis) return WORDS.thisDevice
-  if (device.isRevoked) return WORDS.deviceRemoved
-  if (device.removal === 'failed') return WORDS.deviceRemovalFailed(device.removalDetail)
-  if (device.removal !== 'none') return WORDS.deviceRemoving
-  return WORDS.deviceLinked(formatDay(device.addedAt, now))
+  if (device.isThis) return t('settings.devices.this')
+  if (device.isRevoked) return t('settings.devices.removed')
+  if (device.removal === 'failed') return t('settings.devices.removalFailed', { reason: device.removalDetail })
+  if (device.removal !== 'none') return t('settings.devices.removing')
+  return t('settings.devices.linked', { date: formatDay(device.addedAt, now) })
 }
 
 export function useDevices(
@@ -68,10 +68,10 @@ export function useDevices(
     seenAt.value === undefined
       ? []
       : listJoinedDevices(devices.value, seenAt.value, getNow()).map((device) =>
-          (device.isAddedWithWords ? WORDS.deviceJoinedWithWords : WORDS.deviceJoined)(
-            device.name,
-            formatDay(device.addedAt, getNow()),
-          ),
+          t(device.isAddedWithWords ? 'settings.devices.joinedWithWords' : 'settings.devices.joined', {
+            name: device.name,
+            date: formatDay(device.addedAt, getNow()),
+          }),
         ),
   )
 
@@ -109,8 +109,8 @@ export function useDevices(
     load,
     markSeen,
     remove: (device: DeviceRow): Promise<void> =>
-      run(WORDS.deviceNotRemoved(device.name), () => identity.devices.revoke(device.fingerprint), load),
-    deleteIdentity: (): Promise<void> => run(WORDS.identityNotDeleted, () => identity.delete(), reloadIdentity),
+      run(t('settings.devices.notRemoved', { name: device.name }), () => identity.devices.revoke(device.fingerprint), load),
+    deleteIdentity: (): Promise<void> => run(t('settings.identity.notDeleted'), () => identity.delete(), reloadIdentity),
   }
 }
 

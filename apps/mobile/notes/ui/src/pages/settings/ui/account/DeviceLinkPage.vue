@@ -10,9 +10,9 @@ import { computed } from 'vue'
 import { Fingerprint } from '@lucide/vue'
 import { ActionSheet, CodeHeading, PageNote } from '@numen/mobile-ui'
 import { QrCode, reportFailure, runInBackground, Spinner, type ScannerCamera } from '@numen/ui'
-import { DEVICE_LINK_WORDS, LinkScanner } from '@/features/device-link'
+import { LinkScanner } from '@/features/device-link'
+import { t } from '@/shared/lib/t'
 import type { AccountLink } from '../../model/useAccountLink'
-import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ page: 'link' | 'scan'; link: AccountLink; camera?: ScannerCamera }>()
@@ -56,17 +56,17 @@ function onScanned(text: string): void {
           v-if="shown?.qrText"
           class="device-link__qr"
           :text="shown.qrText"
-          :label="DEVICE_LINK_WORDS.linkQr"
+          :label="t('deviceLink.linkQr')"
         />
         <Spinner v-else />
       </div>
-      <PageNote is-centered>{{ DEVICE_LINK_WORDS.hostStep }}</PageNote>
+      <PageNote is-centered>{{ t('deviceLink.hostStep') }}</PageNote>
     </template>
     <template v-if="isScanning">
       <div class="device-link__camera">
         <LinkScanner :key="attempt" v-bind="camera === undefined ? {} : { camera }" @scanned="onScanned" />
       </div>
-      <PageNote>{{ DEVICE_LINK_WORDS.joinHint }}</PageNote>
+      <PageNote>{{ t('deviceLink.joinHint') }}</PageNote>
     </template>
     <div v-if="isWaiting" class="device-link__waiting"><Spinner /></div>
     <PageNote v-if="problem" tone="alarm" role="alert">{{ problem }}</PageNote>
@@ -74,21 +74,21 @@ function onScanned(text: string): void {
     <ActionSheet
       :open="phase === 'confirmPeer'"
       :title="shown?.peerName ?? ''"
-      :detail="DEVICE_LINK_WORDS.compare"
+      :detail="t('deviceLink.compare')"
       :items="[]"
-      :cancel-label="DEVICE_LINK_WORDS.decline"
-      :done-label="DEVICE_LINK_WORDS.approve"
+      :cancel-label="t('deviceLink.decline')"
+      :done-label="t('deviceLink.approve')"
       @done="onAnswer(true)"
       @cancel="onAnswer(false)"
     >
-      <CodeHeading :icon="Fingerprint" :title="WORDS.identity" :code="shown?.peerFingerprint ?? ''" />
+      <CodeHeading :icon="Fingerprint" :title="t('settings.identity.title')" :code="shown?.peerFingerprint ?? ''" />
     </ActionSheet>
     <ActionSheet
       :open="phase === 'confirmAccount'"
-      :title="DEVICE_LINK_WORDS.joinQuestion(shown?.accountFingerprint ?? '')"
+      :title="t('deviceLink.joinQuestion', { account: shown?.accountFingerprint ?? '' })"
       :items="[]"
-      :cancel-label="WORDS.cancel"
-      :done-label="DEVICE_LINK_WORDS.join"
+      :cancel-label="t('settings.cancel')"
+      :done-label="t('deviceLink.join')"
       @done="onAnswer(true)"
       @cancel="onAnswer(false)"
     />

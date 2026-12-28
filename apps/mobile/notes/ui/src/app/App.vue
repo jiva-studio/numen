@@ -12,7 +12,7 @@ import { ErrorScreen } from '@numen/mobile-ui'
 import { useUsageRefresh } from '@/entities/usage'
 import type { Vault } from '@/entities/vault'
 import { useRetentionRefresh } from '@/features/agent-chat'
-import { START_WORDS, useAppStart } from '@/features/app-start'
+import { useAppStart } from '@/features/app-start'
 import { useDictation, useDictationLanguage } from '@/features/dictation'
 import { useUnfinishedPurchases } from '@/features/store-purchase'
 import { useTabTransition } from '@/features/tab-transition'
@@ -20,6 +20,7 @@ import { HomeScreen } from '@/pages/home'
 import { PlexPreview, PlexTab } from '@/pages/plex'
 import { SettingsScreen, type SettingsApis } from '@/pages/settings'
 import { hasCoreMoved } from '@/shared/api/clients'
+import { t } from '@/shared/lib/t'
 import { openLink } from './links'
 import { startMobileApp } from './startMobileApp'
 
@@ -160,9 +161,9 @@ function getLevel(): number {
     </HomeScreen>
     <ErrorScreen
       v-else-if="startError"
-      :title="START_WORDS.notStarted"
+      :title="t('appStart.notStarted')"
       :text="startError"
-      :action-label="START_WORDS.tryAgain"
+      :action-label="t('appStart.tryAgain')"
       :is-busy="isStarting"
       data-testid="error"
       @act="retry"

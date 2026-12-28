@@ -8,7 +8,7 @@ import { computed } from 'vue'
 import { CloudOff } from '@lucide/vue'
 import { ListRow } from '@numen/mobile-ui'
 import type { SearchExcerpt, VaultFile } from '@/entities/file'
-import { WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -45,7 +45,7 @@ function onDrop(): void {
       :excerpt="excerpt"
       :kind="file.kind"
       :is-absent="file.isAbsent"
-      :absent-label="WORDS.absent"
+      :absent-label="t('home.absent')"
       data-testid="file-row"
       :data-path="file.path"
       @open="onOpen"
@@ -54,7 +54,7 @@ function onDrop(): void {
       v-if="canDrop"
       type="button"
       class="file-row__drop"
-      :aria-label="`${WORDS.removeDownload}, ${file.title}`"
+      :aria-label="t('home.removeDownload', { title: file.title })"
       data-testid="drop-download"
       :data-path="file.path"
       @click="onDrop"

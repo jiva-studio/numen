@@ -8,7 +8,6 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import type * as Capacitor from '@capacitor/core'
 import type * as Ui from '@numen/ui'
 import { CapacitorException } from '@capacitor/core'
-import { START_WORDS } from '@/features/app-start'
 import { HomeScreen } from '@/pages/home'
 import { PlexTab } from '@/pages/plex'
 import { NOTES_PLUGIN } from '@/testing/home/fixtures/pluginFiles'
@@ -387,7 +386,7 @@ describe('App startup and page wiring', () => {
     await flushPromises()
 
     const error = app.get('[data-testid="error"]')
-    expect(error.text()).toContain(START_WORDS.noAnswer)
+    expect(error.text()).toContain('Try again, or close the app and open it again.')
     expect(error.text()).not.toContain('permission denied')
 
     app.unmount()
@@ -442,13 +441,13 @@ describe('App and a core the phone unloaded while the app was away', () => {
     await showAppAgain()
 
     const error = app.get('[data-testid="error"]')
-    expect(error.attributes('aria-label')).toBe(START_WORDS.notStarted)
+    expect(error.attributes('aria-label')).toBe('Numen could not start')
     expect(error.text()).toContain('the vault folder is gone')
     expect(app.find('[data-testid="note-list"]').exists()).toBe(false)
 
     plugin.start.mockResolvedValue(NEW_CORE)
     origins.splice(0)
-    await getButton(app, START_WORDS.tryAgain).trigger('click')
+    await getButton(app, 'Try again').trigger('click')
     await flushPromises()
 
     expect(app.find('[data-testid="error"]').exists()).toBe(false)

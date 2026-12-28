@@ -1,9 +1,9 @@
 import { getCurrentScope, onScopeDispose, ref, shallowRef, type Ref, type ShallowRef } from 'vue'
 import type { Result } from '@numen/result'
 import { runInBackground } from '@numen/ui'
-import { isLinkEnded, type LinkApi, type PhoneLink } from '@/entities/identity'
+import { isLinkEnded, type LinkApi, type LinkReason, type PhoneLink } from '@/entities/identity'
 import { formatError } from '@/shared/api/errors'
-import { WORDS } from '../words'
+import { t, type TextKey } from '@/shared/lib/t'
 
 /** How long the phone waits between two reads of the link. */
 const READ_INTERVAL_MS = 500
@@ -22,6 +22,15 @@ const waitFor = (ms: number, signal: AbortSignal): Promise<void> =>
       reject(signal.reason)
     })
   })
+
+const REASONS: Readonly<Record<LinkReason, TextKey>> = {
+  declined: 'deviceLink.reasons.declined',
+  deviceHasIdentity: 'deviceLink.reasons.deviceHasIdentity',
+  staleChain: 'deviceLink.reasons.staleChain',
+  cancelled: 'deviceLink.reasons.cancelled',
+  expired: 'deviceLink.reasons.expired',
+  invalid: 'deviceLink.reasons.failed',
+}
 
 /** What the reads of one link use and change. */
 interface LinkReads {
@@ -50,12 +59,12 @@ async function readUntilEnded(reads: LinkReads, signal: AbortSignal): Promise<vo
     waitedForChannel =
       read.value.phase === 'waitingForChannel' ? waitedForChannel + READ_INTERVAL_MS : 0
     if (waitedForChannel < CHANNEL_LIMIT_MS) continue
-    problem.value = WORDS.stalled
+    problem.value = t('deviceLink.stalled')
     link.value = undefined
     await api.cancel()
     return
   }
-  if (link.value?.phase === 'failed') problem.value = WORDS.reason(link.value.reason)
+  if (link.value?.phase === 'failed') problem.value = t(REASONS[link.value.reason ?? 'invalid'])
 }
 
 /**

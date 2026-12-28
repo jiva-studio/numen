@@ -1,5 +1,5 @@
 import type { SubscriptionPlan } from '@/entities/subscription'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** The plan the thanks name, and what it gives. */
 export type BoughtPlan = Pick<SubscriptionPlan, 'name' | 'size' | 'usageMultiple'>
@@ -17,12 +17,12 @@ export interface PlanNote {
 export function getPlanNotes(plan: BoughtPlan): readonly PlanNote[] {
   const hasUsage = plan.usageMultiple > 0
   return [
-    { id: 'devices', text: WORDS.allDevices, relation: 'parent', x: 64, y: 6 },
-    { id: 'agent', text: WORDS.numenAgent, relation: 'jump', x: 20, y: 23 },
-    { id: 'dictation', text: WORDS.dictation, relation: 'sibling', x: 82, y: 73 },
+    { id: 'devices', text: t('thanks.allDevices'), relation: 'parent', x: 64, y: 6 },
+    { id: 'agent', text: t('thanks.numenAgent'), relation: 'jump', x: 20, y: 23 },
+    { id: 'dictation', text: t('thanks.dictation'), relation: 'sibling', x: 82, y: 73 },
     { id: 'storage', text: plan.size, relation: 'child', x: hasUsage ? 20 : 45, y: 81 },
     ...(hasUsage
-      ? [{ id: 'usage', text: WORDS.usage(plan.usageMultiple), relation: 'child', x: 51, y: 95 } as const]
+      ? [{ id: 'usage', text: t('thanks.usage', { multiple: plan.usageMultiple }), relation: 'child', x: 51, y: 95 } as const]
       : []),
   ]
 }

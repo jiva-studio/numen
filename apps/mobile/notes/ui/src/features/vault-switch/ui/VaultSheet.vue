@@ -18,9 +18,9 @@ import type { IdentityApi, PhoneIdentity } from '@/entities/identity'
 import { useUsage, type UsageApi } from '@/entities/usage'
 import type { Vault, VaultApi } from '@/entities/vault'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import { getVaultSections } from '../lib/sections'
 import { useVaultSwitch } from '../model/useVaultSwitch'
-import { WORDS } from '../words'
 import UsageButton from './UsageButton.vue'
 import VaultSheetHead from './VaultSheetHead.vue'
 
@@ -55,7 +55,7 @@ const switcher = useVaultSwitch(
 const { listing } = switcher
 const { usage: used } = useUsage(props.usage, isOpen)
 const sections = computed(() =>
-  getVaultSections(listing.vaults.value, listing.synced.value.away, props.openId, WORDS.vaults),
+  getVaultSections(listing.vaults.value, listing.synced.value.away, props.openId, t('vaults.title')),
 )
 
 const choices = computed(() => sections.value.flatMap((section) => section.choices))
@@ -68,10 +68,10 @@ const items = computed<readonly SheetAction[]>(() =>
   })),
 )
 const current = computed(() => choices.value.find((one) => one.isCurrent)?.id ?? '')
-const footActions = [
-  { id: 'settings', text: WORDS.settings, icon: Settings, testId: 'open-settings' },
-  { id: 'new', text: WORDS.newVault, icon: Plus },
-]
+const footActions = computed(() => [
+  { id: 'settings', text: t('vaults.settings'), icon: Settings, testId: 'open-settings' },
+  { id: 'new', text: t('vaults.newVault'), icon: Plus },
+])
 const isLoading = computed(() => listing.isLoadingLocal.value || listing.isLoadingSync.value)
 
 /* --------------------------------- Hooks ---------------------------------- */
@@ -117,11 +117,11 @@ function getChoice(id: string): SheetChoice | undefined {
 <template>
   <ActionSheet
     v-model:open="isOpen"
-    :title="WORDS.vaults"
+    :title="t('vaults.title')"
     :items="items"
     :current="current"
-    :current-label="WORDS.openNow"
-    :away-label="WORDS.notOnPhone"
+    :current-label="t('vaults.openNow')"
+    :away-label="t('vaults.notOnPhone')"
     :foot-actions="footActions"
     is-menu
     @act="onChoose"

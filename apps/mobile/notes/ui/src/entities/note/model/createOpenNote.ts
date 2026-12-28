@@ -1,9 +1,8 @@
 import { ref, toValue, type MaybeRef } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
+import { t } from '@/shared/lib/t'
 import type { NoteApi, NoteBaseline, NoteRead } from '../lib/note'
 import { createEditedText } from './createEditedText'
-
-const NOT_READ_ERROR = 'The note has not been read yet.'
 
 function createCallQueue() {
   let lastCall: Promise<unknown> = Promise.resolve()
@@ -96,7 +95,7 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
   }
 
   async function write(canCreate: boolean): Promise<Result<null>> {
-    if (!hasRead) return asFailure(NOT_READ_ERROR)
+    if (!hasRead) return asFailure(t('note.notRead'))
     if (!text.hasEdits()) return asValue(null)
     isWriting = true
     try {
@@ -111,7 +110,7 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
    * succeeded.
    */
   async function keep(): Promise<Result<null>> {
-    if (isReading.value) return asFailure(NOT_READ_ERROR)
+    if (isReading.value) return asFailure(t('note.notRead'))
     return runAfterLastCall(() => write(true))
   }
 
