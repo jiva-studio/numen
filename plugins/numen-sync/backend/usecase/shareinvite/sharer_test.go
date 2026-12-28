@@ -321,7 +321,7 @@ func newUnitEnv(person unitPerson) *unitEnv {
 	dev := &unitDevice{name: "Workstation"}
 	sharing := &unitFolderSharer{vaultName: "My Vault"}
 	recv := &unitReceiver{}
-	hub := NewHub()
+	hub := NewHub(func(string, error) {})
 	deps := Deps{
 		Relay:         rel,
 		Health:        hlth,

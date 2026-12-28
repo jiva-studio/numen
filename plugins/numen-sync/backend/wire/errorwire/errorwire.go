@@ -44,8 +44,14 @@ func GetDetail(err error) (detail string, params map[string]string) {
 	if limited, isLimited := errors.AsType[sessiondomain.RateLimitedError](err); isLimited {
 		return "health.serverBusyWait", map[string]string{"minutes": strconv.Itoa(sessiondomain.GetBusyMinutes(limited.RetryAfter))}
 	}
-	failure, _ := findFailure(err)
+	failure := GetFailure(err)
 	return failure.Message, failure.Params
+}
+
+// GetFailure returns the failure as Describe does, and writes nothing to the log.
+func GetFailure(err error) *server.APIError {
+	failure, _ := findFailure(err)
+	return failure
 }
 
 func findFailure(err error) (failure *server.APIError, isKnown bool) {

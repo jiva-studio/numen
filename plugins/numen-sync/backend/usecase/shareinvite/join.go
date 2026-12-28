@@ -320,11 +320,11 @@ func (u *Join) accept(ctx context.Context, mine *join, invitation string) {
 	if err == nil && owner != mine.invitation.Fingerprint {
 		err = domainshare.ErrLinkMismatch
 	}
-	if err != nil {
-		finishJoin(u.hub, mine, PhaseFailed, err)
-		return
+	if err == nil {
+		err = u.receiving.AcceptInvitation(ctx, invitation)
 	}
-	if err := u.receiving.AcceptInvitation(ctx, invitation); err != nil {
+	if err != nil {
+		u.hub.warn("a shared folder could not be received", err)
 		finishJoin(u.hub, mine, PhaseFailed, err)
 		return
 	}

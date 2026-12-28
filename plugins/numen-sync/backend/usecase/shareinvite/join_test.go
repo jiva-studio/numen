@@ -486,7 +486,12 @@ func TestJoin_BindAndReceiveMessages(t *testing.T) {
 		env3.receiver.owner = owner.fingerprint
 		env3.receiver.acceptErr = sentinel
 		m3 := &join{id: channelID[:], invitation: domainshare.LinkInvitation{Fingerprint: owner.fingerprint}, channel: hs.scannerCh, phase: PhaseWaiting}
+		var warned error
+		env3.hub.warn = func(_ string, err error) { warned = err }
 		NewJoin(env3.deps, env3.hub).receive(t.Context(), m3, sealApproved(hs.displayerCh))
+		if !errors.Is(warned, sentinel) {
+			t.Errorf("the log got %v, want the failure", warned)
+		}
 		if m3.phase != PhaseFailed || !errors.Is(m3.failure, sentinel) || env3.receiver.acceptCalls != 1 {
 			t.Fatalf("acceptErr: phase=%s err=%v acceptCalls=%d", m3.phase, m3.failure, env3.receiver.acceptCalls)
 		}
