@@ -86,7 +86,7 @@
   "setting.references.off": "Выключены",
   "setting.references.outgoing": "Исходящие",
   "setting.references.incoming": "Входящие",
-  "setting.references.both": "Все",
+  "setting.references.both": "И те и другие",
   "setting.activateCreated": "Переходить к созданной заметке",
   "setting.activateCreated.description": "Делать заметку активной после её создания в Plex",
   "setting.activateCreated.details": "Заметка, созданная в Plex через быструю связь или меню, становится центральной. Если выключено, в центре остаётся прежняя заметка.",
