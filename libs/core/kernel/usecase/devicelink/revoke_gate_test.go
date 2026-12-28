@@ -269,6 +269,20 @@ func TestRevokeProgress_FailsWhenNoRevokeOfTheDeviceIsPending(t *testing.T) {
 	}
 }
 
+func TestRevokeProgress_FailsForADeviceThatIsNotTheOneOfThePendingRevoke(t *testing.T) {
+	t.Parallel()
+	l, _ := startRevoke(t)
+
+	err := l.host.progress().Execute(t.Context(), l.host.readRecord(t).Device.SignerKey(), identitydomain.RevokeFailed, "")
+
+	if !errors.Is(err, identitydomain.ErrNoPendingRevoke) {
+		t.Errorf("error = %v, want ErrNoPendingRevoke", err)
+	}
+	if !readPublish(t, l.host, publisherID).IsPending {
+		t.Error("the failure of another device ended the pending revoke")
+	}
+}
+
 func TestChainStale_ReportsALongerLengthAsWorkUntilAChainIsAdopted(t *testing.T) {
 	t.Parallel()
 	l := newLinkPair(t)

@@ -20,6 +20,12 @@ func GetPendingKeyCheck(d Deps) func() bool {
 	}
 }
 
+// PrepareExecute reads the pending restore and returns a function that does the rest of Execute.
+func (u *CompleteRestore) PrepareExecute(ctx context.Context, chain []byte) func() error {
+	restore := u.pending.read(ctx)
+	return func() error { return u.completion.complete(ctx, restore, chain) }
+}
+
 // SeededCreate creates an identity of any words: it first hands them to the store of generated words.
 type SeededCreate struct {
 	deps  Deps
