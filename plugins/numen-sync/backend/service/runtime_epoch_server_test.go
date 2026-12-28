@@ -72,8 +72,6 @@ func startSessionOf(t *testing.T, server *stacktest.Server, clock *stacktest.Clo
 	return c
 }
 
-// newSyncedVaultOfANewEpoch returns the identity of a device that made the synced vault "Test". Another device then restored the
-// identity, which moved the account to a new epoch of keys, and gave the vault a key of it. The first device was not told.
 func newSyncedVaultOfANewEpoch(t *testing.T) (*stacktest.Server, *accounttest.Fake) {
 	t.Helper()
 	clock := stacktest.NewClock(stacktest.GetStart())
