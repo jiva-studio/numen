@@ -151,6 +151,20 @@ func TestCommitRevisions_CommitsAnEditOverTheRemovalOfItsFile(t *testing.T) {
 	}
 }
 
+func TestCommitRevisions_RefusesANameThatDiffersOnlyInCaseFromAnotherFile(t *testing.T) {
+	s := newSetup(t)
+	first := s.run(t, transfer.File{Path: "Papers/Report.md", Content: []byte("tea")})[0]
+
+	refused := s.run(t, transfer.File{Path: "Papers/report.md", Content: []byte("coffee")})[0]
+
+	if refused.Status != transfer.CaseClash || !bytes.Equal(refused.ExistingFileID, first.FileID) {
+		t.Errorf("outcome = %+v, want CaseClash with the file %x that has the path", refused, first.FileID)
+	}
+	if stored := s.read(t); len(stored) != 1 || !bytes.Equal(stored[0].GetRevId(), first.RevID) {
+		t.Errorf("heads = %v, want only the first file", stored)
+	}
+}
+
 func (s *setup) runBig(t *testing.T, file transfer.File) []ports.CommitOutcome {
 	t.Helper()
 	outcomes, err := commit.NewCommitRevisions(s.getDeps()).Execute(t.Context(), ports.CommitInput{VaultID: vaultID, Vault: s.vault, Files: []transfer.File{file}})
