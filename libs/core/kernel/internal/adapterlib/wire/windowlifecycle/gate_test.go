@@ -184,6 +184,50 @@ func TestCallTraceOfInternalIdentityFailureRecordsTheErrorText(t *testing.T) {
 	}
 }
 
+func TestCallTraceOfAFailureWithAReasonRecordsTheErrorText(t *testing.T) {
+	failure := connect.NewError(connect.CodeFailedPrecondition, errors.New("no vault is open"))
+	entries := answerWithFailure(t, numenv1connect.FileServiceFetchFileProcedure, failure)
+	if got := entries[0].Properties["detail"]; got != `"failed_precondition: no vault is open"` {
+		t.Errorf("detail = %s, want the error text", got)
+	}
+}
+
+func recordRefusal(procedure string, response connect.AnyResponse) []logs.Entry {
+	var gate Gate
+	var entries []logs.Entry
+	gate.SetCallTrace(fixedClock{}, func(entry logs.Entry) { entries = append(entries, entry) })
+	gate.recordRefusal(procedure, response)
+	return entries
+}
+
+func TestCallTraceOfAnAnsweredErrorCodeRecordsItsDetail(t *testing.T) {
+	entries := recordRefusal(numenv1connect.FileServiceFetchFileProcedure, connect.NewResponse(&v1.FetchFileResponse{
+		Error: v1.ErrorCode_ERROR_CODE_UNAVAILABLE, Detail: "the server is offline",
+	}))
+	if len(entries) != 1 || entries[0].Properties["detail"] != `"the server is offline"` {
+		t.Errorf("entries = %v, want one with the detail", entries)
+	}
+}
+
+func TestCallTraceOfACompletedCallRecordsNoDetail(t *testing.T) {
+	entries := recordRefusal(numenv1connect.FileServiceFetchFileProcedure, connect.NewResponse(&v1.FetchFileResponse{}))
+	if len(entries) != 0 {
+		t.Errorf("entries = %v, want none", entries)
+	}
+}
+
+func TestCallTraceOfAnAnsweredErrorCodeOfAServiceWithSecretsRecordsNoDetail(t *testing.T) {
+	entries := recordRefusal(
+		numenv1connect.ProviderConnectionServiceCreateProviderConnectionProcedure,
+		connect.NewResponse(&v1.CreateProviderConnectionResponse{
+			Error: v1.ErrorCode_ERROR_CODE_INVALID, Detail: "rejected key " + harborPhrase,
+		}),
+	)
+	if len(entries) != 0 {
+		t.Errorf("entries = %v, want none", entries)
+	}
+}
+
 func TestCallTraceOfInternalFailureOfAnotherServiceRecordsNoErrorText(t *testing.T) {
 	failure := connect.NewError(connect.CodeInternal, errors.New("rejected key "+harborPhrase))
 	entries := answerWithFailure(t, numenv1connect.ProviderConnectionServiceCreateProviderConnectionProcedure, failure)

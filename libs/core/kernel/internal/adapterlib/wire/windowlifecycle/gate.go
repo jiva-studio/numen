@@ -10,6 +10,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/broadcast"
@@ -114,6 +118,9 @@ func (c counter) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 			resp, err = next(ctx, r)
 			return err
 		})
+		if err == nil {
+			c.gate.recordRefusal(r.Spec().Procedure, resp)
+		}
 		return resp, err
 	}
 }
@@ -146,6 +153,48 @@ func (g *Gate) answer(ctx context.Context, procedure string, serve func(context.
 	err := serve(ctx)
 	trace.recordCall(ctx, start, procedure, err)
 	return err
+}
+
+func (g *Gate) recordRefusal(procedure string, resp connect.AnyResponse) {
+	trace := g.trace.Load()
+	if trace == nil || trace.clock == nil || trace.record == nil {
+		return
+	}
+	service, method := splitProcedure(procedure)
+	if hasSecrets(service) {
+		return
+	}
+	code, detail := readRefusal(resp)
+	if code == v1.ErrorCode_ERROR_CODE_UNSPECIFIED || detail == "" {
+		return
+	}
+	trace.record(logs.Entry{
+		Time:    trace.clock.Now(),
+		Level:   logs.LevelWarning,
+		Source:  sourceRPC,
+		Message: "RPC refused: " + service + "/" + method,
+		Properties: map[string]string{
+			"service": strconv.Quote(service),
+			"method":  strconv.Quote(method),
+			"error":   strconv.Quote(code.String()),
+			"detail":  strconv.Quote(truncateDetail(detail)),
+		},
+	})
+}
+
+func readRefusal(resp connect.AnyResponse) (code v1.ErrorCode, detail string) {
+	message, isMessage := resp.Any().(proto.Message)
+	if !isMessage {
+		return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, ""
+	}
+	reflected := message.ProtoReflect()
+	fields := reflected.Descriptor().Fields()
+	errorField, detailField := fields.ByName("error"), fields.ByName("detail")
+	if errorField == nil || errorField.Enum() != code.Descriptor() ||
+		detailField == nil || detailField.Kind() != protoreflect.StringKind {
+		return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, ""
+	}
+	return v1.ErrorCode(reflected.Get(errorField).Enum()), reflected.Get(detailField).String()
 }
 
 func isLogProcedure(procedure string) bool {
@@ -184,7 +233,23 @@ func (t *callTrace) recordCall(
 }
 
 func isDetailed(service string, code connect.Code) bool {
-	return service == "IdentityService" && (code == connect.CodeInternal || code == connect.CodeUnknown)
+	switch code {
+	case connect.CodeInternal, connect.CodeUnknown:
+		return service == "IdentityService"
+	case connect.CodeInvalidArgument, connect.CodeFailedPrecondition, connect.CodeUnavailable, connect.CodeUnimplemented:
+		return !hasSecrets(service)
+	default:
+		return false
+	}
+}
+
+func hasSecrets(service string) bool {
+	switch service {
+	case "ProviderConnectionService", "LicenseService", "KeyFileService", "IdentityService":
+		return true
+	default:
+		return false
+	}
 }
 
 // maxDetailRunes bounds the error text of a failed call in the log.

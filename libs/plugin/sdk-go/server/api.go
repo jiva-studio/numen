@@ -45,7 +45,8 @@ func (c ErrorCode) getStatus() int {
 }
 
 // APIError is the failure of an API method, as the client reads it. Message is the key of a sentence
-// in the locale files of the plugin, whose placeholders Params fills, or a text shown as it is.
+// in the locale files of the plugin, whose placeholders Params fills, or a technical text: the client shows the
+// text of Code for it, and the plugin logs it.
 type APIError struct {
 	Code    ErrorCode         `json:"code"`
 	Message string            `json:"message"`
@@ -125,12 +126,12 @@ func Handle[Req, Res any](a *API, method string, fn func(ctx context.Context, re
 	a.mount(method, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req Req
 		if err := readRequest(r.Body, &req); err != nil {
-			writeFailure(w, NewAPIError(CodeInvalidArgument, err.Error()))
+			writeFailure(w, r, NewAPIError(CodeInvalidArgument, err.Error()))
 			return
 		}
 		res, err := fn(withHeader(r.Context(), r.Header), req)
 		if err != nil {
-			writeFailure(w, createAPIError(err))
+			writeFailure(w, r, err)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -145,7 +146,7 @@ func Stream[Req, Res any](a *API, method string, fn func(ctx context.Context, re
 	a.mount(method, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req Req
 		if err := readRequest(r.Body, &req); err != nil {
-			writeFailure(w, NewAPIError(CodeInvalidArgument, err.Error()))
+			writeFailure(w, r, NewAPIError(CodeInvalidArgument, err.Error()))
 			return
 		}
 		flusher := http.NewResponseController(w)
@@ -159,6 +160,7 @@ func Stream[Req, Res any](a *API, method string, fn func(ctx context.Context, re
 		}
 		if err := fn(withHeader(r.Context(), r.Header), req, send); err != nil {
 			if r.Context().Err() == nil {
+				logFailure(r, err)
 				logWriteError(writeEvent(w, flusher, "error", createAPIError(err)))
 			}
 			return
@@ -175,7 +177,13 @@ func readRequest(body io.Reader, req any) error {
 	return err
 }
 
-func writeFailure(w http.ResponseWriter, failure *APIError) {
+func logFailure(r *http.Request, err error) {
+	slog.Warn("server: API method failed", "method", r.URL.Path, "error", err)
+}
+
+func writeFailure(w http.ResponseWriter, r *http.Request, err error) {
+	logFailure(r, err)
+	failure := createAPIError(err)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(failure.Code.getStatus())
 	logWriteError(json.NewEncoder(w).Encode(failure))
