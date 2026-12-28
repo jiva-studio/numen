@@ -3,9 +3,9 @@ import {
   MANIFEST_NAME_KEY,
   getConnectionFieldKey,
   getConnectionTypeKey,
+  getManifestText,
   getOperationTitleKey,
-} from '@numen/core-client'
-import { getManifestText } from '@numen/plugin-host'
+} from '@numen/plugin-host'
 import type { ConnectionInfo, ConnectionTypeInfo, OperationTitles } from '../lib/types'
 
 export const translateConnection = (one: ConnectionInfo): ConnectionInfo => ({

@@ -6,8 +6,7 @@
  * has none is an error in `sections.json`. Every row has a second line: the one `sections.json` gives, else the
  * description in the manifest; a listed setting with neither is an error in `sections.json` too.
  */
-import { getSettingKey, getSettingOptionKey } from '@numen/core-client'
-import { getManifestText } from '@numen/plugin-host'
+import { getManifestText, getSettingKey, getSettingOptionKey } from '@numen/plugin-host'
 import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '@/entities/plugin-settings'
 import type { ListedOption, ListedSetting, SettingEditor } from './settings'
 

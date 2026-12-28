@@ -26,6 +26,28 @@ export { createPluginSearch } from './pluginSearch'
 export { createPluginHistory } from './pluginHistory'
 export { createPluginTexts } from './pluginTexts'
 export { getManifestText, setPluginLocales } from './manifestTexts'
+export {
+  MANIFEST_DESCRIPTION_KEY,
+  MANIFEST_FEATURE_KEY,
+  MANIFEST_NAME_KEY,
+  getCommandAnswerKey,
+  getCommandArgumentTitleKey,
+  getCommandTitleKey,
+  getConnectionFieldKey,
+  getConnectionTypeKey,
+  getEditorExtensionTitleKey,
+  getHandlerTitleKey,
+  getOperationTitleKey,
+  getSettingGroupTitleKey,
+  getSettingKey,
+  getSettingOptionKey,
+  getSettingsTabTitleKey,
+  getSettingsViewTitleKey,
+  getSlotPointTitleKey,
+  getSlotTitleKey,
+  getTabKindTitleKey,
+  getTextKindTitleKey,
+} from '@numen/core-client'
 export { APP_COMMAND_OWNER, formatCommandId, getCommandOwner } from './commandId'
 export {
   APP_KEYBINDINGS,

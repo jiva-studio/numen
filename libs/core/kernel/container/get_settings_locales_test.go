@@ -67,7 +67,7 @@ func readPluginsOfSettings(t *testing.T, root, settingsJSON string) map[string]*
 	return plugins
 }
 
-func TestGetSettingsHoldsTheLocaleFilesOfEachPluginAsTheyAreOnDisk(t *testing.T) {
+func TestGetSettingsReturnsTheLocaleFilesOfEachPlugin(t *testing.T) {
 	t.Parallel()
 	enabled := map[string]string{
 		"en": "{\n  \"beds.title\": \"Beds\"\n}\n",

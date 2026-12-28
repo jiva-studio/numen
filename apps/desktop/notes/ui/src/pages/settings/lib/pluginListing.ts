@@ -2,8 +2,7 @@
  * The mapping from the plugin catalog entries to the listings the plugin manager components
  * render.
  */
-import { MANIFEST_FEATURE_KEY } from '@numen/core-client'
-import { getManifestText } from '@numen/plugin-host'
+import { MANIFEST_FEATURE_KEY, getManifestText } from '@numen/plugin-host'
 import {
   createManagedPlugins,
   type ManagedPlugin,

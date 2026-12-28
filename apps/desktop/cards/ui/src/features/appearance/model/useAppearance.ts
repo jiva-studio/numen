@@ -3,8 +3,7 @@
  * page and kept in step with the themes the application reports, and chosen from the palette.
  */
 import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { MANIFEST_NAME_KEY } from '@numen/core-client'
-import { getManifestText } from '@numen/plugin-host'
+import { MANIFEST_NAME_KEY, getManifestText } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
 import { createAppearanceOutput, type NoticeQueue } from '@numen/workbench'
 import type { PluginLister } from '@/entities/plugin'

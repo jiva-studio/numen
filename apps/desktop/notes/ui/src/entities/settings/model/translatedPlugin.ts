@@ -6,6 +6,7 @@ import {
   getConnectionTypeKey,
   getEditorExtensionTitleKey,
   getHandlerTitleKey,
+  getManifestText,
   getOperationTitleKey,
   getSettingGroupTitleKey,
   getSettingKey,
@@ -14,8 +15,7 @@ import {
   getSettingsViewTitleKey,
   getTabKindTitleKey,
   getTextKindTitleKey,
-} from '@numen/core-client'
-import { getManifestText } from '@numen/plugin-host'
+} from '@numen/plugin-host'
 import type {
   PluginContribution,
   PluginContributionKind,
@@ -58,17 +58,6 @@ const translateSetting = (one: PluginSettingInfo, getText: GetText): PluginSetti
     description: getText(getSettingKey(one.key, 'description'), one.description),
     ...(one.details && { details: getText(getSettingKey(one.key, 'details'), one.details) }),
     ...(one.options && { options: translateOptions(one.options) }),
-    ...(one.optionsBy && {
-      optionsBy: {
-        ...one.optionsBy,
-        options: Object.fromEntries(
-          Object.entries(one.optionsBy.options).map(([value, options]) => [
-            value,
-            translateOptions(options),
-          ]),
-        ),
-      },
-    }),
     ...(one.activeOptions && { activeOptions: translateOptions(one.activeOptions) }),
   }
 }

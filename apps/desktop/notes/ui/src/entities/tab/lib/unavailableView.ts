@@ -1,5 +1,4 @@
-import { MANIFEST_FEATURE_KEY, MANIFEST_NAME_KEY } from '@numen/core-client'
-import { getManifestText } from '@numen/plugin-host'
+import { MANIFEST_FEATURE_KEY, MANIFEST_NAME_KEY, getManifestText } from '@numen/plugin-host'
 
 /** How a plugin stands: switched off, offered by a source and not installed, or installed and enabled. */
 export type PluginStanding = 'disabled' | 'offered' | 'installed'

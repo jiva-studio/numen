@@ -4,11 +4,9 @@ import {
   getCommandArgumentTitleKey,
   getCommandTitleKey,
   getHandlerTitleKey,
+  getManifestText,
   getSlotPointTitleKey,
   getSlotTitleKey,
-} from '@numen/core-client'
-import {
-  getManifestText,
   type CommandAnswers,
   type DeclaredSlotPoint,
   type HandlerDeclaration,

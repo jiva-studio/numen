@@ -1,6 +1,5 @@
 import { shallowRef, type Component, type ShallowRef } from 'vue'
-import { getTabKindTitleKey } from '@numen/core-client'
-import { getManifestText } from '@numen/plugin-host'
+import { getManifestText, getTabKindTitleKey } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
 import { getFileName } from '@/shared/lib/paths'
 import type { JsonValue } from '@/shared/api/json'
